@@ -42,6 +42,7 @@ Toolchain: .NET SDK 10.0.401+ (`global.json`), Node 24 LTS (`.nvmrc`), Docker De
 - Stack health: `curl -k https://localhost/health` (liveness), `curl -k https://localhost/health/ready` (PostgreSQL)
 - Stop the stack: `docker compose -f deploy/docker-compose.yml down` (add `--volumes` to wipe the database; ask first)
 - Webhook tunnel for local dev: `cloudflared tunnel --url http://localhost:8080`
+- Manual Telegram checks before step 4 (local database only): `dotnet run tools/dev-seed/seed-cook-bot.cs -- --env-file deploy/.env [--phone-customer <phone>] [--webhook-url https://<api tunnel>] [--owner-telegram-id <id>]` registers the `TELEGRAM_PLATFORM_BOT_TOKEN` bot as a cook's bot (token encrypted with the compose key), optionally adds a phone customer and calls `setWebhook` for `/tg/<botId>`. Without `--env-file` it targets `dotnet run --project src/Api` (key from `appsettings.Development.json`) and needs `--bot-token`. Each run adds another phone customer. Afterwards: `deleteWebhook` on the bot
 - CI: `.github/workflows/ci.yml` runs backend build/test, web lint/build/test, and a compose smoke test
 
 # Conventions
