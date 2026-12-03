@@ -12,6 +12,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\TelegramSigner.cs" Link="Shared\TelegramSigner.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Api\Oshpazim.Api.csproj" />
   </ItemGroup>
 

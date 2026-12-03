@@ -39,6 +39,7 @@ public static class DependencyInjection
             .ValidateOnStart();
 
         services.AddSingleton<IBotTokenProtector, BotTokenProtector>();
+        services.AddScoped<Users.TelegramUserStore>();
 
         services.AddSingleton(serviceProvider =>
         {

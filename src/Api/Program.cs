@@ -44,5 +44,6 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 }).AllowAnonymous();
 
 app.MapMeEndpoint();
+app.MapMiniAppAuthEndpoints();
 
 await app.RunAsync();

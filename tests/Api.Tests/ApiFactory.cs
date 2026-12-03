@@ -9,7 +9,8 @@ namespace Oshpazim.Api.Tests;
 /// </summary>
 public sealed class ApiFactory(
     string postgresConnectionString,
-    IReadOnlyDictionary<string, string?>? overrides = null) : WebApplicationFactory<Program>
+    IReadOnlyDictionary<string, string?>? overrides = null,
+    Action<IWebHostBuilder>? configure = null) : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -23,5 +24,7 @@ public sealed class ApiFactory(
         {
             builder.UseSetting(key, value);
         }
+
+        configure?.Invoke(builder);
     }
 }
