@@ -51,9 +51,6 @@ services:
       Auth__JwtSigningKey: ${JWT_SIGNING_KEY:?JWT_SIGNING_KEY is required (see deploy/.env.example)}
       # First owner's Telegram ID; empty disables the bootstrap (see deploy/.env.example).
       Auth__BootstrapOwnerTelegramId: ${OWNER_TELEGRAM_ID:-}
-      # Browser origins allowed by CORS; the API ignores empty entries.
-      Cors__AllowedOrigins__0: ${MINIAPP_ORIGIN:-}
-      Cors__AllowedOrigins__1: ${ADMIN_ORIGIN:-}
     ports:
       # Loopback only: target for `cloudflared tunnel --url http://localhost:8080` in local dev.
       - "127.0.0.1:${API_PORT:-8080}:8080"

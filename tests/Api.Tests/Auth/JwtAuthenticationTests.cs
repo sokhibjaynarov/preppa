@@ -7,7 +7,6 @@ using Microsoft.IdentityModel.JsonWebTokens;
 using Oshpazim.Api.Auth;
 using Oshpazim.Api.Tests.Seed;
 using Oshpazim.Domain.Users;
-using AspNetCoreCorsOptions = Microsoft.AspNetCore.Cors.Infrastructure.CorsOptions;
 
 namespace Oshpazim.Api.Tests.Auth;
 
@@ -195,42 +194,6 @@ public sealed class JwtAuthenticationTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.OK, ready.StatusCode);
     }
 
-    [Fact]
-    public async Task Cors_AllowsConfiguredOriginOnly()
-    {
-        const string allowedOrigin = "https://app.oshpazim.example";
-        await using var factory = new ApiFactory(
-            UnreachablePostgres.ConnectionString(),
-            new Dictionary<string, string?>
-            {
-                ["Cors:AllowedOrigins:0"] = allowedOrigin,
-
-                // docker-compose passes an unset origin as an empty string: it must be ignored.
-                ["Cors:AllowedOrigins:1"] = "",
-            });
-        using var client = factory.CreateClient();
-
-        using var allowed = await client.SendAsync(Preflight(allowedOrigin), Ct);
-        using var other = await client.SendAsync(Preflight("https://evil.example"), Ct);
-        using var actual = await client.SendAsync(
-            new HttpRequestMessage(HttpMethod.Get, "/api/me") { Headers = { { "Origin", allowedOrigin } } },
-            Ct);
-
-        Assert.Equal(HttpStatusCode.NoContent, allowed.StatusCode);
-        Assert.Equal([allowedOrigin], allowed.Headers.GetValues("Access-Control-Allow-Origin"));
-        Assert.False(other.Headers.Contains("Access-Control-Allow-Origin"));
-
-        // The browser can read a 401 from the allowed origin (and so knows to sign in again).
-        Assert.Equal(HttpStatusCode.Unauthorized, actual.StatusCode);
-        Assert.Equal([allowedOrigin], actual.Headers.GetValues("Access-Control-Allow-Origin"));
-
-        var corsOptions = factory.Services.GetRequiredService<IOptions<AspNetCoreCorsOptions>>().Value;
-        var policy = corsOptions.GetPolicy(corsOptions.DefaultPolicyName);
-        Assert.NotNull(policy);
-        Assert.Equal([allowedOrigin], policy.Origins);
-        Assert.False(policy.SupportsCredentials);
-    }
-
     [Theory]
     [InlineData("c2hvcnQtand0LWtleS1vbmx5LTMxLWJ5dGVzLWxvbg==")] // 31 bytes
     [InlineData("not base64!")]
@@ -260,17 +223,6 @@ public sealed class JwtAuthenticationTests(ApiPostgresFixture fixture)
 
         Assert.Equal(expected, options.BootstrapOwnerTelegramId);
     }
-
-    private static HttpRequestMessage Preflight(string origin) =>
-        new(HttpMethod.Options, "/api/me")
-        {
-            Headers =
-            {
-                { "Origin", origin },
-                { "Access-Control-Request-Method", "GET" },
-                { "Access-Control-Request-Headers", "authorization" },
-            },
-        };
 
     private static string?[] RolesOf(JsonElement me) =>
         me.GetProperty("roles").EnumerateArray().Select(role => role.GetString()).ToArray();
