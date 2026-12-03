@@ -29,13 +29,13 @@ Toolchain: .NET SDK 10.0.401+ (`global.json`), Node 24 LTS (`.nvmrc`), Docker De
 - New migration: `dotnet ef migrations add <Name> --project src/Infrastructure --output-dir Persistence/Migrations`
 - Apply migrations to the local database: `dotnet ef database update --project src/Infrastructure` (the API also applies them on startup when `Database:ApplyMigrationsOnStartup` is true: Development and docker-compose)
 - Run API locally: start only the database (`docker compose -f deploy/docker-compose.yml up -d postgres`; if the full stack is up, first `docker compose -f deploy/docker-compose.yml stop api`, which holds port 8080), then `dotnet run --project src/Api` → http://localhost:8080. First time, set the platform bot token (user secrets; required, the API validates it on start): `dotnet user-secrets set "Telegram:PlatformBotToken" "<test bot token>" --project src/Api`
-- A `deploy/.env` created from an older `deploy/.env.example` must get the new keys (`TELEGRAM_TOKEN_ENCRYPTION_KEY`, `TELEGRAM_PLATFORM_BOT_TOKEN`, `JWT_SIGNING_KEY`, `OWNER_TELEGRAM_ID`, `MINIAPP_ORIGIN`, `ADMIN_ORIGIN`), or `docker compose` refuses to start the api
+- A `deploy/.env` created from an older `deploy/.env.example` must get the new keys. Required (compose refuses to start the api without them, `:?` checks): `JWT_SIGNING_KEY`, `TELEGRAM_TOKEN_ENCRYPTION_KEY`, `TELEGRAM_PLATFORM_BOT_TOKEN`. Optional (default empty): `OWNER_TELEGRAM_ID`, `MINIAPP_ORIGIN`, `ADMIN_ORIGIN`
 - New secret key (`JWT_SIGNING_KEY`, `TELEGRAM_TOKEN_ENCRYPTION_KEY`; production never reuses the dev values): `openssl rand -base64 32`
 - Mini App: `npm --prefix web/miniapp run dev | build | test | lint`
 - Admin: `npm --prefix web/admin run dev | build | test | lint`. Dev proxies `/api` to http://localhost:8080. Sign-in needs `VITE_PLATFORM_BOT_USERNAME` (platform bot username without `@`, in `web/admin/.env.local`)
 - Admin Astryx CLI: `cd web/admin && npx astryx <cmd>` (component docs: `npx astryx component <Name>`)
 - Landing: `npm --prefix web/landing run dev | build`
-- Local stack, first time: `cp deploy/.env.example deploy/.env`
+- Local stack, first time: `cp deploy/.env.example deploy/.env`, then fill `TELEGRAM_TOKEN_ENCRYPTION_KEY` and `JWT_SIGNING_KEY` (each `openssl rand -base64 32`) and `TELEGRAM_PLATFORM_BOT_TOKEN` (real bot token from BotFather); the example ships them blank on purpose and compose refuses to start until they are set
 - Local stack: `docker compose -f deploy/docker-compose.yml up -d --build --wait`
 - Only the database: `docker compose -f deploy/docker-compose.yml up -d postgres`
 - Stack health: `curl -k https://localhost/health` (liveness), `curl -k https://localhost/health/ready` (PostgreSQL)
@@ -60,6 +60,8 @@ Toolchain: .NET SDK 10.0.401+ (`global.json`), Node 24 LTS (`.nvmrc`), Docker De
 
 # Gotchas
 
+- Mini App in dev: tunnel the Mini App's Vite port (`cloudflared tunnel --url http://localhost:5173`, or the port Vite prints) and set the tunnel URL with `?b=<botId>` as the bot's Mini App URL in BotFather. `web/miniapp/vite.config.ts` allows `.trycloudflare.com` hosts.
+- New cook or customer API endpoints must be mapped under `RequireCookTenant()` / `RequireCustomerTenant()` (`src/Api/Auth/TenantEndpointExtensions.cs`), the only places a request sets its tenant. Admin/platform endpoints have no tenant and read cook tables with `IgnoreQueryFilters([TenantFilter.Name])`.
 - The admin Telegram Login Widget works only on a domain set with BotFather `/setdomain` for the platform bot, not on `localhost`. In dev expose Vite with `cloudflared tunnel --url http://localhost:5173`, run `/setdomain` with the tunnel domain, and open the admin panel through it.
 - Telegram `web_app` inline buttons do not work in groups. Group posts use url buttons (see SPEC "Telegram bot").
 - Managed Bots (Bot API 9.6: `getManagedBotToken`, `managed_bot` update) and `setMyProfilePhoto` (9.4) are new. If the Telegram.Bot NuGet version lacks them, call them through a small raw-HTTP wrapper.

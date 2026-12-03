@@ -102,6 +102,8 @@ public sealed class BotTokenProtectorTests
     [InlineData("no-colon")]
     [InlineData("abc:def")]
     [InlineData("123:bad token")]
+    [InlineData("123:abc\n")]
+    [InlineData("١٢٣:abc")]
     public void Options_RejectMalformedPlatformBotToken(string token)
     {
         var options = BuildOptions(NewKey(), token);

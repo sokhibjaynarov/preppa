@@ -6,7 +6,7 @@ internal static partial class TelegramOptionsValidator
 {
     private const int KeySize = 32;
 
-    [GeneratedRegex(@"^\d+:[A-Za-z0-9_-]+$")]
+    [GeneratedRegex(@"^[0-9]+:[A-Za-z0-9_-]+\z")]
     private static partial Regex PlatformBotTokenPattern();
 
     /// <summary>Returns the key bytes, or null when the value is not base64 of exactly 32 bytes.</summary>

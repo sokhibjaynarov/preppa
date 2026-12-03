@@ -30,7 +30,9 @@ if (app.Services.GetRequiredService<IOptions<DatabaseOptions>>().Value.ApplyMigr
     await app.Services.ApplyMigrationsAsync(app.Lifetime.ApplicationStopping);
 }
 
+// Unhandled exceptions become a ProblemDetails 500 without details (Sentry still captures them).
 // Empty 4xx responses (401, 403, 404) get a generic ProblemDetails body: no failure reason.
+app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseCors();
 app.UseAuthentication();
