@@ -54,6 +54,8 @@ public sealed partial class OshpazimDbContext(DbContextOptions<OshpazimDbContext
 
     public DbSet<TgGroup> TgGroups => Set<TgGroup>();
 
+    public DbSet<GroupOffice> GroupOffices => Set<GroupOffice>();
+
     public DbSet<Office> Offices => Set<Office>();
 
     public DbSet<CookCustomer> CookCustomers => Set<CookCustomer>();

@@ -92,6 +92,24 @@ public sealed class CookBotTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
+    public async Task LinkedGroup_PostsInTheCooksLanguageUntilChanged()
+    {
+        var cook = await ApiSeed.SeedCookAsync(fixture.Services);
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+            await db.Users.IgnoreQueryFilters().Where(user => user.Id == cook.OwnerUserId)
+                .ExecuteUpdateAsync(set => set.SetProperty(user => user.Language, Language.Ru), TestContext.Current.CancellationToken);
+        }
+
+        await LinkGroupAsync(cook, NextChatId(), "Ofis", addedBy: ApiSeed.NextTelegramId());
+
+        var group = Assert.Single(await GroupsAsync(cook))!;
+        Assert.Equal("ru", group["language"]!.GetValue<string>());
+        Assert.Empty(group["officeIds"]!.AsArray());
+    }
+
+    [Fact]
     public async Task OneToken_LinksSeveralGroups()
     {
         var cook = await ApiSeed.SeedCookAsync(fixture.Services);

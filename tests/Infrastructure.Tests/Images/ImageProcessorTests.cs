@@ -181,6 +181,29 @@ public sealed class ImageProcessorTests
         Assert.Equal(40_000_000, ImageProcessor.MaxPixelsFullDecode);
     }
 
+    [Fact]
+    public void ToJpeg_ConvertsStoredWebpForTelegram_FlatteningTransparencyOnWhite()
+    {
+        var webp = ImageProcessor.ToWebp(PngWithAlpha(100, 100)).Content;
+
+        var jpeg = ImageProcessor.ToJpeg(webp);
+
+        using var codec = SKCodec.Create(new MemoryStream(jpeg));
+        Assert.Equal(SKEncodedImageFormat.Jpeg, codec.EncodedFormat);
+        Assert.Equal((100, 100), (codec.Info.Width, codec.Info.Height));
+        using var decoded = SKBitmap.Decode(jpeg);
+        Assert.Equal(White, NearestQuadrantColor(decoded.GetPixel(50, 10)));
+        Assert.Equal(Red, NearestQuadrantColor(decoded.GetPixel(50, 90)));
+    }
+
+    [Fact]
+    public void ToJpeg_NotAnImage_IsRejected()
+    {
+        var error = Assert.Throws<ImageRejectedException>(() => ImageProcessor.ToJpeg("nope"u8.ToArray()));
+
+        Assert.Equal(ImageRejection.NotAnImage, error.Reason);
+    }
+
     private static void AssertWebp(ProcessedImage result, int width, int height)
     {
         Assert.Equal("image/webp", ProcessedImage.ContentType);

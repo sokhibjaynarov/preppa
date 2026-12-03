@@ -147,8 +147,16 @@ public sealed class GroupMembershipHandler(
         var now = time.GetUtcNow();
         if (group is null)
         {
+            // Posts go out in the cook's language until the cook picks the group's own (SPEC "Menyu posti").
+            var language = await (
+                    from cook in db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
+                    join owner in db.Users.IgnoreQueryFilters([TenantFilter.Name]) on cook.OwnerUserId equals owner.Id
+                    where cook.Id == bot.CookId
+                    select owner.Language)
+                .SingleAsync(cancellationToken);
             group = new TgGroup
             {
+                Language = language,
                 CookId = bot.CookId,
                 CookBotId = cookBotId,
                 ChatId = chat.Id,

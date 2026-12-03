@@ -138,6 +138,9 @@ public sealed class CookGraph
         };
         db.AuditLog.Add(audit);
         await db.SaveChangesAsync(cancellationToken);
+        var groupOffice = new GroupOffice { CookId = cook.Id, GroupId = group.Id, OfficeId = office.Id };
+        db.GroupOffices.Add(groupOffice);
+        await db.SaveChangesAsync(cancellationToken);
 
         var dish = new Dish { CookId = cook.Id, Name = "Osh", Category = DishCategory.SecondCourse, Price = 30_000 };
         var menu = new DailyMenu
@@ -268,6 +271,7 @@ public sealed class CookGraph
                 new(typeof(CookBot), bot.Id),
                 new(typeof(Office), office.Id),
                 new(typeof(TgGroup), group.Id),
+                new(typeof(GroupOffice), groupOffice.Id),
                 new(typeof(BotCreationRequest), creationRequest.Id),
                 new(typeof(GroupLinkToken), groupLinkToken.Id),
                 new(typeof(CookBotSetupStep), setupStep.Id),

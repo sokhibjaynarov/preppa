@@ -12,7 +12,7 @@ public static class SchemaExpectations
     public static readonly string[] Tables =
     [
         "users", "admin_users", "phone_verification_requests", "plans", "settings", "invites", "broadcasts",
-        "cooks", "cook_bots", "tg_groups", "offices", "cook_customers",
+        "cooks", "cook_bots", "tg_groups", "group_offices", "offices", "cook_customers",
         "cook_registrations", "bot_creation_requests", "group_link_tokens", "cook_bot_setup_steps",
         "message_templates", "bot_errors", "telegram_updates", "outbox_messages", "events", "audit_log",
         "dishes", "daily_menus", "daily_menu_items", "menu_posts", "orders", "order_items",
@@ -56,6 +56,7 @@ public static class SchemaExpectations
         new("cook_bot_setup_steps", "cook_bot_id, kind", null, false),
         new("cook_customers", "cook_id, user_id", null, false),
         new("tg_groups", "cook_bot_id, chat_id", null, false),
+        new("group_offices", "group_id, office_id", null, false),
         new("message_templates", "key, lang, cook_id", null, true),
         new("menu_posts", "menu_id, group_id", null, false),
         new("orders", "client_request_id", null, false),

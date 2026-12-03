@@ -44,6 +44,40 @@ public static class ImageProcessor
     }
 
     /// <summary>
+    /// A stored image as JPEG for Telegram (sendPhoto takes JPEG/PNG, not WebP): same size, transparency flattened
+    /// on white, quality 90. The input is our own WebP, already small and metadata-free.
+    /// </summary>
+    public static byte[] ToJpeg(byte[] stored)
+    {
+        ArgumentNullException.ThrowIfNull(stored);
+        using var data = SKData.CreateCopy(stored);
+        using var codec = SKCodec.Create(data) ?? throw new ImageRejectedException(ImageRejection.NotAnImage);
+        var info = codec.Info;
+        if ((long)info.Width * info.Height > MaxPixelsFullDecode)
+        {
+            throw new ImageRejectedException(ImageRejection.TooManyPixels);
+        }
+
+        using var srgb = SKColorSpace.CreateSrgb();
+        using var decoded = new SKBitmap(new SKImageInfo(info.Width, info.Height, SKColorType.Rgba8888, SKAlphaType.Premul, srgb));
+        if (codec.GetPixels(decoded.Info, decoded.GetPixels()) != SKCodecResult.Success)
+        {
+            throw new ImageRejectedException(ImageRejection.NotAnImage);
+        }
+
+        using var flat = new SKBitmap(new SKImageInfo(info.Width, info.Height, SKColorType.Rgba8888, SKAlphaType.Opaque, colorspace: null));
+        using (var canvas = new SKCanvas(flat))
+        {
+            canvas.Clear(SKColors.White);
+            canvas.DrawBitmap(decoded, 0, 0, SKSamplingOptions.Default);
+        }
+
+        using var jpeg = flat.PeekPixels().Encode(SKEncodedImageFormat.Jpeg, 90)
+            ?? throw new InvalidOperationException("JPEG encoding failed.");
+        return jpeg.ToArray();
+    }
+
+    /// <summary>
     /// Decodes into sRGB at no more than <see cref="MaxSide"/> on the longest side (before orientation).
     /// JPEG and WebP decode natively at a reduced scale, so a large photo never needs its full-size pixels.
     /// </summary>
