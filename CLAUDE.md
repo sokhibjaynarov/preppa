@@ -1,0 +1,60 @@
+# Oshpazim — uy oshpazlari platformasi
+
+Telegram-based ordering platform for home cooks who deliver lunch to offices.
+The full spec is `docs/SPEC.md` (in Uzbek). Before each task, read the SPEC sections the task names.
+The "Qabul mezonlari" section of the SPEC is the definition of done.
+The landing page design is in `docs/landing.png`.
+
+# Layout
+
+- `src/Api` – ASP.NET Core: REST API, bot webhooks, Hangfire
+- `src/Domain` – entities and rules (bonus, deadline, balance)
+- `src/Infrastructure` – EF Core, Telegram client, Cloudflare R2
+- `tests` – unit and integration tests
+- `web/miniapp` – React + Vite: customer and cook modes (Telegram Mini App)
+- `web/admin` – React 19 + Vite + Astryx: super-admin panel
+- `web/landing` – Astro: landing page
+- `deploy` – docker-compose.yml, Caddyfile
+
+# Commands
+
+Keep this section accurate: update it as soon as real commands exist.
+
+- Backend build: `dotnet build`
+- Backend tests: `dotnet test`
+- One test: `dotnet test --filter "FullyQualifiedName~<TestName>"`
+- Mini App: `npm --prefix web/miniapp run dev | build | test`
+- Admin: `npm --prefix web/admin run dev | build | test`
+- Landing: `npm --prefix web/landing run build`
+- Local stack: `docker compose -f deploy/docker-compose.yml up -d`
+- Webhook tunnel for local dev: `cloudflared tunnel --url http://localhost:8080`
+
+# Conventions
+
+- Money is whole so'm in `bigint` / `long`. No floats, no fractional amounts.
+- Store time as `timestamptz` (UTC). Compute business days and deadlines in Asia/Tashkent.
+- Every cook-owned table has `cook_id`. An EF Core global query filter scopes every query to the cook in the JWT. Cross-tenant access returns 404.
+- Deadlines, portion limits and bonuses are enforced on the server only. Client timers are display only.
+- Portion limit is one atomic `UPDATE ... WHERE sold_count + @qty <= portion_limit`, never read-then-write.
+- Order + items + sold_count are one transaction. Deadline close + bonus + ledger are one transaction.
+- Order submit is idempotent via `client_request_id`.
+- Bot tokens are AES-GCM encrypted at rest and never logged or returned by any API.
+- One webhook per bot at `/tg/{botId}`, each with its own `secret_token`.
+- UI text is Uzbek (Latin) and Russian via i18n files. Bot texts live in `message_templates`.
+- Admin uses Astryx pinned to an exact version (no `^` or `~`). Mini App and landing do not use Astryx.
+- Images go to Cloudflare R2 as 800 px WebP. The database stores only the object key.
+
+# Gotchas
+
+- Telegram `web_app` inline buttons do not work in groups. Group posts use url buttons (see SPEC "Telegram bot").
+- Managed Bots (Bot API 9.6: `getManagedBotToken`, `managed_bot` update) and `setMyProfilePhoto` (9.4) are new. If the Telegram.Bot NuGet version lacks them, call them through a small raw-HTTP wrapper.
+- `initData` must be validated with the token of the bot whose Mini App sent it. The bot id comes from the Mini App URL (`?b=<botId>`).
+- Hangfire's shortest recurring interval is 1 minute, so UpdateMenuPosts is a `BackgroundService`.
+- Personal data (names, phones) stays in PostgreSQL on the server in Uzbekistan. Only dish images and encrypted backups go to R2.
+- Admin needs React 19 (Astryx peer dependency).
+
+# Working style
+
+- Work on one step of SPEC "Qurish tartibi" at a time. Show a plan first and wait for approval.
+- For every acceptance criterion a step touches, write a test. Report the command you ran and its output.
+- Ask before running destructive database commands or touching secrets in `.env`.
