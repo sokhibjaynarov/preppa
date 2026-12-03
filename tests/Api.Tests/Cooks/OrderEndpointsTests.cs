@@ -1,0 +1,231 @@
+using System.Net;
+using System.Net.Http.Json;
+using Oshpazim.Api.Cooks;
+using Oshpazim.Domain.Orders;
+
+namespace Oshpazim.Api.Tests.Cooks;
+
+public sealed class OrderEndpointsTests(ApiPostgresFixture fixture)
+{
+    private static CancellationToken Ct => CookApi.Ct;
+
+    // ---- Phone customers ----
+
+    [Fact]
+    public async Task PhoneCustomer_CreateAndList()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var office = await OfficeAsync(api);
+
+        var created = await api.PostAsync<CookCustomerResponse>("/api/cook/customers", new { name = "Dilnoza", phone = "90 111 22 33", officeId = office });
+
+        Assert.Equal(("Dilnoza", "+998901112233", (long?)office), (created.FirstName, created.Phone, created.OfficeId));
+        var list = await api.GetAsync<List<CookCustomerResponse>>("/api/cook/customers?query=dil");
+        Assert.Equal([created.Id], list.Select(customer => customer.Id));
+        Assert.Empty(await api.GetAsync<List<CookCustomerResponse>>("/api/cook/customers?query=zzz"));
+    }
+
+    [Fact]
+    public async Task PhoneCustomer_SamePhoneTwice_Returns409WithExistingId()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var first = await api.PostAsync<CookCustomerResponse>("/api/cook/customers", new { name = "Dilnoza", phone = "+998 90 111 22 34" });
+
+        using var response = await api.Client.PostAsJsonAsync("/api/cook/customers", new { name = "Boshqa", phone = "901112234" }, CookApi.Json, Ct);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("customer_exists", await DishEndpointsTests.CodeAsync(response));
+        Assert.Equal(first.Id, await MenuEndpointsTests.ExistingIdAsync(response, "existingCustomerId"));
+    }
+
+    [Theory]
+    [InlineData("", "901112235")]
+    [InlineData("Dilnoza", "12")]
+    public async Task PhoneCustomer_Invalid_Returns400(string name, string phone)
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+
+        using var response = await api.Client.PostAsJsonAsync("/api/cook/customers", new { name, phone }, CookApi.Json, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    // ---- Orders on behalf of a customer ----
+
+    [Fact]
+    public async Task Place_OnBehalf_CreatesOrderWithAmounts()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var (menu, customer, office) = await SetupAsync(api);
+
+        var placed = await PlaceAsync(api, menu, customer, (menu.Items[0].Id, 2));
+
+        Assert.Equal(HttpStatusCode.Created, placed.Status);
+        var order = placed.Body!.Order;
+        Assert.Equal((customer, office, 60_000L, 5_000L, 65_000L, OrderStatus.Accepted), (order.CustomerId, order.OfficeId, order.Subtotal, order.DeliveryFee, order.Total, order.Status));
+        Assert.Equal("Dilnoza", order.CustomerName);
+        Assert.Equal([(menu.Items[0].Id, 2)], order.Items.Select(item => (item.MenuItemId, item.Qty)));
+    }
+
+    [Fact]
+    public async Task Place_SameRequestIdTwice_Returns200WithSameOrder()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var (menu, customer, _) = await SetupAsync(api);
+        var requestId = Guid.NewGuid();
+
+        var first = await PlaceAsync(api, menu, customer, requestId, (menu.Items[0].Id, 1));
+        var second = await PlaceAsync(api, menu, customer, requestId, (menu.Items[0].Id, 1));
+
+        Assert.Equal((HttpStatusCode.Created, HttpStatusCode.OK), (first.Status, second.Status));
+        Assert.Equal(first.Body!.Order.Id, second.Body!.Order.Id);
+    }
+
+    [Fact]
+    public async Task Place_SecondOrderOtherRequestId_Returns409WithExistingId()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var (menu, customer, _) = await SetupAsync(api);
+        var first = await PlaceAsync(api, menu, customer, (menu.Items[0].Id, 1));
+
+        using var response = await PostOrderAsync(api, menu.Id, customer, Guid.NewGuid(), (menu.Items[0].Id, 1));
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("already_ordered", await DishEndpointsTests.CodeAsync(response));
+        Assert.Equal(first.Body!.Order.Id, await MenuEndpointsTests.ExistingIdAsync(response, "existingOrderId"));
+    }
+
+    [Fact]
+    public async Task Place_OverLimit_Returns409SoldOut()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var (menu, customer, _) = await SetupAsync(api);
+
+        using var response = await PostOrderAsync(api, menu.Id, customer, Guid.NewGuid(), (menu.Items[0].Id, 6)); // limit 5
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("sold_out", await DishEndpointsTests.CodeAsync(response));
+    }
+
+    [Fact]
+    public async Task Place_AfterCloseNow_Returns409DeadlinePassed()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var (menu, customer, _) = await SetupAsync(api);
+        await api.PostAsync<MenuResponse>($"/api/cook/menus/{menu.Id}/close-now", new { });
+
+        using var response = await PostOrderAsync(api, menu.Id, customer, Guid.NewGuid(), (menu.Items[0].Id, 1));
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("deadline_passed", await DishEndpointsTests.CodeAsync(response));
+    }
+
+    [Fact]
+    public async Task ChangeAndCancel_MovePortions()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var (menu, customer, office) = await SetupAsync(api);
+        var placed = await PlaceAsync(api, menu, customer, (menu.Items[0].Id, 2));
+        var orderId = placed.Body!.Order.Id;
+
+        var changed = await api.PutAsync<PlacedOrderResponse>($"/api/cook/orders/{orderId}", new
+        {
+            officeId = office, items = new[] { new { menuItemId = menu.Items[0].Id, qty = 4 } }, paymentMethod = "card", comment = "Piyozsiz",
+        });
+        Assert.Equal((4, OrderPaymentMethod.Card, "Piyozsiz"), (changed.Order.Items.Single().Qty, changed.Order.PaymentMethod, changed.Order.Comment));
+        Assert.Equal(4, (await api.GetAsync<MenuResponse>($"/api/cook/menus/{menu.Id}")).Items[0].SoldCount);
+
+        var cancelled = await api.PostAsync<PlacedOrderResponse>($"/api/cook/orders/{orderId}/cancel", new { });
+        Assert.Equal(OrderStatus.Cancelled, cancelled.Order.Status);
+        Assert.Equal(0, (await api.GetAsync<MenuResponse>($"/api/cook/menus/{menu.Id}")).Items[0].SoldCount);
+    }
+
+    [Fact]
+    public async Task MenuOrders_ListsWithDishAndOfficeTotals()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var (menu, customer, office) = await SetupAsync(api);
+        var other = await api.PostAsync<CookCustomerResponse>("/api/cook/customers", new { name = "Jasur", phone = "90 222 33 44", officeId = office });
+        await PlaceAsync(api, menu, customer, (menu.Items[0].Id, 2));
+        await PlaceAsync(api, menu, other.Id, (menu.Items[0].Id, 1));
+        var cancelled = await api.PostAsync<CookCustomerResponse>("/api/cook/customers", new { name = "Bekor", phone = "90 222 33 45", officeId = office });
+        var toCancel = await PlaceAsync(api, menu, cancelled.Id, (menu.Items[0].Id, 1));
+        await api.PostAsync<PlacedOrderResponse>($"/api/cook/orders/{toCancel.Body!.Order.Id}/cancel", new { });
+
+        var list = await api.GetAsync<MenuOrdersResponse>($"/api/cook/menus/{menu.Id}/orders");
+
+        Assert.Equal(3, list.Orders.Count);
+        var dish = Assert.Single(list.Dishes);
+        Assert.Equal((menu.Items[0].Id, 3), (dish.MenuItemId, dish.Qty));
+        var byOffice = Assert.Single(list.Offices);
+        Assert.Equal((office, 2, 65_000L + 35_000L), (byOffice.OfficeId, byOffice.Orders, byOffice.Total));
+    }
+
+    // ---- Isolation ----
+
+    [Fact]
+    public async Task OtherCooksOrdersAndCustomers_Return404()
+    {
+        using var a = await CookApi.CreateAsync(fixture);
+        using var b = await CookApi.CreateAsync(fixture);
+        var (menuB, customerB, officeB) = await SetupAsync(b);
+        var orderB = (await PlaceAsync(b, menuB, customerB, (menuB.Items[0].Id, 1))).Body!.Order.Id;
+        var (menuA, _, officeA) = await SetupAsync(a);
+
+        HttpResponseMessage[] responses =
+        [
+            await a.Client.GetAsync($"/api/cook/menus/{menuB.Id}/orders", Ct),
+            await a.Client.GetAsync($"/api/cook/orders/{orderB}", Ct),
+            await a.Client.GetAsync($"/api/cook/customers/{customerB}", Ct),
+            await a.Client.PutAsJsonAsync($"/api/cook/orders/{orderB}", new { officeId = officeA, items = new[] { new { menuItemId = menuB.Items[0].Id, qty = 2 } }, paymentMethod = "cash" }, CookApi.Json, Ct),
+            await a.Client.PostAsJsonAsync($"/api/cook/orders/{orderB}/cancel", new { }, Ct),
+            await PostOrderAsync(a, menuB.Id, customerB, Guid.NewGuid(), (menuB.Items[0].Id, 1)),
+        ];
+
+        Assert.All(responses, response => Assert.Equal(HttpStatusCode.NotFound, response.StatusCode));
+
+        // A's own menu with B's customer: the customer does not exist for A.
+        using var foreignCustomer = await PostOrderAsync(a, menuA.Id, customerB, Guid.NewGuid(), (menuA.Items[0].Id, 1));
+        Assert.Equal(HttpStatusCode.BadRequest, foreignCustomer.StatusCode);
+        Assert.DoesNotContain(customerB, (await a.GetAsync<List<CookCustomerResponse>>("/api/cook/customers")).Select(c => c.Id));
+        Assert.Equal(1, (await b.GetAsync<MenuResponse>($"/api/cook/menus/{menuB.Id}")).Items[0].SoldCount);
+        _ = officeB;
+    }
+
+    // ---- helpers ----
+
+    private static async Task<long> OfficeAsync(CookApi api) =>
+        (await api.PostAsync<OfficeResponse>("/api/cook/offices", new { name = "IT Park", deliveryFee = 5_000 })).Id;
+
+    /// <summary>An open menu (plov 30 000, limit 5), an office with 5 000 delivery and a phone customer there.</summary>
+    private static async Task<(MenuResponse Menu, long Customer, long Office)> SetupAsync(CookApi api)
+    {
+        var office = await OfficeAsync(api);
+        var menu = await MenuEndpointsTests.PublishedAsync(api);
+        var customer = await api.PostAsync<CookCustomerResponse>(
+            "/api/cook/customers", new { name = "Dilnoza", phone = $"90 {Random.Shared.Next(100, 999)} {Random.Shared.Next(10, 99)} {Random.Shared.Next(10, 99)}", officeId = office });
+        return (menu, customer.Id, office);
+    }
+
+    private static Task<(HttpStatusCode Status, PlacedOrderResponse? Body)> PlaceAsync(
+        CookApi api, MenuResponse menu, long customer, params (long Item, int Qty)[] lines) =>
+        PlaceAsync(api, menu, customer, Guid.NewGuid(), lines);
+
+    private static async Task<(HttpStatusCode Status, PlacedOrderResponse? Body)> PlaceAsync(
+        CookApi api, MenuResponse menu, long customer, Guid requestId, params (long Item, int Qty)[] lines)
+    {
+        using var response = await PostOrderAsync(api, menu.Id, customer, requestId, lines);
+        var body = response.IsSuccessStatusCode ? await response.Content.ReadFromJsonAsync<PlacedOrderResponse>(CookApi.Json, Ct) : null;
+        return (response.StatusCode, body);
+    }
+
+    private static Task<HttpResponseMessage> PostOrderAsync(
+        CookApi api, long menuId, long customer, Guid requestId, params (long Item, int Qty)[] lines) =>
+        api.Client.PostAsJsonAsync($"/api/cook/menus/{menuId}/orders", new
+        {
+            clientRequestId = requestId,
+            cookCustomerId = customer,
+            items = lines.Select(line => new { menuItemId = line.Item, qty = line.Qty }).ToArray(),
+            paymentMethod = "cash",
+        }, CookApi.Json, Ct);
+}

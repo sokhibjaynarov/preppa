@@ -78,6 +78,7 @@ public static class DependencyInjection
         services.AddSingleton<BotGateway>();
         services.AddSingleton<PlatformBot>();
         services.AddScoped<Users.TelegramUserStore>();
+        services.AddScoped<Orders.OrderService>();
 
         // Singleton on purpose: every merge opens its own scope, so its context never inherits a request's tenant.
         services.AddSingleton<Users.CustomerProfileMerger>();
