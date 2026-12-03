@@ -20,6 +20,8 @@ public sealed partial class OshpazimDbContext(DbContextOptions<OshpazimDbContext
 
     public DbSet<AdminUser> AdminUsers => Set<AdminUser>();
 
+    public DbSet<PhoneVerificationRequest> PhoneVerificationRequests => Set<PhoneVerificationRequest>();
+
     public DbSet<Plan> Plans => Set<Plan>();
 
     public DbSet<Setting> Settings => Set<Setting>();

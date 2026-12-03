@@ -5,7 +5,7 @@ using System.Text;
 
 namespace Oshpazim.Infrastructure.Telegram.Auth;
 
-/// <summary>Shared parsing and HMAC checking for Telegram signed payloads (Mini App initData, requestContact response, Login Widget).</summary>
+/// <summary>Shared parsing and HMAC checking for Telegram signed payloads (Mini App initData, Login Widget).</summary>
 internal static class WebAppSignature
 {
     internal const int MaxInputLength = 10 * 1024;

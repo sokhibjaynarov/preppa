@@ -12,7 +12,8 @@ using Oshpazim.Infrastructure.Telegram;
 
 namespace Oshpazim.Api.Tests.Seed;
 
-public sealed record SeededCook(long CookId, long OwnerUserId, long OwnerTelegramId, long BotId, string BotToken);
+/// <param name="WebhookSecret">The bot's expected <c>X-Telegram-Bot-Api-Secret-Token</c>.</param>
+public sealed record SeededCook(long CookId, long OwnerUserId, long OwnerTelegramId, long BotId, string BotToken, string WebhookSecret);
 
 public sealed record SeededAdmin(long UserId, long TelegramId);
 
@@ -51,6 +52,7 @@ public static class ApiSeed
         var botId = Interlocked.Increment(ref _nextBotId);
         var token = botToken ?? NewBotToken(botId);
         var telegramId = NextTelegramId();
+        var webhookSecret = Guid.NewGuid().ToString("N");
 
         var owner = new User { TelegramUserId = telegramId, FirstName = "Owner" };
         var cook = new Cook { DisplayName = "Cook " + botId, Owner = owner };
@@ -63,12 +65,12 @@ public static class ApiSeed
             BotId = botId,
             Username = $"cook_{botId}_bot",
             TokenEncrypted = protector.Protect(botId, token),
-            WebhookSecret = Guid.NewGuid().ToString("N"),
+            WebhookSecret = webhookSecret,
             Status = status,
         });
         await db.SaveChangesAsync();
 
-        return new SeededCook(cook.Id, owner.Id, telegramId, botId, token);
+        return new SeededCook(cook.Id, owner.Id, telegramId, botId, token, webhookSecret);
     }
 
     /// <summary>A user with an <c>admin_users</c> row of the given role.</summary>

@@ -18,12 +18,12 @@ public sealed class ActiveBotToken(long cookId, string token)
 }
 
 /// <summary>
-/// Steps shared by every endpoint that checks data a cook's bot signed (Mini App <c>initData</c>, a
-/// <c>requestContact</c> response), so the fail-closed rules live in one place.
+/// Steps shared by every endpoint that checks data a cook's bot signed (Mini App <c>initData</c>), so the
+/// fail-closed rules live in one place.
 /// </summary>
 public static class BotSignedData
 {
-    /// <summary>8 KB of signed data; a real <c>initData</c> or contact response is well under 2 KB.</summary>
+    /// <summary>8 KB of signed data; a real <c>initData</c> is well under 2 KB.</summary>
     public const int MaxLength = 8192;
 
     /// <summary>

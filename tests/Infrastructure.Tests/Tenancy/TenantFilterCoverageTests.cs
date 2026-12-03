@@ -8,10 +8,13 @@ namespace Oshpazim.Infrastructure.Tests.Tenancy;
 /// <summary>Model-level guarantees: a new table cannot silently skip tenant isolation.</summary>
 public sealed class TenantFilterCoverageTests
 {
-    /// <summary>Platform tables: no cook data, reached only by admin endpoints (roles, step 3).</summary>
+    /// <summary>
+    /// Platform tables: no cook data, reached only by admin endpoints (roles, step 3) and platform processes
+    /// (phone verification: the customer's own Mini App session and the bot webhook).
+    /// </summary>
     private static readonly Type[] PlatformTables =
     [
-        typeof(AdminUser), typeof(Plan), typeof(Setting), typeof(Invite), typeof(Broadcast),
+        typeof(AdminUser), typeof(PhoneVerificationRequest), typeof(Plan), typeof(Setting), typeof(Invite), typeof(Broadcast),
     ];
 
     [Fact]

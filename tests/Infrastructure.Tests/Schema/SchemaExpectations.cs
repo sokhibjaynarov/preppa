@@ -11,7 +11,7 @@ public static class SchemaExpectations
 {
     public static readonly string[] Tables =
     [
-        "users", "admin_users", "plans", "settings", "invites", "broadcasts",
+        "users", "admin_users", "phone_verification_requests", "plans", "settings", "invites", "broadcasts",
         "cooks", "cook_bots", "tg_groups", "offices", "cook_customers",
         "message_templates", "bot_errors", "events", "audit_log",
         "dishes", "daily_menus", "daily_menu_items", "menu_posts", "orders", "order_items",
@@ -46,6 +46,7 @@ public static class SchemaExpectations
     [
         new("users", "telegram_user_id", null, false),
         new("admin_users", "user_id", null, false),
+        new("phone_verification_requests", "user_id, bot_id", null, false),
         new("invites", "token", null, false),
         new("cook_bots", "bot_id", null, false),
         new("cook_customers", "cook_id, user_id", null, false),

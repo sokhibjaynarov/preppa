@@ -4,6 +4,7 @@ using Oshpazim.Api.Admin;
 using Oshpazim.Api.Auth;
 using Oshpazim.Api.Cooks;
 using Oshpazim.Api.Customers;
+using Oshpazim.Api.Telegram;
 using Oshpazim.Infrastructure;
 using Oshpazim.Infrastructure.Persistence;
 
@@ -21,6 +22,7 @@ builder.WebHost.UseSentry(options =>
 
 builder.Services.AddInfrastructure();
 builder.Services.AddOshpazimAuth();
+builder.Services.AddBotWebhooks();
 
 var app = builder.Build();
 
@@ -53,6 +55,7 @@ app.MapMiniAppAuthEndpoints();
 app.MapAdminAuthEndpoints();
 app.MapCookReadEndpoints();
 app.MapPhoneEndpoints();
+app.MapBotWebhookEndpoints();
 app.MapInvoiceEndpoints();
 
 await app.RunAsync();
