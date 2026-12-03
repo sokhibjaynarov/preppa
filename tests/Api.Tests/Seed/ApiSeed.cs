@@ -8,6 +8,8 @@ namespace Oshpazim.Api.Tests.Seed;
 
 public sealed record SeededCook(long CookId, long OwnerUserId, long OwnerTelegramId, long BotId, string BotToken);
 
+public sealed record SeededAdmin(long UserId, long TelegramId);
+
 /// <summary>
 /// Rows for API tests, inserted through a context with no tenant. Telegram ids, bot ids and tokens are unique
 /// per call, so tests can seed into the shared database in parallel.
@@ -52,5 +54,19 @@ public static class ApiSeed
         await db.SaveChangesAsync();
 
         return new SeededCook(cook.Id, owner.Id, telegramId, botId, token);
+    }
+
+    /// <summary>A user with an <c>admin_users</c> row of the given role.</summary>
+    public static async Task<SeededAdmin> SeedAdminAsync(IServiceProvider services, AdminRole role)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+
+        var telegramId = NextTelegramId();
+        var user = new User { TelegramUserId = telegramId, FirstName = "Admin" };
+        db.AdminUsers.Add(new AdminUser { User = user, Role = role });
+        await db.SaveChangesAsync();
+
+        return new SeededAdmin(user.Id, telegramId);
     }
 }

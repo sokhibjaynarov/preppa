@@ -60,7 +60,9 @@ public static class AuthServiceCollectionExtensions
         // No failure reason (expired, bad signature) in WWW-Authenticate: clients only learn "401".
         jwt.IncludeErrorDetails = false;
 
-        jwt.TokenValidationParameters = new TokenValidationParameters
+        jwt.Events = new JwtBearerEvents { OnTokenValidated = AdminTokenRevalidation.ValidateAsync };
+
+        jwt.TokenValidationParameters =new TokenValidationParameters
         {
             ValidIssuer = auth.Issuer,
             ValidAudiences = [Audiences.MiniApp, Audiences.Admin],

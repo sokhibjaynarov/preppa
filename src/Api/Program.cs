@@ -45,5 +45,6 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 
 app.MapMeEndpoint();
 app.MapMiniAppAuthEndpoints();
+app.MapAdminAuthEndpoints();
 
 await app.RunAsync();

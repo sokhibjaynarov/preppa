@@ -5,6 +5,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Oshpazim.Api.Auth;
+using Oshpazim.Api.Tests.Seed;
+using Oshpazim.Domain.Users;
 using AspNetCoreCorsOptions = Microsoft.AspNetCore.Cors.Infrastructure.CorsOptions;
 
 namespace Oshpazim.Api.Tests.Auth;
@@ -111,7 +113,8 @@ public sealed class JwtAuthenticationTests(ApiPostgresFixture fixture)
     [Fact]
     public async Task Me_WithAdminToken_ReturnsRoleWithoutCook()
     {
-        var issued = Issuer.IssueAdmin(userId: 302, telegramUserId: 7002, role: Roles.Support);
+        var admin = await ApiSeed.SeedAdminAsync(fixture.Services, AdminRole.Support);
+        var issued = Issuer.IssueAdmin(admin.UserId, admin.TelegramId, Roles.Support);
         using var client = fixture.CreateClient(issued.Token);
 
         using var response = await client.GetAsync("/api/me", Ct);
@@ -119,8 +122,8 @@ public sealed class JwtAuthenticationTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
         var me = body.RootElement;
-        Assert.Equal(302, me.GetProperty("userId").GetInt64());
-        Assert.Equal(7002, me.GetProperty("telegramUserId").GetInt64());
+        Assert.Equal(admin.UserId, me.GetProperty("userId").GetInt64());
+        Assert.Equal(admin.TelegramId, me.GetProperty("telegramUserId").GetInt64());
         Assert.Equal(["support"], RolesOf(me));
         Assert.Equal(JsonValueKind.Null, me.GetProperty("cookId").ValueKind);
         Assert.Equal(JsonValueKind.Null, me.GetProperty("botId").ValueKind);
