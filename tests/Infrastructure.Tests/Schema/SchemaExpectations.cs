@@ -4,6 +4,8 @@ public sealed record UniqueIndex(string Table, string Columns, string? Predicate
 
 public sealed record SpecIndex(string Table, string[] LeadingColumns);
 
+public sealed record PartialIndex(string Table, string Columns, string Predicate);
+
 /// <summary>The schema SPEC "Ma'lumotlar modeli" requires, as the database must report it.</summary>
 public static class SchemaExpectations
 {
@@ -80,5 +82,12 @@ public static class SchemaExpectations
         new("orders", ["menu_id"]),
         new("daily_menus", ["status", "deadline_at"]),
         new("ledger_entries", ["cook_customer_id"]),
+    ];
+
+    /// <summary>Non-unique partial indexes, each serving one lookup over a subset of rows.</summary>
+    public static readonly PartialIndex[] PartialIndexes =
+    [
+        // Profile merge: the active phone customers with a given (E.164) phone.
+        new("users", "phone", "telegram_user_id IS NULL AND deleted_at IS NULL"),
     ];
 }

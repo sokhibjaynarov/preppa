@@ -307,6 +307,18 @@ public sealed class ConstraintTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task Users_PhoneNotE164_IsRejected()
+    {
+        await using var db = fixture.CreateContext(cookId: null);
+        db.Users.Add(new User { TelegramUserId = null, FirstName = "Bahrom", Phone = "90 123 45 67" });
+
+        await DbAssert.ViolatesAsync(
+            PostgresErrorCodes.CheckViolation,
+            () => db.SaveChangesAsync(Ct),
+            "ck_users_phone_e164");
+    }
+
+    [Fact]
     public async Task Users_PhoneCustomersWithoutTelegramId_CanCoexist()
     {
         await using var db = fixture.CreateContext(cookId: null);

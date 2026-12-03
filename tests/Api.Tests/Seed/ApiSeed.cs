@@ -1,3 +1,5 @@
+using System.Globalization;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Finance;
@@ -5,6 +7,7 @@ using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
 using Oshpazim.Domain.Users;
 using Oshpazim.Infrastructure.Persistence;
+using Oshpazim.Infrastructure.Persistence.Tenancy;
 using Oshpazim.Infrastructure.Telegram;
 
 namespace Oshpazim.Api.Tests.Seed;
@@ -15,6 +18,8 @@ public sealed record SeededAdmin(long UserId, long TelegramId);
 
 public sealed record SeededCookData(long MenuId, long OrderId, long CookCustomerId);
 
+public sealed record SeededPhoneCustomer(long UserId, long CookCustomerId, string Phone, long? OrderId);
+
 /// <summary>
 /// Rows for API tests, inserted through a context with no tenant. Telegram ids, bot ids and tokens are unique
 /// per call, so tests can seed into the shared database in parallel.
@@ -23,8 +28,13 @@ public static class ApiSeed
 {
     private static long _nextTelegramId = 7_000_000;
     private static long _nextBotId = 8_000_000;
+    private static long _nextPhone = 1_000_000;
 
     public static long NextTelegramId() => Interlocked.Increment(ref _nextTelegramId);
+
+    /// <summary>A unique Uzbek mobile number in E.164 (<c>+99890</c> and seven digits).</summary>
+    public static string NextPhone() =>
+        "+99890" + Interlocked.Increment(ref _nextPhone).ToString(CultureInfo.InvariantCulture);
 
     /// <summary>A Telegram-shaped token (<c>&lt;bot id&gt;:&lt;secret&gt;</c>) unique to one bot.</summary>
     public static string NewBotToken(long botId) => $"{botId}:{Guid.NewGuid():N}";
@@ -115,6 +125,78 @@ public static class ApiSeed
         await db.SaveChangesAsync();
 
         return new SeededCookData(menu.Id, order.Id, profile.Id);
+    }
+
+    /// <summary>
+    /// A phone customer the cook added by name and phone: a user with no Telegram id and a profile at the cook.
+    /// With <paramref name="withOrder"/>, the profile also has one order, placed by the cook (a phone order).
+    /// </summary>
+    public static async Task<SeededPhoneCustomer> SeedPhoneCustomerAsync(
+        IServiceProvider services,
+        long cookId,
+        string? phone = null,
+        bool withOrder = false)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+
+        var number = phone ?? NextPhone();
+        var user = new User { TelegramUserId = null, FirstName = "Bahrom aka", Phone = number };
+        var profile = new CookCustomer { CookId = cookId, User = user };
+        db.Add(profile);
+        await db.SaveChangesAsync();
+
+        if (!withOrder)
+        {
+            return new SeededPhoneCustomer(user.Id, profile.Id, number, null);
+        }
+
+        var ownerUserId = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(cook => cook.Id == cookId)
+            .Select(cook => cook.OwnerUserId)
+            .SingleAsync();
+        var office = new Office { CookId = cookId, Name = "Office " + Guid.NewGuid().ToString("N"), DeliveryFee = 5_000 };
+        var menu = new DailyMenu
+        {
+            CookId = cookId,
+            Date = new DateOnly(2026, 12, 3),
+            DeadlineAt = new DateTimeOffset(2026, 12, 3, 5, 30, 0, TimeSpan.Zero),
+            Status = MenuStatus.Open,
+        };
+        db.AddRange(office, menu);
+        await db.SaveChangesAsync();
+
+        var order = new Order
+        {
+            CookId = cookId,
+            MenuId = menu.Id,
+            CookCustomerId = profile.Id,
+            OfficeId = office.Id,
+            Subtotal = 30_000,
+            DeliveryFee = 5_000,
+            Discount = 0,
+            Total = 35_000,
+            PaymentMethod = OrderPaymentMethod.Cash,
+            CreatedBy = ownerUserId,
+            ClientRequestId = Guid.NewGuid(),
+        };
+        db.Add(order);
+        await db.SaveChangesAsync();
+
+        return new SeededPhoneCustomer(user.Id, profile.Id, number, order.Id);
+    }
+
+    /// <summary>A customer profile of an existing user at the cook, as the user's own Mini App session creates it.</summary>
+    public static async Task<long> SeedCustomerProfileAsync(IServiceProvider services, long cookId, long userId)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+
+        var profile = new CookCustomer { CookId = cookId, UserId = userId };
+        db.Add(profile);
+        await db.SaveChangesAsync();
+
+        return profile.Id;
     }
 
     /// <summary>A pending invoice of the cook.</summary>

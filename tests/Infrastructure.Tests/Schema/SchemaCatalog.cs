@@ -70,6 +70,26 @@ public sealed class SchemaCatalog(string connectionString)
             cancellationToken);
     }
 
+    /// <summary>Non-unique partial indexes with their key columns and predicate.</summary>
+    public async Task<IReadOnlyList<PartialIndex>> PartialIndexesAsync(CancellationToken cancellationToken)
+    {
+        var sql = $"""
+            SELECT c.relname,
+                   array_to_string(ARRAY(
+                       SELECT pg_get_indexdef(i.indexrelid, k, true)
+                       FROM generate_series(1, i.indnkeyatts) k ORDER BY k), ', '),
+                   pg_get_expr(i.indpred, i.indrelid, true)
+            FROM pg_index i
+            JOIN pg_class c ON c.oid = i.indrelid
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE NOT i.indisunique AND i.indpred IS NOT NULL AND {UserRelations}
+            """;
+        return await QueryAsync(
+            sql,
+            reader => new PartialIndex(reader.GetString(0), reader.GetString(1), reader.GetString(2)),
+            cancellationToken);
+    }
+
     /// <summary>Non-partial indexes with their key columns in order.</summary>
     public async Task<IReadOnlyList<DbIndex>> IndexesAsync(CancellationToken cancellationToken)
     {

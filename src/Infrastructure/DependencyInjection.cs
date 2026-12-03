@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using Oshpazim.Infrastructure.Persistence;
@@ -38,8 +39,12 @@ public static class DependencyInjection
                 "Telegram:PlatformBotToken must look like <digits>:<letters, digits, '_' or '-'>.")
             .ValidateOnStart();
 
+        services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<IBotTokenProtector, BotTokenProtector>();
         services.AddScoped<Users.TelegramUserStore>();
+
+        // Singleton on purpose: every merge opens its own scope, so its context never inherits a request's tenant.
+        services.AddSingleton<Users.CustomerProfileMerger>();
 
         services.AddSingleton(serviceProvider =>
         {

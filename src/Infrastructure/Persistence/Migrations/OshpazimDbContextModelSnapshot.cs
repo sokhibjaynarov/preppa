@@ -1811,6 +1811,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_users");
 
+                    b.HasIndex("Phone")
+                        .HasDatabaseName("ix_users_phone")
+                        .HasFilter("telegram_user_id IS NULL AND deleted_at IS NULL");
+
                     b.HasIndex("TelegramUserId")
                         .IsUnique()
                         .HasDatabaseName("ix_users_telegram_user_id");
@@ -1818,6 +1822,8 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.ToTable("users", null, t =>
                         {
                             t.HasCheckConstraint("ck_users_language", "language IN ('uz', 'ru')");
+
+                            t.HasCheckConstraint("ck_users_phone_e164", "phone ~ '^\\+[1-9][0-9]{7,14}$'");
 
                             t.HasCheckConstraint("ck_users_telegram_or_phone", "telegram_user_id IS NOT NULL OR phone IS NOT NULL");
                         });

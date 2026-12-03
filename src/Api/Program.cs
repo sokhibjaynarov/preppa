@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using Oshpazim.Api.Admin;
 using Oshpazim.Api.Auth;
 using Oshpazim.Api.Cooks;
+using Oshpazim.Api.Customers;
 using Oshpazim.Infrastructure;
 using Oshpazim.Infrastructure.Persistence;
 
@@ -49,6 +50,7 @@ app.MapMeEndpoint();
 app.MapMiniAppAuthEndpoints();
 app.MapAdminAuthEndpoints();
 app.MapCookReadEndpoints();
+app.MapPhoneEndpoints();
 app.MapInvoiceEndpoints();
 
 await app.RunAsync();

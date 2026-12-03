@@ -98,6 +98,16 @@ public sealed class SchemaTests(PostgresFixture fixture)
         Assert.Empty(missing);
     }
 
+    [Fact]
+    public async Task PartialIndexes_AreExactlyTheExpectedOnes()
+    {
+        var partial = await _catalog.PartialIndexesAsync(Ct);
+
+        Assert.Equal(
+            SchemaExpectations.PartialIndexes.Select(index => $"{index.Table}({index.Columns}) WHERE {index.Predicate}").Order(),
+            partial.Select(index => $"{index.Table}({index.Columns}) WHERE {index.Predicate}").Order());
+    }
+
     private static string Describe(UniqueIndex index) =>
         $"{index.Table}({index.Columns})"
         + (index.Predicate is null ? string.Empty : $" WHERE {index.Predicate}")
