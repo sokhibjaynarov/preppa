@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
+using Oshpazim.Api.Admin;
 using Oshpazim.Api.Auth;
+using Oshpazim.Api.Cooks;
 using Oshpazim.Infrastructure;
 using Oshpazim.Infrastructure.Persistence;
 
@@ -46,5 +48,7 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 app.MapMeEndpoint();
 app.MapMiniAppAuthEndpoints();
 app.MapAdminAuthEndpoints();
+app.MapCookReadEndpoints();
+app.MapInvoiceEndpoints();
 
 await app.RunAsync();
