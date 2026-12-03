@@ -63,6 +63,7 @@ public static class DependencyInjection
             return options.Value.IsConfigured ? new R2ImageStore(options) : new UnconfiguredImageStore();
         });
         services.AddSingleton<ImageUrls>();
+        services.AddSingleton(new ImageGate());
         services.AddSingleton<ImageUploads>();
 
         services.TryAddSingleton(TimeProvider.System);

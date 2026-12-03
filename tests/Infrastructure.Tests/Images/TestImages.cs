@@ -133,6 +133,17 @@ internal static class TestImages
         throw new ArgumentException("No SOF marker.", nameof(jpeg));
     }
 
+    /// <summary>Rewrites the size in a PNG's IHDR chunk (and its CRC); the image data stays the original size.</summary>
+    public static byte[] WithPngSize(byte[] png, int width, int height)
+    {
+        var copy = (byte[])png.Clone();
+        Assert.Equal("IHDR", Encoding.ASCII.GetString(copy, 12, 4));
+        BinaryPrimitives.WriteUInt32BigEndian(copy.AsSpan(16), (uint)width);
+        BinaryPrimitives.WriteUInt32BigEndian(copy.AsSpan(20), (uint)height);
+        BinaryPrimitives.WriteUInt32BigEndian(copy.AsSpan(29), Crc32(copy.AsSpan(12, 17)));
+        return copy;
+    }
+
     /// <summary>FourCCs of a WebP file's RIFF chunks, in order.</summary>
     public static List<string> WebpChunks(byte[] webp)
     {
@@ -157,6 +168,21 @@ internal static class TestImages
 
     public static bool Contains(byte[] data, string ascii) =>
         data.AsSpan().IndexOf(Encoding.ASCII.GetBytes(ascii)) >= 0;
+
+    private static uint Crc32(ReadOnlySpan<byte> data)
+    {
+        var crc = 0xFFFFFFFFu;
+        foreach (var b in data)
+        {
+            crc ^= b;
+            for (var bit = 0; bit < 8; bit++)
+            {
+                crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320u : crc >> 1;
+            }
+        }
+
+        return ~crc;
+    }
 
     private static int Square(int value) => value * value;
 

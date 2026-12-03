@@ -15,6 +15,12 @@ if (args is ["check-images"])
     return;
 }
 
+if (args is ["check-images", var imagePath])
+{
+    Console.WriteLine(Oshpazim.Infrastructure.Images.ImageSelfCheck.RunFile(imagePath));
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Errors go to Sentry when Sentry:Dsn is set (env Sentry__Dsn); without a DSN the SDK stays off.

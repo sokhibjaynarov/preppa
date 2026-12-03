@@ -1,7 +1,7 @@
 namespace Oshpazim.Infrastructure.Images;
 
 /// <summary>Reads an upload (at most <see cref="ImageProcessor.MaxBytes"/>), converts it and stores it under a new key.</summary>
-public sealed class ImageUploads(IImageStore store)
+public sealed class ImageUploads(IImageStore store, ImageGate gate)
 {
     /// <summary>
     /// Returns the new object key, <c>{folder}/{uuid}.webp</c>. Throws <see cref="ImageRejectedException"/>
@@ -10,7 +10,7 @@ public sealed class ImageUploads(IImageStore store)
     public async Task<string> UploadAsync(Stream content, string folder, CancellationToken cancellationToken)
     {
         var source = await ReadAtMostAsync(content, ImageProcessor.MaxBytes, cancellationToken);
-        var image = ImageProcessor.ToWebp(source);
+        var image = await gate.RunAsync(() => ImageProcessor.ToWebp(source), cancellationToken);
         var key = $"{folder}/{Guid.CreateVersion7():N}.webp";
         await store.PutAsync(key, image.Content, ProcessedImage.ContentType, cancellationToken);
         return key;

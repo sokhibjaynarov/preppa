@@ -12,8 +12,14 @@ public static class ImageProcessor
     /// <summary>Largest accepted upload.</summary>
     public const int MaxBytes = 10 * 1024 * 1024;
 
-    /// <summary>Largest accepted width × height, read from the header before any pixel is decoded.</summary>
-    public const long MaxPixels = 40_000_000;
+    /// <summary>
+    /// Largest accepted width × height of a JPEG or WebP, read from the header before any pixel is decoded.
+    /// These decode natively at a reduced scale, so a 48–100 MP phone photo is never held at full size.
+    /// </summary>
+    public const long MaxPixelsScaledDecode = 100_000_000;
+
+    /// <summary>Largest accepted width × height of a PNG, which is always decoded at full size (4 bytes a pixel).</summary>
+    public const long MaxPixelsFullDecode = 40_000_000;
 
     /// <summary>Longest side of a stored image; smaller images keep their size.</summary>
     public const int MaxSide = 800;
@@ -57,7 +63,8 @@ public static class ImageProcessor
             throw new ImageRejectedException(ImageRejection.NotAnImage);
         }
 
-        if ((long)info.Width * info.Height > MaxPixels)
+        var maxPixels = codec.EncodedFormat == SKEncodedImageFormat.Png ? MaxPixelsFullDecode : MaxPixelsScaledDecode;
+        if ((long)info.Width * info.Height > maxPixels)
         {
             throw new ImageRejectedException(ImageRejection.TooManyPixels);
         }

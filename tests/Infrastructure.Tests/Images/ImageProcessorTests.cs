@@ -146,15 +146,39 @@ public sealed class ImageProcessorTests
     }
 
     [Fact]
-    public void ToWebp_HeaderWithMoreThanMaxPixels_IsRejectedBeforeDecoding()
+    public void ToWebp_JpegHeaderAbove100Mp_IsRejectedBeforeDecoding()
     {
-        // 8000×6000 = 48 MP in the header; the scan data is a tiny image, so decoding would fail differently.
-        var source = WithFrameSize(Jpeg(64, 48), 8000, 6000);
+        // 12000×9000 = 108 MP in the header; the scan data is a tiny image, so decoding would fail differently.
+        var source = WithFrameSize(Jpeg(64, 48), 12000, 9000);
 
         var error = Assert.Throws<ImageRejectedException>(() => ImageProcessor.ToWebp(source));
 
         Assert.Equal(ImageRejection.TooManyPixels, error.Reason);
-        Assert.True(8000L * 6000 > ImageProcessor.MaxPixels);
+        Assert.Equal(100_000_000, ImageProcessor.MaxPixelsScaledDecode);
+    }
+
+    [Fact]
+    public void ToWebp_JpegHeaderAt48Mp_PassesPixelCheck()
+    {
+        // Only the header says 48 MP (the scan data is 64×48); whatever the decoder makes of that,
+        // the pixel cap must not reject it. A real 48 MP photo is converted in ImageMemoryTests.
+        var source = WithFrameSize(Jpeg(64, 48), 8000, 6000);
+
+        var error = Record.Exception(() => ImageProcessor.ToWebp(source));
+
+        Assert.False(error is ImageRejectedException { Reason: ImageRejection.TooManyPixels });
+    }
+
+    [Fact]
+    public void ToWebp_PngHeaderAbove40Mp_IsRejectedBeforeDecoding()
+    {
+        // PNG has no reduced-scale decoding, so its cap stays at 40 MP (8000×6000 = 48 MP here).
+        var source = WithPngSize(Png(64, 48), 8000, 6000);
+
+        var error = Assert.Throws<ImageRejectedException>(() => ImageProcessor.ToWebp(source));
+
+        Assert.Equal(ImageRejection.TooManyPixels, error.Reason);
+        Assert.Equal(40_000_000, ImageProcessor.MaxPixelsFullDecode);
     }
 
     private static void AssertWebp(ProcessedImage result, int width, int height)

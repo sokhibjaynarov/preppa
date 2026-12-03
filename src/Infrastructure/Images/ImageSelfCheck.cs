@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using SkiaSharp;
 
 namespace Oshpazim.Infrastructure.Images;
@@ -16,6 +17,32 @@ public static class ImageSelfCheck
         0x00, 0x01, 0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, 0x06, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00,
     ];
+
+    /// <summary>
+    /// Converts a file and reports how far the process's peak working set rose above its working set
+    /// just before the conversion (native Skia memory included). Used by the memory test.
+    /// </summary>
+    public static string RunFile(string path)
+    {
+        var source = File.ReadAllBytes(path);
+        SKSizeI size;
+        using (var codec = SKCodec.Create(new MemoryStream(source)))
+        {
+            size = codec?.Info.Size ?? default;
+        }
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        using var process = Process.GetCurrentProcess();
+        process.Refresh();
+        var before = process.WorkingSet64;
+
+        var result = ImageProcessor.ToWebp(source);
+
+        process.Refresh();
+        var megabytes = Math.Max(0, process.PeakWorkingSet64 - before) / (1024 * 1024);
+        return $"images ok: {size.Width}x{size.Height} -> {result.Width}x{result.Height} webp, peak memory +{megabytes} MB";
+    }
 
     public static string Run()
     {

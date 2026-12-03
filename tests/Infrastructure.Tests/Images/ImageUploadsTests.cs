@@ -14,7 +14,7 @@ public sealed class ImageUploadsTests
     [Fact]
     public async Task Upload_StoresWebpUnderNewKeyInFolder()
     {
-        var uploads = new ImageUploads(_store);
+        var uploads = new ImageUploads(_store, new ImageGate());
 
         var key = await uploads.UploadAsync(new MemoryStream(Jpeg(1600, 1200)), "cooks/5/dishes", Ct);
 
@@ -30,7 +30,7 @@ public sealed class ImageUploadsTests
     [Fact]
     public async Task Upload_TwiceInSameFolder_GivesDifferentKeys()
     {
-        var uploads = new ImageUploads(_store);
+        var uploads = new ImageUploads(_store, new ImageGate());
 
         var first = await uploads.UploadAsync(new MemoryStream(Jpeg(100, 100)), "cooks/5/photo", Ct);
         var second = await uploads.UploadAsync(new MemoryStream(Jpeg(100, 100)), "cooks/5/photo", Ct);
@@ -42,7 +42,7 @@ public sealed class ImageUploadsTests
     [Fact]
     public async Task Upload_LongerThan10MB_IsRejectedWithoutReadingItAll()
     {
-        var uploads = new ImageUploads(_store);
+        var uploads = new ImageUploads(_store, new ImageGate());
         var endless = new EndlessStream();
 
         var error = await Assert.ThrowsAsync<ImageRejectedException>(
@@ -56,7 +56,7 @@ public sealed class ImageUploadsTests
     [Fact]
     public async Task Upload_Exactly10MBOfNonImage_IsRejectedAsNotAnImage()
     {
-        var uploads = new ImageUploads(_store);
+        var uploads = new ImageUploads(_store, new ImageGate());
 
         var error = await Assert.ThrowsAsync<ImageRejectedException>(
             () => uploads.UploadAsync(new MemoryStream(new byte[ImageProcessor.MaxBytes]), "cooks/5/dishes", Ct));
