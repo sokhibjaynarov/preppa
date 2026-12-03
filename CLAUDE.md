@@ -32,7 +32,7 @@ Toolchain: .NET SDK 10.0.401+ (`global.json`), Node 24 LTS (`.nvmrc`), Docker De
 - A `deploy/.env` created from an older `deploy/.env.example` must get the new keys (`TELEGRAM_TOKEN_ENCRYPTION_KEY`, `TELEGRAM_PLATFORM_BOT_TOKEN`, `JWT_SIGNING_KEY`, `OWNER_TELEGRAM_ID`, `MINIAPP_ORIGIN`, `ADMIN_ORIGIN`), or `docker compose` refuses to start the api
 - New secret key (`JWT_SIGNING_KEY`, `TELEGRAM_TOKEN_ENCRYPTION_KEY`; production never reuses the dev values): `openssl rand -base64 32`
 - Mini App: `npm --prefix web/miniapp run dev | build | test | lint`
-- Admin: `npm --prefix web/admin run dev | build | test | lint`
+- Admin: `npm --prefix web/admin run dev | build | test | lint`. Dev proxies `/api` to http://localhost:8080. Sign-in needs `VITE_PLATFORM_BOT_USERNAME` (platform bot username without `@`, in `web/admin/.env.local`)
 - Admin Astryx CLI: `cd web/admin && npx astryx <cmd>` (component docs: `npx astryx component <Name>`)
 - Landing: `npm --prefix web/landing run dev | build`
 - Local stack, first time: `cp deploy/.env.example deploy/.env`
@@ -60,6 +60,7 @@ Toolchain: .NET SDK 10.0.401+ (`global.json`), Node 24 LTS (`.nvmrc`), Docker De
 
 # Gotchas
 
+- The admin Telegram Login Widget works only on a domain set with BotFather `/setdomain` for the platform bot, not on `localhost`. In dev expose Vite with `cloudflared tunnel --url http://localhost:5173`, run `/setdomain` with the tunnel domain, and open the admin panel through it.
 - Telegram `web_app` inline buttons do not work in groups. Group posts use url buttons (see SPEC "Telegram bot").
 - Managed Bots (Bot API 9.6: `getManagedBotToken`, `managed_bot` update) and `setMyProfilePhoto` (9.4) are new. If the Telegram.Bot NuGet version lacks them, call them through a small raw-HTTP wrapper.
 - `initData` must be validated with the token of the bot whose Mini App sent it. The bot id comes from the Mini App URL (`?b=<botId>`).

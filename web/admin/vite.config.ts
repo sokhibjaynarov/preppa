@@ -4,8 +4,14 @@ import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [react()],
+  server: {
+    proxy: { '/api': 'http://localhost:8080' },
+  },
   test: {
     environment: 'happy-dom',
+    environmentOptions: {
+      happyDOM: { settings: { disableJavaScriptFileLoading: true, handleDisabledFileLoadingAsSuccess: true } },
+    },
     setupFiles: ['./src/test/setup.ts'],
   },
 })
