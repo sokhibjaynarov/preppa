@@ -20,6 +20,8 @@ public sealed class SecretLeakTests(ApiPostgresFixture fixture)
         {
             logging.SetMinimumLevel(LogLevel.Trace);
             logging.AddProvider(logs);
+            // A provider-specific rule beats the provider-agnostic ones in appsettings.json (Default=Information).
+            logging.AddFilter<CapturingLoggerProvider>(null, LogLevel.Trace);
         }));
 
         var good = await ApiSeed.SeedCookAsync(factory.Services);
@@ -56,7 +58,9 @@ public sealed class SecretLeakTests(ApiPostgresFixture fixture)
             .ToArray();
 
         var entries = logs.Entries;
-        Assert.Contains(entries, entry => entry.Contains("Mini App login rejected", StringComparison.Ordinal));
+        // The capture setup must really reach Debug and Trace, or "nothing leaked" proves little.
+        Assert.Contains(entries, entry => entry.StartsWith("[Debug]", StringComparison.Ordinal) || entry.StartsWith("[Trace]", StringComparison.Ordinal));
+Assert.Contains(entries, entry => entry.Contains("Mini App login rejected", StringComparison.Ordinal));
         Assert.Contains(entries, entry => entry.Contains("cannot be decrypted", StringComparison.Ordinal));
         foreach (var secret in secrets)
         {

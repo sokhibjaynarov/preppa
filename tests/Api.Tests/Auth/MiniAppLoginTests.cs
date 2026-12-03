@@ -154,7 +154,7 @@ public sealed class MiniAppLoginTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await ReadAsync(response);
         Assert.Equal(cook.OwnerUserId, body.UserId);
-        Assert.Equivalent(new[] { "customer", "cook" }, body.Roles);
+        Assert.Equal(["cook", "customer"], body.Roles.Order());
     }
 
     [Fact]
