@@ -1,0 +1,378 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Oshpazim.Api.Cooks;
+using Oshpazim.Api.Telegram.MenuPosts;
+using Oshpazim.Api.Tests.Cooks;
+using Oshpazim.Domain;
+using Oshpazim.Domain.Cooks;
+using Oshpazim.Domain.Menus;
+using Oshpazim.Domain.Users;
+using Oshpazim.Infrastructure.Persistence;
+using Oshpazim.Tests.Shared;
+
+namespace Oshpazim.Api.Tests.Telegram;
+
+/// <summary>
+/// Menu posts in groups (SPEC "Menyu posti"): the shared host runs MenuPostPublisher and MenuPostUpdater against the
+/// fake Bot API. Each test has its own cook, bot and group chat, so calls are matched by bot and chat.
+/// </summary>
+public sealed class MenuPostTests(ApiPostgresFixture fixture)
+{
+    private static readonly TimeSpan Wait = TimeSpan.FromSeconds(30);
+
+    private static CancellationToken Ct => CookApi.Ct;
+
+    private FakeTelegramApi Telegram => fixture.Factory.Telegram;
+
+    [Fact]
+    public async Task PublishNow_PostsDishPhotoFromCooksBot_WithMenuTextAndMainMiniAppButton()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        await SetMainMiniAppAsync(api, true);
+        var group = await GroupAsync(api);
+        var plov = await DishWithPhotoAsync(api, "Plov", 30_000);
+        var menu = await PublishAsync(api, [group.Id], (plov.Id, 30_000, 5));
+
+        var post = await PostCallAsync(api, group, "sendPhoto");
+
+        Assert.Equal(api.Cook.BotId, post.BotId); // the cook's own bot: its name and photo
+        var caption = post.Field("caption")!;
+        Assert.Contains("Plov — 30 000 so'm (qoldi 5)", caption);
+        Assert.Contains($"Buyurtma: {TashkentTime.TimeOfDay(menu.DeadlineAt):HH\\:mm} gacha", caption);
+        Assert.Contains("Yetkazish: 12:30–13:30", caption);
+        Assert.Equal($"https://t.me/cook_{api.Cook.BotId}_bot?startapp=m_{menu.Id}", ButtonUrl(post));
+        Assert.Single(post.FileContents);
+        Assert.Equal([0xFF, 0xD8], post.FileContents[0][..2]); // JPEG for Telegram, converted from the stored WebP
+        var row = await PostRowAsync(menu.Id, group.Id);
+        Assert.Equal((MenuPostStatus.Posted, true, caption), (row.Status, row.HasPhoto, row.LastText));
+        Assert.NotNull(row.MessageId);
+    }
+
+    [Fact]
+    public async Task NoPhotos_PostsTextWithTwoClickLink()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var group = await GroupAsync(api);
+        var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
+        var menu = await PublishAsync(api, [group.Id], (plov.Id, 30_000, null));
+
+        var post = await PostCallAsync(api, group, "sendMessage");
+
+        Assert.Contains("Plov — 30 000 so'm", post.Field("text"));
+        Assert.DoesNotContain("qoldi", post.Field("text"));
+        Assert.Equal($"https://t.me/cook_{api.Cook.BotId}_bot?start=m_{menu.Id}", ButtonUrl(post));
+        Assert.False((await PostRowAsync(menu.Id, group.Id)).HasPhoto);
+    }
+
+    [Fact]
+    public async Task NoDishPhoto_UsesCooksPhoto()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        using (var upload = await api.UploadAsync("/api/cook/photo", CookApi.Jpeg(400, 400)))
+        {
+            upload.EnsureSuccessStatusCode();
+        }
+
+        var group = await GroupAsync(api);
+        var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
+        await PublishAsync(api, [group.Id], (plov.Id, 30_000, null));
+
+        var post = await PostCallAsync(api, group, "sendPhoto");
+
+        Assert.Contains("Plov", post.Field("caption"));
+    }
+
+    [Fact]
+    public async Task CaptionOver1024_PostsTextInstead()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var group = await GroupAsync(api);
+        var items = new List<(long, long, int?)>();
+        for (var i = 0; i < 12; i++)
+        {
+            var dish = await DishWithPhotoAsync(api, $"Juda uzun nomli taom {i} " + new string('a', 70), 30_000 + i);
+            items.Add((dish.Id, 30_000 + i, null));
+        }
+
+        await PublishAsync(api, [group.Id], [.. items]);
+
+        var post = await PostCallAsync(api, group, "sendMessage");
+        Assert.InRange(post.Field("text")!.Length, 1025, 4096);
+    }
+
+    [Fact]
+    public async Task GroupInRussian_PostsInRussian()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var group = await GroupAsync(api);
+        await api.PutAsync<CookGroupResponse>($"/api/cook/groups/{group.Id}", new { language = "ru", officeIds = Array.Empty<long>() });
+        var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
+        await PublishAsync(api, [group.Id], (plov.Id, 30_000, 5));
+
+        var post = await PostCallAsync(api, group, "sendMessage");
+
+        Assert.Contains("Plov — 30 000 сум (осталось 5)", post.Field("text"));
+        Assert.Equal("Заказать", post.Json("reply_markup")!["inline_keyboard"]![0]![0]!["text"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task BonusProgress_ShowsOnlyOfficesLinkedToTheGroup()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var itPark = await api.PostAsync<OfficeResponse>("/api/cook/offices", new { name = "IT Park", deliveryFee = 5_000 });
+        var bank = await api.PostAsync<OfficeResponse>("/api/cook/offices", new { name = "Bank", deliveryFee = 5_000 });
+        await api.PostAsync<BonusRuleResponse>("/api/cook/bonus-rules", new { type = "free_delivery", threshold = 3 });
+        var itGroup = await GroupAsync(api);
+        var plainGroup = await GroupAsync(api);
+        await api.PutAsync<CookGroupResponse>($"/api/cook/groups/{itGroup.Id}", new { language = "uz", officeIds = new[] { itPark.Id } });
+        var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
+        var menu = await PublishAsync(api, [], (plov.Id, 30_000, null));
+        await OrderAsync(api, menu, itPark.Id, "90 400 00 01");
+        await OrderAsync(api, menu, bank.Id, "90 400 00 02");
+        await OrderAsync(api, menu, bank.Id, "90 400 00 03");
+        await RetargetAsync(menu.Id, itGroup.Id, plainGroup.Id);
+
+        var itPost = (await PostCallAsync(api, itGroup, "sendMessage")).Field("text")!;
+        var plainPost = (await PostCallAsync(api, plainGroup, "sendMessage")).Field("text")!;
+
+        Assert.Contains("IT Park: 1/3 — yana 2 ta buyurtma bo'lsa, yetkazish tekin", itPost);
+        Assert.DoesNotContain("Bank", itPost);
+        Assert.DoesNotContain("IT Park", plainPost);
+        Assert.DoesNotContain("Bank", plainPost);
+    }
+
+    [Fact]
+    public async Task TransientError_StaysPendingWithGrowingDelay()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var group = await GroupAsync(api);
+        Telegram.Enqueue(api.Cook.BotId, "sendMessage", call => call.Field("chat_id") == Chat(group), FakeTelegramResponse.Error(502, "Bad Gateway"));
+        var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
+        var menu = await PublishAsync(api, [group.Id], (plov.Id, 30_000, null));
+
+        var row = await WaitForRowAsync(menu.Id, group.Id, post => post.Attempts == 1);
+
+        Assert.Equal(MenuPostStatus.Pending, row.Status);
+        Assert.InRange(row.NextAttemptAt!.Value, DateTimeOffset.UtcNow.AddSeconds(15), DateTimeOffset.UtcNow.AddMinutes(2));
+    }
+
+    [Fact]
+    public async Task PermanentError_FailsAndTellsTheCook_RetrySendsAgain()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var group = await GroupAsync(api);
+        Telegram.Enqueue(api.Cook.BotId, "sendMessage", call => call.Field("chat_id") == Chat(group), FakeTelegramResponse.Error(403, "Forbidden: bot was kicked from the supergroup chat"));
+        var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
+        var menu = await PublishAsync(api, [group.Id], (plov.Id, 30_000, null));
+
+        var failed = await WaitForRowAsync(menu.Id, group.Id, post => post.Status == MenuPostStatus.Failed);
+        Assert.NotNull(failed.Error);
+        var alert = await WaitForCookAlertAsync(api, text => text.Contains(group.Title, StringComparison.Ordinal));
+        Assert.Contains("bot guruhda yo'q yoki yozish taqiqlangan", alert);
+        Assert.Contains("Qayta yuborish", alert);
+
+        var retried = await api.PostAsync<MenuResponse>($"/api/cook/menus/{menu.Id}/posts/{group.Id}/retry", new { });
+        Assert.Contains(retried.Posts, post => post.GroupId == group.Id && post.Status is MenuPostStatus.Pending or MenuPostStatus.Posted);
+        Assert.Equal(MenuPostStatus.Posted, (await WaitForRowAsync(menu.Id, group.Id, post => post.Status == MenuPostStatus.Posted)).Status);
+    }
+
+    [Fact]
+    public async Task Retry_OnlyForFailedPostsOfOpenMenus()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var group = await GroupAsync(api);
+        var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
+        var menu = await PublishAsync(api, [group.Id], (plov.Id, 30_000, null));
+        await WaitForRowAsync(menu.Id, group.Id, post => post.Status == MenuPostStatus.Posted);
+
+        using var posted = await api.Client.PostAsJsonAsync($"/api/cook/menus/{menu.Id}/posts/{group.Id}/retry", new { }, Ct);
+        using var other = await CookApi.CreateAsync(fixture);
+        using var foreign = await other.Client.PostAsJsonAsync($"/api/cook/menus/{menu.Id}/posts/{group.Id}/retry", new { }, Ct);
+
+        Assert.Equal(HttpStatusCode.Conflict, posted.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+    }
+
+    [Fact]
+    public async Task ScheduledMenu_OpensAndPostsWhenItsTimeComes()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var group = await GroupAsync(api);
+        var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
+        var draft = await api.PostAsync<MenuResponse>("/api/cook/menus", MenuEndpointsTests.MenuBody(Tomorrow, (plov.Id, 30_000, null)));
+        var publishAt = TashkentTime.At(Tomorrow, new TimeOnly(8, 0));
+        var scheduled = await api.PostAsync<MenuResponse>($"/api/cook/menus/{draft.Id}/publish", new { groupIds = new[] { group.Id }, publishAt });
+        Assert.Equal(MenuStatus.Scheduled, scheduled.Status);
+
+        await SetPublishAtAsync(draft.Id, DateTimeOffset.UtcNow.AddSeconds(-1));
+
+        await PostCallAsync(api, group, "sendMessage");
+        Assert.Equal(MenuStatus.Open, (await api.GetAsync<MenuResponse>($"/api/cook/menus/{draft.Id}")).Status);
+    }
+
+    [Fact]
+    public async Task ScheduledMenu_DeadlinePassedBeforePublishing_IsNotOpenedAndCookIsTold()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var group = await GroupAsync(api);
+        var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
+        var draft = await api.PostAsync<MenuResponse>("/api/cook/menus", MenuEndpointsTests.MenuBody(Tomorrow, (plov.Id, 30_000, null)));
+        await api.PostAsync<MenuResponse>($"/api/cook/menus/{draft.Id}/publish", new { groupIds = new[] { group.Id }, publishAt = TashkentTime.At(Tomorrow, new TimeOnly(8, 0)) });
+
+        // The server was down: both the publish time and the deadline are in the past now.
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+            await db.DailyMenus.IgnoreQueryFilters().Where(menu => menu.Id == draft.Id).ExecuteUpdateAsync(set => set
+                .SetProperty(menu => menu.PublishAt, DateTimeOffset.UtcNow.AddHours(-3))
+                .SetProperty(menu => menu.DeadlineAt, DateTimeOffset.UtcNow.AddHours(-1)), Ct);
+        }
+
+        var alert = await WaitForCookAlertAsync(api, text => text.Contains("e'lon qilinmadi", StringComparison.Ordinal));
+
+        var menu = await api.GetAsync<MenuResponse>($"/api/cook/menus/{draft.Id}");
+        Assert.Equal(MenuStatus.Draft, menu.Status);
+        Assert.Empty(menu.Posts);
+        Assert.DoesNotContain(Telegram.CallsTo(api.Cook.BotId, "sendMessage"), call => call.Field("chat_id") == Chat(group));
+        Assert.Contains("qoralamaga qaytdi", alert);
+    }
+
+    /// <summary>SPEC acceptance (step 5 part): after an order the post updates within 30 seconds.</summary>
+    [Fact]
+    public async Task OrderByCook_UpdatesThePostWithin30Seconds_AndOnlyWhenTextChanges()
+    {
+        Assert.Equal(TimeSpan.FromSeconds(30), new MenuPostOptions().UpdateInterval);
+        using var api = await CookApi.CreateAsync(fixture);
+        var office = await api.PostAsync<OfficeResponse>("/api/cook/offices", new { name = "IT Park", deliveryFee = 5_000 });
+        var group = await GroupAsync(api);
+        var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
+        var menu = await PublishAsync(api, [group.Id], (plov.Id, 30_000, 5));
+        await PostCallAsync(api, group, "sendMessage");
+
+        var watch = Stopwatch.StartNew();
+        await OrderAsync(api, menu, office.Id, "90 500 00 01");
+        var edit = await Telegram.WaitForAsync(
+            call => call.BotId == api.Cook.BotId && call.Method == "editMessageText" && call.Field("chat_id") == Chat(group), Wait);
+        watch.Stop();
+
+        Assert.InRange(watch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(30));
+        Assert.Contains("Plov — 30 000 so'm (qoldi 4)", edit.Field("text"));
+        Assert.Equal(edit.Field("text"), (await PostRowAsync(menu.Id, group.Id)).LastText);
+
+        await Task.Delay(fixture.UpdateInterval * 3, Ct);
+        Assert.Single(Telegram.CallsTo(api.Cook.BotId, "editMessageText"), call => call.Field("chat_id") == Chat(group));
+    }
+
+    // ---- helpers ----
+
+    private static DateOnly Tomorrow => TashkentTime.Today(DateTimeOffset.UtcNow).AddDays(1);
+
+    private sealed record Group(long Id, long ChatId, string Title);
+
+    private static string Chat(Group group) => group.ChatId.ToString(CultureInfo.InvariantCulture);
+
+    private static string ButtonUrl(TelegramCall call) =>
+        call.Json("reply_markup")!["inline_keyboard"]![0]![0]!["url"]!.GetValue<string>();
+
+    private async Task<Group> GroupAsync(CookApi api)
+    {
+        var id = await new MenuEndpointsTests(fixture).SeedGroupAsync(api);
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var row = await db.TgGroups.IgnoreQueryFilters().SingleAsync(group => group.Id == id, Ct);
+        var title = $"Ofis guruhi {id}";
+        await db.TgGroups.IgnoreQueryFilters().Where(group => group.Id == id).ExecuteUpdateAsync(set => set.SetProperty(group => group.Title, title), Ct);
+        return new Group(id, row.ChatId, title);
+    }
+
+    private async Task SetMainMiniAppAsync(CookApi api, bool enabled)
+    {
+        await using var scope = fixture.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().CookBots.IgnoreQueryFilters()
+            .Where(bot => bot.CookId == api.Cook.CookId)
+            .ExecuteUpdateAsync(set => set.SetProperty(bot => bot.HasMainWebApp, enabled), Ct);
+    }
+
+    private static async Task<DishResponse> DishWithPhotoAsync(CookApi api, string name, long price)
+    {
+        var dish = await MenuEndpointsTests.DishAsync(api, name, price);
+        using var upload = await api.UploadAsync($"/api/cook/dishes/{dish.Id}/photo", CookApi.Jpeg(600, 400));
+        upload.EnsureSuccessStatusCode();
+        return dish;
+    }
+
+    private static async Task<MenuResponse> PublishAsync(CookApi api, long[] groupIds, params (long DishId, long Price, int? Limit)[] items)
+    {
+        var draft = await api.PostAsync<MenuResponse>("/api/cook/menus", MenuEndpointsTests.MenuBody(Tomorrow, items));
+        return await api.PostAsync<MenuResponse>($"/api/cook/menus/{draft.Id}/publish", new { groupIds });
+    }
+
+    private static async Task OrderAsync(CookApi api, MenuResponse menu, long officeId, string phone)
+    {
+        var customer = await api.PostAsync<CookCustomerResponse>("/api/cook/customers", new { name = "Mijoz", phone, officeId });
+        await api.PostAsync<PlacedOrderResponse>($"/api/cook/menus/{menu.Id}/orders", new
+        {
+            clientRequestId = Guid.NewGuid(), cookCustomerId = customer.Id, items = new[] { new { menuItemId = menu.Items[0].Id, qty = 1 } }, paymentMethod = "cash",
+        });
+    }
+
+    /// <summary>Adds pending posts to an already open menu (as publishing would have), after its orders exist.</summary>
+    private async Task RetargetAsync(long menuId, params long[] groupIds)
+    {
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var cookId = await db.DailyMenus.IgnoreQueryFilters().Where(menu => menu.Id == menuId).Select(menu => menu.CookId).SingleAsync(Ct);
+        db.MenuPosts.AddRange(groupIds.Select(groupId => new MenuPost { CookId = cookId, MenuId = menuId, GroupId = groupId }));
+        await db.SaveChangesAsync(Ct);
+        scope.ServiceProvider.GetRequiredService<MenuPostSignal>().Notify();
+    }
+
+    private async Task SetPublishAtAsync(long menuId, DateTimeOffset publishAt)
+    {
+        await using var scope = fixture.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().DailyMenus.IgnoreQueryFilters()
+            .Where(menu => menu.Id == menuId)
+            .ExecuteUpdateAsync(set => set.SetProperty(menu => menu.PublishAt, publishAt), Ct);
+        scope.ServiceProvider.GetRequiredService<MenuPostSignal>().Notify();
+    }
+
+    private Task<TelegramCall> PostCallAsync(CookApi api, Group group, string method) =>
+        Telegram.WaitForAsync(call => call.BotId == api.Cook.BotId && call.Method == method && call.Field("chat_id") == Chat(group), Wait);
+
+    private async Task<MenuPost> PostRowAsync(long menuId, long groupId)
+    {
+        await using var scope = fixture.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().MenuPosts.IgnoreQueryFilters().AsNoTracking()
+            .SingleAsync(post => post.MenuId == menuId && post.GroupId == groupId, Ct);
+    }
+
+    private async Task<MenuPost> WaitForRowAsync(long menuId, long groupId, Func<MenuPost, bool> done)
+    {
+        var deadline = DateTimeOffset.UtcNow + Wait;
+        while (true)
+        {
+            var row = await PostRowAsync(menuId, groupId);
+            if (done(row) || DateTimeOffset.UtcNow > deadline)
+            {
+                Assert.True(done(row), $"menu post is {row.Status}, attempts {row.Attempts}");
+                return row;
+            }
+
+            await Task.Delay(200, Ct);
+        }
+    }
+
+    private async Task<string> WaitForCookAlertAsync(CookApi api, Func<string, bool> match)
+    {
+        var call = await Telegram.WaitForAsync(
+            call => call.BotId == TelegramUpdates.PlatformBotId(fixture.Services) && call.Method == "sendMessage"
+                && call.Field("chat_id") == api.Cook.OwnerTelegramId.ToString(CultureInfo.InvariantCulture)
+                && match(call.Field("text") ?? ""),
+            Wait);
+        return call.Field("text")!;
+    }
+}

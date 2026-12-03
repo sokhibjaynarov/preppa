@@ -52,10 +52,18 @@ public static class BotWebhookEndpoints
 
         services.AddSingleton<ProvisioningSignal>();
         services.AddSingleton<OutboxSignal>();
+        services.AddSingleton<MenuPosts.MenuPostSignal>();
         services.AddHostedService<OutboxSender>();
         services.AddHostedService<BotProvisioningWorker>();
         services.AddHostedService<PlatformBotBootstrapper>();
         services.AddHostedService<ReceivedUpdateRetention>();
+
+        // Group menu posts (SPEC "Menyu posti").
+        services.AddOptions<MenuPosts.MenuPostOptions>().BindConfiguration(MenuPosts.MenuPostOptions.SectionName);
+        services.AddScoped<MenuPosts.MenuPostRenderer>();
+        services.AddScoped<MenuPosts.MenuPostSender>();
+        services.AddHostedService<MenuPosts.MenuPostPublisher>();
+        services.AddHostedService<MenuPosts.MenuPostUpdater>();
         return services;
     }
 

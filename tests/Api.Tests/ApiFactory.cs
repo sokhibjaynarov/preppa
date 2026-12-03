@@ -33,6 +33,7 @@ public sealed class ApiFactory(
     private static readonly Type[] BotWorkerTypes =
     [
         typeof(BotProvisioningWorker), typeof(PlatformBotBootstrapper), typeof(ReceivedUpdateRetention), typeof(OutboxSender),
+        typeof(Oshpazim.Api.Telegram.MenuPosts.MenuPostPublisher), typeof(Oshpazim.Api.Telegram.MenuPosts.MenuPostUpdater),
     ];
 
     public const string WebhookBaseUrl = "https://api.oshpazim.test";

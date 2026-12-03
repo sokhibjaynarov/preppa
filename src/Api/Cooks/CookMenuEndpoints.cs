@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Oshpazim.Api.Auth;
+using Oshpazim.Api.Telegram.MenuPosts;
 using Oshpazim.Domain;
 using Oshpazim.Domain.Analytics;
 using Oshpazim.Domain.Cooks;
@@ -78,6 +79,7 @@ public static class CookMenuEndpoints
         group.MapPatch("{id:long}/items/{itemId:long}", PatchItemAsync);
         group.MapDelete("{id:long}/items/{itemId:long}", DeleteItemAsync);
         group.MapPost("{id:long}/close-now", CloseNowAsync);
+        group.MapPost("{id:long}/posts/{groupId:long}/retry", RetryPostAsync);
         return endpoints;
     }
 
@@ -219,7 +221,7 @@ public static class CookMenuEndpoints
 
     private static async Task<Results<Ok<MenuResponse>, NotFound, ProblemHttpResult>> PublishAsync(
         long id, PublishMenuRequest request, ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, TimeProvider time,
-        CancellationToken cancellationToken)
+        MenuPostSignal postSignal, CancellationToken cancellationToken)
     {
         var cookId = user.GetCookId();
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -283,6 +285,43 @@ public static class CookMenuEndpoints
         });
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        postSignal.Notify(); // after the commit: the publisher finds the new pending posts at once
+        return TypedResults.Ok((await LoadAsync(db, menu.Id, urls, cancellationToken))!);
+    }
+
+    /// <summary>
+    /// "Qayta yuborish": a failed post of a menu still taking orders goes back to pending, its attempts reset
+    /// (SPEC "Menyu posti"). Only failed posts: a posted one is never sent twice.
+    /// </summary>
+    private static async Task<Results<Ok<MenuResponse>, NotFound, ProblemHttpResult>> RetryPostAsync(
+        long id, long groupId, OshpazimDbContext db, ImageUrls urls, TimeProvider time, MenuPostSignal postSignal,
+        CancellationToken cancellationToken)
+    {
+        var menu = await db.DailyMenus.AsNoTracking().FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
+        var post = menu is null
+            ? null
+            : await db.MenuPosts.FirstOrDefaultAsync(row => row.MenuId == id && row.GroupId == groupId, cancellationToken);
+        if (menu is null || post is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (post.Status != MenuPostStatus.Failed)
+        {
+            return CookProblems.Conflict("post_not_failed", "Only a failed post is sent again.");
+        }
+
+        if (menu.Status is not (MenuStatus.Open or MenuStatus.Scheduled) || menu.DeadlineAt <= time.GetUtcNow())
+        {
+            return CookProblems.Conflict("menu_closed", "Orders for this menu are closed.");
+        }
+
+        post.Status = MenuPostStatus.Pending;
+        post.Attempts = 0;
+        post.NextAttemptAt = null;
+        post.Error = null;
+        await db.SaveChangesAsync(cancellationToken);
+        postSignal.Notify();
         return TypedResults.Ok((await LoadAsync(db, menu.Id, urls, cancellationToken))!);
     }
 

@@ -108,12 +108,14 @@ public sealed class MenuEndpointsTests(ApiPostgresFixture fixture)
         Assert.Equal(MenuStatus.Open, published.Status);
         Assert.NotNull(published.PublishAt);
         Assert.Equal(groups.Order(), published.Posts.Select(post => post.GroupId).Order());
-        Assert.All(published.Posts, post => Assert.Equal(MenuPostStatus.Pending, post.Status));
+        Assert.All(published.Posts, post => Assert.Contains(post.Status, new[] { MenuPostStatus.Pending, MenuPostStatus.Posted }));
         await using var scope = fixture.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
         var rows = await db.MenuPosts.IgnoreQueryFilters().Where(post => post.MenuId == menu.Id).ToListAsync(Ct);
         Assert.Equal(groups.Order(), rows.Select(post => post.GroupId).Order());
-        Assert.All(rows, row => Assert.Equal((MenuPostStatus.Pending, api.Cook.CookId), (row.Status, row.CookId)));
+        // Created pending; the publisher (running in this host) may already have posted them.
+        Assert.All(rows, row => Assert.Equal(api.Cook.CookId, row.CookId));
+        Assert.All(rows, row => Assert.Contains(row.Status, new[] { MenuPostStatus.Pending, MenuPostStatus.Posted }));
         Assert.True(await db.Events.IgnoreQueryFilters().AnyAsync(
             e => e.CookId == api.Cook.CookId && e.Type == EventType.MenuPublished, Ct));
     }
@@ -130,7 +132,7 @@ public sealed class MenuEndpointsTests(ApiPostgresFixture fixture)
 
         Assert.Equal(MenuStatus.Scheduled, published.Status);
         Assert.Equal(publishAt, published.PublishAt);
-        Assert.Equal(MenuPostStatus.Pending, Assert.Single(published.Posts).Status);
+        Assert.Equal(MenuPostStatus.Pending, Assert.Single(published.Posts).Status); // scheduled: not sent before its time
     }
 
     [Fact]
