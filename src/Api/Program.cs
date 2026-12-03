@@ -71,6 +71,7 @@ app.MapCookGroupLinkEndpoints();
 app.MapCookBotProfileEndpoints();
 app.MapCookDishEndpoints();
 app.MapCookOfficeEndpoints();
+app.MapCookMenuEndpoints();
 app.MapPhoneEndpoints();
 app.MapBotWebhookEndpoints();
 app.MapInvoiceEndpoints();

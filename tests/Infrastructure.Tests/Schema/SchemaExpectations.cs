@@ -60,6 +60,7 @@ public static class SchemaExpectations
         new("menu_posts", "menu_id, group_id", null, false),
         new("orders", "client_request_id", null, false),
         new("orders", "menu_id, cook_customer_id", "status <> 'cancelled'::text", false),
+        new("daily_menus", "cook_id, date", "status <> 'cancelled'::text", false),
         new("invoices", "cook_id, period_start", null, false),
         new("courier_links", "token", null, false),
 

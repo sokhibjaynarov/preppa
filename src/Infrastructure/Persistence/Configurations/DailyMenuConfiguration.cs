@@ -16,5 +16,10 @@ internal sealed class DailyMenuConfiguration : IEntityTypeConfiguration<DailyMen
 
         // CloseDeadlines and PublishScheduledMenus scan by status and deadline.
         builder.HasIndex(menu => new { menu.Status, menu.DeadlineAt });
+
+        // One menu per cook per day; a cancelled menu does not block a new one.
+        builder.HasIndex(menu => new { menu.CookId, menu.Date })
+            .IsUnique()
+            .HasFilter("status <> 'cancelled'");
     }
 }

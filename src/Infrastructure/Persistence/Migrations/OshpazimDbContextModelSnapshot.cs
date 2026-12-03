@@ -1114,8 +1114,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.HasAlternateKey("Id", "CookId")
                         .HasName("ak_daily_menus_id_cook_id");
 
-                    b.HasIndex("CookId")
-                        .HasDatabaseName("ix_daily_menus_cook_id");
+                    b.HasIndex("CookId", "Date")
+                        .IsUnique()
+                        .HasDatabaseName("ix_daily_menus_cook_id_date")
+                        .HasFilter("status <> 'cancelled'");
 
                     b.HasIndex("Status", "DeadlineAt")
                         .HasDatabaseName("ix_daily_menus_status_deadline_at");
