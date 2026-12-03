@@ -9,7 +9,7 @@ internal sealed class PhoneVerificationRequestConfiguration : IEntityTypeConfigu
     public void Configure(EntityTypeBuilder<PhoneVerificationRequest> builder)
     {
         builder.ToTable("phone_verification_requests");
-        builder.HasOne(request => request.User).WithMany().HasForeignKey(request => request.UserId);
+        builder.HasOne<User>().WithMany().HasForeignKey(request => request.UserId);
 
         // One request per user and bot: starting again resets it (INSERT ... ON CONFLICT).
         builder.HasIndex(request => new { request.UserId, request.BotId }).IsUnique();

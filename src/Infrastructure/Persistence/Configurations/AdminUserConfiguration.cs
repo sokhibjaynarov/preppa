@@ -9,7 +9,7 @@ internal sealed class AdminUserConfiguration : IEntityTypeConfiguration<AdminUse
     public void Configure(EntityTypeBuilder<AdminUser> builder)
     {
         builder.ToTable("admin_users");
-        builder.HasOne(admin => admin.User).WithMany().HasForeignKey(admin => admin.UserId);
+        builder.HasOne<User>().WithMany().HasForeignKey(admin => admin.UserId);
         builder.HasIndex(admin => admin.UserId).IsUnique();
     }
 }

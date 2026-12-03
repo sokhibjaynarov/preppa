@@ -184,9 +184,10 @@ public sealed class AdminLoginTests(ApiPostgresFixture fixture)
         Assert.Equal("owner", body.Role);
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
-        var admin = await db.AdminUsers.IgnoreQueryFilters([TenantFilter.Name]).Include(a => a.User).SingleAsync(Ct);
+        var admin = await db.AdminUsers.SingleAsync(Ct);
         Assert.Equal(AdminRole.Owner, admin.Role);
-        Assert.Equal(424242, admin.User.TelegramUserId);
+        var adminUser = await db.Users.IgnoreQueryFilters([TenantFilter.Name]).SingleAsync(u => u.Id == admin.UserId, Ct);
+        Assert.Equal(424242, adminUser.TelegramUserId);
         Assert.Equal(admin.UserId, body.UserId);
 
         var audit = await db.AuditLog.IgnoreQueryFilters([TenantFilter.Name]).SingleAsync(Ct);

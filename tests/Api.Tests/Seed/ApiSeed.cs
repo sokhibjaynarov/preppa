@@ -81,7 +81,9 @@ public static class ApiSeed
 
         var telegramId = NextTelegramId();
         var user = new User { TelegramUserId = telegramId, FirstName = "Admin" };
-        db.AdminUsers.Add(new AdminUser { User = user, Role = role });
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+        db.AdminUsers.Add(new AdminUser { UserId = user.Id, Role = role });
         await db.SaveChangesAsync();
 
         return new SeededAdmin(user.Id, telegramId);

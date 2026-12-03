@@ -12,9 +12,8 @@ public sealed class PhoneVerificationRequest
 
     public long Id { get; set; }
 
+    /// <summary>The Telegram user who asked. No navigation: users carry the tenant filter (see <see cref="AdminUser"/>).</summary>
     public long UserId { get; set; }
-
-    public User User { get; set; } = null!;
 
     /// <summary>Telegram bot id of the cook bot whose Mini App started the request.</summary>
     public long BotId { get; set; }

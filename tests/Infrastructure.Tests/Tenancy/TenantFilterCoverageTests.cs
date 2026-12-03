@@ -42,6 +42,23 @@ public sealed class TenantFilterCoverageTests
         Assert.Equal(PlatformTables.Select(type => type.Name).Order(), unfiltered);
     }
 
+    /// <summary>
+    /// A navigation from an unfiltered (platform) entity to a tenant-filtered one resolves to nothing in a
+    /// cook-scoped context (EF warning 10622). Platform tables reference users and cooks by id and join instead.
+    /// </summary>
+    [Fact]
+    public void UnfilteredEntities_HaveNoNavigationToFilteredEntities()
+    {
+        var navigations = TenantModel.Model.GetEntityTypes()
+            .Where(entityType => !TenantModel.HasTenantFilter(entityType))
+            .SelectMany(entityType => entityType.GetNavigations())
+            .Where(navigation => TenantModel.HasTenantFilter(navigation.TargetEntityType))
+            .Select(navigation => $"{navigation.DeclaringEntityType.ClrType.Name}.{navigation.Name}")
+            .ToArray();
+
+        Assert.Empty(navigations);
+    }
+
     [Fact]
     public void EveryReferenceBetweenCookOwnedTables_IncludesCookId()
     {

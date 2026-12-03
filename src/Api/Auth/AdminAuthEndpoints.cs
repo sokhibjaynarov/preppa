@@ -114,10 +114,12 @@ public static class AdminAuthEndpoints
 
     private static Task<AdminRef?> FindAdminAsync(OshpazimDbContext db, long telegramUserId, CancellationToken cancellationToken) =>
         db.AdminUsers
-            .IgnoreQueryFilters([TenantFilter.Name])
             .AsNoTracking()
-            .Where(admin => admin.User.TelegramUserId == telegramUserId)
-            .Select(admin => new AdminRef(admin.UserId, admin.Role))
+            .Join(
+                db.Users.IgnoreQueryFilters([TenantFilter.Name]).Where(user => user.TelegramUserId == telegramUserId),
+                admin => admin.UserId,
+                user => user.Id,
+                (admin, _) => new AdminRef(admin.UserId, admin.Role))
             .SingleOrDefaultAsync(cancellationToken);
 
     /// <summary>

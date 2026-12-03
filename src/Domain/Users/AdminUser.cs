@@ -5,9 +5,11 @@ public sealed class AdminUser
 {
     public long Id { get; set; }
 
+    /// <summary>
+    /// The admin's user. Deliberately no navigation: users carry the tenant query filter and admin_users does not,
+    /// so a navigation could silently resolve to nothing in a cook-scoped context. Join on the id instead.
+    /// </summary>
     public long UserId { get; set; }
-
-    public User User { get; set; } = null!;
 
     public AdminRole Role { get; set; }
 
