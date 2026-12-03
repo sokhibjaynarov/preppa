@@ -1,16 +1,19 @@
 #:project ../../src/Infrastructure/Oshpazim.Infrastructure.csproj
 #:property PublishAot=false
 
-// Dev only. Registers a real BotFather test bot as a cook's bot in the LOCAL database, so the Mini App
-// login and the phone webhook can be checked by hand before step 4 builds bot onboarding.
+// Dev only. Registers a real BotFather test bot as a cook's bot in the LOCAL database, without the managed bot
+// flow (step 4), so the Mini App login and the phone webhook can be checked by hand with an ordinary bot.
+// Since step 4 the platform bot cannot double as a cook bot (its /tg/<id> webhook is the platform's): use a
+// second BotFather bot.
 // Run from the repository root:
-//   dotnet run tools/dev-seed/seed-cook-bot.cs -- [--env-file deploy/.env] [--bot-token <token>] [--bot-username <name>]
-//       [--owner-telegram-id <id>] [--phone-customer <phone>] [--webhook-url https://<api tunnel>]
+//   dotnet run tools/dev-seed/seed-cook-bot.cs -- --bot-token <second bot token> [--env-file deploy/.env]
+//       [--bot-username <name>] [--owner-telegram-id <id>] [--phone-customer <phone>] [--webhook-url https://<api tunnel>]
 // Without --env-file it uses src/Api/appsettings.Development.json (the API run with `dotnet run --project src/Api`).
-// With --env-file (the docker compose stack) it takes the bot token from TELEGRAM_PLATFORM_BOT_TOKEN and the
-// encryption key from TELEGRAM_TOKEN_ENCRYPTION_KEY, so the compose API can decrypt the token.
-// The bot username is read from Telegram (getMe) when not given. --webhook-url also calls setWebhook for
-// <url>/tg/<bot id> with the bot's secret. The token is never printed.
+// With --env-file (the docker compose stack) it takes the encryption key from TELEGRAM_TOKEN_ENCRYPTION_KEY, so
+// the compose API can decrypt the token.
+// The bot is left for the API to set up (profile, commands, Mini App button, and the webhook when
+// Telegram:WebhookBaseUrl is set). --webhook-url calls setWebhook for <url>/tg/<bot id> right away instead.
+// The bot username is read from Telegram (getMe) when not given. The token is never printed.
 
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -28,7 +31,7 @@ var options = ParseArgs(args);
 if (options is null)
 {
     Console.Error.WriteLine(
-        "Usage: dotnet run tools/dev-seed/seed-cook-bot.cs -- [--env-file deploy/.env] [--bot-token <token>] "
+        "Usage: dotnet run tools/dev-seed/seed-cook-bot.cs -- --bot-token <second bot token> [--env-file deploy/.env] "
         + "[--bot-username <name>] [--owner-telegram-id <id>] [--phone-customer <phone>] [--webhook-url <https url>]");
     return 2;
 }
@@ -41,11 +44,17 @@ if (!File.Exists(settingsPath))
 }
 
 var envFile = options.EnvFile is null ? new Dictionary<string, string>() : ReadEnvFile(options.EnvFile);
-var botToken = options.BotToken ?? envFile.GetValueOrDefault("TELEGRAM_PLATFORM_BOT_TOKEN");
+var botToken = options.BotToken;
 if (string.IsNullOrWhiteSpace(botToken) || !long.TryParse(botToken.Split(':')[0], out var botId) || botId <= 0)
 {
-    Console.Error.WriteLine(
-        "No BotFather token (<bot id>:<secret>): pass --bot-token or set TELEGRAM_PLATFORM_BOT_TOKEN in --env-file.");
+    Console.Error.WriteLine("No BotFather token (<bot id>:<secret>): pass --bot-token of a second test bot.");
+    return 2;
+}
+
+if (envFile.TryGetValue("TELEGRAM_PLATFORM_BOT_TOKEN", out var platformToken)
+    && platformToken.Split(':')[0] == botToken.Split(':')[0])
+{
+    Console.Error.WriteLine("--bot-token is the platform bot: since step 4 it cannot be a cook bot. Use a second test bot.");
     return 2;
 }
 
@@ -110,6 +119,7 @@ if (bot is null)
         Username = botUsername,
         TokenEncrypted = protector.Protect(botId, botToken),
         WebhookSecret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)),
+        ProfileSyncedAt = null,
     };
     db.CookBots.Add(bot);
 }
@@ -118,6 +128,9 @@ else
     bot.Username = botUsername;
     bot.TokenEncrypted = protector.Protect(botId, botToken);
     bot.Status = CookBotStatus.Active;
+
+    // The API's provisioning worker sets the bot up again.
+    bot.ProfileSyncedAt = null;
 }
 
 await db.SaveChangesAsync();

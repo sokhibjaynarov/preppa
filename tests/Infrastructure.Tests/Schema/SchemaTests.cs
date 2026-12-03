@@ -18,8 +18,8 @@ public sealed class SchemaTests(PostgresFixture fixture)
     {
         var tables = await _catalog.TablesAsync(Ct);
 
-        // SPEC's 27 tables plus phone_verification_requests (phone verification through the bot webhook) and
-        // telegram_updates (each update handled once per bot).
+        // SPEC "Ma'lumotlar modeli": 29 tables, phone_verification_requests (step 3) and telegram_updates (step 4)
+        // included.
         Assert.Equal(29, SchemaExpectations.Tables.Length);
         Assert.Equal(SchemaExpectations.Tables.Order(), tables.Order());
     }
