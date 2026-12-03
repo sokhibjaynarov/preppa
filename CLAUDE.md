@@ -23,8 +23,11 @@ Keep this section accurate: update it as soon as real commands exist.
 Toolchain: .NET SDK 10.0.401+ (`global.json`), Node 24 LTS (`.nvmrc`), Docker Desktop.
 
 - Backend build: `dotnet build` (solution `Oshpazim.slnx`, warnings are errors)
-- Backend tests: `dotnet test` (xUnit v3 on Microsoft.Testing.Platform, enabled in `global.json`)
-- One test: `dotnet test --project tests/<Api|Domain>.Tests --filter "FullyQualifiedName~<TestName>"` (exit code 8 means no test matched: check the name)
+- Backend tests: `dotnet test` (xUnit v3 on Microsoft.Testing.Platform, enabled in `global.json`). `tests/Infrastructure.Tests` starts its own PostgreSQL container (Testcontainers), so Docker must be running
+- One test: `dotnet test --project tests/<Api|Domain|Infrastructure>.Tests --filter "FullyQualifiedName~<TestName>"` (exit code 8 means no test matched: check the name)
+- EF Core tools, first time: `dotnet tool restore` (dotnet-ef pinned in `dotnet-tools.json`)
+- New migration: `dotnet ef migrations add <Name> --project src/Infrastructure --output-dir Persistence/Migrations`
+- Apply migrations to the local database: `dotnet ef database update --project src/Infrastructure` (the API also applies them on startup when `Database:ApplyMigrationsOnStartup` is true: Development and docker-compose)
 - Run API locally: start only the database (`docker compose -f deploy/docker-compose.yml up -d postgres`; if the full stack is up, first `docker compose -f deploy/docker-compose.yml stop api`, which holds port 8080), then `dotnet run --project src/Api` → http://localhost:8080
 - Mini App: `npm --prefix web/miniapp run dev | build | test | lint`
 - Admin: `npm --prefix web/admin run dev | build | test | lint`

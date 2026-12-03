@@ -1,0 +1,82 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Oshpazim.Infrastructure;
+using Oshpazim.Infrastructure.Persistence;
+using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Oshpazim.Infrastructure.Tests;
+using Testcontainers.PostgreSql;
+
+[assembly: AssemblyFixture(typeof(PostgresFixture))]
+
+namespace Oshpazim.Infrastructure.Tests;
+
+/// <summary>
+/// One PostgreSQL container per test run, migrated through the production DI registration.
+/// Tests share the database; each test creates its own cooks, so tests never see each other's rows
+/// through a tenant-scoped context (which is exactly the property under test).
+/// </summary>
+public sealed class PostgresFixture : IAsyncLifetime
+{
+    // Same image and ICU collation as deploy/docker-compose.yml.
+    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:18.7-trixie")
+        .WithEnvironment("POSTGRES_INITDB_ARGS", "--encoding=UTF8 --locale-provider=icu --icu-locale=und")
+        .Build();
+
+    private ServiceProvider? _services;
+
+    // AddDbContext options keep the resolving scope as EF's application service provider,
+    // so that scope lives as long as the fixture.
+    private AsyncServiceScope? _optionsScope;
+    private DbContextOptions<OshpazimDbContext>? _options;
+
+    public string ConnectionString => _container.GetConnectionString();
+
+    public async ValueTask InitializeAsync()
+    {
+        await _container.StartAsync();
+
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Postgres"] = ConnectionString })
+            .Build();
+
+        _services = new ServiceCollection()
+            .AddSingleton<IConfiguration>(configuration)
+            .AddInfrastructure()
+            .BuildServiceProvider(validateScopes: true);
+
+        await _services.ApplyMigrationsAsync(CancellationToken.None);
+
+        _optionsScope = _services.CreateAsyncScope();
+        _options = _optionsScope.Value.ServiceProvider.GetRequiredService<DbContextOptions<OshpazimDbContext>>();
+    }
+
+    /// <summary>A context scoped to <paramref name="cookId"/>, or with no tenant when it is null.</summary>
+    public OshpazimDbContext CreateContext(long? cookId)
+    {
+        var tenant = new CookTenant();
+        if (cookId is long id)
+        {
+            tenant.Set(id);
+        }
+
+        return new OshpazimDbContext(
+            _options ?? throw new InvalidOperationException("The fixture is not initialized."),
+            tenant);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_optionsScope is { } optionsScope)
+        {
+            await optionsScope.DisposeAsync();
+        }
+
+        if (_services is not null)
+        {
+            await _services.DisposeAsync();
+        }
+
+        await _container.DisposeAsync();
+    }
+}
