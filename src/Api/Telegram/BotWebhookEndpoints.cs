@@ -3,14 +3,23 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Oshpazim.Api.Telegram.CookBots;
+using Oshpazim.Api.Telegram.Platform;
+using Oshpazim.Api.Telegram.Provisioning;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Oshpazim.Infrastructure.Telegram.Bots;
+using Telegram.Bot;
+using Telegram.Bot.Types;
 
 namespace Oshpazim.Api.Telegram;
 
 /// <summary>A cook bot whose webhook request passed the secret check.</summary>
-public sealed record WebhookBot(long BotId, long CookId);
+public sealed record WebhookBot(long BotId, long CookId)
+{
+    public BotTarget Target => new(BotId, CookId);
+}
 
 public static class BotWebhookEndpoints
 {
@@ -18,16 +27,34 @@ public static class BotWebhookEndpoints
 
     internal const string LoggerCategory = "Oshpazim.Api.Telegram.BotWebhook";
 
-    /// <summary>The update handlers <see cref="MapBotWebhookEndpoints"/> dispatches to.</summary>
+    /// <summary>Update handlers, bot texts and the background services of the bots.</summary>
     public static IServiceCollection AddBotWebhooks(this IServiceCollection services)
     {
+        services.AddScoped<ReceivedUpdates>();
+        services.AddScoped<BotTexts>();
+        services.AddSingleton<BotMessenger>();
+        services.AddSingleton<MiniAppLinks>();
+
         services.AddScoped<PhoneContactHandler>();
+        services.AddScoped<CookBotUpdateHandler>();
+        services.AddScoped<GroupMembershipHandler>();
+        services.AddScoped<PlatformUpdateHandler>();
+        services.AddScoped<CookRegistration>();
+        services.AddScoped<ManagedBotHandler>();
+        services.AddScoped<BotProvisioner>();
+        services.AddScoped<PlatformAlerts>();
+
+        services.AddSingleton<ProvisioningSignal>();
+        services.AddHostedService<BotProvisioningWorker>();
+        services.AddHostedService<PlatformBotBootstrapper>();
+        services.AddHostedService<ReceivedUpdateRetention>();
         return services;
     }
 
     /// <summary>
-    /// <c>POST /tg/{botId}</c>: anonymous; Telegram proves itself with the bot's own <c>secret_token</c>.
-    /// Handled, ignored and unparseable updates all get 200, so Telegram does not redeliver them.
+    /// <c>POST /tg/{botId}</c> for the platform bot and every cook bot: anonymous; Telegram proves itself with the
+    /// bot's own <c>secret_token</c>. Handled, ignored, duplicate and unparseable updates get 200, so Telegram does
+    /// not redeliver them; a handler failure gets 500, so it does.
     /// </summary>
     public static IEndpointRouteBuilder MapBotWebhookEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -35,81 +62,102 @@ public static class BotWebhookEndpoints
         return endpoints;
     }
 
-    // Logs carry the bot id, user ids, the update kind and why an update was ignored: never the body,
+    // Logs carry the bot id, user ids, the update id and kind and why an update was ignored: never the body,
     // the secret, the token, a contact or a phone.
     private static async Task<Results<Ok, UnauthorizedHttpResult>> HandleAsync(
         long botId,
         HttpRequest request,
         OshpazimDbContext db,
+        PlatformBot platformBot,
+        ReceivedUpdates receivedUpdates,
         IServiceProvider services,
         ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
         var logger = loggerFactory.CreateLogger(LoggerCategory);
 
-        // Platform code with no tenant: the bot id alone names the cook.
-        var bot = await db.CookBots
-            .IgnoreQueryFilters([TenantFilter.Name])
-            .AsNoTracking()
-            .Where(candidate => candidate.BotId == botId)
-            .Select(candidate => new { candidate.CookId, candidate.WebhookSecret, candidate.Status })
-            .SingleOrDefaultAsync(cancellationToken);
-        if (bot is null || bot.Status != CookBotStatus.Active)
+        string expectedSecret;
+        WebhookBot? cookBot = null;
+        if (botId == platformBot.Id)
         {
-            logger.LogInformation("Bot webhook for bot {BotId} rejected: unknown or inactive bot.", botId);
-            return TypedResults.Unauthorized();
+            expectedSecret = platformBot.WebhookSecret;
+        }
+        else
+        {
+            // Platform code with no tenant: the bot id alone names the cook.
+            var bot = await db.CookBots
+                .IgnoreQueryFilters([TenantFilter.Name])
+                .AsNoTracking()
+                .Where(candidate => candidate.BotId == botId)
+                .Select(candidate => new { candidate.CookId, candidate.WebhookSecret, candidate.Status })
+                .SingleOrDefaultAsync(cancellationToken);
+            if (bot is null || bot.Status != CookBotStatus.Active)
+            {
+                logger.LogInformation("Bot webhook for bot {BotId} rejected: unknown or inactive bot.", botId);
+                return TypedResults.Unauthorized();
+            }
+
+            expectedSecret = bot.WebhookSecret;
+            cookBot = new WebhookBot(botId, bot.CookId);
         }
 
-        if (!HasSecret(request, bot.WebhookSecret))
+        if (!HasSecret(request, expectedSecret))
         {
             logger.LogWarning("Bot webhook for bot {BotId} rejected: missing or wrong secret token.", botId);
             return TypedResults.Unauthorized();
         }
 
-        TelegramUpdate? update;
+        Update? update;
         try
         {
-            update = await JsonSerializer.DeserializeAsync<TelegramUpdate>(
-                request.Body, TelegramUpdate.JsonOptions, cancellationToken);
+            update = await JsonSerializer.DeserializeAsync<Update>(request.Body, JsonBotAPI.Options, cancellationToken);
         }
-        catch (JsonException)
+        catch (Exception exception) when (exception is JsonException or NotSupportedException or ArgumentException)
         {
             // No exception object in the log: its message can quote the body.
             update = null;
         }
 
-        if (update is null)
+        if (update is null || update.Id <= 0)
         {
             // 200, not 400: Telegram would redeliver an update this code can never parse.
             logger.LogWarning("Bot webhook update for bot {BotId} ignored: malformed update.", botId);
             return TypedResults.Ok();
         }
 
-        await DispatchAsync(new WebhookBot(botId, bot.CookId), update, services, logger, cancellationToken);
-        return TypedResults.Ok();
-    }
-
-    /// <summary>One branch per update kind the platform handles; every other update is ignored.</summary>
-    private static Task DispatchAsync(
-        WebhookBot bot,
-        TelegramUpdate update,
-        IServiceProvider services,
-        ILogger logger,
-        CancellationToken cancellationToken)
-    {
-        switch (update)
+        var kind = JsonNamingPolicy.SnakeCaseLower.ConvertName(update.Type.ToString());
+        if (!await receivedUpdates.TryClaimAsync(botId, update.Id, kind, cancellationToken))
         {
-            case { Message: { Contact: not null } message }:
-                return services.GetRequiredService<PhoneContactHandler>().HandleAsync(bot, message, cancellationToken);
-
-            default:
-                logger.LogDebug(
-                    "Bot webhook update {UpdateId} for bot {BotId} ignored: kind {Kind} is not handled.",
-                    update.UpdateId,
-                    bot.BotId,
-                    update.Message is null ? "other" : "message");
-                return Task.CompletedTask;
+            logger.LogInformation(
+                "Bot webhook update {UpdateId} for bot {BotId} ignored: already received.", update.Id, botId);
+            return TypedResults.Ok();
         }
+
+        try
+        {
+            if (cookBot is null)
+            {
+                await services.GetRequiredService<PlatformUpdateHandler>().HandleAsync(update, cancellationToken);
+            }
+            else
+            {
+                await services.GetRequiredService<CookBotUpdateHandler>().HandleAsync(cookBot, update, cancellationToken);
+            }
+        }
+        catch (Exception exception)
+        {
+            // Telegram redelivers on 500; without the claim the redelivery runs the handler again.
+            await receivedUpdates.ReleaseAsync(botId, update.Id);
+            logger.LogError(
+                "Bot webhook update {UpdateId} ({Kind}) for bot {BotId} failed: {ExceptionType}.",
+                update.Id,
+                kind,
+                botId,
+                exception.GetType().Name);
+            throw;
+        }
+
+        return TypedResults.Ok();
     }
 
     /// <summary>Exactly one non-empty header value, equal to the bot's secret, compared in constant time.</summary>

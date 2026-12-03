@@ -3,6 +3,8 @@ using Oshpazim.Domain.Users;
 using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
 using Oshpazim.Infrastructure.Users;
+using Telegram.Bot.Types;
+using Telegram.Bot.Types.Enums;
 
 namespace Oshpazim.Api.Telegram;
 
@@ -19,12 +21,12 @@ public sealed class PhoneContactHandler(
 {
     private readonly ILogger _logger = loggerFactory.CreateLogger(BotWebhookEndpoints.LoggerCategory);
 
-    public async Task HandleAsync(WebhookBot bot, TelegramMessage message, CancellationToken cancellationToken)
+    public async Task HandleAsync(WebhookBot bot, Message message, CancellationToken cancellationToken)
     {
         var contact = message.Contact
             ?? throw new ArgumentException("The message carries no contact.", nameof(message));
 
-        if (message.Chat?.Type != TelegramChat.PrivateType)
+        if (message.Chat.Type != ChatType.Private)
         {
             Ignore(bot, userId: null, "not a private chat");
             return;

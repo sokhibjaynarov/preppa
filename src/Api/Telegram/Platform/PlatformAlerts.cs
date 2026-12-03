@@ -1,0 +1,71 @@
+using Microsoft.EntityFrameworkCore;
+using Oshpazim.Domain.Users;
+using Oshpazim.Infrastructure.Persistence;
+using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Oshpazim.Infrastructure.Telegram.Bots;
+using Telegram.Bot.Types.ReplyMarkups;
+
+namespace Oshpazim.Api.Telegram.Platform;
+
+/// <summary>Builds a message's buttons in the recipient's language (or returns null for none).</summary>
+public delegate Task<InlineKeyboardMarkup?> MarkupFactory(Language language, CancellationToken cancellationToken);
+
+/// <summary>
+/// Messages the platform bot sends to the owners (SPEC "Darhol yuboriladigan ogohlantirishlar") and to a cook's
+/// owner, each in the recipient's language. Best effort: a failed send is in <c>bot_errors</c>.
+/// </summary>
+public sealed class PlatformAlerts(OshpazimDbContext db, BotTexts texts, BotMessenger messenger, PlatformBot platform)
+{
+    public async Task NotifyOwnersAsync(
+        string key,
+        MarkupFactory? markup,
+        CancellationToken cancellationToken,
+        params (string Name, string Value)[] values)
+    {
+        // admin_users and users carry no tenant here: platform code, joined on the id.
+        var owners = await (
+                from admin in db.AdminUsers
+                join user in db.Users.IgnoreQueryFilters([TenantFilter.Name]) on admin.UserId equals user.Id
+                where admin.Role == AdminRole.Owner && user.TelegramUserId != null && user.DeletedAt == null
+                select new { TelegramUserId = user.TelegramUserId!.Value, user.Language })
+            .ToListAsync(cancellationToken);
+
+        foreach (var owner in owners)
+        {
+            await SendAsync(owner.TelegramUserId, owner.Language, key, markup, cookId: null, cancellationToken, values);
+        }
+    }
+
+    public async Task NotifyCookAsync(
+        long cookId,
+        string key,
+        MarkupFactory? markup,
+        CancellationToken cancellationToken,
+        params (string Name, string Value)[] values)
+    {
+        var owner = await (
+                from cook in db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
+                join user in db.Users.IgnoreQueryFilters([TenantFilter.Name]) on cook.OwnerUserId equals user.Id
+                where cook.Id == cookId && user.TelegramUserId != null && user.DeletedAt == null
+                select new { TelegramUserId = user.TelegramUserId!.Value, user.Language })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (owner is not null)
+        {
+            await SendAsync(owner.TelegramUserId, owner.Language, key, markup, cookId, cancellationToken, values);
+        }
+    }
+
+    public async Task SendAsync(
+        long telegramUserId,
+        Language language,
+        string key,
+        MarkupFactory? markup,
+        long? cookId,
+        CancellationToken cancellationToken,
+        params (string Name, string Value)[] values)
+    {
+        var text = await texts.GetAsync(key, language, cookId, cancellationToken, values);
+        var buttons = markup is null ? null : await markup(language, cancellationToken);
+        await messenger.TrySendAsync(platform.Target, telegramUserId, text, buttons, cancellationToken);
+    }
+}

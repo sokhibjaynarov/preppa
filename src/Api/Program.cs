@@ -53,8 +53,10 @@ app.MapMeEndpoint();
 app.MapMiniAppAuthEndpoints();
 app.MapAdminAuthEndpoints();
 app.MapCookReadEndpoints();
+app.MapCookGroupEndpoints();
 app.MapPhoneEndpoints();
 app.MapBotWebhookEndpoints();
 app.MapInvoiceEndpoints();
+app.MapInviteEndpoints();
 
 await app.RunAsync();
