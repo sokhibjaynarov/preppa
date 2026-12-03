@@ -55,10 +55,11 @@ public sealed class TenantFilterCoverageTests
     }
 
     [Fact]
-    public void CookId_IsConcurrencyToken_OnEveryCookOwnedEntity()
+    public void CookId_IsConcurrencyToken_OnEveryEntityWithCookId()
     {
+        // Includes MessageTemplate and BotError, whose cook_id is nullable.
         var notToken = TenantModel.Model.GetEntityTypes()
-            .Where(entityType => typeof(ICookOwned).IsAssignableFrom(entityType.ClrType)
+            .Where(entityType => entityType.FindProperty(nameof(ICookOwned.CookId)) is not null
                 && entityType.FindPrimaryKey() is not null)
             .Where(entityType => !entityType.FindProperty(nameof(ICookOwned.CookId))!.IsConcurrencyToken)
             .Select(entityType => entityType.ClrType.Name)

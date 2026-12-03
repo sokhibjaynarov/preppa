@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Menus;
+using Oshpazim.Domain.Platform;
+using Oshpazim.Domain.Users;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
 
 namespace Oshpazim.Infrastructure.Tests.Tenancy;
@@ -86,10 +88,10 @@ public sealed class TenantWriteGuardTests(PostgresFixture fixture)
         long templateId;
         await using (var setup = fixture.CreateContext(cookId: null))
         {
-            var shared = new Domain.Platform.MessageTemplate
+            var shared = new MessageTemplate
             {
                 Key = $"shared_{CookGraph.NewToken()}",
-                Lang = Domain.Users.Language.Uz,
+                Lang = Language.Uz,
                 Text = "Salom",
             };
             setup.MessageTemplates.Add(shared);
@@ -124,6 +126,115 @@ public sealed class TenantWriteGuardTests(PostgresFixture fixture)
             PostgresErrorCodes.ForeignKeyViolation,
             () => db.SaveChangesAsync(Ct),
             "fk_daily_menu_items_dishes_dish_id_cook_id");
+    }
+
+    [Fact]
+    public async Task UpdateByAttachingSharedTemplateId_FailsAndLeavesTemplateUnchanged()
+    {
+        var a = await CookGraph.SeedAsync(fixture, Ct);
+        var key = $"shared_{CookGraph.NewToken()}";
+        var shared = new MessageTemplate { Key = key, Lang = Language.Uz, Text = "Salom" };
+        await using (var setup = fixture.CreateContext(cookId: null))
+        {
+            setup.MessageTemplates.Add(shared);
+            await setup.SaveChangesAsync(Ct);
+        }
+
+        await using (var db = fixture.CreateContext(a.CookId))
+        {
+            // Forged: the shared template's id with A's cook_id, so the guard sees "A's own row".
+            db.MessageTemplates.Update(new MessageTemplate
+            {
+                Id = shared.Id,
+                CookId = a.CookId,
+                Key = key,
+                Lang = Language.Uz,
+                Text = "A's text for everyone",
+            });
+
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => db.SaveChangesAsync(Ct));
+        }
+
+        await using var check = fixture.CreateContext(cookId: null);
+        var saved = await check.MessageTemplates.IgnoreQueryFilters().SingleAsync(t => t.Id == shared.Id, Ct);
+        Assert.Null(saved.CookId);
+        Assert.Equal("Salom", saved.Text);
+    }
+
+    [Fact]
+    public async Task UpdateByAttachingOtherCooksBotErrorId_FailsAndLeavesRowUnchanged()
+    {
+        var a = await CookGraph.SeedAsync(fixture, Ct);
+        var b = await CookGraph.SeedAsync(fixture, Ct);
+        var bError = b.Rows.Single(row => row.Entity == typeof(BotError));
+
+        await using (var db = fixture.CreateContext(a.CookId))
+        {
+            db.BotErrors.Update(new BotError { Id = bError.Id, CookId = a.CookId, BotId = 1, Method = "forged" });
+
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => db.SaveChangesAsync(Ct));
+        }
+
+        await using var check = fixture.CreateContext(cookId: null);
+        var saved = await check.BotErrors.IgnoreQueryFilters().SingleAsync(e => e.Id == bError.Id, Ct);
+        Assert.Equal(b.CookId, saved.CookId);
+        Assert.Equal("sendMessage", saved.Method);
+    }
+
+    [Fact]
+    public async Task UpdateByAttachingInvisibleUserId_Throws_AndLeavesUserUnchanged()
+    {
+        var a = await CookGraph.SeedAsync(fixture, Ct);
+        var b = await CookGraph.SeedAsync(fixture, Ct);
+
+        await using (var db = fixture.CreateContext(a.CookId))
+        {
+            // B's customer is not visible to A, so A must not be able to overwrite it either.
+            db.Users.Update(new User { Id = b.CustomerUserId, TelegramUserId = CookGraph.NextTelegramId(), FirstName = "Hacked" });
+
+            await Assert.ThrowsAsync<CrossTenantWriteException>(() => db.SaveChangesAsync(Ct));
+        }
+
+        await using var check = fixture.CreateContext(cookId: null);
+        var saved = await check.Users.IgnoreQueryFilters().SingleAsync(u => u.Id == b.CustomerUserId, Ct);
+        Assert.Equal("Aziz", saved.FirstName);
+    }
+
+    [Fact]
+    public async Task UpdatingOwnCustomerUser_Succeeds()
+    {
+        var a = await CookGraph.SeedAsync(fixture, Ct);
+
+        await using (var db = fixture.CreateContext(a.CookId))
+        {
+            var customer = await db.Users.SingleAsync(u => u.Id == a.CustomerUserId, Ct);
+            customer.Phone = "+998901234567";
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await using var check = fixture.CreateContext(cookId: null);
+        var saved = await check.Users.IgnoreQueryFilters().SingleAsync(u => u.Id == a.CustomerUserId, Ct);
+        Assert.Equal("+998901234567", saved.Phone);
+    }
+
+    [Fact]
+    public async Task UpdatingExistingUser_WhileAddingTheirFirstProfileAtThisCook_Succeeds()
+    {
+        var a = await CookGraph.SeedAsync(fixture, Ct);
+        var b = await CookGraph.SeedAsync(fixture, Ct);
+
+        await using (var db = fixture.CreateContext(a.CookId))
+        {
+            // First visit to A's Mini App by B's customer: the login flow loaded the user without the filter.
+            var user = await db.Users.IgnoreQueryFilters([TenantFilter.Name]).SingleAsync(u => u.Id == b.CustomerUserId, Ct);
+            user.Phone = "+998907654321";
+            db.CookCustomers.Add(new CookCustomer { UserId = user.Id });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await using var check = fixture.CreateContext(a.CookId);
+        var visible = await check.Users.SingleAsync(u => u.Id == b.CustomerUserId, Ct);
+        Assert.Equal("+998907654321", visible.Phone);
     }
 
     private static Dish NewDish(long cookId, string name) =>

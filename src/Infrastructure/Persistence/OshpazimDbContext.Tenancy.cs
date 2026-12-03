@@ -11,7 +11,8 @@ namespace Oshpazim.Infrastructure.Persistence;
 /// <summary>
 /// Tenant isolation, all in one place:
 /// reads — the <see cref="TenantFilter.Name"/> query filter (no tenant means no rows);
-/// writes — <see cref="EnforceTenantOnWrites"/> and cook_id as a concurrency token;
+/// writes — <see cref="EnforceTenantOnWrites"/>, cook_id as a concurrency token, and
+/// <see cref="EnsureChangedUsersAreVisibleAsync"/> for users (they have no cook_id);
 /// references — composite (x_id, cook_id) foreign keys in the entity configurations.
 /// </summary>
 public sealed partial class OshpazimDbContext
@@ -19,13 +20,17 @@ public sealed partial class OshpazimDbContext
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         EnforceTenantOnWrites();
+        EnsureChangedUsersAreVisibleAsync(sync: true, CancellationToken.None).GetAwaiter().GetResult();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
-    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    public override async Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default)
     {
         EnforceTenantOnWrites();
-        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        await EnsureChangedUsersAreVisibleAsync(sync: false, cancellationToken);
+        return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
     private void ApplyTenantFilters(ModelBuilder modelBuilder)
@@ -55,6 +60,11 @@ public sealed partial class OshpazimDbContext
         modelBuilder.Entity<BotError>().HasQueryFilter(
             TenantFilter.Name,
             error => CurrentCookId != null && error.CookId == CurrentCookId);
+
+        // As for cook-owned rows: a forged attach (another row's id, this cook's cook_id) updates nothing.
+        // For a NULL original value EF emits "cook_id IS NULL", so platform edits of shared rows still work.
+        modelBuilder.Entity<MessageTemplate>().Property(template => template.CookId).IsConcurrencyToken();
+        modelBuilder.Entity<BotError>().Property(error => error.CookId).IsConcurrencyToken();
 
         // A user is visible to a cook only as that cook's customer or owner.
         modelBuilder.Entity<User>().HasQueryFilter(
@@ -131,6 +141,42 @@ public sealed partial class OshpazimDbContext
 
                     break;
             }
+        }
+    }
+
+    /// <summary>
+    /// Users have no cook_id, so the row's owner cannot be checked locally. A cook-scoped context may
+    /// update or delete only users its filter lets it see (its customers and its owner), or a user whose
+    /// first customer profile at this cook is added in the same save.
+    /// </summary>
+    private async Task EnsureChangedUsersAreVisibleAsync(bool sync, CancellationToken cancellationToken)
+    {
+        if (CurrentCookId is not long cookId)
+        {
+            return;
+        }
+
+        var changedIds = ChangeTracker.Entries<User>()
+            .Where(entry => entry.State is EntityState.Modified or EntityState.Deleted)
+            .Select(entry => (long)entry.Property(user => user.Id).OriginalValue)
+            .ToHashSet();
+        if (changedIds.Count == 0)
+        {
+            return;
+        }
+
+        changedIds.ExceptWith(ChangeTracker.Entries<CookCustomer>()
+            .Where(entry => entry.State == EntityState.Added && entry.Entity.CookId == cookId)
+            .Select(entry => entry.Entity.UserId));
+
+        var query = Users.AsNoTracking().Where(user => changedIds.Contains(user.Id)).Select(user => user.Id);
+        var visible = sync ? query.ToList() : await query.ToListAsync(cancellationToken);
+        changedIds.ExceptWith(visible);
+
+        if (changedIds.Count > 0)
+        {
+            throw new CrossTenantWriteException(
+                $"Cook {cookId} cannot change users {string.Join(", ", changedIds)}: they are not its customers or owner.");
         }
     }
 
