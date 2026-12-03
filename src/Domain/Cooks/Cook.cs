@@ -35,6 +35,12 @@ public sealed class Cook
     /// <summary>Default order deadline as Asia/Tashkent time of day.</summary>
     public TimeOnly? DefaultDeadline { get; set; }
 
+    /// <summary>Default delivery window start, Asia/Tashkent time of day (prefills a new menu).</summary>
+    public TimeOnly? DefaultDeliveryFrom { get; set; }
+
+    /// <summary>Default delivery window end, Asia/Tashkent time of day.</summary>
+    public TimeOnly? DefaultDeliveryTo { get; set; }
+
     /// <summary>Payment details shown to customers, raw JSON (jsonb).</summary>
     public string? PaymentDetails { get; set; }
 

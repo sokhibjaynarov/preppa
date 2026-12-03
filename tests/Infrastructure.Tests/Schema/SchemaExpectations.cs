@@ -38,7 +38,7 @@ public static class SchemaExpectations
     ];
 
     /// <summary>The only time-of-day (time without time zone) columns.</summary>
-    public static readonly string[] TimeColumns = ["cooks.default_deadline"];
+    public static readonly string[] TimeColumns = ["cooks.default_deadline", "cooks.default_delivery_from", "cooks.default_delivery_to"];
 
     /// <summary>The only double precision columns (coordinates, never money).</summary>
     public static readonly string[] FloatColumns = ["offices.lat", "offices.lng"];

@@ -299,6 +299,14 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnType("time without time zone")
                         .HasColumnName("default_deadline");
 
+                    b.Property<TimeOnly?>("DefaultDeliveryFrom")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("default_delivery_from");
+
+                    b.Property<TimeOnly?>("DefaultDeliveryTo")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("default_delivery_to");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasColumnType("text")
