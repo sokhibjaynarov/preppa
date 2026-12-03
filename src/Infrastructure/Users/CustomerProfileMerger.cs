@@ -34,7 +34,7 @@ public sealed class CustomerProfileMerger(
     /// two profiles of one cook are joined by hand. A repeated call finds nothing left to move.
     /// </summary>
     /// <param name="userId">The Telegram user's <c>users.id</c> (the JWT <c>sub</c>), not the Telegram id.</param>
-    /// <param name="phoneE164">A phone already normalized by <c>PhoneNumber.TryNormalize</c>.</param>
+    /// <param name="phoneE164">A verified phone already in E.164 (<c>PhoneNumber.TryNormalizeInternational</c>).</param>
     public async Task<ProfileMergeResult> MergeAsync(long userId, string phoneE164, CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();

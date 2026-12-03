@@ -71,7 +71,7 @@ Toolchain: .NET SDK 10.0.401+ (`global.json`), Node 24 LTS (`.nvmrc`), Docker De
 - Every endpoint requires a valid JWT (authorization fallback policy). Anonymous endpoints (health, login, webhooks) opt out with `.AllowAnonymous()`. Policies `Customer`/`Cook` (Mini App token) and `Admin`/`Owner` (admin token) live in `src/Api/Auth/Policies.cs`.
 - Sentry is on only when `Sentry__Dsn` is set (compose: `SENTRY_DSN` in `deploy/.env`). `SendDefaultPii` stays false: names and phones must not leave the server.
 - Raw SQL bypasses the query filter: every raw SQL statement on a cook-owned table adds `cook_id = @cookId` itself.
-- `users.phone` is E.164 (`ck_users_phone_e164`); normalize input with `PhoneNumber.TryNormalize` before storing or matching.
+- `users.phone` is E.164 (`ck_users_phone_e164`); normalize before storing or matching: `PhoneNumber.TryNormalize` for numbers people type (nine digits without `+`/`00` are Uzbek local), `PhoneNumber.TryNormalizeInternational` for Telegram's `phone_number` (always international, never gets 998).
 - `v_cook_daily_stats` is a materialized view (migration `CookDailyStatsView`) over `orders` and `daily_menus`. A migration that changes a column it reads must drop and recreate the view.
 
 # Working style

@@ -19,11 +19,21 @@ public static class PhoneNumber
     private const int MaxDigits = 15;
 
     /// <summary>
-    /// Drops spaces, <c>-</c>, <c>(</c> and <c>)</c>, then a leading <c>+</c> or <c>00</c>. What remains must be
-    /// ASCII digits: nine of them are a local Uzbek number and get 998 in front; the result has 8 to 15 digits
-    /// and does not start with 0.
+    /// A number a person typed. Drops spaces, <c>-</c>, <c>(</c> and <c>)</c>, then a leading <c>+</c> or
+    /// <c>00</c>. What remains must be ASCII digits. Nine digits with no <c>+</c> or <c>00</c> are a local Uzbek
+    /// number and get 998 in front. The result has 8 to 15 digits and does not start with 0.
     /// </summary>
-    public static bool TryNormalize(string? raw, [NotNullWhen(true)] out string? e164)
+    public static bool TryNormalize(string? raw, [NotNullWhen(true)] out string? e164) =>
+        TryNormalize(raw, uzbekLocalAllowed: true, out e164);
+
+    /// <summary>
+    /// A number that is always international, such as Telegram's contact <c>phone_number</c>. The same cleanup
+    /// as <see cref="TryNormalize"/>, but 998 is never added: <c>298123456</c> is a Faroe Islands number.
+    /// </summary>
+    public static bool TryNormalizeInternational(string? raw, [NotNullWhen(true)] out string? e164) =>
+        TryNormalize(raw, uzbekLocalAllowed: false, out e164);
+
+    private static bool TryNormalize(string? raw, bool uzbekLocalAllowed, [NotNullWhen(true)] out string? e164)
     {
         e164 = null;
         if (raw is null)
@@ -32,16 +42,18 @@ public static class PhoneNumber
         }
 
         var compact = string.Concat(raw.Where(c => !char.IsWhiteSpace(c) && c is not ('-' or '(' or ')')));
-        var digits = compact.StartsWith('+') ? compact[1..]
-            : compact.StartsWith("00", StringComparison.Ordinal) ? compact[2..]
-            : compact;
+        var prefixLength = compact.StartsWith('+') ? 1
+            : compact.StartsWith("00", StringComparison.Ordinal) ? 2
+            : 0;
+        var digits = compact[prefixLength..];
 
         if (digits.Length == 0 || !digits.All(char.IsAsciiDigit))
         {
             return false;
         }
 
-        if (digits.Length == UzbekLocalDigits)
+        // An explicit + or 00 already says the number is international.
+        if (uzbekLocalAllowed && prefixLength == 0 && digits.Length == UzbekLocalDigits)
         {
             digits = UzbekCountryCode + digits;
         }

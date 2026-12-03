@@ -1,8 +1,6 @@
-using System.Security.Cryptography;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Oshpazim.Domain.Cooks;
 using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
 using Oshpazim.Infrastructure.Telegram;
@@ -22,9 +20,6 @@ public sealed record MiniAppLoginResponse(
 
 public static class MiniAppAuthEndpoints
 {
-    /// <summary>8 KB of <c>initData</c>; a real one is well under 2 KB.</summary>
-    private const int MaxInitDataLength = 8192;
-
     /// <summary><c>POST /api/auth/miniapp</c>: anonymous; the bot's own token validates the <c>initData</c>.</summary>
     public static IEndpointRouteBuilder MapMiniAppAuthEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -44,7 +39,7 @@ public static class MiniAppAuthEndpoints
         CancellationToken cancellationToken)
     {
         if (request is null || request.BotId <= 0
-            || string.IsNullOrWhiteSpace(request.InitData) || request.InitData.Length > MaxInitDataLength)
+            || string.IsNullOrWhiteSpace(request.InitData) || request.InitData.Length > BotSignedData.MaxLength)
         {
             return TypedResults.BadRequest();
         }
@@ -54,31 +49,13 @@ public static class MiniAppAuthEndpoints
         // Platform code with no tenant: it reads across cooks, so it opts out of the tenant filter.
         var bot = await db.CookBots
             .IgnoreQueryFilters([TenantFilter.Name])
-            .AsNoTracking()
-            .Where(candidate => candidate.BotId == request.BotId)
-            .Select(candidate => new { candidate.CookId, candidate.TokenEncrypted, candidate.Status })
-            .SingleOrDefaultAsync(cancellationToken);
-
-        // The same 401 for an unknown and an inactive bot: the response does not say which bots exist.
-        if (bot is null || bot.Status != CookBotStatus.Active)
+            .TryGetActiveBotTokenAsync(request.BotId, protector, logger, "Mini App login", cancellationToken);
+        if (bot is null)
         {
-            logger.LogInformation("Mini App login rejected for bot {BotId}: unknown or inactive bot.", request.BotId);
             return TypedResults.Unauthorized();
         }
 
-        string botToken;
-        try
-        {
-            botToken = protector.Unprotect(request.BotId, bot.TokenEncrypted);
-        }
-        catch (CryptographicException)
-        {
-            // Corrupt row or rotated key. Fail closed; Error reaches Sentry. No exception object: bot id only.
-            logger.LogError("The token of bot {BotId} cannot be decrypted.", request.BotId);
-            return TypedResults.Unauthorized();
-        }
-
-        var result = InitDataValidator.Validate(request.InitData, botToken, time.GetUtcNow(), authOptions.Value.InitDataMaxAge);
+        var result = InitDataValidator.Validate(request.InitData, bot.Token, time.GetUtcNow(), authOptions.Value.InitDataMaxAge);
         if (!result.IsValid)
         {
             logger.LogWarning(

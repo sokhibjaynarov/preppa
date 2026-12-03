@@ -194,6 +194,24 @@ public sealed class PhoneMergeTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
+    public async Task NineDigitInternationalContact_DoesNotMergeUzbekNumberEndingInThoseDigits()
+    {
+        var cook = await ApiSeed.SeedCookAsync(fixture.Services);
+        var uzbekPhoneCustomer = await ApiSeed.SeedPhoneCustomerAsync(fixture.Services, cook.CookId, phone: "+998298123456");
+        var telegramId = ApiSeed.NextTelegramId();
+        var session = await LoginAsync(cook, telegramId);
+
+        // Telegram's phone_number is always international: 298123456 is a Faroe Islands number, not +998 29 812 34 56.
+        var response = await VerifyAsync(session.Token, SignedContact(cook.BotToken, telegramId, "298123456"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(new VerifyPhoneResponse("+298123456", 0), await ReadAsync<VerifyPhoneResponse>(response));
+        Assert.Equal(
+            Unchanged(uzbekPhoneCustomer) with { TelegramUserPhone = "+298123456" },
+            await ReadStateAsync(uzbekPhoneCustomer, session.UserId));
+    }
+
+    [Fact]
     public async Task RepeatVerification_IsIdempotent()
     {
         var cook = await ApiSeed.SeedCookAsync(fixture.Services);
