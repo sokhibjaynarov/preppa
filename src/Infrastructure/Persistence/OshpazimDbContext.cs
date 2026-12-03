@@ -36,6 +36,8 @@ public sealed partial class OshpazimDbContext(DbContextOptions<OshpazimDbContext
 
     public DbSet<BotError> BotErrors => Set<BotError>();
 
+    public DbSet<ReceivedUpdate> ReceivedUpdates => Set<ReceivedUpdate>();
+
     public DbSet<Cook> Cooks => Set<Cook>();
 
     public DbSet<CookBot> CookBots => Set<CookBot>();

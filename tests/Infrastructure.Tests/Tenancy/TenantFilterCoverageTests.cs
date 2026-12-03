@@ -10,11 +10,13 @@ public sealed class TenantFilterCoverageTests
 {
     /// <summary>
     /// Platform tables: no cook data, reached only by admin endpoints (roles, step 3) and platform processes
-    /// (phone verification: the customer's own Mini App session and the bot webhook).
+    /// (phone verification: the customer's own Mini App session and the bot webhook; received update ids: the
+    /// bot webhook).
     /// </summary>
     private static readonly Type[] PlatformTables =
     [
         typeof(AdminUser), typeof(PhoneVerificationRequest), typeof(Plan), typeof(Setting), typeof(Invite), typeof(Broadcast),
+        typeof(ReceivedUpdate),
     ];
 
     [Fact]

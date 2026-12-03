@@ -13,7 +13,7 @@ public static class SchemaExpectations
     [
         "users", "admin_users", "phone_verification_requests", "plans", "settings", "invites", "broadcasts",
         "cooks", "cook_bots", "tg_groups", "offices", "cook_customers",
-        "message_templates", "bot_errors", "events", "audit_log",
+        "message_templates", "bot_errors", "telegram_updates", "events", "audit_log",
         "dishes", "daily_menus", "daily_menu_items", "menu_posts", "orders", "order_items",
         "bonus_rules", "bonus_applications", "payments", "ledger_entries", "invoices", "courier_links",
     ];
@@ -49,6 +49,7 @@ public static class SchemaExpectations
         new("phone_verification_requests", "user_id, bot_id", null, false),
         new("invites", "token", null, false),
         new("cook_bots", "bot_id", null, false),
+        new("cook_bots", "cook_id", null, false),
         new("cook_customers", "cook_id, user_id", null, false),
         new("tg_groups", "cook_bot_id, chat_id", null, false),
         new("message_templates", "key, lang, cook_id", null, true),

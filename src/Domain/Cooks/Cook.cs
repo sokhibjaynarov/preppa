@@ -45,6 +45,12 @@ public sealed class Cook
 
     public DateTimeOffset? LastActiveAt { get; set; }
 
+    /// <summary>
+    /// Username the platform suggested in the cook's "create my bot" link. A managed bot created by the platform
+    /// owner (not the cook) is matched to the cook by it.
+    /// </summary>
+    public string? RequestedBotUsername { get; set; }
+
     public string? Notes { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }

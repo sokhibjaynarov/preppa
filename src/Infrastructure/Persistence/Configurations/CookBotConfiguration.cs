@@ -12,5 +12,8 @@ internal sealed class CookBotConfiguration : IEntityTypeConfiguration<CookBot>
         builder.HasAlternateKey(bot => new { bot.Id, bot.CookId });
         builder.HasOne<Cook>().WithMany().HasForeignKey(bot => bot.CookId);
         builder.HasIndex(bot => bot.BotId).IsUnique();
+
+        // One managed bot per cook: a second managed_bot update for the same cook cannot link another bot.
+        builder.HasIndex(bot => bot.CookId).IsUnique();
     }
 }

@@ -287,6 +287,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("plan_id");
 
+                    b.Property<string>("RequestedBotUsername")
+                        .HasColumnType("text")
+                        .HasColumnName("requested_bot_username");
+
                     b.Property<string>("Source")
                         .HasColumnType("text")
                         .HasColumnName("source");
@@ -344,6 +348,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<bool?>("HasMainWebApp")
+                        .HasColumnType("boolean")
+                        .HasColumnName("has_main_web_app");
+
                     b.Property<DateTimeOffset?>("ProfileSyncedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("profile_synced_at");
@@ -379,6 +387,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_cook_bots_bot_id");
 
                     b.HasIndex("CookId")
+                        .IsUnique()
                         .HasDatabaseName("ix_cook_bots_cook_id");
 
                     b.ToTable("cook_bots", null, t =>
@@ -1707,6 +1716,36 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Oshpazim.Domain.Platform.ReceivedUpdate", b =>
+                {
+                    b.Property<long>("BotId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("bot_id");
+
+                    b.Property<long>("UpdateId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("update_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.HasKey("BotId", "UpdateId")
+                        .HasName("pk_telegram_updates");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_telegram_updates_created_at");
+
+                    b.ToTable("telegram_updates", (string)null);
+                });
+
             modelBuilder.Entity("Oshpazim.Domain.Platform.Setting", b =>
                 {
                     b.Property<string>("Key")
@@ -2301,26 +2340,22 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Oshpazim.Domain.Users.AdminUser", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Users.User", "User")
+                    b.HasOne("Oshpazim.Domain.Users.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_admin_users_users_user_id");
-
-                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Oshpazim.Domain.Users.PhoneVerificationRequest", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Users.User", "User")
+                    b.HasOne("Oshpazim.Domain.Users.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_phone_verification_requests_users_user_id");
-
-                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Oshpazim.Domain.Users.User", b =>
