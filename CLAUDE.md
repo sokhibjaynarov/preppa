@@ -23,13 +23,14 @@ Keep this section accurate: update it as soon as real commands exist.
 Toolchain: .NET SDK 10.0.401+ (`global.json`), Node 24 LTS (`.nvmrc`), Docker Desktop.
 
 - Backend build: `dotnet build` (solution `Oshpazim.slnx`, warnings are errors)
-- Backend tests: `dotnet test` (xUnit v3 on Microsoft.Testing.Platform, enabled in `global.json`). `tests/Infrastructure.Tests` starts its own PostgreSQL container (Testcontainers), so Docker must be running
+- Backend tests: `dotnet test` (xUnit v3 on Microsoft.Testing.Platform, enabled in `global.json`). `tests/Infrastructure.Tests` and `tests/Api.Tests` each start their own PostgreSQL container (Testcontainers), so Docker must be running
 - One test: `dotnet test --project tests/<Api|Domain|Infrastructure>.Tests --filter "FullyQualifiedName~<TestName>"` (exit code 8 means no test matched: check the name)
 - EF Core tools, first time: `dotnet tool restore` (dotnet-ef pinned in `dotnet-tools.json`)
 - New migration: `dotnet ef migrations add <Name> --project src/Infrastructure --output-dir Persistence/Migrations`
 - Apply migrations to the local database: `dotnet ef database update --project src/Infrastructure` (the API also applies them on startup when `Database:ApplyMigrationsOnStartup` is true: Development and docker-compose)
 - Run API locally: start only the database (`docker compose -f deploy/docker-compose.yml up -d postgres`; if the full stack is up, first `docker compose -f deploy/docker-compose.yml stop api`, which holds port 8080), then `dotnet run --project src/Api` → http://localhost:8080. First time, set the platform bot token (user secrets; required, the API validates it on start): `dotnet user-secrets set "Telegram:PlatformBotToken" "<test bot token>" --project src/Api`
-- A `deploy/.env` created from an older `deploy/.env.example` must get the new `TELEGRAM_TOKEN_ENCRYPTION_KEY` and `TELEGRAM_PLATFORM_BOT_TOKEN` keys, or `docker compose` refuses to start the api
+- A `deploy/.env` created from an older `deploy/.env.example` must get the new keys (`TELEGRAM_TOKEN_ENCRYPTION_KEY`, `TELEGRAM_PLATFORM_BOT_TOKEN`, `JWT_SIGNING_KEY`, `OWNER_TELEGRAM_ID`, `MINIAPP_ORIGIN`, `ADMIN_ORIGIN`), or `docker compose` refuses to start the api
+- New secret key (`JWT_SIGNING_KEY`, `TELEGRAM_TOKEN_ENCRYPTION_KEY`; production never reuses the dev values): `openssl rand -base64 32`
 - Mini App: `npm --prefix web/miniapp run dev | build | test | lint`
 - Admin: `npm --prefix web/admin run dev | build | test | lint`
 - Admin Astryx CLI: `cd web/admin && npx astryx <cmd>` (component docs: `npx astryx component <Name>`)
@@ -67,6 +68,7 @@ Toolchain: .NET SDK 10.0.401+ (`global.json`), Node 24 LTS (`.nvmrc`), Docker De
 - Admin needs React 19 (Astryx peer dependency).
 - Tenant isolation lives in `src/Infrastructure/Persistence/OshpazimDbContext.Tenancy.cs`. A context with no cook sees no cook-owned rows. Platform code (webhooks, login, jobs, admin) that must read across cooks calls `IgnoreQueryFilters([TenantFilter.Name])` explicitly.
 - A request scope sets its tenant once: `CookTenant.SetCook` (cook panel, or an admin acting as the cook) or `CookTenant.SetCustomer` (the customer's own Mini App session). In a tenant scope a `cook_customers` row is created only by the customer's own session or together with a new phone customer, and its `user_id` never changes; only the platform's profile-merge process (no tenant) may change it.
+- Every endpoint requires a valid JWT (authorization fallback policy). Anonymous endpoints (health, login, webhooks) opt out with `.AllowAnonymous()`. Policies `Customer`/`Cook` (Mini App token) and `Admin`/`Owner` (admin token) live in `src/Api/Auth/Policies.cs`.
 - Sentry is on only when `Sentry__Dsn` is set (compose: `SENTRY_DSN` in `deploy/.env`). `SendDefaultPii` stays false: names and phones must not leave the server.
 - Raw SQL bypasses the query filter: every raw SQL statement on a cook-owned table adds `cook_id = @cookId` itself.
 - `v_cook_daily_stats` is a materialized view (migration `CookDailyStatsView`) over `orders` and `daily_menus`. A migration that changes a column it reads must drop and recreate the view.

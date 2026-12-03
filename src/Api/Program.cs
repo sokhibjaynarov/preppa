@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
+using Oshpazim.Api.Auth;
 using Oshpazim.Infrastructure;
 using Oshpazim.Infrastructure.Persistence;
 
@@ -16,6 +17,7 @@ builder.WebHost.UseSentry(options =>
 });
 
 builder.Services.AddInfrastructure();
+builder.Services.AddOshpazimAuth();
 
 var app = builder.Build();
 
@@ -25,14 +27,22 @@ if (app.Services.GetRequiredService<IOptions<DatabaseOptions>>().Value.ApplyMigr
     await app.Services.ApplyMigrationsAsync(app.Lifetime.ApplicationStopping);
 }
 
+// Empty 4xx responses (401, 403, 404) get a generic ProblemDetails body: no failure reason.
+app.UseStatusCodePages();
+app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
+
 // Liveness: the process is up and serving requests. Dependencies are not checked,
 // so a database outage does not make the orchestrator restart a healthy process.
-app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false });
+app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
 
 // Readiness: every dependency tagged "ready" (PostgreSQL) is reachable.
 app.MapHealthChecks("/health/ready", new HealthCheckOptions
 {
     Predicate = check => check.Tags.Contains(DependencyInjection.ReadinessTag),
-});
+}).AllowAnonymous();
+
+app.MapMeEndpoint();
 
 await app.RunAsync();

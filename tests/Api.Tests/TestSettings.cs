@@ -7,4 +7,7 @@ internal static class TestSettings
     public const string TelegramTokenEncryptionKey = "dGVzdC1rZXktMzItYnl0ZXMtbG9uZy1mb3ItdGVzdHM=";
 
     public const string TelegramPlatformBotToken = "123456789:test-platform-bot-token";
+
+    // Base64 of "test-jwt-signing-key-for-api-tst" (32 bytes); not used outside tests.
+    public const string JwtSigningKey = "dGVzdC1qd3Qtc2lnbmluZy1rZXktZm9yLWFwaS10c3Q=";
 }
