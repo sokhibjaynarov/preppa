@@ -127,6 +127,8 @@ Qoidalar:
 - Buyurtma faqat deadline'gacha qabul qilinadi, vaqtni server tekshiradi.
 - Porsiya tugasa, taom "Tugadi" bo'ladi. Oxirgi porsiyani ikki kishi bir vaqtda olsa, faqat bittasiniki o'tadi.
 - Bir mijoz bitta menyuga bitta buyurtma beradi va uni deadline'gacha tahrirlay oladi.
+- Buyurtmani faqat deadline'gacha tahrirlash yoki bekor qilish mumkin. Tahrirda `sold_count` farq bo'yicha o'zgaradi: kamaygan taomlar porsiyasi bo'shatiladi, ko'payganlari limit bilan bitta atomik UPDATE orqali olinadi; hammasi bitta tranzaksiyada. Birorta taomga porsiya yetmasa, butun tahrir rad etiladi va hech narsa o'zgarmaydi. Buyurtma bekor qilinganda ham porsiyalar bo'shatiladi.
+- Mijozning shu menyuda bekor qilinmagan buyurtmasi bor bo'lsa: so'rov xuddi shu `client_request_id` bilan kelsa, 200 va o'sha buyurtma qaytadi; boshqa `client_request_id` bilan kelsa, 409 va mavjud buyurtmaning id'si qaytadi. Bunda Mini App yangi buyurtma yaratmaydi, mavjudini tahrirlash ekranini ochadi. Oshpaz mijoz nomidan buyurtma qo'shganda ham shu qoida amal qiladi.
 - Mijoz bir nechta oshpazdan buyurtma berishi mumkin, balans har bir oshpaz bo'yicha alohida yuritiladi.
 
 ## Oshpaz paneli
@@ -520,7 +522,7 @@ Hangfire'da eng qisqa takrorlanish 1 daqiqa, shuning uchun UpdateMenuPosts oddiy
 
 - **Vaqt**: hamma hisob Asia/Tashkent (UTC+5) bo'yicha.
 - **Pul**: butun so'm, `bigint`; kasr sonlar ishlatilmaydi.
-- **Takroriy so'rov**: buyurtma `client_request_id` (UUID) bilan yuboriladi, takroriy so'rov o'sha buyurtmani qaytaradi.
+- **Takroriy so'rov**: buyurtma `client_request_id` (UUID) bilan yuboriladi, takroriy so'rov o'sha buyurtmani qaytaradi (parallel kelgan takroriy so'rov ham). Shu mijozning shu menyudagi boshqa `client_request_id` bilan kelgan ikkinchi buyurtmasi 409 oladi ("Mijoz Mini App'i" → "Qoidalar").
 - **Porsiya limiti** bitta atomik so'rov bilan: `UPDATE daily_menu_items SET sold_count = sold_count + @qty WHERE id = @id AND (portion_limit IS NULL OR sold_count + @qty <= portion_limit)`. 0 qator o'zgarsa, taom "tugadi".
 - **Deadline** serverda tekshiriladi; Mini App'dagi taymer faqat ko'rsatish uchun.
 - **Tranzaksiyalar**: buyurtma, uning qatorlari va `sold_count` bitta tranzaksiyada; deadline yopish, bonus va ledger ham bitta tranzaksiyada (har bir menyu uchun alohida).
