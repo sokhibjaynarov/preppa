@@ -44,6 +44,8 @@ services:
       ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       # Every deploy applies pending EF Core migrations on startup (SPEC: "Migratsiyalar").
       Database__ApplyMigrationsOnStartup: "true"
+      # Error reporting; empty disables the Sentry SDK (see deploy/.env.example).
+      Sentry__Dsn: ${SENTRY_DSN:-}
     ports:
       # Loopback only: target for `cloudflared tunnel --url http://localhost:8080` in local dev.
       - "127.0.0.1:${API_PORT:-8080}:8080"

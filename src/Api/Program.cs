@@ -5,6 +5,16 @@ using Oshpazim.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Errors go to Sentry when Sentry:Dsn is set (env Sentry__Dsn); without a DSN the SDK stays off.
+builder.WebHost.UseSentry(options =>
+{
+    // Sentry 7 throws on a missing DSN and treats "" as disabled; no setting means disabled.
+    options.Dsn ??= string.Empty;
+
+    // Names and phones stay on the server in Uzbekistan: no request bodies, cookies or user data.
+    options.SendDefaultPii = false;
+});
+
 builder.Services.AddInfrastructure();
 
 var app = builder.Build();
