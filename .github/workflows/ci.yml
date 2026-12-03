@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend build and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - run: dotnet restore
+      - run: dotnet build --configuration Release --no-restore
+      - run: dotnet test --configuration Release --no-build
+
+  web:
+    name: Web ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [miniapp, admin, landing]
+    defaults:
+      run:
+        working-directory: web/${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: web/${{ matrix.app }}/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint --if-present
+      - run: npm run build
+      - run: npm run test --if-present
+
+  compose:
+    name: Docker Compose smoke test
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE_FILE: deploy/docker-compose.yml
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Create deploy/.env from the example
+        run: cp deploy/.env.example deploy/.env
+
+      - name: Build and start api, postgres, caddy
+        run: docker compose up --detach --build --wait --wait-timeout 180
+
+      - name: Liveness through Caddy
+        run: curl --fail --silent --show-error --insecure https://localhost/health
+
+      - name: Readiness (PostgreSQL) through Caddy
+        run: curl --fail --silent --show-error --insecure https://localhost/health/ready
+
+      - name: Database sorts names case-insensitively (ICU collation)
+        run: |
+          result=$(docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At' <<'SQL'
+          select 'b' < 'B' and 'B' < 'c' and 'е' < 'ё' and 'ё' < 'ж';
+          SQL
+          )
+          echo "collation check: $result"
+          test "$result" = "t"
+
+      - name: Container logs
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down --volumes

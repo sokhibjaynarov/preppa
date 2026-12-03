@@ -1,0 +1,6 @@
+/* Astryx Layout fills its container; give it the full viewport. */
+html,
+body,
+#root {
+  height: 100%;
+}

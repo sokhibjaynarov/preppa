@@ -1,0 +1,69 @@
+name: oshpazim
+
+services:
+  postgres:
+    # Debian (glibc), with the Debian release pinned: a silent glibc/ICU upgrade
+    # would change collation versions under existing text indexes.
+    image: postgres:18.7-trixie
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required (see deploy/.env.example)}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required (see deploy/.env.example)}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required (see deploy/.env.example)}
+      # ICU root collation: case-insensitive alphabetical order for Uzbek (Latin) and
+      # Russian names ('b' < 'B' < 'c', 'е' < 'ё' < 'ж'). Applied only when the volume
+      # is first initialized; changing it later requires dump + restore.
+      POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale-provider=icu --icu-locale=und
+    volumes:
+      # PostgreSQL 18+ images keep data under /var/lib/postgresql/<major>/docker.
+      - postgres-data:/var/lib/postgresql
+    ports:
+      # Loopback only: reachable from the host for migrations and tools, never from outside.
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    healthcheck:
+      # TCP, not the Unix socket: during first-run init the image starts a temporary
+      # server that listens only on the socket, so a socket check reports ready while
+      # other containers still cannot connect.
+      test: ["CMD-SHELL", "pg_isready --host=127.0.0.1 --username=$${POSTGRES_USER} --dbname=$${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  api:
+    build:
+      context: ..
+      dockerfile: src/Api/Dockerfile
+    image: oshpazim-api:local
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+    ports:
+      # Loopback only: target for `cloudflared tunnel --url http://localhost:8080` in local dev.
+      - "127.0.0.1:${API_PORT:-8080}:8080"
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?API_DOMAIN is required (see deploy/.env.example)}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  postgres-data:
+  caddy-data:
+  caddy-config:

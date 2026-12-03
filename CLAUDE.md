@@ -20,14 +20,23 @@ The landing page design is in `docs/landing.png`.
 
 Keep this section accurate: update it as soon as real commands exist.
 
-- Backend build: `dotnet build`
-- Backend tests: `dotnet test`
-- One test: `dotnet test --filter "FullyQualifiedName~<TestName>"`
-- Mini App: `npm --prefix web/miniapp run dev | build | test`
-- Admin: `npm --prefix web/admin run dev | build | test`
-- Landing: `npm --prefix web/landing run build`
-- Local stack: `docker compose -f deploy/docker-compose.yml up -d`
+Toolchain: .NET SDK 10.0.401+ (`global.json`), Node 24 LTS (`.nvmrc`), Docker Desktop.
+
+- Backend build: `dotnet build` (solution `Oshpazim.slnx`, warnings are errors)
+- Backend tests: `dotnet test` (xUnit v3 on Microsoft.Testing.Platform, enabled in `global.json`)
+- One test: `dotnet test --project tests/<Api|Domain>.Tests --filter "FullyQualifiedName~<TestName>"` (exit code 8 means no test matched: check the name)
+- Run API locally: start only the database (`docker compose -f deploy/docker-compose.yml up -d postgres`; if the full stack is up, first `docker compose -f deploy/docker-compose.yml stop api`, which holds port 8080), then `dotnet run --project src/Api` → http://localhost:8080
+- Mini App: `npm --prefix web/miniapp run dev | build | test | lint`
+- Admin: `npm --prefix web/admin run dev | build | test | lint`
+- Admin Astryx CLI: `cd web/admin && npx astryx <cmd>` (component docs: `npx astryx component <Name>`)
+- Landing: `npm --prefix web/landing run dev | build`
+- Local stack, first time: `cp deploy/.env.example deploy/.env`
+- Local stack: `docker compose -f deploy/docker-compose.yml up -d --build --wait`
+- Only the database: `docker compose -f deploy/docker-compose.yml up -d postgres`
+- Stack health: `curl -k https://localhost/health` (liveness), `curl -k https://localhost/health/ready` (PostgreSQL)
+- Stop the stack: `docker compose -f deploy/docker-compose.yml down` (add `--volumes` to wipe the database; ask first)
 - Webhook tunnel for local dev: `cloudflared tunnel --url http://localhost:8080`
+- CI: `.github/workflows/ci.yml` runs backend build/test, web lint/build/test, and a compose smoke test
 
 # Conventions
 
