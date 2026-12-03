@@ -24,19 +24,23 @@ export function TelegramLoginButton({ botUsername, onAuth }: Props) {
     if (!container) return
     const host = window as unknown as Record<string, unknown>
 
-    // The callback must exist before the widget script runs.
-    host[CALLBACK_NAME] = (user: TelegramAuthPayload) => onAuthRef.current(user)
+    // Defer the injection one tick: StrictMode's synchronous mount, unmount, mount
+    // then never appends (and detaches) a script that would still execute.
+    const timer = window.setTimeout(() => {
+      // The callback must exist before the widget script runs.
+      host[CALLBACK_NAME] = (user: TelegramAuthPayload) => onAuthRef.current(user)
 
-    const script = document.createElement('script')
-    script.async = true
-    script.src = WIDGET_SRC
-    script.dataset.telegramLogin = botUsername
-    script.dataset.size = 'large'
-    script.dataset.onauth = `${CALLBACK_NAME}(user)`
-    script.dataset.requestAccess = 'write'
-    container.appendChild(script)
+      const script = document.createElement('script')
+      script.async = true
+      script.src = WIDGET_SRC
+      script.dataset.telegramLogin = botUsername
+      script.dataset.size = 'large'
+      script.dataset.onauth = `${CALLBACK_NAME}(user)`
+      container.appendChild(script)
+    }, 0)
 
     return () => {
+      window.clearTimeout(timer)
       delete host[CALLBACK_NAME]
       container.replaceChildren()
     }

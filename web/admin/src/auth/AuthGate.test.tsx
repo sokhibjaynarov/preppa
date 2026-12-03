@@ -32,6 +32,10 @@ function widgetScripts() {
   return document.querySelectorAll('script[data-telegram-login]')
 }
 
+async function widgetReady() {
+  await waitFor(() => expect(widgetScripts()).toHaveLength(1))
+}
+
 async function fireWidgetAuth() {
   const callback = (window as unknown as Record<string, (user: unknown) => void>)[CALLBACK]
   await act(async () => {
@@ -51,18 +55,39 @@ describe('AuthGate', () => {
     sessionStorage.clear()
   })
 
-  it('shows the login page without a session', () => {
+  it('shows the login page without a session', async () => {
     renderGate()
+    await widgetReady()
 
     expect(screen.getByRole('heading', { level: 1, name: t('login.title') })).toBeInTheDocument()
     expect(screen.queryByText('App content')).not.toBeInTheDocument()
-    expect(widgetScripts()).toHaveLength(1)
     expect(widgetScripts()[0]?.getAttribute('data-telegram-login')).toBe('oshpazim_platform_bot')
     expect(widgetScripts()[0]?.getAttribute('data-size')).toBe('large')
+    expect(widgetScripts()[0]?.hasAttribute('data-request-access')).toBe(false)
   })
 
-  it('removes the global callback on unmount', () => {
+  it('appends exactly one widget script under StrictMode', async () => {
+    const appended: Node[] = []
+    const original = Element.prototype.appendChild
+    vi.spyOn(Element.prototype, 'appendChild').mockImplementation(function <T extends Node>(
+      this: Element,
+      node: T,
+    ): T {
+      appended.push(node)
+      return original.call(this, node) as T
+    })
+
+    renderGate()
+    await widgetReady()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    expect(appended.filter((n) => n instanceof HTMLScriptElement)).toHaveLength(1)
+    expect(widgetScripts()).toHaveLength(1)
+  })
+
+  it('removes the global callback on unmount', async () => {
     const { unmount } = renderGate()
+    await widgetReady()
     expect((window as unknown as Record<string, unknown>)[CALLBACK]).toBeTypeOf('function')
 
     unmount()
@@ -99,6 +124,7 @@ describe('AuthGate', () => {
     renderGate()
 
     expect(screen.queryByText('App content')).not.toBeInTheDocument()
+    expect(sessionStorage.getItem(KEY)).toBeNull()
   })
 
   it('stores the session and shows the app after widget auth', async () => {
@@ -106,6 +132,7 @@ describe('AuthGate', () => {
     const fetchMock = vi.fn().mockResolvedValue(Response.json(body))
     vi.stubGlobal('fetch', fetchMock)
     renderGate()
+    await widgetReady()
 
     await fireWidgetAuth()
 
@@ -117,38 +144,51 @@ describe('AuthGate', () => {
     expect(JSON.parse(sessionStorage.getItem(KEY) ?? 'null')).toEqual(body)
   })
 
-  it('shows the not-an-admin message on 403', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 403 })))
+  it('shows the spinner while signing in and keeps the app hidden', async () => {
+    let resolveFetch: (r: Response) => void = () => {}
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockReturnValue(new Promise<Response>((resolve) => (resolveFetch = resolve))),
+    )
     renderGate()
+    await widgetReady()
 
     await fireWidgetAuth()
 
-    expect(await screen.findByText(t('login.error.notAdmin'))).toBeInTheDocument()
-    expect(screen.queryByText('App content')).not.toBeInTheDocument()
+    expect(screen.getAllByText(t('login.loading')).length).toBeGreaterThan(0)
+    expect(widgetScripts()).toHaveLength(0)
+    await act(async () => resolveFetch(Response.json(session(3_600_000))))
+    expect(await screen.findByText('App content')).toBeInTheDocument()
   })
 
-  it('shows the rejected message on 401', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 401 })))
+  it.each([
+    ['401', new Response(null, { status: 401 }), 'login.error.rejected'],
+    ['400', new Response(null, { status: 400 }), 'login.error.rejected'],
+    ['500', new Response(null, { status: 500 }), 'login.error.generic'],
+    ['403', new Response(null, { status: 403 }), 'login.error.notAdmin'],
+    ['malformed 200', Response.json({ token: 1 }), 'login.error.generic'],
+  ] as const)('shows the message and brings the widget back on %s', async (_name, response, key) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response))
     renderGate()
+    await widgetReady()
 
     await fireWidgetAuth()
 
-    expect(await screen.findByText(t('login.error.rejected'))).toBeInTheDocument()
+    expect(await screen.findByText(t(key))).toBeInTheDocument()
+    expect(screen.queryByText('App content')).not.toBeInTheDocument()
+    await widgetReady()
+    expect((window as unknown as Record<string, unknown>)[CALLBACK]).toBeTypeOf('function')
   })
 
-  it('shows a generic error on a network failure and a malformed 200', async () => {
-    const fetchMock = vi.fn().mockRejectedValueOnce(new TypeError('offline'))
-    vi.stubGlobal('fetch', fetchMock)
+  it('shows a generic error on a network failure and the widget comes back', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
     renderGate()
+    await widgetReady()
 
     await fireWidgetAuth()
-    expect(await screen.findByText(t('login.error.generic'))).toBeInTheDocument()
 
-    fetchMock.mockResolvedValueOnce(Response.json({ token: 1 }))
-    await fireWidgetAuth()
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
     expect(await screen.findByText(t('login.error.generic'))).toBeInTheDocument()
-    expect(screen.queryByText('App content')).not.toBeInTheDocument()
+    await widgetReady()
   })
 
   it('works when sessionStorage throws', async () => {
@@ -163,6 +203,7 @@ describe('AuthGate', () => {
     })
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(session(3_600_000))))
     renderGate()
+    await widgetReady()
 
     expect(screen.queryByText('App content')).not.toBeInTheDocument()
     await fireWidgetAuth()

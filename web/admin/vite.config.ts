@@ -5,6 +5,8 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   server: {
+    // Dev access through `cloudflared tunnel` (the Telegram widget needs a real domain).
+    allowedHosts: ['.trycloudflare.com'],
     proxy: { '/api': 'http://localhost:8080' },
   },
   test: {

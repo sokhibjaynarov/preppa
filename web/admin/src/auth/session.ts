@@ -35,6 +35,7 @@ export function loadSession(): AdminSession | null {
     clearSession()
     return null
   } catch {
+    clearSession()
     return null
   }
 }
