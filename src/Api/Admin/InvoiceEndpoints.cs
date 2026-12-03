@@ -12,7 +12,7 @@ using Oshpazim.Infrastructure.Persistence.Tenancy;
 
 namespace Oshpazim.Api.Admin;
 
-public sealed record MarkInvoicePaidRequest(PaymentMethod Method);
+public sealed record MarkInvoicePaidRequest(PaymentMethod? Method);
 
 public sealed record InvoiceResponse(
     long Id,
@@ -37,7 +37,7 @@ public static class InvoiceEndpoints
         return endpoints;
     }
 
-    private static async Task<Results<Ok<InvoiceResponse>, NotFound, Conflict>> MarkPaidAsync(
+    private static async Task<Results<Ok<InvoiceResponse>, NotFound, Conflict, BadRequest>> MarkPaidAsync(
         long id,
         MarkInvoicePaidRequest request,
         ClaimsPrincipal user,
@@ -45,8 +45,17 @@ public static class InvoiceEndpoints
         TimeProvider time,
         CancellationToken cancellationToken)
     {
+        // A missing method must not fall back to the enum's first member (cash).
+        if (request.Method is not { } method)
+        {
+            return TypedResults.BadRequest();
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
         var invoice = await db.Invoices
             .IgnoreQueryFilters([TenantFilter.Name])
+            .AsNoTracking()
             .SingleOrDefaultAsync(i => i.Id == id, cancellationToken);
         if (invoice is null)
         {
@@ -59,10 +68,28 @@ public static class InvoiceEndpoints
         }
 
         var before = Snapshot(invoice);
-        invoice.Status = InvoiceStatus.Paid;
-        invoice.PaidAt = time.GetUtcNow();
-        invoice.Method = request.Method;
+        var paidAt = time.GetUtcNow();
 
+        // Compare-and-set: only one concurrent request moves the invoice out of pending.
+        var updated = await db.Invoices
+            .IgnoreQueryFilters([TenantFilter.Name])
+            .Where(i => i.Id == id && i.Status == InvoiceStatus.Pending)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(i => i.Status, InvoiceStatus.Paid)
+                    .SetProperty(i => i.PaidAt, paidAt)
+                    .SetProperty(i => i.Method, method),
+                cancellationToken);
+        if (updated == 0)
+        {
+            return TypedResults.Conflict();
+        }
+
+        invoice.Status = InvoiceStatus.Paid;
+        invoice.PaidAt = paidAt;
+        invoice.Method = method;
+
+        // The audit row commits with the status change; its "before" is the state we transitioned from.
         db.AuditLog.Add(new AuditLogEntry
         {
             ActorType = AuditActorType.Owner,
@@ -74,9 +101,8 @@ public static class InvoiceEndpoints
             Before = before,
             After = Snapshot(invoice),
         });
-
-        // One SaveChanges: the status change and its audit row commit together.
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return TypedResults.Ok(new InvoiceResponse(invoice.Id, invoice.CookId, invoice.Amount, invoice.Status, invoice.PaidAt, invoice.Method));
     }

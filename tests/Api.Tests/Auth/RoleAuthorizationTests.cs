@@ -141,4 +141,46 @@ public sealed class RoleAuthorizationTests(ApiPostgresFixture fixture)
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
+
+    [Fact]
+    public async Task Owner_ConcurrentMarkPaid_OneWins_OneAuditRow()
+    {
+        var cook = await ApiSeed.SeedCookAsync(fixture.Services);
+        var invoiceId = await ApiSeed.SeedInvoiceAsync(fixture.Services, cook.CookId);
+        var token = await NewAdminTokenAsync(AdminRole.Owner);
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 8).Select(async _ =>
+        {
+            using var client = fixture.CreateClient(token);
+            return (await client.PostAsJsonAsync($"/api/admin/invoices/{invoiceId}/mark-paid", CashBody, TestContext.Current.CancellationToken)).StatusCode;
+        }));
+
+        Assert.Equal(1, responses.Count(code => code == HttpStatusCode.OK));
+        Assert.Equal(7, responses.Count(code => code == HttpStatusCode.Conflict));
+        var (invoice, audit) = await LoadAsync(invoiceId);
+        Assert.Equal(InvoiceStatus.Paid, invoice.Status);
+        var entry = Assert.Single(audit);
+        using var before = JsonDocument.Parse(entry.Before!);
+        Assert.Equal("pending", before.RootElement.GetProperty("status").GetString());
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"method":null}""")]
+    [InlineData("""{"method":"bitcoin"}""")]
+    [InlineData("""{"method":0}""")]
+    public async Task Owner_MarkPaidWithInvalidMethod_Returns400_AndInvoiceUnchanged(string json)
+    {
+        var cook = await ApiSeed.SeedCookAsync(fixture.Services);
+        var invoiceId = await ApiSeed.SeedInvoiceAsync(fixture.Services, cook.CookId);
+
+        using var client = fixture.CreateClient(await NewAdminTokenAsync(AdminRole.Owner));
+        using var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        var response = await client.PostAsync($"/api/admin/invoices/{invoiceId}/mark-paid", content, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var (invoice, audit) = await LoadAsync(invoiceId);
+        Assert.Equal(InvoiceStatus.Pending, invoice.Status);
+        Assert.Empty(audit);
+    }
 }
