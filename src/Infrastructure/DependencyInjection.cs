@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Oshpazim.Infrastructure.Telegram;
 
 namespace Oshpazim.Infrastructure;
 
@@ -25,6 +26,19 @@ public static class DependencyInjection
 
         services.AddOptions<DatabaseOptions>()
             .BindConfiguration(DatabaseOptions.SectionName);
+
+        // Messages name the setting only; values are secrets and are never included.
+        services.AddOptions<TelegramOptions>()
+            .BindConfiguration(TelegramOptions.SectionName)
+            .Validate(
+                options => TelegramOptionsValidator.TryDecodeKey(options.TokenEncryptionKey) is not null,
+                "Telegram:TokenEncryptionKey must be base64 of exactly 32 bytes.")
+            .Validate(
+                options => TelegramOptionsValidator.IsValidPlatformBotToken(options.PlatformBotToken),
+                "Telegram:PlatformBotToken must look like <digits>:<letters, digits, '_' or '-'>.")
+            .ValidateOnStart();
+
+        services.AddSingleton<IBotTokenProtector, BotTokenProtector>();
 
         services.AddSingleton(serviceProvider =>
         {

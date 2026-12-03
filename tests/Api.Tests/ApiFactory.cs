@@ -9,5 +9,7 @@ internal sealed class ApiFactory(string postgresConnectionString) : WebApplicati
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Postgres", postgresConnectionString);
+        builder.UseSetting("Telegram:TokenEncryptionKey", TestSettings.TelegramTokenEncryptionKey);
+        builder.UseSetting("Telegram:PlatformBotToken", TestSettings.TelegramPlatformBotToken);
     }
 }

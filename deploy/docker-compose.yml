@@ -46,6 +46,8 @@ services:
       Database__ApplyMigrationsOnStartup: "true"
       # Error reporting; empty disables the Sentry SDK (see deploy/.env.example).
       Sentry__Dsn: ${SENTRY_DSN:-}
+      Telegram__TokenEncryptionKey: ${TELEGRAM_TOKEN_ENCRYPTION_KEY:?TELEGRAM_TOKEN_ENCRYPTION_KEY is required (see deploy/.env.example)}
+      Telegram__PlatformBotToken: ${TELEGRAM_PLATFORM_BOT_TOKEN:?TELEGRAM_PLATFORM_BOT_TOKEN is required (see deploy/.env.example)}
     ports:
       # Loopback only: target for `cloudflared tunnel --url http://localhost:8080` in local dev.
       - "127.0.0.1:${API_PORT:-8080}:8080"
