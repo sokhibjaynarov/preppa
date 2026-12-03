@@ -1,0 +1,24 @@
+namespace Oshpazim.Domain.Delivery;
+
+/// <summary>A one-off delivery-list link for a courier, valid for one menu.</summary>
+public sealed class CourierLink : ICookOwned
+{
+    public long Id { get; set; }
+
+    public long CookId { get; set; }
+
+    public long MenuId { get; set; }
+
+    public string? CourierName { get; set; }
+
+    /// <summary>Offices on this link; null means all of the menu's offices.</summary>
+    public long[]? OfficeIds { get; set; }
+
+    public required string Token { get; set; }
+
+    public DateTimeOffset ExpiresAt { get; set; }
+
+    public DateTimeOffset? StartedAt { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+}

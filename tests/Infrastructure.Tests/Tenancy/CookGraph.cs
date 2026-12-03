@@ -1,5 +1,8 @@
 using Oshpazim.Domain.Analytics;
+using Oshpazim.Domain.Bonuses;
 using Oshpazim.Domain.Cooks;
+using Oshpazim.Domain.Delivery;
+using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
 using Oshpazim.Domain.Platform;
@@ -40,6 +43,12 @@ public sealed class CookGraph
     public required long OrderId { get; init; }
 
     public required Guid OrderClientRequestId { get; init; }
+
+    public required long BonusRuleId { get; init; }
+
+    public required long CourierLinkId { get; init; }
+
+    public required long PaymentId { get; init; }
 
     /// <summary>Every row this cook can see: its users, the cook itself and its cook-owned rows.</summary>
     public required IReadOnlyList<EntityRef> Rows { get; init; }
@@ -152,7 +161,66 @@ public sealed class CookGraph
             UnitPrice = 30_000,
             LineTotal = 30_000,
         };
-        db.Add(orderItem);
+        var bonusRule = new BonusRule { CookId = cook.Id, OfficeId = office.Id, Type = BonusType.FreeDelivery, Threshold = 10 };
+        var courierLink = new CourierLink
+        {
+            CookId = cook.Id,
+            MenuId = menu.Id,
+            CourierName = "Jasur",
+            OfficeIds = [office.Id],
+            Token = NewToken(),
+            ExpiresAt = new DateTimeOffset(2026, 12, 4, 5, 0, 0, TimeSpan.Zero),
+        };
+        var invoice = new Invoice
+        {
+            CookId = cook.Id,
+            PeriodStart = new DateOnly(2026, 11, 1),
+            PeriodEnd = new DateOnly(2026, 12, 1),
+            Amount = 99_000,
+            DueAt = new DateTimeOffset(2026, 12, 8, 0, 0, 0, TimeSpan.Zero),
+        };
+        db.AddRange(orderItem, bonusRule, courierLink, invoice);
+        await db.SaveChangesAsync(cancellationToken);
+
+        var bonusApplication = new BonusApplication
+        {
+            CookId = cook.Id,
+            RuleId = bonusRule.Id,
+            MenuId = menu.Id,
+            OfficeId = office.Id,
+            OrderId = order.Id,
+            Amount = 5_000,
+        };
+        var payment = new Payment
+        {
+            CookId = cook.Id,
+            CookCustomerId = profile.Id,
+            Amount = 35_000,
+            Method = PaymentMethod.Cash,
+            Status = PaymentStatus.Pending,
+            CourierLinkId = courierLink.Id,
+        };
+        var charge = new LedgerEntry
+        {
+            CookId = cook.Id,
+            CookCustomerId = profile.Id,
+            Type = LedgerEntryType.OrderCharge,
+            Amount = -order.Total,
+            OrderId = order.Id,
+        };
+        db.AddRange(bonusApplication, payment, charge);
+        await db.SaveChangesAsync(cancellationToken);
+
+        var paymentEntry = new LedgerEntry
+        {
+            CookId = cook.Id,
+            CookCustomerId = profile.Id,
+            Type = LedgerEntryType.Payment,
+            Amount = payment.Amount,
+            PaymentId = payment.Id,
+            CreatedBy = owner.Id,
+        };
+        db.Add(paymentEntry);
         await db.SaveChangesAsync(cancellationToken);
 
         return new CookGraph
@@ -169,6 +237,9 @@ public sealed class CookGraph
             MenuItemId = menuItem.Id,
             OrderId = order.Id,
             OrderClientRequestId = order.ClientRequestId,
+            BonusRuleId = bonusRule.Id,
+            CourierLinkId = courierLink.Id,
+            PaymentId = payment.Id,
             Rows =
             [
                 new(typeof(User), owner.Id),
@@ -187,6 +258,13 @@ public sealed class CookGraph
                 new(typeof(MenuPost), post.Id),
                 new(typeof(Order), order.Id),
                 new(typeof(OrderItem), orderItem.Id),
+                new(typeof(BonusRule), bonusRule.Id),
+                new(typeof(BonusApplication), bonusApplication.Id),
+                new(typeof(CourierLink), courierLink.Id),
+                new(typeof(Payment), payment.Id),
+                new(typeof(LedgerEntry), charge.Id),
+                new(typeof(LedgerEntry), paymentEntry.Id),
+                new(typeof(Invoice), invoice.Id),
             ],
         };
     }

@@ -1,6 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Oshpazim.Domain.Analytics;
+using Oshpazim.Domain.Bonuses;
 using Oshpazim.Domain.Cooks;
+using Oshpazim.Domain.Delivery;
+using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
 using Oshpazim.Domain.Platform;
@@ -54,6 +57,18 @@ public sealed class OshpazimDbContext(DbContextOptions<OshpazimDbContext> option
     public DbSet<Order> Orders => Set<Order>();
 
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+
+    public DbSet<BonusRule> BonusRules => Set<BonusRule>();
+
+    public DbSet<BonusApplication> BonusApplications => Set<BonusApplication>();
+
+    public DbSet<CourierLink> CourierLinks => Set<CourierLink>();
+
+    public DbSet<Payment> Payments => Set<Payment>();
+
+    public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
+
+    public DbSet<Invoice> Invoices => Set<Invoice>();
 
     /// <summary>The cook this context is scoped to; null means no tenant.</summary>
     internal long? CurrentCookId => tenant.CookId;
