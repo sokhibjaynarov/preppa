@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\TelegramSigner.cs" Link="Shared\TelegramSigner.cs" />
+    <Compile Include="..\Shared\FakeTelegramApi.cs" Link="Shared\FakeTelegramApi.cs" />
   </ItemGroup>
 
   <ItemGroup>

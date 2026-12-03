@@ -6,6 +6,7 @@ using Npgsql;
 using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
 using Oshpazim.Infrastructure.Telegram;
+using Oshpazim.Infrastructure.Telegram.Bots;
 
 namespace Oshpazim.Infrastructure;
 
@@ -37,10 +38,25 @@ public static class DependencyInjection
             .Validate(
                 options => TelegramOptionsValidator.IsValidPlatformBotToken(options.PlatformBotToken),
                 "Telegram:PlatformBotToken must look like <digits>:<letters, digits, '_' or '-'>.")
+            .Validate(
+                options => TelegramOptionsValidator.IsEmptyOrHttpsUrl(options.WebhookBaseUrl),
+                "Telegram:WebhookBaseUrl must be empty or an https URL without query or fragment.")
+            .Validate(
+                options => TelegramOptionsValidator.IsEmptyOrHttpsUrl(options.MiniAppUrl),
+                "Telegram:MiniAppUrl must be empty or an https URL without query or fragment.")
             .ValidateOnStart();
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<IBotTokenProtector, BotTokenProtector>();
+
+        // Bot API calls: one HttpClient (not IHttpClientFactory, whose logs would carry token URLs),
+        // one client per bot, one send queue per bot.
+        services.TryAddSingleton<TelegramHttp>();
+        services.TryAddSingleton(new BotRateLimits());
+        services.AddSingleton<BotClients>();
+        services.AddSingleton<IBotErrorRecorder, BotErrorRecorder>();
+        services.AddSingleton<BotGateway>();
+        services.AddSingleton<PlatformBot>();
         services.AddScoped<Users.TelegramUserStore>();
 
         // Singleton on purpose: every merge opens its own scope, so its context never inherits a request's tenant.

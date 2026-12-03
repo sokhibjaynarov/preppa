@@ -25,4 +25,12 @@ internal static partial class TelegramOptionsValidator
 
     public static bool IsValidPlatformBotToken(string? token) =>
         token is not null && PlatformBotTokenPattern().IsMatch(token);
+
+    /// <summary>Empty (feature off), or an absolute https URL without query or fragment.</summary>
+    public static bool IsEmptyOrHttpsUrl(string? value) =>
+        string.IsNullOrEmpty(value)
+        || (Uri.TryCreate(value, UriKind.Absolute, out var uri)
+            && uri.Scheme == Uri.UriSchemeHttps
+            && string.IsNullOrEmpty(uri.Query)
+            && string.IsNullOrEmpty(uri.Fragment));
 }
