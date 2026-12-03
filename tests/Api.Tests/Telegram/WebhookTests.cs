@@ -90,7 +90,7 @@ public sealed class WebhookTests(ApiPostgresFixture fixture)
     public async Task HandlerFailure_Returns500_AndTheRedeliveryIsHandled()
     {
         // getManagedBotToken answering 5xx is not final: the update must come back.
-        var cook = await PlatformBotTests.RegisterCookAsync(fixture, User(ApiSeed.NextTelegramId()));
+        var cook = await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId()));
         var botId = ApiSeed.NextTelegramId() + 90_000_000;
         Api.Enqueue(PlatformBotId(fixture.Services), "getManagedBotToken", FakeTelegramResponse.Error(502, "Bad Gateway"));
         var update = ManagedBot(cook.OwnerTelegramId, botId, "late_bot");

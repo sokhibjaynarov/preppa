@@ -27,11 +27,11 @@ public sealed class PlatformBotTests(ApiPostgresFixture fixture)
     private FakeTelegramApi Api => fixture.Factory.Telegram;
 
     /// <summary>Registers a cook the way a person does: <c>/start</c>, then the "register" button.</summary>
-    internal static async Task<RegisteredCook> RegisterCookAsync(ApiPostgresFixture fixture, JsonObject user, string payload = "")
+    internal static async Task<RegisteredCook> RegisterCookAsync(ApiFactory factory, JsonObject user, string payload = "")
     {
-        using var client = fixture.CreateClient();
-        var platformId = PlatformBotId(fixture.Services);
-        var secret = PlatformSecret(fixture.Services);
+        using var client = factory.CreateClient();
+        var platformId = PlatformBotId(factory.Services);
+        var secret = PlatformSecret(factory.Services);
         var start = payload.Length == 0 ? "/start" : "/start " + payload;
         (await PostAsync(client, platformId, secret, Text(user, start), TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
 
@@ -39,7 +39,7 @@ public sealed class PlatformBotTests(ApiPostgresFixture fixture)
         (await PostAsync(client, platformId, secret, Callback(user, "reg:" + source), TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
 
         var telegramId = user["id"]!.GetValue<long>();
-        await using var scope = fixture.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
         var cook = await (
                 from candidate in db.Cooks.IgnoreQueryFilters()
@@ -64,7 +64,7 @@ public sealed class PlatformBotTests(ApiPostgresFixture fixture)
         Assert.Equal("reg:landing", Button(welcome)["callback_data"]!.GetValue<string>());
 
         var before = DateTimeOffset.UtcNow;
-        var cook = await RegisterCookAsync(fixture, user, "src_landing");
+        var cook = await RegisterCookAsync(fixture.Factory, user, "src_landing");
 
         var row = await CookAsync(cook.CookId);
         Assert.Equal("landing", row.Source);
@@ -111,7 +111,7 @@ public sealed class PlatformBotTests(ApiPostgresFixture fixture)
     public async Task NewCook_IsAnnouncedToOwnersWithTheCreateBotLink()
     {
         var owner = await ApiSeed.SeedAdminAsync(fixture.Services, AdminRole.Owner);
-        var cook = await RegisterCookAsync(fixture, User(ApiSeed.NextTelegramId(), "Shoira"), "src_olx");
+        var cook = await RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId(), "Shoira"), "src_olx");
 
         var alert = MessagesTo(owner.TelegramId).Single(message => message.Field("text")!.Contains("Shoira", StringComparison.Ordinal));
         Assert.Contains("manba: olx", alert.Field("text"), StringComparison.Ordinal);

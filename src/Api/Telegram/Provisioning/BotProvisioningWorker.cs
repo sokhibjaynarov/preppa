@@ -8,7 +8,8 @@ namespace Oshpazim.Api.Telegram.Provisioning;
 /// <summary>
 /// Sets up every active bot with <c>profile_synced_at IS NULL</c>: at once when <see cref="ProvisioningSignal"/>
 /// fires (a new bot, a new token), otherwise every <see cref="PollInterval"/>. A bot that fails waits longer before
-/// each retry (up to <see cref="MaxBackoff"/>), so a broken bot does not flood <c>bot_errors</c>.
+/// each retry (up to <see cref="MaxBackoff"/>), so a broken bot does not flood <c>bot_errors</c>; a signal ends the
+/// waits.
 /// </summary>
 public sealed class BotProvisioningWorker(
     IServiceScopeFactory scopes,
@@ -37,7 +38,11 @@ public sealed class BotProvisioningWorker(
 
             try
             {
-                await signal.WaitAsync(PollInterval, time, stoppingToken);
+                // A signal means a new bot or a new token: whatever failed before may work now.
+                if (await signal.WaitAsync(PollInterval, time, stoppingToken))
+                {
+                    _failures.Clear();
+                }
             }
             catch (OperationCanceledException)
             {
