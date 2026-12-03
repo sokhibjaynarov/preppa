@@ -27,7 +27,7 @@ public static class BotWebhookEndpoints
 
     /// <summary>
     /// <c>POST /tg/{botId}</c>: anonymous; Telegram proves itself with the bot's own <c>secret_token</c>.
-    /// Handled and ignored updates both get 200, so Telegram does not redeliver them.
+    /// Handled, ignored and unparseable updates all get 200, so Telegram does not redeliver them.
     /// </summary>
     public static IEndpointRouteBuilder MapBotWebhookEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -37,7 +37,7 @@ public static class BotWebhookEndpoints
 
     // Logs carry the bot id, user ids, the update kind and why an update was ignored: never the body,
     // the secret, the token, a contact or a phone.
-    private static async Task<Results<Ok, BadRequest, UnauthorizedHttpResult>> HandleAsync(
+    private static async Task<Results<Ok, UnauthorizedHttpResult>> HandleAsync(
         long botId,
         HttpRequest request,
         OshpazimDbContext db,
@@ -80,8 +80,9 @@ public static class BotWebhookEndpoints
 
         if (update is null)
         {
-            logger.LogWarning("Bot webhook for bot {BotId} rejected: malformed update.", botId);
-            return TypedResults.BadRequest();
+            // 200, not 400: Telegram would redeliver an update this code can never parse.
+            logger.LogWarning("Bot webhook update for bot {BotId} ignored: malformed update.", botId);
+            return TypedResults.Ok();
         }
 
         await DispatchAsync(new WebhookBot(botId, bot.CookId), update, services, logger, cancellationToken);

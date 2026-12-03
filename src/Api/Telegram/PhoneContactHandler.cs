@@ -30,9 +30,23 @@ public sealed class PhoneContactHandler(
             return;
         }
 
-        if (message.From is not { IsBot: false } from)
+        if (message.From is not { IsBot: false } from || message.Chat.Id != from.Id)
         {
-            Ignore(bot, userId: null, "not sent by a user");
+            Ignore(bot, userId: null, "not sent by the user of this private chat");
+            return;
+        }
+
+        // A forwarded message keeps the original contact, user_id included: a number someone shared long ago
+        // may belong to another person now. Only a contact the user sends right now counts.
+        if (message.ForwardOrigin is not null)
+        {
+            Ignore(bot, userId: null, "forwarded");
+            return;
+        }
+
+        if (message.ViaBot is not null)
+        {
+            Ignore(bot, userId: null, "sent via an inline bot");
             return;
         }
 

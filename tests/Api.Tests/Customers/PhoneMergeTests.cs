@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -42,6 +43,10 @@ public sealed class PhoneMergeTests(ApiPostgresFixture fixture)
         ContactWithoutUserId,
         GroupChat,
         SentByBot,
+        Forwarded,
+        ViaBot,
+        ChatIsNotSender,
+        EditedMessage,
     }
 
     [Fact]
@@ -149,27 +154,39 @@ public sealed class PhoneMergeTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
-    public async Task WebhookWithAnotherBotsSecret_Returns401()
+    public async Task WebhookWithAnotherBotsSecret_Returns401_AndMergesNothing()
     {
         var cook = await ApiSeed.SeedCookAsync(fixture.Services);
         var other = await ApiSeed.SeedCookAsync(fixture.Services);
+        var phoneCustomer = await ApiSeed.SeedPhoneCustomerAsync(fixture.Services, cook.CookId);
         var telegramId = ApiSeed.NextTelegramId();
+        var session = await LoginAsync(cook, telegramId);
+        await StartPendingAsync(session.Token);
 
         using var response = await WebhookAsync(
-            cook.BotId, other.WebhookSecret, ContactUpdate(telegramId, telegramId, "998901234567"));
+            cook.BotId, other.WebhookSecret, ContactUpdate(telegramId, telegramId, phoneCustomer.Phone.TrimStart('+')));
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal(Unchanged(phoneCustomer), await ReadStateAsync(phoneCustomer, session.UserId));
+        Assert.Equal([null], await VerifiedAtAsync(session.UserId, cook.BotId));
     }
 
     [Fact]
-    public async Task WebhookForUnknownBot_Returns401()
+    public async Task WebhookForUnknownBot_Returns401_AndMergesNothing()
     {
+        var cook = await ApiSeed.SeedCookAsync(fixture.Services);
+        var phoneCustomer = await ApiSeed.SeedPhoneCustomerAsync(fixture.Services, cook.CookId);
         var telegramId = ApiSeed.NextTelegramId();
+        var session = await LoginAsync(cook, telegramId);
+        await StartPendingAsync(session.Token);
 
+        // A real bot's secret on a bot id that does not exist.
         using var response = await WebhookAsync(
-            botId: 999_999_999_999, secret: Guid.NewGuid().ToString("N"), ContactUpdate(telegramId, telegramId, "998901234567"));
+            botId: 999_999_999_999, cook.WebhookSecret, ContactUpdate(telegramId, telegramId, phoneCustomer.Phone.TrimStart('+')));
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal(Unchanged(phoneCustomer), await ReadStateAsync(phoneCustomer, session.UserId));
+        Assert.Equal([null], await VerifiedAtAsync(session.UserId, cook.BotId));
     }
 
     [Fact]
@@ -193,13 +210,13 @@ public sealed class PhoneMergeTests(ApiPostgresFixture fixture)
     [InlineData("not json")]
     [InlineData("null")]
     [InlineData("""{"update_id":1,"message":{"from":{"id":"x"}}}""")]
-    public async Task WebhookWithMalformedUpdate_Returns400(string body)
+    public async Task WebhookWithMalformedUpdate_Returns200_SoTelegramStopsRedelivering(string body)
     {
         var cook = await ApiSeed.SeedCookAsync(fixture.Services);
 
         using var response = await WebhookAsync(cook, body);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Theory]
@@ -221,6 +238,10 @@ public sealed class PhoneMergeTests(ApiPostgresFixture fixture)
     [InlineData(IgnoredContact.ContactWithoutUserId)]
     [InlineData(IgnoredContact.GroupChat)]
     [InlineData(IgnoredContact.SentByBot)]
+    [InlineData(IgnoredContact.Forwarded)]
+    [InlineData(IgnoredContact.ViaBot)]
+    [InlineData(IgnoredContact.ChatIsNotSender)]
+    [InlineData(IgnoredContact.EditedMessage)]
     public async Task ContactThatDoesNotProveOwnership_Returns200_AndMergesNothing(IgnoredContact kind)
     {
         var cook = await ApiSeed.SeedCookAsync(fixture.Services);
@@ -235,7 +256,14 @@ public sealed class PhoneMergeTests(ApiPostgresFixture fixture)
             IgnoredContact.AnotherPersonsContact => ContactUpdate(telegramId, ApiSeed.NextTelegramId(), digits),
             IgnoredContact.ContactWithoutUserId => ContactUpdate(telegramId, contactUserId: null, digits),
             IgnoredContact.GroupChat => ContactUpdate(telegramId, telegramId, digits, chatType: "group"),
-            _ => ContactUpdate(telegramId, telegramId, digits, fromIsBot: true),
+            IgnoredContact.SentByBot => ContactUpdate(telegramId, telegramId, digits, fromIsBot: true),
+
+            // The user's own old contact message, forwarded: Telegram keeps contact.user_id, but the number
+            // may have been reassigned to someone else since it was shared.
+            IgnoredContact.Forwarded => ContactUpdate(telegramId, telegramId, digits, forwarded: true),
+            IgnoredContact.ViaBot => ContactUpdate(telegramId, telegramId, digits, viaBot: true),
+            IgnoredContact.ChatIsNotSender => ContactUpdate(telegramId, telegramId, digits, chatId: ApiSeed.NextTelegramId()),
+            _ => ContactUpdate(telegramId, telegramId, digits, updateField: "edited_message"),
         };
         using var response = await WebhookAsync(cook, update);
 
@@ -297,6 +325,50 @@ public sealed class PhoneMergeTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(Unchanged(phoneCustomer), await ReadStateAsync(phoneCustomer, session.UserId));
         Assert.Equal([null], await VerifiedAtAsync(session.UserId, cook.BotId));
+    }
+
+    [Theory]
+    [InlineData(-1, true)]
+    [InlineData(0, false)]
+    public async Task ContactAtExpiryBoundary_CountsOnlyBeforeExpiresAt(int microsecondsAfterExpiry, bool merges)
+    {
+        // The server's clock: started on a whole second, then moved to the boundary before the contact arrives.
+        var started = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        var clock = new ManualTimeProvider(started);
+        await using var factory = new ApiFactory(fixture.ConnectionString, null, builder => builder.ConfigureTestServices(
+            services => services.AddSingleton<TimeProvider>(clock)));
+        var cook = await ApiSeed.SeedCookAsync(factory.Services);
+        var phoneCustomer = await ApiSeed.SeedPhoneCustomerAsync(factory.Services, cook.CookId);
+        var telegramId = ApiSeed.NextTelegramId();
+        using var anonymous = factory.CreateClient();
+        using var login = await anonymous.PostAsJsonAsync(
+            "/api/auth/miniapp",
+            new { botId = cook.BotId, initData = MiniAppLoginTests.SignedInitData(cook.BotToken, telegramId) },
+            Ct);
+        var session = await ReadAsync<MiniAppLoginResponse>(login);
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", session.Token);
+        using var start = await client.PostAsync(StartUrl, content: null, Ct);
+        var expiresAt = (await ReadAsync<PendingBody>(start)).ExpiresAt;
+        Assert.Equal(started.AddMinutes(10), expiresAt);
+
+        clock.UtcNow = expiresAt.AddTicks(microsecondsAfterExpiry * TimeSpan.TicksPerMicrosecond);
+        using var request = WebhookRequest(cook.BotId, cook.WebhookSecret, ContactUpdate(telegramId, telegramId, phoneCustomer.Phone.TrimStart('+')));
+        using var response = await anonymous.SendAsync(request, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var state = await ReadStateAsync(phoneCustomer, session.UserId, factory.Services);
+        var verifiedAt = Assert.Single(await VerifiedAtAsync(session.UserId, cook.BotId));
+        if (merges)
+        {
+            Assert.Equal(session.UserId, state.ProfileUserId);
+            Assert.NotNull(verifiedAt);
+        }
+        else
+        {
+            Assert.Equal(Unchanged(phoneCustomer), state);
+            Assert.Null(verifiedAt);
+        }
     }
 
     [Fact]
@@ -527,7 +599,8 @@ public sealed class PhoneMergeTests(ApiPostgresFixture fixture)
             (cook.BotId, cook.WebhookSecret, ContactUpdate(telegramId, telegramId, digits, chatType: "group"), HttpStatusCode.OK),
             (cook.BotId, cook.WebhookSecret, ContactUpdate(telegramId, telegramId, "12"), HttpStatusCode.OK),
             (other.BotId, other.WebhookSecret, ContactUpdate(telegramId, telegramId, digits), HttpStatusCode.OK),
-            (cook.BotId, cook.WebhookSecret, "{\"update_id\":" + digits, HttpStatusCode.BadRequest),
+            (cook.BotId, cook.WebhookSecret, "{\"update_id\":" + digits, HttpStatusCode.OK),
+            (cook.BotId, cook.WebhookSecret, ContactUpdate(telegramId, telegramId, digits, forwarded: true), HttpStatusCode.OK),
             (cook.BotId, cook.WebhookSecret, ContactUpdate(telegramId, telegramId, digits), HttpStatusCode.OK),
         };
         var statuses = new List<HttpStatusCode>();
@@ -671,7 +744,11 @@ public sealed class PhoneMergeTests(ApiPostgresFixture fixture)
         long? contactUserId,
         string phoneNumber,
         string chatType = "private",
-        bool fromIsBot = false)
+        bool fromIsBot = false,
+        bool forwarded = false,
+        bool viaBot = false,
+        long? chatId = null,
+        string updateField = "message")
     {
         var contact = new Dictionary<string, object> { ["phone_number"] = phoneNumber, ["first_name"] = "Test" };
         if (contactUserId is not null)
@@ -679,24 +756,50 @@ public sealed class PhoneMergeTests(ApiPostgresFixture fixture)
             contact["user_id"] = contactUserId.Value;
         }
 
-        var chatId = chatType == "private" ? fromId : -fromId;
+        var message = new Dictionary<string, object>
+        {
+            ["message_id"] = 17,
+            ["date"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+            ["from"] = new Dictionary<string, object>
+            {
+                ["id"] = fromId,
+                ["is_bot"] = fromIsBot,
+                ["first_name"] = "Test",
+                ["language_code"] = "uz",
+            },
+            ["chat"] = new Dictionary<string, object>
+            {
+                ["id"] = chatId ?? (chatType == "private" ? fromId : -fromId),
+                ["type"] = chatType,
+                ["first_name"] = "Test",
+            },
+            ["contact"] = contact,
+        };
+        if (forwarded)
+        {
+            message["forward_origin"] = new Dictionary<string, object>
+            {
+                ["type"] = "user",
+                ["date"] = DateTimeOffset.UtcNow.AddYears(-2).ToUnixTimeSeconds(),
+                ["sender_user"] = new Dictionary<string, object> { ["id"] = fromId, ["is_bot"] = false, ["first_name"] = "Test" },
+            };
+        }
+
+        if (viaBot)
+        {
+            message["via_bot"] = new Dictionary<string, object>
+            {
+                ["id"] = 424242,
+                ["is_bot"] = true,
+                ["first_name"] = "Inline",
+                ["username"] = "inline_bot",
+            };
+        }
+
         return JsonSerializer.Serialize(new Dictionary<string, object>
         {
             ["update_id"] = Interlocked.Increment(ref _nextUpdateId),
-            ["message"] = new Dictionary<string, object>
-            {
-                ["message_id"] = 17,
-                ["date"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-                ["from"] = new Dictionary<string, object>
-                {
-                    ["id"] = fromId,
-                    ["is_bot"] = fromIsBot,
-                    ["first_name"] = "Test",
-                    ["language_code"] = "uz",
-                },
-                ["chat"] = new Dictionary<string, object> { ["id"] = chatId, ["type"] = chatType, ["first_name"] = "Test" },
-                ["contact"] = contact,
-            },
+            [updateField] = message,
         });
     }
 

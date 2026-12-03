@@ -26,6 +26,15 @@ public sealed class TelegramMessage
 
     public TelegramChat? Chat { get; init; }
 
+    /// <summary>
+    /// Present when the message was forwarded. Only its presence matters: a forwarded message keeps the
+    /// original content, a contact's <c>user_id</c> included.
+    /// </summary>
+    public JsonElement? ForwardOrigin { get; init; }
+
+    /// <summary>Present when the message was sent through an inline bot.</summary>
+    public TelegramUser? ViaBot { get; init; }
+
     public TelegramSharedContact? Contact { get; init; }
 }
 
