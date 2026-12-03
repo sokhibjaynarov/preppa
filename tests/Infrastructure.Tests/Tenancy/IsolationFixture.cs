@@ -1,6 +1,8 @@
+using Microsoft.EntityFrameworkCore;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Platform;
 using Oshpazim.Domain.Users;
+using Oshpazim.Infrastructure.Persistence.Views;
 
 namespace Oshpazim.Infrastructure.Tests.Tenancy;
 
@@ -38,6 +40,9 @@ public sealed class IsolationFixture(PostgresFixture postgres) : IAsyncLifetime
             new CookCustomer { CookId = B.CookId, UserId = shared.Id });
         db.MessageTemplates.Add(template);
         await db.SaveChangesAsync();
+
+        // v_cook_daily_stats only shows the seeded orders after a refresh.
+        await db.Database.ExecuteSqlRawAsync(CookDailyStatsView.RefreshSql);
 
         SharedUserId = shared.Id;
         SharedTemplateId = template.Id;

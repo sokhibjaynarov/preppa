@@ -71,6 +71,15 @@ jobs:
       - name: Readiness (PostgreSQL) through Caddy
         run: curl --fail --silent --show-error --insecure https://localhost/health/ready
 
+      - name: API applied the EF Core migrations on startup
+        run: |
+          result=$(docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At' <<'SQL'
+          select count(*) from v_cook_daily_stats;
+          SQL
+          )
+          echo "v_cook_daily_stats rows: $result"
+          test "$result" = "0"
+
       - name: Database sorts names case-insensitively (ICU collation)
         run: |
           result=$(docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At' <<'SQL'

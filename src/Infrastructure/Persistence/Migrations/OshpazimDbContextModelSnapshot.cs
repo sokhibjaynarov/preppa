@@ -70,6 +70,37 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Oshpazim.Domain.Analytics.CookDailyStat", b =>
+                {
+                    b.Property<long>("CookId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cook_id");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<long>("Gmv")
+                        .HasColumnType("bigint")
+                        .HasColumnName("gmv");
+
+                    b.Property<bool>("MenuPublished")
+                        .HasColumnType("boolean")
+                        .HasColumnName("menu_published");
+
+                    b.Property<long>("Orders")
+                        .HasColumnType("bigint")
+                        .HasColumnName("orders");
+
+                    b.Property<long>("UniqueCustomers")
+                        .HasColumnType("bigint")
+                        .HasColumnName("unique_customers");
+
+                    b.ToTable((string)null);
+
+                    b.ToView("v_cook_daily_stats", (string)null);
+                });
+
             modelBuilder.Entity("Oshpazim.Domain.Bonuses.BonusApplication", b =>
                 {
                     b.Property<long>("Id")

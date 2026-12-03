@@ -64,6 +64,9 @@ Toolchain: .NET SDK 10.0.401+ (`global.json`), Node 24 LTS (`.nvmrc`), Docker De
 - Hangfire's shortest recurring interval is 1 minute, so UpdateMenuPosts is a `BackgroundService`.
 - Personal data (names, phones) stays in PostgreSQL on the server in Uzbekistan. Only dish images and encrypted backups go to R2.
 - Admin needs React 19 (Astryx peer dependency).
+- Tenant isolation lives in `src/Infrastructure/Persistence/OshpazimDbContext.Tenancy.cs`. A context with no cook sees no cook-owned rows. Platform code (webhooks, login, jobs, admin) that must read across cooks calls `IgnoreQueryFilters([TenantFilter.Name])` explicitly.
+- Raw SQL bypasses the query filter: every raw SQL statement on a cook-owned table adds `cook_id = @cookId` itself.
+- `v_cook_daily_stats` is a materialized view (migration `CookDailyStatsView`) over `orders` and `daily_menus`. A migration that changes a column it reads must drop and recreate the view.
 
 # Working style
 

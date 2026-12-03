@@ -70,6 +70,9 @@ public sealed partial class OshpazimDbContext(DbContextOptions<OshpazimDbContext
 
     public DbSet<Invoice> Invoices => Set<Invoice>();
 
+    /// <summary>The v_cook_daily_stats materialized view; refresh it with <see cref="Views.CookDailyStatsView.RefreshSql"/>.</summary>
+    public DbSet<CookDailyStat> CookDailyStats => Set<CookDailyStat>();
+
     /// <summary>The cook this context is scoped to; null means no tenant.</summary>
     internal long? CurrentCookId => tenant.CookId;
 

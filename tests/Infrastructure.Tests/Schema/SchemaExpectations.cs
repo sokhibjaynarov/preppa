@@ -25,12 +25,13 @@ public static class SchemaExpectations
         "orders.subtotal", "orders.delivery_fee", "orders.discount", "orders.total",
         "order_items.unit_price", "order_items.line_total",
         "bonus_applications.amount", "ledger_entries.amount", "payments.amount", "invoices.amount",
+        "v_cook_daily_stats.gmv",
     ];
 
     /// <summary>The only calendar-date (date) columns.</summary>
     public static readonly string[] DateColumns =
     [
-        "daily_menus.date", "invoices.period_start", "invoices.period_end",
+        "daily_menus.date", "invoices.period_start", "invoices.period_end", "v_cook_daily_stats.date",
     ];
 
     /// <summary>The only time-of-day (time without time zone) columns.</summary>
@@ -53,6 +54,9 @@ public static class SchemaExpectations
         new("orders", "menu_id, cook_customer_id", "status <> 'cancelled'::text", false),
         new("invoices", "cook_id, period_start", null, false),
         new("courier_links", "token", null, false),
+
+        // Required by REFRESH MATERIALIZED VIEW CONCURRENTLY.
+        new("v_cook_daily_stats", "cook_id, date", null, false),
 
         // UNIQUE (id, cook_id): targets of composite foreign keys between cook-owned tables.
         new("cook_bots", "id, cook_id", null, false),
