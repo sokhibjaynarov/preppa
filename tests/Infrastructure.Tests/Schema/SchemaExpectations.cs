@@ -12,6 +12,7 @@ public static class SchemaExpectations
         "users", "admin_users", "plans", "settings", "invites", "broadcasts",
         "cooks", "cook_bots", "tg_groups", "offices", "cook_customers",
         "message_templates", "bot_errors", "events", "audit_log",
+        "dishes", "daily_menus", "daily_menu_items", "menu_posts", "orders", "order_items",
     ];
 
     /// <summary>Money in whole so'm: every one of these is bigint.</summary>
@@ -19,10 +20,13 @@ public static class SchemaExpectations
     [
         "plans.monthly_price", "plans.per_order_price",
         "offices.delivery_fee", "cook_customers.credit_limit",
+        "dishes.price", "daily_menu_items.price",
+        "orders.subtotal", "orders.delivery_fee", "orders.discount", "orders.total",
+        "order_items.unit_price", "order_items.line_total",
     ];
 
     /// <summary>The only calendar-date (date) columns.</summary>
-    public static readonly string[] DateColumns = [];
+    public static readonly string[] DateColumns = ["daily_menus.date"];
 
     /// <summary>The only time-of-day (time without time zone) columns.</summary>
     public static readonly string[] TimeColumns = ["cooks.default_deadline"];
@@ -39,17 +43,27 @@ public static class SchemaExpectations
         new("cook_customers", "cook_id, user_id", null, false),
         new("tg_groups", "cook_bot_id, chat_id", null, false),
         new("message_templates", "key, lang, cook_id", null, true),
+        new("menu_posts", "menu_id, group_id", null, false),
+        new("orders", "client_request_id", null, false),
+        new("orders", "menu_id, cook_customer_id", "status <> 'cancelled'::text", false),
 
         // UNIQUE (id, cook_id): targets of composite foreign keys between cook-owned tables.
         new("cook_bots", "id, cook_id", null, false),
         new("tg_groups", "id, cook_id", null, false),
         new("offices", "id, cook_id", null, false),
         new("cook_customers", "id, cook_id", null, false),
+        new("dishes", "id, cook_id", null, false),
+        new("daily_menus", "id, cook_id", null, false),
+        new("daily_menu_items", "id, cook_id", null, false),
+        new("orders", "id, cook_id", null, false),
     ];
 
     /// <summary>SPEC "Indekslar": an index must start with these columns.</summary>
     public static readonly SpecIndex[] SpecIndexes =
     [
         new("events", ["cook_id", "created_at"]),
+        new("orders", ["cook_id", "created_at"]),
+        new("orders", ["menu_id"]),
+        new("daily_menus", ["status", "deadline_at"]),
     ];
 }

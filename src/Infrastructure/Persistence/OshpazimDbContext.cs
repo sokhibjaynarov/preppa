@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Oshpazim.Domain.Analytics;
 using Oshpazim.Domain.Cooks;
+using Oshpazim.Domain.Menus;
+using Oshpazim.Domain.Orders;
 using Oshpazim.Domain.Platform;
 using Oshpazim.Domain.Users;
 using Oshpazim.Infrastructure.Persistence.Conventions;
@@ -40,6 +42,18 @@ public sealed class OshpazimDbContext(DbContextOptions<OshpazimDbContext> option
     public DbSet<CookCustomer> CookCustomers => Set<CookCustomer>();
 
     public DbSet<AnalyticsEvent> Events => Set<AnalyticsEvent>();
+
+    public DbSet<Dish> Dishes => Set<Dish>();
+
+    public DbSet<DailyMenu> DailyMenus => Set<DailyMenu>();
+
+    public DbSet<DailyMenuItem> DailyMenuItems => Set<DailyMenuItem>();
+
+    public DbSet<MenuPost> MenuPosts => Set<MenuPost>();
+
+    public DbSet<Order> Orders => Set<Order>();
+
+    public DbSet<OrderItem> OrderItems => Set<OrderItem>();
 
     /// <summary>The cook this context is scoped to; null means no tenant.</summary>
     internal long? CurrentCookId => tenant.CookId;

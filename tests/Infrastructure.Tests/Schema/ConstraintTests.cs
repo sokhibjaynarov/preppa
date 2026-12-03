@@ -1,8 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Oshpazim.Domain.Cooks;
+using Oshpazim.Domain.Menus;
+using Oshpazim.Domain.Orders;
 using Oshpazim.Domain.Platform;
 using Oshpazim.Domain.Users;
+using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Infrastructure.Tests.Tenancy;
 
 namespace Oshpazim.Infrastructure.Tests.Schema;
@@ -70,5 +73,123 @@ public sealed class ConstraintTests(PostgresFixture fixture)
         Assert.Equal(2, saved.Count);
         Assert.All(saved, c => Assert.Null(c.OfficeId));
         Assert.All(saved, c => Assert.Equal(graph.CookId, c.CookId));
+    }
+
+    [Fact]
+    public async Task Orders_SecondActiveOrderForSameMenuAndCustomer_IsRejected_ButAllowedAfterCancel()
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+
+        await using (var db = fixture.CreateContext(cookId: null))
+        {
+            db.Orders.Add(NewOrderFor(graph));
+            await DbAssert.ViolatesAsync(
+                PostgresErrorCodes.UniqueViolation,
+                () => db.SaveChangesAsync(Ct),
+                "ix_orders_menu_id_cook_customer_id");
+        }
+
+        await using (var db = fixture.CreateContext(cookId: null))
+        {
+            var first = await db.Orders.IgnoreQueryFilters().SingleAsync(o => o.Id == graph.OrderId, Ct);
+            first.Status = OrderStatus.Cancelled;
+            await db.SaveChangesAsync(Ct);
+
+            db.Orders.Add(NewOrderFor(graph));
+            await db.SaveChangesAsync(Ct);
+        }
+    }
+
+    [Fact]
+    public async Task Orders_SameClientRequestId_IsRejected()
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        await using var db = fixture.CreateContext(cookId: null);
+        var otherCustomer = await AddCustomerAsync(db, graph);
+
+        var retry = CookGraph.NewOrder(graph.CookId, graph.MenuId, otherCustomer.Id, graph.OfficeId, otherCustomer.UserId);
+        retry.ClientRequestId = graph.OrderClientRequestId;
+        db.Orders.Add(retry);
+
+        await DbAssert.ViolatesAsync(
+            PostgresErrorCodes.UniqueViolation,
+            () => db.SaveChangesAsync(Ct),
+            "ix_orders_client_request_id");
+    }
+
+    [Fact]
+    public async Task Orders_TotalNotEqualToSubtotalPlusFeeMinusDiscount_IsRejected()
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        await using var db = fixture.CreateContext(cookId: null);
+        var otherCustomer = await AddCustomerAsync(db, graph);
+
+        var order = CookGraph.NewOrder(graph.CookId, graph.MenuId, otherCustomer.Id, graph.OfficeId, otherCustomer.UserId);
+        order.Total = order.Subtotal; // delivery fee forgotten
+        db.Orders.Add(order);
+
+        await DbAssert.ViolatesAsync(
+            PostgresErrorCodes.CheckViolation,
+            () => db.SaveChangesAsync(Ct),
+            "ck_orders_total_matches_parts");
+    }
+
+    [Fact]
+    public async Task OrderItems_LineTotalNotEqualToQtyTimesUnitPrice_IsRejected()
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        await using var db = fixture.CreateContext(cookId: null);
+
+        db.OrderItems.Add(new OrderItem
+        {
+            CookId = graph.CookId,
+            OrderId = graph.OrderId,
+            MenuItemId = graph.MenuItemId,
+            Qty = 2,
+            UnitPrice = 30_000,
+            LineTotal = 30_000,
+        });
+
+        await DbAssert.ViolatesAsync(
+            PostgresErrorCodes.CheckViolation,
+            () => db.SaveChangesAsync(Ct),
+            "ck_order_items_line_total_matches");
+    }
+
+    [Fact]
+    public async Task MenuItems_SoldCountAbovePortionLimit_IsRejected()
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        await using var db = fixture.CreateContext(cookId: null);
+
+        db.DailyMenuItems.Add(new DailyMenuItem
+        {
+            CookId = graph.CookId,
+            MenuId = graph.MenuId,
+            DishId = graph.DishId,
+            Price = 30_000,
+            PortionLimit = 5,
+            SoldCount = 6,
+        });
+
+        await DbAssert.ViolatesAsync(
+            PostgresErrorCodes.CheckViolation,
+            () => db.SaveChangesAsync(Ct),
+            "ck_daily_menu_items_sold_count_within_limit");
+    }
+
+    private static Order NewOrderFor(CookGraph graph) =>
+        CookGraph.NewOrder(graph.CookId, graph.MenuId, graph.CookCustomerId, graph.OfficeId, graph.CustomerUserId);
+
+    private static async Task<CookCustomer> AddCustomerAsync(OshpazimDbContext db, CookGraph graph)
+    {
+        var user = CookGraph.NewUser("Nodira");
+        db.Users.Add(user);
+        await db.SaveChangesAsync(Ct);
+
+        var profile = new CookCustomer { CookId = graph.CookId, UserId = user.Id, OfficeId = graph.OfficeId };
+        db.CookCustomers.Add(profile);
+        await db.SaveChangesAsync(Ct);
+        return profile;
     }
 }

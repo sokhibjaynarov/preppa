@@ -276,6 +276,66 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "daily_menus",
+                columns: table => new
+                {
+                    id = table.Column<long>(type: "bigint", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    cook_id = table.Column<long>(type: "bigint", nullable: false),
+                    date = table.Column<DateOnly>(type: "date", nullable: false),
+                    deadline_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    delivery_from = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    delivery_to = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    status = table.Column<string>(type: "text", nullable: false),
+                    publish_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    closed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false, defaultValueSql: "now()")
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_daily_menus", x => x.id);
+                    table.UniqueConstraint("ak_daily_menus_id_cook_id", x => new { x.id, x.cook_id });
+                    table.CheckConstraint("ck_daily_menus_status", "status IN ('draft', 'scheduled', 'open', 'closed', 'delivered', 'cancelled')");
+                    table.ForeignKey(
+                        name: "fk_daily_menus_cooks_cook_id",
+                        column: x => x.cook_id,
+                        principalTable: "cooks",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "dishes",
+                columns: table => new
+                {
+                    id = table.Column<long>(type: "bigint", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    cook_id = table.Column<long>(type: "bigint", nullable: false),
+                    name = table.Column<string>(type: "text", nullable: false),
+                    description = table.Column<string>(type: "text", nullable: true),
+                    category = table.Column<string>(type: "text", nullable: false),
+                    price = table.Column<long>(type: "bigint", nullable: false),
+                    photo_key = table.Column<string>(type: "text", nullable: true),
+                    default_limit = table.Column<int>(type: "integer", nullable: true),
+                    archived = table.Column<bool>(type: "boolean", nullable: false),
+                    created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false, defaultValueSql: "now()")
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_dishes", x => x.id);
+                    table.UniqueConstraint("ak_dishes_id_cook_id", x => new { x.id, x.cook_id });
+                    table.CheckConstraint("ck_dishes_category", "category IN ('first_course', 'second_course', 'salad', 'drink', 'dessert')");
+                    table.CheckConstraint("ck_dishes_default_limit_positive", "default_limit > 0");
+                    table.CheckConstraint("ck_dishes_price_non_negative", "price >= 0");
+                    table.ForeignKey(
+                        name: "fk_dishes_cooks_cook_id",
+                        column: x => x.cook_id,
+                        principalTable: "cooks",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "events",
                 columns: table => new
                 {
@@ -396,6 +456,42 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "daily_menu_items",
+                columns: table => new
+                {
+                    id = table.Column<long>(type: "bigint", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    cook_id = table.Column<long>(type: "bigint", nullable: false),
+                    menu_id = table.Column<long>(type: "bigint", nullable: false),
+                    dish_id = table.Column<long>(type: "bigint", nullable: false),
+                    price = table.Column<long>(type: "bigint", nullable: false),
+                    portion_limit = table.Column<int>(type: "integer", nullable: true),
+                    sold_count = table.Column<int>(type: "integer", nullable: false),
+                    sold_out = table.Column<bool>(type: "boolean", nullable: false),
+                    created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false, defaultValueSql: "now()")
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_daily_menu_items", x => x.id);
+                    table.UniqueConstraint("ak_daily_menu_items_id_cook_id", x => new { x.id, x.cook_id });
+                    table.CheckConstraint("ck_daily_menu_items_portion_limit_positive", "portion_limit > 0");
+                    table.CheckConstraint("ck_daily_menu_items_price_non_negative", "price >= 0");
+                    table.CheckConstraint("ck_daily_menu_items_sold_count_within_limit", "sold_count >= 0 AND (portion_limit IS NULL OR sold_count <= portion_limit)");
+                    table.ForeignKey(
+                        name: "fk_daily_menu_items_daily_menus_menu_id_cook_id",
+                        columns: x => new { x.menu_id, x.cook_id },
+                        principalTable: "daily_menus",
+                        principalColumns: new[] { "id", "cook_id" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_daily_menu_items_dishes_dish_id_cook_id",
+                        columns: x => new { x.dish_id, x.cook_id },
+                        principalTable: "dishes",
+                        principalColumns: new[] { "id", "cook_id" },
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "cook_customers",
                 columns: table => new
                 {
@@ -431,6 +527,137 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         column: x => x.user_id,
                         principalTable: "users",
                         principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "menu_posts",
+                columns: table => new
+                {
+                    id = table.Column<long>(type: "bigint", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    cook_id = table.Column<long>(type: "bigint", nullable: false),
+                    menu_id = table.Column<long>(type: "bigint", nullable: false),
+                    group_id = table.Column<long>(type: "bigint", nullable: false),
+                    message_id = table.Column<long>(type: "bigint", nullable: false),
+                    last_edited_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false, defaultValueSql: "now()")
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_menu_posts", x => x.id);
+                    table.ForeignKey(
+                        name: "fk_menu_posts_daily_menus_menu_id_cook_id",
+                        columns: x => new { x.menu_id, x.cook_id },
+                        principalTable: "daily_menus",
+                        principalColumns: new[] { "id", "cook_id" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_menu_posts_tg_groups_group_id_cook_id",
+                        columns: x => new { x.group_id, x.cook_id },
+                        principalTable: "tg_groups",
+                        principalColumns: new[] { "id", "cook_id" },
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "orders",
+                columns: table => new
+                {
+                    id = table.Column<long>(type: "bigint", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    cook_id = table.Column<long>(type: "bigint", nullable: false),
+                    menu_id = table.Column<long>(type: "bigint", nullable: false),
+                    cook_customer_id = table.Column<long>(type: "bigint", nullable: false),
+                    office_id = table.Column<long>(type: "bigint", nullable: false),
+                    status = table.Column<string>(type: "text", nullable: false),
+                    subtotal = table.Column<long>(type: "bigint", nullable: false),
+                    delivery_fee = table.Column<long>(type: "bigint", nullable: false),
+                    discount = table.Column<long>(type: "bigint", nullable: false),
+                    total = table.Column<long>(type: "bigint", nullable: false),
+                    payment_method = table.Column<string>(type: "text", nullable: false),
+                    paid_status = table.Column<string>(type: "text", nullable: false),
+                    comment = table.Column<string>(type: "text", nullable: true),
+                    delivered_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    created_by = table.Column<long>(type: "bigint", nullable: false),
+                    client_request_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false, defaultValueSql: "now()")
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_orders", x => x.id);
+                    table.UniqueConstraint("ak_orders_id_cook_id", x => new { x.id, x.cook_id });
+                    table.CheckConstraint("ck_orders_delivery_fee_non_negative", "delivery_fee >= 0");
+                    table.CheckConstraint("ck_orders_discount_non_negative", "discount >= 0");
+                    table.CheckConstraint("ck_orders_paid_status", "paid_status IN ('unpaid', 'paid')");
+                    table.CheckConstraint("ck_orders_payment_method", "payment_method IN ('cash', 'card', 'credit')");
+                    table.CheckConstraint("ck_orders_status", "status IN ('accepted', 'preparing', 'on_the_way', 'delivered', 'cancelled')");
+                    table.CheckConstraint("ck_orders_subtotal_non_negative", "subtotal >= 0");
+                    table.CheckConstraint("ck_orders_total_matches_parts", "total = subtotal + delivery_fee - discount");
+                    table.CheckConstraint("ck_orders_total_non_negative", "total >= 0");
+                    table.ForeignKey(
+                        name: "fk_orders_cook_customers_cook_customer_id_cook_id",
+                        columns: x => new { x.cook_customer_id, x.cook_id },
+                        principalTable: "cook_customers",
+                        principalColumns: new[] { "id", "cook_id" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_orders_cooks_cook_id",
+                        column: x => x.cook_id,
+                        principalTable: "cooks",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_orders_daily_menus_menu_id_cook_id",
+                        columns: x => new { x.menu_id, x.cook_id },
+                        principalTable: "daily_menus",
+                        principalColumns: new[] { "id", "cook_id" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_orders_offices_office_id_cook_id",
+                        columns: x => new { x.office_id, x.cook_id },
+                        principalTable: "offices",
+                        principalColumns: new[] { "id", "cook_id" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_orders_users_created_by",
+                        column: x => x.created_by,
+                        principalTable: "users",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "order_items",
+                columns: table => new
+                {
+                    id = table.Column<long>(type: "bigint", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    cook_id = table.Column<long>(type: "bigint", nullable: false),
+                    order_id = table.Column<long>(type: "bigint", nullable: false),
+                    menu_item_id = table.Column<long>(type: "bigint", nullable: false),
+                    qty = table.Column<int>(type: "integer", nullable: false),
+                    unit_price = table.Column<long>(type: "bigint", nullable: false),
+                    line_total = table.Column<long>(type: "bigint", nullable: false),
+                    created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false, defaultValueSql: "now()")
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_order_items", x => x.id);
+                    table.CheckConstraint("ck_order_items_line_total_matches", "line_total = qty * unit_price");
+                    table.CheckConstraint("ck_order_items_qty_positive", "qty > 0");
+                    table.CheckConstraint("ck_order_items_unit_price_non_negative", "unit_price >= 0");
+                    table.ForeignKey(
+                        name: "fk_order_items_daily_menu_items_menu_item_id_cook_id",
+                        columns: x => new { x.menu_item_id, x.cook_id },
+                        principalTable: "daily_menu_items",
+                        principalColumns: new[] { "id", "cook_id" },
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "fk_order_items_orders_order_id_cook_id",
+                        columns: x => new { x.order_id, x.cook_id },
+                        principalTable: "orders",
+                        principalColumns: new[] { "id", "cook_id" },
                         onDelete: ReferentialAction.Restrict);
                 });
 
@@ -498,6 +725,31 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                 column: "plan_id");
 
             migrationBuilder.CreateIndex(
+                name: "ix_daily_menu_items_dish_id_cook_id",
+                table: "daily_menu_items",
+                columns: new[] { "dish_id", "cook_id" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_daily_menu_items_menu_id_cook_id",
+                table: "daily_menu_items",
+                columns: new[] { "menu_id", "cook_id" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_daily_menus_cook_id",
+                table: "daily_menus",
+                column: "cook_id");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_daily_menus_status_deadline_at",
+                table: "daily_menus",
+                columns: new[] { "status", "deadline_at" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_dishes_cook_id",
+                table: "dishes",
+                column: "cook_id");
+
+            migrationBuilder.CreateIndex(
                 name: "ix_events_cook_id_created_at",
                 table: "events",
                 columns: new[] { "cook_id", "created_at" });
@@ -524,6 +776,22 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                 column: "used_by");
 
             migrationBuilder.CreateIndex(
+                name: "ix_menu_posts_group_id_cook_id",
+                table: "menu_posts",
+                columns: new[] { "group_id", "cook_id" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_menu_posts_menu_id_cook_id",
+                table: "menu_posts",
+                columns: new[] { "menu_id", "cook_id" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_menu_posts_menu_id_group_id",
+                table: "menu_posts",
+                columns: new[] { "menu_id", "group_id" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
                 name: "ix_message_templates_cook_id",
                 table: "message_templates",
                 column: "cook_id");
@@ -539,6 +807,54 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                 name: "ix_offices_cook_id",
                 table: "offices",
                 column: "cook_id");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_order_items_menu_item_id_cook_id",
+                table: "order_items",
+                columns: new[] { "menu_item_id", "cook_id" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_order_items_order_id_cook_id",
+                table: "order_items",
+                columns: new[] { "order_id", "cook_id" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_orders_client_request_id",
+                table: "orders",
+                column: "client_request_id",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "ix_orders_cook_customer_id_cook_id",
+                table: "orders",
+                columns: new[] { "cook_customer_id", "cook_id" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_orders_cook_id_created_at",
+                table: "orders",
+                columns: new[] { "cook_id", "created_at" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_orders_created_by",
+                table: "orders",
+                column: "created_by");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_orders_menu_id_cook_customer_id",
+                table: "orders",
+                columns: new[] { "menu_id", "cook_customer_id" },
+                unique: true,
+                filter: "status <> 'cancelled'");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_orders_menu_id_cook_id",
+                table: "orders",
+                columns: new[] { "menu_id", "cook_id" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_orders_office_id_cook_id",
+                table: "orders",
+                columns: new[] { "office_id", "cook_id" });
 
             migrationBuilder.CreateIndex(
                 name: "ix_tg_groups_cook_bot_id_chat_id",
@@ -576,31 +892,49 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                 name: "broadcasts");
 
             migrationBuilder.DropTable(
-                name: "cook_customers");
-
-            migrationBuilder.DropTable(
                 name: "events");
 
             migrationBuilder.DropTable(
                 name: "invites");
 
             migrationBuilder.DropTable(
+                name: "menu_posts");
+
+            migrationBuilder.DropTable(
                 name: "message_templates");
+
+            migrationBuilder.DropTable(
+                name: "order_items");
 
             migrationBuilder.DropTable(
                 name: "settings");
 
             migrationBuilder.DropTable(
-                name: "tg_groups");
-
-            migrationBuilder.DropTable(
                 name: "admin_users");
 
             migrationBuilder.DropTable(
-                name: "offices");
+                name: "tg_groups");
+
+            migrationBuilder.DropTable(
+                name: "daily_menu_items");
+
+            migrationBuilder.DropTable(
+                name: "orders");
 
             migrationBuilder.DropTable(
                 name: "cook_bots");
+
+            migrationBuilder.DropTable(
+                name: "dishes");
+
+            migrationBuilder.DropTable(
+                name: "cook_customers");
+
+            migrationBuilder.DropTable(
+                name: "daily_menus");
+
+            migrationBuilder.DropTable(
+                name: "offices");
 
             migrationBuilder.DropTable(
                 name: "cooks");

@@ -1,5 +1,7 @@
 using Oshpazim.Domain.Analytics;
 using Oshpazim.Domain.Cooks;
+using Oshpazim.Domain.Menus;
+using Oshpazim.Domain.Orders;
 using Oshpazim.Domain.Platform;
 using Oshpazim.Domain.Users;
 
@@ -29,6 +31,16 @@ public sealed class CookGraph
 
     public required long CookCustomerId { get; init; }
 
+    public required long DishId { get; init; }
+
+    public required long MenuId { get; init; }
+
+    public required long MenuItemId { get; init; }
+
+    public required long OrderId { get; init; }
+
+    public required Guid OrderClientRequestId { get; init; }
+
     /// <summary>Every row this cook can see: its users, the cook itself and its cook-owned rows.</summary>
     public required IReadOnlyList<EntityRef> Rows { get; init; }
 
@@ -37,6 +49,22 @@ public sealed class CookGraph
     public static string NewToken() => Guid.NewGuid().ToString("N");
 
     public static User NewUser(string firstName) => new() { TelegramUserId = NextTelegramId(), FirstName = firstName };
+
+    /// <summary>A valid order: one 30 000 so'm dish plus 5 000 so'm delivery.</summary>
+    public static Order NewOrder(long cookId, long menuId, long cookCustomerId, long officeId, long createdBy) => new()
+    {
+        CookId = cookId,
+        MenuId = menuId,
+        CookCustomerId = cookCustomerId,
+        OfficeId = officeId,
+        Subtotal = 30_000,
+        DeliveryFee = 5_000,
+        Discount = 0,
+        Total = 35_000,
+        PaymentMethod = OrderPaymentMethod.Cash,
+        CreatedBy = createdBy,
+        ClientRequestId = Guid.NewGuid(),
+    };
 
     public static async Task<CookGraph> SeedAsync(PostgresFixture fixture, CancellationToken cancellationToken)
     {
@@ -90,6 +118,43 @@ public sealed class CookGraph
         });
         await db.SaveChangesAsync(cancellationToken);
 
+        var dish = new Dish { CookId = cook.Id, Name = "Osh", Category = DishCategory.SecondCourse, Price = 30_000 };
+        var menu = new DailyMenu
+        {
+            CookId = cook.Id,
+            Date = new DateOnly(2026, 12, 3),
+            DeadlineAt = new DateTimeOffset(2026, 12, 3, 5, 30, 0, TimeSpan.Zero),
+            Status = MenuStatus.Open,
+        };
+        db.AddRange(dish, menu);
+        await db.SaveChangesAsync(cancellationToken);
+
+        var menuItem = new DailyMenuItem
+        {
+            CookId = cook.Id,
+            MenuId = menu.Id,
+            DishId = dish.Id,
+            Price = 30_000,
+            PortionLimit = 20,
+            SoldCount = 1,
+        };
+        var post = new MenuPost { CookId = cook.Id, MenuId = menu.Id, GroupId = group.Id, MessageId = 42 };
+        var order = NewOrder(cook.Id, menu.Id, profile.Id, office.Id, customer.Id);
+        db.AddRange(menuItem, post, order);
+        await db.SaveChangesAsync(cancellationToken);
+
+        var orderItem = new OrderItem
+        {
+            CookId = cook.Id,
+            OrderId = order.Id,
+            MenuItemId = menuItem.Id,
+            Qty = 1,
+            UnitPrice = 30_000,
+            LineTotal = 30_000,
+        };
+        db.Add(orderItem);
+        await db.SaveChangesAsync(cancellationToken);
+
         return new CookGraph
         {
             CookId = cook.Id,
@@ -99,6 +164,11 @@ public sealed class CookGraph
             GroupId = group.Id,
             OfficeId = office.Id,
             CookCustomerId = profile.Id,
+            DishId = dish.Id,
+            MenuId = menu.Id,
+            MenuItemId = menuItem.Id,
+            OrderId = order.Id,
+            OrderClientRequestId = order.ClientRequestId,
             Rows =
             [
                 new(typeof(User), owner.Id),
@@ -111,6 +181,12 @@ public sealed class CookGraph
                 new(typeof(MessageTemplate), template.Id),
                 new(typeof(BotError), botError.Id),
                 new(typeof(AnalyticsEvent), analyticsEvent.Id),
+                new(typeof(Dish), dish.Id),
+                new(typeof(DailyMenu), menu.Id),
+                new(typeof(DailyMenuItem), menuItem.Id),
+                new(typeof(MenuPost), post.Id),
+                new(typeof(Order), order.Id),
+                new(typeof(OrderItem), orderItem.Id),
             ],
         };
     }

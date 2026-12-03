@@ -1,0 +1,19 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Oshpazim.Domain.Cooks;
+using Oshpazim.Domain.Menus;
+
+namespace Oshpazim.Infrastructure.Persistence.Configurations;
+
+internal sealed class DailyMenuConfiguration : IEntityTypeConfiguration<DailyMenu>
+{
+    public void Configure(EntityTypeBuilder<DailyMenu> builder)
+    {
+        builder.ToTable("daily_menus");
+        builder.HasAlternateKey(menu => new { menu.Id, menu.CookId });
+        builder.HasOne<Cook>().WithMany().HasForeignKey(menu => menu.CookId);
+
+        // CloseDeadlines and PublishScheduledMenus scan by status and deadline.
+        builder.HasIndex(menu => new { menu.Status, menu.DeadlineAt });
+    }
+}

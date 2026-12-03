@@ -1,0 +1,27 @@
+namespace Oshpazim.Domain.Menus;
+
+/// <summary>A cook's menu for one day.</summary>
+public sealed class DailyMenu : ICookOwned
+{
+    public long Id { get; set; }
+
+    public long CookId { get; set; }
+
+    /// <summary>The menu's day in Asia/Tashkent.</summary>
+    public DateOnly Date { get; set; }
+
+    /// <summary>Orders are accepted until this instant; the server checks it.</summary>
+    public DateTimeOffset DeadlineAt { get; set; }
+
+    public DateTimeOffset? DeliveryFrom { get; set; }
+
+    public DateTimeOffset? DeliveryTo { get; set; }
+
+    public MenuStatus Status { get; set; } = MenuStatus.Draft;
+
+    public DateTimeOffset? PublishAt { get; set; }
+
+    public DateTimeOffset? ClosedAt { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+}
