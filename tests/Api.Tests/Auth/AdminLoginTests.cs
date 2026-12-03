@@ -101,6 +101,7 @@ public sealed class AdminLoginTests(ApiPostgresFixture fixture)
     [InlineData("""{"id":1,"photo":{"a":1}}""")]
     [InlineData("""{"id":1,"flag":true}""")]
     [InlineData("""{"id":1,"none":null}""")]
+    [InlineData("""{"id":1,"first_name":"\uDC00"}""")]
     public async Task NonObjectOrNonScalarBody_Returns400(string json)
     {
         using var content = new StringContent(json, Encoding.UTF8, "application/json");
@@ -137,6 +138,10 @@ public sealed class AdminLoginTests(ApiPostgresFixture fixture)
         var admin = await ApiSeed.SeedAdminAsync(fixture.Services, AdminRole.Owner);
         var body = await ReadAsync(await PostAsync(fixture.CreateClient(), Widget(admin.TelegramId)));
         using var client = fixture.CreateClient(body.Token);
+        using (var before = await client.GetAsync("/api/me", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, before.StatusCode);
+        }
 
         await using (var scope = fixture.Services.CreateAsyncScope())
         {

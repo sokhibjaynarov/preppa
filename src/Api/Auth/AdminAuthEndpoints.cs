@@ -86,12 +86,21 @@ public static class AdminAuthEndpoints
 
         foreach (var (key, value) in body)
         {
-            var text = value.ValueKind switch
+            string? text;
+            try
             {
-                JsonValueKind.String => value.GetString(),
-                JsonValueKind.Number => value.GetRawText(),
-                _ => null,
-            };
+                text = value.ValueKind switch
+                {
+                    JsonValueKind.String => value.GetString(),
+                    JsonValueKind.Number => value.GetRawText(),
+                    _ => null,
+                };
+            }
+            catch (InvalidOperationException)
+            {
+                // Invalid UTF-16 in a JSON string (a lone surrogate): malformed input, not a server error.
+                return false;
+            }
             if (text is null)
             {
                 return false;
