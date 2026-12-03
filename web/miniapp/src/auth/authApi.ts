@@ -24,6 +24,19 @@ export class AuthNetworkError extends Error {
   }
 }
 
+function isMiniAppSession(value: unknown): value is MiniAppSession {
+  if (typeof value !== 'object' || value === null) return false
+  const v = value as Record<string, unknown>
+  return (
+    typeof v.token === 'string' &&
+    typeof v.expiresAt === 'string' &&
+    typeof v.userId === 'number' &&
+    typeof v.cookId === 'number' &&
+    Array.isArray(v.roles) &&
+    v.roles.every((role) => role === 'customer' || role === 'cook')
+  )
+}
+
 export async function signIn(
   botId: number,
   initData: string,
@@ -45,10 +58,13 @@ export async function signIn(
   if (response.status === 400 || response.status === 401) throw new AuthRejectedError()
   if (!response.ok) throw new AuthNetworkError()
 
+  let body: unknown
   try {
-    return (await response.json()) as MiniAppSession
+    body = (await response.json()) as unknown
   } catch (error) {
     if (signal?.aborted) throw error
     throw new AuthNetworkError()
   }
+  if (!isMiniAppSession(body)) throw new AuthNetworkError()
+  return body
 }

@@ -9,7 +9,7 @@ const sdk = vi.hoisted(() => ({
   language: undefined as string | undefined,
 }))
 
-vi.mock('@telegram-apps/sdk-react', () => ({
+vi.mock('@tma.js/sdk-react', () => ({
   retrieveRawInitData: () => sdk.initData,
   retrieveLaunchParams: () => {
     if (sdk.initData === undefined) throw new Error('outside Telegram')
@@ -76,7 +76,9 @@ describe('AuthProvider', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Yuklanmoqda')
     expect(await screen.findByText(/Xush kelibsiz.*mijoz, oshpaz/)).toBeInTheDocument()
 
-    const [url, init] = fetchMock.mock.calls.at(-1) as [string, RequestInit]
+    const live = fetchMock.mock.calls.filter(([, i]) => !(i as RequestInit).signal?.aborted)
+    expect(live).toHaveLength(1)
+    const [url, init] = live[0] as [string, RequestInit]
     expect(url).toBe('/api/auth/miniapp')
     expect(init.method).toBe('POST')
     expect(JSON.parse(init.body as string)).toEqual({ botId: 42, initData: 'query_id=x&hash=y' })
@@ -105,6 +107,39 @@ describe('AuthProvider', () => {
     renderApp()
 
     expect(await screen.findByRole('alert')).toHaveTextContent("aloqa yo'q")
+  })
+
+  it('shows the network message on a malformed 200 body', async () => {
+    sdk.initData = 'query_id=x'
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(new Response(JSON.stringify({ token: 'jwt' }), { status: 200 })),
+    )
+    renderApp()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("aloqa yo'q")
+  })
+
+  it('ignores the aborted first StrictMode request', async () => {
+    sdk.initData = 'query_id=x'
+    let call = 0
+    fetchMock.mockImplementation(() => {
+      call += 1
+      if (call === 1) {
+        // First (aborted) run resolves late with a rejection that must be ignored.
+        return new Promise((resolve) => {
+          setTimeout(() => resolve(new Response(null, { status: 401 })), 20)
+        })
+      }
+      return Promise.resolve(new Response(JSON.stringify(session), { status: 200 }))
+    })
+    renderApp()
+
+    expect(await screen.findByText(/Xush kelibsiz/)).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect((fetchMock.mock.calls[0][1] as RequestInit).signal?.aborted).toBe(true)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByText(/Xush kelibsiz/)).toBeInTheDocument()
   })
 
   it('shows Russian text when language_code is ru', async () => {

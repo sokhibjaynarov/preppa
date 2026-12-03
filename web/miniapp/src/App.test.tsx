@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { App } from './App.tsx'
 import { AuthProvider } from './auth/AuthProvider.tsx'
 
-vi.mock('@telegram-apps/sdk-react', () => ({
+vi.mock('@tma.js/sdk-react', () => ({
   retrieveRawInitData: () => undefined,
   retrieveLaunchParams: () => {
     throw new Error('outside Telegram')

@@ -1,4 +1,4 @@
-import { retrieveLaunchParams, retrieveRawInitData } from '@telegram-apps/sdk-react'
+import { retrieveLaunchParams, retrieveRawInitData } from '@tma.js/sdk-react'
 
 /** `?b=<botId>` as a positive integer, otherwise null. */
 export function readBotId(search: string): number | null {
