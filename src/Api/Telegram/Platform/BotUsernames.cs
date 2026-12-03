@@ -1,17 +1,19 @@
-using System.Globalization;
 using System.Text;
 
 namespace Oshpazim.Api.Telegram.Platform;
 
 /// <summary>
-/// The username suggested in a cook's "create my bot" link: a Latin slug of the cook's name, the cook id (so two
-/// cooks never get the same suggestion) and <c>_bot</c>. Telegram usernames: 5–32 characters of
-/// <c>a-z 0-9 _</c>, starting with a letter and ending with <c>bot</c>.
+/// The username suggested in a cook's "create my bot" link: a Latin slug of the cook's name, a random part (so two
+/// cooks never get the same suggestion and nobody can guess it from a cook id) and <c>_bot</c>. Telegram usernames:
+/// 5–32 characters of <c>a-z 0-9 _</c>, starting with a letter and ending with <c>bot</c>. The username proves
+/// nothing: linking a bot rests on <c>bot_creation_requests</c>.
 /// </summary>
 public static class BotUsernames
 {
     private const int MaxLength = 32;
+    private const int RandomLength = 6;
     private const string Fallback = "oshpaz";
+    private const string RandomAlphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
 
     private static readonly Dictionary<char, string> Cyrillic = new()
     {
@@ -22,9 +24,9 @@ public static class BotUsernames
         ['я'] = "ya", ['ў'] = "o", ['қ'] = "q", ['ғ'] = "g", ['ҳ'] = "h",
     };
 
-    public static string Suggest(string displayName, long cookId)
+    public static string Suggest(string displayName)
     {
-        var suffix = "_" + cookId.ToString(CultureInfo.InvariantCulture) + "_bot";
+        var suffix = "_" + System.Security.Cryptography.RandomNumberGenerator.GetString(RandomAlphabet, RandomLength) + "_bot";
         var slug = Slug(displayName);
         if (slug.Length == 0 || !char.IsAsciiLetter(slug[0]))
         {

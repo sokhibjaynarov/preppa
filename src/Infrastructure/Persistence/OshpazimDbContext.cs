@@ -38,9 +38,19 @@ public sealed partial class OshpazimDbContext(DbContextOptions<OshpazimDbContext
 
     public DbSet<ReceivedUpdate> ReceivedUpdates => Set<ReceivedUpdate>();
 
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
+    public DbSet<RegistrationDraft> RegistrationDrafts => Set<RegistrationDraft>();
+
+    public DbSet<BotCreationRequest> BotCreationRequests => Set<BotCreationRequest>();
+
+    public DbSet<GroupLinkToken> GroupLinkTokens => Set<GroupLinkToken>();
+
     public DbSet<Cook> Cooks => Set<Cook>();
 
     public DbSet<CookBot> CookBots => Set<CookBot>();
+
+    public DbSet<CookBotSetupStep> CookBotSetupSteps => Set<CookBotSetupStep>();
 
     public DbSet<TgGroup> TgGroups => Set<TgGroup>();
 

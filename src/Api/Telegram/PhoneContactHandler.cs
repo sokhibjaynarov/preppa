@@ -23,40 +23,13 @@ public sealed class PhoneContactHandler(
 
     public async Task HandleAsync(WebhookBot bot, Message message, CancellationToken cancellationToken)
     {
-        var contact = message.Contact
-            ?? throw new ArgumentException("The message carries no contact.", nameof(message));
-
-        if (message.Chat.Type != ChatType.Private)
+        if (OwnContact.Check(message, out var phone) is { } reason)
         {
-            Ignore(bot, userId: null, "not a private chat");
+            Ignore(bot, userId: null, reason);
             return;
         }
 
-        if (message.From is not { IsBot: false } from || message.Chat.Id != from.Id)
-        {
-            Ignore(bot, userId: null, "not sent by the user of this private chat");
-            return;
-        }
-
-        // A forwarded message keeps the original contact, user_id included: a number someone shared long ago
-        // may belong to another person now. Only a contact the user sends right now counts.
-        if (message.ForwardOrigin is not null)
-        {
-            Ignore(bot, userId: null, "forwarded");
-            return;
-        }
-
-        if (message.ViaBot is not null)
-        {
-            Ignore(bot, userId: null, "sent via an inline bot");
-            return;
-        }
-
-        if (contact.UserId is not long contactUserId || contactUserId != from.Id)
-        {
-            Ignore(bot, userId: null, "not the sender's own contact");
-            return;
-        }
+        var from = message.From!;
 
         // users has no cook_id; the webhook has no tenant and looks the sender up across cooks.
         var userId = await db.Users
@@ -78,13 +51,6 @@ public sealed class PhoneContactHandler(
         if (!pending)
         {
             Ignore(bot, id, "no pending verification");
-            return;
-        }
-
-        // Telegram's phone_number is always international: never read nine digits as a local Uzbek number.
-        if (!PhoneNumber.TryNormalizeInternational(contact.PhoneNumber, out var phone))
-        {
-            Ignore(bot, id, "not a valid phone number");
             return;
         }
 

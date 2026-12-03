@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,8 +15,8 @@ using static Oshpazim.Api.Tests.Telegram.TelegramUpdates;
 namespace Oshpazim.Api.Tests.Telegram;
 
 /// <summary>
-/// SPEC "Oshpaz botini yaratish" steps 4–7 and "Qabul mezonlari" → Botlar: set up within a minute, a new token
-/// within a minute, the token in no log or API response.
+/// SPEC "Oshpaz botini yaratish" steps 2–4 and 7, "Qabul mezonlari" → Botlar: a bot is linked only to the cook
+/// whose pending request its creator holds; a new token arrives within a minute; tokens appear in no log.
 /// </summary>
 public sealed class ManagedBotTests(ApiPostgresFixture fixture)
 {
@@ -25,15 +26,15 @@ public sealed class ManagedBotTests(ApiPostgresFixture fixture)
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    private FakeTelegramApi Api => fixture.Factory.Telegram;
+
     [Fact]
     public async Task CookConfirmsCreateMyBot_WithinAMinuteTheBotIsSetUp()
     {
-        var api = fixture.Factory.Telegram;
         var cook = await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId(), "Malika"));
-        api.SetProfilePhoto(cook.OwnerTelegramId, hasPhoto: true);
         var botId = NextBotId();
         var token = NewToken(botId);
-        api.SetManagedBotToken(botId, token);
+        Api.SetManagedBotToken(botId, token);
 
         var watch = Stopwatch.StartNew();
         await DeliverToPlatformAsync(fixture.Factory, ManagedBot(cook.OwnerTelegramId, botId, "malika_x_bot"));
@@ -47,14 +48,14 @@ public sealed class ManagedBotTests(ApiPostgresFixture fixture)
         Assert.Matches("^[A-Za-z0-9_-]{43}$", row.WebhookSecret);
         Assert.False(row.HasMainWebApp);
 
-        var calls = api.Calls.Where(call => call.BotId == botId).ToList();
+        var calls = Api.Calls.Where(call => call.BotId == botId).ToList();
         Assert.All(calls, call => Assert.Equal(token, call.Token));
         Assert.Equal("Malika", Single(calls, "setMyName").Field("name"));
         Assert.Equal(2, calls.Count(call => call.Method == "setMyDescription"));
         Assert.Contains(calls, call => call.Method == "setMyDescription" && call.Field("language_code") == "ru"
             && call.Field("description")!.StartsWith("Malika — домашняя еда", StringComparison.Ordinal));
         Assert.Equal(2, calls.Count(call => call.Method == "setMyShortDescription"));
-        Assert.NotEmpty(Single(calls, "setMyProfilePhoto").Files);
+        Assert.Equal(Api.FileContent, Assert.Single(Single(calls, "setMyProfilePhoto").FileContents));
         Assert.Equal(2, calls.Count(call => call.Method == "setMyCommands"));
         Assert.Equal(
             ["start", "menu", "orders", "help"],
@@ -71,114 +72,126 @@ public sealed class ManagedBotTests(ApiPostgresFixture fixture)
             ["message", "callback_query", "my_chat_member"],
             webhook.Json("allowed_updates")!.AsArray().Select(update => update!.GetValue<string>()));
 
-        var ready = PlatformMessagesTo(api, cook.OwnerTelegramId).Last();
+        var ready = (await PlatformMessagesAsync(cook.OwnerTelegramId))[^1];
         Assert.Contains("@malika_x_bot", ready.Field("text"), StringComparison.Ordinal);
-        Assert.Equal("https://t.me/malika_x_bot?startgroup=oshpazim", Button(ready)["url"]!.GetValue<string>());
+        Assert.Equal(
+            $"https://t.me/malika_x_bot?startgroup=g_{await CookBotTests.ActiveGroupTokenAsync(fixture.Services, cook.CookId)}",
+            ready.Json("reply_markup")!["inline_keyboard"]![0]![0]!["url"]!.GetValue<string>());
     }
 
     [Fact]
-    public async Task BotWhoseTokenNoLongerDecrypts_DoesNotHoldUpOtherBots()
+    public async Task StrangerCreatesABotUnderTheCooksSuggestedUsername_ItIsNotLinkedAndOwnersAreWarned()
     {
-        var broken = await ApiSeed.SeedCookAsync(fixture.Services);
-        await using (var scope = fixture.Services.CreateAsyncScope())
+        // C1: the suggested username is not a credential. Only the person a request was written for may link a bot.
+        var owner = await ApiSeed.SeedAdminAsync(fixture.Services, AdminRole.Owner);
+        var cook = await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId(), "Malika"));
+        var stranger = ApiSeed.NextTelegramId();
+        var botId = NextBotId();
+
+        await DeliverToPlatformAsync(fixture.Factory, ManagedBot(stranger, botId, cook.SuggestedUsername));
+
+        Assert.Null(await FindBotAsync(fixture.Services, botId));
+        Assert.DoesNotContain(Api.CallsTo(PlatformBotId(fixture.Services), "getManagedBotToken"), call => call.Field("user_id") == Text(botId));
+        var warning = (await PlatformMessagesAsync(owner.TelegramId)).Last(message => message.Field("text")!.Contains(cook.SuggestedUsername, StringComparison.Ordinal));
+        Assert.Contains("bog'lanmadi", warning.Field("text"), StringComparison.Ordinal);
+        Assert.Contains(Text(stranger), warning.Field("text"), StringComparison.Ordinal);
+
+        // The cook's own creation still works afterwards.
+        var cooksBot = NextBotId();
+        await DeliverToPlatformAsync(fixture.Factory, ManagedBot(cook.OwnerTelegramId, cooksBot, "malika_real_bot"));
+        Assert.Equal(cook.CookId, (await WaitForBotAsync(fixture.Services, cooksBot, _ => true)).CookId);
+    }
+
+    [Fact]
+    public async Task CreatorWhoseRequestExpired_IsNotLinked()
+    {
+        var owner = await ApiSeed.SeedAdminAsync(fixture.Services, AdminRole.Owner);
+        var cook = await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId()));
+        await PlatformBotTests.ExpireRequestsAsync(fixture.Services, cook.CookId);
+        var botId = NextBotId();
+
+        await DeliverToPlatformAsync(fixture.Factory, ManagedBot(cook.OwnerTelegramId, botId, cook.SuggestedUsername));
+
+        Assert.Null(await FindBotAsync(fixture.Services, botId));
+        Assert.Contains(await PlatformMessagesAsync(owner.TelegramId), message => message.Field("text")!.Contains(cook.SuggestedUsername, StringComparison.Ordinal)
+            && message.Field("text")!.Contains("bog'lanmadi", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task OwnerWithRequestsForSeveralCooks_IsMatchedByTheSuggestedUsername_CaseInsensitively()
+    {
+        var owner = await ApiSeed.SeedAdminAsync(fixture.Services, AdminRole.Owner);
+        var first = await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId(), "Aziza"));
+        var second = await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId(), "Barno"));
+        var botId = NextBotId();
+
+        await DeliverToPlatformAsync(fixture.Factory, ManagedBot(owner.TelegramId, botId, second.SuggestedUsername.ToUpperInvariant()));
+
+        Assert.Equal(second.CookId, (await WaitForBotAsync(fixture.Services, botId, _ => true)).CookId);
+        Assert.NotEqual(first.CookId, second.CookId);
+    }
+
+    [Fact]
+    public async Task OwnerWithRequestsForSeveralCooks_AndAnUnknownUsername_IsNotLinked()
+    {
+        var owner = await ApiSeed.SeedAdminAsync(fixture.Services, AdminRole.Owner);
+        await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId(), "Aziza"));
+        await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId(), "Barno"));
+        var botId = NextBotId();
+
+        await DeliverToPlatformAsync(fixture.Factory, ManagedBot(owner.TelegramId, botId, "which_one_bot"));
+
+        Assert.Null(await FindBotAsync(fixture.Services, botId));
+        Assert.Contains(await PlatformMessagesAsync(owner.TelegramId), message => message.Field("text")!.Contains("which_one_bot", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ManagedBotToken429_WaitsRetryAfterAndLinks()
+    {
+        // C3: 429 is not final.
+        var cook = await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId()));
+        var botId = NextBotId();
+        Api.Enqueue(PlatformBotId(fixture.Services), "getManagedBotToken", call => call.Field("user_id") == Text(botId), FakeTelegramResponse.TooManyRequests(1));
+
+        await DeliverToPlatformAsync(fixture.Factory, ManagedBot(cook.OwnerTelegramId, botId, "patient_bot"));
+
+        Assert.Equal(cook.CookId, (await WaitForBotAsync(fixture.Services, botId, _ => true)).CookId);
+        Assert.Equal(2, Api.CallsTo(PlatformBotId(fixture.Services), "getManagedBotToken").Count(call => call.Field("user_id") == Text(botId)));
+    }
+
+    [Fact]
+    public async Task ManagedBotToken429LongerThanTheGatewayWaits_Returns500_AndTheRedeliveryLinks()
+    {
+        // C3: a long retry_after must not drop the update with a 200: Telegram redelivers on 500.
+        var cook = await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId()));
+        var botId = NextBotId();
+        Api.Enqueue(PlatformBotId(fixture.Services), "getManagedBotToken", call => call.Field("user_id") == Text(botId), FakeTelegramResponse.TooManyRequests(600));
+        var update = ManagedBot(cook.OwnerTelegramId, botId, "slow_bot");
+        using var client = fixture.CreateClient();
+
+        using (var first = await PostAsync(client, PlatformBotId(fixture.Services), PlatformSecret(fixture.Services), update, Ct))
         {
-            await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().CookBots.IgnoreQueryFilters()
-                .Where(bot => bot.BotId == broken.BotId)
-                .ExecuteUpdateAsync(
-                    setters => setters.SetProperty(bot => bot.TokenEncrypted, new byte[] { 1, 2, 3 }).SetProperty(bot => bot.ProfileSyncedAt, (DateTimeOffset?)null),
-                    Ct);
+            Assert.Equal(HttpStatusCode.InternalServerError, first.StatusCode);
         }
 
-        var cook = await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId()));
-        var botId = NextBotId();
-        fixture.Factory.Telegram.SetManagedBotToken(botId, NewToken(botId));
-
-        await DeliverToPlatformAsync(fixture.Factory, ManagedBot(cook.OwnerTelegramId, botId, "next_in_line_bot"));
-
-        await WaitForBotAsync(fixture.Services, botId, bot => bot.ProfileSyncedAt != null);
-        Assert.Null((await FindBotAsync(fixture.Services, broken.BotId))!.ProfileSyncedAt);
-    }
-
-    [Fact]
-    public async Task BotSetUp_ReadsWhetherTheMainMiniAppIsOn()
-    {
-        var api = fixture.Factory.Telegram;
-        var cook = await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId()));
-        var botId = NextBotId();
-        api.SetManagedBotToken(botId, NewToken(botId));
-        api.Enqueue(botId, "getMe", FakeTelegramResponse.Ok(new JsonObject
-        {
-            ["id"] = botId,
-            ["is_bot"] = true,
-            ["first_name"] = "Bot",
-            ["username"] = "main_app_bot",
-            ["can_join_groups"] = true,
-            ["can_read_all_group_messages"] = false,
-            ["supports_inline_queries"] = false,
-            ["has_main_web_app"] = true,
-        }));
-
-        await DeliverToPlatformAsync(fixture.Factory, ManagedBot(cook.OwnerTelegramId, botId, "main_app_bot"));
-
-        Assert.True((await WaitForBotAsync(fixture.Services, botId, bot => bot.ProfileSyncedAt != null)).HasMainWebApp);
-    }
-
-    [Fact]
-    public async Task OwnerCreatesTheBot_ItIsMatchedBySuggestedUsername()
-    {
-        var owner = await ApiSeed.SeedAdminAsync(fixture.Services, AdminRole.Owner);
-        var cook = await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId(), "Dilnoza"));
-        var botId = NextBotId();
-        fixture.Factory.Telegram.SetManagedBotToken(botId, NewToken(botId));
-
-        // Telegram usernames are case-insensitive; the owner may type capitals.
-        await DeliverToPlatformAsync(fixture.Factory, ManagedBot(owner.TelegramId, botId, $"Dilnoza_{cook.CookId}_Bot"));
-
-        Assert.Equal(cook.CookId, (await WaitForBotAsync(fixture.Services, botId, bot => true)).CookId);
-    }
-
-    [Fact]
-    public async Task OwnerCreatesAnUnmatchedBot_IsAskedWhichCook_AndBindLinksIt()
-    {
-        var api = fixture.Factory.Telegram;
-        var owner = await ApiSeed.SeedAdminAsync(fixture.Services, AdminRole.Owner);
-        var cook = await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId(), "Nodira"));
-        var botId = NextBotId();
-        api.SetManagedBotToken(botId, NewToken(botId));
-
-        await DeliverToPlatformAsync(fixture.Factory, ManagedBot(owner.TelegramId, botId, "something_else_bot"));
-
-        var question = PlatformMessagesTo(api, owner.TelegramId).Single(message => message.Field("text")!.Contains("something_else_bot", StringComparison.Ordinal));
-        Assert.All(
-            question.Json("reply_markup")!["inline_keyboard"]!.AsArray(),
-            row => Assert.StartsWith($"bind:{botId}:", row![0]!["callback_data"]!.GetValue<string>(), StringComparison.Ordinal));
         Assert.Null(await FindBotAsync(fixture.Services, botId));
-
-        // Someone who is not an owner cannot bind.
-        await DeliverToPlatformAsync(fixture.Factory, Callback(User(cook.OwnerTelegramId), $"bind:{botId}:{cook.CookId}"));
-        Assert.Null(await FindBotAsync(fixture.Services, botId));
-
-        await DeliverToPlatformAsync(fixture.Factory, Callback(User(owner.TelegramId), $"bind:{botId}:{cook.CookId}"));
-
-        var row = await WaitForBotAsync(fixture.Services, botId, bot => true);
-        Assert.Equal(cook.CookId, row.CookId);
-        Assert.Equal($"bot{botId}_bot", row.Username);
-        Assert.Contains(PlatformMessagesTo(api, owner.TelegramId), message => message.Field("text") == $"@bot{botId}_bot boti Nodira oshpaziga bog'landi.");
+        using var redelivered = await PostAsync(client, PlatformBotId(fixture.Services), PlatformSecret(fixture.Services), update, Ct);
+        Assert.Equal(HttpStatusCode.OK, redelivered.StatusCode);
+        Assert.Equal(cook.CookId, (await WaitForBotAsync(fixture.Services, botId, _ => true)).CookId);
     }
 
     [Fact]
     public async Task TokenReplaced_WithinAMinuteTheBotWorksWithTheNewToken()
     {
-        var api = fixture.Factory.Telegram;
         var cook = await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId()));
         var botId = NextBotId();
-        api.SetManagedBotToken(botId, NewToken(botId));
+        Api.SetManagedBotToken(botId, NewToken(botId));
         await DeliverToPlatformAsync(fixture.Factory, ManagedBot(cook.OwnerTelegramId, botId, "replace_me_bot"));
         var first = await WaitForBotAsync(fixture.Services, botId, bot => bot.ProfileSyncedAt != null);
         await ReplyToHelpAsync(fixture.Factory, botId, first.WebhookSecret);
 
         var newToken = NewToken(botId);
-        api.SetManagedBotToken(botId, newToken);
+        Api.SetManagedBotToken(botId, newToken);
         var watch = Stopwatch.StartNew();
         await DeliverToPlatformAsync(fixture.Factory, ManagedBot(cook.OwnerTelegramId, botId, "replace_me_bot"));
         var refreshed = await WaitForBotAsync(
@@ -187,8 +200,8 @@ public sealed class ManagedBotTests(ApiPostgresFixture fixture)
 
         Assert.Equal(newToken, Unprotect(fixture.Services, refreshed));
         Assert.Equal(first.WebhookSecret, refreshed.WebhookSecret);
-        Assert.Equal(2, api.CallsTo(botId, "setWebhook").Count);
-        Assert.Equal(newToken, api.CallsTo(botId, "setWebhook")[^1].Token);
+        Assert.Equal(2, Api.CallsTo(botId, "setWebhook").Count);
+        Assert.Equal(newToken, Api.CallsTo(botId, "setWebhook")[^1].Token);
 
         // The cached client of the old token is gone: replies use the new one.
         var reply = await ReplyToHelpAsync(fixture.Factory, botId, refreshed.WebhookSecret);
@@ -196,20 +209,44 @@ public sealed class ManagedBotTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
+    public async Task TokenRefresh429LongerThanTheGatewayWaits_IsNotLost()
+    {
+        // C3, token change: the new token must not be dropped on a long 429.
+        var cook = await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId()));
+        var botId = NextBotId();
+        await DeliverToPlatformAsync(fixture.Factory, ManagedBot(cook.OwnerTelegramId, botId, "refresh_bot"));
+        await WaitForBotAsync(fixture.Services, botId, bot => bot.ProfileSyncedAt != null);
+
+        var newToken = NewToken(botId);
+        Api.SetManagedBotToken(botId, newToken);
+        Api.Enqueue(PlatformBotId(fixture.Services), "getManagedBotToken", call => call.Field("user_id") == Text(botId), FakeTelegramResponse.TooManyRequests(600));
+        var update = ManagedBot(cook.OwnerTelegramId, botId, "refresh_bot");
+        using var client = fixture.CreateClient();
+
+        using (var first = await PostAsync(client, PlatformBotId(fixture.Services), PlatformSecret(fixture.Services), update, Ct))
+        {
+            Assert.Equal(HttpStatusCode.InternalServerError, first.StatusCode);
+        }
+
+        using var redelivered = await PostAsync(client, PlatformBotId(fixture.Services), PlatformSecret(fixture.Services), update, Ct);
+        Assert.Equal(HttpStatusCode.OK, redelivered.StatusCode);
+        Assert.Equal(newToken, Unprotect(fixture.Services, (await FindBotAsync(fixture.Services, botId))!));
+    }
+
+    [Fact]
     public async Task RejectedToken_MarksTheBotRevokedAndAlertsOwners_UntilANewTokenComes()
     {
-        var api = fixture.Factory.Telegram;
         var owner = await ApiSeed.SeedAdminAsync(fixture.Services, AdminRole.Owner);
         var cook = await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId(), "Gulnora"));
         var botId = NextBotId();
-        api.SetManagedBotToken(botId, NewToken(botId));
-        api.Enqueue(botId, "setMyName", FakeTelegramResponse.Error(401, "Unauthorized"));
+        Api.SetManagedBotToken(botId, NewToken(botId));
+        Api.Enqueue(botId, "setWebhook", FakeTelegramResponse.Error(401, "Unauthorized"));
 
         await DeliverToPlatformAsync(fixture.Factory, ManagedBot(cook.OwnerTelegramId, botId, "revoked_bot"));
 
         await WaitForBotAsync(fixture.Services, botId, bot => bot.Status == CookBotStatus.TokenRevoked);
-        await api.WaitForAsync(call => call.Method == "sendMessage"
-            && call.Field("chat_id") == owner.TelegramId.ToString(CultureInfo.InvariantCulture)
+        await Api.WaitForAsync(call => call.Method == "sendMessage"
+            && call.Field("chat_id") == Text(owner.TelegramId)
             && call.Field("text")!.StartsWith("Gulnora: @revoked_bot", StringComparison.Ordinal));
 
         await DeliverToPlatformAsync(fixture.Factory, ManagedBot(cook.OwnerTelegramId, botId, "revoked_bot"));
@@ -221,34 +258,34 @@ public sealed class ManagedBotTests(ApiPostgresFixture fixture)
     [Fact]
     public async Task BotTokens_AppearInNoLogAndNoBotError()
     {
-        // The shared host (the one running the provisioning worker) logs at Trace into fixture.Logs.
-        var factory = fixture.Factory;
-        var logs = fixture.Logs;
-        var api = factory.Telegram;
-        var cook = await PlatformBotTests.RegisterCookAsync(factory, User(ApiSeed.NextTelegramId()));
+        // The shared host (the one running the workers) logs at Trace into fixture.Logs.
+        var cook = await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId()));
         var botId = NextBotId();
         var firstToken = NewToken(botId);
         var secondToken = NewToken(botId);
-        api.SetManagedBotToken(botId, firstToken);
-        api.SetProfilePhoto(cook.OwnerTelegramId, hasPhoto: true);
+        Api.SetManagedBotToken(botId, firstToken);
 
         // Failures on the way: 429, a Telegram error, a network error whose message quotes the URL.
-        api.Enqueue(botId, "setMyName", FakeTelegramResponse.TooManyRequests(retryAfter: 1));
-        api.Enqueue(botId, "setMyProfilePhoto", FakeTelegramResponse.Error(400, "Bad Request: PHOTO_INVALID_DIMENSIONS"));
-        api.On(botId, "setMyShortDescription", call => throw new HttpRequestException($"Failed: https://api.telegram.org/bot{call.Token}/setMyShortDescription"));
+        Api.Enqueue(botId, "setMyName", FakeTelegramResponse.TooManyRequests(retryAfter: 1));
+        Api.Enqueue(botId, "setMyProfilePhoto", FakeTelegramResponse.Error(400, "Bad Request: PHOTO_INVALID_DIMENSIONS"));
+        Api.On(botId, "setMyShortDescription", call => throw new HttpRequestException($"Failed: https://api.telegram.org/bot{call.Token}/setMyShortDescription"));
 
-        await DeliverToPlatformAsync(factory, ManagedBot(cook.OwnerTelegramId, botId, "leak_check_bot"));
-        await api.WaitForAsync(call => call.BotId == botId && call.Method == "setMyShortDescription");
-        api.On(botId, "setMyShortDescription", _ => FakeTelegramResponse.Ok(true));
+        await DeliverToPlatformAsync(fixture.Factory, ManagedBot(cook.OwnerTelegramId, botId, "leak_check_bot"));
+        await Api.WaitForAsync(call => call.BotId == botId && call.Method == "setMyShortDescription");
+        Api.On(botId, "setMyShortDescription", _ => FakeTelegramResponse.Ok(true));
 
-        api.SetManagedBotToken(botId, secondToken);
-        await DeliverToPlatformAsync(factory, ManagedBot(cook.OwnerTelegramId, botId, "leak_check_bot"));
-        var row = await WaitForBotAsync(factory.Services, botId, bot => bot.ProfileSyncedAt != null);
-        await ReplyToHelpAsync(factory, botId, row.WebhookSecret);
+        Api.SetManagedBotToken(botId, secondToken);
+        await DeliverToPlatformAsync(fixture.Factory, ManagedBot(cook.OwnerTelegramId, botId, "leak_check_bot"));
+        var row = await WaitForBotAsync(fixture.Services, botId, bot => bot.ProfileSyncedAt != null && Unprotect(fixture.Services, bot) == secondToken);
+        await ReplyToHelpAsync(fixture.Factory, botId, row.WebhookSecret);
 
-        var secrets = new[] { firstToken, secondToken, firstToken[(firstToken.IndexOf(':') + 1)..], secondToken[(secondToken.IndexOf(':') + 1)..], TestSettings.TelegramPlatformBotToken, row.WebhookSecret };
-        Assert.NotEmpty(logs.Entries);
-        foreach (var entry in logs.Entries)
+        string[] secrets =
+        [
+            firstToken, secondToken, firstToken[(firstToken.IndexOf(':', StringComparison.Ordinal) + 1)..],
+            secondToken[(secondToken.IndexOf(':', StringComparison.Ordinal) + 1)..], TestSettings.TelegramPlatformBotToken, row.WebhookSecret,
+        ];
+        Assert.NotEmpty(fixture.Logs.Entries);
+        foreach (var entry in fixture.Logs.Entries)
         {
             foreach (var secret in secrets)
             {
@@ -256,14 +293,20 @@ public sealed class ManagedBotTests(ApiPostgresFixture fixture)
             }
         }
 
-        await using var scope = factory.Services.CreateAsyncScope();
-        var errors = await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().BotErrors.IgnoreQueryFilters()
-            .Where(error => error.BotId == botId)
-            .ToListAsync(Ct);
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var errors = await db.BotErrors.IgnoreQueryFilters().Where(error => error.BotId == botId).ToListAsync(Ct);
         Assert.Contains(errors, error => error.Method == "setMyProfilePhoto" && error.ErrorCode == 400);
         Assert.Contains(errors, error => error.Method == "setMyShortDescription" && error.ErrorCode == null);
-        Assert.All(errors, error => Assert.DoesNotContain(error.Description ?? "", secrets.Select(s => s), StringComparer.Ordinal));
-        Assert.All(errors, error => Assert.DoesNotContain("api.telegram.org", error.Description ?? "", StringComparison.Ordinal));
+        var stored = string.Join('\n', errors.Select(error => error.Description)
+            .Concat(await db.OutboxMessages.Where(message => message.BotId == botId).Select(message => message.LastError ?? "").ToListAsync(Ct))
+            .Concat(await db.CookBotSetupSteps.IgnoreQueryFilters().Where(step => step.CookBotId == row.Id).Select(step => step.LastError ?? "").ToListAsync(Ct)));
+        foreach (var secret in secrets)
+        {
+            Assert.DoesNotContain(secret, stored, StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("api.telegram.org", stored, StringComparison.Ordinal);
     }
 
     internal static long NextBotId() => Interlocked.Increment(ref _nextBotId);
@@ -303,21 +346,21 @@ public sealed class ManagedBotTests(ApiPostgresFixture fixture)
             .AsNoTracking().SingleOrDefaultAsync(bot => bot.BotId == botId, Ct);
     }
 
-    private static async Task<TelegramCall> ReplyToHelpAsync(ApiFactory factory, long botId, string secret)
+    internal static string Unprotect(IServiceProvider services, CookBot bot) =>
+        services.GetRequiredService<IBotTokenProtector>().Unprotect(bot.BotId, bot.TokenEncrypted);
+
+    internal static async Task<TelegramCall> ReplyToHelpAsync(ApiFactory factory, long botId, string secret)
     {
         var user = User(ApiSeed.NextTelegramId());
         using var client = factory.CreateClient();
-        (await PostAsync(client, botId, secret, Text(user, "/help"), Ct)).EnsureSuccessStatusCode();
-        return factory.Telegram.CallsTo(botId, "sendMessage").Single(call => call.Field("chat_id") == user["id"]!.ToString());
+        (await PostAsync(client, botId, secret, TelegramUpdates.Text(user, "/help"), Ct)).EnsureSuccessStatusCode();
+        return (await Outbox.MessagesAsync(factory, botId, user["id"]!.GetValue<long>())).Single();
     }
 
-    private static string Unprotect(IServiceProvider services, CookBot bot) =>
-        services.GetRequiredService<IBotTokenProtector>().Unprotect(bot.BotId, bot.TokenEncrypted);
+    private static string Text(long value) => value.ToString(CultureInfo.InvariantCulture);
+
+    private Task<IReadOnlyList<TelegramCall>> PlatformMessagesAsync(long telegramId) =>
+        Outbox.MessagesAsync(fixture.Factory, PlatformBotId(fixture.Services), telegramId);
 
     private static TelegramCall Single(IEnumerable<TelegramCall> calls, string method) => Assert.Single(calls, call => call.Method == method);
-
-    private static IReadOnlyList<TelegramCall> PlatformMessagesTo(FakeTelegramApi api, long telegramId) =>
-        [.. api.CallsTo(123456789, "sendMessage").Where(call => call.Field("chat_id") == telegramId.ToString(CultureInfo.InvariantCulture))];
-
-    private static JsonNode Button(TelegramCall message) => message.Json("reply_markup")!["inline_keyboard"]![0]![0]!;
 }

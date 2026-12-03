@@ -46,10 +46,10 @@ public sealed class Cook
     public DateTimeOffset? LastActiveAt { get; set; }
 
     /// <summary>
-    /// Username the platform suggested in the cook's "create my bot" link. A managed bot created by the platform
-    /// owner (not the cook) is matched to the cook by it.
+    /// Telegram file id (of the platform bot) of the photo sent at registration; the bot's profile photo is set from
+    /// it. Copying it to R2 (<see cref="PhotoKey"/>) comes in step 5.
     /// </summary>
-    public string? RequestedBotUsername { get; set; }
+    public string? PhotoFileId { get; set; }
 
     public string? Notes { get; set; }
 

@@ -8,7 +8,8 @@ using System.Text.Json.Nodes;
 namespace Oshpazim.Tests.Shared;
 
 /// <summary>One Bot API request the fake received. <see cref="Fields"/> holds each parameter as JSON text.</summary>
-public sealed record TelegramCall(string Token, long BotId, string Method, IReadOnlyDictionary<string, string> Fields, IReadOnlyList<string> Files)
+public sealed record TelegramCall(
+    string Token, long BotId, string Method, IReadOnlyDictionary<string, string> Fields, IReadOnlyList<string> Files, IReadOnlyList<byte[]> FileContents)
 {
     /// <summary>A string parameter (unquoted), a number or bool as text, or an object/array as JSON.</summary>
     public string? Field(string name) => Fields.TryGetValue(name, out var json) ? Unquote(json) : null;
@@ -41,6 +42,7 @@ public sealed class FakeTelegramApi : HttpMessageHandler
     private readonly List<(long BotId, string Method, Func<TelegramCall, bool>? Match, FakeTelegramResponse Response)> _scripted = [];
     private readonly ConcurrentDictionary<(long BotId, string Method), Func<TelegramCall, FakeTelegramResponse>> _handlers = new();
     private readonly ConcurrentDictionary<long, string> _managedTokens = new();
+    private readonly List<(long BotId, string Method, Func<TelegramCall, bool> Match, TaskCompletionSource<FakeTelegramResponse?> Release)> _holds = [];
     private readonly ConcurrentDictionary<long, bool> _profilePhotos = new();
     private long _nextMessageId = 100;
 
@@ -85,6 +87,21 @@ public sealed class FakeTelegramApi : HttpMessageHandler
         }
     }
 
+    /// <summary>
+    /// The next matching call waits until the returned source is completed: with a response to answer with, or with
+    /// null for the usual answer. Lets a test look at the server while it is inside a handler.
+    /// </summary>
+    public TaskCompletionSource<FakeTelegramResponse?> Hold(long botId, string method, Func<TelegramCall, bool> match)
+    {
+        var release = new TaskCompletionSource<FakeTelegramResponse?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        lock (_holds)
+        {
+            _holds.Add((botId, method, match, release));
+        }
+
+        return release;
+    }
+
     /// <summary>Every call of <paramref name="method"/> by <paramref name="botId"/> without a scripted answer goes to the handler.</summary>
     public void On(long botId, string method, Func<TelegramCall, FakeTelegramResponse> handler) => _handlers[(botId, method)] = handler;
 
@@ -125,9 +142,25 @@ public sealed class FakeTelegramApi : HttpMessageHandler
         var token = Uri.UnescapeDataString(segments[0]["bot".Length..]);
         var method = segments[1];
         var botId = long.Parse(token.AsSpan(0, token.IndexOf(':', StringComparison.Ordinal)), CultureInfo.InvariantCulture);
-        var (fields, files) = await ReadFieldsAsync(request.Content, cancellationToken);
-        var call = new TelegramCall(token, botId, method, fields, files);
+        var (fields, files, contents) = await ReadFieldsAsync(request.Content, cancellationToken);
+        var call = new TelegramCall(token, botId, method, fields, files, contents);
         _calls.Enqueue(call);
+
+        TaskCompletionSource<FakeTelegramResponse?>? held = null;
+        lock (_holds)
+        {
+            var index = _holds.FindIndex(hold => hold.BotId == botId && hold.Method == method && hold.Match(call));
+            if (index >= 0)
+            {
+                held = _holds[index].Release;
+                _holds.RemoveAt(index);
+            }
+        }
+
+        if (held is not null && await held.Task.WaitAsync(cancellationToken) is { } heldResponse)
+        {
+            return ToHttp(heldResponse);
+        }
 
         var response = TakeScripted(call)
             ?? (_handlers.TryGetValue((botId, method), out var handler) ? handler(call) : Default(call));
@@ -225,11 +258,12 @@ public sealed class FakeTelegramApi : HttpMessageHandler
         };
     }
 
-    private static async Task<(Dictionary<string, string> Fields, List<string> Files)> ReadFieldsAsync(
+    private static async Task<(Dictionary<string, string> Fields, List<string> Files, List<byte[]> Contents)> ReadFieldsAsync(
         HttpContent? content, CancellationToken cancellationToken)
     {
         var fields = new Dictionary<string, string>(StringComparer.Ordinal);
         var files = new List<string>();
+        var contents = new List<byte[]>();
         switch (content)
         {
             case null:
@@ -242,6 +276,7 @@ public sealed class FakeTelegramApi : HttpMessageHandler
                     if (part.Headers.ContentDisposition?.FileName is not null || part is StreamContent)
                     {
                         files.Add(name);
+                        contents.Add(await part.ReadAsByteArrayAsync(cancellationToken));
                         continue;
                     }
 
@@ -264,7 +299,7 @@ public sealed class FakeTelegramApi : HttpMessageHandler
                 break;
         }
 
-        return (fields, files);
+        return (fields, files, contents);
     }
 
     private static bool LooksLikeJson(string text) =>

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Oshpazim.Api.Telegram.Outbox;
 using Oshpazim.Domain.Users;
 using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
@@ -8,13 +9,14 @@ using Telegram.Bot.Types.ReplyMarkups;
 namespace Oshpazim.Api.Telegram.Platform;
 
 /// <summary>Builds a message's buttons in the recipient's language (or returns null for none).</summary>
-public delegate Task<InlineKeyboardMarkup?> MarkupFactory(Language language, CancellationToken cancellationToken);
+public delegate Task<ReplyMarkup?> MarkupFactory(Language language, CancellationToken cancellationToken);
 
 /// <summary>
 /// Messages the platform bot sends to the owners (SPEC "Darhol yuboriladigan ogohlantirishlar") and to a cook's
-/// owner, each in the recipient's language. Best effort: a failed send is in <c>bot_errors</c>.
+/// owner, each in the recipient's language. Queued in the caller's transaction (<see cref="BotOutbox"/>), so an alert
+/// is sent exactly when its change commits, and retried until Telegram takes it.
 /// </summary>
-public sealed class PlatformAlerts(OshpazimDbContext db, BotTexts texts, BotMessenger messenger, PlatformBot platform)
+public sealed class PlatformAlerts(OshpazimDbContext db, BotTexts texts, BotOutbox outbox, PlatformBot platform)
 {
     public async Task NotifyOwnersAsync(
         string key,
@@ -66,6 +68,6 @@ public sealed class PlatformAlerts(OshpazimDbContext db, BotTexts texts, BotMess
     {
         var text = await texts.GetAsync(key, language, cookId, cancellationToken, values);
         var buttons = markup is null ? null : await markup(language, cancellationToken);
-        await messenger.TrySendAsync(platform.Target, telegramUserId, text, buttons, cancellationToken);
+        outbox.Send(platform.Id, telegramUserId, text, buttons);
     }
 }

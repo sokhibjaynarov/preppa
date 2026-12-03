@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Oshpazim.Api.Telegram.CookBots;
+using Oshpazim.Api.Telegram.Outbox;
 using Oshpazim.Api.Telegram.Platform;
 using Oshpazim.Api.Telegram.Provisioning;
 using Oshpazim.Domain.Cooks;
@@ -32,7 +33,8 @@ public static class BotWebhookEndpoints
     {
         services.AddScoped<ReceivedUpdates>();
         services.AddScoped<BotTexts>();
-        services.AddSingleton<BotMessenger>();
+        services.AddScoped<AfterCommit>();
+        services.AddScoped<BotOutbox>();
         services.AddSingleton<MiniAppLinks>();
 
         services.AddScoped<PhoneContactHandler>();
@@ -40,11 +42,17 @@ public static class BotWebhookEndpoints
         services.AddScoped<GroupMembershipHandler>();
         services.AddScoped<PlatformUpdateHandler>();
         services.AddScoped<CookRegistration>();
+        services.AddScoped<BotCreationRequests>();
+        services.AddScoped<GroupLinks>();
+        services.AddScoped<SupportContact>();
         services.AddScoped<ManagedBotHandler>();
         services.AddScoped<BotProvisioner>();
+        services.AddScoped<BotSetup>();
         services.AddScoped<PlatformAlerts>();
 
         services.AddSingleton<ProvisioningSignal>();
+        services.AddSingleton<OutboxSignal>();
+        services.AddHostedService<OutboxSender>();
         services.AddHostedService<BotProvisioningWorker>();
         services.AddHostedService<PlatformBotBootstrapper>();
         services.AddHostedService<ReceivedUpdateRetention>();
@@ -54,7 +62,9 @@ public static class BotWebhookEndpoints
     /// <summary>
     /// <c>POST /tg/{botId}</c> for the platform bot and every cook bot: anonymous; Telegram proves itself with the
     /// bot's own <c>secret_token</c>. Handled, ignored, duplicate and unparseable updates get 200, so Telegram does
-    /// not redeliver them; a handler failure gets 500, so it does.
+    /// not redeliver them; a handler failure gets 500, so it does. The update's claim, the handler's changes and the
+    /// Bot API calls it queues (<see cref="BotOutbox"/>) commit in one transaction: a failure or a crash mid-handler
+    /// leaves nothing behind, and the redelivery runs the handler again.
     /// </summary>
     public static IEndpointRouteBuilder MapBotWebhookEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -70,6 +80,7 @@ public static class BotWebhookEndpoints
         OshpazimDbContext db,
         PlatformBot platformBot,
         ReceivedUpdates receivedUpdates,
+        AfterCommit afterCommit,
         IServiceProvider services,
         ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
@@ -126,15 +137,18 @@ public static class BotWebhookEndpoints
         }
 
         var kind = JsonNamingPolicy.SnakeCaseLower.ConvertName(update.Type.ToString());
-        if (!await receivedUpdates.TryClaimAsync(botId, update.Id, kind, cancellationToken))
-        {
-            logger.LogInformation(
-                "Bot webhook update {UpdateId} for bot {BotId} ignored: already received.", update.Id, botId);
-            return TypedResults.Ok();
-        }
-
         try
         {
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+            // A concurrent delivery of the same update waits here until this transaction ends.
+            if (!await receivedUpdates.TryClaimAsync(botId, update.Id, kind, cancellationToken))
+            {
+                logger.LogInformation(
+                    "Bot webhook update {UpdateId} for bot {BotId} ignored: already received.", update.Id, botId);
+                return TypedResults.Ok();
+            }
+
             if (cookBot is null)
             {
                 await services.GetRequiredService<PlatformUpdateHandler>().HandleAsync(update, cancellationToken);
@@ -143,11 +157,13 @@ public static class BotWebhookEndpoints
             {
                 await services.GetRequiredService<CookBotUpdateHandler>().HandleAsync(cookBot, update, cancellationToken);
             }
+
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
         catch (Exception exception)
         {
-            // Telegram redelivers on 500; without the claim the redelivery runs the handler again.
-            await receivedUpdates.ReleaseAsync(botId, update.Id);
+            // Rolled back with the claim: Telegram redelivers on 500 and the handler runs again.
             logger.LogError(
                 "Bot webhook update {UpdateId} ({Kind}) for bot {BotId} failed: {ExceptionType}.",
                 update.Id,
@@ -157,6 +173,7 @@ public static class BotWebhookEndpoints
             throw;
         }
 
+        afterCommit.Run();
         return TypedResults.Ok();
     }
 

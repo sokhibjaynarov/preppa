@@ -15,5 +15,8 @@ internal sealed class CookBotConfiguration : IEntityTypeConfiguration<CookBot>
 
         // One managed bot per cook: a second managed_bot update for the same cook cannot link another bot.
         builder.HasIndex(bot => bot.CookId).IsUnique();
+
+        // xmin as the concurrency token: the set-up worker and a token refresh never overwrite each other's save.
+        builder.Property(bot => bot.Version).IsRowVersion();
     }
 }

@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Hosting;
 using Oshpazim.Api.Telegram;
+using Oshpazim.Api.Telegram.Outbox;
 using Oshpazim.Api.Telegram.Platform;
 using Oshpazim.Api.Telegram.Provisioning;
 using Oshpazim.Infrastructure.Telegram.Bots;
@@ -30,7 +31,7 @@ public sealed class ApiFactory(
 {
     private static readonly Type[] BotWorkerTypes =
     [
-        typeof(BotProvisioningWorker), typeof(PlatformBotBootstrapper), typeof(ReceivedUpdateRetention),
+        typeof(BotProvisioningWorker), typeof(PlatformBotBootstrapper), typeof(ReceivedUpdateRetention), typeof(OutboxSender),
     ];
 
     public const string WebhookBaseUrl = "https://api.oshpazim.test";

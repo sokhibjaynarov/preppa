@@ -8,7 +8,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Oshpazim.Api.Auth;
 using Oshpazim.Api.Tests.Seed;
 using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Users;
 using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Tests.Shared;
@@ -16,7 +15,10 @@ using static Oshpazim.Api.Tests.Telegram.TelegramUpdates;
 
 namespace Oshpazim.Api.Tests.Telegram;
 
-/// <summary>SPEC "Buyruqlar" (cook bot), "Guruhga ulash"; "Qabul mezonlari": group in the panel within a minute, owner alerted on removal.</summary>
+/// <summary>
+/// SPEC "Buyruqlar" (cook bot), "Guruhga ulash" (<c>startgroup=g_&lt;token&gt;</c>); "Qabul mezonlari": group in the
+/// panel within a minute, cook and owner alerted when the bot is removed.
+/// </summary>
 public sealed class CookBotTests(ApiPostgresFixture fixture)
 {
     private static long _nextChatId = -1_000_000_000_000;
@@ -24,6 +26,16 @@ public sealed class CookBotTests(ApiPostgresFixture fixture)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private FakeTelegramApi Api => fixture.Factory.Telegram;
+
+    /// <summary>The cook's current (not revoked) group link token.</summary>
+    internal static async Task<string> ActiveGroupTokenAsync(IServiceProvider services, long cookId)
+    {
+        await using var scope = services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().GroupLinkTokens.IgnoreQueryFilters()
+            .Where(token => token.CookId == cookId && token.RevokedAt == null)
+            .Select(token => token.Token)
+            .SingleAsync(TestContext.Current.CancellationToken);
+    }
 
     [Theory]
     [InlineData("/start", "")]
@@ -46,24 +58,26 @@ public sealed class CookBotTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
-    public async Task Help_RepliesWithoutAButton()
+    public async Task GroupLinkEndpoint_GivesTheStartGroupLinkWithTheCooksToken()
     {
         var cook = await ApiSeed.SeedCookAsync(fixture.Services);
 
-        var reply = await SendAsync(cook, User(ApiSeed.NextTelegramId(), languageCode: "ru"), "/help");
+        var link = await GroupLinkAsync(cook);
 
-        Assert.StartsWith("Меню и заказы", reply.Field("text"), StringComparison.Ordinal);
-        Assert.Null(reply.Field("reply_markup"));
+        var token = await ActiveGroupTokenAsync(fixture.Services, cook.CookId);
+        Assert.Matches("^[A-Za-z0-9_-]{22}$", token);
+        Assert.Equal($"https://t.me/cook_{cook.BotId}_bot?startgroup=g_{token}", link);
+        Assert.Equal(link, await GroupLinkAsync(cook));
     }
 
     [Fact]
-    public async Task CookAddsTheBotToAGroup_WithinAMinuteItIsInThePanel()
+    public async Task AnyoneAddsTheBotThroughTheCooksLink_WithinAMinuteTheGroupIsInThePanel()
     {
         var cook = await ApiSeed.SeedCookAsync(fixture.Services);
         var chatId = NextChatId();
 
         var watch = Stopwatch.StartNew();
-        await DeliverAsync(cook, MyChatMember(cook.BotId, chatId, cook.OwnerTelegramId, "left", "member", "IT Park ofis"));
+        await LinkGroupAsync(cook, chatId, "IT Park ofis", addedBy: ApiSeed.NextTelegramId());
         var groups = await GroupsAsync(cook);
         Assert.True(watch.Elapsed < TimeSpan.FromMinutes(1));
 
@@ -74,30 +88,64 @@ public sealed class CookBotTests(ApiPostgresFixture fixture)
         Assert.True(group["linked"]!.GetValue<bool>());
         Assert.Equal(12, group["memberCount"]!.GetValue<int>());
         Assert.Equal(1, await EventCountAsync(cook.CookId, EventType.GroupLinked));
-        Assert.Contains(PlatformMessagesTo(cook.OwnerTelegramId), message => message.Field("text") == "Botingiz \"IT Park ofis\" guruhiga ulandi.");
+        Assert.Contains(await PlatformMessagesAsync(cook.OwnerTelegramId), message => message.Field("text") == "Botingiz \"IT Park ofis\" guruhiga ulandi.");
     }
 
     [Fact]
-    public async Task AdminAddsTheBot_TheGroupIsLinked()
+    public async Task OneToken_LinksSeveralGroups()
     {
         var cook = await ApiSeed.SeedCookAsync(fixture.Services);
-        var support = await ApiSeed.SeedAdminAsync(fixture.Services, AdminRole.Support);
 
-        await DeliverAsync(cook, MyChatMember(cook.BotId, NextChatId(), support.TelegramId, "left", "administrator"));
+        await LinkGroupAsync(cook, NextChatId(), "Bank ofis");
+        await LinkGroupAsync(cook, NextChatId(), "IT ofis");
 
-        Assert.Equal("administrator", Assert.Single(await GroupsAsync(cook))!["botStatus"]!.GetValue<string>());
+        Assert.Equal(2, (await GroupsAsync(cook)).Count(group => group!["linked"]!.GetValue<bool>()));
     }
 
     [Fact]
-    public async Task SomeoneElseAddsTheBot_ItLeavesAndNothingIsLinked()
+    public async Task RevokedToken_DoesNotLink_AndTheBotLeaves()
     {
         var cook = await ApiSeed.SeedCookAsync(fixture.Services);
+        await GroupLinkAsync(cook);
+        var old = await ActiveGroupTokenAsync(fixture.Services, cook.CookId);
+
+        var rotated = await RotateGroupLinkAsync(cook);
+        var chatId = NextChatId();
+        await DeliverAsync(cook, MyChatMember(cook.BotId, chatId, ApiSeed.NextTelegramId(), "left", "member"));
+        await DeliverAsync(cook, GroupText(chatId, ApiSeed.NextTelegramId(), $"/start@cook_{cook.BotId}_bot g_{old}"));
+
+        Assert.DoesNotContain(old, rotated, StringComparison.Ordinal);
+        Assert.Empty(await GroupsAsync(cook));
+        await Outbox.DrainedAsync(fixture.Services, chatId);
+        Assert.Contains(Api.CallsTo(cook.BotId, "leaveChat"), call => call.Field("chat_id") == Text(chatId));
+
+        // The new link works.
+        await LinkGroupAsync(cook, NextChatId(), "Yangi ofis");
+        Assert.Single(await GroupsAsync(cook));
+    }
+
+    [Fact]
+    public async Task AnotherCooksToken_DoesNotLink()
+    {
+        var cook = await ApiSeed.SeedCookAsync(fixture.Services);
+        var other = await ApiSeed.SeedCookAsync(fixture.Services);
+        await GroupLinkAsync(other);
         var chatId = NextChatId();
 
-        await DeliverAsync(cook, MyChatMember(cook.BotId, chatId, ApiSeed.NextTelegramId(), "left", "member"));
+        await DeliverAsync(cook, GroupText(chatId, ApiSeed.NextTelegramId(), $"/start@cook_{cook.BotId}_bot g_{await ActiveGroupTokenAsync(fixture.Services, other.CookId)}"));
 
         Assert.Empty(await GroupsAsync(cook));
-        Assert.Contains(Api.CallsTo(cook.BotId, "leaveChat"), call => call.Field("chat_id") == chatId.ToString(CultureInfo.InvariantCulture));
+        Assert.Empty(await GroupsAsync(other));
+    }
+
+    [Fact]
+    public async Task BotAddedWithoutTheLink_IsNotLinked()
+    {
+        var cook = await ApiSeed.SeedCookAsync(fixture.Services);
+
+        await DeliverAsync(cook, MyChatMember(cook.BotId, NextChatId(), cook.OwnerTelegramId, "left", "member"));
+
+        Assert.Empty(await GroupsAsync(cook));
     }
 
     [Fact]
@@ -106,9 +154,8 @@ public sealed class CookBotTests(ApiPostgresFixture fixture)
         var owner = await ApiSeed.SeedAdminAsync(fixture.Services, AdminRole.Owner);
         var cook = await ApiSeed.SeedCookAsync(fixture.Services);
         var chatId = NextChatId();
-        await DeliverAsync(cook, MyChatMember(cook.BotId, chatId, cook.OwnerTelegramId, "left", "member", "Bank ofis"));
+        await LinkGroupAsync(cook, chatId, "Bank ofis");
 
-        var watch = Stopwatch.StartNew();
         await DeliverAsync(cook, MyChatMember(cook.BotId, chatId, ApiSeed.NextTelegramId(), "member", "kicked", "Bank ofis"));
 
         var group = Assert.Single(await GroupsAsync(cook))!;
@@ -116,30 +163,56 @@ public sealed class CookBotTests(ApiPostgresFixture fixture)
         Assert.Equal("kicked", group["botStatus"]!.GetValue<string>());
         Assert.NotNull(group["botRemovedAt"]);
         Assert.Equal(1, await EventCountAsync(cook.CookId, EventType.GroupUnlinked));
-        Assert.Contains(PlatformMessagesTo(owner.TelegramId), message => message.Field("text") == $"Cook {cook.BotId}: bot \"Bank ofis\" guruhidan chiqarildi.");
-        Assert.Contains(PlatformMessagesTo(cook.OwnerTelegramId), message => message.Field("text")!.StartsWith("Botingiz \"Bank ofis\" guruhidan chiqarildi.", StringComparison.Ordinal));
-        Assert.True(watch.Elapsed < TimeSpan.FromMinutes(1));
+        Assert.Contains(await PlatformMessagesAsync(owner.TelegramId), message => message.Field("text") == $"Cook {cook.BotId}: bot \"Bank ofis\" guruhidan chiqarildi.");
+        Assert.Contains(await PlatformMessagesAsync(cook.OwnerTelegramId), message => message.Field("text")!.StartsWith("Botingiz \"Bank ofis\" guruhidan chiqarildi.", StringComparison.Ordinal));
 
-        // Added back by the cook: linked again, the same row.
-        await DeliverAsync(cook, MyChatMember(cook.BotId, chatId, cook.OwnerTelegramId, "kicked", "member", "Bank ofis"));
+        // Added back through the link: linked again, the same row.
+        await LinkGroupAsync(cook, chatId, "Bank ofis");
         var again = Assert.Single(await GroupsAsync(cook))!;
         Assert.True(again["linked"]!.GetValue<bool>());
         Assert.Equal(group["id"]!.GetValue<long>(), again["id"]!.GetValue<long>());
     }
 
     [Fact]
-    public async Task PromotionInALinkedGroup_ByAGroupAdmin_KeepsItLinked()
+    public async Task RemovalAlerts_AreRetriedUntilTelegramTakesThem()
+    {
+        // C5: alerts are written in the same transaction as the removal and sent from the outbox, which retries.
+        var owner = await ApiSeed.SeedAdminAsync(fixture.Services, AdminRole.Owner);
+        var cook = await ApiSeed.SeedCookAsync(fixture.Services);
+        var chatId = NextChatId();
+        await LinkGroupAsync(cook, chatId, "Retry ofis");
+        var platformId = PlatformBotId(fixture.Services);
+        var ownerChat = Text(owner.TelegramId);
+        Api.Enqueue(
+            platformId,
+            "sendMessage",
+            call => call.Field("chat_id") == ownerChat,
+            FakeTelegramResponse.Error(502, "Bad Gateway"),
+            FakeTelegramResponse.Error(502, "Bad Gateway"));
+
+        await DeliverAsync(cook, MyChatMember(cook.BotId, chatId, ApiSeed.NextTelegramId(), "member", "kicked", "Retry ofis"));
+
+        var attempts = (await PlatformMessagesAsync(owner.TelegramId))
+            .Where(call => call.Field("text") == $"Cook {cook.BotId}: bot \"Retry ofis\" guruhidan chiqarildi.")
+            .ToList();
+        Assert.Equal(3, attempts.Count);
+        await using var scope = fixture.Services.CreateAsyncScope();
+        Assert.True(await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().OutboxMessages
+            .AnyAsync(message => message.ChatId == owner.TelegramId && message.Attempts == 2 && message.SentAt != null, Ct));
+    }
+
+    [Fact]
+    public async Task PromotionInALinkedGroup_KeepsItLinked()
     {
         var cook = await ApiSeed.SeedCookAsync(fixture.Services);
         var chatId = NextChatId();
-        await DeliverAsync(cook, MyChatMember(cook.BotId, chatId, cook.OwnerTelegramId, "left", "member"));
+        await LinkGroupAsync(cook, chatId, "IT ofis");
 
         await DeliverAsync(cook, MyChatMember(cook.BotId, chatId, ApiSeed.NextTelegramId(), "member", "administrator"));
 
         var group = Assert.Single(await GroupsAsync(cook))!;
         Assert.Equal("administrator", group["botStatus"]!.GetValue<string>());
         Assert.True(group["linked"]!.GetValue<bool>());
-        Assert.DoesNotContain(Api.CallsTo(cook.BotId, "leaveChat"), call => call.Field("chat_id") == chatId.ToString(CultureInfo.InvariantCulture));
     }
 
     [Fact]
@@ -148,7 +221,7 @@ public sealed class CookBotTests(ApiPostgresFixture fixture)
         var cook = await ApiSeed.SeedCookAsync(fixture.Services);
         var oldChatId = NextChatId();
         var newChatId = NextChatId();
-        await DeliverAsync(cook, MyChatMember(cook.BotId, oldChatId, cook.OwnerTelegramId, "left", "member", chatType: "group"));
+        await LinkGroupAsync(cook, oldChatId, "IT ofis", chatType: "group");
 
         await DeliverAsync(cook, Migrate(oldChatId, newChatId));
 
@@ -160,7 +233,7 @@ public sealed class CookBotTests(ApiPostgresFixture fixture)
     {
         var cook = await ApiSeed.SeedCookAsync(fixture.Services);
         var other = await ApiSeed.SeedCookAsync(fixture.Services);
-        await DeliverAsync(other, MyChatMember(other.BotId, NextChatId(), other.OwnerTelegramId, "left", "member"));
+        await LinkGroupAsync(other, NextChatId(), "IT ofis");
 
         Assert.Empty(await GroupsAsync(cook));
         Assert.Single(await GroupsAsync(other));
@@ -168,10 +241,25 @@ public sealed class CookBotTests(ApiPostgresFixture fixture)
 
     private static long NextChatId() => Interlocked.Decrement(ref _nextChatId);
 
+    private static string Text(long value) => value.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// Adds the bot through the cook's <c>startgroup</c> link: Telegram reports the membership and posts
+    /// <c>/start@bot g_&lt;token&gt;</c> in the group.
+    /// </summary>
+    private async Task LinkGroupAsync(SeededCook cook, long chatId, string title, long? addedBy = null, string chatType = "supergroup")
+    {
+        await GroupLinkAsync(cook);
+        var token = await ActiveGroupTokenAsync(fixture.Services, cook.CookId);
+        var from = addedBy ?? cook.OwnerTelegramId;
+        await DeliverAsync(cook, MyChatMember(cook.BotId, chatId, from, "left", "member", title, chatType));
+        await DeliverAsync(cook, GroupText(chatId, from, $"/start@cook_{cook.BotId}_bot g_{token}", title, chatType));
+    }
+
     private async Task<TelegramCall> SendAsync(SeededCook cook, JsonObject user, string text)
     {
-        await DeliverAsync(cook, Text(user, text));
-        return Api.CallsTo(cook.BotId, "sendMessage").Single(call => call.Field("chat_id") == user["id"]!.ToString());
+        await DeliverAsync(cook, TelegramUpdates.Text(user, text));
+        return (await Outbox.MessagesAsync(fixture.Factory, cook.BotId, user["id"]!.GetValue<long>())).Single();
     }
 
     private async Task DeliverAsync(SeededCook cook, JsonObject update)
@@ -181,16 +269,31 @@ public sealed class CookBotTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
+    private HttpClient CookClient(SeededCook cook) => fixture.CreateClient(fixture.Services.GetRequiredService<JwtIssuer>()
+        .IssueMiniApp(cook.OwnerUserId, cook.OwnerTelegramId, cook.CookId, cook.BotId, [Roles.Customer, Roles.Cook]).Token);
+
     private async Task<JsonArray> GroupsAsync(SeededCook cook)
     {
-        var token = fixture.Services.GetRequiredService<JwtIssuer>()
-            .IssueMiniApp(cook.OwnerUserId, cook.OwnerTelegramId, cook.CookId, cook.BotId, [Roles.Customer, Roles.Cook]).Token;
-        using var client = fixture.CreateClient(token);
+        using var client = CookClient(cook);
         return (await client.GetFromJsonAsync<JsonArray>("/api/cook/groups", Ct))!;
     }
 
-    private IReadOnlyList<TelegramCall> PlatformMessagesTo(long telegramId) =>
-        [.. Api.CallsTo(PlatformBotId(fixture.Services), "sendMessage").Where(call => call.Field("chat_id") == telegramId.ToString(CultureInfo.InvariantCulture))];
+    private async Task<string> GroupLinkAsync(SeededCook cook)
+    {
+        using var client = CookClient(cook);
+        return (await client.GetFromJsonAsync<JsonObject>("/api/cook/group-link", Ct))!["link"]!.GetValue<string>();
+    }
+
+    private async Task<string> RotateGroupLinkAsync(SeededCook cook)
+    {
+        using var client = CookClient(cook);
+        using var response = await client.PostAsync("/api/cook/group-link/rotate", content: null, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<JsonObject>(Ct))!["link"]!.GetValue<string>();
+    }
+
+    private Task<IReadOnlyList<TelegramCall>> PlatformMessagesAsync(long telegramId) =>
+        Outbox.MessagesAsync(fixture.Factory, PlatformBotId(fixture.Services), telegramId);
 
     private async Task<int> EventCountAsync(long cookId, EventType type)
     {

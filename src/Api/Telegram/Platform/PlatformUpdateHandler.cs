@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Oshpazim.Domain.Users;
@@ -13,16 +14,20 @@ using TelegramUser = Telegram.Bot.Types.User;
 namespace Oshpazim.Api.Telegram.Platform;
 
 /// <summary>
-/// Updates of the platform bot (SPEC "Buyruqlar"): <c>/start</c> with <c>c_</c> (cook invite), <c>i_</c> (admin
-/// invite) or <c>src_</c> (where the cook came from), <c>/help</c>, the "register" and "bind" buttons, and
-/// <c>managed_bot</c>. Owner commands (<c>/stats</c> …) come in step 8.
+/// Updates of the platform bot (SPEC "Buyruqlar", "Oshpaz paneli" 1): <c>/start</c> with <c>c_</c> (cook invite),
+/// <c>i_</c> (admin invite) or <c>src_</c> (where the cook came from), "Men oshpazman", the registration steps (name,
+/// phone contact, district, photo), <c>/help</c> and <c>managed_bot</c>. Owner commands (<c>/stats</c> …) come in
+/// step 8. Every reply goes through the outbox, in the webhook's transaction.
 /// </summary>
 public sealed partial class PlatformUpdateHandler(
     OshpazimDbContext db,
     CookRegistration registration,
+    BotCreationRequests creationRequests,
+    GroupLinks groupLinks,
     ManagedBotHandler managedBots,
     PlatformAlerts alerts,
     BotTexts texts,
+    SupportContact support,
     BotGateway gateway,
     PlatformBot platform,
     ILogger<PlatformUpdateHandler> logger)
@@ -40,13 +45,18 @@ public sealed partial class PlatformUpdateHandler(
                 await managedBots.HandleAsync(managed, cancellationToken);
                 break;
 
-            case { Message: { Text: { } text, From: { IsBot: false } from, Chat.Type: ChatType.Private } }:
-                await HandleCommandAsync(from, text, cancellationToken);
+            case { Message: { From: { IsBot: false } from, Chat.Type: ChatType.Private } message }:
+                await HandleMessageAsync(from, message, cancellationToken);
                 break;
 
             case { CallbackQuery: { Data: { } data, From: { IsBot: false } from } query }:
                 await AnswerAsync(query.Id, cancellationToken);
-                await HandleCallbackAsync(from, data, cancellationToken);
+                if (data.StartsWith(RegisterCallbackPrefix, StringComparison.Ordinal))
+                {
+                    var result = await registration.StartAsync(from, Source(data[RegisterCallbackPrefix.Length..]), null, cancellationToken);
+                    await ReplyAsync(from, result, cancellationToken);
+                }
+
                 break;
 
             default:
@@ -56,21 +66,33 @@ public sealed partial class PlatformUpdateHandler(
         }
     }
 
-    private async Task HandleCommandAsync(TelegramUser from, string text, CancellationToken cancellationToken)
+    private async Task HandleMessageAsync(TelegramUser from, Message message, CancellationToken cancellationToken)
     {
+        if (message.Contact is not null)
+        {
+            await ReplyIfRegisteringAsync(from, await registration.ContactAsync(message, cancellationToken), cancellationToken);
+            return;
+        }
+
+        if (message.Photo is [_, ..] sizes)
+        {
+            var largest = sizes.MaxBy(size => (long)size.Width * size.Height)!;
+            await ReplyIfRegisteringAsync(from, await registration.PhotoAsync(from, largest.FileId, cancellationToken), cancellationToken);
+            return;
+        }
+
+        if (message.Text is not { } text)
+        {
+            await ReplyIfRegisteringAsync(from, await registration.CurrentAsync(from, cancellationToken), cancellationToken);
+            return;
+        }
+
         var (command, payload) = ParseCommand(text);
         var language = BotTexts.LanguageOf(from.LanguageCode);
         switch (command)
         {
             case "/start" when payload.StartsWith("c_", StringComparison.Ordinal):
-                var result = await registration.RegisterAsync(from, source: null, payload[2..], cancellationToken);
-                if (result.Outcome == RegistrationOutcome.InvalidInvite)
-                {
-                    await alerts.SendAsync(from.Id, language, "platform.invite_invalid", null, null, cancellationToken);
-                    return;
-                }
-
-                await SendCookStatusAsync(from, result, cancellationToken);
+                await ReplyAsync(from, await registration.StartAsync(from, null, payload[2..], cancellationToken), cancellationToken);
                 return;
 
             case "/start" when payload.StartsWith("i_", StringComparison.Ordinal):
@@ -85,14 +107,19 @@ public sealed partial class PlatformUpdateHandler(
                 return;
 
             case "/start":
-                var source = payload.StartsWith("src_", StringComparison.Ordinal) ? Source(payload[4..]) : null;
-                var cookId = await OwnCookAsync(from.Id, cancellationToken);
-                if (cookId is long existing)
+                if (await registration.OwnCookOfAsync(from.Id, cancellationToken) is long cookId)
                 {
-                    await SendCookStatusAsync(from, new RegistrationResult(RegistrationOutcome.Existing, existing), cancellationToken);
+                    await SendCookStatusAsync(from, cookId, created: false, cancellationToken);
                     return;
                 }
 
+                if (await registration.CurrentAsync(from, cancellationToken) is { } current)
+                {
+                    await ReplyAsync(from, current, cancellationToken);
+                    return;
+                }
+
+                var source = payload.StartsWith("src_", StringComparison.Ordinal) ? Source(payload[4..]) : null;
                 await alerts.SendAsync(
                     from.Id,
                     language,
@@ -105,78 +132,116 @@ public sealed partial class PlatformUpdateHandler(
                 return;
 
             case "/help":
-                await alerts.SendAsync(from.Id, language, "platform.help", null, null, cancellationToken);
+                await alerts.SendAsync(
+                    from.Id, language, "platform.help", null, null, cancellationToken, ("support", await support.GetAsync(cancellationToken)));
                 return;
 
             default:
-                logger.LogDebug("Platform bot message from {TelegramId} ignored: not a command.", from.Id);
+                await ReplyIfRegisteringAsync(from, await registration.TextAsync(from, text, cancellationToken), cancellationToken);
                 return;
         }
     }
 
-    private async Task HandleCallbackAsync(TelegramUser from, string data, CancellationToken cancellationToken)
+    private async Task ReplyIfRegisteringAsync(TelegramUser from, RegistrationResult? result, CancellationToken cancellationToken)
     {
-        if (data.StartsWith(RegisterCallbackPrefix, StringComparison.Ordinal))
+        if (result is null)
         {
-            var source = Source(data[RegisterCallbackPrefix.Length..]);
-            var result = await registration.RegisterAsync(from, source, cookInviteToken: null, cancellationToken);
-            await SendCookStatusAsync(from, result, cancellationToken);
+            logger.LogDebug("Platform bot message from {TelegramId} ignored: no registration in progress.", from.Id);
+            return;
         }
-        else if (data.StartsWith(ManagedBotHandler.BindCallbackPrefix, StringComparison.Ordinal))
+
+        await ReplyAsync(from, result, cancellationToken);
+    }
+
+    private async Task ReplyAsync(TelegramUser from, RegistrationResult result, CancellationToken cancellationToken)
+    {
+        var language = await LanguageAsync(from, cancellationToken);
+        switch (result.State)
         {
-            await managedBots.BindAsync(from, data, cancellationToken);
+            case RegistrationState.Created or RegistrationState.Existing:
+                await SendCookStatusAsync(from, result.CookId!.Value, result.State == RegistrationState.Created, cancellationToken);
+                return;
+
+            case RegistrationState.AskPhone or RegistrationState.PhoneInvalid:
+                await alerts.SendAsync(
+                    from.Id,
+                    language,
+                    result.State == RegistrationState.AskPhone ? "platform.ask_phone" : "platform.phone_invalid",
+                    async (lang, ct) => new ReplyKeyboardMarkup(KeyboardButton.WithRequestContact(
+                        await texts.GetAsync("platform.phone_button", lang, null, ct)))
+                    {
+                        ResizeKeyboard = true,
+                        OneTimeKeyboard = true,
+                    },
+                    null,
+                    cancellationToken);
+                return;
+
+            case RegistrationState.AskDistrict:
+                // The phone is in: the contact keyboard goes away.
+                await alerts.SendAsync(
+                    from.Id, language, "platform.ask_district", (_, _) => Task.FromResult<ReplyMarkup?>(new ReplyKeyboardRemove()), null, cancellationToken);
+                return;
+
+            default:
+                var key = result.State switch
+                {
+                    RegistrationState.AskName => "platform.ask_name",
+                    RegistrationState.NameInvalid => "platform.name_invalid",
+                    RegistrationState.DistrictInvalid => "platform.district_invalid",
+                    RegistrationState.AskPhoto => "platform.ask_photo",
+                    RegistrationState.PhotoInvalid => "platform.photo_invalid",
+                    _ => "platform.invite_invalid",
+                };
+                await alerts.SendAsync(from.Id, language, key, null, null, cancellationToken);
+                return;
         }
     }
 
     /// <summary>
-    /// After registration (or <c>/start</c> by a cook): "your bot is ready" with an add-to-group button, or the
-    /// "create my bot" button. A new cook is also announced to the owners, with the same button.
+    /// After registration (or <c>/start</c> by a cook): "your bot is ready" with the group link, or the "create my bot"
+    /// link with a fresh pending request. A new cook is also announced to the owners, each with a request of their own.
     /// </summary>
-    private async Task SendCookStatusAsync(TelegramUser from, RegistrationResult result, CancellationToken cancellationToken)
+    private async Task SendCookStatusAsync(TelegramUser from, long cookId, bool created, CancellationToken cancellationToken)
     {
         var cookBots = db.CookBots.IgnoreQueryFilters([TenantFilter.Name]);
         var cook = await db.Cooks
             .IgnoreQueryFilters([TenantFilter.Name])
-            .Where(candidate => candidate.Id == result.CookId)
+            .Where(candidate => candidate.Id == cookId)
             .Select(candidate => new
             {
                 candidate.Id,
                 candidate.DisplayName,
-                candidate.RequestedBotUsername,
                 candidate.Source,
                 candidate.TrialEndsAt,
                 candidate.CreatedAt,
-                BotUsername = cookBots
-                    .Where(bot => bot.CookId == candidate.Id)
-                    .Select(bot => bot.Username)
-                    .FirstOrDefault(),
+                BotUsername = cookBots.Where(bot => bot.CookId == candidate.Id).Select(bot => bot.Username).FirstOrDefault(),
             })
             .SingleAsync(cancellationToken);
         var language = await LanguageAsync(from, cancellationToken);
 
         if (cook.BotUsername is { } botUsername)
         {
+            var groupLink = GroupLinks.Link(botUsername, await groupLinks.ActiveTokenAsync(cook.Id, cancellationToken));
             await alerts.SendAsync(
                 from.Id,
                 language,
                 "platform.bot_ready",
                 async (lang, ct) => new InlineKeyboardMarkup(InlineKeyboardButton.WithUrl(
-                    await texts.GetAsync("platform.add_to_group_button", lang, cook.Id, ct),
-                    ManagedBotHandler.AddToGroupLink(botUsername))),
+                    await texts.GetAsync("platform.add_to_group_button", lang, cook.Id, ct), groupLink)),
                 cook.Id,
                 cancellationToken,
                 ("username", botUsername));
             return;
         }
 
-        var newBotLink = BotUsernames.NewBotLink(
-            await platform.GetUsernameAsync(cancellationToken),
-            cook.RequestedBotUsername ?? BotUsernames.Suggest(cook.DisplayName, cook.Id),
-            cook.DisplayName);
+        var owners = created ? await OwnerTelegramIdsAsync(cancellationToken) : [];
+        var suggested = creationRequests.Issue(cook.Id, cook.DisplayName, [from.Id, .. owners]);
+        var newBotLink = BotUsernames.NewBotLink(await platform.GetUsernameAsync(cancellationToken), suggested, cook.DisplayName);
         MarkupFactory createBotButton = async (lang, ct) => new InlineKeyboardMarkup(InlineKeyboardButton.WithUrl(
             await texts.GetAsync("platform.create_bot_button", lang, null, ct), newBotLink));
 
-        if (result.Outcome != RegistrationOutcome.Created)
+        if (!created)
         {
             await alerts.SendAsync(from.Id, language, "platform.bot_pending", createBotButton, cook.Id, cancellationToken);
             return;
@@ -191,7 +256,7 @@ public sealed partial class PlatformUpdateHandler(
             cook.Id,
             cancellationToken,
             ("name", cook.DisplayName),
-            ("trial_days", trialDays.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            ("trial_days", trialDays.ToString(CultureInfo.InvariantCulture)));
         await alerts.NotifyOwnersAsync(
             "owner.new_cook",
             createBotButton,
@@ -200,12 +265,11 @@ public sealed partial class PlatformUpdateHandler(
             ("source", cook.Source ?? "—"));
     }
 
-    private Task<long?> OwnCookAsync(long telegramUserId, CancellationToken cancellationToken) =>
-        (from user in db.Users.IgnoreQueryFilters([TenantFilter.Name])
-         join cook in db.Cooks.IgnoreQueryFilters([TenantFilter.Name]) on user.Id equals cook.OwnerUserId
-         where user.TelegramUserId == telegramUserId
-         orderby cook.Id
-         select (long?)cook.Id).FirstOrDefaultAsync(cancellationToken);
+    private Task<List<long>> OwnerTelegramIdsAsync(CancellationToken cancellationToken) =>
+        (from admin in db.AdminUsers
+         join user in db.Users.IgnoreQueryFilters([TenantFilter.Name]) on admin.UserId equals user.Id
+         where admin.Role == AdminRole.Owner && user.TelegramUserId != null && user.DeletedAt == null
+         select user.TelegramUserId!.Value).ToListAsync(cancellationToken);
 
     /// <summary>The user's saved language, or Telegram's for someone not in <c>users</c> yet.</summary>
     private async Task<Language> LanguageAsync(TelegramUser from, CancellationToken cancellationToken) =>
@@ -215,6 +279,7 @@ public sealed partial class PlatformUpdateHandler(
             .SingleOrDefaultAsync(cancellationToken)
         ?? BotTexts.LanguageOf(from.LanguageCode);
 
+    /// <summary>Stops the button's spinner. Not part of the update's outcome, so it is sent directly, best effort.</summary>
     private async Task AnswerAsync(string callbackQueryId, CancellationToken cancellationToken)
     {
         try
@@ -224,7 +289,7 @@ public sealed partial class PlatformUpdateHandler(
         }
         catch (BotCallFailedException)
         {
-            // Only stops the button's spinner; already in bot_errors.
+            // Already in bot_errors.
         }
     }
 

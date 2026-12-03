@@ -66,7 +66,7 @@ public sealed class WebhookTests(ApiPostgresFixture fixture)
 
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
         Assert.Equal(HttpStatusCode.OK, second.StatusCode);
-        Assert.Single(Replies(cook.BotId, user));
+        Assert.Single(await RepliesAsync(cook.BotId, user));
         Assert.Equal(1, await ReceivedAsync(cook.BotId, update["update_id"]!.GetValue<long>()));
     }
 
@@ -82,8 +82,8 @@ public sealed class WebhookTests(ApiPostgresFixture fixture)
         using var a = await PostAsync(client, first.BotId, first.WebhookSecret, Text(user, "/help", updateId), Ct);
         using var b = await PostAsync(client, second.BotId, second.WebhookSecret, Text(user, "/help", updateId), Ct);
 
-        Assert.Single(Replies(first.BotId, user));
-        Assert.Single(Replies(second.BotId, user));
+        Assert.Single(await RepliesAsync(first.BotId, user));
+        Assert.Single(await RepliesAsync(second.BotId, user));
     }
 
     [Fact]
@@ -112,8 +112,43 @@ public sealed class WebhookTests(ApiPostgresFixture fixture)
         Assert.True(await db.CookBots.IgnoreQueryFilters().AnyAsync(bot => bot.BotId == botId && bot.CookId == cook.CookId, Ct));
     }
 
-    private IEnumerable<TelegramCall> Replies(long botId, System.Text.Json.Nodes.JsonObject user) =>
-        Api.CallsTo(botId, "sendMessage").Where(call => call.Field("chat_id") == user["id"]!.ToString());
+    [Fact]
+    public async Task UpdateClaim_IsNotCommittedBeforeTheHandler_SoAFailureMidHandlerIsRedelivered()
+    {
+        // C2: the claim and the handler's changes commit together. If the claim committed first, a process that
+        // died mid-handler would leave it behind and Telegram's redelivery would be dropped as "already received".
+        var cook = await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId()));
+        var platformId = PlatformBotId(fixture.Services);
+        var botId = ManagedBotTests.NextBotId();
+        var botText = botId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var held = Api.Hold(platformId, "getManagedBotToken", call => call.Field("user_id") == botText);
+        var update = ManagedBot(cook.OwnerTelegramId, botId, "mid_handler_bot");
+        var updateId = update["update_id"]!.GetValue<long>();
+        using var client = fixture.CreateClient();
+
+        var delivery = PostAsync(client, platformId, PlatformSecret(fixture.Services), update, Ct);
+        await Api.WaitForAsync(call => call.Method == "getManagedBotToken" && call.Field("user_id") == botText);
+
+        Assert.Equal(0, await ReceivedAsync(platformId, updateId));
+
+        // The handler fails mid-way (here: Telegram answers 502); nothing of the update is kept.
+        held.SetResult(FakeTelegramResponse.Error(502, "Bad Gateway"));
+        using (var failed = await delivery)
+        {
+            Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
+        }
+
+        Assert.Equal(0, await ReceivedAsync(platformId, updateId));
+        Assert.Null(await ManagedBotTests.FindBotAsync(fixture.Services, botId));
+
+        using var redelivered = await PostAsync(client, platformId, PlatformSecret(fixture.Services), update, Ct);
+        Assert.Equal(HttpStatusCode.OK, redelivered.StatusCode);
+        Assert.Equal(cook.CookId, (await ManagedBotTests.WaitForBotAsync(fixture.Services, botId, _ => true)).CookId);
+        Assert.Equal(1, await ReceivedAsync(platformId, updateId));
+    }
+
+    private Task<IReadOnlyList<TelegramCall>> RepliesAsync(long botId, System.Text.Json.Nodes.JsonObject user) =>
+        Outbox.MessagesAsync(fixture.Factory, botId, user["id"]!.GetValue<long>());
 
     private async Task<int> ReceivedAsync(long botId, long updateId)
     {

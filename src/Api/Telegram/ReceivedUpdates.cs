@@ -4,8 +4,8 @@ using Oshpazim.Infrastructure.Persistence;
 namespace Oshpazim.Api.Telegram;
 
 /// <summary>
-/// Each (bot id, update id) runs once (SPEC "Texnik qoidalar"). An update is claimed before its handler runs; a
-/// handler that throws releases the claim, so Telegram's redelivery runs it again instead of being skipped.
+/// Each (bot id, update id) runs once (SPEC "Texnik qoidalar"). The claim is made in the webhook's transaction, so it
+/// commits only with the handler's changes; a failed handler rolls it back and Telegram's redelivery runs again.
 /// </summary>
 public sealed class ReceivedUpdates(OshpazimDbContext db)
 {
@@ -24,11 +24,6 @@ public sealed class ReceivedUpdates(OshpazimDbContext db)
             cancellationToken);
         return inserted == 1;
     }
-
-    public Task ReleaseAsync(long botId, long updateId) =>
-        db.ReceivedUpdates
-            .Where(update => update.BotId == botId && update.UpdateId == updateId)
-            .ExecuteDeleteAsync(CancellationToken.None);
 
     public Task<int> DeleteOlderThanAsync(DateTimeOffset cutoff, CancellationToken cancellationToken) =>
         db.ReceivedUpdates.Where(update => update.CreatedAt < cutoff).ExecuteDeleteAsync(cancellationToken);

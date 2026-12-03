@@ -1,0 +1,36 @@
+namespace Oshpazim.Domain.Platform;
+
+/// <summary>
+/// A Bot API call a webhook handler or a job decided to make (table <c>outbox_messages</c>). It is written in the same
+/// transaction as the change it belongs to and sent afterwards by the outbox sender, which retries failures. Sent at
+/// least once: a crash between the call and marking it sent repeats it.
+/// </summary>
+public sealed class OutboxMessage
+{
+    public long Id { get; set; }
+
+    /// <summary>Telegram bot id the call is made as (platform bot or cook bot).</summary>
+    public long BotId { get; set; }
+
+    public long ChatId { get; set; }
+
+    /// <summary>Bot API method: <c>sendMessage</c> or <c>leaveChat</c>.</summary>
+    public required string Method { get; set; }
+
+    /// <summary>The call's parameters (jsonb). A message text is personal data: never logged.</summary>
+    public string? Payload { get; set; }
+
+    public int Attempts { get; set; }
+
+    public DateTimeOffset NextAttemptAt { get; set; }
+
+    public DateTimeOffset? SentAt { get; set; }
+
+    /// <summary>Set when Telegram refused the call for good (4xx other than 429) or the attempts ran out.</summary>
+    public DateTimeOffset? FailedAt { get; set; }
+
+    /// <summary>Telegram's error code and description of the last failure; never a token.</summary>
+    public string? LastError { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+}

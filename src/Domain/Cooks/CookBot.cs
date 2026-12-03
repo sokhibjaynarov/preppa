@@ -21,8 +21,8 @@ public sealed class CookBot : ICookOwned
     public CookBotStatus Status { get; set; } = CookBotStatus.Active;
 
     /// <summary>
-    /// When the profile, commands, menu button and webhook were last applied to the bot. Null: the provisioning
-    /// worker applies them (a new bot, a new token, or a changed cook profile).
+    /// When every set-up step (<see cref="CookBotSetupStep"/>) was last done. Null while any step is open: a new bot, a
+    /// new token, or a changed profile.
     /// </summary>
     public DateTimeOffset? ProfileSyncedAt { get; set; }
 
@@ -33,4 +33,7 @@ public sealed class CookBot : ICookOwned
     public bool? HasMainWebApp { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>PostgreSQL <c>xmin</c>: a save over a row someone else changed meanwhile fails instead of overwriting.</summary>
+    public uint Version { get; set; }
 }

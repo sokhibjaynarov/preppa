@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using Oshpazim.Api.Telegram.Outbox;
 using Oshpazim.Api.Telegram.Platform;
 using Oshpazim.Domain.Users;
 using Oshpazim.Infrastructure.Persistence;
@@ -21,8 +22,9 @@ public sealed class CookBotUpdateHandler(
     PhoneContactHandler contacts,
     GroupMembershipHandler groups,
     BotTexts texts,
-    BotMessenger messenger,
+    BotOutbox outbox,
     MiniAppLinks links,
+    SupportContact support,
     ILogger<CookBotUpdateHandler> logger)
 {
     public async Task HandleAsync(WebhookBot bot, Update update, CancellationToken cancellationToken)
@@ -39,6 +41,11 @@ public sealed class CookBotUpdateHandler(
 
             case { MyChatMember: { } membership }:
                 await groups.HandleAsync(bot, membership, cancellationToken);
+                break;
+
+            case { Message: { Text: { } text, Chat.Type: ChatType.Group or ChatType.Supergroup } message }
+                when PlatformUpdateHandler.ParseCommand(text) is ("/start", var payload) && payload.StartsWith(GroupLinks.PayloadPrefix, StringComparison.Ordinal):
+                await groups.LinkAsync(bot, message, payload, cancellationToken);
                 break;
 
             case { Message: { Text: { } text, From: { IsBot: false } from, Chat.Type: ChatType.Private } }:
@@ -74,7 +81,7 @@ public sealed class CookBotUpdateHandler(
                 break;
 
             case "/help":
-                await ReplyAsync(bot, from, "bot.help", button: null, url: null, cancellationToken);
+                await ReplyAsync(bot, from, "bot.help", button: null, url: null, cancellationToken, ("support", await support.GetAsync(cancellationToken)));
                 break;
 
             default:
@@ -85,7 +92,13 @@ public sealed class CookBotUpdateHandler(
 
     /// <summary>A text with an optional Mini App button (<c>web_app</c> buttons work in private chats).</summary>
     private async Task ReplyAsync(
-        WebhookBot bot, TelegramUser from, string textKey, string? button, string? url, CancellationToken cancellationToken)
+        WebhookBot bot,
+        TelegramUser from,
+        string textKey,
+        string? button,
+        string? url,
+        CancellationToken cancellationToken,
+        params (string Name, string Value)[] values)
     {
         var cookName = await db.Cooks
             .IgnoreQueryFilters([TenantFilter.Name])
@@ -99,7 +112,7 @@ public sealed class CookBotUpdateHandler(
             .SingleOrDefaultAsync(cancellationToken)
             ?? BotTexts.LanguageOf(from.LanguageCode);
 
-        var text = await texts.GetAsync(textKey, language, bot.CookId, cancellationToken, ("name", cookName));
+        var text = await texts.GetAsync(textKey, language, bot.CookId, cancellationToken, [("name", cookName), .. values]);
         InlineKeyboardMarkup? markup = null;
         if (button is not null && url is not null && links.IsConfigured)
         {
@@ -108,6 +121,6 @@ public sealed class CookBotUpdateHandler(
                 new WebAppInfo(url)));
         }
 
-        await messenger.TrySendAsync(bot.Target, from.Id, text, markup, cancellationToken);
+        outbox.Send(bot.BotId, from.Id, text, markup);
     }
 }

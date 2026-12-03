@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Oshpazim.Api.Telegram.Outbox;
 using Oshpazim.Api.Telegram.Platform;
 using Oshpazim.Domain.Analytics;
 using Oshpazim.Domain.Cooks;
@@ -14,13 +15,16 @@ using Telegram.Bot.Types.Enums;
 namespace Oshpazim.Api.Telegram.CookBots;
 
 /// <summary>
-/// Linking groups (SPEC "Guruhga ulash"): <c>my_chat_member</c> links a group to the cook's bot when the cook (or an
-/// admin) adds it, and records <c>bot_removed_at</c> and alerts the cook and the owners when it is removed.
-/// Someone else adding the bot gets it to leave: the cook decides where their menu goes. Platform code: no tenant.
+/// Linking groups (SPEC "Guruhga ulash"): the <c>/start@bot g_&lt;token&gt;</c> that the cook's <c>startgroup</c> link
+/// sends links the group to the token's cook (<see cref="LinkAsync"/>); <c>my_chat_member</c> keeps the bot's status
+/// and, when it is removed, records <c>bot_removed_at</c> and alerts the cook and the owners. Platform code: no
+/// tenant; runs in the webhook's transaction.
 /// </summary>
 public sealed class GroupMembershipHandler(
     OshpazimDbContext db,
     BotGateway gateway,
+    BotOutbox outbox,
+    GroupLinks groupLinks,
     PlatformAlerts alerts,
     TimeProvider time,
     ILogger<GroupMembershipHandler> logger)
@@ -54,41 +58,19 @@ public sealed class GroupMembershipHandler(
 
         if (update.NewChatMember.IsInChat)
         {
+            // Linking takes the cook's token (the /start@bot g_<token> that follows); a join alone only updates a
+            // group that is already linked.
             if (group is { BotRemovedAt: null })
             {
                 group.BotStatus = status;
                 group.Title = title;
                 await db.SaveChangesAsync(cancellationToken);
-                return;
             }
-
-            if (!await MayLinkAsync(bot.CookId, update.From.Id, cancellationToken))
+            else
             {
-                logger.LogWarning(
-                    "Bot {BotId} added to chat {ChatId} by {TelegramId}, who is not its cook: leaving.",
-                    bot.BotId,
-                    update.Chat.Id,
-                    update.From.Id);
-                await LeaveAsync(bot, update.Chat.Id, cancellationToken);
-                return;
+                logger.LogInformation("Bot {BotId} joined chat {ChatId}: waiting for the group link token.", bot.BotId, update.Chat.Id);
             }
 
-            if (group is null)
-            {
-                group = new TgGroup { CookId = bot.CookId, CookBotId = cookBotId, ChatId = update.Chat.Id, Title = title };
-                db.TgGroups.Add(group);
-            }
-
-            group.Title = title;
-            group.BotStatus = status;
-            group.BotRemovedAt = null;
-            group.LinkedAt = now;
-            group.MemberCount = await MemberCountAsync(bot, update.Chat.Id, cancellationToken) ?? group.MemberCount;
-            AddEvent(bot.CookId, EventType.GroupLinked, update.Chat.Id, now);
-            await db.SaveChangesAsync(cancellationToken);
-
-            logger.LogInformation("Bot {BotId} linked to chat {ChatId}.", bot.BotId, update.Chat.Id);
-            await alerts.NotifyCookAsync(bot.CookId, "cook.group_linked", null, cancellationToken, ("group", title));
             return;
         }
 
@@ -132,25 +114,63 @@ public sealed class GroupMembershipHandler(
         }
     }
 
-    /// <summary>The cook's owner or a platform admin may link a group.</summary>
-    private async Task<bool> MayLinkAsync(long cookId, long telegramUserId, CancellationToken cancellationToken)
+    /// <summary>
+    /// <c>/start@bot g_&lt;token&gt;</c> in a group (what <c>startgroup</c> sends): the group is linked to the token's cook,
+    /// whoever added the bot. An unknown or revoked token, or another cook's, links nothing and the bot leaves.
+    /// </summary>
+    public async Task LinkAsync(WebhookBot bot, Message message, string payload, CancellationToken cancellationToken)
     {
-        var users = db.Users.IgnoreQueryFilters([TenantFilter.Name]).Where(user => user.TelegramUserId == telegramUserId);
-        return await db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
-                .AnyAsync(cook => cook.Id == cookId && users.Any(user => user.Id == cook.OwnerUserId), cancellationToken)
-            || await db.AdminUsers.AnyAsync(admin => users.Any(user => user.Id == admin.UserId), cancellationToken);
-    }
+        var chat = message.Chat;
+        if (await groupLinks.CookOfAsync(payload, cancellationToken) != bot.CookId)
+        {
+            logger.LogWarning("Bot {BotId}: chat {ChatId} sent an unknown, revoked or foreign group link token: leaving.", bot.BotId, chat.Id);
+            outbox.Leave(bot.BotId, chat.Id);
+            return;
+        }
 
-    private async Task LeaveAsync(WebhookBot bot, long chatId, CancellationToken cancellationToken)
-    {
-        try
+        var cookBotId = await db.CookBots
+            .IgnoreQueryFilters([TenantFilter.Name])
+            .Where(row => row.BotId == bot.BotId)
+            .Select(row => row.Id)
+            .SingleAsync(cancellationToken);
+        var group = await db.TgGroups
+            .IgnoreQueryFilters([TenantFilter.Name])
+            .SingleOrDefaultAsync(row => row.CookBotId == cookBotId && row.ChatId == chat.Id, cancellationToken);
+        var title = chat.Title ?? "";
+        if (group is { BotRemovedAt: null })
         {
-            await gateway.CallAsync(bot.Target, chatId, "leaveChat", (client, ct) => client.LeaveChat(chatId, ct), cancellationToken);
+            group.Title = title;
+            await db.SaveChangesAsync(cancellationToken);
+            return;
         }
-        catch (BotCallFailedException)
+
+        var now = time.GetUtcNow();
+        if (group is null)
         {
-            // Already in bot_errors; the group stays unlinked either way.
+            group = new TgGroup
+            {
+                CookId = bot.CookId,
+                CookBotId = cookBotId,
+                ChatId = chat.Id,
+                Title = title,
+                BotStatus = GroupBotStatus.Member,
+            };
+            db.TgGroups.Add(group);
         }
+        else if (group.BotStatus is GroupBotStatus.Left or GroupBotStatus.Kicked)
+        {
+            group.BotStatus = GroupBotStatus.Member;
+        }
+
+        group.Title = title;
+        group.BotRemovedAt = null;
+        group.LinkedAt = now;
+        group.MemberCount = await MemberCountAsync(bot, chat.Id, cancellationToken) ?? group.MemberCount;
+        AddEvent(bot.CookId, EventType.GroupLinked, chat.Id, now);
+        await db.SaveChangesAsync(cancellationToken);
+
+        logger.LogInformation("Bot {BotId} linked to chat {ChatId}.", bot.BotId, chat.Id);
+        await alerts.NotifyCookAsync(bot.CookId, "cook.group_linked", null, cancellationToken, ("group", title));
     }
 
     private async Task<int?> MemberCountAsync(WebhookBot bot, long chatId, CancellationToken cancellationToken)

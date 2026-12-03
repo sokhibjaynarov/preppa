@@ -6,10 +6,10 @@ using Oshpazim.Infrastructure.Persistence.Tenancy;
 namespace Oshpazim.Api.Telegram.Provisioning;
 
 /// <summary>
-/// Sets up every active bot with <c>profile_synced_at IS NULL</c>: at once when <see cref="ProvisioningSignal"/>
-/// fires (a new bot, a new token), otherwise every <see cref="PollInterval"/>. A bot that fails waits longer before
-/// each retry (up to <see cref="MaxBackoff"/>), so a broken bot does not flood <c>bot_errors</c>; a signal ends the
-/// waits.
+/// The set-up job: every <see cref="PollInterval"/>, and at once when <see cref="ProvisioningSignal"/> fires (a new
+/// bot, a new token, a changed profile), it runs <see cref="BotProvisioner"/> for every active bot that is not synced.
+/// Each step keeps its own retry time (<c>cook_bot_setup_steps.next_attempt_at</c>), so a failing step is retried
+/// with a growing delay without holding up anything else.
 /// </summary>
 public sealed class BotProvisioningWorker(
     IServiceScopeFactory scopes,
@@ -17,11 +17,7 @@ public sealed class BotProvisioningWorker(
     TimeProvider time,
     ILogger<BotProvisioningWorker> logger) : BackgroundService
 {
-    public static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(15);
-
-    public static readonly TimeSpan MaxBackoff = TimeSpan.FromMinutes(10);
-
-    private readonly Dictionary<long, (DateTimeOffset NextAttempt, TimeSpan Backoff)> _failures = [];
+    public static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -33,16 +29,12 @@ public sealed class BotProvisioningWorker(
             }
             catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
             {
-                logger.LogError(exception, "Bot provisioning round failed.");
+                logger.LogError("Bot provisioning round failed: {ExceptionType}.", exception.GetType().Name);
             }
 
             try
             {
-                // A signal means a new bot or a new token: whatever failed before may work now.
-                if (await signal.WaitAsync(PollInterval, time, stoppingToken))
-                {
-                    _failures.Clear();
-                }
+                await signal.WaitAsync(PollInterval, time, stoppingToken);
             }
             catch (OperationCanceledException)
             {
@@ -64,43 +56,27 @@ public sealed class BotProvisioningWorker(
                 .ToListAsync(cancellationToken);
         }
 
-        var now = time.GetUtcNow();
         foreach (var botId in pending)
         {
-            if (_failures.TryGetValue(botId, out var failure) && failure.NextAttempt > now)
-            {
-                continue;
-            }
-
-            if (await ProvisionAsync(botId, cancellationToken))
-            {
-                _failures.Remove(botId);
-                continue;
-            }
-
-            var backoff = failure.Backoff == TimeSpan.Zero
-                ? PollInterval
-                : TimeSpan.FromTicks(Math.Min(failure.Backoff.Ticks * 2, MaxBackoff.Ticks));
-            _failures[botId] = (time.GetUtcNow() + backoff, backoff);
+            await ProvisionAsync(botId, cancellationToken);
         }
     }
 
     /// <summary>
     /// One scope per bot, so one bot's failed save never leaks into the next bot's context; and one bot's unexpected
-    /// failure (say, a token that no longer decrypts) never stops the others.
+    /// failure (a token that no longer decrypts, a concurrent change) never stops the others.
     /// </summary>
-    private async Task<bool> ProvisionAsync(long botId, CancellationToken cancellationToken)
+    private async Task ProvisionAsync(long botId, CancellationToken cancellationToken)
     {
         try
         {
             await using var scope = scopes.CreateAsyncScope();
-            return await scope.ServiceProvider.GetRequiredService<BotProvisioner>().ProvisionAsync(botId, cancellationToken);
+            await scope.ServiceProvider.GetRequiredService<BotProvisioner>().ProvisionAsync(botId, cancellationToken);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
             // The type only: an exception message is not guaranteed to be free of secrets.
             logger.LogError("Bot {BotId} set-up failed: {ExceptionType}.", botId, exception.GetType().Name);
-            return false;
         }
     }
 }

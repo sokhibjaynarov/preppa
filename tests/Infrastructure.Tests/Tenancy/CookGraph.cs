@@ -117,7 +117,16 @@ public sealed class CookGraph
         var template = new MessageTemplate { Key = "welcome", Lang = Language.Uz, Text = "Xush kelibsiz", CookId = cook.Id };
         var botError = new BotError { CookId = cook.Id, BotId = bot.BotId, Method = "sendMessage", ErrorCode = 403 };
         var analyticsEvent = new AnalyticsEvent { CookId = cook.Id, UserId = owner.Id, Type = EventType.CookRegistered };
-        db.AddRange(group, profile, template, botError, analyticsEvent);
+        var creationRequest = new BotCreationRequest
+        {
+            CookId = cook.Id,
+            CreatorTelegramId = owner.TelegramUserId!.Value,
+            SuggestedUsername = "test_abc123_bot",
+            ExpiresAt = DateTimeOffset.UtcNow.AddHours(1),
+        };
+        var groupLinkToken = new GroupLinkToken { CookId = cook.Id, Token = NewToken() };
+        var setupStep = new CookBotSetupStep { CookId = cook.Id, CookBotId = bot.Id, Kind = BotSetupStepKind.Webhook };
+        db.AddRange(group, profile, template, botError, analyticsEvent, creationRequest, groupLinkToken, setupStep);
         var audit = new AuditLogEntry
         {
             ActorType = AuditActorType.Owner,
@@ -259,6 +268,9 @@ public sealed class CookGraph
                 new(typeof(CookBot), bot.Id),
                 new(typeof(Office), office.Id),
                 new(typeof(TgGroup), group.Id),
+                new(typeof(BotCreationRequest), creationRequest.Id),
+                new(typeof(GroupLinkToken), groupLinkToken.Id),
+                new(typeof(CookBotSetupStep), setupStep.Id),
                 new(typeof(CookCustomer), profile.Id),
                 new(typeof(MessageTemplate), template.Id),
                 new(typeof(BotError), botError.Id),

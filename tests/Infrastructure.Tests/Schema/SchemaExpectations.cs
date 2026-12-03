@@ -13,7 +13,8 @@ public static class SchemaExpectations
     [
         "users", "admin_users", "phone_verification_requests", "plans", "settings", "invites", "broadcasts",
         "cooks", "cook_bots", "tg_groups", "offices", "cook_customers",
-        "message_templates", "bot_errors", "telegram_updates", "events", "audit_log",
+        "cook_registrations", "bot_creation_requests", "group_link_tokens", "cook_bot_setup_steps",
+        "message_templates", "bot_errors", "telegram_updates", "outbox_messages", "events", "audit_log",
         "dishes", "daily_menus", "daily_menu_items", "menu_posts", "orders", "order_items",
         "bonus_rules", "bonus_applications", "payments", "ledger_entries", "invoices", "courier_links",
     ];
@@ -50,6 +51,9 @@ public static class SchemaExpectations
         new("invites", "token", null, false),
         new("cook_bots", "bot_id", null, false),
         new("cook_bots", "cook_id", null, false),
+        new("cook_registrations", "user_id", null, false),
+        new("group_link_tokens", "token", null, false),
+        new("cook_bot_setup_steps", "cook_bot_id, kind", null, false),
         new("cook_customers", "cook_id, user_id", null, false),
         new("tg_groups", "cook_bot_id, chat_id", null, false),
         new("message_templates", "key, lang, cook_id", null, true),
@@ -91,5 +95,8 @@ public static class SchemaExpectations
     [
         // Profile merge: the active phone customers with a given (E.164) phone.
         new("users", "phone", "telegram_user_id IS NULL AND deleted_at IS NULL"),
+
+        // Outbox sender: what is still to be sent, by due time.
+        new("outbox_messages", "next_attempt_at", "sent_at IS NULL AND failed_at IS NULL"),
     ];
 }

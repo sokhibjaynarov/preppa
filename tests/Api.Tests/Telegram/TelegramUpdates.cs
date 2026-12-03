@@ -68,6 +68,64 @@ internal static class TelegramUpdates
         },
     };
 
+    /// <summary>A contact shared in the private chat (the "send my phone" button sends the user's own).</summary>
+    public static JsonObject Contact(JsonObject from, long? contactUserId, string phone, bool forwarded = false)
+    {
+        var fromId = from["id"]!.GetValue<long>();
+        var contact = new JsonObject { ["phone_number"] = phone, ["first_name"] = "Test" };
+        if (contactUserId is long id)
+        {
+            contact["user_id"] = id;
+        }
+
+        var message = PrivateMessage(from);
+        message["contact"] = contact;
+        if (forwarded)
+        {
+            message["forward_origin"] = new JsonObject
+            {
+                ["type"] = "user",
+                ["date"] = DateTimeOffset.UtcNow.AddYears(-1).ToUnixTimeSeconds(),
+                ["sender_user"] = User(fromId),
+            };
+        }
+
+        return new JsonObject { ["update_id"] = NextUpdateId(), ["message"] = message };
+    }
+
+    /// <summary>A photo sent in the private chat; Telegram lists the sizes smallest first.</summary>
+    public static JsonObject Photo(JsonObject from, string largestFileId = "photo-large")
+    {
+        var message = PrivateMessage(from);
+        message["photo"] = new JsonArray(
+            new JsonObject { ["file_id"] = "photo-small", ["file_unique_id"] = "ps", ["width"] = 90, ["height"] = 90 },
+            new JsonObject { ["file_id"] = largestFileId, ["file_unique_id"] = "pl", ["width"] = 800, ["height"] = 800 });
+        return new JsonObject { ["update_id"] = NextUpdateId(), ["message"] = message };
+    }
+
+    /// <summary>A text message in a group, e.g. the <c>/start@bot g_&lt;token&gt;</c> that <c>startgroup</c> sends.</summary>
+    public static JsonObject GroupText(long chatId, long fromId, string text, string title = "IT ofis", string chatType = "supergroup") => new()
+    {
+        ["update_id"] = NextUpdateId(),
+        ["message"] = new JsonObject
+        {
+            ["message_id"] = 3,
+            ["date"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+            ["from"] = User(fromId),
+            ["chat"] = new JsonObject { ["id"] = chatId, ["type"] = chatType, ["title"] = title },
+            ["text"] = text,
+            ["entities"] = new JsonArray(new JsonObject { ["type"] = "bot_command", ["offset"] = 0, ["length"] = text.Split(' ')[0].Length }),
+        },
+    };
+
+    private static JsonObject PrivateMessage(JsonObject from) => new()
+    {
+        ["message_id"] = 4,
+        ["date"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+        ["from"] = from.DeepClone(),
+        ["chat"] = new JsonObject { ["id"] = from["id"]!.GetValue<long>(), ["type"] = "private", ["first_name"] = from["first_name"]!.GetValue<string>() },
+    };
+
     public static JsonObject Callback(JsonObject from, string data, long? updateId = null) => new()
     {
         ["update_id"] = updateId ?? NextUpdateId(),

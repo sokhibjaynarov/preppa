@@ -54,6 +54,8 @@ app.MapMiniAppAuthEndpoints();
 app.MapAdminAuthEndpoints();
 app.MapCookReadEndpoints();
 app.MapCookGroupEndpoints();
+app.MapCookGroupLinkEndpoints();
+app.MapCookBotProfileEndpoints();
 app.MapPhoneEndpoints();
 app.MapBotWebhookEndpoints();
 app.MapInvoiceEndpoints();
