@@ -33,7 +33,7 @@ Owner / support ──> Admin panel (React 19 + Astryx)
 Telegram Bot API <──> /tg/{botId} webhook'lari (platforma boti + har bir oshpaz boti)
 
 VPS (O'zbekiston), Docker Compose:
-  Caddy (HTTPS, reverse proxy)
+  Caddy (HTTPS, reverse proxy; har bir frontend domeni /api'ni backend'ga proxy qiladi)
     └─> .NET 10 ilova (ASP.NET Core): REST API, bot webhook'lari va xabar navbati, Hangfire job'lari
           ├─> PostgreSQL (ma'lumotlar, Hangfire, statistika view'lari)
           ├─> Cloudflare R2 (taom rasmlari; Mini App ularni R2 domenidan o'qiydi)
@@ -42,7 +42,7 @@ VPS (O'zbekiston), Docker Compose:
 Landing (Astro) ──> Cloudflare Pages
 ```
 
-Guruh posti, Mini App va admin panel bitta .NET ilovaga murojaat qiladi. Shu ilova platforma botini ham, har bir oshpazning botini ham boshqaradi; owner-bot hisobotlari platforma boti orqali keladi. Taom rasmlari Cloudflare R2'da: API ularni yuklaydi, Mini App esa to'g'ridan-to'g'ri R2 domenidan o'qiydi.
+Guruh posti, Mini App va admin panel bitta .NET ilovaga murojaat qiladi. CORS ishlatilmaydi: Mini App va admin panel o'z domenidan `/api`ni chaqiradi, Caddy shu domenning `/api` yo'lini backend'ga proxy qiladi (bir xil origin). Caddy sozlamasi deploy qadamida qilinadi. Shu ilova platforma botini ham, har bir oshpazning botini ham boshqaradi; owner-bot hisobotlari platforma boti orqali keladi. Taom rasmlari Cloudflare R2'da: API ularni yuklaydi, Mini App esa to'g'ridan-to'g'ri R2 domenidan o'qiydi.
 
 ## Texnologiyalar
 
@@ -55,7 +55,7 @@ Backend bitta .NET ilova: API, bot webhook'i va background job'lar bitta jarayon
 | Ma'lumotlar bazasi | PostgreSQL 16+ | JSONB (event'lar), materialized view, ishonchli |
 | Telegram bot | Telegram.Bot (NuGet), webhook rejimi, har bir bot uchun alohida klient | .NET uchun eng ko'p ishlatiladigan kutubxona |
 | Background job'lar | Hangfire + Hangfire.PostgreSql | Takrorlanuvchi job'lar, retry, o'z dashboard'i; Redis kerak emas |
-| Mini App (mijoz + oshpaz) | React, TypeScript, Vite, @telegram-apps/sdk-react; UI kutubxonasiz, Telegram mavzusi CSS o'zgaruvchilari bilan o'z komponentlari | Kichik bundle, Telegram mavzusidagi ranglar |
+| Mini App (mijoz + oshpaz) | React, TypeScript, Vite, @tma.js/sdk-react 3.0.23 (oldingi `@telegram-apps/*` paketlari eskirgan); UI kutubxonasiz, Telegram mavzusi CSS o'zgaruvchilari bilan o'z komponentlari | Kichik bundle, Telegram mavzusidagi ranglar |
 | Frontend ma'lumotlari | TanStack Query | Kesh, qayta so'rov, optimistik yangilash |
 | Super-admin panel | React 19 + Vite, Astryx (Meta; beta, versiya aniq qotiriladi), Recharts; jadval yetmasa TanStack Table | Tayyor komponentlar va mavzu; CLI komponentlar ro'yxatini CLAUDE.md'ga yozadi, AI bilan qurish oson |
 | Kirish | Mini App: Telegram initData HMAC tekshiruvi → JWT. Panel: Telegram Login Widget + ruxsat ro'yxati → JWT | Parolsiz |
@@ -112,7 +112,7 @@ Mijoz Mini App'ni guruhdagi post tugmasidan ochadi va uch qadamda buyurtma berad
    - Ofis bonus progressi: "IT ofis, 3-qavat: 7/10 — yana 3 ta buyurtma bo'lsa, yetkazish tekin"
    - Deadline o'tgan bo'lsa: "Qabul yopildi", menyuni faqat ko'rish mumkin
 2. **Birinchi kirish** (bir marta)
-   - Ism Telegram'dan oldindan to'ldiriladi, telefon `requestContact` orqali bir bosishda olinadi
+   - Ism Telegram'dan oldindan to'ldiriladi, telefon `requestContact` orqali bir bosishda olinadi. Telefon oshpaz botiga kelgan contact xabari bilan tasdiqlanadi ("Mijoz profillari"ga qarang); mijozning shu oshpazdagi profili telefon tasdiqlangandan keyin yaratiladi
    - Ofisni shu oshpazning ofislari ro'yxatidan tanlaydi; ofisi yo'q bo'lsa, "Mening ofisim yo'q" tugmasi oshpazga so'rov yuboradi
    - `requestWriteAccess`: oshpaz boti mijozga shaxsiy xabar yubora olishi uchun
 3. **Savat va tasdiqlash**: taomlar, izoh ("piyozsiz"), ofis, jami summa, qo'llangan bonus, to'lov usuli (naqd, karta o'tkazmasi yoki oshpaz ruxsat bergan bo'lsa nasiya)
@@ -198,6 +198,7 @@ A variantda oshpaz bilan oldindan kelishiladi: platformadan ketsa, bot unga tops
 
 - Bitta React ilova hamma botlar uchun ishlaydi, URL'da bot ID bo'ladi: `https://app.<domen>/?b=<botId>`.
 - Server `initData`ni shu botning tokeni bilan tekshiradi. Boshqa botning tokeni bilan imzolangan `initData` rad etiladi.
+- `requestContact` natijasi Mini App'da tasdiq hisoblanmaydi: uning imzosi Telegram hujjatida yozilmagan. Mini App faqat "kontakt kutilmoqda" holatini boshlaydi (10 daqiqa), telefon esa `/tg/{botId}` webhook'iga kelgan contact xabari bilan tasdiqlanadi.
 - Sarlavhada oshpazning rasmi va nomi turadi.
 - Ochiq savol: Main Mini App'ni API orqali yoqib bo'ladimi, tekshirish kerak. Bo'lmasa, ikki yo'l bor: onboarding paytida oshpaz bilan BotFather'da yoqish yoki guruhdagi tugma `t.me/<oshpaz_bot>?start=m_<menuId>`ni ochib, bot shaxsiy chatda Mini App tugmasi bilan javob berishi (2 bosish).
 
@@ -380,7 +381,7 @@ Hech qayerda parol yo'q: kirish Telegram orqali tasdiqlanadi, server esa rollar 
 **Kirish**
 
 - Mini App: frontend `initData`ni API'ga yuboradi. Server uni Mini App havolasidagi bot ID bo'yicha o'sha botning tokeni bilan HMAC-SHA256 orqali tekshiradi, `auth_date` 24 soatdan eski bo'lsa rad etadi, keyin rollari yozilgan 12 soatlik JWT beradi.
-- Admin panel: Telegram Login Widget. Server hash'ni tekshiradi va Telegram ID `admin_users`da bo'lsa, 8 soatlik JWT beradi.
+- Admin panel: Telegram Login Widget. Server hash'ni tekshiradi, `auth_date` 10 daqiqadan eski bo'lsa rad etadi va Telegram ID `admin_users`da bo'lsa, 8 soatlik JWT beradi.
 - Kuryer havolasi: tasodifiy 32 belgili token, faqat bitta menyu uchun, 24 soatda eskiradi. Ko'rish va "yetkazildi" belgisidan boshqa ruxsat yo'q.
 
 **Ruxsatlar**
@@ -402,7 +403,8 @@ Hech qayerda parol yo'q: kirish Telegram orqali tasdiqlanadi, server esa rollar 
 - `cook_customers.user_id` o'zgarmas: oshpaz API uni hech qachon o'zgartirmaydi va mavjud foydalanuvchining `user_id`sini ko'rsatib profil yarata olmaydi.
 - Yangi profilni yo mijozning o'z sessiyasi (Mini App, `initData`) yaratadi, yo oshpaz telefon mijozini qo'shganda yangi foydalanuvchi bilan birga yaratiladi.
 - Telefon mijozi: oshpaz uni ism va telefon bilan qo'shadi, `users.telegram_user_id` NULL bo'ladi. Bunday foydalanuvchi faqat shu oshpazga ko'rinadi va bot unga xabar yubormaydi.
-- Shu odam keyin Mini App'ni ochib, `requestContact` bilan telefonini tasdiqlasa, tizim telefon profilini uning Telegram profiliga birlashtiradi. Bu `user_id` o'zgaradigan yagona holat: uni faqat shu tizim jarayoni bajaradi, oshpaz API hech qachon.
+- Shu odam keyin Mini App'ni ochib telefonini tasdiqlasa, tizim telefon profilini uning Telegram profiliga birlashtiradi. Tasdiq faqat bot webhook'idan keladi: Mini App `requestContact` chaqirganda "kontakt kutilmoqda" holati (`phone_verification_requests`, 10 daqiqa) yoziladi; oshpaz botiga shaxsiy chatda contact xabari kelib, `contact.user_id` yuboruvchining `from.id`siga teng bo'lsa, telefon tasdiqlangan hisoblanadi. Mini App callback'ining o'zi hech narsani birlashtirmaydi.
+- Telefon mijozning shu oshpazdagi profili yaratilishidan oldin tasdiqlanadi. Aks holda oshpaz qo'shgan telefon profili (buyurtmalari va balansi bilan) birlashtirilmay qoladi, chunki bir oshpazda bitta odamning ikkita profili bo'lmaydi. Bu `user_id` o'zgaradigan yagona holat: uni faqat shu tizim jarayoni bajaradi, oshpaz API hech qachon.
 
 **Oshpaz nomidan kirish**
 
@@ -415,13 +417,13 @@ Hech qayerda parol yo'q: kirish Telegram orqali tasdiqlanadi, server esa rollar 
 
 - `audit_log`ga admin harakatlari va pulga oid har bir o'zgarish (to'lov, balans tuzatish, bonusni qo'lda o'zgartirish) oldingi va keyingi qiymati bilan yoziladi. Har yozuvda kim qilgani turadi: `actor_type` (owner, support, cook, courier, system); owner, support va oshpaz uchun `actor_user_id`, kuryer uchun `courier_link_id`. Oshpaz ma'lumotiga oid yozuvda `cook_id` bor va `audit_log` shu `cook_id` bo'yicha filtrlanadi. Oshpaz uchun audit endpoint yo'q.
 - Rate limit: buyurtma API'siga bir foydalanuvchidan daqiqasiga 30 tagacha so'rov.
-- CORS faqat o'z domenlari uchun ochiq, maxfiy kalitlar environment o'zgaruvchilarida saqlanadi.
+- CORS yo'q: har bir frontend domeni `/api`ni Caddy orqali backend'ga proxy qiladi. Maxfiy kalitlar environment o'zgaruvchilarida saqlanadi.
 - Support telefon raqamlarni qisman ko'radi (+998 90 \*\*\* \*\* 12), owner to'liq ko'radi. CSV eksport audit'ga yoziladi.
 - Mijoz ma'lumotini o'chirishni so'rasa, profil anonimlashtiriladi, buyurtmalar tarixi summalar bilan qoladi.
 
 ## Ma'lumotlar modeli
 
-Model 27 ta jadvaldan iborat. Pul `bigint`da butun so'm bilan saqlanadi, vaqt `timestamptz`da (UTC), ekranda esa Asia/Tashkent vaqtida ko'rsatiladi.
+Model 28 ta jadvaldan iborat. Pul `bigint`da butun so'm bilan saqlanadi, vaqt `timestamptz`da (UTC), ekranda esa Asia/Tashkent vaqtida ko'rsatiladi.
 
 | Jadval | Asosiy maydonlar | Izoh |
 | --- | --- | --- |
@@ -452,6 +454,7 @@ Model 27 ta jadvaldan iborat. Pul `bigint`da butun so'm bilan saqlanadi, vaqt `t
 | broadcasts | text, audience (jsonb), sent\_count, failed\_count, created\_by | Oshpazlarga xabarnoma |
 | message\_templates | key, lang, text, cook\_id (null = umumiy) | Bot matnlari |
 | settings | key, value (jsonb) | Platforma sozlamalari |
+| phone\_verification\_requests | user\_id, bot\_id, expires\_at, verified\_at; unique (user\_id, bot\_id) | Telefon tasdig'ini kutish holati (10 daqiqa); tasdiq bot webhook'idagi contact xabaridan |
 
 `orders`da (menu\_id, cook\_customer\_id) juftligi bekor qilinmagan buyurtmalar orasida unique bo'ladi. `events.type` qiymatlari: menu\_published, order\_created, order\_cancelled, menu\_closed, summary\_sent, payment\_marked, cook\_registered, group\_linked, group\_unlinked.
 
@@ -534,7 +537,8 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Limit 5 porsiya bo'lib, 6 kishi bir vaqtda buyurtma bersa: 5 tasi o'tadi, 1 tasiga "tugadi" deyiladi.
 - [ ] Bir xil `client_request_id` bilan ikki marta yuborilgan so'rov bitta buyurtma yaratadi.
 - [ ] Buyurtmadan keyin 30 soniya ichida guruh postidagi bonus progressi yangilanadi.
-- [ ] Oshpaz telefon orqali qo'shgan profil, shu odam Mini App'ni ochib telefonini tasdiqlagach, uning Mini App'dagi profili bilan birlashtiriladi. (3-qadam)
+- [ ] Oshpaz telefon orqali qo'shgan profil, shu odam Mini App'ni ochib telefonini tasdiqlagach, uning Mini App'dagi profili bilan birlashtiriladi. Tasdiq faqat bot webhook'iga kelgan contact xabaridan (`contact.user_id` = `from.id`); soxta Mini App callback'i birlashtirmaydi. (3-qadam)
+- [ ] Yangi mijoz onboarding'ida telefon shu oshpazdagi profil yaratilishidan oldin tasdiqlanadi: oshpaz telefon orqali qo'shgan odam Mini App'ni birinchi marta ochganda uning buyurtmalari va balansi shu profilda qoladi, ikkinchi profil yaratilmaydi. (6-qadam)
 
 **Oshpaz**
 
