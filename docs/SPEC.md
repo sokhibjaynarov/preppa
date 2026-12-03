@@ -178,12 +178,12 @@ Platformada ikki turdagi bot bor: bitta platforma boti va har bir oshpazning o'z
 **Oshpaz botini yaratish** (Managed Bots, Bot API 9.6, aprel 2026, [changelog](https://core.telegram.org/bots/api-changelog))
 
 1. Platforma boti manager bot bo'lishi kerak: `getMe` javobida `can_manage_bots: true`. Bu BotFather'da qanday yoqilishini test botda tekshiring.
-2. Oshpaz ro'yxatdan o'tgach, platforma boti "Botimni yaratish" tugmasini yuboradi. Tugma `https://t.me/newbot/<platforma_bot>/<taklif_username>?name=<oshpaz nomi>` havolasini ochadi, masalan `malika_oshxona_bot`.
+2. Oshpaz ro'yxatdan o'tgach, platforma boti "Botimni yaratish" tugmasini yuboradi. Tugma `https://t.me/newbot/<platforma_bot>/<taklif_username>?name=<oshpaz nomi>` havolasini ochadi, masalan `malika_oshxona_x7k2q9_bot` (username'da tasodifiy qism bor, oshpaz ID'si yo'q). Havola kimga berilsa (oshpazga va har bir owner'ga), o'sha odam uchun `bot_creation_requests`da 24 soatlik kutilayotgan so'rov yoziladi.
 3. Oshpaz Telegram'da yaratishni tasdiqlaydi. Bot oshpazning mulki bo'ladi, platforma uni boshqaradi.
-4. Platforma `managed_bot` update'ini oladi va tokenni `getManagedBotToken` bilan oladi.
-5. Platforma botni API orqali sozlaydi: `setMyName`, `setMyDescription`, `setMyShortDescription`, `setMyProfilePhoto`, `setMyCommands`, `setChatMenuButton` (Mini App) va `setWebhook` (`/tg/{botId}`, alohida `secret_token` bilan).
-6. Oshpaz panelda nom, tavsif yoki rasmni o'zgartirsa, o'zgarish shu metodlar bilan botga qo'llanadi.
-7. Token almashsa, `managed_bot` update'i keladi: platforma yangi tokenni oladi va webhook'ni qayta o'rnatadi.
+4. Platforma `managed_bot` update'ini oladi va tokenni `getManagedBotToken` bilan oladi. Bot faqat yaratuvchisi muddati o'tmagan so'rov egasi bo'lsa bog'lanadi; yaratuvchida bir nechta oshpaz uchun so'rov bo'lsa, taklif qilingan username bo'yicha tanlanadi. Aks holda bot bog'lanmaydi va owner'ga ogohlantirish ketadi: username o'zi hech narsani isbotlamaydi, uni istalgan odam band qilishi mumkin. 429 kelsa `retry_after` kutib qayta uriniladi; boshqa 4xx yakuniy.
+5. Platforma botni API orqali sozlaydi: avval `setWebhook` (`/tg/{botId}`, alohida `secret_token` bilan), keyin `setMyName`, `setMyDescription`, `setMyShortDescription`, `setMyProfilePhoto` (ro'yxatdan o'tishda yuborilgan rasm), `setMyCommands`, `setChatMenuButton` (Mini App) va `setMySettings` (privacy mode). Har bir qadamning holati `cook_bot_setup_steps`da alohida; qadamlar bir-biriga bog'liq emas, muvaffaqiyatsizi job orqali o'sib boruvchi kutish bilan qayta uriniladi. `profile_synced_at` hammasi bajarilganda qo'yiladi.
+6. Oshpaz panelda nom, tavsif yoki rasmni o'zgartirsa, o'zgarish shu metodlar bilan botga qo'llanadi. Uzunlik kiritish paytida Telegram limitlari bo'yicha tekshiriladi: nom 64, tavsif 512, qisqa tavsif 120 belgi (`PATCH /api/cook/bot-profile`). Rasmni panelda almashtirish — 5-qadam (R2).
+7. Token almashsa, `managed_bot` update'i keladi: platforma yangi tokenni oladi va webhook'ni qayta o'rnatadi. Bitta bot bo'yicha operatsiyalar (sozlash, token yangilanishi, profil o'zgarishi) Postgres advisory lock bilan navbatma-navbat bajariladi; `cook_bots`da `xmin` concurrency token.
 
 **Botning egasi.** Bot yaratishni tasdiqlagan Telegram akkaunti uning egasi bo'ladi. Ikki variant bor:
 
@@ -204,7 +204,7 @@ A variantda oshpaz bilan oldindan kelishiladi: platformadan ketsa, bot unga tops
 
 **Guruhga ulash**
 
-- Oshpaz o'z botini `t.me/<oshpaz_bot>?startgroup=g_<token>` havolasi orqali guruhga qo'shadi. `my_chat_member` update'i bo'yicha guruh shu botga bog'lanadi.
+- Oshpaz o'z botini `t.me/<oshpaz_bot>?startgroup=g_<token>` havolasi orqali guruhga qo'shadi. Telegram guruhga `/start@<bot> g_<token>` yuboradi va guruh token egasi bo'lgan oshpazga bog'lanadi, botni kim qo'shganidan qat'i nazar. Token oshpazga tegishli (`group_link_tokens`), bir nechta guruhda ishlaydi va bekor qilinadi (`POST /api/cook/group-link/rotate`). Noma'lum, bekor qilingan yoki boshqa oshpazning tokeni guruhni bog'lamaydi, bot guruhdan chiqadi. Tokensiz qo'shilgan bot guruhni bog'lamaydi. `my_chat_member` bog'langan guruhdagi bot holatini kuzatadi.
 - Privacy mode yoqilgan: bot guruh xabarlarini o'qimaydi, faqat o'zi post qiladi.
 - Bot guruhdan chiqarilsa, `bot_removed_at` yoziladi, oshpaz va owner ogohlantiriladi.
 - Bitta ofis guruhida bir nechta oshpazning boti bo'lishi mumkin.
@@ -227,7 +227,7 @@ A variantda oshpaz bilan oldindan kelishiladi: platformadan ketsa, bot unga tops
 | /today | Oshpaz boti | Oshpaz | Bugungi holat qisqacha |
 | /summary | Oshpaz boti | Oshpaz | Joriy xulosani hozir yuborish |
 | /stats, /cook, /errors, /trials | Platforma | Owner | "Owner-bot" bo'limiga qarang |
-| /help | Ikkalasi | Hamma | Yordam va support kontakti |
+| /help | Ikkalasi | Hamma | Yordam va support kontakti (`settings.support_contact`, bo'lmasa platforma boti) |
 
 **Texnik qoidalar**
 
@@ -235,7 +235,8 @@ A variantda oshpaz bilan oldindan kelishiladi: platformadan ketsa, bot unga tops
 - Tokenlar `cook_bots` jadvalida AES-GCM bilan shifrlanadi, kalit environment o'zgaruvchisida turadi. Token panelda ham, loglarda ham ko'rinmaydi.
 - `TelegramBotClient` har bir token uchun bir marta yaratiladi va keshda saqlanadi.
 - Har bir bot uchun alohida yuborish navbati bor. Taxminiy cheklovlar har bir bot uchun: soniyasiga 25 tadan, bitta guruhga daqiqasiga 20 tadan kam. 429 kelsa, `retry_after` kutiladi.
-- Har bir update (bot ID, `update_id`) juftligi bo'yicha faqat bir marta qayta ishlanadi.
+- Har bir update (bot ID, `update_id`) juftligi bo'yicha faqat bir marta qayta ishlanadi. Update bandi handler'ning o'zgarishlari bilan bitta tranzaksiyada commit qilinadi: handler o'rtasida xato yoki jarayon o'lsa, Telegram qayta yuborgan update qaytadan ishlanadi.
+- Telegram'ga yuboriladigan xabarlar va ogohlantirishlar (transactional outbox, `outbox_messages`) o'zgarish bilan bitta tranzaksiyada yoziladi; ularni alohida sender yuboradi va xato bo'lsa qayta urinadi. Bitta chatga xabarlar tartib bilan, turli chatlarga parallel ketadi.
 - Xatolar `bot_errors`ga bot ID bilan yoziladi.
 - Matnlar ikki tilda (o'zbek lotin, rus), shablon sifatida bazada saqlanadi.
 
@@ -423,13 +424,13 @@ Hech qayerda parol yo'q: kirish Telegram orqali tasdiqlanadi, server esa rollar 
 
 ## Ma'lumotlar modeli
 
-Model 29 ta jadvaldan iborat. Pul `bigint`da butun so'm bilan saqlanadi, vaqt `timestamptz`da (UTC), ekranda esa Asia/Tashkent vaqtida ko'rsatiladi.
+Model 34 ta jadvaldan iborat. Pul `bigint`da butun so'm bilan saqlanadi, vaqt `timestamptz`da (UTC), ekranda esa Asia/Tashkent vaqtida ko'rsatiladi.
 
 | Jadval | Asosiy maydonlar | Izoh |
 | --- | --- | --- |
 | users | telegram\_user\_id (unique; telefon mijozida NULL), first\_name, username, phone (telegram\_user\_id NULL bo'lsa majburiy), language, deleted\_at | Har qanday Telegram foydalanuvchi yoki oshpaz qo'shgan telefon mijozi |
 | admin\_users | user\_id, role (owner, support) | Panelga kira oladiganlar |
-| cooks | owner\_user\_id, display\_name, photo\_key (R2), phone, district, status, trial\_ends\_at, plan\_id, source, work\_days, default\_deadline, payment\_details (jsonb), credit\_allowed, credit\_block, last\_active\_at, notes, requested\_bot\_username (taklif qilingan bot username'i) | Oshpaz (tenant) |
+| cooks | owner\_user\_id, display\_name, photo\_key (R2), phone, district, status, trial\_ends\_at, plan\_id, source, work\_days, default\_deadline, payment\_details (jsonb), credit\_allowed, credit\_block, last\_active\_at, notes, photo\_file\_id (ro'yxatdan o'tishdagi rasmning Telegram file\_id'si; R2'ga ko'chirish 5-qadam) | Oshpaz (tenant) |
 | cook\_bots | cook\_id, bot\_id (unique), username, token\_encrypted, webhook\_secret, status (active, token\_revoked, disabled), profile\_synced\_at, has\_main\_web\_app; unique (cook\_id) | Oshpazning managed boti |
 | cook\_customers | cook\_id, user\_id (o'zgarmas), office\_id, credit\_limit, reminders\_enabled, can\_message; unique (cook\_id, user\_id) | Mijozning shu oshpazdagi profili |
 | invites | type (cook, admin), token (unique), created\_by, used\_by, expires\_at, used\_at | Taklif havolalari |
@@ -455,6 +456,11 @@ Model 29 ta jadvaldan iborat. Pul `bigint`da butun so'm bilan saqlanadi, vaqt `t
 | message\_templates | key, lang, text, cook\_id (null = umumiy) | Bot matnlari |
 | settings | key, value (jsonb) | Platforma sozlamalari |
 | phone\_verification\_requests | user\_id, bot\_id, expires\_at, verified\_at; unique (user\_id, bot\_id) | Telefon tasdig'ini kutish holati (10 daqiqa); tasdiq bot webhook'idagi contact xabaridan |
+| cook\_registrations | user\_id (unique), step (name, phone, district, photo), source, invite\_token, display\_name, phone (E.164), district | Platforma botida davom etayotgan oshpaz ro'yxatdan o'tishi |
+| bot\_creation\_requests | cook\_id, creator\_telegram\_id, suggested\_username, expires\_at, used\_at | "Botimni yaratish" havolasi berilgan odam; bot faqat shu orqali bog'lanadi |
+| cook\_bot\_setup\_steps | cook\_id, cook\_bot\_id, kind (webhook, name, description, short\_description, photo, commands, menu\_button, settings), done\_at, attempts, next\_attempt\_at, last\_error; unique (cook\_bot\_id, kind) | Botni sozlash qadamlari |
+| group\_link\_tokens | cook\_id, token (unique), revoked\_at | `startgroup=g_<token>` havolasi tokeni |
+| outbox\_messages | bot\_id, chat\_id, method, payload (jsonb), attempts, next\_attempt\_at, sent\_at, failed\_at, last\_error | Telegram'ga yuboriladigan chaqiruvlar (transactional outbox) |
 | telegram\_updates | bot\_id, update\_id (birgalikda PK), kind, created\_at | Qabul qilingan update'lar: har biri bir marta ishlanadi; tanasi saqlanmaydi, 7 kun turadi |
 
 `orders`da (menu\_id, cook\_customer\_id) juftligi bekor qilinmagan buyurtmalar orasida unique bo'ladi. `events.type` qiymatlari: menu\_published, order\_created, order\_cancelled, menu\_closed, summary\_sent, payment\_marked, cook\_registered, group\_linked, group\_unlinked.
@@ -543,7 +549,8 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 
 **Oshpaz**
 
-- [ ] Bot guruhga qo'shilgandan keyin 1 daqiqa ichida guruh oshpaz panelida ko'rinadi.
+- [ ] Bot guruhga qo'shilgandan keyin 1 daqiqa ichida guruh oshpaz panelida ko'rinadi. (4-qadam)
+- [ ] Oshpaz botida `/today` bugungi holatni qisqacha, `/summary` joriy xulosani hozir yuboradi. (7-qadam)
 - [ ] "Kechagi menyuni nusxalash" va e'lon qilish birgalikda 1 daqiqadan kam vaqt oladi.
 - [ ] Deadline'dan keyin 1 daqiqa ichida oshpazga oshxona, qadoqlash va yetkazish ro'yxatlari keladi.
 - [ ] Chegarasi 10 bo'lgan ofisdan 10 ta buyurtma kelsa, hammasida yetkazish 0 so'm bo'ladi. Deadline'gacha bittasi bekor qilinsa, bonus qo'llanmaydi.
@@ -557,7 +564,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Soxta `initData` bilan kelgan so'rov 401 qaytaradi.
 - [ ] Support roli hisob-fakturani o'zgartira olmaydi (403).
 - [ ] Oshpaz nomidan kirish 30 daqiqadan keyin tugaydi, `audit_log`da sababi bilan yozuv qoladi.
-- [ ] Bot guruhdan chiqarilsa, 1 daqiqa ichida dashboard'da ko'rinadi va owner xabar oladi.
+- [ ] Bot guruhdan chiqarilsa, 1 daqiqa ichida owner va oshpaz xabar oladi, xabar yuborilmasa qayta uriniladi (4-qadam); dashboard'da ko'rinadi (8-qadam).
 - [ ] Kechki hisobot 21:00 da keladi, 0 buyurtmali oshpazlar alohida belgilangan.
 - [ ] GenerateInvoices ikki marta ishga tushsa, dublikat hisob-faktura yaratilmaydi.
 - [ ] Bitta buzilgan menyu boshqa menyularni yopishga xalaqit bermaydi; 3 marta ketma-ket yopilmagan menyu haqida owner ogohlantiriladi. (7-qadam)
@@ -570,12 +577,16 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] A oshpaz botining `initData`si bilan B oshpaz botining Mini App'iga yuborilgan so'rov 401 qaytaradi.
 - [ ] Token almashtirilsa, 1 daqiqa ichida yangi token olinadi va bot ishlashda davom etadi.
 - [ ] Token hech qaysi logda va API javobida uchramaydi.
+- [ ] Boshqa odam oshpazga taklif qilingan username bilan bot yaratsa, bot bog'lanmaydi va owner ogohlantiriladi; muddati o'tgan so'rov ham bog'lamaydi. (4-qadam)
+- [ ] Ro'yxatdan o'tish: ism, telefon (faqat o'z kontakti), tuman, rasm, keyin "Botimni yaratish". (4-qadam)
+- [ ] `g_<token>` havolasi bilan qo'shilgan guruh token egasiga bog'lanadi; bekor qilingan yoki boshqa oshpazning tokeni bog'lamaydi. (4-qadam)
 
 **Rasmlar va landing page**
 
 - [ ] Taom rasmi yuklanganda R2'ga 800 px WebP bo'lib tushadi va Mini App uni R2 domenidan ochadi.
 - [ ] Landing page 375 px kenglikda gorizontal scroll'siz ochiladi, tugmalar 44 px dan kichik emas.
-- [ ] Landing'dagi tugma platforma botini `src_landing` bilan ochadi va oshpaz `cooks.source = landing` bilan yoziladi.
+- [ ] Landing'dagi tugma platforma botini `src_landing` bilan ochadi (8-qadam) va oshpaz `cooks.source = landing` bilan yoziladi (bot tomoni 4-qadam).
+- [ ] Ro'yxatdan o'tishda yuborilgan oshpaz rasmi R2'ga 800 px WebP bo'lib ko'chiriladi va panelda almashtiriladi. (5-qadam)
 
 **Kuryer va zaxira**
 
