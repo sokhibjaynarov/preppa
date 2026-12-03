@@ -7,7 +7,7 @@ public sealed class LoginWidgetValidatorTests
 {
     private const string Token = "123456:AAAA-platform_token";
     private static readonly DateTimeOffset Now = new(2026, 12, 3, 10, 0, 0, TimeSpan.Zero);
-    private static readonly TimeSpan MaxAge = TimeSpan.FromHours(24);
+    private static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(10);
 
     private static Dictionary<string, string> Fields(DateTimeOffset authDate) => new()
     {
@@ -52,7 +52,11 @@ public sealed class LoginWidgetValidatorTests
         Assert.Equal(TelegramAuthFailure.MissingHash, Run(Fields(Now)).Failure);
 
     [Fact]
-    public void LoginWidget_AuthDate24HoursAnd1SecondOld_IsExpired() =>
+    public void LoginWidget_AuthDateExactlyMaxAgeOld_IsValid() =>
+        Assert.True(Run(TelegramSigner.SignLoginWidget(Token, Fields(Now - MaxAge))).IsValid);
+
+    [Fact]
+    public void LoginWidget_AuthDateMaxAgeAnd1SecondOld_IsExpired() =>
         Assert.Equal(TelegramAuthFailure.Expired,
             Run(TelegramSigner.SignLoginWidget(Token, Fields(Now - MaxAge - TimeSpan.FromSeconds(1)))).Failure);
 

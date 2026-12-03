@@ -288,9 +288,4 @@ public sealed class JwtAuthenticationTests(ApiPostgresFixture fixture)
         Assert.Equal(401, body.RootElement.GetProperty("status").GetInt32());
         Assert.False(body.RootElement.TryGetProperty("detail", out _));
     }
-
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-    }
 }

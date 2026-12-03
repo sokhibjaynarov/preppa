@@ -25,7 +25,11 @@ public sealed class AuthOptions
     /// <summary>SPEC "Kirish": <c>initData</c> older than 24 hours is rejected.</summary>
     public TimeSpan InitDataMaxAge { get; set; } = TimeSpan.FromHours(24);
 
-    public TimeSpan LoginWidgetMaxAge { get; set; } = TimeSpan.FromHours(24);
+    /// <summary>
+    /// Admin panel Login Widget data older than 10 minutes is rejected: the widget signs in right after the
+    /// Telegram confirmation, so a replayed widget payload stays usable only briefly.
+    /// </summary>
+    public TimeSpan LoginWidgetMaxAge { get; set; } = TimeSpan.FromMinutes(10);
 
     /// <summary>
     /// Telegram ID that becomes the first owner while <c>admin_users</c> has no owner.

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -45,15 +46,21 @@ public sealed class AdminLoginTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    [Fact]
-    public async Task ExpiredWidgetAuthDate_Returns401()
+    [Theory]
+    [InlineData(0, HttpStatusCode.OK)]
+    [InlineData(1, HttpStatusCode.Unauthorized)]
+    public async Task WidgetAuthDate_AcceptedUpToExactly10Minutes(int secondsOver10Minutes, HttpStatusCode expected)
     {
-        var admin = await ApiSeed.SeedAdminAsync(fixture.Services, AdminRole.Owner);
-        var old = DateTimeOffset.UtcNow - TimeSpan.FromHours(24) - TimeSpan.FromMinutes(5);
+        // The server's clock is stopped on a whole second, so the age is exact.
+        var now = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        await using var factory = new ApiFactory(fixture.ConnectionString, null, builder => builder.ConfigureTestServices(
+            services => services.AddSingleton<TimeProvider>(new FixedTimeProvider(now))));
+        var admin = await ApiSeed.SeedAdminAsync(factory.Services, AdminRole.Owner);
+        var authDate = now - TimeSpan.FromMinutes(10) - TimeSpan.FromSeconds(secondsOver10Minutes);
 
-        using var response = await PostAsync(fixture.CreateClient(), Widget(admin.TelegramId, authDate: old));
+        using var response = await PostAsync(factory.CreateClient(), Widget(admin.TelegramId, authDate: authDate));
 
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal(expected, response.StatusCode);
     }
 
     [Fact]
