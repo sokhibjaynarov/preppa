@@ -39,29 +39,29 @@ public sealed class CookDailyStatsViewTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task Stats_AssignOrdersToTashkentDate()
+    public async Task Stats_CountOrdersOnTheirMenuDate_WhenEverTheyWerePlaced()
     {
         var graph = await CookGraph.SeedAsync(fixture, Ct);
-        var day = new DateOnly(2026, 6, 10);
+        var day = new DateOnly(2026, 7, 15);
 
         await using (var db = fixture.CreateContext(cookId: null))
         {
-            var menuId = await AddMenuAsync(db, graph, day, MenuStatus.Open);
+            var menuId = await AddMenuAsync(db, graph, day, MenuStatus.Closed);
 
-            // 23:30 in Tashkent on 10 June (18:30 UTC): counts on 10 June.
-            await AddOrderAsync(db, graph, menuId, total: 30_000, new DateTimeOffset(2026, 6, 10, 18, 30, 0, TimeSpan.Zero));
+            // 20:00 in Tashkent the evening before (14 July, 15:00 UTC).
+            await AddOrderAsync(db, graph, menuId, total: 30_000, new DateTimeOffset(2026, 7, 14, 15, 0, 0, TimeSpan.Zero));
 
-            // 00:30 in Tashkent on 11 June, still 10 June in UTC (19:30): counts on 11 June.
-            await AddOrderAsync(db, graph, menuId, total: 40_000, new DateTimeOffset(2026, 6, 10, 19, 30, 0, TimeSpan.Zero));
+            // 23:30 and 00:30 in Tashkent around midnight before the menu day (18:30 and 19:30 UTC on 14 July).
+            await AddOrderAsync(db, graph, menuId, total: 40_000, new DateTimeOffset(2026, 7, 14, 18, 30, 0, TimeSpan.Zero));
+            await AddOrderAsync(db, graph, menuId, total: 50_000, new DateTimeOffset(2026, 7, 14, 19, 30, 0, TimeSpan.Zero));
         }
 
         var stats = await StatsAsync(graph);
 
-        var tenth = Assert.Single(stats, s => s.Date == day);
-        var eleventh = Assert.Single(stats, s => s.Date == day.AddDays(1));
-        Assert.Equal((1, 30_000), (tenth.Orders, tenth.Gmv));
-        Assert.Equal((1, 40_000), (eleventh.Orders, eleventh.Gmv));
-        Assert.False(eleventh.MenuPublished);
+        var row = Assert.Single(stats, s => s.Date == day);
+        Assert.True(row.MenuPublished);
+        Assert.Equal((3, 120_000), (row.Orders, row.Gmv));
+        Assert.DoesNotContain(stats, s => s.Date == day.AddDays(-1));
     }
 
     [Fact]
@@ -73,11 +73,11 @@ public sealed class CookDailyStatsViewTests(PostgresFixture fixture)
 
         await using (var db = fixture.CreateContext(cookId: null))
         {
-            // One customer orders today's and tomorrow's menu on the same afternoon.
-            var today = await AddMenuAsync(db, graph, day, MenuStatus.Open);
-            var tomorrow = await AddMenuAsync(db, graph, day.AddDays(1), MenuStatus.Open);
-            await AddOrderAsync(db, graph, today, total: 30_000, afternoon, customerId: graph.CookCustomerId);
-            await AddOrderAsync(db, graph, tomorrow, total: 30_000, afternoon, customerId: graph.CookCustomerId);
+            // One customer orders from both of the day's menus (lunch and a second menu).
+            var lunch = await AddMenuAsync(db, graph, day, MenuStatus.Open);
+            var second = await AddMenuAsync(db, graph, day, MenuStatus.Open);
+            await AddOrderAsync(db, graph, lunch, total: 30_000, afternoon, customerId: graph.CookCustomerId);
+            await AddOrderAsync(db, graph, second, total: 30_000, afternoon, customerId: graph.CookCustomerId);
         }
 
         var stats = await StatsAsync(graph);

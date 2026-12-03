@@ -11,7 +11,7 @@ public sealed class TenantFilterCoverageTests
     /// <summary>Platform tables: no cook data, reached only by admin endpoints (roles, step 3).</summary>
     private static readonly Type[] PlatformTables =
     [
-        typeof(AdminUser), typeof(Plan), typeof(Setting), typeof(Invite), typeof(Broadcast), typeof(AuditLogEntry),
+        typeof(AdminUser), typeof(Plan), typeof(Setting), typeof(Invite), typeof(Broadcast),
     ];
 
     [Fact]

@@ -1,11 +1,23 @@
 namespace Oshpazim.Domain.Platform;
 
-/// <summary>An admin action, with before/after values as raw JSON (jsonb).</summary>
+/// <summary>
+/// An audited action: admin actions and every money change, with before/after values as raw JSON (jsonb).
+/// Owner, support and cook actions name the acting user; courier actions name the courier link.
+/// </summary>
 public sealed class AuditLogEntry
 {
     public long Id { get; set; }
 
-    public long AdminUserId { get; set; }
+    public AuditActorType ActorType { get; set; }
+
+    /// <summary>The acting user (owner, support or cook); null for courier and system actions.</summary>
+    public long? ActorUserId { get; set; }
+
+    /// <summary>The courier link a courier action came through.</summary>
+    public long? CourierLinkId { get; set; }
+
+    /// <summary>The cook whose data changed; null for platform-only actions.</summary>
+    public long? CookId { get; set; }
 
     public long? ImpersonatingCookId { get; set; }
 

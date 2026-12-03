@@ -9,7 +9,10 @@ internal sealed class MenuPostConfiguration : IEntityTypeConfiguration<MenuPost>
 {
     public void Configure(EntityTypeBuilder<MenuPost> builder)
     {
-        builder.ToTable("menu_posts");
+        builder.ToTable("menu_posts", table =>
+            table.HasCheckConstraint(
+                "ck_menu_posts_posted_has_message",
+                "(status = 'posted') = (message_id IS NOT NULL AND posted_at IS NOT NULL)"));
         builder.HasOne<DailyMenu>().WithMany()
             .HasForeignKey(post => new { post.MenuId, post.CookId })
             .HasPrincipalKey(menu => new { menu.Id, menu.CookId });
@@ -17,7 +20,7 @@ internal sealed class MenuPostConfiguration : IEntityTypeConfiguration<MenuPost>
             .HasForeignKey(post => new { post.GroupId, post.CookId })
             .HasPrincipalKey(group => new { group.Id, group.CookId });
 
-        // PublishScheduledMenus: one post per menu and group, never sent twice.
+        // One target per menu and group: publishing creates them pending, PublishScheduledMenus sends each once.
         builder.HasIndex(post => new { post.MenuId, post.GroupId }).IsUnique();
     }
 }

@@ -9,7 +9,8 @@ internal sealed class DailyMenuConfiguration : IEntityTypeConfiguration<DailyMen
 {
     public void Configure(EntityTypeBuilder<DailyMenu> builder)
     {
-        builder.ToTable("daily_menus");
+        builder.ToTable("daily_menus", table =>
+            table.HasCheckConstraint("ck_daily_menus_close_failures_non_negative", "close_failures >= 0"));
         builder.HasAlternateKey(menu => new { menu.Id, menu.CookId });
         builder.HasOne<Cook>().WithMany().HasForeignKey(menu => menu.CookId);
 

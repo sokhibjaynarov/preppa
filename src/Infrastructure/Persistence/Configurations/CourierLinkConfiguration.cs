@@ -9,7 +9,9 @@ internal sealed class CourierLinkConfiguration : IEntityTypeConfiguration<Courie
 {
     public void Configure(EntityTypeBuilder<CourierLink> builder)
     {
-        builder.ToTable("courier_links");
+        // A link is never deleted (payments keep pointing at it); revoking clears the token.
+        builder.ToTable("courier_links", table =>
+            table.HasCheckConstraint("ck_courier_links_token_or_revoked", "(token IS NULL) = (revoked_at IS NOT NULL)"));
         builder.HasAlternateKey(link => new { link.Id, link.CookId });
         builder.HasOne<DailyMenu>().WithMany()
             .HasForeignKey(link => new { link.MenuId, link.CookId })

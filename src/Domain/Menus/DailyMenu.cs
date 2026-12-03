@@ -23,5 +23,11 @@ public sealed class DailyMenu : ICookOwned
 
     public DateTimeOffset? ClosedAt { get; set; }
 
+    /// <summary>Consecutive failed CloseDeadlines attempts for this menu; reset when it closes.</summary>
+    public int CloseFailures { get; set; }
+
+    /// <summary>The error of the last failed close attempt.</summary>
+    public string? LastCloseError { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }

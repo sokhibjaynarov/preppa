@@ -61,10 +61,17 @@ public sealed partial class OshpazimDbContext
             TenantFilter.Name,
             error => CurrentCookId != null && error.CookId == CurrentCookId);
 
+        // Audit rows about a cook (cook_id set) belong to that cook; platform-only rows (NULL) to no cook.
+        // There is no cook-facing audit endpoint; the filter keeps a cook context from reading other cooks' rows.
+        modelBuilder.Entity<AuditLogEntry>().HasQueryFilter(
+            TenantFilter.Name,
+            entry => CurrentCookId != null && entry.CookId == CurrentCookId);
+
         // As for cook-owned rows: a forged attach (another row's id, this cook's cook_id) updates nothing.
         // For a NULL original value EF emits "cook_id IS NULL", so platform edits of shared rows still work.
         modelBuilder.Entity<MessageTemplate>().Property(template => template.CookId).IsConcurrencyToken();
         modelBuilder.Entity<BotError>().Property(error => error.CookId).IsConcurrencyToken();
+        modelBuilder.Entity<AuditLogEntry>().Property(entry => entry.CookId).IsConcurrencyToken();
 
         // A user is visible to a cook only as that cook's customer or owner.
         modelBuilder.Entity<User>().HasQueryFilter(
@@ -121,6 +128,11 @@ public sealed partial class OshpazimDbContext
                         RequireCook(entry, cookIdProperty.OriginalValue, cookId);
                     }
 
+                    if (entry.Entity is CookCustomer)
+                    {
+                        RequireOwnCustomerProfile(entry, cookId);
+                    }
+
                     break;
 
                 case Cook cook:
@@ -132,7 +144,17 @@ public sealed partial class OshpazimDbContext
                     RequireCook(entry, cook.Id, cookId);
                     break;
 
-                case MessageTemplate or BotError:
+                case User when entry.State == EntityState.Added:
+                    // Only the Telegram login (platform code) creates Telegram users; a cook adds phone customers.
+                    if (entry.Property(nameof(User.TelegramUserId)).CurrentValue is not null)
+                    {
+                        throw new CrossTenantWriteException(
+                            $"Cook {cookId} cannot create a user with a Telegram id; only phone customers.");
+                    }
+
+                    break;
+
+                case MessageTemplate or BotError or AuditLogEntry:
                     RequireCook(entry, entry.Property("CookId").CurrentValue, cookId);
                     if (entry.State != EntityState.Added)
                     {
@@ -145,9 +167,39 @@ public sealed partial class OshpazimDbContext
     }
 
     /// <summary>
+    /// A profile links a cook to a person, so who it points at is fixed. In a tenant context a new profile
+    /// is either the customer's own (their Mini App session) or a new phone customer created in the same save;
+    /// it never points at an existing user picked by the cook. Its user_id never changes here: only the
+    /// platform's profile-merge process (no tenant) may change it.
+    /// </summary>
+    private void RequireOwnCustomerProfile(EntityEntry entry, long cookId)
+    {
+        var userId = entry.Property(nameof(CookCustomer.UserId));
+        if (entry.State == EntityState.Modified && !Equals(userId.CurrentValue, userId.OriginalValue))
+        {
+            throw new CrossTenantWriteException(
+                $"Cook {cookId} cannot change the user of customer profile {entry.Property("Id").CurrentValue}.");
+        }
+
+        if (entry.State != EntityState.Added)
+        {
+            return;
+        }
+
+        var isNewUser = entry.Reference(nameof(CookCustomer.User)).TargetEntry?.State == EntityState.Added;
+        var isOwnSession = CurrentCustomerUserId is long customerUserId && Equals(userId.CurrentValue, customerUserId);
+        if (!isNewUser && !isOwnSession)
+        {
+            throw new CrossTenantWriteException(
+                $"Cook {cookId} cannot create a profile for existing user {userId.CurrentValue}: "
+                + "only the customer's own session or a new phone customer can.");
+        }
+    }
+
+    /// <summary>
     /// Users have no cook_id, so the row's owner cannot be checked locally. A cook-scoped context may
-    /// update or delete only users its filter lets it see (its customers and its owner), or a user whose
-    /// first customer profile at this cook is added in the same save.
+    /// update or delete only users its filter lets it see (its customers and its owner), or, in a customer's
+    /// own session, that customer while their first profile at this cook is added in the same save.
     /// </summary>
     private async Task EnsureChangedUsersAreVisibleAsync(bool sync, CancellationToken cancellationToken)
     {
@@ -165,9 +217,13 @@ public sealed partial class OshpazimDbContext
             return;
         }
 
-        changedIds.ExceptWith(ChangeTracker.Entries<CookCustomer>()
-            .Where(entry => entry.State == EntityState.Added && entry.Entity.CookId == cookId)
-            .Select(entry => entry.Entity.UserId));
+        if (CurrentCustomerUserId is long customerUserId
+            && ChangeTracker.Entries<CookCustomer>().Any(entry => entry.State == EntityState.Added
+                && entry.Entity.CookId == cookId
+                && entry.Entity.UserId == customerUserId))
+        {
+            changedIds.Remove(customerUserId);
+        }
 
         var query = Users.AsNoTracking().Where(user => changedIds.Contains(user.Id)).Select(user => user.Id);
         var visible = sync ? query.ToList() : await query.ToListAsync(cancellationToken);

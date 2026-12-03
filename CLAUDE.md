@@ -65,6 +65,8 @@ Toolchain: .NET SDK 10.0.401+ (`global.json`), Node 24 LTS (`.nvmrc`), Docker De
 - Personal data (names, phones) stays in PostgreSQL on the server in Uzbekistan. Only dish images and encrypted backups go to R2.
 - Admin needs React 19 (Astryx peer dependency).
 - Tenant isolation lives in `src/Infrastructure/Persistence/OshpazimDbContext.Tenancy.cs`. A context with no cook sees no cook-owned rows. Platform code (webhooks, login, jobs, admin) that must read across cooks calls `IgnoreQueryFilters([TenantFilter.Name])` explicitly.
+- A request scope sets its tenant once: `CookTenant.SetCook` (cook panel, or an admin acting as the cook) or `CookTenant.SetCustomer` (the customer's own Mini App session). In a tenant scope a `cook_customers` row is created only by the customer's own session or together with a new phone customer, and its `user_id` never changes; only the platform's profile-merge process (no tenant) may change it.
+- Sentry is on only when `Sentry__Dsn` is set (compose: `SENTRY_DSN` in `deploy/.env`). `SendDefaultPii` stays false: names and phones must not leave the server.
 - Raw SQL bypasses the query filter: every raw SQL statement on a cook-owned table adds `cook_id = @cookId` itself.
 - `v_cook_daily_stats` is a materialized view (migration `CookDailyStatsView`) over `orders` and `daily_menus`. A migration that changes a column it reads must drop and recreate the view.
 

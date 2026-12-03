@@ -141,7 +141,7 @@ Oshpaz paneli ham Mini App ichida (oshpaz rejimi), chunki uy oshpazlari telefond
    - Deadline, yetkazish vaqti oralig'i, menyu chiqadigan guruhlar
    - "Kechagi menyuni nusxalash" va rejalashtirilgan e'lon (masalan, ertalab 08:00)
    - E'londan keyin taom qo'shish yoki "tugadi" deb belgilash
-5. **Buyurtmalar** (jonli): ro'yxat, taom bo'yicha jami, ofis bo'yicha guruhlash. Telefon orqali kelgan buyurtmani mijoz nomidan qo'lda qo'shish, tahrirlash va bekor qilish.
+5. **Buyurtmalar** (jonli): ro'yxat, taom bo'yicha jami, ofis bo'yicha guruhlash. Telefon orqali kelgan buyurtmani mijoz nomidan qo'lda qo'shish, tahrirlash va bekor qilish. Telegram'dan foydalanmaydigan mijozni oshpaz ism va telefon bilan qo'shadi ("Rollar, kirish va xavfsizlik" → "Mijoz profillari").
 6. **Deadline xulosasi** (avtomatik, botga ham keladi)
    - Oshxona ro'yxati: taom × soni
    - Qadoqlash ro'yxati: ofis → mijoz → taomlar va izoh
@@ -263,6 +263,7 @@ Bonus deadline paytida bir marta, yakuniy hisoblanadi. Undan oldin mijoz faqat p
 **Qarz (balans)**
 
 - Har bir oshpaz va mijoz juftligi uchun yozuvlar daftari (`ledger_entries`) yuritiladi: yetkazilgan buyurtma — qarz, to'lov — kirim. Balans shu yozuvlar yig'indisi.
+- Qarz yozuvi manfiy, to'lov musbat summa bilan yoziladi. 0 so'mlik buyurtma uchun ledger yozuvi umuman yaratilmaydi.
 - To'lov belgilanganda buyurtmalar eng eskisidan boshlab "to'landi" bo'ladi.
 - Nasiya limitini oshpaz belgilaydi (masalan, 300 000 so'm). Limitdan oshganda yangi buyurtma yo ogohlantirish bilan o'tadi, yo bloklanadi: bu sozlamada tanlanadi.
 - Haftalik eslatma: oshpaz yoqib qo'ygan bo'lsa, qarzi bor mijozlarga har juma 16:00 da bot xabari yuboriladi.
@@ -343,6 +344,7 @@ Xatolar: 2 (bot guruhdan chiqarilgan: 1)
 | Yangi oshpaz ro'yxatdan o'tdi | Owner | Darhol |
 | Bot guruhdan chiqarildi | Oshpaz va owner | Darhol |
 | Deadline xulosasi yuborilmadi | Owner | Darhol |
+| Menyu 3 marta ketma-ket yopilmadi | Owner | Darhol |
 | Webhook'da 50+ kutayotgan update yoki 5 daqiqada xato | Owner | 30 daqiqada ko'pi bilan bir marta |
 | Sinov 3 kundan keyin tugaydi | Oshpaz | Kuniga bir marta |
 | Hisob-faktura muddati o'tdi | Oshpaz va owner | Bir marta, keyin haftada bir |
@@ -395,6 +397,13 @@ Hech qayerda parol yo'q: kirish Telegram orqali tasdiqlanadi, server esa rollar 
 
 **Oshpazlar ma'lumotini ajratish**: oshpazga tegishli har bir jadvalda `cook_id` bor. API'da EF Core global query filter har bir so'rovni JWT'dagi `cook_id` bilan cheklaydi. Integratsion test A oshpaz B oshpazning birorta ham ma'lumotini ololmasligini tekshiradi.
 
+**Mijoz profillari**
+
+- `cook_customers.user_id` o'zgarmas: oshpaz API uni hech qachon o'zgartirmaydi va mavjud foydalanuvchining `user_id`sini ko'rsatib profil yarata olmaydi.
+- Yangi profilni yo mijozning o'z sessiyasi (Mini App, `initData`) yaratadi, yo oshpaz telefon mijozini qo'shganda yangi foydalanuvchi bilan birga yaratiladi.
+- Telefon mijozi: oshpaz uni ism va telefon bilan qo'shadi, `users.telegram_user_id` NULL bo'ladi. Bunday foydalanuvchi faqat shu oshpazga ko'rinadi va bot unga xabar yubormaydi.
+- Shu odam keyin Mini App'ni ochib, `requestContact` bilan telefonini tasdiqlasa, tizim telefon profilini uning Telegram profiliga birlashtiradi. Bu `user_id` o'zgaradigan yagona holat: uni faqat shu tizim jarayoni bajaradi, oshpaz API hech qachon.
+
 **Oshpaz nomidan kirish**
 
 - Sabab yozish majburiy, sessiya 30 daqiqa davom etadi.
@@ -404,7 +413,7 @@ Hech qayerda parol yo'q: kirish Telegram orqali tasdiqlanadi, server esa rollar 
 
 **Boshqa qoidalar**
 
-- `audit_log`ga admin harakatlari va pulga oid har bir o'zgarish (to'lov, balans tuzatish, bonusni qo'lda o'zgartirish) oldingi va keyingi qiymati bilan yoziladi.
+- `audit_log`ga admin harakatlari va pulga oid har bir o'zgarish (to'lov, balans tuzatish, bonusni qo'lda o'zgartirish) oldingi va keyingi qiymati bilan yoziladi. Har yozuvda kim qilgani turadi: `actor_type` (owner, support, cook, courier, system); owner, support va oshpaz uchun `actor_user_id`, kuryer uchun `courier_link_id`. Oshpaz ma'lumotiga oid yozuvda `cook_id` bor va `audit_log` shu `cook_id` bo'yicha filtrlanadi. Oshpaz uchun audit endpoint yo'q.
 - Rate limit: buyurtma API'siga bir foydalanuvchidan daqiqasiga 30 tagacha so'rov.
 - CORS faqat o'z domenlari uchun ochiq, maxfiy kalitlar environment o'zgaruvchilarida saqlanadi.
 - Support telefon raqamlarni qisman ko'radi (+998 90 \*\*\* \*\* 12), owner to'liq ko'radi. CSV eksport audit'ga yoziladi.
@@ -416,18 +425,18 @@ Model 27 ta jadvaldan iborat. Pul `bigint`da butun so'm bilan saqlanadi, vaqt `t
 
 | Jadval | Asosiy maydonlar | Izoh |
 | --- | --- | --- |
-| users | telegram\_user\_id (unique), first\_name, username, phone, language, deleted\_at | Har qanday Telegram foydalanuvchi |
+| users | telegram\_user\_id (unique; telefon mijozida NULL), first\_name, username, phone (telegram\_user\_id NULL bo'lsa majburiy), language, deleted\_at | Har qanday Telegram foydalanuvchi yoki oshpaz qo'shgan telefon mijozi |
 | admin\_users | user\_id, role (owner, support) | Panelga kira oladiganlar |
 | cooks | owner\_user\_id, display\_name, photo\_key (R2), phone, district, status, trial\_ends\_at, plan\_id, source, work\_days, default\_deadline, payment\_details (jsonb), credit\_allowed, credit\_block, last\_active\_at, notes | Oshpaz (tenant) |
 | cook\_bots | cook\_id, bot\_id (unique), username, token\_encrypted, webhook\_secret, status (active, token\_revoked, disabled), profile\_synced\_at | Oshpazning managed boti |
-| cook\_customers | cook\_id, user\_id, office\_id, credit\_limit, reminders\_enabled, can\_message; unique (cook\_id, user\_id) | Mijozning shu oshpazdagi profili |
+| cook\_customers | cook\_id, user\_id (o'zgarmas), office\_id, credit\_limit, reminders\_enabled, can\_message; unique (cook\_id, user\_id) | Mijozning shu oshpazdagi profili |
 | invites | type (cook, admin), token (unique), created\_by, used\_by, expires\_at, used\_at | Taklif havolalari |
 | tg\_groups | cook\_id, cook\_bot\_id, chat\_id, title, member\_count, bot\_status, bot\_removed\_at, linked\_at; unique (cook\_bot\_id, chat\_id) | Ulangan guruhlar |
 | offices | cook\_id, name, address, lat, lng, floor\_note, contact\_name, contact\_phone, delivery\_fee, active | Yetkazish nuqtalari |
 | dishes | cook\_id, name, description, category, price, photo\_key (R2), default\_limit, archived | Taomlar katalogi |
-| daily\_menus | cook\_id, date, deadline\_at, delivery\_from, delivery\_to, status (draft, scheduled, open, closed, delivered, cancelled), publish\_at, closed\_at | Kunlik menyu |
+| daily\_menus | cook\_id, date, deadline\_at, delivery\_from, delivery\_to, status (draft, scheduled, open, closed, delivered, cancelled), publish\_at, closed\_at, close\_failures (ketma-ket yopilmagan urinishlar), last\_close\_error | Kunlik menyu |
 | daily\_menu\_items | menu\_id, dish\_id, price, portion\_limit, sold\_count, sold\_out | Menyudagi taom |
-| menu\_posts | menu\_id, group\_id, message\_id, last\_edited\_at | Guruhdagi post |
+| menu\_posts | cook\_id, menu\_id, group\_id, status (pending, posted, failed), message\_id (posted bo'lganda), posted\_at, error, last\_edited\_at; unique (menu\_id, group\_id) | Menyuning guruhdagi posti: e'lon nishoni va yuborilgan xabar |
 | orders | cook\_id, menu\_id, cook\_customer\_id, office\_id, status, subtotal, delivery\_fee, discount, total, payment\_method, paid\_status, comment, delivered\_at, created\_by, client\_request\_id (unique) | Buyurtma |
 | order\_items | order\_id, menu\_item\_id, qty, unit\_price, line\_total | Buyurtma qatorlari |
 | bonus\_rules | cook\_id, office\_id (null = hammasi), type, threshold, value (jsonb), active | Bonus qoidalari |
@@ -436,10 +445,10 @@ Model 27 ta jadvaldan iborat. Pul `bigint`da butun so'm bilan saqlanadi, vaqt `t
 | payments | cook\_id, cook\_customer\_id, amount, method (cash, card, click, payme), external\_id, status (confirmed, pending), courier\_link\_id, note, created\_by | Mijoz to'lovlari |
 | plans | name, monthly\_price, per\_order\_price, trial\_days, active | Platforma tariflari |
 | invoices | cook\_id, period\_start, period\_end, amount, status, due\_at, paid\_at, method; unique (cook\_id, period\_start) | Oshpazga hisob-faktura |
-| courier\_links | menu\_id, courier\_name, office\_ids (null = hammasi), token, expires\_at, started\_at | Kuryer havolalari |
+| courier\_links | cook\_id, menu\_id, courier\_name, office\_ids (null = hammasi), token (unique; bekor qilinganda NULL), expires\_at, started\_at, revoked\_at | Kuryer havolalari; o'chirilmaydi |
 | events | cook\_id, user\_id, type, payload (jsonb) | Analitika hodisalari |
 | bot\_errors | cook\_id, bot\_id, chat\_id, method, error\_code, description, resolved\_at | Telegram xatolari |
-| audit\_log | admin\_user\_id, impersonating\_cook\_id, action, entity, entity\_id, before, after, reason | Admin harakatlari |
+| audit\_log | actor\_type (owner, support, cook, courier, system), actor\_user\_id, courier\_link\_id, cook\_id, impersonating\_cook\_id, action, entity, entity\_id, before, after, reason | Admin harakatlari va pulga oid o'zgarishlar |
 | broadcasts | text, audience (jsonb), sent\_count, failed\_count, created\_by | Oshpazlarga xabarnoma |
 | message\_templates | key, lang, text, cook\_id (null = umumiy) | Bot matnlari |
 | settings | key, value (jsonb) | Platforma sozlamalari |
@@ -449,6 +458,8 @@ Model 27 ta jadvaldan iborat. Pul `bigint`da butun so'm bilan saqlanadi, vaqt `t
 ## Metrikalar ta'riflari
 
 Har bir raqam panel, owner-bot va hisobotlarda bitta formula bilan hisoblanadi. Hammasi `v_cook_daily_stats` materialized view'iga tayanadi: cook\_id, date, menu\_published, orders, gmv, unique\_customers. View har 5 daqiqada yangilanadi.
+
+Sana: buyurtma o'z menyusining sanasi (`daily_menus.date`) hisobiga tushadi, qachon berilganidan qat'i nazar. `created_at`ga asoslangan hisoblar (masalan, to'lovlar) Toshkent kuni bo'yicha.
 
 | Metrika | Formula |
 | --- | --- |
@@ -470,11 +481,11 @@ MVP muvaffaqiyat mezoni: 2 hafta ichida kamida 2–3 oshpaz haftalik faol bo'lsa
 
 ## Background job'lar va texnik talablar
 
-Platformaning yuragi — deadline'ni yopadigan job. U har daqiqada ishlaydi va bitta tranzaksiyada menyuni yopadi, bonusni hisoblaydi, qarz yozuvlarini yaratadi.
+Platformaning yuragi — deadline'ni yopadigan job. U har daqiqada ishlaydi va har bir menyu uchun alohida tranzaksiyada menyuni yopadi, bonusni hisoblaydi, qarz yozuvlarini yaratadi.
 
 | Job | Qachon | Nima qiladi | Takrorlanmaslik |
 | --- | --- | --- | --- |
-| PublishScheduledMenus | Har daqiqa | `publish_at` vaqti kelgan menyularni guruhlarga chiqaradi | `menu_posts`da yozuv bo'lsa, qayta yubormaydi |
+| PublishScheduledMenus | Har daqiqa | `publish_at` vaqti kelgan menyularning `pending` postlarini guruhlarga yuboradi | Faqat `pending` qator yuboriladi; (menu\_id, group\_id) unique |
 | CloseDeadlines | Har daqiqa | Deadline o'tgan menyuni yopadi, bonus va ledger yozadi, xulosani oshpazga yuboradi, postni yangilaydi | `FOR UPDATE SKIP LOCKED`, holat open → closed bir marta |
 | UpdateMenuPosts | Har 30 soniya (BackgroundService) | O'zgargan menyular postidagi hisoblagichni yangilaydi | Faqat o'zgarish bo'lsa |
 | DebtReminders | Juma 16:00 | Qarzi bor mijozlarga eslatma | Mijoz va hafta bo'yicha bir marta |
@@ -483,11 +494,17 @@ Platformaning yuragi — deadline'ni yopadigan job. U har daqiqada ishlaydi va b
 | TrialAndDueChecks | Har kuni 09:00 | Sinov va to'lov muddatlari, holat o'tishlari | Har bir o'tish bir marta |
 | WebhookHealthCheck | Har 5 daqiqa | `getWebhookInfo`, har bir bot bo'yicha, muammo bo'lsa ogohlantirish | 30 daqiqada bir marta |
 | RefreshStatsView | Har 5 daqiqa | `REFRESH MATERIALIZED VIEW CONCURRENTLY` | — |
-| CleanupExpiredLinks | Har kuni 04:00 | Eskirgan kuryer va taklif havolalarini o'chiradi | — |
+| CleanupExpiredLinks | Har kuni 04:00 | Eskirgan taklif havolalarini o'chiradi; eskirgan kuryer havolasini o'chirmaydi, tokenini bekor qiladi (`token` = NULL, `revoked_at`) | — |
 | DeadlineReminders | Har daqiqa | 30 daqiqa qolganda oshpazga joriy holat, 15 daqiqa qolganda eslatmani yoqqan mijozlarga xabar | Menyu va xabar turi bo'yicha bir marta |
 | NightlyBackup | Har kuni 03:30 | pg\_dump → age bilan shifrlash → R2'ga yuklash; muvaffaqiyatsiz bo'lsa owner'ga ogohlantirish | Sana bo'yicha bitta fayl |
 
 Hangfire'da eng qisqa takrorlanish 1 daqiqa, shuning uchun UpdateMenuPosts oddiy `BackgroundService` bo'ladi.
+
+**Menyu e'loni.** Menyu e'lon qilinganda (darhol yoki `publish_at` bo'yicha) tanlangan har bir guruh uchun `menu_posts`da `pending` qator yaratiladi. PublishScheduledMenus shu qatorlarni yuboradi: muvaffaqiyatli bo'lsa `posted` (`message_id`, `posted_at`), xato bo'lsa `failed` va `error`.
+
+**CloseDeadlines xatolari.** Har bir menyu alohida tranzaksiyada yopiladi: bitta menyuning xatosi qolganlarini to'xtatmaydi. Xato Sentry'ga yoziladi, menyuning `close_failures` hisoblagichi oshadi va `last_close_error` saqlanadi; muvaffaqiyatli yopilganda hisoblagich nolga qaytadi. Bitta menyu 3 marta ketma-ket yopilmasa, owner'ga ogohlantirish ketadi.
+
+**Kuryer havolalari** o'chirilmaydi: naqd pulni qaysi kuryer olgani `payments.courier_link_id` orqali tarixda qoladi. Eskirgan havolaning faqat tokeni bekor qilinadi.
 
 **Texnik talablar**
 
@@ -496,7 +513,7 @@ Hangfire'da eng qisqa takrorlanish 1 daqiqa, shuning uchun UpdateMenuPosts oddiy
 - **Takroriy so'rov**: buyurtma `client_request_id` (UUID) bilan yuboriladi, takroriy so'rov o'sha buyurtmani qaytaradi.
 - **Porsiya limiti** bitta atomik so'rov bilan: `UPDATE daily_menu_items SET sold_count = sold_count + @qty WHERE id = @id AND (portion_limit IS NULL OR sold_count + @qty <= portion_limit)`. 0 qator o'zgarsa, taom "tugadi".
 - **Deadline** serverda tekshiriladi; Mini App'dagi taymer faqat ko'rsatish uchun.
-- **Tranzaksiyalar**: buyurtma, uning qatorlari va `sold_count` bitta tranzaksiyada; deadline yopish, bonus va ledger ham bitta tranzaksiyada.
+- **Tranzaksiyalar**: buyurtma, uning qatorlari va `sold_count` bitta tranzaksiyada; deadline yopish, bonus va ledger ham bitta tranzaksiyada (har bir menyu uchun alohida).
 - **Indekslar**: orders (cook\_id, created\_at), orders (menu\_id), daily\_menus (status, deadline\_at), events (cook\_id, created\_at), ledger\_entries (cook\_customer\_id).
 - **Tezlik**: Mini App 4G'da 2 soniyadan tez ochiladi, JS bundle gzip'da 250 KB dan kichik, API javoblarining p95 qiymati 300 ms dan past.
 - **Til**: o'zbek (lotin) va rus; interfeys matnlari i18n fayllarda, bot matnlari `message_templates`da.
@@ -517,6 +534,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Limit 5 porsiya bo'lib, 6 kishi bir vaqtda buyurtma bersa: 5 tasi o'tadi, 1 tasiga "tugadi" deyiladi.
 - [ ] Bir xil `client_request_id` bilan ikki marta yuborilgan so'rov bitta buyurtma yaratadi.
 - [ ] Buyurtmadan keyin 30 soniya ichida guruh postidagi bonus progressi yangilanadi.
+- [ ] Oshpaz telefon orqali qo'shgan profil, shu odam Mini App'ni ochib telefonini tasdiqlagach, uning Mini App'dagi profili bilan birlashtiriladi. (3-qadam)
 
 **Oshpaz**
 
@@ -525,17 +543,20 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Deadline'dan keyin 1 daqiqa ichida oshpazga oshxona, qadoqlash va yetkazish ro'yxatlari keladi.
 - [ ] Chegarasi 10 bo'lgan ofisdan 10 ta buyurtma kelsa, hammasida yetkazish 0 so'm bo'ladi. Deadline'gacha bittasi bekor qilinsa, bonus qo'llanmaydi.
 - [ ] To'lov belgilansa, balans darhol yangilanadi va buyurtmalar eng eskisidan boshlab "to'landi" bo'ladi.
+- [ ] Menyu e'lon qilinganda tanlangan har bir guruh uchun `menu_posts`da `pending` qator yaratiladi. (4–5-qadam)
 
 **Platforma va xavfsizlik**
 
 - [ ] A oshpaz tokeni bilan B oshpazning menyusi, buyurtmasi yoki mijozini so'rash 404 qaytaradi.
+- [ ] A oshpaz B mijozining `user_id`si bilan profil yarata ham, profil `user_id`sini o'zgartira ham olmaydi.
 - [ ] Soxta `initData` bilan kelgan so'rov 401 qaytaradi.
 - [ ] Support roli hisob-fakturani o'zgartira olmaydi (403).
 - [ ] Oshpaz nomidan kirish 30 daqiqadan keyin tugaydi, `audit_log`da sababi bilan yozuv qoladi.
 - [ ] Bot guruhdan chiqarilsa, 1 daqiqa ichida dashboard'da ko'rinadi va owner xabar oladi.
 - [ ] Kechki hisobot 21:00 da keladi, 0 buyurtmali oshpazlar alohida belgilangan.
 - [ ] GenerateInvoices ikki marta ishga tushsa, dublikat hisob-faktura yaratilmaydi.
-- [ ] Barcha vaqtlar Toshkent vaqtida: 23:30 dagi buyurtma o'sha kun hisobiga tushadi.
+- [ ] Bitta buzilgan menyu boshqa menyularni yopishga xalaqit bermaydi; 3 marta ketma-ket yopilmagan menyu haqida owner ogohlantiriladi. (7-qadam)
+- [ ] Buyurtma o'z menyusining sanasi hisobiga tushadi; `created_at`ga asoslangan hisoblar (masalan, to'lovlar) Toshkent kuni bo'yicha.
 
 **Botlar**
 
@@ -554,6 +575,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 **Kuryer va zaxira**
 
 - [ ] Kuryer havolasi 24 soatdan keyin ochilmaydi va faqat tanlangan ofislarni ko'rsatadi.
+- [ ] CleanupExpiredLinks kuryer havolasini o'chirmaydi, faqat tokenini bekor qiladi; naqd pulni qaysi kuryer olgani saqlanadi. (7-qadam)
 - [ ] "Yetkazildi" belgisidan keyin 1 daqiqa ichida mijozga bot xabari keladi.
 - [ ] Kuryer kiritgan naqd summa oshpaz tasdiqlamaguncha balansni o'zgartirmaydi.
 - [ ] Kechagi zaxira R2'da shifrlangan holda turadi va undan bazani tiklash mumkin.

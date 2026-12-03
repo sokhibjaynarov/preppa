@@ -7,7 +7,11 @@ public sealed class User
 {
     public long Id { get; set; }
 
-    public long TelegramUserId { get; set; }
+    /// <summary>
+    /// Null for a phone customer a cook added by name and phone. Such a user is visible only to that cook
+    /// and gets no bot messages until they open the Mini App and their profiles are merged.
+    /// </summary>
+    public long? TelegramUserId { get; set; }
 
     public required string FirstName { get; set; }
 

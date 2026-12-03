@@ -118,13 +118,16 @@ public sealed class CookGraph
         var botError = new BotError { CookId = cook.Id, BotId = bot.BotId, Method = "sendMessage", ErrorCode = 403 };
         var analyticsEvent = new AnalyticsEvent { CookId = cook.Id, UserId = owner.Id, Type = EventType.CookRegistered };
         db.AddRange(group, profile, template, botError, analyticsEvent);
-        db.AuditLog.Add(new AuditLogEntry
+        var audit = new AuditLogEntry
         {
-            AdminUserId = admin.Id,
+            ActorType = AuditActorType.Owner,
+            ActorUserId = adminUser.Id,
+            CookId = cook.Id,
             ImpersonatingCookId = cook.Id,
             Action = "impersonation_started",
             Reason = "Test",
-        });
+        };
+        db.AuditLog.Add(audit);
         await db.SaveChangesAsync(cancellationToken);
 
         var dish = new Dish { CookId = cook.Id, Name = "Osh", Category = DishCategory.SecondCourse, Price = 30_000 };
@@ -147,7 +150,15 @@ public sealed class CookGraph
             PortionLimit = 20,
             SoldCount = 1,
         };
-        var post = new MenuPost { CookId = cook.Id, MenuId = menu.Id, GroupId = group.Id, MessageId = 42 };
+        var post = new MenuPost
+        {
+            CookId = cook.Id,
+            MenuId = menu.Id,
+            GroupId = group.Id,
+            Status = MenuPostStatus.Posted,
+            MessageId = 42,
+            PostedAt = DateTimeOffset.UtcNow,
+        };
         var order = NewOrder(cook.Id, menu.Id, profile.Id, office.Id, customer.Id);
         db.AddRange(menuItem, post, order);
         await db.SaveChangesAsync(cancellationToken);
@@ -252,6 +263,7 @@ public sealed class CookGraph
                 new(typeof(MessageTemplate), template.Id),
                 new(typeof(BotError), botError.Id),
                 new(typeof(AnalyticsEvent), analyticsEvent.Id),
+                new(typeof(AuditLogEntry), audit.Id),
                 new(typeof(Dish), dish.Id),
                 new(typeof(DailyMenu), menu.Id),
                 new(typeof(DailyMenuItem), menuItem.Id),

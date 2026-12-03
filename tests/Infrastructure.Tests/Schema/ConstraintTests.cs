@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Oshpazim.Domain.Bonuses;
 using Oshpazim.Domain.Cooks;
+using Oshpazim.Domain.Delivery;
 using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
@@ -204,6 +205,7 @@ public sealed class ConstraintTests(PostgresFixture fixture)
 
     [Theory]
     [InlineData(LedgerEntryType.OrderCharge, 30_000)]
+    [InlineData(LedgerEntryType.OrderCharge, 0)] // a 0 so'm order gets no ledger entry at all
     [InlineData(LedgerEntryType.Payment, -30_000)]
     [InlineData(LedgerEntryType.Adjustment, 0)]
     public async Task LedgerEntries_AmountSignMustMatchType(LedgerEntryType type, long amount)
@@ -290,6 +292,140 @@ public sealed class ConstraintTests(PostgresFixture fixture)
         Assert.All(
             [savedRule.CookId, savedPayment.CookId, savedEntry.CookId, savedApplication.CookId],
             cookId => Assert.Equal(graph.CookId, cookId));
+    }
+
+    [Fact]
+    public async Task Users_WithNeitherTelegramIdNorPhone_IsRejected()
+    {
+        await using var db = fixture.CreateContext(cookId: null);
+        db.Users.Add(new User { TelegramUserId = null, FirstName = "Noma'lum", Phone = null });
+
+        await DbAssert.ViolatesAsync(
+            PostgresErrorCodes.CheckViolation,
+            () => db.SaveChangesAsync(Ct),
+            "ck_users_telegram_or_phone");
+    }
+
+    [Fact]
+    public async Task Users_PhoneCustomersWithoutTelegramId_CanCoexist()
+    {
+        await using var db = fixture.CreateContext(cookId: null);
+        db.Users.AddRange(
+            new User { TelegramUserId = null, FirstName = "Bahrom", Phone = "+998901000001" },
+            new User { TelegramUserId = null, FirstName = "Gulnora", Phone = "+998901000002" });
+
+        await db.SaveChangesAsync(Ct);
+    }
+
+    [Fact]
+    public async Task CourierLinks_WithPayment_CannotBeDeleted_ButTheirTokenCanBeRevoked()
+    {
+        // CookGraph's courier link has a courier-entered payment: who took the cash must stay on record.
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        await using var db = fixture.CreateContext(cookId: null);
+
+        var deleted = Assert.IsType<PostgresException>(
+            (await Assert.ThrowsAnyAsync<Exception>(() => db.CourierLinks.IgnoreQueryFilters()
+                .Where(link => link.Id == graph.CourierLinkId)
+                .ExecuteDeleteAsync(Ct))).GetBaseException());
+        Assert.Equal(PostgresErrorCodes.RestrictViolation, deleted.SqlState);
+
+        var revokedAt = new DateTimeOffset(2026, 12, 5, 0, 0, 0, TimeSpan.Zero);
+        var revoked = await db.CourierLinks.IgnoreQueryFilters()
+            .Where(link => link.Id == graph.CourierLinkId)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(link => link.Token, (string?)null).SetProperty(link => link.RevokedAt, revokedAt),
+                Ct);
+
+        Assert.Equal(1, revoked);
+        var payment = await db.Payments.IgnoreQueryFilters().SingleAsync(p => p.Id == graph.PaymentId, Ct);
+        Assert.Equal(graph.CourierLinkId, payment.CourierLinkId);
+    }
+
+    [Theory]
+    [InlineData(false, false)] // no token and not revoked
+    [InlineData(true, true)] // revoked but the token still opens the page
+    public async Task CourierLinks_TokenAndRevokedAtMustAgree(bool hasToken, bool isRevoked)
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        await using var db = fixture.CreateContext(cookId: null);
+        db.CourierLinks.Add(new CourierLink
+        {
+            CookId = graph.CookId,
+            MenuId = graph.MenuId,
+            Token = hasToken ? CookGraph.NewToken() : null,
+            RevokedAt = isRevoked ? DateTimeOffset.UtcNow : null,
+            ExpiresAt = DateTimeOffset.UtcNow.AddHours(24),
+        });
+
+        await DbAssert.ViolatesAsync(
+            PostgresErrorCodes.CheckViolation,
+            () => db.SaveChangesAsync(Ct),
+            "ck_courier_links_token_or_revoked");
+    }
+
+    [Fact]
+    public async Task MenuPosts_PendingTargetHasNoMessage_ButAPostedOneMust()
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        await using var db = fixture.CreateContext(cookId: null);
+        var otherGroup = new TgGroup
+        {
+            CookId = graph.CookId,
+            CookBotId = graph.CookBotId,
+            ChatId = -CookGraph.NextTelegramId(),
+            Title = "Bank ofisi",
+            BotStatus = GroupBotStatus.Member,
+            LinkedAt = DateTimeOffset.UtcNow,
+        };
+        db.TgGroups.Add(otherGroup);
+        await db.SaveChangesAsync(Ct);
+
+        var target = new MenuPost { CookId = graph.CookId, MenuId = graph.MenuId, GroupId = otherGroup.Id };
+        db.MenuPosts.Add(target);
+        await db.SaveChangesAsync(Ct);
+        Assert.Equal(MenuPostStatus.Pending, target.Status);
+
+        target.Status = MenuPostStatus.Posted;
+        await DbAssert.ViolatesAsync(
+            PostgresErrorCodes.CheckViolation,
+            () => db.SaveChangesAsync(Ct),
+            "ck_menu_posts_posted_has_message");
+    }
+
+    [Fact]
+    public async Task DailyMenus_NegativeCloseFailures_IsRejected()
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        await using var db = fixture.CreateContext(cookId: null);
+        var menu = await db.DailyMenus.IgnoreQueryFilters().SingleAsync(m => m.Id == graph.MenuId, Ct);
+        menu.CloseFailures = -1;
+
+        await DbAssert.ViolatesAsync(
+            PostgresErrorCodes.CheckViolation,
+            () => db.SaveChangesAsync(Ct),
+            "ck_daily_menus_close_failures_non_negative");
+    }
+
+    [Theory]
+    [InlineData(AuditActorType.Cook, false, false, "ck_audit_log_actor_user")] // a cook action without the cook's user
+    [InlineData(AuditActorType.System, true, false, "ck_audit_log_actor_user")] // a system action with a user
+    [InlineData(AuditActorType.Courier, false, false, "ck_audit_log_courier_link")] // a courier action without its link
+    public async Task AuditLog_ActorColumnsMustMatchActorType(
+        AuditActorType actorType, bool withUser, bool withCourierLink, string constraint)
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        await using var db = fixture.CreateContext(cookId: null);
+        db.AuditLog.Add(new AuditLogEntry
+        {
+            ActorType = actorType,
+            ActorUserId = withUser ? graph.OwnerUserId : null,
+            CourierLinkId = withCourierLink ? graph.CourierLinkId : null,
+            CookId = graph.CookId,
+            Action = "payment_marked",
+        });
+
+        await DbAssert.ViolatesAsync(PostgresErrorCodes.CheckViolation, () => db.SaveChangesAsync(Ct), constraint);
     }
 
     private static Order NewOrderFor(CookGraph graph) =>

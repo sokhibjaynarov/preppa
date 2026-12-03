@@ -51,19 +51,31 @@ public sealed class PostgresFixture : IAsyncLifetime
         _options = _optionsScope.Value.ServiceProvider.GetRequiredService<DbContextOptions<OshpazimDbContext>>();
     }
 
-    /// <summary>A context scoped to <paramref name="cookId"/>, or with no tenant when it is null.</summary>
+    /// <summary>
+    /// A context acting as cook <paramref name="cookId"/> (the cook's panel), or a platform context
+    /// with no tenant when it is null.
+    /// </summary>
     public OshpazimDbContext CreateContext(long? cookId)
     {
         var tenant = new CookTenant();
         if (cookId is long id)
         {
-            tenant.Set(id);
+            tenant.SetCook(id);
         }
 
-        return new OshpazimDbContext(
-            _options ?? throw new InvalidOperationException("The fixture is not initialized."),
-            tenant);
+        return CreateContext(tenant);
     }
+
+    /// <summary>A context acting as customer <paramref name="userId"/> in cook <paramref name="cookId"/>'s Mini App.</summary>
+    public OshpazimDbContext CreateCustomerContext(long cookId, long userId)
+    {
+        var tenant = new CookTenant();
+        tenant.SetCustomer(cookId, userId);
+        return CreateContext(tenant);
+    }
+
+    private OshpazimDbContext CreateContext(CookTenant tenant) =>
+        new(_options ?? throw new InvalidOperationException("The fixture is not initialized."), tenant);
 
     public async ValueTask DisposeAsync()
     {

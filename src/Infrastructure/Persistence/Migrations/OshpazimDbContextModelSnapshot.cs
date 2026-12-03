@@ -629,12 +629,15 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint[]")
                         .HasColumnName("office_ids");
 
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
                     b.Property<DateTimeOffset?>("StartedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("started_at");
 
                     b.Property<string>("Token")
-                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("token");
 
@@ -651,7 +654,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.HasIndex("MenuId", "CookId")
                         .HasDatabaseName("ix_courier_links_menu_id_cook_id");
 
-                    b.ToTable("courier_links", (string)null);
+                    b.ToTable("courier_links", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_courier_links_token_or_revoked", "(token IS NULL) = (revoked_at IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Oshpazim.Domain.Finance.Invoice", b =>
@@ -884,6 +890,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<int>("CloseFailures")
+                        .HasColumnType("integer")
+                        .HasColumnName("close_failures");
+
                     b.Property<DateTimeOffset?>("ClosedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("closed_at");
@@ -915,6 +925,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("delivery_to");
 
+                    b.Property<string>("LastCloseError")
+                        .HasColumnType("text")
+                        .HasColumnName("last_close_error");
+
                     b.Property<DateTimeOffset?>("PublishAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("publish_at");
@@ -938,6 +952,8 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
 
                     b.ToTable("daily_menus", null, t =>
                         {
+                            t.HasCheckConstraint("ck_daily_menus_close_failures_non_negative", "close_failures >= 0");
+
                             t.HasCheckConstraint("ck_daily_menus_status", "status IN ('draft', 'scheduled', 'open', 'closed', 'delivered', 'cancelled')");
                         });
                 });
@@ -1097,6 +1113,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<string>("Error")
+                        .HasColumnType("text")
+                        .HasColumnName("error");
+
                     b.Property<long>("GroupId")
                         .HasColumnType("bigint")
                         .HasColumnName("group_id");
@@ -1109,9 +1129,18 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("menu_id");
 
-                    b.Property<long>("MessageId")
+                    b.Property<long?>("MessageId")
                         .HasColumnType("bigint")
                         .HasColumnName("message_id");
+
+                    b.Property<DateTimeOffset?>("PostedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("posted_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
 
                     b.HasKey("Id")
                         .HasName("pk_menu_posts");
@@ -1126,7 +1155,12 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_menu_posts_menu_id_group_id");
 
-                    b.ToTable("menu_posts", (string)null);
+                    b.ToTable("menu_posts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_menu_posts_posted_has_message", "(status = 'posted') = (message_id IS NOT NULL AND posted_at IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_menu_posts_status", "status IN ('pending', 'posted', 'failed')");
+                        });
                 });
 
             modelBuilder.Entity("Oshpazim.Domain.Orders.Order", b =>
@@ -1331,9 +1365,14 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("action");
 
-                    b.Property<long>("AdminUserId")
+                    b.Property<string>("ActorType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("actor_type");
+
+                    b.Property<long?>("ActorUserId")
                         .HasColumnType("bigint")
-                        .HasColumnName("admin_user_id");
+                        .HasColumnName("actor_user_id");
 
                     b.Property<string>("After")
                         .HasColumnType("jsonb")
@@ -1342,6 +1381,15 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.Property<string>("Before")
                         .HasColumnType("jsonb")
                         .HasColumnName("before");
+
+                    b.Property<long?>("CookId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("cook_id");
+
+                    b.Property<long?>("CourierLinkId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("courier_link_id");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -1368,13 +1416,28 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_audit_log");
 
-                    b.HasIndex("AdminUserId")
-                        .HasDatabaseName("ix_audit_log_admin_user_id");
+                    b.HasIndex("ActorUserId")
+                        .HasDatabaseName("ix_audit_log_actor_user_id");
+
+                    b.HasIndex("CookId")
+                        .HasDatabaseName("ix_audit_log_cook_id");
 
                     b.HasIndex("ImpersonatingCookId")
                         .HasDatabaseName("ix_audit_log_impersonating_cook_id");
 
-                    b.ToTable("audit_log", (string)null);
+                    b.HasIndex("CourierLinkId", "CookId")
+                        .HasDatabaseName("ix_audit_log_courier_link_id_cook_id");
+
+                    b.ToTable("audit_log", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_audit_log_actor_type", "actor_type IN ('owner', 'support', 'cook', 'courier', 'system')");
+
+                            t.HasCheckConstraint("ck_audit_log_actor_user", "(actor_type IN ('owner', 'support', 'cook')) = (actor_user_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_audit_log_cook", "actor_type NOT IN ('cook', 'courier') OR cook_id IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_audit_log_courier_link", "(actor_type = 'courier') = (courier_link_id IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Oshpazim.Domain.Platform.BotError", b =>
@@ -1395,6 +1458,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnName("chat_id");
 
                     b.Property<long?>("CookId")
+                        .IsConcurrencyToken()
                         .HasColumnType("bigint")
                         .HasColumnName("cook_id");
 
@@ -1551,6 +1615,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<long?>("CookId")
+                        .IsConcurrencyToken()
                         .HasColumnType("bigint")
                         .HasColumnName("cook_id");
 
@@ -1735,7 +1800,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("phone");
 
-                    b.Property<long>("TelegramUserId")
+                    b.Property<long?>("TelegramUserId")
                         .HasColumnType("bigint")
                         .HasColumnName("telegram_user_id");
 
@@ -1753,6 +1818,8 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.ToTable("users", null, t =>
                         {
                             t.HasCheckConstraint("ck_users_language", "language IN ('uz', 'ru')");
+
+                            t.HasCheckConstraint("ck_users_telegram_or_phone", "telegram_user_id IS NOT NULL OR phone IS NOT NULL");
                         });
                 });
 
@@ -2115,18 +2182,30 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Oshpazim.Domain.Platform.AuditLogEntry", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Users.AdminUser", null)
+                    b.HasOne("Oshpazim.Domain.Users.User", null)
                         .WithMany()
-                        .HasForeignKey("AdminUserId")
+                        .HasForeignKey("ActorUserId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_audit_log_admin_users_admin_user_id");
+                        .HasConstraintName("fk_audit_log_users_actor_user_id");
+
+                    b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
+                        .WithMany()
+                        .HasForeignKey("CookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_audit_log_cooks_cook_id");
 
                     b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
                         .WithMany()
                         .HasForeignKey("ImpersonatingCookId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_audit_log_cooks_impersonating_cook_id");
+
+                    b.HasOne("Oshpazim.Domain.Delivery.CourierLink", null)
+                        .WithMany()
+                        .HasForeignKey("CourierLinkId", "CookId")
+                        .HasPrincipalKey("Id", "CookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_audit_log_courier_links_courier_link_id_cook_id");
                 });
 
             modelBuilder.Entity("Oshpazim.Domain.Platform.BotError", b =>

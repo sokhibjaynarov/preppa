@@ -76,6 +76,9 @@ public sealed partial class OshpazimDbContext(DbContextOptions<OshpazimDbContext
     /// <summary>The cook this context is scoped to; null means no tenant.</summary>
     internal long? CurrentCookId => tenant.CookId;
 
+    /// <summary>The customer acting in their own Mini App session; null when the cook acts.</summary>
+    internal long? CurrentCustomerUserId => tenant.CustomerUserId;
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(OshpazimDbContext).Assembly);

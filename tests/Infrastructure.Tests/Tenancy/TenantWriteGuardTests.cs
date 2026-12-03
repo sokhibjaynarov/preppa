@@ -218,12 +218,12 @@ public sealed class TenantWriteGuardTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task UpdatingExistingUser_WhileAddingTheirFirstProfileAtThisCook_Succeeds()
+    public async Task CustomerSession_CreatesItsOwnFirstProfile_AndUpdatesItsUser()
     {
         var a = await CookGraph.SeedAsync(fixture, Ct);
         var b = await CookGraph.SeedAsync(fixture, Ct);
 
-        await using (var db = fixture.CreateContext(a.CookId))
+        await using (var db = fixture.CreateCustomerContext(a.CookId, b.CustomerUserId))
         {
             // First visit to A's Mini App by B's customer: the login flow loaded the user without the filter.
             var user = await db.Users.IgnoreQueryFilters([TenantFilter.Name]).SingleAsync(u => u.Id == b.CustomerUserId, Ct);
@@ -235,6 +235,119 @@ public sealed class TenantWriteGuardTests(PostgresFixture fixture)
         await using var check = fixture.CreateContext(a.CookId);
         var visible = await check.Users.SingleAsync(u => u.Id == b.CustomerUserId, Ct);
         Assert.Equal("+998907654321", visible.Phone);
+    }
+
+    [Fact]
+    public async Task ChangingProfileUserId_InCookContext_Throws_AndNothingLeaks()
+    {
+        var a = await CookGraph.SeedAsync(fixture, Ct);
+        var b = await CookGraph.SeedAsync(fixture, Ct);
+
+        await using (var db = fixture.CreateContext(a.CookId))
+        {
+            var profile = await db.CookCustomers.SingleAsync(c => c.Id == a.CookCustomerId, Ct);
+            profile.UserId = b.CustomerUserId;
+
+            await Assert.ThrowsAsync<CrossTenantWriteException>(() => db.SaveChangesAsync(Ct));
+        }
+
+        await using var check = fixture.CreateContext(a.CookId);
+        Assert.Null(await check.Users.SingleOrDefaultAsync(u => u.Id == b.CustomerUserId, Ct));
+        var unchanged = await check.CookCustomers.SingleAsync(c => c.Id == a.CookCustomerId, Ct);
+        Assert.Equal(a.CustomerUserId, unchanged.UserId);
+    }
+
+    [Fact]
+    public async Task AddingProfileForExistingUser_InCookContext_Throws()
+    {
+        var a = await CookGraph.SeedAsync(fixture, Ct);
+        var b = await CookGraph.SeedAsync(fixture, Ct);
+
+        await using (var db = fixture.CreateContext(a.CookId))
+        {
+            db.CookCustomers.Add(new CookCustomer { UserId = b.CustomerUserId });
+
+            await Assert.ThrowsAsync<CrossTenantWriteException>(() => db.SaveChangesAsync(Ct));
+        }
+
+        await using var check = fixture.CreateContext(a.CookId);
+        Assert.Null(await check.Users.SingleOrDefaultAsync(u => u.Id == b.CustomerUserId, Ct));
+    }
+
+    [Fact]
+    public async Task AddingPhoneCustomer_InCookContext_CreatesUserVisibleOnlyToThatCook()
+    {
+        var a = await CookGraph.SeedAsync(fixture, Ct);
+        var b = await CookGraph.SeedAsync(fixture, Ct);
+        var phoneCustomer = new User { TelegramUserId = null, FirstName = "Bahrom aka", Phone = "+998901234500" };
+
+        await using (var db = fixture.CreateContext(a.CookId))
+        {
+            db.CookCustomers.Add(new CookCustomer { User = phoneCustomer, OfficeId = a.OfficeId });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await using var asA = fixture.CreateContext(a.CookId);
+        await using var asB = fixture.CreateContext(b.CookId);
+        Assert.NotNull(await asA.Users.SingleOrDefaultAsync(u => u.Id == phoneCustomer.Id, Ct));
+        Assert.Null(await asB.Users.SingleOrDefaultAsync(u => u.Id == phoneCustomer.Id, Ct));
+    }
+
+    [Fact]
+    public async Task AddingUserWithTelegramId_InCookContext_Throws()
+    {
+        var a = await CookGraph.SeedAsync(fixture, Ct);
+
+        // Only the Telegram login (platform code) creates users with a Telegram id; a cook adds phone customers.
+        await using var db = fixture.CreateContext(a.CookId);
+        db.CookCustomers.Add(new CookCustomer { User = CookGraph.NewUser("Soxta") });
+
+        await Assert.ThrowsAsync<CrossTenantWriteException>(() => db.SaveChangesAsync(Ct));
+    }
+
+    [Fact]
+    public async Task UpdateByAttachingOtherCooksTemplateId_FailsAndLeavesTemplateUnchanged()
+    {
+        var a = await CookGraph.SeedAsync(fixture, Ct);
+        var b = await CookGraph.SeedAsync(fixture, Ct);
+        var bTemplate = b.Rows.Single(row => row.Entity == typeof(MessageTemplate));
+
+        await using (var db = fixture.CreateContext(a.CookId))
+        {
+            db.MessageTemplates.Update(new MessageTemplate
+            {
+                Id = bTemplate.Id,
+                CookId = a.CookId,
+                Key = "welcome",
+                Lang = Language.Ru,
+                Text = "A's text",
+            });
+
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => db.SaveChangesAsync(Ct));
+        }
+
+        await using var check = fixture.CreateContext(cookId: null);
+        var saved = await check.MessageTemplates.IgnoreQueryFilters().SingleAsync(t => t.Id == bTemplate.Id, Ct);
+        Assert.Equal(b.CookId, saved.CookId);
+        Assert.Equal("Xush kelibsiz", saved.Text);
+    }
+
+    [Fact]
+    public async Task AuditEntryForOtherCook_InCookContext_Throws()
+    {
+        var a = await CookGraph.SeedAsync(fixture, Ct);
+        var b = await CookGraph.SeedAsync(fixture, Ct);
+
+        await using var db = fixture.CreateContext(a.CookId);
+        db.AuditLog.Add(new AuditLogEntry
+        {
+            ActorType = AuditActorType.Cook,
+            ActorUserId = a.OwnerUserId,
+            CookId = b.CookId,
+            Action = "payment_marked",
+        });
+
+        await Assert.ThrowsAsync<CrossTenantWriteException>(() => db.SaveChangesAsync(Ct));
     }
 
     private static Dish NewDish(long cookId, string name) =>

@@ -14,9 +14,13 @@ public sealed class CourierLink : ICookOwned
     /// <summary>Offices on this link; null means all of the menu's offices.</summary>
     public long[]? OfficeIds { get; set; }
 
-    public required string Token { get; set; }
+    /// <summary>The link's secret; null once revoked. The row stays: it records who collected cash.</summary>
+    public string? Token { get; set; }
 
     public DateTimeOffset ExpiresAt { get; set; }
+
+    /// <summary>When CleanupExpiredLinks revoked the token.</summary>
+    public DateTimeOffset? RevokedAt { get; set; }
 
     public DateTimeOffset? StartedAt { get; set; }
 
