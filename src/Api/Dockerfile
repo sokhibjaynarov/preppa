@@ -30,6 +30,9 @@ COPY --from=build /app ./
 
 # Non-root user provided by the base image (UID 1654).
 USER $APP_UID
+
+# The Release build must convert a photo in this runtime image (SkiaSharp native library); the build fails otherwise.
+RUN ["dotnet", "Oshpazim.Api.dll", "check-images"]
 EXPOSE 8080
 ENV ASPNETCORE_HTTP_PORTS=8080
 

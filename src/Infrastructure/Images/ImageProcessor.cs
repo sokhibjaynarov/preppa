@@ -1,0 +1,178 @@
+using SkiaSharp;
+
+namespace Oshpazim.Infrastructure.Images;
+
+/// <summary>
+/// Turns an uploaded photo into the stored form (SPEC "Rasmlar"): WebP, longest side at most 800 px,
+/// EXIF orientation applied to the pixels, and no metadata at all (EXIF/GPS, XMP, IPTC, ICC).
+/// Metadata never survives because only decoded pixels are re-encoded, in sRGB with no color profile.
+/// </summary>
+public static class ImageProcessor
+{
+    /// <summary>Largest accepted upload.</summary>
+    public const int MaxBytes = 10 * 1024 * 1024;
+
+    /// <summary>Largest accepted width × height, read from the header before any pixel is decoded.</summary>
+    public const long MaxPixels = 40_000_000;
+
+    /// <summary>Longest side of a stored image; smaller images keep their size.</summary>
+    public const int MaxSide = 800;
+
+    private const int WebpQuality = 80;
+
+    private static readonly SKSamplingOptions Sampling = new(SKCubicResampler.Mitchell);
+
+    public static ProcessedImage ToWebp(byte[] source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (source.Length > MaxBytes)
+        {
+            throw new ImageRejectedException(ImageRejection.TooLarge);
+        }
+
+        using var pixels = Decode(source, out var origin);
+        using var oriented = Orient(pixels, origin);
+        using var encoded = oriented.PeekPixels().Encode(new SKWebpEncoderOptions(SKWebpEncoderCompression.Lossy, WebpQuality))
+            ?? throw new InvalidOperationException("WebP encoding failed.");
+        return new ProcessedImage(encoded.ToArray(), oriented.Width, oriented.Height);
+    }
+
+    /// <summary>
+    /// Decodes into sRGB at no more than <see cref="MaxSide"/> on the longest side (before orientation).
+    /// JPEG and WebP decode natively at a reduced scale, so a large photo never needs its full-size pixels.
+    /// </summary>
+    private static SKBitmap Decode(byte[] source, out SKEncodedOrigin origin)
+    {
+        using var data = SKData.CreateCopy(source);
+        using var codec = SKCodec.Create(data) ?? throw new ImageRejectedException(ImageRejection.NotAnImage);
+
+        if (codec.EncodedFormat is not (SKEncodedImageFormat.Jpeg or SKEncodedImageFormat.Png or SKEncodedImageFormat.Webp))
+        {
+            throw new ImageRejectedException(ImageRejection.UnsupportedFormat);
+        }
+
+        var info = codec.Info;
+        if (info.Width <= 0 || info.Height <= 0)
+        {
+            throw new ImageRejectedException(ImageRejection.NotAnImage);
+        }
+
+        if ((long)info.Width * info.Height > MaxPixels)
+        {
+            throw new ImageRejectedException(ImageRejection.TooManyPixels);
+        }
+
+        var target = FitInside(info.Width, info.Height);
+        var decodeSize = DecodeSize(codec, target);
+        var alphaType = info.AlphaType == SKAlphaType.Opaque ? SKAlphaType.Opaque : SKAlphaType.Premul;
+        using var srgb = SKColorSpace.CreateSrgb();
+        var decoded = new SKBitmap(new SKImageInfo(decodeSize.Width, decodeSize.Height, SKColorType.Rgba8888, alphaType, srgb));
+        try
+        {
+            // Anything but a complete decode (truncated or corrupt data) is rejected.
+            if (codec.GetPixels(decoded.Info, decoded.GetPixels()) != SKCodecResult.Success)
+            {
+                throw new ImageRejectedException(ImageRejection.NotAnImage);
+            }
+
+            origin = codec.EncodedOrigin;
+            if (decodeSize == target)
+            {
+                return decoded;
+            }
+
+            var resized = new SKBitmap(new SKImageInfo(target.Width, target.Height, SKColorType.Rgba8888, alphaType, srgb));
+            if (!decoded.ScalePixels(resized, Sampling))
+            {
+                resized.Dispose();
+                throw new InvalidOperationException("Image resize failed.");
+            }
+
+            decoded.Dispose();
+            return resized;
+        }
+        catch
+        {
+            decoded.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>The smallest size the codec decodes natively that is still at least <paramref name="target"/>.</summary>
+    private static SKSizeI DecodeSize(SKCodec codec, SKSizeI target)
+    {
+        var full = codec.Info.Size;
+        if (target == full)
+        {
+            return full;
+        }
+
+        var scaled = codec.GetScaledDimensions((float)target.Width / full.Width);
+        return scaled.Width >= target.Width && scaled.Height >= target.Height && scaled.Width <= full.Width ? scaled : full;
+    }
+
+    private static SKSizeI FitInside(int width, int height)
+    {
+        var longest = Math.Max(width, height);
+        if (longest <= MaxSide)
+        {
+            return new SKSizeI(width, height);
+        }
+
+        var scale = (double)MaxSide / longest;
+        return new SKSizeI(
+            Math.Max(1, (int)Math.Round(width * scale)),
+            Math.Max(1, (int)Math.Round(height * scale)));
+    }
+
+    /// <summary>
+    /// Redraws the pixels as EXIF orientation says they must be displayed, into a bitmap with no color space
+    /// (the pixels are already sRGB), so the encoder writes no ICC profile.
+    /// </summary>
+    private static SKBitmap Orient(SKBitmap source, SKEncodedOrigin origin)
+    {
+        var (w, h) = (source.Width, source.Height);
+        var swap = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop
+            or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
+
+        // x' = ScaleX·x + SkewX·y + TransX, y' = SkewY·x + ScaleY·y + TransY (source → output).
+        var matrix = origin switch
+        {
+            SKEncodedOrigin.TopRight => new SKMatrix(-1, 0, w, 0, 1, 0, 0, 0, 1),
+            SKEncodedOrigin.BottomRight => new SKMatrix(-1, 0, w, 0, -1, h, 0, 0, 1),
+            SKEncodedOrigin.BottomLeft => new SKMatrix(1, 0, 0, 0, -1, h, 0, 0, 1),
+            SKEncodedOrigin.LeftTop => new SKMatrix(0, 1, 0, 1, 0, 0, 0, 0, 1),
+            SKEncodedOrigin.RightTop => new SKMatrix(0, -1, h, 1, 0, 0, 0, 0, 1),
+            SKEncodedOrigin.RightBottom => new SKMatrix(0, -1, h, -1, 0, w, 0, 0, 1),
+            SKEncodedOrigin.LeftBottom => new SKMatrix(0, 1, 0, -1, 0, w, 0, 0, 1),
+            _ => SKMatrix.Identity,
+        };
+
+        var output = new SKBitmap(new SKImageInfo(
+            swap ? h : w, swap ? w : h, SKColorType.Rgba8888, source.AlphaType, colorspace: null));
+        using var canvas = new SKCanvas(output);
+        canvas.Clear(SKColors.Transparent);
+        canvas.SetMatrix(matrix);
+        canvas.DrawBitmap(source, 0, 0, SKSamplingOptions.Default);
+        canvas.Flush();
+        return output;
+    }
+}
+
+public sealed record ProcessedImage(byte[] Content, int Width, int Height)
+{
+    public const string ContentType = "image/webp";
+}
+
+public enum ImageRejection
+{
+    TooLarge,
+    NotAnImage,
+    UnsupportedFormat,
+    TooManyPixels,
+}
+
+public sealed class ImageRejectedException(ImageRejection reason) : Exception($"Image rejected: {reason}.")
+{
+    public ImageRejection Reason { get; } = reason;
+}

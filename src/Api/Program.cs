@@ -8,6 +8,13 @@ using Oshpazim.Api.Telegram;
 using Oshpazim.Infrastructure;
 using Oshpazim.Infrastructure.Persistence;
 
+// Build-time check of the Docker image (native Skia library loads, a photo converts); no host, no settings.
+if (args is ["check-images"])
+{
+    Console.WriteLine(Oshpazim.Infrastructure.Images.ImageSelfCheck.Run());
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Errors go to Sentry when Sentry:Dsn is set (env Sentry__Dsn); without a DSN the SDK stays off.
