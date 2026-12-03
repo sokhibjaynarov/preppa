@@ -5,7 +5,7 @@
 **Architecture:**
 - Backend: `/api/cook/*` endpoint'lari `RequireCookTenant()` ostida; vaqt kiritish Asia/Tashkent, saqlash UTC; pul `long`.
 - Buyurtma servisi (`src/Infrastructure/Orders`): deadline serverda, porsiya limiti bitta atomik `UPDATE`, buyurtma + qatorlar + `sold_count` bitta tranzaksiyada, `client_request_id` bo'yicha idempotent.
-- Rasmlar: `IImageStore` (R2, AWSSDK.S3) va `ImageProcessor` (ImageSharp): 10 MB gacha yuklash, piksel bo'yicha dekodlash chegarasi, 800 px WebP, EXIF/XMP/IPTC/ICC metadata to'liq o'chiriladi; rasm bo'lmagan fayl → 400. Bazada faqat object key.
+- Rasmlar: `IImageStore` (R2, AWSSDK.S3) va `ImageProcessor` (SkiaSharp): 10 MB gacha yuklash, piksel bo'yicha dekodlash chegarasi, 800 px WebP, EXIF/XMP/IPTC/ICC metadata to'liq o'chiriladi; rasm bo'lmagan fayl → 400. Bazada faqat object key.
 - Menyu postlari: `menu_posts` doimiy navbat; `MenuPostPublisher` (BackgroundService) `pending` → `posted`/`failed`, `MenuPostUpdater` (BackgroundService) har 30 soniyada, faqat o'zgarish bo'lsa `editMessageCaption`. Hangfire 7-qadamda.
 - Frontend: React 19 + TypeScript + Vite, TanStack Query, o'z yengil router'i, `@tma.js/sdk-react` (BackButton, MainButton), o'z komponentlari Telegram mavzusi CSS o'zgaruvchilari (`--tg-theme-*`) bilan, UI kutubxonasi yo'q; matnlar `uz.ts`/`ru.ts`; ekranlar lazy.
 
@@ -17,7 +17,14 @@
 
 1. Ro'yxatdan o'tish platforma botida qoladi (4-qadam). Mini App'da "boshlash" checklist'i: bot holati va Main Mini App, guruh havolasi va ulangan guruhlar, ofislar, taomlar, menyu.
 2. Buyurtma servisi shu qadamda; uning uchta qabul mezoni shu qadamda test qilinadi. 6-qadam mijoz API'si shu servisni ishlatadi.
-3. ImageSharp. Build-time litsenziya kaliti so'ralsa — to'xtab foydalanuvchiga aytiladi. Qayta kodlashda EXIF, XMP, IPTC (va ICC) to'liq o'chiriladi; GPS'li rasm testi. Yuklash 10 MB, dekodlash piksel bo'yicha cheklangan; rasm bo'lmagan fayl → 400.
+3. **SkiaSharp (MIT), ImageSharp emas.** Sabab: ImageSharp 3.2+ build vaqtida litsenziya kalitini talab qiladi (tekshirildi: 3.2.1 va 4.1.4 Release build'da kalitsiz xato, Debug'da ogohlantirish; 3.1.12 kalitsiz, lekin ma'lum zaifliklar GHSA-gwg2-r3hj-4w44, GHSA-wmxv-xphr-5c9g bilan).
+   - `SkiaSharp` va `SkiaSharp.NativeAssets.Linux.NoDependencies` versiyalari `Directory.Packages.props`da aniq qotiriladi.
+   - Docker image'da Release build ham, runtime ham ishlashi tekshiriladi: container ichida bitta rasm yuklash testi o'tadi.
+   - EXIF orientation (`SKCodec.EncodedOrigin`) metadata o'chirilishidan oldin piksellarga qo'llanadi; test: orientation=6 rasm natijada to'g'ri turadi va metadata qolmaydi.
+   - Qayta kodlashda EXIF, XMP, IPTC (va ICC) to'liq o'chiriladi; GPS'li rasm testi.
+   - Yuklash 10 MB, dekodlash piksel bo'yicha cheklangan (sarlavhadan, dekodlashdan oldin); rasm bo'lmagan fayl → 400.
+   - SPEC va CLAUDE.md'da ImageSharp → SkiaSharp, sababi bir qatorda.
+   - GitHub repo ochilgach NuGet uchun Dependabot yoqiladi (kutubxona begona rasmlarni ochadi) — repo ochilganda, hozir remote yo'q.
 4. MinIO yo'q. API testlarida soxta saqlagich; dev va bitta Infrastructure integratsion testi uchun alohida R2 bucket `oshpazim-dev`, kalitlar `.env`dan; kalit bo'lmasa (CI) shu test skip. SPEC va CLAUDE.md'ga yoziladi.
 5. "Qabulni hozir yopish" deadline'ni hozirga suradi (server shu zahoti qabulni to'xtatadi); to'liq yopish (bonus, ledger, xulosa, post "Qabul yopildi") — 7-qadam.
 6. Post rasmi: rasmi bor birinchi taom, bo'lmasa oshpaz rasmi, bo'lmasa matnli xabar. Telegram'ga JPEG yuboriladi (R2'dagi WebP'dan o'giriladi). Tugma: `has_main_web_app` bo'lsa `t.me/<bot>?startapp=m_<id>`, aks holda `t.me/<bot>?start=m_<id>`.
@@ -73,7 +80,7 @@
 
 ## Vazifalar
 
-1. Rasmlar: ImageSharp + AWSSDK.S3, `ImageProcessor`, `IImageStore`/`R2ImageStore`, sozlamalar; testlar (GPS metadata, 800 px WebP, rasm emas → xato, piksel chegarasi; R2 integratsion testi kalit bo'lmasa skip).
+1. Rasmlar: SkiaSharp + AWSSDK.S3, `ImageProcessor`, `IImageStore`/`R2ImageStore`, sozlamalar; testlar (GPS metadata, EXIF orientation=6, 800 px WebP, rasm emas → xato, 10 MB va piksel chegarasi; R2 integratsion testi kalit bo'lmasa skip; Docker image ichida rasm yuklash).
 2. Buyurtma servisi va uchta mezon testi.
 3. Oshpaz API: taomlar (+rasm), ofislar, bonus qoidalari, sozlamalar (+rasm), menyular (yaratish, nusxalash, e'lon, taom qo'shish, "tugadi", qabulni yopish), bugun, buyurtmalar, telefon mijozi, "boshlash" holati; izolyatsiya testlari.
 4. Menyu postlari: publisher va updater, post matni/rasmi/tugmasi; testlar.
