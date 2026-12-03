@@ -1,0 +1,27 @@
+using Oshpazim.Domain.Users;
+
+namespace Oshpazim.Domain.Cooks;
+
+/// <summary>A user's customer profile with one cook. Balances are kept per cook.</summary>
+public sealed class CookCustomer : ICookOwned
+{
+    public long Id { get; set; }
+
+    public long CookId { get; set; }
+
+    public long UserId { get; set; }
+
+    public User User { get; set; } = null!;
+
+    public long? OfficeId { get; set; }
+
+    /// <summary>Credit limit in whole so'm; null means no limit.</summary>
+    public long? CreditLimit { get; set; }
+
+    public bool RemindersEnabled { get; set; }
+
+    /// <summary>Whether the cook's bot may message the customer (<c>requestWriteAccess</c>).</summary>
+    public bool CanMessage { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+}

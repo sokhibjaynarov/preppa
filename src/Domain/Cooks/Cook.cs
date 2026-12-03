@@ -1,0 +1,51 @@
+using Oshpazim.Domain.Users;
+
+namespace Oshpazim.Domain.Cooks;
+
+/// <summary>A home cook: the tenant. Every cook-owned row points to one.</summary>
+public sealed class Cook
+{
+    public long Id { get; set; }
+
+    public long OwnerUserId { get; set; }
+
+    public User Owner { get; set; } = null!;
+
+    public required string DisplayName { get; set; }
+
+    /// <summary>Cloudflare R2 object key of the photo.</summary>
+    public string? PhotoKey { get; set; }
+
+    public string? Phone { get; set; }
+
+    public string? District { get; set; }
+
+    public CookStatus Status { get; set; } = CookStatus.Trial;
+
+    public DateTimeOffset? TrialEndsAt { get; set; }
+
+    public long? PlanId { get; set; }
+
+    /// <summary>Where the cook came from, e.g. <c>landing</c> from <c>start=src_landing</c>.</summary>
+    public string? Source { get; set; }
+
+    /// <summary>ISO weekdays (1 = Monday … 7 = Sunday). Default: Monday–Friday.</summary>
+    public int[] WorkDays { get; set; } = [1, 2, 3, 4, 5];
+
+    /// <summary>Default order deadline as Asia/Tashkent time of day.</summary>
+    public TimeOnly? DefaultDeadline { get; set; }
+
+    /// <summary>Payment details shown to customers, raw JSON (jsonb).</summary>
+    public string? PaymentDetails { get; set; }
+
+    public bool CreditAllowed { get; set; }
+
+    /// <summary>Block (true) or only warn (false) when a customer exceeds the credit limit.</summary>
+    public bool CreditBlock { get; set; }
+
+    public DateTimeOffset? LastActiveAt { get; set; }
+
+    public string? Notes { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+}
