@@ -1,4 +1,6 @@
 using System.Net.Http.Headers;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Logging;
 using Oshpazim.Api.Tests;
 using Testcontainers.PostgreSql;
 
@@ -20,6 +22,9 @@ public sealed class ApiPostgresFixture : IAsyncLifetime
     private ApiFactory? _factory;
 
     public string ConnectionString => _container.GetConnectionString();
+
+    /// <summary>Every log entry of the shared host, at Trace: what the secret leak checks read.</summary>
+    public CapturingLoggerProvider Logs { get; } = new();
 
     public ApiFactory Factory => _factory ?? throw new InvalidOperationException("The fixture is not initialized.");
 
@@ -43,7 +48,16 @@ public sealed class ApiPostgresFixture : IAsyncLifetime
 
         _factory = new ApiFactory(
             ConnectionString,
-            new Dictionary<string, string?> { ["Database:ApplyMigrationsOnStartup"] = "true" });
+            new Dictionary<string, string?> { ["Database:ApplyMigrationsOnStartup"] = "true" },
+            builder => builder.ConfigureLogging(logging =>
+            {
+                logging.SetMinimumLevel(LogLevel.Trace);
+                logging.AddProvider(Logs);
+
+                // A provider-specific rule beats the provider-agnostic ones in appsettings.json (Default=Information).
+                logging.AddFilter<CapturingLoggerProvider>(null, LogLevel.Trace);
+            }),
+            botWorkers: true);
 
         // Starts the host now, so the migrations run once here instead of inside the first test.
         _ = _factory.Services;

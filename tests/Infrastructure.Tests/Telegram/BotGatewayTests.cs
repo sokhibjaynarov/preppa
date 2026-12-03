@@ -149,7 +149,7 @@ public sealed class BotGatewayTests : IDisposable
     public async Task NetworkFailure_IsRecordedWithoutTheUrlOrToken()
     {
         using var gateway = Gateway();
-        _api.On("sendMessage", call => throw new HttpRequestException($"Failed: https://api.telegram.org/bot{call.Token}/sendMessage"));
+        _api.On(BotA.BotId, "sendMessage", call => throw new HttpRequestException($"Failed: https://api.telegram.org/bot{call.Token}/sendMessage"));
 
         var failure = await Assert.ThrowsAsync<BotCallFailedException>(() => SendAsync(gateway, BotA, BotAToken));
 

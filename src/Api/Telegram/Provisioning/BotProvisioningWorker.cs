@@ -72,10 +72,7 @@ public sealed class BotProvisioningWorker(
                 continue;
             }
 
-            // One scope per bot: one bot's failed save never leaks into the next bot's context.
-            await using var scope = scopes.CreateAsyncScope();
-            var done = await scope.ServiceProvider.GetRequiredService<BotProvisioner>().ProvisionAsync(botId, cancellationToken);
-            if (done)
+            if (await ProvisionAsync(botId, cancellationToken))
             {
                 _failures.Remove(botId);
                 continue;
@@ -85,6 +82,25 @@ public sealed class BotProvisioningWorker(
                 ? PollInterval
                 : TimeSpan.FromTicks(Math.Min(failure.Backoff.Ticks * 2, MaxBackoff.Ticks));
             _failures[botId] = (time.GetUtcNow() + backoff, backoff);
+        }
+    }
+
+    /// <summary>
+    /// One scope per bot, so one bot's failed save never leaks into the next bot's context; and one bot's unexpected
+    /// failure (say, a token that no longer decrypts) never stops the others.
+    /// </summary>
+    private async Task<bool> ProvisionAsync(long botId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            return await scope.ServiceProvider.GetRequiredService<BotProvisioner>().ProvisionAsync(botId, cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // The type only: an exception message is not guaranteed to be free of secrets.
+            logger.LogError("Bot {BotId} set-up failed: {ExceptionType}.", botId, exception.GetType().Name);
+            return false;
         }
     }
 }

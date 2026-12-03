@@ -38,8 +38,8 @@ public sealed record FakeTelegramResponse(JsonNode? Result, int? ErrorCode = nul
 public sealed class FakeTelegramApi : HttpMessageHandler
 {
     private readonly ConcurrentQueue<TelegramCall> _calls = new();
-    private readonly ConcurrentDictionary<(long BotId, string Method), ConcurrentQueue<FakeTelegramResponse>> _scripted = new();
-    private readonly ConcurrentDictionary<string, Func<TelegramCall, FakeTelegramResponse>> _handlers = new();
+    private readonly List<(long BotId, string Method, Func<TelegramCall, bool>? Match, FakeTelegramResponse Response)> _scripted = [];
+    private readonly ConcurrentDictionary<(long BotId, string Method), Func<TelegramCall, FakeTelegramResponse>> _handlers = new();
     private readonly ConcurrentDictionary<long, string> _managedTokens = new();
     private readonly ConcurrentDictionary<long, bool> _profilePhotos = new();
     private long _nextMessageId = 100;
@@ -53,6 +53,9 @@ public sealed class FakeTelegramApi : HttpMessageHandler
     /// <summary><c>has_main_web_app</c> that <c>getMe</c> reports.</summary>
     public bool HasMainWebApp { get; set; }
 
+    /// <summary>What <c>getChatMemberCount</c> reports.</summary>
+    public int MemberCount { get; set; } = 12;
+
     /// <summary><c>can_manage_bots</c> that <c>getMe</c> reports.</summary>
     public bool CanManageBots { get; set; } = true;
 
@@ -64,17 +67,26 @@ public sealed class FakeTelegramApi : HttpMessageHandler
         [.. _calls.Where(call => call.BotId == botId && call.Method == method)];
 
     /// <summary>The next calls of <paramref name="method"/> by <paramref name="botId"/> get these answers, in order.</summary>
-    public void Enqueue(long botId, string method, params FakeTelegramResponse[] responses)
+    public void Enqueue(long botId, string method, params FakeTelegramResponse[] responses) =>
+        Enqueue(botId, method, match: null, responses);
+
+    /// <summary>
+    /// As <see cref="Enqueue(long, string, FakeTelegramResponse[])"/>, only for calls <paramref name="match"/> accepts:
+    /// for a bot that parallel tests share (the platform bot), so another test's call does not take the answer.
+    /// </summary>
+    public void Enqueue(long botId, string method, Func<TelegramCall, bool>? match, params FakeTelegramResponse[] responses)
     {
-        var queue = _scripted.GetOrAdd((botId, method), _ => new ConcurrentQueue<FakeTelegramResponse>());
-        foreach (var response in responses)
+        lock (_scripted)
         {
-            queue.Enqueue(response);
+            foreach (var response in responses)
+            {
+                _scripted.Add((botId, method, match, response));
+            }
         }
     }
 
-    /// <summary>Every call of <paramref name="method"/> (any bot) without a scripted answer goes to the handler.</summary>
-    public void On(string method, Func<TelegramCall, FakeTelegramResponse> handler) => _handlers[method] = handler;
+    /// <summary>Every call of <paramref name="method"/> by <paramref name="botId"/> without a scripted answer goes to the handler.</summary>
+    public void On(long botId, string method, Func<TelegramCall, FakeTelegramResponse> handler) => _handlers[(botId, method)] = handler;
 
     /// <summary>The token <c>getManagedBotToken</c> returns for a managed bot.</summary>
     public void SetManagedBotToken(long botId, string token) => _managedTokens[botId] = token;
@@ -117,10 +129,26 @@ public sealed class FakeTelegramApi : HttpMessageHandler
         var call = new TelegramCall(token, botId, method, fields, files);
         _calls.Enqueue(call);
 
-        var response = _scripted.TryGetValue((botId, method), out var queue) && queue.TryDequeue(out var scripted)
-            ? scripted
-            : _handlers.TryGetValue(method, out var handler) ? handler(call) : Default(call);
+        var response = TakeScripted(call)
+            ?? (_handlers.TryGetValue((botId, method), out var handler) ? handler(call) : Default(call));
         return ToHttp(response);
+    }
+
+    private FakeTelegramResponse? TakeScripted(TelegramCall call)
+    {
+        lock (_scripted)
+        {
+            var index = _scripted.FindIndex(entry =>
+                entry.BotId == call.BotId && entry.Method == call.Method && (entry.Match is null || entry.Match(call)));
+            if (index < 0)
+            {
+                return null;
+            }
+
+            var response = _scripted[index].Response;
+            _scripted.RemoveAt(index);
+            return response;
+        }
     }
 
     private FakeTelegramResponse Default(TelegramCall call) => call.Method switch
@@ -170,6 +198,7 @@ public sealed class FakeTelegramApi : HttpMessageHandler
             ["file_size"] = FileContent.Length,
             ["file_path"] = "photos/file_1.jpg",
         }),
+        "getChatMemberCount" => FakeTelegramResponse.Ok(MemberCount),
         _ => FakeTelegramResponse.Ok(true),
     };
 

@@ -67,6 +67,9 @@ public static class ApiSeed
             TokenEncrypted = protector.Protect(botId, token),
             WebhookSecret = webhookSecret,
             Status = status,
+
+            // An existing, set-up bot: the provisioning worker leaves it alone.
+            ProfileSyncedAt = DateTimeOffset.UtcNow,
         });
         await db.SaveChangesAsync();
 

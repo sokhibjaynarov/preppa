@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Threading.RateLimiting;
 using Microsoft.Extensions.Logging;
 using Telegram.Bot;
@@ -144,6 +145,11 @@ public sealed class BotGateway : IDisposable
                 // No answer from Telegram (network, timeout, unreadable HTTP): its text is not recorded.
                 throw await FailAsync(
                     bot, chatId, method, (int?)exception.HttpStatusCode, "request failed: " + exception.GetType().Name);
+            }
+            catch (JsonException)
+            {
+                // An answer this Telegram.Bot version cannot read (a changed Bot API type).
+                throw await FailAsync(bot, chatId, method, errorCode: null, "unreadable response");
             }
         }
     }

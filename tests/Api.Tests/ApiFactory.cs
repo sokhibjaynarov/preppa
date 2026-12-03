@@ -4,6 +4,10 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Hosting;
+using Oshpazim.Api.Telegram;
+using Oshpazim.Api.Telegram.Platform;
+using Oshpazim.Api.Telegram.Provisioning;
 using Oshpazim.Infrastructure.Telegram.Bots;
 using Oshpazim.Tests.Shared;
 
@@ -13,11 +17,22 @@ namespace Oshpazim.Api.Tests;
 /// Test host with the settings startup validation requires. <paramref name="overrides"/> are applied last,
 /// so a test can replace any of them (or add others). Bot API calls go to <see cref="Telegram"/>, never to Telegram.
 /// </summary>
+/// <param name="botWorkers">
+/// Run the bots' background services (provisioning, platform bot setup, update retention). Only the shared host
+/// does: every host sees the shared database, and a second host's worker would set up another test's bot through
+/// its own fake Bot API.
+/// </param>
 public sealed class ApiFactory(
     string postgresConnectionString,
     IReadOnlyDictionary<string, string?>? overrides = null,
-    Action<IWebHostBuilder>? configure = null) : WebApplicationFactory<Program>
+    Action<IWebHostBuilder>? configure = null,
+    bool botWorkers = false) : WebApplicationFactory<Program>
 {
+    private static readonly Type[] BotWorkerTypes =
+    [
+        typeof(BotProvisioningWorker), typeof(PlatformBotBootstrapper), typeof(ReceivedUpdateRetention),
+    ];
+
     public const string WebhookBaseUrl = "https://api.oshpazim.test";
 
     public const string MiniAppUrl = "https://app.oshpazim.test/";
@@ -48,6 +63,15 @@ public sealed class ApiFactory(
         {
             services.RemoveAll<TelegramHttp>();
             services.AddSingleton(new TelegramHttp(Telegram));
+
+            if (!botWorkers)
+            {
+                foreach (var worker in services.Where(descriptor => descriptor.ServiceType == typeof(IHostedService)
+                    && BotWorkerTypes.Contains(descriptor.ImplementationType)).ToList())
+                {
+                    services.Remove(worker);
+                }
+            }
         });
 
         configure?.Invoke(builder);

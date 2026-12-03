@@ -1,10 +1,8 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json.Nodes;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Oshpazim.Api.Tests.Seed;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Users;
@@ -76,6 +74,29 @@ public sealed class ManagedBotTests(ApiPostgresFixture fixture)
         var ready = PlatformMessagesTo(api, cook.OwnerTelegramId).Last();
         Assert.Contains("@malika_x_bot", ready.Field("text"), StringComparison.Ordinal);
         Assert.Equal("https://t.me/malika_x_bot?startgroup=oshpazim", Button(ready)["url"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task BotWhoseTokenNoLongerDecrypts_DoesNotHoldUpOtherBots()
+    {
+        var broken = await ApiSeed.SeedCookAsync(fixture.Services);
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().CookBots.IgnoreQueryFilters()
+                .Where(bot => bot.BotId == broken.BotId)
+                .ExecuteUpdateAsync(
+                    setters => setters.SetProperty(bot => bot.TokenEncrypted, new byte[] { 1, 2, 3 }).SetProperty(bot => bot.ProfileSyncedAt, (DateTimeOffset?)null),
+                    Ct);
+        }
+
+        var cook = await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId()));
+        var botId = NextBotId();
+        fixture.Factory.Telegram.SetManagedBotToken(botId, NewToken(botId));
+
+        await DeliverToPlatformAsync(fixture.Factory, ManagedBot(cook.OwnerTelegramId, botId, "next_in_line_bot"));
+
+        await WaitForBotAsync(fixture.Services, botId, bot => bot.ProfileSyncedAt != null);
+        Assert.Null((await FindBotAsync(fixture.Services, broken.BotId))!.ProfileSyncedAt);
     }
 
     [Fact]
@@ -200,14 +221,9 @@ public sealed class ManagedBotTests(ApiPostgresFixture fixture)
     [Fact]
     public async Task BotTokens_AppearInNoLogAndNoBotError()
     {
-        // Own host on the shared database: other tests' logs do not mix in, and Trace shows everything.
-        var logs = new CapturingLoggerProvider();
-        await using var factory = new ApiFactory(fixture.ConnectionString, null, builder => builder.ConfigureLogging(logging =>
-        {
-            logging.SetMinimumLevel(LogLevel.Trace);
-            logging.AddProvider(logs);
-            logging.AddFilter<CapturingLoggerProvider>(null, LogLevel.Trace);
-        }));
+        // The shared host (the one running the provisioning worker) logs at Trace into fixture.Logs.
+        var factory = fixture.Factory;
+        var logs = fixture.Logs;
         var api = factory.Telegram;
         var cook = await PlatformBotTests.RegisterCookAsync(factory, User(ApiSeed.NextTelegramId()));
         var botId = NextBotId();
@@ -219,11 +235,11 @@ public sealed class ManagedBotTests(ApiPostgresFixture fixture)
         // Failures on the way: 429, a Telegram error, a network error whose message quotes the URL.
         api.Enqueue(botId, "setMyName", FakeTelegramResponse.TooManyRequests(retryAfter: 1));
         api.Enqueue(botId, "setMyProfilePhoto", FakeTelegramResponse.Error(400, "Bad Request: PHOTO_INVALID_DIMENSIONS"));
-        api.On("setMyShortDescription", call => throw new HttpRequestException($"Failed: https://api.telegram.org/bot{call.Token}/setMyShortDescription"));
+        api.On(botId, "setMyShortDescription", call => throw new HttpRequestException($"Failed: https://api.telegram.org/bot{call.Token}/setMyShortDescription"));
 
         await DeliverToPlatformAsync(factory, ManagedBot(cook.OwnerTelegramId, botId, "leak_check_bot"));
         await api.WaitForAsync(call => call.BotId == botId && call.Method == "setMyShortDescription");
-        api.On("setMyShortDescription", _ => FakeTelegramResponse.Ok(true));
+        api.On(botId, "setMyShortDescription", _ => FakeTelegramResponse.Ok(true));
 
         api.SetManagedBotToken(botId, secondToken);
         await DeliverToPlatformAsync(factory, ManagedBot(cook.OwnerTelegramId, botId, "leak_check_bot"));
