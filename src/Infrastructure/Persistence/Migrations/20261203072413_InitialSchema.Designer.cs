@@ -12,7 +12,7 @@ using Oshpazim.Infrastructure.Persistence;
 namespace Oshpazim.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(OshpazimDbContext))]
-    [Migration("20261203071940_InitialSchema")]
+    [Migration("20261203072413_InitialSchema")]
     partial class InitialSchema
     {
         /// <inheritdoc />
@@ -35,6 +35,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<long>("CookId")
+                        .IsConcurrencyToken()
                         .HasColumnType("bigint")
                         .HasColumnName("cook_id");
 
@@ -86,6 +87,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnName("amount");
 
                     b.Property<long>("CookId")
+                        .IsConcurrencyToken()
                         .HasColumnType("bigint")
                         .HasColumnName("cook_id");
 
@@ -146,6 +148,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnName("active");
 
                     b.Property<long>("CookId")
+                        .IsConcurrencyToken()
                         .HasColumnType("bigint")
                         .HasColumnName("cook_id");
 
@@ -303,6 +306,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnName("bot_id");
 
                     b.Property<long>("CookId")
+                        .IsConcurrencyToken()
                         .HasColumnType("bigint")
                         .HasColumnName("cook_id");
 
@@ -369,6 +373,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnName("can_message");
 
                     b.Property<long>("CookId")
+                        .IsConcurrencyToken()
                         .HasColumnType("bigint")
                         .HasColumnName("cook_id");
 
@@ -442,6 +447,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnName("contact_phone");
 
                     b.Property<long>("CookId")
+                        .IsConcurrencyToken()
                         .HasColumnType("bigint")
                         .HasColumnName("cook_id");
 
@@ -514,6 +520,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnName("cook_bot_id");
 
                     b.Property<long>("CookId")
+                        .IsConcurrencyToken()
                         .HasColumnType("bigint")
                         .HasColumnName("cook_id");
 
@@ -568,6 +575,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<long>("CookId")
+                        .IsConcurrencyToken()
                         .HasColumnType("bigint")
                         .HasColumnName("cook_id");
 
@@ -632,6 +640,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnName("amount");
 
                     b.Property<long>("CookId")
+                        .IsConcurrencyToken()
                         .HasColumnType("bigint")
                         .HasColumnName("cook_id");
 
@@ -703,6 +712,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnName("cook_customer_id");
 
                     b.Property<long>("CookId")
+                        .IsConcurrencyToken()
                         .HasColumnType("bigint")
                         .HasColumnName("cook_id");
 
@@ -773,6 +783,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnName("cook_customer_id");
 
                     b.Property<long>("CookId")
+                        .IsConcurrencyToken()
                         .HasColumnType("bigint")
                         .HasColumnName("cook_id");
 
@@ -850,6 +861,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnName("closed_at");
 
                     b.Property<long>("CookId")
+                        .IsConcurrencyToken()
                         .HasColumnType("bigint")
                         .HasColumnName("cook_id");
 
@@ -912,6 +924,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<long>("CookId")
+                        .IsConcurrencyToken()
                         .HasColumnType("bigint")
                         .HasColumnName("cook_id");
 
@@ -986,6 +999,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnName("category");
 
                     b.Property<long>("CookId")
+                        .IsConcurrencyToken()
                         .HasColumnType("bigint")
                         .HasColumnName("cook_id");
 
@@ -1045,6 +1059,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<long>("CookId")
+                        .IsConcurrencyToken()
                         .HasColumnType("bigint")
                         .HasColumnName("cook_id");
 
@@ -1108,6 +1123,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnName("cook_customer_id");
 
                     b.Property<long>("CookId")
+                        .IsConcurrencyToken()
                         .HasColumnType("bigint")
                         .HasColumnName("cook_id");
 
@@ -1224,6 +1240,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<long>("CookId")
+                        .IsConcurrencyToken()
                         .HasColumnType("bigint")
                         .HasColumnName("cook_id");
 

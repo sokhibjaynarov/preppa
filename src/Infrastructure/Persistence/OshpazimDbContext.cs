@@ -13,7 +13,7 @@ using Oshpazim.Infrastructure.Persistence.Tenancy;
 
 namespace Oshpazim.Infrastructure.Persistence;
 
-public sealed class OshpazimDbContext(DbContextOptions<OshpazimDbContext> options, ICookTenant tenant)
+public sealed partial class OshpazimDbContext(DbContextOptions<OshpazimDbContext> options, ICookTenant tenant)
     : DbContext(options)
 {
     public DbSet<User> Users => Set<User>();
@@ -77,5 +77,6 @@ public sealed class OshpazimDbContext(DbContextOptions<OshpazimDbContext> option
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(OshpazimDbContext).Assembly);
         ModelConventions.Apply(modelBuilder);
+        ApplyTenantFilters(modelBuilder);
     }
 }
