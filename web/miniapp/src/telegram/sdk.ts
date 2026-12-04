@@ -16,9 +16,11 @@ function attempt(action: () => void): boolean {
 
 let started = false
 
-/** `light-dark()` theme colors (success, warning) follow Telegram's light or dark theme through `color-scheme`. */
+/** Telegram's light or dark theme on <html>: `data-scheme` picks the success/warning colors, `color-scheme` the form controls. */
 export function applyColorScheme(isDark: boolean): void {
-  document.documentElement.style.colorScheme = isDark ? 'dark' : 'light'
+  const scheme = isDark ? 'dark' : 'light'
+  document.documentElement.dataset.scheme = scheme
+  document.documentElement.style.colorScheme = scheme
 }
 
 /** Initializes the SDK once: theme colors as `--tg-theme-*` CSS variables, back and main buttons mounted. */

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { t } from '../i18n/index.ts'
 import { Icon } from './Icon.tsx'
 
 /** Rows on one rounded card, divided by hairlines. */
@@ -15,7 +16,10 @@ export function Row({ children, done }: { children: ReactNode; done?: boolean })
           <Icon name={done ? 'check' : 'minus'} size={20} />
         </span>
       )}
-      <div className="min-w-0 flex-1 break-words">{children}</div>
+      <div className="min-w-0 flex-1 break-words">
+        {done !== undefined && <span className="sr-only">{t(done ? 'stepDone' : 'stepNotDone')}: </span>}
+        {children}
+      </div>
     </li>
   )
 }

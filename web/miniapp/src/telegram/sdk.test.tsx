@@ -13,11 +13,13 @@ vi.mock('@tma.js/sdk-react', () => ({
 const { startTelegram, useMainButton } = await import('./sdk.ts')
 
 describe('Telegram theme', () => {
-  it("follows Telegram's dark theme in color-scheme, so light-dark() colors switch with it", () => {
+  it("marks Telegram's dark theme on <html>, so success and warning switch with Telegram, not with the OS", () => {
     document.documentElement.style.colorScheme = ''
+    delete document.documentElement.dataset.scheme
 
     startTelegram()
 
+    expect(document.documentElement.dataset.scheme).toBe('dark')
     expect(document.documentElement.style.colorScheme).toBe('dark')
   })
 })

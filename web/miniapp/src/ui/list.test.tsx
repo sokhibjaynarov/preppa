@@ -17,6 +17,19 @@ describe('List rows', () => {
     expect(screen.getByText('Oddiy').closest('li')).not.toHaveAttribute('data-done')
   })
 
+  it('says done or not done in text, since the check icon is hidden from screen readers', () => {
+    render(
+      <List>
+        <Row done={false}>Guruh ulangan</Row>
+        <Row done>Bot tayyor</Row>
+        <Row>Oddiy</Row>
+      </List>,
+    )
+    expect(screen.getByText('Bot tayyor').closest('li')).toHaveTextContent(/^Bajarildi: Bot tayyor$/)
+    expect(screen.getByText('Guruh ulangan').closest('li')).toHaveTextContent(/^Bajarilmagan: Guruh ulangan$/)
+    expect(screen.getByText('Oddiy').closest('li')).toHaveTextContent(/^Oddiy$/)
+  })
+
   it('opens a row with one tap on the whole line', async () => {
     const onClick = vi.fn()
     render(

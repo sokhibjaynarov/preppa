@@ -38,7 +38,10 @@ describe('customer order', () => {
     expect(await screen.findByText('Buyurtmangiz qabul qilindi')).toBeInTheDocument()
     const body = calls.find((call) => call.method === 'POST')!.body as Body
     expect(body).toEqual({ clientRequestId: expect.any(String), items: [{ menuItemId: 11, qty: 2 }], paymentMethod: 'card', comment: 'Piyozsiz' })
-    expect(screen.getByRole('list', { name: 'Buyurtma holati' })).toBeInTheDocument()
+    const steps = screen.getByRole('list', { name: 'Buyurtma holati' })
+    // The check circles are icons: the state is said in text too.
+    expect(within(steps).getByText('Qabul qilindi').closest('li')).toHaveTextContent(/^Bajarildi: Qabul qilindi$/)
+    expect(within(steps).getByText('Yetkazildi').closest('li')).toHaveTextContent(/^Bajarilmagan: .*Yetkazildi$/)
   })
 
   it('a retry after a lost answer sends the same client_request_id', async () => {

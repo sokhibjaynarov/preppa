@@ -25,6 +25,12 @@ describe('i18n', () => {
     }
   })
 
+  // A stat label sits under any number ("1", "23"): in Russian a genitive plural ("1 заказов") reads wrong.
+  it('labels Russian stats with captions that fit any number', () => {
+    expect(ru.statOrders).toBe('Заказы')
+    expect(ru.statTotal).toBe('Итого, сум')
+  })
+
   it('fills placeholders', () => {
     expect(t('ordersCount', { count: '3' })).toBe('Buyurtmalar: 3')
   })

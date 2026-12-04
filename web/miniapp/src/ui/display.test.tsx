@@ -53,4 +53,10 @@ describe('Hero', () => {
     }
     expect(screen.getByText('buyurtma').closest('div')).toHaveTextContent('23')
   })
+
+  // Layout is not measured in happy-dom: the class is the contract, checked by eye at 320 px (review focus 4).
+  it('moves the aside under the value when both do not fit, instead of squeezing the value apart', () => {
+    render(<Hero label="Qabul yopilishiga" value="1:24:10" aside="Yetkazish: 12:30–13:30" />)
+    expect(screen.getByText('1:24:10').parentElement?.parentElement).toHaveClass('flex-wrap')
+  })
 })

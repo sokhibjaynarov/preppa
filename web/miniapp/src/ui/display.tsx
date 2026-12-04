@@ -7,7 +7,7 @@ export function Hero({ badge, label, value, aside, children }: { badge?: ReactNo
   return (
     <div className="mb-3 rounded-card bg-linear-135 from-tg-hero-from to-tg-hero-to p-4 text-tg-button-text">
       {badge && <div className="mb-2">{badge}</div>}
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
         <div className="min-w-0">
           {label && <p className="text-sm font-semibold">{label}</p>}
           {value !== undefined && <p className="text-[30px] leading-tight font-extrabold tabular-nums break-words">{value}</p>}

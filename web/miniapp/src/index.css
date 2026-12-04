@@ -1,8 +1,8 @@
 @import 'tailwindcss';
 
 /*
- * Colors follow the Telegram theme. The --tg-theme-* variables are bound by the Telegram SDK at runtime (and
- * `color-scheme` follows its dark flag, see telegram/sdk.ts); outside Telegram the system colors are used.
+ * Colors follow the Telegram theme. The --tg-theme-* variables are bound by the Telegram SDK at runtime, and
+ * `data-scheme` on <html> follows its dark flag (telegram/sdk.ts); outside Telegram the system colors are used.
  * Components use only these tokens: `noHardcodedColors.test.ts` refuses hex colors and fixed white/black.
  */
 @theme {
@@ -21,12 +21,34 @@
   --color-tg-hero-from: color-mix(in srgb, var(--tg-theme-button-color, #2481cc) 85%, black);
   --color-tg-hero-to: color-mix(in srgb, var(--tg-theme-button-color, #2481cc) 70%, black);
 
-  /* Not in Telegram's theme. Contrast as text: success 5.1:1 on white, 8.4:1 on #17212b; warning 5.1:1 and 8.9:1. */
-  --color-success: light-dark(#1e7e3e, #4cd27a);
-  --color-warning: light-dark(#946500, #f5b400);
+  /* Not in Telegram's theme: set per scheme below. */
+  --color-success: var(--success);
+  --color-warning: var(--warning);
 
   --radius-card: 16px;
   --radius-control: 14px;
+}
+
+/*
+ * Success and warning by Telegram's light/dark theme, not the OS one (they often differ), so no light-dark function: the
+ * build turns it into a prefers-color-scheme query. Contrast as text: success 5.1:1 on white, 8.4:1 on #17212b;
+ * warning 5.1:1 and 8.9:1.
+ */
+:root {
+  --success: #1e7e3e;
+  --warning: #946500;
+}
+
+:root[data-scheme='dark'] {
+  --success: #4cd27a;
+  --warning: #f5b400;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-scheme]) {
+    --success: #4cd27a;
+    --warning: #f5b400;
+  }
 }
 
 :root {

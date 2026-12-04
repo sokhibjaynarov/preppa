@@ -26,7 +26,8 @@ function StatusSteps({ status }: { status: OrderStatus }) {
           aria-current={index === reached ? 'step' : undefined}
           className="flex items-center gap-3 text-tg-hint data-[done=true]:text-tg-text aria-[current=step]:font-bold"
         >
-          <span className={`grid size-7 shrink-0 place-items-center rounded-full ${index <= reached ? 'bg-success text-tg-bg' : 'bg-tg-line'}`}>
+          <span className="sr-only">{t(index <= reached ? 'stepDone' : 'stepNotDone')}: </span>
+          <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-full ${index <= reached ? 'bg-success text-tg-bg' : 'bg-tg-line'}`}>
             {index <= reached ? <Icon name="check" size={16} /> : <span className="text-xs">{index + 1}</span>}
           </span>
           {t(`order_${step}`)}

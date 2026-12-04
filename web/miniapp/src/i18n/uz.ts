@@ -28,6 +28,8 @@ export const uz = {
   startCardTitle: 'Sozlashni tugating',
   startNext: 'Keyingi qadam: {step}',
   statOrders: 'buyurtma',
+  stepDone: 'Bajarildi',
+  stepNotDone: 'Bajarilmagan',
   statTotal: "so'm jami",
   officeCount: '{count} ta',
   bonusFreeLeft: 'Tekin yetkazishgacha yana {left} ta',
