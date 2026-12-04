@@ -13,6 +13,7 @@ export const keys = {
   menus: ['menus'] as const,
   menu: (id: number) => ['menu', id] as const,
   orders: (menuId: number) => ['orders', menuId] as const,
+  summary: (menuId: number) => ['summary', menuId] as const,
   customers: ['customers'] as const,
   offices: (active: boolean) => ['offices', active] as const,
   bonusRules: ['bonus-rules'] as const,
@@ -69,6 +70,14 @@ export function useMenuOrders(menuId: number | undefined) {
     queryFn: ({ signal }) => api.get<T.MenuOrders>(`/api/cook/menus/${menuId}/orders`, signal),
     enabled: menuId !== undefined,
     refetchInterval: ORDERS_REFETCH_MS,
+  })
+}
+
+export function useMenuSummary(menuId: number) {
+  const api = useApi()
+  return useQuery({
+    queryKey: keys.summary(menuId),
+    queryFn: ({ signal }) => api.get<T.MenuSummary>(`/api/cook/menus/${menuId}/summary`, signal),
   })
 }
 

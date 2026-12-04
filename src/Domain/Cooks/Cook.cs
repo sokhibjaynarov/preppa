@@ -46,6 +46,11 @@ public sealed class Cook
 
     public bool CreditAllowed { get; set; }
 
+    /// <summary>
+    /// Tell the cook (platform bot) about every new customer order; false: only the deadline summary.
+    /// </summary>
+    public bool NotifyEachOrder { get; set; }
+
     /// <summary>Block (true) or only warn (false) when a customer exceeds the credit limit.</summary>
     public bool CreditBlock { get; set; }
 

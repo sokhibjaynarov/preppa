@@ -18,7 +18,10 @@ public sealed class BotOutbox(OshpazimDbContext db, TimeProvider time, AfterComm
 
     public const string LeaveChat = "leaveChat";
 
-    public void Send(long botId, long chatId, string text, ReplyMarkup? markup = null)
+    /// <param name="failureAlert">
+    /// The owner alert to queue if Telegram never takes this message (<see cref="OutboxFailureAlert"/>); null: none.
+    /// </param>
+    public void Send(long botId, long chatId, string text, ReplyMarkup? markup = null, OutboxFailureAlert? failureAlert = null)
     {
         var payload = new JsonObject { ["text"] = text };
         if (markup is not null)
@@ -33,12 +36,12 @@ public sealed class BotOutbox(OshpazimDbContext db, TimeProvider time, AfterComm
             payload["reply_markup"] = JsonSerializer.SerializeToNode(markup, markup.GetType(), JsonBotAPI.Options);
         }
 
-        Add(botId, chatId, SendMessage, payload.ToJsonString());
+        Add(botId, chatId, SendMessage, payload.ToJsonString(), failureAlert?.ToJson());
     }
 
-    public void Leave(long botId, long chatId) => Add(botId, chatId, LeaveChat, payload: null);
+    public void Leave(long botId, long chatId) => Add(botId, chatId, LeaveChat, payload: null, failureAlert: null);
 
-    private void Add(long botId, long chatId, string method, string? payload)
+    private void Add(long botId, long chatId, string method, string? payload, string? failureAlert)
     {
         var now = time.GetUtcNow();
         db.OutboxMessages.Add(new OutboxMessage
@@ -47,6 +50,7 @@ public sealed class BotOutbox(OshpazimDbContext db, TimeProvider time, AfterComm
             ChatId = chatId,
             Method = method,
             Payload = payload,
+            FailureAlert = failureAlert,
             NextAttemptAt = now,
             CreatedAt = now,
         });
@@ -61,4 +65,34 @@ public sealed class BotOutbox(OshpazimDbContext db, TimeProvider time, AfterComm
         "remove" => payload["reply_markup"].Deserialize<ReplyKeyboardRemove>(JsonBotAPI.Options),
         _ => null,
     };
+}
+
+/// <summary>
+/// An owner alert (<c>message_templates</c> key and values) the outbox sender queues when its message fails for good,
+/// e.g. "Deadline xulosasi yuborilmadi" (SPEC "Darhol yuboriladigan ogohlantirishlar").
+/// </summary>
+public sealed record OutboxFailureAlert(string Key, IReadOnlyDictionary<string, string> Values)
+{
+    public string ToJson()
+    {
+        var values = new JsonObject();
+        foreach (var (name, value) in Values)
+        {
+            values[name] = value;
+        }
+
+        return new JsonObject { ["key"] = Key, ["values"] = values }.ToJsonString();
+    }
+
+    public static OutboxFailureAlert? Read(string? json)
+    {
+        if (json is null || JsonNode.Parse(json) is not JsonObject root || root["key"]?.GetValue<string>() is not { } key)
+        {
+            return null;
+        }
+
+        var values = (root["values"] as JsonObject ?? [])
+            .ToDictionary(pair => pair.Key, pair => pair.Value?.GetValue<string>() ?? "");
+        return new OutboxFailureAlert(key, values);
+    }
 }

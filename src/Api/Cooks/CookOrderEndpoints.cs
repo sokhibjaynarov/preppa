@@ -2,9 +2,15 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Oshpazim.Api.Auth;
+using Oshpazim.Api.Deadlines;
+using Oshpazim.Api.Telegram;
+using Oshpazim.Api.Telegram.Outbox;
+using Oshpazim.Domain.Cooks;
+using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Orders;
 using Oshpazim.Infrastructure.Orders;
 using Oshpazim.Infrastructure.Persistence;
+using Oshpazim.Infrastructure.Persistence.Tenancy;
 
 namespace Oshpazim.Api.Cooks;
 
@@ -41,6 +47,12 @@ public sealed record CookOrderDetail(
 /// <param name="CreditLimitExceeded">Accepted over the customer's credit limit: the cook only warns.</param>
 public sealed record PlacedOrderResponse(CookOrderDetail Order, bool CreditLimitExceeded);
 
+/// <param name="Method">How the money came: <c>cash</c> or <c>card</c> (transfer).</param>
+public sealed record MarkPaidRequest(PaymentMethod Method);
+
+/// <param name="PaidOrderIds">Orders this call marked paid; empty when they were paid already.</param>
+public sealed record MarkedPaidResponse(List<long> PaidOrderIds);
+
 public sealed record DishTotal(long MenuItemId, string Name, int Qty);
 
 public sealed record OfficeTotal(long OfficeId, string Name, int Orders, long Total);
@@ -54,6 +66,9 @@ public sealed record MenuOrdersResponse(List<CookOrderDetail> Orders, List<DishT
 /// Live orders of a menu (SPEC "Oshpaz paneli" 5) and phone orders the cook adds, changes or cancels on a customer's
 /// behalf. Every change goes through <see cref="OrderService"/>, under the same rules as the customer's own orders
 /// (deadline, portion limits, one live order per customer and menu, idempotent client_request_id).
+/// Step 7: after the close the cook may still add a late phone order (no bonus, charged at once, the cook gets a
+/// "Qo'shimcha buyurtma" note) or cancel an order (its charge is reversed, the customer is told), and marks orders
+/// paid ("To'landi", one order or every unpaid cash order of an office).
 /// </summary>
 public static class CookOrderEndpoints
 {
@@ -66,6 +81,8 @@ public static class CookOrderEndpoints
         var orders = endpoints.MapGroup("/api/cook/orders").RequireCookTenant();
         orders.MapPut("{id:long}", ChangeAsync).RequireRateLimiting(RateLimits.Orders);
         orders.MapPost("{id:long}/cancel", CancelAsync).RequireRateLimiting(RateLimits.Orders);
+        orders.MapPost("{id:long}/payment", MarkPaidAsync).RequireRateLimiting(RateLimits.Orders);
+        menus.MapPost("{id:long}/offices/{officeId:long}/cash-paid", MarkOfficeCashPaidAsync).RequireRateLimiting(RateLimits.Orders);
         return endpoints;
     }
 
@@ -95,7 +112,7 @@ public static class CookOrderEndpoints
 
     private static async Task<Results<Created<PlacedOrderResponse>, Ok<PlacedOrderResponse>, NotFound, ProblemHttpResult>> PlaceAsync(
         long id, CookPlaceOrderRequest request, ClaimsPrincipal user, OshpazimDbContext db, OrderService orders,
-        CancellationToken cancellationToken)
+        CookNotifications notifications, AfterCommit afterCommit, CancellationToken cancellationToken)
     {
         var officeId = request.OfficeId ?? await db.CookCustomers.Where(customer => customer.Id == request.CookCustomerId)
             .Select(customer => customer.OfficeId).FirstOrDefaultAsync(cancellationToken) ?? 0;
@@ -103,13 +120,21 @@ public static class CookOrderEndpoints
         var result = await orders.PlaceAsync(
             new PlaceOrderRequest(
                 request.ClientRequestId, id, request.CookCustomerId, officeId, Lines(request.Items), request.PaymentMethod,
-                request.Comment, CreatedBy: user.GetUserId()),
-            cancellationToken);
+                request.Comment, CreatedBy: user.GetUserId()) { AllowClosedMenu = true },
+            cancellationToken,
+            beforeCommit: async (order, placed, ct) =>
+            {
+                if (placed.AfterClose)
+                {
+                    await notifications.LateOrderAsync(order, ct);
+                }
+            });
         if (result.Error is not null)
         {
             return Problem(result);
         }
 
+        afterCommit.Run();
         var body = new PlacedOrderResponse((await LoadAsync(db, [result.Order!.Id], cancellationToken)).Single(), result.CreditLimitExceeded);
         return result.Created
             ? TypedResults.Created($"/api/cook/orders/{result.Order.Id}", body)
@@ -130,15 +155,95 @@ public static class CookOrderEndpoints
     }
 
     private static async Task<Results<Ok<PlacedOrderResponse>, NotFound, ProblemHttpResult>> CancelAsync(
-        long id, OshpazimDbContext db, OrderService orders, CancellationToken cancellationToken)
+        long id, ClaimsPrincipal user, OshpazimDbContext db, OrderService orders, BotTexts texts, BotOutbox outbox,
+        AfterCommit afterCommit, CancellationToken cancellationToken)
     {
-        var result = await orders.CancelAsync(id, cancellationToken);
+        var result = await orders.CancelAsync(
+            id,
+            cancellationToken,
+            allowClosedMenu: true,
+            actorUserId: user.GetUserId(),
+            beforeCommit: async (order, cancelled, ct) =>
+            {
+                if (cancelled.AfterClose)
+                {
+                    await TellCustomerCancelledAsync(db, texts, outbox, order, ct);
+                }
+            });
         if (result.Error is not null)
         {
             return Problem(result);
         }
 
+        afterCommit.Run();
         return TypedResults.Ok(new PlacedOrderResponse((await LoadAsync(db, [id], cancellationToken)).Single(), CreditLimitExceeded: false));
+    }
+
+    /// <summary>"To'landi" for one order: cash or card transfer.</summary>
+    private static async Task<Results<Ok<CookOrderDetail>, NotFound, ProblemHttpResult>> MarkPaidAsync(
+        long id, MarkPaidRequest request, ClaimsPrincipal user, OshpazimDbContext db, OrderPayments payments, CancellationToken cancellationToken)
+    {
+        var result = await payments.MarkOrderPaidAsync(id, request.Method, user.GetUserId(), cancellationToken);
+        if (result.Error is { } error)
+        {
+            return PaymentProblem(error);
+        }
+
+        return TypedResults.Ok((await LoadAsync(db, [id], cancellationToken)).Single());
+    }
+
+    /// <summary>"Hammasi to'landi" for an office: every unpaid cash order (the courier brought the cash).</summary>
+    private static async Task<Results<Ok<MarkedPaidResponse>, NotFound, ProblemHttpResult>> MarkOfficeCashPaidAsync(
+        long id, long officeId, ClaimsPrincipal user, OrderPayments payments, CancellationToken cancellationToken)
+    {
+        var result = await payments.MarkOfficeCashPaidAsync(id, officeId, user.GetUserId(), cancellationToken);
+        if (result.Error is { } error)
+        {
+            return PaymentProblem(error);
+        }
+
+        return TypedResults.Ok(new MarkedPaidResponse([.. result.PaidOrderIds]));
+    }
+
+    private static ProblemHttpResult PaymentProblem(PaymentError error) => error switch
+    {
+        PaymentError.NotFound => CookProblems.Problem(StatusCodes.Status404NotFound, "not_found", "Not found."),
+        PaymentError.MenuNotClosed => CookProblems.Conflict("menu_not_closed", "Orders are marked paid after the deadline."),
+        PaymentError.OrderCancelled => CookProblems.Conflict("order_cancelled", "The order is cancelled."),
+        PaymentError.InvalidMethod => CookProblems.BadRequest("invalid_method", "Cash or card."),
+        _ => throw new ArgumentOutOfRangeException(nameof(error), error, null),
+    };
+
+    /// <summary>
+    /// The cook cancelled an order after the close: the customer hears it from the cook's bot, if it may message them.
+    /// Runs in the cancel transaction.
+    /// </summary>
+    private static async Task TellCustomerCancelledAsync(
+        OshpazimDbContext db, BotTexts texts, BotOutbox outbox, Order order, CancellationToken cancellationToken)
+    {
+        var customer = await db.CookCustomers.AsNoTracking()
+            .Where(profile => profile.Id == order.CookCustomerId && profile.CanMessage
+                && profile.User.TelegramUserId != null && profile.User.DeletedAt == null)
+            .Select(profile => new { TelegramUserId = profile.User.TelegramUserId!.Value, profile.User.Language })
+            .FirstOrDefaultAsync(cancellationToken);
+        var bot = await db.CookBots.AsNoTracking().Where(row => row.Status == CookBotStatus.Active)
+            .Select(row => (long?)row.BotId).FirstOrDefaultAsync(cancellationToken);
+        if (customer is null || bot is not long botId)
+        {
+            return;
+        }
+
+        var cook = await db.Cooks.AsNoTracking().Select(row => row.DisplayName).SingleAsync(cancellationToken);
+        var date = await db.DailyMenus.Where(menu => menu.Id == order.MenuId).Select(menu => menu.Date).SingleAsync(cancellationToken);
+        var items = (await LoadAsync(db, [order.Id], cancellationToken)).Single().Items;
+        outbox.Send(botId, customer.TelegramUserId, await texts.GetAsync(
+            "bot.order_cancelled_by_cook",
+            customer.Language,
+            order.CookId,
+            cancellationToken,
+            ("cook", cook),
+            ("date", CookNotifications.Date(date)),
+            ("items", string.Join(", ", items.Select(item => $"{item.Name} × {item.Qty}")))));
     }
 
     internal static List<OrderLine> Lines(List<OrderLineRequest>? items) =>

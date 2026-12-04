@@ -4,12 +4,15 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Oshpazim.Api.Auth;
+using Oshpazim.Api.Deadlines;
+using Oshpazim.Api.Telegram;
 using Oshpazim.Api.Telegram.MenuPosts;
 using Oshpazim.Domain;
 using Oshpazim.Domain.Analytics;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Infrastructure.Images;
+using Oshpazim.Infrastructure.Menus;
 using Oshpazim.Infrastructure.Persistence;
 
 namespace Oshpazim.Api.Cooks;
@@ -54,7 +57,8 @@ public sealed record CopiedMenuResponse(MenuResponse Menu, List<long> GroupIds);
 /// Daily menus (SPEC "Oshpaz paneli" 4, "Menyu e'loni"). One menu per day. A draft is edited freely; publishing
 /// opens it (or schedules it) and queues one <c>pending</c> <c>menu_posts</c> row per chosen group. After publishing,
 /// dishes can still be added and marked "tugadi", limits changed (never below what is sold); prices are fixed.
-/// "Close now" moves the deadline to now; the full close (bonus, ledger, summary) is the deadline job (step 7).
+/// "Close now" closes the menu at once, as the deadline job would (bonus, ledger, summary); before the deadline the
+/// cook can also move it 15 minutes later ("+15 daqiqa", step 7).
 /// </summary>
 public static class CookMenuEndpoints
 {
@@ -79,6 +83,8 @@ public static class CookMenuEndpoints
         group.MapPatch("{id:long}/items/{itemId:long}", PatchItemAsync);
         group.MapDelete("{id:long}/items/{itemId:long}", DeleteItemAsync);
         group.MapPost("{id:long}/close-now", CloseNowAsync);
+        group.MapPost("{id:long}/extend-deadline", ExtendDeadlineAsync);
+        group.MapGet("{id:long}/summary", SummaryAsync);
         group.MapPost("{id:long}/posts/{groupId:long}/retry", RetryPostAsync);
         return endpoints;
     }
@@ -457,24 +463,72 @@ public static class CookMenuEndpoints
     /// "Qabulni hozir yopish": the deadline becomes now, so the server stops accepting orders at once. The UPDATE waits
     /// for orders in flight (they hold the menu FOR SHARE). Closing the day (bonus, ledger, summary) is step 7.
     /// </summary>
+    /// <summary>
+    /// "Qabulni hozir yopish": the deadline becomes now and the menu closes in this request, exactly as the deadline
+    /// job closes it (<see cref="MenuCloser"/>), so the summary comes at once.
+    /// </summary>
     private static async Task<Results<Ok<MenuResponse>, NotFound, ProblemHttpResult>> CloseNowAsync(
-        long id, OshpazimDbContext db, ImageUrls urls, TimeProvider time, CancellationToken cancellationToken)
+        long id, OshpazimDbContext db, ImageUrls urls, MenuCloser closer, CookNotifications notifications, AfterCommit afterCommit,
+        MenuPostUpdateSignal postSignal, CancellationToken cancellationToken)
     {
-        var menu = await db.DailyMenus.FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
-        if (menu is null)
+        var (result, _) = await closer.CloseNowAsync(
+            id, (closed, ct) => notifications.SummaryAsync(closed.MenuId, closed.CookId, ct), cancellationToken);
+        switch (result)
+        {
+            case CloseNowResult.NotFound:
+                return TypedResults.NotFound();
+            case CloseNowResult.NotOpen:
+                return CookProblems.Conflict("not_open", "The menu is not taking orders.");
+        }
+
+        afterCommit.Run();
+        postSignal.Notify();
+        return TypedResults.Ok((await LoadAsync(db, id, urls, cancellationToken))!);
+    }
+
+    public static readonly TimeSpan DeadlineExtension = TimeSpan.FromMinutes(15);
+
+    /// <summary>
+    /// "+15 daqiqa" on the "Bugun" screen (SPEC "Qoidalar", step 7): only while the menu is open and its deadline has
+    /// not passed. The menu is locked FOR UPDATE, so the deadline job cannot close it in between.
+    /// </summary>
+    private static async Task<Results<Ok<MenuResponse>, NotFound, ProblemHttpResult>> ExtendDeadlineAsync(
+        long id, ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, TimeProvider time, CancellationToken cancellationToken)
+    {
+        var cookId = user.GetCookId();
+        await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
+        {
+            await db.Database.ExecuteSqlAsync(
+                $"SELECT 1 FROM daily_menus WHERE id = {id} AND cook_id = {cookId} FOR UPDATE", cancellationToken);
+            var menu = await db.DailyMenus.FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
+            if (menu is null)
+            {
+                return TypedResults.NotFound();
+            }
+
+            if (menu.Status != MenuStatus.Open || menu.DeadlineAt <= time.GetUtcNow())
+            {
+                return CookProblems.Conflict("not_open", "The menu is not taking orders.");
+            }
+
+            menu.DeadlineAt += DeadlineExtension;
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        return TypedResults.Ok((await LoadAsync(db, id, urls, cancellationToken))!);
+    }
+
+    /// <summary>The three lists of the deadline summary (final after the close, else the current state).</summary>
+    private static async Task<Results<Ok<MenuSummaryResponse>, NotFound>> SummaryAsync(
+        long id, ClaimsPrincipal user, OshpazimDbContext db, DeadlineSummary summary, CancellationToken cancellationToken)
+    {
+        if (!await db.DailyMenus.AnyAsync(menu => menu.Id == id, cancellationToken))
         {
             return TypedResults.NotFound();
         }
 
-        var now = time.GetUtcNow();
-        if (menu.Status != MenuStatus.Open || menu.DeadlineAt <= now)
-        {
-            return CookProblems.Conflict("not_open", "The menu is not taking orders.");
-        }
-
-        menu.DeadlineAt = now;
-        await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.Ok((await LoadAsync(db, menu.Id, urls, cancellationToken))!);
+        return TypedResults.Ok(MenuSummaryResponse.From(await summary.LoadAsync(id, user.GetCookId(), cancellationToken)));
     }
 
     private static bool IsChangeable(DailyMenu menu, DateTimeOffset now) =>

@@ -10,6 +10,7 @@ internal sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outb
     {
         builder.ToTable("outbox_messages");
         builder.Property(message => message.Payload).HasColumnType("jsonb");
+        builder.Property(message => message.FailureAlert).HasColumnType("jsonb");
 
         // The sender's lookup: what is still to be sent, by due time.
         builder.HasIndex(message => message.NextAttemptAt)

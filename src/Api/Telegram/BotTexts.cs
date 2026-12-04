@@ -44,10 +44,32 @@ public sealed class BotTexts(OshpazimDbContext db, ILogger<BotTexts> logger)
         return Fill(text, values);
     }
 
+    /// <summary>
+    /// Every text whose key starts with <paramref name="prefix"/>, in one query, by the same precedence as
+    /// <see cref="GetAsync"/>. Fill them with <see cref="Fill(string, (string Name, string Value)[])"/>.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, string>> GetAllAsync(
+        string prefix, Language language, long? cookId, CancellationToken cancellationToken)
+    {
+        var rows = await db.MessageTemplates
+            .IgnoreQueryFilters([TenantFilter.Name])
+            .AsNoTracking()
+            .Where(template => template.Key.StartsWith(prefix)
+                && (template.Lang == language || template.Lang == Language.Uz)
+                && (template.CookId == null || template.CookId == cookId))
+            .Select(template => new { template.Key, template.Lang, template.CookId, template.Text })
+            .ToListAsync(cancellationToken);
+        return rows
+            .GroupBy(row => row.Key)
+            .ToDictionary(
+                group => group.Key,
+                group => group.OrderByDescending(row => row.CookId is not null).ThenByDescending(row => row.Lang == language).First().Text);
+    }
+
     public static Language LanguageOf(string? telegramLanguageCode) =>
         string.Equals(telegramLanguageCode, "ru", StringComparison.OrdinalIgnoreCase) ? Language.Ru : Language.Uz;
 
-    private static string Fill(string text, (string Name, string Value)[] values)
+    public static string Fill(string text, params (string Name, string Value)[] values)
     {
         if (values.Length == 0)
         {

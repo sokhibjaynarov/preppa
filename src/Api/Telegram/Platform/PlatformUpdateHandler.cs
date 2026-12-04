@@ -16,8 +16,9 @@ namespace Oshpazim.Api.Telegram.Platform;
 /// <summary>
 /// Updates of the platform bot (SPEC "Buyruqlar", "Oshpaz paneli" 1): <c>/start</c> with <c>c_</c> (cook invite),
 /// <c>i_</c> (admin invite) or <c>src_</c> (where the cook came from), "Men oshpazman", the registration steps (name,
-/// phone contact, district, photo), <c>/help</c> and <c>managed_bot</c>. Owner commands (<c>/stats</c> …) come in
-/// step 8. Every reply goes through the outbox, in the webhook's transaction.
+/// phone contact, district, photo), <c>/help</c>, <c>managed_bot</c>, and the cook's <c>/today</c> and <c>/summary</c>
+/// (step 7: everything for the cook comes from the platform bot). Owner commands (<c>/stats</c> …) come in step 8.
+/// Every reply goes through the outbox, in the webhook's transaction.
 /// </summary>
 public sealed partial class PlatformUpdateHandler(
     OshpazimDbContext db,
@@ -26,6 +27,7 @@ public sealed partial class PlatformUpdateHandler(
     GroupLinks groupLinks,
     ManagedBotHandler managedBots,
     PlatformAlerts alerts,
+    Deadlines.CookNotifications cookNotifications,
     BotTexts texts,
     SupportContact support,
     BotGateway gateway,
@@ -129,6 +131,19 @@ public sealed partial class PlatformUpdateHandler(
                         RegisterCallbackPrefix + source)),
                     null,
                     cancellationToken);
+                return;
+
+            case "/today" or "/summary":
+                if (await registration.OwnCookOfAsync(from.Id, cancellationToken) is long ownCookId
+                    && await alerts.CookOwnerAsync(ownCookId, cancellationToken) is { } owner)
+                {
+                    await (command == "/today"
+                        ? cookNotifications.TodayAsync(ownCookId, owner, cancellationToken)
+                        : cookNotifications.CurrentSummaryAsync(ownCookId, owner, cancellationToken));
+                    return;
+                }
+
+                await ReplyIfRegisteringAsync(from, await registration.TextAsync(from, text, cancellationToken), cancellationToken);
                 return;
 
             case "/help":

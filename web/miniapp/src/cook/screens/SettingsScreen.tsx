@@ -53,6 +53,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
   const [creditAllowed, setCreditAllowed] = useState(settings.creditAllowed)
   const [creditBlock, setCreditBlock] = useState(settings.creditBlock)
   const [language, setLanguage] = useState<Language>(settings.language)
+  const [notifyEachOrder, setNotifyEachOrder] = useState(settings.notifyEachOrder)
 
   const input = (): CookSettingsInput => ({
     workDays: days.filter((day) => workDays.includes(day)),
@@ -64,6 +65,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
     creditAllowed,
     creditBlock,
     language,
+    notifyEachOrder,
   })
 
   const save = useSave(() => api.put<CookSettings>('/api/cook/settings', input()), [keys.settings])
@@ -118,6 +120,10 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
               { value: 'ru', label: t('lang_ru') },
             ]}
           />
+        </Section>
+        <Section title={t('notifications')}>
+          <Check label={t('notifyEachOrder')} checked={notifyEachOrder} onChange={setNotifyEachOrder} />
+          <small className="muted">{t('notifyEachOrderHint')}</small>
         </Section>
         <ErrorText error={save.error} />
         <Status text={save.isSuccess ? t('saved') : null} />

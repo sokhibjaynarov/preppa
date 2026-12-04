@@ -127,7 +127,7 @@ Bot mijozga shaxsiy xabar yuboradi: buyurtma qabul qilinganda (6-qadam), yo'lga 
 Qoidalar:
 
 - Buyurtma faqat deadline'gacha qabul qilinadi, vaqtni server tekshiradi.
-- Istisno (7-qadam): oshpaz yopilgan, lekin hali yetkazilmagan menyuga kech buyurtma qo'sha oladi (telefon buyurtmasi). Bunda deadline xulosasi "qo'shimcha" sifatida qayta yuboriladi, bonus qayta hisoblanmaydi. "Bugun" ekranida esa deadline'ni 15 daqiqaga uzaytirish tugmasi bo'ladi (menyu hali yopilmagan bo'lsa). (7-qadam)
+- Istisno (7-qadam): oshpaz yopilgan, lekin hali yetkazilmagan menyuga kech buyurtma qo'sha oladi (telefon buyurtmasi). Kech buyurtma darhol "tayyorlanmoqda" bo'ladi, bonus olmaydi (bonus qayta hisoblanmaydi) va uning ledger yozuvi shu tranzaksiyada yoziladi. Butun xulosa qayta yuborilmaydi: oshpazga platforma boti orqali qisqa "Qo'shimcha buyurtma" xabari ketadi (kim, qaysi ofis, nima va yangilangan oshxona jami). Oshpaz yopilgan menyudagi buyurtmani bekor qila oladi: porsiyalar bo'shatiladi, ledger'ga +total `adjustment` yoziladi, bonus qayta hisoblanmaydi, mijozga oshpaz botidan xabar ketadi (`can_message` bo'lsa). Mijoz yopilgan menyudagi buyurtmasini bekor qila olmaydi. Yopilgan menyudagi buyurtmani tahrirlash (ledger tuzatishi bilan) — 9-qadam. "Bugun" ekranida deadline'ni 15 daqiqaga uzaytirish tugmasi bor: menyu ochiq va deadline o'tmagan bo'lsagina ishlaydi (menyu `FOR UPDATE` bilan qulflanadi). (7-qadam)
 - Porsiya tugasa, taom "Tugadi" bo'ladi. Oxirgi porsiyani ikki kishi bir vaqtda olsa, faqat bittasiniki o'tadi.
 - Bir mijoz bitta menyuga bitta buyurtma beradi va uni deadline'gacha tahrirlay oladi.
 - Buyurtmani faqat deadline'gacha tahrirlash yoki bekor qilish mumkin. Tahrirda `sold_count` farq bo'yicha o'zgaradi: kamaygan taomlar porsiyasi bo'shatiladi, ko'payganlari limit bilan bitta atomik UPDATE orqali olinadi; hammasi bitta tranzaksiyada. Birorta taomga porsiya yetmasa, butun tahrir rad etiladi va hech narsa o'zgarmaydi. Buyurtma bekor qilinganda ham porsiyalar bo'shatiladi.
@@ -148,16 +148,17 @@ Oshpaz paneli ham Mini App ichida (oshpaz rejimi), chunki uy oshpazlari telefond
    - Bir oshpazda bir kunda bitta menyu (bekor qilingan menyu hisobga olinmaydi). Keyin ko'rib chiqiladi: bir kunda bir nechta menyu, masalan nonushta va tushlik
    - Rejalashtirilgan e'lon vaqti deadline'dan oldin bo'lishi kerak (rejalashtirishda tekshiriladi)
    - E'londan keyin taom qo'shish yoki "tugadi" deb belgilash; limitni o'zgartirish mumkin, lekin sotilgan porsiyadan pastga emas; narx e'londan keyin o'zgarmaydi
-5. **Buyurtmalar** (jonli): ro'yxat, taom bo'yicha jami, ofis bo'yicha guruhlash. Telefon orqali kelgan buyurtmani mijoz nomidan qo'lda qo'shish, tahrirlash va bekor qilish. Telegram'dan foydalanmaydigan mijozni oshpaz ism va telefon bilan qo'shadi ("Rollar, kirish va xavfsizlik" → "Mijoz profillari").
-6. **Deadline xulosasi** (avtomatik, botga ham keladi; 7-qadam)
+5. **Buyurtmalar** (jonli): ro'yxat, taom bo'yicha jami, ofis bo'yicha guruhlash. Telefon orqali kelgan buyurtmani mijoz nomidan qo'lda qo'shish, tahrirlash va bekor qilish. Telegram'dan foydalanmaydigan mijozni oshpaz ism va telefon bilan qo'shadi ("Rollar, kirish va xavfsizlik" → "Mijoz profillari"). Qabul yopilgach (7-qadam): har bir buyurtmani "To'landi" (naqd yoki karta) deb belgilash, "Xulosa" ekranida ofis bo'yicha "Hammasi to'landi" (to'lanmagan naqd buyurtmalar; kuryer naqdni olib kelgach).
+6. **Deadline xulosasi** (avtomatik, platforma botiga ham keladi; Mini App'da "Xulosa" ekrani `GET /api/cook/menus/{id}/summary`; 7-qadam). Qabul yopilguncha xuddi shu ro'yxatlar "joriy holat" sifatida ko'rinadi
    - Oshxona ro'yxati: taom × soni
    - Qadoqlash ro'yxati: ofis → mijoz → taomlar va izoh
-   - Yetkazish ro'yxati: ofislar tartibi, manzil, mas'ul shaxs telefoni, yig'iladigan naqd summa
+   - Yetkazish ro'yxati: ofislar tartibi (nomi bo'yicha), manzil va qavat, mas'ul shaxs va telefoni, yig'iladigan naqd summa (to'lanmagan naqd buyurtmalar)
+   - Har bir ro'yxat alohida xabar; 4096 belgidan oshsa, qatorlar bo'yicha bo'linadi
    - Kuryer uchun havola (2-bosqich)
 7. **Ofislar**: nom, manzil, xaritadagi nuqta, qavat va izoh, mas'ul shaxs, yetkazish narxi, bonus qoidalari.
 8. **Mijozlar va qarzlar** (2-bosqich): ro'yxat, balans, nasiya limiti, to'lovni belgilash, hisob-kitob xabarini yuborish.
 9. **Hisobotlar** (2-bosqich): kunlik, haftalik va oylik tushum, eng ko'p sotilgan taomlar, ofislar reytingi, to'lanmagan summa.
-10. **Sozlamalar**: bot profili (nom, tavsif, rasm), ish kunlari, standart deadline va yetkazish vaqti, to'lov ma'lumotlari (mijozga ko'rsatiladigan karta raqami, keyinroq Click/Payme), nasiyaga ruxsat, til, obuna holati va tarif.
+10. **Sozlamalar**: bot profili (nom, tavsif, rasm), ish kunlari, standart deadline va yetkazish vaqti, to'lov ma'lumotlari (mijozga ko'rsatiladigan karta raqami, keyinroq Click/Payme), nasiyaga ruxsat, til, "har bir yangi buyurtma haqida xabar" (`cooks.notify_each_order`, standart: faqat xulosa), obuna holati va tarif.
 
 ## Kuryer
 
@@ -167,7 +168,7 @@ Kuryerga akkaunt ham, ilova ham kerak emas: oshpaz unga shu kungi yetkazish ro'y
 2. Tizim havola yaratadi: `https://app.<domen>/c/<token>`. U faqat shu menyu va tanlangan ofislar uchun, 24 soat amal qiladi. Oshpaz havolani Telegram orqali kuryerga yuboradi.
 3. Kuryer havolani telefonda ochadi va ofislar ro'yxatini ko'radi: manzil (xaritada ochish tugmasi bilan), qavat, mas'ul shaxs telefoni (bosib qo'ng'iroq qilish), har bir mijozning ismi va taomlari, ofisdan olinadigan naqd summa.
 4. "Yo'lga chiqdim" bosilganda shu ofislardagi buyurtmalar "yo'lda" bo'ladi va mijozlarga bot xabari ketadi.
-5. Kuryer har bir buyurtmani yoki butun ofisni "Yetkazildi" deb belgilaydi. Buyurtma qarz daftariga yoziladi, mijozga xabar ketadi.
+5. Kuryer har bir buyurtmani yoki butun ofisni "Yetkazildi" deb belgilaydi, mijozga xabar ketadi. Buyurtma qarz daftariga qabul yopilganda yozilgan (7-qadam qarori), yetkazish uni qayta yozmaydi.
 6. Naqd pul olganda kuryer summani kiritadi. Bu tasdiqlanmagan to'lov bo'ladi va oshpaz pulni kuryerdan olgach, panelda tasdiqlaydi.
 7. Kun oxirida oshpaz solishtirmani ko'radi, masalan: "olinishi kerak 420 000 so'm, kuryer belgilagan 380 000 so'm".
 
@@ -180,7 +181,7 @@ Platformada ikki turdagi bot bor: bitta platforma boti va har bir oshpazning o'z
 | Bot | Egasi | Nima qiladi |
 | --- | --- | --- |
 | Platforma boti | Siz | Oshpazni ro'yxatdan o'tkazadi, uning botini yaratadi va boshqaradi (manager bot), owner-bot va support |
-| Oshpaz boti | Oshpaz (managed bot) | Guruhga menyu chiqaradi, mijozlarga xabar yuboradi, Mini App'ni ochadi |
+| Oshpaz boti | Oshpaz (managed bot) | Guruhga menyu chiqaradi, mijozlarga xabar yuboradi, Mini App'ni ochadi. Faqat mijozlar bilan ishlaydi: oshpazga tegishli hamma narsa (xulosa, bildirishnomalar, `/today`, `/summary`) platforma botida (7-qadam qarori) |
 
 **Oshpaz botini yaratish** (Managed Bots, Bot API 9.6, aprel 2026, [changelog](https://core.telegram.org/bots/api-changelog))
 
@@ -226,7 +227,7 @@ A variantda oshpaz bilan oldindan kelishiladi: platformadan ketsa, bot unga tops
 - Post jonli yangilanadi (`editMessageCaption`, matnli postda `editMessageText`): ko'pi bilan 30 soniyada bir marta va faqat matn o'zgargan bo'lsa (`menu_posts.last_text`). Rasmli post izohi 1024 belgidan oshsa, avval bonus qatorlari, keyin oxirgi taomlar ("…") tushib qoladi. Bot chiqarilgan guruhdagi postlar tahrirlanmaydi; tahrir doimiy rad etilsa (xabar o'chirilgan, huquq yo'q), shu post boshqa tahrirlanmaydi (`menu_posts.edits_stopped_at`).
 - Yuborish: post `message_id` javob kelishi bilan darhol saqlanadi. Vaqtinchalik xato (429, 5xx, javob kelmadi) bo'lsa post `pending` qoladi va o'sib boruvchi kutish bilan qayta yuboriladi (`menu_posts.attempts`, `next_attempt_at`); 5 urinishdan keyin yoki doimiy xatoda `failed` bo'ladi. Guruh a'zolarga rasm yuborishni taqiqlasa (`sendPhoto` 400), post matn bilan yuboriladi. Doimiy xato Telegram'ning description'i bo'yicha ajratiladi: 403 yoki "bot was kicked", "not enough rights", "have no rights" va shu kabilar — bot guruhda yo'q yoki yozish taqiqlangan; "chat not found" — guruh topilmadi; "group chat was upgraded to a supergroup" — botni qaytadan ulash kerak. Bular oshpazga tushunarli matn bilan boradi. Qolgan 400 (va 401, 404) bizning xatomiz: Sentry'ga (Error log) va owner'ga yoziladi, oshpazga esa "texnik xato, tekshiryapmiz" ko'rsatiladi. Post `failed` bo'lsa, oshpazga platforma boti orqali (outbox) xabar ketadi: qaysi guruhga va nima sababdan chiqmadi. Panelda "Qayta yuborish" tugmasi postni yana `pending` qiladi.
 - Rejalashtirilgan menyu `publish_at` kelganda ochiladi (`scheduled` → `open`) va postlari yuboriladi. Shu paytda deadline allaqachon o'tgan bo'lsa (masalan, server ishlamay qolgan), menyu ochilmaydi, qoralamaga qaytadi va oshpazga xabar ketadi.
-- Deadline kelganda post "Qabul yopildi" deb o'zgaradi va tugma olib tashlanadi. (7-qadam)
+- Deadline kelganda post "Qabul yopildi" deb o'zgaradi va tugma olib tashlanadi (7-qadam): menyu yopilishi updater'ni darhol uyg'otadi, u yopilgan menyuning postini bir marta tahrirlaydi (`menu_posts.closed_shown_at`). Yopilgan menyuning `pending` postlari yuborilmaydi.
 
 **Buyruqlar**
 
@@ -236,8 +237,8 @@ A variantda oshpaz bilan oldindan kelishiladi: platformadan ketsa, bot unga tops
 | /start | Oshpaz boti | Mijoz | Salomlashish va Mini App tugmasi. `m_` parametri menyuni ochadi |
 | /menu | Oshpaz boti | Mijoz | Bugungi menyu |
 | /orders | Oshpaz boti | Mijoz | Mening buyurtmalarim |
-| /today | Oshpaz boti | Oshpaz | Bugungi holat qisqacha |
-| /summary | Oshpaz boti | Oshpaz | Joriy xulosani hozir yuborish |
+| /today | Platforma | Oshpaz | Bugungi holat qisqacha: menyu holati, buyurtmalar soni va summasi, ofislar bo'yicha (7-qadam) |
+| /summary | Platforma | Oshpaz | Bugungi xulosa hozir: qabul yopilgan bo'lsa yakuniy, aks holda joriy holat (7-qadam) |
 | /stats, /cook, /errors, /trials | Platforma | Owner | "Owner-bot" bo'limiga qarang |
 | /help | Ikkalasi | Hamma | Yordam va support kontakti (`settings.support_contact`, bo'lmasa platforma boti) |
 
@@ -265,20 +266,22 @@ Bonus deadline paytida bir marta, yakuniy hisoblanadi. Undan oldin mijoz faqat p
 | Ofis chegarasi: chegirma | 20+ buyurtma → 5% | Har bir buyurtma summasidan ayriladi |
 | Sodiqlik (2-bosqich) | Har 10-tushlik tekin | Mijoz va oshpaz juftligi bo'yicha hisoblagich |
 
-- Ofis bo'yicha bir xil turdagi qoidalardan faqat erishilgan eng yuqori chegara qo'llanadi.
+- Ofis bo'yicha bir xil turdagi qoidalardan faqat erishilgan eng yuqori chegara qo'llanadi. Chegara teng bo'lsa, ofisning o'z qoidasi umumiy qoidadan ustun; har xil turlar (tekin yetkazish, sovg'a, chegirma) birga qo'llanadi.
+- Chegirma faqat taomlar summasidan (`subtotal`) olinadi, yetkazish haqidan emas, butun so'mga pastga yaxlitlanadi.
 - Deadline'gacha bekor qilingan buyurtmalar hisobga olinmaydi.
-- Qo'llangan har bir bonus `bonus_applications` jadvaliga yoziladi.
+- Qo'llangan har bir bonus `bonus_applications` jadvaliga yoziladi (buyurtma va qoida bo'yicha bitta; sovg'a summasi 0).
+- Yopilganda buyurtmalar "qabul qilindi"dan "tayyorlanmoqda"ga o'tadi (7-qadam qarori).
 
 **To'lov**
 
-- MVP: mijoz naqd yoki karta o'tkazmasi bilan to'laydi, oshpaz buyurtmani "to'landi" deb belgilaydi.
+- MVP: mijoz naqd yoki karta o'tkazmasi bilan to'laydi, oshpaz buyurtmani "to'landi" deb belgilaydi (7-qadam, minimal shakl): bitta buyurtma (naqd yoki karta) yoki ofisning barcha to'lanmagan naqd buyurtmalari. Har bir buyurtma uchun bitta tranzaksiyada `payments` (confirmed), ledger'da `payment` (+total), buyurtma "to'landi" va `audit_log` (`actor_type = cook`). Faqat yopilgan menyudagi buyurtma belgilanadi (undan oldin ledger'da qarz yo'q). Ikki marta bosilsa, ikkinchi to'lov yaratilmaydi (buyurtma `FOR UPDATE`, ledger'da buyurtma bo'yicha unique indeks).
 - 3-bosqich: Click va Payme to'lov havolasi oshpazning o'z merchant hisobiga ochiladi, webhook kelganda buyurtma avtomatik "to'landi" bo'ladi.
 
 **Qarz (balans)**
 
-- Har bir oshpaz va mijoz juftligi uchun yozuvlar daftari (`ledger_entries`) yuritiladi: yetkazilgan buyurtma — qarz, to'lov — kirim. Balans shu yozuvlar yig'indisi.
+- Har bir oshpaz va mijoz juftligi uchun yozuvlar daftari (`ledger_entries`) yuritiladi: yopilgan menyudagi buyurtma — qarz, to'lov — kirim. Balans shu yozuvlar yig'indisi. Qarz yozuvi menyu yopilganda (CloseDeadlines) barcha to'lov usullari uchun yoziladi: naqd buyurtma ham oshpaz "to'landi" deguncha qarz bo'lib turadi (7-qadam qarori). Kech buyurtma qarzi u qo'shilganda yoziladi.
 - Qarz yozuvi manfiy, to'lov musbat summa bilan yoziladi. 0 so'mlik buyurtma uchun ledger yozuvi umuman yaratilmaydi.
-- To'lov belgilanganda buyurtmalar eng eskisidan boshlab "to'landi" bo'ladi.
+- To'lov belgilanganda buyurtmalar eng eskisidan boshlab "to'landi" bo'ladi (umumiy summa bilan to'lov, 9-qadam; 7-qadamda buyurtma bo'yicha belgilanadi).
 - Nasiya limitini oshpaz belgilaydi (masalan, 300 000 so'm). Limitdan oshganda yangi buyurtma yo ogohlantirish bilan o'tadi, yo bloklanadi: bu sozlamada tanlanadi.
 - Limit tekshirilganda qarz = ledger'dagi qarz + ledger'ga hali tushmagan ochiq (bekor qilinmagan, yetkazilmagan) nasiya buyurtmalari, shu buyurtmaning o'zi bilan. (6-qadam, mijoz API'si bilan birga; 5-qadamda faqat ledger hisoblanadi) Mijozning "Qarzim" ekranidagi summa ham aynan shu formula bilan hisoblanadi (shu buyurtmasiz): aks holda mijoz "qarzim 0"ni ko'rib, buyurtmada limit xatosini oladi.
 - Haftalik eslatma: oshpaz yoqib qo'ygan bo'lsa, qarzi bor mijozlarga har juma 16:00 da bot xabari yuboriladi.
@@ -310,7 +313,7 @@ Panel kompyuter uchun alohida veb-ilova (`/web/admin`). U uchta savolga javob be
    - Har oy 1-sanasida hisob-faktura avtomatik yaratiladi
    - Hisob-fakturalar ro'yxati, "to'landi" belgisi (naqd, karta, Click, Payme), eslatma yuborish
    - Daromad hisoboti: oy bo'yicha tushum, kutilayotgan summa, qarzdorlik
-6. **Texnik monitoring**: bot xatolari jadvali, webhook holati (`getWebhookInfo`: kutayotgan update'lar, oxirgi xato), Hangfire job'lari holati va dashboard'iga havola.
+6. **Texnik monitoring**: bot xatolari jadvali, webhook holati (`getWebhookInfo`: kutayotgan update'lar, oxirgi xato), Hangfire job'lari holati va dashboard'iga havola (8-qadam; dashboard faqat owner'ga ochiq).
 7. **Xabarnoma**: oshpazlarga xabar (auditoriya: hamma, faol, sinovdagi, qarzdor), avval o'zingizga test yuborish, natija: yuborildi va xato soni.
 8. **Sozlamalar**: admin foydalanuvchilar (owner, support), standart sinov muddati (14 kun), to'lov muddati, kechki hisobot vaqti, matn shablonlari, ish kunlari.
 9. **Audit log**: kim, qachon, nimani o'zgartirdi; filtr bilan.
@@ -358,13 +361,13 @@ Xatolar: 2 (bot guruhdan chiqarilgan: 1)
 | --- | --- | --- |
 | Yangi oshpaz ro'yxatdan o'tdi | Owner | Darhol |
 | Bot guruhdan chiqarildi | Oshpaz va owner | Darhol |
-| Deadline xulosasi yuborilmadi | Owner | Darhol |
+| Deadline xulosasi yuborilmadi | Owner | Darhol (outbox xabarni butunlay yubora olmasa; `outbox_messages.failure_alert`) |
 | Menyu 3 marta ketma-ket yopilmadi | Owner | Darhol |
 | Webhook'da 50+ kutayotgan update yoki 5 daqiqada xato | Owner | 30 daqiqada ko'pi bilan bir marta |
 | Sinov 3 kundan keyin tugaydi | Oshpaz | Kuniga bir marta |
 | Hisob-faktura muddati o'tdi | Oshpaz va owner | Bir marta, keyin haftada bir |
 
-**Oshpazga bildirishnomalar**: yangi buyurtma (har biri yoki faqat xulosa, sozlanadi; 7-qadam, xulosa bilan birga), deadline'dan 30 daqiqa oldin joriy holat (7-qadam), "Mening ofisim yo'q" so'rovi (6-qadam), nasiya limitidan oshgan mijoz (6-qadam; oshpaz faqat ogohlantiradigan rejimda, buyurtma berilganda yoki tahrirlanganda limitdan oshsa; bitta buyurtma bo'yicha bir marta, `orders.credit_alert_sent_at`). Hammasi platforma boti orqali (outbox).
+**Oshpazga bildirishnomalar**: yangi buyurtma (har biri yoki faqat xulosa, `cooks.notify_each_order`; 7-qadam, xulosa bilan birga), deadline'dan 30 daqiqa oldin joriy holat (7-qadam), qo'shimcha (kech) buyurtma (7-qadam), "Mening ofisim yo'q" so'rovi (6-qadam), nasiya limitidan oshgan mijoz (6-qadam; oshpaz faqat ogohlantiradigan rejimda, buyurtma berilganda yoki tahrirlanganda limitdan oshsa; bitta buyurtma bo'yicha bir marta, `orders.credit_alert_sent_at`). Hammasi platforma boti orqali (outbox).
 
 ## Landing page
 
@@ -510,9 +513,9 @@ Platformaning yuragi — deadline'ni yopadigan job. U har daqiqada ishlaydi va h
 
 | Job | Qachon | Nima qiladi | Takrorlanmaslik |
 | --- | --- | --- | --- |
-| PublishScheduledMenus | Har daqiqa | `publish_at` vaqti kelgan menyularning `pending` postlarini guruhlarga yuboradi | Faqat `pending` qator yuboriladi; (menu\_id, group\_id) unique |
-| CloseDeadlines | Har daqiqa | Deadline o'tgan menyuni yopadi, bonus va ledger yozadi, xulosani oshpazga yuboradi, postni yangilaydi | `FOR UPDATE SKIP LOCKED`, holat open → closed bir marta |
-| UpdateMenuPosts | Har 30 soniya (BackgroundService) | O'zgargan menyular postidagi hisoblagichni yangilaydi | Faqat o'zgarish bo'lsa |
+| PublishScheduledMenus | Har 5 soniya (BackgroundService, e'londa darhol) | `publish_at` vaqti kelgan menyularni ochadi va `pending` postlarni guruhlarga yuboradi | Faqat `pending` qator yuboriladi; (menu\_id, group\_id) unique |
+| CloseDeadlines | Har daqiqa (Hangfire) | Deadline o'tgan menyuni yopadi, bonus va ledger yozadi, xulosani oshpazga yuboradi (platforma boti), postni yangilaydi | `FOR UPDATE SKIP LOCKED`, holat open → closed bir marta; ledger va bonus uchun unique indekslar |
+| UpdateMenuPosts | Har 30 soniya (BackgroundService; menyu yopilganda darhol) | O'zgargan menyular postidagi hisoblagichni yangilaydi; yopilgan menyu postini "Qabul yopildi" qiladi | Faqat o'zgarish bo'lsa; yopilish bir marta (`closed_shown_at`) |
 | DebtReminders | Juma 16:00 | Qarzi bor mijozlarga eslatma | Mijoz va hafta bo'yicha bir marta |
 | NightlyOwnerReport | Har kuni 21:00 | Owner-botga hisobot | Sana bo'yicha bir marta |
 | GenerateInvoices | Har oy 1-sanasi 03:00 | Oshpazlarga hisob-faktura | unique (cook\_id, period\_start) |
@@ -520,14 +523,14 @@ Platformaning yuragi — deadline'ni yopadigan job. U har daqiqada ishlaydi va h
 | WebhookHealthCheck | Har 5 daqiqa | `getWebhookInfo`, har bir bot bo'yicha, muammo bo'lsa ogohlantirish | 30 daqiqada bir marta |
 | RefreshStatsView | Har 5 daqiqa | `REFRESH MATERIALIZED VIEW CONCURRENTLY` | — |
 | CleanupExpiredLinks | Har kuni 04:00 | Eskirgan taklif havolalarini o'chiradi; eskirgan kuryer havolasini o'chirmaydi, tokenini bekor qiladi (`token` = NULL, `revoked_at`) | — |
-| DeadlineReminders | Har daqiqa | 30 daqiqa qolganda oshpazga joriy holat, 15 daqiqa qolganda eslatmani yoqqan mijozlarga xabar | Menyu va xabar turi bo'yicha bir marta |
+| DeadlineReminders | Har daqiqa (Hangfire) | 30 daqiqa qolganda oshpazga joriy holat (platforma boti), 15 daqiqa qolganda eslatmani yoqqan, `can_message` va shu menyuda buyurtmasi yo'q mijozlarga oshpaz botidan xabar | Menyu va xabar turi bo'yicha bir marta (`daily_menus.cook_reminder_sent_at`, `customer_reminder_sent_at`) |
 | NightlyBackup | Har kuni 03:30 | pg\_dump → age bilan shifrlash → R2'ga yuklash; muvaffaqiyatsiz bo'lsa owner'ga ogohlantirish | Sana bo'yicha bitta fayl |
 
-Hangfire'da eng qisqa takrorlanish 1 daqiqa, shuning uchun UpdateMenuPosts oddiy `BackgroundService` bo'ladi.
+Hangfire'da eng qisqa takrorlanish 1 daqiqa, shuning uchun UpdateMenuPosts va PublishScheduledMenus oddiy `BackgroundService` bo'ladi. Hangfire jadvallari PostgreSQL'ning `hangfire` sxemasida; cron UTC'da (Toshkent doimiy +05:00), scheduler 5 soniyada bir tekshiradi. "Qabulni hozir yopish" menyuni shu so'rovning o'zida, job bilan bir xil yo'l bilan yopadi.
 
 **Menyu e'loni.** Menyu e'lon qilinganda (darhol yoki `publish_at` bo'yicha) tanlangan har bir guruh uchun `menu_posts`da `pending` qator yaratiladi. PublishScheduledMenus shu qatorlarni yuboradi: muvaffaqiyatli bo'lsa `posted` (`message_id`, `posted_at`), xato bo'lsa `failed` va `error`.
 
-**CloseDeadlines xatolari.** Har bir menyu alohida tranzaksiyada yopiladi: bitta menyuning xatosi qolganlarini to'xtatmaydi. Xato Sentry'ga yoziladi, menyuning `close_failures` hisoblagichi oshadi va `last_close_error` saqlanadi; muvaffaqiyatli yopilganda hisoblagich nolga qaytadi. Bitta menyu 3 marta ketma-ket yopilmasa, owner'ga ogohlantirish ketadi.
+**CloseDeadlines xatolari.** Har bir menyu alohida tranzaksiyada yopiladi: bitta menyuning xatosi qolganlarini to'xtatmaydi. Xato Sentry'ga yoziladi, menyuning `close_failures` hisoblagichi oshadi va `last_close_error` saqlanadi; muvaffaqiyatli yopilganda hisoblagich nolga qaytadi. Bitta menyu 3 marta ketma-ket yopilmasa, owner'ga bir marta ogohlantirish ketadi. Xato bergan menyu shu aylanishda qayta olinmaydi, keyingi daqiqada qayta uriniladi. Buyurtma tranzaksiyasi menyuni `FOR SHARE` bilan ushlab turgan bo'lsa, job uni o'tkazib yuboradi (SKIP LOCKED) va keyingi aylanishda yopadi.
 
 **Kuryer havolalari** o'chirilmaydi: naqd pulni qaysi kuryer olgani `payments.courier_link_id` orqali tarixda qoladi. Eskirgan havolaning faqat tokeni bekor qilinadi.
 
@@ -566,11 +569,11 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 **Oshpaz**
 
 - [ ] Bot guruhga qo'shilgandan keyin 1 daqiqa ichida guruh oshpaz panelida ko'rinadi. (4-qadam)
-- [ ] Oshpaz botida `/today` bugungi holatni qisqacha, `/summary` joriy xulosani hozir yuboradi. (7-qadam)
+- [ ] Platforma botida oshpaz uchun `/today` bugungi holatni qisqacha, `/summary` joriy xulosani hozir yuboradi; boshqa foydalanuvchiga oshpaz ma'lumoti chiqmaydi. (7-qadam; 7-qadam qarori: oshpaz boti faqat mijozlar uchun)
 - [ ] "Kechagi menyuni nusxalash" va e'lon qilish birgalikda 1 daqiqadan kam vaqt oladi. (5-qadam)
 - [ ] Deadline'dan keyin 1 daqiqa ichida oshpazga oshxona, qadoqlash va yetkazish ro'yxatlari keladi. (7-qadam)
 - [ ] Chegarasi 10 bo'lgan ofisdan 10 ta buyurtma kelsa, hammasida yetkazish 0 so'm bo'ladi. Deadline'gacha bittasi bekor qilinsa, bonus qo'llanmaydi. (7-qadam)
-- [ ] To'lov belgilansa, balans darhol yangilanadi va buyurtmalar eng eskisidan boshlab "to'landi" bo'ladi.
+- [ ] To'lov belgilansa, balans darhol yangilanadi va buyurtmalar eng eskisidan boshlab "to'landi" bo'ladi. (7-qadam: buyurtma va ofis bo'yicha "To'landi", balans darhol; umumiy summani eng eskisidan taqsimlash 9-qadam)
 - [ ] Menyu e'lon qilinganda tanlangan har bir guruh uchun `menu_posts`da `pending` qator yaratiladi. (4–5-qadam)
 
 **Platforma va xavfsizlik**

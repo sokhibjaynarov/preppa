@@ -59,6 +59,8 @@ public sealed class PlatformBotBootstrapper(
                 BotCommand[] commands =
                 [
                     new("start", await texts.GetAsync("cmd.start", language, null, stoppingToken)),
+                    new("today", await texts.GetAsync("cmd.today", language, null, stoppingToken)),
+                    new("summary", await texts.GetAsync("cmd.summary", language, null, stoppingToken)),
                     new("help", await texts.GetAsync("cmd.help", language, null, stoppingToken)),
                 ];
                 await gateway.CallAsync(

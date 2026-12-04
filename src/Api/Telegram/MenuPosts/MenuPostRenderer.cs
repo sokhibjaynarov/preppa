@@ -14,7 +14,9 @@ namespace Oshpazim.Api.Telegram.MenuPosts;
 
 /// <param name="Text">The caption (photo post) or message text, plain text.</param>
 /// <param name="PhotoKey">R2 key of the post photo (first dish with a photo, else the cook's photo), or null.</param>
-public sealed record RenderedMenuPost(string Text, string? PhotoKey, InlineKeyboardMarkup Markup);
+/// <param name="Markup">The order button; null once orders are closed (an edit without markup removes the button).</param>
+/// <param name="Closed">The menu takes no more orders: the text says "Qabul yopildi".</param>
+public sealed record RenderedMenuPost(string Text, string? PhotoKey, InlineKeyboardMarkup? Markup, bool Closed);
 
 /// <summary>
 /// Builds one group's menu post (SPEC "Menyu posti"): in the group's language, the dishes with prices, portions left
@@ -22,9 +24,10 @@ public sealed record RenderedMenuPost(string Text, string? PhotoKey, InlineKeybo
 /// The button is a url button (web_app buttons do not work in groups): the Main Mini App link when the bot has one,
 /// else the two-click <c>?start=...</c> path. Both carry the menu and the signed group ref
 /// (<c>m_&lt;menuId&gt;_g_&lt;groupId&gt;_&lt;signature&gt;</c>, <see cref="GroupRefs"/>), so the Mini App offers only this
-/// group's offices. Platform code: reads across cooks explicitly.
+/// group's offices. Once the deadline has passed (or the menu closed) the post says "Qabul yopildi" under the title and
+/// has no button (SPEC "Menyu posti", step 7). Platform code: reads across cooks explicitly.
 /// </summary>
-public sealed class MenuPostRenderer(OshpazimDbContext db, GroupRefs groupRefs)
+public sealed class MenuPostRenderer(OshpazimDbContext db, GroupRefs groupRefs, TimeProvider time)
 {
     private static readonly NumberFormatInfo Money = new() { NumberGroupSeparator = " ", NumberGroupSizes = [3] };
 
@@ -55,7 +58,13 @@ public sealed class MenuPostRenderer(OshpazimDbContext db, GroupRefs groupRefs)
             .OrderBy(item => item.Category).ThenBy(item => item.Id)
             .ToListAsync(cancellationToken);
 
+        var closed = menu.Status != Domain.Menus.MenuStatus.Open || menu.DeadlineAt <= time.GetUtcNow();
         var title = Fill(texts, "menu_post.title", ("date", menu.Date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)));
+        if (closed)
+        {
+            title += "\n" + Fill(texts, "menu_post.closed");
+        }
+
         var dishLines = new List<string>();
         foreach (var item in items)
         {
@@ -86,9 +95,9 @@ public sealed class MenuPostRenderer(OshpazimDbContext db, GroupRefs groupRefs)
         var link = bot.HasMainWebApp == true
             ? $"https://t.me/{bot.Username}?startapp={payload}"
             : $"https://t.me/{bot.Username}?start={payload}";
-        var markup = new InlineKeyboardMarkup(InlineKeyboardButton.WithUrl(Fill(texts, "menu_post.button"), link));
+        var markup = closed ? null : new InlineKeyboardMarkup(InlineKeyboardButton.WithUrl(Fill(texts, "menu_post.button"), link));
         var photoKey = items.Select(item => item.PhotoKey).FirstOrDefault(key => key is not null) ?? cook.PhotoKey;
-        return new RenderedMenuPost(text, photoKey, markup);
+        return new RenderedMenuPost(text, photoKey, markup, closed);
     }
 
     /// <summary><c>m_&lt;menuId&gt;_g_&lt;groupRef&gt;</c>: at most 59 characters, within Telegram's 64 for a start parameter.</summary>

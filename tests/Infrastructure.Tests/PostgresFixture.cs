@@ -74,7 +74,8 @@ public sealed class PostgresFixture : IAsyncLifetime
         return CreateContext(tenant);
     }
 
-    private OshpazimDbContext CreateContext(CookTenant tenant) =>
+    /// <summary>A context over the given tenant holder (a job sets the tenant itself).</summary>
+    public OshpazimDbContext CreateContext(CookTenant tenant) =>
         new(_options ?? throw new InvalidOperationException("The fixture is not initialized."), tenant);
 
     public async ValueTask DisposeAsync()

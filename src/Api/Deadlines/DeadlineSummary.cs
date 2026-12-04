@@ -1,0 +1,237 @@
+using System.Globalization;
+using System.Text;
+using Microsoft.EntityFrameworkCore;
+using Oshpazim.Api.Telegram;
+using Oshpazim.Domain;
+using Oshpazim.Domain.Bonuses;
+using Oshpazim.Domain.Menus;
+using Oshpazim.Domain.Orders;
+using Oshpazim.Domain.Users;
+using Oshpazim.Infrastructure.Persistence;
+using Oshpazim.Infrastructure.Persistence.Tenancy;
+
+namespace Oshpazim.Api.Deadlines;
+
+/// <summary>One live order as the summary lists it.</summary>
+public sealed record SummaryOrder(
+    long Id,
+    long OfficeId,
+    string CustomerName,
+    IReadOnlyList<SummaryLine> Lines,
+    string? Comment,
+    IReadOnlyList<string> Gifts,
+    long Total,
+    OrderPaymentMethod PaymentMethod,
+    PaidStatus PaidStatus,
+    DateTimeOffset CreatedAt);
+
+public sealed record SummaryLine(long MenuItemId, string Name, DishCategory Category, int Qty);
+
+public sealed record SummaryOffice(
+    long Id, string Name, string? Address, string? FloorNote, string? ContactName, string? ContactPhone);
+
+/// <summary>Everything the three lists are made of; the Mini App's "Xulosa" screen shows the same data.</summary>
+public sealed record SummaryData(
+    DailyMenu Menu,
+    IReadOnlyList<SummaryOrder> Orders,
+    IReadOnlyDictionary<long, SummaryOffice> Offices)
+{
+    /// <summary>Final once the deadline closed the menu; before that a "current state" preview.</summary>
+    public bool Final => Menu.Status is MenuStatus.Closed or MenuStatus.Delivered;
+
+    public long Total => Orders.Sum(order => order.Total);
+
+    /// <summary>Kitchen list: dish × portions over the live orders, in menu category order.</summary>
+    public IReadOnlyList<SummaryLine> Kitchen => Orders.SelectMany(order => order.Lines)
+        .GroupBy(line => (line.MenuItemId, line.Name, line.Category))
+        .Select(group => new SummaryLine(group.Key.MenuItemId, group.Key.Name, group.Key.Category, group.Sum(line => line.Qty)))
+        .OrderBy(line => line.Category).ThenBy(line => line.Name, StringComparer.Ordinal)
+        .ToList();
+
+    /// <summary>Offices with orders, by name: the packing and delivery order.</summary>
+    public IReadOnlyList<SummaryOffice> OfficesInOrder => Orders.Select(order => order.OfficeId).Distinct()
+        .Select(id => Offices[id]).OrderBy(office => office.Name, StringComparer.Ordinal).ToList();
+
+    /// <summary>Cash the courier collects at an office: unpaid cash orders.</summary>
+    public long CashFor(long officeId) => Orders
+        .Where(order => order.OfficeId == officeId && order.PaymentMethod == OrderPaymentMethod.Cash && order.PaidStatus == PaidStatus.Unpaid)
+        .Sum(order => order.Total);
+}
+
+/// <summary>
+/// The deadline summary (SPEC "Oshpaz paneli" 6): kitchen list (dish × portions), packing list (office → customer →
+/// dishes, comment and gift) and delivery list (offices in order, address, floor, contact and phone, cash to collect).
+/// Rendered as plain text in the cook's language, one message per list, each split to Telegram's 4096 characters.
+/// Platform code: reads with the cook id explicit, so it works in a job, a webhook and a cook or customer request.
+/// </summary>
+public sealed class DeadlineSummary(OshpazimDbContext db, BotTexts texts)
+{
+    public const int MaxMessage = 4096;
+
+    private static readonly NumberFormatInfo Money = new() { NumberGroupSeparator = " ", NumberGroupSizes = [3] };
+
+    public static string Format(long amount) => amount.ToString("#,0", Money);
+
+    public static string Items(IEnumerable<SummaryLine> lines) =>
+        string.Join(", ", lines.Select(line => string.Create(CultureInfo.InvariantCulture, $"{line.Name} × {line.Qty}")));
+
+    public async Task<SummaryData> LoadAsync(long menuId, long cookId, CancellationToken cancellationToken)
+    {
+        var menu = await Rows(db.DailyMenus).SingleAsync(row => row.Id == menuId && row.CookId == cookId, cancellationToken);
+        var orders = await Rows(db.Orders)
+            .Where(order => order.MenuId == menuId && order.CookId == cookId && order.Status != OrderStatus.Cancelled)
+            .Join(Rows(db.CookCustomers), order => order.CookCustomerId, customer => customer.Id, (order, customer) => new { order, customer.UserId })
+            .Join(Rows(db.Users), row => row.UserId, user => user.Id, (row, user) => new { row.order, user.FirstName })
+            .OrderBy(row => row.order.Id)
+            .ToListAsync(cancellationToken);
+        var orderIds = orders.Select(row => row.order.Id).ToList();
+        var lines = (await Rows(db.OrderItems)
+                .Where(item => orderIds.Contains(item.OrderId) && item.CookId == cookId)
+                .Join(Rows(db.DailyMenuItems), item => item.MenuItemId, menuItem => menuItem.Id, (item, menuItem) => new { item, menuItem.DishId })
+                .Join(Rows(db.Dishes), row => row.DishId, dish => dish.Id, (row, dish) => new { row.item.OrderId, row.item.MenuItemId, dish.Name, dish.Category, row.item.Qty })
+                .OrderBy(row => row.MenuItemId)
+                .ToListAsync(cancellationToken))
+            .ToLookup(row => row.OrderId, row => new SummaryLine(row.MenuItemId, row.Name, row.Category, row.Qty));
+        var gifts = (await Rows(db.BonusApplications)
+                .Where(application => application.MenuId == menuId && application.CookId == cookId && application.OrderId != null)
+                .Join(Rows(db.BonusRules).Where(rule => rule.Type == BonusType.Gift), application => application.RuleId, rule => rule.Id,
+                    (application, rule) => new { OrderId = application.OrderId!.Value, rule.Value })
+                .ToListAsync(cancellationToken))
+            .ToLookup(row => row.OrderId, row => BonusRuleValue.Read(row.Value).GiftText ?? "");
+        var officeIds = orders.Select(row => row.order.OfficeId).Distinct().ToList();
+        var offices = await Rows(db.Offices).Where(office => officeIds.Contains(office.Id) && office.CookId == cookId)
+            .ToDictionaryAsync(
+                office => office.Id,
+                office => new SummaryOffice(office.Id, office.Name, office.Address, office.FloorNote, office.ContactName, office.ContactPhone),
+                cancellationToken);
+
+        return new SummaryData(
+            menu,
+            orders.Select(row => new SummaryOrder(
+                row.order.Id, row.order.OfficeId, row.FirstName, [.. lines[row.order.Id]], row.order.Comment, [.. gifts[row.order.Id]],
+                row.order.Total, row.order.PaymentMethod, row.order.PaidStatus, row.order.CreatedAt)).ToList(),
+            offices);
+    }
+
+    /// <summary>The summary as messages: title and kitchen, packing, delivery.</summary>
+    public async Task<IReadOnlyList<string>> RenderAsync(long menuId, long cookId, Language language, CancellationToken cancellationToken)
+    {
+        var data = await LoadAsync(menuId, cookId, cancellationToken);
+        var t = await texts.GetAllAsync("cook.summary.", language, cookId, cancellationToken);
+        var date = data.Menu.Date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+
+        var head = new StringBuilder()
+            .AppendLine(Text(t, data.Final ? "cook.summary.title" : "cook.summary.title_current", ("date", date)))
+            .Append(Text(t, "cook.summary.totals", ("orders", Count(data.Orders.Count)), ("total", Format(data.Total))));
+        if (data.Orders.Count == 0)
+        {
+            head.AppendLine().AppendLine().Append(Text(t, "cook.summary.empty"));
+            return Split(head.ToString());
+        }
+
+        head.AppendLine().AppendLine().AppendLine(Text(t, "cook.summary.kitchen"));
+        head.AppendJoin('\n', data.Kitchen.Select(line => string.Create(CultureInfo.InvariantCulture, $"{line.Name} × {line.Qty}")));
+
+        var packing = new StringBuilder(Text(t, "cook.summary.packing"));
+        foreach (var office in data.OfficesInOrder)
+        {
+            packing.AppendLine().AppendLine().Append(office.Name);
+            foreach (var order in data.Orders.Where(order => order.OfficeId == office.Id).OrderBy(order => order.CustomerName, StringComparer.Ordinal))
+            {
+                packing.AppendLine().Append("• ").Append(order.CustomerName).Append(": ").Append(Items(order.Lines));
+                if (order.Comment is { } comment)
+                {
+                    packing.Append("; ").Append(Text(t, "cook.summary.comment", ("comment", comment)));
+                }
+
+                foreach (var gift in order.Gifts)
+                {
+                    packing.Append("; ").Append(Text(t, "cook.summary.gift", ("gift", gift)));
+                }
+            }
+        }
+
+        var delivery = new StringBuilder(Text(t, "cook.summary.delivery"));
+        var number = 0;
+        foreach (var office in data.OfficesInOrder)
+        {
+            var orders = data.Orders.Count(order => order.OfficeId == office.Id);
+            delivery.AppendLine().AppendLine()
+                .Append(Count(++number)).Append(". ")
+                .Append(Text(t, "cook.summary.office", ("office", office.Name), ("orders", Count(orders))));
+            var address = string.Join(", ", new[] { office.Address, office.FloorNote }.Where(part => !string.IsNullOrWhiteSpace(part)));
+            if (address.Length > 0)
+            {
+                delivery.AppendLine().Append(Text(t, "cook.summary.address", ("address", address)));
+            }
+
+            var contact = string.Join(" ", new[] { office.ContactName, office.ContactPhone }.Where(part => !string.IsNullOrWhiteSpace(part)));
+            if (contact.Length > 0)
+            {
+                delivery.AppendLine().Append(Text(t, "cook.summary.contact", ("contact", contact)));
+            }
+
+            var cash = data.CashFor(office.Id);
+            if (cash > 0)
+            {
+                delivery.AppendLine().Append(Text(t, "cook.summary.cash", ("amount", Format(cash))));
+            }
+        }
+
+        return [.. Split(head.ToString()), .. Split(packing.ToString()), .. Split(delivery.ToString())];
+    }
+
+    /// <summary>The kitchen list alone (dish × portions), as lines: the "qo'shimcha buyurtma" note repeats it.</summary>
+    public async Task<string> KitchenAsync(long menuId, long cookId, CancellationToken cancellationToken) =>
+        string.Join('\n', (await LoadAsync(menuId, cookId, cancellationToken)).Kitchen
+            .Select(line => string.Create(CultureInfo.InvariantCulture, $"{line.Name} × {line.Qty}")));
+
+    /// <summary>Cuts a text into messages of at most <see cref="MaxMessage"/> characters, at line ends where it can.</summary>
+    public static IReadOnlyList<string> Split(string text)
+    {
+        var parts = new List<string>();
+        var current = new StringBuilder();
+        foreach (var line in text.Split('\n'))
+        {
+            var piece = line;
+            while (piece.Length > MaxMessage)
+            {
+                Flush();
+                parts.Add(piece[..MaxMessage]);
+                piece = piece[MaxMessage..];
+            }
+
+            if (current.Length > 0 && current.Length + 1 + piece.Length > MaxMessage)
+            {
+                Flush();
+            }
+
+            if (current.Length > 0)
+            {
+                current.Append('\n');
+            }
+
+            current.Append(piece);
+        }
+
+        Flush();
+        return parts;
+
+        void Flush()
+        {
+            if (current.Length > 0)
+            {
+                parts.Add(current.ToString().TrimEnd('\n'));
+                current.Clear();
+            }
+        }
+    }
+
+    private static string Count(int count) => count.ToString(CultureInfo.InvariantCulture);
+
+    private static string Text(IReadOnlyDictionary<string, string> texts, string key, params (string Name, string Value)[] values) =>
+        BotTexts.Fill(texts.GetValueOrDefault(key, key), values);
+
+    private static IQueryable<T> Rows<T>(DbSet<T> set)
+        where T : class => set.IgnoreQueryFilters([TenantFilter.Name, CustomerFilter.Name]).AsNoTracking();
+}

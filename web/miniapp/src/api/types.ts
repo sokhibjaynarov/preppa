@@ -179,6 +179,8 @@ export type CookSettings = {
   creditAllowed: boolean
   creditBlock: boolean
   language: Language
+  /** The platform bot tells the cook about every new order (else only the deadline summary). */
+  notifyEachOrder: boolean
   subscription: {
     status: string
     trialEndsAt: string | null
@@ -191,5 +193,48 @@ export type CookSettings = {
 
 export type CookSettingsInput = Pick<
   CookSettings,
-  'workDays' | 'defaultDeadline' | 'defaultDeliveryFrom' | 'defaultDeliveryTo' | 'cardNumber' | 'cardHolder' | 'creditAllowed' | 'creditBlock' | 'language'
+  'workDays' | 'defaultDeadline' | 'defaultDeliveryFrom' | 'defaultDeliveryTo' | 'cardNumber' | 'cardHolder' | 'creditAllowed' | 'creditBlock' | 'language' | 'notifyEachOrder'
 >
+
+export type SummaryLine = { menuItemId: number; name: string; qty: number }
+
+export type SummaryOrder = {
+  orderId: number
+  customerName: string
+  items: SummaryLine[]
+  comment: string | null
+  gifts: string[]
+  total: number
+  paymentMethod: PaymentMethod
+  paidStatus: 'unpaid' | 'paid'
+  /** Added by the cook after the close. */
+  late: boolean
+}
+
+export type SummaryOffice = {
+  officeId: number
+  name: string
+  address: string | null
+  floorNote: string | null
+  contactName: string | null
+  contactPhone: string | null
+  orders: number
+  total: number
+  /** Unpaid cash orders: what the courier collects here. */
+  cash: number
+  packing: SummaryOrder[]
+}
+
+/** The deadline summary (SPEC "Oshpaz paneli" 6): final once the menu closed, else the current state. */
+export type MenuSummary = {
+  menuId: number
+  date: string
+  status: MenuStatus
+  final: boolean
+  orders: number
+  total: number
+  kitchen: SummaryLine[]
+  offices: SummaryOffice[]
+}
+
+export type MarkedPaid = { paidOrderIds: number[] }

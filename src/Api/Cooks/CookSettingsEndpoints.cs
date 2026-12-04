@@ -17,6 +17,7 @@ namespace Oshpazim.Api.Cooks;
 /// <param name="CardNumber">Shown to customers for card transfers; 16 digits, spaces allowed.</param>
 /// <param name="CreditBlock">Over a customer's credit limit: block the order (true) or only warn (false).</param>
 /// <param name="Language">The cook's own panel and bot language.</param>
+/// <param name="NotifyEachOrder">The platform bot tells the cook about every new order (else only the deadline summary).</param>
 public sealed record CookSettingsRequest(
     int[]? WorkDays,
     TimeOnly? DefaultDeadline,
@@ -26,7 +27,8 @@ public sealed record CookSettingsRequest(
     string? CardHolder,
     bool CreditAllowed,
     bool CreditBlock,
-    Language Language);
+    Language Language,
+    bool NotifyEachOrder = false);
 
 public sealed record SubscriptionResponse(CookStatus Status, DateTimeOffset? TrialEndsAt, string? PlanName, long? MonthlyPrice, long? PerOrderPrice);
 
@@ -45,6 +47,7 @@ public sealed record CookSettingsResponse(
     bool CreditAllowed,
     bool CreditBlock,
     Language Language,
+    bool NotifyEachOrder,
     SubscriptionResponse Subscription,
     CookBotStatusResponse? Bot);
 
@@ -115,6 +118,7 @@ public static class CookSettingsEndpoints
                 }.ToJsonString();
             cook.CreditAllowed = request.CreditAllowed;
             cook.CreditBlock = request.CreditBlock;
+            cook.NotifyEachOrder = request.NotifyEachOrder;
             cook.Owner.Language = request.Language;
             await db.SaveChangesAsync(cancellationToken);
             return TypedResults.Ok(await LoadAsync(db, cookId, urls, cancellationToken));
@@ -188,6 +192,7 @@ public static class CookSettingsEndpoints
             cook.DisplayName, urls.For(cook.PhotoKey), cook.District, cook.WorkDays, cook.DefaultDeadline,
             cook.DefaultDeliveryFrom, cook.DefaultDeliveryTo, card, holder, cook.CreditAllowed, cook.CreditBlock,
             cook.Owner.Language,
+            cook.NotifyEachOrder,
             new SubscriptionResponse(cook.Status, cook.TrialEndsAt, plan?.Name, plan?.MonthlyPrice, plan?.PerOrderPrice),
             bot);
     }

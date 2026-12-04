@@ -4,6 +4,7 @@ using Oshpazim.Api.Admin;
 using Oshpazim.Api.Auth;
 using Oshpazim.Api.Cooks;
 using Oshpazim.Api.Customers;
+using Oshpazim.Api.Deadlines;
 using Oshpazim.Api.Telegram;
 using Oshpazim.Infrastructure;
 using Oshpazim.Infrastructure.Persistence;
@@ -37,6 +38,7 @@ builder.Services.AddInfrastructure();
 builder.Services.AddOshpazimAuth();
 builder.Services.AddOshpazimRateLimits();
 builder.Services.AddBotWebhooks();
+builder.Services.AddOshpazimJobs(builder.Configuration);
 
 var app = builder.Build();
 

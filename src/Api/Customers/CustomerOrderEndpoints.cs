@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Oshpazim.Api.Auth;
 using Oshpazim.Api.Cooks;
+using Oshpazim.Api.Deadlines;
 using Oshpazim.Api.Telegram;
 using Oshpazim.Api.Telegram.Outbox;
 using Oshpazim.Api.Telegram.Platform;
@@ -52,6 +53,7 @@ public static class CustomerOrderEndpoints
         BotOutbox outbox,
         MiniAppLinks links,
         PlatformAlerts alerts,
+        CookNotifications notifications,
         AfterCommit afterCommit,
         TimeProvider time,
         CancellationToken cancellationToken)
@@ -76,6 +78,7 @@ public static class CustomerOrderEndpoints
             {
                 await ConfirmToCustomerAsync(db, texts, outbox, links, user, profile, order, ct);
                 await AlertCreditLimitAsync(db, alerts, time, profile, order, placed, ct);
+                await notifications.NewOrderAsync(order, ct);
             });
         if (result.Error is not null)
         {

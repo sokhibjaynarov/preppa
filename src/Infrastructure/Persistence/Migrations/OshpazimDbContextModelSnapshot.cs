@@ -156,6 +156,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.HasIndex("RuleId", "CookId")
                         .HasDatabaseName("ix_bonus_applications_rule_id_cook_id");
 
+                    b.HasIndex("RuleId", "OrderId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_bonus_applications_rule_id_order_id");
+
                     b.ToTable("bonus_applications", null, t =>
                         {
                             t.HasCheckConstraint("ck_bonus_applications_amount_non_negative", "amount >= 0");
@@ -323,6 +327,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.Property<string>("Notes")
                         .HasColumnType("text")
                         .HasColumnName("notes");
+
+                    b.Property<bool>("NotifyEachOrder")
+                        .HasColumnType("boolean")
+                        .HasColumnName("notify_each_order");
 
                     b.Property<long>("OwnerUserId")
                         .HasColumnType("bigint")
@@ -1020,6 +1028,16 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.HasIndex("PaymentId", "CookId")
                         .HasDatabaseName("ix_ledger_entries_payment_id_cook_id");
 
+                    b.HasIndex(new[] { "OrderId" }, "ix_ledger_entries_order_charge")
+                        .IsUnique()
+                        .HasDatabaseName("ix_ledger_entries_order_charge")
+                        .HasFilter("type = 'order_charge'");
+
+                    b.HasIndex(new[] { "OrderId" }, "ix_ledger_entries_order_payment")
+                        .IsUnique()
+                        .HasDatabaseName("ix_ledger_entries_order_payment")
+                        .HasFilter("type = 'payment' AND order_id IS NOT NULL");
+
                     b.ToTable("ledger_entries", null, t =>
                         {
                             t.HasCheckConstraint("ck_ledger_entries_amount_sign", "(type = 'order_charge' AND amount < 0) OR (type = 'payment' AND amount > 0) OR (type = 'adjustment' AND amount <> 0)");
@@ -1132,11 +1150,19 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("cook_id");
 
+                    b.Property<DateTimeOffset?>("CookReminderSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cook_reminder_sent_at");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
+
+                    b.Property<DateTimeOffset?>("CustomerReminderSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("customer_reminder_sent_at");
 
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date")
@@ -1336,6 +1362,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.Property<int>("Attempts")
                         .HasColumnType("integer")
                         .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset?>("ClosedShownAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_shown_at");
 
                     b.Property<long>("CookId")
                         .IsConcurrencyToken()
@@ -1943,6 +1973,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("FailedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("failed_at");
+
+                    b.Property<string>("FailureAlert")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("failure_alert");
 
                     b.Property<string>("LastError")
                         .HasColumnType("text")

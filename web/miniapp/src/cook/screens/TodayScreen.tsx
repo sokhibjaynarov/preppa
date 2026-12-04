@@ -58,7 +58,8 @@ function MenuToday({ today }: { today: Today }) {
   const now = useNow()
   const menu = today.menu!
   const left = countdown(menu.deadlineAt, now)
-  const closeNow = useSave(() => api.post(`/api/cook/menus/${menu.id}/close-now`), [keys.today, keys.menu(menu.id)])
+  const closeNow = useSave(() => api.post(`/api/cook/menus/${menu.id}/close-now`), [keys.today, keys.menu(menu.id), keys.summary(menu.id)])
+  const extend = useSave(() => api.post(`/api/cook/menus/${menu.id}/extend-deadline`), [keys.today, keys.menu(menu.id)])
 
   return (
     <>
@@ -70,6 +71,9 @@ function MenuToday({ today }: { today: Today }) {
         <div className="screen-actions">
           <Button onClick={() => navigation.push({ name: 'menu', id: menu.id })}>{t('tabMenus')}</Button>
           <Button onClick={() => navigation.tab('orders')}>{t('tabOrders')}</Button>
+          {menu.status !== 'draft' && menu.status !== 'scheduled' && (
+            <Button onClick={() => navigation.push({ name: 'summary', menuId: menu.id })}>{t('summaryTitle')}</Button>
+          )}
         </div>
       </Section>
       {today.offices.length > 0 && (
@@ -85,6 +89,10 @@ function MenuToday({ today }: { today: Today }) {
       )}
       {menu.status === 'open' && left && (
         <Section>
+          <Button onClick={() => extend.mutate(undefined)} busy={extend.isPending}>
+            {t('extendDeadline')}
+          </Button>
+          <ErrorText error={extend.error} />
           <Confirm label={t('closeNow')} confirmLabel={t('closeNowConfirm')} hint={t('closeNowHint')} onConfirm={() => closeNow.mutate(undefined)} busy={closeNow.isPending} />
           <ErrorText error={closeNow.error} />
         </Section>

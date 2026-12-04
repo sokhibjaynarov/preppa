@@ -1,0 +1,200 @@
+using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+using Oshpazim.Domain.Analytics;
+using Oshpazim.Domain.Finance;
+using Oshpazim.Domain.Menus;
+using Oshpazim.Domain.Orders;
+using Oshpazim.Domain.Platform;
+using Oshpazim.Infrastructure.Persistence;
+
+namespace Oshpazim.Infrastructure.Orders;
+
+public enum PaymentError
+{
+    NotFound,
+
+    /// <summary>The menu has not closed yet: the order has no ledger charge to pay.</summary>
+    MenuNotClosed,
+    OrderCancelled,
+
+    /// <summary>Only cash and card transfers are marked by hand.</summary>
+    InvalidMethod,
+}
+
+/// <param name="PaidOrderIds">Orders this call marked paid (none for a repeat).</param>
+public sealed record PaymentResult(IReadOnlyList<long> PaidOrderIds, PaymentError? Error = null);
+
+/// <summary>
+/// The cook's "To'landi" mark (SPEC stage 1 "to'ladi belgisi", step 7 minimal form): for one order, or every unpaid
+/// cash order of an office ("Hammasi to'landi" after the courier collected the cash). Per order, in one transaction:
+/// a confirmed <c>payments</c> row, a <c>payment</c> ledger entry (+total, so the closing charge is balanced), the order
+/// paid, an <c>audit_log</c> row (actor <c>cook</c>) and a <c>payment_marked</c> event. Only orders of a closed or
+/// delivered menu: before the close there is no charge yet. A paid order is skipped, so pressing twice creates no
+/// second payment (the order row is locked FOR UPDATE; a unique ledger index backs it up).
+/// Lock order as in <see cref="OrderService"/>: menu FOR SHARE, then orders FOR UPDATE in id order.
+/// </summary>
+public sealed class OrderPayments(OshpazimDbContext db, TimeProvider clock)
+{
+    private long CookId => db.CurrentCookId ?? throw new InvalidOperationException("Payments need the cook's tenant.");
+
+    public async Task<PaymentResult> MarkOrderPaidAsync(
+        long orderId, PaymentMethod method, long actorUserId, CancellationToken cancellationToken)
+    {
+        if (method is not (PaymentMethod.Cash or PaymentMethod.Card))
+        {
+            return new PaymentResult([], PaymentError.InvalidMethod);
+        }
+
+        var menuId = await db.Orders.Where(order => order.Id == orderId).Select(order => (long?)order.MenuId)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (menuId is null)
+        {
+            return new PaymentResult([], PaymentError.NotFound);
+        }
+
+        return await MarkAsync(menuId.Value, [orderId], _ => method, actorUserId, cancellationToken);
+    }
+
+    /// <summary>Every unpaid cash order of the office on this menu (credit and card orders are left alone).</summary>
+    public async Task<PaymentResult> MarkOfficeCashPaidAsync(
+        long menuId, long officeId, long actorUserId, CancellationToken cancellationToken)
+    {
+        var ids = await db.Orders
+            .Where(order => order.MenuId == menuId && order.OfficeId == officeId && order.Status != OrderStatus.Cancelled
+                && order.PaymentMethod == OrderPaymentMethod.Cash && order.PaidStatus == PaidStatus.Unpaid)
+            .OrderBy(order => order.Id)
+            .Select(order => order.Id)
+            .ToListAsync(cancellationToken);
+        if (!await db.DailyMenus.AnyAsync(menu => menu.Id == menuId, cancellationToken))
+        {
+            return new PaymentResult([], PaymentError.NotFound);
+        }
+
+        return await MarkAsync(menuId, ids, _ => PaymentMethod.Cash, actorUserId, cancellationToken, skipCancelled: true);
+    }
+
+    private async Task<PaymentResult> MarkAsync(
+        long menuId,
+        IReadOnlyList<long> orderIds,
+        Func<Order, PaymentMethod> methodOf,
+        long actorUserId,
+        CancellationToken cancellationToken,
+        bool skipCancelled = false)
+    {
+        var cookId = CookId;
+        var now = clock.GetUtcNow();
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM daily_menus WHERE id = {menuId} AND cook_id = {cookId} FOR SHARE", cancellationToken);
+        var status = await db.DailyMenus.Where(menu => menu.Id == menuId).Select(menu => (MenuStatus?)menu.Status)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (status is null)
+        {
+            return new PaymentResult([], PaymentError.NotFound);
+        }
+
+        if (status is not (MenuStatus.Closed or MenuStatus.Delivered))
+        {
+            return new PaymentResult([], PaymentError.MenuNotClosed);
+        }
+
+        var ids = orderIds.Order().ToArray();
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM orders WHERE id = ANY({ids}) AND cook_id = {cookId} AND menu_id = {menuId} ORDER BY id FOR UPDATE",
+            cancellationToken);
+        var orders = await db.Orders.Where(order => ids.Contains(order.Id) && order.MenuId == menuId)
+            .OrderBy(order => order.Id).ToListAsync(cancellationToken);
+
+        var toPay = new List<(Order Order, Payment? Payment)>();
+        foreach (var order in orders)
+        {
+            if (order.Status == OrderStatus.Cancelled)
+            {
+                if (skipCancelled)
+                {
+                    continue;
+                }
+
+                return new PaymentResult([], PaymentError.OrderCancelled);
+            }
+
+            if (order.PaidStatus == PaidStatus.Paid)
+            {
+                continue;
+            }
+
+            order.PaidStatus = PaidStatus.Paid;
+
+            // A 0 so'm order has no charge, so nothing is paid into the ledger either.
+            Payment? payment = null;
+            if (order.Total > 0)
+            {
+                payment = new Payment
+                {
+                    CookId = cookId,
+                    CookCustomerId = order.CookCustomerId,
+                    Amount = order.Total,
+                    Method = methodOf(order),
+                    Status = PaymentStatus.Confirmed,
+                    CreatedBy = actorUserId,
+                };
+                db.Payments.Add(payment);
+            }
+
+            toPay.Add((order, payment));
+        }
+
+        if (toPay.Count == 0)
+        {
+            return new PaymentResult([]);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        foreach (var (order, payment) in toPay)
+        {
+            if (payment is not null)
+            {
+                db.LedgerEntries.Add(new LedgerEntry
+                {
+                    CookId = cookId,
+                    CookCustomerId = order.CookCustomerId,
+                    Type = LedgerEntryType.Payment,
+                    Amount = payment.Amount,
+                    OrderId = order.Id,
+                    PaymentId = payment.Id,
+                    CreatedBy = actorUserId,
+                });
+            }
+
+            db.AuditLog.Add(new AuditLogEntry
+            {
+                ActorType = AuditActorType.Cook,
+                ActorUserId = actorUserId,
+                CookId = cookId,
+                Action = "payment_marked",
+                Entity = "order",
+                EntityId = order.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                Before = new JsonObject { ["paid_status"] = "unpaid" }.ToJsonString(),
+                After = new JsonObject
+                {
+                    ["paid_status"] = "paid",
+                    ["payment_id"] = payment?.Id,
+                    ["amount"] = payment?.Amount ?? 0,
+                    ["method"] = payment is null ? null : payment.Method.ToString().ToLowerInvariant(),
+                }.ToJsonString(),
+                CreatedAt = now,
+            });
+            db.Events.Add(new AnalyticsEvent
+            {
+                CookId = cookId,
+                UserId = actorUserId,
+                Type = EventType.PaymentMarked,
+                Payload = new JsonObject { ["order_id"] = order.Id, ["amount"] = payment?.Amount ?? 0 }.ToJsonString(),
+            });
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new PaymentResult(toPay.Select(row => row.Order.Id).ToList());
+    }
+}

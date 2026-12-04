@@ -32,5 +32,11 @@ public sealed class OutboxMessage
     /// <summary>Telegram's error code and description of the last failure; never a token.</summary>
     public string? LastError { get; set; }
 
+    /// <summary>
+    /// Raw JSON (jsonb) <c>{"key": …, "values": {…}}</c>: the owner alert to queue if this message fails for good
+    /// (e.g. "Deadline xulosasi yuborilmadi"). Null: no alert.
+    /// </summary>
+    public string? FailureAlert { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }

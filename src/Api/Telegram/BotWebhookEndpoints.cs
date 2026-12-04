@@ -54,6 +54,7 @@ public static class BotWebhookEndpoints
         services.AddSingleton<ProvisioningSignal>();
         services.AddSingleton<OutboxSignal>();
         services.AddSingleton<MenuPosts.MenuPostSignal>();
+        services.AddSingleton<MenuPosts.MenuPostUpdateSignal>();
         services.AddHostedService<OutboxSender>();
         services.AddHostedService<BotProvisioningWorker>();
         services.AddHostedService<PlatformBotBootstrapper>();
