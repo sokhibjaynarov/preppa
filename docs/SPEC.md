@@ -500,6 +500,8 @@ Har bir raqam panel, owner-bot va hisobotlarda bitta formula bilan hisoblanadi. 
 
 Sana: buyurtma o'z menyusining sanasi (`daily_menus.date`) hisobiga tushadi, qachon berilganidan qat'i nazar. `created_at`ga asoslangan hisoblar (masalan, to'lovlar) Toshkent kuni bo'yicha.
 
+Platforma yig'indilari (faol oshpazlar, buyurtmalar, GMV, 30 kunlik grafik) faqat hozir trial, active va past\_due holatidagi oshpazlar bo'yicha hisoblanadi: `suspended` yoki `churned` oshpazning ochiq menyusi buyurtma olsa ham, u panel, `/stats` va kechki hisobotdagi yig'indilarga kirmaydi (8-qadam qarori).
+
 | Metrika | Formula |
 | --- | --- |
 | Ish kuni | Oshpazning `work_days` ro'yxatidagi kun (standart: dushanba–juma) |

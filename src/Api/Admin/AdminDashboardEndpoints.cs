@@ -74,14 +74,14 @@ public static class AdminDashboardEndpoints
     {
         var now = stats.Now;
         var cooks = await stats.CooksAsync(now, onlyCookIds, cancellationToken);
-        var working = cooks.Where(cook => cook.Status is CookStatus.Trial or CookStatus.Active or CookStatus.PastDue).ToList();
+        var totals = PlatformTotals.Of(cooks);
 
         var kpis = new DashboardKpis(
-            ActiveToday: cooks.Count(cook => cook.ActiveToday),
-            ActiveWeek: cooks.Count(cook => cook.WeeklyActive),
-            Cooks: working.Count,
-            OrdersToday: cooks.Sum(cook => cook.OrdersToday),
-            GmvToday: cooks.Sum(cook => cook.GmvToday),
+            ActiveToday: totals.ActiveToday,
+            ActiveWeek: totals.WeeklyActive,
+            Cooks: totals.Cooks,
+            OrdersToday: totals.OrdersToday,
+            GmvToday: totals.GmvToday,
             Mrr: await stats.MrrAsync(cooks, cancellationToken),
             Trials: cooks.Count(cook => cook.Status == CookStatus.Trial),
             OverdueCooks: cooks.Count(cook => cook.OverdueDebt > 0),
@@ -108,9 +108,8 @@ public static class AdminDashboardEndpoints
         var removedSince = now - BotRemovedShown;
         var removed = await db.TgGroups.IgnoreQueryFilters([TenantFilter.Name])
             .AsNoTracking()
-            .Where(group => ids.Contains(group.CookId)
-                && (group.BotStatus == GroupBotStatus.Left || group.BotStatus == GroupBotStatus.Kicked)
-                && group.BotRemovedAt >= removedSince)
+            // BotRemovedAt marks every removal (left, kicked, or restricted out of a supergroup), as in the alert.
+            .Where(group => ids.Contains(group.CookId) && group.BotRemovedAt >= removedSince)
             .OrderByDescending(group => group.BotRemovedAt)
             .Select(group => new { group.CookId, group.Title, group.BotRemovedAt })
             .ToListAsync(cancellationToken);

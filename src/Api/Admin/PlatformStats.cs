@@ -37,6 +37,27 @@ public sealed record CookOverview(
     long PlatformDebt,
     long OverdueDebt);
 
+/// <summary>
+/// The platform's totals over the working cooks (<see cref="CookMetrics.IsWorking"/>): the panel's KPIs,
+/// <c>/stats</c> and the nightly report's header.
+/// </summary>
+public sealed record PlatformTotals(
+    int Cooks, int ActiveToday, int WeeklyActive, long OrdersToday, long GmvToday, long Orders7Days, long Gmv7Days)
+{
+    public static PlatformTotals Of(IEnumerable<CookOverview> cooks)
+    {
+        var working = cooks.Where(cook => CookMetrics.IsWorking(cook.Status)).ToList();
+        return new PlatformTotals(
+            working.Count,
+            working.Count(cook => cook.ActiveToday),
+            working.Count(cook => cook.WeeklyActive),
+            working.Sum(cook => cook.OrdersToday),
+            working.Sum(cook => cook.GmvToday),
+            working.Sum(cook => cook.Orders7Days),
+            working.Sum(cook => cook.Gmv7Days));
+    }
+}
+
 /// <summary>One day of the platform for the 30-day chart.</summary>
 public sealed record PlatformDay(DateOnly Date, long Orders, long Gmv, int ActiveCooks);
 
@@ -158,16 +179,23 @@ public sealed class PlatformStats(OshpazimDbContext db, TimeProvider time)
             .Select(cook => new MrrInput(cook.Status, plans[cook.PlanId!.Value].MonthlyPrice, plans[cook.PlanId!.Value].PerOrderPrice, cook.Orders30Days)));
     }
 
-    /// <summary>The last <paramref name="days"/> days of the platform: orders, GMV and active cooks per day.</summary>
+    /// <summary>
+    /// The last <paramref name="days"/> days of the platform: orders, GMV and active cooks per day, over the cooks
+    /// working now (the same cooks as <see cref="PlatformTotals"/>, so today's point equals the KPI cards).
+    /// </summary>
     public async Task<IReadOnlyList<PlatformDay>> DaysAsync(
         DateTimeOffset now, int days, IReadOnlyCollection<long>? onlyCookIds, CancellationToken cancellationToken)
     {
         var today = TashkentTime.Today(now);
         var from = today.AddDays(-(days - 1));
         var scope = onlyCookIds?.ToList();
+        var working = db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(cook => CookMetrics.WorkingStatuses.Contains(cook.Status))
+            .Select(cook => cook.Id);
         var rows = await db.CookDailyStats.IgnoreQueryFilters([TenantFilter.Name])
             .AsNoTracking()
-            .Where(stat => (scope == null || scope.Contains(stat.CookId)) && stat.Date >= from && stat.Date <= today)
+            .Where(stat => (scope == null || scope.Contains(stat.CookId)) && working.Contains(stat.CookId)
+                && stat.Date >= from && stat.Date <= today)
             .GroupBy(stat => stat.Date)
             .Select(group => new
             {

@@ -285,6 +285,13 @@ public static partial class AdminCookEndpoints
             topDishes.Select(dish => new TopDish(dish.Name, dish.Qty, dish.Revenue)).ToList()));
     }
 
+    /// <summary>
+    /// Locks the cook row (FOR UPDATE) for an owner's edit: two edits run one at a time on fresh data, and a menu
+    /// publish (it takes the cook FOR SHARE before the menu) waits for the edit and sees its status.
+    /// </summary>
+    private static async Task LockCookAsync(OshpazimDbContext db, long id, CancellationToken cancellationToken) =>
+        await db.Database.ExecuteSqlAsync($"SELECT id FROM cooks WHERE id = {id} FOR UPDATE", cancellationToken);
+
     private static async Task<List<PlanResponse>> PlansAsync(OshpazimDbContext db, CancellationToken cancellationToken) =>
         await db.Plans.AsNoTracking()
             .OrderBy(plan => plan.MonthlyPrice)
@@ -329,6 +336,7 @@ public static partial class AdminCookEndpoints
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await LockCookAsync(db, id, cancellationToken);
         var cook = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).SingleOrDefaultAsync(row => row.Id == id, cancellationToken);
         if (cook is null)
         {
@@ -359,18 +367,19 @@ public static partial class AdminCookEndpoints
 
         await db.SaveChangesAsync(cancellationToken);
 
-        // "suspended: Yangi menyu chiqarib bo'lmaydi": a menu scheduled for later is not published either.
+        // "suspended: Yangi menyu chiqarib bo'lmaydi": a menu scheduled for later is not published either. Publishing
+        // takes the cook row FOR SHARE before the menu, so with the cook locked here no menu opens in between; the
+        // status checks keep an already open menu as it is.
         if (!wasSuspended && cook.Status == CookStatus.Suspended)
         {
-            var scheduled = await db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
+            var scheduled = db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
                 .Where(menu => menu.CookId == id && menu.Status == MenuStatus.Scheduled)
-                .Select(menu => menu.Id)
-                .ToListAsync(cancellationToken);
+                .Select(menu => menu.Id);
             await db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name])
                 .Where(post => post.CookId == id && scheduled.Contains(post.MenuId))
                 .ExecuteDeleteAsync(cancellationToken);
             await db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
-                .Where(menu => menu.CookId == id && scheduled.Contains(menu.Id))
+                .Where(menu => menu.CookId == id && menu.Status == MenuStatus.Scheduled)
                 .ExecuteUpdateAsync(
                     set => set.SetProperty(menu => menu.Status, MenuStatus.Draft).SetProperty(menu => menu.PublishAt, (DateTimeOffset?)null),
                     cancellationToken);
@@ -399,6 +408,7 @@ public static partial class AdminCookEndpoints
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await LockCookAsync(db, id, cancellationToken);
         var cook = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).SingleOrDefaultAsync(row => row.Id == id, cancellationToken);
         if (cook is null)
         {

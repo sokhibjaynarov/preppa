@@ -162,6 +162,26 @@ public sealed class OwnerBotTests(ApiPostgresFixture fixture)
         Assert.Contains($"Nodira {tag}: 3 kun qoldi", trials);
     }
 
+    // /stats counts the same cooks as the panel and the nightly report: suspended and churned cooks are out of every
+    // total, orders and GMV included (SPEC "Metrikalar ta'riflari": one formula everywhere).
+    [Fact]
+    public async Task Stats_CountOnlyWorkingCooks_LikeThePanelAndTheReport()
+    {
+        var busy = await CookAsync(Services, status: CookStatus.Active);
+        var suspended = await CookAsync(Services, status: CookStatus.Suspended);
+        var churned = await CookAsync(Services, status: CookStatus.Churned);
+        await MenuAsync(Services, busy.CookId, Today, MenuStatus.Open, new SeedOrder("IT Park", 35_000));
+        await MenuAsync(Services, suspended.CookId, Today, MenuStatus.Open, new SeedOrder("Bank", 50_000), new SeedOrder("Bank", 50_000));
+        await MenuAsync(Services, churned.CookId, Today, MenuStatus.Open, new SeedOrder("Bank", 20_000));
+        await RefreshAsync(Services);
+
+        var stats = await Services.GetRequiredService<OwnerBot>().StatsAsync(
+            new AdminRecipient(1, Language.Uz, AdminRole.Owner), [busy.CookId, suspended.CookId, churned.CookId], Ct);
+
+        Assert.StartsWith($"Bugun, {Today:dd.MM.yyyy}: faol oshpazlar 1/1, buyurtmalar 1, GMV 35 000 so'm\n7 kun: ", stats);
+        Assert.Contains(", buyurtmalar 1, GMV 35 000 so'm\nSinovda: 0", stats);
+    }
+
     [Fact]
     public async Task OwnerCommands_FromSomeoneElse_NoPlatformData()
     {

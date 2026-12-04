@@ -32,6 +32,14 @@ public static class CookMetrics
     /// <summary>A day without a menu counts as missed from this Tashkent time when the cook has no default deadline.</summary>
     public static readonly TimeOnly FallbackDeadline = new(12, 0);
 
+    /// <summary>
+    /// Statuses still working with the platform (trial, active, past_due). Platform totals (active cooks, orders, GMV,
+    /// the 30-day chart) count only these cooks, in the panel, <c>/stats</c> and the nightly report alike.
+    /// </summary>
+    public static readonly CookStatus[] WorkingStatuses = [CookStatus.Trial, CookStatus.Active, CookStatus.PastDue];
+
+    public static bool IsWorking(CookStatus status) => status is CookStatus.Trial or CookStatus.Active or CookStatus.PastDue;
+
     /// <summary>ISO weekday: 1 = Monday … 7 = Sunday (<c>cooks.work_days</c>).</summary>
     public static int IsoDay(DateOnly date) => date.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)date.DayOfWeek;
 

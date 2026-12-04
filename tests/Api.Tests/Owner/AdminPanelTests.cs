@@ -40,13 +40,17 @@ public sealed class AdminPanelTests(ApiPostgresFixture fixture)
         var busy = await CookAsync(Services, status: CookStatus.Active, planId: plan);
         var idle = await CookAsync(Services, status: CookStatus.Trial);
         var churned = await CookAsync(Services, status: CookStatus.Churned);
+        // Suspended and churned cooks are out of the platform totals, even with a menu still taking orders today.
+        var suspended = await CookAsync(Services, status: CookStatus.Suspended);
+        await MenuAsync(Services, suspended.CookId, Today, MenuStatus.Open, new SeedOrder("Bank", 50_000));
+        await MenuAsync(Services, churned.CookId, Today, MenuStatus.Open, new SeedOrder("Bank", 20_000));
         await MenuAsync(Services, busy.CookId, Today, MenuStatus.Open, new SeedOrder("IT Park", 35_000), new SeedOrder("IT Park", 40_000), new SeedOrder("Bank", 10_000, Cancelled: true));
         await MenuAsync(Services, busy.CookId, Today.AddDays(-1), MenuStatus.Closed, new SeedOrder("IT Park", 30_000));
         await MenuAsync(Services, busy.CookId, Today.AddDays(-2), MenuStatus.Closed, new SeedOrder("IT Park", 30_000));
         await MenuAsync(Services, idle.CookId, Today, MenuStatus.Open);
         await RefreshAsync(Services);
 
-        var dashboard = await BuildAsync([busy.CookId, idle.CookId, churned.CookId]);
+        var dashboard = await BuildAsync([busy.CookId, idle.CookId, churned.CookId, suspended.CookId]);
 
         Assert.Equal(new DashboardKpis(
             ActiveToday: 1,
@@ -255,6 +259,42 @@ public sealed class AdminPanelTests(ApiPostgresFixture fixture)
         Assert.Single(await AuditAsync(cook.CookId, "cook.extend_trial"));
     }
 
+    // Two owners extending the same trial at once: both extensions count (the cook row is locked first).
+    [Fact]
+    public async Task ExtendTrial_TwoAtOnce_BothCount()
+    {
+        var end = DateTimeOffset.UtcNow.AddDays(2);
+        var cook = await CookAsync(Services, status: CookStatus.Trial, trialEndsAt: end);
+        using var owner = await AdminAsync(AdminRole.Owner);
+
+        Task<HttpResponseMessage> first, second;
+        await using (var held = await HoldCookAsync(cook.CookId))
+        {
+            first = owner.PostAsJsonAsync($"/api/admin/cooks/{cook.CookId}/extend-trial", new { days = 7 }, Json, Ct);
+            second = owner.PostAsJsonAsync($"/api/admin/cooks/{cook.CookId}/extend-trial", new { days = 7 }, Json, Ct);
+            await Task.Delay(TimeSpan.FromSeconds(1), Ct);
+            await held.CommitAsync();
+        }
+
+        (await first).EnsureSuccessStatusCode();
+        (await second).EnsureSuccessStatusCode();
+        var trialEndsAt = await WithDbAsync(Services, db => db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(row => row.Id == cook.CookId).Select(row => row.TrialEndsAt).SingleAsync(Ct));
+        Assert.Equal(end.AddDays(14), trialEndsAt!.Value, TimeSpan.FromSeconds(1));
+        Assert.Equal(2, (await AuditAsync(cook.CookId, "cook.extend_trial")).Count);
+    }
+
+    /// <summary>The cook row locked by a transaction that changes nothing the test reads (both requests queue behind it).</summary>
+    private async Task<UncommittedChange> HoldCookAsync(long cookId)
+    {
+        var scope = Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var transaction = await db.Database.BeginTransactionAsync(Ct);
+        await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).Where(row => row.Id == cookId)
+            .ExecuteUpdateAsync(set => set.SetProperty(row => row.Notes, "held"), Ct);
+        return new UncommittedChange(scope, transaction);
+    }
+
     [Fact]
     public async Task Suspended_CookCannotPublish_ScheduledMenuReturnsToDraft()
     {
@@ -275,6 +315,83 @@ public sealed class AdminPanelTests(ApiPostgresFixture fixture)
         Assert.Contains("cook_suspended", await publish.Content.ReadAsStringAsync(Ct));
         Assert.Equal(MenuStatus.Draft, await WithDbAsync(Services, db => db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
             .Where(menu => menu.Id == scheduled).Select(menu => menu.Status).SingleAsync(Ct)));
+    }
+
+    // A suspend in progress (the cook row locked, the status not committed yet) holds a publish back until it
+    // commits, so the publish sees "suspended" and is refused.
+    [Fact]
+    public async Task Suspend_InProgress_PublishWaitsAndIsRefused()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        var draft = await MenuAsync(Services, world.Cook.CookId, Today.AddDays(4), MenuStatus.Draft);
+        await WithDbAsync(Services, db => db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name]).Where(menu => menu.Id == draft)
+            .ExecuteUpdateAsync(set => set.SetProperty(menu => menu.DeadlineAt, DateTimeOffset.UtcNow.AddDays(5)), Ct));
+        using var cook = Deadlines.DeadlineWorld.CookClient(fixture, world.Cook);
+        // The panel's first request writes last_active_at; done now, it does not wait on the lock below.
+        (await cook.GetAsync("/api/cook/menus", Ct)).EnsureSuccessStatusCode();
+
+        await using var suspend = await SuspendUncommittedAsync(world.Cook.CookId);
+        var publish = cook.PostAsJsonAsync($"/api/cook/menus/{draft}/publish", new { groupIds = Array.Empty<long>() }, Json, Ct);
+        await Task.Delay(TimeSpan.FromSeconds(1), Ct);
+        Assert.False(publish.IsCompleted);
+        await suspend.CommitAsync();
+
+        using var response = await publish;
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Contains("cook_suspended", await response.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(MenuStatus.Draft, await MenuStatusAsync(draft));
+    }
+
+    // The same for a scheduled menu whose time comes during the suspend: it goes back to draft, never opens.
+    [Fact]
+    public async Task Suspend_InProgress_ScheduledMenuDueNow_WaitsAndGoesBackToDraft()
+    {
+        var cook = await CookAsync(Services, status: CookStatus.Active);
+        var menuId = await MenuAsync(Services, cook.CookId, Today.AddDays(6), MenuStatus.Scheduled);
+        await WithDbAsync(Services, db => db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name]).Where(menu => menu.Id == menuId)
+            .ExecuteUpdateAsync(set => set.SetProperty(menu => menu.DeadlineAt, DateTimeOffset.UtcNow.AddDays(6)), Ct));
+
+        await using var suspend = await SuspendUncommittedAsync(cook.CookId);
+        // Due only now, while the suspend holds the cook: the shared host's publisher may also try it, and waits too.
+        await WithDbAsync(Services, db => db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name]).Where(menu => menu.Id == menuId)
+            .ExecuteUpdateAsync(set => set.SetProperty(menu => menu.PublishAt, DateTimeOffset.UtcNow.AddMinutes(-1)), Ct));
+        var open = Task.Run(async () =>
+        {
+            await using var scope = Services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<Oshpazim.Api.Telegram.MenuPosts.MenuPostSender>().OpenScheduledAsync(menuId, Ct);
+        }, Ct);
+        await Task.Delay(TimeSpan.FromSeconds(1), Ct);
+        Assert.False(open.IsCompleted);
+        await suspend.CommitAsync();
+
+        await open;
+        Assert.Equal(MenuStatus.Draft, await MenuStatusAsync(menuId));
+    }
+
+    private Task<MenuStatus> MenuStatusAsync(long menuId) =>
+        WithDbAsync(Services, db => db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(menu => menu.Id == menuId).Select(menu => menu.Status).SingleAsync(Ct));
+
+    /// <summary>An owner's suspend caught mid-way: the cook row updated (and so locked) in a transaction not committed yet.</summary>
+    private async Task<UncommittedChange> SuspendUncommittedAsync(long cookId)
+    {
+        var scope = Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var transaction = await db.Database.BeginTransactionAsync(Ct);
+        await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).Where(cook => cook.Id == cookId)
+            .ExecuteUpdateAsync(set => set.SetProperty(cook => cook.Status, CookStatus.Suspended), Ct);
+        return new UncommittedChange(scope, transaction);
+    }
+
+    private sealed class UncommittedChange(AsyncServiceScope scope, Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction transaction) : IAsyncDisposable
+    {
+        public Task CommitAsync() => transaction.CommitAsync(TestContext.Current.CancellationToken);
+
+        public async ValueTask DisposeAsync()
+        {
+            await transaction.DisposeAsync();
+            await scope.DisposeAsync();
+        }
     }
 
     [Fact]

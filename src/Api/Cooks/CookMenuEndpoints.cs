@@ -233,7 +233,10 @@ public static class CookMenuEndpoints
         var cookId = user.GetCookId();
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
-        // Raw SQL bypasses the tenant filter, so it carries cook_id itself. Two publishes of one menu run one at a time.
+        // The cook first (FOR SHARE): an owner's suspend in progress holds the cook FOR UPDATE, so the publish waits
+        // and sees the new status. Then the menu: raw SQL bypasses the tenant filter, so it carries cook_id itself;
+        // two publishes of one menu run one at a time.
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM cooks WHERE id = {cookId} FOR SHARE", cancellationToken);
         await db.Database.ExecuteSqlAsync(
             $"SELECT 1 FROM daily_menus WHERE id = {id} AND cook_id = {cookId} FOR UPDATE", cancellationToken);
         var menu = await db.DailyMenus.FirstOrDefaultAsync(row => row.Id == id, cancellationToken);

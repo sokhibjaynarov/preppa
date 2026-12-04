@@ -224,6 +224,8 @@ public sealed class MenuPostSender(
         var cookId = await db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
             .Where(row => row.Id == menuId).Select(row => row.CookId).SingleAsync(cancellationToken);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        // The cook before the menu, as in a publish: a suspend in progress (cook FOR UPDATE) is waited for and seen.
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM cooks WHERE id = {cookId} FOR SHARE", cancellationToken);
         await db.Database.ExecuteSqlAsync(
             $"SELECT 1 FROM daily_menus WHERE id = {menuId} AND cook_id = {cookId} FOR UPDATE", cancellationToken);
         var menu = await db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name]).SingleAsync(row => row.Id == menuId, cancellationToken);

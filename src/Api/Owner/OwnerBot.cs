@@ -43,9 +43,6 @@ public sealed class OwnerBot(
     public const int CookMatches = 5;
     public const int ErrorCount = 10;
 
-    /// <summary>Statuses still working with the platform: the report's cooks.</summary>
-    public static bool IsWorking(CookStatus status) => status is CookStatus.Trial or CookStatus.Active or CookStatus.PastDue;
-
     /// <summary>The admin behind a Telegram id, or null for everyone else.</summary>
     public async Task<AdminRecipient?> AdminAsync(long telegramUserId, CancellationToken cancellationToken) =>
         await (
@@ -76,7 +73,8 @@ public sealed class OwnerBot(
         Language language, DateTimeOffset now, IReadOnlyCollection<long>? onlyCookIds, CancellationToken cancellationToken)
     {
         var all = await stats.CooksAsync(now, onlyCookIds, cancellationToken);
-        var cooks = all.Where(cook => IsWorking(cook.Status)).ToList();
+        var cooks = all.Where(cook => CookMetrics.IsWorking(cook.Status)).ToList();
+        var totals = PlatformTotals.Of(all);
         var today = TashkentTime.Today(now);
         var t = new Texts(await texts.GetAllAsync("owner.", language, null, cancellationToken));
 
@@ -84,10 +82,10 @@ public sealed class OwnerBot(
         report.Append(BotTexts.Fill(t["owner.report.title"], ("date", Date(today)))).Append('\n');
         report.Append(BotTexts.Fill(
             t["owner.report.totals"],
-            ("active", Number(cooks.Count(cook => cook.ActiveToday))),
-            ("cooks", Number(cooks.Count)),
-            ("orders", Number(cooks.Sum(cook => cook.OrdersToday))),
-            ("gmv", DeadlineSummary.Format(cooks.Sum(cook => cook.GmvToday))))).Append('\n');
+            ("active", Number(totals.ActiveToday)),
+            ("cooks", Number(totals.Cooks)),
+            ("orders", Number(totals.OrdersToday)),
+            ("gmv", DeadlineSummary.Format(totals.GmvToday)))).Append('\n');
         report.Append('\n');
 
         if (cooks.Count == 0)
@@ -147,24 +145,29 @@ public sealed class OwnerBot(
     }
 
     /// <summary><c>/stats</c>: today and the last 7 days.</summary>
-    public async Task<string> StatsAsync(AdminRecipient admin, CancellationToken cancellationToken)
+    public Task<string> StatsAsync(AdminRecipient admin, CancellationToken cancellationToken) =>
+        StatsAsync(admin, null, cancellationToken);
+
+    /// <param name="onlyCookIds">Only these cooks (tests share one database); null: every cook.</param>
+    public async Task<string> StatsAsync(
+        AdminRecipient admin, IReadOnlyCollection<long>? onlyCookIds, CancellationToken cancellationToken)
     {
         var now = stats.Now;
-        var all = await stats.CooksAsync(now, null, cancellationToken);
-        var cooks = all.Where(cook => IsWorking(cook.Status)).ToList();
+        var all = await stats.CooksAsync(now, onlyCookIds, cancellationToken);
+        var totals = PlatformTotals.Of(all);
         return await texts.GetAsync(
             "owner.stats",
             admin.Language,
             null,
             cancellationToken,
             ("date", Date(TashkentTime.Today(now))),
-            ("active", Number(cooks.Count(cook => cook.ActiveToday))),
-            ("cooks", Number(cooks.Count)),
-            ("orders", Number(all.Sum(cook => cook.OrdersToday))),
-            ("gmv", DeadlineSummary.Format(all.Sum(cook => cook.GmvToday))),
-            ("weekly", Number(cooks.Count(cook => cook.WeeklyActive))),
-            ("orders7", Number(all.Sum(cook => cook.Orders7Days))),
-            ("gmv7", DeadlineSummary.Format(all.Sum(cook => cook.Gmv7Days))),
+            ("active", Number(totals.ActiveToday)),
+            ("cooks", Number(totals.Cooks)),
+            ("orders", Number(totals.OrdersToday)),
+            ("gmv", DeadlineSummary.Format(totals.GmvToday)),
+            ("weekly", Number(totals.WeeklyActive)),
+            ("orders7", Number(totals.Orders7Days)),
+            ("gmv7", DeadlineSummary.Format(totals.Gmv7Days)),
             ("trials", Number(all.Count(cook => cook.Status == CookStatus.Trial))),
             ("mrr", DeadlineSummary.Format(await stats.MrrAsync(all, cancellationToken))));
     }

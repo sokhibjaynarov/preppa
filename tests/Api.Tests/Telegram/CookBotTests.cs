@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Oshpazim.Api.Admin;
 using Oshpazim.Api.Auth;
 using Oshpazim.Api.Tests.Seed;
 using Oshpazim.Domain.Analytics;
@@ -189,6 +190,46 @@ public sealed class CookBotTests(ApiPostgresFixture fixture)
         var again = Assert.Single(await GroupsAsync(cook))!;
         Assert.True(again["linked"]!.GetValue<bool>());
         Assert.Equal(group["id"]!.GetValue<long>(), again["id"]!.GetValue<long>());
+    }
+
+    // Acceptance "dashboard'da ko'rinadi (8-qadam)": a bot restricted out of a supergroup (restricted, is_member false)
+    // is a removal like a kick, through the real handler, and the dashboard lists it.
+    [Fact]
+    public async Task BotRestrictedOutOfTheGroup_ShowsOnTheDashboard()
+    {
+        var cook = await ApiSeed.SeedCookAsync(fixture.Services);
+        var chatId = NextChatId();
+        await LinkGroupAsync(cook, chatId, "Restricted ofis");
+
+        var update = MyChatMember(cook.BotId, chatId, ApiSeed.NextTelegramId(), "member", "member", "Restricted ofis");
+        var member = update["my_chat_member"]!["new_chat_member"]!.AsObject();
+        member["status"] = "restricted";
+        member["is_member"] = false;
+        member["until_date"] = 0;
+        foreach (var right in new[]
+        {
+            "can_send_messages", "can_send_audios", "can_send_documents", "can_send_photos", "can_send_videos",
+            "can_send_video_notes", "can_send_voice_notes", "can_send_polls", "can_send_other_messages",
+            "can_add_web_page_previews", "can_change_info", "can_invite_users", "can_pin_messages", "can_manage_topics",
+        })
+        {
+            member[right] = false;
+        }
+
+        await DeliverAsync(cook, update);
+
+        Assert.NotNull(Assert.Single(await GroupsAsync(cook))!["botRemovedAt"]);
+        DashboardResponse dashboard;
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            dashboard = await AdminDashboardEndpoints.BuildAsync(
+                scope.ServiceProvider.GetRequiredService<PlatformStats>(),
+                scope.ServiceProvider.GetRequiredService<OshpazimDbContext>(),
+                [cook.CookId],
+                TestContext.Current.CancellationToken);
+        }
+
+        Assert.Contains(dashboard.Attention, item => item is { Kind: AttentionKind.BotRemoved, Group: "Restricted ofis" } && item.CookId == cook.CookId);
     }
 
     [Fact]
