@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
 using Oshpazim.Infrastructure.Orders;
@@ -336,6 +337,61 @@ public sealed class OrderServiceTests(PostgresFixture fixture)
         Assert.Equal(OrderError.CreditLimitExceeded, blocked.Error);
     }
 
+    /// <summary>SPEC "Qarz" (step 6): open credit orders not in the ledger yet count towards the limit.</summary>
+    [Fact]
+    public async Task Place_CreditCountsOpenCreditOrdersNotInTheLedger()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, creditAllowed: true, creditBlock: true, creditLimit: 50_000);
+        var open = await OtherMenuOrderAsync(seed, OrderPaymentMethod.Credit, OrderStatus.Accepted, total: 30_000);
+
+        var blocked = await PlaceAsync(seed, seed.Customers[0], OrderPaymentMethod.Credit, (seed.SaladItemId, 2)); // 30 000 + 29 000
+
+        Assert.Equal(OrderError.CreditLimitExceeded, blocked.Error);
+
+        // Once the open order is in the ledger it counts once, as ledger debt: 30 000 + 17 000 fits.
+        await using (var db = fixture.CreateContext(cookId: null))
+        {
+            db.LedgerEntries.Add(new LedgerEntry
+            {
+                CookId = seed.CookId, CookCustomerId = seed.Customers[0], Type = LedgerEntryType.OrderCharge, Amount = -30_000, OrderId = open,
+            });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var accepted = await PlaceAsync(seed, seed.Customers[0], OrderPaymentMethod.Credit, (seed.SaladItemId, 1));
+        Assert.True(accepted.Created);
+    }
+
+    [Theory]
+    [InlineData(OrderPaymentMethod.Cash, OrderStatus.Accepted)]
+    [InlineData(OrderPaymentMethod.Credit, OrderStatus.Cancelled)]
+    [InlineData(OrderPaymentMethod.Credit, OrderStatus.Delivered)]
+    public async Task Place_CashCancelledOrDeliveredOrders_AreNotOpenCredit(OrderPaymentMethod method, OrderStatus status)
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, creditAllowed: true, creditBlock: true, creditLimit: 50_000);
+        await OtherMenuOrderAsync(seed, method, status, total: 40_000);
+
+        var result = await PlaceAsync(seed, seed.Customers[0], OrderPaymentMethod.Credit, (seed.SaladItemId, 2)); // 29 000
+
+        Assert.True(result.Created);
+        await using var db = fixture.CreateContext(seed.CookId);
+        Assert.Equal(29_000, (await CustomerDebt.ComputeAsync(db, seed.Customers[0], exceptOrderId: null, Ct)).Total);
+    }
+
+    /// <summary>A change counts the order's new total once, not its old total as well.</summary>
+    [Fact]
+    public async Task Change_CreditCountsTheChangedOrderOnce()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, creditAllowed: true, creditBlock: true, creditLimit: 70_000);
+        var placed = await PlaceAsync(seed, seed.Customers[0], OrderPaymentMethod.Credit, (seed.PlovItemId, 1)); // 35 000
+
+        var grown = await ChangeAsync(seed, placed.Order!.Id, OrderPaymentMethod.Credit, (seed.PlovItemId, 2)); // 65 000, not 100 000
+
+        Assert.Null(grown.Error);
+        await using var db = fixture.CreateContext(seed.CookId);
+        Assert.Equal(new CustomerDebt(0, 65_000), await CustomerDebt.ComputeAsync(db, seed.Customers[0], exceptOrderId: null, Ct));
+    }
+
     [Fact]
     public async Task Place_CashOverCreditLimit_IsNotChecked()
     {
@@ -522,6 +578,30 @@ public sealed class OrderServiceTests(PostgresFixture fixture)
     {
         await using var db = fixture.CreateContext(seed.CookId);
         return await new OrderService(db, _clock).ChangeAsync(orderId, Change(seed, lines), Ct);
+    }
+
+    private async Task<OrderResult> ChangeAsync(OrderSeed seed, long orderId, OrderPaymentMethod payment, params (long Item, int Qty)[] lines)
+    {
+        await using var db = fixture.CreateContext(seed.CookId);
+        return await new OrderService(db, _clock).ChangeAsync(
+            orderId, new ChangeOrderRequest(seed.OfficeId, Lines(lines), payment, Comment: null), Ct);
+    }
+
+    /// <summary>An order of the seed's first customer on another (earlier) menu of the cook; returns its id.</summary>
+    private async Task<long> OtherMenuOrderAsync(OrderSeed seed, OrderPaymentMethod payment, OrderStatus status, long total)
+    {
+        await using var db = fixture.CreateContext(cookId: null);
+        var menu = new DailyMenu { CookId = seed.CookId, Date = new DateOnly(2026, 12, 2), DeadlineAt = OrderSeed.Now.AddDays(-1), Status = MenuStatus.Closed };
+        db.DailyMenus.Add(menu);
+        await db.SaveChangesAsync(Ct);
+        var order = new Order
+        {
+            CookId = seed.CookId, MenuId = menu.Id, CookCustomerId = seed.Customers[0], OfficeId = seed.OfficeId, Status = status,
+            Subtotal = total, Total = total, PaymentMethod = payment, CreatedBy = seed.OwnerUserId, ClientRequestId = Guid.NewGuid(),
+        };
+        db.Orders.Add(order);
+        await db.SaveChangesAsync(Ct);
+        return order.Id;
     }
 
     private async Task<OrderResult> CancelAsync(OrderSeed seed, long orderId)

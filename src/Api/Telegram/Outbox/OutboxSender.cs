@@ -125,6 +125,13 @@ public sealed class OutboxSender(
             message.LastError = string.Create(
                 CultureInfo.InvariantCulture, $"{exception.ErrorCode?.ToString(CultureInfo.InvariantCulture) ?? "no answer"}: {exception.Description}");
             var final = exception.ErrorCode is >= 400 and < 500 and not 429;
+
+            // A private chat (positive id) refused with 403: the customer blocked the cook's bot.
+            if (exception.ErrorCode == 403 && message.ChatId > 0 && cookId is long blockedCookId)
+            {
+                await CustomerMessaging.SetAsync(db, blockedCookId, message.ChatId, canMessage: false, cancellationToken);
+            }
+
             if (final || message.Attempts >= MaxAttempts)
             {
                 message.FailedAt = time.GetUtcNow();

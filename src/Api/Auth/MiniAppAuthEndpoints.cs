@@ -11,6 +11,8 @@ namespace Oshpazim.Api.Auth;
 
 public sealed record MiniAppLoginRequest(long BotId, string InitData);
 
+public sealed record MiniAppPreviewResponse(string Token, DateTimeOffset ExpiresAt);
+
 public sealed record MiniAppLoginResponse(
     string Token,
     DateTimeOffset ExpiresAt,
@@ -24,7 +26,21 @@ public static class MiniAppAuthEndpoints
     public static IEndpointRouteBuilder MapMiniAppAuthEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/api/auth/miniapp", LoginAsync).AllowAnonymous();
+        endpoints.MapPost("/api/auth/miniapp/preview", Preview).RequireAuthorization(Policies.Cook);
         return endpoints;
+    }
+
+    /// <summary>
+    /// <c>POST /api/auth/miniapp/preview</c>: the cook's "Mijoz ko'rinishi". A separate customer session for the same user,
+    /// cook and bot, marked read-only: every writing <c>/api/customer</c> endpoint refuses it (403 <c>cook_preview</c>).
+    /// </summary>
+    private static Ok<MiniAppPreviewResponse> Preview(System.Security.Claims.ClaimsPrincipal user, JwtIssuer jwt)
+    {
+        var notAfter = long.TryParse(user.FindFirst("exp")?.Value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var exp)
+            ? DateTimeOffset.FromUnixTimeSeconds(exp)
+            : DateTimeOffset.MaxValue;
+        var token = jwt.IssueMiniAppPreview(user.GetUserId(), user.GetTelegramUserId(), user.GetCookId(), user.GetBotId(), notAfter);
+        return TypedResults.Ok(new MiniAppPreviewResponse(token.Token, token.ExpiresAt));
     }
 
     private static async Task<Results<Ok<MiniAppLoginResponse>, UnauthorizedHttpResult, BadRequest>> LoginAsync(
@@ -71,8 +87,9 @@ public static class MiniAppAuthEndpoints
             .AsNoTracking()
             .AnyAsync(cook => cook.Id == bot.CookId && cook.OwnerUserId == userId, cancellationToken);
 
-        // Cook only in the app of the cook they own; in another cook's app they are a customer.
-        string[] roles = isOwner ? [Roles.Customer, Roles.Cook] : [Roles.Customer];
+        // Cook only in the app of the cook they own (and not a customer there: their "customer view" is a separate,
+        // read-only session, POST /api/auth/miniapp/preview); in another cook's app they are a customer.
+        string[] roles = isOwner ? [Roles.Cook] : [Roles.Customer];
         var token = jwt.IssueMiniApp(userId, telegramUser.Id, bot.CookId, request.BotId, roles);
 
         return TypedResults.Ok(new MiniAppLoginResponse(token.Token, token.ExpiresAt, userId, bot.CookId, roles));

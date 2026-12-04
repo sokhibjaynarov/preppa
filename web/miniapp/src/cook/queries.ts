@@ -1,5 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import type * as T from '../api/types.ts'
 import { useApi } from './routes.ts'
 
@@ -106,35 +105,4 @@ export function useSettings() {
   return useQuery({ queryKey: keys.settings, queryFn: ({ signal }) => api.get<T.CookSettings>('/api/cook/settings', signal) })
 }
 
-/**
- * A mutation that refreshes the given cached queries when it succeeds. `mutate` is ignored while this save is in
- * flight: a double tap (two taps before React re-renders the button as busy, or Telegram's MainButton) must not
- * create a dish, office, rule or order twice.
- */
-export function useSave<TInput, TResult>(
-  send: (input: TInput) => Promise<TResult>,
-  invalidate: readonly (readonly unknown[])[],
-  onSuccess?: (result: TResult) => void,
-) {
-  const client = useQueryClient()
-  const inFlight = useRef(false)
-  const mutation = useMutation({
-    mutationFn: send,
-    onSuccess: async (result) => {
-      await Promise.all(invalidate.map((queryKey) => client.invalidateQueries({ queryKey })))
-      onSuccess?.(result)
-    },
-  })
-
-  const mutate = (input: TInput) => {
-    if (inFlight.current) return
-    inFlight.current = true
-    mutation.mutate(input, {
-      onSettled: () => {
-        inFlight.current = false
-      },
-    })
-  }
-
-  return { ...mutation, mutate }
-}
+export { useSave } from '../api/useSave.ts'

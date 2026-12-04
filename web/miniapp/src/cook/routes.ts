@@ -73,3 +73,6 @@ export function useApi(): ApiClient {
   if (!api) throw new Error('useApi must be used inside <CookApp>')
   return api
 }
+
+/** Opens the read-only customer view of the cook's own Mini App ("Mijoz ko'rinishi"); null when not offered. */
+export const CustomerPreviewContext = createContext<(() => void) | null>(null)

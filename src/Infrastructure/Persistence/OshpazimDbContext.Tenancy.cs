@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Oshpazim.Domain;
 using Oshpazim.Domain.Cooks;
+using Oshpazim.Domain.Finance;
+using Oshpazim.Domain.Orders;
 using Oshpazim.Domain.Platform;
 using Oshpazim.Domain.Users;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
@@ -79,6 +81,41 @@ public sealed partial class OshpazimDbContext
             user => CurrentCookId != null
                 && (user.CustomerProfiles.Any(profile => profile.CookId == CurrentCookId)
                     || user.OwnedCooks.Any(cook => cook.Id == CurrentCookId)));
+
+        ApplyCustomerFilters(modelBuilder);
+    }
+
+    /// <summary>
+    /// In a customer's own session only their own rows of the customer-owned tables are visible (see
+    /// <see cref="CustomerFilter"/>), so an endpoint that forgets to scope a query to the session still leaks nothing.
+    /// Each filter names the customer's user explicitly instead of relying on another entity's filter.
+    /// </summary>
+    private void ApplyCustomerFilters(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<CookCustomer>().HasQueryFilter(
+            CustomerFilter.Name,
+            profile => CurrentCustomerUserId == null || profile.UserId == CurrentCustomerUserId);
+
+        modelBuilder.Entity<Order>().HasQueryFilter(
+            CustomerFilter.Name,
+            order => CurrentCustomerUserId == null
+                || CookCustomers.Any(profile => profile.Id == order.CookCustomerId && profile.UserId == CurrentCustomerUserId));
+
+        modelBuilder.Entity<OrderItem>().HasQueryFilter(
+            CustomerFilter.Name,
+            item => CurrentCustomerUserId == null
+                || Orders.Any(order => order.Id == item.OrderId
+                    && CookCustomers.Any(profile => profile.Id == order.CookCustomerId && profile.UserId == CurrentCustomerUserId)));
+
+        modelBuilder.Entity<LedgerEntry>().HasQueryFilter(
+            CustomerFilter.Name,
+            entry => CurrentCustomerUserId == null
+                || CookCustomers.Any(profile => profile.Id == entry.CookCustomerId && profile.UserId == CurrentCustomerUserId));
+
+        modelBuilder.Entity<Payment>().HasQueryFilter(
+            CustomerFilter.Name,
+            payment => CurrentCustomerUserId == null
+                || CookCustomers.Any(profile => profile.Id == payment.CookCustomerId && profile.UserId == CurrentCustomerUserId));
     }
 
     private void ApplyCookOwnedFilter<TEntity>(ModelBuilder modelBuilder)

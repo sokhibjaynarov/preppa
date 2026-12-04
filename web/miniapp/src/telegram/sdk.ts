@@ -1,4 +1,4 @@
-import { backButton, init, mainButton, miniApp, themeParams } from '@tma.js/sdk-react'
+import { backButton, init, mainButton, miniApp, requestPhoneAccess, requestWriteAccess, themeParams } from '@tma.js/sdk-react'
 import { useEffect, useRef } from 'react'
 
 /**
@@ -98,5 +98,29 @@ function isMainButtonAvailable(): boolean {
     return mainButton.isMounted()
   } catch {
     return false
+  }
+}
+
+/**
+ * Asks Telegram to share the user's phone with the bot (`requestPhoneAccess`): Telegram then sends the user's own
+ * contact to the bot's chat, and the bot webhook verifies it. The result here proves nothing; 'unavailable' outside
+ * Telegram or on clients older than Mini Apps 6.9.
+ */
+export async function askPhoneAccess(): Promise<'sent' | 'cancelled' | 'unavailable'> {
+  try {
+    const status = await requestPhoneAccess()
+    return status === 'sent' ? 'sent' : 'cancelled'
+  } catch {
+    return 'unavailable'
+  }
+}
+
+/** Asks Telegram to let the bot message the user (`requestWriteAccess`). */
+export async function askWriteAccess(): Promise<'allowed' | 'denied' | 'unavailable'> {
+  try {
+    const status = await requestWriteAccess()
+    return status === 'allowed' ? 'allowed' : 'denied'
+  } catch {
+    return 'unavailable'
   }
 }

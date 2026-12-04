@@ -4,6 +4,8 @@ import { afterEach, vi } from 'vitest'
 
 afterEach(() => {
   cleanup()
+  // The customer app keeps carts and the group ref in sessionStorage: no test sees another's.
+  window.sessionStorage.clear()
 })
 
 // Outside Telegram: every SDK call throws, so screens render their own buttons instead of Telegram's.

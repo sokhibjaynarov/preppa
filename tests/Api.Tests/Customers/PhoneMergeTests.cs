@@ -392,8 +392,12 @@ public sealed class PhoneMergeTests(ApiPostgresFixture fixture)
         Assert.Empty(await VerifiedAtAsync(session.UserId, cookB.BotId));
     }
 
+    /// <summary>
+    /// The phone is verified at every cook (step 6 decision): a contact sent to cook C's bot merges only C's phone
+    /// profile; E's stays as the cook added it until the person verifies through E's bot too.
+    /// </summary>
     [Fact]
-    public async Task SamePhoneAtTwoCooks_BothProfilesMerged()
+    public async Task SamePhoneAtTwoCooks_EachProfileMergesOnlyThroughItsOwnCooksBot()
     {
         var cookC = await ApiSeed.SeedCookAsync(fixture.Services);
         var cookE = await ApiSeed.SeedCookAsync(fixture.Services);
@@ -401,18 +405,25 @@ public sealed class PhoneMergeTests(ApiPostgresFixture fixture)
         var atC = await ApiSeed.SeedPhoneCustomerAsync(fixture.Services, cookC.CookId, phone);
         var atE = await ApiSeed.SeedPhoneCustomerAsync(fixture.Services, cookE.CookId, phone);
         var telegramId = ApiSeed.NextTelegramId();
-        var session = await LoginAsync(cookC, telegramId);
+        var sessionC = await LoginAsync(cookC, telegramId);
 
-        await VerifyThroughBotAsync(cookC, session, telegramId, phone.TrimStart('+'));
+        await VerifyThroughBotAsync(cookC, sessionC, telegramId, phone.TrimStart('+'));
 
-        foreach (var phoneCustomer in new[] { atC, atE })
-        {
-            var state = await ReadStateAsync(phoneCustomer, session.UserId);
-            Assert.Equal(session.UserId, state.ProfileUserId);
-            Assert.NotNull(state.PhoneUserDeletedAt);
-            Assert.Equal(phone, state.TelegramUserPhone);
-            Assert.Equal(1, state.AuditRows);
-        }
+        var mergedC = await ReadStateAsync(atC, sessionC.UserId);
+        Assert.Equal(sessionC.UserId, mergedC.ProfileUserId);
+        Assert.NotNull(mergedC.PhoneUserDeletedAt);
+        Assert.Equal(1, mergedC.AuditRows);
+        Assert.Equal(Unchanged(atE) with { TelegramUserPhone = phone }, await ReadStateAsync(atE, sessionC.UserId));
+
+        var sessionE = await LoginAsync(cookE, telegramId);
+        Assert.Equal(sessionC.UserId, sessionE.UserId);
+        await VerifyThroughBotAsync(cookE, sessionE, telegramId, phone.TrimStart('+'));
+
+        var mergedE = await ReadStateAsync(atE, sessionE.UserId);
+        Assert.Equal(sessionE.UserId, mergedE.ProfileUserId);
+        Assert.NotNull(mergedE.PhoneUserDeletedAt);
+        Assert.Equal(1, mergedE.AuditRows);
+        Assert.Equal(1, (await ReadStateAsync(atC, sessionC.UserId)).AuditRows); // C's merge is not repeated
     }
 
     [Fact]

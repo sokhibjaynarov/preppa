@@ -1,0 +1,307 @@
+using System.Globalization;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+using Oshpazim.Api.Auth;
+using Oshpazim.Api.Cooks;
+using Oshpazim.Api.Telegram;
+using Oshpazim.Api.Telegram.Outbox;
+using Oshpazim.Api.Telegram.Platform;
+using Oshpazim.Domain.Cooks;
+using Oshpazim.Domain.Menus;
+using Oshpazim.Domain.Orders;
+using Oshpazim.Infrastructure.Orders;
+using Oshpazim.Infrastructure.Persistence;
+using Telegram.Bot.Types.ReplyMarkups;
+
+namespace Oshpazim.Api.Customers;
+
+/// <summary>
+/// The customer's own orders (SPEC "Mijoz Mini App'i" 3–5): place, change and cancel until the deadline, history and
+/// "Qarzim". Every change goes through <see cref="OrderService"/> (server deadline, one atomic portion UPDATE per
+/// line, idempotent <c>client_request_id</c>, one live order per menu). The profile always comes from the session,
+/// never from the request; another customer's order is not found (404).
+/// </summary>
+public static class CustomerOrderEndpoints
+{
+    public const int DefaultPageSize = 20;
+
+    public const int MaxPageSize = 50;
+
+    private static readonly NumberFormatInfo Money = new() { NumberGroupSeparator = " ", NumberGroupSizes = [3] };
+
+    public static IEndpointRouteBuilder MapCustomerOrderEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        var customer = endpoints.MapGroup("/api/customer").RequireCustomerTenant();
+        customer.MapPost("menus/{id:long}/orders", PlaceAsync).RequireRateLimiting(RateLimits.Orders);
+        customer.MapGet("orders", ListAsync);
+        customer.MapGet("orders/{id:long}", GetAsync);
+        customer.MapPut("orders/{id:long}", ChangeAsync).RequireRateLimiting(RateLimits.Orders);
+        customer.MapPost("orders/{id:long}/cancel", CancelAsync).RequireRateLimiting(RateLimits.Orders);
+        customer.MapGet("balance", BalanceAsync);
+        return endpoints;
+    }
+
+    private static async Task<Results<Created<CustomerPlacedOrderResponse>, Ok<CustomerPlacedOrderResponse>, NotFound, ProblemHttpResult>> PlaceAsync(
+        long id,
+        CustomerPlaceOrderRequest request,
+        ClaimsPrincipal user,
+        OshpazimDbContext db,
+        OrderService orders,
+        BotTexts texts,
+        BotOutbox outbox,
+        MiniAppLinks links,
+        PlatformAlerts alerts,
+        AfterCommit afterCommit,
+        TimeProvider time,
+        CancellationToken cancellationToken)
+    {
+        var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
+        if (profile is null)
+        {
+            return CustomerProfileEndpoints.ProfileRequired();
+        }
+
+        if (profile.OfficeId is not long officeId)
+        {
+            return OfficeRequired();
+        }
+
+        var result = await orders.PlaceAsync(
+            new PlaceOrderRequest(
+                request.ClientRequestId, id, profile.Id, officeId, CookOrderEndpoints.Lines(request.Items), request.PaymentMethod,
+                request.Comment, CreatedBy: user.GetUserId()),
+            cancellationToken,
+            beforeCommit: async (order, placed, ct) =>
+            {
+                await ConfirmToCustomerAsync(db, texts, outbox, links, user, profile, order, ct);
+                await AlertCreditLimitAsync(db, alerts, time, profile, order, placed, ct);
+            });
+        if (result.Error is not null)
+        {
+            return Problem(result);
+        }
+
+        afterCommit.Run();
+        var body = new CustomerPlacedOrderResponse(
+            (await LoadAsync(db, [result.Order!.Id], time, cancellationToken)).Single(), result.CreditLimitExceeded);
+        return result.Created
+            ? TypedResults.Created($"/api/customer/orders/{result.Order.Id}", body)
+            : TypedResults.Ok(body);
+    }
+
+    private static async Task<Ok<CustomerOrdersPage>> ListAsync(
+        long? before, int? limit, ClaimsPrincipal user, OshpazimDbContext db, TimeProvider time, CancellationToken cancellationToken)
+    {
+        var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
+        if (profile is null)
+        {
+            return TypedResults.Ok(new CustomerOrdersPage([], null));
+        }
+
+        var size = Math.Clamp(limit ?? DefaultPageSize, 1, MaxPageSize);
+        var ids = await db.Orders
+            .Where(order => order.CookCustomerId == profile.Id && (before == null || order.Id < before))
+            .OrderByDescending(order => order.Id)
+            .Select(order => order.Id)
+            .Take(size + 1)
+            .ToListAsync(cancellationToken);
+        var page = ids.Take(size).ToList();
+        return TypedResults.Ok(new CustomerOrdersPage(
+            await LoadAsync(db, page, time, cancellationToken), ids.Count > size ? page[^1] : null));
+    }
+
+    private static async Task<Results<Ok<CustomerOrderResponse>, NotFound>> GetAsync(
+        long id, ClaimsPrincipal user, OshpazimDbContext db, TimeProvider time, CancellationToken cancellationToken)
+    {
+        var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
+        var owned = profile is not null
+            && await db.Orders.AnyAsync(order => order.Id == id && order.CookCustomerId == profile.Id, cancellationToken);
+        return owned ? TypedResults.Ok((await LoadAsync(db, [id], time, cancellationToken)).Single()) : TypedResults.NotFound();
+    }
+
+    private static async Task<Results<Ok<CustomerPlacedOrderResponse>, NotFound, ProblemHttpResult>> ChangeAsync(
+        long id, CustomerChangeOrderRequest request, ClaimsPrincipal user, OshpazimDbContext db, OrderService orders, PlatformAlerts alerts,
+        AfterCommit afterCommit, TimeProvider time, CancellationToken cancellationToken)
+    {
+        var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
+        var orderOffice = profile is null
+            ? null
+            : await db.Orders.Where(order => order.Id == id && order.CookCustomerId == profile.Id)
+                .Select(order => (long?)order.OfficeId)
+                .FirstOrDefaultAsync(cancellationToken);
+        if (orderOffice is not long currentOffice)
+        {
+            return TypedResults.NotFound();
+        }
+
+        // The customer's office is the profile's: a changed profile office moves the order too (before the deadline).
+        var result = await orders.ChangeAsync(
+            id,
+            new ChangeOrderRequest(profile!.OfficeId ?? currentOffice, CookOrderEndpoints.Lines(request.Items), request.PaymentMethod, request.Comment),
+            cancellationToken,
+            beforeCommit: (order, changed, ct) => AlertCreditLimitAsync(db, alerts, time, profile, order, changed, ct));
+        if (result.Error is not null)
+        {
+            return Problem(result);
+        }
+
+        afterCommit.Run();
+        return TypedResults.Ok(new CustomerPlacedOrderResponse(
+            (await LoadAsync(db, [id], time, cancellationToken)).Single(), result.CreditLimitExceeded));
+    }
+
+    private static async Task<Results<Ok<CustomerPlacedOrderResponse>, NotFound, ProblemHttpResult>> CancelAsync(
+        long id, ClaimsPrincipal user, OshpazimDbContext db, OrderService orders, TimeProvider time, CancellationToken cancellationToken)
+    {
+        var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
+        if (profile is null || !await db.Orders.AnyAsync(order => order.Id == id && order.CookCustomerId == profile.Id, cancellationToken))
+        {
+            return TypedResults.NotFound();
+        }
+
+        var result = await orders.CancelAsync(id, cancellationToken);
+        if (result.Error is not null)
+        {
+            return Problem(result);
+        }
+
+        return TypedResults.Ok(new CustomerPlacedOrderResponse((await LoadAsync(db, [id], time, cancellationToken)).Single(), CreditLimitExceeded: false));
+    }
+
+    /// <summary>"Qarzim": the same formula as the credit limit check (<see cref="CustomerDebt"/>).</summary>
+    private static async Task<Results<Ok<CustomerBalanceResponse>, ProblemHttpResult>> BalanceAsync(
+        ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken)
+    {
+        var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
+        if (profile is null)
+        {
+            return CustomerProfileEndpoints.ProfileRequired();
+        }
+
+        var debt = await CustomerDebt.ComputeAsync(db, profile.Id, exceptOrderId: null, cancellationToken);
+        var details = await db.Cooks.AsNoTracking().Select(cook => cook.PaymentDetails).SingleAsync(cancellationToken);
+        return TypedResults.Ok(new CustomerBalanceResponse(
+            debt.Total, debt.LedgerBalance, debt.OpenCreditOrders, profile.CreditLimit, CustomerProfileEndpoints.Card(details)));
+    }
+
+    /// <summary>Not found stays a bare 404; the customer's own refusals get their own codes, the rest the order service's.</summary>
+    private static ProblemHttpResult Problem(OrderResult result) => result.Error switch
+    {
+        OrderError.CustomerNotFound => CustomerProfileEndpoints.ProfileRequired(),
+        OrderError.OfficeNotFound => OfficeRequired(),
+        _ => CookOrderEndpoints.Problem(result),
+    };
+
+    private static ProblemHttpResult OfficeRequired() =>
+        CookProblems.Conflict("office_required", "Choose your office first.");
+
+    /// <summary>In the new order's transaction: the "accepted" message through the cook's bot, only if it may message the customer.</summary>
+    private static async Task ConfirmToCustomerAsync(
+        OshpazimDbContext db,
+        BotTexts texts,
+        BotOutbox outbox,
+        MiniAppLinks links,
+        ClaimsPrincipal user,
+        CookCustomer profile,
+        Order order,
+        CancellationToken cancellationToken)
+    {
+        if (!profile.CanMessage)
+        {
+            return;
+        }
+
+        var language = await db.Users.AsNoTracking().Where(row => row.Id == profile.UserId).Select(row => row.Language).SingleAsync(cancellationToken);
+        var lines = await db.OrderItems.AsNoTracking().Where(item => item.OrderId == order.Id)
+            .Join(db.DailyMenuItems, item => item.MenuItemId, menuItem => menuItem.Id, (item, menuItem) => new { item.Qty, item.Id, menuItem.DishId })
+            .Join(db.Dishes, row => row.DishId, dish => dish.Id, (row, dish) => new { row.Id, row.Qty, dish.Name })
+            .OrderBy(row => row.Id)
+            .ToListAsync(cancellationToken);
+        var office = await db.Offices.Where(row => row.Id == order.OfficeId).Select(row => row.Name).SingleAsync(cancellationToken);
+        var text = await texts.GetAsync(
+            "bot.order_accepted",
+            language,
+            profile.CookId,
+            cancellationToken,
+            ("items", string.Join(", ", lines.Select(line => $"{line.Name} × {line.Qty.ToString(CultureInfo.InvariantCulture)}"))),
+            ("total", order.Total.ToString("#,0", Money)),
+            ("office", office));
+        InlineKeyboardMarkup? markup = links.IsConfigured
+            ? new InlineKeyboardMarkup(InlineKeyboardButton.WithWebApp(
+                await texts.GetAsync("bot.orders_button", language, profile.CookId, cancellationToken),
+                new global::Telegram.Bot.Types.WebAppInfo(links.For(user.GetBotId(), page: "orders"))))
+            : null;
+        outbox.Send(user.GetBotId(), user.GetTelegramUserId(), text, markup);
+    }
+
+    /// <summary>
+    /// Placed or changed over the credit limit (the cook only warns): a note to the cook through the platform bot, once per
+    /// order. Runs in the order service's transaction with the order locked, so two changes cannot both send it.
+    /// </summary>
+    private static async Task AlertCreditLimitAsync(
+        OshpazimDbContext db,
+        PlatformAlerts alerts,
+        TimeProvider time,
+        CookCustomer profile,
+        Order order,
+        OrderResult result,
+        CancellationToken cancellationToken)
+    {
+        if (result is not { CreditLimitExceeded: true, CreditDebt: long debt, CreditLimit: long limit } || order.CreditAlertSentAt is not null)
+        {
+            return;
+        }
+
+        var name = await db.Users.AsNoTracking().Where(row => row.Id == profile.UserId).Select(row => row.FirstName).SingleAsync(cancellationToken);
+        await alerts.NotifyCookAsync(
+            profile.CookId,
+            "cook.credit_limit_exceeded",
+            null,
+            cancellationToken,
+            ("name", name),
+            ("debt", debt.ToString("#,0", Money)),
+            ("limit", limit.ToString("#,0", Money)));
+        order.CreditAlertSentAt = time.GetUtcNow();
+    }
+
+    internal static async Task<List<CustomerOrderResponse>> LoadAsync(
+        OshpazimDbContext db, List<long> ids, TimeProvider time, CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow();
+        var orders = await db.Orders.AsNoTracking().Where(order => ids.Contains(order.Id))
+            .Join(db.DailyMenus, order => order.MenuId, menu => menu.Id, (order, menu) => new { order, menu.Date, menu.DeadlineAt, menu.Status })
+            .Join(db.Offices, row => row.order.OfficeId, office => office.Id, (row, office) => new { row.order, row.Date, row.DeadlineAt, row.Status, OfficeName = office.Name })
+            .ToListAsync(cancellationToken);
+        var items = await db.OrderItems.AsNoTracking().Where(item => ids.Contains(item.OrderId))
+            .Join(db.DailyMenuItems, item => item.MenuItemId, menuItem => menuItem.Id, (item, menuItem) => new { item, menuItem.DishId })
+            .Join(db.Dishes, row => row.DishId, dish => dish.Id, (row, dish) => new { row.item, row.DishId, dish.Name })
+            .ToListAsync(cancellationToken);
+        var itemsByOrder = items.ToLookup(row => row.item.OrderId);
+
+        return orders
+            .OrderBy(row => ids.IndexOf(row.order.Id))
+            .Select(row => new CustomerOrderResponse(
+                row.order.Id,
+                row.order.MenuId,
+                row.Date,
+                row.DeadlineAt,
+                row.order.Status,
+                Editable: row.order.Status == OrderStatus.Accepted && row.Status == MenuStatus.Open && now < row.DeadlineAt,
+                row.order.OfficeId,
+                row.OfficeName,
+                itemsByOrder[row.order.Id].OrderBy(item => item.item.MenuItemId)
+                    .Select(item => new CustomerOrderItemResponse(
+                        item.item.MenuItemId, item.DishId, item.Name, item.item.Qty, item.item.UnitPrice, item.item.LineTotal))
+                    .ToList(),
+                row.order.Subtotal,
+                row.order.DeliveryFee,
+                row.order.Discount,
+                row.order.Total,
+                row.order.PaymentMethod,
+                row.order.PaidStatus,
+                row.order.Comment,
+                row.order.CreatedAt))
+            .ToList();
+    }
+}

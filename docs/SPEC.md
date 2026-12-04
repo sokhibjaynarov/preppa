@@ -113,14 +113,16 @@ Mijoz Mini App'ni guruhdagi post tugmasidan ochadi va uch qadamda buyurtma berad
    - Deadline o'tgan bo'lsa: "Qabul yopildi", menyuni faqat ko'rish mumkin
 2. **Birinchi kirish** (bir marta)
    - Ism Telegram'dan oldindan to'ldiriladi, telefon `requestContact` orqali bir bosishda olinadi. Telefon oshpaz botiga kelgan contact xabari bilan tasdiqlanadi ("Mijoz profillari"ga qarang); mijozning shu oshpazdagi profili telefon tasdiqlangandan keyin yaratiladi
-   - Ofisni shu oshpazning ofislari ro'yxatidan tanlaydi; ofisi yo'q bo'lsa, "Mening ofisim yo'q" tugmasi oshpazga so'rov yuboradi
+   - Telefon har bir oshpazda alohida, shu oshpaz botiga kelgan contact bilan tasdiqlanadi (boshqa oshpazda tasdiqlangani hisobga olinmaydi)
+   - Ofisni faqat Mini App ochilgan guruhga bog'langan ofislar (`group_offices`) ichidan tanlaydi: oshpazning boshqa mijoz kompaniyalari ro'yxati ko'rinmaydi. Guruh posti tugmasi guruhni imzolangan havola bilan uzatadi: `m_<menuId>_g_<groupId>_<imzo>` (imzo — server kalitidan HMAC-SHA256, 16 hex belgi; ketma-ket `groupId`ni almashtirib boshqa guruh ofislarini ko'rib bo'lmaydi). Guruhda bitta ofis bo'lsa, u avtomatik tanlanadi va bu qadam o'tkazib yuboriladi. Guruh konteksti bo'lmasa (masalan, `/menu` orqali), ro'yxat ko'rsatilmaydi, faqat "Mening ofisim yo'q" qoladi. Ofisi yo'q bo'lsa, "Mening ofisim yo'q" tugmasi oshpazga platforma boti orqali so'rov yuboradi (ism, telefon, guruh, izoh; bir foydalanuvchidan soatiga 3 tagacha)
    - `requestWriteAccess`: oshpaz boti mijozga shaxsiy xabar yubora olishi uchun
 3. **Savat va tasdiqlash**: taomlar, izoh ("piyozsiz"), ofis, jami summa, qo'llangan bonus, to'lov usuli (naqd, karta o'tkazmasi yoki oshpaz ruxsat bergan bo'lsa nasiya)
 4. **Buyurtmam**: holat (qabul qilindi → tayyorlanmoqda → yo'lda → yetkazildi), deadline'gacha tahrirlash yoki bekor qilish
 5. **Tarix va balans**: o'tgan buyurtmalar, shu oshpazdagi qarz, "Qarzni to'lash" (karta raqamini nusxalash; 3-bosqichda Click/Payme havolasi), "Takrorlash" tugmasi
-6. **Profil**: ism, telefon, ofis, til (o'zbek yoki rus)
+6. **Profil**: ism, telefon, ofis, til (o'zbek yoki rus), deadline eslatmasi (`reminders_enabled`). Ofis almashtirishda ham yuqoridagi qoida: faqat Mini App ochilgan guruhning ofislari
+7. **Oshpazning "Mijoz ko'rinishi"**: oshpaz o'z Mini App'ida menyuni mijoz ko'zi bilan ko'radi. Bu alohida, faqat o'qish uchun sessiya: oshpazning o'z tokeni (faqat `cook` roli) mijoz sessiyasi emas; "Mijoz ko'rinishi" `POST /api/auth/miniapp/preview` orqali alohida token oladi (`customer` roli + `preview` belgisi, oshpaz tokenidan uzoq yashamaydi). Barcha yozuvchi `/api/customer` endpoint'lari bu sessiyaga, oshpazning profili bor-yo'qligidan qat'i nazar, 403 `cook_preview` qaytaradi: buyurtma berib bo'lmaydi, onboarding yo'q va oshpaz uchun `cook_customers` qatori yaratilmaydi
 
-Bot mijozga shaxsiy xabar yuboradi: buyurtma qabul qilinganda, yo'lga chiqqanda, yetkazilganda va haftada bir marta qarz bo'lsa. Deadline'dan 15 daqiqa oldin eslatma faqat mijoz uni yoqib qo'ygan bo'lsa yuboriladi.
+Bot mijozga shaxsiy xabar yuboradi: buyurtma qabul qilinganda (6-qadam), yo'lga chiqqanda va yetkazilganda (9-qadam, kuryer bilan) va haftada bir marta qarz bo'lsa (9-qadam). Deadline'dan 15 daqiqa oldin eslatma faqat mijoz uni yoqib qo'ygan bo'lsa yuboriladi (sozlama 6-qadamda, yuborish DeadlineReminders bilan 7-qadamda). Bot faqat `cook_customers.can_message` bo'lsa yozadi: mijoz botga yozganda yoki `requestWriteAccess`ga ruxsat berganda (`write_access_allowed` yoki Mini App'dagi "allowed") yoqiladi, shaxsiy xabar 403 bilan rad etilsa (mijoz botni bloklagan) o'chadi.
 
 Qoidalar:
 
@@ -201,7 +203,7 @@ A variantda oshpaz bilan oldindan kelishiladi: platformadan ketsa, bot unga tops
 
 **Mini App**
 
-- Bitta React ilova hamma botlar uchun ishlaydi, URL'da bot ID bo'ladi: `https://app.<domen>/?b=<botId>`.
+- Bitta React ilova hamma botlar uchun ishlaydi, URL'da bot ID bo'ladi: `https://app.<domen>/?b=<botId>`. Qo'shimcha parametrlar: `m` (menyu), `g` (imzolangan guruh havolasi, "Mijoz Mini App'i" 2), `p=orders` (`/orders`). Main Mini App'da ular `start_param` orqali keladi: `m_<menuId>_g_<groupId>_<imzo>`.
 - Server `initData`ni shu botning tokeni bilan tekshiradi. Boshqa botning tokeni bilan imzolangan `initData` rad etiladi.
 - `requestContact` natijasi Mini App'da tasdiq hisoblanmaydi: uning imzosi Telegram hujjatida yozilmagan. Mini App faqat "kontakt kutilmoqda" holatini boshlaydi (10 daqiqa), telefon esa `/tg/{botId}` webhook'iga kelgan contact xabari bilan tasdiqlanadi.
 - Sarlavhada oshpazning rasmi va nomi turadi.
@@ -217,7 +219,7 @@ A variantda oshpaz bilan oldindan kelishiladi: platformadan ketsa, bot unga tops
 **Menyu posti**
 
 - Post oshpaz botidan chiqadi: rasm va matn (taomlar, narxlar, deadline, yetkazish vaqti).
-- Tugma url turida: Main Mini App havolasi `t.me/<oshpaz_bot>?startapp=m_<menuId>` yoki yuqoridagi ikki bosishli yo'l. web\_app turidagi inline tugma guruhda ishlamaydi, faqat shaxsiy chatda ishlaydi ([Bot API](https://core.telegram.org/bots/api)).
+- Tugma url turida: Main Mini App havolasi `t.me/<oshpaz_bot>?startapp=m_<menuId>_g_<groupId>_<imzo>` yoki yuqoridagi ikki bosishli yo'l (`start=` xuddi shu parametr bilan; bot javobidagi Mini App tugmasi `m` va `g`ni uzatadi, imzosi noto'g'ri `g` tashlab yuboriladi). web\_app turidagi inline tugma guruhda ishlamaydi, faqat shaxsiy chatda ishlaydi ([Bot API](https://core.telegram.org/bots/api)).
 - Post rasmi: rasmi bor birinchi taom, bo'lmasa oshpaz rasmi, bo'lmasa matnli xabar. Telegram'ga JPEG yuboriladi (R2'dagi WebP'dan o'giriladi). Matn rasm izohining 1024 belgilik chegarasidan oshsa, rasm o'rniga matnli xabar (4096 belgigacha) yuboriladi.
 - Post tili guruhniki: `tg_groups.language`, guruh ulanganda oshpazning tili qo'yiladi; oshpaz uni panelda har bir guruh uchun o'zgartiradi.
 - Guruhga ofislar biriktiriladi (`group_offices`): oshpaz panelda har bir guruhga bir yoki bir nechta ofisni bog'laydi. Guruh postida faqat shu guruhga bog'langan ofislarning bonus progressi ko'rinadi ("IT ofis: 7/10 — yana 3 ta buyurtma bo'lsa, yetkazish tekin"); boshqa ofislarning nomi va progressi ko'rinmaydi, aks holda oshpazning mijozlari boshqa kompaniyalarga ochilib qoladi. Bog'langan ofis bo'lmasa, progress umuman ko'rsatilmaydi. Qolgan porsiyalar va "tugadi" belgisi hamma postlarda bir xil.
@@ -278,7 +280,7 @@ Bonus deadline paytida bir marta, yakuniy hisoblanadi. Undan oldin mijoz faqat p
 - Qarz yozuvi manfiy, to'lov musbat summa bilan yoziladi. 0 so'mlik buyurtma uchun ledger yozuvi umuman yaratilmaydi.
 - To'lov belgilanganda buyurtmalar eng eskisidan boshlab "to'landi" bo'ladi.
 - Nasiya limitini oshpaz belgilaydi (masalan, 300 000 so'm). Limitdan oshganda yangi buyurtma yo ogohlantirish bilan o'tadi, yo bloklanadi: bu sozlamada tanlanadi.
-- Limit tekshirilganda qarz = ledger'dagi qarz + ledger'ga hali tushmagan ochiq (bekor qilinmagan, yetkazilmagan) nasiya buyurtmalari, shu buyurtmaning o'zi bilan. (6-qadam, mijoz API'si bilan birga; 5-qadamda faqat ledger hisoblanadi)
+- Limit tekshirilganda qarz = ledger'dagi qarz + ledger'ga hali tushmagan ochiq (bekor qilinmagan, yetkazilmagan) nasiya buyurtmalari, shu buyurtmaning o'zi bilan. (6-qadam, mijoz API'si bilan birga; 5-qadamda faqat ledger hisoblanadi) Mijozning "Qarzim" ekranidagi summa ham aynan shu formula bilan hisoblanadi (shu buyurtmasiz): aks holda mijoz "qarzim 0"ni ko'rib, buyurtmada limit xatosini oladi.
 - Haftalik eslatma: oshpaz yoqib qo'ygan bo'lsa, qarzi bor mijozlarga har juma 16:00 da bot xabari yuboriladi.
 
 **Oshpazlarning huquqiy maqomi.** 2026-yildan qandolat mahsulotlari hamda salat va gazak tayyorlash o'zini o'zi band qilganlar ro'yxatidan chiqarilgan ([spot.uz](https://www.spot.uz/oz/2025/03/26/self-employment/)). Soliq qo'mitasi bunday holda faoliyat turini almashtirish yoki YaTT sifatida ro'yxatdan o'tishni tavsiya qiladi ([soliq.uz](https://gov.uz/oz/soliq/news/view/112855)). Click/Payme merchant odatda rasmiy maqomni talab qiladi, shuning uchun 3-bosqichdagi to'lov integratsiyasi YaTT bo'lgan oshpazlar uchun bo'ladi.
@@ -362,7 +364,7 @@ Xatolar: 2 (bot guruhdan chiqarilgan: 1)
 | Sinov 3 kundan keyin tugaydi | Oshpaz | Kuniga bir marta |
 | Hisob-faktura muddati o'tdi | Oshpaz va owner | Bir marta, keyin haftada bir |
 
-**Oshpazga bildirishnomalar**: yangi buyurtma (har biri yoki faqat xulosa, sozlanadi), deadline'dan 30 daqiqa oldin joriy holat, "Mening ofisim yo'q" so'rovi, nasiya limitidan oshgan mijoz.
+**Oshpazga bildirishnomalar**: yangi buyurtma (har biri yoki faqat xulosa, sozlanadi; 7-qadam, xulosa bilan birga), deadline'dan 30 daqiqa oldin joriy holat (7-qadam), "Mening ofisim yo'q" so'rovi (6-qadam), nasiya limitidan oshgan mijoz (6-qadam; oshpaz faqat ogohlantiradigan rejimda, buyurtma berilganda yoki tahrirlanganda limitdan oshsa; bitta buyurtma bo'yicha bir marta, `orders.credit_alert_sent_at`). Hammasi platforma boti orqali (outbox).
 
 ## Landing page
 
@@ -392,7 +394,7 @@ Hech qayerda parol yo'q: kirish Telegram orqali tasdiqlanadi, server esa rollar 
 
 **Kirish**
 
-- Mini App: frontend `initData`ni API'ga yuboradi. Server uni Mini App havolasidagi bot ID bo'yicha o'sha botning tokeni bilan HMAC-SHA256 orqali tekshiradi, `auth_date` 24 soatdan eski bo'lsa rad etadi, keyin rollari yozilgan 12 soatlik JWT beradi.
+- Mini App: frontend `initData`ni API'ga yuboradi. Server uni Mini App havolasidagi bot ID bo'yicha o'sha botning tokeni bilan HMAC-SHA256 orqali tekshiradi, `auth_date` 24 soatdan eski bo'lsa rad etadi, keyin rollari yozilgan 12 soatlik JWT beradi: oshpaz o'z botining Mini App'ida faqat `cook` roli bilan kiradi (o'z oshxonasida mijoz emas), boshqa oshpazning Mini App'ida va har qanday boshqa foydalanuvchi `customer` roli bilan. Oshpazning "Mijoz ko'rinishi" alohida, faqat o'qish uchun sessiya ("Mijoz Mini App'i" 7).
 - Admin panel: Telegram Login Widget. Server hash'ni tekshiradi, `auth_date` 10 daqiqadan eski bo'lsa rad etadi va Telegram ID `admin_users`da bo'lsa, 8 soatlik JWT beradi.
 - Kuryer havolasi: tasodifiy 32 belgili token, faqat bitta menyu uchun, 24 soatda eskiradi. Ko'rish va "yetkazildi" belgisidan boshqa ruxsat yo'q.
 
@@ -415,7 +417,8 @@ Hech qayerda parol yo'q: kirish Telegram orqali tasdiqlanadi, server esa rollar 
 - `cook_customers.user_id` o'zgarmas: oshpaz API uni hech qachon o'zgartirmaydi va mavjud foydalanuvchining `user_id`sini ko'rsatib profil yarata olmaydi.
 - Yangi profilni yo mijozning o'z sessiyasi (Mini App, `initData`) yaratadi, yo oshpaz telefon mijozini qo'shganda yangi foydalanuvchi bilan birga yaratiladi.
 - Telefon mijozi: oshpaz uni ism va telefon bilan qo'shadi, `users.telegram_user_id` NULL bo'ladi. Bunday foydalanuvchi faqat shu oshpazga ko'rinadi va bot unga xabar yubormaydi.
-- Shu odam keyin Mini App'ni ochib telefonini tasdiqlasa, tizim telefon profilini uning Telegram profiliga birlashtiradi. Tasdiq faqat bot webhook'idan keladi: Mini App `requestContact` chaqirganda "kontakt kutilmoqda" holati (`phone_verification_requests`, 10 daqiqa) yoziladi; oshpaz botiga shaxsiy chatda contact xabari kelib, `contact.user_id` yuboruvchining `from.id`siga teng bo'lsa, telefon tasdiqlangan hisoblanadi. Mini App callback'ining o'zi hech narsani birlashtirmaydi.
+- Shu odam keyin shu oshpazning Mini App'ini ochib telefonini tasdiqlasa, tizim shu oshpazdagi telefon profilini uning Telegram profiliga birlashtiradi. Birlashtirish faqat contact kelgan botning oshpazi doirasida: A oshpazning botida tasdiqlash B oshpaz qo'shgan telefon profiliga tegmaydi; u shu odam telefonini B'ning botida tasdiqlaganda birlashadi (6-qadam qarori: telefon har bir oshpazda alohida tasdiqlanadi). Tasdiq faqat bot webhook'idan keladi: Mini App `requestContact` chaqirganda "kontakt kutilmoqda" holati (`phone_verification_requests`, 10 daqiqa) yoziladi; oshpaz botiga shaxsiy chatda contact xabari kelib, `contact.user_id` yuboruvchining `from.id`siga teng bo'lsa, telefon tasdiqlangan hisoblanadi. Mini App callback'ining o'zi hech narsani birlashtirmaydi.
+- Mijoz sessiyasida (Mini App, `initData`) mijoz faqat o'z qatorlarini ko'radi: `cook_customers`, `orders`, `order_items`, `ledger_entries` va `payments`da `cook_id` filtridan tashqari mijoz filtri (`CustomerFilter`) ham bor, shuning uchun biror endpoint'da filtr unutilsa ham boshqa mijozning ma'lumoti chiqmaydi. Boshqa mijozning buyurtmasi 404 qaytaradi. Faqat ommaviy agregat (ofis bonus progressi uchun buyurtmalar soni) shu filtrni aylanib o'tadi va qator qaytarmaydi.
 - Telefon mijozning shu oshpazdagi profili yaratilishidan oldin tasdiqlanadi. Aks holda oshpaz qo'shgan telefon profili (buyurtmalari va balansi bilan) birlashtirilmay qoladi, chunki bir oshpazda bitta odamning ikkita profili bo'lmaydi. Bu `user_id` o'zgaradigan yagona holat: uni faqat shu tizim jarayoni bajaradi, oshpaz API hech qachon.
 
 **Oshpaz nomidan kirish**
@@ -452,7 +455,7 @@ Model 35 ta jadvaldan iborat. Pul `bigint`da butun so'm bilan saqlanadi, vaqt `t
 | daily\_menus | cook\_id, date (bekor qilinmaganlar orasida unique (cook\_id, date): kuniga bitta menyu), deadline\_at, delivery\_from, delivery\_to, status (draft, scheduled, open, closed, delivered, cancelled), publish\_at, closed\_at, close\_failures (ketma-ket yopilmagan urinishlar), last\_close\_error | Kunlik menyu |
 | daily\_menu\_items | menu\_id, dish\_id, price, portion\_limit, sold\_count, sold\_out | Menyudagi taom |
 | menu\_posts | cook\_id, menu\_id, group\_id, status (pending, posted, failed), message\_id (posted bo'lganda), posted\_at, error, last\_edited\_at, attempts, next\_attempt\_at, last\_text, has\_photo, edits\_stopped\_at; unique (menu\_id, group\_id) | Menyuning guruhdagi posti: e'lon nishoni va yuborilgan xabar |
-| orders | cook\_id, menu\_id, cook\_customer\_id, office\_id, status, subtotal, delivery\_fee, discount, total, payment\_method, paid\_status, comment, delivered\_at, created\_by, client\_request\_id (unique) | Buyurtma |
+| orders | cook\_id, menu\_id, cook\_customer\_id, office\_id, status, subtotal, delivery\_fee, discount, total, payment\_method, paid\_status, comment, delivered\_at, created\_by, credit\_alert\_sent\_at (oshpazga limit ogohlantirishi yuborilgan vaqt), client\_request\_id (unique) | Buyurtma |
 | order\_items | order\_id, menu\_item\_id, qty, unit\_price, line\_total | Buyurtma qatorlari |
 | bonus\_rules | cook\_id, office\_id (null = hammasi), type, threshold, value (jsonb: tekin yetkazish — null, sovg'a — `{"text"}`, chegirma — `{"percent": 1–100}`), active | Bonus qoidalari |
 | bonus\_applications | rule\_id, menu\_id, office\_id, order\_id, amount | Qo'llangan bonuslar |
@@ -557,7 +560,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Limit 5 porsiya bo'lib, 6 kishi bir vaqtda buyurtma bersa: 5 tasi o'tadi, 1 tasiga "tugadi" deyiladi. (buyurtma servisi 5-qadam; mijoz API'si 6-qadam)
 - [ ] Bir xil `client_request_id` bilan ikki marta yuborilgan so'rov bitta buyurtma yaratadi. (buyurtma servisi 5-qadam; mijoz API'si 6-qadam)
 - [ ] Buyurtmadan keyin 30 soniya ichida guruh postidagi bonus progressi yangilanadi. (oshpaz qo'shgan buyurtma bilan 5-qadam; mijoz buyurtmasi bilan 6-qadam)
-- [ ] Oshpaz telefon orqali qo'shgan profil, shu odam Mini App'ni ochib telefonini tasdiqlagach, uning Mini App'dagi profili bilan birlashtiriladi. Tasdiq faqat bot webhook'iga kelgan contact xabaridan (`contact.user_id` = `from.id`); soxta Mini App callback'i birlashtirmaydi. (3-qadam)
+- [ ] Oshpaz telefon orqali qo'shgan profil, shu odam shu oshpazning Mini App'ini ochib telefonini tasdiqlagach, uning Mini App'dagi profili bilan birlashtiriladi. Tasdiq faqat shu oshpaz botining webhook'iga kelgan contact xabaridan (`contact.user_id` = `from.id`); soxta Mini App callback'i birlashtirmaydi. Boshqa oshpazning botida tasdiqlash bu profilni birlashtirmaydi: A'da tasdiqlansa faqat A'dagi profil birlashadi, B'dagisi B'da tasdiqlangandagina. (3-qadam; oshpaz doirasi 6-qadamda)
 - [ ] Yangi mijoz onboarding'ida telefon shu oshpazdagi profil yaratilishidan oldin tasdiqlanadi: oshpaz telefon orqali qo'shgan odam Mini App'ni birinchi marta ochganda uning buyurtmalari va balansi shu profilda qoladi, ikkinchi profil yaratilmaydi. (6-qadam)
 
 **Oshpaz**
@@ -574,6 +577,8 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 
 - [ ] A oshpaz tokeni bilan B oshpazning menyusi, buyurtmasi yoki mijozini so'rash 404 qaytaradi. Taom, ofis, bonus qoidasi va guruh uchun ham (5-qadam).
 - [ ] A oshpaz B mijozining `user_id`si bilan profil yarata ham, profil `user_id`sini o'zgartira ham olmaydi.
+- [ ] Mijoz boshqa mijozning (shu yoki boshqa oshpazdagi) buyurtmasini, qarzini va profilini hech bir `/api/customer` endpoint'i orqali ko'ra ham, o'zgartira ham olmaydi: id bilan so'ralsa 404. Yangi endpoint ham shu testga avtomatik tushadi. (6-qadam)
+- [ ] Mijoz onboarding'da va profilda faqat Mini App ochilgan guruhga bog'langan ofislarni ko'radi; boshqa guruhning ofisi, mas'ul shaxs va telefon ko'rinmaydi; imzosi soxta guruh havolasi ro'yxat bermaydi. (6-qadam)
 - [ ] Soxta `initData` bilan kelgan so'rov 401 qaytaradi.
 - [ ] Support roli hisob-fakturani o'zgartira olmaydi (403).
 - [ ] Oshpaz nomidan kirish 30 daqiqadan keyin tugaydi, `audit_log`da sababi bilan yozuv qoladi.

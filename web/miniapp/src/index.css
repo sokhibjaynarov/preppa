@@ -282,3 +282,172 @@ h1 {
   color: var(--app-link);
   font-weight: 600;
 }
+
+.tabbar-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+/* ---- Customer app ---- */
+.cook-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 12px 16px 0;
+}
+
+.cook-header img,
+.cook-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+}
+
+.cook-avatar {
+  display: grid;
+  place-items: center;
+  background: var(--app-button);
+  color: var(--app-button-text);
+  font-weight: 600;
+}
+
+.badge {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  background: color-mix(in srgb, var(--app-button) 14%, transparent);
+  color: var(--app-link);
+}
+
+.preview-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  padding: 8px 16px;
+  background: color-mix(in srgb, #f5b400 22%, var(--app-bg));
+}
+
+.dish-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.dish-card {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.dish-card img {
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.dish-card:not(:has(img)) {
+  grid-template-columns: 1fr auto;
+}
+
+.dish-info h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.dish-info p {
+  margin: 2px 0 0;
+}
+
+.dish-card[data-sold-out] {
+  opacity: 0.6;
+}
+
+.sold-out,
+.order-cancelled {
+  color: var(--app-danger);
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stepper button {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 0;
+  font: inherit;
+  font-size: 1.25rem;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--app-button) 14%, transparent);
+  color: var(--app-link);
+  cursor: pointer;
+}
+
+.stepper button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.stepper button:focus-visible {
+  outline: 2px solid var(--app-link);
+  outline-offset: 2px;
+}
+
+.stepper output {
+  min-width: 1.5em;
+  text-align: center;
+  font-weight: 600;
+}
+
+.bonus-line {
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+}
+
+.closed-note {
+  font-weight: 600;
+}
+
+.steps {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.steps li {
+  color: var(--app-hint);
+}
+
+.steps li[data-done='true'] {
+  color: var(--app-text);
+}
+
+.steps li[data-done='true']::before {
+  content: '● ';
+  color: var(--app-button);
+}
+
+.steps li[data-done='false']::before {
+  content: '○ ';
+}
+
+.steps li[aria-current='step'] {
+  font-weight: 600;
+}
+
+.order-row {
+  flex-wrap: wrap;
+}

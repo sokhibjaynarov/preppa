@@ -24,7 +24,7 @@ describe('App', () => {
 })
 
 describe('App roles', () => {
-  it('opens the cook panel for a cook and the customer placeholder otherwise', async () => {
+  it('opens the cook panel for a cook and the customer app otherwise', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('offline'))))
     const { AuthContext } = await import('./auth/useAuth.ts')
     const session = { token: 't', expiresAt: '2099-01-01T00:00:00Z', userId: 1, cookId: 1 }
@@ -34,11 +34,11 @@ describe('App roles', () => {
         <App />
       </AuthContext>,
     )
-    expect(await screen.findByText("Mijoz rejimi keyingi qadamda (6-qadam) qo'shiladi.")).toBeInTheDocument()
+    expect(await screen.findByRole('navigation', { name: "Mijoz bo'limlari" })).toBeInTheDocument()
     customer.unmount()
 
     render(
-      <AuthContext value={{ status: 'ready', session: { ...session, roles: ['customer', 'cook'] } }}>
+      <AuthContext value={{ status: 'ready', session: { ...session, roles: ['cook'] } }}>
         <App />
       </AuthContext>,
     )

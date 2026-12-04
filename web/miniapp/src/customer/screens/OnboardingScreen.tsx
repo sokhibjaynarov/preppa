@@ -1,0 +1,154 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { CustomerMe } from '../../api/customerTypes.ts'
+import { useSave } from '../../api/useSave.ts'
+import { readFirstName } from '../../auth/launchParams.ts'
+import { t } from '../../i18n/index.ts'
+import { askPhoneAccess, askWriteAccess } from '../../telegram/sdk.ts'
+import { Button, Loading, Screen, Section, Status } from '../../ui/ui.tsx'
+import { OfficePicker } from '../OfficePicker.tsx'
+import { customerKeys, timing, useMe } from '../queries.ts'
+import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
+import { readSession, writeSession } from '../storage.ts'
+import { CustomerError } from '../ui.tsx'
+
+type PhoneState = 'idle' | 'waiting' | 'timeout' | 'cancelled' | 'unavailable'
+
+/**
+ * The phone is verified by the bot, not by the Mini App: the app opens a pending request, asks Telegram to share
+ * the contact with the bot, and waits until the bot webhook has verified it (SPEC "Mijoz profillari").
+ */
+function PhoneStep({ me, onPoll }: { me: CustomerMe; onPoll: (polling: boolean) => void }) {
+  const { api } = useCustomerSession()
+  const [state, setState] = useState<PhoneState>('idle')
+  const start = useSave(
+    async () => {
+      await api.post('/api/customer/phone')
+      return askPhoneAccess()
+    },
+    [],
+    (result) => {
+      if (result === 'sent') setState('waiting')
+      else setState(result)
+    },
+  )
+
+  useEffect(() => {
+    if (state !== 'waiting') return
+    onPoll(true)
+    const timer = window.setTimeout(() => setState('timeout'), timing.phoneTimeoutMs)
+    // Also on unmount: the step goes away once the phone is verified.
+    return () => {
+      window.clearTimeout(timer)
+      onPoll(false)
+    }
+  }, [state, onPoll])
+
+  const name = me.user.firstName || readFirstName() || ''
+  return (
+    <Section title={t('custPhoneTitle')}>
+      <p>{t('custHello', { name })}</p>
+      <p className="muted">{t('custPhoneHint')}</p>
+      {state === 'waiting' ? (
+        <p role="status">{t('custPhoneWaiting')}</p>
+      ) : (
+        <>
+          <Status
+            text={
+              state === 'timeout'
+                ? t('custPhoneTimeout')
+                : state === 'cancelled'
+                  ? t('custPhoneCancelled')
+                  : state === 'unavailable'
+                    ? t('custPhoneUnavailable')
+                    : null
+            }
+          />
+          <CustomerError error={start.error} />
+          <Button variant="primary" onClick={() => start.mutate(undefined)} busy={start.isPending}>
+            {state === 'idle' ? t('custPhoneButton') : t('custPhoneRetry')}
+          </Button>
+        </>
+      )}
+    </Section>
+  )
+}
+
+/** Creates the customer's profile at this cook, once the phone is verified (never before: SPEC "Mijoz profillari"). */
+function ProfileStep() {
+  const { api } = useCustomerSession()
+  const create = useSave(() => api.post('/api/customer/profile'), [customerKeys.me])
+  const started = useRef(false)
+  useEffect(() => {
+    if (started.current) return
+    started.current = true
+    create.mutate(undefined)
+  }, [create])
+
+  if (create.error) return <CustomerError error={create.error} onRetry={() => create.mutate(undefined)} />
+  return <Loading />
+}
+
+/** `requestWriteAccess`, so the bot can tell the customer about their order; asked once per session, may be skipped. */
+function WriteAccessStep({ onDone }: { onDone: () => void }) {
+  const { api } = useCustomerSession()
+  const asked = useRef(false)
+  useEffect(() => {
+    if (asked.current) return
+    asked.current = true
+    void (async () => {
+      if ((await askWriteAccess()) === 'allowed') {
+        try {
+          await api.post('/api/customer/write-access')
+        } catch {
+          // Not essential: the bot also learns it from Telegram's write_access_allowed message.
+        }
+      }
+      onDone()
+    })()
+  }, [api, onDone])
+
+  return <Loading />
+}
+
+/**
+ * "Birinchi kirish" (SPEC "Mijoz Mini App'i" 2), once per cook: phone (shared with the bot), the profile, the office
+ * (from the group the customer came from), then permission for the bot to write. Ends at the cart.
+ */
+export function OnboardingScreen({ menuId }: { menuId: number }) {
+  const { preview } = useCustomerSession()
+  const navigation = useCustomerNavigation()
+  const client = useQueryClient()
+  const [polling, setPolling] = useState(false)
+  const me = useMe(polling ? timing.phonePollMs : false)
+  const writeKey = 'oshpazim.writeAccessAsked'
+  const [writeAsked, setWriteAsked] = useState(() => readSession(writeKey) === '1')
+  const [officeDone, setOfficeDone] = useState(false)
+
+  const data = me.data
+  const office = data?.profile?.office ?? null
+  const finishWrite = useCallback(() => {
+    writeSession(writeKey, '1')
+    setWriteAsked(true)
+  }, [])
+  const ready = data?.profile && office && (writeAsked || data.profile.canMessage)
+
+  useEffect(() => {
+    if (ready) {
+      void client.invalidateQueries({ queryKey: customerKeys.menus })
+      navigation.replace({ name: 'cart', menuId })
+    }
+  }, [ready, navigation, menuId, client])
+
+  let step
+  if (preview) step = <Status text={t('code_cook_preview')} />
+  else if (!data) step = me.error ? <CustomerError error={me.error} onRetry={() => void me.refetch()} /> : <Loading />
+  else if (!data.phoneVerified) step = <PhoneStep me={data} onPoll={setPolling} />
+  else if (!data.profile) step = <ProfileStep />
+  else if (!office && !officeDone) step = <OfficePicker current={null} autoSelectSingle onChosen={() => setOfficeDone(true)} />
+  else if (!office) step = <Loading />
+  else if (!writeAsked && !data.profile.canMessage) step = <WriteAccessStep onDone={finishWrite} />
+  else step = <Loading />
+
+  return <Screen title={t('custOnboardingTitle')}>{step}</Screen>
+}

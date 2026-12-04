@@ -25,3 +25,21 @@ export function readLanguageCode(): string | null {
     return null
   }
 }
+
+/** Telegram's `start_param` (`startapp=…` of a Main Mini App link); null outside Telegram or without one. */
+export function readStartParam(): string | null {
+  try {
+    return retrieveLaunchParams().tgWebAppStartParam || null
+  } catch {
+    return null
+  }
+}
+
+/** The Telegram user's first name, to prefill the profile; null outside Telegram. */
+export function readFirstName(): string | null {
+  try {
+    return retrieveLaunchParams().tgWebAppData?.user?.first_name ?? null
+  } catch {
+    return null
+  }
+}

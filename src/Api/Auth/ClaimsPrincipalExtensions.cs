@@ -16,6 +16,10 @@ public static class ClaimsPrincipalExtensions
     /// <summary>Mini App tokens only.</summary>
     public static long GetBotId(this ClaimsPrincipal principal) => principal.GetRequiredId(AuthClaims.BotId);
 
+    /// <summary>The cook's read-only "customer view" session.</summary>
+    public static bool IsPreview(this ClaimsPrincipal principal) =>
+        string.Equals(principal.FindFirst(AuthClaims.Preview)?.Value, "true", StringComparison.OrdinalIgnoreCase);
+
     private static long GetRequiredId(this ClaimsPrincipal principal, string claimType) =>
         long.TryParse(principal.FindFirst(claimType)?.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var id)
             ? id

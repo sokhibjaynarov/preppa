@@ -1,8 +1,9 @@
 import { t } from '../../i18n/index.ts'
 import type { MessageKey } from '../../i18n/index.ts'
 import { Screen } from '../../ui/ui.tsx'
+import { useContext } from 'react'
 import type { CookRoute } from '../routes.ts'
-import { useNavigation } from '../routes.ts'
+import { CustomerPreviewContext, useNavigation } from '../routes.ts'
 
 const links: { label: MessageKey; route: CookRoute }[] = [
   { label: 'officesTitle', route: { name: 'offices' } },
@@ -13,6 +14,7 @@ const links: { label: MessageKey; route: CookRoute }[] = [
 
 export function MoreScreen() {
   const navigation = useNavigation()
+  const openCustomerView = useContext(CustomerPreviewContext)
   return (
     <Screen title={t('moreTitle')}>
       <ul className="list">
@@ -24,7 +26,16 @@ export function MoreScreen() {
             </button>
           </li>
         ))}
+        {openCustomerView && (
+          <li>
+            <button type="button" className="row-button" onClick={openCustomerView}>
+              <span>{t('customerView')}</span>
+              <span aria-hidden="true">›</span>
+            </button>
+          </li>
+        )}
       </ul>
+      {openCustomerView && <p className="muted">{t('customerViewHint')}</p>}
     </Screen>
   )
 }

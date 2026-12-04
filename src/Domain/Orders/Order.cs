@@ -37,6 +37,12 @@ public sealed class Order : ICookOwned
     /// <summary>User id of whoever placed it: the customer, or the cook for a phone order.</summary>
     public long CreatedBy { get; set; }
 
+    /// <summary>
+    /// When the cook was told this order took the customer over the credit limit (warn-only cooks). Set once, in the
+    /// transaction that queues the message, so the cook hears about one order once, however often it changes.
+    /// </summary>
+    public DateTimeOffset? CreditAlertSentAt { get; set; }
+
     /// <summary>Idempotency key: a repeated submit returns the same order.</summary>
     public Guid ClientRequestId { get; set; }
 

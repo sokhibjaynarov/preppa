@@ -55,7 +55,7 @@ public sealed class PhoneContactHandler(
         }
 
         // Merge first, then mark: the merge is idempotent, so Telegram redelivering after a failure is safe.
-        var merge = await merger.MergeAsync(id, phone, cancellationToken);
+        var merge = await merger.MergeAsync(id, phone, bot.CookId, cancellationToken);
 
         var verifiedAt = time.GetUtcNow();
         await db.PhoneVerificationRequests

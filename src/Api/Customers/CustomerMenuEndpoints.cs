@@ -1,0 +1,114 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+using Oshpazim.Api.Auth;
+using Oshpazim.Api.Cooks;
+using Oshpazim.Domain;
+using Oshpazim.Domain.Menus;
+using Oshpazim.Domain.Orders;
+using Oshpazim.Infrastructure.Images;
+using Oshpazim.Infrastructure.Persistence;
+using Oshpazim.Infrastructure.Persistence.Tenancy;
+
+namespace Oshpazim.Api.Customers;
+
+/// <summary>
+/// "Bugungi menyu" (SPEC "Mijoz Mini App'i" 1): a published menu (open, closed or delivered; drafts, scheduled and
+/// cancelled menus are not found), its dishes with portions left, the bonus progress of the customer's own office and
+/// the customer's own live order. Readable without a profile: onboarding starts only when the customer orders.
+/// </summary>
+public static class CustomerMenuEndpoints
+{
+    private static readonly MenuStatus[] Published = [MenuStatus.Open, MenuStatus.Closed, MenuStatus.Delivered];
+
+    public static IEndpointRouteBuilder MapCustomerMenuEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        var group = endpoints.MapGroup("/api/customer/menus").RequireCustomerTenant();
+        group.MapGet("today", TodayAsync);
+        group.MapGet("{id:long}", GetAsync);
+        return endpoints;
+    }
+
+    private static async Task<Results<Ok<CustomerMenuResponse>, ProblemHttpResult>> TodayAsync(
+        ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, TimeProvider time, CancellationToken cancellationToken)
+    {
+        var today = TashkentTime.Today(time.GetUtcNow());
+        var id = await db.DailyMenus.Where(menu => menu.Date == today && Published.Contains(menu.Status))
+            .Select(menu => (long?)menu.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (id is null || await LoadAsync(db, id.Value, user, urls, time, cancellationToken) is not { } menu)
+        {
+            return CookProblems.NotFound("no_menu_today", "No menu today.");
+        }
+
+        return TypedResults.Ok(menu);
+    }
+
+    private static async Task<Results<Ok<CustomerMenuResponse>, NotFound>> GetAsync(
+        long id, ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, TimeProvider time, CancellationToken cancellationToken) =>
+        await LoadAsync(db, id, user, urls, time, cancellationToken) is { } menu ? TypedResults.Ok(menu) : TypedResults.NotFound();
+
+    internal static async Task<CustomerMenuResponse?> LoadAsync(
+        OshpazimDbContext db, long id, ClaimsPrincipal user, ImageUrls urls, TimeProvider time, CancellationToken cancellationToken)
+    {
+        var menu = await db.DailyMenus.AsNoTracking()
+            .FirstOrDefaultAsync(row => row.Id == id && Published.Contains(row.Status), cancellationToken);
+        if (menu is null)
+        {
+            return null;
+        }
+
+        var items = await db.DailyMenuItems.AsNoTracking().Where(item => item.MenuId == id)
+            .Join(db.Dishes.AsNoTracking(), item => item.DishId, dish => dish.Id, (item, dish) => new { item, dish })
+            .OrderBy(row => row.dish.Category).ThenBy(row => row.item.Id)
+            .ToListAsync(cancellationToken);
+
+        var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
+        var myOrderId = profile is null
+            ? null
+            : await db.Orders.Where(order => order.MenuId == id && order.CookCustomerId == profile.Id && order.Status != OrderStatus.Cancelled)
+                .Select(order => (long?)order.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+
+        return new CustomerMenuResponse(
+            menu.Id,
+            menu.Date,
+            menu.DeadlineAt,
+            menu.DeliveryFrom,
+            menu.DeliveryTo,
+            menu.Status,
+            AcceptingOrders: menu.Status == MenuStatus.Open && time.GetUtcNow() < menu.DeadlineAt,
+            items.Select(row =>
+            {
+                int? remaining = row.item.PortionLimit is int limit ? Math.Max(0, limit - row.item.SoldCount) : null;
+                return new CustomerMenuItemResponse(
+                    row.item.Id, row.dish.Id, row.dish.Name, row.dish.Description, row.dish.Category, urls.For(row.dish.PhotoKey),
+                    row.item.Price, remaining, row.item.SoldOut || remaining == 0);
+            }).ToList(),
+            profile?.OfficeId is long officeId ? await ProgressAsync(db, id, officeId, cancellationToken) : null,
+            myOrderId);
+    }
+
+    /// <summary>
+    /// The customer's own office only (never another office's name or count). The count is every customer's live
+    /// orders at that office: an aggregate, so it alone bypasses the customer filter and returns no rows.
+    /// </summary>
+    private static async Task<CustomerOfficeProgress?> ProgressAsync(
+        OshpazimDbContext db, long menuId, long officeId, CancellationToken cancellationToken)
+    {
+        var office = await db.Offices.AsNoTracking().Where(row => row.Id == officeId && row.Active)
+            .Select(row => new { row.Name, row.FloorNote })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (office is null)
+        {
+            return null;
+        }
+
+        var orders = await db.Orders.IgnoreQueryFilters([CustomerFilter.Name])
+            .CountAsync(order => order.MenuId == menuId && order.OfficeId == officeId && order.Status != OrderStatus.Cancelled, cancellationToken);
+        var rules = await db.BonusRules.AsNoTracking()
+            .Where(rule => rule.Active && (rule.OfficeId == null || rule.OfficeId == officeId))
+            .ToListAsync(cancellationToken);
+        return new CustomerOfficeProgress(officeId, office.Name, office.FloorNote, orders, OfficeBonusProgress.For(rules, officeId, orders));
+    }
+}

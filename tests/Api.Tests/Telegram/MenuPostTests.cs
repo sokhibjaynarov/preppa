@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Oshpazim.Api.Cooks;
+using Oshpazim.Api.Telegram;
 using Oshpazim.Api.Telegram.MenuPosts;
 using Oshpazim.Api.Tests.Cooks;
 using Oshpazim.Domain;
@@ -44,7 +45,7 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
         Assert.Contains("Plov — 30 000 so'm (qoldi 5)", caption);
         Assert.Contains($"Buyurtma: {TashkentTime.TimeOfDay(menu.DeadlineAt):HH\\:mm} gacha", caption);
         Assert.Contains("Yetkazish: 12:30–13:30", caption);
-        Assert.Equal($"https://t.me/cook_{api.Cook.BotId}_bot?startapp=m_{menu.Id}", ButtonUrl(post));
+        Assert.Equal($"https://t.me/cook_{api.Cook.BotId}_bot?startapp=m_{menu.Id}_g_{GroupRef(group)}", ButtonUrl(post));
         Assert.Single(post.FileContents);
         Assert.Equal([0xFF, 0xD8], post.FileContents[0][..2]); // JPEG for Telegram, converted from the stored WebP
         var row = await PostRowAsync(menu.Id, group.Id);
@@ -64,7 +65,7 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
 
         Assert.Contains("Plov — 30 000 so'm", post.Field("text"));
         Assert.DoesNotContain("qoldi", post.Field("text"));
-        Assert.Equal($"https://t.me/cook_{api.Cook.BotId}_bot?start=m_{menu.Id}", ButtonUrl(post));
+        Assert.Equal($"https://t.me/cook_{api.Cook.BotId}_bot?start=m_{menu.Id}_g_{GroupRef(group)}", ButtonUrl(post));
         Assert.False((await PostRowAsync(menu.Id, group.Id)).HasPhoto);
     }
 
@@ -423,11 +424,48 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
         Assert.Single(Telegram.CallsTo(api.Cook.BotId, "editMessageText"), call => call.Field("chat_id") == Chat(group));
     }
 
+    /// <summary>
+    /// SPEC acceptance (step 6 part): after a customer's own order in the Mini App, the group post's bonus progress
+    /// updates within 30 seconds.
+    /// </summary>
+    [Fact]
+    public async Task OrderByCustomer_UpdatesTheBonusProgressWithin30Seconds()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var itPark = await api.PostAsync<OfficeResponse>("/api/cook/offices", new { name = "IT Park", deliveryFee = 5_000 });
+        await api.PostAsync<BonusRuleResponse>("/api/cook/bonus-rules", new { type = "free_delivery", threshold = 3 });
+        var group = await GroupAsync(api);
+        await api.PutAsync<CookGroupResponse>($"/api/cook/groups/{group.Id}", new { language = "uz", officeIds = new[] { itPark.Id } });
+        var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
+        var menu = await PublishAsync(api, [group.Id], (plov.Id, 30_000, null));
+        await PostCallAsync(api, group, "sendMessage");
+        var token = await CustomerTokenAsync(api, itPark.Id);
+        using var customer = fixture.CreateClient(token);
+
+        var watch = Stopwatch.StartNew();
+        using var order = await customer.PostAsJsonAsync($"/api/customer/menus/{menu.Id}/orders", new
+        {
+            clientRequestId = Guid.NewGuid(), items = new[] { new { menuItemId = menu.Items[0].Id, qty = 1 } }, paymentMethod = "cash",
+        }, Ct);
+        Assert.Equal(HttpStatusCode.Created, order.StatusCode);
+        var edit = await Telegram.WaitForAsync(
+            call => call.BotId == api.Cook.BotId && call.Method == "editMessageText" && call.Field("chat_id") == Chat(group)
+                && call.Field("text")!.Contains("IT Park: 1/3", StringComparison.Ordinal),
+            Wait);
+        watch.Stop();
+
+        Assert.InRange(watch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(30));
+        Assert.Contains("IT Park: 1/3 — yana 2 ta buyurtma bo'lsa, yetkazish tekin", edit.Field("text"));
+    }
+
     // ---- helpers ----
 
     private static DateOnly Tomorrow => TashkentTime.Today(DateTimeOffset.UtcNow).AddDays(1);
 
     private sealed record Group(long Id, long ChatId, string Title);
+
+    /// <summary>The signed group ref the post's button carries, so the Mini App offers only this group's offices.</summary>
+    private string GroupRef(Group group) => fixture.Services.GetRequiredService<GroupRefs>().Create(group.Id);
 
     private static string Chat(Group group) => group.ChatId.ToString(CultureInfo.InvariantCulture);
 
@@ -443,6 +481,20 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
         var title = $"Ofis guruhi {id}";
         await db.TgGroups.IgnoreQueryFilters().Where(group => group.Id == id).ExecuteUpdateAsync(set => set.SetProperty(group => group.Title, title), Ct);
         return new Group(id, row.ChatId, title);
+    }
+
+    /// <summary>A Telegram customer of the cook with a profile at <paramref name="officeId"/>, and their Mini App token.</summary>
+    private async Task<string> CustomerTokenAsync(CookApi api, long officeId)
+    {
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var telegramId = Seed.ApiSeed.NextTelegramId();
+        var user = new User { TelegramUserId = telegramId, FirstName = "Mijoz" };
+        db.Users.Add(user);
+        await db.SaveChangesAsync(Ct);
+        db.CookCustomers.Add(new CookCustomer { CookId = api.Cook.CookId, UserId = user.Id, OfficeId = officeId });
+        await db.SaveChangesAsync(Ct);
+        return Customers.CustomerApi.Token(fixture.Services, api.Cook, user.Id, telegramId);
     }
 
     private async Task SetMainMiniAppAsync(CookApi api, bool enabled)

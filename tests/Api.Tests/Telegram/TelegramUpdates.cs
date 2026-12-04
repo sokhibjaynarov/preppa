@@ -93,6 +93,14 @@ internal static class TelegramUpdates
         return new JsonObject { ["update_id"] = NextUpdateId(), ["message"] = message };
     }
 
+    /// <summary>The service message Telegram sends the bot when the user grants the Mini App's <c>requestWriteAccess</c>.</summary>
+    public static JsonObject WriteAccessAllowed(JsonObject from)
+    {
+        var message = PrivateMessage(from);
+        message["write_access_allowed"] = new JsonObject { ["from_request"] = true };
+        return new JsonObject { ["update_id"] = NextUpdateId(), ["message"] = message };
+    }
+
     /// <summary>A photo sent in the private chat; Telegram lists the sizes smallest first.</summary>
     public static JsonObject Photo(JsonObject from, string largestFileId = "photo-large")
     {
