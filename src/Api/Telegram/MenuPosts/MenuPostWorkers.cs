@@ -1,0 +1,220 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Oshpazim.Domain.Cooks;
+using Oshpazim.Domain.Menus;
+using Oshpazim.Infrastructure.Persistence;
+using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Oshpazim.Infrastructure.Telegram.Bots;
+using Telegram.Bot;
+
+namespace Oshpazim.Api.Telegram.MenuPosts;
+
+public sealed class MenuPostOptions
+{
+    public const string SectionName = "MenuPosts";
+
+    /// <summary>How often posted menu posts are checked for a changed text (SPEC: at most every 30 seconds).</summary>
+    public TimeSpan UpdateInterval { get; set; } = TimeSpan.FromSeconds(30);
+}
+
+/// <summary>A menu was published, or a post was sent for retry.</summary>
+public sealed class MenuPostSignal : WorkSignal;
+
+/// <summary>
+/// PublishScheduledMenus (SPEC "Background job'lar"): every <see cref="PollInterval"/>, and at once on
+/// <see cref="MenuPostSignal"/>, opens scheduled menus whose time has come and sends every due pending post. A
+/// BackgroundService rather than Hangfire (step 7): a just-published menu should not wait a minute for its posts.
+/// </summary>
+public sealed class MenuPostPublisher(
+    IServiceScopeFactory scopes, MenuPostSignal signal, TimeProvider time, ILogger<MenuPostPublisher> logger) : BackgroundService
+{
+    public static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                await RunOnceAsync(stoppingToken);
+            }
+            catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
+            {
+                logger.LogError("Menu post round failed: {ExceptionType}.", exception.GetType().Name);
+            }
+
+            try
+            {
+                await signal.WaitAsync(PollInterval, time, stoppingToken);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+        }
+    }
+
+    private async Task RunOnceAsync(CancellationToken cancellationToken)
+    {
+        List<long> dueMenus;
+        List<long> duePosts;
+        await using (var scope = scopes.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+            var now = time.GetUtcNow();
+            dueMenus = await db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
+                .Where(menu => menu.Status == MenuStatus.Scheduled && menu.PublishAt <= now)
+                .OrderBy(menu => menu.PublishAt).Select(menu => menu.Id).Take(100)
+                .ToListAsync(cancellationToken);
+        }
+
+        foreach (var menuId in dueMenus)
+        {
+            await InScopeAsync(sender => sender.OpenScheduledAsync(menuId, cancellationToken), "menu", menuId, cancellationToken);
+        }
+
+        await using (var scope = scopes.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+            var now = time.GetUtcNow();
+            duePosts = await db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name])
+                .Where(post => post.Status == MenuPostStatus.Pending && (post.NextAttemptAt == null || post.NextAttemptAt <= now))
+                .Join(db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name]).Where(menu => menu.Status == MenuStatus.Open),
+                    post => post.MenuId, menu => menu.Id, (post, _) => post.Id)
+                .OrderBy(id => id).Take(100)
+                .ToListAsync(cancellationToken);
+        }
+
+        foreach (var postId in duePosts)
+        {
+            await InScopeAsync(sender => sender.SendAsync(postId, cancellationToken), "post", postId, cancellationToken);
+        }
+    }
+
+    /// <summary>One scope per menu or post: one failure never leaks into, or stops, the next.</summary>
+    private async Task InScopeAsync(Func<MenuPostSender, Task> work, string what, long id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            await work(scope.ServiceProvider.GetRequiredService<MenuPostSender>());
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogError("Menu post work on {What} {Id} failed: {ExceptionType}.", what, id, exception.GetType().Name);
+        }
+    }
+}
+
+/// <summary>
+/// UpdateMenuPosts (SPEC "Background job'lar"): every <see cref="MenuPostOptions.UpdateInterval"/> (30 s), re-renders
+/// each posted post of an open menu and edits it only when the text changed (<c>menu_posts.last_text</c>):
+/// <c>editMessageCaption</c> for a photo post, <c>editMessageText</c> for a text post.
+/// </summary>
+public sealed class MenuPostUpdater(
+    IServiceScopeFactory scopes, IOptions<MenuPostOptions> options, TimeProvider time, ILogger<MenuPostUpdater> logger) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                await Task.Delay(options.Value.UpdateInterval, time, stoppingToken);
+                await RunOnceAsync(stoppingToken);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception exception)
+            {
+                logger.LogError("Menu post update round failed: {ExceptionType}.", exception.GetType().Name);
+            }
+        }
+    }
+
+    private async Task RunOnceAsync(CancellationToken cancellationToken)
+    {
+        List<long> posted;
+        await using (var scope = scopes.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+            var now = time.GetUtcNow();
+            posted = await db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name])
+                .Where(post => post.Status == MenuPostStatus.Posted && post.EditsStoppedAt == null)
+                .Join(db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name]).Where(menu => menu.Status == MenuStatus.Open && menu.DeadlineAt > now),
+                    post => post.MenuId, menu => menu.Id, (post, _) => post)
+                .Join(db.TgGroups.IgnoreQueryFilters([TenantFilter.Name])
+                        .Where(group => group.BotRemovedAt == null
+                            && (group.BotStatus == GroupBotStatus.Member || group.BotStatus == GroupBotStatus.Administrator)),
+                    post => post.GroupId, group => group.Id, (post, _) => post.Id)
+                .ToListAsync(cancellationToken);
+        }
+
+        foreach (var postId in posted)
+        {
+            try
+            {
+                await using var scope = scopes.CreateAsyncScope();
+                await UpdateAsync(scope.ServiceProvider, postId, cancellationToken);
+            }
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                logger.LogWarning("Menu post {PostId} update failed: {ExceptionType}.", postId, exception.GetType().Name);
+            }
+        }
+    }
+
+    private async Task UpdateAsync(IServiceProvider services, long postId, CancellationToken cancellationToken)
+    {
+        var db = services.GetRequiredService<OshpazimDbContext>();
+        var post = await db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking().SingleAsync(row => row.Id == postId, cancellationToken);
+        var rendered = await services.GetRequiredService<MenuPostRenderer>().RenderAsync(
+            post.MenuId, post.GroupId, cancellationToken, post.HasPhoto ? MenuPostRenderer.MaxCaption : MenuPostRenderer.MaxText);
+        if (rendered.Text == post.LastText || post.MessageId is not long messageId)
+        {
+            return;
+        }
+
+        var group = await db.TgGroups.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking().SingleAsync(row => row.Id == post.GroupId, cancellationToken);
+        var botId = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(bot => bot.Id == group.CookBotId).Select(bot => bot.BotId).SingleAsync(cancellationToken);
+        var gateway = services.GetRequiredService<BotGateway>();
+        var target = new BotTarget(botId, post.CookId);
+        try
+        {
+            if (post.HasPhoto)
+            {
+                await gateway.CallAsync(target, group.ChatId, "editMessageCaption", (client, token) =>
+                    client.EditMessageCaption(group.ChatId, (int)messageId, rendered.Text, replyMarkup: rendered.Markup, cancellationToken: token), cancellationToken);
+            }
+            else
+            {
+                await gateway.CallAsync(target, group.ChatId, "editMessageText", (client, token) =>
+                    client.EditMessageText(group.ChatId, (int)messageId, rendered.Text, replyMarkup: rendered.Markup, cancellationToken: token), cancellationToken);
+            }
+        }
+        catch (BotCallFailedException error) when (error.Description?.Contains("message is not modified", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            // Telegram already shows this text.
+        }
+        catch (BotCallFailedException error) when (error.ErrorCode is 400 or 403 or 404)
+        {
+            // Deleted message, no rights, gone chat: editing again every round only fills bot_errors.
+            await db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name])
+                .Where(row => row.Id == post.Id && row.CookId == post.CookId)
+                .ExecuteUpdateAsync(set => set
+                    .SetProperty(row => row.EditsStoppedAt, time.GetUtcNow())
+                    .SetProperty(row => row.Error, $"edit {error.ErrorCode}: {error.Description}"), cancellationToken);
+            logger.LogWarning("Menu post {PostId}: edits stopped after {ErrorCode}.", post.Id, error.ErrorCode);
+            return;
+        }
+
+        await db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(row => row.Id == post.Id && row.CookId == post.CookId)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(row => row.LastText, rendered.Text)
+                .SetProperty(row => row.LastEditedAt, time.GetUtcNow()), cancellationToken);
+    }
+}

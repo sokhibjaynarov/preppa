@@ -1,3 +1,4 @@
+using Oshpazim.Infrastructure.Images;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -32,6 +33,7 @@ public sealed class ApiFactory(
     private static readonly Type[] BotWorkerTypes =
     [
         typeof(BotProvisioningWorker), typeof(PlatformBotBootstrapper), typeof(ReceivedUpdateRetention), typeof(OutboxSender),
+        typeof(Oshpazim.Api.Telegram.MenuPosts.MenuPostPublisher), typeof(Oshpazim.Api.Telegram.MenuPosts.MenuPostUpdater),
     ];
 
     public const string WebhookBaseUrl = "https://api.oshpazim.test";
@@ -40,6 +42,12 @@ public sealed class ApiFactory(
 
     /// <summary>The fake Bot API every bot client of this host talks to.</summary>
     public FakeTelegramApi Telegram { get; } = new();
+
+    /// <summary>Public origin of stored images; objects live in <see cref="Images"/>, never in R2.</summary>
+    public const string ImageBaseUrl = "https://img.oshpazim.test";
+
+    /// <summary>The image store of this host (in memory).</summary>
+    public InMemoryImageStore Images { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -50,6 +58,11 @@ public sealed class ApiFactory(
         builder.UseSetting("Telegram:WebhookBaseUrl", WebhookBaseUrl);
         builder.UseSetting("Telegram:MiniAppUrl", MiniAppUrl);
         builder.UseSetting("Auth:JwtSigningKey", TestSettings.JwtSigningKey);
+        builder.UseSetting("R2:AccountId", "test-account");
+        builder.UseSetting("R2:AccessKeyId", "test-key");
+        builder.UseSetting("R2:SecretAccessKey", "test-secret");
+        builder.UseSetting("R2:Bucket", "oshpazim-test");
+        builder.UseSetting("R2:PublicBaseUrl", ImageBaseUrl);
 
         foreach (var (key, value) in overrides ?? new Dictionary<string, string?>())
         {
@@ -64,6 +77,8 @@ public sealed class ApiFactory(
         {
             services.RemoveAll<TelegramHttp>();
             services.AddSingleton(new TelegramHttp(Telegram));
+            services.RemoveAll<IImageStore>();
+            services.AddSingleton<IImageStore>(Images);
 
             if (!botWorkers)
             {

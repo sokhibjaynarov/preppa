@@ -55,7 +55,8 @@ public sealed class ManagedBotTests(ApiPostgresFixture fixture)
         Assert.Contains(calls, call => call.Method == "setMyDescription" && call.Field("language_code") == "ru"
             && call.Field("description")!.StartsWith("Malika — домашняя еда", StringComparison.Ordinal));
         Assert.Equal(2, calls.Count(call => call.Method == "setMyShortDescription"));
-        Assert.Equal(Api.FileContent, Assert.Single(Single(calls, "setMyProfilePhoto").FileContents));
+        var botPhoto = Assert.Single(Single(calls, "setMyProfilePhoto").FileContents);
+        Assert.Equal([0xFF, 0xD8], botPhoto[..2]); // JPEG made from the cook's photo in R2
         Assert.Equal(2, calls.Count(call => call.Method == "setMyCommands"));
         Assert.Equal(
             ["start", "menu", "orders", "help"],

@@ -1,0 +1,109 @@
+import { Suspense, lazy, useMemo, useState } from 'react'
+import type { ApiClient } from '../api/client.ts'
+import { t } from '../i18n/index.ts'
+import type { MessageKey } from '../i18n/index.ts'
+import { useBackButton } from '../telegram/sdk.ts'
+import { Loading } from '../ui/ui.tsx'
+import { ApiContext, NavigationContext, tabOf, tabs } from './routes.ts'
+import type { CookRoute, Navigation, Tab } from './routes.ts'
+
+// Screens load on demand: the first paint needs only the shell and the Today screen.
+const TodayScreen = lazy(() => import('./screens/TodayScreen.tsx').then((module) => ({ default: module.TodayScreen })))
+const MenusScreen = lazy(() => import('./screens/MenusScreen.tsx').then((module) => ({ default: module.MenusScreen })))
+const MenuScreen = lazy(() => import('./screens/MenuScreen.tsx').then((module) => ({ default: module.MenuScreen })))
+const MenuFormScreen = lazy(() => import('./screens/MenuFormScreen.tsx').then((module) => ({ default: module.MenuFormScreen })))
+const OrdersScreen = lazy(() => import('./screens/OrdersScreen.tsx').then((module) => ({ default: module.OrdersScreen })))
+const OrderFormScreen = lazy(() => import('./screens/OrderFormScreen.tsx').then((module) => ({ default: module.OrderFormScreen })))
+const DishesScreen = lazy(() => import('./screens/DishesScreen.tsx').then((module) => ({ default: module.DishesScreen })))
+const DishScreen = lazy(() => import('./screens/DishScreen.tsx').then((module) => ({ default: module.DishScreen })))
+const MoreScreen = lazy(() => import('./screens/MoreScreen.tsx').then((module) => ({ default: module.MoreScreen })))
+const OfficesScreen = lazy(() => import('./screens/OfficesScreen.tsx').then((module) => ({ default: module.OfficesScreen })))
+const OfficeScreen = lazy(() => import('./screens/OfficeScreen.tsx').then((module) => ({ default: module.OfficeScreen })))
+const BonusRulesScreen = lazy(() => import('./screens/BonusRulesScreen.tsx').then((module) => ({ default: module.BonusRulesScreen })))
+const GroupsScreen = lazy(() => import('./screens/GroupsScreen.tsx').then((module) => ({ default: module.GroupsScreen })))
+const GroupScreen = lazy(() => import('./screens/GroupScreen.tsx').then((module) => ({ default: module.GroupScreen })))
+const SettingsScreen = lazy(() => import('./screens/SettingsScreen.tsx').then((module) => ({ default: module.SettingsScreen })))
+
+const tabLabels: Record<Tab, MessageKey> = {
+  today: 'tabToday',
+  menus: 'tabMenus',
+  orders: 'tabOrders',
+  dishes: 'tabDishes',
+  more: 'tabMore',
+}
+
+function screenFor(route: CookRoute) {
+  switch (route.name) {
+    case 'today':
+      return <TodayScreen />
+    case 'menus':
+      return <MenusScreen />
+    case 'menu':
+      return <MenuScreen id={route.id} groupIds={route.groupIds} />
+    case 'menu-new':
+      return <MenuFormScreen />
+    case 'menu-edit':
+      return <MenuFormScreen id={route.id} />
+    case 'orders':
+      return <OrdersScreen menuId={route.menuId} />
+    case 'order-new':
+      return <OrderFormScreen menuId={route.menuId} />
+    case 'order-edit':
+      return <OrderFormScreen menuId={route.menuId} orderId={route.orderId} notice={route.notice} />
+    case 'dishes':
+      return <DishesScreen />
+    case 'dish':
+      return <DishScreen id={route.id} />
+    case 'more':
+      return <MoreScreen />
+    case 'offices':
+      return <OfficesScreen />
+    case 'office':
+      return <OfficeScreen id={route.id} />
+    case 'bonus-rules':
+      return <BonusRulesScreen />
+    case 'groups':
+      return <GroupsScreen />
+    case 'group':
+      return <GroupScreen id={route.id} />
+    case 'settings':
+      return <SettingsScreen />
+  }
+}
+
+/** The cook's panel (SPEC "Oshpaz paneli"): a tab bar and a stack of screens per tab. */
+export function CookApp({ api, initialRoute = { name: 'today' } }: { api: ApiClient; initialRoute?: CookRoute }) {
+  const [stack, setStack] = useState<CookRoute[]>([initialRoute])
+  const route = stack[stack.length - 1]!
+
+  const navigation = useMemo<Navigation>(
+    () => ({
+      route,
+      push: (next) => setStack((current) => [...current, next]),
+      replace: (next) => setStack((current) => [...current.slice(0, -1), next]),
+      back: () => setStack((current) => (current.length > 1 ? current.slice(0, -1) : current)),
+      tab: (tab) => setStack([{ name: tab }]),
+    }),
+    [route],
+  )
+
+  useBackButton(stack.length > 1 ? navigation.back : null)
+  const current = tabOf(route)
+
+  return (
+    <ApiContext value={api}>
+      <NavigationContext value={navigation}>
+        <main className="cook">
+          <Suspense fallback={<Loading />}>{screenFor(route)}</Suspense>
+        </main>
+        <nav className="tabbar" aria-label={t('navLabel')}>
+          {tabs.map((tab) => (
+            <button key={tab} type="button" aria-current={tab === current ? 'page' : undefined} onClick={() => navigation.tab(tab)}>
+              {t(tabLabels[tab])}
+            </button>
+          ))}
+        </nav>
+      </NavigationContext>
+    </ApiContext>
+  )
+}

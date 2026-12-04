@@ -299,6 +299,14 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnType("time without time zone")
                         .HasColumnName("default_deadline");
 
+                    b.Property<TimeOnly?>("DefaultDeliveryFrom")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("default_delivery_from");
+
+                    b.Property<TimeOnly?>("DefaultDeliveryTo")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("default_delivery_to");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasColumnType("text")
@@ -619,6 +627,50 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.ToTable("group_link_tokens", (string)null);
                 });
 
+            modelBuilder.Entity("Oshpazim.Domain.Cooks.GroupOffice", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("CookId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("cook_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<long>("GroupId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("group_id");
+
+                    b.Property<long>("OfficeId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("office_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_group_offices");
+
+                    b.HasIndex("GroupId", "CookId")
+                        .HasDatabaseName("ix_group_offices_group_id_cook_id");
+
+                    b.HasIndex("GroupId", "OfficeId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_group_offices_group_id_office_id");
+
+                    b.HasIndex("OfficeId", "CookId")
+                        .HasDatabaseName("ix_group_offices_office_id_cook_id");
+
+                    b.ToTable("group_offices", (string)null);
+                });
+
             modelBuilder.Entity("Oshpazim.Domain.Cooks.Office", b =>
                 {
                     b.Property<long>("Id")
@@ -728,6 +780,11 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("language");
+
                     b.Property<DateTimeOffset>("LinkedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("linked_at");
@@ -760,6 +817,8 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.ToTable("tg_groups", null, t =>
                         {
                             t.HasCheckConstraint("ck_tg_groups_bot_status", "bot_status IN ('member', 'administrator', 'restricted', 'left', 'kicked')");
+
+                            t.HasCheckConstraint("ck_tg_groups_language", "language IN ('uz', 'ru')");
                         });
                 });
 
@@ -1114,8 +1173,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.HasAlternateKey("Id", "CookId")
                         .HasName("ak_daily_menus_id_cook_id");
 
-                    b.HasIndex("CookId")
-                        .HasDatabaseName("ix_daily_menus_cook_id");
+                    b.HasIndex("CookId", "Date")
+                        .IsUnique()
+                        .HasDatabaseName("ix_daily_menus_cook_id_date")
+                        .HasFilter("status <> 'cancelled'");
 
                     b.HasIndex("Status", "DeadlineAt")
                         .HasDatabaseName("ix_daily_menus_status_deadline_at");
@@ -1272,6 +1333,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
                     b.Property<long>("CookId")
                         .IsConcurrencyToken()
                         .HasColumnType("bigint")
@@ -1283,6 +1348,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<DateTimeOffset?>("EditsStoppedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("edits_stopped_at");
+
                     b.Property<string>("Error")
                         .HasColumnType("text")
                         .HasColumnName("error");
@@ -1291,9 +1360,17 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("group_id");
 
+                    b.Property<bool>("HasPhoto")
+                        .HasColumnType("boolean")
+                        .HasColumnName("has_photo");
+
                     b.Property<DateTimeOffset?>("LastEditedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_edited_at");
+
+                    b.Property<string>("LastText")
+                        .HasColumnType("text")
+                        .HasColumnName("last_text");
 
                     b.Property<long>("MenuId")
                         .HasColumnType("bigint")
@@ -1302,6 +1379,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.Property<long?>("MessageId")
                         .HasColumnType("bigint")
                         .HasColumnName("message_id");
+
+                    b.Property<DateTimeOffset?>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
 
                     b.Property<DateTimeOffset?>("PostedAt")
                         .HasColumnType("timestamp with time zone")
@@ -2348,6 +2429,25 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_group_link_tokens_cooks_cook_id");
+                });
+
+            modelBuilder.Entity("Oshpazim.Domain.Cooks.GroupOffice", b =>
+                {
+                    b.HasOne("Oshpazim.Domain.Cooks.TgGroup", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId", "CookId")
+                        .HasPrincipalKey("Id", "CookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_group_offices_tg_groups_group_id_cook_id");
+
+                    b.HasOne("Oshpazim.Domain.Cooks.Office", null)
+                        .WithMany()
+                        .HasForeignKey("OfficeId", "CookId")
+                        .HasPrincipalKey("Id", "CookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_group_offices_offices_office_id_cook_id");
                 });
 
             modelBuilder.Entity("Oshpazim.Domain.Cooks.Office", b =>

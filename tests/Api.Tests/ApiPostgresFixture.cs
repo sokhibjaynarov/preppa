@@ -30,6 +30,9 @@ public sealed class ApiPostgresFixture : IAsyncLifetime
 
     public IServiceProvider Services => Factory.Services;
 
+    /// <summary>The shared host's menu post update interval: short, so tests need not wait the production 30 s.</summary>
+    public TimeSpan UpdateInterval { get; } = TimeSpan.FromSeconds(1);
+
     /// <summary>A client for the shared host, sending <paramref name="token"/> as a bearer token when given.</summary>
     public HttpClient CreateClient(string? token = null)
     {
@@ -48,7 +51,11 @@ public sealed class ApiPostgresFixture : IAsyncLifetime
 
         _factory = new ApiFactory(
             ConnectionString,
-            new Dictionary<string, string?> { ["Database:ApplyMigrationsOnStartup"] = "true" },
+            new Dictionary<string, string?>
+            {
+                ["Database:ApplyMigrationsOnStartup"] = "true",
+                ["MenuPosts:UpdateInterval"] = UpdateInterval.ToString("c", System.Globalization.CultureInfo.InvariantCulture),
+            },
             builder => builder.ConfigureLogging(logging =>
             {
                 logging.SetMinimumLevel(LogLevel.Trace);

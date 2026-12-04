@@ -1,0 +1,490 @@
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using Oshpazim.Domain.Menus;
+using Oshpazim.Domain.Orders;
+using Oshpazim.Infrastructure.Persistence;
+
+namespace Oshpazim.Infrastructure.Orders;
+
+public sealed record OrderLine(long MenuItemId, int Qty);
+
+public sealed record PlaceOrderRequest(
+    Guid ClientRequestId,
+    long MenuId,
+    long CookCustomerId,
+    long OfficeId,
+    IReadOnlyList<OrderLine> Lines,
+    OrderPaymentMethod PaymentMethod,
+    string? Comment,
+    long CreatedBy);
+
+public sealed record ChangeOrderRequest(
+    long OfficeId,
+    IReadOnlyList<OrderLine> Lines,
+    OrderPaymentMethod PaymentMethod,
+    string? Comment);
+
+public enum OrderError
+{
+    /// <summary>No client_request_id, no lines, a duplicate line, a quantity outside 1–99, or a comment that is too long.</summary>
+    InvalidRequest,
+    MenuNotFound,
+    MenuNotOpen,
+    DeadlinePassed,
+    CustomerNotFound,
+    OfficeNotFound,
+    ItemNotOnMenu,
+
+    /// <summary>A line's portions ran out, or the cook marked the dish "tugadi".</summary>
+    SoldOut,
+    CreditNotAllowed,
+
+    /// <summary>Over the customer's credit limit and the cook blocks such orders.</summary>
+    CreditLimitExceeded,
+
+    /// <summary>The customer already has a live order for this menu (<see cref="OrderResult.ExistingOrderId"/>).</summary>
+    AlreadyOrdered,
+
+    /// <summary>The client_request_id belongs to an order this tenant cannot see.</summary>
+    RequestIdInUse,
+    OrderNotFound,
+
+    /// <summary>The order is cancelled or already past "accepted".</summary>
+    OrderNotEditable,
+}
+
+public sealed record OrderResult
+{
+    public Order? Order { get; init; }
+
+    /// <summary>False when an earlier request with the same client_request_id already created the order.</summary>
+    public bool Created { get; init; }
+
+    /// <summary>Accepted although over the credit limit (the cook only warns).</summary>
+    public bool CreditLimitExceeded { get; init; }
+
+    public OrderError? Error { get; init; }
+
+    public long? ExistingOrderId { get; init; }
+
+    public IReadOnlyList<long> SoldOutMenuItemIds { get; init; } = [];
+
+    internal static OrderResult Fail(OrderError error) => new() { Error = error };
+}
+
+/// <summary>
+/// The one place orders are placed, changed and cancelled, for the cook panel and (step 6) the customer's Mini App.
+/// Rules (SPEC "Kunlik buyurtma jarayoni", "Texnik talablar"):
+/// the server checks the deadline; portions are taken with one atomic UPDATE per line; the order, its lines and
+/// <c>sold_count</c> change in one transaction; a repeated <c>client_request_id</c> returns the same order;
+/// a customer has at most one live order per menu.
+/// Locks are always taken menu first (FOR SHARE), then order (FOR UPDATE), then menu items in id order,
+/// so closing a menu (FOR UPDATE on the menu) waits for in-flight orders and nothing deadlocks.
+/// </summary>
+public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
+{
+    public const int MaxQtyPerLine = 99;
+
+    public const int MaxLines = 30;
+
+    public const int MaxCommentLength = 500;
+
+    private const string UniqueViolation = "23505";
+    private const string ClientRequestIdIndex = "ix_orders_client_request_id";
+    private const string LiveOrderIndex = "ix_orders_menu_id_cook_customer_id";
+
+    private long CookId => db.CurrentCookId
+        ?? throw new InvalidOperationException("Orders need a tenant scope (cook or customer session).");
+
+    public async Task<OrderResult> PlaceAsync(PlaceOrderRequest request, CancellationToken cancellationToken)
+    {
+        // An empty id would match whichever order was placed without one: another customer's.
+        if (request.ClientRequestId == Guid.Empty || !IsValid(request.Lines, request.Comment))
+        {
+            return OrderResult.Fail(OrderError.InvalidRequest);
+        }
+
+        var cookId = CookId;
+        if (await FindByRequestIdAsync(request.ClientRequestId, cancellationToken) is { } repeated)
+        {
+            return new OrderResult { Order = repeated };
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            var menu = await LockMenuAsync(request.MenuId, cookId, cancellationToken);
+            if (CheckMenu(menu) is { } menuError)
+            {
+                return OrderResult.Fail(menuError);
+            }
+
+            var customer = await db.CookCustomers.AsNoTracking()
+                .FirstOrDefaultAsync(row => row.Id == request.CookCustomerId, cancellationToken);
+            if (customer is null)
+            {
+                return OrderResult.Fail(OrderError.CustomerNotFound);
+            }
+
+            var office = await FindActiveOfficeAsync(request.OfficeId, cancellationToken);
+            if (office is null)
+            {
+                return OrderResult.Fail(OrderError.OfficeNotFound);
+            }
+
+            if (await LiveOrderIdAsync(menu!.Id, customer.Id, cancellationToken) is long existingId)
+            {
+                return await RepeatOrConflictAsync(request, existingId, cancellationToken);
+            }
+
+            var prices = await MenuPricesAsync(menu.Id, request.Lines, cancellationToken);
+            if (prices is null)
+            {
+                return OrderResult.Fail(OrderError.ItemNotOnMenu);
+            }
+
+            var order = new Order
+            {
+                CookId = cookId,
+                MenuId = menu.Id,
+                CookCustomerId = customer.Id,
+                OfficeId = office.Id,
+                PaymentMethod = request.PaymentMethod,
+                Comment = NormalizeComment(request.Comment),
+                CreatedBy = request.CreatedBy,
+                ClientRequestId = request.ClientRequestId,
+            };
+            SetAmounts(order, request.Lines, prices, office.DeliveryFee);
+
+            var credit = await CheckCreditAsync(customer.Id, customer.CreditLimit, order, cancellationToken);
+            if (credit.Error is not null)
+            {
+                return credit;
+            }
+
+            var soldOut = await TakePortionsAsync(
+                menu.Id, request.Lines.Select(line => (line.MenuItemId, line.Qty)), cookId, cancellationToken);
+            if (soldOut.Count > 0)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return new OrderResult { Error = OrderError.SoldOut, SoldOutMenuItemIds = soldOut };
+            }
+
+            db.Orders.Add(order);
+            await db.SaveChangesAsync(cancellationToken);
+            db.OrderItems.AddRange(NewItems(order, request.Lines, prices));
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            return new OrderResult { Order = order, Created = true, CreditLimitExceeded = credit.CreditLimitExceeded };
+        }
+        catch (DbUpdateException error) when (error.InnerException is PostgresException
+        {
+            SqlState: UniqueViolation,
+            ConstraintName: ClientRequestIdIndex or LiveOrderIndex,
+        } postgres)
+        {
+            // A parallel request won the race; everything this one did is rolled back.
+            await transaction.RollbackAsync(CancellationToken.None);
+            db.ChangeTracker.Clear();
+            return postgres.ConstraintName == LiveOrderIndex
+                ? await RepeatOrConflictAsync(
+                    request,
+                    await LiveOrderIdAsync(request.MenuId, request.CookCustomerId, cancellationToken),
+                    cancellationToken)
+                : await FindByRequestIdAsync(request.ClientRequestId, cancellationToken) is { } winner
+                    ? new OrderResult { Order = winner }
+                    : OrderResult.Fail(OrderError.RequestIdInUse);
+        }
+    }
+
+    /// <summary>
+    /// The customer already has a live order: if a parallel request with this client_request_id created it,
+    /// this is a repeat (the same order); otherwise it is a conflict naming the existing order.
+    /// </summary>
+    private async Task<OrderResult> RepeatOrConflictAsync(
+        PlaceOrderRequest request, long? existingOrderId, CancellationToken cancellationToken)
+    {
+        if (await FindByRequestIdAsync(request.ClientRequestId, cancellationToken) is { } repeated)
+        {
+            return new OrderResult { Order = repeated };
+        }
+
+        return new OrderResult { Error = OrderError.AlreadyOrdered, ExistingOrderId = existingOrderId };
+    }
+
+    /// <summary>
+    /// Replaces the order's lines, office, payment method and comment until the deadline. Portions move by the
+    /// difference: decreases are released, increases are taken with the limit check; if any increase does not fit,
+    /// the whole change is rejected and nothing changes.
+    /// </summary>
+    public async Task<OrderResult> ChangeAsync(long orderId, ChangeOrderRequest request, CancellationToken cancellationToken)
+    {
+        if (!IsValid(request.Lines, request.Comment))
+        {
+            return OrderResult.Fail(OrderError.InvalidRequest);
+        }
+
+        var cookId = CookId;
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var (order, menu, error) = await LockOrderAsync(orderId, cookId, cancellationToken);
+        if (error is not null)
+        {
+            return OrderResult.Fail(error.Value);
+        }
+
+        var office = await FindActiveOfficeAsync(request.OfficeId, cancellationToken);
+        if (office is null)
+        {
+            return OrderResult.Fail(OrderError.OfficeNotFound);
+        }
+
+        var prices = await MenuPricesAsync(menu!.Id, request.Lines, cancellationToken);
+        if (prices is null)
+        {
+            return OrderResult.Fail(OrderError.ItemNotOnMenu);
+        }
+
+        order!.OfficeId = office.Id;
+        order.PaymentMethod = request.PaymentMethod;
+        order.Comment = NormalizeComment(request.Comment);
+        SetAmounts(order, request.Lines, prices, office.DeliveryFee);
+
+        var customer = await db.CookCustomers.AsNoTracking()
+            .SingleAsync(row => row.Id == order.CookCustomerId, cancellationToken);
+        var credit = await CheckCreditAsync(customer.Id, customer.CreditLimit, order, cancellationToken);
+        if (credit.Error is not null)
+        {
+            db.ChangeTracker.Clear(); // the rejected values must not reach a later SaveChanges on this context
+            return credit;
+        }
+
+        var oldItems = await db.OrderItems.Where(item => item.OrderId == order.Id).ToListAsync(cancellationToken);
+        var deltas = oldItems.Select(item => (item.MenuItemId, Qty: -item.Qty))
+            .Concat(request.Lines.Select(line => (line.MenuItemId, line.Qty)))
+            .GroupBy(delta => delta.MenuItemId)
+            .Select(group => (MenuItemId: group.Key, Qty: group.Sum(delta => delta.Qty)))
+            .Where(delta => delta.Qty != 0);
+
+        var soldOut = await TakePortionsAsync(menu.Id, deltas, cookId, cancellationToken);
+        if (soldOut.Count > 0)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            db.ChangeTracker.Clear();
+            return new OrderResult { Error = OrderError.SoldOut, SoldOutMenuItemIds = soldOut };
+        }
+
+        db.OrderItems.RemoveRange(oldItems);
+        db.OrderItems.AddRange(NewItems(order, request.Lines, prices));
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return new OrderResult { Order = order, CreditLimitExceeded = credit.CreditLimitExceeded };
+    }
+
+    /// <summary>Cancels until the deadline and releases every portion; cancelling a cancelled order changes nothing.</summary>
+    public async Task<OrderResult> CancelAsync(long orderId, CancellationToken cancellationToken)
+    {
+        var cookId = CookId;
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var (order, menu, error) = await LockOrderAsync(orderId, cookId, cancellationToken, allowCancelled: true);
+        if (error is not null)
+        {
+            return OrderResult.Fail(error.Value);
+        }
+
+        if (order!.Status == OrderStatus.Cancelled)
+        {
+            return new OrderResult { Order = order };
+        }
+
+        var items = await db.OrderItems.AsNoTracking().Where(item => item.OrderId == order.Id).ToListAsync(cancellationToken);
+        await TakePortionsAsync(menu!.Id, items.Select(item => (item.MenuItemId, -item.Qty)), cookId, cancellationToken);
+        order.Status = OrderStatus.Cancelled;
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return new OrderResult { Order = order };
+    }
+
+    private static bool IsValid(IReadOnlyList<OrderLine> lines, string? comment) =>
+        lines.Count is > 0 and <= MaxLines
+        && lines.All(line => line.Qty is > 0 and <= MaxQtyPerLine)
+        && lines.Select(line => line.MenuItemId).Distinct().Count() == lines.Count
+        && (comment is null || comment.Length <= MaxCommentLength);
+
+    private static string? NormalizeComment(string? comment) =>
+        string.IsNullOrWhiteSpace(comment) ? null : comment.Trim();
+
+    private OrderError? CheckMenu(DailyMenu? menu)
+    {
+        if (menu is null)
+        {
+            return OrderError.MenuNotFound;
+        }
+
+        if (menu.Status != MenuStatus.Open)
+        {
+            return OrderError.MenuNotOpen;
+        }
+
+        return clock.GetUtcNow() >= menu.DeadlineAt ? OrderError.DeadlinePassed : null;
+    }
+
+    private Task<Order?> FindByRequestIdAsync(Guid clientRequestId, CancellationToken cancellationToken) =>
+        db.Orders.AsNoTracking().FirstOrDefaultAsync(order => order.ClientRequestId == clientRequestId, cancellationToken);
+
+    private Task<long?> LiveOrderIdAsync(long menuId, long cookCustomerId, CancellationToken cancellationToken) =>
+        db.Orders.AsNoTracking()
+            .Where(order => order.MenuId == menuId && order.CookCustomerId == cookCustomerId
+                && order.Status != OrderStatus.Cancelled)
+            .Select(order => (long?)order.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    private Task<Domain.Cooks.Office?> FindActiveOfficeAsync(long officeId, CancellationToken cancellationToken) =>
+        db.Offices.AsNoTracking().FirstOrDefaultAsync(office => office.Id == officeId && office.Active, cancellationToken);
+
+    /// <summary>FOR SHARE: closing or editing the menu waits until this transaction ends. Raw SQL adds cook_id itself.</summary>
+    private async Task<DailyMenu?> LockMenuAsync(long menuId, long cookId, CancellationToken cancellationToken)
+    {
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM daily_menus WHERE id = {menuId} AND cook_id = {cookId} FOR SHARE", cancellationToken);
+        return await db.DailyMenus.AsNoTracking().FirstOrDefaultAsync(menu => menu.Id == menuId, cancellationToken);
+    }
+
+    /// <summary>Locks the menu (FOR SHARE), then the order (FOR UPDATE), and checks both are still editable.</summary>
+    private async Task<(Order? Order, DailyMenu? Menu, OrderError? Error)> LockOrderAsync(
+        long orderId, long cookId, CancellationToken cancellationToken, bool allowCancelled = false)
+    {
+        var menuId = await db.Orders.Where(order => order.Id == orderId)
+            .Select(order => (long?)order.MenuId)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (menuId is null)
+        {
+            return (null, null, OrderError.OrderNotFound);
+        }
+
+        var menu = await LockMenuAsync(menuId.Value, cookId, cancellationToken);
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM orders WHERE id = {orderId} AND cook_id = {cookId} FOR UPDATE", cancellationToken);
+        var order = await db.Orders.FirstAsync(row => row.Id == orderId, cancellationToken);
+
+        if (order.Status == OrderStatus.Cancelled && allowCancelled)
+        {
+            return (order, menu, null);
+        }
+
+        if (order.Status != OrderStatus.Accepted)
+        {
+            return (null, null, OrderError.OrderNotEditable);
+        }
+
+        return CheckMenu(menu) is { } menuError ? (null, null, menuError) : (order, menu, null);
+    }
+
+    /// <summary>Today's price of every line's menu item, or null if any line is not on this menu.</summary>
+    private async Task<Dictionary<long, long>?> MenuPricesAsync(
+        long menuId, IReadOnlyList<OrderLine> lines, CancellationToken cancellationToken)
+    {
+        var ids = lines.Select(line => line.MenuItemId).ToList();
+        var prices = await db.DailyMenuItems.AsNoTracking()
+            .Where(item => item.MenuId == menuId && ids.Contains(item.Id))
+            .ToDictionaryAsync(item => item.Id, item => item.Price, cancellationToken);
+        return prices.Count == ids.Count ? prices : null;
+    }
+
+    private static void SetAmounts(Order order, IReadOnlyList<OrderLine> lines, Dictionary<long, long> prices, long deliveryFee)
+    {
+        order.Subtotal = lines.Sum(line => line.Qty * prices[line.MenuItemId]);
+        order.DeliveryFee = deliveryFee;
+        order.Discount = 0; // office bonuses are applied once, when the deadline closes the menu (step 7)
+        order.Total = order.Subtotal + order.DeliveryFee - order.Discount;
+    }
+
+    private static IEnumerable<OrderItem> NewItems(Order order, IReadOnlyList<OrderLine> lines, Dictionary<long, long> prices) =>
+        lines.Select(line => new OrderItem
+        {
+            CookId = order.CookId,
+            OrderId = order.Id,
+            MenuItemId = line.MenuItemId,
+            Qty = line.Qty,
+            UnitPrice = prices[line.MenuItemId],
+            LineTotal = line.Qty * prices[line.MenuItemId],
+        });
+
+    /// <summary>
+    /// Credit ("nasiya") only: the cook must allow it, and debt (negative ledger balance) plus this order may not pass
+    /// the customer's limit; over the limit the cook either blocks (<c>credit_block</c>) or only warns.
+    /// </summary>
+    private async Task<OrderResult> CheckCreditAsync(
+        long cookCustomerId, long? creditLimit, Order order, CancellationToken cancellationToken)
+    {
+        if (order.PaymentMethod != OrderPaymentMethod.Credit)
+        {
+            return new OrderResult();
+        }
+
+        var cook = await db.Cooks.AsNoTracking()
+            .Select(row => new { row.CreditAllowed, row.CreditBlock })
+            .SingleAsync(cancellationToken);
+        if (!cook.CreditAllowed)
+        {
+            return OrderResult.Fail(OrderError.CreditNotAllowed);
+        }
+
+        if (creditLimit is not long limit)
+        {
+            return new OrderResult();
+        }
+
+        var balance = await db.LedgerEntries.Where(entry => entry.CookCustomerId == cookCustomerId)
+            .SumAsync(entry => entry.Amount, cancellationToken);
+        var exceeded = Math.Max(0, -balance) + order.Total > limit;
+        return exceeded && cook.CreditBlock
+            ? OrderResult.Fail(OrderError.CreditLimitExceeded)
+            : new OrderResult { CreditLimitExceeded = exceeded };
+    }
+
+    /// <summary>
+    /// Moves <c>sold_count</c> by each delta, in menu item order: a positive delta is taken only if the item is not
+    /// marked sold out and stays within its limit (one atomic UPDATE); a negative one is released. Returns the items
+    /// whose portions did not fit; the caller then rolls the transaction back. Raw SQL adds cook_id itself.
+    /// </summary>
+    private async Task<List<long>> TakePortionsAsync(
+        long menuId, IEnumerable<(long MenuItemId, int Qty)> deltas, long cookId, CancellationToken cancellationToken)
+    {
+        var soldOut = new List<long>();
+        foreach (var (menuItemId, qty) in deltas.OrderBy(delta => delta.MenuItemId))
+        {
+            if (qty > 0)
+            {
+                var taken = await db.Database.ExecuteSqlAsync(
+                    $"""
+                    UPDATE daily_menu_items SET sold_count = sold_count + {qty}
+                    WHERE id = {menuItemId} AND cook_id = {cookId} AND menu_id = {menuId} AND NOT sold_out
+                      AND (portion_limit IS NULL OR sold_count + {qty} <= portion_limit)
+                    """,
+                    cancellationToken);
+                if (taken == 0)
+                {
+                    soldOut.Add(menuItemId);
+                }
+            }
+            else if (qty < 0)
+            {
+                var released = await db.Database.ExecuteSqlAsync(
+                    $"""
+                    UPDATE daily_menu_items SET sold_count = sold_count - {-qty}
+                    WHERE id = {menuItemId} AND cook_id = {cookId} AND menu_id = {menuId} AND sold_count >= {-qty}
+                    """,
+                    cancellationToken);
+                if (released == 0)
+                {
+                    throw new InvalidOperationException($"Menu item {menuItemId} has fewer sold portions than its orders hold.");
+                }
+            }
+        }
+
+        return soldOut;
+    }
+}

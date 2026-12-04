@@ -73,18 +73,18 @@ public sealed class CookDailyStatsViewTests(PostgresFixture fixture)
 
         await using (var db = fixture.CreateContext(cookId: null))
         {
-            // One customer orders from both of the day's menus (lunch and a second menu).
+            // A cook has one menu per day. One customer cancels and orders again; another customer orders once.
             var lunch = await AddMenuAsync(db, graph, day, MenuStatus.Open);
-            var second = await AddMenuAsync(db, graph, day, MenuStatus.Open);
+            await AddOrderAsync(db, graph, lunch, total: 30_000, afternoon, OrderStatus.Cancelled, customerId: graph.CookCustomerId);
             await AddOrderAsync(db, graph, lunch, total: 30_000, afternoon, customerId: graph.CookCustomerId);
-            await AddOrderAsync(db, graph, second, total: 30_000, afternoon, customerId: graph.CookCustomerId);
+            await AddOrderAsync(db, graph, lunch, total: 30_000, afternoon);
         }
 
         var stats = await StatsAsync(graph);
 
         var row = Assert.Single(stats, s => s.Date == day);
         Assert.Equal(2, row.Orders);
-        Assert.Equal(1, row.UniqueCustomers);
+        Assert.Equal(2, row.UniqueCustomers);
     }
 
     [Fact]

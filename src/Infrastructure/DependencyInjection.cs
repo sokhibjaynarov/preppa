@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using Oshpazim.Infrastructure.Images;
 using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
 using Oshpazim.Infrastructure.Telegram;
@@ -46,6 +47,25 @@ public static class DependencyInjection
                 "Telegram:MiniAppUrl must be empty or an https URL without query or fragment.")
             .ValidateOnStart();
 
+        // Images (R2). All settings empty: not configured, uploads fail with ImageStoreUnavailableException.
+        services.AddOptions<R2Options>()
+            .BindConfiguration(R2Options.SectionName)
+            .Validate(
+                options => !options.IsConfigured || options.IsComplete,
+                "R2: AccountId, AccessKeyId, SecretAccessKey, Bucket and PublicBaseUrl must all be set, or all be empty.")
+            .Validate(
+                options => !options.IsConfigured || R2Options.IsPlainHttpsUrl(options.PublicBaseUrl),
+                "R2:PublicBaseUrl must be an https URL without query or fragment.")
+            .ValidateOnStart();
+        services.TryAddSingleton<IImageStore>(serviceProvider =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptions<R2Options>>();
+            return options.Value.IsConfigured ? new R2ImageStore(options) : new UnconfiguredImageStore();
+        });
+        services.AddSingleton<ImageUrls>();
+        services.AddSingleton(new ImageGate());
+        services.AddSingleton<ImageUploads>();
+
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<IBotTokenProtector, BotTokenProtector>();
 
@@ -58,6 +78,7 @@ public static class DependencyInjection
         services.AddSingleton<BotGateway>();
         services.AddSingleton<PlatformBot>();
         services.AddScoped<Users.TelegramUserStore>();
+        services.AddScoped<Orders.OrderService>();
 
         // Singleton on purpose: every merge opens its own scope, so its context never inherits a request's tenant.
         services.AddSingleton<Users.CustomerProfileMerger>();

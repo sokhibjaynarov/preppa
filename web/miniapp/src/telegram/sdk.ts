@@ -1,0 +1,102 @@
+import { backButton, init, mainButton, miniApp, themeParams } from '@tma.js/sdk-react'
+import { useEffect, useRef } from 'react'
+
+/**
+ * Thin wrapper over the Telegram Mini Apps SDK. Every call is guarded: outside Telegram (dev in a browser, tests) the
+ * SDK throws, and the app then simply has no native buttons.
+ */
+function attempt(action: () => void): boolean {
+  try {
+    action()
+    return true
+  } catch {
+    return false
+  }
+}
+
+let started = false
+
+/** Initializes the SDK once: theme colors as `--tg-theme-*` CSS variables, back and main buttons mounted. */
+export function startTelegram(): void {
+  if (started) return
+  started = true
+  if (!attempt(() => init())) return
+  attempt(() => themeParams.mount())
+  attempt(() => themeParams.bindCssVars())
+  attempt(() => backButton.mount())
+  attempt(() => mainButton.mount())
+  attempt(() => miniApp.mount())
+  attempt(() => miniApp.ready())
+}
+
+/** Shows Telegram's back button while `onBack` is set. */
+export function useBackButton(onBack: (() => void) | null): void {
+  const handler = useRef(onBack)
+  useEffect(() => {
+    handler.current = onBack
+  })
+  const visible = onBack !== null
+
+  useEffect(() => {
+    if (!visible) {
+      attempt(() => backButton.hide())
+      return
+    }
+
+    attempt(() => backButton.show())
+    let off: (() => void) | undefined
+    attempt(() => {
+      off = backButton.onClick(() => handler.current?.())
+    })
+    return () => {
+      off?.()
+      attempt(() => backButton.hide())
+    }
+  }, [visible])
+}
+
+export type MainButtonProps = { text: string; onClick: () => void; enabled?: boolean; loading?: boolean }
+
+/**
+ * Telegram's MainButton for the screen's primary action; null hides it. Returns whether the native button is
+ * available, so a screen can render its own button instead (outside Telegram).
+ */
+export function useMainButton(props: MainButtonProps | null): boolean {
+  const handler = useRef(props?.onClick)
+  useEffect(() => {
+    handler.current = props?.onClick
+  })
+  const available = isMainButtonAvailable()
+  const shown = props !== null
+  const text = props?.text ?? ''
+  const enabled = props?.enabled ?? true
+  const loading = props?.loading ?? false
+
+  useEffect(() => {
+    if (!shown || !available) {
+      attempt(() => mainButton.setParams({ isVisible: false }))
+      return
+    }
+
+    // Disabled while saving: a second tap must not send the form again.
+    attempt(() => mainButton.setParams({ text, isVisible: true, isEnabled: enabled && !loading, isLoaderVisible: loading }))
+    let off: (() => void) | undefined
+    attempt(() => {
+      off = mainButton.onClick(() => handler.current?.())
+    })
+    return () => {
+      off?.()
+      attempt(() => mainButton.setParams({ isVisible: false }))
+    }
+  }, [shown, text, enabled, loading, available])
+
+  return available
+}
+
+function isMainButtonAvailable(): boolean {
+  try {
+    return mainButton.isMounted()
+  } catch {
+    return false
+  }
+}

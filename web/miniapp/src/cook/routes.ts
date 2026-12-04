@@ -1,0 +1,75 @@
+import { createContext, useContext } from 'react'
+import type { ApiClient } from '../api/client.ts'
+
+/** Screens of the cook panel. Tabs are the roots; everything else is pushed on top of a tab. */
+export type CookRoute =
+  | { name: 'today' }
+  | { name: 'menus' }
+  | { name: 'menu'; id: number; groupIds?: number[] }
+  | { name: 'menu-new' }
+  | { name: 'menu-edit'; id: number }
+  | { name: 'orders'; menuId?: number }
+  | { name: 'order-new'; menuId: number }
+  | { name: 'order-edit'; menuId: number; orderId: number; notice?: 'already_ordered' | 'credit_limit' }
+  | { name: 'dishes' }
+  | { name: 'dish'; id?: number }
+  | { name: 'more' }
+  | { name: 'offices' }
+  | { name: 'office'; id?: number }
+  | { name: 'bonus-rules' }
+  | { name: 'groups' }
+  | { name: 'group'; id: number }
+  | { name: 'settings' }
+
+export type Tab = 'today' | 'menus' | 'orders' | 'dishes' | 'more'
+
+export const tabs: Tab[] = ['today', 'menus', 'orders', 'dishes', 'more']
+
+/** The tab a screen belongs to (highlighted in the tab bar). */
+export function tabOf(route: CookRoute): Tab {
+  switch (route.name) {
+    case 'today':
+      return 'today'
+    case 'menus':
+    case 'menu':
+    case 'menu-new':
+    case 'menu-edit':
+      return 'menus'
+    case 'orders':
+    case 'order-new':
+    case 'order-edit':
+      return 'orders'
+    case 'dishes':
+    case 'dish':
+      return 'dishes'
+    default:
+      return 'more'
+  }
+}
+
+export type Navigation = {
+  route: CookRoute
+  /** Opens a screen on top of the current one (Telegram's back button returns). */
+  push: (route: CookRoute) => void
+  /** Replaces the current screen (e.g. a saved form becomes the saved item). */
+  replace: (route: CookRoute) => void
+  back: () => void
+  /** Switches to a tab, dropping the stack. */
+  tab: (tab: Tab) => void
+}
+
+export const NavigationContext = createContext<Navigation | null>(null)
+
+export function useNavigation(): Navigation {
+  const navigation = useContext(NavigationContext)
+  if (!navigation) throw new Error('useNavigation must be used inside <CookApp>')
+  return navigation
+}
+
+export const ApiContext = createContext<ApiClient | null>(null)
+
+export function useApi(): ApiClient {
+  const api = useContext(ApiContext)
+  if (!api) throw new Error('useApi must be used inside <CookApp>')
+  return api
+}

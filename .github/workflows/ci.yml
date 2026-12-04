@@ -75,6 +75,11 @@ jobs:
       - name: Readiness (PostgreSQL) through Caddy
         run: curl --fail --silent --show-error --insecure https://localhost/health/ready
 
+      - name: Photo upload through the API container (Release build converts the image)
+        run: |
+          key=$(grep '^JWT_SIGNING_KEY=' deploy/.env | cut -d= -f2-)
+          deploy/smoke/image-upload.sh https://localhost "$key" docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At'
+
       - name: API applied the EF Core migrations on startup
         run: |
           result=$(docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At' <<'SQL'

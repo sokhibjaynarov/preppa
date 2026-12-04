@@ -46,8 +46,11 @@ public sealed class FakeTelegramApi : HttpMessageHandler
     private readonly ConcurrentDictionary<long, bool> _profilePhotos = new();
     private long _nextMessageId = 100;
 
-    /// <summary>Bytes served for any file download (<c>/file/bot&lt;token&gt;/…</c>).</summary>
-    public byte[] FileContent { get; set; } = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 0xFF, 0xD9];
+    /// <summary>
+    /// Bytes served for any file download (<c>/file/bot&lt;token&gt;/…</c>): a real 1200×900 JPEG, like a photo a cook
+    /// sends at registration.
+    /// </summary>
+    public byte[] FileContent { get; set; } = RegistrationPhoto();
 
     /// <summary>Username <c>getMe</c> reports for a bot; default <c>bot&lt;id&gt;_bot</c>.</summary>
     public Func<long, string> UsernameOf { get; set; } = botId => "bot" + botId.ToString(CultureInfo.InvariantCulture) + "_bot";
@@ -184,6 +187,19 @@ public sealed class FakeTelegramApi : HttpMessageHandler
         }
     }
 
+    public static byte[] RegistrationPhoto()
+    {
+        using var bitmap = new SkiaSharp.SKBitmap(1200, 900);
+        using (var canvas = new SkiaSharp.SKCanvas(bitmap))
+        {
+            canvas.Clear(SkiaSharp.SKColors.Teal);
+        }
+
+        using var image = SkiaSharp.SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SkiaSharp.SKEncodedImageFormat.Jpeg, 80);
+        return data.ToArray();
+    }
+
     private FakeTelegramResponse Default(TelegramCall call) => call.Method switch
     {
         "getMe" => FakeTelegramResponse.Ok(new JsonObject
@@ -213,6 +229,31 @@ public sealed class FakeTelegramApi : HttpMessageHandler
                 ["type"] = call.Field("chat_id")!.StartsWith('-') ? "supergroup" : "private",
             },
             ["text"] = call.Field("text"),
+        }),
+        "sendPhoto" => FakeTelegramResponse.Ok(new JsonObject
+        {
+            ["message_id"] = Interlocked.Increment(ref _nextMessageId),
+            ["date"] = 1_700_000_000,
+            ["chat"] = new JsonObject
+            {
+                ["id"] = long.Parse(call.Field("chat_id")!, CultureInfo.InvariantCulture),
+                ["type"] = call.Field("chat_id")!.StartsWith('-') ? "supergroup" : "private",
+            },
+            ["photo"] = new JsonArray(new JsonObject { ["file_id"] = "p", ["file_unique_id"] = "p", ["width"] = 800, ["height"] = 600 }),
+            ["caption"] = call.Field("caption"),
+        }),
+        "editMessageText" or "editMessageCaption" => FakeTelegramResponse.Ok(new JsonObject
+        {
+            ["message_id"] = long.Parse(call.Field("message_id")!, CultureInfo.InvariantCulture),
+            ["date"] = 1_700_000_000,
+            ["edit_date"] = 1_700_000_100,
+            ["chat"] = new JsonObject
+            {
+                ["id"] = long.Parse(call.Field("chat_id")!, CultureInfo.InvariantCulture),
+                ["type"] = call.Field("chat_id")!.StartsWith('-') ? "supergroup" : "private",
+            },
+            ["text"] = call.Field("text"),
+            ["caption"] = call.Field("caption"),
         }),
         "getUserProfilePhotos" => FakeTelegramResponse.Ok(
             _profilePhotos.GetValueOrDefault(long.Parse(call.Field("user_id")!, CultureInfo.InvariantCulture))

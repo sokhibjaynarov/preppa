@@ -62,7 +62,50 @@ public sealed class BotSetupTests(ApiPostgresFixture fixture)
 
         var uploads = Api.CallsTo(botId, "setMyProfilePhoto");
         Assert.Equal(2, uploads.Count);
-        Assert.All(uploads, upload => Assert.Equal(Api.FileContent, Assert.Single(upload.FileContents)));
+        var first = Assert.Single(uploads[0].FileContents);
+        Assert.True(first.Length > 100);
+        Assert.Equal(first, Assert.Single(uploads[1].FileContents));
+    }
+
+    /// <summary>SPEC acceptance: the registration photo is copied to R2 as 800 px WebP; the bot photo is set from R2.</summary>
+    [Fact]
+    public async Task RegistrationPhoto_IsCopiedToR2As800pxWebp_AndTheBotPhotoComesFromIt()
+    {
+        var (cook, botId) = await CreateBotAsync("photo_r2_bot");
+
+        await ManagedBotTests.WaitForBotAsync(fixture.Services, botId, row => row.ProfileSyncedAt != null);
+
+        var key = await PhotoKeyAsync(cook.CookId);
+        Assert.StartsWith($"cooks/{cook.CookId}/photo/", key);
+        var stored = fixture.Factory.Images.Objects[key!];
+        using (var codec = SkiaSharp.SKCodec.Create(new MemoryStream(stored.Content)))
+        {
+            Assert.Equal(SkiaSharp.SKEncodedImageFormat.Webp, codec.EncodedFormat);
+            Assert.Equal((800, 600), (codec.Info.Width, codec.Info.Height));
+        }
+
+        var botPhoto = Assert.Single(Assert.Single(Api.CallsTo(botId, "setMyProfilePhoto")).FileContents);
+        using var jpeg = SkiaSharp.SKCodec.Create(new MemoryStream(botPhoto));
+        Assert.Equal((SkiaSharp.SKEncodedImageFormat.Jpeg, 800, 600), (jpeg.EncodedFormat, jpeg.Info.Width, jpeg.Info.Height));
+    }
+
+    /// <summary>SPEC acceptance: the photo is replaced in the panel, and the bot's photo follows.</summary>
+    [Fact]
+    public async Task PanelPhotoChange_ReplacesTheR2PhotoAndTheBotPhoto()
+    {
+        var cook = await ApiSeed.SeedCookAsync(fixture.Services);
+        using var client = CookClient(cook);
+        using var form = new MultipartFormDataContent { { new ByteArrayContent(Oshpazim.Api.Tests.Cooks.CookApi.Jpeg(1000, 1000)), "file", "me.jpg" } };
+
+        using var response = await client.PutAsync("/api/cook/photo", form, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var key = await PhotoKeyAsync(cook.CookId);
+        Assert.True(fixture.Factory.Images.Objects.ContainsKey(key!));
+        var call = await Api.WaitForAsync(call => call.BotId == cook.BotId && call.Method == "setMyProfilePhoto", TimeSpan.FromSeconds(30));
+        using var jpeg = SkiaSharp.SKCodec.Create(new MemoryStream(Assert.Single(call.FileContents)));
+        Assert.Equal((SkiaSharp.SKEncodedImageFormat.Jpeg, 800, 800), (jpeg.EncodedFormat, jpeg.Info.Width, jpeg.Info.Height));
+        Assert.NotNull((await ManagedBotTests.WaitForBotAsync(fixture.Services, cook.BotId, row => row.ProfileSyncedAt != null)).ProfileSyncedAt);
     }
 
     [Fact]
@@ -199,6 +242,13 @@ public sealed class BotSetupTests(ApiPostgresFixture fixture)
 
     private HttpClient CookClient(SeededCook cook) => fixture.CreateClient(fixture.Services.GetRequiredService<JwtIssuer>()
         .IssueMiniApp(cook.OwnerUserId, cook.OwnerTelegramId, cook.CookId, cook.BotId, [Roles.Customer, Roles.Cook]).Token);
+
+    private async Task<string?> PhotoKeyAsync(long cookId)
+    {
+        await using var scope = fixture.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().Cooks.IgnoreQueryFilters()
+            .Where(row => row.Id == cookId).Select(row => row.PhotoKey).SingleAsync(Ct);
+    }
 
     private async Task<List<CookBotSetupStep>> StepsAsync(long cookBotId)
     {

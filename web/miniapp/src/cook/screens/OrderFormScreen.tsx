@@ -1,0 +1,192 @@
+import { useEffect, useState } from 'react'
+import { ApiError } from '../../api/client.ts'
+import type { Customer, Menu, Order, PaymentMethod, PlacedOrder } from '../../api/types.ts'
+import { money } from '../../format.ts'
+import { t } from '../../i18n/index.ts'
+import { useMainButton } from '../../telegram/sdk.ts'
+import { Button, Confirm, ErrorText, Field, Loading, Screen, Section, Select, Status, TextArea } from '../../ui/ui.tsx'
+import { toNumber } from '../../ui/helpers.ts'
+import { keys, useCustomers, useMenu, useMenuOrders, useOffices, useSave } from '../queries.ts'
+import { useApi, useNavigation } from '../routes.ts'
+
+const payments: PaymentMethod[] = ['cash', 'card', 'credit']
+
+/** Adds a phone customer (name and phone) without leaving the order form. */
+function NewCustomer({ onAdded }: { onAdded: (customer: Customer) => void }) {
+  const api = useApi()
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState('')
+  const [phone, setPhone] = useState('')
+  const add = useSave(
+    () => api.post<Customer>('/api/cook/customers', { name, phone, officeId: null }),
+    [keys.customers],
+    (customer) => {
+      setOpen(false)
+      onAdded(customer)
+    },
+  )
+
+  if (!open) return <Button variant="link" onClick={() => setOpen(true)}>{t('newCustomer')}</Button>
+  return (
+    <Section>
+      <Field label={t('firstName')} value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" />
+      <Field label={t('phone')} type="tel" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
+      <ErrorText error={add.error} />
+      <Button onClick={() => add.mutate(undefined)} busy={add.isPending} disabled={!name.trim() || !phone.trim()}>
+        {t('addCustomer')}
+      </Button>
+    </Section>
+  )
+}
+
+function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: Customer[]; order?: Order; notice?: 'already_ordered' | 'credit_limit' }) {
+  const api = useApi()
+  const navigation = useNavigation()
+  const offices = useOffices()
+  const [requestId] = useState(() => globalThis.crypto.randomUUID())
+  const [added, setAdded] = useState<Customer[]>([])
+  const all = [...customers, ...added.filter((extra) => !customers.some((customer) => customer.id === extra.id))]
+  const [customerId, setCustomerId] = useState(order ? String(order.customerId) : '')
+  const [officeId, setOfficeId] = useState(order ? String(order.officeId) : '')
+  const [qty, setQty] = useState<Record<number, string>>(() =>
+    Object.fromEntries(menu.items.map((item) => [item.id, String(order?.items.find((line) => line.menuItemId === item.id)?.qty ?? 0)])),
+  )
+  const [payment, setPayment] = useState<PaymentMethod>(order?.paymentMethod ?? 'cash')
+  const [comment, setComment] = useState(order?.comment ?? '')
+  const [warning, setWarning] = useState<string | null>(
+    notice === 'already_ordered' ? t('alreadyOrdered') : notice === 'credit_limit' ? t('creditWarning') : null,
+  )
+
+  const chooseCustomer = (id: string) => {
+    setCustomerId(id)
+    const office = all.find((customer) => String(customer.id) === id)?.officeId
+    if (office) setOfficeId(String(office))
+  }
+
+  const items = menu.items
+    .map((item) => ({ menuItemId: item.id, qty: toNumber(qty[item.id] ?? '0') ?? 0 }))
+    .filter((line) => line.qty > 0)
+  const fields = { officeId: officeId ? Number(officeId) : null, items, paymentMethod: payment, comment: comment.trim() || null }
+
+  const save = useSave(
+    () =>
+      order
+        ? api.put<PlacedOrder>(`/api/cook/orders/${order.id}`, fields)
+        : api.post<PlacedOrder>(`/api/cook/menus/${menu.id}/orders`, { clientRequestId: requestId, cookCustomerId: Number(customerId), ...fields }),
+    [keys.orders(menu.id), keys.today, keys.menu(menu.id)],
+    (placed) => {
+      if (!placed.creditLimitExceeded) {
+        navigation.back()
+      } else if (order) {
+        setWarning(t('creditWarning'))
+      } else {
+        // Saved: from now on this form edits that order (a resubmit would only repeat the first request).
+        navigation.replace({ name: 'order-edit', menuId: menu.id, orderId: placed.order.id, notice: 'credit_limit' })
+      }
+    },
+  )
+  const cancel = useSave(() => api.post<PlacedOrder>(`/api/cook/orders/${order!.id}/cancel`), [keys.orders(menu.id), keys.today, keys.menu(menu.id)], () => navigation.back())
+
+  // A second order for the same customer: open the existing one instead (SPEC "Mijoz Mini App'i" → "Qoidalar").
+  const error = save.error
+  const existing = error instanceof ApiError && error.code === 'already_ordered' && typeof error.body.existingOrderId === 'number'
+    ? error.body.existingOrderId
+    : null
+  useEffect(() => {
+    if (existing !== null) navigation.replace({ name: 'order-edit', menuId: menu.id, orderId: existing, notice: 'already_ordered' })
+  }, [existing, menu.id, navigation])
+
+  const submit = () => save.mutate(undefined)
+  const native = useMainButton(order?.status === 'cancelled' ? null : { text: t('saveOrder'), onClick: submit, loading: save.isPending })
+  const total = items.reduce((sum, line) => sum + line.qty * (menu.items.find((item) => item.id === line.menuItemId)?.price ?? 0), 0)
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault()
+        submit()
+      }}
+    >
+      <Status text={warning} />
+      <Section>
+        {order ? (
+          <p>
+            <strong>{order.customerName}</strong> {order.customerPhone && <span className="muted">{order.customerPhone}</span>}
+          </p>
+        ) : (
+          <>
+            <Select
+              label={t('customer')}
+              value={customerId}
+              onChange={(event) => chooseCustomer(event.target.value)}
+              options={[{ value: '', label: t('chooseCustomer') }, ...all.map((customer) => ({ value: String(customer.id), label: customer.phone ? `${customer.firstName} · ${customer.phone}` : customer.firstName }))]}
+            />
+            <NewCustomer
+              onAdded={(customer) => {
+                setAdded((current) => [...current, customer])
+                setCustomerId(String(customer.id))
+              }}
+            />
+          </>
+        )}
+        <Select
+          label={t('office')}
+          value={officeId}
+          onChange={(event) => setOfficeId(event.target.value)}
+          options={[{ value: '', label: t('customerOffice') }, ...(offices.data ?? []).map((office) => ({ value: String(office.id), label: office.name }))]}
+        />
+      </Section>
+      <Section title={t('menuDishes')}>
+        {menu.items.map((item) => (
+          <Field
+            key={item.id}
+            label={t('qtyLabel', { name: item.name })}
+            inputMode="numeric"
+            hint={`${money(item.price)}${item.soldOut ? ` · ${t('status_closed')}` : ''}`}
+            value={qty[item.id] ?? '0'}
+            onChange={(event) => setQty((current) => ({ ...current, [item.id]: event.target.value }))}
+          />
+        ))}
+        <p>{t('totalSum', { sum: money(total) })}</p>
+      </Section>
+      <Section>
+        <Select
+          label={t('payment')}
+          value={payment}
+          onChange={(event) => setPayment(event.target.value as PaymentMethod)}
+          options={payments.map((value) => ({ value, label: t(`pay_${value}`) }))}
+        />
+        <TextArea label={t('comment')} value={comment} onChange={setComment} />
+      </Section>
+      {!(error instanceof ApiError && error.code === 'already_ordered') && <ErrorText error={error} />}
+      {!native && order?.status !== 'cancelled' && (
+        <Button variant="primary" type="submit" busy={save.isPending}>
+          {t('saveOrder')}
+        </Button>
+      )}
+      {order && order.status !== 'cancelled' && (
+        <Section>
+          <Confirm label={t('cancelOrder')} confirmLabel={t('cancelOrderConfirm')} onConfirm={() => cancel.mutate(undefined)} busy={cancel.isPending} />
+          <ErrorText error={cancel.error} />
+        </Section>
+      )}
+    </form>
+  )
+}
+
+/** A phone order on a customer's behalf: new, or an existing one to change or cancel (until the deadline). */
+export function OrderFormScreen({ menuId, orderId, notice }: { menuId: number; orderId?: number; notice?: 'already_ordered' | 'credit_limit' }) {
+  const menu = useMenu(menuId)
+  const customers = useCustomers()
+  const orders = useMenuOrders(orderId === undefined ? undefined : menuId)
+  const order = orders.data?.orders.find((candidate) => candidate.id === orderId)
+  const ready = menu.data && customers.data && (orderId === undefined || order)
+
+  return (
+    <Screen title={orderId === undefined ? t('newOrderTitle') : t('orderTitle', { id: String(orderId) })}>
+      {!ready && <Loading />}
+      <ErrorText error={menu.error ?? customers.error ?? orders.error} />
+      {ready && <OrderForm key={orderId ?? 'new'} menu={menu.data!} customers={customers.data!} order={order} notice={notice} />}
+    </Screen>
+  )
+}
