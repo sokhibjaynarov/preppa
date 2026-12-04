@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
@@ -141,9 +142,13 @@ public sealed class MenuPostUpdater(
             var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
             var now = time.GetUtcNow();
             posted = await db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name])
-                .Where(post => post.Status == MenuPostStatus.Posted)
+                .Where(post => post.Status == MenuPostStatus.Posted && post.EditsStoppedAt == null)
                 .Join(db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name]).Where(menu => menu.Status == MenuStatus.Open && menu.DeadlineAt > now),
-                    post => post.MenuId, menu => menu.Id, (post, _) => post.Id)
+                    post => post.MenuId, menu => menu.Id, (post, _) => post)
+                .Join(db.TgGroups.IgnoreQueryFilters([TenantFilter.Name])
+                        .Where(group => group.BotRemovedAt == null
+                            && (group.BotStatus == GroupBotStatus.Member || group.BotStatus == GroupBotStatus.Administrator)),
+                    post => post.GroupId, group => group.Id, (post, _) => post.Id)
                 .ToListAsync(cancellationToken);
         }
 
@@ -193,6 +198,17 @@ public sealed class MenuPostUpdater(
         catch (BotCallFailedException error) when (error.Description?.Contains("message is not modified", StringComparison.OrdinalIgnoreCase) == true)
         {
             // Telegram already shows this text.
+        }
+        catch (BotCallFailedException error) when (error.ErrorCode is 400 or 403 or 404)
+        {
+            // Deleted message, no rights, gone chat: editing again every round only fills bot_errors.
+            await db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name])
+                .Where(row => row.Id == post.Id && row.CookId == post.CookId)
+                .ExecuteUpdateAsync(set => set
+                    .SetProperty(row => row.EditsStoppedAt, time.GetUtcNow())
+                    .SetProperty(row => row.Error, $"edit {error.ErrorCode}: {error.Description}"), cancellationToken);
+            logger.LogWarning("Menu post {PostId}: edits stopped after {ErrorCode}.", post.Id, error.ErrorCode);
+            return;
         }
 
         await db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name])

@@ -118,8 +118,16 @@ public sealed class MenuPostSender(
         }
         catch (BotCallFailedException error) when (error.ErrorCode is 400 or 401 or 403 or 404)
         {
-            var kind = error.ErrorCode == 403 ? "forbidden" : "not_found";
-            await FailAsync(post, group, kind, Describe(error), error.ErrorCode, cancellationToken);
+            var kind = PostFailures.Classify(error);
+            if (kind == PostFailureKind.Technical)
+            {
+                // Our request was wrong: an Error (Sentry) and the owners, not the cook's fault.
+                logger.LogError(
+                    "Menu post {PostId} (menu {MenuId}, group {GroupId}) was refused: {Error}.",
+                    post.Id, post.MenuId, post.GroupId, Describe(error));
+            }
+
+            await FailAsync(post, group, KindKey(kind), Describe(error), error.ErrorCode, cancellationToken, technical: kind == PostFailureKind.Technical);
         }
         catch (BotCallFailedException error)
         {
@@ -163,9 +171,18 @@ public sealed class MenuPostSender(
         }
     }
 
-    /// <summary>Fails the post and queues the cook's alert in one transaction.</summary>
+    private static string KindKey(PostFailureKind kind) => kind switch
+    {
+        PostFailureKind.Forbidden => "forbidden",
+        PostFailureKind.NotFound => "not_found",
+        PostFailureKind.Upgraded => "upgraded",
+        _ => "technical",
+    };
+
+    /// <summary>Fails the post and queues the cook's alert (and, for our own bug, the owners') in one transaction.</summary>
     private async Task FailAsync(
-        MenuPost post, TgGroup group, string kind, string error, int? code, CancellationToken cancellationToken, int? attempts = null)
+        MenuPost post, TgGroup group, string kind, string error, int? code, CancellationToken cancellationToken, int? attempts = null,
+        bool technical = false)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await Posts(post).ExecuteUpdateAsync(set => set
@@ -180,6 +197,14 @@ public sealed class MenuPostSender(
             cancellationToken,
             ("group", group.Title),
             ("code", code?.ToString(CultureInfo.InvariantCulture) ?? "-"));
+        if (technical)
+        {
+            var cook = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
+                .Where(row => row.Id == post.CookId).Select(row => row.DisplayName).SingleAsync(cancellationToken);
+            await alerts.NotifyOwnersAsync(
+                "owner.menu_post_failed", null, cancellationToken, ("cook", cook), ("group", group.Title), ("error", error));
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         afterCommit.Run();

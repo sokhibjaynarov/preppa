@@ -242,6 +242,100 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
         Assert.Equal(MenuPostStatus.Posted, (await WaitForRowAsync(menu.Id, group.Id, post => post.Status == MenuPostStatus.Posted)).Status);
     }
 
+    /// <summary>16-qaror: a 400 is told apart by its description; what the cook can fix is said plainly.</summary>
+    [Theory]
+    [InlineData("Bad Request: chat not found", "Telegram guruhni topmadi")]
+    [InlineData("Bad Request: have no rights to send a message", "bot guruhda yo'q yoki yozish taqiqlangan")]
+    [InlineData("Bad Request: not enough rights to send text messages to the chat", "bot guruhda yo'q yoki yozish taqiqlangan")]
+    [InlineData("Bad Request: group chat was upgraded to a supergroup chat", "supergroup")]
+    public async Task Refusal400_TheCookCanFix_IsExplained(string description, string expected)
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var group = await GroupAsync(api);
+        Telegram.Enqueue(api.Cook.BotId, "sendMessage", call => call.Field("chat_id") == Chat(group), FakeTelegramResponse.Error(400, description));
+        var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
+        var menu = await PublishAsync(api, [group.Id], (plov.Id, 30_000, null));
+
+        await WaitForRowAsync(menu.Id, group.Id, post => post.Status == MenuPostStatus.Failed);
+        var alert = await WaitForCookAlertAsync(api, text => text.Contains(group.Title, StringComparison.Ordinal));
+
+        Assert.Contains(expected, alert);
+        Assert.DoesNotContain("texnik xato", alert);
+    }
+
+    /// <summary>16-qaror: any other 400 is our bug: Sentry (an Error log) and the owners hear of it; the cook sees "technical".</summary>
+    [Fact]
+    public async Task Refusal400_OurOwnBug_GoesToSentryAndOwners_CookSeesTechnicalError()
+    {
+        var owner = await Seed.ApiSeed.SeedAdminAsync(fixture.Services, Domain.Users.AdminRole.Owner);
+        using var api = await CookApi.CreateAsync(fixture);
+        var group = await GroupAsync(api);
+        Telegram.Enqueue(api.Cook.BotId, "sendMessage", call => call.Field("chat_id") == Chat(group), FakeTelegramResponse.Error(400, "Bad Request: message text is empty"));
+        var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
+        var menu = await PublishAsync(api, [group.Id], (plov.Id, 30_000, null));
+
+        await WaitForRowAsync(menu.Id, group.Id, post => post.Status == MenuPostStatus.Failed);
+        var cookAlert = await WaitForCookAlertAsync(api, text => text.Contains(group.Title, StringComparison.Ordinal));
+        var ownerAlert = await Telegram.WaitForAsync(
+            call => call.Method == "sendMessage" && call.Field("chat_id") == owner.TelegramId.ToString(CultureInfo.InvariantCulture)
+                && call.Field("text")!.Contains(group.Title, StringComparison.Ordinal),
+            Wait);
+
+        Assert.Contains("texnik xato, tekshiryapmiz", cookAlert);
+        Assert.Contains("message text is empty", ownerAlert.Field("text"));
+        Assert.Contains(fixture.Logs.Entries, entry => entry.StartsWith("[Error]", StringComparison.Ordinal)
+            && entry.Contains($"menu {menu.Id}", StringComparison.Ordinal));
+    }
+
+    /// <summary>The updater leaves groups the bot is no longer in alone.</summary>
+    [Fact]
+    public async Task Updater_SkipsGroupsWithoutTheBot()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var office = await api.PostAsync<OfficeResponse>("/api/cook/offices", new { name = "IT Park", deliveryFee = 5_000 });
+        var group = await GroupAsync(api);
+        var stillLinked = await GroupAsync(api);
+        var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
+        var menu = await PublishAsync(api, [group.Id, stillLinked.Id], (plov.Id, 30_000, 5));
+        await PostCallAsync(api, group, "sendMessage");
+        await PostCallAsync(api, stillLinked, "sendMessage");
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().TgGroups.IgnoreQueryFilters()
+                .Where(row => row.Id == group.Id)
+                .ExecuteUpdateAsync(set => set.SetProperty(row => row.BotStatus, GroupBotStatus.Kicked)
+                    .SetProperty(row => row.BotRemovedAt, DateTimeOffset.UtcNow), Ct);
+        }
+
+        await OrderAsync(api, menu, office.Id, "90 600 00 01");
+
+        // Control: the group that still has the bot is edited; the one without it is not.
+        await Telegram.WaitForAsync(call => call.BotId == api.Cook.BotId && call.Method == "editMessageText" && call.Field("chat_id") == Chat(stillLinked), Wait);
+        await Task.Delay(fixture.UpdateInterval * 3, Ct);
+        Assert.DoesNotContain(Telegram.CallsTo(api.Cook.BotId, "editMessageText"), call => call.Field("chat_id") == Chat(group));
+    }
+
+    /// <summary>After a permanent edit refusal (message deleted, no rights) the post is no longer edited.</summary>
+    [Fact]
+    public async Task Updater_PermanentEditError_StopsEditingThatPost()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var office = await api.PostAsync<OfficeResponse>("/api/cook/offices", new { name = "IT Park", deliveryFee = 5_000 });
+        var group = await GroupAsync(api);
+        var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
+        var menu = await PublishAsync(api, [group.Id], (plov.Id, 30_000, 5));
+        await PostCallAsync(api, group, "sendMessage");
+        Telegram.On(api.Cook.BotId, "editMessageText", _ => FakeTelegramResponse.Error(400, "Bad Request: message to edit not found"));
+
+        await OrderAsync(api, menu, office.Id, "90 600 00 02");
+        await Telegram.WaitForAsync(call => call.BotId == api.Cook.BotId && call.Method == "editMessageText" && call.Field("chat_id") == Chat(group), Wait);
+        await OrderAsync(api, menu, office.Id, "90 600 00 03");
+        await Task.Delay(fixture.UpdateInterval * 4, Ct);
+
+        Assert.Single(Telegram.CallsTo(api.Cook.BotId, "editMessageText"), call => call.Field("chat_id") == Chat(group));
+        Assert.NotNull((await PostRowAsync(menu.Id, group.Id)).EditsStoppedAt);
+    }
+
     [Fact]
     public async Task Retry_OnlyForFailedPostsOfOpenMenus()
     {

@@ -37,5 +37,8 @@ public sealed class MenuPost : ICookOwned
     /// <summary>Sent as a photo with a caption (edited with editMessageCaption), or as a text message.</summary>
     public bool HasPhoto { get; set; }
 
+    /// <summary>Set after a permanent edit refusal (message deleted, no rights): the updater no longer edits this post.</summary>
+    public DateTimeOffset? EditsStoppedAt { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }

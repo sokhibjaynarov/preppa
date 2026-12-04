@@ -1348,6 +1348,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<DateTimeOffset?>("EditsStoppedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("edits_stopped_at");
+
                     b.Property<string>("Error")
                         .HasColumnType("text")
                         .HasColumnName("error");
