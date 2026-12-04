@@ -84,7 +84,7 @@ function server(offices: CustomerOffice[] | null) {
 }
 
 async function startOrder(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole('button', { name: "Plov: bittaga ko'paytirish" }))
+  await user.click(await screen.findByRole('button', { name: "Plov: qo'shish" }))
   await user.click(screen.getByRole('button', { name: /Buyurtma berish/ }))
   await user.click(await screen.findByRole('button', { name: 'Telefon raqamni yuborish' }))
 }
@@ -151,7 +151,7 @@ describe('customer onboarding', () => {
     })
     renderCustomer(api, { menuId: 5, groupRef })
 
-    await user.click(await screen.findByRole('button', { name: "Plov: bittaga ko'paytirish" }))
+    await user.click(await screen.findByRole('button', { name: "Plov: qo'shish" }))
     await user.click(screen.getByRole('button', { name: /Buyurtma berish/ }))
 
     expect(await screen.findByRole('heading', { name: 'Ofisingizni tanlang' })).toBeInTheDocument()

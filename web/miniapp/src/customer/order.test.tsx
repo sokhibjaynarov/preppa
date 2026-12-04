@@ -10,8 +10,8 @@ import { renderCustomer } from '../test/renderCustomer.tsx'
 type Body = { clientRequestId: string; items: { menuItemId: number; qty: number }[]; paymentMethod: string; comment: string | null }
 
 async function toCart(user: ReturnType<typeof userEvent.setup>, plov = 2) {
-  const more = await screen.findByRole('button', { name: "Plov: bittaga ko'paytirish" })
-  for (let i = 0; i < plov; i++) await user.click(more)
+  await user.click(await screen.findByRole('button', { name: "Plov: qo'shish" }))
+  for (let i = 1; i < plov; i++) await user.click(screen.getByRole('button', { name: "Plov: bittaga ko'paytirish" }))
   await user.click(screen.getByRole('button', { name: /Buyurtma berish/ }))
   await screen.findByRole('heading', { name: 'Savat' })
 }
@@ -141,7 +141,7 @@ describe('customer order', () => {
 
     expect(await screen.findByRole('heading', { name: 'Plov' })).toBeInTheDocument()
     expect(screen.getByText("Mijoz ko'rinishi: faqat ko'rish uchun, buyurtma berilmaydi")).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /ko'paytirish/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /ko'paytirish|qo'shish/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Buyurtma berish/ })).not.toBeInTheDocument()
 
     await userEvent.setup().click(screen.getByRole('button', { name: 'Buyurtmalarim' }))

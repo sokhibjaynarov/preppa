@@ -37,7 +37,7 @@ describe("cook's customer view", () => {
     await user.click(await screen.findByRole('button', { name: /Mijoz ko'rinishi/ }))
 
     expect(await screen.findByRole('heading', { name: 'Plov' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Buyurtma berish|ko'paytirish/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Buyurtma berish|ko'paytirish|qo'shish/ })).not.toBeInTheDocument()
 
     const calls = fetchMock.mock.calls.map(([path, init]) => ({ path, method: init?.method ?? 'GET', auth: authOf(init) }))
     // The preview session is asked for with the cook's token…
