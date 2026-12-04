@@ -32,7 +32,7 @@ Toolchain: .NET SDK 10.0.401+ (`global.json`), Node 24 LTS (`.nvmrc`), Docker De
 - Run API locally: start only the database (`docker compose -f deploy/docker-compose.yml up -d postgres`; if the full stack is up, first `docker compose -f deploy/docker-compose.yml stop api`, which holds port 8080), then `dotnet run --project src/Api` → http://localhost:8080. First time, set the platform bot token (user secrets; required, the API validates it on start): `dotnet user-secrets set "Telegram:PlatformBotToken" "<test bot token>" --project src/Api`
 - A `deploy/.env` created from an older `deploy/.env.example` must get the new keys. Required (compose refuses to start the api without them, `:?` checks): `JWT_SIGNING_KEY`, `TELEGRAM_TOKEN_ENCRYPTION_KEY`, `TELEGRAM_PLATFORM_BOT_TOKEN`. Optional (default empty): `OWNER_TELEGRAM_ID`, `TELEGRAM_WEBHOOK_BASE_URL`, `MINIAPP_URL`
 - New secret key (`JWT_SIGNING_KEY`, `TELEGRAM_TOKEN_ENCRYPTION_KEY`; production never reuses the dev values): `openssl rand -base64 32`
-- Mini App: `npm --prefix web/miniapp run dev | build | test | lint`
+- Mini App: `npm --prefix web/miniapp run dev | build | test | lint`. `build` fails when all JS in `dist/assets` is over 250 KB gzip (`scripts/bundle-size.mjs`)
 - Admin: `npm --prefix web/admin run dev | build | test | lint`. Dev proxies `/api` to http://localhost:8080. Sign-in needs `VITE_PLATFORM_BOT_USERNAME` (platform bot username without `@`, in `web/admin/.env.local`)
 - Admin Astryx CLI: `cd web/admin && npx astryx <cmd>` (component docs: `npx astryx component <Name>`)
 - Landing: `npm --prefix web/landing run dev | build`
@@ -43,7 +43,10 @@ Toolchain: .NET SDK 10.0.401+ (`global.json`), Node 24 LTS (`.nvmrc`), Docker De
 - Stop the stack: `docker compose -f deploy/docker-compose.yml down` (add `--volumes` to wipe the database; ask first)
 - Webhook tunnel for local dev: `cloudflared tunnel --url http://localhost:8080`, then set the tunnel URL as `Telegram:WebhookBaseUrl` (user secrets for `dotnet run`, `TELEGRAM_WEBHOOK_BASE_URL` for compose). On startup the API registers the platform bot's webhook and turns on its bot management; the provisioning worker sets up each cook bot (profile, commands, Mini App button, webhook). `Telegram:MiniAppUrl` (`MINIAPP_URL`) is the Mini App tunnel URL
 - Manual Telegram checks with an ordinary (not managed) bot, local database only: `dotnet run tools/dev-seed/seed-cook-bot.cs -- --bot-token <second test bot> [--env-file deploy/.env] [--phone-customer <phone>] [--webhook-url https://<api tunnel>] [--owner-telegram-id <id>]` registers a second BotFather bot as a cook's bot (with `--env-file` the token is encrypted with the compose key; without it, for `dotnet run --project src/Api`) and leaves it for the API to set up; `--webhook-url` sets its webhook at once. The platform bot cannot be a cook bot. Each run adds another phone customer. Afterwards: `deleteWebhook` on the bot
-- CI: `.github/workflows/ci.yml` runs backend build/test, web lint/build/test, and a compose smoke test
+- CI: `.github/workflows/ci.yml` runs backend build/test, web lint/build/test, and a compose smoke test (includes `deploy/smoke/image-upload.sh`: a real photo upload through the running API container)
+- Photo upload check against any running API: `deploy/smoke/image-upload.sh <api url> <JWT_SIGNING_KEY> <psql command…>` (seeds a cook; a JPEG gets 200 with R2 or 503 `images_unavailable` without, a text file 400)
+- R2 dev bucket: `R2_*` keys in `deploy/.env` (all five, or none). `R2ImageStoreTests` reads them (or `R2__*` env) and is skipped without them
+- Image conversion inside the built API image: `docker run --rm --entrypoint dotnet <image> Oshpazim.Api.dll check-images` (the Dockerfile runs it at build time); `check-images <file>` also prints peak memory
 
 # Conventions
 
@@ -87,6 +90,12 @@ Toolchain: .NET SDK 10.0.401+ (`global.json`), Node 24 LTS (`.nvmrc`), Docker De
 - Raw SQL bypasses the query filter: every raw SQL statement on a cook-owned table adds `cook_id = @cookId` itself.
 - `users.phone` is E.164 (`ck_users_phone_e164`); normalize before storing or matching: `PhoneNumber.TryNormalize` for numbers people type (nine digits without `+`/`00` are Uzbek local), `PhoneNumber.TryNormalizeInternational` for Telegram's `phone_number` (always international, never gets 998).
 - `v_cook_daily_stats` is a materialized view (migration `CookDailyStatsView`) over `orders` and `daily_menus`. A migration that changes a column it reads must drop and recreate the view.
+
+- Images: SkiaSharp, not ImageSharp (3.2+ needs a license key at build time). `ImageProcessor` decodes JPEG/PNG/WebP only, caps pixels from the header (JPEG/WebP 100 MP decoded at reduced scale, PNG 40 MP), applies EXIF orientation and drops all metadata; every conversion goes through `ImageGate` (2 at a time). The database stores only the R2 key; `ImageUrls` builds the public URL. Without R2 settings the API runs and uploads answer 503. API tests use `ApiFactory.Images` (in memory), never R2.
+- Orders change only through `OrderService` (cook panel now, customer API in step 6): deadline on the server, one atomic portion UPDATE per line, menu FOR SHARE → order FOR UPDATE → menu items in id order. Closing a menu must take the menu FOR UPDATE first.
+- A cook has one menu per day (`ix_daily_menus_cook_id_date`, cancelled excluded). Tashkent time is a fixed +05:00 (`TashkentTime`); API times are UTC instants, Mini App shows them in Tashkent.
+- Menu posts: `MenuPostPublisher` (5 s + `MenuPostSignal`) sends pending posts and opens scheduled menus; `MenuPostUpdater` (`MenuPosts:UpdateInterval`, 30 s; 1 s in the shared test host) edits only changed text. Both are bot workers: only the shared test host runs them. A group post shows bonus progress only for offices linked to that group (`group_offices`): never another company's name.
+- `FakeTelegramApi.FileContent` is a real 1200×900 JPEG: the bot's photo step copies it to R2 and sets the bot photo from there.
 
 # Working style
 

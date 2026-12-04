@@ -55,6 +55,12 @@ services:
       Auth__JwtSigningKey: ${JWT_SIGNING_KEY:?JWT_SIGNING_KEY is required (see deploy/.env.example)}
       # First owner's Telegram ID; empty disables the bootstrap (see deploy/.env.example).
       Auth__BootstrapOwnerTelegramId: ${OWNER_TELEGRAM_ID:-}
+      # Photos in Cloudflare R2: all five, or all empty (uploads then answer 503; see deploy/.env.example).
+      R2__AccountId: ${R2_ACCOUNT_ID:-}
+      R2__AccessKeyId: ${R2_ACCESS_KEY_ID:-}
+      R2__SecretAccessKey: ${R2_SECRET_ACCESS_KEY:-}
+      R2__Bucket: ${R2_BUCKET:-}
+      R2__PublicBaseUrl: ${R2_PUBLIC_BASE_URL:-}
     ports:
       # Loopback only: target for `cloudflared tunnel --url http://localhost:8080` in local dev.
       - "127.0.0.1:${API_PORT:-8080}:8080"
