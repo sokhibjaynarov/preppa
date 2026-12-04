@@ -26,3 +26,6 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Brainstorm mockups (superpowers visual companion)
+.superpowers/
