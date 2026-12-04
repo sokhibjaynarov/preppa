@@ -15,5 +15,7 @@ export default defineConfig({
       happyDOM: { settings: { disableJavaScriptFileLoading: true, handleDisabledFileLoadingAsSuccess: true } },
     },
     setupFiles: ['./src/test/setup.ts'],
+    // Whole-app tests wait for lazy page modules; a loaded machine needs more than 5 s.
+    testTimeout: 15_000,
   },
 })

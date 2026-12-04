@@ -5,6 +5,7 @@ using Oshpazim.Api.Auth;
 using Oshpazim.Api.Cooks;
 using Oshpazim.Api.Customers;
 using Oshpazim.Api.Deadlines;
+using Oshpazim.Api.Owner;
 using Oshpazim.Api.Telegram;
 using Oshpazim.Infrastructure;
 using Oshpazim.Infrastructure.Persistence;
@@ -38,6 +39,7 @@ builder.Services.AddInfrastructure();
 builder.Services.AddOshpazimAuth();
 builder.Services.AddOshpazimRateLimits();
 builder.Services.AddBotWebhooks();
+builder.Services.AddOwnerAndAdmin();
 builder.Services.AddOshpazimJobs(builder.Configuration);
 
 var app = builder.Build();
@@ -55,6 +57,9 @@ app.UseStatusCodePages();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
+
+// Owner only, by its own cookie (POST /api/admin/hangfire-session), not by a bearer token.
+app.MapOwnerHangfireDashboard();
 
 // Liveness: the process is up and serving requests. Dependencies are not checked,
 // so a database outage does not make the orchestrator restart a healthy process.
@@ -87,5 +92,8 @@ app.MapCustomerOrderEndpoints();
 app.MapBotWebhookEndpoints();
 app.MapInvoiceEndpoints();
 app.MapInviteEndpoints();
+app.MapAdminDashboardEndpoints();
+app.MapAdminCookEndpoints();
+app.MapHangfireSessionEndpoint();
 
 await app.RunAsync();

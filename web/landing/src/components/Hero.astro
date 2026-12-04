@@ -1,0 +1,103 @@
+---
+import PhoneMock from './PhoneMock.astro'
+import { config } from '../config'
+---
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="container hero__grid">
+    <div class="hero__copy">
+      <p class="pill">Uy oshpazlari va kichik oshxonalar uchun</p>
+      <h1 id="hero-title">Ofislardan buyurtmalar oʻzi yigʻilsin</h1>
+      <p class="lead">
+        Menyuni Telegram guruhga chiqaring, xodimlar bir bosishda buyurtma beradi. Qabul yopilgach, oshxona, qadoqlash va
+        yetkazish roʻyxatlari tayyor boʻladi.
+      </p>
+      <div class="actions">
+        <a class="btn btn--primary" href={config.ctaUrl} data-cta>Bepul sinab koʻrish</a>
+        <a class="btn btn--ghost" href="#qanday-ishlaydi">Qanday ishlaydi</a>
+      </div>
+      <p class="note">Mijozlaringiz hech narsa yuklamaydi: hammasi Telegram ichida.</p>
+    </div>
+    <div class="hero__visual">
+      <PhoneMock />
+    </div>
+  </div>
+</section>
+
+<style>
+  .hero {
+    padding-block: 24px var(--section-y);
+  }
+
+  .hero__grid {
+    display: grid;
+    gap: 48px;
+    align-items: center;
+  }
+
+  .pill {
+    display: inline-block;
+    margin-bottom: 20px;
+    padding: 4px 12px;
+    border-radius: var(--radius-pill);
+    background: var(--color-amber-soft);
+    color: var(--color-amber-ink);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  h1 {
+    max-width: 14ch;
+    font-size: clamp(2.375rem, 1.6rem + 3.3vw, 4rem);
+    font-weight: 700;
+    line-height: 1.06;
+    letter-spacing: -0.02em;
+  }
+
+  .lead {
+    max-width: 34rem;
+    margin-top: 20px;
+    color: var(--color-text);
+    font-size: 1.125rem;
+    line-height: 1.65;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 28px;
+  }
+
+  .actions .btn {
+    min-height: 52px;
+    font-size: 1.0625rem;
+  }
+
+  .note {
+    margin-top: 20px;
+    color: var(--color-muted);
+    font-size: 0.9375rem;
+  }
+
+  @media (max-width: 479px) {
+    .actions .btn {
+      flex: 1 1 100%;
+    }
+  }
+
+  @media (min-width: 960px) {
+    .hero {
+      padding-top: 48px;
+    }
+
+    .hero__grid {
+      grid-template-columns: minmax(0, 1fr) 340px;
+      gap: 64px;
+    }
+
+    .hero__visual {
+      margin-right: 60px;
+    }
+  }
+</style>

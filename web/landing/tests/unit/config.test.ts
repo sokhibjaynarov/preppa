@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import { LandingConfigError, parseLandingConfig, priceAnswer } from '../../src/lib/landing-config.ts'
+
+const base = { PUBLIC_PLATFORM_BOT_USERNAME: 'oshpazim_test_bot' }
+
+describe('PUBLIC_PLATFORM_BOT_USERNAME', () => {
+  it('builds the CTA link with src_landing', () => {
+    const config = parseLandingConfig(base)
+    assert.equal(config.ctaUrl, 'https://t.me/oshpazim_test_bot?start=src_landing')
+    assert.equal(config.botUsername, 'oshpazim_test_bot')
+  })
+
+  it('drops a leading @', () => {
+    assert.equal(parseLandingConfig({ PUBLIC_PLATFORM_BOT_USERNAME: '@oshpazim_bot' }).botUsername, 'oshpazim_bot')
+  })
+
+  it('fails when missing or empty', () => {
+    assert.throws(() => parseLandingConfig({}), LandingConfigError)
+    assert.throws(() => parseLandingConfig({ PUBLIC_PLATFORM_BOT_USERNAME: '  ' }), /is required/)
+  })
+
+  it('fails when it is not a Telegram username', () => {
+    for (const bad of ['abcd', 'has space', 'bad-name', 'a'.repeat(33), 'bot?start=x']) {
+      assert.throws(() => parseLandingConfig({ PUBLIC_PLATFORM_BOT_USERNAME: bad }), LandingConfigError, bad)
+    }
+  })
+})
+
+describe('FAQ price answer', () => {
+  it('has no price sentence when PUBLIC_PRICE_MONTHLY is empty', () => {
+    const config = parseLandingConfig({ ...base, PUBLIC_PRICE_MONTHLY: '' })
+    assert.equal(config.priceMonthly, null)
+    assert.equal(priceAnswer(config.priceMonthly), 'Sinov davri bepul.')
+    assert.equal(priceAnswer(parseLandingConfig(base).priceMonthly), 'Sinov davri bepul.')
+  })
+
+  it('adds the monthly price when set', () => {
+    const config = parseLandingConfig({ ...base, PUBLIC_PRICE_MONTHLY: ' 99 000 ' })
+    assert.equal(priceAnswer(config.priceMonthly), 'Sinov davri bepul. Keyin oyiga 99 000 soʻm.')
+  })
+})
+
+describe('footer contacts', () => {
+  it('are hidden when empty', () => {
+    const config = parseLandingConfig({ ...base, PUBLIC_CONTACT_PHONE: '', PUBLIC_CONTACT_TELEGRAM: '' })
+    assert.equal(config.phone, null)
+    assert.equal(config.telegram, null)
+  })
+
+  it('strip spaces from the tel: link and @ from the username', () => {
+    const config = parseLandingConfig({
+      ...base,
+      PUBLIC_CONTACT_PHONE: '+998 90 123 45 67',
+      PUBLIC_CONTACT_TELEGRAM: '@oshpazim_support',
+    })
+    assert.deepEqual(config.phone, { href: 'tel:+998901234567', label: '+998 90 123 45 67' })
+    assert.deepEqual(config.telegram, { href: 'https://t.me/oshpazim_support', label: '@oshpazim_support' })
+  })
+})
+
+describe('optional analytics and site URL', () => {
+  it('are null when empty', () => {
+    const config = parseLandingConfig(base)
+    assert.equal(config.cfAnalyticsToken, null)
+    assert.equal(config.siteUrl, null)
+  })
+
+  it('normalise the site URL to its origin', () => {
+    assert.equal(parseLandingConfig({ ...base, PUBLIC_SITE_URL: 'https://oshpazim.uz/' }).siteUrl, 'https://oshpazim.uz')
+    assert.throws(() => parseLandingConfig({ ...base, PUBLIC_SITE_URL: 'not a url' }), LandingConfigError)
+  })
+})

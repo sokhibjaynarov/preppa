@@ -1,0 +1,34 @@
+import { lazy, Suspense } from 'react'
+import { Outlet, Route, Routes } from 'react-router'
+import { PageLoading } from './components/PageLoading.tsx'
+import { AdminShell } from './shell/AdminShell.tsx'
+
+const DashboardPage = lazy(() =>
+  import('./pages/dashboard/DashboardPage.tsx').then((m) => ({ default: m.DashboardPage })),
+)
+const CooksPage = lazy(() => import('./pages/cooks/CooksPage.tsx').then((m) => ({ default: m.CooksPage })))
+const CookPage = lazy(() => import('./pages/cook/CookPage.tsx').then((m) => ({ default: m.CookPage })))
+const NotFoundPage = lazy(() =>
+  import('./pages/NotFoundPage.tsx').then((m) => ({ default: m.NotFoundPage })),
+)
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route
+        element={
+          <AdminShell>
+            <Suspense fallback={<PageLoading />}>
+              <Outlet />
+            </Suspense>
+          </AdminShell>
+        }
+      >
+        <Route index element={<DashboardPage />} />
+        <Route path="cooks" element={<CooksPage />} />
+        <Route path="cooks/:id" element={<CookPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
+  )
+}

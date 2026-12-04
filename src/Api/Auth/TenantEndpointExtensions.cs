@@ -7,15 +7,19 @@ public static class TenantEndpointExtensions
 {
     /// <summary>
     /// Cook panel endpoints: policy <see cref="Policies.Cook"/>, and the scope's tenant is the token's cook.
-    /// Handlers use plain queries, so another cook's rows are simply not found.
+    /// Handlers use plain queries, so another cook's rows are simply not found. Panel use counts as the cook's activity
+    /// (<see cref="Cooks.CookActivityTracker"/>, at most once per 5 minutes).
     /// </summary>
     public static RouteGroupBuilder RequireCookTenant(this RouteGroupBuilder group)
     {
         group.RequireAuthorization(Policies.Cook);
         group.AddEndpointFilter(async (context, next) =>
         {
-            var tenant = context.HttpContext.RequestServices.GetRequiredService<CookTenant>();
-            tenant.SetCook(context.HttpContext.User.GetCookId());
+            var services = context.HttpContext.RequestServices;
+            var cookId = context.HttpContext.User.GetCookId();
+            services.GetRequiredService<CookTenant>().SetCook(cookId);
+            await services.GetRequiredService<Cooks.CookActivityTracker>().TouchAsync(
+                services.GetRequiredService<Infrastructure.Persistence.OshpazimDbContext>(), cookId, context.HttpContext.RequestAborted);
             return await next(context);
         });
 

@@ -1,0 +1,48 @@
+import { AppShell } from '@astryxdesign/core/AppShell'
+import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav'
+import type { ReactNode } from 'react'
+import { useLocation } from 'react-router'
+import { useAdminSession, useSignOut } from '../auth/adminSessionContext.ts'
+import { t } from '../i18n/index.ts'
+import { HangfireNavItem } from './HangfireNavItem.tsx'
+
+export function AdminShell({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation()
+  const session = useAdminSession()
+  const signOut = useSignOut()
+  const isOwner = session.role === 'owner'
+
+  return (
+    <AppShell
+      contentPadding={0}
+      sideNav={
+        <SideNav
+          header={
+            <SideNavHeading
+              heading={t('app.title')}
+              headingHref="/"
+              subheading={t(isOwner ? 'role.owner' : 'role.support')}
+            />
+          }
+          footer={
+            <SideNavSection title={t('nav.signOut')} isHeaderHidden>
+              <SideNavItem label={t('nav.signOut')} onClick={() => signOut()} />
+            </SideNavSection>
+          }
+        >
+          <SideNavSection title={t('nav.label')} isHeaderHidden>
+            <SideNavItem label={t('nav.dashboard')} href="/" isSelected={pathname === '/'} />
+            <SideNavItem
+              label={t('nav.cooks')}
+              href="/cooks"
+              isSelected={pathname === '/cooks' || pathname.startsWith('/cooks/')}
+            />
+            {isOwner && <HangfireNavItem />}
+          </SideNavSection>
+        </SideNav>
+      }
+    >
+      {children}
+    </AppShell>
+  )
+}

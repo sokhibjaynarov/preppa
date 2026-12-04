@@ -52,6 +52,8 @@ services:
       Telegram__WebhookBaseUrl: ${TELEGRAM_WEBHOOK_BASE_URL:-}
       # Public https URL of the Mini App; empty gives bots no Mini App buttons (see deploy/.env.example).
       Telegram__MiniAppUrl: ${MINIAPP_URL:-}
+      # Admin panel URL for owner-bot links; empty gives /cook no link (see deploy/.env.example).
+      Admin__PanelUrl: ${ADMIN_URL:-}
       Auth__JwtSigningKey: ${JWT_SIGNING_KEY:?JWT_SIGNING_KEY is required (see deploy/.env.example)}
       # First owner's Telegram ID; empty disables the bootstrap (see deploy/.env.example).
       Auth__BootstrapOwnerTelegramId: ${OWNER_TELEGRAM_ID:-}

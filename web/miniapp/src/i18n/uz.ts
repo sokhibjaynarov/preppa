@@ -115,6 +115,7 @@ export const uz = {
   code_already_ordered: 'Bu mijozning buyurtmasi bor — uni tahrirlang',
   code_item_not_on_menu: "Taom bu menyuda yo'q",
   code_menu_already_published: "Menyu allaqachon e'lon qilingan",
+  code_cook_suspended: "Hisobingiz to'xtatilgan: yangi menyu e'lon qilib bo'lmaydi. Yordam uchun /help",
   code_menu_exists: 'Bu kunga menyu allaqachon bor',
   code_menu_published: "E'lon qilingan menyu taomma-taom o'zgartiriladi",
   code_no_previous_menu: "Nusxalash uchun oldingi menyu yo'q",

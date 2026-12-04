@@ -32,6 +32,11 @@ public sealed class JobsTests(ApiPostgresFixture fixture)
         Assert.Equal(Cron.Minutely(), jobs[CloseDeadlinesJob.Id]);
         Assert.Equal(Cron.Minutely(), jobs[DeadlineRemindersJob.Id]);
         Assert.Equal(RecurringJobsRegistrar.CleanupCron, jobs[CleanupExpiredLinksJob.Id]);
+
+        // Step 8: the nightly report checks its time every minute; the stats view and webhook health every 5 minutes.
+        Assert.Equal(Cron.Minutely(), jobs[Oshpazim.Api.Owner.NightlyOwnerReportJob.Id]);
+        Assert.Equal("*/5 * * * *", jobs[Oshpazim.Api.Owner.RefreshStatsViewJob.Id]);
+        Assert.Equal("*/5 * * * *", jobs[Oshpazim.Api.Owner.WebhookHealthCheckJob.Id]);
         Assert.Equal(TimeSpan.FromSeconds(5), Jobs.SchedulePollingInterval);
     }
 

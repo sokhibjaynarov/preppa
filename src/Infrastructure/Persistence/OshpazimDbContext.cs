@@ -40,6 +40,8 @@ public sealed partial class OshpazimDbContext(DbContextOptions<OshpazimDbContext
 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
+    public DbSet<AlertThrottle> AlertThrottles => Set<AlertThrottle>();
+
     public DbSet<RegistrationDraft> RegistrationDrafts => Set<RegistrationDraft>();
 
     public DbSet<BotCreationRequest> BotCreationRequests => Set<BotCreationRequest>();

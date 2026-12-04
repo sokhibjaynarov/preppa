@@ -17,6 +17,7 @@ public static class SchemaExpectations
         "message_templates", "bot_errors", "telegram_updates", "outbox_messages", "events", "audit_log",
         "dishes", "daily_menus", "daily_menu_items", "menu_posts", "orders", "order_items",
         "bonus_rules", "bonus_applications", "payments", "ledger_entries", "invoices", "courier_links",
+        "alert_throttles",
     ];
 
     /// <summary>Money in whole so'm: every one of these is bigint.</summary>

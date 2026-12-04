@@ -1,0 +1,124 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useApi } from './apiContext.ts'
+import { queryKeys } from './queryKeys.ts'
+import type {
+  CookActivityResponse,
+  CookDetail,
+  CookListQuery,
+  CookListResponse,
+  InviteResponse,
+  Plan,
+  UpdateCookRequest,
+} from './types.ts'
+
+/** The list query as a query string (also used by the CSV export). */
+export function cookListSearch(query: CookListQuery): string {
+  const params = new URLSearchParams()
+  if (query.status) params.set('status', query.status)
+  if (query.planId !== undefined) params.set('planId', String(query.planId))
+  if (query.activity) params.set('activity', query.activity)
+  if (query.source) params.set('source', query.source)
+  if (query.q) params.set('q', query.q)
+  if (query.sort) params.set('sort', query.sort)
+  if (query.dir) params.set('dir', query.dir)
+  return params.toString()
+}
+
+function withSearch(path: string, search: string): string {
+  return search === '' ? path : `${path}?${search}`
+}
+
+export function useCooks(query: CookListQuery) {
+  const api = useApi()
+  const search = cookListSearch(query)
+  return useQuery({
+    queryKey: queryKeys.cookList(search),
+    queryFn: ({ signal }) =>
+      api.request<CookListResponse>(withSearch('/api/admin/cooks', search), { signal }),
+    // Keep the rows on screen while a new filter loads.
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function usePlans() {
+  const api = useApi()
+  return useQuery({
+    queryKey: queryKeys.plans,
+    queryFn: ({ signal }) => api.request<Plan[]>('/api/admin/plans', { signal }),
+    staleTime: 5 * 60_000,
+  })
+}
+
+export function useCook(id: number) {
+  const api = useApi()
+  return useQuery({
+    queryKey: queryKeys.cook(id),
+    queryFn: ({ signal }) => api.request<CookDetail>(`/api/admin/cooks/${id}`, { signal }),
+  })
+}
+
+export function useCookActivity(id: number) {
+  const api = useApi()
+  return useQuery({
+    queryKey: queryKeys.cookActivity(id),
+    queryFn: ({ signal }) =>
+      api.request<CookActivityResponse>(`/api/admin/cooks/${id}/activity`, { signal }),
+  })
+}
+
+/** After a cook changes: the card gets the answer, the list and the dashboard refetch. */
+function useCookSaved(id: number) {
+  const queryClient = useQueryClient()
+  return (detail: CookDetail) => {
+    queryClient.setQueryData(queryKeys.cook(id), detail)
+    void queryClient.invalidateQueries({ queryKey: queryKeys.cooks })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard })
+  }
+}
+
+export function useUpdateCook(id: number) {
+  const api = useApi()
+  const onSaved = useCookSaved(id)
+  return useMutation({
+    mutationFn: (body: UpdateCookRequest) =>
+      api.request<CookDetail>(`/api/admin/cooks/${id}`, { method: 'PUT', body }),
+    onSuccess: onSaved,
+  })
+}
+
+export function useExtendTrial(id: number) {
+  const api = useApi()
+  const onSaved = useCookSaved(id)
+  return useMutation({
+    mutationFn: (days: number) =>
+      api.request<CookDetail>(`/api/admin/cooks/${id}/extend-trial`, { method: 'POST', body: { days } }),
+    onSuccess: onSaved,
+  })
+}
+
+export function useCreateCookInvite() {
+  const api = useApi()
+  return useMutation({
+    mutationFn: () =>
+      api.request<InviteResponse>('/api/admin/invites', { method: 'POST', body: { type: 'cook' } }),
+  })
+}
+
+/** Downloads the filtered list as `oshpazlar.csv` (the server writes an audit row). */
+export function useExportCooksCsv() {
+  const api = useApi()
+  return async (query: CookListQuery) => {
+    const blob = await api.download(withSearch('/api/admin/cooks.csv', cookListSearch(query)))
+    const url = URL.createObjectURL(blob)
+    try {
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = 'oshpazlar.csv'
+      document.body.append(anchor)
+      anchor.click()
+      anchor.remove()
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+  }
+}

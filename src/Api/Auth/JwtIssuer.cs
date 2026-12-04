@@ -65,6 +65,17 @@ public sealed class JwtIssuer(IOptions<AuthOptions> options, TimeProvider timePr
         return Issue(Audiences.Admin, _options.AdminTokenLifetime, claims);
     }
 
+    /// <summary>
+    /// The owner's Hangfire dashboard session (an HttpOnly cookie, not a bearer token): its own audience, so it never
+    /// passes as an admin or Mini App token, and the bearer handler never accepts it.
+    /// </summary>
+    public IssuedToken IssueHangfire(long userId, long telegramUserId, TimeSpan lifetime)
+    {
+        var claims = Claims(userId, telegramUserId);
+        claims[AuthClaims.Role] = Roles.Owner;
+        return Issue(Audiences.Hangfire, lifetime, claims);
+    }
+
     private static Dictionary<string, object> Claims(long userId, long telegramUserId) => new()
     {
         [AuthClaims.Subject] = userId.ToString(CultureInfo.InvariantCulture),

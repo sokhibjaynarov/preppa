@@ -224,6 +224,8 @@ public sealed class MenuPostSender(
         var cookId = await db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
             .Where(row => row.Id == menuId).Select(row => row.CookId).SingleAsync(cancellationToken);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        // The cook before the menu, as in a publish: a suspend in progress (cook FOR UPDATE) is waited for and seen.
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM cooks WHERE id = {cookId} FOR SHARE", cancellationToken);
         await db.Database.ExecuteSqlAsync(
             $"SELECT 1 FROM daily_menus WHERE id = {menuId} AND cook_id = {cookId} FOR UPDATE", cancellationToken);
         var menu = await db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name]).SingleAsync(row => row.Id == menuId, cancellationToken);
@@ -233,7 +235,24 @@ public sealed class MenuPostSender(
             return;
         }
 
-        if (menu.DeadlineAt > now)
+        var suspended = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
+            .AnyAsync(cook => cook.Id == cookId && cook.Status == CookStatus.Suspended, cancellationToken);
+        if (suspended)
+        {
+            // Suspended after scheduling: no new menu goes out (SPEC "Oshpaz holatlari").
+            menu.Status = MenuStatus.Draft;
+            menu.PublishAt = null;
+            await db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name])
+                .Where(post => post.MenuId == menuId && post.CookId == cookId)
+                .ExecuteDeleteAsync(cancellationToken);
+            await alerts.NotifyCookAsync(
+                cookId,
+                "cook.menu_not_published_suspended",
+                null,
+                cancellationToken,
+                ("date", menu.Date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)));
+        }
+        else if (menu.DeadlineAt > now)
         {
             menu.Status = MenuStatus.Open;
         }
