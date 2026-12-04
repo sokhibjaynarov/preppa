@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Oshpazim.Api.Telegram.Platform;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Users;
+using Oshpazim.Infrastructure.Images;
 using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
 using Oshpazim.Infrastructure.Telegram.Bots;
@@ -29,6 +30,9 @@ public sealed class BotProvisioner(
     MiniAppLinks links,
     PlatformAlerts alerts,
     AfterCommit afterCommit,
+    ImageUploads uploads,
+    IImageStore images,
+    ImageGate imageGate,
     TimeProvider time,
     ILogger<BotProvisioner> logger)
 {
@@ -65,7 +69,7 @@ public sealed class BotProvisioner(
         var cook = await (
                 from candidate in db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
                 where candidate.Id == row.CookId
-                select new CookProfile(candidate.DisplayName, candidate.PhotoFileId))
+                select new CookProfile(candidate.Id, candidate.DisplayName, candidate.PhotoFileId, candidate.PhotoKey))
             .SingleAsync(cancellationToken);
         var target = new BotTarget(botId, row.CookId);
         var now = time.GetUtcNow();
@@ -80,7 +84,8 @@ public sealed class BotProvisioner(
                     step.DoneAt = time.GetUtcNow();
                     step.LastError = null;
                 }
-                catch (Exception exception) when (exception is BotCallFailedException { IsUnauthorized: false } or ProfileTextTooLongException)
+                catch (Exception exception) when (exception is BotCallFailedException { IsUnauthorized: false } or ProfileTextTooLongException
+                    or Amazon.S3.AmazonS3Exception or HttpRequestException)
                 {
                     step.Attempts++;
                     step.LastError = Describe(exception);
@@ -203,21 +208,62 @@ public sealed class BotProvisioner(
     }
 
     /// <summary>
-    /// The photo sent at registration (a file of the platform bot) becomes the bot's photo. It is read into memory
-    /// once and every attempt, 429 retries included, uploads it from a fresh stream. A cook without one has nothing
-    /// to set.
+    /// The bot's photo is the cook's photo in R2 (step 5, decision 8). The photo sent at registration (a file of the
+    /// platform bot) is copied there first, as 800 px WebP in <c>cooks.photo_key</c>; then the stored photo goes to
+    /// Telegram as JPEG. Without R2 (not configured) the registration photo goes to Telegram as it came. Every attempt,
+    /// 429 retries included, uploads from a fresh stream. A cook without any photo has nothing to set.
     /// </summary>
     private async Task ApplyPhotoAsync(BotTarget target, CookProfile cook, CancellationToken cancellationToken)
     {
-        if (cook.PhotoFileId is not { } fileId)
+        var key = cook.PhotoKey;
+        byte[]? registrationPhoto = null;
+        if (key is null && cook.PhotoFileId is { } fileId)
+        {
+            registrationPhoto = await DownloadAsync(fileId, cancellationToken);
+            key = await CopyToR2Async(cook.Id, registrationPhoto, cancellationToken);
+        }
+
+        byte[] photo;
+        if (key is not null && await StoredAsync(key, cancellationToken) is { } stored)
+        {
+            photo = await imageGate.RunAsync(() => ImageProcessor.ToJpeg(stored), cancellationToken);
+        }
+        else if (registrationPhoto is not null)
+        {
+            photo = registrationPhoto;
+        }
+        else
         {
             return;
         }
 
+        await CallAsync(
+            target,
+            "setMyProfilePhoto",
+            (client, ct) => client.SetMyProfilePhoto(
+                new InputProfilePhotoStatic { Photo = InputFile.FromStream(new MemoryStream(photo), "photo.jpg") }, ct),
+            cancellationToken);
+    }
+
+    /// <summary>The stored photo; null when R2 is not configured (then there is no stored photo to read).</summary>
+    private async Task<byte[]?> StoredAsync(string key, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await images.GetAsync(key, cancellationToken);
+        }
+        catch (ImageStoreUnavailableException)
+        {
+            return null;
+        }
+    }
+
+    private async Task<byte[]> DownloadAsync(string fileId, CancellationToken cancellationToken)
+    {
         var file = await gateway.CallAsync(
             clients.PlatformTarget, null, "getFile", (client, ct) => client.GetFile(fileId, ct), cancellationToken);
         var path = file.FilePath ?? throw new BotCallFailedException("getFile", null, "no file path");
-        var photo = await gateway.CallAsync(
+        return await gateway.CallAsync(
             clients.PlatformTarget,
             null,
             "downloadFile",
@@ -228,13 +274,36 @@ public sealed class BotProvisioner(
                 return buffer.ToArray();
             },
             cancellationToken);
+    }
 
-        await CallAsync(
-            target,
-            "setMyProfilePhoto",
-            (client, ct) => client.SetMyProfilePhoto(
-                new InputProfilePhotoStatic { Photo = InputFile.FromStream(new MemoryStream(photo), "photo.jpg") }, ct),
-            cancellationToken);
+    /// <summary>
+    /// Stores the registration photo in R2 and records its key, unless the cook set a photo in the panel meanwhile
+    /// (that one wins). Null when R2 is not configured or the file is not an image we accept.
+    /// </summary>
+    private async Task<string?> CopyToR2Async(long cookId, byte[] photo, CancellationToken cancellationToken)
+    {
+        string key;
+        try
+        {
+            key = await uploads.UploadAsync(new MemoryStream(photo), $"cooks/{cookId}/photo", cancellationToken);
+        }
+        catch (Exception exception) when (exception is ImageStoreUnavailableException or ImageRejectedException)
+        {
+            logger.LogWarning("Cook {CookId}: registration photo not copied to R2 ({ExceptionType}).", cookId, exception.GetType().Name);
+            return null;
+        }
+
+        var recorded = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(cook => cook.Id == cookId && cook.PhotoKey == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(cook => cook.PhotoKey, key), cancellationToken);
+        if (recorded == 1)
+        {
+            return key;
+        }
+
+        await images.DeleteAsync(key, cancellationToken);
+        return await db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(cook => cook.Id == cookId).Select(cook => cook.PhotoKey).SingleAsync(cancellationToken);
     }
 
     private Task CallAsync(BotTarget target, string method, Func<ITelegramBotClient, CancellationToken, Task> call, CancellationToken cancellationToken) =>
@@ -255,7 +324,7 @@ public sealed class BotProvisioner(
     private static TimeSpan RetryDelay(int attempts) =>
         TimeSpan.FromTicks(Math.Min(FirstRetry.Ticks << Math.Min(attempts - 1, 20), MaxRetry.Ticks));
 
-    private sealed record CookProfile(string DisplayName, string? PhotoFileId);
+    private sealed record CookProfile(long Id, string DisplayName, string? PhotoFileId, string? PhotoKey);
 }
 
 /// <summary>A profile text longer than Telegram allows; the step waits for the cook to shorten it.</summary>

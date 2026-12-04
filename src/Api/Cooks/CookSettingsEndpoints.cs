@@ -4,6 +4,8 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Oshpazim.Api.Auth;
+using Oshpazim.Api.Telegram.Provisioning;
+using Oshpazim.Api.Telegram;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Users;
 using Oshpazim.Infrastructure.Images;
@@ -126,6 +128,8 @@ public static class CookSettingsEndpoints
             IImageStore store,
             ImageUrls urls,
             ILogger<CookSettingsResponse> logger,
+            BotSetup setup,
+            ProvisioningSignal provisioning,
             CancellationToken cancellationToken) =>
         {
             var cookId = user.GetCookId();
@@ -135,10 +139,26 @@ public static class CookSettingsEndpoints
                 return problem;
             }
 
+            // The bot's photo follows the cook's (SPEC "Oshpaz botini yaratish" step 6): its photo step is reopened
+            // under the bot's lock, and the set-up job sets it from R2.
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            var bot = await db.CookBots.FirstOrDefaultAsync(cancellationToken);
+            if (bot is not null)
+            {
+                await setup.LockAsync(bot.BotId, cancellationToken);
+            }
+
             var cook = await db.Cooks.SingleAsync(row => row.Id == cookId, cancellationToken);
             var previous = cook.PhotoKey;
             cook.PhotoKey = key;
             await db.SaveChangesAsync(cancellationToken);
+            if (bot is not null)
+            {
+                await setup.OpenAsync(bot, [BotSetupStepKind.Photo], cancellationToken);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+            provisioning.Notify();
             await CookPhotos.DeleteQuietlyAsync(store, previous, logger);
             return TypedResults.Ok(await LoadAsync(db, cookId, urls, cancellationToken));
         }).AsPhotoUpload();

@@ -46,8 +46,11 @@ public sealed class FakeTelegramApi : HttpMessageHandler
     private readonly ConcurrentDictionary<long, bool> _profilePhotos = new();
     private long _nextMessageId = 100;
 
-    /// <summary>Bytes served for any file download (<c>/file/bot&lt;token&gt;/…</c>).</summary>
-    public byte[] FileContent { get; set; } = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 0xFF, 0xD9];
+    /// <summary>
+    /// Bytes served for any file download (<c>/file/bot&lt;token&gt;/…</c>): a real 1200×900 JPEG, like a photo a cook
+    /// sends at registration.
+    /// </summary>
+    public byte[] FileContent { get; set; } = RegistrationPhoto();
 
     /// <summary>Username <c>getMe</c> reports for a bot; default <c>bot&lt;id&gt;_bot</c>.</summary>
     public Func<long, string> UsernameOf { get; set; } = botId => "bot" + botId.ToString(CultureInfo.InvariantCulture) + "_bot";
@@ -182,6 +185,19 @@ public sealed class FakeTelegramApi : HttpMessageHandler
             _scripted.RemoveAt(index);
             return response;
         }
+    }
+
+    public static byte[] RegistrationPhoto()
+    {
+        using var bitmap = new SkiaSharp.SKBitmap(1200, 900);
+        using (var canvas = new SkiaSharp.SKCanvas(bitmap))
+        {
+            canvas.Clear(SkiaSharp.SKColors.Teal);
+        }
+
+        using var image = SkiaSharp.SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SkiaSharp.SKEncodedImageFormat.Jpeg, 80);
+        return data.ToArray();
     }
 
     private FakeTelegramResponse Default(TelegramCall call) => call.Method switch
