@@ -12,6 +12,11 @@ internal sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outb
         builder.Property(message => message.Payload).HasColumnType("jsonb");
         builder.Property(message => message.FailureAlert).HasColumnType("jsonb");
 
+        // One alert per event and owner (the deadline summary is several messages; any of them may fail).
+        builder.HasIndex(message => new { message.AlertKey, message.ChatId })
+            .IsUnique()
+            .HasFilter("alert_key IS NOT NULL");
+
         // The sender's lookup: what is still to be sent, by due time.
         builder.HasIndex(message => message.NextAttemptAt)
             .HasFilter("sent_at IS NULL AND failed_at IS NULL")

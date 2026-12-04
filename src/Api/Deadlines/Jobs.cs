@@ -30,6 +30,7 @@ public static class Jobs
     {
         services.AddScoped<DeadlineSummary>();
         services.AddScoped<CookNotifications>();
+        services.AddScoped<DueMenus>();
         services.AddSingleton<CloseDeadlinesJob>();
         services.AddSingleton<DeadlineRemindersJob>();
         services.AddScoped<CleanupExpiredLinksJob>();

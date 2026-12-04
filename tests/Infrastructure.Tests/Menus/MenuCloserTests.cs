@@ -329,6 +329,50 @@ public sealed class MenuCloserTests(PostgresFixture fixture)
         Assert.Equal(CloseNowResult.NotFound, result);
     }
 
+    // ---- Past the deadline, not closed yet ----
+
+    [Fact]
+    public async Task PastDeadlineNotClosed_OrderServiceRefusesEvenTheCook_CloseIfDueClosesOnce()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: 2);
+        await PlaceEachAsync(seed, 1);
+        _clock.Now = seed.DeadlineAt.AddSeconds(1);
+
+        // The service alone never takes an order on an open menu past its deadline, not even the cook's late one:
+        // the cook's endpoint closes the menu first (DueMenus).
+        Assert.Equal(OrderError.DeadlinePassed, (await PlaceAsync(seed, seed.Customers[1], allowClosedMenu: true)).Error);
+        Assert.Equal(OrderError.DeadlinePassed, (await PlaceAsync(seed, seed.Customers[1])).Error);
+
+        var tenant = new CookTenant();
+        tenant.SetCook(seed.CookId);
+        await using var db = fixture.CreateContext(tenant);
+        var closer = new MenuCloser(db, tenant, _clock);
+        Assert.True(await closer.CloseIfDueAsync(seed.MenuId, null, Ct));
+        Assert.False(await closer.CloseIfDueAsync(seed.MenuId, null, Ct));
+        Assert.Single(await ChargesAsync(seed));
+        Assert.Null(await CloseNextAsync(seed)); // nothing left for the job
+
+        var late = await PlaceAsync(seed, seed.Customers[1], allowClosedMenu: true);
+        Assert.True(late.AfterClose);
+    }
+
+    [Fact]
+    public async Task CloseIfDue_BeforeDeadlineOrOtherCook_DoesNothing()
+    {
+        var mine = await OrderSeed.CreateAsync(fixture, Ct);
+        var theirs = await OrderSeed.CreateAsync(fixture, Ct);
+        _clock.Now = mine.DeadlineAt.AddSeconds(-1);
+        var tenant = new CookTenant();
+        tenant.SetCook(mine.CookId);
+        await using var db = fixture.CreateContext(tenant);
+        var closer = new MenuCloser(db, tenant, _clock);
+
+        Assert.False(await closer.CloseIfDueAsync(mine.MenuId, null, Ct));
+        _clock.Now = theirs.DeadlineAt.AddSeconds(1);
+        Assert.False(await closer.CloseIfDueAsync(theirs.MenuId, null, Ct));
+        Assert.Equal(MenuStatus.Open, await MenuStatusAsync(theirs));
+    }
+
     // ---- Late phone order and cancel after the close (step 7 decision 5) ----
 
     [Fact]
@@ -414,12 +458,6 @@ public sealed class MenuCloserTests(PostgresFixture fixture)
 
     private async Task<OrderResult> PlaceAsync(OrderSeed seed, long customer, bool allowClosedMenu = false)
     {
-        var now = _clock.Now;
-        if (!allowClosedMenu && now >= seed.DeadlineAt && await MenuStatusAsync(seed) == MenuStatus.Open)
-        {
-            throw new InvalidOperationException("Place orders before the deadline.");
-        }
-
         await using var db = fixture.CreateContext(seed.CookId);
         return await new OrderService(db, _clock).PlaceAsync(
             new PlaceOrderRequest(Guid.NewGuid(), seed.MenuId, customer, seed.OfficeId, [new OrderLine(seed.PlovItemId, 1)],

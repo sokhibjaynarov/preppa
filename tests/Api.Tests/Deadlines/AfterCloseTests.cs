@@ -5,6 +5,7 @@ using Oshpazim.Api.Cooks;
 using Oshpazim.Api.Tests.Customers;
 using Oshpazim.Api.Tests.Telegram;
 using Oshpazim.Domain.Finance;
+using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
 using Oshpazim.Domain.Platform;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
@@ -61,6 +62,73 @@ public sealed class AfterCloseTests(ApiPostgresFixture fixture)
         using var response = await CustomerApi.PlaceAsync(client, world.MenuId, CustomerApi.OrderBody(lines: [(world.PlovItemId, 1)]));
 
         await CustomerApi.AssertProblemAsync(response, HttpStatusCode.Conflict, "menu_not_open");
+    }
+
+    // ---- Past the deadline, before the job has closed the menu ----
+
+    [Fact]
+    public async Task PastDeadlineNotClosed_CustomerOrderRefused_MenuStaysOpenForTheJob()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        await PassDeadlineAsync(Services, world.MenuId);
+        var customer = await CustomerApi.CustomerAsync(Services, world);
+        using var client = fixture.CreateClient(customer.Token);
+
+        using var response = await CustomerApi.PlaceAsync(client, world.MenuId, CustomerApi.OrderBody(lines: [(world.PlovItemId, 1)]));
+
+        await CustomerApi.AssertProblemAsync(response, HttpStatusCode.Conflict, "deadline_passed");
+        Assert.Equal(MenuStatus.Open, await MenuStatusAsync(world));
+        Assert.Empty(await CookMessagesAsync(fixture, world.Cook));
+    }
+
+    [Fact]
+    public async Task PastDeadlineNotClosed_CookPhoneOrder_ClosesMenuFirstThenLateOrder()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services, plovLimit: null);
+        var (_, onTime) = await OrderAsync(fixture, world, "Dilnoza");
+        await PassDeadlineAsync(Services, world.MenuId);
+        using var cook = CookClient(fixture, world.Cook);
+        var phone = await ReadAsync<CookCustomerResponse>(await PostAsync(
+            cook, "/api/cook/customers", new { name = "Telefon mijoz", phone = Seed.ApiSeed.NextPhone(), officeId = world.OfficeId }));
+
+        using var response = await PostAsync(cook, $"/api/cook/menus/{world.MenuId}/orders", new
+        {
+            clientRequestId = Guid.NewGuid(), cookCustomerId = phone.Id, items = new[] { new { menuItemId = world.PlovItemId, qty = 1 } }, paymentMethod = "cash",
+        });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var late = (await ReadAsync<PlacedOrderResponse>(response)).Order;
+        Assert.Equal(OrderStatus.Preparing, late.Status);
+        Assert.Equal(MenuStatus.Closed, await MenuStatusAsync(world));
+        Assert.Empty(await CloseAsync(Services, world.Cook.CookId)); // the job finds it closed
+
+        // The summary of the close (3 lists, without the late order), then the short late-order note.
+        var messages = await CookMessagesAsync(fixture, world.Cook);
+        Assert.Equal(4, messages.Count);
+        Assert.Contains("Buyurtmalar: 1 ta, jami 35 000 so'm", messages[0]);
+        Assert.StartsWith("Qo'shimcha buyurtma", messages[3]);
+        Assert.EndsWith("Plov × 2", messages[3]);
+        var charges = await WithDbAsync(Services, db => db.LedgerEntries.IgnoreQueryFilters([TenantFilter.Name, CustomerFilter.Name])
+            .Where(entry => entry.CookId == world.Cook.CookId && entry.Type == LedgerEntryType.OrderCharge)
+            .Select(entry => entry.OrderId!.Value).ToListAsync(Ct));
+        Assert.Equal(new[] { onTime, late.Id }.Order(), charges.Order());
+    }
+
+    [Fact]
+    public async Task PastDeadlineNotClosed_CookCancel_ClosesMenuFirstThenReversesTheCharge()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        var (_, orderId) = await OrderAsync(fixture, world, "Dilnoza");
+        await PassDeadlineAsync(Services, world.MenuId);
+        using var cook = CookClient(fixture, world.Cook);
+
+        using var response = await PostAsync(cook, $"/api/cook/orders/{orderId}/cancel", new { });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(MenuStatus.Closed, await MenuStatusAsync(world));
+        var entries = await WithDbAsync(Services, db => db.LedgerEntries.IgnoreQueryFilters([TenantFilter.Name, CustomerFilter.Name])
+            .Where(entry => entry.OrderId == orderId).OrderBy(entry => entry.Id).Select(entry => new { entry.Type, entry.Amount }).ToListAsync(Ct));
+        Assert.Equal([(LedgerEntryType.OrderCharge, -35_000L), (LedgerEntryType.Adjustment, 35_000L)], entries.Select(entry => (entry.Type, entry.Amount)));
     }
 
     // ---- Cancel after the close: charge reversed, customer told ----
@@ -212,6 +280,10 @@ public sealed class AfterCloseTests(ApiPostgresFixture fixture)
             return await CustomerApi.ReadAsync<T>(Services, response);
         }
     }
+
+    private Task<MenuStatus> MenuStatusAsync(CustomerWorld world) =>
+        WithDbAsync(Services, db => db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(menu => menu.Id == world.MenuId).Select(menu => menu.Status).SingleAsync(Ct));
 
     /// <summary>The part of <c>GET /api/customer/balance</c> these tests read.</summary>
     private sealed record CustomerBalanceView(long Debt);

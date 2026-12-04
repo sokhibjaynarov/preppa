@@ -80,6 +80,10 @@ jobs:
           key=$(grep '^JWT_SIGNING_KEY=' deploy/.env | cut -d= -f2-)
           deploy/smoke/image-upload.sh https://localhost "$key" docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At'
 
+      - name: Hangfire closes a menu after its deadline (CloseDeadlines, within a minute of the run)
+        run: |
+          deploy/smoke/deadline-close.sh docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At'
+
       - name: API applied the EF Core migrations on startup
         run: |
           result=$(docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At' <<'SQL'

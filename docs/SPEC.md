@@ -127,7 +127,7 @@ Bot mijozga shaxsiy xabar yuboradi: buyurtma qabul qilinganda (6-qadam), yo'lga 
 Qoidalar:
 
 - Buyurtma faqat deadline'gacha qabul qilinadi, vaqtni server tekshiradi.
-- Istisno (7-qadam): oshpaz yopilgan, lekin hali yetkazilmagan menyuga kech buyurtma qo'sha oladi (telefon buyurtmasi). Kech buyurtma darhol "tayyorlanmoqda" bo'ladi, bonus olmaydi (bonus qayta hisoblanmaydi) va uning ledger yozuvi shu tranzaksiyada yoziladi. Butun xulosa qayta yuborilmaydi: oshpazga platforma boti orqali qisqa "Qo'shimcha buyurtma" xabari ketadi (kim, qaysi ofis, nima va yangilangan oshxona jami). Oshpaz yopilgan menyudagi buyurtmani bekor qila oladi: porsiyalar bo'shatiladi, ledger'ga +total `adjustment` yoziladi, bonus qayta hisoblanmaydi, mijozga oshpaz botidan xabar ketadi (`can_message` bo'lsa). Mijoz yopilgan menyudagi buyurtmasini bekor qila olmaydi. Yopilgan menyudagi buyurtmani tahrirlash (ledger tuzatishi bilan) — 9-qadam. "Bugun" ekranida deadline'ni 15 daqiqaga uzaytirish tugmasi bor: menyu ochiq va deadline o'tmagan bo'lsagina ishlaydi (menyu `FOR UPDATE` bilan qulflanadi). (7-qadam)
+- Istisno (7-qadam): oshpaz yopilgan, lekin hali yetkazilmagan menyuga kech buyurtma qo'sha oladi (telefon buyurtmasi). Kech buyurtma darhol "tayyorlanmoqda" bo'ladi, bonus olmaydi (bonus qayta hisoblanmaydi) va uning ledger yozuvi shu tranzaksiyada yoziladi. Butun xulosa qayta yuborilmaydi: oshpazga platforma boti orqali qisqa "Qo'shimcha buyurtma" xabari ketadi (kim, qaysi ofis, nima va yangilangan oshxona jami). Oshpaz yopilgan menyudagi buyurtmani bekor qila oladi: porsiyalar bo'shatiladi, ledger'ga +total `adjustment` yoziladi, bonus qayta hisoblanmaydi, mijozga oshpaz botidan xabar ketadi (`can_message` bo'lsa). Mijoz yopilgan menyudagi buyurtmasini bekor qila olmaydi. Deadline o'tgan, lekin job menyuni hali yopmagan oraliqda (bir daqiqagacha) mijoz buyurtmasi rad etiladi; oshpazning telefon buyurtmasi yoki bekor qilishi esa avval menyuni job bilan bir xil yo'l bilan yopadi, keyin yopilgandan keyingi amal sifatida bajariladi. Yopilgan menyudagi buyurtmani tahrirlash (ledger tuzatishi bilan) — 9-qadam. "Bugun" ekranida deadline'ni 15 daqiqaga uzaytirish tugmasi bor: menyu ochiq va deadline o'tmagan bo'lsagina ishlaydi (menyu `FOR UPDATE` bilan qulflanadi). (7-qadam)
 - Porsiya tugasa, taom "Tugadi" bo'ladi. Oxirgi porsiyani ikki kishi bir vaqtda olsa, faqat bittasiniki o'tadi.
 - Bir mijoz bitta menyuga bitta buyurtma beradi va uni deadline'gacha tahrirlay oladi.
 - Buyurtmani faqat deadline'gacha tahrirlash yoki bekor qilish mumkin. Tahrirda `sold_count` farq bo'yicha o'zgaradi: kamaygan taomlar porsiyasi bo'shatiladi, ko'payganlari limit bilan bitta atomik UPDATE orqali olinadi; hammasi bitta tranzaksiyada. Birorta taomga porsiya yetmasa, butun tahrir rad etiladi va hech narsa o'zgarmaydi. Buyurtma bekor qilinganda ham porsiyalar bo'shatiladi.
@@ -361,7 +361,7 @@ Xatolar: 2 (bot guruhdan chiqarilgan: 1)
 | --- | --- | --- |
 | Yangi oshpaz ro'yxatdan o'tdi | Owner | Darhol |
 | Bot guruhdan chiqarildi | Oshpaz va owner | Darhol |
-| Deadline xulosasi yuborilmadi | Owner | Darhol (outbox xabarni butunlay yubora olmasa; `outbox_messages.failure_alert`) |
+| Deadline xulosasi yuborilmadi | Owner | Darhol, menyu bo'yicha bir marta (xulosaning qaysi qismi yetmasa ham; `outbox_messages.failure_alert`, `alert_key`) |
 | Menyu 3 marta ketma-ket yopilmadi | Owner | Darhol |
 | Webhook'da 50+ kutayotgan update yoki 5 daqiqada xato | Owner | 30 daqiqada ko'pi bilan bir marta |
 | Sinov 3 kundan keyin tugaydi | Oshpaz | Kuniga bir marta |
@@ -571,7 +571,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Bot guruhga qo'shilgandan keyin 1 daqiqa ichida guruh oshpaz panelida ko'rinadi. (4-qadam)
 - [ ] Platforma botida oshpaz uchun `/today` bugungi holatni qisqacha, `/summary` joriy xulosani hozir yuboradi; boshqa foydalanuvchiga oshpaz ma'lumoti chiqmaydi. (7-qadam; 7-qadam qarori: oshpaz boti faqat mijozlar uchun)
 - [ ] "Kechagi menyuni nusxalash" va e'lon qilish birgalikda 1 daqiqadan kam vaqt oladi. (5-qadam)
-- [ ] Deadline'dan keyin 1 daqiqa ichida oshpazga oshxona, qadoqlash va yetkazish ro'yxatlari keladi. (7-qadam)
+- [ ] Deadline'dan keyin 1 daqiqa ichida oshpazga oshxona, qadoqlash va yetkazish ro'yxatlari keladi. (7-qadam; ishlab turgan Hangfire bilan CI compose smoke testida ham tekshiriladi)
 - [ ] Chegarasi 10 bo'lgan ofisdan 10 ta buyurtma kelsa, hammasida yetkazish 0 so'm bo'ladi. Deadline'gacha bittasi bekor qilinsa, bonus qo'llanmaydi. (7-qadam)
 - [ ] To'lov belgilansa, balans darhol yangilanadi va buyurtmalar eng eskisidan boshlab "to'landi" bo'ladi. (7-qadam: buyurtma va ofis bo'yicha "To'landi", balans darhol; umumiy summani eng eskisidan taqsimlash 9-qadam)
 - [ ] Menyu e'lon qilinganda tanlangan har bir guruh uchun `menu_posts`da `pending` qator yaratiladi. (4–5-qadam)

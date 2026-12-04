@@ -205,6 +205,31 @@ public sealed class CloseDeadlinesTests(ApiPostgresFixture fixture)
         Assert.Contains("403", alert.Field("text"));
     }
 
+    [Fact]
+    public async Task EverySummaryPartRefused_EachOwnerAlertedOnce()
+    {
+        var owner = await ApiSeed.SeedAdminAsync(Services, AdminRole.Owner);
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        await OrderAsync(fixture, world, "Dilnoza"); // with an order the summary is 3 messages
+        var cookChat = world.Cook.OwnerTelegramId.ToString(CultureInfo.InvariantCulture);
+        var forbidden = FakeTelegramResponse.Error(403, "Forbidden: bot was blocked by the user");
+        Telegram.Enqueue(TelegramUpdates.PlatformBotId(Services), "sendMessage", call => call.Field("chat_id") == cookChat, forbidden, forbidden, forbidden);
+
+        await CloseMenuAsync(Services, world);
+        await Outbox.DrainedAsync(Services, world.Cook.OwnerTelegramId);
+
+        var parts = await WithDbAsync(Services, db => db.OutboxMessages
+            .Where(message => message.ChatId == world.Cook.OwnerTelegramId).Select(message => message.FailedAt).ToListAsync(Ct));
+        Assert.Equal(3, parts.Count);
+        Assert.All(parts, failedAt => Assert.NotNull(failedAt)); // every part failed for good
+        var alerts = (await Outbox.MessagesAsync(fixture.Factory, TelegramUpdates.PlatformBotId(Services), owner.TelegramId))
+            .Select(call => call.Field("text")!)
+            .Where(text => text.Contains($"Cook {world.Cook.BotId}", StringComparison.Ordinal))
+            .ToList();
+        var alert = Assert.Single(alerts);
+        Assert.Contains("xulosasi oshpazga yuborilmadi", alert);
+    }
+
     // ---- "Qabulni hozir yopish" closes at once ----
 
     [Fact]

@@ -124,6 +124,33 @@ public sealed class MenuCloser(OshpazimDbContext db, CookTenant tenant, TimeProv
         return (CloseNowResult.Closed, closed);
     }
 
+    /// <summary>
+    /// The cook acts on a menu whose deadline has passed but which the job has not closed yet: it is closed now, by the
+    /// same path as the job, so the action can follow as an after-close one. Waits for orders in flight (FOR UPDATE).
+    /// False when the menu is not open or its deadline has not passed (nothing to close; the job may have closed it).
+    /// Needs the cook's tenant.
+    /// </summary>
+    public async Task<bool> CloseIfDueAsync(
+        long menuId, Func<ClosedMenu, CancellationToken, Task>? beforeCommit, CancellationToken cancellationToken)
+    {
+        var cookId = tenant.CookId ?? throw new InvalidOperationException("Closing a due menu needs the cook's tenant.");
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM daily_menus WHERE id = {menuId} AND cook_id = {cookId} FOR UPDATE", cancellationToken);
+        var now = clock.GetUtcNow();
+        var due = await db.DailyMenus.AsNoTracking()
+            .AnyAsync(menu => menu.Id == menuId && menu.Status == MenuStatus.Open && menu.DeadlineAt <= now, cancellationToken);
+        if (!due)
+        {
+            return false;
+        }
+
+        await CloseLockedAsync(menuId, now, beforeCommit, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        db.ChangeTracker.Clear();
+        return true;
+    }
+
     /// <summary>The close itself; the menu is locked FOR UPDATE in the current transaction and the tenant is its cook.</summary>
     private async Task<ClosedMenu> CloseLockedAsync(
         long menuId, DateTimeOffset now, Func<ClosedMenu, CancellationToken, Task>? beforeCommit, CancellationToken cancellationToken)

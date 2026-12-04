@@ -39,6 +39,7 @@ public sealed class CookNotifications(
             .Where(menu => menu.Id == menuId && menu.CookId == cookId).Select(menu => menu.Date).SingleAsync(cancellationToken);
         var failureAlert = new OutboxFailureAlert(
             "owner.summary_failed",
+            $"summary:{menuId}",
             new Dictionary<string, string> { ["cook"] = owner.CookName, ["date"] = Date(date) });
         foreach (var message in await summary.RenderAsync(menuId, cookId, owner.Language, cancellationToken))
         {

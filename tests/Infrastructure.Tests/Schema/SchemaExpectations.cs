@@ -69,6 +69,7 @@ public static class SchemaExpectations
         new("ledger_entries", "order_id", "type = 'order_charge'::text", false),
         new("ledger_entries", "order_id", "type = 'payment'::text AND order_id IS NOT NULL", false),
         new("bonus_applications", "rule_id, order_id", null, false),
+        new("outbox_messages", "alert_key, chat_id", "alert_key IS NOT NULL", false),
 
         // Required by REFRESH MATERIALIZED VIEW CONCURRENTLY.
         new("v_cook_daily_stats", "cook_id, date", null, false),

@@ -160,7 +160,10 @@ public sealed class OutboxSender(
 
     /// <summary>
     /// A message that carries an <see cref="OutboxFailureAlert"/> (the deadline summary) failed for good: the owners hear
-    /// about it, in the same transaction that marks it failed. The alert itself carries none, so this never loops.
+    /// about its event once, in the same transaction that marks it failed; a later failing message of the same event
+    /// adds nothing. Two failing at the very same moment collide on the unique <c>(alert_key, chat_id)</c>: the loser
+    /// rolls back and is retried next round, when the alert is already there. The alert itself carries none, so this
+    /// never loops.
     /// </summary>
     private static async Task AlertOwnersAsync(IServiceProvider services, OutboxMessage message, CancellationToken cancellationToken)
     {
@@ -170,7 +173,7 @@ public sealed class OutboxSender(
         }
 
         var values = alert.Values.Select(pair => (pair.Key, pair.Value)).Append(("error", message.LastError ?? "")).ToArray();
-        await services.GetRequiredService<Platform.PlatformAlerts>().NotifyOwnersAsync(alert.Key, null, cancellationToken, values);
+        await services.GetRequiredService<Platform.PlatformAlerts>().NotifyOwnersOnceAsync(alert.Event, alert.Key, cancellationToken, values);
     }
 
     private async Task CallAsync(BotTarget target, OutboxMessage message, CancellationToken cancellationToken)

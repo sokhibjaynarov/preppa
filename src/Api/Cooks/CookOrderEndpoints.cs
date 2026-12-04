@@ -66,7 +66,8 @@ public sealed record MenuOrdersResponse(List<CookOrderDetail> Orders, List<DishT
 /// Live orders of a menu (SPEC "Oshpaz paneli" 5) and phone orders the cook adds, changes or cancels on a customer's
 /// behalf. Every change goes through <see cref="OrderService"/>, under the same rules as the customer's own orders
 /// (deadline, portion limits, one live order per customer and menu, idempotent client_request_id).
-/// Step 7: after the close the cook may still add a late phone order (no bonus, charged at once, the cook gets a
+/// Step 7: a menu past its deadline that the job has not closed yet is closed first (<see cref="DueMenus"/>).
+/// After the close the cook may still add a late phone order (no bonus, charged at once, the cook gets a
 /// "Qo'shimcha buyurtma" note) or cancel an order (its charge is reversed, the customer is told), and marks orders
 /// paid ("To'landi", one order or every unpaid cash order of an office).
 /// </summary>
@@ -112,8 +113,11 @@ public static class CookOrderEndpoints
 
     private static async Task<Results<Created<PlacedOrderResponse>, Ok<PlacedOrderResponse>, NotFound, ProblemHttpResult>> PlaceAsync(
         long id, CookPlaceOrderRequest request, ClaimsPrincipal user, OshpazimDbContext db, OrderService orders,
-        CookNotifications notifications, AfterCommit afterCommit, CancellationToken cancellationToken)
+        CookNotifications notifications, DueMenus dueMenus, AfterCommit afterCommit, CancellationToken cancellationToken)
     {
+        // Past the deadline but not closed yet: close it now, so this becomes a late order.
+        await dueMenus.CloseIfDueAsync(id, cancellationToken);
+
         var officeId = request.OfficeId ?? await db.CookCustomers.Where(customer => customer.Id == request.CookCustomerId)
             .Select(customer => customer.OfficeId).FirstOrDefaultAsync(cancellationToken) ?? 0;
 
@@ -156,8 +160,14 @@ public static class CookOrderEndpoints
 
     private static async Task<Results<Ok<PlacedOrderResponse>, NotFound, ProblemHttpResult>> CancelAsync(
         long id, ClaimsPrincipal user, OshpazimDbContext db, OrderService orders, BotTexts texts, BotOutbox outbox,
-        AfterCommit afterCommit, CancellationToken cancellationToken)
+        DueMenus dueMenus, AfterCommit afterCommit, CancellationToken cancellationToken)
     {
+        if (await db.Orders.Where(order => order.Id == id).Select(order => (long?)order.MenuId).FirstOrDefaultAsync(cancellationToken) is long menuId)
+        {
+            // Past the deadline but not closed yet: close it now, so this becomes a cancel after the close.
+            await dueMenus.CloseIfDueAsync(menuId, cancellationToken);
+        }
+
         var result = await orders.CancelAsync(
             id,
             cancellationToken,

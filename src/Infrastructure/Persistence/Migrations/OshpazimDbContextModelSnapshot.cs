@@ -1952,6 +1952,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<string>("AlertKey")
+                        .HasColumnType("text")
+                        .HasColumnName("alert_key");
+
                     b.Property<int>("Attempts")
                         .HasColumnType("integer")
                         .HasColumnName("attempts");
@@ -2005,6 +2009,11 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.HasIndex("NextAttemptAt")
                         .HasDatabaseName("ix_outbox_messages_pending")
                         .HasFilter("sent_at IS NULL AND failed_at IS NULL");
+
+                    b.HasIndex("AlertKey", "ChatId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_outbox_messages_alert_key_chat_id")
+                        .HasFilter("alert_key IS NOT NULL");
 
                     b.ToTable("outbox_messages", (string)null);
                 });

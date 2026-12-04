@@ -38,5 +38,12 @@ public sealed class OutboxMessage
     /// </summary>
     public string? FailureAlert { get; set; }
 
+    /// <summary>
+    /// On an owner alert queued because another message failed for good: the event it reports (e.g.
+    /// <c>summary:&lt;menuId&gt;</c>). Unique per chat, so one event alerts each owner once, however many of its
+    /// messages fail.
+    /// </summary>
+    public string? AlertKey { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }
