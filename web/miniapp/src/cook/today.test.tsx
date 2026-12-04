@@ -15,6 +15,7 @@ describe('Today (Bugun)', () => {
     renderCook(api)
 
     const checklist = await screen.findByRole('region', { name: 'Boshlash' })
+    await userEvent.setup().click(within(checklist).getByRole('button', { name: /Sozlashni tugating/ }))
     expect(within(checklist).getByText('Bot tayyor').closest('li')).toHaveAttribute('data-done', 'true')
     expect(within(checklist).getByText('Guruh ulangan').closest('li')).toHaveAttribute('data-done', 'false')
     expect(within(checklist).getByText('Main Mini App yoqilgan').closest('li')).toHaveAttribute('data-done', 'false')
@@ -41,9 +42,14 @@ describe('Today (Bugun)', () => {
 
     renderCook(api)
 
-    expect(await screen.findByText('Buyurtmalar: 2')).toBeInTheDocument()
-    expect(screen.getByText("Jami: 70 000 so'm")).toBeInTheDocument()
-    expect(screen.getByText('IT Park: 2/3 — tekin yetkazishgacha 1 ta')).toBeInTheDocument()
+    expect((await screen.findByText('buyurtma')).closest('div')).toHaveTextContent('2')
+    expect(screen.getByText("so'm jami").closest('div')).toHaveTextContent('70 000')
+    const office = screen.getByText('IT Park').closest('li')!
+    expect(within(office).getByText('2 ta')).toBeInTheDocument()
+    const bar = within(office).getByRole('progressbar', { name: 'IT Park' })
+    expect(bar).toHaveAttribute('aria-valuenow', '2')
+    expect(bar).toHaveAttribute('aria-valuemax', '3')
+    expect(within(office).getByText('Tekin yetkazishgacha yana 1 ta')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Boshlash' })).not.toBeInTheDocument()
   })
 
