@@ -58,7 +58,7 @@ function OfficeForm({ office }: { office?: Office }) {
       <Section>
         <Field label={t('name')} value={values.name} onChange={set('name')} required maxLength={100} />
         <Field label={t('address')} value={values.address} onChange={set('address')} />
-        <div className="grid-2">
+        <div className="grid grid-cols-2 gap-2">
           <Field label={t('lat')} inputMode="decimal" value={values.lat} onChange={set('lat')} />
           <Field label={t('lng')} inputMode="decimal" value={values.lng} onChange={set('lng')} />
         </div>

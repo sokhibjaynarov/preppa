@@ -1,10 +1,22 @@
 import { ApiError } from '../../api/client.ts'
-import type { CopiedMenu } from '../../api/types.ts'
+import type { CopiedMenu, MenuStatus } from '../../api/types.ts'
 import { addDays, date, tashkentToday, time } from '../../format.ts'
+import { StatusPill } from '../../ui/display.tsx'
+import type { PillTone } from '../../ui/display.tsx'
+import { List, RowButton } from '../../ui/list.tsx'
 import { t } from '../../i18n/index.ts'
 import { Button, Empty, ErrorText, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { keys, useMenus, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
+
+const menuTone: Record<MenuStatus, PillTone> = {
+  draft: 'neutral',
+  scheduled: 'accent',
+  open: 'success',
+  closed: 'neutral',
+  delivered: 'neutral',
+  cancelled: 'danger',
+}
 
 /**
  * Menyu list (SPEC "Oshpaz paneli" 4). "Oxirgi menyuni nusxalash" makes tomorrow's draft from the latest menu and
@@ -25,7 +37,7 @@ export function MenusScreen() {
   return (
     <Screen title={t('menusTitle')}>
       <Section>
-        <div className="screen-actions">
+        <div className="mb-3 flex flex-wrap gap-2">
           <Button variant="primary" onClick={() => copy.mutate(undefined)} busy={copy.isPending}>
             {t('copyLast')}
           </Button>
@@ -45,18 +57,17 @@ export function MenusScreen() {
       <ErrorText error={menus.error} onRetry={() => void menus.refetch()} />
       {menus.data && menus.data.length === 0 && <Empty text={t('empty')} />}
       {menus.data && menus.data.length > 0 && (
-        <ul className="list">
+        <List>
           {menus.data.map((menu) => (
-            <li key={menu.id}>
-              <button type="button" className="row-button" onClick={() => navigation.push({ name: 'menu', id: menu.id })}>
-                <span>{date(menu.date)}</span>
-                <span className="muted">
-                  {t(`status_${menu.status}`)} · {time(menu.deadlineAt)}
-                </span>
-              </button>
-            </li>
+            <RowButton
+              key={menu.id}
+              title={date(menu.date)}
+              subtitle={time(menu.deadlineAt)}
+              end={<StatusPill tone={menuTone[menu.status]}>{t(`status_${menu.status}`)}</StatusPill>}
+              onClick={() => navigation.push({ name: 'menu', id: menu.id })}
+            />
           ))}
-        </ul>
+        </List>
       )}
     </Screen>
   )
