@@ -3,6 +3,8 @@ import type { ApiClient } from '../api/client.ts'
 import { t } from '../i18n/index.ts'
 import type { MessageKey } from '../i18n/index.ts'
 import { useBackButton } from '../telegram/sdk.ts'
+import type { IconName } from '../ui/Icon.tsx'
+import { TabBar } from '../ui/TabBar.tsx'
 import { Loading } from '../ui/ui.tsx'
 import { ApiContext, CustomerPreviewContext, NavigationContext, tabOf, tabs } from './routes.ts'
 import type { CookRoute, Navigation, Tab } from './routes.ts'
@@ -32,6 +34,8 @@ const tabLabels: Record<Tab, MessageKey> = {
   dishes: 'tabDishes',
   more: 'tabMore',
 }
+
+const tabIcons: Record<Tab, IconName> = { today: 'home', menus: 'calendar', orders: 'receipt', dishes: 'dish', more: 'more' }
 
 function screenFor(route: CookRoute) {
   switch (route.name) {
@@ -105,16 +109,15 @@ export function CookApp({
     <ApiContext value={api}>
       <CustomerPreviewContext value={onCustomerPreview ?? null}>
       <NavigationContext value={navigation}>
-        <main className="cook">
+        <main className="mx-auto max-w-160 px-4 pt-4 pb-[calc(88px+env(safe-area-inset-bottom))]">
           <Suspense fallback={<Loading />}>{screenFor(route)}</Suspense>
         </main>
-        <nav className="tabbar" aria-label={t('navLabel')}>
-          {tabs.map((tab) => (
-            <button key={tab} type="button" aria-current={tab === current ? 'page' : undefined} onClick={() => navigation.tab(tab)}>
-              {t(tabLabels[tab])}
-            </button>
-          ))}
-        </nav>
+        <TabBar
+          label={t('navLabel')}
+          tabs={tabs.map((tab) => ({ id: tab, label: t(tabLabels[tab]), icon: tabIcons[tab] }))}
+          current={current}
+          onSelect={navigation.tab}
+        />
       </NavigationContext>
       </CustomerPreviewContext>
     </ApiContext>

@@ -42,8 +42,8 @@ function CustomerPreview({ cookApi, launch, botId, onExit }: { cookApi: ApiClien
 
   if (session.error) {
     return (
-      <main className="app">
-        <p role="alert">{t('network')}</p>
+      <main className="mx-auto grid max-w-160 gap-3 p-4">
+        <p role="alert" className="text-tg-danger">{t('network')}</p>
         <Button onClick={() => void session.refetch()}>{t('retryLoad')}</Button>
         <Button variant="link" onClick={onExit}>{t('custPreviewExit')}</Button>
       </main>
@@ -84,10 +84,10 @@ export function App() {
   }
 
   return (
-    <main className="app">
-      <h1>Oshpazim</h1>
-      {auth.status === 'loading' && <p role="status">{t('loading')}</p>}
-      {auth.status === 'error' && <p role="alert">{t(errorKeys[auth.reason])}</p>}
+    <main className="mx-auto grid max-w-160 gap-3 p-4">
+      <h1 className="text-[26px] font-extrabold">Oshpazim</h1>
+      {auth.status === 'loading' && <p role="status" className="text-tg-hint">{t('loading')}</p>}
+      {auth.status === 'error' && <p role="alert" className="text-tg-danger">{t(errorKeys[auth.reason])}</p>}
     </main>
   )
 }

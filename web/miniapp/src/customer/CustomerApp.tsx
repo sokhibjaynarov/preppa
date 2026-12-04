@@ -3,6 +3,9 @@ import type { ApiClient } from '../api/client.ts'
 import { currentLanguage, setLanguage, t } from '../i18n/index.ts'
 import type { Language, MessageKey } from '../i18n/index.ts'
 import { useBackButton } from '../telegram/sdk.ts'
+import { StatusPill } from '../ui/display.tsx'
+import type { IconName } from '../ui/Icon.tsx'
+import { TabBar } from '../ui/TabBar.tsx'
 import { Button, Loading } from '../ui/ui.tsx'
 import { useCartStore } from './cart.ts'
 import type { CustomerLaunch } from './launch.ts'
@@ -19,6 +22,7 @@ const HistoryScreen = lazy(() => import('./screens/HistoryScreen.tsx').then((mod
 const ProfileScreen = lazy(() => import('./screens/ProfileScreen.tsx').then((module) => ({ default: module.ProfileScreen })))
 
 const tabLabels: Record<CustomerTab, MessageKey> = { menu: 'custTabMenu', orders: 'custTabOrders', profile: 'custTabProfile' }
+const tabIcons: Record<CustomerTab, IconName> = { menu: 'dish', orders: 'receipt', profile: 'user' }
 
 function screenFor(route: CustomerRoute) {
   switch (route.name) {
@@ -44,14 +48,16 @@ function CookHeader() {
   if (!me.data) return null
   const { cook } = me.data
   return (
-    <header className="cook-header">
+    <header className="mx-auto flex max-w-160 items-center gap-3 px-4 pt-4">
       {cook.photoUrl ? (
-        <img src={cook.photoUrl} alt="" width={40} height={40} decoding="async" />
+        <img src={cook.photoUrl} alt="" width={48} height={48} decoding="async" className="size-12 shrink-0 rounded-full object-cover" />
       ) : (
-        <span className="cook-avatar" aria-hidden="true">{cook.name.slice(0, 1)}</span>
+        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-tg-button text-xl font-bold text-tg-button-text" aria-hidden="true">
+          {cook.name.slice(0, 1)}
+        </span>
       )}
-      <strong>{cook.name}</strong>
-      {preview && <span className="badge">{t('custPreviewBadge')}</span>}
+      <strong className="min-w-0 flex-1 text-lg leading-tight font-bold break-words">{cook.name}</strong>
+      {preview && <StatusPill tone="warning">{t('custPreviewBadge')}</StatusPill>}
     </header>
   )
 }
@@ -115,24 +121,23 @@ export function CustomerApp({ api, launch, botId, preview = false, onExitPreview
       <CustomerNavigationContext value={navigation}>
         <LanguageFromProfile onLanguage={session.changeLanguage} />
         {/* `lang` re-renders the tree when the language changes: t() reads it at render time. */}
-        <div className="customer" lang={language} key={language}>
+        <div lang={language} key={language}>
           {preview && (
-            <div className="preview-banner" role="note">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 bg-warning/20 px-4 py-2 text-sm" role="note">
               <span>{t('custPreviewNote')}</span>
               {onExitPreview && <Button variant="link" onClick={onExitPreview}>{t('custPreviewExit')}</Button>}
             </div>
           )}
           <CookHeader />
-          <main className="cook">
+          <main className="mx-auto max-w-160 px-4 pt-4 pb-[calc(88px+env(safe-area-inset-bottom))]">
             <Suspense fallback={<Loading />}>{screenFor(route)}</Suspense>
           </main>
-          <nav className="tabbar tabbar-3" aria-label={t('custNavLabel')}>
-            {customerTabs.map((tab) => (
-              <button key={tab} type="button" aria-current={tab === current ? 'page' : undefined} onClick={() => navigation.tab(tab)}>
-                {t(tabLabels[tab])}
-              </button>
-            ))}
-          </nav>
+          <TabBar
+            label={t('custNavLabel')}
+            tabs={customerTabs.map((tab) => ({ id: tab, label: t(tabLabels[tab]), icon: tabIcons[tab] }))}
+            current={current}
+            onSelect={navigation.tab}
+          />
         </div>
       </CustomerNavigationContext>
     </CustomerSessionContext>
