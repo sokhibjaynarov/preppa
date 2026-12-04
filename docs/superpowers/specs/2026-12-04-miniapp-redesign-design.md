@@ -60,6 +60,7 @@ Vizual yo'nalish: A (Telegram sozlamalari kabi guruhlangan ro'yxat) va B (katta 
 3. **Ranglar Telegram mavzusidan**; maketdagi qora tugmalar tugma rangiga almashtirildi (qorong'i mavzu uchun).
 4. **Rasmsiz taom**: karta rasmsiz, ixcham (bo'sh joy qoldirmaydi). **Tugagan taom**: karta xira, qizil "Tugadi" belgisi, stepper yo'q.
 5. **Tailwind v4**, **bitta PR**.
+6. **Savat va oshpaz buyurtmalari** (`cart-orders.html`, tasdiqlangan): savatda taomlar `List` kartasida, izoh va to'lov bitta blokda, to'lov usuli `select` o'rniga uchta katta tugma (radio guruh: Naqd / Karta / Nasiya), ofis bonus chizig'i bilan, jami alohida blokda eng katta yozuvda. Oshpaz "Buyurtmalar": tepada ikki raqam plitkasi (buyurtma, so'm jami), taomlar bo'yicha `× N`, ofislar (soni va summasi), buyurtma qatorlari (ism, ofis · taomlar · vaqt, izoh, summa), yopilgandan keyin har qator ostida "To'landi: naqd / karta", to'langan va bekor qilingan holatlar belgi bilan.
 
 ## Dizayn
 
