@@ -1,38 +1,30 @@
 ---
-const title = 'Oshpazim'
-const description = "Uy oshpazlari uchun Telegram orqali buyurtma platformasi"
+import BaseLayout from '../layouts/BaseLayout.astro'
+import SiteHeader from '../components/SiteHeader.astro'
+import Hero from '../components/Hero.astro'
+import BeforeAfter from '../components/BeforeAfter.astro'
+import HowItWorks from '../components/HowItWorks.astro'
+import Features from '../components/Features.astro'
+import MoneyBanner from '../components/MoneyBanner.astro'
+import Faq from '../components/Faq.astro'
+import FinalCta from '../components/FinalCta.astro'
+import SiteFooter from '../components/SiteFooter.astro'
+
+const title = 'Oshpazim: ofislardan buyurtmalar Telegram’da oʻzi yigʻiladi'
+const description =
+  'Uy oshpazlari va kichik oshxonalar uchun: menyuni Telegram guruhga chiqaring, xodimlar bir bosishda buyurtma beradi, roʻyxatlar va qarz daftari oʻzi yuritiladi. Sinov davri bepul.'
 ---
 
-<html lang="uz">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content={description} />
-    <link rel="icon" href="data:," />
-    <title>{title}</title>
-  </head>
-  <body>
-    <main>
-      <h1>{title}</h1>
-      <p>{description}</p>
-    </main>
-  </body>
-</html>
-
-<style is:global>
-  :root {
-    color-scheme: light dark;
-    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-    line-height: 1.5;
-  }
-
-  body {
-    margin: 0;
-  }
-
-  main {
-    max-width: 960px;
-    margin: 0 auto;
-    padding: 24px 16px;
-  }
-</style>
+<BaseLayout title={title} description={description}>
+  <SiteHeader />
+  <main id="asosiy">
+    <Hero />
+    <BeforeAfter />
+    <HowItWorks />
+    <Features />
+    <MoneyBanner />
+    <Faq />
+    <FinalCta />
+  </main>
+  <SiteFooter />
+</BaseLayout>

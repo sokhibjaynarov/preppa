@@ -37,6 +37,9 @@ jobs:
     defaults:
       run:
         working-directory: web/${{ matrix.app }}
+    env:
+      # Landing build fails without the platform bot username; the other apps do not read it.
+      PUBLIC_PLATFORM_BOT_USERNAME: ${{ matrix.app == 'landing' && 'oshpazim_ci_bot' || '' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -49,6 +52,11 @@ jobs:
       - run: npm ci
       - run: npm run lint --if-present
       - run: npm run build
+
+      - name: Install Playwright Chromium (landing)
+        if: matrix.app == 'landing'
+        run: npx playwright install --with-deps chromium
+
       - run: npm run test --if-present
 
   compose:
@@ -85,13 +93,16 @@ jobs:
           deploy/smoke/deadline-close.sh docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At'
 
       - name: API applied the EF Core migrations on startup
+        # The newest migration in the repo is the last one applied. (Not a row count of v_cook_daily_stats: the
+        # smoke steps above add a menu, and RefreshStatsView fills the view every 5 minutes.)
         run: |
-          result=$(docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At' <<'SQL'
-          select count(*) from v_cook_daily_stats;
+          expected=$(ls src/Infrastructure/Persistence/Migrations | grep -E '^[0-9]+_.*\.cs$' | grep -v '\.Designer\.cs$' | sed 's/\.cs$//' | sort | tail -n 1)
+          applied=$(docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At' <<'SQL'
+          select max(migration_id) from "__EFMigrationsHistory";
           SQL
           )
-          echo "v_cook_daily_stats rows: $result"
-          test "$result" = "0"
+          echo "newest migration: $expected, last applied: $applied"
+          test -n "$expected" && test "$applied" = "$expected"
 
       - name: Database sorts names case-insensitively (ICU collation)
         run: |

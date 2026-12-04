@@ -1,0 +1,103 @@
+// Pure helpers for the build-time configuration. No import.meta here, so
+// `node --test` can import this file directly (tests/unit/config.test.ts).
+
+export type Env = Readonly<Record<string, string | boolean | undefined>>
+
+export interface Contact {
+  readonly href: string
+  readonly label: string
+}
+
+export interface LandingConfig {
+  readonly botUsername: string
+  readonly ctaUrl: string
+  readonly priceMonthly: string | null
+  readonly phone: Contact | null
+  readonly telegram: Contact | null
+  readonly cfAnalyticsToken: string | null
+  readonly siteUrl: string | null
+}
+
+const TELEGRAM_USERNAME = /^[A-Za-z0-9_]{5,32}$/
+const CF_TOKEN = /^[A-Za-z0-9_-]{8,128}$/
+const PHONE = /^\+?[0-9][0-9 ()-]{6,24}$/
+
+export class LandingConfigError extends Error {
+  constructor(message: string) {
+    super(`[landing config] ${message}`)
+    this.name = 'LandingConfigError'
+  }
+}
+
+function read(env: Env, key: string): string {
+  const value = env[key]
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+export function ctaUrlFor(botUsername: string): string {
+  return `https://t.me/${botUsername}?start=src_landing`
+}
+
+/** FAQ "Narxi qancha?" answer: without a price there is no price sentence at all. */
+export function priceAnswer(priceMonthly: string | null): string {
+  const trial = 'Sinov davri bepul.'
+  return priceMonthly ? `${trial} Keyin oyiga ${priceMonthly} soʻm.` : trial
+}
+
+export function parseLandingConfig(env: Env): LandingConfig {
+  const botUsername = read(env, 'PUBLIC_PLATFORM_BOT_USERNAME').replace(/^@/, '')
+  if (!botUsername) {
+    throw new LandingConfigError(
+      'PUBLIC_PLATFORM_BOT_USERNAME is required: the platform bot username without "@" (e.g. oshpazim_bot). See web/landing/.env.example.',
+    )
+  }
+  if (!TELEGRAM_USERNAME.test(botUsername)) {
+    throw new LandingConfigError(
+      `PUBLIC_PLATFORM_BOT_USERNAME "${botUsername}" is not a Telegram username (5–32 characters: letters, digits, "_").`,
+    )
+  }
+
+  const priceMonthly = read(env, 'PUBLIC_PRICE_MONTHLY') || null
+
+  const phoneRaw = read(env, 'PUBLIC_CONTACT_PHONE')
+  if (phoneRaw && !PHONE.test(phoneRaw)) {
+    throw new LandingConfigError(`PUBLIC_CONTACT_PHONE "${phoneRaw}" is not a phone number (e.g. +998 90 123 45 67).`)
+  }
+  const phone = phoneRaw ? { href: `tel:${phoneRaw.replace(/[^+0-9]/g, '')}`, label: phoneRaw } : null
+
+  const telegramRaw = read(env, 'PUBLIC_CONTACT_TELEGRAM').replace(/^@/, '')
+  if (telegramRaw && !TELEGRAM_USERNAME.test(telegramRaw)) {
+    throw new LandingConfigError(`PUBLIC_CONTACT_TELEGRAM "${telegramRaw}" is not a Telegram username (without "@").`)
+  }
+  const telegram = telegramRaw ? { href: `https://t.me/${telegramRaw}`, label: `@${telegramRaw}` } : null
+
+  const cfAnalyticsToken = read(env, 'PUBLIC_CF_ANALYTICS_TOKEN') || null
+  if (cfAnalyticsToken && !CF_TOKEN.test(cfAnalyticsToken)) {
+    throw new LandingConfigError('PUBLIC_CF_ANALYTICS_TOKEN has unexpected characters (letters, digits, "-", "_" only).')
+  }
+
+  const siteRaw = read(env, 'PUBLIC_SITE_URL')
+  let siteUrl: string | null = null
+  if (siteRaw) {
+    let parsed: URL
+    try {
+      parsed = new URL(siteRaw)
+    } catch {
+      throw new LandingConfigError(`PUBLIC_SITE_URL "${siteRaw}" is not a URL (e.g. https://oshpazim.uz).`)
+    }
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      throw new LandingConfigError(`PUBLIC_SITE_URL "${siteRaw}" must be an http(s) URL.`)
+    }
+    siteUrl = parsed.origin
+  }
+
+  return {
+    botUsername,
+    ctaUrl: ctaUrlFor(botUsername),
+    priceMonthly,
+    phone,
+    telegram,
+    cfAnalyticsToken,
+    siteUrl,
+  }
+}

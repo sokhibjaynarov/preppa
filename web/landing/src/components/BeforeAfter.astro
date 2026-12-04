@@ -1,0 +1,89 @@
+---
+const before = [
+  '“2 ta osh, Dilshodga lagʻmon” xabarlarini qoʻlda sanaysiz',
+  'Kim toʻlagani, kim qarzligi daftarda',
+  'Nechta porsiya kerakligi oxirgi daqiqada maʼlum boʻladi',
+  'Kuryer uchun roʻyxatni qaytadan yozasiz',
+]
+
+const after = [
+  'Buyurtmalar oʻzi sanaladi: taom boʻyicha ham, ofis boʻyicha ham',
+  'Har bir mijozning qarzi va toʻlovi avtomatik yuritiladi',
+  'Qabul yopilganda aniq son qoʻlingizda',
+  'Yetkazish roʻyxati ofis va qavat boʻyicha tayyor',
+]
+---
+
+<section class="section section--tinted" aria-labelledby="before-after-title">
+  <div class="container">
+    <h2 class="section-title" id="before-after-title">
+      Xabarlarni sanash va daftardagi qarzlar endi sizning ishingiz emas
+    </h2>
+    <div class="cards">
+      <div class="card">
+        <h3 class="card__title card__title--before">Hozir</h3>
+        <ul>{before.map((item) => <li>{item}</li>)}</ul>
+      </div>
+      <div class="card card--after">
+        <h3 class="card__title card__title--after">Oshpazim bilan</h3>
+        <ul>{after.map((item) => <li>{item}</li>)}</ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .section-title {
+    max-width: 28ch;
+  }
+
+  .cards {
+    display: grid;
+    gap: 16px;
+  }
+
+  .card {
+    padding: 24px;
+    border: 1.5px solid transparent;
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .card--after {
+    border-color: var(--color-primary);
+  }
+
+  .card__title {
+    margin-bottom: 14px;
+    font-size: 1.125rem;
+    font-weight: 700;
+  }
+
+  .card__title--before {
+    color: var(--color-danger-ink);
+  }
+
+  .card__title--after {
+    color: var(--color-primary);
+  }
+
+  ul {
+    display: grid;
+    gap: 8px;
+    padding-left: 1.25em;
+  }
+
+  li::marker {
+    color: var(--color-ink);
+  }
+
+  @media (min-width: 768px) {
+    .cards {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .card {
+      padding: 28px;
+    }
+  }
+</style>

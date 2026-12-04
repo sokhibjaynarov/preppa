@@ -14,6 +14,7 @@ using Oshpazim.Domain.Menus;
 using Oshpazim.Infrastructure.Images;
 using Oshpazim.Infrastructure.Menus;
 using Oshpazim.Infrastructure.Persistence;
+using Oshpazim.Infrastructure.Persistence.Tenancy;
 
 namespace Oshpazim.Api.Cooks;
 
@@ -244,6 +245,13 @@ public static class CookMenuEndpoints
         if (menu.Status != MenuStatus.Draft)
         {
             return CookProblems.Conflict("menu_already_published", "The menu is already published.");
+        }
+
+        // A suspended cook keeps the data but publishes no new menu (SPEC "Oshpaz holatlari").
+        if (await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).AnyAsync(
+            cook => cook.Id == cookId && cook.Status == CookStatus.Suspended, cancellationToken))
+        {
+            return CookProblems.Conflict("cook_suspended", "The account is suspended: new menus cannot be published.");
         }
 
         var now = time.GetUtcNow();

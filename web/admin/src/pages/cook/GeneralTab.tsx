@@ -1,0 +1,28 @@
+import { Heading } from '@astryxdesign/core/Heading'
+import { VStack } from '@astryxdesign/core/Layout'
+import type { CookDetail } from '../../api/types.ts'
+import { useIsOwner } from '../../auth/adminSessionContext.ts'
+import { t } from '../../i18n/index.ts'
+import { CookEditForm } from './CookEditForm.tsx'
+import { CookFacts } from './CookFacts.tsx'
+import { ExtendTrialForm } from './ExtendTrialForm.tsx'
+
+/** "Umumiy": profile facts for everyone; the owner also edits and extends the trial. */
+export function GeneralTab({ cook }: { cook: CookDetail }) {
+  const isOwner = useIsOwner()
+
+  return (
+    <VStack gap={8}>
+      <CookFacts cook={cook} hasNotes={!isOwner} />
+      {isOwner && (
+        <VStack gap={4} as="section" aria-labelledby="cook-edit-heading" maxWidth={640}>
+          <Heading level={3} accessibilityLevel={2} id="cook-edit-heading">
+            {t('cook.edit.title')}
+          </Heading>
+          <CookEditForm key={cook.id} cook={cook} />
+          {cook.status === 'trial' && <ExtendTrialForm cookId={cook.id} />}
+        </VStack>
+      )}
+    </VStack>
+  )
+}

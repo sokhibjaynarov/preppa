@@ -1,0 +1,50 @@
+---
+import '../styles/global.css'
+import { config } from '../config'
+
+interface Props {
+  title: string
+  description: string
+}
+
+const { title, description } = Astro.props
+const ogImage = config.siteUrl ? `${config.siteUrl}/og.png` : '/og.png'
+const pageUrl = config.siteUrl ? `${config.siteUrl}/` : null
+const beacon = config.cfAnalyticsToken ? JSON.stringify({ token: config.cfAnalyticsToken }) : null
+---
+
+<!doctype html>
+<html lang="uz">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#1f6f4a" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {pageUrl && <link rel="canonical" href={pageUrl} />}
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="uz_UZ" />
+    <meta property="og:site_name" content="Oshpazim" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    {pageUrl && <meta property="og:url" content={pageUrl} />}
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Oshpazim: ofislardan buyurtmalar Telegram orqali oʻzi yigʻiladi" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+
+    {beacon && <script is:inline defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={beacon}></script>}
+  </head>
+  <body>
+    <a class="btn skip-link" href="#asosiy">Asosiy qismga oʻtish</a>
+    <slot />
+  </body>
+</html>

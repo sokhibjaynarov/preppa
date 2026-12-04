@@ -49,6 +49,9 @@ public sealed class ApiFactory(
     /// <summary>The image store of this host (in memory).</summary>
     public InMemoryImageStore Images { get; } = new();
 
+    /// <summary><c>Admin:PanelUrl</c>: owner-bot replies link cooks to it.</summary>
+    public const string AdminPanelUrl = "https://admin.oshpazim.test";
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -58,6 +61,7 @@ public sealed class ApiFactory(
         builder.UseSetting("Telegram:WebhookBaseUrl", WebhookBaseUrl);
         builder.UseSetting("Telegram:MiniAppUrl", MiniAppUrl);
         builder.UseSetting("Auth:JwtSigningKey", TestSettings.JwtSigningKey);
+        builder.UseSetting("Admin:PanelUrl", AdminPanelUrl);
         builder.UseSetting("R2:AccountId", "test-account");
         builder.UseSetting("R2:AccessKeyId", "test-key");
         builder.UseSetting("R2:SecretAccessKey", "test-secret");
@@ -83,6 +87,12 @@ public sealed class ApiFactory(
             services.AddSingleton(new TelegramHttp(Telegram));
             services.RemoveAll<IImageStore>();
             services.AddSingleton<IImageStore>(Images);
+
+            // Telegram's pace (25 a second per bot, one a second per private chat) is the gateway's (BotGatewayTests). Here every test owner
+            // gets every test's owner alert through one shared outbox, 16 chats at a time: at the real pace the owner
+            // chats and the platform bot fall behind the 20-second outbox waits as tests add owners.
+            services.RemoveAll<BotRateLimits>();
+            services.AddSingleton(new BotRateLimits { PerBotPerSecond = 500, PerPrivateChatPerSecond = 50, PrivateChatBurst = 50 });
 
             if (!botWorkers)
             {

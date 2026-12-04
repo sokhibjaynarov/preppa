@@ -18,8 +18,8 @@ public sealed class SchemaTests(PostgresFixture fixture)
     {
         var tables = await _catalog.TablesAsync(Ct);
 
-        // SPEC "Ma'lumotlar modeli": phone_verification_requests (step 3), step 4's tables and group_offices (step 5) included.
-        Assert.Equal(35, SchemaExpectations.Tables.Length);
+        // SPEC "Ma'lumotlar modeli": phone_verification_requests (step 3), step 4's tables, group_offices (step 5) and alert_throttles (step 8) included.
+        Assert.Equal(36, SchemaExpectations.Tables.Length);
         Assert.Equal(SchemaExpectations.Tables.Order(), tables.Order());
     }
 

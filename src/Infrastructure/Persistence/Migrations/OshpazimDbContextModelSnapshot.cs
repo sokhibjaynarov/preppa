@@ -1636,6 +1636,28 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Oshpazim.Domain.Platform.AlertThrottle", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasColumnType("text")
+                        .HasColumnName("key");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.HasKey("Key")
+                        .HasName("pk_alert_throttles");
+
+                    b.ToTable("alert_throttles", (string)null);
+                });
+
             modelBuilder.Entity("Oshpazim.Domain.Platform.AuditLogEntry", b =>
                 {
                     b.Property<long>("Id")

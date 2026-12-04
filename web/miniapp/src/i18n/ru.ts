@@ -117,6 +117,7 @@ export const ru: Record<MessageKey, string> = {
   code_already_ordered: 'У клиента уже есть заказ — измените его',
   code_item_not_on_menu: 'Этого блюда нет в меню',
   code_menu_already_published: 'Меню уже опубликовано',
+  code_cook_suspended: 'Аккаунт приостановлен: новое меню опубликовать нельзя. Помощь: /help',
   code_menu_exists: 'На этот день меню уже есть',
   code_menu_published: 'Опубликованное меню меняется по одному блюду',
   code_no_previous_menu: 'Нет прошлого меню для копирования',

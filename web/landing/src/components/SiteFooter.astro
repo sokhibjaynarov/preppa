@@ -1,0 +1,70 @@
+---
+import { config } from '../config'
+
+const contacts = [
+  config.phone && { ...config.phone, kind: 'Telefon' },
+  config.telegram && { ...config.telegram, kind: 'Telegram' },
+].filter((contact) => contact !== null)
+---
+
+<footer class="footer">
+  <div class="container footer__inner">
+    <p>© 2026 Oshpazim · Toshkent</p>
+    {
+      contacts.length > 0 && (
+        <ul class="contacts" aria-label="Aloqa">
+          {contacts.map((contact) => (
+            <li>
+              <a href={contact.href}>
+                <span class="visually-hidden">{contact.kind}: </span>
+                {contact.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )
+    }
+  </div>
+</footer>
+
+<style>
+  .footer {
+    border-top: 1px solid var(--color-line);
+    color: var(--color-muted);
+    font-size: 0.9375rem;
+  }
+
+  .footer__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 24px;
+    padding-block: 20px;
+  }
+
+  .contacts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 0;
+    list-style: none;
+  }
+
+  .contacts li + li::before {
+    content: '·';
+    margin-inline: 8px;
+  }
+
+  .contacts a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+    color: var(--color-text);
+    text-underline-offset: 3px;
+  }
+
+  .contacts a:hover {
+    color: var(--color-primary);
+  }
+</style>

@@ -12,6 +12,8 @@ import { TelegramLoginButton, type TelegramAuthPayload } from './TelegramLoginBu
 
 type Props = {
   onSignedIn: (session: AdminSession) => void
+  /** The previous session ended with a 401: say so above the widget. */
+  isSessionExpired?: boolean
 }
 
 type ErrorStatus = 'rejected' | 'notAdmin' | 'error'
@@ -23,7 +25,7 @@ const ERROR_KEYS: Record<ErrorStatus, MessageKey> = {
   error: 'login.error.generic',
 }
 
-export function LoginPage({ onSignedIn }: Props) {
+export function LoginPage({ onSignedIn, isSessionExpired = false }: Props) {
   const [status, setStatus] = useState<Status>('idle')
   const botUsername = (import.meta.env.VITE_PLATFORM_BOT_USERNAME ?? '').trim()
 
@@ -50,6 +52,10 @@ export function LoginPage({ onSignedIn }: Props) {
               {t('login.subtitle')}
             </Text>
           </VStack>
+
+          {isSessionExpired && status === 'idle' && (
+            <Banner status="warning" title={t('login.error.expired')} container="card" />
+          )}
 
           {status !== 'idle' && status !== 'loading' && (
             <Banner status="error" title={t(ERROR_KEYS[status])} container="card" />

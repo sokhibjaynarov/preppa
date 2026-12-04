@@ -1,0 +1,565 @@
+using System.Globalization;
+using System.Security.Claims;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Oshpazim.Api.Auth;
+using Oshpazim.Domain;
+using Oshpazim.Domain.Analytics;
+using Oshpazim.Domain.Cooks;
+using Oshpazim.Domain.Menus;
+using Oshpazim.Domain.Orders;
+using Oshpazim.Domain.Platform;
+using Oshpazim.Infrastructure.Images;
+using Oshpazim.Infrastructure.Persistence;
+using Oshpazim.Infrastructure.Persistence.Conventions;
+using Oshpazim.Infrastructure.Persistence.Tenancy;
+
+namespace Oshpazim.Api.Admin;
+
+/// <summary>Query of <c>GET /api/admin/cooks</c> and its CSV.</summary>
+/// <param name="Status">A cook status (<c>trial</c>, <c>active</c>, <c>past_due</c>, <c>suspended</c>, <c>churned</c>).</param>
+/// <param name="Activity"><c>weekly_active</c>, <c>at_risk</c> (2+ work days without a menu) or <c>inactive</c>.</param>
+/// <param name="Q">Name or phone (digits) contains.</param>
+/// <param name="Sort"><c>name</c>, <c>status</c>, <c>trial_ends_at</c>, <c>orders_7_days</c>, <c>last_activity</c>, <c>streak</c>, <c>debt</c>.</param>
+/// <param name="Dir"><c>asc</c> or <c>desc</c>.</param>
+public sealed record CookListQuery(string? Status, long? PlanId, string? Activity, string? Source, string? Q, string? Sort, string? Dir);
+
+/// <param name="Phone">Whole for the owner, masked for support.</param>
+public sealed record CookListItem(
+    long Id,
+    string Name,
+    string? Phone,
+    string? District,
+    CookStatus Status,
+    long? PlanId,
+    string? PlanName,
+    DateTimeOffset? TrialEndsAt,
+    string? Source,
+    long Orders7Days,
+    DateTimeOffset? LastActivity,
+    int ActiveStreak,
+    long PlatformDebt,
+    bool WeeklyActive,
+    int MissedMenuDays);
+
+public sealed record CookListResponse(IReadOnlyList<CookListItem> Items, IReadOnlyList<string> Sources);
+
+public sealed record CookDetailResponse(
+    long Id,
+    string Name,
+    string? Phone,
+    string? District,
+    CookStatus Status,
+    long? PlanId,
+    string? PlanName,
+    DateTimeOffset? TrialEndsAt,
+    string? Source,
+    string? Notes,
+    DateTimeOffset CreatedAt,
+    string? PhotoUrl,
+    string? TelegramUsername,
+    string? BotUsername,
+    DateTimeOffset? LastActivity,
+    long Orders7Days,
+    int ActiveStreak,
+    long PlatformDebt);
+
+/// <summary>The owner's edit of a cook's "Umumiy" tab: every field is sent (null clears plan, source and notes).</summary>
+public sealed record UpdateCookRequest(CookStatus? Status, long? PlanId, string? Source, string? Notes);
+
+public sealed record ExtendTrialRequest(int Days);
+
+public sealed record ActivityDay(DateOnly Date, long Orders, long Gmv, bool MenuPublished, bool Active);
+
+public sealed record ActivityMenu(long Id, DateOnly Date, MenuStatus Status, long Orders, long Gmv);
+
+public sealed record TopDish(string Name, long Qty, long Revenue);
+
+/// <summary>"Faollik" tab: the last 30 days.</summary>
+public sealed record CookActivityResponse(
+    IReadOnlyList<ActivityDay> Days,
+    IReadOnlyList<ActivityMenu> Menus,
+    long Orders,
+    long Gmv,
+    long AverageCheck,
+    long UniqueCustomers,
+    IReadOnlyList<TopDish> TopDishes);
+
+public sealed record PlanResponse(long Id, string Name, long MonthlyPrice, long PerOrderPrice, int TrialDays, bool Active);
+
+/// <summary>
+/// Admin panel cooks (SPEC "Super-admin panel" 2–3: list, "Umumiy" and "Faollik"). Reads for owner and support
+/// (support sees phones masked); edits for the owner only, each with an <c>audit_log</c> row (before and after).
+/// Admin code has no tenant: cook tables are read with the filter ignored on purpose.
+/// </summary>
+public static partial class AdminCookEndpoints
+{
+    public const int ActivityDays = 30;
+    public const int TopDishesCount = 5;
+    public const int MaxNotesLength = 2000;
+    public const int MaxTrialExtensionDays = 90;
+
+    [GeneratedRegex("^[a-z0-9_]{1,32}$")]
+    private static partial Regex SourcePattern();
+
+    public static IEndpointRouteBuilder MapAdminCookEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        var group = endpoints.MapGroup("/api/admin").RequireAuthorization(Policies.Admin);
+        group.MapGet("cooks", ListAsync);
+        group.MapGet("cooks.csv", CsvAsync);
+        group.MapGet("cooks/{id:long}", GetAsync);
+        group.MapGet("cooks/{id:long}/activity", ActivityAsync);
+        group.MapGet("plans", PlansAsync);
+        group.MapPut("cooks/{id:long}", UpdateAsync).RequireAuthorization(Policies.Owner);
+        group.MapPost("cooks/{id:long}/extend-trial", ExtendTrialAsync).RequireAuthorization(Policies.Owner);
+        return endpoints;
+    }
+
+    private static async Task<Results<Ok<CookListResponse>, ValidationProblem>> ListAsync(
+        [AsParameters] CookListQuery query, ClaimsPrincipal user, PlatformStats stats, CancellationToken cancellationToken)
+    {
+        if (Validate(query) is { } errors)
+        {
+            return TypedResults.ValidationProblem(errors);
+        }
+
+        var cooks = await stats.CooksAsync(stats.Now, null, cancellationToken);
+        var sources = cooks.Select(cook => cook.Source).OfType<string>().Distinct().Order(StringComparer.Ordinal).ToList();
+        return TypedResults.Ok(new CookListResponse(Filter(cooks, query, PhoneMask.IsOwner(user)), sources));
+    }
+
+    private static async Task<Results<FileContentHttpResult, ValidationProblem>> CsvAsync(
+        [AsParameters] CookListQuery query,
+        ClaimsPrincipal user,
+        PlatformStats stats,
+        OshpazimDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (Validate(query) is { } errors)
+        {
+            return TypedResults.ValidationProblem(errors);
+        }
+
+        var isOwner = PhoneMask.IsOwner(user);
+        var rows = Filter(await stats.CooksAsync(stats.Now, null, cancellationToken), query, isOwner);
+
+        // "CSV eksport audit'ga yoziladi": who exported what, not the rows themselves.
+        db.AuditLog.Add(new AuditLogEntry
+        {
+            ActorType = isOwner ? AuditActorType.Owner : AuditActorType.Support,
+            ActorUserId = user.GetUserId(),
+            Action = "cooks.csv_export",
+            Entity = "cooks",
+            After = JsonSerializer.Serialize(new { rows = rows.Count, status = query.Status, plan_id = query.PlanId, activity = query.Activity, source = query.Source, q = query.Q }),
+        });
+        await db.SaveChangesAsync(cancellationToken);
+
+        var csv = new StringBuilder();
+        csv.AppendLine("id,name,phone,district,status,plan,trial_ends_at,source,orders_7_days,last_activity,active_streak,platform_debt");
+        foreach (var row in rows)
+        {
+            csv.AppendJoin(',', [
+                row.Id.ToString(CultureInfo.InvariantCulture),
+                Cell(row.Name),
+                Cell(row.Phone),
+                Cell(row.District),
+                SnakeCaseEnum.ToSnakeCase(row.Status.ToString()),
+                Cell(row.PlanName),
+                row.TrialEndsAt?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
+                Cell(row.Source),
+                row.Orders7Days.ToString(CultureInfo.InvariantCulture),
+                row.LastActivity?.ToString("yyyy-MM-ddTHH:mm:ssK", CultureInfo.InvariantCulture) ?? "",
+                row.ActiveStreak.ToString(CultureInfo.InvariantCulture),
+                row.PlatformDebt.ToString(CultureInfo.InvariantCulture),
+            ]);
+            csv.AppendLine();
+        }
+
+        // UTF-8 with BOM, so Excel shows Uzbek and Russian names correctly.
+        var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv.ToString())).ToArray();
+        return TypedResults.File(bytes, "text/csv; charset=utf-8", "oshpazlar.csv");
+    }
+
+    private static async Task<Results<Ok<CookDetailResponse>, NotFound>> GetAsync(
+        long id, ClaimsPrincipal user, PlatformStats stats, OshpazimDbContext db, ImageUrls urls, CancellationToken cancellationToken)
+    {
+        if ((await stats.CooksAsync(stats.Now, [id], cancellationToken)).SingleOrDefault() is not { } cook)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var extra = await (
+                from row in db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
+                join owner in db.Users.IgnoreQueryFilters([TenantFilter.Name]) on row.OwnerUserId equals owner.Id
+                where row.Id == id
+                select new { row.Notes, row.PhotoKey, owner.Username })
+            .AsNoTracking()
+            .SingleAsync(cancellationToken);
+        var botUsername = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(bot => bot.CookId == id).Select(bot => bot.Username).FirstOrDefaultAsync(cancellationToken);
+
+        return TypedResults.Ok(new CookDetailResponse(
+            cook.Id,
+            cook.Name,
+            PhoneMask.ForViewer(cook.Phone, PhoneMask.IsOwner(user)),
+            cook.District,
+            cook.Status,
+            cook.PlanId,
+            cook.PlanName,
+            cook.TrialEndsAt,
+            cook.Source,
+            extra.Notes,
+            cook.CreatedAt,
+            urls.For(extra.PhotoKey),
+            extra.Username,
+            botUsername,
+            cook.LastActivity,
+            cook.Orders7Days,
+            cook.ActiveStreak,
+            cook.PlatformDebt));
+    }
+
+    private static async Task<Results<Ok<CookActivityResponse>, NotFound>> ActivityAsync(
+        long id, PlatformStats stats, OshpazimDbContext db, CancellationToken cancellationToken)
+    {
+        if (!await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).AnyAsync(cook => cook.Id == id, cancellationToken))
+        {
+            return TypedResults.NotFound();
+        }
+
+        var now = stats.Now;
+        var days = await stats.CookDaysAsync(id, now, ActivityDays, cancellationToken);
+        var from = days[0].Date;
+        var to = days[^1].Date;
+        var byDate = days.ToDictionary(day => day.Date, day => day.Day);
+
+        var menus = await db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
+            .AsNoTracking()
+            .Where(menu => menu.CookId == id && menu.Date >= from && menu.Date <= to)
+            .OrderByDescending(menu => menu.Date)
+            .ThenByDescending(menu => menu.Id)
+            .Select(menu => new { menu.Id, menu.Date, menu.Status })
+            .ToListAsync(cancellationToken);
+
+        // Orders belong to their menu's date (SPEC "Metrikalar ta'riflari"); cancelled orders never count.
+        var orders = db.Orders.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(order => order.CookId == id && order.Status != OrderStatus.Cancelled)
+            .Join(
+                db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name]).Where(menu => menu.CookId == id && menu.Date >= from && menu.Date <= to),
+                order => order.MenuId,
+                menu => menu.Id,
+                (order, _) => order);
+        var uniqueCustomers = await orders.Select(order => order.CookCustomerId).Distinct().LongCountAsync(cancellationToken);
+        var topDishes = await (
+                from item in db.OrderItems.IgnoreQueryFilters([TenantFilter.Name])
+                join order in orders on item.OrderId equals order.Id
+                join menuItem in db.DailyMenuItems.IgnoreQueryFilters([TenantFilter.Name]) on item.MenuItemId equals menuItem.Id
+                join dish in db.Dishes.IgnoreQueryFilters([TenantFilter.Name]) on menuItem.DishId equals dish.Id
+                where item.CookId == id
+                group item by new { dish.Id, dish.Name } into dishGroup
+                select new { dishGroup.Key.Name, Qty = dishGroup.Sum(item => (long)item.Qty), Revenue = dishGroup.Sum(item => item.LineTotal) })
+            .OrderByDescending(dish => dish.Qty)
+            .ThenBy(dish => dish.Name)
+            .Take(TopDishesCount)
+            .ToListAsync(cancellationToken);
+
+        var totalOrders = days.Sum(day => day.Day.Orders);
+        var totalGmv = days.Sum(day => day.Day.Gmv);
+        return TypedResults.Ok(new CookActivityResponse(
+            days.Select(day => new ActivityDay(day.Date, day.Day.Orders, day.Day.Gmv, day.Day.MenuPublished, day.Day.Active)).ToList(),
+            menus.Select(menu =>
+            {
+                var day = menu.Status is MenuStatus.Open or MenuStatus.Closed or MenuStatus.Delivered
+                    ? byDate.GetValueOrDefault(menu.Date)
+                    : default;
+                return new ActivityMenu(menu.Id, menu.Date, menu.Status, day.Orders, day.Gmv);
+            }).ToList(),
+            totalOrders,
+            totalGmv,
+            CookMetrics.AverageCheck(totalGmv, totalOrders),
+            uniqueCustomers,
+            topDishes.Select(dish => new TopDish(dish.Name, dish.Qty, dish.Revenue)).ToList()));
+    }
+
+    private static async Task<List<PlanResponse>> PlansAsync(OshpazimDbContext db, CancellationToken cancellationToken) =>
+        await db.Plans.AsNoTracking()
+            .OrderBy(plan => plan.MonthlyPrice)
+            .Select(plan => new PlanResponse(plan.Id, plan.Name, plan.MonthlyPrice, plan.PerOrderPrice, plan.TrialDays, plan.Active))
+            .ToListAsync(cancellationToken);
+
+    private static async Task<Results<Ok<CookDetailResponse>, NotFound, ValidationProblem>> UpdateAsync(
+        long id,
+        UpdateCookRequest request,
+        ClaimsPrincipal user,
+        PlatformStats stats,
+        OshpazimDbContext db,
+        ImageUrls urls,
+        CancellationToken cancellationToken)
+    {
+        var source = string.IsNullOrWhiteSpace(request.Source) ? null : request.Source.Trim();
+        var notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
+        var errors = new Dictionary<string, string[]>();
+        if (request.Status is null)
+        {
+            errors["status"] = ["Status is required."];
+        }
+
+        if (source is not null && !SourcePattern().IsMatch(source))
+        {
+            errors["source"] = ["Lowercase letters, digits and _ only, up to 32."];
+        }
+
+        if (notes?.Length > MaxNotesLength)
+        {
+            errors["notes"] = [$"At most {MaxNotesLength} characters."];
+        }
+
+        if (request.PlanId is { } planId && !await db.Plans.AnyAsync(plan => plan.Id == planId, cancellationToken))
+        {
+            errors["planId"] = ["No such plan."];
+        }
+
+        if (errors.Count > 0)
+        {
+            return TypedResults.ValidationProblem(errors);
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var cook = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).SingleOrDefaultAsync(row => row.Id == id, cancellationToken);
+        if (cook is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var before = Snapshot(cook);
+        var wasSuspended = cook.Status == CookStatus.Suspended;
+        cook.Status = request.Status!.Value;
+        cook.PlanId = request.PlanId;
+        cook.Source = source;
+        cook.Notes = notes;
+        var after = Snapshot(cook);
+        if (before != after)
+        {
+            db.AuditLog.Add(new AuditLogEntry
+            {
+                ActorType = AuditActorType.Owner,
+                ActorUserId = user.GetUserId(),
+                CookId = cook.Id,
+                Action = "cook.update",
+                Entity = "cooks",
+                EntityId = cook.Id.ToString(CultureInfo.InvariantCulture),
+                Before = before,
+                After = after,
+            });
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        // "suspended: Yangi menyu chiqarib bo'lmaydi": a menu scheduled for later is not published either.
+        if (!wasSuspended && cook.Status == CookStatus.Suspended)
+        {
+            var scheduled = await db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
+                .Where(menu => menu.CookId == id && menu.Status == MenuStatus.Scheduled)
+                .Select(menu => menu.Id)
+                .ToListAsync(cancellationToken);
+            await db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name])
+                .Where(post => post.CookId == id && scheduled.Contains(post.MenuId))
+                .ExecuteDeleteAsync(cancellationToken);
+            await db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
+                .Where(menu => menu.CookId == id && scheduled.Contains(menu.Id))
+                .ExecuteUpdateAsync(
+                    set => set.SetProperty(menu => menu.Status, MenuStatus.Draft).SetProperty(menu => menu.PublishAt, (DateTimeOffset?)null),
+                    cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return (await GetAsync(id, user, stats, db, urls, cancellationToken)).Result switch
+        {
+            Ok<CookDetailResponse> ok => ok,
+            _ => TypedResults.NotFound(),
+        };
+    }
+
+    private static async Task<Results<Ok<CookDetailResponse>, NotFound, ValidationProblem>> ExtendTrialAsync(
+        long id,
+        ExtendTrialRequest request,
+        ClaimsPrincipal user,
+        PlatformStats stats,
+        OshpazimDbContext db,
+        ImageUrls urls,
+        CancellationToken cancellationToken)
+    {
+        if (request.Days is < 1 or > MaxTrialExtensionDays)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["days"] = [$"From 1 to {MaxTrialExtensionDays}."] });
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var cook = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).SingleOrDefaultAsync(row => row.Id == id, cancellationToken);
+        if (cook is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (cook.Status != CookStatus.Trial)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["status"] = ["Only a cook on trial has a trial to extend."] });
+        }
+
+        var before = Snapshot(cook);
+        var now = stats.Now;
+
+        // An expired trial restarts from now, a running one gets the days on top.
+        cook.TrialEndsAt = (cook.TrialEndsAt is { } end && end > now ? end : now).AddDays(request.Days);
+        db.AuditLog.Add(new AuditLogEntry
+        {
+            ActorType = AuditActorType.Owner,
+            ActorUserId = user.GetUserId(),
+            CookId = cook.Id,
+            Action = "cook.extend_trial",
+            Entity = "cooks",
+            EntityId = cook.Id.ToString(CultureInfo.InvariantCulture),
+            Before = before,
+            After = Snapshot(cook),
+            Reason = $"+{request.Days.ToString(CultureInfo.InvariantCulture)} days",
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return (await GetAsync(id, user, stats, db, urls, cancellationToken)).Result switch
+        {
+            Ok<CookDetailResponse> ok => ok,
+            _ => TypedResults.NotFound(),
+        };
+    }
+
+    private static Dictionary<string, string[]>? Validate(CookListQuery query)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (query.Status is not null && ParseStatus(query.Status) is null)
+        {
+            errors["status"] = ["Unknown status."];
+        }
+
+        if (query.Activity is not (null or "weekly_active" or "at_risk" or "inactive"))
+        {
+            errors["activity"] = ["weekly_active, at_risk or inactive."];
+        }
+
+        if (query.Sort is not (null or "name" or "status" or "trial_ends_at" or "orders_7_days" or "last_activity" or "streak" or "debt"))
+        {
+            errors["sort"] = ["Unknown sort."];
+        }
+
+        if (query.Dir is not (null or "asc" or "desc"))
+        {
+            errors["dir"] = ["asc or desc."];
+        }
+
+        return errors.Count == 0 ? null : errors;
+    }
+
+    private static CookStatus? ParseStatus(string value) =>
+        Enum.GetValues<CookStatus>().Where(status => SnakeCaseEnum.ToSnakeCase(status.ToString()) == value).Select(status => (CookStatus?)status).FirstOrDefault();
+
+    private static List<CookListItem> Filter(IReadOnlyList<CookOverview> cooks, CookListQuery query, bool isOwner)
+    {
+        IEnumerable<CookOverview> rows = cooks;
+        if (query.Status is not null)
+        {
+            var status = ParseStatus(query.Status);
+            rows = rows.Where(cook => cook.Status == status);
+        }
+
+        if (query.PlanId is { } planId)
+        {
+            rows = rows.Where(cook => cook.PlanId == planId);
+        }
+
+        if (!string.IsNullOrEmpty(query.Source))
+        {
+            rows = rows.Where(cook => cook.Source == query.Source);
+        }
+
+        rows = query.Activity switch
+        {
+            "weekly_active" => rows.Where(cook => cook.WeeklyActive),
+            "at_risk" => rows.Where(cook => CookMetrics.ChurnRisk(cook.Status, cook.MissedMenuDays)),
+            "inactive" => rows.Where(cook => !cook.WeeklyActive),
+            _ => rows,
+        };
+
+        if (query.Q?.Trim() is { Length: > 0 } q)
+        {
+            var digits = new string(q.Where(char.IsAsciiDigit).ToArray());
+
+            // Support never searches by the hidden digits: a phone match would reveal them one by one.
+            rows = rows.Where(cook => cook.Name.Contains(q, StringComparison.CurrentCultureIgnoreCase)
+                || (isOwner && digits.Length >= 3 && cook.Phone is { } phone && phone.Contains(digits, StringComparison.Ordinal)));
+        }
+
+        var descending = query.Dir == "desc";
+        rows = (query.Sort ?? "name") switch
+        {
+            "status" => Order(rows, cook => cook.Status, descending),
+            "trial_ends_at" => Order(rows, cook => cook.TrialEndsAt, descending),
+            "orders_7_days" => Order(rows, cook => cook.Orders7Days, descending),
+            "last_activity" => Order(rows, cook => cook.LastActivity, descending),
+            "streak" => Order(rows, cook => cook.ActiveStreak, descending),
+            "debt" => Order(rows, cook => cook.PlatformDebt, descending),
+            _ => descending
+                ? rows.OrderByDescending(cook => cook.Name, StringComparer.CurrentCultureIgnoreCase)
+                : rows.OrderBy(cook => cook.Name, StringComparer.CurrentCultureIgnoreCase),
+        };
+
+        return rows.Select(cook => new CookListItem(
+                cook.Id,
+                cook.Name,
+                PhoneMask.ForViewer(cook.Phone, isOwner),
+                cook.District,
+                cook.Status,
+                cook.PlanId,
+                cook.PlanName,
+                cook.TrialEndsAt,
+                cook.Source,
+                cook.Orders7Days,
+                cook.LastActivity,
+                cook.ActiveStreak,
+                cook.PlatformDebt,
+                cook.WeeklyActive,
+                cook.MissedMenuDays))
+            .ToList();
+    }
+
+    private static IOrderedEnumerable<CookOverview> Order<T>(IEnumerable<CookOverview> rows, Func<CookOverview, T> key, bool descending) =>
+        (descending ? rows.OrderByDescending(key) : rows.OrderBy(key)).ThenBy(cook => cook.Id);
+
+    /// <summary>A CSV cell: quoted when needed; a leading <c>= + - @</c> is neutralised (spreadsheet formula injection).</summary>
+    private static string Cell(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return "";
+        }
+
+        if (value[0] is '=' or '+' or '-' or '@' && !(value[0] == '+' && value.Skip(1).All(c => char.IsAsciiDigit(c) || c is ' ' or '*')))
+        {
+            value = "'" + value;
+        }
+
+        return value.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? "\"" + value.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"" : value;
+    }
+
+    private static string Snapshot(Cook cook) => JsonSerializer.Serialize(new Dictionary<string, object?>
+    {
+        ["status"] = SnakeCaseEnum.ToSnakeCase(cook.Status.ToString()),
+        ["plan_id"] = cook.PlanId,
+        ["source"] = cook.Source,
+        ["notes"] = cook.Notes,
+        ["trial_ends_at"] = cook.TrialEndsAt,
+    });
+}

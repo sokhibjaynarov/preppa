@@ -16,7 +16,7 @@ public sealed class TenantFilterCoverageTests
     private static readonly Type[] PlatformTables =
     [
         typeof(AdminUser), typeof(PhoneVerificationRequest), typeof(Plan), typeof(Setting), typeof(Invite), typeof(Broadcast),
-        typeof(ReceivedUpdate), typeof(OutboxMessage), typeof(RegistrationDraft),
+        typeof(ReceivedUpdate), typeof(OutboxMessage), typeof(RegistrationDraft), typeof(AlertThrottle),
     ];
 
     [Fact]

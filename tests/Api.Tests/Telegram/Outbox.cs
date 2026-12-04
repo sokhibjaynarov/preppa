@@ -31,7 +31,19 @@ internal static class Outbox
 
             if (DateTime.UtcNow > deadline)
             {
-                throw new TimeoutException($"The outbox still has messages for chat {chatId}.");
+                await using var scope = services.CreateAsyncScope();
+                var stuck = await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().OutboxMessages
+                    .Where(message => message.ChatId == chatId && message.SentAt == null && message.FailedAt == null)
+                    .Select(message => $"#{message.Id} bot {message.BotId} attempts {message.Attempts} next {message.NextAttemptAt:O} error {message.LastError}")
+                    .ToListAsync(TestContext.Current.CancellationToken);
+                var oldest = await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().OutboxMessages
+                    .Where(message => message.SentAt == null && message.FailedAt == null)
+                    .OrderBy(message => message.Id)
+                    .Take(5)
+                    .Select(message => $"#{message.Id} bot {message.BotId} chat {message.ChatId} {message.Method} attempts {message.Attempts} next {message.NextAttemptAt:O}")
+                    .ToListAsync(TestContext.Current.CancellationToken);
+                throw new TimeoutException(
+                    $"The outbox still has messages for chat {chatId}: {string.Join("; ", stuck)}. Oldest pending: {string.Join("; ", oldest)}");
             }
 
             await Task.Delay(50, TestContext.Current.CancellationToken);

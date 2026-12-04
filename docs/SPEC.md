@@ -292,31 +292,35 @@ Bonus deadline paytida bir marta, yakuniy hisoblanadi. Undan oldin mijoz faqat p
 
 Panel kompyuter uchun alohida veb-ilova (`/web/admin`). U uchta savolga javob beradi: oshpazlar ishlatyaptimi, kim to'layapti va nima buzildi.
 
+8-qadamda: dashboard, oshpazlar ro'yxati, oshpaz kartasining "Umumiy" va "Faollik" tablari, Hangfire dashboard'i (owner). Qolgani 9-qadamda (quyida belgilangan). Support hamma narsani ko'radi (telefonlar qisman), o'zgartirishlar faqat owner'da va har biri `audit_log`ga oldingi va keyingi qiymati bilan yoziladi.
+
 1. **Dashboard**
    - KPI kartalari: faol oshpazlar (bugun va 7 kunda), bugungi buyurtmalar, bugungi GMV, MRR, sinovdagilar, muddati o'tgan to'lovlar
    - Grafik: 30 kunlik buyurtmalar va faol oshpazlar
-   - "E'tibor talab qiladi" ro'yxati: 2+ ish kuni menyu chiqarmaganlar, sinovi 3 kun ichida tugaydiganlar, to'lovi kechikkanlar, bot guruhdan chiqarilganlar, 24 soatda 5+ xato bo'lganlar
+   - "E'tibor talab qiladi" ro'yxati: 2+ ish kuni menyu chiqarmaganlar, sinovi 3 kun ichida tugaydiganlar, to'lovi kechikkanlar, bot guruhdan chiqarilganlar (oxirgi 7 kun), 24 soatda 5+ xato bo'lganlar
+   - Raqamlar `v_cook_daily_stats`dan (5 daqiqada yangilanadi), "Metrikalar ta'riflari" formulalari bilan; "muddati o'tgan to'lov" — `due_at`i o'tgan `pending` hisob-faktura (hisob-fakturalar 9-qadamda yaratiladi)
 2. **Oshpazlar ro'yxati**
    - Ustunlar: ism, telefon, tuman, holat, tarif, sinov tugashi, 7 kunlik buyurtmalar, oxirgi faollik, ketma-ket faol kunlar, platformaga qarz
-   - Filtr (holat, tarif, faollik, manba), qidiruv (ism, telefon), saralash, CSV eksport
+   - Filtr (holat, tarif, faollik: haftalik faol, ketib qolish xavfi, faol emas; manba), qidiruv (ism, telefon; support telefon bo'yicha qidira olmaydi, aks holda yashirin raqamlarni topib olardi), saralash, CSV eksport (`audit_log`ga yoziladi; support uchun telefonlar qisman)
    - "Oshpaz taklif qilish": bir martalik taklif havolasini yaratadi
 3. **Oshpaz kartasi** (tablar)
    - Umumiy: profil, holatni o'zgartirish, sinovni uzaytirish, tarif, manba (OLX, tanish), ichki izohlar
    - Faollik: 30 kunlik grafik, menyular, o'rtacha chek, unikal mijozlar, eng ko'p sotilgan taomlar
-   - Bot va guruhlar: oshpaz boti (username, webhook holati, tokenni yangilash), ulangan guruhlar, oxirgi post, a'zolar soni
-   - Ofislar: har bir ofisning buyurtmalari va bonus chegarasiga necha marta yetgani
-   - Billing, Xatolar, Audit
-   - Tugmalar: "Oshpaz nomidan kirish", "Bloklash", "Telegram'da yozish"
-4. **Buyurtmalar**: barcha buyurtmalar jadvali (sana, oshpaz, ofis, mijoz, summa, holat, to'lov), filtrlar bilan. Faqat ko'rish uchun.
-5. **Billing**
+   - Bot va guruhlar: oshpaz boti (username, webhook holati, tokenni yangilash), ulangan guruhlar, oxirgi post, a'zolar soni (9-qadam)
+   - Ofislar: har bir ofisning buyurtmalari va bonus chegarasiga necha marta yetgani (9-qadam)
+   - Billing, Xatolar, Audit (9-qadam)
+   - Tugmalar: "Oshpaz nomidan kirish", "Bloklash", "Telegram'da yozish" (9-qadam)
+   - "Umumiy"da holat `suspended` qilinsa, oshpazning rejalashtirilgan menyulari qoralamaga qaytadi va yangi menyu e'lon qilinmaydi (409 `cook_suspended`) (8-qadam)
+4. **Buyurtmalar**: barcha buyurtmalar jadvali (sana, oshpaz, ofis, mijoz, summa, holat, to'lov), filtrlar bilan. Faqat ko'rish uchun. (9-qadam)
+5. **Billing** (9-qadam)
    - Tariflar: nom, oylik narx, buyurtma boshiga narx, sinov kunlari
    - Har oy 1-sanasida hisob-faktura avtomatik yaratiladi
    - Hisob-fakturalar ro'yxati, "to'landi" belgisi (naqd, karta, Click, Payme), eslatma yuborish
    - Daromad hisoboti: oy bo'yicha tushum, kutilayotgan summa, qarzdorlik
-6. **Texnik monitoring**: bot xatolari jadvali, webhook holati (`getWebhookInfo`: kutayotgan update'lar, oxirgi xato), Hangfire job'lari holati va dashboard'iga havola (8-qadam; dashboard faqat owner'ga ochiq).
-7. **Xabarnoma**: oshpazlarga xabar (auditoriya: hamma, faol, sinovdagi, qarzdor), avval o'zingizga test yuborish, natija: yuborildi va xato soni.
-8. **Sozlamalar**: admin foydalanuvchilar (owner, support), standart sinov muddati (14 kun), to'lov muddati, kechki hisobot vaqti, matn shablonlari, ish kunlari.
-9. **Audit log**: kim, qachon, nimani o'zgartirdi; filtr bilan.
+6. **Texnik monitoring**: bot xatolari jadvali, webhook holati (`getWebhookInfo`: kutayotgan update'lar, oxirgi xato), Hangfire job'lari holati (9-qadam) va dashboard'iga havola (8-qadam; dashboard faqat owner'ga ochiq: `/api/admin/hangfire`, `POST /api/admin/hangfire-session` beradigan 15 daqiqalik HttpOnly cookie bilan — Secure, SameSite=Strict, faqat shu yo'l uchun; bearer token sifatida qabul qilinmaydi).
+7. **Xabarnoma**: oshpazlarga xabar (auditoriya: hamma, faol, sinovdagi, qarzdor), avval o'zingizga test yuborish, natija: yuborildi va xato soni. (9-qadam)
+8. **Sozlamalar**: admin foydalanuvchilar (owner, support), standart sinov muddati (14 kun), to'lov muddati, kechki hisobot vaqti, matn shablonlari, ish kunlari. (9-qadam; kechki hisobot vaqti hozir `settings.nightly_report_time`da, `"HH:mm"`, standart 21:00)
+9. **Audit log**: kim, qachon, nimani o'zgartirdi; filtr bilan. (9-qadam)
 
 **Oshpaz holatlari**
 
@@ -328,11 +332,13 @@ Panel kompyuter uchun alohida veb-ilova (`/web/admin`). U uchta savolga javob be
 | suspended | Faqat owner qo'lda qo'yadi | Yangi menyu chiqarib bo'lmaydi, ma'lumotlar saqlanadi |
 | churned | Owner belgilaydi yoki 30 kun faolliksiz | Statistikada alohida |
 
+8-qadamda holatni owner paneldan qo'lda o'zgartiradi (`suspended` 8-qadamda ishlaydi). Avtomatik o'tishlar (sinov eslatmasi, `past_due`, 30 kun faolliksiz `churned`) TrialAndDueChecks bilan 9-qadamda.
+
 ## Owner-bot va bildirishnomalar
 
 Owner-bot alohida bot emas, platforma botining owner rejimi: `admin_users` jadvalidagi Telegram ID'lar uchun ishlaydi. Sinov davrida eng foydali narsa kechki hisobot: "0 buyurtma"ni ko'rsangiz, ertasi kuni ertalab oshpazga qo'ng'iroq qilasiz.
 
-**Kechki hisobot** (har kuni 21:00, sozlanadi). Namuna:
+**Kechki hisobot** (har kuni 21:00, sozlanadi: `settings.nightly_report_time`). Har bir owner'ga, sana bo'yicha bir marta (`alert_key = nightly:<sana>`). Job daqiqada bir tekshiradi: server 21:00 da ishlamay qolgan bo'lsa, shu kechqurun qaytganda yuboradi. Ro'yxatda trial, active va past\_due oshpazlar: `[OK]` — bugun faol (ikki va undan ko'p ofis bo'lsa, ofislar bo'yicha), `[!]` — ish kuni, lekin faol emas (menyusiz ish kunlari soni bilan), `[-]` — dam olish kuni. Namuna:
 
 ```
 Bugun, 2-dekabr
@@ -351,9 +357,11 @@ Xatolar: 2 (bot guruhdan chiqarilgan: 1)
 | Buyruq | Nima qaytaradi |
 | --- | --- |
 | /stats | Bugungi va 7 kunlik asosiy raqamlar |
-| /cook \<ism yoki telefon> | Oshpazning qisqa kartasi va paneldagi sahifasiga havola |
+| /cook \<ism yoki telefon> | Oshpazning qisqa kartasi va paneldagi sahifasiga havola (`Admin:PanelUrl`); bir nechta topilsa, 5 tagacha ro'yxat |
 | /errors | Oxirgi 10 ta xato |
 | /trials | Sinovdagi oshpazlar va qolgan kunlar |
+
+Buyruqlar owner va support uchun ishlaydi (support telefonni qisman ko'radi va telefon bo'yicha qidira olmaydi). Boshqa foydalanuvchining shu buyruqlari oddiy matn kabi ishlanadi: platforma ma'lumoti chiqmaydi.
 
 **Darhol yuboriladigan ogohlantirishlar**
 
@@ -363,9 +371,9 @@ Xatolar: 2 (bot guruhdan chiqarilgan: 1)
 | Bot guruhdan chiqarildi | Oshpaz va owner | Darhol |
 | Deadline xulosasi yuborilmadi | Owner | Darhol, menyu bo'yicha bir marta (xulosaning qaysi qismi yetmasa ham; `outbox_messages.failure_alert`, `alert_key`) |
 | Menyu 3 marta ketma-ket yopilmadi | Owner | Darhol |
-| Webhook'da 50+ kutayotgan update yoki 5 daqiqada xato | Owner | 30 daqiqada ko'pi bilan bir marta |
-| Sinov 3 kundan keyin tugaydi | Oshpaz | Kuniga bir marta |
-| Hisob-faktura muddati o'tdi | Oshpaz va owner | Bir marta, keyin haftada bir |
+| Webhook'da 50+ kutayotgan update yoki 5 daqiqada xato | Owner | 30 daqiqada ko'pi bilan bir marta, bot bo'yicha (`alert_throttles`, `webhook:<botId>`) |
+| Sinov 3 kundan keyin tugaydi (9-qadam) | Oshpaz | Kuniga bir marta |
+| Hisob-faktura muddati o'tdi (9-qadam) | Oshpaz va owner | Bir marta, keyin haftada bir |
 
 **Oshpazga bildirishnomalar**: yangi buyurtma (har biri yoki faqat xulosa, `cooks.notify_each_order`; 7-qadam, xulosa bilan birga), deadline'dan 30 daqiqa oldin joriy holat (7-qadam), qo'shimcha (kech) buyurtma (7-qadam), "Mening ofisim yo'q" so'rovi (6-qadam), nasiya limitidan oshgan mijoz (6-qadam; oshpaz faqat ogohlantiradigan rejimda, buyurtma berilganda yoki tahrirlanganda limitdan oshsa; bitta buyurtma bo'yicha bir marta, `orders.credit_alert_sent_at`). Hammasi platforma boti orqali (outbox).
 
@@ -384,6 +392,8 @@ Landing page oshpazlarni jalb qiladi va bitta harakatga chaqiradi: platforma bot
 | Yakuniy chaqiruv | "Telegram'da yozish" tugmasi |
 
 - Tugmalar `t.me/<platforma_bot>?start=src_landing` havolasini ochadi. `src_` parametri `cooks.source`ga yoziladi, shunda oshpaz qayerdan kelgani ko'rinadi.
+- Landing pilotda hali yo'q imkoniyatni va'da qilmaydi (8-qadam qarori): 1-bosqichda yo'q narsa "Tez orada" belgisi bilan chiqadi. Hozir: "Hisobotlar" kartasi va "Qarz daftari"dagi mijozlar balansi ro'yxati bilan haftalik eslatma (9-qadam).
+- Build paytidagi o'zgaruvchilar (`web/landing/.env.example`): `PUBLIC_PLATFORM_BOT_USERNAME` (majburiy, bo'lmasa build to'xtaydi), `PUBLIC_PRICE_MONTHLY` (bo'sh bo'lsa FAQ javobi faqat "Sinov davri bepul."), `PUBLIC_CONTACT_PHONE`, `PUBLIC_CONTACT_TELEGRAM` (bo'sh bo'lsa ko'rinmaydi), `PUBLIC_CF_ANALYTICS_TOKEN`, `PUBLIC_SITE_URL`.
 - Sahifa shaxsiy ma'lumot yig'maydi: forma yo'q, faqat Telegram havolasi.
 - Texnik: statik sayt (Astro), Cloudflare Pages'da, o'z domeni va HTTPS bilan.
 - SEO va ulashish: title, description, favicon va Open Graph rasmi, havola Telegram'da ulashilganda chiroyli ko'rinishi uchun.
@@ -441,7 +451,7 @@ Hech qayerda parol yo'q: kirish Telegram orqali tasdiqlanadi, server esa rollar 
 
 ## Ma'lumotlar modeli
 
-Model 35 ta jadvaldan iborat. Pul `bigint`da butun so'm bilan saqlanadi, vaqt `timestamptz`da (UTC), ekranda esa Asia/Tashkent vaqtida ko'rsatiladi.
+Model 36 ta jadvaldan iborat. Pul `bigint`da butun so'm bilan saqlanadi, vaqt `timestamptz`da (UTC), ekranda esa Asia/Tashkent vaqtida ko'rsatiladi.
 
 | Jadval | Asosiy maydonlar | Izoh |
 | --- | --- | --- |
@@ -480,6 +490,7 @@ Model 35 ta jadvaldan iborat. Pul `bigint`da butun so'm bilan saqlanadi, vaqt `t
 | group\_link\_tokens | cook\_id, token (unique), revoked\_at | `startgroup=g_<token>` havolasi tokeni |
 | outbox\_messages | bot\_id, chat\_id, method, payload (jsonb), attempts, next\_attempt\_at, sent\_at, failed\_at, last\_error | Telegram'ga yuboriladigan chaqiruvlar (transactional outbox) |
 | telegram\_updates | bot\_id, update\_id (birgalikda PK), kind, created\_at | Qabul qilingan update'lar: har biri bir marta ishlanadi; tanasi saqlanmaydi, 7 kun turadi |
+| alert\_throttles | key (PK, masalan `webhook:<botId>`), sent\_at | Ma'lum oraliqda bir martadan ko'p yuborilmaydigan owner ogohlantirishlari (8-qadam) |
 
 `orders`da (menu\_id, cook\_customer\_id) juftligi bekor qilinmagan buyurtmalar orasida unique bo'ladi. `events.type` qiymatlari: menu\_published, order\_created, order\_cancelled, menu\_closed, summary\_sent, payment\_marked, cook\_registered, group\_linked, group\_unlinked.
 
@@ -495,7 +506,8 @@ Sana: buyurtma o'z menyusining sanasi (`daily_menus.date`) hisobiga tushadi, qac
 | Faol oshpaz (kun) | Shu kuni menyu e'lon qilgan va kamida 1 ta bekor qilinmagan buyurtma olgan |
 | Haftalik faol oshpaz | Oxirgi 7 kunda kamida 3 ish kuni faol |
 | Ketma-ket faol kunlar | Bugundan orqaga uzilmagan faol ish kunlari soni. Bugungi deadline hali o'tmagan bo'lsa, kechadan sanaladi |
-| Oxirgi faollik | Panelga oxirgi kirish yoki oxirgi menyu e'loni, qaysi biri keyinroq bo'lsa |
+| Oxirgi faollik | Panelga oxirgi kirish yoki oxirgi menyu e'loni, qaysi biri keyinroq bo'lsa. Panelga kirish `cooks.last_active_at`ga oshpaz rejimidagi so'rovda yoziladi, 5 daqiqada ko'pi bilan bir marta |
+| Menyusiz ish kunlari | Bugundan orqaga uzilmagan, menyu e'lon qilinmagan ish kunlari (ro'yxatdan o'tgan kundan beri). Bugun deadline'i (menyu bo'lmasa oshpazning standart deadline'i, u ham bo'lmasa 12:00) o'tgach sanaladi |
 | Buyurtmalar soni | status ≠ cancelled bo'lgan buyurtmalar |
 | GMV | Bekor qilinmagan buyurtmalar `total` yig'indisi (to'langan va to'lanmagan) |
 | O'rtacha chek | GMV / buyurtmalar soni |
@@ -517,10 +529,10 @@ Platformaning yuragi — deadline'ni yopadigan job. U har daqiqada ishlaydi va h
 | CloseDeadlines | Har daqiqa (Hangfire) | Deadline o'tgan menyuni yopadi, bonus va ledger yozadi, xulosani oshpazga yuboradi (platforma boti), postni yangilaydi | `FOR UPDATE SKIP LOCKED`, holat open → closed bir marta; ledger va bonus uchun unique indekslar |
 | UpdateMenuPosts | Har 30 soniya (BackgroundService; menyu yopilganda darhol) | O'zgargan menyular postidagi hisoblagichni yangilaydi; yopilgan menyu postini "Qabul yopildi" qiladi | Faqat o'zgarish bo'lsa; yopilish bir marta (`closed_shown_at`) |
 | DebtReminders | Juma 16:00 | Qarzi bor mijozlarga eslatma | Mijoz va hafta bo'yicha bir marta |
-| NightlyOwnerReport | Har kuni 21:00 | Owner-botga hisobot | Sana bo'yicha bir marta |
-| GenerateInvoices | Har oy 1-sanasi 03:00 | Oshpazlarga hisob-faktura | unique (cook\_id, period\_start) |
-| TrialAndDueChecks | Har kuni 09:00 | Sinov va to'lov muddatlari, holat o'tishlari | Har bir o'tish bir marta |
-| WebhookHealthCheck | Har 5 daqiqa | `getWebhookInfo`, har bir bot bo'yicha, muammo bo'lsa ogohlantirish | 30 daqiqada bir marta |
+| NightlyOwnerReport | Har kuni 21:00 (`settings.nightly_report_time`; Hangfire har daqiqa tekshiradi) | Owner-botga hisobot | Sana bo'yicha bir marta (`alert_key`) |
+| GenerateInvoices (9-qadam) | Har oy 1-sanasi 03:00 | Oshpazlarga hisob-faktura | unique (cook\_id, period\_start) |
+| TrialAndDueChecks (9-qadam) | Har kuni 09:00 | Sinov va to'lov muddatlari, holat o'tishlari | Har bir o'tish bir marta |
+| WebhookHealthCheck | Har 5 daqiqa | `getWebhookInfo`, platforma boti va har bir faol oshpaz boti bo'yicha, muammo bo'lsa ogohlantirish | Bot bo'yicha 30 daqiqada bir marta (`alert_throttles`) |
 | RefreshStatsView | Har 5 daqiqa | `REFRESH MATERIALIZED VIEW CONCURRENTLY` | — |
 | CleanupExpiredLinks | Har kuni 04:00 | Eskirgan taklif havolalarini o'chiradi; eskirgan kuryer havolasini o'chirmaydi, tokenini bekor qiladi (`token` = NULL, `revoked_at`) | — |
 | DeadlineReminders | Har daqiqa (Hangfire) | 30 daqiqa qolganda oshpazga joriy holat (platforma boti), 15 daqiqa qolganda eslatmani yoqqan, `can_message` va shu menyuda buyurtmasi yo'q mijozlarga oshpaz botidan xabar | Menyu va xabar turi bo'yicha bir marta (`daily_menus.cook_reminder_sent_at`, `customer_reminder_sent_at`) |
@@ -584,10 +596,10 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Mijoz onboarding'da va profilda faqat Mini App ochilgan guruhga bog'langan ofislarni ko'radi; boshqa guruhning ofisi, mas'ul shaxs va telefon ko'rinmaydi; imzosi soxta guruh havolasi ro'yxat bermaydi. (6-qadam)
 - [ ] Soxta `initData` bilan kelgan so'rov 401 qaytaradi.
 - [ ] Support roli hisob-fakturani o'zgartira olmaydi (403).
-- [ ] Oshpaz nomidan kirish 30 daqiqadan keyin tugaydi, `audit_log`da sababi bilan yozuv qoladi.
+- [ ] Oshpaz nomidan kirish 30 daqiqadan keyin tugaydi, `audit_log`da sababi bilan yozuv qoladi. (9-qadam)
 - [ ] Bot guruhdan chiqarilsa, 1 daqiqa ichida owner va oshpaz xabar oladi, xabar yuborilmasa qayta uriniladi (4-qadam); dashboard'da ko'rinadi (8-qadam).
-- [ ] Kechki hisobot 21:00 da keladi, 0 buyurtmali oshpazlar alohida belgilangan.
-- [ ] GenerateInvoices ikki marta ishga tushsa, dublikat hisob-faktura yaratilmaydi.
+- [ ] Kechki hisobot 21:00 da keladi, 0 buyurtmali oshpazlar alohida belgilangan. (8-qadam)
+- [ ] GenerateInvoices ikki marta ishga tushsa, dublikat hisob-faktura yaratilmaydi. (9-qadam)
 - [ ] Bitta buzilgan menyu boshqa menyularni yopishga xalaqit bermaydi; 3 marta ketma-ket yopilmagan menyu haqida owner ogohlantiriladi. (7-qadam)
 - [ ] Buyurtma o'z menyusining sanasi hisobiga tushadi; `created_at`ga asoslangan hisoblar (masalan, to'lovlar) Toshkent kuni bo'yicha.
 
@@ -605,7 +617,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 **Rasmlar va landing page**
 
 - [ ] Taom rasmi yuklanganda R2'ga 800 px WebP bo'lib tushadi va Mini App uni R2 domenidan ochadi. (5-qadam)
-- [ ] Landing page 375 px kenglikda gorizontal scroll'siz ochiladi, tugmalar 44 px dan kichik emas.
+- [ ] Landing page 375 px kenglikda gorizontal scroll'siz ochiladi, tugmalar 44 px dan kichik emas. (8-qadam, Playwright)
 - [ ] Landing'dagi tugma platforma botini `src_landing` bilan ochadi (8-qadam) va oshpaz `cooks.source = landing` bilan yoziladi (bot tomoni 4-qadam).
 - [ ] Ro'yxatdan o'tishda yuborilgan oshpaz rasmi R2'ga 800 px WebP bo'lib ko'chiriladi va panelda almashtiriladi. (5-qadam)
 

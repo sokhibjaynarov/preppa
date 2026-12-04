@@ -1,0 +1,77 @@
+---
+const steps = [
+  {
+    title: 'Menyuni kiriting',
+    text: 'Taomlarni katalogdan tanlang, narx, porsiya limiti va qabul vaqtini belgilang. Kechagi menyuni bir bosishda nusxalash mumkin.',
+  },
+  {
+    title: 'Mijozlar buyurtma beradi',
+    text: 'Botingiz menyuni ofis guruhlariga chiqaradi. Xodim tugmani bosib, taom va ofisini tanlaydi.',
+  },
+  {
+    title: 'Tayyor roʻyxatlarni oling',
+    text: 'Qabul yopilishi bilan oshxona, qadoqlash va yetkazish roʻyxatlari Telegram’ingizga keladi. Bonuslar ham hisoblangan boʻladi.',
+  },
+]
+---
+
+<section class="section" id="qanday-ishlaydi" aria-labelledby="how-title">
+  <div class="container">
+    <h2 class="section-title" id="how-title">Qanday ishlaydi</h2>
+    <ol class="steps">
+      {
+        steps.map((step, index) => (
+          <li class="step">
+            <span class="step__number" aria-hidden="true">{index + 1}</span>
+            <h3 class="step__title">
+              <span class="visually-hidden">{index + 1}-qadam: </span>
+              {step.title}
+            </h3>
+            <p>{step.text}</p>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+</section>
+
+<style>
+  .steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .step {
+    padding: 28px;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .step__number {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    margin-bottom: 16px;
+    border-radius: var(--radius-sm);
+    background: var(--color-amber-soft);
+    color: var(--color-amber-ink);
+    font-weight: 700;
+  }
+
+  .step__title {
+    margin-bottom: 10px;
+    font-size: 1.1875rem;
+    font-weight: 700;
+  }
+
+  @media (min-width: 900px) {
+    .steps {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+</style>

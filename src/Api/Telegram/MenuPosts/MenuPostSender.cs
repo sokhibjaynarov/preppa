@@ -233,7 +233,24 @@ public sealed class MenuPostSender(
             return;
         }
 
-        if (menu.DeadlineAt > now)
+        var suspended = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
+            .AnyAsync(cook => cook.Id == cookId && cook.Status == CookStatus.Suspended, cancellationToken);
+        if (suspended)
+        {
+            // Suspended after scheduling: no new menu goes out (SPEC "Oshpaz holatlari").
+            menu.Status = MenuStatus.Draft;
+            menu.PublishAt = null;
+            await db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name])
+                .Where(post => post.MenuId == menuId && post.CookId == cookId)
+                .ExecuteDeleteAsync(cancellationToken);
+            await alerts.NotifyCookAsync(
+                cookId,
+                "cook.menu_not_published_suspended",
+                null,
+                cancellationToken,
+                ("date", menu.Date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)));
+        }
+        else if (menu.DeadlineAt > now)
         {
             menu.Status = MenuStatus.Open;
         }
