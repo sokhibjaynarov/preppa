@@ -26,7 +26,7 @@ public sealed record ChangeOrderRequest(
 
 public enum OrderError
 {
-    /// <summary>No lines, a duplicate line, a quantity outside 1–99, or a comment that is too long.</summary>
+    /// <summary>No client_request_id, no lines, a duplicate line, a quantity outside 1–99, or a comment that is too long.</summary>
     InvalidRequest,
     MenuNotFound,
     MenuNotOpen,
@@ -98,7 +98,8 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
 
     public async Task<OrderResult> PlaceAsync(PlaceOrderRequest request, CancellationToken cancellationToken)
     {
-        if (!IsValid(request.Lines, request.Comment))
+        // An empty id would match whichever order was placed without one: another customer's.
+        if (request.ClientRequestId == Guid.Empty || !IsValid(request.Lines, request.Comment))
         {
             return OrderResult.Fail(OrderError.InvalidRequest);
         }

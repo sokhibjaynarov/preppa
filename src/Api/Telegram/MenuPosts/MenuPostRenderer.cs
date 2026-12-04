@@ -26,7 +26,17 @@ public sealed class MenuPostRenderer(OshpazimDbContext db)
 {
     private static readonly NumberFormatInfo Money = new() { NumberGroupSeparator = " ", NumberGroupSizes = [3] };
 
-    public async Task<RenderedMenuPost> RenderAsync(long menuId, long groupId, CancellationToken cancellationToken)
+    /// <summary>Telegram's limit for a photo caption.</summary>
+    public const int MaxCaption = 1024;
+
+    /// <summary>Telegram's limit for a text message.</summary>
+    public const int MaxText = 4096;
+
+    /// <param name="maxLength">
+    /// The text must fit (a photo caption: <see cref="MaxCaption"/>). Over it, the bonus lines go first, then dishes from
+    /// the end (an "…" line marks the cut); the title and the deadline always stay.
+    /// </param>
+    public async Task<RenderedMenuPost> RenderAsync(long menuId, long groupId, CancellationToken cancellationToken, int maxLength = MaxText)
     {
         var menu = await Rows(db.DailyMenus).SingleAsync(row => row.Id == menuId, cancellationToken);
         var group = await Rows(db.TgGroups).SingleAsync(row => row.Id == groupId, cancellationToken);
@@ -43,48 +53,71 @@ public sealed class MenuPostRenderer(OshpazimDbContext db)
             .OrderBy(item => item.Category).ThenBy(item => item.Id)
             .ToListAsync(cancellationToken);
 
-        var text = new StringBuilder();
-        text.AppendLine(Fill(texts, "menu_post.title", ("date", menu.Date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture))));
-        text.AppendLine();
+        var title = Fill(texts, "menu_post.title", ("date", menu.Date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)));
+        var dishLines = new List<string>();
         foreach (var item in items)
         {
-            text.Append(Fill(texts, "menu_post.dish", ("name", item.Name), ("price", item.Price.ToString("#,0", Money))));
+            var line = new StringBuilder(Fill(texts, "menu_post.dish", ("name", item.Name), ("price", item.Price.ToString("#,0", Money))));
             var left = item.PortionLimit is int limit ? Math.Max(0, limit - item.SoldCount) : (int?)null;
             if (item.SoldOut || left == 0)
             {
-                text.Append(Fill(texts, "menu_post.sold_out"));
+                line.Append(Fill(texts, "menu_post.sold_out"));
             }
             else if (left is int count)
             {
-                text.Append(Fill(texts, "menu_post.left", ("count", count.ToString(CultureInfo.InvariantCulture))));
+                line.Append(Fill(texts, "menu_post.left", ("count", count.ToString(CultureInfo.InvariantCulture))));
             }
 
-            text.AppendLine();
+            dishLines.Add(line.ToString());
         }
 
-        text.AppendLine();
-        text.AppendLine(Fill(texts, "menu_post.deadline", ("time", Time(menu.DeadlineAt))));
+        var times = new List<string> { Fill(texts, "menu_post.deadline", ("time", Time(menu.DeadlineAt))) };
         if (menu.DeliveryFrom is { } from && menu.DeliveryTo is { } to)
         {
-            text.AppendLine(Fill(texts, "menu_post.delivery", ("from", Time(from)), ("to", Time(to))));
+            times.Add(Fill(texts, "menu_post.delivery", ("from", Time(from)), ("to", Time(to))));
         }
 
         var bonusLines = await BonusLinesAsync(menu.CookId, menuId, groupId, texts, cancellationToken);
-        if (bonusLines.Count > 0)
-        {
-            text.AppendLine();
-            foreach (var line in bonusLines)
-            {
-                text.AppendLine(line);
-            }
-        }
+        var text = Fit(title, dishLines, times, bonusLines, maxLength);
 
         var link = bot.HasMainWebApp == true
             ? $"https://t.me/{bot.Username}?startapp=m_{menuId}"
             : $"https://t.me/{bot.Username}?start=m_{menuId}";
         var markup = new InlineKeyboardMarkup(InlineKeyboardButton.WithUrl(Fill(texts, "menu_post.button"), link));
         var photoKey = items.Select(item => item.PhotoKey).FirstOrDefault(key => key is not null) ?? cook.PhotoKey;
-        return new RenderedMenuPost(text.ToString().TrimEnd(), photoKey, markup);
+        return new RenderedMenuPost(text, photoKey, markup);
+    }
+
+    private static string Fit(string title, List<string> dishes, List<string> times, List<string> bonus, int maxLength)
+    {
+        static string Compose(string title, IEnumerable<string> dishes, List<string> times, List<string> bonus)
+        {
+            var blocks = new List<string> { title, string.Join('\n', dishes), string.Join('\n', times) };
+            if (bonus.Count > 0)
+            {
+                blocks.Add(string.Join('\n', bonus));
+            }
+
+            return string.Join("\n\n", blocks.Where(block => block.Length > 0));
+        }
+
+        var full = Compose(title, dishes, times, bonus);
+        if (full.Length <= maxLength)
+        {
+            return full;
+        }
+
+        for (var keep = dishes.Count; keep >= 0; keep--)
+        {
+            var shown = keep == dishes.Count ? dishes : dishes.Take(keep).Append("…");
+            var text = Compose(title, shown, times, []);
+            if (text.Length <= maxLength)
+            {
+                return text;
+            }
+        }
+
+        return Compose(title, ["…"], times, [])[..Math.Min(maxLength, Compose(title, ["…"], times, []).Length)];
     }
 
     /// <summary>

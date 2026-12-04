@@ -8,9 +8,9 @@ export type CookRoute =
   | { name: 'menu'; id: number; groupIds?: number[] }
   | { name: 'menu-new' }
   | { name: 'menu-edit'; id: number }
-  | { name: 'orders' }
+  | { name: 'orders'; menuId?: number }
   | { name: 'order-new'; menuId: number }
-  | { name: 'order-edit'; menuId: number; orderId: number; notice?: 'already_ordered' }
+  | { name: 'order-edit'; menuId: number; orderId: number; notice?: 'already_ordered' | 'credit_limit' }
   | { name: 'dishes' }
   | { name: 'dish'; id?: number }
   | { name: 'more' }

@@ -165,7 +165,8 @@ public sealed class MenuPostUpdater(
     {
         var db = services.GetRequiredService<OshpazimDbContext>();
         var post = await db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking().SingleAsync(row => row.Id == postId, cancellationToken);
-        var rendered = await services.GetRequiredService<MenuPostRenderer>().RenderAsync(post.MenuId, post.GroupId, cancellationToken);
+        var rendered = await services.GetRequiredService<MenuPostRenderer>().RenderAsync(
+            post.MenuId, post.GroupId, cancellationToken, post.HasPhoto ? MenuPostRenderer.MaxCaption : MenuPostRenderer.MaxText);
         if (rendered.Text == post.LastText || post.MessageId is not long messageId)
         {
             return;

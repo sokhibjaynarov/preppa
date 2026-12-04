@@ -172,7 +172,13 @@ export function MenuScreen({ id, groupIds }: { id: number; groupIds?: number[] }
   return (
     <Screen
       title={t('menuTitle', { date: date(data.date) })}
-      actions={draft ? <Button onClick={() => navigation.push({ name: 'menu-edit', id: data.id })}>{t('editMenu')}</Button> : undefined}
+      actions={
+        draft ? (
+          <Button onClick={() => navigation.push({ name: 'menu-edit', id: data.id })}>{t('editMenu')}</Button>
+        ) : (
+          <Button onClick={() => navigation.push({ name: 'orders', menuId: data.id })}>{t('menuOrders')}</Button>
+        )
+      }
     >
       <Section>
         <p>{t(`status_${data.status}`)}</p>

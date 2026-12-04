@@ -8,20 +8,24 @@ import { useNavigation } from '../routes.ts'
  * Buyurtmalar (SPEC "Oshpaz paneli" 5): today's live orders, refreshed every 10 seconds; kitchen count per dish,
  * orders per office, and phone orders added on a customer's behalf.
  */
-export function OrdersScreen() {
+export function OrdersScreen({ menuId }: { menuId?: number }) {
   const navigation = useNavigation()
-  const today = useToday()
-  const menu = today.data?.menu ?? null
-  const orders = useMenuOrders(menu?.id)
+  const today = useToday(menuId === undefined)
+  const shownMenuId = menuId ?? today.data?.menu?.id
+  const orders = useMenuOrders(shownMenuId)
 
   return (
     <Screen
       title={t('ordersTitle')}
-      actions={menu ? <Button onClick={() => navigation.push({ name: 'order-new', menuId: menu.id })}>{t('addOrder')}</Button> : undefined}
+      actions={
+        shownMenuId !== undefined ? (
+          <Button onClick={() => navigation.push({ name: 'order-new', menuId: shownMenuId })}>{t('addOrder')}</Button>
+        ) : undefined
+      }
     >
-      {today.isPending && <Loading />}
+      {menuId === undefined && today.isPending && <Loading />}
       <ErrorText error={today.error ?? orders.error} onRetry={() => void (today.error ? today.refetch() : orders.refetch())} />
-      {today.data && !menu && <Empty text={t('noOpenMenu')} />}
+      {menuId === undefined && today.data && !today.data.menu && <Empty text={t('noOpenMenu')} />}
       {orders.data && (
         <>
           <Section title={t('byDish')}>

@@ -249,6 +249,18 @@ public sealed class OrderServiceTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task Place_WithoutClientRequestId_IsRejected_NotMatchedToAnotherOrder()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct, customers: 2);
+        await PlaceAsync(seed, seed.Customers[0], Guid.Empty, (seed.PlovItemId, 1)).ContinueWith(_ => { }, Ct);
+
+        var second = await PlaceAsync(seed, seed.Customers[1], Guid.Empty, (seed.SaladItemId, 1));
+
+        Assert.Equal(OrderError.InvalidRequest, second.Error);
+        Assert.Null(second.Order);
+    }
+
+    [Fact]
     public async Task Place_NoLinesOrDuplicateLines_IsRejected()
     {
         var seed = await OrderSeed.CreateAsync(fixture, Ct);

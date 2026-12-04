@@ -134,6 +134,7 @@ export const ru: Record<MessageKey, string> = {
   officeTotal: '{office}: {orders} шт., {sum} сум',
   officeOrders: '{office}: {orders} шт.',
   addOrder: 'Добавить заказ',
+  menuOrders: 'Заказы этого меню',
   customer: 'Клиент',
   chooseCustomer: 'Выберите клиента',
   newCustomer: 'Новый клиент',

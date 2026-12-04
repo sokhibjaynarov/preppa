@@ -45,7 +45,7 @@ function screenFor(route: CookRoute) {
     case 'menu-edit':
       return <MenuFormScreen id={route.id} />
     case 'orders':
-      return <OrdersScreen />
+      return <OrdersScreen menuId={route.menuId} />
     case 'order-new':
       return <OrderFormScreen menuId={route.menuId} />
     case 'order-edit':

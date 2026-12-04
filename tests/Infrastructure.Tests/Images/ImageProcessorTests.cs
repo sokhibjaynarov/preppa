@@ -169,6 +169,46 @@ public sealed class ImageProcessorTests
         Assert.False(error is ImageRejectedException { Reason: ImageRejection.TooManyPixels });
     }
 
+    /// <summary>
+    /// libjpeg cannot decode a progressive JPEG at a reduced scale: it buffers every coefficient (measured +294 MB for
+    /// 100 MP 4:2:0). So progressive JPEGs get the full-decode cap, like PNG.
+    /// </summary>
+    [Fact]
+    public void ToWebp_ProgressiveJpegHeaderAbove40Mp_IsRejectedBeforeDecoding()
+    {
+        var source = WithFrameSize(Progressive(Jpeg(64, 48)), 8000, 6000);
+
+        var error = Assert.Throws<ImageRejectedException>(() => ImageProcessor.ToWebp(source));
+
+        Assert.Equal(ImageRejection.TooManyPixels, error.Reason);
+    }
+
+    [Fact]
+    public void ToWebp_ProgressiveJpegAt40Mp_PassesPixelCheck()
+    {
+        var source = WithFrameSize(Progressive(Jpeg(64, 48)), 8000, 5000);
+
+        var error = Record.Exception(() => ImageProcessor.ToWebp(source));
+
+        Assert.False(error is ImageRejectedException { Reason: ImageRejection.TooManyPixels });
+    }
+
+    /// <summary>Marks a baseline JPEG's frame as progressive (SOF0 → SOF2); its header still parses.</summary>
+    private static byte[] Progressive(byte[] jpeg)
+    {
+        var copy = (byte[])jpeg.Clone();
+        for (var i = 2; i < copy.Length - 1; i++)
+        {
+            if (copy[i] == 0xFF && copy[i + 1] == 0xC0)
+            {
+                copy[i + 1] = 0xC2;
+                return copy;
+            }
+        }
+
+        throw new ArgumentException("No SOF0 marker.", nameof(jpeg));
+    }
+
     [Fact]
     public void ToWebp_PngHeaderAbove40Mp_IsRejectedBeforeDecoding()
     {

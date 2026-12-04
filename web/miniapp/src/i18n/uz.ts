@@ -132,6 +132,7 @@ export const uz = {
   officeTotal: "{office}: {orders} ta, {sum} so'm",
   officeOrders: '{office}: {orders} ta',
   addOrder: "Buyurtma qo'shish",
+  menuOrders: 'Shu menyu buyurtmalari',
   customer: 'Mijoz',
   chooseCustomer: 'Mijozni tanlang',
   newCustomer: 'Yangi mijoz',

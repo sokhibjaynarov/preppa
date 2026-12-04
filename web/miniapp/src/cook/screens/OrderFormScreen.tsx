@@ -39,7 +39,7 @@ function NewCustomer({ onAdded }: { onAdded: (customer: Customer) => void }) {
   )
 }
 
-function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: Customer[]; order?: Order; notice?: string }) {
+function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: Customer[]; order?: Order; notice?: 'already_ordered' | 'credit_limit' }) {
   const api = useApi()
   const navigation = useNavigation()
   const offices = useOffices()
@@ -53,7 +53,9 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
   )
   const [payment, setPayment] = useState<PaymentMethod>(order?.paymentMethod ?? 'cash')
   const [comment, setComment] = useState(order?.comment ?? '')
-  const [warning, setWarning] = useState<string | null>(notice ? t('alreadyOrdered') : null)
+  const [warning, setWarning] = useState<string | null>(
+    notice === 'already_ordered' ? t('alreadyOrdered') : notice === 'credit_limit' ? t('creditWarning') : null,
+  )
 
   const chooseCustomer = (id: string) => {
     setCustomerId(id)
@@ -72,7 +74,16 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
         ? api.put<PlacedOrder>(`/api/cook/orders/${order.id}`, fields)
         : api.post<PlacedOrder>(`/api/cook/menus/${menu.id}/orders`, { clientRequestId: requestId, cookCustomerId: Number(customerId), ...fields }),
     [keys.orders(menu.id), keys.today, keys.menu(menu.id)],
-    (placed) => (placed.creditLimitExceeded ? setWarning(t('creditWarning')) : navigation.back()),
+    (placed) => {
+      if (!placed.creditLimitExceeded) {
+        navigation.back()
+      } else if (order) {
+        setWarning(t('creditWarning'))
+      } else {
+        // Saved: from now on this form edits that order (a resubmit would only repeat the first request).
+        navigation.replace({ name: 'order-edit', menuId: menu.id, orderId: placed.order.id, notice: 'credit_limit' })
+      }
+    },
   )
   const cancel = useSave(() => api.post<PlacedOrder>(`/api/cook/orders/${order!.id}/cancel`), [keys.orders(menu.id), keys.today, keys.menu(menu.id)], () => navigation.back())
 
@@ -164,7 +175,7 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
 }
 
 /** A phone order on a customer's behalf: new, or an existing one to change or cancel (until the deadline). */
-export function OrderFormScreen({ menuId, orderId, notice }: { menuId: number; orderId?: number; notice?: string }) {
+export function OrderFormScreen({ menuId, orderId, notice }: { menuId: number; orderId?: number; notice?: 'already_ordered' | 'credit_limit' }) {
   const menu = useMenu(menuId)
   const customers = useCustomers()
   const orders = useMenuOrders(orderId === undefined ? undefined : menuId)

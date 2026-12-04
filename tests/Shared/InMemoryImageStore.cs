@@ -7,6 +7,7 @@ namespace Oshpazim.Tests.Shared;
 public sealed class InMemoryImageStore : IImageStore
 {
     private readonly ConcurrentDictionary<string, StoredObject> _objects = new();
+    private readonly ConcurrentDictionary<string, Exception> _getFaults = new();
 
     public IReadOnlyDictionary<string, StoredObject> Objects => _objects;
 
@@ -16,8 +17,13 @@ public sealed class InMemoryImageStore : IImageStore
         return Task.CompletedTask;
     }
 
+    /// <summary>Makes every read of <paramref name="key"/> throw (e.g. an R2 timeout).</summary>
+    public void FailReads(string key, Exception error) => _getFaults[key] = error;
+
     public Task<byte[]?> GetAsync(string key, CancellationToken cancellationToken) =>
-        Task.FromResult(_objects.TryGetValue(key, out var stored) ? stored.Content : null);
+        _getFaults.TryGetValue(key, out var fault)
+            ? Task.FromException<byte[]?>(fault)
+            : Task.FromResult(_objects.TryGetValue(key, out var stored) ? stored.Content : null);
 
     public Task DeleteAsync(string key, CancellationToken cancellationToken)
     {

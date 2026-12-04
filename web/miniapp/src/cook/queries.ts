@@ -21,9 +21,9 @@ export const keys = {
   settings: ['settings'] as const,
 }
 
-export function useToday() {
+export function useToday(enabled = true) {
   const api = useApi()
-  return useQuery({ queryKey: keys.today, queryFn: ({ signal }) => api.get<T.Today>('/api/cook/today', signal) })
+  return useQuery({ queryKey: keys.today, queryFn: ({ signal }) => api.get<T.Today>('/api/cook/today', signal), enabled })
 }
 
 export function useStart() {

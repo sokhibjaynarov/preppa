@@ -13,12 +13,15 @@ public static class ImageProcessor
     public const int MaxBytes = 10 * 1024 * 1024;
 
     /// <summary>
-    /// Largest accepted width × height of a JPEG or WebP, read from the header before any pixel is decoded.
+    /// Largest accepted width × height of a baseline JPEG or a WebP, read from the header before any pixel is decoded.
     /// These decode natively at a reduced scale, so a 48–100 MP phone photo is never held at full size.
     /// </summary>
     public const long MaxPixelsScaledDecode = 100_000_000;
 
-    /// <summary>Largest accepted width × height of a PNG, which is always decoded at full size (4 bytes a pixel).</summary>
+    /// <summary>
+    /// Largest accepted width × height of an image decoded at full size: PNG (4 bytes a pixel) and progressive JPEG
+    /// (libjpeg keeps every DCT coefficient, about 3–6 bytes a pixel, whatever the output scale).
+    /// </summary>
     public const long MaxPixelsFullDecode = 40_000_000;
 
     /// <summary>Longest side of a stored image; smaller images keep their size.</summary>
@@ -97,7 +100,10 @@ public static class ImageProcessor
             throw new ImageRejectedException(ImageRejection.NotAnImage);
         }
 
-        var maxPixels = codec.EncodedFormat == SKEncodedImageFormat.Png ? MaxPixelsFullDecode : MaxPixelsScaledDecode;
+        // PNG, and progressive JPEG (libjpeg buffers every coefficient whatever the scale), decode at full size.
+        var fullDecode = codec.EncodedFormat == SKEncodedImageFormat.Png
+            || (codec.EncodedFormat == SKEncodedImageFormat.Jpeg && IsProgressiveJpeg(source));
+        var maxPixels = fullDecode ? MaxPixelsFullDecode : MaxPixelsScaledDecode;
         if ((long)info.Width * info.Height > maxPixels)
         {
             throw new ImageRejectedException(ImageRejection.TooManyPixels);
@@ -137,6 +143,40 @@ public static class ImageProcessor
             decoded.Dispose();
             throw;
         }
+    }
+
+    /// <summary>True when the JPEG's frame header is progressive (SOF2, SOF6, SOF10 or SOF14), read before decoding.</summary>
+    internal static bool IsProgressiveJpeg(byte[] jpeg)
+    {
+        var i = 2;
+        while (i + 4 <= jpeg.Length && jpeg[i] == 0xFF)
+        {
+            var marker = jpeg[i + 1];
+            if (marker == 0xFF)
+            {
+                i++; // fill byte
+                continue;
+            }
+
+            if (marker is 0xC2 or 0xC6 or 0xCA or 0xCE)
+            {
+                return true;
+            }
+
+            if (marker is >= 0xC0 and <= 0xCF and not (0xC4 or 0xC8 or 0xCC))
+            {
+                return false; // the first frame header decides
+            }
+
+            if (marker == 0xDA)
+            {
+                return false; // start of scan without a frame header: not a valid JPEG anyway
+            }
+
+            i += 2 + ((jpeg[i + 2] << 8) | jpeg[i + 3]);
+        }
+
+        return false;
     }
 
     /// <summary>The smallest size the codec decodes natively that is still at least <paramref name="target"/>.</summary>

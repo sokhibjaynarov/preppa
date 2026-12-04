@@ -104,6 +104,68 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
         Assert.InRange(post.Field("text")!.Length, 1025, 4096);
     }
 
+    /// <summary>Review #3: a group that forbids media for members still gets the menu, as text.</summary>
+    [Fact]
+    public async Task PhotoRefusedByTheGroup_PostsTextInstead()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var group = await GroupAsync(api);
+        Telegram.Enqueue(api.Cook.BotId, "sendPhoto", call => call.Field("chat_id") == Chat(group),
+            FakeTelegramResponse.Error(400, "Bad Request: not enough rights to send photos to the chat"));
+        var plov = await DishWithPhotoAsync(api, "Plov", 30_000);
+        var menu = await PublishAsync(api, [group.Id], (plov.Id, 30_000, null));
+
+        var text = await PostCallAsync(api, group, "sendMessage");
+
+        Assert.Contains("Plov", text.Field("text"));
+        var row = await WaitForRowAsync(menu.Id, group.Id, post => post.Status == MenuPostStatus.Posted);
+        Assert.False(row.HasPhoto);
+    }
+
+    /// <summary>Review #7: a photo that cannot be read (R2 timeout) means a text post, not a stuck one.</summary>
+    [Fact]
+    public async Task PhotoReadTimesOut_PostsTextInstead()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var group = await GroupAsync(api);
+        var plov = await DishWithPhotoAsync(api, "Plov", 30_000);
+        var key = DishEndpointsTests.KeyOf((await api.GetAsync<DishResponse>($"/api/cook/dishes/{plov.Id}")).PhotoUrl);
+        fixture.Factory.Images.FailReads(key, new TimeoutException("R2 did not answer"));
+        var menu = await PublishAsync(api, [group.Id], (plov.Id, 30_000, null));
+
+        await PostCallAsync(api, group, "sendMessage");
+
+        Assert.Equal(MenuPostStatus.Posted, (await WaitForRowAsync(menu.Id, group.Id, post => post.Status == MenuPostStatus.Posted)).Status);
+    }
+
+    /// <summary>Review #2: dishes added after publishing must not push a photo caption past Telegram's 1024.</summary>
+    [Fact]
+    public async Task CaptionGrowsAfterPublishing_EditStaysWithin1024()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var group = await GroupAsync(api);
+        var plov = await DishWithPhotoAsync(api, "Plov", 30_000);
+        var menu = await PublishAsync(api, [group.Id], (plov.Id, 30_000, 5));
+        await PostCallAsync(api, group, "sendPhoto");
+
+        for (var i = 0; i < 12; i++)
+        {
+            var dish = await MenuEndpointsTests.DishAsync(api, $"Juda uzun nomli taom {i} " + new string('a', 70), 20_000 + i);
+            await api.PostAsync<MenuItemResponse>($"/api/cook/menus/{menu.Id}/items", new { dishId = dish.Id, price = 20_000 + i, portionLimit = (int?)null });
+        }
+
+        var edit = await Telegram.WaitForAsync(
+            call => call.BotId == api.Cook.BotId && call.Method == "editMessageCaption" && call.Field("chat_id") == Chat(group)
+                && call.Field("caption")!.Contains("Juda uzun nomli taom 0", StringComparison.Ordinal),
+            Wait);
+
+        var caption = edit.Field("caption")!;
+        Assert.InRange(caption.Length, 1, 1024);
+        Assert.StartsWith("🍽", caption);
+        Assert.Contains("Plov — 30 000 so'm (qoldi 5)", caption);
+        Assert.Equal(caption, (await PostRowAsync(menu.Id, group.Id)).LastText);
+    }
+
     [Fact]
     public async Task GroupInRussian_PostsInRussian()
     {

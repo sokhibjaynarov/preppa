@@ -126,6 +126,50 @@ describe('Orders (Buyurtmalar)', () => {
     expect(await screen.findByText('Bu mijozning buyurtmasi bor — uni tahrirlang')).toHaveAttribute('role', 'status')
   })
 
+  it('after an order over the credit limit, opens the saved order instead of leaving a stale form (review #4)', async () => {
+    const user = userEvent.setup()
+    const { api, calls } = fakeApi({
+      'GET /api/cook/menus/5': open,
+      'GET /api/cook/customers': [{ id: 21, userId: 1, firstName: 'Dilnoza', phone: null, officeId: 3 }],
+      'GET /api/cook/offices': [],
+      'POST /api/cook/menus/5/orders': { order: { ...order, paymentMethod: 'credit' }, creditLimitExceeded: true },
+      'GET /api/cook/menus/5/orders': { ...orders, orders: [{ ...order, paymentMethod: 'credit' }] },
+      'PUT /api/cook/orders/31': { order, creditLimitExceeded: false },
+    })
+
+    renderCook(api, { name: 'order-new', menuId: 5 })
+    await user.selectOptions(await screen.findByLabelText('Mijoz'), '21')
+    await user.clear(screen.getByLabelText('Plov soni'))
+    await user.type(screen.getByLabelText('Plov soni'), '2')
+    await user.selectOptions(screen.getByLabelText("To'lov"), 'credit')
+    await user.click(screen.getByRole('button', { name: 'Buyurtmani saqlash' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Buyurtma #31' })).toBeInTheDocument()
+    expect(await screen.findByText('Mijoz nasiya limitidan oshdi')).toHaveAttribute('role', 'status')
+    await user.selectOptions(screen.getByLabelText("To'lov"), 'cash')
+    await user.click(screen.getByRole('button', { name: 'Buyurtmani saqlash' }))
+    expect(calls.find((call) => call.method === 'PUT' && call.path === '/api/cook/orders/31')?.body).toMatchObject({ paymentMethod: 'cash' })
+  })
+
+  it("opens a menu's orders from the menu screen, not only today's (review #5)", async () => {
+    const user = userEvent.setup()
+    const tomorrow = menu({ id: 6, status: 'open', deadlineAt: '2099-01-01T06:00:00Z' })
+    const { api, calls } = fakeApi({
+      'GET /api/cook/menus/6': tomorrow,
+      'GET /api/cook/groups': [],
+      'GET /api/cook/dishes': [],
+      'GET /api/cook/menus/6/orders': { ...orders, orders: [{ ...order, menuId: 6 }] },
+    })
+
+    renderCook(api, { name: 'menu', id: 6 })
+    await user.click(await screen.findByRole('button', { name: 'Shu menyu buyurtmalari' }))
+
+    expect(await screen.findByText('Dilnoza')).toBeInTheDocument()
+    expect(calls.some((call) => call.path === '/api/cook/today')).toBe(false)
+    await user.click(screen.getByRole('button', { name: "Buyurtma qo'shish" }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Yangi buyurtma' })).toBeInTheDocument()
+  })
+
   it('cancels an order', async () => {
     const user = userEvent.setup()
     const { api, calls } = fakeApi({

@@ -36,8 +36,6 @@ public sealed class MenuPostSender(
     /// <summary>A claimed post is not picked up again before this, even if this process dies mid-send.</summary>
     public static readonly TimeSpan Lease = TimeSpan.FromMinutes(2);
 
-    private const int MaxCaption = 1024;
-
     private static readonly GroupBotStatus[] Postable = [GroupBotStatus.Member, GroupBotStatus.Administrator];
 
     /// <summary>Delay before retry <paramref name="attempts"/> + 1: 30 s, 1 min, 2 min, 4 min.</summary>
@@ -84,19 +82,29 @@ public sealed class MenuPostSender(
         var botId = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
             .Where(bot => bot.Id == group.CookBotId).Select(bot => bot.BotId).SingleAsync(cancellationToken);
         var rendered = await renderer.RenderAsync(post.MenuId, post.GroupId, cancellationToken);
-        var photo = rendered.PhotoKey is not null && rendered.Text.Length <= MaxCaption
+        var photo = rendered.PhotoKey is not null && rendered.Text.Length <= MenuPostRenderer.MaxCaption
             ? await JpegAsync(rendered.PhotoKey, cancellationToken)
             : null;
 
         try
         {
             var target = new BotTarget(botId, post.CookId);
-            var message = photo is null
-                ? await gateway.CallAsync(target, group.ChatId, "sendMessage", (client, token) =>
-                    client.SendMessage(group.ChatId, rendered.Text, replyMarkup: rendered.Markup, cancellationToken: token), cancellationToken)
-                : await gateway.CallAsync(target, group.ChatId, "sendPhoto", (client, token) =>
-                    client.SendPhoto(group.ChatId, InputFile.FromStream(new MemoryStream(photo), "menu.jpg"), caption: rendered.Text,
-                        replyMarkup: rendered.Markup, cancellationToken: token), cancellationToken);
+            Message message;
+            try
+            {
+                message = photo is null
+                    ? await SendTextAsync(target, group.ChatId, rendered, cancellationToken)
+                    : await gateway.CallAsync(target, group.ChatId, "sendPhoto", (client, token) =>
+                        client.SendPhoto(group.ChatId, InputFile.FromStream(new MemoryStream(photo), "menu.jpg"), caption: rendered.Text,
+                            replyMarkup: rendered.Markup, cancellationToken: token), cancellationToken);
+            }
+            catch (BotCallFailedException refused) when (photo is not null && refused.ErrorCode == 400)
+            {
+                // Many office groups let members send text but not media: the menu still goes out, as text.
+                logger.LogWarning("Menu post {PostId}: photo refused ({Error}); posting text.", post.Id, Describe(refused));
+                photo = null;
+                message = await SendTextAsync(target, group.ChatId, rendered, cancellationToken);
+            }
 
             // At once: a later failure must never send this post again.
             await Posts(post).ExecuteUpdateAsync(set => set
@@ -133,7 +141,14 @@ public sealed class MenuPostSender(
         }
     }
 
-    /// <summary>The stored WebP as JPEG for Telegram; null (a text post instead) if it cannot be had.</summary>
+    private Task<Message> SendTextAsync(BotTarget target, long chatId, RenderedMenuPost rendered, CancellationToken cancellationToken) =>
+        gateway.CallAsync(target, chatId, "sendMessage", (client, token) =>
+            client.SendMessage(chatId, rendered.Text, replyMarkup: rendered.Markup, cancellationToken: token), cancellationToken);
+
+    /// <summary>
+    /// The stored WebP as JPEG for Telegram; null (a text post instead) when it cannot be had for any reason (R2 down
+    /// or slow, a bad stored file): the photo is never worth holding the menu back.
+    /// </summary>
     private async Task<byte[]?> JpegAsync(string key, CancellationToken cancellationToken)
     {
         try
@@ -141,8 +156,7 @@ public sealed class MenuPostSender(
             var stored = await images.GetAsync(key, cancellationToken);
             return stored is null ? null : await imageGate.RunAsync(() => ImageProcessor.ToJpeg(stored), cancellationToken);
         }
-        catch (Exception error) when (error is ImageStoreUnavailableException or ImageRejectedException or HttpRequestException
-            or Amazon.S3.AmazonS3Exception)
+        catch (Exception error) when (!cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning("Menu post photo {Key} unavailable ({ExceptionType}); posting text.", key, error.GetType().Name);
             return null;
