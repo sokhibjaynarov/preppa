@@ -78,7 +78,8 @@ export function useMainButton(props: MainButtonProps | null): boolean {
       return
     }
 
-    attempt(() => mainButton.setParams({ text, isVisible: true, isEnabled: enabled, isLoaderVisible: loading }))
+    // Disabled while saving: a second tap must not send the form again.
+    attempt(() => mainButton.setParams({ text, isVisible: true, isEnabled: enabled && !loading, isLoaderVisible: loading }))
     let off: (() => void) | undefined
     attempt(() => {
       off = mainButton.onClick(() => handler.current?.())

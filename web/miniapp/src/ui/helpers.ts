@@ -7,8 +7,6 @@ export function errorText(error: unknown): string {
   if (error instanceof ApiError) {
     const key = `code_${error.code ?? ''}`
     if (error.code && hasKey(key)) return t(key)
-    const photoKey = `photo_${error.code ?? ''}`
-    if (error.code && hasKey(photoKey)) return t(photoKey)
     if (error.status === 400) return t('checkFields')
   }
 

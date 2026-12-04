@@ -1,0 +1,67 @@
+using System.Text.RegularExpressions;
+using Oshpazim.Infrastructure.Images;
+using Oshpazim.Infrastructure.Persistence.Conventions;
+
+namespace Oshpazim.Api.Tests;
+
+/// <summary>
+/// Every machine-readable <c>code</c> the API answers with must have a Mini App text in Uzbek and Russian
+/// (<c>code_&lt;code&gt;</c> in web/miniapp/src/i18n/uz.ts and ru.ts). A new code without its texts fails here, not
+/// in front of a cook as a bare "Xatolik".
+/// </summary>
+public sealed partial class ErrorCodeTranslationsTests
+{
+    [Fact]
+    public void EveryApiErrorCode_HasUzbekAndRussianText()
+    {
+        var root = RepositoryRoot();
+        var codes = ApiCodes(root);
+        Assert.Contains("sold_out", codes); // the scan works: a known code is found
+        Assert.Contains("not_an_image", codes);
+
+        foreach (var language in new[] { "uz", "ru" })
+        {
+            var dictionary = File.ReadAllText(Path.Combine(root, "web", "miniapp", "src", "i18n", language + ".ts"));
+            var missing = codes.Where(code => !Regex.IsMatch(dictionary, $@"^\s*code_{code}\s*:", RegexOptions.Multiline)).ToList();
+            Assert.True(missing.Count == 0, $"{language}.ts has no text for: {string.Join(", ", missing)}");
+        }
+    }
+
+    /// <summary>Codes written in the API source (problem helpers), plus the image rejection reasons.</summary>
+    private static SortedSet<string> ApiCodes(string root)
+    {
+        var codes = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(root, "src", "Api"), "*.cs", SearchOption.AllDirectories))
+        {
+            foreach (Match match in ProblemCode().Matches(File.ReadAllText(file)))
+            {
+                codes.Add(match.Groups["code"].Value);
+            }
+        }
+
+        foreach (var reason in Enum.GetNames<ImageRejection>())
+        {
+            codes.Add(SnakeCaseEnum.ToSnakeCase(reason));
+        }
+
+        return codes;
+    }
+
+    private static string RepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Oshpazim.slnx")))
+        {
+            directory = directory.Parent;
+        }
+
+        return directory?.FullName ?? throw new InvalidOperationException("Repository root not found.");
+    }
+
+    /// <summary>
+    /// <c>CookProblems.Conflict("code", …)</c>, <c>CookProblems.Problem(StatusCodes.X, "code", …)</c>,
+    /// <c>Problem(StatusCodes.X, "code", …)</c> (CookPhotos).
+    /// </summary>
+    [GeneratedRegex(@"\b(?:Problem|BadRequest|Conflict|NotFound)\(\s*(?:StatusCodes\.\w+\s*,\s*)?""(?<code>[a-z][a-z_]*)""")]
+    private static partial Regex ProblemCode();
+}

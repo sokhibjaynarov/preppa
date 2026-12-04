@@ -32,10 +32,10 @@ export function MenusScreen() {
           <Button onClick={() => navigation.push({ name: 'menu-new' })}>{t('newMenu')}</Button>
         </div>
         {copy.error instanceof ApiError && copy.error.code === 'no_previous_menu' ? (
-          <p role="alert">{t('noPreviousMenu')}</p>
+          <p role="alert">{t('code_no_previous_menu')}</p>
         ) : existing ? (
           <p role="alert">
-            {t('menuExists')} <Button variant="link" onClick={() => navigation.push({ name: 'menu', id: existing })}>{t('editMenu')}</Button>
+            {t('code_menu_exists')} <Button variant="link" onClick={() => navigation.push({ name: 'menu', id: existing })}>{t('editMenu')}</Button>
           </p>
         ) : (
           <ErrorText error={copy.error} />

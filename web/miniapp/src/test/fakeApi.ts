@@ -17,6 +17,7 @@ export function fakeApi(routes: Record<string, unknown | Handler>) {
     const route = routes[key]
     try {
       const value = typeof route === 'function' ? (route as Handler)(body) : route
+      if (value instanceof Promise) return value as Promise<never> // a held answer: the test resolves it
       return Promise.resolve(structuredClone(value) as never)
     } catch (error) {
       return Promise.reject(error)
