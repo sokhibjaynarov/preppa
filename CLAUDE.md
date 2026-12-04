@@ -62,6 +62,7 @@ Toolchain: .NET SDK 10.0.401+ (`global.json`), Node 24 LTS (`.nvmrc`), Docker De
 - One webhook per bot at `/tg/{botId}`, each with its own `secret_token`.
 - UI text is Uzbek (Latin) and Russian via i18n files. Bot texts live in `message_templates`.
 - Admin uses Astryx pinned to an exact version (no `^` or `~`). Mini App and landing do not use Astryx.
+- Mini App styles with Tailwind CSS v4 utilities (pinned exactly). Colors only from the `@theme` tokens in `web/miniapp/src/index.css` (Telegram `--tg-theme-*`, plus `success`/`warning`); no hex colors or fixed white/black in components (`noHardcodedColors.test.ts`). Icons from `src/ui/Icon.tsx` (no emoji). Building blocks: `src/ui/ui.tsx`, `display.tsx`, `list.tsx`, `Chips.tsx`, `TabBar.tsx`.
 - Images go to Cloudflare R2 as 800 px WebP. The database stores only the object key.
 
 # Gotchas

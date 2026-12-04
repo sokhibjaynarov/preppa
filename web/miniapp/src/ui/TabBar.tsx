@@ -14,10 +14,10 @@ export function TabBar<T extends string>({ label, tabs, current, onSelect }: { l
               type="button"
               aria-current={tab.id === current ? 'page' : undefined}
               onClick={() => onSelect(tab.id)}
-              className="grid min-h-14 w-full justify-items-center content-center gap-0.5 text-[11px] text-tg-hint aria-[current=page]:font-bold aria-[current=page]:text-tg-link"
+              className="grid min-h-14 w-full justify-items-center content-center gap-0.5 text-[11px] text-tg-hint aria-[current=page]:font-semibold aria-[current=page]:text-tg-link"
             >
               <Icon name={tab.icon} size={22} />
-              <span className="max-w-full truncate px-1">{tab.label}</span>
+              <span className="max-w-full truncate">{tab.label}</span>
             </button>
           </li>
         ))}

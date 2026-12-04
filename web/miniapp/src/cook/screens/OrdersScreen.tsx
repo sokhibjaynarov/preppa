@@ -71,6 +71,16 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
       {menuId === undefined && today.data && !today.data.menu && <Empty text={t('noOpenMenu')} />}
       {orders.data && (
         <>
+          <div className="mb-5 grid grid-cols-2 gap-2">
+            <div className="rounded-control bg-tg-section px-3 py-2">
+              <b className="block text-xl tabular-nums">{orders.data.orders.filter((order) => order.status !== 'cancelled').length}</b>
+              <span className="text-sm text-tg-hint">{t('statOrders')}</span>
+            </div>
+            <div className="rounded-control bg-tg-section px-3 py-2">
+              <b className="block text-xl tabular-nums">{money(orders.data.orders.filter((order) => order.status !== 'cancelled').reduce((sum, order) => sum + order.total, 0))}</b>
+              <span className="text-sm text-tg-hint">{t('statTotal')}</span>
+            </div>
+          </div>
           <h2 className="mb-2 text-lg font-extrabold">{t('byDish')}</h2>
           {orders.data.dishes.length === 0 ? (
             <Empty text={t('noOrders')} />

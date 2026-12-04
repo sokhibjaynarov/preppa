@@ -63,7 +63,7 @@ function MenuBody({ menu, me, editOrderId, notice }: { menu: CustomerMenu; me: C
 
   return (
     <>
-      <p className="mb-2 text-sm text-tg-hint">{date(menu.date)}</p>
+      <p className="-mt-2 mb-3 text-sm text-tg-hint">{date(menu.date)}</p>
       <Hero
         label={menu.acceptingOrders && left ? t('deadlineLeftLabel') : undefined}
         value={<span aria-live="off">{menu.acceptingOrders && left ? left : t('acceptClosed')}</span>}
@@ -101,7 +101,10 @@ function MenuBody({ menu, me, editOrderId, notice }: { menu: CustomerMenu; me: C
       )}
       {byCategory.length > 1 && <Chips label={t('custCategories')} items={byCategory.map((group) => ({ target: `cat-${group.category}`, label: t(`cat_${group.category}`) }))} />}
       {byCategory.map((group) => (
-        <Section key={group.category} id={`cat-${group.category}`} title={t(`cat_${group.category}`)} labelled>
+        <section key={group.category} id={`cat-${group.category}`} role="region" aria-labelledby={`cat-${group.category}-title`} className="mb-5 scroll-mt-16">
+          <h2 id={`cat-${group.category}-title`} className="mb-2 text-lg font-extrabold">
+            {t(`cat_${group.category}`)}
+          </h2>
           <ul className="grid gap-3">
             {group.items.map((item) => (
               <DishCard
@@ -114,7 +117,7 @@ function MenuBody({ menu, me, editOrderId, notice }: { menu: CustomerMenu; me: C
               />
             ))}
           </ul>
-        </Section>
+        </section>
       ))}
       {showButton && !native && <div className="h-16" aria-hidden="true" />}
       {showButton && !native && (

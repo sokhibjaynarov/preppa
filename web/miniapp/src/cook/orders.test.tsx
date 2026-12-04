@@ -51,6 +51,20 @@ describe('Orders (Buyurtmalar)', () => {
     expect(screen.getByText('Piyozsiz')).toBeInTheDocument()
   })
 
+  it('counts the orders and their total at the top, leaving cancelled ones out', async () => {
+    const cancelled: Order = { ...order, id: 32, customerName: 'Bobur', status: 'cancelled', total: 30000 }
+    const second: Order = { ...order, id: 33, customerName: 'Aziz', total: 40000 }
+    const { api } = fakeApi({
+      'GET /api/cook/today': today({ menu: open }),
+      'GET /api/cook/menus/5/orders': { ...orders, orders: [order, cancelled, second] },
+    })
+
+    renderCook(api, { name: 'orders' })
+
+    expect((await screen.findByText('buyurtma')).closest('div')).toHaveTextContent('2')
+    expect(screen.getByText("so'm jami").closest('div')).toHaveTextContent('105 000')
+  })
+
   it('refreshes the live list every 10 seconds', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { api, calls } = fakeApi({ 'GET /api/cook/today': today({ menu: open }), 'GET /api/cook/menus/5/orders': orders })
