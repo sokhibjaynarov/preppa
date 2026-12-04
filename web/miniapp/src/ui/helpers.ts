@@ -23,3 +23,18 @@ export function toNumber(value: string): number | null {
   return digits === '' ? null : Number(digits)
 }
 
+
+export type ButtonVariant = 'primary' | 'secondary' | 'soft' | 'danger' | 'link'
+
+const buttonVariants: Record<ButtonVariant, string> = {
+  primary: 'w-full bg-tg-button text-tg-button-text',
+  secondary: 'bg-tg-button/15 text-tg-link',
+  soft: 'bg-tg-section text-tg-link',
+  danger: 'bg-tg-danger/12 text-tg-danger',
+  link: 'bg-transparent px-1 text-tg-link',
+}
+
+/** The classes of `Button`, for a link styled as one. */
+export function buttonClass(variant: ButtonVariant, block = false): string {
+  return `inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-4 font-semibold disabled:opacity-50 ${buttonVariants[variant]}${block ? ' w-full' : ''}`
+}

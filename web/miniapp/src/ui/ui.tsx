@@ -1,27 +1,39 @@
 import { useId, useState } from 'react'
 import type { ChangeEvent, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
 import { t } from '../i18n/index.ts'
-import { errorText } from './helpers.ts'
+import { buttonClass, errorText } from './helpers.ts'
+import type { ButtonVariant } from './helpers.ts'
 
 /** One screen: a level-1 heading and its content. */
 export function Screen({ title, children, actions }: { title: string; children: ReactNode; actions?: ReactNode }) {
   return (
-    <section className="screen" aria-labelledby="screen-title">
-      <header className="screen-header">
-        <h1 id="screen-title">{title}</h1>
-        {actions && <div className="screen-actions">{actions}</div>}
+    <section aria-labelledby="screen-title">
+      <header className="mb-4 flex flex-wrap items-end justify-between gap-2">
+        <h1 id="screen-title" className="text-[26px] leading-tight font-extrabold">
+          {title}
+        </h1>
+        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </header>
       {children}
     </section>
   )
 }
 
-/** A titled block; with `labelled` it is a named region for assistive technology. */
-export function Section({ title, children, labelled = false }: { title?: string; children: ReactNode; labelled?: boolean }) {
-  const id = useId()
+/** A titled block; with `labelled` it is a named region for assistive technology. `id` makes it a scroll target. */
+export function Section({ title, children, labelled = false, id }: { title?: string; children: ReactNode; labelled?: boolean; id?: string }) {
+  const headingId = useId()
   return (
-    <section className="section" aria-labelledby={labelled && title ? id : undefined} role={labelled ? 'region' : undefined}>
-      {title && <h2 id={id}>{title}</h2>}
+    <section
+      id={id}
+      className="mb-3 scroll-mt-16 rounded-card bg-tg-section p-4"
+      aria-labelledby={labelled && title ? headingId : undefined}
+      role={labelled ? 'region' : undefined}
+    >
+      {title && (
+        <h2 id={headingId} className="mb-2 text-lg font-bold">
+          {title}
+        </h2>
+      )}
       {children}
     </section>
   )
@@ -30,17 +42,37 @@ export function Section({ title, children, labelled = false }: { title?: string;
 type ButtonProps = {
   children: ReactNode
   onClick?: () => void
-  variant?: 'primary' | 'secondary' | 'danger' | 'link'
+  variant?: ButtonVariant
   type?: 'button' | 'submit'
   disabled?: boolean
   busy?: boolean
+  /** Full width. */
+  block?: boolean
 }
 
-export function Button({ children, onClick, variant = 'secondary', type = 'button', disabled, busy }: ButtonProps) {
+export function Button({ children, onClick, variant = 'secondary', type = 'button', disabled, busy, block }: ButtonProps) {
   return (
-    <button type={type} className={`button button-${variant}`} onClick={onClick} disabled={disabled || busy} aria-busy={busy || undefined}>
+    <button type={type} className={buttonClass(variant, block)} onClick={onClick} disabled={disabled || busy} aria-busy={busy || undefined}>
       {children}
     </button>
+  )
+}
+
+const control = 'min-h-11 w-full rounded-control border border-tg-line bg-tg-bg px-3 py-2 text-tg-text'
+
+function FieldShell({ id, label, hint, error, children }: { id: string; label: string; hint?: string; error?: string; children: ReactNode }) {
+  return (
+    <div className="mb-3 grid gap-1">
+      <label htmlFor={id} className="text-sm text-tg-hint">
+        {label}
+      </label>
+      {children}
+      {(error || hint) && (
+        <small id={`${id}-hint`} className={error ? 'text-sm text-tg-danger' : 'text-sm text-tg-hint'}>
+          {error ?? hint}
+        </small>
+      )}
+    </div>
   )
 }
 
@@ -49,25 +81,18 @@ type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?
 export function Field({ label, hint, error, ...input }: FieldProps) {
   const id = useId()
   return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <input id={id} aria-invalid={error ? true : undefined} aria-describedby={hint || error ? `${id}-hint` : undefined} {...input} />
-      {(error || hint) && (
-        <small id={`${id}-hint`} className={error ? 'field-error' : 'field-hint'}>
-          {error ?? hint}
-        </small>
-      )}
-    </div>
+    <FieldShell id={id} label={label} hint={hint} error={error}>
+      <input id={id} className={control} aria-invalid={error ? true : undefined} aria-describedby={hint || error ? `${id}-hint` : undefined} {...input} />
+    </FieldShell>
   )
 }
 
 export function TextArea({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   const id = useId()
   return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <textarea id={id} value={value} rows={2} onChange={(event) => onChange(event.target.value)} />
-    </div>
+    <FieldShell id={id} label={label}>
+      <textarea id={id} className={control} value={value} rows={2} onChange={(event) => onChange(event.target.value)} />
+    </FieldShell>
   )
 }
 
@@ -76,23 +101,22 @@ type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & { label: string; op
 export function Select({ label, options, ...select }: SelectProps) {
   const id = useId()
   return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <select id={id} {...select}>
+    <FieldShell id={id} label={label}>
+      <select id={id} className={control} {...select}>
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
           </option>
         ))}
       </select>
-    </div>
+    </FieldShell>
   )
 }
 
 export function Check({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean }) {
   return (
-    <label className="check">
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
+    <label className="flex min-h-11 items-center gap-3">
+      <input type="checkbox" className="size-5 accent-tg-button" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
       <span>{label}</span>
     </label>
   )
@@ -100,22 +124,31 @@ export function Check({ label, checked, onChange, disabled }: { label: string; c
 
 export function Loading() {
   return (
-    <p role="status" className="muted">
+    <p role="status" className="py-8 text-center text-tg-hint">
       {t('loading')}
     </p>
   )
 }
 
 export function Empty({ text }: { text: string }) {
-  return <p className="muted">{text}</p>
+  return <p className="py-8 text-center text-tg-hint">{text}</p>
 }
 
 export function ErrorText({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   if (!error) return null
+  return <Alert text={errorText(error)} onRetry={onRetry} />
+}
+
+/** A failure in words, with an optional retry. */
+export function Alert({ text, onRetry }: { text: string; onRetry?: () => void }) {
   return (
-    <div role="alert" className="error">
-      <span>{errorText(error)}</span>
-      {onRetry && <Button variant="link" onClick={onRetry}>{t('retryLoad')}</Button>}
+    <div role="alert" className="my-3 flex flex-wrap items-center gap-2 rounded-control bg-tg-danger/10 px-4 py-3 text-tg-danger">
+      <span className="min-w-0 flex-1 break-words">{text}</span>
+      {onRetry && (
+        <Button variant="link" onClick={onRetry}>
+          {t('retryLoad')}
+        </Button>
+      )}
     </div>
   )
 }
@@ -124,14 +157,22 @@ export function ErrorText({ error, onRetry }: { error: unknown; onRetry?: () => 
 export function Confirm({ label, confirmLabel, hint, onConfirm, busy }: { label: string; confirmLabel: string; hint?: string; onConfirm: () => void; busy?: boolean }) {
   const [asking, setAsking] = useState(false)
   if (!asking) {
-    return <Button variant="danger" onClick={() => setAsking(true)}>{label}</Button>
+    return (
+      <Button variant="danger" block onClick={() => setAsking(true)}>
+        {label}
+      </Button>
+    )
   }
 
   return (
-    <div className="confirm" role="group" aria-label={label}>
-      {hint && <p>{hint}</p>}
-      <Button variant="danger" onClick={onConfirm} busy={busy}>{confirmLabel}</Button>
-      <Button onClick={() => setAsking(false)}>{t('cancel')}</Button>
+    <div className="grid gap-2 rounded-control bg-tg-danger/10 p-3" role="group" aria-label={label}>
+      {hint && <p className="text-sm">{hint}</p>}
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="danger" onClick={onConfirm} busy={busy}>
+          {confirmLabel}
+        </Button>
+        <Button onClick={() => setAsking(false)}>{t('cancel')}</Button>
+      </div>
     </div>
   )
 }
@@ -140,14 +181,17 @@ export function Confirm({ label, confirmLabel, hint, onConfirm, busy }: { label:
 export function PhotoInput({ label, url, alt, onFile, busy }: { label: string; url: string | null; alt: string; onFile: (file: File) => void; busy?: boolean }) {
   const id = useId()
   return (
-    <div className="field photo">
-      {url && <img src={url} alt={alt} width={96} height={96} loading="lazy" decoding="async" />}
-      <label htmlFor={id}>{label}</label>
+    <div className="mb-3 grid gap-2">
+      {url && <img src={url} alt={alt} width={96} height={96} loading="lazy" decoding="async" className="size-24 rounded-card object-cover" />}
+      <label htmlFor={id} className="text-sm text-tg-hint">
+        {label}
+      </label>
       <input
         id={id}
         type="file"
         accept="image/jpeg,image/png,image/webp"
         disabled={busy}
+        className="text-sm file:mr-3 file:min-h-11 file:rounded-control file:border-0 file:bg-tg-button/15 file:px-4 file:font-semibold file:text-tg-link"
         onChange={(event: ChangeEvent<HTMLInputElement>) => {
           const file = event.target.files?.[0]
           if (file) onFile(file)
@@ -160,7 +204,7 @@ export function PhotoInput({ label, url, alt, onFile, busy }: { label: string; u
 
 export function Status({ text }: { text: string | null }) {
   return (
-    <p role="status" className="status">
+    <p role="status" className="mb-3 rounded-control bg-tg-button/10 px-4 py-3 empty:hidden">
       {text}
     </p>
   )
