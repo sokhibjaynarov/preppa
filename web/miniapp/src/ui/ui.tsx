@@ -209,3 +209,26 @@ export function Status({ text }: { text: string | null }) {
     </p>
   )
 }
+
+type SegmentedProps<T extends string> = { label: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void }
+
+/** A short choice as big side-by-side buttons (native radios): one tap, no drop-down. */
+export function Segmented<T extends string>({ label, value, options, onChange }: SegmentedProps<T>) {
+  const name = useId()
+  return (
+    <fieldset className="mb-3 grid gap-1">
+      <legend className="mb-1 text-sm text-tg-hint">{label}</legend>
+      <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col gap-1 rounded-control border border-tg-line bg-tg-bg p-1">
+        {options.map((option) => (
+          <label
+            key={option.value}
+            className="grid min-h-10 cursor-pointer place-items-center rounded-[11px] text-sm font-semibold has-checked:bg-tg-button has-checked:text-tg-button-text has-focus-visible:outline-2 has-focus-visible:outline-tg-link"
+          >
+            <input type="radio" className="sr-only" name={name} value={option.value} checked={option.value === value} onChange={() => onChange(option.value)} />
+            {option.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}

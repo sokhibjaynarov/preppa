@@ -4,6 +4,8 @@ import type { OrderStatus } from '../../api/types.ts'
 import { useSave } from '../../api/useSave.ts'
 import { date, money, time } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
+import { StatusPill } from '../../ui/display.tsx'
+import { Icon } from '../../ui/Icon.tsx'
 import { Button, Confirm, Loading, Screen, Section, Status } from '../../ui/ui.tsx'
 import { customerKeys, useCustomerOrder } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
@@ -13,12 +15,20 @@ const steps: OrderStatus[] = ['accepted', 'preparing', 'on_the_way', 'delivered'
 
 /** qabul qilindi → tayyorlanmoqda → yo'lda → yetkazildi. */
 function StatusSteps({ status }: { status: OrderStatus }) {
-  if (status === 'cancelled') return <p className="order-cancelled">{t('order_cancelled')}</p>
+  if (status === 'cancelled') return <StatusPill tone="danger">{t('order_cancelled')}</StatusPill>
   const reached = steps.indexOf(status)
   return (
-    <ol className="steps" aria-label={t('custOrderStatus')}>
+    <ol className="grid gap-2" aria-label={t('custOrderStatus')}>
       {steps.map((step, index) => (
-        <li key={step} data-done={index <= reached} aria-current={index === reached ? 'step' : undefined}>
+        <li
+          key={step}
+          data-done={index <= reached}
+          aria-current={index === reached ? 'step' : undefined}
+          className="flex items-center gap-3 text-tg-hint data-[done=true]:text-tg-text aria-[current=step]:font-bold"
+        >
+          <span className={`grid size-7 shrink-0 place-items-center rounded-full ${index <= reached ? 'bg-success text-tg-bg' : 'bg-tg-line'}`}>
+            {index <= reached ? <Icon name="check" size={16} /> : <span className="text-xs">{index + 1}</span>}
+          </span>
           {t(`order_${step}`)}
         </li>
       ))}
@@ -40,36 +50,42 @@ function OrderBody({ order, notice }: { order: CustomerOrder; notice?: 'placed' 
     <>
       <Status text={notice === 'placed' ? t('custOrderPlaced') : notice === 'credit_limit' ? t('custCreditWarning') : null} />
       <Section>
-        <p>{t('custOrderFor', { date: date(order.menuDate) })}</p>
+        <p className="mb-3 text-sm text-tg-hint">{t('custOrderFor', { date: date(order.menuDate) })}</p>
         <StatusSteps status={order.status} />
       </Section>
       <Section title={t('custCartItems')}>
-        <ul className="list">
+        <ul className="mb-3 divide-y divide-tg-line">
           {order.items.map((item) => (
-            <li key={item.menuItemId}>
-              <span>{t('dishQty', { name: item.name, qty: String(item.qty) })}</span>
-              <span>{t('sum', { sum: money(item.lineTotal) })}</span>
+            <li key={item.menuItemId} className="flex justify-between gap-3 py-2">
+              <span className="min-w-0 break-words">{t('dishQty', { name: item.name, qty: String(item.qty) })}</span>
+              <span className="shrink-0 font-semibold">{t('sum', { sum: money(item.lineTotal) })}</span>
             </li>
           ))}
         </ul>
         <p>{t('custSubtotal', { sum: money(order.subtotal) })}</p>
         <p>{t('custDeliveryFee', { sum: money(order.deliveryFee) })}</p>
-        {order.discount > 0 && <p>{t('custDiscount', { sum: money(order.discount) })}</p>}
-        <p>
-          <strong>{t('totalSum', { sum: money(order.total) })}</strong>
-        </p>
+        {order.discount > 0 && <p className="text-success">{t('custDiscount', { sum: money(order.discount) })}</p>}
+        <p className="mt-3 border-t border-tg-line pt-3 text-xl font-extrabold">{t('totalSum', { sum: money(order.total) })}</p>
       </Section>
       <Section>
         <p>{t('custOfficeLine', { office: order.officeName })}</p>
         <p>{t('custPaymentLine', { payment: t(`pay_${order.paymentMethod}`) })}</p>
-        {order.comment && <p>{t('custCommentLine', { comment: order.comment })}</p>}
-        {order.paidStatus === 'paid' && <p>{t('custPaid')}</p>}
+        {order.comment && <p className="break-words">{t('custCommentLine', { comment: order.comment })}</p>}
+        {order.paidStatus === 'paid' && (
+          <p className="mt-2">
+            <StatusPill tone="success">{t('custPaid')}</StatusPill>
+          </p>
+        )}
       </Section>
       {order.editable && !preview && (
         <Section>
-          <p className="muted">{t('custEditableUntil', { time: time(order.deadlineAt) })}</p>
-          <Button onClick={() => navigation.push({ name: 'menu', menuId: order.menuId, editOrderId: order.id })}>{t('custEditOrder')}</Button>
-          <Confirm label={t('cancelOrder')} confirmLabel={t('cancelOrderConfirm')} onConfirm={() => cancel.mutate(undefined)} busy={cancel.isPending} />
+          <p className="mb-3 text-sm text-tg-hint">{t('custEditableUntil', { time: time(order.deadlineAt) })}</p>
+          <div className="grid gap-2">
+            <Button block onClick={() => navigation.push({ name: 'menu', menuId: order.menuId, editOrderId: order.id })}>
+              {t('custEditOrder')}
+            </Button>
+            <Confirm label={t('cancelOrder')} confirmLabel={t('cancelOrderConfirm')} onConfirm={() => cancel.mutate(undefined)} busy={cancel.isPending} />
+          </div>
           <CustomerError error={cancel.error} />
         </Section>
       )}

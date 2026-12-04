@@ -7,7 +7,10 @@ import { useSave } from '../../api/useSave.ts'
 import { money } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
-import { Button, Loading, Screen, Section, Select, TextArea } from '../../ui/ui.tsx'
+import { Progress } from '../../ui/display.tsx'
+import { Icon } from '../../ui/Icon.tsx'
+import { List, Row } from '../../ui/list.tsx'
+import { Button, Loading, Screen, Section, Segmented, TextArea } from '../../ui/ui.tsx'
 import { cartLines, cartSubtotal, emptyCart } from '../cart.ts'
 import { OfficePicker } from '../OfficePicker.tsx'
 import { customerKeys, useCustomerMenu, useMe } from '../queries.ts'
@@ -80,61 +83,73 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
         if (canSend) send()
       }}
     >
-      <Section title={t('custCartItems')}>
-        <ul className="list">
-          {lines.map((line) => {
-            const item = menu.items.find((candidate) => candidate.id === line.menuItemId)!
-            return (
-              <li key={line.menuItemId}>
-                <span>
-                  {t('dishQty', { name: item.name, qty: String(line.qty) })}
-                  {soldOutIds.includes(item.id) && <strong className="sold-out"> · {t('custSoldOutLine')}</strong>}
+      <h2 className="sr-only">{t('custCartItems')}</h2>
+      <List>
+        {lines.map((line) => {
+          const item = menu.items.find((candidate) => candidate.id === line.menuItemId)!
+          return (
+            <Row key={line.menuItemId}>
+              <div className="flex items-center gap-3">
+                <span className="min-w-0 flex-1">
+                  <b className="block">{item.name}</b>
+                  <span className="text-[13px] text-tg-hint">
+                    {t('sum', { sum: money(item.price) })} × {line.qty}
+                  </span>
+                  {soldOutIds.includes(item.id) && <strong className="block text-sm text-tg-danger">{t('custSoldOutLine')}</strong>}
                 </span>
-                <span>{t('sum', { sum: money(line.qty * item.price) })}</span>
-              </li>
-            )
-          })}
-        </ul>
-        <Button variant="link" onClick={() => navigation.back()}>
-          {t('custChangeDishes')}
-        </Button>
-      </Section>
+                <span className="shrink-0 font-bold">{t('sum', { sum: money(line.qty * item.price) })}</span>
+              </div>
+            </Row>
+          )
+        })}
+        <li className="px-2 py-1">
+          <Button variant="link" onClick={() => navigation.back()}>
+            <Icon name="edit" size={18} />
+            {t('custChangeDishes')}
+          </Button>
+        </li>
+      </List>
       <Section>
         <TextArea label={t('custComment')} value={cart.comment} onChange={(comment) => carts.set(menu.id, { ...cart, comment })} />
-        <Select
+        <Segmented
           label={t('payment')}
           value={cart.paymentMethod}
-          onChange={(event) => carts.set(menu.id, { ...cart, paymentMethod: event.target.value as PaymentMethod })}
+          onChange={(paymentMethod: PaymentMethod) => carts.set(menu.id, { ...cart, paymentMethod })}
           options={payments.map((value) => ({ value, label: t(`pay_${value}`) }))}
         />
       </Section>
       <Section title={t('office')}>
-        {office && <p>{officeLabel(office.name, office.floorNote)}</p>}
+        {office && <p className="mb-2 font-semibold">{officeLabel(office.name, office.floorNote)}</p>}
+        {menu.progress?.bonuses.map((bonus) => (
+          <div key={bonus.ruleId} className="mb-2">
+            <Progress value={menu.progress!.orders} max={bonus.threshold} label={officeLabel(menu.progress!.name, menu.progress!.floorNote)}>
+              {bonusLine(menu.progress!, bonus)}
+            </Progress>
+          </div>
+        ))}
         {launch.groupRef !== null && !changingOffice && (
           <Button variant="link" onClick={() => setChangingOffice(true)}>
             {t('custChangeOffice')}
           </Button>
         )}
         {changingOffice && <OfficePicker current={office} autoSelectSingle={false} onChosen={() => setChangingOffice(false)} />}
-        {menu.progress?.bonuses.map((bonus) => (
-          <p key={bonus.ruleId} className="bonus-line">
-            {bonusLine(menu.progress!, bonus)}
-          </p>
-        ))}
       </Section>
       <Section>
         <p>{t('custSubtotal', { sum: money(subtotal) })}</p>
         <p>{t('custDeliveryFee', { sum: money(deliveryFee) })}</p>
-        <p className="muted">{t('custBonusNote')}</p>
-        <p>
-          <strong>{t('totalSum', { sum: money(subtotal + deliveryFee) })}</strong>
-        </p>
+        <p className="mt-1 text-[13px] text-tg-hint">{t('custBonusNote')}</p>
+        <p className="mt-3 border-t border-tg-line pt-3 text-xl font-extrabold">{t('totalSum', { sum: money(subtotal + deliveryFee) })}</p>
       </Section>
       {code !== 'already_ordered' && <CustomerError error={error} onRetry={error && !(error instanceof ApiError) ? send : undefined} />}
       {canSend && !native && (
-        <Button variant="primary" type="submit" busy={submit.isPending}>
-          {label}
-        </Button>
+        <>
+          <div className="h-16" aria-hidden="true" />
+          <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-10 mx-auto max-w-160 px-3">
+            <Button variant="primary" type="submit" busy={submit.isPending}>
+              {label}
+            </Button>
+          </div>
+        </>
       )}
     </form>
   )

@@ -31,8 +31,8 @@ describe('customer order', () => {
     await toCart(user)
     expect(screen.getByText("Yetkazish: 5 000 so'm")).toBeInTheDocument()
     await user.type(screen.getByLabelText(/Izoh/), 'Piyozsiz')
-    await user.selectOptions(screen.getByLabelText("To'lov"), 'card')
-    expect(within(screen.getByLabelText("To'lov")).queryByRole('option', { name: 'Nasiya' })).not.toBeInTheDocument() // cook allows no credit
+    await user.click(screen.getByRole('radio', { name: 'Karta' }))
+    expect(within(screen.getByRole('radiogroup', { name: "To'lov" })).queryByRole('radio', { name: 'Nasiya' })).not.toBeInTheDocument() // cook allows no credit
     await user.click(screen.getByRole('button', { name: "Tasdiqlash — 65 000 so'm" }))
 
     expect(await screen.findByText('Buyurtmangiz qabul qilindi')).toBeInTheDocument()

@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
 import { Icon } from './Icon.tsx'
-import { Button, Section } from './ui.tsx'
+import { Button, Section, Segmented } from './ui.tsx'
 
 describe('Icon', () => {
   it('is decoration for assistive technology, drawn at the asked size', () => {
@@ -35,5 +36,26 @@ describe('Button', () => {
     const button = screen.getByRole('button', { name: '+15 daqiqa' })
     expect(button).toHaveAttribute('aria-busy', 'true')
     expect(button).toBeDisabled()
+  })
+})
+
+describe('Segmented', () => {
+  it('is a radio group: one tap picks an option', async () => {
+    const onChange = vi.fn()
+    render(
+      <Segmented
+        label="To'lov"
+        value="cash"
+        onChange={onChange}
+        options={[
+          { value: 'cash', label: 'Naqd' },
+          { value: 'card', label: 'Karta' },
+        ]}
+      />,
+    )
+    expect(screen.getByRole('radiogroup', { name: "To'lov" })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Naqd' })).toBeChecked()
+    await userEvent.setup().click(screen.getByRole('radio', { name: 'Karta' }))
+    expect(onChange).toHaveBeenCalledWith('card')
   })
 })
