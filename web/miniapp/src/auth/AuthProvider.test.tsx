@@ -74,9 +74,10 @@ describe('AuthProvider', () => {
     renderApp()
 
     expect(screen.getByRole('status')).toHaveTextContent('Yuklanmoqda')
-    expect(await screen.findByText(/Xush kelibsiz.*mijoz, oshpaz/)).toBeInTheDocument()
+    // A cook session opens the cook panel (step 5).
+    expect(await screen.findByRole('navigation', { name: 'Oshpaz paneli' })).toBeInTheDocument()
 
-    const live = fetchMock.mock.calls.filter(([, i]) => !(i as RequestInit).signal?.aborted)
+    const live = fetchMock.mock.calls.filter(([u, i]) => u === '/api/auth/miniapp' && !(i as RequestInit).signal?.aborted)
     expect(live).toHaveLength(1)
     const [url, init] = live[0] as [string, RequestInit]
     expect(url).toBe('/api/auth/miniapp')
@@ -134,12 +135,13 @@ describe('AuthProvider', () => {
     })
     renderApp()
 
-    expect(await screen.findByText(/Xush kelibsiz/)).toBeInTheDocument()
+    expect(await screen.findByRole('navigation', { name: 'Oshpaz paneli' })).toBeInTheDocument()
     await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(fetchMock).toHaveBeenCalledTimes(2)
-    expect((fetchMock.mock.calls[0][1] as RequestInit).signal?.aborted).toBe(true)
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(screen.getByText(/Xush kelibsiz/)).toBeInTheDocument()
+    const signIns = fetchMock.mock.calls.filter(([u]) => u === '/api/auth/miniapp')
+    expect(signIns).toHaveLength(2)
+    expect((signIns[0]![1] as RequestInit).signal?.aborted).toBe(true)
+    expect(screen.queryByText("Kirish rad etildi. Ilovani Telegram'dan qaytadan oching.")).not.toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Oshpaz paneli' })).toBeInTheDocument()
   })
 
   it('shows Russian text when language_code is ru', async () => {

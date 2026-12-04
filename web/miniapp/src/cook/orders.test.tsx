@@ -1,0 +1,145 @@
+import { act, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../api/client.ts'
+import type { MenuOrders, Order } from '../api/types.ts'
+import { menu, today } from '../test/fixtures.ts'
+import { fakeApi } from '../test/fakeApi.ts'
+import { renderCook } from '../test/renderCook.tsx'
+
+const order: Order = {
+  id: 31,
+  menuId: 5,
+  customerId: 21,
+  customerName: 'Dilnoza',
+  customerPhone: '+998901112233',
+  officeId: 3,
+  officeName: 'IT Park',
+  status: 'accepted',
+  items: [{ menuItemId: 11, name: 'Plov', qty: 2, unitPrice: 30000, lineTotal: 60000 }],
+  subtotal: 60000,
+  deliveryFee: 5000,
+  discount: 0,
+  total: 65000,
+  paymentMethod: 'cash',
+  paidStatus: 'unpaid',
+  comment: 'Piyozsiz',
+  createdAt: '2026-12-05T04:00:00Z',
+}
+
+const orders: MenuOrders = {
+  orders: [order],
+  dishes: [{ menuItemId: 11, name: 'Plov', qty: 2 }],
+  offices: [{ officeId: 3, name: 'IT Park', orders: 1, total: 65000 }],
+}
+
+const open = menu({ status: 'open', deadlineAt: '2099-01-01T06:00:00Z' })
+
+describe('Orders (Buyurtmalar)', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('lists orders with kitchen totals per dish and per office', async () => {
+    const { api } = fakeApi({ 'GET /api/cook/today': today({ menu: open }), 'GET /api/cook/menus/5/orders': orders })
+
+    renderCook(api, { name: 'orders' })
+
+    expect(await screen.findByText('Dilnoza')).toBeInTheDocument()
+    expect(screen.getByText('Plov × 2')).toBeInTheDocument()
+    expect(screen.getByText("IT Park: 1 ta, 65 000 so'm")).toBeInTheDocument()
+    expect(screen.getByText('Piyozsiz')).toBeInTheDocument()
+  })
+
+  it('refreshes the live list every 10 seconds', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { api, calls } = fakeApi({ 'GET /api/cook/today': today({ menu: open }), 'GET /api/cook/menus/5/orders': orders })
+
+    renderCook(api, { name: 'orders' })
+    await screen.findByText('Dilnoza')
+    const before = calls.filter((call) => call.path === '/api/cook/menus/5/orders').length
+    await act(() => vi.advanceTimersByTimeAsync(10_000))
+
+    expect(calls.filter((call) => call.path === '/api/cook/menus/5/orders').length).toBeGreaterThan(before)
+  })
+
+  it('adds a phone order for a customer', async () => {
+    const user = userEvent.setup()
+    const { api, calls } = fakeApi({
+      'GET /api/cook/menus/5': open,
+      'GET /api/cook/customers': [{ id: 21, userId: 1, firstName: 'Dilnoza', phone: '+998901112233', officeId: 3 }],
+      'GET /api/cook/offices': [{ id: 3, name: 'IT Park', address: null, lat: null, lng: null, floorNote: null, contactName: null, contactPhone: null, deliveryFee: 5000, active: true }],
+      'POST /api/cook/menus/5/orders': { order, creditLimitExceeded: false },
+      'GET /api/cook/menus/5/orders': orders,
+    })
+
+    renderCook(api, { name: 'order-new', menuId: 5 })
+    await user.selectOptions(await screen.findByLabelText('Mijoz'), '21')
+    await user.clear(screen.getByLabelText('Plov soni'))
+    await user.type(screen.getByLabelText('Plov soni'), '2')
+    await user.type(screen.getByLabelText('Izoh'), 'Piyozsiz')
+    await user.click(screen.getByRole('button', { name: 'Buyurtmani saqlash' }))
+
+    const body = calls.find((call) => call.path === '/api/cook/menus/5/orders' && call.method === 'POST')?.body as Record<string, unknown>
+    expect(body).toMatchObject({ cookCustomerId: 21, officeId: 3, items: [{ menuItemId: 11, qty: 2 }], paymentMethod: 'cash', comment: 'Piyozsiz' })
+    expect(body.clientRequestId).toMatch(/^[0-9a-f-]{36}$/)
+  })
+
+  it('adds a new phone customer from the order form', async () => {
+    const user = userEvent.setup()
+    const { api, calls } = fakeApi({
+      'GET /api/cook/menus/5': open,
+      'GET /api/cook/customers': [],
+      'GET /api/cook/offices': [],
+      'POST /api/cook/customers': { id: 22, userId: 2, firstName: 'Jasur', phone: '+998902223344', officeId: null },
+    })
+
+    renderCook(api, { name: 'order-new', menuId: 5 })
+    await user.click(await screen.findByRole('button', { name: 'Yangi mijoz' }))
+    await user.type(screen.getByLabelText('Ism'), 'Jasur')
+    await user.type(screen.getByLabelText('Telefon'), '90 222 33 44')
+    await user.click(screen.getByRole('button', { name: "Mijozni qo'shish" }))
+
+    expect(calls.find((call) => call.path === '/api/cook/customers' && call.method === 'POST')?.body).toEqual({ name: 'Jasur', phone: '90 222 33 44', officeId: null })
+    expect(await screen.findByLabelText('Mijoz')).toHaveValue('22')
+  })
+
+  it('a second order for the same customer opens the existing one (409)', async () => {
+    const user = userEvent.setup()
+    const { api } = fakeApi({
+      'GET /api/cook/menus/5': open,
+      'GET /api/cook/customers': [{ id: 21, userId: 1, firstName: 'Dilnoza', phone: null, officeId: 3 }],
+      'GET /api/cook/offices': [],
+      'POST /api/cook/menus/5/orders': () => {
+        throw new ApiError(409, { code: 'already_ordered', existingOrderId: 31 })
+      },
+      'GET /api/cook/menus/5/orders': orders,
+    })
+
+    renderCook(api, { name: 'order-new', menuId: 5 })
+    await user.selectOptions(await screen.findByLabelText('Mijoz'), '21')
+    await user.clear(screen.getByLabelText('Plov soni'))
+    await user.type(screen.getByLabelText('Plov soni'), '1')
+    await user.click(screen.getByRole('button', { name: 'Buyurtmani saqlash' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Buyurtma #31' })).toBeInTheDocument()
+    expect(await screen.findByText('Bu mijozning buyurtmasi bor — uni tahrirlang')).toHaveAttribute('role', 'status')
+  })
+
+  it('cancels an order', async () => {
+    const user = userEvent.setup()
+    const { api, calls } = fakeApi({
+      'GET /api/cook/menus/5': open,
+      'GET /api/cook/menus/5/orders': orders,
+      'GET /api/cook/customers': [],
+      'GET /api/cook/offices': [],
+      'POST /api/cook/orders/31/cancel': { order: { ...order, status: 'cancelled' }, creditLimitExceeded: false },
+    })
+
+    renderCook(api, { name: 'order-edit', menuId: 5, orderId: 31 })
+    await user.click(await screen.findByRole('button', { name: 'Buyurtmani bekor qilish' }))
+    await user.click(screen.getByRole('button', { name: 'Ha, bekor qilish' }))
+
+    expect(calls.some((call) => call.path === '/api/cook/orders/31/cancel')).toBe(true)
+  })
+})
