@@ -135,6 +135,7 @@ public sealed class OutboxSender(
             if (final || message.Attempts >= MaxAttempts)
             {
                 message.FailedAt = time.GetUtcNow();
+                await AlertOwnersAsync(scope.ServiceProvider, message, cancellationToken);
                 logger.LogWarning(
                     "Outbox message {MessageId} ({Method}) of bot {BotId} to chat {ChatId} failed for good after {Attempts} attempts.",
                     message.Id, message.Method, message.BotId, message.ChatId, message.Attempts);
@@ -149,10 +150,30 @@ public sealed class OutboxSender(
             message.Attempts++;
             message.FailedAt = time.GetUtcNow();
             message.LastError = "unknown bot";
+            await AlertOwnersAsync(scope.ServiceProvider, message, cancellationToken);
         }
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        scope.ServiceProvider.GetRequiredService<AfterCommit>().Run();
+    }
+
+    /// <summary>
+    /// A message that carries an <see cref="OutboxFailureAlert"/> (the deadline summary) failed for good: the owners hear
+    /// about its event once, in the same transaction that marks it failed; a later failing message of the same event
+    /// adds nothing. Two failing at the very same moment collide on the unique <c>(alert_key, chat_id)</c>: the loser
+    /// rolls back and is retried next round, when the alert is already there. The alert itself carries none, so this
+    /// never loops.
+    /// </summary>
+    private static async Task AlertOwnersAsync(IServiceProvider services, OutboxMessage message, CancellationToken cancellationToken)
+    {
+        if (OutboxFailureAlert.Read(message.FailureAlert) is not { } alert)
+        {
+            return;
+        }
+
+        var values = alert.Values.Select(pair => (pair.Key, pair.Value)).Append(("error", message.LastError ?? "")).ToArray();
+        await services.GetRequiredService<Platform.PlatformAlerts>().NotifyOwnersOnceAsync(alert.Event, alert.Key, cancellationToken, values);
     }
 
     private async Task CallAsync(BotTarget target, OutboxMessage message, CancellationToken cancellationToken)

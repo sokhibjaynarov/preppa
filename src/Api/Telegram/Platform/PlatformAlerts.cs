@@ -57,6 +57,46 @@ public sealed class PlatformAlerts(OshpazimDbContext db, BotTexts texts, BotOutb
         }
     }
 
+    /// <summary>
+    /// An owner alert about <paramref name="eventKey"/>, unless one was already queued for it: each queued alert row
+    /// carries the event (<c>outbox_messages.alert_key</c>, unique per chat). False when the event was reported before.
+    /// </summary>
+    public async Task<bool> NotifyOwnersOnceAsync(
+        string eventKey, string key, CancellationToken cancellationToken, params (string Name, string Value)[] values)
+    {
+        if (await db.OutboxMessages.AnyAsync(message => message.AlertKey == eventKey, cancellationToken))
+        {
+            return false;
+        }
+
+        var owners = await (
+                from admin in db.AdminUsers
+                join user in db.Users.IgnoreQueryFilters([TenantFilter.Name]) on admin.UserId equals user.Id
+                where admin.Role == AdminRole.Owner && user.TelegramUserId != null && user.DeletedAt == null
+                select new { TelegramUserId = user.TelegramUserId!.Value, user.Language })
+            .ToListAsync(cancellationToken);
+        foreach (var owner in owners)
+        {
+            var text = await texts.GetAsync(key, owner.Language, null, cancellationToken, values);
+            outbox.Send(platform.Id, owner.TelegramUserId, text, alertKey: eventKey);
+        }
+
+        return true;
+    }
+
+    /// <summary>The cook's owner as a platform bot chat (Telegram id and language), or null.</summary>
+    public async Task<CookRecipient?> CookOwnerAsync(long cookId, CancellationToken cancellationToken) =>
+        await (
+                from cook in db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
+                join user in db.Users.IgnoreQueryFilters([TenantFilter.Name]) on cook.OwnerUserId equals user.Id
+                where cook.Id == cookId && user.TelegramUserId != null && user.DeletedAt == null
+                select new CookRecipient(user.TelegramUserId!.Value, user.Language, cook.DisplayName))
+            .SingleOrDefaultAsync(cancellationToken);
+
+    /// <summary>A text already rendered in the recipient's language, through the platform bot.</summary>
+    public void SendText(long telegramUserId, string text, ReplyMarkup? markup = null, OutboxFailureAlert? failureAlert = null) =>
+        outbox.Send(platform.Id, telegramUserId, text, markup, failureAlert);
+
     public async Task SendAsync(
         long telegramUserId,
         Language language,
@@ -71,3 +111,6 @@ public sealed class PlatformAlerts(OshpazimDbContext db, BotTexts texts, BotOutb
         outbox.Send(platform.Id, telegramUserId, text, buttons);
     }
 }
+
+/// <summary>A cook's owner as the platform bot reaches them.</summary>
+public sealed record CookRecipient(long TelegramUserId, Language Language, string CookName);

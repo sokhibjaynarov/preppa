@@ -17,7 +17,7 @@ const group: Group = {
 const settings: CookSettings = {
   displayName: 'Malika opa', photoUrl: null, district: 'Chilonzor', workDays: [1, 2, 3, 4, 5],
   defaultDeadline: '11:00:00', defaultDeliveryFrom: null, defaultDeliveryTo: null, cardNumber: null, cardHolder: null,
-  creditAllowed: false, creditBlock: false, language: 'uz',
+  creditAllowed: false, creditBlock: false, language: 'uz', notifyEachOrder: false,
   subscription: { status: 'trial', trialEndsAt: '2026-12-31T00:00:00Z', planName: null, monthlyPrice: null, perOrderPrice: null },
   bot: { username: 'malika_bot', status: 'active', hasMainWebApp: false },
 }
@@ -104,6 +104,7 @@ describe("More (Ko'proq)", () => {
     await user.click(await screen.findByRole('checkbox', { name: 'Sh' }))
     await user.type(screen.getByLabelText('Karta raqami'), '8600 1234 5678 9012')
     await user.click(screen.getByRole('checkbox', { name: 'Nasiyaga ruxsat' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Har bir yangi buyurtma haqida xabar' }))
     await user.click(screen.getByRole('button', { name: 'Saqlash' }))
 
     expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
@@ -116,6 +117,7 @@ describe("More (Ko'proq)", () => {
       creditAllowed: true,
       creditBlock: false,
       language: 'uz',
+      notifyEachOrder: true,
     })
     expect(screen.getByText('Sinov davri')).toBeInTheDocument()
   })

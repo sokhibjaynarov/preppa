@@ -335,6 +335,30 @@ export const uz = {
   custNoOfficeYet: 'Ofis tanlanmagan',
   custReminders: 'Qabul tugashidan 15 daqiqa oldin eslatish',
   custRemindersHint: 'Eslatma oshpazning botidan keladi.',
+
+  // Step 7: deadline summary, "+15 daqiqa", "To'landi", notifications
+  summaryTitle: 'Xulosa',
+  summaryFinal: 'yakuniy (qabul yopilgan)',
+  summaryCurrent: 'joriy holat (qabul ochiq)',
+  summaryKitchen: "Oshxona ro'yxati",
+  summaryPacking: "Qadoqlash ro'yxati",
+  summaryDelivery: "Yetkazish ro'yxati",
+  summaryComment: 'Izoh: {comment}',
+  summaryGift: "Sovg'a: {gift}",
+  summaryCash: "Naqd yig'iladi: {sum} so'm",
+  officeCashPaid: "{office}: naqd hammasi to'landi",
+  lateOrder: "qo'shimcha",
+  extendDeadline: '+15 daqiqa',
+  paid: "To'langan ✓",
+  paidCash: "To'landi: naqd",
+  paidCard: "To'landi: karta",
+  addLateOrder: "Qo'shimcha buyurtma",
+  notifications: 'Bildirishnomalar',
+  notifyEachOrder: 'Har bir yangi buyurtma haqida xabar',
+  notifyEachOrderHint: "O'chiq bo'lsa, faqat deadline xulosasi keladi.",
+  code_menu_not_closed: "To'lov qabul yopilgandan keyin belgilanadi",
+  code_order_cancelled: 'Buyurtma bekor qilingan',
+  code_invalid_method: 'Naqd yoki karta',
 } as const
 
 export type MessageKey = keyof typeof uz

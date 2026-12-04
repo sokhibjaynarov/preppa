@@ -204,7 +204,8 @@ public sealed class CookBotTests(ApiPostgresFixture fixture)
         Api.Enqueue(
             platformId,
             "sendMessage",
-            call => call.Field("chat_id") == ownerChat,
+            // Only this cook's alert: another test's owner alert reaches this owner too and must not take the 502s.
+            call => call.Field("chat_id") == ownerChat && call.Field("text")!.Contains($"Cook {cook.BotId}:", StringComparison.Ordinal),
             FakeTelegramResponse.Error(502, "Bad Gateway"),
             FakeTelegramResponse.Error(502, "Bad Gateway"));
 

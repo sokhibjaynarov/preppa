@@ -40,5 +40,8 @@ public sealed class MenuPost : ICookOwned
     /// <summary>Set after a permanent edit refusal (message deleted, no rights): the updater no longer edits this post.</summary>
     public DateTimeOffset? EditsStoppedAt { get; set; }
 
+    /// <summary>When the updater edited the post to "Qabul yopildi" (no button) after the menu closed.</summary>
+    public DateTimeOffset? ClosedShownAt { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }

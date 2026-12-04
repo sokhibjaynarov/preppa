@@ -108,16 +108,17 @@ public sealed class OrderEndpointsTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
-    public async Task Place_AfterCloseNow_Returns409DeadlinePassed()
+    public async Task Place_AfterCloseNow_IsALatePhoneOrder()
     {
         using var api = await CookApi.CreateAsync(fixture);
         var (menu, customer, _) = await SetupAsync(api);
         await api.PostAsync<MenuResponse>($"/api/cook/menus/{menu.Id}/close-now", new { });
 
-        using var response = await PostOrderAsync(api, menu.Id, customer, Guid.NewGuid(), (menu.Items[0].Id, 1));
+        var placed = await PlaceAsync(api, menu, customer, (menu.Items[0].Id, 1));
 
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal("deadline_passed", await DishEndpointsTests.CodeAsync(response));
+        // Step 7: the cook may still add a phone order to a closed menu; it is already "preparing".
+        Assert.Equal(HttpStatusCode.Created, placed.Status);
+        Assert.Equal(OrderStatus.Preparing, placed.Body!.Order.Status);
     }
 
     [Fact]

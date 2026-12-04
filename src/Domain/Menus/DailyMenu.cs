@@ -29,5 +29,11 @@ public sealed class DailyMenu : ICookOwned
     /// <summary>The error of the last failed close attempt.</summary>
     public string? LastCloseError { get; set; }
 
+    /// <summary>When DeadlineReminders sent the cook the status 30 minutes before the deadline (once per menu).</summary>
+    public DateTimeOffset? CookReminderSentAt { get; set; }
+
+    /// <summary>When DeadlineReminders sent customers the reminder 15 minutes before the deadline (once per menu).</summary>
+    public DateTimeOffset? CustomerReminderSentAt { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }

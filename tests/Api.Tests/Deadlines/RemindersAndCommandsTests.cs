@@ -1,0 +1,190 @@
+using System.Globalization;
+using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Oshpazim.Api.Cooks;
+using Oshpazim.Api.Deadlines;
+using Oshpazim.Api.Tests.Customers;
+using Oshpazim.Api.Tests.Telegram;
+using Oshpazim.Infrastructure.Persistence.Tenancy;
+using static Oshpazim.Api.Tests.Deadlines.DeadlineWorld;
+
+namespace Oshpazim.Api.Tests.Deadlines;
+
+/// <summary>
+/// DeadlineReminders (30 minutes: the cook; 15 minutes: customers who asked for it), the cook's <c>/today</c> and
+/// <c>/summary</c> in the platform bot, and the "each new order" note (step 7).
+/// </summary>
+public sealed class RemindersAndCommandsTests(ApiPostgresFixture fixture)
+{
+    private IServiceProvider Services => fixture.Services;
+
+    private DeadlineRemindersJob Reminders => Services.GetRequiredService<DeadlineRemindersJob>();
+
+    [Fact]
+    public async Task ThirtyMinutesLeft_CookGetsCurrentStateOnce_CustomersNotYet()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        var (customer, _) = await OrderAsync(fixture, world, "Dilnoza");
+        var waiting = await CustomerApi.CustomerAsync(Services, world, firstName: "Aziz", canMessage: true);
+        await RemindersOnAsync(waiting.ProfileId!.Value);
+        await SetDeadlineAsync(Services, world.MenuId, DateTimeOffset.UtcNow.AddMinutes(25));
+
+        await Reminders.RunOnceAsync([world.Cook.CookId], Ct);
+        await Reminders.RunOnceAsync([world.Cook.CookId], Ct);
+
+        var message = Assert.Single(await CookMessagesAsync(fixture, world.Cook));
+        Assert.Contains("30 daqiqa qoldi. Hozircha 1 ta buyurtma, jami 35 000 so'm.", message);
+        Assert.EndsWith("IT Park: 1 ta buyurtma", message);
+        Assert.Empty(await Outbox.MessagesAsync(fixture.Factory, world.Cook.BotId, waiting.TelegramId));
+        Assert.Empty(await Outbox.MessagesAsync(fixture.Factory, world.Cook.BotId, customer.TelegramId));
+    }
+
+    [Fact]
+    public async Task FifteenMinutesLeft_OnlyCustomersWhoAskedAndHaveNoOrder_Once_EvenWithTwoRunsAtOnce()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        var waiting = await CustomerApi.CustomerAsync(Services, world, firstName: "Aziz", canMessage: true);
+        var notAsked = await CustomerApi.CustomerAsync(Services, world, firstName: "Bobur", canMessage: true);
+        var blocked = await CustomerApi.CustomerAsync(Services, world, firstName: "Gulnora", canMessage: false);
+        var (ordered, _) = await OrderAsync(fixture, world, "Dilnoza", canMessage: true);
+        foreach (var profile in new[] { waiting.ProfileId, blocked.ProfileId, ordered.ProfileId })
+        {
+            await RemindersOnAsync(profile!.Value);
+        }
+
+        var ordersBefore = (await Outbox.MessagesAsync(fixture.Factory, world.Cook.BotId, ordered.TelegramId)).Count;
+        await SetDeadlineAsync(Services, world.MenuId, DateTimeOffset.UtcNow.AddMinutes(10));
+
+        await Task.WhenAll(Reminders.RunOnceAsync([world.Cook.CookId], Ct), Reminders.RunOnceAsync([world.Cook.CookId], Ct));
+        await Reminders.RunOnceAsync([world.Cook.CookId], Ct);
+
+        var reminder = Assert.Single(await Outbox.MessagesAsync(fixture.Factory, world.Cook.BotId, waiting.TelegramId));
+        Assert.Contains("buyurtma qabuli", reminder.Field("text"));
+        Assert.Contains("15 daqiqa qoldi", reminder.Field("text"));
+        Assert.Contains($"?b={world.Cook.BotId}", reminder.Json("reply_markup")!["inline_keyboard"]![0]![0]!["web_app"]!["url"]!.GetValue<string>());
+        Assert.Empty(await Outbox.MessagesAsync(fixture.Factory, world.Cook.BotId, notAsked.TelegramId));
+        Assert.Empty(await Outbox.MessagesAsync(fixture.Factory, world.Cook.BotId, blocked.TelegramId));
+        Assert.Equal(ordersBefore, (await Outbox.MessagesAsync(fixture.Factory, world.Cook.BotId, ordered.TelegramId)).Count);
+        Assert.Single(await CookMessagesAsync(fixture, world.Cook)); // the 30-minute state, once
+    }
+
+    [Fact]
+    public async Task ClosedOrFarMenus_NoReminders()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services); // deadline in 2 hours
+        await Reminders.RunOnceAsync([world.Cook.CookId], Ct);
+        await CloseMenuAsync(Services, world);
+        var afterClose = (await CookMessagesAsync(fixture, world.Cook)).Count;
+
+        await Reminders.RunOnceAsync([world.Cook.CookId], Ct);
+
+        Assert.Equal(1, afterClose); // only the summary ("Buyurtma yo'q."): no 30-minute state for a far deadline
+        Assert.Equal(afterClose, (await CookMessagesAsync(fixture, world.Cook)).Count);
+    }
+
+    // ---- /today and /summary (platform bot, the cook only) ----
+
+    [Fact]
+    public async Task Today_CookGetsShortState()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        await OrderAsync(fixture, world, "Dilnoza");
+
+        await CommandAsync(world.Cook.OwnerTelegramId, "/today");
+
+        var message = Assert.Single(await CookMessagesAsync(fixture, world.Cook));
+        Assert.StartsWith($"{Today(world, Services)}: qabul ochiq, ", message);
+        Assert.Contains("Buyurtmalar: 1 ta, jami 35 000 so'm.", message);
+        Assert.EndsWith("IT Park: 1 ta buyurtma", message);
+    }
+
+    [Fact]
+    public async Task Summary_BeforeDeadlineCurrentState_AfterCloseFinal()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        await OrderAsync(fixture, world, "Dilnoza");
+
+        await CommandAsync(world.Cook.OwnerTelegramId, "/summary");
+        var current = await CookMessagesAsync(fixture, world.Cook);
+        await CloseMenuAsync(Services, world);
+        var closed = await CookMessagesAsync(fixture, world.Cook);
+
+        Assert.Equal(3, current.Count);
+        Assert.StartsWith($"{Today(world, Services)}: joriy holat (qabul hali yopilmagan)", current[0]);
+        Assert.StartsWith($"{Today(world, Services)}: deadline xulosasi", closed[3]);
+    }
+
+    [Fact]
+    public async Task TodayAndSummary_FromSomeoneElse_NoCookData()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        await OrderAsync(fixture, world, "Dilnoza");
+        var stranger = Seed.ApiSeed.NextTelegramId();
+
+        await CommandAsync(stranger, "/today");
+        await CommandAsync(stranger, "/summary");
+
+        var texts = (await Outbox.MessagesAsync(fixture.Factory, TelegramUpdates.PlatformBotId(Services), stranger)).Select(call => call.Field("text")!);
+        Assert.DoesNotContain(texts, text => text.Contains("Buyurtmalar", StringComparison.Ordinal) || text.Contains("IT Park", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task NoMenuToday_CookToldSo()
+    {
+        var cook = await Seed.ApiSeed.SeedCookAsync(Services);
+
+        await CommandAsync(cook.OwnerTelegramId, "/today");
+
+        Assert.Equal(["Bugun menyu yo'q."], await CookMessagesAsync(fixture, cook));
+    }
+
+    // ---- "Yangi buyurtma" for cooks who asked for each order ----
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NewCustomerOrder_CookToldOnlyWhenAsked(bool notifyEachOrder)
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        using var cook = CookClient(fixture, world.Cook);
+        var settings = (await cook.GetFromJsonAsync<CookSettingsResponse>("/api/cook/settings", CustomerApi.Json(Services), Ct))!;
+        using (var put = await cook.PutAsJsonAsync("/api/cook/settings", new
+        {
+            workDays = settings.WorkDays, creditAllowed = false, creditBlock = false, language = "uz", notifyEachOrder,
+        }, CustomerApi.Json(Services), Ct))
+        {
+            Assert.True(put.IsSuccessStatusCode);
+            Assert.Equal(notifyEachOrder, (await put.Content.ReadFromJsonAsync<CookSettingsResponse>(CustomerApi.Json(Services), Ct))!.NotifyEachOrder);
+        }
+
+        await OrderAsync(fixture, world, "Dilnoza", comment: null, lines: [(world.PlovItemId, 2)]);
+
+        var messages = await CookMessagesAsync(fixture, world.Cook);
+        if (notifyEachOrder)
+        {
+            Assert.Equal(["Yangi buyurtma: Dilnoza, IT Park: Plov × 2. Jami 65 000 so'm."], messages);
+        }
+        else
+        {
+            Assert.Empty(messages);
+        }
+    }
+
+    private async Task CommandAsync(long telegramId, string text)
+    {
+        using var client = fixture.CreateClient();
+        using var response = await TelegramUpdates.PostAsync(
+            client,
+            TelegramUpdates.PlatformBotId(Services),
+            TelegramUpdates.PlatformSecret(Services),
+            TelegramUpdates.Text(TelegramUpdates.User(telegramId), text),
+            Ct);
+        response.EnsureSuccessStatusCode();
+    }
+
+    private Task RemindersOnAsync(long profileId) =>
+        WithDbAsync(Services, db => db.CookCustomers.IgnoreQueryFilters([TenantFilter.Name, CustomerFilter.Name])
+            .Where(profile => profile.Id == profileId)
+            .ExecuteUpdateAsync(set => set.SetProperty(profile => profile.RemindersEnabled, true), Ct));
+}

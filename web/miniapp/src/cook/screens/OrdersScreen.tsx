@@ -1,25 +1,50 @@
+import type { Order } from '../../api/types.ts'
 import { money, time } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { Button, Empty, ErrorText, Loading, Screen, Section } from '../../ui/ui.tsx'
-import { useMenuOrders, useToday } from '../queries.ts'
-import { useNavigation } from '../routes.ts'
+import { keys, useMenu, useMenuOrders, useSave, useToday } from '../queries.ts'
+import { useApi, useNavigation } from '../routes.ts'
+
+/** "To'landi" after the close (step 7): cash or card transfer; a second tap creates no second payment. */
+function MarkPaid({ order }: { order: Order }) {
+  const api = useApi()
+  const pay = useSave(
+    (method: 'cash' | 'card') => api.post<Order>(`/api/cook/orders/${order.id}/payment`, { method }),
+    [keys.orders(order.menuId), keys.summary(order.menuId)],
+  )
+  if (order.status === 'cancelled') return null
+  if (order.paidStatus === 'paid') return <small className="muted">{t('paid')}</small>
+  return (
+    <div className="screen-actions">
+      <Button onClick={() => pay.mutate('cash')} busy={pay.isPending}>{t('paidCash')}</Button>
+      <Button onClick={() => pay.mutate('card')} busy={pay.isPending}>{t('paidCard')}</Button>
+      <ErrorText error={pay.error} />
+    </div>
+  )
+}
 
 /**
  * Buyurtmalar (SPEC "Oshpaz paneli" 5): today's live orders, refreshed every 10 seconds; kitchen count per dish,
- * orders per office, and phone orders added on a customer's behalf.
+ * orders per office, and phone orders added on a customer's behalf. After the close (step 7): a late phone order,
+ * "To'landi" per order, and the deadline summary.
  */
 export function OrdersScreen({ menuId }: { menuId?: number }) {
   const navigation = useNavigation()
   const today = useToday(menuId === undefined)
   const shownMenuId = menuId ?? today.data?.menu?.id
   const orders = useMenuOrders(shownMenuId)
+  const menu = useMenu(shownMenuId)
+  const closed = menu.data?.status === 'closed' || menu.data?.status === 'delivered'
 
   return (
     <Screen
       title={t('ordersTitle')}
       actions={
         shownMenuId !== undefined ? (
-          <Button onClick={() => navigation.push({ name: 'order-new', menuId: shownMenuId })}>{t('addOrder')}</Button>
+          <>
+            <Button onClick={() => navigation.push({ name: 'order-new', menuId: shownMenuId })}>{closed ? t('addLateOrder') : t('addOrder')}</Button>
+            <Button onClick={() => navigation.push({ name: 'summary', menuId: shownMenuId })}>{t('summaryTitle')}</Button>
+          </>
         ) : undefined
       }
     >
@@ -71,6 +96,7 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
                     </span>
                     <span>{order.status === 'cancelled' ? t('order_cancelled') : t('sum', { sum: money(order.total) })}</span>
                   </button>
+                  {closed && <MarkPaid order={order} />}
                 </li>
               ))}
             </ul>

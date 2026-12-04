@@ -20,6 +20,9 @@ public sealed class MenuPostOptions
 /// <summary>A menu was published, or a post was sent for retry.</summary>
 public sealed class MenuPostSignal : WorkSignal;
 
+/// <summary>A menu closed: its posts should say "Qabul yopildi" now, not at the next update round.</summary>
+public sealed class MenuPostUpdateSignal : WorkSignal;
+
 /// <summary>
 /// PublishScheduledMenus (SPEC "Background job'lar"): every <see cref="PollInterval"/>, and at once on
 /// <see cref="MenuPostSignal"/>, opens scheduled menus whose time has come and sends every due pending post. A
@@ -109,10 +112,15 @@ public sealed class MenuPostPublisher(
 /// <summary>
 /// UpdateMenuPosts (SPEC "Background job'lar"): every <see cref="MenuPostOptions.UpdateInterval"/> (30 s), re-renders
 /// each posted post of an open menu and edits it only when the text changed (<c>menu_posts.last_text</c>):
-/// <c>editMessageCaption</c> for a photo post, <c>editMessageText</c> for a text post.
+/// <c>editMessageCaption</c> for a photo post, <c>editMessageText</c> for a text post. A closed menu's post is edited
+/// once more, at once on <see cref="MenuPostUpdateSignal"/>: "Qabul yopildi" and no button (<c>closed_shown_at</c>).
 /// </summary>
 public sealed class MenuPostUpdater(
-    IServiceScopeFactory scopes, IOptions<MenuPostOptions> options, TimeProvider time, ILogger<MenuPostUpdater> logger) : BackgroundService
+    IServiceScopeFactory scopes,
+    IOptions<MenuPostOptions> options,
+    MenuPostUpdateSignal signal,
+    TimeProvider time,
+    ILogger<MenuPostUpdater> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -120,7 +128,7 @@ public sealed class MenuPostUpdater(
         {
             try
             {
-                await Task.Delay(options.Value.UpdateInterval, time, stoppingToken);
+                await signal.WaitAsync(options.Value.UpdateInterval, time, stoppingToken);
                 await RunOnceAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -143,8 +151,11 @@ public sealed class MenuPostUpdater(
             var now = time.GetUtcNow();
             posted = await db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name])
                 .Where(post => post.Status == MenuPostStatus.Posted && post.EditsStoppedAt == null)
-                .Join(db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name]).Where(menu => menu.Status == MenuStatus.Open && menu.DeadlineAt > now),
-                    post => post.MenuId, menu => menu.Id, (post, _) => post)
+                .Join(db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name]),
+                    post => post.MenuId, menu => menu.Id, (post, menu) => new { post, menu })
+                .Where(row => (row.menu.Status == MenuStatus.Open && row.menu.DeadlineAt > now)
+                    || ((row.menu.Status == MenuStatus.Closed || row.menu.Status == MenuStatus.Delivered) && row.post.ClosedShownAt == null))
+                .Select(row => row.post)
                 .Join(db.TgGroups.IgnoreQueryFilters([TenantFilter.Name])
                         .Where(group => group.BotRemovedAt == null
                             && (group.BotStatus == GroupBotStatus.Member || group.BotStatus == GroupBotStatus.Administrator)),
@@ -172,8 +183,18 @@ public sealed class MenuPostUpdater(
         var post = await db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking().SingleAsync(row => row.Id == postId, cancellationToken);
         var rendered = await services.GetRequiredService<MenuPostRenderer>().RenderAsync(
             post.MenuId, post.GroupId, cancellationToken, post.HasPhoto ? MenuPostRenderer.MaxCaption : MenuPostRenderer.MaxText);
-        if (rendered.Text == post.LastText || post.MessageId is not long messageId)
+        if (post.MessageId is not long messageId)
         {
+            return;
+        }
+
+        if (rendered.Text == post.LastText)
+        {
+            if (rendered.Closed)
+            {
+                await MarkClosedShownAsync(db, post, cancellationToken);
+            }
+
             return;
         }
 
@@ -215,6 +236,12 @@ public sealed class MenuPostUpdater(
             .Where(row => row.Id == post.Id && row.CookId == post.CookId)
             .ExecuteUpdateAsync(set => set
                 .SetProperty(row => row.LastText, rendered.Text)
-                .SetProperty(row => row.LastEditedAt, time.GetUtcNow()), cancellationToken);
+                .SetProperty(row => row.LastEditedAt, time.GetUtcNow())
+                .SetProperty(row => row.ClosedShownAt, row => rendered.Closed ? time.GetUtcNow() : row.ClosedShownAt), cancellationToken);
     }
+
+    private Task MarkClosedShownAsync(OshpazimDbContext db, MenuPost post, CancellationToken cancellationToken) =>
+        db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(row => row.Id == post.Id && row.CookId == post.CookId)
+            .ExecuteUpdateAsync(set => set.SetProperty(row => row.ClosedShownAt, time.GetUtcNow()), cancellationToken);
 }

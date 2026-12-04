@@ -65,6 +65,12 @@ public static class SchemaExpectations
         new("invoices", "cook_id, period_start", null, false),
         new("courier_links", "token", null, false),
 
+        // Step 7: a second close or a double "To'landi" cannot charge, pay or apply a bonus twice.
+        new("ledger_entries", "order_id", "type = 'order_charge'::text", false),
+        new("ledger_entries", "order_id", "type = 'payment'::text AND order_id IS NOT NULL", false),
+        new("bonus_applications", "rule_id, order_id", null, false),
+        new("outbox_messages", "alert_key, chat_id", "alert_key IS NOT NULL", false),
+
         // Required by REFRESH MATERIALIZED VIEW CONCURRENTLY.
         new("v_cook_daily_stats", "cook_id, date", null, false),
 

@@ -29,5 +29,15 @@ internal sealed class LedgerEntryConfiguration : IEntityTypeConfiguration<Ledger
             .HasForeignKey(entry => new { entry.PaymentId, entry.CookId })
             .HasPrincipalKey(payment => new { payment.Id, payment.CookId });
         builder.HasOne<User>().WithMany().HasForeignKey(entry => entry.CreatedBy);
+
+        // Last line of defence against a second close or a double "To'landi": one charge and one payment per order.
+        builder.HasIndex(entry => entry.OrderId, "ix_ledger_entries_order_charge")
+            .IsUnique()
+            .HasFilter("type = 'order_charge'")
+            .HasDatabaseName("ix_ledger_entries_order_charge");
+        builder.HasIndex(entry => entry.OrderId, "ix_ledger_entries_order_payment")
+            .IsUnique()
+            .HasFilter("type = 'payment' AND order_id IS NOT NULL")
+            .HasDatabaseName("ix_ledger_entries_order_payment");
     }
 }

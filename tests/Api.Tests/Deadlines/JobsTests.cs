@@ -1,0 +1,90 @@
+using Hangfire;
+using Hangfire.Storage;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Oshpazim.Api.Deadlines;
+using Oshpazim.Api.Tests.Customers;
+using Oshpazim.Domain.Delivery;
+using Oshpazim.Domain.Finance;
+using Oshpazim.Domain.Platform;
+using Oshpazim.Infrastructure.Persistence;
+using Oshpazim.Infrastructure.Persistence.Tenancy;
+using static Oshpazim.Api.Tests.Deadlines.DeadlineWorld;
+
+namespace Oshpazim.Api.Tests.Deadlines;
+
+/// <summary>The Hangfire schedule and CleanupExpiredLinks.</summary>
+public sealed class JobsTests(ApiPostgresFixture fixture)
+{
+    // ---- Acceptance "1 daqiqa ichida": CloseDeadlines and DeadlineReminders run every minute ----
+
+    [Fact]
+    public async Task RecurringJobs_AreRegistered()
+    {
+        await using var factory = new ApiFactory(
+            fixture.ConnectionString,
+            new Dictionary<string, string?> { ["Jobs:Enabled"] = "true", ["Jobs:RunServer"] = "false" });
+        _ = factory.Services; // starts the host: the registrar runs
+
+        using var connection = factory.Services.GetRequiredService<JobStorage>().GetConnection();
+        var jobs = connection.GetRecurringJobs().ToDictionary(job => job.Id, job => job.Cron);
+
+        Assert.Equal(Cron.Minutely(), jobs[CloseDeadlinesJob.Id]);
+        Assert.Equal(Cron.Minutely(), jobs[DeadlineRemindersJob.Id]);
+        Assert.Equal(RecurringJobsRegistrar.CleanupCron, jobs[CleanupExpiredLinksJob.Id]);
+        Assert.Equal(TimeSpan.FromSeconds(5), Jobs.SchedulePollingInterval);
+    }
+
+    // ---- Acceptance: CleanupExpiredLinks revokes a courier link's token and never deletes the link ----
+
+    [Fact]
+    public async Task CleanupExpiredLinks_RevokesCourierTokenKeepsLinkAndCash_DeletesOnlyUnusedExpiredInvites()
+    {
+        var services = fixture.Services;
+        var world = await CustomerApi.SeedWorldAsync(services);
+        var (customer, _) = await OrderAsync(fixture, world, "Dilnoza");
+        var now = DateTimeOffset.UtcNow;
+        var (linkId, liveLinkId, paymentId, expired, used, live) = await WithDbAsync(services, async db =>
+        {
+            var link = new CourierLink { CookId = world.Cook.CookId, MenuId = world.MenuId, Token = Guid.NewGuid().ToString("N"), ExpiresAt = now.AddMinutes(-1) };
+            var liveLink = new CourierLink { CookId = world.Cook.CookId, MenuId = world.MenuId, Token = Guid.NewGuid().ToString("N"), ExpiresAt = now.AddHours(1) };
+            db.CourierLinks.AddRange(link, liveLink);
+            var expiredInvite = new Invite { Type = InviteType.Cook, Token = Guid.NewGuid().ToString("N"), CreatedBy = world.Cook.OwnerUserId, ExpiresAt = now.AddMinutes(-1) };
+            var usedInvite = new Invite
+            {
+                Type = InviteType.Cook, Token = Guid.NewGuid().ToString("N"), CreatedBy = world.Cook.OwnerUserId, ExpiresAt = now.AddMinutes(-1),
+                UsedBy = customer.UserId, UsedAt = now.AddDays(-1),
+            };
+            var liveInvite = new Invite { Type = InviteType.Cook, Token = Guid.NewGuid().ToString("N"), CreatedBy = world.Cook.OwnerUserId, ExpiresAt = now.AddHours(1) };
+            db.Invites.AddRange(expiredInvite, usedInvite, liveInvite);
+            await db.SaveChangesAsync(Ct);
+            var payment = new Payment
+            {
+                CookId = world.Cook.CookId, CookCustomerId = customer.ProfileId!.Value, Amount = 35_000, Method = PaymentMethod.Cash,
+                Status = PaymentStatus.Pending, CourierLinkId = link.Id,
+            };
+            db.Payments.Add(payment);
+            await db.SaveChangesAsync(Ct);
+            return (link.Id, liveLink.Id, payment.Id, expiredInvite.Id, usedInvite.Id, liveInvite.Id);
+        });
+
+        await using (var scope = services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<CleanupExpiredLinksJob>().RunAsync(Ct);
+        }
+
+        await WithDbAsync(services, async db =>
+        {
+            var links = await db.CourierLinks.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking()
+                .Where(row => row.Id == linkId || row.Id == liveLinkId).ToDictionaryAsync(row => row.Id, Ct);
+            Assert.Null(links[linkId].Token);
+            Assert.NotNull(links[linkId].RevokedAt);
+            Assert.NotNull(links[liveLinkId].Token);
+            Assert.Null(links[liveLinkId].RevokedAt);
+            Assert.Equal(linkId, (await db.Payments.IgnoreQueryFilters([TenantFilter.Name]).SingleAsync(row => row.Id == paymentId, Ct)).CourierLinkId);
+            var invites = await db.Invites.Where(row => row.Id == expired || row.Id == used || row.Id == live).Select(row => row.Id).ToListAsync(Ct);
+            Assert.Equal(new[] { used, live }.Order(), invites.Order());
+            return 0;
+        });
+    }
+}

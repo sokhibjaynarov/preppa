@@ -32,5 +32,18 @@ public sealed class OutboxMessage
     /// <summary>Telegram's error code and description of the last failure; never a token.</summary>
     public string? LastError { get; set; }
 
+    /// <summary>
+    /// Raw JSON (jsonb) <c>{"key": …, "values": {…}}</c>: the owner alert to queue if this message fails for good
+    /// (e.g. "Deadline xulosasi yuborilmadi"). Null: no alert.
+    /// </summary>
+    public string? FailureAlert { get; set; }
+
+    /// <summary>
+    /// On an owner alert queued because another message failed for good: the event it reports (e.g.
+    /// <c>summary:&lt;menuId&gt;</c>). Unique per chat, so one event alerts each owner once, however many of its
+    /// messages fail.
+    /// </summary>
+    public string? AlertKey { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }

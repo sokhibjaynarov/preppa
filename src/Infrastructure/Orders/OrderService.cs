@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
 using Oshpazim.Infrastructure.Persistence;
@@ -16,7 +17,14 @@ public sealed record PlaceOrderRequest(
     IReadOnlyList<OrderLine> Lines,
     OrderPaymentMethod PaymentMethod,
     string? Comment,
-    long CreatedBy);
+    long CreatedBy)
+{
+    /// <summary>
+    /// The cook's late phone order (SPEC "Qoidalar", step 7): also accepted on a closed (not yet delivered) menu. It
+    /// gets no bonus (bonuses are not recomputed after the close) and its ledger charge is written at once.
+    /// </summary>
+    public bool AllowClosedMenu { get; init; }
+}
 
 public sealed record ChangeOrderRequest(
     long OfficeId,
@@ -68,6 +76,9 @@ public sealed record OrderResult
     public long? ExistingOrderId { get; init; }
 
     public IReadOnlyList<long> SoldOutMenuItemIds { get; init; } = [];
+
+    /// <summary>Placed or cancelled on a closed menu (after the deadline summary): the cook gets a separate note.</summary>
+    public bool AfterClose { get; init; }
 
     /// <summary>With <see cref="CreditLimitExceeded"/>: the debt this order brings the customer to (<see cref="CustomerDebt"/>).</summary>
     public long? CreditDebt { get; init; }
@@ -127,7 +138,8 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
         try
         {
             var menu = await LockMenuAsync(request.MenuId, cookId, cancellationToken);
-            if (CheckMenu(menu) is { } menuError)
+            var late = request.AllowClosedMenu && menu?.Status == MenuStatus.Closed;
+            if (!late && CheckMenu(menu) is { } menuError)
             {
                 return OrderResult.Fail(menuError);
             }
@@ -166,6 +178,7 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
                 Comment = NormalizeComment(request.Comment),
                 CreatedBy = request.CreatedBy,
                 ClientRequestId = request.ClientRequestId,
+                Status = late ? OrderStatus.Preparing : OrderStatus.Accepted,
             };
             SetAmounts(order, request.Lines, prices, office.DeliveryFee);
 
@@ -186,9 +199,23 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
             db.Orders.Add(order);
             await db.SaveChangesAsync(cancellationToken);
             db.OrderItems.AddRange(NewItems(order, request.Lines, prices));
+            if (late && order.Total > 0)
+            {
+                // The menu's charges were written when it closed; a late order is charged now.
+                db.LedgerEntries.Add(new LedgerEntry
+                {
+                    CookId = cookId,
+                    CookCustomerId = order.CookCustomerId,
+                    Type = LedgerEntryType.OrderCharge,
+                    Amount = -order.Total,
+                    OrderId = order.Id,
+                    CreatedBy = request.CreatedBy,
+                });
+            }
+
             await db.SaveChangesAsync(cancellationToken);
 
-            var result = credit with { Order = order, Created = true };
+            var result = credit with { Order = order, Created = true, AfterClose = late };
             if (beforeCommit is not null)
             {
                 await beforeCommit(order, result, cancellationToken);
@@ -317,12 +344,23 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
         return result;
     }
 
-    /// <summary>Cancels until the deadline and releases every portion; cancelling a cancelled order changes nothing.</summary>
-    public async Task<OrderResult> CancelAsync(long orderId, CancellationToken cancellationToken)
+    /// <summary>
+    /// Cancels until the deadline and releases every portion; cancelling a cancelled order changes nothing.
+    /// With <paramref name="allowClosedMenu"/> (the cook, step 7) an order of a closed, not yet delivered menu can be
+    /// cancelled too: its ledger charge is reversed with an <c>adjustment</c> (+total) and the bonuses are not
+    /// recomputed. <paramref name="beforeCommit"/> runs in the transaction once the order is cancelled (never for a
+    /// repeat or a refusal).
+    /// </summary>
+    public async Task<OrderResult> CancelAsync(
+        long orderId,
+        CancellationToken cancellationToken,
+        bool allowClosedMenu = false,
+        long? actorUserId = null,
+        Func<Order, OrderResult, CancellationToken, Task>? beforeCommit = null)
     {
         var cookId = CookId;
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var (order, menu, error) = await LockOrderAsync(orderId, cookId, cancellationToken, allowCancelled: true);
+        var (order, menu, error) = await LockOrderAsync(orderId, cookId, cancellationToken, allowCancelled: true, allowClosedMenu);
         if (error is not null)
         {
             return OrderResult.Fail(error.Value);
@@ -336,10 +374,37 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
         var items = await db.OrderItems.AsNoTracking().Where(item => item.OrderId == order.Id).ToListAsync(cancellationToken);
         await TakePortionsAsync(menu!.Id, items.Select(item => (item.MenuItemId, -item.Qty)), cookId, cancellationToken);
         order.Status = OrderStatus.Cancelled;
-        await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
 
-        return new OrderResult { Order = order };
+        var afterClose = menu.Status == MenuStatus.Closed;
+        if (afterClose)
+        {
+            var charged = await db.LedgerEntries
+                .Where(entry => entry.OrderId == order.Id && entry.Type == LedgerEntryType.OrderCharge)
+                .SumAsync(entry => entry.Amount, cancellationToken);
+            if (charged != 0)
+            {
+                db.LedgerEntries.Add(new LedgerEntry
+                {
+                    CookId = cookId,
+                    CookCustomerId = order.CookCustomerId,
+                    Type = LedgerEntryType.Adjustment,
+                    Amount = -charged,
+                    OrderId = order.Id,
+                    CreatedBy = actorUserId,
+                });
+            }
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        var result = new OrderResult { Order = order, AfterClose = afterClose };
+        if (beforeCommit is not null)
+        {
+            await beforeCommit(order, result, cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return result;
     }
 
     private static bool IsValid(IReadOnlyList<OrderLine> lines, string? comment) =>
@@ -389,7 +454,7 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
 
     /// <summary>Locks the menu (FOR SHARE), then the order (FOR UPDATE), and checks both are still editable.</summary>
     private async Task<(Order? Order, DailyMenu? Menu, OrderError? Error)> LockOrderAsync(
-        long orderId, long cookId, CancellationToken cancellationToken, bool allowCancelled = false)
+        long orderId, long cookId, CancellationToken cancellationToken, bool allowCancelled = false, bool allowClosedMenu = false)
     {
         var menuId = await db.Orders.Where(order => order.Id == orderId)
             .Select(order => (long?)order.MenuId)
@@ -407,6 +472,13 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
         if (order.Status == OrderStatus.Cancelled && allowCancelled)
         {
             return (order, menu, null);
+        }
+
+        if (allowClosedMenu && menu?.Status == MenuStatus.Closed)
+        {
+            return order.Status is OrderStatus.Accepted or OrderStatus.Preparing
+                ? (order, menu, null)
+                : (null, null, OrderError.OrderNotEditable);
         }
 
         if (order.Status != OrderStatus.Accepted)

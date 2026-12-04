@@ -18,6 +18,11 @@
   <ItemGroup Label="Api">
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
     <PackageVersion Include="Sentry.AspNetCore" Version="7.1.0" />
+    <!-- Background jobs (SPEC "Background job'lar"); storage in PostgreSQL, schema "hangfire". -->
+    <PackageVersion Include="Hangfire.AspNetCore" Version="1.8.25" />
+    <PackageVersion Include="Hangfire.PostgreSql" Version="1.21.1" />
+    <!-- Transitive (Hangfire.Core asks for >= 11.0.1, which has GHSA-5crp-9r3c-p9vr): pinned to a fixed version. -->
+    <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
   <ItemGroup Label="Tests">
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />

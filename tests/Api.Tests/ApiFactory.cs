@@ -64,6 +64,10 @@ public sealed class ApiFactory(
         builder.UseSetting("R2:Bucket", "oshpazim-test");
         builder.UseSetting("R2:PublicBaseUrl", ImageBaseUrl);
 
+        // No Hangfire: every host shares one database, and a job run would close or remind another test's menus.
+        // Tests run the jobs themselves, for their own cook only (RunOnceAsync).
+        builder.UseSetting("Jobs:Enabled", "false");
+
         foreach (var (key, value) in overrides ?? new Dictionary<string, string?>())
         {
             builder.UseSetting(key, value);
