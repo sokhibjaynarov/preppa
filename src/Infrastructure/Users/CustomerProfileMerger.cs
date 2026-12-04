@@ -14,7 +14,9 @@ namespace Oshpazim.Infrastructure.Users;
 public sealed record ProfileMergeResult(int Merged, int Skipped);
 
 /// <summary>
-/// Merges the profiles cooks added by phone into the Telegram user who verified that phone (SPEC "Mijoz profillari").
+/// Merges the profiles a cook added by phone into the Telegram user who verified that phone through that cook's bot
+/// (SPEC "Mijoz profillari"). The phone is verified at every cook: a contact sent to one cook's bot never merges another
+/// cook's phone profile; that happens when the person verifies through the other cook's bot.
 /// This is the only process that changes <c>cook_customers.user_id</c>, so it is platform code: it runs in its own
 /// DI scope, whose context has no tenant, and reads across cooks with the tenant filter ignored.
 /// </summary>
@@ -28,14 +30,16 @@ public sealed class CustomerProfileMerger(
     private const string AuditEntity = "cook_customer";
 
     /// <summary>
-    /// In one transaction: locks the Telegram user's row, stores the verified phone on it, moves every profile of
-    /// the active phone customers with that phone to it (one audit row each), and soft-deletes a phone customer
-    /// once all its profiles have moved. A profile at a cook where the Telegram user already has one is skipped:
-    /// two profiles of one cook are joined by hand. A repeated call finds nothing left to move.
+    /// In one transaction: locks the Telegram user's row, stores the verified phone on it, moves the profile(s) at
+    /// <paramref name="cookId"/> of the active phone customers with that phone to it (one audit row each), and
+    /// soft-deletes a phone customer once all its profiles have moved. If the Telegram user already has a profile at
+    /// that cook, the phone profile is skipped: two profiles of one cook are joined by hand. A repeated call finds
+    /// nothing left to move.
     /// </summary>
     /// <param name="userId">The Telegram user's <c>users.id</c> (the JWT <c>sub</c>), not the Telegram id.</param>
     /// <param name="phoneE164">A verified phone already in E.164 (<c>PhoneNumber.TryNormalizeInternational</c>).</param>
-    public async Task<ProfileMergeResult> MergeAsync(long userId, string phoneE164, CancellationToken cancellationToken)
+    /// <param name="cookId">The cook whose bot received the contact: only that cook's phone profiles merge.</param>
+    public async Task<ProfileMergeResult> MergeAsync(long userId, string phoneE164, long cookId, CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
@@ -61,7 +65,8 @@ public sealed class CustomerProfileMerger(
         var phoneProfiles = await db.CookCustomers
             .IgnoreQueryFilters([TenantFilter.Name])
             .AsNoTracking()
-            .Where(profile => profile.User.TelegramUserId == null
+            .Where(profile => profile.CookId == cookId
+                && profile.User.TelegramUserId == null
                 && profile.User.DeletedAt == null
                 && profile.User.Phone == phoneE164)
             .OrderBy(profile => profile.Id)

@@ -33,6 +33,23 @@ public sealed class JwtIssuer(IOptions<AuthOptions> options, TimeProvider timePr
         return Issue(Audiences.MiniApp, _options.MiniAppTokenLifetime, claims);
     }
 
+    /// <summary>
+    /// The cook's read-only "customer view" session in their own app: the customer role plus <see cref="AuthClaims.Preview"/>,
+    /// never the cook role, and it ends no later than <paramref name="notAfter"/> (the cook's own token).
+    /// </summary>
+    public IssuedToken IssueMiniAppPreview(long userId, long telegramUserId, long cookId, long botId, DateTimeOffset notAfter)
+    {
+        var claims = Claims(userId, telegramUserId);
+        claims[AuthClaims.Role] = new[] { Roles.Customer };
+        claims[AuthClaims.CookId] = cookId;
+        claims[AuthClaims.BotId] = botId;
+        claims[AuthClaims.Preview] = true;
+
+        var now = DateTimeOffset.FromUnixTimeSeconds(timeProvider.GetUtcNow().ToUnixTimeSeconds());
+        var lifetime = notAfter - now < _options.MiniAppTokenLifetime ? notAfter - now : _options.MiniAppTokenLifetime;
+        return Issue(Audiences.MiniApp, lifetime > TimeSpan.Zero ? lifetime : TimeSpan.FromSeconds(1), claims);
+    }
+
     /// <summary>An admin panel token for an <c>admin_users</c> member.</summary>
     /// <exception cref="ArgumentException"><paramref name="role"/> is neither owner nor support.</exception>
     public IssuedToken IssueAdmin(long userId, long telegramUserId, string role)

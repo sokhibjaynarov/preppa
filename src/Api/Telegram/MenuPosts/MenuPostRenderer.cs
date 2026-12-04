@@ -20,9 +20,11 @@ public sealed record RenderedMenuPost(string Text, string? PhotoKey, InlineKeybo
 /// Builds one group's menu post (SPEC "Menyu posti"): in the group's language, the dishes with prices, portions left
 /// and "tugadi", the deadline and delivery window, and the bonus progress of the offices linked to this group only.
 /// The button is a url button (web_app buttons do not work in groups): the Main Mini App link when the bot has one,
-/// else the two-click <c>?start=m_&lt;menuId&gt;</c> path. Platform code: reads across cooks explicitly.
+/// else the two-click <c>?start=...</c> path. Both carry the menu and the signed group ref
+/// (<c>m_&lt;menuId&gt;_g_&lt;groupId&gt;_&lt;signature&gt;</c>, <see cref="GroupRefs"/>), so the Mini App offers only this
+/// group's offices. Platform code: reads across cooks explicitly.
 /// </summary>
-public sealed class MenuPostRenderer(OshpazimDbContext db)
+public sealed class MenuPostRenderer(OshpazimDbContext db, GroupRefs groupRefs)
 {
     private static readonly NumberFormatInfo Money = new() { NumberGroupSeparator = " ", NumberGroupSizes = [3] };
 
@@ -80,13 +82,18 @@ public sealed class MenuPostRenderer(OshpazimDbContext db)
         var bonusLines = await BonusLinesAsync(menu.CookId, menuId, groupId, texts, cancellationToken);
         var text = Fit(title, dishLines, times, bonusLines, maxLength);
 
+        var payload = StartPayload(menuId, groupRefs.Create(groupId));
         var link = bot.HasMainWebApp == true
-            ? $"https://t.me/{bot.Username}?startapp=m_{menuId}"
-            : $"https://t.me/{bot.Username}?start=m_{menuId}";
+            ? $"https://t.me/{bot.Username}?startapp={payload}"
+            : $"https://t.me/{bot.Username}?start={payload}";
         var markup = new InlineKeyboardMarkup(InlineKeyboardButton.WithUrl(Fill(texts, "menu_post.button"), link));
         var photoKey = items.Select(item => item.PhotoKey).FirstOrDefault(key => key is not null) ?? cook.PhotoKey;
         return new RenderedMenuPost(text, photoKey, markup);
     }
+
+    /// <summary><c>m_&lt;menuId&gt;_g_&lt;groupRef&gt;</c>: at most 59 characters, within Telegram's 64 for a start parameter.</summary>
+    public static string StartPayload(long menuId, string groupRef) =>
+        string.Create(CultureInfo.InvariantCulture, $"m_{menuId}_g_{groupRef}");
 
     private static string Fit(string title, List<string> dishes, List<string> times, List<string> bonus, int maxLength)
     {

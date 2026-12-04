@@ -87,16 +87,7 @@ public static class CookTodayEndpoints
                 row.OfficeId,
                 names[row.OfficeId],
                 row.Orders,
-                rules.Where(rule => rule.OfficeId is null || rule.OfficeId == row.OfficeId)
-                    .OrderBy(rule => rule.Type).ThenBy(rule => rule.Threshold)
-                    .Select(rule =>
-                    {
-                        var view = CookOfficeEndpoints.ToResponse(rule);
-                        return new BonusProgress(
-                            rule.Id, rule.Type, rule.Threshold, row.Orders >= rule.Threshold, Math.Max(0, rule.Threshold - row.Orders),
-                            view.GiftText, view.DiscountPercent);
-                    })
-                    .ToList()))
+                OfficeBonusProgress.For(rules, row.OfficeId, row.Orders)))
             .ToList();
 
         return TypedResults.Ok(new TodayResponse(today, menu, byOffice.Sum(row => row.Orders), byOffice.Sum(row => row.Total), offices));

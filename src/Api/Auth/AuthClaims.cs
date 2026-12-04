@@ -17,4 +17,10 @@ public static class AuthClaims
 
     /// <summary>Mini App only: the bot the app was opened from.</summary>
     public const string BotId = "bot_id";
+
+    /// <summary>
+    /// <c>true</c> on the cook's read-only "customer view" session (<c>POST /api/auth/miniapp/preview</c>): a customer
+    /// session that every writing <c>/api/customer</c> endpoint refuses with 403 <c>cook_preview</c>.
+    /// </summary>
+    public const string Preview = "preview";
 }

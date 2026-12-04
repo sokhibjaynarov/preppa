@@ -36,6 +36,7 @@ public static class BotWebhookEndpoints
         services.AddScoped<AfterCommit>();
         services.AddScoped<BotOutbox>();
         services.AddSingleton<MiniAppLinks>();
+        services.AddSingleton<GroupRefs>();
 
         services.AddScoped<PhoneContactHandler>();
         services.AddScoped<CookBotUpdateHandler>();

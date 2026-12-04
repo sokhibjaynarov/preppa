@@ -14,8 +14,11 @@ namespace Oshpazim.Api.Telegram.CookBots;
 
 /// <summary>
 /// Updates of a cook's bot: the phone contact (step 3), group membership (<c>my_chat_member</c>, group →
-/// supergroup), and the private-chat commands <c>/start</c> (with <c>m_&lt;menuId&gt;</c>), <c>/menu</c>,
-/// <c>/orders</c>, <c>/help</c>. <c>/today</c> and <c>/summary</c> come with the deadline summary (step 7).
+/// supergroup), and the private-chat commands <c>/start</c> (with <c>m_&lt;menuId&gt;</c> or
+/// <c>m_&lt;menuId&gt;_g_&lt;groupRef&gt;</c>), <c>/menu</c>, <c>/orders</c>, <c>/help</c>. <c>/today</c> and <c>/summary</c>
+/// come with the deadline summary (step 7). A private message from a customer, or Telegram's
+/// <c>write_access_allowed</c> (the Mini App's <c>requestWriteAccess</c>), means the bot may message them:
+/// <c>cook_customers.can_message</c>.
 /// </summary>
 public sealed class CookBotUpdateHandler(
     OshpazimDbContext db,
@@ -24,6 +27,7 @@ public sealed class CookBotUpdateHandler(
     BotTexts texts,
     BotOutbox outbox,
     MiniAppLinks links,
+    GroupRefs groupRefs,
     SupportContact support,
     ILogger<CookBotUpdateHandler> logger)
 {
@@ -48,7 +52,12 @@ public sealed class CookBotUpdateHandler(
                 await groups.LinkAsync(bot, message, payload, cancellationToken);
                 break;
 
+            case { Message: { WriteAccessAllowed: not null, From: { IsBot: false } from, Chat.Type: ChatType.Private } }:
+                await CustomerMessaging.SetAsync(db, bot.CookId, from.Id, canMessage: true, cancellationToken);
+                break;
+
             case { Message: { Text: { } text, From: { IsBot: false } from, Chat.Type: ChatType.Private } }:
+                await CustomerMessaging.SetAsync(db, bot.CookId, from.Id, canMessage: true, cancellationToken);
                 await HandleCommandAsync(bot, from, text, cancellationToken);
                 break;
 
@@ -69,11 +78,9 @@ public sealed class CookBotUpdateHandler(
         {
             case "/start":
             case "/menu":
-                long? menuId = payload.StartsWith("m_", StringComparison.Ordinal)
-                    && long.TryParse(payload.AsSpan(2), NumberStyles.None, CultureInfo.InvariantCulture, out var menu)
-                        ? menu
-                        : null;
-                await ReplyAsync(bot, from, "bot.start", "bot.open_menu_button", links.For(bot.BotId, menuId), cancellationToken);
+                var (menuId, groupRef) = ParseMenuPayload(payload);
+                await ReplyAsync(
+                    bot, from, "bot.start", "bot.open_menu_button", links.For(bot.BotId, menuId, groupRef: groupRef), cancellationToken);
                 break;
 
             case "/orders":
@@ -88,6 +95,29 @@ public sealed class CookBotUpdateHandler(
                 logger.LogDebug("Bot {BotId} message from {TelegramId} ignored: not a command.", bot.BotId, from.Id);
                 break;
         }
+    }
+
+    /// <summary>
+    /// <c>m_&lt;menuId&gt;</c>, optionally followed by <c>_g_&lt;groupRef&gt;</c> (the group post's two-click path). A group
+    /// ref with a wrong signature is dropped: the Mini App then offers no office list.
+    /// </summary>
+    private (long? MenuId, string? GroupRef) ParseMenuPayload(string payload)
+    {
+        if (!payload.StartsWith("m_", StringComparison.Ordinal))
+        {
+            return (null, null);
+        }
+
+        var rest = payload[2..];
+        var groupAt = rest.IndexOf("_g_", StringComparison.Ordinal);
+        var menuPart = groupAt < 0 ? rest : rest[..groupAt];
+        if (!long.TryParse(menuPart, NumberStyles.None, CultureInfo.InvariantCulture, out var menuId))
+        {
+            return (null, null);
+        }
+
+        var groupRef = groupAt < 0 ? null : rest[(groupAt + 3)..];
+        return (menuId, groupRefs.TryRead(groupRef, out _) ? groupRef : null);
     }
 
     /// <summary>A text with an optional Mini App button (<c>web_app</c> buttons work in private chats).</summary>

@@ -4,7 +4,7 @@ import { t } from '../i18n/index.ts'
 import type { MessageKey } from '../i18n/index.ts'
 import { useBackButton } from '../telegram/sdk.ts'
 import { Loading } from '../ui/ui.tsx'
-import { ApiContext, NavigationContext, tabOf, tabs } from './routes.ts'
+import { ApiContext, CustomerPreviewContext, NavigationContext, tabOf, tabs } from './routes.ts'
 import type { CookRoute, Navigation, Tab } from './routes.ts'
 
 // Screens load on demand: the first paint needs only the shell and the Today screen.
@@ -72,7 +72,15 @@ function screenFor(route: CookRoute) {
 }
 
 /** The cook's panel (SPEC "Oshpaz paneli"): a tab bar and a stack of screens per tab. */
-export function CookApp({ api, initialRoute = { name: 'today' } }: { api: ApiClient; initialRoute?: CookRoute }) {
+export function CookApp({
+  api,
+  initialRoute = { name: 'today' },
+  onCustomerPreview,
+}: {
+  api: ApiClient
+  initialRoute?: CookRoute
+  onCustomerPreview?: () => void
+}) {
   const [stack, setStack] = useState<CookRoute[]>([initialRoute])
   const route = stack[stack.length - 1]!
 
@@ -92,6 +100,7 @@ export function CookApp({ api, initialRoute = { name: 'today' } }: { api: ApiCli
 
   return (
     <ApiContext value={api}>
+      <CustomerPreviewContext value={onCustomerPreview ?? null}>
       <NavigationContext value={navigation}>
         <main className="cook">
           <Suspense fallback={<Loading />}>{screenFor(route)}</Suspense>
@@ -104,6 +113,7 @@ export function CookApp({ api, initialRoute = { name: 'today' } }: { api: ApiCli
           ))}
         </nav>
       </NavigationContext>
+      </CustomerPreviewContext>
     </ApiContext>
   )
 }

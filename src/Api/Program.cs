@@ -35,6 +35,7 @@ builder.WebHost.UseSentry(options =>
 
 builder.Services.AddInfrastructure();
 builder.Services.AddOshpazimAuth();
+builder.Services.AddOshpazimRateLimits();
 builder.Services.AddBotWebhooks();
 
 var app = builder.Build();
@@ -51,6 +52,7 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 // Liveness: the process is up and serving requests. Dependencies are not checked,
 // so a database outage does not make the orchestrator restart a healthy process.
@@ -77,6 +79,9 @@ app.MapCookCustomerEndpoints();
 app.MapCookSettingsEndpoints();
 app.MapCookTodayEndpoints();
 app.MapPhoneEndpoints();
+app.MapCustomerProfileEndpoints();
+app.MapCustomerMenuEndpoints();
+app.MapCustomerOrderEndpoints();
 app.MapBotWebhookEndpoints();
 app.MapInvoiceEndpoints();
 app.MapInviteEndpoints();

@@ -145,7 +145,7 @@ public sealed class MiniAppLoginTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
-    public async Task CookOwner_GetsCookAndCustomerRoles()
+    public async Task CookOwner_GetsOnlyTheCookRole_TheCustomerViewIsASeparateSession()
     {
         var cook = await ApiSeed.SeedCookAsync(fixture.Services);
 
@@ -154,7 +154,7 @@ public sealed class MiniAppLoginTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await ReadAsync(response);
         Assert.Equal(cook.OwnerUserId, body.UserId);
-        Assert.Equal(["cook", "customer"], body.Roles.Order());
+        Assert.Equal(["cook"], body.Roles);
     }
 
     [Fact]

@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
 import type { BonusProgress, StartChecklist, Today } from '../../api/types.ts'
 import { countdown, money } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import type { MessageKey } from '../../i18n/index.ts'
 import { Button, Confirm, ErrorText, Loading, Screen, Section } from '../../ui/ui.tsx'
+import { useNow } from '../../ui/useNow.ts'
 import { keys, useSave, useStart, useToday } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
@@ -50,16 +50,6 @@ function bonusText(office: string, count: number, bonus: BonusProgress): string 
         ? bonus.reached ? 'bonusGiftReached' : 'bonusGift'
         : bonus.reached ? 'bonusDiscountReached' : 'bonusDiscount'
   return t(key, values)
-}
-
-/** Ticks once a second; the deadline itself is enforced by the server. */
-function useNow(): number {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [])
-  return now
 }
 
 function MenuToday({ today }: { today: Today }) {

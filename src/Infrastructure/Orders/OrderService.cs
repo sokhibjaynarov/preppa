@@ -69,6 +69,12 @@ public sealed record OrderResult
 
     public IReadOnlyList<long> SoldOutMenuItemIds { get; init; } = [];
 
+    /// <summary>With <see cref="CreditLimitExceeded"/>: the debt this order brings the customer to (<see cref="CustomerDebt"/>).</summary>
+    public long? CreditDebt { get; init; }
+
+    /// <summary>With <see cref="CreditLimitExceeded"/>: the customer's credit limit.</summary>
+    public long? CreditLimit { get; init; }
+
     internal static OrderResult Fail(OrderError error) => new() { Error = error };
 }
 
@@ -96,7 +102,14 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
     private long CookId => db.CurrentCookId
         ?? throw new InvalidOperationException("Orders need a tenant scope (cook or customer session).");
 
-    public async Task<OrderResult> PlaceAsync(PlaceOrderRequest request, CancellationToken cancellationToken)
+    /// <param name="beforeCommit">
+    /// Runs inside the transaction once a new order is saved (never for a repeat or a refusal); what it adds to the
+    /// context (e.g. outbox messages) commits with the order or not at all.
+    /// </param>
+    public async Task<OrderResult> PlaceAsync(
+        PlaceOrderRequest request,
+        CancellationToken cancellationToken,
+        Func<Order, OrderResult, CancellationToken, Task>? beforeCommit = null)
     {
         // An empty id would match whichever order was placed without one: another customer's.
         if (request.ClientRequestId == Guid.Empty || !IsValid(request.Lines, request.Comment))
@@ -156,7 +169,7 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
             };
             SetAmounts(order, request.Lines, prices, office.DeliveryFee);
 
-            var credit = await CheckCreditAsync(customer.Id, customer.CreditLimit, order, cancellationToken);
+            var credit = await CheckCreditAsync(customer.Id, customer.CreditLimit, order, exceptOrderId: null, cancellationToken);
             if (credit.Error is not null)
             {
                 return credit;
@@ -174,9 +187,16 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
             await db.SaveChangesAsync(cancellationToken);
             db.OrderItems.AddRange(NewItems(order, request.Lines, prices));
             await db.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
 
-            return new OrderResult { Order = order, Created = true, CreditLimitExceeded = credit.CreditLimitExceeded };
+            var result = credit with { Order = order, Created = true };
+            if (beforeCommit is not null)
+            {
+                await beforeCommit(order, result, cancellationToken);
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+            return result;
         }
         catch (DbUpdateException error) when (error.InnerException is PostgresException
         {
@@ -218,7 +238,15 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
     /// difference: decreases are released, increases are taken with the limit check; if any increase does not fit,
     /// the whole change is rejected and nothing changes.
     /// </summary>
-    public async Task<OrderResult> ChangeAsync(long orderId, ChangeOrderRequest request, CancellationToken cancellationToken)
+    /// <param name="beforeCommit">
+    /// Runs inside the transaction once the change is saved (never for a refusal), with the order still locked; what
+    /// it changes or adds to the context commits with the change or not at all.
+    /// </param>
+    public async Task<OrderResult> ChangeAsync(
+        long orderId,
+        ChangeOrderRequest request,
+        CancellationToken cancellationToken,
+        Func<Order, OrderResult, CancellationToken, Task>? beforeCommit = null)
     {
         if (!IsValid(request.Lines, request.Comment))
         {
@@ -252,7 +280,7 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
 
         var customer = await db.CookCustomers.AsNoTracking()
             .SingleAsync(row => row.Id == order.CookCustomerId, cancellationToken);
-        var credit = await CheckCreditAsync(customer.Id, customer.CreditLimit, order, cancellationToken);
+        var credit = await CheckCreditAsync(customer.Id, customer.CreditLimit, order, exceptOrderId: order.Id, cancellationToken);
         if (credit.Error is not null)
         {
             db.ChangeTracker.Clear(); // the rejected values must not reach a later SaveChanges on this context
@@ -277,9 +305,16 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
         db.OrderItems.RemoveRange(oldItems);
         db.OrderItems.AddRange(NewItems(order, request.Lines, prices));
         await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
 
-        return new OrderResult { Order = order, CreditLimitExceeded = credit.CreditLimitExceeded };
+        var result = credit with { Order = order };
+        if (beforeCommit is not null)
+        {
+            await beforeCommit(order, result, cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return result;
     }
 
     /// <summary>Cancels until the deadline and releases every portion; cancelling a cancelled order changes nothing.</summary>
@@ -413,11 +448,12 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
         });
 
     /// <summary>
-    /// Credit ("nasiya") only: the cook must allow it, and debt (negative ledger balance) plus this order may not pass
-    /// the customer's limit; over the limit the cook either blocks (<c>credit_block</c>) or only warns.
+    /// Credit ("nasiya") only: the cook must allow it, and the customer's debt (<see cref="CustomerDebt"/>: ledger debt
+    /// plus open credit orders not in the ledger yet) plus this order may not pass the customer's limit; over the limit
+    /// the cook either blocks (<c>credit_block</c>) or only warns.
     /// </summary>
     private async Task<OrderResult> CheckCreditAsync(
-        long cookCustomerId, long? creditLimit, Order order, CancellationToken cancellationToken)
+        long cookCustomerId, long? creditLimit, Order order, long? exceptOrderId, CancellationToken cancellationToken)
     {
         if (order.PaymentMethod != OrderPaymentMethod.Credit)
         {
@@ -437,12 +473,15 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
             return new OrderResult();
         }
 
-        var balance = await db.LedgerEntries.Where(entry => entry.CookCustomerId == cookCustomerId)
-            .SumAsync(entry => entry.Amount, cancellationToken);
-        var exceeded = Math.Max(0, -balance) + order.Total > limit;
-        return exceeded && cook.CreditBlock
+        var debt = (await CustomerDebt.ComputeAsync(db, cookCustomerId, exceptOrderId, cancellationToken)).Total + order.Total;
+        if (debt <= limit)
+        {
+            return new OrderResult();
+        }
+
+        return cook.CreditBlock
             ? OrderResult.Fail(OrderError.CreditLimitExceeded)
-            : new OrderResult { CreditLimitExceeded = exceeded };
+            : new OrderResult { CreditLimitExceeded = true, CreditDebt = debt, CreditLimit = limit };
     }
 
     /// <summary>

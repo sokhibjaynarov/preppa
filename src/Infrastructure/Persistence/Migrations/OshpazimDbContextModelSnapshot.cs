@@ -1450,6 +1450,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("created_by");
 
+                    b.Property<DateTimeOffset?>("CreditAlertSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("credit_alert_sent_at");
+
                     b.Property<DateTimeOffset?>("DeliveredAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("delivered_at");

@@ -1,0 +1,151 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import { ApiError, NetworkError } from '../api/client.ts'
+import type { CustomerPlacedOrder } from '../api/customerTypes.ts'
+import { customerMenu, customerOrder, me } from '../test/customerFixtures.ts'
+import { fakeApi } from '../test/fakeApi.ts'
+import { renderCustomer } from '../test/renderCustomer.tsx'
+
+type Body = { clientRequestId: string; items: { menuItemId: number; qty: number }[]; paymentMethod: string; comment: string | null }
+
+async function toCart(user: ReturnType<typeof userEvent.setup>, plov = 2) {
+  const more = await screen.findByRole('button', { name: "Plov: bittaga ko'paytirish" })
+  for (let i = 0; i < plov; i++) await user.click(more)
+  await user.click(screen.getByRole('button', { name: /Buyurtma berish/ }))
+  await screen.findByRole('heading', { name: 'Savat' })
+}
+
+describe('customer order', () => {
+  it('places the order with the comment and payment method, then shows it', async () => {
+    const user = userEvent.setup()
+    const placed: CustomerPlacedOrder = { order: customerOrder({ comment: 'Piyozsiz' }), creditLimitExceeded: false }
+    const { api, calls } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/5': customerMenu(),
+      'POST /api/customer/menus/5/orders': placed,
+      'GET /api/customer/orders/40': placed.order,
+    })
+    renderCustomer(api)
+
+    await toCart(user)
+    expect(screen.getByText("Yetkazish: 5 000 so'm")).toBeInTheDocument()
+    await user.type(screen.getByLabelText(/Izoh/), 'Piyozsiz')
+    await user.selectOptions(screen.getByLabelText("To'lov"), 'card')
+    expect(within(screen.getByLabelText("To'lov")).queryByRole('option', { name: 'Nasiya' })).not.toBeInTheDocument() // cook allows no credit
+    await user.click(screen.getByRole('button', { name: "Tasdiqlash — 65 000 so'm" }))
+
+    expect(await screen.findByText('Buyurtmangiz qabul qilindi')).toBeInTheDocument()
+    const body = calls.find((call) => call.method === 'POST')!.body as Body
+    expect(body).toEqual({ clientRequestId: expect.any(String), items: [{ menuItemId: 11, qty: 2 }], paymentMethod: 'card', comment: 'Piyozsiz' })
+    expect(screen.getByRole('list', { name: 'Buyurtma holati' })).toBeInTheDocument()
+  })
+
+  it('a retry after a lost answer sends the same client_request_id', async () => {
+    const user = userEvent.setup()
+    let attempt = 0
+    const { api, calls } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/5': customerMenu(),
+      'POST /api/customer/menus/5/orders': () => {
+        attempt += 1
+        if (attempt === 1) throw new NetworkError()
+        return { order: customerOrder(), creditLimitExceeded: false }
+      },
+      'GET /api/customer/orders/40': customerOrder(),
+    })
+    renderCustomer(api)
+
+    await toCart(user)
+    await user.click(screen.getByRole('button', { name: /Tasdiqlash/ }))
+    await user.click(await screen.findByRole('button', { name: 'Qaytadan urinish' }))
+
+    expect(await screen.findByText('Buyurtmangiz qabul qilindi')).toBeInTheDocument()
+    const ids = calls.filter((call) => call.method === 'POST').map((call) => (call.body as Body).clientRequestId)
+    expect(ids).toHaveLength(2)
+    expect(ids[0]).toBe(ids[1])
+  })
+
+  it('a second order for the menu opens the existing order for editing instead (409 already_ordered)', async () => {
+    const user = userEvent.setup()
+    const existing = customerOrder({ id: 77, items: [{ menuItemId: 12, dishId: 2, name: 'Salat', qty: 1, unitPrice: 12000, lineTotal: 12000 }] })
+    const { api, calls } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/5': customerMenu(),
+      'POST /api/customer/menus/5/orders': () => {
+        throw new ApiError(409, { code: 'already_ordered', existingOrderId: 77 })
+      },
+      'GET /api/customer/orders/77': existing,
+      'PUT /api/customer/orders/77': { order: existing, creditLimitExceeded: false },
+    })
+    renderCustomer(api)
+
+    await toCart(user)
+    await user.click(screen.getByRole('button', { name: /Tasdiqlash/ }))
+
+    expect(await screen.findByText("Bu menyuga buyurtmangiz bor — uni o'zgartirishingiz mumkin")).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: "Buyurtmani o'zgartirish — 12 000 so'm" })).toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'Salat soni' })).toHaveTextContent('1')
+
+    await user.click(screen.getByRole('button', { name: "Salat: bittaga ko'paytirish" }))
+    await user.click(screen.getByRole('button', { name: /Buyurtmani o'zgartirish/ }))
+    await user.click(await screen.findByRole('button', { name: /O'zgarishlarni saqlash/ }))
+
+    expect(await screen.findByText('Buyurtmangiz qabul qilindi')).toBeInTheDocument()
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1) // no second order
+    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ items: [{ menuItemId: 12, qty: 2 }], paymentMethod: 'cash', comment: null })
+  })
+
+  it('marks the dish whose portions ran out (409 sold_out)', async () => {
+    const user = userEvent.setup()
+    const { api } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/5': customerMenu(),
+      'POST /api/customer/menus/5/orders': () => {
+        throw new ApiError(409, { code: 'sold_out', menuItemIds: [11] })
+      },
+    })
+    renderCustomer(api)
+
+    await toCart(user)
+    await user.click(screen.getByRole('button', { name: /Tasdiqlash/ }))
+
+    expect(await screen.findByText(/porsiya yetmadi/)).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Porsiya yetmadi')
+  })
+
+  it('shows the order and lets the customer cancel it before the deadline', async () => {
+    const user = userEvent.setup()
+    const { api, calls } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/5': customerMenu({ myOrderId: 40 }),
+      'GET /api/customer/orders/40': customerOrder(),
+      'POST /api/customer/orders/40/cancel': { order: customerOrder({ status: 'cancelled', editable: false }), creditLimitExceeded: false },
+    })
+    renderCustomer(api)
+
+    await user.click(await screen.findByRole('button', { name: "Buyurtmamni ko'rish" }))
+    await user.click(await screen.findByRole('button', { name: 'Buyurtmani bekor qilish' }))
+    await user.click(screen.getByRole('button', { name: 'Ha, bekor qilish' }))
+
+    expect(await screen.findByText('Bekor qilingan')).toBeInTheDocument()
+    expect(calls.some((call) => call.path === '/api/customer/orders/40/cancel')).toBe(true)
+  })
+
+  it("cook preview: the menu is read-only, no order, no onboarding, no customer writes", async () => {
+    const { api, calls } = fakeApi({
+      'GET /api/customer/me': me({ isPreview: true, profile: null, phoneVerified: false }),
+      'GET /api/customer/menus/5': customerMenu(),
+    })
+    renderCustomer(api, {}, { preview: true })
+
+    expect(await screen.findByRole('heading', { name: 'Plov' })).toBeInTheDocument()
+    expect(screen.getByText("Mijoz ko'rinishi: faqat ko'rish uchun, buyurtma berilmaydi")).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /ko'paytirish/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Buyurtma berish/ })).not.toBeInTheDocument()
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Buyurtmalarim' }))
+    expect(await screen.findByText("Mijoz ko'rinishida buyurtmalar ko'rsatilmaydi")).toBeInTheDocument()
+    expect(calls.every((call) => call.method === 'GET' && !call.path.startsWith('/api/customer/orders') && call.path !== '/api/customer/balance')).toBe(true)
+  })
+})

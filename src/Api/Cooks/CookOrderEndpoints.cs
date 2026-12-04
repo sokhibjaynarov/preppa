@@ -61,11 +61,11 @@ public static class CookOrderEndpoints
     {
         var menus = endpoints.MapGroup("/api/cook/menus").RequireCookTenant();
         menus.MapGet("{id:long}/orders", ListAsync);
-        menus.MapPost("{id:long}/orders", PlaceAsync);
+        menus.MapPost("{id:long}/orders", PlaceAsync).RequireRateLimiting(RateLimits.Orders);
 
         var orders = endpoints.MapGroup("/api/cook/orders").RequireCookTenant();
-        orders.MapPut("{id:long}", ChangeAsync);
-        orders.MapPost("{id:long}/cancel", CancelAsync);
+        orders.MapPut("{id:long}", ChangeAsync).RequireRateLimiting(RateLimits.Orders);
+        orders.MapPost("{id:long}/cancel", CancelAsync).RequireRateLimiting(RateLimits.Orders);
         return endpoints;
     }
 
@@ -141,11 +141,11 @@ public static class CookOrderEndpoints
         return TypedResults.Ok(new PlacedOrderResponse((await LoadAsync(db, [id], cancellationToken)).Single(), CreditLimitExceeded: false));
     }
 
-    private static List<OrderLine> Lines(List<OrderLineRequest>? items) =>
+    internal static List<OrderLine> Lines(List<OrderLineRequest>? items) =>
         (items ?? []).Select(item => new OrderLine(item.MenuItemId, item.Qty)).ToList();
 
     /// <summary>Not found stays a bare 404 (like any other tenant miss); every other refusal carries a code.</summary>
-    private static ProblemHttpResult Problem(OrderResult result) => result.Error switch
+    internal static ProblemHttpResult Problem(OrderResult result) => result.Error switch
     {
         OrderError.MenuNotFound or OrderError.OrderNotFound => CookProblems.Problem(StatusCodes.Status404NotFound, "not_found", "Not found."),
         OrderError.InvalidRequest => CookProblems.BadRequest("invalid_request", "Check the lines (1–99 each) and the comment."),
