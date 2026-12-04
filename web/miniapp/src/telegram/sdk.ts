@@ -16,6 +16,11 @@ function attempt(action: () => void): boolean {
 
 let started = false
 
+/** `light-dark()` theme colors (success, warning) follow Telegram's light or dark theme through `color-scheme`. */
+export function applyColorScheme(isDark: boolean): void {
+  document.documentElement.style.colorScheme = isDark ? 'dark' : 'light'
+}
+
 /** Initializes the SDK once: theme colors as `--tg-theme-*` CSS variables, back and main buttons mounted. */
 export function startTelegram(): void {
   if (started) return
@@ -23,6 +28,10 @@ export function startTelegram(): void {
   if (!attempt(() => init())) return
   attempt(() => themeParams.mount())
   attempt(() => themeParams.bindCssVars())
+  attempt(() => {
+    applyColorScheme(themeParams.isDark())
+    themeParams.isDark.sub(applyColorScheme)
+  })
   attempt(() => backButton.mount())
   attempt(() => mainButton.mount())
   attempt(() => miniApp.mount())

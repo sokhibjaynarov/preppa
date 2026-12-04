@@ -7,10 +7,20 @@ vi.mock('@tma.js/sdk-react', () => ({
   backButton: { show: vi.fn(), hide: vi.fn(), onClick: vi.fn(() => () => {}), mount: vi.fn() },
   mainButton: { isMounted: () => true, setParams, onClick: vi.fn(() => () => {}), mount: vi.fn() },
   miniApp: { mount: vi.fn(), ready: vi.fn() },
-  themeParams: { mount: vi.fn(), bindCssVars: vi.fn() },
+  themeParams: { mount: vi.fn(), bindCssVars: vi.fn(), isDark: Object.assign(() => true, { sub: vi.fn() }) },
 }))
 
-const { useMainButton } = await import('./sdk.ts')
+const { startTelegram, useMainButton } = await import('./sdk.ts')
+
+describe('Telegram theme', () => {
+  it("follows Telegram's dark theme in color-scheme, so light-dark() colors switch with it", () => {
+    document.documentElement.style.colorScheme = ''
+
+    startTelegram()
+
+    expect(document.documentElement.style.colorScheme).toBe('dark')
+  })
+})
 
 function Save({ loading }: { loading: boolean }) {
   useMainButton({ text: 'Saqlash', onClick: () => {}, loading })

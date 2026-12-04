@@ -1,10 +1,37 @@
+@import 'tailwindcss';
+
 /*
- * Colors follow the Telegram theme. The --tg-theme-* variables are bound by the
- * Telegram SDK at runtime; outside Telegram the system colors are used.
+ * Colors follow the Telegram theme. The --tg-theme-* variables are bound by the Telegram SDK at runtime (and
+ * `color-scheme` follows its dark flag, see telegram/sdk.ts); outside Telegram the system colors are used.
+ * Components use only these tokens: `noHardcodedColors.test.ts` refuses hex colors and fixed white/black.
  */
+@theme {
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --color-tg-bg: var(--tg-theme-bg-color, Canvas);
+  --color-tg-text: var(--tg-theme-text-color, CanvasText);
+  --color-tg-hint: var(--tg-theme-hint-color, GrayText);
+  --color-tg-link: var(--tg-theme-link-color, LinkText);
+  --color-tg-button: var(--tg-theme-button-color, #2481cc);
+  --color-tg-button-text: var(--tg-theme-button-text-color, #fff);
+  --color-tg-section: var(--tg-theme-secondary-bg-color, color-mix(in srgb, CanvasText 6%, Canvas));
+  --color-tg-danger: var(--tg-theme-destructive-text-color, #d93025);
+  --color-tg-line: color-mix(in srgb, var(--tg-theme-hint-color, GrayText) 25%, transparent);
+  /* The hero banner: the button color darkened, so small white text keeps AA (default themes: 5.4:1 and 4.9:1). */
+  --color-tg-hero-from: color-mix(in srgb, var(--tg-theme-button-color, #2481cc) 85%, black);
+  --color-tg-hero-to: color-mix(in srgb, var(--tg-theme-button-color, #2481cc) 70%, black);
+
+  /* Not in Telegram's theme. Contrast as text: success 5.1:1 on white, 8.4:1 on #17212b; warning 5.1:1 and 8.9:1. */
+  --color-success: light-dark(#1e7e3e, #4cd27a);
+  --color-warning: light-dark(#946500, #f5b400);
+
+  --radius-card: 16px;
+  --radius-control: 14px;
+}
+
 :root {
   color-scheme: light dark;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-sans);
   line-height: 1.5;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -13,17 +40,15 @@
   --app-text: var(--tg-theme-text-color, CanvasText);
 }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
+body {
+  min-height: 100dvh;
+  background: var(--color-tg-bg);
+  color: var(--color-tg-text);
 }
 
-body {
-  margin: 0;
-  min-height: 100dvh;
-  background: var(--app-bg);
-  color: var(--app-text);
+:focus-visible {
+  outline: 2px solid var(--color-tg-link);
+  outline-offset: 2px;
 }
 
 .app {
