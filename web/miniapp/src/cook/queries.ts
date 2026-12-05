@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type * as T from '../api/types.ts'
 import { useApi } from './routes.ts'
 
@@ -98,6 +98,7 @@ export function useCustomerDebts(query: string, debtOnly: boolean) {
   return useQuery({
     queryKey: [...keys.customerDebts, query.trim(), debtOnly],
     queryFn: ({ signal }) => api.get<T.CookCustomerRow[]>(`/api/cook/customers?${params}`, signal),
+    placeholderData: keepPreviousData,
   })
 }
 
