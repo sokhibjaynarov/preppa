@@ -116,6 +116,24 @@ public sealed class AuditEndpointTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
+    public async Task Audit_SupportDoesNotSeeStatusAutoReason()
+    {
+        var cook = await CookAsync(Services, "Status auto oshpaz");
+        var entry = Entry(cook.CookId, "cook.status_auto", type: AuditActorType.System);
+        entry.After = new JsonObject { ["status"] = "active", ["reason"] = "invoice_paid" }.ToJsonString();
+        await AddAsync(Services, entry);
+
+        using var support = fixture.CreateClient(await AdminTokenAsync(Services, AdminRole.Support));
+        var asSupport = (await GetAsync(support, $"/api/admin/audit?cookId={cook.CookId}&action=cook.status_auto"))["items"]![0]!;
+        Assert.Equal("active", asSupport["after"]!["status"]!.GetValue<string>());
+        Assert.Null(asSupport["after"]!["reason"]);
+
+        using var owner = fixture.CreateClient(await AdminTokenAsync(Services, AdminRole.Owner));
+        var asOwner = (await GetAsync(owner, $"/api/admin/audit?cookId={cook.CookId}&action=cook.status_auto"))["items"]![0]!;
+        Assert.Equal("invoice_paid", asOwner["after"]!["reason"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task Audit_ShowsImpersonationReason()
     {
         var cook = await CookAsync(Services, "Kirilgan oshpaz");

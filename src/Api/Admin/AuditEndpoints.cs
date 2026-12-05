@@ -169,12 +169,12 @@ public static class AuditEndpoints
             row.Entity,
             row.EntityId,
             row.Reason,
-            ToJson(row.Before, isOwner),
-            ToJson(row.After, isOwner))).ToList();
+            ToJson(row.Before, isOwner, row.Action),
+            ToJson(row.After, isOwner, row.Action))).ToList();
         return TypedResults.Ok(new AuditPage(items, total));
     }
 
-    private static JsonNode? ToJson(string? json, bool isOwner)
+    private static JsonNode? ToJson(string? json, bool isOwner, string action)
     {
         if (json is null)
         {
@@ -191,7 +191,18 @@ public static class AuditEndpoints
             return JsonValue.Create(json);
         }
 
-        return isOwner ? node : MaskPhones(node);
+        if (isOwner)
+        {
+            return node;
+        }
+
+        // An automatic status change carries the billing event behind it (invoice paid, cancelled, overdue) as its reason.
+        if (action == "cook.status_auto" && node is JsonObject obj)
+        {
+            obj.Remove("reason");
+        }
+
+        return MaskPhones(node);
     }
 
     private static JsonNode? MaskPhones(JsonNode? node)
