@@ -80,6 +80,7 @@ public sealed class AddressSummaryTests(ApiPostgresFixture fixture)
         Assert.Contains("IT Park", delivery);
         Assert.DoesNotContain("Yangi bino", delivery);
         Assert.Contains("Chilonzor 5-kvartal", delivery);
+        Assert.Contains("Manzil: Yunusobod 4, kirish 2, 4-qavat, xonadon 12, mo'ljal: Korzinka yonida, Domofon 12", delivery); // D1
         Assert.Contains("+998904445566", delivery);
         Assert.True(delivery.IndexOf("IT Park", StringComparison.Ordinal) < delivery.IndexOf("Aziza", StringComparison.Ordinal));
         Assert.True(delivery.IndexOf("Aziza", StringComparison.Ordinal) < delivery.IndexOf("Bobur", StringComparison.Ordinal));

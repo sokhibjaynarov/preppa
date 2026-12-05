@@ -228,7 +228,7 @@ public static class DefaultTemplates
             "Manzil: {address}",
             "Адрес: {address}"),
         ["cook.summary.apartment"] = new(
-            "{value}-xonadon",
+            "xonadon {value}",
             "кв. {value}"),
         ["cook.summary.cash"] = new(
             "Naqd yig'iladi: {amount} so'm",
@@ -249,11 +249,11 @@ public static class DefaultTemplates
             "Buyurtma yo'q.",
             "Заказов нет."),
         ["cook.summary.entrance"] = new(
-            "{value}-kirish",
+            "kirish {value}",
             "подъезд {value}"),
         ["cook.summary.floor"] = new(
             "{value}-qavat",
-            "этаж {value}"),
+            "{value} этаж"),
         ["cook.summary.gift"] = new(
             "sovg'a: {gift}",
             "подарок: {gift}"),
