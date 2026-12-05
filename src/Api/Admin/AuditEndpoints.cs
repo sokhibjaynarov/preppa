@@ -205,6 +205,10 @@ public static class AuditEndpoints
         return MaskPhones(node);
     }
 
+    /// <summary>
+    /// Masks phone-like strings in place. Only a replaced value is written back: a node handed back to its own array
+    /// still has that array as its parent and throws (a courier's <c>order_ids</c>, step 13).
+    /// </summary>
     private static JsonNode? MaskPhones(JsonNode? node)
     {
         switch (node)
@@ -212,14 +216,24 @@ public static class AuditEndpoints
             case JsonObject obj:
                 foreach (var key in obj.Select(pair => pair.Key).ToList())
                 {
-                    obj[key] = MaskPhones(obj[key]);
+                    var value = obj[key];
+                    var masked = MaskPhones(value);
+                    if (!ReferenceEquals(masked, value))
+                    {
+                        obj[key] = masked;
+                    }
                 }
 
                 return obj;
             case JsonArray array:
                 for (var i = 0; i < array.Count; i++)
                 {
-                    array[i] = MaskPhones(array[i]);
+                    var value = array[i];
+                    var masked = MaskPhones(value);
+                    if (!ReferenceEquals(masked, value))
+                    {
+                        array[i] = masked;
+                    }
                 }
 
                 return array;

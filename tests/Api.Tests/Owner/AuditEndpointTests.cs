@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using Oshpazim.Api.Tests.Courier;
 using Oshpazim.Api.Tests.Seed;
 using Oshpazim.Domain.Delivery;
 using Oshpazim.Domain.Menus;
@@ -210,6 +211,42 @@ public sealed class AuditEndpointTests(ApiPostgresFixture fixture)
         Assert.Equal("courier", item["actorType"]!.GetValue<string>());
         Assert.Equal("Anvar kuryer", item["courierName"]!.GetValue<string>());
         Assert.Null(item["actorName"]);
+    }
+
+    /// <summary>
+    /// The rows step 13 really writes: the courier's own actions (depart, cash) name the courier from
+    /// <c>courier_links.courier_name</c>; the link's creation is the cook's. Support reads them too, with the departure's
+    /// <c>order_ids</c> array intact (phone masking once threw on any array: 500).
+    /// </summary>
+    [Fact]
+    public async Task Audit_RealCourierActions_NameTheCourier()
+    {
+        var world = await CourierWorld.CreateAsync(fixture);
+        var (_, token) = await world.LinkAsync(Services, world.ItParkId);
+        using (var courier = CourierWorld.Client(fixture, token))
+        {
+            using var departed = await courier.PostAsJsonAsync("/api/courier/depart", new { }, Ct);
+            Assert.Equal(HttpStatusCode.OK, departed.StatusCode);
+            using var cash = await courier.PostAsJsonAsync("/api/courier/cash", new { orderId = world.DilnozaOrder, amount = 10_000, clientRequestId = Guid.NewGuid() }, Ct);
+            Assert.Equal(HttpStatusCode.OK, cash.StatusCode);
+        }
+
+        using var client = fixture.CreateClient(await AdminTokenAsync(Services, AdminRole.Support));
+        foreach (var action in new[] { "courier_departed", "courier_cash_entered" })
+        {
+            var item = Assert.Single((await GetAsync(client, $"/api/admin/audit?cookId={world.CookId}&action={action}"))["items"]!.AsArray())!;
+            Assert.Equal(("courier", "Jasur"), (item["actorType"]!.GetValue<string>(), item["courierName"]!.GetValue<string>()));
+            Assert.Null(item["actorName"]);
+        }
+
+        var departure = (await GetAsync(client, $"/api/admin/audit?cookId={world.CookId}&action=courier_departed"))["items"]![0]!;
+        Assert.Equal(
+            new[] { world.DilnozaOrder, world.SardorOrder }.Order(),
+            departure["after"]!["order_ids"]!.AsArray().Select(id => id!.GetValue<long>()).Order());
+
+        var created =Assert.Single((await GetAsync(client, $"/api/admin/audit?cookId={world.CookId}&action=courier_link_created"))["items"]!.AsArray())!;
+        Assert.Equal("cook", created["actorType"]!.GetValue<string>());
+        Assert.Null(created["courierName"]);
     }
 
     [Fact]
