@@ -382,3 +382,32 @@ export type CookAddressesResponse = {
   personalCount: number
   personalOrders: number
 }
+
+export type AuditActorType = 'owner' | 'support' | 'cook' | 'courier' | 'system'
+
+export type AuditEntry = {
+  id: number
+  createdAt: string
+  actorType: AuditActorType
+  actorName: string | null
+  courierName: string | null
+  cookId: number | null
+  cookName: string | null
+  impersonating: boolean
+  action: string
+  entity: string | null
+  entityId: string | null
+  reason: string | null
+  before: unknown
+  after: unknown
+}
+
+export type AuditResponse = { items: AuditEntry[]; total: number }
+
+export type AuditQuery = {
+  cookId?: number
+  action?: string
+  from?: string
+  to?: string
+  page?: number
+}

@@ -1,0 +1,157 @@
+import { Badge } from '@astryxdesign/core/Badge'
+import { DateInput } from '@astryxdesign/core/DateInput'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { Grid } from '@astryxdesign/core/Grid'
+import { VStack } from '@astryxdesign/core/Layout'
+import { Pagination } from '@astryxdesign/core/Pagination'
+import { Table, type TableColumn } from '@astryxdesign/core/Table'
+import { Text } from '@astryxdesign/core/Text'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import { useMemo, useState } from 'react'
+import { useAudit } from '../../api/audit.ts'
+import type { AuditEntry } from '../../api/types.ts'
+import { PageLoading } from '../../components/PageLoading.tsx'
+import { QueryError } from '../../components/QueryError.tsx'
+import { formatDateTime, orDash } from '../../format/format.ts'
+import { t } from '../../i18n/index.ts'
+import { auditActionLabel } from '../../i18n/labels.ts'
+
+const PAGE_SIZE = 50
+
+type IsoDate = `${number}${number}${number}${number}-${number}${number}-${number}${number}`
+
+type AuditRow = AuditEntry & { key: string } & Record<string, unknown>
+
+function json(value: unknown): string {
+  return JSON.stringify(value)
+}
+
+const columns: TableColumn<AuditRow>[] = [
+  { key: 'createdAt', header: t('audit.col.time'), renderCell: (row) => formatDateTime(row.createdAt) },
+  {
+    key: 'actorType',
+    header: t('audit.col.actor'),
+    renderCell: (row) => (
+      <VStack gap={1}>
+        <Text>{row.actorType === 'courier' ? (row.courierName ?? t('audit.actor.courier')) : (row.actorName ?? t(`audit.actor.${row.actorType}`))}</Text>
+        {row.actorName !== null || row.courierName !== null ? (
+          <Text type="supporting" color="secondary">
+            {t(`audit.actor.${row.actorType}`)}
+          </Text>
+        ) : null}
+      </VStack>
+    ),
+  },
+  { key: 'cookName', header: t('audit.col.cook'), renderCell: (row) => orDash(row.cookName) },
+  {
+    key: 'action',
+    header: t('audit.col.action'),
+    renderCell: (row) => (
+      <VStack gap={1}>
+        <Text>{auditActionLabel(row.action)}</Text>
+        {row.impersonating && <Badge variant="info" label={t('audit.impersonating')} />}
+      </VStack>
+    ),
+  },
+  {
+    key: 'entity',
+    header: t('audit.col.entity'),
+    renderCell: (row) => (row.entity === null ? '—' : row.entityId === null ? row.entity : `${row.entity} #${row.entityId}`),
+  },
+  { key: 'reason', header: t('audit.col.reason'), renderCell: (row) => orDash(row.reason) },
+  {
+    key: 'after',
+    header: t('audit.col.details'),
+    renderCell: (row) =>
+      row.before == null && row.after == null ? (
+        '—'
+      ) : (
+        <VStack gap={1}>
+          {row.before != null && <Text type="code">{`${t('audit.before')}: ${json(row.before)}`}</Text>}
+          {row.after != null && <Text type="code">{`${t('audit.after')}: ${json(row.after)}`}</Text>}
+        </VStack>
+      ),
+  },
+]
+
+type Props = {
+  /** Limits the list to one cook (the cook card's tab). */
+  cookId?: number
+  /** Shows the action and date range filters (the Audit log page). */
+  hasFilters?: boolean
+}
+
+/** `audit_log`, newest first, 50 per page. Support never gets billing rows (the server drops them). */
+export function AuditTable({ cookId, hasFilters = false }: Props) {
+  const [action, setAction] = useState('')
+  const [from, setFrom] = useState<IsoDate | undefined>()
+  const [to, setTo] = useState<IsoDate | undefined>()
+  const [page, setPage] = useState(1)
+  const query = useAudit({ cookId, action: action === '' ? undefined : action, from, to, page })
+  const rows = useMemo<AuditRow[]>(
+    () => (query.data?.items ?? []).map((item) => ({ ...item, key: String(item.id) })),
+    [query.data],
+  )
+  const isFiltered = action !== '' || from !== undefined || to !== undefined
+
+  return (
+    <VStack gap={4}>
+      {hasFilters && (
+        <Grid columns={{ minWidth: 200, repeat: 'fit' }} gap={3} role="search" aria-label={t('audit.filters')}>
+          <TextInput
+            label={t('audit.filter.action')}
+            value={action}
+            onChange={(value) => {
+              setAction(value.trim())
+              setPage(1)
+            }}
+            autoComplete="off"
+            width="100%"
+          />
+          <DateInput
+            label={t('audit.filter.from')}
+            value={from}
+            onChange={(value) => {
+              setFrom(value)
+              setPage(1)
+            }}
+            hasClear
+            width="100%"
+          />
+          <DateInput
+            label={t('audit.filter.to')}
+            value={to}
+            onChange={(value) => {
+              setTo(value)
+              setPage(1)
+            }}
+            hasClear
+            width="100%"
+          />
+        </Grid>
+      )}
+      {query.isPending ? (
+        <PageLoading />
+      ) : query.isError ? (
+        <QueryError onRetry={() => void query.refetch()} />
+      ) : query.data.items.length === 0 ? (
+        <EmptyState
+          title={t('audit.empty')}
+          description={t(isFiltered ? 'audit.emptyFiltered' : 'audit.emptyDescription')}
+          headingLevel={4}
+          isCompact
+        />
+      ) : (
+        <VStack gap={3}>
+          <Text type="supporting" color="secondary" aria-live="polite">
+            {t('audit.count', { count: query.data.total })}
+          </Text>
+          <Table<AuditRow> data={rows} columns={columns} idKey="key" hasHover aria-label={t('audit.table')} />
+          {query.data.total > PAGE_SIZE && (
+            <Pagination page={page} totalItems={query.data.total} pageSize={PAGE_SIZE} onChange={setPage} />
+          )}
+        </VStack>
+      )}
+    </VStack>
+  )
+}

@@ -9,7 +9,8 @@ import type {
   MenuStatus,
   PaymentMethod,
 } from '../api/types.ts'
-import { t } from './index.ts'
+import { t, type MessageKey } from './index.ts'
+import { uz } from './uz.ts'
 
 export type StatusBadgeVariant = 'success' | 'info' | 'warning' | 'error' | 'neutral'
 
@@ -115,4 +116,9 @@ export function menuPostStatusVariant(status: MenuPostStatus): StatusBadgeVarian
     case 'failed':
       return 'error'
   }
+}
+/** The label of an audited action; an action this panel does not know shows as its code. */
+export function auditActionLabel(action: string): string {
+  const key = `audit.action.${action}`
+  return Object.hasOwn(uz, key) ? t(key as MessageKey) : action
 }
