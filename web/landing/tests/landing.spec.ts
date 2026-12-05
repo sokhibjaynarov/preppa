@@ -102,3 +102,15 @@ test('page has one h1, landmarks and anchor targets', async ({ page }) => {
   // The phone mock is a picture: nothing inside it can take focus.
   await expect(page.locator('.phone a, .phone button, .phone [tabindex]')).toHaveCount(0)
 })
+
+// Step 9: one idea, "manzil"; the office stays only as the example in the team bonus (SPEC "Landing page").
+test('speaks of addresses: "ofis" only in "(masalan, ofisdan)", in the text, title and image texts', async ({ page }) => {
+  await page.goto('/')
+  const html = await page.content()
+  expect(html).toContain('(masalan, ofisdan)')
+  expect(html.replaceAll('(masalan, ofisdan)', '').match(/.{0,40}(ofis|офис|office).{0,40}/gi) ?? []).toEqual([])
+
+  const bonus = page.locator('[data-feature="jamoaviy-bonus"]')
+  await expect(bonus.getByRole('heading', { name: 'Jamoaviy bonus' })).toBeVisible()
+  await expect(bonus.getByText('Bitta manzildan (masalan, ofisdan) 10 ta buyurtma boʻlsa, yetkazish tekin.', { exact: false })).toBeVisible()
+})
