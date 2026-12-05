@@ -4,7 +4,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Heading } from '@astryxdesign/core/Heading'
 import { HStack, VStack } from '@astryxdesign/core/Layout'
-import { Table, type TableColumn } from '@astryxdesign/core/Table'
+import { Table, proportional, type TableColumn } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
 import { useToast } from '@astryxdesign/core/Toast'
 import { useMemo, useState, type ReactNode } from 'react'
@@ -16,6 +16,7 @@ import { Page } from '../../components/Page.tsx'
 import { PageLoading } from '../../components/PageLoading.tsx'
 import { QueryError } from '../../components/QueryError.tsx'
 import { formatDateTime, formatNumber, orDash } from '../../format/format.ts'
+import { withColumnFloor } from '../../components/tableColumns.ts'
 import { t } from '../../i18n/index.ts'
 import type { StatusBadgeVariant } from '../../i18n/labels.ts'
 import { BotErrorsPanel } from './BotErrorsPanel.tsx'
@@ -81,6 +82,7 @@ function WebhooksTable({ webhooks }: { webhooks: WebhookMonitor[] }) {
     {
       key: 'lastErrorMessage',
       header: t('bot.webhook.lastError'),
+      width: proportional(3, { minWidth: 260 }),
       renderCell: (row) =>
         row.lastErrorAt === null ? '—' : `${formatDateTime(row.lastErrorAt)}: ${orDash(row.lastErrorMessage)}`,
     },
@@ -99,7 +101,7 @@ function WebhooksTable({ webhooks }: { webhooks: WebhookMonitor[] }) {
   return (
     <Table<WebhookRow>
       data={rows}
-      columns={columns}
+      columns={withColumnFloor(columns)}
       idKey="botId"
       hasHover
       aria-label={t('monitoring.webhooks.table')}
@@ -108,7 +110,7 @@ function WebhooksTable({ webhooks }: { webhooks: WebhookMonitor[] }) {
   )
 }
 
-const jobColumns: TableColumn<JobRow>[] = [
+const jobColumns = withColumnFloor<JobRow>([
   { key: 'id', header: t('monitoring.jobs.col.id') },
   { key: 'cron', header: t('monitoring.jobs.col.cron'), renderCell: (row) => orDash(row.cron) },
   { key: 'lastRunAt', header: t('monitoring.jobs.col.last'), renderCell: (row) => formatDateTime(row.lastRunAt) },
@@ -118,8 +120,8 @@ const jobColumns: TableColumn<JobRow>[] = [
     renderCell: (row) => (row.lastState === null ? '—' : <Badge variant={jobStateVariant(row.lastState)} label={row.lastState} />),
   },
   { key: 'nextRunAt', header: t('monitoring.jobs.col.next'), renderCell: (row) => formatDateTime(row.nextRunAt) },
-  { key: 'lastError', header: t('monitoring.jobs.col.error'), renderCell: (row) => orDash(row.lastError) },
-]
+  { key: 'lastError', header: t('monitoring.jobs.col.error'), width: proportional(3, { minWidth: 240 }), renderCell: (row) => orDash(row.lastError) },
+])
 
 function JobsTable({ jobs }: { jobs: RecurringJob[] }) {
   const rows = useMemo<JobRow[]>(() => jobs.map((job) => ({ ...job })), [jobs])

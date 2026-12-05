@@ -3,7 +3,7 @@ import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Grid } from '@astryxdesign/core/Grid'
 import { Heading } from '@astryxdesign/core/Heading'
 import { VStack } from '@astryxdesign/core/Layout'
-import { Table, type TableColumn } from '@astryxdesign/core/Table'
+import { Table } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
 import { useMemo, type ReactNode } from 'react'
 import { useCookActivity } from '../../api/cooks.ts'
@@ -12,6 +12,7 @@ import { ChartFigure } from '../../charts/ChartFigure.tsx'
 import { PageLoading } from '../../components/PageLoading.tsx'
 import { QueryError } from '../../components/QueryError.tsx'
 import { formatDate, formatMoney, formatNumber } from '../../format/format.ts'
+import { withColumnFloor } from '../../components/tableColumns.ts'
 import { t } from '../../i18n/index.ts'
 import { menuStatusLabel } from '../../i18n/labels.ts'
 
@@ -21,15 +22,15 @@ type DishRow = TopDish & Record<string, unknown>
 
 const yesNo = (value: boolean) => t(value ? 'common.yes' : 'common.no')
 
-const dayColumns: TableColumn<DayRow>[] = [
+const dayColumns = withColumnFloor<DayRow>([
   { key: 'date', header: t('chart.date'), renderCell: (day) => formatDate(day.date) },
   { key: 'orders', header: t('chart.orders'), renderCell: (day) => formatNumber(day.orders) },
   { key: 'gmv', header: t('chart.gmv'), renderCell: (day) => formatMoney(day.gmv) },
   { key: 'menuPublished', header: t('chart.menuPublished'), renderCell: (day) => yesNo(day.menuPublished) },
   { key: 'active', header: t('chart.activeDay'), renderCell: (day) => yesNo(day.active) },
-]
+])
 
-const menuColumns: TableColumn<MenuRow>[] = [
+const menuColumns = withColumnFloor<MenuRow>([
   { key: 'date', header: t('activity.col.date'), renderCell: (menu) => formatDate(menu.date) },
   { key: 'status', header: t('activity.col.status'), renderCell: (menu) => menuStatusLabel(menu.status) },
   {
@@ -44,9 +45,9 @@ const menuColumns: TableColumn<MenuRow>[] = [
     align: 'end',
     renderCell: (menu) => <Text hasTabularNumbers>{formatMoney(menu.gmv)}</Text>,
   },
-]
+])
 
-const dishColumns: TableColumn<DishRow>[] = [
+const dishColumns = withColumnFloor<DishRow>([
   { key: 'name', header: t('activity.col.dish') },
   {
     key: 'qty',
@@ -60,7 +61,7 @@ const dishColumns: TableColumn<DishRow>[] = [
     align: 'end',
     renderCell: (dish) => <Text hasTabularNumbers>{formatMoney(dish.revenue)}</Text>,
   },
-]
+])
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (

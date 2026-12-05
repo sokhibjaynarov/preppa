@@ -1,7 +1,7 @@
 import { Badge } from '@astryxdesign/core/Badge'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { VStack } from '@astryxdesign/core/Layout'
-import { Table, type TableColumn } from '@astryxdesign/core/Table'
+import { Table } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
 import { useMemo } from 'react'
 import { useCookAddresses } from '../../api/cooks.ts'
@@ -9,6 +9,7 @@ import type { CookSharedAddress } from '../../api/types.ts'
 import { PageLoading } from '../../components/PageLoading.tsx'
 import { QueryError } from '../../components/QueryError.tsx'
 import { formatNumber, orDash } from '../../format/format.ts'
+import { withColumnFloor } from '../../components/tableColumns.ts'
 import { t } from '../../i18n/index.ts'
 
 type Row = CookSharedAddress & Record<string, unknown>
@@ -17,7 +18,7 @@ function numberCell(value: number) {
   return <Text hasTabularNumbers>{formatNumber(value)}</Text>
 }
 
-const columns: TableColumn<Row>[] = [
+const columns = withColumnFloor<Row>([
   {
     key: 'name',
     header: t('addresses.col.name'),
@@ -52,7 +53,7 @@ const columns: TableColumn<Row>[] = [
     // Whole percent, rounded down (2/3 shows 66%); the epsilon keeps 0.29 * 100 from landing on 28.
     renderCell: (row) => <Text hasTabularNumbers>{`${Math.floor(row.bonusShare * 100 + 1e-9)}%`}</Text>,
   },
-]
+])
 
 /** "Manzillar": the cook's shared addresses over the last 30 days; personal addresses only as two numbers. */
 export function AddressesTab({ cookId }: { cookId: number }) {

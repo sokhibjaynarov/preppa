@@ -7,7 +7,7 @@ import { Heading } from '@astryxdesign/core/Heading'
 import { HStack, VStack } from '@astryxdesign/core/Layout'
 import { Link } from '@astryxdesign/core/Link'
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
-import { Table, type TableColumn } from '@astryxdesign/core/Table'
+import { Table } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
 import { useToast } from '@astryxdesign/core/Toast'
 import { useMemo, useState, type ReactNode } from 'react'
@@ -17,6 +17,7 @@ import { useIsOwner } from '../../auth/adminSessionContext.ts'
 import { PageLoading } from '../../components/PageLoading.tsx'
 import { QueryError } from '../../components/QueryError.tsx'
 import { formatDateTime, formatInstantDate, formatNumber, orDash } from '../../format/format.ts'
+import { withColumnFloor } from '../../components/tableColumns.ts'
 import { t } from '../../i18n/index.ts'
 import {
   botStatusLabel,
@@ -32,7 +33,7 @@ import { mutationErrorTitle } from './mutationErrors.ts'
 type StepRow = BotSetupStep & Record<string, unknown>
 type GroupRow = CookGroup & Record<string, unknown>
 
-const stepColumns: TableColumn<StepRow>[] = [
+const stepColumns = withColumnFloor<StepRow>([
   { key: 'kind', header: t('bot.setup.col.step'), renderCell: (step) => setupStepLabel(step.kind) },
   {
     key: 'done',
@@ -42,9 +43,9 @@ const stepColumns: TableColumn<StepRow>[] = [
     ),
   },
   { key: 'lastError', header: t('bot.setup.col.error'), renderCell: (step) => orDash(step.lastError) },
-]
+])
 
-const groupColumns: TableColumn<GroupRow>[] = [
+const groupColumns = withColumnFloor<GroupRow>([
   { key: 'title', header: t('bot.groups.col.title') },
   {
     key: 'memberCount',
@@ -91,7 +92,7 @@ const groupColumns: TableColumn<GroupRow>[] = [
         </VStack>
       ),
   },
-]
+])
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (

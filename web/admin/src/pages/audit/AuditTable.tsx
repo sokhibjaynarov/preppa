@@ -4,7 +4,7 @@ import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Grid } from '@astryxdesign/core/Grid'
 import { VStack } from '@astryxdesign/core/Layout'
 import { Pagination } from '@astryxdesign/core/Pagination'
-import { Table, type TableColumn } from '@astryxdesign/core/Table'
+import { Table, pixel, proportional, type TableColumn } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { useMemo, useState } from 'react'
@@ -27,10 +27,11 @@ function json(value: unknown): string {
 }
 
 const columns: TableColumn<AuditRow>[] = [
-  { key: 'createdAt', header: t('audit.col.time'), renderCell: (row) => formatDateTime(row.createdAt) },
+  { key: 'createdAt', header: t('audit.col.time'), width: pixel(150), renderCell: (row) => formatDateTime(row.createdAt) },
   {
     key: 'actorType',
     header: t('audit.col.actor'),
+    width: pixel(130),
     renderCell: (row) => (
       <VStack gap={1}>
         <Text>{row.actorType === 'courier' ? (row.courierName ?? t('audit.actor.courier')) : (row.actorName ?? t(`audit.actor.${row.actorType}`))}</Text>
@@ -42,10 +43,11 @@ const columns: TableColumn<AuditRow>[] = [
       </VStack>
     ),
   },
-  { key: 'cookName', header: t('audit.col.cook'), renderCell: (row) => orDash(row.cookName) },
+  { key: 'cookName', header: t('audit.col.cook'), width: pixel(140), renderCell: (row) => orDash(row.cookName) },
   {
     key: 'action',
     header: t('audit.col.action'),
+    width: pixel(170),
     renderCell: (row) => (
       <VStack gap={1}>
         <Text>{auditActionLabel(row.action)}</Text>
@@ -56,12 +58,14 @@ const columns: TableColumn<AuditRow>[] = [
   {
     key: 'entity',
     header: t('audit.col.entity'),
+    width: pixel(120),
     renderCell: (row) => (row.entity === null ? '—' : row.entityId === null ? row.entity : `${row.entity} #${row.entityId}`),
   },
-  { key: 'reason', header: t('audit.col.reason'), renderCell: (row) => orDash(row.reason) },
+  { key: 'reason', header: t('audit.col.reason'), width: proportional(2, { minWidth: 160 }), renderCell: (row) => orDash(row.reason) },
   {
     key: 'after',
     header: t('audit.col.details'),
+    width: proportional(4, { minWidth: 420 }),
     renderCell: (row) =>
       row.before == null && row.after == null ? (
         '—'

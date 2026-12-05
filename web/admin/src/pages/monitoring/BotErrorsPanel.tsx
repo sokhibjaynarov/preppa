@@ -3,7 +3,7 @@ import { DateInput } from '@astryxdesign/core/DateInput'
 import { Grid } from '@astryxdesign/core/Grid'
 import { VStack } from '@astryxdesign/core/Layout'
 import { Pagination } from '@astryxdesign/core/Pagination'
-import { Table, type TableColumn } from '@astryxdesign/core/Table'
+import { Table, proportional } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { useMemo, useState } from 'react'
@@ -12,6 +12,7 @@ import type { BotError } from '../../api/types.ts'
 import { PageLoading } from '../../components/PageLoading.tsx'
 import { QueryError } from '../../components/QueryError.tsx'
 import { formatDateTime, orDash } from '../../format/format.ts'
+import { withColumnFloor } from '../../components/tableColumns.ts'
 import { t } from '../../i18n/index.ts'
 
 const PAGE_SIZE = 50
@@ -20,14 +21,14 @@ type IsoDate = `${number}${number}${number}${number}-${number}${number}-${number
 
 type ErrorRow = BotError & { key: string } & Record<string, unknown>
 
-const columns: TableColumn<ErrorRow>[] = [
+const columns = withColumnFloor<ErrorRow>([
   { key: 'createdAt', header: t('errors.col.time'), renderCell: (row) => formatDateTime(row.createdAt) },
   { key: 'cookName', header: t('errors.col.cook'), renderCell: (row) => row.cookName ?? t('errors.platform') },
   { key: 'botId', header: t('errors.col.bot') },
   { key: 'method', header: t('errors.col.method') },
   { key: 'errorCode', header: t('errors.col.code'), renderCell: (row) => (row.errorCode === null ? '—' : String(row.errorCode)) },
-  { key: 'description', header: t('errors.col.description'), renderCell: (row) => orDash(row.description) },
-]
+  { key: 'description', header: t('errors.col.description'), width: proportional(3, { minWidth: 260 }), renderCell: (row) => orDash(row.description) },
+])
 
 type Props = {
   /** Limits the list to one cook (the cook card's tab). */
