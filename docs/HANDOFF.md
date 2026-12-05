@@ -11,14 +11,24 @@
 - 10-qadam (qarzlar) `master`da: PR #11, 2026-12-05 merge qilingan. Admin oshpaz qidiruvidagi bug (harfli so'rovdagi raqamlar telefon bo'yicha qidirilardi, `AdminPanelTests` ba'zan yiqilardi) PR #12 bilan tuzatilib merge qilingan.
 - 11-qadam (billing) `master`da: PR #13, 2026-12-05 merge qilingan.
 - **12-qadam (hisobotlar) kodi tayyor**, branch `step-12-reports`, PR ochilgan (quyida "Ochiq PR'lar"). Reja va 12 ta qaror: `docs/superpowers/plans/2026-12-05-step-12-reports.md` (egasi 2026-12-05 da hammasini tasdiqlagan). Merge qilinmagan: egasining qo'lda sinovi kerak (PR'dagi ro'yxat).
+- **14-qadam (to'liq admin panel) kodi tayyor**, branch `step-14-admin` (`origin/master` abd57a6 dan, 1–13-vazifalar; 14-vazifa — hujjatlar). Reja va 17 qaror: `docs/superpowers/plans/2026-12-05-step-14-admin.md` (egasi 2026-12-05 da "hammasi tavsiya bo'yicha" tasdiqlagan). PR hali ochilmagan (nomeri keyin yoziladi). Merge faqat 13-qadam (kuryer, boshqa agentda) merge qilingandan keyin: `master`dan rebase, 14-qadam migratsiyalari (`AdminPanel`, `AdminRemoval`) o'chirilib 13-qadam `ModelSnapshot`i ustida qayta yaratiladi, `SchemaExpectations`, `Program.cs`, `CookIsolationTests`, Mini App `i18n` va hujjatlar qo'lda birlashtiriladi, jadvallar soni (SPEC "Ma'lumotlar modeli": hozir 40) qayta sanaladi.
 
 ## Ochiq PR'lar
 
+- **14-qadam PR'i** (`step-14-admin` → `master`): hali ochilmagan, nomeri kontroller tomonidan yoziladi. Merge tartibi: 13-qadamdan keyin, rebase bilan (yuqoridagi "Holat").
 - **#2 — Dependabot: Npgsql 10.0.4 → 11.0.0** (`dependabot/nuget/Npgsql-11.0.0`). CI'ning beshala job'i o'tgan, lekin 2026-12-04 dagi eski `master` ustida. `mergeable_state` = clean. PR faqat `Npgsql`ni ko'taradi, `Npgsql.EntityFrameworkCore.PostgreSQL` esa 10.0.4 da qoladi. EF provider 10 Npgsql 10 uchun chiqarilgan, shuning uchun major versiyalarning bunday aralashishi xavfli. Odatda EF provider 11 chiqishini kutish kerak. Merge qilinmagan: egasi qaror qiladi.
 - **12-qadam PR'i** (`step-12-reports` → `master`): oshpaz "Hisobotlar" ekrani ("Ko'proq" → ikkinchi qator), `GET /api/cook/reports`, `ledger_entries (cook_id, created_at)` qisman indeksi (`ReportIndexes` migratsiyasi), landing'da "Hisobotlar" belgisi olindi. Merge egasining "merge qil" buyrug'idan keyin.
 - Boshqa ochiq PR yo'q.
 
 ## Qabul qilingan qarorlar
+
+**14-qadam qarorlari (2026-12-05, egasi 17 qarorni "hammasi tavsiya bo'yicha" tasdiqlagan; batafsil SPEC "Super-admin panel" → "14-qadam qarorlari" va "Rollar, kirish va xavfsizlik" → "Oshpaz nomidan kirish").**
+- Oshpaz nomidan kirish haqiqiy Mini App'da, brauzerning yangi tabida: bir martalik kod (32 bayt, bazada faqat SHA-256, 60 soniya) `#imp=<kod>` fragmentida, Mini App uni `exchange` bilan 30 daqiqalik tokenga almashtiradi (`sub` = adminning `users.id`, `imp`, `imp_write`, `imp_role`). Sabab majburiy; support faqat ko'rish, owner "O'zgartirish bilan"ni alohida tasdiq bilan tanlaydi. Token har so'rovda qayta tekshiriladi; yagona darvoza — `RequireCookTenant()`: taqiqlangan ro'yxat → faqat-ko'rish → `SetCook` → `impersonation.write` audit (sabab va sessiya id bilan) → `last_active_at` yangilanmaydi.
+- Taqiqlangan amallar (o'zgartirish rejimida ham): joylashuv so'rovi, "Mijoz ko'rinishi", hisob-kitob xabari, guruh havolasini olish va almashtirish, shaxsiy manzil yozuvlari; 13-qadamda kuryer havolasi yaratish ham.
+- Maxfiylik bitta joyda — `CookViewer`: shaxsiy manzil (yorlig'i ham) yashiriladi, support uchun telefonlar niqoblanadi, support qidiruvi faqat ism bo'yicha.
+- Amalga oshirishda qaror qilinganlar: har qanday rol o'zgarishi sessiyani tugatadi; yangi jadvallar `impersonation_sessions` va `webhook_checks`, `broadcasts`ga holat ustunlari; admin o'chirish — qatorni butunlay o'chirish (`impersonation_sessions` CASCADE, `broadcasts.created_by` SET NULL), oxirgi owner'ni pasaytirish/o'chirishdan owner qatorlarini `FOR UPDATE` bilan qulflab himoyalanadi; admin taklif tugmasi Sozlamalarda; support audit'da `invoice.`/`plan.`/`billing.` yozuvlarini va `cook.status_auto` sababini ko'rmaydi, telefonga o'xshash qiymatlar niqoblangan; buyurtmalar `sum` bekor qilinmaganlardan, davr ≤ 92 kun (chegaralari bilan); xabarnoma: qoralamani `PUT` bilan tahrirlash, auditda `broadcast.create|update|send`, qabul qiluvchi = Telegram id'si bor oshpaz egasi, sanoqlar ro'yxat o'qilganda yakunlanadi, `BroadcastRecipientScope` faqat test uchun; global sozlamalarga tegadigan hamma test klasslari `BillingCollection`da; admin jadvallari telefonda `withColumnFloor` bilan.
+- 15-qadam backlog'iga: admin taklifini bekor qilish, shablonni standartga qaytarish. Qilinmaydi: support → owner tasdiq oqimi, oshpazga "admin kirdi" xabari, bot xatosini "hal qilindi" belgilash.
+- Ledger'dagi kichik, keyinga qoldirilgan kamchiliklar (kod darajasi, SPEC talabi emas): `.superpowers/sdd/2026-12-05-step-14-admin/progress.md` (`minor (deferred)`); final review'da ko'rib chiqiladi. Beqaror test: `PlatformBotTests.SuggestedUsernames_HaveARandomPart_NotTheCookId` (tasodifiy qo'shimcha cook id raqamini o'z ichiga olishi mumkin).
 
 **Manzillar (2026-12-05, egasi tasdiqlagan; batafsil SPEC "Manzillar va xarita").**
 - "Ofis" o'rniga yagona tushuncha — manzil. Umumiy manzilni (ofis, bino, tashkilot) oshpaz yaratadi va guruhlarga bog'laydi, bonus chegaralari faqat shu manzillarda ishlaydi. Shaxsiy manzilni mijoz o'zi yaratadi. Uni faqat mijoz, oshpaz va yetkazish kuni kuryer (o'z havolasi ichida) ko'radi.
@@ -90,8 +100,17 @@
 
 ## Keyingi qadamlar
 
-1. **12-qadam PR'i:** egasining qo'lda sinovi (PR'dagi ro'yxat), keyin "merge qil". Production'ga chiqishdan oldin (11-qadamdan) egasi tariflarni va platforma kartasini panelda kiritadi, `PUBLIC_PRICE_MONTHLY`ni landing'da to'ldiradi. Keyingi qadam — 13 (kuryer). Keyingi qadamlarga qolganlar SPEC'da "(N-qadam)" bilan: kuryer (13), oshpaz hisobotini eksport qilish va botda haftalik hisobot (15), admin tablari, sozlamalar sahifasi va oshpaz nomidan kirish (14), mijozning haftalik eslatmani o'zi o'chirishi va sodiqlik bonusi (15). 9-qadamdan qolgan: bot xulosasidagi qavat qatori (`cook.summary.floor`) yangi formatlovchini ishlatmaydi.
-2. 12–16-qadamlar SPEC "Qurish tartibi" va `docs/BOSHLASH-2.md` bo'yicha. 15-qadamdan keyin, pilotdan oldin: NightlyBackup va `deploy/update.sh`.
+0. **14-qadam:** to'liq tekshiruv (`dotnet build`, `dotnet test`, admin va Mini App `lint`/`test`/`build`), tekshiruv prompti, maxfiy kalit skani, `git push -u origin step-14-admin`, PR va `gh pr checks` (kontroller bajaradi). Merge — egasining qo'lda sinovi va "merge qil"dan keyin, 13-qadam merge'idan keyin (rebase, migratsiyalarni qayta yaratish: yuqoridagi "Holat").
+   **Egasining qo'lda sinovi (14-qadam):**
+   - [ ] Owner va support bilan alohida kirish (har birida mos menyu: support Xabarnoma, Sozlamalar, Billing'ni ko'rmaydi).
+   - [ ] Oshpaz nomidan kirish: sariq banner, 30 daqiqa hisoblagichi, "Chiqish"; shaxsiy manzil yashirin; support sessiyasida telefon qisman.
+   - [ ] Owner "O'zgartirish bilan" rejimida taom qo'shadi va yozuvni auditda (`impersonation.write`, sabab bilan) ko'radi.
+   - [ ] Bloklash va blokdan chiqarish (holat oldingisiga qaytadi).
+   - [ ] Xabarnoma: avval o'zingizga test, keyin "sinovdagi"larga yuborish; natija sanoqlari.
+   - [ ] Shablonni Sozlamalarda o'zgartirib, botda ko'rish.
+   - [ ] Panelni telefonda ochib ko'rish (390 va 360 px; menyu, jadvallar).
+1. **12-qadam PR'i:** egasining qo'lda sinovi (PR'dagi ro'yxat), keyin "merge qil". Production'ga chiqishdan oldin (11-qadamdan) egasi tariflarni va platforma kartasini panelda kiritadi, `PUBLIC_PRICE_MONTHLY`ni landing'da to'ldiradi. Keyingi qadam — 13 (kuryer). Keyingi qadamlarga qolganlar SPEC'da "(N-qadam)" bilan: kuryer (13), oshpaz hisobotini eksport qilish va botda haftalik hisobot (15), mijozning haftalik eslatmani o'zi o'chirishi va sodiqlik bonusi (15). 9-qadamdan qolgan: bot xulosasidagi qavat qatori (`cook.summary.floor`) yangi formatlovchini ishlatmaydi.
+2. 13–16-qadamlar SPEC "Qurish tartibi" va `docs/BOSHLASH-2.md` bo'yicha. 15-qadamdan keyin, pilotdan oldin: NightlyBackup va `deploy/update.sh`.
 
 ## Lokal branch'lar
 

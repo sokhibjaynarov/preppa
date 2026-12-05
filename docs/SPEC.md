@@ -406,6 +406,40 @@ Panel kompyuter uchun alohida veb-ilova (`/web/admin`). U uchta savolga javob be
 8. **Sozlamalar**: admin foydalanuvchilar (owner, support), standart sinov muddati (14 kun), to'lov muddati, kechki hisobot vaqti, matn shablonlari, ish kunlari. (14-qadam; kechki hisobot vaqti hozir `settings.nightly_report_time`da, `"HH:mm"`, standart 21:00)
 9. **Audit log**: kim, qachon, nimani o'zgartirdi; filtr bilan. (14-qadam)
 
+**14-qadam qarorlari** (egasi 2026-12-05 da 17 qarorni "hammasi tavsiya bo'yicha" tasdiqlagan; amalga oshirishda qabul qilingan aniqlashlar pastda alohida):
+
+1. **Oshpaz nomidan kirish** — haqiqiy Mini App oshpaz rejimi brauzerning yangi tabida (mexanizm: "Rollar, kirish va xavfsizlik" → "Oshpaz nomidan kirish"). Admin panelda oshpaz ko'rinishi alohida qayta yozilmagan.
+2. **"Owner alohida tasdiqlaydi"** = rejim kirishda tanlanadi. Support uchun faqat "Faqat ko'rish"; owner "O'zgartirish bilan"ni tanlasa, ogohlantirish va belgi bilan alohida tasdiq so'raladi. Support so'rov yuborib owner tasdiqlaydigan ikki kishilik oqim yo'q.
+3. **O'zgartirish rejimida ham taqiqlangan amallar** (403 `impersonation_not_allowed`): joylashuv so'rovi, "Mijoz ko'rinishi", mijozga hisob-kitob xabari, oshpazning guruh havolasini olish va almashtirish, mijozning shaxsiy manzilini yaratish, tahrirlash va faolsizlantirish. Qolgan hamma yozuv ruxsat, har biri auditda. 13-qadamda kuryer havolasini yaratish ham shu ro'yxatga qo'shiladi.
+4. **Yashirish**: shaxsiy manzilning hamma maydoni (yorlig'i ham) yo'q, o'rniga "Shaxsiy manzil"; xaritada ko'rinmaydi. Support sessiyasida mijoz telefonlari `PhoneMask` bilan qisman, owner to'liq.
+5. **`impersonation_sessions` jadvali**: bir martalik kod xeshi, muddat, tugash vaqti. Har so'rovda tekshiriladi: admin o'chirilsa, uning roli o'zgarsa, "Chiqish" bosilsa yoki 30 daqiqa o'tsa sessiya darhol tugaydi.
+6. **Bloklash** = holat `suspended`, sabab majburiy, tasdiq dialogi, faqat owner. "Blokdan chiqarish" `audit_log`dagi oldingi holatni qaytaradi (yozuv yo'q bo'lsa: sinov muddati o'tmagan bo'lsa `trial`, aks holda `active`). Oshpazga avtomatik xabar yuborilmaydi.
+7. **"Telegram'da yozish"**: username bo'lsa `t.me/<username>`; bo'lmasa owner uchun `t.me/+<telefon>`, support uchun tugma o'chiq ("Username yo'q"): havola to'liq raqamni ochib qo'yardi.
+8. **"Manzillar" tabi**: oxirgi 30 kun, menyu sanasi bo'yicha ("Faollik" bilan bir xil). Bonus ulushi = chegaraga yetgan (manzil, menyu) / buyurtma bo'lgan (manzil, menyu). Shaxsiy manzillar faqat soni (`personalCount`, `personalOrders`).
+9. **Webhook holati**: WebhookHealthCheck (5 daqiqada) har bot natijasini `webhook_checks`ga yozadi; karta va monitoring shundan o'qiydi ("N daqiqa oldin tekshirilgan").
+10. **Tokenni yangilash** (owner): platforma boti `getManagedBotToken` bilan joriy tokenni qayta oladi va botning `Webhook` qadamini qayta ochadi (`BotSetup.LockAsync` + `OpenAsync`); auditda `bot.token_refresh`, token hech qayerda yo'q.
+11. **Xatolar** tabi faqat ko'rish uchun; "hal qilindi" tugmasi yo'q (`resolved_at` ishlatilmaydi).
+12. **Audit supportga**: support billing yozuvlarini ko'rmaydi (11-qadam: support billingni ko'rmaydi); qolgani hammaga.
+13. **Xabarnoma auditoriyasi**: "hamma" = trial, active, past\_due (suspended va churned yo'q); "faol" = `active`; "sinovdagi" = `trial`; "qarzdor" = muddati o'tgan `pending` hisob-fakturasi bor (`BillingRules.IsOverdue`). Bitta matn (til bo'yicha emas), oddiy matn, ≤ 4096 belgi. Test o'zingizga yuborilmaguncha server "Yuborish"ni rad etadi.
+14. **Sozlamalar**: `settings.trial_days` 1–90 (faqat yangi oshpazlarga); to'lov muddati `settings.invoice_due_days` shu sahifaga ko'chdi ("Billing → To'lov rekvizitlari"da faqat karta qoldi); `settings.default_work_days` — yangi oshpazning standart `work_days`i (standart dushanba–juma; mavjudlar o'zgarmaydi); `settings.nightly_report_time`. Shablonlar: faqat umumiy matnlar (`cook_id` NULL), placeholder'lar to'plami joriy matndagidek, 9-qadamdagi taqiqlangan so'z rad, `bot.description` va `bot.short_description`da `BotProfileLimits`, ≤ 4096; "standartga qaytarish" yo'q (oldingi matn auditda). Adminlar: ro'yxat, rolni o'zgartirish, o'chirish; o'zini va oxirgi owner'ni o'chirish yoki pasaytirish yo'q; admin taklif tugmasi (doim support) shu sahifada, taklifni bekor qilish yo'q (7 kunda eskiradi).
+15. **Buyurtmalar sahifasi**: standart davr — bugun va oldingi 6 kun (menyu sanasi); filtrlar: davr, oshpaz, holat, to'lov holati, manzil turi; 50 tadan sahifa; mijoz faqat ismi (telefon yo'q); shaxsiy manzil — "Shaxsiy". Support ham ko'radi.
+16. **Monitoring supportga ochiq** (faqat ko'rish); Hangfire dashboard havolasi faqat owner'da.
+17. **Telefon ekrani**: 390 va 360 px da sahifa gorizontal aylanmaydi, jadvallar o'z konteynerida aylanadi, navigatsiya Astryx `AppShell`ning mobil menyusi; brauzerda 390 va 360 px da tekshirilgan (admin va oshpaz nomidan kirish bannerli Mini App).
+
+**14-qadamda amalga oshirishda qabul qilingan aniqlashlar** (har biri testlangan):
+
+- Sessiya rolga bog'langan: admin roli har qanday o'zgarsa (owner → support ham, support → owner ham, faqat-ko'rish sessiyasida ham) sessiya tugaydi; keyingi so'rov 401 `impersonation_ended`. O'zgartirish sessiyasida admin owner bo'lib qolishi shart.
+- Support sessiyasida mijozlar qidiruvi faqat ism bo'yicha (telefon bo'yicha qidirish yashirin raqamni ochib qo'yardi); `/api/cook` javoblarida mijoz va mas'ul shaxs telefonlari niqoblanadi.
+- O'zgartirish rejimidagi har muvaffaqiyatli yozuv `audit_log`ga `impersonation.write` (owner, `reason` = sessiya sababi, `after.session_id`) bilan tushadi; to'lov, nasiya limiti va "to'landi" yozuvlarining o'z auditida ham sabab bor, ledger va `payments.created_by` esa adminning `users.id`si.
+- Audit: support `invoice.`, `plan.`, `billing.` bilan boshlanadigan yozuvlarni ko'rmaydi (ro'yxatda ham, jamida ham); `cook.status_auto` yozuvida `reason`ni ko'rmaydi (sabab hisob-faktura bo'lishi mumkin); `before`/`after`dagi telefonga o'xshash qiymatlar `PhoneMask` bilan niqoblanadi (masalan `cooks.csv_export`dagi qidiruv matni). Owner xom JSON'ni ko'radi.
+- Buyurtmalar: `sum` = bekor qilinmagan buyurtmalar yig'indisi (GMV, `CookMetrics`); davr menyu sanasi bo'yicha, chegaralari kiritilgan holda `to − from + 1 ≤ 92` kun; manzil maydonlari `orders.address_snapshot`dan (shaxsiy manzilda nomi null).
+- Xabarnoma: qoralama (`PUT /api/admin/broadcasts/{id}`) faqat yuborilmagan holda tahrirlanadi; qabul qiluvchi = auditoriyadagi oshpazlardan Telegram id'si bor egasi (platforma botida shaxsiy chat), bir chatga bitta xabar; natija (`sent_count`, `failed_count`) `outbox_messages`dan olinadi, "yuborilmoqda" holati ro'yxat ochilganda (kutayotgan qator qolmaganda) "yuborildi"ga o'tadi va sanoqlar yoziladi; auditda `broadcast.create`, `broadcast.update`, `broadcast.send` (o'ziga test yuborish auditga yozilmaydi). "Yuborish" matn yoki auditoriya testdan keyin o'zgargan, takror yoki parallel bo'lsa 409.
+- Admin o'chirilganda `admin_users` qatori butunlay o'chadi (barcha token tekshiruvlari shu jadvaldan o'qiydi): uning `impersonation_sessions` qatorlari ham o'chadi (izi `audit_log`da qoladi), `broadcasts.created_by` NULL bo'ladi. Oxirgi owner'ni pasaytirish yoki o'chirish tekshiruvi barcha owner qatorlarini `FOR UPDATE` qilib sanaydi, shuning uchun ikki owner bir-birini bir vaqtda pasaytirib, panelni egasiz qoldira olmaydi.
+- Tokenni yangilash faqat `token_revoked` botni qayta `active` qiladi; `disabled` bot `disabled` qoladi.
+- Monitoring: Hangfire job'lari holati `JobStorage`dan o'qiladi; Hangfire shu jarayonda ishlamasa `available = false`. WebhookHealthCheck bir botning natijasini yoza olmasa, qolgan botlar tekshiruvi to'xtamaydi.
+- Panelning har yangi GET route'i `AdminPersonalAddressPrivacyTests`ga avtomatik tushadi; yozuvchi admin route'lari `Policies.Owner` bilan (yagona istisno — `POST /api/admin/cooks/{id}/impersonation`, support faqat ko'rish rejimida).
+- Bu qadamda qilinmaydi: support → owner tasdiq oqimi, oshpazga "admin panelingizga kirdi" xabari, bot xatosini "hal qilindi" belgilash. Admin taklifini bekor qilish va shablonni standartga qaytarish — 15-qadam backlog'i.
+
 **Oshpaz holatlari**
 
 | Holat | Qachon | Nima bo'ladi |
@@ -528,6 +562,22 @@ Hech qayerda parol yo'q: kirish Telegram orqali tasdiqlanadi, server esa rollar 
 - Standart rejim faqat ko'rish uchun. O'zgartirish uchun owner alohida tasdiqlaydi.
 - Kirish va har bir o'zgarish `audit_log`ga yoziladi.
 
+**Mexanizm (14-qadam)**
+
+1. Admin panel `POST /api/admin/cooks/{id}/impersonation` ni chaqiradi (sabab 3–500 belgi; rejim: faqat ko'rish yoki o'zgartirish; o'zgartirish faqat owner uchun, support uchun 403). Server `impersonation_sessions` qatori va bir martalik kod yaratadi: 32 tasodifiy bayt, bazada faqat SHA-256 xeshi, 60 soniya amal qiladi. Kod va token logga yozilmaydi.
+2. Panel yangi tabda `<MiniAppUrl>#imp=<kod>` ni ochadi (kod URL fragmentida, serverga ketmaydi; Mini App uni o'qishi bilan manzildan olib tashlaydi).
+3. Mini App kodni `POST /api/auth/impersonation/exchange` ga almashtiradi (anonim; bitta compare-and-set: ikkinchi marta ishlatilgan yoki muddati o'tgan kod — 400 `invalid_code`).
+4. Javobda `miniapp` JWT: `role = cook`, `cook_id`, `sub` = adminning `users.id`, `imp` (sessiya id), `imp_write`, `imp_role` (kirishdagi admin roli); muddati `min(30 daqiqa, sessiya)`.
+5. Token har so'rovda qayta tekshiriladi (`AdminTokenRevalidation`): sessiya almashilgan va tugamagan, muddati o'tmagan, admin qatori bor, roli `imp_role` bilan bir xil, o'zgartirish sessiyasida admin owner. Aks holda 401 `impersonation_ended`; Mini App "Sessiya tugadi"ni ko'rsatadi (har qanday 401 sessiyani tugatadi).
+6. `/api/cook*` hamma guruhlari `RequireCookTenant()` darvozasidan o'tadi. Impersonation tokenida tartib: (1) taqiqlangan ro'yxat (qaror 3; noma'lum route ham) → 403 `impersonation_not_allowed`; (2) faqat-ko'rish sessiyasida GET/HEAD'dan boshqasi → 403 `impersonation_read_only`; (3) `SetCook`; (4) muvaffaqiyatli yozuvdan keyin `audit_log`ga `impersonation.write` (sabab va `session_id` bilan); (5) `last_active_at` yangilanmaydi. Yangi `/api/cook` yozuvchi route o'zi shu darvozaga tushadi; meta test har yozuvchi route faqat-ko'rish sessiyasida 403 olishini va ma'lumot o'zgarmasligini tekshiradi.
+7. Sessiya `POST /api/auth/impersonation/end` ("Chiqish") yoki 30 daqiqa o'tishi bilan tugaydi; kirish (`impersonation.start`) va chiqish (`impersonation.end`) ham auditda. "Mijoz ko'rinishi" tokeni impersonation tokeni bilan olinmaydi (403 `impersonation_not_allowed`).
+
+**Xato kodlari**: `impersonation_read_only`, `impersonation_not_allowed`, `impersonation_ended`, `invalid_code` (uz va ru Mini App matnlari bilan).
+
+**Maxfiylik (`CookViewer`)**: so'rov doirasidagi servis; impersonation tokenida shaxsiy manzillarni yashiradi (id va faollik qoladi; nom, yorliq, matn, kirish, qavat, xonadon, mo'ljal, izoh, nuqta — hammasi `null`, `hidden = true`) va support uchun telefonlarni `PhoneMask` bilan niqoblaydi; boshqa rolda va so'rovdan tashqarida (bot, job) hech narsa yashirmaydi. Oshpaz DTO'lari faqat `AddressView.ForCook(address, viewer)` va `CookAddressView.Of(...)` (buyurtma manzili, xulosa) orqali quriladi. Meta test hamma GET `/api/cook*` route'ni impersonation tokeni bilan chaqiradi: javobda sentinel manzil va koordinata yo'q, support uchun to'liq telefon yo'q.
+
+**Mini App**: oshpaz ekranlari o'sha `CookApp`, ustida sariq banner ("Siz {oshpaz} nomidan ko'ryapsiz", rejim, qolgan daqiqa, "Chiqish"); faqat-ko'rishda yozuvlar so'rovsiz rad etiladi; taqiqlangan amallar (guruh havolasi, joylashuv so'rovi, hisob-kitob yuborish, "Mijoz ko'rinishi", mijoz uchun shaxsiy manzil qo'shish) yashiriladi; Telegram'ning "Orqaga" tugmasi bo'lmasa, ekranda "Orqaga". Oshpazning o'z sessiyasi o'zgarmaydi.
+
 **Boshqa qoidalar**
 
 - `audit_log`ga admin harakatlari va pulga oid har bir o'zgarish (to'lov, balans tuzatish, bonusni qo'lda o'zgartirish) oldingi va keyingi qiymati bilan yoziladi. Har yozuvda kim qilgani turadi: `actor_type` (owner, support, cook, courier, system); owner, support va oshpaz uchun `actor_user_id`, kuryer uchun `courier_link_id`. Oshpaz ma'lumotiga oid yozuvda `cook_id` bor va `audit_log` shu `cook_id` bo'yicha filtrlanadi. Oshpaz uchun audit endpoint yo'q.
@@ -538,7 +588,7 @@ Hech qayerda parol yo'q: kirish Telegram orqali tasdiqlanadi, server esa rollar 
 
 ## Ma'lumotlar modeli
 
-Model 38 ta jadvaldan iborat (10-qadamdan keyin; `debt_notices` 10-qadamda qo'shildi; `offices` → `addresses` va unga bog'liq ustunlar 9-qadamda qayta nomlanadi). Pul `bigint`da butun so'm bilan saqlanadi, vaqt `timestamptz`da (UTC), ekranda esa Asia/Tashkent vaqtida ko'rsatiladi.
+Model 40 ta jadvaldan iborat (14-qadamdan keyin: `impersonation_sessions` va `webhook_checks` qo'shildi; `debt_notices` 10-qadamda qo'shilgan; `offices` → `addresses` va unga bog'liq ustunlar 9-qadamda qayta nomlangan). 13-qadam jadvallari (kuryer) merge'dan keyin shu songa qo'shiladi. Pul `bigint`da butun so'm bilan saqlanadi, vaqt `timestamptz`da (UTC), ekranda esa Asia/Tashkent vaqtida ko'rsatiladi.
 
 | Jadval | Asosiy maydonlar | Izoh |
 | --- | --- | --- |
@@ -568,7 +618,7 @@ Model 38 ta jadvaldan iborat (10-qadamdan keyin; `debt_notices` 10-qadamda qo'sh
 | events | cook\_id, user\_id, type, payload (jsonb) | Analitika hodisalari |
 | bot\_errors | cook\_id, bot\_id, chat\_id, method, error\_code, description, resolved\_at | Telegram xatolari |
 | audit\_log | actor\_type (owner, support, cook, courier, system), actor\_user\_id, courier\_link\_id, cook\_id, impersonating\_cook\_id, action, entity, entity\_id, before, after, reason | Admin harakatlari va pulga oid o'zgarishlar |
-| broadcasts | text, audience (jsonb), sent\_count, failed\_count, created\_by | Oshpazlarga xabarnoma |
+| broadcasts | text, audience (jsonb: hamma, faol, sinovdagi, qarzdor), status (draft, sending, sent; standart draft), tested\_at, tested\_text\_hash (SHA-256: test aynan shu matn uchun), started\_at, recipient\_count (yuborishda qotiriladi), sent\_count, failed\_count, created\_by (NULL bo'lishi mumkin: admin o'chirilsa NULL, `ON DELETE SET NULL`) | Oshpazlarga xabarnoma (14-qadam) |
 | message\_templates | key, lang, text, cook\_id (null = umumiy) | Bot matnlari |
 | settings | key, value (jsonb) | Platforma sozlamalari |
 | phone\_verification\_requests | user\_id, bot\_id, expires\_at, verified\_at; unique (user\_id, bot\_id) | Telefon tasdig'ini kutish holati (10 daqiqa); tasdiq bot webhook'idagi contact xabaridan |
@@ -579,9 +629,13 @@ Model 38 ta jadvaldan iborat (10-qadamdan keyin; `debt_notices` 10-qadamda qo'sh
 | group\_link\_tokens | cook\_id, token (unique), revoked\_at | `startgroup=g_<token>` havolasi tokeni |
 | outbox\_messages | bot\_id, chat\_id, method, payload (jsonb), attempts, next\_attempt\_at, sent\_at, failed\_at, last\_error | Telegram'ga yuboriladigan chaqiruvlar (transactional outbox) |
 | telegram\_updates | bot\_id, update\_id (birgalikda PK), kind, created\_at | Qabul qilingan update'lar: har biri bir marta ishlanadi; tanasi saqlanmaydi, 7 kun turadi |
+| impersonation\_sessions | admin\_user\_id (`admin_users`; `ON DELETE CASCADE`), cook\_id, reason (3–500 belgi), can\_write, code\_hash (SHA-256, unique), code\_expires\_at (60 soniya), code\_used\_at, expires\_at (30 daqiqa), ended\_at, created\_at | Oshpaz nomidan kirish sessiyasi; platforma jadvali (tenant filtrsiz); kodning o'zi saqlanmaydi (14-qadam) |
+| webhook\_checks | bot\_id (PK), cook\_id (platforma boti uchun NULL), checked\_at, pending\_update\_count, last\_error\_at, last\_error\_message, url\_matches, check\_error | WebhookHealthCheck'ning har bot bo'yicha oxirgi natijasi; karta va monitoring shundan o'qiydi; platforma jadvali (14-qadam) |
 | alert\_throttles | key (PK, masalan `webhook:<botId>`), sent\_at | Ma'lum oraliqda bir martadan ko'p yuborilmaydigan owner ogohlantirishlari (8-qadam) |
 
-`orders`da (menu\_id, cook\_customer\_id) juftligi bekor qilinmagan buyurtmalar orasida unique bo'ladi. `events.type` qiymatlari: menu\_published, order\_created, order\_cancelled, menu\_closed, summary\_sent, payment\_marked, cook\_registered, group\_linked, group\_unlinked.
+`orders`da (menu\_id, cook\_customer\_id) juftligi bekor qilinmagan buyurtmalar orasida unique bo'ladi. 14-qadamda `audit_log (created_at)` va `bot_errors (created_at)` indekslari qo'shildi. Yangi tashqi kalitlarning o'chirish qoidasi: `impersonation_sessions.admin_user_id` — CASCADE, `broadcasts.created_by` — SET NULL (modeldagi qolgan hamma tashqi kalit `Restrict`; `ModelConventionTests` shu ikki istisnoni sanaydi). `settings` kalitlari (14-qadam, "Sozlamalar" sahifasida): `trial_days` (1–90, standart 14), `default_work_days` (standart dushanba–juma), `nightly_report_time` (`"HH:mm"`, standart 21:00) va `invoice_due_days` (1–60, standart 7; 11-qadamda "Billing"da edi).
+
+`events.type` qiymatlari: menu\_published, order\_created, order\_cancelled, menu\_closed, summary\_sent, payment\_marked, cook\_registered, group\_linked, group\_unlinked.
 
 ## Metrikalar ta'riflari
 
@@ -628,7 +682,7 @@ Platformaning yuragi — deadline'ni yopadigan job. U har daqiqada ishlaydi va h
 | NightlyOwnerReport | Har kuni 21:00 (`settings.nightly_report_time`; Hangfire har daqiqa tekshiradi) | Owner-botga hisobot | Sana bo'yicha bir marta (`alert_key`) |
 | GenerateInvoices (11-qadam) | Har kuni 03:00 (o'tgan oy uchun; amalda 1-sanada yaratadi, tushib qolsa keyingi kuni) | Oshpazlarga hisob-faktura | unique (cook\_id, period\_start) |
 | TrialAndDueChecks (11-qadam) | Har kuni 09:00 | Sinov va to'lov muddatlari, holat o'tishlari | Har bir o'tish bir marta |
-| WebhookHealthCheck | Har 5 daqiqa | `getWebhookInfo`, platforma boti va har bir faol oshpaz boti bo'yicha, muammo bo'lsa ogohlantirish | Bot bo'yicha 30 daqiqada bir marta (`alert_throttles`) |
+| WebhookHealthCheck | Har 5 daqiqa | `getWebhookInfo`, platforma boti va har bir faol oshpaz boti bo'yicha, natijani `webhook_checks`ga yozadi (14-qadam), muammo bo'lsa ogohlantirish | Bot bo'yicha 30 daqiqada bir marta (`alert_throttles`) |
 | RefreshStatsView | Har 5 daqiqa | `REFRESH MATERIALIZED VIEW CONCURRENTLY` | — |
 | CleanupExpiredLinks | Har kuni 04:00 | Eskirgan taklif havolalarini o'chiradi; eskirgan kuryer havolasini o'chirmaydi, tokenini bekor qiladi (`token` = NULL, `revoked_at`) | — |
 | DeadlineReminders | Har daqiqa (Hangfire) | 30 daqiqa qolganda oshpazga joriy holat (platforma boti), 15 daqiqa qolganda eslatmani yoqqan, `can_message` va shu menyuda buyurtmasi yo'q mijozlarga oshpaz botidan xabar | Menyu va xabar turi bo'yicha bir marta (`daily_menus.cook_reminder_sent_at`, `customer_reminder_sent_at`) |
@@ -708,12 +762,28 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Mijoz onboarding'da va profilda faqat Mini App ochilgan guruhga bog'langan umumiy manzillarni ko'radi; boshqa guruhning manzili, mas'ul shaxs va telefon ko'rinmaydi; imzosi soxta guruh havolasi ro'yxat bermaydi. (6-qadam)
 - [ ] Soxta `initData` bilan kelgan so'rov 401 qaytaradi.
 - [ ] Support roli hisob-fakturani o'zgartira olmaydi (403).
-- [ ] Oshpaz nomidan kirish 30 daqiqadan keyin tugaydi, `audit_log`da sababi bilan yozuv qoladi. (14-qadam)
+- [ ] Oshpaz nomidan kirish 30 daqiqadan keyin tugaydi (keyingi so'rov 401 `impersonation_ended`), `audit_log`da sababi bilan yozuv qoladi; admin o'chirilsa, roli o'zgarsa yoki "Chiqish" bosilsa ham sessiya darhol tugaydi. (14-qadam)
+- [ ] Bir martalik kod ikkinchi marta yoki 60 soniyadan keyin ishlatilsa 400 `invalid_code`, token berilmaydi; ikki parallel almashtirishdan bittasi token oladi. (14-qadam)
+- [ ] Faqat-ko'rish sessiyasi har yozuvchi `/api/cook` route'da 403 `impersonation_read_only` oladi va ma'lumot o'zgarmaydi; yangi route ham testga avtomatik tushadi. Taqiqlangan amallar o'zgartirish rejimida ham 403 `impersonation_not_allowed`. (14-qadam)
+- [ ] O'zgartirish rejimidagi har muvaffaqiyatli yozuv `audit_log`da `impersonation.write` (sabab va sessiya id bilan) bo'lib qoladi; `last_active_at` o'zgarmaydi. (14-qadam)
+- [ ] Oshpaz nomidan kirishda hech bir `/api/cook` javobida shaxsiy manzil matni, nomi va nuqtasi yo'q; support sessiyasida mijoz va mas'ul shaxs telefoni qisman, telefon bo'yicha qidiruv ishlamaydi. Oshpazning o'z sessiyasi o'zgarmaydi. (14-qadam)
 - [ ] Bot guruhdan chiqarilsa, 1 daqiqa ichida owner va oshpaz xabar oladi, xabar yuborilmasa qayta uriniladi (4-qadam); dashboard'da ko'rinadi (8-qadam).
 - [ ] Kechki hisobot 21:00 da keladi, 0 buyurtmali oshpazlar alohida belgilangan. (8-qadam)
 - [ ] GenerateInvoices ikki marta ishga tushsa, dublikat hisob-faktura yaratilmaydi. (11-qadam)
 - [ ] Bitta buzilgan menyu boshqa menyularni yopishga xalaqit bermaydi; 3 marta ketma-ket yopilmagan menyu haqida owner ogohlantiriladi. (7-qadam)
 - [ ] Buyurtma o'z menyusining sanasi hisobiga tushadi; `created_at`ga asoslangan hisoblar (masalan, to'lovlar) Toshkent kuni bo'yicha.
+
+**Super-admin panel** (14-qadam)
+
+- [ ] Support o'zgartirish rejimini ocha olmaydi, bloklay olmaydi, xabarnoma yubora olmaydi, sozlamalarni ko'rmaydi (403); buyurtmalar, monitoring va audit sahifalarini ko'radi. (14-qadam)
+- [ ] Bloklash sabab bilan `suspended` qiladi, blokdan chiqarish oldingi holatni qaytaradi; ikkalasi `audit_log`da. (14-qadam)
+- [ ] Support auditda `invoice.`, `plan.`, `billing.` yozuvlarini va `cook.status_auto` sababini ko'rmaydi; telefonga o'xshash qiymatlar niqoblangan. (14-qadam)
+- [ ] Oshpaz kartasining "Bot", "Manzillar", "Xatolar" va "Audit" tablari ishlaydi; shaxsiy manzil faqat soni; admin hech bir javobida shaxsiy manzil matni va nuqtasi yo'q (`AdminPersonalAddressPrivacyTests` yangi GET'larni avtomatik chaqiradi). (14-qadam)
+- [ ] Buyurtmalar sahifasi: davr ≤ 92 kun, summa bekor qilinmaganlardan, telefon va shaxsiy manzil yo'q. (14-qadam)
+- [ ] Xabarnoma test yuborilmaguncha (yoki matn o'zgargandan keyin) jo'natilmaydi; ikki marta yoki parallel "Yuborish" bosilsa ham har oshpaz bitta xabar oladi, ikkinchi javob 409. (14-qadam)
+- [ ] Placeholder'lari o'zgargan, taqiqlangan so'z (9-qadam qoidasi) bor yoki chegaradan uzun shablon saqlanmaydi; oxirgi owner o'chirilmaydi va support qilinmaydi. (14-qadam)
+- [ ] Sozlamalardagi sinov muddati, ish kunlari, to'lov muddati va kechki hisobot vaqti ishlaydi (yangi oshpaz, hisob-faktura, hisobot). (14-qadam)
+- [ ] Admin panel 390 va 360 px da sahifa bo'yicha gorizontal aylanmaydi. (14-qadam)
 
 **Botlar**
 
@@ -781,6 +851,7 @@ AI'ga hujjatni bir yo'la bermang: bo'limma-bo'lim qurdiring va har qadamdan keyi
    - `GET /api/cook/menus` har menyu uchun alohida so'rov qilmasin (N+1): ro'yxatga faqat sana, holat va deadline kerak.
    - "Bugun" ekrani o'zi yangilansin (buyurtmalar soni va summasi), "Buyurtmalar" kabi.
    - Postlarni yangilash oralig'i aylanish boshidan hisoblansin (hozir 30 s + aylanish vaqti); postlar ko'p bo'lsa botlar parallel ishlansin.
+   Backlog (14-qadamdan): admin taklifini bekor qilish (hozir 7 kunda eskiradi); matn shablonini standartga qaytarish (hozir oldingi matn faqat auditda).
    Backlog (manzillar qaroridan):
    - Xarita tile'lari o'z serverimiz orqali (Caddy proxy yoki kesh) yoki OpenFreeMap self-host qilinsin: tashqi xizmat mijozning IP manzilini va qaysi hududni ko'rganini bilmasin. Style URL sozlamada bo'lgani uchun Mini App kodi o'zgarmaydi.
    - Sodiqlik bonusi: har 10-tushlik tekin (mijoz va oshpaz juftligi bo'yicha hisoblagich; "Bonuslar, to'lov va qarz hisobi").
