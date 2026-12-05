@@ -23,6 +23,7 @@ namespace Oshpazim.Api.Telegram.CookBots;
 public sealed class CookBotUpdateHandler(
     OshpazimDbContext db,
     PhoneContactHandler contacts,
+    LocationMessageHandler locations,
     GroupMembershipHandler groups,
     BotTexts texts,
     BotOutbox outbox,
@@ -37,6 +38,10 @@ public sealed class CookBotUpdateHandler(
         {
             case { Message: { Contact: not null } message }:
                 await contacts.HandleAsync(bot, message, cancellationToken);
+                break;
+
+            case { Message: { Location: not null } message }:
+                await locations.HandleAsync(bot, message, cancellationToken);
                 break;
 
             case { Message: { MigrateToChatId: long newChatId } message }:

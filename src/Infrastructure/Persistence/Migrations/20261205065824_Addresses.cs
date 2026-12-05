@@ -42,10 +42,11 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                 "Manzil uchun joylashuvingizni yuboring: pastdagi tugmani bosing.",
                 "Отправьте своё местоположение для адреса: нажмите кнопку ниже."],
             ["bot.location_request.button", "Joylashuvni yuborish", "Отправить местоположение"],
-            ["bot.location_received",
-                "Joylashuv olindi. Mini App'ga qayting va manzilni saqlang.",
-                "Местоположение получено. Вернитесь в Mini App и сохраните адрес."],
-            ["bot.location_received.button", "Mini App'ga qaytish", "Вернуться в Mini App"],
+            ["bot.location_received", "Joylashuv olindi.", "Местоположение получено."],
+            ["bot.location_return",
+                "Mini App'ga qayting va manzilni saqlang.",
+                "Вернитесь в Mini App и сохраните адрес."],
+            ["bot.location_return.button", "Mini App'ga qaytish", "Вернуться в Mini App"],
         ];
 
         /// <inheritdoc />

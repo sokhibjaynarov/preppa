@@ -35,6 +35,8 @@ public sealed class MessageTemplateWordingTests(PostgresFixture fixture)
             .Select(template => template.Key)
             .ToListAsync(Ct);
 
-        Assert.Equal(8, keys.Count);
+        // received goes with the keyboard removal; return carries the Mini App button (one markup per message).
+        string[] expected = ["bot.location_received", "bot.location_request", "bot.location_request.button", "bot.location_return", "bot.location_return.button"];
+        Assert.Equal(expected.SelectMany(key => new[] { key, key }), keys.Order(StringComparer.Ordinal));
     }
 }

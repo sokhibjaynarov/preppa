@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
+using Oshpazim.Api.Addresses;
 using Oshpazim.Api.Admin;
 using Oshpazim.Api.Auth;
 using Oshpazim.Api.Cooks;
@@ -88,6 +89,7 @@ app.MapCookCustomerEndpoints();
 app.MapCookSettingsEndpoints();
 app.MapCookTodayEndpoints();
 app.MapPhoneEndpoints();
+app.MapLocationRequestEndpoints();
 app.MapMapsEndpoints();
 app.MapCustomerProfileEndpoints();
 app.MapCustomerAddressEndpoints();

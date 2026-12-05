@@ -255,6 +255,7 @@ export const uz = {
   code_phone_not_verified: 'Avval telefon raqamingizni tasdiqlang',
   code_cook_preview: "Bu mijoz ko'rinishi: bu yerda buyurtma berilmaydi",
   code_profile_required: "Avval ro'yxatdan o'ting",
+  code_write_access_required: "Avval botga xabar yuborishga ruxsat bering",
   code_address_required: 'Manzilingizni tanlang',
   code_address_not_in_group: "Bu manzil shu guruh ro'yxatida yo'q",
   code_address_not_found: 'Bu manzil topilmadi. Manzilni qaytadan tanlang',

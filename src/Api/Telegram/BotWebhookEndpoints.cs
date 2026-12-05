@@ -39,6 +39,7 @@ public static class BotWebhookEndpoints
         services.AddSingleton<GroupRefs>();
 
         services.AddScoped<PhoneContactHandler>();
+        services.AddScoped<LocationMessageHandler>();
         services.AddScoped<CookBotUpdateHandler>();
         services.AddScoped<GroupMembershipHandler>();
         services.AddScoped<PlatformUpdateHandler>();

@@ -257,6 +257,7 @@ export const ru: Record<MessageKey, string> = {
   code_phone_not_verified: 'Сначала подтвердите номер телефона',
   code_cook_preview: 'Это вид клиента: здесь нельзя заказать',
   code_profile_required: 'Сначала зарегистрируйтесь',
+  code_write_access_required: 'Сначала разрешите боту писать вам',
   code_address_required: 'Выберите свой адрес',
   code_address_not_in_group: 'Этого адреса нет в списке группы',
   code_address_not_found: 'Адрес не найден. Выберите адрес заново',

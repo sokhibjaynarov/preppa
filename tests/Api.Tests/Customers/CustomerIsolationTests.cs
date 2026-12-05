@@ -8,6 +8,7 @@ using Oshpazim.Api.Customers;
 using Oshpazim.Api.Tests.Seed;
 using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Orders;
+using Oshpazim.Domain.Users;
 using Oshpazim.Infrastructure.Persistence;
 
 namespace Oshpazim.Api.Tests.Customers;
@@ -25,6 +26,7 @@ public sealed partial class CustomerIsolationTests(ApiPostgresFixture fixture)
     private const string VictimComment = "sentinel-victim-comment";
     private const long VictimLedger = -7_777_777;
     private const string VictimAddress = "sentinel-victim-address";
+    private const double VictimLat = 37.777777;
 
     private static CancellationToken Ct => CustomerApi.Ct;
 
@@ -59,6 +61,9 @@ public sealed partial class CustomerIsolationTests(ApiPostgresFixture fixture)
             $"/api/customer/addresses/{victim.AddressId}", CustomerApi.AddressBody("Hijacked"), Ct)),
         ["POST /api/customer/addresses/{id:long}/deactivate"] = new(Expect.NotFound, (client, victim, _) => client.PostAsJsonAsync(
             $"/api/customer/addresses/{victim.AddressId}/deactivate", new { }, Ct)),
+        // The victim's received bot location (the map fallback) is theirs alone.
+        ["POST /api/customer/location-request"] = new(Expect.NoVictimData, (client, _, _) => client.PostAsJsonAsync("/api/customer/location-request", new { }, Ct)),
+        ["GET /api/customer/location-request"] = new(Expect.NoVictimData, (client, _, _) => client.GetAsync("/api/customer/location-request", Ct)),
         ["POST /api/customer/write-access"] = new(Expect.NoVictimData, (client, _, _) => client.PostAsJsonAsync("/api/customer/write-access", new { }, Ct)),
         ["GET /api/customer/menus/today"] = new(Expect.NoVictimData, (client, _, _) => client.GetAsync("/api/customer/menus/today", Ct)),
         ["GET /api/customer/menus/{id:long}"] = new(Expect.NoVictimData, (client, victim, _) => client.GetAsync($"/api/customer/menus/{victim.MenuId}", Ct)),
@@ -134,6 +139,7 @@ public sealed partial class CustomerIsolationTests(ApiPostgresFixture fixture)
             Assert.False(body.Contains(VictimComment, StringComparison.Ordinal), $"{route} leaked the victim's order comment: {body}");
             Assert.False(body.Contains("7777777", StringComparison.Ordinal), $"{route} leaked the victim's balance: {body}");
             Assert.False(body.Contains(VictimAddress, StringComparison.Ordinal), $"{route} leaked the victim's address: {body}");
+            Assert.False(body.Contains("37.77", StringComparison.Ordinal), $"{route} leaked the victim's bot location: {body}");
             Assert.False(
                 OrderIdField().Matches(body).Any(match => match.Groups["id"].Value == victim.OrderId.ToString(System.Globalization.CultureInfo.InvariantCulture)),
                 $"{route} named the victim's order: {body}");
@@ -162,6 +168,11 @@ public sealed partial class CustomerIsolationTests(ApiPostgresFixture fixture)
         {
             CookId = victimWorld.Cook.CookId, CookCustomerId = customer.ProfileId!.Value, Type = LedgerEntryType.Adjustment, Amount = VictimLedger,
         });
+        db.LocationRequests.Add(new LocationRequest
+        {
+            UserId = customer.UserId, BotId = victimWorld.Cook.BotId, ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(5),
+            Lat = VictimLat, Lng = 69.2, ReceivedAt = DateTimeOffset.UtcNow,
+        });
         await db.SaveChangesAsync(Ct);
         return new Victim(customer, orderId, requestId, victimWorld.MenuId, addressId, addressRequestId);
     }
@@ -175,7 +186,8 @@ public sealed partial class CustomerIsolationTests(ApiPostgresFixture fixture)
             .Select(item => $"{item.MenuItemId}x{item.Qty}").ToListAsync(Ct);
         var profile = await db.CookCustomers.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.Id == victim.Customer.ProfileId, Ct);
         var address = await db.Addresses.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.Id == victim.AddressId, Ct);
-        return $"{order.Status}|{order.Total}|{order.Comment}|{order.PaymentMethod}|{string.Join(',', items)}|{profile.DefaultAddressId}|{profile.RemindersEnabled}|{profile.CanMessage}"
+        var location = await db.LocationRequests.AsNoTracking().SingleAsync(row => row.UserId == victim.Customer.UserId, Ct);
+        return $"{location.Lat}|{location.ReceivedAt}|{order.Status}|{order.Total}|{order.Comment}|{order.PaymentMethod}|{string.Join(',', items)}|{profile.DefaultAddressId}|{profile.RemindersEnabled}|{profile.CanMessage}"
             + $"|{address.Name}|{address.AddressText}|{address.Active}";
     }
 
