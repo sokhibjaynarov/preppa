@@ -39,7 +39,7 @@ public sealed class OwnerBotTests(ApiPostgresFixture fixture)
     [Fact]
     public async Task NightlyReport_At21_ZeroOrderCooksMarked_AddressesTrialsErrors()
     {
-        var tag = Guid.NewGuid().ToString("N")[..6];
+        var tag = "n" + Guid.NewGuid().ToString("N")[..6];
         var malika = await CookAsync(Services, $"Malika {tag}", CookStatus.Active);
         var shoira = await CookAsync(Services, $"Shoira {tag}", CookStatus.Active);
         var dilnoza = await CookAsync(Services, $"Dilnoza {tag}", CookStatus.Active);
@@ -121,7 +121,7 @@ public sealed class OwnerBotTests(ApiPostgresFixture fixture)
     {
         await using var owner = await TemporaryAdminAsync(AdminRole.Owner);
         await using var support = await TemporaryAdminAsync(AdminRole.Support);
-        var tag = Guid.NewGuid().ToString("N")[..6];
+        var tag = "n" + Guid.NewGuid().ToString("N")[..6];
         var cook = await CookAsync(Services, $"Malika {tag}", CookStatus.Active, phone: "+998901234567", district: "Chilonzor");
 
         var ownerReply = await ReplyAsync(owner.TelegramId, $"/cook malika {tag}", $"Malika {tag} — ");
@@ -139,7 +139,7 @@ public sealed class OwnerBotTests(ApiPostgresFixture fixture)
     public async Task OwnerCommands_NeverShowPersonalAddresses()
     {
         await using var owner = await TemporaryAdminAsync(AdminRole.Owner);
-        var tag = Guid.NewGuid().ToString("N")[..6];
+        var tag = "n" + Guid.NewGuid().ToString("N")[..6];
         var cook = await CookAsync(Services, $"Malika {tag}", CookStatus.Active);
         await MenuAsync(Services, cook.CookId, Today, MenuStatus.Open, new SeedOrder("IT Park", 30_000), new SeedOrder(PersonalSentinel, 30_000, Personal: true));
 
@@ -161,7 +161,7 @@ public sealed class OwnerBotTests(ApiPostgresFixture fixture)
     public async Task CookCommand_SeveralMatches_ListedToChoose()
     {
         var owner = await ApiSeed.SeedAdminAsync(Services, AdminRole.Support);
-        var tag = Guid.NewGuid().ToString("N")[..6];
+        var tag = "n" + Guid.NewGuid().ToString("N")[..6];
         await CookAsync(Services, $"Malika {tag}");
         await CookAsync(Services, $"Malika opa {tag}");
 
@@ -174,7 +174,7 @@ public sealed class OwnerBotTests(ApiPostgresFixture fixture)
     public async Task StatsErrorsTrials_ForAdmins()
     {
         await using var support = await TemporaryAdminAsync(AdminRole.Support);
-        var tag = Guid.NewGuid().ToString("N")[..6];
+        var tag = "n" + Guid.NewGuid().ToString("N")[..6];
         await CookAsync(Services, $"Nodira {tag}", CookStatus.Trial, trialEndsAt: DateTimeOffset.UtcNow.AddDays(3));
 
         var stats = await ReplyAsync(support.TelegramId, "/stats", "Bugun, ");

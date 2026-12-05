@@ -23,7 +23,7 @@ namespace Oshpazim.Api.Admin;
 /// <summary>Query of <c>GET /api/admin/cooks</c> and its CSV.</summary>
 /// <param name="Status">A cook status (<c>trial</c>, <c>active</c>, <c>past_due</c>, <c>suspended</c>, <c>churned</c>).</param>
 /// <param name="Activity"><c>weekly_active</c>, <c>at_risk</c> (2+ work days without a menu) or <c>inactive</c>.</param>
-/// <param name="Q">Name or phone (digits) contains.</param>
+/// <param name="Q">Name contains, or a phone-shaped query (digits and separators) matches the phone digits.</param>
 /// <param name="Sort"><c>name</c>, <c>status</c>, <c>trial_ends_at</c>, <c>orders_7_days</c>, <c>last_activity</c>, <c>streak</c>, <c>debt</c>.</param>
 /// <param name="Dir"><c>asc</c> or <c>desc</c>.</param>
 public sealed record CookListQuery(string? Status, long? PlanId, string? Activity, string? Source, string? Q, string? Sort, string? Dir);
@@ -506,11 +506,8 @@ public static partial class AdminCookEndpoints
 
         if (query.Q?.Trim() is { Length: > 0 } q)
         {
-            var digits = new string(q.Where(char.IsAsciiDigit).ToArray());
-
             // Support never searches by the hidden digits: a phone match would reveal them one by one.
-            rows = rows.Where(cook => cook.Name.Contains(q, StringComparison.CurrentCultureIgnoreCase)
-                || (isOwner && digits.Length >= 3 && cook.Phone is { } phone && phone.Contains(digits, StringComparison.Ordinal)));
+            rows = rows.Where(cook => CookTextSearch.Matches(cook.Name, cook.Phone, q, isOwner));
         }
 
         var descending = query.Dir == "desc";
