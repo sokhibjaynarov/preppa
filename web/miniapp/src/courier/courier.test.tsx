@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, NetworkError } from '../api/client.ts'
 import type { ApiClient } from '../api/client.ts'
 import { setLanguage } from '../i18n/index.ts'
@@ -9,7 +9,13 @@ import { fakeApi } from '../test/fakeApi.ts'
 import { CourierPage } from './CourierPage.tsx'
 import type { CourierPageData } from './types.ts'
 
-afterEach(() => setLanguage(null))
+const languageKey = 'oshpazim.courier.language'
+
+beforeEach(() => localStorage.clear())
+afterEach(() => {
+  vi.restoreAllMocks()
+  setLanguage(null)
+})
 
 function page(overrides: Partial<CourierPageData> = {}): CourierPageData {
   return {
@@ -210,5 +216,81 @@ describe('courier page', () => {
     expect(sent[2]!.clientRequestId).toBe(sent[0]!.clientRequestId)
     expect(sent[3]!.clientRequestId).toBe(sent[1]!.clientRequestId)
     expect(sent[0]!.clientRequestId).not.toBe(sent[1]!.clientRequestId)
+  })
+
+  describe('language switcher', () => {
+    const load = (language: 'uz' | 'ru') => fakeApi({ 'GET /api/courier/page': page({ language }), 'GET /api/maps/config': { styleUrl: null } })
+
+    it('starts in the cook’s language, with the matching option checked', async () => {
+      renderPage(load('ru').api)
+
+      expect(await screen.findByRole('button', { name: 'Я выехал' })).toBeInTheDocument()
+      const group = screen.getByRole('radiogroup')
+      expect(within(group).getByRole('radio', { name: 'Рус' })).toBeChecked()
+      expect(within(group).getByRole('radio', { name: "O'z" })).not.toBeChecked()
+    })
+
+    it('switching changes the page texts and saves the choice', async () => {
+      renderPage(load('uz').api)
+      await userEvent.click(await screen.findByRole('radio', { name: 'Рус' }))
+
+      expect(await screen.findByRole('button', { name: 'Я выехал' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: "Yo'lga chiqdim" })).not.toBeInTheDocument()
+      expect(localStorage.getItem(languageKey)).toBe('ru')
+    })
+
+    it('a saved choice wins over the cook’s language on the next open', async () => {
+      localStorage.setItem(languageKey, 'uz')
+      renderPage(load('ru').api)
+
+      expect(await screen.findByRole('button', { name: "Yo'lga chiqdim" })).toBeInTheDocument()
+      expect(screen.getByRole('radio', { name: "O'z" })).toBeChecked()
+    })
+
+    it('ignores a saved value that is not a language', async () => {
+      localStorage.setItem(languageKey, 'de')
+      renderPage(load('ru').api)
+
+      expect(await screen.findByRole('button', { name: 'Я выехал' })).toBeInTheDocument()
+    })
+
+    it('a switch survives a page refresh from an action', async () => {
+      const { api } = fakeApi({
+        'GET /api/courier/page': page({ language: 'uz' }),
+        'GET /api/maps/config': { styleUrl: null },
+        'POST /api/courier/depart': page({ language: 'uz', started: true }),
+      })
+      renderPage(api)
+      await userEvent.click(await screen.findByRole('radio', { name: 'Рус' }))
+      await userEvent.click(await screen.findByRole('button', { name: 'Я выехал' }))
+
+      expect(await screen.findByText('Вы в пути')).toBeInTheDocument()
+    })
+
+    it('works when localStorage throws on read and on write', async () => {
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied') })
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('denied') })
+      renderPage(load('uz').api)
+      await userEvent.click(await screen.findByRole('radio', { name: 'Рус' }))
+
+      expect(await screen.findByRole('button', { name: 'Я выехал' })).toBeInTheDocument()
+    })
+
+    it('never keeps the courier token in the storage key or value', async () => {
+      renderPage(load('uz').api)
+      await userEvent.click(await screen.findByRole('radio', { name: 'Рус' }))
+
+      expect(Object.keys(localStorage)).toEqual([languageKey])
+      expect(localStorage.getItem(languageKey)).toBe('ru')
+    })
+
+    it('each option is a 44 px tap target', async () => {
+      renderPage(load('uz').api)
+      await screen.findByRole('radiogroup')
+
+      for (const radio of screen.getAllByRole('radio')) {
+        expect(radio.closest('label')?.className).toMatch(/min-h-11/)
+      }
+    })
   })
 })

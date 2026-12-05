@@ -515,6 +515,8 @@ export const uz = {
   reportsUnpaidRow: '{customers} ta mijoz · Mijozlar va qarzlar',
   reportsEmpty: "Bu davrda buyurtma yo'q",
   courierTitle: "Yetkazish",
+  languageNameUz: "O'z",
+  languageNameRu: 'Рус',
   courierName: "kuryer: {name}",
   courierDepart: "Yo'lga chiqdim",
   courierStarted: "Siz yo'ldasiz",

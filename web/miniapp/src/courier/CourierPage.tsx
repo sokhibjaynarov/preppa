@@ -5,17 +5,38 @@ import { ApiError } from '../api/client.ts'
 import type { ApiClient } from '../api/client.ts'
 import { date, money } from '../format.ts'
 import { setLanguage, t } from '../i18n/index.ts'
+import type { Language } from '../i18n/index.ts'
 import { MapView } from '../map/MapView.tsx'
 import type { MapMarker } from '../map/MapView.tsx'
 import { addressDetails } from '../ui/address.ts'
 import { StatusPill } from '../ui/display.tsx'
 import { buttonClass, errorText, toNumber } from '../ui/helpers.ts'
-import { Alert, Button, Confirm, Field, InlineRow, Loading, Section } from '../ui/ui.tsx'
+import { Alert, Button, Confirm, Field, InlineRow, Loading, Section, Segmented } from '../ui/ui.tsx'
 import { rowGap } from '../ui/tokens.ts'
 import { googleDirectionsUrl, googleSearchUrl, yandexNaviUrl, yandexSearchUrl } from './mapLinks.ts'
 import type { CourierOrder, CourierPageData, CourierStop } from './types.ts'
 
 const pageKey = ['courier', 'page']
+
+/** The courier's own language choice stays on this device only: nothing goes to the server, and the key holds no token. */
+const languageKey = 'oshpazim.courier.language'
+
+function savedLanguage(): Language | null {
+  try {
+    const value = localStorage.getItem(languageKey)
+    return value === 'uz' || value === 'ru' ? value : null
+  } catch {
+    return null
+  }
+}
+
+function saveLanguage(language: Language): void {
+  try {
+    localStorage.setItem(languageKey, language)
+  } catch {
+    // Storage may be blocked: the choice then holds until the page closes.
+  }
+}
 
 /**
  * One courier action; `addressId` places its error under that stop (null: at the top). `then`: more requests sent one
@@ -40,12 +61,12 @@ function unavailable(error: unknown): boolean {
  */
 export function CourierPage({ api }: { api: ApiClient }) {
   const queryClient = useQueryClient()
+  // The courier's pick wins over the cook's language (`data.language`); null: use the cook's.
+  const [choice, setChoice] = useState<Language | null>(savedLanguage)
   const page = useQuery({
     queryKey: pageKey,
     queryFn: async ({ signal }) => {
-      const data = await api.get<CourierPageData>('/api/courier/page', signal)
-      setLanguage(data.language)
-      return data
+      return await api.get<CourierPageData>('/api/courier/page', signal)
     },
     retry: (count, error) => !unavailable(error) && count < 2,
   })
@@ -56,13 +77,15 @@ export function CourierPage({ api }: { api: ApiClient }) {
       return data
     },
     onSuccess: (data) => {
-      setLanguage(data.language)
       queryClient.setQueryData(pageKey, data)
     },
     onError: (error) => {
       if (unavailable(error)) void queryClient.invalidateQueries({ queryKey: pageKey })
     },
   })
+
+  // t() reads the language at render time: set it before anything below renders a text.
+  setLanguage(choice ?? page.data?.language ?? null)
 
   if (page.error && unavailable(page.error)) {
     return (
@@ -95,13 +118,25 @@ export function CourierPage({ api }: { api: ApiClient }) {
   )
 
   return (
-    <main className="mx-auto max-w-160 p-4">
+    <main lang={choice ?? data.language} className="mx-auto max-w-160 p-4">
       <header className="mb-3">
         <h1 className="text-[26px] leading-tight font-extrabold">{t('courierTitle')}</h1>
         <p className="text-tg-hint">
           {data.cookName} · {date(data.menuDate)}
           {data.courierName && ` · ${t('courierName', { name: data.courierName })}`}
         </p>
+        <Segmented
+          label={t('language')}
+          value={choice ?? data.language}
+          options={[
+            { value: 'uz', label: t('languageNameUz') },
+            { value: 'ru', label: t('languageNameRu') },
+          ]}
+          onChange={(next) => {
+            saveLanguage(next)
+            setChoice(next)
+          }}
+        />
       </header>
       {data.started ? (
         <p role="status" className="mb-3 rounded-control bg-tg-button/10 px-4 py-3 font-semibold">{t('courierStarted')}</p>
