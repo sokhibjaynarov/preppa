@@ -8,7 +8,7 @@ import { renderCook } from '../test/renderCook.tsx'
 
 const card: CustomerDebtDetail = {
   id: 1, firstName: 'Dilnoza', phone: '+998901112233', managedByCook: false, canMessage: true, creditLimit: null,
-  debt: 85_000, ledgerBalance: -50_000, openCreditOrders: 35_000, credit: 0,
+  debt: 85_000, ledgerBalance: -50_000, openCreditOrders: 35_000,
   unpaidOrders: [
     { orderId: 11, menuId: 3, menuDate: '2026-12-01', total: 35_000, paid: 0, remaining: 35_000 },
     { orderId: 12, menuId: 4, menuDate: '2026-12-02', total: 30_000, paid: 15_000, remaining: 15_000 },

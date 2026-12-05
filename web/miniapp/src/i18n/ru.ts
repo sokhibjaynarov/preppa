@@ -434,7 +434,6 @@ export const ru: Record<MessageKey, string> = {
   customerDebtTotal: 'Общий долг',
   customerDebtClosed: 'Закрытые заказы',
   customerDebtOpen: 'Открытые в долг (приём идёт)',
-  customerPrepaid: 'Переплата',
   customerUnpaidTitle: 'Неоплаченные заказы',
   customerUnpaidPart: 'Всего {total}, оплачено {paid}',
   customerOpenOrder: 'Приём идёт',
@@ -468,4 +467,6 @@ export const ru: Record<MessageKey, string> = {
   debtRemindersHint: 'В пятницу в 16:00 бот напомнит клиентам с долгом.',
   orderClosedEditHint: 'Приём закрыт: адрес не меняется, разница в сумме идёт в долг клиента.',
   orderDebtDelta: 'Разница в долг: {amount} сум',
+  refundNotice: '{amount} сум вернётся клиенту.',
+  saveRefundConfirm: 'Да, сохранить',
 }

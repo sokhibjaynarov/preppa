@@ -433,7 +433,6 @@ export const uz = {
   customerDebtTotal: 'Jami qarz',
   customerDebtClosed: 'Yopilgan buyurtmalar',
   customerDebtOpen: 'Ochiq nasiya (qabul davom etmoqda)',
-  customerPrepaid: "Ortiqcha to'langan",
   customerUnpaidTitle: "To'lanmagan buyurtmalar",
   customerUnpaidPart: "Jami {total}, to'langan {paid}",
   customerOpenOrder: 'Qabul davom etmoqda',
@@ -467,6 +466,8 @@ export const uz = {
   debtRemindersHint: 'Juma 16:00 da qarzi bor mijozlarga bot eslatma yuboradi.',
   orderClosedEditHint: "Qabul yopilgan: manzil o'zgarmaydi, summa farqi mijoz qarziga yoziladi.",
   orderDebtDelta: "Qarzga farq: {amount} so'm",
+  refundNotice: "{amount} so'm mijozga qaytariladi.",
+  saveRefundConfirm: 'Ha, saqlash',
 } as const
 
 export type MessageKey = keyof typeof uz

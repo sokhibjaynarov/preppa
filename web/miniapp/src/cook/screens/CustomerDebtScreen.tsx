@@ -232,11 +232,10 @@ export function CustomerDebtScreen({ id }: { id: number }) {
       {detail && (
         <>
           <Hero label={t('customerDebtTotal')} value={detail.debt > 0 ? som(detail.debt) : t('customerNoDebt')} aside={detail.phone ?? undefined} />
-          {(detail.ledgerBalance < 0 || detail.openCreditOrders > 0 || detail.credit > 0) && (
+          {(detail.ledgerBalance < 0 || detail.openCreditOrders > 0) && (
             <List>
               {detail.ledgerBalance < 0 && <Line label={t('customerDebtClosed')} value={som(-detail.ledgerBalance)} />}
               {detail.openCreditOrders > 0 && <Line label={t('customerDebtOpen')} value={som(detail.openCreditOrders)} />}
-              {detail.credit > 0 && <Line label={t('customerPrepaid')} value={som(detail.credit)} />}
             </List>
           )}
           <PaymentForm key={`pay-${detail.id}`} detail={detail} />

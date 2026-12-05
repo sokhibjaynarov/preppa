@@ -161,7 +161,6 @@ export type CustomerDebtDetail = {
   ledgerBalance: number
   openCreditOrders: number
   /** Paid ahead ("Ortiqcha to'langan"). */
-  credit: number
   unpaidOrders: UnpaidOrder[]
   openOrders: OpenCreditOrder[]
   payments: CustomerPayment[]
@@ -202,9 +201,12 @@ export type Order = {
   paidStatus: 'unpaid' | 'paid'
   comment: string | null
   createdAt: string
+  /** Paid so far, from the ledger (payments less refunds); never above the total. */
+  paid: number
 }
 
-export type PlacedOrder = { order: Order; creditLimitExceeded: boolean }
+/** `refunded`: given back to the customer by this cancel or edit (what was paid over the new total). */
+export type PlacedOrder = { order: Order; creditLimitExceeded: boolean; refunded: number }
 
 export type MenuOrders = {
   orders: Order[]
