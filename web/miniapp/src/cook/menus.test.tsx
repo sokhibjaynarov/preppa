@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { addDays, tashkentToday } from '../format.ts'
@@ -33,6 +33,31 @@ describe('Menus (Menyu)', () => {
     expect(calls.find((call) => call.path === '/api/cook/menus/copy-last')?.body).toEqual({ date: tomorrow })
     expect(calls.find((call) => call.path === '/api/cook/menus/6/publish')?.body).toEqual({ groupIds: [7], publishAt: null })
     expect(Date.now() - started).toBeLessThan(60_000)
+  })
+
+  it('lists slim menu rows with date, deadline time and status, and a tap opens the menu', async () => {
+    const user = userEvent.setup()
+    const full = menu({ id: 7, date: '2026-12-04', status: 'closed' })
+    const { api, calls } = fakeApi({
+      'GET /api/cook/menus': [
+        { id: 8, date: '2026-12-05', deadlineAt: '2026-12-05T05:30:00Z', status: 'open' },
+        { id: 7, date: '2026-12-04', deadlineAt: '2026-12-04T06:00:00Z', status: 'closed' },
+      ],
+      'GET /api/cook/menus/7': full,
+      'GET /api/cook/groups': groups,
+      'GET /api/cook/dishes': [plov],
+    })
+
+    renderCook(api, { name: 'menus' })
+    const open = await screen.findByRole('button', { name: /05\.12\.2026/ })
+    expect(open).toHaveTextContent('10:30')
+    expect(open).toHaveTextContent('Qabul ochiq')
+    const closed = screen.getByRole('button', { name: /04\.12\.2026/ })
+    expect(closed).toHaveTextContent('11:00')
+    expect(closed).toHaveTextContent('Yopilgan')
+
+    await user.click(closed)
+    await waitFor(() => expect(calls.some((call) => call.path === '/api/cook/menus/7')).toBe(true))
   })
 
   it('pre-selects the copied groups and lets the cook change them', async () => {

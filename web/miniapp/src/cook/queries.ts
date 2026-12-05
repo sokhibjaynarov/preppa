@@ -55,7 +55,7 @@ export function useDish(id: number | undefined) {
 
 export function useMenus() {
   const api = useApi()
-  return useQuery({ queryKey: keys.menus, queryFn: ({ signal }) => api.get<T.Menu[]>('/api/cook/menus', signal) })
+  return useQuery({ queryKey: keys.menus, queryFn: ({ signal }) => api.get<T.MenuListItem[]>('/api/cook/menus', signal) })
 }
 
 export function useMenu(id: number | undefined) {

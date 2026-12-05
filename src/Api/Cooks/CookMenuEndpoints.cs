@@ -51,6 +51,9 @@ public sealed record MenuResponse(
     List<MenuItemResponse> Items,
     List<MenuPostResponse> Posts);
 
+/// <summary>One row of the menus list: only what the list screen shows (date, deadline, status).</summary>
+public sealed record MenuListItem(long Id, DateOnly Date, DateTimeOffset DeadlineAt, MenuStatus Status);
+
 /// <param name="GroupIds">The groups the copied menu was posted to (still linked): the default for publishing.</param>
 public sealed record CopiedMenuResponse(MenuResponse Menu, List<long> GroupIds);
 
@@ -91,18 +94,14 @@ public static class CookMenuEndpoints
     }
 
     /// <summary>Menus from <paramref name="from"/> (default: 30 days ago, Tashkent) on, newest first.</summary>
-    private static async Task<Ok<List<MenuResponse>>> ListAsync(
-        DateOnly? from, OshpazimDbContext db, ImageUrls urls, TimeProvider time, CancellationToken cancellationToken)
+    private static async Task<Ok<List<MenuListItem>>> ListAsync(
+        DateOnly? from, OshpazimDbContext db, TimeProvider time, CancellationToken cancellationToken)
     {
         var since = from ?? TashkentTime.Today(time.GetUtcNow()).AddDays(-30);
-        var ids = await db.DailyMenus.Where(menu => menu.Date >= since)
-            .OrderByDescending(menu => menu.Date).Select(menu => menu.Id).Take(100).ToListAsync(cancellationToken);
-        var menus = new List<MenuResponse>(ids.Count);
-        foreach (var id in ids)
-        {
-            menus.Add((await LoadAsync(db, id, urls, cancellationToken))!);
-        }
-
+        var menus = await db.DailyMenus.AsNoTracking().Where(menu => menu.Date >= since)
+            .OrderByDescending(menu => menu.Date)
+            .Select(menu => new MenuListItem(menu.Id, menu.Date, menu.DeadlineAt, menu.Status))
+            .Take(100).ToListAsync(cancellationToken);
         return TypedResults.Ok(menus);
     }
 
