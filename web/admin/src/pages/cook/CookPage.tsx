@@ -15,9 +15,10 @@ import { AddressesTab } from './AddressesTab.tsx'
 import { BillingTab } from './BillingTab.tsx'
 import { BotTab } from './BotTab.tsx'
 import { CookHeader } from './CookHeader.tsx'
+import { ErrorsTab } from './ErrorsTab.tsx'
 import { GeneralTab } from './GeneralTab.tsx'
 
-const TABS = ['umumiy', 'faollik', 'bot', 'manzillar', 'billing'] as const
+const TABS = ['umumiy', 'faollik', 'bot', 'manzillar', 'billing', 'xatolar'] as const
 type CookTab = (typeof TABS)[number]
 
 function panelId(tab: CookTab): string {
@@ -89,6 +90,7 @@ function CookCard({ id }: { id: number }) {
         {tab === 'bot' && <BotTab cookId={id} />}
         {tab === 'manzillar' && <AddressesTab cookId={id} />}
         {tab === 'billing' && <BillingTab cook={cook.data} />}
+        {tab === 'xatolar' && <ErrorsTab cookId={id} />}
       </VStack>
     </VStack>
   )

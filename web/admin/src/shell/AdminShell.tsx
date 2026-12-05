@@ -40,6 +40,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             {isOwner && (
               <SideNavItem label={t('nav.billing')} href="/billing" isSelected={pathname === '/billing'} />
             )}
+            <SideNavItem label={t('nav.monitoring')} href="/monitoring" isSelected={pathname === '/monitoring'} />
             {isOwner && <HangfireNavItem />}
           </SideNavSection>
         </SideNav>

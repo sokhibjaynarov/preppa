@@ -111,6 +111,8 @@ app.MapAdminCookAddressEndpoints();
 app.MapPlanEndpoints();
 app.MapBillingSettingsEndpoints();
 app.MapBillingReportEndpoints();
+app.MapBotErrorEndpoints();
+app.MapMonitoringEndpoints();
 app.MapHangfireSessionEndpoint();
 
 await app.RunAsync();

@@ -7,6 +7,8 @@ export const queryKeys = {
   cookActivity: (id: number) => ['cooks', 'activity', id] as const,
   cookBot: (id: number) => ['cooks', 'bot', id] as const,
   cookAddresses: (id: number) => ['cooks', 'addresses', id] as const,
+  botErrorList: (search: string) => ['bot-errors', 'list', search] as const,
+  monitoring: ['monitoring'] as const,
   plans: ['plans'] as const,
   invoices: ['invoices'] as const,
   invoiceList: (search: string) => ['invoices', 'list', search] as const,

@@ -297,6 +297,47 @@ export type WebhookCheck = {
   checkError: string | null
 }
 
+export type BotError = {
+  createdAt: string
+  cookId: number | null
+  cookName: string | null
+  botId: number
+  chatId: number | null
+  method: string
+  errorCode: number | null
+  description: string | null
+}
+
+export type BotErrorsResponse = { items: BotError[]; total: number }
+
+export type BotErrorsQuery = {
+  cookId?: number
+  errorCode?: number
+  from?: string
+  to?: string
+  page?: number
+}
+
+export type WebhookMonitor = WebhookCheck & {
+  botUsername: string | null
+  cookId: number | null
+  cookName: string | null
+}
+
+export type RecurringJob = {
+  id: string
+  cron: string | null
+  lastRunAt: string | null
+  lastState: string | null
+  nextRunAt: string | null
+  lastError: string | null
+}
+
+export type MonitoringResponse = {
+  webhooks: WebhookMonitor[]
+  jobs: { available: boolean; items: RecurringJob[] }
+}
+
 export type BotSetupStep = { kind: BotSetupStepKind; done: boolean; lastError: string | null }
 
 export type CookBot = {
