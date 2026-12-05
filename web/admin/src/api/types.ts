@@ -411,3 +411,39 @@ export type AuditQuery = {
   to?: string
   page?: number
 }
+/* Step 14: the platform-wide orders list (`AdminOrderEndpoints`). */
+
+export const ORDER_STATUSES = ['accepted', 'preparing', 'on_the_way', 'delivered', 'cancelled'] as const
+export type OrderStatus = (typeof ORDER_STATUSES)[number]
+export const ORDER_PAID_FILTERS = ['paid', 'unpaid'] as const
+export type OrderPaidStatus = (typeof ORDER_PAID_FILTERS)[number]
+export const ORDER_ADDRESS_KINDS = ['shared', 'personal'] as const
+export type OrderAddressKind = (typeof ORDER_ADDRESS_KINDS)[number]
+export type OrderPaymentMethod = 'cash' | 'card' | 'credit'
+
+export type AdminOrder = {
+  id: number
+  menuDate: string
+  cookId: number
+  cookName: string
+  addressKind: OrderAddressKind
+  /** Only a shared address has a name; a personal one never reaches the panel. */
+  addressName: string | null
+  customerName: string
+  total: number
+  status: OrderStatus
+  paidStatus: OrderPaidStatus
+  paymentMethod: OrderPaymentMethod
+}
+
+export type AdminOrdersResponse = { items: AdminOrder[]; total: number; sum: number }
+
+export type AdminOrdersQuery = {
+  from: string
+  to: string
+  cookId?: number
+  status?: OrderStatus
+  paid?: OrderPaidStatus
+  addressKind?: OrderAddressKind
+  page?: number
+}

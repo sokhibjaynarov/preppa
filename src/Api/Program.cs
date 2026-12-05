@@ -114,6 +114,7 @@ app.MapBillingReportEndpoints();
 app.MapBotErrorEndpoints();
 app.MapMonitoringEndpoints();
 app.MapAuditEndpoints();
+app.MapAdminOrderEndpoints();
 app.MapHangfireSessionEndpoint();
 
 await app.RunAsync();

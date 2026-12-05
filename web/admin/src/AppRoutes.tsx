@@ -13,6 +13,7 @@ const MonitoringPage = lazy(() =>
   import('./pages/monitoring/MonitoringPage.tsx').then((m) => ({ default: m.MonitoringPage })),
 )
 const AuditPage = lazy(() => import('./pages/audit/AuditPage.tsx').then((m) => ({ default: m.AuditPage })))
+const OrdersPage = lazy(() => import('./pages/orders/OrdersPage.tsx').then((m) => ({ default: m.OrdersPage })))
 const NotFoundPage = lazy(() =>
   import('./pages/NotFoundPage.tsx').then((m) => ({ default: m.NotFoundPage })),
 )
@@ -34,6 +35,7 @@ export function AppRoutes() {
         <Route path="cooks/:id" element={<CookPage />} />
         <Route path="billing" element={<BillingPage />} />
         <Route path="monitoring" element={<MonitoringPage />} />
+        <Route path="orders" element={<OrdersPage />} />
         <Route path="audit" element={<AuditPage />} />
         <Route path="*"element={<NotFoundPage />} />
       </Route>

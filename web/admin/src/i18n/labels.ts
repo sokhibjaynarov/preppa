@@ -7,6 +7,9 @@ import type {
   InvoiceListItem,
   MenuPostStatus,
   MenuStatus,
+  OrderPaidStatus,
+  OrderPaymentMethod,
+  OrderStatus,
   PaymentMethod,
 } from '../api/types.ts'
 import { t, type MessageKey } from './index.ts'
@@ -121,4 +124,30 @@ export function menuPostStatusVariant(status: MenuPostStatus): StatusBadgeVarian
 export function auditActionLabel(action: string): string {
   const key = `audit.action.${action}`
   return Object.hasOwn(uz, key) ? t(key as MessageKey) : action
+}
+
+export function orderStatusLabel(status: OrderStatus): string {
+  return t(`orderStatus.${status}`)
+}
+
+export function orderStatusVariant(status: OrderStatus): StatusBadgeVariant {
+  switch (status) {
+    case 'accepted':
+      return 'info'
+    case 'preparing':
+    case 'on_the_way':
+      return 'warning'
+    case 'delivered':
+      return 'success'
+    case 'cancelled':
+      return 'neutral'
+  }
+}
+
+export function orderPaidLabel(status: OrderPaidStatus): string {
+  return t(`orderPaid.${status}`)
+}
+
+export function orderMethodLabel(method: OrderPaymentMethod): string {
+  return t(`orderMethod.${method}`)
 }
