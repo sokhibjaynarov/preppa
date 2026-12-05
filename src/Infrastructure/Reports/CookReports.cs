@@ -104,12 +104,84 @@ public sealed class CookReports(OshpazimDbContext db)
         }).ToList();
     }
 
-    public Task<List<ReportDish>> DishesAsync(ReportRange range, int? limit, CancellationToken cancellationToken) =>
-        Task.FromResult(new List<ReportDish>());
+    /// <summary>
+    /// Dishes of the orders on <paramref name="range"/>'s menu dates (cancelled orders left out, like the sales), most
+    /// portions first; their totals add up to the orders' subtotals.
+    /// </summary>
+    public async Task<List<ReportDish>> DishesAsync(ReportRange range, int? limit, CancellationToken cancellationToken)
+    {
+        var rows = await (
+                from item in db.OrderItems.AsNoTracking()
+                join order in db.Orders on item.OrderId equals order.Id
+                join menu in db.DailyMenus on order.MenuId equals menu.Id
+                join menuItem in db.DailyMenuItems on item.MenuItemId equals menuItem.Id
+                join dish in db.Dishes on menuItem.DishId equals dish.Id
+                where order.Status != OrderStatus.Cancelled && menu.Date >= range.Start && menu.Date <= range.End
+                group item by new { dish.Id, dish.Name } into byDish
+                select new
+                {
+                    byDish.Key.Id,
+                    byDish.Key.Name,
+                    Qty = byDish.Sum(item => (long)item.Qty),
+                    Total = byDish.Sum(item => item.LineTotal),
+                })
+            .ToListAsync(cancellationToken);
 
-    public Task<List<ReportAddress>> AddressesAsync(ReportRange range, CancellationToken cancellationToken) =>
-        Task.FromResult(new List<ReportAddress>());
+        var sorted = rows
+            .OrderByDescending(row => row.Qty)
+            .ThenByDescending(row => row.Total)
+            .ThenBy(row => row.Name, StringComparer.Ordinal)
+            .ThenBy(row => row.Id)
+            .Select(row => new ReportDish(row.Id, row.Name, row.Qty, row.Total));
+        return (limit is { } max ? sorted.Take(max) : sorted).ToList();
+    }
 
-    public Task<ReportUnpaid> UnpaidAsync(CancellationToken cancellationToken) =>
-        Task.FromResult(new ReportUnpaid(0, 0, 0, 0));
+    /// <summary>
+    /// Orders of <paramref name="range"/> by address: the cook's shared addresses by order count then total, and every
+    /// personal address in one unnamed row last (a customer's home is not the cook's report). Totals add up to sales.
+    /// </summary>
+    public async Task<List<ReportAddress>> AddressesAsync(ReportRange range, CancellationToken cancellationToken)
+    {
+        var rows = await (
+                from order in db.Orders.AsNoTracking()
+                join menu in db.DailyMenus on order.MenuId equals menu.Id
+                join address in db.Addresses on order.AddressId equals address.Id
+                where order.Status != OrderStatus.Cancelled && menu.Date >= range.Start && menu.Date <= range.End
+                group order by new { address.Id, address.Name, address.Kind } into byAddress
+                select new
+                {
+                    byAddress.Key.Id,
+                    byAddress.Key.Name,
+                    byAddress.Key.Kind,
+                    Orders = byAddress.LongCount(),
+                    Total = byAddress.Sum(order => order.Total),
+                })
+            .ToListAsync(cancellationToken);
+
+        var shared = rows
+            .Where(row => row.Kind == AddressKind.Shared)
+            .OrderByDescending(row => row.Orders)
+            .ThenByDescending(row => row.Total)
+            .ThenBy(row => row.Name, StringComparer.Ordinal)
+            .Select(row => new ReportAddress(row.Id, row.Name, false, row.Orders, row.Total))
+            .ToList();
+        var personal = rows.Where(row => row.Kind == AddressKind.Personal).ToList();
+        if (personal.Count > 0)
+        {
+            shared.Add(new ReportAddress(null, null, true, personal.Sum(row => row.Orders), checked(personal.Sum(row => row.Total))));
+        }
+
+        return shared;
+    }
+
+    /// <summary>What the cook's customers owe now, by the customer list's own formula.</summary>
+    public async Task<ReportUnpaid> UnpaidAsync(CancellationToken cancellationToken)
+    {
+        var debts = (await CustomerDebt.ComputeManyAsync(db, cancellationToken)).Values.ToList();
+        return new ReportUnpaid(
+            checked(debts.Sum(debt => debt.Total)),
+            checked(debts.Sum(debt => Math.Max(0, -debt.LedgerBalance))),
+            checked(debts.Sum(debt => debt.OpenCreditOrders)),
+            debts.Count(debt => debt.Total > 0));
+    }
 }
