@@ -230,7 +230,7 @@ public static class CookOrderEndpoints
     private static async Task<Results<Ok<CookOrderDetail>, NotFound, ProblemHttpResult>> MarkPaidAsync(
         long id, MarkPaidRequest request, ClaimsPrincipal user, OshpazimDbContext db, OrderPayments payments, CancellationToken cancellationToken)
     {
-        var result = await payments.MarkOrderPaidAsync(id, request.Method, user.GetUserId(), cancellationToken);
+        var result = await payments.MarkOrderPaidAsync(id, request.Method, user.GetAuditActor(), cancellationToken);
         if (result.Error is { } error)
         {
             return PaymentProblem(error);
@@ -243,7 +243,7 @@ public static class CookOrderEndpoints
     private static async Task<Results<Ok<MarkedPaidResponse>, NotFound, ProblemHttpResult>> MarkAddressCashPaidAsync(
         long id, long addressId, ClaimsPrincipal user, OrderPayments payments, CancellationToken cancellationToken)
     {
-        var result = await payments.MarkAddressCashPaidAsync(id, addressId, user.GetUserId(), cancellationToken);
+        var result = await payments.MarkAddressCashPaidAsync(id, addressId, user.GetAuditActor(), cancellationToken);
         if (result.Error is { } error)
         {
             return PaymentProblem(error);

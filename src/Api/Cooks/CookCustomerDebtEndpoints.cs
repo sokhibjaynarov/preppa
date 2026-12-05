@@ -202,10 +202,12 @@ public static class CookCustomerDebtEndpoints
 
         if (customer.CreditLimit != request.CreditLimit)
         {
+            var actor = user.GetAuditActor();
             db.AuditLog.Add(new AuditLogEntry
             {
-                ActorType = AuditActorType.Cook,
-                ActorUserId = user.GetUserId(),
+                ActorType = actor.Type,
+                ActorUserId = actor.UserId,
+                ImpersonatingCookId = actor.ImpersonatingCookId,
                 CookId = customer.CookId,
                 Action = "credit_limit_changed",
                 Entity = "cook_customer",
@@ -225,7 +227,7 @@ public static class CookCustomerDebtEndpoints
         long id, RecordPaymentRequest request, ClaimsPrincipal user, OshpazimDbContext db, CustomerPayments payments, CancellationToken cancellationToken)
     {
         var result = await payments.RecordAsync(
-            id, request.ClientRequestId, request.Amount, request.Method, request.Note, user.GetUserId(), cancellationToken);
+            id, request.ClientRequestId, request.Amount, request.Method, request.Note, user.GetAuditActor(), cancellationToken);
         switch (result.Error)
         {
             case CustomerPaymentError.NotFound:

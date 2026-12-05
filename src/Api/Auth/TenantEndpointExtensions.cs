@@ -1,3 +1,8 @@
+using System.Collections.Frozen;
+using System.Globalization;
+using System.Text.Json.Nodes;
+using Oshpazim.Domain.Platform;
+using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
 
 namespace Oshpazim.Api.Auth;
@@ -6,21 +11,67 @@ namespace Oshpazim.Api.Auth;
 public static class TenantEndpointExtensions
 {
     /// <summary>
+    /// Cook panel actions an admin acting as the cook may never take, even in a writing session (step 14 plan
+    /// decision 3), as "METHOD route template": the location fallback (its bot message goes to the cook's chat, not the
+    /// admin's) and the debt statement message (writing to a customer in the cook's name). "Mijoz ko'rinishi" is refused
+    /// by its own endpoint (<c>POST /api/auth/miniapp/preview</c>), outside the cook groups.
+    /// </summary>
+    public static IReadOnlySet<string> ImpersonationForbidden { get; } = new[]
+    {
+        "GET /api/cook/location-request",
+        "POST /api/cook/location-request",
+        "POST /api/cook/customers/{id:long}/statement",
+    }.ToFrozenSet(StringComparer.Ordinal);
+
+    /// <summary>
     /// Cook panel endpoints: policy <see cref="Policies.Cook"/>, and the scope's tenant is the token's cook.
     /// Handlers use plain queries, so another cook's rows are simply not found. Panel use counts as the cook's activity
     /// (<see cref="Cooks.CookActivityTracker"/>, at most once per 5 minutes).
+    /// An admin acting as the cook (<see cref="AuthClaims.Impersonation"/>) passes one gate first: the
+    /// <see cref="ImpersonationForbidden"/> actions get 403 <c>impersonation_not_allowed</c>, a read-only session's
+    /// non-reads 403 <c>impersonation_read_only</c>; a writing session's successful write is audited
+    /// (<c>impersonation.write</c>), and none of it counts as the cook's activity.
     /// </summary>
     public static RouteGroupBuilder RequireCookTenant(this RouteGroupBuilder group)
     {
         group.RequireAuthorization(Policies.Cook);
         group.AddEndpointFilter(async (context, next) =>
         {
-            var services = context.HttpContext.RequestServices;
-            var cookId = context.HttpContext.User.GetCookId();
+            var http = context.HttpContext;
+            var services = http.RequestServices;
+            var cookId = http.User.GetCookId();
+            var impersonation = http.User.GetImpersonation();
+            if (impersonation is null)
+            {
+                services.GetRequiredService<CookTenant>().SetCook(cookId);
+                await services.GetRequiredService<Cooks.CookActivityTracker>().TouchAsync(
+                    services.GetRequiredService<OshpazimDbContext>(), cookId, http.RequestAborted);
+                return await next(context);
+            }
+
+            var method = HttpMethods.GetCanonicalizedValue(http.Request.Method);
+            var route = (http.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText;
+            if (route is null || ImpersonationForbidden.Contains($"{method} {route}"))
+            {
+                return Cooks.CookProblems.Problem(
+                    StatusCodes.Status403Forbidden, "impersonation_not_allowed", "Not allowed while acting as the cook.");
+            }
+
+            var reads = HttpMethods.IsGet(method) || HttpMethods.IsHead(method);
+            if (!reads && !impersonation.CanWrite)
+            {
+                return Cooks.CookProblems.Problem(
+                    StatusCodes.Status403Forbidden, "impersonation_read_only", "This session may only read.");
+            }
+
             services.GetRequiredService<CookTenant>().SetCook(cookId);
-            await services.GetRequiredService<Cooks.CookActivityTracker>().TouchAsync(
-                services.GetRequiredService<Infrastructure.Persistence.OshpazimDbContext>(), cookId, context.HttpContext.RequestAborted);
-            return await next(context);
+            var result = await next(context);
+            if (!reads && StatusOf(result, http) is >= 200 and < 300 and var status)
+            {
+                await AuditWriteAsync(services, impersonation, cookId, $"{method} {route}", http.Request.RouteValues["id"], status);
+            }
+
+            return result;
         });
 
         return group;
@@ -50,5 +101,50 @@ public static class TenantEndpointExtensions
         });
 
         return group;
+    }
+
+    /// <summary>
+    /// The status code the endpoint's result will be written with. A plain value is written as 200; a result that does
+    /// not tell its status counts as the response's current one (200 unless the handler set it), so a write is audited
+    /// rather than missed.
+    /// </summary>
+    private static int StatusOf(object? result, HttpContext http)
+    {
+        while (result is INestedHttpResult nested)
+        {
+            result = nested.Result;
+        }
+
+        return result switch
+        {
+            IStatusCodeHttpResult { StatusCode: int status } => status,
+            IResult => http.Response.StatusCode,
+            _ => StatusCodes.Status200OK,
+        };
+    }
+
+    /// <summary>
+    /// <c>impersonation.write</c> after the endpoint has saved (and committed) its change. Its own scope and database
+    /// context, so nothing the handler left tracked is saved with it, and no cancellation: a write the client stopped
+    /// waiting for has still happened.
+    /// </summary>
+    private static async Task AuditWriteAsync(
+        IServiceProvider services, ImpersonationClaim impersonation, long cookId, string route, object? id, int status)
+    {
+        await using var scope = services.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        db.AuditLog.Add(new AuditLogEntry
+        {
+            ActorType = AuditActorType.Owner, // only an owner gets a writing session
+            ActorUserId = impersonation.AdminUserId,
+            CookId = cookId,
+            ImpersonatingCookId = cookId,
+            Action = "impersonation.write",
+            Entity = route,
+            EntityId = id is null ? null : Convert.ToString(id, CultureInfo.InvariantCulture),
+            After = new JsonObject { ["status"] = status }.ToJsonString(),
+            CreatedAt = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow(),
+        });
+        await db.SaveChangesAsync(CancellationToken.None);
     }
 }

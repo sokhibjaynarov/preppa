@@ -1,4 +1,5 @@
 using Oshpazim.Domain.Orders;
+using Oshpazim.Infrastructure.Audit;
 using Oshpazim.Infrastructure.Orders;
 
 namespace Oshpazim.Infrastructure.Tests.Orders;
@@ -40,7 +41,7 @@ public sealed class CustomerDebtTests(PostgresFixture fixture)
         await DebtSeed.CloseDueAsync(fixture, seed, _clock, Ct);
         await using (var db = fixture.CreateContext(seed.CookId))
         {
-            var result = await new OrderPayments(db, _clock).MarkOrderPaidAsync(paid.Id, Domain.Finance.PaymentMethod.Cash, seed.OwnerUserId, Ct);
+            var result = await new OrderPayments(db, _clock).MarkOrderPaidAsync(paid.Id, Domain.Finance.PaymentMethod.Cash, AuditActor.Cook(seed.OwnerUserId), Ct);
             Assert.Equal([paid.Id], result.PaidOrderIds);
         }
 

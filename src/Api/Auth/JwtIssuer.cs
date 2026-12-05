@@ -50,6 +50,38 @@ public sealed class JwtIssuer(IOptions<AuthOptions> options, TimeProvider timePr
         return Issue(Audiences.MiniApp, lifetime > TimeSpan.Zero ? lifetime : TimeSpan.FromSeconds(1), claims);
     }
 
+    /// <summary>
+    /// "Oshpaz nomidan kirish": a cook token for admin <paramref name="userId"/> (<c>users.id</c>) in cook
+    /// <paramref name="cookId"/>'s panel, carrying impersonation session <paramref name="sessionId"/>. It ends at the
+    /// session's end, <paramref name="notAfter"/> (whole seconds). No <c>tg_id</c> when the admin has no Telegram id and
+    /// no <c>bot_id</c> when the cook has no bot: nothing takes their place.
+    /// </summary>
+    public IssuedToken IssueImpersonation(
+        long userId, long? telegramUserId, long cookId, long? botId, long sessionId, bool canWrite, DateTimeOffset notAfter)
+    {
+        var claims = new Dictionary<string, object>
+        {
+            [AuthClaims.Subject] = userId.ToString(CultureInfo.InvariantCulture),
+            [AuthClaims.Role] = new[] { Roles.Cook },
+            [AuthClaims.CookId] = cookId,
+            [AuthClaims.Impersonation] = sessionId,
+            [AuthClaims.ImpersonationWrite] = canWrite,
+        };
+        if (telegramUserId is long telegramId)
+        {
+            claims[AuthClaims.TelegramUserId] = telegramId;
+        }
+
+        if (botId is long bot)
+        {
+            claims[AuthClaims.BotId] = bot;
+        }
+
+        var now = DateTimeOffset.FromUnixTimeSeconds(timeProvider.GetUtcNow().ToUnixTimeSeconds());
+        var lifetime = DateTimeOffset.FromUnixTimeSeconds(notAfter.ToUnixTimeSeconds()) - now;
+        return Issue(Audiences.MiniApp, lifetime > TimeSpan.Zero ? lifetime : TimeSpan.FromSeconds(1), claims);
+    }
+
     /// <summary>An admin panel token for an <c>admin_users</c> member.</summary>
     /// <exception cref="ArgumentException"><paramref name="role"/> is neither owner nor support.</exception>
     public IssuedToken IssueAdmin(long userId, long telegramUserId, string role)
