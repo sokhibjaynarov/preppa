@@ -36,6 +36,10 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
   const address = chosen ?? (kept ? { ...kept.address, id: kept.addressId, deliveryFee: kept.deliveryFee } : fallback)
   const deliveryFee = address?.deliveryFee ?? 0
   const progress = menu.progress && address?.kind === 'shared' && menu.progress.addressId === address.id ? menu.progress : null
+  // The note is about a shared address's bonus rules; the list says which shared addresses have one (a kept order's copy: by id).
+  const hasBonuses =
+    address?.kind === 'shared' &&
+    ('hasBonuses' in address ? address.hasBonuses : (addresses.data?.find((candidate) => candidate.id === address.id)?.hasBonuses ?? (progress?.bonuses.length ?? 0) > 0))
   const payments: PaymentMethod[] = me.cook.creditAllowed || cart.paymentMethod === 'credit' ? ['cash', 'card', 'credit'] : ['cash', 'card']
 
   const submit = useSave(
@@ -153,6 +157,7 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
         )}
         {changingAddress && (
           <AddressPicker
+            bare
             current={address && 'isDefault' in address ? address : null}
             onSelect={(picked) => carts.set(menu.id, { ...cart, addressId: picked.id })}
             onChosen={() => setChangingAddress(false)}
@@ -163,7 +168,7 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
       <Section>
         <p>{t('custSubtotal', { sum: money(subtotal) })}</p>
         <p>{t('custDeliveryFee', { sum: money(deliveryFee) })}</p>
-        <p className="mt-1 text-[13px] text-tg-hint">{t('custBonusNote')}</p>
+        {hasBonuses && <p className="mt-1 text-[13px] text-tg-hint">{t('custBonusNote')}</p>}
         <p className="mt-3 border-t border-tg-line pt-3 text-xl font-extrabold">{t('totalSum', { sum: money(subtotal + deliveryFee) })}</p>
       </Section>
       {code !== 'already_ordered' && <CustomerError error={error} onRetry={error && !(error instanceof ApiError) ? send : undefined} />}

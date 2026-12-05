@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Oshpazim.Api.Customers;
+using Oshpazim.Domain.Bonuses;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Infrastructure.Persistence;
 
@@ -38,13 +39,42 @@ public sealed class CustomerAddressTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var home = await CustomerApi.ReadAsync<CustomerAddressResponse>(Services, created);
         Assert.Equal(
-            new CustomerAddressResponse(home.Id, AddressKind.Personal, "Uy", 41.2995, 69.2401, "Chilonzor 9", "2", "4", "12", "Korzinka yonida", "Domofon 12", CookDefaultFee, IsDefault: true),
+            new CustomerAddressResponse(home.Id, AddressKind.Personal, "Uy", 41.2995, 69.2401, "Chilonzor 9", "2", "4", "12", "Korzinka yonida", "Domofon 12", CookDefaultFee, IsDefault: true, HasBonuses: false),
             home);
 
         var work = await CustomerApi.AddAddressAsync(Services, client, "Ish");
         Assert.False(work.IsDefault);
         var me = await CustomerApi.GetAsync<CustomerMeResponse>(Services, client, "/api/customer/me");
         Assert.Equal(home.Id, me.Profile!.Address!.Id);
+    }
+
+    [Fact]
+    public async Task HasBonuses_OnlyASharedAddressWithAnActiveRule_ForTheCartsBonusNote()
+    {
+        var world = await WorldAsync();
+        var customer = await CustomerApi.CustomerAsync(Services, world); // default: the first group's shared address
+        using var client = fixture.CreateClient(customer.Token);
+        var home = await CustomerApi.AddAddressAsync(Services, client, "Uy");
+        Assert.False(home.HasBonuses); // a personal address has no bonuses
+
+        var before = await CustomerApi.GetAsync<List<CustomerAddressResponse>>(Services, client, $"/api/customer/addresses?group={world.GroupRef}");
+        Assert.All(before, address => Assert.False(address.HasBonuses)); // no rule yet
+
+        await using (var scope = Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+            db.BonusRules.Add(new BonusRule { CookId = world.Cook.CookId, AddressId = world.AddressId, Type = BonusType.FreeDelivery, Threshold = 10 });
+            db.BonusRules.Add(new BonusRule { CookId = world.Cook.CookId, AddressId = world.OtherGroupAddressId, Type = BonusType.Gift, Threshold = 5, Value = """{"gift": "Kompot"}""", Active = false });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var list = await CustomerApi.GetAsync<List<CustomerAddressResponse>>(Services, client, $"/api/customer/addresses?group={world.GroupRef}");
+        Assert.True(list.Single(address => address.Id == world.AddressId).HasBonuses);
+        Assert.False(list.Single(address => address.Id == home.Id).HasBonuses);
+        var other = await CustomerApi.GetAsync<List<CustomerAddressResponse>>(Services, client, $"/api/customer/addresses?group={world.OtherGroupRef}");
+        Assert.False(other.Single(address => address.Id == world.OtherGroupAddressId).HasBonuses); // its only rule is inactive
+        var me = await CustomerApi.GetAsync<CustomerMeResponse>(Services, client, "/api/customer/me");
+        Assert.True(me.Profile!.Address!.HasBonuses);
     }
 
     [Fact]

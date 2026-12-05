@@ -22,13 +22,15 @@ type Props = {
   onAddNew: () => void
   /** Told when the list turns out empty (onboarding then opens the form at once). */
   onEmpty?: () => void
+  /** Inside a card already (the cart): no card of its own, only a small heading. */
+  bare?: boolean
 }
 
 /**
  * The customer's addresses to order to: their own personal ones, their default, and the shared addresses linked to
  * the group they came from (signed group ref). The cook's other shared addresses are never listed.
  */
-export function AddressPicker({ current, autoSelectSingle = false, onSelect, onChosen, onAddNew, onEmpty }: Props) {
+export function AddressPicker({ current, autoSelectSingle = false, onSelect, onChosen, onAddNew, onEmpty, bare = false }: Props) {
   const { api, launch } = useCustomerSession()
   const client = useQueryClient()
   const addresses = useCustomerAddresses(launch.groupRef)
@@ -68,23 +70,23 @@ export function AddressPicker({ current, autoSelectSingle = false, onSelect, onC
   if (addresses.error) return <CustomerError error={addresses.error} onRetry={() => void addresses.refetch()} />
   if (single) return choose.error ? <CustomerError error={choose.error} onRetry={() => choose.mutate(single)} /> : <Loading />
 
-  return (
-    <Section title={t('custChooseAddress')}>
+  const body = (
+    <>
       <ul className="divide-y divide-tg-line">
         {list!.map((address) => (
           <li key={address.id}>
             <button
               type="button"
-              className="flex min-h-11 w-full items-center justify-between gap-3 py-3 text-left aria-pressed:font-bold aria-pressed:text-tg-link"
+              className="grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 rounded-control px-1 py-3 text-left aria-pressed:bg-tg-button/10"
               aria-pressed={current?.id === address.id}
               disabled={choose.isPending}
               onClick={() => pick(address)}
             >
-              <span className="min-w-0 flex-1 break-words">
-                {addressTitle(address.name, address.floor)}
-                {address.addressText && <small className="text-[13px] text-tg-hint"> · {address.addressText}</small>}
-              </span>
-              <small className="text-[13px] text-tg-hint">{t('custDeliveryFee', { sum: money(address.deliveryFee) })}</small>
+              <b className="break-words">{addressTitle(address.name, address.floor)}</b>
+              <small className="row-span-2 self-center whitespace-nowrap text-right text-[13px] text-tg-hint">
+                {t('custDeliveryFee', { sum: money(address.deliveryFee) })}
+              </small>
+              {address.addressText && <span className="break-words text-sm text-tg-hint">{address.addressText}</span>}
             </button>
           </li>
         ))}
@@ -93,6 +95,17 @@ export function AddressPicker({ current, autoSelectSingle = false, onSelect, onC
       <Button variant="link" onClick={onAddNew}>
         {t('custNewAddress')}
       </Button>
-    </Section>
+    </>
   )
+
+  if (bare) {
+    return (
+      <div className="mt-2 border-t border-tg-line pt-3">
+        <h3 className="mb-1 font-bold">{t('custChooseAddress')}</h3>
+        {body}
+      </div>
+    )
+  }
+
+  return <Section title={t('custChooseAddress')}>{body}</Section>
 }

@@ -40,7 +40,7 @@ describe('customer profile', () => {
 
   it('changes the address only among the group and own addresses', async () => {
     const user = userEvent.setup()
-    const bank = { ...itPark, id: 4, name: 'Bank', addressText: null, floor: null, deliveryFee: 7000, isDefault: false }
+    const bank = { ...itPark, id: 4, name: 'Bank', addressText: null, floor: null, deliveryFee: 7000, isDefault: false, hasBonuses: false }
     const { api, calls } = fakeApi({
       'GET /api/customer/me': me(),
       'GET /api/customer/menus/5': customerMenu(),

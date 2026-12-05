@@ -6,7 +6,7 @@ import type { AddressFields, AddressKind, AddressSnapshot, BonusProgress, DishCa
  * An address as the customer sees it: their own personal one or a shared one they may use (never its contact person).
  * `deliveryFee`: the shared address's own fee, or the cook's default fee for a personal one.
  */
-export type CustomerAddress = AddressFields & { id: number; kind: AddressKind; deliveryFee: number; isDefault: boolean }
+export type CustomerAddress = AddressFields & { id: number; kind: AddressKind; deliveryFee: number; isDefault: boolean; hasBonuses: boolean }
 
 /** A personal address from the form; `clientRequestId` makes a second "Saqlash" create nothing new. */
 export type CustomerAddressInput = AddressFields & { clientRequestId?: string }

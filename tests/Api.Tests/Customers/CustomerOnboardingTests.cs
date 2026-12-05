@@ -56,7 +56,7 @@ public sealed class CustomerOnboardingTests(ApiPostgresFixture fixture)
         var addresses = await CustomerApi.GetAsync<List<CustomerAddressResponse>>(Services, client, $"/api/customer/addresses?group={world.GroupRef}");
         Assert.Equal(
             [new CustomerAddressResponse(
-                world.AddressId, AddressKind.Shared, "IT Park", 41.3111, 69.2797, "Mirzo Ulug'bek 1", null, "3-qavat", null, null, null, 5_000, IsDefault: false)],
+                world.AddressId, AddressKind.Shared, "IT Park", 41.3111, 69.2797, "Mirzo Ulug'bek 1", null, "3-qavat", null, null, null, 5_000, IsDefault: false, HasBonuses: false)],
             addresses);
 
         using var patched = await client.PatchAsJsonAsync("/api/customer/profile", new { addressId = world.AddressId, group = world.GroupRef }, Ct);

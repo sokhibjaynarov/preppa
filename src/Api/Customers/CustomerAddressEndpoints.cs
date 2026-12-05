@@ -14,7 +14,7 @@ namespace Oshpazim.Api.Customers;
 /// <summary>The one mapper from an address to what a customer sees (plan decision 9): never a contact person.</summary>
 internal static class CustomerAddressView
 {
-    public static CustomerAddressResponse From(Address address, long cookDefaultFee, long? defaultAddressId) => new(
+    public static CustomerAddressResponse From(Address address, long cookDefaultFee, long? defaultAddressId, BonusAddresses? bonuses = null) => new(
         address.Id,
         address.Kind,
         address.Name,
@@ -27,7 +27,20 @@ internal static class CustomerAddressView
         address.Landmark,
         address.Note,
         AddressRules.DeliveryFee(address, cookDefaultFee),
-        address.Id == defaultAddressId);
+        address.Id == defaultAddressId,
+        address.Kind == AddressKind.Shared && bonuses?.Has(address.Id) == true);
+
+    /// <summary>The addresses with an active bonus rule: the ones named by a rule, or all when a rule names none.</summary>
+    public sealed class BonusAddresses(bool all, HashSet<long> ids)
+    {
+        public bool Has(long addressId) => all || ids.Contains(addressId);
+    }
+
+    public static async Task<BonusAddresses> BonusAddressesAsync(OshpazimDbContext db, CancellationToken cancellationToken)
+    {
+        var named = await db.BonusRules.AsNoTracking().Where(rule => rule.Active).Select(rule => rule.AddressId).ToListAsync(cancellationToken);
+        return new BonusAddresses(named.Contains(null), named.OfType<long>().ToHashSet());
+    }
 
     public static Task<long> CookDefaultFeeAsync(OshpazimDbContext db, CancellationToken cancellationToken) =>
         db.Cooks.Select(cook => cook.DefaultDeliveryFee).SingleAsync(cancellationToken);
@@ -88,7 +101,8 @@ public static class CustomerAddressEndpoints
             .OrderBy(address => address.Kind == AddressKind.Shared ? 0 : 1).ThenBy(address => address.Name).ThenBy(address => address.Id)
             .ToListAsync(cancellationToken);
         var fee = await CustomerAddressView.CookDefaultFeeAsync(db, cancellationToken);
-        return TypedResults.Ok(rows.Select(address => CustomerAddressView.From(address, fee, profile?.DefaultAddressId)).ToList());
+        var bonuses = await CustomerAddressView.BonusAddressesAsync(db, cancellationToken);
+        return TypedResults.Ok(rows.Select(address => CustomerAddressView.From(address, fee, profile?.DefaultAddressId, bonuses)).ToList());
     }
 
     private static async Task<Results<Created<CustomerAddressResponse>, Ok<CustomerAddressResponse>, ValidationProblem, ProblemHttpResult>> CreateAsync(

@@ -16,6 +16,7 @@ export const itPark: CustomerAddress = {
   note: null,
   deliveryFee: 5000,
   isDefault: true,
+  hasBonuses: true,
 }
 
 /** A customer's own address ("Uy"): no bonuses, the cook's default fee. */
@@ -33,6 +34,7 @@ export const home: CustomerAddress = {
   note: null,
   deliveryFee: 8000,
   isDefault: false,
+  hasBonuses: false,
 }
 
 export function me(overrides: Partial<CustomerMe> = {}): CustomerMe {

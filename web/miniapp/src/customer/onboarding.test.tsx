@@ -47,7 +47,7 @@ vi.mock('@tma.js/sdk-react', () => {
   }
 })
 
-const bank: CustomerAddress = { ...itPark, id: 4, name: 'Bank', addressText: null, floor: null, deliveryFee: 7000, isDefault: false }
+const bank: CustomerAddress = { ...itPark, id: 4, name: 'Bank', addressText: null, floor: null, deliveryFee: 7000, isDefault: false, hasBonuses: false }
 
 /** A newcomer whose phone the bot verifies once Telegram shares the contact (after a few polls). */
 function server(addresses: CustomerAddress[] | null) {

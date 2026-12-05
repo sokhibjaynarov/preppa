@@ -171,7 +171,11 @@ public static class CustomerProfileEndpoints
             return null;
         }
 
-        return CustomerAddressView.From(address, await CustomerAddressView.CookDefaultFeeAsync(db, cancellationToken), id);
+        return CustomerAddressView.From(
+            address,
+            await CustomerAddressView.CookDefaultFeeAsync(db, cancellationToken),
+            id,
+            await CustomerAddressView.BonusAddressesAsync(db, cancellationToken));
     }
 
     internal static PaymentCardResponse? Card(string? paymentDetails)

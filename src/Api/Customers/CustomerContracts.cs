@@ -23,6 +23,7 @@ public sealed record CustomerUserResponse(string FirstName, string? Phone, Langu
 /// </summary>
 /// <param name="DeliveryFee">Shared: the address's fee; personal: the cook's default fee.</param>
 /// <param name="IsDefault">The profile's default address (pre-selected in the cart).</param>
+/// <param name="HasBonuses">A shared address with an active bonus rule (the cart's bonus note); never for a personal one.</param>
 public sealed record CustomerAddressResponse(
     long Id,
     AddressKind Kind,
@@ -36,7 +37,8 @@ public sealed record CustomerAddressResponse(
     string? Landmark,
     string? Note,
     long DeliveryFee,
-    bool IsDefault);
+    bool IsDefault,
+    bool HasBonuses);
 
 /// <summary>A personal address from the Mini App's form. The point is required (SPEC: no address without a point).</summary>
 /// <param name="ClientRequestId">Pressing "Saqlash" twice creates one address (plan decision 4).</param>
