@@ -190,7 +190,7 @@ public sealed class MessageTemplateEditTests(ApiPostgresFixture fixture) : IAsyn
             .Where(row => row.Key == cookOnly && row.Lang == Language.Uz).Select(row => row.Text).SingleAsync(Ct)));
     }
 
-    private const string CatalogKey = "bot.deadline_reminder";
+    private const string CatalogKey = "cook.menu_post_failed.attempts";
 
     private static Task<HttpResponseMessage> ResetAsync(HttpClient client, string key, string lang) =>
         client.PostAsJsonAsync("/api/admin/templates/reset", new { key, lang }, Ct);
@@ -210,7 +210,7 @@ public sealed class MessageTemplateEditTests(ApiPostgresFixture fixture) : IAsyn
         using var owner = await OwnerAsync();
         try
         {
-            Assert.Equal(HttpStatusCode.OK, (await EditAsync(owner, CatalogKey, "uz", "Yangi {cook} {time}")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await EditAsync(owner, CatalogKey, "uz", "Yangi {group}")).StatusCode);
 
             using var response = await ResetAsync(owner, CatalogKey, "uz");
 
@@ -223,7 +223,7 @@ public sealed class MessageTemplateEditTests(ApiPostgresFixture fixture) : IAsyn
                 .OrderByDescending(entry => entry.Id).FirstAsync(Ct));
             Assert.Equal(AuditActorType.Owner, audit.ActorType);
             Assert.Equal("message_templates", audit.Entity);
-            Assert.Equal("Yangi {cook} {time}", JsonNode.Parse(audit.Before!)!["text"]!.GetValue<string>());
+            Assert.Equal("Yangi {group}", JsonNode.Parse(audit.Before!)!["text"]!.GetValue<string>());
             Assert.Equal(standard, JsonNode.Parse(audit.After!)!["text"]!.GetValue<string>());
         }
         finally
@@ -278,7 +278,7 @@ public sealed class MessageTemplateEditTests(ApiPostgresFixture fixture) : IAsyn
         try
         {
             Assert.True(DefaultTemplates.TryGet(CatalogKey, Language.Uz, out var standard));
-            Assert.Equal(HttpStatusCode.OK, (await EditAsync(owner, CatalogKey, "uz", "Yangi {cook} {time}")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await EditAsync(owner, CatalogKey, "uz", "Yangi {group}")).StatusCode);
 
             var edited = (await owner.GetFromJsonAsync<JsonObject>($"/api/admin/templates?prefix={CatalogKey}&lang=uz", Ct))!["items"]!.AsArray().Single()!;
             var seeded = (await owner.GetFromJsonAsync<JsonObject>($"/api/admin/templates?prefix={custom}&lang=uz", Ct))!["items"]!.AsArray().Single()!;

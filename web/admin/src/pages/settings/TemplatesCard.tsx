@@ -38,20 +38,13 @@ export function TemplatesCard() {
 
   const columns = useMemo<TableColumn<Row>[]>(
     () => [
-      {
-        key: 'key',
-        header: t('templates.col.key'),
-        width: proportional(2, { minWidth: 180 }),
-      },
-      {
-        key: 'text',
-        header: t('templates.col.text'),
-        width: proportional(4, { minWidth: 240 }),
-      },
+      { key: 'key', header: t('templates.col.key'), width: proportional(2, { minWidth: 180 }) },
+      { key: 'text', header: t('templates.col.text'), width: proportional(4, { minWidth: 240 }) },
       {
         key: 'isDefault',
         header: '',
         width: pixel(130),
+        // A key with no catalog entry (defaultText null) has nothing to compare with: never marked as edited.
         renderCell: (item) =>
           item.isDefault === false && item.defaultText != null ? <Badge label={t('templates.edited')} variant="info" /> : null,
       },
