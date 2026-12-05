@@ -416,7 +416,10 @@ public sealed class ImpersonationTests(ApiPostgresFixture fixture)
 
         // Plan decision 3 (the courier link joins with step 13), and the g_ group-attach link (review ruling).
         Assert.Equal(
-            ["GET /api/cook/group-link/", "GET /api/cook/location-request", "POST /api/cook/customers/{id:long}/statement", "POST /api/cook/location-request"],
+            [
+                "GET /api/cook/group-link/", "GET /api/cook/location-request", "POST /api/cook/customers/{id:long}/statement",
+                "POST /api/cook/group-link/rotate", "POST /api/cook/location-request",
+            ],
             TenantEndpointExtensions.ImpersonationForbidden.Order(StringComparer.Ordinal));
         foreach (var session in sessions)
         {
