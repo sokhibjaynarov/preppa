@@ -5,6 +5,7 @@ using Oshpazim.Api.Auth;
 using Oshpazim.Api.Cooks;
 using Oshpazim.Api.Customers;
 using Oshpazim.Api.Deadlines;
+using Oshpazim.Api.Maps;
 using Oshpazim.Api.Owner;
 using Oshpazim.Api.Telegram;
 using Oshpazim.Infrastructure;
@@ -41,6 +42,7 @@ builder.Services.AddOshpazimRateLimits();
 builder.Services.AddBotWebhooks();
 builder.Services.AddOwnerAndAdmin();
 builder.Services.AddOshpazimJobs(builder.Configuration);
+builder.Services.AddMaps();
 
 var app = builder.Build();
 
@@ -86,6 +88,7 @@ app.MapCookCustomerEndpoints();
 app.MapCookSettingsEndpoints();
 app.MapCookTodayEndpoints();
 app.MapPhoneEndpoints();
+app.MapMapsEndpoints();
 app.MapCustomerProfileEndpoints();
 app.MapCustomerMenuEndpoints();
 app.MapCustomerOrderEndpoints();
