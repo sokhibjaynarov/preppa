@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type * as T from '../api/types.ts'
 import { useApi } from './routes.ts'
 
@@ -15,6 +15,9 @@ export const keys = {
   orders: (menuId: number) => ['orders', menuId] as const,
   summary: (menuId: number) => ['summary', menuId] as const,
   customers: ['customers'] as const,
+  customerDebts: ['customers', 'debts'] as const,
+  customerDebt: (id: number) => ['customer-debt', id] as const,
+  statement: (id: number) => ['customer-statement', id] as const,
   addresses: (active: boolean) => ['addresses', active] as const,
   bonusRules: ['bonus-rules'] as const,
   groups: ['groups'] as const,
@@ -84,6 +87,37 @@ export function useMenuSummary(menuId: number) {
 export function useCustomers() {
   const api = useApi()
   return useQuery({ queryKey: keys.customers, queryFn: ({ signal }) => api.get<T.Customer[]>('/api/cook/customers', signal) })
+}
+
+/** "Mijozlar va qarzlar": debtors first (`sort=debt`); `query` and `debtOnly` go to the server. */
+export function useCustomerDebts(query: string, debtOnly: boolean) {
+  const api = useApi()
+  const params = new URLSearchParams({ sort: 'debt' })
+  if (query.trim()) params.set('query', query.trim())
+  if (debtOnly) params.set('debtOnly', 'true')
+  return useQuery({
+    queryKey: [...keys.customerDebts, query.trim(), debtOnly],
+    queryFn: ({ signal }) => api.get<T.CookCustomerRow[]>(`/api/cook/customers?${params}`, signal),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useCustomerDebt(id: number) {
+  const api = useApi()
+  return useQuery({
+    queryKey: keys.customerDebt(id),
+    queryFn: ({ signal }) => api.get<T.CustomerDebtDetail>(`/api/cook/customers/${id}/debt`, signal),
+  })
+}
+
+/** The statement text, fetched only when the cook asks to copy it. */
+export function useStatement(id: number, enabled: boolean) {
+  const api = useApi()
+  return useQuery({
+    queryKey: keys.statement(id),
+    queryFn: ({ signal }) => api.get<T.DebtStatement>(`/api/cook/customers/${id}/statement`, signal),
+    enabled,
+  })
 }
 
 export function useAddresses(active = true) {

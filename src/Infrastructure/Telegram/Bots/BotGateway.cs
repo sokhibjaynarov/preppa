@@ -124,7 +124,7 @@ public sealed class BotGateway : IDisposable
                 var retryAfter = TimeSpan.FromSeconds(Math.Max(1, exception.Parameters?.RetryAfter ?? 1));
                 if (attempt >= _limits.MaxAttempts || retryAfter > _limits.MaxRetryAfter)
                 {
-                    throw await FailAsync(bot, chatId, method, 429, exception.Message);
+                    throw await FailAsync(bot, chatId, method, 429, exception.Message, retryAfter);
                 }
 
                 _logger.LogWarning(
@@ -179,7 +179,7 @@ public sealed class BotGateway : IDisposable
     }
 
     private async Task<BotCallFailedException> FailAsync(
-        BotTarget bot, long? chatId, string method, int? errorCode, string? description)
+        BotTarget bot, long? chatId, string method, int? errorCode, string? description, TimeSpan? retryAfter = null)
     {
         _logger.LogWarning(
             "Telegram {Method} of bot {BotId} (chat {ChatId}) failed with error code {ErrorCode}.",
@@ -188,6 +188,6 @@ public sealed class BotGateway : IDisposable
             chatId,
             errorCode);
         await _errors.RecordAsync(bot, chatId, method, errorCode, description);
-        return new BotCallFailedException(method, errorCode, description);
+        return new BotCallFailedException(method, errorCode, description, retryAfter);
     }
 }

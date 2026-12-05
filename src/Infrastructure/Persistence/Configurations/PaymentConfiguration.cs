@@ -22,5 +22,13 @@ internal sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
             .HasForeignKey(payment => new { payment.CourierLinkId, payment.CookId })
             .HasPrincipalKey(link => new { link.Id, link.CookId });
         builder.HasOne<User>().WithMany().HasForeignKey(payment => payment.CreatedBy);
+
+        // Step 10: a repeated "To'lovni belgilash" (double tap, retry) finds the first payment instead of adding one.
+        builder.HasIndex(payment => new { payment.CookId, payment.ClientRequestId })
+            .IsUnique()
+            .HasFilter("client_request_id IS NOT NULL");
+
+        // The customer card's payment history, newest first.
+        builder.HasIndex(payment => new { payment.CookCustomerId, payment.CreatedAt });
     }
 }

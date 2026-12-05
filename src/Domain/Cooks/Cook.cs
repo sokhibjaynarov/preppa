@@ -63,6 +63,9 @@ public sealed class Cook
     /// <summary>Block (true) or only warn (false) when a customer exceeds the credit limit.</summary>
     public bool CreditBlock { get; set; }
 
+    /// <summary>"Haftalik qarz eslatmasi" (step 10): Friday 16:00 reminders to customers with a debt. Off by default.</summary>
+    public bool DebtRemindersEnabled { get; set; }
+
     public DateTimeOffset? LastActiveAt { get; set; }
 
     /// <summary>

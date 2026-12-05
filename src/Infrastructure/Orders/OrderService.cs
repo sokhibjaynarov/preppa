@@ -71,6 +71,9 @@ public enum OrderError
 
     /// <summary>The order is cancelled or already past "accepted".</summary>
     OrderNotEditable,
+
+    /// <summary>After the close the address (and so the delivery fee and bonuses) cannot change (step 10, decision 6).</summary>
+    OrderAddressLocked,
 }
 
 public sealed record OrderResult
@@ -97,6 +100,12 @@ public sealed record OrderResult
 
     /// <summary>With <see cref="CreditLimitExceeded"/>: the customer's credit limit.</summary>
     public long? CreditLimit { get; init; }
+
+    /// <summary>A change after the close (step 10): the order's total before it (the customer is told old → new).</summary>
+    public long? PreviousTotal { get; init; }
+
+    /// <summary>Given back to the customer by this cancel or edit (a <c>refund</c> ledger entry); 0 when nothing was paid over the total.</summary>
+    public long Refunded { get; init; }
 
     internal static OrderResult Fail(OrderError error) => new() { Error = error };
 }
@@ -283,11 +292,19 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
     /// Runs inside the transaction once the change is saved (never for a refusal), with the order still locked; what
     /// it changes or adds to the context commits with the change or not at all.
     /// </param>
+    /// <param name="allowClosedMenu">
+    /// The cook (step 10): an order of a closed, not yet delivered menu may change too. The address stays; the delivery
+    /// fee and discount the close gave it stay (bonuses are not recomputed; the discount never exceeds the new amount);
+    /// the ledger gets an <c>adjustment</c> of old − new; a paid order that grows is unpaid again; over the credit limit
+    /// only warns.
+    /// </param>
     public async Task<OrderResult> ChangeAsync(
         long orderId,
         ChangeOrderRequest request,
         CancellationToken cancellationToken,
-        Func<Order, OrderResult, CancellationToken, Task>? beforeCommit = null)
+        Func<Order, OrderResult, CancellationToken, Task>? beforeCommit = null,
+        bool allowClosedMenu = false,
+        long? actorUserId = null)
     {
         if (!IsValid(request.Lines, request.Comment))
         {
@@ -296,10 +313,16 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
 
         var cookId = CookId;
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var (order, menu, error) = await LockOrderAsync(orderId, cookId, cancellationToken);
+        await LockCustomerOfAsync(orderId, cancellationToken);
+        var (order, menu, error) = await LockOrderAsync(orderId, cookId, cancellationToken, allowClosedMenu: allowClosedMenu);
         if (error is not null)
         {
             return OrderResult.Fail(error.Value);
+        }
+
+        if (menu!.Status == MenuStatus.Closed)
+        {
+            return await ChangeAfterCloseAsync(order!, menu, request, actorUserId, transaction, beforeCommit, cancellationToken);
         }
 
         var customer = await db.CookCustomers.AsNoTracking()
@@ -386,6 +409,7 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
     {
         var cookId = CookId;
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await LockCustomerOfAsync(orderId, cancellationToken);
         var (order, menu, error) = await LockOrderAsync(orderId, cookId, cancellationToken, allowCancelled: true, allowClosedMenu);
         if (error is not null)
         {
@@ -402,11 +426,12 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
         order.Status = OrderStatus.Cancelled;
 
         var afterClose = menu.Status == MenuStatus.Closed;
+        var refunded = 0L;
         if (afterClose)
         {
-            var charged = await db.LedgerEntries
-                .Where(entry => entry.OrderId == order.Id && entry.Type == LedgerEntryType.OrderCharge)
-                .SumAsync(entry => entry.Amount, cancellationToken);
+            // The charge and any post-close edits are reversed (step 10); what was paid goes back to the customer as a
+            // refund: there is no customer credit (owner, 2026-12-05). A second cancel finds nothing left to refund.
+            var charged = await OrderLedger.ChargedAsync(db, order.Id, cancellationToken);
             if (charged != 0)
             {
                 db.LedgerEntries.Add(new LedgerEntry
@@ -419,10 +444,25 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
                     CreatedBy = actorUserId,
                 });
             }
+
+            refunded = await OrderLedger.PaidAsync(db, order.Id, cancellationToken);
+            if (refunded > 0)
+            {
+                db.LedgerEntries.Add(new LedgerEntry
+                {
+                    CookId = cookId,
+                    CookCustomerId = order.CookCustomerId,
+                    Type = LedgerEntryType.Refund,
+                    Amount = -refunded,
+                    OrderId = order.Id,
+                    CreatedBy = actorUserId,
+                });
+                order.PaidStatus = PaidStatus.Unpaid;
+            }
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        var result = new OrderResult { Order = order, AfterClose = afterClose };
+        var result = new OrderResult { Order = order, AfterClose = afterClose, Refunded = Math.Max(0, refunded) };
         if (beforeCommit is not null)
         {
             await beforeCommit(order, result, cancellationToken);
@@ -431,6 +471,154 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
 
         await transaction.CommitAsync(cancellationToken);
         return result;
+    }
+
+    /// <summary>
+    /// A change on a closed menu (step 10), inside <see cref="ChangeAsync"/>'s transaction with the customer, menu and
+    /// order locked. Never touches <c>bonus_applications</c>, the order's delivery fee, or the earlier ledger rows.
+    /// </summary>
+    private async Task<OrderResult> ChangeAfterCloseAsync(
+        Order order,
+        DailyMenu menu,
+        ChangeOrderRequest request,
+        long? actorUserId,
+        Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction transaction,
+        Func<Order, OrderResult, CancellationToken, Task>? beforeCommit,
+        CancellationToken cancellationToken)
+    {
+        if (request.AddressId != order.AddressId)
+        {
+            return OrderResult.Fail(OrderError.OrderAddressLocked);
+        }
+
+        var prices = await MenuPricesAsync(menu.Id, request.Lines, cancellationToken);
+        if (prices is null)
+        {
+            db.ChangeTracker.Clear();
+            return OrderResult.Fail(OrderError.ItemNotOnMenu);
+        }
+
+        var customer = await db.CookCustomers.AsNoTracking().SingleAsync(row => row.Id == order.CookCustomerId, cancellationToken);
+        var previous = order.Total;
+        order.PaymentMethod = request.PaymentMethod;
+        order.Comment = NormalizeComment(request.Comment);
+        SetAmountsAfterClose(order, request.Lines, prices);
+        var delta = order.Total - previous;
+
+        var credit = await CheckCreditAfterCloseAsync(customer.Id, customer.CreditLimit, order, delta, cancellationToken);
+        if (credit.Error is not null)
+        {
+            db.ChangeTracker.Clear();
+            return credit;
+        }
+
+        var oldItems = await db.OrderItems.Where(item => item.OrderId == order.Id).ToListAsync(cancellationToken);
+        var deltas = oldItems.Select(item => (item.MenuItemId, Qty: -item.Qty))
+            .Concat(request.Lines.Select(line => (line.MenuItemId, line.Qty)))
+            .GroupBy(change => change.MenuItemId)
+            .Select(group => (MenuItemId: group.Key, Qty: group.Sum(change => change.Qty)))
+            .Where(change => change.Qty != 0);
+        var soldOut = await TakePortionsAsync(menu.Id, deltas, order.CookId, cancellationToken);
+        if (soldOut.Count > 0)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            db.ChangeTracker.Clear();
+            return new OrderResult { Error = OrderError.SoldOut, SoldOutMenuItemIds = soldOut };
+        }
+
+        // Shrank below what was paid: the excess goes back to the customer (no customer credit, owner 2026-12-05).
+        var paid = await OrderLedger.PaidAsync(db, order.Id, cancellationToken);
+        var refunded = Math.Max(0, paid - order.Total);
+        if (refunded > 0)
+        {
+            db.LedgerEntries.Add(new LedgerEntry
+            {
+                CookId = order.CookId,
+                CookCustomerId = order.CookCustomerId,
+                Type = LedgerEntryType.Refund,
+                Amount = -refunded,
+                OrderId = order.Id,
+                CreatedBy = actorUserId,
+            });
+            paid = order.Total;
+        }
+
+        if (order.PaidStatus == PaidStatus.Paid && order.Total > paid)
+        {
+            order.PaidStatus = PaidStatus.Unpaid; // grew past what was paid: the difference is owed (decision 7)
+        }
+        else if (order.PaidStatus == PaidStatus.Unpaid && paid > 0 && paid >= order.Total)
+        {
+            order.PaidStatus = PaidStatus.Paid; // shrank to what was already paid in part
+        }
+
+        if (delta != 0)
+        {
+            db.LedgerEntries.Add(new LedgerEntry
+            {
+                CookId = order.CookId,
+                CookCustomerId = order.CookCustomerId,
+                Type = LedgerEntryType.Adjustment,
+                Amount = -delta, // old − new: more food is more debt
+                OrderId = order.Id,
+                CreatedBy = actorUserId,
+            });
+        }
+
+        db.OrderItems.RemoveRange(oldItems);
+        db.OrderItems.AddRange(NewItems(order, request.Lines, prices));
+        await db.SaveChangesAsync(cancellationToken);
+
+        var result = credit with { Order = order, AfterClose = true, PreviousTotal = previous, Refunded = refunded };
+        if (beforeCommit is not null)
+        {
+            await beforeCommit(order, result, cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return result;
+    }
+
+    /// <summary>
+    /// The credit limit after the close (decision 8): the order is already in the ledger, so the debt after the edit is
+    /// the ledger moved by the difference plus the open credit orders. The cook only gets a warning, never a refusal.
+    /// </summary>
+    private async Task<OrderResult> CheckCreditAfterCloseAsync(
+        long cookCustomerId, long? creditLimit, Order order, long delta, CancellationToken cancellationToken)
+    {
+        if (order.PaymentMethod != OrderPaymentMethod.Credit)
+        {
+            return new OrderResult();
+        }
+
+        if (!await db.Cooks.AsNoTracking().Select(row => row.CreditAllowed).SingleAsync(cancellationToken))
+        {
+            return OrderResult.Fail(OrderError.CreditNotAllowed);
+        }
+
+        if (creditLimit is not long limit)
+        {
+            return new OrderResult();
+        }
+
+        var now = await CustomerDebt.ComputeAsync(db, cookCustomerId, exceptOrderId: null, cancellationToken);
+        var debt = new CustomerDebt(now.LedgerBalance - delta, now.OpenCreditOrders).Total;
+        return debt > limit
+            ? new OrderResult { CreditLimitExceeded = true, CreditDebt = debt, CreditLimit = limit }
+            : new OrderResult();
+    }
+
+    /// <summary>Takes <see cref="CustomerLock"/> for the order's customer (cook_customer_id never changes), before any row lock.</summary>
+    private async Task LockCustomerOfAsync(long orderId, CancellationToken cancellationToken)
+    {
+        var customerId = await db.Orders.Where(order => order.Id == orderId)
+            .Select(order => (long?)order.CookCustomerId)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (customerId is long id)
+        {
+            await CustomerLock.TakeAsync(db, id, cancellationToken);
+        }
     }
 
     private static bool IsValid(IReadOnlyList<OrderLine> lines, string? comment) =>
@@ -555,6 +743,18 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
         order.Subtotal = lines.Sum(line => line.Qty * prices[line.MenuItemId]);
         order.DeliveryFee = deliveryFee;
         order.Discount = 0; // address bonuses are applied once, when the deadline closes the menu (step 7)
+        order.Total = order.Subtotal + order.DeliveryFee - order.Discount;
+    }
+
+    /// <summary>
+    /// After the close (step 10): new lines, but the delivery fee and discount the close gave the order stay (bonuses are
+    /// applied once, SPEC "Bonuslar"); the discount is capped so the total never goes below zero. Never use
+    /// <see cref="SetAmounts"/> here: it zeroes the discount.
+    /// </summary>
+    private static void SetAmountsAfterClose(Order order, IReadOnlyList<OrderLine> lines, Dictionary<long, long> prices)
+    {
+        order.Subtotal = lines.Sum(line => line.Qty * prices[line.MenuItemId]);
+        order.Discount = Math.Min(order.Discount, order.Subtotal + order.DeliveryFee);
         order.Total = order.Subtotal + order.DeliveryFee - order.Discount;
     }
 

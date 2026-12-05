@@ -68,6 +68,7 @@ const order: Order = {
   paidStatus: 'unpaid',
   comment: null,
   createdAt: '2026-12-05T04:00:00Z',
+  paid: 0,
 }
 
 const orders = (paid: Order['paidStatus'] = 'unpaid'): MenuOrders => ({

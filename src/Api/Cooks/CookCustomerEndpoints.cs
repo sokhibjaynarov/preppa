@@ -26,7 +26,9 @@ public static class CookCustomerEndpoints
     {
         var group = endpoints.MapGroup("/api/cook/customers").RequireCookTenant();
 
-        group.MapGet("", async (string? query, OshpazimDbContext db, CancellationToken cancellationToken) =>
+        // Step 10: every row carries the customer's debt and limit; sort=debt (and debtOnly) puts debtors first for
+        // "Mijozlar va qarzlar"; the default (the order form's picker) stays by name. At most 200 rows (decision 13).
+        group.MapGet("", async (string? query, string? sort, bool? debtOnly, OshpazimDbContext db, CancellationToken cancellationToken) =>
         {
             var customers = db.CookCustomers.AsNoTracking();
             if (!string.IsNullOrWhiteSpace(query))
@@ -37,13 +39,8 @@ public static class CookCustomerEndpoints
                     || (customer.User.Phone != null && EF.Functions.ILike(customer.User.Phone, pattern, "\\")));
             }
 
-            return TypedResults.Ok(await customers
-                .OrderBy(customer => customer.User.FirstName)
-                .Take(200)
-                .Select(customer => new CookCustomerResponse(
-                    customer.Id, customer.UserId, customer.User.FirstName, customer.User.Phone, customer.DefaultAddressId,
-                    customer.User.TelegramUserId == null))
-                .ToListAsync(cancellationToken));
+            return TypedResults.Ok(await CookCustomerDebtEndpoints.ListAsync(
+                db, customers, byDebt: string.Equals(sort, "debt", StringComparison.Ordinal), debtOnly == true, cancellationToken));
         });
 
         group.MapPost("", async Task<Results<Created<CookCustomerResponse>, ValidationProblem, ProblemHttpResult>> (

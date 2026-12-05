@@ -21,7 +21,7 @@ public sealed class JobsOptions
 /// Hangfire (SPEC "Texnologiyalar": recurring jobs, retries, own dashboard, no Redis) with its tables in PostgreSQL
 /// (schema <c>hangfire</c>). Recurring jobs, in UTC (Tashkent is a fixed +05:00): CloseDeadlines, DeadlineReminders
 /// and NightlyOwnerReport (sends once its configured time has come) every minute, RefreshStatsView and
-/// WebhookHealthCheck every 5 minutes, CleanupExpiredLinks at 04:00 Tashkent. The scheduler polls every 5 s, so a
+/// WebhookHealthCheck every 5 minutes, CleanupExpiredLinks at 04:00 Tashkent, DebtReminders on Fridays at 16:00 Tashkent. The scheduler polls every 5 s, so a
 /// minute job starts within seconds of its minute. The dashboard is at <c>/api/admin/hangfire</c>, owner only
 /// (<see cref="Admin.HangfireDashboard"/>).
 /// </summary>
@@ -37,6 +37,8 @@ public static class Jobs
         services.AddSingleton<CloseDeadlinesJob>();
         services.AddSingleton<DeadlineRemindersJob>();
         services.AddScoped<CleanupExpiredLinksJob>();
+        services.AddScoped<Debts.DebtMessages>();
+        services.AddSingleton<Debts.DebtRemindersJob>();
 
         services.AddOptions<JobsOptions>().BindConfiguration(JobsOptions.SectionName);
         var options = configuration.GetSection(JobsOptions.SectionName).Get<JobsOptions>() ?? new JobsOptions();
@@ -80,6 +82,8 @@ public sealed class RecurringJobsRegistrar(IRecurringJobManager jobs) : IHostedS
         var utc = new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc };
         jobs.AddOrUpdate<CloseDeadlinesJob>(CloseDeadlinesJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Minutely(), utc);
         jobs.AddOrUpdate<DeadlineRemindersJob>(DeadlineRemindersJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Minutely(), utc);
+        jobs.AddOrUpdate<Debts.DebtRemindersJob>(
+            Debts.DebtRemindersJob.Id, job => job.RunAsync(CancellationToken.None), Oshpazim.Domain.Finance.DebtReminderSchedule.Cron, utc);
         jobs.AddOrUpdate<CleanupExpiredLinksJob>(CleanupExpiredLinksJob.Id, job => job.RunAsync(CancellationToken.None), CleanupCron, utc);
         jobs.AddOrUpdate<NightlyOwnerReportJob>(NightlyOwnerReportJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Minutely(), utc);
         jobs.AddOrUpdate<RefreshStatsViewJob>(RefreshStatsViewJob.Id, job => job.RunAsync(CancellationToken.None), EveryFiveMinutes, utc);

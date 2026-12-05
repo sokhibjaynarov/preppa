@@ -6,6 +6,7 @@ import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { Button, Confirm, ErrorText, Field, FieldRow, Loading, Screen, Section, Select, Status, TextArea } from '../../ui/ui.tsx'
 import { toNumber } from '../../ui/helpers.ts'
+import { rowGap } from '../../ui/tokens.ts'
 import { keys, useAddresses, useCustomerAddresses, useCustomers, useMenu, useMenuOrders, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
@@ -129,7 +130,7 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
       order
         ? api.put<PlacedOrder>(`/api/cook/orders/${order.id}`, fields)
         : api.post<PlacedOrder>(`/api/cook/menus/${menu.id}/orders`, { clientRequestId: requestId, cookCustomerId: Number(customerId), ...fields }),
-    [keys.orders(menu.id), keys.today, keys.menu(menu.id)],
+    [keys.orders(menu.id), keys.today, keys.menu(menu.id), keys.customerDebts],
     (placed) => {
       if (!placed.creditLimitExceeded) {
         navigation.back()
@@ -152,9 +153,19 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
     if (existing !== null) navigation.replace({ name: 'order-edit', menuId: menu.id, orderId: existing, notice: 'already_ordered' })
   }, [existing, menu.id, navigation])
 
-  const submit = () => save.mutate(undefined)
-  const native = useMainButton(order?.status === 'cancelled' ? null : { text: t('saveOrder'), onClick: submit, loading: save.isPending })
+  // After the close (step 10): the address is fixed (the route is planned), the difference goes to the customer's debt.
+  const afterClose = order !== undefined && (menu.status === 'closed' || menu.status === 'delivered')
   const total = items.reduce((sum, line) => sum + line.qty * (menu.items.find((item) => item.id === line.menuItemId)?.price ?? 0), 0)
+  // As the server sets it after the close: the delivery fee stays, the discount never grows.
+  const newTotal = afterClose ? total + order.deliveryFee - Math.min(order.discount, total + order.deliveryFee) : 0
+  const delta = afterClose ? newTotal - order.total : 0
+  // No customer credit (owner, 2026-12-05): what was paid over the new total, or all of it on a cancel, goes back.
+  const refundOnSave = afterClose ? Math.max(0, order.paid - newTotal) : 0
+  const refundOnCancel = afterClose ? order.paid : 0
+  const [askRefund, setAskRefund] = useState(false)
+  const asking = askRefund && refundOnSave > 0
+  const submit = () => (refundOnSave > 0 && !asking ? setAskRefund(true) : save.mutate(undefined))
+  const native = useMainButton(order?.status === 'cancelled' || asking ? null : { text: t('saveOrder'), onClick: submit, loading: save.isPending })
 
   return (
     <form
@@ -189,6 +200,7 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
           label={t('addressLabel')}
           value={addressId}
           onChange={(event) => setAddressId(event.target.value)}
+          disabled={afterClose}
           options={[
             { value: '', label: t('customerAddress') },
             ...(personal.data ?? []).map((address) => ({
@@ -198,8 +210,9 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
             ...(addresses.data ?? []).map((address) => ({ value: String(address.id), label: address.name })),
           ]}
         />
+        {afterClose && <p className="mb-2 text-[13px] text-tg-hint">{t('orderClosedEditHint')}</p>}
         <ErrorText error={personal.error} />
-        {customer?.managedByCook && <NewCustomerAddress customerId={customer.id} onAdded={(address) => setAddressId(String(address.id))} />}
+        {!afterClose && customer?.managedByCook && <NewCustomerAddress customerId={customer.id} onAdded={(address) => setAddressId(String(address.id))} />}
       </Section>
       <Section title={t('menuDishes')}>
         {menu.items.map((item) => (
@@ -213,6 +226,9 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
           />
         ))}
         <p className="mt-1 border-t border-tg-line pt-3 text-xl font-extrabold">{t('totalSum', { sum: money(total) })}</p>
+        {afterClose && delta !== 0 && (
+          <p className="mt-1 font-semibold">{t('orderDebtDelta', { amount: `${delta > 0 ? '+' : '−'}${money(Math.abs(delta))}` })}</p>
+        )}
       </Section>
       <Section>
         <Select
@@ -224,7 +240,18 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
         <TextArea label={t('comment')} value={comment} onChange={setComment} />
       </Section>
       {!(error instanceof ApiError && error.code === 'already_ordered') && <ErrorText error={error} />}
-      {!native && order?.status !== 'cancelled' && (
+      {asking && (
+        <div className="mb-3 grid gap-2 rounded-control bg-tg-button/10 p-3" role="group" aria-label={t('saveOrder')}>
+          <p className="text-sm">{t('refundNotice', { amount: money(refundOnSave) })}</p>
+          <div className={`grid grid-cols-2 ${rowGap}`}>
+            <Button variant="primary" onClick={() => save.mutate(undefined)} busy={save.isPending}>
+              {t('saveRefundConfirm')}
+            </Button>
+            <Button onClick={() => setAskRefund(false)}>{t('cancel')}</Button>
+          </div>
+        </div>
+      )}
+      {!native && !asking && order?.status !== 'cancelled' && (
         <div className="mb-3">
           <Button variant="primary" type="submit" busy={save.isPending}>
             {t('saveOrder')}
@@ -233,7 +260,13 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
       )}
       {order && order.status !== 'cancelled' && (
         <Section>
-          <Confirm label={t('cancelOrder')} confirmLabel={t('cancelOrderConfirm')} onConfirm={() => cancel.mutate(undefined)} busy={cancel.isPending} />
+          <Confirm
+            label={t('cancelOrder')}
+            confirmLabel={t('cancelOrderConfirm')}
+            hint={refundOnCancel > 0 ? t('refundNotice', { amount: money(refundOnCancel) }) : undefined}
+            onConfirm={() => cancel.mutate(undefined)}
+            busy={cancel.isPending}
+          />
           <ErrorText error={cancel.error} />
         </Section>
       )}

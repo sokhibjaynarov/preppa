@@ -55,6 +55,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
   const [creditBlock, setCreditBlock] = useState(settings.creditBlock)
   const [language, setLanguage] = useState<Language>(settings.language)
   const [notifyEachOrder, setNotifyEachOrder] = useState(settings.notifyEachOrder)
+  const [debtReminders, setDebtReminders] = useState(settings.debtRemindersEnabled)
   const [deliveryFee, setDeliveryFee] = useState(settings.defaultDeliveryFeeSet ? String(settings.defaultDeliveryFee) : '')
 
   const input = (): CookSettingsInput => ({
@@ -68,6 +69,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
     creditBlock,
     language,
     notifyEachOrder,
+    debtRemindersEnabled: debtReminders,
     // Empty = not answered yet: not sent, so the start checklist's step stays open. 0 (free delivery) is an answer.
     defaultDeliveryFee: deliveryFee.trim() === '' ? undefined : (toNumber(deliveryFee) ?? 0),
   })
@@ -135,6 +137,8 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
         <Section title={t('notifications')}>
           <Check label={t('notifyEachOrder')} checked={notifyEachOrder} onChange={setNotifyEachOrder} />
           <small className="text-[13px] text-tg-hint">{t('notifyEachOrderHint')}</small>
+          <Check label={t('debtReminders')} checked={debtReminders} onChange={setDebtReminders} />
+          <small className="text-[13px] text-tg-hint">{t('debtRemindersHint')}</small>
         </Section>
         <ErrorText error={save.error} />
         <Status text={save.isSuccess ? t('saved') : null} />

@@ -19,6 +19,7 @@ namespace Oshpazim.Api.Cooks;
 /// <param name="Language">The cook's own panel and bot language.</param>
 /// <param name="NotifyEachOrder">The platform bot tells the cook about every new order (else only the deadline summary).</param>
 /// <param name="DefaultDeliveryFee">Delivery to a personal address, whole so'm (SPEC "Manzillar va xarita"); null: unchanged. Sent (0 too) = the cook's explicit answer (start checklist).</param>
+/// <param name="DebtRemindersEnabled">"Haftalik qarz eslatmasi" (step 10): Friday 16:00 reminders to customers with a debt; null: unchanged.</param>
 public sealed record CookSettingsRequest(
     int[]? WorkDays,
     TimeOnly? DefaultDeadline,
@@ -30,7 +31,8 @@ public sealed record CookSettingsRequest(
     bool CreditBlock,
     Language Language,
     bool NotifyEachOrder = false,
-    long? DefaultDeliveryFee = null);
+    long? DefaultDeliveryFee = null,
+    bool? DebtRemindersEnabled = null);
 
 public sealed record SubscriptionResponse(CookStatus Status, DateTimeOffset? TrialEndsAt, string? PlanName, long? MonthlyPrice, long? PerOrderPrice);
 
@@ -52,6 +54,7 @@ public sealed record CookSettingsResponse(
     bool NotifyEachOrder,
     long DefaultDeliveryFee,
     bool DefaultDeliveryFeeSet,
+    bool DebtRemindersEnabled,
     SubscriptionResponse Subscription,
     CookBotStatusResponse? Bot);
 
@@ -135,6 +138,11 @@ public static class CookSettingsEndpoints
                 cook.DefaultDeliveryFeeSetAt ??= time.GetUtcNow();
             }
 
+            if (request.DebtRemindersEnabled is bool reminders)
+            {
+                cook.DebtRemindersEnabled = reminders;
+            }
+
             cook.Owner.Language = request.Language;
             await db.SaveChangesAsync(cancellationToken);
             return TypedResults.Ok(await LoadAsync(db, cookId, urls, cancellationToken));
@@ -211,6 +219,7 @@ public static class CookSettingsEndpoints
             cook.NotifyEachOrder,
             cook.DefaultDeliveryFee,
             cook.DefaultDeliveryFeeSetAt is not null,
+            cook.DebtRemindersEnabled,
             new SubscriptionResponse(cook.Status, cook.TrialEndsAt, plan?.Name, plan?.MonthlyPrice, plan?.PerOrderPrice),
             bot);
     }

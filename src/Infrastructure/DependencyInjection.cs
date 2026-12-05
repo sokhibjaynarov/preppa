@@ -80,6 +80,7 @@ public static class DependencyInjection
         services.AddScoped<Users.TelegramUserStore>();
         services.AddScoped<Orders.OrderService>();
         services.AddScoped<Orders.OrderPayments>();
+        services.AddScoped<Orders.CustomerPayments>();
         services.AddScoped<Menus.MenuCloser>();
 
         // Singleton on purpose: every merge opens its own scope, so its context never inherits a request's tenant.

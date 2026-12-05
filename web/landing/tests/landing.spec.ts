@@ -75,7 +75,7 @@ test('every CTA opens the platform bot with src_landing', async ({ page }) => {
   await expect(page.getByText(`@${bot}`, { exact: true })).toBeVisible()
 })
 
-test('features not in the pilot carry a "Tez orada" badge', async ({ page }) => {
+test('features not in the pilot carry a "Tez orada" badge; the debt ledger is live (step 10)', async ({ page }) => {
   await page.goto('/')
   const reports = page.locator('[data-feature="hisobotlar"]')
   await expect(reports.getByRole('heading', { name: /Hisobotlar/ })).toBeVisible()
@@ -83,10 +83,10 @@ test('features not in the pilot carry a "Tez orada" badge', async ({ page }) => 
 
   const ledger = page.locator('[data-feature="qarz-daftari"]')
   await expect(ledger.getByRole('heading', { name: 'Qarz daftari' })).toBeVisible()
-  await expect(ledger.getByText('Tez orada', { exact: true })).toBeVisible()
+  await expect(ledger.getByText('Tez orada', { exact: true })).toHaveCount(0)
   await expect(ledger.getByText(/Mijozlar balansi roʻyxati va haftalik eslatma/)).toBeVisible()
 
-  await expect(page.getByText('Tez orada', { exact: true })).toHaveCount(2)
+  await expect(page.getByText('Tez orada', { exact: true })).toHaveCount(1)
 })
 
 test('page has one h1, landmarks and anchor targets', async ({ page }) => {

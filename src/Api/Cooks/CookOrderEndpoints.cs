@@ -9,6 +9,7 @@ using Oshpazim.Api.Telegram.Outbox;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Orders;
+using Oshpazim.Domain.Users;
 using Oshpazim.Infrastructure.Orders;
 using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
@@ -26,6 +27,7 @@ public sealed record CookChangeOrderRequest(long AddressId, List<OrderLineReques
 
 public sealed record OrderItemResponse(long MenuItemId, string Name, int Qty, long UnitPrice, long LineTotal);
 
+/// <param name="Paid">Paid on the order so far, from the ledger (payments less refunds); never above <paramref name="Total"/>.</param>
 public sealed record CookOrderDetail(
     long Id,
     long MenuId,
@@ -44,10 +46,12 @@ public sealed record CookOrderDetail(
     OrderPaymentMethod PaymentMethod,
     PaidStatus PaidStatus,
     string? Comment,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    long Paid);
 
 /// <param name="CreditLimitExceeded">Accepted over the customer's credit limit: the cook only warns.</param>
-public sealed record PlacedOrderResponse(CookOrderDetail Order, bool CreditLimitExceeded);
+/// <param name="Refunded">Given back to the customer by this cancel or edit (what was paid over the new total); 0 otherwise.</param>
+public sealed record PlacedOrderResponse(CookOrderDetail Order, bool CreditLimitExceeded, long Refunded = 0);
 
 /// <param name="Method">How the money came: <c>cash</c> or <c>card</c> (transfer).</param>
 public sealed record MarkPaidRequest(PaymentMethod Method);
@@ -155,17 +159,40 @@ public static class CookOrderEndpoints
             : TypedResults.Ok(body);
     }
 
+    /// <summary>
+    /// Changes an order; step 10: also on a closed menu (ledger adjustment of the difference, bonuses kept, the address
+    /// locked), and the customer hears old → new from the cook's bot.
+    /// </summary>
     private static async Task<Results<Ok<PlacedOrderResponse>, NotFound, ProblemHttpResult>> ChangeAsync(
-        long id, CookChangeOrderRequest request, OshpazimDbContext db, OrderService orders, CancellationToken cancellationToken)
+        long id, CookChangeOrderRequest request, ClaimsPrincipal user, OshpazimDbContext db, OrderService orders, BotTexts texts,
+        BotOutbox outbox, DueMenus dueMenus, AfterCommit afterCommit, CancellationToken cancellationToken)
     {
+        if (await db.Orders.Where(order => order.Id == id).Select(order => (long?)order.MenuId).FirstOrDefaultAsync(cancellationToken) is long menuId)
+        {
+            // Past the deadline but not closed yet: close it now, so this becomes an edit after the close.
+            await dueMenus.CloseIfDueAsync(menuId, cancellationToken);
+        }
+
         var result = await orders.ChangeAsync(
-            id, new ChangeOrderRequest(request.AddressId, Lines(request.Items), request.PaymentMethod, request.Comment), cancellationToken);
+            id,
+            new ChangeOrderRequest(request.AddressId, Lines(request.Items), request.PaymentMethod, request.Comment),
+            cancellationToken,
+            beforeCommit: async (order, changed, ct) =>
+            {
+                if (changed.AfterClose && changed.PreviousTotal != order.Total)
+                {
+                    await TellCustomerEditedAsync(db, texts, outbox, order, changed.PreviousTotal!.Value, changed.Refunded, ct);
+                }
+            },
+            allowClosedMenu: true,
+            actorUserId: user.GetUserId());
         if (result.Error is not null)
         {
             return Problem(result);
         }
 
-        return TypedResults.Ok(new PlacedOrderResponse((await LoadAsync(db, [id], cancellationToken)).Single(), result.CreditLimitExceeded));
+        afterCommit.Run();
+        return TypedResults.Ok(new PlacedOrderResponse((await LoadAsync(db, [id], cancellationToken)).Single(), result.CreditLimitExceeded, result.Refunded));
     }
 
     private static async Task<Results<Ok<PlacedOrderResponse>, NotFound, ProblemHttpResult>> CancelAsync(
@@ -187,7 +214,7 @@ public static class CookOrderEndpoints
             {
                 if (cancelled.AfterClose)
                 {
-                    await TellCustomerCancelledAsync(db, texts, outbox, order, ct);
+                    await TellCustomerCancelledAsync(db, texts, outbox, order, cancelled.Refunded, ct);
                 }
             });
         if (result.Error is not null)
@@ -196,7 +223,7 @@ public static class CookOrderEndpoints
         }
 
         afterCommit.Run();
-        return TypedResults.Ok(new PlacedOrderResponse((await LoadAsync(db, [id], cancellationToken)).Single(), CreditLimitExceeded: false));
+        return TypedResults.Ok(new PlacedOrderResponse((await LoadAsync(db, [id], cancellationToken)).Single(), CreditLimitExceeded: false, result.Refunded));
     }
 
     /// <summary>"To'landi" for one order: cash or card transfer.</summary>
@@ -235,11 +262,45 @@ public static class CookOrderEndpoints
     };
 
     /// <summary>
+    /// The cook changed an order after the close (step 10, decision 9): the customer hears old → new from the cook's bot,
+    /// if it may message them. Runs in the change transaction.
+    /// </summary>
+    private static async Task TellCustomerEditedAsync(
+        OshpazimDbContext db, BotTexts texts, BotOutbox outbox, Order order, long previousTotal, long refunded, CancellationToken cancellationToken)
+    {
+        var customer = await db.CookCustomers.AsNoTracking()
+            .Where(profile => profile.Id == order.CookCustomerId && profile.CanMessage
+                && profile.User.TelegramUserId != null && profile.User.DeletedAt == null)
+            .Select(profile => new { TelegramUserId = profile.User.TelegramUserId!.Value, profile.User.Language })
+            .FirstOrDefaultAsync(cancellationToken);
+        var bot = await db.CookBots.AsNoTracking().Where(row => row.Status == CookBotStatus.Active)
+            .Select(row => (long?)row.BotId).FirstOrDefaultAsync(cancellationToken);
+        if (customer is null || bot is not long botId)
+        {
+            return;
+        }
+
+        var cook = await db.Cooks.AsNoTracking().Select(row => row.DisplayName).SingleAsync(cancellationToken);
+        var date = await db.DailyMenus.Where(menu => menu.Id == order.MenuId).Select(menu => menu.Date).SingleAsync(cancellationToken);
+        var items = (await LoadAsync(db, [order.Id], cancellationToken)).Single().Items;
+        outbox.Send(botId, customer.TelegramUserId, await texts.GetAsync(
+            "bot.order_edited_after_close",
+            customer.Language,
+            order.CookId,
+            cancellationToken,
+            ("cook", cook),
+            ("date", CookNotifications.Date(date)),
+            ("items", string.Join(", ", items.Select(item => $"{item.Name} × {item.Qty}"))),
+            ("old", DeadlineSummary.Format(previousTotal)),
+            ("new", DeadlineSummary.Format(order.Total))) + await RefundLineAsync(texts, customer.Language, order.CookId, refunded, cancellationToken));
+    }
+
+    /// <summary>
     /// The cook cancelled an order after the close: the customer hears it from the cook's bot, if it may message them.
     /// Runs in the cancel transaction.
     /// </summary>
     private static async Task TellCustomerCancelledAsync(
-        OshpazimDbContext db, BotTexts texts, BotOutbox outbox, Order order, CancellationToken cancellationToken)
+        OshpazimDbContext db, BotTexts texts, BotOutbox outbox, Order order, long refunded, CancellationToken cancellationToken)
     {
         var customer = await db.CookCustomers.AsNoTracking()
             .Where(profile => profile.Id == order.CookCustomerId && profile.CanMessage
@@ -263,8 +324,14 @@ public static class CookOrderEndpoints
             cancellationToken,
             ("cook", cook),
             ("date", CookNotifications.Date(date)),
-            ("items", string.Join(", ", items.Select(item => $"{item.Name} × {item.Qty}")))));
+            ("items", string.Join(", ", items.Select(item => $"{item.Name} × {item.Qty}")))) + await RefundLineAsync(texts, customer.Language, order.CookId, refunded, cancellationToken));
     }
+
+    /// <summary>"X so'm sizga qaytariladi." after a cancel or edit that gave money back (no customer credit, step 10).</summary>
+    private static async Task<string> RefundLineAsync(BotTexts texts, Language language, long cookId, long refunded, CancellationToken cancellationToken) =>
+        refunded > 0
+            ? await texts.GetAsync("bot.order_refunded", language, cookId, cancellationToken, ("amount", DeadlineSummary.Format(refunded)))
+            : string.Empty;
 
     internal static List<OrderLine> Lines(List<OrderLineRequest>? items) =>
         (items ?? []).Select(item => new OrderLine(item.MenuItemId, item.Qty)).ToList();
@@ -286,6 +353,7 @@ public static class CookOrderEndpoints
             "already_ordered", "The customer already has an order for this menu.", ("existingOrderId", result.ExistingOrderId)),
         OrderError.RequestIdInUse => CookProblems.Conflict("request_id_in_use", "This request id belongs to another order."),
         OrderError.OrderNotEditable => CookProblems.Conflict("order_not_editable", "The order can no longer be changed."),
+        OrderError.OrderAddressLocked => CookProblems.Conflict("order_address_locked", "After the close the address cannot change."),
         _ => throw new ArgumentOutOfRangeException(nameof(result), result.Error, null),
     };
 
@@ -299,6 +367,12 @@ public static class CookOrderEndpoints
             .Join(db.Dishes, row => row.DishId, dish => dish.Id, (row, dish) => new { row.item, dish.Name })
             .ToListAsync(cancellationToken);
         var itemsByOrder = items.ToLookup(row => row.item.OrderId);
+        var paid = await db.LedgerEntries.AsNoTracking()
+            .Where(entry => entry.OrderId != null && ids.Contains(entry.OrderId.Value)
+                && (entry.Type == LedgerEntryType.Payment || entry.Type == LedgerEntryType.Refund))
+            .GroupBy(entry => entry.OrderId!.Value)
+            .Select(group => new { OrderId = group.Key, Sum = group.Sum(entry => entry.Amount) })
+            .ToDictionaryAsync(row => row.OrderId, row => row.Sum, cancellationToken);
 
         return orders
             .OrderBy(row => ids.IndexOf(row.order.Id))
@@ -314,7 +388,7 @@ public static class CookOrderEndpoints
                         .Select(item => new OrderItemResponse(item.item.MenuItemId, item.Name, item.item.Qty, item.item.UnitPrice, item.item.LineTotal))
                         .ToList(),
                     row.order.Subtotal, row.order.DeliveryFee, row.order.Discount, row.order.Total, row.order.PaymentMethod,
-                    row.order.PaidStatus, row.order.Comment, row.order.CreatedAt);
+                    row.order.PaidStatus, row.order.Comment, row.order.CreatedAt, paid.GetValueOrDefault(row.order.Id));
             })
             .ToList();
     }

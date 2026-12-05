@@ -23,6 +23,9 @@ public sealed class Payment : ICookOwned
 
     public string? Note { get; set; }
 
+    /// <summary>The cook's request id (step 10): a repeated "To'lovni belgilash" returns this payment, not a second one.</summary>
+    public Guid? ClientRequestId { get; set; }
+
     /// <summary>User id of whoever recorded it; null when a courier did.</summary>
     public long? CreatedBy { get; set; }
 

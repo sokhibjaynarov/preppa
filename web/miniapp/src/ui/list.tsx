@@ -3,8 +3,12 @@ import { t } from '../i18n/index.ts'
 import { Icon } from './Icon.tsx'
 
 /** Rows on one rounded card, divided by hairlines. */
-export function List({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <ul className={`mb-3 divide-y divide-tg-line overflow-hidden rounded-card bg-tg-section ${className}`}>{children}</ul>
+export function List({ children, className = '', label }: { children: ReactNode; className?: string; label?: string }) {
+  return (
+    <ul aria-label={label} className={`mb-3 divide-y divide-tg-line overflow-hidden rounded-card bg-tg-section ${className}`}>
+      {children}
+    </ul>
+  )
 }
 
 /** A plain row; `done` marks a checklist step (`data-done`). */

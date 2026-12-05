@@ -4,7 +4,7 @@ namespace Oshpazim.Infrastructure.Telegram.Bots;
 /// A Bot API call failed after any 429 retries; the failure is already in <c>bot_errors</c>. The message names
 /// only the method and the error code: never a token, a URL or a request body.
 /// </summary>
-public sealed class BotCallFailedException(string method, int? errorCode, string? description)
+public sealed class BotCallFailedException(string method, int? errorCode, string? description, TimeSpan? retryAfter = null)
     : Exception($"Telegram {method} failed with error code {errorCode?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "none"}.")
 {
     /// <summary>Telegram's <c>error_code</c> (an HTTP status), or null when no answer came back.</summary>
@@ -14,6 +14,9 @@ public sealed class BotCallFailedException(string method, int? errorCode, string
     public string? Description { get; } = description;
 
     public string Method { get; } = method;
+
+    /// <summary>On a 429: Telegram's <c>retry_after</c>, the earliest the call may be made again.</summary>
+    public TimeSpan? RetryAfter { get; } = retryAfter;
 
     /// <summary>Telegram rejected the token: revoked, replaced or deleted.</summary>
     public bool IsUnauthorized => ErrorCode == 401;
