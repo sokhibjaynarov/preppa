@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { Icon } from './Icon.tsx'
 import { Button, Section, Segmented } from './ui.tsx'
+import { controlBox } from './tokens.ts'
 
 describe('Icon', () => {
   it('is decoration for assistive technology, drawn at the asked size', () => {
@@ -57,5 +58,28 @@ describe('Segmented', () => {
     expect(screen.getByRole('radio', { name: 'Naqd' })).toBeChecked()
     await userEvent.setup().click(screen.getByRole('radio', { name: 'Karta' }))
     expect(onChange).toHaveBeenCalledWith('card')
+  })
+
+  it('each segment is a 44 px tap target (controlBox), not only the outer group', () => {
+    const { container } = render(
+      <Segmented
+        label="Davr"
+        value="day"
+        onChange={() => {}}
+        options={[
+          { value: 'day', label: 'Kun' },
+          { value: 'week', label: 'Hafta' },
+          { value: 'month', label: 'Oy' },
+        ]}
+      />,
+    )
+    const group = container.querySelector('[role=radiogroup]')
+    const labels = [...container.querySelectorAll('[role=radiogroup] label')]
+    expect(labels).toHaveLength(3)
+    for (const label of labels) {
+      expect(label.className.split(/\s+/)).toEqual(expect.arrayContaining(controlBox.split(' ')))
+    }
+    // The padded wrapper must not be the only 44 px box: its padding would shrink the segments.
+    expect(group?.className ?? '').not.toContain('min-h-11')
   })
 })

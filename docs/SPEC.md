@@ -159,7 +159,7 @@ Oshpaz paneli ham Mini App ichida (oshpaz rejimi), chunki uy oshpazlari telefond
    - Kuryer uchun havola (13-qadam)
 7. **Manzillar** (9-qadam; 5-qadamda "Ofislar"): oshpazning umumiy manzillari xaritada va ro'yxatda. Har birida nom, xaritadagi nuqta (xaritadan yoki "Hozirgi joylashuvim" bilan), manzil matni, kirish, qavat, xonadon yoki xona, mo'ljal, izoh, mas'ul shaxs va telefoni, yetkazish narxi, bog'langan guruhlar, bonus qoidalari. Mijozlarning shaxsiy manzillari bu ro'yxatda yo'q: ular buyurtmada, xulosada va mijoz kartasida ko'rinadi. Bog'langan guruhlar guruh ekranida, bonus qoidalari "Bonus qoidalari" ekranida belgilanadi.
 8. **Mijozlar va qarzlar** (10-qadam; "Ko'proq"dagi birinchi qator): ro'yxat (qarzdorlar birinchi, qidiruv, "Faqat qarzdorlar"; 200 tagacha), mijoz kartasi: jami qarz (yopilgan buyurtmalar qarzi + ochiq nasiya), to'lanmagan buyurtmalar qoldig'i bilan, umumiy summa bilan to'lov (naqd yoki karta, izoh), nasiya limiti (bo'sh — cheklanmagan, 0–100 000 000 so'm, `audit_log`), hisob-kitob xabari (tasdiq bilan botda yuborish yoki matnni nusxalash), shaxsiy manzillar va oxirgi 20 ta to'lov.
-9. **Hisobotlar** (12-qadam): kunlik, haftalik va oylik tushum, eng ko'p sotilgan taomlar, umumiy manzillar reytingi, to'lanmagan summa.
+9. **Hisobotlar** (12-qadam; "Ko'proq"dagi ikkinchi qator, `GET /api/cook/reports?granularity=day|week|month&anchor=yyyy-MM-dd`): kun (oxirgi 14), hafta (dushanba–yakshanba, oxirgi 8) va oy (oxirgi 12) bo'yicha ikki raqam yonma-yon — **Sotuv** (bekor qilinmagan buyurtmalar summasi, menyu sanasi bo'yicha, admin GMV'si bilan bir xil) va **Tushum** (olingan pul − qaytarilgan pul, pul olingan Toshkent kuni bo'yicha; refund kuni manfiy bo'lishi mumkin va shunday ko'rsatiladi). Tanlangan davr uchun: buyurtmalar soni, o'rtacha chek, "Olingan / qaytarilgan" (qaytarilgan bo'lsa), eng ko'p sotilgan 10 taom (soni va summasi), manzillar reytingi (umumiy manzillar buyurtmalar soni, keyin summa bo'yicha; barcha shaxsiy manzillar bitta "Shaxsiy manzillar" qatorida, nomsiz). **To'lanmagan summa** — hozirgi qarz (`CustomerDebt`, "Mijozlar va qarzlar" bilan bir xil), bosilsa shu ekranga o'tadi. Grafik — CSS ustunlar, bosilmaydi; davr ostidagi 44 px qatorlardan tanlanadi. Hisobot ochilganda view yangilanadi (jarayon bo'yicha 30 soniyada ko'pi bilan bir marta, `Reports:RefreshInterval`). Eksport va botda hisobot yo'q (15-qadam backlog'i).
 10. **Sozlamalar**: bot profili (nom, tavsif, rasm), ish kunlari, standart deadline va yetkazish vaqti, shaxsiy manzilga yetkazish narxi (`cooks.default_delivery_fee`; 9-qadam), to'lov ma'lumotlari (mijozga ko'rsatiladigan karta raqami, keyinroq Click/Payme), nasiyaga ruxsat, til, "har bir yangi buyurtma haqida xabar" (`cooks.notify_each_order`, standart: faqat xulosa), obuna holati va tarif.
 
 ## Kuryer
@@ -478,7 +478,7 @@ Landing page oshpazlarni jalb qiladi va bitta harakatga chaqiradi: platforma bot
 | Yakuniy chaqiruv | "Telegram'da yozish" tugmasi |
 
 - Tugmalar `t.me/<platforma_bot>?start=src_landing` havolasini ochadi. `src_` parametri `cooks.source`ga yoziladi, shunda oshpaz qayerdan kelgani ko'rinadi.
-- Landing pilotda hali yo'q imkoniyatni va'da qilmaydi (8-qadam qarori): 1-bosqichda yo'q narsa "Tez orada" belgisi bilan chiqadi. Hozir: "Hisobotlar" kartasi (12-qadam). "Qarz daftari"dagi mijozlar balansi ro'yxati va haftalik eslatma 10-qadamda chiqdi, belgisi olindi.
+- Landing pilotda hali yo'q imkoniyatni va'da qilmaydi (8-qadam qarori): 1-bosqichda yo'q narsa "Tez orada" belgisi bilan chiqadi. "Qarz daftari"dagi mijozlar balansi ro'yxati va haftalik eslatma 10-qadamda, "Hisobotlar" 12-qadamda chiqdi, belgilari olindi; hozir sahifada "Tez orada" yo'q (`SoonBadge` komponenti keyingisi uchun qoladi).
 - Build paytidagi o'zgaruvchilar (`web/landing/.env.example`): `PUBLIC_PLATFORM_BOT_USERNAME` (majburiy, bo'lmasa build to'xtaydi), `PUBLIC_PRICE_MONTHLY` (bo'sh bo'lsa FAQ javobi faqat "Sinov davri bepul."), `PUBLIC_CONTACT_PHONE`, `PUBLIC_CONTACT_TELEGRAM` (bo'sh bo'lsa ko'rinmaydi), `PUBLIC_CF_ANALYTICS_TOKEN`, `PUBLIC_SITE_URL`.
 - Sahifa shaxsiy ma'lumot yig'maydi: forma yo'q, faqat Telegram havolasi.
 - Texnik: statik sayt (Astro), Cloudflare Pages'da, o'z domeni va HTTPS bilan.
@@ -601,7 +601,12 @@ Platforma yig'indilari (faol oshpazlar, buyurtmalar, GMV, 30 kunlik grafik) faqa
 | Menyusiz ish kunlari | Bugundan orqaga uzilmagan, menyu e'lon qilinmagan ish kunlari (ro'yxatdan o'tgan kundan beri). Bugun deadline'i (menyu bo'lmasa oshpazning standart deadline'i, u ham bo'lmasa 12:00) o'tgach sanaladi |
 | Buyurtmalar soni | status ≠ cancelled bo'lgan buyurtmalar |
 | GMV | Bekor qilinmagan buyurtmalar `total` yig'indisi (to'langan va to'lanmagan) |
-| O'rtacha chek | GMV / buyurtmalar soni |
+| O'rtacha chek | GMV / buyurtmalar soni, butun so'mga pastga; buyurtma 0 bo'lsa 0 |
+| Sotuv (oshpaz hisoboti) | GMV, menyu sanasi bo'yicha (`v_cook_daily_stats`); refund sotuvdan ayirilmaydi — bekor qilingan buyurtma o'zi chiqib ketadi (12-qadam) |
+| Tushum (oshpaz hisoboti) | Σ `payment` − Σ qaytarilgan (`refund` yozuvlari manfiy, ya'ni Σ `payment` + Σ `refund`), ledger yozuvi yozilgan Toshkent kuni bo'yicha; `order_charge` va `adjustment` pul emas (12-qadam) |
+| Qaytarilgan | Davrdagi `refund` yozuvlari summasi (musbat ko'rsatiladi) |
+| To'lanmagan summa | Oshpaz mijozlari `CustomerDebt.Total` yig'indisi (ledger qarzi + ochiq nasiya), hozirgi holat |
+| Hafta | Dushanba 00:00 – yakshanba 23:59 Toshkent; oy — kalendar oyi |
 | Unikal mijozlar | Davr ichidagi turli `cook_customer_id`lar soni |
 | MRR | active va past\_due oshpazlar bo'yicha: monthly\_price + per\_order\_price × oxirgi 30 kun buyurtmalari |
 | Ketib qolish xavfi | trial yoki active oshpaz 2 ketma-ket ish kuni menyu chiqarmagan |
@@ -688,6 +693,11 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Yopilgan menyudagi to'langan (to'liq yoki qisman) buyurtma bekor qilinsa yoki to'langanidan kamaytirilsa, ortig'i shu tranzaksiyada `refund` bilan mijozga qaytariladi; oshpaz tasdiqda "X so'm mijozga qaytariladi"ni ko'radi, mijoz xabarida summa bor; takroriy bekor qilish ikkinchi refund yozmaydi. (10-qadam)
 - [ ] Tasodifiy to'lov, tahrir va bekor qilish ketma-ketligidan keyin: ledger yig'indisi = −Σ(faol buyurtma summalari) + Σ(to'lovlar) + Σ(refund'lar); mijoz balansi hech qachon musbat emas (kredit yo'q); har buyurtmada 0 ≤ to'langan ≤ summa, bekor qilinganida to'langan = 0; to'lanmagan buyurtmalar qoldiqlari yig'indisi = ledger qarzi. (10-qadam, invariant testi)
 - [ ] Mini App'da oshpaz "Mijozlar va qarzlar"ni 390 va 360 px da gorizontal aylanishsiz ochadi; kontrollar 44 px. (10-qadam)
+- [ ] Hisobotdagi bugungi va 7 kunlik sotuv va buyurtmalar admin panelning shu oshpaz uchun raqamlari bilan bir xil (bitta view). (12-qadam)
+- [ ] Tushum faqat `payment` va `refund` yozuvlaridan, pul olingan Toshkent kuni bo'yicha (19:00 UTC — ertasi kun; yakshanba 23:59 — o'tgan hafta; oy almashuvi); to'langan buyurtma bekor qilinsa: sotuvdan chiqadi, refund kuni tushum manfiy, haftasi 0. (12-qadam)
+- [ ] Faqat yopilgan menyular bo'lsa: Σ sotuv − Σ tushum = −Σ ledger; taomlar summasi = buyurtmalar subtotal'i, manzillar summasi = sotuv; to'lanmagan summa = mijozlar ro'yxatidagi jami (tasodifiy ketma-ketlik invarianti). (12-qadam)
+- [ ] Hisobotda boshqa oshpazning taomi, manzili yoki mijozi ko'rinmaydi; shaxsiy manzillar faqat bitta nomsiz qatorda. (12-qadam)
+- [ ] "Hisobotlar" 390 va 360 px da gorizontal aylanishsiz; davr qatorlari va Kun/Hafta/Oy 44 px. (12-qadam)
 - [ ] Menyu e'lon qilinganda tanlangan har bir guruh uchun `menu_posts`da `pending` qator yaratiladi. (4–5-qadam)
 
 **Platforma va xavfsizlik**
@@ -762,7 +772,7 @@ AI'ga hujjatni bir yo'la bermang: bo'limma-bo'lim qurdiring va har qadamdan keyi
 9. **Manzillar**: "Ofis" o'rniga yagona "Manzil" (umumiy va shaxsiy), `offices` → `addresses` migratsiyasi, buyurtmada manzil nusxasi, xarita (MapLibre + OpenFreeMap, lazy chunk), joylashuv (LocationManager, bot orqali zaxira yo'l), oshpaz panelida xarita. AI'ga "Manzillar va xarita" bo'limini bering.
 10. **Qarzlar** (bajarildi): "Mijozlar va qarzlar" ekrani, mijoz balansi, umumiy summa bilan to'lov (eng eskisidan), yopilgan menyudagi buyurtmani tahrirlash (ledger tuzatishi bilan), haftalik qarz eslatmasi (DebtReminders).
 11. **Billing**: tariflar, GenerateInvoices, TrialAndDueChecks (sinov eslatmasi, `past_due`, `churned`), hisob-faktura ogohlantirishlari, admin "Billing" bo'limi va oshpaz kartasining "Billing" tabi.
-12. **Hisobotlar**: oshpaz hisobotlari (kunlik, haftalik, oylik tushum, eng ko'p sotilgan taomlar, umumiy manzillar reytingi, to'lanmagan summa).
+12. **Hisobotlar** (bajarildi): oshpaz hisobotlari (kunlik, haftalik, oylik sotuv va tushum, eng ko'p sotilgan taomlar, umumiy manzillar reytingi, to'lanmagan summa).
 13. **Kuryer**: kuryer havolasi, xarita va navigator havolalari, "Yo'lga chiqdim" va "Yetkazildi", mijozga bot xabarlari, naqd summa va solishtirma.
 14. **To'liq admin panel**: oshpaz kartasining qolgan tablari (bot va guruhlar, manzillar, xatolar, audit), buyurtmalar jadvali, texnik monitoring, xabarnoma, sozlamalar, audit log, oshpaz nomidan kirish, bloklash.
 15. **Backlog va rus tili**: rus tili (landing'ning rus versiyasi, Mini App, admin va bot matnlarining rus tarjimasi to'liq). Backlog (5-qadam review'idan, mayda kamchiliklar):
