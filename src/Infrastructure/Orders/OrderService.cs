@@ -714,7 +714,9 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
 
         if (allowClosedMenu && menu?.Status == MenuStatus.Closed)
         {
-            return order.Status is OrderStatus.Accepted or OrderStatus.Preparing
+            // Step 13 decision 9: an order on the way may still be cancelled or changed by the cook (the customer was
+            // not in, refused it); a delivered one is final.
+            return order.Status is OrderStatus.Accepted or OrderStatus.Preparing or OrderStatus.OnTheWay
                 ? (order, menu, null)
                 : (null, null, OrderError.OrderNotEditable);
         }
