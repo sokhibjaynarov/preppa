@@ -10,6 +10,7 @@ export type CookRoute =
   | { name: 'menu-edit'; id: number }
   | { name: 'orders'; menuId?: number }
   | { name: 'summary'; menuId: number }
+  | { name: 'courier'; menuId: number }
   | { name: 'order-new'; menuId: number }
   | { name: 'order-edit'; menuId: number; orderId: number; notice?: 'already_ordered' | 'credit_limit' }
   | { name: 'dishes' }
@@ -43,6 +44,7 @@ export function tabOf(route: CookRoute): Tab {
     case 'order-new':
     case 'order-edit':
     case 'summary':
+    case 'courier':
       return 'orders'
     case 'dishes':
     case 'dish':

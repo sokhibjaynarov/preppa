@@ -20,6 +20,12 @@ public enum PaymentError
 
     /// <summary>Only cash and card transfers are marked by hand.</summary>
     InvalidMethod,
+
+    /// <summary>
+    /// Step 13 decision 12: a courier entered cash for one of the orders; the cook confirms or rejects that first, so the
+    /// same cash is never counted twice.
+    /// </summary>
+    PendingCourierPayments,
 }
 
 /// <param name="PaidOrderIds">Orders this call marked paid (none for a repeat).</param>
@@ -109,6 +115,12 @@ public sealed class OrderPayments(OshpazimDbContext db, TimeProvider clock)
             cancellationToken);
         var orders = await db.Orders.Where(order => ids.Contains(order.Id) && order.MenuId == menuId)
             .OrderBy(order => order.Id).ToListAsync(cancellationToken);
+        if (await db.Payments.AnyAsync(
+                payment => payment.OrderId != null && ids.Contains(payment.OrderId.Value) && payment.Status == PaymentStatus.Pending,
+                cancellationToken))
+        {
+            return new PaymentResult([], PaymentError.PendingCourierPayments);
+        }
 
         // Step 10: an order may already be paid in part (a payment by total amount); "To'landi" pays what is left.
         var paidSoFar = await db.LedgerEntries

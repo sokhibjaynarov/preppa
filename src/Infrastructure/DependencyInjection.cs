@@ -82,6 +82,9 @@ public static class DependencyInjection
         services.AddScoped<Orders.OrderPayments>();
         services.AddScoped<Orders.CustomerPayments>();
         services.AddScoped<Menus.MenuCloser>();
+        services.AddScoped<Courier.CourierLinks>();
+        services.AddScoped<Courier.CourierPaymentConfirmations>();
+        services.AddScoped<Courier.CourierReconciliation>();
 
         // Singleton on purpose: every merge opens its own scope, so its context never inherits a request's tenant.
         services.AddSingleton<Users.CustomerProfileMerger>();

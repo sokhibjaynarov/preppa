@@ -86,6 +86,9 @@ public static class SchemaExpectations
         // Step 10: a repeated "To'lovni belgilash" creates one payment; a reminder or statement goes once per key.
         new("payments", "cook_id, client_request_id", "client_request_id IS NOT NULL", false),
         new("debt_notices", "cook_customer_id, kind, notice_key", null, false),
+
+        // Step 13: an order has at most one courier-entered (pending) cash payment; a correction updates it.
+        new("payments", "order_id", "status = 'pending'::text", false),
         new("bonus_applications", "rule_id, order_id", null, false),
         new("outbox_messages", "alert_key, chat_id", "alert_key IS NOT NULL", false),
 

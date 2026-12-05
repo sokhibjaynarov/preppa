@@ -4,6 +4,7 @@ using Oshpazim.Api.Addresses;
 using Oshpazim.Api.Admin;
 using Oshpazim.Api.Auth;
 using Oshpazim.Api.Cooks;
+using Oshpazim.Api.Courier;
 using Oshpazim.Api.Customers;
 using Oshpazim.Api.Deadlines;
 using Oshpazim.Api.Maps;
@@ -45,6 +46,7 @@ builder.Services.AddOwnerAndAdmin();
 builder.Services.AddOshpazimJobs(builder.Configuration);
 builder.Services.AddMaps();
 builder.Services.AddCookReports();
+builder.Services.AddCourier();
 
 var app = builder.Build();
 
@@ -58,6 +60,7 @@ if (app.Services.GetRequiredService<IOptions<DatabaseOptions>>().Value.ApplyMigr
 // Empty 4xx responses (401, 403, 404) get a generic ProblemDetails body: no failure reason.
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseCourierHeaders();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
@@ -92,9 +95,11 @@ app.MapCookCustomerDebtEndpoints();
 app.MapCookSettingsEndpoints();
 app.MapCookTodayEndpoints();
 app.MapCookReportEndpoints();
+app.MapCookCourierEndpoints();
 app.MapPhoneEndpoints();
 app.MapLocationRequestEndpoints();
 app.MapMapsEndpoints();
+app.MapCourierEndpoints();
 app.MapCustomerProfileEndpoints();
 app.MapCustomerAddressEndpoints();
 app.MapCustomerMenuEndpoints();

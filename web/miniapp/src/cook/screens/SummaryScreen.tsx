@@ -6,7 +6,7 @@ import { addressDetails, placeName } from '../../ui/address.ts'
 import { Hero, Stat, StatusPill } from '../../ui/display.tsx'
 import { Button, Empty, ErrorText, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { keys, useMenuSummary, useSave } from '../queries.ts'
-import { useApi } from '../routes.ts'
+import { useApi, useNavigation } from '../routes.ts'
 
 /**
  * A personal stop is named after its customer ("Aziz (Uy)"): two customers may both call theirs "Uy". Hidden from an
@@ -41,6 +41,7 @@ function AddressCashPaid({ summary, address }: { summary: MenuSummary; address: 
  */
 export function SummaryScreen({ menuId }: { menuId: number }) {
   const api = useApi()
+  const navigation = useNavigation()
   const summary = useMenuSummary(menuId)
   const data = summary.data
 
@@ -91,6 +92,14 @@ export function SummaryScreen({ menuId }: { menuId: number }) {
                 ))}
               </Section>
               <Section title={t('summaryDelivery')} labelled>
+                {/* Step 13: after the close the stops can go to a courier as a link. */}
+                {data.final && (
+                  <div className="mb-3">
+                    <Button variant="primary" block onClick={() => navigation.push({ name: 'courier', menuId })}>
+                      {t('courierOpen')}
+                    </Button>
+                  </div>
+                )}
                 {/* Pins numbered as the list; an address without a point (a phone customer's, typed by the cook) is only listed. */}
                 <MapView
                   api={api}

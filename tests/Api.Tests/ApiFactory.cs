@@ -75,6 +75,9 @@ public sealed class ApiFactory(
         // Step 12: the cook's reports refresh the stats view on every read here, so a test sees its own orders.
         builder.UseSetting("Reports:RefreshInterval", "00:00:00");
 
+        // Step 13: courier tests send many unknown tokens in parallel; CourierRateLimitTests sets small limits itself.
+        builder.UseSetting("Courier:UnknownTokenPermitsPerMinute", "100000");
+
         foreach (var (key, value) in overrides ?? new Dictionary<string, string?>())
         {
             builder.UseSetting(key, value);

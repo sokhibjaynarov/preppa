@@ -4,6 +4,7 @@ import {
   locationManager,
   mainButton,
   miniApp,
+  openLink,
   openTelegramLink,
   requestPhoneAccess,
   requestWriteAccess,
@@ -181,4 +182,18 @@ export async function getCurrentLocation(): Promise<CurrentLocation> {
 /** Opens a chat with the bot (the map fallback: the user sends the location there). False outside Telegram. */
 export function openBotChat(username: string): boolean {
   return attempt(() => openTelegramLink(`https://t.me/${username}`))
+}
+
+/**
+ * Telegram's share sheet for a link (the cook sends the courier link to anyone). False outside Telegram: the caller copies
+ * the link instead.
+ */
+export function shareTelegramLink(url: string): boolean {
+  return attempt(() => openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(url)}`))
+}
+
+/** Opens a web page outside the Mini App (Telegram's in-app browser); a new tab outside Telegram. */
+export function openExternalLink(url: string): boolean {
+  if (attempt(() => openLink(url))) return true
+  return window.open(url, '_blank', 'noopener,noreferrer') !== null
 }
