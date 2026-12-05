@@ -263,6 +263,27 @@ public sealed class MenuEndpointsTests(ApiPostgresFixture fixture)
         Assert.Equal((item.Price, item.PortionLimit, 3), (after.Price, after.PortionLimit, after.SoldCount));
     }
 
+    /// <summary>
+    /// One PATCH is one transaction: on a draft (the only state that still takes a price), a new price sent with a limit
+    /// below the portions already sold is 409 <c>limit_below_sold</c>, and the price stays as it was too.
+    /// </summary>
+    [Fact]
+    public async Task Patch_PriceWithLimitBelowSold_Is409_AndThePriceIsUnchanged()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var menu = await DraftAsync(api);
+        var item = menu.Items[0];
+        await SetSoldAsync(item.Id, 3);
+
+        using var response = await api.Client.PatchAsJsonAsync(
+            $"/api/cook/menus/{menu.Id}/items/{item.Id}", new { price = item.Price + 1_000, portionLimit = 2 }, CookApi.Json, Ct);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("limit_below_sold", await DishEndpointsTests.CodeAsync(response));
+        var after = (await api.GetAsync<MenuResponse>($"/api/cook/menus/{menu.Id}")).Items.Single();
+        Assert.Equal((MenuStatus.Draft, item.Price, item.PortionLimit, 3), (menu.Status, after.Price, after.PortionLimit, after.SoldCount));
+    }
+
     [Fact]
     public async Task CloseNow_MovesDeadlineToNow()
     {

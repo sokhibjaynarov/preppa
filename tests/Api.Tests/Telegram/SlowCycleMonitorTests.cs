@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Sentry;
@@ -179,5 +180,51 @@ public sealed class SentrySlowCycleAlertTests(ApiPostgresFixture fixture)
 
         Assert.IsType<SentrySlowCycleAlert>(alert);
         alert.Raise(1, TimeSpan.FromSeconds(25), TimeSpan.FromSeconds(20), 3);
+    }
+
+    /// <summary>A failing Sentry never breaks the update loop, but leaves a Warning with the exception type only.</summary>
+    [Fact]
+    public void Raise_WhenSentryThrows_DoesNotThrow_AndLogsOnlyTheExceptionTypeAtWarning()
+    {
+        var log = new ListLogger();
+        var alert = new SentrySlowCycleAlert(ThrowingHub.Create(), log);
+
+        alert.Raise(7, TimeSpan.FromSeconds(25), TimeSpan.FromSeconds(20), 3);
+
+        var entry = Assert.Single(log.Entries);
+        Assert.Equal(LogLevel.Warning, entry.Level);
+        Assert.Null(entry.Exception);
+        Assert.Equal(nameof(InvalidOperationException), entry.State["ExceptionType"]);
+        Assert.Equal(["ExceptionType", "{OriginalFormat}"], entry.State.Keys.Order(StringComparer.Ordinal));
+        Assert.DoesNotContain(ThrowingHub.Detail, entry.Message, StringComparison.Ordinal);
+    }
+
+    private sealed record LogEntry(LogLevel Level, string Message, IReadOnlyDictionary<string, object?> State, Exception? Exception);
+
+    private sealed class ListLogger : ILogger<SentrySlowCycleAlert>
+    {
+        public List<LogEntry> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            var values = (state as IEnumerable<KeyValuePair<string, object?>>)?.ToDictionary(pair => pair.Key, pair => pair.Value)
+                ?? new Dictionary<string, object?>();
+            Entries.Add(new LogEntry(logLevel, formatter(state, exception), values, exception));
+        }
+    }
+
+    /// <summary>An enabled hub whose every other member throws (a broken Sentry transport).</summary>
+    public class ThrowingHub : DispatchProxy
+    {
+        public const string Detail = "transport detail that must not be logged";
+
+        public static IHub Create() => Create<IHub, ThrowingHub>();
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) =>
+            targetMethod?.Name == "get_IsEnabled" ? true : throw new InvalidOperationException(Detail);
     }
 }

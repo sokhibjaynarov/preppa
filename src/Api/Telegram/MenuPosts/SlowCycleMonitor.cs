@@ -87,7 +87,7 @@ public sealed class SlowCycleReporter(ILogger logger, SlowCycleMonitor monitor, 
 /// Sentry's logging integration turns a Warning into a breadcrumb only, so the event is captured explicitly. The
 /// message is constant (Sentry groups it); without a DSN the hub is disabled and the call does nothing.
 /// </summary>
-public sealed class SentrySlowCycleAlert(IHub hub) : ISlowCycleAlert
+public sealed class SentrySlowCycleAlert(IHub hub, ILogger<SentrySlowCycleAlert> logger) : ISlowCycleAlert
 {
     public const string Message = "UpdateMenuPosts cycles are slow";
 
@@ -110,9 +110,10 @@ public sealed class SentrySlowCycleAlert(IHub hub) : ISlowCycleAlert
                 hub.CaptureEvent(BuildEvent(posts, (long)elapsed.TotalMilliseconds, (long)threshold.TotalMilliseconds, consecutiveCycles));
             }
         }
-        catch (Exception)
+        catch (Exception error)
         {
-            // An alert must never break the update loop.
+            // An alert must never break the update loop. Only the exception type is logged, never its message.
+            logger.LogWarning("Slow-cycle alert to Sentry failed ({ExceptionType}).", error.GetType().Name);
         }
     }
 }

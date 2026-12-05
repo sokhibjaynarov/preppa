@@ -74,8 +74,12 @@ public sealed class InviteRevokeTests(ApiPostgresFixture fixture)
             where person.TelegramUserId == telegramId
             select admin.Id).AnyAsync(Ct));
 
-    private static async Task AssertInvalidReplyAsync(IReadOnlyList<TelegramCall> messages) =>
-        Assert.Contains("yaroqsiz", messages.Last().Field("text"), StringComparison.Ordinal);
+    /// <summary>The reply is picked by its text (<c>platform.invite_invalid</c>, uz), never as "the last message".</summary>
+    private static void AssertInvalidReply(IReadOnlyList<TelegramCall> messages)
+    {
+        Assert.True(DefaultTemplates.TryGet("platform.invite_invalid", Language.Uz, out var invalid));
+        Assert.Contains(messages, message => message.Field("text") == invalid);
+    }
 
     [Fact]
     public async Task List_ShowsOnlyUnusedAndUnexpired_NewestFirst_NeverTokenOrLink()
@@ -126,7 +130,7 @@ public sealed class InviteRevokeTests(ApiPostgresFixture fixture)
         await DeliverAsync(Text(User(telegramId), "/start c_" + invite.Token));
 
         Assert.Equal(HttpStatusCode.NoContent, revoke.StatusCode);
-        await AssertInvalidReplyAsync(await MessagesAsync(telegramId));
+        AssertInvalidReply(await MessagesAsync(telegramId));
         Assert.False(await HasCookAsync(telegramId));
         Assert.False(await InviteExistsAsync(invite.Id));
     }
@@ -142,7 +146,7 @@ public sealed class InviteRevokeTests(ApiPostgresFixture fixture)
         await DeliverAsync(Text(User(telegramId), "/start i_" + invite.Token));
 
         Assert.Equal(HttpStatusCode.NoContent, revoke.StatusCode);
-        await AssertInvalidReplyAsync(await MessagesAsync(telegramId));
+        AssertInvalidReply(await MessagesAsync(telegramId));
         Assert.False(await HasAdminAsync(telegramId));
     }
 
@@ -162,7 +166,7 @@ public sealed class InviteRevokeTests(ApiPostgresFixture fixture)
         await DeliverAsync(Photo(user));
 
         Assert.Equal(HttpStatusCode.NoContent, revoke.StatusCode);
-        await AssertInvalidReplyAsync(await MessagesAsync(telegramId));
+        AssertInvalidReply(await MessagesAsync(telegramId));
         Assert.False(await HasCookAsync(telegramId));
         Assert.False(await InviteExistsAsync(invite.Id));
     }

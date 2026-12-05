@@ -14,7 +14,7 @@ namespace Oshpazim.Api.Customers;
 /// <param name="BotUsername">The cook's bot (the session's): the map fallback opens its chat to send the location.</param>
 /// <param name="DebtRemindersEnabled">The cook sends the weekly debt reminder: the profile shows its switch only then.</param>
 public sealed record CustomerCookHeader(
-    string Name, string? PhotoUrl, bool CreditAllowed, string? BotUsername = null, bool DebtRemindersEnabled = false);
+    string Name, string? PhotoUrl, bool CreditAllowed, string? BotUsername, bool DebtRemindersEnabled);
 
 /// <param name="Phone">E.164, once verified (only the bot webhook sets it).</param>
 public sealed record CustomerUserResponse(string FirstName, string? Phone, Language Language);
