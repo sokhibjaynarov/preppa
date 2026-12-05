@@ -121,6 +121,8 @@ export type CookDetail = {
   orders7Days: number
   activeStreak: number
   platformDebt: number
+  /** `https://t.me/<username>`, the owner's `https://t.me/+<phone>`, or null (support, no username). */
+  telegramLink: string | null
 }
 
 export type UpdateCookRequest = {

@@ -96,6 +96,28 @@ export function useExtendTrial(id: number) {
   })
 }
 
+/** Owner only: "Bloklash" (status → suspended) with a required reason; the answer is the updated card. */
+export function useBlockCook(id: number) {
+  const api = useApi()
+  const onSaved = useCookSaved(id)
+  return useMutation({
+    mutationFn: (reason: string) =>
+      api.request<CookDetail>(`/api/admin/cooks/${id}/block`, { method: 'POST', body: { reason } }),
+    onSuccess: onSaved,
+  })
+}
+
+/** Owner only: "Blokdan chiqarish" restores the status from before the block. */
+export function useUnblockCook(id: number) {
+  const api = useApi()
+  const onSaved = useCookSaved(id)
+  return useMutation({
+    mutationFn: (reason: string) =>
+      api.request<CookDetail>(`/api/admin/cooks/${id}/unblock`, { method: 'POST', body: { reason } }),
+    onSuccess: onSaved,
+  })
+}
+
 export function useCreateCookInvite() {
   const api = useApi()
   return useMutation({

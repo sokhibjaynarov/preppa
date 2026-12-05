@@ -79,6 +79,7 @@ export function cookDetail(overrides: Partial<CookDetail> = {}): CookDetail {
     orders7Days: 42,
     activeStreak: 3,
     platformDebt: 0,
+    telegramLink: 'https://t.me/dilnoza',
     ...overrides,
   }
 }
