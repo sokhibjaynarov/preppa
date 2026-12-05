@@ -96,6 +96,14 @@ public sealed partial class OshpazimDbContext
             CustomerFilter.Name,
             profile => CurrentCustomerUserId == null || profile.UserId == CurrentCustomerUserId);
 
+        // Shared addresses stay visible (which of them a customer may use is the endpoint's job: the signed group ref
+        // or their default); a personal address only to the customer it belongs to.
+        modelBuilder.Entity<Address>().HasQueryFilter(
+            CustomerFilter.Name,
+            address => CurrentCustomerUserId == null
+                || address.Kind == AddressKind.Shared
+                || CookCustomers.Any(profile => profile.Id == address.CookCustomerId && profile.UserId == CurrentCustomerUserId));
+
         modelBuilder.Entity<Order>().HasQueryFilter(
             CustomerFilter.Name,
             order => CurrentCustomerUserId == null

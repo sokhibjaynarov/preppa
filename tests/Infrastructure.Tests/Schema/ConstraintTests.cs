@@ -440,6 +440,81 @@ public sealed class ConstraintTests(PostgresFixture fixture)
         await DbAssert.ViolatesAsync(PostgresErrorCodes.CheckViolation, () => db.SaveChangesAsync(Ct), constraint);
     }
 
+    public static TheoryData<string, string> BrokenAddresses() => new()
+    {
+        { "shared_without_point", "ck_addresses_shared_point" },
+        { "shared_without_fee", "ck_addresses_kind_owner" },
+        { "shared_with_customer", "ck_addresses_kind_owner" },
+        { "personal_without_customer", "ck_addresses_kind_owner" },
+        { "personal_with_fee", "ck_addresses_kind_owner" },
+        { "personal_with_contact", "ck_addresses_kind_owner" },
+        { "personal_without_point_or_text", "ck_addresses_point_or_text" },
+        { "half_a_point", "ck_addresses_point_pair" },
+        { "point_out_of_range", "ck_addresses_point_range" },
+        { "negative_fee", "ck_addresses_delivery_fee_non_negative" },
+    };
+
+    [Theory]
+    [MemberData(nameof(BrokenAddresses))]
+    public async Task Addresses_KindPointAndOwnerRules(string broken, string constraint)
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        await using var db = fixture.CreateContext(graph.CookId);
+        var shared = new Address { CookId = graph.CookId, Name = "IT Park", Lat = 41.3, Lng = 69.2, DeliveryFee = 5_000 };
+        var personal = new Address
+        {
+            CookId = graph.CookId, Kind = AddressKind.Personal, CookCustomerId = graph.CookCustomerId, Name = "Uy",
+            Lat = 41.3, Lng = 69.2,
+        };
+        var address = broken switch
+        {
+            "shared_without_point" => Change(shared, a => { a.Lat = null; a.Lng = null; a.AddressText = "Matn"; }),
+            "shared_without_fee" => Change(shared, a => a.DeliveryFee = null),
+            "shared_with_customer" => Change(shared, a => a.CookCustomerId = graph.CookCustomerId),
+            "personal_without_customer" => Change(personal, a => a.CookCustomerId = null),
+            "personal_with_fee" => Change(personal, a => a.DeliveryFee = 0),
+            "personal_with_contact" => Change(personal, a => a.ContactPhone = "+998901234567"),
+            "personal_without_point_or_text" => Change(personal, a => { a.Lat = null; a.Lng = null; a.AddressText = "  "; }),
+            "half_a_point" => Change(personal, a => a.Lng = null),
+            "point_out_of_range" => Change(shared, a => a.Lat = 91),
+            "negative_fee" => Change(shared, a => a.DeliveryFee = -1),
+            _ => throw new ArgumentOutOfRangeException(nameof(broken)),
+        };
+        db.Addresses.Add(address);
+
+        await DbAssert.ViolatesAsync(PostgresErrorCodes.CheckViolation, () => db.SaveChangesAsync(Ct), constraint);
+    }
+
+    [Fact]
+    public async Task Addresses_PersonalWithTextOnly_And_SameClientRequestIdTwice()
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        var requestId = Guid.NewGuid();
+        await using (var db = fixture.CreateContext(graph.CookId))
+        {
+            db.Addresses.Add(new Address
+            {
+                CookId = graph.CookId, Kind = AddressKind.Personal, CookCustomerId = graph.CookCustomerId, Name = "Uy",
+                AddressText = "Chilonzor 9, 12-xonadon", ClientRequestId = requestId,
+            });
+            await db.SaveChangesAsync(Ct); // a phone customer's address the cook typed: no point, text only
+        }
+
+        await using var again = fixture.CreateContext(graph.CookId);
+        again.Addresses.Add(new Address
+        {
+            CookId = graph.CookId, Kind = AddressKind.Personal, CookCustomerId = graph.CookCustomerId, Name = "Uy",
+            Lat = 41.3, Lng = 69.2, ClientRequestId = requestId,
+        });
+        await DbAssert.ViolatesAsync(PostgresErrorCodes.UniqueViolation, () => again.SaveChangesAsync(Ct));
+    }
+
+    private static Address Change(Address address, Action<Address> change)
+    {
+        change(address);
+        return address;
+    }
+
     private static Order NewOrderFor(CookGraph graph) =>
         CookGraph.NewOrder(graph.CookId, graph.MenuId, graph.CookCustomerId, graph.AddressId, graph.CustomerUserId);
 

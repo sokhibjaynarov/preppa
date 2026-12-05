@@ -34,6 +34,9 @@ public sealed class CookGraph
 
     public required long CookCustomerId { get; init; }
 
+    /// <summary>The customer's own (personal) address.</summary>
+    public required long PersonalAddressId { get; init; }
+
     public required long DishId { get; init; }
 
     public required long MenuId { get; init; }
@@ -140,6 +143,12 @@ public sealed class CookGraph
         await db.SaveChangesAsync(cancellationToken);
         var groupAddress = new GroupAddress { CookId = cook.Id, GroupId = group.Id, AddressId = address.Id };
         db.GroupAddresses.Add(groupAddress);
+        var personal = new Address
+        {
+            CookId = cook.Id, Kind = AddressKind.Personal, CookCustomerId = profile.Id, Name = "Uy",
+            Lat = 41.2995, Lng = 69.2401, AddressText = "Chilonzor 9", Apartment = "12",
+        };
+        db.Addresses.Add(personal);
         await db.SaveChangesAsync(cancellationToken);
 
         var dish = new Dish { CookId = cook.Id, Name = "Osh", Category = DishCategory.SecondCourse, Price = 30_000 };
@@ -255,6 +264,7 @@ public sealed class CookGraph
             GroupId = group.Id,
             AddressId = address.Id,
             CookCustomerId = profile.Id,
+            PersonalAddressId = personal.Id,
             DishId = dish.Id,
             MenuId = menu.Id,
             MenuItemId = menuItem.Id,
@@ -272,6 +282,7 @@ public sealed class CookGraph
                 new(typeof(Address), address.Id),
                 new(typeof(TgGroup), group.Id),
                 new(typeof(GroupAddress), groupAddress.Id),
+                new(typeof(Address), personal.Id),
                 new(typeof(BotCreationRequest), creationRequest.Id),
                 new(typeof(GroupLinkToken), groupLinkToken.Id),
                 new(typeof(CookBotSetupStep), setupStep.Id),
