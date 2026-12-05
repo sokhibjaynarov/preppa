@@ -377,6 +377,9 @@ export const uz = {
   custPhoneNotVerified: 'tasdiqlanmagan',
   custReminders: 'Qabul tugashidan 15 daqiqa oldin eslatish',
   custRemindersHint: 'Eslatma oshpazning botidan keladi.',
+  // Step 15 (D4): the cook's weekly debt reminder, the customer's own switch (the bot text names this tab: "Profil").
+  custDebtReminders: 'Haftalik qarz eslatmasi',
+  custDebtRemindersHint: "Qarzingiz bo'lsa, juma kuni oshpazning botidan eslatma keladi.",
 
   // Step 7: deadline summary, "+15 daqiqa", "To'landi", notifications
   summaryTitle: 'Xulosa',
@@ -456,6 +459,7 @@ export const uz = {
   customerLimit: "Limit: {amount} so'm",
   customerNoDebt: "Qarzi yo'q",
   customerDebtTotal: 'Jami qarz',
+  customerDebtRemindersOff: "Haftalik eslatmani o'chirgan",
   customerDebtClosed: 'Yopilgan buyurtmalar',
   customerDebtOpen: 'Ochiq nasiya (qabul davom etmoqda)',
   customerUnpaidTitle: "To'lanmagan buyurtmalar",

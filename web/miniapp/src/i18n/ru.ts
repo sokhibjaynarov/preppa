@@ -379,6 +379,9 @@ export const ru: Record<MessageKey, string> = {
   custPhoneNotVerified: 'не подтверждён',
   custReminders: 'Напоминать за 15 минут до конца приёма',
   custRemindersHint: 'Напоминание придёт от бота повара.',
+  // Step 15 (D4): the cook's weekly debt reminder, the customer's own switch (the bot text names this tab: "Профиль").
+  custDebtReminders: 'Еженедельное напоминание о долге',
+  custDebtRemindersHint: 'Если есть долг, по пятницам придёт напоминание от бота повара.',
   // Step 7: deadline summary, "+15 daqiqa", "To'landi", notifications
   summaryTitle: 'Итоги',
   summaryFinal: 'итоговые (приём закрыт)',
@@ -457,6 +460,7 @@ export const ru: Record<MessageKey, string> = {
   customerLimit: 'Лимит: {amount} сум',
   customerNoDebt: 'Долга нет',
   customerDebtTotal: 'Общий долг',
+  customerDebtRemindersOff: 'Еженедельное напоминание отключено',
   customerDebtClosed: 'Закрытые заказы',
   customerDebtOpen: 'Открытые в долг (приём идёт)',
   customerUnpaidTitle: 'Неоплаченные заказы',

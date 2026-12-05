@@ -11,11 +11,15 @@ export type CustomerAddress = AddressFields & { id: number; kind: AddressKind; d
 /** A personal address from the form; `clientRequestId` makes a second "Saqlash" create nothing new. */
 export type CustomerAddressInput = AddressFields & { clientRequestId?: string }
 
-export type CustomerProfile = { id: number; address: CustomerAddress | null; canMessage: boolean; remindersEnabled: boolean }
+/** `remindersEnabled`: the deadline reminder; `debtRemindersEnabled`: the cook's weekly debt reminder may reach the customer. */
+export type CustomerProfile = { id: number; address: CustomerAddress | null; canMessage: boolean; remindersEnabled: boolean; debtRemindersEnabled: boolean }
 
 export type CustomerMe = {
-  /** `botUsername`: the cook's bot, whose chat the map fallback opens. */
-  cook: { name: string; photoUrl: string | null; creditAllowed: boolean; botUsername: string | null }
+  /**
+   * `botUsername`: the cook's bot, whose chat the map fallback opens. `debtRemindersEnabled`: the cook sends the weekly
+   * debt reminder (the profile shows its switch only then).
+   */
+  cook: { name: string; photoUrl: string | null; creditAllowed: boolean; botUsername: string | null; debtRemindersEnabled: boolean }
   user: { firstName: string; phone: string | null; language: Language }
   phoneVerified: boolean
   profile: CustomerProfile | null
@@ -27,6 +31,7 @@ export type CustomerProfilePatch = {
   firstName?: string
   language?: Language
   remindersEnabled?: boolean
+  debtRemindersEnabled?: boolean
   addressId?: number
   group?: string
 }

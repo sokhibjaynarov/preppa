@@ -168,6 +168,8 @@ export type CustomerDebtDetail = {
   phone: string | null
   managedByCook: boolean
   canMessage: boolean
+  /** False: the customer turned the weekly debt reminder off in their profile. */
+  debtRemindersEnabled: boolean
   creditLimit: number | null
   debt: number
   ledgerBalance: number

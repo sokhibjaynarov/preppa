@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { CustomerMe } from '../api/customerTypes.ts'
@@ -45,7 +45,7 @@ describe('customer profile', () => {
       'GET /api/customer/me': me(),
       'GET /api/customer/menus/5': customerMenu(),
       [`GET /api/customer/addresses?group=${groupRef}`]: [itPark, bank],
-      'PATCH /api/customer/profile': me({ profile: { id: 9, address: bank, canMessage: true, remindersEnabled: false } }),
+      'PATCH /api/customer/profile': me({ profile: { id: 9, address: bank, canMessage: true, remindersEnabled: false, debtRemindersEnabled: true } }),
     })
     renderCustomer(api, { groupRef })
 
@@ -62,7 +62,7 @@ describe('customer profile', () => {
       'GET /api/customer/menus/5': customerMenu(),
       'GET /api/customer/addresses': [itPark, home],
       'GET /api/customer/location-request': { status: 'none', expiresAt: null, lat: null, lng: null },
-      'PATCH /api/customer/profile': me({ profile: { id: 9, address: { ...home, isDefault: true }, canMessage: true, remindersEnabled: false } }),
+      'PATCH /api/customer/profile': me({ profile: { id: 9, address: { ...home, isDefault: true }, canMessage: true, remindersEnabled: false, debtRemindersEnabled: true } }),
       'PUT /api/customer/addresses/30': { ...home, landmark: 'Korzinka yonida' },
       'POST /api/customer/addresses/30/deactivate': undefined,
     })
@@ -116,6 +116,63 @@ describe('customer profile', () => {
     await user.click(screen.getByRole('button', { name: "Uy: o'chirish" }))
     await user.click(screen.getByRole('button', { name: "Ha, o'chirish" }))
     expect(calls.some((call) => call.method === 'POST' && call.path === '/api/customer/addresses/30/deactivate')).toBe(true)
+  })
+
+  it('hides the weekly debt reminder switch when the cook does not send it', async () => {
+    const user = userEvent.setup()
+    const { api } = fakeApi({
+      'GET /api/customer/me': me({ cook: { ...me().cook, debtRemindersEnabled: false } }),
+      'GET /api/customer/menus/5': customerMenu(),
+      'GET /api/customer/addresses': [itPark],
+    })
+    renderCustomer(api)
+
+    await user.click(await screen.findByRole('button', { name: 'Profil' }))
+    expect(await screen.findByLabelText('Qabul tugashidan 15 daqiqa oldin eslatish')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Haftalik qarz eslatmasi')).not.toBeInTheDocument()
+  })
+
+  it('turns the weekly debt reminder off and on again through the profile', async () => {
+    const user = userEvent.setup()
+    let current: CustomerMe = me({ cook: { ...me().cook, debtRemindersEnabled: true } })
+    const { api, calls } = fakeApi({
+      'GET /api/customer/me': () => current,
+      'GET /api/customer/menus/5': customerMenu(),
+      'GET /api/customer/addresses': [itPark],
+      'PATCH /api/customer/profile': (body: unknown) => {
+        current = { ...current, profile: { ...current.profile!, ...(body as { debtRemindersEnabled: boolean }) } }
+        return current
+      },
+    })
+    renderCustomer(api)
+
+    await user.click(await screen.findByRole('button', { name: 'Profil' }))
+    const debtReminder = await screen.findByLabelText('Haftalik qarz eslatmasi')
+    expect(debtReminder).toBeChecked()
+    expect(screen.getByText("Qarzingiz bo'lsa, juma kuni oshpazning botidan eslatma keladi.")).toBeInTheDocument()
+    // A 44 px touch target: the whole row is the label.
+    expect(debtReminder.closest('label')?.className).toMatch(/\bmin-h-11\b/)
+
+    await user.click(debtReminder)
+    await waitFor(() => expect(screen.getByLabelText('Haftalik qarz eslatmasi')).not.toBeChecked())
+    expect(calls.filter((call) => call.method === 'PATCH').map((call) => call.body)).toEqual([{ debtRemindersEnabled: false }])
+
+    await user.click(screen.getByLabelText('Haftalik qarz eslatmasi'))
+    await waitFor(() => expect(screen.getByLabelText('Haftalik qarz eslatmasi')).toBeChecked())
+    expect(calls.filter((call) => call.method === 'PATCH').map((call) => call.body)).toEqual([{ debtRemindersEnabled: false }, { debtRemindersEnabled: true }])
+  })
+
+  it('shows the weekly debt reminder switch in Russian under "Профиль", the tab the reminder text names', async () => {
+    const user = userEvent.setup()
+    const { api } = fakeApi({
+      'GET /api/customer/me': me({ cook: { ...me().cook, debtRemindersEnabled: true }, user: { firstName: 'Aziz', phone: null, language: 'ru' } }),
+      'GET /api/customer/menus/5': customerMenu(),
+      'GET /api/customer/addresses': [itPark],
+    })
+    renderCustomer(api)
+
+    await user.click(await screen.findByRole('button', { name: 'Профиль' }))
+    expect(await screen.findByLabelText('Еженедельное напоминание о долге')).toBeChecked()
   })
 
   it('adds a new address from the profile', async () => {

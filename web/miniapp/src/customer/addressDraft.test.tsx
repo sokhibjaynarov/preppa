@@ -38,7 +38,7 @@ describe('the customer address form keeps its typing across the bot chat (map fa
   it('restores name, text, entrance, floor, apartment, landmark and note when the app opens again (p=location)', async () => {
     const user = userEvent.setup()
     const { api } = fakeApi({
-      'GET /api/customer/me': me({ profile: { id: 9, address: null, canMessage: true, remindersEnabled: false } }),
+      'GET /api/customer/me': me({ profile: { id: 9, address: null, canMessage: true, remindersEnabled: false, debtRemindersEnabled: true } }),
       'GET /api/customer/menus/5': customerMenu(),
       'GET /api/customer/addresses': [],
       'GET /api/customer/location-request': none,
