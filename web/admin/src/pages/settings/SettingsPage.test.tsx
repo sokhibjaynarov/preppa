@@ -127,7 +127,9 @@ describe('Settings page', () => {
       const table = await screen.findByRole('table', { name: t('templates.table') })
       const editedRow = (await within(table).findByText('bot.welcome')).closest('tr') as HTMLElement
       const standardRow = within(table).getByText('cmd.start').closest('tr') as HTMLElement
-      expect(within(editedRow).getByText(t('templates.edited'))).toBeInTheDocument()
+      const mark = within(editedRow).getByText(t('templates.edited'))
+      // Plain supporting text, not a Badge: in the admin a Badge is for counts only (web/admin/CLAUDE.md).
+      expect(mark.closest('.astryx-badge')).toBeNull()
       expect(within(standardRow).queryByText(t('templates.edited'))).not.toBeInTheDocument()
     })
 

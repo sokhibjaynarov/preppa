@@ -460,7 +460,7 @@ export const ru: Record<MessageKey, string> = {
   customerLimit: 'Лимит: {amount} сум',
   customerNoDebt: 'Долга нет',
   customerDebtTotal: 'Общий долг',
-  customerDebtRemindersOff: 'Еженедельное напоминание отключено',
+  customerDebtRemindersOff: 'Клиент отключил еженедельное напоминание',
   customerDebtClosed: 'Закрытые заказы',
   customerDebtOpen: 'Открытые в долг (приём идёт)',
   customerUnpaidTitle: 'Неоплаченные заказы',

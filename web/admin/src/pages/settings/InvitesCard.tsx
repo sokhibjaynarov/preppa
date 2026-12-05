@@ -1,6 +1,7 @@
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Heading } from '@astryxdesign/core/Heading'
 import { VStack } from '@astryxdesign/core/Layout'
 import { Table, pixel, proportional, type TableColumn } from '@astryxdesign/core/Table'
@@ -56,7 +57,7 @@ export function InvitesCard() {
       ) : invites.isError ? (
         <QueryError onRetry={() => void invites.refetch()} />
       ) : rows.length === 0 ? (
-        <p>{t('invites.empty')}</p>
+        <EmptyState title={t('invites.empty')} />
       ) : (
         <Table<Row> data={rows} columns={columns} idKey="id" hasHover aria-label={t('invites.table')} />
       )}

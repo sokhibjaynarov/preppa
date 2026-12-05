@@ -1,5 +1,4 @@
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
-import { Badge } from '@astryxdesign/core/Badge'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
@@ -45,8 +44,13 @@ export function TemplatesCard() {
         header: '',
         width: pixel(130),
         // A key with no catalog entry (defaultText null) has nothing to compare with: never marked as edited.
+        // Plain supporting text: a Badge is for counts only here, and "edited" needs no action.
         renderCell: (item) =>
-          item.isDefault === false && item.defaultText != null ? <Badge label={t('templates.edited')} variant="info" /> : null,
+          item.isDefault === false && item.defaultText != null ? (
+            <Text type="supporting" color="secondary">
+              {t('templates.edited')}
+            </Text>
+          ) : null,
       },
       {
         key: 'edit',

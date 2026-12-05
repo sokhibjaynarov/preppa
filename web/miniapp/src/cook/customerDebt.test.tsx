@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client.ts'
 import type { CookCustomerRow, CustomerDebtDetail, PaymentRecorded } from '../api/types.ts'
+import { setLanguage } from '../i18n/index.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCook } from '../test/renderCook.tsx'
 
@@ -163,5 +164,15 @@ describe('Customer card', () => {
     renderCook(fakeApi({ 'GET /api/cook/customers/1/debt': card }).api, { name: 'customer', id: 1 })
     expect(await screen.findByText("85 000 so'm")).toBeInTheDocument()
     expect(screen.queryByText("Haftalik eslatmani o'chirgan")).not.toBeInTheDocument()
+  })
+
+  it('says in Russian that the customer turned the reminder off, not the cook', async () => {
+    setLanguage('ru')
+    try {
+      renderCook(fakeApi({ 'GET /api/cook/customers/1/debt': { ...card, debtRemindersEnabled: false } }).api, { name: 'customer', id: 1 })
+      expect(await screen.findByText('Клиент отключил еженедельное напоминание')).toBeInTheDocument()
+    } finally {
+      setLanguage(null)
+    }
   })
 })

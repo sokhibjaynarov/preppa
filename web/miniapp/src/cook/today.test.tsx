@@ -107,27 +107,34 @@ describe('Today (Bugun) refreshes itself', () => {
 
   function liveToday() {
     let orders = 3
+    let total = 70_000
     const fake = fakeApi({
-      'GET /api/cook/today': () => today({ menu: menu({ status: 'open', deadlineAt: '2099-01-01T06:00:00Z' }), orders }),
+      'GET /api/cook/today': () => today({ menu: menu({ status: 'open', deadlineAt: '2099-01-01T06:00:00Z' }), orders, total }),
       'GET /api/cook/start': doneChecklist,
     })
     const todayCalls = () => fake.calls.filter((call) => call.path === '/api/cook/today').length
-    return { ...fake, todayCalls, setOrders: (value: number) => (orders = value) }
+    const setOrders = (count: number, sum: number) => {
+      orders = count
+      total = sum
+    }
+    return { ...fake, todayCalls, setOrders }
   }
 
-  it('asks again after 10 s and shows the new order count', async () => {
+  it('asks again after 10 s and shows the new order count and sum', async () => {
     const { api, todayCalls, setOrders } = liveToday()
     renderCook(api)
     await settle()
     expect(screen.getByText('buyurtma').closest('div')).toHaveTextContent('3')
+    expect(screen.getByText("so'm jami").closest('div')).toHaveTextContent('70 000')
     expect(todayCalls()).toBe(1)
 
-    setOrders(4)
+    setOrders(4, 95_000)
     await act(() => vi.advanceTimersByTimeAsync(ORDERS_REFETCH_MS))
     await settle()
 
     expect(todayCalls()).toBe(2)
     expect(screen.getByText('buyurtma').closest('div')).toHaveTextContent('4')
+    expect(screen.getByText("so'm jami").closest('div')).toHaveTextContent('95 000')
   })
 
   it('sends nothing while the app is in the background', async () => {

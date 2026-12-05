@@ -138,6 +138,22 @@ describe("Invites card", () => {
     );
   });
 
+  it("shows an empty state when no invite is open", async () => {
+    mockApi(
+      routes([
+        { path: "/api/admin/invites", respond: () => json({ items: [] }) },
+      ]),
+    );
+    renderApp("/settings", "owner");
+
+    expect(
+      await screen.findByRole("heading", { name: t("invites.empty") }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("table", { name: t("invites.table") }),
+    ).not.toBeInTheDocument();
+  });
+
   it("sends nothing when the confirmation is closed", async () => {
     const { calls } = mockApi(routes());
     renderApp("/settings", "owner");
