@@ -5,6 +5,9 @@ import { t } from './index.ts'
 import { ru } from './ru.ts'
 import { uz } from './uz.ts'
 
+// Quantity suffix of a dish ("2 x"), and the language switcher's own names ("O'z", "Рус" read the same in both).
+const sameInRussian = new Set<string>(['dishQty', 'lang_uz', 'lang_ru', 'languageNameUz', 'languageNameRu'])
+
 describe('i18n', () => {
   it('has every Uzbek key in Russian and nothing extra', () => {
     expect(Object.keys(ru).sort()).toEqual(Object.keys(uz).sort())
@@ -16,6 +19,16 @@ describe('i18n', () => {
         expect(value.trim(), key).not.toBe('')
       }
     }
+  })
+
+  // A Russian text equal to the Uzbek one is an untranslated gap, unless the key is a name that stays as it is.
+  it('translates every text into Russian, except the allow-listed names', () => {
+    const sameInBoth = (Object.keys(uz) as (keyof typeof uz)[]).filter((key) => uz[key] === ru[key] && !sameInRussian.has(key))
+    expect(sameInBoth).toEqual([])
+  })
+
+  it('keeps every allow-listed key identical (a stale entry is removed)', () => {
+    for (const key of sameInRussian) expect(ru[key as keyof typeof ru], key).toBe(uz[key as keyof typeof uz])
   })
 
   it('keeps the same placeholders in both languages', () => {

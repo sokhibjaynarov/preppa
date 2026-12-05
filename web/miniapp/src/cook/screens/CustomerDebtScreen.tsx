@@ -17,7 +17,7 @@ import { useImpersonation } from '../impersonation.ts'
 import { keys, useCustomerDebt, useSave } from '../queries.ts'
 import { useApi } from '../routes.ts'
 
-const som = (value: number) => `${money(value)} so'm`
+const som = (value: number) => t('sum', { sum: money(value) })
 
 /** Digits only, at most 10 (the server caps a payment at 1 000 000 000). */
 const digitsOf = (value: string) => value.replace(/\D/g, '').slice(0, 10)
