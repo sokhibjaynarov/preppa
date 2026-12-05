@@ -149,10 +149,14 @@ public sealed class BillingRulesTests
     }
 
     [Fact]
-    public void DueAt_IsGenerationPlusTheTerm()
+    public void DueAt_IsTheEndOfTheTashkentDay_TermDaysAfterGeneration()
     {
         var at = Tashkent(2026, 12, 1, 3);
-        Assert.Equal(at.AddDays(7), BillingRules.DueAt(at, BillingRules.DefaultDueDays));
+        var due = BillingRules.DueAt(at, BillingRules.DefaultDueDays);
+        Assert.Equal(Tashkent(2026, 12, 8, 23).AddMinutes(59).AddSeconds(59), due);
+        Assert.Equal(new DateOnly(2026, 12, 8), TashkentTime.Today(due));
+        Assert.False(BillingRules.IsOverdue(due, Tashkent(2026, 12, 8, 23).AddMinutes(59)));
+        Assert.True(BillingRules.IsOverdue(due, Tashkent(2026, 12, 9, 0)));
         Assert.Equal(7, BillingRules.DefaultDueDays);
     }
 

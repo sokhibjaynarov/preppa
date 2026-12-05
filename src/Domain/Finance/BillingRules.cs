@@ -37,7 +37,12 @@ public static class BillingRules
         && status is CookStatus.Trial or CookStatus.Active or CookStatus.PastDue
         && TashkentTime.Today(trialEndsAt ?? createdAt) < period.Start;
 
-    public static DateTimeOffset DueAt(DateTimeOffset generatedAt, int dueDays) => generatedAt.AddDays(dueDays);
+    /// <summary>
+    /// The last second of the Tashkent day <paramref name="dueDays"/> days after the invoice was made: the date the cook
+    /// is shown ("To'lov muddati: 08.12.2026") is the whole day, overdue starts the next midnight.
+    /// </summary>
+    public static DateTimeOffset DueAt(DateTimeOffset generatedAt, int dueDays) =>
+        TashkentTime.At(TashkentTime.Today(generatedAt).AddDays(dueDays + 1), TimeOnly.MinValue).AddSeconds(-1);
 
     /// <summary>
     /// "Muddati o'tgan": a pending invoice past its due time. The one definition behind the dashboard's overdue KPI, the

@@ -54,7 +54,7 @@ public sealed class GenerateInvoicesTests(ApiPostgresFixture fixture)
         Assert.Equal(new DateOnly(2026, 12, 1), invoice.PeriodEnd);
         Assert.Equal((153_000L, 150_000L, 1_000L, 3L, plan), (invoice.Amount, invoice.MonthlyPrice, invoice.PerOrderPrice, invoice.OrderCount, invoice.PlanId!.Value));
         Assert.Equal(InvoiceStatus.Pending, invoice.Status);
-        Assert.Equal(FirstOfDecember.AddDays(BillingRules.DefaultDueDays), invoice.DueAt);
+        Assert.Equal(BillingRules.DueAt(FirstOfDecember, BillingRules.DefaultDueDays), invoice.DueAt);
         Assert.Equal(151_000, Assert.Single(await InvoicesAsync(Services, other.CookId)).Amount);
 
         var message = Assert.Single(await PlatformMessagesAsync(fixture, cook.OwnerTelegramId));
@@ -135,7 +135,7 @@ public sealed class GenerateInvoicesTests(ApiPostgresFixture fixture)
             await Generator.RunAsync(FirstOfDecember, [cook.CookId], Ct);
             await Generator.RunAsync(FirstOfDecember.AddHours(1), [cook.CookId], Ct);
 
-            Assert.Equal(FirstOfDecember.AddDays(10), Assert.Single(await InvoicesAsync(Services, cook.CookId)).DueAt);
+            Assert.Equal(BillingRules.DueAt(FirstOfDecember, 10), Assert.Single(await InvoicesAsync(Services, cook.CookId)).DueAt);
             var message = Assert.Single(await PlatformMessagesAsync(fixture, cook.OwnerTelegramId));
             Assert.StartsWith("Oshpazim: счёт за 01.11.2026 – 30.11.2026.\nЕжемесячная плата: 99 000 сум\nЗаказы: 0 × 0 сум\nИтого: 99 000 сум.\nСрок оплаты: 11.12.2026.", message);
             Assert.Contains("\n\nРеквизиты для оплаты: @", message);

@@ -244,4 +244,29 @@ public sealed class TrialAndDueChecksTests(ApiPostgresFixture fixture)
     private Task<List<AuditLogEntry>> StatusAuditsAsync(long cookId) =>
         WithDbAsync(Services, db => db.AuditLog.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking()
             .Where(entry => entry.CookId == cookId && entry.Action == "cook.status_auto").OrderBy(entry => entry.Id).ToListAsync(Ct));
+
+    [Fact]
+    public async Task Review_TheDueDateShownToTheCook_IsNotCalledPassedOnThatSameDay()
+    {
+        // Review finding: the invoice says "To'lov muddati: 08.12.2026", so the cook may pay all of 8 December;
+        // "muddati o'tdi" (and the dashboard's overdue) must start on 9 December, not at 03:00 on the 8th.
+        await CardAsync(Services);
+        await DueDaysAsync(Services, null);
+        var plan = await PlanAsync(Services, monthlyPrice: 150_000, perOrderPrice: 0);
+        var cook = await CookAsync(Services, CookStatus.Active, plan, lastActiveAt: new DateTimeOffset(2026, 12, 20, 0, 0, 0, TimeSpan.Zero));
+        await Services.GetRequiredService<InvoiceGenerator>().RunAsync(FirstOfDecember, [cook.CookId], Ct);
+        var invoice = Assert.Single(await InvoicesAsync(Services, cook.CookId));
+        Assert.Contains("To'lov muddati: 08.12.2026.", Assert.Single(await PlatformMessagesAsync(fixture, cook.OwnerTelegramId)));
+
+        // 8 December, 23:59 Tashkent: still in time.
+        Assert.False(BillingRules.IsOverdue(invoice.DueAt, new DateTimeOffset(2026, 12, 8, 18, 59, 0, TimeSpan.Zero)));
+        await RunTwiceAsync(new DateTimeOffset(2026, 12, 8, 4, 0, 0, TimeSpan.Zero), cook.CookId);
+        Assert.Single(await PlatformMessagesAsync(fixture, cook.OwnerTelegramId));
+
+        // 9 December, 09:00 Tashkent: overdue.
+        await RunTwiceAsync(new DateTimeOffset(2026, 12, 9, 4, 0, 0, TimeSpan.Zero), cook.CookId);
+        var messages = await PlatformMessagesAsync(fixture, cook.OwnerTelegramId);
+        Assert.Equal(2, messages.Count);
+        Assert.Contains("to'lov muddati (08.12.2026) o'tdi", messages[1]);
+    }
 }
