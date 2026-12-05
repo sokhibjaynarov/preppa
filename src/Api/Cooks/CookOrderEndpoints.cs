@@ -258,6 +258,7 @@ public static class CookOrderEndpoints
         PaymentError.MenuNotClosed => CookProblems.Conflict("menu_not_closed", "Orders are marked paid after the deadline."),
         PaymentError.OrderCancelled => CookProblems.Conflict("order_cancelled", "The order is cancelled."),
         PaymentError.InvalidMethod => CookProblems.BadRequest("invalid_method", "Cash or card."),
+        PaymentError.PendingCourierPayments => CookProblems.Conflict("pending_courier_payments", "Confirm or reject the courier's cash first."),
         _ => throw new ArgumentOutOfRangeException(nameof(error), error, null),
     };
 

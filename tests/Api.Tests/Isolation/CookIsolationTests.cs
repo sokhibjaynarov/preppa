@@ -51,7 +51,7 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
 
     /// <summary>Cook B's rows the probes aim at.</summary>
     private sealed record Victim(
-        CustomerWorld World, long OrderId, long CustomerId, long PhoneCustomerId, long PersonalAddressId, long RuleId);
+        CustomerWorld World, long OrderId, long CustomerId, long PhoneCustomerId, long PersonalAddressId, long RuleId, long CourierLinkId, long CourierPaymentId);
 
     private sealed record Probe(Expect Expect, Func<HttpClient, Victim, Task<HttpResponseMessage>> Send);
 
@@ -166,6 +166,16 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
         ["GET /api/cook/menus/{id:long}/summary"] = new(Expect.NotFound, (c, v) => c.GetAsync($"/api/cook/menus/{v.World.MenuId}/summary", Ct)),
         ["POST /api/cook/menus/{id:long}/posts/{groupId:long}/retry"] = new(Expect.NotFound, (c, v) => c.PostAsync(
             $"/api/cook/menus/{v.World.MenuId}/posts/{v.World.GroupId}/retry", Body(new { }), Ct)),
+
+        // Step 13: courier links and the courier's cash.
+        ["GET /api/cook/menus/{id:long}/courier-links"] = new(Expect.NotFound, (c, v) => c.GetAsync($"/api/cook/menus/{v.World.MenuId}/courier-links", Ct)),
+        ["POST /api/cook/menus/{id:long}/courier-links"] = new(Expect.NotFound, (c, v) => c.PostAsync(
+            $"/api/cook/menus/{v.World.MenuId}/courier-links", Body(new { courierName = "x", addressIds = new[] { v.World.AddressId } }), Ct)),
+        ["POST /api/cook/courier-links/{id:long}/revoke"] = new(Expect.NotFound, (c, v) => c.PostAsync($"/api/cook/courier-links/{v.CourierLinkId}/revoke", Body(new { }), Ct)),
+        ["POST /api/cook/courier-links/{id:long}/payments/confirm-all"] = new(Expect.NotFound, (c, v) => c.PostAsync(
+            $"/api/cook/courier-links/{v.CourierLinkId}/payments/confirm-all", Body(new { }), Ct)),
+        ["POST /api/cook/courier-payments/{id:long}/confirm"] = new(Expect.NotFound, (c, v) => c.PostAsync($"/api/cook/courier-payments/{v.CourierPaymentId}/confirm", Body(new { }), Ct)),
+        ["POST /api/cook/courier-payments/{id:long}/reject"] = new(Expect.NotFound, (c, v) => c.PostAsync($"/api/cook/courier-payments/{v.CourierPaymentId}/reject", Body(new { }), Ct)),
 
         // Orders.
         ["GET /api/cook/menus/{id:long}/orders"] = new(Expect.NotFound, (c, v) => c.GetAsync($"/api/cook/menus/{v.World.MenuId}/orders", Ct)),
@@ -286,7 +296,23 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
             .ExecuteUpdateAsync(set => set.SetProperty(row => row.Name, row => Sentinel + "-" + row.Name), Ct);
         await db.TgGroups.IgnoreQueryFilters().Where(row => row.CookId == world.Cook.CookId)
             .ExecuteUpdateAsync(set => set.SetProperty(row => row.Title, row => Sentinel + "-" + row.Title), Ct);
-        return new Victim(world, orderId, customer.ProfileId!.Value, phoneCustomerId, homeId, ruleId);
+
+        // Step 13: a courier link of B's menu with the courier's pending cash for B's order.
+        var link = new Domain.Delivery.CourierLink
+        {
+            CookId = world.Cook.CookId, MenuId = world.MenuId, CourierName = $"{Sentinel}-courier", AddressIds = [world.AddressId],
+            Token = Domain.Delivery.CourierLinkRules.NewToken(), ExpiresAt = DateTimeOffset.UtcNow.AddHours(1), CreatedAt = DateTimeOffset.UtcNow,
+        };
+        db.CourierLinks.Add(link);
+        await db.SaveChangesAsync(Ct);
+        var payment = new Domain.Finance.Payment
+        {
+            CookId = world.Cook.CookId, CookCustomerId = customer.ProfileId!.Value, Amount = 1_000, Method = Domain.Finance.PaymentMethod.Cash,
+            Status = Domain.Finance.PaymentStatus.Pending, CourierLinkId = link.Id, OrderId = orderId,
+        };
+        db.Payments.Add(payment);
+        await db.SaveChangesAsync(Ct);
+        return new Victim(world, orderId, customer.ProfileId!.Value, phoneCustomerId, homeId, ruleId, link.Id, payment.Id);
     }
 
     private async Task<string> SnapshotAsync(Victim victim)
@@ -307,10 +333,13 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
             .Select(row => $"{row.Language}").ToListAsync(Ct);
         var customers = await db.CookCustomers.IgnoreQueryFilters().AsNoTracking().Where(row => row.CookId == cookId).OrderBy(row => row.Id)
             .Select(row => $"{row.DefaultAddressId}|{row.CreditLimit}").ToListAsync(Ct);
-        var payments = await db.Payments.IgnoreQueryFilters().CountAsync(row => row.CookId == cookId, Ct);
+        var payments = string.Join(';', await db.Payments.IgnoreQueryFilters().Where(row => row.CookId == cookId).OrderBy(row => row.Id)
+            .Select(row => $"{row.Id}|{row.Status}|{row.Amount}").ToListAsync(Ct));
+        var links = string.Join(';', await db.CourierLinks.IgnoreQueryFilters().Where(row => row.CookId == cookId).OrderBy(row => row.Id)
+            .Select(row => $"{row.Id}|{row.Token}|{row.RevokedAt}").ToListAsync(Ct));
         return string.Join(';', addresses) + $"#{order.Status}|{order.Total}|{order.PaidStatus}|{order.AddressId}"
             + $"#{menu.Status}|{menu.DeadlineAt}#" + string.Join(';', items) + "#" + string.Join(';', dishes)
-            + $"#{rule.Threshold}|{rule.Active}#" + string.Join(';', groups) + "#" + string.Join(';', customers) + $"#{payments}";
+            + $"#{rule.Threshold}|{rule.Active}#" + string.Join(';', groups) + "#" + string.Join(';', customers) + $"#{payments}#{links}";
     }
 
     [Fact]

@@ -231,6 +231,7 @@ public sealed class CookGraph
             Method = PaymentMethod.Cash,
             Status = PaymentStatus.Pending,
             CourierLinkId = courierLink.Id,
+            OrderId = order.Id,
         };
         var charge = new LedgerEntry
         {

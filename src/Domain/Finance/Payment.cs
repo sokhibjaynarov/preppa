@@ -21,6 +21,12 @@ public sealed class Payment : ICookOwned
     /// <summary>Set when a courier entered the cash amount.</summary>
     public long? CourierLinkId { get; set; }
 
+    /// <summary>
+    /// Step 13: the order a courier took this cash for. Set on courier payments, so confirming one settles exactly that
+    /// order (not the customer's oldest debt). Null for the cook's own payments.
+    /// </summary>
+    public long? OrderId { get; set; }
+
     public string? Note { get; set; }
 
     /// <summary>The cook's request id (step 10): a repeated "To'lovni belgilash" returns this payment, not a second one.</summary>

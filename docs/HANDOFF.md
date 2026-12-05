@@ -10,12 +10,13 @@
 - 9-qadam (manzillar) `master`da: PR #10, 2026-12-05 merge qilingan.
 - 10-qadam (qarzlar) `master`da: PR #11, 2026-12-05 merge qilingan. Admin oshpaz qidiruvidagi bug (harfli so'rovdagi raqamlar telefon bo'yicha qidirilardi, `AdminPanelTests` ba'zan yiqilardi) PR #12 bilan tuzatilib merge qilingan.
 - 11-qadam (billing) `master`da: PR #13, 2026-12-05 merge qilingan.
-- **12-qadam (hisobotlar) kodi tayyor**, branch `step-12-reports`, PR ochilgan (quyida "Ochiq PR'lar"). Reja va 12 ta qaror: `docs/superpowers/plans/2026-12-05-step-12-reports.md` (egasi 2026-12-05 da hammasini tasdiqlagan). Merge qilinmagan: egasining qo'lda sinovi kerak (PR'dagi ro'yxat).
+- 12-qadam (hisobotlar) `master`da: PR #14, 2026-12-05 merge qilingan.
+- **13-qadam (kuryer) kodi tayyor**, branch `step-13-courier`, PR ochilgan (quyida "Ochiq PR'lar"). Reja va 18 ta qaror: `docs/superpowers/plans/2026-12-05-step-13-courier.md` (egasi 2026-12-05 da hammasini tasdiqlagan). Merge qilinmagan: egasining qo'lda sinovi kerak (PR'dagi ro'yxat, jumladan hosting `/c/<token>` va Yandex Navigator kaliti).
 
 ## Ochiq PR'lar
 
 - **#2 — Dependabot: Npgsql 10.0.4 → 11.0.0** (`dependabot/nuget/Npgsql-11.0.0`). CI'ning beshala job'i o'tgan, lekin 2026-12-04 dagi eski `master` ustida. `mergeable_state` = clean. PR faqat `Npgsql`ni ko'taradi, `Npgsql.EntityFrameworkCore.PostgreSQL` esa 10.0.4 da qoladi. EF provider 10 Npgsql 10 uchun chiqarilgan, shuning uchun major versiyalarning bunday aralashishi xavfli. Odatda EF provider 11 chiqishini kutish kerak. Merge qilinmagan: egasi qaror qiladi.
-- **12-qadam PR'i** (`step-12-reports` → `master`): oshpaz "Hisobotlar" ekrani ("Ko'proq" → ikkinchi qator), `GET /api/cook/reports`, `ledger_entries (cook_id, created_at)` qisman indeksi (`ReportIndexes` migratsiyasi), landing'da "Hisobotlar" belgisi olindi. Merge egasining "merge qil" buyrug'idan keyin.
+- **13-qadam PR'i** (`step-13-courier` → `master`): kuryer sahifasi `/c/<token>` (Telegram'siz), `/api/courier/*` (`X-Courier-Token`), oshpazning "Kuryer" ekrani ("Xulosa" → "Kuryerga havola"), naqd pending → tasdiqlash/rad etish, solishtirma, mijozga "yo'lda"/"yetkazildi" bot xabari, `CourierDelivery` migratsiyasi (`payments.order_id`, bitta pending). Merge egasining "merge qil" buyrug'idan keyin.
 - Boshqa ochiq PR yo'q.
 
 ## Qabul qilingan qarorlar
@@ -66,6 +67,12 @@
 - Platforma kartasi `settings.platform_payment_details`da (faqat owner API, auditda niqoblangan); karta bo'lmasa xabarda support aloqasi. Tarif chegaralari: oylik ≤ 10 000 000, buyurtma ≤ 100 000, sinov 0–90.
 - Oshpaz billingni faqat platforma boti xabarlaridan biladi (Mini App'da ekran yo'q, yangi `/api/cook/*` route yo'q). Support billingni ko'rmaydi (sahifa, tab va API 403), faqat tariflar ro'yxati (`GET /api/admin/plans`) support'ga ochiq: oshpazlar filtri shu ro'yxatni ishlatadi.
 
+**13-qadam qarorlari (2026-12-05, egasi tasdiqlagan 18 ta; batafsil rejada va SPEC "Kuryer" → "13-qadam aniqliklari").**
+- Sahifa — Mini App SPA'sida `/c/<token>`, Telegram'siz; hosting qaytarmasa `?c=<token>`. Token API'ga `X-Courier-Token` sarlavhasida; har qanday "yo'q" — bir xil 404. Sahifa oshpaz tilida.
+- Havola faqat yopilgan menyuga, manzillar aniq tanlanadi, bir manzil bitta faol havolada; 24 soat, uzaytirish yo'q. Menyu `closed` qoladi.
+- Yandex Navigator kalitsiz (qo'lda sinov cheklov ko'rsatsa — kalit, qaror 5); Yandex qidiruv `yandex.ru/maps` + `ll` Toshkent (qaror 6).
+- Naqd buyurtma bo'yicha (`payments.order_id`), pending ledger'ga kirmaydi; tasdiqlash kiritilgancha, rad etish o'chiradi; pending bor manzilda "Hammasi to'landi" 409. Har mijozga bitta bot xabari. "O'zim yetkazaman" havola yaratib ochadi. Landing o'zgarmadi.
+
 **12-qadam qarorlari (2026-12-05, egasi tasdiqlagan 12 ta; batafsil rejada va SPEC "Oshpaz paneli" 9, "Metrikalar ta'riflari").**
 - Ikki raqam yonma-yon: Sotuv (GMV, menyu sanasi) va Tushum (to'lovlar − qaytarilganlar, pul olingan Toshkent kuni). Refund faqat tushumdan ayiriladi.
 - Hafta dushanba–yakshanba; oynalar: 14 kun, 8 hafta, 12 oy. Taomlar (top 10) va manzillar faqat tanlangan davr uchun; manzillar buyurtmalar soni, keyin summa bo'yicha; shaxsiy manzillar bitta nomsiz qatorda.
@@ -90,9 +97,9 @@
 
 ## Keyingi qadamlar
 
-1. **12-qadam PR'i:** egasining qo'lda sinovi (PR'dagi ro'yxat), keyin "merge qil". Production'ga chiqishdan oldin (11-qadamdan) egasi tariflarni va platforma kartasini panelda kiritadi, `PUBLIC_PRICE_MONTHLY`ni landing'da to'ldiradi. Keyingi qadam — 13 (kuryer). Keyingi qadamlarga qolganlar SPEC'da "(N-qadam)" bilan: kuryer (13), oshpaz hisobotini eksport qilish va botda haftalik hisobot (15), admin tablari, sozlamalar sahifasi va oshpaz nomidan kirish (14), mijozning haftalik eslatmani o'zi o'chirishi va sodiqlik bonusi (15). 9-qadamdan qolgan: bot xulosasidagi qavat qatori (`cook.summary.floor`) yangi formatlovchini ishlatmaydi.
+1. **13-qadam PR'i:** egasining qo'lda sinovi (PR'dagi ro'yxat), keyin "merge qil". Sozlash: `Telegram:MiniAppUrl` (havola manzili; bo'sh bo'lsa havola yaratish 503 `mini_app_not_configured`), hosting `/c/*` yo'lini `index.html`ga qaytarishi (aks holda `?c=` zaxira shakliga o'tamiz), Navigator cheklov ko'rsatsa Yandex kaliti. Production'ga chiqishdan oldin (11-qadamdan) egasi tariflarni va platforma kartasini panelda kiritadi, `PUBLIC_PRICE_MONTHLY`ni landing'da to'ldiradi. Keyingi qadam — 14 (to'liq admin panel). Keyingi qadamlarga qolganlar SPEC'da "(N-qadam)" bilan: xato "Yetkazildi"ni qaytarish va kuryer sahifasida til almashtirgich (15), oshpaz hisobotini eksport qilish va botda haftalik hisobot (15), admin tablari, sozlamalar sahifasi va oshpaz nomidan kirish (14), mijozning haftalik eslatmani o'zi o'chirishi va sodiqlik bonusi (15). 9-qadamdan qolgan: bot xulosasidagi qavat qatori (`cook.summary.floor`) yangi formatlovchini ishlatmaydi.
 2. 12–16-qadamlar SPEC "Qurish tartibi" va `docs/BOSHLASH-2.md` bo'yicha. 15-qadamdan keyin, pilotdan oldin: NightlyBackup va `deploy/update.sh`.
 
 ## Lokal branch'lar
 
-`step-1-skeleton` … `step-11-billing`, `fix-adminpanel-test` va `spec-addresses` allaqachon `master`ga kirgan. Ularni o'chirishdan oldin egasidan so'rang.
+`step-1-skeleton` … `step-12-reports`, `fix-adminpanel-test` va `spec-addresses` allaqachon `master`ga kirgan. Ularni o'chirishdan oldin egasidan so'rang.

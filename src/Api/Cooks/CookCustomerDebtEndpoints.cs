@@ -160,7 +160,8 @@ public static class CookCustomerDebtEndpoints
             .OrderBy(row => row.Date).ThenBy(row => row.Id)
             .Select(row => new OpenCreditOrderView(row.Id, row.MenuId, row.Date, row.Total))
             .ToListAsync(cancellationToken);
-        var payments = await db.Payments.AsNoTracking().Where(payment => payment.CookCustomerId == id)
+        // A courier's pending cash (step 13) is not a payment until the cook confirms it.
+        var payments = await db.Payments.AsNoTracking().Where(payment => payment.CookCustomerId == id && payment.Status == PaymentStatus.Confirmed)
             .OrderByDescending(payment => payment.CreatedAt).ThenByDescending(payment => payment.Id)
             .Take(PaymentHistory)
             .Select(payment => new PaymentView(payment.Id, payment.Amount, payment.Method, payment.Note, payment.CreatedAt))

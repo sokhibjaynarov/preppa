@@ -1,0 +1,214 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it } from 'vitest'
+import { ApiError, NetworkError } from '../api/client.ts'
+import type { ApiClient } from '../api/client.ts'
+import { setLanguage } from '../i18n/index.ts'
+import { fakeApi } from '../test/fakeApi.ts'
+import { CourierPage } from './CourierPage.tsx'
+import type { CourierPageData } from './types.ts'
+
+afterEach(() => setLanguage(null))
+
+function page(overrides: Partial<CourierPageData> = {}): CourierPageData {
+  return {
+    language: 'uz',
+    cookName: 'Malika opa',
+    courierName: 'Jasur',
+    menuDate: '2026-12-05',
+    expiresAt: '2026-12-06T10:00:00Z',
+    started: false,
+    stops: [
+      {
+        addressId: 11, kind: 'shared', name: 'IT Park', lat: 41.3111, lng: 69.2797, addressText: "Mirzo Ulug'bek 1", entrance: '2',
+        floor: '3', apartment: null, landmark: 'Makro', note: 'Domofon 12', contactName: 'Kotiba Zuhra', phone: '+998909998877', cash: 35_000,
+        orders: [
+          { id: 101, customerName: 'Dilnoza', lines: [{ name: 'Plov', qty: 1 }], status: 'preparing', cash: true, remaining: 35_000, marked: null },
+          { id: 102, customerName: 'Sardor', lines: [{ name: 'Salat', qty: 2 }], status: 'preparing', cash: false, remaining: 0, marked: null },
+        ],
+      },
+      {
+        addressId: 12, kind: 'personal', name: 'Uy', lat: null, lng: null, addressText: 'Yunusobod 4, 12-uy', entrance: null, floor: null,
+        apartment: '7', landmark: null, note: null, contactName: 'Bobur', phone: null, cash: 0,
+        orders: [{ id: 103, customerName: 'Bobur', lines: [{ name: 'Plov', qty: 2 }], status: 'on_the_way', cash: true, remaining: 0, marked: 20_000 }],
+      },
+    ],
+    ...overrides,
+  }
+}
+
+function renderPage(api: ApiClient) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <CourierPage api={api} />
+    </QueryClientProvider>,
+  )
+}
+
+const stop = (name: RegExp) => screen.getByRole('region', { name })
+
+describe('courier page', () => {
+  it('shows every stop with its details, navigator links, phone, customers, dishes and cash', async () => {
+    const { api } = fakeApi({ 'GET /api/courier/page': page(), 'GET /api/maps/config': { styleUrl: null } })
+    renderPage(api)
+
+    const itPark = await screen.findByRole('region', { name: /1\. IT Park/ })
+    expect(within(itPark).getByText(/Mirzo Ulug'bek 1, kirish 2, 3-qavat, mo'ljal: Makro/)).toBeInTheDocument()
+    expect(within(itPark).getByText('Domofon 12')).toBeInTheDocument()
+    expect(within(itPark).getByRole('link', { name: "Yandex Navigator'da ochish" })).toHaveAttribute(
+      'href', 'yandexnavi://build_route_on_map?lat_to=41.3111&lon_to=69.2797')
+    const google = within(itPark).getByRole('link', { name: "Google Maps'da ochish" })
+    expect(google).toHaveAttribute('href', 'https://www.google.com/maps/dir/?api=1&destination=41.3111%2C69.2797')
+    expect(google).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(within(itPark).getByRole('link', { name: /Kotiba Zuhra/ })).toHaveAttribute('href', 'tel:+998909998877')
+    expect(within(itPark).getByText("Olinadigan naqd: 35 000 so'm")).toBeInTheDocument()
+    expect(within(itPark).getByText('Plov × 1')).toBeInTheDocument()
+    expect(within(itPark).getByText("Naqd yo'q")).toBeInTheDocument()
+
+    const home = stop(/2\. Bobur \(Uy\)/)
+    expect(within(home).getByRole('link', { name: 'Yandex xaritada qidirish' })).toHaveAttribute(
+      'href', 'https://yandex.ru/maps/?text=Yunusobod%204%2C%2012-uy&ll=69.240562,41.311081&z=12')
+    expect(within(home).getByRole('link', { name: 'Google xaritada qidirish' })).toHaveAttribute(
+      'href', 'https://www.google.com/maps/search/?api=1&query=Yunusobod%204%2C%2012-uy')
+    expect(within(home).queryByRole('link', { name: /tel|Bobur/ })).not.toBeInTheDocument()
+    expect(within(home).getByText("Siz belgilagan: 20 000 so'm (tasdiqlanmagan)")).toBeInTheDocument()
+    expect(within(home).getByText("Yo'lda")).toBeInTheDocument()
+  })
+
+  it('every button and link is a 44 px tap target', async () => {
+    const { api } = fakeApi({ 'GET /api/courier/page': page(), 'GET /api/maps/config': { styleUrl: null } })
+    renderPage(api)
+    await screen.findByRole('region', { name: /1\. IT Park/ })
+
+    for (const control of [...screen.getAllByRole('button'), ...screen.getAllByRole('link')]) {
+      expect(control.className, control.textContent ?? '').toMatch(/min-h-11/)
+    }
+  })
+
+  it('an unknown, expired or revoked link: one message, no reason and no retry', async () => {
+    const { api } = fakeApi({ 'GET /api/courier/page': () => { throw new ApiError(404, { code: 'courier_link_unavailable' }) } })
+    renderPage(api)
+
+    expect(await screen.findByText("Havola amal qilmaydi, oshpazdan yangisini so'rang")).toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('speaks the cook’s language', async () => {
+    const { api } = fakeApi({ 'GET /api/courier/page': page({ language: 'ru' }), 'GET /api/maps/config': { styleUrl: null } })
+    renderPage(api)
+
+    expect(await screen.findByRole('button', { name: 'Я выехал' })).toBeInTheDocument()
+  })
+
+  it('"Yo\'lga chiqdim" once, then shows "Yo\'lda"', async () => {
+    const { api, calls } = fakeApi({
+      'GET /api/courier/page': page(),
+      'GET /api/maps/config': { styleUrl: null },
+      'POST /api/courier/depart': page({ started: true }),
+    })
+    renderPage(api)
+
+    await userEvent.click(await screen.findByRole('button', { name: "Yo'lga chiqdim" }))
+
+    expect(await screen.findByText("Siz yo'ldasiz")).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: "Yo'lga chiqdim" })).not.toBeInTheDocument()
+    expect(calls.filter((call) => call.path === '/api/courier/depart')).toHaveLength(1)
+  })
+
+  it('"Yetkazildi" for one order, and for the whole stop after a confirmation', async () => {
+    const { api, calls } = fakeApi({
+      'GET /api/courier/page': page(),
+      'GET /api/maps/config': { styleUrl: null },
+      'POST /api/courier/deliver': page(),
+    })
+    renderPage(api)
+    const itPark = await screen.findByRole('region', { name: /1\. IT Park/ })
+
+    await userEvent.click(within(itPark).getByRole('button', { name: 'Yetkazildi: Dilnoza' }))
+    await waitFor(() => expect(calls.at(-1)).toEqual({ method: 'POST', path: '/api/courier/deliver', body: { orderIds: [101] } }))
+
+    await userEvent.click(within(itPark).getByRole('button', { name: 'Butun manzil yetkazildi' }))
+    await userEvent.click(within(itPark).getByRole('button', { name: 'Ha, hammasi yetkazildi' }))
+    await waitFor(() => expect(calls.at(-1)).toEqual({ method: 'POST', path: '/api/courier/deliver', body: { addressId: 11 } }))
+  })
+
+  it('cash: the amount left by default; a retry after a network error sends the same request id', async () => {
+    let failures = 1
+    const { api, calls } = fakeApi({
+      'GET /api/courier/page': page(),
+      'GET /api/maps/config': { styleUrl: null },
+      'POST /api/courier/cash': () => {
+        if (failures-- > 0) throw new NetworkError()
+        return page()
+      },
+    })
+    renderPage(api)
+    const itPark = await screen.findByRole('region', { name: /1\. IT Park/ })
+
+    const amount = within(itPark).getByLabelText('Dilnoza: olingan summa')
+    expect(amount).toHaveValue('35 000')
+    await userEvent.clear(amount)
+    await userEvent.type(amount, '30000')
+    await userEvent.click(within(itPark).getByRole('button', { name: 'Naqd oldim: Dilnoza' }))
+    await userEvent.click(await within(itPark).findByRole('button', { name: 'Qaytadan urinish' }))
+
+    await waitFor(() => expect(calls.filter((call) => call.path === '/api/courier/cash')).toHaveLength(2))
+    const [first, second] = calls.filter((call) => call.path === '/api/courier/cash') as { body: { orderId: number; amount: number; clientRequestId: string } }[]
+    expect(first!.body).toMatchObject({ orderId: 101, amount: 30_000 })
+    expect(second!.body.clientRequestId).toBe(first!.body.clientRequestId)
+  })
+
+  it('a refusal is shown in words', async () => {
+    const { api } = fakeApi({
+      'GET /api/courier/page': page(),
+      'GET /api/maps/config': { styleUrl: null },
+      'POST /api/courier/cash': () => { throw new ApiError(409, { code: 'courier_cash_exceeds_remaining', remaining: 35_000 }) },
+    })
+    renderPage(api)
+    const itPark = await screen.findByRole('region', { name: /1\. IT Park/ })
+
+    await userEvent.click(within(itPark).getByRole('button', { name: 'Naqd oldim: Dilnoza' }))
+
+    expect(await within(itPark).findByText("Summa qoldiqdan ko'p")).toBeInTheDocument()
+  })
+
+  it('"Manzildagi hammasini oldim": the full amount left on every cash order of the stop, one request id each, kept on a retry', async () => {
+    const two = page({
+      stops: [{
+        ...page().stops[0]!,
+        cash: 47_000,
+        orders: [
+          { id: 101, customerName: 'Dilnoza', lines: [{ name: 'Plov', qty: 1 }], status: 'preparing', cash: true, remaining: 35_000, marked: null },
+          { id: 104, customerName: 'Kamola', lines: [{ name: 'Somsa', qty: 1 }], status: 'preparing', cash: true, remaining: 12_000, marked: null },
+          { id: 102, customerName: 'Sardor', lines: [{ name: 'Salat', qty: 2 }], status: 'preparing', cash: false, remaining: 0, marked: null },
+        ],
+      }],
+    })
+    let fail = true
+    const { api, calls } = fakeApi({
+      'GET /api/courier/page': two,
+      'GET /api/maps/config': { styleUrl: null },
+      'POST /api/courier/cash': (body: unknown) => {
+        if ((body as { orderId: number }).orderId === 104 && fail) {
+          fail = false
+          throw new NetworkError()
+        }
+        return two
+      },
+    })
+    renderPage(api)
+    const itPark = await screen.findByRole('region', { name: /1\. IT Park/ })
+
+    await userEvent.click(within(itPark).getByRole('button', { name: 'Manzildagi hammasini oldim' }))
+    await userEvent.click(await within(itPark).findByRole('button', { name: 'Qaytadan urinish' }))
+
+    await waitFor(() => expect(calls.filter((call) => call.path === '/api/courier/cash')).toHaveLength(4))
+    const sent = calls.filter((call) => call.path === '/api/courier/cash').map((call) => call.body as { orderId: number; amount: number; clientRequestId: string })
+    expect(sent.map(({ orderId, amount }) => [orderId, amount])).toEqual([[101, 35_000], [104, 12_000], [101, 35_000], [104, 12_000]])
+    expect(sent[2]!.clientRequestId).toBe(sent[0]!.clientRequestId)
+    expect(sent[3]!.clientRequestId).toBe(sent[1]!.clientRequestId)
+    expect(sent[0]!.clientRequestId).not.toBe(sent[1]!.clientRequestId)
+  })
+})
