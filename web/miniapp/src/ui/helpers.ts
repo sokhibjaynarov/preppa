@@ -23,3 +23,24 @@ export function toNumber(value: string): number | null {
   return digits === '' ? null : Number(digits)
 }
 
+
+export type ButtonVariant = 'primary' | 'secondary' | 'soft' | 'danger' | 'link'
+
+const buttonVariants: Record<ButtonVariant, string> = {
+  primary: 'w-full bg-tg-button px-4 text-tg-button-text',
+  secondary: 'bg-tg-button/15 px-4 text-tg-link',
+  soft: 'bg-tg-section px-4 text-tg-link',
+  danger: 'bg-tg-danger/12 px-4 text-tg-danger',
+  link: '-mx-1 bg-transparent px-1 text-tg-link',
+}
+
+/** The classes of `Button`, for a link styled as one. */
+export function buttonClass(variant: ButtonVariant, block = false): string {
+  return `inline-flex min-h-11 items-center justify-center gap-2 rounded-control font-semibold disabled:opacity-50 ${buttonVariants[variant]}${block ? ' w-full' : ''}`
+}
+
+/** A rounded card list whose direct `li` children are rows (for lists that lay out their own row content). */
+export const listClass = 'mb-3 divide-y divide-tg-line overflow-hidden rounded-card bg-tg-section *:flex *:min-h-11 *:items-center *:justify-between *:gap-3 *:px-4 *:py-3 *:break-words'
+
+/** A row that is one button over its whole line, inside a `listClass` row. */
+export const rowButtonClass = 'flex min-h-11 w-full min-w-0 items-center justify-between gap-3 text-left'

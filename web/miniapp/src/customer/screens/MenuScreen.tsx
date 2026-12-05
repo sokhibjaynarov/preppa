@@ -6,46 +6,18 @@ import { dishCategories } from '../../api/types.ts'
 import { countdown, date, money, time } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
+import { Chips } from '../../ui/Chips.tsx'
+import { Hero, Progress } from '../../ui/display.tsx'
+import { Icon } from '../../ui/Icon.tsx'
 import { Button, Empty, Loading, Screen, Section, Status } from '../../ui/ui.tsx'
 import { useNow } from '../../ui/useNow.ts'
 import { cartFromOrder, cartLines, cartSubtotal, maxQty } from '../cart.ts'
 import type { Cart } from '../cart.ts'
 import { useCustomerMenu, useCustomerOrder, useMe } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
-import { bonusLine } from '../text.ts'
+import { DishCard } from '../DishCard.tsx'
+import { bonusLine, officeLabel } from '../text.ts'
 import { CustomerError } from '../ui.tsx'
-
-function DishCard({ item, qty, max, readOnly, onChange }: { item: CustomerMenuItem; qty: number; max: number; readOnly: boolean; onChange: (qty: number) => void }) {
-  const soldOut = item.soldOut && qty === 0
-  return (
-    <li className="dish-card" data-sold-out={soldOut || undefined}>
-      {item.photoUrl && <img src={item.photoUrl} alt="" width={72} height={72} loading="lazy" decoding="async" />}
-      <div className="dish-info">
-        <h3>{item.name}</h3>
-        {item.description && <p className="muted">{item.description}</p>}
-        <p>
-          <strong>{t('sum', { sum: money(item.price) })}</strong>
-          {soldOut ? (
-            <span className="sold-out"> · {t('custSoldOut')}</span>
-          ) : (
-            item.remaining !== null && <span className="muted"> · {t('custLeft', { count: String(item.remaining) })}</span>
-          )}
-        </p>
-      </div>
-      {!readOnly && !soldOut && (
-        <div className="stepper" role="group" aria-label={item.name}>
-          <button type="button" aria-label={t('custLess', { name: item.name })} disabled={qty === 0} onClick={() => onChange(qty - 1)}>
-            −
-          </button>
-          <output aria-live="polite" aria-label={t('custQty', { name: item.name })}>{qty}</output>
-          <button type="button" aria-label={t('custMore', { name: item.name })} disabled={qty >= max} onClick={() => onChange(qty + 1)}>
-            +
-          </button>
-        </div>
-      )}
-    </li>
-  )
-}
 
 function MenuBody({ menu, me, editOrderId, notice }: { menu: CustomerMenu; me: CustomerMe | undefined; editOrderId?: number; notice?: 'already_ordered' }) {
   const { carts, preview } = useCustomerSession()
@@ -91,31 +63,49 @@ function MenuBody({ menu, me, editOrderId, notice }: { menu: CustomerMenu; me: C
 
   return (
     <>
-      <Section>
-        <p>
-          <strong>{date(menu.date)}</strong>
-        </p>
-        <p aria-live="off">{menu.acceptingOrders && left ? t('deadlineIn', { time: left }) : <strong>{t('acceptClosed')}</strong>}</p>
-        {menu.deliveryFrom && menu.deliveryTo && <p>{t('custDelivery', { from: time(menu.deliveryFrom), to: time(menu.deliveryTo) })}</p>}
-        {menu.progress?.bonuses.map((bonus) => (
-          <p key={bonus.ruleId} className="bonus-line">
-            {bonusLine(menu.progress!, bonus)}
-          </p>
-        ))}
-      </Section>
+      <p className="-mt-2 mb-3 text-sm text-tg-hint">{date(menu.date)}</p>
+      <Hero
+        label={menu.acceptingOrders && left ? t('deadlineLeftLabel') : undefined}
+        value={<span aria-live="off">{menu.acceptingOrders && left ? left : t('acceptClosed')}</span>}
+        aside={
+          menu.deliveryFrom && menu.deliveryTo ? (
+            <span className="inline-flex items-center gap-1.5">
+              <Icon name="truck" size={18} />
+              {t('custDelivery', { from: time(menu.deliveryFrom), to: time(menu.deliveryTo) })}
+            </span>
+          ) : undefined
+        }
+      />
+      {menu.progress && menu.progress.bonuses.length > 0 && (
+        <div className="mb-3 grid gap-3 rounded-card bg-success/10 p-3">
+          {menu.progress.bonuses.map((bonus) => (
+            <Progress key={bonus.ruleId} value={menu.progress!.orders} max={bonus.threshold} label={officeLabel(menu.progress!.name, menu.progress!.floorNote)}>
+              {bonusLine(menu.progress!, bonus)}
+            </Progress>
+          ))}
+        </div>
+      )}
       <Status text={notice === 'already_ordered' ? t('custCode_already_ordered') : null} />
-      {!menu.acceptingOrders && <p role="status" className="closed-note">{t('custClosedNote')}</p>}
+      {!menu.acceptingOrders && (
+        <p role="status" className="mb-3 font-semibold">
+          {t('custClosedNote')}
+        </p>
+      )}
       {orderId && order.data && (
         <Section>
-          <p>{orderLocked ? t('custHaveOrderLocked') : t('custHaveOrder')}</p>
+          <p className="mb-1">{orderLocked ? t('custHaveOrderLocked') : t('custHaveOrder')}</p>
           <Button variant="link" onClick={() => navigation.push({ name: 'order', id: orderId })}>
             {t('custOpenOrder')}
           </Button>
         </Section>
       )}
+      {byCategory.length > 1 && <Chips label={t('custCategories')} items={byCategory.map((group) => ({ target: `cat-${group.category}`, label: t(`cat_${group.category}`) }))} />}
       {byCategory.map((group) => (
-        <Section key={group.category} title={t(`cat_${group.category}`)} labelled>
-          <ul className="dish-list">
+        <section key={group.category} id={`cat-${group.category}`} role="region" aria-labelledby={`cat-${group.category}-title`} className="mb-5 scroll-mt-16">
+          <h2 id={`cat-${group.category}-title`} className="mb-2 text-lg font-extrabold">
+            {t(`cat_${group.category}`)}
+          </h2>
+          <ul className="grid gap-3">
             {group.items.map((item) => (
               <DishCard
                 key={item.id}
@@ -127,12 +117,15 @@ function MenuBody({ menu, me, editOrderId, notice }: { menu: CustomerMenu; me: C
               />
             ))}
           </ul>
-        </Section>
+        </section>
       ))}
+      {showButton && !native && <div className="h-16" aria-hidden="true" />}
       {showButton && !native && (
-        <Button variant="primary" onClick={next}>
-          {label}
-        </Button>
+        <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-10 mx-auto max-w-160 px-3">
+          <Button variant="primary" onClick={next}>
+            {label}
+          </Button>
+        </div>
       )}
     </>
   )

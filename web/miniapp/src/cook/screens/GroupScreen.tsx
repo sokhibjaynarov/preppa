@@ -33,7 +33,7 @@ function GroupForm({ group }: { group: Group }) {
         />
       </Section>
       <Section title={t('groupOffices')}>
-        <p className="muted">{t('groupOfficesHint')}</p>
+        <p className="mb-2 text-sm text-tg-hint">{t('groupOfficesHint')}</p>
         {offices.isPending && <Loading />}
         {offices.data?.map((office) => (
           <Check

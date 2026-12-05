@@ -49,11 +49,11 @@ function ProfileForm({ me }: { me: CustomerMe }) {
           )}
         </form>
         <p>
-          {t('phone')}: {me.user.phone ?? <span className="muted">{t('custPhoneNotVerified')}</span>}
+          {t('phone')}: {me.user.phone ?? <span className="text-tg-hint">{t('custPhoneNotVerified')}</span>}
         </p>
       </Section>
       <Section title={t('office')}>
-        <p>{office ? officeLabel(office.name, office.floorNote) : <span className="muted">{t('custNoOfficeYet')}</span>}</p>
+        <p>{office ? officeLabel(office.name, office.floorNote) : <span className="text-tg-hint">{t('custNoOfficeYet')}</span>}</p>
         {!readOnly && !changingOffice && (
           <Button variant="link" onClick={() => setChangingOffice(true)}>
             {t('custChangeOffice')}
@@ -75,7 +75,7 @@ function ProfileForm({ me }: { me: CustomerMe }) {
           disabled={readOnly || save.isPending}
           onChange={(remindersEnabled) => save.mutate({ remindersEnabled })}
         />
-        <p className="muted">{t('custRemindersHint')}</p>
+        <p className="mb-2 text-sm text-tg-hint">{t('custRemindersHint')}</p>
       </Section>
       <Status text={saved && !save.isPending ? t('saved') : null} />
       <CustomerError error={save.error} />

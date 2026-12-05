@@ -1,38 +1,73 @@
+@import 'tailwindcss';
+
 /*
- * Colors follow the Telegram theme. The --tg-theme-* variables are bound by the
- * Telegram SDK at runtime; outside Telegram the system colors are used.
+ * Colors follow the Telegram theme. The --tg-theme-* variables are bound by the Telegram SDK at runtime, and
+ * `data-scheme` on <html> follows its dark flag (telegram/sdk.ts); outside Telegram the system colors are used.
+ * Components use only these tokens: `noHardcodedColors.test.ts` refuses hex colors and fixed white/black.
+ */
+@theme {
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --color-tg-bg: var(--tg-theme-bg-color, Canvas);
+  --color-tg-text: var(--tg-theme-text-color, CanvasText);
+  --color-tg-hint: var(--tg-theme-hint-color, GrayText);
+  --color-tg-link: var(--tg-theme-link-color, LinkText);
+  --color-tg-button: var(--tg-theme-button-color, #2481cc);
+  --color-tg-button-text: var(--tg-theme-button-text-color, #fff);
+  --color-tg-section: var(--tg-theme-secondary-bg-color, color-mix(in srgb, CanvasText 6%, Canvas));
+  --color-tg-danger: var(--tg-theme-destructive-text-color, #d93025);
+  --color-tg-line: color-mix(in srgb, var(--tg-theme-hint-color, GrayText) 25%, transparent);
+  /* The hero banner: the button color darkened, so small white text keeps AA (default themes: 5.4:1 and 4.9:1). */
+  --color-tg-hero-from: color-mix(in srgb, var(--tg-theme-button-color, #2481cc) 85%, black);
+  --color-tg-hero-to: color-mix(in srgb, var(--tg-theme-button-color, #2481cc) 70%, black);
+
+  /* Not in Telegram's theme: set per scheme below. */
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+
+  --radius-card: 16px;
+  --radius-control: 14px;
+}
+
+/*
+ * Success and warning by Telegram's light/dark theme, not the OS one (they often differ), so no light-dark function: the
+ * build turns it into a prefers-color-scheme query. Contrast as text: success 5.1:1 on white, 8.4:1 on #17212b;
+ * warning 5.1:1 and 8.9:1.
  */
 :root {
+  --success: #1e7e3e;
+  --warning: #946500;
+}
+
+:root[data-scheme='dark'] {
+  --success: #4cd27a;
+  --warning: #f5b400;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-scheme]) {
+    --success: #4cd27a;
+    --warning: #f5b400;
+  }
+}
+
+:root {
   color-scheme: light dark;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-sans);
   line-height: 1.5;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-
-  --app-bg: var(--tg-theme-bg-color, Canvas);
-  --app-text: var(--tg-theme-text-color, CanvasText);
-}
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
 }
 
 body {
-  margin: 0;
   min-height: 100dvh;
-  background: var(--app-bg);
-  color: var(--app-text);
+  background: var(--color-tg-bg);
+  color: var(--color-tg-text);
 }
 
-.app {
-  padding: 16px;
-}
-
-h1 {
-  margin: 0;
-  font-size: 1.5rem;
+:focus-visible {
+  outline: 2px solid var(--color-tg-link);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -44,410 +79,4 @@ h1 {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-}
-
-/* ---- Cook panel: own components on the Telegram theme ---- */
-:root {
-  --app-hint: var(--tg-theme-hint-color, GrayText);
-  --app-link: var(--tg-theme-link-color, LinkText);
-  --app-button: var(--tg-theme-button-color, #2481cc);
-  --app-button-text: var(--tg-theme-button-text-color, #fff);
-  --app-section: var(--tg-theme-secondary-bg-color, color-mix(in srgb, CanvasText 6%, Canvas));
-  --app-danger: var(--tg-theme-destructive-text-color, #d93025);
-  --app-radius: 12px;
-}
-
-.cook {
-  padding: 16px 16px calc(88px + env(safe-area-inset-bottom));
-  max-width: 640px;
-  margin: 0 auto;
-}
-
-.screen-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.screen-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.section {
-  background: var(--app-section);
-  border-radius: var(--app-radius);
-  padding: 12px;
-  margin-bottom: 12px;
-}
-
-.section h2 {
-  margin: 0 0 8px;
-  font-size: 1rem;
-}
-
-.list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.list > li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--app-hint) 25%, transparent);
-}
-
-.list > li:last-child {
-  border-bottom: 0;
-}
-
-.list > li[data-done='true']::before {
-  content: '✓';
-  color: var(--app-button);
-}
-
-.list > li[data-done='false']::before {
-  content: '○';
-  color: var(--app-hint);
-}
-
-.row-button {
-  all: unset;
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  min-height: 44px;
-  align-items: center;
-  cursor: pointer;
-}
-
-.row-button:focus-visible,
-.button:focus-visible,
-.tabbar button:focus-visible {
-  outline: 2px solid var(--app-link);
-  outline-offset: 2px;
-}
-
-.button {
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: 10px;
-  border: 0;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.button-primary {
-  background: var(--app-button);
-  color: var(--app-button-text);
-  width: 100%;
-}
-
-.button-secondary {
-  background: color-mix(in srgb, var(--app-button) 14%, transparent);
-  color: var(--app-link);
-}
-
-.button-danger {
-  background: color-mix(in srgb, var(--app-danger) 14%, transparent);
-  color: var(--app-danger);
-}
-
-.button-link {
-  background: none;
-  color: var(--app-link);
-  padding: 0 4px;
-}
-
-.button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.field {
-  display: grid;
-  gap: 4px;
-  margin-bottom: 12px;
-}
-
-.field label {
-  font-size: 0.875rem;
-  color: var(--app-hint);
-}
-
-.field input,
-.field select,
-.field textarea {
-  min-height: 44px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  border: 1px solid color-mix(in srgb, var(--app-hint) 40%, transparent);
-  background: var(--app-bg);
-  color: var(--app-text);
-  font: inherit;
-  width: 100%;
-}
-
-.field-error,
-.error {
-  color: var(--app-danger);
-}
-
-.error {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  margin: 8px 0;
-}
-
-.field-hint,
-.muted {
-  color: var(--app-hint);
-}
-
-.check {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-}
-
-.check input {
-  width: 20px;
-  height: 20px;
-}
-
-.photo img {
-  border-radius: var(--app-radius);
-  object-fit: cover;
-}
-
-.confirm {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-}
-
-.confirm p {
-  width: 100%;
-  margin: 0;
-}
-
-.status:empty {
-  display: none;
-}
-
-.grid-2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.days {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-}
-
-.tabbar {
-  position: fixed;
-  inset: auto 0 0;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  background: var(--app-section);
-  padding-bottom: env(safe-area-inset-bottom);
-  border-top: 1px solid color-mix(in srgb, var(--app-hint) 25%, transparent);
-}
-
-.tabbar button {
-  all: unset;
-  min-height: 56px;
-  text-align: center;
-  font-size: 0.75rem;
-  color: var(--app-hint);
-  cursor: pointer;
-}
-
-.tabbar button[aria-current='page'] {
-  color: var(--app-link);
-  font-weight: 600;
-}
-
-.tabbar-3 {
-  grid-template-columns: repeat(3, 1fr);
-}
-
-/* ---- Customer app ---- */
-.cook-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  max-width: 640px;
-  margin: 0 auto;
-  padding: 12px 16px 0;
-}
-
-.cook-header img,
-.cook-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  object-fit: cover;
-  flex: none;
-}
-
-.cook-avatar {
-  display: grid;
-  place-items: center;
-  background: var(--app-button);
-  color: var(--app-button-text);
-  font-weight: 600;
-}
-
-.badge {
-  margin-left: auto;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  background: color-mix(in srgb, var(--app-button) 14%, transparent);
-  color: var(--app-link);
-}
-
-.preview-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 8px;
-  padding: 8px 16px;
-  background: color-mix(in srgb, #f5b400 22%, var(--app-bg));
-}
-
-.dish-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 12px;
-}
-
-.dish-card {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 10px;
-  align-items: center;
-}
-
-.dish-card img {
-  border-radius: 10px;
-  object-fit: cover;
-}
-
-.dish-card:not(:has(img)) {
-  grid-template-columns: 1fr auto;
-}
-
-.dish-info h3 {
-  margin: 0;
-  font-size: 1rem;
-}
-
-.dish-info p {
-  margin: 2px 0 0;
-}
-
-.dish-card[data-sold-out] {
-  opacity: 0.6;
-}
-
-.sold-out,
-.order-cancelled {
-  color: var(--app-danger);
-}
-
-.stepper {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.stepper button {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: 0;
-  font: inherit;
-  font-size: 1.25rem;
-  font-weight: 600;
-  background: color-mix(in srgb, var(--app-button) 14%, transparent);
-  color: var(--app-link);
-  cursor: pointer;
-}
-
-.stepper button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.stepper button:focus-visible {
-  outline: 2px solid var(--app-link);
-  outline-offset: 2px;
-}
-
-.stepper output {
-  min-width: 1.5em;
-  text-align: center;
-  font-weight: 600;
-}
-
-.bonus-line {
-  margin: 4px 0 0;
-  font-size: 0.875rem;
-}
-
-.closed-note {
-  font-weight: 600;
-}
-
-.steps {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 0;
-  display: grid;
-  gap: 4px;
-}
-
-.steps li {
-  color: var(--app-hint);
-}
-
-.steps li[data-done='true'] {
-  color: var(--app-text);
-}
-
-.steps li[data-done='true']::before {
-  content: '● ';
-  color: var(--app-button);
-}
-
-.steps li[data-done='false']::before {
-  content: '○ ';
-}
-
-.steps li[aria-current='step'] {
-  font-weight: 600;
-}
-
-.order-row {
-  flex-wrap: wrap;
 }

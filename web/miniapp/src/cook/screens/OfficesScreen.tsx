@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { money } from '../../format.ts'
+import { listClass, rowButtonClass } from '../../ui/helpers.ts'
 import { t } from '../../i18n/index.ts'
 import { Button, Empty, ErrorText, Loading, Screen } from '../../ui/ui.tsx'
 import { useOffices } from '../queries.ts'
@@ -19,16 +20,16 @@ export function OfficesScreen() {
       {offices.isPending && <Loading />}
       <ErrorText error={offices.error} onRetry={() => void offices.refetch()} />
       {offices.data && offices.data.length === 0 && <Empty text={t('empty')} />}
-      <ul className="list">
+      <ul className={listClass}>
         {offices.data?.map((office) => (
           <li key={office.id}>
-            <button type="button" className="row-button" onClick={() => navigation.push({ name: 'office', id: office.id })}>
+            <button type="button" className={rowButtonClass} onClick={() => navigation.push({ name: 'office', id: office.id })}>
               <span>
                 {office.name}
                 {office.address && (
                   <>
                     <br />
-                    <small className="muted">{office.address}</small>
+                    <small className="text-[13px] text-tg-hint">{office.address}</small>
                   </>
                 )}
               </span>

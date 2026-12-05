@@ -26,7 +26,7 @@ function BotProfile({ settings }: { settings: CookSettings }) {
   return (
     <Section title={t('botTitle')}>
       {settings.bot && (
-        <p className="muted">
+        <p className="mb-2 text-sm text-tg-hint">
           @{settings.bot.username} · {settings.bot.status}
         </p>
       )}
@@ -90,7 +90,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
         }}
       >
         <Section title={t('workDays')}>
-          <div className="days">
+          <div className="flex flex-wrap gap-x-3 gap-y-1">
             {days.map((day) => (
               <Check
                 key={day}
@@ -101,7 +101,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
             ))}
           </div>
           <Field label={t('defaultDeadline')} type="time" value={deadline} onChange={(event) => setDeadline(event.target.value)} />
-          <div className="grid-2">
+          <div className="grid grid-cols-2 gap-2">
             <Field label={t('defaultDeliveryFrom')} type="time" value={from} onChange={(event) => setFrom(event.target.value)} />
             <Field label={t('defaultDeliveryTo')} type="time" value={to} onChange={(event) => setTo(event.target.value)} />
           </div>
@@ -123,7 +123,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
         </Section>
         <Section title={t('notifications')}>
           <Check label={t('notifyEachOrder')} checked={notifyEachOrder} onChange={setNotifyEachOrder} />
-          <small className="muted">{t('notifyEachOrderHint')}</small>
+          <small className="text-[13px] text-tg-hint">{t('notifyEachOrderHint')}</small>
         </Section>
         <ErrorText error={save.error} />
         <Status text={save.isSuccess ? t('saved') : null} />
@@ -137,7 +137,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
       <Section title={t('subscription')}>
         <p>{t(subscription)}</p>
         {settings.subscription.trialEndsAt && settings.subscription.status === 'trial' && (
-          <p className="muted">{t('trialEnds', { date: date(settings.subscription.trialEndsAt.slice(0, 10)) })}</p>
+          <p className="mb-2 text-sm text-tg-hint">{t('trialEnds', { date: date(settings.subscription.trialEndsAt.slice(0, 10)) })}</p>
         )}
         {settings.subscription.planName && <p>{settings.subscription.planName}</p>}
       </Section>

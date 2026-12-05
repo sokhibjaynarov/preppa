@@ -60,18 +60,18 @@ function MenuForm({ dishes, menu, defaults }: { dishes: Dish[]; menu?: Menu; def
       <Section>
         <Field label={t('date')} type="date" value={day} onChange={(event) => setDay(event.target.value)} required />
         <Field label={t('deadline')} type="time" value={deadline} onChange={(event) => setDeadline(event.target.value)} required />
-        <div className="grid-2">
+        <div className="grid grid-cols-2 gap-2">
           <Field label={t('deliveryFrom')} type="time" value={from} onChange={(event) => setFrom(event.target.value)} />
           <Field label={t('deliveryTo')} type="time" value={to} onChange={(event) => setTo(event.target.value)} />
         </div>
       </Section>
       <Section title={t('menuDishes')}>
         {dishes.map((dish) => (
-          <fieldset key={dish.id} className="section">
+          <fieldset key={dish.id} className="mb-3 rounded-card border border-tg-line p-3">
             <legend>{dish.name}</legend>
             <Check label={t('addToMenu')} checked={lines[dish.id]?.on ?? false} onChange={(on) => update(dish.id, { on })} />
             {lines[dish.id]?.on && (
-              <div className="grid-2">
+              <div className="grid grid-cols-2 gap-2">
                 <Field label={t('itemPrice')} inputMode="numeric" value={lines[dish.id]!.price} onChange={(event) => update(dish.id, { price: event.target.value })} />
                 <Field label={t('itemLimit')} inputMode="numeric" value={lines[dish.id]!.limit} hint={t('limitHint')} onChange={(event) => update(dish.id, { limit: event.target.value })} />
               </div>

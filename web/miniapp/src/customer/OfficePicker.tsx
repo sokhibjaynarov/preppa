@@ -24,7 +24,7 @@ export function OfficeRequest() {
   if (sent) return <Status text={t('custOfficeRequestSent')} />
   return (
     <Section title={t('custNoOffice')}>
-      <p className="muted">{t('custNoOfficeHint')}</p>
+      <p className="mb-2 text-sm text-tg-hint">{t('custNoOfficeHint')}</p>
       <TextArea label={t('custOfficeRequestComment')} value={comment} onChange={setComment} />
       <CustomerError error={send.error} />
       <Button onClick={() => send.mutate(undefined)} busy={send.isPending}>
@@ -79,21 +79,21 @@ export function OfficePicker({ current, autoSelectSingle, onChosen }: Props) {
   return (
     <>
       <Section title={t('custChooseOffice')}>
-        <ul className="list">
+        <ul className="divide-y divide-tg-line">
           {list.map((office) => (
             <li key={office.id}>
               <button
                 type="button"
-                className="row-button"
+                className="flex min-h-11 w-full items-center justify-between gap-3 py-3 text-left aria-pressed:font-bold aria-pressed:text-tg-link"
                 aria-pressed={current?.id === office.id}
                 disabled={choose.isPending}
                 onClick={() => choose.mutate(office)}
               >
-                <span>
+                <span className="min-w-0 flex-1 break-words">
                   {officeLabel(office.name, office.floorNote)}
-                  {office.address && <small className="muted"> · {office.address}</small>}
+                  {office.address && <small className="text-[13px] text-tg-hint"> · {office.address}</small>}
                 </span>
-                <small className="muted">{t('custDeliveryFee', { sum: money(office.deliveryFee) })}</small>
+                <small className="text-[13px] text-tg-hint">{t('custDeliveryFee', { sum: money(office.deliveryFee) })}</small>
               </button>
             </li>
           ))}

@@ -10,8 +10,8 @@ import { renderCustomer } from '../test/renderCustomer.tsx'
 type Body = { clientRequestId: string; items: { menuItemId: number; qty: number }[]; paymentMethod: string; comment: string | null }
 
 async function toCart(user: ReturnType<typeof userEvent.setup>, plov = 2) {
-  const more = await screen.findByRole('button', { name: "Plov: bittaga ko'paytirish" })
-  for (let i = 0; i < plov; i++) await user.click(more)
+  await user.click(await screen.findByRole('button', { name: "Plov: qo'shish" }))
+  for (let i = 1; i < plov; i++) await user.click(screen.getByRole('button', { name: "Plov: bittaga ko'paytirish" }))
   await user.click(screen.getByRole('button', { name: /Buyurtma berish/ }))
   await screen.findByRole('heading', { name: 'Savat' })
 }
@@ -31,14 +31,17 @@ describe('customer order', () => {
     await toCart(user)
     expect(screen.getByText("Yetkazish: 5 000 so'm")).toBeInTheDocument()
     await user.type(screen.getByLabelText(/Izoh/), 'Piyozsiz')
-    await user.selectOptions(screen.getByLabelText("To'lov"), 'card')
-    expect(within(screen.getByLabelText("To'lov")).queryByRole('option', { name: 'Nasiya' })).not.toBeInTheDocument() // cook allows no credit
+    await user.click(screen.getByRole('radio', { name: 'Karta' }))
+    expect(within(screen.getByRole('radiogroup', { name: "To'lov" })).queryByRole('radio', { name: 'Nasiya' })).not.toBeInTheDocument() // cook allows no credit
     await user.click(screen.getByRole('button', { name: "Tasdiqlash — 65 000 so'm" }))
 
     expect(await screen.findByText('Buyurtmangiz qabul qilindi')).toBeInTheDocument()
     const body = calls.find((call) => call.method === 'POST')!.body as Body
     expect(body).toEqual({ clientRequestId: expect.any(String), items: [{ menuItemId: 11, qty: 2 }], paymentMethod: 'card', comment: 'Piyozsiz' })
-    expect(screen.getByRole('list', { name: 'Buyurtma holati' })).toBeInTheDocument()
+    const steps = screen.getByRole('list', { name: 'Buyurtma holati' })
+    // The check circles are icons: the state is said in text too.
+    expect(within(steps).getByText('Qabul qilindi').closest('li')).toHaveTextContent(/^Bajarildi: Qabul qilindi$/)
+    expect(within(steps).getByText('Yetkazildi').closest('li')).toHaveTextContent(/^Bajarilmagan: .*Yetkazildi$/)
   })
 
   it('a retry after a lost answer sends the same client_request_id', async () => {
@@ -141,7 +144,7 @@ describe('customer order', () => {
 
     expect(await screen.findByRole('heading', { name: 'Plov' })).toBeInTheDocument()
     expect(screen.getByText("Mijoz ko'rinishi: faqat ko'rish uchun, buyurtma berilmaydi")).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /ko'paytirish/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /ko'paytirish|qo'shish/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Buyurtma berish/ })).not.toBeInTheDocument()
 
     await userEvent.setup().click(screen.getByRole('button', { name: 'Buyurtmalarim' }))

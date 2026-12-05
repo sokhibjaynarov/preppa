@@ -1,7 +1,10 @@
 import type { Order } from '../../api/types.ts'
 import { money, time } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
-import { Button, Empty, ErrorText, Loading, Screen, Section } from '../../ui/ui.tsx'
+import { StatusPill } from '../../ui/display.tsx'
+import { Icon } from '../../ui/Icon.tsx'
+import { List, Row } from '../../ui/list.tsx'
+import { Button, Empty, ErrorText, Loading, Screen } from '../../ui/ui.tsx'
 import { keys, useMenu, useMenuOrders, useSave, useToday } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
@@ -13,11 +16,23 @@ function MarkPaid({ order }: { order: Order }) {
     [keys.orders(order.menuId), keys.summary(order.menuId)],
   )
   if (order.status === 'cancelled') return null
-  if (order.paidStatus === 'paid') return <small className="muted">{t('paid')}</small>
+  if (order.paidStatus === 'paid') {
+    return (
+      <div className="px-4 pb-3">
+        <StatusPill tone="success">{t('paid')}</StatusPill>
+      </div>
+    )
+  }
   return (
-    <div className="screen-actions">
-      <Button onClick={() => pay.mutate('cash')} busy={pay.isPending}>{t('paidCash')}</Button>
-      <Button onClick={() => pay.mutate('card')} busy={pay.isPending}>{t('paidCard')}</Button>
+    <div className="px-4 pb-3">
+      <div className="grid grid-cols-2 gap-2">
+        <Button onClick={() => pay.mutate('cash')} busy={pay.isPending}>
+          {t('paidCash')}
+        </Button>
+        <Button onClick={() => pay.mutate('card')} busy={pay.isPending}>
+          {t('paidCard')}
+        </Button>
+      </div>
       <ErrorText error={pay.error} />
     </div>
   )
@@ -42,7 +57,10 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
       actions={
         shownMenuId !== undefined ? (
           <>
-            <Button onClick={() => navigation.push({ name: 'order-new', menuId: shownMenuId })}>{closed ? t('addLateOrder') : t('addOrder')}</Button>
+            <Button onClick={() => navigation.push({ name: 'order-new', menuId: shownMenuId })}>
+              <Icon name="plus" size={18} />
+              {closed ? t('addLateOrder') : t('addOrder')}
+            </Button>
             <Button onClick={() => navigation.push({ name: 'summary', menuId: shownMenuId })}>{t('summaryTitle')}</Button>
           </>
         ) : undefined
@@ -53,54 +71,68 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
       {menuId === undefined && today.data && !today.data.menu && <Empty text={t('noOpenMenu')} />}
       {orders.data && (
         <>
-          <Section title={t('byDish')}>
-            {orders.data.dishes.length === 0 && <Empty text={t('noOrders')} />}
-            <ul className="list">
+          <div className="mb-5 grid grid-cols-2 gap-2">
+            <div className="rounded-control bg-tg-section px-3 py-2">
+              <b className="block text-xl tabular-nums">{orders.data.orders.filter((order) => order.status !== 'cancelled').length}</b>
+              <span className="text-sm text-tg-hint">{t('statOrders')}</span>
+            </div>
+            <div className="rounded-control bg-tg-section px-3 py-2">
+              <b className="block text-xl tabular-nums">{money(orders.data.orders.filter((order) => order.status !== 'cancelled').reduce((sum, order) => sum + order.total, 0))}</b>
+              <span className="text-sm text-tg-hint">{t('statTotal')}</span>
+            </div>
+          </div>
+          <h2 className="mb-2 text-lg font-extrabold">{t('byDish')}</h2>
+          {orders.data.dishes.length === 0 ? (
+            <Empty text={t('noOrders')} />
+          ) : (
+            <List>
               {orders.data.dishes.map((dish) => (
-                <li key={dish.menuItemId}>{t('dishQty', { name: dish.name, qty: String(dish.qty) })}</li>
+                <Row key={dish.menuItemId}>
+                  <span className="font-semibold">{t('dishQty', { name: dish.name, qty: String(dish.qty) })}</span>
+                </Row>
               ))}
-            </ul>
-          </Section>
+            </List>
+          )}
           {orders.data.offices.length > 0 && (
-            <Section title={t('byOffice')}>
-              <ul className="list">
+            <>
+              <h2 className="mt-5 mb-2 text-lg font-extrabold">{t('byOffice')}</h2>
+              <List>
                 {orders.data.offices.map((office) => (
-                  <li key={office.officeId}>
-                    {t('officeTotal', { office: office.name, orders: String(office.orders), sum: money(office.total) })}
+                  <Row key={office.officeId}>{t('officeTotal', { office: office.name, orders: String(office.orders), sum: money(office.total) })}</Row>
+                ))}
+              </List>
+            </>
+          )}
+          {orders.data.orders.length > 0 && (
+            <section aria-labelledby="orders-list-title">
+              <h2 id="orders-list-title" className="mt-5 mb-2 text-lg font-extrabold">
+                {t('ordersTitle')}
+              </h2>
+              <ul className="mb-3 divide-y divide-tg-line overflow-hidden rounded-card bg-tg-section">
+                {orders.data.orders.map((order) => (
+                  <li key={order.id}>
+                    <button
+                      type="button"
+                      className="flex min-h-11 w-full items-start gap-3 px-4 py-3 text-left"
+                      onClick={() => navigation.push({ name: 'order-edit', menuId: order.menuId, orderId: order.id })}
+                    >
+                      <span className="min-w-0 flex-1 break-words">
+                        <b className={order.status === 'cancelled' ? 'block text-tg-hint line-through' : 'block'}>{order.customerName}</b>
+                        <span className="block text-[13px] leading-snug text-tg-hint">
+                          {order.officeName} · {order.items.map((item) => `${item.name} × ${item.qty}`).join(', ')} · {time(order.createdAt)}
+                        </span>
+                        {order.comment && <span className="mt-0.5 block text-[13px]">{order.comment}</span>}
+                      </span>
+                      <span className="shrink-0 font-bold">
+                        {order.status === 'cancelled' ? <StatusPill tone="danger">{t('order_cancelled')}</StatusPill> : t('sum', { sum: money(order.total) })}
+                      </span>
+                    </button>
+                    {closed && <MarkPaid order={order} />}
                   </li>
                 ))}
               </ul>
-            </Section>
+            </section>
           )}
-          <Section title={t('ordersTitle')}>
-            <ul className="list">
-              {orders.data.orders.map((order) => (
-                <li key={order.id}>
-                  <button
-                    type="button"
-                    className="row-button"
-                    onClick={() => navigation.push({ name: 'order-edit', menuId: order.menuId, orderId: order.id })}
-                  >
-                    <span>
-                      <strong style={order.status === 'cancelled' ? { textDecoration: 'line-through' } : undefined}>{order.customerName}</strong>
-                      <br />
-                      <small className="muted">
-                        {order.officeName} · {order.items.map((item) => `${item.name} × ${item.qty}`).join(', ')} · {time(order.createdAt)}
-                      </small>
-                      {order.comment && (
-                        <>
-                          <br />
-                          <small>{order.comment}</small>
-                        </>
-                      )}
-                    </span>
-                    <span>{order.status === 'cancelled' ? t('order_cancelled') : t('sum', { sum: money(order.total) })}</span>
-                  </button>
-                  {closed && <MarkPaid order={order} />}
-                </li>
-              ))}
-            </ul>
-          </Section>
         </>
       )}
     </Screen>

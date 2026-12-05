@@ -111,7 +111,7 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
       <Section>
         {order ? (
           <p>
-            <strong>{order.customerName}</strong> {order.customerPhone && <span className="muted">{order.customerPhone}</span>}
+            <strong>{order.customerName}</strong> {order.customerPhone && <span className="text-tg-hint">{order.customerPhone}</span>}
           </p>
         ) : (
           <>
@@ -147,7 +147,7 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
             onChange={(event) => setQty((current) => ({ ...current, [item.id]: event.target.value }))}
           />
         ))}
-        <p>{t('totalSum', { sum: money(total) })}</p>
+        <p className="mt-1 border-t border-tg-line pt-3 text-xl font-extrabold">{t('totalSum', { sum: money(total) })}</p>
       </Section>
       <Section>
         <Select
@@ -160,9 +160,11 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
       </Section>
       {!(error instanceof ApiError && error.code === 'already_ordered') && <ErrorText error={error} />}
       {!native && order?.status !== 'cancelled' && (
-        <Button variant="primary" type="submit" busy={save.isPending}>
-          {t('saveOrder')}
-        </Button>
+        <div className="mb-3">
+          <Button variant="primary" type="submit" busy={save.isPending}>
+            {t('saveOrder')}
+          </Button>
+        </div>
       )}
       {order && order.status !== 'cancelled' && (
         <Section>

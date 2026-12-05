@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { BonusRule, BonusRuleInput, BonusType } from '../../api/types.ts'
+import { listClass } from '../../ui/helpers.ts'
 import { t } from '../../i18n/index.ts'
 import { Button, Empty, ErrorText, Field, Loading, Screen, Section, Select } from '../../ui/ui.tsx'
 import { toNumber } from '../../ui/helpers.ts'
@@ -47,10 +48,10 @@ export function BonusRulesScreen() {
       {rules.isPending && <Loading />}
       <ErrorText error={rules.error ?? toggle.error} />
       {rules.data && rules.data.length === 0 && <Empty text={t('empty')} />}
-      <ul className="list">
+      <ul className={listClass}>
         {rules.data?.map((rule) => (
           <li key={rule.id}>
-            <span className={rule.active ? undefined : 'muted'}>
+            <span className={rule.active ? undefined : 'text-tg-hint'}>
               {t('ruleLine', { type: t(`type_${rule.type}`), threshold: String(rule.threshold), office: officeName(rule.officeId) })}
               {rule.giftText && ` · ${rule.giftText}`}
               {rule.discountPercent !== null && ` · ${rule.discountPercent}%`}

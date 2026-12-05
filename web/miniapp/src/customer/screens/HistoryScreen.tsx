@@ -43,34 +43,43 @@ function Balance() {
   if (balance.error) return <CustomerError error={balance.error} onRetry={() => void balance.refetch()} />
   const { debt, card } = balance.data
   return (
-    <Section title={t('custBalanceTitle')} labelled>
-      <p>
-        <strong>{debt > 0 ? t('custDebt', { sum: money(debt) }) : t('custNoDebt')}</strong>
-      </p>
+    <section role="region" aria-labelledby="balance-title" className="mb-3 rounded-card bg-linear-135 from-tg-hero-from to-tg-hero-to p-4 text-tg-button-text">
+      <h2 id="balance-title" className="text-sm font-semibold">
+        {t('custBalanceTitle')}
+      </h2>
+      <p className="text-2xl leading-tight font-extrabold break-words">{debt > 0 ? t('custDebt', { sum: money(debt) }) : t('custNoDebt')}</p>
       {debt > 0 && card && (
-        <>
-          <p>
+        <div className="mt-3 grid gap-2">
+          <p className="text-sm font-semibold break-words">
             {t('custPayToCard', { card: card.number })}
-            {card.holder && <span className="muted"> · {card.holder}</span>}
+            {card.holder && <span> · {card.holder}</span>}
           </p>
-          <Button onClick={() => void copyText(card.number).then(setCopied)}>{t('custPayDebt')}</Button>
+          <button
+            type="button"
+            className="min-h-11 rounded-control bg-tg-button-text px-4 font-semibold text-tg-hero-to"
+            onClick={() => void copyText(card.number).then(setCopied)}
+          >
+            {t('custPayDebt')}
+          </button>
           <Status text={copied === null ? null : copied ? t('custCopied') : t('custCopyFailed', { card: card.number })} />
-        </>
+        </div>
       )}
-    </Section>
+    </section>
   )
 }
 
 function OrderRow({ order, onRepeat, repeating }: { order: CustomerOrder; onRepeat: () => void; repeating: boolean }) {
   const navigation = useCustomerNavigation()
   return (
-    <li className="order-row">
-      <button type="button" className="row-button" onClick={() => navigation.push({ name: 'order', id: order.id })}>
-        <span>
-          {date(order.menuDate)} · {order.items.map((item) => `${item.name} × ${item.qty}`).join(', ')}
-          <small className="muted"> · {t(`order_${order.status}`)}</small>
+    <li className="py-1">
+      <button type="button" className="flex min-h-11 w-full items-center gap-3 py-2 text-left" onClick={() => navigation.push({ name: 'order', id: order.id })}>
+        <span className="min-w-0 flex-1 break-words">
+          <b className="block">{date(order.menuDate)}</b>
+          <span className="block text-[13px] leading-snug text-tg-hint">
+            {order.items.map((item) => `${item.name} × ${item.qty}`).join(', ')} · {t(`order_${order.status}`)}
+          </span>
         </span>
-        <span>{t('sum', { sum: money(order.total) })}</span>
+        <span className="shrink-0 font-semibold">{t('sum', { sum: money(order.total) })}</span>
       </button>
       {order.status !== 'cancelled' && (
         <Button variant="link" onClick={onRepeat} busy={repeating}>
@@ -143,7 +152,7 @@ export function HistoryScreen() {
         {orders.isPending && <Loading />}
         <CustomerError error={orders.error} onRetry={() => void orders.refetch()} />
         {orders.data && list.length === 0 && <Empty text={t('custNoOrders')} />}
-        <ul className="list">
+        <ul className="divide-y divide-tg-line">
           {list.map((order) => (
             <OrderRow key={order.id} order={order} repeating={repeating === order.id} onRepeat={() => void repeat(order)} />
           ))}

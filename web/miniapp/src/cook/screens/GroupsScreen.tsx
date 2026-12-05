@@ -1,3 +1,4 @@
+import { buttonClass, listClass, rowButtonClass } from '../../ui/helpers.ts'
 import { t } from '../../i18n/index.ts'
 import { Empty, ErrorText, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { useGroupLink, useGroups } from '../queries.ts'
@@ -16,7 +17,7 @@ export function GroupsScreen() {
     <Screen title={t('groupsNav')}>
       <Section>
         {link.data && (
-          <a className="button button-primary" href={link.data.link} target="_blank" rel="noreferrer" style={{ display: 'grid', placeItems: 'center', textDecoration: 'none' }}>
+          <a className={buttonClass('primary', true)} href={link.data.link} target="_blank" rel="noreferrer">
             {t('groupLink')}
           </a>
         )}
@@ -25,13 +26,13 @@ export function GroupsScreen() {
       {groups.isPending && <Loading />}
       <ErrorText error={groups.error} onRetry={() => void groups.refetch()} />
       {groups.data && groups.data.length === 0 && <Empty text={t('noGroups')} />}
-      <ul className="list">
+      <ul className={listClass}>
         {groups.data?.map((group) => (
           <li key={group.id}>
-            <button type="button" className="row-button" onClick={() => navigation.push({ name: 'group', id: group.id })}>
+            <button type="button" className={rowButtonClass} onClick={() => navigation.push({ name: 'group', id: group.id })}>
               {group.title}
             </button>
-            <small className="muted">{group.linked ? t(`lang_${group.language}`) : t('botRemoved')}</small>
+            <small className="text-[13px] text-tg-hint">{group.linked ? t(`lang_${group.language}`) : t('botRemoved')}</small>
           </li>
         ))}
       </ul>

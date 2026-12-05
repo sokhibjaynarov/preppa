@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Group, Menu, MenuItem } from '../../api/types.ts'
 import { date, money, tashkentInstant, time } from '../../format.ts'
+import { listClass } from '../../ui/helpers.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { Button, Check, Empty, ErrorText, Field, Loading, Screen, Section, Select } from '../../ui/ui.tsx'
@@ -41,13 +42,13 @@ function PublishSection({ menu, preselected }: { menu: Menu; preselected?: numbe
           onChange={(checked) => setChosen(checked ? [...selected, group.id] : selected.filter((id) => id !== group.id))}
         />
       ))}
-      <fieldset className="field">
-        <legend className="muted">{t('publish')}</legend>
-        <label className="check">
+      <fieldset className="mb-3 grid gap-1">
+        <legend className="mb-1 text-sm text-tg-hint">{t('publish')}</legend>
+        <label className="flex min-h-11 items-center gap-3">
           <input type="radio" name="when" checked={!later} onChange={() => setLater(false)} />
           <span>{t('publishNow')}</span>
         </label>
-        <label className="check">
+        <label className="flex min-h-11 items-center gap-3">
           <input type="radio" name="when" checked={later} onChange={() => setLater(true)} />
           <span>{t('publishLater')}</span>
         </label>
@@ -74,13 +75,13 @@ function ItemRow({ menu, item }: { menu: Menu; item: MenuItem }) {
       <div>
         <strong>{item.name}</strong> · {t('sum', { sum: money(item.price) })}
         <br />
-        <small className="muted">
+        <small className="text-[13px] text-tg-hint">
           {item.portionLimit === null
             ? t('soldNoLimit', { sold: String(item.soldCount) })
             : t('soldOf', { sold: String(item.soldCount), limit: String(item.portionLimit) })}
         </small>
         {live && (
-          <div className="grid-2">
+          <div className="grid grid-cols-2 gap-2">
             <Field label={t('itemLimit')} inputMode="numeric" value={limit} onChange={(event) => setLimit(event.target.value)} hint={t('limitHint')} />
             <Button
               onClick={() => patch.mutate(toNumber(limit) === null ? { unlimited: true } : { portionLimit: toNumber(limit) })}
@@ -115,7 +116,7 @@ function AddItem({ menu }: { menu: Menu }) {
 
   if (options.length === 0) return null
   return (
-    <div className="grid-2">
+    <div className="grid grid-cols-2 gap-2">
       <Select
         label={t('addItemLabel')}
         value={dishId}
@@ -137,12 +138,12 @@ function Posts({ menu }: { menu: Menu }) {
 
   return (
     <Section title={t('postsTitle')}>
-      <ul className="list">
+      <ul className={listClass}>
         {menu.posts.map((post) => (
           <li key={post.groupId}>
             <span>
               {post.title} · {t(`post_${post.status}`)}
-              {post.error && <small className="muted"> ({post.error})</small>}
+              {post.error && <small className="text-[13px] text-tg-hint"> ({post.error})</small>}
             </span>
             {post.status === 'failed' && (
               <Button onClick={() => retry.mutate(post.groupId)} busy={retry.isPending}>
@@ -189,7 +190,7 @@ export function MenuScreen({ id, groupIds }: { id: number; groupIds?: number[] }
         {data.status === 'scheduled' && data.publishAt && <p>{t('scheduledFor', { time: time(data.publishAt) })}</p>}
       </Section>
       <Section title={t('menuDishes')}>
-        <ul className="list">
+        <ul className={listClass}>
           {data.items.map((item) => (
             <ItemRow key={item.id} menu={data} item={item} />
           ))}

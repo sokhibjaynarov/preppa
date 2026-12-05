@@ -48,7 +48,7 @@ function PhoneStep({ me, onPoll }: { me: CustomerMe; onPoll: (polling: boolean) 
   return (
     <Section title={t('custPhoneTitle')}>
       <p>{t('custHello', { name })}</p>
-      <p className="muted">{t('custPhoneHint')}</p>
+      <p className="mb-2 text-sm text-tg-hint">{t('custPhoneHint')}</p>
       {state === 'waiting' ? (
         <p role="status">{t('custPhoneWaiting')}</p>
       ) : (

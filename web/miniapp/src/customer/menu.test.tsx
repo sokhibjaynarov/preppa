@@ -13,9 +13,11 @@ describe('customer menu', () => {
 
     expect(await screen.findByRole('heading', { name: 'Plov' })).toBeInTheDocument()
     expect(screen.getByText('Guruch, sabzi')).toBeInTheDocument()
-    expect(screen.getByText(/qoldi: 3/)).toBeInTheDocument()
+    expect(screen.getByText('3 ta qoldi')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: '2-taom' })).toBeInTheDocument()
     expect(screen.getByText("IT ofis, 3-qavat: 7/10 — yana 3 ta buyurtma bo'lsa, yetkazish tekin")).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: 'IT ofis, 3-qavat' })).toHaveAttribute('aria-valuenow', '7')
+    expect(screen.getByRole('navigation', { name: 'Kategoriyalar' })).toBeInTheDocument()
     expect(await screen.findByText('Malika opa')).toBeInTheDocument() // cook header
     expect(calls.some((call) => call.path === '/api/customer/menus/5')).toBe(true)
   })
@@ -39,9 +41,9 @@ describe('customer menu', () => {
     const { api } = fakeApi({ 'GET /api/customer/me': me(), 'GET /api/customer/menus/5': customerMenu() })
     renderCustomer(api)
 
-    await user.click(await screen.findByRole('button', { name: "Plov: bittaga ko'paytirish" }))
+    await user.click(await screen.findByRole('button', { name: "Plov: qo'shish" }))
     await user.click(screen.getByRole('button', { name: "Plov: bittaga ko'paytirish" }))
-    await user.click(screen.getByRole('button', { name: "Salat: bittaga ko'paytirish" }))
+    await user.click(screen.getByRole('button', { name: "Salat: qo'shish" }))
     expect(screen.getByRole('button', { name: "Buyurtma berish — 72 000 so'm" })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Plov: bittaga kamaytirish' }))
@@ -53,8 +55,9 @@ describe('customer menu', () => {
     const { api } = fakeApi({ 'GET /api/customer/me': me(), 'GET /api/customer/menus/5': customerMenu() })
     renderCustomer(api)
 
-    const more = await screen.findByRole('button', { name: "Plov: bittaga ko'paytirish" })
-    for (let i = 0; i < 5; i++) await user.click(more)
+    await user.click(await screen.findByRole('button', { name: "Plov: qo'shish" }))
+    const more = screen.getByRole('button', { name: "Plov: bittaga ko'paytirish" })
+    for (let i = 0; i < 4; i++) await user.click(more)
 
     expect(screen.getByRole('status', { name: 'Plov soni' })).toHaveTextContent('3')
     expect(more).toBeDisabled()
@@ -66,7 +69,7 @@ describe('customer menu', () => {
 
     expect(await screen.findByText('Qabul yopildi')).toBeInTheDocument()
     expect(screen.getByText("Qabul yopildi: menyuni faqat ko'rish mumkin")).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /ko'paytirish/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /ko'paytirish|qo'shish/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Buyurtma berish/ })).not.toBeInTheDocument()
   })
 

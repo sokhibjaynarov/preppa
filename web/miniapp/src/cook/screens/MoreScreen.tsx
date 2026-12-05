@@ -1,3 +1,4 @@
+import { List, RowButton } from '../../ui/list.tsx'
 import { t } from '../../i18n/index.ts'
 import type { MessageKey } from '../../i18n/index.ts'
 import { Screen } from '../../ui/ui.tsx'
@@ -17,25 +18,13 @@ export function MoreScreen() {
   const openCustomerView = useContext(CustomerPreviewContext)
   return (
     <Screen title={t('moreTitle')}>
-      <ul className="list">
+      <List>
         {links.map((link) => (
-          <li key={link.label}>
-            <button type="button" className="row-button" onClick={() => navigation.push(link.route)}>
-              <span>{t(link.label)}</span>
-              <span aria-hidden="true">›</span>
-            </button>
-          </li>
+          <RowButton key={link.label} title={t(link.label)} onClick={() => navigation.push(link.route)} />
         ))}
-        {openCustomerView && (
-          <li>
-            <button type="button" className="row-button" onClick={openCustomerView}>
-              <span>{t('customerView')}</span>
-              <span aria-hidden="true">›</span>
-            </button>
-          </li>
-        )}
-      </ul>
-      {openCustomerView && <p className="muted">{t('customerViewHint')}</p>}
+        {openCustomerView && <RowButton title={t('customerView')} onClick={openCustomerView} />}
+      </List>
+      {openCustomerView && <p className="mb-2 text-sm text-tg-hint">{t('customerViewHint')}</p>}
     </Screen>
   )
 }
