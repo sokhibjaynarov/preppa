@@ -237,7 +237,7 @@ export const ru: Record<MessageKey, string> = {
   'invoices.col.amount': 'Сумма',
   'invoices.col.status': 'Статус',
   'invoices.col.due': 'Срок',
-  'invoices.col.paid': 'Оплачен',
+  'invoices.col.paid': 'Дата оплаты',
   'invoices.col.actions': 'Действия',
   'invoices.breakdown': '{monthly} + {orders} × {perOrder}',
   'invoiceStatus.pending': 'Ожидает',

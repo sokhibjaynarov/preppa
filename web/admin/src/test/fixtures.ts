@@ -1,5 +1,8 @@
 import type {
+  BillingReportResponse,
   CookActivityResponse,
+  InvoiceListItem,
+  InvoiceListResponse,
   CookDetail,
   CookListItem,
   DashboardResponse,
@@ -94,4 +97,47 @@ export const activity: CookActivityResponse = {
   averageCheck: 40_000,
   uniqueCustomers: 17,
   topDishes: [{ name: 'Palov', qty: 30, revenue: 1_200_000 }],
+}
+
+export function invoice(overrides: Partial<InvoiceListItem> = {}): InvoiceListItem {
+  return {
+    id: 41,
+    cookId: 5,
+    cookName: 'Dilnoza opa',
+    cookStatus: 'active',
+    periodStart: '2026-11-01',
+    periodEnd: '2026-12-01',
+    amount: 153_000,
+    monthlyPrice: 150_000,
+    perOrderPrice: 1_000,
+    orderCount: 3,
+    status: 'pending',
+    overdue: false,
+    dueAt: '2026-12-07T22:00:00Z',
+    paidAt: null,
+    method: null,
+    createdAt: '2026-11-30T22:00:00Z',
+    ...overrides,
+  }
+}
+
+export const invoices: InvoiceListResponse = {
+  items: [
+    invoice({ id: 40, cookId: 6, cookName: 'Malika', overdue: true, dueAt: '2026-11-07T22:00:00Z', periodStart: '2026-10-01', periodEnd: '2026-11-01' }),
+    invoice(),
+    invoice({ id: 39, cookId: 7, cookName: 'Zuhra', status: 'paid', paidAt: '2026-12-02T06:00:00Z', method: 'card' }),
+  ],
+  total: 3,
+  page: 1,
+  pageSize: 50,
+}
+
+export const billingReport: BillingReportResponse = {
+  months: [
+    { month: '2026-12-01', received: 151_000, billed: 0 },
+    { month: '2026-11-01', received: 99_000, billed: 304_000 },
+  ],
+  expected: 153_000,
+  arrears: 151_000,
+  debtors: [{ cookId: 6, cookName: 'Malika', cookStatus: 'past_due', amount: 151_000, invoices: 1, oldestDueAt: '2026-11-07T22:00:00Z' }],
 }

@@ -236,7 +236,7 @@ export const uz = {
   'invoices.col.amount': 'Summa',
   'invoices.col.status': 'Holat',
   'invoices.col.due': 'Muddat',
-  'invoices.col.paid': 'To‘langan',
+  'invoices.col.paid': 'To‘lov sanasi',
   'invoices.col.actions': 'Amallar',
   'invoices.breakdown': '{monthly} + {orders} × {perOrder}',
   'invoiceStatus.pending': 'Kutilmoqda',
