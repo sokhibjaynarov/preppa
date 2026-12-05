@@ -144,6 +144,7 @@ export const ru: Record<MessageKey, string> = {
   code_publish_after_deadline: 'Время публикации должно быть раньше конца приёма',
   code_dish_on_menu: 'Это блюдо уже в меню',
   code_menu_closed: 'Приём по этому меню закрыт',
+  code_menu_busy: 'Меню сейчас занято, попробуйте ещё раз через несколько секунд',
 
   ordersTitle: 'Заказы',
   noOpenMenu: 'На сегодня меню нет',
