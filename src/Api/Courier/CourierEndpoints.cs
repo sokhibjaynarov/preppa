@@ -30,6 +30,7 @@ public static class CourierEndpoints
         services.AddSingleton<CourierMissLimiter>();
         services.AddScoped<CourierScopeFilter>();
         services.AddScoped<CourierPage>();
+        services.AddScoped<CourierNotifications>();
         return services;
     }
 
@@ -69,18 +70,27 @@ public static class CourierEndpoints
         TypedResults.Ok(await page.LoadAsync(CourierScopeFilter.ScopeOf(http), cancellationToken));
 
     private static async Task<Ok<CourierPageResponse>> DepartAsync(
-        HttpContext http, OshpazimDbContext db, TimeProvider clock, CourierPage page, CancellationToken cancellationToken)
+        HttpContext http, OshpazimDbContext db, TimeProvider clock, CourierPage page, CourierNotifications notifications, CancellationToken cancellationToken)
     {
         var scope = CourierScopeFilter.ScopeOf(http);
-        await new CourierDeliveries(db, clock).DepartAsync(scope, null, cancellationToken);
+        await new CourierDeliveries(db, clock).DepartAsync(
+            scope, (changed, ct) => notifications.TellAsync(scope.CookId, changed, CourierNotifications.OnTheWay, ct), cancellationToken);
         return TypedResults.Ok(await page.LoadAsync(scope, cancellationToken));
     }
 
     private static async Task<Results<Ok<CourierPageResponse>, ProblemHttpResult>> DeliverAsync(
-        CourierDeliverRequest request, HttpContext http, OshpazimDbContext db, TimeProvider clock, CourierPage page, CancellationToken cancellationToken)
+        CourierDeliverRequest request,
+        HttpContext http,
+        OshpazimDbContext db,
+        TimeProvider clock,
+        CourierPage page,
+        CourierNotifications notifications,
+        CancellationToken cancellationToken)
     {
         var scope = CourierScopeFilter.ScopeOf(http);
-        var result = await new CourierDeliveries(db, clock).DeliverAsync(scope, request.OrderIds, request.AddressId, null, cancellationToken);
+        var result = await new CourierDeliveries(db, clock).DeliverAsync(
+            scope, request.OrderIds, request.AddressId,
+            (changed, ct) => notifications.TellAsync(scope.CookId, changed, CourierNotifications.Delivered, ct), cancellationToken);
         if (result.Error is not null)
         {
             return NotFound();

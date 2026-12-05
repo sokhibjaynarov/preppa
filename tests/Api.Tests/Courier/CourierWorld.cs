@@ -29,6 +29,7 @@ internal sealed record CourierWorld(
     long BoburOrder,
     long BoburHomeId)
 {
+
     public const string Comment = "canary-comment-dilnoza";
     public const string Gift = "canary-gift-kompot";
     public const string FakeCard = "8600 0000 0000 0000";
