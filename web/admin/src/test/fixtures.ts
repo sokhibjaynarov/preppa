@@ -165,6 +165,7 @@ export const cookBot: CookBotResponse = {
   },
   groups: [
     {
+      id: 1,
       title: 'IT Park guruhi',
       memberCount: 42,
       botStatus: 'kicked',

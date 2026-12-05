@@ -61,7 +61,12 @@ public sealed class BotTokenRefresher(
             bot.Username = username;
         }
 
-        bot.Status = CookBotStatus.Active;
+        // A new valid token revives a revoked bot; a bot disabled on purpose stays disabled.
+        if (bot.Status == CookBotStatus.TokenRevoked)
+        {
+            bot.Status = CookBotStatus.Active;
+        }
+
         await setup.OpenAsync(bot, [BotSetupStepKind.Webhook], cancellationToken);
 
         var botId = bot.BotId;

@@ -178,6 +178,44 @@ public sealed class AdminCookBotTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.NotFound, none.StatusCode);
     }
 
+    [Theory]
+    [InlineData(CookBotStatus.TokenRevoked, CookBotStatus.Active)]
+    [InlineData(CookBotStatus.Disabled, CookBotStatus.Disabled)]
+    public async Task RefreshToken_ReactivatesOnlyARevokedBot(CookBotStatus before, CookBotStatus after)
+    {
+        var cook = await ApiSeed.SeedCookAsync(Services, status: before);
+        fixture.Factory.Telegram.SetManagedBotToken(cook.BotId, ApiSeed.NewBotToken(cook.BotId));
+        using var owner = await AdminAsync(AdminRole.Owner);
+
+        using var response = await owner.PostAsync($"/api/admin/cooks/{cook.CookId}/bot/refresh-token", null, Ct);
+
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        var status = await WithDbAsync(Services, db => db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(bot => bot.BotId == cook.BotId).Select(bot => bot.Status).SingleAsync(Ct));
+        Assert.Equal(after, status);
+    }
+
+    [Fact]
+    public async Task BotTab_SameTitleGroups_HaveDistinctIds()
+    {
+        var cook = await CookAsync(Services, status: CookStatus.Active);
+        var botRowId = await WithDbAsync(Services, db => db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(bot => bot.CookId == cook.CookId).Select(bot => bot.Id).SingleAsync(Ct));
+        await WithDbAsync(Services, async db =>
+        {
+            db.TgGroups.AddRange(
+                new TgGroup { CookId = cook.CookId, CookBotId = botRowId, ChatId = -400_000 - cook.CookId, Title = "Bir xil", BotStatus = GroupBotStatus.Member },
+                new TgGroup { CookId = cook.CookId, CookBotId = botRowId, ChatId = -500_000 - cook.CookId, Title = "Bir xil", BotStatus = GroupBotStatus.Member });
+            return await db.SaveChangesAsync(Ct);
+        });
+        using var client = await AdminAsync(AdminRole.Support);
+
+        var body = (await client.GetFromJsonAsync<CookBotResponse>($"/api/admin/cooks/{cook.CookId}/bot", Json, Ct))!;
+
+        Assert.Equal(2, body.Groups.Count);
+        Assert.NotEqual(body.Groups[0].Id, body.Groups[1].Id);
+        Assert.All(body.Groups, group => Assert.True(group.Id > 0));
+    }
     [Fact]
     public async Task Support_CannotRefresh()
     {

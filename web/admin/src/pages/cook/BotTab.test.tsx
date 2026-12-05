@@ -51,4 +51,23 @@ describe('cook card "Bot va guruhlar"', () => {
     renderApp('/cooks/5?tab=bot', 'support')
     expect(await screen.findByText(t('bot.empty'))).toBeInTheDocument()
   })
+
+  it('two groups with the same title are both listed without duplicate-key warnings', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const group = cookBot.groups[0]!
+    mockApi(
+      routes([
+        {
+          path: '/api/admin/cooks/5/bot',
+          respond: () => json({ ...cookBot, groups: [{ ...group, id: 1, title: 'Bir xil' }, { ...group, id: 2, title: 'Bir xil' }] }),
+        },
+      ]),
+    )
+    renderApp('/cooks/5?tab=bot', 'support')
+
+    const table = await screen.findByRole('table', { name: t('bot.groups.table') })
+    expect(within(table).getAllByText('Bir xil')).toHaveLength(2)
+    expect(error.mock.calls.flat().join(' ')).not.toMatch(/same key|unique "key"/i)
+    error.mockRestore()
+  })
 })

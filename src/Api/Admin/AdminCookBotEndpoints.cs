@@ -30,6 +30,7 @@ public sealed record GroupLastPostDto(MenuPostStatus Status, DateTimeOffset? Pos
 
 /// <param name="AddressCount">Shared addresses linked to the group; never their names (personal addresses never appear).</param>
 public sealed record CookGroupDto(
+    long Id,
     string Title,
     int? MemberCount,
     GroupBotStatus BotStatus,
@@ -89,6 +90,7 @@ public static class AdminCookBotEndpoints
             .OrderBy(row => row.Title).ThenBy(row => row.Id)
             .Select(row => new
             {
+                row.Id,
                 row.Title,
                 row.MemberCount,
                 row.BotStatus,
@@ -106,7 +108,7 @@ public static class AdminCookBotEndpoints
         return TypedResults.Ok(new CookBotResponse(
             new CookBotDto(bot.Username, bot.Status, bot.HasMainWebApp, steps, webhook is null ? null : WebhookCheckDto.From(webhook)),
             [.. groups.Select(row => new CookGroupDto(
-                row.Title, row.MemberCount, row.BotStatus, row.BotRemovedAt, row.LinkedAt, row.AddressCount, row.LastPost))]));
+                row.Id, row.Title, row.MemberCount, row.BotStatus, row.BotRemovedAt, row.LinkedAt, row.AddressCount, row.LastPost))]));
     }
 
     private static async Task<Results<Accepted, NotFound, ProblemHttpResult>> RefreshTokenAsync(

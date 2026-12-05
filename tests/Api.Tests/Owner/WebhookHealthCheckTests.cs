@@ -74,4 +74,19 @@ public sealed class WebhookHealthCheckTests(ApiPostgresFixture fixture)
         Assert.Null(row.LastErrorAt);
         Assert.False(row.UrlMatches);
     }
+
+    // A store failure (here: the pending_update_count check constraint) must not stop the run for the other bots.
+    [Fact]
+    public async Task HealthCheck_StoreFailureOfOneBot_DoesNotStopTheOthers()
+    {
+        var broken = await CookAsync(Services);
+        var healthy = await CookAsync(Services);
+        fixture.Factory.Telegram.On(broken.BotId, "getWebhookInfo", _ => Info("https://x.test", -1));
+        fixture.Factory.Telegram.On(healthy.BotId, "getWebhookInfo", _ => Info($"{ApiFactory.WebhookBaseUrl}/tg/{healthy.BotId}", 2));
+
+        await Job.RunOnceAsync([broken.BotId, healthy.BotId], [], Ct);
+
+        Assert.Equal(2, (await RowAsync(healthy.BotId)).PendingUpdateCount);
+        Assert.Equal(0, await WithDbAsync(Services, db => db.WebhookChecks.CountAsync(row => row.BotId == broken.BotId, Ct)));
+    }
 }

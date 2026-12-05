@@ -230,7 +230,7 @@ export function BotTab({ cookId }: { cookId: number }) {
         <Table<GroupRow>
           data={groups}
           columns={groupColumns}
-          idKey="title"
+          idKey="id"
           hasHover
           aria-label={t('bot.groups.table')}
           emptyState={<EmptyState title={t('bot.groups.empty')} isCompact headingLevel={4} />}

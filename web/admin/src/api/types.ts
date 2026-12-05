@@ -308,6 +308,7 @@ export type CookBot = {
 }
 
 export type CookGroup = {
+  id: number
   title: string
   memberCount: number | null
   botStatus: GroupBotStatus
