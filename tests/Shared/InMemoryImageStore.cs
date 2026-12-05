@@ -9,14 +9,28 @@ public sealed class InMemoryImageStore : IImageStore
     private readonly ConcurrentDictionary<string, StoredObject> _objects = new();
     private readonly ConcurrentDictionary<string, Exception> _getFaults = new();
     private readonly ConcurrentDictionary<string, Exception> _prefixFaults = new();
+    private readonly ConcurrentDictionary<string, Exception> _writeFaults = new();
 
     public IReadOnlyDictionary<string, StoredObject> Objects => _objects;
 
     public Task PutAsync(string key, byte[] content, string contentType, CancellationToken cancellationToken)
     {
+        foreach (var (prefix, fault) in _writeFaults)
+        {
+            if (key.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                return Task.FromException(fault);
+            }
+        }
+
         _objects[key] = new StoredObject(content, contentType);
         return Task.CompletedTask;
     }
+
+    /// <summary>Makes every write under <paramref name="prefix"/> throw until <see cref="ClearWriteFaults"/> (e.g. R2 down).</summary>
+    public void FailWritesUnder(string prefix, Exception error) => _writeFaults[prefix] = error;
+
+    public void ClearWriteFaults(string prefix) => _writeFaults.TryRemove(prefix, out _);
 
     /// <summary>Makes every read of <paramref name="key"/> throw (e.g. an R2 timeout).</summary>
     public void FailReads(string key, Exception error) => _getFaults[key] = error;

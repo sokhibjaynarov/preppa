@@ -80,6 +80,20 @@ public sealed class R2ImageStoreFailureTests
         Assert.IsAssignableFrom<OperationCanceledException>(error);
     }
 
+    /// <summary>
+    /// A silent or hung R2 fails in bounded time (the SDK default is the HttpClient's 100 s, times its retries): 30 s per
+    /// attempt, at most 2 retries.
+    /// </summary>
+    [Fact]
+    public void ProductionConfig_HasABoundedTimeout_AndTwoRetries()
+    {
+        var config = R2ImageStore.CreateConfig(
+            new R2Options { AccountId = "account", AccessKeyId = "test", SecretAccessKey = "test", Bucket = "bucket" });
+
+        Assert.Equal(TimeSpan.FromSeconds(30), config.Timeout);
+        Assert.Equal(2, config.MaxErrorRetry);
+    }
+
     [Fact]
     public void NotConfigured_IsToldApartFromAFailure()
     {

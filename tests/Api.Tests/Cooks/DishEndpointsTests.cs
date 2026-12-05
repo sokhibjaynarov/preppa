@@ -204,6 +204,40 @@ public sealed class DishEndpointsTests(ApiPostgresFixture fixture)
         Assert.Equal("old/key.webp", photoKey);
     }
 
+    /// <summary>
+    /// A configured R2 that fails (<c>ImageStoreUnavailableException</c> with its cause), not only a missing one: 503
+    /// <c>images_unavailable</c>, and the dish keeps the photo it had.
+    /// </summary>
+    [Fact]
+    public async Task UploadPhoto_StorageFails_Returns503_AndKeepsThePhoto()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var dish = await api.PostAsync<DishResponse>("/api/cook/dishes", Plov());
+        using (var first = await api.UploadAsync($"/api/cook/dishes/{dish.Id}/photo", CookApi.Jpeg(400, 300)))
+        {
+            Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        }
+
+        var before = await api.GetAsync<DishResponse>($"/api/cook/dishes/{dish.Id}");
+        var prefix = $"cooks/{api.Cook.CookId}/dishes/";
+        fixture.Factory.Images.FailWritesUnder(prefix, new ImageStoreUnavailableException(new HttpRequestException()));
+        try
+        {
+            using var response = await api.UploadAsync($"/api/cook/dishes/{dish.Id}/photo", CookApi.Jpeg(100, 100));
+
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+            Assert.Equal("images_unavailable", await CodeAsync(response));
+        }
+        finally
+        {
+            fixture.Factory.Images.ClearWriteFaults(prefix);
+        }
+
+        Assert.NotNull(before.PhotoUrl);
+        Assert.Equal(before.PhotoUrl, (await api.GetAsync<DishResponse>($"/api/cook/dishes/{dish.Id}")).PhotoUrl);
+        Assert.True(fixture.Factory.Images.Objects.ContainsKey(KeyOf(before.PhotoUrl)));
+    }
+
     [Fact]
     public async Task OtherCooksDish_Returns404Everywhere()
     {

@@ -155,6 +155,37 @@ public sealed class BotSetupTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
+    public async Task PhotoStep_WhenTheR2WriteFails_StaysOpenAndIsRetriedNotSkipped()
+    {
+        // Final review M2: a failing put (copying the registration photo to R2) is not "R2 not configured": the step must
+        // not fall back to the Telegram file and finish; it stays open and is retried until the copy is stored.
+        var prefix = "";
+        var (cook, botId) = await CreateBotAsync(
+            "photo_r2_put_down_bot",
+            beforeBot: seeded =>
+            {
+                prefix = $"cooks/{seeded.CookId}/photo/";
+                fixture.Factory.Images.FailWritesUnder(prefix, new ImageStoreUnavailableException(new HttpRequestException()));
+            });
+        try
+        {
+            var failed = await WaitForStepAsync(botId, BotSetupStepKind.Photo, step => step.LastError != null);
+            Assert.Null(failed.DoneAt);
+            Assert.Empty(Api.CallsTo(botId, "setMyProfilePhoto"));
+            Assert.Null(await PhotoKeyAsync(cook.CookId));
+        }
+        finally
+        {
+            fixture.Factory.Images.ClearWriteFaults(prefix);
+        }
+
+        var bot = await ManagedBotTests.WaitForBotAsync(fixture.Services, botId, row => row.ProfileSyncedAt != null);
+        Assert.Single(Api.CallsTo(botId, "setMyProfilePhoto"));
+        Assert.StartsWith(prefix, await PhotoKeyAsync(cook.CookId), StringComparison.Ordinal);
+        Assert.NotNull((await StepsAsync(bot.Id)).Single(step => step.Kind == BotSetupStepKind.Photo).DoneAt);
+    }
+
+    [Fact]
     public async Task AStepThatKeepsFailing_DoesNotHoldUpTheWebhookOrTheOtherSteps()
     {
         // C7: steps do not depend on each other; a refused name leaves everything else set up.

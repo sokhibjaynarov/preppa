@@ -48,6 +48,10 @@ public sealed class R2ImageStore : IImageStore, IDisposable
         // R2 does not accept the SDK's default streaming checksum trailers.
         RequestChecksumCalculation = RequestChecksumCalculation.WHEN_REQUIRED,
         ResponseChecksumValidation = ResponseChecksumValidation.WHEN_REQUIRED,
+
+        // A silent or hung R2 fails in bounded time (the caller answers 503), not after minutes of SDK defaults.
+        Timeout = TimeSpan.FromSeconds(30),
+        MaxErrorRetry = 2,
     };
 
     public async Task PutAsync(string key, byte[] content, string contentType, CancellationToken cancellationToken)
