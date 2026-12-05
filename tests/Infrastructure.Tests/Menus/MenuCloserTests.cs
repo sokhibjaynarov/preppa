@@ -49,6 +49,39 @@ public sealed class MenuCloserTests(PostgresFixture fixture)
         Assert.All(charges, charge => Assert.Equal(-Plov, charge.Amount));
     }
 
+    /// <summary>SPEC "Bonuslar": only shared addresses get threshold bonuses; a personal order never gets one.</summary>
+    [Fact]
+    public async Task ThresholdOne_OrderToAPersonalAddress_NoBonus_TheSharedOneGetsIt()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: 2);
+        await using (var db = fixture.CreateContext(seed.CookId))
+        {
+            await db.Cooks.ExecuteUpdateAsync(set => set.SetProperty(cook => cook.DefaultDeliveryFee, 3_000), Ct);
+        }
+
+        await RuleAsync(seed, BonusType.FreeDelivery, 1);
+        var home = await OrderSeed.AddPersonalAddressAsync(fixture, seed.CookId, seed.Customers[0], Ct);
+        OrderResult personal;
+        await using (var db = fixture.CreateContext(seed.CookId))
+        {
+            personal = await new OrderService(db, _clock).PlaceAsync(
+                new PlaceOrderRequest(Guid.NewGuid(), seed.MenuId, seed.Customers[0], home, [new OrderLine(seed.PlovItemId, 1)],
+                    OrderPaymentMethod.Cash, Comment: null, CreatedBy: seed.OwnerUserId),
+                Ct);
+        }
+
+        var shared = await PlaceAsync(seed, seed.Customers[1]);
+
+        await CloseDueAsync(seed);
+
+        await using var check = fixture.CreateContext(seed.CookId);
+        var fees = await check.Orders.Where(order => order.MenuId == seed.MenuId).ToDictionaryAsync(order => order.Id, order => order.DeliveryFee, Ct);
+        Assert.Equal(3_000, fees[personal.Order!.Id]);
+        Assert.Equal(0, fees[shared.Order!.Id]);
+        var application = Assert.Single(await check.BonusApplications.Where(row => row.MenuId == seed.MenuId).ToListAsync(Ct));
+        Assert.Equal(shared.Order.Id, application.OrderId);
+    }
+
     [Fact]
     public async Task ThresholdTen_TenOrdersOneCancelledBeforeDeadline_NoBonusForAnyone()
     {

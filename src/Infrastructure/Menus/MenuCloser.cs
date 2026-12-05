@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Oshpazim.Domain.Analytics;
 using Oshpazim.Domain.Bonuses;
+using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
@@ -168,8 +169,17 @@ public sealed class MenuCloser(OshpazimDbContext db, CookTenant tenant, TimeProv
         var rules = (await db.BonusRules.AsNoTracking().Where(rule => rule.Active).OrderBy(rule => rule.Id).ToListAsync(cancellationToken))
             .Select(BonusRuleValue.ToInput)
             .ToList();
+        // Bonuses only on shared addresses (SPEC "Bonuslar"); a personal order neither counts nor gets one.
+        var addressIds = orders.Select(order => order.AddressId).Distinct().ToList();
+        var shared = (await db.Addresses.AsNoTracking()
+                .Where(address => addressIds.Contains(address.Id) && address.Kind == AddressKind.Shared)
+                .Select(address => address.Id)
+                .ToListAsync(cancellationToken))
+            .ToHashSet();
         var bonuses = AddressBonuses.Apply(
-                orders.Select(order => new BonusOrder(order.Id, order.AddressId, order.Subtotal, order.DeliveryFee)).ToList(), rules)
+                orders.Select(order => new BonusOrder(
+                    order.Id, order.AddressId, order.Subtotal, order.DeliveryFee, shared.Contains(order.AddressId))).ToList(),
+                rules)
             .ToDictionary(bonus => bonus.OrderId);
 
         var applications = 0;

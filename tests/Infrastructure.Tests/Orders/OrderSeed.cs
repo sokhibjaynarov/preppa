@@ -31,6 +31,9 @@ internal sealed class OrderSeed
     /// <summary>cook_customers ids.</summary>
     public required IReadOnlyList<long> Customers { get; init; }
 
+    /// <summary>The customers' users ids, in the order of <see cref="Customers"/>.</summary>
+    public required IReadOnlyList<long> CustomerUserIds { get; init; }
+
     public static async Task<OrderSeed> CreateAsync(
         PostgresFixture fixture,
         CancellationToken cancellationToken,
@@ -96,7 +99,38 @@ internal sealed class OrderSeed
             SaladItemId = saladItem.Id,
             DeadlineAt = deadline,
             Customers = profiles.Select(profile => profile.Id).ToList(),
+            CustomerUserIds = users.Select(user => user.Id).ToList(),
         };
+    }
+
+    /// <summary>A personal address of <paramref name="cookCustomerId"/>; no point when <paramref name="withPoint"/> is false.</summary>
+    public static async Task<long> AddPersonalAddressAsync(
+        PostgresFixture fixture, long cookId, long cookCustomerId, CancellationToken cancellationToken, bool withPoint = true, string name = "Uy")
+    {
+        await using var db = fixture.CreateContext(cookId: null);
+        var address = new Address
+        {
+            CookId = cookId, Kind = AddressKind.Personal, CookCustomerId = cookCustomerId, Name = name,
+            Lat = withPoint ? 41.2995 : null, Lng = withPoint ? 69.2401 : null,
+            AddressText = "Chilonzor 9", Entrance = "2", Floor = "4", Apartment = "12", Landmark = "Korzinka yonida", Note = "Domofon 12",
+        };
+        db.Addresses.Add(address);
+        await db.SaveChangesAsync(cancellationToken);
+        return address.Id;
+    }
+
+    /// <summary>Another active shared address of the cook (not linked to any group).</summary>
+    public static async Task<long> AddSharedAddressAsync(
+        PostgresFixture fixture, long cookId, CancellationToken cancellationToken, string name = "Bank", long fee = 7_000)
+    {
+        await using var db = fixture.CreateContext(cookId: null);
+        var address = new Address
+        {
+            CookId = cookId, Name = name, Lat = 41.32, Lng = 69.25, DeliveryFee = fee, ContactName = "Kotiba", ContactPhone = "+998901112233",
+        };
+        db.Addresses.Add(address);
+        await db.SaveChangesAsync(cancellationToken);
+        return address.Id;
     }
 
     public static async Task AddLedgerEntryAsync(
