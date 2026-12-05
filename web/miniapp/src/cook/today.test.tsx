@@ -1,6 +1,8 @@
-import { screen, within } from '@testing-library/react'
+import { focusManager } from '@tanstack/react-query'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ORDERS_REFETCH_MS } from './queries.ts'
 import { doneChecklist, menu, today } from '../test/fixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCook } from '../test/renderCook.tsx'
@@ -86,5 +88,57 @@ describe('Today (Bugun)', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Taomlar' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Taomlar' })).toHaveAttribute('aria-current', 'page')
+  })
+})
+
+describe('Today (Bugun) refreshes itself', () => {
+  // The screen is a lazy chunk: load it for real, before the clock is faked.
+  beforeAll(() => import('./screens/TodayScreen.tsx'))
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => {
+    focusManager.setFocused(undefined)
+    vi.useRealTimers()
+  })
+
+  /** Lets answers and lazy screens through (far less than the 10 s poll). */
+  const settle = async () => {
+    for (let i = 0; i < 5; i++) await act(() => vi.advanceTimersByTimeAsync(40))
+  }
+
+  function liveToday() {
+    let orders = 3
+    const fake = fakeApi({
+      'GET /api/cook/today': () => today({ menu: menu({ status: 'open', deadlineAt: '2099-01-01T06:00:00Z' }), orders }),
+      'GET /api/cook/start': doneChecklist,
+    })
+    const todayCalls = () => fake.calls.filter((call) => call.path === '/api/cook/today').length
+    return { ...fake, todayCalls, setOrders: (value: number) => (orders = value) }
+  }
+
+  it('asks again after 10 s and shows the new order count', async () => {
+    const { api, todayCalls, setOrders } = liveToday()
+    renderCook(api)
+    await settle()
+    expect(screen.getByText('buyurtma').closest('div')).toHaveTextContent('3')
+    expect(todayCalls()).toBe(1)
+
+    setOrders(4)
+    await act(() => vi.advanceTimersByTimeAsync(ORDERS_REFETCH_MS))
+    await settle()
+
+    expect(todayCalls()).toBe(2)
+    expect(screen.getByText('buyurtma').closest('div')).toHaveTextContent('4')
+  })
+
+  it('sends nothing while the app is in the background', async () => {
+    const { api, todayCalls } = liveToday()
+    renderCook(api)
+    await settle()
+    expect(todayCalls()).toBe(1)
+
+    focusManager.setFocused(false)
+    await act(() => vi.advanceTimersByTimeAsync(ORDERS_REFETCH_MS * 3))
+
+    expect(todayCalls()).toBe(1)
   })
 })
