@@ -132,6 +132,52 @@ export type Group = {
 /** `managedByCook`: a phone customer (no Telegram); the cook enters their personal addresses. */
 export type Customer = { id: number; userId: number; firstName: string; phone: string | null; addressId: number | null; managedByCook: boolean }
 
+/** A row of "Mijozlar va qarzlar" (step 10): the customer plus the debt (`CustomerDebt` on the server). */
+export type CookCustomerRow = Customer & {
+  /** What the customer owes; the same number as their "Qarzim". */
+  debt: number
+  ledgerBalance: number
+  openCreditOrders: number
+  creditLimit: number | null
+  canMessage: boolean
+}
+
+export type UnpaidOrder = { orderId: number; menuId: number; menuDate: string; total: number; paid: number; remaining: number }
+
+export type OpenCreditOrder = { orderId: number; menuId: number; menuDate: string; total: number }
+
+/** A recorded payment; `click`/`payme` come only from older data. */
+export type CustomerPayment = { id: number; amount: number; method: 'cash' | 'card' | 'click' | 'payme'; note: string | null; createdAt: string }
+
+/** The customer card: debt parts, unpaid orders (oldest first), the last 20 payments and personal addresses. */
+export type CustomerDebtDetail = {
+  id: number
+  firstName: string
+  phone: string | null
+  managedByCook: boolean
+  canMessage: boolean
+  creditLimit: number | null
+  debt: number
+  ledgerBalance: number
+  openCreditOrders: number
+  /** Paid ahead ("Ortiqcha to'langan"). */
+  credit: number
+  unpaidOrders: UnpaidOrder[]
+  openOrders: OpenCreditOrder[]
+  payments: CustomerPayment[]
+  addresses: PersonalAddress[]
+}
+
+export type PaymentRequest = { clientRequestId: string; amount: number; method: 'cash' | 'card'; note: string | null }
+
+export type PaymentAllocation = { orderId: number; menuDate: string; amount: number; settles: boolean; remaining: number }
+
+export type PaymentRecorded = { paymentId: number; amount: number; method: 'cash' | 'card'; allocations: PaymentAllocation[]; debt: number }
+
+export type DebtStatement = { text: string; debt: number; canMessage: boolean }
+
+export type DebtStatementSent = { text: string; repeated: boolean }
+
 export type PaymentMethod = 'cash' | 'card' | 'credit'
 export type OrderStatus = 'accepted' | 'preparing' | 'on_the_way' | 'delivered' | 'cancelled'
 
@@ -220,6 +266,8 @@ export type CookSettings = {
   defaultDeliveryFee: number
   /** The cook saved the fee on purpose (0 too); false: still the default 0, shown as an empty field. */
   defaultDeliveryFeeSet: boolean
+  /** "Haftalik qarz eslatmasi" (step 10). */
+  debtRemindersEnabled: boolean
   subscription: {
     status: string
     trialEndsAt: string | null

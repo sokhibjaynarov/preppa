@@ -21,6 +21,8 @@ export type CookRoute =
   | { name: 'groups' }
   | { name: 'group'; id: number }
   | { name: 'settings' }
+  | { name: 'customers' }
+  | { name: 'customer'; id: number }
 
 export type Tab = 'today' | 'menus' | 'orders' | 'dishes' | 'more'
 

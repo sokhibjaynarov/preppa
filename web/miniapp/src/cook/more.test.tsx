@@ -20,6 +20,7 @@ const settings: CookSettings = {
   creditAllowed: false, creditBlock: false, language: 'uz', notifyEachOrder: false,
   defaultDeliveryFee: 0,
   defaultDeliveryFeeSet: false,
+  debtRemindersEnabled: false,
   subscription: { status: 'trial', trialEndsAt: '2026-12-31T00:00:00Z', planName: null, monthlyPrice: null, perOrderPrice: null },
   bot: { username: 'malika_bot', status: 'active', hasMainWebApp: false },
 }
