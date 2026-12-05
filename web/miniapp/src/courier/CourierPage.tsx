@@ -17,8 +17,12 @@ import type { CourierOrder, CourierPageData, CourierStop } from './types.ts'
 
 const pageKey = ['courier', 'page']
 
-/** One courier action; `addressId` places its error under that stop (null: at the top). */
-type Action = { path: string; body: unknown; addressId: number | null }
+/**
+ * One courier action; `addressId` places its error under that stop (null: at the top). `then`: more requests sent one
+ * after another ("Manzildagi hammasini oldim"); a retry resends them all with the same request ids (the server keeps one each).
+ */
+type Request = { path: string; body: unknown }
+type Action = Request & { addressId: number | null; then?: Request[] }
 
 function title(stop: CourierStop, number: number): string {
   const name = stop.kind === 'shared' ? stop.name : `${stop.contactName ?? stop.name} (${stop.name})`
@@ -46,7 +50,11 @@ export function CourierPage({ api }: { api: ApiClient }) {
     retry: (count, error) => !unavailable(error) && count < 2,
   })
   const action = useMutation({
-    mutationFn: (next: Action) => api.post<CourierPageData>(next.path, next.body),
+    mutationFn: async (next: Action) => {
+      let data = await api.post<CourierPageData>(next.path, next.body)
+      for (const request of next.then ?? []) data = await api.post<CourierPageData>(request.path, request.body)
+      return data
+    },
     onSuccess: (data) => {
       setLanguage(data.language)
       queryClient.setQueryData(pageKey, data)
@@ -136,6 +144,17 @@ function Stop({ stop, number, busy, run, error }: { stop: CourierStop; number: n
   const google = googleDirectionsUrl(stop.lat, stop.lng)
   const searchText = [stop.addressText, stop.landmark].filter(Boolean).join(', ')
   const open = stop.orders.filter((order) => order.status !== 'delivered')
+  // Decision 11: the full amount left on every cash order not yet marked so; one request id per order and amount.
+  const ids = useRef(new Map<string, string>())
+  const owed = stop.orders.filter((order) => order.cash && order.remaining > 0 && order.marked !== order.remaining)
+  const takeAll = () => {
+    const [first, ...rest] = owed.map((order) => {
+      const key = `${order.id}:${order.remaining}`
+      if (!ids.current.has(key)) ids.current.set(key, crypto.randomUUID())
+      return { path: '/api/courier/cash', body: { orderId: order.id, amount: order.remaining, clientRequestId: ids.current.get(key)! } }
+    })
+    if (first) run({ ...first, addressId: stop.addressId, then: rest })
+  }
 
   return (
     <Section title={title(stop, number)} labelled>
@@ -162,6 +181,13 @@ function Stop({ stop, number, busy, run, error }: { stop: CourierStop; number: n
         )}
       </div>
       {stop.cash > 0 && <p className="mb-2 font-semibold">{t('courierCash', { sum: money(stop.cash) })}</p>}
+      {owed.length > 1 && (
+        <div className="mb-3">
+          <Button block busy={busy} onClick={takeAll}>
+            {t('courierCashTakeAll')}
+          </Button>
+        </div>
+      )}
       <ul className="mb-2 grid gap-3">
         {stop.orders.map((order) => (
           <OrderRow key={order.id} order={order} addressId={stop.addressId} busy={busy} run={run} />

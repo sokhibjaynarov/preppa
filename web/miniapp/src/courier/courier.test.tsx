@@ -173,4 +173,42 @@ describe('courier page', () => {
 
     expect(await within(itPark).findByText("Summa qoldiqdan ko'p")).toBeInTheDocument()
   })
+
+  it('"Manzildagi hammasini oldim": the full amount left on every cash order of the stop, one request id each, kept on a retry', async () => {
+    const two = page({
+      stops: [{
+        ...page().stops[0]!,
+        cash: 47_000,
+        orders: [
+          { id: 101, customerName: 'Dilnoza', lines: [{ name: 'Plov', qty: 1 }], status: 'preparing', cash: true, remaining: 35_000, marked: null },
+          { id: 104, customerName: 'Kamola', lines: [{ name: 'Somsa', qty: 1 }], status: 'preparing', cash: true, remaining: 12_000, marked: null },
+          { id: 102, customerName: 'Sardor', lines: [{ name: 'Salat', qty: 2 }], status: 'preparing', cash: false, remaining: 0, marked: null },
+        ],
+      }],
+    })
+    let fail = true
+    const { api, calls } = fakeApi({
+      'GET /api/courier/page': two,
+      'GET /api/maps/config': { styleUrl: null },
+      'POST /api/courier/cash': (body: unknown) => {
+        if ((body as { orderId: number }).orderId === 104 && fail) {
+          fail = false
+          throw new NetworkError()
+        }
+        return two
+      },
+    })
+    renderPage(api)
+    const itPark = await screen.findByRole('region', { name: /1\. IT Park/ })
+
+    await userEvent.click(within(itPark).getByRole('button', { name: 'Manzildagi hammasini oldim' }))
+    await userEvent.click(await within(itPark).findByRole('button', { name: 'Qaytadan urinish' }))
+
+    await waitFor(() => expect(calls.filter((call) => call.path === '/api/courier/cash')).toHaveLength(4))
+    const sent = calls.filter((call) => call.path === '/api/courier/cash').map((call) => call.body as { orderId: number; amount: number; clientRequestId: string })
+    expect(sent.map(({ orderId, amount }) => [orderId, amount])).toEqual([[101, 35_000], [104, 12_000], [101, 35_000], [104, 12_000]])
+    expect(sent[2]!.clientRequestId).toBe(sent[0]!.clientRequestId)
+    expect(sent[3]!.clientRequestId).toBe(sent[1]!.clientRequestId)
+    expect(sent[0]!.clientRequestId).not.toBe(sent[1]!.clientRequestId)
+  })
 })

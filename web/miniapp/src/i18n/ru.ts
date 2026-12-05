@@ -516,6 +516,7 @@ export const ru: Record<MessageKey, string> = {
   courierNoCash: 'Без наличных',
   courierCashLabel: '{name}: получено',
   courierCashTake: 'Наличные получены',
+  courierCashTakeAll: 'Все наличные по адресу получены',
   courierMarked: 'Вы отметили: {sum} сум (не подтверждено)',
   courierDeliver: 'Доставлено',
   courierDeliverStop: 'Весь адрес доставлен',

@@ -515,6 +515,7 @@ export const uz = {
   courierNoCash: "Naqd yo'q",
   courierCashLabel: "{name}: olingan summa",
   courierCashTake: "Naqd oldim",
+  courierCashTakeAll: "Manzildagi hammasini oldim",
   courierMarked: "Siz belgilagan: {sum} so'm (tasdiqlanmagan)",
   courierDeliver: "Yetkazildi",
   courierDeliverStop: "Butun manzil yetkazildi",
