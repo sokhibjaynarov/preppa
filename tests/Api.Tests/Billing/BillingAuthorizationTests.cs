@@ -112,7 +112,9 @@ public sealed class BillingAuthorizationTests(ApiPostgresFixture fixture)
             var body = await response.Content.ReadAsStringAsync(Ct);
             Assert.True(response.IsSuccessStatusCode, $"{path}: {(int)response.StatusCode}");
             Assert.DoesNotContain("invoices", body, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("8600", body, StringComparison.Ordinal);
+            // The whole card in either form: a bare "8600" also matches timestamp fractions such as ".586007".
+            Assert.DoesNotContain("8600 0000", body, StringComparison.Ordinal);
+            Assert.DoesNotContain("86000000", body, StringComparison.Ordinal);
             Assert.DoesNotContain("cardNumber", body, StringComparison.OrdinalIgnoreCase);
         }
     }
