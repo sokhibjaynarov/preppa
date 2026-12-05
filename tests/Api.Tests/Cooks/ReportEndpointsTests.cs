@@ -102,6 +102,26 @@ public sealed class ReportEndpointsTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    [Theory]
+    [InlineData("day", 13, 14)]
+    [InlineData("week", 7 * 7, 8 * 7)]
+    public async Task Anchor_TheOldestPeriodIsIn_TheOneBeforeIsNot(string granularity, int oldestDaysAgo, int outsideDaysAgo)
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services, plovLimit: null);
+        using var cook = CookClient(fixture, world.Cook);
+        var g = granularity == "day" ? ReportGranularity.Day : ReportGranularity.Week;
+        var oldest = ReportPeriods.Window(g, Today)[0];
+        var inside = ReportPeriods.BucketOf(g, Today.AddDays(-oldestDaysAgo));
+        var outside = ReportPeriods.BucketOf(g, Today.AddDays(-outsideDaysAgo));
+
+        var report = await GetAsync(cook, $"/api/cook/reports?granularity={granularity}&anchor={inside.Start:yyyy-MM-dd}");
+        using var refused = await cook.GetAsync($"/api/cook/reports?granularity={granularity}&anchor={outside.End:yyyy-MM-dd}", Ct);
+
+        Assert.Equal(oldest.Start, inside.Start);
+        Assert.Equal(oldest.Start, report.Selected.Start);
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+    }
+
     [Fact]
     public async Task CookRoleOnly()
     {
