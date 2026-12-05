@@ -204,7 +204,7 @@ export const ru: Record<MessageKey, string> = {
   apartment: 'Квартира',
   landmark: 'Ориентир',
   detailEntrance: 'подъезд {value}',
-  detailFloor: 'этаж {value}',
+  detailFloor: '{value} этаж',
   detailApartment: 'кв. {value}',
   detailLandmark: 'ориентир: {value}',
   addressNote: 'Комментарий для курьера',

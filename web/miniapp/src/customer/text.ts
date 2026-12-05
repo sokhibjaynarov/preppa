@@ -3,6 +3,7 @@ import type { CustomerAddressProgress } from '../api/customerTypes.ts'
 import type { BonusProgress } from '../api/types.ts'
 import { t } from '../i18n/index.ts'
 import type { MessageKey } from '../i18n/index.ts'
+import { addressTitle } from '../ui/address.ts'
 import { errorText } from '../ui/helpers.ts'
 
 /** Customer wording where the shared (cook-facing) code text would read wrong. */
@@ -21,11 +22,6 @@ export function customerErrorText(error: unknown): string {
   }
 
   return errorText(error)
-}
-
-/** "IT Park, 3-qavat". */
-export function addressTitle(name: string, floor: string | null): string {
-  return floor ? `${name}, ${floor}` : name
 }
 
 /** "IT Park, 3-qavat: 7/10 — yana 3 ta buyurtma bo'lsa, yetkazish tekin" (SPEC "Bugungi menyu"). */

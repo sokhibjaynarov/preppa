@@ -202,7 +202,7 @@ export const uz = {
   apartment: 'Xonadon',
   landmark: "Mo'ljal",
   detailEntrance: 'kirish {value}',
-  detailFloor: 'qavat {value}',
+  detailFloor: '{value}-qavat',
   detailApartment: 'xonadon {value}',
   detailLandmark: "mo'ljal: {value}",
   addressNote: 'Izoh (kuryer uchun)',

@@ -30,7 +30,7 @@ describe('cart address (SPEC "Manzillar va xarita")', () => {
     await user.click(screen.getByRole('button', { name: 'Manzilni almashtirish' }))
     await user.click(await screen.findByRole('button', { name: /^Uy, 4/ }))
 
-    expect(screen.getByText('Uy, 4')).toBeInTheDocument()
+    expect(screen.getByText('Uy, 4-qavat')).toBeInTheDocument()
     expect(screen.getByText("Yetkazish: 8 000 so'm")).toBeInTheDocument()
     // A personal address has no bonuses: the group's progress is not shown for it.
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()

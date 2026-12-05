@@ -16,7 +16,8 @@ import type { Cart } from '../cart.ts'
 import { useCustomerMenu, useCustomerOrder, useMe } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
 import { DishCard } from '../DishCard.tsx'
-import { bonusLine, addressTitle } from '../text.ts'
+import { addressTitle } from '../../ui/address.ts'
+import { bonusLine } from '../text.ts'
 import { CustomerError } from '../ui.tsx'
 
 function MenuBody({ menu, me, editOrderId, notice }: { menu: CustomerMenu; me: CustomerMe | undefined; editOrderId?: number; notice?: 'already_ordered' }) {

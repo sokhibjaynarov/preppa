@@ -15,8 +15,8 @@ import { cartLines, cartSubtotal, emptyCart } from '../cart.ts'
 import { AddressPicker } from '../AddressPicker.tsx'
 import { customerKeys, useCustomerAddresses, useCustomerMenu, useCustomerOrder, useMe } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
-import { addressTitle, bonusLine } from '../text.ts'
-import { addressDetails } from '../../ui/address.ts'
+import { bonusLine } from '../text.ts'
+import { addressDetails, addressTitle } from '../../ui/address.ts'
 import { CustomerError } from '../ui.tsx'
 
 function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {

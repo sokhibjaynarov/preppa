@@ -95,7 +95,7 @@ describe('Deadline summary and after the close (step 7)', () => {
     expect(within(packing).getByText("· qo'shimcha")).toBeInTheDocument()
 
     const delivery = screen.getByRole('region', { name: "Yetkazish ro'yxati" })
-    expect(within(delivery).getByText("Mirzo Ulug'bek 1, qavat 3")).toBeInTheDocument()
+    expect(within(delivery).getByText("Mirzo Ulug'bek 1, 3-qavat")).toBeInTheDocument()
     expect(within(delivery).getByRole('link', { name: '+998909998877' })).toHaveAttribute('href', 'tel:+998909998877')
     expect(within(delivery).getByText("Naqd yig'iladi: 35 000 so'm")).toBeInTheDocument()
     expect(screen.getByText(/yakuniy/)).toBeInTheDocument()

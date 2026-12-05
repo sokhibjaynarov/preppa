@@ -4,10 +4,10 @@ import type { CustomerAddress, CustomerMe } from '../api/customerTypes.ts'
 import { useSave } from '../api/useSave.ts'
 import { money } from '../format.ts'
 import { t } from '../i18n/index.ts'
+import { addressTitle } from '../ui/address.ts'
 import { Button, Loading, Section } from '../ui/ui.tsx'
 import { customerKeys, useCustomerAddresses } from './queries.ts'
 import { useCustomerSession } from './routes.ts'
-import { addressTitle } from './text.ts'
 import { CustomerError } from './ui.tsx'
 
 type Props = {

@@ -182,7 +182,7 @@ describe('customer order', () => {
     await userEvent.setup().click(row)
 
     expect(await screen.findByText('Manzil: Uy')).toBeInTheDocument()
-    expect(screen.getByText("Navoiy ko'chasi 12, kirish 2, qavat 4, xonadon 17, mo'ljal: Makro yonida")).toBeInTheDocument()
+    expect(screen.getByText("Navoiy ko'chasi 12, kirish 2, 4-qavat, xonadon 17, mo'ljal: Makro yonida")).toBeInTheDocument()
     expect(screen.getByText("Qo'ng'iroq qiling")).toBeInTheDocument()
   })
 })

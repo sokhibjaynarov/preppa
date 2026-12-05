@@ -4,12 +4,11 @@ import type { CustomerAddress, CustomerMe, CustomerProfilePatch } from '../../ap
 import type { Language } from '../../api/types.ts'
 import { useSave } from '../../api/useSave.ts'
 import { t } from '../../i18n/index.ts'
-import { addressDetails } from '../../ui/address.ts'
+import { addressDetails, addressTitle } from '../../ui/address.ts'
 import { StatusPill } from '../../ui/display.tsx'
 import { Button, Check, Confirm, Field, Loading, Screen, Section, Select, Status } from '../../ui/ui.tsx'
 import { customerKeys, useCustomerAddresses, useMe } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
-import { addressTitle } from '../text.ts'
 import { CustomerError } from '../ui.tsx'
 
 const languages: Language[] = ['uz', 'ru']
