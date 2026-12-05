@@ -11,7 +11,8 @@ namespace Oshpazim.Api.Customers;
 // the cook's public header and the menu; never another customer's rows, never an address's contact person.
 
 /// <param name="CreditAllowed">The cook takes credit ("nasiya") orders.</param>
-public sealed record CustomerCookHeader(string Name, string? PhotoUrl, bool CreditAllowed);
+/// <param name="BotUsername">The cook's bot (the session's): the map fallback opens its chat to send the location.</param>
+public sealed record CustomerCookHeader(string Name, string? PhotoUrl, bool CreditAllowed, string? BotUsername = null);
 
 /// <param name="Phone">E.164, once verified (only the bot webhook sets it).</param>
 public sealed record CustomerUserResponse(string FirstName, string? Phone, Language Language);

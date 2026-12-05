@@ -3,6 +3,9 @@ import type * as MapLibre from 'maplibre-gl'
 export type MapLibreModule = typeof MapLibre
 
 /** The style must load within this time, else the screen offers the bot fallback (tests read it). */
+/** How often an open "send your location via the bot" request is asked about (tests shorten it). */
+export const locationTiming = { pollMs: 2_000 }
+
 export const mapTiming = { loadTimeoutMs: 10_000 }
 
 /** Tashkent: the map's start when there is no point yet. */

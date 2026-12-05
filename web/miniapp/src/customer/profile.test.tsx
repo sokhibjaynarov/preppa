@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { CustomerMe } from '../api/customerTypes.ts'
 import { setLanguage } from '../i18n/index.ts'
-import { customerMenu, groupRef, itPark, me } from '../test/customerFixtures.ts'
+import { customerMenu, groupRef, home, itPark, me } from '../test/customerFixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCustomer } from '../test/renderCustomer.tsx'
 
@@ -50,10 +50,61 @@ describe('customer profile', () => {
     renderCustomer(api, { groupRef })
 
     await user.click(await screen.findByRole('button', { name: 'Profil' }))
-    await user.click(await screen.findByRole('button', { name: 'Manzilni almashtirish' }))
-    await user.click(await screen.findByRole('button', { name: /Bank/ }))
+    await user.click(await screen.findByRole('button', { name: 'Bank: standart qilish' }))
 
-    expect(await screen.findByText('Bank')).toBeInTheDocument()
     expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ addressId: 4, group: groupRef })
+  })
+
+  it("lists the customer's own addresses: make one the default, edit it, deactivate it", async () => {
+    const user = userEvent.setup()
+    const { api, calls } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/5': customerMenu(),
+      'GET /api/customer/addresses': [itPark, home],
+      'GET /api/customer/location-request': { status: 'none', expiresAt: null, lat: null, lng: null },
+      'PATCH /api/customer/profile': me({ profile: { id: 9, address: { ...home, isDefault: true }, canMessage: true, remindersEnabled: false } }),
+      'PUT /api/customer/addresses/30': { ...home, landmark: 'Korzinka yonida' },
+      'POST /api/customer/addresses/30/deactivate': undefined,
+    })
+    renderCustomer(api)
+
+    await user.click(await screen.findByRole('button', { name: 'Profil' }))
+    await screen.findByText('IT Park, 3-qavat')
+    const list = screen.getByRole('list', { name: 'Manzillarim' })
+    expect(list).toHaveTextContent('IT Park, 3-qavat')
+    expect(list).toHaveTextContent('Standart')
+    expect(list).toHaveTextContent("Navoiy ko'chasi 12, kirish 2, xonadon 17")
+
+    await user.click(screen.getByRole('button', { name: 'Uy: standart qilish' }))
+    expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ addressId: 30, group: null })
+
+    await user.click(screen.getByRole('button', { name: 'Uy: tahrirlash' }))
+    expect(await screen.findByRole('heading', { name: 'Manzilni tahrirlash' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Nomi (masalan, Uy yoki Ish)')).toHaveValue('Uy')
+    const landmark = screen.getByLabelText("Mo'ljal")
+    await user.clear(landmark)
+    await user.type(landmark, 'Korzinka yonida')
+    await user.click(screen.getByRole('button', { name: 'Manzilni saqlash' }))
+    expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({ name: 'Uy', lat: 41.2875, lng: 69.2041, landmark: 'Korzinka yonida' })
+
+    await user.click(await screen.findByRole('button', { name: "Uy: o'chirish" }))
+    await user.click(screen.getByRole('button', { name: "Ha, o'chirish" }))
+    expect(calls.some((call) => call.method === 'POST' && call.path === '/api/customer/addresses/30/deactivate')).toBe(true)
+  })
+
+  it('adds a new address from the profile', async () => {
+    const user = userEvent.setup()
+    const { api } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/5': customerMenu(),
+      'GET /api/customer/addresses': [itPark],
+      'GET /api/customer/location-request': { status: 'none', expiresAt: null, lat: null, lng: null },
+    })
+    renderCustomer(api)
+
+    await user.click(await screen.findByRole('button', { name: 'Profil' }))
+    await user.click(await screen.findByRole('button', { name: "Yangi manzil qo'shish" }))
+
+    expect(await screen.findByRole('heading', { name: 'Yangi manzil' })).toBeInTheDocument()
   })
 })

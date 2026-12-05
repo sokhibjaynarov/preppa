@@ -9,8 +9,11 @@ export type CustomerLaunch = {
    * are offered. Opaque here; the server checks the signature.
    */
   groupRef: string | null
-  /** `orders` opens "Buyurtmalarim" (the bot's /orders button). */
-  page: 'orders' | null
+  /**
+   * `orders` opens "Buyurtmalarim" (the bot's /orders button); `location` a new address, after the map fallback's
+   * location reached the bot (its "Mini App'ga qaytish" button).
+   */
+  page: 'orders' | 'location' | null
 }
 
 const GROUP_REF = /^\d{1,19}_[0-9a-f]{16}$/
@@ -41,5 +44,6 @@ export function parseLaunch(search: string, startParam: string | null, botId: nu
   if (botId !== null) writeSession(`oshpazim.group.${botId}`, null)
   if (groupRef !== null && !GROUP_REF.test(groupRef)) groupRef = null
 
-  return { menuId, groupRef, page: query.get('p') === 'orders' ? 'orders' : null }
+  const page = query.get('p')
+  return { menuId, groupRef, page: page === 'orders' || page === 'location' ? page : null }
 }

@@ -17,6 +17,8 @@ describe('customer launch', () => {
   it("reads the bot button's query (two-click path and /orders)", () => {
     expect(parseLaunch(`?b=42&m=7&g=${ref}`, null, 42)).toEqual({ menuId: 7, groupRef: ref, page: null })
     expect(parseLaunch('?b=42&p=orders', null, 42)).toEqual({ menuId: null, groupRef: null, page: 'orders' })
+    // The bot's "Mini App'ga qaytish" button after the map fallback's location.
+    expect(parseLaunch('?b=42&p=location', null, 42)).toEqual({ menuId: null, groupRef: null, page: 'location' })
   })
 
   it('takes the group from the current launch only: a launch without one clears what an earlier launch left', () => {

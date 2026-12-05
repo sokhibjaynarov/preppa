@@ -19,6 +19,7 @@ const CartScreen = lazy(() => import('./screens/CartScreen.tsx').then((module) =
 const OnboardingScreen = lazy(() => import('./screens/OnboardingScreen.tsx').then((module) => ({ default: module.OnboardingScreen })))
 const OrderScreen = lazy(() => import('./screens/OrderScreen.tsx').then((module) => ({ default: module.OrderScreen })))
 const HistoryScreen = lazy(() => import('./screens/HistoryScreen.tsx').then((module) => ({ default: module.HistoryScreen })))
+const AddressFormScreen = lazy(() => import('./screens/AddressFormScreen.tsx').then((module) => ({ default: module.AddressFormScreen })))
 const ProfileScreen = lazy(() => import('./screens/ProfileScreen.tsx').then((module) => ({ default: module.ProfileScreen })))
 
 const tabLabels: Record<CustomerTab, MessageKey> = { menu: 'custTabMenu', orders: 'custTabOrders', profile: 'custTabProfile' }
@@ -38,6 +39,8 @@ function screenFor(route: CustomerRoute) {
       return <HistoryScreen />
     case 'profile':
       return <ProfileScreen />
+    case 'address-form':
+      return <AddressFormScreen key={route.id ?? 'new'} id={route.id} />
   }
 }
 
@@ -83,7 +86,13 @@ type Props = {
 
 /** The customer's Mini App (SPEC "Mijoz Mini App'i"): today's menu, cart and order, my orders and balance, profile. */
 export function CustomerApp({ api, launch, botId, preview = false, onExitPreview }: Props) {
-  const [stack, setStack] = useState<CustomerRoute[]>(() => [launch.page === 'orders' ? { name: 'orders' } : { name: 'menu', menuId: launch.menuId }])
+  const [stack, setStack] = useState<CustomerRoute[]>(() =>
+    launch.page === 'orders'
+      ? [{ name: 'orders' }]
+      : launch.page === 'location'
+        ? [{ name: 'profile' }, { name: 'address-form' }]
+        : [{ name: 'menu', menuId: launch.menuId }],
+  )
   const [language, setLanguageState] = useState<Language>(() => currentLanguage())
   const carts = useCartStore(botId)
   const route = stack[stack.length - 1]!

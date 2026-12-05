@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CustomerMe, CustomerAddress } from '../api/customerTypes.ts'
-import { customerMenu, groupRef, itPark, me } from '../test/customerFixtures.ts'
+import { customerMenu, groupRef, home, itPark, me } from '../test/customerFixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCustomer } from '../test/renderCustomer.tsx'
 import { timing } from './queries.ts'
@@ -36,6 +36,14 @@ vi.mock('@tma.js/sdk-react', () => {
       telegram.log.push('requestWriteAccess')
       return telegram.writeAccess
     },
+    // "Hozirgi joylashuvim" works; the map itself does not (no WebGL in happy-dom), so the bot fallback shows.
+    locationManager: {
+      isSupported: () => true,
+      isMounted: () => true,
+      mount: async () => {},
+      requestLocation: async () => ({ latitude: 41.2875, longitude: 69.2041 }),
+    },
+    openTelegramLink: outside,
   }
 })
 
@@ -43,7 +51,7 @@ const bank: CustomerAddress = { ...itPark, id: 4, name: 'Bank', addressText: nul
 
 /** A newcomer whose phone the bot verifies once Telegram shares the contact (after a few polls). */
 function server(addresses: CustomerAddress[] | null) {
-  const state = { verified: false, created: false, address: null as CustomerAddress | null, canMessage: false }
+  const state = { verified: false, created: false, address: null as CustomerAddress | null, canMessage: false, personal: [] as CustomerAddress[] }
   telegram.onPhone = () => {
     // The webhook verifies a moment later: the app must poll /me to notice.
     setTimeout(() => {
@@ -73,12 +81,21 @@ function server(addresses: CustomerAddress[] | null) {
       state.address = [...(addresses ?? [])].find((address) => address.id === (body as { addressId: number }).addressId) ?? null
       return current()
     },
+    'GET /api/customer/addresses': () => state.personal,
+    'GET /api/customer/location-request': { status: 'none', expiresAt: null, lat: null, lng: null },
+    'POST /api/customer/addresses': (body: unknown) => {
+      // The server makes the first address the default.
+      const created: CustomerAddress = { ...home, ...(body as Partial<CustomerAddress>), id: 30, kind: 'personal', isDefault: true }
+      state.personal = [created]
+      state.address = created
+      return created
+    },
     'POST /api/customer/write-access': () => {
       state.canMessage = true
       return undefined
     },
   }
-  if (addresses) routes[`GET /api/customer/addresses?group=${groupRef}`] = addresses
+  if (addresses) routes[`GET /api/customer/addresses?group=${groupRef}`] = () => [...addresses, ...state.personal]
   return { ...fakeApi(routes), state }
 }
 
@@ -124,6 +141,57 @@ describe('customer onboarding', () => {
 
     expect(await screen.findByRole('heading', { name: 'Savat' })).toBeInTheDocument()
     expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ addressId: 4, group: groupRef })
+  })
+
+  it("without a group: a point on the map and the customer's own address, then the cart", async () => {
+    const user = userEvent.setup()
+    const { api, calls, state } = server(null)
+    renderCustomer(api, { menuId: 5, groupRef: null })
+
+    await startOrder(user)
+    await user.type(await screen.findByLabelText('Nomi (masalan, Uy yoki Ish)', {}, { timeout: 3000 }), 'Uy')
+    await user.click(screen.getByRole('button', { name: 'Hozirgi joylashuvim' }))
+    await user.type(screen.getByLabelText("Manzil (ko'cha, uy)"), "Navoiy ko'chasi 12")
+    await user.type(screen.getByLabelText('Xonadon'), '17')
+    expect(screen.queryByText(/ofis/i)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Manzilni saqlash' }))
+
+    expect(await screen.findByRole('heading', { name: 'Savat' })).toBeInTheDocument()
+    expect(calls.find((call) => call.path === '/api/customer/addresses' && call.method === 'POST')?.body).toMatchObject({
+      clientRequestId: expect.any(String),
+      name: 'Uy',
+      lat: 41.2875,
+      lng: 69.2041,
+      addressText: "Navoiy ko'chasi 12",
+      apartment: '17',
+    })
+    expect(calls.some((call) => call.method === 'PATCH')).toBe(false) // the first address is the default already
+    expect(state.address?.name).toBe('Uy')
+    expect(screen.getByText("Navoiy ko'chasi 12, xonadon 17")).toBeInTheDocument()
+  })
+
+  it('does not save an address without a point', async () => {
+    const user = userEvent.setup()
+    const { api, calls } = server(null)
+    renderCustomer(api, { menuId: 5, groupRef: null })
+
+    await startOrder(user)
+    await user.type(await screen.findByLabelText('Nomi (masalan, Uy yoki Ish)', {}, { timeout: 3000 }), 'Uy')
+    await user.click(screen.getByRole('button', { name: 'Manzilni saqlash' }))
+
+    expect(await screen.findByText('Manzilni xaritada belgilang')).toBeInTheDocument()
+    expect(calls.some((call) => call.path === '/api/customer/addresses' && call.method === 'POST')).toBe(false)
+  })
+
+  it('a group without addresses also leads to the map and an own address', async () => {
+    const user = userEvent.setup()
+    const { api } = server([])
+    renderCustomer(api, { menuId: 5, groupRef })
+
+    await startOrder(user)
+
+    expect(await screen.findByLabelText('Nomi (masalan, Uy yoki Ish)', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Hozirgi joylashuvim' })).toBeInTheDocument()
   })
 
   it('does not ask for the phone again once verified, and skips write access when the bot may already write', async () => {

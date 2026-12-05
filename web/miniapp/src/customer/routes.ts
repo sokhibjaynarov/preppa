@@ -12,6 +12,8 @@ export type CustomerRoute =
   | { name: 'order'; id: number; notice?: 'placed' | 'credit_limit' }
   | { name: 'orders' }
   | { name: 'profile' }
+  /** A personal address: new, or `id` to edit. */
+  | { name: 'address-form'; id?: number }
 
 export type CustomerTab = 'menu' | 'orders' | 'profile'
 
@@ -23,6 +25,7 @@ export function customerTabOf(route: CustomerRoute): CustomerTab {
     case 'order':
       return 'orders'
     case 'profile':
+    case 'address-form':
       return 'profile'
     default:
       return 'menu'

@@ -13,8 +13,9 @@ export type MapMarker = { id: number | string; lat: number; lng: number; label: 
  * list). Without WebGL or a style the map is simply left out: the list beside it says everything.
  */
 export function MapView({ api, markers }: { api: ApiClient; markers: MapMarker[] }) {
-  const [failed, setFailed] = useState(() => !hasWebGL())
-  const config = useMapsConfig(api, !failed && markers.length > 0)
+  const [broken, setFailed] = useState(() => !hasWebGL())
+  const config = useMapsConfig(api, !broken && markers.length > 0)
+  const failed = broken || config.isError
   const styleUrl = config.data?.styleUrl ?? null
   const container = useRef<HTMLDivElement>(null)
   const key = markers.map((marker) => `${marker.id}:${marker.lat}:${marker.lng}:${marker.label}`).join('|')
@@ -22,10 +23,6 @@ export function MapView({ api, markers }: { api: ApiClient; markers: MapMarker[]
   useEffect(() => {
     markersRef.current = markers
   })
-
-  useEffect(() => {
-    if (config.error) setFailed(true)
-  }, [config.error])
 
   useEffect(() => {
     if (failed || styleUrl === null || !container.current || key === '') return

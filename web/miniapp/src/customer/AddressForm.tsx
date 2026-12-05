@@ -1,0 +1,129 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import type { CustomerAddress, CustomerAddressInput } from '../api/customerTypes.ts'
+import { useSave } from '../api/useSave.ts'
+import { t } from '../i18n/index.ts'
+import { LocationFallback } from '../map/LocationFallback.tsx'
+import { MapPicker } from '../map/MapPicker.tsx'
+import type { MapPoint } from '../map/MapPicker.tsx'
+import { useMainButton } from '../telegram/sdk.ts'
+import { Alert, Button, Field, Section } from '../ui/ui.tsx'
+import { customerKeys, useMe } from './queries.ts'
+import { useCustomerSession } from './routes.ts'
+import { CustomerError } from './ui.tsx'
+
+const text = (value: string) => value.trim() || null
+
+type Props = {
+  /** The personal address to edit; none for a new one. */
+  address?: CustomerAddress
+  onSaved: (address: CustomerAddress) => void
+}
+
+/**
+ * A personal address (SPEC "Manzillar va xarita"): the point is required (map, "Hozirgi joylashuvim" or the bot
+ * fallback); name, text, entrance, floor, apartment, landmark and note are the customer's own words (no geocoder).
+ */
+export function AddressForm({ address, onSaved }: Props) {
+  const { api } = useCustomerSession()
+  const client = useQueryClient()
+  const me = useMe()
+  // Made once per form: a second "Saqlash" (slow network) gets the same address back, not a second one.
+  const [requestId] = useState(() => globalThis.crypto.randomUUID())
+  const [point, setPoint] = useState<MapPoint | null>(address?.lat != null && address.lng != null ? { lat: address.lat, lng: address.lng } : null)
+  const [missingPoint, setMissingPoint] = useState(false)
+  const [values, setValues] = useState({
+    name: address?.name ?? '',
+    addressText: address?.addressText ?? '',
+    entrance: address?.entrance ?? '',
+    floor: address?.floor ?? '',
+    apartment: address?.apartment ?? '',
+    landmark: address?.landmark ?? '',
+    note: address?.note ?? '',
+  })
+  const set = (field: keyof typeof values) => (event: { target: { value: string } }) => setValues({ ...values, [field]: event.target.value })
+
+  const save = useSave(
+    (input: CustomerAddressInput) =>
+      address
+        ? api.put<CustomerAddress>(`/api/customer/addresses/${address.id}`, input)
+        : api.post<CustomerAddress>('/api/customer/addresses', { clientRequestId: requestId, ...input }),
+    [customerKeys.me, customerKeys.menus, ['customer', 'addresses']],
+    (saved) => {
+      void client.invalidateQueries({ queryKey: customerKeys.me })
+      onSaved(saved)
+    },
+  )
+
+  const submit = () => {
+    if (!point) {
+      setMissingPoint(true)
+      return
+    }
+    setMissingPoint(false)
+    save.mutate({
+      name: values.name.trim(),
+      lat: point.lat,
+      lng: point.lng,
+      addressText: text(values.addressText),
+      entrance: text(values.entrance),
+      floor: text(values.floor),
+      apartment: text(values.apartment),
+      landmark: text(values.landmark),
+      note: text(values.note),
+    })
+  }
+  const native = useMainButton({ text: t('custSaveAddress'), onClick: submit, loading: save.isPending })
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault()
+        submit()
+      }}
+    >
+      <Section>
+        <p className="mb-2 text-sm text-tg-hint">{t('custAddressHint')}</p>
+        <Field label={t('custAddressName')} value={values.name} onChange={set('name')} required maxLength={100} autoComplete="off" />
+        <MapPicker
+          api={api}
+          value={point}
+          onChange={(next) => {
+            setPoint(next)
+            setMissingPoint(false)
+          }}
+          fallback={
+            <LocationFallback
+              api={api}
+              path="/api/customer/location-request"
+              botUsername={me.data?.cook.botUsername ?? null}
+              canMessage={me.data?.profile?.canMessage ?? false}
+              onWriteAccess={() => api.post('/api/customer/write-access')}
+              onPoint={(next) => {
+                setPoint(next)
+                setMissingPoint(false)
+              }}
+            />
+          }
+        />
+        {missingPoint && <Alert text={t('code_address_point_required')} />}
+      </Section>
+      <Section>
+        <Field label={t('addressText')} value={values.addressText} onChange={set('addressText')} maxLength={300} />
+        <div className="grid grid-cols-3 gap-2">
+          <Field label={t('entrance')} value={values.entrance} onChange={set('entrance')} maxLength={100} />
+          <Field label={t('floor')} value={values.floor} onChange={set('floor')} maxLength={100} />
+          <Field label={t('apartment')} value={values.apartment} onChange={set('apartment')} maxLength={100} />
+        </div>
+        <Field label={t('landmark')} value={values.landmark} onChange={set('landmark')} maxLength={100} />
+        <Field label={t('addressNote')} value={values.note} onChange={set('note')} maxLength={300} />
+      </Section>
+      <CustomerError error={save.error} />
+      {!native && (
+        <Button variant="primary" type="submit" busy={save.isPending}>
+          {t('custSaveAddress')}
+        </Button>
+      )}
+    </form>
+  )
+}

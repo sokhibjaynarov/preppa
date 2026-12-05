@@ -14,7 +14,8 @@ export type CustomerAddressInput = AddressFields & { clientRequestId?: string }
 export type CustomerProfile = { id: number; address: CustomerAddress | null; canMessage: boolean; remindersEnabled: boolean }
 
 export type CustomerMe = {
-  cook: { name: string; photoUrl: string | null; creditAllowed: boolean }
+  /** `botUsername`: the cook's bot, whose chat the map fallback opens. */
+  cook: { name: string; photoUrl: string | null; creditAllowed: boolean; botUsername: string | null }
   user: { firstName: string; phone: string | null; language: Language }
   phoneVerified: boolean
   profile: CustomerProfile | null

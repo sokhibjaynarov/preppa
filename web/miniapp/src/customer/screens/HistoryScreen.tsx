@@ -76,7 +76,7 @@ function OrderRow({ order, onRepeat, repeating }: { order: CustomerOrder; onRepe
         <span className="min-w-0 flex-1 break-words">
           <b className="block">{date(order.menuDate)}</b>
           <span className="block text-[13px] leading-snug text-tg-hint">
-            {order.items.map((item) => `${item.name} × ${item.qty}`).join(', ')} · {t(`order_${order.status}`)}
+            {order.items.map((item) => `${item.name} × ${item.qty}`).join(', ')} · {order.address.name} · {t(`order_${order.status}`)}
           </span>
         </span>
         <span className="shrink-0 font-semibold">{t('sum', { sum: money(order.total) })}</span>

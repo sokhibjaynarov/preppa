@@ -109,6 +109,21 @@ public sealed class CustomerOnboardingTests(ApiPostgresFixture fixture)
     /// by phone stays theirs (not merged, not visible) until the person verifies there too.
     /// </summary>
     [Fact]
+    public async Task Me_NamesTheCooksBot_SoTheMapFallbackCanOpenItsChat()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        var session = await LoginAsync(world, ApiSeed.NextTelegramId());
+        using var client = fixture.CreateClient(session.Token);
+
+        var me = await CustomerApi.GetAsync<CustomerMeResponse>(Services, client, "/api/customer/me");
+
+        using var scope = Services.CreateScope();
+        var username = await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().CookBots.IgnoreQueryFilters()
+            .Where(bot => bot.CookId == world.Cook.CookId).Select(bot => bot.Username).SingleAsync(Ct);
+        Assert.Equal(username, me.Cook.BotUsername);
+    }
+
+    [Fact]
     public async Task PhoneVerifiedAtAnotherCook_MustBeVerifiedAgainHere()
     {
         var first = await CustomerApi.SeedWorldAsync(Services);

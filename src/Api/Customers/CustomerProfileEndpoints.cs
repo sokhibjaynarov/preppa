@@ -147,12 +147,15 @@ public static class CustomerProfileEndpoints
             .Select(row => new CustomerUserResponse(row.FirstName, row.Phone, row.Language))
             .SingleAsync(cancellationToken);
 
+        var botId = user.GetBotId();
+        var botUsername = await db.CookBots.AsNoTracking().Where(bot => bot.BotId == botId).Select(bot => bot.Username).FirstOrDefaultAsync(cancellationToken);
+
         var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
         var profileResponse = profile is null ? null : await ProfileResponseAsync(db, profile, cancellationToken);
         var phoneVerified = profile is not null || await PhoneVerifiedHereAsync(db, user, cancellationToken);
 
         return new CustomerMeResponse(
-            new CustomerCookHeader(cook.DisplayName, urls.For(cook.PhotoKey), cook.CreditAllowed),
+            new CustomerCookHeader(cook.DisplayName, urls.For(cook.PhotoKey), cook.CreditAllowed, botUsername),
             self with { Phone = phoneVerified ? self.Phone : null },
             phoneVerified,
             profileResponse,

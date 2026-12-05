@@ -17,9 +17,11 @@ export type Cart = {
   editingOrderId: number | null
   /** The edited order's own quantities: they are the customer's already, on top of what is left. */
   original: Record<string, number>
+  /** The address chosen for this order; null: the profile's default (or, when editing, the order's own). */
+  addressId: number | null
 }
 
-export const emptyCart: Cart = { lines: {}, comment: '', paymentMethod: 'cash', clientRequestId: null, editingOrderId: null, original: {} }
+export const emptyCart: Cart = { lines: {}, comment: '', paymentMethod: 'cash', clientRequestId: null, editingOrderId: null, original: {}, addressId: null }
 
 export type CartStore = {
   get: (menuId: number) => Cart
@@ -71,6 +73,7 @@ export function cartFromOrder(order: CustomerOrder): Cart {
     paymentMethod: order.paymentMethod,
     clientRequestId: null,
     editingOrderId: order.id,
+    addressId: null,
     original: { ...lines },
   }
 }

@@ -26,10 +26,11 @@ type Props = {
  * the map; the pin can be dragged. OSM attribution stays expanded. No geocoder: the text fields are the user's own.
  */
 export function MapPicker({ api, value, onChange, fallback }: Props) {
-  const [failed, setFailed] = useState(() => !hasWebGL())
+  const [broken, setFailed] = useState(() => !hasWebGL())
   const [locating, setLocating] = useState(false)
   const [locationRefused, setLocationRefused] = useState(false)
-  const config = useMapsConfig(api, !failed)
+  const config = useMapsConfig(api, !broken)
+  const failed = broken || config.isError
   const styleUrl = config.data?.styleUrl ?? null
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
@@ -40,10 +41,6 @@ export function MapPicker({ api, value, onChange, fallback }: Props) {
     valueRef.current = value
     onChangeRef.current = onChange
   })
-
-  useEffect(() => {
-    if (config.error) setFailed(true)
-  }, [config.error])
 
   useEffect(() => {
     if (failed || styleUrl === null || !container.current) return

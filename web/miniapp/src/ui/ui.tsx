@@ -48,11 +48,13 @@ type ButtonProps = {
   busy?: boolean
   /** Full width. */
   block?: boolean
+  /** The accessible name when the visible text alone is ambiguous ("Tahrirlash" in a list). */
+  label?: string
 }
 
-export function Button({ children, onClick, variant = 'secondary', type = 'button', disabled, busy, block }: ButtonProps) {
+export function Button({ children, onClick, variant = 'secondary', type = 'button', disabled, busy, block, label }: ButtonProps) {
   return (
-    <button type={type} className={buttonClass(variant, block)} onClick={onClick} disabled={disabled || busy} aria-busy={busy || undefined}>
+    <button type={type} className={buttonClass(variant, block)} onClick={onClick} disabled={disabled || busy} aria-busy={busy || undefined} aria-label={label}>
       {children}
     </button>
   )
