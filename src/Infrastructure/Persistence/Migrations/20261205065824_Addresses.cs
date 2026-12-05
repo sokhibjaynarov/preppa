@@ -54,6 +54,9 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
             ["cook.summary.apartment", "{value}-xonadon", "кв. {value}"],
             ["cook.summary.landmark", "mo'ljal: {value}", "ориентир: {value}"],
             ["cook.summary.customer", "Mijoz: {contact}", "Клиент: {contact}"],
+
+            // The owner's nightly report: personal addresses only counted.
+            ["owner.report.personal", "shaxsiy {count}", "личные {count}"],
         ];
 
         /// <inheritdoc />

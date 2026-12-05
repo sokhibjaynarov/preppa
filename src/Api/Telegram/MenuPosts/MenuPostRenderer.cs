@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Oshpazim.Domain;
 using Oshpazim.Domain.Bonuses;
+using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Orders;
 using Oshpazim.Domain.Users;
 using Oshpazim.Infrastructure.Persistence;
@@ -137,14 +138,14 @@ public sealed class MenuPostRenderer(OshpazimDbContext db, GroupRefs groupRefs, 
     }
 
     /// <summary>
-    /// One line per active bonus rule of each address linked to the group (address rules and all-address rules), with
+    /// One line per active bonus rule of each shared address linked to the group (never a personal one) (address rules and all-address rules), with
     /// that address's live orders on this menu. No linked address: no lines at all, so no company sees another's.
     /// </summary>
     private async Task<List<string>> BonusLinesAsync(
         long cookId, long menuId, long groupId, Dictionary<string, string> texts, CancellationToken cancellationToken)
     {
         var addresses = await Rows(db.GroupAddresses).Where(link => link.GroupId == groupId)
-            .Join(Rows(db.Addresses).Where(address => address.Active), link => link.AddressId, address => address.Id, (_, address) => new { address.Id, address.Name })
+            .Join(Rows(db.Addresses).Where(address => address.Active && address.Kind == AddressKind.Shared), link => link.AddressId, address => address.Id, (_, address) => new { address.Id, address.Name })
             .OrderBy(address => address.Name)
             .ToListAsync(cancellationToken);
         if (addresses.Count == 0)

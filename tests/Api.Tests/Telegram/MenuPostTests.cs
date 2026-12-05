@@ -208,6 +208,37 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
         Assert.DoesNotContain("Bank", plainPost);
     }
 
+    /// <summary>Q6: a personal address is never in the post's bonus progress, even if it ended up linked to the group.</summary>
+    [Fact]
+    public async Task BonusProgress_NeverShowsAPersonalAddress()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        await api.PostAsync<BonusRuleResponse>("/api/cook/bonus-rules", new { type = "free_delivery", threshold = 3 });
+        var group = await GroupAsync(api);
+        var customer = await api.PostAsync<CookCustomerResponse>("/api/cook/customers", new { name = "Mijoz", phone = "90 400 00 09" });
+        var home = await api.PostAsync<Oshpazim.Api.Addresses.PersonalAddressResponse>(
+            $"/api/cook/customers/{customer.Id}/addresses", new { name = "sentinel-uy", addressText = "Chilonzor" });
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+            db.GroupAddresses.Add(new GroupAddress { CookId = api.Cook.CookId, GroupId = group.Id, AddressId = home.Id });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
+        var menu = await PublishAsync(api, [], (plov.Id, 30_000, null));
+        await api.PostAsync<PlacedOrderResponse>($"/api/cook/menus/{menu.Id}/orders", new
+        {
+            clientRequestId = Guid.NewGuid(), cookCustomerId = customer.Id, addressId = home.Id,
+            items = new[] { new { menuItemId = menu.Items[0].Id, qty = 1 } }, paymentMethod = "cash",
+        });
+        await RetargetAsync(menu.Id, group.Id);
+
+        var post = (await PostCallAsync(api, group, "sendMessage")).Field("text")!;
+
+        Assert.DoesNotContain("sentinel-uy", post);
+    }
+
     [Fact]
     public async Task TransientError_StaysPendingWithGrowingDelay()
     {
