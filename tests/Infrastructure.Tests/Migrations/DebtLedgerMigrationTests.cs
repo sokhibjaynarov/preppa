@@ -12,7 +12,7 @@ namespace Oshpazim.Infrastructure.Tests.Migrations;
 /// Step 10 (<c>DebtLedger</c>): the step 7 "one payment entry per order" index becomes one per (payment, order), so a
 /// partial payment can put a second entry on an order; existing entries survive; payments get a client_request_id;
 /// cooks get <c>debt_reminders_enabled</c> (off); the new bot texts are seeded in uz and ru. Own database, migrated to
-/// the step 9 schema first.
+/// the step 9 schema first. The later <c>Refunds</c> migration (no customer credit) adds the <c>refund</c> ledger type.
 /// </summary>
 public sealed class DebtLedgerMigrationTests(PostgresFixture fixture)
 {
@@ -90,6 +90,19 @@ public sealed class DebtLedgerMigrationTests(PostgresFixture fixture)
 
         Assert.Equal("6", await ScalarAsync(connectionString,
             "SELECT count(*) FROM message_templates WHERE cook_id IS NULL AND lang IN ('uz', 'ru') AND key IN ('bot.debt_reminder', 'bot.debt_statement', 'bot.order_edited_after_close')"));
+
+        // Refunds (migration Refunds, no customer credit): negative and on an order, or refused.
+        await ExecuteAsync(connectionString,
+            "INSERT INTO ledger_entries (cook_id, cook_customer_id, type, amount, order_id) VALUES (920001, 920001, 'refund', -1000, 920001)");
+        foreach (var bad in new[] { "1000, 920001", "-1000, NULL" })
+        {
+            var refused = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(connectionString,
+                $"INSERT INTO ledger_entries (cook_id, cook_customer_id, type, amount, order_id) VALUES (920001, 920001, 'refund', {bad})"));
+            Assert.Equal(PostgresErrorCodes.CheckViolation, refused.SqlState);
+        }
+
+        Assert.Equal("2", await ScalarAsync(connectionString,
+            "SELECT count(*) FROM message_templates WHERE cook_id IS NULL AND lang IN ('uz', 'ru') AND key = 'bot.order_refunded'"));
     }
 
     private static async Task ExecuteAsync(string connectionString, string sql)
