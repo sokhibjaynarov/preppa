@@ -5,6 +5,7 @@ import { useIsOwner } from '../../auth/adminSessionContext.ts'
 import { Page } from '../../components/Page.tsx'
 import { t } from '../../i18n/index.ts'
 import { AdminUsersCard } from './AdminUsersCard.tsx'
+import { InvitesCard } from './InvitesCard.tsx'
 import { PlatformSettingsForm } from './PlatformSettingsForm.tsx'
 import { TemplatesCard } from './TemplatesCard.tsx'
 
@@ -30,6 +31,7 @@ export function SettingsPage() {
       <Heading level={1}>{t('settingsPage.title')}</Heading>
       <PlatformSettingsForm />
       <AdminUsersCard />
+      <InvitesCard />
       <TemplatesCard />
     </Page>
   )

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi } from './apiContext.ts'
 import { queryKeys } from './queryKeys.ts'
-import type { AdminUser, InviteResponse, MessageTemplate, PlatformSettings, TemplateLang } from './types.ts'
+import type { ActiveInvite, AdminUser, InviteResponse, MessageTemplate, PlatformSettings, TemplateLang } from './types.ts'
 
 export function usePlatformSettings() {
   const api = useApi()
@@ -50,8 +50,28 @@ export function useRemoveAdmin() {
 /** A one-time link that makes whoever opens it a support admin. */
 export function useCreateAdminInvite() {
   const api = useApi()
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => api.request<InviteResponse>('/api/admin/invites', { method: 'POST', body: { type: 'admin' } }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.invites }),
+  })
+}
+
+/** Unused, unexpired invites of both types, newest first. */
+export function useActiveInvites() {
+  const api = useApi()
+  return useQuery({
+    queryKey: queryKeys.invites,
+    queryFn: ({ signal }) => api.request<{ items: ActiveInvite[] }>('/api/admin/invites', { signal }).then((list) => list.items),
+  })
+}
+
+export function useRevokeInvite() {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => api.request<void>(`/api/admin/invites/${id}`, { method: 'DELETE' }),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: queryKeys.invites }),
   })
 }
 

@@ -148,9 +148,11 @@ export function useUnblockCook(id: number) {
 
 export function useCreateCookInvite() {
   const api = useApi()
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () =>
       api.request<InviteResponse>('/api/admin/invites', { method: 'POST', body: { type: 'cook' } }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.invites }),
   })
 }
 
