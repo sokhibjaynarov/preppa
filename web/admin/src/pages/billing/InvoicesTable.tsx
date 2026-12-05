@@ -65,7 +65,7 @@ export function InvoicesTable({ items, hasCookColumn = true }: Props) {
             {
               key: 'cookName',
               header: t('invoices.col.cook'),
-              width: proportional(2, { minWidth: 150 }),
+              width: proportional(2, { minWidth: 140 }),
               renderCell: (invoice: Row) => <Link href={`/cooks/${invoice.cookId}?tab=billing`}>{invoice.cookName}</Link>,
             },
           ]
@@ -73,13 +73,13 @@ export function InvoicesTable({ items, hasCookColumn = true }: Props) {
       {
         key: 'periodStart',
         header: t('invoices.col.period'),
-        width: pixel(140),
+        width: pixel(110),
         renderCell: (invoice) => formatMonth(invoice.periodStart),
       },
       {
         key: 'amount',
         header: t('invoices.col.amount'),
-        width: pixel(200),
+        width: pixel(150),
         align: 'end',
         renderCell: (invoice) => (
           <VStack gap={0} hAlign="end">
@@ -99,19 +99,19 @@ export function InvoicesTable({ items, hasCookColumn = true }: Props) {
       {
         key: 'status',
         header: t('invoices.col.status'),
-        width: pixel(150),
+        width: pixel(130),
         renderCell: (invoice) => <Badge variant={invoiceStatusVariant(invoice)} label={invoiceStatusLabel(invoice)} />,
       },
       {
         key: 'dueAt',
         header: t('invoices.col.due'),
-        width: pixel(150),
+        width: pixel(130),
         renderCell: (invoice) => formatInstantDate(invoice.dueAt),
       },
       {
         key: 'paidAt',
         header: t('invoices.col.paid'),
-        width: pixel(170),
+        width: pixel(140),
         renderCell: (invoice) =>
           invoice.paidAt === null
             ? '—'
@@ -120,7 +120,7 @@ export function InvoicesTable({ items, hasCookColumn = true }: Props) {
       {
         key: 'actions',
         header: t('invoices.col.actions'),
-        width: proportional(2, { minWidth: 280 }),
+        width: proportional(2, { minWidth: 160 }),
         renderCell: (invoice) => <Actions invoice={invoice} onOpen={setDialog} />,
       },
     ],
