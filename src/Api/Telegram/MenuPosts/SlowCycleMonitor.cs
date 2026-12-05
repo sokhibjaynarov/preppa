@@ -52,6 +52,38 @@ public interface ISlowCycleAlert
 }
 
 /// <summary>
+/// Reports one finished UpdateMenuPosts cycle, with no database: a slow cycle is a Warning, a cycle with posts
+/// Information, an empty or failed one Debug (an empty cycle every 30 s would be about 2880 lines a day), and every
+/// cycle feeds the <see cref="SlowCycleMonitor"/>, whose alert goes to <see cref="ISlowCycleAlert"/>. A failed cycle
+/// is logged as an error by the caller.
+/// </summary>
+public sealed class SlowCycleReporter(ILogger logger, SlowCycleMonitor monitor, ISlowCycleAlert alert)
+{
+    public void Report(int posts, TimeSpan elapsed, bool failed)
+    {
+        var elapsedMs = (long)elapsed.TotalMilliseconds;
+        if (monitor.IsSlow(elapsed))
+        {
+            logger.LogWarning("Menu post update cycle was slow: {Posts} posts, {ElapsedMs} ms (limit {ThresholdMs} ms).",
+                posts, elapsedMs, (long)monitor.Threshold.TotalMilliseconds);
+        }
+        else if (posts > 0 && !failed)
+        {
+            logger.LogInformation("Menu post update cycle: {Posts} posts, {ElapsedMs} ms.", posts, elapsedMs);
+        }
+        else
+        {
+            logger.LogDebug("Menu post update cycle: {Posts} posts, {ElapsedMs} ms, failed {Failed}.", posts, elapsedMs, failed);
+        }
+
+        if (monitor.Record(elapsed))
+        {
+            alert.Raise(posts, elapsed, monitor.Threshold, monitor.ConsecutiveLimit);
+        }
+    }
+}
+
+/// <summary>
 /// Sentry's logging integration turns a Warning into a breadcrumb only, so the event is captured explicitly. The
 /// message is constant (Sentry groups it); without a DSN the hub is disabled and the call does nothing.
 /// </summary>
@@ -59,22 +91,24 @@ public sealed class SentrySlowCycleAlert(IHub hub) : ISlowCycleAlert
 {
     public const string Message = "UpdateMenuPosts cycles are slow";
 
+    public static SentryEvent BuildEvent(int posts, long elapsedMs, long thresholdMs, int consecutiveCycles)
+    {
+        var evt = new SentryEvent { Message = new SentryMessage { Message = Message }, Level = SentryLevel.Warning };
+        evt.SetExtra("posts", posts);
+        evt.SetExtra("elapsed_ms", elapsedMs);
+        evt.SetExtra("threshold_ms", thresholdMs);
+        evt.SetExtra("consecutive_cycles", consecutiveCycles);
+        return evt;
+    }
+
     public void Raise(int posts, TimeSpan elapsed, TimeSpan threshold, int consecutiveCycles)
     {
         try
         {
-            if (!hub.IsEnabled)
+            if (hub.IsEnabled)
             {
-                return;
+                hub.CaptureEvent(BuildEvent(posts, (long)elapsed.TotalMilliseconds, (long)threshold.TotalMilliseconds, consecutiveCycles));
             }
-
-            hub.CaptureMessage(Message, scope =>
-            {
-                scope.SetExtra("posts", posts);
-                scope.SetExtra("elapsed_ms", (long)elapsed.TotalMilliseconds);
-                scope.SetExtra("threshold_ms", (long)threshold.TotalMilliseconds);
-                scope.SetExtra("consecutive_cycles", consecutiveCycles);
-            }, SentryLevel.Warning);
         }
         catch (Exception)
         {

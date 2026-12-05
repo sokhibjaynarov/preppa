@@ -126,7 +126,7 @@ public sealed class MenuPostUpdater(
     ISlowCycleAlert slowAlert,
     ILogger<MenuPostUpdater> logger) : BackgroundService
 {
-    private readonly SlowCycleMonitor slowCycles = new(options.Value.SlowCycleWarning);
+    private readonly SlowCycleReporter cycles = new(logger, new SlowCycleMonitor(options.Value.SlowCycleWarning), slowAlert);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -136,7 +136,7 @@ public sealed class MenuPostUpdater(
             {
                 await signal.WaitAsync(options.Value.UpdateInterval, time, stoppingToken);
                 var started = time.GetTimestamp();
-                var posts = 0;
+                int posts;
                 try
                 {
                     posts = await RunOnceAsync(stoppingToken);
@@ -144,11 +144,11 @@ public sealed class MenuPostUpdater(
                 catch (Exception) when (!stoppingToken.IsCancellationRequested)
                 {
                     // A failed cycle still took this long: it counts towards "slow" (the caller logs the error).
-                    ReportCycle(posts, time.GetElapsedTime(started));
+                    cycles.Report(0, time.GetElapsedTime(started), failed: true);
                     throw;
                 }
 
-                ReportCycle(posts, time.GetElapsedTime(started));
+                cycles.Report(posts, time.GetElapsedTime(started), failed: false);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -158,30 +158,6 @@ public sealed class MenuPostUpdater(
             {
                 logger.LogError("Menu post update round failed: {ExceptionType}.", exception.GetType().Name);
             }
-        }
-    }
-
-    /// <summary>Numbers only: a cycle with posts is Information, an empty one Debug (about 2880 a day), a slow one Warning.</summary>
-    private void ReportCycle(int posts, TimeSpan elapsed)
-    {
-        var elapsedMs = (long)elapsed.TotalMilliseconds;
-        if (slowCycles.IsSlow(elapsed))
-        {
-            logger.LogWarning("Menu post update cycle was slow: {Posts} posts, {ElapsedMs} ms (limit {ThresholdMs} ms).",
-                posts, elapsedMs, (long)slowCycles.Threshold.TotalMilliseconds);
-        }
-        else if (posts > 0)
-        {
-            logger.LogInformation("Menu post update cycle: {Posts} posts, {ElapsedMs} ms.", posts, elapsedMs);
-        }
-        else
-        {
-            logger.LogDebug("Menu post update cycle: {Posts} posts, {ElapsedMs} ms.", posts, elapsedMs);
-        }
-
-        if (slowCycles.Record(elapsed))
-        {
-            slowAlert.Raise(posts, elapsed, slowCycles.Threshold, slowCycles.ConsecutiveLimit);
         }
     }
 
