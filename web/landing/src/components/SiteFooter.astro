@@ -1,18 +1,26 @@
 ---
 import { config } from '../config'
+import { t } from '../i18n'
+import type { Lang } from '../i18n'
+
+interface Props {
+  lang: Lang
+}
+
+const { lang } = Astro.props
 
 const contacts = [
-  config.phone && { ...config.phone, kind: 'Telefon' },
-  config.telegram && { ...config.telegram, kind: 'Telegram' },
+  config.phone && { ...config.phone, kind: t(lang, 'contactPhone') },
+  config.telegram && { ...config.telegram, kind: t(lang, 'contactTelegram') },
 ].filter((contact) => contact !== null)
 ---
 
 <footer class="footer">
   <div class="container footer__inner">
-    <p>© 2026 Oshpazim · Toshkent</p>
+    <p>{t(lang, 'footerCopyright')}</p>
     {
       contacts.length > 0 && (
-        <ul class="contacts" aria-label="Aloqa">
+        <ul class="contacts" aria-label={t(lang, 'footerContacts')}>
           {contacts.map((contact) => (
             <li>
               <a href={contact.href}>

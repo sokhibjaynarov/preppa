@@ -10,21 +10,20 @@ import Faq from '../components/Faq.astro'
 import FinalCta from '../components/FinalCta.astro'
 import SiteFooter from '../components/SiteFooter.astro'
 
-const title = 'Oshpazim: buyurtmalar Telegram’da oʻzi yigʻiladi'
-const description =
-  'Uy oshpazlari va kichik oshxonalar uchun: menyuni Telegram guruhga chiqaring, xodimlar bir bosishda buyurtma beradi, roʻyxatlar va qarz daftari oʻzi yuritiladi. Sinov davri bepul.'
+// Uzbek page. The Russian one (ru/index.astro) has the same sections in the same order.
+const lang = 'uz'
 ---
 
-<BaseLayout title={title} description={description}>
-  <SiteHeader />
+<BaseLayout lang={lang}>
+  <SiteHeader lang={lang} />
   <main id="asosiy">
-    <Hero />
-    <BeforeAfter />
-    <HowItWorks />
-    <Features />
-    <MoneyBanner />
-    <Faq />
-    <FinalCta />
+    <Hero lang={lang} />
+    <BeforeAfter lang={lang} />
+    <HowItWorks lang={lang} />
+    <Features lang={lang} />
+    <MoneyBanner lang={lang} />
+    <Faq lang={lang} />
+    <FinalCta lang={lang} />
   </main>
-  <SiteFooter />
+  <SiteFooter lang={lang} />
 </BaseLayout>

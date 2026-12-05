@@ -1,31 +1,27 @@
 ---
-const before = [
-  '“2 ta osh, Dilshodga lagʻmon” xabarlarini qoʻlda sanaysiz',
-  'Kim toʻlagani, kim qarzligi daftarda',
-  'Nechta porsiya kerakligi oxirgi daqiqada maʼlum boʻladi',
-  'Kuryer uchun roʻyxatni qaytadan yozasiz',
-]
+import { t } from '../i18n'
+import type { Lang } from '../i18n'
 
-const after = [
-  'Buyurtmalar oʻzi sanaladi: taom boʻyicha ham, manzil boʻyicha ham',
-  'Har bir mijozning qarzi va toʻlovi avtomatik yuritiladi',
-  'Qabul yopilganda aniq son qoʻlingizda',
-  'Yetkazish roʻyxati manzil va qavat boʻyicha tayyor',
-]
+interface Props {
+  lang: Lang
+}
+
+const { lang } = Astro.props
+
+const before = [t(lang, 'before1'), t(lang, 'before2'), t(lang, 'before3'), t(lang, 'before4')]
+const after = [t(lang, 'after1'), t(lang, 'after2'), t(lang, 'after3'), t(lang, 'after4')]
 ---
 
 <section class="section section--tinted" aria-labelledby="before-after-title">
   <div class="container">
-    <h2 class="section-title" id="before-after-title">
-      Xabarlarni sanash va daftardagi qarzlar endi sizning ishingiz emas
-    </h2>
+    <h2 class="section-title" id="before-after-title">{t(lang, 'beforeAfterTitle')}</h2>
     <div class="cards">
       <div class="card">
-        <h3 class="card__title card__title--before">Hozir</h3>
+        <h3 class="card__title card__title--before">{t(lang, 'beforeTitle')}</h3>
         <ul>{before.map((item) => <li>{item}</li>)}</ul>
       </div>
       <div class="card card--after">
-        <h3 class="card__title card__title--after">Oshpazim bilan</h3>
+        <h3 class="card__title card__title--after">{t(lang, 'afterTitle')}</h3>
         <ul>{after.map((item) => <li>{item}</li>)}</ul>
       </div>
     </div>

@@ -1,5 +1,8 @@
 // Pure helpers for the build-time configuration. No import.meta here, so
 // `node --test` can import this file directly (tests/unit/config.test.ts).
+// One config for both pages (/ and /ru/): price, bot username and contacts.
+import { t } from '../i18n/index.ts'
+import type { Lang } from '../i18n/index.ts'
 
 export type Env = Readonly<Record<string, string | boolean | undefined>>
 
@@ -38,10 +41,12 @@ export function ctaUrlFor(botUsername: string): string {
   return `https://t.me/${botUsername}?start=src_landing`
 }
 
-/** FAQ "Narxi qancha?" answer: without a price there is no price sentence at all. */
-export function priceAnswer(priceMonthly: string | null): string {
-  const trial = 'Sinov davri bepul.'
-  return priceMonthly ? `${trial} Keyin oyiga ${priceMonthly} soʻm.` : trial
+/**
+ * FAQ "Narxi qancha?" answer in the page language: without a price there is no price sentence at all.
+ * Both pages pass the same `priceMonthly` (one config), only the words differ.
+ */
+export function priceAnswer(priceMonthly: string | null, lang: Lang): string {
+  return priceMonthly ? t(lang, 'faqPriceMonthly', { price: priceMonthly }) : t(lang, 'faqPriceFree')
 }
 
 export function parseLandingConfig(env: Env): LandingConfig {

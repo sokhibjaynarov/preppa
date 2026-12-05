@@ -31,13 +31,19 @@ describe('FAQ price answer', () => {
   it('has no price sentence when PUBLIC_PRICE_MONTHLY is empty', () => {
     const config = parseLandingConfig({ ...base, PUBLIC_PRICE_MONTHLY: '' })
     assert.equal(config.priceMonthly, null)
-    assert.equal(priceAnswer(config.priceMonthly), 'Sinov davri bepul.')
-    assert.equal(priceAnswer(parseLandingConfig(base).priceMonthly), 'Sinov davri bepul.')
+    assert.equal(priceAnswer(config.priceMonthly, 'uz'), 'Sinov davri bepul.')
+    assert.equal(priceAnswer(parseLandingConfig(base).priceMonthly, 'uz'), 'Sinov davri bepul.')
+    assert.equal(priceAnswer(config.priceMonthly, 'ru'), 'Пробный период бесплатный.')
   })
 
   it('adds the monthly price when set', () => {
     const config = parseLandingConfig({ ...base, PUBLIC_PRICE_MONTHLY: ' 99 000 ' })
-    assert.equal(priceAnswer(config.priceMonthly), 'Sinov davri bepul. Keyin oyiga 99 000 soʻm.')
+    assert.equal(priceAnswer(config.priceMonthly, 'uz'), 'Sinov davri bepul. Keyin oyiga 99 000 soʻm.')
+  })
+
+  it('gives both pages the same price from the one config', () => {
+    const config = parseLandingConfig({ ...base, PUBLIC_PRICE_MONTHLY: '99 000' })
+    assert.equal(priceAnswer(config.priceMonthly, 'ru'), 'Пробный период бесплатный. Затем 99 000 сум в месяц.')
   })
 })
 
