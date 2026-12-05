@@ -17,7 +17,7 @@ public static class SchemaExpectations
         "message_templates", "bot_errors", "telegram_updates", "outbox_messages", "events", "audit_log",
         "dishes", "daily_menus", "daily_menu_items", "menu_posts", "orders", "order_items",
         "bonus_rules", "bonus_applications", "payments", "ledger_entries", "invoices", "courier_links",
-        "alert_throttles", "location_requests", "debt_notices",
+        "alert_throttles", "location_requests", "debt_notices", "impersonation_sessions", "webhook_checks",
     ];
 
     /// <summary>Money in whole so'm: every one of these is bigint.</summary>
@@ -73,6 +73,9 @@ public static class SchemaExpectations
         // Step 11: plan names are unique ignoring case.
         new("plans", "lower(name)", null, false),
         new("courier_links", "token", null, false),
+
+        // Step 14: an impersonation code is exchanged once; its hash is unique.
+        new("impersonation_sessions", "code_hash", null, false),
 
         // Step 7: a second close or a double "To'landi" cannot charge, pay or apply a bonus twice.
         new("ledger_entries", "order_id", "type = 'order_charge'::text", false),

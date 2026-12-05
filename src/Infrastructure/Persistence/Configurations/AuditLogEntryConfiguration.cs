@@ -34,6 +34,7 @@ internal sealed class AuditLogEntryConfiguration : IEntityTypeConfiguration<Audi
         builder.HasOne<CourierLink>().WithMany()
             .HasForeignKey(entry => new { entry.CourierLinkId, entry.CookId })
             .HasPrincipalKey(link => new { link.Id, link.CookId });
+        builder.HasIndex(entry => entry.CreatedAt);
         builder.Property(entry => entry.Before).HasColumnType("jsonb");
         builder.Property(entry => entry.After).HasColumnType("jsonb");
     }
