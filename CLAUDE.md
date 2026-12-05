@@ -33,7 +33,7 @@ Toolchain: .NET SDK 10.0.401+ (`global.json`), Node 24 LTS (`.nvmrc`), Docker De
 - A `deploy/.env` created from an older `deploy/.env.example` must get the new keys. Required (compose refuses to start the api without them, `:?` checks): `JWT_SIGNING_KEY`, `TELEGRAM_TOKEN_ENCRYPTION_KEY`, `TELEGRAM_PLATFORM_BOT_TOKEN`. Optional (default empty): `OWNER_TELEGRAM_ID`, `TELEGRAM_WEBHOOK_BASE_URL`, `MINIAPP_URL`, `ADMIN_URL` (owner-bot `/cook` links)
 - New secret key (`JWT_SIGNING_KEY`, `TELEGRAM_TOKEN_ENCRYPTION_KEY`; production never reuses the dev values): `openssl rand -base64 32`
 - Background jobs: Hangfire runs inside the API (`Jobs:Enabled`, `Jobs:RunServer`, both true by default; tables in the `hangfire` schema, created on start). Recurring: `close-deadlines`, `deadline-reminders` and `nightly-owner-report` (sends once `settings.nightly_report_time`, default 21:00 Tashkent, has come) every minute; `refresh-stats-view` and `webhook-health-check` every 5 minutes; `cleanup-expired-links` 23:00 UTC (04:00 Tashkent). Dashboard: `/api/admin/hangfire`, owner only (the admin panel's "Hangfire" item first calls `POST /api/admin/hangfire-session` for its cookie)
-- Mini App: `npm --prefix web/miniapp run dev | build | test | lint`. `build` fails when all JS in `dist/assets` is over 250 KB gzip (`scripts/bundle-size.mjs`)
+- Mini App: `npm --prefix web/miniapp run dev | build | test | lint`. `build` fails when all JS in `dist/assets` is over 250 KB gzip (`scripts/bundle-size.mjs`). It sums every JS file, lazy chunks included: before MapLibre lands (step 9) it must change to SPEC "Manzillar va xarita" (main bundle without the map chunk ≤ 250 KB, map chunk ≤ 300 KB, fail if MapLibre reaches the entry chunk)
 - Admin: `npm --prefix web/admin run dev | build | test | lint`. Dev proxies `/api` to http://localhost:8080. Sign-in needs `VITE_PLATFORM_BOT_USERNAME` (platform bot username without `@`, in `web/admin/.env.local`). Pages: dashboard, cooks list, cook card ("Umumiy", "Faollik"); react-router, TanStack Query, Recharts (lazy chunk)
 - Admin Astryx CLI: `cd web/admin && npx astryx <cmd>` (component docs: `npx astryx component <Name>`)
 - Landing: `npm --prefix web/landing run dev | build | test` (test: `node --test` units, then Playwright on `astro preview`; first time `npx --prefix web/landing playwright install chromium`). Build and test need `PUBLIC_PLATFORM_BOT_USERNAME` (the build fails without it); optional `PUBLIC_PRICE_MONTHLY`, `PUBLIC_CONTACT_PHONE`, `PUBLIC_CONTACT_TELEGRAM`, `PUBLIC_CF_ANALYTICS_TOKEN`, `PUBLIC_SITE_URL` (see `web/landing/.env.example`). OG image: `npm --prefix web/landing run og`
@@ -124,3 +124,12 @@ Toolchain: .NET SDK 10.0.401+ (`global.json`), Node 24 LTS (`.nvmrc`), Docker De
 - Before planning a step, put every SPEC requirement and "Qabul mezonlari" item that belongs to the step into the plan as a checklist. Read every SPEC section the step touches, not only "Telegram bot"-style headline sections (e.g. "Oshpaz paneli" also describes registration). Every item moved to a later step is listed in the plan with its target step and written into SPEC too (the criterion or requirement gets a "(N-qadam)" mark).
 - For every acceptance criterion a step touches, write a test. Report the command you ran and its output.
 - Ask before running destructive database commands or touching secrets in `.env`.
+- Ongoing context (decisions, open questions, next steps, open PRs) lives in `docs/HANDOFF.md`. Read it at the start of a session and keep it current.
+
+# Git and PR flow
+
+- The repo is the private GitHub repo `sokhibjaynarov/oshpazim` (remote `origin`, default branch `master`). Never commit or push to `master` directly.
+- Each step: a `step-N-<name>` branch off `master`, pushed, a PR to `master`. Watch `gh pr checks <n>` and report the result.
+- Merge only when the user says so ("merge qil"), after green CI (including the compose smoke test) and the user's own manual Telegram/iPhone test. Merge with a merge commit (`gh pr merge <n> --merge`), not squash or rebase.
+- Before the first push of new history, scan it for secrets (bot tokens, R2 keys, `deploy/.env`).
+- Dependabot (NuGet and npm; Astryx ignored) reads `.github/dependabot.yml` from `master`. Its PRs are merged only on the user's decision.
