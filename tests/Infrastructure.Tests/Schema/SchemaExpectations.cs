@@ -28,7 +28,7 @@ public static class SchemaExpectations
         "dishes.price", "daily_menu_items.price",
         "orders.subtotal", "orders.delivery_fee", "orders.discount", "orders.total",
         "order_items.unit_price", "order_items.line_total",
-        "bonus_applications.amount", "ledger_entries.amount", "payments.amount", "invoices.amount",
+        "bonus_applications.amount", "ledger_entries.amount", "payments.amount", "invoices.amount", "invoices.monthly_price", "invoices.per_order_price",
         "v_cook_daily_stats.gmv",
     ];
 
@@ -69,6 +69,9 @@ public static class SchemaExpectations
         new("orders", "menu_id, cook_customer_id", "status <> 'cancelled'::text", false),
         new("daily_menus", "cook_id, date", "status <> 'cancelled'::text", false),
         new("invoices", "cook_id, period_start", null, false),
+
+        // Step 11: plan names are unique ignoring case.
+        new("plans", "lower(name)", null, false),
         new("courier_links", "token", null, false),
 
         // Step 7: a second close or a double "To'landi" cannot charge, pay or apply a bonus twice.
@@ -121,5 +124,8 @@ public static class SchemaExpectations
 
         // Outbox sender: what is still to be sent, by due time.
         new("outbox_messages", "next_attempt_at", "sent_at IS NULL AND failed_at IS NULL"),
+
+        // Step 11: overdue invoices (dashboard, TrialAndDueChecks), by due time.
+        new("invoices", "due_at", "status = 'pending'::text"),
     ];
 }
