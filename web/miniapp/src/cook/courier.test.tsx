@@ -6,6 +6,7 @@ import type { MenuSummary } from '../api/types.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCook } from '../test/renderCook.tsx'
 import type { CookCourierLink, CookCourierLinks } from './courierTypes.ts'
+import type { Impersonation } from './impersonation.ts'
 
 const opened = vi.hoisted(() => ({ links: [] as string[], shared: [] as string[] }))
 vi.mock('../telegram/sdk.ts', async (original) => ({
@@ -22,6 +23,9 @@ vi.mock('../telegram/sdk.ts', async (original) => ({
 
 const url = 'https://app.oshpazim.uz/c/AbCdEfGhIjKlMnOpQrStUvWxYz012-_9'
 
+/** The owner's write session of "Oshpaz nomidan kirish" (step 14). */
+const writing: Impersonation = { cookName: 'Malika opa', canWrite: true, expiresAt: '2099-01-01T00:00:00Z', end: () => Promise.resolve() }
+
 function link(overrides: Partial<CookCourierLink> = {}): CookCourierLink {
   return {
     id: 7, courierName: 'Jasur', state: 'active', url, addressIds: [3], createdAt: '2026-12-05T07:00:00Z', expiresAt: '2026-12-06T07:00:00Z',
@@ -37,8 +41,8 @@ function link(overrides: Partial<CookCourierLink> = {}): CookCourierLink {
 function links(overrides: Partial<CookCourierLinks> = {}): CookCourierLinks {
   return {
     addresses: [
-      { id: 3, kind: 'shared', title: 'IT Park', orders: 3, cash: 70_000, linkId: 7 },
-      { id: 30, kind: 'personal', title: 'Aziz (Uy)', orders: 1, cash: 35_000, linkId: null },
+      { id: 3, kind: 'shared', title: 'IT Park', orders: 3, cash: 70_000, linkId: 7, hidden: false },
+      { id: 30, kind: 'personal', title: 'Aziz (Uy)', orders: 1, cash: 35_000, linkId: null, hidden: false },
     ],
     links: [link()],
     ...overrides,
@@ -172,6 +176,32 @@ describe('cook: Kuryer screen', () => {
 
     await waitFor(() => expect(calls.some((call) => call.path === '/api/cook/courier-links/7/payments/confirm-all')).toBe(true))
     expect(await within(card).findByText('1 ta to\'lov tasdiqlanmadi: qoldiq kam, rad eting')).toBeInTheDocument()
+  })
+
+  it('an admin acting as the cook gets no courier link: no new link, share, copy or revoke; the cash and the reconciliation stay', async () => {
+    // The server sends such a session no URL and only the customer of a personal stop; the panel offers no link either.
+    const seen = links({
+      addresses: [
+        { id: 3, kind: 'shared', title: 'IT Park', orders: 3, cash: 70_000, linkId: 7, hidden: false },
+        { id: 30, kind: 'personal', title: 'Aziz', orders: 1, cash: 35_000, linkId: null, hidden: true },
+      ],
+    })
+    const { api, calls } = fakeApi({ 'GET /api/cook/menus/5/courier-links': seen, 'POST /api/cook/courier-payments/51/confirm': seen })
+    renderCook(api, { name: 'courier', menuId: 5 }, { impersonation: writing })
+
+    const card = await screen.findByRole('region', { name: 'Jasur' })
+    expect(within(card).getByText("Olinishi kerak: 105 000 so'm")).toBeInTheDocument()
+    expect(screen.getByText("Hech bir havolada yo'q: Aziz (Shaxsiy manzil)")).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Yangi havola' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Havola yaratish' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: "O'zim yetkazaman" })).not.toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: 'Ulashish' })).not.toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: 'Nusxalash' })).not.toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: 'Havolani bekor qilish' })).not.toBeInTheDocument()
+
+    await userEvent.click(within(card).getByRole('button', { name: 'Tasdiqlash: Dilnoza' }))
+    await waitFor(() => expect(calls.some((call) => call.path === '/api/cook/courier-payments/51/confirm')).toBe(true))
+    expect(calls.filter((call) => call.path.includes('courier-links') && call.method === 'POST')).toEqual([])
   })
 
   it('every button is a 44 px tap target', async () => {
