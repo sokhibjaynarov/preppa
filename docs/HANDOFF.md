@@ -48,7 +48,7 @@
 
 **9-qadam, birinchi kun UX tuzatishlari (2026-12-05, PR #10).** Qavat bitta formatlovchi orqali ("4-qavat" / "4 этаж"); profildagi o'chirish ixcham tugma (tasdiq dialogi saqlangan); savat manzil tanlovi vertikal qatorlar; bonus izohi faqat bonusli umumiy manzilda; "Boshlash"dagi yetkazish narxi bandi narxni 0 bo'lsa ham o'zi saqlaganda yopiladi (`default_delivery_fee_set_at`, yangi migratsiya `DeliveryFeeSetAt`); xarita zaxira yo'lida forma botga o'tishdan oldin saqlanadi; barcha ekranlar uchun o'lchamlar tizimi (`ui/tokens.ts`, `FieldRow`, `InlineRow`).
 
-**Beqaror test.** `MenuPostTests.Updater_SkipsGroupsWithoutTheBot` butun suite bilan, yuklama ostida bir marta yiqilgan; alohida sinf sifatida 6 marta ketma-ket o'tdi. Sababi aniqlanmadi: test "tahrir yo'q" ni `Task.Delay(UpdateInterval * 3)` bilan tekshiradi (salbiy kutish), shuning uchun sekin mashinada yolg'on o'tishi yoki fon yangilovchisi bilan poyga bo'lishi mumkin. Tuzatilmadi; qayta yiqilsa, yangilovchining `group` uchun `editMessageText` chaqirig'i vaqti kuzatilsin.
+**Beqaror test tuzatildi.** `MenuPostTests.Updater_SkipsGroupsWithoutTheBot` butun suite'da (yuklama ostida) yiqilardi, alohida sinf sifatida o'tardi. Sabab haqiqiy poyga edi: yangilovchining davri postlarni ro'yxatga olgach, ularni birin-ketin tahrirlaydi; bot guruhdan chiqarilgani shu orada bo'lsa, davr o'sha guruhga baribir tahrir yuborardi. `MenuPostUpdater.UpdateAsync` endi tahrirdan oldin guruh holatini qayta tekshiradi (bot yo'q yoki `BotRemovedAt` bor bo'lsa o'tkazib yuboradi). Tuzatishdan keyin butun Api suite ketma-ket ikki marta toza o'tdi (oldin 3 urinishda 3 marta yiqilgan edi).
 
 ## Ochiq savollar (egasiga)
 

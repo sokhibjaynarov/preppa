@@ -199,6 +199,12 @@ public sealed class MenuPostUpdater(
         }
 
         var group = await db.TgGroups.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking().SingleAsync(row => row.Id == post.GroupId, cancellationToken);
+        if (group.BotRemovedAt is not null || group.BotStatus is not (GroupBotStatus.Member or GroupBotStatus.Administrator))
+        {
+            // The bot was removed after this round listed the post (the round edits posts one by one): leave the group alone.
+            return;
+        }
+
         var botId = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
             .Where(bot => bot.Id == group.CookBotId).Select(bot => bot.BotId).SingleAsync(cancellationToken);
         var gateway = services.GetRequiredService<BotGateway>();
