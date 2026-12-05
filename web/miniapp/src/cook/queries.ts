@@ -94,6 +94,16 @@ export function useAddresses(active = true) {
   })
 }
 
+/** A customer's personal addresses (the cook sees them; adds them only for a phone customer, plan decision 6). */
+export function useCustomerAddresses(customerId: number | null) {
+  const api = useApi()
+  return useQuery({
+    queryKey: ['customer-addresses', customerId],
+    queryFn: ({ signal }) => api.get<T.PersonalAddress[]>(`/api/cook/customers/${customerId}/addresses`, signal),
+    enabled: customerId !== null,
+  })
+}
+
 export function useBonusRules() {
   const api = useApi()
   return useQuery({ queryKey: keys.bonusRules, queryFn: ({ signal }) => api.get<T.BonusRule[]>('/api/cook/bonus-rules', signal) })

@@ -1,11 +1,15 @@
 import type { MarkedPaid, MenuSummary, SummaryLine, SummaryAddress } from '../../api/types.ts'
 import { date, money } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
+import { MapView } from '../../map/MapView.tsx'
 import { addressDetails } from '../../ui/address.ts'
 import { Hero, Stat, StatusPill } from '../../ui/display.tsx'
 import { Button, Empty, ErrorText, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { keys, useMenuSummary, useSave } from '../queries.ts'
 import { useApi } from '../routes.ts'
+
+/** A personal stop is named after its customer ("Aziz (Uy)"): two customers may both call theirs "Uy". */
+const stopName = (address: SummaryAddress) => (address.kind === 'personal' && address.contactName ? `${address.contactName} (${address.name})` : address.name)
 
 const lines = (items: SummaryLine[]) => items.map((item) => t('dishQty', { name: item.name, qty: String(item.qty) })).join(', ')
 
@@ -32,6 +36,7 @@ function AddressCashPaid({ summary, address }: { summary: MenuSummary; address: 
  * Before the close it is the current state; after it, final.
  */
 export function SummaryScreen({ menuId }: { menuId: number }) {
+  const api = useApi()
   const summary = useMenuSummary(menuId)
   const data = summary.data
 
@@ -60,7 +65,7 @@ export function SummaryScreen({ menuId }: { menuId: number }) {
               <Section title={t('summaryPacking')} labelled>
                 {data.addresses.map((address) => (
                   <div key={address.addressId} className="mb-3 last:mb-0">
-                    <h3 className="mb-1 font-bold text-tg-link">{address.name}</h3>
+                    <h3 className="mb-1 font-bold text-tg-link">{stopName(address)}</h3>
                     <ul className="divide-y divide-tg-line">
                       {address.packing.map((order) => (
                         <li key={order.orderId} className="grid py-2 break-words">
@@ -82,10 +87,22 @@ export function SummaryScreen({ menuId }: { menuId: number }) {
                 ))}
               </Section>
               <Section title={t('summaryDelivery')} labelled>
+                {/* Pins numbered as the list; an address without a point (a phone customer's, typed by the cook) is only listed. */}
+                <MapView
+                  api={api}
+                  markers={data.addresses.flatMap((address, index) =>
+                    address.lat != null && address.lng != null
+                      ? [{ id: address.addressId, lat: address.lat, lng: address.lng, label: stopName(address), number: index + 1 }]
+                      : [],
+                  )}
+                />
                 <ol className="divide-y divide-tg-line">
-                  {data.addresses.map((address) => (
+                  {data.addresses.map((address, index) => (
                     <li key={address.addressId} className="grid gap-0.5 py-3 break-words">
-                      <strong>{t('addressOrders', { address: address.name, orders: String(address.orders) })}</strong>
+                      <strong>
+                        {data.addresses.length > 1 && `${index + 1}. `}
+                        {t('addressOrders', { address: stopName(address), orders: String(address.orders) })}
+                      </strong>
                       {addressDetails(address) && <span className="text-sm">{addressDetails(address)}</span>}
                       {address.note && <span className="text-sm text-tg-hint">{address.note}</span>}
                       {(address.contactName || address.contactPhone) && (

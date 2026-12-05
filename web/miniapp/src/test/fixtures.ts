@@ -39,6 +39,7 @@ export const doneChecklist: StartChecklist = {
   addresses: 1,
   dishes: 1,
   menuCreated: true,
+  deliveryFeeSet: true,
 }
 
 export function today(overrides: Partial<Today> = {}): Today {

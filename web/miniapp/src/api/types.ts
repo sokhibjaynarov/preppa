@@ -197,6 +197,8 @@ export type StartChecklist = {
   addresses: number
   dishes: number
   menuCreated: boolean
+  /** The delivery fee to a personal address is set (plan decision 5). */
+  deliveryFeeSet: boolean
 }
 
 export type CookSettings = {

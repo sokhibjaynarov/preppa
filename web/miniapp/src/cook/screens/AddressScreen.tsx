@@ -2,14 +2,23 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { Address, AddressInput } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
+import { LocationFallback } from '../../map/LocationFallback.tsx'
 import { MapPicker } from '../../map/MapPicker.tsx'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { Button, ErrorText, Field, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { toNumber } from '../../ui/helpers.ts'
-import { keys, useSave } from '../queries.ts'
+import { keys, useSave, useSettings } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
 const text = (value: string) => value.trim() || null
+
+/** Asked for only when the map failed: the cook's bot, whose chat gets the location button. */
+function CookLocationFallback({ onPoint }: { onPoint: (point: { lat: number; lng: number }) => void }) {
+  const api = useApi()
+  const settings = useSettings()
+  if (settings.isPending) return <Loading />
+  return <LocationFallback api={api} path="/api/cook/location-request" botUsername={settings.data?.bot?.username ?? null} canMessage onPoint={onPoint} />
+}
 
 function AddressForm({ address }: { address?: Address }) {
   const api = useApi()
@@ -66,7 +75,15 @@ function AddressForm({ address }: { address?: Address }) {
       <Section>
         <Field label={t('name')} value={values.name} onChange={set('name')} required maxLength={100} />
         <Field label={t('addressText')} value={values.addressText} onChange={set('addressText')} />
-        <MapPicker api={api} value={point} onChange={setPoint} fallback={null} />
+        <MapPicker
+          api={api}
+          value={point}
+          onChange={setPoint}
+          fallback={
+            // Plan decision 7: an old phone without a map still saves a shared address, through the cook's own bot.
+            <CookLocationFallback onPoint={setPoint} />
+          }
+        />
         <div className="grid grid-cols-3 gap-2">
           <Field label={t('entrance')} value={values.entrance} onChange={set('entrance')} />
           <Field label={t('floor')} value={values.floor} onChange={set('floor')} />

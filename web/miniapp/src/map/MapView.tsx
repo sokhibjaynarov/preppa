@@ -6,7 +6,8 @@ import { loadMap, mapTiming } from './loadMap.ts'
 import { useMapsConfig } from './mapsConfig.ts'
 import { hasWebGL } from './webgl.ts'
 
-export type MapMarker = { id: number | string; lat: number; lng: number; label: string }
+/** `number`: the pin's number when it should match a list (default: its place among the markers). */
+export type MapMarker = { id: number | string; lat: number; lng: number; label: string; number?: number }
 
 /**
  * Read-only points on a map ("Manzillar", "Xulosa"). Addresses without a point are not passed in (they stay in the
@@ -18,7 +19,7 @@ export function MapView({ api, markers }: { api: ApiClient; markers: MapMarker[]
   const failed = broken || config.isError
   const styleUrl = config.data?.styleUrl ?? null
   const container = useRef<HTMLDivElement>(null)
-  const key = markers.map((marker) => `${marker.id}:${marker.lat}:${marker.lng}:${marker.label}`).join('|')
+  const key = markers.map((marker) => `${marker.id}:${marker.lat}:${marker.lng}:${marker.label}:${marker.number}`).join('|')
   const markersRef = useRef(markers)
   useEffect(() => {
     markersRef.current = markers
@@ -44,8 +45,9 @@ export function MapView({ api, markers }: { api: ApiClient; markers: MapMarker[]
       points.forEach((point, index) => {
         const marker = new maplibre.Marker().setLngLat([point.lng, point.lat]).addTo(map!)
         const pin = marker.getElement()
-        pin.setAttribute('aria-label', `${index + 1}. ${point.label}`)
-        pin.setAttribute('title', `${index + 1}. ${point.label}`)
+        const label = `${point.number ?? index + 1}. ${point.label}`
+        pin.setAttribute('aria-label', label)
+        pin.setAttribute('title', label)
       })
       if (points.length > 1) {
         const bounds = points.reduce((box, point) => box.extend([point.lng, point.lat]), new maplibre.LngLatBounds())
@@ -66,5 +68,5 @@ export function MapView({ api, markers }: { api: ApiClient; markers: MapMarker[]
   }, [failed, styleUrl, key])
 
   if (markers.length === 0 || failed) return null
-  return <div ref={container} role="region" aria-label={t('mapLabel')} className="h-64 w-full overflow-hidden rounded-card border border-tg-line" />
+  return <div ref={container} role="region" aria-label={t('mapLabel')} className="mb-3 h-64 w-full overflow-hidden rounded-card border border-tg-line" />
 }

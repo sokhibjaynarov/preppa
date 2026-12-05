@@ -2,12 +2,14 @@ import { useState } from 'react'
 import { money } from '../../format.ts'
 import { listClass, rowButtonClass } from '../../ui/helpers.ts'
 import { t } from '../../i18n/index.ts'
+import { MapView } from '../../map/MapView.tsx'
 import { Button, Empty, ErrorText, Loading, Screen } from '../../ui/ui.tsx'
 import { useAddresses } from '../queries.ts'
-import { useNavigation } from '../routes.ts'
+import { useApi, useNavigation } from '../routes.ts'
 
 /** Manzillar (SPEC "Oshpaz paneli" 7): shared addresses only. Archived ones are kept: orders point at them. */
 export function AddressesScreen() {
+  const api = useApi()
   const navigation = useNavigation()
   const [active, setActive] = useState(true)
   const addresses = useAddresses(active)
@@ -20,6 +22,14 @@ export function AddressesScreen() {
       {addresses.isPending && <Loading />}
       <ErrorText error={addresses.error} onRetry={() => void addresses.refetch()} />
       {addresses.data && addresses.data.length === 0 && <Empty text={t('empty')} />}
+      {addresses.data && (
+        <MapView
+          api={api}
+          markers={addresses.data.flatMap((address) =>
+            address.lat != null && address.lng != null ? [{ id: address.id, lat: address.lat, lng: address.lng, label: address.name }] : [],
+          )}
+        />
+      )}
       <ul className={listClass}>
         {addresses.data?.map((address) => (
           <li key={address.id}>

@@ -106,6 +106,8 @@ describe("More (Ko'proq)", () => {
     await user.type(screen.getByLabelText('Karta raqami'), '8600 1234 5678 9012')
     await user.click(screen.getByRole('checkbox', { name: 'Nasiyaga ruxsat' }))
     await user.click(screen.getByRole('checkbox', { name: 'Har bir yangi buyurtma haqida xabar' }))
+    await user.clear(screen.getByLabelText("Shaxsiy manzilga yetkazish narxi (so'm)"))
+    await user.type(screen.getByLabelText("Shaxsiy manzilga yetkazish narxi (so'm)"), '8000')
     await user.click(screen.getByRole('button', { name: 'Saqlash' }))
 
     expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
@@ -119,7 +121,7 @@ describe("More (Ko'proq)", () => {
       creditBlock: false,
       language: 'uz',
       notifyEachOrder: true,
-      defaultDeliveryFee: 0,
+      defaultDeliveryFee: 8000,
     })
     expect(screen.getByText('Sinov davri')).toBeInTheDocument()
   })

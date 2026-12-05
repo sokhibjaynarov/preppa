@@ -13,6 +13,7 @@ const steps: { key: MessageKey; done: (start: StartChecklist) => boolean }[] = [
   { key: 'stepAddresses', done: (start) => start.addresses > 0 },
   { key: 'stepDishes', done: (start) => start.dishes > 0 },
   { key: 'stepMenu', done: (start) => start.menuCreated },
+  { key: 'stepDeliveryFee', done: (start) => start.deliveryFeeSet },
 ]
 
 /** The "boshlash" checklist (step 5 decision 1) folded into one card: progress ring and the next step; hidden once done. */

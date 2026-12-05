@@ -7,7 +7,6 @@ import { Button, ErrorText } from '../ui/ui.tsx'
 import { locationTiming } from './loadMap.ts'
 import type { MapPoint } from './MapPicker.tsx'
 
-
 type Props = {
   api: ApiClient
   /** `/api/customer/location-request` or `/api/cook/location-request`. */

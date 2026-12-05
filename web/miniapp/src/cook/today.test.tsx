@@ -26,8 +26,9 @@ describe('Today (Bugun)', () => {
     const { api } = fakeApi({
       'GET /api/cook/today': today({
         menu: menu({ status: 'open', deadlineAt: '2099-01-01T06:00:00Z' }),
-        orders: 2,
+        orders: 3,
         total: 70000,
+        personalOrders: 1,
         addresses: [
           {
             addressId: 3,
@@ -42,8 +43,10 @@ describe('Today (Bugun)', () => {
 
     renderCook(api)
 
-    expect((await screen.findByText('buyurtma')).closest('div')).toHaveTextContent('2')
+    expect((await screen.findByText('buyurtma')).closest('div')).toHaveTextContent('3')
     expect(screen.getByText("so'm jami").closest('div')).toHaveTextContent('70 000')
+    // Personal addresses: only counted, no bonus (SPEC "Bonus faqat umumiy manzilda").
+    expect(screen.getByText('Shaxsiy manzillarga: 1 ta')).toBeInTheDocument()
     const address = screen.getByText('IT Park').closest('li')!
     expect(within(address).getByText('2 ta')).toBeInTheDocument()
     const bar = within(address).getByRole('progressbar', { name: 'IT Park' })

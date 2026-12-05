@@ -147,6 +147,7 @@ public sealed class SettingsTodayStartTests(ApiPostgresFixture fixture)
 
         var empty = await api.GetAsync<StartChecklistResponse>("/api/cook/start");
         Assert.Equal((true, false, false, 0, 0, 0, false), (empty.BotReady, empty.MainMiniApp, empty.GroupLinkCreated, empty.Groups, empty.Addresses, empty.Dishes, empty.MenuCreated));
+        Assert.False(empty.DeliveryFeeSet); // plan decision 5: the personal-address fee (default 0) is a checklist step
 
         await using (var scope = fixture.Services.CreateAsyncScope())
         {
@@ -163,8 +164,10 @@ public sealed class SettingsTodayStartTests(ApiPostgresFixture fixture)
         await api.PostAsync<Oshpazim.Api.Addresses.PersonalAddressResponse>(
             $"/api/cook/customers/{customer.Id}/addresses", new { name = "Uy", addressText = "Chilonzor" }); // not a shared address
         await MenuEndpointsTests.DraftAsync(api);
+        await api.PutAsync<CookSettingsResponse>("/api/cook/settings", new { workDays = new[] { 1 }, language = "uz", defaultDeliveryFee = 8_000 });
 
         var done = await api.GetAsync<StartChecklistResponse>("/api/cook/start");
         Assert.Equal((true, true, true, 1, 1, 1, true), (done.BotReady, done.MainMiniApp, done.GroupLinkCreated, done.Groups, done.Addresses, done.Dishes, done.MenuCreated));
+        Assert.True(done.DeliveryFeeSet);
     }
 }

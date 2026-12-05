@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Oshpazim.Api.Auth;
 using Oshpazim.Domain;
@@ -26,8 +27,10 @@ public sealed record TodayResponse(DateOnly Date, MenuResponse? Menu, int Orders
 /// <param name="MainMiniApp">The bot's Main Mini App is turned on in BotFather (one-tap group button).</param>
 /// <param name="GroupLinkCreated">The cook has asked for the "add the bot to a group" link.</param>
 /// <param name="Groups">Groups the bot is still in.</param>
+/// <param name="DeliveryFeeSet">The delivery fee to a personal address is set (above the default 0; plan decision 5).</param>
 public sealed record StartChecklistResponse(
-    bool BotReady, string? BotUsername, bool MainMiniApp, bool GroupLinkCreated, int Groups, int Addresses, int Dishes, bool MenuCreated);
+    bool BotReady, string? BotUsername, bool MainMiniApp, bool GroupLinkCreated, int Groups, int Addresses, int Dishes, bool MenuCreated,
+    bool DeliveryFeeSet);
 
 /// <summary>
 /// The cook's home screen (SPEC "Oshpaz paneli" 2): today's menu (Asia/Tashkent date), order count and total, and the
@@ -41,11 +44,12 @@ public static class CookTodayEndpoints
     {
         var group = endpoints.MapGroup("/api/cook").RequireCookTenant();
         group.MapGet("today", TodayAsync);
-        group.MapGet("start", async (OshpazimDbContext db, CancellationToken cancellationToken) =>
+        group.MapGet("start", async (ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken) =>
         {
             var bot = await db.CookBots.AsNoTracking()
                 .Select(row => new { row.Username, row.Status, row.ProfileSyncedAt, row.HasMainWebApp })
                 .FirstOrDefaultAsync(cancellationToken);
+            var cookId = user.GetCookId();
             return TypedResults.Ok(new StartChecklistResponse(
                 BotReady: bot is { Status: CookBotStatus.Active, ProfileSyncedAt: not null },
                 BotUsername: bot?.Username,
@@ -54,7 +58,8 @@ public static class CookTodayEndpoints
                 Groups: await db.TgGroups.CountAsync(row => ActiveGroups.Contains(row.BotStatus), cancellationToken),
                 Addresses: await CookAddressEndpoints.Shared(db).CountAsync(address => address.Active, cancellationToken),
                 Dishes: await db.Dishes.CountAsync(dish => !dish.Archived, cancellationToken),
-                MenuCreated: await db.DailyMenus.AnyAsync(menu => menu.Status != MenuStatus.Cancelled, cancellationToken)));
+                MenuCreated: await db.DailyMenus.AnyAsync(menu => menu.Status != MenuStatus.Cancelled, cancellationToken),
+                DeliveryFeeSet: await db.Cooks.AnyAsync(cook => cook.Id == cookId && cook.DefaultDeliveryFee > 0, cancellationToken)));
         });
         return endpoints;
     }

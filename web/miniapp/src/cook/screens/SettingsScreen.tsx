@@ -6,6 +6,7 @@ import { t } from '../../i18n/index.ts'
 import type { MessageKey } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { Button, Check, ErrorText, Field, Loading, PhotoInput, Screen, Section, Select, Status, TextArea } from '../../ui/ui.tsx'
+import { toNumber } from '../../ui/helpers.ts'
 import { keys, useSave, useSettings } from '../queries.ts'
 import { useApi } from '../routes.ts'
 
@@ -54,6 +55,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
   const [creditBlock, setCreditBlock] = useState(settings.creditBlock)
   const [language, setLanguage] = useState<Language>(settings.language)
   const [notifyEachOrder, setNotifyEachOrder] = useState(settings.notifyEachOrder)
+  const [deliveryFee, setDeliveryFee] = useState(String(settings.defaultDeliveryFee))
 
   const input = (): CookSettingsInput => ({
     workDays: days.filter((day) => workDays.includes(day)),
@@ -66,7 +68,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
     creditBlock,
     language,
     notifyEachOrder,
-    defaultDeliveryFee: settings.defaultDeliveryFee,
+    defaultDeliveryFee: toNumber(deliveryFee) ?? 0,
   })
 
   const save = useSave(() => api.put<CookSettings>('/api/cook/settings', input()), [keys.settings])
@@ -106,6 +108,13 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
             <Field label={t('defaultDeliveryFrom')} type="time" value={from} onChange={(event) => setFrom(event.target.value)} />
             <Field label={t('defaultDeliveryTo')} type="time" value={to} onChange={(event) => setTo(event.target.value)} />
           </div>
+          <Field
+            label={t('defaultDeliveryFee')}
+            inputMode="numeric"
+            hint={t('defaultDeliveryFeeHint')}
+            value={deliveryFee}
+            onChange={(event) => setDeliveryFee(event.target.value)}
+          />
         </Section>
         <Section title={t('payment')}>
           <Field label={t('cardNumber')} inputMode="numeric" autoComplete="off" value={card} onChange={(event) => setCard(event.target.value)} />

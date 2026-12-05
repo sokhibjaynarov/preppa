@@ -57,6 +57,7 @@ function MenuToday({ today }: { today: Today }) {
           <Tile icon="edit" label={t('summaryTitle')} onClick={() => navigation.push({ name: 'summary', menuId: menu.id })} />
         )}
       </TileGrid>
+      {today.personalOrders > 0 && <p className="mb-3 text-sm font-semibold">{t('todayPersonalOrders', { count: String(today.personalOrders) })}</p>}
       {today.addresses.length > 0 && (
         <>
           <h2 className="mb-2 text-lg font-extrabold">{t('addressesTitle')}</h2>
