@@ -187,6 +187,7 @@ export const uz = {
   code_credit_not_allowed: "Nasiya o'chirilgan",
   code_menu_not_open: 'Menyu buyurtma qabul qilmayapti',
   code_order_not_editable: "Buyurtmani endi o'zgartirib bo'lmaydi",
+  code_order_address_locked: "Qabul yopilgach manzilni o'zgartirib bo'lmaydi",
   code_invalid_request: 'Buyurtmani tekshiring',
   code_unknown_customer: 'Mijozni tanlang',
   code_unknown_address: 'Manzilni tanlang',

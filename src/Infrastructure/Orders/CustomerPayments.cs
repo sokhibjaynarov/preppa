@@ -48,7 +48,7 @@ public sealed record CustomerPaymentResult
     internal static CustomerPaymentResult Fail(CustomerPaymentError error, long? max = null) => new() { Error = error, MaxAmount = max };
 }
 
-/// <summary>An order with a ledger charge and something still owed on it, as the customer card lists it.</summary>
+/// <summary>An order in the ledger (a charge, or a post-close edit of a 0 so'm order) with something still owed on it.</summary>
 public sealed record UnpaidOrder(long OrderId, long MenuId, DateOnly MenuDate, long Total, long Paid)
 {
     public long Remaining => Total - Paid;
@@ -127,7 +127,7 @@ public sealed class CustomerPayments(OshpazimDbContext db, TimeProvider clock)
         var ledger = db.LedgerEntries;
         return await db.Orders
             .Where(order => order.CookCustomerId == cookCustomerId && order.Status != OrderStatus.Cancelled
-                && ledger.Any(entry => entry.OrderId == order.Id && entry.Type == LedgerEntryType.OrderCharge))
+                && ledger.Any(entry => entry.OrderId == order.Id && entry.Type != LedgerEntryType.Payment))
             .Join(db.DailyMenus, order => order.MenuId, menu => menu.Id, (order, menu) => new { order, menu.Date })
             .OrderBy(row => row.Date).ThenBy(row => row.order.Id)
             .Select(row => new UnpaidOrder(

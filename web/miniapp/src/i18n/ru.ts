@@ -189,6 +189,7 @@ export const ru: Record<MessageKey, string> = {
   code_credit_not_allowed: 'Долг выключен',
   code_menu_not_open: 'Меню не принимает заказы',
   code_order_not_editable: 'Заказ уже нельзя изменить',
+  code_order_address_locked: 'После закрытия приёма адрес изменить нельзя',
   code_invalid_request: 'Проверьте заказ',
   code_unknown_customer: 'Выберите клиента',
   code_unknown_address: 'Выберите адрес',

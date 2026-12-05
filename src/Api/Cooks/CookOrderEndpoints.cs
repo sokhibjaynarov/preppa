@@ -155,16 +155,39 @@ public static class CookOrderEndpoints
             : TypedResults.Ok(body);
     }
 
+    /// <summary>
+    /// Changes an order; step 10: also on a closed menu (ledger adjustment of the difference, bonuses kept, the address
+    /// locked), and the customer hears old → new from the cook's bot.
+    /// </summary>
     private static async Task<Results<Ok<PlacedOrderResponse>, NotFound, ProblemHttpResult>> ChangeAsync(
-        long id, CookChangeOrderRequest request, OshpazimDbContext db, OrderService orders, CancellationToken cancellationToken)
+        long id, CookChangeOrderRequest request, ClaimsPrincipal user, OshpazimDbContext db, OrderService orders, BotTexts texts,
+        BotOutbox outbox, DueMenus dueMenus, AfterCommit afterCommit, CancellationToken cancellationToken)
     {
+        if (await db.Orders.Where(order => order.Id == id).Select(order => (long?)order.MenuId).FirstOrDefaultAsync(cancellationToken) is long menuId)
+        {
+            // Past the deadline but not closed yet: close it now, so this becomes an edit after the close.
+            await dueMenus.CloseIfDueAsync(menuId, cancellationToken);
+        }
+
         var result = await orders.ChangeAsync(
-            id, new ChangeOrderRequest(request.AddressId, Lines(request.Items), request.PaymentMethod, request.Comment), cancellationToken);
+            id,
+            new ChangeOrderRequest(request.AddressId, Lines(request.Items), request.PaymentMethod, request.Comment),
+            cancellationToken,
+            beforeCommit: async (order, changed, ct) =>
+            {
+                if (changed.AfterClose && changed.PreviousTotal != order.Total)
+                {
+                    await TellCustomerEditedAsync(db, texts, outbox, order, changed.PreviousTotal!.Value, ct);
+                }
+            },
+            allowClosedMenu: true,
+            actorUserId: user.GetUserId());
         if (result.Error is not null)
         {
             return Problem(result);
         }
 
+        afterCommit.Run();
         return TypedResults.Ok(new PlacedOrderResponse((await LoadAsync(db, [id], cancellationToken)).Single(), result.CreditLimitExceeded));
     }
 
@@ -235,6 +258,40 @@ public static class CookOrderEndpoints
     };
 
     /// <summary>
+    /// The cook changed an order after the close (step 10, decision 9): the customer hears old → new from the cook's bot,
+    /// if it may message them. Runs in the change transaction.
+    /// </summary>
+    private static async Task TellCustomerEditedAsync(
+        OshpazimDbContext db, BotTexts texts, BotOutbox outbox, Order order, long previousTotal, CancellationToken cancellationToken)
+    {
+        var customer = await db.CookCustomers.AsNoTracking()
+            .Where(profile => profile.Id == order.CookCustomerId && profile.CanMessage
+                && profile.User.TelegramUserId != null && profile.User.DeletedAt == null)
+            .Select(profile => new { TelegramUserId = profile.User.TelegramUserId!.Value, profile.User.Language })
+            .FirstOrDefaultAsync(cancellationToken);
+        var bot = await db.CookBots.AsNoTracking().Where(row => row.Status == CookBotStatus.Active)
+            .Select(row => (long?)row.BotId).FirstOrDefaultAsync(cancellationToken);
+        if (customer is null || bot is not long botId)
+        {
+            return;
+        }
+
+        var cook = await db.Cooks.AsNoTracking().Select(row => row.DisplayName).SingleAsync(cancellationToken);
+        var date = await db.DailyMenus.Where(menu => menu.Id == order.MenuId).Select(menu => menu.Date).SingleAsync(cancellationToken);
+        var items = (await LoadAsync(db, [order.Id], cancellationToken)).Single().Items;
+        outbox.Send(botId, customer.TelegramUserId, await texts.GetAsync(
+            "bot.order_edited_after_close",
+            customer.Language,
+            order.CookId,
+            cancellationToken,
+            ("cook", cook),
+            ("date", CookNotifications.Date(date)),
+            ("items", string.Join(", ", items.Select(item => $"{item.Name} × {item.Qty}"))),
+            ("old", DeadlineSummary.Format(previousTotal)),
+            ("new", DeadlineSummary.Format(order.Total))));
+    }
+
+    /// <summary>
     /// The cook cancelled an order after the close: the customer hears it from the cook's bot, if it may message them.
     /// Runs in the cancel transaction.
     /// </summary>
@@ -286,6 +343,7 @@ public static class CookOrderEndpoints
             "already_ordered", "The customer already has an order for this menu.", ("existingOrderId", result.ExistingOrderId)),
         OrderError.RequestIdInUse => CookProblems.Conflict("request_id_in_use", "This request id belongs to another order."),
         OrderError.OrderNotEditable => CookProblems.Conflict("order_not_editable", "The order can no longer be changed."),
+        OrderError.OrderAddressLocked => CookProblems.Conflict("order_address_locked", "After the close the address cannot change."),
         _ => throw new ArgumentOutOfRangeException(nameof(result), result.Error, null),
     };
 

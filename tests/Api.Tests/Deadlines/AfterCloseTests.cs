@@ -157,6 +157,67 @@ public sealed class AfterCloseTests(ApiPostgresFixture fixture)
         Assert.Equal(0, balance.Debt);
     }
 
+    // ---- Edit after the close (step 10): ledger difference, bonuses kept, customer told ----
+
+    [Fact]
+    public async Task CookEditsClosedOrder_DebtGrowsByTheDifference_CustomerToldOldAndNew()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services, plovLimit: null);
+        var (customer, orderId) = await OrderAsync(fixture, world, "Dilnoza", canMessage: true);
+        await CloseMenuAsync(Services, world);
+        using var cook = CookClient(fixture, world.Cook);
+
+        using var response = await cook.PutAsJsonAsync($"/api/cook/orders/{orderId}", new
+        {
+            addressId = world.AddressId, items = new[] { new { menuItemId = world.PlovItemId, qty = 2 } }, paymentMethod = "cash",
+        }, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(65_000, (await ReadAsync<PlacedOrderResponse>(response)).Order.Total);
+        var entries = await WithDbAsync(Services, db => db.LedgerEntries.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(entry => entry.OrderId == orderId).OrderBy(entry => entry.Id).Select(entry => new { entry.Type, entry.Amount }).ToListAsync(Ct));
+        Assert.Equal([(LedgerEntryType.OrderCharge, -35_000L), (LedgerEntryType.Adjustment, -30_000L)], entries.Select(entry => (entry.Type, entry.Amount)));
+        var told = (await Outbox.MessagesAsync(fixture.Factory, world.Cook.BotId, customer.TelegramId)).Select(call => call.Field("text")!).Last();
+        Assert.Equal($"Cook {world.Cook.BotId} {Today(world, Services)} kungi buyurtmangizni o'zgartirdi: Plov × 2. Summa: 35 000 so'm → 65 000 so'm.", told);
+
+        using var customerClient = fixture.CreateClient(customer.Token);
+        Assert.Equal(65_000, (await CustomerApi.GetAsync<CustomerBalanceView>(Services, customerClient, "/api/customer/balance")).Debt);
+    }
+
+    [Fact]
+    public async Task CookEditsClosedOrder_CustomerCannotBeMessaged_EditStillApplies()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services, plovLimit: null);
+        var (customer, orderId) = await OrderAsync(fixture, world, "Dilnoza", canMessage: false);
+        await CloseMenuAsync(Services, world);
+        using var cook = CookClient(fixture, world.Cook);
+
+        using var response = await cook.PutAsJsonAsync($"/api/cook/orders/{orderId}", new
+        {
+            addressId = world.AddressId, items = new[] { new { menuItemId = world.SaladItemId, qty = 1 } }, paymentMethod = "cash",
+        }, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Empty(await Outbox.MessagesAsync(fixture.Factory, world.Cook.BotId, customer.TelegramId));
+    }
+
+    [Fact]
+    public async Task CookEditsClosedOrder_OtherAddress_409()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services, plovLimit: null);
+        var (_, orderId) = await OrderAsync(fixture, world, "Dilnoza");
+        await CloseMenuAsync(Services, world);
+        using var cook = CookClient(fixture, world.Cook);
+        var other = await ReadAsync<AddressResponse>(await PostAsync(cook, "/api/cook/addresses", new { name = "Bank", lat = 41.32, lng = 69.25, deliveryFee = 0 }));
+
+        using var response = await cook.PutAsJsonAsync($"/api/cook/orders/{orderId}", new
+        {
+            addressId = other.Id, items = new[] { new { menuItemId = world.PlovItemId, qty = 1 } }, paymentMethod = "cash",
+        }, Ct);
+
+        await CustomerApi.AssertProblemAsync(response, HttpStatusCode.Conflict, "order_address_locked");
+    }
+
     // ---- "To'landi" ----
 
     [Fact]
