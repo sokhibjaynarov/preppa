@@ -66,6 +66,7 @@ public static class BotWebhookEndpoints
         services.AddOptions<MenuPosts.MenuPostOptions>().BindConfiguration(MenuPosts.MenuPostOptions.SectionName);
         services.AddScoped<MenuPosts.MenuPostRenderer>();
         services.AddScoped<MenuPosts.MenuPostSender>();
+        services.AddSingleton<MenuPosts.ISlowCycleAlert, MenuPosts.SentrySlowCycleAlert>();
         services.AddHostedService<MenuPosts.MenuPostPublisher>();
         services.AddHostedService<MenuPosts.MenuPostUpdater>();
         return services;
