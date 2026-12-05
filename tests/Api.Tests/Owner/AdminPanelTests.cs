@@ -130,7 +130,8 @@ public sealed class AdminPanelTests(ApiPostgresFixture fixture)
     [Fact]
     public async Task CooksList_FiltersSearchAndSort()
     {
-        var tag = Guid.NewGuid().ToString("N")[..8];
+        // A letter prefix keeps this a name search even if the guid slice is all digits.
+        var tag = "n" + Guid.NewGuid().ToString("N")[..8];
         var plan = await PlanAsync(Services, 99_000, 0);
         var malika = await CookAsync(Services, $"Malika {tag}", CookStatus.Active, planId: plan, source: "landing", phone: "+998901110011");
         var shoira = await CookAsync(Services, $"Shoira {tag}", CookStatus.Trial, source: "olx");
@@ -154,9 +155,28 @@ public sealed class AdminPanelTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
+    public async Task CooksList_AlphanumericQueryDoesNotMatchOtherPhonesByExtractedDigits()
+    {
+        // "xz998klm" is a name token whose digits "998" sit in every Uzbek +998… phone. A lettered
+        // query must stay a name search, otherwise other tests' registered cooks leak into this list
+        // (CI: expected [malika, shoira], actual [malika, 1, 2, 3, 4, …] when sorted by orders).
+        const string token = "xz998klm";
+        var named = await CookAsync(Services, $"Malika {token}");
+        var phone = ApiSeed.NextPhone();
+        var other = await CookAsync(Services, "Boshqa oshpaz", phone: phone);
+        await RefreshAsync(Services);
+
+        using var owner = await AdminAsync(AdminRole.Owner);
+        Assert.Equal([named.CookId], (await ListAsync(owner, $"q={token}")).Items.Select(item => item.Id));
+        Assert.Equal([named.CookId], (await ListAsync(owner, $"q={token}&sort=orders_7_days&dir=desc")).Items.Select(item => item.Id));
+        // A phone-shaped query (digits only) still finds the other cook.
+        Assert.Equal([other.CookId], (await ListAsync(owner, $"q={phone[4..]}")).Items.Select(item => item.Id));
+    }
+
+    [Fact]
     public async Task CooksList_SupportSeesMaskedPhones_AndCannotSearchByPhone()
     {
-        var tag = Guid.NewGuid().ToString("N")[..8];
+        var tag = "n" + Guid.NewGuid().ToString("N")[..8];
         var cook = await CookAsync(Services, $"Dilnoza {tag}", phone: "+998901234512");
         await RefreshAsync(Services);
 
@@ -175,7 +195,7 @@ public sealed class AdminPanelTests(ApiPostgresFixture fixture)
     [Fact]
     public async Task CooksCsv_ExportIsAudited_PhonesMaskedForSupport()
     {
-        var tag = Guid.NewGuid().ToString("N")[..8];
+        var tag = "n" + Guid.NewGuid().ToString("N")[..8];
         await CookAsync(Services, $"=HYPERLINK {tag}", phone: "+998907654321", district: "Chilonzor, 5");
         var support = await SilentAdminAsync(Services, AdminRole.Support);
         using var client = fixture.CreateClient(AdminToken(Services, support, AdminRole.Support));
