@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { CustomerMe } from '../api/customerTypes.ts'
@@ -88,6 +88,32 @@ describe('customer profile', () => {
     expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({ name: 'Uy', lat: 41.2875, lng: 69.2041, landmark: 'Korzinka yonida' })
 
     await user.click(await screen.findByRole('button', { name: "Uy: o'chirish" }))
+    await user.click(screen.getByRole('button', { name: "Ha, o'chirish" }))
+    expect(calls.some((call) => call.method === 'POST' && call.path === '/api/customer/addresses/30/deactivate')).toBe(true)
+  })
+
+  it('deleting an address is a small text action; the confirm dialog stays', async () => {
+    const user = userEvent.setup()
+    const { api, calls } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/5': customerMenu(),
+      'GET /api/customer/addresses': [itPark, home],
+      'POST /api/customer/addresses/30/deactivate': undefined,
+    })
+    renderCustomer(api)
+
+    await user.click(await screen.findByRole('button', { name: 'Profil' }))
+    const remove = await screen.findByRole('button', { name: "Uy: o'chirish" })
+    expect(remove).toHaveTextContent(/^O'chirish$/)
+    // Not a full-width filled button: a link-like text action.
+    expect(remove.className).not.toMatch(/\bw-full\b/)
+    expect(remove.className).not.toMatch(/bg-tg-danger/)
+
+    await user.click(remove)
+    const dialog = screen.getByRole('group', { name: "Uy: o'chirish" })
+    await user.click(within(dialog).getByRole('button', { name: 'Bekor' }))
+    expect(calls.some((call) => call.path.endsWith('/deactivate'))).toBe(false)
+    await user.click(screen.getByRole('button', { name: "Uy: o'chirish" }))
     await user.click(screen.getByRole('button', { name: "Ha, o'chirish" }))
     expect(calls.some((call) => call.method === 'POST' && call.path === '/api/customer/addresses/30/deactivate')).toBe(true)
   })

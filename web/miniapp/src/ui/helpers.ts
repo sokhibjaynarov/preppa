@@ -24,7 +24,7 @@ export function toNumber(value: string): number | null {
 }
 
 
-export type ButtonVariant = 'primary' | 'secondary' | 'soft' | 'danger' | 'link'
+export type ButtonVariant = 'primary' | 'secondary' | 'soft' | 'danger' | 'link' | 'danger-link'
 
 const buttonVariants: Record<ButtonVariant, string> = {
   primary: 'w-full bg-tg-button px-4 text-tg-button-text',
@@ -32,6 +32,7 @@ const buttonVariants: Record<ButtonVariant, string> = {
   soft: 'bg-tg-section px-4 text-tg-link',
   danger: 'bg-tg-danger/12 px-4 text-tg-danger',
   link: '-mx-1 bg-transparent px-1 text-tg-link',
+  'danger-link': '-mx-1 bg-transparent px-1 text-tg-danger',
 }
 
 /** The classes of `Button`, for a link styled as one. */

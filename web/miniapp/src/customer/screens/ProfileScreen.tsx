@@ -45,7 +45,7 @@ function Addresses({ readOnly }: { readOnly: boolean }) {
               {address.isDefault && <StatusPill tone="success">{t('custDefaultBadge')}</StatusPill>}
             </span>
             {addressDetails({ ...address, floor: null }) && <span className="text-sm text-tg-hint">{addressDetails({ ...address, floor: null })}</span>}
-            <span className="flex flex-wrap gap-2">
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
               {!address.isDefault && (
                 <Button variant="link" label={t('custMakeDefault', { name: address.name })} onClick={() => makeDefault.mutate(address)} busy={makeDefault.isPending}>
                   {t('custMakeDefaultText')}
@@ -56,10 +56,12 @@ function Addresses({ readOnly }: { readOnly: boolean }) {
                   {t('custEditAddressText')}
                 </Button>
               )}
+              {address.kind === 'personal' && (
+                <span className="ml-auto has-[[role=group]]:ml-0 has-[[role=group]]:w-full">
+                  <DeactivateAddress address={address} onConfirm={() => deactivate.mutate(address)} busy={deactivate.isPending} />
+                </span>
+              )}
             </span>
-            {address.kind === 'personal' && (
-              <DeactivateAddress address={address} onConfirm={() => deactivate.mutate(address)} busy={deactivate.isPending} />
-            )}
           </li>
         ))}
       </ul>
@@ -70,7 +72,7 @@ function Addresses({ readOnly }: { readOnly: boolean }) {
 
 function DeactivateAddress({ address, onConfirm, busy }: { address: CustomerAddress; onConfirm: () => void; busy: boolean }) {
   return (
-    <Confirm label={t('custDeactivateAddress', { name: address.name })} confirmLabel={t('custDeactivateConfirm')} onConfirm={onConfirm} busy={busy} />
+    <Confirm label={t('custDeactivateAddress', { name: address.name })} compactLabel={t('custDeactivateAddressText')} confirmLabel={t('custDeactivateConfirm')} onConfirm={onConfirm} busy={busy} />
   )
 }
 

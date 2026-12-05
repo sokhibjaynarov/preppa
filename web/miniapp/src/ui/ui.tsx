@@ -156,10 +156,29 @@ export function Alert({ text, onRetry }: { text: string; onRetry?: () => void })
 }
 
 /** Two-step confirmation for a destructive or irreversible action. */
-export function Confirm({ label, confirmLabel, hint, onConfirm, busy }: { label: string; confirmLabel: string; hint?: string; onConfirm: () => void; busy?: boolean }) {
+export function Confirm({
+  label,
+  confirmLabel,
+  hint,
+  onConfirm,
+  busy,
+  compactLabel,
+}: {
+  label: string
+  confirmLabel: string
+  hint?: string
+  onConfirm: () => void
+  busy?: boolean
+  /** A small red text action (visible text `compactLabel`, accessible name `label`) instead of the full-width button. */
+  compactLabel?: string
+}) {
   const [asking, setAsking] = useState(false)
   if (!asking) {
-    return (
+    return compactLabel ? (
+      <Button variant="danger-link" label={label} onClick={() => setAsking(true)}>
+        {compactLabel}
+      </Button>
+    ) : (
       <Button variant="danger" block onClick={() => setAsking(true)}>
         {label}
       </Button>
