@@ -7,12 +7,13 @@
 - 1–8-qadamlar (1-bosqich, MVP) tayyor va `master`da. GitHub'dagi PR'lar: 5-qadam #1, 6-qadam #3, 7-qadam #4, 8-qadam #5. 1–4-qadamlar repo GitHub'ga chiqishidan oldin qurilgan.
 - Mini App qayta bezatildi (Tailwind CSS v4), PR #6. Egasi bundle'ni 145.4 KB gzip holatida qabul qildi.
 - SPEC'ga manzillar qarori yozildi, PR #7, 2026-12-05 merge qilindi. "Qurish tartibi" yangilandi: 9 manzillar, 10 qarzlar, 11 billing, 12 hisobotlar, 13 kuryer, 14 to'liq admin panel, 15 backlog va rus tili, 16 — 3-bosqich.
-- **9-qadam (manzillar) kodi tayyor**, branch `step-9-addresses`, PR ochilgan (quyida "Ochiq PR'lar"). Reja va 12 ta qaror: `docs/superpowers/plans/2026-12-05-step-9-addresses.md` (egasi 2026-12-05 da hammasini tasdiqlagan). Merge qilinmagan: egasining Telegram'dagi qo'lda sinovi kerak (rejadagi "Qo'lda sinov" ro'yxati).
+- 9-qadam (manzillar) `master`da: PR #10, 2026-12-05 merge qilingan.
+- **10-qadam (qarzlar) kodi tayyor**, branch `step-10-debts`, PR ochilgan (quyida "Ochiq PR'lar"). Reja va 17 ta qaror: `docs/superpowers/plans/2026-12-05-step-10-debts.md` (egasi 2026-12-05 da hammasini tasdiqlagan). Merge qilinmagan: egasining Telegram'dagi qo'lda sinovi kerak (rejadagi "Qo'lda sinov" ro'yxati).
 
 ## Ochiq PR'lar
 
 - **#2 — Dependabot: Npgsql 10.0.4 → 11.0.0** (`dependabot/nuget/Npgsql-11.0.0`). CI'ning beshala job'i o'tgan, lekin 2026-12-04 dagi eski `master` ustida. `mergeable_state` = clean. PR faqat `Npgsql`ni ko'taradi, `Npgsql.EntityFrameworkCore.PostgreSQL` esa 10.0.4 da qoladi. EF provider 10 Npgsql 10 uchun chiqarilgan, shuning uchun major versiyalarning bunday aralashishi xavfli. Odatda EF provider 11 chiqishini kutish kerak. Merge qilinmagan: egasi qaror qiladi.
-- **9-qadam PR'i** (`step-9-addresses` → `master`): manzillar, xarita, bot orqali joylashuv, buyurtmada manzil nusxasi, landing matni. Merge egasining "merge qil" buyrug'idan keyin.
+- **10-qadam PR'i** (`step-10-debts` → `master`): "Mijozlar va qarzlar" (ro'yxat, mijoz kartasi, umumiy summa bilan qisman to'lov, nasiya limiti, hisob-kitob xabari), yopilgan menyudagi buyurtmani tahrirlash, DebtReminders (juma 16:00), outbox 429 `retry_after`, landing belgisi. Merge egasining "merge qil" buyrug'idan keyin.
 - Boshqa ochiq PR yo'q.
 
 ## Qabul qilingan qarorlar
@@ -44,6 +45,15 @@
 
 **Telefon tasdig'i (2026-12-03).** `POST /api/customer/phone` faqat kutilayotgan so'rov yozadi (10 daqiqa). Telefon `/tg/{botId}` webhook'iga shaxsiy chatda `contact.user_id == from.id` bo'lgan contact xabari kelgandagina tasdiqlanadi. Onboarding telefonni `cook_customers` profili yaratilishidan oldin tasdiqlaydi, aks holda telefon profillarini birlashtirish o'tkazib yuboriladi. Bu SPEC'da ham, CLAUDE.md'da ham yozilgan.
 
+**10-qadam qarorlari (2026-12-05, egasi tasdiqlagan 17 ta; batafsil rejada va SPEC "Bonuslar, to'lov va qarz hisobi").**
+- Qisman to'lov: oxirgi qoplangan buyurtma qisman, "to'lanmagan" qoladi; qoldiq ledger'dan (`total − Σ payment yozuvlari`), alohida ustun yo'q.
+- Ortiqcha to'lov rad etiladi (`payment_exceeds_debt`, `maxAmount`), avans yo'q. Chegara `min(ledger qarzi, Σ qoldiqlar)`.
+- Hamma joyda qarz = `CustomerDebt.Total` (ledger qarzi + ochiq nasiya); ro'yxat uchun `ComputeManyAsync`.
+- Haftalik eslatma oshpazda standart o'chiq; mijozning o'z o'chirishi yo'q (15-qadam backlog). Faqat juma 16:00–20:00 Toshkent oynasida; bot faol bo'lmasa notice yozilmaydi (shu oynada bot qaytsa yuboriladi).
+- Telefon mijozi uchun botdan xabar yo'q: "Matnni nusxalash".
+- Yopilgan menyudagi tahrir: manzil qulflangan (`order_address_locked`), yetkazish haqi va bonus saqlanadi, chegirma faqat kamayadi; farq `adjustment`; to'langan buyurtma ko'paysa yana "to'lanmagan", kamaysa kredit ("Ortiqcha to'langan"); limit faqat ogohlantiradi; xabar faqat mijozga.
+- Hisob-kitobda takror himoyasi faqat `client_request_id`; qulf — `pg_advisory_xact_lock` mijoz bo'yicha; ro'yxat 200 ta, qarzdorlar avval (`sort=debt`; buyurtma formasidagi tanlov ism bo'yicha qoldi); "Ko'proq"dagi birinchi qator; limit 0–100 000 000 yoki bo'sh, `audit_log`; to'lov usuli naqd/karta, izoh ≤ 200; landing'da faqat "Qarz daftari" belgisi olindi.
+
 **9-qadam qarorlari (2026-12-05, egasi tasdiqlagan; SPEC "Manzillar va xarita" → "9-qadam qarorlari").** MapLibre 5.24.1 qotirilgan; umumiy manzilda nuqta DB CHECK bilan majburiy; `floor_note` → `note`; manzil yaratish `client_request_id` bilan idempotent; `cooks.default_delivery_fee` standarti 0 va "Boshlash" ro'yxatida band; oshpaz faqat telefon mijozining manzilini kiritadi; oshpaz uchun ham bot orqali zaxira yo'l; `/api/maps/config` anonim; shaxsiy manzil DTO'si bitta mapper'dan, oshpaz nomidan kirishda yashirish — 14-qadam; faol emas manzil — 404; shablon kalitlari ham qayta nomlandi; `/api/cook/*` uchun meta izolyatsiya testi.
 
 **9-qadam, birinchi kun UX tuzatishlari (2026-12-05, PR #10).** Qavat bitta formatlovchi orqali ("4-qavat" / "4 этаж"); profildagi o'chirish ixcham tugma (tasdiq dialogi saqlangan); savat manzil tanlovi vertikal qatorlar; bonus izohi faqat bonusli umumiy manzilda; "Boshlash"dagi yetkazish narxi bandi narxni 0 bo'lsa ham o'zi saqlaganda yopiladi (`default_delivery_fee_set_at`, yangi migratsiya `DeliveryFeeSetAt`); xarita zaxira yo'lida forma botga o'tishdan oldin saqlanadi; barcha ekranlar uchun o'lchamlar tizimi (`ui/tokens.ts`, `FieldRow`, `InlineRow`). Haqiqiy balandliklar brauzerda 390 va 360 px da tekshirildi (oshpazning 19 ekrani, mijozning 8 ekrani: yonma-yon input va tugmalar teng balandlikda, yorliq qirqilmaydi, gorizontal aylanish yo'q); `tokens.test.ts` esa o'lchamlar tizimini aylanib o'tishni (alohida balandlik, maydon bilan tugmali oddiy grid) tutadi, chunki happy-dom layout hisoblamaydi.
@@ -61,7 +71,7 @@
 
 ## Keyingi qadamlar
 
-1. **9-qadam PR'i:** egasining qo'lda sinovi (rejadagi "Qo'lda sinov"), keyin "merge qil". Keyingi qadamlarga qolganlar SPEC'da "(N-qadam)" bilan: kuryer sahifasi va xaritasi (13), admin "Manzillar" tabi va oshpaz nomidan kirishda yashirish (14), tile proxy/self-host va MapLibre 6.x (15), mijoz kartasidagi shaxsiy manzillar (10).
+1. **10-qadam PR'i:** egasining qo'lda sinovi (rejadagi "Qo'lda sinov"), keyin "merge qil". Keyingi qadamlarga qolganlar SPEC'da "(N-qadam)" bilan: hisobotlar va "Hisobotlar" landing belgisi (12), kuryer (13), admin tablari va oshpaz nomidan kirish (14), mijozning haftalik eslatmani o'zi o'chirishi va sodiqlik bonusi (15).
 2. 10–16-qadamlar SPEC "Qurish tartibi" va `docs/BOSHLASH-2.md` bo'yicha. 15-qadamdan keyin, pilotdan oldin: NightlyBackup va `deploy/update.sh`.
 
 ## Lokal branch'lar
