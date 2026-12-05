@@ -7,8 +7,8 @@ import type {
 } from '../api/types.ts'
 
 export const plans: Plan[] = [
-  { id: 1, name: 'Start', monthlyPrice: 99_000, perOrderPrice: 0, trialDays: 14, active: true },
-  { id: 2, name: 'Pro', monthlyPrice: 199_000, perOrderPrice: 500, trialDays: 14, active: true },
+  { id: 1, name: 'Start', monthlyPrice: 99_000, perOrderPrice: 0, trialDays: 14, active: true, cooks: 3 },
+  { id: 2, name: 'Pro', monthlyPrice: 199_000, perOrderPrice: 500, trialDays: 14, active: true, cooks: 1 },
 ]
 
 export const dashboard: DashboardResponse = {

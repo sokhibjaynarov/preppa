@@ -98,6 +98,8 @@ export type Plan = {
   perOrderPrice: number
   trialDays: number
   active: boolean
+  /** Cooks on this plan (`PlanEndpoints`). */
+  cooks: number
 }
 
 export type CookDetail = {
@@ -170,3 +172,101 @@ export type InviteResponse = {
 /** Notes are capped on the server (`AdminCookEndpoints.MaxNotesLength`). */
 export const MAX_NOTES_LENGTH = 2000
 export const MAX_TRIAL_EXTENSION_DAYS = 90
+
+/* Step 11 billing (`InvoiceEndpoints`, `PlanEndpoints`, `BillingSettingsEndpoints`, `BillingReport`). Owner only. */
+
+export const PAYMENT_METHODS = ['cash', 'card', 'click', 'payme'] as const
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number]
+
+export type InvoiceStatus = 'pending' | 'paid' | 'cancelled'
+
+/** The list filter: `overdue` is pending past its due time. */
+export const INVOICE_FILTERS = ['pending', 'overdue', 'paid', 'cancelled'] as const
+export type InvoiceFilter = (typeof INVOICE_FILTERS)[number]
+
+export type InvoiceListItem = {
+  id: number
+  cookId: number
+  cookName: string
+  cookStatus: CookStatus
+  /** `yyyy-MM-dd`, the billed month's first day. */
+  periodStart: string
+  /** `yyyy-MM-dd`, the next month's first day (exclusive). */
+  periodEnd: string
+  amount: number
+  monthlyPrice: number
+  perOrderPrice: number
+  orderCount: number
+  status: InvoiceStatus
+  overdue: boolean
+  dueAt: string
+  paidAt: string | null
+  method: PaymentMethod | null
+  createdAt: string
+}
+
+export type InvoiceListResponse = {
+  items: InvoiceListItem[]
+  total: number
+  page: number
+  pageSize: number
+}
+
+export type InvoiceListQuery = {
+  status?: InvoiceFilter
+  /** `yyyy-MM`. */
+  period?: string
+  cookId?: number
+  page?: number
+}
+
+export type InvoiceActionResponse = {
+  id: number
+  cookId: number
+  amount: number
+  status: InvoiceStatus
+  paidAt: string | null
+  method: PaymentMethod | null
+  cookStatus: CookStatus
+}
+
+export type PlanRequest = {
+  name: string
+  monthlyPrice: number
+  perOrderPrice: number
+  trialDays: number
+  active?: boolean
+}
+
+export type BillingSettings = {
+  cardNumber: string | null
+  cardHolder: string | null
+  dueDays: number
+}
+
+export type BillingReportMonth = { month: string; received: number; billed: number }
+
+export type BillingDebtor = {
+  cookId: number
+  cookName: string
+  cookStatus: CookStatus
+  amount: number
+  invoices: number
+  oldestDueAt: string
+}
+
+export type BillingReportResponse = {
+  months: BillingReportMonth[]
+  expected: number
+  arrears: number
+  debtors: BillingDebtor[]
+}
+
+/** Server limits (`PlanRules`, `BillingRules`, `InvoiceEndpoints`). */
+export const MAX_PLAN_NAME_LENGTH = 64
+export const MAX_MONTHLY_PRICE = 10_000_000
+export const MAX_PER_ORDER_PRICE = 100_000
+export const MAX_PLAN_TRIAL_DAYS = 90
+export const MAX_DUE_DAYS = 60
+export const MAX_CANCEL_REASON_LENGTH = 500
+export const MAX_CARD_HOLDER_LENGTH = 64
