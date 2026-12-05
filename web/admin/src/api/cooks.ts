@@ -3,6 +3,7 @@ import { useApi } from './apiContext.ts'
 import { queryKeys } from './queryKeys.ts'
 import type {
   CookActivityResponse,
+  CookAddressesResponse,
   CookBotResponse,
   CookDetail,
   CookListQuery,
@@ -72,6 +73,14 @@ export function useCookBot(id: number) {
   return useQuery({
     queryKey: queryKeys.cookBot(id),
     queryFn: ({ signal }) => api.request<CookBotResponse>(`/api/admin/cooks/${id}/bot`, { signal }),
+  })
+}
+
+export function useCookAddresses(id: number) {
+  const api = useApi()
+  return useQuery({
+    queryKey: queryKeys.cookAddresses(id),
+    queryFn: ({ signal }) => api.request<CookAddressesResponse>(`/api/admin/cooks/${id}/addresses`, { signal }),
   })
 }
 

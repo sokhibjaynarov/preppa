@@ -379,6 +379,19 @@ export const uz = {
   'groupBotStatus.kicked': 'Chiqarib yuborilgan',
   'menuPostStatus.pending': 'Kutilmoqda',
   'menuPostStatus.posted': 'Yuborilgan',
-  'menuPostStatus.failed': 'Xato',} as const
+  'menuPostStatus.failed': 'Xato',
+  'cook.tab.manzillar': 'Manzillar',
+  'addresses.note': 'Oxirgi 30 kun (menyu sanasi bo‘yicha)',
+  'addresses.table': 'Umumiy manzillar',
+  'addresses.empty': 'Umumiy manzil yo‘q',
+  'addresses.inactive': 'faol emas',
+  'addresses.personal': 'Shaxsiy manzillar: {count} ta, 30 kunda {orders} ta buyurtma',
+  'addresses.col.name': 'Nomi',
+  'addresses.col.address': 'Manzil',
+  'addresses.col.contact': 'Aloqa',
+  'addresses.col.orders': 'Buyurtmalar',
+  'addresses.col.menus': 'Menyular',
+  'addresses.col.bonus': 'Bonusga yetgan',
+  'addresses.col.share': 'Ulushi',} as const
 
 export type MessageKey = keyof typeof uz

@@ -380,4 +380,17 @@ export const ru: Record<MessageKey, string> = {
   'groupBotStatus.kicked': 'Удалён',
   'menuPostStatus.pending': 'Ожидает',
   'menuPostStatus.posted': 'Отправлен',
-  'menuPostStatus.failed': 'Ошибка',}
+  'menuPostStatus.failed': 'Ошибка',
+  'cook.tab.manzillar': 'Адреса',
+  'addresses.note': 'Последние 30 дней (по дате меню)',
+  'addresses.table': 'Общие адреса',
+  'addresses.empty': 'Общих адресов нет',
+  'addresses.inactive': 'неактивен',
+  'addresses.personal': 'Личные адреса: {count}, заказов за 30 дней: {orders}',
+  'addresses.col.name': 'Название',
+  'addresses.col.address': 'Адрес',
+  'addresses.col.contact': 'Контакт',
+  'addresses.col.orders': 'Заказы',
+  'addresses.col.menus': 'Меню',
+  'addresses.col.bonus': 'Достигли бонуса',
+  'addresses.col.share': 'Доля',}

@@ -11,12 +11,13 @@ import { QueryError } from '../../components/QueryError.tsx'
 import { t } from '../../i18n/index.ts'
 import { useIsOwner } from '../../auth/adminSessionContext.ts'
 import { ActivityTab } from './ActivityTab.tsx'
+import { AddressesTab } from './AddressesTab.tsx'
 import { BillingTab } from './BillingTab.tsx'
 import { BotTab } from './BotTab.tsx'
 import { CookHeader } from './CookHeader.tsx'
 import { GeneralTab } from './GeneralTab.tsx'
 
-const TABS = ['umumiy', 'faollik', 'bot', 'billing'] as const
+const TABS = ['umumiy', 'faollik', 'bot', 'manzillar', 'billing'] as const
 type CookTab = (typeof TABS)[number]
 
 function panelId(tab: CookTab): string {
@@ -86,6 +87,7 @@ function CookCard({ id }: { id: number }) {
         {tab === 'umumiy' && <GeneralTab cook={cook.data} />}
         {tab === 'faollik' && <ActivityTab cookId={id} />}
         {tab === 'bot' && <BotTab cookId={id} />}
+        {tab === 'manzillar' && <AddressesTab cookId={id} />}
         {tab === 'billing' && <BillingTab cook={cook.data} />}
       </VStack>
     </VStack>

@@ -319,3 +319,25 @@ export type CookGroup = {
 }
 
 export type CookBotResponse = { bot: CookBot | null; groups: CookGroup[] }
+
+export type CookSharedAddress = {
+  id: number
+  name: string
+  active: boolean
+  addressText: string | null
+  contactName: string | null
+  contactPhone: string | null
+  orders: number
+  menus: number
+  bonusReached: number
+  /** bonusReached / menus, 0 without menus. */
+  bonusShare: number
+}
+
+/** Personal addresses arrive only as two numbers. */
+export type CookAddressesResponse = {
+  days: number
+  shared: CookSharedAddress[]
+  personalCount: number
+  personalOrders: number
+}

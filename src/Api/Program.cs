@@ -107,6 +107,7 @@ app.MapAdminCookEndpoints();
 app.MapImpersonationEndpoints();
 app.MapCookBlockEndpoints();
 app.MapAdminCookBotEndpoints();
+app.MapAdminCookAddressEndpoints();
 app.MapPlanEndpoints();
 app.MapBillingSettingsEndpoints();
 app.MapBillingReportEndpoints();
