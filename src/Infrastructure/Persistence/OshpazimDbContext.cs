@@ -38,6 +38,10 @@ public sealed partial class OshpazimDbContext(DbContextOptions<OshpazimDbContext
 
     public DbSet<BotError> BotErrors => Set<BotError>();
 
+    public DbSet<ImpersonationSession> ImpersonationSessions => Set<ImpersonationSession>();
+
+    public DbSet<WebhookCheck> WebhookChecks => Set<WebhookCheck>();
+
     public DbSet<ReceivedUpdate> ReceivedUpdates => Set<ReceivedUpdate>();
 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();

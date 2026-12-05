@@ -4,12 +4,14 @@ export type CourierLinkState = 'active' | 'expired' | 'revoked'
 export type CookCourierAddress = {
   id: number
   kind: 'shared' | 'personal'
-  /** "IT Park", or "Aziz (Uy)" for a personal address. */
+  /** "IT Park", or "Aziz (Uy)" for a personal address; only "Aziz" when `hidden`. */
   title: string
   orders: number
   cash: number
   /** The live link the stop is on; null when no courier carries it yet. */
   linkId: number | null
+  /** A personal address hidden from an admin acting as the cook (step 14): shown as "Aziz (Shaxsiy manzil)". */
+  hidden: boolean
 }
 
 export type CookCourierPayment = {
@@ -26,7 +28,7 @@ export type CookCourierLink = {
   id: number
   courierName: string | null
   state: CourierLinkState
-  /** Only a live link has one. */
+  /** Only a live link has one, and never for an admin acting as the cook (step 14). */
   url: string | null
   addressIds: number[]
   createdAt: string

@@ -66,7 +66,8 @@ public sealed record CookDetailResponse(
     DateTimeOffset? LastActivity,
     long Orders7Days,
     int ActiveStreak,
-    long PlatformDebt);
+    long PlatformDebt,
+    string? TelegramLink);
 
 /// <summary>The owner's edit of a cook's "Umumiy" tab: every field is sent (null clears plan, source and notes).</summary>
 public sealed record UpdateCookRequest(CookStatus? Status, long? PlanId, string? Source, string? Notes);
@@ -182,7 +183,7 @@ public static partial class AdminCookEndpoints
         return TypedResults.File(bytes, "text/csv; charset=utf-8", "oshpazlar.csv");
     }
 
-    private static async Task<Results<Ok<CookDetailResponse>, NotFound>> GetAsync(
+    internal static async Task<Results<Ok<CookDetailResponse>, NotFound>> GetAsync(
         long id, ClaimsPrincipal user, PlatformStats stats, OshpazimDbContext db, ImageUrls urls, CancellationToken cancellationToken)
     {
         if ((await stats.CooksAsync(stats.Now, [id], cancellationToken)).SingleOrDefault() is not { } cook)
@@ -218,7 +219,28 @@ public static partial class AdminCookEndpoints
             cook.LastActivity,
             cook.Orders7Days,
             cook.ActiveStreak,
-            cook.PlatformDebt));
+            cook.PlatformDebt,
+            TelegramLink(extra.Username, cook.Phone, PhoneMask.IsOwner(user))));
+    }
+
+    /// <summary>
+    /// "Telegram'da yozish": the owner's username link; without one only the owner (who sees the whole phone) gets a
+    /// <c>t.me/+&lt;digits&gt;</c> link, so support never gets the hidden phone through the link.
+    /// </summary>
+    internal static string? TelegramLink(string? username, string? phone, bool isOwner)
+    {
+        if (!string.IsNullOrWhiteSpace(username))
+        {
+            return "https://t.me/" + username.Trim().TrimStart('@');
+        }
+
+        if (!isOwner || phone is null)
+        {
+            return null;
+        }
+
+        var digits = new string(phone.Where(char.IsAsciiDigit).ToArray());
+        return digits.Length == 0 ? null : "https://t.me/+" + digits;
     }
 
     private static async Task<Results<Ok<CookActivityResponse>, NotFound>> ActivityAsync(
@@ -287,7 +309,7 @@ public static partial class AdminCookEndpoints
     /// Locks the cook row (FOR UPDATE) for an owner's edit: two edits run one at a time on fresh data, and a menu
     /// publish (it takes the cook FOR SHARE before the menu) waits for the edit and sees its status.
     /// </summary>
-    private static async Task LockCookAsync(OshpazimDbContext db, long id, CancellationToken cancellationToken) =>
+    internal static async Task LockCookAsync(OshpazimDbContext db, long id, CancellationToken cancellationToken) =>
         await db.Database.ExecuteSqlAsync($"SELECT id FROM cooks WHERE id = {id} FOR UPDATE", cancellationToken);
 
     private static async Task<Results<Ok<CookDetailResponse>, NotFound, ValidationProblem>> UpdateAsync(
@@ -373,17 +395,7 @@ public static partial class AdminCookEndpoints
         // status checks keep an already open menu as it is.
         if (!wasSuspended && cook.Status == CookStatus.Suspended)
         {
-            var scheduled = db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
-                .Where(menu => menu.CookId == id && menu.Status == MenuStatus.Scheduled)
-                .Select(menu => menu.Id);
-            await db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name])
-                .Where(post => post.CookId == id && scheduled.Contains(post.MenuId))
-                .ExecuteDeleteAsync(cancellationToken);
-            await db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
-                .Where(menu => menu.CookId == id && menu.Status == MenuStatus.Scheduled)
-                .ExecuteUpdateAsync(
-                    set => set.SetProperty(menu => menu.Status, MenuStatus.Draft).SetProperty(menu => menu.PublishAt, (DateTimeOffset?)null),
-                    cancellationToken);
+            await UnscheduleMenusAsync(db, id, cancellationToken);
         }
 
         await transaction.CommitAsync(cancellationToken);
@@ -392,6 +404,22 @@ public static partial class AdminCookEndpoints
             Ok<CookDetailResponse> ok => ok,
             _ => TypedResults.NotFound(),
         };
+    }
+
+    /// <summary>Scheduled menus of a cook that just became suspended go back to draft; their posts are dropped.</summary>
+    internal static async Task UnscheduleMenusAsync(OshpazimDbContext db, long id, CancellationToken cancellationToken)
+    {
+        var scheduled = db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(menu => menu.CookId == id && menu.Status == MenuStatus.Scheduled)
+            .Select(menu => menu.Id);
+        await db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(post => post.CookId == id && scheduled.Contains(post.MenuId))
+            .ExecuteDeleteAsync(cancellationToken);
+        await db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(menu => menu.CookId == id && menu.Status == MenuStatus.Scheduled)
+            .ExecuteUpdateAsync(
+                set => set.SetProperty(menu => menu.Status, MenuStatus.Draft).SetProperty(menu => menu.PublishAt, (DateTimeOffset?)null),
+                cancellationToken);
     }
 
     private static async Task<Results<Ok<CookDetailResponse>, NotFound, ValidationProblem>> ExtendTrialAsync(

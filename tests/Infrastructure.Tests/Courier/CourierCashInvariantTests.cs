@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Orders;
+using Oshpazim.Infrastructure.Audit;
 using Oshpazim.Infrastructure.Courier;
 using Oshpazim.Infrastructure.Orders;
 
@@ -47,7 +48,7 @@ public sealed class CourierCashInvariantTests(PostgresFixture fixture)
                     op = "confirm";
                     if (await PendingOfAsync(db, orderId) is long id)
                     {
-                        var result = await new CourierPaymentConfirmations(db, world.Clock).ConfirmAsync(id, world.Seed.OwnerUserId, Ct);
+                        var result = await new CourierPaymentConfirmations(db, world.Clock).ConfirmAsync(id, AuditActor.Cook(world.Seed.OwnerUserId), Ct);
                         Assert.True(result.Error is null or CourierConfirmError.ExceedsDebt, $"step {step}: {result.Error}");
                     }
                 }
@@ -56,13 +57,13 @@ public sealed class CourierCashInvariantTests(PostgresFixture fixture)
                     op = "reject";
                     if (await PendingOfAsync(db, orderId) is long id)
                     {
-                        Assert.Null((await new CourierPaymentConfirmations(db, world.Clock).RejectAsync(id, world.Seed.OwnerUserId, Ct)).Error);
+                        Assert.Null((await new CourierPaymentConfirmations(db, world.Clock).RejectAsync(id, AuditActor.Cook(world.Seed.OwnerUserId), Ct)).Error);
                     }
                 }
                 else if (roll < 85)
                 {
                     op = "cook-paid";
-                    var result = await new OrderPayments(db, world.Clock).MarkOrderPaidAsync(orderId, PaymentMethod.Cash, world.Seed.OwnerUserId, Ct);
+                    var result = await new OrderPayments(db, world.Clock).MarkOrderPaidAsync(orderId, PaymentMethod.Cash, AuditActor.Cook(world.Seed.OwnerUserId), Ct);
                     Assert.True(result.Error is null or PaymentError.PendingCourierPayments or PaymentError.OrderCancelled, $"step {step}: {result.Error}");
                 }
                 else if (roll < 97)
@@ -72,7 +73,7 @@ public sealed class CourierCashInvariantTests(PostgresFixture fixture)
                     if (unpaid.Sum(order => order.Remaining) is > 0 and var owed)
                     {
                         var result = await new CustomerPayments(db, world.Clock).RecordAsync(
-                            world.Seed.Customers[customer], Guid.NewGuid(), random.NextInt64(1, owed + 1), PaymentMethod.Cash, null, world.Seed.OwnerUserId, Ct);
+                            world.Seed.Customers[customer], Guid.NewGuid(), random.NextInt64(1, owed + 1), PaymentMethod.Cash, null, AuditActor.Cook(world.Seed.OwnerUserId), Ct);
                         Assert.Null(result.Error);
                     }
                 }
@@ -124,19 +125,19 @@ public sealed class CourierCashInvariantTests(PostgresFixture fixture)
             async Task Confirm()
             {
                 await using var db = fixture.CreateContext(world.CookId);
-                await new CourierPaymentConfirmations(db, world.Clock).ConfirmAsync(paymentId, world.Seed.OwnerUserId, Ct);
+                await new CourierPaymentConfirmations(db, world.Clock).ConfirmAsync(paymentId, AuditActor.Cook(world.Seed.OwnerUserId), Ct);
             }
 
             async Task Reject()
             {
                 await using var db = fixture.CreateContext(world.CookId);
-                await new CourierPaymentConfirmations(db, world.Clock).RejectAsync(paymentId, world.Seed.OwnerUserId, Ct);
+                await new CourierPaymentConfirmations(db, world.Clock).RejectAsync(paymentId, AuditActor.Cook(world.Seed.OwnerUserId), Ct);
             }
 
             async Task CookPays()
             {
                 await using var db = fixture.CreateContext(world.CookId);
-                await new OrderPayments(db, world.Clock).MarkOrderPaidAsync(world.Orders[0], PaymentMethod.Cash, world.Seed.OwnerUserId, Ct);
+                await new OrderPayments(db, world.Clock).MarkOrderPaidAsync(world.Orders[0], PaymentMethod.Cash, AuditActor.Cook(world.Seed.OwnerUserId), Ct);
             }
 
             await Task.WhenAll(Confirm(), Confirm(), Reject(), CookPays());

@@ -237,3 +237,22 @@ describe('CookPage', () => {
     await waitFor(() => expect(within(table).getAllByRole('button', { name: t('invoice.markPaid') })).toHaveLength(1))
   })
 })
+
+describe('CookPage tabs', () => {
+  const tabKeys = ['umumiy', 'faollik', 'bot', 'manzillar', 'billing', 'xatolar', 'audit'] as const
+
+  it('cook page has seven tabs for owner, six for support', async () => {
+    mockApi(cookRoutes())
+    const owner = renderApp('/cooks/5', 'owner')
+    await screen.findByRole('heading', { level: 1, name: 'Dilnoza opa' })
+    expect(screen.getAllByRole('tab')).toHaveLength(7)
+    for (const key of tabKeys) expect(screen.getByRole('tab', { name: t(`cook.tab.${key}`) })).toBeInTheDocument()
+    owner.unmount()
+
+    mockApi(cookRoutes())
+    renderApp('/cooks/5', 'support')
+    await screen.findByRole('heading', { level: 1, name: 'Dilnoza opa' })
+    expect(screen.getAllByRole('tab')).toHaveLength(6)
+    expect(screen.queryByRole('tab', { name: t('cook.tab.billing') })).not.toBeInTheDocument()
+  })
+})

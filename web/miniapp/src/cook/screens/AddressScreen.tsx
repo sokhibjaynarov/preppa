@@ -8,6 +8,7 @@ import { useMainButton } from '../../telegram/sdk.ts'
 import { clearDraft, peekDraft, saveDraft } from '../../ui/formDraft.ts'
 import { Button, ErrorText, Field, FieldRow, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { toNumber } from '../../ui/helpers.ts'
+import { useImpersonation } from '../impersonation.ts'
 import { keys, useSave, useSettings } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
@@ -24,6 +25,8 @@ function CookLocationFallback({ onPoint, beforeOpen }: { onPoint: (point: { lat:
 function AddressForm({ address }: { address?: Address }) {
   const api = useApi()
   const navigation = useNavigation()
+  // The bot fallback messages the cook's own chat, not the admin acting as the cook (403 impersonation_not_allowed).
+  const impersonating = useImpersonation() !== null
   // Typing saved before the bot's chat opened (the map fallback) comes back, once.
   const [draft] = useState(() => peekDraft('cook', address?.id ?? null))
   useEffect(() => {
@@ -90,8 +93,12 @@ function AddressForm({ address }: { address?: Address }) {
           value={point}
           onChange={setPoint}
           fallback={
-            // Plan decision 7: an old phone without a map still saves a shared address, through the cook's own bot.
-            <CookLocationFallback onPoint={setPoint} beforeOpen={() => saveDraft('cook', address?.id ?? null, values)} />
+            impersonating ? (
+              <p className="text-sm text-tg-hint">{t('code_impersonation_not_allowed')}</p>
+            ) : (
+              // Plan decision 7: an old phone without a map still saves a shared address, through the cook's own bot.
+              <CookLocationFallback onPoint={setPoint} beforeOpen={() => saveDraft('cook', address?.id ?? null, values)} />
+            )
           }
         />
         <FieldRow columns={3}>

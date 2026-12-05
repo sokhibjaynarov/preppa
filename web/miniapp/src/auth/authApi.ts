@@ -1,11 +1,16 @@
 export type Role = 'customer' | 'cook'
 
+/** An admin acting as the cook ("Oshpaz nomidan kirish"): the cook's name for the banner and whether it may write. */
+export type ImpersonationInfo = { cookName: string; canWrite: boolean }
+
 export type MiniAppSession = {
   token: string
   expiresAt: string
   userId: number
   cookId: number
   roles: Role[]
+  /** Only on a session from an admin's one-time code. */
+  impersonation?: ImpersonationInfo
 }
 
 /** The server rejected the credentials (400 or 401). */
@@ -13,6 +18,14 @@ export class AuthRejectedError extends Error {
   constructor() {
     super('Mini App sign-in was rejected')
     this.name = 'AuthRejectedError'
+  }
+}
+
+/** The admin's one-time code is unknown, used or expired (400 `invalid_code`). */
+export class InvalidCodeError extends Error {
+  constructor() {
+    super('The impersonation code was rejected')
+    this.name = 'InvalidCodeError'
   }
 }
 
@@ -67,4 +80,36 @@ export async function signIn(
   }
   if (!isMiniAppSession(body)) throw new AuthNetworkError()
   return body
+}
+
+/**
+ * "Oshpaz nomidan kirish": the one-time code from `#imp=` for a cook session (`POST /api/auth/impersonation/exchange`,
+ * anonymous). Single-use, so it is sent once and never retried; neither the code nor the token is logged.
+ */
+export async function exchangeImpersonationCode(code: string): Promise<MiniAppSession> {
+  let response: Response
+  try {
+    response = await fetch('/api/auth/impersonation/exchange', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
+    })
+  } catch {
+    throw new AuthNetworkError()
+  }
+
+  if (response.status === 400) throw new InvalidCodeError()
+  if (!response.ok) throw new AuthNetworkError()
+
+  let body: unknown
+  try {
+    body = (await response.json()) as unknown
+  } catch {
+    throw new AuthNetworkError()
+  }
+  if (!isMiniAppSession(body)) throw new AuthNetworkError()
+  const { cookName, canWrite } = body as Record<string, unknown>
+  if (typeof cookName !== 'string' || typeof canWrite !== 'boolean') throw new AuthNetworkError()
+  const { token, expiresAt, userId, cookId, roles } = body
+  return { token, expiresAt, userId, cookId, roles, impersonation: { cookName, canWrite } }
 }

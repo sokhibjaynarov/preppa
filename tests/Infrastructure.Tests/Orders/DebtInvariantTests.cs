@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Orders;
 using Oshpazim.Domain.Analytics;
+using Oshpazim.Infrastructure.Audit;
 using Oshpazim.Infrastructure.Orders;
 using Oshpazim.Infrastructure.Persistence.Views;
 using Oshpazim.Infrastructure.Reports;
@@ -76,7 +77,7 @@ public sealed class DebtInvariantTests(PostgresFixture fixture)
                 }
 
                 var ledgerBefore = await LedgerAsync(db, customer);
-                var result = await new CustomerPayments(db, clock).RecordAsync(customer, Guid.NewGuid(), amount, PaymentMethod.Cash, null, seed.OwnerUserId, Ct);
+                var result = await new CustomerPayments(db, clock).RecordAsync(customer, Guid.NewGuid(), amount, PaymentMethod.Cash, null, AuditActor.Cook(seed.OwnerUserId), Ct);
                 if (over)
                 {
                     Assert.Equal(CustomerPaymentError.ExceedsDebt, result.Error);

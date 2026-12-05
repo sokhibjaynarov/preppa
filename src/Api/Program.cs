@@ -80,6 +80,7 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 
 app.MapMeEndpoint();
 app.MapMiniAppAuthEndpoints();
+app.MapImpersonationAuthEndpoints();
 app.MapAdminAuthEndpoints();
 app.MapCookReadEndpoints();
 app.MapCookGroupEndpoints();
@@ -108,9 +109,21 @@ app.MapInvoiceEndpoints();
 app.MapInviteEndpoints();
 app.MapAdminDashboardEndpoints();
 app.MapAdminCookEndpoints();
+app.MapImpersonationEndpoints();
+app.MapCookBlockEndpoints();
+app.MapAdminCookBotEndpoints();
+app.MapAdminCookAddressEndpoints();
 app.MapPlanEndpoints();
 app.MapBillingSettingsEndpoints();
 app.MapBillingReportEndpoints();
+app.MapBotErrorEndpoints();
+app.MapMonitoringEndpoints();
+app.MapAuditEndpoints();
+app.MapAdminOrderEndpoints();
+app.MapBroadcastEndpoints();
+app.MapPlatformSettingsEndpoints();
+app.MapAdminUserEndpoints();
+app.MapMessageTemplateEndpoints();
 app.MapHangfireSessionEndpoint();
 
 await app.RunAsync();

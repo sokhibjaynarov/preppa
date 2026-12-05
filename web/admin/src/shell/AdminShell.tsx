@@ -37,8 +37,17 @@ export function AdminShell({ children }: { children: ReactNode }) {
               href="/cooks"
               isSelected={pathname === '/cooks' || pathname.startsWith('/cooks/')}
             />
+            <SideNavItem label={t('nav.orders')} href="/orders" isSelected={pathname === '/orders'} />
             {isOwner && (
               <SideNavItem label={t('nav.billing')} href="/billing" isSelected={pathname === '/billing'} />
+            )}
+            {isOwner && (
+              <SideNavItem label={t('nav.broadcasts')} href="/broadcasts" isSelected={pathname === '/broadcasts'} />
+            )}
+            <SideNavItem label={t('nav.monitoring')} href="/monitoring" isSelected={pathname === '/monitoring'} />
+            <SideNavItem label={t('nav.audit')} href="/audit" isSelected={pathname === '/audit'} />
+            {isOwner && (
+              <SideNavItem label={t('nav.settings')} href="/settings" isSelected={pathname === '/settings'} />
             )}
             {isOwner && <HangfireNavItem />}
           </SideNavSection>

@@ -33,6 +33,28 @@ describe('owner and support', () => {
     expect(screen.getByRole('button', { name: t('cooks.export') })).toBeInTheDocument()
   })
 
+  it('support sees Buyurtmalar, Monitoring, Audit but not Xabarnoma, Sozlamalar, Billing', async () => {
+    mockApi(routes)
+    renderApp('/', 'support')
+
+    await screen.findByRole('link', { name: t('nav.orders') })
+    expect(screen.getByRole('link', { name: t('nav.monitoring') })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: t('nav.audit') })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: t('nav.broadcasts') })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: t('nav.settings') })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: t('nav.billing') })).not.toBeInTheDocument()
+  })
+
+  it('owner sees Xabarnoma, Sozlamalar and Billing as well', async () => {
+    mockApi(routes)
+    renderApp('/', 'owner')
+
+    await screen.findByRole('link', { name: t('nav.orders') })
+    for (const key of ['nav.broadcasts', 'nav.settings', 'nav.billing'] as const) {
+      expect(screen.getByRole('link', { name: t(key) })).toBeInTheDocument()
+    }
+  })
+
   it('owner sees Hangfire, invite and the edit form', async () => {
     mockApi(routes)
     renderApp('/cooks/5', 'owner')

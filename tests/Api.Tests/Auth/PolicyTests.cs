@@ -22,6 +22,7 @@ public sealed class PolicyTests(ApiPostgresFixture fixture)
         MiniAppCustomerWithoutCookId,
         MiniAppClaimingOwner,
         AdminClaimingCook,
+        Impersonation,
     }
 
     private static readonly string[] AllPolicies = [Policies.Customer, Policies.Cook, Policies.Admin, Policies.Owner];
@@ -34,6 +35,7 @@ public sealed class PolicyTests(ApiPostgresFixture fixture)
     [InlineData(TokenKind.MiniAppCustomerWithoutCookId)]
     [InlineData(TokenKind.MiniAppClaimingOwner)]
     [InlineData(TokenKind.AdminClaimingCook)]
+    [InlineData(TokenKind.Impersonation, Policies.Cook)]
     public async Task Policies_GrantExactlyTheSpecPermissions(TokenKind kind, params string[] granted)
     {
         var user = await AuthenticateAsync(CreateToken(kind));
@@ -58,6 +60,9 @@ public sealed class PolicyTests(ApiPostgresFixture fixture)
             TokenKind.MiniAppCustomerWithoutCookId => TestTokens.Sign(WithoutCookId(TestTokens.MiniAppClaims("customer", "cook"))),
             TokenKind.MiniAppClaimingOwner => TestTokens.Sign(TestTokens.MiniAppClaims("owner", "support")),
             TokenKind.AdminClaimingCook => TestTokens.Sign(TestTokens.MiniAppClaims("customer", "cook"), audience: "admin"),
+
+            // An admin acting as cook 3 (step 14): the cook panel only, never a customer or an admin session.
+            TokenKind.Impersonation => issuer.IssueImpersonation(1, 2, Oshpazim.Domain.Users.AdminRole.Owner, 3, 4, 5, canWrite: true, DateTimeOffset.UtcNow.AddMinutes(30)).Token,
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
     }

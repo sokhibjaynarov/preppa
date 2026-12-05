@@ -26,6 +26,9 @@ public static class AuthServiceCollectionExtensions
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<JwtIssuer>();
+        services.AddScoped<ImpersonationSessions>();
+        services.AddHttpContextAccessor();
+        services.AddScoped<CookViewer>();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
         services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
@@ -49,7 +52,11 @@ public static class AuthServiceCollectionExtensions
         // No failure reason (expired, bad signature) in WWW-Authenticate: clients only learn "401".
         jwt.IncludeErrorDetails = false;
 
-        jwt.Events = new JwtBearerEvents { OnTokenValidated = AdminTokenRevalidation.ValidateAsync };
+        jwt.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = AdminTokenRevalidation.ValidateAsync,
+            OnChallenge = AdminTokenRevalidation.ChallengeAsync,
+        };
 
         jwt.TokenValidationParameters =new TokenValidationParameters
         {

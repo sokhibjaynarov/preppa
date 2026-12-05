@@ -6,6 +6,7 @@ using Oshpazim.Domain.Analytics;
 using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Orders;
 using Oshpazim.Domain.Platform;
+using Oshpazim.Infrastructure.Audit;
 using Oshpazim.Infrastructure.Persistence;
 
 namespace Oshpazim.Infrastructure.Orders;
@@ -79,7 +80,7 @@ public sealed class CustomerPayments(OshpazimDbContext db, TimeProvider clock)
         long amount,
         PaymentMethod method,
         string? note,
-        long actorUserId,
+        AuditActor actor,
         CancellationToken cancellationToken)
     {
         if (amount is <= 0 or > MaxAmount || clientRequestId == Guid.Empty)
@@ -105,7 +106,7 @@ public sealed class CustomerPayments(OshpazimDbContext db, TimeProvider clock)
 
         try
         {
-            return await RecordLockedAsync(cookCustomerId, clientRequestId, amount, method, note, actorUserId, cancellationToken);
+            return await RecordLockedAsync(cookCustomerId, clientRequestId, amount, method, note, actor, cancellationToken);
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: UniqueViolation })
         {
@@ -148,7 +149,7 @@ public sealed class CustomerPayments(OshpazimDbContext db, TimeProvider clock)
         long amount,
         PaymentMethod method,
         string? note,
-        long actorUserId,
+        AuditActor actor,
         CancellationToken cancellationToken)
     {
         var cookId = CookId;
@@ -187,7 +188,7 @@ public sealed class CustomerPayments(OshpazimDbContext db, TimeProvider clock)
             Method = method,
             Status = PaymentStatus.Confirmed,
             Note = note,
-            CreatedBy = actorUserId,
+            CreatedBy = actor.UserId,
             ClientRequestId = clientRequestId,
         };
         db.Payments.Add(payment);
@@ -213,7 +214,7 @@ public sealed class CustomerPayments(OshpazimDbContext db, TimeProvider clock)
                 Amount = line.Amount,
                 OrderId = line.OrderId,
                 PaymentId = payment.Id,
-                CreatedBy = actorUserId,
+                CreatedBy = actor.UserId,
             });
         }
 
@@ -225,8 +226,10 @@ public sealed class CustomerPayments(OshpazimDbContext db, TimeProvider clock)
         }).ToArray());
         db.AuditLog.Add(new AuditLogEntry
         {
-            ActorType = AuditActorType.Cook,
-            ActorUserId = actorUserId,
+            ActorType = actor.Type,
+            ActorUserId = actor.UserId,
+            ImpersonatingCookId = actor.ImpersonatingCookId,
+            Reason = actor.Reason,
             CookId = cookId,
             Action = "payment_recorded",
             Entity = "cook_customer",
@@ -245,7 +248,7 @@ public sealed class CustomerPayments(OshpazimDbContext db, TimeProvider clock)
         db.Events.Add(new AnalyticsEvent
         {
             CookId = cookId,
-            UserId = actorUserId,
+            UserId = actor.UserId,
             Type = EventType.PaymentMarked,
             Payload = new JsonObject { ["payment_id"] = payment.Id, ["amount"] = amount, ["orders"] = lines.Count }.ToJsonString(),
         });

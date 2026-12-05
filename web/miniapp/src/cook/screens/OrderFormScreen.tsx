@@ -5,8 +5,10 @@ import { money } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { Button, Confirm, ErrorText, Field, FieldRow, Loading, Screen, Section, Select, Status, TextArea } from '../../ui/ui.tsx'
+import { placeName } from '../../ui/address.ts'
 import { toNumber } from '../../ui/helpers.ts'
 import { rowGap } from '../../ui/tokens.ts'
+import { useImpersonation } from '../impersonation.ts'
 import { keys, useAddresses, useCustomerAddresses, useCustomers, useMenu, useMenuOrders, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
@@ -97,6 +99,8 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
   const api = useApi()
   const navigation = useNavigation()
   const addresses = useAddresses()
+  // An admin acting as the cook never sees a personal address, so does not write one either (403 impersonation_not_allowed).
+  const impersonating = useImpersonation() !== null
   const [requestId] = useState(() => globalThis.crypto.randomUUID())
   const [added, setAdded] = useState<Customer[]>([])
   const all = [...customers, ...added.filter((extra) => !customers.some((customer) => customer.id === extra.id))]
@@ -205,14 +209,14 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
             { value: '', label: t('customerAddress') },
             ...(personal.data ?? []).map((address) => ({
               value: String(address.id),
-              label: address.addressText ? `${address.name} · ${address.addressText}` : address.name,
+              label: address.addressText ? `${placeName(address)} · ${address.addressText}` : placeName(address),
             })),
             ...(addresses.data ?? []).map((address) => ({ value: String(address.id), label: address.name })),
           ]}
         />
         {afterClose && <p className="mb-2 text-[13px] text-tg-hint">{t('orderClosedEditHint')}</p>}
         <ErrorText error={personal.error} />
-        {!afterClose && customer?.managedByCook && <NewCustomerAddress customerId={customer.id} onAdded={(address) => setAddressId(String(address.id))} />}
+        {!afterClose && !impersonating && customer?.managedByCook && <NewCustomerAddress customerId={customer.id} onAdded={(address) => setAddressId(String(address.id))} />}
       </Section>
       <Section title={t('menuDishes')}>
         {menu.items.map((item) => (

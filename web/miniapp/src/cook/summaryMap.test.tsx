@@ -44,4 +44,24 @@ describe('Xulosa map', () => {
     await vi.waitFor(() => expect(maplibre.fake.markers).toHaveLength(2))
     expect(maplibre.fake.markers.map((marker) => marker.getElement().getAttribute('aria-label'))).toEqual(['1. IT Park', '2. Aziz (Uy)'])
   })
+
+  // Step 14: an admin acting as the cook gets a personal stop with no place field and no point.
+  it("keeps a hidden personal stop off the map and names it 'Shaxsiy manzil'", async () => {
+    const hidden: MenuSummary = {
+      ...summary,
+      addresses: [
+        stop({ addressId: 3, name: 'IT Park', lat: 41.3385, lng: 69.3342, contactName: 'Zuhra', cash: 35000 }),
+        stop({ addressId: 30, name: null, kind: 'personal', contactName: 'Aziz', cash: 35000, hidden: true }),
+      ],
+    }
+    const { api } = fakeApi({ 'GET /api/cook/menus/5/summary': hidden, 'GET /api/maps/config': { styleUrl: 'https://tiles.example.test/s' } })
+
+    renderCook(api, { name: 'summary', menuId: 5 })
+
+    const delivery = await screen.findByRole('region', { name: "Yetkazish ro'yxati" })
+    expect(within(delivery).getByText('2. Aziz (Shaxsiy manzil): 1 ta')).toBeInTheDocument()
+    expect(within(delivery).getByRole('button', { name: "Shaxsiy manzil: naqd hammasi to'landi" })).toBeInTheDocument()
+    await vi.waitFor(() => expect(maplibre.fake.markers).toHaveLength(1))
+    expect(maplibre.fake.markers[0]!.getElement().getAttribute('aria-label')).toBe('1. IT Park')
+  })
 })

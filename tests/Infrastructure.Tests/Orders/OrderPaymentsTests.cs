@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Orders;
 using Oshpazim.Domain.Platform;
+using Oshpazim.Infrastructure.Audit;
 using Oshpazim.Infrastructure.Menus;
 using Oshpazim.Infrastructure.Orders;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
@@ -163,12 +164,12 @@ public sealed class OrderPaymentsTests(PostgresFixture fixture)
     private async Task<PaymentResult> PayAsync(OrderSeed seed, long orderId, PaymentMethod method)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        return await new OrderPayments(db, _clock).MarkOrderPaidAsync(orderId, method, seed.OwnerUserId, Ct);
+        return await new OrderPayments(db, _clock).MarkOrderPaidAsync(orderId, method, AuditActor.Cook(seed.OwnerUserId), Ct);
     }
 
     private async Task<PaymentResult> AddressAsync(OrderSeed seed)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        return await new OrderPayments(db, _clock).MarkAddressCashPaidAsync(seed.MenuId, seed.AddressId, seed.OwnerUserId, Ct);
+        return await new OrderPayments(db, _clock).MarkAddressCashPaidAsync(seed.MenuId, seed.AddressId, AuditActor.Cook(seed.OwnerUserId), Ct);
     }
 }

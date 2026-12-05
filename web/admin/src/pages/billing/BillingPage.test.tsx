@@ -12,7 +12,7 @@ const routes: ApiRoute[] = [
   { path: '/api/admin/billing/report', respond: () => json(billingReport) },
   {
     path: '/api/admin/billing/settings',
-    respond: () => json({ cardNumber: '8600 0000 0000 0000', cardHolder: 'Oshpazim', dueDays: 7 }),
+    respond: () => json({ cardNumber: '8600 0000 0000 0000', cardHolder: 'Oshpazim' }),
   },
 ]
 
@@ -203,7 +203,7 @@ describe('Billing page', () => {
       {
         method: 'PUT',
         path: '/api/admin/billing/settings',
-        respond: () => json({ cardNumber: '8600 0000 0000 0000', cardHolder: 'Oshpazim MChJ', dueDays: 10 }),
+        respond: () => json({ cardNumber: '8600 0000 0000 0000', cardHolder: 'Oshpazim MChJ' }),
       },
       ...routes,
     ])
@@ -220,7 +220,6 @@ describe('Billing page', () => {
       expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
         cardNumber: '8600 0000 0000 0000',
         cardHolder: 'Oshpazim MChJ',
-        dueDays: 7,
       }),
     )
   })

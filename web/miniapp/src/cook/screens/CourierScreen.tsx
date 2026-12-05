@@ -9,12 +9,16 @@ import type { PillTone } from '../../ui/display.tsx'
 import { rowGap } from '../../ui/tokens.ts'
 import { Alert, Button, Check, Confirm, Empty, ErrorText, Field, Loading, Screen, Section, Status } from '../../ui/ui.tsx'
 import { useSave } from '../../api/useSave.ts'
+import { useImpersonation } from '../impersonation.ts'
 import { keys, useSettings } from '../queries.ts'
 import { useApi } from '../routes.ts'
 import type { CookCourierAddress, CookCourierLink, CookCourierLinks, CookCourierPayment, CourierConfirmAll, CourierLinkState } from '../courierTypes.ts'
 import { useQuery } from '@tanstack/react-query'
 
 const courierKey = (menuId: number) => ['courier-links', menuId] as const
+
+/** A stop by name; a personal one hidden from an admin acting as the cook (step 14) is "Aziz (Shaxsiy manzil)". */
+const stopTitle = (address: CookCourierAddress) => (address.hidden ? `${address.title} (${t('personalAddressHidden')})` : address.title)
 
 const states: Record<CourierLinkState, { key: MessageKey; tone: PillTone }> = {
   active: { key: 'courierStateActive', tone: 'success' },
@@ -24,10 +28,13 @@ const states: Record<CourierLinkState, { key: MessageKey; tone: PillTone }> = {
 
 /**
  * The cook's courier links for a closed menu (step 13): pick the stops, make a link, send it; then the reconciliation
- * per link and the cash the courier entered, to confirm or reject.
+ * per link and the cash the courier entered, to confirm or reject. An admin acting as the cook (step 14) never hands out
+ * a courier link: no new link, share, copy or revoke (the server refuses them, 403 impersonation_not_allowed); the
+ * reconciliation and the cash stay.
  */
 export function CourierScreen({ menuId }: { menuId: number }) {
   const api = useApi()
+  const impersonating = useImpersonation() !== null
   const links = useQuery({
     queryKey: courierKey(menuId),
     queryFn: ({ signal }) => api.get<CookCourierLinks>(`/api/cook/menus/${menuId}/courier-links`, signal),
@@ -42,9 +49,9 @@ export function CourierScreen({ menuId }: { menuId: number }) {
       {data && data.addresses.length > 0 && (
         <>
           <Unassigned addresses={data.addresses} />
-          <NewLink menuId={menuId} addresses={data.addresses} />
+          {!impersonating && <NewLink menuId={menuId} addresses={data.addresses} />}
           {data.links.map((link) => (
-            <LinkCard key={link.id} menuId={menuId} link={link} addresses={data.addresses} />
+            <LinkCard key={link.id} menuId={menuId} link={link} addresses={data.addresses} handsOut={!impersonating} />
           ))}
         </>
       )}
@@ -57,7 +64,7 @@ function Unassigned({ addresses }: { addresses: CookCourierAddress[] }) {
   if (free.length === 0 || free.length === addresses.length) return null
   return (
     <p role="note" className="mb-3 rounded-control bg-warning/10 px-4 py-3 text-warning">
-      {t('courierUnassigned', { addresses: free.map((address) => address.title).join(', ') })}
+      {t('courierUnassigned', { addresses: free.map(stopTitle).join(', ') })}
     </p>
   )
 }
@@ -91,7 +98,7 @@ function NewLink({ menuId, addresses }: { menuId: number; addresses: CookCourier
         {addresses.map((address) => (
           <Check
             key={address.id}
-            label={`${t('courierStopOption', { address: address.title, orders: String(address.orders), sum: money(address.cash) })}${address.linkId !== null ? ` · ${t('courierOnLink')}` : ''}`}
+            label={`${t('courierStopOption', { address: stopTitle(address), orders: String(address.orders), sum: money(address.cash) })}${address.linkId !== null ? ` · ${t('courierOnLink')}` : ''}`}
             checked={address.linkId === null && picked.includes(address.id)}
             disabled={address.linkId !== null}
             onChange={(on) => toggle(address.id, on)}
@@ -130,7 +137,8 @@ function NewLink({ menuId, addresses }: { menuId: number; addresses: CookCourier
   )
 }
 
-function LinkCard({ menuId, link, addresses }: { menuId: number; link: CookCourierLink; addresses: CookCourierAddress[] }) {
+/** `handsOut`: share, copy and revoke the link (the cook's own panel, never an admin acting as the cook). */
+function LinkCard({ menuId, link, addresses, handsOut }: { menuId: number; link: CookCourierLink; addresses: CookCourierAddress[]; handsOut: boolean }) {
   const api = useApi()
   const [status, setStatus] = useState<string | null>(null)
   const [partial, setPartial] = useState(0)
@@ -141,7 +149,10 @@ function LinkCard({ menuId, link, addresses }: { menuId: number; link: CookCouri
   )
   const pending = link.payments.filter((payment) => payment.status === 'pending')
   const state = states[link.state]
-  const stops = link.addressIds.map((id) => addresses.find((address) => address.id === id)?.title).filter(Boolean)
+  const stops = link.addressIds
+    .map((id) => addresses.find((address) => address.id === id))
+    .filter((address) => address !== undefined)
+    .map(stopTitle)
 
   const share = async () => {
     if (!link.url) return
@@ -187,7 +198,7 @@ function LinkCard({ menuId, link, addresses }: { menuId: number; link: CookCouri
         </div>
       )}
 
-      {link.state === 'active' && link.url && (
+      {handsOut && link.state === 'active' && link.url && (
         <div className={`mb-3 grid grid-cols-2 ${rowGap}`}>
           <Button variant="primary" onClick={() => void share()}>
             {t('courierShare')}
@@ -196,7 +207,7 @@ function LinkCard({ menuId, link, addresses }: { menuId: number; link: CookCouri
         </div>
       )}
       <Status text={status} />
-      {link.state === 'active' && (
+      {handsOut && link.state === 'active' && (
         <Confirm label={t('courierRevoke')} confirmLabel={t('courierRevokeConfirm')} hint={t('courierRevokeHint')} busy={revoke.isPending} onConfirm={() => revoke.mutate(undefined)} />
       )}
       <ErrorText error={revoke.error} />

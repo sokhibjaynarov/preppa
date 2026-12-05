@@ -3,6 +3,7 @@ using Oshpazim.Domain.Bonuses;
 using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
+using Oshpazim.Infrastructure.Audit;
 using Oshpazim.Infrastructure.Orders;
 
 namespace Oshpazim.Infrastructure.Tests.Orders;
@@ -311,7 +312,7 @@ public sealed class AfterCloseEditTests(PostgresFixture fixture)
                 start.SignalAndWait(Ct);
                 await using var db = fixture.CreateContext(seed.CookId);
                 Assert.Null((await new CustomerPayments(db, _clock)
-                    .RecordAsync(seed.Customers[0], Guid.NewGuid(), 10_000, PaymentMethod.Cash, null, seed.OwnerUserId, Ct)).Error);
+                    .RecordAsync(seed.Customers[0], Guid.NewGuid(), 10_000, PaymentMethod.Cash, null, AuditActor.Cook(seed.OwnerUserId), Ct)).Error);
             }, Ct));
 
         await using var check = fixture.CreateContext(seed.CookId);
@@ -362,12 +363,12 @@ public sealed class AfterCloseEditTests(PostgresFixture fixture)
     {
         await using var db = fixture.CreateContext(seed.CookId);
         Assert.Null((await new CustomerPayments(db, _clock).RecordAsync(
-            seed.Customers[0], Guid.NewGuid(), amount, PaymentMethod.Cash, null, seed.OwnerUserId, Ct)).Error);
+            seed.Customers[0], Guid.NewGuid(), amount, PaymentMethod.Cash, null, AuditActor.Cook(seed.OwnerUserId), Ct)).Error);
     }
 
     private async Task PayOrderAsync(OrderSeed seed, long order)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        Assert.Equal([order], (await new OrderPayments(db, _clock).MarkOrderPaidAsync(order, PaymentMethod.Cash, seed.OwnerUserId, Ct)).PaidOrderIds);
+        Assert.Equal([order], (await new OrderPayments(db, _clock).MarkOrderPaidAsync(order, PaymentMethod.Cash, AuditActor.Cook(seed.OwnerUserId), Ct)).PaidOrderIds);
     }
 }

@@ -10,10 +10,13 @@ internal static class ModelConventions
     {
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
         {
-            // Business data is never deleted by cascade.
+            // Business data is never deleted by cascade, unless an entity configuration says so on purpose.
             foreach (var foreignKey in entityType.GetForeignKeys())
             {
-                foreignKey.DeleteBehavior = DeleteBehavior.Restrict;
+                if (((IConventionForeignKey)foreignKey).GetDeleteBehaviorConfigurationSource() != ConfigurationSource.Explicit)
+                {
+                    foreignKey.DeleteBehavior = DeleteBehavior.Restrict;
+                }
             }
 
             var table = entityType.GetTableName();

@@ -5,6 +5,7 @@ using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
 using Oshpazim.Domain.Platform;
+using Oshpazim.Infrastructure.Audit;
 using Oshpazim.Infrastructure.Persistence;
 
 namespace Oshpazim.Infrastructure.Orders;
@@ -34,10 +35,10 @@ public sealed record PaymentResult(IReadOnlyList<long> PaidOrderIds, PaymentErro
 /// The cook's "To'landi" mark (SPEC stage 1 "to'ladi belgisi", step 7 minimal form): for one order, or every unpaid
 /// cash order of an address ("Hammasi to'landi" after the courier collected the cash). Per order, in one transaction:
 /// a confirmed <c>payments</c> row, a <c>payment</c> ledger entry (+total, so the closing charge is balanced), the order
-/// paid, an <c>audit_log</c> row (actor <c>cook</c>) and a <c>payment_marked</c> event. Only orders of a closed or
-/// delivered menu: before the close there is no charge yet. A paid order is skipped, so pressing twice creates no
-/// second payment (the order row is locked FOR UPDATE). Step 10: a partly paid order is paid only what is left (from
-/// the ledger). Lock order as in <see cref="OrderService"/>: the customers (<see cref="CustomerLock"/>), menu FOR SHARE,
+/// paid, an <c>audit_log</c> row (the <see cref="AuditActor"/>: the cook, or an owner acting as the cook) and a
+/// <c>payment_marked</c> event. Only orders of a closed or delivered menu: before the close there is no charge yet. A
+/// paid order is skipped, so pressing twice creates no second payment (the order row is locked FOR UPDATE). Step 10: a
+/// partly paid order is paid only what is left (from the ledger). Lock order as in <see cref="OrderService"/>: the customers (<see cref="CustomerLock"/>), menu FOR SHARE,
 /// then orders FOR UPDATE in id order.
 /// </summary>
 public sealed class OrderPayments(OshpazimDbContext db, TimeProvider clock)
@@ -45,7 +46,7 @@ public sealed class OrderPayments(OshpazimDbContext db, TimeProvider clock)
     private long CookId => db.CurrentCookId ?? throw new InvalidOperationException("Payments need the cook's tenant.");
 
     public async Task<PaymentResult> MarkOrderPaidAsync(
-        long orderId, PaymentMethod method, long actorUserId, CancellationToken cancellationToken)
+        long orderId, PaymentMethod method, AuditActor actor, CancellationToken cancellationToken)
     {
         if (method is not (PaymentMethod.Cash or PaymentMethod.Card))
         {
@@ -59,12 +60,12 @@ public sealed class OrderPayments(OshpazimDbContext db, TimeProvider clock)
             return new PaymentResult([], PaymentError.NotFound);
         }
 
-        return await MarkAsync(menuId.Value, [orderId], _ => method, actorUserId, cancellationToken);
+        return await MarkAsync(menuId.Value, [orderId], _ => method, actor, cancellationToken);
     }
 
     /// <summary>Every unpaid cash order of the address on this menu (credit and card orders are left alone).</summary>
     public async Task<PaymentResult> MarkAddressCashPaidAsync(
-        long menuId, long addressId, long actorUserId, CancellationToken cancellationToken)
+        long menuId, long addressId, AuditActor actor, CancellationToken cancellationToken)
     {
         var ids = await db.Orders
             .Where(order => order.MenuId == menuId && order.AddressId == addressId && order.Status != OrderStatus.Cancelled
@@ -77,14 +78,14 @@ public sealed class OrderPayments(OshpazimDbContext db, TimeProvider clock)
             return new PaymentResult([], PaymentError.NotFound);
         }
 
-        return await MarkAsync(menuId, ids, _ => PaymentMethod.Cash, actorUserId, cancellationToken, skipCancelled: true);
+        return await MarkAsync(menuId, ids, _ => PaymentMethod.Cash, actor, cancellationToken, skipCancelled: true);
     }
 
     private async Task<PaymentResult> MarkAsync(
         long menuId,
         IReadOnlyList<long> orderIds,
         Func<Order, PaymentMethod> methodOf,
-        long actorUserId,
+        AuditActor actor,
         CancellationToken cancellationToken,
         bool skipCancelled = false)
     {
@@ -161,7 +162,7 @@ public sealed class OrderPayments(OshpazimDbContext db, TimeProvider clock)
                     Amount = remaining,
                     Method = methodOf(order),
                     Status = PaymentStatus.Confirmed,
-                    CreatedBy = actorUserId,
+                    CreatedBy = actor.UserId,
                 };
                 db.Payments.Add(payment);
             }
@@ -187,14 +188,16 @@ public sealed class OrderPayments(OshpazimDbContext db, TimeProvider clock)
                     Amount = payment.Amount,
                     OrderId = order.Id,
                     PaymentId = payment.Id,
-                    CreatedBy = actorUserId,
+                    CreatedBy = actor.UserId,
                 });
             }
 
             db.AuditLog.Add(new AuditLogEntry
             {
-                ActorType = AuditActorType.Cook,
-                ActorUserId = actorUserId,
+                ActorType = actor.Type,
+                ActorUserId = actor.UserId,
+                ImpersonatingCookId = actor.ImpersonatingCookId,
+                Reason = actor.Reason,
                 CookId = cookId,
                 Action = "payment_marked",
                 Entity = "order",
@@ -212,7 +215,7 @@ public sealed class OrderPayments(OshpazimDbContext db, TimeProvider clock)
             db.Events.Add(new AnalyticsEvent
             {
                 CookId = cookId,
-                UserId = actorUserId,
+                UserId = actor.UserId,
                 Type = EventType.PaymentMarked,
                 Payload = new JsonObject { ["order_id"] = order.Id, ["amount"] = payment?.Amount ?? 0 }.ToJsonString(),
             });

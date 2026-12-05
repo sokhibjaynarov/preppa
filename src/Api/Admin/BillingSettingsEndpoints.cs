@@ -11,16 +11,15 @@ using Oshpazim.Infrastructure.Persistence;
 
 namespace Oshpazim.Api.Admin;
 
-/// <param name="DueDays">Payment term in days from an invoice's creation.</param>
-public sealed record BillingSettingsResponse(string? CardNumber, string? CardHolder, int DueDays);
+public sealed record BillingSettingsResponse(string? CardNumber, string? CardHolder);
 
 /// <summary>No card number (and no holder) clears the card.</summary>
-public sealed record BillingSettingsRequest(string? CardNumber, string? CardHolder, int? DueDays);
+public sealed record BillingSettingsRequest(string? CardNumber, string? CardHolder);
 
 /// <summary>
 /// <c>GET/PUT /api/admin/billing/settings</c> (owner only, plan decisions 5, 10): the platform card every invoice
-/// message carries and the payment term. Kept in <c>settings</c> (the step 14 Settings page reuses this form). The
-/// card is the owner's data: shown to the owner, masked in the audit log, never logged.
+/// message carries. Kept in <c>settings</c>; the payment term moved to the Settings page (<c>GET/PUT /api/admin/settings</c>,
+/// step 14 plan decision 14). The card is the owner's data: shown to the owner, masked in the audit log, never logged.
 /// </summary>
 public static class BillingSettingsEndpoints
 {
@@ -37,7 +36,7 @@ public static class BillingSettingsEndpoints
     private static async Task<BillingSettingsResponse> GetAsync(OshpazimDbContext db, CancellationToken cancellationToken)
     {
         var card = await BillingSettings.PaymentDetailsAsync(db, cancellationToken);
-        return new BillingSettingsResponse(card?.CardNumber, card?.CardHolder, await BillingSettings.DueDaysAsync(db, cancellationToken));
+        return new BillingSettingsResponse(card?.CardNumber, card?.CardHolder);
     }
 
     private static async Task<Results<Ok<BillingSettingsResponse>, ValidationProblem>> PutAsync(
@@ -64,11 +63,6 @@ public static class BillingSettingsEndpoints
             errors["cardHolder"] = [$"Up to {MaxHolderLength} characters, with a card number."];
         }
 
-        if (request.DueDays is not (>= 1 and <= BillingRules.MaxDueDays))
-        {
-            errors["dueDays"] = [$"From 1 to {BillingRules.MaxDueDays}."];
-        }
-
         if (errors.Count > 0)
         {
             return TypedResults.ValidationProblem(errors);
@@ -87,8 +81,7 @@ public static class BillingSettingsEndpoints
                 JsonSerializer.Serialize(new Dictionary<string, string?> { ["card_number"] = number, ["card_holder"] = holder }), cancellationToken);
         }
 
-        await BillingSettings.SetAsync(db, BillingSettings.DueDaysKey, request.DueDays!.Value.ToString(CultureInfo.InvariantCulture), cancellationToken);
-        var after = new BillingSettingsResponse(number, holder, request.DueDays.Value);
+        var after = new BillingSettingsResponse(number, holder);
         db.AuditLog.Add(new AuditLogEntry
         {
             ActorType = AuditActorType.Owner,
@@ -112,6 +105,5 @@ public static class BillingSettingsEndpoints
     {
         ["card_number"] = Mask(settings.CardNumber),
         ["card_holder"] = settings.CardHolder,
-        ["due_days"] = settings.DueDays,
     });
 }

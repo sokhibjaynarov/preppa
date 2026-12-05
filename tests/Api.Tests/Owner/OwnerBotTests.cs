@@ -21,6 +21,7 @@ namespace Oshpazim.Api.Tests.Owner;
 /// The platform bot's owner mode (step 8): the nightly report (21:00, once per date, 0-order cooks marked), the
 /// owner commands for admins only (support with masked phones), and the webhook health alert (once per 30 minutes).
 /// </summary>
+[Collection(Oshpazim.Api.Tests.Billing.BillingCollection.Name)]
 public sealed class OwnerBotTests(ApiPostgresFixture fixture)
 {
     private IServiceProvider Services => fixture.Services;

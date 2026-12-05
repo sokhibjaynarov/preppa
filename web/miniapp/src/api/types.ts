@@ -84,11 +84,20 @@ export type Address = AddressFields & {
 
 export type AddressInput = Omit<Address, 'id' | 'active'>
 
+/**
+ * Step 14, an admin acting as the cook ("Oshpaz nomidan kirish"): a personal address comes with `hidden: true` and every
+ * place field null (the name "Uy" too, the point); the panel says "Shaxsiy manzil" and leaves it off the map.
+ */
+export type Hideable = { name: string | null; hidden?: boolean }
+
 /** A phone customer's personal address, entered by the cook (the point is optional, the text is then required). */
-export type PersonalAddress = AddressFields & { id: number; cookCustomerId: number; active: boolean }
+export type PersonalAddress = Omit<AddressFields, 'name'> & Hideable & { id: number; cookCustomerId: number; active: boolean }
 
 /** The copy of the order's address (`orders.address_snapshot`), without a contact person. */
 export type AddressSnapshot = AddressFields & { kind: AddressKind }
+
+/** An order's address copy in the cook panel (`CookOrderAddress`): a personal one may be hidden. */
+export type CookOrderAddress = Omit<AddressSnapshot, 'name'> & Hideable
 
 /** The map fallback: the location the user sent to the bot (`/api/{customer,cook}/location-request`). */
 export type LocationRequestState = {
@@ -189,8 +198,9 @@ export type Order = {
   customerName: string
   customerPhone: string | null
   addressId: number
-  addressName: string
-  address: AddressSnapshot
+  /** Null when the address is hidden (`address.hidden`). */
+  addressName: string | null
+  address: CookOrderAddress
   status: OrderStatus
   items: OrderItem[]
   subtotal: number
@@ -211,8 +221,8 @@ export type PlacedOrder = { order: Order; creditLimitExceeded: boolean; refunded
 export type MenuOrders = {
   orders: Order[]
   dishes: { menuItemId: number; name: string; qty: number }[]
-  /** Shared addresses by name, then personal ones ("Aziza (Uy)"). */
-  addresses: { addressId: number; name: string; orders: number; total: number }[]
+  /** Shared addresses by name, then personal ones ("Aziza (Uy)"); a hidden personal one is the customer's name only. */
+  addresses: { addressId: number; name: string; orders: number; total: number; hidden?: boolean }[]
 }
 
 export type BonusProgress = {
@@ -314,7 +324,7 @@ export type SummaryOrder = {
 }
 
 /** One stop of the delivery list, from the orders' address copies: shared by name, then personal by customer. */
-export type SummaryAddress = AddressFields & {
+export type SummaryAddress = Omit<AddressFields, 'name'> & Hideable & {
   addressId: number
   kind: AddressKind
   /** The contact person (shared) or the customer (personal). */

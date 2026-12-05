@@ -5,6 +5,7 @@ using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
 using Oshpazim.Domain.Platform;
+using Oshpazim.Infrastructure.Audit;
 using Oshpazim.Infrastructure.Persistence;
 
 namespace Oshpazim.Infrastructure.Orders;
@@ -401,13 +402,19 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
     /// recomputed. <paramref name="beforeCommit"/> runs in the transaction once the order is cancelled (never for a
     /// repeat or a refusal).
     /// </summary>
+    /// <param name="auditActor">
+    /// Who the <c>courier_payment_dropped</c> audit row names (step 14: an owner acting as the cook, with the session's
+    /// reason); by default the cook <paramref name="actorUserId"/>, or the system without one.
+    /// </param>
     public async Task<OrderResult> CancelAsync(
         long orderId,
         CancellationToken cancellationToken,
         bool allowClosedMenu = false,
         long? actorUserId = null,
-        Func<Order, OrderResult, CancellationToken, Task>? beforeCommit = null)
+        Func<Order, OrderResult, CancellationToken, Task>? beforeCommit = null,
+        AuditActor? auditActor = null)
     {
+        auditActor ??= actorUserId is long cookUserId ? AuditActor.Cook(cookUserId) : null;
         var cookId = CookId;
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await LockCustomerOfAsync(orderId, cancellationToken);
@@ -438,7 +445,7 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
             {
                 db.Payments.Remove(payment);
                 db.AuditLog.Add(Infrastructure.Courier.CourierPaymentConfirmations.Dropped(
-                    payment, actorUserId is null ? AuditActorType.System : AuditActorType.Cook, actorUserId, "courier_payment_dropped", clock.GetUtcNow()));
+                    payment, auditActor, "courier_payment_dropped", clock.GetUtcNow()));
             }
 
             // The charge and any post-close edits are reversed (step 10); what was paid goes back to the customer as a

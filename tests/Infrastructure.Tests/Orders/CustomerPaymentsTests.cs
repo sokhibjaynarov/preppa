@@ -5,6 +5,7 @@ using Oshpazim.Domain.Analytics;
 using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Orders;
 using Oshpazim.Domain.Platform;
+using Oshpazim.Infrastructure.Audit;
 using Oshpazim.Infrastructure.Orders;
 
 namespace Oshpazim.Infrastructure.Tests.Orders;
@@ -161,7 +162,7 @@ public sealed class CustomerPaymentsTests(PostgresFixture fixture)
         await using (var db = fixture.CreateContext(seed.CookId, new FailOnLedgerPayment()))
         {
             await Assert.ThrowsAsync<InvalidOperationException>(() => new CustomerPayments(db, _clock)
-                .RecordAsync(seed.Customers[0], Guid.NewGuid(), 50_000, PaymentMethod.Cash, null, seed.OwnerUserId, Ct));
+                .RecordAsync(seed.Customers[0], Guid.NewGuid(), 50_000, PaymentMethod.Cash, null, AuditActor.Cook(seed.OwnerUserId), Ct));
         }
 
         await using var check = fixture.CreateContext(seed.CookId);
@@ -198,7 +199,7 @@ public sealed class CustomerPaymentsTests(PostgresFixture fixture)
 
         await using var db = fixture.CreateContext(mine.CookId);
         var result = await new CustomerPayments(db, _clock)
-            .RecordAsync(theirs.Customers[0], Guid.NewGuid(), 1_000, PaymentMethod.Cash, null, mine.OwnerUserId, Ct);
+            .RecordAsync(theirs.Customers[0], Guid.NewGuid(), 1_000, PaymentMethod.Cash, null, AuditActor.Cook(mine.OwnerUserId), Ct);
 
         Assert.Equal(CustomerPaymentError.NotFound, result.Error);
     }
@@ -212,7 +213,7 @@ public sealed class CustomerPaymentsTests(PostgresFixture fixture)
 
         await using var db = fixture.CreateContext(seed.CookId);
         var result = await new CustomerPayments(db, _clock)
-            .RecordAsync(seed.Customers[1], id, 1_000, PaymentMethod.Cash, null, seed.OwnerUserId, Ct);
+            .RecordAsync(seed.Customers[1], id, 1_000, PaymentMethod.Cash, null, AuditActor.Cook(seed.OwnerUserId), Ct);
 
         Assert.Equal(CustomerPaymentError.RequestIdInUse, result.Error);
     }
@@ -226,7 +227,7 @@ public sealed class CustomerPaymentsTests(PostgresFixture fixture)
 
         await using (var db = fixture.CreateContext(seed.CookId))
         {
-            var mark = await new OrderPayments(db, _clock).MarkOrderPaidAsync(orders.Dec1, PaymentMethod.Cash, seed.OwnerUserId, Ct);
+            var mark = await new OrderPayments(db, _clock).MarkOrderPaidAsync(orders.Dec1, PaymentMethod.Cash, AuditActor.Cook(seed.OwnerUserId), Ct);
             Assert.Equal([orders.Dec1], mark.PaidOrderIds);
         }
 
@@ -283,7 +284,7 @@ public sealed class CustomerPaymentsTests(PostgresFixture fixture)
     {
         await using var db = fixture.CreateContext(seed.CookId);
         return await new CustomerPayments(db, _clock)
-            .RecordAsync(seed.Customers[0], id ?? Guid.NewGuid(), amount, method, note, seed.OwnerUserId, Ct);
+            .RecordAsync(seed.Customers[0], id ?? Guid.NewGuid(), amount, method, note, AuditActor.Cook(seed.OwnerUserId), Ct);
     }
 
     /// <summary>Throws when a payment ledger entry is about to be saved: the payment row is already written in the transaction.</summary>

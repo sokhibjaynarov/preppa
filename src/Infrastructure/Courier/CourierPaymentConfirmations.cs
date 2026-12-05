@@ -5,6 +5,7 @@ using Oshpazim.Domain.Analytics;
 using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Orders;
 using Oshpazim.Domain.Platform;
+using Oshpazim.Infrastructure.Audit;
 using Oshpazim.Infrastructure.Orders;
 using Oshpazim.Infrastructure.Persistence;
 
@@ -35,8 +36,10 @@ public sealed class CourierPaymentConfirmations(OshpazimDbContext db, TimeProvid
 {
     private long CookId => db.CurrentCookId ?? throw new InvalidOperationException("Courier payments need the cook's tenant.");
 
-    public async Task<CourierConfirmResult> ConfirmAsync(long paymentId, long actorUserId, CancellationToken cancellationToken)
+    /// <param name="actor">The cook, or an owner acting as the cook (step 14: the audit row names the owner and the session's reason).</param>
+    public async Task<CourierConfirmResult> ConfirmAsync(long paymentId, AuditActor actor, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(actor);
         var cookId = CookId;
         var found = await db.Payments.AsNoTracking().Where(row => row.Id == paymentId && row.CourierLinkId != null && row.OrderId != null)
             .Select(row => new { row.CookCustomerId, row.OrderId, row.Status })
@@ -91,13 +94,15 @@ public sealed class CourierPaymentConfirmations(OshpazimDbContext db, TimeProvid
             Amount = payment.Amount,
             OrderId = orderId,
             PaymentId = payment.Id,
-            CreatedBy = actorUserId,
+            CreatedBy = actor.UserId,
         });
         db.AuditLog.Add(new AuditLogEntry
         {
-            ActorType = AuditActorType.Cook,
-            ActorUserId = actorUserId,
+            ActorType = actor.Type,
+            ActorUserId = actor.UserId,
             CookId = cookId,
+            ImpersonatingCookId = actor.ImpersonatingCookId,
+            Reason = actor.Reason,
             Action = "courier_payment_confirmed",
             Entity = "payment",
             EntityId = payment.Id.ToString(CultureInfo.InvariantCulture),
@@ -115,7 +120,7 @@ public sealed class CourierPaymentConfirmations(OshpazimDbContext db, TimeProvid
         db.Events.Add(new AnalyticsEvent
         {
             CookId = cookId,
-            UserId = actorUserId,
+            UserId = actor.UserId,
             Type = EventType.PaymentMarked,
             Payload = new JsonObject { ["payment_id"] = payment.Id, ["amount"] = payment.Amount, ["order_id"] = orderId }.ToJsonString(),
         });
@@ -124,8 +129,9 @@ public sealed class CourierPaymentConfirmations(OshpazimDbContext db, TimeProvid
         return new CourierConfirmResult(paymentId);
     }
 
-    public async Task<CourierConfirmResult> RejectAsync(long paymentId, long actorUserId, CancellationToken cancellationToken)
+    public async Task<CourierConfirmResult> RejectAsync(long paymentId, AuditActor actor, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(actor);
         var found = await db.Payments.AsNoTracking()
             .Where(row => row.Id == paymentId && row.CourierLinkId != null && row.OrderId != null)
             .Select(row => new { row.CookCustomerId, row.Status })
@@ -156,7 +162,7 @@ public sealed class CourierPaymentConfirmations(OshpazimDbContext db, TimeProvid
         }
 
         db.Payments.Remove(payment);
-        db.AuditLog.Add(Dropped(payment, AuditActorType.Cook, actorUserId, "courier_payment_rejected", clock.GetUtcNow()));
+        db.AuditLog.Add(Dropped(payment, actor, "courier_payment_rejected", clock.GetUtcNow()));
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return new CourierConfirmResult(paymentId);
@@ -168,25 +174,30 @@ public sealed class CourierPaymentConfirmations(OshpazimDbContext db, TimeProvid
             .FirstOrDefaultAsync(cancellationToken);
 
     /// <summary>"Hammasini tasdiqlash": each pending payment of the link on its own (one refusal leaves the rest).</summary>
-    public async Task<IReadOnlyList<CourierConfirmResult>> ConfirmAllAsync(long linkId, long actorUserId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<CourierConfirmResult>> ConfirmAllAsync(long linkId, AuditActor actor, CancellationToken cancellationToken)
     {
         var ids = await db.Payments.Where(row => row.CourierLinkId == linkId && row.Status == PaymentStatus.Pending)
             .OrderBy(row => row.Id).Select(row => row.Id).ToListAsync(cancellationToken);
         var results = new List<CourierConfirmResult>();
         foreach (var id in ids)
         {
-            results.Add(await ConfirmAsync(id, actorUserId, cancellationToken));
+            results.Add(await ConfirmAsync(id, actor, cancellationToken));
             db.ChangeTracker.Clear();
         }
 
         return results;
     }
 
-    /// <summary>An audit row for a pending payment that is gone (rejected, or dropped with its cancelled order).</summary>
-    internal static AuditLogEntry Dropped(Payment payment, AuditActorType actor, long? actorUserId, string action, DateTimeOffset now) => new()
+    /// <summary>
+    /// An audit row for a pending payment that is gone (rejected, or dropped with its cancelled order); no
+    /// <paramref name="actor"/>: the system.
+    /// </summary>
+    internal static AuditLogEntry Dropped(Payment payment, AuditActor? actor, string action, DateTimeOffset now) => new()
     {
-        ActorType = actor,
-        ActorUserId = actorUserId,
+        ActorType = actor?.Type ?? AuditActorType.System,
+        ActorUserId = actor?.UserId,
+        ImpersonatingCookId = actor?.ImpersonatingCookId,
+        Reason = actor?.Reason,
         CookId = payment.CookId,
         Action = action,
         Entity = "payment",

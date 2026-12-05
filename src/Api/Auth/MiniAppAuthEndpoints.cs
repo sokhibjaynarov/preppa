@@ -33,9 +33,16 @@ public static class MiniAppAuthEndpoints
     /// <summary>
     /// <c>POST /api/auth/miniapp/preview</c>: the cook's "Mijoz ko'rinishi". A separate customer session for the same user,
     /// cook and bot, marked read-only: every writing <c>/api/customer</c> endpoint refuses it (403 <c>cook_preview</c>).
+    /// Not for an admin acting as the cook (step 14 plan decision 3): 403 <c>impersonation_not_allowed</c>.
     /// </summary>
-    private static Ok<MiniAppPreviewResponse> Preview(System.Security.Claims.ClaimsPrincipal user, JwtIssuer jwt)
+    private static Results<Ok<MiniAppPreviewResponse>, ProblemHttpResult> Preview(System.Security.Claims.ClaimsPrincipal user, JwtIssuer jwt)
     {
+        if (user.GetImpersonation() is not null)
+        {
+            return Cooks.CookProblems.Problem(
+                StatusCodes.Status403Forbidden, "impersonation_not_allowed", "Not allowed while acting as the cook.");
+        }
+
         var notAfter = long.TryParse(user.FindFirst("exp")?.Value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var exp)
             ? DateTimeOffset.FromUnixTimeSeconds(exp)
             : DateTimeOffset.MaxValue;
