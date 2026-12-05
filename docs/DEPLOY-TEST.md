@@ -110,13 +110,14 @@ Birinchi build bir necha daqiqa oladi (2 yadro, ARM).
 
 ## 9. Avtomatik deploy (GitHub)
 
-GitHub Actions serverga kirishi uchun alohida kalit:
+GitHub Actions serverga kirishi uchun alohida kalit. U faqat `deploy/deploy.sh`ni ishga tushira oladi (`command=…,restrict`): `docker` guruhidagi foydalanuvchining to'liq shell'i root'ga teng bo'lardi.
 
 ```bash
 # serverda, deploy foydalanuvchisi nomidan
 ssh-keygen -t ed25519 -N "" -f ~/.ssh/github_actions
-cat ~/.ssh/github_actions.pub >> ~/.ssh/authorized_keys
-cat ~/.ssh/github_actions        # DEPLOY_SSH_KEY ga
+echo "command=\"$HOME/oshpazim/deploy/deploy.sh\",restrict $(cat ~/.ssh/github_actions.pub)" >> ~/.ssh/authorized_keys
+cat ~/.ssh/github_actions        # DEPLOY_SSH_KEY ga nusxalang
+rm ~/.ssh/github_actions ~/.ssh/github_actions.pub   # private kalit serverda qolmasin
 ```
 
 ```bash
@@ -125,11 +126,13 @@ ssh-keyscan <server-ip>          # DEPLOY_KNOWN_HOSTS ga
 ```
 
 GitHub → repo → Settings:
-- **Environments → New environment** `test-server` → Environment secrets:
-  - `DEPLOY_SSH_KEY` — yuqoridagi private kalit;
-  - `DEPLOY_KNOWN_HOSTS` — `ssh-keyscan` chiqishi;
-  - `DEPLOY_HOST` — server IP;
-  - `DEPLOY_USER` — `deploy`.
+- **Environments → New environment** `test-server`:
+  - **Deployment branches and tags → Selected branches and tags** → faqat `master`. Aks holda har qanday branch'dagi workflow kalitni o'qiy olardi.
+  - Environment secrets:
+    - `DEPLOY_SSH_KEY` — yuqoridagi private kalit;
+    - `DEPLOY_KNOWN_HOSTS` — `ssh-keyscan` chiqishi;
+    - `DEPLOY_HOST` — server IP;
+    - `DEPLOY_USER` — `deploy`.
 - **Secrets and variables → Actions → Variables** → `DEPLOY_ENABLED` = `true`.
 
 Shundan keyin `master`ga har merge: CI (build, test, smoke) yashil bo'lsa, `Deploy to the test server` job'i serverda `deploy/deploy.sh <commit>`ni ishga tushiradi (image'larni yig'adi, migratsiyalar API startida qo'llanadi, health tekshiriladi). Job qizil bo'lsa, server oldingi konteynerlarda qolishi mumkin: `docker compose -f deploy/docker-compose.yml logs api`.
