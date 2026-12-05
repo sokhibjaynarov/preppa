@@ -1,0 +1,50 @@
+# Three sites (deploy/.env): the API, the Mini App and the admin panel.
+# "localhost" and "*.localhost" get certificates from Caddy's local CA; a public domain gets one from Let's Encrypt.
+# The frontends call relative /api (SPEC: no CORS, same origin), proxied here to the API.
+
+(common) {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
+
+# A Vite single-page app: hashed /assets/* never change (cached for a year); every other path is index.html,
+# revalidated on each load so a deploy is picked up at once.
+(spa) {
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+
+	handle {
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@pages not path /assets/*
+		header @pages Cache-Control "no-cache"
+
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+{$API_DOMAIN} {
+	import common
+	reverse_proxy api:8080
+}
+
+# Telegram opens the Mini App in a frame (web.telegram.org): no X-Frame-Options here.
+{$APP_DOMAIN} {
+	import common
+	root * /srv/app
+	import spa
+}
+
+{$ADMIN_DOMAIN} {
+	import common
+	header X-Frame-Options "DENY"
+	root * /srv/admin
+	import spa
+}

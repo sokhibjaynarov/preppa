@@ -73,8 +73,9 @@ jobs:
           sed -i "s|^TELEGRAM_TOKEN_ENCRYPTION_KEY=.*|TELEGRAM_TOKEN_ENCRYPTION_KEY=$(openssl rand -base64 32)|" deploy/.env
           sed -i "s|^JWT_SIGNING_KEY=.*|JWT_SIGNING_KEY=$(openssl rand -base64 32)|" deploy/.env
           sed -i "s|^TELEGRAM_PLATFORM_BOT_TOKEN=.*|TELEGRAM_PLATFORM_BOT_TOKEN=123456789:ci-placeholder-token|" deploy/.env
+          sed -i "s|^PLATFORM_BOT_USERNAME=.*|PLATFORM_BOT_USERNAME=oshpazim_ci_bot|" deploy/.env
 
-      - name: Build and start api, postgres, caddy
+      - name: Build and start api, postgres, caddy (with the Mini App and admin builds)
         run: docker compose up --detach --build --wait --wait-timeout 180
 
       - name: Liveness through Caddy
@@ -82,6 +83,9 @@ jobs:
 
       - name: Readiness (PostgreSQL) through Caddy
         run: curl --fail --silent --show-error --insecure https://localhost/health/ready
+
+      - name: Mini App and admin on their own domains (SPA fallback, /api proxy, cache and frame headers)
+        run: deploy/smoke/frontends.sh app.localhost admin.localhost
 
       - name: Photo upload through the API container (Release build converts the image)
         run: |

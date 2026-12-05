@@ -70,19 +70,27 @@ services:
       - "127.0.0.1:${API_PORT:-8080}:8080"
 
   caddy:
-    image: caddy:2.11.9-alpine
+    # Caddy 2.11.9 with the Mini App and admin production builds and deploy/caddy/Caddyfile inside.
+    build:
+      context: ..
+      dockerfile: deploy/caddy/Dockerfile
+      args:
+        PLATFORM_BOT_USERNAME: ${PLATFORM_BOT_USERNAME:-}
+    image: oshpazim-caddy:local
     restart: unless-stopped
     depends_on:
       api:
         condition: service_healthy
     environment:
       API_DOMAIN: ${API_DOMAIN:?API_DOMAIN is required (see deploy/.env.example)}
+      # Mini App and admin panel domains; *.localhost works locally and in CI (see deploy/.env.example).
+      APP_DOMAIN: ${APP_DOMAIN:-app.localhost}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:-admin.localhost}
     ports:
       - "80:80"
       - "443:443"
       - "443:443/udp"
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
 
