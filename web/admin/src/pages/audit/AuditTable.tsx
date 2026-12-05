@@ -1,4 +1,5 @@
 import { Badge } from '@astryxdesign/core/Badge'
+import { Collapsible } from '@astryxdesign/core/Collapsible'
 import { DateInput } from '@astryxdesign/core/DateInput'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Grid } from '@astryxdesign/core/Grid'
@@ -24,6 +25,21 @@ type AuditRow = AuditEntry & { key: string } & Record<string, unknown>
 
 function json(value: unknown): string {
   return JSON.stringify(value)
+}
+
+/** The before/after JSON is mounted only once the row is opened: a row stays one or two lines tall until then. */
+function AuditDetails({ before, after }: { before: unknown; after: unknown }) {
+  const [isOpen, setIsOpen] = useState(false)
+  return (
+    <Collapsible trigger={t('audit.col.details')} isOpen={isOpen} onOpenChange={setIsOpen}>
+      {isOpen && (
+        <VStack gap={1}>
+          {before != null && <Text type="code">{`${t('audit.before')}: ${json(before)}`}</Text>}
+          {after != null && <Text type="code">{`${t('audit.after')}: ${json(after)}`}</Text>}
+        </VStack>
+      )}
+    </Collapsible>
+  )
 }
 
 const columns: TableColumn<AuditRow>[] = [
@@ -65,15 +81,12 @@ const columns: TableColumn<AuditRow>[] = [
   {
     key: 'after',
     header: t('audit.col.details'),
-    width: proportional(4, { minWidth: 420 }),
+    width: proportional(2, { minWidth: 180 }),
     renderCell: (row) =>
       row.before == null && row.after == null ? (
         '—'
       ) : (
-        <VStack gap={1}>
-          {row.before != null && <Text type="code">{`${t('audit.before')}: ${json(row.before)}`}</Text>}
-          {row.after != null && <Text type="code">{`${t('audit.after')}: ${json(row.after)}`}</Text>}
-        </VStack>
+        <AuditDetails before={row.before} after={row.after} />
       ),
   },
 ]

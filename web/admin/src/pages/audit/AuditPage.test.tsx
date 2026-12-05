@@ -83,6 +83,21 @@ describe('Audit log page', () => {
     expect(within(table).getByText('something.new')).toBeInTheDocument()
   })
 
+  it('keeps the before/after JSON out of the page until the row is expanded', async () => {
+    mockApi(routes())
+    renderApp('/audit', 'support')
+    const table = await screen.findByRole('table', { name: t('audit.table') })
+
+    expect(within(table).queryByText(/session_id/)).not.toBeInTheDocument()
+
+    const trigger = within(table).getByRole('button', { name: t('audit.col.details') })
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(trigger)
+
+    expect(await within(table).findByText(/session_id/)).toBeInTheDocument()
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
+  })
+
   it('filters by action', async () => {
     const { calls } = mockApi(routes())
     renderApp('/audit', 'owner')
