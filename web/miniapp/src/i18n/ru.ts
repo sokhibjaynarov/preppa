@@ -393,6 +393,12 @@ export const ru: Record<MessageKey, string> = {
   notifyEachOrderHint: 'Если выключено, приходят только итоги после дедлайна.',
   code_menu_not_closed: 'Оплата отмечается после закрытия приёма',
   code_pending_courier_payments: 'Сначала подтвердите или отклоните наличные от курьера',
+  code_courier_link_unavailable: 'Ссылка не работает, попросите у повара новую',
+  code_invalid_amount: 'Сумма должна быть целым числом больше 0',
+  code_courier_not_cash: 'Этот заказ оплачивается не наличными',
+  code_courier_nothing_owed: 'По этому заказу получать нечего',
+  code_courier_cash_exceeds_remaining: 'Сумма больше остатка',
+  code_too_many_requests: 'Слишком много запросов, попробуйте чуть позже',
   code_order_cancelled: 'Заказ отменён',
   code_invalid_method: 'Наличные или карта',
 

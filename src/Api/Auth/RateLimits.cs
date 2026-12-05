@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 
 namespace Oshpazim.Api.Auth;
 
@@ -16,12 +17,26 @@ public static class RateLimits
     /// <summary>"Send the location through the bot" (each one is a bot message): 5 a minute per user.</summary>
     public const string LocationRequests = "location-requests";
 
+    /// <summary>
+    /// The anonymous courier routes (step 13): per link, by its token's hash (<see cref="Courier.CourierOptions"/>);
+    /// tokens that open nothing also share one small bucket (<see cref="Courier.CourierMissLimiter"/>).
+    /// </summary>
+    public const string Courier = "courier";
+
     public static IServiceCollection AddOshpazimRateLimits(this IServiceCollection services) =>
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.AddPolicy(Orders, context => PerUser(context, 30, TimeSpan.FromMinutes(1)));
             options.AddPolicy(LocationRequests, context => PerUser(context, 5, TimeSpan.FromMinutes(1)));
+            options.AddPolicy(Courier, context => RateLimitPartition.GetFixedWindowLimiter(
+                Api.Courier.CourierEndpoints.PartitionKey(context),
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = context.RequestServices.GetRequiredService<IOptions<Api.Courier.CourierOptions>>().Value.PermitsPerMinute,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                }));
         });
 
     private static RateLimitPartition<string> PerUser(HttpContext context, int permits, TimeSpan window) =>

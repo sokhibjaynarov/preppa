@@ -392,6 +392,12 @@ export const uz = {
   notifyEachOrderHint: "O'chiq bo'lsa, faqat deadline xulosasi keladi.",
   code_menu_not_closed: "To'lov qabul yopilgandan keyin belgilanadi",
   code_pending_courier_payments: "Avval kuryer kiritgan naqdni tasdiqlang yoki rad eting",
+  code_courier_link_unavailable: "Havola amal qilmaydi, oshpazdan yangisini so'rang",
+  code_invalid_amount: "Summa 0 dan katta butun son bo'lsin",
+  code_courier_not_cash: "Bu buyurtma naqd emas",
+  code_courier_nothing_owed: "Bu buyurtma uchun olinadigan pul qolmagan",
+  code_courier_cash_exceeds_remaining: "Summa qoldiqdan ko'p",
+  code_too_many_requests: "So'rovlar juda ko'p, birozdan keyin urinib ko'ring",
   code_order_cancelled: 'Buyurtma bekor qilingan',
   code_invalid_method: 'Naqd yoki karta',
 
