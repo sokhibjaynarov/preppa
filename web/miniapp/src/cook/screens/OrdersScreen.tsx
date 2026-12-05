@@ -40,7 +40,7 @@ function MarkPaid({ order }: { order: Order }) {
 
 /**
  * Buyurtmalar (SPEC "Oshpaz paneli" 5): today's live orders, refreshed every 10 seconds; kitchen count per dish,
- * orders per office, and phone orders added on a customer's behalf. After the close (step 7): a late phone order,
+ * orders per address, and phone orders added on a customer's behalf. After the close (step 7): a late phone order,
  * "To'landi" per order, and the deadline summary.
  */
 export function OrdersScreen({ menuId }: { menuId?: number }) {
@@ -93,12 +93,12 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
               ))}
             </List>
           )}
-          {orders.data.offices.length > 0 && (
+          {orders.data.addresses.length > 0 && (
             <>
-              <h2 className="mt-5 mb-2 text-lg font-extrabold">{t('byOffice')}</h2>
+              <h2 className="mt-5 mb-2 text-lg font-extrabold">{t('byAddress')}</h2>
               <List>
-                {orders.data.offices.map((office) => (
-                  <Row key={office.officeId}>{t('officeTotal', { office: office.name, orders: String(office.orders), sum: money(office.total) })}</Row>
+                {orders.data.addresses.map((address) => (
+                  <Row key={address.addressId}>{t('addressTotal', { address: address.name, orders: String(address.orders), sum: money(address.total) })}</Row>
                 ))}
               </List>
             </>
@@ -119,7 +119,7 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
                       <span className="min-w-0 flex-1 break-words">
                         <b className={order.status === 'cancelled' ? 'block text-tg-hint line-through' : 'block'}>{order.customerName}</b>
                         <span className="block text-[13px] leading-snug text-tg-hint">
-                          {order.officeName} · {order.items.map((item) => `${item.name} × ${item.qty}`).join(', ')} · {time(order.createdAt)}
+                          {order.addressName} · {order.items.map((item) => `${item.name} × ${item.qty}`).join(', ')} · {time(order.createdAt)}
                         </span>
                         {order.comment && <span className="mt-0.5 block text-[13px]">{order.comment}</span>}
                       </span>

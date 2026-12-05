@@ -33,8 +33,11 @@ public sealed class OwnerBotTests(ApiPostgresFixture fixture)
 
     // ---- Nightly report ----
 
+    /// <summary>A personal address's name or text: never in owner-bot messages (SPEC "Manzillar va xarita"), only counted.</summary>
+    private const string PersonalSentinel = "sentinel-personal-uy";
+
     [Fact]
-    public async Task NightlyReport_At21_ZeroOrderCooksMarked_OfficesTrialsErrors()
+    public async Task NightlyReport_At21_ZeroOrderCooksMarked_AddressesTrialsErrors()
     {
         var tag = Guid.NewGuid().ToString("N")[..6];
         var malika = await CookAsync(Services, $"Malika {tag}", CookStatus.Active);
@@ -43,7 +46,8 @@ public sealed class OwnerBotTests(ApiPostgresFixture fixture)
         var nodira = await CookAsync(Services, $"Nodira {tag}", CookStatus.Trial, trialEndsAt: At(21, 5).AddDays(3));
         var gone = await CookAsync(Services, $"Ketgan {tag}", CookStatus.Churned);
         await MenuAsync(Services, malika.CookId, Today, MenuStatus.Closed,
-            new SeedOrder("IT Park", 30_000), new SeedOrder("IT Park", 30_000), new SeedOrder("Bank", 30_000), new SeedOrder("Bank", 30_000, Cancelled: true));
+            new SeedOrder("IT Park", 30_000), new SeedOrder("IT Park", 30_000), new SeedOrder("Bank", 30_000), new SeedOrder("Bank", 30_000, Cancelled: true),
+            new SeedOrder(PersonalSentinel, 30_000, Personal: true), new SeedOrder(PersonalSentinel, 30_000, Personal: true));
         await MenuAsync(Services, shoira.CookId, Today, MenuStatus.Closed, new SeedOrder("Bank", 35_000));
         await MenuAsync(Services, dilnoza.CookId, Today.AddDays(-2), MenuStatus.Closed, new SeedOrder("Bank", 35_000));
         await MenuAsync(Services, nodira.CookId, Today, MenuStatus.Closed);
@@ -81,9 +85,9 @@ public sealed class OwnerBotTests(ApiPostgresFixture fixture)
         Assert.Equal(
             $"""
             Bugun, {Today:dd.MM.yyyy}
-            Faol oshpazlar: 2/4 | Buyurtmalar: 4 | GMV: 125 000 so'm
+            Faol oshpazlar: 2/4 | Buyurtmalar: 6 | GMV: 185 000 so'm
 
-            [OK]  Malika {tag}: 3 buyurtma (IT Park 2, Bank 1)
+            [OK]  Malika {tag}: 5 buyurtma (IT Park 2, Bank 1, shaxsiy 2)
             [OK]  Shoira {tag}: 1 buyurtma
             [!]   Dilnoza {tag}: 0 buyurtma, 2 ish kunidan beri menyu yo'q
             [!]   Nodira {tag}: 0 buyurtma
@@ -128,6 +132,29 @@ public sealed class OwnerBotTests(ApiPostgresFixture fixture)
         Assert.EndsWith($"{ApiFactory.AdminPanelUrl}/cooks/{cook.CookId}", ownerReply);
         Assert.Contains("Telefon: +998 90 *** ** 67", supportReply);
         Assert.Equal("Topilmadi: 901234567", byPhone);
+    }
+
+    /// <summary>Q5: owner-bot commands about a cook with personal-address orders show no address name, text or point.</summary>
+    [Fact]
+    public async Task OwnerCommands_NeverShowPersonalAddresses()
+    {
+        await using var owner = await TemporaryAdminAsync(AdminRole.Owner);
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var cook = await CookAsync(Services, $"Malika {tag}", CookStatus.Active);
+        await MenuAsync(Services, cook.CookId, Today, MenuStatus.Open, new SeedOrder("IT Park", 30_000), new SeedOrder(PersonalSentinel, 30_000, Personal: true));
+
+        string[] replies =
+        [
+            await ReplyAsync(owner.TelegramId, $"/cook malika {tag}", $"Malika {tag} — "),
+            await ReplyAsync(owner.TelegramId, "/stats", "Bugun"),
+        ];
+
+        Assert.All(replies, reply =>
+        {
+            Assert.DoesNotContain(PersonalSentinel, reply, StringComparison.Ordinal);
+            Assert.DoesNotContain("41.2875", reply, StringComparison.Ordinal);
+            Assert.DoesNotContain("69.2041", reply, StringComparison.Ordinal);
+        });
     }
 
     [Fact]

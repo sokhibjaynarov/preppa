@@ -10,9 +10,10 @@ const steps: { key: MessageKey; done: (start: StartChecklist) => boolean }[] = [
   { key: 'stepMainApp', done: (start) => start.mainMiniApp },
   { key: 'stepGroupLink', done: (start) => start.groupLinkCreated },
   { key: 'stepGroups', done: (start) => start.groups > 0 },
-  { key: 'stepOffices', done: (start) => start.offices > 0 },
+  { key: 'stepAddresses', done: (start) => start.addresses > 0 },
   { key: 'stepDishes', done: (start) => start.dishes > 0 },
   { key: 'stepMenu', done: (start) => start.menuCreated },
+  { key: 'stepDeliveryFee', done: (start) => start.deliveryFeeSet },
 ]
 
 /** The "boshlash" checklist (step 5 decision 1) folded into one card: progress ring and the next step; hidden once done. */

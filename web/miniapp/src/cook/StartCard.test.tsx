@@ -11,7 +11,7 @@ describe('StartCard', () => {
     const toggle = screen.getByRole('button', { name: /Sozlashni tugating/ })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     expect(toggle).toHaveTextContent('Keyingi qadam: Guruh ulangan')
-    expect(toggle).toHaveTextContent('5/7')
+    expect(toggle).toHaveTextContent('6/8')
     expect(screen.queryByText('Bot tayyor')).not.toBeInTheDocument()
 
     await userEvent.setup().click(toggle)
@@ -19,6 +19,11 @@ describe('StartCard', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByText('Bot tayyor').closest('li')).toHaveAttribute('data-done', 'true')
     expect(screen.getByText('Guruh ulangan').closest('li')).toHaveAttribute('data-done', 'false')
+  })
+
+  it('asks for the delivery fee to a personal address (plan decision 5)', () => {
+    render(<StartCard start={{ ...doneChecklist, deliveryFeeSet: false }} />)
+    expect(screen.getByRole('button', { name: /Sozlashni tugating/ })).toHaveTextContent("Keyingi qadam: Shaxsiy manzilga yetkazish narxi")
   })
 
   it('is a region named "Boshlash"', () => {

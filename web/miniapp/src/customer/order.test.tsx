@@ -37,7 +37,7 @@ describe('customer order', () => {
 
     expect(await screen.findByText('Buyurtmangiz qabul qilindi')).toBeInTheDocument()
     const body = calls.find((call) => call.method === 'POST')!.body as Body
-    expect(body).toEqual({ clientRequestId: expect.any(String), items: [{ menuItemId: 11, qty: 2 }], paymentMethod: 'card', comment: 'Piyozsiz' })
+    expect(body).toEqual({ clientRequestId: expect.any(String), items: [{ menuItemId: 11, qty: 2 }], paymentMethod: 'card', comment: 'Piyozsiz', addressId: 3, group: null })
     const steps = screen.getByRole('list', { name: 'Buyurtma holati' })
     // The check circles are icons: the state is said in text too.
     expect(within(steps).getByText('Qabul qilindi').closest('li')).toHaveTextContent(/^Bajarildi: Qabul qilindi$/)
@@ -96,7 +96,7 @@ describe('customer order', () => {
 
     expect(await screen.findByText('Buyurtmangiz qabul qilindi')).toBeInTheDocument()
     expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1) // no second order
-    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ items: [{ menuItemId: 12, qty: 2 }], paymentMethod: 'cash', comment: null })
+    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ items: [{ menuItemId: 12, qty: 2 }], paymentMethod: 'cash', comment: null, addressId: null, group: null })
   })
 
   it('marks the dish whose portions ran out (409 sold_out)', async () => {
@@ -150,5 +150,39 @@ describe('customer order', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Buyurtmalarim' }))
     expect(await screen.findByText("Mijoz ko'rinishida buyurtmalar ko'rsatilmaydi")).toBeInTheDocument()
     expect(calls.every((call) => call.method === 'GET' && !call.path.startsWith('/api/customer/orders') && call.path !== '/api/customer/balance')).toBe(true)
+  })
+
+  it("shows the order's own copy of the address, not the address as it is now", async () => {
+    const order = customerOrder({
+      addressId: 30,
+      addressName: 'Uy',
+      address: {
+        kind: 'personal',
+        name: 'Uy',
+        lat: 41.2875,
+        lng: 69.2041,
+        addressText: "Navoiy ko'chasi 12",
+        entrance: '2',
+        floor: '4',
+        apartment: '17',
+        landmark: 'Makro yonida',
+        note: "Qo'ng'iroq qiling",
+      },
+    })
+    const { api } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/orders?limit=20': { orders: [order], nextBefore: null },
+      'GET /api/customer/balance': { debt: 0, ledgerBalance: 0, openCreditOrders: 0, creditLimit: null, card: null },
+      'GET /api/customer/orders/40': order,
+    })
+    renderCustomer(api, { page: 'orders' })
+
+    const row = await screen.findByRole('button', { name: /Plov × 2/ })
+    expect(row).toHaveTextContent('Uy')
+    await userEvent.setup().click(row)
+
+    expect(await screen.findByText('Manzil: Uy')).toBeInTheDocument()
+    expect(screen.getByText("Navoiy ko'chasi 12, kirish 2, 4-qavat, xonadon 17, mo'ljal: Makro yonida")).toBeInTheDocument()
+    expect(screen.getByText("Qo'ng'iroq qiling")).toBeInTheDocument()
   })
 })

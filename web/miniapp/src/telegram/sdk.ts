@@ -1,4 +1,14 @@
-import { backButton, init, mainButton, miniApp, requestPhoneAccess, requestWriteAccess, themeParams } from '@tma.js/sdk-react'
+import {
+  backButton,
+  init,
+  locationManager,
+  mainButton,
+  miniApp,
+  openTelegramLink,
+  requestPhoneAccess,
+  requestWriteAccess,
+  themeParams,
+} from '@tma.js/sdk-react'
 import { useEffect, useRef } from 'react'
 
 /**
@@ -134,4 +144,27 @@ export async function askWriteAccess(): Promise<'allowed' | 'denied' | 'unavaila
   } catch {
     return 'unavailable'
   }
+}
+
+export type CurrentLocation = { kind: 'unsupported' } | { kind: 'denied' } | { kind: 'point'; lat: number; lng: number }
+
+/**
+ * "Hozirgi joylashuvim": the device's point through Telegram's LocationManager (Mini Apps 8.0+). 'unsupported' outside
+ * Telegram or on older clients, 'denied' when the user refuses; either way the user puts the pin on the map by hand.
+ * The point is never logged.
+ */
+export async function getCurrentLocation(): Promise<CurrentLocation> {
+  try {
+    if (!locationManager.isSupported()) return { kind: 'unsupported' }
+    if (!locationManager.isMounted()) await locationManager.mount()
+    const point = await locationManager.requestLocation()
+    return point ? { kind: 'point', lat: point.latitude, lng: point.longitude } : { kind: 'denied' }
+  } catch {
+    return { kind: 'unsupported' }
+  }
+}
+
+/** Opens a chat with the bot (the map fallback: the user sends the location there). False outside Telegram. */
+export function openBotChat(username: string): boolean {
+  return attempt(() => openTelegramLink(`https://t.me/${username}`))
 }

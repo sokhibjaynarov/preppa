@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Oshpazim.Api.Auth;
+using Oshpazim.Api.Customers;
 using Oshpazim.Api.Telegram;
 using Oshpazim.Api.Tests.Seed;
 using Oshpazim.Domain;
@@ -19,20 +20,20 @@ using Oshpazim.Infrastructure.Persistence.Tenancy;
 namespace Oshpazim.Api.Tests.Customers;
 
 /// <summary>
-/// One cook's world for customer tests: two groups, each with its own linked office (plus an inactive office in the
+/// One cook's world for customer tests: two groups, each with its own linked address (plus an inactive address in the
 /// first group), two dishes, and today's open menu (Plov with a portion limit, Salat without one).
 /// </summary>
 /// <param name="GroupRef">The signed ref of <paramref name="GroupId"/>, as the group post's button carries it.</param>
-/// <param name="OtherGroupOfficeId">An office linked only to the other group: a customer from the first must never see it.</param>
+/// <param name="OtherGroupAddressId">An address linked only to the other group: a customer from the first must never see it.</param>
 internal sealed record CustomerWorld(
     SeededCook Cook,
     long GroupId,
     string GroupRef,
     long OtherGroupId,
     string OtherGroupRef,
-    long OfficeId,
-    long OtherGroupOfficeId,
-    long InactiveOfficeId,
+    long AddressId,
+    long OtherGroupAddressId,
+    long InactiveAddressId,
     long MenuId,
     long PlovItemId,
     long SaladItemId,
@@ -43,9 +44,9 @@ internal sealed record SeededCustomer(long UserId, long TelegramId, long? Profil
 /// <summary>Rows inserted with no tenant (as in <see cref="ApiSeed"/>) and HTTP helpers for <c>/api/customer</c>.</summary>
 internal static class CustomerApi
 {
-    public const string OfficeContactPhone = "+998909998877";
+    public const string AddressContactPhone = "+998909998877";
 
-    public const string OfficeContactName = "Kotiba Zuhra";
+    public const string AddressContactName = "Kotiba Zuhra";
 
     public static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -75,17 +76,17 @@ internal static class CustomerApi
             BotStatus = GroupBotStatus.Member, LinkedAt = DateTimeOffset.UtcNow,
         };
 
-        Office NewOffice(string name, bool active = true) => new()
+        Address NewAddress(string name, bool active = true) => new()
         {
-            CookId = cook.CookId, Name = name, FloorNote = "3-qavat", Address = "Mirzo Ulug'bek 1", DeliveryFee = 5_000,
-            ContactName = OfficeContactName, ContactPhone = OfficeContactPhone, Active = active,
+            CookId = cook.CookId, Name = name, Lat = 41.3111, Lng = 69.2797, Floor = "3-qavat", AddressText = "Mirzo Ulug'bek 1", DeliveryFee = 5_000,
+            ContactName = AddressContactName, ContactPhone = AddressContactPhone, Active = active,
         };
 
-        var group = Group("IT ofis guruhi");
+        var group = Group("IT Park guruhi");
         var otherGroup = Group("Bank guruhi");
-        var office = NewOffice("IT Park");
-        var otherOffice = NewOffice("Bank Markaziy");
-        var inactive = NewOffice("Yopilgan ofis", active: false);
+        var address = NewAddress("IT Park");
+        var otherAddress = NewAddress("Bank Markaziy");
+        var inactive = NewAddress("Yopilgan manzil", active: false);
         var plov = new Dish { CookId = cook.CookId, Name = "Plov", Description = "guruch, go'sht, sabzi", Category = DishCategory.SecondCourse, Price = 30_000 };
         var salad = new Dish { CookId = cook.CookId, Name = "Salat", Category = DishCategory.Salad, Price = 12_000 };
         var menu = new DailyMenu
@@ -95,7 +96,7 @@ internal static class CustomerApi
             DeadlineAt = deadline ?? DateTimeOffset.UtcNow.AddHours(2),
             Status = MenuStatus.Open,
         };
-        db.AddRange(group, otherGroup, office, otherOffice, inactive, plov, salad, menu);
+        db.AddRange(group, otherGroup, address, otherAddress, inactive, plov, salad, menu);
         await db.SaveChangesAsync(Ct);
 
         var plovItem = new DailyMenuItem { CookId = cook.CookId, MenuId = menu.Id, DishId = plov.Id, Price = 30_000, PortionLimit = plovLimit };
@@ -103,14 +104,14 @@ internal static class CustomerApi
         db.AddRange(
             plovItem,
             saladItem,
-            new GroupOffice { CookId = cook.CookId, GroupId = group.Id, OfficeId = office.Id },
-            new GroupOffice { CookId = cook.CookId, GroupId = group.Id, OfficeId = inactive.Id },
-            new GroupOffice { CookId = cook.CookId, GroupId = otherGroup.Id, OfficeId = otherOffice.Id });
+            new GroupAddress { CookId = cook.CookId, GroupId = group.Id, AddressId = address.Id },
+            new GroupAddress { CookId = cook.CookId, GroupId = group.Id, AddressId = inactive.Id },
+            new GroupAddress { CookId = cook.CookId, GroupId = otherGroup.Id, AddressId = otherAddress.Id });
         await db.SaveChangesAsync(Ct);
 
         var refs = services.GetRequiredService<GroupRefs>();
         return new CustomerWorld(
-            cook, group.Id, refs.Create(group.Id), otherGroup.Id, refs.Create(otherGroup.Id), office.Id, otherOffice.Id, inactive.Id,
+            cook, group.Id, refs.Create(group.Id), otherGroup.Id, refs.Create(otherGroup.Id), address.Id, otherAddress.Id, inactive.Id,
             menu.Id, plovItem.Id, saladItem.Id, plov.Id);
     }
 
@@ -119,7 +120,7 @@ internal static class CustomerApi
         IServiceProvider services,
         CustomerWorld world,
         bool withProfile = true,
-        bool withOffice = true,
+        bool withAddress = true,
         string firstName = "Dilnoza",
         bool canMessage = false,
         long? creditLimit = null,
@@ -138,7 +139,7 @@ internal static class CustomerApi
         {
             var profile = new CookCustomer
             {
-                CookId = world.Cook.CookId, UserId = user.Id, OfficeId = withOffice ? world.OfficeId : null, CanMessage = canMessage,
+                CookId = world.Cook.CookId, UserId = user.Id, DefaultAddressId = withAddress ? world.AddressId : null, CanMessage = canMessage,
                 CreditLimit = creditLimit,
             };
             db.CookCustomers.Add(profile);
@@ -152,6 +153,10 @@ internal static class CustomerApi
     /// <summary>A Mini App token as the API issues it to a customer (not the cook) of <paramref name="cook"/>.</summary>
     public static string Token(IServiceProvider services, SeededCook cook, long userId, long telegramId) =>
         services.GetRequiredService<JwtIssuer>().IssueMiniApp(userId, telegramId, cook.CookId, cook.BotId, [Roles.Customer]).Token;
+
+    /// <summary>The cook's own panel session (cook role).</summary>
+    public static string CookToken(IServiceProvider services, SeededCook cook) =>
+        services.GetRequiredService<JwtIssuer>().IssueMiniApp(cook.OwnerUserId, cook.OwnerTelegramId, cook.CookId, cook.BotId, [Roles.Cook]).Token;
 
     /// <summary>
     /// The cook's read-only "customer view" session, as the Mini App gets it: the cook's own token (cook role only)
@@ -167,13 +172,40 @@ internal static class CustomerApi
             ?? throw new HttpRequestException($"preview session: {(int)response.StatusCode}");
     }
 
-    public static object OrderBody(Guid? requestId = null, string paymentMethod = "cash", string? comment = null, params (long Item, int Qty)[] lines) => new
+    public static object OrderBody(Guid? requestId = null, string paymentMethod = "cash", string? comment = null, params (long Item, int Qty)[] lines) =>
+        OrderBodyTo(addressId: null, group: null, requestId, paymentMethod, comment, lines);
+
+    /// <summary>An order to <paramref name="addressId"/> (null: the profile's default), opened from <paramref name="group"/>.</summary>
+    public static object OrderBodyTo(long? addressId, string? group, Guid? requestId = null, string paymentMethod = "cash", string? comment = null, params (long Item, int Qty)[] lines) => new
     {
         clientRequestId = requestId ?? Guid.NewGuid(),
+        addressId,
+        group,
         items = lines.Select(line => new { menuItemId = line.Item, qty = line.Qty }).ToArray(),
         paymentMethod,
         comment,
     };
+
+    /// <summary>A personal address body with a point (the Mini App's form).</summary>
+    public static object AddressBody(string name = "Uy", Guid? requestId = null, double? lat = 41.2995, double? lng = 69.2401, string? text = "Chilonzor 9") => new
+    {
+        clientRequestId = requestId ?? Guid.NewGuid(),
+        name,
+        lat,
+        lng,
+        addressText = text,
+        entrance = "2",
+        floor = "4",
+        apartment = "12",
+        landmark = "Korzinka yonida",
+        note = "Domofon 12",
+    };
+
+    public static async Task<CustomerAddressResponse> AddAddressAsync(IServiceProvider services, HttpClient client, string name = "Uy")
+    {
+        using var response = await client.PostAsJsonAsync("/api/customer/addresses", AddressBody(name), Ct);
+        return await ReadAsync<CustomerAddressResponse>(services, response);
+    }
 
     public static Task<HttpResponseMessage> PlaceAsync(HttpClient client, long menuId, object body) =>
         client.PostAsJsonAsync($"/api/customer/menus/{menuId}/orders", body, Ct);

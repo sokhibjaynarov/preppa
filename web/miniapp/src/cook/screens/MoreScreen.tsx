@@ -7,7 +7,7 @@ import type { CookRoute } from '../routes.ts'
 import { CustomerPreviewContext, useNavigation } from '../routes.ts'
 
 const links: { label: MessageKey; route: CookRoute }[] = [
-  { label: 'officesTitle', route: { name: 'offices' } },
+  { label: 'addressesTitle', route: { name: 'addresses' } },
   { label: 'bonusRulesTitle', route: { name: 'bonus-rules' } },
   { label: 'groupsNav', route: { name: 'groups' } },
   { label: 'settingsTitle', route: { name: 'settings' } },

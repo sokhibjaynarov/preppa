@@ -63,6 +63,8 @@ services:
       R2__SecretAccessKey: ${R2_SECRET_ACCESS_KEY:-}
       R2__Bucket: ${R2_BUCKET:-}
       R2__PublicBaseUrl: ${R2_PUBLIC_BASE_URL:-}
+      # Map style for the Mini App (MapLibre style JSON, https). Empty: the OpenFreeMap default in appsettings.json.
+      Maps__StyleUrl: ${MAPS_STYLE_URL:-https://tiles.openfreemap.org/styles/liberty}
     ports:
       # Loopback only: target for `cloudflared tunnel --url http://localhost:8080` in local dev.
       - "127.0.0.1:${API_PORT:-8080}:8080"

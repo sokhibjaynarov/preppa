@@ -17,12 +17,19 @@ const summary: MenuSummary = {
     { menuItemId: 11, name: 'Plov', qty: 2 },
     { menuItemId: 12, name: 'Salat', qty: 1 },
   ],
-  offices: [
+  addresses: [
     {
-      officeId: 3,
+      addressId: 3,
       name: 'IT Park',
-      address: "Mirzo Ulug'bek 1",
-      floorNote: '3-qavat',
+      kind: 'shared',
+      lat: 41.3385,
+      lng: 69.3342,
+      addressText: "Mirzo Ulug'bek 1",
+      entrance: null,
+      floor: '3',
+      apartment: null,
+      landmark: null,
+      note: null,
       contactName: 'Kotiba Zuhra',
       contactPhone: '+998909998877',
       orders: 2,
@@ -48,8 +55,9 @@ const order: Order = {
   customerId: 21,
   customerName: 'Dilnoza',
   customerPhone: null,
-  officeId: 3,
-  officeName: 'IT Park',
+  addressId: 3,
+  addressName: 'IT Park',
+  address: { kind: 'shared', name: 'IT Park', lat: 41.3385, lng: 69.3342, addressText: null, entrance: null, floor: null, apartment: null, landmark: null, note: null },
   status: 'preparing',
   items: [{ menuItemId: 11, name: 'Plov', qty: 1, unitPrice: 30000, lineTotal: 30000 }],
   subtotal: 30000,
@@ -65,7 +73,7 @@ const order: Order = {
 const orders = (paid: Order['paidStatus'] = 'unpaid'): MenuOrders => ({
   orders: [{ ...order, paidStatus: paid }],
   dishes: [{ menuItemId: 11, name: 'Plov', qty: 1 }],
-  offices: [{ officeId: 3, name: 'IT Park', orders: 1, total: 35000 }],
+  addresses: [{ addressId: 3, name: 'IT Park', orders: 1, total: 35000 }],
 })
 
 const closed = menu({ status: 'closed', deadlineAt: '2026-12-05T06:00:00Z' })
@@ -93,17 +101,17 @@ describe('Deadline summary and after the close (step 7)', () => {
     expect(screen.getByText(/yakuniy/)).toBeInTheDocument()
   })
 
-  it("marks an office's cash orders paid in one tap", async () => {
+  it("marks an address's cash orders paid in one tap", async () => {
     const user = userEvent.setup()
     const { api, calls } = fakeApi({
       'GET /api/cook/menus/5/summary': summary,
-      'POST /api/cook/menus/5/offices/3/cash-paid': { paidOrderIds: [32] },
+      'POST /api/cook/menus/5/addresses/3/cash-paid': { paidOrderIds: [32] },
     })
 
     renderCook(api, { name: 'summary', menuId: 5 })
     await user.click(await screen.findByRole('button', { name: "IT Park: naqd hammasi to'landi" }))
 
-    expect(calls.some((call) => call.method === 'POST' && call.path === '/api/cook/menus/5/offices/3/cash-paid')).toBe(true)
+    expect(calls.some((call) => call.method === 'POST' && call.path === '/api/cook/menus/5/addresses/3/cash-paid')).toBe(true)
   })
 
   it('before the close: the current state, no cash button', async () => {

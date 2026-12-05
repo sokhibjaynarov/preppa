@@ -64,7 +64,7 @@ public sealed class OwnerBot(
             .ToListAsync(cancellationToken);
 
     /// <summary>
-    /// "Kechki hisobot": today's active cooks, orders and GMV; a line per working cook (<c>[OK]</c> with offices, or
+    /// "Kechki hisobot": today's active cooks, orders and GMV; a line per working cook (<c>[OK]</c> with addresses, or
     /// <c>[!]</c> with 0 orders and the work days without a menu); trials ending within 3 days; the last 24 hours'
     /// errors and bot removals. Read after the stats view was refreshed.
     /// </summary>
@@ -93,7 +93,7 @@ public sealed class OwnerBot(
             report.Append(t["owner.report.no_cooks"]).Append('\n');
         }
 
-        var offices = await OfficeOrdersAsync(cooks.Select(cook => cook.Id).ToList(), today, cancellationToken);
+        var addresses = await AddressOrdersAsync(cooks.Select(cook => cook.Id).ToList(), today, t, cancellationToken);
         foreach (var cook in cooks
                      .OrderByDescending(cook => cook.ActiveToday)
                      .ThenByDescending(cook => cook.OrdersToday)
@@ -101,10 +101,11 @@ public sealed class OwnerBot(
         {
             var mark = cook.ActiveToday ? "[OK]" : cook.WorkDayToday ? "[!] " : "[-] ";
             var tail = new StringBuilder();
-            var cookOffices = offices[cook.Id].ToList();
-            if (cookOffices.Count > 1)
+            var cookAddresses = addresses[cook.Id].ToList();
+            if (cookAddresses.Count > 1)
             {
-                tail.Append(" (").AppendJoin(", ", cookOffices.Select(office => $"{office.Name} {Number(office.Orders)}")).Append(')');
+                // Orders -1: the personal addresses' entry, already "shaxsiy N".
+                tail.Append(" (").AppendJoin(", ", cookAddresses.Select(address => address.Orders < 0 ? address.Name : $"{address.Name} {Number(address.Orders)}")).Append(')');
             }
 
             if (!cook.ActiveToday && cook.MissedMenuDays > 0)
@@ -117,7 +118,7 @@ public sealed class OwnerBot(
             }
 
             report.Append(BotTexts.Fill(
-                t["owner.report.cook"], ("mark", mark), ("cook", cook.Name), ("orders", Number(cook.OrdersToday)), ("offices", tail.ToString()))).Append('\n');
+                t["owner.report.cook"], ("mark", mark), ("cook", cook.Name), ("orders", Number(cook.OrdersToday)), ("addresses", tail.ToString()))).Append('\n');
         }
 
         var trials = cooks
@@ -288,23 +289,36 @@ public sealed class OwnerBot(
     private string? PanelLink(long cookId) =>
         panel.Value.PanelUrl is { Length: > 0 } url ? $"{url.TrimEnd('/')}/cooks/{cookId.ToString(CultureInfo.InvariantCulture)}" : null;
 
-    /// <summary>Non-cancelled orders of the date's menus per office, for the report's "(IT Park 12, Bank 19)".</summary>
-    private async Task<ILookup<long, (string Name, long Orders)>> OfficeOrdersAsync(
-        List<long> cookIds, DateOnly date, CancellationToken cancellationToken)
+    /// <summary>
+    /// Non-cancelled orders of the date's menus per shared address, for the report's "(IT Park 12, Bank 19, shaxsiy 3)".
+    /// Personal addresses are only counted together (SPEC "Manzillar va xarita": the owner never sees their names).
+    /// </summary>
+    private async Task<ILookup<long, (string Name, long Orders)>> AddressOrdersAsync(
+        List<long> cookIds, DateOnly date, Texts t, CancellationToken cancellationToken)
     {
         var rows = await (
                 from order in db.Orders.IgnoreQueryFilters([TenantFilter.Name])
                 join menu in db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name]) on order.MenuId equals menu.Id
-                join office in db.Offices.IgnoreQueryFilters([TenantFilter.Name]) on order.OfficeId equals office.Id
+                join address in db.Addresses.IgnoreQueryFilters([TenantFilter.Name]) on order.AddressId equals address.Id
                 where cookIds.Contains(order.CookId) && menu.Date == date && order.Status != OrderStatus.Cancelled
-                group order by new { order.CookId, office.Id, office.Name } into officeGroup
-                select new { officeGroup.Key.CookId, officeGroup.Key.Name, Orders = (long)officeGroup.Count() })
+                group order by new
+                {
+                    order.CookId,
+                    Id = address.Kind == AddressKind.Shared ? address.Id : 0,
+                    Name = address.Kind == AddressKind.Shared ? address.Name : null,
+                } into addressGroup
+                select new { addressGroup.Key.CookId, addressGroup.Key.Name, Orders = (long)addressGroup.Count() })
             .AsNoTracking()
             .ToListAsync(cancellationToken);
         return rows
-            .OrderByDescending(row => row.Orders)
+            .OrderBy(row => row.Name is null)
+            .ThenByDescending(row => row.Orders)
             .ThenBy(row => row.Name, StringComparer.CurrentCultureIgnoreCase)
-            .ToLookup(row => row.CookId, row => (row.Name, row.Orders));
+            .ToLookup(
+                row => row.CookId,
+                row => row.Name is { } name
+                    ? (name, row.Orders)
+                    : (BotTexts.Fill(t["owner.report.personal"], ("count", Number(row.Orders))), -1L));
     }
 
     /// <summary>Texts by key; a missing one shows its key (as <see cref="BotTexts.GetAsync"/> does) instead of failing.</summary>

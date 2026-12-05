@@ -8,10 +8,10 @@ namespace Oshpazim.Api.Telegram;
 
 /// <summary>
 /// The group a customer came from, carried by the group post's button (<c>startapp=m_&lt;menuId&gt;_g_&lt;ref&gt;</c>)
-/// into the Mini App, where it decides which offices onboarding offers: only the offices linked to that group
-/// (<c>group_offices</c>), so a customer never sees the cook's other client companies.
+/// into the Mini App, where it decides which addresses onboarding offers: only the addresses linked to that group
+/// (<c>group_addresses</c>), so a customer never sees the cook's other client companies.
 /// A ref is <c>&lt;groupId&gt;_&lt;signature&gt;</c>: the id alone is a sequential number anyone could change to list
-/// another group's offices, so the server signs it (HMAC-SHA256, truncated to 64 bits, 16 hex characters) with a key
+/// another group's addresses, so the server signs it (HMAC-SHA256, truncated to 64 bits, 16 hex characters) with a key
 /// derived from the JWT signing key. Knowing a valid ref means having seen that group's post.
 /// </summary>
 public sealed class GroupRefs(IOptions<AuthOptions> options)

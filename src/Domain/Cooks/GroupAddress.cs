@@ -1,10 +1,10 @@
 namespace Oshpazim.Domain.Cooks;
 
 /// <summary>
-/// An office linked to a Telegram group: the group's menu post shows the bonus progress of its linked offices only,
+/// An address linked to a Telegram group: the group's menu post shows the bonus progress of its linked addresses only,
 /// so one company never sees another company's name or order count.
 /// </summary>
-public sealed class GroupOffice : ICookOwned
+public sealed class GroupAddress : ICookOwned
 {
     public long Id { get; set; }
 
@@ -12,7 +12,7 @@ public sealed class GroupOffice : ICookOwned
 
     public long GroupId { get; set; }
 
-    public long OfficeId { get; set; }
+    public long AddressId { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
 }

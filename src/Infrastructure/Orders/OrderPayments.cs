@@ -26,7 +26,7 @@ public sealed record PaymentResult(IReadOnlyList<long> PaidOrderIds, PaymentErro
 
 /// <summary>
 /// The cook's "To'landi" mark (SPEC stage 1 "to'ladi belgisi", step 7 minimal form): for one order, or every unpaid
-/// cash order of an office ("Hammasi to'landi" after the courier collected the cash). Per order, in one transaction:
+/// cash order of an address ("Hammasi to'landi" after the courier collected the cash). Per order, in one transaction:
 /// a confirmed <c>payments</c> row, a <c>payment</c> ledger entry (+total, so the closing charge is balanced), the order
 /// paid, an <c>audit_log</c> row (actor <c>cook</c>) and a <c>payment_marked</c> event. Only orders of a closed or
 /// delivered menu: before the close there is no charge yet. A paid order is skipped, so pressing twice creates no
@@ -55,12 +55,12 @@ public sealed class OrderPayments(OshpazimDbContext db, TimeProvider clock)
         return await MarkAsync(menuId.Value, [orderId], _ => method, actorUserId, cancellationToken);
     }
 
-    /// <summary>Every unpaid cash order of the office on this menu (credit and card orders are left alone).</summary>
-    public async Task<PaymentResult> MarkOfficeCashPaidAsync(
-        long menuId, long officeId, long actorUserId, CancellationToken cancellationToken)
+    /// <summary>Every unpaid cash order of the address on this menu (credit and card orders are left alone).</summary>
+    public async Task<PaymentResult> MarkAddressCashPaidAsync(
+        long menuId, long addressId, long actorUserId, CancellationToken cancellationToken)
     {
         var ids = await db.Orders
-            .Where(order => order.MenuId == menuId && order.OfficeId == officeId && order.Status != OrderStatus.Cancelled
+            .Where(order => order.MenuId == menuId && order.AddressId == addressId && order.Status != OrderStatus.Cancelled
                 && order.PaymentMethod == OrderPaymentMethod.Cash && order.PaidStatus == PaidStatus.Unpaid)
             .OrderBy(order => order.Id)
             .Select(order => order.Id)

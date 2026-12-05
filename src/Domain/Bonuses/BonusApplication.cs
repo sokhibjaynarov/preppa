@@ -11,7 +11,7 @@ public sealed class BonusApplication : ICookOwned
 
     public long MenuId { get; set; }
 
-    public long OfficeId { get; set; }
+    public long AddressId { get; set; }
 
     public long? OrderId { get; set; }
 

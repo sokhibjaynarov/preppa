@@ -36,11 +36,12 @@ export const doneChecklist: StartChecklist = {
   mainMiniApp: true,
   groupLinkCreated: true,
   groups: 1,
-  offices: 1,
+  addresses: 1,
   dishes: 1,
   menuCreated: true,
+  deliveryFeeSet: true,
 }
 
 export function today(overrides: Partial<Today> = {}): Today {
-  return { date: '2026-12-05', menu: null, orders: 0, total: 0, offices: [], ...overrides }
+  return { date: '2026-12-05', menu: null, orders: 0, total: 0, addresses: [], personalOrders: 0, ...overrides }
 }

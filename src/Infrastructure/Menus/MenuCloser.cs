@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Oshpazim.Domain.Analytics;
 using Oshpazim.Domain.Bonuses;
+using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
@@ -30,7 +31,7 @@ public enum CloseNowResult
 
 /// <summary>
 /// Closes a menu (SPEC "Background job'lar", "Bonuslar, to'lov va qarz hisobi"): in one transaction, with the menu
-/// locked FOR UPDATE, it applies the office bonuses (<see cref="OfficeBonuses"/>) to the live orders, records each in
+/// locked FOR UPDATE, it applies the address bonuses (<see cref="AddressBonuses"/>) to the live orders, records each in
 /// <c>bonus_applications</c>, moves the orders to "preparing", writes an <c>order_charge</c> ledger entry for every
 /// order with a total above 0 (every payment method: cash counts as debt until the cook marks it paid), sets the menu
 /// <c>closed</c> (open → closed happens once) and records <c>menu_closed</c>. The caller's <c>beforeCommit</c> (the
@@ -168,8 +169,17 @@ public sealed class MenuCloser(OshpazimDbContext db, CookTenant tenant, TimeProv
         var rules = (await db.BonusRules.AsNoTracking().Where(rule => rule.Active).OrderBy(rule => rule.Id).ToListAsync(cancellationToken))
             .Select(BonusRuleValue.ToInput)
             .ToList();
-        var bonuses = OfficeBonuses.Apply(
-                orders.Select(order => new BonusOrder(order.Id, order.OfficeId, order.Subtotal, order.DeliveryFee)).ToList(), rules)
+        // Bonuses only on shared addresses (SPEC "Bonuslar"); a personal order neither counts nor gets one.
+        var addressIds = orders.Select(order => order.AddressId).Distinct().ToList();
+        var shared = (await db.Addresses.AsNoTracking()
+                .Where(address => addressIds.Contains(address.Id) && address.Kind == AddressKind.Shared)
+                .Select(address => address.Id)
+                .ToListAsync(cancellationToken))
+            .ToHashSet();
+        var bonuses = AddressBonuses.Apply(
+                orders.Select(order => new BonusOrder(
+                    order.Id, order.AddressId, order.Subtotal, order.DeliveryFee, shared.Contains(order.AddressId))).ToList(),
+                rules)
             .ToDictionary(bonus => bonus.OrderId);
 
         var applications = 0;
@@ -192,7 +202,7 @@ public sealed class MenuCloser(OshpazimDbContext db, CookTenant tenant, TimeProv
                     CookId = menu.CookId,
                     RuleId = applied.RuleId,
                     MenuId = menuId,
-                    OfficeId = order.OfficeId,
+                    AddressId = order.AddressId,
                     OrderId = order.Id,
                     Amount = applied.Amount,
                 });

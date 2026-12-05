@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
@@ -13,7 +14,7 @@ public sealed record PlaceOrderRequest(
     Guid ClientRequestId,
     long MenuId,
     long CookCustomerId,
-    long OfficeId,
+    long AddressId,
     IReadOnlyList<OrderLine> Lines,
     OrderPaymentMethod PaymentMethod,
     string? Comment,
@@ -24,13 +25,24 @@ public sealed record PlaceOrderRequest(
     /// gets no bonus (bonuses are not recomputed after the close) and its ledger charge is written at once.
     /// </summary>
     public bool AllowClosedMenu { get; init; }
+
+    /// <inheritdoc cref="ChangeOrderRequest.AllowedSharedAddressIds"/>
+    public IReadOnlySet<long>? AllowedSharedAddressIds { get; init; }
 }
 
 public sealed record ChangeOrderRequest(
-    long OfficeId,
+    long AddressId,
     IReadOnlyList<OrderLine> Lines,
     OrderPaymentMethod PaymentMethod,
-    string? Comment);
+    string? Comment)
+{
+    /// <summary>
+    /// The customer's Mini App (SPEC "Mijoz manzili qanday tanlanadi"): the shared addresses linked to the signed group
+    /// ref of the request, empty without one; besides these, only the customer's own default shared address and their
+    /// own active personal addresses are allowed. Null for the cook: any active shared address.
+    /// </summary>
+    public IReadOnlySet<long>? AllowedSharedAddressIds { get; init; }
+}
 
 public enum OrderError
 {
@@ -40,7 +52,7 @@ public enum OrderError
     MenuNotOpen,
     DeadlinePassed,
     CustomerNotFound,
-    OfficeNotFound,
+    AddressNotFound,
     ItemNotOnMenu,
 
     /// <summary>A line's portions ran out, or the cook marked the dish "tugadi".</summary>
@@ -151,10 +163,11 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
                 return OrderResult.Fail(OrderError.CustomerNotFound);
             }
 
-            var office = await FindActiveOfficeAsync(request.OfficeId, cancellationToken);
-            if (office is null)
+            var address = await FindAllowedAddressAsync(
+                request.AddressId, customer, request.AllowedSharedAddressIds, cancellationToken);
+            if (address is null)
             {
-                return OrderResult.Fail(OrderError.OfficeNotFound);
+                return OrderResult.Fail(OrderError.AddressNotFound);
             }
 
             if (await LiveOrderIdAsync(menu!.Id, customer.Id, cancellationToken) is long existingId)
@@ -173,14 +186,15 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
                 CookId = cookId,
                 MenuId = menu.Id,
                 CookCustomerId = customer.Id,
-                OfficeId = office.Id,
+                AddressId = address.Id,
+                AddressSnapshot = AddressSnapshot.From(address).ToJson(),
                 PaymentMethod = request.PaymentMethod,
                 Comment = NormalizeComment(request.Comment),
                 CreatedBy = request.CreatedBy,
                 ClientRequestId = request.ClientRequestId,
                 Status = late ? OrderStatus.Preparing : OrderStatus.Accepted,
             };
-            SetAmounts(order, request.Lines, prices, office.DeliveryFee);
+            SetAmounts(order, request.Lines, prices, await DeliveryFeeAsync(address, cancellationToken));
 
             var credit = await CheckCreditAsync(customer.Id, customer.CreditLimit, order, exceptOrderId: null, cancellationToken);
             if (credit.Error is not null)
@@ -261,7 +275,7 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
     }
 
     /// <summary>
-    /// Replaces the order's lines, office, payment method and comment until the deadline. Portions move by the
+    /// Replaces the order's lines, address, payment method and comment until the deadline. Portions move by the
     /// difference: decreases are released, increases are taken with the limit check; if any increase does not fit,
     /// the whole change is rejected and nothing changes.
     /// </summary>
@@ -288,25 +302,37 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
             return OrderResult.Fail(error.Value);
         }
 
-        var office = await FindActiveOfficeAsync(request.OfficeId, cancellationToken);
-        if (office is null)
+        var customer = await db.CookCustomers.AsNoTracking()
+            .SingleAsync(row => row.Id == order!.CookCustomerId, cancellationToken);
+
+        // The same address keeps the order's copy and fee (even if the address was edited or archived since); another
+        // one is checked like a new order's and replaces both.
+        var deliveryFee = order!.DeliveryFee;
+        if (request.AddressId != order.AddressId)
         {
-            return OrderResult.Fail(OrderError.OfficeNotFound);
+            var address = await FindAllowedAddressAsync(
+                request.AddressId, customer, request.AllowedSharedAddressIds, cancellationToken);
+            if (address is null)
+            {
+                return OrderResult.Fail(OrderError.AddressNotFound);
+            }
+
+            order.AddressId = address.Id;
+            order.AddressSnapshot = AddressSnapshot.From(address).ToJson();
+            deliveryFee = await DeliveryFeeAsync(address, cancellationToken);
         }
 
         var prices = await MenuPricesAsync(menu!.Id, request.Lines, cancellationToken);
         if (prices is null)
         {
+            db.ChangeTracker.Clear();
             return OrderResult.Fail(OrderError.ItemNotOnMenu);
         }
 
-        order!.OfficeId = office.Id;
         order.PaymentMethod = request.PaymentMethod;
         order.Comment = NormalizeComment(request.Comment);
-        SetAmounts(order, request.Lines, prices, office.DeliveryFee);
+        SetAmounts(order, request.Lines, prices, deliveryFee);
 
-        var customer = await db.CookCustomers.AsNoTracking()
-            .SingleAsync(row => row.Id == order.CookCustomerId, cancellationToken);
         var credit = await CheckCreditAsync(customer.Id, customer.CreditLimit, order, exceptOrderId: order.Id, cancellationToken);
         if (credit.Error is not null)
         {
@@ -441,8 +467,32 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
             .Select(order => (long?)order.Id)
             .FirstOrDefaultAsync(cancellationToken);
 
-    private Task<Domain.Cooks.Office?> FindActiveOfficeAsync(long officeId, CancellationToken cancellationToken) =>
-        db.Offices.AsNoTracking().FirstOrDefaultAsync(office => office.Id == officeId && office.Active, cancellationToken);
+    /// <summary>
+    /// An active address of this cook the order may go to: the customer's own personal address, or a shared one (for
+    /// the customer: their default or one of <paramref name="allowedShared"/>; for the cook, null: any). Anything else,
+    /// another customer's or cook's included, is "not found" (SPEC "Mijoz manzili qanday tanlanadi").
+    /// </summary>
+    private async Task<Address?> FindAllowedAddressAsync(
+        long addressId, CookCustomer customer, IReadOnlySet<long>? allowedShared, CancellationToken cancellationToken)
+    {
+        var address = await db.Addresses.AsNoTracking()
+            .FirstOrDefaultAsync(row => row.Id == addressId && row.Active, cancellationToken);
+        return address switch
+        {
+            null => null,
+            { Kind: AddressKind.Personal } when address.CookCustomerId == customer.Id => address,
+            { Kind: AddressKind.Shared } when allowedShared is null
+                || allowedShared.Contains(address.Id)
+                || customer.DefaultAddressId == address.Id => address,
+            _ => null,
+        };
+    }
+
+    /// <summary>Shared: the address's own fee; personal: the cook's default (<c>cooks.default_delivery_fee</c>).</summary>
+    private async Task<long> DeliveryFeeAsync(Address address, CancellationToken cancellationToken) =>
+        address.Kind == AddressKind.Shared
+            ? AddressRules.DeliveryFee(address, 0)
+            : AddressRules.DeliveryFee(address, await db.Cooks.Select(cook => cook.DefaultDeliveryFee).SingleAsync(cancellationToken));
 
     /// <summary>FOR SHARE: closing or editing the menu waits until this transaction ends. Raw SQL adds cook_id itself.</summary>
     private async Task<DailyMenu?> LockMenuAsync(long menuId, long cookId, CancellationToken cancellationToken)
@@ -504,7 +554,7 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
     {
         order.Subtotal = lines.Sum(line => line.Qty * prices[line.MenuItemId]);
         order.DeliveryFee = deliveryFee;
-        order.Discount = 0; // office bonuses are applied once, when the deadline closes the menu (step 7)
+        order.Discount = 0; // address bonuses are applied once, when the deadline closes the menu (step 7)
         order.Total = order.Subtotal + order.DeliveryFee - order.Discount;
     }
 

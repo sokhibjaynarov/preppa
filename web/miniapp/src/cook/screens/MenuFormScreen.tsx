@@ -3,7 +3,7 @@ import type { Dish, Menu, MenuInput } from '../../api/types.ts'
 import { addDays, tashkentToday, time } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
-import { Button, Check, ErrorText, Field, Loading, Screen, Section } from '../../ui/ui.tsx'
+import { Button, Check, ErrorText, Field, FieldRow, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { toNumber } from '../../ui/helpers.ts'
 import { keys, useDishes, useMenu, useSave, useSettings } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
@@ -60,10 +60,10 @@ function MenuForm({ dishes, menu, defaults }: { dishes: Dish[]; menu?: Menu; def
       <Section>
         <Field label={t('date')} type="date" value={day} onChange={(event) => setDay(event.target.value)} required />
         <Field label={t('deadline')} type="time" value={deadline} onChange={(event) => setDeadline(event.target.value)} required />
-        <div className="grid grid-cols-2 gap-2">
+        <FieldRow columns={2}>
           <Field label={t('deliveryFrom')} type="time" value={from} onChange={(event) => setFrom(event.target.value)} />
           <Field label={t('deliveryTo')} type="time" value={to} onChange={(event) => setTo(event.target.value)} />
-        </div>
+        </FieldRow>
       </Section>
       <Section title={t('menuDishes')}>
         {dishes.map((dish) => (
@@ -71,10 +71,10 @@ function MenuForm({ dishes, menu, defaults }: { dishes: Dish[]; menu?: Menu; def
             <legend>{dish.name}</legend>
             <Check label={t('addToMenu')} checked={lines[dish.id]?.on ?? false} onChange={(on) => update(dish.id, { on })} />
             {lines[dish.id]?.on && (
-              <div className="grid grid-cols-2 gap-2">
+              <FieldRow columns={2}>
                 <Field label={t('itemPrice')} inputMode="numeric" value={lines[dish.id]!.price} onChange={(event) => update(dish.id, { price: event.target.value })} />
-                <Field label={t('itemLimit')} inputMode="numeric" value={lines[dish.id]!.limit} hint={t('limitHint')} onChange={(event) => update(dish.id, { limit: event.target.value })} />
-              </div>
+                <Field label={t('itemLimit')} inputMode="numeric" value={lines[dish.id]!.limit} placeholder={t('limitHint')} onChange={(event) => update(dish.id, { limit: event.target.value })} />
+              </FieldRow>
             )}
           </fieldset>
         ))}

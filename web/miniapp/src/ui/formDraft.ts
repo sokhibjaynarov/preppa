@@ -1,0 +1,55 @@
+import { readSession, writeSession } from '../customer/storage.ts'
+
+/**
+ * The address form's typing, kept while the user is in the bot's chat (the map fallback): Telegram may close the Mini App
+ * when the chat opens, and the form must come back as it was. One draft per role; written only right before the chat
+ * opens, read when the form opens again, cleared once read or saved. It also lives in localStorage (a closed Mini App
+ * opens in a new webview, which has a fresh sessionStorage), for 30 minutes at most.
+ */
+const TTL_MS = 30 * 60_000
+
+type Stored = { addressId: number | null; values: Record<string, string>; savedAt: number }
+
+const key = (role: 'cook' | 'customer') => `oshpazim.addressDraft.${role}`
+
+function readLocal(name: string): string | null {
+  try {
+    return window.localStorage.getItem(name)
+  } catch {
+    return null
+  }
+}
+
+function writeLocal(name: string, value: string | null): void {
+  try {
+    if (value === null) window.localStorage.removeItem(name)
+    else window.localStorage.setItem(name, value)
+  } catch {
+    // Not stored: the draft is only in sessionStorage, or nowhere.
+  }
+}
+
+export function saveDraft(role: 'cook' | 'customer', addressId: number | null, values: Record<string, string>): void {
+  const json = JSON.stringify({ addressId, values, savedAt: Date.now() } satisfies Stored)
+  writeSession(key(role), json)
+  writeLocal(key(role), json)
+}
+
+/** The draft of this form (`addressId` null: a new address); without `addressId` argument: whichever form was left. */
+export function peekDraft(role: 'cook' | 'customer', addressId?: number | null): { addressId: number | null; values: Record<string, string> } | null {
+  const raw = readSession(key(role)) ?? readLocal(key(role))
+  if (!raw) return null
+  try {
+    const draft = JSON.parse(raw) as Stored
+    if (Date.now() - draft.savedAt > TTL_MS) return null
+    if (addressId !== undefined && draft.addressId !== addressId) return null
+    return { addressId: draft.addressId, values: draft.values }
+  } catch {
+    return null
+  }
+}
+
+export function clearDraft(role: 'cook' | 'customer'): void {
+  writeSession(key(role), null)
+  writeLocal(key(role), null)
+}

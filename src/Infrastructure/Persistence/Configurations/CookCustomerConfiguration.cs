@@ -14,9 +14,9 @@ internal sealed class CookCustomerConfiguration : IEntityTypeConfiguration<CookC
         builder.HasOne<Cook>().WithMany().HasForeignKey(customer => customer.CookId);
         builder.HasOne(customer => customer.User).WithMany(user => user.CustomerProfiles)
             .HasForeignKey(customer => customer.UserId);
-        builder.HasOne<Office>().WithMany()
-            .HasForeignKey(customer => new { customer.OfficeId, customer.CookId })
-            .HasPrincipalKey(office => new { office.Id, office.CookId });
+        builder.HasOne<Address>().WithMany()
+            .HasForeignKey(customer => new { customer.DefaultAddressId, customer.CookId })
+            .HasPrincipalKey(address => new { address.Id, address.CookId });
         builder.HasIndex(customer => new { customer.CookId, customer.UserId }).IsUnique();
     }
 }

@@ -161,7 +161,7 @@ public sealed class OrderServiceTests(PostgresFixture fixture)
     // ---- Amounts and one transaction ----
 
     [Fact]
-    public async Task Place_ComputesAmountsFromMenuPricesAndOfficeFee()
+    public async Task Place_ComputesAmountsFromMenuPricesAndAddressFee()
     {
         var seed = await OrderSeed.CreateAsync(fixture, Ct);
 
@@ -273,18 +273,18 @@ public sealed class OrderServiceTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task Place_InactiveOffice_IsRejected()
+    public async Task Place_InactiveAddress_IsRejected()
     {
         var seed = await OrderSeed.CreateAsync(fixture, Ct);
         await using (var db = fixture.CreateContext(seed.CookId))
         {
-            await db.Offices.Where(office => office.Id == seed.OfficeId)
-                .ExecuteUpdateAsync(set => set.SetProperty(office => office.Active, false), Ct);
+            await db.Addresses.Where(address => address.Id == seed.AddressId)
+                .ExecuteUpdateAsync(set => set.SetProperty(address => address.Active, false), Ct);
         }
 
         var result = await PlaceAsync(seed, seed.Customers[0], (seed.PlovItemId, 1));
 
-        Assert.Equal(OrderError.OfficeNotFound, result.Error);
+        Assert.Equal(OrderError.AddressNotFound, result.Error);
     }
 
     // ---- Credit (nasiya) ----
@@ -584,7 +584,7 @@ public sealed class OrderServiceTests(PostgresFixture fixture)
     {
         await using var db = fixture.CreateContext(seed.CookId);
         return await new OrderService(db, _clock).ChangeAsync(
-            orderId, new ChangeOrderRequest(seed.OfficeId, Lines(lines), payment, Comment: null), Ct);
+            orderId, new ChangeOrderRequest(seed.AddressId, Lines(lines), payment, Comment: null), Ct);
     }
 
     /// <summary>An order of the seed's first customer on another (earlier) menu of the cook; returns its id.</summary>
@@ -596,7 +596,7 @@ public sealed class OrderServiceTests(PostgresFixture fixture)
         await db.SaveChangesAsync(Ct);
         var order = new Order
         {
-            CookId = seed.CookId, MenuId = menu.Id, CookCustomerId = seed.Customers[0], OfficeId = seed.OfficeId, Status = status,
+            CookId = seed.CookId, MenuId = menu.Id, CookCustomerId = seed.Customers[0], AddressId = seed.AddressId, Status = status,
             Subtotal = total, Total = total, PaymentMethod = payment, CreatedBy = seed.OwnerUserId, ClientRequestId = Guid.NewGuid(),
         };
         db.Orders.Add(order);
@@ -612,10 +612,10 @@ public sealed class OrderServiceTests(PostgresFixture fixture)
 
     private static PlaceOrderRequest Request(
         OrderSeed seed, long customer, Guid requestId, OrderPaymentMethod payment, (long Item, int Qty)[] lines) =>
-        new(requestId, seed.MenuId, customer, seed.OfficeId, Lines(lines), payment, Comment: null, CreatedBy: seed.OwnerUserId);
+        new(requestId, seed.MenuId, customer, seed.AddressId, Lines(lines), payment, Comment: null, CreatedBy: seed.OwnerUserId);
 
     private static ChangeOrderRequest Change(OrderSeed seed, params (long Item, int Qty)[] lines) =>
-        new(seed.OfficeId, Lines(lines), OrderPaymentMethod.Cash, Comment: null);
+        new(seed.AddressId, Lines(lines), OrderPaymentMethod.Cash, Comment: null);
 
     private static List<OrderLine> Lines((long Item, int Qty)[] lines) =>
         [.. lines.Select(line => new OrderLine(line.Item, line.Qty))];

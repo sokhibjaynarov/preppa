@@ -7,6 +7,7 @@ using Oshpazim.Api.Tests.Customers;
 using Oshpazim.Domain.Delivery;
 using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Platform;
+using Oshpazim.Domain.Users;
 using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
 using static Oshpazim.Api.Tests.Deadlines.DeadlineWorld;
@@ -91,5 +92,34 @@ public sealed class JobsTests(ApiPostgresFixture fixture)
             Assert.Equal(new[] { used, live }.Order(), invites.Order());
             return 0;
         });
+    }
+    // ---- Step 9: the bot location fallback leaves no stale rows ----
+
+    [Fact]
+    public async Task CleanupExpiredLinks_DeletesExpiredLocationRequests_KeepsOpenOnes()
+    {
+        var services = fixture.Services;
+        var world = await CustomerApi.SeedWorldAsync(services);
+        var customer = await CustomerApi.CustomerAsync(services, world, canMessage: true);
+        var now = DateTimeOffset.UtcNow;
+        var (expired, open) = await WithDbAsync(services, async db =>
+        {
+            var expiredRequest = new LocationRequest
+            {
+                UserId = customer.UserId, BotId = world.Cook.BotId, ExpiresAt = now.AddMinutes(-1), Lat = 41.3, Lng = 69.2, ReceivedAt = now.AddMinutes(-5),
+            };
+            var openRequest = new LocationRequest { UserId = world.Cook.OwnerUserId, BotId = world.Cook.BotId, ExpiresAt = now.AddMinutes(5) };
+            db.LocationRequests.AddRange(expiredRequest, openRequest);
+            await db.SaveChangesAsync(Ct);
+            return (expiredRequest.Id, openRequest.Id);
+        });
+
+        await using (var scope = services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<CleanupExpiredLinksJob>().RunAsync(Ct);
+        }
+
+        var left = await WithDbAsync(services, db => db.LocationRequests.Where(row => row.Id == expired || row.Id == open).Select(row => row.Id).ToListAsync(Ct));
+        Assert.Equal([open], left);
     }
 }

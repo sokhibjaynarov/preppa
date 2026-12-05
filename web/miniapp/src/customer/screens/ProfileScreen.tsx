@@ -1,24 +1,86 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import type { CustomerMe, CustomerProfilePatch } from '../../api/customerTypes.ts'
+import type { CustomerAddress, CustomerMe, CustomerProfilePatch } from '../../api/customerTypes.ts'
 import type { Language } from '../../api/types.ts'
 import { useSave } from '../../api/useSave.ts'
 import { t } from '../../i18n/index.ts'
-import { Button, Check, Field, Loading, Screen, Section, Select, Status } from '../../ui/ui.tsx'
-import { OfficePicker } from '../OfficePicker.tsx'
-import { customerKeys, useMe } from '../queries.ts'
-import { useCustomerSession } from '../routes.ts'
-import { officeLabel } from '../text.ts'
+import { addressDetails, addressTitle } from '../../ui/address.ts'
+import { StatusPill } from '../../ui/display.tsx'
+import { Button, Check, Confirm, Field, Loading, Screen, Section, Select, Status } from '../../ui/ui.tsx'
+import { customerKeys, useCustomerAddresses, useMe } from '../queries.ts'
+import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
 import { CustomerError } from '../ui.tsx'
 
 const languages: Language[] = ['uz', 'ru']
+
+/**
+ * "Manzillarim": the customer's own addresses (add, edit, deactivate) and the shared ones they may use (their default
+ * and the group's they came from); any of them can be the default, pre-selected in the cart.
+ */
+function Addresses({ readOnly }: { readOnly: boolean }) {
+  const { api, launch } = useCustomerSession()
+  const navigation = useCustomerNavigation()
+  const client = useQueryClient()
+  const addresses = useCustomerAddresses(launch.groupRef, !readOnly)
+  const makeDefault = useSave(
+    (address: CustomerAddress) => api.patch<CustomerMe>('/api/customer/profile', { addressId: address.id, group: launch.groupRef }),
+    [customerKeys.menus, ['customer', 'addresses']],
+    (me) => client.setQueryData(customerKeys.me, me),
+  )
+  const deactivate = useSave(
+    (address: CustomerAddress) => api.post(`/api/customer/addresses/${address.id}/deactivate`),
+    [customerKeys.me, customerKeys.menus, ['customer', 'addresses']],
+  )
+
+  if (readOnly) return null
+  return (
+    <Section title={t('custAddressesTitle')} labelled>
+      {addresses.isPending && <Loading />}
+      <CustomerError error={addresses.error ?? makeDefault.error ?? deactivate.error} onRetry={addresses.error ? () => void addresses.refetch() : undefined} />
+      <ul aria-label={t('custAddressesTitle')} className="divide-y divide-tg-line">
+        {addresses.data?.map((address) => (
+          <li key={address.id} className="grid gap-1 py-3">
+            <span className="flex flex-wrap items-center gap-2">
+              <b className="min-w-0 break-words">{addressTitle(address.name, address.floor)}</b>
+              {address.isDefault && <StatusPill tone="success">{t('custDefaultBadge')}</StatusPill>}
+            </span>
+            {addressDetails({ ...address, floor: null }) && <span className="text-sm text-tg-hint">{addressDetails({ ...address, floor: null })}</span>}
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {!address.isDefault && (
+                <Button variant="link" label={t('custMakeDefault', { name: address.name })} onClick={() => makeDefault.mutate(address)} busy={makeDefault.isPending}>
+                  {t('custMakeDefaultText')}
+                </Button>
+              )}
+              {address.kind === 'personal' && (
+                <Button variant="link" label={t('custEditAddress', { name: address.name })} onClick={() => navigation.push({ name: 'address-form', id: address.id })}>
+                  {t('custEditAddressText')}
+                </Button>
+              )}
+              {address.kind === 'personal' && (
+                <span className="ml-auto has-[[role=group]]:ml-0 has-[[role=group]]:w-full">
+                  <DeactivateAddress address={address} onConfirm={() => deactivate.mutate(address)} busy={deactivate.isPending} />
+                </span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <Button onClick={() => navigation.push({ name: 'address-form' })}>{t('custNewAddress')}</Button>
+    </Section>
+  )
+}
+
+function DeactivateAddress({ address, onConfirm, busy }: { address: CustomerAddress; onConfirm: () => void; busy: boolean }) {
+  return (
+    <Confirm label={t('custDeactivateAddress', { name: address.name })} compactLabel={t('custDeactivateAddressText')} confirmLabel={t('custDeactivateConfirm')} onConfirm={onConfirm} busy={busy} />
+  )
+}
 
 function ProfileForm({ me }: { me: CustomerMe }) {
   const { api, preview, changeLanguage } = useCustomerSession()
   const client = useQueryClient()
   const [name, setName] = useState(me.user.firstName)
   const [saved, setSaved] = useState(false)
-  const [changingOffice, setChangingOffice] = useState(false)
   const save = useSave(
     (patch: CustomerProfilePatch) => api.patch<CustomerMe>('/api/customer/profile', patch),
     [],
@@ -29,7 +91,6 @@ function ProfileForm({ me }: { me: CustomerMe }) {
     },
   )
   const profile = me.profile
-  const office = profile?.office ?? null
   const readOnly = preview || profile === null
 
   return (
@@ -52,15 +113,7 @@ function ProfileForm({ me }: { me: CustomerMe }) {
           {t('phone')}: {me.user.phone ?? <span className="text-tg-hint">{t('custPhoneNotVerified')}</span>}
         </p>
       </Section>
-      <Section title={t('office')}>
-        <p>{office ? officeLabel(office.name, office.floorNote) : <span className="text-tg-hint">{t('custNoOfficeYet')}</span>}</p>
-        {!readOnly && !changingOffice && (
-          <Button variant="link" onClick={() => setChangingOffice(true)}>
-            {t('custChangeOffice')}
-          </Button>
-        )}
-        {changingOffice && <OfficePicker current={office} autoSelectSingle={false} onChosen={() => setChangingOffice(false)} />}
-      </Section>
+      <Addresses readOnly={readOnly} />
       <Section>
         <Select
           label={t('language')}
@@ -83,7 +136,7 @@ function ProfileForm({ me }: { me: CustomerMe }) {
   )
 }
 
-/** "Profil" (SPEC "Mijoz Mini App'i" 6): name, phone, office, language, deadline reminder. */
+/** "Profil" (SPEC "Mijoz Mini App'i" 6): name, phone, address, language, deadline reminder. */
 export function ProfileScreen() {
   const me = useMe()
   return (

@@ -54,17 +54,17 @@ public sealed class ConstraintTests(PostgresFixture fixture)
         long newProfileId;
         await using (var db = fixture.CreateContext(cookId: null))
         {
-            // Insert with the nullable part of (office_id, cook_id) left null.
+            // Insert with the nullable part of (address_id, cook_id) left null.
             var user = CookGraph.NewUser("Dilshod");
             db.Users.Add(user);
             await db.SaveChangesAsync(Ct);
-            var profile = new CookCustomer { CookId = graph.CookId, UserId = user.Id, OfficeId = null };
+            var profile = new CookCustomer { CookId = graph.CookId, UserId = user.Id, DefaultAddressId = null };
             db.CookCustomers.Add(profile);
 
-            // Sever an existing reference: only office_id may become null, never cook_id.
+            // Sever an existing reference: only address_id may become null, never cook_id.
             var existing = await db.CookCustomers.IgnoreQueryFilters()
                 .SingleAsync(c => c.Id == graph.CookCustomerId, Ct);
-            existing.OfficeId = null;
+            existing.DefaultAddressId = null;
             await db.SaveChangesAsync(Ct);
             newProfileId = profile.Id;
         }
@@ -74,7 +74,7 @@ public sealed class ConstraintTests(PostgresFixture fixture)
             .Where(c => c.Id == newProfileId || c.Id == graph.CookCustomerId)
             .ToListAsync(Ct);
         Assert.Equal(2, saved.Count);
-        Assert.All(saved, c => Assert.Null(c.OfficeId));
+        Assert.All(saved, c => Assert.Null(c.DefaultAddressId));
         Assert.All(saved, c => Assert.Equal(graph.CookId, c.CookId));
     }
 
@@ -110,7 +110,7 @@ public sealed class ConstraintTests(PostgresFixture fixture)
         await using var db = fixture.CreateContext(cookId: null);
         var otherCustomer = await AddCustomerAsync(db, graph);
 
-        var retry = CookGraph.NewOrder(graph.CookId, graph.MenuId, otherCustomer.Id, graph.OfficeId, otherCustomer.UserId);
+        var retry = CookGraph.NewOrder(graph.CookId, graph.MenuId, otherCustomer.Id, graph.AddressId, otherCustomer.UserId);
         retry.ClientRequestId = graph.OrderClientRequestId;
         db.Orders.Add(retry);
 
@@ -127,7 +127,7 @@ public sealed class ConstraintTests(PostgresFixture fixture)
         await using var db = fixture.CreateContext(cookId: null);
         var otherCustomer = await AddCustomerAsync(db, graph);
 
-        var order = CookGraph.NewOrder(graph.CookId, graph.MenuId, otherCustomer.Id, graph.OfficeId, otherCustomer.UserId);
+        var order = CookGraph.NewOrder(graph.CookId, graph.MenuId, otherCustomer.Id, graph.AddressId, otherCustomer.UserId);
         order.Total = order.Subtotal; // delivery fee forgotten
         db.Orders.Add(order);
 
@@ -235,7 +235,7 @@ public sealed class ConstraintTests(PostgresFixture fixture)
         var rule = new BonusRule
         {
             CookId = graph.CookId,
-            OfficeId = null,
+            AddressId = null,
             Type = BonusType.Discount,
             Threshold = 20,
             Value = "{\"percent\": 5}",
@@ -269,7 +269,7 @@ public sealed class ConstraintTests(PostgresFixture fixture)
                 CookId = graph.CookId,
                 RuleId = rule.Id,
                 MenuId = graph.MenuId,
-                OfficeId = graph.OfficeId,
+                AddressId = graph.AddressId,
                 OrderId = null,
                 Amount = 0,
             };
@@ -284,7 +284,7 @@ public sealed class ConstraintTests(PostgresFixture fixture)
         var savedApplication = await check.BonusApplications.IgnoreQueryFilters()
             .SingleAsync(a => a.Id == application.Id, Ct);
 
-        Assert.Null(savedRule.OfficeId);
+        Assert.Null(savedRule.AddressId);
         Assert.Null(savedPayment.CourierLinkId);
         Assert.Null(savedEntry.OrderId);
         Assert.Null(savedEntry.PaymentId);
@@ -440,8 +440,83 @@ public sealed class ConstraintTests(PostgresFixture fixture)
         await DbAssert.ViolatesAsync(PostgresErrorCodes.CheckViolation, () => db.SaveChangesAsync(Ct), constraint);
     }
 
+    public static TheoryData<string, string> BrokenAddresses() => new()
+    {
+        { "shared_without_point", "ck_addresses_shared_point" },
+        { "shared_without_fee", "ck_addresses_kind_owner" },
+        { "shared_with_customer", "ck_addresses_kind_owner" },
+        { "personal_without_customer", "ck_addresses_kind_owner" },
+        { "personal_with_fee", "ck_addresses_kind_owner" },
+        { "personal_with_contact", "ck_addresses_kind_owner" },
+        { "personal_without_point_or_text", "ck_addresses_point_or_text" },
+        { "half_a_point", "ck_addresses_point_pair" },
+        { "point_out_of_range", "ck_addresses_point_range" },
+        { "negative_fee", "ck_addresses_delivery_fee_non_negative" },
+    };
+
+    [Theory]
+    [MemberData(nameof(BrokenAddresses))]
+    public async Task Addresses_KindPointAndOwnerRules(string broken, string constraint)
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        await using var db = fixture.CreateContext(graph.CookId);
+        var shared = new Address { CookId = graph.CookId, Name = "IT Park", Lat = 41.3, Lng = 69.2, DeliveryFee = 5_000 };
+        var personal = new Address
+        {
+            CookId = graph.CookId, Kind = AddressKind.Personal, CookCustomerId = graph.CookCustomerId, Name = "Uy",
+            Lat = 41.3, Lng = 69.2,
+        };
+        var address = broken switch
+        {
+            "shared_without_point" => Change(shared, a => { a.Lat = null; a.Lng = null; a.AddressText = "Matn"; }),
+            "shared_without_fee" => Change(shared, a => a.DeliveryFee = null),
+            "shared_with_customer" => Change(shared, a => a.CookCustomerId = graph.CookCustomerId),
+            "personal_without_customer" => Change(personal, a => a.CookCustomerId = null),
+            "personal_with_fee" => Change(personal, a => a.DeliveryFee = 0),
+            "personal_with_contact" => Change(personal, a => a.ContactPhone = "+998901234567"),
+            "personal_without_point_or_text" => Change(personal, a => { a.Lat = null; a.Lng = null; a.AddressText = "  "; }),
+            "half_a_point" => Change(personal, a => a.Lng = null),
+            "point_out_of_range" => Change(shared, a => a.Lat = 91),
+            "negative_fee" => Change(shared, a => a.DeliveryFee = -1),
+            _ => throw new ArgumentOutOfRangeException(nameof(broken)),
+        };
+        db.Addresses.Add(address);
+
+        await DbAssert.ViolatesAsync(PostgresErrorCodes.CheckViolation, () => db.SaveChangesAsync(Ct), constraint);
+    }
+
+    [Fact]
+    public async Task Addresses_PersonalWithTextOnly_And_SameClientRequestIdTwice()
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        var requestId = Guid.NewGuid();
+        await using (var db = fixture.CreateContext(graph.CookId))
+        {
+            db.Addresses.Add(new Address
+            {
+                CookId = graph.CookId, Kind = AddressKind.Personal, CookCustomerId = graph.CookCustomerId, Name = "Uy",
+                AddressText = "Chilonzor 9, 12-xonadon", ClientRequestId = requestId,
+            });
+            await db.SaveChangesAsync(Ct); // a phone customer's address the cook typed: no point, text only
+        }
+
+        await using var again = fixture.CreateContext(graph.CookId);
+        again.Addresses.Add(new Address
+        {
+            CookId = graph.CookId, Kind = AddressKind.Personal, CookCustomerId = graph.CookCustomerId, Name = "Uy",
+            Lat = 41.3, Lng = 69.2, ClientRequestId = requestId,
+        });
+        await DbAssert.ViolatesAsync(PostgresErrorCodes.UniqueViolation, () => again.SaveChangesAsync(Ct));
+    }
+
+    private static Address Change(Address address, Action<Address> change)
+    {
+        change(address);
+        return address;
+    }
+
     private static Order NewOrderFor(CookGraph graph) =>
-        CookGraph.NewOrder(graph.CookId, graph.MenuId, graph.CookCustomerId, graph.OfficeId, graph.CustomerUserId);
+        CookGraph.NewOrder(graph.CookId, graph.MenuId, graph.CookCustomerId, graph.AddressId, graph.CustomerUserId);
 
     private static async Task<CookCustomer> AddCustomerAsync(OshpazimDbContext db, CookGraph graph)
     {
@@ -449,7 +524,7 @@ public sealed class ConstraintTests(PostgresFixture fixture)
         db.Users.Add(user);
         await db.SaveChangesAsync(Ct);
 
-        var profile = new CookCustomer { CookId = graph.CookId, UserId = user.Id, OfficeId = graph.OfficeId };
+        var profile = new CookCustomer { CookId = graph.CookId, UserId = user.Id, DefaultAddressId = graph.AddressId };
         db.CookCustomers.Add(profile);
         await db.SaveChangesAsync(Ct);
         return profile;

@@ -18,15 +18,13 @@ namespace Oshpazim.Api.Customers;
 /// The customer's first entry and profile (SPEC "Mijoz Mini App'i" 2 and 6, "Mijoz profillari").
 /// Onboarding order: the phone is verified through this cook's bot (<c>POST /api/customer/phone</c>, then the contact
 /// message at the webhook, which also merges a profile the cook added by phone); only then is the profile created
-/// (<c>POST /api/customer/profile</c>); then the office, chosen only among the offices linked to the group the Mini App
+/// (<c>POST /api/customer/profile</c>); then the address, chosen only among the addresses linked to the group the Mini App
 /// was opened from (signed group ref, <see cref="GroupRefs"/>): the cook's other client companies stay hidden.
 /// The cook's own "customer view" never creates a profile.
 /// </summary>
 public static class CustomerProfileEndpoints
 {
     public const int MaxFirstName = 64;
-
-    public const int MaxOfficeRequestComment = 500;
 
     private const string UniqueViolation = "23505";
 
@@ -36,9 +34,7 @@ public static class CustomerProfileEndpoints
         group.MapGet("me", MeAsync);
         group.MapPost("profile", CreateProfileAsync);
         group.MapPatch("profile", PatchProfileAsync);
-        group.MapGet("offices", OfficesAsync);
         group.MapPost("write-access", WriteAccessAsync);
-        group.MapPost("office-request", OfficeRequestAsync).RequireRateLimiting(RateLimits.OfficeRequests);
         return endpoints;
     }
 
@@ -92,14 +88,14 @@ public static class CustomerProfileEndpoints
             return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["firstName"] = [$"1–{MaxFirstName} characters."] });
         }
 
-        if (request.OfficeId is long officeId)
+        if (request.AddressId is long addressId)
         {
-            if (!await IsGroupOfficeAsync(db, groupRefs, request.Group, officeId, cancellationToken))
+            if (!await MayBeDefaultAsync(db, groupRefs, profile, request.Group, addressId, cancellationToken))
             {
-                return CookProblems.BadRequest("office_not_in_group", "Choose one of the offices of the group you came from.");
+                return CookProblems.BadRequest("address_not_in_group", "Choose your own address or one of the group you came from.");
             }
 
-            profile.OfficeId = officeId;
+            profile.DefaultAddressId = addressId;
         }
 
         if (request.RemindersEnabled is bool reminders)
@@ -119,23 +115,6 @@ public static class CustomerProfileEndpoints
         return TypedResults.Ok(await LoadMeAsync(db, user, urls, cancellationToken));
     }
 
-    /// <summary>The active offices linked to the group of a valid signed ref; none without one.</summary>
-    private static async Task<Ok<List<CustomerOfficeResponse>>> OfficesAsync(
-        string? group, OshpazimDbContext db, GroupRefs groupRefs, CancellationToken cancellationToken)
-    {
-        if (!groupRefs.TryRead(group, out var groupId))
-        {
-            return TypedResults.Ok(new List<CustomerOfficeResponse>());
-        }
-
-        var offices = await db.GroupOffices.Where(link => link.GroupId == groupId)
-            .Join(db.Offices.Where(office => office.Active), link => link.OfficeId, office => office.Id, (_, office) => office)
-            .OrderBy(office => office.Name)
-            .Select(office => new CustomerOfficeResponse(office.Id, office.Name, office.Address, office.FloorNote, office.DeliveryFee))
-            .ToListAsync(cancellationToken);
-        return TypedResults.Ok(offices);
-    }
-
     /// <summary>The Mini App's <c>requestWriteAccess</c> came back "allowed". Unsigned, so it only sets the customer's own flag.</summary>
     private static async Task<Results<NoContent, ProblemHttpResult>> WriteAccessAsync(
         ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken)
@@ -149,46 +128,6 @@ public static class CustomerProfileEndpoints
         profile.CanMessage = true;
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.NoContent();
-    }
-
-    /// <summary>"Mening ofisim yo'q": the cook gets the customer's name, phone, group and comment through the platform bot.</summary>
-    private static async Task<Results<Accepted, ValidationProblem, ProblemHttpResult>> OfficeRequestAsync(
-        OfficeRequestBody request, ClaimsPrincipal user, OshpazimDbContext db, GroupRefs groupRefs, PlatformAlerts alerts,
-        AfterCommit afterCommit, CancellationToken cancellationToken)
-    {
-        var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
-        if (profile is null)
-        {
-            return ProfileRequired();
-        }
-
-        var comment = request.Comment?.Trim();
-        if (comment is { Length: > MaxOfficeRequestComment })
-        {
-            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["comment"] = [$"At most {MaxOfficeRequestComment} characters."] });
-        }
-
-        var self = await db.Users.AsNoTracking().Where(row => row.Id == profile.UserId)
-            .Select(row => new { row.FirstName, row.Phone })
-            .SingleAsync(cancellationToken);
-        string? groupTitle = null;
-        if (groupRefs.TryRead(request.Group, out var groupId))
-        {
-            groupTitle = await db.TgGroups.Where(row => row.Id == groupId).Select(row => row.Title).FirstOrDefaultAsync(cancellationToken);
-        }
-
-        await alerts.NotifyCookAsync(
-            profile.CookId,
-            "cook.office_request",
-            null,
-            cancellationToken,
-            ("name", self.FirstName),
-            ("phone", self.Phone ?? "—"),
-            ("group", groupTitle ?? "—"),
-            ("comment", string.IsNullOrEmpty(comment) ? "—" : comment));
-        await db.SaveChangesAsync(cancellationToken);
-        afterCommit.Run();
-        return TypedResults.Accepted((string?)null);
     }
 
     internal static ProblemHttpResult ProfileRequired() =>
@@ -208,24 +147,36 @@ public static class CustomerProfileEndpoints
             .Select(row => new CustomerUserResponse(row.FirstName, row.Phone, row.Language))
             .SingleAsync(cancellationToken);
 
+        var botId = user.GetBotId();
+        var botUsername = await db.CookBots.AsNoTracking().Where(bot => bot.BotId == botId).Select(bot => bot.Username).FirstOrDefaultAsync(cancellationToken);
+
         var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
         var profileResponse = profile is null ? null : await ProfileResponseAsync(db, profile, cancellationToken);
         var phoneVerified = profile is not null || await PhoneVerifiedHereAsync(db, user, cancellationToken);
 
         return new CustomerMeResponse(
-            new CustomerCookHeader(cook.DisplayName, urls.For(cook.PhotoKey), cook.CreditAllowed),
+            new CustomerCookHeader(cook.DisplayName, urls.For(cook.PhotoKey), cook.CreditAllowed, botUsername),
             self with { Phone = phoneVerified ? self.Phone : null },
             phoneVerified,
             profileResponse,
             CustomerSession.IsPreview(user));
     }
 
-    internal static async Task<CustomerOfficeResponse?> OfficeAsync(OshpazimDbContext db, long? officeId, CancellationToken cancellationToken) =>
-        officeId is long id
-            ? await db.Offices.AsNoTracking().Where(office => office.Id == id)
-                .Select(office => new CustomerOfficeResponse(office.Id, office.Name, office.Address, office.FloorNote, office.DeliveryFee))
-                .FirstOrDefaultAsync(cancellationToken)
-            : null;
+    /// <summary>The profile's default address, while it is active; null otherwise (the customer picks again).</summary>
+    internal static async Task<CustomerAddressResponse?> AddressAsync(OshpazimDbContext db, long? addressId, CancellationToken cancellationToken)
+    {
+        if (addressId is not long id
+            || await db.Addresses.AsNoTracking().FirstOrDefaultAsync(address => address.Id == id && address.Active, cancellationToken) is not { } address)
+        {
+            return null;
+        }
+
+        return CustomerAddressView.From(
+            address,
+            await CustomerAddressView.CookDefaultFeeAsync(db, cancellationToken),
+            id,
+            await CustomerAddressView.BonusAddressesAsync(db, cancellationToken));
+    }
 
     internal static PaymentCardResponse? Card(string? paymentDetails)
     {
@@ -242,7 +193,7 @@ public static class CustomerProfileEndpoints
 
     private static async Task<CustomerProfileResponse> ProfileResponseAsync(
         OshpazimDbContext db, CookCustomer profile, CancellationToken cancellationToken) =>
-        new(profile.Id, await OfficeAsync(db, profile.OfficeId, cancellationToken), profile.CanMessage, profile.RemindersEnabled);
+        new(profile.Id, await AddressAsync(db, profile.DefaultAddressId, cancellationToken), profile.CanMessage, profile.RemindersEnabled);
 
     /// <summary>
     /// The user's own contact reached this cook's bot (SPEC: the phone is verified at every cook, before the profile).
@@ -256,11 +207,17 @@ public static class CustomerProfileEndpoints
             request => request.UserId == userId && request.BotId == botId && request.VerifiedAt != null, cancellationToken);
     }
 
-    private static async Task<bool> IsGroupOfficeAsync(
-        OshpazimDbContext db, GroupRefs groupRefs, string? group, long officeId, CancellationToken cancellationToken) =>
-        groupRefs.TryRead(group, out var groupId)
-        && await db.GroupOffices.AnyAsync(
-            link => link.GroupId == groupId && link.OfficeId == officeId
-                && db.Offices.Any(office => office.Id == officeId && office.Active),
-            cancellationToken);
+    /// <summary>The customer's own active personal address, or an active shared one linked to the signed group.</summary>
+    private static async Task<bool> MayBeDefaultAsync(
+        OshpazimDbContext db, GroupRefs groupRefs, CookCustomer profile, string? group, long addressId, CancellationToken cancellationToken)
+    {
+        if (await db.Addresses.AnyAsync(
+                address => address.Id == addressId && address.Active && address.Kind == AddressKind.Personal && address.CookCustomerId == profile.Id,
+                cancellationToken))
+        {
+            return true;
+        }
+
+        return (await CustomerAddressView.GroupSharedIdsAsync(db, groupRefs, group, cancellationToken)).Contains(addressId);
+    }
 }

@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
-import type { Customer, Menu, Order, PaymentMethod, PlacedOrder } from '../../api/types.ts'
+import type { Customer, Menu, Order, PaymentMethod, PersonalAddress, PlacedOrder } from '../../api/types.ts'
 import { money } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
-import { Button, Confirm, ErrorText, Field, Loading, Screen, Section, Select, Status, TextArea } from '../../ui/ui.tsx'
+import { Button, Confirm, ErrorText, Field, FieldRow, Loading, Screen, Section, Select, Status, TextArea } from '../../ui/ui.tsx'
 import { toNumber } from '../../ui/helpers.ts'
-import { keys, useCustomers, useMenu, useMenuOrders, useOffices, useSave } from '../queries.ts'
+import { keys, useAddresses, useCustomerAddresses, useCustomers, useMenu, useMenuOrders, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
 const payments: PaymentMethod[] = ['cash', 'card', 'credit']
@@ -18,7 +18,7 @@ function NewCustomer({ onAdded }: { onAdded: (customer: Customer) => void }) {
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const add = useSave(
-    () => api.post<Customer>('/api/cook/customers', { name, phone, officeId: null }),
+    () => api.post<Customer>('/api/cook/customers', { name, phone, addressId: null }),
     [keys.customers],
     (customer) => {
       setOpen(false)
@@ -39,15 +39,68 @@ function NewCustomer({ onAdded }: { onAdded: (customer: Customer) => void }) {
   )
 }
 
+const optional = (value: string) => value.trim() || null
+
+/**
+ * A phone customer's personal address, typed by the cook (Q3): the text is required, the map point is not — such an
+ * address is only listed, never on a map. A Telegram customer adds their own (plan decision 6).
+ */
+function NewCustomerAddress({ customerId, onAdded }: { customerId: number; onAdded: (address: PersonalAddress) => void }) {
+  const api = useApi()
+  const [open, setOpen] = useState(false)
+  const [values, setValues] = useState({ name: '', addressText: '', entrance: '', floor: '', apartment: '', landmark: '', note: '' })
+  const set = (field: keyof typeof values) => (event: { target: { value: string } }) => setValues({ ...values, [field]: event.target.value })
+  const add = useSave(
+    () =>
+      api.post<PersonalAddress>(`/api/cook/customers/${customerId}/addresses`, {
+        name: values.name.trim(),
+        lat: null,
+        lng: null,
+        addressText: optional(values.addressText),
+        entrance: optional(values.entrance),
+        floor: optional(values.floor),
+        apartment: optional(values.apartment),
+        landmark: optional(values.landmark),
+        note: optional(values.note),
+      }),
+    [['customer-addresses', customerId], keys.customers],
+    (address) => {
+      setOpen(false)
+      setValues({ name: '', addressText: '', entrance: '', floor: '', apartment: '', landmark: '', note: '' })
+      onAdded(address)
+    },
+  )
+
+  if (!open) return <Button variant="link" onClick={() => setOpen(true)}>{t('cookAddCustomerAddress')}</Button>
+  return (
+    <div className="mt-2 rounded-control border border-tg-line p-3">
+      <p className="mb-2 text-[13px] text-tg-hint">{t('cookCustomerAddressHint')}</p>
+      <Field label={t('name')} value={values.name} onChange={set('name')} maxLength={100} autoComplete="off" />
+      <Field label={t('addressText')} value={values.addressText} onChange={set('addressText')} autoComplete="off" />
+      <FieldRow columns={3}>
+        <Field label={t('entrance')} value={values.entrance} onChange={set('entrance')} />
+        <Field label={t('floor')} value={values.floor} onChange={set('floor')} />
+        <Field label={t('apartment')} value={values.apartment} onChange={set('apartment')} />
+      </FieldRow>
+      <Field label={t('landmark')} value={values.landmark} onChange={set('landmark')} />
+      <Field label={t('addressNote')} value={values.note} onChange={set('note')} />
+      <ErrorText error={add.error} />
+      <Button onClick={() => add.mutate(undefined)} busy={add.isPending} disabled={!values.name.trim() || !values.addressText.trim()}>
+        {t('custSaveAddress')}
+      </Button>
+    </div>
+  )
+}
+
 function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: Customer[]; order?: Order; notice?: 'already_ordered' | 'credit_limit' }) {
   const api = useApi()
   const navigation = useNavigation()
-  const offices = useOffices()
+  const addresses = useAddresses()
   const [requestId] = useState(() => globalThis.crypto.randomUUID())
   const [added, setAdded] = useState<Customer[]>([])
   const all = [...customers, ...added.filter((extra) => !customers.some((customer) => customer.id === extra.id))]
   const [customerId, setCustomerId] = useState(order ? String(order.customerId) : '')
-  const [officeId, setOfficeId] = useState(order ? String(order.officeId) : '')
+  const [addressId, setAddressId] = useState(order ? String(order.addressId) : '')
   const [qty, setQty] = useState<Record<number, string>>(() =>
     Object.fromEntries(menu.items.map((item) => [item.id, String(order?.items.find((line) => line.menuItemId === item.id)?.qty ?? 0)])),
   )
@@ -57,16 +110,19 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
     notice === 'already_ordered' ? t('alreadyOrdered') : notice === 'credit_limit' ? t('creditWarning') : null,
   )
 
+  const customer = all.find((candidate) => String(candidate.id) === customerId) ?? null
+  const personal = useCustomerAddresses(order ? order.customerId : (customer?.id ?? null))
+
   const chooseCustomer = (id: string) => {
     setCustomerId(id)
-    const office = all.find((customer) => String(customer.id) === id)?.officeId
-    if (office) setOfficeId(String(office))
+    const address = all.find((customer) => String(customer.id) === id)?.addressId
+    if (address) setAddressId(String(address))
   }
 
   const items = menu.items
     .map((item) => ({ menuItemId: item.id, qty: toNumber(qty[item.id] ?? '0') ?? 0 }))
     .filter((line) => line.qty > 0)
-  const fields = { officeId: officeId ? Number(officeId) : null, items, paymentMethod: payment, comment: comment.trim() || null }
+  const fields = { addressId: addressId ? Number(addressId) : null, items, paymentMethod: payment, comment: comment.trim() || null }
 
   const save = useSave(
     () =>
@@ -130,11 +186,20 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
           </>
         )}
         <Select
-          label={t('office')}
-          value={officeId}
-          onChange={(event) => setOfficeId(event.target.value)}
-          options={[{ value: '', label: t('customerOffice') }, ...(offices.data ?? []).map((office) => ({ value: String(office.id), label: office.name }))]}
+          label={t('addressLabel')}
+          value={addressId}
+          onChange={(event) => setAddressId(event.target.value)}
+          options={[
+            { value: '', label: t('customerAddress') },
+            ...(personal.data ?? []).map((address) => ({
+              value: String(address.id),
+              label: address.addressText ? `${address.name} · ${address.addressText}` : address.name,
+            })),
+            ...(addresses.data ?? []).map((address) => ({ value: String(address.id), label: address.name })),
+          ]}
         />
+        <ErrorText error={personal.error} />
+        {customer?.managedByCook && <NewCustomerAddress customerId={customer.id} onAdded={(address) => setAddressId(String(address.id))} />}
       </Section>
       <Section title={t('menuDishes')}>
         {menu.items.map((item) => (

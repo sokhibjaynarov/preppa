@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Oshpazim.Api.Auth;
+using Oshpazim.Api.Customers;
 using Oshpazim.Api.Deadlines;
 using Oshpazim.Api.Telegram;
 using Oshpazim.Api.Telegram.Outbox;
@@ -16,12 +17,12 @@ namespace Oshpazim.Api.Cooks;
 
 public sealed record OrderLineRequest(long MenuItemId, int Qty);
 
-/// <param name="OfficeId">Null: the customer's own office.</param>
+/// <param name="AddressId">Null: the customer's own address.</param>
 public sealed record CookPlaceOrderRequest(
-    Guid ClientRequestId, long CookCustomerId, long? OfficeId, List<OrderLineRequest>? Items,
+    Guid ClientRequestId, long CookCustomerId, long? AddressId, List<OrderLineRequest>? Items,
     OrderPaymentMethod PaymentMethod, string? Comment);
 
-public sealed record CookChangeOrderRequest(long OfficeId, List<OrderLineRequest>? Items, OrderPaymentMethod PaymentMethod, string? Comment);
+public sealed record CookChangeOrderRequest(long AddressId, List<OrderLineRequest>? Items, OrderPaymentMethod PaymentMethod, string? Comment);
 
 public sealed record OrderItemResponse(long MenuItemId, string Name, int Qty, long UnitPrice, long LineTotal);
 
@@ -31,8 +32,9 @@ public sealed record CookOrderDetail(
     long CustomerId,
     string CustomerName,
     string? CustomerPhone,
-    long OfficeId,
-    string OfficeName,
+    long AddressId,
+    string AddressName,
+    CustomerOrderAddress Address,
     OrderStatus Status,
     List<OrderItemResponse> Items,
     long Subtotal,
@@ -55,12 +57,12 @@ public sealed record MarkedPaidResponse(List<long> PaidOrderIds);
 
 public sealed record DishTotal(long MenuItemId, string Name, int Qty);
 
-public sealed record OfficeTotal(long OfficeId, string Name, int Orders, long Total);
+public sealed record AddressTotal(long AddressId, string Name, int Orders, long Total);
 
 /// <param name="Orders">Every order of the menu, cancelled ones included (shown struck through).</param>
 /// <param name="Dishes">Portions per dish over live (not cancelled) orders: the kitchen count.</param>
-/// <param name="Offices">Live orders and their total per office.</param>
-public sealed record MenuOrdersResponse(List<CookOrderDetail> Orders, List<DishTotal> Dishes, List<OfficeTotal> Offices);
+/// <param name="Addresses">Live orders and their total per address.</param>
+public sealed record MenuOrdersResponse(List<CookOrderDetail> Orders, List<DishTotal> Dishes, List<AddressTotal> Addresses);
 
 /// <summary>
 /// Live orders of a menu (SPEC "Oshpaz paneli" 5) and phone orders the cook adds, changes or cancels on a customer's
@@ -69,7 +71,7 @@ public sealed record MenuOrdersResponse(List<CookOrderDetail> Orders, List<DishT
 /// Step 7: a menu past its deadline that the job has not closed yet is closed first (<see cref="DueMenus"/>).
 /// After the close the cook may still add a late phone order (no bonus, charged at once, the cook gets a
 /// "Qo'shimcha buyurtma" note) or cancel an order (its charge is reversed, the customer is told), and marks orders
-/// paid ("To'landi", one order or every unpaid cash order of an office).
+/// paid ("To'landi", one order or every unpaid cash order of an address).
 /// </summary>
 public static class CookOrderEndpoints
 {
@@ -83,7 +85,7 @@ public static class CookOrderEndpoints
         orders.MapPut("{id:long}", ChangeAsync).RequireRateLimiting(RateLimits.Orders);
         orders.MapPost("{id:long}/cancel", CancelAsync).RequireRateLimiting(RateLimits.Orders);
         orders.MapPost("{id:long}/payment", MarkPaidAsync).RequireRateLimiting(RateLimits.Orders);
-        menus.MapPost("{id:long}/offices/{officeId:long}/cash-paid", MarkOfficeCashPaidAsync).RequireRateLimiting(RateLimits.Orders);
+        menus.MapPost("{id:long}/addresses/{addressId:long}/cash-paid", MarkAddressCashPaidAsync).RequireRateLimiting(RateLimits.Orders);
         return endpoints;
     }
 
@@ -104,11 +106,19 @@ public static class CookOrderEndpoints
             .GroupBy(item => (item.MenuItemId, item.Name))
             .Select(group => new DishTotal(group.Key.MenuItemId, group.Key.Name, group.Sum(item => item.Qty)))
             .OrderByDescending(total => total.Qty).ToList();
-        var offices = live.GroupBy(order => (order.OfficeId, order.OfficeName))
-            .Select(group => new OfficeTotal(group.Key.OfficeId, group.Key.OfficeName, group.Count(), group.Sum(order => order.Total)))
-            .OrderBy(total => total.Name).ToList();
+        // Shared addresses by name, then personal ones under the customer ("Aziza (Uy)"), as in the summary.
+        var addresses = live.GroupBy(order => order.AddressId)
+            .Select(group =>
+            {
+                var first = group.First();
+                var shared = first.Address.Kind == AddressKind.Shared;
+                return (shared, total: new AddressTotal(
+                    group.Key, shared ? first.AddressName : $"{first.CustomerName} ({first.AddressName})", group.Count(), group.Sum(order => order.Total)));
+            })
+            .OrderBy(row => row.shared ? 0 : 1).ThenBy(row => row.total.Name, StringComparer.Ordinal)
+            .Select(row => row.total).ToList();
 
-        return TypedResults.Ok(new MenuOrdersResponse(details, dishes, offices));
+        return TypedResults.Ok(new MenuOrdersResponse(details, dishes, addresses));
     }
 
     private static async Task<Results<Created<PlacedOrderResponse>, Ok<PlacedOrderResponse>, NotFound, ProblemHttpResult>> PlaceAsync(
@@ -118,12 +128,12 @@ public static class CookOrderEndpoints
         // Past the deadline but not closed yet: close it now, so this becomes a late order.
         await dueMenus.CloseIfDueAsync(id, cancellationToken);
 
-        var officeId = request.OfficeId ?? await db.CookCustomers.Where(customer => customer.Id == request.CookCustomerId)
-            .Select(customer => customer.OfficeId).FirstOrDefaultAsync(cancellationToken) ?? 0;
+        var addressId = request.AddressId ?? await db.CookCustomers.Where(customer => customer.Id == request.CookCustomerId)
+            .Select(customer => customer.DefaultAddressId).FirstOrDefaultAsync(cancellationToken) ?? 0;
 
         var result = await orders.PlaceAsync(
             new PlaceOrderRequest(
-                request.ClientRequestId, id, request.CookCustomerId, officeId, Lines(request.Items), request.PaymentMethod,
+                request.ClientRequestId, id, request.CookCustomerId, addressId, Lines(request.Items), request.PaymentMethod,
                 request.Comment, CreatedBy: user.GetUserId()) { AllowClosedMenu = true },
             cancellationToken,
             beforeCommit: async (order, placed, ct) =>
@@ -149,7 +159,7 @@ public static class CookOrderEndpoints
         long id, CookChangeOrderRequest request, OshpazimDbContext db, OrderService orders, CancellationToken cancellationToken)
     {
         var result = await orders.ChangeAsync(
-            id, new ChangeOrderRequest(request.OfficeId, Lines(request.Items), request.PaymentMethod, request.Comment), cancellationToken);
+            id, new ChangeOrderRequest(request.AddressId, Lines(request.Items), request.PaymentMethod, request.Comment), cancellationToken);
         if (result.Error is not null)
         {
             return Problem(result);
@@ -202,11 +212,11 @@ public static class CookOrderEndpoints
         return TypedResults.Ok((await LoadAsync(db, [id], cancellationToken)).Single());
     }
 
-    /// <summary>"Hammasi to'landi" for an office: every unpaid cash order (the courier brought the cash).</summary>
-    private static async Task<Results<Ok<MarkedPaidResponse>, NotFound, ProblemHttpResult>> MarkOfficeCashPaidAsync(
-        long id, long officeId, ClaimsPrincipal user, OrderPayments payments, CancellationToken cancellationToken)
+    /// <summary>"Hammasi to'landi" for an address: every unpaid cash order (the courier brought the cash).</summary>
+    private static async Task<Results<Ok<MarkedPaidResponse>, NotFound, ProblemHttpResult>> MarkAddressCashPaidAsync(
+        long id, long addressId, ClaimsPrincipal user, OrderPayments payments, CancellationToken cancellationToken)
     {
-        var result = await payments.MarkOfficeCashPaidAsync(id, officeId, user.GetUserId(), cancellationToken);
+        var result = await payments.MarkAddressCashPaidAsync(id, addressId, user.GetUserId(), cancellationToken);
         if (result.Error is { } error)
         {
             return PaymentProblem(error);
@@ -265,7 +275,7 @@ public static class CookOrderEndpoints
         OrderError.MenuNotFound or OrderError.OrderNotFound => CookProblems.Problem(StatusCodes.Status404NotFound, "not_found", "Not found."),
         OrderError.InvalidRequest => CookProblems.BadRequest("invalid_request", "Check the lines (1–99 each) and the comment."),
         OrderError.CustomerNotFound => CookProblems.BadRequest("unknown_customer", "Unknown customer."),
-        OrderError.OfficeNotFound => CookProblems.BadRequest("unknown_office", "Choose one of your active offices."),
+        OrderError.AddressNotFound => CookProblems.BadRequest("unknown_address", "Choose one of your active addresses."),
         OrderError.ItemNotOnMenu => CookProblems.BadRequest("item_not_on_menu", "A dish is not on this menu."),
         OrderError.CreditNotAllowed => CookProblems.BadRequest("credit_not_allowed", "Credit (nasiya) is turned off."),
         OrderError.MenuNotOpen => CookProblems.Conflict("menu_not_open", "The menu is not taking orders."),
@@ -283,7 +293,6 @@ public static class CookOrderEndpoints
     {
         var orders = await db.Orders.AsNoTracking().Where(order => ids.Contains(order.Id))
             .Join(db.CookCustomers, order => order.CookCustomerId, customer => customer.Id, (order, customer) => new { order, customer.User.FirstName, customer.User.Phone })
-            .Join(db.Offices, row => row.order.OfficeId, office => office.Id, (row, office) => new { row.order, row.FirstName, row.Phone, OfficeName = office.Name })
             .ToListAsync(cancellationToken);
         var items = await db.OrderItems.AsNoTracking().Where(item => ids.Contains(item.OrderId))
             .Join(db.DailyMenuItems, item => item.MenuItemId, menuItem => menuItem.Id, (item, menuItem) => new { item, menuItem.DishId })
@@ -293,14 +302,20 @@ public static class CookOrderEndpoints
 
         return orders
             .OrderBy(row => ids.IndexOf(row.order.Id))
-            .Select(row => new CookOrderDetail(
-                row.order.Id, row.order.MenuId, row.order.CookCustomerId, row.FirstName, row.Phone, row.order.OfficeId, row.OfficeName,
-                row.order.Status,
-                itemsByOrder[row.order.Id].OrderBy(item => item.item.MenuItemId)
-                    .Select(item => new OrderItemResponse(item.item.MenuItemId, item.Name, item.item.Qty, item.item.UnitPrice, item.item.LineTotal))
-                    .ToList(),
-                row.order.Subtotal, row.order.DeliveryFee, row.order.Discount, row.order.Total, row.order.PaymentMethod,
-                row.order.PaidStatus, row.order.Comment, row.order.CreatedAt))
+            .Select(row =>
+            {
+                // What is shown comes from the order's copy: an address edited later does not change it.
+                var copy = AddressSnapshot.Parse(row.order.AddressSnapshot);
+                return new CookOrderDetail(
+                    row.order.Id, row.order.MenuId, row.order.CookCustomerId, row.FirstName, row.Phone, row.order.AddressId, copy.Name,
+                    CustomerOrderAddress.From(copy),
+                    row.order.Status,
+                    itemsByOrder[row.order.Id].OrderBy(item => item.item.MenuItemId)
+                        .Select(item => new OrderItemResponse(item.item.MenuItemId, item.Name, item.item.Qty, item.item.UnitPrice, item.item.LineTotal))
+                        .ToList(),
+                    row.order.Subtotal, row.order.DeliveryFee, row.order.Discount, row.order.Total, row.order.PaymentMethod,
+                    row.order.PaidStatus, row.order.Comment, row.order.CreatedAt);
+            })
             .ToList();
     }
 }

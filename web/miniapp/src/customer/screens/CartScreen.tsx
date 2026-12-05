@@ -12,10 +12,11 @@ import { Icon } from '../../ui/Icon.tsx'
 import { List, Row } from '../../ui/list.tsx'
 import { Button, Loading, Screen, Section, Segmented, TextArea } from '../../ui/ui.tsx'
 import { cartLines, cartSubtotal, emptyCart } from '../cart.ts'
-import { OfficePicker } from '../OfficePicker.tsx'
-import { customerKeys, useCustomerMenu, useMe } from '../queries.ts'
+import { AddressPicker } from '../AddressPicker.tsx'
+import { customerKeys, useCustomerAddresses, useCustomerMenu, useCustomerOrder, useMe } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
-import { bonusLine, officeLabel } from '../text.ts'
+import { bonusLine } from '../text.ts'
+import { addressDetails, addressTitle } from '../../ui/address.ts'
 import { CustomerError } from '../ui.tsx'
 
 function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
@@ -23,19 +24,36 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
   const navigation = useCustomerNavigation()
   const client = useQueryClient()
   const cart = carts.get(menu.id)
-  const [changingOffice, setChangingOffice] = useState(false)
+  const [changingAddress, setChangingAddress] = useState(false)
   const lines = cartLines(cart, menu)
   const subtotal = cartSubtotal(cart, menu)
-  const office = me.profile?.office ?? null
-  const deliveryFee = office?.deliveryFee ?? 0
+  const addresses = useCustomerAddresses(launch.groupRef)
+  const editing = useCustomerOrder(cart.editingOrderId)
+  // The address of this order: the one chosen here, else the edited order's own copy, else the profile's default.
+  const chosen = cart.addressId !== null ? (addresses.data?.find((candidate) => candidate.id === cart.addressId) ?? null) : null
+  const kept = cart.editingOrderId !== null ? (editing.data ?? null) : null
+  const fallback = me.profile?.address ?? null
+  const address = chosen ?? (kept ? { ...kept.address, id: kept.addressId, deliveryFee: kept.deliveryFee } : fallback)
+  const deliveryFee = address?.deliveryFee ?? 0
+  const progress = menu.progress && address?.kind === 'shared' && menu.progress.addressId === address.id ? menu.progress : null
+  // The note is about a shared address's bonus rules; the list says which shared addresses have one (a kept order's copy: by id).
+  const hasBonuses =
+    address?.kind === 'shared' &&
+    ('hasBonuses' in address ? address.hasBonuses : (addresses.data?.find((candidate) => candidate.id === address.id)?.hasBonuses ?? (progress?.bonuses.length ?? 0) > 0))
   const payments: PaymentMethod[] = me.cook.creditAllowed || cart.paymentMethod === 'credit' ? ['cash', 'card', 'credit'] : ['cash', 'card']
 
   const submit = useSave(
     (requestId: string | null) => {
       const body = { items: lines, paymentMethod: cart.paymentMethod, comment: cart.comment.trim() || null }
+      // A shared address of the group the customer came from is allowed only with its signed ref.
       return cart.editingOrderId !== null
-        ? api.put<CustomerPlacedOrder>(`/api/customer/orders/${cart.editingOrderId}`, body)
-        : api.post<CustomerPlacedOrder>(`/api/customer/menus/${menu.id}/orders`, { clientRequestId: requestId, ...body })
+        ? api.put<CustomerPlacedOrder>(`/api/customer/orders/${cart.editingOrderId}`, { ...body, addressId: cart.addressId, group: launch.groupRef })
+        : api.post<CustomerPlacedOrder>(`/api/customer/menus/${menu.id}/orders`, {
+            clientRequestId: requestId,
+            ...body,
+            addressId: address?.id ?? null,
+            group: launch.groupRef,
+          })
     },
     [customerKeys.menus, customerKeys.orders, customerKeys.balance],
     (placed) => {
@@ -64,7 +82,7 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
       carts.set(menu.id, emptyCart)
       void client.invalidateQueries({ queryKey: customerKeys.menus })
       navigation.replace({ name: 'menu', menuId: menu.id, editOrderId: error.body.existingOrderId, notice: 'already_ordered' })
-    } else if (code === 'profile_required' || code === 'office_required') {
+    } else if (code === 'profile_required' || code === 'address_required') {
       navigation.replace({ name: 'onboarding', menuId: menu.id })
     } else if (code === 'sold_out') {
       void client.invalidateQueries({ queryKey: customerKeys.menus })
@@ -72,7 +90,7 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
   }, [error, code, carts, client, menu.id, navigation])
   const soldOutIds = code === 'sold_out' && error instanceof ApiError && Array.isArray(error.body.menuItemIds) ? (error.body.menuItemIds as number[]) : []
 
-  const canSend = lines.length > 0 && office !== null && menu.acceptingOrders
+  const canSend = lines.length > 0 && address !== null && menu.acceptingOrders
   const label = t(cart.editingOrderId !== null ? 'custSaveChanges' : 'custConfirm', { sum: money(subtotal + deliveryFee) })
   const native = useMainButton(canSend ? { text: label, onClick: send, loading: submit.isPending } : null)
 
@@ -118,26 +136,39 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
           options={payments.map((value) => ({ value, label: t(`pay_${value}`) }))}
         />
       </Section>
-      <Section title={t('office')}>
-        {office && <p className="mb-2 font-semibold">{officeLabel(office.name, office.floorNote)}</p>}
-        {menu.progress?.bonuses.map((bonus) => (
+      <Section title={t('addressLabel')}>
+        {address && (
+          <>
+            <p className="font-semibold">{addressTitle(address.name, address.floor)}</p>
+            {addressDetails({ ...address, floor: null }) && <p className="mb-2 text-sm text-tg-hint">{addressDetails({ ...address, floor: null })}</p>}
+          </>
+        )}
+        {progress?.bonuses.map((bonus) => (
           <div key={bonus.ruleId} className="mb-2">
-            <Progress value={menu.progress!.orders} max={bonus.threshold} label={officeLabel(menu.progress!.name, menu.progress!.floorNote)}>
-              {bonusLine(menu.progress!, bonus)}
+            <Progress value={progress.orders} max={bonus.threshold} label={addressTitle(progress.name, progress.floor)}>
+              {bonusLine(progress, bonus)}
             </Progress>
           </div>
         ))}
-        {launch.groupRef !== null && !changingOffice && (
-          <Button variant="link" onClick={() => setChangingOffice(true)}>
-            {t('custChangeOffice')}
+        {!changingAddress && (
+          <Button variant="link" onClick={() => setChangingAddress(true)}>
+            {t('custChangeAddress')}
           </Button>
         )}
-        {changingOffice && <OfficePicker current={office} autoSelectSingle={false} onChosen={() => setChangingOffice(false)} />}
+        {changingAddress && (
+          <AddressPicker
+            bare
+            current={address && 'isDefault' in address ? address : null}
+            onSelect={(picked) => carts.set(menu.id, { ...cart, addressId: picked.id })}
+            onChosen={() => setChangingAddress(false)}
+            onAddNew={() => navigation.push({ name: 'address-form' })}
+          />
+        )}
       </Section>
       <Section>
         <p>{t('custSubtotal', { sum: money(subtotal) })}</p>
         <p>{t('custDeliveryFee', { sum: money(deliveryFee) })}</p>
-        <p className="mt-1 text-[13px] text-tg-hint">{t('custBonusNote')}</p>
+        {hasBonuses && <p className="mt-1 text-[13px] text-tg-hint">{t('custBonusNote')}</p>}
         <p className="mt-3 border-t border-tg-line pt-3 text-xl font-extrabold">{t('totalSum', { sum: money(subtotal + deliveryFee) })}</p>
       </Section>
       {code !== 'already_ordered' && <CustomerError error={error} onRetry={error && !(error instanceof ApiError) ? send : undefined} />}

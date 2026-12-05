@@ -23,6 +23,7 @@ namespace Oshpazim.Api.Telegram.CookBots;
 public sealed class CookBotUpdateHandler(
     OshpazimDbContext db,
     PhoneContactHandler contacts,
+    LocationMessageHandler locations,
     GroupMembershipHandler groups,
     BotTexts texts,
     BotOutbox outbox,
@@ -37,6 +38,10 @@ public sealed class CookBotUpdateHandler(
         {
             case { Message: { Contact: not null } message }:
                 await contacts.HandleAsync(bot, message, cancellationToken);
+                break;
+
+            case { Message: { Location: not null } message }:
+                await locations.HandleAsync(bot, message, cancellationToken);
                 break;
 
             case { Message: { MigrateToChatId: long newChatId } message }:
@@ -99,7 +104,7 @@ public sealed class CookBotUpdateHandler(
 
     /// <summary>
     /// <c>m_&lt;menuId&gt;</c>, optionally followed by <c>_g_&lt;groupRef&gt;</c> (the group post's two-click path). A group
-    /// ref with a wrong signature is dropped: the Mini App then offers no office list.
+    /// ref with a wrong signature is dropped: the Mini App then offers no address list.
     /// </summary>
     private (long? MenuId, string? GroupRef) ParseMenuPayload(string payload)
     {

@@ -6,7 +6,8 @@ import { readFirstName } from '../../auth/launchParams.ts'
 import { t } from '../../i18n/index.ts'
 import { askPhoneAccess, askWriteAccess } from '../../telegram/sdk.ts'
 import { Button, Loading, Screen, Section, Status } from '../../ui/ui.tsx'
-import { OfficePicker } from '../OfficePicker.tsx'
+import { AddressForm } from '../AddressForm.tsx'
+import { AddressPicker } from '../AddressPicker.tsx'
 import { customerKeys, timing, useMe } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
 import { readSession, writeSession } from '../storage.ts'
@@ -112,7 +113,25 @@ function WriteAccessStep({ onDone }: { onDone: () => void }) {
 }
 
 /**
- * "Birinchi kirish" (SPEC "Mijoz Mini App'i" 2), once per cook: phone (shared with the bot), the profile, the office
+ * The first address: a single shared address of the group the customer came from is picked without asking; several
+ * are offered; with none (no group, or a group without addresses) the customer puts their own on the map.
+ */
+function AddressStep({ onDone }: { onDone: () => void }) {
+  const [adding, setAdding] = useState(false)
+  const add = useCallback(() => setAdding(true), [])
+  if (adding) {
+    return (
+      <>
+        <h2 className="mb-2 text-lg font-extrabold">{t('custNewAddressTitle')}</h2>
+        <AddressForm onSaved={onDone} />
+      </>
+    )
+  }
+  return <AddressPicker current={null} autoSelectSingle onChosen={onDone} onAddNew={add} onEmpty={add} />
+}
+
+/**
+ * "Birinchi kirish" (SPEC "Mijoz Mini App'i" 2), once per cook: phone (shared with the bot), the profile, the address
  * (from the group the customer came from), then permission for the bot to write. Ends at the cart.
  */
 export function OnboardingScreen({ menuId }: { menuId: number }) {
@@ -123,15 +142,16 @@ export function OnboardingScreen({ menuId }: { menuId: number }) {
   const me = useMe(polling ? timing.phonePollMs : false)
   const writeKey = 'oshpazim.writeAccessAsked'
   const [writeAsked, setWriteAsked] = useState(() => readSession(writeKey) === '1')
-  const [officeDone, setOfficeDone] = useState(false)
+  const [addressDone, setAddressDone] = useState(false)
 
   const data = me.data
-  const office = data?.profile?.office ?? null
+  const address = data?.profile?.address ?? null
+  const finishAddress = useCallback(() => setAddressDone(true), [])
   const finishWrite = useCallback(() => {
     writeSession(writeKey, '1')
     setWriteAsked(true)
   }, [])
-  const ready = data?.profile && office && (writeAsked || data.profile.canMessage)
+  const ready = data?.profile && address && (writeAsked || data.profile.canMessage)
 
   useEffect(() => {
     if (ready) {
@@ -145,8 +165,8 @@ export function OnboardingScreen({ menuId }: { menuId: number }) {
   else if (!data) step = me.error ? <CustomerError error={me.error} onRetry={() => void me.refetch()} /> : <Loading />
   else if (!data.phoneVerified) step = <PhoneStep me={data} onPoll={setPolling} />
   else if (!data.profile) step = <ProfileStep />
-  else if (!office && !officeDone) step = <OfficePicker current={null} autoSelectSingle onChosen={() => setOfficeDone(true)} />
-  else if (!office) step = <Loading />
+  else if (!address && !addressDone) step = <AddressStep onDone={finishAddress} />
+  else if (!address) step = <Loading />
   else if (!writeAsked && !data.profile.canMessage) step = <WriteAccessStep onDone={finishWrite} />
   else step = <Loading />
 

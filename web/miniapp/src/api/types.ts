@@ -58,26 +58,53 @@ export type MenuInput = {
 
 export type CopiedMenu = { menu: Menu; groupIds: number[] }
 
-export type Office = {
-  id: number
+export type AddressKind = 'shared' | 'personal'
+
+/** The detail fields every address has (SPEC "Manzillar va xarita"); the point is null only on a text-only address. */
+export type AddressFields = {
   name: string
-  address: string | null
   lat: number | null
   lng: number | null
-  floorNote: string | null
+  addressText: string | null
+  entrance: string | null
+  floor: string | null
+  apartment: string | null
+  landmark: string | null
+  note: string | null
+}
+
+/** A shared address (the cook's): groups link to it, bonuses count there, it has a contact person and its own fee. */
+export type Address = AddressFields & {
+  id: number
   contactName: string | null
   contactPhone: string | null
   deliveryFee: number
   active: boolean
 }
 
-export type OfficeInput = Omit<Office, 'id' | 'active'>
+export type AddressInput = Omit<Address, 'id' | 'active'>
+
+/** A phone customer's personal address, entered by the cook (the point is optional, the text is then required). */
+export type PersonalAddress = AddressFields & { id: number; cookCustomerId: number; active: boolean }
+
+/** The copy of the order's address (`orders.address_snapshot`), without a contact person. */
+export type AddressSnapshot = AddressFields & { kind: AddressKind }
+
+/** The map fallback: the location the user sent to the bot (`/api/{customer,cook}/location-request`). */
+export type LocationRequestState = {
+  status: 'none' | 'pending' | 'received' | 'expired'
+  expiresAt: string | null
+  lat: number | null
+  lng: number | null
+}
+
+export type MapsConfig = { styleUrl: string }
 
 export type BonusType = 'free_delivery' | 'gift' | 'discount'
 
 export type BonusRule = {
   id: number
-  officeId: number | null
+  addressId: number | null
   type: BonusType
   threshold: number
   giftText: string | null
@@ -99,10 +126,11 @@ export type Group = {
   linkedAt: string
   botRemovedAt: string | null
   language: Language
-  officeIds: number[]
+  addressIds: number[]
 }
 
-export type Customer = { id: number; userId: number; firstName: string; phone: string | null; officeId: number | null }
+/** `managedByCook`: a phone customer (no Telegram); the cook enters their personal addresses. */
+export type Customer = { id: number; userId: number; firstName: string; phone: string | null; addressId: number | null; managedByCook: boolean }
 
 export type PaymentMethod = 'cash' | 'card' | 'credit'
 export type OrderStatus = 'accepted' | 'preparing' | 'on_the_way' | 'delivered' | 'cancelled'
@@ -115,8 +143,9 @@ export type Order = {
   customerId: number
   customerName: string
   customerPhone: string | null
-  officeId: number
-  officeName: string
+  addressId: number
+  addressName: string
+  address: AddressSnapshot
   status: OrderStatus
   items: OrderItem[]
   subtotal: number
@@ -134,7 +163,8 @@ export type PlacedOrder = { order: Order; creditLimitExceeded: boolean }
 export type MenuOrders = {
   orders: Order[]
   dishes: { menuItemId: number; name: string; qty: number }[]
-  offices: { officeId: number; name: string; orders: number; total: number }[]
+  /** Shared addresses by name, then personal ones ("Aziza (Uy)"). */
+  addresses: { addressId: number; name: string; orders: number; total: number }[]
 }
 
 export type BonusProgress = {
@@ -152,7 +182,10 @@ export type Today = {
   menu: Menu | null
   orders: number
   total: number
-  offices: { officeId: number; name: string; orders: number; bonuses: BonusProgress[] }[]
+  /** Shared addresses only: bonuses count there. */
+  addresses: { addressId: number; name: string; orders: number; bonuses: BonusProgress[] }[]
+  /** Today's live orders to personal addresses (no bonus progress). */
+  personalOrders: number
 }
 
 export type StartChecklist = {
@@ -161,9 +194,11 @@ export type StartChecklist = {
   mainMiniApp: boolean
   groupLinkCreated: boolean
   groups: number
-  offices: number
+  addresses: number
   dishes: number
   menuCreated: boolean
+  /** The delivery fee to a personal address is set (plan decision 5). */
+  deliveryFeeSet: boolean
 }
 
 export type CookSettings = {
@@ -181,6 +216,10 @@ export type CookSettings = {
   language: Language
   /** The platform bot tells the cook about every new order (else only the deadline summary). */
   notifyEachOrder: boolean
+  /** The delivery fee to a personal address, whole so'm. */
+  defaultDeliveryFee: number
+  /** The cook saved the fee on purpose (0 too); false: still the default 0, shown as an empty field. */
+  defaultDeliveryFeeSet: boolean
   subscription: {
     status: string
     trialEndsAt: string | null
@@ -193,8 +232,20 @@ export type CookSettings = {
 
 export type CookSettingsInput = Pick<
   CookSettings,
-  'workDays' | 'defaultDeadline' | 'defaultDeliveryFrom' | 'defaultDeliveryTo' | 'cardNumber' | 'cardHolder' | 'creditAllowed' | 'creditBlock' | 'language' | 'notifyEachOrder'
->
+  | 'workDays'
+  | 'defaultDeadline'
+  | 'defaultDeliveryFrom'
+  | 'defaultDeliveryTo'
+  | 'cardNumber'
+  | 'cardHolder'
+  | 'creditAllowed'
+  | 'creditBlock'
+  | 'language'
+  | 'notifyEachOrder'
+> & {
+  /** Left out until the cook answers it (0 = free delivery is an answer). */
+  defaultDeliveryFee?: number
+}
 
 export type SummaryLine = { menuItemId: number; name: string; qty: number }
 
@@ -211,11 +262,11 @@ export type SummaryOrder = {
   late: boolean
 }
 
-export type SummaryOffice = {
-  officeId: number
-  name: string
-  address: string | null
-  floorNote: string | null
+/** One stop of the delivery list, from the orders' address copies: shared by name, then personal by customer. */
+export type SummaryAddress = AddressFields & {
+  addressId: number
+  kind: AddressKind
+  /** The contact person (shared) or the customer (personal). */
   contactName: string | null
   contactPhone: string | null
   orders: number
@@ -234,7 +285,7 @@ export type MenuSummary = {
   orders: number
   total: number
   kitchen: SummaryLine[]
-  offices: SummaryOffice[]
+  addresses: SummaryAddress[]
 }
 
 export type MarkedPaid = { paidOrderIds: number[] }

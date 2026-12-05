@@ -16,7 +16,7 @@ using Oshpazim.Infrastructure.Persistence.Tenancy;
 namespace Oshpazim.Api.Tests.Deadlines;
 
 /// <summary>
-/// Step 7 helpers over <see cref="CustomerApi.SeedWorldAsync"/> (a cook with an open menu of today, IT Park office,
+/// Step 7 helpers over <see cref="CustomerApi.SeedWorldAsync"/> (a cook with an open menu of today, IT Park address,
 /// plov 30 000 and salad 12 000): customers order through the customer API, the test moves the deadline into the past
 /// and runs the job itself for its own cook only (the shared host runs no Hangfire).
 /// </summary>

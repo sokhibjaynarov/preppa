@@ -1,0 +1,108 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+using Oshpazim.Api.Auth;
+using Oshpazim.Api.Cooks;
+using Oshpazim.Api.Customers;
+using Oshpazim.Api.Telegram;
+using Oshpazim.Api.Telegram.Outbox;
+using Oshpazim.Domain.Users;
+using Oshpazim.Infrastructure.Persistence;
+using Telegram.Bot.Types.ReplyMarkups;
+
+namespace Oshpazim.Api.Addresses;
+
+/// <param name="Status"><c>none</c>, <c>pending</c>, <c>received</c> or <c>expired</c>.</param>
+/// <param name="Lat">Only when <c>received</c>.</param>
+public sealed record LocationRequestResponse(string Status, DateTimeOffset? ExpiresAt, double? Lat, double? Lng);
+
+/// <summary>
+/// The map fallback (SPEC "Manzillar va xarita" → "Zaxira yo'l"): <c>POST</c> opens a 10-minute request for (user,
+/// session bot) and has the bot send a <c>request_location</c> keyboard; <see cref="LocationMessageHandler"/> records the
+/// point; the Mini App polls <c>GET</c>. The same for the customer and (plan decision 7) the cook, through the cook's bot.
+/// </summary>
+public static class LocationRequestEndpoints
+{
+    public static IEndpointRouteBuilder MapLocationRequestEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        var customer = endpoints.MapGroup("/api/customer").RequireCustomerTenant();
+        customer.MapPost("location-request", StartForCustomerAsync).RequireRateLimiting(RateLimits.LocationRequests);
+        customer.MapGet("location-request", StatusAsync);
+
+        var cook = endpoints.MapGroup("/api/cook").RequireCookTenant();
+        cook.MapPost("location-request", StartForCookAsync).RequireRateLimiting(RateLimits.LocationRequests);
+        cook.MapGet("location-request", StatusAsync);
+
+        return endpoints;
+    }
+
+    private static async Task<Results<Accepted<LocationRequestResponse>, ProblemHttpResult>> StartForCustomerAsync(
+        ClaimsPrincipal user, OshpazimDbContext db, BotTexts texts, BotOutbox outbox, TimeProvider time, CancellationToken cancellationToken)
+    {
+        var userId = user.GetUserId();
+        var profile = await db.CookCustomers.AsNoTracking()
+            .Where(row => row.UserId == userId)
+            .Select(row => new { row.CanMessage })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (profile is null)
+        {
+            return CustomerProfileEndpoints.ProfileRequired();
+        }
+
+        if (!profile.CanMessage)
+        {
+            return CookProblems.Conflict("write_access_required", "Allow the bot to message you first.");
+        }
+
+        return TypedResults.Accepted((string?)null, await StartAsync(user, db, texts, outbox, time, cancellationToken));
+    }
+
+    private static async Task<Accepted<LocationRequestResponse>> StartForCookAsync(
+        ClaimsPrincipal user, OshpazimDbContext db, BotTexts texts, BotOutbox outbox, TimeProvider time, CancellationToken cancellationToken) =>
+        TypedResults.Accepted((string?)null, await StartAsync(user, db, texts, outbox, time, cancellationToken));
+
+    private static async Task<LocationRequestResponse> StartAsync(
+        ClaimsPrincipal user, OshpazimDbContext db, BotTexts texts, BotOutbox outbox, TimeProvider time, CancellationToken cancellationToken)
+    {
+        var userId = user.GetUserId();
+        var botId = user.GetBotId();
+        var cookId = user.GetCookId();
+        var expiresAt = time.GetUtcNow() + LocationRequest.Lifetime;
+
+        // location_requests is a platform table (no cook_id): a new request replaces the old one and its point.
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO location_requests (user_id, bot_id, expires_at, lat, lng, received_at, created_at)
+            VALUES ({userId}, {botId}, {expiresAt}, NULL, NULL, NULL, {time.GetUtcNow()})
+            ON CONFLICT (user_id, bot_id) DO UPDATE
+            SET expires_at = EXCLUDED.expires_at, lat = NULL, lng = NULL, received_at = NULL, created_at = EXCLUDED.created_at
+            """, cancellationToken);
+
+        var language = await db.Users.AsNoTracking().Where(row => row.Id == userId).Select(row => row.Language).SingleAsync(cancellationToken);
+        var button = KeyboardButton.WithRequestLocation(await texts.GetAsync("bot.location_request.button", language, cookId, cancellationToken));
+        outbox.Send(
+            botId,
+            user.GetTelegramUserId(),
+            await texts.GetAsync("bot.location_request", language, cookId, cancellationToken),
+            new ReplyKeyboardMarkup(button) { ResizeKeyboard = true, OneTimeKeyboard = true });
+        await db.SaveChangesAsync(cancellationToken);
+
+        return new LocationRequestResponse("pending", expiresAt, null, null);
+    }
+
+    private static async Task<Ok<LocationRequestResponse>> StatusAsync(
+        ClaimsPrincipal user, OshpazimDbContext db, TimeProvider time, CancellationToken cancellationToken)
+    {
+        var userId = user.GetUserId();
+        var botId = user.GetBotId();
+        var request = await db.LocationRequests.AsNoTracking()
+            .SingleOrDefaultAsync(row => row.UserId == userId && row.BotId == botId, cancellationToken);
+
+        return TypedResults.Ok(request switch
+        {
+            null => new LocationRequestResponse("none", null, null, null),
+            { ReceivedAt: not null } => new LocationRequestResponse("received", request.ExpiresAt, request.Lat, request.Lng),
+            _ when request.ExpiresAt <= time.GetUtcNow() => new LocationRequestResponse("expired", request.ExpiresAt, null, null),
+            _ => new LocationRequestResponse("pending", request.ExpiresAt, null, null),
+        });
+    }
+}

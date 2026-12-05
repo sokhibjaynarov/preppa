@@ -4,6 +4,7 @@ import type { OrderStatus } from '../../api/types.ts'
 import { useSave } from '../../api/useSave.ts'
 import { date, money, time } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
+import { addressDetails } from '../../ui/address.ts'
 import { StatusPill } from '../../ui/display.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Button, Confirm, Loading, Screen, Section, Status } from '../../ui/ui.tsx'
@@ -69,7 +70,10 @@ function OrderBody({ order, notice }: { order: CustomerOrder; notice?: 'placed' 
         <p className="mt-3 border-t border-tg-line pt-3 text-xl font-extrabold">{t('totalSum', { sum: money(order.total) })}</p>
       </Section>
       <Section>
-        <p>{t('custOfficeLine', { office: order.officeName })}</p>
+        {/* The order's own copy: what the courier was told, even if the address changed since. */}
+        <p>{t('custAddressLine', { address: order.address.name })}</p>
+        {addressDetails(order.address) && <p className="text-sm text-tg-hint">{addressDetails(order.address)}</p>}
+        {order.address.note && <p className="text-sm text-tg-hint break-words">{order.address.note}</p>}
         <p>{t('custPaymentLine', { payment: t(`pay_${order.paymentMethod}`) })}</p>
         {order.comment && <p className="break-words">{t('custCommentLine', { comment: order.comment })}</p>}
         {order.paidStatus === 'paid' && (

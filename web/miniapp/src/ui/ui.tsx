@@ -3,6 +3,7 @@ import type { ChangeEvent, InputHTMLAttributes, ReactNode, SelectHTMLAttributes 
 import { t } from '../i18n/index.ts'
 import { buttonClass, errorText } from './helpers.ts'
 import type { ButtonVariant } from './helpers.ts'
+import { controlBox, fieldGap, rowGap } from './tokens.ts'
 
 /** One screen: a level-1 heading and its content. */
 export function Screen({ title, children, actions }: { title: string; children: ReactNode; actions?: ReactNode }) {
@@ -48,21 +49,23 @@ type ButtonProps = {
   busy?: boolean
   /** Full width. */
   block?: boolean
+  /** The accessible name when the visible text alone is ambiguous ("Tahrirlash" in a list). */
+  label?: string
 }
 
-export function Button({ children, onClick, variant = 'secondary', type = 'button', disabled, busy, block }: ButtonProps) {
+export function Button({ children, onClick, variant = 'secondary', type = 'button', disabled, busy, block, label }: ButtonProps) {
   return (
-    <button type={type} className={buttonClass(variant, block)} onClick={onClick} disabled={disabled || busy} aria-busy={busy || undefined}>
+    <button type={type} className={buttonClass(variant, block)} onClick={onClick} disabled={disabled || busy} aria-busy={busy || undefined} aria-label={label}>
       {children}
     </button>
   )
 }
 
-const control = 'min-h-11 w-full rounded-control border border-tg-line bg-tg-bg px-3 py-2 text-tg-text'
+const control = `${controlBox} w-full border border-tg-line bg-tg-bg px-3 py-2 text-tg-text`
 
-function FieldShell({ id, label, hint, error, children }: { id: string; label: string; hint?: string; error?: string; children: ReactNode }) {
+function FieldShell({ id, label, hint, error, flush, children }: { id: string; label: string; hint?: string; error?: string; flush?: boolean; children: ReactNode }) {
   return (
-    <div className="mb-3 grid gap-1">
+    <div className={`${flush ? '' : fieldGap} grid min-w-0 gap-1`}>
       <label htmlFor={id} className="text-sm text-tg-hint">
         {label}
       </label>
@@ -76,14 +79,30 @@ function FieldShell({ id, label, hint, error, children }: { id: string; label: s
   )
 }
 
-type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: string }
+/** `flush`: no bottom margin, for a field that sits in a row with a button (`InlineRow`). */
+type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: string; flush?: boolean }
 
-export function Field({ label, hint, error, ...input }: FieldProps) {
+export function Field({ label, hint, error, flush, ...input }: FieldProps) {
   const id = useId()
   return (
-    <FieldShell id={id} label={label} hint={hint} error={error}>
+    <FieldShell id={id} label={label} hint={hint} error={error} flush={flush}>
       <input id={id} className={control} aria-invalid={error ? true : undefined} aria-describedby={hint || error ? `${id}-hint` : undefined} {...input} />
     </FieldShell>
+  )
+}
+
+/** Equal-width fields side by side; 2 or 3 columns. Inputs sit on one line even when a label wraps (`items-end`), so a field here has no hint under it (use `placeholder`). */
+export function FieldRow({ columns, children }: { columns: 2 | 3; children: ReactNode }) {
+  return <div className={`grid items-end ${rowGap} ${columns === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>{children}</div>
+}
+
+/** A field or select (with `flush`) and its button on one line: the button is as tall as the input and sits level with it. */
+export function InlineRow({ action, children }: { action: ReactNode; children: ReactNode }) {
+  return (
+    <div className={`flex items-end ${rowGap}`}>
+      <div className="min-w-0 flex-1">{children}</div>
+      <div className="shrink-0">{action}</div>
+    </div>
   )
 }
 
@@ -96,12 +115,12 @@ export function TextArea({ label, value, onChange }: { label: string; value: str
   )
 }
 
-type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & { label: string; options: { value: string; label: string }[] }
+type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & { label: string; options: { value: string; label: string }[]; flush?: boolean }
 
-export function Select({ label, options, ...select }: SelectProps) {
+export function Select({ label, options, flush, ...select }: SelectProps) {
   const id = useId()
   return (
-    <FieldShell id={id} label={label}>
+    <FieldShell id={id} label={label} flush={flush}>
       <select id={id} className={control} {...select}>
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -113,10 +132,11 @@ export function Select({ label, options, ...select }: SelectProps) {
   )
 }
 
-export function Check({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean }) {
+/** `ariaLabel`: the full name for assistive technology when the visible `label` is short ("Tugadi" in a list of dishes). */
+export function Check({ label, ariaLabel, checked, onChange, disabled }: { label: string; ariaLabel?: string; checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean }) {
   return (
     <label className="flex min-h-11 items-center gap-3">
-      <input type="checkbox" className="size-5 accent-tg-button" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
+      <input type="checkbox" className="size-5 shrink-0 accent-tg-button" aria-label={ariaLabel} checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
       <span>{label}</span>
     </label>
   )
@@ -154,10 +174,29 @@ export function Alert({ text, onRetry }: { text: string; onRetry?: () => void })
 }
 
 /** Two-step confirmation for a destructive or irreversible action. */
-export function Confirm({ label, confirmLabel, hint, onConfirm, busy }: { label: string; confirmLabel: string; hint?: string; onConfirm: () => void; busy?: boolean }) {
+export function Confirm({
+  label,
+  confirmLabel,
+  hint,
+  onConfirm,
+  busy,
+  compactLabel,
+}: {
+  label: string
+  confirmLabel: string
+  hint?: string
+  onConfirm: () => void
+  busy?: boolean
+  /** A small red text action (visible text `compactLabel`, accessible name `label`) instead of the full-width button. */
+  compactLabel?: string
+}) {
   const [asking, setAsking] = useState(false)
   if (!asking) {
-    return (
+    return compactLabel ? (
+      <Button variant="danger-link" label={label} onClick={() => setAsking(true)}>
+        {compactLabel}
+      </Button>
+    ) : (
       <Button variant="danger" block onClick={() => setAsking(true)}>
         {label}
       </Button>
@@ -167,7 +206,7 @@ export function Confirm({ label, confirmLabel, hint, onConfirm, busy }: { label:
   return (
     <div className="grid gap-2 rounded-control bg-tg-danger/10 p-3" role="group" aria-label={label}>
       {hint && <p className="text-sm">{hint}</p>}
-      <div className="grid grid-cols-2 gap-2">
+      <div className={`grid grid-cols-2 ${rowGap}`}>
         <Button variant="danger" onClick={onConfirm} busy={busy}>
           {confirmLabel}
         </Button>
@@ -218,11 +257,11 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
   return (
     <fieldset className="mb-3 grid gap-1">
       <legend className="mb-1 text-sm text-tg-hint">{label}</legend>
-      <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col gap-1 rounded-control border border-tg-line bg-tg-bg p-1">
+      <div role="radiogroup" aria-label={label} className={`grid auto-cols-fr grid-flow-col items-stretch gap-1 border border-tg-line bg-tg-bg p-1 ${controlBox}`}>
         {options.map((option) => (
           <label
             key={option.value}
-            className="grid min-h-10 cursor-pointer place-items-center rounded-[11px] text-sm font-semibold has-checked:bg-tg-button has-checked:text-tg-button-text has-focus-visible:outline-2 has-focus-visible:outline-tg-link"
+            className="grid cursor-pointer place-items-center rounded-[11px] text-sm font-semibold has-checked:bg-tg-button has-checked:text-tg-button-text has-focus-visible:outline-2 has-focus-visible:outline-tg-link"
           >
             <input type="radio" className="sr-only" name={name} value={option.value} checked={option.value === value} onChange={() => onChange(option.value)} />
             {option.label}

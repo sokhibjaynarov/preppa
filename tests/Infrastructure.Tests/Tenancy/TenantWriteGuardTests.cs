@@ -283,7 +283,7 @@ public sealed class TenantWriteGuardTests(PostgresFixture fixture)
 
         await using (var db = fixture.CreateContext(a.CookId))
         {
-            db.CookCustomers.Add(new CookCustomer { User = phoneCustomer, OfficeId = a.OfficeId });
+            db.CookCustomers.Add(new CookCustomer { User = phoneCustomer, DefaultAddressId = a.AddressId });
             await db.SaveChangesAsync(Ct);
         }
 

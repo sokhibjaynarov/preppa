@@ -120,7 +120,6 @@ public sealed class CustomerPreviewTests(ApiPostgresFixture fixture)
             "POST /api/customer/menus/{id:long}/orders" => CustomerApi.OrderBody(lines: [(world.SaladItemId, 1)]),
             "PUT /api/customer/orders/{id:long}" => new { items = new[] { new { menuItemId = world.SaladItemId, qty = 2 } }, paymentMethod = "cash" },
             "PATCH /api/customer/profile" => new { firstName = "Preview", remindersEnabled = true },
-            "POST /api/customer/office-request" => new { comment = "preview" },
             _ => new { },
         };
         return client.SendAsync(new HttpRequestMessage(new HttpMethod(method), path) { Content = JsonContent.Create(body) }, Ct);
@@ -149,12 +148,12 @@ public sealed class CustomerPreviewTests(ApiPostgresFixture fixture)
     {
         await using var scope = Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
-        var profile = new CookCustomer { CookId = world.Cook.CookId, UserId = world.Cook.OwnerUserId, OfficeId = world.OfficeId };
+        var profile = new CookCustomer { CookId = world.Cook.CookId, UserId = world.Cook.OwnerUserId, DefaultAddressId = world.AddressId };
         db.CookCustomers.Add(profile);
         await db.SaveChangesAsync(Ct);
         var order = new Order
         {
-            CookId = world.Cook.CookId, MenuId = world.MenuId, CookCustomerId = profile.Id, OfficeId = world.OfficeId, Subtotal = 30_000,
+            CookId = world.Cook.CookId, MenuId = world.MenuId, CookCustomerId = profile.Id, AddressId = world.AddressId, Subtotal = 30_000,
             DeliveryFee = 5_000, Total = 35_000, PaymentMethod = OrderPaymentMethod.Cash, CreatedBy = world.Cook.OwnerUserId,
             ClientRequestId = Guid.NewGuid(),
         };
@@ -178,7 +177,7 @@ public sealed class CustomerPreviewTests(ApiPostgresFixture fixture)
         var outbox = await db.OutboxMessages.CountAsync(message => message.ChatId == world.Cook.OwnerTelegramId, Ct);
         var verifications = await db.PhoneVerificationRequests.CountAsync(request => request.UserId == world.Cook.OwnerUserId, Ct);
         return string.Join('|',
-            string.Join(',', orders), profile.OfficeId, profile.CanMessage, profile.RemindersEnabled, name,
+            string.Join(',', orders), profile.DefaultAddressId, profile.CanMessage, profile.RemindersEnabled, name,
             await CustomerApi.SoldAsync(Services, world.PlovItemId), await CustomerApi.SoldAsync(Services, world.SaladItemId), outbox, verifications);
     }
 }

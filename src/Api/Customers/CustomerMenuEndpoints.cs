@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Oshpazim.Api.Auth;
 using Oshpazim.Api.Cooks;
 using Oshpazim.Domain;
+using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
 using Oshpazim.Infrastructure.Images;
@@ -14,7 +15,7 @@ namespace Oshpazim.Api.Customers;
 
 /// <summary>
 /// "Bugungi menyu" (SPEC "Mijoz Mini App'i" 1): a published menu (open, closed or delivered; drafts, scheduled and
-/// cancelled menus are not found), its dishes with portions left, the bonus progress of the customer's own office and
+/// cancelled menus are not found), its dishes with portions left, the bonus progress of the customer's own address and
 /// the customer's own live order. Readable without a profile: onboarding starts only when the customer orders.
 /// </summary>
 public static class CustomerMenuEndpoints
@@ -85,30 +86,31 @@ public static class CustomerMenuEndpoints
                     row.item.Id, row.dish.Id, row.dish.Name, row.dish.Description, row.dish.Category, urls.For(row.dish.PhotoKey),
                     row.item.Price, remaining, row.item.SoldOut || remaining == 0);
             }).ToList(),
-            profile?.OfficeId is long officeId ? await ProgressAsync(db, id, officeId, cancellationToken) : null,
+            profile?.DefaultAddressId is long addressId ? await ProgressAsync(db, id, addressId, cancellationToken) : null,
             myOrderId);
     }
 
     /// <summary>
-    /// The customer's own office only (never another office's name or count). The count is every customer's live
-    /// orders at that office: an aggregate, so it alone bypasses the customer filter and returns no rows.
+    /// The customer's own address only (never another address's name or count). The count is every customer's live
+    /// orders at that address: an aggregate, so it alone bypasses the customer filter and returns no rows.
     /// </summary>
-    private static async Task<CustomerOfficeProgress?> ProgressAsync(
-        OshpazimDbContext db, long menuId, long officeId, CancellationToken cancellationToken)
+    private static async Task<CustomerAddressProgress?> ProgressAsync(
+        OshpazimDbContext db, long menuId, long addressId, CancellationToken cancellationToken)
     {
-        var office = await db.Offices.AsNoTracking().Where(row => row.Id == officeId && row.Active)
-            .Select(row => new { row.Name, row.FloorNote })
+        // Shared only: a personal address has no bonuses (SPEC "Bonuslar").
+        var address = await db.Addresses.AsNoTracking().Where(row => row.Id == addressId && row.Active && row.Kind == AddressKind.Shared)
+            .Select(row => new { row.Name, row.Floor })
             .FirstOrDefaultAsync(cancellationToken);
-        if (office is null)
+        if (address is null)
         {
             return null;
         }
 
         var orders = await db.Orders.IgnoreQueryFilters([CustomerFilter.Name])
-            .CountAsync(order => order.MenuId == menuId && order.OfficeId == officeId && order.Status != OrderStatus.Cancelled, cancellationToken);
+            .CountAsync(order => order.MenuId == menuId && order.AddressId == addressId && order.Status != OrderStatus.Cancelled, cancellationToken);
         var rules = await db.BonusRules.AsNoTracking()
-            .Where(rule => rule.Active && (rule.OfficeId == null || rule.OfficeId == officeId))
+            .Where(rule => rule.Active && (rule.AddressId == null || rule.AddressId == addressId))
             .ToListAsync(cancellationToken);
-        return new CustomerOfficeProgress(officeId, office.Name, office.FloorNote, orders, OfficeBonusProgress.For(rules, officeId, orders));
+        return new CustomerAddressProgress(addressId, address.Name, address.Floor, orders, AddressBonusProgress.For(rules, addressId, orders));
     }
 }

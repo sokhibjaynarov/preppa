@@ -19,6 +19,7 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
             table.HasCheckConstraint("ck_orders_total_non_negative", "total >= 0");
             table.HasCheckConstraint("ck_orders_total_matches_parts", "total = subtotal + delivery_fee - discount");
         });
+        builder.Property(order => order.AddressSnapshot).HasColumnType("jsonb");
         builder.HasAlternateKey(order => new { order.Id, order.CookId });
         builder.HasOne<Cook>().WithMany().HasForeignKey(order => order.CookId);
         builder.HasOne<DailyMenu>().WithMany()
@@ -27,9 +28,9 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.HasOne<CookCustomer>().WithMany()
             .HasForeignKey(order => new { order.CookCustomerId, order.CookId })
             .HasPrincipalKey(customer => new { customer.Id, customer.CookId });
-        builder.HasOne<Office>().WithMany()
-            .HasForeignKey(order => new { order.OfficeId, order.CookId })
-            .HasPrincipalKey(office => new { office.Id, office.CookId });
+        builder.HasOne<Address>().WithMany()
+            .HasForeignKey(order => new { order.AddressId, order.CookId })
+            .HasPrincipalKey(address => new { address.Id, address.CookId });
         builder.HasOne<User>().WithMany().HasForeignKey(order => order.CreatedBy);
 
         builder.HasIndex(order => order.ClientRequestId).IsUnique();

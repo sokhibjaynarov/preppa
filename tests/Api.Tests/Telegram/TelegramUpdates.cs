@@ -93,6 +93,38 @@ internal static class TelegramUpdates
         return new JsonObject { ["update_id"] = NextUpdateId(), ["message"] = message };
     }
 
+    /// <summary>A location the user sent in the bot's private chat (the <c>request_location</c> button).</summary>
+    public static JsonObject Location(JsonObject from, double lat, double lng, bool forwarded = false)
+    {
+        var message = PrivateMessage(from);
+        message["location"] = new JsonObject { ["latitude"] = lat, ["longitude"] = lng };
+        if (forwarded)
+        {
+            message["forward_origin"] = new JsonObject
+            {
+                ["type"] = "user",
+                ["date"] = DateTimeOffset.UtcNow.AddDays(-1).ToUnixTimeSeconds(),
+                ["sender_user"] = User(from["id"]!.GetValue<long>() + 1),
+            };
+        }
+
+        return new JsonObject { ["update_id"] = NextUpdateId(), ["message"] = message };
+    }
+
+    /// <summary>A location posted in a group.</summary>
+    public static JsonObject GroupLocation(long chatId, long fromId, double lat, double lng) => new()
+    {
+        ["update_id"] = NextUpdateId(),
+        ["message"] = new JsonObject
+        {
+            ["message_id"] = 5,
+            ["date"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+            ["from"] = User(fromId),
+            ["chat"] = new JsonObject { ["id"] = chatId, ["type"] = "supergroup", ["title"] = "IT Park" },
+            ["location"] = new JsonObject { ["latitude"] = lat, ["longitude"] = lng },
+        },
+    };
+
     /// <summary>The service message Telegram sends the bot when the user grants the Mini App's <c>requestWriteAccess</c>.</summary>
     public static JsonObject WriteAccessAllowed(JsonObject from)
     {

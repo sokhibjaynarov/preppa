@@ -14,7 +14,7 @@ namespace Oshpazim.Infrastructure.Tests.Tenancy;
 public sealed class CustomerFilterTests(IsolationFixture data) : IClassFixture<IsolationFixture>
 {
     /// <summary>Tables a customer session narrows to the customer's own rows.</summary>
-    private static readonly Type[] CustomerOwned = [typeof(CookCustomer), typeof(Order), typeof(OrderItem), typeof(LedgerEntry), typeof(Payment)];
+    private static readonly Type[] CustomerOwned = [typeof(Address), typeof(CookCustomer), typeof(Order), typeof(OrderItem), typeof(LedgerEntry), typeof(Payment)];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -78,5 +78,25 @@ public sealed class CustomerFilterTests(IsolationFixture data) : IClassFixture<I
 
         Assert.Equal([data.A.OrderId], ids); // cook A's order counts; cook B's never
         Assert.DoesNotContain(data.B.OrderId, ids);
+    }
+
+    [Fact]
+    public async Task Addresses_SharedOnesAndOnlyTheCustomersOwnPersonalOnes()
+    {
+        await using (var other = data.Postgres.CreateCustomerContext(data.A.CookId, data.SharedUserId))
+        {
+            var ids = await other.Addresses.Select(address => address.Id).ToListAsync(Ct);
+            Assert.Equal([data.A.AddressId], ids); // the shared one; not the other customer's personal one
+            Assert.Null(await other.Addresses.FirstOrDefaultAsync(address => address.Id == data.A.PersonalAddressId, Ct));
+            Assert.Null(await other.Addresses.FirstOrDefaultAsync(address => address.Id == data.B.PersonalAddressId, Ct));
+        }
+
+        await using var owner = data.Postgres.CreateCustomerContext(data.A.CookId, data.A.CustomerUserId);
+        Assert.Equal(
+            new[] { data.A.AddressId, data.A.PersonalAddressId }.Order(),
+            (await owner.Addresses.Select(address => address.Id).ToListAsync(Ct)).Order());
+
+        await using var cook = data.Postgres.CreateContext(data.A.CookId);
+        Assert.Equal(2, await cook.Addresses.CountAsync(Ct)); // the cook sees both, never cook B's
     }
 }

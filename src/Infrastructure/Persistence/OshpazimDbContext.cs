@@ -22,6 +22,8 @@ public sealed partial class OshpazimDbContext(DbContextOptions<OshpazimDbContext
 
     public DbSet<PhoneVerificationRequest> PhoneVerificationRequests => Set<PhoneVerificationRequest>();
 
+    public DbSet<LocationRequest> LocationRequests => Set<LocationRequest>();
+
     public DbSet<Plan> Plans => Set<Plan>();
 
     public DbSet<Setting> Settings => Set<Setting>();
@@ -56,9 +58,9 @@ public sealed partial class OshpazimDbContext(DbContextOptions<OshpazimDbContext
 
     public DbSet<TgGroup> TgGroups => Set<TgGroup>();
 
-    public DbSet<GroupOffice> GroupOffices => Set<GroupOffice>();
+    public DbSet<GroupAddress> GroupAddresses => Set<GroupAddress>();
 
-    public DbSet<Office> Offices => Set<Office>();
+    public DbSet<Address> Addresses => Set<Address>();
 
     public DbSet<CookCustomer> CookCustomers => Set<CookCustomer>();
 
