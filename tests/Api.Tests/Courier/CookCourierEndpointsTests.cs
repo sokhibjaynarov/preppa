@@ -84,6 +84,62 @@ public sealed class CookCourierEndpointsTests(ApiPostgresFixture fixture)
         await CustomerApi.AssertProblemAsync(response, HttpStatusCode.Conflict, "menu_not_closed");
     }
 
+    /// <summary>Review: the customer card lists payments; a courier's pending cash is not one until the cook confirms it.</summary>
+    [Fact]
+    public async Task CustomerCard_DoesNotListPendingCourierCash_UntilConfirmed()
+    {
+        var world = await CourierWorld.CreateAsync(fixture);
+        using var cook = CookClient(fixture, world.World.Cook);
+        var link = await CreateAsync(cook, world, "Jasur", world.ItParkId);
+        using var courier = CourierWorld.Client(fixture, link.Url![(ApiFactory.MiniAppUrl.Length + 2)..]);
+        using (var cash = await courier.PostAsJsonAsync("/api/courier/cash", new { orderId = world.DilnozaOrder, amount = 10_000, clientRequestId = Guid.NewGuid() }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, cash.StatusCode);
+        }
+
+        var profileId = world.Dilnoza.ProfileId!.Value;
+        using (var card = await cook.GetAsync($"/api/cook/customers/{profileId}/debt", Ct))
+        {
+            Assert.Empty((await ReadAsync<CustomerDebtDetail>(card, Services)).Payments);
+        }
+
+        var paymentId = Assert.Single((await ListAsync(cook, world)).Links.Single().Payments).Id;
+        using (var confirmed = await cook.PostAsJsonAsync($"/api/cook/courier-payments/{paymentId}/confirm", new { }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
+        }
+
+        using var after = await cook.GetAsync($"/api/cook/customers/{profileId}/debt", Ct);
+        var payment = Assert.Single((await ReadAsync<CustomerDebtDetail>(after, Services)).Payments);
+        Assert.Equal((paymentId, 10_000L), (payment.Id, payment.Amount));
+    }
+
+    /// <summary>
+    /// Review: a revoked link and the new one for the same address. What is still owed there belongs to one courier
+    /// (the new one, or the one whose cash entry is waiting on it), so the links' "Olinishi kerak" add up to the
+    /// address's cash once, not twice.
+    /// </summary>
+    [Fact]
+    public async Task Reconciliation_CountsAnAddressOnce_AcrossARevokedLinkAndItsReplacement()
+    {
+        var world = await CourierWorld.CreateAsync(fixture);
+        using var cook = CookClient(fixture, world.World.Cook);
+        var totals = await CourierWorld.WithDbAsync(Services, world.CookId, db => db.Orders.ToDictionaryAsync(order => order.Id, order => order.Total, Ct));
+        var first = await CreateAsync(cook, world, "Jasur", world.ItParkId);
+        using (var revoked = await cook.PostAsJsonAsync($"/api/cook/courier-links/{first.Id}/revoke", new { }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, revoked.StatusCode);
+        }
+
+        var second = await CreateAsync(cook, world, "Bekzod", world.ItParkId);
+
+        var links = (await ListAsync(cook, world)).Links;
+        var old = links.Single(link => link.Id == first.Id);
+        var current = links.Single(link => link.Id == second.Id);
+        Assert.Equal((0L, 0L, 0L), (old.Expected, old.Marked, old.Difference));
+        Assert.Equal(totals[world.DilnozaOrder], current.Expected);
+    }
+
     [Fact]
     public async Task Revoke_ClosesThePage_AndFreesTheAddresses()
     {

@@ -5,7 +5,7 @@ using Oshpazim.Infrastructure.Persistence;
 
 namespace Oshpazim.Infrastructure.Courier;
 
-/// <param name="Expected">"Olinishi kerak": what is still owed on the link's live cash orders, plus what the link's courier already handed over (confirmed).</param>
+/// <param name="Expected">"Olinishi kerak": what is still owed on the link's live cash orders, plus what the link's courier already handed over (confirmed). An order's owed amount counts on one link only: the one holding its pending cash, else the newest link covering its address.</param>
 /// <param name="Marked">"Kuryer belgilagan": pending + confirmed through this link.</param>
 /// <param name="CookMarked">Paid on those cash orders without the courier (the cook's own "To'landi" or payments).</param>
 public sealed record CourierLinkTotals(long LinkId, long Expected, long Marked, long Pending, long Confirmed, long CookMarked)
@@ -44,10 +44,18 @@ public sealed class CourierReconciliation(OshpazimDbContext db)
         var courierConfirmed = payments.Where(payment => payment.Status == PaymentStatus.Confirmed)
             .GroupBy(payment => payment.OrderId!.Value).ToDictionary(group => group.Key, group => group.Sum(payment => payment.Amount));
 
+        // What is still owed on an order belongs to one link: the one its waiting cash entry is on, else the newest link
+        // covering its address (a revoked link and its replacement do not both expect it).
+        var pendingLink = payments.Where(payment => payment.Status == PaymentStatus.Pending)
+            .ToDictionary(payment => payment.OrderId!.Value, payment => payment.CourierLinkId!.Value);
+        var owner = orders.ToDictionary(order => order.Id, order => pendingLink.TryGetValue(order.Id, out var linkId)
+            ? linkId
+            : links.Where(link => link.AddressIds is null || link.AddressIds.Contains(order.AddressId)).Select(link => (long?)link.Id).Max());
+
         var result = new Dictionary<long, CourierLinkTotals>();
         foreach (var link in links)
         {
-            var mine = orders.Where(order => link.AddressIds is null || link.AddressIds.Contains(order.AddressId)).ToList();
+            var mine = orders.Where(order => owner[order.Id] == link.Id).ToList();
             var linkPayments = payments.Where(payment => payment.CourierLinkId == link.Id).ToList();
             var pending = linkPayments.Where(payment => payment.Status == PaymentStatus.Pending).Sum(payment => payment.Amount);
             var confirmed = linkPayments.Where(payment => payment.Status == PaymentStatus.Confirmed).Sum(payment => payment.Amount);
