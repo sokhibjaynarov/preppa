@@ -644,4 +644,13 @@ export const ru: Record<MessageKey, string> = {
   'audit.action.admin.role_change': 'Изменена роль админа',
   'audit.action.admin.remove': 'Админ убран',
   'audit.action.template.update': 'Изменён текст сообщения',
+  'templates.edited': 'Изменён',
+  'templates.reset': 'Вернуть стандартный',
+  'templates.resetTitle': 'Вернуть стандартный текст?',
+  'templates.resetConfirm': 'Текущий текст будет заменён стандартным:',
+  'templates.resetAction': 'Вернуть',
+  'templates.resetCancel': 'Отмена',
+  'templates.resetDone': 'Стандартный текст возвращён',
+  'templates.resetFailed': 'Не удалось вернуть. Попробуйте позже.',
+  'audit.action.template.reset': 'Текст сообщения возвращён к стандартному',
 }

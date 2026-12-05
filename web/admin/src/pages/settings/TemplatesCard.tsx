@@ -1,3 +1,5 @@
+import { AlertDialog } from '@astryxdesign/core/AlertDialog'
+import { Badge } from '@astryxdesign/core/Badge'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
@@ -11,7 +13,7 @@ import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { useToast } from '@astryxdesign/core/Toast'
 import { useDeferredValue, useMemo, useState, type FormEvent } from 'react'
-import { useSaveTemplate, useTemplates } from '../../api/settings.ts'
+import { useResetTemplate, useSaveTemplate, useTemplates } from '../../api/settings.ts'
 import { MAX_TEMPLATE_LENGTH, type MessageTemplate, type TemplateLang } from '../../api/types.ts'
 import { PageLoading } from '../../components/PageLoading.tsx'
 import { QueryError } from '../../components/QueryError.tsx'
@@ -36,8 +38,23 @@ export function TemplatesCard() {
 
   const columns = useMemo<TableColumn<Row>[]>(
     () => [
-      { key: 'key', header: t('templates.col.key'), width: proportional(2, { minWidth: 180 }) },
-      { key: 'text', header: t('templates.col.text'), width: proportional(4, { minWidth: 240 }) },
+      {
+        key: 'key',
+        header: t('templates.col.key'),
+        width: proportional(2, { minWidth: 180 }),
+      },
+      {
+        key: 'text',
+        header: t('templates.col.text'),
+        width: proportional(4, { minWidth: 240 }),
+      },
+      {
+        key: 'isDefault',
+        header: '',
+        width: pixel(130),
+        renderCell: (item) =>
+          item.isDefault === false && item.defaultText != null ? <Badge label={t('templates.edited')} variant="info" /> : null,
+      },
       {
         key: 'edit',
         header: '',
@@ -92,9 +109,12 @@ export function TemplatesCard() {
 
 function TemplateDialog({ template, onClose }: { template: MessageTemplate; onClose: () => void }) {
   const save = useSaveTemplate()
+  const reset = useResetTemplate()
+  const [confirmingReset, setConfirmingReset] = useState(false)
   const showToast = useToast()
   const [text, setText] = useState(template.text)
   const errors = fieldErrors(save.error)
+  const canReset = template.isDefault === false && template.defaultText != null
 
   function handleSubmit(event: FormEvent<HTMLElement>) {
     event.preventDefault()
@@ -111,30 +131,65 @@ function TemplateDialog({ template, onClose }: { template: MessageTemplate; onCl
   }
 
   return (
-    <Dialog isOpen onOpenChange={(open) => !open && onClose()} purpose="form" width={640}>
-      <VStack as="form" gap={4} onSubmit={handleSubmit}>
-        <DialogHeader title={t('templates.editTitle')} onOpenChange={(open) => !open && onClose()} />
-        <Text type="supporting" color="secondary">{`${template.key} · ${template.lang}`}</Text>
-        {isBotProfileKey(template.key) && <Banner status="info" title={t('templates.newBotsOnly')} />}
-        {save.isError && !errors.text && (
-          <Banner status="error" title={mutationErrorTitle(save.error, t('templates.invalid'), t('templates.failed'))} />
-        )}
-        <TextArea
-          label={t('templates.text')}
-          value={text}
-          onChange={setText}
-          maxLength={MAX_TEMPLATE_LENGTH}
-          htmlMaxLength={MAX_TEMPLATE_LENGTH}
-          rows={8}
-          isRequired
-          status={errorStatus(errors.text)}
-          width="100%"
+    <>
+      <Dialog isOpen onOpenChange={(open) => !open && onClose()} purpose="form" width={640}>
+        <VStack as="form" gap={4} onSubmit={handleSubmit}>
+          <DialogHeader title={t('templates.editTitle')} onOpenChange={(open) => !open && onClose()} />
+          <Text type="supporting" color="secondary">{`${template.key} · ${template.lang}`}</Text>
+          {isBotProfileKey(template.key) && <Banner status="info" title={t('templates.newBotsOnly')} />}
+          {save.isError && !errors.text && (
+            <Banner status="error" title={mutationErrorTitle(save.error, t('templates.invalid'), t('templates.failed'))} />
+          )}
+          <TextArea
+            label={t('templates.text')}
+            value={text}
+            onChange={setText}
+            maxLength={MAX_TEMPLATE_LENGTH}
+            htmlMaxLength={MAX_TEMPLATE_LENGTH}
+            rows={8}
+            isRequired
+            status={errorStatus(errors.text)}
+            width="100%"
+          />
+          <HStack gap={2} hAlign="end">
+            {canReset && <Button label={t('templates.reset')} variant="secondary" onClick={() => setConfirmingReset(true)} />}
+            <Button label={t('common.close')} variant="ghost" onClick={onClose} />
+            <Button type="submit" label={t('templates.save')} variant="primary" isLoading={save.isPending} />
+          </HStack>
+        </VStack>
+      </Dialog>
+      {confirmingReset && (
+        <AlertDialog
+          isOpen
+          onOpenChange={(open) => !open && setConfirmingReset(false)}
+          title={t('templates.resetTitle')}
+          description={`${t('templates.resetConfirm')} ${template.defaultText ?? ''}`}
+          actionLabel={t('templates.resetAction')}
+          cancelLabel={t('templates.resetCancel')}
+          isActionLoading={reset.isPending}
+          onAction={() =>
+            reset.mutate(
+              { key: template.key, lang: template.lang },
+              {
+                onSuccess: () => {
+                  showToast({
+                    body: t('templates.resetDone'),
+                    uniqueID: 'template-reset',
+                  })
+                  onClose()
+                },
+                onError: () => {
+                  setConfirmingReset(false)
+                  showToast({
+                    body: t('templates.resetFailed'),
+                    uniqueID: 'template-reset-failed',
+                  })
+                },
+              },
+            )
+          }
         />
-        <HStack gap={2} hAlign="end">
-          <Button label={t('common.close')} variant="ghost" onClick={onClose} />
-          <Button type="submit" label={t('templates.save')} variant="primary" isLoading={save.isPending} />
-        </HStack>
-      </VStack>
-    </Dialog>
+      )}
+    </>
   )
 }

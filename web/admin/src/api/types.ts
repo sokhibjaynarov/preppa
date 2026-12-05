@@ -498,4 +498,4 @@ export type AdminUser = {
 
 export type TemplateLang = 'uz' | 'ru'
 
-export type MessageTemplate = { key: string; lang: TemplateLang; text: string }
+export type MessageTemplate = { key: string; lang: TemplateLang; text: string; defaultText?: string | null; isDefault?: boolean }

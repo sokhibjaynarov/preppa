@@ -70,7 +70,17 @@ export function useSaveTemplate() {
   const api = useApi()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: MessageTemplate) => api.request<MessageTemplate>('/api/admin/templates', { method: 'PUT', body }),
+    mutationFn: (body: Pick<MessageTemplate, 'key' | 'lang' | 'text'>) => api.request<MessageTemplate>('/api/admin/templates', { method: 'PUT', body }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.templates }),
+  })
+}
+
+export function useResetTemplate() {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: Pick<MessageTemplate, 'key' | 'lang'>) =>
+      api.request<MessageTemplate>('/api/admin/templates/reset', { method: 'POST', body }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.templates }),
   })
 }

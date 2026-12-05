@@ -643,6 +643,15 @@ export const uz = {
   'audit.action.admin.role_change': 'Admin roli o‘zgardi',
   'audit.action.admin.remove': 'Admin olib tashlandi',
   'audit.action.template.update': 'Xabar matni o‘zgardi',
+  'templates.edited': 'O‘zgartirilgan',
+  'templates.reset': 'Standartga qaytarish',
+  'templates.resetTitle': 'Standart matnga qaytarilsinmi?',
+  'templates.resetConfirm': 'Joriy matn o‘rniga standart matn qo‘yiladi:',
+  'templates.resetAction': 'Qaytarish',
+  'templates.resetCancel': 'Bekor qilish',
+  'templates.resetDone': 'Standart matn qaytarildi',
+  'templates.resetFailed': 'Qaytarib bo‘lmadi. Keyinroq qayta urinib ko‘ring.',
+  'audit.action.template.reset': 'Xabar matni standartga qaytarildi',
 } as const
 
 export type MessageKey = keyof typeof uz
