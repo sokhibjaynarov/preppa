@@ -194,6 +194,8 @@ export const ru: Record<MessageKey, string> = {
   code_payment_invalid: 'Неверная сумма или способ оплаты',
   code_credit_limit_invalid: 'Лимит должен быть от 0 до 100 000 000 сум',
   code_customer_cannot_be_messaged: 'Этому клиенту нельзя написать через бота',
+  code_customer_has_no_debt: 'У клиента нет долга',
+  code_statement_invalid: 'Неверный запрос: обновите страницу и попробуйте снова',
   code_invalid_request: 'Проверьте заказ',
   code_unknown_customer: 'Выберите клиента',
   code_unknown_address: 'Выберите адрес',

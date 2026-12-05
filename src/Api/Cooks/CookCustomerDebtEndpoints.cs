@@ -6,6 +6,9 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Oshpazim.Api.Addresses;
 using Oshpazim.Api.Auth;
+using Oshpazim.Api.Debts;
+using Oshpazim.Api.Telegram;
+using Oshpazim.Api.Telegram.Outbox;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Orders;
@@ -60,6 +63,15 @@ public sealed record AllocationView(long OrderId, DateOnly MenuDate, long Amount
 /// <param name="Debt">The customer's debt after the payment.</param>
 public sealed record PaymentRecordedResponse(long PaymentId, long Amount, PaymentMethod Method, List<AllocationView> Allocations, long Debt);
 
+/// <param name="Text">The statement as the customer would get it, for copying (a phone customer has no Telegram).</param>
+/// <param name="CanMessage">"Botda yuborish" is possible.</param>
+public sealed record DebtStatementResponse(string Text, long Debt, bool CanMessage);
+
+public sealed record SendStatementRequest(Guid ClientRequestId);
+
+/// <param name="Repeated">This request id was sent before: nothing new went out.</param>
+public sealed record DebtStatementSent(string Text, bool Repeated);
+
 /// <param name="CreditLimit">0 – 100 000 000 so'm; null: no limit.</param>
 public sealed record CreditLimitRequest(long? CreditLimit);
 
@@ -80,6 +92,8 @@ public static class CookCustomerDebtEndpoints
         group.MapGet("{id:long}/debt", DetailAsync);
         group.MapPatch("{id:long}", SetCreditLimitAsync).RequireRateLimiting(RateLimits.Orders);
         group.MapPost("{id:long}/payments", RecordPaymentAsync).RequireRateLimiting(RateLimits.Orders);
+        group.MapGet("{id:long}/statement", StatementAsync);
+        group.MapPost("{id:long}/statement", SendStatementAsync).RequireRateLimiting(RateLimits.Orders);
         return endpoints;
     }
 
@@ -237,5 +251,95 @@ public static class CookCustomerDebtEndpoints
         return result.Created
             ? TypedResults.Created($"/api/cook/customers/{id}/debt", body)
             : TypedResults.Ok(body);
+    }
+
+    private static async Task<Results<Ok<DebtStatementResponse>, NotFound>> StatementAsync(
+        long id, OshpazimDbContext db, DebtMessages messages, CancellationToken cancellationToken)
+    {
+        if (await StatementTextAsync(db, messages, id, cancellationToken) is not { } statement)
+        {
+            return TypedResults.NotFound();
+        }
+
+        return TypedResults.Ok(new DebtStatementResponse(statement.Text, statement.Debt, statement.ChatId is not null));
+    }
+
+    /// <summary>
+    /// "Botda yuborish": queued in the transaction that inserts <c>debt_notices (statement, clientRequestId)</c>, so a
+    /// repeated request (a retry, a double tap) sends nothing more.
+    /// </summary>
+    private static async Task<Results<Ok<DebtStatementSent>, NotFound, ProblemHttpResult>> SendStatementAsync(
+        long id, SendStatementRequest request, OshpazimDbContext db, DebtMessages messages, BotOutbox outbox, AfterCommit afterCommit,
+        TimeProvider time, CancellationToken cancellationToken)
+    {
+        if (request.ClientRequestId == Guid.Empty)
+        {
+            return CookProblems.BadRequest("statement_invalid", "A request id is required.");
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var cookId = await db.CookCustomers.Where(row => row.Id == id).Select(row => (long?)row.CookId).SingleOrDefaultAsync(cancellationToken);
+        if (cookId is not long tenantCookId)
+        {
+            return TypedResults.NotFound();
+        }
+
+        await CustomerLock.TakeAsync(db, id, cancellationToken);
+        var statement = (await StatementTextAsync(db, messages, id, cancellationToken))!.Value;
+        var key = request.ClientRequestId.ToString("D");
+        var repeated = await db.DebtNotices.AnyAsync(
+            notice => notice.CookCustomerId == id && notice.Kind == DebtNoticeKind.Statement && notice.NoticeKey == key, cancellationToken);
+        if (repeated)
+        {
+            return TypedResults.Ok(new DebtStatementSent(statement.Text, Repeated: true));
+        }
+
+        if (statement.ChatId is not long chatId || statement.BotId is not long botId)
+        {
+            return CookProblems.Conflict("customer_cannot_be_messaged", "The cook's bot cannot write to this customer.");
+        }
+
+        if (statement.Debt <= 0)
+        {
+            return CookProblems.Conflict("customer_has_no_debt", "The customer owes nothing.");
+        }
+
+        if (!await DebtMessages.ClaimAsync(db, tenantCookId, id, DebtNoticeKind.Statement, key, time.GetUtcNow(), cancellationToken))
+        {
+            return TypedResults.Ok(new DebtStatementSent(statement.Text, Repeated: true));
+        }
+
+        outbox.Send(botId, chatId, statement.Text);
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        afterCommit.Run();
+        return TypedResults.Ok(new DebtStatementSent(statement.Text, Repeated: false));
+    }
+
+    /// <summary>The statement in the customer's language; <c>ChatId</c>/<c>BotId</c> only when the bot may write to them.</summary>
+    private static async Task<(string Text, long Debt, long? ChatId, long? BotId)?> StatementTextAsync(
+        OshpazimDbContext db, DebtMessages messages, long id, CancellationToken cancellationToken)
+    {
+        var customer = await db.CookCustomers.AsNoTracking().Where(row => row.Id == id)
+            .Select(row => new
+            {
+                row.CookId, row.CanMessage, row.User.TelegramUserId, row.User.Language, Deleted = row.User.DeletedAt != null,
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (customer is null)
+        {
+            return null;
+        }
+
+        var cook = await db.Cooks.AsNoTracking().Where(row => row.Id == customer.CookId)
+            .Select(row => new { row.DisplayName, row.PaymentDetails }).SingleAsync(cancellationToken);
+        var debt = await CustomerDebt.ComputeAsync(db, id, exceptOrderId: null, cancellationToken);
+        var lines = await DebtMessages.LinesAsync(db, id, cancellationToken);
+        var text = await messages.StatementAsync(
+            customer.CookId, cook.DisplayName, cook.PaymentDetails, debt.Total, lines, customer.Language, cancellationToken);
+        var botId = await db.CookBots.AsNoTracking().Where(bot => bot.Status == CookBotStatus.Active)
+            .Select(bot => (long?)bot.BotId).FirstOrDefaultAsync(cancellationToken);
+        var reachable = customer.CanMessage && customer.TelegramUserId != null && !customer.Deleted && botId != null;
+        return (text, debt.Total, reachable ? customer.TelegramUserId : null, reachable ? botId : null);
     }
 }

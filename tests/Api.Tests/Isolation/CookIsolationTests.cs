@@ -98,6 +98,9 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
             $"/api/cook/customers/{v.CustomerId}", Body(new { creditLimit = 1 }), Ct)),
         ["POST /api/cook/customers/{id:long}/payments"] = new(Expect.NotFound, (c, v) => c.PostAsync(
             $"/api/cook/customers/{v.CustomerId}/payments", Body(new { clientRequestId = Guid.NewGuid(), amount = 1_000, method = "cash" }), Ct)),
+        ["GET /api/cook/customers/{id:long}/statement"] = new(Expect.NotFound, (c, v) => c.GetAsync($"/api/cook/customers/{v.CustomerId}/statement", Ct)),
+        ["POST /api/cook/customers/{id:long}/statement"] = new(Expect.NotFound, (c, v) => c.PostAsync(
+            $"/api/cook/customers/{v.CustomerId}/statement", Body(new { clientRequestId = Guid.NewGuid() }), Ct)),
         ["GET /api/cook/customers/{id:long}/addresses"] = new(Expect.NotFound, (c, v) => c.GetAsync($"/api/cook/customers/{v.PhoneCustomerId}/addresses", Ct)),
         ["POST /api/cook/customers/{id:long}/addresses"] = new(Expect.NotFound, (c, v) => c.PostAsync(
             $"/api/cook/customers/{v.PhoneCustomerId}/addresses", Body(new { name = "Uy", addressText = "Hijacked" }), Ct)),

@@ -41,7 +41,7 @@ public sealed class DebtRemindersTests(ApiPostgresFixture fixture)
         await Job(Friday.AddHours(2)).RunOnceAsync([world.Cook.CookId], Ct);
 
         var reminder = Assert.Single(await RemindersAsync(world, dilnoza.TelegramId));
-        Assert.Equal($"Cook {world.Cook.BotId}: eslatma. Qarzingiz 35 000 so'm.\n\nTo'lov uchun: {Card}", reminder);
+        Assert.Equal($"Cook {world.Cook.BotId}: eslatma. Qarzingiz 35 000 so'm.\n\nTo'lov uchun: {Card} (Malika)", reminder);
         using var customerClient = fixture.CreateClient(dilnoza.Token);
         Assert.Equal(35_000, (await CustomerApi.GetAsync<BalanceView>(Services, customerClient, "/api/customer/balance")).Debt);
 

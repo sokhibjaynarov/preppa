@@ -192,6 +192,8 @@ export const uz = {
   code_payment_invalid: "To'lov summasi yoki usuli noto'g'ri",
   code_credit_limit_invalid: "Limit 0 dan 100 000 000 so'mgacha bo'lishi kerak",
   code_customer_cannot_be_messaged: "Bu mijozga bot orqali yozib bo'lmaydi",
+  code_customer_has_no_debt: "Mijozning qarzi yo'q",
+  code_statement_invalid: "So'rov noto'g'ri: sahifani yangilab, qaytadan urinib ko'ring",
   code_invalid_request: 'Buyurtmani tekshiring',
   code_unknown_customer: 'Mijozni tanlang',
   code_unknown_address: 'Manzilni tanlang',
