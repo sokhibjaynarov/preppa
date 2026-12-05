@@ -10,7 +10,7 @@ namespace Oshpazim.Infrastructure.Tests.Orders;
 /// <summary>
 /// Step 10: the cook edits an order of a closed menu (SPEC "Qoidalar"): the ledger gets an adjustment of the difference
 /// (old − new, debt sign), the old charge stays, bonuses are not recomputed (the order keeps its delivery fee and
-/// discount), the address cannot change (decision 6), a paid order that grows is unpaid again (decision 7), the credit
+/// discount), the address cannot change (decision 6), a paid order that grows is unpaid again, one that shrinks below what was paid gets the excess refunded (decision 7, no customer credit), the credit
 /// limit only warns (decision 8).
 /// </summary>
 public sealed class AfterCloseEditTests(PostgresFixture fixture)
@@ -165,35 +165,97 @@ public sealed class AfterCloseEditTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task PaidOrderShrinks_StaysPaid_TheExtraIsACredit()
+    public async Task PaidOrderShrinks_TheDifferenceIsRefunded_StaysPaid()
     {
         var (seed, order) = await ClosedOrderAsync([new(s => s.SaladItemId, 2)]);
         await PayOrderAsync(seed, order);
 
-        Assert.Null((await EditAsync(seed, order, [new(seed.SaladItemId, 1)])).Error);
+        var result = await EditAsync(seed, order, [new(seed.SaladItemId, 1)]);
 
+        Assert.Null(result.Error);
+        Assert.Equal(Salad, result.Refunded);
         await using var db = fixture.CreateContext(seed.CookId);
         Assert.Equal(PaidStatus.Paid, (await db.Orders.SingleAsync(row => row.Id == order, Ct)).PaidStatus);
+        var refund = await db.LedgerEntries.SingleAsync(entry => entry.OrderId == order && entry.Type == LedgerEntryType.Refund, Ct);
+        Assert.Equal((-Salad, seed.OwnerUserId), (refund.Amount, refund.CreatedBy));
+        Assert.Equal(Salad + Fee, await OrderLedger.PaidAsync(db, order, Ct));
         var debt = await CustomerDebt.ComputeAsync(db, seed.Customers[0], null, Ct);
-        Assert.Equal((Salad, 0L), (debt.LedgerBalance, debt.Total));
+        Assert.Equal((0L, 0L), (debt.LedgerBalance, debt.Total)); // no credit is left with the cook
     }
 
     [Fact]
-    public async Task EditedThenCancelled_TheWholeChargeIsReversed_PaymentsStayACredit()
+    public async Task PartlyPaidOrderShrinksBelowThePaidPart_RefundsOnlyTheExcess()
+    {
+        var (seed, order) = await ClosedOrderAsync([new(s => s.SaladItemId, 2)]); // 29 000
+        await PayPartAsync(seed, 20_000);
+
+        var result = await EditAsync(seed, order, [new(seed.SaladItemId, 1)]); // 17 000
+
+        Assert.Equal(3_000, result.Refunded);
+        await using var db = fixture.CreateContext(seed.CookId);
+        Assert.Equal(PaidStatus.Paid, (await db.Orders.SingleAsync(row => row.Id == order, Ct)).PaidStatus);
+        Assert.Equal(Salad + Fee, await OrderLedger.PaidAsync(db, order, Ct));
+        Assert.Equal(0, (await CustomerDebt.ComputeAsync(db, seed.Customers[0], null, Ct)).LedgerBalance);
+    }
+
+    [Fact]
+    public async Task PartlyPaidOrderShrinksAboveThePaidPart_NoRefund()
+    {
+        var (seed, order) = await ClosedOrderAsync([new(s => s.SaladItemId, 2)]); // 29 000
+        await PayPartAsync(seed, 10_000);
+
+        var result = await EditAsync(seed, order, [new(seed.SaladItemId, 1)]); // 17 000
+
+        Assert.Equal(0, result.Refunded);
+        await using var db = fixture.CreateContext(seed.CookId);
+        Assert.False(await db.LedgerEntries.AnyAsync(entry => entry.Type == LedgerEntryType.Refund && entry.OrderId == order, Ct));
+        Assert.Equal(7_000, (await CustomerPayments.UnpaidOrdersAsync(db, seed.Customers[0], Ct)).Single().Remaining);
+    }
+
+    [Fact]
+    public async Task EditedThenCancelled_TheWholeChargeIsReversed_WhatWasPaidIsRefunded()
     {
         var (seed, order) = await ClosedOrderAsync();
         await PayOrderAsync(seed, order);
         Assert.Null((await EditAsync(seed, order, [new(seed.SaladItemId, 2)])).Error);
 
+        OrderResult cancelled;
         await using (var db = fixture.CreateContext(seed.CookId))
         {
-            Assert.Null((await new OrderService(db, _clock).CancelAsync(order, Ct, allowClosedMenu: true)).Error);
+            cancelled = await new OrderService(db, _clock).CancelAsync(order, Ct, allowClosedMenu: true, actorUserId: seed.OwnerUserId);
         }
 
+        Assert.Null(cancelled.Error);
+        Assert.Equal(Salad + Fee, cancelled.Refunded);
         await using var check = fixture.CreateContext(seed.CookId);
         var debt = await CustomerDebt.ComputeAsync(check, seed.Customers[0], null, Ct);
-        Assert.Equal((Salad + Fee, 0L), (debt.LedgerBalance, debt.Total)); // the first payment comes back as a credit
-        Assert.Equal(0, await check.LedgerEntries.Where(entry => entry.OrderId == order && entry.Type != LedgerEntryType.Payment).SumAsync(entry => entry.Amount, Ct));
+        Assert.Equal((0L, 0L), (debt.LedgerBalance, debt.Total));
+        Assert.Equal(0, await OrderLedger.PaidAsync(check, order, Ct));
+        Assert.Equal(PaidStatus.Unpaid, (await check.Orders.SingleAsync(row => row.Id == order, Ct)).PaidStatus);
+        Assert.Equal(0, await check.LedgerEntries
+            .Where(entry => entry.OrderId == order && (entry.Type == LedgerEntryType.OrderCharge || entry.Type == LedgerEntryType.Adjustment))
+            .SumAsync(entry => entry.Amount, Ct));
+
+        // A repeated cancel refunds nothing more.
+        await using (var again = fixture.CreateContext(seed.CookId))
+        {
+            Assert.Equal(0, (await new OrderService(again, _clock).CancelAsync(order, Ct, allowClosedMenu: true)).Refunded);
+        }
+
+        await using var final = fixture.CreateContext(seed.CookId);
+        Assert.Equal(1, await final.LedgerEntries.CountAsync(entry => entry.OrderId == order && entry.Type == LedgerEntryType.Refund, Ct));
+    }
+
+    [Fact]
+    public async Task UnpaidOrderCancelled_NoRefund()
+    {
+        var (seed, order) = await ClosedOrderAsync();
+
+        await using var db = fixture.CreateContext(seed.CookId);
+        var result = await new OrderService(db, _clock).CancelAsync(order, Ct, allowClosedMenu: true);
+
+        Assert.Equal(0, result.Refunded);
+        Assert.False(await db.LedgerEntries.AnyAsync(entry => entry.Type == LedgerEntryType.Refund, Ct));
     }
 
     [Fact]
@@ -294,6 +356,13 @@ public sealed class AfterCloseEditTests(PostgresFixture fixture)
         return await new OrderService(db, _clock).ChangeAsync(
             order, new ChangeOrderRequest(addressId ?? seed.AddressId, lines, method, comment), Ct,
             allowClosedMenu: true, actorUserId: seed.OwnerUserId);
+    }
+
+    private async Task PayPartAsync(OrderSeed seed, long amount)
+    {
+        await using var db = fixture.CreateContext(seed.CookId);
+        Assert.Null((await new CustomerPayments(db, _clock).RecordAsync(
+            seed.Customers[0], Guid.NewGuid(), amount, PaymentMethod.Cash, null, seed.OwnerUserId, Ct)).Error);
     }
 
     private async Task PayOrderAsync(OrderSeed seed, long order)

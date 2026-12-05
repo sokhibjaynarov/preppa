@@ -235,6 +235,34 @@ public sealed class CustomerPaymentsTests(PostgresFixture fixture)
         Assert.Equal(Debt - 17_000, (await CustomerDebt.ComputeAsync(check, seed.Customers[0], null, Ct)).Total);
     }
 
+    [Fact]
+    public async Task CancelledPaidOrder_IsRefunded_TheCardAddsUpToTheDebt()
+    {
+        // Review finding (2026-12-05): a cancelled paid order used to leave a credit that later orders swallowed in the
+        // ledger while they still showed as unpaid. Now the cancel refunds what was paid: no credit, the card adds up.
+        var (seed, orders) = await ThreeClosedOrdersAsync();
+        Assert.Null((await PayAsync(seed, 17_000)).Error); // Dec1 paid
+        await using (var db = fixture.CreateContext(seed.CookId))
+        {
+            var cancelled = await new OrderService(db, _clock).CancelAsync(orders.Dec1, Ct, allowClosedMenu: true, actorUserId: seed.OwnerUserId);
+            Assert.Equal((null, 17_000L), (cancelled.Error, cancelled.Refunded));
+        }
+
+        await using (var db = fixture.CreateContext(seed.CookId))
+        {
+            var debt = (await CustomerDebt.ComputeAsync(db, seed.Customers[0], null, Ct)).Total;
+            Assert.Equal(Debt - 17_000, debt);
+            Assert.Equal(debt, (await CustomerPayments.UnpaidOrdersAsync(db, seed.Customers[0], Ct)).Sum(order => order.Remaining));
+        }
+
+        var pay = await PayAsync(seed, Debt - 17_000); // all the rest
+        Assert.Null(pay.Error);
+        await using var after = fixture.CreateContext(seed.CookId);
+        Assert.Equal(0, (await CustomerDebt.ComputeAsync(after, seed.Customers[0], null, Ct)).Total);
+        Assert.Empty(await CustomerPayments.UnpaidOrdersAsync(after, seed.Customers[0], Ct));
+        Assert.All(await after.Orders.Where(order => order.Status != OrderStatus.Cancelled).ToListAsync(Ct), order => Assert.Equal(PaidStatus.Paid, order.PaidStatus));
+    }
+
     private async Task<(OrderSeed Seed, (long Dec1, long Dec2, long Dec3) Orders)> ThreeClosedOrdersAsync(int customers = 1)
     {
         _clock.Now = new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);

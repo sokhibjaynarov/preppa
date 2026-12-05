@@ -11,11 +11,13 @@ internal sealed class LedgerEntryConfiguration : IEntityTypeConfiguration<Ledger
 {
     public void Configure(EntityTypeBuilder<LedgerEntry> builder)
     {
-        // Balance = SUM(amount): a charge is debt (negative), a payment is credit (positive).
+        // Balance = SUM(amount): a charge is debt (negative), a payment pays it (positive), a refund gives back what an order
+        // had paid over its total (negative). Never above zero: there is no customer credit (step 10).
         builder.ToTable("ledger_entries", table => table.HasCheckConstraint(
             "ck_ledger_entries_amount_sign",
             "(type = 'order_charge' AND amount < 0) OR (type = 'payment' AND amount > 0)"
-            + " OR (type = 'adjustment' AND amount <> 0)"));
+            + " OR (type = 'adjustment' AND amount <> 0)"
+            + " OR (type = 'refund' AND amount < 0 AND order_id IS NOT NULL)"));
         builder.HasOne<Cook>().WithMany().HasForeignKey(entry => entry.CookId);
 
         // The composite FK index (cook_customer_id, cook_id) is the SPEC index on cook_customer_id.

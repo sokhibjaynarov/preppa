@@ -160,15 +160,27 @@ public sealed class DebtInvariantTests(PostgresFixture fixture)
                     order.Status,
                     order.Total,
                     order.PaidStatus,
-                    Charged = db.LedgerEntries.Any(entry => entry.OrderId == order.Id && entry.Type != LedgerEntryType.Payment),
-                    Paid = db.LedgerEntries.Where(entry => entry.OrderId == order.Id && entry.Type == LedgerEntryType.Payment).Sum(entry => (long?)entry.Amount) ?? 0,
+                    Charged = db.LedgerEntries.Any(entry => entry.OrderId == order.Id
+                        && (entry.Type == LedgerEntryType.OrderCharge || entry.Type == LedgerEntryType.Adjustment)),
+                    Payments = db.LedgerEntries.Where(entry => entry.OrderId == order.Id && entry.Type == LedgerEntryType.Payment).Sum(entry => (long?)entry.Amount) ?? 0,
+                    Refunds = db.LedgerEntries.Where(entry => entry.OrderId == order.Id && entry.Type == LedgerEntryType.Refund).Sum(entry => (long?)entry.Amount) ?? 0,
                 })
                 .ToListAsync(Ct);
             var payments = await db.Payments.Where(payment => payment.CookCustomerId == customer).SumAsync(payment => (long?)payment.Amount, Ct) ?? 0;
+            var refunds = orders.Sum(order => order.Refunds);
             var active = orders.Where(order => order.Charged && order.Status != OrderStatus.Cancelled).ToList();
 
-            Assert.True(ledger == -active.Sum(order => order.Total) + payments, $"{where}: customer {customer} ledger {ledger}, orders {active.Sum(order => order.Total)}, payments {payments}");
-            Assert.Equal(payments, orders.Sum(order => order.Paid));
+            Assert.True(ledger == -active.Sum(order => order.Total) + payments + refunds, $"{where}: customer {customer} ledger {ledger}, orders {active.Sum(order => order.Total)}, payments {payments}, refunds {refunds}");
+            Assert.Equal(payments, orders.Sum(order => order.Payments));
+
+            // No customer credit, ever (owner, 2026-12-05): the balance never goes above zero and no order is paid
+            // beyond its total; what a cancelled or smaller order had paid over its total went back as a refund.
+            Assert.True(ledger <= 0, $"{where}: customer {customer} ledger {ledger} > 0");
+            Assert.All(orders, order => Assert.True(order.Refunds <= 0, where));
+            foreach (var order in orders.Where(order => order.Status == OrderStatus.Cancelled))
+            {
+                Assert.True(order.Payments + order.Refunds == 0, $"{where}: cancelled order {order.Id} keeps {order.Payments + order.Refunds}");
+            }
 
             var single = await CustomerDebt.ComputeAsync(db, customer, null, Ct);
             Assert.Equal(bulk.GetValueOrDefault(customer, CustomerDebt.None), single);
@@ -176,12 +188,17 @@ public sealed class DebtInvariantTests(PostgresFixture fixture)
 
             foreach (var order in active)
             {
-                var settled = order.Paid > 0 && order.Paid >= order.Total;
-                Assert.True(settled == (order.PaidStatus == PaidStatus.Paid), $"{where}: order {order.Id} total {order.Total} paid {order.Paid} status {order.PaidStatus}");
+                var paid = order.Payments + order.Refunds;
+                Assert.True(paid >= 0 && paid <= order.Total, $"{where}: order {order.Id} total {order.Total} paid {paid}");
+                var settled = paid > 0 && paid >= order.Total;
+                Assert.True(settled == (order.PaidStatus == PaidStatus.Paid), $"{where}: order {order.Id} total {order.Total} paid {paid} status {order.PaidStatus}");
             }
 
             var unpaid = await CustomerPayments.UnpaidOrdersAsync(db, customer, Ct);
             Assert.All(unpaid, order => Assert.True(order.Remaining > 0, $"{where}: order {order.OrderId} remaining {order.Remaining}"));
+
+            // The card adds up: what is left on the unpaid orders is exactly the ledger debt.
+            Assert.True(unpaid.Sum(order => order.Remaining) == -ledger, $"{where}: customer {customer} unpaid {unpaid.Sum(order => order.Remaining)} vs ledger {ledger}");
         }
     }
 }

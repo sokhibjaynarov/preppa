@@ -127,7 +127,8 @@ public sealed class CustomerPayments(OshpazimDbContext db, TimeProvider clock)
         var ledger = db.LedgerEntries;
         return await db.Orders
             .Where(order => order.CookCustomerId == cookCustomerId && order.Status != OrderStatus.Cancelled
-                && ledger.Any(entry => entry.OrderId == order.Id && entry.Type != LedgerEntryType.Payment))
+                && ledger.Any(entry => entry.OrderId == order.Id
+                    && (entry.Type == LedgerEntryType.OrderCharge || entry.Type == LedgerEntryType.Adjustment)))
             .Join(db.DailyMenus, order => order.MenuId, menu => menu.Id, (order, menu) => new { order, menu.Date })
             .OrderBy(row => row.Date).ThenBy(row => row.order.Id)
             .Select(row => new UnpaidOrder(
@@ -135,7 +136,9 @@ public sealed class CustomerPayments(OshpazimDbContext db, TimeProvider clock)
                 row.order.MenuId,
                 row.Date,
                 row.order.Total,
-                ledger.Where(entry => entry.OrderId == row.order.Id && entry.Type == LedgerEntryType.Payment).Sum(entry => (long?)entry.Amount) ?? 0))
+                ledger.Where(entry => entry.OrderId == row.order.Id
+                        && (entry.Type == LedgerEntryType.Payment || entry.Type == LedgerEntryType.Refund))
+                    .Sum(entry => (long?)entry.Amount) ?? 0))
             .ToListAsync(cancellationToken);
     }
 

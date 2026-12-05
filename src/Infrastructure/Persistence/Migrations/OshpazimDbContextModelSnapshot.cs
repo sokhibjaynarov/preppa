@@ -1151,9 +1151,9 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
 
                     b.ToTable("ledger_entries", null, t =>
                         {
-                            t.HasCheckConstraint("ck_ledger_entries_amount_sign", "(type = 'order_charge' AND amount < 0) OR (type = 'payment' AND amount > 0) OR (type = 'adjustment' AND amount <> 0)");
+                            t.HasCheckConstraint("ck_ledger_entries_amount_sign", "(type = 'order_charge' AND amount < 0) OR (type = 'payment' AND amount > 0) OR (type = 'adjustment' AND amount <> 0) OR (type = 'refund' AND amount < 0 AND order_id IS NOT NULL)");
 
-                            t.HasCheckConstraint("ck_ledger_entries_type", "type IN ('order_charge', 'payment', 'adjustment')");
+                            t.HasCheckConstraint("ck_ledger_entries_type", "type IN ('order_charge', 'payment', 'adjustment', 'refund')");
                         });
                 });
 

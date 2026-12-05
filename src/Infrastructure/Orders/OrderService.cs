@@ -104,6 +104,9 @@ public sealed record OrderResult
     /// <summary>A change after the close (step 10): the order's total before it (the customer is told old → new).</summary>
     public long? PreviousTotal { get; init; }
 
+    /// <summary>Given back to the customer by this cancel or edit (a <c>refund</c> ledger entry); 0 when nothing was paid over the total.</summary>
+    public long Refunded { get; init; }
+
     internal static OrderResult Fail(OrderError error) => new() { Error = error };
 }
 
@@ -423,12 +426,12 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
         order.Status = OrderStatus.Cancelled;
 
         var afterClose = menu.Status == MenuStatus.Closed;
+        var refunded = 0L;
         if (afterClose)
         {
-            // The charge and any post-close edits (step 10); what was paid stays, as the customer's credit.
-            var charged = await db.LedgerEntries
-                .Where(entry => entry.OrderId == order.Id && entry.Type != LedgerEntryType.Payment)
-                .SumAsync(entry => entry.Amount, cancellationToken);
+            // The charge and any post-close edits are reversed (step 10); what was paid goes back to the customer as a
+            // refund: there is no customer credit (owner, 2026-12-05). A second cancel finds nothing left to refund.
+            var charged = await OrderLedger.ChargedAsync(db, order.Id, cancellationToken);
             if (charged != 0)
             {
                 db.LedgerEntries.Add(new LedgerEntry
@@ -441,10 +444,25 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
                     CreatedBy = actorUserId,
                 });
             }
+
+            refunded = await OrderLedger.PaidAsync(db, order.Id, cancellationToken);
+            if (refunded > 0)
+            {
+                db.LedgerEntries.Add(new LedgerEntry
+                {
+                    CookId = cookId,
+                    CookCustomerId = order.CookCustomerId,
+                    Type = LedgerEntryType.Refund,
+                    Amount = -refunded,
+                    OrderId = order.Id,
+                    CreatedBy = actorUserId,
+                });
+                order.PaidStatus = PaidStatus.Unpaid;
+            }
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        var result = new OrderResult { Order = order, AfterClose = afterClose };
+        var result = new OrderResult { Order = order, AfterClose = afterClose, Refunded = Math.Max(0, refunded) };
         if (beforeCommit is not null)
         {
             await beforeCommit(order, result, cancellationToken);
@@ -508,9 +526,23 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
             return new OrderResult { Error = OrderError.SoldOut, SoldOutMenuItemIds = soldOut };
         }
 
-        var paid = await db.LedgerEntries
-            .Where(entry => entry.OrderId == order.Id && entry.Type == LedgerEntryType.Payment)
-            .SumAsync(entry => entry.Amount, cancellationToken);
+        // Shrank below what was paid: the excess goes back to the customer (no customer credit, owner 2026-12-05).
+        var paid = await OrderLedger.PaidAsync(db, order.Id, cancellationToken);
+        var refunded = Math.Max(0, paid - order.Total);
+        if (refunded > 0)
+        {
+            db.LedgerEntries.Add(new LedgerEntry
+            {
+                CookId = order.CookId,
+                CookCustomerId = order.CookCustomerId,
+                Type = LedgerEntryType.Refund,
+                Amount = -refunded,
+                OrderId = order.Id,
+                CreatedBy = actorUserId,
+            });
+            paid = order.Total;
+        }
+
         if (order.PaidStatus == PaidStatus.Paid && order.Total > paid)
         {
             order.PaidStatus = PaidStatus.Unpaid; // grew past what was paid: the difference is owed (decision 7)
@@ -537,7 +569,7 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
         db.OrderItems.AddRange(NewItems(order, request.Lines, prices));
         await db.SaveChangesAsync(cancellationToken);
 
-        var result = credit with { Order = order, AfterClose = true, PreviousTotal = previous };
+        var result = credit with { Order = order, AfterClose = true, PreviousTotal = previous, Refunded = refunded };
         if (beforeCommit is not null)
         {
             await beforeCommit(order, result, cancellationToken);
