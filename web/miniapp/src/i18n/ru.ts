@@ -392,6 +392,7 @@ export const ru: Record<MessageKey, string> = {
   cookCustomerAddressHint: 'Точка на карте необязательна, текст адреса обязателен.',
   notifyEachOrderHint: 'Если выключено, приходят только итоги после дедлайна.',
   code_menu_not_closed: 'Оплата отмечается после закрытия приёма',
+  code_pending_courier_payments: 'Сначала подтвердите или отклоните наличные от курьера',
   code_order_cancelled: 'Заказ отменён',
   code_invalid_method: 'Наличные или карта',
 

@@ -391,6 +391,7 @@ export const uz = {
   cookCustomerAddressHint: "Xaritadagi nuqta ixtiyoriy, manzil matni majburiy.",
   notifyEachOrderHint: "O'chiq bo'lsa, faqat deadline xulosasi keladi.",
   code_menu_not_closed: "To'lov qabul yopilgandan keyin belgilanadi",
+  code_pending_courier_payments: "Avval kuryer kiritgan naqdni tasdiqlang yoki rad eting",
   code_order_cancelled: 'Buyurtma bekor qilingan',
   code_invalid_method: 'Naqd yoki karta',
 
