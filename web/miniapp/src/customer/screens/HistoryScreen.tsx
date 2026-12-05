@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { CustomerMenu, CustomerOrder } from '../../api/customerTypes.ts'
 import { date, money } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
+import { controlBox } from '../../ui/tokens.ts'
 import { Button, Empty, Loading, Screen, Section, Status } from '../../ui/ui.tsx'
 import { emptyCart, maxQty } from '../cart.ts'
 import { useBalance, useCustomerOrders } from '../queries.ts'
@@ -56,7 +57,7 @@ function Balance() {
           </p>
           <button
             type="button"
-            className="min-h-11 rounded-control bg-tg-button-text px-4 font-semibold text-tg-hero-to"
+            className={`${controlBox} bg-tg-button-text px-4 font-semibold text-tg-hero-to`}
             onClick={() => void copyText(card.number).then(setCopied)}
           >
             {t('custPayDebt')}

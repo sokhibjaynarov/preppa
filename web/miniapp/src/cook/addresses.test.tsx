@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Address, CookSettings } from '../api/types.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCook } from '../test/renderCook.tsx'
+import { cookLaunchRoutes } from './launch.ts'
 
 // Q12: shared addresses on the map and in the list; the form takes the point from the map, "Hozirgi joylashuvim" or,
 // without a map, the cook's own bot (plan decision 7).
@@ -80,7 +81,7 @@ describe('Manzillar (cook)', () => {
     await user.type(await screen.findByLabelText('Nomi'), 'IT Park')
     await user.click(screen.getByRole('button', { name: 'Hozirgi joylashuvim' }))
     await user.type(screen.getByLabelText("Manzil (ko'cha, uy)"), "Mirzo Ulug'bek 1")
-    await user.type(screen.getByLabelText('Kirish (podyezd)'), '1')
+    await user.type(screen.getByLabelText('Podyezd'), '1')
     await user.type(screen.getByLabelText('Qavat'), '3')
     await user.type(screen.getByLabelText("Mo'ljal"), 'Metro yonida')
     await user.type(screen.getByLabelText('Izoh (kuryer uchun)'), 'Qorovulga bering')
@@ -121,5 +122,45 @@ describe('Manzillar (cook)', () => {
     await user.type(screen.getByLabelText("Yetkazish narxi (so'm)"), '5000')
     await user.click(screen.getByRole('button', { name: 'Saqlash' }))
     expect(calls.find((call) => call.path === '/api/cook/addresses' && call.method === 'POST')?.body).toMatchObject({ lat: 41.31, lng: 69.28 })
+  })
+
+  it("keeps the typing while the bot's chat is open, and gives it back when the form opens again (once)", async () => {
+    webgl.supported = false
+    window.sessionStorage.clear()
+    window.localStorage.clear()
+    const user = userEvent.setup()
+    const { api } = fakeApi({
+      'GET /api/maps/config': { styleUrl },
+      'GET /api/cook/settings': settings,
+      'GET /api/cook/location-request': { status: 'none', expiresAt: null, lat: null, lng: null },
+      'POST /api/cook/location-request': { status: 'pending', expiresAt: null, lat: null, lng: null },
+    })
+
+    const first = renderCook(api, { name: 'address' })
+    await user.type(await screen.findByLabelText('Nomi'), 'IT Park')
+    await user.type(screen.getByLabelText("Manzil (ko'cha, uy)"), 'Universitet 7')
+    await user.type(screen.getByLabelText("Yetkazish narxi (so'm)"), '5000')
+    await user.click(await screen.findByRole('button', { name: 'Joylashuvni bot orqali yuborish' }))
+    expect(telegram.links).toEqual(['https://t.me/malika_bot'])
+    first.unmount() // Telegram closed the Mini App
+
+    const second = renderCook(api, { name: 'address' })
+    expect(await screen.findByLabelText('Nomi')).toHaveValue('IT Park')
+    expect(screen.getByLabelText("Manzil (ko'cha, uy)")).toHaveValue('Universitet 7')
+    expect(screen.getByLabelText("Yetkazish narxi (so'm)")).toHaveValue('5000')
+    second.unmount()
+
+    renderCook(api, { name: 'address' })
+    expect(await screen.findByLabelText('Nomi')).toHaveValue('') // used up: a later new address starts empty
+  })
+
+  it('the bot\'s return button reopens the address form that was left, not Today', () => {
+    window.sessionStorage.clear()
+    window.localStorage.clear()
+    expect(cookLaunchRoutes(null)).toEqual([{ name: 'today' }])
+    expect(cookLaunchRoutes('orders')).toEqual([{ name: 'today' }])
+    expect(cookLaunchRoutes('location')).toEqual([{ name: 'addresses' }, { name: 'address', id: undefined }])
+    window.localStorage.setItem('oshpazim.addressDraft.cook', JSON.stringify({ addressId: 4, values: {}, savedAt: Date.now() }))
+    expect(cookLaunchRoutes('location')).toEqual([{ name: 'addresses' }, { name: 'address', id: 4 }])
   })
 })

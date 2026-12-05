@@ -9,6 +9,7 @@ import { TabBar } from '../ui/TabBar.tsx'
 import { Button, Loading } from '../ui/ui.tsx'
 import { useCartStore } from './cart.ts'
 import type { CustomerLaunch } from './launch.ts'
+import { peekDraft } from '../ui/formDraft.ts'
 import { useMe } from './queries.ts'
 import { CustomerNavigationContext, CustomerSessionContext, customerTabOf, customerTabs, useCustomerSession } from './routes.ts'
 import type { CustomerNavigation, CustomerRoute, CustomerSession, CustomerTab } from './routes.ts'
@@ -90,7 +91,7 @@ export function CustomerApp({ api, launch, botId, preview = false, onExitPreview
     launch.page === 'orders'
       ? [{ name: 'orders' }]
       : launch.page === 'location'
-        ? [{ name: 'profile' }, { name: 'address-form' }]
+        ? [{ name: 'profile' }, { name: 'address-form', id: peekDraft('customer')?.addressId ?? undefined }]
         : [{ name: 'menu', menuId: launch.menuId }],
   )
   const [language, setLanguageState] = useState<Language>(() => currentLanguage())

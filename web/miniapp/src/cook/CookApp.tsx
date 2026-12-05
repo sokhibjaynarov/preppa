@@ -85,10 +85,11 @@ export function CookApp({
   onCustomerPreview,
 }: {
   api: ApiClient
-  initialRoute?: CookRoute
+  /** One screen, or a stack (the last is shown; back goes down it). */
+  initialRoute?: CookRoute | CookRoute[]
   onCustomerPreview?: () => void
 }) {
-  const [stack, setStack] = useState<CookRoute[]>([initialRoute])
+  const [stack, setStack] = useState<CookRoute[]>(() => (Array.isArray(initialRoute) ? initialRoute : [initialRoute]))
   const route = stack[stack.length - 1]!
 
   const navigation = useMemo<Navigation>(

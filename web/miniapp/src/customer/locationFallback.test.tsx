@@ -18,7 +18,7 @@ const none = { status: 'none', expiresAt: null, lat: null, lng: null }
 const pending = { status: 'pending', expiresAt: '2099-01-01T00:00:00Z', lat: null, lng: null }
 const received = { status: 'received', expiresAt: '2099-01-01T00:00:00Z', lat: 41.2875, lng: 69.2041 }
 
-function setup(statuses: unknown[], canMessage = false) {
+function setup(statuses: unknown[], canMessage = false, beforeOpen?: () => void) {
   let polls = 0
   const { api, calls } = fakeApi({
     'GET /api/customer/location-request': () => statuses[Math.min(polls++, statuses.length - 1)],
@@ -34,6 +34,7 @@ function setup(statuses: unknown[], canMessage = false) {
       canMessage={canMessage}
       onWriteAccess={() => api.post('/api/customer/write-access')}
       onPoint={onPoint}
+      beforeOpen={beforeOpen}
     />,
   )
   return { calls, onPoint }
@@ -56,6 +57,17 @@ describe('map fallback: the location through the bot (SPEC "Zaxira yo\'l")', () 
     expect(onPoint).toHaveBeenCalledWith({ lat: 41.2875, lng: 69.2041 })
     const order = calls.filter((call) => call.method === 'POST').map((call) => call.path)
     expect(order).toEqual(['/api/customer/write-access', '/api/customer/location-request'])
+    expect(telegram.opened).toEqual(['https://t.me/malika_bot'])
+  })
+
+  it("lets the form save its typing right before the bot's chat opens", async () => {
+    const user = userEvent.setup()
+    const order: string[] = []
+    setup([none, pending], true, () => order.push(`saved (opened so far: ${telegram.opened.length})`))
+
+    await user.click(await screen.findByRole('button', { name: 'Joylashuvni bot orqali yuborish' }))
+    await screen.findByText(/Joylashuvni yuborish/)
+    expect(order[0]).toBe('saved (opened so far: 0)')
     expect(telegram.opened).toEqual(['https://t.me/malika_bot'])
   })
 

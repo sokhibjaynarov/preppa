@@ -4,7 +4,7 @@ import type { Customer, Menu, Order, PaymentMethod, PersonalAddress, PlacedOrder
 import { money } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
-import { Button, Confirm, ErrorText, Field, Loading, Screen, Section, Select, Status, TextArea } from '../../ui/ui.tsx'
+import { Button, Confirm, ErrorText, Field, FieldRow, Loading, Screen, Section, Select, Status, TextArea } from '../../ui/ui.tsx'
 import { toNumber } from '../../ui/helpers.ts'
 import { keys, useAddresses, useCustomerAddresses, useCustomers, useMenu, useMenuOrders, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
@@ -77,11 +77,11 @@ function NewCustomerAddress({ customerId, onAdded }: { customerId: number; onAdd
       <p className="mb-2 text-[13px] text-tg-hint">{t('cookCustomerAddressHint')}</p>
       <Field label={t('name')} value={values.name} onChange={set('name')} maxLength={100} autoComplete="off" />
       <Field label={t('addressText')} value={values.addressText} onChange={set('addressText')} autoComplete="off" />
-      <div className="grid grid-cols-3 gap-2">
+      <FieldRow columns={3}>
         <Field label={t('entrance')} value={values.entrance} onChange={set('entrance')} />
         <Field label={t('floor')} value={values.floor} onChange={set('floor')} />
         <Field label={t('apartment')} value={values.apartment} onChange={set('apartment')} />
-      </div>
+      </FieldRow>
       <Field label={t('landmark')} value={values.landmark} onChange={set('landmark')} />
       <Field label={t('addressNote')} value={values.note} onChange={set('note')} />
       <ErrorText error={add.error} />

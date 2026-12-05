@@ -4,7 +4,7 @@ import { date, money, tashkentInstant, time } from '../../format.ts'
 import { listClass } from '../../ui/helpers.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
-import { Button, Check, Empty, ErrorText, Field, Loading, Screen, Section, Select } from '../../ui/ui.tsx'
+import { Button, Check, Empty, ErrorText, Field, InlineRow, Loading, Screen, Section, Select } from '../../ui/ui.tsx'
 import { toNumber } from '../../ui/helpers.ts'
 import { keys, useDishes, useGroups, useMenu, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
@@ -45,11 +45,11 @@ function PublishSection({ menu, preselected }: { menu: Menu; preselected?: numbe
       <fieldset className="mb-3 grid gap-1">
         <legend className="mb-1 text-sm text-tg-hint">{t('publish')}</legend>
         <label className="flex min-h-11 items-center gap-3">
-          <input type="radio" name="when" checked={!later} onChange={() => setLater(false)} />
+          <input type="radio" className="size-5 shrink-0 accent-tg-button" name="when" checked={!later} onChange={() => setLater(false)} />
           <span>{t('publishNow')}</span>
         </label>
         <label className="flex min-h-11 items-center gap-3">
-          <input type="radio" name="when" checked={later} onChange={() => setLater(true)} />
+          <input type="radio" className="size-5 shrink-0 accent-tg-button" name="when" checked={later} onChange={() => setLater(true)} />
           <span>{t('publishLater')}</span>
         </label>
       </fieldset>
@@ -72,30 +72,32 @@ function ItemRow({ menu, item }: { menu: Menu; item: MenuItem }) {
 
   return (
     <li>
-      <div>
-        <strong>{item.name}</strong> · {t('sum', { sum: money(item.price) })}
-        <br />
+      <div className="grid min-w-0 flex-1 gap-1">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <strong className="min-w-0 break-words">{item.name}</strong>
+          <span className="font-semibold tabular-nums">{t('sum', { sum: money(item.price) })}</span>
+        </div>
         <small className="text-[13px] text-tg-hint">
           {item.portionLimit === null
             ? t('soldNoLimit', { sold: String(item.soldCount) })
             : t('soldOf', { sold: String(item.soldCount), limit: String(item.portionLimit) })}
         </small>
         {live && (
-          <div className="grid grid-cols-2 gap-2">
-            <Field label={t('itemLimit')} inputMode="numeric" value={limit} onChange={(event) => setLimit(event.target.value)} hint={t('limitHint')} />
-            <Button
-              onClick={() => patch.mutate(toNumber(limit) === null ? { unlimited: true } : { portionLimit: toNumber(limit) })}
-              busy={patch.isPending}
-            >
-              {t('save')}
-            </Button>
-          </div>
+          <>
+            <InlineRow>
+              <Field flush label={`${t('itemLimit')} (${t('limitHintShort')})`} inputMode="numeric" value={limit} onChange={(event) => setLimit(event.target.value)} />
+              <Button
+                onClick={() => patch.mutate(toNumber(limit) === null ? { unlimited: true } : { portionLimit: toNumber(limit) })}
+                busy={patch.isPending}
+              >
+                {t('save')}
+              </Button>
+            </InlineRow>
+            <Check label={t('soldOutShort')} ariaLabel={t('soldOutLabel', { name: item.name })} checked={item.soldOut} onChange={(soldOut) => patch.mutate({ soldOut })} />
+          </>
         )}
         <ErrorText error={patch.error} />
       </div>
-      {live && (
-        <Check label={t('soldOutLabel', { name: item.name })} checked={item.soldOut} onChange={(soldOut) => patch.mutate({ soldOut })} />
-      )}
     </li>
   )
 }
@@ -116,18 +118,21 @@ function AddItem({ menu }: { menu: Menu }) {
 
   if (options.length === 0) return null
   return (
-    <div className="grid grid-cols-2 gap-2">
-      <Select
-        label={t('addItemLabel')}
-        value={dishId}
-        onChange={(event) => setDishId(event.target.value)}
-        options={[{ value: '', label: '—' }, ...options.map((dish) => ({ value: String(dish.id), label: `${dish.name} · ${money(dish.price)}` }))]}
-      />
-      <Button onClick={() => add.mutate(undefined)} disabled={!dishId} busy={add.isPending}>
-        {t('addItemButton')}
-      </Button>
+    <>
+      <InlineRow>
+        <Select
+          flush
+          label={t('addItemLabel')}
+          value={dishId}
+          onChange={(event) => setDishId(event.target.value)}
+          options={[{ value: '', label: '—' }, ...options.map((dish) => ({ value: String(dish.id), label: `${dish.name} · ${money(dish.price)}` }))]}
+        />
+        <Button onClick={() => add.mutate(undefined)} disabled={!dishId} busy={add.isPending}>
+          {t('addItemButton')}
+        </Button>
+      </InlineRow>
       <ErrorText error={add.error} />
-    </div>
+    </>
   )
 }
 

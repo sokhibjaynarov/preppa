@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Address, AddressInput } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
 import { LocationFallback } from '../../map/LocationFallback.tsx'
 import { MapPicker } from '../../map/MapPicker.tsx'
 import { useMainButton } from '../../telegram/sdk.ts'
-import { Button, ErrorText, Field, Loading, Screen, Section } from '../../ui/ui.tsx'
+import { clearDraft, peekDraft, saveDraft } from '../../ui/formDraft.ts'
+import { Button, ErrorText, Field, FieldRow, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { toNumber } from '../../ui/helpers.ts'
 import { keys, useSave, useSettings } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
@@ -13,16 +14,21 @@ import { useApi, useNavigation } from '../routes.ts'
 const text = (value: string) => value.trim() || null
 
 /** Asked for only when the map failed: the cook's bot, whose chat gets the location button. */
-function CookLocationFallback({ onPoint }: { onPoint: (point: { lat: number; lng: number }) => void }) {
+function CookLocationFallback({ onPoint, beforeOpen }: { onPoint: (point: { lat: number; lng: number }) => void; beforeOpen: () => void }) {
   const api = useApi()
   const settings = useSettings()
   if (settings.isPending) return <Loading />
-  return <LocationFallback api={api} path="/api/cook/location-request" botUsername={settings.data?.bot?.username ?? null} canMessage onPoint={onPoint} />
+  return <LocationFallback api={api} path="/api/cook/location-request" botUsername={settings.data?.bot?.username ?? null} canMessage onPoint={onPoint} beforeOpen={beforeOpen} />
 }
 
 function AddressForm({ address }: { address?: Address }) {
   const api = useApi()
   const navigation = useNavigation()
+  // Typing saved before the bot's chat opened (the map fallback) comes back, once.
+  const [draft] = useState(() => peekDraft('cook', address?.id ?? null))
+  useEffect(() => {
+    if (draft) clearDraft('cook')
+  }, [draft])
   const [values, setValues] = useState({
     name: address?.name ?? '',
     addressText: address?.addressText ?? '',
@@ -34,6 +40,7 @@ function AddressForm({ address }: { address?: Address }) {
     contactName: address?.contactName ?? '',
     contactPhone: address?.contactPhone ?? '',
     deliveryFee: address ? String(address.deliveryFee) : '',
+    ...draft?.values,
   })
   const [point, setPoint] = useState(address?.lat != null && address.lng != null ? { lat: address.lat, lng: address.lng } : null)
   const set = (field: keyof typeof values) => (event: { target: { value: string } }) => setValues({ ...values, [field]: event.target.value })
@@ -56,7 +63,10 @@ function AddressForm({ address }: { address?: Address }) {
   const save = useSave(
     () => (address ? api.put<Address>(`/api/cook/addresses/${address.id}`, input()) : api.post<Address>('/api/cook/addresses', input())),
     [['addresses'], keys.start],
-    () => navigation.back(),
+    () => {
+      clearDraft('cook')
+      navigation.back()
+    },
   )
   const archive = useSave(
     () => api.post<Address>(`/api/cook/addresses/${address!.id}/${address!.active ? 'archive' : 'restore'}`),
@@ -81,14 +91,14 @@ function AddressForm({ address }: { address?: Address }) {
           onChange={setPoint}
           fallback={
             // Plan decision 7: an old phone without a map still saves a shared address, through the cook's own bot.
-            <CookLocationFallback onPoint={setPoint} />
+            <CookLocationFallback onPoint={setPoint} beforeOpen={() => saveDraft('cook', address?.id ?? null, values)} />
           }
         />
-        <div className="grid grid-cols-3 gap-2">
+        <FieldRow columns={3}>
           <Field label={t('entrance')} value={values.entrance} onChange={set('entrance')} />
           <Field label={t('floor')} value={values.floor} onChange={set('floor')} />
           <Field label={t('apartment')} value={values.apartment} onChange={set('apartment')} />
-        </div>
+        </FieldRow>
         <Field label={t('landmark')} value={values.landmark} onChange={set('landmark')} />
         <Field label={t('addressNote')} value={values.note} onChange={set('note')} />
         <Field label={t('contactName')} value={values.contactName} onChange={set('contactName')} />

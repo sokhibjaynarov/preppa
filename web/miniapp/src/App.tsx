@@ -5,6 +5,7 @@ import type { ApiClient } from './api/client.ts'
 import { readBotId, readStartParam } from './auth/launchParams.ts'
 import { useAuth } from './auth/useAuth.ts'
 import type { AuthErrorReason } from './auth/useAuth.ts'
+import { cookLaunchRoutes } from './cook/launch.ts'
 import { parseLaunch } from './customer/launch.ts'
 import type { CustomerLaunch } from './customer/launch.ts'
 import { t } from './i18n/index.ts'
@@ -69,7 +70,7 @@ function SignedIn({ token, isCook }: { token: string; isCook: boolean }) {
         ) : preview ? (
           <CustomerPreview cookApi={api} launch={launch} botId={botId} onExit={() => setPreview(false)} />
         ) : (
-          <CookApp api={api} onCustomerPreview={() => setPreview(true)} />
+          <CookApp api={api} initialRoute={cookLaunchRoutes(launch.page)} onCustomerPreview={() => setPreview(true)} />
         )}
       </Suspense>
     </QueryClientProvider>

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { CustomerAddress, CustomerAddressInput } from '../api/customerTypes.ts'
 import { useSave } from '../api/useSave.ts'
 import { t } from '../i18n/index.ts'
@@ -7,7 +7,8 @@ import { LocationFallback } from '../map/LocationFallback.tsx'
 import { MapPicker } from '../map/MapPicker.tsx'
 import type { MapPoint } from '../map/MapPicker.tsx'
 import { useMainButton } from '../telegram/sdk.ts'
-import { Alert, Button, Field, Section } from '../ui/ui.tsx'
+import { clearDraft, peekDraft, saveDraft } from '../ui/formDraft.ts'
+import { Alert, Button, Field, FieldRow, Section } from '../ui/ui.tsx'
 import { customerKeys, useMe } from './queries.ts'
 import { useCustomerSession } from './routes.ts'
 import { CustomerError } from './ui.tsx'
@@ -32,6 +33,11 @@ export function AddressForm({ address, onSaved }: Props) {
   const [requestId] = useState(() => globalThis.crypto.randomUUID())
   const [point, setPoint] = useState<MapPoint | null>(address?.lat != null && address.lng != null ? { lat: address.lat, lng: address.lng } : null)
   const [missingPoint, setMissingPoint] = useState(false)
+  // Typing saved before the bot's chat opened (the map fallback) comes back, once.
+  const [draft] = useState(() => peekDraft('customer', address?.id ?? null))
+  useEffect(() => {
+    if (draft) clearDraft('customer')
+  }, [draft])
   const [values, setValues] = useState({
     name: address?.name ?? '',
     addressText: address?.addressText ?? '',
@@ -40,6 +46,7 @@ export function AddressForm({ address, onSaved }: Props) {
     apartment: address?.apartment ?? '',
     landmark: address?.landmark ?? '',
     note: address?.note ?? '',
+    ...draft?.values,
   })
   const set = (field: keyof typeof values) => (event: { target: { value: string } }) => setValues({ ...values, [field]: event.target.value })
 
@@ -50,6 +57,7 @@ export function AddressForm({ address, onSaved }: Props) {
         : api.post<CustomerAddress>('/api/customer/addresses', { clientRequestId: requestId, ...input }),
     [customerKeys.me, customerKeys.menus, ['customer', 'addresses']],
     (saved) => {
+      clearDraft('customer')
       void client.invalidateQueries({ queryKey: customerKeys.me })
       onSaved(saved)
     },
@@ -99,6 +107,7 @@ export function AddressForm({ address, onSaved }: Props) {
               botUsername={me.data?.cook.botUsername ?? null}
               canMessage={me.data?.profile?.canMessage ?? false}
               onWriteAccess={() => api.post('/api/customer/write-access')}
+              beforeOpen={() => saveDraft('customer', address?.id ?? null, values)}
               onPoint={(next) => {
                 setPoint(next)
                 setMissingPoint(false)
@@ -110,11 +119,11 @@ export function AddressForm({ address, onSaved }: Props) {
       </Section>
       <Section>
         <Field label={t('addressText')} value={values.addressText} onChange={set('addressText')} maxLength={300} />
-        <div className="grid grid-cols-3 gap-2">
+        <FieldRow columns={3}>
           <Field label={t('entrance')} value={values.entrance} onChange={set('entrance')} maxLength={100} />
           <Field label={t('floor')} value={values.floor} onChange={set('floor')} maxLength={100} />
           <Field label={t('apartment')} value={values.apartment} onChange={set('apartment')} maxLength={100} />
-        </div>
+        </FieldRow>
         <Field label={t('landmark')} value={values.landmark} onChange={set('landmark')} maxLength={100} />
         <Field label={t('addressNote')} value={values.note} onChange={set('note')} maxLength={300} />
       </Section>

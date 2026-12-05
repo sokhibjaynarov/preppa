@@ -1,6 +1,7 @@
 import { ApiError } from '../api/client.ts'
 import { t } from '../i18n/index.ts'
 import type { MessageKey } from '../i18n/index.ts'
+import { controlBox } from './tokens.ts'
 
 /** The text for a failed call: the server's `code` when this screen knows it, else field or generic errors. */
 export function errorText(error: unknown): string {
@@ -37,7 +38,7 @@ const buttonVariants: Record<ButtonVariant, string> = {
 
 /** The classes of `Button`, for a link styled as one. */
 export function buttonClass(variant: ButtonVariant, block = false): string {
-  return `inline-flex min-h-11 items-center justify-center gap-2 rounded-control font-semibold disabled:opacity-50 ${buttonVariants[variant]}${block ? ' w-full' : ''}`
+  return `inline-flex ${controlBox} items-center justify-center gap-2 font-semibold disabled:opacity-50 ${buttonVariants[variant]}${block ? ' w-full' : ''}`
 }
 
 /** A rounded card list whose direct `li` children are rows (for lists that lay out their own row content). */

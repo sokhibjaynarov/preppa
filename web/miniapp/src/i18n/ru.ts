@@ -101,6 +101,8 @@ export const ru: Record<MessageKey, string> = {
   groupsTitle: 'Группы',
   noGroups: 'Нет подключённых групп',
   soldOutLabel: '{name}: закончилось',
+  soldOutShort: 'Закончилось',
+  limitHintShort: 'пусто — без ограничений',
   soldOf: 'Продано: {sold} / {limit}',
   soldNoLimit: 'Продано: {sold}',
   addItemLabel: 'Добавить блюдо',

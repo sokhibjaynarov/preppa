@@ -18,6 +18,8 @@ type Props = {
   /** Tells the server the user allowed it (`POST .../write-access`). */
   onWriteAccess?: () => Promise<unknown>
   onPoint: (point: MapPoint) => void
+  /** Called right before the bot's chat opens (Telegram may close the Mini App): the form saves its typing. */
+  beforeOpen?: () => void
 }
 
 type Phase = 'idle' | 'starting' | 'waiting' | 'received' | 'expired' | 'denied'
@@ -28,7 +30,7 @@ type Phase = 'idle' | 'starting' | 'waiting' | 'received' | 'expired' | 'denied'
  * and this screen polls the request until the point arrives. A location that arrived while the Mini App was closed
  * (the user came back through the bot's web_app button) is taken at once.
  */
-export function LocationFallback({ api, path, botUsername, canMessage, onWriteAccess, onPoint }: Props) {
+export function LocationFallback({ api, path, botUsername, canMessage, onWriteAccess, onPoint, beforeOpen }: Props) {
   const [phase, setPhase] = useState<Phase>('idle')
   const [error, setError] = useState<unknown>(null)
   const onPointRef = useRef(onPoint)
@@ -95,7 +97,10 @@ export function LocationFallback({ api, path, botUsername, canMessage, onWriteAc
         await onWriteAccess?.()
       }
       await api.post<LocationRequestState>(path)
-      if (botUsername) openBotChat(botUsername)
+      if (botUsername) {
+        beforeOpen?.()
+        openBotChat(botUsername)
+      }
       setPhase('waiting')
     } catch (failure) {
       setError(failure)
@@ -109,7 +114,16 @@ export function LocationFallback({ api, path, botUsername, canMessage, onWriteAc
       {phase === 'waiting' ? (
         <>
           <p role="status" className="text-sm">{t('locWaiting')}</p>
-          {botUsername && <Button onClick={() => openBotChat(botUsername)}>{t('locOpenChat')}</Button>}
+          {botUsername && (
+            <Button
+              onClick={() => {
+                beforeOpen?.()
+                openBotChat(botUsername)
+              }}
+            >
+              {t('locOpenChat')}
+            </Button>
+          )}
         </>
       ) : (
         <>

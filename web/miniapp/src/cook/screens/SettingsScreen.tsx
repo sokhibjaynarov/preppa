@@ -5,7 +5,7 @@ import { date } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import type { MessageKey } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
-import { Button, Check, ErrorText, Field, Loading, PhotoInput, Screen, Section, Select, Status, TextArea } from '../../ui/ui.tsx'
+import { Button, Check, ErrorText, Field, FieldRow, Loading, PhotoInput, Screen, Section, Select, Status, TextArea } from '../../ui/ui.tsx'
 import { toNumber } from '../../ui/helpers.ts'
 import { keys, useSave, useSettings } from '../queries.ts'
 import { useApi } from '../routes.ts'
@@ -105,10 +105,10 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
             ))}
           </div>
           <Field label={t('defaultDeadline')} type="time" value={deadline} onChange={(event) => setDeadline(event.target.value)} />
-          <div className="grid grid-cols-2 gap-2">
+          <FieldRow columns={2}>
             <Field label={t('defaultDeliveryFrom')} type="time" value={from} onChange={(event) => setFrom(event.target.value)} />
             <Field label={t('defaultDeliveryTo')} type="time" value={to} onChange={(event) => setTo(event.target.value)} />
-          </div>
+          </FieldRow>
           <Field
             label={t('defaultDeliveryFee')}
             inputMode="numeric"
