@@ -51,18 +51,56 @@ public sealed partial class DefaultTemplatesTests(PostgresFixture fixture)
             await ExecuteAsync(fixture.ConnectionString, $"DROP DATABASE IF EXISTS {name} WITH (FORCE)");
         }
 
-        Assert.Equal(rows.Count, rows.Select(row => (row.Key, row.Lang)).Distinct().Count());
+        AssertCatalogMatches([.. rows.Select(row => (row.Key, row.Lang, row.Text))]);
+    }
+
+    /// <summary>
+    /// The comparison itself must be two-way per (key, language): a shared template seeded in one language only, or a
+    /// catalog key the database lacks in one language, fails it.
+    /// </summary>
+    [Fact]
+    public void CatalogComparison_FailsWhenOneLanguageRowIsMissing()
+    {
+        var complete = CatalogRows();
+        AssertCatalogMatches(complete);
+
+        var withoutRu = complete.Where(row => !(row.Key == "platform.help" && row.Lang == Language.Ru)).ToList();
+        var withoutUz = complete.Where(row => !(row.Key == "platform.help" && row.Lang == Language.Uz)).ToList();
+
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertCatalogMatches(withoutRu));
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertCatalogMatches(withoutUz));
+    }
+
+    /// <summary>
+    /// Every database (key, lang) row has the same text in the catalog, and every catalog key has both an <c>uz</c> and a
+    /// <c>ru</c> row in the database: the two sets of (key, lang) pairs are equal.
+    /// </summary>
+    private static void AssertCatalogMatches(IReadOnlyCollection<(string Key, Language Lang, string Text)> rows)
+    {
         Assert.NotEmpty(rows);
+        Assert.Equal(rows.Count, rows.Select(row => (row.Key, row.Lang)).Distinct().Count());
 
         foreach (var row in rows)
         {
             Assert.True(DefaultTemplates.TryGet(row.Key, row.Lang, out var text), $"{row.Key}/{row.Lang} is missing from the catalog");
-            Assert.Equal(row.Text, text);
+            Assert.Equal(text, row.Text);
         }
 
-        var dbKeys = rows.Select(row => row.Key).ToHashSet(StringComparer.Ordinal);
-        Assert.Equal(dbKeys.Order(StringComparer.Ordinal), DefaultTemplates.Keys.Order(StringComparer.Ordinal));
+        var inDatabase = rows.Select(row => Pair(row.Key, row.Lang)).Order(StringComparer.Ordinal);
+        var inCatalog = CatalogRows().Select(row => Pair(row.Key, row.Lang)).Order(StringComparer.Ordinal);
+        Assert.Equal(inCatalog, inDatabase);
     }
+
+    private static List<(string Key, Language Lang, string Text)> CatalogRows() =>
+    [
+        .. DefaultTemplates.Keys.SelectMany(key => new[] { Language.Uz, Language.Ru }.Select(lang =>
+        {
+            Assert.True(DefaultTemplates.TryGet(key, lang, out var text));
+            return (key, lang, text);
+        })),
+    ];
+
+    private static string Pair(string key, Language lang) => $"{key}/{lang}";
 
     [Fact]
     public void EveryCatalogKeyHasBothLanguagesWithSamePlaceholders()

@@ -224,6 +224,52 @@ public sealed class MenuItemLockTests(ApiPostgresFixture fixture)
             $"Price changed before the publish {changedFirst}×, refused after it (price_locked) {publishedFirst}×");
     }
 
+    /// <summary>
+    /// Criterion 6, last sentence: the publish transaction makes no call to Telegram (else it would hold the menu FOR
+    /// UPDATE across a round trip and every item write meanwhile would be <c>menu_busy</c>). This cook's own bot holds
+    /// every send; the publish still answers, and while the publisher's send waits, another connection already sees the
+    /// open menu and its pending post committed.
+    /// </summary>
+    [Fact]
+    public async Task Publish_CommitsBeforeAnyTelegramCall()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var group = await new MenuEndpointsTests(fixture).SeedGroupAsync(api);
+        var menu = await MenuEndpointsTests.DraftAsync(api);
+        var telegram = fixture.Factory.Telegram;
+        var botId = api.Cook.BotId;
+
+        // Only this test's bot: the shared host's workers serve every other test's bots.
+        var heldText = telegram.Hold(botId, "sendMessage", _ => true);
+        var heldPhoto = telegram.Hold(botId, "sendPhoto", _ => true);
+        try
+        {
+            using var publish = await api.Client
+                .PostAsJsonAsync($"/api/cook/menus/{menu.Id}/publish", new { groupIds = new[] { group } }, CookApi.Json, Ct)
+                .WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            Assert.Equal(HttpStatusCode.OK, publish.StatusCode);
+
+            // The publisher found the committed post and is now inside the held send.
+            await telegram.WaitForAsync(call => call.BotId == botId && call.Method is "sendMessage" or "sendPhoto");
+
+            await using var connection = new NpgsqlConnection(fixture.ConnectionString);
+            await connection.OpenAsync(Ct);
+            await using var menuStatus = new NpgsqlCommand("SELECT status FROM daily_menus WHERE id = @id", connection);
+            menuStatus.Parameters.AddWithValue("id", menu.Id);
+            Assert.Equal("open", (string?)await menuStatus.ExecuteScalarAsync(Ct));
+            await using var postStatus = new NpgsqlCommand(
+                "SELECT status FROM menu_posts WHERE menu_id = @id AND group_id = @group", connection);
+            postStatus.Parameters.AddWithValue("id", menu.Id);
+            postStatus.Parameters.AddWithValue("group", group);
+            Assert.Equal("pending", (string?)await postStatus.ExecuteScalarAsync(Ct));
+        }
+        finally
+        {
+            heldText.TrySetResult(null);
+            heldPhoto.TrySetResult(null);
+        }
+    }
+
     private async Task<long> PriceAsync(long itemId)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
