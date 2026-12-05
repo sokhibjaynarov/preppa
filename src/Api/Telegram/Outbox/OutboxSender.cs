@@ -13,7 +13,7 @@ namespace Oshpazim.Api.Telegram.Outbox;
 /// Sends <c>outbox_messages</c> through <see cref="BotGateway"/>: at once when <see cref="OutboxSignal"/> fires,
 /// otherwise every <see cref="PollInterval"/>. Messages to one chat go in order (a later one waits while an earlier
 /// one is pending); different chats are sent in parallel, so one chat's rate limit never holds up the others. A
-/// failure is retried with a growing delay; a 4xx other than 429 is final, as is running out of attempts. Each message is locked (<c>FOR UPDATE SKIP LOCKED</c>) while it is sent, so two senders never send
+/// failure is retried with a growing delay (after a 429, never sooner than its <c>retry_after</c>); a 4xx other than 429 is final, as is running out of attempts. Each message is locked (<c>FOR UPDATE SKIP LOCKED</c>) while it is sent, so two senders never send
 /// it twice.
 /// </summary>
 public sealed class OutboxSender(
@@ -142,7 +142,14 @@ public sealed class OutboxSender(
             }
             else
             {
-                message.NextAttemptAt = time.GetUtcNow() + RetryDelay(message.Attempts);
+                // A 429 the gateway would not wait out (retry_after beyond its limit): not before Telegram allows it.
+                var delay = RetryDelay(message.Attempts);
+                if (exception.RetryAfter is TimeSpan retryAfter && retryAfter > delay)
+                {
+                    delay = retryAfter;
+                }
+
+                message.NextAttemptAt = time.GetUtcNow() + delay;
             }
         }
         catch (BotNotFoundException)
