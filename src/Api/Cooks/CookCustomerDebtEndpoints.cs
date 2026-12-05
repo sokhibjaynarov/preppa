@@ -18,6 +18,7 @@ using Oshpazim.Infrastructure.Persistence;
 namespace Oshpazim.Api.Cooks;
 
 /// <summary>A row of "Mijozlar va qarzlar": the customer as <see cref="CookCustomerResponse"/>, plus the debt (<see cref="CustomerDebt"/>).</summary>
+/// <param name="Phone">Masked for a support admin acting as the cook (<see cref="CookViewer.Phone"/>).</param>
 /// <param name="Debt">What the customer owes (the customer's own "Qarzim" shows the same number).</param>
 /// <param name="CanMessage">The cook's bot may write to them (Telegram customer who allowed it).</param>
 public sealed record CookCustomerListItem(
@@ -33,6 +34,8 @@ public sealed record OpenCreditOrderView(long OrderId, long MenuId, DateOnly Men
 public sealed record PaymentView(long Id, long Amount, PaymentMethod Method, string? Note, DateTimeOffset CreatedAt);
 
 /// <summary>The customer card (SPEC "Oshpaz paneli" 8, step 10).</summary>
+/// <param name="Phone">Masked for a support admin acting as the cook (<see cref="CookViewer.Phone"/>).</param>
+/// <param name="Addresses">The customer's active personal addresses (<see cref="AddressView.ForCook"/>: hidden from an admin).</param>
 public sealed record CustomerDebtDetail(
     long Id,
     string FirstName,
@@ -96,7 +99,7 @@ public static class CookCustomerDebtEndpoints
 
     /// <summary>The list rows, every customer's debt in one go (<see cref="CustomerDebt.ComputeManyAsync"/>).</summary>
     internal static async Task<List<CookCustomerListItem>> ListAsync(
-        OshpazimDbContext db, IQueryable<CookCustomer> customers, bool byDebt, bool debtOnly, CancellationToken cancellationToken)
+        OshpazimDbContext db, IQueryable<CookCustomer> customers, bool byDebt, bool debtOnly, CookViewer viewer, CancellationToken cancellationToken)
     {
         var byName = !byDebt && !debtOnly;
         if (byName)
@@ -117,7 +120,7 @@ public static class CookCustomerDebtEndpoints
         {
             var debt = debts.GetValueOrDefault(row.Id, CustomerDebt.None);
             return new CookCustomerListItem(
-                row.Id, row.UserId, row.FirstName, row.Phone, row.DefaultAddressId, row.TelegramUserId == null,
+                row.Id, row.UserId, row.FirstName, viewer.Phone(row.Phone), row.DefaultAddressId, row.TelegramUserId == null,
                 debt.Total, debt.LedgerBalance, debt.OpenCreditOrders, row.CreditLimit,
                 hasBot && row.CanMessage && row.TelegramUserId != null && !row.Deleted);
         });
@@ -134,7 +137,7 @@ public static class CookCustomerDebtEndpoints
         return items.Take(200).ToList();
     }
 
-    internal static async Task<CustomerDebtDetail?> LoadAsync(OshpazimDbContext db, long id, CancellationToken cancellationToken)
+    internal static async Task<CustomerDebtDetail?> LoadAsync(OshpazimDbContext db, long id, CookViewer viewer, CancellationToken cancellationToken)
     {
         var customer = await db.CookCustomers.AsNoTracking().Where(row => row.Id == id)
             .Select(row => new
@@ -171,22 +174,23 @@ public static class CookCustomerDebtEndpoints
         var canMessage = customer.CanMessage && customer.TelegramUserId != null && !customer.Deleted && await HasActiveBotAsync(db, cancellationToken);
 
         return new CustomerDebtDetail(
-            customer.Id, customer.FirstName, customer.Phone, customer.TelegramUserId == null, canMessage, customer.CreditLimit,
+            customer.Id, customer.FirstName, viewer.Phone(customer.Phone), customer.TelegramUserId == null, canMessage, customer.CreditLimit,
             debt.Total, debt.LedgerBalance, debt.OpenCreditOrders,
             unpaid.Select(order => new UnpaidOrderView(order.OrderId, order.MenuId, order.MenuDate, order.Total, order.Paid, order.Remaining)).ToList(),
-            open, payments, addresses.Select(AddressView.ForCook).ToList());
+            open, payments, addresses.Select(address => AddressView.ForCook(address, viewer)).ToList());
     }
 
     internal static Task<bool> HasActiveBotAsync(OshpazimDbContext db, CancellationToken cancellationToken) =>
         db.CookBots.AnyAsync(bot => bot.Status == CookBotStatus.Active, cancellationToken);
 
     private static async Task<Results<Ok<CustomerDebtDetail>, NotFound>> DetailAsync(
-        long id, OshpazimDbContext db, CancellationToken cancellationToken) =>
-        await LoadAsync(db, id, cancellationToken) is { } detail ? TypedResults.Ok(detail) : TypedResults.NotFound();
+        long id, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
+        await LoadAsync(db, id, viewer, cancellationToken) is { } detail ? TypedResults.Ok(detail) : TypedResults.NotFound();
 
     /// <summary>The credit limit (decision 15): 0 – 100 000 000 or none; money-related, so audited.</summary>
     private static async Task<Results<Ok<CustomerDebtDetail>, NotFound, ProblemHttpResult>> SetCreditLimitAsync(
-        long id, CreditLimitRequest request, HttpContext http, OshpazimDbContext db, TimeProvider time, CancellationToken cancellationToken)
+        long id, CreditLimitRequest request, HttpContext http, OshpazimDbContext db, TimeProvider time, CookViewer viewer,
+        CancellationToken cancellationToken)
     {
         if (request.CreditLimit is < 0 or > MaxCreditLimit)
         {
@@ -220,7 +224,7 @@ public static class CookCustomerDebtEndpoints
             await db.SaveChangesAsync(cancellationToken);
         }
 
-        return TypedResults.Ok((await LoadAsync(db, id, cancellationToken))!);
+        return TypedResults.Ok((await LoadAsync(db, id, viewer, cancellationToken))!);
     }
 
     private static async Task<Results<Created<PaymentRecordedResponse>, Ok<PaymentRecordedResponse>, NotFound, ProblemHttpResult>> RecordPaymentAsync(

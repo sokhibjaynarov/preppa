@@ -532,14 +532,14 @@ public static class CookMenuEndpoints
 
     /// <summary>The three lists of the deadline summary (final after the close, else the current state).</summary>
     private static async Task<Results<Ok<MenuSummaryResponse>, NotFound>> SummaryAsync(
-        long id, ClaimsPrincipal user, OshpazimDbContext db, DeadlineSummary summary, CancellationToken cancellationToken)
+        long id, ClaimsPrincipal user, OshpazimDbContext db, DeadlineSummary summary, CookViewer viewer, CancellationToken cancellationToken)
     {
         if (!await db.DailyMenus.AnyAsync(menu => menu.Id == id, cancellationToken))
         {
             return TypedResults.NotFound();
         }
 
-        return TypedResults.Ok(MenuSummaryResponse.From(await summary.LoadAsync(id, user.GetCookId(), cancellationToken)));
+        return TypedResults.Ok(MenuSummaryResponse.From(await summary.LoadAsync(id, user.GetCookId(), cancellationToken), viewer));
     }
 
     private static bool IsChangeable(DailyMenu menu, DateTimeOffset now) =>

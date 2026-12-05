@@ -16,6 +16,7 @@ public sealed record CookOrderResponse(
     long Total,
     PaidStatus PaidStatus);
 
+/// <param name="Phone">Masked for a support admin acting as the cook (<see cref="CookViewer.Phone"/>).</param>
 /// <param name="ManagedByCook">A phone customer (no Telegram): the cook keeps their personal addresses (plan decision 6).</param>
 public sealed record CookCustomerResponse(long Id, long UserId, string FirstName, string? Phone, long? AddressId, bool ManagedByCook);
 
@@ -40,13 +41,13 @@ public static class CookReadEndpoints
         });
 
         group.MapGet("customers/{id:long}", async Task<Results<Ok<CookCustomerResponse>, NotFound>> (
-            long id, OshpazimDbContext db, CancellationToken cancellationToken) =>
+            long id, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
         {
             var customer = await db.CookCustomers
                 .Where(c => c.Id == id)
                 .Select(c => new CookCustomerResponse(c.Id, c.UserId, c.User.FirstName, c.User.Phone, c.DefaultAddressId, c.User.TelegramUserId == null))
                 .SingleOrDefaultAsync(cancellationToken);
-            return customer is null ? TypedResults.NotFound() : TypedResults.Ok(customer);
+            return customer is null ? TypedResults.NotFound() : TypedResults.Ok(customer with { Phone = viewer.Phone(customer.Phone) });
         });
 
         return endpoints;

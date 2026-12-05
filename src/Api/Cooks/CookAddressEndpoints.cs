@@ -50,22 +50,22 @@ public static class CookAddressEndpoints
     {
         var addresses = endpoints.MapGroup("/api/cook/addresses").RequireCookTenant();
 
-        addresses.MapGet("", async (bool? active, OshpazimDbContext db, CancellationToken cancellationToken) =>
+        addresses.MapGet("", async (bool? active, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
         {
             var wanted = active ?? true;
             var rows = await Shared(db).AsNoTracking().Where(address => address.Active == wanted)
                 .OrderBy(address => address.Name).ToListAsync(cancellationToken);
-            return TypedResults.Ok(rows.Select(ToResponse).ToList());
+            return TypedResults.Ok(rows.Select(address => ToResponse(address, viewer)).ToList());
         });
 
         addresses.MapGet("{id:long}", async Task<Results<Ok<AddressResponse>, NotFound>> (
-            long id, OshpazimDbContext db, CancellationToken cancellationToken) =>
+            long id, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
             await Shared(db).AsNoTracking().FirstOrDefaultAsync(address => address.Id == id, cancellationToken) is { } address
-                ? TypedResults.Ok(ToResponse(address))
+                ? TypedResults.Ok(ToResponse(address, viewer))
                 : TypedResults.NotFound());
 
         addresses.MapPost("", async Task<Results<Created<AddressResponse>, ValidationProblem, ProblemHttpResult>> (
-            AddressRequest request, ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken) =>
+            AddressRequest request, ClaimsPrincipal user, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
         {
             var (errors, phone) = Validate(request);
             if (errors is not null)
@@ -82,11 +82,11 @@ public static class CookAddressEndpoints
 
             db.Addresses.Add(address);
             await db.SaveChangesAsync(cancellationToken);
-            return TypedResults.Created($"/api/cook/addresses/{address.Id}", ToResponse(address));
+            return TypedResults.Created($"/api/cook/addresses/{address.Id}", ToResponse(address, viewer));
         });
 
         addresses.MapPut("{id:long}", async Task<Results<Ok<AddressResponse>, NotFound, ValidationProblem, ProblemHttpResult>> (
-            long id, AddressRequest request, OshpazimDbContext db, CancellationToken cancellationToken) =>
+            long id, AddressRequest request, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
         {
             var (errors, phone) = Validate(request);
             if (errors is not null)
@@ -108,13 +108,13 @@ public static class CookAddressEndpoints
             }
 
             await db.SaveChangesAsync(cancellationToken);
-            return TypedResults.Ok(ToResponse(address));
+            return TypedResults.Ok(ToResponse(address, viewer));
         });
 
-        addresses.MapPost("{id:long}/archive", (long id, OshpazimDbContext db, CancellationToken cancellationToken) =>
-            SetActiveAsync(id, active: false, db, cancellationToken));
-        addresses.MapPost("{id:long}/restore", (long id, OshpazimDbContext db, CancellationToken cancellationToken) =>
-            SetActiveAsync(id, active: true, db, cancellationToken));
+        addresses.MapPost("{id:long}/archive", (long id, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
+            SetActiveAsync(id, active: false, db, viewer, cancellationToken));
+        addresses.MapPost("{id:long}/restore", (long id, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
+            SetActiveAsync(id, active: true, db, viewer, cancellationToken));
 
         var rules = endpoints.MapGroup("/api/cook/bonus-rules").RequireCookTenant();
 
@@ -170,7 +170,7 @@ public static class CookAddressEndpoints
     }
 
     private static async Task<Results<Ok<AddressResponse>, NotFound>> SetActiveAsync(
-        long id, bool active, OshpazimDbContext db, CancellationToken cancellationToken)
+        long id, bool active, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken)
     {
         var address = await Shared(db).FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
         if (address is null)
@@ -180,7 +180,7 @@ public static class CookAddressEndpoints
 
         address.Active = active;
         await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.Ok(ToResponse(address));
+        return TypedResults.Ok(ToResponse(address, viewer));
     }
 
     /// <summary>The cook's shared addresses: personal ones (customers') are never reachable here.</summary>
@@ -264,9 +264,10 @@ public static class CookAddressEndpoints
         };
     }
 
-    private static AddressResponse ToResponse(Address address) => new(
+    /// <summary>A shared address: never hidden; its contact phone masked for a support admin acting as the cook.</summary>
+    private static AddressResponse ToResponse(Address address, CookViewer viewer) => new(
         address.Id, address.Name, address.Lat, address.Lng, address.AddressText, address.Entrance, address.Floor, address.Apartment,
-        address.Landmark, address.Note, address.ContactName, address.ContactPhone, address.DeliveryFee ?? 0, address.Active);
+        address.Landmark, address.Note, address.ContactName, viewer.Phone(address.ContactPhone), address.DeliveryFee ?? 0, address.Active);
 
     internal static BonusRuleResponse ToResponse(BonusRule rule)
     {

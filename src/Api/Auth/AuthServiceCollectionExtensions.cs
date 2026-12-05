@@ -27,6 +27,8 @@ public static class AuthServiceCollectionExtensions
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<JwtIssuer>();
         services.AddScoped<ImpersonationSessions>();
+        services.AddHttpContextAccessor();
+        services.AddScoped<CookViewer>();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
         services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
