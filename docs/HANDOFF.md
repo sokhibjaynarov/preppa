@@ -46,10 +46,13 @@
 
 **9-qadam qarorlari (2026-12-05, egasi tasdiqlagan; SPEC "Manzillar va xarita" → "9-qadam qarorlari").** MapLibre 5.24.1 qotirilgan; umumiy manzilda nuqta DB CHECK bilan majburiy; `floor_note` → `note`; manzil yaratish `client_request_id` bilan idempotent; `cooks.default_delivery_fee` standarti 0 va "Boshlash" ro'yxatida band; oshpaz faqat telefon mijozining manzilini kiritadi; oshpaz uchun ham bot orqali zaxira yo'l; `/api/maps/config` anonim; shaxsiy manzil DTO'si bitta mapper'dan, oshpaz nomidan kirishda yashirish — 14-qadam; faol emas manzil — 404; shablon kalitlari ham qayta nomlandi; `/api/cook/*` uchun meta izolyatsiya testi.
 
+**9-qadam, birinchi kun UX tuzatishlari (2026-12-05, PR #10).** Qavat bitta formatlovchi orqali ("4-qavat" / "4 этаж"); profildagi o'chirish ixcham tugma (tasdiq dialogi saqlangan); savat manzil tanlovi vertikal qatorlar; bonus izohi faqat bonusli umumiy manzilda; "Boshlash"dagi yetkazish narxi bandi narxni 0 bo'lsa ham o'zi saqlaganda yopiladi (`default_delivery_fee_set_at`, yangi migratsiya `DeliveryFeeSetAt`); xarita zaxira yo'lida forma botga o'tishdan oldin saqlanadi; barcha ekranlar uchun o'lchamlar tizimi (`ui/tokens.ts`, `FieldRow`, `InlineRow`).
+
+**Beqaror test.** `MenuPostTests.Updater_SkipsGroupsWithoutTheBot` butun suite bilan, yuklama ostida bir marta yiqilgan; alohida sinf sifatida 6 marta ketma-ket o'tdi. Sababi aniqlanmadi: test "tahrir yo'q" ni `Task.Delay(UpdateInterval * 3)` bilan tekshiradi (salbiy kutish), shuning uchun sekin mashinada yolg'on o'tishi yoki fon yangilovchisi bilan poyga bo'lishi mumkin. Tuzatilmadi; qayta yiqilsa, yangilovchining `group` uchun `editMessageText` chaqirig'i vaqti kuzatilsin.
+
 ## Ochiq savollar (egasiga)
 
 - Lokal bazada nuqtasiz eski umumiy manzil (ofis) bo'lsa, `Addresses` migratsiyasi yiqiladi (`ck_addresses_shared_point`). Bunda lokal bazani qayta yaratish kerak (`CLAUDE.md` → "Commands" → "Reset the local database"); buyruqni faqat egasi ishga tushiradi yoki ruxsat beradi.
-- "Boshlash" ro'yxatidagi "Shaxsiy manzilga yetkazish narxi" bandi narx 0 dan katta bo'lganda bajarilgan hisoblanadi. Shaxsiy manzilga tekin yetkazadigan oshpazda bu karta yopilmaydi. Shu ma'qulmi yoki alohida "tekin" belgisi kerakmi?
 
 - Telefon profillari birlashgandan keyin oshpaz mijozning Telegram'dagi ismini ko'radi, o'zi yozgan ismni emas. Shu ma'qulmi?
 - Tasdiqlangan telefon foydalanuvchining profili bor har bir oshpazga ko'rinadi. Shu ma'qulmi?
