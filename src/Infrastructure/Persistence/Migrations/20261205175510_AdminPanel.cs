@@ -12,6 +12,18 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropForeignKey(
+                name: "fk_broadcasts_admin_users_created_by",
+                table: "broadcasts");
+
+            migrationBuilder.AlterColumn<long>(
+                name: "created_by",
+                table: "broadcasts",
+                type: "bigint",
+                nullable: true,
+                oldClrType: typeof(long),
+                oldType: "bigint");
+
             migrationBuilder.AddColumn<int>(
                 name: "recipient_count",
                 table: "broadcasts",
@@ -52,6 +64,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
                     admin_user_id = table.Column<long>(type: "bigint", nullable: false),
                     cook_id = table.Column<long>(type: "bigint", nullable: false),
+                    admin_role = table.Column<string>(type: "text", nullable: false),
                     reason = table.Column<string>(type: "text", nullable: false),
                     can_write = table.Column<bool>(type: "boolean", nullable: false),
                     code_hash = table.Column<string>(type: "text", nullable: false),
@@ -64,13 +77,14 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_impersonation_sessions", x => x.id);
+                    table.CheckConstraint("ck_impersonation_sessions_admin_role", "admin_role IN ('owner', 'support')");
                     table.CheckConstraint("ck_impersonation_sessions_reason_length", "length(reason) BETWEEN 3 AND 500");
                     table.ForeignKey(
                         name: "fk_impersonation_sessions_admin_users_admin_user_id",
                         column: x => x.admin_user_id,
                         principalTable: "admin_users",
                         principalColumn: "id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "fk_impersonation_sessions_cooks_cook_id",
                         column: x => x.cook_id,
@@ -78,6 +92,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                 });
+
+            // Carried over from the squashed ImpersonationSessionRole migration: a session takes its admin's role at the
+            // start. The table is new here, so this finds no rows; it keeps the rule if rows ever predate the column.
+            migrationBuilder.Sql("UPDATE impersonation_sessions s SET admin_role = a.role FROM admin_users a WHERE a.id = s.admin_user_id;");
 
             migrationBuilder.CreateTable(
                 name: "webhook_checks",
@@ -145,11 +163,34 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                 name: "ix_webhook_checks_cook_id",
                 table: "webhook_checks",
                 column: "cook_id");
+
+            migrationBuilder.AddForeignKey(
+                name: "fk_broadcasts_admin_users_created_by",
+                table: "broadcasts",
+                column: "created_by",
+                principalTable: "admin_users",
+                principalColumn: "id",
+                onDelete: ReferentialAction.SetNull);
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            // Carried over from the squashed AdminRemoval migration. A broadcast of a removed admin has no author left to go
+            // back to; inventing one (0 matches no admin and breaks the foreign key) or deleting the history would both be
+            // worse than refusing.
+            migrationBuilder.Sql("""
+                DO $$ BEGIN
+                    IF EXISTS (SELECT 1 FROM broadcasts WHERE created_by IS NULL) THEN
+                        RAISE EXCEPTION 'AdminPanel cannot be rolled back: broadcasts by removed admins exist';
+                    END IF;
+                END $$;
+                """);
+
+            migrationBuilder.DropForeignKey(
+                name: "fk_broadcasts_admin_users_created_by",
+                table: "broadcasts");
+
             migrationBuilder.DropTable(
                 name: "impersonation_sessions");
 
@@ -191,6 +232,23 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
             migrationBuilder.DropColumn(
                 name: "tested_text_hash",
                 table: "broadcasts");
+
+            migrationBuilder.AlterColumn<long>(
+                name: "created_by",
+                table: "broadcasts",
+                type: "bigint",
+                nullable: false,
+                oldClrType: typeof(long),
+                oldType: "bigint",
+                oldNullable: true);
+
+            migrationBuilder.AddForeignKey(
+                name: "fk_broadcasts_admin_users_created_by",
+                table: "broadcasts",
+                column: "created_by",
+                principalTable: "admin_users",
+                principalColumn: "id",
+                onDelete: ReferentialAction.Restrict);
         }
     }
 }
