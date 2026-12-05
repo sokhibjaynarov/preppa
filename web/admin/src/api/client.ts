@@ -20,7 +20,7 @@ type RequestOptions = {
 }
 
 export type ApiClient = {
-  /** JSON request; resolves to the parsed body (undefined for 204). */
+  /** JSON request; resolves to the parsed body (undefined for 204 and for an empty 202). */
   request<T>(path: string, options?: RequestOptions): Promise<T>
   /** GET of a file. */
   download(path: string, signal?: AbortSignal): Promise<Blob>
@@ -83,6 +83,8 @@ export function createApiClient(token: string, onUnauthorized: () => void): ApiC
     async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
       const response = await send(path, options, 'application/json')
       if (response.status === 204) return undefined as T
+      // 202 Accepted carries no body.
+      if (response.status === 202) return undefined as T
       return (await response.json()) as T
     },
     async download(path: string, signal?: AbortSignal): Promise<Blob> {

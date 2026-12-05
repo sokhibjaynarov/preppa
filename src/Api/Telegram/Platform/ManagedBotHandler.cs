@@ -7,7 +7,6 @@ using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
 using Oshpazim.Infrastructure.Telegram;
 using Oshpazim.Infrastructure.Telegram.Bots;
-using Telegram.Bot;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.ReplyMarkups;
 
@@ -23,9 +22,7 @@ namespace Oshpazim.Api.Telegram.Platform;
 /// </summary>
 public sealed class ManagedBotHandler(
     OshpazimDbContext db,
-    BotGateway gateway,
-    BotClients clients,
-    PlatformBot platform,
+    BotTokenRefresher tokens,
     IBotTokenProtector protector,
     BotCreationRequests creationRequests,
     BotSetup setup,
@@ -52,7 +49,7 @@ public sealed class ManagedBotHandler(
             .SingleOrDefaultAsync(bot => bot.BotId == botId, cancellationToken);
         if (existing is not null)
         {
-            await RefreshTokenAsync(existing, username, cancellationToken);
+            await tokens.RefreshAsync(existing, username, cancellationToken);
             return;
         }
 
@@ -71,7 +68,7 @@ public sealed class ManagedBotHandler(
             return;
         }
 
-        if (await FetchTokenAsync(botId, cancellationToken) is not { } token)
+        if (await tokens.FetchTokenAsync(botId, cancellationToken) is not { } token)
         {
             return;
         }
@@ -101,52 +98,6 @@ public sealed class ManagedBotHandler(
                 await texts.GetAsync("platform.add_to_group_button", language, cookId, ct), groupLink)),
             cancellationToken,
             ("username", username));
-    }
-
-    /// <summary>A new token (SPEC step 7): stored, the cached client dropped, the webhook set again.</summary>
-    private async Task RefreshTokenAsync(CookBot bot, string username, CancellationToken cancellationToken)
-    {
-        if (await FetchTokenAsync(bot.BotId, cancellationToken) is not { } token)
-        {
-            return;
-        }
-
-        bot.TokenEncrypted = protector.Protect(bot.BotId, token);
-        if (username.Length > 0)
-        {
-            bot.Username = username;
-        }
-
-        bot.Status = CookBotStatus.Active;
-        await setup.OpenAsync(bot, [BotSetupStepKind.Webhook], cancellationToken);
-
-        var botId = bot.BotId;
-        afterCommit.Add(() => clients.Invalidate(botId));
-        afterCommit.Add(provisioning.Notify);
-        logger.LogInformation("Managed bot {BotId} of cook {CookId}: token refreshed.", bot.BotId, bot.CookId);
-    }
-
-    /// <summary>
-    /// The managed bot's token. A 4xx other than 429 (not the manager, bot deleted) is final and already in
-    /// <c>bot_errors</c>: the update is dropped. A 429 is waited out by the gateway; one longer than it waits, a 5xx or
-    /// no answer throws, so the transaction rolls back and Telegram redelivers the update.
-    /// </summary>
-    private async Task<string?> FetchTokenAsync(long botId, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await gateway.CallAsync(
-                platform.Target,
-                null,
-                "getManagedBotToken",
-                (client, ct) => client.GetManagedBotToken(botId, ct),
-                cancellationToken);
-        }
-        catch (BotCallFailedException exception) when (exception.ErrorCode is >= 400 and < 500 and not 429)
-        {
-            logger.LogWarning("Managed bot {BotId}: token not available ({ErrorCode}).", botId, exception.ErrorCode);
-            return null;
-        }
     }
 
     private static string Base64UrlSecret() =>

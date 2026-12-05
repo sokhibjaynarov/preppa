@@ -3,6 +3,7 @@ import { useApi } from './apiContext.ts'
 import { queryKeys } from './queryKeys.ts'
 import type {
   CookActivityResponse,
+  CookBotResponse,
   CookDetail,
   CookListQuery,
   CookListResponse,
@@ -63,6 +64,24 @@ export function useCookActivity(id: number) {
     queryKey: queryKeys.cookActivity(id),
     queryFn: ({ signal }) =>
       api.request<CookActivityResponse>(`/api/admin/cooks/${id}/activity`, { signal }),
+  })
+}
+
+export function useCookBot(id: number) {
+  const api = useApi()
+  return useQuery({
+    queryKey: queryKeys.cookBot(id),
+    queryFn: ({ signal }) => api.request<CookBotResponse>(`/api/admin/cooks/${id}/bot`, { signal }),
+  })
+}
+
+/** Owner only: fetches the managed bot's current token from Telegram (202, no body) and reopens its webhook step. */
+export function useRefreshBotToken(id: number) {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.request<void>(`/api/admin/cooks/${id}/bot/refresh-token`, { method: 'POST' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.cookBot(id) }),
   })
 }
 

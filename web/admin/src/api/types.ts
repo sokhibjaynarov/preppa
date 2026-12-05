@@ -272,3 +272,49 @@ export const MAX_PLAN_TRIAL_DAYS = 90
 export const MAX_DUE_DAYS = 60
 export const MAX_CANCEL_REASON_LENGTH = 500
 export const MAX_CARD_HOLDER_LENGTH = 64
+
+export type CookBotStatus = 'active' | 'token_revoked' | 'disabled'
+export type BotSetupStepKind =
+  | 'webhook'
+  | 'name'
+  | 'description'
+  | 'short_description'
+  | 'photo'
+  | 'commands'
+  | 'menu_button'
+  | 'settings'
+export type GroupBotStatus = 'member' | 'administrator' | 'restricted' | 'left' | 'kicked'
+export type MenuPostStatus = 'pending' | 'posted' | 'failed'
+
+/** `webhook_checks`: the latest `getWebhookInfo` result of one bot (also used by the monitoring page). */
+export type WebhookCheck = {
+  botId: number
+  checkedAt: string
+  pendingUpdateCount: number
+  lastErrorAt: string | null
+  lastErrorMessage: string | null
+  urlMatches: boolean
+  checkError: string | null
+}
+
+export type BotSetupStep = { kind: BotSetupStepKind; done: boolean; lastError: string | null }
+
+export type CookBot = {
+  username: string
+  status: CookBotStatus
+  hasMainWebApp: boolean | null
+  setupSteps: BotSetupStep[]
+  webhook: WebhookCheck | null
+}
+
+export type CookGroup = {
+  title: string
+  memberCount: number | null
+  botStatus: GroupBotStatus
+  botRemovedAt: string | null
+  linkedAt: string
+  addressCount: number
+  lastPost: { status: MenuPostStatus; postedAt: string | null; error: string | null } | null
+}
+
+export type CookBotResponse = { bot: CookBot | null; groups: CookGroup[] }

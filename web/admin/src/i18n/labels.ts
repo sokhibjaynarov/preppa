@@ -1,4 +1,14 @@
-import type { Activity, CookStatus, InvoiceListItem, MenuStatus, PaymentMethod } from '../api/types.ts'
+import type {
+  Activity,
+  BotSetupStepKind,
+  CookBotStatus,
+  CookStatus,
+  GroupBotStatus,
+  InvoiceListItem,
+  MenuPostStatus,
+  MenuStatus,
+  PaymentMethod,
+} from '../api/types.ts'
 import { t } from './index.ts'
 
 export type StatusBadgeVariant = 'success' | 'info' | 'warning' | 'error' | 'neutral'
@@ -54,4 +64,55 @@ export function invoiceStatusVariant(invoice: Pick<InvoiceListItem, 'status' | '
 
 export function paymentMethodLabel(method: PaymentMethod): string {
   return t(`method.${method}`)
+}
+
+export function botStatusLabel(status: CookBotStatus): string {
+  return t(`botStatus.${status}`)
+}
+
+export function botStatusVariant(status: CookBotStatus): StatusBadgeVariant {
+  switch (status) {
+    case 'active':
+      return 'success'
+    case 'token_revoked':
+      return 'error'
+    case 'disabled':
+      return 'neutral'
+  }
+}
+
+export function setupStepLabel(kind: BotSetupStepKind): string {
+  return t(`botStep.${kind}`)
+}
+
+export function groupBotStatusLabel(status: GroupBotStatus): string {
+  return t(`groupBotStatus.${status}`)
+}
+
+export function groupBotStatusVariant(status: GroupBotStatus): StatusBadgeVariant {
+  switch (status) {
+    case 'member':
+    case 'administrator':
+      return 'success'
+    case 'restricted':
+      return 'warning'
+    case 'left':
+    case 'kicked':
+      return 'error'
+  }
+}
+
+export function menuPostStatusLabel(status: MenuPostStatus): string {
+  return t(`menuPostStatus.${status}`)
+}
+
+export function menuPostStatusVariant(status: MenuPostStatus): StatusBadgeVariant {
+  switch (status) {
+    case 'posted':
+      return 'success'
+    case 'pending':
+      return 'info'
+    case 'failed':
+      return 'error'
+  }
 }

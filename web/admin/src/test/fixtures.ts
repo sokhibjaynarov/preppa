@@ -1,6 +1,7 @@
 import type {
   BillingReportResponse,
   CookActivityResponse,
+  CookBotResponse,
   InvoiceListItem,
   InvoiceListResponse,
   CookDetail,
@@ -141,4 +142,36 @@ export const billingReport: BillingReportResponse = {
   expected: 153_000,
   arrears: 151_000,
   debtors: [{ cookId: 6, cookName: 'Malika', cookStatus: 'past_due', amount: 151_000, invoices: 1, oldestDueAt: '2026-11-07T22:00:00Z' }],
+}
+
+export const cookBot: CookBotResponse = {
+  bot: {
+    username: 'dilnoza_bot',
+    status: 'active',
+    hasMainWebApp: false,
+    setupSteps: [
+      { kind: 'webhook', done: true, lastError: null },
+      { kind: 'photo', done: false, lastError: '400 PHOTO_INVALID' },
+    ],
+    webhook: {
+      botId: 11,
+      checkedAt: new Date(Date.now() - 7 * 60_000).toISOString(),
+      pendingUpdateCount: 4,
+      lastErrorAt: '2026-12-03T05:00:00Z',
+      lastErrorMessage: 'Connection timed out',
+      urlMatches: false,
+      checkError: null,
+    },
+  },
+  groups: [
+    {
+      title: 'IT Park guruhi',
+      memberCount: 42,
+      botStatus: 'kicked',
+      botRemovedAt: '2026-12-03T05:00:00Z',
+      linkedAt: '2026-11-01T05:00:00Z',
+      addressCount: 2,
+      lastPost: { status: 'failed', postedAt: null, error: 'chat not found' },
+    },
+  ],
 }
