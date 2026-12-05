@@ -12,22 +12,22 @@ import { Icon } from '../../ui/Icon.tsx'
 import { List, Row } from '../../ui/list.tsx'
 import { Button, Loading, Screen, Section, Segmented, TextArea } from '../../ui/ui.tsx'
 import { cartLines, cartSubtotal, emptyCart } from '../cart.ts'
-import { OfficePicker } from '../OfficePicker.tsx'
+import { AddressPicker } from '../AddressPicker.tsx'
 import { customerKeys, useCustomerMenu, useMe } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
-import { bonusLine, officeLabel } from '../text.ts'
+import { bonusLine, addressTitle } from '../text.ts'
 import { CustomerError } from '../ui.tsx'
 
 function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
-  const { api, carts, launch } = useCustomerSession()
+  const { api, carts } = useCustomerSession()
   const navigation = useCustomerNavigation()
   const client = useQueryClient()
   const cart = carts.get(menu.id)
-  const [changingOffice, setChangingOffice] = useState(false)
+  const [changingAddress, setChangingAddress] = useState(false)
   const lines = cartLines(cart, menu)
   const subtotal = cartSubtotal(cart, menu)
-  const office = me.profile?.office ?? null
-  const deliveryFee = office?.deliveryFee ?? 0
+  const address = me.profile?.address ?? null
+  const deliveryFee = address?.deliveryFee ?? 0
   const payments: PaymentMethod[] = me.cook.creditAllowed || cart.paymentMethod === 'credit' ? ['cash', 'card', 'credit'] : ['cash', 'card']
 
   const submit = useSave(
@@ -72,7 +72,7 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
   }, [error, code, carts, client, menu.id, navigation])
   const soldOutIds = code === 'sold_out' && error instanceof ApiError && Array.isArray(error.body.menuItemIds) ? (error.body.menuItemIds as number[]) : []
 
-  const canSend = lines.length > 0 && office !== null && menu.acceptingOrders
+  const canSend = lines.length > 0 && address !== null && menu.acceptingOrders
   const label = t(cart.editingOrderId !== null ? 'custSaveChanges' : 'custConfirm', { sum: money(subtotal + deliveryFee) })
   const native = useMainButton(canSend ? { text: label, onClick: send, loading: submit.isPending } : null)
 
@@ -118,21 +118,21 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
           options={payments.map((value) => ({ value, label: t(`pay_${value}`) }))}
         />
       </Section>
-      <Section title={t('office')}>
-        {office && <p className="mb-2 font-semibold">{officeLabel(office.name, office.floorNote)}</p>}
+      <Section title={t('addressLabel')}>
+        {address && <p className="mb-2 font-semibold">{addressTitle(address.name, address.floor)}</p>}
         {menu.progress?.bonuses.map((bonus) => (
           <div key={bonus.ruleId} className="mb-2">
-            <Progress value={menu.progress!.orders} max={bonus.threshold} label={officeLabel(menu.progress!.name, menu.progress!.floorNote)}>
+            <Progress value={menu.progress!.orders} max={bonus.threshold} label={addressTitle(menu.progress!.name, menu.progress!.floor)}>
               {bonusLine(menu.progress!, bonus)}
             </Progress>
           </div>
         ))}
-        {launch.groupRef !== null && !changingOffice && (
-          <Button variant="link" onClick={() => setChangingOffice(true)}>
-            {t('custChangeOffice')}
+        {!changingAddress && (
+          <Button variant="link" onClick={() => setChangingAddress(true)}>
+            {t('custChangeAddress')}
           </Button>
         )}
-        {changingOffice && <OfficePicker current={office} autoSelectSingle={false} onChosen={() => setChangingOffice(false)} />}
+        {changingAddress && <AddressPicker current={address} autoSelectSingle={false} onChosen={() => setChangingAddress(false)} />}
       </Section>
       <Section>
         <p>{t('custSubtotal', { sum: money(subtotal) })}</p>

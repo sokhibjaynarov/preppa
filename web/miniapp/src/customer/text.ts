@@ -1,5 +1,5 @@
 import { ApiError, NetworkError } from '../api/client.ts'
-import type { CustomerOfficeProgress } from '../api/customerTypes.ts'
+import type { CustomerAddressProgress } from '../api/customerTypes.ts'
 import type { BonusProgress } from '../api/types.ts'
 import { t } from '../i18n/index.ts'
 import type { MessageKey } from '../i18n/index.ts'
@@ -23,15 +23,15 @@ export function customerErrorText(error: unknown): string {
   return errorText(error)
 }
 
-/** "IT ofis, 3-qavat". */
-export function officeLabel(name: string, floorNote: string | null): string {
-  return floorNote ? `${name}, ${floorNote}` : name
+/** "IT Park, 3-qavat". */
+export function addressTitle(name: string, floor: string | null): string {
+  return floor ? `${name}, ${floor}` : name
 }
 
-/** "IT ofis, 3-qavat: 7/10 — yana 3 ta buyurtma bo'lsa, yetkazish tekin" (SPEC "Bugungi menyu"). */
-export function bonusLine(progress: CustomerOfficeProgress, bonus: BonusProgress): string {
+/** "IT Park, 3-qavat: 7/10 — yana 3 ta buyurtma bo'lsa, yetkazish tekin" (SPEC "Bugungi menyu"). */
+export function bonusLine(progress: CustomerAddressProgress, bonus: BonusProgress): string {
   const values = {
-    office: officeLabel(progress.name, progress.floorNote),
+    address: addressTitle(progress.name, progress.floor),
     count: String(progress.orders),
     threshold: String(bonus.threshold),
     left: String(bonus.remaining),

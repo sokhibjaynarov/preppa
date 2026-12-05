@@ -4,32 +4,32 @@ import { listClass } from '../../ui/helpers.ts'
 import { t } from '../../i18n/index.ts'
 import { Button, Empty, ErrorText, Field, Loading, Screen, Section, Select } from '../../ui/ui.tsx'
 import { toNumber } from '../../ui/helpers.ts'
-import { keys, useBonusRules, useOffices, useSave } from '../queries.ts'
+import { keys, useBonusRules, useAddresses, useSave } from '../queries.ts'
 import { useApi } from '../routes.ts'
 
 const types: BonusType[] = ['free_delivery', 'gift', 'discount']
 
 /**
- * Bonus qoidalari (SPEC "Bonuslar"): free delivery, a gift or a discount once an office (or every office) reaches a
+ * Bonus qoidalari (SPEC "Bonuslar"): free delivery, a gift or a discount once an address (or every address) reaches a
  * number of orders. Applied once, at the deadline; rules are switched off, not deleted.
  */
 export function BonusRulesScreen() {
   const api = useApi()
   const rules = useBonusRules()
-  const offices = useOffices()
+  const addresses = useAddresses()
   const [type, setType] = useState<BonusType>('free_delivery')
-  const [officeId, setOfficeId] = useState('')
+  const [addressId, setAddressId] = useState('')
   const [threshold, setThreshold] = useState('10')
   const [gift, setGift] = useState('')
   const [percent, setPercent] = useState('')
 
-  const officeName = (id: number | null) =>
-    id === null ? t('allOffices') : (offices.data?.find((office) => office.id === id)?.name ?? '')
+  const addressName = (id: number | null) =>
+    id === null ? t('allAddresses') : (addresses.data?.find((address) => address.id === id)?.name ?? '')
 
   const add = useSave(
     () =>
       api.post<BonusRule>('/api/cook/bonus-rules', {
-        officeId: officeId ? Number(officeId) : null,
+        addressId: addressId ? Number(addressId) : null,
         type,
         threshold: toNumber(threshold) ?? 0,
         giftText: type === 'gift' ? gift.trim() : null,
@@ -52,7 +52,7 @@ export function BonusRulesScreen() {
         {rules.data?.map((rule) => (
           <li key={rule.id}>
             <span className={rule.active ? undefined : 'text-tg-hint'}>
-              {t('ruleLine', { type: t(`type_${rule.type}`), threshold: String(rule.threshold), office: officeName(rule.officeId) })}
+              {t('ruleLine', { type: t(`type_${rule.type}`), threshold: String(rule.threshold), address: addressName(rule.addressId) })}
               {rule.giftText && ` · ${rule.giftText}`}
               {rule.discountPercent !== null && ` · ${rule.discountPercent}%`}
             </span>
@@ -70,10 +70,10 @@ export function BonusRulesScreen() {
           options={types.map((value) => ({ value, label: t(`type_${value}`) }))}
         />
         <Select
-          label={t('office')}
-          value={officeId}
-          onChange={(event) => setOfficeId(event.target.value)}
-          options={[{ value: '', label: t('allOffices') }, ...(offices.data ?? []).map((office) => ({ value: String(office.id), label: office.name }))]}
+          label={t('addressLabel')}
+          value={addressId}
+          onChange={(event) => setAddressId(event.target.value)}
+          options={[{ value: '', label: t('allAddresses') }, ...(addresses.data ?? []).map((address) => ({ value: String(address.id), label: address.name }))]}
         />
         <Field label={t('threshold')} inputMode="numeric" value={threshold} onChange={(event) => setThreshold(event.target.value)} />
         {type === 'gift' && <Field label={t('giftText')} value={gift} onChange={(event) => setGift(event.target.value)} maxLength={100} />}

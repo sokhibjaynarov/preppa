@@ -20,8 +20,8 @@ const OrderFormScreen = lazy(() => import('./screens/OrderFormScreen.tsx').then(
 const DishesScreen = lazy(() => import('./screens/DishesScreen.tsx').then((module) => ({ default: module.DishesScreen })))
 const DishScreen = lazy(() => import('./screens/DishScreen.tsx').then((module) => ({ default: module.DishScreen })))
 const MoreScreen = lazy(() => import('./screens/MoreScreen.tsx').then((module) => ({ default: module.MoreScreen })))
-const OfficesScreen = lazy(() => import('./screens/OfficesScreen.tsx').then((module) => ({ default: module.OfficesScreen })))
-const OfficeScreen = lazy(() => import('./screens/OfficeScreen.tsx').then((module) => ({ default: module.OfficeScreen })))
+const AddressesScreen = lazy(() => import('./screens/AddressesScreen.tsx').then((module) => ({ default: module.AddressesScreen })))
+const AddressScreen = lazy(() => import('./screens/AddressScreen.tsx').then((module) => ({ default: module.AddressScreen })))
 const BonusRulesScreen = lazy(() => import('./screens/BonusRulesScreen.tsx').then((module) => ({ default: module.BonusRulesScreen })))
 const GroupsScreen = lazy(() => import('./screens/GroupsScreen.tsx').then((module) => ({ default: module.GroupsScreen })))
 const GroupScreen = lazy(() => import('./screens/GroupScreen.tsx').then((module) => ({ default: module.GroupScreen })))
@@ -63,10 +63,10 @@ function screenFor(route: CookRoute) {
       return <DishScreen id={route.id} />
     case 'more':
       return <MoreScreen />
-    case 'offices':
-      return <OfficesScreen />
-    case 'office':
-      return <OfficeScreen id={route.id} />
+    case 'addresses':
+      return <AddressesScreen />
+    case 'address':
+      return <AddressScreen id={route.id} />
     case 'bonus-rules':
       return <BonusRulesScreen />
     case 'groups':

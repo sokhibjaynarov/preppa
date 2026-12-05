@@ -29,7 +29,7 @@ export function Stat({ value, label }: { value: ReactNode; label: string }) {
   )
 }
 
-/** Progress towards a threshold (an office bonus); a count past the threshold shows a full bar. */
+/** Progress towards a threshold (an address bonus); a count past the threshold shows a full bar. */
 export function Progress({ value, max, label, children }: { value: number; max: number; label: string; children?: ReactNode }) {
   const shown = Math.min(value, max)
   const percent = max > 0 ? Math.min(100, (value / max) * 100) : 100

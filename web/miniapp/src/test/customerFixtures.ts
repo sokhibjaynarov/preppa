@@ -1,15 +1,46 @@
-import type { CustomerMe, CustomerMenu, CustomerOffice, CustomerOrder } from '../api/customerTypes.ts'
+import type { CustomerMe, CustomerMenu, CustomerAddress, CustomerOrder } from '../api/customerTypes.ts'
 
 export const groupRef = '17_0123456789abcdef'
 
-export const itOffice: CustomerOffice = { id: 3, name: 'IT ofis', address: 'Amir Temur 1', floorNote: '3-qavat', deliveryFee: 5000 }
+export const itPark: CustomerAddress = {
+  id: 3,
+  kind: 'shared',
+  name: 'IT Park',
+  lat: 41.3385,
+  lng: 69.3342,
+  addressText: 'Amir Temur 1',
+  entrance: null,
+  floor: '3-qavat',
+  apartment: null,
+  landmark: null,
+  note: null,
+  deliveryFee: 5000,
+  isDefault: true,
+}
+
+/** A customer's own address ("Uy"): no bonuses, the cook's default fee. */
+export const home: CustomerAddress = {
+  id: 30,
+  kind: 'personal',
+  name: 'Uy',
+  lat: 41.2875,
+  lng: 69.2041,
+  addressText: "Navoiy ko'chasi 12",
+  entrance: '2',
+  floor: '4',
+  apartment: '17',
+  landmark: 'Makro yonida',
+  note: null,
+  deliveryFee: 8000,
+  isDefault: false,
+}
 
 export function me(overrides: Partial<CustomerMe> = {}): CustomerMe {
   return {
     cook: { name: 'Malika opa', photoUrl: null, creditAllowed: false },
     user: { firstName: 'Aziz', phone: '+998901234567', language: 'uz' },
     phoneVerified: true,
-    profile: { id: 9, office: itOffice, canMessage: true, remindersEnabled: false },
+    profile: { id: 9, address: itPark, canMessage: true, remindersEnabled: false },
     isPreview: false,
     ...overrides,
   }
@@ -34,9 +65,9 @@ export function customerMenu(overrides: Partial<CustomerMenu> = {}): CustomerMen
       { id: 12, dishId: 2, name: 'Salat', description: null, category: 'salad', photoUrl: null, price: 12000, remaining: null, soldOut: false },
     ],
     progress: {
-      officeId: 3,
-      name: 'IT ofis',
-      floorNote: '3-qavat',
+      addressId: 3,
+      name: 'IT Park',
+      floor: '3-qavat',
       orders: 7,
       bonuses: [{ ruleId: 1, type: 'free_delivery', threshold: 10, reached: false, remaining: 3, giftText: null, discountPercent: null }],
     },
@@ -53,8 +84,20 @@ export function customerOrder(overrides: Partial<CustomerOrder> = {}): CustomerO
     deadlineAt: '2099-12-05T06:00:00Z',
     status: 'accepted',
     editable: true,
-    officeId: 3,
-    officeName: 'IT ofis',
+    addressId: 3,
+    addressName: 'IT Park',
+    address: {
+      kind: 'shared',
+      name: 'IT Park',
+      lat: 41.3385,
+      lng: 69.3342,
+      addressText: 'Amir Temur 1',
+      entrance: null,
+      floor: '3-qavat',
+      apartment: null,
+      landmark: null,
+      note: null,
+    },
     items: [{ menuItemId: 11, dishId: 1, name: 'Plov', qty: 2, unitPrice: 30000, lineTotal: 60000 }],
     subtotal: 60000,
     deliveryFee: 5000,

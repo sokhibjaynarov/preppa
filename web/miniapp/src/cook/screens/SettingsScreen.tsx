@@ -66,6 +66,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
     creditBlock,
     language,
     notifyEachOrder,
+    defaultDeliveryFee: settings.defaultDeliveryFee,
   })
 
   const save = useSave(() => api.put<CookSettings>('/api/cook/settings', input()), [keys.settings])

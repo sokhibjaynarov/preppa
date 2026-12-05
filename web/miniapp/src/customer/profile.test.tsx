@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { CustomerMe } from '../api/customerTypes.ts'
 import { setLanguage } from '../i18n/index.ts'
-import { customerMenu, groupRef, itOffice, me } from '../test/customerFixtures.ts'
+import { customerMenu, groupRef, itPark, me } from '../test/customerFixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCustomer } from '../test/renderCustomer.tsx'
 
@@ -38,34 +38,22 @@ describe('customer profile', () => {
     expect(await screen.findByRole('heading', { name: 'Меню на сегодня' })).toBeInTheDocument()
   })
 
-  it('changes the office only among the group offices', async () => {
+  it('changes the address only among the group and own addresses', async () => {
     const user = userEvent.setup()
-    const bank = { id: 4, name: 'Bank', address: null, floorNote: null, deliveryFee: 7000 }
+    const bank = { ...itPark, id: 4, name: 'Bank', addressText: null, floor: null, deliveryFee: 7000, isDefault: false }
     const { api, calls } = fakeApi({
       'GET /api/customer/me': me(),
       'GET /api/customer/menus/5': customerMenu(),
-      [`GET /api/customer/offices?group=${groupRef}`]: [itOffice, bank],
-      'PATCH /api/customer/profile': me({ profile: { id: 9, office: bank, canMessage: true, remindersEnabled: false } }),
+      [`GET /api/customer/addresses?group=${groupRef}`]: [itPark, bank],
+      'PATCH /api/customer/profile': me({ profile: { id: 9, address: bank, canMessage: true, remindersEnabled: false } }),
     })
     renderCustomer(api, { groupRef })
 
     await user.click(await screen.findByRole('button', { name: 'Profil' }))
-    await user.click(await screen.findByRole('button', { name: 'Ofisni almashtirish' }))
+    await user.click(await screen.findByRole('button', { name: 'Manzilni almashtirish' }))
     await user.click(await screen.findByRole('button', { name: /Bank/ }))
 
     expect(await screen.findByText('Bank')).toBeInTheDocument()
-    expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ officeId: 4, group: groupRef })
-  })
-
-  it('without a group offers no office list, only the request', async () => {
-    const user = userEvent.setup()
-    const { api, calls } = fakeApi({ 'GET /api/customer/me': me(), 'GET /api/customer/menus/5': customerMenu() })
-    renderCustomer(api, { groupRef: null })
-
-    await user.click(await screen.findByRole('button', { name: 'Profil' }))
-    await user.click(await screen.findByRole('button', { name: 'Ofisni almashtirish' }))
-
-    expect(await screen.findByRole('button', { name: "So'rov yuborish" })).toBeInTheDocument()
-    expect(calls.some((call) => call.path.startsWith('/api/customer/offices'))).toBe(false)
+    expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ addressId: 4, group: groupRef })
   })
 })

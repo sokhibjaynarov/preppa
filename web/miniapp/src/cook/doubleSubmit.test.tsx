@@ -22,7 +22,7 @@ function held<T>(value: T) {
   return { promise, release: () => act(async () => release()) }
 }
 
-const office = { id: 3, name: 'IT Park', address: null, lat: null, lng: null, floorNote: null, contactName: null, contactPhone: null, deliveryFee: 5000, active: true }
+const address = { id: 3, name: 'IT Park', address: null, lat: null, lng: null, floorNote: null, contactName: null, contactPhone: null, deliveryFee: 5000, active: true }
 
 describe('A second tap while saving creates nothing twice', () => {
   it('dish', async () => {
@@ -39,12 +39,12 @@ describe('A second tap while saving creates nothing twice', () => {
     expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1)
   })
 
-  it('office', async () => {
+  it('addressLabel', async () => {
     const user = userEvent.setup()
-    const answer = held(office)
-    const { api, calls } = fakeApi({ 'GET /api/cook/offices': [], 'POST /api/cook/offices': () => answer.promise })
+    const answer = held(address)
+    const { api, calls } = fakeApi({ 'GET /api/cook/addresses': [], 'POST /api/cook/addresses': () => answer.promise })
 
-    renderCook(api, { name: 'office' })
+    renderCook(api, { name: 'address' })
     await user.type(await screen.findByLabelText('Nomi'), 'IT Park')
     await user.type(screen.getByLabelText("Yetkazish narxi (so'm)"), '5000')
     doubleTap(screen.getByRole('button', { name: 'Saqlash' }))
@@ -54,8 +54,8 @@ describe('A second tap while saving creates nothing twice', () => {
   })
 
   it('bonus rule', async () => {
-    const answer = held({ id: 1, officeId: null, type: 'free_delivery', threshold: 10, giftText: null, discountPercent: null, active: true })
-    const { api, calls } = fakeApi({ 'GET /api/cook/bonus-rules': [], 'GET /api/cook/offices': [], 'POST /api/cook/bonus-rules': () => answer.promise })
+    const answer = held({ id: 1, addressId: null, type: 'free_delivery', threshold: 10, giftText: null, discountPercent: null, active: true })
+    const { api, calls } = fakeApi({ 'GET /api/cook/bonus-rules': [], 'GET /api/cook/addresses': [], 'POST /api/cook/bonus-rules': () => answer.promise })
 
     renderCook(api, { name: 'bonus-rules' })
     doubleTap(await screen.findByRole('button', { name: "Qoida qo'shish" }))
@@ -70,8 +70,8 @@ describe('A second tap while saving creates nothing twice', () => {
     const answer = held({ order: { id: 31 }, creditLimitExceeded: false })
     const { api, calls } = fakeApi({
       'GET /api/cook/menus/5': open,
-      'GET /api/cook/customers': [{ id: 21, userId: 1, firstName: 'Dilnoza', phone: null, officeId: 3 }],
-      'GET /api/cook/offices': [office],
+      'GET /api/cook/customers': [{ id: 21, userId: 1, firstName: 'Dilnoza', phone: null, addressId: 3 }],
+      'GET /api/cook/addresses': [address],
       'POST /api/cook/menus/5/orders': () => answer.promise,
     })
 

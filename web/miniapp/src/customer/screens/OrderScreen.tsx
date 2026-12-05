@@ -69,7 +69,7 @@ function OrderBody({ order, notice }: { order: CustomerOrder; notice?: 'placed' 
         <p className="mt-3 border-t border-tg-line pt-3 text-xl font-extrabold">{t('totalSum', { sum: money(order.total) })}</p>
       </Section>
       <Section>
-        <p>{t('custOfficeLine', { office: order.officeName })}</p>
+        <p>{t('custAddressLine', { address: order.addressName })}</p>
         <p>{t('custPaymentLine', { payment: t(`pay_${order.paymentMethod}`) })}</p>
         {order.comment && <p className="break-words">{t('custCommentLine', { comment: order.comment })}</p>}
         {order.paidStatus === 'paid' && (

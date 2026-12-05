@@ -16,7 +16,7 @@ import type { Cart } from '../cart.ts'
 import { useCustomerMenu, useCustomerOrder, useMe } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
 import { DishCard } from '../DishCard.tsx'
-import { bonusLine, officeLabel } from '../text.ts'
+import { bonusLine, addressTitle } from '../text.ts'
 import { CustomerError } from '../ui.tsx'
 
 function MenuBody({ menu, me, editOrderId, notice }: { menu: CustomerMenu; me: CustomerMe | undefined; editOrderId?: number; notice?: 'already_ordered' }) {
@@ -50,7 +50,7 @@ function MenuBody({ menu, me, editOrderId, notice }: { menu: CustomerMenu; me: C
 
   const next = () => {
     const profile = me?.profile
-    navigation.push(profile?.office ? { name: 'cart', menuId: menu.id } : { name: 'onboarding', menuId: menu.id })
+    navigation.push(profile?.address ? { name: 'cart', menuId: menu.id } : { name: 'onboarding', menuId: menu.id })
   }
 
   const showButton = !readOnly && hasLines && (!orderId || cart.editingOrderId === orderId)
@@ -79,7 +79,7 @@ function MenuBody({ menu, me, editOrderId, notice }: { menu: CustomerMenu; me: C
       {menu.progress && menu.progress.bonuses.length > 0 && (
         <div className="mb-3 grid gap-3 rounded-card bg-success/10 p-3">
           {menu.progress.bonuses.map((bonus) => (
-            <Progress key={bonus.ruleId} value={menu.progress!.orders} max={bonus.threshold} label={officeLabel(menu.progress!.name, menu.progress!.floorNote)}>
+            <Progress key={bonus.ruleId} value={menu.progress!.orders} max={bonus.threshold} label={addressTitle(menu.progress!.name, menu.progress!.floor)}>
               {bonusLine(menu.progress!, bonus)}
             </Progress>
           ))}

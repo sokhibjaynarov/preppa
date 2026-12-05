@@ -5,10 +5,10 @@ import type { Language } from '../../api/types.ts'
 import { useSave } from '../../api/useSave.ts'
 import { t } from '../../i18n/index.ts'
 import { Button, Check, Field, Loading, Screen, Section, Select, Status } from '../../ui/ui.tsx'
-import { OfficePicker } from '../OfficePicker.tsx'
+import { AddressPicker } from '../AddressPicker.tsx'
 import { customerKeys, useMe } from '../queries.ts'
 import { useCustomerSession } from '../routes.ts'
-import { officeLabel } from '../text.ts'
+import { addressTitle } from '../text.ts'
 import { CustomerError } from '../ui.tsx'
 
 const languages: Language[] = ['uz', 'ru']
@@ -18,7 +18,7 @@ function ProfileForm({ me }: { me: CustomerMe }) {
   const client = useQueryClient()
   const [name, setName] = useState(me.user.firstName)
   const [saved, setSaved] = useState(false)
-  const [changingOffice, setChangingOffice] = useState(false)
+  const [changingAddress, setChangingAddress] = useState(false)
   const save = useSave(
     (patch: CustomerProfilePatch) => api.patch<CustomerMe>('/api/customer/profile', patch),
     [],
@@ -29,7 +29,7 @@ function ProfileForm({ me }: { me: CustomerMe }) {
     },
   )
   const profile = me.profile
-  const office = profile?.office ?? null
+  const address = profile?.address ?? null
   const readOnly = preview || profile === null
 
   return (
@@ -52,14 +52,14 @@ function ProfileForm({ me }: { me: CustomerMe }) {
           {t('phone')}: {me.user.phone ?? <span className="text-tg-hint">{t('custPhoneNotVerified')}</span>}
         </p>
       </Section>
-      <Section title={t('office')}>
-        <p>{office ? officeLabel(office.name, office.floorNote) : <span className="text-tg-hint">{t('custNoOfficeYet')}</span>}</p>
-        {!readOnly && !changingOffice && (
-          <Button variant="link" onClick={() => setChangingOffice(true)}>
-            {t('custChangeOffice')}
+      <Section title={t('addressLabel')}>
+        <p>{address ? addressTitle(address.name, address.floor) : <span className="text-tg-hint">{t('custNoAddressYet')}</span>}</p>
+        {!readOnly && !changingAddress && (
+          <Button variant="link" onClick={() => setChangingAddress(true)}>
+            {t('custChangeAddress')}
           </Button>
         )}
-        {changingOffice && <OfficePicker current={office} autoSelectSingle={false} onChosen={() => setChangingOffice(false)} />}
+        {changingAddress && <AddressPicker current={address} autoSelectSingle={false} onChosen={() => setChangingAddress(false)} />}
       </Section>
       <Section>
         <Select
@@ -83,7 +83,7 @@ function ProfileForm({ me }: { me: CustomerMe }) {
   )
 }
 
-/** "Profil" (SPEC "Mijoz Mini App'i" 6): name, phone, office, language, deadline reminder. */
+/** "Profil" (SPEC "Mijoz Mini App'i" 6): name, phone, address, language, deadline reminder. */
 export function ProfileScreen() {
   const me = useMe()
   return (

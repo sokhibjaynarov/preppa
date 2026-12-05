@@ -6,7 +6,7 @@ import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { Button, Confirm, ErrorText, Field, Loading, Screen, Section, Select, Status, TextArea } from '../../ui/ui.tsx'
 import { toNumber } from '../../ui/helpers.ts'
-import { keys, useCustomers, useMenu, useMenuOrders, useOffices, useSave } from '../queries.ts'
+import { keys, useCustomers, useMenu, useMenuOrders, useAddresses, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
 const payments: PaymentMethod[] = ['cash', 'card', 'credit']
@@ -18,7 +18,7 @@ function NewCustomer({ onAdded }: { onAdded: (customer: Customer) => void }) {
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const add = useSave(
-    () => api.post<Customer>('/api/cook/customers', { name, phone, officeId: null }),
+    () => api.post<Customer>('/api/cook/customers', { name, phone, addressId: null }),
     [keys.customers],
     (customer) => {
       setOpen(false)
@@ -42,12 +42,12 @@ function NewCustomer({ onAdded }: { onAdded: (customer: Customer) => void }) {
 function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: Customer[]; order?: Order; notice?: 'already_ordered' | 'credit_limit' }) {
   const api = useApi()
   const navigation = useNavigation()
-  const offices = useOffices()
+  const addresses = useAddresses()
   const [requestId] = useState(() => globalThis.crypto.randomUUID())
   const [added, setAdded] = useState<Customer[]>([])
   const all = [...customers, ...added.filter((extra) => !customers.some((customer) => customer.id === extra.id))]
   const [customerId, setCustomerId] = useState(order ? String(order.customerId) : '')
-  const [officeId, setOfficeId] = useState(order ? String(order.officeId) : '')
+  const [addressId, setAddressId] = useState(order ? String(order.addressId) : '')
   const [qty, setQty] = useState<Record<number, string>>(() =>
     Object.fromEntries(menu.items.map((item) => [item.id, String(order?.items.find((line) => line.menuItemId === item.id)?.qty ?? 0)])),
   )
@@ -59,14 +59,14 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
 
   const chooseCustomer = (id: string) => {
     setCustomerId(id)
-    const office = all.find((customer) => String(customer.id) === id)?.officeId
-    if (office) setOfficeId(String(office))
+    const address = all.find((customer) => String(customer.id) === id)?.addressId
+    if (address) setAddressId(String(address))
   }
 
   const items = menu.items
     .map((item) => ({ menuItemId: item.id, qty: toNumber(qty[item.id] ?? '0') ?? 0 }))
     .filter((line) => line.qty > 0)
-  const fields = { officeId: officeId ? Number(officeId) : null, items, paymentMethod: payment, comment: comment.trim() || null }
+  const fields = { addressId: addressId ? Number(addressId) : null, items, paymentMethod: payment, comment: comment.trim() || null }
 
   const save = useSave(
     () =>
@@ -130,10 +130,10 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
           </>
         )}
         <Select
-          label={t('office')}
-          value={officeId}
-          onChange={(event) => setOfficeId(event.target.value)}
-          options={[{ value: '', label: t('customerOffice') }, ...(offices.data ?? []).map((office) => ({ value: String(office.id), label: office.name }))]}
+          label={t('addressLabel')}
+          value={addressId}
+          onChange={(event) => setAddressId(event.target.value)}
+          options={[{ value: '', label: t('customerAddress') }, ...(addresses.data ?? []).map((address) => ({ value: String(address.id), label: address.name }))]}
         />
       </Section>
       <Section title={t('menuDishes')}>

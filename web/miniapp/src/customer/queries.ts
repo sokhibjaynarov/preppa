@@ -14,7 +14,7 @@ export const customerKeys = {
   order: (id: number) => ['customer', 'order', id] as const,
   orders: ['customer', 'orders'] as const,
   balance: ['customer', 'balance'] as const,
-  offices: (group: string) => ['customer', 'offices', group] as const,
+  addresses: (group: string) => ['customer', 'addresses', group] as const,
 }
 
 export function useMe(refetchInterval: number | false = false) {
@@ -58,12 +58,16 @@ export function useBalance(enabled: boolean) {
   return useQuery({ queryKey: customerKeys.balance, queryFn: ({ signal }) => api.get<C.CustomerBalance>('/api/customer/balance', signal), enabled })
 }
 
-/** The offices linked to the group the customer came from; nothing without a group ref. */
-export function useGroupOffices(groupRef: string | null) {
+/**
+ * The addresses the customer may order to: their own personal ones, their default, and the shared addresses linked to
+ * the group they came from (signed ref). The cook's whole list of shared addresses is never shown.
+ */
+export function useCustomerAddresses(groupRef: string | null, enabled = true) {
   const { api } = useCustomerSession()
   return useQuery({
-    queryKey: customerKeys.offices(groupRef ?? ''),
-    queryFn: ({ signal }) => api.get<C.CustomerOffice[]>(`/api/customer/offices?group=${encodeURIComponent(groupRef!)}`, signal),
-    enabled: groupRef !== null,
+    queryKey: customerKeys.addresses(groupRef ?? ''),
+    queryFn: ({ signal }) =>
+      api.get<C.CustomerAddress[]>(groupRef ? `/api/customer/addresses?group=${encodeURIComponent(groupRef)}` : '/api/customer/addresses', signal),
+    enabled,
   })
 }

@@ -15,7 +15,7 @@ export const keys = {
   orders: (menuId: number) => ['orders', menuId] as const,
   summary: (menuId: number) => ['summary', menuId] as const,
   customers: ['customers'] as const,
-  offices: (active: boolean) => ['offices', active] as const,
+  addresses: (active: boolean) => ['addresses', active] as const,
   bonusRules: ['bonus-rules'] as const,
   groups: ['groups'] as const,
   groupLink: ['group-link'] as const,
@@ -86,11 +86,11 @@ export function useCustomers() {
   return useQuery({ queryKey: keys.customers, queryFn: ({ signal }) => api.get<T.Customer[]>('/api/cook/customers', signal) })
 }
 
-export function useOffices(active = true) {
+export function useAddresses(active = true) {
   const api = useApi()
   return useQuery({
-    queryKey: keys.offices(active),
-    queryFn: ({ signal }) => api.get<T.Office[]>(active ? '/api/cook/offices' : '/api/cook/offices?active=false', signal),
+    queryKey: keys.addresses(active),
+    queryFn: ({ signal }) => api.get<T.Address[]>(active ? '/api/cook/addresses' : '/api/cook/addresses?active=false', signal),
   })
 }
 

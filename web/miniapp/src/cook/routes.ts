@@ -15,8 +15,8 @@ export type CookRoute =
   | { name: 'dishes' }
   | { name: 'dish'; id?: number }
   | { name: 'more' }
-  | { name: 'offices' }
-  | { name: 'office'; id?: number }
+  | { name: 'addresses' }
+  | { name: 'address'; id?: number }
   | { name: 'bonus-rules' }
   | { name: 'groups' }
   | { name: 'group'; id: number }

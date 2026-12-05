@@ -57,21 +57,21 @@ function MenuToday({ today }: { today: Today }) {
           <Tile icon="edit" label={t('summaryTitle')} onClick={() => navigation.push({ name: 'summary', menuId: menu.id })} />
         )}
       </TileGrid>
-      {today.offices.length > 0 && (
+      {today.addresses.length > 0 && (
         <>
-          <h2 className="mb-2 text-lg font-extrabold">{t('officesTitle')}</h2>
+          <h2 className="mb-2 text-lg font-extrabold">{t('addressesTitle')}</h2>
           <ul className="grid gap-2">
-            {today.offices.map((office) => (
-              <li key={office.officeId} className="grid gap-2 rounded-card border border-tg-line p-3.5">
+            {today.addresses.map((address) => (
+              <li key={address.addressId} className="grid gap-2 rounded-card border border-tg-line p-3.5">
                 <div className="flex items-baseline justify-between gap-3">
-                  <b className="min-w-0 break-words">{office.name}</b>
-                  <span className="shrink-0 text-sm font-semibold text-tg-hint">{t('officeCount', { count: String(office.orders) })}</span>
+                  <b className="min-w-0 break-words">{address.name}</b>
+                  <span className="shrink-0 text-sm font-semibold text-tg-hint">{t('addressCount', { count: String(address.orders) })}</span>
                 </div>
-                {office.bonuses.length === 0 ? (
+                {address.bonuses.length === 0 ? (
                   <p className="text-sm text-tg-hint">{t('noBonus')}</p>
                 ) : (
-                  office.bonuses.map((bonus) => (
-                    <Progress key={bonus.ruleId} value={office.orders} max={bonus.threshold} label={office.name}>
+                  address.bonuses.map((bonus) => (
+                    <Progress key={bonus.ruleId} value={address.orders} max={bonus.threshold} label={address.name}>
                       <span className={bonus.reached ? 'font-semibold text-success' : undefined}>{bonusText(bonus)}</span>
                     </Progress>
                   ))
@@ -85,7 +85,7 @@ function MenuToday({ today }: { today: Today }) {
   )
 }
 
-/** Bugun (SPEC "Oshpaz paneli" 2): today's menu, orders and their total, deadline timer, office bonus progress. */
+/** Bugun (SPEC "Oshpaz paneli" 2): today's menu, orders and their total, deadline timer, address bonus progress. */
 export function TodayScreen() {
   const today = useToday()
   const start = useStart()

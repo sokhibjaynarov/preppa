@@ -8,7 +8,7 @@ function fill(bar: HTMLElement): HTMLElement {
 }
 
 describe('Progress', () => {
-  it('stops at the threshold when an office goes past it (12 of 10)', () => {
+  it('stops at the threshold when an address goes past it (12 of 10)', () => {
     render(<Progress value={12} max={10} label="Uzcard" />)
     const bar = screen.getByRole('progressbar', { name: 'Uzcard' })
     expect(bar).toHaveAttribute('aria-valuenow', '10')

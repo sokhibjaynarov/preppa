@@ -1,10 +1,17 @@
 // Shapes of the customer API (src/Api/Customers/CustomerContracts.cs). Enum values are the database's snake_case text.
 
-import type { BonusProgress, DishCategory, Language, MenuStatus, OrderStatus, PaymentMethod } from './types.ts'
+import type { AddressFields, AddressKind, AddressSnapshot, BonusProgress, DishCategory, Language, MenuStatus, OrderStatus, PaymentMethod } from './types.ts'
 
-export type CustomerOffice = { id: number; name: string; address: string | null; floorNote: string | null; deliveryFee: number }
+/**
+ * An address as the customer sees it: their own personal one or a shared one they may use (never its contact person).
+ * `deliveryFee`: the shared address's own fee, or the cook's default fee for a personal one.
+ */
+export type CustomerAddress = AddressFields & { id: number; kind: AddressKind; deliveryFee: number; isDefault: boolean }
 
-export type CustomerProfile = { id: number; office: CustomerOffice | null; canMessage: boolean; remindersEnabled: boolean }
+/** A personal address from the form; `clientRequestId` makes a second "Saqlash" create nothing new. */
+export type CustomerAddressInput = AddressFields & { clientRequestId?: string }
+
+export type CustomerProfile = { id: number; address: CustomerAddress | null; canMessage: boolean; remindersEnabled: boolean }
 
 export type CustomerMe = {
   cook: { name: string; photoUrl: string | null; creditAllowed: boolean }
@@ -19,7 +26,7 @@ export type CustomerProfilePatch = {
   firstName?: string
   language?: Language
   remindersEnabled?: boolean
-  officeId?: number
+  addressId?: number
   group?: string
 }
 
@@ -35,7 +42,7 @@ export type CustomerMenuItem = {
   soldOut: boolean
 }
 
-export type CustomerOfficeProgress = { officeId: number; name: string; floorNote: string | null; orders: number; bonuses: BonusProgress[] }
+export type CustomerAddressProgress = { addressId: number; name: string; floor: string | null; orders: number; bonuses: BonusProgress[] }
 
 export type CustomerMenu = {
   id: number
@@ -46,7 +53,7 @@ export type CustomerMenu = {
   status: MenuStatus
   acceptingOrders: boolean
   items: CustomerMenuItem[]
-  progress: CustomerOfficeProgress | null
+  progress: CustomerAddressProgress | null
   myOrderId: number | null
 }
 
@@ -59,8 +66,9 @@ export type CustomerOrder = {
   deadlineAt: string
   status: OrderStatus
   editable: boolean
-  officeId: number
-  officeName: string
+  addressId: number
+  addressName: string
+  address: AddressSnapshot
   items: CustomerOrderItem[]
   subtotal: number
   deliveryFee: number
