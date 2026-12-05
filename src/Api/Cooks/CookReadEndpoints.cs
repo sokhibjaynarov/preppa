@@ -16,7 +16,8 @@ public sealed record CookOrderResponse(
     long Total,
     PaidStatus PaidStatus);
 
-public sealed record CookCustomerResponse(long Id, long UserId, string FirstName, string? Phone, long? AddressId);
+/// <param name="ManagedByCook">A phone customer (no Telegram): the cook keeps their personal addresses (plan decision 6).</param>
+public sealed record CookCustomerResponse(long Id, long UserId, string FirstName, string? Phone, long? AddressId, bool ManagedByCook);
 
 public static class CookReadEndpoints
 {
@@ -43,7 +44,7 @@ public static class CookReadEndpoints
         {
             var customer = await db.CookCustomers
                 .Where(c => c.Id == id)
-                .Select(c => new CookCustomerResponse(c.Id, c.UserId, c.User.FirstName, c.User.Phone, c.DefaultAddressId))
+                .Select(c => new CookCustomerResponse(c.Id, c.UserId, c.User.FirstName, c.User.Phone, c.DefaultAddressId, c.User.TelegramUserId == null))
                 .SingleOrDefaultAsync(cancellationToken);
             return customer is null ? TypedResults.NotFound() : TypedResults.Ok(customer);
         });

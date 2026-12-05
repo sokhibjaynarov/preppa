@@ -71,7 +71,7 @@ public sealed class CookNotifications(
             cancellationToken,
             ("date", Date(data.Menu.Date)),
             ("name", placed.CustomerName),
-            ("address", data.Addresses[order.AddressId].Name),
+            ("address", data.Addresses[order.AddressId].Title),
             ("items", DeadlineSummary.Items(placed.Lines)),
             ("total", DeadlineSummary.Format(order.Total)),
             ("kitchen", string.Join('\n', data.Kitchen.Select(line => string.Create(CultureInfo.InvariantCulture, $"{line.Name} × {line.Qty}")))));
@@ -96,7 +96,7 @@ public sealed class CookNotifications(
             order.CookId,
             cancellationToken,
             ("name", placed.CustomerName),
-            ("address", data.Addresses[order.AddressId].Name),
+            ("address", data.Addresses[order.AddressId].Title),
             ("items", DeadlineSummary.Items(placed.Lines)),
             ("total", DeadlineSummary.Format(order.Total))));
     }
@@ -175,7 +175,7 @@ public sealed class CookNotifications(
                 language,
                 cookId,
                 cancellationToken,
-                ("address", address.Name),
+                ("address", address.Title),
                 ("orders", data.Orders.Count(order => order.AddressId == address.Id).ToString(CultureInfo.InvariantCulture))));
         }
     }

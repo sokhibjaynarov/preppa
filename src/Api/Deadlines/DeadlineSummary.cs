@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Oshpazim.Api.Telegram;
 using Oshpazim.Domain;
 using Oshpazim.Domain.Bonuses;
+using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
 using Oshpazim.Domain.Users;
@@ -27,8 +28,18 @@ public sealed record SummaryOrder(
 
 public sealed record SummaryLine(long MenuItemId, string Name, DishCategory Category, int Qty);
 
+/// <summary>
+/// One delivery stop: an address of the menu's orders, as its first order copied it (<c>orders.address_snapshot</c>).
+/// <see cref="ContactName"/> and <see cref="ContactPhone"/>: the contact person at a shared address; the customer and
+/// their phone (<c>users.phone</c>) at a personal one.
+/// </summary>
 public sealed record SummaryAddress(
-    long Id, string Name, string? AddressText, string? FloorNote, string? ContactName, string? ContactPhone);
+    long Id, AddressKind Kind, string Name, double? Lat, double? Lng, string? AddressText, string? Entrance, string? Floor,
+    string? Apartment, string? Landmark, string? Note, string? ContactName, string? ContactPhone)
+{
+    /// <summary>The stop's heading: a shared address by name, a personal one by the customer ("Aziza (Uy)").</summary>
+    public string Title => Kind == AddressKind.Shared ? Name : $"{ContactName} ({Name})";
+}
 
 /// <summary>Everything the three lists are made of; the Mini App's "Xulosa" screen shows the same data.</summary>
 public sealed record SummaryData(
@@ -48,9 +59,14 @@ public sealed record SummaryData(
         .OrderBy(line => line.Category).ThenBy(line => line.Name, StringComparer.Ordinal)
         .ToList();
 
-    /// <summary>Addresses with orders, by name: the packing and delivery order.</summary>
+    /// <summary>The packing and delivery order: shared addresses by name, then personal ones by the customer's name.</summary>
     public IReadOnlyList<SummaryAddress> AddressesInOrder => Orders.Select(order => order.AddressId).Distinct()
-        .Select(id => Addresses[id]).OrderBy(address => address.Name, StringComparer.Ordinal).ToList();
+        .Select(id => Addresses[id])
+        .OrderBy(address => address.Kind == AddressKind.Shared ? 0 : 1)
+        .ThenBy(address => address.Kind == AddressKind.Shared ? address.Name : address.ContactName, StringComparer.Ordinal)
+        .ThenBy(address => address.Name, StringComparer.Ordinal)
+        .ThenBy(address => address.Id)
+        .ToList();
 
     /// <summary>Cash the courier collects at an address: unpaid cash orders.</summary>
     public long CashFor(long addressId) => Orders
@@ -60,7 +76,8 @@ public sealed record SummaryData(
 
 /// <summary>
 /// The deadline summary (SPEC "Oshpaz paneli" 6): kitchen list (dish × portions), packing list (address → customer →
-/// dishes, comment and gift) and delivery list (addresses in order, address, floor, contact and phone, cash to collect).
+/// dishes, comment and gift) and delivery list (stops in order from the orders' address copies: address fields, the
+/// contact person or the customer with their phone, cash to collect).
 /// Rendered as plain text in the cook's language, one message per list, each split to Telegram's 4096 characters.
 /// Platform code: reads with the cook id explicit, so it works in a job, a webhook and a cook or customer request.
 /// </summary>
@@ -81,7 +98,7 @@ public sealed class DeadlineSummary(OshpazimDbContext db, BotTexts texts)
         var orders = await Rows(db.Orders)
             .Where(order => order.MenuId == menuId && order.CookId == cookId && order.Status != OrderStatus.Cancelled)
             .Join(Rows(db.CookCustomers), order => order.CookCustomerId, customer => customer.Id, (order, customer) => new { order, customer.UserId })
-            .Join(Rows(db.Users), row => row.UserId, user => user.Id, (row, user) => new { row.order, user.FirstName })
+            .Join(Rows(db.Users), row => row.UserId, user => user.Id, (row, user) => new { row.order, user.FirstName, user.Phone })
             .OrderBy(row => row.order.Id)
             .ToListAsync(cancellationToken);
         var orderIds = orders.Select(row => row.order.Id).ToList();
@@ -98,12 +115,19 @@ public sealed class DeadlineSummary(OshpazimDbContext db, BotTexts texts)
                     (application, rule) => new { OrderId = application.OrderId!.Value, rule.Value })
                 .ToListAsync(cancellationToken))
             .ToLookup(row => row.OrderId, row => BonusRuleValue.Read(row.Value).GiftText ?? "");
-        var addressIds = orders.Select(row => row.order.AddressId).Distinct().ToList();
-        var addresses = await Rows(db.Addresses).Where(address => addressIds.Contains(address.Id) && address.CookId == cookId)
-            .ToDictionaryAsync(
-                address => address.Id,
-                address => new SummaryAddress(address.Id, address.Name, address.AddressText, address.Floor, address.ContactName, address.ContactPhone),
-                cancellationToken);
+
+        // Each stop from its first order's copy: an address edited later does not change placed orders (SPEC Q4).
+        var addresses = orders.GroupBy(row => row.order.AddressId).ToDictionary(
+            group => group.Key,
+            group =>
+            {
+                var first = group.First();
+                var copy = AddressSnapshot.Parse(first.order.AddressSnapshot);
+                var shared = copy.Kind == AddressKind.Shared;
+                return new SummaryAddress(
+                    group.Key, copy.Kind, copy.Name, copy.Lat, copy.Lng, copy.AddressText, copy.Entrance, copy.Floor, copy.Apartment,
+                    copy.Landmark, copy.Note, shared ? copy.ContactName : first.FirstName, shared ? copy.ContactPhone : first.Phone);
+            });
 
         return new SummaryData(
             menu,
@@ -135,7 +159,7 @@ public sealed class DeadlineSummary(OshpazimDbContext db, BotTexts texts)
         var packing = new StringBuilder(Text(t, "cook.summary.packing"));
         foreach (var address in data.AddressesInOrder)
         {
-            packing.AppendLine().AppendLine().Append(address.Name);
+            packing.AppendLine().AppendLine().Append(address.Title);
             foreach (var order in data.Orders.Where(order => order.AddressId == address.Id).OrderBy(order => order.CustomerName, StringComparer.Ordinal))
             {
                 packing.AppendLine().Append("• ").Append(order.CustomerName).Append(": ").Append(Items(order.Lines));
@@ -158,8 +182,8 @@ public sealed class DeadlineSummary(OshpazimDbContext db, BotTexts texts)
             var orders = data.Orders.Count(order => order.AddressId == address.Id);
             delivery.AppendLine().AppendLine()
                 .Append(Count(++number)).Append(". ")
-                .Append(Text(t, "cook.summary.stop", ("address", address.Name), ("orders", Count(orders))));
-            var place = string.Join(", ", new[] { address.AddressText, address.FloorNote }.Where(part => !string.IsNullOrWhiteSpace(part)));
+                .Append(Text(t, "cook.summary.stop", ("address", address.Title), ("orders", Count(orders))));
+            var place = Place(t, address);
             if (place.Length > 0)
             {
                 delivery.AppendLine().Append(Text(t, "cook.summary.address", ("address", place)));
@@ -168,7 +192,8 @@ public sealed class DeadlineSummary(OshpazimDbContext db, BotTexts texts)
             var contact = string.Join(" ", new[] { address.ContactName, address.ContactPhone }.Where(part => !string.IsNullOrWhiteSpace(part)));
             if (contact.Length > 0)
             {
-                delivery.AppendLine().Append(Text(t, "cook.summary.contact", ("contact", contact)));
+                var key = address.Kind == AddressKind.Shared ? "cook.summary.contact" : "cook.summary.customer";
+                delivery.AppendLine().Append(Text(t, key, ("contact", contact)));
             }
 
             var cash = data.CashFor(address.Id);
@@ -225,6 +250,23 @@ public sealed class DeadlineSummary(OshpazimDbContext db, BotTexts texts)
                 current.Clear();
             }
         }
+    }
+
+    /// <summary>"Chilonzor 9, 2-kirish, 4-qavat, 12-xonadon, mo'ljal: Korzinka, Domofon 12": the parts that are set.</summary>
+    private static string Place(IReadOnlyDictionary<string, string> t, SummaryAddress address)
+    {
+        static string? Labeled(IReadOnlyDictionary<string, string> t, string key, string? value) =>
+            string.IsNullOrWhiteSpace(value) ? null : Text(t, key, ("value", value));
+
+        return string.Join(", ", new[]
+        {
+            address.AddressText,
+            Labeled(t, "cook.summary.entrance", address.Entrance),
+            Labeled(t, "cook.summary.floor", address.Floor),
+            Labeled(t, "cook.summary.apartment", address.Apartment),
+            Labeled(t, "cook.summary.landmark", address.Landmark),
+            address.Note,
+        }.Where(part => !string.IsNullOrWhiteSpace(part)));
     }
 
     private static string Count(int count) => count.ToString(CultureInfo.InvariantCulture);

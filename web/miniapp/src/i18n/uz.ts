@@ -157,6 +157,8 @@ export const uz = {
   phone: 'Telefon',
   addCustomer: "Mijozni qo'shish",
   code_customer_exists: 'Bu telefon bilan mijoz bor — u tanlandi',
+  code_customer_manages_addresses: "Bu mijoz Telegram'dan foydalanadi va manzillarini o'zi kiritadi",
+  code_customer_not_found: 'Mijoz topilmadi',
   office: 'Ofis',
   customerOffice: 'Mijozning ofisi',
   qtyLabel: '{name} soni',

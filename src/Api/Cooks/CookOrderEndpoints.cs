@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Oshpazim.Api.Auth;
+using Oshpazim.Api.Customers;
 using Oshpazim.Api.Deadlines;
 using Oshpazim.Api.Telegram;
 using Oshpazim.Api.Telegram.Outbox;
@@ -33,6 +34,7 @@ public sealed record CookOrderDetail(
     string? CustomerPhone,
     long AddressId,
     string AddressName,
+    CustomerOrderAddress Address,
     OrderStatus Status,
     List<OrderItemResponse> Items,
     long Subtotal,
@@ -104,9 +106,17 @@ public static class CookOrderEndpoints
             .GroupBy(item => (item.MenuItemId, item.Name))
             .Select(group => new DishTotal(group.Key.MenuItemId, group.Key.Name, group.Sum(item => item.Qty)))
             .OrderByDescending(total => total.Qty).ToList();
-        var addresses = live.GroupBy(order => (order.AddressId, order.AddressName))
-            .Select(group => new AddressTotal(group.Key.AddressId, group.Key.AddressName, group.Count(), group.Sum(order => order.Total)))
-            .OrderBy(total => total.Name).ToList();
+        // Shared addresses by name, then personal ones under the customer ("Aziza (Uy)"), as in the summary.
+        var addresses = live.GroupBy(order => order.AddressId)
+            .Select(group =>
+            {
+                var first = group.First();
+                var shared = first.Address.Kind == AddressKind.Shared;
+                return (shared, total: new AddressTotal(
+                    group.Key, shared ? first.AddressName : $"{first.CustomerName} ({first.AddressName})", group.Count(), group.Sum(order => order.Total)));
+            })
+            .OrderBy(row => row.shared ? 0 : 1).ThenBy(row => row.total.Name, StringComparer.Ordinal)
+            .Select(row => row.total).ToList();
 
         return TypedResults.Ok(new MenuOrdersResponse(details, dishes, addresses));
     }
@@ -283,7 +293,6 @@ public static class CookOrderEndpoints
     {
         var orders = await db.Orders.AsNoTracking().Where(order => ids.Contains(order.Id))
             .Join(db.CookCustomers, order => order.CookCustomerId, customer => customer.Id, (order, customer) => new { order, customer.User.FirstName, customer.User.Phone })
-            .Join(db.Addresses, row => row.order.AddressId, address => address.Id, (row, address) => new { row.order, row.FirstName, row.Phone, AddressName = address.Name })
             .ToListAsync(cancellationToken);
         var items = await db.OrderItems.AsNoTracking().Where(item => ids.Contains(item.OrderId))
             .Join(db.DailyMenuItems, item => item.MenuItemId, menuItem => menuItem.Id, (item, menuItem) => new { item, menuItem.DishId })
@@ -293,14 +302,20 @@ public static class CookOrderEndpoints
 
         return orders
             .OrderBy(row => ids.IndexOf(row.order.Id))
-            .Select(row => new CookOrderDetail(
-                row.order.Id, row.order.MenuId, row.order.CookCustomerId, row.FirstName, row.Phone, row.order.AddressId, row.AddressName,
-                row.order.Status,
-                itemsByOrder[row.order.Id].OrderBy(item => item.item.MenuItemId)
-                    .Select(item => new OrderItemResponse(item.item.MenuItemId, item.Name, item.item.Qty, item.item.UnitPrice, item.item.LineTotal))
-                    .ToList(),
-                row.order.Subtotal, row.order.DeliveryFee, row.order.Discount, row.order.Total, row.order.PaymentMethod,
-                row.order.PaidStatus, row.order.Comment, row.order.CreatedAt))
+            .Select(row =>
+            {
+                // What is shown comes from the order's copy: an address edited later does not change it.
+                var copy = AddressSnapshot.Parse(row.order.AddressSnapshot);
+                return new CookOrderDetail(
+                    row.order.Id, row.order.MenuId, row.order.CookCustomerId, row.FirstName, row.Phone, row.order.AddressId, copy.Name,
+                    CustomerOrderAddress.From(copy),
+                    row.order.Status,
+                    itemsByOrder[row.order.Id].OrderBy(item => item.item.MenuItemId)
+                        .Select(item => new OrderItemResponse(item.item.MenuItemId, item.Name, item.item.Qty, item.item.UnitPrice, item.item.LineTotal))
+                        .ToList(),
+                    row.order.Subtotal, row.order.DeliveryFee, row.order.Discount, row.order.Total, row.order.PaymentMethod,
+                    row.order.PaidStatus, row.order.Comment, row.order.CreatedAt);
+            })
             .ToList();
     }
 }

@@ -159,6 +159,8 @@ export const ru: Record<MessageKey, string> = {
   phone: 'Телефон',
   addCustomer: 'Добавить клиента',
   code_customer_exists: 'Клиент с этим телефоном уже есть — он выбран',
+  code_customer_manages_addresses: 'Этот клиент пользуется Telegram и сам указывает адреса',
+  code_customer_not_found: 'Клиент не найден',
   office: 'Офис',
   customerOffice: 'Офис клиента',
   qtyLabel: '{name}: количество',

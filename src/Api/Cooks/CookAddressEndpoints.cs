@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Oshpazim.Api.Addresses;
 using Oshpazim.Api.Auth;
 using Oshpazim.Domain.Bonuses;
 using Oshpazim.Domain.Cooks;
@@ -11,13 +12,17 @@ using Oshpazim.Infrastructure.Persistence;
 
 namespace Oshpazim.Api.Cooks;
 
+/// <summary>A shared address (SPEC "Manzillar va xarita"): the point is required; contact and fee are the cook's.</summary>
 public sealed record AddressRequest(
-    string? Name, string? AddressText, double? Lat, double? Lng, string? FloorNote, string? ContactName,
-    string? ContactPhone, long DeliveryFee);
+    string? Name, double? Lat, double? Lng, string? AddressText, string? Entrance, string? Floor, string? Apartment,
+    string? Landmark, string? Note, string? ContactName, string? ContactPhone, long DeliveryFee)
+{
+    public AddressFields Fields => new(Name, Lat, Lng, AddressText, Entrance, Floor, Apartment, Landmark, Note);
+}
 
 public sealed record AddressResponse(
-    long Id, string Name, string? AddressText, double? Lat, double? Lng, string? FloorNote, string? ContactName,
-    string? ContactPhone, long DeliveryFee, bool Active);
+    long Id, string Name, double? Lat, double? Lng, string? AddressText, string? Entrance, string? Floor, string? Apartment,
+    string? Landmark, string? Note, string? ContactName, string? ContactPhone, long DeliveryFee, bool Active);
 
 /// <param name="AddressId">Null: the rule applies to all of the cook's addresses.</param>
 /// <param name="GiftText">Gift rules only: what each customer gets (e.g. "Kompot").</param>
@@ -29,7 +34,7 @@ public sealed record BonusRuleResponse(
     long Id, long? AddressId, BonusType Type, int Threshold, string? GiftText, int? DiscountPercent, bool Active);
 
 /// <summary>
-/// Addresses (SPEC "Oshpaz paneli" 7) and their bonus rules ("Bonuslar"). Addresses are archived (inactive), never
+/// Shared addresses (SPEC "Oshpaz paneli" 7; personal ones are never here: their ids are 404) and their bonus rules ("Bonuslar"). Addresses are archived (inactive), never
 /// deleted: orders point at them. Bonus rules are switched off with <c>active = false</c>; the bonus itself is
 /// applied once, when the deadline closes the menu (step 7).
 /// Rule values (jsonb): free delivery — null, gift — <c>{"text": …}</c>, discount — <c>{"percent": 1–100}</c>.
@@ -48,18 +53,18 @@ public static class CookAddressEndpoints
         addresses.MapGet("", async (bool? active, OshpazimDbContext db, CancellationToken cancellationToken) =>
         {
             var wanted = active ?? true;
-            var rows = await db.Addresses.AsNoTracking().Where(address => address.Active == wanted)
+            var rows = await Shared(db).AsNoTracking().Where(address => address.Active == wanted)
                 .OrderBy(address => address.Name).ToListAsync(cancellationToken);
             return TypedResults.Ok(rows.Select(ToResponse).ToList());
         });
 
         addresses.MapGet("{id:long}", async Task<Results<Ok<AddressResponse>, NotFound>> (
             long id, OshpazimDbContext db, CancellationToken cancellationToken) =>
-            await db.Addresses.AsNoTracking().FirstOrDefaultAsync(address => address.Id == id, cancellationToken) is { } address
+            await Shared(db).AsNoTracking().FirstOrDefaultAsync(address => address.Id == id, cancellationToken) is { } address
                 ? TypedResults.Ok(ToResponse(address))
                 : TypedResults.NotFound());
 
-        addresses.MapPost("", async Task<Results<Created<AddressResponse>, ValidationProblem>> (
+        addresses.MapPost("", async Task<Results<Created<AddressResponse>, ValidationProblem, ProblemHttpResult>> (
             AddressRequest request, ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken) =>
         {
             var (errors, phone) = Validate(request);
@@ -68,14 +73,19 @@ public static class CookAddressEndpoints
                 return TypedResults.ValidationProblem(errors);
             }
 
-            var address = new Address { CookId = user.GetCookId(), Name = request.Name!.Trim() };
+            var address = new Address { CookId = user.GetCookId(), Kind = AddressKind.Shared, Name = string.Empty };
             Apply(address, request, phone);
+            if (AddressInput.Problem(address, AddressAuthor.Cook) is { } problem)
+            {
+                return problem;
+            }
+
             db.Addresses.Add(address);
             await db.SaveChangesAsync(cancellationToken);
             return TypedResults.Created($"/api/cook/addresses/{address.Id}", ToResponse(address));
         });
 
-        addresses.MapPut("{id:long}", async Task<Results<Ok<AddressResponse>, NotFound, ValidationProblem>> (
+        addresses.MapPut("{id:long}", async Task<Results<Ok<AddressResponse>, NotFound, ValidationProblem, ProblemHttpResult>> (
             long id, AddressRequest request, OshpazimDbContext db, CancellationToken cancellationToken) =>
         {
             var (errors, phone) = Validate(request);
@@ -84,13 +94,19 @@ public static class CookAddressEndpoints
                 return TypedResults.ValidationProblem(errors);
             }
 
-            var address = await db.Addresses.FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
+            var address = await Shared(db).FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
             if (address is null)
             {
                 return TypedResults.NotFound();
             }
 
+            // Orders keep their own address_snapshot: editing changes only new orders (SPEC acceptance Q4).
             Apply(address, request, phone);
+            if (AddressInput.Problem(address, AddressAuthor.Cook) is { } problem)
+            {
+                return problem;
+            }
+
             await db.SaveChangesAsync(cancellationToken);
             return TypedResults.Ok(ToResponse(address));
         });
@@ -156,7 +172,7 @@ public static class CookAddressEndpoints
     private static async Task<Results<Ok<AddressResponse>, NotFound>> SetActiveAsync(
         long id, bool active, OshpazimDbContext db, CancellationToken cancellationToken)
     {
-        var address = await db.Addresses.FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
+        var address = await Shared(db).FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
         if (address is null)
         {
             return TypedResults.NotFound();
@@ -167,34 +183,20 @@ public static class CookAddressEndpoints
         return TypedResults.Ok(ToResponse(address));
     }
 
+    /// <summary>The cook's shared addresses: personal ones (customers') are never reachable here.</summary>
+    internal static IQueryable<Address> Shared(OshpazimDbContext db) => db.Addresses.Where(address => address.Kind == AddressKind.Shared);
+
     private static (Dictionary<string, string[]>? Errors, string? Phone) Validate(AddressRequest request)
     {
-        var errors = new Dictionary<string, string[]>();
-        if (request.Name?.Trim() is not { Length: > 0 and <= MaxName })
+        var errors = AddressInput.Validate(request.Fields) ?? [];
+        if (request.ContactName is { Length: > MaxText })
         {
-            errors["name"] = [$"1–{MaxName} characters."];
-        }
-
-        foreach (var (field, value) in new[]
-        {
-            ("address", request.AddressText), ("floorNote", request.FloorNote), ("contactName", request.ContactName),
-        })
-        {
-            if (value is { Length: > MaxText })
-            {
-                errors[field] = [$"At most {MaxText} characters."];
-            }
+            errors["contactName"] = [$"At most {MaxText} characters."];
         }
 
         if (request.DeliveryFee is < 0 or > MaxDeliveryFee)
         {
             errors["deliveryFee"] = [$"0–{MaxDeliveryFee} so'm."];
-        }
-
-        if (request.Lat.HasValue != request.Lng.HasValue
-            || request.Lat is < -90 or > 90 || request.Lng is < -180 or > 180)
-        {
-            errors["lat"] = ["Latitude and longitude come together: −90…90 and −180…180."];
         }
 
         string? phone = null;
@@ -208,11 +210,7 @@ public static class CookAddressEndpoints
 
     private static void Apply(Address address, AddressRequest request, string? phone)
     {
-        address.Name = request.Name!.Trim();
-        address.AddressText = Clean(request.AddressText);
-        address.Lat = request.Lat;
-        address.Lng = request.Lng;
-        address.Floor = Clean(request.FloorNote);
+        AddressInput.Apply(address, request.Fields);
         address.ContactName = Clean(request.ContactName);
         address.ContactPhone = phone;
         address.DeliveryFee = request.DeliveryFee;
@@ -243,7 +241,8 @@ public static class CookAddressEndpoints
         }
 
         // A plain tenant query: another cook's address is not found.
-        if (request.AddressId is long addressId && !await db.Addresses.AnyAsync(address => address.Id == addressId, cancellationToken))
+        // Bonuses are for shared addresses only (SPEC "Bonuslar").
+        if (request.AddressId is long addressId && !await Shared(db).AnyAsync(address => address.Id == addressId, cancellationToken))
         {
             errors["addressId"] = ["Unknown address."];
         }
@@ -266,8 +265,8 @@ public static class CookAddressEndpoints
     }
 
     private static AddressResponse ToResponse(Address address) => new(
-        address.Id, address.Name, address.AddressText, address.Lat, address.Lng, address.Floor, address.ContactName,
-        address.ContactPhone, address.DeliveryFee ?? 0, address.Active);
+        address.Id, address.Name, address.Lat, address.Lng, address.AddressText, address.Entrance, address.Floor, address.Apartment,
+        address.Landmark, address.Note, address.ContactName, address.ContactPhone, address.DeliveryFee ?? 0, address.Active);
 
     internal static BonusRuleResponse ToResponse(BonusRule rule)
     {

@@ -18,6 +18,7 @@ namespace Oshpazim.Api.Cooks;
 /// <param name="CreditBlock">Over a customer's credit limit: block the order (true) or only warn (false).</param>
 /// <param name="Language">The cook's own panel and bot language.</param>
 /// <param name="NotifyEachOrder">The platform bot tells the cook about every new order (else only the deadline summary).</param>
+/// <param name="DefaultDeliveryFee">Delivery to a personal address, whole so'm (SPEC "Manzillar va xarita"); null: unchanged.</param>
 public sealed record CookSettingsRequest(
     int[]? WorkDays,
     TimeOnly? DefaultDeadline,
@@ -28,7 +29,8 @@ public sealed record CookSettingsRequest(
     bool CreditAllowed,
     bool CreditBlock,
     Language Language,
-    bool NotifyEachOrder = false);
+    bool NotifyEachOrder = false,
+    long? DefaultDeliveryFee = null);
 
 public sealed record SubscriptionResponse(CookStatus Status, DateTimeOffset? TrialEndsAt, string? PlanName, long? MonthlyPrice, long? PerOrderPrice);
 
@@ -48,6 +50,7 @@ public sealed record CookSettingsResponse(
     bool CreditBlock,
     Language Language,
     bool NotifyEachOrder,
+    long DefaultDeliveryFee,
     SubscriptionResponse Subscription,
     CookBotStatusResponse? Bot);
 
@@ -98,6 +101,11 @@ public static class CookSettingsEndpoints
                 errors["language"] = ["uz or ru."];
             }
 
+            if (request.DefaultDeliveryFee is < 0 or > CookAddressEndpoints.MaxDeliveryFee)
+            {
+                errors["defaultDeliveryFee"] = [$"0–{CookAddressEndpoints.MaxDeliveryFee} so'm."];
+            }
+
             if (errors.Count > 0)
             {
                 return TypedResults.ValidationProblem(errors);
@@ -119,6 +127,7 @@ public static class CookSettingsEndpoints
             cook.CreditAllowed = request.CreditAllowed;
             cook.CreditBlock = request.CreditBlock;
             cook.NotifyEachOrder = request.NotifyEachOrder;
+            cook.DefaultDeliveryFee = request.DefaultDeliveryFee ?? cook.DefaultDeliveryFee;
             cook.Owner.Language = request.Language;
             await db.SaveChangesAsync(cancellationToken);
             return TypedResults.Ok(await LoadAsync(db, cookId, urls, cancellationToken));
@@ -193,6 +202,7 @@ public static class CookSettingsEndpoints
             cook.DefaultDeliveryFrom, cook.DefaultDeliveryTo, card, holder, cook.CreditAllowed, cook.CreditBlock,
             cook.Owner.Language,
             cook.NotifyEachOrder,
+            cook.DefaultDeliveryFee,
             new SubscriptionResponse(cook.Status, cook.TrialEndsAt, plan?.Name, plan?.MonthlyPrice, plan?.PerOrderPrice),
             bot);
     }

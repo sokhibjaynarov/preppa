@@ -17,7 +17,9 @@ public sealed record AddressProgress(long AddressId, string Name, int Orders, Li
 
 /// <param name="Orders">Live (not cancelled) orders of today's menu.</param>
 /// <param name="Total">Their total, whole so'm.</param>
-public sealed record TodayResponse(DateOnly Date, MenuResponse? Menu, int Orders, long Total, List<AddressProgress> Addresses);
+/// <param name="Addresses">Shared addresses with orders and their bonus progress (bonuses are for shared addresses only).</param>
+/// <param name="PersonalOrders">Live orders to personal addresses: counted, no bonus.</param>
+public sealed record TodayResponse(DateOnly Date, MenuResponse? Menu, int Orders, long Total, List<AddressProgress> Addresses, int PersonalOrders);
 
 /// <summary>The "boshlash" checklist: what a new cook still has to set up.</summary>
 /// <param name="BotReady">The cook's bot exists, is active and its profile is set up.</param>
@@ -29,7 +31,7 @@ public sealed record StartChecklistResponse(
 
 /// <summary>
 /// The cook's home screen (SPEC "Oshpaz paneli" 2): today's menu (Asia/Tashkent date), order count and total, and the
-/// bonus progress of every address with orders; plus the start checklist for a new cook (step 5 decision 1).
+/// bonus progress of every shared address with orders (personal orders only counted); plus the start checklist for a new cook (step 5 decision 1).
 /// </summary>
 public static class CookTodayEndpoints
 {
@@ -50,7 +52,7 @@ public static class CookTodayEndpoints
                 MainMiniApp: bot?.HasMainWebApp == true,
                 GroupLinkCreated: await db.GroupLinkTokens.AnyAsync(token => token.RevokedAt == null, cancellationToken),
                 Groups: await db.TgGroups.CountAsync(row => ActiveGroups.Contains(row.BotStatus), cancellationToken),
-                Addresses: await db.Addresses.CountAsync(address => address.Active, cancellationToken),
+                Addresses: await CookAddressEndpoints.Shared(db).CountAsync(address => address.Active, cancellationToken),
                 Dishes: await db.Dishes.CountAsync(dish => !dish.Archived, cancellationToken),
                 MenuCreated: await db.DailyMenus.AnyAsync(menu => menu.Status != MenuStatus.Cancelled, cancellationToken)));
         });
@@ -67,7 +69,7 @@ public static class CookTodayEndpoints
             .FirstOrDefaultAsync(cancellationToken);
         if (menuId is not long id)
         {
-            return TypedResults.Ok(new TodayResponse(today, null, 0, 0, []));
+            return TypedResults.Ok(new TodayResponse(today, null, 0, 0, [], 0));
         }
 
         var menu = await CookMenuEndpoints.LoadAsync(db, id, urls, cancellationToken);
@@ -77,11 +79,12 @@ public static class CookTodayEndpoints
             .Select(group => new { AddressId = group.Key, Orders = group.Count(), Total = group.Sum(order => order.Total) })
             .ToListAsync(cancellationToken);
         var addressIds = byAddress.Select(row => row.AddressId).ToList();
-        var names = await db.Addresses.Where(address => addressIds.Contains(address.Id))
+        var names = await CookAddressEndpoints.Shared(db).Where(address => addressIds.Contains(address.Id))
             .ToDictionaryAsync(address => address.Id, address => address.Name, cancellationToken);
         var rules = await db.BonusRules.AsNoTracking().Where(rule => rule.Active).ToListAsync(cancellationToken);
 
         var addresses = byAddress
+            .Where(row => names.ContainsKey(row.AddressId))
             .OrderBy(row => names[row.AddressId])
             .Select(row => new AddressProgress(
                 row.AddressId,
@@ -90,6 +93,8 @@ public static class CookTodayEndpoints
                 AddressBonusProgress.For(rules, row.AddressId, row.Orders)))
             .ToList();
 
-        return TypedResults.Ok(new TodayResponse(today, menu, byAddress.Sum(row => row.Orders), byAddress.Sum(row => row.Total), addresses));
+        return TypedResults.Ok(new TodayResponse(
+            today, menu, byAddress.Sum(row => row.Orders), byAddress.Sum(row => row.Total), addresses,
+            byAddress.Where(row => !names.ContainsKey(row.AddressId)).Sum(row => row.Orders)));
     }
 }

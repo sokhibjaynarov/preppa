@@ -43,4 +43,20 @@ public sealed class GroupSettingsTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.NotFound, foreignGroup.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, foreignAddress.StatusCode);
     }
+
+    /// <summary>Only shared addresses are linked to groups: a personal id is as unknown as another cook's.</summary>
+    [Fact]
+    public async Task Update_PersonalAddress_IsRejected()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var group = await new MenuEndpointsTests(fixture).SeedGroupAsync(api);
+        var customer = await api.PostAsync<CookCustomerResponse>("/api/cook/customers", new { name = "Malika", phone = "90 555 22 11" });
+        var home = await api.PostAsync<Oshpazim.Api.Addresses.PersonalAddressResponse>(
+            $"/api/cook/customers/{customer.Id}/addresses", new { name = "Uy", addressText = "Chilonzor" });
+
+        using var response = await api.Client.PutAsJsonAsync($"/api/cook/groups/{group}", new { language = "uz", addressIds = new[] { home.Id } }, CookApi.Json, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Empty(Assert.Single(await api.GetAsync<List<CookGroupResponse>>("/api/cook/groups")).AddressIds);
+    }
 }

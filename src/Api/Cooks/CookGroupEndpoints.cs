@@ -29,7 +29,7 @@ public static class CookGroupEndpoints
     /// <summary>
     /// <c>GET /api/cook/groups</c>: the cook's groups, linked first, newest first. <c>PUT /api/cook/groups/{id}</c>:
     /// the group's post language and linked addresses (SPEC "Menyu posti"). Tenant queries: another cook's group is 404,
-    /// another cook's address a 400.
+    /// another cook's address or a personal one a 400.
     /// </summary>
     public static IEndpointRouteBuilder MapCookGroupEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -47,7 +47,7 @@ public static class CookGroupEndpoints
             }
 
             var addressIds = (request.AddressIds ?? []).Distinct().ToList();
-            var known = await db.Addresses.CountAsync(address => addressIds.Contains(address.Id), cancellationToken);
+            var known = await CookAddressEndpoints.Shared(db).CountAsync(address => addressIds.Contains(address.Id), cancellationToken);
             if (!Enum.IsDefined(request.Language) || known != addressIds.Count)
             {
                 return TypedResults.ValidationProblem(new Dictionary<string, string[]>

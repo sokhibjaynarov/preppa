@@ -154,6 +154,10 @@ internal static class CustomerApi
     public static string Token(IServiceProvider services, SeededCook cook, long userId, long telegramId) =>
         services.GetRequiredService<JwtIssuer>().IssueMiniApp(userId, telegramId, cook.CookId, cook.BotId, [Roles.Customer]).Token;
 
+    /// <summary>The cook's own panel session (cook role).</summary>
+    public static string CookToken(IServiceProvider services, SeededCook cook) =>
+        services.GetRequiredService<JwtIssuer>().IssueMiniApp(cook.OwnerUserId, cook.OwnerTelegramId, cook.CookId, cook.BotId, [Roles.Cook]).Token;
+
     /// <summary>
     /// The cook's read-only "customer view" session, as the Mini App gets it: the cook's own token (cook role only)
     /// asks <c>POST /api/auth/miniapp/preview</c>.

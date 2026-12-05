@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Oshpazim.Api.Addresses;
 using Oshpazim.Api.Auth;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Users;
@@ -8,7 +9,7 @@ using Oshpazim.Infrastructure.Persistence;
 
 namespace Oshpazim.Api.Cooks;
 
-/// <param name="AddressId">Optional: one of the cook's active addresses.</param>
+/// <param name="AddressId">Optional: one of the cook's active shared addresses.</param>
 public sealed record PhoneCustomerRequest(string? Name, string? Phone, long? AddressId);
 
 /// <summary>
@@ -40,7 +41,8 @@ public static class CookCustomerEndpoints
                 .OrderBy(customer => customer.User.FirstName)
                 .Take(200)
                 .Select(customer => new CookCustomerResponse(
-                    customer.Id, customer.UserId, customer.User.FirstName, customer.User.Phone, customer.DefaultAddressId))
+                    customer.Id, customer.UserId, customer.User.FirstName, customer.User.Phone, customer.DefaultAddressId,
+                    customer.User.TelegramUserId == null))
                 .ToListAsync(cancellationToken));
         });
 
@@ -60,7 +62,7 @@ public static class CookCustomerEndpoints
             }
 
             if (request.AddressId is long addressId
-                && !await db.Addresses.AnyAsync(address => address.Id == addressId && address.Active, cancellationToken))
+                && !await CookAddressEndpoints.Shared(db).AnyAsync(address => address.Id == addressId && address.Active, cancellationToken))
             {
                 errors["addressId"] = ["Unknown address."];
             }
@@ -87,10 +89,134 @@ public static class CookCustomerEndpoints
             await db.SaveChangesAsync(cancellationToken);
             return TypedResults.Created(
                 $"/api/cook/customers/{profile.Id}",
-                new CookCustomerResponse(profile.Id, profile.UserId, name!, phone, profile.DefaultAddressId));
+                new CookCustomerResponse(profile.Id, profile.UserId, name!, phone, profile.DefaultAddressId, ManagedByCook: true));
         });
 
+        group.MapGet("{id:long}/addresses", ListAddressesAsync);
+        group.MapPost("{id:long}/addresses", CreateAddressAsync);
+        group.MapPut("{id:long}/addresses/{addressId:long}", UpdateAddressAsync);
+        group.MapPost("{id:long}/addresses/{addressId:long}/deactivate", DeactivateAddressAsync);
+
         return endpoints;
+    }
+
+    /// <summary>The customer's active personal addresses; the cook sees them for any customer.</summary>
+    private static async Task<Results<Ok<List<PersonalAddressResponse>>, NotFound>> ListAddressesAsync(
+        long id, OshpazimDbContext db, CancellationToken cancellationToken)
+    {
+        if (!await db.CookCustomers.AnyAsync(customer => customer.Id == id, cancellationToken))
+        {
+            return TypedResults.NotFound();
+        }
+
+        var rows = await Personal(db, id).AsNoTracking().Where(address => address.Active)
+            .OrderBy(address => address.Name).ThenBy(address => address.Id).ToListAsync(cancellationToken);
+        return TypedResults.Ok(rows.Select(AddressView.ForCook).ToList());
+    }
+
+    /// <summary>
+    /// Only for a phone customer (no Telegram): a Telegram customer keeps their own addresses (plan decision 6). The point
+    /// is optional, the text then required. The first address becomes the customer's default.
+    /// </summary>
+    private static async Task<Results<Created<PersonalAddressResponse>, ValidationProblem, ProblemHttpResult>> CreateAddressAsync(
+        long id, AddressFields request, ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken)
+    {
+        if (await ManagedProfileAsync(db, id, cancellationToken) is { Problem: { } problem })
+        {
+            return problem;
+        }
+
+        if (AddressInput.Validate(request) is { } errors)
+        {
+            return TypedResults.ValidationProblem(errors);
+        }
+
+        var address = new Address { CookId = user.GetCookId(), Kind = AddressKind.Personal, CookCustomerId = id, Name = string.Empty };
+        AddressInput.Apply(address, request);
+        if (AddressInput.Problem(address, AddressAuthor.Cook) is { } invalid)
+        {
+            return invalid;
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        db.Addresses.Add(address);
+        await db.SaveChangesAsync(cancellationToken);
+        await db.CookCustomers.Where(customer => customer.Id == id && customer.DefaultAddressId == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(customer => customer.DefaultAddressId, address.Id), cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.Created($"/api/cook/customers/{id}/addresses/{address.Id}", AddressView.ForCook(address));
+    }
+
+    private static async Task<Results<Ok<PersonalAddressResponse>, ValidationProblem, ProblemHttpResult>> UpdateAddressAsync(
+        long id, long addressId, AddressFields request, OshpazimDbContext db, CancellationToken cancellationToken)
+    {
+        if (await ManagedProfileAsync(db, id, cancellationToken) is { Problem: { } problem })
+        {
+            return problem;
+        }
+
+        if (AddressInput.Validate(request) is { } errors)
+        {
+            return TypedResults.ValidationProblem(errors);
+        }
+
+        var address = await Personal(db, id).FirstOrDefaultAsync(row => row.Id == addressId && row.Active, cancellationToken);
+        if (address is null)
+        {
+            return AddressInput.NotFound();
+        }
+
+        // Orders keep their own address_snapshot: editing changes only new orders.
+        AddressInput.Apply(address, request);
+        if (AddressInput.Problem(address, AddressAuthor.Cook) is { } invalid)
+        {
+            return invalid;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return TypedResults.Ok(AddressView.ForCook(address));
+    }
+
+    private static async Task<Results<NoContent, ProblemHttpResult>> DeactivateAddressAsync(
+        long id, long addressId, OshpazimDbContext db, CancellationToken cancellationToken)
+    {
+        if (await ManagedProfileAsync(db, id, cancellationToken) is { Problem: { } problem })
+        {
+            return problem;
+        }
+
+        var address = await Personal(db, id).FirstOrDefaultAsync(row => row.Id == addressId, cancellationToken);
+        if (address is null)
+        {
+            return AddressInput.NotFound();
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        address.Active = false;
+        await db.SaveChangesAsync(cancellationToken);
+        await db.CookCustomers.Where(customer => customer.Id == id && customer.DefaultAddressId == addressId)
+            .ExecuteUpdateAsync(set => set.SetProperty(customer => customer.DefaultAddressId, (long?)null), cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.NoContent();
+    }
+
+    private static IQueryable<Address> Personal(OshpazimDbContext db, long customerId) =>
+        db.Addresses.Where(address => address.Kind == AddressKind.Personal && address.CookCustomerId == customerId);
+
+    /// <summary>404 for no such customer (another cook's too); 409 for a Telegram customer.</summary>
+    private static async Task<(bool Found, ProblemHttpResult? Problem)> ManagedProfileAsync(
+        OshpazimDbContext db, long id, CancellationToken cancellationToken)
+    {
+        var telegram = await db.CookCustomers.Where(customer => customer.Id == id)
+            .Select(customer => new { customer.User.TelegramUserId })
+            .SingleOrDefaultAsync(cancellationToken);
+        return telegram switch
+        {
+            null => (false, CookProblems.NotFound("customer_not_found", "No such customer.")),
+            { TelegramUserId: not null } => (true, CookProblems.Conflict(
+                "customer_manages_addresses", "This customer uses Telegram and keeps their own addresses.")),
+            _ => (true, null),
+        };
     }
 
     private static string EscapeLike(string value) =>

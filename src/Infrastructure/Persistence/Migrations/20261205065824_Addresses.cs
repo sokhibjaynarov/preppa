@@ -35,7 +35,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                 "Здравствуйте! Это Oshpazim — платформа заказов для домашних поваров. После регистрации у вас будет свой бот: меню выходит в группу ваших клиентов, заказы, бонусы и долги считаются сами."],
         ];
 
-        /// <summary>New texts: the "send your location through the bot" fallback. Key, Uzbek (Latin), Russian.</summary>
+        /// <summary>New texts: the "send your location through the bot" fallback and the delivery list. Key, Uzbek (Latin), Russian.</summary>
         private static readonly string[][] Added =
         [
             ["bot.location_request",
@@ -47,6 +47,13 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                 "Mini App'ga qayting va manzilni saqlang.",
                 "Вернитесь в Mini App и сохраните адрес."],
             ["bot.location_return.button", "Mini App'ga qaytish", "Вернуться в Mini App"],
+
+            // The delivery list: the new address fields, and the customer at a personal address.
+            ["cook.summary.entrance", "{value}-kirish", "подъезд {value}"],
+            ["cook.summary.floor", "{value}-qavat", "этаж {value}"],
+            ["cook.summary.apartment", "{value}-xonadon", "кв. {value}"],
+            ["cook.summary.landmark", "mo'ljal: {value}", "ориентир: {value}"],
+            ["cook.summary.customer", "Mijoz: {contact}", "Клиент: {contact}"],
         ];
 
         /// <inheritdoc />

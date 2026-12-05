@@ -33,6 +33,7 @@ public sealed class SettingsTodayStartTests(ApiPostgresFixture fixture)
             creditAllowed = true,
             creditBlock = true,
             language = "ru",
+            defaultDeliveryFee = 7_000,
         });
 
         var read = await api.GetAsync<CookSettingsResponse>("/api/cook/settings");
@@ -41,6 +42,7 @@ public sealed class SettingsTodayStartTests(ApiPostgresFixture fixture)
         Assert.Equal((new TimeOnly(10, 30), new TimeOnly(12, 0), new TimeOnly(13, 0)), (read.DefaultDeadline, read.DefaultDeliveryFrom, read.DefaultDeliveryTo));
         Assert.Equal(("8600123456789012", "Malika Karimova"), (read.CardNumber, read.CardHolder));
         Assert.Equal((true, true, Language.Ru), (read.CreditAllowed, read.CreditBlock, read.Language));
+        Assert.Equal(7_000, read.DefaultDeliveryFee);
         Assert.Equal(CookStatus.Trial, read.Subscription.Status);
         Assert.Equal($"cook_{api.Cook.BotId}_bot", read.Bot!.Username);
     }
@@ -54,6 +56,20 @@ public sealed class SettingsTodayStartTests(ApiPostgresFixture fixture)
         using var api = await CookApi.CreateAsync(fixture);
 
         using var response = await api.Client.PutAsJsonAsync("/api/cook/settings", new { workDays, cardNumber, language = "uz" }, CookApi.Json, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    /// <summary>The fee for delivering to a personal address (SPEC "Manzillar va xarita"): whole so'm, not negative.</summary>
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1_000_001)]
+    public async Task Settings_DefaultDeliveryFeeOutOfRange_Returns400(long defaultDeliveryFee)
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+
+        using var response = await api.Client.PutAsJsonAsync(
+            "/api/cook/settings", new { workDays = new[] { 1 }, language = "uz", defaultDeliveryFee }, CookApi.Json, Ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -143,6 +159,9 @@ public sealed class SettingsTodayStartTests(ApiPostgresFixture fixture)
         await new MenuEndpointsTests(fixture).SeedGroupAsync(api);
         await new MenuEndpointsTests(fixture).SeedGroupAsync(api, GroupBotStatus.Kicked);
         await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797, deliveryFee = 5_000 });
+        var customer = await api.PostAsync<CookCustomerResponse>("/api/cook/customers", new { name = "Malika", phone = "90 555 77 88" });
+        await api.PostAsync<Oshpazim.Api.Addresses.PersonalAddressResponse>(
+            $"/api/cook/customers/{customer.Id}/addresses", new { name = "Uy", addressText = "Chilonzor" }); // not a shared address
         await MenuEndpointsTests.DraftAsync(api);
 
         var done = await api.GetAsync<StartChecklistResponse>("/api/cook/start");

@@ -244,7 +244,7 @@ public sealed class AfterCloseTests(ApiPostgresFixture fixture)
         Assert.Equal((2, 35_000L + 29_000L), (after.Orders, after.Total));
         Assert.Equal([("Plov", 1), ("Salat", 2)], after.Kitchen.Select(line => (line.Name, line.Qty)).OrderBy(line => line.Name));
         var address = Assert.Single(after.Addresses);
-        Assert.Equal(("IT Park", "Mirzo Ulug'bek 1", "3-qavat", 35_000L), (address.Name, address.AddressText, address.FloorNote, address.Cash));
+        Assert.Equal(("IT Park", "Mirzo Ulug'bek 1", "3-qavat", 35_000L), (address.Name, address.AddressText, address.Floor, address.Cash));
         Assert.Equal(["Aziz", "Dilnoza"], address.Packing.Select(order => order.CustomerName));
         Assert.Equal("Piyozsiz", address.Packing[1].Comment);
     }
