@@ -97,4 +97,13 @@ describe('map fallback: the location through the bot (SPEC "Zaxira yo\'l")', () 
     expect(await screen.findByText('Joylashuv olindi ✓')).toBeInTheDocument()
     expect(onPoint).toHaveBeenCalledWith({ lat: 41.2875, lng: 69.2041 })
   })
+
+  it('does not reuse an old point from a request that already expired (review)', async () => {
+    const { onPoint } = setup([{ ...received, expiresAt: '2020-01-01T00:00:00Z' }])
+
+    expect(await screen.findByRole('button', { name: 'Joylashuvni bot orqali yuborish' })).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(onPoint).not.toHaveBeenCalled()
+    expect(screen.queryByText('Joylashuv olindi ✓')).not.toBeInTheDocument()
+  })
 })

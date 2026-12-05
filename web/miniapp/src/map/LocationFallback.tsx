@@ -45,12 +45,18 @@ export function LocationFallback({ api, path, botUsername, canMessage, onWriteAc
     return false
   }
 
-  // Once on open: a point may be waiting already.
+  // Once on open: a point may be waiting already (sent while the Mini App was closed). Only from a request still open:
+  // a received point lives on in location_requests, and yesterday's must not land in today's new address.
   const checked = useRef(false)
   useEffect(() => {
     if (checked.current) return
     checked.current = true
-    api.get<LocationRequestState>(path).then(take, () => {})
+    api.get<LocationRequestState>(path).then(
+      (state) => {
+        if (state.expiresAt !== null && Date.parse(state.expiresAt) > Date.now()) take(state)
+      },
+      () => {},
+    )
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, path])
 
