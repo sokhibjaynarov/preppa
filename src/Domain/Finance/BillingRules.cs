@@ -39,6 +39,12 @@ public static class BillingRules
 
     public static DateTimeOffset DueAt(DateTimeOffset generatedAt, int dueDays) => generatedAt.AddDays(dueDays);
 
+    /// <summary>
+    /// "Muddati o'tgan": a pending invoice past its due time. The one definition behind the dashboard's overdue KPI, the
+    /// receipts report's arrears and the invoices list's "overdue" (that one in SQL: <c>status = pending AND due_at &lt; now</c>).
+    /// </summary>
+    public static bool IsOverdue(DateTimeOffset dueAt, DateTimeOffset now) => dueAt < now;
+
     /// <summary>A pending invoice makes its cook past_due <see cref="PastDueDays"/> days after its due time.</summary>
     public static bool IsPastDue(DateTimeOffset dueAt, DateTimeOffset now) => now >= dueAt.AddDays(PastDueDays);
 
