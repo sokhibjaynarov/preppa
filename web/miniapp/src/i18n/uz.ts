@@ -204,8 +204,6 @@ export const uz = {
   detailApartment: 'xonadon {value}',
   detailLandmark: "mo'ljal: {value}",
   addressNote: 'Izoh (kuryer uchun)',
-  lat: 'Kenglik',
-  lng: 'Uzunlik',
   contactName: "Mas'ul shaxs",
   contactPhone: "Mas'ul telefoni",
   deliveryFee: "Yetkazish narxi (so'm)",
@@ -382,6 +380,14 @@ export const uz = {
   code_menu_not_closed: "To'lov qabul yopilgandan keyin belgilanadi",
   code_order_cancelled: 'Buyurtma bekor qilingan',
   code_invalid_method: 'Naqd yoki karta',
+
+  // Step 9: addresses and the map
+  mapLabel: 'Xarita',
+  mapCurrentLocation: 'Hozirgi joylashuvim',
+  mapLocationRefused: "Joylashuvni aniqlab bo'lmadi. Nuqtani xaritada belgilang.",
+  mapHint: 'Xaritani bosing yoki pinni suring: buyurtma shu nuqtaga keladi.',
+  mapUnavailable: 'Xarita ochilmadi.',
+  mapPointSet: 'Nuqta belgilandi ✓',
 } as const
 
 export type MessageKey = keyof typeof uz

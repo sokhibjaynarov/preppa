@@ -206,8 +206,6 @@ export const ru: Record<MessageKey, string> = {
   detailApartment: 'кв. {value}',
   detailLandmark: 'ориентир: {value}',
   addressNote: 'Комментарий для курьера',
-  lat: 'Широта',
-  lng: 'Долгота',
   contactName: 'Ответственный',
   contactPhone: 'Телефон ответственного',
   deliveryFee: 'Стоимость доставки (сум)',
@@ -383,4 +381,12 @@ export const ru: Record<MessageKey, string> = {
   code_menu_not_closed: 'Оплата отмечается после закрытия приёма',
   code_order_cancelled: 'Заказ отменён',
   code_invalid_method: 'Наличные или карта',
+
+  // Step 9: addresses and the map
+  mapLabel: 'Карта',
+  mapCurrentLocation: 'Моё местоположение',
+  mapLocationRefused: 'Не удалось определить местоположение. Отметьте точку на карте.',
+  mapHint: 'Нажмите на карту или перетащите метку: заказ привезут в эту точку.',
+  mapUnavailable: 'Карта не открылась.',
+  mapPointSet: 'Точка отмечена ✓',
 }

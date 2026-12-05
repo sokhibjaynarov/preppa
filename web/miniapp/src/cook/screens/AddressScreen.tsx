@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { Address, AddressInput } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
+import { MapPicker } from '../../map/MapPicker.tsx'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { Button, ErrorText, Field, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { toNumber } from '../../ui/helpers.ts'
@@ -16,8 +17,6 @@ function AddressForm({ address }: { address?: Address }) {
   const [values, setValues] = useState({
     name: address?.name ?? '',
     addressText: address?.addressText ?? '',
-    lat: address?.lat?.toString() ?? '',
-    lng: address?.lng?.toString() ?? '',
     entrance: address?.entrance ?? '',
     floor: address?.floor ?? '',
     apartment: address?.apartment ?? '',
@@ -27,13 +26,14 @@ function AddressForm({ address }: { address?: Address }) {
     contactPhone: address?.contactPhone ?? '',
     deliveryFee: address ? String(address.deliveryFee) : '',
   })
+  const [point, setPoint] = useState(address?.lat != null && address.lng != null ? { lat: address.lat, lng: address.lng } : null)
   const set = (field: keyof typeof values) => (event: { target: { value: string } }) => setValues({ ...values, [field]: event.target.value })
 
   const input = (): AddressInput => ({
     name: values.name.trim(),
     addressText: text(values.addressText),
-    lat: values.lat ? Number(values.lat) : null,
-    lng: values.lng ? Number(values.lng) : null,
+    lat: point?.lat ?? null,
+    lng: point?.lng ?? null,
     entrance: text(values.entrance),
     floor: text(values.floor),
     apartment: text(values.apartment),
@@ -66,10 +66,7 @@ function AddressForm({ address }: { address?: Address }) {
       <Section>
         <Field label={t('name')} value={values.name} onChange={set('name')} required maxLength={100} />
         <Field label={t('addressText')} value={values.addressText} onChange={set('addressText')} />
-        <div className="grid grid-cols-2 gap-2">
-          <Field label={t('lat')} inputMode="decimal" value={values.lat} onChange={set('lat')} />
-          <Field label={t('lng')} inputMode="decimal" value={values.lng} onChange={set('lng')} />
-        </div>
+        <MapPicker api={api} value={point} onChange={setPoint} fallback={null} />
         <div className="grid grid-cols-3 gap-2">
           <Field label={t('entrance')} value={values.entrance} onChange={set('entrance')} />
           <Field label={t('floor')} value={values.floor} onChange={set('floor')} />

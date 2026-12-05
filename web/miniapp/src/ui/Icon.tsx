@@ -16,6 +16,7 @@ export type IconName =
   | 'chevron'
   | 'phone'
   | 'edit'
+  | 'location'
 
 /** 24×24 line drawings, 2 px stroke in the text color: emoji differ per platform and ignore the theme. */
 const shapes: Record<IconName, ReactElement> = {
@@ -55,6 +56,12 @@ const shapes: Record<IconName, ReactElement> = {
   chevron: <polyline points="9 5 16 12 9 19" />,
   phone: <path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z" />,
   edit: <path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />,
+  location: (
+    <>
+      <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" />
+      <circle cx="12" cy="9.5" r="2.5" />
+    </>
+  ),
 }
 
 export function Icon({ name, size = 24, className }: { name: IconName; size?: number; className?: string }) {
