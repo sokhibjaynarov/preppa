@@ -50,6 +50,7 @@ public static class BotWebhookEndpoints
         services.AddScoped<ManagedBotHandler>();
         services.AddScoped<BotProvisioner>();
         services.AddScoped<BotSetup>();
+        services.AddScoped<BotLinksReconciler>();
         services.AddScoped<PlatformAlerts>();
 
         services.AddSingleton<ProvisioningSignal>();
