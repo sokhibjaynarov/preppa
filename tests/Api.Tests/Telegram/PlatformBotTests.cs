@@ -22,6 +22,7 @@ public sealed record RegisteredCook(long CookId, long OwnerUserId, long OwnerTel
 /// SPEC "Buyruqlar" (platform <c>/start</c> with <c>c_</c>, <c>i_</c>, <c>src_</c>), "Oshpaz paneli" 1 (name, phone,
 /// district, photo, then "Botimni yaratish"), "Oshpaz botini yaratish" step 2.
 /// </summary>
+[Collection(Oshpazim.Api.Tests.Billing.BillingCollection.Name)]
 public sealed class PlatformBotTests(ApiPostgresFixture fixture)
 {
     internal const string PlatformUsername = "bot123456789_bot";
