@@ -108,7 +108,8 @@ return 0;
 static string Literal(string text, int indent)
 {
     var plain = !text.Contains('\r') && !text.Any(c => char.IsControl(c) && c != '\n')
-        && text.Length > 0 && !text.StartsWith('\n') && !text.EndsWith('\n') && !text.StartsWith(' ') && !text.EndsWith(' ');
+        && text.Length > 0 && !text.StartsWith('\n') && !text.EndsWith('\n') && !text.StartsWith(' ') && !text.EndsWith(' ')
+        && !text.StartsWith('"') && !text.EndsWith('"');
     if (!plain)
     {
         return Escaped(text);

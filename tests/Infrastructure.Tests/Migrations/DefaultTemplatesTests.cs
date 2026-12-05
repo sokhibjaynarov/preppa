@@ -1,5 +1,9 @@
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Domain.Platform;
 using Oshpazim.Domain.Users;
 
@@ -20,11 +24,32 @@ public sealed partial class DefaultTemplatesTests(PostgresFixture fixture)
     [Fact]
     public async Task CatalogEqualsMigratedSharedTemplates()
     {
-        await using var db = fixture.CreateContext(cookId: null);
-        var rows = await db.MessageTemplates
-            .IgnoreQueryFilters()
-            .Where(template => template.CookId == null)
-            .ToListAsync(Ct);
+        // A database of its own: other tests insert shared templates into the fixture database.
+        var name = $"templates_{Guid.NewGuid():N}";
+        await ExecuteAsync(fixture.ConnectionString, $"CREATE DATABASE {name}");
+        var connectionString = new NpgsqlConnectionStringBuilder(fixture.ConnectionString) { Database = name }.ConnectionString;
+        List<Oshpazim.Domain.Platform.MessageTemplate> rows;
+        try
+        {
+            var configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Postgres"] = connectionString })
+                .Build();
+            await using var services = new ServiceCollection()
+                .AddSingleton<IConfiguration>(configuration)
+                .AddInfrastructure()
+                .BuildServiceProvider(validateScopes: true);
+            await using var scope = services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+            await db.Database.MigrateAsync(Ct);
+            rows = await db.MessageTemplates
+                .IgnoreQueryFilters()
+                .Where(template => template.CookId == null)
+                .ToListAsync(Ct);
+        }
+        finally
+        {
+            await ExecuteAsync(fixture.ConnectionString, $"DROP DATABASE IF EXISTS {name} WITH (FORCE)");
+        }
 
         Assert.Equal(rows.Count, rows.Select(row => (row.Key, row.Lang)).Distinct().Count());
         Assert.NotEmpty(rows);
@@ -59,6 +84,14 @@ public sealed partial class DefaultTemplatesTests(PostgresFixture fixture)
                 Assert.True(Cyrillic().IsMatch(ru), $"{key}: ru text has no Cyrillic letter");
             }
         }
+    }
+
+    private static async Task ExecuteAsync(string connectionString, string sql)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(Ct);
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync(Ct);
     }
 
     [GeneratedRegex(@"\p{IsCyrillic}")]
