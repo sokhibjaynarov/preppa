@@ -62,7 +62,7 @@ public sealed class PolicyTests(ApiPostgresFixture fixture)
             TokenKind.AdminClaimingCook => TestTokens.Sign(TestTokens.MiniAppClaims("customer", "cook"), audience: "admin"),
 
             // An admin acting as cook 3 (step 14): the cook panel only, never a customer or an admin session.
-            TokenKind.Impersonation => issuer.IssueImpersonation(1, 2, 3, 4, 5, canWrite: true, DateTimeOffset.UtcNow.AddMinutes(30)).Token,
+            TokenKind.Impersonation => issuer.IssueImpersonation(1, 2, Oshpazim.Domain.Users.AdminRole.Owner, 3, 4, 5, canWrite: true, DateTimeOffset.UtcNow.AddMinutes(30)).Token,
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
     }

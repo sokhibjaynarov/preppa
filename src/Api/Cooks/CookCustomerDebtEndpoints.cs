@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security.Claims;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -187,7 +186,7 @@ public static class CookCustomerDebtEndpoints
 
     /// <summary>The credit limit (decision 15): 0 – 100 000 000 or none; money-related, so audited.</summary>
     private static async Task<Results<Ok<CustomerDebtDetail>, NotFound, ProblemHttpResult>> SetCreditLimitAsync(
-        long id, CreditLimitRequest request, ClaimsPrincipal user, OshpazimDbContext db, TimeProvider time, CancellationToken cancellationToken)
+        long id, CreditLimitRequest request, HttpContext http, OshpazimDbContext db, TimeProvider time, CancellationToken cancellationToken)
     {
         if (request.CreditLimit is < 0 or > MaxCreditLimit)
         {
@@ -202,12 +201,13 @@ public static class CookCustomerDebtEndpoints
 
         if (customer.CreditLimit != request.CreditLimit)
         {
-            var actor = user.GetAuditActor();
+            var actor = http.GetAuditActor();
             db.AuditLog.Add(new AuditLogEntry
             {
                 ActorType = actor.Type,
                 ActorUserId = actor.UserId,
                 ImpersonatingCookId = actor.ImpersonatingCookId,
+                Reason = actor.Reason,
                 CookId = customer.CookId,
                 Action = "credit_limit_changed",
                 Entity = "cook_customer",
@@ -224,10 +224,10 @@ public static class CookCustomerDebtEndpoints
     }
 
     private static async Task<Results<Created<PaymentRecordedResponse>, Ok<PaymentRecordedResponse>, NotFound, ProblemHttpResult>> RecordPaymentAsync(
-        long id, RecordPaymentRequest request, ClaimsPrincipal user, OshpazimDbContext db, CustomerPayments payments, CancellationToken cancellationToken)
+        long id, RecordPaymentRequest request, HttpContext http, OshpazimDbContext db, CustomerPayments payments, CancellationToken cancellationToken)
     {
         var result = await payments.RecordAsync(
-            id, request.ClientRequestId, request.Amount, request.Method, request.Note, user.GetAuditActor(), cancellationToken);
+            id, request.ClientRequestId, request.Amount, request.Method, request.Note, http.GetAuditActor(), cancellationToken);
         switch (result.Error)
         {
             case CustomerPaymentError.NotFound:

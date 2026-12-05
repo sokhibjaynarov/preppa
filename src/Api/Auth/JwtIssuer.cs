@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using Oshpazim.Domain.Users;
 
 namespace Oshpazim.Api.Auth;
 
@@ -51,13 +52,20 @@ public sealed class JwtIssuer(IOptions<AuthOptions> options, TimeProvider timePr
     }
 
     /// <summary>
-    /// "Oshpaz nomidan kirish": a cook token for admin <paramref name="userId"/> (<c>users.id</c>) in cook
-    /// <paramref name="cookId"/>'s panel, carrying impersonation session <paramref name="sessionId"/>. It ends at the
-    /// session's end, <paramref name="notAfter"/> (whole seconds). No <c>tg_id</c> when the admin has no Telegram id and
-    /// no <c>bot_id</c> when the cook has no bot: nothing takes their place.
+    /// "Oshpaz nomidan kirish": a cook token for admin <paramref name="userId"/> (<c>users.id</c>, role
+    /// <paramref name="adminRole"/> now) in cook <paramref name="cookId"/>'s panel, carrying impersonation session
+    /// <paramref name="sessionId"/>. It ends at the session's end, <paramref name="notAfter"/> (whole seconds). No
+    /// <c>tg_id</c> when the admin has no Telegram id and no <c>bot_id</c> when the cook has no bot: nothing takes their place.
     /// </summary>
     public IssuedToken IssueImpersonation(
-        long userId, long? telegramUserId, long cookId, long? botId, long sessionId, bool canWrite, DateTimeOffset notAfter)
+        long userId,
+        long? telegramUserId,
+        AdminRole adminRole,
+        long cookId,
+        long? botId,
+        long sessionId,
+        bool canWrite,
+        DateTimeOffset notAfter)
     {
         var claims = new Dictionary<string, object>
         {
@@ -66,6 +74,7 @@ public sealed class JwtIssuer(IOptions<AuthOptions> options, TimeProvider timePr
             [AuthClaims.CookId] = cookId,
             [AuthClaims.Impersonation] = sessionId,
             [AuthClaims.ImpersonationWrite] = canWrite,
+            [AuthClaims.ImpersonationRole] = AdminTokenRevalidation.ToClaim(adminRole),
         };
         if (telegramUserId is long telegramId)
         {

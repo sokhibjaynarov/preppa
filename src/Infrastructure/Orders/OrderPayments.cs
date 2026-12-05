@@ -185,6 +185,7 @@ public sealed class OrderPayments(OshpazimDbContext db, TimeProvider clock)
                 ActorType = actor.Type,
                 ActorUserId = actor.UserId,
                 ImpersonatingCookId = actor.ImpersonatingCookId,
+                Reason = actor.Reason,
                 CookId = cookId,
                 Action = "payment_marked",
                 Entity = "order",

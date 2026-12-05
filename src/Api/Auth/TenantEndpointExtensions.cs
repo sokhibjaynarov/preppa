@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Oshpazim.Domain.Platform;
+using Oshpazim.Infrastructure.Audit;
 using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
 
@@ -13,11 +14,13 @@ public static class TenantEndpointExtensions
     /// <summary>
     /// Cook panel actions an admin acting as the cook may never take, even in a writing session (step 14 plan
     /// decision 3), as "METHOD route template": the location fallback (its bot message goes to the cook's chat, not the
-    /// admin's) and the debt statement message (writing to a customer in the cook's name). "Mijoz ko'rinishi" is refused
-    /// by its own endpoint (<c>POST /api/auth/miniapp/preview</c>), outside the cook groups.
+    /// admin's), the debt statement message (writing to a customer in the cook's name) and the cook's <c>g_</c>
+    /// group-attach link (it creates and hands out the token that links a group to the cook). "Mijoz ko'rinishi" is
+    /// refused by its own endpoint (<c>POST /api/auth/miniapp/preview</c>), outside the cook groups.
     /// </summary>
     public static IReadOnlySet<string> ImpersonationForbidden { get; } = new[]
     {
+        "GET /api/cook/group-link/",
         "GET /api/cook/location-request",
         "POST /api/cook/location-request",
         "POST /api/cook/customers/{id:long}/statement",
@@ -64,11 +67,13 @@ public static class TenantEndpointExtensions
                     StatusCodes.Status403Forbidden, "impersonation_read_only", "This session may only read.");
             }
 
+            // Resolved before the endpoint runs: a write whose session cannot be audited fails before it changes anything.
+            var actor = reads ? null : http.GetAuditActor();
             services.GetRequiredService<CookTenant>().SetCook(cookId);
             var result = await next(context);
-            if (!reads && StatusOf(result, http) is >= 200 and < 300 and var status)
+            if (actor is not null && StatusOf(result, http) is >= 200 and < 300 and var status)
             {
-                await AuditWriteAsync(services, impersonation, cookId, $"{method} {route}", http.Request.RouteValues["id"], status);
+                await AuditWriteAsync(services, actor, cookId, $"{method} {route}", http.Request.RouteValues["id"], status);
             }
 
             return result;
@@ -124,25 +129,26 @@ public static class TenantEndpointExtensions
     }
 
     /// <summary>
-    /// <c>impersonation.write</c> after the endpoint has saved (and committed) its change. Its own scope and database
-    /// context, so nothing the handler left tracked is saved with it, and no cancellation: a write the client stopped
-    /// waiting for has still happened.
+    /// <c>impersonation.write</c> after the endpoint has saved (and committed) its change, with the session's reason and
+    /// id. Its own scope and database context, so nothing the handler left tracked is saved with it, and no cancellation:
+    /// a write the client stopped waiting for has still happened.
     /// </summary>
     private static async Task AuditWriteAsync(
-        IServiceProvider services, ImpersonationClaim impersonation, long cookId, string route, object? id, int status)
+        IServiceProvider services, AuditActor actor, long cookId, string route, object? id, int status)
     {
         await using var scope = services.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
         db.AuditLog.Add(new AuditLogEntry
         {
-            ActorType = AuditActorType.Owner, // only an owner gets a writing session
-            ActorUserId = impersonation.AdminUserId,
+            ActorType = actor.Type,
+            ActorUserId = actor.UserId,
             CookId = cookId,
-            ImpersonatingCookId = cookId,
+            ImpersonatingCookId = actor.ImpersonatingCookId,
+            Reason = actor.Reason,
             Action = "impersonation.write",
             Entity = route,
             EntityId = id is null ? null : Convert.ToString(id, CultureInfo.InvariantCulture),
-            After = new JsonObject { ["status"] = status }.ToJsonString(),
+            After = new JsonObject { ["status"] = status, ["session_id"] = actor.SessionId }.ToJsonString(),
             CreatedAt = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow(),
         });
         await db.SaveChangesAsync(CancellationToken.None);

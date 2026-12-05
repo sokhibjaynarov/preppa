@@ -1,7 +1,5 @@
 using System.Globalization;
 using System.Security.Claims;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Audit;
 
 namespace Oshpazim.Api.Auth;
 
@@ -38,26 +36,6 @@ public static class ClaimsPrincipalExtensions
                 principal.GetUserId(),
                 string.Equals(principal.FindFirst(AuthClaims.ImpersonationWrite)?.Value, "true", StringComparison.OrdinalIgnoreCase))
             : null;
-
-    /// <summary>
-    /// The actor of an audited cook panel change: the cook, or the owner acting as the cook (only owners get a writing
-    /// session). Cook tokens only.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">A read-only impersonation session: it must never reach a write.</exception>
-    public static AuditActor GetAuditActor(this ClaimsPrincipal principal)
-    {
-        if (principal.GetImpersonation() is not { } impersonation)
-        {
-            return AuditActor.Cook(principal.GetUserId());
-        }
-
-        if (!impersonation.CanWrite)
-        {
-            throw new InvalidOperationException("A read-only impersonation session cannot write.");
-        }
-
-        return new AuditActor(AuditActorType.Owner, impersonation.AdminUserId, principal.GetCookId());
-    }
 
     private static long GetRequiredId(this ClaimsPrincipal principal, string claimType) =>
         long.TryParse(principal.FindFirst(claimType)?.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var id)

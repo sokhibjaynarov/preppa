@@ -10,8 +10,9 @@ namespace Oshpazim.Api.Auth;
 /// A token issued for an admin is only as good as the <c>admin_users</c> row behind it: a removed admin or a changed role
 /// ends the session on the next request instead of when the 8-hour token expires. The same goes for an admin acting as a
 /// cook ("Oshpaz nomidan kirish", a Mini App token with <see cref="AuthClaims.Impersonation"/>): its session must still be
-/// live (<see cref="ImpersonationSessions.IsLiveAsync"/>), or the request gets 401 <c>impersonation_ended</c>. Other Mini
-/// App tokens are not checked.
+/// live with the admin's role unchanged (<see cref="ImpersonationSessions.FindLiveAsync"/>), or the request gets 401
+/// <c>impersonation_ended</c>; a live session is kept for the request (<see cref="AuditActorExtensions.GetLiveImpersonation"/>).
+/// Other Mini App tokens are not checked.
 /// </summary>
 public static class AdminTokenRevalidation
 {
@@ -76,12 +77,17 @@ public static class AdminTokenRevalidation
         var live = principal.HasClaim(AudienceClaim, Audiences.MiniApp)
             && long.TryParse(principal.FindFirst(AuthClaims.Subject)?.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var userId)
             && long.TryParse(principal.FindFirst(AuthClaims.Impersonation)?.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var sessionId)
-            && await context.HttpContext.RequestServices.GetRequiredService<ImpersonationSessions>()
-                .IsLiveAsync(sessionId, userId, context.HttpContext.RequestAborted);
-        if (!live)
+            && TryParseRole(principal.FindFirst(AuthClaims.ImpersonationRole)?.Value, out var role)
+                ? await context.HttpContext.RequestServices.GetRequiredService<ImpersonationSessions>()
+                    .FindLiveAsync(sessionId, userId, role, context.HttpContext.RequestAborted)
+                : null;
+        if (live is null)
         {
             context.Fail(new ImpersonationEndedException());
+            return;
         }
+
+        context.HttpContext.SetLiveImpersonation(live);
     }
 
     internal static bool TryParseRole(string? claim, out AdminRole role)

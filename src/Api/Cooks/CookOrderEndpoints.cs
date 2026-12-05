@@ -228,9 +228,9 @@ public static class CookOrderEndpoints
 
     /// <summary>"To'landi" for one order: cash or card transfer.</summary>
     private static async Task<Results<Ok<CookOrderDetail>, NotFound, ProblemHttpResult>> MarkPaidAsync(
-        long id, MarkPaidRequest request, ClaimsPrincipal user, OshpazimDbContext db, OrderPayments payments, CancellationToken cancellationToken)
+        long id, MarkPaidRequest request, HttpContext http, OshpazimDbContext db, OrderPayments payments, CancellationToken cancellationToken)
     {
-        var result = await payments.MarkOrderPaidAsync(id, request.Method, user.GetAuditActor(), cancellationToken);
+        var result = await payments.MarkOrderPaidAsync(id, request.Method, http.GetAuditActor(), cancellationToken);
         if (result.Error is { } error)
         {
             return PaymentProblem(error);
@@ -241,9 +241,9 @@ public static class CookOrderEndpoints
 
     /// <summary>"Hammasi to'landi" for an address: every unpaid cash order (the courier brought the cash).</summary>
     private static async Task<Results<Ok<MarkedPaidResponse>, NotFound, ProblemHttpResult>> MarkAddressCashPaidAsync(
-        long id, long addressId, ClaimsPrincipal user, OrderPayments payments, CancellationToken cancellationToken)
+        long id, long addressId, HttpContext http, OrderPayments payments, CancellationToken cancellationToken)
     {
-        var result = await payments.MarkAddressCashPaidAsync(id, addressId, user.GetAuditActor(), cancellationToken);
+        var result = await payments.MarkAddressCashPaidAsync(id, addressId, http.GetAuditActor(), cancellationToken);
         if (result.Error is { } error)
         {
             return PaymentProblem(error);

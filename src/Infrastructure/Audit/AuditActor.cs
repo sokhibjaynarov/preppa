@@ -7,7 +7,10 @@ namespace Oshpazim.Infrastructure.Audit;
 /// their <c>users.id</c>), or an owner acting as the cook ("Oshpaz nomidan kirish": <see cref="AuditActorType.Owner"/>,
 /// the owner's <c>users.id</c>, and <see cref="ImpersonatingCookId"/> = the cook).
 /// </summary>
-public sealed record AuditActor(AuditActorType Type, long? UserId, long? ImpersonatingCookId)
+/// <param name="Reason">The impersonation session's reason, written into every change row (<c>audit_log.reason</c>).</param>
+/// <param name="SessionId">The <c>impersonation_sessions.id</c> the change was made in.</param>
+public sealed record AuditActor(
+    AuditActorType Type, long? UserId, long? ImpersonatingCookId, string? Reason = null, long? SessionId = null)
 {
     /// <summary>The cook in their own panel.</summary>
     public static AuditActor Cook(long userId) => new(AuditActorType.Cook, userId, null);

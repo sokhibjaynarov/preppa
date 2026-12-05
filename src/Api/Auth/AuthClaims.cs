@@ -34,4 +34,10 @@ public static class AuthClaims
 
     /// <summary><c>true</c> when the impersonation session may write (owner only, chosen at the start).</summary>
     public const string ImpersonationWrite = "imp_write";
+
+    /// <summary>
+    /// The admin's role (<c>owner</c> or <c>support</c>) when the impersonation code was exchanged: a session lives only
+    /// while <c>admin_users</c> still has that role (plan decision 5: any role change ends it).
+    /// </summary>
+    public const string ImpersonationRole = "imp_role";
 }

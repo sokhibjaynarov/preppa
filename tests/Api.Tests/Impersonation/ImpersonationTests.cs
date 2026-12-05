@@ -236,6 +236,7 @@ public sealed class ImpersonationTests(ApiPostgresFixture fixture)
         Assert.Equal(cook.BotId, jwt.GetPayloadValue<long>("bot_id"));
         Assert.Equal((await host.Api.SessionsAsync(cook.CookId)).Single().Id, jwt.GetPayloadValue<long>("imp"));
         Assert.False(jwt.GetPayloadValue<bool>("imp_write"));
+        Assert.Equal("support", jwt.GetPayloadValue<string>("imp_role"));
     }
 
     [Fact]
@@ -304,16 +305,20 @@ public sealed class ImpersonationTests(ApiPostgresFixture fixture)
         Assert.Equal((HttpStatusCode.Unauthorized, "impersonation_ended"), (after.Status, after.Code));
     }
 
-    [Fact]
-    public async Task DemotedOwner_EndsWriteSession()
+    /// <summary>Plan decision 5: any role change ends the session at once, a read-only one too.</summary>
+    [Theory]
+    [InlineData(AdminRole.Owner, true, AdminRole.Support)]
+    [InlineData(AdminRole.Owner, false, AdminRole.Support)]
+    [InlineData(AdminRole.Support, false, AdminRole.Owner)]
+    public async Task RoleChange_EndsSession(AdminRole role, bool write, AdminRole newRole)
     {
         var cook = await ApiSeed.SeedCookAsync(Services);
-        var owner = await Api.AdminAsync(AdminRole.Owner);
-        var session = await Api.SessionAsync(owner, cook.CookId, write: true);
+        var admin = await Api.AdminAsync(role);
+        var session = await Api.SessionAsync(admin, cook.CookId, write);
         var before = await Api.GetAsync(session.Token, Today);
 
-        await WithDbAsync(Services, db => db.AdminUsers.Where(admin => admin.UserId == owner.UserId)
-            .ExecuteUpdateAsync(set => set.SetProperty(admin => admin.Role, AdminRole.Support), Ct));
+        await WithDbAsync(Services, db => db.AdminUsers.Where(row => row.UserId == admin.UserId)
+            .ExecuteUpdateAsync(set => set.SetProperty(row => row.Role, newRole), Ct));
         var after = await Api.GetAsync(session.Token, Today);
 
         Assert.Equal(HttpStatusCode.OK, before.Status);
@@ -383,10 +388,17 @@ public sealed class ImpersonationTests(ApiPostgresFixture fixture)
         Assert.Equal([201, 200, 201, 200], writes.Select(entry => JsonNode.Parse(entry.After!)!["status"]!.GetValue<int>()));
         Assert.All(writes, entry => AssertActor(entry, AuditActorType.Owner, owner.UserId, cookId));
 
-        // The money audits name the owner acting as the cook, not the cook.
+        // Each change row carries the session's reason and its id.
+        var sessionId = (await Api.SessionsAsync(cookId)).Single().Id;
+        Assert.All(writes, entry => Assert.Equal(ImpersonationApi.Reason, entry.Reason));
+        Assert.All(writes, entry => Assert.Equal(sessionId, JsonNode.Parse(entry.After!)!["session_id"]!.GetValue<long>()));
+
+        // The money audits name the owner acting as the cook, not the cook, with the session's reason.
         foreach (var action in new[] { "credit_limit_changed", "payment_recorded", "payment_marked" })
         {
-            AssertActor(Assert.Single(await Api.AuditAsync(cookId, action)), AuditActorType.Owner, owner.UserId, cookId);
+            var entry = Assert.Single(await Api.AuditAsync(cookId, action));
+            AssertActor(entry, AuditActorType.Owner, owner.UserId, cookId);
+            Assert.Equal(ImpersonationApi.Reason, entry.Reason);
         }
     }
 
@@ -394,27 +406,44 @@ public sealed class ImpersonationTests(ApiPostgresFixture fixture)
     public async Task ForbiddenEvenWhenWriting()
     {
         var world = await CustomerApi.SeedWorldAsync(Services);
+        var cookId = world.Cook.CookId;
         var (customer, _) = await OrderAsync(fixture, world, "Dilnoza");
         var owner = await Api.AdminAsync(AdminRole.Owner);
-        var session = await Api.SessionAsync(owner, world.Cook.CookId, write: true);
+        var support = await Api.AdminAsync(AdminRole.Support);
+        var sessions = new[] { await Api.SessionAsync(owner, cookId, write: true), await Api.SessionAsync(support, cookId) };
         var mapped = MappedRoutes();
+        var linkTokens = await GroupLinkTokensAsync(cookId);
 
-        // Plan decision 3 (the courier link joins with step 13).
+        // Plan decision 3 (the courier link joins with step 13), and the g_ group-attach link (review ruling).
         Assert.Equal(
-            ["GET /api/cook/location-request", "POST /api/cook/customers/{id:long}/statement", "POST /api/cook/location-request"],
+            ["GET /api/cook/group-link/", "GET /api/cook/location-request", "POST /api/cook/customers/{id:long}/statement", "POST /api/cook/location-request"],
             TenantEndpointExtensions.ImpersonationForbidden.Order(StringComparer.Ordinal));
-        foreach (var route in TenantEndpointExtensions.ImpersonationForbidden)
+        foreach (var session in sessions)
         {
-            Assert.Contains(route, mapped); // a renamed route must not drop out of the list unnoticed
-            var method = route[..route.IndexOf(' ', StringComparison.Ordinal)];
-            var path = route[(method.Length + 1)..].Replace("{id:long}", customer.ProfileId!.Value.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
-            var reply = await Api.SendAsync(session.Token, new HttpMethod(method), path, method == "GET" ? null : new { clientRequestId = Guid.NewGuid() });
-            Assert.True((reply.Status, reply.Code) == (HttpStatusCode.Forbidden, "impersonation_not_allowed"), $"{route}: {(int)reply.Status} {reply.Body}");
+            foreach (var route in TenantEndpointExtensions.ImpersonationForbidden)
+            {
+                Assert.Contains(route, mapped); // a renamed route must not drop out of the list unnoticed
+                var method = route[..route.IndexOf(' ', StringComparison.Ordinal)];
+                var path = route[(method.Length + 1)..].Replace("{id:long}", customer.ProfileId!.Value.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+                var reply = await Api.SendAsync(session.Token, new HttpMethod(method), path, method == "GET" ? null : new { clientRequestId = Guid.NewGuid() });
+                Assert.True(
+                    (reply.Status, reply.Code) == (HttpStatusCode.Forbidden, "impersonation_not_allowed"),
+                    $"{route} (write={session.CanWrite}): {(int)reply.Status} {reply.Body}");
+            }
         }
 
-        Assert.Empty(await Api.AuditAsync(world.Cook.CookId, "impersonation.write"));
-        Assert.False(await WithDbAsync(Services, db => db.LocationRequests.AnyAsync(request => request.UserId == owner.UserId, Ct)));
+        Assert.Empty(await Api.AuditAsync(cookId, "impersonation.write"));
+        Assert.False(await WithDbAsync(Services, db => db.LocationRequests.AnyAsync(
+            request => request.UserId == owner.UserId || request.UserId == support.UserId, Ct)));
+        Assert.Equal(linkTokens, await GroupLinkTokensAsync(cookId));
+
+        // The cook's own request does create the link token, so the check above is not empty.
+        Assert.Equal(HttpStatusCode.OK, (await Api.GetAsync(CustomerApi.CookToken(Services, world.Cook), "/api/cook/group-link")).Status);
+        Assert.NotEqual(linkTokens, await GroupLinkTokensAsync(cookId));
     }
+
+    private Task<int> GroupLinkTokensAsync(long cookId) =>
+        WithDbAsync(Services, db => db.GroupLinkTokens.IgnoreQueryFilters().CountAsync(row => row.CookId == cookId, Ct));
 
     [Fact]
     public async Task CodeAndToken_AreNeverLogged()

@@ -22,12 +22,17 @@ public sealed record ImpersonationTokenResponse(
     bool CanWrite,
     IReadOnlyList<string> Roles);
 
+/// <summary>The live session behind an impersonation token (<see cref="ImpersonationSessions.FindLiveAsync"/>).</summary>
+/// <param name="SessionId"><c>impersonation_sessions.id</c>.</param>
+/// <param name="Reason">Why the admin opened it: written into every change row made in the session.</param>
+public sealed record LiveImpersonation(long SessionId, string Reason);
+
 /// <summary>
 /// "Oshpaz nomidan kirish" (SPEC "Rollar, kirish va xavfsizlik"; step 14 plan decisions 1–5). An admin starts a session
 /// with a reason (support: read-only; owner: read-only or writing); the Mini App exchanges the one-time code from the URL
 /// fragment for a cook token, once and within <see cref="CodeLifetime"/>; the session ends after
-/// <see cref="SessionLifetime"/>, at "Chiqish", or as soon as the admin leaves <c>admin_users</c> (a writing session also
-/// when they are no longer an owner): <see cref="IsLiveAsync"/> runs on every request. Only the code's SHA-256 is stored;
+/// <see cref="SessionLifetime"/>, at "Chiqish", or as soon as the admin leaves <c>admin_users</c> or their role changes
+/// (plan decision 5): <see cref="FindLiveAsync"/> runs on every request. Only the code's SHA-256 is stored;
 /// neither the code nor the token is ever logged. Start and end are audited here, writes by the cook panel gate.
 /// </summary>
 public sealed class ImpersonationSessions(OshpazimDbContext db, JwtIssuer jwt, TimeProvider time)
@@ -137,6 +142,7 @@ public sealed class ImpersonationSessions(OshpazimDbContext db, JwtIssuer jwt, T
                     session.CanWrite,
                     session.ExpiresAt,
                     admin.UserId,
+                    admin.Role,
                     user.TelegramUserId,
                     cook.DisplayName,
                     BotId = bots.Where(bot => bot.CookId == session.CookId).Select(bot => (long?)bot.BotId).FirstOrDefault(),
@@ -144,7 +150,8 @@ public sealed class ImpersonationSessions(OshpazimDbContext db, JwtIssuer jwt, T
             .AsNoTracking()
             .SingleAsync(cancellationToken);
 
-        var token = jwt.IssueImpersonation(row.UserId, row.TelegramUserId, row.CookId, row.BotId, row.Id, row.CanWrite, row.ExpiresAt);
+        var token = jwt.IssueImpersonation(
+            row.UserId, row.TelegramUserId, row.Role, row.CookId, row.BotId, row.Id, row.CanWrite, row.ExpiresAt);
         return new ImpersonationTokenResponse(token.Token, token.ExpiresAt, row.UserId, row.CookId, row.DisplayName, row.CanWrite, [Roles.Cook]);
     }
 
@@ -175,21 +182,23 @@ public sealed class ImpersonationSessions(OshpazimDbContext db, JwtIssuer jwt, T
     }
 
     /// <summary>
-    /// Whether a token of session <paramref name="sessionId"/> held by <paramref name="userId"/> still works: the session
-    /// was exchanged, has not ended or expired, its admin is still in <c>admin_users</c> as that user, and a writing
-    /// session's admin is still an owner.
+    /// The session behind a token of session <paramref name="sessionId"/> held by <paramref name="userId"/> with role
+    /// <paramref name="role"/>, or null when the token no longer works: the session must have been exchanged and not
+    /// ended or expired, its admin must still be in <c>admin_users</c> as that user with that very role (any role change
+    /// ends it), and a writing session's admin must be an owner.
     /// </summary>
-    public Task<bool> IsLiveAsync(long sessionId, long userId, CancellationToken cancellationToken)
+    public Task<LiveImpersonation?> FindLiveAsync(long sessionId, long userId, AdminRole role, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
         return (
                 from session in db.ImpersonationSessions
                 join admin in db.AdminUsers on session.AdminUserId equals admin.Id
-                where session.Id == sessionId && admin.UserId == userId
+                where session.Id == sessionId && admin.UserId == userId && admin.Role == role
                     && session.CodeUsedAt != null && session.EndedAt == null && session.ExpiresAt > now
                     && (!session.CanWrite || admin.Role == AdminRole.Owner)
-                select session.Id)
-            .AnyAsync(cancellationToken);
+                select new LiveImpersonation(session.Id, session.Reason))
+            .AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken);
     }
 
     private static string Hash(string code) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(code)));
