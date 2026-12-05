@@ -1245,6 +1245,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("note");
 
+                    b.Property<long?>("OrderId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("order_id");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("text")
@@ -1258,6 +1262,11 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CreatedBy")
                         .HasDatabaseName("ix_payments_created_by");
+
+                    b.HasIndex("OrderId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_payments_pending_order")
+                        .HasFilter("status = 'pending'");
 
                     b.HasIndex("CookCustomerId", "CookId")
                         .HasDatabaseName("ix_payments_cook_customer_id_cook_id");
@@ -1273,11 +1282,16 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.HasIndex("CourierLinkId", "CookId")
                         .HasDatabaseName("ix_payments_courier_link_id_cook_id");
 
+                    b.HasIndex("OrderId", "CookId")
+                        .HasDatabaseName("ix_payments_order_id_cook_id");
+
                     b.ToTable("payments", null, t =>
                         {
                             t.HasCheckConstraint("ck_payments_amount_positive", "amount > 0");
 
                             t.HasCheckConstraint("ck_payments_method", "method IN ('cash', 'card', 'click', 'payme')");
+
+                            t.HasCheckConstraint("ck_payments_pending_courier", "status <> 'pending' OR (courier_link_id IS NOT NULL AND order_id IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_payments_status", "status IN ('confirmed', 'pending')");
                         });
@@ -2882,6 +2896,13 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("Id", "CookId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_payments_courier_links_courier_link_id_cook_id");
+
+                    b.HasOne("Oshpazim.Domain.Orders.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId", "CookId")
+                        .HasPrincipalKey("Id", "CookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_payments_orders_order_id_cook_id");
                 });
 
             modelBuilder.Entity("Oshpazim.Domain.Menus.DailyMenu", b =>
