@@ -63,7 +63,7 @@ Egasi 1-yondashuvni tanladi (2026-12-05).
 ### 2. Domen almashganda botlarni qayta ulash
 
 - Yangi startup xizmati (yoki `BotProvisioner` ishga tushishidagi qadam): joriy `WebhookBaseUrl` va `MiniAppUrl`ni `settings` jadvalidagi `bot_links` kaliti (`{"webhookBaseUrl": "...", "miniAppUrl": "..."}`) bilan solishtiradi.
-  - Farq bo'lsa: har bir oshpaz botiga (holatidan qat'i nazar: `Active`, `TokenRevoked`, `Disabled` — keyin qaytgan bot ham yangi manzilni olsin) `BotSetup.LockAsync` → `BotSetup.OpenAsync(bot, [Webhook, MenuButton])`, keyin provisioning worker uyg'otiladi (`AfterCommit`). Oxirida yangi qiymat `settings`ga yoziladi. Hammasi bitta tranzaksiyada.
+  - Farq bo'lsa: har bir oshpaz botiga (holatidan qat'i nazar: `Active`, `TokenRevoked`, `Disabled` — keyin qaytgan bot ham yangi manzilni olsin) `BotSetup.LockAsync` → `BotSetup.OpenAsync(bot, [Webhook, MenuButton])`, keyin provisioning worker uyg'otiladi (`AfterCommit`). Har bot alohida tranzaksiyada (provisioning worker kabi: bitta botning xatosi qolganlarini to'xtatmaydi). Oxirida yangi qiymat `settings`ga yoziladi; o'rtada uzilsa, keyingi startda hammasi yana ochiladi (qayta ochish zararsiz).
   - Kalit yo'q bo'lsa (birinchi ishga tushish): faqat yoziladi, botlar qayta ochilmaydi (ular hali shu manzil bilan sozlangan).
   - Qiymat bo'sh bo'lsa (masalan, lokal, tunnel yo'q): solishtirish bo'sh qiymat bilan ham ishlaydi; bo'shga o'tishda qadamlar ochiladi, `ApplyWebhookAsync` esa hech narsa qilmaydi (hozirgi xatti-harakat).
 - Platforma boti allaqachon har startda qayta ro'yxatdan o'tadi (`PlatformBotBootstrapper`), unga tegilmaydi.
