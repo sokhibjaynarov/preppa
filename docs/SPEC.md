@@ -1,25 +1,25 @@
 # Oshpazim — texnik topshiriq
 
-2026-yil 3-dekabr holatiga
+2026-yil 5-dekabr holatiga
 
-Platforma uy oshpazlariga kunlik menyuni Telegram guruhiga chiqarish, ofislardan buyurtma yig'ish, bonus va qarzlarni hisoblashni bitta Telegram Mini App ichida avtomatlashtiradi. Asosiy stack: .NET, PostgreSQL va React. Birinchi versiyaning maqsadi: 3–5 oshpaz 2 hafta davomida uni har kuni ishlatib ko'rishi.
+Platforma uy oshpazlariga kunlik menyuni Telegram guruhiga chiqarish, ofis va uylardan buyurtma yig'ish, bonus va qarzlarni hisoblashni bitta Telegram Mini App ichida avtomatlashtiradi. Asosiy stack: .NET, PostgreSQL va React. Birinchi versiyaning maqsadi: 3–5 oshpaz 2 hafta davomida uni har kuni ishlatib ko'rishi.
 
 ## Mahsulot va doira
 
-Platforma uyda ovqat tayyorlab ofislarga yetkazadigan kichik oshpazlar uchun. Mijoz yangi ilova yuklamaydi: hamma narsa Telegram guruhi va Mini App ichida bo'ladi.
+Platforma uyda ovqat tayyorlab ofislarga va uylarga yetkazadigan kichik oshpazlar uchun. Mijoz yangi ilova yuklamaydi: hamma narsa Telegram guruhi va Mini App ichida bo'ladi.
 
 | Rol | Kim | Qayerda ishlaydi | Asosiy ishi |
 | --- | --- | --- | --- |
-| Mijoz | Ofis xodimi | Mini App (guruhdagi tugma orqali) | Taom tanlash, buyurtma berish, qarzini ko'rish |
-| Oshpaz | Uy oshpazi yoki kichik oshxona | Mini App (oshpaz rejimi) + bot | Menyu, buyurtmalar, ofislar, bonus, qarzlar |
+| Mijoz | Ofis xodimi yoki uyga buyurtma beruvchi | Mini App (guruhdagi tugma yoki bot orqali) | Taom tanlash, buyurtma berish, qarzini ko'rish |
+| Oshpaz | Uy oshpazi yoki kichik oshxona | Mini App (oshpaz rejimi) + bot | Menyu, buyurtmalar, manzillar, bonus, qarzlar |
 | Kuryer | Oshpazning yetkazuvchisi | Bir martalik havola, login yo'q | Yetkazish ro'yxatini ko'rish, "yetkazildi" belgisi |
 | Owner | Platforma egasi (siz) | Veb-panel + owner-bot | Oshpazlar, obuna, monitoring, sozlamalar |
 | Support | Yordamchi xodim | Veb-panel, cheklangan | Ko'rish, oshpaz nomidan kirish, billingsiz |
 
 | Bosqich | Nima kiradi | Maqsad |
 | --- | --- | --- |
-| 1 — MVP | Oshpazning o'z boti (managed bot), guruhga ulash, taomlar katalogi, kunlik menyu, Mini App'da buyurtma, deadline xulosasi, ofis bonus chegarasi, "to'ladi" belgisi, kechki owner-hisobot, oddiy super-admin (oshpazlar + faollik), landing page | 3–5 oshpaz 2 hafta har kuni ishlatsin |
-| 2 | Mijoz balansi va qarz eslatmalari, oshpaz hisobotlari, kuryer havolasi, to'liq super-admin (billing, xabarnoma, oshpaz nomidan kirish) | Birinchi to'lovchi oshpazlar |
+| 1 — MVP | Oshpazning o'z boti (managed bot), guruhga ulash, taomlar katalogi, kunlik menyu, Mini App'da buyurtma, deadline xulosasi, ofis bonus chegarasi (9-qadamdan umumiy manzil), "to'ladi" belgisi, kechki owner-hisobot, oddiy super-admin (oshpazlar + faollik), landing page | 3–5 oshpaz 2 hafta har kuni ishlatsin |
+| 2 | Manzillar (ofis va uy, xarita), mijoz balansi va qarz eslatmalari, billing, oshpaz hisobotlari, kuryer havolasi, to'liq super-admin (xabarnoma, oshpaz nomidan kirish), rus tili (9–15-qadamlar) | Birinchi to'lovchi oshpazlar |
 | 3 | Click/Payme (oshpazning o'z merchanti orqali), do'konlarga shirinlik (ulgurji) rejimi, kompaniya hisoblari (HR limitlari), ofislar uchun oshpazlar katalogi | Daromadni kengaytirish |
 
 Doiradan tashqari: platforma mijozlar pulini o'z hisobidan o'tkazmaydi, o'z kuryerlar tarmog'ini yuritmaydi va restoranlarga mo'ljallanmagan.
@@ -28,6 +28,7 @@ Doiradan tashqari: platforma mijozlar pulini o'z hisobidan o'tkazmaydi, o'z kury
 
 ```
 Mijoz ──> Telegram guruhi (oshpaz botining menyu posti) ──tugma──> Mini App (React)
+Mini App (faqat manzil va xarita ekranlarida) ──> OpenFreeMap (xarita tile'lari)
 Oshpaz ──> Mini App (oshpaz rejimi)
 Owner / support ──> Admin panel (React 19 + Astryx)
 Telegram Bot API <──> /tg/{botId} webhook'lari (platforma boti + har bir oshpaz boti)
@@ -57,6 +58,7 @@ Backend bitta .NET ilova: API, bot webhook'i va background job'lar bitta jarayon
 | Background job'lar | Hangfire + Hangfire.PostgreSql | Takrorlanuvchi job'lar, retry, o'z dashboard'i; Redis kerak emas |
 | Mini App (mijoz + oshpaz) | React, TypeScript, Vite, @tma.js/sdk-react 3.0.23 (oldingi `@telegram-apps/*` paketlari eskirgan); UI kutubxonasiz: Tailwind CSS v4 (utility), Telegram mavzusi CSS o'zgaruvchilari `@theme` orqali, o'z komponentlari | Kichik bundle, Telegram mavzusidagi ranglar |
 | Frontend ma'lumotlari | TanStack Query | Kesh, qayta so'rov, optimistik yangilash |
+| Xarita (9-qadam) | MapLibre GL JS (alohida lazy chunk), OpenFreeMap vektor tile'lari (style URL sozlamada); joylashuv Telegram LocationManager'dan; geokoder va Yandex Maps API yo'q | Bepul, API kalitisiz, provayderni almashtirish oson |
 | Super-admin panel | React 19 + Vite, Astryx (Meta; beta, versiya aniq qotiriladi), Recharts; jadval yetmasa TanStack Table | Tayyor komponentlar va mavzu; CLI komponentlar ro'yxatini CLAUDE.md'ga yozadi, AI bilan qurish oson |
 | Kirish | Mini App: Telegram initData HMAC tekshiruvi → JWT. Panel: Telegram Login Widget + ruxsat ro'yxati → JWT | Parolsiz |
 | Rasmlar | Cloudflare R2 (S3 bilan mos API, .NET'da AWSSDK.S3), o'z domeni orqali o'qiladi; yuklashdan oldin SkiaSharp (MIT) bilan 800 px va WebP (ImageSharp emas: 3.2+ build'da litsenziya kaliti talab qiladi) | Chiqish trafigi uchun to'lov yo'q, 10 GB gacha bepul; rasmlar shaxsiy ma'lumot emas |
@@ -81,14 +83,14 @@ Repozitoriy tuzilmasi:
 
 Hosting: "Shaxsga doir ma'lumotlar to'g'risida"gi qonunning 27-1-moddasi fuqarolar ma'lumotlarini O'zbekistondagi serverlarda saqlashni talab qilgan ([kun.uz](https://kun.uz/news/2021/06/16/ijtimoiy-tarmoqlarga-oid-bahsli-qonun-xavotirlar-va-taxminlar)). 2026-yil martdagi o'zgartirishdan keyin ayrim toifalarni shartlar bilan xorijda saqlash mumkin bo'ldi ([spot.uz](https://www.spot.uz/oz/2026/03/27/personal-information/)). Platforma mijozlarning ismi va telefonini saqlaydi, shuning uchun eng xavfsiz yo'l serverni O'zbekistonda joylash. Aniq talabni yurist bilan tekshiring.
 
-Ma'lumotlar qayerda saqlanadi: taom rasmlari shaxsiy ma'lumot emas, shuning uchun ular Cloudflare R2'da turadi. R2'da chiqish trafigi uchun to'lov yo'q, bepul tarifda oyiga 10 GB saqlash bor ([narxlar](https://developers.cloudflare.com/r2/pricing/)). Mijozlarning ismi va telefoni bo'lgan PostgreSQL O'zbekistondagi serverda ishlaydi. Zaxiralar R2'ga shifrlangan holda yuboriladi: Cloudflare ularni o'qiy olmaydi, kalit faqat sizda. Shifrlangan bo'lsa ham, bu shaxsiy ma'lumotni chet eldagi serverda saqlash deb hisoblanishi mumkin. Shuning uchun ishga tushirishdan oldin yurist bilan tekshiring; ruxsat bo'lmasa, zaxira O'zbekistondagi ikkinchi serverga yoziladi.
+Ma'lumotlar qayerda saqlanadi: taom rasmlari shaxsiy ma'lumot emas, shuning uchun ular Cloudflare R2'da turadi. R2'da chiqish trafigi uchun to'lov yo'q, bepul tarifda oyiga 10 GB saqlash bor ([narxlar](https://developers.cloudflare.com/r2/pricing/)). Mijozlarning ismi, telefoni va manzillari (koordinatalar bilan) bo'lgan PostgreSQL O'zbekistondagi serverda ishlaydi. Xarita tile'larini mijozning brauzeri OpenFreeMap'dan oladi: u yerda hech narsa saqlanmaydi, lekin so'ralgan tile'lar xaritaning qaysi hududi ko'rilganini bildiradi. Zaxiralar R2'ga shifrlangan holda yuboriladi: Cloudflare ularni o'qiy olmaydi, kalit faqat sizda. Shifrlangan bo'lsa ham, bu shaxsiy ma'lumotni chet eldagi serverda saqlash deb hisoblanishi mumkin. Shuning uchun ishga tushirishdan oldin yurist bilan tekshiring; ruxsat bo'lmasa, zaxira O'zbekistondagi ikkinchi serverga yoziladi.
 
 ## Kunlik buyurtma jarayoni
 
 ```
 1. Oshpaz:     menyu tuzadi (katalogdan, limit va deadline bilan)
 2. Platforma:  guruhga post chiqaradi (belgilangan vaqtda, tugmali)
-3. Mijoz:      buyurtma beradi (taom, ofis, tasdiqlash)
+3. Mijoz:      buyurtma beradi (taom, manzil, tasdiqlash)
 4. Platforma:  buyurtmani qabul qiladi (porsiya limiti, bonus progressi, post yangilanadi)
                3–4-qadamlar deadline'gacha har bir mijoz uchun takrorlanadi
 5. Platforma:  qabul yopiladi (bonus, ledger, xulosa)  <- asosiy job: CloseDeadlines
@@ -102,32 +104,32 @@ Oshpaz faqat 1, 6, 7 va 9-qadamlarni o'zi bajaradi, qolganini platforma qiladi. 
 
 ## Mijoz Mini App'i
 
-Mijoz Mini App'ni guruhdagi post tugmasidan ochadi va uch qadamda buyurtma beradi: taom, ofis, tasdiqlash.
+Mijoz Mini App'ni guruhdagi post tugmasidan ochadi va uch qadamda buyurtma beradi: taom, manzil, tasdiqlash.
 
 1. **Bugungi menyu** (`startapp=m_<menuId>` bilan ochiladi)
    - Oshpaz rasmi va nomi, sana, deadline'gacha qolgan vaqt (taymer), yetkazish vaqti oralig'i
    - Taom kartochkasi: rasm, nom, qisqa tarkib, narx, qolgan porsiya (limit bo'lsa), +/− tugmalari
    - Kategoriyalar: 1-taom, 2-taom, salat, ichimlik, shirinlik
    - Pastda Telegram MainButton: "Buyurtma berish — 72 000 so'm"
-   - Ofis bonus progressi: "IT ofis, 3-qavat: 7/10 — yana 3 ta buyurtma bo'lsa, yetkazish tekin"
+   - Manzil bonus progressi, faqat mijozning tanlangan manzili umumiy bo'lsa: "IT Park, 3-qavat: 7/10 — yana 3 ta buyurtma bo'lsa, yetkazish tekin"
    - Deadline o'tgan bo'lsa: "Qabul yopildi", menyuni faqat ko'rish mumkin
 2. **Birinchi kirish** (bir marta)
    - Ism Telegram'dan oldindan to'ldiriladi, telefon `requestContact` orqali bir bosishda olinadi. Telefon oshpaz botiga kelgan contact xabari bilan tasdiqlanadi ("Mijoz profillari"ga qarang); mijozning shu oshpazdagi profili telefon tasdiqlangandan keyin yaratiladi
    - Telefon har bir oshpazda alohida, shu oshpaz botiga kelgan contact bilan tasdiqlanadi (boshqa oshpazda tasdiqlangani hisobga olinmaydi)
-   - Ofisni faqat Mini App ochilgan guruhga bog'langan ofislar (`group_offices`) ichidan tanlaydi: oshpazning boshqa mijoz kompaniyalari ro'yxati ko'rinmaydi. Guruh posti tugmasi guruhni imzolangan havola bilan uzatadi: `m_<menuId>_g_<groupId>_<imzo>` (imzo — server kalitidan HMAC-SHA256, 16 hex belgi; ketma-ket `groupId`ni almashtirib boshqa guruh ofislarini ko'rib bo'lmaydi). Guruhda bitta ofis bo'lsa, u avtomatik tanlanadi va bu qadam o'tkazib yuboriladi. Guruh konteksti bo'lmasa (masalan, `/menu` orqali), ro'yxat ko'rsatilmaydi, faqat "Mening ofisim yo'q" qoladi. Ofisi yo'q bo'lsa, "Mening ofisim yo'q" tugmasi oshpazga platforma boti orqali so'rov yuboradi (ism, telefon, guruh, izoh; bir foydalanuvchidan soatiga 3 tagacha)
+   - Manzil ("Manzillar va xarita"ga qarang; 9-qadam): mijoz guruhdan kelgan va guruhga umumiy manzil bog'langan bo'lsa (`group_addresses`), o'sha manzillar taklif qilinadi; bitta bo'lsa, avtomatik tanlanadi. Aks holda mijoz xaritada nuqta tanlab, shaxsiy manzil yaratadi. Oshpazning boshqa umumiy manzillari ro'yxati ko'rinmaydi. Guruh posti tugmasi guruhni imzolangan havola bilan uzatadi: `m_<menuId>_g_<groupId>_<imzo>` (imzo — server kalitidan HMAC-SHA256, 16 hex belgi; ketma-ket `groupId`ni almashtirib boshqa guruh manzillarini ko'rib bo'lmaydi). 6-qadamdagi "Mening ofisim yo'q" so'rovi 9-qadamda olib tashlanadi: uning o'rnini shaxsiy manzil egallaydi
    - `requestWriteAccess`: oshpaz boti mijozga shaxsiy xabar yubora olishi uchun
-3. **Savat va tasdiqlash**: taomlar, izoh ("piyozsiz"), ofis, jami summa, qo'llangan bonus, to'lov usuli (naqd, karta o'tkazmasi yoki oshpaz ruxsat bergan bo'lsa nasiya)
+3. **Savat va tasdiqlash**: taomlar, izoh ("piyozsiz"), manzil (standart manzil oldindan tanlangan, almashtirish mumkin), jami summa, qo'llangan bonus, to'lov usuli (naqd, karta o'tkazmasi yoki oshpaz ruxsat bergan bo'lsa nasiya)
 4. **Buyurtmam**: holat (qabul qilindi → tayyorlanmoqda → yo'lda → yetkazildi), deadline'gacha tahrirlash yoki bekor qilish
 5. **Tarix va balans**: o'tgan buyurtmalar, shu oshpazdagi qarz, "Qarzni to'lash" (karta raqamini nusxalash; 3-bosqichda Click/Payme havolasi), "Takrorlash" tugmasi
-6. **Profil**: ism, telefon, ofis, til (o'zbek yoki rus), deadline eslatmasi (`reminders_enabled`). Ofis almashtirishda ham yuqoridagi qoida: faqat Mini App ochilgan guruhning ofislari
+6. **Profil**: ism, telefon, manzillar (shaxsiy manzil qo'shish, tahrirlash, o'chirish, standart qilish; umumiy manzil faqat Mini App ochilgan guruhnikidan), til (o'zbek yoki rus), deadline eslatmasi (`reminders_enabled`)
 7. **Oshpazning "Mijoz ko'rinishi"**: oshpaz o'z Mini App'ida menyuni mijoz ko'zi bilan ko'radi. Bu alohida, faqat o'qish uchun sessiya: oshpazning o'z tokeni (faqat `cook` roli) mijoz sessiyasi emas; "Mijoz ko'rinishi" `POST /api/auth/miniapp/preview` orqali alohida token oladi (`customer` roli + `preview` belgisi, oshpaz tokenidan uzoq yashamaydi). Barcha yozuvchi `/api/customer` endpoint'lari bu sessiyaga, oshpazning profili bor-yo'qligidan qat'i nazar, 403 `cook_preview` qaytaradi: buyurtma berib bo'lmaydi, onboarding yo'q va oshpaz uchun `cook_customers` qatori yaratilmaydi
 
-Bot mijozga shaxsiy xabar yuboradi: buyurtma qabul qilinganda (6-qadam), yo'lga chiqqanda va yetkazilganda (9-qadam, kuryer bilan) va haftada bir marta qarz bo'lsa (9-qadam). Deadline'dan 15 daqiqa oldin eslatma faqat mijoz uni yoqib qo'ygan bo'lsa yuboriladi (sozlama 6-qadamda, yuborish DeadlineReminders bilan 7-qadamda). Bot faqat `cook_customers.can_message` bo'lsa yozadi: mijoz botga yozganda yoki `requestWriteAccess`ga ruxsat berganda (`write_access_allowed` yoki Mini App'dagi "allowed") yoqiladi, shaxsiy xabar 403 bilan rad etilsa (mijoz botni bloklagan) o'chadi.
+Bot mijozga shaxsiy xabar yuboradi: buyurtma qabul qilinganda (6-qadam), yo'lga chiqqanda va yetkazilganda (13-qadam, kuryer bilan) va haftada bir marta qarz bo'lsa (10-qadam). Deadline'dan 15 daqiqa oldin eslatma faqat mijoz uni yoqib qo'ygan bo'lsa yuboriladi (sozlama 6-qadamda, yuborish DeadlineReminders bilan 7-qadamda). Bot faqat `cook_customers.can_message` bo'lsa yozadi: mijoz botga yozganda yoki `requestWriteAccess`ga ruxsat berganda (`write_access_allowed` yoki Mini App'dagi "allowed") yoqiladi, shaxsiy xabar 403 bilan rad etilsa (mijoz botni bloklagan) o'chadi.
 
 Qoidalar:
 
 - Buyurtma faqat deadline'gacha qabul qilinadi, vaqtni server tekshiradi.
-- Istisno (7-qadam): oshpaz yopilgan, lekin hali yetkazilmagan menyuga kech buyurtma qo'sha oladi (telefon buyurtmasi). Kech buyurtma darhol "tayyorlanmoqda" bo'ladi, bonus olmaydi (bonus qayta hisoblanmaydi) va uning ledger yozuvi shu tranzaksiyada yoziladi. Butun xulosa qayta yuborilmaydi: oshpazga platforma boti orqali qisqa "Qo'shimcha buyurtma" xabari ketadi (kim, qaysi ofis, nima va yangilangan oshxona jami). Oshpaz yopilgan menyudagi buyurtmani bekor qila oladi: porsiyalar bo'shatiladi, ledger'ga +total `adjustment` yoziladi, bonus qayta hisoblanmaydi, mijozga oshpaz botidan xabar ketadi (`can_message` bo'lsa). Mijoz yopilgan menyudagi buyurtmasini bekor qila olmaydi. Deadline o'tgan, lekin job menyuni hali yopmagan oraliqda (bir daqiqagacha) mijoz buyurtmasi rad etiladi; oshpazning telefon buyurtmasi yoki bekor qilishi esa avval menyuni job bilan bir xil yo'l bilan yopadi, keyin yopilgandan keyingi amal sifatida bajariladi. Yopilgan menyudagi buyurtmani tahrirlash (ledger tuzatishi bilan) — 9-qadam. "Bugun" ekranida deadline'ni 15 daqiqaga uzaytirish tugmasi bor: menyu ochiq va deadline o'tmagan bo'lsagina ishlaydi (menyu `FOR UPDATE` bilan qulflanadi). (7-qadam)
+- Istisno (7-qadam): oshpaz yopilgan, lekin hali yetkazilmagan menyuga kech buyurtma qo'sha oladi (telefon buyurtmasi). Kech buyurtma darhol "tayyorlanmoqda" bo'ladi, bonus olmaydi (bonus qayta hisoblanmaydi) va uning ledger yozuvi shu tranzaksiyada yoziladi. Butun xulosa qayta yuborilmaydi: oshpazga platforma boti orqali qisqa "Qo'shimcha buyurtma" xabari ketadi (kim, qaysi manzil, nima va yangilangan oshxona jami). Oshpaz yopilgan menyudagi buyurtmani bekor qila oladi: porsiyalar bo'shatiladi, ledger'ga +total `adjustment` yoziladi, bonus qayta hisoblanmaydi, mijozga oshpaz botidan xabar ketadi (`can_message` bo'lsa). Mijoz yopilgan menyudagi buyurtmasini bekor qila olmaydi. Deadline o'tgan, lekin job menyuni hali yopmagan oraliqda (bir daqiqagacha) mijoz buyurtmasi rad etiladi; oshpazning telefon buyurtmasi yoki bekor qilishi esa avval menyuni job bilan bir xil yo'l bilan yopadi, keyin yopilgandan keyingi amal sifatida bajariladi. Yopilgan menyudagi buyurtmani tahrirlash (ledger tuzatishi bilan) — 10-qadam. "Bugun" ekranida deadline'ni 15 daqiqaga uzaytirish tugmasi bor: menyu ochiq va deadline o'tmagan bo'lsagina ishlaydi (menyu `FOR UPDATE` bilan qulflanadi). (7-qadam)
 - Porsiya tugasa, taom "Tugadi" bo'ladi. Oxirgi porsiyani ikki kishi bir vaqtda olsa, faqat bittasiniki o'tadi.
 - Bir mijoz bitta menyuga bitta buyurtma beradi va uni deadline'gacha tahrirlay oladi.
 - Buyurtmani faqat deadline'gacha tahrirlash yoki bekor qilish mumkin. Tahrirda `sold_count` farq bo'yicha o'zgaradi: kamaygan taomlar porsiyasi bo'shatiladi, ko'payganlari limit bilan bitta atomik UPDATE orqali olinadi; hammasi bitta tranzaksiyada. Birorta taomga porsiya yetmasa, butun tahrir rad etiladi va hech narsa o'zgarmaydi. Buyurtma bekor qilinganda ham porsiyalar bo'shatiladi.
@@ -139,7 +141,7 @@ Qoidalar:
 Oshpaz paneli ham Mini App ichida (oshpaz rejimi), chunki uy oshpazlari telefondan ishlaydi. Botdagi menyu tugmasi oshpazga panelni ochadi.
 
 1. **Ro'yxatdan o'tish**: /start → "Men oshpazman" → ism, telefon, tuman, rasm → sinov davri boshlanadi → "Botimni yaratish" (oshpazning o'z boti yaratiladi va sozlanadi) → "Botni guruhga qo'shish" tugmasi (`startgroup` deep link) → bot guruhni shu oshpazga bog'laydi.
-2. **Bugun** (bosh ekran): bugungi menyu holati, buyurtmalar soni va summasi, deadline taymeri, ofislar bo'yicha bonus holati, "Qabulni hozir yopish" tugmasi.
+2. **Bugun** (bosh ekran): bugungi menyu holati, buyurtmalar soni va summasi, deadline taymeri, umumiy manzillar bo'yicha bonus holati, "Qabulni hozir yopish" tugmasi.
 3. **Taomlar katalogi**: nom, tarkib, narx, rasm, kategoriya, standart porsiya limiti, faol yoki arxivda. Taom bir marta kiritiladi va har kuni qayta ishlatiladi.
 4. **Kunlik menyu**
    - Katalogdan taom tanlash, shu kun uchun narx va limitni o'zgartirish
@@ -148,31 +150,91 @@ Oshpaz paneli ham Mini App ichida (oshpaz rejimi), chunki uy oshpazlari telefond
    - Bir oshpazda bir kunda bitta menyu (bekor qilingan menyu hisobga olinmaydi). Keyin ko'rib chiqiladi: bir kunda bir nechta menyu, masalan nonushta va tushlik
    - Rejalashtirilgan e'lon vaqti deadline'dan oldin bo'lishi kerak (rejalashtirishda tekshiriladi)
    - E'londan keyin taom qo'shish yoki "tugadi" deb belgilash; limitni o'zgartirish mumkin, lekin sotilgan porsiyadan pastga emas; narx e'londan keyin o'zgarmaydi
-5. **Buyurtmalar** (jonli): ro'yxat, taom bo'yicha jami, ofis bo'yicha guruhlash. Telefon orqali kelgan buyurtmani mijoz nomidan qo'lda qo'shish, tahrirlash va bekor qilish. Telegram'dan foydalanmaydigan mijozni oshpaz ism va telefon bilan qo'shadi ("Rollar, kirish va xavfsizlik" → "Mijoz profillari"). Qabul yopilgach (7-qadam): har bir buyurtmani "To'landi" (naqd yoki karta) deb belgilash, "Xulosa" ekranida ofis bo'yicha "Hammasi to'landi" (to'lanmagan naqd buyurtmalar; kuryer naqdni olib kelgach).
+5. **Buyurtmalar** (jonli): ro'yxat, taom bo'yicha jami, manzil bo'yicha guruhlash. Telefon orqali kelgan buyurtmani mijoz nomidan qo'lda qo'shish, tahrirlash va bekor qilish. Telegram'dan foydalanmaydigan mijozni oshpaz ism va telefon bilan qo'shadi ("Rollar, kirish va xavfsizlik" → "Mijoz profillari"). Qabul yopilgach (7-qadam): har bir buyurtmani "To'landi" (naqd yoki karta) deb belgilash, "Xulosa" ekranida manzil bo'yicha "Hammasi to'landi" (to'lanmagan naqd buyurtmalar; kuryer naqdni olib kelgach).
 6. **Deadline xulosasi** (avtomatik, platforma botiga ham keladi; Mini App'da "Xulosa" ekrani `GET /api/cook/menus/{id}/summary`; 7-qadam). Qabul yopilguncha xuddi shu ro'yxatlar "joriy holat" sifatida ko'rinadi
    - Oshxona ro'yxati: taom × soni
-   - Qadoqlash ro'yxati: ofis → mijoz → taomlar va izoh
-   - Yetkazish ro'yxati: ofislar tartibi (nomi bo'yicha), manzil va qavat, mas'ul shaxs va telefoni, yig'iladigan naqd summa (to'lanmagan naqd buyurtmalar)
+   - Qadoqlash ro'yxati: manzil → mijoz → taomlar va izoh
+   - Yetkazish ro'yxati: avval umumiy manzillar (nomi bo'yicha), keyin shaxsiy manzillar (mijoz ismi bo'yicha); manzil matni, kirish, qavat, xonadon yoki xona, mo'ljal, izoh, telefon (umumiy manzilda mas'ul shaxs, shaxsiy manzilda mijoz), yig'iladigan naqd summa (to'lanmagan naqd buyurtmalar). Hammasi buyurtmadagi manzil nusxasidan. Mini App'dagi "Xulosa" ekranida yetkazish nuqtalari xaritada ham ko'rinadi (9-qadam)
    - Har bir ro'yxat alohida xabar; 4096 belgidan oshsa, qatorlar bo'yicha bo'linadi
-   - Kuryer uchun havola (2-bosqich)
-7. **Ofislar**: nom, manzil, xaritadagi nuqta, qavat va izoh, mas'ul shaxs, yetkazish narxi, bonus qoidalari.
-8. **Mijozlar va qarzlar** (2-bosqich): ro'yxat, balans, nasiya limiti, to'lovni belgilash, hisob-kitob xabarini yuborish.
-9. **Hisobotlar** (2-bosqich): kunlik, haftalik va oylik tushum, eng ko'p sotilgan taomlar, ofislar reytingi, to'lanmagan summa.
-10. **Sozlamalar**: bot profili (nom, tavsif, rasm), ish kunlari, standart deadline va yetkazish vaqti, to'lov ma'lumotlari (mijozga ko'rsatiladigan karta raqami, keyinroq Click/Payme), nasiyaga ruxsat, til, "har bir yangi buyurtma haqida xabar" (`cooks.notify_each_order`, standart: faqat xulosa), obuna holati va tarif.
+   - Kuryer uchun havola (13-qadam)
+7. **Manzillar** (9-qadam; 5-qadamda "Ofislar"): oshpazning umumiy manzillari xaritada va ro'yxatda. Har birida nom, xaritadagi nuqta (xaritadan yoki "Hozirgi joylashuvim" bilan), manzil matni, kirish, qavat, xonadon yoki xona, mo'ljal, izoh, mas'ul shaxs va telefoni, yetkazish narxi, bog'langan guruhlar, bonus qoidalari. Mijozlarning shaxsiy manzillari bu ro'yxatda yo'q: ular buyurtmada, xulosada va mijoz kartasida ko'rinadi.
+8. **Mijozlar va qarzlar** (10-qadam): ro'yxat, balans, nasiya limiti, to'lovni belgilash, hisob-kitob xabarini yuborish.
+9. **Hisobotlar** (12-qadam): kunlik, haftalik va oylik tushum, eng ko'p sotilgan taomlar, umumiy manzillar reytingi, to'lanmagan summa.
+10. **Sozlamalar**: bot profili (nom, tavsif, rasm), ish kunlari, standart deadline va yetkazish vaqti, shaxsiy manzilga yetkazish narxi (`cooks.default_delivery_fee`; 9-qadam), to'lov ma'lumotlari (mijozga ko'rsatiladigan karta raqami, keyinroq Click/Payme), nasiyaga ruxsat, til, "har bir yangi buyurtma haqida xabar" (`cooks.notify_each_order`, standart: faqat xulosa), obuna holati va tarif.
 
 ## Kuryer
 
-Kuryerga akkaunt ham, ilova ham kerak emas: oshpaz unga shu kungi yetkazish ro'yxatining havolasini yuboradi (2-bosqich). Kuryer oshpazning o'zi, oila a'zosi yoki yollangan odam bo'lishi mumkin.
+Kuryerga akkaunt ham, ilova ham kerak emas: oshpaz unga shu kungi yetkazish ro'yxatining havolasini yuboradi (13-qadam). Kuryer oshpazning o'zi, oila a'zosi yoki yollangan odam bo'lishi mumkin.
 
-1. Qabul yopilgach, oshpaz panelda "Kuryerga havola" tugmasini bosadi. Kerak bo'lsa, ofislarni tanlaydi: ikki kuryer bo'lsa, ofislar ikkita havolaga bo'linadi.
-2. Tizim havola yaratadi: `https://app.<domen>/c/<token>`. U faqat shu menyu va tanlangan ofislar uchun, 24 soat amal qiladi. Oshpaz havolani Telegram orqali kuryerga yuboradi.
-3. Kuryer havolani telefonda ochadi va ofislar ro'yxatini ko'radi: manzil (xaritada ochish tugmasi bilan), qavat, mas'ul shaxs telefoni (bosib qo'ng'iroq qilish), har bir mijozning ismi va taomlari, ofisdan olinadigan naqd summa.
-4. "Yo'lga chiqdim" bosilganda shu ofislardagi buyurtmalar "yo'lda" bo'ladi va mijozlarga bot xabari ketadi.
-5. Kuryer har bir buyurtmani yoki butun ofisni "Yetkazildi" deb belgilaydi, mijozga xabar ketadi. Buyurtma qarz daftariga qabul yopilganda yozilgan (7-qadam qarori), yetkazish uni qayta yozmaydi.
+1. Qabul yopilgach, oshpaz panelda "Kuryerga havola" tugmasini bosadi. Kerak bo'lsa, manzillarni tanlaydi: ikki kuryer bo'lsa, manzillar ikkita havolaga bo'linadi.
+2. Tizim havola yaratadi: `https://app.<domen>/c/<token>`. U faqat shu menyu va tanlangan manzillar uchun, 24 soat amal qiladi. Oshpaz havolani Telegram orqali kuryerga yuboradi.
+3. Kuryer havolani telefonda ochadi: tepada havoladagi barcha nuqtalar xaritasi, pastda manzillar ro'yxati ("Manzillar va xarita"). Har bir manzilda: manzil matni, kirish, qavat, xonadon yoki xona, mo'ljal, izoh; "Yandex Navigator'da ochish" va "Google Maps'da ochish" havolalari (nuqtasiz manzilda: manzil matni bo'yicha "Xaritada qidirish", Yandex va Google); telefon (bosib qo'ng'iroq qilish: umumiy manzilda mas'ul shaxsniki, shaxsiy manzilda mijozniki); har bir mijozning ismi va taomlari; shu manzildan olinadigan naqd summa.
+4. "Yo'lga chiqdim" bosilganda shu manzillardagi buyurtmalar "yo'lda" bo'ladi va mijozlarga bot xabari ketadi.
+5. Kuryer har bir buyurtmani yoki butun manzilni "Yetkazildi" deb belgilaydi, mijozga xabar ketadi. Buyurtma qarz daftariga qabul yopilganda yozilgan (7-qadam qarori), yetkazish uni qayta yozmaydi.
 6. Naqd pul olganda kuryer summani kiritadi. Bu tasdiqlanmagan to'lov bo'ladi va oshpaz pulni kuryerdan olgach, panelda tasdiqlaydi.
 7. Kun oxirida oshpaz solishtirmani ko'radi, masalan: "olinishi kerak 420 000 so'm, kuryer belgilagan 380 000 so'm".
 
-Kuryer faqat ofis mas'ullarining telefonini ko'radi, mijozlarning shaxsiy raqamlari unga ko'rsatilmaydi. Oshpaz o'zi yetkazsa, xuddi shu sahifani o'zi ochadi.
+Kuryer telefon va shaxsiy manzilni faqat o'sha kungi havola ichida ko'radi: umumiy manzilda mas'ul shaxsning telefoni, shaxsiy manzilda shu manzil egasi mijozning telefoni. Umumiy manzildagi mijozlarning raqamlari unga ko'rsatilmaydi. Havola eskirgach yoki bekor qilingach, hech biri ochilmaydi. Oshpaz o'zi yetkazsa, xuddi shu sahifani o'zi ochadi.
+
+## Manzillar va xarita
+
+Buyurtma ofisga ham, uyga ham yetkaziladi, shuning uchun platformada yagona tushuncha — manzil (9-qadam). Interfeysda (o'zbek va rus i18n matnlari, `message_templates`dagi bot matnlari) "ofis" so'zi qolmaydi. Kodda `offices` va unga bog'liq hamma narsa (jadval, ustunlar, entity'lar, endpoint'lar, rate limit nomlari) `addresses`ga bitta migratsiya bilan qayta nomlanadi: production'da hali foydalanuvchi yo'q, shuning uchun bir martada qilinadi.
+
+**Ikki tur**
+
+| Tur | Kim yaratadi | Kim ko'radi | Xususiyati |
+| --- | --- | --- | --- |
+| Umumiy manzil (`shared`): ofis, bino, tashkilot | Oshpaz, panelda | Oshpaz; mijoz faqat shu manzil bog'langan guruhdan kelganda yoki uni standart manzil qilib tanlagan bo'lsa | Guruhlarga bog'lanadi (`group_addresses`); bonus chegaralari faqat shu manzillarda ishlaydi; mas'ul shaxs va telefoni, o'z yetkazish narxi |
+| Shaxsiy manzil (`personal`): uy, ish joyi | Mijoz o'zi, Mini App'da. Telefon mijozi Mini App'ga kirmaydi, uning manzilini oshpaz kiritadi (nuqta ixtiyoriy, quyida) | Faqat shu mijoz, oshpaz va yetkazish kuni kuryer (o'z havolasi ichida) | Bonus chegarasi yo'q; yetkazish narxi oshpaz sozlamasidan (`cooks.default_delivery_fee`) |
+
+- Support va owner shaxsiy manzilni ko'rmaydi: admin panel va owner-bot faqat ularning sonini ko'rsatadi; oshpaz nomidan kirishda (14-qadam) ham shaxsiy manzil matni va nuqtasi yashiriladi.
+- Shaxsiy manzil oshpazga tegishli jadvalda (`cook_id` bilan), telefon tasdig'i kabi har bir oshpazda alohida: A oshpazdagi "Uy" B oshpazga ko'rinmaydi.
+- Mijoz sessiyasida `addresses` ham `CustomerFilter` bilan toraytiriladi: mijoz boshqa mijozning shaxsiy manzilini ko'rmaydi (id bilan so'ralsa 404). Umumiy manzil mijozga faqat imzolangan guruh havolasi yoki o'zining standart manzili orqali ko'rinadi.
+- Koordinata va manzil matni loglarga, Sentry'ga va `events`ga yozilmaydi.
+
+**Maydonlar**
+
+- Xaritadagi nuqta (`lat`, `lng`), manzil matni, kirish (podyezd), qavat, xonadon yoki xona, mo'ljal, izoh. Nuqta majburiy, bitta istisno bilan: oshpaz telefon mijozi uchun kiritgan shaxsiy manzilda u ixtiyoriy (oshpaz aniq joyni bilmasligi mumkin), bunda manzil matni majburiy. Nuqtasiz manzil xaritalarda ko'rinmaydi, faqat ro'yxatda turadi.
+- Umumiy manzilda yana: nom, mas'ul shaxs, uning telefoni, yetkazish narxi. Shaxsiy manzilda nom mijoz bergan yorliq ("Uy", "Ish").
+- Mijozda bir nechta shaxsiy manzil bo'lishi mumkin, ulardan biri standart (`cook_customers.default_address_id`; guruhdan tanlangan umumiy manzil ham standart bo'la oladi). Standart manzil savatda oldindan tanlanadi.
+- Manzil o'chirilmaydi, faol emas qilinadi (`active = false`): eski buyurtmalar unga ishora qiladi. Faol emas manzilga yangi buyurtma berilmaydi.
+
+**Buyurtmadagi nusxa**
+
+Buyurtma berilganda (va tahrirda manzil almashsa) manzil maydonlari `orders.address_snapshot`ga nusxalanadi: tur, nom, nuqta, manzil matni, kirish, qavat, xonadon yoki xona, mo'ljal, izoh, umumiy manzilda mas'ul shaxs va telefoni. Xulosa, qadoqlash va yetkazish ro'yxatlari, kuryer sahifasi va buyurtmalar tarixi shu nusxadan o'qiydi: manzil keyin tahrirlansa yoki faol emas qilinsa ham eski buyurtma o'zgarmaydi. `orders.address_id` guruhlash va bonus uchun qoladi. Mijozning telefoni nusxaga kirmaydi: kuryerga `users.phone` ko'rsatiladi.
+
+**Mijoz manzili qanday tanlanadi**
+
+- Onboarding: mijoz guruhdan kelgan va guruhga umumiy manzil bog'langan bo'lsa, o'sha manzillar taklif qilinadi; bitta bo'lsa, avtomatik tanlanadi. Aks holda (guruh konteksti yo'q yoki guruhga manzil bog'lanmagan) mijoz xaritada nuqta tanlab, shaxsiy manzil yaratadi.
+- Server buyurtma manzilini tekshiradi. Ruxsat etilgani: mijozning o'z faol shaxsiy manzili, uning standart umumiy manzili yoki so'rovdagi imzolangan guruh havolasiga bog'langan faol umumiy manzil. Boshqasi 404 qaytaradi (boshqa mijozning shaxsiy manzili ham, boshqa guruhning umumiy manzili ham).
+- Oshpazning umumiy manzillari mijozga hech qachon to'liq ro'yxat bo'lib ko'rinmaydi.
+
+**Joylashuv va xarita**
+
+- Joylashuv asosan Telegram orqali olinadi: manzil ekranida "Hozirgi joylashuvim" tugmasi Telegram LocationManager'ni chaqiradi. Mijoz ruxsat bermasa yoki Telegram klienti LocationManager'ni qo'llamasa, nuqta xaritadan qo'lda tanlanadi.
+- Xarita: MapLibre GL JS va OpenFreeMap. Style URL sozlamada turadi (API: `Maps:StyleUrl`, standart `https://tiles.openfreemap.org/styles/liberty`; Mini App uni API'dan oladi), kodda qattiq yozilmaydi: kerak bo'lsa provayder qayta build'siz almashtiriladi. tile.openstreetmap.org'dan to'g'ridan-to'g'ri foydalanilmaydi, bu OSM tile usage policy'siga zid. Xaritada OSM attribution doim ko'rinib turadi (yig'ib qo'yilmaydi).
+- Mijoz: olingan nuqta xaritada pin bilan ko'rsatiladi. Mijoz pin'ni surib aniqlashtirishi yoki xaritadan boshqa joyni tanlashi mumkin.
+- Geokoder (koordinatadan manzil matni) yo'q. Manzil matni, kirish, qavat, xonadon yoki xona va mo'ljalni mijoz o'zi yozadi.
+- Yandex Maps API ishlatilmaydi.
+- MapLibre alohida lazy chunk: faqat manzil yoki xarita ekrani ochilganda yuklanadi; menyu, savat va buyurtmalar ekranlari uni yuklamaydi. Asosiy Mini App bundle'i 250 KB gzip chegarasida qoladi. Build tekshiruvi (`scripts/bundle-size.mjs`) asosiy bundle'ni xarita chunk'isiz o'lchaydi, xarita chunk'ini alohida chegara bilan (300 KB gzip) o'lchaydi va MapLibre kirish (entry) chunk'iga tushib qolsa yiqiladi. (Hozirgi tekshiruv barcha JS'ni, lazy chunk'lar bilan birga, bitta 250 KB chegarasi bilan o'lchaydi: 9-qadamda shu tarzda o'zgaradi.)
+
+**Zaxira yo'l: joylashuv bot orqali**
+
+WebGL yo'q bo'lsa yoki xarita yuklanmasa (style yoki tile xatosi, 10 soniyada yuklanmadi), Mini App xarita o'rniga "Joylashuvni bot orqali yuborish" tugmasini ko'rsatadi. Sxema telefonni tasdiqlash bilan bir xil:
+
+1. Mini App `POST /api/customer/location-request` chaqiradi. Server kutilayotgan so'rov yozadi (`location_requests`, 10 daqiqa) va oshpaz boti mijozning shaxsiy chatiga `request_location` tugmali xabar yuboradi (outbox). Bot mijozga yoza olmasa (`can_message` yo'q), Mini App avval `requestWriteAccess` so'raydi.
+2. Mini App botning chatini ochadi. Mijoz tugmani bosadi, Telegram joylashuvni botga yuboradi.
+3. `/tg/{botId}` webhook'iga shaxsiy chatda `location` xabari keladi. Shu foydalanuvchida (`from.id`) shu bot uchun muddati o'tmagan so'rov bo'lsa, nuqta so'rovga yoziladi. So'rovsiz, muddati o'tgan yoki guruhdan kelgan joylashuv e'tiborsiz qoldiriladi. Bot tugmali klaviaturani olib tashlab, Mini App'ga qaytish tugmasi bilan javob beradi (web\_app tugmasi shaxsiy chatda ishlaydi).
+4. Mini App so'rov holatini tekshirib turadi. Nuqta kelgach, uni xaritasiz ko'rsatadi ("Joylashuv olindi"), mijoz qolgan maydonlarni yozib manzilni saqlaydi.
+
+**Oshpaz paneli va kuryer**
+
+- Oshpaz panelida manzillar xaritada ko'rinadi: "Manzillar" ekrani (umumiy manzillar; yangi manzil nuqtasi xaritadan yoki "Hozirgi joylashuvim" bilan) va "Xulosa"dagi yetkazish ro'yxati (shu menyuning barcha manzillari, umumiy va shaxsiy).
+- Kuryer sahifasida (13-qadam) havoladagi barcha nuqtalar xaritasi va har bir nuqta uchun ikki havola bo'ladi: "Yandex Navigator'da ochish" (`yandexnavi://build_route_on_map?lat_to=<lat>&lon_to=<lng>`) va "Google Maps'da ochish" (`https://www.google.com/maps/dir/?api=1&destination=<lat>,<lng>`). Bu API emas, faqat ilovani koordinata bilan ochadi, kalit kerak emas.
+- Nuqtasiz manzilda (oshpaz kiritgan) kuryer manzil matnini va shu matn bo'yicha "Xaritada qidirish" havolalarini ko'radi: Yandex (`https://yandex.uz/maps/?text=<manzil matni>`) va Google (`https://www.google.com/maps/search/?api=1&query=<manzil matni>`), matn URL-kodlanadi.
+- Kuryer umumiy manzilda ofis mas'ulining telefonini, shaxsiy manzilda mijozning telefonini ko'radi, ikkalasini ham faqat o'sha kungi havola ichida.
+
+**Ta'sir qiladigan joylar (9-qadam)**: onboarding, profil va savat; buyurtma API'si (manzil tekshiruvi va nusxa); xulosa (qadoqlash va yetkazish ro'yxatlari endi manzil bo'yicha); guruh postidagi bonus progressi (faqat umumiy manzillar); bonus hisobi (CloseDeadlines faqat umumiy manzillardagi buyurtmalarni sanaydi); "To'landi" manzil bo'yicha; `/today`, kechki hisobot va admin statistikasi; i18n fayllar va `message_templates`; testlar (`CustomerIsolationTests`ga manzil endpoint'lari, i18n va `message_templates`da "ofis" so'zi qolmaganini tekshiradigan test).
 
 ## Telegram bot
 
@@ -215,7 +277,7 @@ A variantda oshpaz bilan oldindan kelishiladi: platformadan ketsa, bot unga tops
 - Oshpaz o'z botini `t.me/<oshpaz_bot>?startgroup=g_<token>` havolasi orqali guruhga qo'shadi. Telegram guruhga `/start@<bot> g_<token>` yuboradi va guruh token egasi bo'lgan oshpazga bog'lanadi, botni kim qo'shganidan qat'i nazar. Token oshpazga tegishli (`group_link_tokens`), bir nechta guruhda ishlaydi va bekor qilinadi (`POST /api/cook/group-link/rotate`). Noma'lum, bekor qilingan yoki boshqa oshpazning tokeni guruhni bog'lamaydi, bot guruhdan chiqadi. Tokensiz qo'shilgan bot guruhni bog'lamaydi. `my_chat_member` bog'langan guruhdagi bot holatini kuzatadi.
 - Privacy mode yoqilgan: bot guruh xabarlarini o'qimaydi, faqat o'zi post qiladi.
 - Bot guruhdan chiqarilsa, `bot_removed_at` yoziladi, oshpaz va owner ogohlantiriladi.
-- Bitta ofis guruhida bir nechta oshpazning boti bo'lishi mumkin.
+- Bitta guruhda (masalan, ofis guruhida) bir nechta oshpazning boti bo'lishi mumkin.
 
 **Menyu posti**
 
@@ -223,7 +285,7 @@ A variantda oshpaz bilan oldindan kelishiladi: platformadan ketsa, bot unga tops
 - Tugma url turida: Main Mini App havolasi `t.me/<oshpaz_bot>?startapp=m_<menuId>_g_<groupId>_<imzo>` yoki yuqoridagi ikki bosishli yo'l (`start=` xuddi shu parametr bilan; bot javobidagi Mini App tugmasi `m` va `g`ni uzatadi, imzosi noto'g'ri `g` tashlab yuboriladi). web\_app turidagi inline tugma guruhda ishlamaydi, faqat shaxsiy chatda ishlaydi ([Bot API](https://core.telegram.org/bots/api)).
 - Post rasmi: rasmi bor birinchi taom, bo'lmasa oshpaz rasmi, bo'lmasa matnli xabar. Telegram'ga JPEG yuboriladi (R2'dagi WebP'dan o'giriladi). Matn rasm izohining 1024 belgilik chegarasidan oshsa, rasm o'rniga matnli xabar (4096 belgigacha) yuboriladi.
 - Post tili guruhniki: `tg_groups.language`, guruh ulanganda oshpazning tili qo'yiladi; oshpaz uni panelda har bir guruh uchun o'zgartiradi.
-- Guruhga ofislar biriktiriladi (`group_offices`): oshpaz panelda har bir guruhga bir yoki bir nechta ofisni bog'laydi. Guruh postida faqat shu guruhga bog'langan ofislarning bonus progressi ko'rinadi ("IT ofis: 7/10 — yana 3 ta buyurtma bo'lsa, yetkazish tekin"); boshqa ofislarning nomi va progressi ko'rinmaydi, aks holda oshpazning mijozlari boshqa kompaniyalarga ochilib qoladi. Bog'langan ofis bo'lmasa, progress umuman ko'rsatilmaydi. Qolgan porsiyalar va "tugadi" belgisi hamma postlarda bir xil.
+- Guruhga umumiy manzillar biriktiriladi (`group_addresses`): oshpaz panelda har bir guruhga bir yoki bir nechta umumiy manzilni bog'laydi. Guruh postida faqat shu guruhga bog'langan umumiy manzillarning bonus progressi ko'rinadi ("IT Park: 7/10 — yana 3 ta buyurtma bo'lsa, yetkazish tekin"); boshqa manzillarning nomi va progressi ko'rinmaydi, aks holda oshpazning mijozlari boshqa kompaniyalarga ochilib qoladi. Shaxsiy manzillar progressda hech qachon ko'rinmaydi. Bog'langan manzil bo'lmasa, progress umuman ko'rsatilmaydi. Qolgan porsiyalar va "tugadi" belgisi hamma postlarda bir xil.
 - Post jonli yangilanadi (`editMessageCaption`, matnli postda `editMessageText`): ko'pi bilan 30 soniyada bir marta va faqat matn o'zgargan bo'lsa (`menu_posts.last_text`). Rasmli post izohi 1024 belgidan oshsa, avval bonus qatorlari, keyin oxirgi taomlar ("…") tushib qoladi. Bot chiqarilgan guruhdagi postlar tahrirlanmaydi; tahrir doimiy rad etilsa (xabar o'chirilgan, huquq yo'q), shu post boshqa tahrirlanmaydi (`menu_posts.edits_stopped_at`).
 - Yuborish: post `message_id` javob kelishi bilan darhol saqlanadi. Vaqtinchalik xato (429, 5xx, javob kelmadi) bo'lsa post `pending` qoladi va o'sib boruvchi kutish bilan qayta yuboriladi (`menu_posts.attempts`, `next_attempt_at`); 5 urinishdan keyin yoki doimiy xatoda `failed` bo'ladi. Guruh a'zolarga rasm yuborishni taqiqlasa (`sendPhoto` 400), post matn bilan yuboriladi. Doimiy xato Telegram'ning description'i bo'yicha ajratiladi: 403 yoki "bot was kicked", "not enough rights", "have no rights" va shu kabilar — bot guruhda yo'q yoki yozish taqiqlangan; "chat not found" — guruh topilmadi; "group chat was upgraded to a supergroup" — botni qaytadan ulash kerak. Bular oshpazga tushunarli matn bilan boradi. Qolgan 400 (va 401, 404) bizning xatomiz: Sentry'ga (Error log) va owner'ga yoziladi, oshpazga esa "texnik xato, tekshiryapmiz" ko'rsatiladi. Post `failed` bo'lsa, oshpazga platforma boti orqali (outbox) xabar ketadi: qaysi guruhga va nima sababdan chiqmadi. Panelda "Qayta yuborish" tugmasi postni yana `pending` qiladi.
 - Rejalashtirilgan menyu `publish_at` kelganda ochiladi (`scheduled` → `open`) va postlari yuboriladi. Shu paytda deadline allaqachon o'tgan bo'lsa (masalan, server ishlamay qolgan), menyu ochilmaydi, qoralamaga qaytadi va oshpazga xabar ketadi.
@@ -237,7 +299,7 @@ A variantda oshpaz bilan oldindan kelishiladi: platformadan ketsa, bot unga tops
 | /start | Oshpaz boti | Mijoz | Salomlashish va Mini App tugmasi. `m_` parametri menyuni ochadi |
 | /menu | Oshpaz boti | Mijoz | Bugungi menyu |
 | /orders | Oshpaz boti | Mijoz | Mening buyurtmalarim |
-| /today | Platforma | Oshpaz | Bugungi holat qisqacha: menyu holati, buyurtmalar soni va summasi, ofislar bo'yicha (7-qadam) |
+| /today | Platforma | Oshpaz | Bugungi holat qisqacha: menyu holati, buyurtmalar soni va summasi, manzillar bo'yicha (7-qadam) |
 | /summary | Platforma | Oshpaz | Bugungi xulosa hozir: qabul yopilgan bo'lsa yakuniy, aks holda joriy holat (7-qadam) |
 | /stats, /cook, /errors, /trials | Platforma | Owner | "Owner-bot" bo'limiga qarang |
 | /help | Ikkalasi | Hamma | Yordam va support kontakti (`settings.support_contact`, bo'lmasa platforma boti) |
@@ -257,16 +319,16 @@ A variantda oshpaz bilan oldindan kelishiladi: platformadan ketsa, bot unga tops
 
 Bonus deadline paytida bir marta, yakuniy hisoblanadi. Undan oldin mijoz faqat progressni ko'radi. Platforma pulni o'zi orqali o'tkazmaydi: pul doim to'g'ridan-to'g'ri oshpazga tushadi.
 
-**Bonus qoidalari** (oshpaz har bir ofis yoki barcha ofislar uchun belgilaydi)
+**Bonus qoidalari** (oshpaz har bir umumiy manzil yoki barcha umumiy manzillar uchun belgilaydi; shaxsiy manzildagi buyurtmalar chegarani sanashga kirmaydi va chegara bonusini olmaydi)
 
 | Turi | Misol | Qanday qo'llanadi |
 | --- | --- | --- |
-| Ofis chegarasi: tekin yetkazish | Ofisdan kuniga 10+ buyurtma → yetkazish 0 so'm | Shu ofisdagi har bir buyurtmadan yetkazish haqi olib tashlanadi |
-| Ofis chegarasi: sovg'a | 15+ buyurtma → har kishiga kompot | Sovg'a qadoqlash ro'yxatiga qo'shiladi |
-| Ofis chegarasi: chegirma | 20+ buyurtma → 5% | Har bir buyurtma summasidan ayriladi |
-| Sodiqlik (2-bosqich) | Har 10-tushlik tekin | Mijoz va oshpaz juftligi bo'yicha hisoblagich |
+| Manzil chegarasi: tekin yetkazish | Umumiy manzildan kuniga 10+ buyurtma → yetkazish 0 so'm | Shu manzildagi har bir buyurtmadan yetkazish haqi olib tashlanadi |
+| Manzil chegarasi: sovg'a | 15+ buyurtma → har kishiga kompot | Sovg'a qadoqlash ro'yxatiga qo'shiladi |
+| Manzil chegarasi: chegirma | 20+ buyurtma → 5% | Har bir buyurtma summasidan ayriladi |
+| Sodiqlik (15-qadam, backlog) | Har 10-tushlik tekin | Mijoz va oshpaz juftligi bo'yicha hisoblagich |
 
-- Ofis bo'yicha bir xil turdagi qoidalardan faqat erishilgan eng yuqori chegara qo'llanadi. Chegara teng bo'lsa, ofisning o'z qoidasi umumiy qoidadan ustun; har xil turlar (tekin yetkazish, sovg'a, chegirma) birga qo'llanadi.
+- Manzil bo'yicha bir xil turdagi qoidalardan faqat erishilgan eng yuqori chegara qo'llanadi. Chegara teng bo'lsa, manzilning o'z qoidasi hamma manzillar uchun qoidadan ustun; har xil turlar (tekin yetkazish, sovg'a, chegirma) birga qo'llanadi.
 - Chegirma faqat taomlar summasidan (`subtotal`) olinadi, yetkazish haqidan emas, butun so'mga pastga yaxlitlanadi.
 - Deadline'gacha bekor qilingan buyurtmalar hisobga olinmaydi.
 - Qo'llangan har bir bonus `bonus_applications` jadvaliga yoziladi (buyurtma va qoida bo'yicha bitta; sovg'a summasi 0).
@@ -274,17 +336,17 @@ Bonus deadline paytida bir marta, yakuniy hisoblanadi. Undan oldin mijoz faqat p
 
 **To'lov**
 
-- MVP: mijoz naqd yoki karta o'tkazmasi bilan to'laydi, oshpaz buyurtmani "to'landi" deb belgilaydi (7-qadam, minimal shakl): bitta buyurtma (naqd yoki karta) yoki ofisning barcha to'lanmagan naqd buyurtmalari. Har bir buyurtma uchun bitta tranzaksiyada `payments` (confirmed), ledger'da `payment` (+total), buyurtma "to'landi" va `audit_log` (`actor_type = cook`). Faqat yopilgan menyudagi buyurtma belgilanadi (undan oldin ledger'da qarz yo'q). Ikki marta bosilsa, ikkinchi to'lov yaratilmaydi (buyurtma `FOR UPDATE`, ledger'da buyurtma bo'yicha unique indeks).
+- MVP: mijoz naqd yoki karta o'tkazmasi bilan to'laydi, oshpaz buyurtmani "to'landi" deb belgilaydi (7-qadam, minimal shakl): bitta buyurtma (naqd yoki karta) yoki manzilning barcha to'lanmagan naqd buyurtmalari. Har bir buyurtma uchun bitta tranzaksiyada `payments` (confirmed), ledger'da `payment` (+total), buyurtma "to'landi" va `audit_log` (`actor_type = cook`). Faqat yopilgan menyudagi buyurtma belgilanadi (undan oldin ledger'da qarz yo'q). Ikki marta bosilsa, ikkinchi to'lov yaratilmaydi (buyurtma `FOR UPDATE`, ledger'da buyurtma bo'yicha unique indeks).
 - 3-bosqich: Click va Payme to'lov havolasi oshpazning o'z merchant hisobiga ochiladi, webhook kelganda buyurtma avtomatik "to'landi" bo'ladi.
 
 **Qarz (balans)**
 
 - Har bir oshpaz va mijoz juftligi uchun yozuvlar daftari (`ledger_entries`) yuritiladi: yopilgan menyudagi buyurtma — qarz, to'lov — kirim. Balans shu yozuvlar yig'indisi. Qarz yozuvi menyu yopilganda (CloseDeadlines) barcha to'lov usullari uchun yoziladi: naqd buyurtma ham oshpaz "to'landi" deguncha qarz bo'lib turadi (7-qadam qarori). Kech buyurtma qarzi u qo'shilganda yoziladi.
 - Qarz yozuvi manfiy, to'lov musbat summa bilan yoziladi. 0 so'mlik buyurtma uchun ledger yozuvi umuman yaratilmaydi.
-- To'lov belgilanganda buyurtmalar eng eskisidan boshlab "to'landi" bo'ladi (umumiy summa bilan to'lov, 9-qadam; 7-qadamda buyurtma bo'yicha belgilanadi).
+- To'lov belgilanganda buyurtmalar eng eskisidan boshlab "to'landi" bo'ladi (umumiy summa bilan to'lov, 10-qadam; 7-qadamda buyurtma bo'yicha belgilanadi).
 - Nasiya limitini oshpaz belgilaydi (masalan, 300 000 so'm). Limitdan oshganda yangi buyurtma yo ogohlantirish bilan o'tadi, yo bloklanadi: bu sozlamada tanlanadi.
 - Limit tekshirilganda qarz = ledger'dagi qarz + ledger'ga hali tushmagan ochiq (bekor qilinmagan, yetkazilmagan) nasiya buyurtmalari, shu buyurtmaning o'zi bilan. (6-qadam, mijoz API'si bilan birga; 5-qadamda faqat ledger hisoblanadi) Mijozning "Qarzim" ekranidagi summa ham aynan shu formula bilan hisoblanadi (shu buyurtmasiz): aks holda mijoz "qarzim 0"ni ko'rib, buyurtmada limit xatosini oladi.
-- Haftalik eslatma: oshpaz yoqib qo'ygan bo'lsa, qarzi bor mijozlarga har juma 16:00 da bot xabari yuboriladi.
+- Haftalik eslatma: oshpaz yoqib qo'ygan bo'lsa, qarzi bor mijozlarga har juma 16:00 da bot xabari yuboriladi. (10-qadam)
 
 **Oshpazlarning huquqiy maqomi.** 2026-yildan qandolat mahsulotlari hamda salat va gazak tayyorlash o'zini o'zi band qilganlar ro'yxatidan chiqarilgan ([spot.uz](https://www.spot.uz/oz/2025/03/26/self-employment/)). Soliq qo'mitasi bunday holda faoliyat turini almashtirish yoki YaTT sifatida ro'yxatdan o'tishni tavsiya qiladi ([soliq.uz](https://gov.uz/oz/soliq/news/view/112855)). Click/Payme merchant odatda rasmiy maqomni talab qiladi, shuning uchun 3-bosqichdagi to'lov integratsiyasi YaTT bo'lgan oshpazlar uchun bo'ladi.
 
@@ -292,13 +354,13 @@ Bonus deadline paytida bir marta, yakuniy hisoblanadi. Undan oldin mijoz faqat p
 
 Panel kompyuter uchun alohida veb-ilova (`/web/admin`). U uchta savolga javob beradi: oshpazlar ishlatyaptimi, kim to'layapti va nima buzildi.
 
-8-qadamda: dashboard, oshpazlar ro'yxati, oshpaz kartasining "Umumiy" va "Faollik" tablari, Hangfire dashboard'i (owner). Qolgani 9-qadamda (quyida belgilangan). Support hamma narsani ko'radi (telefonlar qisman), o'zgartirishlar faqat owner'da va har biri `audit_log`ga oldingi va keyingi qiymati bilan yoziladi.
+8-qadamda: dashboard, oshpazlar ro'yxati, oshpaz kartasining "Umumiy" va "Faollik" tablari, Hangfire dashboard'i (owner). Qolgani 11-qadamda (billing) va 14-qadamda (quyida belgilangan). Support hamma narsani ko'radi (telefonlar qisman), o'zgartirishlar faqat owner'da va har biri `audit_log`ga oldingi va keyingi qiymati bilan yoziladi.
 
 1. **Dashboard**
    - KPI kartalari: faol oshpazlar (bugun va 7 kunda), bugungi buyurtmalar, bugungi GMV, MRR, sinovdagilar, muddati o'tgan to'lovlar
    - Grafik: 30 kunlik buyurtmalar va faol oshpazlar
    - "E'tibor talab qiladi" ro'yxati: 2+ ish kuni menyu chiqarmaganlar, sinovi 3 kun ichida tugaydiganlar, to'lovi kechikkanlar, bot guruhdan chiqarilganlar (oxirgi 7 kun), 24 soatda 5+ xato bo'lganlar
-   - Raqamlar `v_cook_daily_stats`dan (5 daqiqada yangilanadi), "Metrikalar ta'riflari" formulalari bilan; "muddati o'tgan to'lov" — `due_at`i o'tgan `pending` hisob-faktura (hisob-fakturalar 9-qadamda yaratiladi)
+   - Raqamlar `v_cook_daily_stats`dan (5 daqiqada yangilanadi), "Metrikalar ta'riflari" formulalari bilan; "muddati o'tgan to'lov" — `due_at`i o'tgan `pending` hisob-faktura (hisob-fakturalar 11-qadamda yaratiladi)
 2. **Oshpazlar ro'yxati**
    - Ustunlar: ism, telefon, tuman, holat, tarif, sinov tugashi, 7 kunlik buyurtmalar, oxirgi faollik, ketma-ket faol kunlar, platformaga qarz
    - Filtr (holat, tarif, faollik: haftalik faol, ketib qolish xavfi, faol emas; manba), qidiruv (ism, telefon; support telefon bo'yicha qidira olmaydi, aks holda yashirin raqamlarni topib olardi), saralash, CSV eksport (`audit_log`ga yoziladi; support uchun telefonlar qisman)
@@ -306,21 +368,21 @@ Panel kompyuter uchun alohida veb-ilova (`/web/admin`). U uchta savolga javob be
 3. **Oshpaz kartasi** (tablar)
    - Umumiy: profil, holatni o'zgartirish, sinovni uzaytirish, tarif, manba (OLX, tanish), ichki izohlar
    - Faollik: 30 kunlik grafik, menyular, o'rtacha chek, unikal mijozlar, eng ko'p sotilgan taomlar
-   - Bot va guruhlar: oshpaz boti (username, webhook holati, tokenni yangilash), ulangan guruhlar, oxirgi post, a'zolar soni (9-qadam)
-   - Ofislar: har bir ofisning buyurtmalari va bonus chegarasiga necha marta yetgani (9-qadam)
-   - Billing, Xatolar, Audit (9-qadam)
-   - Tugmalar: "Oshpaz nomidan kirish", "Bloklash", "Telegram'da yozish" (9-qadam)
+   - Bot va guruhlar: oshpaz boti (username, webhook holati, tokenni yangilash), ulangan guruhlar, oxirgi post, a'zolar soni (14-qadam)
+   - Manzillar: har bir umumiy manzilning buyurtmalari va bonus chegarasiga necha marta yetgani; shaxsiy manzillar faqat soni bilan (14-qadam)
+   - Billing (11-qadam), Xatolar, Audit (14-qadam)
+   - Tugmalar: "Oshpaz nomidan kirish", "Bloklash", "Telegram'da yozish" (14-qadam)
    - "Umumiy"da holat `suspended` qilinsa, oshpazning rejalashtirilgan menyulari qoralamaga qaytadi va yangi menyu e'lon qilinmaydi (409 `cook_suspended`) (8-qadam)
-4. **Buyurtmalar**: barcha buyurtmalar jadvali (sana, oshpaz, ofis, mijoz, summa, holat, to'lov), filtrlar bilan. Faqat ko'rish uchun. (9-qadam)
-5. **Billing** (9-qadam)
+4. **Buyurtmalar**: barcha buyurtmalar jadvali (sana, oshpaz, manzil turi va umumiy manzil nomi, mijoz, summa, holat, to'lov), filtrlar bilan. Shaxsiy manzil matni ko'rsatilmaydi. Faqat ko'rish uchun. (14-qadam)
+5. **Billing** (11-qadam)
    - Tariflar: nom, oylik narx, buyurtma boshiga narx, sinov kunlari
    - Har oy 1-sanasida hisob-faktura avtomatik yaratiladi
    - Hisob-fakturalar ro'yxati, "to'landi" belgisi (naqd, karta, Click, Payme), eslatma yuborish
    - Daromad hisoboti: oy bo'yicha tushum, kutilayotgan summa, qarzdorlik
-6. **Texnik monitoring**: bot xatolari jadvali, webhook holati (`getWebhookInfo`: kutayotgan update'lar, oxirgi xato), Hangfire job'lari holati (9-qadam) va dashboard'iga havola (8-qadam; dashboard faqat owner'ga ochiq: `/api/admin/hangfire`, `POST /api/admin/hangfire-session` beradigan 15 daqiqalik HttpOnly cookie bilan — Secure, SameSite=Strict, faqat shu yo'l uchun; bearer token sifatida qabul qilinmaydi).
-7. **Xabarnoma**: oshpazlarga xabar (auditoriya: hamma, faol, sinovdagi, qarzdor), avval o'zingizga test yuborish, natija: yuborildi va xato soni. (9-qadam)
-8. **Sozlamalar**: admin foydalanuvchilar (owner, support), standart sinov muddati (14 kun), to'lov muddati, kechki hisobot vaqti, matn shablonlari, ish kunlari. (9-qadam; kechki hisobot vaqti hozir `settings.nightly_report_time`da, `"HH:mm"`, standart 21:00)
-9. **Audit log**: kim, qachon, nimani o'zgartirdi; filtr bilan. (9-qadam)
+6. **Texnik monitoring**: bot xatolari jadvali, webhook holati (`getWebhookInfo`: kutayotgan update'lar, oxirgi xato), Hangfire job'lari holati (14-qadam) va dashboard'iga havola (8-qadam; dashboard faqat owner'ga ochiq: `/api/admin/hangfire`, `POST /api/admin/hangfire-session` beradigan 15 daqiqalik HttpOnly cookie bilan — Secure, SameSite=Strict, faqat shu yo'l uchun; bearer token sifatida qabul qilinmaydi).
+7. **Xabarnoma**: oshpazlarga xabar (auditoriya: hamma, faol, sinovdagi, qarzdor), avval o'zingizga test yuborish, natija: yuborildi va xato soni. (14-qadam)
+8. **Sozlamalar**: admin foydalanuvchilar (owner, support), standart sinov muddati (14 kun), to'lov muddati, kechki hisobot vaqti, matn shablonlari, ish kunlari. (14-qadam; kechki hisobot vaqti hozir `settings.nightly_report_time`da, `"HH:mm"`, standart 21:00)
+9. **Audit log**: kim, qachon, nimani o'zgartirdi; filtr bilan. (14-qadam)
 
 **Oshpaz holatlari**
 
@@ -332,13 +394,13 @@ Panel kompyuter uchun alohida veb-ilova (`/web/admin`). U uchta savolga javob be
 | suspended | Faqat owner qo'lda qo'yadi | Yangi menyu chiqarib bo'lmaydi, ma'lumotlar saqlanadi |
 | churned | Owner belgilaydi yoki 30 kun faolliksiz | Statistikada alohida |
 
-8-qadamda holatni owner paneldan qo'lda o'zgartiradi (`suspended` 8-qadamda ishlaydi). Avtomatik o'tishlar (sinov eslatmasi, `past_due`, 30 kun faolliksiz `churned`) TrialAndDueChecks bilan 9-qadamda.
+8-qadamda holatni owner paneldan qo'lda o'zgartiradi (`suspended` 8-qadamda ishlaydi). Avtomatik o'tishlar (sinov eslatmasi, `past_due`, 30 kun faolliksiz `churned`) TrialAndDueChecks bilan 11-qadamda.
 
 ## Owner-bot va bildirishnomalar
 
 Owner-bot alohida bot emas, platforma botining owner rejimi: `admin_users` jadvalidagi Telegram ID'lar uchun ishlaydi. Sinov davrida eng foydali narsa kechki hisobot: "0 buyurtma"ni ko'rsangiz, ertasi kuni ertalab oshpazga qo'ng'iroq qilasiz.
 
-**Kechki hisobot** (har kuni 21:00, sozlanadi: `settings.nightly_report_time`). Har bir owner'ga, sana bo'yicha bir marta (`alert_key = nightly:<sana>`). Job daqiqada bir tekshiradi: server 21:00 da ishlamay qolgan bo'lsa, shu kechqurun qaytganda yuboradi. Ro'yxatda trial, active va past\_due oshpazlar: `[OK]` — bugun faol (ikki va undan ko'p ofis bo'lsa, ofislar bo'yicha), `[!]` — ish kuni, lekin faol emas (menyusiz ish kunlari soni bilan), `[-]` — dam olish kuni. Namuna:
+**Kechki hisobot** (har kuni 21:00, sozlanadi: `settings.nightly_report_time`). Har bir owner'ga, sana bo'yicha bir marta (`alert_key = nightly:<sana>`). Job daqiqada bir tekshiradi: server 21:00 da ishlamay qolgan bo'lsa, shu kechqurun qaytganda yuboradi. Ro'yxatda trial, active va past\_due oshpazlar: `[OK]` — bugun faol (ikki va undan ko'p manzil bo'lsa, umumiy manzillar nomi bilan, shaxsiy manzillar bitta "shaxsiy" soni bilan), `[!]` — ish kuni, lekin faol emas (menyusiz ish kunlari soni bilan), `[-]` — dam olish kuni. Namuna:
 
 ```
 Bugun, 2-dekabr
@@ -372,10 +434,10 @@ Buyruqlar owner va support uchun ishlaydi (support telefonni qisman ko'radi va t
 | Deadline xulosasi yuborilmadi | Owner | Darhol, menyu bo'yicha bir marta (xulosaning qaysi qismi yetmasa ham; `outbox_messages.failure_alert`, `alert_key`) |
 | Menyu 3 marta ketma-ket yopilmadi | Owner | Darhol |
 | Webhook'da 50+ kutayotgan update yoki 5 daqiqada xato | Owner | 30 daqiqada ko'pi bilan bir marta, bot bo'yicha (`alert_throttles`, `webhook:<botId>`) |
-| Sinov 3 kundan keyin tugaydi (9-qadam) | Oshpaz | Kuniga bir marta |
-| Hisob-faktura muddati o'tdi (9-qadam) | Oshpaz va owner | Bir marta, keyin haftada bir |
+| Sinov 3 kundan keyin tugaydi (11-qadam) | Oshpaz | Kuniga bir marta |
+| Hisob-faktura muddati o'tdi (11-qadam) | Oshpaz va owner | Bir marta, keyin haftada bir |
 
-**Oshpazga bildirishnomalar**: yangi buyurtma (har biri yoki faqat xulosa, `cooks.notify_each_order`; 7-qadam, xulosa bilan birga), deadline'dan 30 daqiqa oldin joriy holat (7-qadam), qo'shimcha (kech) buyurtma (7-qadam), "Mening ofisim yo'q" so'rovi (6-qadam), nasiya limitidan oshgan mijoz (6-qadam; oshpaz faqat ogohlantiradigan rejimda, buyurtma berilganda yoki tahrirlanganda limitdan oshsa; bitta buyurtma bo'yicha bir marta, `orders.credit_alert_sent_at`). Hammasi platforma boti orqali (outbox).
+**Oshpazga bildirishnomalar**: yangi buyurtma (har biri yoki faqat xulosa, `cooks.notify_each_order`; 7-qadam, xulosa bilan birga), deadline'dan 30 daqiqa oldin joriy holat (7-qadam), qo'shimcha (kech) buyurtma (7-qadam), "Mening ofisim yo'q" so'rovi (6-qadam; 9-qadamda olib tashlanadi), nasiya limitidan oshgan mijoz (6-qadam; oshpaz faqat ogohlantiradigan rejimda, buyurtma berilganda yoki tahrirlanganda limitdan oshsa; bitta buyurtma bo'yicha bir marta, `orders.credit_alert_sent_at`). Hammasi platforma boti orqali (outbox).
 
 ## Landing page
 
@@ -386,19 +448,19 @@ Landing page oshpazlarni jalb qiladi va bitta harakatga chaqiradi: platforma bot
 | Bosh qism | Sarlavha, qisqa tavsif, "Bepul sinab ko'rish" tugmasi, telefon ekranida guruhdagi menyu posti namunasi |
 | Hozir va platforma bilan | Qo'lda sanash va daftar o'rniga avtomatik hisob |
 | Qanday ishlaydi | 3 qadam: menyu, buyurtma, tayyor ro'yxatlar |
-| Imkoniyatlar | O'z bot, ofis bonuslari, qarz daftari, qabul vaqti va porsiya limiti, yetkazish ro'yxati, hisobotlar |
+| Imkoniyatlar | O'z bot, jamoaviy bonus ("bitta manzildan, masalan ofisdan, 10 ta buyurtma bo'lsa, yetkazish tekin"; matn 9-qadamda almashadi), qarz daftari, qabul vaqti va porsiya limiti, yetkazish ro'yxati, hisobotlar |
 | Pul | To'lov to'g'ridan-to'g'ri oshpazga, komissiya yo'q |
 | Savollar | Ilova yuklash, botni kim yaratadi, telefon buyurtmalari, narx |
 | Yakuniy chaqiruv | "Telegram'da yozish" tugmasi |
 
 - Tugmalar `t.me/<platforma_bot>?start=src_landing` havolasini ochadi. `src_` parametri `cooks.source`ga yoziladi, shunda oshpaz qayerdan kelgani ko'rinadi.
-- Landing pilotda hali yo'q imkoniyatni va'da qilmaydi (8-qadam qarori): 1-bosqichda yo'q narsa "Tez orada" belgisi bilan chiqadi. Hozir: "Hisobotlar" kartasi va "Qarz daftari"dagi mijozlar balansi ro'yxati bilan haftalik eslatma (9-qadam).
+- Landing pilotda hali yo'q imkoniyatni va'da qilmaydi (8-qadam qarori): 1-bosqichda yo'q narsa "Tez orada" belgisi bilan chiqadi. Hozir: "Hisobotlar" kartasi (12-qadam) va "Qarz daftari"dagi mijozlar balansi ro'yxati bilan haftalik eslatma (10-qadam).
 - Build paytidagi o'zgaruvchilar (`web/landing/.env.example`): `PUBLIC_PLATFORM_BOT_USERNAME` (majburiy, bo'lmasa build to'xtaydi), `PUBLIC_PRICE_MONTHLY` (bo'sh bo'lsa FAQ javobi faqat "Sinov davri bepul."), `PUBLIC_CONTACT_PHONE`, `PUBLIC_CONTACT_TELEGRAM` (bo'sh bo'lsa ko'rinmaydi), `PUBLIC_CF_ANALYTICS_TOKEN`, `PUBLIC_SITE_URL`.
 - Sahifa shaxsiy ma'lumot yig'maydi: forma yo'q, faqat Telegram havolasi.
 - Texnik: statik sayt (Astro), Cloudflare Pages'da, o'z domeni va HTTPS bilan.
 - SEO va ulashish: title, description, favicon va Open Graph rasmi, havola Telegram'da ulashilganda chiroyli ko'rinishi uchun.
 - Analitika: tashriflar Cloudflare Web Analytics'da, tugmani bosib kelgan oshpazlar esa botdagi `src_landing` orqali sanaladi.
-- Til: o'zbek (lotin); rus versiyasi 2-bosqichda.
+- Til: o'zbek (lotin); rus versiyasi 15-qadamda.
 - To'ldirish kerak: mahsulot nomi, narx, bot username, telefon va Telegram kontaktlari.
 
 ## Rollar, kirish va xavfsizlik
@@ -416,7 +478,8 @@ Hech qayerda parol yo'q: kirish Telegram orqali tasdiqlanadi, server esa rollar 
 | Harakat | Mijoz | Oshpaz | Kuryer | Support | Owner |
 | --- | --- | --- | --- | --- | --- |
 | Buyurtma berish | Ha | Mijoz nomidan | — | — | — |
-| Oshpaz ma'lumotlari (menyu, ofis, mijozlar) | — | O'ziniki | — | Ko'rish | Ha |
+| Oshpaz ma'lumotlari (menyu, umumiy manzillar, mijozlar) | — | O'ziniki | — | Ko'rish | Ha |
+| Shaxsiy manzil | O'ziniki | O'z mijozlariniki | O'z havolasida, yetkazish kuni | — (faqat soni) | — (faqat soni) |
 | Yetkazish ro'yxati | — | Ha | O'z havolasi | Ko'rish | Ha |
 | Barcha oshpazlar va statistika | — | — | — | Ha | Ha |
 | Oshpaz nomidan kirish | — | — | — | Faqat ko'rish | Ha |
@@ -431,7 +494,7 @@ Hech qayerda parol yo'q: kirish Telegram orqali tasdiqlanadi, server esa rollar 
 - Yangi profilni yo mijozning o'z sessiyasi (Mini App, `initData`) yaratadi, yo oshpaz telefon mijozini qo'shganda yangi foydalanuvchi bilan birga yaratiladi.
 - Telefon mijozi: oshpaz uni ism va telefon bilan qo'shadi, `users.telegram_user_id` NULL bo'ladi. Bunday foydalanuvchi faqat shu oshpazga ko'rinadi va bot unga xabar yubormaydi.
 - Shu odam keyin shu oshpazning Mini App'ini ochib telefonini tasdiqlasa, tizim shu oshpazdagi telefon profilini uning Telegram profiliga birlashtiradi. Birlashtirish faqat contact kelgan botning oshpazi doirasida: A oshpazning botida tasdiqlash B oshpaz qo'shgan telefon profiliga tegmaydi; u shu odam telefonini B'ning botida tasdiqlaganda birlashadi (6-qadam qarori: telefon har bir oshpazda alohida tasdiqlanadi). Tasdiq faqat bot webhook'idan keladi: Mini App `requestContact` chaqirganda "kontakt kutilmoqda" holati (`phone_verification_requests`, 10 daqiqa) yoziladi; oshpaz botiga shaxsiy chatda contact xabari kelib, `contact.user_id` yuboruvchining `from.id`siga teng bo'lsa, telefon tasdiqlangan hisoblanadi. Mini App callback'ining o'zi hech narsani birlashtirmaydi.
-- Mijoz sessiyasida (Mini App, `initData`) mijoz faqat o'z qatorlarini ko'radi: `cook_customers`, `orders`, `order_items`, `ledger_entries` va `payments`da `cook_id` filtridan tashqari mijoz filtri (`CustomerFilter`) ham bor, shuning uchun biror endpoint'da filtr unutilsa ham boshqa mijozning ma'lumoti chiqmaydi. Boshqa mijozning buyurtmasi 404 qaytaradi. Faqat ommaviy agregat (ofis bonus progressi uchun buyurtmalar soni) shu filtrni aylanib o'tadi va qator qaytarmaydi.
+- Mijoz sessiyasida (Mini App, `initData`) mijoz faqat o'z qatorlarini ko'radi: `cook_customers`, `orders`, `order_items`, `ledger_entries`, `payments` va `addresses`da (shaxsiy manzillar; 9-qadam) `cook_id` filtridan tashqari mijoz filtri (`CustomerFilter`) ham bor, shuning uchun biror endpoint'da filtr unutilsa ham boshqa mijozning ma'lumoti chiqmaydi. Boshqa mijozning buyurtmasi 404 qaytaradi. Faqat ommaviy agregat (umumiy manzil bonus progressi uchun buyurtmalar soni) shu filtrni aylanib o'tadi va qator qaytarmaydi.
 - Telefon mijozning shu oshpazdagi profili yaratilishidan oldin tasdiqlanadi. Aks holda oshpaz qo'shgan telefon profili (buyurtmalari va balansi bilan) birlashtirilmay qoladi, chunki bir oshpazda bitta odamning ikkita profili bo'lmaydi. Bu `user_id` o'zgaradigan yagona holat: uni faqat shu tizim jarayoni bajaradi, oshpaz API hech qachon.
 
 **Oshpaz nomidan kirish**
@@ -451,32 +514,32 @@ Hech qayerda parol yo'q: kirish Telegram orqali tasdiqlanadi, server esa rollar 
 
 ## Ma'lumotlar modeli
 
-Model 36 ta jadvaldan iborat. Pul `bigint`da butun so'm bilan saqlanadi, vaqt `timestamptz`da (UTC), ekranda esa Asia/Tashkent vaqtida ko'rsatiladi.
+Model 37 ta jadvaldan iborat (9-qadamdan keyin; `offices` → `addresses` va unga bog'liq ustunlar 9-qadamda qayta nomlanadi). Pul `bigint`da butun so'm bilan saqlanadi, vaqt `timestamptz`da (UTC), ekranda esa Asia/Tashkent vaqtida ko'rsatiladi.
 
 | Jadval | Asosiy maydonlar | Izoh |
 | --- | --- | --- |
 | users | telegram\_user\_id (unique; telefon mijozida NULL), first\_name, username, phone (telegram\_user\_id NULL bo'lsa majburiy), language, deleted\_at | Har qanday Telegram foydalanuvchi yoki oshpaz qo'shgan telefon mijozi |
 | admin\_users | user\_id, role (owner, support) | Panelga kira oladiganlar |
-| cooks | owner\_user\_id, display\_name, photo\_key (R2), phone, district, status, trial\_ends\_at, plan\_id, source, work\_days, default\_deadline, payment\_details (jsonb), credit\_allowed, credit\_block, last\_active\_at, notes, photo\_file\_id (ro'yxatdan o'tishdagi rasmning Telegram file\_id'si; botni sozlashda R2'ga ko'chiriladi), default\_delivery\_from, default\_delivery\_to (Toshkent soati); payment\_details: `{"card_number", "card_holder"}` | Oshpaz (tenant) |
+| cooks | owner\_user\_id, display\_name, photo\_key (R2), phone, district, status, trial\_ends\_at, plan\_id, source, work\_days, default\_deadline, payment\_details (jsonb), credit\_allowed, credit\_block, last\_active\_at, notes, photo\_file\_id (ro'yxatdan o'tishdagi rasmning Telegram file\_id'si; botni sozlashda R2'ga ko'chiriladi), default\_delivery\_from, default\_delivery\_to (Toshkent soati), default\_delivery\_fee (shaxsiy manzilga yetkazish narxi, so'm; 9-qadam); payment\_details: `{"card_number", "card_holder"}` | Oshpaz (tenant) |
 | cook\_bots | cook\_id, bot\_id (unique), username, token\_encrypted, webhook\_secret, status (active, token\_revoked, disabled), profile\_synced\_at, has\_main\_web\_app; unique (cook\_id) | Oshpazning managed boti |
-| cook\_customers | cook\_id, user\_id (o'zgarmas), office\_id, credit\_limit, reminders\_enabled, can\_message; unique (cook\_id, user\_id) | Mijozning shu oshpazdagi profili |
+| cook\_customers | cook\_id, user\_id (o'zgarmas), default\_address\_id (standart manzil: o'zining shaxsiy yoki umumiy manzil), credit\_limit, reminders\_enabled, can\_message; unique (cook\_id, user\_id) | Mijozning shu oshpazdagi profili |
 | invites | type (cook, admin), token (unique), created\_by, used\_by, expires\_at, used\_at | Taklif havolalari |
 | tg\_groups | cook\_id, cook\_bot\_id, chat\_id, title, member\_count, bot\_status, bot\_removed\_at, linked\_at, language (post tili; standart oshpazning tili); unique (cook\_bot\_id, chat\_id) | Ulangan guruhlar |
-| group\_offices | cook\_id, group\_id, office\_id; unique (group\_id, office\_id) | Guruhga biriktirilgan ofislar: post shu ofislarning bonus progressini ko'rsatadi |
-| offices | cook\_id, name, address, lat, lng, floor\_note, contact\_name, contact\_phone, delivery\_fee, active | Yetkazish nuqtalari |
+| group\_addresses | cook\_id, group\_id, address\_id (faqat umumiy manzil); unique (group\_id, address\_id) | Guruhga biriktirilgan umumiy manzillar: post shu manzillarning bonus progressini ko'rsatadi |
+| addresses | cook\_id, kind (shared, personal), cook\_customer\_id (faqat personal'da, majburiy; shared'da NULL), name (umumiy manzil nomi yoki "Uy", "Ish" yorlig'i), lat, lng (NULL faqat oshpaz kiritgan shaxsiy manzilda; unda address\_text majburiy), address\_text, entrance, floor, apartment (xonadon yoki xona), landmark (mo'ljal), note, contact\_name, contact\_phone, delivery\_fee (uchalasi faqat shared'da), active | Yetkazish manzillari: umumiy (oshpazniki) va shaxsiy (mijozniki) |
 | dishes | cook\_id, name, description, category, price, photo\_key (R2), default\_limit, archived | Taomlar katalogi |
 | daily\_menus | cook\_id, date (bekor qilinmaganlar orasida unique (cook\_id, date): kuniga bitta menyu), deadline\_at, delivery\_from, delivery\_to, status (draft, scheduled, open, closed, delivered, cancelled), publish\_at, closed\_at, close\_failures (ketma-ket yopilmagan urinishlar), last\_close\_error | Kunlik menyu |
 | daily\_menu\_items | menu\_id, dish\_id, price, portion\_limit, sold\_count, sold\_out | Menyudagi taom |
 | menu\_posts | cook\_id, menu\_id, group\_id, status (pending, posted, failed), message\_id (posted bo'lganda), posted\_at, error, last\_edited\_at, attempts, next\_attempt\_at, last\_text, has\_photo, edits\_stopped\_at; unique (menu\_id, group\_id) | Menyuning guruhdagi posti: e'lon nishoni va yuborilgan xabar |
-| orders | cook\_id, menu\_id, cook\_customer\_id, office\_id, status, subtotal, delivery\_fee, discount, total, payment\_method, paid\_status, comment, delivered\_at, created\_by, credit\_alert\_sent\_at (oshpazga limit ogohlantirishi yuborilgan vaqt), client\_request\_id (unique) | Buyurtma |
+| orders | cook\_id, menu\_id, cook\_customer\_id, address\_id, address\_snapshot (jsonb: buyurtma paytidagi manzil maydonlari), status, subtotal, delivery\_fee, discount, total, payment\_method, paid\_status, comment, delivered\_at, created\_by, credit\_alert\_sent\_at (oshpazga limit ogohlantirishi yuborilgan vaqt), client\_request\_id (unique) | Buyurtma |
 | order\_items | order\_id, menu\_item\_id, qty, unit\_price, line\_total | Buyurtma qatorlari |
-| bonus\_rules | cook\_id, office\_id (null = hammasi), type, threshold, value (jsonb: tekin yetkazish — null, sovg'a — `{"text"}`, chegirma — `{"percent": 1–100}`), active | Bonus qoidalari |
-| bonus\_applications | rule\_id, menu\_id, office\_id, order\_id, amount | Qo'llangan bonuslar |
+| bonus\_rules | cook\_id, address\_id (faqat umumiy manzil; null = barcha umumiy manzillar), type, threshold, value (jsonb: tekin yetkazish — null, sovg'a — `{"text"}`, chegirma — `{"percent": 1–100}`), active | Bonus qoidalari |
+| bonus\_applications | rule\_id, menu\_id, address\_id, order\_id, amount | Qo'llangan bonuslar |
 | ledger\_entries | cook\_id, cook\_customer\_id, type (order\_charge, payment, adjustment), amount, order\_id, payment\_id, created\_by | Qarz daftari |
 | payments | cook\_id, cook\_customer\_id, amount, method (cash, card, click, payme), external\_id, status (confirmed, pending), courier\_link\_id, note, created\_by | Mijoz to'lovlari |
 | plans | name, monthly\_price, per\_order\_price, trial\_days, active | Platforma tariflari |
 | invoices | cook\_id, period\_start, period\_end, amount, status, due\_at, paid\_at, method; unique (cook\_id, period\_start) | Oshpazga hisob-faktura |
-| courier\_links | cook\_id, menu\_id, courier\_name, office\_ids (null = hammasi), token (unique; bekor qilinganda NULL), expires\_at, started\_at, revoked\_at | Kuryer havolalari; o'chirilmaydi |
+| courier\_links | cook\_id, menu\_id, courier\_name, address\_ids (null = hammasi), token (unique; bekor qilinganda NULL), expires\_at, started\_at, revoked\_at | Kuryer havolalari; o'chirilmaydi |
 | events | cook\_id, user\_id, type, payload (jsonb) | Analitika hodisalari |
 | bot\_errors | cook\_id, bot\_id, chat\_id, method, error\_code, description, resolved\_at | Telegram xatolari |
 | audit\_log | actor\_type (owner, support, cook, courier, system), actor\_user\_id, courier\_link\_id, cook\_id, impersonating\_cook\_id, action, entity, entity\_id, before, after, reason | Admin harakatlari va pulga oid o'zgarishlar |
@@ -484,6 +547,7 @@ Model 36 ta jadvaldan iborat. Pul `bigint`da butun so'm bilan saqlanadi, vaqt `t
 | message\_templates | key, lang, text, cook\_id (null = umumiy) | Bot matnlari |
 | settings | key, value (jsonb) | Platforma sozlamalari |
 | phone\_verification\_requests | user\_id, bot\_id, expires\_at, verified\_at; unique (user\_id, bot\_id) | Telefon tasdig'ini kutish holati (10 daqiqa); tasdiq bot webhook'idagi contact xabaridan |
+| location\_requests | user\_id, bot\_id, expires\_at, lat, lng, received\_at; unique (user\_id, bot\_id) | Joylashuvni bot orqali yuborishni kutish holati (10 daqiqa; xarita ishlamaganda zaxira yo'l, 9-qadam) |
 | cook\_registrations | user\_id (unique), step (name, phone, district, photo), source, invite\_token, display\_name, phone (E.164), district | Platforma botida davom etayotgan oshpaz ro'yxatdan o'tishi |
 | bot\_creation\_requests | cook\_id, creator\_telegram\_id, suggested\_username, expires\_at, used\_at | "Botimni yaratish" havolasi berilgan odam; bot faqat shu orqali bog'lanadi |
 | cook\_bot\_setup\_steps | cook\_id, cook\_bot\_id, kind (webhook, name, description, short\_description, photo, commands, menu\_button, settings), done\_at, attempts, next\_attempt\_at, last\_error; unique (cook\_bot\_id, kind) | Botni sozlash qadamlari |
@@ -516,7 +580,7 @@ Platforma yig'indilari (faol oshpazlar, buyurtmalar, GMV, 30 kunlik grafik) faqa
 | Unikal mijozlar | Davr ichidagi turli `cook_customer_id`lar soni |
 | MRR | active va past\_due oshpazlar bo'yicha: monthly\_price + per\_order\_price × oxirgi 30 kun buyurtmalari |
 | Ketib qolish xavfi | trial yoki active oshpaz 2 ketma-ket ish kuni menyu chiqarmagan |
-| Bonus chegarasiga yetish ulushi | Chegaraga yetgan (ofis, menyu) juftliklari / buyurtma bo'lgan barcha (ofis, menyu) juftliklari |
+| Bonus chegarasiga yetish ulushi | Chegaraga yetgan (umumiy manzil, menyu) juftliklari / buyurtma bo'lgan barcha (umumiy manzil, menyu) juftliklari |
 | Sinovdan to'lovga o'tish | Oy ichida sinovi tugab active bo'lgan oshpazlar / shu oyda sinovi tugagan oshpazlar |
 
 MVP muvaffaqiyat mezoni: 2 hafta ichida kamida 2–3 oshpaz haftalik faol bo'lsa va kamida bittasi to'lashga rozi bo'lsa.
@@ -530,10 +594,10 @@ Platformaning yuragi — deadline'ni yopadigan job. U har daqiqada ishlaydi va h
 | PublishScheduledMenus | Har 5 soniya (BackgroundService, e'londa darhol) | `publish_at` vaqti kelgan menyularni ochadi va `pending` postlarni guruhlarga yuboradi | Faqat `pending` qator yuboriladi; (menu\_id, group\_id) unique |
 | CloseDeadlines | Har daqiqa (Hangfire) | Deadline o'tgan menyuni yopadi, bonus va ledger yozadi, xulosani oshpazga yuboradi (platforma boti), postni yangilaydi | `FOR UPDATE SKIP LOCKED`, holat open → closed bir marta; ledger va bonus uchun unique indekslar |
 | UpdateMenuPosts | Har 30 soniya (BackgroundService; menyu yopilganda darhol) | O'zgargan menyular postidagi hisoblagichni yangilaydi; yopilgan menyu postini "Qabul yopildi" qiladi | Faqat o'zgarish bo'lsa; yopilish bir marta (`closed_shown_at`) |
-| DebtReminders | Juma 16:00 | Qarzi bor mijozlarga eslatma | Mijoz va hafta bo'yicha bir marta |
+| DebtReminders (10-qadam) | Juma 16:00 | Qarzi bor mijozlarga eslatma | Mijoz va hafta bo'yicha bir marta |
 | NightlyOwnerReport | Har kuni 21:00 (`settings.nightly_report_time`; Hangfire har daqiqa tekshiradi) | Owner-botga hisobot | Sana bo'yicha bir marta (`alert_key`) |
-| GenerateInvoices (9-qadam) | Har oy 1-sanasi 03:00 | Oshpazlarga hisob-faktura | unique (cook\_id, period\_start) |
-| TrialAndDueChecks (9-qadam) | Har kuni 09:00 | Sinov va to'lov muddatlari, holat o'tishlari | Har bir o'tish bir marta |
+| GenerateInvoices (11-qadam) | Har oy 1-sanasi 03:00 | Oshpazlarga hisob-faktura | unique (cook\_id, period\_start) |
+| TrialAndDueChecks (11-qadam) | Har kuni 09:00 | Sinov va to'lov muddatlari, holat o'tishlari | Har bir o'tish bir marta |
 | WebhookHealthCheck | Har 5 daqiqa | `getWebhookInfo`, platforma boti va har bir faol oshpaz boti bo'yicha, muammo bo'lsa ogohlantirish | Bot bo'yicha 30 daqiqada bir marta (`alert_throttles`) |
 | RefreshStatsView | Har 5 daqiqa | `REFRESH MATERIALIZED VIEW CONCURRENTLY` | — |
 | CleanupExpiredLinks | Har kuni 04:00 | Eskirgan taklif havolalarini o'chiradi; eskirgan kuryer havolasini o'chirmaydi, tokenini bekor qiladi (`token` = NULL, `revoked_at`) | — |
@@ -557,10 +621,10 @@ Hangfire'da eng qisqa takrorlanish 1 daqiqa, shuning uchun UpdateMenuPosts va Pu
 - **Deadline** serverda tekshiriladi; Mini App'dagi taymer faqat ko'rsatish uchun.
 - **Tranzaksiyalar**: buyurtma, uning qatorlari va `sold_count` bitta tranzaksiyada; deadline yopish, bonus va ledger ham bitta tranzaksiyada (har bir menyu uchun alohida).
 - **Indekslar**: orders (cook\_id, created\_at), orders (menu\_id), daily\_menus (status, deadline\_at), events (cook\_id, created\_at), ledger\_entries (cook\_customer\_id).
-- **Tezlik**: Mini App 4G'da 2 soniyadan tez ochiladi, JS bundle gzip'da 250 KB dan kichik, API javoblarining p95 qiymati 300 ms dan past.
+- **Tezlik**: Mini App 4G'da 2 soniyadan tez ochiladi, asosiy JS bundle gzip'da 250 KB dan kichik (lazy xarita chunk'i alohida, 300 KB gacha; "Manzillar va xarita"), API javoblarining p95 qiymati 300 ms dan past.
 - **Rasmlar**: yuklash 10 MB gacha; faqat JPEG, PNG, WebP (Mini App fayl tanlashda shularni so'raydi, iPhone HEIC'ni JPEG'ga o'giradi); piksel chegarasi sarlavhadan, dekodlashdan oldin: oddiy (baseline) JPEG va WebP 100 MP (kichik o'lchamda dekodlanadi), PNG va progressive JPEG 40 MP (to'liq o'lchamda dekodlanadi); EXIF orientation piksellarga qo'llanadi; EXIF/GPS, XMP, IPTC, ICC to'liq o'chiriladi; eng uzun tomoni 800 px WebP; bir vaqtda ko'pi bilan 2 ta rasmga ishlov beriladi. Telegram'ga R2'dagi WebP'dan JPEG qilib yuboriladi. Testlarda R2 o'rniga soxta saqlagich; dev uchun alohida `oshpazim-dev` bucket, unga qarshi bitta integratsion test (kalit bo'lmasa, masalan CI'da, skip); MinIO ishlatilmaydi.
 - **Til**: o'zbek (lotin) va rus; interfeys matnlari i18n fayllarda, bot matnlari `message_templates`da.
-- **Loglar**: har bir so'rovda correlation id, xatolar Sentry'da, Telegram update'lari debug uchun 7 kun saqlanadi.
+- **Loglar**: har bir so'rovda correlation id, koordinata va manzil matni loglarga yozilmaydi, xatolar Sentry'da, Telegram update'lari debug uchun 7 kun saqlanadi.
 - **Zaxira**: har kecha pg\_dump, 14 kun saqlanadi, oyiga bir marta tiklab sinaladi.
 - **Migratsiyalar**: EF Core migrations, deploy paytida avtomatik qo'llanadi.
 - **Muhitlar**: dev (lokal, webhook uchun cloudflared tunnel, alohida test bot) va prod.
@@ -572,7 +636,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 **Mijoz**
 
 - [ ] Guruhdagi tugma Mini App'ni shu menyu bilan ochadi (iOS, Android, Desktop).
-- [ ] Yangi mijoz telefon va ofisni kiritib, 1 daqiqadan kam vaqtda buyurtma beradi.
+- [ ] Yangi mijoz telefon va manzilni kiritib, 1 daqiqadan kam vaqtda buyurtma beradi.
 - [ ] Deadline'dan 1 soniya keyin yuborilgan buyurtma rad etiladi. (buyurtma servisi 5-qadam; mijoz API'si 6-qadam)
 - [ ] Limit 5 porsiya bo'lib, 6 kishi bir vaqtda buyurtma bersa: 5 tasi o'tadi, 1 tasiga "tugadi" deyiladi. (buyurtma servisi 5-qadam; mijoz API'si 6-qadam)
 - [ ] Bir xil `client_request_id` bilan ikki marta yuborilgan so'rov bitta buyurtma yaratadi. (buyurtma servisi 5-qadam; mijoz API'si 6-qadam)
@@ -586,22 +650,22 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Platforma botida oshpaz uchun `/today` bugungi holatni qisqacha, `/summary` joriy xulosani hozir yuboradi; boshqa foydalanuvchiga oshpaz ma'lumoti chiqmaydi. (7-qadam; 7-qadam qarori: oshpaz boti faqat mijozlar uchun)
 - [ ] "Kechagi menyuni nusxalash" va e'lon qilish birgalikda 1 daqiqadan kam vaqt oladi. (5-qadam)
 - [ ] Deadline'dan keyin 1 daqiqa ichida oshpazga oshxona, qadoqlash va yetkazish ro'yxatlari keladi. (7-qadam; ishlab turgan Hangfire bilan CI compose smoke testida ham tekshiriladi)
-- [ ] Chegarasi 10 bo'lgan ofisdan 10 ta buyurtma kelsa, hammasida yetkazish 0 so'm bo'ladi. Deadline'gacha bittasi bekor qilinsa, bonus qo'llanmaydi. (7-qadam)
-- [ ] To'lov belgilansa, balans darhol yangilanadi va buyurtmalar eng eskisidan boshlab "to'landi" bo'ladi. (7-qadam: buyurtma va ofis bo'yicha "To'landi", balans darhol; umumiy summani eng eskisidan taqsimlash 9-qadam)
+- [ ] Chegarasi 10 bo'lgan umumiy manzildan 10 ta buyurtma kelsa, hammasida yetkazish 0 so'm bo'ladi. Deadline'gacha bittasi bekor qilinsa, bonus qo'llanmaydi. (7-qadam)
+- [ ] To'lov belgilansa, balans darhol yangilanadi va buyurtmalar eng eskisidan boshlab "to'landi" bo'ladi. (7-qadam: buyurtma va manzil bo'yicha "To'landi", balans darhol; umumiy summani eng eskisidan taqsimlash 10-qadam)
 - [ ] Menyu e'lon qilinganda tanlangan har bir guruh uchun `menu_posts`da `pending` qator yaratiladi. (4–5-qadam)
 
 **Platforma va xavfsizlik**
 
-- [ ] A oshpaz tokeni bilan B oshpazning menyusi, buyurtmasi yoki mijozini so'rash 404 qaytaradi. Taom, ofis, bonus qoidasi va guruh uchun ham (5-qadam).
+- [ ] A oshpaz tokeni bilan B oshpazning menyusi, buyurtmasi yoki mijozini so'rash 404 qaytaradi. Taom, manzil, bonus qoidasi va guruh uchun ham (5-qadam).
 - [ ] A oshpaz B mijozining `user_id`si bilan profil yarata ham, profil `user_id`sini o'zgartira ham olmaydi.
 - [ ] Mijoz boshqa mijozning (shu yoki boshqa oshpazdagi) buyurtmasini, qarzini va profilini hech bir `/api/customer` endpoint'i orqali ko'ra ham, o'zgartira ham olmaydi: id bilan so'ralsa 404. Yangi endpoint ham shu testga avtomatik tushadi. (6-qadam)
-- [ ] Mijoz onboarding'da va profilda faqat Mini App ochilgan guruhga bog'langan ofislarni ko'radi; boshqa guruhning ofisi, mas'ul shaxs va telefon ko'rinmaydi; imzosi soxta guruh havolasi ro'yxat bermaydi. (6-qadam)
+- [ ] Mijoz onboarding'da va profilda faqat Mini App ochilgan guruhga bog'langan umumiy manzillarni ko'radi; boshqa guruhning manzili, mas'ul shaxs va telefon ko'rinmaydi; imzosi soxta guruh havolasi ro'yxat bermaydi. (6-qadam)
 - [ ] Soxta `initData` bilan kelgan so'rov 401 qaytaradi.
 - [ ] Support roli hisob-fakturani o'zgartira olmaydi (403).
-- [ ] Oshpaz nomidan kirish 30 daqiqadan keyin tugaydi, `audit_log`da sababi bilan yozuv qoladi. (9-qadam)
+- [ ] Oshpaz nomidan kirish 30 daqiqadan keyin tugaydi, `audit_log`da sababi bilan yozuv qoladi. (14-qadam)
 - [ ] Bot guruhdan chiqarilsa, 1 daqiqa ichida owner va oshpaz xabar oladi, xabar yuborilmasa qayta uriniladi (4-qadam); dashboard'da ko'rinadi (8-qadam).
 - [ ] Kechki hisobot 21:00 da keladi, 0 buyurtmali oshpazlar alohida belgilangan. (8-qadam)
-- [ ] GenerateInvoices ikki marta ishga tushsa, dublikat hisob-faktura yaratilmaydi. (9-qadam)
+- [ ] GenerateInvoices ikki marta ishga tushsa, dublikat hisob-faktura yaratilmaydi. (11-qadam)
 - [ ] Bitta buzilgan menyu boshqa menyularni yopishga xalaqit bermaydi; 3 marta ketma-ket yopilmagan menyu haqida owner ogohlantiriladi. (7-qadam)
 - [ ] Buyurtma o'z menyusining sanasi hisobiga tushadi; `created_at`ga asoslangan hisoblar (masalan, to'lovlar) Toshkent kuni bo'yicha.
 
@@ -623,17 +687,33 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Landing'dagi tugma platforma botini `src_landing` bilan ochadi (8-qadam) va oshpaz `cooks.source = landing` bilan yoziladi (bot tomoni 4-qadam).
 - [ ] Ro'yxatdan o'tishda yuborilgan oshpaz rasmi R2'ga 800 px WebP bo'lib ko'chiriladi va panelda almashtiriladi. (5-qadam)
 
+**Manzillar va xarita** (9-qadam)
+
+- [ ] Guruhdan kelgan yangi mijozga shu guruhga bog'langan umumiy manzillar taklif qilinadi, bitta bo'lsa avtomatik tanlanadi; guruh konteksti yoki bog'langan manzil bo'lmasa, mijoz xaritada nuqta tanlab shaxsiy manzil yaratadi va buyurtma beradi.
+- [ ] Mijozda bir nechta shaxsiy manzil bo'ladi, bittasi standart; standart manzil savatda oldindan tanlanadi.
+- [ ] Mijoz yaratgan manzil nuqtasiz saqlanmaydi; oshpaz telefon mijozi uchun manzilni nuqtasiz, faqat manzil matni bilan saqlay oladi, bunday manzil xaritada chiqmaydi.
+- [ ] Buyurtma manzil nusxasini saqlaydi: manzil keyin tahrirlansa yoki faol emas qilinsa, eski buyurtma, xulosa va yetkazish ro'yxati buyurtma paytidagi manzilni ko'rsatadi.
+- [ ] Shaxsiy manzilni boshqa mijoz (shu yoki boshqa oshpazda) va boshqa oshpaz ko'ra olmaydi, unga buyurtma bera olmaydi: id bilan so'ralsa 404. Admin panel va owner-bot shaxsiy manzil matni va nuqtasini qaytarmaydi.
+- [ ] Bonus chegarasi faqat umumiy manzillarda: shaxsiy manzildagi buyurtmalar chegarani sanashga kirmaydi va bonus olmaydi; guruh postida faqat shu guruhga bog'langan umumiy manzillarning progressi chiqadi.
+- [ ] "Hozirgi joylashuvim" Telegram LocationManager nuqtasini xaritada pin qilib ko'rsatadi; pin surilsa yoki xaritaning boshqa joyi tanlansa, saqlanadigan nuqta o'zgaradi.
+- [ ] WebGL yo'q bo'lsa yoki xarita yuklanmasa, joylashuv oshpaz botining chatidagi `request_location` tugmasi orqali olinadi: webhook'iga kelgan joylashuv faqat shu foydalanuvchining muddati o'tmagan so'rovi bo'lsa qabul qilinadi; so'rovsiz, muddati o'tgan yoki guruhdan kelgan joylashuv e'tiborsiz qoladi.
+- [ ] MapLibre faqat manzil yoki xarita ekrani ochilganda yuklanadi; asosiy bundle 250 KB gzip'dan kichik, xarita chunk'i 300 KB dan kichik; MapLibre asosiy bundle'ga tushsa build yiqiladi.
+- [ ] Xarita style URL'i sozlamadan olinadi, kodda `tile.openstreetmap.org` yo'q, xaritada OSM attribution ko'rinadi.
+- [ ] Mini App va admin i18n fayllarida (uz, ru) va `message_templates`da "ofis" so'zi qolmagan; `offices` jadvali `addresses` bo'lib qayta nomlangan.
+- [ ] Oshpaz panelidagi "Manzillar" va "Xulosa" ekranlarida manzillar xaritada ko'rinadi.
+
 **Kuryer va zaxira**
 
-- [ ] Kuryer havolasi 24 soatdan keyin ochilmaydi va faqat tanlangan ofislarni ko'rsatadi.
+- [ ] Kuryer havolasi 24 soatdan keyin ochilmaydi va faqat tanlangan manzillarni ko'rsatadi. (13-qadam)
+- [ ] Kuryer umumiy manzilda mas'ul shaxsning, shaxsiy manzilda mijozning telefonini ko'radi, faqat havola amal qilgan vaqtda; umumiy manzildagi mijozlarning telefoni ko'rinmaydi. Har bir nuqtada Yandex Navigator va Google Maps havolalari shu nuqtaning koordinatasi bilan; nuqtasiz manzilda manzil matni va shu matn bo'yicha Yandex va Google "Xaritada qidirish" havolalari. (13-qadam)
 - [ ] CleanupExpiredLinks kuryer havolasini o'chirmaydi, faqat tokenini bekor qiladi; naqd pulni qaysi kuryer olgani saqlanadi. (7-qadam)
-- [ ] "Yetkazildi" belgisidan keyin 1 daqiqa ichida mijozga bot xabari keladi.
-- [ ] Kuryer kiritgan naqd summa oshpaz tasdiqlamaguncha balansni o'zgartirmaydi.
+- [ ] "Yetkazildi" belgisidan keyin 1 daqiqa ichida mijozga bot xabari keladi. (13-qadam)
+- [ ] Kuryer kiritgan naqd summa oshpaz tasdiqlamaguncha balansni o'zgartirmaydi. (13-qadam)
 - [ ] Kechagi zaxira R2'da shifrlangan holda turadi va undan bazani tiklash mumkin.
 
 ## Qurish tartibi va AI bilan ishlash
 
-AI'ga hujjatni bir yo'la bermang: bo'limma-bo'lim qurdiring va har qadamdan keyin qabul mezonlari bo'yicha tekshiring. 8-qadamdan keyin 1-bosqich tayyor bo'ladi va uni oshpazlarga ko'rsatsa bo'ladi.
+AI'ga hujjatni bir yo'la bermang: bo'limma-bo'lim qurdiring va har qadamdan keyin qabul mezonlari bo'yicha tekshiring. 8-qadamdan keyin 1-bosqich tayyor bo'ladi va uni oshpazlarga ko'rsatsa bo'ladi. 9–15-qadamlar 2-bosqich: kuryer ham shu bosqichda quriladi.
 
 1. **Skelet**: repozitoriy tuzilmasi, Docker Compose (api, postgres, caddy), CI. AI'ga "Texnologiyalar" bo'limini bering.
 2. **Ma'lumotlar modeli**: EF Core entity'lari, migratsiyalar, `cook_id` global filtri.
@@ -643,14 +723,22 @@ AI'ga hujjatni bir yo'la bermang: bo'limma-bo'lim qurdiring va har qadamdan keyi
 6. **Mijoz rejimi**: menyu, savat, buyurtma, porsiya limiti.
 7. **CloseDeadlines job**: bonus, ledger, xulosa. Eng muhim qism, shuning uchun testlari bilan birga yozilsin.
 8. **Owner-bot va oddiy super-admin**: kechki hisobot, oshpazlar ro'yxati va faollik. Landing page ham shu qadamda chiqadi.
-9. **2-bosqich**: qarz va to'lov, oshpaz hisobotlari, kuryer havolasi, to'liq super-admin.
-   Backlog (5-qadam review'idan, mayda kamchiliklar):
+9. **Manzillar**: "Ofis" o'rniga yagona "Manzil" (umumiy va shaxsiy), `offices` → `addresses` migratsiyasi, buyurtmada manzil nusxasi, xarita (MapLibre + OpenFreeMap, lazy chunk), joylashuv (LocationManager, bot orqali zaxira yo'l), oshpaz panelida xarita. AI'ga "Manzillar va xarita" bo'limini bering.
+10. **Qarzlar**: "Mijozlar va qarzlar" ekrani, mijoz balansi, umumiy summa bilan to'lov (eng eskisidan), yopilgan menyudagi buyurtmani tahrirlash (ledger tuzatishi bilan), haftalik qarz eslatmasi (DebtReminders).
+11. **Billing**: tariflar, GenerateInvoices, TrialAndDueChecks (sinov eslatmasi, `past_due`, `churned`), hisob-faktura ogohlantirishlari, admin "Billing" bo'limi va oshpaz kartasining "Billing" tabi.
+12. **Hisobotlar**: oshpaz hisobotlari (kunlik, haftalik, oylik tushum, eng ko'p sotilgan taomlar, umumiy manzillar reytingi, to'lanmagan summa).
+13. **Kuryer**: kuryer havolasi, xarita va navigator havolalari, "Yo'lga chiqdim" va "Yetkazildi", mijozga bot xabarlari, naqd summa va solishtirma.
+14. **To'liq admin panel**: oshpaz kartasining qolgan tablari (bot va guruhlar, manzillar, xatolar, audit), buyurtmalar jadvali, texnik monitoring, xabarnoma, sozlamalar, audit log, oshpaz nomidan kirish, bloklash.
+15. **Backlog va rus tili**: rus tili (landing'ning rus versiyasi, Mini App, admin va bot matnlarining rus tarjimasi to'liq). Backlog (5-qadam review'idan, mayda kamchiliklar):
    - R2'ga yozishda xato bo'lsa (`AmazonS3Exception`, tarmoq) rasm yuklash 500 emas, 503 `images_unavailable` qaytarsin.
    - Menyu taomini o'zgartirish (`PATCH /api/cook/menus/{id}/items/{itemId}`) bitta tranzaksiyada, menyu `FOR UPDATE` bilan bo'lsin: e'lon bilan bir vaqtda narx o'zgarib qolmasin.
    - `GET /api/cook/menus` har menyu uchun alohida so'rov qilmasin (N+1): ro'yxatga faqat sana, holat va deadline kerak.
    - "Bugun" ekrani o'zi yangilansin (buyurtmalar soni va summasi), "Buyurtmalar" kabi.
    - Postlarni yangilash oralig'i aylanish boshidan hisoblansin (hozir 30 s + aylanish vaqti); postlar ko'p bo'lsa botlar parallel ishlansin.
-10. **3-bosqich**: Click/Payme, ulgurji rejim, kompaniya hisoblari.
+   Backlog (manzillar qaroridan):
+   - Xarita tile'lari o'z serverimiz orqali (Caddy proxy yoki kesh) yoki OpenFreeMap self-host qilinsin: tashqi xizmat mijozning IP manzilini va qaysi hududni ko'rganini bilmasin. Style URL sozlamada bo'lgani uchun Mini App kodi o'zgarmaydi.
+   - Sodiqlik bonusi: har 10-tushlik tekin (mijoz va oshpaz juftligi bo'yicha hisoblagich; "Bonuslar, to'lov va qarz hisobi").
+16. **3-bosqich**: Click/Payme, ulgurji rejim, kompaniya hisoblari.
 
 **AI bilan ishlash**
 
