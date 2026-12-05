@@ -58,7 +58,7 @@ Backend bitta .NET ilova: API, bot webhook'i va background job'lar bitta jarayon
 | Background job'lar | Hangfire + Hangfire.PostgreSql | Takrorlanuvchi job'lar, retry, o'z dashboard'i; Redis kerak emas |
 | Mini App (mijoz + oshpaz) | React, TypeScript, Vite, @tma.js/sdk-react 3.0.23 (oldingi `@telegram-apps/*` paketlari eskirgan); UI kutubxonasiz: Tailwind CSS v4 (utility), Telegram mavzusi CSS o'zgaruvchilari `@theme` orqali, o'z komponentlari | Kichik bundle, Telegram mavzusidagi ranglar |
 | Frontend ma'lumotlari | TanStack Query | Kesh, qayta so'rov, optimistik yangilash |
-| Xarita (9-qadam) | MapLibre GL JS (alohida lazy chunk), OpenFreeMap vektor tile'lari (style URL sozlamada); joylashuv Telegram LocationManager'dan; geokoder va Yandex Maps API yo'q | Bepul, API kalitisiz, provayderni almashtirish oson |
+| Xarita (9-qadam) | MapLibre GL JS 5.24.1 (aniq qotirilgan; 6.x asosiy fayli va alohida worker'i bilan 300 KB chegarasiga sig'maydi — 15-qadamda qayta ko'riladi; alohida lazy chunk), OpenFreeMap vektor tile'lari (style URL sozlamada); joylashuv Telegram LocationManager'dan; geokoder va Yandex Maps API yo'q | Bepul, API kalitisiz, provayderni almashtirish oson |
 | Super-admin panel | React 19 + Vite, Astryx (Meta; beta, versiya aniq qotiriladi), Recharts; jadval yetmasa TanStack Table | Tayyor komponentlar va mavzu; CLI komponentlar ro'yxatini CLAUDE.md'ga yozadi, AI bilan qurish oson |
 | Kirish | Mini App: Telegram initData HMAC tekshiruvi → JWT. Panel: Telegram Login Widget + ruxsat ro'yxati → JWT | Parolsiz |
 | Rasmlar | Cloudflare R2 (S3 bilan mos API, .NET'da AWSSDK.S3), o'z domeni orqali o'qiladi; yuklashdan oldin SkiaSharp (MIT) bilan 800 px va WebP (ImageSharp emas: 3.2+ build'da litsenziya kaliti talab qiladi) | Chiqish trafigi uchun to'lov yo'q, 10 GB gacha bepul; rasmlar shaxsiy ma'lumot emas |
@@ -157,7 +157,7 @@ Oshpaz paneli ham Mini App ichida (oshpaz rejimi), chunki uy oshpazlari telefond
    - Yetkazish ro'yxati: avval umumiy manzillar (nomi bo'yicha), keyin shaxsiy manzillar (mijoz ismi bo'yicha); manzil matni, kirish, qavat, xonadon yoki xona, mo'ljal, izoh, telefon (umumiy manzilda mas'ul shaxs, shaxsiy manzilda mijoz), yig'iladigan naqd summa (to'lanmagan naqd buyurtmalar). Hammasi buyurtmadagi manzil nusxasidan. Mini App'dagi "Xulosa" ekranida yetkazish nuqtalari xaritada ham ko'rinadi (9-qadam)
    - Har bir ro'yxat alohida xabar; 4096 belgidan oshsa, qatorlar bo'yicha bo'linadi
    - Kuryer uchun havola (13-qadam)
-7. **Manzillar** (9-qadam; 5-qadamda "Ofislar"): oshpazning umumiy manzillari xaritada va ro'yxatda. Har birida nom, xaritadagi nuqta (xaritadan yoki "Hozirgi joylashuvim" bilan), manzil matni, kirish, qavat, xonadon yoki xona, mo'ljal, izoh, mas'ul shaxs va telefoni, yetkazish narxi, bog'langan guruhlar, bonus qoidalari. Mijozlarning shaxsiy manzillari bu ro'yxatda yo'q: ular buyurtmada, xulosada va mijoz kartasida ko'rinadi.
+7. **Manzillar** (9-qadam; 5-qadamda "Ofislar"): oshpazning umumiy manzillari xaritada va ro'yxatda. Har birida nom, xaritadagi nuqta (xaritadan yoki "Hozirgi joylashuvim" bilan), manzil matni, kirish, qavat, xonadon yoki xona, mo'ljal, izoh, mas'ul shaxs va telefoni, yetkazish narxi, bog'langan guruhlar, bonus qoidalari. Mijozlarning shaxsiy manzillari bu ro'yxatda yo'q: ular buyurtmada, xulosada va mijoz kartasida (10-qadam) ko'rinadi. Bog'langan guruhlar guruh ekranida, bonus qoidalari "Bonus qoidalari" ekranida belgilanadi.
 8. **Mijozlar va qarzlar** (10-qadam): ro'yxat, balans, nasiya limiti, to'lovni belgilash, hisob-kitob xabarini yuborish.
 9. **Hisobotlar** (12-qadam): kunlik, haftalik va oylik tushum, eng ko'p sotilgan taomlar, umumiy manzillar reytingi, to'lanmagan summa.
 10. **Sozlamalar**: bot profili (nom, tavsif, rasm), ish kunlari, standart deadline va yetkazish vaqti, shaxsiy manzilga yetkazish narxi (`cooks.default_delivery_fee`; 9-qadam), to'lov ma'lumotlari (mijozga ko'rsatiladigan karta raqami, keyinroq Click/Payme), nasiyaga ruxsat, til, "har bir yangi buyurtma haqida xabar" (`cooks.notify_each_order`, standart: faqat xulosa), obuna holati va tarif.
@@ -216,7 +216,7 @@ Buyurtma berilganda (va tahrirda manzil almashsa) manzil maydonlari `orders.addr
 - Mijoz: olingan nuqta xaritada pin bilan ko'rsatiladi. Mijoz pin'ni surib aniqlashtirishi yoki xaritadan boshqa joyni tanlashi mumkin.
 - Geokoder (koordinatadan manzil matni) yo'q. Manzil matni, kirish, qavat, xonadon yoki xona va mo'ljalni mijoz o'zi yozadi.
 - Yandex Maps API ishlatilmaydi.
-- MapLibre alohida lazy chunk: faqat manzil yoki xarita ekrani ochilganda yuklanadi; menyu, savat va buyurtmalar ekranlari uni yuklamaydi. Asosiy Mini App bundle'i 250 KB gzip chegarasida qoladi. Build tekshiruvi (`scripts/bundle-size.mjs`) asosiy bundle'ni xarita chunk'isiz o'lchaydi, xarita chunk'ini alohida chegara bilan (300 KB gzip) o'lchaydi va MapLibre kirish (entry) chunk'iga tushib qolsa yiqiladi. (Hozirgi tekshiruv barcha JS'ni, lazy chunk'lar bilan birga, bitta 250 KB chegarasi bilan o'lchaydi: 9-qadamda shu tarzda o'zgaradi.)
+- MapLibre alohida lazy chunk: faqat manzil yoki xarita ekrani ochilganda yuklanadi; menyu, savat va buyurtmalar ekranlari uni yuklamaydi. Asosiy Mini App bundle'i 250 KB gzip chegarasida qoladi. Build tekshiruvi (`scripts/bundle-size.mjs`) asosiy bundle'ni xarita chunk'isiz o'lchaydi, xarita chunk'ini alohida chegara bilan (300 KB gzip) o'lchaydi va MapLibre kirish (entry) chunk'iga tushib qolsa yiqiladi. Xarita chunk'ida MapLibre'ning BSD litsenziya banneri saqlanadi (build `comments.legal`), tekshiruv buni ham talab qiladi. MapLibre faqat `web/miniapp/src/map/loadMap.ts`dan dinamik import qilinadi. `GET /api/maps/config` anonim (faqat `styleUrl`; 13-qadamdagi kuryer sahifasi ham ishlatadi).
 
 **Zaxira yo'l: joylashuv bot orqali**
 
@@ -225,7 +225,9 @@ WebGL yo'q bo'lsa yoki xarita yuklanmasa (style yoki tile xatosi, 10 soniyada yu
 1. Mini App `POST /api/customer/location-request` chaqiradi. Server kutilayotgan so'rov yozadi (`location_requests`, 10 daqiqa) va oshpaz boti mijozning shaxsiy chatiga `request_location` tugmali xabar yuboradi (outbox). Bot mijozga yoza olmasa (`can_message` yo'q), Mini App avval `requestWriteAccess` so'raydi.
 2. Mini App botning chatini ochadi. Mijoz tugmani bosadi, Telegram joylashuvni botga yuboradi.
 3. `/tg/{botId}` webhook'iga shaxsiy chatda `location` xabari keladi. Shu foydalanuvchida (`from.id`) shu bot uchun muddati o'tmagan so'rov bo'lsa, nuqta so'rovga yoziladi. So'rovsiz, muddati o'tgan yoki guruhdan kelgan joylashuv e'tiborsiz qoldiriladi. Bot tugmali klaviaturani olib tashlab, Mini App'ga qaytish tugmasi bilan javob beradi (web\_app tugmasi shaxsiy chatda ishlaydi).
-4. Mini App so'rov holatini tekshirib turadi. Nuqta kelgach, uni xaritasiz ko'rsatadi ("Joylashuv olindi"), mijoz qolgan maydonlarni yozib manzilni saqlaydi.
+4. Mini App so'rov holatini tekshirib turadi (`GET .../location-request`: `none`, `pending`, `received` nuqta bilan, `expired`). Nuqta kelgach, uni xaritasiz ko'rsatadi ("Joylashuv olindi"), mijoz qolgan maydonlarni yozib manzilni saqlaydi. Botning "Mini App'ga qaytish" tugmasi mijozni manzil formasiga (`?p=location`) olib keladi, kelgan nuqta darhol olinadi.
+
+Oshpazda ham xarita ishlamasa xuddi shu yo'l ishlaydi (`POST`/`GET /api/cook/location-request`, oshpazning o'z boti orqali): umumiy manzilda nuqta majburiy, eski telefonli oshpaz aks holda manzil saqlay olmaydi.
 
 **Oshpaz paneli va kuryer**
 
@@ -233,6 +235,19 @@ WebGL yo'q bo'lsa yoki xarita yuklanmasa (style yoki tile xatosi, 10 soniyada yu
 - Kuryer sahifasida (13-qadam) havoladagi barcha nuqtalar xaritasi va har bir nuqta uchun ikki havola bo'ladi: "Yandex Navigator'da ochish" (`yandexnavi://build_route_on_map?lat_to=<lat>&lon_to=<lng>`) va "Google Maps'da ochish" (`https://www.google.com/maps/dir/?api=1&destination=<lat>,<lng>`). Bu API emas, faqat ilovani koordinata bilan ochadi, kalit kerak emas.
 - Nuqtasiz manzilda (oshpaz kiritgan) kuryer manzil matnini va shu matn bo'yicha "Xaritada qidirish" havolalarini ko'radi: Yandex (`https://yandex.uz/maps/?text=<manzil matni>`) va Google (`https://www.google.com/maps/search/?api=1&query=<manzil matni>`), matn URL-kodlanadi.
 - Kuryer umumiy manzilda ofis mas'ulining telefonini, shaxsiy manzilda mijozning telefonini ko'radi, ikkalasini ham faqat o'sha kungi havola ichida.
+
+**9-qadam qarorlari** (reja: `docs/superpowers/plans/2026-12-05-step-9-addresses.md`, 12 ta qaror egasi tomonidan tasdiqlangan):
+
+- Oshpaz shaxsiy manzilni faqat telefon mijozi (Telegram'siz) uchun kiritadi va tahrirlaydi (`/api/cook/customers/{id}/addresses`); Telegram mijozining manzillarini oshpaz faqat ko'radi va buyurtmada tanlaydi.
+- Mijoz va oshpaz manzil yaratishi idempotent: `addresses.client_request_id` (unique (cook\_id, client\_request\_id)); ikki marta bosish ikkita manzil yaratmaydi.
+- Faol emas yoki ruxsatsiz manzilga buyurtma — 404 `address_not_found` (alohida kod mavjudlik haqida ma'lumot bermaydi); Mini App manzilni qayta tanlashni so'raydi.
+- `cooks.default_delivery_fee` standarti 0; oshpaz "Sozlamalar"ida maydon va "Boshlash" ro'yxatida "Shaxsiy manzilga yetkazish narxi" bandi (0 dan katta bo'lsa bajarilgan).
+- `floor_note` `note`ga ko'chirildi va o'chirildi. Umumiy manzilda nuqta DB CHECK bilan majburiy (`ck_addresses_shared_point`); nuqtasiz eski dev qatorlari bo'lsa lokal baza qayta yaratiladi.
+- `message_templates` kalitlari va placeholder'lari ham qayta nomlandi (`{office}` → `{address}`), oshpaz o'zgartirgan nusxalar bilan birga.
+- Shaxsiy manzil DTO'si bitta mapper'dan (`AddressView.ForCook`); admin API'da shaxsiy manzil matni va nuqtasi umuman yo'q (meta test). Oshpaz nomidan kirishdagi yashirish (sessiya belgisi va UI) — **14-qadam**.
+- `/api/cook/*` uchun meta izolyatsiya testi: har bir route'da B oshpaz probe'i bo'lmasa test yiqiladi.
+- Mijoz manzilini tahrirlash `PUT /api/customer/addresses/{id}` (to'liq maydonlar), faol emas qilish `POST .../{id}/deactivate`, standart qilish `PATCH /api/customer/profile` (`addressId` + guruh havolasi).
+- Xulosada shaxsiy manzil mijoz ismi bilan ("Aziz (Uy)") chiqadi; bir nechta buyurtmali manzilning nusxasi eng birinchi buyurtmadan olinadi. Shaxsiy buyurtmalar kechki hisobotda bitta "shaxsiy N" bilan, "Bugun"da "Shaxsiy manzillarga: N ta" bilan sanaladi.
 
 **Ta'sir qiladigan joylar (9-qadam)**: onboarding, profil va savat; buyurtma API'si (manzil tekshiruvi va nusxa); xulosa (qadoqlash va yetkazish ro'yxatlari endi manzil bo'yicha); guruh postidagi bonus progressi (faqat umumiy manzillar); bonus hisobi (CloseDeadlines faqat umumiy manzillardagi buyurtmalarni sanaydi); "To'landi" manzil bo'yicha; `/today`, kechki hisobot va admin statistikasi; i18n fayllar va `message_templates`; testlar (`CustomerIsolationTests`ga manzil endpoint'lari, i18n va `message_templates`da "ofis" so'zi qolmaganini tekshiradigan test).
 
@@ -526,7 +541,7 @@ Model 37 ta jadvaldan iborat (9-qadamdan keyin; `offices` → `addresses` va ung
 | invites | type (cook, admin), token (unique), created\_by, used\_by, expires\_at, used\_at | Taklif havolalari |
 | tg\_groups | cook\_id, cook\_bot\_id, chat\_id, title, member\_count, bot\_status, bot\_removed\_at, linked\_at, language (post tili; standart oshpazning tili); unique (cook\_bot\_id, chat\_id) | Ulangan guruhlar |
 | group\_addresses | cook\_id, group\_id, address\_id (faqat umumiy manzil); unique (group\_id, address\_id) | Guruhga biriktirilgan umumiy manzillar: post shu manzillarning bonus progressini ko'rsatadi |
-| addresses | cook\_id, kind (shared, personal), cook\_customer\_id (faqat personal'da, majburiy; shared'da NULL), name (umumiy manzil nomi yoki "Uy", "Ish" yorlig'i), lat, lng (NULL faqat oshpaz kiritgan shaxsiy manzilda; unda address\_text majburiy), address\_text, entrance, floor, apartment (xonadon yoki xona), landmark (mo'ljal), note, contact\_name, contact\_phone, delivery\_fee (uchalasi faqat shared'da), active | Yetkazish manzillari: umumiy (oshpazniki) va shaxsiy (mijozniki) |
+| addresses | cook\_id, kind (shared, personal), client\_request\_id (idempotentlik; unique (cook\_id, client\_request\_id) NULL bo'lmaganda), cook\_customer\_id (faqat personal'da, majburiy; shared'da NULL), name (umumiy manzil nomi yoki "Uy", "Ish" yorlig'i), lat, lng (NULL faqat oshpaz kiritgan shaxsiy manzilda; unda address\_text majburiy), address\_text, entrance, floor, apartment (xonadon yoki xona), landmark (mo'ljal), note, contact\_name, contact\_phone, delivery\_fee (uchalasi faqat shared'da), active | Yetkazish manzillari: umumiy (oshpazniki) va shaxsiy (mijozniki) |
 | dishes | cook\_id, name, description, category, price, photo\_key (R2), default\_limit, archived | Taomlar katalogi |
 | daily\_menus | cook\_id, date (bekor qilinmaganlar orasida unique (cook\_id, date): kuniga bitta menyu), deadline\_at, delivery\_from, delivery\_to, status (draft, scheduled, open, closed, delivered, cancelled), publish\_at, closed\_at, close\_failures (ketma-ket yopilmagan urinishlar), last\_close\_error | Kunlik menyu |
 | daily\_menu\_items | menu\_id, dish\_id, price, portion\_limit, sold\_count, sold\_out | Menyudagi taom |
@@ -547,7 +562,7 @@ Model 37 ta jadvaldan iborat (9-qadamdan keyin; `offices` → `addresses` va ung
 | message\_templates | key, lang, text, cook\_id (null = umumiy) | Bot matnlari |
 | settings | key, value (jsonb) | Platforma sozlamalari |
 | phone\_verification\_requests | user\_id, bot\_id, expires\_at, verified\_at; unique (user\_id, bot\_id) | Telefon tasdig'ini kutish holati (10 daqiqa); tasdiq bot webhook'idagi contact xabaridan |
-| location\_requests | user\_id, bot\_id, expires\_at, lat, lng, received\_at; unique (user\_id, bot\_id) | Joylashuvni bot orqali yuborishni kutish holati (10 daqiqa; xarita ishlamaganda zaxira yo'l, 9-qadam) |
+| location\_requests | user\_id, bot\_id, expires\_at, lat, lng, received\_at, created\_at; unique (user\_id, bot\_id) | Joylashuvni bot orqali yuborishni kutish holati (10 daqiqa; xarita ishlamaganda zaxira yo'l, mijoz va oshpaz uchun; platforma jadvali, `cook_id`siz; eskirganlari tozalanadi; 9-qadam) |
 | cook\_registrations | user\_id (unique), step (name, phone, district, photo), source, invite\_token, display\_name, phone (E.164), district | Platforma botida davom etayotgan oshpaz ro'yxatdan o'tishi |
 | bot\_creation\_requests | cook\_id, creator\_telegram\_id, suggested\_username, expires\_at, used\_at | "Botimni yaratish" havolasi berilgan odam; bot faqat shu orqali bog'lanadi |
 | cook\_bot\_setup\_steps | cook\_id, cook\_bot\_id, kind (webhook, name, description, short\_description, photo, commands, menu\_button, settings), done\_at, attempts, next\_attempt\_at, last\_error; unique (cook\_bot\_id, kind) | Botni sozlash qadamlari |
