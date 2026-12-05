@@ -530,7 +530,7 @@ Landing page oshpazlarni jalb qiladi va bitta harakatga chaqiradi: platforma bot
 - Texnik: statik sayt (Astro), Cloudflare Pages'da, o'z domeni va HTTPS bilan.
 - SEO va ulashish: title, description, favicon va Open Graph rasmi, havola Telegram'da ulashilganda chiroyli ko'rinishi uchun.
 - Analitika: tashriflar Cloudflare Web Analytics'da, tugmani bosib kelgan oshpazlar esa botdagi `src_landing` orqali sanaladi.
-- Til: o'zbek (lotin); rus versiyasi 15-qadamda.
+- Til: o'zbekcha `/`, ruscha `/ru/` (15-qadam). Brauzer tili bo'yicha avtomatik yo'naltirish yo'q (statik sayt: JS yo'naltirish LCP va SEO'ga zarar). Sarlavhadagi almashtirgich ikkinchi sahifaga o'tkazadi; har sahifada o'z canonical'i, `hreflang` (uz, ru, x-default → `/`) va `og:locale`. Narx, bot username va kontaktlar ikkala sahifaga bitta konfiguratsiyadan, faqat matnlar tilga qarab.
 - To'ldirish kerak: mahsulot nomi, narx, bot username, telefon va Telegram kontaktlari.
 
 ## Rollar, kirish va xavfsizlik
@@ -814,6 +814,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Taom rasmi yuklanganda R2'ga 800 px WebP bo'lib tushadi va Mini App uni R2 domenidan ochadi. (5-qadam)
 - [ ] Landing page 375 px kenglikda gorizontal scroll'siz ochiladi, tugmalar 44 px dan kichik emas. (8-qadam, Playwright)
 - [ ] Landing'dagi tugma platforma botini `src_landing` bilan ochadi (8-qadam) va oshpaz `cooks.source = landing` bilan yoziladi (bot tomoni 4-qadam).
+- [ ] Landing `/ru` 375 px kenglikda gorizontal scroll'siz, tugmalar 44 px dan kichik emas; `<html lang>` mos; ikkala sahifada `hreflang` (uz, ru, x-default) va bir-biriga almashtirgich; ruscha sahifadagi tugmalar ham platforma botini `src_landing` bilan ochadi. (15-qadam, Playwright)
 - [ ] Ro'yxatdan o'tishda yuborilgan oshpaz rasmi R2'ga 800 px WebP bo'lib ko'chiriladi va panelda almashtiriladi. (5-qadam)
 
 **Manzillar va xarita** (9-qadam)
@@ -862,7 +863,7 @@ AI'ga hujjatni bir yo'la bermang: bo'limma-bo'lim qurdiring va har qadamdan keyi
 12. **Hisobotlar** (bajarildi): oshpaz hisobotlari (kunlik, haftalik, oylik sotuv va tushum, eng ko'p sotilgan taomlar, umumiy manzillar reytingi, to'lanmagan summa).
 13. **Kuryer**: kuryer havolasi, xarita va navigator havolalari, "Yo'lga chiqdim" va "Yetkazildi", mijozga bot xabarlari, naqd summa va solishtirma.
 14. **To'liq admin panel**: oshpaz kartasining qolgan tablari (bot va guruhlar, manzillar, xatolar, audit), buyurtmalar jadvali, texnik monitoring, xabarnoma, sozlamalar, audit log, oshpaz nomidan kirish, bloklash.
-15. **Backlog va rus tili**: rus tili (landing'ning rus versiyasi, Mini App, admin va bot matnlarining rus tarjimasi to'liq). Backlog (5-qadam review'idan, mayda kamchiliklar):
+15. **Backlog va rus tili**: rus tili (landing'ning rus versiyasi (bajarildi, `/ru/`), Mini App, admin va bot matnlarining rus tarjimasi to'liq). Backlog (5-qadam review'idan, mayda kamchiliklar):
    - R2'ga yozishda xato bo'lsa (`AmazonS3Exception`, tarmoq) rasm yuklash 500 emas, 503 `images_unavailable` qaytarsin.
    - Menyu taomini o'zgartirish (`PATCH /api/cook/menus/{id}/items/{itemId}`) bitta tranzaksiyada, menyu `FOR UPDATE` bilan bo'lsin: e'lon bilan bir vaqtda narx o'zgarib qolmasin.
    - `GET /api/cook/menus` har menyu uchun alohida so'rov qilmasin (N+1): ro'yxatga faqat sana, holat va deadline kerak.
