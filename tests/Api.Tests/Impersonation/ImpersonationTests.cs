@@ -12,6 +12,7 @@ using Oshpazim.Api.Auth;
 using Oshpazim.Api.Tests.Customers;
 using Oshpazim.Api.Tests.Owner;
 using Oshpazim.Api.Tests.Seed;
+using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Platform;
 using Oshpazim.Domain.Users;
 using Oshpazim.Infrastructure.Persistence;
@@ -414,11 +415,24 @@ public sealed class ImpersonationTests(ApiPostgresFixture fixture)
         var mapped = MappedRoutes();
         var linkTokens = await GroupLinkTokensAsync(cookId);
 
-        // Plan decision 3 (the courier link joins with step 13), and the g_ group-attach link (review ruling).
+        // A phone customer's personal address: the cook's write routes for it would succeed without the gate.
+        var cookToken = CustomerApi.CookToken(Services, world.Cook);
+        var phoneCustomer = await Api.PostAsync(cookToken, "/api/cook/customers", new { name = "Aziza", phone = "90 765 43 21" });
+        Assert.True(phoneCustomer.Status == HttpStatusCode.Created, $"{(int)phoneCustomer.Status} {phoneCustomer.Body}");
+        var phoneCustomerId = phoneCustomer.Json["id"]!.GetValue<long>();
+        var home = await Api.PostAsync(cookToken, $"/api/cook/customers/{phoneCustomerId}/addresses", new { name = "Uy", addressText = "Chilonzor 9" });
+        Assert.True(home.Status == HttpStatusCode.Created, $"{(int)home.Status} {home.Body}");
+        var homeId = home.Json["id"]!.GetValue<long>();
+        var personal = await PersonalAddressesAsync(cookId);
+
+        // Plan decision 3 (the courier link joins with step 13), the g_ group-attach link (review ruling) and a personal
+        // address the admin cannot see (review ruling on Task 3).
         Assert.Equal(
             [
-                "GET /api/cook/group-link/", "GET /api/cook/location-request", "POST /api/cook/customers/{id:long}/statement",
+                "GET /api/cook/group-link/", "GET /api/cook/location-request", "POST /api/cook/customers/{id:long}/addresses",
+                "POST /api/cook/customers/{id:long}/addresses/{addressId:long}/deactivate", "POST /api/cook/customers/{id:long}/statement",
                 "POST /api/cook/group-link/rotate", "POST /api/cook/location-request",
+                "PUT /api/cook/customers/{id:long}/addresses/{addressId:long}",
             ],
             TenantEndpointExtensions.ImpersonationForbidden.Order(StringComparer.Ordinal));
         foreach (var session in sessions)
@@ -427,8 +441,14 @@ public sealed class ImpersonationTests(ApiPostgresFixture fixture)
             {
                 Assert.Contains(route, mapped); // a renamed route must not drop out of the list unnoticed
                 var method = route[..route.IndexOf(' ', StringComparison.Ordinal)];
-                var path = route[(method.Length + 1)..].Replace("{id:long}", customer.ProfileId!.Value.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
-                var reply = await Api.SendAsync(session.Token, new HttpMethod(method), path, method == "GET" ? null : new { clientRequestId = Guid.NewGuid() });
+                var addressRoute = route.Contains("/addresses", StringComparison.Ordinal);
+                var path = route[(method.Length + 1)..]
+                    .Replace("{id:long}", (addressRoute ? phoneCustomerId : customer.ProfileId!.Value).ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
+                    .Replace("{addressId:long}", homeId.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+                object? body = method == "GET" ? null
+                    : addressRoute ? new { name = "Hijacked", addressText = "Hijacked" }
+                    : new { clientRequestId = Guid.NewGuid() };
+                var reply = await Api.SendAsync(session.Token, new HttpMethod(method), path, body);
                 Assert.True(
                     (reply.Status, reply.Code) == (HttpStatusCode.Forbidden, "impersonation_not_allowed"),
                     $"{route} (write={session.CanWrite}): {(int)reply.Status} {reply.Body}");
@@ -439,6 +459,7 @@ public sealed class ImpersonationTests(ApiPostgresFixture fixture)
         Assert.False(await WithDbAsync(Services, db => db.LocationRequests.AnyAsync(
             request => request.UserId == owner.UserId || request.UserId == support.UserId, Ct)));
         Assert.Equal(linkTokens, await GroupLinkTokensAsync(cookId));
+        Assert.Equal(personal, await PersonalAddressesAsync(cookId));
 
         // The cook's own request does create the link token, so the check above is not empty.
         Assert.Equal(HttpStatusCode.OK, (await Api.GetAsync(CustomerApi.CookToken(Services, world.Cook), "/api/cook/group-link")).Status);
@@ -447,6 +468,18 @@ public sealed class ImpersonationTests(ApiPostgresFixture fixture)
 
     private Task<int> GroupLinkTokensAsync(long cookId) =>
         WithDbAsync(Services, db => db.GroupLinkTokens.IgnoreQueryFilters().CountAsync(row => row.CookId == cookId, Ct));
+
+    /// <summary>The cook's personal addresses and every customer's default address, as one comparable string.</summary>
+    private async Task<string> PersonalAddressesAsync(long cookId)
+    {
+        var addresses = await WithDbAsync(Services, db => db.Addresses.IgnoreQueryFilters()
+            .Where(row => row.CookId == cookId && row.Kind == AddressKind.Personal).OrderBy(row => row.Id)
+            .Select(row => $"{row.Id}|{row.Name}|{row.AddressText}|{row.Active}").ToListAsync(Ct));
+        var defaults = await WithDbAsync(Services, db => db.CookCustomers.IgnoreQueryFilters()
+            .Where(row => row.CookId == cookId).OrderBy(row => row.Id)
+            .Select(row => $"{row.Id}:{row.DefaultAddressId}").ToListAsync(Ct));
+        return string.Join(';', addresses) + "#" + string.Join(';', defaults);
+    }
 
     [Fact]
     public async Task CodeAndToken_AreNeverLogged()
