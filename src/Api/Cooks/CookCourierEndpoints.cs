@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Oshpazim.Api.Addresses;
 using Oshpazim.Api.Auth;
 using Oshpazim.Api.Deadlines;
 using Oshpazim.Domain.Cooks;
@@ -14,7 +15,10 @@ using Oshpazim.Infrastructure.Telegram;
 namespace Oshpazim.Api.Cooks;
 
 /// <param name="State"><c>active</c>, <c>expired</c> or <c>revoked</c>.</param>
-/// <param name="Url">The page to send the courier (<c>{MiniAppUrl}c/&lt;token&gt;</c>), only while the link works; only the cook gets it.</param>
+/// <param name="Url">
+/// The page to send the courier (<c>{MiniAppUrl}c/&lt;token&gt;</c>), only while the link works; only the cook gets it,
+/// never an admin acting as the cook (step 14: the token opens the personal stops and phones).
+/// </param>
 /// <param name="Expected">"Olinishi kerak" (<see cref="CourierLinkTotals"/>).</param>
 /// <param name="Marked">"Kuryer belgilagan": pending + confirmed.</param>
 /// <param name="CookMarked">Paid on the link's cash orders without the courier.</param>
@@ -39,9 +43,11 @@ public sealed record CookCourierLinkResponse(
 public sealed record CookCourierPaymentResponse(
     long Id, long OrderId, long AddressId, string CustomerName, long Amount, PaymentStatus Status, DateTimeOffset CreatedAt);
 
+/// <param name="Title">A shared address's name; a personal one as "Aziza (Uy)", or only "Aziza" when <paramref name="Hidden"/>.</param>
 /// <param name="LinkId">The active link this stop is on; null: on none (a warning: no courier knows it).</param>
 /// <param name="Cash">Unpaid cash orders' total here.</param>
-public sealed record CookCourierAddressResponse(long Id, AddressKind Kind, string Title, int Orders, long Cash, long? LinkId);
+/// <param name="Hidden">A personal address an admin acting as the cook may not see (step 14 plan decision 4).</param>
+public sealed record CookCourierAddressResponse(long Id, AddressKind Kind, string Title, int Orders, long Cash, long? LinkId, bool Hidden);
 
 public sealed record CookCourierLinksResponse(IReadOnlyList<CookCourierAddressResponse> Addresses, IReadOnlyList<CookCourierLinkResponse> Links);
 
@@ -75,14 +81,20 @@ public static class CookCourierEndpoints
     }
 
     private static async Task<Results<Ok<CookCourierLinksResponse>, ProblemHttpResult>> ListAsync(
-        long id, OshpazimDbContext db, DeadlineSummary summary, IOptions<TelegramOptions> telegram, TimeProvider clock, CancellationToken cancellationToken)
+        long id,
+        OshpazimDbContext db,
+        DeadlineSummary summary,
+        IOptions<TelegramOptions> telegram,
+        TimeProvider clock,
+        CookViewer viewer,
+        CancellationToken cancellationToken)
     {
         if (!await db.DailyMenus.AnyAsync(menu => menu.Id == id, cancellationToken))
         {
             return NotFound();
         }
 
-        return TypedResults.Ok(await LoadAsync(db, summary, telegram.Value, clock, id, cancellationToken));
+        return TypedResults.Ok(await LoadAsync(db, summary, telegram.Value, clock, viewer, id, cancellationToken));
     }
 
     private static async Task<Results<Ok<CookCourierLinkResponse>, ProblemHttpResult>> CreateAsync(
@@ -94,6 +106,7 @@ public static class CookCourierEndpoints
         DeadlineSummary summary,
         IOptions<TelegramOptions> telegram,
         TimeProvider clock,
+        CookViewer viewer,
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(telegram.Value.MiniAppUrl))
@@ -118,7 +131,7 @@ public static class CookCourierEndpoints
                 return CookProblems.BadRequest("invalid_courier_name", $"At most {CourierLinkRules.MaxNameLength} characters.");
         }
 
-        var all = await LoadAsync(db, summary, telegram.Value, clock, id, cancellationToken);
+        var all = await LoadAsync(db, summary, telegram.Value, clock, viewer, id, cancellationToken);
         return TypedResults.Ok(all.Links.Single(link => link.Id == result.Link!.Id));
     }
 
@@ -130,6 +143,7 @@ public static class CookCourierEndpoints
         DeadlineSummary summary,
         IOptions<TelegramOptions> telegram,
         TimeProvider clock,
+        CookViewer viewer,
         CancellationToken cancellationToken)
     {
         var result = await links.RevokeAsync(id, user.GetUserId(), cancellationToken);
@@ -138,59 +152,61 @@ public static class CookCourierEndpoints
             return NotFound();
         }
 
-        var all = await LoadAsync(db, summary, telegram.Value, clock, result.Link.MenuId, cancellationToken);
+        var all = await LoadAsync(db, summary, telegram.Value, clock, viewer, result.Link.MenuId, cancellationToken);
         return TypedResults.Ok(all.Links.Single(link => link.Id == id));
     }
 
     private static async Task<Results<Ok<CookCourierLinksResponse>, ProblemHttpResult>> ConfirmAsync(
         long id,
-        ClaimsPrincipal user,
+        HttpContext http,
         OshpazimDbContext db,
         CourierPaymentConfirmations confirmations,
         DeadlineSummary summary,
         IOptions<TelegramOptions> telegram,
         TimeProvider clock,
+        CookViewer viewer,
         CancellationToken cancellationToken)
     {
-        var result = await confirmations.ConfirmAsync(id, user.GetUserId(), cancellationToken);
+        var result = await confirmations.ConfirmAsync(id, http.GetAuditActor(), cancellationToken);
         return result.Error switch
         {
             CourierConfirmError.NotFound => NotFound(),
             CourierConfirmError.ExceedsDebt => ExceedsDebt(result.MaxAmount),
-            _ => TypedResults.Ok(await AfterPaymentAsync(db, summary, telegram.Value, clock, id, cancellationToken)),
+            _ => TypedResults.Ok(await AfterPaymentAsync(db, summary, telegram.Value, clock, viewer, id, cancellationToken)),
         };
     }
 
     private static async Task<Results<Ok<CookCourierLinksResponse>, ProblemHttpResult>> RejectAsync(
         long id,
-        ClaimsPrincipal user,
+        HttpContext http,
         OshpazimDbContext db,
         CourierPaymentConfirmations confirmations,
         DeadlineSummary summary,
         IOptions<TelegramOptions> telegram,
         TimeProvider clock,
+        CookViewer viewer,
         CancellationToken cancellationToken)
     {
         // The menu before the row goes: a rejected payment is deleted.
         var menuId = await PaymentMenuAsync(db, id, cancellationToken);
-        var result = await confirmations.RejectAsync(id, user.GetUserId(), cancellationToken);
+        var result = await confirmations.RejectAsync(id, http.GetAuditActor(), cancellationToken);
         return result.Error switch
         {
             CourierConfirmError.NotFound => NotFound(),
             CourierConfirmError.AlreadyConfirmed => CookProblems.Conflict("courier_payment_confirmed", "Already confirmed: it can no longer be rejected."),
-            _ => TypedResults.Ok(await LoadAsync(db, summary, telegram.Value, clock, menuId!.Value, cancellationToken)),
+            _ => TypedResults.Ok(await LoadAsync(db, summary, telegram.Value, clock, viewer, menuId!.Value, cancellationToken)),
         };
     }
 
     private static async Task<Results<Ok<CourierConfirmAllResponse>, ProblemHttpResult>> ConfirmAllAsync(
-        long id, ClaimsPrincipal user, OshpazimDbContext db, CourierPaymentConfirmations confirmations, CancellationToken cancellationToken)
+        long id, HttpContext http, OshpazimDbContext db, CourierPaymentConfirmations confirmations, CancellationToken cancellationToken)
     {
         if (!await db.CourierLinks.AnyAsync(link => link.Id == id, cancellationToken))
         {
             return NotFound();
         }
 
-        var results = await confirmations.ConfirmAllAsync(id, user.GetUserId(), cancellationToken);
+        var results = await confirmations.ConfirmAllAsync(id, http.GetAuditActor(), cancellationToken);
         return TypedResults.Ok(new CourierConfirmAllResponse([.. results.Select(result => new CourierConfirmItem(
             result.PaymentId,
             result.Error switch
@@ -214,19 +230,30 @@ public static class CookCourierEndpoints
             .FirstOrDefaultAsync(cancellationToken);
 
     private static async Task<CookCourierLinksResponse> AfterPaymentAsync(
-        OshpazimDbContext db, DeadlineSummary summary, TelegramOptions telegram, TimeProvider clock, long paymentId, CancellationToken cancellationToken)
+        OshpazimDbContext db, DeadlineSummary summary, TelegramOptions telegram, TimeProvider clock, CookViewer viewer, long paymentId,
+        CancellationToken cancellationToken)
     {
         db.ChangeTracker.Clear();
         var menuId = await PaymentMenuAsync(db, paymentId, cancellationToken);
-        return await LoadAsync(db, summary, telegram, clock, menuId!.Value, cancellationToken);
+        return await LoadAsync(db, summary, telegram, clock, viewer, menuId!.Value, cancellationToken);
     }
 
     /// <summary>The URL the courier opens: <c>{MiniAppUrl}c/&lt;token&gt;</c> (decision 2; the Mini App routes it before Telegram sign-in).</summary>
     public static string? PageUrl(TelegramOptions telegram, string? token) =>
         token is null || string.IsNullOrEmpty(telegram.MiniAppUrl) ? null : telegram.MiniAppUrl.TrimEnd('/') + "/c/" + token;
 
+    /// <summary>
+    /// The courier screen for <paramref name="viewer"/>: an admin acting as the cook gets no link URL and a personal stop
+    /// only as its customer (step 14 plan decisions 3 and 4; <see cref="CookAddressView.Hides"/>).
+    /// </summary>
     private static async Task<CookCourierLinksResponse> LoadAsync(
-        OshpazimDbContext db, DeadlineSummary summary, TelegramOptions telegram, TimeProvider clock, long menuId, CancellationToken cancellationToken)
+        OshpazimDbContext db,
+        DeadlineSummary summary,
+        TelegramOptions telegram,
+        TimeProvider clock,
+        CookViewer viewer,
+        long menuId,
+        CancellationToken cancellationToken)
     {
         var cookId = await db.DailyMenus.Where(menu => menu.Id == menuId).Select(menu => menu.CookId).SingleAsync(cancellationToken);
         var now = clock.GetUtcNow();
@@ -251,7 +278,7 @@ public static class CookCourierEndpoints
             var total = totals.GetValueOrDefault(link.Id) ?? new CourierLinkTotals(link.Id, 0, 0, 0, 0, 0);
             return new CookCourierLinkResponse(
                 link.Id, link.CourierName, state.ToString().ToLowerInvariant(),
-                state == CourierLinkState.Active ? PageUrl(telegram, link.Token) : null,
+                state == CourierLinkState.Active && !viewer.HidesPersonalAddresses ? PageUrl(telegram, link.Token) : null,
                 link.AddressIds ?? [], link.CreatedAt, link.ExpiresAt, link.StartedAt,
                 total.Expected, total.Marked, total.Pending, total.Confirmed, total.Difference, total.CookMarked,
                 [.. payments.Where(payment => payment.CourierLinkId == link.Id).Select(payment =>
@@ -264,9 +291,14 @@ public static class CookCourierEndpoints
         }
 
         var active = links.Where(link => CourierLinkRules.State(link, now) == CourierLinkState.Active).ToList();
-        var addresses = data.AddressesInOrder.Select(address => new CookCourierAddressResponse(
-            address.Id, address.Kind, address.Title, data.Orders.Count(order => order.AddressId == address.Id), data.CashFor(address.Id),
-            active.FirstOrDefault(link => CourierLinkRules.CoversAddress(link, address.Id))?.Id)).ToList();
+        var addresses = data.AddressesInOrder.Select(address =>
+        {
+            var hidden = CookAddressView.Hides(address.Kind, viewer);
+            return new CookCourierAddressResponse(
+                address.Id, address.Kind, hidden ? address.ContactName ?? string.Empty : address.Title,
+                data.Orders.Count(order => order.AddressId == address.Id), data.CashFor(address.Id),
+                active.FirstOrDefault(link => CourierLinkRules.CoversAddress(link, address.Id))?.Id, hidden);
+        }).ToList();
         return new CookCourierLinksResponse(addresses, [.. links.Select(Link)]);
     }
 }

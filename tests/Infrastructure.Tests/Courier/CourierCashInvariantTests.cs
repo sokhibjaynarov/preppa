@@ -48,7 +48,7 @@ public sealed class CourierCashInvariantTests(PostgresFixture fixture)
                     op = "confirm";
                     if (await PendingOfAsync(db, orderId) is long id)
                     {
-                        var result = await new CourierPaymentConfirmations(db, world.Clock).ConfirmAsync(id, world.Seed.OwnerUserId, Ct);
+                        var result = await new CourierPaymentConfirmations(db, world.Clock).ConfirmAsync(id, AuditActor.Cook(world.Seed.OwnerUserId), Ct);
                         Assert.True(result.Error is null or CourierConfirmError.ExceedsDebt, $"step {step}: {result.Error}");
                     }
                 }
@@ -57,7 +57,7 @@ public sealed class CourierCashInvariantTests(PostgresFixture fixture)
                     op = "reject";
                     if (await PendingOfAsync(db, orderId) is long id)
                     {
-                        Assert.Null((await new CourierPaymentConfirmations(db, world.Clock).RejectAsync(id, world.Seed.OwnerUserId, Ct)).Error);
+                        Assert.Null((await new CourierPaymentConfirmations(db, world.Clock).RejectAsync(id, AuditActor.Cook(world.Seed.OwnerUserId), Ct)).Error);
                     }
                 }
                 else if (roll < 85)
@@ -125,13 +125,13 @@ public sealed class CourierCashInvariantTests(PostgresFixture fixture)
             async Task Confirm()
             {
                 await using var db = fixture.CreateContext(world.CookId);
-                await new CourierPaymentConfirmations(db, world.Clock).ConfirmAsync(paymentId, world.Seed.OwnerUserId, Ct);
+                await new CourierPaymentConfirmations(db, world.Clock).ConfirmAsync(paymentId, AuditActor.Cook(world.Seed.OwnerUserId), Ct);
             }
 
             async Task Reject()
             {
                 await using var db = fixture.CreateContext(world.CookId);
-                await new CourierPaymentConfirmations(db, world.Clock).RejectAsync(paymentId, world.Seed.OwnerUserId, Ct);
+                await new CourierPaymentConfirmations(db, world.Clock).RejectAsync(paymentId, AuditActor.Cook(world.Seed.OwnerUserId), Ct);
             }
 
             async Task CookPays()

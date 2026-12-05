@@ -442,14 +442,14 @@ public sealed class ImpersonationTests(ApiPostgresFixture fixture)
         var homeId = home.Json["id"]!.GetValue<long>();
         var personal = await PersonalAddressesAsync(cookId);
 
-        // Plan decision 3 (the courier link joins with step 13), the g_ group-attach link (review ruling) and a personal
-        // address the admin cannot see (review ruling on Task 3).
+        // Plan decision 3 (with step 13's courier link, made or revoked: ImpersonationCourierTests), the g_ group-attach
+        // link (review ruling) and a personal address the admin cannot see (review ruling on Task 3).
         Assert.Equal(
             [
-                "GET /api/cook/group-link/", "GET /api/cook/location-request", "POST /api/cook/customers/{id:long}/addresses",
-                "POST /api/cook/customers/{id:long}/addresses/{addressId:long}/deactivate", "POST /api/cook/customers/{id:long}/statement",
-                "POST /api/cook/group-link/rotate", "POST /api/cook/location-request",
-                "PUT /api/cook/customers/{id:long}/addresses/{addressId:long}",
+                "GET /api/cook/group-link/", "GET /api/cook/location-request", "POST /api/cook/courier-links/{id:long}/revoke",
+                "POST /api/cook/customers/{id:long}/addresses", "POST /api/cook/customers/{id:long}/addresses/{addressId:long}/deactivate",
+                "POST /api/cook/customers/{id:long}/statement", "POST /api/cook/group-link/rotate", "POST /api/cook/location-request",
+                "POST /api/cook/menus/{id:long}/courier-links", "PUT /api/cook/customers/{id:long}/addresses/{addressId:long}",
             ],
             TenantEndpointExtensions.ImpersonationForbidden.Order(StringComparer.Ordinal));
         foreach (var session in sessions)

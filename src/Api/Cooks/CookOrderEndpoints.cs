@@ -202,7 +202,7 @@ public static class CookOrderEndpoints
     }
 
     private static async Task<Results<Ok<PlacedOrderResponse>, NotFound, ProblemHttpResult>> CancelAsync(
-        long id, ClaimsPrincipal user, OshpazimDbContext db, OrderService orders, BotTexts texts, BotOutbox outbox,
+        long id, ClaimsPrincipal user, HttpContext http, OshpazimDbContext db, OrderService orders, BotTexts texts, BotOutbox outbox,
         DueMenus dueMenus, AfterCommit afterCommit, CookViewer viewer, CancellationToken cancellationToken)
     {
         if (await db.Orders.Where(order => order.Id == id).Select(order => (long?)order.MenuId).FirstOrDefaultAsync(cancellationToken) is long menuId)
@@ -222,7 +222,8 @@ public static class CookOrderEndpoints
                 {
                     await TellCustomerCancelledAsync(db, texts, outbox, order, cancelled.Refunded, ct);
                 }
-            });
+            },
+            auditActor: http.GetAuditActor());
         if (result.Error is not null)
         {
             return Problem(result);

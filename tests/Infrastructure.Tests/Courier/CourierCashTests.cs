@@ -26,7 +26,7 @@ public sealed class CourierCashTests(PostgresFixture fixture)
     private async Task<CourierConfirmResult> ConfirmAsync(CourierSeed world, long paymentId)
     {
         await using var db = fixture.CreateContext(world.CookId);
-        return await new CourierPaymentConfirmations(db, world.Clock).ConfirmAsync(paymentId, world.Seed.OwnerUserId, Ct);
+        return await new CourierPaymentConfirmations(db, world.Clock).ConfirmAsync(paymentId, AuditActor.Cook(world.Seed.OwnerUserId), Ct);
     }
 
     [Fact]
@@ -127,14 +127,14 @@ public sealed class CourierCashTests(PostgresFixture fixture)
 
         await using (var db = fixture.CreateContext(world.CookId))
         {
-            Assert.Null((await new CourierPaymentConfirmations(db, world.Clock).RejectAsync(payment.Id, world.Seed.OwnerUserId, Ct)).Error);
+            Assert.Null((await new CourierPaymentConfirmations(db, world.Clock).RejectAsync(payment.Id, AuditActor.Cook(world.Seed.OwnerUserId), Ct)).Error);
         }
 
         await using var check = fixture.CreateContext(world.CookId);
         Assert.Equal(0, await check.Payments.CountAsync(Ct));
         Assert.Equal(debt, await world.DebtAsync(fixture, 0, Ct));
         Assert.True(await check.AuditLog.AnyAsync(row => row.Action == "courier_payment_rejected" && row.CookId == world.CookId, Ct));
-        Assert.Equal(CourierConfirmError.NotFound, (await new CourierPaymentConfirmations(check, world.Clock).ConfirmAsync(payment.Id, world.Seed.OwnerUserId, Ct)).Error);
+        Assert.Equal(CourierConfirmError.NotFound, (await new CourierPaymentConfirmations(check, world.Clock).ConfirmAsync(payment.Id, AuditActor.Cook(world.Seed.OwnerUserId), Ct)).Error);
     }
 
     [Fact]
@@ -197,7 +197,7 @@ public sealed class CourierCashTests(PostgresFixture fixture)
         world.Clock.Now = world.Clock.Now.AddHours(30);
 
         await using var db = fixture.CreateContext(world.CookId);
-        var results = await new CourierPaymentConfirmations(db, world.Clock).ConfirmAllAsync(scope.LinkId, world.Seed.OwnerUserId, Ct);
+        var results = await new CourierPaymentConfirmations(db, world.Clock).ConfirmAllAsync(scope.LinkId, AuditActor.Cook(world.Seed.OwnerUserId), Ct);
 
         Assert.Equal(3, results.Count);
         Assert.All(results, result => Assert.Null(result.Error));

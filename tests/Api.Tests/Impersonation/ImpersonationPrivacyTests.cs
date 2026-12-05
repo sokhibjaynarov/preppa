@@ -35,6 +35,9 @@ public sealed class ImpersonationPrivacyTests(ApiPostgresFixture fixture)
 
     private static readonly string[] Points = ["41.2875", "69.2041"];
 
+    /// <summary>The start of every courier link URL (<c>{MiniAppUrl}c/&lt;token&gt;</c>).</summary>
+    private static readonly string CourierPage = ApiFactory.MiniAppUrl + "c/";
+
     private ImpersonationApi Api => ImpersonationApi.For(fixture);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -212,6 +215,7 @@ public sealed class ImpersonationPrivacyTests(ApiPostgresFixture fixture)
         Assert.All(world.Phones, phone => Assert.Contains(phone, all, StringComparison.Ordinal));
         Assert.DoesNotContain("\"hidden\":true", all, StringComparison.Ordinal);
         Assert.DoesNotContain("***", all, StringComparison.Ordinal);
+        Assert.Contains(CourierPage, all, StringComparison.Ordinal);
 
         var home = Assert.Single((await Api.GetAsync(token, $"/api/cook/customers/{world.PhoneCustomerId}/addresses")).Json.AsArray())!;
         Assert.Equal($"{Sentinel}-name", home["name"]!.GetValue<string>());
@@ -264,9 +268,20 @@ public sealed class ImpersonationPrivacyTests(ApiPostgresFixture fixture)
         }, Ct));
         await DeadlineWorld.CloseMenuAsync(services, world);
 
+        // Step 13: a courier link over both stops, with the courier's cash pending on the personal order.
+        var personalOrderId = placed["order"]!["id"]!.GetValue<long>();
+        var link = await ReadAsync(await cook.PostAsJsonAsync($"/api/cook/menus/{world.MenuId}/courier-links",
+            new { courierName = "Jasur", addressIds = new[] { world.AddressId, homeId } }, Ct));
+        var courierUrl = link["url"]!.GetValue<string>();
+        using (var courier = fixture.CreateClient())
+        {
+            courier.DefaultRequestHeaders.Add("X-Courier-Token", courierUrl[(courierUrl.LastIndexOf('/') + 1)..]);
+            await ReadAsync(await courier.PostAsJsonAsync("/api/courier/cash", new { orderId = personalOrderId, amount = 1_000, clientRequestId = Guid.NewGuid() }, Ct));
+        }
+
         var telegramPhone = await DeadlineWorld.WithDbAsync(services, db => db.Users.IgnoreQueryFilters([TenantFilter.Name])
             .Where(user => user.Id == telegramCustomer.UserId).Select(user => user.Phone!).SingleAsync(Ct));
-        return new World(world, customerId, homeId, placed["order"]!["id"]!.GetValue<long>(), sharedOrderId, ruleId, telegramPhone);
+        return new World(world, customerId, homeId, personalOrderId, sharedOrderId, ruleId, telegramPhone);
     }
 
     /// <summary>
@@ -351,6 +366,9 @@ public sealed class ImpersonationPrivacyTests(ApiPostgresFixture fixture)
         {
             Assert.False(reply.Body.Contains(Sentinel, StringComparison.Ordinal), $"{route} shows the personal address: {reply.Body}");
             Assert.False(Points.Any(point => reply.Body.Contains(point, StringComparison.Ordinal)), $"{route} shows the personal point: {reply.Body}");
+
+            // Step 13: a live courier link opens the personal stop and its phone, so its URL is not shown either.
+            Assert.False(reply.Body.Contains(CourierPage, StringComparison.Ordinal), $"{route} shows a courier link: {reply.Body}");
         }
     }
 
