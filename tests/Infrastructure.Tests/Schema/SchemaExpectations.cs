@@ -127,5 +127,8 @@ public static class SchemaExpectations
 
         // Step 11: overdue invoices (dashboard, TrialAndDueChecks), by due time.
         new("invoices", "due_at", "status = 'pending'::text"),
+
+        // Step 12: the cook's reports — money in (payments) and out (refunds) of a cook over a period.
+        new("ledger_entries", "cook_id, created_at", "type = ANY (ARRAY['payment'::text, 'refund'::text])"),
     ];
 }

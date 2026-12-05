@@ -1155,9 +1155,6 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_ledger_entries");
 
-                    b.HasIndex("CookId")
-                        .HasDatabaseName("ix_ledger_entries_cook_id");
-
                     b.HasIndex("CreatedBy")
                         .HasDatabaseName("ix_ledger_entries_created_by");
 
@@ -1169,6 +1166,13 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("PaymentId", "CookId")
                         .HasDatabaseName("ix_ledger_entries_payment_id_cook_id");
+
+                    b.HasIndex(new[] { "CookId" }, "ix_ledger_entries_cook_id")
+                        .HasDatabaseName("ix_ledger_entries_cook_id");
+
+                    b.HasIndex(new[] { "CookId", "CreatedAt" }, "ix_ledger_entries_cook_money")
+                        .HasDatabaseName("ix_ledger_entries_cook_money")
+                        .HasFilter("type IN ('payment', 'refund')");
 
                     b.HasIndex(new[] { "OrderId" }, "ix_ledger_entries_order_charge")
                         .IsUnique()

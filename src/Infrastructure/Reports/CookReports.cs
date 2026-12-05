@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Oshpazim.Domain;
 using Oshpazim.Domain.Analytics;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Finance;
@@ -75,10 +76,31 @@ public sealed class CookReports(OshpazimDbContext db)
             .Select(stat => new { stat.Date, stat.Orders, stat.Gmv })
             .ToListAsync(cancellationToken);
 
+        // Money by the Tashkent day its ledger entry was written: payments in, refunds (negative amounts) out.
+        var (fromInstant, toInstant) = ReportPeriods.Instants(new ReportRange(from, to));
+        var money = await db.LedgerEntries.AsNoTracking()
+            .Where(entry => (entry.Type == LedgerEntryType.Payment || entry.Type == LedgerEntryType.Refund)
+                && entry.CreatedAt >= fromInstant && entry.CreatedAt < toInstant)
+            .Select(entry => new { entry.CreatedAt, entry.Type, entry.Amount })
+            .ToListAsync(cancellationToken);
+        var moneyDays = money.Select(entry => new
+        {
+            Date = TashkentTime.Today(entry.CreatedAt),
+            Received = entry.Type == LedgerEntryType.Payment ? entry.Amount : 0,
+            Refunded = entry.Type == LedgerEntryType.Refund ? -entry.Amount : 0,
+        }).ToList();
+
         return ranges.Select(range =>
         {
             var inRange = days.Where(day => range.Contains(day.Date)).ToList();
-            return new ReportBucket(range.Start, range.End, inRange.Sum(day => day.Orders), checked(inRange.Sum(day => day.Gmv)), 0, 0);
+            var paid = moneyDays.Where(day => range.Contains(day.Date)).ToList();
+            return new ReportBucket(
+                range.Start,
+                range.End,
+                inRange.Sum(day => day.Orders),
+                checked(inRange.Sum(day => day.Gmv)),
+                checked(paid.Sum(day => day.Received)),
+                checked(paid.Sum(day => day.Refunded)));
         }).ToList();
     }
 

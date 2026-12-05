@@ -61,3 +61,45 @@ internal static class ReportSeed
         return (totals.Count, totals.Sum());
     }
 }
+
+/// <summary>Money helpers: ledger entries get <c>created_at</c> from the database clock, so tests stamp them.</summary>
+internal static class ReportMoney
+{
+    public static async Task<long> LastLedgerIdAsync(PostgresFixture fixture, CancellationToken cancellationToken)
+    {
+        await using var db = fixture.CreateContext(cookId: null);
+        return await db.LedgerEntries.IgnoreQueryFilters().MaxAsync(entry => (long?)entry.Id, cancellationToken) ?? 0;
+    }
+
+    /// <summary>Sets <c>created_at</c> of the cook's ledger entries written after <paramref name="afterId"/>.</summary>
+    public static async Task StampAsync(PostgresFixture fixture, long cookId, long afterId, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        await using var db = fixture.CreateContext(cookId: null);
+        await db.LedgerEntries.IgnoreQueryFilters()
+            .Where(entry => entry.CookId == cookId && entry.Id > afterId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(entry => entry.CreatedAt, at.ToUniversalTime()), cancellationToken);
+    }
+
+    /// <summary>Records a payment by total amount for the customer, written at <paramref name="at"/>.</summary>
+    public static async Task PayAsync(
+        PostgresFixture fixture, OrderSeed seed, TestClock clock, long customer, long amount, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        var before = await LastLedgerIdAsync(fixture, cancellationToken);
+        await using (var db = fixture.CreateContext(seed.CookId))
+        {
+            var result = await new CustomerPayments(db, clock).RecordAsync(
+                customer, Guid.NewGuid(), amount, Domain.Finance.PaymentMethod.Cash, null, seed.OwnerUserId, cancellationToken);
+            Assert.Null(result.Error);
+        }
+
+        await StampAsync(fixture, seed.CookId, before, at, cancellationToken);
+    }
+
+    /// <summary>Runs <paramref name="action"/> and stamps the ledger entries it wrote with <paramref name="at"/>.</summary>
+    public static async Task AtAsync(PostgresFixture fixture, long cookId, DateTimeOffset at, Func<Task> action, CancellationToken cancellationToken)
+    {
+        var before = await LastLedgerIdAsync(fixture, cancellationToken);
+        await action();
+        await StampAsync(fixture, cookId, before, at, cancellationToken);
+    }
+}
