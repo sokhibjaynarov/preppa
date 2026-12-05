@@ -1,12 +1,16 @@
+import { currentLanguage } from './i18n/index.ts'
+
 // Display formatting. Business time is Asia/Tashkent (UTC+5 all year); instants come from the API in UTC.
 
 const TASHKENT_OFFSET_MS = 5 * 60 * 60 * 1000
 
-/** 30000 → "30 000". */
+/** 30000 → "30 000"; a negative amount (a refund day) keeps its sign as a real minus: −10000 → "−10 000". */
 export function money(value: number): string {
-  return Math.trunc(value)
+  const whole = Math.trunc(value)
+  const digits = Math.abs(whole)
     .toString()
     .replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
+  return whole < 0 ? `\u2212${digits}` : digits
 }
 
 function tashkent(instant: string | Date): Date {
@@ -54,4 +58,30 @@ export function countdown(instant: string, now: number = Date.now()): string | n
   const m = Math.floor((left % 3600) / 60)
   const s = left % 60
   return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`
+}
+
+const monthsUz = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr']
+/** Russian months after a day number ("5 декабря"). */
+const monthsRuOf = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря']
+/** Russian months on their own ("декабрь 2026"). */
+const monthsRu = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь']
+
+function parts(isoDate: string) {
+  const [y, m, d] = isoDate.split('-').map(Number) as [number, number, number]
+  return { year: y, month: m - 1, day: d }
+}
+
+/**
+ * A report period in words: a day "5-dekabr" / "5 декабря", a week "1–7-dekabr" / "1–7 декабря" (across months
+ * "30-noyabr – 6-dekabr"), a month "dekabr 2026" / "декабрь 2026".
+ */
+export function formatPeriod(granularity: 'day' | 'week' | 'month', start: string, end: string): string {
+  const ru = currentLanguage() === 'ru'
+  const from = parts(start)
+  const to = parts(end)
+  const dayOf = (value: { day: number; month: number }) => (ru ? `${value.day} ${monthsRuOf[value.month]}` : `${value.day}-${monthsUz[value.month]}`)
+  if (granularity === 'month') return `${(ru ? monthsRu : monthsUz)[from.month]} ${from.year}`
+  if (granularity === 'day' || start === end) return dayOf(from)
+  if (from.month === to.month) return `${from.day}–${dayOf(to)}`
+  return `${dayOf(from)} – ${dayOf(to)}`
 }
