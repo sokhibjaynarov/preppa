@@ -130,45 +130,57 @@ public static class CookMenuEndpoints
         return TypedResults.Created($"/api/cook/menus/{menu.Id}", (await LoadAsync(db, menu.Id, urls, cancellationToken))!);
     }
 
+    /// <summary>
+    /// A draft or scheduled menu's times and items, replaced whole. Writes the menu's items, so it takes the menu lock
+    /// first (<see cref="LockMenuAsync"/>) and checks the status of the locked row: a publish that opened the menu
+    /// meanwhile makes it 409 <c>menu_published</c>.
+    /// </summary>
     private static async Task<Results<Ok<MenuResponse>, NotFound, ValidationProblem, ProblemHttpResult>> UpdateAsync(
-        long id, MenuRequest request, OshpazimDbContext db, ImageUrls urls, TimeProvider time, CancellationToken cancellationToken)
+        long id, MenuRequest request, ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, TimeProvider time,
+        CancellationToken cancellationToken)
     {
-        var menu = await db.DailyMenus.FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
-        if (menu is null)
+        await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
         {
-            return TypedResults.NotFound();
+            try
+            {
+                var menu = await LockMenuAsync(db, id, user.GetCookId(), cancellationToken);
+                if (menu is null)
+                {
+                    return TypedResults.NotFound();
+                }
+
+                if (menu.Status is not (MenuStatus.Draft or MenuStatus.Scheduled))
+                {
+                    return CookProblems.Conflict("menu_published", "A published menu is changed item by item.");
+                }
+
+                if (await ValidateAsync(request, db, time, cancellationToken) is { } errors)
+                {
+                    return TypedResults.ValidationProblem(errors);
+                }
+
+                if (await ExistingMenuAsync(db, request.Date, exceptId: menu.Id, cancellationToken) is { } existing)
+                {
+                    return MenuExists(existing);
+                }
+
+                ApplyTimes(menu, request.Date, request.Deadline, request.DeliveryFrom, request.DeliveryTo);
+                db.DailyMenuItems.RemoveRange(await db.DailyMenuItems.Where(item => item.MenuId == menu.Id).ToListAsync(cancellationToken));
+                db.DailyMenuItems.AddRange(NewItems(menu, request.Items ?? []));
+                await db.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            }
+            catch (DbUpdateException error) when (IsMenuPerDayViolation(error))
+            {
+                return CookProblems.Conflict("menu_exists", "There is already a menu for this day.");
+            }
+            catch (Exception error) when (IsLockTimeout(error))
+            {
+                return MenuBusy();
+            }
         }
 
-        if (menu.Status is not (MenuStatus.Draft or MenuStatus.Scheduled))
-        {
-            return CookProblems.Conflict("menu_published", "A published menu is changed item by item.");
-        }
-
-        if (await ValidateAsync(request, db, time, cancellationToken) is { } errors)
-        {
-            return TypedResults.ValidationProblem(errors);
-        }
-
-        if (await ExistingMenuAsync(db, request.Date, exceptId: menu.Id, cancellationToken) is { } existing)
-        {
-            return MenuExists(existing);
-        }
-
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        ApplyTimes(menu, request.Date, request.Deadline, request.DeliveryFrom, request.DeliveryTo);
-        db.DailyMenuItems.RemoveRange(await db.DailyMenuItems.Where(item => item.MenuId == menu.Id).ToListAsync(cancellationToken));
-        db.DailyMenuItems.AddRange(NewItems(menu, request.Items ?? []));
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException error) when (IsMenuPerDayViolation(error))
-        {
-            return CookProblems.Conflict("menu_exists", "There is already a menu for this day.");
-        }
-
-        await transaction.CommitAsync(cancellationToken);
-        return TypedResults.Ok((await LoadAsync(db, menu.Id, urls, cancellationToken))!);
+        return TypedResults.Ok((await LoadAsync(db, id, urls, cancellationToken))!);
     }
 
     /// <summary>
@@ -502,19 +514,21 @@ public static class CookMenuEndpoints
     }
 
     /// <summary>
-    /// The first step of every write to a menu's items, inside the write's transaction: the menu row FOR UPDATE, then
-    /// the menu read under that lock. A publish (cook FOR SHARE, menu FOR UPDATE), a close, or an order (menu FOR
-    /// SHARE, then items) runs wholly before or after the write, and the status the write checks is current. No item
-    /// or order row is locked before the menu. The wait is bounded by <c>lock_timeout</c>: a lock held longer ends
-    /// the write with <see cref="PostgresErrorCodes.LockNotAvailable"/>, answered as 409 <c>menu_busy</c>
-    /// (<see cref="IsLockTimeout"/>). Raw SQL bypasses the tenant filter, so it carries cook_id itself.
+    /// The first step of every write to a menu's items (add, change, delete, the draft's PUT), inside the write's
+    /// transaction: the menu row FOR UPDATE, then the menu read under that lock. A publish (cook FOR SHARE, menu FOR
+    /// UPDATE), a close, or an order (menu FOR SHARE, then items) runs wholly before or after the write, and the status
+    /// the write checks is current. No item or order row is locked before the menu. The wait is bounded by
+    /// <c>lock_timeout</c>: a lock held longer ends the write with <see cref="PostgresErrorCodes.LockNotAvailable"/>,
+    /// answered as 409 <c>menu_busy</c> (<see cref="IsLockTimeout"/>). Raw SQL bypasses the tenant filter, so it
+    /// carries cook_id itself. The menu comes back tracked and is read only here, so a caller that changes it (the PUT)
+    /// saves the locked row, never an earlier read.
     /// </summary>
     private static async Task<DailyMenu?> LockMenuAsync(OshpazimDbContext db, long id, long cookId, CancellationToken cancellationToken)
     {
         await db.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '5s'", cancellationToken);
         await db.Database.ExecuteSqlAsync(
             $"SELECT 1 FROM daily_menus WHERE id = {id} AND cook_id = {cookId} FOR UPDATE", cancellationToken);
-        return await db.DailyMenus.AsNoTracking().FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
+        return await db.DailyMenus.FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
     }
 
     /// <summary>A lock wait over <c>lock_timeout</c>: thrown by raw SQL as is, by SaveChanges inside a DbUpdateException.</summary>

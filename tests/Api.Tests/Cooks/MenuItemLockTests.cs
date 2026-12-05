@@ -12,7 +12,7 @@ using Oshpazim.Infrastructure.Persistence;
 namespace Oshpazim.Api.Tests.Cooks;
 
 /// <summary>
-/// Writes to a menu's items (add, change, delete) take the menu row FOR UPDATE first and read its status after the
+/// Writes to a menu's items (add, change, delete, the draft's PUT) take the menu row FOR UPDATE first and read its status after the
 /// lock (SPEC "Qurish tartibi" 15, B2): a publish or a close that holds the menu runs wholly before them, and a lock
 /// held longer than 5 s is 409 <c>menu_busy</c>, never a 500.
 /// </summary>
@@ -64,6 +64,29 @@ public sealed class MenuItemLockTests(ApiPostgresFixture fixture)
         Assert.Equal(1, await ItemCountAsync(menu.Id));
     }
 
+    /// <summary>
+    /// A menu edit (PUT replaces the items of a draft) sent during a publish waits for it and then sees the open menu:
+    /// the items stay as published.
+    /// </summary>
+    [Fact]
+    public async Task UpdateMenu_DuringPublish_WaitsThenIsRefused()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var menu = await MenuEndpointsTests.DraftAsync(api);
+        var salad = await MenuEndpointsTests.DishAsync(api, "Salat", 12_000);
+        await using var publish = await HeldMenuLock.TakeAsync(fixture.ConnectionString, menu.Id, "open");
+
+        var put = api.Client.PutAsJsonAsync(
+            $"/api/cook/menus/{menu.Id}", MenuEndpointsTests.MenuBody(menu.Date, (salad.Id, 12_000, null)), CookApi.Json, Ct);
+        await publish.WaitUntilBlockingAsync(put);
+        await publish.CommitAsync();
+        using var response = await put;
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("menu_published", await DishEndpointsTests.CodeAsync(response));
+        Assert.Equal(menu.Items.Select(item => (item.Id, item.DishId, item.Price)), await ItemsAsync(menu.Id));
+    }
+
     /// <summary>A dish added while the menu is being closed waits for the close and then sees it closed.</summary>
     [Fact]
     public async Task AddItem_DuringClose_WaitsThenIsRefused()
@@ -86,7 +109,7 @@ public sealed class MenuItemLockTests(ApiPostgresFixture fixture)
 
     /// <summary>
     /// A menu lock held longer than <c>lock_timeout</c> (5 s): every item write gives up with 409 <c>menu_busy</c>
-    /// (a text the Mini App shows), not a 500, and changes nothing. The three run at once on three menus.
+    /// (a text the Mini App shows), not a 500, and changes nothing. The four run at once on four menus.
     /// </summary>
     [Fact]
     public async Task ItemWrites_MenuLockedLongerThanTimeout_Return409MenuBusy()
@@ -95,10 +118,12 @@ public sealed class MenuItemLockTests(ApiPostgresFixture fixture)
         var patched = await MenuEndpointsTests.DraftAsync(api, Tomorrow);
         var deleted = await MenuEndpointsTests.DraftAsync(api, Tomorrow.AddDays(1));
         var added = await MenuEndpointsTests.DraftAsync(api, Tomorrow.AddDays(2));
+        var replaced = await MenuEndpointsTests.DraftAsync(api, Tomorrow.AddDays(3));
         var salad = await MenuEndpointsTests.DishAsync(api, "Salat", 12_000);
         await using var patchedLock = await HeldMenuLock.TakeAsync(fixture.ConnectionString, patched.Id, newStatus: null);
         await using var deletedLock = await HeldMenuLock.TakeAsync(fixture.ConnectionString, deleted.Id, newStatus: null);
         await using var addedLock = await HeldMenuLock.TakeAsync(fixture.ConnectionString, added.Id, newStatus: null);
+        await using var replacedLock = await HeldMenuLock.TakeAsync(fixture.ConnectionString, replaced.Id, newStatus: null);
         var item = patched.Items[0];
 
         var stopwatch = Stopwatch.StartNew();
@@ -107,7 +132,9 @@ public sealed class MenuItemLockTests(ApiPostgresFixture fixture)
                 $"/api/cook/menus/{patched.Id}/items/{item.Id}", new { price = item.Price + 1_000 }, CookApi.Json, Ct),
             api.Client.DeleteAsync($"/api/cook/menus/{deleted.Id}/items/{deleted.Items[0].Id}", Ct),
             api.Client.PostAsJsonAsync(
-                $"/api/cook/menus/{added.Id}/items", new { dishId = salad.Id, price = 12_000 }, CookApi.Json, Ct));
+                $"/api/cook/menus/{added.Id}/items", new { dishId = salad.Id, price = 12_000 }, CookApi.Json, Ct),
+            api.Client.PutAsJsonAsync(
+                $"/api/cook/menus/{replaced.Id}", MenuEndpointsTests.MenuBody(replaced.Date, (salad.Id, 12_000, null)), CookApi.Json, Ct));
         stopwatch.Stop();
 
         foreach (var response in responses)
@@ -121,6 +148,7 @@ public sealed class MenuItemLockTests(ApiPostgresFixture fixture)
         Assert.Equal(item.Price, await PriceAsync(item.Id));
         Assert.Equal(1, await ItemCountAsync(deleted.Id));
         Assert.Equal(1, await ItemCountAsync(added.Id));
+        Assert.Equal(replaced.Items.Select(row => (row.Id, row.DishId, row.Price)), await ItemsAsync(replaced.Id));
     }
 
     /// <summary>
@@ -201,6 +229,15 @@ public sealed class MenuItemLockTests(ApiPostgresFixture fixture)
         await using var scope = fixture.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
         return await db.DailyMenuItems.IgnoreQueryFilters().Where(item => item.Id == itemId).Select(item => item.Price).SingleAsync(Ct);
+    }
+
+    private async Task<List<(long Id, long DishId, long Price)>> ItemsAsync(long menuId)
+    {
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var items = await db.DailyMenuItems.IgnoreQueryFilters().Where(item => item.MenuId == menuId).OrderBy(item => item.Id)
+            .Select(item => new { item.Id, item.DishId, item.Price }).ToListAsync(Ct);
+        return items.Select(item => (item.Id, item.DishId, item.Price)).ToList();
     }
 
     private async Task<int> ItemCountAsync(long menuId)
