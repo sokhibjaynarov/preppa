@@ -10,6 +10,8 @@ public static class OwnerServices
     {
         services.AddOptions<AdminPanelOptions>().BindConfiguration(AdminPanelOptions.SectionName);
         services.AddScoped<PlatformStats>();
+        services.AddScoped<Broadcasts>();
+        services.AddSingleton<BroadcastRecipientScope>();
         services.AddScoped<OwnerBot>();
         services.AddSingleton<CookActivityTracker>();
         services.AddSingleton<NightlyOwnerReportJob>();

@@ -447,3 +447,29 @@ export type AdminOrdersQuery = {
   addressKind?: OrderAddressKind
   page?: number
 }
+
+/* Step 14: the owner's broadcast to cooks (`BroadcastEndpoints`). */
+
+export const BROADCAST_AUDIENCES = ['all', 'active', 'trial', 'debtor'] as const
+export type BroadcastAudience = (typeof BROADCAST_AUDIENCES)[number]
+export type BroadcastStatus = 'draft' | 'sending' | 'sent'
+export const MAX_BROADCAST_LENGTH = 4096
+
+export type Broadcast = {
+  id: number
+  text: string
+  audience: BroadcastAudience
+  status: BroadcastStatus
+  recipientCount: number
+  /** The current text was sent to the owner as a test. */
+  tested: boolean
+  testedAt: string | null
+  createdAt: string
+  startedAt: string | null
+  sent: number
+  failed: number
+  pending: number
+}
+
+export type BroadcastRequest = { text: string; audience: BroadcastAudience }
+export type BroadcastSaved = { id: number; recipientCount: number }

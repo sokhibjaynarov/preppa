@@ -17,4 +17,5 @@ export const queryKeys = {
   billingReport: (months: number) => ['billing', 'report', months] as const,
   billingSettings: ['billing', 'settings'] as const,
   billing: ['billing'] as const,
+  broadcasts: ['broadcasts'] as const,
 }

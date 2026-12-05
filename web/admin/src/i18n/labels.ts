@@ -1,6 +1,8 @@
 import type {
   Activity,
   BotSetupStepKind,
+  BroadcastAudience,
+  BroadcastStatus,
   CookBotStatus,
   CookStatus,
   GroupBotStatus,
@@ -120,6 +122,25 @@ export function menuPostStatusVariant(status: MenuPostStatus): StatusBadgeVarian
       return 'error'
   }
 }
+export function broadcastAudienceLabel(audience: BroadcastAudience): string {
+  return t(`broadcastAudience.${audience}`)
+}
+
+export function broadcastStatusLabel(status: BroadcastStatus): string {
+  return t(`broadcastStatus.${status}`)
+}
+
+export function broadcastStatusVariant(status: BroadcastStatus): StatusBadgeVariant {
+  switch (status) {
+    case 'draft':
+      return 'neutral'
+    case 'sending':
+      return 'warning'
+    case 'sent':
+      return 'success'
+  }
+}
+
 /** The label of an audited action; an action this panel does not know shows as its code. */
 export function auditActionLabel(action: string): string {
   const key = `audit.action.${action}`
