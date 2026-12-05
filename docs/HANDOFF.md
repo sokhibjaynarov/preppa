@@ -8,12 +8,13 @@
 - Mini App qayta bezatildi (Tailwind CSS v4), PR #6. Egasi bundle'ni 145.4 KB gzip holatida qabul qildi.
 - SPEC'ga manzillar qarori yozildi, PR #7, 2026-12-05 merge qilindi. "Qurish tartibi" yangilandi: 9 manzillar, 10 qarzlar, 11 billing, 12 hisobotlar, 13 kuryer, 14 to'liq admin panel, 15 backlog va rus tili, 16 — 3-bosqich.
 - 9-qadam (manzillar) `master`da: PR #10, 2026-12-05 merge qilingan.
-- **10-qadam (qarzlar) kodi tayyor**, branch `step-10-debts`, PR ochilgan (quyida "Ochiq PR'lar"). Reja va 17 ta qaror: `docs/superpowers/plans/2026-12-05-step-10-debts.md` (egasi 2026-12-05 da hammasini tasdiqlagan). Merge qilinmagan: egasining Telegram'dagi qo'lda sinovi kerak (rejadagi "Qo'lda sinov" ro'yxati).
+- 10-qadam (qarzlar) `master`da: PR #11 merge qilingan. Reja va 17 ta qaror: `docs/superpowers/plans/2026-12-05-step-10-debts.md`.
+- **Test serveri (deploy) kodi tayyor**, branch `deploy-test-server`, PR ochilgan (quyida). Dizayn: `docs/superpowers/specs/2026-12-05-test-server-deploy-design.md`, reja: `docs/superpowers/plans/2026-12-05-test-server-deploy.md`, qo'llanma: `docs/DEPLOY-TEST.md`.
 
 ## Ochiq PR'lar
 
 - **#2 — Dependabot: Npgsql 10.0.4 → 11.0.0** (`dependabot/nuget/Npgsql-11.0.0`). CI'ning beshala job'i o'tgan, lekin 2026-12-04 dagi eski `master` ustida. `mergeable_state` = clean. PR faqat `Npgsql`ni ko'taradi, `Npgsql.EntityFrameworkCore.PostgreSQL` esa 10.0.4 da qoladi. EF provider 10 Npgsql 10 uchun chiqarilgan, shuning uchun major versiyalarning bunday aralashishi xavfli. Odatda EF provider 11 chiqishini kutish kerak. Merge qilinmagan: egasi qaror qiladi.
-- **10-qadam PR'i** (`step-10-debts` → `master`): "Mijozlar va qarzlar" (ro'yxat, mijoz kartasi, umumiy summa bilan qisman to'lov, nasiya limiti, hisob-kitob xabari), yopilgan menyudagi buyurtmani tahrirlash, DebtReminders (juma 16:00), outbox 429 `retry_after`, landing belgisi. Merge egasining "merge qil" buyrug'idan keyin.
+- **Test serveri PR'i** (`deploy-test-server` → `master`): Caddy uch domen (Mini App va admin build'lari image ichida), domen almashganda oshpaz botlarini qayta ulash (`BotLinksReconciler`), `master`dan SSH orqali avtomatik deploy (`DEPLOY_ENABLED` bilan), `docs/DEPLOY-TEST.md`. Merge egasining "merge qil" buyrug'idan keyin.
 - Boshqa ochiq PR yo'q.
 
 ## Qabul qilingan qarorlar
@@ -39,6 +40,11 @@
 
 **2-bosqich tartibi (2026-12-05, egasi tasdiqlagan).**
 - 2-bosqich (9–15-qadamlar) va xavfsiz deploy (NightlyBackup, `update.sh`) to'liq pilotdan oldin quriladi. Pilot 15-qadamdan keyin o'tadi (kamida 2 hafta, `docs/PILOT.md`); natijasi 3-bosqich rejasiga ta'sir qiladi. Jarayon: `docs/BOSHLASH-2.md`.
+
+**Test serveri (2026-12-05, egasi tasdiqlagan).**
+- Oracle Cloud Always Free (Arm A1.Flex, 2 OCPU / 12 GB, Ubuntu 24.04), faqat test ma'lumotlari va alohida test platforma boti. Render rad etildi (uxlaydi, Postgres 30 kunda o'chadi). Production — O'zbekistondagi VPS, alohida.
+- Domen: egasining hozirgi domenining subdomenlari; yangi domen olinsa almashtiriladi (`docs/DEPLOY-TEST.md` 10-band).
+- Deploy: image serverda yig'iladi, CI yashil bo'lgach SSH orqali (GHCR keyinroq, production uchun).
 
 **Zaxira R2'da (2026-12-05, egasi tasdiqlagan).**
 - R2'da faqat age bilan shifrlangan zaxira turadi; maxfiy kalit faqat owner'da; egasi 2026-12-05 da qaror qilgan.
@@ -73,8 +79,9 @@
 
 ## Keyingi qadamlar
 
-1. **10-qadam PR'i:** egasining qo'lda sinovi (rejadagi "Qo'lda sinov"), keyin "merge qil". Keyingi qadamlarga qolganlar SPEC'da "(N-qadam)" bilan: hisobotlar va "Hisobotlar" landing belgisi (12), kuryer (13), admin tablari va oshpaz nomidan kirish (14), mijozning haftalik eslatmani o'zi o'chirishi va sodiqlik bonusi (15).
-2. 10–16-qadamlar SPEC "Qurish tartibi" va `docs/BOSHLASH-2.md` bo'yicha. 15-qadamdan keyin, pilotdan oldin: NightlyBackup va `deploy/update.sh`.
+1. **Test serveri:** egasi Oracle akkauntiga kirishi kerak (MFA qurilmasi topilmadi: iPhone "Passwords" yoki Oracle Cloud Support chati), keyin `docs/DEPLOY-TEST.md` bo'yicha sozlash va `DEPLOY_ENABLED`. PR merge "merge qil"dan keyin.
+2. 10-qadamdan keyingi qadamlarga qolganlar SPEC'da "(N-qadam)" bilan: hisobotlar va "Hisobotlar" landing belgisi (12), kuryer (13), admin tablari va oshpaz nomidan kirish (14), mijozning haftalik eslatmani o'zi o'chirishi va sodiqlik bonusi (15).
+3. 11–16-qadamlar SPEC "Qurish tartibi" va `docs/BOSHLASH-2.md` bo'yicha. 15-qadamdan keyin, pilotdan oldin: NightlyBackup va `deploy/update.sh`.
 
 ## Lokal branch'lar
 
