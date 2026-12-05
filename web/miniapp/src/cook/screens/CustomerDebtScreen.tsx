@@ -199,7 +199,7 @@ function Statement({ detail }: { detail: CustomerDebtDetail }) {
   return (
     <Section title={t('statementTitle')}>
       {detail.canMessage ? (
-        <Confirm label={t('statementSend')} confirmLabel={t('statementConfirm')} hint={t('statementHint')} onConfirm={() => send.mutate(undefined)} busy={send.isPending} />
+        <Confirm tone="neutral" label={t('statementSend')} confirmLabel={t('statementConfirm')} hint={t('statementHint')} onConfirm={() => send.mutate(undefined)} busy={send.isPending} />
       ) : (
         <>
           <Button block disabled>

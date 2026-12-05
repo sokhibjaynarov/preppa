@@ -124,8 +124,13 @@ describe('Customer card', () => {
       'POST /api/cook/customers/1/statement': { text: 'Hisob', repeated: false },
     })
     renderCook(api, { name: 'customer', id: 1 })
-    await user.click(await screen.findByRole('button', { name: 'Hisob-kitob yuborish' }))
-    await user.click(screen.getByRole('button', { name: 'Ha, yuborish' }))
+    const ask = await screen.findByRole('button', { name: 'Hisob-kitob yuborish' })
+    expect(ask.className).not.toMatch(/danger/) // sending is not a destructive action
+    await user.click(ask)
+    const confirm = screen.getByRole('button', { name: 'Ha, yuborish' })
+    expect(confirm.className).not.toMatch(/danger/)
+    expect(confirm.closest('[role=group]')?.className).not.toMatch(/danger/)
+    await user.click(confirm)
 
     expect(await screen.findByText('Hisob-kitob yuborildi')).toBeInTheDocument()
     expect(calls.find((call) => call.method === 'POST')?.body).toEqual({ clientRequestId: expect.any(String) })

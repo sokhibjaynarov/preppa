@@ -173,7 +173,7 @@ export function Alert({ text, onRetry }: { text: string; onRetry?: () => void })
   )
 }
 
-/** Two-step confirmation for a destructive or irreversible action. */
+/** Two-step confirmation for a destructive or irreversible action (`tone="neutral"`: irreversible but not destructive, e.g. a message to the customer). */
 export function Confirm({
   label,
   confirmLabel,
@@ -181,6 +181,7 @@ export function Confirm({
   onConfirm,
   busy,
   compactLabel,
+  tone = 'danger',
 }: {
   label: string
   confirmLabel: string
@@ -189,25 +190,27 @@ export function Confirm({
   busy?: boolean
   /** A small red text action (visible text `compactLabel`, accessible name `label`) instead of the full-width button. */
   compactLabel?: string
+  tone?: 'danger' | 'neutral'
 }) {
   const [asking, setAsking] = useState(false)
+  const danger = tone === 'danger'
   if (!asking) {
     return compactLabel ? (
       <Button variant="danger-link" label={label} onClick={() => setAsking(true)}>
         {compactLabel}
       </Button>
     ) : (
-      <Button variant="danger" block onClick={() => setAsking(true)}>
+      <Button variant={danger ? 'danger' : 'secondary'} block onClick={() => setAsking(true)}>
         {label}
       </Button>
     )
   }
 
   return (
-    <div className="grid gap-2 rounded-control bg-tg-danger/10 p-3" role="group" aria-label={label}>
+    <div className={`grid gap-2 rounded-control p-3 ${danger ? 'bg-tg-danger/10' : 'bg-tg-button/10'}`} role="group" aria-label={label}>
       {hint && <p className="text-sm">{hint}</p>}
       <div className={`grid grid-cols-2 ${rowGap}`}>
-        <Button variant="danger" onClick={onConfirm} busy={busy}>
+        <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} busy={busy}>
           {confirmLabel}
         </Button>
         <Button onClick={() => setAsking(false)}>{t('cancel')}</Button>
