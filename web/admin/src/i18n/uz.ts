@@ -628,6 +628,7 @@ export const uz = {
   'templates.text': 'Matn',
   'templates.save': 'Saqlash',
   'templates.saved': 'Matn saqlandi',
+  'templates.newBotsOnly': 'Faqat yangi ulanadigan botlarga ta‘sir qiladi: mavjud botlar eski matnni saqlab qoladi.',
   'templates.invalid': 'Matnni saqlab bo‘lmadi.',
   'templates.failed': 'Saqlab bo‘lmadi. Keyinroq qayta urinib ko‘ring.',
   'audit.action.settings.update': 'Platforma sozlamalari o‘zgardi',

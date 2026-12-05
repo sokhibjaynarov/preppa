@@ -83,6 +83,7 @@ public sealed class ImpersonationSessions(OshpazimDbContext db, JwtIssuer jwt, T
         {
             AdminUserId = adminId.Value,
             CookId = cookId,
+            AdminRole = role,
             Reason = reason,
             CanWrite = write,
             CodeHash = Hash(code),
@@ -120,7 +121,8 @@ public sealed class ImpersonationSessions(OshpazimDbContext db, JwtIssuer jwt, T
         var used = await db.ImpersonationSessions
             .Where(session => session.CodeHash == hash && session.CodeUsedAt == null && session.CodeExpiresAt > now
                 && session.EndedAt == null && session.ExpiresAt > now
-                && admins.Any(admin => admin.Id == session.AdminUserId && (!session.CanWrite || admin.Role == AdminRole.Owner)))
+                && admins.Any(admin => admin.Id == session.AdminUserId && admin.Role == session.AdminRole
+                    && (!session.CanWrite || admin.Role == AdminRole.Owner)))
             .ExecuteUpdateAsync(set => set.SetProperty(session => session.CodeUsedAt, now), cancellationToken);
         if (used == 0)
         {

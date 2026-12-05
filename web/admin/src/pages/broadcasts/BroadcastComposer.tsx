@@ -24,7 +24,7 @@ function errorText(error: unknown): string {
 
 /**
  * Draft → "Menga sinov" → send. "Send" opens only for the saved text that was tested: any edit of the text or the
- * audience after the test closes it again (the server checks the same with the text's hash).
+ * audience after the test closes it again (the server checks the text's hash, and an audience change clears the test).
  */
 export function BroadcastComposer() {
   const save = useSaveBroadcast()
@@ -34,12 +34,12 @@ export function BroadcastComposer() {
   const [text, setText] = useState('')
   const [audience, setAudience] = useState<BroadcastAudience>('all')
   const [saved, setSaved] = useState<Saved | null>(null)
-  const [testedText, setTestedText] = useState<string | null>(null)
+  const [tested, setTested] = useState<{ text: string; audience: BroadcastAudience } | null>(null)
   const [isConfirming, setIsConfirming] = useState(false)
 
   const trimmed = text.trim()
   const isDirty = saved === null || saved.text !== trimmed || saved.audience !== audience
-  const isTested = !isDirty && testedText === saved.text
+  const isTested = !isDirty && tested !== null && tested.text === saved.text && tested.audience === saved.audience
   const failure = [save, test, send].find((mutation) => mutation.isError)
 
   function handleSave(event: FormEvent<HTMLElement>) {
@@ -58,10 +58,10 @@ export function BroadcastComposer() {
 
   function handleTest() {
     if (saved === null || isDirty || test.isPending) return
-    const tested = saved.text
+    const snapshot = { text: saved.text, audience: saved.audience }
     test.mutate(saved.id, {
       onSuccess: () => {
-        setTestedText(tested)
+        setTested(snapshot)
         showToast({ body: t('broadcasts.testDone'), uniqueID: 'broadcast-tested' })
       },
     })
@@ -76,7 +76,7 @@ export function BroadcastComposer() {
         setText('')
         setAudience('all')
         setSaved(null)
-        setTestedText(null)
+        setTested(null)
       },
       onError: () => setIsConfirming(false),
     })

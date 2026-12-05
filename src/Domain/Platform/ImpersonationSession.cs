@@ -1,3 +1,5 @@
+using Oshpazim.Domain.Users;
+
 namespace Oshpazim.Domain.Platform;
 
 /// <summary>
@@ -12,6 +14,9 @@ public sealed class ImpersonationSession
     public long AdminUserId { get; set; }
 
     public long CookId { get; set; }
+
+    /// <summary>The admin's role when the session started. Any change of the admin's role after that ends it, also before the exchange.</summary>
+    public AdminRole AdminRole { get; set; }
 
     public required string Reason { get; set; }
 

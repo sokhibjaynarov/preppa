@@ -88,10 +88,10 @@ public static class BotErrorEndpoints
         }
 
         var total = await rows.CountAsync(cancellationToken);
-        var page = query.Page ?? 1;
+        var skip = (int)Math.Min((long)((query.Page ?? 1) - 1) * PageSize, int.MaxValue);
         var items = await rows
             .OrderByDescending(row => row.CreatedAt).ThenByDescending(row => row.Id)
-            .Skip((page - 1) * PageSize).Take(PageSize)
+            .Skip(skip).Take(PageSize)
             .Select(row => new BotErrorDto(
                 row.CreatedAt,
                 row.CookId,
@@ -114,7 +114,14 @@ public static class BotErrorEndpoints
 
         if (DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
         {
-            return date;
+            // Local midnights of the first and last day must stay representable as UTC instants (and one day past the last).
+            if (date.Year is >= 2000 and <= 2999)
+            {
+                return date;
+            }
+
+            errors[name] = [$"{name} must be a date between 2000-01-01 and 2999-12-31."];
+            return null;
         }
 
         errors[name] = [$"{name} must be a date like 2026-12-31."];

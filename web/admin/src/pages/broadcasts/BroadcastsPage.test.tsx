@@ -69,6 +69,23 @@ describe('Broadcasts page', () => {
     expect(screen.getByRole('button', { name: t('broadcasts.send') })).toHaveAttribute('aria-disabled', 'true')
   })
 
+  it('disables "send" again when the audience is changed and saved after the test', async () => {
+    mockApi(routes())
+    renderApp('/broadcasts', 'owner')
+    await writeAndSave('Salom')
+    fireEvent.click(screen.getByRole('button', { name: t('broadcasts.test') }))
+    await waitFor(() => expect(screen.getByRole('button', { name: t('broadcasts.send') })).not.toHaveAttribute('aria-disabled', 'true'))
+
+    fireEvent.click(screen.getByRole('combobox', { name: new RegExp(t('broadcasts.audience')) }))
+    fireEvent.click(await screen.findByRole('option', { name: t('broadcastAudience.trial') }))
+    expect(screen.getByRole('button', { name: t('broadcasts.send') })).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(screen.getByRole('button', { name: t('broadcasts.save') }))
+
+    // Saved with the new audience, but not tested with it: the server cleared its test mark too.
+    await waitFor(() => expect(screen.getByRole('button', { name: t('broadcasts.save') })).toHaveAttribute('aria-disabled', 'true'))
+    expect(screen.getByRole('button', { name: t('broadcasts.send') })).toHaveAttribute('aria-disabled', 'true')
+  })
+
   it('confirms with the recipient count before sending', async () => {
     const { calls } = mockApi(routes())
     renderApp('/broadcasts', 'owner')

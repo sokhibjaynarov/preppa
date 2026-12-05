@@ -107,7 +107,7 @@
    - [ ] Owner "O'zgartirish bilan" rejimida taom qo'shadi va yozuvni auditda (`impersonation.write`, sabab bilan) ko'radi.
    - [ ] Bloklash va blokdan chiqarish (holat oldingisiga qaytadi).
    - [ ] Xabarnoma: avval o'zingizga test, keyin "sinovdagi"larga yuborish; natija sanoqlari.
-   - [ ] Shablonni Sozlamalarda o'zgartirib, botda ko'rish.
+   - [ ] Shablonni Sozlamalarda o'zgartirib, botda ko'rish: yuborish paytida o'qiladigan kalitni tanlang (masalan `bot.trial_ending`, `bot.invoice_paid` yoki `bot.order_refunded`, o'zgaruvchilarni saqlab). `bot.description`, `bot.short_description`, `bot.menu_button` va `cmd.*` faqat bot ulanayotganda qo'llanadi: mavjud botlarga tegmaydi (panel oynasida shu haqda eslatma bor).
    - [ ] Panelni telefonda ochib ko'rish (390 va 360 px; menyu, jadvallar).
 1. **12-qadam PR'i:** egasining qo'lda sinovi (PR'dagi ro'yxat), keyin "merge qil". Production'ga chiqishdan oldin (11-qadamdan) egasi tariflarni va platforma kartasini panelda kiritadi, `PUBLIC_PRICE_MONTHLY`ni landing'da to'ldiradi. Keyingi qadam — 13 (kuryer). Keyingi qadamlarga qolganlar SPEC'da "(N-qadam)" bilan: kuryer (13), oshpaz hisobotini eksport qilish va botda haftalik hisobot (15), mijozning haftalik eslatmani o'zi o'chirishi va sodiqlik bonusi (15). 9-qadamdan qolgan: bot xulosasidagi qavat qatori (`cook.summary.floor`) yangi formatlovchini ishlatmaydi.
 2. 13–16-qadamlar SPEC "Qurish tartibi" va `docs/BOSHLASH-2.md` bo'yicha. 15-qadamdan keyin, pilotdan oldin: NightlyBackup va `deploy/update.sh`.

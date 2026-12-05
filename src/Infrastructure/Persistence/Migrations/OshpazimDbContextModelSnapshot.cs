@@ -2056,6 +2056,11 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<string>("AdminRole")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("admin_role");
+
                     b.Property<long>("AdminUserId")
                         .HasColumnType("bigint")
                         .HasColumnName("admin_user_id");
@@ -2115,6 +2120,8 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
 
                     b.ToTable("impersonation_sessions", null, t =>
                         {
+                            t.HasCheckConstraint("ck_impersonation_sessions_admin_role", "admin_role IN ('owner', 'support')");
+
                             t.HasCheckConstraint("ck_impersonation_sessions_reason_length", "length(reason) BETWEEN 3 AND 500");
                         });
                 });

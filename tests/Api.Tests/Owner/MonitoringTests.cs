@@ -21,6 +21,30 @@ public sealed class MonitoringTests(ApiPostgresFixture fixture)
             await db.SaveChangesAsync(Ct);
         });
 
+    [Theory]
+    [InlineData("to=9999-12-31")]
+    [InlineData("from=0001-01-01")]
+    [InlineData("from=9999-12-31&to=9999-12-31")]
+    public async Task BotErrors_ExtremeDate_400(string query)
+    {
+        using var client = fixture.CreateClient(await AdminTokenAsync(Services, AdminRole.Support));
+
+        using var response = await client.GetAsync($"/api/admin/bot-errors?{query}", Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task BotErrors_HugePage_EmptyNot500()
+    {
+        using var client = fixture.CreateClient(await AdminTokenAsync(Services, AdminRole.Support));
+
+        using var response = await client.GetAsync($"/api/admin/bot-errors?page={int.MaxValue}", Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Empty((await response.Content.ReadFromJsonAsync<JsonObject>(Ct))!["items"]!.AsArray());
+    }
+
     [Fact]
     public async Task BotErrors_FilterAndPage()
     {

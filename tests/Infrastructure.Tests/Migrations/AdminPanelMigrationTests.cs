@@ -62,15 +62,15 @@ public sealed class AdminPanelMigrationTests(PostgresFixture fixture)
         foreach (var reason in new[] { "ab", new string('x', 501) })
         {
             var refused = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(connectionString, $"""
-                INSERT INTO impersonation_sessions (admin_user_id, cook_id, reason, can_write, code_hash, code_expires_at, expires_at)
-                VALUES (940001, 940001, '{reason}', false, 'h-{reason.Length}', now(), now())
+                INSERT INTO impersonation_sessions (admin_user_id, admin_role, cook_id, reason, can_write, code_hash, code_expires_at, expires_at)
+                VALUES (940001, 'owner', 940001, '{reason}', false, 'h-{reason.Length}', now(), now())
                 """));
             Assert.Equal(PostgresErrorCodes.CheckViolation, refused.SqlState);
         }
 
         const string insert = """
-            INSERT INTO impersonation_sessions (admin_user_id, cook_id, reason, can_write, code_hash, code_expires_at, expires_at)
-            VALUES (940001, 940001, 'Yordam so''rovi', false, 'same-hash', now(), now())
+            INSERT INTO impersonation_sessions (admin_user_id, admin_role, cook_id, reason, can_write, code_hash, code_expires_at, expires_at)
+            VALUES (940001, 'owner', 940001, 'Yordam so''rovi', false, 'same-hash', now(), now())
             """;
         await ExecuteAsync(connectionString, insert);
         var duplicate = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(connectionString, insert));

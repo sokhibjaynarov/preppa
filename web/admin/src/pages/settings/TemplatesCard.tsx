@@ -20,6 +20,11 @@ import { errorStatus, fieldErrors, mutationErrorTitle } from '../cook/mutationEr
 
 type Row = MessageTemplate & Record<string, unknown>
 
+/** Texts applied to a bot only while it is set up (profile, commands, menu button): an edit does not reach existing bots. */
+function isBotProfileKey(key: string): boolean {
+  return key === 'bot.description' || key === 'bot.short_description' || key === 'bot.menu_button' || key.startsWith('cmd.')
+}
+
 /** The shared bot texts: a prefix filter, a language switch, one text edited at a time. */
 export function TemplatesCard() {
   const [prefix, setPrefix] = useState('')
@@ -110,6 +115,7 @@ function TemplateDialog({ template, onClose }: { template: MessageTemplate; onCl
       <VStack as="form" gap={4} onSubmit={handleSubmit}>
         <DialogHeader title={t('templates.editTitle')} onOpenChange={(open) => !open && onClose()} />
         <Text type="supporting" color="secondary">{`${template.key} · ${template.lang}`}</Text>
+        {isBotProfileKey(template.key) && <Banner status="info" title={t('templates.newBotsOnly')} />}
         {save.isError && !errors.text && (
           <Banner status="error" title={mutationErrorTitle(save.error, t('templates.invalid'), t('templates.failed'))} />
         )}

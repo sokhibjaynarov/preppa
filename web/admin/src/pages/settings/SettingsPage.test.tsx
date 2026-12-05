@@ -92,6 +92,28 @@ describe('Settings page', () => {
     expect(await within(dialog).findByText('Keep exactly these placeholders: {name}.')).toBeInTheDocument()
   })
 
+  it('warns that bot profile texts reach only newly set-up bots, and not for message texts', async () => {
+    templates.push({ key: 'cmd.start', lang: 'uz', text: 'Boshlash' })
+    try {
+      mockApi(routes())
+      renderApp('/settings', 'owner')
+
+      const buttons = await screen.findAllByRole('button', { name: t('templates.edit') })
+      expect(buttons).toHaveLength(2)
+      fireEvent.click(buttons[1])
+      expect(await within(await screen.findByRole('dialog')).findByText(t('templates.newBotsOnly'))).toBeInTheDocument()
+      fireEvent.click(within(screen.getByRole('dialog')).getAllByRole('button', { name: t('common.close') }).at(-1)!)
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+      fireEvent.click(screen.getAllByRole('button', { name: t('templates.edit') })[0])
+      const dialog = await screen.findByRole('dialog')
+      expect(within(dialog).getByRole('textbox', { name: new RegExp(t('templates.text')) })).toBeInTheDocument()
+      expect(within(dialog).queryByText(t('templates.newBotsOnly'))).not.toBeInTheDocument()
+    } finally {
+      templates.pop()
+    }
+  })
+
   it('gives support no navigation item and a refusal page', async () => {
     mockApi(routes())
     renderApp('/settings', 'support')

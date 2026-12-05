@@ -239,7 +239,14 @@ public static class AuditEndpoints
 
         if (DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
         {
-            return date;
+            // Local midnights of the first and last day must stay representable as UTC instants (and one day past the last).
+            if (date.Year is >= 2000 and <= 2999)
+            {
+                return date;
+            }
+
+            errors[name] = [$"{name} must be a date between 2000-01-01 and 2999-12-31."];
+            return null;
         }
 
         errors[name] = [$"{name} must be a date like 2026-12-31."];

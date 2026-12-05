@@ -75,7 +75,7 @@ public static class AdminOrderEndpoints
     }
 
     private static async Task<Results<Ok<AdminOrderPage>, ValidationProblem>> ListAsync(
-        [AsParameters] AdminOrderQuery query, OshpazimDbContext db, CancellationToken cancellationToken)
+        [AsParameters] AdminOrderQuery query, OshpazimDbContext db, TimeProvider time, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
         var from = ParseDate(query.From, "from", errors);
@@ -84,7 +84,7 @@ public static class AdminOrderEndpoints
         {
             if (from is null && to is null)
             {
-                to = TashkentTime.Today(DateTimeOffset.UtcNow);
+                to = TashkentTime.Today(time.GetUtcNow());
                 from = to.Value.AddDays(-6);
             }
             else if (from is null || to is null)

@@ -162,12 +162,16 @@ public static class BroadcastEndpoints
         var before = Snapshot(broadcast);
         var audienceJson = AudienceJson(audience);
 
-        // The status is part of the update: a send that wins the race leaves nothing to change. The tested hash stays, so
-        // a changed text no longer matches it.
-        var changed = await db.Broadcasts.Where(row => row.Id == id && row.Status == BroadcastStatus.Draft)
+        // The status is part of the update: a send that wins the race leaves nothing to change. The tested hash stays when
+        // only the text-neutral parts are saved (a changed text no longer matches it); a changed audience clears the test,
+        // because the test vouched for the text going to that audience.
+        var audienceChanged = ReadAudience(broadcast.Audience) != audience;
+        var changed = await db.Broadcasts.Where(row => row.Id == id && row.Status == BroadcastStatus.Draft && row.Audience == broadcast.Audience)
             .ExecuteUpdateAsync(set => set
                 .SetProperty(row => row.Text, text)
                 .SetProperty(row => row.Audience, audienceJson)
+                .SetProperty(row => row.TestedAt, row => audienceChanged ? null : row.TestedAt)
+                .SetProperty(row => row.TestedTextHash, row => audienceChanged ? null : row.TestedTextHash)
                 .SetProperty(row => row.RecipientCount, recipients.Count), cancellationToken);
         if (changed == 0)
         {
@@ -176,6 +180,12 @@ public static class BroadcastEndpoints
 
         broadcast.Text = text;
         broadcast.Audience = audienceJson;
+        if (audienceChanged)
+        {
+            broadcast.TestedAt = null;
+            broadcast.TestedTextHash = null;
+        }
+
         broadcast.RecipientCount = recipients.Count;
         db.AuditLog.Add(Audit(user, "broadcast.update", broadcast, before));
         await db.SaveChangesAsync(cancellationToken);
@@ -242,17 +252,19 @@ public static class BroadcastEndpoints
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
-        // The one gate: still a draft, and tested with exactly this text. A second send waits for the first's row lock and
-        // then finds no draft left.
+        // The one gate: still a draft, tested with exactly this text, and still the audience the recipients above were read
+        // for (an audience change clears the test, and this match also catches one that lands in between). A second send
+        // waits for the first's row lock and then finds no draft left.
         var claimed = await db.Broadcasts.Where(row =>
-                row.Id == id && row.Status == BroadcastStatus.Draft && row.Text == text && row.TestedTextHash == hash)
+                row.Id == id && row.Status == BroadcastStatus.Draft && row.Text == text && row.TestedTextHash == hash
+                && row.Audience == broadcast.Audience)
             .ExecuteUpdateAsync(set => set
                 .SetProperty(row => row.Status, BroadcastStatus.Sending)
                 .SetProperty(row => row.StartedAt, now)
                 .SetProperty(row => row.RecipientCount, recipients.Count), cancellationToken);
         if (claimed == 0)
         {
-            // Not a draft any more, or not tested with this exact text: the panel keeps "send" shut in both cases.
+            // Not a draft any more, or not tested with this exact text and audience: the panel keeps "send" shut in both cases.
             await transaction.RollbackAsync(cancellationToken);
             return TypedResults.Conflict();
         }

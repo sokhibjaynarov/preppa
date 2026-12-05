@@ -326,6 +326,23 @@ public sealed class ImpersonationTests(ApiPostgresFixture fixture)
         Assert.Equal((HttpStatusCode.Unauthorized, "impersonation_ended"), (after.Status, after.Code));
     }
 
+    /// <summary>The role is fixed when the session starts: a demotion before the exchange must not give a live session.</summary>
+    [Theory]
+    [InlineData(AdminRole.Owner, AdminRole.Support)]
+    [InlineData(AdminRole.Support, AdminRole.Owner)]
+    public async Task Exchange_AfterRoleChange_InvalidCode(AdminRole role, AdminRole newRole)
+    {
+        var cook = await ApiSeed.SeedCookAsync(Services);
+        var admin = await Api.AdminAsync(role);
+        var code = await Api.CodeAsync(admin, cook.CookId);
+
+        await WithDbAsync(Services, db => db.AdminUsers.Where(row => row.UserId == admin.UserId)
+            .ExecuteUpdateAsync(set => set.SetProperty(row => row.Role, newRole), Ct));
+        var reply = await Api.ExchangeAsync(code);
+
+        Assert.Equal((HttpStatusCode.BadRequest, "invalid_code"), (reply.Status, reply.Code));
+    }
+
     [Fact]
     public async Task Impersonation_DoesNotTouchLastActiveAt()
     {

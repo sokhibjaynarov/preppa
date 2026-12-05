@@ -629,6 +629,7 @@ export const ru: Record<MessageKey, string> = {
   'templates.text': 'Текст',
   'templates.save': 'Сохранить',
   'templates.saved': 'Текст сохранён',
+  'templates.newBotsOnly': 'Действует только для новых подключаемых ботов: у существующих ботов останется прежний текст.',
   'templates.invalid': 'Не удалось сохранить текст.',
   'templates.failed': 'Не удалось сохранить. Попробуйте позже.',
   'audit.action.settings.update': 'Изменены настройки платформы',

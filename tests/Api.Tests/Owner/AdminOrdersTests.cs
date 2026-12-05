@@ -2,7 +2,10 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Oshpazim.Domain;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
 using Oshpazim.Domain.Platform;
@@ -30,6 +33,24 @@ public sealed class AdminOrdersTests(ApiPostgresFixture fixture)
     {
         using var response = await client.GetAsync(url, Ct);
         return response.StatusCode;
+    }
+
+    /// <summary>The default range (the last 7 days) follows the injected clock, not the machine's.</summary>
+    [Fact]
+    public async Task Orders_DefaultRange_FollowsTheClock()
+    {
+        var clock = new ManualTimeProvider(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.AddDays(30).ToUnixTimeSeconds()));
+        await using var factory = new ApiFactory(fixture.ConnectionString, null, builder => builder.ConfigureTestServices(
+            services => services.AddSingleton<TimeProvider>(clock)));
+        var cook = await CookAsync(factory.Services, "Soatli buyurtmali");
+        var clockToday = TashkentTime.Today(clock.GetUtcNow());
+        await MenuAsync(factory.Services, cook.CookId, clockToday.AddDays(-1), MenuStatus.Closed, new SeedOrder("IT Park", 12_345));
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", await AdminTokenAsync(Services, AdminRole.Owner));
+
+        var page = await GetAsync(client, $"/api/admin/orders?cookId={cook.CookId}");
+
+        Assert.Equal(1, page["total"]!.GetValue<int>());
     }
 
     [Fact]

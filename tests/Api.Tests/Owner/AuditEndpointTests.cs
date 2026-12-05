@@ -37,6 +37,31 @@ public sealed class AuditEndpointTests(ApiPostgresFixture fixture)
     private static async Task<JsonObject> GetAsync(HttpClient client, string url) =>
         (await client.GetFromJsonAsync<JsonObject>(url, Ct))!;
 
+    [Theory]
+    [InlineData("to=9999-12-31")]
+    [InlineData("from=0001-01-01")]
+    [InlineData("from=9999-12-31&to=9999-12-31")]
+    public async Task Audit_ExtremeDate_400(string query)
+    {
+        var owner = await SilentAdminAsync(Services, AdminRole.Owner);
+        using var client = fixture.CreateClient(AdminToken(Services, owner, AdminRole.Owner));
+
+        using var response = await client.GetAsync($"/api/admin/audit?{query}", Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Audit_HugePage_EmptyNot500()
+    {
+        var owner = await SilentAdminAsync(Services, AdminRole.Owner);
+        using var client = fixture.CreateClient(AdminToken(Services, owner, AdminRole.Owner));
+
+        using var response = await client.GetAsync($"/api/admin/audit?page={int.MaxValue}", Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
     [Fact]
     public async Task Audit_FiltersByCookAndAction()
     {

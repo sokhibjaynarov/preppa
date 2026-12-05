@@ -158,6 +158,22 @@ public sealed class MessageTemplateEditTests(ApiPostgresFixture fixture) : IAsyn
         Assert.Equal(current, await TextAsync(Services, key, Language.Uz));
     }
 
+    [Theory]
+    [InlineData("cmd.start", BotProfileLimits.CommandDescription)]
+    [InlineData("bot.menu_button", BotProfileLimits.MenuButton)]
+    public async Task Template_CommandDescription_Limit_400(string key, int limit)
+    {
+        using var owner = await OwnerAsync();
+        var current = await TextAsync(Services, key, Language.Uz);
+        var tooLong = new string('a', limit + 1);
+
+        using var response = await EditAsync(owner, key, "uz", tooLong);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("\"text\"", await response.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(current, await TextAsync(Services, key, Language.Uz));
+    }
+
     [Fact]
     public async Task Template_UnknownKeyLangOrCookOwned_404()
     {

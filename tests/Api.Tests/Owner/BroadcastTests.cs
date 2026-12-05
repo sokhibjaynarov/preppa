@@ -42,7 +42,7 @@ public sealed class BroadcastTests(ApiPostgresFixture fixture) : IAsyncLifetime
     {
         Scope.OnlyCookIds = null;
 
-        // An owner with a Telegram id would get every later test's owner alerts; broadcasts reference the admin (RESTRICT).
+        // An owner with a Telegram id would get every later test's owner alerts; broadcasts keep a SET NULL reference to the admin, so delete them with it.
         foreach (var admin in _admins)
         {
             await WithDbAsync(Services, async db =>
@@ -200,6 +200,24 @@ public sealed class BroadcastTests(ApiPostgresFixture fixture) : IAsyncLifetime
         using var sent = await client.PostAsync($"/api/admin/broadcasts/{id}/send", null, Ct);
         Assert.Equal(HttpStatusCode.OK, sent.StatusCode);
         Assert.Equal("Boshqa matn", Assert.Single(await Messages(cook)).Field("text"));
+    }
+
+    [Fact]
+    public async Task Send_AfterAudienceChanged_409()
+    {
+        var cook = await CookAsync(CookStatus.Trial);
+        Scope.OnlyCookIds = [cook.CookId];
+        var (client, _) = await OwnerAsync();
+        var id = await CreateAsync(client, "Auditoriya matni", "trial");
+        (await client.PostAsync($"/api/admin/broadcasts/{id}/test", null, Ct)).EnsureSuccessStatusCode();
+
+        using var update = await client.PutAsJsonAsync($"/api/admin/broadcasts/{id}", new { text = "Auditoriya matni", audience = "all" }, Ct);
+        update.EnsureSuccessStatusCode();
+        Assert.False((await ItemAsync(client, id))["tested"]!.GetValue<bool>());
+        using var refused = await client.PostAsync($"/api/admin/broadcasts/{id}/send", null, Ct);
+
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Empty(await Messages(cook));
     }
 
     [Fact]
