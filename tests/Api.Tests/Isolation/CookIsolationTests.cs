@@ -133,6 +133,8 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
         ["PUT /api/cook/photo"] = new(Expect.NoVictimData, (c, _) => c.PutAsync("/api/cook/photo", Photo(), Ct)),
         ["GET /api/cook/start"] = new(Expect.NoVictimData, (c, _) => c.GetAsync("/api/cook/start", Ct)),
         ["GET /api/cook/today"] = new(Expect.NoVictimData, (c, _) => c.GetAsync("/api/cook/today", Ct)),
+        // Step 12: B's orders are today; their dish and address names carry the sentinel.
+        ["GET /api/cook/reports"] = new(Expect.NoVictimData, (c, _) => c.GetAsync("/api/cook/reports?granularity=week", Ct)),
         ["POST /api/cook/location-request"] = new(Expect.NoVictimData, (c, _) => c.PostAsync("/api/cook/location-request", Body(new { }), Ct)),
         ["GET /api/cook/location-request"] = new(Expect.NoVictimData, (c, _) => c.GetAsync("/api/cook/location-request", Ct)),
 
