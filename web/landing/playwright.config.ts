@@ -1,8 +1,9 @@
 import { defineConfig, devices } from '@playwright/test'
 
 // Runs against the built site (`npm run build` first); it does not build.
-// The tests compare CTA links with PUBLIC_PLATFORM_BOT_USERNAME, so export the
-// same value for the build and the test run (e.g. oshpazim_test_bot).
+// The tests compare CTA links with PUBLIC_PLATFORM_BOT_USERNAME and canonical/hreflang/og:image
+// with PUBLIC_SITE_URL, so export the same values for the build and the test run
+// (e.g. oshpazim_test_bot and https://oshpazim.example).
 const port = 4321
 const baseURL = `http://127.0.0.1:${port}`
 

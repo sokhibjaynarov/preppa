@@ -6,12 +6,38 @@ if (!bot) {
 }
 const ctaUrl = `https://t.me/${bot}?start=src_landing`
 
+const siteUrl = process.env.PUBLIC_SITE_URL?.trim()
+if (!siteUrl) {
+  throw new Error('Set PUBLIC_SITE_URL to the value the site was built with (e.g. https://oshpazim.example).')
+}
+/** The origin the build puts in canonical, hreflang and og:image. */
+const site = new URL(siteUrl).origin
+
 async function hasNoHorizontalScroll(page: Page): Promise<void> {
   const { scrollWidth, innerWidth } = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
     innerWidth: window.innerWidth,
   }))
   expect(scrollWidth).toBeLessThanOrEqual(innerWidth)
+}
+
+/** Visible links and buttons, and those under 44×44 px (SPEC "Qabul mezonlari": landing tap targets). */
+async function targetsUnder44(page: Page): Promise<{ checked: number; tooSmall: string[] }> {
+  const targets = page.locator('a, button')
+  const tooSmall: string[] = []
+  let checked = 0
+  for (let i = 0; i < (await targets.count()); i++) {
+    const target = targets.nth(i)
+    if (!(await target.isVisible())) continue
+    const box = await target.boundingBox()
+    if (!box) continue
+    checked++
+    if (box.width < 44 || box.height < 44) {
+      const text = (await target.innerText()).trim() || (await target.getAttribute('href')) || '?'
+      tooSmall.push(`"${text}" ${Math.round(box.width)}×${Math.round(box.height)}`)
+    }
+  }
+  return { checked, tooSmall }
 }
 
 test.describe('375 px (phone)', () => {
@@ -24,23 +50,7 @@ test.describe('375 px (phone)', () => {
 
   test('every visible link and button is at least 44×44 px', async ({ page }) => {
     await page.goto('/')
-    const targets = page.locator('a, button')
-    const count = await targets.count()
-    expect(count).toBeGreaterThan(0)
-
-    const tooSmall: string[] = []
-    let checked = 0
-    for (let i = 0; i < count; i++) {
-      const target = targets.nth(i)
-      if (!(await target.isVisible())) continue
-      const box = await target.boundingBox()
-      if (!box) continue
-      checked++
-      if (box.width < 44 || box.height < 44) {
-        const text = (await target.innerText()).trim() || (await target.getAttribute('href')) || '?'
-        tooSmall.push(`"${text}" ${Math.round(box.width)}×${Math.round(box.height)}`)
-      }
-    }
+    const { checked, tooSmall } = await targetsUnder44(page)
     expect(checked).toBeGreaterThanOrEqual(3)
     expect(tooSmall, `targets under 44×44: ${tooSmall.join(', ')}`).toEqual([])
   })
@@ -122,35 +132,11 @@ const pages = [
   { lang: 'ru', path: '/ru/', ogImage: '/og-ru.png', ogLocale: 'ru_RU', ogLocaleAlternate: 'uz_UZ' },
 ] as const
 
-/** Pathname of a link or meta URL: relative without PUBLIC_SITE_URL, absolute with it. */
-function pathOf(url: string | null): string {
-  expect(url).toBeTruthy()
-  return new URL(url!, 'http://relative.invalid').pathname
-}
-
 /** Opens /ru/ and checks it is the built Russian page, so no test passes on a 404. */
 async function gotoRussian(page: Page): Promise<void> {
   const response = await page.goto('/ru/')
   expect(response?.status()).toBe(200)
   await expect(page.locator('html')).toHaveAttribute('lang', 'ru')
-}
-
-async function targetsUnder44(page: Page): Promise<{ checked: number; tooSmall: string[] }> {
-  const targets = page.locator('a, button')
-  const tooSmall: string[] = []
-  let checked = 0
-  for (let i = 0; i < (await targets.count()); i++) {
-    const target = targets.nth(i)
-    if (!(await target.isVisible())) continue
-    const box = await target.boundingBox()
-    if (!box) continue
-    checked++
-    if (box.width < 44 || box.height < 44) {
-      const text = (await target.innerText()).trim() || (await target.getAttribute('href')) || '?'
-      tooSmall.push(`"${text}" ${Math.round(box.width)}×${Math.round(box.height)}`)
-    }
-  }
-  return { checked, tooSmall }
 }
 
 test.describe('/ru/ at 375 px (phone)', () => {
@@ -189,27 +175,28 @@ test('/ru/ is Russian: html lang, one h1, landmarks', async ({ page }) => {
 })
 
 for (const { lang, path, ogImage, ogLocale, ogLocaleAlternate } of pages) {
-  test(`${path}: hreflang uz, ru and x-default, its own canonical and OG locale/image`, async ({ page }) => {
+  test(`${path}: absolute hreflang uz, ru and x-default, its own canonical and OG locale/image`, async ({ page }) => {
     await page.goto(path)
+    // Google ignores a relative hreflang: every URL here is absolute on PUBLIC_SITE_URL.
     const alternates = await page
       .locator('link[rel="alternate"][hreflang]')
       .evaluateAll((links) => links.map((link) => [link.getAttribute('hreflang'), link.getAttribute('href')]))
-    expect(Object.fromEntries(alternates.map(([hreflang, href]) => [hreflang, pathOf(href)]))).toEqual({
-      uz: '/',
-      ru: '/ru/',
-      'x-default': '/',
-    })
-    expect(alternates).toHaveLength(3)
+    expect(alternates).toEqual([
+      ['uz', `${site}/`],
+      ['ru', `${site}/ru/`],
+      ['x-default', `${site}/`],
+    ])
 
     const canonical = page.locator('link[rel="canonical"]')
     await expect(canonical).toHaveCount(1)
-    expect(pathOf(await canonical.getAttribute('href'))).toBe(path)
+    await expect(canonical).toHaveAttribute('href', `${site}${path}`)
+    await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', `${site}${path}`)
 
     await expect(page.locator('html')).toHaveAttribute('lang', lang)
     await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute('content', ogLocale)
     await expect(page.locator('meta[property="og:locale:alternate"]')).toHaveAttribute('content', ogLocaleAlternate)
-    expect(pathOf(await page.locator('meta[property="og:image"]').getAttribute('content'))).toBe(ogImage)
-    expect(pathOf(await page.locator('meta[name="twitter:image"]').getAttribute('content'))).toBe(ogImage)
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', `${site}${ogImage}`)
+    await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute('content', `${site}${ogImage}`)
 
     const image = await page.request.get(ogImage)
     expect(image.status()).toBe(200)
@@ -223,14 +210,14 @@ test('the language switcher goes to /ru/ and back to /', async ({ page }) => {
   await expect(toRussian).toHaveAttribute('hreflang', 'ru')
   await expect(toRussian).toHaveAttribute('lang', 'ru')
   await toRussian.click()
-  await expect(page).toHaveURL(/\/ru\/$/)
+  await expect(page).toHaveURL((url) => url.pathname === '/ru/')
   await expect(page.locator('html')).toHaveAttribute('lang', 'ru')
 
   const toUzbek = page.getByRole('banner').getByRole('link', { name: 'Oʻzbekcha', exact: true })
   await expect(toUzbek).toHaveAttribute('hreflang', 'uz')
   await expect(toUzbek).toHaveAttribute('lang', 'uz')
   await toUzbek.click()
-  await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/)
+  await expect(page).toHaveURL((url) => url.pathname === '/')
   await expect(page.locator('html')).toHaveAttribute('lang', 'uz')
 })
 

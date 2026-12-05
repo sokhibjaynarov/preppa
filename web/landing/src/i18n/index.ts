@@ -1,6 +1,8 @@
 // Page languages, their texts and URLs. No import.meta here, so `node --test` can import it
 // (tests/unit/i18n.test.ts). Uzbek is / and Russian is /ru/; there is no redirect by browser
 // language (static site: a script redirect would cost LCP and confuse search engines).
+// Canonical, hreflang and og:image are absolute on PUBLIC_SITE_URL (required); links between
+// the pages use the bare path, so they work on any host, `astro preview` included.
 import { ru } from './ru.ts'
 import { uz } from './uz.ts'
 import type { MessageKey } from './uz.ts'
@@ -31,12 +33,17 @@ export function t(lang: Lang, key: MessageKey, params?: Readonly<Record<string, 
   return template.replace(/\{(\w+)\}/g, (match, name: string) => params[name] ?? match)
 }
 
-/** A path on this site, absolute when PUBLIC_SITE_URL is set (its origin), else relative. */
-export function siteUrlFor(path: string, siteUrl: string | null): string {
-  return siteUrl ? `${siteUrl}${path}` : path
+/** The page's path, for links between the pages. */
+export function pagePath(lang: Lang): string {
+  return paths[lang]
 }
 
-export function pageUrl(lang: Lang, siteUrl: string | null): string {
+/** An absolute URL on the site origin (PUBLIC_SITE_URL, normalised by parseLandingConfig). */
+export function siteUrlFor(path: string, siteUrl: string): string {
+  return `${siteUrl}${path}`
+}
+
+export function pageUrl(lang: Lang, siteUrl: string): string {
   return siteUrlFor(paths[lang], siteUrl)
 }
 
@@ -46,7 +53,7 @@ export interface AlternateLink {
 }
 
 /** The same hreflang set on every page, itself included; x-default is the Uzbek page. */
-export function alternateLinks(siteUrl: string | null): AlternateLink[] {
+export function alternateLinks(siteUrl: string): AlternateLink[] {
   return [
     { hreflang: 'uz', href: pageUrl('uz', siteUrl) },
     { hreflang: 'ru', href: pageUrl('ru', siteUrl) },

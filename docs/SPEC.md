@@ -525,13 +525,13 @@ Landing page oshpazlarni jalb qiladi va bitta harakatga chaqiradi: platforma bot
 
 - Tugmalar `t.me/<platforma_bot>?start=src_landing` havolasini ochadi. `src_` parametri `cooks.source`ga yoziladi, shunda oshpaz qayerdan kelgani ko'rinadi.
 - Landing pilotda hali yo'q imkoniyatni va'da qilmaydi (8-qadam qarori): 1-bosqichda yo'q narsa "Tez orada" belgisi bilan chiqadi. "Qarz daftari"dagi mijozlar balansi ro'yxati va haftalik eslatma 10-qadamda, "Hisobotlar" 12-qadamda chiqdi, belgilari olindi; hozir sahifada "Tez orada" yo'q (`SoonBadge` komponenti keyingisi uchun qoladi).
-- Build paytidagi o'zgaruvchilar (`web/landing/.env.example`): `PUBLIC_PLATFORM_BOT_USERNAME` (majburiy, bo'lmasa build to'xtaydi), `PUBLIC_PRICE_MONTHLY` (bo'sh bo'lsa FAQ javobi faqat "Sinov davri bepul."), `PUBLIC_CONTACT_PHONE`, `PUBLIC_CONTACT_TELEGRAM` (bo'sh bo'lsa ko'rinmaydi), `PUBLIC_CF_ANALYTICS_TOKEN`, `PUBLIC_SITE_URL`.
+- Build paytidagi o'zgaruvchilar (`web/landing/.env.example`): `PUBLIC_PLATFORM_BOT_USERNAME` va `PUBLIC_SITE_URL` (majburiy, bo'lmasa build to'xtaydi; sayt manzili absolyut http(s), canonical, `hreflang` va OG rasm shundan, 15-qadam), `PUBLIC_PRICE_MONTHLY` (bo'sh bo'lsa FAQ javobi faqat "Sinov davri bepul."), `PUBLIC_CONTACT_PHONE`, `PUBLIC_CONTACT_TELEGRAM` (bo'sh bo'lsa ko'rinmaydi), `PUBLIC_CF_ANALYTICS_TOKEN`.
 - Sahifa shaxsiy ma'lumot yig'maydi: forma yo'q, faqat Telegram havolasi.
 - Texnik: statik sayt (Astro), Cloudflare Pages'da, o'z domeni va HTTPS bilan.
 - SEO va ulashish: title, description, favicon va Open Graph rasmi, havola Telegram'da ulashilganda chiroyli ko'rinishi uchun.
 - Analitika: tashriflar Cloudflare Web Analytics'da, tugmani bosib kelgan oshpazlar esa botdagi `src_landing` orqali sanaladi.
-- Til: o'zbekcha `/`, ruscha `/ru/` (15-qadam). Brauzer tili bo'yicha avtomatik yo'naltirish yo'q (statik sayt: JS yo'naltirish LCP va SEO'ga zarar). Sarlavhadagi almashtirgich ikkinchi sahifaga o'tkazadi; har sahifada o'z canonical'i, `hreflang` (uz, ru, x-default → `/`) va `og:locale`. Narx, bot username va kontaktlar ikkala sahifaga bitta konfiguratsiyadan, faqat matnlar tilga qarab.
-- To'ldirish kerak: mahsulot nomi, narx, bot username, telefon va Telegram kontaktlari.
+- Til: o'zbekcha `/`, ruscha `/ru/` (15-qadam). Brauzer tili bo'yicha avtomatik yo'naltirish yo'q (statik sayt: JS yo'naltirish LCP va SEO'ga zarar). Sarlavhadagi almashtirgich ikkinchi sahifaga o'tkazadi; har sahifada o'z canonical'i, `hreflang` (uz, ru, x-default → `/`; hammasi absolyut) va `og:locale`. Narx, bot username va kontaktlar ikkala sahifaga bitta konfiguratsiyadan, faqat matnlar tilga qarab.
+- To'ldirish kerak: mahsulot nomi, sayt manzili (`PUBLIC_SITE_URL`), narx, bot username, telefon va Telegram kontaktlari.
 
 ## Rollar, kirish va xavfsizlik
 

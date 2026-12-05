@@ -1,7 +1,7 @@
 ---
 import LogoMark from './LogoMark.astro'
 import { config } from '../config'
-import { languageNames, otherLang, pageUrl, t } from '../i18n'
+import { languageNames, otherLang, pagePath, t } from '../i18n'
 import type { Lang } from '../i18n'
 
 interface Props {
@@ -21,10 +21,10 @@ const links = [
 
 <header class="header">
   <div class="container header__lang">
-    <a class="lang-switch" href={pageUrl(other, null)} hreflang={other} lang={other}>{languageNames[other]}</a>
+    <a class="lang-switch" href={pagePath(other)} hreflang={other} lang={other}>{languageNames[other]}</a>
   </div>
   <div class="container header__inner">
-    <a class="logo" href={pageUrl(lang, null)} aria-label={t(lang, 'logoLabel')}>
+    <a class="logo" href={pagePath(lang)} aria-label={t(lang, 'logoLabel')}>
       <LogoMark />
       <span>Oshpazim</span>
     </a>

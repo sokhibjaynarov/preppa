@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { alternateLinks, pageUrl, t } from '../../src/i18n/index.ts'
+import { alternateLinks, pagePath, pageUrl, t } from '../../src/i18n/index.ts'
 import { ru } from '../../src/i18n/ru.ts'
 import { uz } from '../../src/i18n/uz.ts'
 
@@ -31,6 +31,16 @@ describe('landing dictionaries', () => {
     }
   })
 
+  // Decision 22: the Mini App's Russian terms (web/miniapp/src/i18n/ru.ts).
+  it('use the Mini App terms in Russian', () => {
+    assert.equal(ru.featureDeadlineTitle, 'Конец приёма и лимит порций') // Mini App `deadline`: «Конец приёма»
+    for (const [key, value] of Object.entries(ru)) {
+      assert.doesNotMatch(value, /в одно нажатие/, key) // Mini App: «одним нажатием»
+      assert.doesNotMatch(value, /время приёма/i, key) // Mini App: «Конец приёма»
+      assert.doesNotMatch(value, /баланс/i, key) // no customer credit: a balance is only a debt
+    }
+  })
+
   // SPEC "Landing page": the office is only the team bonus example, nowhere else.
   it('name the office only as the team bonus example', () => {
     const office = /ofis|офис|office/i
@@ -58,12 +68,12 @@ describe('t', () => {
 })
 
 describe('page URLs', () => {
-  it('put Uzbek at / and Russian at /ru/, relative without a site URL', () => {
-    assert.equal(pageUrl('uz', null), '/')
-    assert.equal(pageUrl('ru', null), '/ru/')
+  it('put Uzbek at / and Russian at /ru/ (paths for links between the pages)', () => {
+    assert.equal(pagePath('uz'), '/')
+    assert.equal(pagePath('ru'), '/ru/')
   })
 
-  it('are absolute with a site URL', () => {
+  it('are absolute on the site origin (canonical, hreflang)', () => {
     assert.equal(pageUrl('uz', 'https://oshpazim.uz'), 'https://oshpazim.uz/')
     assert.equal(pageUrl('ru', 'https://oshpazim.uz'), 'https://oshpazim.uz/ru/')
   })
