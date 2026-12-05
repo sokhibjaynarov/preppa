@@ -9,7 +9,7 @@ import { errorText } from '../ui/helpers.ts'
 const customerCodes: Partial<Record<string, MessageKey>> = {
   credit_limit_exceeded: 'custCode_credit_limit_exceeded',
   already_ordered: 'custCode_already_ordered',
-  unknown_office: 'code_office_required',
+  unknown_address: 'code_address_required',
 }
 
 export function customerErrorText(error: unknown): string {

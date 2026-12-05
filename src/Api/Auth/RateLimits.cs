@@ -13,15 +13,11 @@ public static class RateLimits
     /// <summary>Placing, changing and cancelling orders (customer and cook): 30 a minute per user.</summary>
     public const string Orders = "orders";
 
-    /// <summary>"Mening ofisim yo'q": each request messages the cook, so 3 an hour per user.</summary>
-    public const string OfficeRequests = "office-requests";
-
     public static IServiceCollection AddOshpazimRateLimits(this IServiceCollection services) =>
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.AddPolicy(Orders, context => PerUser(context, 30, TimeSpan.FromMinutes(1)));
-            options.AddPolicy(OfficeRequests, context => PerUser(context, 3, TimeSpan.FromHours(1)));
         });
 
     private static RateLimitPartition<string> PerUser(HttpContext context, int permits, TimeSpan window) =>

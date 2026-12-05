@@ -64,7 +64,7 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
       carts.set(menu.id, emptyCart)
       void client.invalidateQueries({ queryKey: customerKeys.menus })
       navigation.replace({ name: 'menu', menuId: menu.id, editOrderId: error.body.existingOrderId, notice: 'already_ordered' })
-    } else if (code === 'profile_required' || code === 'office_required') {
+    } else if (code === 'profile_required' || code === 'address_required') {
       navigation.replace({ name: 'onboarding', menuId: menu.id })
     } else if (code === 'sold_out') {
       void client.invalidateQueries({ queryKey: customerKeys.menus })

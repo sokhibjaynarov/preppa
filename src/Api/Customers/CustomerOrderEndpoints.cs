@@ -64,14 +64,14 @@ public static class CustomerOrderEndpoints
             return CustomerProfileEndpoints.ProfileRequired();
         }
 
-        if (profile.OfficeId is not long officeId)
+        if (profile.DefaultAddressId is not long addressId)
         {
-            return OfficeRequired();
+            return AddressRequired();
         }
 
         var result = await orders.PlaceAsync(
             new PlaceOrderRequest(
-                request.ClientRequestId, id, profile.Id, officeId, CookOrderEndpoints.Lines(request.Items), request.PaymentMethod,
+                request.ClientRequestId, id, profile.Id, addressId, CookOrderEndpoints.Lines(request.Items), request.PaymentMethod,
                 request.Comment, CreatedBy: user.GetUserId()),
             cancellationToken,
             beforeCommit: async (order, placed, ct) =>
@@ -128,20 +128,20 @@ public static class CustomerOrderEndpoints
         AfterCommit afterCommit, TimeProvider time, CancellationToken cancellationToken)
     {
         var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
-        var orderOffice = profile is null
+        var orderAddress = profile is null
             ? null
             : await db.Orders.Where(order => order.Id == id && order.CookCustomerId == profile.Id)
-                .Select(order => (long?)order.OfficeId)
+                .Select(order => (long?)order.AddressId)
                 .FirstOrDefaultAsync(cancellationToken);
-        if (orderOffice is not long currentOffice)
+        if (orderAddress is not long currentAddress)
         {
             return TypedResults.NotFound();
         }
 
-        // The customer's office is the profile's: a changed profile office moves the order too (before the deadline).
+        // The customer's address is the profile's: a changed profile address moves the order too (before the deadline).
         var result = await orders.ChangeAsync(
             id,
-            new ChangeOrderRequest(profile!.OfficeId ?? currentOffice, CookOrderEndpoints.Lines(request.Items), request.PaymentMethod, request.Comment),
+            new ChangeOrderRequest(profile!.DefaultAddressId ?? currentAddress, CookOrderEndpoints.Lines(request.Items), request.PaymentMethod, request.Comment),
             cancellationToken,
             beforeCommit: (order, changed, ct) => AlertCreditLimitAsync(db, alerts, time, profile, order, changed, ct));
         if (result.Error is not null)
@@ -192,12 +192,12 @@ public static class CustomerOrderEndpoints
     private static ProblemHttpResult Problem(OrderResult result) => result.Error switch
     {
         OrderError.CustomerNotFound => CustomerProfileEndpoints.ProfileRequired(),
-        OrderError.OfficeNotFound => OfficeRequired(),
+        OrderError.AddressNotFound => AddressRequired(),
         _ => CookOrderEndpoints.Problem(result),
     };
 
-    private static ProblemHttpResult OfficeRequired() =>
-        CookProblems.Conflict("office_required", "Choose your office first.");
+    private static ProblemHttpResult AddressRequired() =>
+        CookProblems.Conflict("address_required", "Choose your address first.");
 
     /// <summary>In the new order's transaction: the "accepted" message through the cook's bot, only if it may message the customer.</summary>
     private static async Task ConfirmToCustomerAsync(
@@ -221,7 +221,7 @@ public static class CustomerOrderEndpoints
             .Join(db.Dishes, row => row.DishId, dish => dish.Id, (row, dish) => new { row.Id, row.Qty, dish.Name })
             .OrderBy(row => row.Id)
             .ToListAsync(cancellationToken);
-        var office = await db.Offices.Where(row => row.Id == order.OfficeId).Select(row => row.Name).SingleAsync(cancellationToken);
+        var address = await db.Addresses.Where(row => row.Id == order.AddressId).Select(row => row.Name).SingleAsync(cancellationToken);
         var text = await texts.GetAsync(
             "bot.order_accepted",
             language,
@@ -229,7 +229,7 @@ public static class CustomerOrderEndpoints
             cancellationToken,
             ("items", string.Join(", ", lines.Select(line => $"{line.Name} × {line.Qty.ToString(CultureInfo.InvariantCulture)}"))),
             ("total", order.Total.ToString("#,0", Money)),
-            ("office", office));
+            ("address", address));
         InlineKeyboardMarkup? markup = links.IsConfigured
             ? new InlineKeyboardMarkup(InlineKeyboardButton.WithWebApp(
                 await texts.GetAsync("bot.orders_button", language, profile.CookId, cancellationToken),
@@ -274,7 +274,7 @@ public static class CustomerOrderEndpoints
         var now = time.GetUtcNow();
         var orders = await db.Orders.AsNoTracking().Where(order => ids.Contains(order.Id))
             .Join(db.DailyMenus, order => order.MenuId, menu => menu.Id, (order, menu) => new { order, menu.Date, menu.DeadlineAt, menu.Status })
-            .Join(db.Offices, row => row.order.OfficeId, office => office.Id, (row, office) => new { row.order, row.Date, row.DeadlineAt, row.Status, OfficeName = office.Name })
+            .Join(db.Addresses, row => row.order.AddressId, address => address.Id, (row, address) => new { row.order, row.Date, row.DeadlineAt, row.Status, AddressName = address.Name })
             .ToListAsync(cancellationToken);
         var items = await db.OrderItems.AsNoTracking().Where(item => ids.Contains(item.OrderId))
             .Join(db.DailyMenuItems, item => item.MenuItemId, menuItem => menuItem.Id, (item, menuItem) => new { item, menuItem.DishId })
@@ -291,8 +291,8 @@ public static class CustomerOrderEndpoints
                 row.DeadlineAt,
                 row.order.Status,
                 Editable: row.order.Status == OrderStatus.Accepted && row.Status == MenuStatus.Open && now < row.DeadlineAt,
-                row.order.OfficeId,
-                row.OfficeName,
+                row.order.AddressId,
+                row.AddressName,
                 itemsByOrder[row.order.Id].OrderBy(item => item.item.MenuItemId)
                     .Select(item => new CustomerOrderItemResponse(
                         item.item.MenuItemId, item.DishId, item.Name, item.item.Qty, item.item.UnitPrice, item.item.LineTotal))

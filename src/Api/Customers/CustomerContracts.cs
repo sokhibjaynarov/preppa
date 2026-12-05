@@ -6,7 +6,7 @@ using Oshpazim.Domain.Users;
 namespace Oshpazim.Api.Customers;
 
 // The customer Mini App's API (SPEC "Mijoz Mini App'i"). Every response carries only the session customer's own data,
-// the cook's public header and the menu; never another customer's rows, never an office's contact person.
+// the cook's public header and the menu; never another customer's rows, never an address's contact person.
 
 /// <param name="CreditAllowed">The cook takes credit ("nasiya") orders.</param>
 public sealed record CustomerCookHeader(string Name, string? PhotoUrl, bool CreditAllowed);
@@ -14,12 +14,12 @@ public sealed record CustomerCookHeader(string Name, string? PhotoUrl, bool Cred
 /// <param name="Phone">E.164, once verified (only the bot webhook sets it).</param>
 public sealed record CustomerUserResponse(string FirstName, string? Phone, Language Language);
 
-/// <summary>An office as a customer sees it: no contact person, no phone.</summary>
-public sealed record CustomerOfficeResponse(long Id, string Name, string? Address, string? FloorNote, long DeliveryFee);
+/// <summary>An address as a customer sees it: no contact person, no phone.</summary>
+public sealed record CustomerAddressResponse(long Id, string Name, string? AddressText, string? FloorNote, long DeliveryFee);
 
-/// <param name="Office">Null until the customer picks one from a group's offices.</param>
+/// <param name="Address">Null until the customer picks one from a group's addresses.</param>
 /// <param name="CanMessage">The cook's bot may message the customer (<c>requestWriteAccess</c> or a message to the bot).</param>
-public sealed record CustomerProfileResponse(long Id, CustomerOfficeResponse? Office, bool CanMessage, bool RemindersEnabled);
+public sealed record CustomerProfileResponse(long Id, CustomerAddressResponse? Address, bool CanMessage, bool RemindersEnabled);
 
 /// <param name="PhoneVerified">The customer's own contact reached this cook's bot (or they already have a profile here).</param>
 /// <param name="Profile">The customer's profile at this cook; null until onboarding creates it.</param>
@@ -28,25 +28,21 @@ public sealed record CustomerMeResponse(
     CustomerCookHeader Cook, CustomerUserResponse User, bool PhoneVerified, CustomerProfileResponse? Profile, bool IsPreview);
 
 /// <summary>Every field optional: only the given ones change.</summary>
-/// <param name="OfficeId">One of the offices linked to <paramref name="Group"/> (the signed group ref).</param>
+/// <param name="AddressId">One of the addresses linked to <paramref name="Group"/> (the signed group ref).</param>
 /// <param name="Group">The signed group ref the Mini App was opened with (<c>&lt;groupId&gt;_&lt;signature&gt;</c>).</param>
-public sealed record CustomerProfilePatch(string? FirstName, Language? Language, bool? RemindersEnabled, long? OfficeId, string? Group);
-
-/// <param name="Comment">What the customer wants the cook to know: the office name, the address.</param>
-/// <param name="Group">The signed group ref, if the Mini App was opened from a group post.</param>
-public sealed record OfficeRequestBody(string? Comment, string? Group);
+public sealed record CustomerProfilePatch(string? FirstName, Language? Language, bool? RemindersEnabled, long? AddressId, string? Group);
 
 /// <param name="Remaining">Portions left; null when the dish has no limit.</param>
 /// <param name="SoldOut">No portions left, or the cook marked it "tugadi".</param>
 public sealed record CustomerMenuItemResponse(
     long Id, long DishId, string Name, string? Description, DishCategory Category, string? PhotoUrl, long Price, int? Remaining, bool SoldOut);
 
-/// <summary>The customer's own office today: "IT ofis, 3-qavat: 7/10 — yana 3 ta buyurtma bo'lsa, yetkazish tekin".</summary>
-/// <param name="Orders">The office's live orders of this menu (every customer's, counted only).</param>
-public sealed record CustomerOfficeProgress(long OfficeId, string Name, string? FloorNote, int Orders, List<BonusProgress> Bonuses);
+/// <summary>The customer's own address today: "IT ofis, 3-qavat: 7/10 — yana 3 ta buyurtma bo'lsa, yetkazish tekin".</summary>
+/// <param name="Orders">The address's live orders of this menu (every customer's, counted only).</param>
+public sealed record CustomerAddressProgress(long AddressId, string Name, string? FloorNote, int Orders, List<BonusProgress> Bonuses);
 
 /// <param name="AcceptingOrders">Open and before the deadline, by the server's clock (the timer is display only).</param>
-/// <param name="Progress">The bonus progress of the customer's own office; null without a profile office.</param>
+/// <param name="Progress">The bonus progress of the customer's own address; null without a profile address.</param>
 /// <param name="MyOrderId">The customer's live (not cancelled) order of this menu, if any.</param>
 public sealed record CustomerMenuResponse(
     long Id,
@@ -57,10 +53,10 @@ public sealed record CustomerMenuResponse(
     MenuStatus Status,
     bool AcceptingOrders,
     List<CustomerMenuItemResponse> Items,
-    CustomerOfficeProgress? Progress,
+    CustomerAddressProgress? Progress,
     long? MyOrderId);
 
-/// <summary>The office is the customer's profile office; it changes in the profile, not per order.</summary>
+/// <summary>The address is the customer's profile address; it changes in the profile, not per order.</summary>
 public sealed record CustomerPlaceOrderRequest(
     Guid ClientRequestId, List<OrderLineRequest>? Items, OrderPaymentMethod PaymentMethod, string? Comment);
 
@@ -76,8 +72,8 @@ public sealed record CustomerOrderResponse(
     DateTimeOffset DeadlineAt,
     OrderStatus Status,
     bool Editable,
-    long OfficeId,
-    string OfficeName,
+    long AddressId,
+    string AddressName,
     List<CustomerOrderItemResponse> Items,
     long Subtotal,
     long DeliveryFee,

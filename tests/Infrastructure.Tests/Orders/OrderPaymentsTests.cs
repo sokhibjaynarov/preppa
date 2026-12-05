@@ -80,14 +80,14 @@ public sealed class OrderPaymentsTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task OfficeAllPaid_OnlyUnpaidCashOrders_TwiceIsHarmless()
+    public async Task AddressAllPaid_OnlyUnpaidCashOrders_TwiceIsHarmless()
     {
         var (seed, orders) = await ClosedMenuAsync(4, [OrderPaymentMethod.Cash, OrderPaymentMethod.Cash, OrderPaymentMethod.Card, OrderPaymentMethod.Cash]);
         await PayAsync(seed, orders[1], PaymentMethod.Cash); // already paid by hand
         await CancelAsync(seed, orders[3]);
 
-        var first = await OfficeAsync(seed);
-        var second = await OfficeAsync(seed);
+        var first = await AddressAsync(seed);
+        var second = await AddressAsync(seed);
 
         Assert.Equal([orders[0]], first.PaidOrderIds);
         Assert.Empty(second.PaidOrderIds);
@@ -147,7 +147,7 @@ public sealed class OrderPaymentsTests(PostgresFixture fixture)
     {
         await using var db = fixture.CreateContext(seed.CookId);
         var result = await new OrderService(db, _clock).PlaceAsync(
-            new PlaceOrderRequest(Guid.NewGuid(), seed.MenuId, customer, seed.OfficeId, [new OrderLine(seed.SaladItemId, 1)],
+            new PlaceOrderRequest(Guid.NewGuid(), seed.MenuId, customer, seed.AddressId, [new OrderLine(seed.SaladItemId, 1)],
                 method, Comment: null, CreatedBy: seed.OwnerUserId),
             Ct);
         Assert.Null(result.Error);
@@ -166,9 +166,9 @@ public sealed class OrderPaymentsTests(PostgresFixture fixture)
         return await new OrderPayments(db, _clock).MarkOrderPaidAsync(orderId, method, seed.OwnerUserId, Ct);
     }
 
-    private async Task<PaymentResult> OfficeAsync(OrderSeed seed)
+    private async Task<PaymentResult> AddressAsync(OrderSeed seed)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        return await new OrderPayments(db, _clock).MarkOfficeCashPaidAsync(seed.MenuId, seed.OfficeId, seed.OwnerUserId, Ct);
+        return await new OrderPayments(db, _clock).MarkAddressCashPaidAsync(seed.MenuId, seed.AddressId, seed.OwnerUserId, Ct);
     }
 }

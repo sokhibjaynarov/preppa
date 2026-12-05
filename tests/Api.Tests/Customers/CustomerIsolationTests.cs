@@ -49,9 +49,8 @@ public sealed partial class CustomerIsolationTests(ApiPostgresFixture fixture)
         ["POST /api/customer/phone"] = new(Expect.NoVictimData, (client, _, _) => client.PostAsync("/api/customer/phone", null, Ct)),
         ["POST /api/customer/profile"] = new(Expect.NoVictimData, (client, _, _) => client.PostAsJsonAsync("/api/customer/profile", new { }, Ct)),
         ["PATCH /api/customer/profile"] = new(Expect.NoVictimData, (client, _, _) => client.PatchAsJsonAsync("/api/customer/profile", new { remindersEnabled = true }, Ct)),
-        ["GET /api/customer/offices"] = new(Expect.NoVictimData, (client, _, world) => client.GetAsync($"/api/customer/offices?group={world.GroupRef}", Ct)),
+        ["GET /api/customer/addresses"] = new(Expect.NoVictimData, (client, _, world) => client.GetAsync($"/api/customer/addresses?group={world.GroupRef}", Ct)),
         ["POST /api/customer/write-access"] = new(Expect.NoVictimData, (client, _, _) => client.PostAsJsonAsync("/api/customer/write-access", new { }, Ct)),
-        ["POST /api/customer/office-request"] = new(Expect.NoVictimData, (client, _, _) => client.PostAsJsonAsync("/api/customer/office-request", new { }, Ct)),
         ["GET /api/customer/menus/today"] = new(Expect.NoVictimData, (client, _, _) => client.GetAsync("/api/customer/menus/today", Ct)),
         ["GET /api/customer/menus/{id:long}"] = new(Expect.NoVictimData, (client, victim, _) => client.GetAsync($"/api/customer/menus/{victim.MenuId}", Ct)),
 
@@ -155,12 +154,12 @@ public sealed partial class CustomerIsolationTests(ApiPostgresFixture fixture)
         var items = await db.OrderItems.IgnoreQueryFilters().AsNoTracking().Where(item => item.OrderId == victim.OrderId)
             .Select(item => $"{item.MenuItemId}x{item.Qty}").ToListAsync(Ct);
         var profile = await db.CookCustomers.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.Id == victim.Customer.ProfileId, Ct);
-        return $"{order.Status}|{order.Total}|{order.Comment}|{order.PaymentMethod}|{string.Join(',', items)}|{profile.OfficeId}|{profile.RemindersEnabled}|{profile.CanMessage}";
+        return $"{order.Status}|{order.Total}|{order.Comment}|{order.PaymentMethod}|{string.Join(',', items)}|{profile.DefaultAddressId}|{profile.RemindersEnabled}|{profile.CanMessage}";
     }
 
     /// <summary>
     /// Fields that name an order by id outside an order object (whose comment sentinel already gives a leak away); a
-    /// bare "id" is not checked: menus, offices and profiles have their own sequences and may share a number.
+    /// bare "id" is not checked: menus, addresses and profiles have their own sequences and may share a number.
     /// </summary>
     [GeneratedRegex(@"""(?:myOrderId|existingOrderId)""\s*:\s*(?<id>\d+)")]
     private static partial Regex OrderIdField();

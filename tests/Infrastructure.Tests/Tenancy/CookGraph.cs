@@ -30,7 +30,7 @@ public sealed class CookGraph
 
     public required long GroupId { get; init; }
 
-    public required long OfficeId { get; init; }
+    public required long AddressId { get; init; }
 
     public required long CookCustomerId { get; init; }
 
@@ -60,12 +60,12 @@ public sealed class CookGraph
     public static User NewUser(string firstName) => new() { TelegramUserId = NextTelegramId(), FirstName = firstName };
 
     /// <summary>A valid order: one 30 000 so'm dish plus 5 000 so'm delivery.</summary>
-    public static Order NewOrder(long cookId, long menuId, long cookCustomerId, long officeId, long createdBy) => new()
+    public static Order NewOrder(long cookId, long menuId, long cookCustomerId, long addressId, long createdBy) => new()
     {
         CookId = cookId,
         MenuId = menuId,
         CookCustomerId = cookCustomerId,
-        OfficeId = officeId,
+        AddressId = addressId,
         Subtotal = 30_000,
         DeliveryFee = 5_000,
         Discount = 0,
@@ -99,9 +99,9 @@ public sealed class CookGraph
             TokenEncrypted = [1, 2, 3],
             WebhookSecret = NewToken(),
         };
-        var office = new Office { CookId = cook.Id, Name = "IT Park", DeliveryFee = 5_000 };
+        var address = new Address { CookId = cook.Id, Name = "IT Park", Lat = 41.3111, Lng = 69.2797, DeliveryFee = 5_000 };
         db.CookBots.Add(bot);
-        db.Offices.Add(office);
+        db.Addresses.Add(address);
         await db.SaveChangesAsync(cancellationToken);
 
         var group = new TgGroup
@@ -113,7 +113,7 @@ public sealed class CookGraph
             BotStatus = GroupBotStatus.Member,
             LinkedAt = DateTimeOffset.UtcNow,
         };
-        var profile = new CookCustomer { CookId = cook.Id, UserId = customer.Id, OfficeId = office.Id };
+        var profile = new CookCustomer { CookId = cook.Id, UserId = customer.Id, DefaultAddressId = address.Id };
         var template = new MessageTemplate { Key = "welcome", Lang = Language.Uz, Text = "Xush kelibsiz", CookId = cook.Id };
         var botError = new BotError { CookId = cook.Id, BotId = bot.BotId, Method = "sendMessage", ErrorCode = 403 };
         var analyticsEvent = new AnalyticsEvent { CookId = cook.Id, UserId = owner.Id, Type = EventType.CookRegistered };
@@ -138,8 +138,8 @@ public sealed class CookGraph
         };
         db.AuditLog.Add(audit);
         await db.SaveChangesAsync(cancellationToken);
-        var groupOffice = new GroupOffice { CookId = cook.Id, GroupId = group.Id, OfficeId = office.Id };
-        db.GroupOffices.Add(groupOffice);
+        var groupAddress = new GroupAddress { CookId = cook.Id, GroupId = group.Id, AddressId = address.Id };
+        db.GroupAddresses.Add(groupAddress);
         await db.SaveChangesAsync(cancellationToken);
 
         var dish = new Dish { CookId = cook.Id, Name = "Osh", Category = DishCategory.SecondCourse, Price = 30_000 };
@@ -171,7 +171,7 @@ public sealed class CookGraph
             MessageId = 42,
             PostedAt = DateTimeOffset.UtcNow,
         };
-        var order = NewOrder(cook.Id, menu.Id, profile.Id, office.Id, customer.Id);
+        var order = NewOrder(cook.Id, menu.Id, profile.Id, address.Id, customer.Id);
         db.AddRange(menuItem, post, order);
         await db.SaveChangesAsync(cancellationToken);
 
@@ -184,13 +184,13 @@ public sealed class CookGraph
             UnitPrice = 30_000,
             LineTotal = 30_000,
         };
-        var bonusRule = new BonusRule { CookId = cook.Id, OfficeId = office.Id, Type = BonusType.FreeDelivery, Threshold = 10 };
+        var bonusRule = new BonusRule { CookId = cook.Id, AddressId = address.Id, Type = BonusType.FreeDelivery, Threshold = 10 };
         var courierLink = new CourierLink
         {
             CookId = cook.Id,
             MenuId = menu.Id,
             CourierName = "Jasur",
-            OfficeIds = [office.Id],
+            AddressIds = [address.Id],
             Token = NewToken(),
             ExpiresAt = new DateTimeOffset(2026, 12, 4, 5, 0, 0, TimeSpan.Zero),
         };
@@ -210,7 +210,7 @@ public sealed class CookGraph
             CookId = cook.Id,
             RuleId = bonusRule.Id,
             MenuId = menu.Id,
-            OfficeId = office.Id,
+            AddressId = address.Id,
             OrderId = order.Id,
             Amount = 5_000,
         };
@@ -253,7 +253,7 @@ public sealed class CookGraph
             CustomerUserId = customer.Id,
             CookBotId = bot.Id,
             GroupId = group.Id,
-            OfficeId = office.Id,
+            AddressId = address.Id,
             CookCustomerId = profile.Id,
             DishId = dish.Id,
             MenuId = menu.Id,
@@ -269,9 +269,9 @@ public sealed class CookGraph
                 new(typeof(User), customer.Id),
                 new(typeof(Cook), cook.Id),
                 new(typeof(CookBot), bot.Id),
-                new(typeof(Office), office.Id),
+                new(typeof(Address), address.Id),
                 new(typeof(TgGroup), group.Id),
-                new(typeof(GroupOffice), groupOffice.Id),
+                new(typeof(GroupAddress), groupAddress.Id),
                 new(typeof(BotCreationRequest), creationRequest.Id),
                 new(typeof(GroupLinkToken), groupLinkToken.Id),
                 new(typeof(CookBotSetupStep), setupStep.Id),

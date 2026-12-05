@@ -54,7 +54,7 @@ public sealed class CookNotifications(
         });
     }
 
-    /// <summary>"Qo'shimcha buyurtma": who, which office, what, and the kitchen total now (not the whole summary again).</summary>
+    /// <summary>"Qo'shimcha buyurtma": who, which address, what, and the kitchen total now (not the whole summary again).</summary>
     public async Task LateOrderAsync(Order order, CancellationToken cancellationToken)
     {
         if (await alerts.CookOwnerAsync(order.CookId, cancellationToken) is not { } owner)
@@ -71,7 +71,7 @@ public sealed class CookNotifications(
             cancellationToken,
             ("date", Date(data.Menu.Date)),
             ("name", placed.CustomerName),
-            ("office", data.Offices[order.OfficeId].Name),
+            ("address", data.Addresses[order.AddressId].Name),
             ("items", DeadlineSummary.Items(placed.Lines)),
             ("total", DeadlineSummary.Format(order.Total)),
             ("kitchen", string.Join('\n', data.Kitchen.Select(line => string.Create(CultureInfo.InvariantCulture, $"{line.Name} × {line.Qty}")))));
@@ -96,12 +96,12 @@ public sealed class CookNotifications(
             order.CookId,
             cancellationToken,
             ("name", placed.CustomerName),
-            ("office", data.Offices[order.OfficeId].Name),
+            ("address", data.Addresses[order.AddressId].Name),
             ("items", DeadlineSummary.Items(placed.Lines)),
             ("total", DeadlineSummary.Format(order.Total))));
     }
 
-    /// <summary>30 minutes before the deadline: orders so far, per office.</summary>
+    /// <summary>30 minutes before the deadline: orders so far, per address.</summary>
     public async Task DeadlineSoonAsync(long menuId, long cookId, CancellationToken cancellationToken)
     {
         if (await alerts.CookOwnerAsync(cookId, cancellationToken) is not { } owner)
@@ -118,11 +118,11 @@ public sealed class CookNotifications(
             ("time", Time(data.Menu.DeadlineAt)),
             ("orders", data.Orders.Count.ToString(CultureInfo.InvariantCulture)),
             ("total", DeadlineSummary.Format(data.Total))));
-        await AppendOfficesAsync(text, data, owner.Language, cookId, cancellationToken);
+        await AppendAddressesAsync(text, data, owner.Language, cookId, cancellationToken);
         alerts.SendText(owner.TelegramUserId, text.ToString());
     }
 
-    /// <summary><c>/today</c>: today's menu (Asia/Tashkent) in short — its state, orders and total, per office.</summary>
+    /// <summary><c>/today</c>: today's menu (Asia/Tashkent) in short — its state, orders and total, per address.</summary>
     public async Task TodayAsync(long cookId, CookRecipient owner, CancellationToken cancellationToken)
     {
         if (await TodayMenuAsync(cookId, cancellationToken) is not { } menu)
@@ -147,7 +147,7 @@ public sealed class CookNotifications(
             ("state", state),
             ("orders", data.Orders.Count.ToString(CultureInfo.InvariantCulture)),
             ("total", DeadlineSummary.Format(data.Total))));
-        await AppendOfficesAsync(text, data, owner.Language, cookId, cancellationToken);
+        await AppendAddressesAsync(text, data, owner.Language, cookId, cancellationToken);
         alerts.SendText(owner.TelegramUserId, text.ToString());
     }
 
@@ -166,17 +166,17 @@ public sealed class CookNotifications(
         }
     }
 
-    private async Task AppendOfficesAsync(StringBuilder text, SummaryData data, Language language, long cookId, CancellationToken cancellationToken)
+    private async Task AppendAddressesAsync(StringBuilder text, SummaryData data, Language language, long cookId, CancellationToken cancellationToken)
     {
-        foreach (var office in data.OfficesInOrder)
+        foreach (var address in data.AddressesInOrder)
         {
             text.AppendLine().Append(await texts.GetAsync(
-                "cook.summary.office",
+                "cook.summary.stop",
                 language,
                 cookId,
                 cancellationToken,
-                ("office", office.Name),
-                ("orders", data.Orders.Count(order => order.OfficeId == office.Id).ToString(CultureInfo.InvariantCulture))));
+                ("address", address.Name),
+                ("orders", data.Orders.Count(order => order.AddressId == address.Id).ToString(CultureInfo.InvariantCulture))));
         }
     }
 

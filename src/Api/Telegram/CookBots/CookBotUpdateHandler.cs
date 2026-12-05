@@ -99,7 +99,7 @@ public sealed class CookBotUpdateHandler(
 
     /// <summary>
     /// <c>m_&lt;menuId&gt;</c>, optionally followed by <c>_g_&lt;groupRef&gt;</c> (the group post's two-click path). A group
-    /// ref with a wrong signature is dropped: the Mini App then offers no office list.
+    /// ref with a wrong signature is dropped: the Mini App then offers no address list.
     /// </summary>
     private (long? MenuId, string? GroupRef) ParseMenuPayload(string payload)
     {

@@ -14,7 +14,14 @@ public sealed class Order : ICookOwned
 
     public long CookCustomerId { get; set; }
 
-    public long OfficeId { get; set; }
+    /// <summary>The address the order goes to: grouping and bonuses. What is shown comes from <see cref="AddressSnapshot"/>.</summary>
+    public long AddressId { get; set; }
+
+    /// <summary>
+    /// The address fields at order time (<see cref="Cooks.AddressSnapshot"/> as jsonb): lists and history read this, so a
+    /// later edit or deactivation of the address does not change the order.
+    /// </summary>
+    public string AddressSnapshot { get; set; } = "{}";
 
     public OrderStatus Status { get; set; } = OrderStatus.Accepted;
 

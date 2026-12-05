@@ -10,14 +10,14 @@ using Oshpazim.Infrastructure.Persistence;
 
 namespace Oshpazim.Api.Cooks;
 
-/// <param name="Reached">The office has at least <paramref name="Threshold"/> live orders today (final only at the deadline).</param>
+/// <param name="Reached">The address has at least <paramref name="Threshold"/> live orders today (final only at the deadline).</param>
 public sealed record BonusProgress(long RuleId, BonusType Type, int Threshold, bool Reached, int Remaining, string? GiftText, int? DiscountPercent);
 
-public sealed record OfficeProgress(long OfficeId, string Name, int Orders, List<BonusProgress> Bonuses);
+public sealed record AddressProgress(long AddressId, string Name, int Orders, List<BonusProgress> Bonuses);
 
 /// <param name="Orders">Live (not cancelled) orders of today's menu.</param>
 /// <param name="Total">Their total, whole so'm.</param>
-public sealed record TodayResponse(DateOnly Date, MenuResponse? Menu, int Orders, long Total, List<OfficeProgress> Offices);
+public sealed record TodayResponse(DateOnly Date, MenuResponse? Menu, int Orders, long Total, List<AddressProgress> Addresses);
 
 /// <summary>The "boshlash" checklist: what a new cook still has to set up.</summary>
 /// <param name="BotReady">The cook's bot exists, is active and its profile is set up.</param>
@@ -25,11 +25,11 @@ public sealed record TodayResponse(DateOnly Date, MenuResponse? Menu, int Orders
 /// <param name="GroupLinkCreated">The cook has asked for the "add the bot to a group" link.</param>
 /// <param name="Groups">Groups the bot is still in.</param>
 public sealed record StartChecklistResponse(
-    bool BotReady, string? BotUsername, bool MainMiniApp, bool GroupLinkCreated, int Groups, int Offices, int Dishes, bool MenuCreated);
+    bool BotReady, string? BotUsername, bool MainMiniApp, bool GroupLinkCreated, int Groups, int Addresses, int Dishes, bool MenuCreated);
 
 /// <summary>
 /// The cook's home screen (SPEC "Oshpaz paneli" 2): today's menu (Asia/Tashkent date), order count and total, and the
-/// bonus progress of every office with orders; plus the start checklist for a new cook (step 5 decision 1).
+/// bonus progress of every address with orders; plus the start checklist for a new cook (step 5 decision 1).
 /// </summary>
 public static class CookTodayEndpoints
 {
@@ -50,7 +50,7 @@ public static class CookTodayEndpoints
                 MainMiniApp: bot?.HasMainWebApp == true,
                 GroupLinkCreated: await db.GroupLinkTokens.AnyAsync(token => token.RevokedAt == null, cancellationToken),
                 Groups: await db.TgGroups.CountAsync(row => ActiveGroups.Contains(row.BotStatus), cancellationToken),
-                Offices: await db.Offices.CountAsync(office => office.Active, cancellationToken),
+                Addresses: await db.Addresses.CountAsync(address => address.Active, cancellationToken),
                 Dishes: await db.Dishes.CountAsync(dish => !dish.Archived, cancellationToken),
                 MenuCreated: await db.DailyMenus.AnyAsync(menu => menu.Status != MenuStatus.Cancelled, cancellationToken)));
         });
@@ -71,25 +71,25 @@ public static class CookTodayEndpoints
         }
 
         var menu = await CookMenuEndpoints.LoadAsync(db, id, urls, cancellationToken);
-        var byOffice = await db.Orders
+        var byAddress = await db.Orders
             .Where(order => order.MenuId == id && order.Status != OrderStatus.Cancelled)
-            .GroupBy(order => order.OfficeId)
-            .Select(group => new { OfficeId = group.Key, Orders = group.Count(), Total = group.Sum(order => order.Total) })
+            .GroupBy(order => order.AddressId)
+            .Select(group => new { AddressId = group.Key, Orders = group.Count(), Total = group.Sum(order => order.Total) })
             .ToListAsync(cancellationToken);
-        var officeIds = byOffice.Select(row => row.OfficeId).ToList();
-        var names = await db.Offices.Where(office => officeIds.Contains(office.Id))
-            .ToDictionaryAsync(office => office.Id, office => office.Name, cancellationToken);
+        var addressIds = byAddress.Select(row => row.AddressId).ToList();
+        var names = await db.Addresses.Where(address => addressIds.Contains(address.Id))
+            .ToDictionaryAsync(address => address.Id, address => address.Name, cancellationToken);
         var rules = await db.BonusRules.AsNoTracking().Where(rule => rule.Active).ToListAsync(cancellationToken);
 
-        var offices = byOffice
-            .OrderBy(row => names[row.OfficeId])
-            .Select(row => new OfficeProgress(
-                row.OfficeId,
-                names[row.OfficeId],
+        var addresses = byAddress
+            .OrderBy(row => names[row.AddressId])
+            .Select(row => new AddressProgress(
+                row.AddressId,
+                names[row.AddressId],
                 row.Orders,
-                OfficeBonusProgress.For(rules, row.OfficeId, row.Orders)))
+                AddressBonusProgress.For(rules, row.AddressId, row.Orders)))
             .ToList();
 
-        return TypedResults.Ok(new TodayResponse(today, menu, byOffice.Sum(row => row.Orders), byOffice.Sum(row => row.Total), offices));
+        return TypedResults.Ok(new TodayResponse(today, menu, byAddress.Sum(row => row.Orders), byAddress.Sum(row => row.Total), addresses));
     }
 }

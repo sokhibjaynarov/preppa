@@ -34,7 +34,7 @@ public sealed class OwnerBotTests(ApiPostgresFixture fixture)
     // ---- Nightly report ----
 
     [Fact]
-    public async Task NightlyReport_At21_ZeroOrderCooksMarked_OfficesTrialsErrors()
+    public async Task NightlyReport_At21_ZeroOrderCooksMarked_AddressesTrialsErrors()
     {
         var tag = Guid.NewGuid().ToString("N")[..6];
         var malika = await CookAsync(Services, $"Malika {tag}", CookStatus.Active);

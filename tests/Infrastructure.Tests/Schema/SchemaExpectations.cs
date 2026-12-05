@@ -12,19 +12,19 @@ public static class SchemaExpectations
     public static readonly string[] Tables =
     [
         "users", "admin_users", "phone_verification_requests", "plans", "settings", "invites", "broadcasts",
-        "cooks", "cook_bots", "tg_groups", "group_offices", "offices", "cook_customers",
+        "cooks", "cook_bots", "tg_groups", "group_addresses", "addresses", "cook_customers",
         "cook_registrations", "bot_creation_requests", "group_link_tokens", "cook_bot_setup_steps",
         "message_templates", "bot_errors", "telegram_updates", "outbox_messages", "events", "audit_log",
         "dishes", "daily_menus", "daily_menu_items", "menu_posts", "orders", "order_items",
         "bonus_rules", "bonus_applications", "payments", "ledger_entries", "invoices", "courier_links",
-        "alert_throttles",
+        "alert_throttles", "location_requests",
     ];
 
     /// <summary>Money in whole so'm: every one of these is bigint.</summary>
     public static readonly string[] MoneyColumns =
     [
         "plans.monthly_price", "plans.per_order_price",
-        "offices.delivery_fee", "cook_customers.credit_limit",
+        "addresses.delivery_fee", "cooks.default_delivery_fee", "cook_customers.credit_limit",
         "dishes.price", "daily_menu_items.price",
         "orders.subtotal", "orders.delivery_fee", "orders.discount", "orders.total",
         "order_items.unit_price", "order_items.line_total",
@@ -42,13 +42,18 @@ public static class SchemaExpectations
     public static readonly string[] TimeColumns = ["cooks.default_deadline", "cooks.default_delivery_from", "cooks.default_delivery_to"];
 
     /// <summary>The only double precision columns (coordinates, never money).</summary>
-    public static readonly string[] FloatColumns = ["offices.lat", "offices.lng"];
+    public static readonly string[] FloatColumns =
+        ["addresses.lat", "addresses.lng", "location_requests.lat", "location_requests.lng"];
 
     public static readonly UniqueIndex[] UniqueIndexes =
     [
         new("users", "telegram_user_id", null, false),
         new("admin_users", "user_id", null, false),
         new("phone_verification_requests", "user_id, bot_id", null, false),
+        new("location_requests", "user_id, bot_id", null, false),
+
+        // Step 9: a repeated "save" of a new address creates one row.
+        new("addresses", "cook_id, client_request_id", "client_request_id IS NOT NULL", false),
         new("invites", "token", null, false),
         new("cook_bots", "bot_id", null, false),
         new("cook_bots", "cook_id", null, false),
@@ -57,7 +62,7 @@ public static class SchemaExpectations
         new("cook_bot_setup_steps", "cook_bot_id, kind", null, false),
         new("cook_customers", "cook_id, user_id", null, false),
         new("tg_groups", "cook_bot_id, chat_id", null, false),
-        new("group_offices", "group_id, office_id", null, false),
+        new("group_addresses", "group_id, address_id", null, false),
         new("message_templates", "key, lang, cook_id", null, true),
         new("menu_posts", "menu_id, group_id", null, false),
         new("orders", "client_request_id", null, false),
@@ -78,7 +83,7 @@ public static class SchemaExpectations
         // UNIQUE (id, cook_id): targets of composite foreign keys between cook-owned tables.
         new("cook_bots", "id, cook_id", null, false),
         new("tg_groups", "id, cook_id", null, false),
-        new("offices", "id, cook_id", null, false),
+        new("addresses", "id, cook_id", null, false),
         new("cook_customers", "id, cook_id", null, false),
         new("dishes", "id, cook_id", null, false),
         new("daily_menus", "id, cook_id", null, false),

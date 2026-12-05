@@ -11,12 +11,12 @@ public sealed record CookOrderResponse(
     long Id,
     long MenuId,
     long CookCustomerId,
-    long OfficeId,
+    long AddressId,
     OrderStatus Status,
     long Total,
     PaidStatus PaidStatus);
 
-public sealed record CookCustomerResponse(long Id, long UserId, string FirstName, string? Phone, long? OfficeId);
+public sealed record CookCustomerResponse(long Id, long UserId, string FirstName, string? Phone, long? AddressId);
 
 public static class CookReadEndpoints
 {
@@ -33,7 +33,7 @@ public static class CookReadEndpoints
         {
             var order = await db.Orders
                 .Where(o => o.Id == id)
-                .Select(o => new CookOrderResponse(o.Id, o.MenuId, o.CookCustomerId, o.OfficeId, o.Status, o.Total, o.PaidStatus))
+                .Select(o => new CookOrderResponse(o.Id, o.MenuId, o.CookCustomerId, o.AddressId, o.Status, o.Total, o.PaidStatus))
                 .SingleOrDefaultAsync(cancellationToken);
             return order is null ? TypedResults.NotFound() : TypedResults.Ok(order);
         });
@@ -43,7 +43,7 @@ public static class CookReadEndpoints
         {
             var customer = await db.CookCustomers
                 .Where(c => c.Id == id)
-                .Select(c => new CookCustomerResponse(c.Id, c.UserId, c.User.FirstName, c.User.Phone, c.OfficeId))
+                .Select(c => new CookCustomerResponse(c.Id, c.UserId, c.User.FirstName, c.User.Phone, c.DefaultAddressId))
                 .SingleOrDefaultAsync(cancellationToken);
             return customer is null ? TypedResults.NotFound() : TypedResults.Ok(customer);
         });

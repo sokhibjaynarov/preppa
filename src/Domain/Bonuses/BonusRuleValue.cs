@@ -17,7 +17,7 @@ public static class BonusRuleValue
             throw new InvalidOperationException($"Discount rule {rule.Id} has no percent from 1 to 100.");
         }
 
-        return new BonusRuleInput(rule.Id, rule.OfficeId, rule.Type, rule.Threshold, percent, gift);
+        return new BonusRuleInput(rule.Id, rule.AddressId, rule.Type, rule.Threshold, percent, gift);
     }
 
     public static (string? GiftText, int? Percent) Read(string? value)

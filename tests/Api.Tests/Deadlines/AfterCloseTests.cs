@@ -32,7 +32,7 @@ public sealed class AfterCloseTests(ApiPostgresFixture fixture)
         var summary = await CookMessagesAsync(fixture, world.Cook);
         using var cook = CookClient(fixture, world.Cook);
         var phone = await ReadAsync<CookCustomerResponse>(await PostAsync(
-            cook, "/api/cook/customers", new { name = "Telefon mijoz", phone = Seed.ApiSeed.NextPhone(), officeId = world.OfficeId }));
+            cook, "/api/cook/customers", new { name = "Telefon mijoz", phone = Seed.ApiSeed.NextPhone(), addressId = world.AddressId }));
 
         using var response = await PostAsync(cook, $"/api/cook/menus/{world.MenuId}/orders", new
         {
@@ -89,7 +89,7 @@ public sealed class AfterCloseTests(ApiPostgresFixture fixture)
         await PassDeadlineAsync(Services, world.MenuId);
         using var cook = CookClient(fixture, world.Cook);
         var phone = await ReadAsync<CookCustomerResponse>(await PostAsync(
-            cook, "/api/cook/customers", new { name = "Telefon mijoz", phone = Seed.ApiSeed.NextPhone(), officeId = world.OfficeId }));
+            cook, "/api/cook/customers", new { name = "Telefon mijoz", phone = Seed.ApiSeed.NextPhone(), addressId = world.AddressId }));
 
         using var response = await PostAsync(cook, $"/api/cook/menus/{world.MenuId}/orders", new
         {
@@ -188,7 +188,7 @@ public sealed class AfterCloseTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
-    public async Task OfficeCashPaid_MarksUnpaidCashOrdersOnly()
+    public async Task AddressCashPaid_MarksUnpaidCashOrdersOnly()
     {
         var world = await CustomerApi.SeedWorldAsync(Services);
         var cash = await OrderAsync(fixture, world, "Dilnoza");
@@ -196,8 +196,8 @@ public sealed class AfterCloseTests(ApiPostgresFixture fixture)
         await CloseMenuAsync(Services, world);
         using var cook = CookClient(fixture, world.Cook);
 
-        var first = await ReadAsync<MarkedPaidResponse>(await PostAsync(cook, $"/api/cook/menus/{world.MenuId}/offices/{world.OfficeId}/cash-paid", new { }));
-        var second = await ReadAsync<MarkedPaidResponse>(await PostAsync(cook, $"/api/cook/menus/{world.MenuId}/offices/{world.OfficeId}/cash-paid", new { }));
+        var first = await ReadAsync<MarkedPaidResponse>(await PostAsync(cook, $"/api/cook/menus/{world.MenuId}/addresses/{world.AddressId}/cash-paid", new { }));
+        var second = await ReadAsync<MarkedPaidResponse>(await PostAsync(cook, $"/api/cook/menus/{world.MenuId}/addresses/{world.AddressId}/cash-paid", new { }));
 
         Assert.Equal([cash.OrderId], first.PaidOrderIds);
         Assert.Empty(second.PaidOrderIds);
@@ -216,12 +216,12 @@ public sealed class AfterCloseTests(ApiPostgresFixture fixture)
         using var cook = CookClient(fixture, mine.Cook);
 
         using var payment = await PostAsync(cook, $"/api/cook/orders/{orderId}/payment", new { method = "cash" });
-        using var office = await PostAsync(cook, $"/api/cook/menus/{theirs.MenuId}/offices/{theirs.OfficeId}/cash-paid", new { });
+        using var address = await PostAsync(cook, $"/api/cook/menus/{theirs.MenuId}/addresses/{theirs.AddressId}/cash-paid", new { });
         using var summary = await cook.GetAsync($"/api/cook/menus/{theirs.MenuId}/summary", Ct);
         using var extend = await PostAsync(cook, $"/api/cook/menus/{theirs.MenuId}/extend-deadline", new { });
         using var cancel = await PostAsync(cook, $"/api/cook/orders/{orderId}/cancel", new { });
 
-        Assert.All([payment, office, summary, extend, cancel], response => Assert.Equal(HttpStatusCode.NotFound, response.StatusCode));
+        Assert.All([payment, address, summary, extend, cancel], response => Assert.Equal(HttpStatusCode.NotFound, response.StatusCode));
     }
 
     // ---- The summary screen ----
@@ -243,10 +243,10 @@ public sealed class AfterCloseTests(ApiPostgresFixture fixture)
         Assert.True(after.Final);
         Assert.Equal((2, 35_000L + 29_000L), (after.Orders, after.Total));
         Assert.Equal([("Plov", 1), ("Salat", 2)], after.Kitchen.Select(line => (line.Name, line.Qty)).OrderBy(line => line.Name));
-        var office = Assert.Single(after.Offices);
-        Assert.Equal(("IT Park", "Mirzo Ulug'bek 1", "3-qavat", 35_000L), (office.Name, office.Address, office.FloorNote, office.Cash));
-        Assert.Equal(["Aziz", "Dilnoza"], office.Packing.Select(order => order.CustomerName));
-        Assert.Equal("Piyozsiz", office.Packing[1].Comment);
+        var address = Assert.Single(after.Addresses);
+        Assert.Equal(("IT Park", "Mirzo Ulug'bek 1", "3-qavat", 35_000L), (address.Name, address.AddressText, address.FloorNote, address.Cash));
+        Assert.Equal(["Aziz", "Dilnoza"], address.Packing.Select(order => order.CustomerName));
+        Assert.Equal("Piyozsiz", address.Packing[1].Comment);
     }
 
     // ---- "+15 daqiqa" ----

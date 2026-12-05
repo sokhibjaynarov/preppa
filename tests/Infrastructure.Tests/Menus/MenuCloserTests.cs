@@ -43,7 +43,7 @@ public sealed class MenuCloserTests(PostgresFixture fixture)
         Assert.All(rows, order => Assert.Equal((0L, 0L, Plov, OrderStatus.Preparing), (order.DeliveryFee, order.Discount, order.Total, order.Status)));
         var applications = await db.BonusApplications.Where(application => application.MenuId == seed.MenuId).ToListAsync(Ct);
         Assert.Equal(orders.Order(), applications.Select(application => application.OrderId!.Value).Order());
-        Assert.All(applications, application => Assert.Equal((rule, seed.OfficeId, Fee), (application.RuleId, application.OfficeId, application.Amount)));
+        Assert.All(applications, application => Assert.Equal((rule, seed.AddressId, Fee), (application.RuleId, application.AddressId, application.Amount)));
         var charges = await ChargesAsync(seed);
         Assert.Equal(10, charges.Count);
         Assert.All(charges, charge => Assert.Equal(-Plov, charge.Amount));
@@ -89,13 +89,13 @@ public sealed class MenuCloserTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task HighestReachedDiscount_InactiveAndOtherOfficeRulesIgnored()
+    public async Task HighestReachedDiscount_InactiveAndOtherAddressRulesIgnored()
     {
         var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: 4);
         await RuleAsync(seed, BonusType.Discount, 2, percent: 5);
         var ten = await RuleAsync(seed, BonusType.Discount, 4, percent: 10);
         await RuleAsync(seed, BonusType.Discount, 3, percent: 50, active: false);
-        await RuleAsync(seed, BonusType.FreeDelivery, 1, officeId: await OfficeAsync(seed, "Bank"));
+        await RuleAsync(seed, BonusType.FreeDelivery, 1, addressId: await AddressAsync(seed, "Bank"));
         await PlaceEachAsync(seed, 4);
 
         await CloseDueAsync(seed);
@@ -460,7 +460,7 @@ public sealed class MenuCloserTests(PostgresFixture fixture)
     {
         await using var db = fixture.CreateContext(seed.CookId);
         return await new OrderService(db, _clock).PlaceAsync(
-            new PlaceOrderRequest(Guid.NewGuid(), seed.MenuId, customer, seed.OfficeId, [new OrderLine(seed.PlovItemId, 1)],
+            new PlaceOrderRequest(Guid.NewGuid(), seed.MenuId, customer, seed.AddressId, [new OrderLine(seed.PlovItemId, 1)],
                 OrderPaymentMethod.Cash, Comment: null, CreatedBy: seed.OwnerUserId) { AllowClosedMenu = allowClosedMenu },
             Ct);
     }
@@ -484,13 +484,13 @@ public sealed class MenuCloserTests(PostgresFixture fixture)
     }
 
     private async Task<long> RuleAsync(
-        OrderSeed seed, BonusType type, int threshold, int? percent = null, long? officeId = null, bool active = true, string? rawValue = null)
+        OrderSeed seed, BonusType type, int threshold, int? percent = null, long? addressId = null, bool active = true, string? rawValue = null)
     {
         await using var db = fixture.CreateContext(seed.CookId);
         var rule = new BonusRule
         {
             CookId = seed.CookId,
-            OfficeId = officeId,
+            AddressId = addressId,
             Type = type,
             Threshold = threshold,
             Active = active,
@@ -501,12 +501,12 @@ public sealed class MenuCloserTests(PostgresFixture fixture)
         return rule.Id;
     }
 
-    private async Task<long> OfficeAsync(OrderSeed seed, string name)
+    private async Task<long> AddressAsync(OrderSeed seed, string name)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        var office = new Domain.Cooks.Office { CookId = seed.CookId, Name = name, DeliveryFee = Fee };
-        db.Offices.Add(office);
+        var address = new Domain.Cooks.Address { CookId = seed.CookId, Name = name, Lat = 41.3111, Lng = 69.2797, DeliveryFee = Fee };
+        db.Addresses.Add(address);
         await db.SaveChangesAsync(Ct);
-        return office.Id;
+        return address.Id;
     }
 }

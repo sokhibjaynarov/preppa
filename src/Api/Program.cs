@@ -79,7 +79,7 @@ app.MapCookGroupEndpoints();
 app.MapCookGroupLinkEndpoints();
 app.MapCookBotProfileEndpoints();
 app.MapCookDishEndpoints();
-app.MapCookOfficeEndpoints();
+app.MapCookAddressEndpoints();
 app.MapCookMenuEndpoints();
 app.MapCookOrderEndpoints();
 app.MapCookCustomerEndpoints();

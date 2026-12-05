@@ -92,14 +92,14 @@ public static class ApiSeed
         return new SeededAdmin(user.Id, telegramId);
     }
 
-    /// <summary>One menu, one office, one customer profile and one order of the cook.</summary>
+    /// <summary>One menu, one address, one customer profile and one order of the cook.</summary>
     public static async Task<SeededCookData> SeedCookDataAsync(IServiceProvider services, long cookId)
     {
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
 
         var customer = new User { TelegramUserId = NextTelegramId(), FirstName = "Customer" };
-        var office = new Office { CookId = cookId, Name = "Office " + Guid.NewGuid().ToString("N"), DeliveryFee = 5_000 };
+        var address = new Address { CookId = cookId, Name = "Address " + Guid.NewGuid().ToString("N"), Lat = 41.3111, Lng = 69.2797, DeliveryFee = 5_000 };
         var menu = new DailyMenu
         {
             CookId = cookId,
@@ -107,10 +107,10 @@ public static class ApiSeed
             DeadlineAt = new DateTimeOffset(2026, 12, 3, 5, 30, 0, TimeSpan.Zero),
             Status = MenuStatus.Open,
         };
-        db.AddRange(customer, office, menu);
+        db.AddRange(customer, address, menu);
         await db.SaveChangesAsync();
 
-        var profile = new CookCustomer { CookId = cookId, UserId = customer.Id, OfficeId = office.Id };
+        var profile = new CookCustomer { CookId = cookId, UserId = customer.Id, DefaultAddressId = address.Id };
         db.Add(profile);
         await db.SaveChangesAsync();
 
@@ -119,7 +119,7 @@ public static class ApiSeed
             CookId = cookId,
             MenuId = menu.Id,
             CookCustomerId = profile.Id,
-            OfficeId = office.Id,
+            AddressId = address.Id,
             Subtotal = 30_000,
             DeliveryFee = 5_000,
             Discount = 0,
@@ -162,7 +162,7 @@ public static class ApiSeed
             .Where(cook => cook.Id == cookId)
             .Select(cook => cook.OwnerUserId)
             .SingleAsync();
-        var office = new Office { CookId = cookId, Name = "Office " + Guid.NewGuid().ToString("N"), DeliveryFee = 5_000 };
+        var address = new Address { CookId = cookId, Name = "Address " + Guid.NewGuid().ToString("N"), Lat = 41.3111, Lng = 69.2797, DeliveryFee = 5_000 };
         var menu = new DailyMenu
         {
             CookId = cookId,
@@ -170,7 +170,7 @@ public static class ApiSeed
             DeadlineAt = new DateTimeOffset(2026, 12, 3, 5, 30, 0, TimeSpan.Zero),
             Status = MenuStatus.Open,
         };
-        db.AddRange(office, menu);
+        db.AddRange(address, menu);
         await db.SaveChangesAsync();
 
         var order = new Order
@@ -178,7 +178,7 @@ public static class ApiSeed
             CookId = cookId,
             MenuId = menu.Id,
             CookCustomerId = profile.Id,
-            OfficeId = office.Id,
+            AddressId = address.Id,
             Subtotal = 30_000,
             DeliveryFee = 5_000,
             Discount = 0,

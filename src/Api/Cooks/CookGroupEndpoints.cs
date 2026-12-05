@@ -19,17 +19,17 @@ public sealed record CookGroupResponse(
     DateTimeOffset LinkedAt,
     DateTimeOffset? BotRemovedAt,
     Language Language,
-    List<long> OfficeIds);
+    List<long> AddressIds);
 
-/// <param name="OfficeIds">Offices linked to the group: its menu post shows their bonus progress, and only theirs.</param>
-public sealed record GroupSettingsRequest(Language Language, List<long>? OfficeIds);
+/// <param name="AddressIds">Addresses linked to the group: its menu post shows their bonus progress, and only theirs.</param>
+public sealed record GroupSettingsRequest(Language Language, List<long>? AddressIds);
 
 public static class CookGroupEndpoints
 {
     /// <summary>
     /// <c>GET /api/cook/groups</c>: the cook's groups, linked first, newest first. <c>PUT /api/cook/groups/{id}</c>:
-    /// the group's post language and linked offices (SPEC "Menyu posti"). Tenant queries: another cook's group is 404,
-    /// another cook's office a 400.
+    /// the group's post language and linked addresses (SPEC "Menyu posti"). Tenant queries: another cook's group is 404,
+    /// another cook's address a 400.
     /// </summary>
     public static IEndpointRouteBuilder MapCookGroupEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -46,22 +46,22 @@ public static class CookGroupEndpoints
                 return TypedResults.NotFound();
             }
 
-            var officeIds = (request.OfficeIds ?? []).Distinct().ToList();
-            var known = await db.Offices.CountAsync(office => officeIds.Contains(office.Id), cancellationToken);
-            if (!Enum.IsDefined(request.Language) || known != officeIds.Count)
+            var addressIds = (request.AddressIds ?? []).Distinct().ToList();
+            var known = await db.Addresses.CountAsync(address => addressIds.Contains(address.Id), cancellationToken);
+            if (!Enum.IsDefined(request.Language) || known != addressIds.Count)
             {
                 return TypedResults.ValidationProblem(new Dictionary<string, string[]>
                 {
-                    [known != officeIds.Count ? "officeIds" : "language"] = ["Unknown office or language."],
+                    [known != addressIds.Count ? "addressIds" : "language"] = ["Unknown address or language."],
                 });
             }
 
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
             tgGroup.Language = request.Language;
-            var links = await db.GroupOffices.Where(link => link.GroupId == id).ToListAsync(cancellationToken);
-            db.GroupOffices.RemoveRange(links.Where(link => !officeIds.Contains(link.OfficeId)));
-            db.GroupOffices.AddRange(officeIds.Where(officeId => links.All(link => link.OfficeId != officeId))
-                .Select(officeId => new GroupOffice { CookId = user.GetCookId(), GroupId = id, OfficeId = officeId }));
+            var links = await db.GroupAddresses.Where(link => link.GroupId == id).ToListAsync(cancellationToken);
+            db.GroupAddresses.RemoveRange(links.Where(link => !addressIds.Contains(link.AddressId)));
+            db.GroupAddresses.AddRange(addressIds.Where(addressId => links.All(link => link.AddressId != addressId))
+                .Select(addressId => new GroupAddress { CookId = user.GetCookId(), GroupId = id, AddressId = addressId }));
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return TypedResults.Ok((await LoadAsync(db, id, cancellationToken)).Single());
@@ -78,8 +78,8 @@ public static class CookGroupEndpoints
             .ThenByDescending(group => group.LinkedAt)
             .ToListAsync(cancellationToken);
         var ids = groups.Select(group => group.Id).ToList();
-        var offices = (await db.GroupOffices.AsNoTracking().Where(link => ids.Contains(link.GroupId)).ToListAsync(cancellationToken))
-            .ToLookup(link => link.GroupId, link => link.OfficeId);
+        var addresses = (await db.GroupAddresses.AsNoTracking().Where(link => ids.Contains(link.GroupId)).ToListAsync(cancellationToken))
+            .ToLookup(link => link.GroupId, link => link.AddressId);
         return groups.Select(group => new CookGroupResponse(
                 group.Id,
                 group.ChatId,
@@ -90,7 +90,7 @@ public static class CookGroupEndpoints
                 group.LinkedAt,
                 group.BotRemovedAt,
                 group.Language,
-                offices[group.Id].Order().ToList()))
+                addresses[group.Id].Order().ToList()))
             .ToList();
     }
 }

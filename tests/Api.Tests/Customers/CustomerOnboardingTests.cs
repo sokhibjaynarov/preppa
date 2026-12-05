@@ -17,7 +17,7 @@ namespace Oshpazim.Api.Tests.Customers;
 
 /// <summary>
 /// The customer's first entry (SPEC "Mijoz Mini App'i" 2, "Mijoz profillari"): the phone is verified through this
-/// cook's bot before the profile is created; offices come only from the group the Mini App was opened from;
+/// cook's bot before the profile is created; addresses come only from the group the Mini App was opened from;
 /// <c>requestWriteAccess</c> lets the bot message the customer.
 /// </summary>
 public sealed class CustomerOnboardingTests(ApiPostgresFixture fixture)
@@ -27,7 +27,7 @@ public sealed class CustomerOnboardingTests(ApiPostgresFixture fixture)
     private IServiceProvider Services => fixture.Services;
 
     [Fact]
-    public async Task NewCustomer_PhoneThenProfileThenGroupOfficeThenWriteAccess_ThenOrders()
+    public async Task NewCustomer_PhoneThenProfileThenGroupAddressThenWriteAccess_ThenOrders()
     {
         var world = await CustomerApi.SeedWorldAsync(Services);
         var telegramId = ApiSeed.NextTelegramId();
@@ -48,16 +48,16 @@ public sealed class CustomerOnboardingTests(ApiPostgresFixture fixture)
         using var created = await client.PostAsJsonAsync("/api/customer/profile", new { }, Ct);
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var profile = await CustomerApi.ReadAsync<CustomerProfileResponse>(Services, created);
-        Assert.Null(profile.Office);
-        using var orderWithoutOffice = await CustomerApi.PlaceAsync(client, world.MenuId, CustomerApi.OrderBody(lines: [(world.PlovItemId, 1)]));
-        await CustomerApi.AssertProblemAsync(orderWithoutOffice, HttpStatusCode.Conflict, "office_required");
+        Assert.Null(profile.Address);
+        using var orderWithoutAddress = await CustomerApi.PlaceAsync(client, world.MenuId, CustomerApi.OrderBody(lines: [(world.PlovItemId, 1)]));
+        await CustomerApi.AssertProblemAsync(orderWithoutAddress, HttpStatusCode.Conflict, "address_required");
 
-        var offices = await CustomerApi.GetAsync<List<CustomerOfficeResponse>>(Services, client, $"/api/customer/offices?group={world.GroupRef}");
-        Assert.Equal([new CustomerOfficeResponse(world.OfficeId, "IT Park", "Mirzo Ulug'bek 1", "3-qavat", 5_000)], offices);
+        var addresses = await CustomerApi.GetAsync<List<CustomerAddressResponse>>(Services, client, $"/api/customer/addresses?group={world.GroupRef}");
+        Assert.Equal([new CustomerAddressResponse(world.AddressId, "IT Park", "Mirzo Ulug'bek 1", "3-qavat", 5_000)], addresses);
 
-        using var patched = await client.PatchAsJsonAsync("/api/customer/profile", new { officeId = world.OfficeId, group = world.GroupRef }, Ct);
-        var withOffice = await CustomerApi.ReadAsync<CustomerMeResponse>(Services, patched);
-        Assert.Equal(world.OfficeId, withOffice.Profile!.Office!.Id);
+        using var patched = await client.PatchAsJsonAsync("/api/customer/profile", new { addressId = world.AddressId, group = world.GroupRef }, Ct);
+        var withAddress = await CustomerApi.ReadAsync<CustomerMeResponse>(Services, patched);
+        Assert.Equal(world.AddressId, withAddress.Profile!.Address!.Id);
 
         using var writeAccess = await client.PostAsJsonAsync("/api/customer/write-access", new { }, Ct);
         Assert.Equal(HttpStatusCode.NoContent, writeAccess.StatusCode);
@@ -136,50 +136,50 @@ public sealed class CustomerOnboardingTests(ApiPostgresFixture fixture)
             (await CustomerApi.GetAsync<CustomerOrdersPage>(Services, secondClient, "/api/customer/orders")).Orders.Select(order => order.Id));
     }
 
-    /// <summary>Change 1: only the offices of the group the customer came from; never another group's, never contacts.</summary>
+    /// <summary>Change 1: only the addresses of the group the customer came from; never another group's, never contacts.</summary>
     [Fact]
-    public async Task Offices_OnlyThoseOfTheSignedGroup_WithoutContactPerson()
+    public async Task Addresses_OnlyThoseOfTheSignedGroup_WithoutContactPerson()
     {
         var world = await CustomerApi.SeedWorldAsync(Services);
-        var customer = await CustomerApi.CustomerAsync(Services, world, withOffice: false);
+        var customer = await CustomerApi.CustomerAsync(Services, world, withAddress: false);
         using var client = fixture.CreateClient(customer.Token);
         var forged = $"{world.OtherGroupId}_{world.GroupRef.Split('_')[1]}"; // another group's id with this group's signature
 
-        using var groupResponse = await client.GetAsync($"/api/customer/offices?group={world.GroupRef}", Ct);
+        using var groupResponse = await client.GetAsync($"/api/customer/addresses?group={world.GroupRef}", Ct);
         var groupJson = await groupResponse.Content.ReadAsStringAsync(Ct);
-        var otherGroup = await CustomerApi.GetAsync<List<CustomerOfficeResponse>>(Services, client, $"/api/customer/offices?group={world.OtherGroupRef}");
-        var forgedList = await CustomerApi.GetAsync<List<CustomerOfficeResponse>>(Services, client, $"/api/customer/offices?group={forged}");
-        var bareId = await CustomerApi.GetAsync<List<CustomerOfficeResponse>>(Services, client, $"/api/customer/offices?group={world.GroupId}");
-        var none = await CustomerApi.GetAsync<List<CustomerOfficeResponse>>(Services, client, "/api/customer/offices");
+        var otherGroup = await CustomerApi.GetAsync<List<CustomerAddressResponse>>(Services, client, $"/api/customer/addresses?group={world.OtherGroupRef}");
+        var forgedList = await CustomerApi.GetAsync<List<CustomerAddressResponse>>(Services, client, $"/api/customer/addresses?group={forged}");
+        var bareId = await CustomerApi.GetAsync<List<CustomerAddressResponse>>(Services, client, $"/api/customer/addresses?group={world.GroupId}");
+        var none = await CustomerApi.GetAsync<List<CustomerAddressResponse>>(Services, client, "/api/customer/addresses");
 
         Assert.Contains("IT Park", groupJson);
         Assert.DoesNotContain("Bank Markaziy", groupJson);
         Assert.DoesNotContain("Yopilgan ofis", groupJson); // inactive
-        Assert.DoesNotContain(CustomerApi.OfficeContactName, groupJson);
-        Assert.DoesNotContain(CustomerApi.OfficeContactPhone, groupJson);
-        Assert.Equal([world.OtherGroupOfficeId], otherGroup.Select(office => office.Id));
+        Assert.DoesNotContain(CustomerApi.AddressContactName, groupJson);
+        Assert.DoesNotContain(CustomerApi.AddressContactPhone, groupJson);
+        Assert.Equal([world.OtherGroupAddressId], otherGroup.Select(address => address.Id));
         Assert.Empty(forgedList);
         Assert.Empty(bareId);
         Assert.Empty(none);
     }
 
-    /// <summary>Changing the office in the profile follows the same rule.</summary>
+    /// <summary>Changing the address in the profile follows the same rule.</summary>
     [Fact]
-    public async Task ProfileOffice_MustBelongToTheSignedGroup()
+    public async Task ProfileAddress_MustBelongToTheSignedGroup()
     {
         var world = await CustomerApi.SeedWorldAsync(Services);
         var customer = await CustomerApi.CustomerAsync(Services, world);
         using var client = fixture.CreateClient(customer.Token);
 
-        using var otherGroupsOffice = await client.PatchAsJsonAsync("/api/customer/profile", new { officeId = world.OtherGroupOfficeId, group = world.GroupRef }, Ct);
-        using var withoutGroup = await client.PatchAsJsonAsync("/api/customer/profile", new { officeId = world.OtherGroupOfficeId }, Ct);
-        using var inactive = await client.PatchAsJsonAsync("/api/customer/profile", new { officeId = world.InactiveOfficeId, group = world.GroupRef }, Ct);
-        using var fromItsGroup = await client.PatchAsJsonAsync("/api/customer/profile", new { officeId = world.OtherGroupOfficeId, group = world.OtherGroupRef }, Ct);
+        using var otherGroupsAddress = await client.PatchAsJsonAsync("/api/customer/profile", new { addressId = world.OtherGroupAddressId, group = world.GroupRef }, Ct);
+        using var withoutGroup = await client.PatchAsJsonAsync("/api/customer/profile", new { addressId = world.OtherGroupAddressId }, Ct);
+        using var inactive = await client.PatchAsJsonAsync("/api/customer/profile", new { addressId = world.InactiveAddressId, group = world.GroupRef }, Ct);
+        using var fromItsGroup = await client.PatchAsJsonAsync("/api/customer/profile", new { addressId = world.OtherGroupAddressId, group = world.OtherGroupRef }, Ct);
 
-        await CustomerApi.AssertProblemAsync(otherGroupsOffice, HttpStatusCode.BadRequest, "office_not_in_group");
-        await CustomerApi.AssertProblemAsync(withoutGroup, HttpStatusCode.BadRequest, "office_not_in_group");
-        await CustomerApi.AssertProblemAsync(inactive, HttpStatusCode.BadRequest, "office_not_in_group");
-        Assert.Equal(world.OtherGroupOfficeId, (await CustomerApi.ReadAsync<CustomerMeResponse>(Services, fromItsGroup)).Profile!.Office!.Id);
+        await CustomerApi.AssertProblemAsync(otherGroupsAddress, HttpStatusCode.BadRequest, "address_not_in_group");
+        await CustomerApi.AssertProblemAsync(withoutGroup, HttpStatusCode.BadRequest, "address_not_in_group");
+        await CustomerApi.AssertProblemAsync(inactive, HttpStatusCode.BadRequest, "address_not_in_group");
+        Assert.Equal(world.OtherGroupAddressId, (await CustomerApi.ReadAsync<CustomerMeResponse>(Services, fromItsGroup)).Profile!.Address!.Id);
     }
 
     [Fact]
@@ -198,26 +198,17 @@ public sealed class CustomerOnboardingTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
-    public async Task NoOfficeRequest_TellsTheCookThroughThePlatformBot_AndIsRateLimited()
+    public async Task NoAddressRequest_IsGone_TheCustomerAddsTheirOwnAddressInstead()
     {
+        // Step 9: "Mening ofisim yo'q" (a message to the cook) is replaced by a personal address on the map.
         var world = await CustomerApi.SeedWorldAsync(Services);
-        var customer = await CustomerApi.CustomerAsync(Services, world, withOffice: false, firstName: "Jasur");
+        var customer = await CustomerApi.CustomerAsync(Services, world, withAddress: false);
         using var client = fixture.CreateClient(customer.Token);
-        var phone = await PhoneAsync(customer.UserId);
 
-        using var first = await client.PostAsJsonAsync("/api/customer/office-request", new { comment = "Yangi ofis, Chilonzor", group = world.GroupRef }, Ct);
-        using var second = await client.PostAsJsonAsync("/api/customer/office-request", new { }, Ct);
-        using var third = await client.PostAsJsonAsync("/api/customer/office-request", new { }, Ct);
-        using var fourth = await client.PostAsJsonAsync("/api/customer/office-request", new { }, Ct);
+        using var response = await client.PostAsJsonAsync("/api/customer/address-request", new { comment = "Chilonzor", group = world.GroupRef }, Ct);
 
-        Assert.Equal(
-            [HttpStatusCode.Accepted, HttpStatusCode.Accepted, HttpStatusCode.Accepted, HttpStatusCode.TooManyRequests],
-            new[] { first.StatusCode, second.StatusCode, third.StatusCode, fourth.StatusCode });
-        var messages = await Outbox.MessagesAsync(fixture.Factory, TelegramUpdates.PlatformBotId(Services), world.Cook.OwnerTelegramId);
-        Assert.Equal(3, messages.Count);
-        Assert.Equal(
-            $"Mijoz o'z ofisini ro'yxatdan topmadi: Jasur, {phone}. Guruh: IT ofis guruhi. Izoh: Yangi ofis, Chilonzor. Ofisni qo'shing va guruhga biriktiring.",
-            messages[0].Field("text"));
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Empty(await Outbox.MessagesAsync(fixture.Factory, TelegramUpdates.PlatformBotId(Services), world.Cook.OwnerTelegramId));
     }
 
     [Fact]

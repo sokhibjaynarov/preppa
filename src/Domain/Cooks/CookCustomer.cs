@@ -13,7 +13,8 @@ public sealed class CookCustomer : ICookOwned
 
     public User User { get; set; } = null!;
 
-    public long? OfficeId { get; set; }
+    /// <summary>The standard address, preselected in the cart: one of the customer's personal addresses or a shared one.</summary>
+    public long? DefaultAddressId { get; set; }
 
     /// <summary>Credit limit in whole so'm; null means no limit.</summary>
     public long? CreditLimit { get; set; }

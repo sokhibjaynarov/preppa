@@ -78,11 +78,11 @@ public sealed class SettingsTodayStartTests(ApiPostgresFixture fixture)
     // ---- Today ----
 
     [Fact]
-    public async Task Today_ShowsMenuOrderTotalsAndOfficeBonusProgress()
+    public async Task Today_ShowsMenuOrderTotalsAndAddressBonusProgress()
     {
         using var api = await CookApi.CreateAsync(fixture);
-        var office = await api.PostAsync<OfficeResponse>("/api/cook/offices", new { name = "IT Park", deliveryFee = 5_000 });
-        await api.PostAsync<BonusRuleResponse>("/api/cook/bonus-rules", new { officeId = office.Id, type = "free_delivery", threshold = 3 });
+        var address = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797, deliveryFee = 5_000 });
+        await api.PostAsync<BonusRuleResponse>("/api/cook/bonus-rules", new { addressId = address.Id, type = "free_delivery", threshold = 3 });
         await api.PostAsync<BonusRuleResponse>("/api/cook/bonus-rules", new { type = "gift", threshold = 1, giftText = "Kompot" });
         var today = TashkentTime.Today(DateTimeOffset.UtcNow);
         Assert.SkipWhen(TashkentTime.TimeOfDay(DateTimeOffset.UtcNow) > new TimeOnly(23, 50), "Too close to midnight in Tashkent.");
@@ -91,7 +91,7 @@ public sealed class SettingsTodayStartTests(ApiPostgresFixture fixture)
         var menu = await api.PostAsync<MenuResponse>($"/api/cook/menus/{draft.Id}/publish", new { groupIds = Array.Empty<long>() });
         foreach (var phone in new[] { "90 300 00 01", "90 300 00 02" })
         {
-            var customer = await api.PostAsync<CookCustomerResponse>("/api/cook/customers", new { name = "Mijoz", phone, officeId = office.Id });
+            var customer = await api.PostAsync<CookCustomerResponse>("/api/cook/customers", new { name = "Mijoz", phone, addressId = address.Id });
             await api.PostAsync<PlacedOrderResponse>($"/api/cook/menus/{menu.Id}/orders", new
             {
                 clientRequestId = Guid.NewGuid(), cookCustomerId = customer.Id, items = new[] { new { menuItemId = menu.Items[0].Id, qty = 1 } }, paymentMethod = "cash",
@@ -103,8 +103,8 @@ public sealed class SettingsTodayStartTests(ApiPostgresFixture fixture)
         Assert.Equal(today, result.Date);
         Assert.Equal(menu.Id, result.Menu!.Id);
         Assert.Equal((2, 70_000L), (result.Orders, result.Total));
-        var progress = Assert.Single(result.Offices);
-        Assert.Equal((office.Id, 2), (progress.OfficeId, progress.Orders));
+        var progress = Assert.Single(result.Addresses);
+        Assert.Equal((address.Id, 2), (progress.AddressId, progress.Orders));
         var free = Assert.Single(progress.Bonuses, bonus => bonus.Type == BonusType.FreeDelivery);
         Assert.Equal((3, false, 1), (free.Threshold, free.Reached, free.Remaining));
         var gift = Assert.Single(progress.Bonuses, bonus => bonus.Type == BonusType.Gift);
@@ -130,7 +130,7 @@ public sealed class SettingsTodayStartTests(ApiPostgresFixture fixture)
         using var api = await CookApi.CreateAsync(fixture);
 
         var empty = await api.GetAsync<StartChecklistResponse>("/api/cook/start");
-        Assert.Equal((true, false, false, 0, 0, 0, false), (empty.BotReady, empty.MainMiniApp, empty.GroupLinkCreated, empty.Groups, empty.Offices, empty.Dishes, empty.MenuCreated));
+        Assert.Equal((true, false, false, 0, 0, 0, false), (empty.BotReady, empty.MainMiniApp, empty.GroupLinkCreated, empty.Groups, empty.Addresses, empty.Dishes, empty.MenuCreated));
 
         await using (var scope = fixture.Services.CreateAsyncScope())
         {
@@ -142,10 +142,10 @@ public sealed class SettingsTodayStartTests(ApiPostgresFixture fixture)
         await api.GetAsync<GroupLinkResponse>("/api/cook/group-link");
         await new MenuEndpointsTests(fixture).SeedGroupAsync(api);
         await new MenuEndpointsTests(fixture).SeedGroupAsync(api, GroupBotStatus.Kicked);
-        await api.PostAsync<OfficeResponse>("/api/cook/offices", new { name = "IT Park", deliveryFee = 5_000 });
+        await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797, deliveryFee = 5_000 });
         await MenuEndpointsTests.DraftAsync(api);
 
         var done = await api.GetAsync<StartChecklistResponse>("/api/cook/start");
-        Assert.Equal((true, true, true, 1, 1, 1, true), (done.BotReady, done.MainMiniApp, done.GroupLinkCreated, done.Groups, done.Offices, done.Dishes, done.MenuCreated));
+        Assert.Equal((true, true, true, 1, 1, 1, true), (done.BotReady, done.MainMiniApp, done.GroupLinkCreated, done.Groups, done.Addresses, done.Dishes, done.MenuCreated));
     }
 }

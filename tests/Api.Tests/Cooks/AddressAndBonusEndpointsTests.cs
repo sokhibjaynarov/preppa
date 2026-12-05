@@ -8,14 +8,14 @@ using Oshpazim.Infrastructure.Persistence;
 
 namespace Oshpazim.Api.Tests.Cooks;
 
-public sealed class OfficeAndBonusEndpointsTests(ApiPostgresFixture fixture)
+public sealed class AddressAndBonusEndpointsTests(ApiPostgresFixture fixture)
 {
     private static CancellationToken Ct => CookApi.Ct;
 
     private static object ItPark(long deliveryFee = 5_000, string? contactPhone = "90 123 45 67") => new
     {
         name = "IT Park",
-        address = "Mirzo Ulug'bek tumani, IT Park",
+        addressText = "Mirzo Ulug'bek tumani, IT Park",
         lat = 41.3409,
         lng = 69.3346,
         floorNote = "3-qavat, oshxona yonida",
@@ -24,27 +24,27 @@ public sealed class OfficeAndBonusEndpointsTests(ApiPostgresFixture fixture)
         deliveryFee,
     };
 
-    // ---- Offices ----
+    // ---- Addresses ----
 
     [Fact]
-    public async Task Office_CreateListUpdateArchive()
+    public async Task Address_CreateListUpdateArchive()
     {
         using var api = await CookApi.CreateAsync(fixture);
 
-        var created = await api.PostAsync<OfficeResponse>("/api/cook/offices", ItPark());
+        var created = await api.PostAsync<AddressResponse>("/api/cook/addresses", ItPark());
 
         Assert.Equal(("IT Park", 5_000L, "+998901234567", true), (created.Name, created.DeliveryFee, created.ContactPhone, created.Active));
         Assert.Equal((41.3409, 69.3346), (created.Lat, created.Lng));
-        Assert.Equal([created.Id], (await api.GetAsync<List<OfficeResponse>>("/api/cook/offices")).Select(office => office.Id));
+        Assert.Equal([created.Id], (await api.GetAsync<List<AddressResponse>>("/api/cook/addresses")).Select(address => address.Id));
 
-        var updated = await api.PutAsync<OfficeResponse>($"/api/cook/offices/{created.Id}", ItPark(deliveryFee: 0, contactPhone: null));
+        var updated = await api.PutAsync<AddressResponse>($"/api/cook/addresses/{created.Id}", ItPark(deliveryFee: 0, contactPhone: null));
         Assert.Equal((0L, (string?)null), (updated.DeliveryFee, updated.ContactPhone));
 
-        var archived = await api.PostAsync<OfficeResponse>($"/api/cook/offices/{created.Id}/archive", new { });
+        var archived = await api.PostAsync<AddressResponse>($"/api/cook/addresses/{created.Id}/archive", new { });
         Assert.False(archived.Active);
-        Assert.Empty(await api.GetAsync<List<OfficeResponse>>("/api/cook/offices"));
-        Assert.Single(await api.GetAsync<List<OfficeResponse>>("/api/cook/offices?active=false"));
-        Assert.True((await api.PostAsync<OfficeResponse>($"/api/cook/offices/{created.Id}/restore", new { })).Active);
+        Assert.Empty(await api.GetAsync<List<AddressResponse>>("/api/cook/addresses"));
+        Assert.Single(await api.GetAsync<List<AddressResponse>>("/api/cook/addresses?active=false"));
+        Assert.True((await api.PostAsync<AddressResponse>($"/api/cook/addresses/{created.Id}/restore", new { })).Active);
     }
 
     [Theory]
@@ -53,12 +53,12 @@ public sealed class OfficeAndBonusEndpointsTests(ApiPostgresFixture fixture)
     [InlineData("IT Park", 5_000, 91.0, 69.3, null)]
     [InlineData("IT Park", 5_000, 41.3, null, null)]
     [InlineData("IT Park", 5_000, null, null, "12")]
-    public async Task Office_InvalidFields_Return400(string name, long deliveryFee, double? lat, double? lng, string? contactPhone)
+    public async Task Address_InvalidFields_Return400(string name, long deliveryFee, double? lat, double? lng, string? contactPhone)
     {
         using var api = await CookApi.CreateAsync(fixture);
 
         using var response = await api.Client.PostAsJsonAsync(
-            "/api/cook/offices", new { name, deliveryFee, lat, lng, contactPhone }, CookApi.Json, Ct);
+            "/api/cook/addresses", new { name, deliveryFee, lat, lng, contactPhone }, CookApi.Json, Ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -69,14 +69,14 @@ public sealed class OfficeAndBonusEndpointsTests(ApiPostgresFixture fixture)
     public async Task BonusRules_EachTypeStoresItsValue()
     {
         using var api = await CookApi.CreateAsync(fixture);
-        var office = await api.PostAsync<OfficeResponse>("/api/cook/offices", ItPark());
+        var address = await api.PostAsync<AddressResponse>("/api/cook/addresses", ItPark());
 
-        var free = await api.PostAsync<BonusRuleResponse>("/api/cook/bonus-rules", new { officeId = office.Id, type = "free_delivery", threshold = 10 });
+        var free = await api.PostAsync<BonusRuleResponse>("/api/cook/bonus-rules", new { addressId = address.Id, type = "free_delivery", threshold = 10 });
         var gift = await api.PostAsync<BonusRuleResponse>("/api/cook/bonus-rules", new { type = "gift", threshold = 15, giftText = "Kompot" });
         var discount = await api.PostAsync<BonusRuleResponse>("/api/cook/bonus-rules", new { type = "discount", threshold = 20, discountPercent = 5 });
 
-        Assert.Equal((office.Id, BonusType.FreeDelivery, 10, true), (free.OfficeId, free.Type, free.Threshold, free.Active));
-        Assert.Equal(((long?)null, "Kompot"), (gift.OfficeId, gift.GiftText));
+        Assert.Equal((address.Id, BonusType.FreeDelivery, 10, true), (free.AddressId, free.Type, free.Threshold, free.Active));
+        Assert.Equal(((long?)null, "Kompot"), (gift.AddressId, gift.GiftText));
         Assert.Equal(5, discount.DiscountPercent);
         var rules = await api.GetAsync<List<BonusRuleResponse>>("/api/cook/bonus-rules");
         Assert.Equal(3, rules.Count);
@@ -121,14 +121,14 @@ public sealed class OfficeAndBonusEndpointsTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
-    public async Task BonusRule_OtherCooksOffice_Returns400()
+    public async Task BonusRule_OtherCooksAddress_Returns400()
     {
         using var a = await CookApi.CreateAsync(fixture);
         using var b = await CookApi.CreateAsync(fixture);
-        var officeB = await b.PostAsync<OfficeResponse>("/api/cook/offices", ItPark());
+        var addressB = await b.PostAsync<AddressResponse>("/api/cook/addresses", ItPark());
 
         using var response = await a.Client.PostAsJsonAsync(
-            "/api/cook/bonus-rules", new { officeId = officeB.Id, type = "free_delivery", threshold = 10 }, CookApi.Json, Ct);
+            "/api/cook/bonus-rules", new { addressId = addressB.Id, type = "free_delivery", threshold = 10 }, CookApi.Json, Ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -136,27 +136,27 @@ public sealed class OfficeAndBonusEndpointsTests(ApiPostgresFixture fixture)
     // ---- Isolation ----
 
     [Fact]
-    public async Task OtherCooksOfficeAndRule_Return404Everywhere()
+    public async Task OtherCooksAddressAndRule_Return404Everywhere()
     {
         using var a = await CookApi.CreateAsync(fixture);
         using var b = await CookApi.CreateAsync(fixture);
-        var officeB = await b.PostAsync<OfficeResponse>("/api/cook/offices", ItPark());
+        var addressB = await b.PostAsync<AddressResponse>("/api/cook/addresses", ItPark());
         var ruleB = await b.PostAsync<BonusRuleResponse>("/api/cook/bonus-rules", new { type = "free_delivery", threshold = 10 });
 
         HttpResponseMessage[] responses =
         [
-            await a.Client.GetAsync($"/api/cook/offices/{officeB.Id}", Ct),
-            await a.Client.PutAsJsonAsync($"/api/cook/offices/{officeB.Id}", ItPark(deliveryFee: 1), CookApi.Json, Ct),
-            await a.Client.PostAsJsonAsync($"/api/cook/offices/{officeB.Id}/archive", new { }, Ct),
-            await a.Client.PostAsJsonAsync($"/api/cook/offices/{officeB.Id}/restore", new { }, Ct),
+            await a.Client.GetAsync($"/api/cook/addresses/{addressB.Id}", Ct),
+            await a.Client.PutAsJsonAsync($"/api/cook/addresses/{addressB.Id}", ItPark(deliveryFee: 1), CookApi.Json, Ct),
+            await a.Client.PostAsJsonAsync($"/api/cook/addresses/{addressB.Id}/archive", new { }, Ct),
+            await a.Client.PostAsJsonAsync($"/api/cook/addresses/{addressB.Id}/restore", new { }, Ct),
             await a.Client.GetAsync($"/api/cook/bonus-rules/{ruleB.Id}", Ct),
             await a.Client.PutAsJsonAsync($"/api/cook/bonus-rules/{ruleB.Id}", new { type = "free_delivery", threshold = 1 }, CookApi.Json, Ct),
         ];
 
         Assert.All(responses, response => Assert.Equal(HttpStatusCode.NotFound, response.StatusCode));
-        Assert.Empty(await a.GetAsync<List<OfficeResponse>>("/api/cook/offices?active=false"));
+        Assert.Empty(await a.GetAsync<List<AddressResponse>>("/api/cook/addresses?active=false"));
         Assert.Empty(await a.GetAsync<List<BonusRuleResponse>>("/api/cook/bonus-rules"));
-        Assert.Equal(5_000, (await b.GetAsync<OfficeResponse>($"/api/cook/offices/{officeB.Id}")).DeliveryFee);
+        Assert.Equal(5_000, (await b.GetAsync<AddressResponse>($"/api/cook/addresses/{addressB.Id}")).DeliveryFee);
         Assert.Equal(10, (await b.GetAsync<BonusRuleResponse>($"/api/cook/bonus-rules/{ruleB.Id}")).Threshold);
     }
 }

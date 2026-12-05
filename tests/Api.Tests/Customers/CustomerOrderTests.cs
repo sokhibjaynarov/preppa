@@ -28,7 +28,7 @@ public sealed class CustomerOrderTests(ApiPostgresFixture fixture)
     private IServiceProvider Services => fixture.Services;
 
     [Fact]
-    public async Task Place_UsesProfileOffice_AndTheCooksBotConfirmsToTheCustomer()
+    public async Task Place_UsesProfileAddress_AndTheCooksBotConfirmsToTheCustomer()
     {
         var world = await CustomerApi.SeedWorldAsync(Services);
         var customer = await CustomerApi.CustomerAsync(Services, world, canMessage: true);
@@ -41,14 +41,14 @@ public sealed class CustomerOrderTests(ApiPostgresFixture fixture)
         var placed = await CustomerApi.ReadAsync<CustomerPlacedOrderResponse>(Services, response);
         var order = placed.Order;
         Assert.Equal(
-            (world.OfficeId, "IT Park", 72_000L, 5_000L, 77_000L, OrderStatus.Accepted, true, "piyozsiz"),
-            (order.OfficeId, order.OfficeName, order.Subtotal, order.DeliveryFee, order.Total, order.Status, order.Editable, order.Comment));
+            (world.AddressId, "IT Park", 72_000L, 5_000L, 77_000L, OrderStatus.Accepted, true, "piyozsiz"),
+            (order.AddressId, order.AddressName, order.Subtotal, order.DeliveryFee, order.Total, order.Status, order.Editable, order.Comment));
         Assert.Equal([("Plov", 2), ("Salat", 1)], order.Items.Select(item => (item.Name, item.Qty)));
         Assert.Equal(2, await CustomerApi.SoldAsync(Services, world.PlovItemId));
 
         var message = Assert.Single(await Outbox.MessagesAsync(fixture.Factory, world.Cook.BotId, customer.TelegramId));
         Assert.Equal(
-            "Buyurtmangiz qabul qilindi: Plov × 2, Salat × 1. Jami: 77 000 so'm. Ofis: IT Park. Deadline'gacha uni Mini App'da o'zgartirishingiz yoki bekor qilishingiz mumkin.",
+            "Buyurtmangiz qabul qilindi: Plov × 2, Salat × 1. Jami: 77 000 so'm. Manzil: IT Park. Deadline'gacha uni Mini App'da o'zgartirishingiz yoki bekor qilishingiz mumkin.",
             message.Field("text"));
         Assert.Contains("p=orders", message.Json("reply_markup")!["inline_keyboard"]![0]![0]!["web_app"]!["url"]!.GetValue<string>());
 
@@ -244,19 +244,19 @@ public sealed class CustomerOrderTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
-    public async Task WithoutProfile_Or_WithoutOffice_OrderIsRefused_AndNothingIsTaken()
+    public async Task WithoutProfile_Or_WithoutAddress_OrderIsRefused_AndNothingIsTaken()
     {
         var world = await CustomerApi.SeedWorldAsync(Services);
         var newcomer = await CustomerApi.CustomerAsync(Services, world, withProfile: false);
-        var officeless = await CustomerApi.CustomerAsync(Services, world, withOffice: false);
+        var addressless = await CustomerApi.CustomerAsync(Services, world, withAddress: false);
         using var newcomerClient = fixture.CreateClient(newcomer.Token);
-        using var officelessClient = fixture.CreateClient(officeless.Token);
+        using var addresslessClient = fixture.CreateClient(addressless.Token);
 
         using var noProfile = await CustomerApi.PlaceAsync(newcomerClient, world.MenuId, CustomerApi.OrderBody(lines: [(world.PlovItemId, 1)]));
-        using var noOffice = await CustomerApi.PlaceAsync(officelessClient, world.MenuId, CustomerApi.OrderBody(lines: [(world.PlovItemId, 1)]));
+        using var noAddress = await CustomerApi.PlaceAsync(addresslessClient, world.MenuId, CustomerApi.OrderBody(lines: [(world.PlovItemId, 1)]));
 
         await CustomerApi.AssertProblemAsync(noProfile, HttpStatusCode.Conflict, "profile_required");
-        await CustomerApi.AssertProblemAsync(noOffice, HttpStatusCode.Conflict, "office_required");
+        await CustomerApi.AssertProblemAsync(noAddress, HttpStatusCode.Conflict, "address_required");
         Assert.Equal(0, await CustomerApi.SoldAsync(Services, world.PlovItemId));
     }
 

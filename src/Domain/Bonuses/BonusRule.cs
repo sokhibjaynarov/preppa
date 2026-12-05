@@ -1,7 +1,7 @@
 namespace Oshpazim.Domain.Bonuses;
 
 /// <summary>
-/// An office threshold bonus. A null <see cref="OfficeId"/> applies to all of the cook's offices.
+/// An address threshold bonus. A null <see cref="AddressId"/> applies to all of the cook's addresses.
 /// <see cref="Value"/> is raw JSON (jsonb), e.g. the gift or the discount percent.
 /// </summary>
 public sealed class BonusRule : ICookOwned
@@ -10,11 +10,11 @@ public sealed class BonusRule : ICookOwned
 
     public long CookId { get; set; }
 
-    public long? OfficeId { get; set; }
+    public long? AddressId { get; set; }
 
     public BonusType Type { get; set; }
 
-    /// <summary>Orders per office per day needed to reach the bonus.</summary>
+    /// <summary>Orders per address per day needed to reach the bonus.</summary>
     public int Threshold { get; set; }
 
     public string? Value { get; set; }

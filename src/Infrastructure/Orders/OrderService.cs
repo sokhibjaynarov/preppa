@@ -13,7 +13,7 @@ public sealed record PlaceOrderRequest(
     Guid ClientRequestId,
     long MenuId,
     long CookCustomerId,
-    long OfficeId,
+    long AddressId,
     IReadOnlyList<OrderLine> Lines,
     OrderPaymentMethod PaymentMethod,
     string? Comment,
@@ -27,7 +27,7 @@ public sealed record PlaceOrderRequest(
 }
 
 public sealed record ChangeOrderRequest(
-    long OfficeId,
+    long AddressId,
     IReadOnlyList<OrderLine> Lines,
     OrderPaymentMethod PaymentMethod,
     string? Comment);
@@ -40,7 +40,7 @@ public enum OrderError
     MenuNotOpen,
     DeadlinePassed,
     CustomerNotFound,
-    OfficeNotFound,
+    AddressNotFound,
     ItemNotOnMenu,
 
     /// <summary>A line's portions ran out, or the cook marked the dish "tugadi".</summary>
@@ -151,10 +151,10 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
                 return OrderResult.Fail(OrderError.CustomerNotFound);
             }
 
-            var office = await FindActiveOfficeAsync(request.OfficeId, cancellationToken);
-            if (office is null)
+            var address = await FindActiveAddressAsync(request.AddressId, cancellationToken);
+            if (address is null)
             {
-                return OrderResult.Fail(OrderError.OfficeNotFound);
+                return OrderResult.Fail(OrderError.AddressNotFound);
             }
 
             if (await LiveOrderIdAsync(menu!.Id, customer.Id, cancellationToken) is long existingId)
@@ -173,14 +173,14 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
                 CookId = cookId,
                 MenuId = menu.Id,
                 CookCustomerId = customer.Id,
-                OfficeId = office.Id,
+                AddressId = address.Id,
                 PaymentMethod = request.PaymentMethod,
                 Comment = NormalizeComment(request.Comment),
                 CreatedBy = request.CreatedBy,
                 ClientRequestId = request.ClientRequestId,
                 Status = late ? OrderStatus.Preparing : OrderStatus.Accepted,
             };
-            SetAmounts(order, request.Lines, prices, office.DeliveryFee);
+            SetAmounts(order, request.Lines, prices, address.DeliveryFee ?? 0);
 
             var credit = await CheckCreditAsync(customer.Id, customer.CreditLimit, order, exceptOrderId: null, cancellationToken);
             if (credit.Error is not null)
@@ -261,7 +261,7 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
     }
 
     /// <summary>
-    /// Replaces the order's lines, office, payment method and comment until the deadline. Portions move by the
+    /// Replaces the order's lines, address, payment method and comment until the deadline. Portions move by the
     /// difference: decreases are released, increases are taken with the limit check; if any increase does not fit,
     /// the whole change is rejected and nothing changes.
     /// </summary>
@@ -288,10 +288,10 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
             return OrderResult.Fail(error.Value);
         }
 
-        var office = await FindActiveOfficeAsync(request.OfficeId, cancellationToken);
-        if (office is null)
+        var address = await FindActiveAddressAsync(request.AddressId, cancellationToken);
+        if (address is null)
         {
-            return OrderResult.Fail(OrderError.OfficeNotFound);
+            return OrderResult.Fail(OrderError.AddressNotFound);
         }
 
         var prices = await MenuPricesAsync(menu!.Id, request.Lines, cancellationToken);
@@ -300,10 +300,10 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
             return OrderResult.Fail(OrderError.ItemNotOnMenu);
         }
 
-        order!.OfficeId = office.Id;
+        order!.AddressId = address.Id;
         order.PaymentMethod = request.PaymentMethod;
         order.Comment = NormalizeComment(request.Comment);
-        SetAmounts(order, request.Lines, prices, office.DeliveryFee);
+        SetAmounts(order, request.Lines, prices, address.DeliveryFee ?? 0);
 
         var customer = await db.CookCustomers.AsNoTracking()
             .SingleAsync(row => row.Id == order.CookCustomerId, cancellationToken);
@@ -441,8 +441,8 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
             .Select(order => (long?)order.Id)
             .FirstOrDefaultAsync(cancellationToken);
 
-    private Task<Domain.Cooks.Office?> FindActiveOfficeAsync(long officeId, CancellationToken cancellationToken) =>
-        db.Offices.AsNoTracking().FirstOrDefaultAsync(office => office.Id == officeId && office.Active, cancellationToken);
+    private Task<Domain.Cooks.Address?> FindActiveAddressAsync(long addressId, CancellationToken cancellationToken) =>
+        db.Addresses.AsNoTracking().FirstOrDefaultAsync(address => address.Id == addressId && address.Active, cancellationToken);
 
     /// <summary>FOR SHARE: closing or editing the menu waits until this transaction ends. Raw SQL adds cook_id itself.</summary>
     private async Task<DailyMenu?> LockMenuAsync(long menuId, long cookId, CancellationToken cancellationToken)
@@ -504,7 +504,7 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
     {
         order.Subtotal = lines.Sum(line => line.Qty * prices[line.MenuItemId]);
         order.DeliveryFee = deliveryFee;
-        order.Discount = 0; // office bonuses are applied once, when the deadline closes the menu (step 7)
+        order.Discount = 0; // address bonuses are applied once, when the deadline closes the menu (step 7)
         order.Total = order.Subtotal + order.DeliveryFee - order.Discount;
     }
 

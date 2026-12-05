@@ -7,7 +7,7 @@ using Oshpazim.Infrastructure.Tests.Tenancy;
 namespace Oshpazim.Infrastructure.Tests.Orders;
 
 /// <summary>
-/// One cook with an office (5 000 so'm delivery), customers and an open menu:
+/// One cook with an address (5 000 so'm delivery), customers and an open menu:
 /// plov 30 000 (portion limit given), salad 12 000 (no limit). Seeded through a context with no tenant.
 /// </summary>
 internal sealed class OrderSeed
@@ -18,7 +18,7 @@ internal sealed class OrderSeed
 
     public required long OwnerUserId { get; init; }
 
-    public required long OfficeId { get; init; }
+    public required long AddressId { get; init; }
 
     public required long MenuId { get; init; }
 
@@ -59,7 +59,7 @@ internal sealed class OrderSeed
         db.Cooks.Add(cook);
         await db.SaveChangesAsync(cancellationToken);
 
-        var office = new Office { CookId = cook.Id, Name = "IT Park", DeliveryFee = 5_000 };
+        var address = new Address { CookId = cook.Id, Name = "IT Park", Lat = 41.3111, Lng = 69.2797, DeliveryFee = 5_000 };
         var plov = new Dish { CookId = cook.Id, Name = "Plov", Category = DishCategory.SecondCourse, Price = 30_000 };
         var salad = new Dish { CookId = cook.Id, Name = "Salat", Category = DishCategory.Salad, Price = 12_000 };
         var deadline = Now.AddHours(3);
@@ -70,7 +70,7 @@ internal sealed class OrderSeed
             DeadlineAt = deadline,
             Status = status,
         };
-        db.AddRange(office, plov, salad, menu);
+        db.AddRange(address, plov, salad, menu);
         await db.SaveChangesAsync(cancellationToken);
 
         var plovItem = new DailyMenuItem
@@ -80,7 +80,7 @@ internal sealed class OrderSeed
         var saladItem = new DailyMenuItem { CookId = cook.Id, MenuId = menu.Id, DishId = salad.Id, Price = 12_000 };
         var profiles = users.Select(user => new CookCustomer
         {
-            CookId = cook.Id, UserId = user.Id, OfficeId = office.Id, CreditLimit = creditLimit,
+            CookId = cook.Id, UserId = user.Id, DefaultAddressId = address.Id, CreditLimit = creditLimit,
         }).ToList();
         db.AddRange(plovItem, saladItem);
         db.AddRange(profiles);
@@ -90,7 +90,7 @@ internal sealed class OrderSeed
         {
             CookId = cook.Id,
             OwnerUserId = owner.Id,
-            OfficeId = office.Id,
+            AddressId = address.Id,
             MenuId = menu.Id,
             PlovItemId = plovItem.Id,
             SaladItemId = saladItem.Id,

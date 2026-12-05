@@ -107,7 +107,7 @@ public sealed class CookBotTests(ApiPostgresFixture fixture)
 
         var group = Assert.Single(await GroupsAsync(cook))!;
         Assert.Equal("ru", group["language"]!.GetValue<string>());
-        Assert.Empty(group["officeIds"]!.AsArray());
+        Assert.Empty(group["addressIds"]!.AsArray());
     }
 
     [Fact]

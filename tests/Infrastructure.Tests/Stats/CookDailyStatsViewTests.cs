@@ -160,13 +160,13 @@ public sealed class CookDailyStatsViewTests(PostgresFixture fixture)
             var user = CookGraph.NewUser("Mijoz");
             db.Users.Add(user);
             await db.SaveChangesAsync(Ct);
-            var profile = new CookCustomer { CookId = graph.CookId, UserId = user.Id, OfficeId = graph.OfficeId };
+            var profile = new CookCustomer { CookId = graph.CookId, UserId = user.Id, DefaultAddressId = graph.AddressId };
             db.CookCustomers.Add(profile);
             await db.SaveChangesAsync(Ct);
             customerId = profile.Id;
         }
 
-        var order = CookGraph.NewOrder(graph.CookId, menuId, customerId.Value, graph.OfficeId, graph.CustomerUserId);
+        var order = CookGraph.NewOrder(graph.CookId, menuId, customerId.Value, graph.AddressId, graph.CustomerUserId);
         order.Subtotal = total;
         order.DeliveryFee = 0;
         order.Total = total;

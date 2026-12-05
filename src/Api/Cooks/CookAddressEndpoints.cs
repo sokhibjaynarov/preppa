@@ -11,56 +11,56 @@ using Oshpazim.Infrastructure.Persistence;
 
 namespace Oshpazim.Api.Cooks;
 
-public sealed record OfficeRequest(
-    string? Name, string? Address, double? Lat, double? Lng, string? FloorNote, string? ContactName,
+public sealed record AddressRequest(
+    string? Name, string? AddressText, double? Lat, double? Lng, string? FloorNote, string? ContactName,
     string? ContactPhone, long DeliveryFee);
 
-public sealed record OfficeResponse(
-    long Id, string Name, string? Address, double? Lat, double? Lng, string? FloorNote, string? ContactName,
+public sealed record AddressResponse(
+    long Id, string Name, string? AddressText, double? Lat, double? Lng, string? FloorNote, string? ContactName,
     string? ContactPhone, long DeliveryFee, bool Active);
 
-/// <param name="OfficeId">Null: the rule applies to all of the cook's offices.</param>
+/// <param name="AddressId">Null: the rule applies to all of the cook's addresses.</param>
 /// <param name="GiftText">Gift rules only: what each customer gets (e.g. "Kompot").</param>
 /// <param name="DiscountPercent">Discount rules only: 1–100.</param>
 public sealed record BonusRuleRequest(
-    long? OfficeId, BonusType Type, int Threshold, string? GiftText, int? DiscountPercent, bool? Active);
+    long? AddressId, BonusType Type, int Threshold, string? GiftText, int? DiscountPercent, bool? Active);
 
 public sealed record BonusRuleResponse(
-    long Id, long? OfficeId, BonusType Type, int Threshold, string? GiftText, int? DiscountPercent, bool Active);
+    long Id, long? AddressId, BonusType Type, int Threshold, string? GiftText, int? DiscountPercent, bool Active);
 
 /// <summary>
-/// Offices (SPEC "Oshpaz paneli" 7) and their bonus rules ("Bonuslar"). Offices are archived (inactive), never
+/// Addresses (SPEC "Oshpaz paneli" 7) and their bonus rules ("Bonuslar"). Addresses are archived (inactive), never
 /// deleted: orders point at them. Bonus rules are switched off with <c>active = false</c>; the bonus itself is
 /// applied once, when the deadline closes the menu (step 7).
 /// Rule values (jsonb): free delivery — null, gift — <c>{"text": …}</c>, discount — <c>{"percent": 1–100}</c>.
 /// </summary>
-public static class CookOfficeEndpoints
+public static class CookAddressEndpoints
 {
     public const int MaxName = 100;
     public const int MaxText = 300;
     public const long MaxDeliveryFee = 1_000_000;
     public const int MaxGiftText = 100;
 
-    public static IEndpointRouteBuilder MapCookOfficeEndpoints(this IEndpointRouteBuilder endpoints)
+    public static IEndpointRouteBuilder MapCookAddressEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var offices = endpoints.MapGroup("/api/cook/offices").RequireCookTenant();
+        var addresses = endpoints.MapGroup("/api/cook/addresses").RequireCookTenant();
 
-        offices.MapGet("", async (bool? active, OshpazimDbContext db, CancellationToken cancellationToken) =>
+        addresses.MapGet("", async (bool? active, OshpazimDbContext db, CancellationToken cancellationToken) =>
         {
             var wanted = active ?? true;
-            var rows = await db.Offices.AsNoTracking().Where(office => office.Active == wanted)
-                .OrderBy(office => office.Name).ToListAsync(cancellationToken);
+            var rows = await db.Addresses.AsNoTracking().Where(address => address.Active == wanted)
+                .OrderBy(address => address.Name).ToListAsync(cancellationToken);
             return TypedResults.Ok(rows.Select(ToResponse).ToList());
         });
 
-        offices.MapGet("{id:long}", async Task<Results<Ok<OfficeResponse>, NotFound>> (
+        addresses.MapGet("{id:long}", async Task<Results<Ok<AddressResponse>, NotFound>> (
             long id, OshpazimDbContext db, CancellationToken cancellationToken) =>
-            await db.Offices.AsNoTracking().FirstOrDefaultAsync(office => office.Id == id, cancellationToken) is { } office
-                ? TypedResults.Ok(ToResponse(office))
+            await db.Addresses.AsNoTracking().FirstOrDefaultAsync(address => address.Id == id, cancellationToken) is { } address
+                ? TypedResults.Ok(ToResponse(address))
                 : TypedResults.NotFound());
 
-        offices.MapPost("", async Task<Results<Created<OfficeResponse>, ValidationProblem>> (
-            OfficeRequest request, ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken) =>
+        addresses.MapPost("", async Task<Results<Created<AddressResponse>, ValidationProblem>> (
+            AddressRequest request, ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken) =>
         {
             var (errors, phone) = Validate(request);
             if (errors is not null)
@@ -68,15 +68,15 @@ public static class CookOfficeEndpoints
                 return TypedResults.ValidationProblem(errors);
             }
 
-            var office = new Office { CookId = user.GetCookId(), Name = request.Name!.Trim() };
-            Apply(office, request, phone);
-            db.Offices.Add(office);
+            var address = new Address { CookId = user.GetCookId(), Name = request.Name!.Trim() };
+            Apply(address, request, phone);
+            db.Addresses.Add(address);
             await db.SaveChangesAsync(cancellationToken);
-            return TypedResults.Created($"/api/cook/offices/{office.Id}", ToResponse(office));
+            return TypedResults.Created($"/api/cook/addresses/{address.Id}", ToResponse(address));
         });
 
-        offices.MapPut("{id:long}", async Task<Results<Ok<OfficeResponse>, NotFound, ValidationProblem>> (
-            long id, OfficeRequest request, OshpazimDbContext db, CancellationToken cancellationToken) =>
+        addresses.MapPut("{id:long}", async Task<Results<Ok<AddressResponse>, NotFound, ValidationProblem>> (
+            long id, AddressRequest request, OshpazimDbContext db, CancellationToken cancellationToken) =>
         {
             var (errors, phone) = Validate(request);
             if (errors is not null)
@@ -84,20 +84,20 @@ public static class CookOfficeEndpoints
                 return TypedResults.ValidationProblem(errors);
             }
 
-            var office = await db.Offices.FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
-            if (office is null)
+            var address = await db.Addresses.FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
+            if (address is null)
             {
                 return TypedResults.NotFound();
             }
 
-            Apply(office, request, phone);
+            Apply(address, request, phone);
             await db.SaveChangesAsync(cancellationToken);
-            return TypedResults.Ok(ToResponse(office));
+            return TypedResults.Ok(ToResponse(address));
         });
 
-        offices.MapPost("{id:long}/archive", (long id, OshpazimDbContext db, CancellationToken cancellationToken) =>
+        addresses.MapPost("{id:long}/archive", (long id, OshpazimDbContext db, CancellationToken cancellationToken) =>
             SetActiveAsync(id, active: false, db, cancellationToken));
-        offices.MapPost("{id:long}/restore", (long id, OshpazimDbContext db, CancellationToken cancellationToken) =>
+        addresses.MapPost("{id:long}/restore", (long id, OshpazimDbContext db, CancellationToken cancellationToken) =>
             SetActiveAsync(id, active: true, db, cancellationToken));
 
         var rules = endpoints.MapGroup("/api/cook/bonus-rules").RequireCookTenant();
@@ -105,7 +105,7 @@ public static class CookOfficeEndpoints
         rules.MapGet("", async (OshpazimDbContext db, CancellationToken cancellationToken) =>
         {
             var rows = await db.BonusRules.AsNoTracking()
-                .OrderBy(rule => rule.OfficeId).ThenBy(rule => rule.Type).ThenBy(rule => rule.Threshold)
+                .OrderBy(rule => rule.AddressId).ThenBy(rule => rule.Type).ThenBy(rule => rule.Threshold)
                 .ToListAsync(cancellationToken);
             return TypedResults.Ok(rows.Select(ToResponse).ToList());
         });
@@ -153,21 +153,21 @@ public static class CookOfficeEndpoints
         return endpoints;
     }
 
-    private static async Task<Results<Ok<OfficeResponse>, NotFound>> SetActiveAsync(
+    private static async Task<Results<Ok<AddressResponse>, NotFound>> SetActiveAsync(
         long id, bool active, OshpazimDbContext db, CancellationToken cancellationToken)
     {
-        var office = await db.Offices.FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
-        if (office is null)
+        var address = await db.Addresses.FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
+        if (address is null)
         {
             return TypedResults.NotFound();
         }
 
-        office.Active = active;
+        address.Active = active;
         await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.Ok(ToResponse(office));
+        return TypedResults.Ok(ToResponse(address));
     }
 
-    private static (Dictionary<string, string[]>? Errors, string? Phone) Validate(OfficeRequest request)
+    private static (Dictionary<string, string[]>? Errors, string? Phone) Validate(AddressRequest request)
     {
         var errors = new Dictionary<string, string[]>();
         if (request.Name?.Trim() is not { Length: > 0 and <= MaxName })
@@ -177,7 +177,7 @@ public static class CookOfficeEndpoints
 
         foreach (var (field, value) in new[]
         {
-            ("address", request.Address), ("floorNote", request.FloorNote), ("contactName", request.ContactName),
+            ("address", request.AddressText), ("floorNote", request.FloorNote), ("contactName", request.ContactName),
         })
         {
             if (value is { Length: > MaxText })
@@ -206,16 +206,16 @@ public static class CookOfficeEndpoints
         return (errors.Count > 0 ? errors : null, phone);
     }
 
-    private static void Apply(Office office, OfficeRequest request, string? phone)
+    private static void Apply(Address address, AddressRequest request, string? phone)
     {
-        office.Name = request.Name!.Trim();
-        office.Address = Clean(request.Address);
-        office.Lat = request.Lat;
-        office.Lng = request.Lng;
-        office.FloorNote = Clean(request.FloorNote);
-        office.ContactName = Clean(request.ContactName);
-        office.ContactPhone = phone;
-        office.DeliveryFee = request.DeliveryFee;
+        address.Name = request.Name!.Trim();
+        address.AddressText = Clean(request.AddressText);
+        address.Lat = request.Lat;
+        address.Lng = request.Lng;
+        address.Floor = Clean(request.FloorNote);
+        address.ContactName = Clean(request.ContactName);
+        address.ContactPhone = phone;
+        address.DeliveryFee = request.DeliveryFee;
     }
 
     private static async Task<Dictionary<string, string[]>?> ValidateAsync(
@@ -242,10 +242,10 @@ public static class CookOfficeEndpoints
             errors["discountPercent"] = ["1–100."];
         }
 
-        // A plain tenant query: another cook's office is not found.
-        if (request.OfficeId is long officeId && !await db.Offices.AnyAsync(office => office.Id == officeId, cancellationToken))
+        // A plain tenant query: another cook's address is not found.
+        if (request.AddressId is long addressId && !await db.Addresses.AnyAsync(address => address.Id == addressId, cancellationToken))
         {
-            errors["officeId"] = ["Unknown office."];
+            errors["addressId"] = ["Unknown address."];
         }
 
         return errors.Count > 0 ? errors : null;
@@ -253,7 +253,7 @@ public static class CookOfficeEndpoints
 
     private static void Apply(BonusRule rule, BonusRuleRequest request)
     {
-        rule.OfficeId = request.OfficeId;
+        rule.AddressId = request.AddressId;
         rule.Type = request.Type;
         rule.Threshold = request.Threshold;
         rule.Active = request.Active ?? true;
@@ -265,9 +265,9 @@ public static class CookOfficeEndpoints
         };
     }
 
-    private static OfficeResponse ToResponse(Office office) => new(
-        office.Id, office.Name, office.Address, office.Lat, office.Lng, office.FloorNote, office.ContactName,
-        office.ContactPhone, office.DeliveryFee, office.Active);
+    private static AddressResponse ToResponse(Address address) => new(
+        address.Id, address.Name, address.AddressText, address.Lat, address.Lng, address.Floor, address.ContactName,
+        address.ContactPhone, address.DeliveryFee ?? 0, address.Active);
 
     internal static BonusRuleResponse ToResponse(BonusRule rule)
     {
@@ -287,7 +287,7 @@ public static class CookOfficeEndpoints
             }
         }
 
-        return new BonusRuleResponse(rule.Id, rule.OfficeId, rule.Type, rule.Threshold, giftText, percent, rule.Active);
+        return new BonusRuleResponse(rule.Id, rule.AddressId, rule.Type, rule.Threshold, giftText, percent, rule.Active);
     }
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

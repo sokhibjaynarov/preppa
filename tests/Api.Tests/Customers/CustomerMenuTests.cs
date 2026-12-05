@@ -16,13 +16,13 @@ public sealed class CustomerMenuTests(ApiPostgresFixture fixture)
     private IServiceProvider Services => fixture.Services;
 
     [Fact]
-    public async Task Menu_ShowsDishesPortionsLeft_AndTheBonusProgressOfTheCustomersOwnOfficeOnly()
+    public async Task Menu_ShowsDishesPortionsLeft_AndTheBonusProgressOfTheCustomersOwnAddressOnly()
     {
         var world = await CustomerApi.SeedWorldAsync(Services, plovLimit: 5);
         await RuleAsync(world, BonusType.FreeDelivery, threshold: 10);
         var colleague = await CustomerApi.CustomerAsync(Services, world);
         var viewer = await CustomerApi.CustomerAsync(Services, world);
-        await MoveOfficeAsync(colleague, world.OfficeId);
+        await MoveAddressAsync(colleague, world.AddressId);
         using (var colleagueClient = fixture.CreateClient(colleague.Token))
         using (var placed = await CustomerApi.PlaceAsync(colleagueClient, world.MenuId, CustomerApi.OrderBody(lines: [(world.PlovItemId, 3)])))
         {
@@ -30,7 +30,7 @@ public sealed class CustomerMenuTests(ApiPostgresFixture fixture)
         }
 
         var bankCustomer = await CustomerApi.CustomerAsync(Services, world);
-        await MoveOfficeAsync(bankCustomer, world.OtherGroupOfficeId);
+        await MoveAddressAsync(bankCustomer, world.OtherGroupAddressId);
         using (var bankClient = fixture.CreateClient(bankCustomer.Token))
         using (var placed = await CustomerApi.PlaceAsync(bankClient, world.MenuId, CustomerApi.OrderBody(lines: [(world.SaladItemId, 1)])))
         {
@@ -48,7 +48,7 @@ public sealed class CustomerMenuTests(ApiPostgresFixture fixture)
         Assert.Equal(("Plov", "guruch, go'sht, sabzi", 30_000L, (int?)2, false), (plov.Name, plov.Description, plov.Price, plov.Remaining, plov.SoldOut));
         Assert.Null(menu.Items.Single(item => item.Id == world.SaladItemId).Remaining);
         var progress = menu.Progress!;
-        Assert.Equal((world.OfficeId, "IT Park", "3-qavat", 1), (progress.OfficeId, progress.Name, progress.FloorNote, progress.Orders));
+        Assert.Equal((world.AddressId, "IT Park", "3-qavat", 1), (progress.AddressId, progress.Name, progress.FloorNote, progress.Orders));
         var bonus = Assert.Single(progress.Bonuses);
         Assert.Equal((BonusType.FreeDelivery, 10, 9, false), (bonus.Type, bonus.Threshold, bonus.Remaining, bonus.Reached));
         Assert.DoesNotContain("Bank Markaziy", json);
@@ -131,11 +131,11 @@ public sealed class CustomerMenuTests(ApiPostgresFixture fixture)
         await db.SaveChangesAsync(Ct);
     }
 
-    private async Task MoveOfficeAsync(SeededCustomer customer, long officeId)
+    private async Task MoveAddressAsync(SeededCustomer customer, long addressId)
     {
         await using var scope = Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().CookCustomers.IgnoreQueryFilters()
-            .Where(profile => profile.Id == customer.ProfileId).ExecuteUpdateAsync(set => set.SetProperty(profile => profile.OfficeId, officeId), Ct);
+            .Where(profile => profile.Id == customer.ProfileId).ExecuteUpdateAsync(set => set.SetProperty(profile => profile.DefaultAddressId, addressId), Ct);
     }
 
     private async Task SetStatusAsync(long menuId, MenuStatus status)

@@ -63,7 +63,7 @@ public sealed class CloseDeadlinesTests(ApiPostgresFixture fixture)
         Assert.StartsWith("Yetkazish ro'yxati:", delivery);
         Assert.Contains("1. IT Park: 2 ta buyurtma", delivery);
         Assert.Contains("Manzil: Mirzo Ulug'bek 1, 3-qavat", delivery);
-        Assert.Contains($"Mas'ul: {CustomerApi.OfficeContactName} {CustomerApi.OfficeContactPhone}", delivery);
+        Assert.Contains($"Mas'ul: {CustomerApi.AddressContactName} {CustomerApi.AddressContactPhone}", delivery);
         Assert.Contains("Naqd yig'iladi: 35 000 so'm", delivery); // only Dilnoza pays cash; Aziz pays by card
 
         Assert.True(await WithDbAsync(Services, db => db.Events.IgnoreQueryFilters([TenantFilter.Name])

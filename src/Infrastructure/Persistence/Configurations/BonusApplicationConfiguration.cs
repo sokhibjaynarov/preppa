@@ -19,9 +19,9 @@ internal sealed class BonusApplicationConfiguration : IEntityTypeConfiguration<B
         builder.HasOne<DailyMenu>().WithMany()
             .HasForeignKey(application => new { application.MenuId, application.CookId })
             .HasPrincipalKey(menu => new { menu.Id, menu.CookId });
-        builder.HasOne<Office>().WithMany()
-            .HasForeignKey(application => new { application.OfficeId, application.CookId })
-            .HasPrincipalKey(office => new { office.Id, office.CookId });
+        builder.HasOne<Address>().WithMany()
+            .HasForeignKey(application => new { application.AddressId, application.CookId })
+            .HasPrincipalKey(address => new { address.Id, address.CookId });
         builder.HasOne<Order>().WithMany()
             .HasForeignKey(application => new { application.OrderId, application.CookId })
             .HasPrincipalKey(order => new { order.Id, order.CookId });

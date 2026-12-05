@@ -20,11 +20,11 @@ public sealed record RenderedMenuPost(string Text, string? PhotoKey, InlineKeybo
 
 /// <summary>
 /// Builds one group's menu post (SPEC "Menyu posti"): in the group's language, the dishes with prices, portions left
-/// and "tugadi", the deadline and delivery window, and the bonus progress of the offices linked to this group only.
+/// and "tugadi", the deadline and delivery window, and the bonus progress of the addresses linked to this group only.
 /// The button is a url button (web_app buttons do not work in groups): the Main Mini App link when the bot has one,
 /// else the two-click <c>?start=...</c> path. Both carry the menu and the signed group ref
 /// (<c>m_&lt;menuId&gt;_g_&lt;groupId&gt;_&lt;signature&gt;</c>, <see cref="GroupRefs"/>), so the Mini App offers only this
-/// group's offices. Once the deadline has passed (or the menu closed) the post says "Qabul yopildi" under the title and
+/// group's addresses. Once the deadline has passed (or the menu closed) the post says "Qabul yopildi" under the title and
 /// has no button (SPEC "Menyu posti", step 7). Platform code: reads across cooks explicitly.
 /// </summary>
 public sealed class MenuPostRenderer(OshpazimDbContext db, GroupRefs groupRefs, TimeProvider time)
@@ -137,36 +137,36 @@ public sealed class MenuPostRenderer(OshpazimDbContext db, GroupRefs groupRefs, 
     }
 
     /// <summary>
-    /// One line per active bonus rule of each office linked to the group (office rules and all-office rules), with
-    /// that office's live orders on this menu. No linked office: no lines at all, so no company sees another's.
+    /// One line per active bonus rule of each address linked to the group (address rules and all-address rules), with
+    /// that address's live orders on this menu. No linked address: no lines at all, so no company sees another's.
     /// </summary>
     private async Task<List<string>> BonusLinesAsync(
         long cookId, long menuId, long groupId, Dictionary<string, string> texts, CancellationToken cancellationToken)
     {
-        var offices = await Rows(db.GroupOffices).Where(link => link.GroupId == groupId)
-            .Join(Rows(db.Offices).Where(office => office.Active), link => link.OfficeId, office => office.Id, (_, office) => new { office.Id, office.Name })
-            .OrderBy(office => office.Name)
+        var addresses = await Rows(db.GroupAddresses).Where(link => link.GroupId == groupId)
+            .Join(Rows(db.Addresses).Where(address => address.Active), link => link.AddressId, address => address.Id, (_, address) => new { address.Id, address.Name })
+            .OrderBy(address => address.Name)
             .ToListAsync(cancellationToken);
-        if (offices.Count == 0)
+        if (addresses.Count == 0)
         {
             return [];
         }
 
-        var officeIds = offices.Select(office => office.Id).ToList();
+        var addressIds = addresses.Select(address => address.Id).ToList();
         var counts = await Rows(db.Orders)
-            .Where(order => order.MenuId == menuId && order.Status != OrderStatus.Cancelled && officeIds.Contains(order.OfficeId))
-            .GroupBy(order => order.OfficeId)
-            .Select(group => new { OfficeId = group.Key, Count = group.Count() })
-            .ToDictionaryAsync(row => row.OfficeId, row => row.Count, cancellationToken);
+            .Where(order => order.MenuId == menuId && order.Status != OrderStatus.Cancelled && addressIds.Contains(order.AddressId))
+            .GroupBy(order => order.AddressId)
+            .Select(group => new { AddressId = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(row => row.AddressId, row => row.Count, cancellationToken);
         var rules = await Rows(db.BonusRules).Where(rule => rule.CookId == cookId && rule.Active)
             .OrderBy(rule => rule.Type).ThenBy(rule => rule.Threshold)
             .ToListAsync(cancellationToken);
 
         var lines = new List<string>();
-        foreach (var office in offices)
+        foreach (var address in addresses)
         {
-            var count = counts.GetValueOrDefault(office.Id);
-            foreach (var rule in rules.Where(rule => rule.OfficeId is null || rule.OfficeId == office.Id))
+            var count = counts.GetValueOrDefault(address.Id);
+            foreach (var rule in rules.Where(rule => rule.AddressId is null || rule.AddressId == address.Id))
             {
                 var key = "menu_post.bonus." + rule.Type switch
                 {
@@ -178,7 +178,7 @@ public sealed class MenuPostRenderer(OshpazimDbContext db, GroupRefs groupRefs, 
                 lines.Add(Fill(
                     texts,
                     count >= rule.Threshold ? key + ".reached" : key,
-                    ("office", office.Name),
+                    ("address", address.Name),
                     ("count", count.ToString(CultureInfo.InvariantCulture)),
                     ("threshold", rule.Threshold.ToString(CultureInfo.InvariantCulture)),
                     ("left", Math.Max(0, rule.Threshold - count).ToString(CultureInfo.InvariantCulture)),

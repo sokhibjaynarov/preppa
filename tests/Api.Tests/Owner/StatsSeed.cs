@@ -14,8 +14,8 @@ using Oshpazim.Infrastructure.Persistence.Tenancy;
 
 namespace Oshpazim.Api.Tests.Owner;
 
-/// <summary>One order of a seeded menu: its office, total, dish and quantity; cancelled orders never count.</summary>
-public sealed record SeedOrder(string Office, long Total, string Dish = "Osh", int Qty = 1, bool Cancelled = false);
+/// <summary>One order of a seeded menu: its address, total, dish and quantity; cancelled orders never count.</summary>
+public sealed record SeedOrder(string Address, long Total, string Dish = "Osh", int Qty = 1, bool Cancelled = false);
 
 /// <summary>
 /// Cooks, menus and orders on given dates straight into the database, then the stats view refreshed: for the
@@ -75,22 +75,22 @@ public static class StatsSeed
         db.DailyMenus.Add(menu);
         await db.SaveChangesAsync(Ct);
 
-        var offices = new Dictionary<string, Office>();
+        var addresses = new Dictionary<string, Address>();
         var items = new Dictionary<string, DailyMenuItem>();
         foreach (var seed in orders)
         {
-            if (!offices.TryGetValue(seed.Office, out var office))
+            if (!addresses.TryGetValue(seed.Address, out var address))
             {
-                office = await db.Offices.IgnoreQueryFilters([TenantFilter.Name])
-                    .FirstOrDefaultAsync(row => row.CookId == cookId && row.Name == seed.Office, Ct)
-                    ?? new Office { CookId = cookId, Name = seed.Office };
-                if (office.Id == 0)
+                address = await db.Addresses.IgnoreQueryFilters([TenantFilter.Name])
+                    .FirstOrDefaultAsync(row => row.CookId == cookId && row.Name == seed.Address, Ct)
+                    ?? new Address { CookId = cookId, Name = seed.Address, Lat = 41.3111, Lng = 69.2797, DeliveryFee = 0 };
+                if (address.Id == 0)
                 {
-                    db.Offices.Add(office);
+                    db.Addresses.Add(address);
                     await db.SaveChangesAsync(Ct);
                 }
 
-                offices[seed.Office] = office;
+                addresses[seed.Address] = address;
             }
 
             if (!items.TryGetValue(seed.Dish, out var item))
@@ -111,7 +111,7 @@ public static class StatsSeed
             }
 
             var customer = new User { TelegramUserId = ApiSeed.NextTelegramId(), FirstName = "Mijoz" };
-            var profile = new CookCustomer { CookId = cookId, User = customer, OfficeId = office.Id };
+            var profile = new CookCustomer { CookId = cookId, User = customer, DefaultAddressId = address.Id };
             db.CookCustomers.Add(profile);
             await db.SaveChangesAsync(Ct);
 
@@ -120,7 +120,7 @@ public static class StatsSeed
                 CookId = cookId,
                 MenuId = menu.Id,
                 CookCustomerId = profile.Id,
-                OfficeId = office.Id,
+                AddressId = address.Id,
                 Status = seed.Cancelled ? OrderStatus.Cancelled : OrderStatus.Preparing,
                 Subtotal = seed.Total,
                 Total = seed.Total,

@@ -15,7 +15,7 @@ namespace Oshpazim.Api.Deadlines;
 /// <summary>One live order as the summary lists it.</summary>
 public sealed record SummaryOrder(
     long Id,
-    long OfficeId,
+    long AddressId,
     string CustomerName,
     IReadOnlyList<SummaryLine> Lines,
     string? Comment,
@@ -27,14 +27,14 @@ public sealed record SummaryOrder(
 
 public sealed record SummaryLine(long MenuItemId, string Name, DishCategory Category, int Qty);
 
-public sealed record SummaryOffice(
-    long Id, string Name, string? Address, string? FloorNote, string? ContactName, string? ContactPhone);
+public sealed record SummaryAddress(
+    long Id, string Name, string? AddressText, string? FloorNote, string? ContactName, string? ContactPhone);
 
 /// <summary>Everything the three lists are made of; the Mini App's "Xulosa" screen shows the same data.</summary>
 public sealed record SummaryData(
     DailyMenu Menu,
     IReadOnlyList<SummaryOrder> Orders,
-    IReadOnlyDictionary<long, SummaryOffice> Offices)
+    IReadOnlyDictionary<long, SummaryAddress> Addresses)
 {
     /// <summary>Final once the deadline closed the menu; before that a "current state" preview.</summary>
     public bool Final => Menu.Status is MenuStatus.Closed or MenuStatus.Delivered;
@@ -48,19 +48,19 @@ public sealed record SummaryData(
         .OrderBy(line => line.Category).ThenBy(line => line.Name, StringComparer.Ordinal)
         .ToList();
 
-    /// <summary>Offices with orders, by name: the packing and delivery order.</summary>
-    public IReadOnlyList<SummaryOffice> OfficesInOrder => Orders.Select(order => order.OfficeId).Distinct()
-        .Select(id => Offices[id]).OrderBy(office => office.Name, StringComparer.Ordinal).ToList();
+    /// <summary>Addresses with orders, by name: the packing and delivery order.</summary>
+    public IReadOnlyList<SummaryAddress> AddressesInOrder => Orders.Select(order => order.AddressId).Distinct()
+        .Select(id => Addresses[id]).OrderBy(address => address.Name, StringComparer.Ordinal).ToList();
 
-    /// <summary>Cash the courier collects at an office: unpaid cash orders.</summary>
-    public long CashFor(long officeId) => Orders
-        .Where(order => order.OfficeId == officeId && order.PaymentMethod == OrderPaymentMethod.Cash && order.PaidStatus == PaidStatus.Unpaid)
+    /// <summary>Cash the courier collects at an address: unpaid cash orders.</summary>
+    public long CashFor(long addressId) => Orders
+        .Where(order => order.AddressId == addressId && order.PaymentMethod == OrderPaymentMethod.Cash && order.PaidStatus == PaidStatus.Unpaid)
         .Sum(order => order.Total);
 }
 
 /// <summary>
-/// The deadline summary (SPEC "Oshpaz paneli" 6): kitchen list (dish × portions), packing list (office → customer →
-/// dishes, comment and gift) and delivery list (offices in order, address, floor, contact and phone, cash to collect).
+/// The deadline summary (SPEC "Oshpaz paneli" 6): kitchen list (dish × portions), packing list (address → customer →
+/// dishes, comment and gift) and delivery list (addresses in order, address, floor, contact and phone, cash to collect).
 /// Rendered as plain text in the cook's language, one message per list, each split to Telegram's 4096 characters.
 /// Platform code: reads with the cook id explicit, so it works in a job, a webhook and a cook or customer request.
 /// </summary>
@@ -98,19 +98,19 @@ public sealed class DeadlineSummary(OshpazimDbContext db, BotTexts texts)
                     (application, rule) => new { OrderId = application.OrderId!.Value, rule.Value })
                 .ToListAsync(cancellationToken))
             .ToLookup(row => row.OrderId, row => BonusRuleValue.Read(row.Value).GiftText ?? "");
-        var officeIds = orders.Select(row => row.order.OfficeId).Distinct().ToList();
-        var offices = await Rows(db.Offices).Where(office => officeIds.Contains(office.Id) && office.CookId == cookId)
+        var addressIds = orders.Select(row => row.order.AddressId).Distinct().ToList();
+        var addresses = await Rows(db.Addresses).Where(address => addressIds.Contains(address.Id) && address.CookId == cookId)
             .ToDictionaryAsync(
-                office => office.Id,
-                office => new SummaryOffice(office.Id, office.Name, office.Address, office.FloorNote, office.ContactName, office.ContactPhone),
+                address => address.Id,
+                address => new SummaryAddress(address.Id, address.Name, address.AddressText, address.Floor, address.ContactName, address.ContactPhone),
                 cancellationToken);
 
         return new SummaryData(
             menu,
             orders.Select(row => new SummaryOrder(
-                row.order.Id, row.order.OfficeId, row.FirstName, [.. lines[row.order.Id]], row.order.Comment, [.. gifts[row.order.Id]],
+                row.order.Id, row.order.AddressId, row.FirstName, [.. lines[row.order.Id]], row.order.Comment, [.. gifts[row.order.Id]],
                 row.order.Total, row.order.PaymentMethod, row.order.PaidStatus, row.order.CreatedAt)).ToList(),
-            offices);
+            addresses);
     }
 
     /// <summary>The summary as messages: title and kitchen, packing, delivery.</summary>
@@ -133,10 +133,10 @@ public sealed class DeadlineSummary(OshpazimDbContext db, BotTexts texts)
         head.AppendJoin('\n', data.Kitchen.Select(line => string.Create(CultureInfo.InvariantCulture, $"{line.Name} × {line.Qty}")));
 
         var packing = new StringBuilder(Text(t, "cook.summary.packing"));
-        foreach (var office in data.OfficesInOrder)
+        foreach (var address in data.AddressesInOrder)
         {
-            packing.AppendLine().AppendLine().Append(office.Name);
-            foreach (var order in data.Orders.Where(order => order.OfficeId == office.Id).OrderBy(order => order.CustomerName, StringComparer.Ordinal))
+            packing.AppendLine().AppendLine().Append(address.Name);
+            foreach (var order in data.Orders.Where(order => order.AddressId == address.Id).OrderBy(order => order.CustomerName, StringComparer.Ordinal))
             {
                 packing.AppendLine().Append("• ").Append(order.CustomerName).Append(": ").Append(Items(order.Lines));
                 if (order.Comment is { } comment)
@@ -153,25 +153,25 @@ public sealed class DeadlineSummary(OshpazimDbContext db, BotTexts texts)
 
         var delivery = new StringBuilder(Text(t, "cook.summary.delivery"));
         var number = 0;
-        foreach (var office in data.OfficesInOrder)
+        foreach (var address in data.AddressesInOrder)
         {
-            var orders = data.Orders.Count(order => order.OfficeId == office.Id);
+            var orders = data.Orders.Count(order => order.AddressId == address.Id);
             delivery.AppendLine().AppendLine()
                 .Append(Count(++number)).Append(". ")
-                .Append(Text(t, "cook.summary.office", ("office", office.Name), ("orders", Count(orders))));
-            var address = string.Join(", ", new[] { office.Address, office.FloorNote }.Where(part => !string.IsNullOrWhiteSpace(part)));
-            if (address.Length > 0)
+                .Append(Text(t, "cook.summary.stop", ("address", address.Name), ("orders", Count(orders))));
+            var place = string.Join(", ", new[] { address.AddressText, address.FloorNote }.Where(part => !string.IsNullOrWhiteSpace(part)));
+            if (place.Length > 0)
             {
-                delivery.AppendLine().Append(Text(t, "cook.summary.address", ("address", address)));
+                delivery.AppendLine().Append(Text(t, "cook.summary.address", ("address", place)));
             }
 
-            var contact = string.Join(" ", new[] { office.ContactName, office.ContactPhone }.Where(part => !string.IsNullOrWhiteSpace(part)));
+            var contact = string.Join(" ", new[] { address.ContactName, address.ContactPhone }.Where(part => !string.IsNullOrWhiteSpace(part)));
             if (contact.Length > 0)
             {
                 delivery.AppendLine().Append(Text(t, "cook.summary.contact", ("contact", contact)));
             }
 
-            var cash = data.CashFor(office.Id);
+            var cash = data.CashFor(address.Id);
             if (cash > 0)
             {
                 delivery.AppendLine().Append(Text(t, "cook.summary.cash", ("amount", Format(cash))));

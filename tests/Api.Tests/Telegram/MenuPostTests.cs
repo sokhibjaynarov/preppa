@@ -172,7 +172,7 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
     {
         using var api = await CookApi.CreateAsync(fixture);
         var group = await GroupAsync(api);
-        await api.PutAsync<CookGroupResponse>($"/api/cook/groups/{group.Id}", new { language = "ru", officeIds = Array.Empty<long>() });
+        await api.PutAsync<CookGroupResponse>($"/api/cook/groups/{group.Id}", new { language = "ru", addressIds = Array.Empty<long>() });
         var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
         await PublishAsync(api, [group.Id], (plov.Id, 30_000, 5));
 
@@ -183,15 +183,15 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
-    public async Task BonusProgress_ShowsOnlyOfficesLinkedToTheGroup()
+    public async Task BonusProgress_ShowsOnlyAddressesLinkedToTheGroup()
     {
         using var api = await CookApi.CreateAsync(fixture);
-        var itPark = await api.PostAsync<OfficeResponse>("/api/cook/offices", new { name = "IT Park", deliveryFee = 5_000 });
-        var bank = await api.PostAsync<OfficeResponse>("/api/cook/offices", new { name = "Bank", deliveryFee = 5_000 });
+        var itPark = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797, deliveryFee = 5_000 });
+        var bank = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "Bank", lat = 41.3111, lng = 69.2797, deliveryFee = 5_000 });
         await api.PostAsync<BonusRuleResponse>("/api/cook/bonus-rules", new { type = "free_delivery", threshold = 3 });
         var itGroup = await GroupAsync(api);
         var plainGroup = await GroupAsync(api);
-        await api.PutAsync<CookGroupResponse>($"/api/cook/groups/{itGroup.Id}", new { language = "uz", officeIds = new[] { itPark.Id } });
+        await api.PutAsync<CookGroupResponse>($"/api/cook/groups/{itGroup.Id}", new { language = "uz", addressIds = new[] { itPark.Id } });
         var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
         var menu = await PublishAsync(api, [], (plov.Id, 30_000, null));
         await OrderAsync(api, menu, itPark.Id, "90 400 00 01");
@@ -293,7 +293,7 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
     public async Task Updater_SkipsGroupsWithoutTheBot()
     {
         using var api = await CookApi.CreateAsync(fixture);
-        var office = await api.PostAsync<OfficeResponse>("/api/cook/offices", new { name = "IT Park", deliveryFee = 5_000 });
+        var address = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797, deliveryFee = 5_000 });
         var group = await GroupAsync(api);
         var stillLinked = await GroupAsync(api);
         var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
@@ -308,7 +308,7 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
                     .SetProperty(row => row.BotRemovedAt, DateTimeOffset.UtcNow), Ct);
         }
 
-        await OrderAsync(api, menu, office.Id, "90 600 00 01");
+        await OrderAsync(api, menu, address.Id, "90 600 00 01");
 
         // Control: the group that still has the bot is edited; the one without it is not.
         await Telegram.WaitForAsync(call => call.BotId == api.Cook.BotId && call.Method == "editMessageText" && call.Field("chat_id") == Chat(stillLinked), Wait);
@@ -321,16 +321,16 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
     public async Task Updater_PermanentEditError_StopsEditingThatPost()
     {
         using var api = await CookApi.CreateAsync(fixture);
-        var office = await api.PostAsync<OfficeResponse>("/api/cook/offices", new { name = "IT Park", deliveryFee = 5_000 });
+        var address = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797, deliveryFee = 5_000 });
         var group = await GroupAsync(api);
         var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
         var menu = await PublishAsync(api, [group.Id], (plov.Id, 30_000, 5));
         await PostCallAsync(api, group, "sendMessage");
         Telegram.On(api.Cook.BotId, "editMessageText", _ => FakeTelegramResponse.Error(400, "Bad Request: message to edit not found"));
 
-        await OrderAsync(api, menu, office.Id, "90 600 00 02");
+        await OrderAsync(api, menu, address.Id, "90 600 00 02");
         await Telegram.WaitForAsync(call => call.BotId == api.Cook.BotId && call.Method == "editMessageText" && call.Field("chat_id") == Chat(group), Wait);
-        await OrderAsync(api, menu, office.Id, "90 600 00 03");
+        await OrderAsync(api, menu, address.Id, "90 600 00 03");
         await Task.Delay(fixture.UpdateInterval * 4, Ct);
 
         Assert.Single(Telegram.CallsTo(api.Cook.BotId, "editMessageText"), call => call.Field("chat_id") == Chat(group));
@@ -404,14 +404,14 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
     {
         Assert.Equal(TimeSpan.FromSeconds(30), new MenuPostOptions().UpdateInterval);
         using var api = await CookApi.CreateAsync(fixture);
-        var office = await api.PostAsync<OfficeResponse>("/api/cook/offices", new { name = "IT Park", deliveryFee = 5_000 });
+        var address = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797, deliveryFee = 5_000 });
         var group = await GroupAsync(api);
         var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
         var menu = await PublishAsync(api, [group.Id], (plov.Id, 30_000, 5));
         await PostCallAsync(api, group, "sendMessage");
 
         var watch = Stopwatch.StartNew();
-        await OrderAsync(api, menu, office.Id, "90 500 00 01");
+        await OrderAsync(api, menu, address.Id, "90 500 00 01");
         var edit = await Telegram.WaitForAsync(
             call => call.BotId == api.Cook.BotId && call.Method == "editMessageText" && call.Field("chat_id") == Chat(group), Wait);
         watch.Stop();
@@ -432,10 +432,10 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
     public async Task OrderByCustomer_UpdatesTheBonusProgressWithin30Seconds()
     {
         using var api = await CookApi.CreateAsync(fixture);
-        var itPark = await api.PostAsync<OfficeResponse>("/api/cook/offices", new { name = "IT Park", deliveryFee = 5_000 });
+        var itPark = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797, deliveryFee = 5_000 });
         await api.PostAsync<BonusRuleResponse>("/api/cook/bonus-rules", new { type = "free_delivery", threshold = 3 });
         var group = await GroupAsync(api);
-        await api.PutAsync<CookGroupResponse>($"/api/cook/groups/{group.Id}", new { language = "uz", officeIds = new[] { itPark.Id } });
+        await api.PutAsync<CookGroupResponse>($"/api/cook/groups/{group.Id}", new { language = "uz", addressIds = new[] { itPark.Id } });
         var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
         var menu = await PublishAsync(api, [group.Id], (plov.Id, 30_000, null));
         await PostCallAsync(api, group, "sendMessage");
@@ -464,7 +464,7 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
 
     private sealed record Group(long Id, long ChatId, string Title);
 
-    /// <summary>The signed group ref the post's button carries, so the Mini App offers only this group's offices.</summary>
+    /// <summary>The signed group ref the post's button carries, so the Mini App offers only this group's addresses.</summary>
     private string GroupRef(Group group) => fixture.Services.GetRequiredService<GroupRefs>().Create(group.Id);
 
     private static string Chat(Group group) => group.ChatId.ToString(CultureInfo.InvariantCulture);
@@ -483,8 +483,8 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
         return new Group(id, row.ChatId, title);
     }
 
-    /// <summary>A Telegram customer of the cook with a profile at <paramref name="officeId"/>, and their Mini App token.</summary>
-    private async Task<string> CustomerTokenAsync(CookApi api, long officeId)
+    /// <summary>A Telegram customer of the cook with a profile at <paramref name="addressId"/>, and their Mini App token.</summary>
+    private async Task<string> CustomerTokenAsync(CookApi api, long addressId)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
@@ -492,7 +492,7 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
         var user = new User { TelegramUserId = telegramId, FirstName = "Mijoz" };
         db.Users.Add(user);
         await db.SaveChangesAsync(Ct);
-        db.CookCustomers.Add(new CookCustomer { CookId = api.Cook.CookId, UserId = user.Id, OfficeId = officeId });
+        db.CookCustomers.Add(new CookCustomer { CookId = api.Cook.CookId, UserId = user.Id, DefaultAddressId = addressId });
         await db.SaveChangesAsync(Ct);
         return Customers.CustomerApi.Token(fixture.Services, api.Cook, user.Id, telegramId);
     }
@@ -519,9 +519,9 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
         return await api.PostAsync<MenuResponse>($"/api/cook/menus/{draft.Id}/publish", new { groupIds });
     }
 
-    private static async Task OrderAsync(CookApi api, MenuResponse menu, long officeId, string phone)
+    private static async Task OrderAsync(CookApi api, MenuResponse menu, long addressId, string phone)
     {
-        var customer = await api.PostAsync<CookCustomerResponse>("/api/cook/customers", new { name = "Mijoz", phone, officeId });
+        var customer = await api.PostAsync<CookCustomerResponse>("/api/cook/customers", new { name = "Mijoz", phone, addressId });
         await api.PostAsync<PlacedOrderResponse>($"/api/cook/menus/{menu.Id}/orders", new
         {
             clientRequestId = Guid.NewGuid(), cookCustomerId = customer.Id, items = new[] { new { menuItemId = menu.Items[0].Id, qty = 1 } }, paymentMethod = "cash",

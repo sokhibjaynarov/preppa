@@ -8,8 +8,8 @@ using Oshpazim.Infrastructure.Persistence;
 
 namespace Oshpazim.Api.Cooks;
 
-/// <param name="OfficeId">Optional: one of the cook's active offices.</param>
-public sealed record PhoneCustomerRequest(string? Name, string? Phone, long? OfficeId);
+/// <param name="AddressId">Optional: one of the cook's active addresses.</param>
+public sealed record PhoneCustomerRequest(string? Name, string? Phone, long? AddressId);
 
 /// <summary>
 /// The cook's customers (SPEC "Mijoz profillari"). A phone customer — someone who does not use Telegram — is added
@@ -40,7 +40,7 @@ public static class CookCustomerEndpoints
                 .OrderBy(customer => customer.User.FirstName)
                 .Take(200)
                 .Select(customer => new CookCustomerResponse(
-                    customer.Id, customer.UserId, customer.User.FirstName, customer.User.Phone, customer.OfficeId))
+                    customer.Id, customer.UserId, customer.User.FirstName, customer.User.Phone, customer.DefaultAddressId))
                 .ToListAsync(cancellationToken));
         });
 
@@ -59,10 +59,10 @@ public static class CookCustomerEndpoints
                 errors["phone"] = ["Not a phone number."];
             }
 
-            if (request.OfficeId is long officeId
-                && !await db.Offices.AnyAsync(office => office.Id == officeId && office.Active, cancellationToken))
+            if (request.AddressId is long addressId
+                && !await db.Addresses.AnyAsync(address => address.Id == addressId && address.Active, cancellationToken))
             {
-                errors["officeId"] = ["Unknown office."];
+                errors["addressId"] = ["Unknown address."];
             }
 
             if (errors.Count > 0)
@@ -81,13 +81,13 @@ public static class CookCustomerEndpoints
             {
                 CookId = user.GetCookId(),
                 User = new User { FirstName = name!, Phone = phone },
-                OfficeId = request.OfficeId,
+                DefaultAddressId = request.AddressId,
             };
             db.CookCustomers.Add(profile);
             await db.SaveChangesAsync(cancellationToken);
             return TypedResults.Created(
                 $"/api/cook/customers/{profile.Id}",
-                new CookCustomerResponse(profile.Id, profile.UserId, name!, phone, profile.OfficeId));
+                new CookCustomerResponse(profile.Id, profile.UserId, name!, phone, profile.DefaultAddressId));
         });
 
         return endpoints;

@@ -1,32 +1,33 @@
 namespace Oshpazim.Domain.Bonuses;
 
-/// <summary>A live (not cancelled) order of the closing menu, as the bonus calculation sees it. Whole so'm.</summary>
-public sealed record BonusOrder(long OrderId, long OfficeId, long Subtotal, long DeliveryFee);
+/// <summary>A live (not cancelled) order of the closing menu, as the bonus calculation sees it. Whole so'm.
+/// <see cref="Shared"/> false (a personal address): it neither counts towards a threshold nor gets a bonus.</summary>
+public sealed record BonusOrder(long OrderId, long AddressId, long Subtotal, long DeliveryFee, bool Shared = true);
 
 /// <summary>
-/// An active office threshold rule. <see cref="OfficeId"/> null applies to every office. <see cref="DiscountPercent"/>
+/// An active address threshold rule. <see cref="AddressId"/> null applies to every address. <see cref="DiscountPercent"/>
 /// is set for <see cref="BonusType.Discount"/> (1–100), <see cref="GiftText"/> for <see cref="BonusType.Gift"/>.
 /// </summary>
-public sealed record BonusRuleInput(long Id, long? OfficeId, BonusType Type, int Threshold, int? DiscountPercent, string? GiftText);
+public sealed record BonusRuleInput(long Id, long? AddressId, BonusType Type, int Threshold, int? DiscountPercent, string? GiftText);
 
 /// <summary>One rule applied to one order; <see cref="Amount"/> is the so'm it took off (0 for a gift).</summary>
 public sealed record AppliedBonus(long RuleId, BonusType Type, long Amount, string? GiftText);
 
-/// <summary>An order's final amounts after the office bonuses: Total = Subtotal + DeliveryFee − Discount, never below 0.</summary>
+/// <summary>An order's final amounts after the address bonuses: Total = Subtotal + DeliveryFee − Discount, never below 0.</summary>
 public sealed record OrderBonus(long OrderId, long DeliveryFee, long Discount, long Total, IReadOnlyList<AppliedBonus> Applied);
 
 /// <summary>
-/// Office threshold bonuses (SPEC "Bonuslar, to'lov va qarz hisobi"), computed once and finally when the deadline
+/// Address threshold bonuses (SPEC "Bonuslar, to'lov va qarz hisobi"), computed once and finally when the deadline
 /// closes the menu:
 /// <list type="bullet">
-/// <item>An office counts its live orders of the menu; cancelled orders are never passed in, so they do not count.</item>
-/// <item>Per office and per bonus type only the highest reached threshold applies. On equal thresholds the office's own
-/// rule beats an all-office rule, then the larger discount, then the older rule.</item>
+/// <item>An address counts its live orders of the menu; cancelled orders are never passed in, so they do not count.</item>
+/// <item>Per address and per bonus type only the highest reached threshold applies. On equal thresholds the address's own
+/// rule beats an all-address rule, then the larger discount, then the older rule.</item>
 /// <item>Different types add up: free delivery removes the delivery fee, a discount takes a whole-so'm percent of the
 /// dishes (subtotal, rounded down; never the delivery fee), a gift goes to the packing list.</item>
 /// </list>
 /// </summary>
-public static class OfficeBonuses
+public static class AddressBonuses
 {
     public static IReadOnlyList<OrderBonus> Apply(IReadOnlyCollection<BonusOrder> orders, IReadOnlyCollection<BonusRuleInput> rules)
     {
@@ -34,10 +35,15 @@ public static class OfficeBonuses
         ArgumentNullException.ThrowIfNull(rules);
 
         var result = new List<OrderBonus>(orders.Count);
-        foreach (var office in orders.GroupBy(order => order.OfficeId))
+        foreach (var order in orders.Where(order => !order.Shared))
         {
-            var reached = Reached(office.Key, office.Count(), rules);
-            foreach (var order in office)
+            result.Add(new OrderBonus(order.OrderId, order.DeliveryFee, 0, order.Subtotal + order.DeliveryFee, []));
+        }
+
+        foreach (var address in orders.Where(order => order.Shared).GroupBy(order => order.AddressId))
+        {
+            var reached = Reached(address.Key, address.Count(), rules);
+            foreach (var order in address)
             {
                 result.Add(ApplyTo(order, reached));
             }
@@ -46,16 +52,16 @@ public static class OfficeBonuses
         return result.OrderBy(order => order.OrderId).ToList();
     }
 
-    /// <summary>The rules an office with <paramref name="count"/> live orders gets: at most one per type.</summary>
-    public static IReadOnlyList<BonusRuleInput> Reached(long officeId, int count, IReadOnlyCollection<BonusRuleInput> rules)
+    /// <summary>The rules an address with <paramref name="count"/> live orders gets: at most one per type.</summary>
+    public static IReadOnlyList<BonusRuleInput> Reached(long addressId, int count, IReadOnlyCollection<BonusRuleInput> rules)
     {
         ArgumentNullException.ThrowIfNull(rules);
         return rules
-            .Where(rule => (rule.OfficeId is null || rule.OfficeId == officeId) && rule.Threshold <= count)
+            .Where(rule => (rule.AddressId is null || rule.AddressId == addressId) && rule.Threshold <= count)
             .GroupBy(rule => rule.Type)
             .Select(type => type
                 .OrderByDescending(rule => rule.Threshold)
-                .ThenByDescending(rule => rule.OfficeId is not null)
+                .ThenByDescending(rule => rule.AddressId is not null)
                 .ThenByDescending(rule => rule.DiscountPercent ?? 0)
                 .ThenBy(rule => rule.Id)
                 .First())

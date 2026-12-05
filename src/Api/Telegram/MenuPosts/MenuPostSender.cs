@@ -100,7 +100,7 @@ public sealed class MenuPostSender(
             }
             catch (BotCallFailedException refused) when (photo is not null && refused.ErrorCode == 400)
             {
-                // Many office groups let members send text but not media: the menu still goes out, as text.
+                // Many address groups let members send text but not media: the menu still goes out, as text.
                 logger.LogWarning("Menu post {PostId}: photo refused ({Error}); posting text.", post.Id, Describe(refused));
                 photo = null;
                 message = await SendTextAsync(target, group.ChatId, rendered, cancellationToken);

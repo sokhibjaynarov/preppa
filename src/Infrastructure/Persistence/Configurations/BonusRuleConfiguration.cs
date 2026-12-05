@@ -13,9 +13,9 @@ internal sealed class BonusRuleConfiguration : IEntityTypeConfiguration<BonusRul
             table.HasCheckConstraint("ck_bonus_rules_threshold_positive", "threshold > 0"));
         builder.HasAlternateKey(rule => new { rule.Id, rule.CookId });
         builder.HasOne<Cook>().WithMany().HasForeignKey(rule => rule.CookId);
-        builder.HasOne<Office>().WithMany()
-            .HasForeignKey(rule => new { rule.OfficeId, rule.CookId })
-            .HasPrincipalKey(office => new { office.Id, office.CookId });
+        builder.HasOne<Address>().WithMany()
+            .HasForeignKey(rule => new { rule.AddressId, rule.CookId })
+            .HasPrincipalKey(address => new { address.Id, address.CookId });
         builder.Property(rule => rule.Value).HasColumnType("jsonb");
     }
 }

@@ -2,31 +2,31 @@ using Oshpazim.Domain.Bonuses;
 
 namespace Oshpazim.Domain.Tests;
 
-/// <summary>SPEC "Bonuslar": the office threshold rules, applied once when the menu closes.</summary>
-public sealed class OfficeBonusesTests
+/// <summary>SPEC "Bonuslar": the address threshold rules, applied once when the menu closes.</summary>
+public sealed class AddressBonusesTests
 {
     private const long ItPark = 1;
     private const long Bank = 2;
 
-    private static BonusOrder Order(long id, long office = ItPark, long subtotal = 30_000, long fee = 5_000) =>
-        new(id, office, subtotal, fee);
+    private static BonusOrder Order(long id, long address = ItPark, long subtotal = 30_000, long fee = 5_000) =>
+        new(id, address, subtotal, fee);
 
-    private static List<BonusOrder> Orders(int count, long office = ItPark, long firstId = 1) =>
-        Enumerable.Range(0, count).Select(i => Order(firstId + i, office)).ToList();
+    private static List<BonusOrder> Orders(int count, long address = ItPark, long firstId = 1) =>
+        Enumerable.Range(0, count).Select(i => Order(firstId + i, address)).ToList();
 
-    private static BonusRuleInput FreeDelivery(long id, int threshold, long? office = null) =>
-        new(id, office, BonusType.FreeDelivery, threshold, null, null);
+    private static BonusRuleInput FreeDelivery(long id, int threshold, long? address = null) =>
+        new(id, address, BonusType.FreeDelivery, threshold, null, null);
 
-    private static BonusRuleInput Discount(long id, int threshold, int percent, long? office = null) =>
-        new(id, office, BonusType.Discount, threshold, percent, null);
+    private static BonusRuleInput Discount(long id, int threshold, int percent, long? address = null) =>
+        new(id, address, BonusType.Discount, threshold, percent, null);
 
-    private static BonusRuleInput Gift(long id, int threshold, string text, long? office = null) =>
-        new(id, office, BonusType.Gift, threshold, null, text);
+    private static BonusRuleInput Gift(long id, int threshold, string text, long? address = null) =>
+        new(id, address, BonusType.Gift, threshold, null, text);
 
     [Fact]
-    public void ThresholdReached_EveryOrderOfTheOfficeGetsFreeDelivery()
+    public void ThresholdReached_EveryOrderOfTheAddressGetsFreeDelivery()
     {
-        var result = OfficeBonuses.Apply(Orders(10), [FreeDelivery(1, 10)]);
+        var result = AddressBonuses.Apply(Orders(10), [FreeDelivery(1, 10)]);
 
         Assert.Equal(10, result.Count);
         Assert.All(result, order =>
@@ -41,7 +41,7 @@ public sealed class OfficeBonusesTests
     [Fact]
     public void OneBelowThreshold_NoBonus()
     {
-        var result = OfficeBonuses.Apply(Orders(9), [FreeDelivery(1, 10)]);
+        var result = AddressBonuses.Apply(Orders(9), [FreeDelivery(1, 10)]);
 
         Assert.All(result, order =>
         {
@@ -52,11 +52,11 @@ public sealed class OfficeBonusesTests
     }
 
     [Fact]
-    public void OfficesCountSeparately()
+    public void AddressesCountSeparately()
     {
         var orders = Orders(10, ItPark).Concat(Orders(3, Bank, firstId: 100)).ToList();
 
-        var result = OfficeBonuses.Apply(orders, [FreeDelivery(1, 10)]);
+        var result = AddressBonuses.Apply(orders, [FreeDelivery(1, 10)]);
 
         Assert.All(result.Where(order => order.OrderId < 100), order => Assert.Equal(0, order.DeliveryFee));
         Assert.All(result.Where(order => order.OrderId >= 100), order => Assert.Equal(5_000, order.DeliveryFee));
@@ -65,7 +65,7 @@ public sealed class OfficeBonusesTests
     [Fact]
     public void SameType_OnlyTheHighestReachedThresholdApplies()
     {
-        var result = OfficeBonuses.Apply(Orders(20), [Discount(1, 10, 5), Discount(2, 20, 10), Discount(3, 30, 20)]);
+        var result = AddressBonuses.Apply(Orders(20), [Discount(1, 10, 5), Discount(2, 20, 10), Discount(3, 30, 20)]);
 
         Assert.All(result, order =>
         {
@@ -77,17 +77,17 @@ public sealed class OfficeBonusesTests
     }
 
     [Fact]
-    public void EqualThresholds_OfficeRuleBeatsAllOfficeRule()
+    public void EqualThresholds_AddressRuleBeatsAllAddressRule()
     {
-        var result = OfficeBonuses.Apply(Orders(10), [Discount(1, 10, 20), Discount(2, 10, 5, office: ItPark)]);
+        var result = AddressBonuses.Apply(Orders(10), [Discount(1, 10, 20), Discount(2, 10, 5, address: ItPark)]);
 
         Assert.All(result, order => Assert.Equal(2, Assert.Single(order.Applied).RuleId));
     }
 
     [Fact]
-    public void AnotherOfficesRule_DoesNotApply()
+    public void AnotherAddressesRule_DoesNotApply()
     {
-        var result = OfficeBonuses.Apply(Orders(10), [FreeDelivery(1, 1, office: Bank)]);
+        var result = AddressBonuses.Apply(Orders(10), [FreeDelivery(1, 1, address: Bank)]);
 
         Assert.All(result, order => Assert.Empty(order.Applied));
     }
@@ -95,7 +95,7 @@ public sealed class OfficeBonusesTests
     [Fact]
     public void DifferentTypes_AddUp()
     {
-        var result = OfficeBonuses.Apply(Orders(15), [FreeDelivery(1, 10), Discount(2, 15, 10), Gift(3, 15, "Kompot")]);
+        var result = AddressBonuses.Apply(Orders(15), [FreeDelivery(1, 10), Discount(2, 15, 10), Gift(3, 15, "Kompot")]);
 
         Assert.All(result, order =>
         {
@@ -109,7 +109,7 @@ public sealed class OfficeBonusesTests
     [Fact]
     public void Discount_IsOnDishesOnlyAndRoundedDown()
     {
-        var result = OfficeBonuses.Apply([Order(1, subtotal: 33_333, fee: 5_000)], [Discount(1, 1, 5)]);
+        var result = AddressBonuses.Apply([Order(1, subtotal: 33_333, fee: 5_000)], [Discount(1, 1, 5)]);
 
         var order = Assert.Single(result);
         Assert.Equal(1_666, order.Discount); // 5% of 33 333 = 1 666.65 → 1 666; the 5 000 fee is not discounted
@@ -119,20 +119,20 @@ public sealed class OfficeBonusesTests
     [Fact]
     public void FullDiscountAndFreeDelivery_TotalIsZero()
     {
-        var result = OfficeBonuses.Apply([Order(1)], [Discount(1, 1, 100), FreeDelivery(2, 1)]);
+        var result = AddressBonuses.Apply([Order(1)], [Discount(1, 1, 100), FreeDelivery(2, 1)]);
 
         Assert.Equal(0, Assert.Single(result).Total);
     }
 
     [Fact]
     public void NoOrders_NothingApplied() =>
-        Assert.Empty(OfficeBonuses.Apply([], [FreeDelivery(1, 0)]));
+        Assert.Empty(AddressBonuses.Apply([], [FreeDelivery(1, 0)]));
 
     [Theory]
     [InlineData(0)]
     [InlineData(101)]
     public void Discount_OutOfRangePercent_Throws(int percent) =>
-        Assert.Throws<ArgumentOutOfRangeException>(() => OfficeBonuses.Discount(10_000, percent));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AddressBonuses.Discount(10_000, percent));
 
     [Fact]
     public void RuleValue_BrokenDiscount_Throws()
@@ -147,5 +147,22 @@ public sealed class OfficeBonusesTests
     {
         Assert.Equal("Kompot", BonusRuleValue.ToInput(new BonusRule { Type = BonusType.Gift, Value = """{"text":"Kompot"}""" }).GiftText);
         Assert.Equal(5, BonusRuleValue.ToInput(new BonusRule { Type = BonusType.Discount, Value = """{"percent":5}""" }).DiscountPercent);
+    }
+
+    [Fact]
+    public void PersonalAddressOrders_NeitherCountTowardsNorGetAThresholdBonus()
+    {
+        // SPEC "Bonus qoidalari": orders at a personal address do not count and get no threshold bonus.
+        var personal = Enumerable.Range(1, 10).Select(i => Order(i, address: 100 + i) with { Shared = false }).ToList();
+        var shared = Orders(9, firstId: 20);
+
+        var result = AddressBonuses.Apply([.. personal, .. shared], [FreeDelivery(1, 10), FreeDelivery(2, 1)]);
+
+        Assert.All(result.Where(order => order.OrderId < 20), order =>
+        {
+            Assert.Empty(order.Applied);
+            Assert.Equal(5_000, order.DeliveryFee);
+        });
+        Assert.All(result.Where(order => order.OrderId >= 20), order => Assert.Equal(0, order.DeliveryFee));
     }
 }

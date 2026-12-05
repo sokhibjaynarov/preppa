@@ -15,11 +15,11 @@ public sealed class OrderEndpointsTests(ApiPostgresFixture fixture)
     public async Task PhoneCustomer_CreateAndList()
     {
         using var api = await CookApi.CreateAsync(fixture);
-        var office = await OfficeAsync(api);
+        var address = await AddressAsync(api);
 
-        var created = await api.PostAsync<CookCustomerResponse>("/api/cook/customers", new { name = "Dilnoza", phone = "90 111 22 33", officeId = office });
+        var created = await api.PostAsync<CookCustomerResponse>("/api/cook/customers", new { name = "Dilnoza", phone = "90 111 22 33", addressId = address });
 
-        Assert.Equal(("Dilnoza", "+998901112233", (long?)office), (created.FirstName, created.Phone, created.OfficeId));
+        Assert.Equal(("Dilnoza", "+998901112233", (long?)address), (created.FirstName, created.Phone, created.AddressId));
         var list = await api.GetAsync<List<CookCustomerResponse>>("/api/cook/customers?query=dil");
         Assert.Equal([created.Id], list.Select(customer => customer.Id));
         Assert.Empty(await api.GetAsync<List<CookCustomerResponse>>("/api/cook/customers?query=zzz"));
@@ -56,13 +56,13 @@ public sealed class OrderEndpointsTests(ApiPostgresFixture fixture)
     public async Task Place_OnBehalf_CreatesOrderWithAmounts()
     {
         using var api = await CookApi.CreateAsync(fixture);
-        var (menu, customer, office) = await SetupAsync(api);
+        var (menu, customer, address) = await SetupAsync(api);
 
         var placed = await PlaceAsync(api, menu, customer, (menu.Items[0].Id, 2));
 
         Assert.Equal(HttpStatusCode.Created, placed.Status);
         var order = placed.Body!.Order;
-        Assert.Equal((customer, office, 60_000L, 5_000L, 65_000L, OrderStatus.Accepted), (order.CustomerId, order.OfficeId, order.Subtotal, order.DeliveryFee, order.Total, order.Status));
+        Assert.Equal((customer, address, 60_000L, 5_000L, 65_000L, OrderStatus.Accepted), (order.CustomerId, order.AddressId, order.Subtotal, order.DeliveryFee, order.Total, order.Status));
         Assert.Equal("Dilnoza", order.CustomerName);
         Assert.Equal([(menu.Items[0].Id, 2)], order.Items.Select(item => (item.MenuItemId, item.Qty)));
     }
@@ -125,13 +125,13 @@ public sealed class OrderEndpointsTests(ApiPostgresFixture fixture)
     public async Task ChangeAndCancel_MovePortions()
     {
         using var api = await CookApi.CreateAsync(fixture);
-        var (menu, customer, office) = await SetupAsync(api);
+        var (menu, customer, address) = await SetupAsync(api);
         var placed = await PlaceAsync(api, menu, customer, (menu.Items[0].Id, 2));
         var orderId = placed.Body!.Order.Id;
 
         var changed = await api.PutAsync<PlacedOrderResponse>($"/api/cook/orders/{orderId}", new
         {
-            officeId = office, items = new[] { new { menuItemId = menu.Items[0].Id, qty = 4 } }, paymentMethod = "card", comment = "Piyozsiz",
+            addressId = address, items = new[] { new { menuItemId = menu.Items[0].Id, qty = 4 } }, paymentMethod = "card", comment = "Piyozsiz",
         });
         Assert.Equal((4, OrderPaymentMethod.Card, "Piyozsiz"), (changed.Order.Items.Single().Qty, changed.Order.PaymentMethod, changed.Order.Comment));
         Assert.Equal(4, (await api.GetAsync<MenuResponse>($"/api/cook/menus/{menu.Id}")).Items[0].SoldCount);
@@ -142,14 +142,14 @@ public sealed class OrderEndpointsTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
-    public async Task MenuOrders_ListsWithDishAndOfficeTotals()
+    public async Task MenuOrders_ListsWithDishAndAddressTotals()
     {
         using var api = await CookApi.CreateAsync(fixture);
-        var (menu, customer, office) = await SetupAsync(api);
-        var other = await api.PostAsync<CookCustomerResponse>("/api/cook/customers", new { name = "Jasur", phone = "90 222 33 44", officeId = office });
+        var (menu, customer, address) = await SetupAsync(api);
+        var other = await api.PostAsync<CookCustomerResponse>("/api/cook/customers", new { name = "Jasur", phone = "90 222 33 44", addressId = address });
         await PlaceAsync(api, menu, customer, (menu.Items[0].Id, 2));
         await PlaceAsync(api, menu, other.Id, (menu.Items[0].Id, 1));
-        var cancelled = await api.PostAsync<CookCustomerResponse>("/api/cook/customers", new { name = "Bekor", phone = "90 222 33 45", officeId = office });
+        var cancelled = await api.PostAsync<CookCustomerResponse>("/api/cook/customers", new { name = "Bekor", phone = "90 222 33 45", addressId = address });
         var toCancel = await PlaceAsync(api, menu, cancelled.Id, (menu.Items[0].Id, 1));
         await api.PostAsync<PlacedOrderResponse>($"/api/cook/orders/{toCancel.Body!.Order.Id}/cancel", new { });
 
@@ -158,8 +158,8 @@ public sealed class OrderEndpointsTests(ApiPostgresFixture fixture)
         Assert.Equal(3, list.Orders.Count);
         var dish = Assert.Single(list.Dishes);
         Assert.Equal((menu.Items[0].Id, 3), (dish.MenuItemId, dish.Qty));
-        var byOffice = Assert.Single(list.Offices);
-        Assert.Equal((office, 2, 65_000L + 35_000L), (byOffice.OfficeId, byOffice.Orders, byOffice.Total));
+        var byAddress = Assert.Single(list.Addresses);
+        Assert.Equal((address, 2, 65_000L + 35_000L), (byAddress.AddressId, byAddress.Orders, byAddress.Total));
     }
 
     // ---- Isolation ----
@@ -169,16 +169,16 @@ public sealed class OrderEndpointsTests(ApiPostgresFixture fixture)
     {
         using var a = await CookApi.CreateAsync(fixture);
         using var b = await CookApi.CreateAsync(fixture);
-        var (menuB, customerB, officeB) = await SetupAsync(b);
+        var (menuB, customerB, addressB) = await SetupAsync(b);
         var orderB = (await PlaceAsync(b, menuB, customerB, (menuB.Items[0].Id, 1))).Body!.Order.Id;
-        var (menuA, _, officeA) = await SetupAsync(a);
+        var (menuA, _, addressA) = await SetupAsync(a);
 
         HttpResponseMessage[] responses =
         [
             await a.Client.GetAsync($"/api/cook/menus/{menuB.Id}/orders", Ct),
             await a.Client.GetAsync($"/api/cook/orders/{orderB}", Ct),
             await a.Client.GetAsync($"/api/cook/customers/{customerB}", Ct),
-            await a.Client.PutAsJsonAsync($"/api/cook/orders/{orderB}", new { officeId = officeA, items = new[] { new { menuItemId = menuB.Items[0].Id, qty = 2 } }, paymentMethod = "cash" }, CookApi.Json, Ct),
+            await a.Client.PutAsJsonAsync($"/api/cook/orders/{orderB}", new { addressId = addressA, items = new[] { new { menuItemId = menuB.Items[0].Id, qty = 2 } }, paymentMethod = "cash" }, CookApi.Json, Ct),
             await a.Client.PostAsJsonAsync($"/api/cook/orders/{orderB}/cancel", new { }, Ct),
             await PostOrderAsync(a, menuB.Id, customerB, Guid.NewGuid(), (menuB.Items[0].Id, 1)),
         ];
@@ -190,22 +190,22 @@ public sealed class OrderEndpointsTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.BadRequest, foreignCustomer.StatusCode);
         Assert.DoesNotContain(customerB, (await a.GetAsync<List<CookCustomerResponse>>("/api/cook/customers")).Select(c => c.Id));
         Assert.Equal(1, (await b.GetAsync<MenuResponse>($"/api/cook/menus/{menuB.Id}")).Items[0].SoldCount);
-        _ = officeB;
+        _ = addressB;
     }
 
     // ---- helpers ----
 
-    private static async Task<long> OfficeAsync(CookApi api) =>
-        (await api.PostAsync<OfficeResponse>("/api/cook/offices", new { name = "IT Park", deliveryFee = 5_000 })).Id;
+    private static async Task<long> AddressAsync(CookApi api) =>
+        (await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797, deliveryFee = 5_000 })).Id;
 
-    /// <summary>An open menu (plov 30 000, limit 5), an office with 5 000 delivery and a phone customer there.</summary>
-    private static async Task<(MenuResponse Menu, long Customer, long Office)> SetupAsync(CookApi api)
+    /// <summary>An open menu (plov 30 000, limit 5), an address with 5 000 delivery and a phone customer there.</summary>
+    private static async Task<(MenuResponse Menu, long Customer, long Address)> SetupAsync(CookApi api)
     {
-        var office = await OfficeAsync(api);
+        var address = await AddressAsync(api);
         var menu = await MenuEndpointsTests.PublishedAsync(api);
         var customer = await api.PostAsync<CookCustomerResponse>(
-            "/api/cook/customers", new { name = "Dilnoza", phone = $"90 {Random.Shared.Next(100, 999)} {Random.Shared.Next(10, 99)} {Random.Shared.Next(10, 99)}", officeId = office });
-        return (menu, customer.Id, office);
+            "/api/cook/customers", new { name = "Dilnoza", phone = $"90 {Random.Shared.Next(100, 999)} {Random.Shared.Next(10, 99)} {Random.Shared.Next(10, 99)}", addressId = address });
+        return (menu, customer.Id, address);
     }
 
     private static Task<(HttpStatusCode Status, PlacedOrderResponse? Body)> PlaceAsync(
