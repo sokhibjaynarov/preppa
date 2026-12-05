@@ -1,6 +1,6 @@
 # Oshpazim — ishni topshirish
 
-2026-yil 5-dekabr holatiga. Qoidalar va tuzoqlar `CLAUDE.md`da, mahsulot talablari `docs/SPEC.md`da. Bu faylda qolgan kontekst bor: holat, qabul qilingan qarorlar, ochiq savollar, keyingi qadamlar. Uni yangilab boring.
+2026-yil 5-dekabr holatiga. Qoidalar va tuzoqlar `CLAUDE.md`da, mahsulot talablari `docs/SPEC.md`da, 2-bosqich jarayoni `docs/BOSHLASH-2.md`da. Bu faylda qolgan kontekst bor: holat, qabul qilingan qarorlar, ochiq savollar, keyingi qadamlar. Uni yangilab boring.
 
 ## Holat
 
@@ -35,6 +35,12 @@
   - Xarita tile'larini o'z serverimiz orqali proxy yoki kesh qilish, yoki OpenFreeMap'ni self-host qilish. Shunda tashqi xizmat mijozning IP manzilini ko'rmaydi.
   - "Sodiqlik" bonusi.
 
+**2-bosqich tartibi (2026-12-05, egasi tasdiqlagan).**
+- 2-bosqich (9–15-qadamlar) va xavfsiz deploy (NightlyBackup, `update.sh`) to'liq pilotdan oldin quriladi. Pilot 15-qadamdan keyin o'tadi (kamida 2 hafta, `docs/PILOT.md`); natijasi 3-bosqich rejasiga ta'sir qiladi. Jarayon: `docs/BOSHLASH-2.md`.
+
+**Zaxira R2'da (2026-12-05, egasi tasdiqlagan).**
+- R2'da faqat age bilan shifrlangan zaxira turadi; maxfiy kalit faqat owner'da; egasi 2026-12-05 da qaror qilgan.
+
 **Telefon tasdig'i (2026-12-03).** `POST /api/customer/phone` faqat kutilayotgan so'rov yozadi (10 daqiqa). Telefon `/tg/{botId}` webhook'iga shaxsiy chatda `contact.user_id == from.id` bo'lgan contact xabari kelgandagina tasdiqlanadi. Onboarding telefonni `cook_customers` profili yaratilishidan oldin tasdiqlaydi, aks holda telefon profillarini birlashtirish o'tkazib yuboriladi. Bu SPEC'da ham, CLAUDE.md'da ham yozilgan.
 
 ## Ochiq savollar (egasiga)
@@ -47,7 +53,7 @@
 ## Keyingi qadamlar
 
 1. **9-qadam (manzillar) rejasi.** Egasi aytganda boshlanadi. `CLAUDE.md` → "Working style" bo'yicha: avval SPEC checklist'i bilan reja ko'rsatiladi va tasdiq kutiladi. Reja `docs/superpowers/plans/` ga yoziladi, oldingi qadamlar rejalari formatida (o'zbekcha). Branch: `step-9-addresses`.
-2. 10–16-qadamlar SPEC "Qurish tartibi" bo'yicha.
+2. 10–16-qadamlar SPEC "Qurish tartibi" va `docs/BOSHLASH-2.md` bo'yicha. 15-qadamdan keyin, pilotdan oldin: NightlyBackup va `deploy/update.sh`.
 
 **9-qadam uchun kodni o'rganish natijalari** (2026-12-05, reja yozilmagan):
 - **Hajm.** "office" so'zi `src`, `tests`, `web` ichida ~110 faylda, ~1060 marta uchraydi (migratsiyalarsiz). `web/admin`da uchramaydi.

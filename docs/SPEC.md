@@ -83,7 +83,7 @@ Repozitoriy tuzilmasi:
 
 Hosting: "Shaxsga doir ma'lumotlar to'g'risida"gi qonunning 27-1-moddasi fuqarolar ma'lumotlarini O'zbekistondagi serverlarda saqlashni talab qilgan ([kun.uz](https://kun.uz/news/2021/06/16/ijtimoiy-tarmoqlarga-oid-bahsli-qonun-xavotirlar-va-taxminlar)). 2026-yil martdagi o'zgartirishdan keyin ayrim toifalarni shartlar bilan xorijda saqlash mumkin bo'ldi ([spot.uz](https://www.spot.uz/oz/2026/03/27/personal-information/)). Platforma mijozlarning ismi va telefonini saqlaydi, shuning uchun eng xavfsiz yo'l serverni O'zbekistonda joylash. Aniq talabni yurist bilan tekshiring.
 
-Ma'lumotlar qayerda saqlanadi: taom rasmlari shaxsiy ma'lumot emas, shuning uchun ular Cloudflare R2'da turadi. R2'da chiqish trafigi uchun to'lov yo'q, bepul tarifda oyiga 10 GB saqlash bor ([narxlar](https://developers.cloudflare.com/r2/pricing/)). Mijozlarning ismi, telefoni va manzillari (koordinatalar bilan) bo'lgan PostgreSQL O'zbekistondagi serverda ishlaydi. Xarita tile'larini mijozning brauzeri OpenFreeMap'dan oladi: u yerda hech narsa saqlanmaydi, lekin so'ralgan tile'lar xaritaning qaysi hududi ko'rilganini bildiradi. Zaxiralar R2'ga shifrlangan holda yuboriladi: Cloudflare ularni o'qiy olmaydi, kalit faqat sizda. Shifrlangan bo'lsa ham, bu shaxsiy ma'lumotni chet eldagi serverda saqlash deb hisoblanishi mumkin. Shuning uchun ishga tushirishdan oldin yurist bilan tekshiring; ruxsat bo'lmasa, zaxira O'zbekistondagi ikkinchi serverga yoziladi.
+Ma'lumotlar qayerda saqlanadi: taom rasmlari shaxsiy ma'lumot emas, shuning uchun ular Cloudflare R2'da turadi. R2'da chiqish trafigi uchun to'lov yo'q, bepul tarifda oyiga 10 GB saqlash bor ([narxlar](https://developers.cloudflare.com/r2/pricing/)). Mijozlarning ismi, telefoni va manzillari (koordinatalar bilan) bo'lgan PostgreSQL O'zbekistondagi serverda ishlaydi. Xarita tile'larini mijozning brauzeri OpenFreeMap'dan oladi: u yerda hech narsa saqlanmaydi, lekin so'ralgan tile'lar xaritaning qaysi hududi ko'rilganini bildiradi. R2'da faqat age bilan shifrlangan zaxira turadi; maxfiy kalit faqat owner'da; egasi 2026-12-05 da qaror qilgan.
 
 ## Kunlik buyurtma jarayoni
 
@@ -713,7 +713,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 
 ## Qurish tartibi va AI bilan ishlash
 
-AI'ga hujjatni bir yo'la bermang: bo'limma-bo'lim qurdiring va har qadamdan keyin qabul mezonlari bo'yicha tekshiring. 8-qadamdan keyin 1-bosqich tayyor bo'ladi va uni oshpazlarga ko'rsatsa bo'ladi. 9–15-qadamlar 2-bosqich: kuryer ham shu bosqichda quriladi.
+AI'ga hujjatni bir yo'la bermang: bo'limma-bo'lim qurdiring va har qadamdan keyin qabul mezonlari bo'yicha tekshiring. 8-qadamdan keyin 1-bosqich tayyor bo'ladi. 9–15-qadamlar 2-bosqich: kuryer ham shu bosqichda quriladi. 2-bosqich va xavfsiz deploy (NightlyBackup, update.sh) to'liq pilotdan oldin quriladi; pilot 15-qadamdan keyin o'tadi, natijasi 3-bosqich rejasiga ta'sir qiladi.
 
 1. **Skelet**: repozitoriy tuzilmasi, Docker Compose (api, postgres, caddy), CI. AI'ga "Texnologiyalar" bo'limini bering.
 2. **Ma'lumotlar modeli**: EF Core entity'lari, migratsiyalar, `cook_id` global filtri.
@@ -745,4 +745,4 @@ AI'ga hujjatni bir yo'la bermang: bo'limma-bo'lim qurdiring va har qadamdan keyi
 - Hujjatni Markdown'ga eksport qilib, repozitoriyga `docs/SPEC.md` qilib qo'ying. Har qadamda AI'ga kerakli bo'limni ko'rsating.
 - Har qadam oxirida AI'dan shu qadamga tegishli qabul mezonlarini test qilib yozishni so'rang.
 - Pul, deadline va porsiya limiti kodini o'zingiz o'qib chiqing: eng qimmat xatolar shu joylarda bo'ladi.
-- 2- va 3-bosqichni oshpazlarning fikriga qarab o'zgartiring.
+- 2-bosqich pilotdan oldin quriladi; 3-bosqichni oshpazlarning (pilot) fikriga qarab o'zgartiring.
