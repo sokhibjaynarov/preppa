@@ -129,7 +129,7 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
       order
         ? api.put<PlacedOrder>(`/api/cook/orders/${order.id}`, fields)
         : api.post<PlacedOrder>(`/api/cook/menus/${menu.id}/orders`, { clientRequestId: requestId, cookCustomerId: Number(customerId), ...fields }),
-    [keys.orders(menu.id), keys.today, keys.menu(menu.id)],
+    [keys.orders(menu.id), keys.today, keys.menu(menu.id), keys.customerDebts],
     (placed) => {
       if (!placed.creditLimitExceeded) {
         navigation.back()
@@ -152,9 +152,13 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
     if (existing !== null) navigation.replace({ name: 'order-edit', menuId: menu.id, orderId: existing, notice: 'already_ordered' })
   }, [existing, menu.id, navigation])
 
+  // After the close (step 10): the address is fixed (the route is planned), the difference goes to the customer's debt.
+  const afterClose = order !== undefined && (menu.status === 'closed' || menu.status === 'delivered')
   const submit = () => save.mutate(undefined)
   const native = useMainButton(order?.status === 'cancelled' ? null : { text: t('saveOrder'), onClick: submit, loading: save.isPending })
   const total = items.reduce((sum, line) => sum + line.qty * (menu.items.find((item) => item.id === line.menuItemId)?.price ?? 0), 0)
+  // As the server sets it after the close: the delivery fee stays, the discount never grows.
+  const delta = afterClose ? total + order.deliveryFee - Math.min(order.discount, total + order.deliveryFee) - order.total : 0
 
   return (
     <form
@@ -189,6 +193,7 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
           label={t('addressLabel')}
           value={addressId}
           onChange={(event) => setAddressId(event.target.value)}
+          disabled={afterClose}
           options={[
             { value: '', label: t('customerAddress') },
             ...(personal.data ?? []).map((address) => ({
@@ -198,8 +203,9 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
             ...(addresses.data ?? []).map((address) => ({ value: String(address.id), label: address.name })),
           ]}
         />
+        {afterClose && <p className="mb-2 text-[13px] text-tg-hint">{t('orderClosedEditHint')}</p>}
         <ErrorText error={personal.error} />
-        {customer?.managedByCook && <NewCustomerAddress customerId={customer.id} onAdded={(address) => setAddressId(String(address.id))} />}
+        {!afterClose && customer?.managedByCook && <NewCustomerAddress customerId={customer.id} onAdded={(address) => setAddressId(String(address.id))} />}
       </Section>
       <Section title={t('menuDishes')}>
         {menu.items.map((item) => (
@@ -213,6 +219,9 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
           />
         ))}
         <p className="mt-1 border-t border-tg-line pt-3 text-xl font-extrabold">{t('totalSum', { sum: money(total) })}</p>
+        {afterClose && delta !== 0 && (
+          <p className="mt-1 font-semibold">{t('orderDebtDelta', { amount: `${delta > 0 ? '+' : '−'}${money(Math.abs(delta))}` })}</p>
+        )}
       </Section>
       <Section>
         <Select

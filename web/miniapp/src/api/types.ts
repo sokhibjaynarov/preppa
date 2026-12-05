@@ -290,6 +290,7 @@ export type CookSettingsInput = Pick<
   | 'creditBlock'
   | 'language'
   | 'notifyEachOrder'
+  | 'debtRemindersEnabled'
 > & {
   /** Left out until the cook answers it (0 = free delivery is an answer). */
   defaultDeliveryFee?: number

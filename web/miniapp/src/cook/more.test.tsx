@@ -123,6 +123,7 @@ describe("More (Ko'proq)", () => {
       creditBlock: false,
       language: 'uz',
       notifyEachOrder: true,
+      debtRemindersEnabled: false,
       defaultDeliveryFee: 8000,
     })
     expect(screen.getByText('Sinov davri')).toBeInTheDocument()
@@ -148,5 +149,18 @@ describe("More (Ko'proq)", () => {
 
     renderCook(api, { name: 'settings' })
     expect(await screen.findByLabelText("Shaxsiy manzilga yetkazish narxi (so'm)")).toHaveValue('0')
+  })
+
+  it('turns the weekly debt reminder on (off by default)', async () => {
+    const user = userEvent.setup()
+    const { api, calls } = fakeApi({ 'GET /api/cook/settings': settings, 'PUT /api/cook/settings': { ...settings, debtRemindersEnabled: true } })
+
+    renderCook(api, { name: 'settings' })
+    const reminder = await screen.findByRole('checkbox', { name: 'Haftalik qarz eslatmasi' })
+    expect(reminder).not.toBeChecked()
+    await user.click(reminder)
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+
+    expect(calls.filter((call) => call.method === 'PUT').at(-1)?.body).toMatchObject({ debtRemindersEnabled: true })
   })
 })

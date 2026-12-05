@@ -258,4 +258,29 @@ describe('Orders (Buyurtmalar)', () => {
 
     expect(calls.some((call) => call.path === '/api/cook/orders/31/cancel')).toBe(true)
   })
+
+  it('edits an order after the close: the address is locked and the debt difference is shown (step 10)', async () => {
+    const user = userEvent.setup()
+    const closed = menu({ status: 'closed', deadlineAt: '2026-12-05T06:00:00Z' })
+    const { api, calls } = fakeApi({
+      'GET /api/cook/menus/5': closed,
+      'GET /api/cook/menus/5/orders': orders,
+      'GET /api/cook/customers': [],
+      'GET /api/cook/addresses': [itPark],
+      'GET /api/cook/customers/21/addresses': [],
+      'PUT /api/cook/orders/31': { order: { ...order, total: 95000 }, creditLimitExceeded: false },
+    })
+
+    renderCook(api, { name: 'order-edit', menuId: 5, orderId: 31 })
+    expect(await screen.findByLabelText('Manzil')).toBeDisabled()
+    expect(screen.getByText("Qabul yopilgan: manzil o'zgarmaydi, summa farqi mijoz qarziga yoziladi.")).toBeInTheDocument()
+
+    const plov = screen.getByLabelText(/Plov/)
+    await user.clear(plov)
+    await user.type(plov, '3')
+    expect(screen.getByText("Qarzga farq: +30 000 so'm")).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Buyurtmani saqlash' }))
+
+    expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({ addressId: 3, items: [{ menuItemId: 11, qty: 3 }] })
+  })
 })
