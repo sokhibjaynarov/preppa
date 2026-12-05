@@ -1,0 +1,118 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useApi } from './apiContext.ts'
+import { queryKeys } from './queryKeys.ts'
+import type {
+  BillingReportResponse,
+  BillingSettings,
+  InvoiceActionResponse,
+  InvoiceListQuery,
+  InvoiceListResponse,
+  PaymentMethod,
+  Plan,
+  PlanRequest,
+} from './types.ts'
+
+export function invoiceListSearch(query: InvoiceListQuery): string {
+  const params = new URLSearchParams()
+  if (query.status) params.set('status', query.status)
+  if (query.period) params.set('period', query.period)
+  if (query.cookId !== undefined) params.set('cookId', String(query.cookId))
+  if (query.page !== undefined && query.page > 1) params.set('page', String(query.page))
+  return params.toString()
+}
+
+export function useInvoices(query: InvoiceListQuery) {
+  const api = useApi()
+  const search = invoiceListSearch(query)
+  return useQuery({
+    queryKey: queryKeys.invoiceList(search),
+    queryFn: ({ signal }) =>
+      api.request<InvoiceListResponse>(search === '' ? '/api/admin/invoices' : `/api/admin/invoices?${search}`, { signal }),
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** Money or a cook's status changed: invoices, cooks, the dashboard and the report refetch. */
+function useBillingChanged() {
+  const queryClient = useQueryClient()
+  return () => {
+    for (const queryKey of [queryKeys.invoices, queryKeys.cooks, queryKeys.dashboard, queryKeys.billing]) {
+      void queryClient.invalidateQueries({ queryKey })
+    }
+  }
+}
+
+export function useMarkInvoicePaid() {
+  const api = useApi()
+  const onChanged = useBillingChanged()
+  return useMutation({
+    mutationFn: ({ id, method }: { id: number; method: PaymentMethod }) =>
+      api.request<InvoiceActionResponse>(`/api/admin/invoices/${id}/mark-paid`, { method: 'POST', body: { method } }),
+    onSettled: onChanged,
+  })
+}
+
+export function useCancelInvoice() {
+  const api = useApi()
+  const onChanged = useBillingChanged()
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: number; reason: string }) =>
+      api.request<InvoiceActionResponse>(`/api/admin/invoices/${id}/cancel`, { method: 'POST', body: { reason } }),
+    onSettled: onChanged,
+  })
+}
+
+export function useRemindInvoice() {
+  const api = useApi()
+  return useMutation({
+    mutationFn: (id: number) =>
+      api.request<InvoiceActionResponse>(`/api/admin/invoices/${id}/remind`, { method: 'POST' }),
+  })
+}
+
+/** Plans changed: the plan list and the cook list (plan names) refetch. */
+function usePlansChanged() {
+  const queryClient = useQueryClient()
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.plans })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.cooks })
+  }
+}
+
+export function useSavePlan() {
+  const api = useApi()
+  const onChanged = usePlansChanged()
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number | null; body: PlanRequest }) =>
+      id === null
+        ? api.request<Plan>('/api/admin/plans', { method: 'POST', body })
+        : api.request<Plan>(`/api/admin/plans/${id}`, { method: 'PUT', body }),
+    onSuccess: onChanged,
+  })
+}
+
+export function useBillingReport(months: number) {
+  const api = useApi()
+  return useQuery({
+    queryKey: queryKeys.billingReport(months),
+    queryFn: ({ signal }) => api.request<BillingReportResponse>(`/api/admin/billing/report?months=${months}`, { signal }),
+  })
+}
+
+export function useBillingSettings() {
+  const api = useApi()
+  return useQuery({
+    queryKey: queryKeys.billingSettings,
+    queryFn: ({ signal }) => api.request<BillingSettings>('/api/admin/billing/settings', { signal }),
+  })
+}
+
+export function useSaveBillingSettings() {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: BillingSettings) =>
+      api.request<BillingSettings>('/api/admin/billing/settings', { method: 'PUT', body }),
+    onSuccess: (saved) => queryClient.setQueryData(queryKeys.billingSettings, saved),
+  })
+}

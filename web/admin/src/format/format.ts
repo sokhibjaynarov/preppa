@@ -82,6 +82,16 @@ function longDate(date: Date, timeZone: string): string {
   return new Intl.DateTimeFormat(locale(), { timeZone, day: 'numeric', month: 'long', year: 'numeric' }).format(date)
 }
 
+/** A month (`yyyy-MM-dd` of any day in it, or `yyyy-MM`): "noyabr 2026". */
+export function formatMonth(date: string): string {
+  const value = new Date(`${date.slice(0, 7)}-01T00:00:00Z`)
+  if (isUzbek()) {
+    const { year, month } = partsOf(value, 'UTC')
+    return `${UZ_MONTHS[month - 1]} ${year}`
+  }
+  return new Intl.DateTimeFormat(locale(), { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(value)
+}
+
 /** A calendar date for a chart axis: "2-dek". */
 export function formatShortDate(date: string): string {
   const value = new Date(`${date}T00:00:00Z`)

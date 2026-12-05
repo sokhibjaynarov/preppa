@@ -43,5 +43,14 @@ internal sealed class LedgerEntryConfiguration : IEntityTypeConfiguration<Ledger
             .IsUnique()
             .HasFilter("type = 'payment' AND order_id IS NOT NULL")
             .HasDatabaseName("ix_ledger_entries_payment_order");
+
+        // Step 12: the cook's reports read a cook's payments and refunds over a period (CookReports).
+        builder.HasIndex(entry => new { entry.CookId, entry.CreatedAt }, "ix_ledger_entries_cook_money")
+            .HasFilter("type IN ('payment', 'refund')")
+            .HasDatabaseName("ix_ledger_entries_cook_money");
+
+        // The partial index above starts with cook_id, which would make EF drop the foreign key's own index; a partial
+        // index does not serve the foreign key (charges and adjustments too), so it is kept explicitly.
+        builder.HasIndex(entry => entry.CookId, "ix_ledger_entries_cook_id").HasDatabaseName("ix_ledger_entries_cook_id");
     }
 }

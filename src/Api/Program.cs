@@ -44,6 +44,7 @@ builder.Services.AddBotWebhooks();
 builder.Services.AddOwnerAndAdmin();
 builder.Services.AddOshpazimJobs(builder.Configuration);
 builder.Services.AddMaps();
+builder.Services.AddCookReports();
 
 var app = builder.Build();
 
@@ -89,6 +90,7 @@ app.MapCookCustomerEndpoints();
 app.MapCookCustomerDebtEndpoints();
 app.MapCookSettingsEndpoints();
 app.MapCookTodayEndpoints();
+app.MapCookReportEndpoints();
 app.MapPhoneEndpoints();
 app.MapLocationRequestEndpoints();
 app.MapMapsEndpoints();
@@ -101,6 +103,9 @@ app.MapInvoiceEndpoints();
 app.MapInviteEndpoints();
 app.MapAdminDashboardEndpoints();
 app.MapAdminCookEndpoints();
+app.MapPlanEndpoints();
+app.MapBillingSettingsEndpoints();
+app.MapBillingReportEndpoints();
 app.MapHangfireSessionEndpoint();
 
 await app.RunAsync();

@@ -340,3 +340,37 @@ export type MenuSummary = {
 }
 
 export type MarkedPaid = { paidOrderIds: number[] }
+
+// Step 12: the cook's reports (GET /api/cook/reports).
+export type ReportGranularity = 'day' | 'week' | 'month'
+
+/** One period: sales (orders on its menu dates) and money (payments in, refunds out, on the day written). */
+export type ReportBucket = {
+  start: string
+  end: string
+  orders: number
+  sales: number
+  received: number
+  refunded: number
+  /** received − refunded: negative on a refund day. */
+  net: number
+}
+
+export type ReportDish = { dishId: number; name: string; qty: number; total: number }
+
+/** A shared address, or every personal address in one unnamed row (`personal`). */
+export type ReportAddress = { addressId: number | null; name: string | null; personal: boolean; orders: number; total: number }
+
+export type ReportUnpaid = { total: number; ledgerDebt: number; openCredit: number; customers: number }
+
+export type CookReport = {
+  granularity: ReportGranularity
+  today: string
+  /** Oldest first; the last one is today's period. */
+  buckets: ReportBucket[]
+  selected: ReportBucket
+  averageCheck: number
+  dishes: ReportDish[]
+  addresses: ReportAddress[]
+  unpaid: ReportUnpaid
+}

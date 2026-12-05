@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { formatDate, formatDateTime, formatInstantDate, formatShortDate } from './format.ts'
+import { formatDate, formatDateTime, formatInstantDate, formatMonth, formatShortDate } from './format.ts'
 
 // Chrome ships no Uzbek locale data (`Intl` gives "M12 2" there), while Node has it: Uzbek dates must come from our
 // own month names, never from `Intl` with an Uzbek locale.
@@ -23,6 +23,8 @@ describe('Uzbek dates', () => {
     // 19:30 UTC on 1 December is 00:30 on 2 December in Tashkent.
     expect(formatInstantDate('2026-12-01T19:30:00Z')).toBe('2-dekabr, 2026')
     expect(formatDateTime('2026-12-02T09:05:00Z')).toBe('2-dekabr, 2026, 14:05')
+    expect(formatMonth('2026-11-01')).toBe('noyabr 2026')
+    expect(formatMonth('2026-01')).toBe('yanvar 2026')
     expect(uzbekIntlCalls()).toEqual([])
   })
 

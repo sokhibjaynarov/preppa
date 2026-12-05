@@ -27,6 +27,7 @@ const GroupsScreen = lazy(() => import('./screens/GroupsScreen.tsx').then((modul
 const GroupScreen = lazy(() => import('./screens/GroupScreen.tsx').then((module) => ({ default: module.GroupScreen })))
 const CustomersScreen = lazy(() => import('./screens/CustomersScreen.tsx').then((module) => ({ default: module.CustomersScreen })))
 const CustomerDebtScreen = lazy(() => import('./screens/CustomerDebtScreen.tsx').then((module) => ({ default: module.CustomerDebtScreen })))
+const ReportsScreen = lazy(() => import('./screens/ReportsScreen.tsx').then((module) => ({ default: module.ReportsScreen })))
 const SettingsScreen = lazy(() => import('./screens/SettingsScreen.tsx').then((module) => ({ default: module.SettingsScreen })))
 
 const tabLabels: Record<Tab, MessageKey> = {
@@ -81,6 +82,8 @@ function screenFor(route: CookRoute) {
       return <CustomersScreen />
     case 'customer':
       return <CustomerDebtScreen id={route.id} />
+    case 'reports':
+      return <ReportsScreen />
   }
 }
 

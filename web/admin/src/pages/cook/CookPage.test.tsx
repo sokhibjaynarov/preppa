@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CookDetail } from '../../api/types.ts'
 import { formatMoney } from '../../format/format.ts'
 import { t } from '../../i18n/index.ts'
-import { activity, cookDetail, plans } from '../../test/fixtures.ts'
+import { activity, cookDetail, invoice, plans } from '../../test/fixtures.ts'
 import { json, mockApi, normalized, problem, renderApp, type ApiRoute } from '../../test/renderApp.tsx'
 
 function cookRoutes(detail: CookDetail = cookDetail(), extra: ApiRoute[] = []): ApiRoute[] {
@@ -184,5 +184,56 @@ describe('CookPage', () => {
     renderApp('/cooks/999')
 
     expect(await screen.findByRole('heading', { name: t('cook.notFound') })).toBeInTheDocument()
+  })
+
+  it('support has no "Billing" tab, and ?tab=billing falls back to "Umumiy"', async () => {
+    const { calls } = mockApi(cookRoutes())
+    renderApp('/cooks/5?tab=billing', 'support')
+
+    await screen.findByRole('heading', { level: 1, name: 'Dilnoza opa' })
+    expect(screen.queryByRole('tab', { name: t('cook.tab.billing') })).not.toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: t('cook.tab.umumiy') })).toHaveAttribute('aria-selected', 'true')
+    expect(calls.some((call) => call.url.startsWith('/api/admin/invoices'))).toBe(false)
+  })
+
+  it('owner’s "Billing" tab: plan, status, debt with its overdue part, the cook’s invoices; paying refreshes the card', async () => {
+    let paid = false
+    const overdue = invoice({ id: 40, periodStart: '2026-10-01', periodEnd: '2026-11-01', amount: 151_000, overdue: true })
+    const pending = invoice()
+    const { calls } = mockApi([
+      {
+        path: '/api/admin/invoices',
+        respond: (call) => {
+          expect(call.url).toBe('/api/admin/invoices?cookId=5')
+          return json({ items: paid ? [pending, { ...overdue, status: 'paid', overdue: false, paidAt: '2026-12-05T10:00:00Z', method: 'cash' }] : [overdue, pending], total: 2, page: 1, pageSize: 50 })
+        },
+      },
+      {
+        method: 'POST',
+        path: '/api/admin/invoices/40/mark-paid',
+        respond: () => {
+          paid = true
+          return json({ id: 40, cookId: 5, amount: 151_000, status: 'paid', paidAt: '2026-12-05T10:00:00Z', method: 'card', cookStatus: 'active' })
+        },
+      },
+      ...cookRoutes(cookDetail({ status: 'past_due', platformDebt: 304_000 })),
+    ])
+    renderApp('/cooks/5?tab=billing', 'owner')
+
+    const panel = await screen.findByRole('tabpanel', { name: t('cook.tab.billing') })
+    expect(await within(panel).findByText(normalized(formatMoney(304_000)))).toBeInTheDocument()
+    expect(await within(panel).findByText(normalized(formatMoney(151_000)), { selector: 'dd, dd *' })).toBeInTheDocument()
+    expect(within(panel).getByText(t('status.past_due'))).toBeInTheDocument()
+    const table = within(panel).getByRole('table', { name: t('invoices.table') })
+    expect(within(table).queryByRole('columnheader', { name: t('invoices.col.cook') })).not.toBeInTheDocument()
+
+    const detailCalls = () => calls.filter((call) => call.url === '/api/admin/cooks/5').length
+    const before = detailCalls()
+    fireEvent.click(within(table).getAllByRole('button', { name: t('invoice.markPaid') })[0]!)
+    const dialog = await screen.findByRole('form', { name: t('invoice.paid.title') })
+    fireEvent.click(within(dialog).getByRole('button', { name: t('invoice.paid.submit') }))
+
+    await waitFor(() => expect(detailCalls()).toBeGreaterThan(before))
+    await waitFor(() => expect(within(table).getAllByRole('button', { name: t('invoice.markPaid') })).toHaveLength(1))
   })
 })

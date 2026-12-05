@@ -183,11 +183,9 @@ public sealed class OwnerBot(
             return t["owner.cook.usage"];
         }
 
-        var digits = new string(query.Where(char.IsAsciiDigit).ToArray());
         var cooks = await stats.CooksAsync(stats.Now, null, cancellationToken);
         var matches = cooks
-            .Where(cook => cook.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase)
-                || (admin.IsOwner && digits.Length >= 3 && cook.Phone is { } phone && phone.Contains(digits, StringComparison.Ordinal)))
+            .Where(cook => CookTextSearch.Matches(cook.Name, cook.Phone, query, admin.IsOwner))
             .OrderBy(cook => cook.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 

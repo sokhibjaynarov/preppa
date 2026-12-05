@@ -166,7 +166,7 @@ public sealed class PlatformStats(OshpazimDbContext db, TimeProvider time)
                 MissedMenuDays: CookMetrics.MissedMenuDays(Day, cook.WorkDays, today, todayCounts, since),
                 LastActivity: lastActivity,
                 PlatformDebt: debts[cook.Id].Sum(invoice => invoice.Amount),
-                OverdueDebt: debts[cook.Id].Where(invoice => invoice.DueAt < now).Sum(invoice => invoice.Amount));
+                OverdueDebt: debts[cook.Id].Where(invoice => BillingRules.IsOverdue(invoice.DueAt, now)).Sum(invoice => invoice.Amount));
         }).ToList();
     }
 

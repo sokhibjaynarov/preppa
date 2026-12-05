@@ -23,6 +23,7 @@ export const keys = {
   groups: ['groups'] as const,
   groupLink: ['group-link'] as const,
   settings: ['settings'] as const,
+  reports: (granularity: T.ReportGranularity, anchor: string | null) => ['reports', granularity, anchor] as const,
 }
 
 export function useToday(enabled = true) {
@@ -159,3 +160,18 @@ export function useSettings() {
 }
 
 export { useSave } from '../api/useSave.ts'
+
+/** The cook's report: `anchor` (a date in the picked period) null is today's period. */
+export function reportsPath(granularity: T.ReportGranularity, anchor: string | null): string {
+  return `/api/cook/reports?granularity=${granularity}${anchor ? `&anchor=${anchor}` : ''}`
+}
+
+/** Step 12 "Hisobotlar": the previous answer stays on screen while another period loads. */
+export function useReports(granularity: T.ReportGranularity, anchor: string | null) {
+  const api = useApi()
+  return useQuery({
+    queryKey: keys.reports(granularity, anchor),
+    queryFn: ({ signal }) => api.get<T.CookReport>(reportsPath(granularity, anchor), signal),
+    placeholderData: keepPreviousData,
+  })
+}

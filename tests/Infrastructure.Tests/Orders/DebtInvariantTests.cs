@@ -1,7 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Orders;
+using Oshpazim.Domain.Analytics;
 using Oshpazim.Infrastructure.Orders;
+using Oshpazim.Infrastructure.Persistence.Views;
+using Oshpazim.Infrastructure.Reports;
 
 namespace Oshpazim.Infrastructure.Tests.Orders;
 
@@ -9,11 +12,14 @@ namespace Oshpazim.Infrastructure.Tests.Orders;
 /// Step 10 acceptance 10: a random run of orders, closes, payments by total amount, post-close edits and cancels.
 /// After every step, per customer: Σ ledger = −Σ(totals of charged, not cancelled orders) + Σ payments; the single and
 /// the bulk <see cref="CustomerDebt"/> agree; an unpaid order always has something left; "paid" means the payment
-/// entries cover the total; a payment over the payable amount is refused and writes nothing.
+/// entries cover the total; a payment over the payable amount is refused and writes nothing. Step 12: every
+/// <see cref="ReportEvery"/> steps the cook's report adds up to the same orders and ledger (<see cref="ReportCheckAsync"/>).
 /// </summary>
 public sealed class DebtInvariantTests(PostgresFixture fixture)
 {
     private const int Steps = 500;
+
+    private const int ReportEvery = 50;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -116,7 +122,13 @@ public sealed class DebtInvariantTests(PostgresFixture fixture)
 
             stats[op] = stats.GetValueOrDefault(op) + 1;
             await CheckAsync(seed, $"seed {randomSeed}, step {step} ({op})");
+            if (step % ReportEvery == 0)
+            {
+                await ReportCheckAsync(seed, day, $"seed {randomSeed}, step {step} ({op})");
+            }
         }
+
+        await ReportCheckAsync(seed, day, $"seed {randomSeed}, end");
 
         // The run did every kind of step.
         Assert.All(new[] { "place", "close", "pay", "edit", "cancel" }, op => Assert.True(stats.GetValueOrDefault(op) > 5, $"{op}: {stats.GetValueOrDefault(op)}"));
@@ -200,5 +212,40 @@ public sealed class DebtInvariantTests(PostgresFixture fixture)
             // The card adds up: what is left on the unpaid orders is exactly the ledger debt.
             Assert.True(unpaid.Sum(order => order.Remaining) == -ledger, $"{where}: customer {customer} unpaid {unpaid.Sum(order => order.Remaining)} vs ledger {ledger}");
         }
+    }
+
+    /// <summary>
+    /// The report over a month window (every menu of the run inside it; the money's window ends today): sales are the
+    /// not-cancelled orders, dishes add up to their subtotals and addresses to their totals, the money is the ledger's
+    /// payments and refunds, and sales − money = what is owed: −Σ ledger plus the orders not charged yet.
+    /// </summary>
+    private async Task ReportCheckAsync(OrderSeed seed, DateOnly lastMenuDay, string where)
+    {
+        await using var db = fixture.CreateContext(seed.CookId);
+        await db.Database.ExecuteSqlRawAsync(CookDailyStatsView.RefreshSql, Ct);
+        var reports = new CookReports(db);
+        var window = ReportPeriods.Window(ReportGranularity.Month, lastMenuDay);
+        var buckets = await reports.BucketsAsync(window, Ct);
+        var all = new ReportRange(window[0].Start, window[^1].End);
+
+        var live = await db.Orders.Where(order => order.Status != OrderStatus.Cancelled)
+            .Select(order => new { order.Subtotal, order.Total, Charged = db.LedgerEntries.Any(entry => entry.OrderId == order.Id && entry.Type == LedgerEntryType.OrderCharge) })
+            .ToListAsync(Ct);
+        var money = await db.LedgerEntries.Where(entry => entry.Type == LedgerEntryType.Payment || entry.Type == LedgerEntryType.Refund)
+            .SumAsync(entry => (long?)entry.Amount, Ct) ?? 0;
+        var ledger = await db.LedgerEntries.SumAsync(entry => (long?)entry.Amount, Ct) ?? 0;
+        var sales = buckets.Sum(bucket => bucket.Sales);
+        // Ledger entries carry the database clock (the real date the test runs), menus the run's own dates.
+        var written = await reports.BucketsAsync(ReportPeriods.Window(ReportGranularity.Month, Domain.TashkentTime.Today(DateTimeOffset.UtcNow)), Ct);
+        var net = written.Sum(bucket => bucket.Net);
+
+        Assert.True(sales == live.Sum(order => order.Total), $"{where}: report sales {sales} vs orders {live.Sum(order => order.Total)}");
+        Assert.Equal(live.Count, buckets.Sum(bucket => bucket.Orders));
+        Assert.True(net == money, $"{where}: report net {net} vs ledger money {money}");
+        Assert.True(sales - net == -ledger + live.Where(order => !order.Charged).Sum(order => order.Total),
+            $"{where}: sales {sales} − net {net} vs ledger {ledger} + uncharged {live.Where(order => !order.Charged).Sum(order => order.Total)}");
+        Assert.Equal(live.Sum(order => order.Subtotal), (await reports.DishesAsync(all, null, Ct)).Sum(dish => dish.Total));
+        Assert.Equal(sales, (await reports.AddressesAsync(all, Ct)).Sum(row => row.Total));
+        Assert.Equal((await CustomerDebt.ComputeManyAsync(db, Ct)).Values.Sum(debt => debt.Total), (await reports.UnpaidAsync(Ct)).Total);
     }
 }
