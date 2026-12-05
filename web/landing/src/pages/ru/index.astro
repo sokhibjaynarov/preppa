@@ -1,29 +1,5 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro'
-import SiteHeader from '../../components/SiteHeader.astro'
-import Hero from '../../components/Hero.astro'
-import BeforeAfter from '../../components/BeforeAfter.astro'
-import HowItWorks from '../../components/HowItWorks.astro'
-import Features from '../../components/Features.astro'
-import MoneyBanner from '../../components/MoneyBanner.astro'
-import Faq from '../../components/Faq.astro'
-import FinalCta from '../../components/FinalCta.astro'
-import SiteFooter from '../../components/SiteFooter.astro'
-
-// Russian page at /ru/. Same sections and order as the Uzbek page (../index.astro).
-const lang = 'ru'
+import Landing from '../../components/Landing.astro'
 ---
 
-<BaseLayout lang={lang}>
-  <SiteHeader lang={lang} />
-  <main id="asosiy">
-    <Hero lang={lang} />
-    <BeforeAfter lang={lang} />
-    <HowItWorks lang={lang} />
-    <Features lang={lang} />
-    <MoneyBanner lang={lang} />
-    <Faq lang={lang} />
-    <FinalCta lang={lang} />
-  </main>
-  <SiteFooter lang={lang} />
-</BaseLayout>
+<Landing lang="ru" />

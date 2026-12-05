@@ -1,0 +1,35 @@
+---
+// The whole landing page in one language. Both pages render only this component
+// (pages/index.astro: uz, pages/ru/index.astro: ru), so their sections cannot drift apart.
+import BaseLayout from '../layouts/BaseLayout.astro'
+import SiteHeader from './SiteHeader.astro'
+import Hero from './Hero.astro'
+import BeforeAfter from './BeforeAfter.astro'
+import HowItWorks from './HowItWorks.astro'
+import Features from './Features.astro'
+import MoneyBanner from './MoneyBanner.astro'
+import Faq from './Faq.astro'
+import FinalCta from './FinalCta.astro'
+import SiteFooter from './SiteFooter.astro'
+import type { Lang } from '../i18n'
+
+interface Props {
+  lang: Lang
+}
+
+const { lang } = Astro.props
+---
+
+<BaseLayout lang={lang}>
+  <SiteHeader lang={lang} />
+  <main id="asosiy">
+    <Hero lang={lang} />
+    <BeforeAfter lang={lang} />
+    <HowItWorks lang={lang} />
+    <Features lang={lang} />
+    <MoneyBanner lang={lang} />
+    <Faq lang={lang} />
+    <FinalCta lang={lang} />
+  </main>
+  <SiteFooter lang={lang} />
+</BaseLayout>
