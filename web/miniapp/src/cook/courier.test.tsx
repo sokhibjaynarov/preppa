@@ -1,0 +1,186 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../api/client.ts'
+import type { MenuSummary } from '../api/types.ts'
+import { fakeApi } from '../test/fakeApi.ts'
+import { renderCook } from '../test/renderCook.tsx'
+import type { CookCourierLink, CookCourierLinks } from './courierTypes.ts'
+
+const opened = vi.hoisted(() => ({ links: [] as string[], shared: [] as string[] }))
+vi.mock('../telegram/sdk.ts', async (original) => ({
+  ...(await original<typeof import('../telegram/sdk.ts')>()),
+  openExternalLink: (url: string) => {
+    opened.links.push(url)
+    return true
+  },
+  shareTelegramLink: (url: string) => {
+    opened.shared.push(url)
+    return true
+  },
+}))
+
+const url = 'https://app.oshpazim.uz/c/AbCdEfGhIjKlMnOpQrStUvWxYz012-_9'
+
+function link(overrides: Partial<CookCourierLink> = {}): CookCourierLink {
+  return {
+    id: 7, courierName: 'Jasur', state: 'active', url, addressIds: [3], createdAt: '2026-12-05T07:00:00Z', expiresAt: '2026-12-06T07:00:00Z',
+    startedAt: '2026-12-05T07:30:00Z', expected: 105_000, marked: 70_000, pending: 35_000, confirmed: 35_000, difference: 35_000, cookMarked: 0,
+    payments: [
+      { id: 51, orderId: 101, addressId: 3, customerName: 'Dilnoza', amount: 35_000, status: 'pending', createdAt: '2026-12-05T08:00:00Z' },
+      { id: 52, orderId: 102, addressId: 3, customerName: 'Sardor', amount: 35_000, status: 'confirmed', createdAt: '2026-12-05T08:01:00Z' },
+    ],
+    ...overrides,
+  }
+}
+
+function links(overrides: Partial<CookCourierLinks> = {}): CookCourierLinks {
+  return {
+    addresses: [
+      { id: 3, kind: 'shared', title: 'IT Park', orders: 3, cash: 70_000, linkId: 7 },
+      { id: 30, kind: 'personal', title: 'Aziz (Uy)', orders: 1, cash: 35_000, linkId: null },
+    ],
+    links: [link()],
+    ...overrides,
+  }
+}
+
+const summary: MenuSummary = {
+  menuId: 5, date: '2026-12-05', status: 'closed', final: true, orders: 1, total: 35_000,
+  kitchen: [{ menuItemId: 11, name: 'Plov', qty: 1 }],
+  addresses: [{
+    addressId: 3, name: 'IT Park', kind: 'shared', lat: null, lng: null, addressText: null, entrance: null, floor: null, apartment: null,
+    landmark: null, note: null, contactName: null, contactPhone: null, orders: 1, total: 35_000, cash: 35_000, packing: [],
+  }],
+}
+
+describe('cook: Kuryer screen', () => {
+  it('"Xulosa" of a closed menu opens the courier screen', async () => {
+    const { api } = fakeApi({
+      'GET /api/cook/menus/5/summary': summary,
+      'GET /api/cook/menus/5/courier-links': links(),
+      'GET /api/cook/settings': { displayName: 'Malika opa' },
+    })
+    renderCook(api, { name: 'summary', menuId: 5 })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Kuryerga havola' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Kuryer' })).toBeInTheDocument()
+  })
+
+  it('a link card: state, share, revoke; the reconciliation and the pending cash', async () => {
+    const { api, calls } = fakeApi({
+      'GET /api/cook/menus/5/courier-links': links(),
+      'GET /api/cook/settings': { displayName: 'Malika opa' },
+      'POST /api/cook/courier-links/7/revoke': link({ state: 'revoked', url: null }),
+      'POST /api/cook/courier-payments/51/confirm': links(),
+      'POST /api/cook/courier-payments/51/reject': links(),
+    })
+    renderCook(api, { name: 'courier', menuId: 5 })
+
+    const card = await screen.findByRole('region', { name: 'Jasur' })
+    expect(within(card).getByText('Faol')).toBeInTheDocument()
+    expect(within(card).getByText(/Yo'lga chiqdi: 12:30/)).toBeInTheDocument()
+    expect(within(card).getByText("Olinishi kerak: 105 000 so'm")).toBeInTheDocument()
+    expect(within(card).getByText("Kuryer belgilagan: 70 000 so'm")).toBeInTheDocument()
+    expect(within(card).getByText("Farq: 35 000 so'm")).toBeInTheDocument()
+    expect(within(card).getByText("Kutilmoqda: 35 000 so'm")).toBeInTheDocument()
+    expect(within(card).getByText("Tasdiqlangan: 35 000 so'm")).toBeInTheDocument()
+
+    await userEvent.click(within(card).getByRole('button', { name: 'Ulashish' }))
+    expect(opened.shared).toEqual([url])
+
+    await userEvent.click(within(card).getByRole('button', { name: 'Tasdiqlash: Dilnoza' }))
+    await waitFor(() => expect(calls.some((call) => call.path === '/api/cook/courier-payments/51/confirm')).toBe(true))
+    await userEvent.click(within(card).getByRole('button', { name: 'Rad etish: Dilnoza' }))
+    await userEvent.click(within(card).getByRole('button', { name: 'Ha, rad etish' }))
+    await waitFor(() => expect(calls.some((call) => call.path === '/api/cook/courier-payments/51/reject')).toBe(true))
+    expect(within(card).queryByRole('button', { name: 'Tasdiqlash: Sardor' })).not.toBeInTheDocument()
+
+    await userEvent.click(within(card).getByRole('button', { name: 'Havolani bekor qilish' }))
+    await userEvent.click(within(card).getByRole('button', { name: 'Ha, bekor qilish' }))
+    await waitFor(() => expect(calls.some((call) => call.path === '/api/cook/courier-links/7/revoke')).toBe(true))
+  })
+
+  it('warns about a stop on no link and creates a link for the chosen stops', async () => {
+    const created = link({ id: 8, courierName: 'Bekzod', addressIds: [30], payments: [], startedAt: null })
+    const { api, calls } = fakeApi({
+      'GET /api/cook/menus/5/courier-links': links(),
+      'GET /api/cook/settings': { displayName: 'Malika opa' },
+      'POST /api/cook/menus/5/courier-links': created,
+    })
+    renderCook(api, { name: 'courier', menuId: 5 })
+
+    expect(await screen.findByText("Hech bir havolada yo'q: Aziz (Uy)")).toBeInTheDocument()
+    const form = screen.getByRole('region', { name: 'Yangi havola' })
+    expect(within(form).getByRole('checkbox', { name: /IT Park/ })).toBeDisabled()
+    await userEvent.click(within(form).getByRole('checkbox', { name: /Aziz \(Uy\)/ }))
+    await userEvent.type(within(form).getByLabelText('Kuryer ismi (ixtiyoriy)'), 'Bekzod')
+    await userEvent.click(within(form).getByRole('button', { name: 'Havola yaratish' }))
+
+    await waitFor(() => expect(calls.find((call) => call.method === 'POST')).toEqual({
+      method: 'POST', path: '/api/cook/menus/5/courier-links', body: { courierName: 'Bekzod', addressIds: [30] },
+    }))
+  })
+
+  it('"O\'zim yetkazaman": a link in the cook\'s name for the free stops, opened at once', async () => {
+    const created = link({ id: 9, courierName: 'Malika opa', addressIds: [30], payments: [] })
+    const { api, calls } = fakeApi({
+      'GET /api/cook/menus/5/courier-links': links(),
+      'GET /api/cook/settings': { displayName: 'Malika opa' },
+      'POST /api/cook/menus/5/courier-links': created,
+    })
+    opened.links.length = 0
+    renderCook(api, { name: 'courier', menuId: 5 })
+
+    await userEvent.click(await screen.findByRole('button', { name: "O'zim yetkazaman" }))
+
+    await waitFor(() => expect(opened.links).toEqual([url]))
+    expect(calls.find((call) => call.method === 'POST')!.body).toEqual({ courierName: 'Malika opa', addressIds: [30] })
+  })
+
+  it('a refusal in words: the order now owes less than the courier entered', async () => {
+    const { api } = fakeApi({
+      'GET /api/cook/menus/5/courier-links': links(),
+      'GET /api/cook/settings': { displayName: 'Malika opa' },
+      'POST /api/cook/courier-payments/51/confirm': () => { throw new ApiError(409, { code: 'courier_payment_exceeds_debt', maxAmount: 5000 }) },
+    })
+    renderCook(api, { name: 'courier', menuId: 5 })
+    const card = await screen.findByRole('region', { name: 'Jasur' })
+
+    await userEvent.click(within(card).getByRole('button', { name: 'Tasdiqlash: Dilnoza' }))
+
+    expect(await within(card).findByText(/Buyurtmaning qoldig'i kuryer kiritganidan kam/)).toBeInTheDocument()
+  })
+
+  it('"Hammasini tasdiqlash" for a link with more than one pending payment', async () => {
+    const two = link({
+      payments: [
+        { id: 51, orderId: 101, addressId: 3, customerName: 'Dilnoza', amount: 35_000, status: 'pending', createdAt: '2026-12-05T08:00:00Z' },
+        { id: 53, orderId: 103, addressId: 3, customerName: 'Kamola', amount: 12_000, status: 'pending', createdAt: '2026-12-05T08:02:00Z' },
+      ],
+    })
+    const { api, calls } = fakeApi({
+      'GET /api/cook/menus/5/courier-links': links({ links: [two] }),
+      'GET /api/cook/settings': { displayName: 'Malika opa' },
+      'POST /api/cook/courier-links/7/payments/confirm-all': { results: [{ paymentId: 51, code: null, maxAmount: null }, { paymentId: 53, code: 'courier_payment_exceeds_debt', maxAmount: 0 }] },
+    })
+    renderCook(api, { name: 'courier', menuId: 5 })
+    const card = await screen.findByRole('region', { name: 'Jasur' })
+
+    await userEvent.click(within(card).getByRole('button', { name: 'Hammasini tasdiqlash' }))
+
+    await waitFor(() => expect(calls.some((call) => call.path === '/api/cook/courier-links/7/payments/confirm-all')).toBe(true))
+    expect(await within(card).findByText('1 ta to\'lov tasdiqlanmadi: qoldiq kam, rad eting')).toBeInTheDocument()
+  })
+
+  it('every button is a 44 px tap target', async () => {
+    const { api } = fakeApi({ 'GET /api/cook/menus/5/courier-links': links(), 'GET /api/cook/settings': { displayName: 'Malika opa' } })
+    renderCook(api, { name: 'courier', menuId: 5 })
+    await screen.findByRole('region', { name: 'Jasur' })
+
+    for (const control of screen.getByRole('main').querySelectorAll('button, a')) {
+      expect(control.className, control.textContent ?? '').toMatch(/min-h-11/)
+    }
+  })
+})
