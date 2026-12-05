@@ -73,7 +73,7 @@ function MenuForm({ dishes, menu, defaults }: { dishes: Dish[]; menu?: Menu; def
             {lines[dish.id]?.on && (
               <FieldRow columns={2}>
                 <Field label={t('itemPrice')} inputMode="numeric" value={lines[dish.id]!.price} onChange={(event) => update(dish.id, { price: event.target.value })} />
-                <Field label={t('itemLimit')} inputMode="numeric" value={lines[dish.id]!.limit} hint={t('limitHint')} onChange={(event) => update(dish.id, { limit: event.target.value })} />
+                <Field label={t('itemLimit')} inputMode="numeric" value={lines[dish.id]!.limit} placeholder={t('limitHint')} onChange={(event) => update(dish.id, { limit: event.target.value })} />
               </FieldRow>
             )}
           </fieldset>

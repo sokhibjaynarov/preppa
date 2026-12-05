@@ -36,7 +36,7 @@ describe('size tokens', () => {
     const offenders = sources(join(import.meta.dirname, '..')).flatMap((file) => {
       const lines = readFileSync(file, 'utf8').split('\n')
       return lines.flatMap((line, index) => {
-        if (!/className="[^"]*\bgrid-cols-[23]\b/.test(line) || /items-start|items-end/.test(line)) return []
+        if (!/className="[^"]*\bgrid-cols-[23]\b/.test(line) || /items-end/.test(line)) return []
         const block = lines.slice(index + 1, index + 12).join('\n').split('</div>')[0]!
         return /<Field\b|<Select\b/.test(block) ? [`${file}:${index + 1}`] : []
       })

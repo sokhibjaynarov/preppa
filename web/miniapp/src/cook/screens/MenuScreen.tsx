@@ -84,14 +84,17 @@ function ItemRow({ menu, item }: { menu: Menu; item: MenuItem }) {
         </small>
         {live && (
           <>
-            <InlineRow>
-              <Field flush label={`${t('itemLimit')} (${t('limitHintShort')})`} inputMode="numeric" value={limit} onChange={(event) => setLimit(event.target.value)} />
-              <Button
-                onClick={() => patch.mutate(toNumber(limit) === null ? { unlimited: true } : { portionLimit: toNumber(limit) })}
-                busy={patch.isPending}
-              >
-                {t('save')}
-              </Button>
+            <InlineRow
+              action={
+                <Button
+                  onClick={() => patch.mutate(toNumber(limit) === null ? { unlimited: true } : { portionLimit: toNumber(limit) })}
+                  busy={patch.isPending}
+                >
+                  {t('save')}
+                </Button>
+              }
+            >
+              <Field flush label={t('itemLimit')} placeholder={t('limitHint')} inputMode="numeric" value={limit} onChange={(event) => setLimit(event.target.value)} />
             </InlineRow>
             <Check label={t('soldOutShort')} ariaLabel={t('soldOutLabel', { name: item.name })} checked={item.soldOut} onChange={(soldOut) => patch.mutate({ soldOut })} />
           </>
@@ -119,7 +122,13 @@ function AddItem({ menu }: { menu: Menu }) {
   if (options.length === 0) return null
   return (
     <>
-      <InlineRow>
+      <InlineRow
+        action={
+          <Button onClick={() => add.mutate(undefined)} disabled={!dishId} busy={add.isPending}>
+            {t('addItemButton')}
+          </Button>
+        }
+      >
         <Select
           flush
           label={t('addItemLabel')}
@@ -127,9 +136,6 @@ function AddItem({ menu }: { menu: Menu }) {
           onChange={(event) => setDishId(event.target.value)}
           options={[{ value: '', label: '—' }, ...options.map((dish) => ({ value: String(dish.id), label: `${dish.name} · ${money(dish.price)}` }))]}
         />
-        <Button onClick={() => add.mutate(undefined)} disabled={!dishId} busy={add.isPending}>
-          {t('addItemButton')}
-        </Button>
       </InlineRow>
       <ErrorText error={add.error} />
     </>

@@ -91,14 +91,19 @@ export function Field({ label, hint, error, flush, ...input }: FieldProps) {
   )
 }
 
-/** Equal-width fields side by side (labels stay on one line, so the inputs line up); 2 or 3 columns. */
+/** Equal-width fields side by side; 2 or 3 columns. Inputs sit on one line even when a label wraps (`items-end`), so a field here has no hint under it (use `placeholder`). */
 export function FieldRow({ columns, children }: { columns: 2 | 3; children: ReactNode }) {
-  return <div className={`grid items-start ${rowGap} ${columns === 3 ? 'grid-cols-3' : 'grid-cols-2'} [&_label]:truncate`}>{children}</div>
+  return <div className={`grid items-end ${rowGap} ${columns === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>{children}</div>
 }
 
-/** A field (with `flush`) and a button on one line: the button is as tall as the input and sits level with it. */
-export function InlineRow({ children }: { children: ReactNode }) {
-  return <div className={`flex items-end ${rowGap} *:shrink-0 [&>:first-child]:min-w-0 [&>:first-child]:flex-1 [&>:first-child]:shrink`}>{children}</div>
+/** A field or select (with `flush`) and its button on one line: the button is as tall as the input and sits level with it. */
+export function InlineRow({ action, children }: { action: ReactNode; children: ReactNode }) {
+  return (
+    <div className={`flex items-end ${rowGap}`}>
+      <div className="min-w-0 flex-1">{children}</div>
+      <div className="shrink-0">{action}</div>
+    </div>
+  )
 }
 
 export function TextArea({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {

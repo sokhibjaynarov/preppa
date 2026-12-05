@@ -100,7 +100,6 @@ export const uz = {
   noGroups: "Ulangan guruh yo'q",
   soldOutLabel: '{name}: tugadi',
   soldOutShort: 'Tugadi',
-  limitHintShort: "bo'sh — cheklanmagan",
   soldOf: 'Sotildi: {sold} / {limit}',
   soldNoLimit: 'Sotildi: {sold}',
   addItemLabel: "Taom qo'shish",
