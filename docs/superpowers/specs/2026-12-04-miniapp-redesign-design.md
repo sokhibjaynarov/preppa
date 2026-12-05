@@ -120,7 +120,7 @@ Asosiy amal (buyurtma berish, tasdiqlash, saqlash) avvalgidek Telegram'ning nati
 
 ## Tekshiruv (bajarilgan deb hisoblash)
 
-- `npm --prefix web/miniapp run lint`, `test`, `build` yashil; build chiqishidagi JS gzip ≤ 142 KB (137,4 + 5).
+- `npm --prefix web/miniapp run lint`, `test`, `build` yashil; build chiqishidagi JS gzip ≤ 142 KB (137,4 + 5). Natija 145,4 KB (+8 KB): egasi qo'lda sinovdan keyin shu hajmda qabul qildi (2026-12-05); chunk'larni qayta guruhlash (≈130 KB) alohida ish.
 - Mavjud testlar o'tadi; yangi komponentlar uchun testlar: `Progress` (progressbar atributlari), `StartCard` (ochish/yopish, `data-done`), `Chips` (bosish kerakli bo'limga olib boradi), `DishCard` (rasmsiz, tugagan, soni > 0 holatlari), `TabBar` (`aria-current`).
 - Brauzerda (Vite dev, Telegram'siz) yorug' va qorong'i `--tg-theme-*` qiymatlari bilan har ekran skrinshoti; maketlar bilan solishtiriladi.
 - Egasi Telegram'da (tunnel orqali) mijoz va oshpaz rejimini qo'lda sinaydi, keyin merge (PR oqimi).
