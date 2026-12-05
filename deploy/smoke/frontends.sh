@@ -50,6 +50,10 @@ else
   check "Mini App index.html references a hashed /assets/*.js" no
 fi
 
+# A tab left open across a deploy asks for an old lazy chunk: it must get a 404, not index.html cached for a year.
+missing=$("${fetch[@]}" --output /dev/null --write-out '%{http_code}' "https://$app/assets/missing-chunk.js" || true)
+check "missing /assets/* file is 404 (got $missing)" "$([ "$missing" = "404" ] && echo yes || echo no)"
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures check(s) failed"
   exit 1
