@@ -68,6 +68,7 @@
 - Tasdiqlangan telefon foydalanuvchining profili bor har bir oshpazga ko'rinadi. Shu ma'qulmi?
 - Telefon tasdiqlangandan keyin oshpaz qo'shgan telefon mijozi, foydalanuvchi telefonini qayta tasdiqlamaguncha, hech qachon birlashmaydi. Shu ma'qulmi?
 - PR #2 (Npgsql 11): merge qilinsinmi yoki EF provider 11 kutilsinmi?
+- **10-qadam, kredit keyingi buyurtmaga o'tganda (review topilmasi, tuzatilmagan).** To'langan buyurtma yopilgandan keyin bekor qilinsa yoki kamaytirilsa, ortiqcha summa ledger'da kredit bo'lib qoladi (qaror 7). Keyingi yopilgan buyurtmalar shu kreditdan ledger'da avtomatik "yopiladi": `CustomerDebt.Total` to'g'ri. Lekin buyurtmaning o'ziga `payment` yozuvi tushmaydi. Shuning uchun u kartada, "To'lanmagan buyurtmalar"da va hisob-kitob matnida qoldig'i bilan turaveradi va `PaidStatus` `unpaid` bo'lib qoladi: qatorlar yig'indisi jami qarzdan katta bo'ladi va bu buyurtmani to'lab bo'lmaydi (maksimum = ledger qarzi). Takrorlash testi: bekor qilingan to'langan 17 000 → qolgan hamma qarz to'langan → `Total = 0`, `UnpaidOrdersAsync` esa 17 000 qaytaradi. Variantlar: (a) kreditni eng eski to'lanmagan buyurtmalarga avtomatik `payment` yozuvlari bilan taqsimlash (to'lovsiz `payment_id`, sxema o'zgaradi); (b) faqat ko'rinishda kreditni eng eskisidan ayirish va kredit yopgan buyurtmalarni `paid` qilish. Qaysi biri?
 
 ## Keyingi qadamlar
 
