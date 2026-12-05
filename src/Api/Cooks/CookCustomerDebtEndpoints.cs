@@ -34,7 +34,6 @@ public sealed record OpenCreditOrderView(long OrderId, long MenuId, DateOnly Men
 public sealed record PaymentView(long Id, long Amount, PaymentMethod Method, string? Note, DateTimeOffset CreatedAt);
 
 /// <summary>The customer card (SPEC "Oshpaz paneli" 8, step 10).</summary>
-/// <param name="Credit">Paid ahead (a paid order cancelled or made smaller): shown as "Ortiqcha to'langan"; returning it is outside the system.</param>
 public sealed record CustomerDebtDetail(
     long Id,
     string FirstName,
@@ -45,7 +44,6 @@ public sealed record CustomerDebtDetail(
     long Debt,
     long LedgerBalance,
     long OpenCreditOrders,
-    long Credit,
     List<UnpaidOrderView> UnpaidOrders,
     List<OpenCreditOrderView> OpenOrders,
     List<PaymentView> Payments,
@@ -175,7 +173,7 @@ public static class CookCustomerDebtEndpoints
 
         return new CustomerDebtDetail(
             customer.Id, customer.FirstName, customer.Phone, customer.TelegramUserId == null, canMessage, customer.CreditLimit,
-            debt.Total, debt.LedgerBalance, debt.OpenCreditOrders, Math.Max(0, debt.LedgerBalance),
+            debt.Total, debt.LedgerBalance, debt.OpenCreditOrders,
             unpaid.Select(order => new UnpaidOrderView(order.OrderId, order.MenuId, order.MenuDate, order.Total, order.Paid, order.Remaining)).ToList(),
             open, payments, addresses.Select(AddressView.ForCook).ToList());
     }

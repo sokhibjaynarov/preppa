@@ -15,6 +15,7 @@ using static Oshpazim.Api.Tests.Deadlines.DeadlineWorld;
 namespace Oshpazim.Api.Tests.Deadlines;
 
 /// <summary>The Hangfire schedule and CleanupExpiredLinks.</summary>
+[Collection(HangfireGlobalState.Name)]
 public sealed class JobsTests(ApiPostgresFixture fixture)
 {
     // ---- Acceptance "1 daqiqa ichida": CloseDeadlines and DeadlineReminders run every minute ----

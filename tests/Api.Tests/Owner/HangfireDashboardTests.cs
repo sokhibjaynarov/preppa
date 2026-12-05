@@ -14,6 +14,7 @@ namespace Oshpazim.Api.Tests.Owner;
 /// The Hangfire dashboard is the owner's only (SPEC "Texnik monitoring"): a 15-minute cookie for its path alone,
 /// SameSite=Strict, Secure, HttpOnly, accepted only while its user is still an owner, and never usable as a bearer.
 /// </summary>
+[Collection(HangfireGlobalState.Name)]
 public sealed class HangfireDashboardTests(ApiPostgresFixture fixture)
 {
     private IServiceProvider Services => fixture.Services;
