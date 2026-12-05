@@ -90,6 +90,7 @@ app.MapCookTodayEndpoints();
 app.MapPhoneEndpoints();
 app.MapMapsEndpoints();
 app.MapCustomerProfileEndpoints();
+app.MapCustomerAddressEndpoints();
 app.MapCustomerMenuEndpoints();
 app.MapCustomerOrderEndpoints();
 app.MapBotWebhookEndpoints();

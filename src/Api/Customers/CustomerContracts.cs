@@ -1,4 +1,6 @@
+using Oshpazim.Api.Addresses;
 using Oshpazim.Api.Cooks;
+using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
 using Oshpazim.Domain.Users;
@@ -14,8 +16,61 @@ public sealed record CustomerCookHeader(string Name, string? PhotoUrl, bool Cred
 /// <param name="Phone">E.164, once verified (only the bot webhook sets it).</param>
 public sealed record CustomerUserResponse(string FirstName, string? Phone, Language Language);
 
-/// <summary>An address as a customer sees it: no contact person, no phone.</summary>
-public sealed record CustomerAddressResponse(long Id, string Name, string? AddressText, string? FloorNote, long DeliveryFee);
+/// <summary>
+/// An address as a customer sees it (<see cref="CustomerAddressView"/>): their own personal one, or a shared one they may
+/// use; never the contact person or phone of a shared address.
+/// </summary>
+/// <param name="DeliveryFee">Shared: the address's fee; personal: the cook's default fee.</param>
+/// <param name="IsDefault">The profile's default address (pre-selected in the cart).</param>
+public sealed record CustomerAddressResponse(
+    long Id,
+    AddressKind Kind,
+    string Name,
+    double? Lat,
+    double? Lng,
+    string? AddressText,
+    string? Entrance,
+    string? Floor,
+    string? Apartment,
+    string? Landmark,
+    string? Note,
+    long DeliveryFee,
+    bool IsDefault);
+
+/// <summary>A personal address from the Mini App's form. The point is required (SPEC: no address without a point).</summary>
+/// <param name="ClientRequestId">Pressing "Saqlash" twice creates one address (plan decision 4).</param>
+public sealed record CustomerAddressRequest(
+    Guid? ClientRequestId,
+    string? Name,
+    double? Lat,
+    double? Lng,
+    string? AddressText,
+    string? Entrance,
+    string? Floor,
+    string? Apartment,
+    string? Landmark,
+    string? Note)
+{
+    public AddressFields Fields => new(Name, Lat, Lng, AddressText, Entrance, Floor, Apartment, Landmark, Note);
+}
+
+/// <summary>The copy of the order's address (<c>address_snapshot</c>), without the contact person.</summary>
+public sealed record CustomerOrderAddress(
+    AddressKind Kind,
+    string Name,
+    double? Lat,
+    double? Lng,
+    string? AddressText,
+    string? Entrance,
+    string? Floor,
+    string? Apartment,
+    string? Landmark,
+    string? Note)
+{
+    public static CustomerOrderAddress From(AddressSnapshot snapshot) => new(
+        snapshot.Kind, snapshot.Name, snapshot.Lat, snapshot.Lng, snapshot.AddressText, snapshot.Entrance, snapshot.Floor,
+        snapshot.Apartment, snapshot.Landmark, snapshot.Note);
+}
 
 /// <param name="Address">Null until the customer picks one from a group's addresses.</param>
 /// <param name="CanMessage">The cook's bot may message the customer (<c>requestWriteAccess</c> or a message to the bot).</param>
@@ -28,7 +83,7 @@ public sealed record CustomerMeResponse(
     CustomerCookHeader Cook, CustomerUserResponse User, bool PhoneVerified, CustomerProfileResponse? Profile, bool IsPreview);
 
 /// <summary>Every field optional: only the given ones change.</summary>
-/// <param name="AddressId">One of the addresses linked to <paramref name="Group"/> (the signed group ref).</param>
+/// <param name="AddressId">The new default: the customer's own active personal address, or one linked to <paramref name="Group"/>.</param>
 /// <param name="Group">The signed group ref the Mini App was opened with (<c>&lt;groupId&gt;_&lt;signature&gt;</c>).</param>
 public sealed record CustomerProfilePatch(string? FirstName, Language? Language, bool? RemindersEnabled, long? AddressId, string? Group);
 
@@ -37,12 +92,12 @@ public sealed record CustomerProfilePatch(string? FirstName, Language? Language,
 public sealed record CustomerMenuItemResponse(
     long Id, long DishId, string Name, string? Description, DishCategory Category, string? PhotoUrl, long Price, int? Remaining, bool SoldOut);
 
-/// <summary>The customer's own address today: "IT ofis, 3-qavat: 7/10 — yana 3 ta buyurtma bo'lsa, yetkazish tekin".</summary>
+/// <summary>The customer's own shared address today: "IT Park, 3-qavat: 7/10 — yana 3 ta buyurtma bo'lsa, yetkazish tekin".</summary>
 /// <param name="Orders">The address's live orders of this menu (every customer's, counted only).</param>
-public sealed record CustomerAddressProgress(long AddressId, string Name, string? FloorNote, int Orders, List<BonusProgress> Bonuses);
+public sealed record CustomerAddressProgress(long AddressId, string Name, string? Floor, int Orders, List<BonusProgress> Bonuses);
 
 /// <param name="AcceptingOrders">Open and before the deadline, by the server's clock (the timer is display only).</param>
-/// <param name="Progress">The bonus progress of the customer's own address; null without a profile address.</param>
+/// <param name="Progress">The bonus progress of the customer's default address; null without one or when it is personal (no bonuses).</param>
 /// <param name="MyOrderId">The customer's live (not cancelled) order of this menu, if any.</param>
 public sealed record CustomerMenuResponse(
     long Id,
@@ -56,11 +111,14 @@ public sealed record CustomerMenuResponse(
     CustomerAddressProgress? Progress,
     long? MyOrderId);
 
-/// <summary>The address is the customer's profile address; it changes in the profile, not per order.</summary>
+/// <param name="AddressId">Null: the profile's default address.</param>
+/// <param name="Group">The signed group ref the Mini App was opened with: its shared addresses may be chosen.</param>
 public sealed record CustomerPlaceOrderRequest(
-    Guid ClientRequestId, List<OrderLineRequest>? Items, OrderPaymentMethod PaymentMethod, string? Comment);
+    Guid ClientRequestId, List<OrderLineRequest>? Items, OrderPaymentMethod PaymentMethod, string? Comment, long? AddressId = null, string? Group = null);
 
-public sealed record CustomerChangeOrderRequest(List<OrderLineRequest>? Items, OrderPaymentMethod PaymentMethod, string? Comment);
+/// <param name="AddressId">Null: the order keeps its address (and its copy).</param>
+public sealed record CustomerChangeOrderRequest(
+    List<OrderLineRequest>? Items, OrderPaymentMethod PaymentMethod, string? Comment, long? AddressId = null, string? Group = null);
 
 public sealed record CustomerOrderItemResponse(long MenuItemId, long DishId, string Name, int Qty, long UnitPrice, long LineTotal);
 
@@ -74,6 +132,7 @@ public sealed record CustomerOrderResponse(
     bool Editable,
     long AddressId,
     string AddressName,
+    CustomerOrderAddress Address,
     List<CustomerOrderItemResponse> Items,
     long Subtotal,
     long DeliveryFee,

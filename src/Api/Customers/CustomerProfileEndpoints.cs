@@ -34,7 +34,6 @@ public static class CustomerProfileEndpoints
         group.MapGet("me", MeAsync);
         group.MapPost("profile", CreateProfileAsync);
         group.MapPatch("profile", PatchProfileAsync);
-        group.MapGet("addresses", AddressesAsync);
         group.MapPost("write-access", WriteAccessAsync);
         return endpoints;
     }
@@ -91,9 +90,9 @@ public static class CustomerProfileEndpoints
 
         if (request.AddressId is long addressId)
         {
-            if (!await IsGroupAddressAsync(db, groupRefs, request.Group, addressId, cancellationToken))
+            if (!await MayBeDefaultAsync(db, groupRefs, profile, request.Group, addressId, cancellationToken))
             {
-                return CookProblems.BadRequest("address_not_in_group", "Choose one of the addresses of the group you came from.");
+                return CookProblems.BadRequest("address_not_in_group", "Choose your own address or one of the group you came from.");
             }
 
             profile.DefaultAddressId = addressId;
@@ -114,23 +113,6 @@ public static class CustomerProfileEndpoints
 
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Ok(await LoadMeAsync(db, user, urls, cancellationToken));
-    }
-
-    /// <summary>The active addresses linked to the group of a valid signed ref; none without one.</summary>
-    private static async Task<Ok<List<CustomerAddressResponse>>> AddressesAsync(
-        string? group, OshpazimDbContext db, GroupRefs groupRefs, CancellationToken cancellationToken)
-    {
-        if (!groupRefs.TryRead(group, out var groupId))
-        {
-            return TypedResults.Ok(new List<CustomerAddressResponse>());
-        }
-
-        var addresses = await db.GroupAddresses.Where(link => link.GroupId == groupId)
-            .Join(db.Addresses.Where(address => address.Active), link => link.AddressId, address => address.Id, (_, address) => address)
-            .OrderBy(address => address.Name)
-            .Select(address => new CustomerAddressResponse(address.Id, address.Name, address.AddressText, address.Floor, address.DeliveryFee ?? 0))
-            .ToListAsync(cancellationToken);
-        return TypedResults.Ok(addresses);
     }
 
     /// <summary>The Mini App's <c>requestWriteAccess</c> came back "allowed". Unsigned, so it only sets the customer's own flag.</summary>
@@ -177,12 +159,17 @@ public static class CustomerProfileEndpoints
             CustomerSession.IsPreview(user));
     }
 
-    internal static async Task<CustomerAddressResponse?> AddressAsync(OshpazimDbContext db, long? addressId, CancellationToken cancellationToken) =>
-        addressId is long id
-            ? await db.Addresses.AsNoTracking().Where(address => address.Id == id)
-                .Select(address => new CustomerAddressResponse(address.Id, address.Name, address.AddressText, address.Floor, address.DeliveryFee ?? 0))
-                .FirstOrDefaultAsync(cancellationToken)
-            : null;
+    /// <summary>The profile's default address, while it is active; null otherwise (the customer picks again).</summary>
+    internal static async Task<CustomerAddressResponse?> AddressAsync(OshpazimDbContext db, long? addressId, CancellationToken cancellationToken)
+    {
+        if (addressId is not long id
+            || await db.Addresses.AsNoTracking().FirstOrDefaultAsync(address => address.Id == id && address.Active, cancellationToken) is not { } address)
+        {
+            return null;
+        }
+
+        return CustomerAddressView.From(address, await CustomerAddressView.CookDefaultFeeAsync(db, cancellationToken), id);
+    }
 
     internal static PaymentCardResponse? Card(string? paymentDetails)
     {
@@ -213,11 +200,17 @@ public static class CustomerProfileEndpoints
             request => request.UserId == userId && request.BotId == botId && request.VerifiedAt != null, cancellationToken);
     }
 
-    private static async Task<bool> IsGroupAddressAsync(
-        OshpazimDbContext db, GroupRefs groupRefs, string? group, long addressId, CancellationToken cancellationToken) =>
-        groupRefs.TryRead(group, out var groupId)
-        && await db.GroupAddresses.AnyAsync(
-            link => link.GroupId == groupId && link.AddressId == addressId
-                && db.Addresses.Any(address => address.Id == addressId && address.Active),
-            cancellationToken);
+    /// <summary>The customer's own active personal address, or an active shared one linked to the signed group.</summary>
+    private static async Task<bool> MayBeDefaultAsync(
+        OshpazimDbContext db, GroupRefs groupRefs, CookCustomer profile, string? group, long addressId, CancellationToken cancellationToken)
+    {
+        if (await db.Addresses.AnyAsync(
+                address => address.Id == addressId && address.Active && address.Kind == AddressKind.Personal && address.CookCustomerId == profile.Id,
+                cancellationToken))
+        {
+            return true;
+        }
+
+        return (await CustomerAddressView.GroupSharedIdsAsync(db, groupRefs, group, cancellationToken)).Contains(addressId);
+    }
 }

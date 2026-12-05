@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Oshpazim.Api.Auth;
 using Oshpazim.Api.Cooks;
 using Oshpazim.Domain;
+using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
 using Oshpazim.Infrastructure.Images;
@@ -96,7 +97,8 @@ public static class CustomerMenuEndpoints
     private static async Task<CustomerAddressProgress?> ProgressAsync(
         OshpazimDbContext db, long menuId, long addressId, CancellationToken cancellationToken)
     {
-        var address = await db.Addresses.AsNoTracking().Where(row => row.Id == addressId && row.Active)
+        // Shared only: a personal address has no bonuses (SPEC "Bonuslar").
+        var address = await db.Addresses.AsNoTracking().Where(row => row.Id == addressId && row.Active && row.Kind == AddressKind.Shared)
             .Select(row => new { row.Name, row.Floor })
             .FirstOrDefaultAsync(cancellationToken);
         if (address is null)

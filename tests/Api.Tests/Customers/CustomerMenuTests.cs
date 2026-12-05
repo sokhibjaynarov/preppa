@@ -48,7 +48,7 @@ public sealed class CustomerMenuTests(ApiPostgresFixture fixture)
         Assert.Equal(("Plov", "guruch, go'sht, sabzi", 30_000L, (int?)2, false), (plov.Name, plov.Description, plov.Price, plov.Remaining, plov.SoldOut));
         Assert.Null(menu.Items.Single(item => item.Id == world.SaladItemId).Remaining);
         var progress = menu.Progress!;
-        Assert.Equal((world.AddressId, "IT Park", "3-qavat", 1), (progress.AddressId, progress.Name, progress.FloorNote, progress.Orders));
+        Assert.Equal((world.AddressId, "IT Park", "3-qavat", 1), (progress.AddressId, progress.Name, progress.Floor, progress.Orders));
         var bonus = Assert.Single(progress.Bonuses);
         Assert.Equal((BonusType.FreeDelivery, 10, 9, false), (bonus.Type, bonus.Threshold, bonus.Remaining, bonus.Reached));
         Assert.DoesNotContain("Bank Markaziy", json);

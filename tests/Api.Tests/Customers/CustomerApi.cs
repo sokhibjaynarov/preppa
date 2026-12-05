@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Oshpazim.Api.Auth;
+using Oshpazim.Api.Customers;
 using Oshpazim.Api.Telegram;
 using Oshpazim.Api.Tests.Seed;
 using Oshpazim.Domain;
@@ -81,11 +82,11 @@ internal static class CustomerApi
             ContactName = AddressContactName, ContactPhone = AddressContactPhone, Active = active,
         };
 
-        var group = Group("IT ofis guruhi");
+        var group = Group("IT Park guruhi");
         var otherGroup = Group("Bank guruhi");
         var address = NewAddress("IT Park");
         var otherAddress = NewAddress("Bank Markaziy");
-        var inactive = NewAddress("Yopilgan ofis", active: false);
+        var inactive = NewAddress("Yopilgan manzil", active: false);
         var plov = new Dish { CookId = cook.CookId, Name = "Plov", Description = "guruch, go'sht, sabzi", Category = DishCategory.SecondCourse, Price = 30_000 };
         var salad = new Dish { CookId = cook.CookId, Name = "Salat", Category = DishCategory.Salad, Price = 12_000 };
         var menu = new DailyMenu
@@ -167,13 +168,40 @@ internal static class CustomerApi
             ?? throw new HttpRequestException($"preview session: {(int)response.StatusCode}");
     }
 
-    public static object OrderBody(Guid? requestId = null, string paymentMethod = "cash", string? comment = null, params (long Item, int Qty)[] lines) => new
+    public static object OrderBody(Guid? requestId = null, string paymentMethod = "cash", string? comment = null, params (long Item, int Qty)[] lines) =>
+        OrderBodyTo(addressId: null, group: null, requestId, paymentMethod, comment, lines);
+
+    /// <summary>An order to <paramref name="addressId"/> (null: the profile's default), opened from <paramref name="group"/>.</summary>
+    public static object OrderBodyTo(long? addressId, string? group, Guid? requestId = null, string paymentMethod = "cash", string? comment = null, params (long Item, int Qty)[] lines) => new
     {
         clientRequestId = requestId ?? Guid.NewGuid(),
+        addressId,
+        group,
         items = lines.Select(line => new { menuItemId = line.Item, qty = line.Qty }).ToArray(),
         paymentMethod,
         comment,
     };
+
+    /// <summary>A personal address body with a point (the Mini App's form).</summary>
+    public static object AddressBody(string name = "Uy", Guid? requestId = null, double? lat = 41.2995, double? lng = 69.2401, string? text = "Chilonzor 9") => new
+    {
+        clientRequestId = requestId ?? Guid.NewGuid(),
+        name,
+        lat,
+        lng,
+        addressText = text,
+        entrance = "2",
+        floor = "4",
+        apartment = "12",
+        landmark = "Korzinka yonida",
+        note = "Domofon 12",
+    };
+
+    public static async Task<CustomerAddressResponse> AddAddressAsync(IServiceProvider services, HttpClient client, string name = "Uy")
+    {
+        using var response = await client.PostAsJsonAsync("/api/customer/addresses", AddressBody(name), Ct);
+        return await ReadAsync<CustomerAddressResponse>(services, response);
+    }
 
     public static Task<HttpResponseMessage> PlaceAsync(HttpClient client, long menuId, object body) =>
         client.PostAsJsonAsync($"/api/customer/menus/{menuId}/orders", body, Ct);

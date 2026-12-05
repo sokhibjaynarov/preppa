@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Oshpazim.Api.Addresses;
 using Oshpazim.Api.Auth;
 using Oshpazim.Api.Cooks;
 using Oshpazim.Api.Deadlines;
@@ -55,6 +56,7 @@ public static class CustomerOrderEndpoints
         PlatformAlerts alerts,
         CookNotifications notifications,
         AfterCommit afterCommit,
+        GroupRefs groupRefs,
         TimeProvider time,
         CancellationToken cancellationToken)
     {
@@ -64,7 +66,7 @@ public static class CustomerOrderEndpoints
             return CustomerProfileEndpoints.ProfileRequired();
         }
 
-        if (profile.DefaultAddressId is not long addressId)
+        if ((request.AddressId ?? profile.DefaultAddressId) is not long addressId)
         {
             return AddressRequired();
         }
@@ -72,7 +74,10 @@ public static class CustomerOrderEndpoints
         var result = await orders.PlaceAsync(
             new PlaceOrderRequest(
                 request.ClientRequestId, id, profile.Id, addressId, CookOrderEndpoints.Lines(request.Items), request.PaymentMethod,
-                request.Comment, CreatedBy: user.GetUserId()),
+                request.Comment, CreatedBy: user.GetUserId())
+            {
+                AllowedSharedAddressIds = await CustomerAddressView.GroupSharedIdsAsync(db, groupRefs, request.Group, cancellationToken),
+            },
             cancellationToken,
             beforeCommit: async (order, placed, ct) =>
             {
@@ -125,7 +130,7 @@ public static class CustomerOrderEndpoints
 
     private static async Task<Results<Ok<CustomerPlacedOrderResponse>, NotFound, ProblemHttpResult>> ChangeAsync(
         long id, CustomerChangeOrderRequest request, ClaimsPrincipal user, OshpazimDbContext db, OrderService orders, PlatformAlerts alerts,
-        AfterCommit afterCommit, TimeProvider time, CancellationToken cancellationToken)
+        AfterCommit afterCommit, GroupRefs groupRefs, TimeProvider time, CancellationToken cancellationToken)
     {
         var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
         var orderAddress = profile is null
@@ -138,12 +143,15 @@ public static class CustomerOrderEndpoints
             return TypedResults.NotFound();
         }
 
-        // The customer's address is the profile's: a changed profile address moves the order too (before the deadline).
+        // No address in the request: the order keeps its own (and its copy).
         var result = await orders.ChangeAsync(
             id,
-            new ChangeOrderRequest(profile!.DefaultAddressId ?? currentAddress, CookOrderEndpoints.Lines(request.Items), request.PaymentMethod, request.Comment),
+            new ChangeOrderRequest(request.AddressId ?? currentAddress, CookOrderEndpoints.Lines(request.Items), request.PaymentMethod, request.Comment)
+            {
+                AllowedSharedAddressIds = await CustomerAddressView.GroupSharedIdsAsync(db, groupRefs, request.Group, cancellationToken),
+            },
             cancellationToken,
-            beforeCommit: (order, changed, ct) => AlertCreditLimitAsync(db, alerts, time, profile, order, changed, ct));
+            beforeCommit: (order, changed, ct) => AlertCreditLimitAsync(db, alerts, time, profile!, order, changed, ct));
         if (result.Error is not null)
         {
             return Problem(result);
@@ -192,7 +200,7 @@ public static class CustomerOrderEndpoints
     private static ProblemHttpResult Problem(OrderResult result) => result.Error switch
     {
         OrderError.CustomerNotFound => CustomerProfileEndpoints.ProfileRequired(),
-        OrderError.AddressNotFound => AddressRequired(),
+        OrderError.AddressNotFound => AddressInput.NotFound(),
         _ => CookOrderEndpoints.Problem(result),
     };
 
@@ -221,7 +229,7 @@ public static class CustomerOrderEndpoints
             .Join(db.Dishes, row => row.DishId, dish => dish.Id, (row, dish) => new { row.Id, row.Qty, dish.Name })
             .OrderBy(row => row.Id)
             .ToListAsync(cancellationToken);
-        var address = await db.Addresses.Where(row => row.Id == order.AddressId).Select(row => row.Name).SingleAsync(cancellationToken);
+        var address = AddressSnapshot.Parse(order.AddressSnapshot).Name;
         var text = await texts.GetAsync(
             "bot.order_accepted",
             language,
@@ -274,7 +282,6 @@ public static class CustomerOrderEndpoints
         var now = time.GetUtcNow();
         var orders = await db.Orders.AsNoTracking().Where(order => ids.Contains(order.Id))
             .Join(db.DailyMenus, order => order.MenuId, menu => menu.Id, (order, menu) => new { order, menu.Date, menu.DeadlineAt, menu.Status })
-            .Join(db.Addresses, row => row.order.AddressId, address => address.Id, (row, address) => new { row.order, row.Date, row.DeadlineAt, row.Status, AddressName = address.Name })
             .ToListAsync(cancellationToken);
         var items = await db.OrderItems.AsNoTracking().Where(item => ids.Contains(item.OrderId))
             .Join(db.DailyMenuItems, item => item.MenuItemId, menuItem => menuItem.Id, (item, menuItem) => new { item, menuItem.DishId })
@@ -284,27 +291,29 @@ public static class CustomerOrderEndpoints
 
         return orders
             .OrderBy(row => ids.IndexOf(row.order.Id))
-            .Select(row => new CustomerOrderResponse(
-                row.order.Id,
-                row.order.MenuId,
-                row.Date,
-                row.DeadlineAt,
-                row.order.Status,
-                Editable: row.order.Status == OrderStatus.Accepted && row.Status == MenuStatus.Open && now < row.DeadlineAt,
-                row.order.AddressId,
-                row.AddressName,
-                itemsByOrder[row.order.Id].OrderBy(item => item.item.MenuItemId)
+            .Select(row => (row, Address: AddressSnapshot.Parse(row.order.AddressSnapshot)))
+            .Select(entry => new CustomerOrderResponse(
+                entry.row.order.Id,
+                entry.row.order.MenuId,
+                entry.row.Date,
+                entry.row.DeadlineAt,
+                entry.row.order.Status,
+                Editable: entry.row.order.Status == OrderStatus.Accepted && entry.row.Status == MenuStatus.Open && now < entry.row.DeadlineAt,
+                entry.row.order.AddressId,
+                entry.Address.Name,
+                CustomerOrderAddress.From(entry.Address),
+                itemsByOrder[entry.row.order.Id].OrderBy(item => item.item.MenuItemId)
                     .Select(item => new CustomerOrderItemResponse(
                         item.item.MenuItemId, item.DishId, item.Name, item.item.Qty, item.item.UnitPrice, item.item.LineTotal))
                     .ToList(),
-                row.order.Subtotal,
-                row.order.DeliveryFee,
-                row.order.Discount,
-                row.order.Total,
-                row.order.PaymentMethod,
-                row.order.PaidStatus,
-                row.order.Comment,
-                row.order.CreatedAt))
+                entry.row.order.Subtotal,
+                entry.row.order.DeliveryFee,
+                entry.row.order.Discount,
+                entry.row.order.Total,
+                entry.row.order.PaymentMethod,
+                entry.row.order.PaidStatus,
+                entry.row.order.Comment,
+                entry.row.order.CreatedAt))
             .ToList();
     }
 }

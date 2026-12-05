@@ -24,6 +24,7 @@ public sealed partial class CustomerIsolationTests(ApiPostgresFixture fixture)
     private const string VictimName = "SentinelVictimBobur";
     private const string VictimComment = "sentinel-victim-comment";
     private const long VictimLedger = -7_777_777;
+    private const string VictimAddress = "sentinel-victim-address";
 
     private static CancellationToken Ct => CustomerApi.Ct;
 
@@ -38,7 +39,7 @@ public sealed partial class CustomerIsolationTests(ApiPostgresFixture fixture)
         NoVictimData,
     }
 
-    private sealed record Victim(SeededCustomer Customer, long OrderId, Guid ClientRequestId, long MenuId);
+    private sealed record Victim(SeededCustomer Customer, long OrderId, Guid ClientRequestId, long MenuId, long AddressId, Guid AddressRequestId);
 
     private sealed record Probe(Expect Expect, Func<HttpClient, Victim, CustomerWorld, Task<HttpResponseMessage>> Send);
 
@@ -48,15 +49,29 @@ public sealed partial class CustomerIsolationTests(ApiPostgresFixture fixture)
         ["GET /api/customer/me"] = new(Expect.NoVictimData, (client, _, _) => client.GetAsync("/api/customer/me", Ct)),
         ["POST /api/customer/phone"] = new(Expect.NoVictimData, (client, _, _) => client.PostAsync("/api/customer/phone", null, Ct)),
         ["POST /api/customer/profile"] = new(Expect.NoVictimData, (client, _, _) => client.PostAsJsonAsync("/api/customer/profile", new { }, Ct)),
-        ["PATCH /api/customer/profile"] = new(Expect.NoVictimData, (client, _, _) => client.PatchAsJsonAsync("/api/customer/profile", new { remindersEnabled = true }, Ct)),
+        ["PATCH /api/customer/profile"] = new(Expect.NoVictimData, (client, victim, _) => client.PatchAsJsonAsync("/api/customer/profile", new { remindersEnabled = true, addressId = victim.AddressId }, Ct)),
         ["GET /api/customer/addresses"] = new(Expect.NoVictimData, (client, _, world) => client.GetAsync($"/api/customer/addresses?group={world.GroupRef}", Ct)),
+
+        // Creating an address with the victim's client_request_id must not hand back the victim's address.
+        ["POST /api/customer/addresses"] = new(Expect.NoVictimData, (client, victim, _) => client.PostAsJsonAsync(
+            "/api/customer/addresses", CustomerApi.AddressBody("Mening uyim", victim.AddressRequestId), Ct)),
+        ["PUT /api/customer/addresses/{id:long}"] = new(Expect.NotFound, (client, victim, _) => client.PutAsJsonAsync(
+            $"/api/customer/addresses/{victim.AddressId}", CustomerApi.AddressBody("Hijacked"), Ct)),
+        ["POST /api/customer/addresses/{id:long}/deactivate"] = new(Expect.NotFound, (client, victim, _) => client.PostAsJsonAsync(
+            $"/api/customer/addresses/{victim.AddressId}/deactivate", new { }, Ct)),
         ["POST /api/customer/write-access"] = new(Expect.NoVictimData, (client, _, _) => client.PostAsJsonAsync("/api/customer/write-access", new { }, Ct)),
         ["GET /api/customer/menus/today"] = new(Expect.NoVictimData, (client, _, _) => client.GetAsync("/api/customer/menus/today", Ct)),
         ["GET /api/customer/menus/{id:long}"] = new(Expect.NoVictimData, (client, victim, _) => client.GetAsync($"/api/customer/menus/{victim.MenuId}", Ct)),
 
         // Placing an order with the victim's client_request_id must not hand back the victim's order.
-        ["POST /api/customer/menus/{id:long}/orders"] = new(Expect.NoVictimData, (client, victim, world) => CustomerApi.PlaceAsync(
-            client, victim.MenuId, CustomerApi.OrderBody(victim.ClientRequestId, lines: [(world.SaladItemId, 1)]))),
+        ["POST /api/customer/menus/{id:long}/orders"] = new(Expect.NoVictimData, async (client, victim, world) =>
+        {
+            // To the victim's personal address: as if it did not exist; then with the victim's request id.
+            using var toVictimsAddress = await CustomerApi.PlaceAsync(
+                client, victim.MenuId, CustomerApi.OrderBodyTo(victim.AddressId, null, lines: [(world.SaladItemId, 1)]));
+            Assert.Equal(HttpStatusCode.NotFound, toVictimsAddress.StatusCode);
+            return await CustomerApi.PlaceAsync(client, victim.MenuId, CustomerApi.OrderBody(victim.ClientRequestId, lines: [(world.SaladItemId, 1)]));
+        }),
         ["GET /api/customer/orders"] = new(Expect.NoVictimData, (client, _, _) => client.GetAsync("/api/customer/orders", Ct)),
         ["GET /api/customer/orders/{id:long}"] = new(Expect.NotFound, (client, victim, _) => client.GetAsync($"/api/customer/orders/{victim.OrderId}", Ct)),
         ["PUT /api/customer/orders/{id:long}"] = new(Expect.NotFound, (client, victim, world) => client.PutAsJsonAsync(
@@ -118,6 +133,7 @@ public sealed partial class CustomerIsolationTests(ApiPostgresFixture fixture)
             Assert.False(body.Contains(VictimName, StringComparison.Ordinal), $"{route} leaked the victim's name: {body}");
             Assert.False(body.Contains(VictimComment, StringComparison.Ordinal), $"{route} leaked the victim's order comment: {body}");
             Assert.False(body.Contains("7777777", StringComparison.Ordinal), $"{route} leaked the victim's balance: {body}");
+            Assert.False(body.Contains(VictimAddress, StringComparison.Ordinal), $"{route} leaked the victim's address: {body}");
             Assert.False(
                 OrderIdField().Matches(body).Any(match => match.Groups["id"].Value == victim.OrderId.ToString(System.Globalization.CultureInfo.InvariantCulture)),
                 $"{route} named the victim's order: {body}");
@@ -135,6 +151,10 @@ public sealed partial class CustomerIsolationTests(ApiPostgresFixture fixture)
         using var placed = await CustomerApi.PlaceAsync(
             client, victimWorld.MenuId, CustomerApi.OrderBody(requestId, comment: VictimComment, lines: [(victimWorld.PlovItemId, 2)]));
         var orderId = (await CustomerApi.ReadAsync<CustomerPlacedOrderResponse>(Services, placed)).Order.Id;
+        var addressRequestId = Guid.NewGuid();
+        using var address = await client.PostAsJsonAsync(
+            "/api/customer/addresses", CustomerApi.AddressBody(VictimAddress, addressRequestId, text: VictimAddress), Ct);
+        var addressId = (await CustomerApi.ReadAsync<CustomerAddressResponse>(Services, address)).Id;
 
         await using var scope = Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
@@ -143,7 +163,7 @@ public sealed partial class CustomerIsolationTests(ApiPostgresFixture fixture)
             CookId = victimWorld.Cook.CookId, CookCustomerId = customer.ProfileId!.Value, Type = LedgerEntryType.Adjustment, Amount = VictimLedger,
         });
         await db.SaveChangesAsync(Ct);
-        return new Victim(customer, orderId, requestId, victimWorld.MenuId);
+        return new Victim(customer, orderId, requestId, victimWorld.MenuId, addressId, addressRequestId);
     }
 
     private async Task<string> SnapshotAsync(Victim victim)
@@ -154,7 +174,9 @@ public sealed partial class CustomerIsolationTests(ApiPostgresFixture fixture)
         var items = await db.OrderItems.IgnoreQueryFilters().AsNoTracking().Where(item => item.OrderId == victim.OrderId)
             .Select(item => $"{item.MenuItemId}x{item.Qty}").ToListAsync(Ct);
         var profile = await db.CookCustomers.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.Id == victim.Customer.ProfileId, Ct);
-        return $"{order.Status}|{order.Total}|{order.Comment}|{order.PaymentMethod}|{string.Join(',', items)}|{profile.DefaultAddressId}|{profile.RemindersEnabled}|{profile.CanMessage}";
+        var address = await db.Addresses.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.Id == victim.AddressId, Ct);
+        return $"{order.Status}|{order.Total}|{order.Comment}|{order.PaymentMethod}|{string.Join(',', items)}|{profile.DefaultAddressId}|{profile.RemindersEnabled}|{profile.CanMessage}"
+            + $"|{address.Name}|{address.AddressText}|{address.Active}";
     }
 
     /// <summary>

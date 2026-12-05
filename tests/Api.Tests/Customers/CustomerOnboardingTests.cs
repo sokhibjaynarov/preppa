@@ -7,6 +7,7 @@ using Oshpazim.Api.Customers;
 using Oshpazim.Api.Tests.Auth;
 using Oshpazim.Api.Tests.Seed;
 using Oshpazim.Api.Tests.Telegram;
+using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Users;
 using Oshpazim.Infrastructure.Persistence;
@@ -53,7 +54,10 @@ public sealed class CustomerOnboardingTests(ApiPostgresFixture fixture)
         await CustomerApi.AssertProblemAsync(orderWithoutAddress, HttpStatusCode.Conflict, "address_required");
 
         var addresses = await CustomerApi.GetAsync<List<CustomerAddressResponse>>(Services, client, $"/api/customer/addresses?group={world.GroupRef}");
-        Assert.Equal([new CustomerAddressResponse(world.AddressId, "IT Park", "Mirzo Ulug'bek 1", "3-qavat", 5_000)], addresses);
+        Assert.Equal(
+            [new CustomerAddressResponse(
+                world.AddressId, AddressKind.Shared, "IT Park", 41.3111, 69.2797, "Mirzo Ulug'bek 1", null, "3-qavat", null, null, null, 5_000, IsDefault: false)],
+            addresses);
 
         using var patched = await client.PatchAsJsonAsync("/api/customer/profile", new { addressId = world.AddressId, group = world.GroupRef }, Ct);
         var withAddress = await CustomerApi.ReadAsync<CustomerMeResponse>(Services, patched);
@@ -154,7 +158,7 @@ public sealed class CustomerOnboardingTests(ApiPostgresFixture fixture)
 
         Assert.Contains("IT Park", groupJson);
         Assert.DoesNotContain("Bank Markaziy", groupJson);
-        Assert.DoesNotContain("Yopilgan ofis", groupJson); // inactive
+        Assert.DoesNotContain("Yopilgan manzil", groupJson); // inactive
         Assert.DoesNotContain(CustomerApi.AddressContactName, groupJson);
         Assert.DoesNotContain(CustomerApi.AddressContactPhone, groupJson);
         Assert.Equal([world.OtherGroupAddressId], otherGroup.Select(address => address.Id));
