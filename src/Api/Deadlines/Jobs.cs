@@ -40,6 +40,7 @@ public static class Jobs
         services.AddScoped<Debts.DebtMessages>();
         services.AddSingleton<Debts.DebtRemindersJob>();
         services.AddScoped<Billing.BillingMessages>();
+        services.AddScoped<Billing.InvoiceActions>();
         services.AddSingleton<Billing.InvoiceGenerator>();
         services.AddSingleton<Billing.GenerateInvoicesJob>();
 

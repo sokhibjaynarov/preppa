@@ -97,6 +97,10 @@ public sealed class PlatformAlerts(OshpazimDbContext db, BotTexts texts, BotOutb
     public void SendText(long telegramUserId, string text, ReplyMarkup? markup = null, OutboxFailureAlert? failureAlert = null) =>
         outbox.Send(platform.Id, telegramUserId, text, markup, failureAlert);
 
+    /// <summary>A rendered text under an event key (<c>outbox_messages.alert_key</c>, unique per chat): sent once per key.</summary>
+    public void SendKeyed(long telegramUserId, string text, string alertKey, OutboxFailureAlert? failureAlert = null) =>
+        outbox.Send(platform.Id, telegramUserId, text, failureAlert: failureAlert, alertKey: alertKey);
+
     public async Task SendAsync(
         long telegramUserId,
         Language language,
