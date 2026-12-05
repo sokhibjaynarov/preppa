@@ -286,7 +286,7 @@ public sealed partial class PlatformUpdateHandler(
             return;
         }
 
-        var trialDays = cook.TrialEndsAt is { } ends ? (int)Math.Round((ends - cook.CreatedAt).TotalDays) : CookRegistration.DefaultTrialDays;
+        var trialDays = cook.TrialEndsAt is { } ends ? (int)Math.Round((ends - cook.CreatedAt).TotalDays) : Oshpazim.Api.Admin.PlatformSettings.DefaultTrialDays;
         await alerts.SendAsync(
             from.Id,
             language,

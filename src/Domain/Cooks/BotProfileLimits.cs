@@ -11,4 +11,12 @@ public static class BotProfileLimits
     public const int Description = 512;
 
     public const int ShortDescription = 120;
+
+    /// <summary>The limit of the shared template <paramref name="key"/> that becomes a bot profile text, or null.</summary>
+    public static int? ForTemplate(string key) => key switch
+    {
+        "bot.description" => Description,
+        "bot.short_description" => ShortDescription,
+        _ => null,
+    };
 }

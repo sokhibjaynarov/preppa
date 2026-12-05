@@ -12,7 +12,7 @@ internal sealed class ImpersonationSessionConfiguration : IEntityTypeConfigurati
     {
         builder.ToTable("impersonation_sessions", table =>
             table.HasCheckConstraint("ck_impersonation_sessions_reason_length", "length(reason) BETWEEN 3 AND 500"));
-        builder.HasOne<AdminUser>().WithMany().HasForeignKey(session => session.AdminUserId);
+        builder.HasOne<AdminUser>().WithMany().HasForeignKey(session => session.AdminUserId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<Cook>().WithMany().HasForeignKey(session => session.CookId);
         builder.HasIndex(session => session.CodeHash).IsUnique();
     }

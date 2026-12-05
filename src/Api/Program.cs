@@ -116,6 +116,9 @@ app.MapMonitoringEndpoints();
 app.MapAuditEndpoints();
 app.MapAdminOrderEndpoints();
 app.MapBroadcastEndpoints();
+app.MapPlatformSettingsEndpoints();
+app.MapAdminUserEndpoints();
+app.MapMessageTemplateEndpoints();
 app.MapHangfireSessionEndpoint();
 
 await app.RunAsync();

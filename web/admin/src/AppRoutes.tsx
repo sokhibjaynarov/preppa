@@ -12,6 +12,7 @@ const BillingPage = lazy(() => import('./pages/billing/BillingPage.tsx').then((m
 const BroadcastsPage = lazy(() =>
   import('./pages/broadcasts/BroadcastsPage.tsx').then((m) => ({ default: m.BroadcastsPage })),
 )
+const SettingsPage = lazy(() => import('./pages/settings/SettingsPage.tsx').then((m) => ({ default: m.SettingsPage })))
 const MonitoringPage = lazy(() =>
   import('./pages/monitoring/MonitoringPage.tsx').then((m) => ({ default: m.MonitoringPage })),
 )
@@ -41,6 +42,7 @@ export function AppRoutes() {
         <Route path="monitoring" element={<MonitoringPage />} />
         <Route path="orders" element={<OrdersPage />} />
         <Route path="audit" element={<AuditPage />} />
+        <Route path="settings" element={<SettingsPage />} />
         <Route path="*"element={<NotFoundPage />} />
       </Route>
     </Routes>

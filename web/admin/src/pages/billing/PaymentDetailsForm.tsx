@@ -1,19 +1,18 @@
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { HStack, VStack } from '@astryxdesign/core/Layout'
-import { NumberInput } from '@astryxdesign/core/NumberInput'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { useToast } from '@astryxdesign/core/Toast'
 import { useState, type FormEvent } from 'react'
 import { useBillingSettings, useSaveBillingSettings } from '../../api/billing.ts'
-import { MAX_DUE_DAYS, type BillingSettings } from '../../api/types.ts'
+import type { BillingSettings } from '../../api/types.ts'
 import { PageLoading } from '../../components/PageLoading.tsx'
 import { QueryError } from '../../components/QueryError.tsx'
 import { t } from '../../i18n/index.ts'
 import { errorStatus, fieldErrors, mutationErrorTitle } from '../cook/mutationErrors.ts'
 
-/** The platform card and the payment term (owner). The card lives only in `settings`, never in the code. */
+/** The platform card (owner; the payment term is on the Settings page). The card lives only in `settings`, never in the code. */
 export function PaymentDetailsForm() {
   const settings = useBillingSettings()
   if (settings.isPending) return <PageLoading />
@@ -26,7 +25,6 @@ function PaymentDetailsFields({ initial }: { initial: BillingSettings }) {
   const showToast = useToast()
   const [cardNumber, setCardNumber] = useState(initial.cardNumber ?? '')
   const [cardHolder, setCardHolder] = useState(initial.cardHolder ?? '')
-  const [dueDays, setDueDays] = useState<number>(initial.dueDays)
   const errors = fieldErrors(save.error)
 
   function handleSubmit(event: FormEvent<HTMLElement>) {
@@ -36,7 +34,6 @@ function PaymentDetailsFields({ initial }: { initial: BillingSettings }) {
       {
         cardNumber: cardNumber.trim() === '' ? null : cardNumber.trim(),
         cardHolder: cardHolder.trim() === '' ? null : cardHolder.trim(),
-        dueDays,
       },
       { onSuccess: () => showToast({ body: t('settings.saved'), uniqueID: 'billing-settings-saved' }) },
     )
@@ -66,17 +63,6 @@ function PaymentDetailsFields({ initial }: { initial: BillingSettings }) {
         status={errorStatus(errors.cardHolder)}
         isOptional
         width="100%"
-      />
-      <NumberInput
-        label={t('settings.dueDays')}
-        description={t('settings.dueDaysHint')}
-        value={dueDays}
-        onChange={setDueDays}
-        min={1}
-        max={MAX_DUE_DAYS}
-        isIntegerOnly
-        status={errorStatus(errors.dueDays)}
-        width={240}
       />
       <HStack>
         <Button type="submit" label={t('settings.save')} variant="primary" isLoading={save.isPending} />

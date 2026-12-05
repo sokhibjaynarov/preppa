@@ -18,6 +18,6 @@ internal sealed class BroadcastConfiguration : IEntityTypeConfiguration<Broadcas
         builder.Property(broadcast => broadcast.Status).HasDefaultValueSql("'draft'");
         builder.Property(broadcast => broadcast.RecipientCount).HasDefaultValue(0);
         builder.Property(broadcast => broadcast.Audience).HasColumnType("jsonb");
-        builder.HasOne<AdminUser>().WithMany().HasForeignKey(broadcast => broadcast.CreatedBy);
+        builder.HasOne<AdminUser>().WithMany().HasForeignKey(broadcast => broadcast.CreatedBy).OnDelete(DeleteBehavior.SetNull);
     }
 }

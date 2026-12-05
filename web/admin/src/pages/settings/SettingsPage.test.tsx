@@ -1,0 +1,109 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import type { AdminUser, MessageTemplate, PlatformSettings } from '../../api/types.ts'
+import { t } from '../../i18n/index.ts'
+import { dashboard } from '../../test/fixtures.ts'
+import { json, mockApi, problem, renderApp, type ApiRoute } from '../../test/renderApp.tsx'
+
+const settings: PlatformSettings = {
+  trialDays: 14,
+  invoiceDueDays: 7,
+  nightlyReportTime: '21:00',
+  defaultWorkDays: [1, 2, 3, 4, 5],
+}
+
+const admins: AdminUser[] = [
+  { id: 1, name: 'Sokhib', username: 'sokhib', role: 'owner', createdAt: '2026-12-01T05:00:00Z', isSelf: true },
+  { id: 2, name: 'Dilnoza', username: null, role: 'support', createdAt: '2026-12-02T05:00:00Z', isSelf: false },
+]
+
+const templates: MessageTemplate[] = [{ key: 'bot.welcome', lang: 'uz', text: 'Salom {name}' }]
+
+function routes(extra: ApiRoute[] = []): ApiRoute[] {
+  return [
+    ...extra,
+    { path: '/api/admin/dashboard', respond: () => json(dashboard) },
+    { path: '/api/admin/settings', respond: () => json(settings) },
+    { path: '/api/admin/admins', respond: () => json({ items: admins }) },
+    { path: '/api/admin/templates', respond: () => json({ items: templates }) },
+  ]
+}
+
+describe('Settings page', () => {
+  it('validates the trial length before it saves', async () => {
+    const { calls } = mockApi(routes())
+    renderApp('/settings', 'owner')
+
+    const form = await screen.findByRole('form', { name: t('platformSettings.title') })
+    const trial = within(form).getByLabelText(new RegExp(t('platformSettings.trialDays').split(',')[0]))
+    fireEvent.change(trial, { target: { value: '91' } })
+    fireEvent.blur(trial)
+    fireEvent.click(within(form).getByRole('button', { name: t('platformSettings.save') }))
+
+    expect(await within(form).findByText(t('platformSettings.trialDaysRange'))).toBeInTheDocument()
+    expect(calls.some((call) => call.method === 'PUT')).toBe(false)
+  })
+
+  it('saves the settings', async () => {
+    const { calls } = mockApi(
+      routes([{ method: 'PUT', path: '/api/admin/settings', respond: () => json({ ...settings, trialDays: 30 }) }]),
+    )
+    renderApp('/settings', 'owner')
+
+    const form = await screen.findByRole('form', { name: t('platformSettings.title') })
+    const trial = within(form).getByLabelText(new RegExp(t('platformSettings.trialDays').split(',')[0]))
+    fireEvent.change(trial, { target: { value: '30' } })
+    fireEvent.blur(trial)
+    fireEvent.click(within(form).getByRole('button', { name: t('platformSettings.save') }))
+
+    await waitFor(() => expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ ...settings, trialDays: 30 }))
+  })
+
+  it('hides role change and removal on your own row', async () => {
+    mockApi(routes())
+    renderApp('/settings', 'owner')
+
+    const table = await screen.findByRole('table', { name: t('adminUsers.table') })
+    const other = (await within(table).findByText('Dilnoza')).closest('tr') as HTMLElement
+    const self = (await within(table).findByText(/Sokhib/)).closest('tr') as HTMLElement
+    expect(within(other).getByRole('button', { name: t('adminUsers.remove') })).toBeInTheDocument()
+    expect(within(other).getByRole('button', { name: t('adminUsers.makeOwner') })).toBeInTheDocument()
+    expect(within(self).queryByRole('button', { name: t('adminUsers.remove') })).not.toBeInTheDocument()
+    expect(within(self).queryByRole('button', { name: t('adminUsers.makeSupport') })).not.toBeInTheDocument()
+  })
+
+  it('shows the server message when a template edit is refused', async () => {
+    mockApi(
+      routes([
+        {
+          method: 'PUT',
+          path: '/api/admin/templates',
+          respond: () => problem(400, { text: ['Keep exactly these placeholders: {name}.'] }),
+        },
+      ]),
+    )
+    renderApp('/settings', 'owner')
+
+    fireEvent.click(await screen.findByRole('button', { name: t('templates.edit') }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByRole('textbox', { name: new RegExp(t('templates.text')) }), { target: { value: 'Salom' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: t('templates.save') }))
+
+    expect(await within(dialog).findByText('Keep exactly these placeholders: {name}.')).toBeInTheDocument()
+  })
+
+  it('gives support no navigation item and a refusal page', async () => {
+    mockApi(routes())
+    renderApp('/settings', 'support')
+
+    expect(await screen.findByText(t('settingsPage.forbidden'))).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: t('nav.settings') })).not.toBeInTheDocument()
+  })
+
+  it('gives the owner a navigation item', async () => {
+    mockApi(routes())
+    renderApp('/', 'owner')
+
+    expect(await screen.findByRole('link', { name: t('nav.settings') })).toBeInTheDocument()
+  })
+})

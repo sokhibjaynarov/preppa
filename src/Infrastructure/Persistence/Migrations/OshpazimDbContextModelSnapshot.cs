@@ -1987,7 +1987,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
-                    b.Property<long>("CreatedBy")
+                    b.Property<long?>("CreatedBy")
                         .HasColumnType("bigint")
                         .HasColumnName("created_by");
 
@@ -3203,8 +3203,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.HasOne("Oshpazim.Domain.Users.AdminUser", null)
                         .WithMany()
                         .HasForeignKey("CreatedBy")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
+                        .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_broadcasts_admin_users_created_by");
                 });
 
@@ -3213,7 +3212,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.HasOne("Oshpazim.Domain.Users.AdminUser", null)
                         .WithMany()
                         .HasForeignKey("AdminUserId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_impersonation_sessions_admin_users_admin_user_id");
 

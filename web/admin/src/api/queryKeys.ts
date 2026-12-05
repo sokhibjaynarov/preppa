@@ -18,4 +18,8 @@ export const queryKeys = {
   billingSettings: ['billing', 'settings'] as const,
   billing: ['billing'] as const,
   broadcasts: ['broadcasts'] as const,
+  platformSettings: ['platform-settings'] as const,
+  admins: ['admins'] as const,
+  templates: ['templates'] as const,
+  templateList: (prefix: string, lang: string) => ['templates', 'list', prefix, lang] as const,
 }

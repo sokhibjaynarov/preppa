@@ -243,7 +243,6 @@ export type PlanRequest = {
 export type BillingSettings = {
   cardNumber: string | null
   cardHolder: string | null
-  dueDays: number
 }
 
 export type BillingReportMonth = { month: string; received: number; billed: number }
@@ -473,3 +472,30 @@ export type Broadcast = {
 
 export type BroadcastRequest = { text: string; audience: BroadcastAudience }
 export type BroadcastSaved = { id: number; recipientCount: number }
+
+/* Step 14: the Settings page (`PlatformSettingsEndpoints`, `AdminUserEndpoints`, `MessageTemplateEndpoints`). */
+
+export const MAX_TRIAL_DAYS = 90
+export const MAX_TEMPLATE_LENGTH = 4096
+
+export type PlatformSettings = {
+  trialDays: number
+  invoiceDueDays: number
+  /** Tashkent time, `HH:mm`. */
+  nightlyReportTime: string
+  /** ISO weekdays, 1 = Monday … 7 = Sunday. */
+  defaultWorkDays: number[]
+}
+
+export type AdminUser = {
+  id: number
+  name: string
+  username: string | null
+  role: 'owner' | 'support'
+  createdAt: string
+  isSelf: boolean
+}
+
+export type TemplateLang = 'uz' | 'ru'
+
+export type MessageTemplate = { key: string; lang: TemplateLang; text: string }

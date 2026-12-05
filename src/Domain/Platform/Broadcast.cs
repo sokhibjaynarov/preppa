@@ -13,8 +13,8 @@ public sealed class Broadcast
 
     public int FailedCount { get; set; }
 
-    /// <summary>Admin user id of the sender.</summary>
-    public long CreatedBy { get; set; }
+    /// <summary>Admin user id of the sender; null once that admin was removed (the broadcast stays).</summary>
+    public long? CreatedBy { get; set; }
 
     public BroadcastStatus Status { get; set; }
 
