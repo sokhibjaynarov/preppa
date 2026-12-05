@@ -30,14 +30,16 @@ internal sealed class LedgerEntryConfiguration : IEntityTypeConfiguration<Ledger
             .HasPrincipalKey(payment => new { payment.Id, payment.CookId });
         builder.HasOne<User>().WithMany().HasForeignKey(entry => entry.CreatedBy);
 
-        // Last line of defence against a second close or a double "To'landi": one charge and one payment per order.
+        // Last line of defence against a second close: one charge per order. A payment may be split over orders and an
+        // order paid in parts (step 10), so a payment has one entry per order it covers; a double "To'landi" is stopped
+        // by the order lock and the remaining-amount check (CustomerPayments, OrderPayments).
         builder.HasIndex(entry => entry.OrderId, "ix_ledger_entries_order_charge")
             .IsUnique()
             .HasFilter("type = 'order_charge'")
             .HasDatabaseName("ix_ledger_entries_order_charge");
-        builder.HasIndex(entry => entry.OrderId, "ix_ledger_entries_order_payment")
+        builder.HasIndex(entry => new { entry.PaymentId, entry.OrderId }, "ix_ledger_entries_payment_order")
             .IsUnique()
             .HasFilter("type = 'payment' AND order_id IS NOT NULL")
-            .HasDatabaseName("ix_ledger_entries_order_payment");
+            .HasDatabaseName("ix_ledger_entries_payment_order");
     }
 }

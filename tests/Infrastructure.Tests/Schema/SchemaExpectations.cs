@@ -17,7 +17,7 @@ public static class SchemaExpectations
         "message_templates", "bot_errors", "telegram_updates", "outbox_messages", "events", "audit_log",
         "dishes", "daily_menus", "daily_menu_items", "menu_posts", "orders", "order_items",
         "bonus_rules", "bonus_applications", "payments", "ledger_entries", "invoices", "courier_links",
-        "alert_throttles", "location_requests",
+        "alert_throttles", "location_requests", "debt_notices",
     ];
 
     /// <summary>Money in whole so'm: every one of these is bigint.</summary>
@@ -73,7 +73,13 @@ public static class SchemaExpectations
 
         // Step 7: a second close or a double "To'landi" cannot charge, pay or apply a bonus twice.
         new("ledger_entries", "order_id", "type = 'order_charge'::text", false),
-        new("ledger_entries", "order_id", "type = 'payment'::text AND order_id IS NOT NULL", false),
+
+        // Step 10: a partial payment puts several payment entries on one order, one per payment.
+        new("ledger_entries", "payment_id, order_id", "type = 'payment'::text AND order_id IS NOT NULL", false),
+
+        // Step 10: a repeated "To'lovni belgilash" creates one payment; a reminder or statement goes once per key.
+        new("payments", "cook_id, client_request_id", "client_request_id IS NOT NULL", false),
+        new("debt_notices", "cook_customer_id, kind, notice_key", null, false),
         new("bonus_applications", "rule_id, order_id", null, false),
         new("outbox_messages", "alert_key, chat_id", "alert_key IS NOT NULL", false),
 
@@ -102,6 +108,9 @@ public static class SchemaExpectations
         new("orders", ["menu_id"]),
         new("daily_menus", ["status", "deadline_at"]),
         new("ledger_entries", ["cook_customer_id"]),
+
+        // Step 10: a customer's payment history, newest first.
+        new("payments", ["cook_customer_id", "created_at"]),
     ];
 
     /// <summary>Non-unique partial indexes, each serving one lookup over a subset of rows.</summary>
