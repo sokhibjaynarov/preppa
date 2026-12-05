@@ -1040,9 +1040,21 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("method");
 
+                    b.Property<long>("MonthlyPrice")
+                        .HasColumnType("bigint")
+                        .HasColumnName("monthly_price");
+
+                    b.Property<long>("OrderCount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("order_count");
+
                     b.Property<DateTimeOffset?>("PaidAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("paid_at");
+
+                    b.Property<long>("PerOrderPrice")
+                        .HasColumnType("bigint")
+                        .HasColumnName("per_order_price");
 
                     b.Property<DateOnly>("PeriodEnd")
                         .HasColumnType("date")
@@ -1052,6 +1064,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("period_start");
 
+                    b.Property<long?>("PlanId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("plan_id");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("text")
@@ -1059,6 +1075,13 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_invoices");
+
+                    b.HasIndex("DueAt")
+                        .HasDatabaseName("ix_invoices_due_at")
+                        .HasFilter("status = 'pending'");
+
+                    b.HasIndex("PlanId")
+                        .HasDatabaseName("ix_invoices_plan_id");
 
                     b.HasIndex("CookId", "PeriodStart")
                         .IsUnique()
@@ -1069,6 +1092,14 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_invoices_amount_non_negative", "amount >= 0");
 
                             t.HasCheckConstraint("ck_invoices_method", "method IN ('cash', 'card', 'click', 'payme')");
+
+                            t.HasCheckConstraint("ck_invoices_monthly_price_non_negative", "monthly_price >= 0");
+
+                            t.HasCheckConstraint("ck_invoices_order_count_non_negative", "order_count >= 0");
+
+                            t.HasCheckConstraint("ck_invoices_paid_consistent", "(status = 'paid') = (paid_at IS NOT NULL) AND (status = 'paid') = (method IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_invoices_per_order_price_non_negative", "per_order_price >= 0");
 
                             t.HasCheckConstraint("ck_invoices_period_order", "period_end > period_start");
 
@@ -2208,6 +2239,8 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_plans_monthly_price_non_negative", "monthly_price >= 0");
 
+                            t.HasCheckConstraint("ck_plans_name_not_blank", "btrim(name) <> ''");
+
                             t.HasCheckConstraint("ck_plans_per_order_price_non_negative", "per_order_price >= 0");
 
                             t.HasCheckConstraint("ck_plans_trial_days_non_negative", "trial_days >= 0");
@@ -2770,6 +2803,12 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_invoices_cooks_cook_id");
+
+                    b.HasOne("Oshpazim.Domain.Platform.Plan", null)
+                        .WithMany()
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_invoices_plans_plan_id");
                 });
 
             modelBuilder.Entity("Oshpazim.Domain.Finance.LedgerEntry", b =>

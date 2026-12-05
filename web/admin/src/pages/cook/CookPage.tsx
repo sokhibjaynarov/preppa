@@ -9,11 +9,13 @@ import { Page } from '../../components/Page.tsx'
 import { PageLoading } from '../../components/PageLoading.tsx'
 import { QueryError } from '../../components/QueryError.tsx'
 import { t } from '../../i18n/index.ts'
+import { useIsOwner } from '../../auth/adminSessionContext.ts'
 import { ActivityTab } from './ActivityTab.tsx'
+import { BillingTab } from './BillingTab.tsx'
 import { CookHeader } from './CookHeader.tsx'
 import { GeneralTab } from './GeneralTab.tsx'
 
-const TABS = ['umumiy', 'faollik'] as const
+const TABS = ['umumiy', 'faollik', 'billing'] as const
 type CookTab = (typeof TABS)[number]
 
 function panelId(tab: CookTab): string {
@@ -46,8 +48,11 @@ export function CookPage() {
 
 function CookCard({ id }: { id: number }) {
   const cook = useCook(id)
+  const isOwner = useIsOwner()
   const [searchParams, setSearchParams] = useSearchParams()
-  const tab: CookTab = searchParams.get('tab') === 'faollik' ? 'faollik' : 'umumiy'
+  // Billing is the owner's (support: no tab, `?tab=billing` falls back to "Umumiy").
+  const tabs = TABS.filter((value) => value !== 'billing' || isOwner)
+  const tab: CookTab = tabs.find((value) => value === searchParams.get('tab')) ?? 'umumiy'
 
   if (cook.isPending) return <PageLoading />
   if (cook.isError) {
@@ -56,7 +61,7 @@ function CookCard({ id }: { id: number }) {
   }
 
   function selectTab(value: string) {
-    const next = TABS.find((candidate) => candidate === value) ?? 'umumiy'
+    const next = tabs.find((candidate) => candidate === value) ?? 'umumiy'
     setSearchParams(
       (previous) => {
         const updated = new URLSearchParams(previous)
@@ -72,12 +77,14 @@ function CookCard({ id }: { id: number }) {
     <VStack gap={6}>
       <CookHeader cook={cook.data} />
       <TabList value={tab} onChange={selectTab} role="tablist" hasDivider>
-        {TABS.map((value) => (
+        {tabs.map((value) => (
           <Tab key={value} value={value} label={t(`cook.tab.${value}`)} panelId={panelId(value)} />
         ))}
       </TabList>
       <VStack gap={6} role="tabpanel" id={panelId(tab)} aria-label={t(`cook.tab.${tab}`)}>
-        {tab === 'umumiy' ? <GeneralTab cook={cook.data} /> : <ActivityTab cookId={id} />}
+        {tab === 'umumiy' && <GeneralTab cook={cook.data} />}
+        {tab === 'faollik' && <ActivityTab cookId={id} />}
+        {tab === 'billing' && <BillingTab cook={cook.data} />}
       </VStack>
     </VStack>
   )

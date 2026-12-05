@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Finance;
+using Oshpazim.Domain.Platform;
 
 namespace Oshpazim.Infrastructure.Persistence.Configurations;
 
@@ -13,8 +14,20 @@ internal sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         {
             table.HasCheckConstraint("ck_invoices_amount_non_negative", "amount >= 0");
             table.HasCheckConstraint("ck_invoices_period_order", "period_end > period_start");
+            table.HasCheckConstraint("ck_invoices_monthly_price_non_negative", "monthly_price >= 0");
+            table.HasCheckConstraint("ck_invoices_per_order_price_non_negative", "per_order_price >= 0");
+            table.HasCheckConstraint("ck_invoices_order_count_non_negative", "order_count >= 0");
+
+            // Paid: when and how; pending or cancelled: neither (no half-paid invoice).
+            table.HasCheckConstraint(
+                "ck_invoices_paid_consistent",
+                "(status = 'paid') = (paid_at IS NOT NULL) AND (status = 'paid') = (method IS NOT NULL)");
         });
         builder.HasOne<Cook>().WithMany().HasForeignKey(invoice => invoice.CookId);
+        builder.HasOne<Plan>().WithMany().HasForeignKey(invoice => invoice.PlanId);
+
+        // Overdue invoices (dashboard, TrialAndDueChecks), by due time.
+        builder.HasIndex(invoice => invoice.DueAt).HasFilter("status = 'pending'");
 
         // GenerateInvoices may run twice: one invoice per cook and period.
         builder.HasIndex(invoice => new { invoice.CookId, invoice.PeriodStart }).IsUnique();

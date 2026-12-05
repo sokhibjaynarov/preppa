@@ -89,7 +89,6 @@ public sealed record CookActivityResponse(
     long UniqueCustomers,
     IReadOnlyList<TopDish> TopDishes);
 
-public sealed record PlanResponse(long Id, string Name, long MonthlyPrice, long PerOrderPrice, int TrialDays, bool Active);
 
 /// <summary>
 /// Admin panel cooks (SPEC "Super-admin panel" 2–3: list, "Umumiy" and "Faollik"). Reads for owner and support
@@ -113,7 +112,6 @@ public static partial class AdminCookEndpoints
         group.MapGet("cooks.csv", CsvAsync);
         group.MapGet("cooks/{id:long}", GetAsync);
         group.MapGet("cooks/{id:long}/activity", ActivityAsync);
-        group.MapGet("plans", PlansAsync);
         group.MapPut("cooks/{id:long}", UpdateAsync).RequireAuthorization(Policies.Owner);
         group.MapPost("cooks/{id:long}/extend-trial", ExtendTrialAsync).RequireAuthorization(Policies.Owner);
         return endpoints;
@@ -292,12 +290,6 @@ public static partial class AdminCookEndpoints
     private static async Task LockCookAsync(OshpazimDbContext db, long id, CancellationToken cancellationToken) =>
         await db.Database.ExecuteSqlAsync($"SELECT id FROM cooks WHERE id = {id} FOR UPDATE", cancellationToken);
 
-    private static async Task<List<PlanResponse>> PlansAsync(OshpazimDbContext db, CancellationToken cancellationToken) =>
-        await db.Plans.AsNoTracking()
-            .OrderBy(plan => plan.MonthlyPrice)
-            .Select(plan => new PlanResponse(plan.Id, plan.Name, plan.MonthlyPrice, plan.PerOrderPrice, plan.TrialDays, plan.Active))
-            .ToListAsync(cancellationToken);
-
     private static async Task<Results<Ok<CookDetailResponse>, NotFound, ValidationProblem>> UpdateAsync(
         long id,
         UpdateCookRequest request,
@@ -325,9 +317,18 @@ public static partial class AdminCookEndpoints
             errors["notes"] = [$"At most {MaxNotesLength} characters."];
         }
 
-        if (request.PlanId is { } planId && !await db.Plans.AnyAsync(plan => plan.Id == planId, cancellationToken))
+        if (request.PlanId is { } planId)
         {
-            errors["planId"] = ["No such plan."];
+            var plan = await db.Plans.AsNoTracking().Where(row => row.Id == planId).Select(row => new { row.Active }).SingleOrDefaultAsync(cancellationToken);
+            if (plan is null)
+            {
+                errors["planId"] = ["No such plan."];
+            }
+            else if (!plan.Active && !await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).AnyAsync(cook => cook.Id == id && cook.PlanId == planId, cancellationToken))
+            {
+                // A deactivated plan stays with its cooks but is given to no one new.
+                errors["planId"] = ["The plan is inactive."];
+            }
         }
 
         if (errors.Count > 0)

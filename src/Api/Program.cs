@@ -101,6 +101,9 @@ app.MapInvoiceEndpoints();
 app.MapInviteEndpoints();
 app.MapAdminDashboardEndpoints();
 app.MapAdminCookEndpoints();
+app.MapPlanEndpoints();
+app.MapBillingSettingsEndpoints();
+app.MapBillingReportEndpoints();
 app.MapHangfireSessionEndpoint();
 
 await app.RunAsync();

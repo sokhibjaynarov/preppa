@@ -15,6 +15,18 @@ public sealed class Invoice : ICookOwned
 
     public long Amount { get; set; }
 
+    /// <summary>The plan the amount was made from, when it was generated (null on rows from before step 11).</summary>
+    public long? PlanId { get; set; }
+
+    /// <summary>The plan's monthly price at generation time (whole so'm).</summary>
+    public long MonthlyPrice { get; set; }
+
+    /// <summary>The plan's per-order price at generation time (whole so'm).</summary>
+    public long PerOrderPrice { get; set; }
+
+    /// <summary>The cook's billed orders of the period: <c>Amount = MonthlyPrice + PerOrderPrice × OrderCount</c>.</summary>
+    public long OrderCount { get; set; }
+
     public InvoiceStatus Status { get; set; } = InvoiceStatus.Pending;
 
     public DateTimeOffset DueAt { get; set; }
