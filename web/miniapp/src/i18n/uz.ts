@@ -398,6 +398,12 @@ export const uz = {
   code_courier_nothing_owed: "Bu buyurtma uchun olinadigan pul qolmagan",
   code_courier_cash_exceeds_remaining: "Summa qoldiqdan ko'p",
   code_too_many_requests: "So'rovlar juda ko'p, birozdan keyin urinib ko'ring",
+  code_address_already_assigned: "Bu manzil boshqa kuryer havolasida bor",
+  code_courier_payment_confirmed: "Allaqachon tasdiqlangan, rad etib bo'lmaydi",
+  code_courier_payment_exceeds_debt: "Buyurtmaning qoldig'i kuryer kiritganidan kam: rad eting va qo'lda kiriting",
+  code_invalid_courier_name: "Kuryer ismi 60 belgidan oshmasin",
+  code_mini_app_not_configured: "Havola manzili sozlanmagan, administratorga yozing",
+  code_no_addresses: "Kamida bitta manzil tanlang",
   code_order_cancelled: 'Buyurtma bekor qilingan',
   code_invalid_method: 'Naqd yoki karta',
 

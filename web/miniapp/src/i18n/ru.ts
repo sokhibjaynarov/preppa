@@ -399,6 +399,12 @@ export const ru: Record<MessageKey, string> = {
   code_courier_nothing_owed: 'По этому заказу получать нечего',
   code_courier_cash_exceeds_remaining: 'Сумма больше остатка',
   code_too_many_requests: 'Слишком много запросов, попробуйте чуть позже',
+  code_address_already_assigned: 'Этот адрес уже есть в ссылке другого курьера',
+  code_courier_payment_confirmed: 'Уже подтверждено, отклонить нельзя',
+  code_courier_payment_exceeds_debt: 'Остаток заказа меньше суммы курьера: отклоните и внесите вручную',
+  code_invalid_courier_name: 'Имя курьера — не больше 60 символов',
+  code_mini_app_not_configured: 'Адрес ссылки не настроен, напишите администратору',
+  code_no_addresses: 'Выберите хотя бы один адрес',
   code_order_cancelled: 'Заказ отменён',
   code_invalid_method: 'Наличные или карта',
 
