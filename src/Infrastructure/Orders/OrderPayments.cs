@@ -30,8 +30,9 @@ public sealed record PaymentResult(IReadOnlyList<long> PaidOrderIds, PaymentErro
 /// a confirmed <c>payments</c> row, a <c>payment</c> ledger entry (+total, so the closing charge is balanced), the order
 /// paid, an <c>audit_log</c> row (actor <c>cook</c>) and a <c>payment_marked</c> event. Only orders of a closed or
 /// delivered menu: before the close there is no charge yet. A paid order is skipped, so pressing twice creates no
-/// second payment (the order row is locked FOR UPDATE; a unique ledger index backs it up).
-/// Lock order as in <see cref="OrderService"/>: menu FOR SHARE, then orders FOR UPDATE in id order.
+/// second payment (the order row is locked FOR UPDATE). Step 10: a partly paid order is paid only what is left (from
+/// the ledger). Lock order as in <see cref="OrderService"/>: the customers (<see cref="CustomerLock"/>), menu FOR SHARE,
+/// then orders FOR UPDATE in id order.
 /// </summary>
 public sealed class OrderPayments(OshpazimDbContext db, TimeProvider clock)
 {
@@ -84,6 +85,9 @@ public sealed class OrderPayments(OshpazimDbContext db, TimeProvider clock)
         var cookId = CookId;
         var now = clock.GetUtcNow();
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var customerIds = await db.Orders.Where(order => orderIds.Contains(order.Id)).Select(order => order.CookCustomerId)
+            .ToListAsync(cancellationToken);
+        await CustomerLock.TakeAsync(db, customerIds, cancellationToken);
         await db.Database.ExecuteSqlAsync(
             $"SELECT 1 FROM daily_menus WHERE id = {menuId} AND cook_id = {cookId} FOR SHARE", cancellationToken);
         var status = await db.DailyMenus.Where(menu => menu.Id == menuId).Select(menu => (MenuStatus?)menu.Status)
@@ -104,6 +108,13 @@ public sealed class OrderPayments(OshpazimDbContext db, TimeProvider clock)
             cancellationToken);
         var orders = await db.Orders.Where(order => ids.Contains(order.Id) && order.MenuId == menuId)
             .OrderBy(order => order.Id).ToListAsync(cancellationToken);
+
+        // Step 10: an order may already be paid in part (a payment by total amount); "To'landi" pays what is left.
+        var paidSoFar = await db.LedgerEntries
+            .Where(entry => entry.OrderId != null && ids.Contains(entry.OrderId.Value) && entry.Type == LedgerEntryType.Payment)
+            .GroupBy(entry => entry.OrderId!.Value)
+            .Select(group => new { OrderId = group.Key, Sum = group.Sum(entry => entry.Amount) })
+            .ToDictionaryAsync(row => row.OrderId, row => row.Sum, cancellationToken);
 
         var toPay = new List<(Order Order, Payment? Payment)>();
         foreach (var order in orders)
@@ -127,13 +138,14 @@ public sealed class OrderPayments(OshpazimDbContext db, TimeProvider clock)
 
             // A 0 so'm order has no charge, so nothing is paid into the ledger either.
             Payment? payment = null;
-            if (order.Total > 0)
+            var remaining = order.Total - paidSoFar.GetValueOrDefault(order.Id);
+            if (remaining > 0)
             {
                 payment = new Payment
                 {
                     CookId = cookId,
                     CookCustomerId = order.CookCustomerId,
-                    Amount = order.Total,
+                    Amount = remaining,
                     Method = methodOf(order),
                     Status = PaymentStatus.Confirmed,
                     CreatedBy = actorUserId,

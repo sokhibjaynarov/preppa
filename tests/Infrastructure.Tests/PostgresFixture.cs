@@ -74,6 +74,18 @@ public sealed class PostgresFixture : IAsyncLifetime
         return CreateContext(tenant);
     }
 
+    /// <summary>A cook context with EF interceptors (fault injection: a write that fails half-way).</summary>
+    public OshpazimDbContext CreateContext(long cookId, params Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor[] interceptors)
+    {
+        var tenant = new CookTenant();
+        tenant.SetCook(cookId);
+        var options = new DbContextOptionsBuilder<OshpazimDbContext>(
+                _options ?? throw new InvalidOperationException("The fixture is not initialized."))
+            .AddInterceptors(interceptors)
+            .Options;
+        return new(options, tenant);
+    }
+
     /// <summary>A context over the given tenant holder (a job sets the tenant itself).</summary>
     public OshpazimDbContext CreateContext(CookTenant tenant) =>
         new(_options ?? throw new InvalidOperationException("The fixture is not initialized."), tenant);
