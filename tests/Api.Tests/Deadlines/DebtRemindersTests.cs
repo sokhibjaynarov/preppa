@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -14,7 +16,8 @@ namespace Oshpazim.Api.Tests.Deadlines;
 
 /// <summary>
 /// DebtReminders (step 10): Friday 16:00 Tashkent, customers with a debt get one reminder a week from the cook's bot
-/// (the same amount as their "Qarzim", the cook's card), only where the cook turned it on and the bot may write.
+/// (the same amount as their "Qarzim", the cook's card), only where the cook turned it on and the bot may write. A
+/// customer may turn it off for themselves in the Mini App profile (step 15, D4); the text says where.
 /// </summary>
 public sealed class DebtRemindersTests(ApiPostgresFixture fixture)
 {
@@ -22,6 +25,11 @@ public sealed class DebtRemindersTests(ApiPostgresFixture fixture)
     private static readonly DateTimeOffset Friday = new(2026, 12, 11, 11, 0, 0, TimeSpan.Zero);
 
     private const string Card = "8600 1234 5678 9012";
+
+    /// <summary>Where to turn it off: the Mini App's "Profil" tab ("Профиль" in Russian).</summary>
+    private const string HintUz = "Bu eslatmani Mini App → Profil'da o'chirishingiz mumkin.";
+
+    private const string HintRu = "Отключить это напоминание можно в Mini App → Профиль.";
 
     private IServiceProvider Services => fixture.Services;
 
@@ -41,12 +49,12 @@ public sealed class DebtRemindersTests(ApiPostgresFixture fixture)
         await Job(Friday.AddHours(2)).RunOnceAsync([world.Cook.CookId], Ct);
 
         var reminder = Assert.Single(await RemindersAsync(world, dilnoza.TelegramId));
-        Assert.Equal($"Cook {world.Cook.BotId}: eslatma. Qarzingiz 35 000 so'm.\n\nTo'lov uchun: {Card} (Malika)", reminder);
+        Assert.Equal($"Cook {world.Cook.BotId}: eslatma. Qarzingiz 35 000 so'm.\n\nTo'lov uchun: {Card} (Malika)\n\n{HintUz}", reminder);
         using var customerClient = fixture.CreateClient(dilnoza.Token);
         Assert.Equal(35_000, (await CustomerApi.GetAsync<BalanceView>(Services, customerClient, "/api/customer/balance")).Debt);
 
         var russian = Assert.Single(await MessagesAsync(world, ivan.TelegramId, "напоминание"));
-        Assert.Contains("35 000 сум", russian);
+        Assert.Equal($"Cook {world.Cook.BotId}: напоминание. Ваш долг 35 000 сум.\n\nДля оплаты: {Card} (Malika)\n\n{HintRu}", russian);
         Assert.Equal(2, await WithDbAsync(Services, db => db.DebtNotices.IgnoreQueryFilters([TenantFilter.Name])
             .CountAsync(notice => notice.CookId == world.Cook.CookId && notice.Kind == DebtNoticeKind.Weekly && notice.NoticeKey == "2026-12-07", Ct)));
     }
@@ -86,6 +94,27 @@ public sealed class DebtRemindersTests(ApiPostgresFixture fixture)
         await Job(Friday).RunOnceAsync([world.Cook.CookId], Ct);
 
         Assert.Empty(await RemindersAsync(world, dilnoza.TelegramId));
+    }
+
+    [Fact]
+    public async Task CustomerTurnedItOff_GetsNoReminderAndNoNotice_AnotherCustomerDoes()
+    {
+        var world = await WorldAsync();
+        var (dilnoza, _) = await OrderAsync(fixture, world, "Dilnoza", canMessage: true);
+        var (bobur, _) = await OrderAsync(fixture, world, "Bobur", canMessage: true);
+        using (var client = fixture.CreateClient(bobur.Token))
+        using (var off = await client.PatchAsJsonAsync("/api/customer/profile", new { debtRemindersEnabled = false }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, off.StatusCode);
+        }
+
+        await CloseMenuAsync(Services, world);
+
+        await Job(Friday).RunOnceAsync([world.Cook.CookId], Ct);
+
+        Assert.Single(await RemindersAsync(world, dilnoza.TelegramId));
+        Assert.Empty(await RemindersAsync(world, bobur.TelegramId));
+        Assert.Equal(1, await NoticesAsync(world));
     }
 
     [Fact]

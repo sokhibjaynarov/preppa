@@ -12,7 +12,8 @@ public sealed record TemplateTextChange(string Key, Language Lang, string Old, s
 /// standard text: a text the owner edited in the admin panel stays, and <see cref="DatabaseMigrator"/> logs a warning for
 /// each one it kept. Such a migration is listed in <see cref="ByMigration"/> and its <c>Up</c>/<c>Down</c> call
 /// <see cref="Up"/>/<see cref="Down"/> (an unlisted one fails); the new texts go into <c>DefaultTemplates</c> in the same
-/// commit (<c>DefaultTemplatesTests</c>).
+/// commit (<c>DefaultTemplatesTests</c>). The entry of a released migration is history and is never edited: databases
+/// already ran it, so a later change to the same text is a new migration with its own entry (old = this one's new).
 /// </summary>
 public static class TemplateTextChanges
 {
@@ -25,6 +26,19 @@ public static class TemplateTextChanges
                 new("cook.summary.entrance", Language.Uz, "{value}-kirish", "kirish {value}"),
                 new("cook.summary.apartment", Language.Uz, "{value}-xonadon", "xonadon {value}"),
                 new("cook.summary.floor", Language.Ru, "этаж {value}", "{value} этаж"),
+            ],
+
+            // D4: the weekly reminder says where to turn it off (the Mini App's "Profil" / "Профиль" tab).
+            [typeof(CustomerDebtReminderOptOut)] =
+            [
+                new(
+                    "bot.debt_reminder", Language.Uz,
+                    "{cook}: eslatma. Qarzingiz {amount} so'm.{card}",
+                    "{cook}: eslatma. Qarzingiz {amount} so'm.{card}\n\nBu eslatmani Mini App → Profil'da o'chirishingiz mumkin."),
+                new(
+                    "bot.debt_reminder", Language.Ru,
+                    "{cook}: напоминание. Ваш долг {amount} сум.{card}",
+                    "{cook}: напоминание. Ваш долг {amount} сум.{card}\n\nОтключить это напоминание можно в Mini App → Профиль."),
             ],
         };
 

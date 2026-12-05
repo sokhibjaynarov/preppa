@@ -43,8 +43,16 @@ public static class DefaultTemplates
             "{date} — {amount} so'm",
             "{date} — {amount} сум"),
         ["bot.debt_reminder"] = new(
-            "{cook}: eslatma. Qarzingiz {amount} so'm.{card}",
-            "{cook}: напоминание. Ваш долг {amount} сум.{card}"),
+            """
+            {cook}: eslatma. Qarzingiz {amount} so'm.{card}
+
+            Bu eslatmani Mini App → Profil'da o'chirishingiz mumkin.
+            """,
+            """
+            {cook}: напоминание. Ваш долг {amount} сум.{card}
+
+            Отключить это напоминание можно в Mini App → Профиль.
+            """),
         ["bot.debt_statement"] = new(
             """
             {cook}: hisob-kitob.

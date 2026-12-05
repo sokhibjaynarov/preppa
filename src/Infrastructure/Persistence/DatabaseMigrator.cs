@@ -30,15 +30,7 @@ public static class DatabaseMigrator
         OshpazimDbContext db, IReadOnlyList<string> applied, ILogger logger, CancellationToken cancellationToken)
     {
         var migrations = db.GetService<IMigrationsAssembly>().Migrations;
-
-        // The last change of each key and language decides its text: a later migration may change it again.
-        var changes = applied
-            .SelectMany(id => TemplateTextChanges.ByMigration.TryGetValue(migrations[id].AsType(), out var list)
-                ? list.Select(change => (Migration: id, Change: change))
-                : [])
-            .GroupBy(row => (row.Change.Key, row.Change.Lang))
-            .Select(group => group.Last())
-            .ToList();
+        var changes = LastChanges(applied.Select(id => (id, migrations[id].AsType())), TemplateTextChanges.ByMigration);
         if (changes.Count == 0)
         {
             return;
@@ -60,4 +52,18 @@ public static class DatabaseMigrator
             }
         }
     }
+
+    /// <summary>
+    /// The text changes of the applied migrations (in the order they were applied), one per key and language: the last
+    /// one decides the text, since a later migration may change the same text again.
+    /// </summary>
+    internal static List<(string Migration, TemplateTextChange Change)> LastChanges(
+        IEnumerable<(string Id, Type Type)> applied, IReadOnlyDictionary<Type, IReadOnlyList<TemplateTextChange>> byMigration) =>
+        applied
+            .SelectMany(migration => byMigration.TryGetValue(migration.Type, out var list)
+                ? list.Select(change => (Migration: migration.Id, Change: change))
+                : [])
+            .GroupBy(row => (row.Change.Key, row.Change.Lang))
+            .Select(group => group.Last())
+            .ToList();
 }

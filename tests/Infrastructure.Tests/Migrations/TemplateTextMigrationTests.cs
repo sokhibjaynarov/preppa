@@ -6,13 +6,15 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
+using Oshpazim.Domain.Users;
 using Oshpazim.Infrastructure.Persistence;
+using Oshpazim.Infrastructure.Persistence.Migrations;
 
 namespace Oshpazim.Infrastructure.Tests.Migrations;
 
 /// <summary>
-/// Step 15 (owner's clarification 1): a migration that changes shared template texts (<c>AddressDetailTexts</c>, D1)
-/// changes a row only while it still has the old standard text. A text the owner edited in the admin panel stays, and
+/// Step 15 (owner's clarification 1): a migration that changes shared template texts (<c>AddressDetailTexts</c>, D1;
+/// <c>CustomerDebtReminderOptOut</c>, D4) changes a row only while it still has the old standard text. A text the owner edited in the admin panel stays, and
 /// the migrator logs a warning naming its key. Rolling back uses the same guard. Each test has its own database: the
 /// fixture database is shared and other tests read its templates.
 /// </summary>
@@ -20,7 +22,13 @@ public sealed class TemplateTextMigrationTests(PostgresFixture fixture)
 {
     private const string Before = "20261205175510_AdminPanel";
 
+    private const string BeforeOptOut = "20261205193524_AddressDetailTexts";
+
     private const string OwnerText = "Kirish: {value}";
+
+    private const string OwnerReminder = "{cook}: долг {amount} сум.{card}";
+
+    private const string ReminderUz = "{cook}: eslatma. Qarzingiz {amount} so'm.{card}\n\nBu eslatmani Mini App → Profil'da o'chirishingiz mumkin.";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -46,15 +54,96 @@ public sealed class TemplateTextMigrationTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task AddressDetailTexts_FreshDatabase_NoWarning()
+    public async Task TextMigrations_FreshDatabase_NoWarning()
     {
         await using var database = await DatabaseAsync();
 
         await database.Services.ApplyMigrationsAsync(Ct);
 
         Assert.Equal("kirish {value}", await TextAsync(database.ConnectionString, "cook.summary.entrance", "uz"));
+        Assert.Equal(ReminderUz, await TextAsync(database.ConnectionString, "bot.debt_reminder", "uz"));
         Assert.DoesNotContain(database.Logs.Entries, entry => entry.Category == typeof(DatabaseMigrator).FullName);
     }
+
+    /// <summary>
+    /// Step 15 (D4): <c>CustomerDebtReminderOptOut</c> adds <c>cook_customers.debt_reminders_enabled</c> (on for every
+    /// existing customer) and the "turn it off in the profile" line to the standard weekly reminder; an owner's edited
+    /// reminder stays, with a warning.
+    /// </summary>
+    [Fact]
+    public async Task CustomerDebtReminderOptOut_AddsTheHintToStandardRows_KeepsTheOwnersEdit_TurnsExistingCustomersOn()
+    {
+        await using var database = await DatabaseAsync();
+        await database.MigrateToAsync(BeforeOptOut);
+        await OwnerEditsAsync(database.ConnectionString, "bot.debt_reminder", "ru", OwnerReminder);
+        await ExecuteAsync(database.ConnectionString, """
+            INSERT INTO users (id, first_name, language, telegram_user_id) VALUES (930001, 'Aziza', 'uz', 930001), (930002, 'Bek', 'uz', 930002);
+            INSERT INTO cooks (id, owner_user_id, display_name, status, work_days, credit_allowed, credit_block, default_delivery_fee)
+                VALUES (930001, 930001, 'Aziza oshxonasi', 'active', '{1,2,3,4,5}', true, false, 0);
+            INSERT INTO cook_customers (id, cook_id, user_id, can_message, reminders_enabled) VALUES (930001, 930001, 930002, true, false);
+            """);
+
+        await database.Services.ApplyMigrationsAsync(Ct);
+
+        Assert.Equal(ReminderUz, await TextAsync(database.ConnectionString, "bot.debt_reminder", "uz"));
+        Assert.Equal(OwnerReminder, await TextAsync(database.ConnectionString, "bot.debt_reminder", "ru"));
+        Assert.Equal("true", await ScalarAsync(database.ConnectionString, "SELECT debt_reminders_enabled::text FROM cook_customers WHERE id = 930001"));
+        Assert.Equal(("true", "NO"), (
+            await ScalarAsync(database.ConnectionString, ColumnSql("column_default")),
+            await ScalarAsync(database.ConnectionString, ColumnSql("is_nullable"))));
+
+        var warning = Assert.Single(database.Logs.Entries, entry => entry.Level == LogLevel.Warning && entry.Category == typeof(DatabaseMigrator).FullName);
+        Assert.Contains("bot.debt_reminder", warning.Message, StringComparison.Ordinal);
+        Assert.Contains("CustomerDebtReminderOptOut", warning.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(OwnerReminder, warning.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CustomerDebtReminderOptOut_Down_RemovesTheHintAndTheColumn_KeepsTheOwnersEdit()
+    {
+        await using var database = await DatabaseAsync();
+        await database.Services.ApplyMigrationsAsync(Ct);
+        await OwnerEditsAsync(database.ConnectionString, "bot.debt_reminder", "ru", OwnerReminder);
+
+        await database.MigrateToAsync(BeforeOptOut);
+
+        Assert.Equal("{cook}: eslatma. Qarzingiz {amount} so'm.{card}", await TextAsync(database.ConnectionString, "bot.debt_reminder", "uz"));
+        Assert.Equal(OwnerReminder, await TextAsync(database.ConnectionString, "bot.debt_reminder", "ru"));
+        Assert.Equal("0", await ScalarAsync(database.ConnectionString, ColumnSql("count(*)")));
+    }
+
+    /// <summary>
+    /// Task 2's review: two pending migrations that change the same key and language leave it with the later one's text,
+    /// so the kept-edit warning compares the row with that text (the earlier text is not the standard any more).
+    /// </summary>
+    [Fact]
+    public void TwoPendingMigrations_ChangeOneKey_TheLaterTextIsTheStandard()
+    {
+        var byMigration = new Dictionary<Type, IReadOnlyList<TemplateTextChange>>
+        {
+            [typeof(FirstTextMigration)] = [new("bot.x", Language.Uz, "a", "b"), new("bot.y", Language.Ru, "c", "d")],
+            [typeof(SecondTextMigration)] = [new("bot.x", Language.Uz, "b", "e")],
+        };
+
+        var changes = DatabaseMigrator.LastChanges(
+            [("1_First", typeof(FirstTextMigration)), ("2_Schema", typeof(object)), ("3_Second", typeof(SecondTextMigration))], byMigration);
+
+        Assert.Equal(
+            [("3_Second", "bot.x", Language.Uz, "e"), ("1_First", "bot.y", Language.Ru, "d")],
+            changes.Select(row => (row.Migration, row.Change.Key, row.Change.Lang, row.Change.New)).OrderBy(row => row.Key, StringComparer.Ordinal));
+    }
+
+    /// <summary>A text migration that is not listed in <see cref="TemplateTextChanges.ByMigration"/> fails instead of changing nothing.</summary>
+    [Fact]
+    public void UnlistedTextMigration_Throws()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => new UnlistedTextMigration().UpOperations);
+        Assert.Contains(nameof(UnlistedTextMigration), error.Message, StringComparison.Ordinal);
+        Assert.Throws<InvalidOperationException>(() => new UnlistedTextMigration().DownOperations);
+    }
+
+    private static string ColumnSql(string select) =>
+        $"SELECT {select}::text FROM information_schema.columns WHERE table_name = 'cook_customers' AND column_name = 'debt_reminders_enabled'";
 
     [Fact]
     public async Task AddressDetailTexts_Down_RestoresStandardRows_KeepsTheOwnersEdit()
@@ -102,6 +191,14 @@ public sealed class TemplateTextMigrationTests(PostgresFixture fixture)
         return (string?)await command.ExecuteScalarAsync(Ct);
     }
 
+    private static async Task<string?> ScalarAsync(string connectionString, string sql)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(Ct);
+        await using var command = new NpgsqlCommand(sql, connection);
+        return (string?)await command.ExecuteScalarAsync(Ct);
+    }
+
     private static async Task ExecuteAsync(string connectionString, string sql)
     {
         await using var connection = new NpgsqlConnection(connectionString);
@@ -130,6 +227,18 @@ public sealed class TemplateTextMigrationTests(PostgresFixture fixture)
             await services.DisposeAsync();
             await ExecuteAsync(serverConnectionString, $"DROP DATABASE IF EXISTS {name} WITH (FORCE)");
         }
+    }
+
+    private sealed class FirstTextMigration;
+
+    private sealed class SecondTextMigration;
+
+    /// <summary>A text migration someone forgot to list in <see cref="TemplateTextChanges.ByMigration"/>.</summary>
+    private sealed class UnlistedTextMigration : Migration
+    {
+        protected override void Up(MigrationBuilder migrationBuilder) => TemplateTextChanges.Up(migrationBuilder, this);
+
+        protected override void Down(MigrationBuilder migrationBuilder) => TemplateTextChanges.Down(migrationBuilder, this);
     }
 
     private sealed record LogEntry(LogLevel Level, string Category, string Message);

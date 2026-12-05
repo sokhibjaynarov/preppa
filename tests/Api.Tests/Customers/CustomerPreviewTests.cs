@@ -119,7 +119,7 @@ public sealed class CustomerPreviewTests(ApiPostgresFixture fixture)
         {
             "POST /api/customer/menus/{id:long}/orders" => CustomerApi.OrderBody(lines: [(world.SaladItemId, 1)]),
             "PUT /api/customer/orders/{id:long}" => new { items = new[] { new { menuItemId = world.SaladItemId, qty = 2 } }, paymentMethod = "cash" },
-            "PATCH /api/customer/profile" => new { firstName = "Preview", remindersEnabled = true },
+            "PATCH /api/customer/profile" => new { firstName = "Preview", remindersEnabled = true, debtRemindersEnabled = false },
             _ => new { },
         };
         return client.SendAsync(new HttpRequestMessage(new HttpMethod(method), path) { Content = JsonContent.Create(body) }, Ct);
@@ -177,7 +177,7 @@ public sealed class CustomerPreviewTests(ApiPostgresFixture fixture)
         var outbox = await db.OutboxMessages.CountAsync(message => message.ChatId == world.Cook.OwnerTelegramId, Ct);
         var verifications = await db.PhoneVerificationRequests.CountAsync(request => request.UserId == world.Cook.OwnerUserId, Ct);
         return string.Join('|',
-            string.Join(',', orders), profile.DefaultAddressId, profile.CanMessage, profile.RemindersEnabled, name,
+            string.Join(',', orders), profile.DefaultAddressId, profile.CanMessage, profile.RemindersEnabled, profile.DebtRemindersEnabled, name,
             await CustomerApi.SoldAsync(Services, world.PlovItemId), await CustomerApi.SoldAsync(Services, world.SaladItemId), outbox, verifications);
     }
 }

@@ -11,6 +11,10 @@ internal sealed class CookCustomerConfiguration : IEntityTypeConfiguration<CookC
         builder.ToTable("cook_customers", table =>
             table.HasCheckConstraint("ck_cook_customers_credit_limit_non_negative", "credit_limit >= 0"));
         builder.HasAlternateKey(customer => new { customer.Id, customer.CookId });
+
+        // DEFAULT true turns it on for existing rows and raw inserts; EF always writes the entity's own value (a bool
+        // default would otherwise make a false look "unset").
+        builder.Property(customer => customer.DebtRemindersEnabled).HasDefaultValue(true).ValueGeneratedNever();
         builder.HasOne<Cook>().WithMany().HasForeignKey(customer => customer.CookId);
         builder.HasOne(customer => customer.User).WithMany(user => user.CustomerProfiles)
             .HasForeignKey(customer => customer.UserId);

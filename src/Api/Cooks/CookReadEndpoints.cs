@@ -18,7 +18,9 @@ public sealed record CookOrderResponse(
 
 /// <param name="Phone">Masked for a support admin acting as the cook (<see cref="CookViewer.Phone"/>).</param>
 /// <param name="ManagedByCook">A phone customer (no Telegram): the cook keeps their personal addresses (plan decision 6).</param>
-public sealed record CookCustomerResponse(long Id, long UserId, string FirstName, string? Phone, long? AddressId, bool ManagedByCook);
+/// <param name="DebtRemindersEnabled">False: the customer turned the weekly debt reminder off in their Mini App profile.</param>
+public sealed record CookCustomerResponse(
+    long Id, long UserId, string FirstName, string? Phone, long? AddressId, bool ManagedByCook, bool DebtRemindersEnabled);
 
 public static class CookReadEndpoints
 {
@@ -45,7 +47,8 @@ public static class CookReadEndpoints
         {
             var customer = await db.CookCustomers
                 .Where(c => c.Id == id)
-                .Select(c => new CookCustomerResponse(c.Id, c.UserId, c.User.FirstName, c.User.Phone, c.DefaultAddressId, c.User.TelegramUserId == null))
+                .Select(c => new CookCustomerResponse(
+                    c.Id, c.UserId, c.User.FirstName, c.User.Phone, c.DefaultAddressId, c.User.TelegramUserId == null, c.DebtRemindersEnabled))
                 .SingleOrDefaultAsync(cancellationToken);
             return customer is null ? TypedResults.NotFound() : TypedResults.Ok(customer with { Phone = viewer.Phone(customer.Phone) });
         });
