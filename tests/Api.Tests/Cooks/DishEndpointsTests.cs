@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Oshpazim.Api.Auth;
@@ -9,6 +10,7 @@ using Oshpazim.Api.Cooks;
 using Oshpazim.Api.Tests.Seed;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Infrastructure.Images;
+using Oshpazim.Infrastructure.Persistence;
 using SkiaSharp;
 
 namespace Oshpazim.Api.Tests.Cooks;
@@ -187,12 +189,19 @@ public sealed class DishEndpointsTests(ApiPostgresFixture fixture)
         client.DefaultRequestHeaders.Authorization = new("Bearer", token);
         using var created = await client.PostAsJsonAsync("/api/cook/dishes", Plov(), Ct);
         var dish = (await created.Content.ReadFromJsonAsync<DishResponse>(CookApi.Json, Ct))!;
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        await db.Dishes.IgnoreQueryFilters().Where(row => row.Id == dish.Id)
+            .ExecuteUpdateAsync(set => set.SetProperty(row => row.PhotoKey, "old/key.webp"), Ct);
         var form = new MultipartFormDataContent { { new ByteArrayContent(CookApi.Jpeg(100, 100)), "file", "a.jpg" } };
 
         using var response = await client.PutAsync($"/api/cook/dishes/{dish.Id}/photo", form, Ct);
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.Equal("images_unavailable", await CodeAsync(response));
+        var photoKey = await db.Dishes.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => row.Id == dish.Id).Select(row => row.PhotoKey).SingleAsync(Ct);
+        Assert.Equal("old/key.webp", photoKey);
     }
 
     [Fact]

@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Oshpazim.Api.Auth;
 using Oshpazim.Api.Tests.Seed;
 using Oshpazim.Domain.Cooks;
+using Oshpazim.Infrastructure.Images;
 using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Tests.Shared;
 using static Oshpazim.Api.Tests.Telegram.TelegramUpdates;
@@ -126,6 +127,34 @@ public sealed class BotSetupTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
+    public async Task PhotoStep_WhenR2IsDown_StaysOpenAndIsRetriedNotSkipped()
+    {
+        // Task 5 (B1): a failing R2 is not "no photo": the step must not finish without setting the bot's photo.
+        var prefix = "";
+        var (_, botId) = await CreateBotAsync(
+            "photo_r2_down_bot",
+            beforeBot: cook =>
+            {
+                prefix = $"cooks/{cook.CookId}/photo/";
+                fixture.Factory.Images.FailReadsUnder(prefix, new ImageStoreUnavailableException(new HttpRequestException()));
+            });
+        try
+        {
+            var failed = await WaitForStepAsync(botId, BotSetupStepKind.Photo, step => step.LastError != null);
+            Assert.Null(failed.DoneAt);
+            Assert.Empty(Api.CallsTo(botId, "setMyProfilePhoto"));
+        }
+        finally
+        {
+            fixture.Factory.Images.ClearReadFaults(prefix);
+        }
+
+        var bot = await ManagedBotTests.WaitForBotAsync(fixture.Services, botId, row => row.ProfileSyncedAt != null);
+        Assert.Single(Api.CallsTo(botId, "setMyProfilePhoto"));
+        Assert.NotNull((await StepsAsync(bot.Id)).Single(step => step.Kind == BotSetupStepKind.Photo).DoneAt);
+    }
+
+    [Fact]
     public async Task AStepThatKeepsFailing_DoesNotHoldUpTheWebhookOrTheOtherSteps()
     {
         // C7: steps do not depend on each other; a refused name leaves everything else set up.
@@ -230,9 +259,11 @@ public sealed class BotSetupTests(ApiPostgresFixture fixture)
     }
 
     /// <summary>A registered cook whose bot was just created; <paramref name="script"/> runs before the update.</summary>
-    private async Task<(RegisteredCook Cook, long BotId)> CreateBotAsync(string username, Action<long>? script = null)
+    private async Task<(RegisteredCook Cook, long BotId)> CreateBotAsync(
+        string username, Action<long>? script = null, Action<RegisteredCook>? beforeBot = null)
     {
         var cook = await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId()));
+        beforeBot?.Invoke(cook);
         var botId = ManagedBotTests.NextBotId();
         Api.SetManagedBotToken(botId, ManagedBotTests.NewToken(botId));
         script?.Invoke(botId);
