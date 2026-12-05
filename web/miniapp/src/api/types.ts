@@ -218,6 +218,8 @@ export type CookSettings = {
   notifyEachOrder: boolean
   /** The delivery fee to a personal address, whole so'm. */
   defaultDeliveryFee: number
+  /** The cook saved the fee on purpose (0 too); false: still the default 0, shown as an empty field. */
+  defaultDeliveryFeeSet: boolean
   subscription: {
     status: string
     trialEndsAt: string | null
@@ -240,8 +242,10 @@ export type CookSettingsInput = Pick<
   | 'creditBlock'
   | 'language'
   | 'notifyEachOrder'
-  | 'defaultDeliveryFee'
->
+> & {
+  /** Left out until the cook answers it (0 = free delivery is an answer). */
+  defaultDeliveryFee?: number
+}
 
 export type SummaryLine = { menuItemId: number; name: string; qty: number }
 

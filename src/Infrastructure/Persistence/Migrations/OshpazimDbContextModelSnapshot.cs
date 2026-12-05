@@ -425,6 +425,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("default_delivery_fee");
 
+                    b.Property<DateTimeOffset?>("DefaultDeliveryFeeSetAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("default_delivery_fee_set_at");
+
                     b.Property<TimeOnly?>("DefaultDeliveryFrom")
                         .HasColumnType("time without time zone")
                         .HasColumnName("default_delivery_from");

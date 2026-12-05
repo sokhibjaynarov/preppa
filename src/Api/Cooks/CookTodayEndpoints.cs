@@ -27,7 +27,7 @@ public sealed record TodayResponse(DateOnly Date, MenuResponse? Menu, int Orders
 /// <param name="MainMiniApp">The bot's Main Mini App is turned on in BotFather (one-tap group button).</param>
 /// <param name="GroupLinkCreated">The cook has asked for the "add the bot to a group" link.</param>
 /// <param name="Groups">Groups the bot is still in.</param>
-/// <param name="DeliveryFeeSet">The delivery fee to a personal address is set (above the default 0; plan decision 5).</param>
+/// <param name="DeliveryFeeSet">The delivery fee to a personal address was saved on purpose (0 = free delivery counts; the default 0 does not; plan decision 5).</param>
 public sealed record StartChecklistResponse(
     bool BotReady, string? BotUsername, bool MainMiniApp, bool GroupLinkCreated, int Groups, int Addresses, int Dishes, bool MenuCreated,
     bool DeliveryFeeSet);
@@ -59,7 +59,7 @@ public static class CookTodayEndpoints
                 Addresses: await CookAddressEndpoints.Shared(db).CountAsync(address => address.Active, cancellationToken),
                 Dishes: await db.Dishes.CountAsync(dish => !dish.Archived, cancellationToken),
                 MenuCreated: await db.DailyMenus.AnyAsync(menu => menu.Status != MenuStatus.Cancelled, cancellationToken),
-                DeliveryFeeSet: await db.Cooks.AnyAsync(cook => cook.Id == cookId && cook.DefaultDeliveryFee > 0, cancellationToken)));
+                DeliveryFeeSet: await db.Cooks.AnyAsync(cook => cook.Id == cookId && cook.DefaultDeliveryFeeSetAt != null, cancellationToken)));
         });
         return endpoints;
     }

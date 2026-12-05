@@ -379,7 +379,7 @@ export const ru: Record<MessageKey, string> = {
   notifications: 'Уведомления',
   notifyEachOrder: 'Сообщать о каждом новом заказе',
   defaultDeliveryFee: 'Доставка на личный адрес (сум)',
-  defaultDeliveryFeeHint: 'Когда клиент заказывает домой или на работу. У общих адресов своя цена.',
+  defaultDeliveryFeeHint: 'Когда клиент заказывает домой или на работу. У общих адресов своя цена. Если бесплатно — напишите 0.',
   cookAddCustomerAddress: 'Добавить адрес клиенту',
   cookCustomerAddressHint: 'Точка на карте необязательна, текст адреса обязателен.',
   notifyEachOrderHint: 'Если выключено, приходят только итоги после дедлайна.',

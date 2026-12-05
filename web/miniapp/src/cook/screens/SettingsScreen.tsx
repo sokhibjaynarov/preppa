@@ -55,7 +55,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
   const [creditBlock, setCreditBlock] = useState(settings.creditBlock)
   const [language, setLanguage] = useState<Language>(settings.language)
   const [notifyEachOrder, setNotifyEachOrder] = useState(settings.notifyEachOrder)
-  const [deliveryFee, setDeliveryFee] = useState(String(settings.defaultDeliveryFee))
+  const [deliveryFee, setDeliveryFee] = useState(settings.defaultDeliveryFeeSet ? String(settings.defaultDeliveryFee) : '')
 
   const input = (): CookSettingsInput => ({
     workDays: days.filter((day) => workDays.includes(day)),
@@ -68,7 +68,8 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
     creditBlock,
     language,
     notifyEachOrder,
-    defaultDeliveryFee: toNumber(deliveryFee) ?? 0,
+    // Empty = not answered yet: not sent, so the start checklist's step stays open. 0 (free delivery) is an answer.
+    defaultDeliveryFee: deliveryFee.trim() === '' ? undefined : (toNumber(deliveryFee) ?? 0),
   })
 
   const save = useSave(() => api.put<CookSettings>('/api/cook/settings', input()), [keys.settings])

@@ -378,7 +378,7 @@ export const uz = {
   notifications: 'Bildirishnomalar',
   notifyEachOrder: 'Har bir yangi buyurtma haqida xabar',
   defaultDeliveryFee: "Shaxsiy manzilga yetkazish narxi (so'm)",
-  defaultDeliveryFeeHint: "Mijoz o'z uyi yoki ishiga buyurtma berganda. Umumiy manzillarda o'z narxi bor.",
+  defaultDeliveryFeeHint: "Mijoz o'z uyi yoki ishiga buyurtma berganda. Umumiy manzillarda o'z narxi bor. Tekin bo'lsa, 0 yozing.",
   cookAddCustomerAddress: "Mijozga manzil qo'shish",
   cookCustomerAddressHint: "Xaritadagi nuqta ixtiyoriy, manzil matni majburiy.",
   notifyEachOrderHint: "O'chiq bo'lsa, faqat deadline xulosasi keladi.",

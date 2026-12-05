@@ -170,4 +170,25 @@ public sealed class SettingsTodayStartTests(ApiPostgresFixture fixture)
         Assert.Equal((true, true, true, 1, 1, 1, true), (done.BotReady, done.MainMiniApp, done.GroupLinkCreated, done.Groups, done.Addresses, done.Dishes, done.MenuCreated));
         Assert.True(done.DeliveryFeeSet);
     }
+
+    [Fact]
+    public async Task Start_DeliveryFeeStep_IsDoneByAnExplicitSave_EvenOfZero_NotByTheDefault()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        Assert.False((await api.GetAsync<StartChecklistResponse>("/api/cook/start")).DeliveryFeeSet);
+        Assert.False((await api.GetAsync<CookSettingsResponse>("/api/cook/settings")).DefaultDeliveryFeeSet); // the form shows an empty field
+
+        // Saving the settings without the fee field leaves the step open: the default 0 is not an answer.
+        await api.PutAsync<CookSettingsResponse>("/api/cook/settings", new { workDays = new[] { 1 }, language = "uz" });
+        Assert.False((await api.GetAsync<StartChecklistResponse>("/api/cook/start")).DeliveryFeeSet);
+
+        // 0 saved on purpose (free delivery to personal addresses) completes it.
+        var saved = await api.PutAsync<CookSettingsResponse>("/api/cook/settings", new { workDays = new[] { 1 }, language = "uz", defaultDeliveryFee = 0 });
+        Assert.Equal((0L, true), (saved.DefaultDeliveryFee, saved.DefaultDeliveryFeeSet));
+        Assert.True((await api.GetAsync<StartChecklistResponse>("/api/cook/start")).DeliveryFeeSet);
+
+        // A later save without the field keeps it done.
+        await api.PutAsync<CookSettingsResponse>("/api/cook/settings", new { workDays = new[] { 1, 2 }, language = "uz" });
+        Assert.True((await api.GetAsync<StartChecklistResponse>("/api/cook/start")).DeliveryFeeSet);
+    }
 }

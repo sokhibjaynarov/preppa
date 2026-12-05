@@ -19,6 +19,7 @@ const settings: CookSettings = {
   defaultDeadline: '11:00:00', defaultDeliveryFrom: null, defaultDeliveryTo: null, cardNumber: null, cardHolder: null,
   creditAllowed: false, creditBlock: false, language: 'uz', notifyEachOrder: false,
   defaultDeliveryFee: 0,
+  defaultDeliveryFeeSet: false,
   subscription: { status: 'trial', trialEndsAt: '2026-12-31T00:00:00Z', planName: null, monthlyPrice: null, perOrderPrice: null },
   bot: { username: 'malika_bot', status: 'active', hasMainWebApp: false },
 }
@@ -124,5 +125,27 @@ describe("More (Ko'proq)", () => {
       defaultDeliveryFee: 8000,
     })
     expect(screen.getByText('Sinov davri')).toBeInTheDocument()
+  })
+
+  it('the delivery fee is sent only when the cook answers it, and 0 is an answer', async () => {
+    const user = userEvent.setup()
+    const { api, calls } = fakeApi({ 'GET /api/cook/settings': settings, 'PUT /api/cook/settings': settings })
+
+    renderCook(api, { name: 'settings' })
+    const fee = await screen.findByLabelText("Shaxsiy manzilga yetkazish narxi (so'm)")
+    expect(fee).toHaveValue('') // not answered yet: the default 0 is not shown as an answer
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+    expect(JSON.parse(JSON.stringify(calls.filter((call) => call.method === 'PUT').at(-1)?.body))).not.toHaveProperty('defaultDeliveryFee')
+
+    await user.type(fee, '0')
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+    expect(calls.filter((call) => call.method === 'PUT').at(-1)?.body).toMatchObject({ defaultDeliveryFee: 0 })
+  })
+
+  it('shows a saved fee as it is, 0 included', async () => {
+    const { api } = fakeApi({ 'GET /api/cook/settings': { ...settings, defaultDeliveryFeeSet: true } })
+
+    renderCook(api, { name: 'settings' })
+    expect(await screen.findByLabelText("Shaxsiy manzilga yetkazish narxi (so'm)")).toHaveValue('0')
   })
 })
