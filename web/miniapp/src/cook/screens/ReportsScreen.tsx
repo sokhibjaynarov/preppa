@@ -149,8 +149,7 @@ export function ReportsScreen() {
             </List>
           )}
 
-          <Heading>{t('reportsUnpaid')}</Heading>
-          <List>
+          <List className="mt-4">
             <RowButton
               title={t('reportsUnpaid')}
               subtitle={t('reportsUnpaidRow', { customers: String(report.unpaid.customers) })}
