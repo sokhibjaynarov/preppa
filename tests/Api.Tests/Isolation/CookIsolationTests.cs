@@ -92,6 +92,12 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
         ["GET /api/cook/customers/{id:long}"] = new(Expect.NotFound, (c, v) => c.GetAsync($"/api/cook/customers/{v.CustomerId}", Ct)),
         ["POST /api/cook/customers/"] = new(Expect.NoVictimData, (c, v) => c.PostAsync(
             "/api/cook/customers", Body(new { name = "A mijoz", phone = "90 111 22 33", addressId = v.World.AddressId }), Ct)),
+        // Step 10: the customer card, the credit limit and payments.
+        ["GET /api/cook/customers/{id:long}/debt"] = new(Expect.NotFound, (c, v) => c.GetAsync($"/api/cook/customers/{v.CustomerId}/debt", Ct)),
+        ["PATCH /api/cook/customers/{id:long}"] = new(Expect.NotFound, (c, v) => c.PatchAsync(
+            $"/api/cook/customers/{v.CustomerId}", Body(new { creditLimit = 1 }), Ct)),
+        ["POST /api/cook/customers/{id:long}/payments"] = new(Expect.NotFound, (c, v) => c.PostAsync(
+            $"/api/cook/customers/{v.CustomerId}/payments", Body(new { clientRequestId = Guid.NewGuid(), amount = 1_000, method = "cash" }), Ct)),
         ["GET /api/cook/customers/{id:long}/addresses"] = new(Expect.NotFound, (c, v) => c.GetAsync($"/api/cook/customers/{v.PhoneCustomerId}/addresses", Ct)),
         ["POST /api/cook/customers/{id:long}/addresses"] = new(Expect.NotFound, (c, v) => c.PostAsync(
             $"/api/cook/customers/{v.PhoneCustomerId}/addresses", Body(new { name = "Uy", addressText = "Hijacked" }), Ct)),
@@ -295,10 +301,11 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
         var groups = await db.TgGroups.IgnoreQueryFilters().AsNoTracking().Where(row => row.CookId == cookId).OrderBy(row => row.Id)
             .Select(row => $"{row.Language}").ToListAsync(Ct);
         var customers = await db.CookCustomers.IgnoreQueryFilters().AsNoTracking().Where(row => row.CookId == cookId).OrderBy(row => row.Id)
-            .Select(row => $"{row.DefaultAddressId}").ToListAsync(Ct);
+            .Select(row => $"{row.DefaultAddressId}|{row.CreditLimit}").ToListAsync(Ct);
+        var payments = await db.Payments.IgnoreQueryFilters().CountAsync(row => row.CookId == cookId, Ct);
         return string.Join(';', addresses) + $"#{order.Status}|{order.Total}|{order.PaidStatus}|{order.AddressId}"
             + $"#{menu.Status}|{menu.DeadlineAt}#" + string.Join(';', items) + "#" + string.Join(';', dishes)
-            + $"#{rule.Threshold}|{rule.Active}#" + string.Join(';', groups) + "#" + string.Join(';', customers);
+            + $"#{rule.Threshold}|{rule.Active}#" + string.Join(';', groups) + "#" + string.Join(';', customers) + $"#{payments}";
     }
 
     [Fact]

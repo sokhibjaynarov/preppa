@@ -86,6 +86,7 @@ app.MapCookAddressEndpoints();
 app.MapCookMenuEndpoints();
 app.MapCookOrderEndpoints();
 app.MapCookCustomerEndpoints();
+app.MapCookCustomerDebtEndpoints();
 app.MapCookSettingsEndpoints();
 app.MapCookTodayEndpoints();
 app.MapPhoneEndpoints();
