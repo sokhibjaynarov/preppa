@@ -1,7 +1,8 @@
 import { createContext, useContext } from 'react'
 import type { MiniAppSession } from './authApi.ts'
 
-export type AuthErrorReason = 'no-bot' | 'outside-telegram' | 'rejected' | 'network'
+/** `invalid-code`: an admin's one-time link (`#imp=`) that is unknown, used or expired. */
+export type AuthErrorReason = 'no-bot' | 'outside-telegram' | 'invalid-code' | 'rejected' | 'network'
 
 export type AuthState =
   | { status: 'loading' }

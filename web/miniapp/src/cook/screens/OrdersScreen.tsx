@@ -1,6 +1,7 @@
 import type { Order } from '../../api/types.ts'
 import { money, time } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
+import { placeName } from '../../ui/address.ts'
 import { StatusPill } from '../../ui/display.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { List, Row } from '../../ui/list.tsx'
@@ -98,7 +99,14 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
               <h2 className="mt-5 mb-2 text-lg font-extrabold">{t('byAddress')}</h2>
               <List>
                 {orders.data.addresses.map((address) => (
-                  <Row key={address.addressId}>{t('addressTotal', { address: address.name, orders: String(address.orders), sum: money(address.total) })}</Row>
+                  <Row key={address.addressId}>
+                    {t('addressTotal', {
+                      // A hidden personal address (step 14) comes as the customer's name only: "Aziza (Shaxsiy manzil)".
+                      address: address.hidden ? `${address.name} (${t('personalAddressHidden')})` : address.name,
+                      orders: String(address.orders),
+                      sum: money(address.total),
+                    })}
+                  </Row>
                 ))}
               </List>
             </>
@@ -119,7 +127,7 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
                       <span className="min-w-0 flex-1 break-words">
                         <b className={order.status === 'cancelled' ? 'block text-tg-hint line-through' : 'block'}>{order.customerName}</b>
                         <span className="block text-[13px] leading-snug text-tg-hint">
-                          {order.addressName} · {order.items.map((item) => `${item.name} × ${item.qty}`).join(', ')} · {time(order.createdAt)}
+                          {placeName({ name: order.addressName, hidden: order.address?.hidden })} · {order.items.map((item) => `${item.name} × ${item.qty}`).join(', ')} · {time(order.createdAt)}
                         </span>
                         {order.comment && <span className="mt-0.5 block text-[13px]">{order.comment}</span>}
                       </span>

@@ -8,6 +8,23 @@ export function readBotId(search: string): number | null {
   return Number.isSafeInteger(botId) ? botId : null
 }
 
+/**
+ * The one-time code of "Oshpaz nomidan kirish" (`#imp=<code>`, the admin panel opens it in a browser tab); null
+ * without one. Read once: the code leaves the URL at once (`history.replaceState`, the rest of the fragment stays), so
+ * it is neither in the address bar nor in the history. An empty `#imp=` is an empty code (an invalid link).
+ */
+export function readImpersonationCode(): string | null {
+  const { hash, pathname, search } = window.location
+  if (!hash.startsWith('#')) return null
+  const params = new URLSearchParams(hash.slice(1))
+  const code = params.get('imp')
+  if (code === null) return null
+  params.delete('imp')
+  const rest = params.toString()
+  window.history.replaceState(window.history.state, '', `${pathname}${search}${rest ? `#${rest}` : ''}`)
+  return code
+}
+
 /** Raw Telegram initData; null outside Telegram. */
 export function readInitData(): string | null {
   try {

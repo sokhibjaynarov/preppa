@@ -149,9 +149,10 @@ export function useGroups() {
   return useQuery({ queryKey: keys.groups, queryFn: ({ signal }) => api.get<T.Group[]>('/api/cook/groups', signal) })
 }
 
-export function useGroupLink() {
+/** `enabled` false: not even asked for (an admin acting as the cook may not have it). */
+export function useGroupLink(enabled = true) {
   const api = useApi()
-  return useQuery({ queryKey: keys.groupLink, queryFn: ({ signal }) => api.get<{ link: string }>('/api/cook/group-link', signal) })
+  return useQuery({ queryKey: keys.groupLink, queryFn: ({ signal }) => api.get<{ link: string }>('/api/cook/group-link', signal), enabled })
 }
 
 export function useSettings() {

@@ -1,5 +1,10 @@
-import type { AddressFields } from '../api/types.ts'
+import type { AddressFields, Hideable } from '../api/types.ts'
 import { t } from '../i18n/index.ts'
+
+/** The address's name; "Shaxsiy manzil" for a personal address hidden from an admin acting as the cook (step 14). */
+export function placeName(address: Hideable): string {
+  return address.hidden || address.name == null ? t('personalAddressHidden') : address.name
+}
 
 /**
  * The floor as people read it: a bare number ("4", what a customer types) becomes "4-qavat" / "4 этаж"; words the cook

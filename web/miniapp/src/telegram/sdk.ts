@@ -50,13 +50,17 @@ export function startTelegram(): void {
   attempt(() => miniApp.ready())
 }
 
-/** Shows Telegram's back button while `onBack` is set. */
-export function useBackButton(onBack: (() => void) | null): void {
+/**
+ * Shows Telegram's back button while `onBack` is set. Returns whether the native button is available, so a screen can
+ * render its own back control instead (outside Telegram: a browser, "Oshpaz nomidan kirish").
+ */
+export function useBackButton(onBack: (() => void) | null): boolean {
   const handler = useRef(onBack)
   useEffect(() => {
     handler.current = onBack
   })
   const visible = onBack !== null
+  const available = isBackButtonAvailable()
 
   useEffect(() => {
     if (!visible) {
@@ -74,6 +78,16 @@ export function useBackButton(onBack: (() => void) | null): void {
       attempt(() => backButton.hide())
     }
   }, [visible])
+
+  return available
+}
+
+function isBackButtonAvailable(): boolean {
+  try {
+    return backButton.isMounted()
+  } catch {
+    return false
+  }
 }
 
 export type MainButtonProps = { text: string; onClick: () => void; enabled?: boolean; loading?: boolean }

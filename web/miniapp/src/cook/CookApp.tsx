@@ -1,11 +1,15 @@
-import { Suspense, lazy, useMemo, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import type { ApiClient } from '../api/client.ts'
-import { t } from '../i18n/index.ts'
-import type { MessageKey } from '../i18n/index.ts'
+import { currentLanguage, setLanguage, t } from '../i18n/index.ts'
+import type { Language, MessageKey } from '../i18n/index.ts'
 import { useBackButton } from '../telegram/sdk.ts'
+import { Icon } from '../ui/Icon.tsx'
 import type { IconName } from '../ui/Icon.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
-import { Loading } from '../ui/ui.tsx'
+import { Button, Loading } from '../ui/ui.tsx'
+import { ImpersonationBanner } from './ImpersonationBanner.tsx'
+import { useImpersonation } from './impersonation.ts'
+import { useSettings } from './queries.ts'
 import { ApiContext, CustomerPreviewContext, NavigationContext, tabOf, tabs } from './routes.ts'
 import type { CookRoute, Navigation, Tab } from './routes.ts'
 
@@ -87,7 +91,23 @@ function screenFor(route: CookRoute) {
   }
 }
 
-/** The cook's panel (SPEC "Oshpaz paneli"): a tab bar and a stack of screens per tab. */
+/**
+ * An admin acting as the cook reads the panel in the cook's language (the profile's), not in their own Telegram's;
+ * until the settings arrive, the default one.
+ */
+function CookLanguage({ onLanguage }: { onLanguage: (language: Language) => void }) {
+  const language = useSettings().data?.language
+  useEffect(() => {
+    if (language) onLanguage(language)
+  }, [language, onLanguage])
+  return null
+}
+
+/**
+ * The cook's panel (SPEC "Oshpaz paneli"): a tab bar and a stack of screens per tab. An admin acting as the cook
+ * ("Oshpaz nomidan kirish") sees the same panel under a yellow banner, in a browser: an in-page back button stands in
+ * for Telegram's.
+ */
 export function CookApp({
   api,
   initialRoute = { name: 'today' },
@@ -112,22 +132,41 @@ export function CookApp({
     [route],
   )
 
-  useBackButton(stack.length > 1 ? navigation.back : null)
+  const nativeBack = useBackButton(stack.length > 1 ? navigation.back : null)
   const current = tabOf(route)
+  const impersonation = useImpersonation()
+  const [language, setLanguageState] = useState<Language>(() => currentLanguage())
+  const changeLanguage = useCallback((next: Language) => {
+    setLanguage(next)
+    setLanguageState(next)
+  }, [])
 
   return (
     <ApiContext value={api}>
       <CustomerPreviewContext value={onCustomerPreview ?? null}>
       <NavigationContext value={navigation}>
-        <main className="mx-auto max-w-160 px-4 pt-4 pb-[calc(88px+env(safe-area-inset-bottom))]">
-          <Suspense fallback={<Loading />}>{screenFor(route)}</Suspense>
-        </main>
-        <TabBar
-          label={t('navLabel')}
-          tabs={tabs.map((tab) => ({ id: tab, label: t(tabLabels[tab]), icon: tabIcons[tab] }))}
-          current={current}
-          onSelect={navigation.tab}
-        />
+        {impersonation && <CookLanguage onLanguage={changeLanguage} />}
+        {/* `key` re-renders the tree when the language changes: t() reads it at render time. */}
+        <div lang={language} key={language}>
+          {impersonation && <ImpersonationBanner impersonation={impersonation} />}
+          <main className="mx-auto max-w-160 px-4 pt-4 pb-[calc(88px+env(safe-area-inset-bottom))]">
+            {!nativeBack && stack.length > 1 && (
+              <div className="mb-2">
+                <Button variant="link" onClick={navigation.back}>
+                  <Icon name="chevron" size={20} className="rotate-180" />
+                  {t('back')}
+                </Button>
+              </div>
+            )}
+            <Suspense fallback={<Loading />}>{screenFor(route)}</Suspense>
+          </main>
+          <TabBar
+            label={t('navLabel')}
+            tabs={tabs.map((tab) => ({ id: tab, label: t(tabLabels[tab]), icon: tabIcons[tab] }))}
+            current={current}
+            onSelect={navigation.tab}
+          />
+        </div>
       </NavigationContext>
       </CustomerPreviewContext>
     </ApiContext>
