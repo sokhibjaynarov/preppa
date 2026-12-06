@@ -7,7 +7,7 @@ import { VStack } from '@astryxdesign/core/Layout'
 import { Pagination } from '@astryxdesign/core/Pagination'
 import { Table, pixel, proportional, type TableColumn } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
-import { TextInput } from '@astryxdesign/core/TextInput'
+import { Selector } from '@astryxdesign/core/Selector'
 import { useMemo, useState } from 'react'
 import { useAudit } from '../../api/audit.ts'
 import type { AuditEntry } from '../../api/types.ts'
@@ -15,7 +15,7 @@ import { PageLoading } from '../../components/PageLoading.tsx'
 import { QueryError } from '../../components/QueryError.tsx'
 import { formatDateTime, orDash } from '../../format/format.ts'
 import { t } from '../../i18n/index.ts'
-import { auditActionLabel } from '../../i18n/labels.ts'
+import { AUDIT_ACTIONS, auditActionLabel } from '../../i18n/labels.ts'
 
 const PAGE_SIZE = 50
 
@@ -91,6 +91,11 @@ const columns: TableColumn<AuditRow>[] = [
   },
 ]
 
+/** Sorted by what the admin reads, not by code. */
+const actionOptions = AUDIT_ACTIONS.map((value) => ({ value, label: auditActionLabel(value) })).sort((a, b) =>
+  a.label.localeCompare(b.label),
+)
+
 type Props = {
   /** Limits the list to one cook (the cook card's tab). */
   cookId?: number
@@ -115,14 +120,16 @@ export function AuditTable({ cookId, hasFilters = false }: Props) {
     <VStack gap={4}>
       {hasFilters && (
         <Grid columns={{ minWidth: 200, repeat: 'fit' }} gap={3} role="search" aria-label={t('audit.filters')}>
-          <TextInput
+          <Selector
             label={t('audit.filter.action')}
-            value={action}
+            placeholder={t('audit.filter.anyAction')}
+            options={actionOptions}
+            value={action === '' ? null : action}
             onChange={(value) => {
-              setAction(value.trim())
+              setAction(value ?? '')
               setPage(1)
             }}
-            autoComplete="off"
+            hasClear
             width="100%"
           />
           <DateInput

@@ -98,14 +98,26 @@ describe('Audit log page', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it('filters by action', async () => {
+  it('filters by an action picked from the list, by its label', async () => {
     const { calls } = mockApi(routes())
     renderApp('/audit', 'owner')
-    const action = await screen.findByRole('textbox', { name: t('audit.filter.action') })
+    const action = await screen.findByRole('combobox', { name: t('audit.filter.action') })
+    expect(screen.queryByRole('textbox', { name: t('audit.filter.action') })).not.toBeInTheDocument()
 
-    fireEvent.change(action, { target: { value: 'cook.block' } })
+    fireEvent.click(action)
+    fireEvent.click(await screen.findByRole('option', { name: t('audit.action.cook.block') }))
 
     await waitFor(() => expect(calls.some((call) => call.url === '/api/admin/audit?action=cook.block')).toBe(true))
+  })
+
+  it('shows the date filters in Uzbek', async () => {
+    mockApi(routes())
+    renderApp('/audit', 'owner')
+    const from = await screen.findByRole('combobox', { name: t('audit.filter.from') })
+
+    expect(from).toHaveAttribute('placeholder', 'Sanani tanlang')
+    expect(screen.queryByText(/Select a date|Open calendar/)).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /Taqvimni ochish/ }).length).toBeGreaterThan(0)
   })
 
   it('shows an empty state', async () => {

@@ -141,6 +141,11 @@ export function broadcastStatusVariant(status: BroadcastStatus): StatusBadgeVari
   }
 }
 
+/** Every audited action this panel has a label for: the "Amal" filter offers these. */
+export const AUDIT_ACTIONS: readonly string[] = Object.keys(uz)
+  .filter((key) => key.startsWith('audit.action.'))
+  .map((key) => key.slice('audit.action.'.length))
+
 /** The label of an audited action; an action this panel does not know shows as its code. */
 export function auditActionLabel(action: string): string {
   const key = `audit.action.${action}`
