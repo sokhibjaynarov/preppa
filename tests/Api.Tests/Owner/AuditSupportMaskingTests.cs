@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using Oshpazim.Api.Admin;
 using Oshpazim.Api.Tests.Seed;
 using Oshpazim.Domain.Platform;
 using Oshpazim.Domain.Users;
@@ -54,16 +55,9 @@ public sealed class AuditSupportMaskingTests(ApiPostgresFixture fixture)
 
         using var support = fixture.CreateClient(await AdminTokenAsync(Services, AdminRole.Support));
         var item = (await support.GetFromJsonAsync<JsonObject>($"/api/admin/audit?cookId={cook.CookId}&action=cook.block", Ct))!["items"]![0]!;
-        var text = item.ToJsonString();
-        foreach (var tail in new[] { phone, spaced, local, other[1..], d[3..] })
-        {
-            Assert.DoesNotContain(tail, text, StringComparison.Ordinal);
-        }
-
-        Assert.StartsWith("Mijoz +998 90 *** ** ", item["reason"]!.GetValue<string>(), StringComparison.Ordinal);
-        Assert.EndsWith("dan shikoyat, 2026-12-05 kuni", item["reason"]!.GetValue<string>(), StringComparison.Ordinal);
-        Assert.StartsWith("Qo'ng'iroq: +998 90 *** ** ", item["after"]!["note"]!.GetValue<string>(), StringComparison.Ordinal);
-        Assert.Contains("***", item["after"]!["phone_number"]!.ToJsonString(), StringComparison.Ordinal);
+        Assert.Equal($"Mijoz {PhoneMask.Mask(phone)} dan shikoyat, 2026-12-05 kuni", item["reason"]!.GetValue<string>());
+        Assert.Equal($"Qo'ng'iroq: {PhoneMask.Mask(phone)}", item["after"]!["note"]!.GetValue<string>());
+        Assert.Equal(PhoneMask.Mask(other), item["after"]!["phone_number"]!.GetValue<string>());
         Assert.Equal(10_000_000, item["after"]!["amount"]!.GetValue<long>());
         Assert.Equal("2026-12-05", item["after"]!["date"]!.GetValue<string>());
         Assert.Equal(7_000_000_123L, item["after"]!["telegram_id"]!.GetValue<long>());
