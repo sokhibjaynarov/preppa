@@ -142,6 +142,7 @@ export const uz = {
   code_publish_after_deadline: "E'lon vaqti qabul tugashidan oldin bo'lishi kerak",
   code_dish_on_menu: 'Bu taom menyuda bor',
   code_menu_closed: 'Bu menyuga qabul yopilgan',
+  code_menu_busy: "Menyu hozir band, birozdan keyin qayta urinib ko'ring",
 
   ordersTitle: 'Buyurtmalar',
   noOpenMenu: "Bugun menyu yo'q",
@@ -376,6 +377,9 @@ export const uz = {
   custPhoneNotVerified: 'tasdiqlanmagan',
   custReminders: 'Qabul tugashidan 15 daqiqa oldin eslatish',
   custRemindersHint: 'Eslatma oshpazning botidan keladi.',
+  // Step 15 (D4): the cook's weekly debt reminder, the customer's own switch (the bot text names this tab: "Profil").
+  custDebtReminders: 'Haftalik qarz eslatmasi',
+  custDebtRemindersHint: "Qarzingiz bo'lsa, juma kuni oshpazning botidan eslatma keladi.",
 
   // Step 7: deadline summary, "+15 daqiqa", "To'landi", notifications
   summaryTitle: 'Xulosa',
@@ -455,6 +459,7 @@ export const uz = {
   customerLimit: "Limit: {amount} so'm",
   customerNoDebt: "Qarzi yo'q",
   customerDebtTotal: 'Jami qarz',
+  customerDebtRemindersOff: "Haftalik eslatmani o'chirgan",
   customerDebtClosed: 'Yopilgan buyurtmalar',
   customerDebtOpen: 'Ochiq nasiya (qabul davom etmoqda)',
   customerUnpaidTitle: "To'lanmagan buyurtmalar",
@@ -514,6 +519,8 @@ export const uz = {
   reportsUnpaidRow: '{customers} ta mijoz · Mijozlar va qarzlar',
   reportsEmpty: "Bu davrda buyurtma yo'q",
   courierTitle: "Yetkazish",
+  languageNameUz: "O'z",
+  languageNameRu: 'Рус',
   courierName: "kuryer: {name}",
   courierDepart: "Yo'lga chiqdim",
   courierStarted: "Siz yo'ldasiz",

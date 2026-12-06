@@ -45,6 +45,9 @@ export type Menu = {
   posts: MenuPost[]
 }
 
+/** One row of `GET /api/cook/menus`: what the list screen shows. */
+export type MenuListItem = Pick<Menu, 'id' | 'date' | 'deadlineAt' | 'status'>
+
 export type MenuItemInput = { dishId: number; price: number; portionLimit: number | null }
 
 /** Times are Asia/Tashkent wall clock, "HH:mm". */
@@ -165,6 +168,8 @@ export type CustomerDebtDetail = {
   phone: string | null
   managedByCook: boolean
   canMessage: boolean
+  /** False: the customer turned the weekly debt reminder off in their profile. */
+  debtRemindersEnabled: boolean
   creditLimit: number | null
   debt: number
   ledgerBalance: number

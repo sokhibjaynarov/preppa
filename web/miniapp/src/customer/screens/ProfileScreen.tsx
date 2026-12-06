@@ -129,6 +129,17 @@ function ProfileForm({ me }: { me: CustomerMe }) {
           onChange={(remindersEnabled) => save.mutate({ remindersEnabled })}
         />
         <p className="mb-2 text-sm text-tg-hint">{t('custRemindersHint')}</p>
+        {me.cook.debtRemindersEnabled && (
+          <>
+            <Check
+              label={t('custDebtReminders')}
+              checked={profile?.debtRemindersEnabled ?? true}
+              disabled={readOnly || save.isPending}
+              onChange={(debtRemindersEnabled) => save.mutate({ debtRemindersEnabled })}
+            />
+            <p className="mb-2 text-sm text-tg-hint">{t('custDebtRemindersHint')}</p>
+          </>
+        )}
       </Section>
       <Status text={saved && !save.isPending ? t('saved') : null} />
       <CustomerError error={save.error} />
@@ -136,7 +147,10 @@ function ProfileForm({ me }: { me: CustomerMe }) {
   )
 }
 
-/** "Profil" (SPEC "Mijoz Mini App'i" 6): name, phone, address, language, deadline reminder. */
+/**
+ * "Profil" (SPEC "Mijoz Mini App'i" 6): name, phone, address, language, deadline reminder, and the weekly debt reminder
+ * when the cook sends it (step 15; the reminder text tells the customer to turn it off here).
+ */
 export function ProfileScreen() {
   const me = useMe()
   return (

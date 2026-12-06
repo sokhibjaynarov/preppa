@@ -9,7 +9,7 @@ import type { MessageKey } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { addressDetails, addressTitle, placeName } from '../../ui/address.ts'
 import { copyText } from '../../ui/copy.ts'
-import { Hero } from '../../ui/display.tsx'
+import { Hero, StatusPill } from '../../ui/display.tsx'
 import { errorText, toNumber } from '../../ui/helpers.ts'
 import { List, Row } from '../../ui/list.tsx'
 import { Alert, Button, Confirm, ErrorText, Field, InlineRow, Loading, Screen, Section, Segmented, Status } from '../../ui/ui.tsx'
@@ -17,7 +17,7 @@ import { useImpersonation } from '../impersonation.ts'
 import { keys, useCustomerDebt, useSave } from '../queries.ts'
 import { useApi } from '../routes.ts'
 
-const som = (value: number) => `${money(value)} so'm`
+const som = (value: number) => t('sum', { sum: money(value) })
 
 /** Digits only, at most 10 (the server caps a payment at 1 000 000 000). */
 const digitsOf = (value: string) => value.replace(/\D/g, '').slice(0, 10)
@@ -223,7 +223,10 @@ function Statement({ detail }: { detail: CustomerDebtDetail }) {
 
 const methodKey = (method: string): MessageKey | null => (method === 'cash' ? 'pay_cash' : method === 'card' ? 'pay_card' : null)
 
-/** The customer card (SPEC "Oshpaz paneli" 8, step 10): debt, unpaid orders, payment, limit, statement, addresses, payments. */
+/**
+ * The customer card (SPEC "Oshpaz paneli" 8, step 10): debt, unpaid orders, payment, limit, statement, addresses, payments.
+ * A badge says the customer turned the weekly reminder off (step 15), so the cook knows why none went.
+ */
 export function CustomerDebtScreen({ id }: { id: number }) {
   const card = useCustomerDebt(id)
   const detail = card.data
@@ -234,7 +237,12 @@ export function CustomerDebtScreen({ id }: { id: number }) {
       <ErrorText error={card.error} onRetry={() => void card.refetch()} />
       {detail && (
         <>
-          <Hero label={t('customerDebtTotal')} value={detail.debt > 0 ? som(detail.debt) : t('customerNoDebt')} aside={detail.phone ?? undefined} />
+          <Hero
+            badge={detail.debtRemindersEnabled ? undefined : <StatusPill tone="inverse">{t('customerDebtRemindersOff')}</StatusPill>}
+            label={t('customerDebtTotal')}
+            value={detail.debt > 0 ? som(detail.debt) : t('customerNoDebt')}
+            aside={detail.phone ?? undefined}
+          />
           {(detail.ledgerBalance < 0 || detail.openCreditOrders > 0) && (
             <List>
               {detail.ledgerBalance < 0 && <Line label={t('customerDebtClosed')} value={som(-detail.ledgerBalance)} />}

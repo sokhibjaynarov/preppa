@@ -1,0 +1,26 @@
+{
+  "about": "One rule for an address detail (entrance, floor, apartment), in the bot summary (AddressDetailFormat with the cook.summary.* templates; tests/Domain.Tests/Addresses/AddressDetailFormatTests.cs) and in the Mini App (web/miniapp/src/ui/address.ts with the detail* i18n labels; address.test.ts): a value of digits only gets its label, any other value stays as typed (trimmed), a blank one is left out (null).",
+  "cases": [
+    { "field": "floor", "lang": "uz", "value": "4", "expected": "4-qavat" },
+    { "field": "floor", "lang": "ru", "value": "4", "expected": "4 этаж" },
+    { "field": "floor", "lang": "uz", "value": " 12 ", "expected": "12-qavat" },
+    { "field": "floor", "lang": "uz", "value": "3-qavat", "expected": "3-qavat" },
+    { "field": "floor", "lang": "ru", "value": "3-qavat", "expected": "3-qavat" },
+    { "field": "floor", "lang": "uz", "value": "yerto'la", "expected": "yerto'la" },
+    { "field": "floor", "lang": "ru", "value": "цоколь", "expected": "цоколь" },
+    { "field": "entrance", "lang": "uz", "value": "2", "expected": "kirish 2" },
+    { "field": "entrance", "lang": "ru", "value": "2", "expected": "подъезд 2" },
+    { "field": "entrance", "lang": "uz", "value": "2-kirish", "expected": "2-kirish" },
+    { "field": "entrance", "lang": "ru", "value": "2-kirish", "expected": "2-kirish" },
+    { "field": "apartment", "lang": "uz", "value": "17", "expected": "xonadon 17" },
+    { "field": "apartment", "lang": "ru", "value": "17", "expected": "кв. 17" },
+    { "field": "apartment", "lang": "uz", "value": "17a", "expected": "17a" },
+    { "field": "apartment", "lang": "ru", "value": "17-xonadon", "expected": "17-xonadon" },
+    { "field": "floor", "lang": "uz", "value": "", "expected": null },
+    { "field": "floor", "lang": "ru", "value": "   ", "expected": null },
+    { "field": "entrance", "lang": "uz", "value": "  ", "expected": null },
+    { "field": "entrance", "lang": "ru", "value": null, "expected": null },
+    { "field": "apartment", "lang": "uz", "value": null, "expected": null },
+    { "field": "apartment", "lang": "ru", "value": "", "expected": null }
+  ]
+}

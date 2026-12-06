@@ -36,12 +36,14 @@ public sealed record PaymentView(long Id, long Amount, PaymentMethod Method, str
 /// <summary>The customer card (SPEC "Oshpaz paneli" 8, step 10).</summary>
 /// <param name="Phone">Masked for a support admin acting as the cook (<see cref="CookViewer.Phone"/>).</param>
 /// <param name="Addresses">The customer's active personal addresses (<see cref="AddressView.ForCook"/>: hidden from an admin).</param>
+/// <param name="DebtRemindersEnabled">False: the customer turned the weekly debt reminder off ("Haftalik eslatmani o'chirgan").</param>
 public sealed record CustomerDebtDetail(
     long Id,
     string FirstName,
     string? Phone,
     bool ManagedByCook,
     bool CanMessage,
+    bool DebtRemindersEnabled,
     long? CreditLimit,
     long Debt,
     long LedgerBalance,
@@ -142,7 +144,7 @@ public static class CookCustomerDebtEndpoints
         var customer = await db.CookCustomers.AsNoTracking().Where(row => row.Id == id)
             .Select(row => new
             {
-                row.Id, row.User.FirstName, row.User.Phone, row.User.TelegramUserId, row.CanMessage, row.CreditLimit,
+                row.Id, row.User.FirstName, row.User.Phone, row.User.TelegramUserId, row.CanMessage, row.DebtRemindersEnabled, row.CreditLimit,
                 Deleted = row.User.DeletedAt != null,
             })
             .SingleOrDefaultAsync(cancellationToken);
@@ -175,7 +177,8 @@ public static class CookCustomerDebtEndpoints
         var canMessage = customer.CanMessage && customer.TelegramUserId != null && !customer.Deleted && await HasActiveBotAsync(db, cancellationToken);
 
         return new CustomerDebtDetail(
-            customer.Id, customer.FirstName, viewer.Phone(customer.Phone), customer.TelegramUserId == null, canMessage, customer.CreditLimit,
+            customer.Id, customer.FirstName, viewer.Phone(customer.Phone), customer.TelegramUserId == null, canMessage,
+            customer.DebtRemindersEnabled, customer.CreditLimit,
             debt.Total, debt.LedgerBalance, debt.OpenCreditOrders,
             unpaid.Select(order => new UnpaidOrderView(order.OrderId, order.MenuId, order.MenuDate, order.Total, order.Paid, order.Remaining)).ToList(),
             open, payments, addresses.Select(address => AddressView.ForCook(address, viewer)).ToList());

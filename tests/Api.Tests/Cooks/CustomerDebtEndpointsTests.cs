@@ -173,6 +173,35 @@ public sealed class CustomerDebtEndpointsTests(ApiPostgresFixture fixture)
         Assert.True((await CustomerApi.ReadAsync<CookSettingsResponse>(Services, other)).DebtRemindersEnabled);
     }
 
+    /// <summary>
+    /// Step 15 (D4): the card (and <c>GET /api/cook/customers/{id}</c>) says the customer turned the weekly reminder off,
+    /// so the cook knows why none went.
+    /// </summary>
+    [Fact]
+    public async Task Card_ShowsThatTheCustomerTurnedTheWeeklyReminderOff()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services, plovLimit: null);
+        var customer = await CustomerApi.CustomerAsync(Services, world, firstName: "Dilnoza");
+        using var cook = CookClient(fixture, world.Cook);
+        string[] paths = [$"/api/cook/customers/{customer.ProfileId}/debt", $"/api/cook/customers/{customer.ProfileId}"];
+
+        foreach (var path in paths)
+        {
+            Assert.True(await DebtRemindersAsync(cook, path), path);
+        }
+
+        using (var client = fixture.CreateClient(customer.Token))
+        using (var off = await client.PatchAsJsonAsync("/api/customer/profile", new { debtRemindersEnabled = false }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, off.StatusCode);
+        }
+
+        foreach (var path in paths)
+        {
+            Assert.False(await DebtRemindersAsync(cook, path), path);
+        }
+    }
+
     [Fact]
     public async Task CustomerToken_OnTheNewRoutes_403()
     {
@@ -187,6 +216,14 @@ public sealed class CustomerDebtEndpointsTests(ApiPostgresFixture fixture)
     }
 
     private async Task<T> GetAsync<T>(HttpClient client, string path) => await CustomerApi.GetAsync<T>(Services, client, path);
+
+    /// <summary>The customer's weekly reminder switch as the cook's endpoint returns it (null: no such field).</summary>
+    private static async Task<bool?> DebtRemindersAsync(HttpClient cook, string path)
+    {
+        using var response = await cook.GetAsync(path, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return JsonNode.Parse(await response.Content.ReadAsStringAsync(Ct))?["debtRemindersEnabled"]?.GetValue<bool>();
+    }
 
     private sealed record BalanceView(long Debt);
 }

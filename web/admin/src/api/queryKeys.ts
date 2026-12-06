@@ -20,6 +20,7 @@ export const queryKeys = {
   broadcasts: ['broadcasts'] as const,
   platformSettings: ['platform-settings'] as const,
   admins: ['admins'] as const,
+  invites: ['invites'] as const,
   templates: ['templates'] as const,
   templateList: (prefix: string, lang: string) => ['templates', 'list', prefix, lang] as const,
 }

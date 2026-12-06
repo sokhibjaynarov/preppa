@@ -11,7 +11,14 @@ using Oshpazim.Infrastructure.Persistence.Tenancy;
 
 namespace Oshpazim.Api.Admin;
 
-public sealed record MessageTemplateDto(string Key, Language Lang, string Text);
+public sealed record MessageTemplateDto(string Key, Language Lang, string Text, string? DefaultText, bool IsDefault)
+{
+    public static MessageTemplateDto Of(string key, Language lang, string text)
+    {
+        var standard = DefaultTemplates.TryGet(key, lang, out var found) ? found : null;
+        return new MessageTemplateDto(key, lang, text, standard, standard is not null && standard == text);
+    }
+}
 
 public sealed record MessageTemplateList(IReadOnlyList<MessageTemplateDto> Items);
 
@@ -36,6 +43,7 @@ public static class MessageTemplateEndpoints
         var group = endpoints.MapGroup("/api/admin/templates").RequireAuthorization(Policies.Owner);
         group.MapGet("", ListAsync);
         group.MapPut("", UpdateAsync);
+        group.MapPost("reset", ResetAsync);
         return endpoints;
     }
 
@@ -64,9 +72,9 @@ public static class MessageTemplateEndpoints
         }
 
         var rows = await query.OrderBy(template => template.Key).ThenBy(template => template.Lang)
-            .Select(template => new MessageTemplateDto(template.Key, template.Lang, template.Text))
+            .Select(template => new { template.Key, template.Lang, template.Text })
             .ToListAsync(cancellationToken);
-        return TypedResults.Ok(new MessageTemplateList(rows));
+        return TypedResults.Ok(new MessageTemplateList(rows.Select(row => MessageTemplateDto.Of(row.Key, row.Lang, row.Text)).ToList()));
     }
 
     private static async Task<IResult> UpdateAsync(
@@ -123,7 +131,62 @@ public static class MessageTemplateEndpoints
         });
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return TypedResults.Ok(new MessageTemplateDto(key, language, text));
+        return TypedResults.Ok(MessageTemplateDto.Of(key, language, text));
+    }
+
+    /// <summary>"Standartga qaytarish": the shared text goes back to the code catalog's text (no catalog entry: 404).</summary>
+    private static async Task<IResult> ResetAsync(
+        MessageTemplateRequest request, ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (string.IsNullOrEmpty(request.Key))
+        {
+            errors["key"] = ["Required."];
+        }
+
+        if (!TryParseLanguage(request.Lang, out var language))
+        {
+            errors["lang"] = ["uz or ru."];
+        }
+
+        if (errors.Count > 0)
+        {
+            return TypedResults.ValidationProblem(errors);
+        }
+
+        var key = request.Key!;
+        if (!DefaultTemplates.TryGet(key, language, out var standard))
+        {
+            return TypedResults.NotFound();
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var row = await db.MessageTemplates.IgnoreQueryFilters(Filters)
+            .SingleOrDefaultAsync(template => template.Key == key && template.Lang == language && template.CookId == null, cancellationToken);
+        if (row is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (row.Text != standard)
+        {
+            var before = row.Text;
+            row.Text = standard;
+            db.AuditLog.Add(new AuditLogEntry
+            {
+                ActorType = AuditActorType.Owner,
+                ActorUserId = user.GetUserId(),
+                Action = "template.reset",
+                Entity = "message_templates",
+                EntityId = $"{key}:{LanguageName(language)}",
+                Before = JsonSerializer.Serialize(new { text = before }),
+                After = JsonSerializer.Serialize(new { text = standard }),
+            });
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.Ok(MessageTemplateDto.Of(key, language, standard));
     }
 
     private static string? TextError(string key, string current, string text)

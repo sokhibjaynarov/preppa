@@ -28,7 +28,13 @@ export const keys = {
 
 export function useToday(enabled = true) {
   const api = useApi()
-  return useQuery({ queryKey: keys.today, queryFn: ({ signal }) => api.get<T.Today>('/api/cook/today', signal), enabled })
+  return useQuery({
+    queryKey: keys.today,
+    queryFn: ({ signal }) => api.get<T.Today>('/api/cook/today', signal),
+    enabled,
+    refetchInterval: ORDERS_REFETCH_MS,
+    refetchIntervalInBackground: false,
+  })
 }
 
 export function useStart() {
@@ -55,7 +61,7 @@ export function useDish(id: number | undefined) {
 
 export function useMenus() {
   const api = useApi()
-  return useQuery({ queryKey: keys.menus, queryFn: ({ signal }) => api.get<T.Menu[]>('/api/cook/menus', signal) })
+  return useQuery({ queryKey: keys.menus, queryFn: ({ signal }) => api.get<T.MenuListItem[]>('/api/cook/menus', signal) })
 }
 
 export function useMenu(id: number | undefined) {
@@ -74,6 +80,7 @@ export function useMenuOrders(menuId: number | undefined) {
     queryFn: ({ signal }) => api.get<T.MenuOrders>(`/api/cook/menus/${menuId}/orders`, signal),
     enabled: menuId !== undefined,
     refetchInterval: ORDERS_REFETCH_MS,
+    refetchIntervalInBackground: false,
   })
 }
 

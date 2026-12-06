@@ -51,6 +51,9 @@ public sealed record MenuResponse(
     List<MenuItemResponse> Items,
     List<MenuPostResponse> Posts);
 
+/// <summary>One row of the menus list: only what the list screen shows (date, deadline, status).</summary>
+public sealed record MenuListItem(long Id, DateOnly Date, DateTimeOffset DeadlineAt, MenuStatus Status);
+
 /// <param name="GroupIds">The groups the copied menu was posted to (still linked): the default for publishing.</param>
 public sealed record CopiedMenuResponse(MenuResponse Menu, List<long> GroupIds);
 
@@ -91,18 +94,14 @@ public static class CookMenuEndpoints
     }
 
     /// <summary>Menus from <paramref name="from"/> (default: 30 days ago, Tashkent) on, newest first.</summary>
-    private static async Task<Ok<List<MenuResponse>>> ListAsync(
-        DateOnly? from, OshpazimDbContext db, ImageUrls urls, TimeProvider time, CancellationToken cancellationToken)
+    private static async Task<Ok<List<MenuListItem>>> ListAsync(
+        DateOnly? from, OshpazimDbContext db, TimeProvider time, CancellationToken cancellationToken)
     {
         var since = from ?? TashkentTime.Today(time.GetUtcNow()).AddDays(-30);
-        var ids = await db.DailyMenus.Where(menu => menu.Date >= since)
-            .OrderByDescending(menu => menu.Date).Select(menu => menu.Id).Take(100).ToListAsync(cancellationToken);
-        var menus = new List<MenuResponse>(ids.Count);
-        foreach (var id in ids)
-        {
-            menus.Add((await LoadAsync(db, id, urls, cancellationToken))!);
-        }
-
+        var menus = await db.DailyMenus.AsNoTracking().Where(menu => menu.Date >= since)
+            .OrderByDescending(menu => menu.Date)
+            .Select(menu => new MenuListItem(menu.Id, menu.Date, menu.DeadlineAt, menu.Status))
+            .Take(100).ToListAsync(cancellationToken);
         return TypedResults.Ok(menus);
     }
 
@@ -130,45 +129,57 @@ public static class CookMenuEndpoints
         return TypedResults.Created($"/api/cook/menus/{menu.Id}", (await LoadAsync(db, menu.Id, urls, cancellationToken))!);
     }
 
+    /// <summary>
+    /// A draft or scheduled menu's times and items, replaced whole. Writes the menu's items, so it takes the menu lock
+    /// first (<see cref="LockMenuAsync"/>) and checks the status of the locked row: a publish that opened the menu
+    /// meanwhile makes it 409 <c>menu_published</c>.
+    /// </summary>
     private static async Task<Results<Ok<MenuResponse>, NotFound, ValidationProblem, ProblemHttpResult>> UpdateAsync(
-        long id, MenuRequest request, OshpazimDbContext db, ImageUrls urls, TimeProvider time, CancellationToken cancellationToken)
+        long id, MenuRequest request, ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, TimeProvider time,
+        CancellationToken cancellationToken)
     {
-        var menu = await db.DailyMenus.FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
-        if (menu is null)
+        await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
         {
-            return TypedResults.NotFound();
+            try
+            {
+                var menu = await LockMenuAsync(db, id, user.GetCookId(), cancellationToken);
+                if (menu is null)
+                {
+                    return TypedResults.NotFound();
+                }
+
+                if (menu.Status is not (MenuStatus.Draft or MenuStatus.Scheduled))
+                {
+                    return CookProblems.Conflict("menu_published", "A published menu is changed item by item.");
+                }
+
+                if (await ValidateAsync(request, db, time, cancellationToken) is { } errors)
+                {
+                    return TypedResults.ValidationProblem(errors);
+                }
+
+                if (await ExistingMenuAsync(db, request.Date, exceptId: menu.Id, cancellationToken) is { } existing)
+                {
+                    return MenuExists(existing);
+                }
+
+                ApplyTimes(menu, request.Date, request.Deadline, request.DeliveryFrom, request.DeliveryTo);
+                db.DailyMenuItems.RemoveRange(await db.DailyMenuItems.Where(item => item.MenuId == menu.Id).ToListAsync(cancellationToken));
+                db.DailyMenuItems.AddRange(NewItems(menu, request.Items ?? []));
+                await db.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            }
+            catch (DbUpdateException error) when (IsMenuPerDayViolation(error))
+            {
+                return CookProblems.Conflict("menu_exists", "There is already a menu for this day.");
+            }
+            catch (Exception error) when (IsLockTimeout(error))
+            {
+                return MenuBusy();
+            }
         }
 
-        if (menu.Status is not (MenuStatus.Draft or MenuStatus.Scheduled))
-        {
-            return CookProblems.Conflict("menu_published", "A published menu is changed item by item.");
-        }
-
-        if (await ValidateAsync(request, db, time, cancellationToken) is { } errors)
-        {
-            return TypedResults.ValidationProblem(errors);
-        }
-
-        if (await ExistingMenuAsync(db, request.Date, exceptId: menu.Id, cancellationToken) is { } existing)
-        {
-            return MenuExists(existing);
-        }
-
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        ApplyTimes(menu, request.Date, request.Deadline, request.DeliveryFrom, request.DeliveryTo);
-        db.DailyMenuItems.RemoveRange(await db.DailyMenuItems.Where(item => item.MenuId == menu.Id).ToListAsync(cancellationToken));
-        db.DailyMenuItems.AddRange(NewItems(menu, request.Items ?? []));
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException error) when (IsMenuPerDayViolation(error))
-        {
-            return CookProblems.Conflict("menu_exists", "There is already a menu for this day.");
-        }
-
-        await transaction.CommitAsync(cancellationToken);
-        return TypedResults.Ok((await LoadAsync(db, menu.Id, urls, cancellationToken))!);
+        return TypedResults.Ok((await LoadAsync(db, id, urls, cancellationToken))!);
     }
 
     /// <summary>
@@ -346,129 +357,185 @@ public static class CookMenuEndpoints
         long id, MenuItemRequest request, ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, TimeProvider time,
         CancellationToken cancellationToken)
     {
-        var menu = await db.DailyMenus.AsNoTracking().FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
-        if (menu is null)
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        try
         {
-            return TypedResults.NotFound();
-        }
+            var menu = await LockMenuAsync(db, id, user.GetCookId(), cancellationToken);
+            if (menu is null)
+            {
+                return TypedResults.NotFound();
+            }
 
-        if (!IsChangeable(menu, time.GetUtcNow()))
+            if (!IsChangeable(menu, time.GetUtcNow()))
+            {
+                return CookProblems.Conflict("menu_closed", "Orders for this menu are closed.");
+            }
+
+            if (await ValidateItemsAsync([request], db, cancellationToken) is { } errors)
+            {
+                return TypedResults.ValidationProblem(errors);
+            }
+
+            if (await db.DailyMenuItems.AnyAsync(item => item.MenuId == menu.Id && item.DishId == request.DishId, cancellationToken))
+            {
+                return CookProblems.Conflict("dish_on_menu", "This dish is already on the menu.");
+            }
+
+            var item = NewItems(menu, [request]).Single();
+            db.DailyMenuItems.Add(item);
+            await db.SaveChangesAsync(cancellationToken);
+            var added = await LoadItemAsync(db, item.Id, urls, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return TypedResults.Ok(added);
+        }
+        catch (Exception error) when (IsLockTimeout(error))
         {
-            return CookProblems.Conflict("menu_closed", "Orders for this menu are closed.");
+            return MenuBusy();
         }
-
-        if (await ValidateItemsAsync([request], db, cancellationToken) is { } errors)
-        {
-            return TypedResults.ValidationProblem(errors);
-        }
-
-        if (await db.DailyMenuItems.AnyAsync(item => item.MenuId == menu.Id && item.DishId == request.DishId, cancellationToken))
-        {
-            return CookProblems.Conflict("dish_on_menu", "This dish is already on the menu.");
-        }
-
-        var item = NewItems(menu, [request]).Single();
-        db.DailyMenuItems.Add(item);
-        await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.Ok(await LoadItemAsync(db, item.Id, urls, cancellationToken));
     }
 
     private static async Task<Results<Ok<MenuItemResponse>, NotFound, ValidationProblem, ProblemHttpResult>> PatchItemAsync(
         long id, long itemId, MenuItemPatch request, ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls,
         CancellationToken cancellationToken)
     {
-        var menu = await db.DailyMenus.AsNoTracking().FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
-        var item = menu is null
-            ? null
-            : await db.DailyMenuItems.AsNoTracking().FirstOrDefaultAsync(row => row.Id == itemId && row.MenuId == menu.Id, cancellationToken);
-        if (menu is null || item is null)
+        var cookId = user.GetCookId();
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        try
         {
-            return TypedResults.NotFound();
-        }
-
-        if (menu.Status is not (MenuStatus.Draft or MenuStatus.Scheduled or MenuStatus.Open))
-        {
-            return CookProblems.Conflict("menu_closed", "Orders for this menu are closed.");
-        }
-
-        var errors = new Dictionary<string, string[]>();
-        if (request.Price is < 0 or > CookDishEndpoints.MaxPrice)
-        {
-            errors["price"] = [$"0–{CookDishEndpoints.MaxPrice} so'm."];
-        }
-
-        if (request.PortionLimit is < 1 or > CookDishEndpoints.MaxLimit)
-        {
-            errors["portionLimit"] = [$"1–{CookDishEndpoints.MaxLimit}."];
-        }
-
-        if (errors.Count > 0)
-        {
-            return TypedResults.ValidationProblem(errors);
-        }
-
-        if (request.Price is long price && price != item.Price)
-        {
-            if (menu.Status == MenuStatus.Open)
+            var menu = await LockMenuAsync(db, id, cookId, cancellationToken);
+            var item = menu is null
+                ? null
+                : await db.DailyMenuItems.AsNoTracking().FirstOrDefaultAsync(row => row.Id == itemId && row.MenuId == menu.Id, cancellationToken);
+            if (menu is null || item is null)
             {
-                return CookProblems.Conflict("price_locked", "Prices are fixed once the menu is published.");
+                return TypedResults.NotFound();
             }
 
-            await db.DailyMenuItems.Where(row => row.Id == item.Id)
-                .ExecuteUpdateAsync(set => set.SetProperty(row => row.Price, price), cancellationToken);
-        }
-
-        if (request.Unlimited == true)
-        {
-            await db.DailyMenuItems.Where(row => row.Id == item.Id)
-                .ExecuteUpdateAsync(set => set.SetProperty(row => row.PortionLimit, (int?)null), cancellationToken);
-        }
-        else if (request.PortionLimit is int limit)
-        {
-            // Atomic against orders taking portions at the same moment: never below what is sold.
-            var cookId = user.GetCookId();
-            var changed = await db.Database.ExecuteSqlAsync(
-                $"""
-                UPDATE daily_menu_items SET portion_limit = {limit}
-                WHERE id = {item.Id} AND cook_id = {cookId} AND sold_count <= {limit}
-                """,
-                cancellationToken);
-            if (changed == 0)
+            if (menu.Status is not (MenuStatus.Draft or MenuStatus.Scheduled or MenuStatus.Open))
             {
-                return CookProblems.Conflict("limit_below_sold", "The limit cannot be lower than the portions already sold.");
+                return CookProblems.Conflict("menu_closed", "Orders for this menu are closed.");
             }
-        }
 
-        if (request.SoldOut is bool soldOut)
+            var errors = new Dictionary<string, string[]>();
+            if (request.Price is < 0 or > CookDishEndpoints.MaxPrice)
+            {
+                errors["price"] = [$"0–{CookDishEndpoints.MaxPrice} so'm."];
+            }
+
+            if (request.PortionLimit is < 1 or > CookDishEndpoints.MaxLimit)
+            {
+                errors["portionLimit"] = [$"1–{CookDishEndpoints.MaxLimit}."];
+            }
+
+            if (errors.Count > 0)
+            {
+                return TypedResults.ValidationProblem(errors);
+            }
+
+            if (request.Price is long price && price != item.Price)
+            {
+                // The status was read under the menu lock: a publish either committed before it (open: refused) or
+                // waits for this transaction and publishes the new price.
+                if (menu.Status == MenuStatus.Open)
+                {
+                    return CookProblems.Conflict("price_locked", "Prices are fixed once the menu is published.");
+                }
+
+                await db.DailyMenuItems.Where(row => row.Id == item.Id)
+                    .ExecuteUpdateAsync(set => set.SetProperty(row => row.Price, price), cancellationToken);
+            }
+
+            if (request.Unlimited == true)
+            {
+                await db.DailyMenuItems.Where(row => row.Id == item.Id)
+                    .ExecuteUpdateAsync(set => set.SetProperty(row => row.PortionLimit, (int?)null), cancellationToken);
+            }
+            else if (request.PortionLimit is int limit)
+            {
+                // Atomic against orders taking portions at the same moment: never below what is sold.
+                var changed = await db.Database.ExecuteSqlAsync(
+                    $"""
+                    UPDATE daily_menu_items SET portion_limit = {limit}
+                    WHERE id = {item.Id} AND cook_id = {cookId} AND sold_count <= {limit}
+                    """,
+                    cancellationToken);
+                if (changed == 0)
+                {
+                    return CookProblems.Conflict("limit_below_sold", "The limit cannot be lower than the portions already sold.");
+                }
+            }
+
+            if (request.SoldOut is bool soldOut)
+            {
+                await db.DailyMenuItems.Where(row => row.Id == item.Id)
+                    .ExecuteUpdateAsync(set => set.SetProperty(row => row.SoldOut, soldOut), cancellationToken);
+            }
+
+            var patched = await LoadItemAsync(db, item.Id, urls, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return TypedResults.Ok(patched);
+        }
+        catch (Exception error) when (IsLockTimeout(error))
         {
-            await db.DailyMenuItems.Where(row => row.Id == item.Id)
-                .ExecuteUpdateAsync(set => set.SetProperty(row => row.SoldOut, soldOut), cancellationToken);
+            return MenuBusy();
         }
-
-        return TypedResults.Ok(await LoadItemAsync(db, item.Id, urls, cancellationToken));
     }
 
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteItemAsync(
-        long id, long itemId, OshpazimDbContext db, CancellationToken cancellationToken)
+        long id, long itemId, ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken)
     {
-        var menu = await db.DailyMenus.AsNoTracking().FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
-        var item = menu is null
-            ? null
-            : await db.DailyMenuItems.FirstOrDefaultAsync(row => row.Id == itemId && row.MenuId == menu.Id, cancellationToken);
-        if (menu is null || item is null)
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        try
         {
-            return TypedResults.NotFound();
-        }
+            var menu = await LockMenuAsync(db, id, user.GetCookId(), cancellationToken);
+            var item = menu is null
+                ? null
+                : await db.DailyMenuItems.FirstOrDefaultAsync(row => row.Id == itemId && row.MenuId == menu.Id, cancellationToken);
+            if (menu is null || item is null)
+            {
+                return TypedResults.NotFound();
+            }
 
-        if (menu.Status is not (MenuStatus.Draft or MenuStatus.Scheduled))
+            if (menu.Status is not (MenuStatus.Draft or MenuStatus.Scheduled))
+            {
+                return CookProblems.Conflict("menu_published", "After publishing, mark the dish \"tugadi\" instead.");
+            }
+
+            db.DailyMenuItems.Remove(item);
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return TypedResults.NoContent();
+        }
+        catch (Exception error) when (IsLockTimeout(error))
         {
-            return CookProblems.Conflict("menu_published", "After publishing, mark the dish \"tugadi\" instead.");
+            return MenuBusy();
         }
-
-        db.DailyMenuItems.Remove(item);
-        await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.NoContent();
     }
+
+    /// <summary>
+    /// The first step of every write to a menu's items (add, change, delete, the draft's PUT), inside the write's
+    /// transaction: the menu row FOR UPDATE, then the menu read under that lock. A publish (cook FOR SHARE, menu FOR
+    /// UPDATE), a close, or an order (menu FOR SHARE, then items) runs wholly before or after the write, and the status
+    /// the write checks is current. No item or order row is locked before the menu. The wait is bounded by
+    /// <c>lock_timeout</c>: a lock held longer ends the write with <see cref="PostgresErrorCodes.LockNotAvailable"/>,
+    /// answered as 409 <c>menu_busy</c> (<see cref="IsLockTimeout"/>). Raw SQL bypasses the tenant filter, so it
+    /// carries cook_id itself. The menu comes back tracked and is read only here, so a caller that changes it (the PUT)
+    /// saves the locked row, never an earlier read.
+    /// </summary>
+    private static async Task<DailyMenu?> LockMenuAsync(OshpazimDbContext db, long id, long cookId, CancellationToken cancellationToken)
+    {
+        await db.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '5s'", cancellationToken);
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM daily_menus WHERE id = {id} AND cook_id = {cookId} FOR UPDATE", cancellationToken);
+        return await db.DailyMenus.FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
+    }
+
+    /// <summary>A lock wait over <c>lock_timeout</c>: thrown by raw SQL as is, by SaveChanges inside a DbUpdateException.</summary>
+    private static bool IsLockTimeout(Exception error) =>
+        (error as PostgresException ?? error.InnerException as PostgresException) is { SqlState: PostgresErrorCodes.LockNotAvailable };
+
+    private static ProblemHttpResult MenuBusy() =>
+        CookProblems.Conflict("menu_busy", "The menu is being changed right now: try again in a few seconds.");
 
     /// <summary>
     /// "Qabulni hozir yopish": the deadline becomes now, so the server stops accepting orders at once. The UPDATE waits

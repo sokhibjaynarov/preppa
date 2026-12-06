@@ -164,6 +164,15 @@ export type CookActivityResponse = {
   topDishes: TopDish[]
 }
 
+/** An open invite in the owner's list: never the token or the link. */
+export type ActiveInvite = {
+  id: number
+  type: 'cook' | 'admin'
+  createdByName: string
+  createdAt: string
+  expiresAt: string
+}
+
 export type InviteResponse = {
   id: number
   type: 'cook' | 'admin'
@@ -498,4 +507,4 @@ export type AdminUser = {
 
 export type TemplateLang = 'uz' | 'ru'
 
-export type MessageTemplate = { key: string; lang: TemplateLang; text: string }
+export type MessageTemplate = { key: string; lang: TemplateLang; text: string; defaultText?: string | null; isDefault?: boolean }

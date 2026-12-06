@@ -114,6 +114,60 @@ describe('Settings page', () => {
     }
   })
 
+  describe('reset to standard', () => {
+    const edited: MessageTemplate = { key: 'bot.welcome', lang: 'uz', text: 'Salom {name}!', defaultText: 'Salom {name}', isDefault: false }
+    const standard: MessageTemplate = { key: 'cmd.start', lang: 'uz', text: 'Boshlash', defaultText: 'Boshlash', isDefault: true }
+    const list = [edited, standard]
+    const listRoute = { path: '/api/admin/templates', respond: () => json({ items: list }) }
+
+    it('marks only edited rows', async () => {
+      mockApi([listRoute, ...routes().slice(1)])
+      renderApp('/settings', 'owner')
+
+      const table = await screen.findByRole('table', { name: t('templates.table') })
+      const editedRow = (await within(table).findByText('bot.welcome')).closest('tr') as HTMLElement
+      const standardRow = within(table).getByText('cmd.start').closest('tr') as HTMLElement
+      const mark = within(editedRow).getByText(t('templates.edited'))
+      // Plain supporting text, not a Badge: in the admin a Badge is for counts only (web/admin/CLAUDE.md).
+      expect(mark.closest('.astryx-badge')).toBeNull()
+      expect(within(standardRow).queryByText(t('templates.edited'))).not.toBeInTheDocument()
+    })
+
+    it('offers the reset only for an edited text', async () => {
+      mockApi([listRoute, ...routes().slice(1)])
+      renderApp('/settings', 'owner')
+
+      const buttons = await screen.findAllByRole('button', { name: t('templates.edit') })
+      fireEvent.click(buttons[1])
+      const plain = await screen.findByRole('dialog')
+      expect(within(plain).queryByRole('button', { name: t('templates.reset') })).not.toBeInTheDocument()
+      fireEvent.click(within(plain).getAllByRole('button', { name: t('common.close') }).at(-1)!)
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+      fireEvent.click(screen.getAllByRole('button', { name: t('templates.edit') })[0])
+      expect(within(await screen.findByRole('dialog')).getByRole('button', { name: t('templates.reset') })).toBeInTheDocument()
+    })
+
+    it('confirms with the standard text, then posts key and lang', async () => {
+      const { calls } = mockApi([
+        listRoute,
+        { method: 'POST', path: '/api/admin/templates/reset', respond: () => json({ ...edited, text: edited.defaultText, isDefault: true }) },
+        ...routes().slice(1),
+      ])
+      renderApp('/settings', 'owner')
+
+      fireEvent.click((await screen.findAllByRole('button', { name: t('templates.edit') }))[0])
+      fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: t('templates.reset') }))
+      const confirm = await screen.findByRole('alertdialog')
+      expect(within(confirm).getByText(/Salom \{name\}$/)).toBeInTheDocument()
+      expect(calls.some((call) => call.method === 'POST')).toBe(false)
+      fireEvent.click(within(confirm).getByRole('button', { name: t('templates.resetAction') }))
+
+      await waitFor(() => expect(calls.find((call) => call.method === 'POST')?.body).toEqual({ key: 'bot.welcome', lang: 'uz' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    })
+  })
+
   it('gives support no navigation item and a refusal page', async () => {
     mockApi(routes())
     renderApp('/settings', 'support')

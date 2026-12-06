@@ -37,7 +37,7 @@ export function CustomersScreen() {
                   .filter(Boolean)
                   .join(' · ') || undefined
               }
-              end={customer.debt > 0 ? <span className="text-tg-danger">{`${money(customer.debt)} so'm`}</span> : <span className="text-tg-hint">—</span>}
+              end={customer.debt > 0 ? <span className="text-tg-danger">{t('sum', { sum: money(customer.debt) })}</span> : <span className="text-tg-hint">—</span>}
               onClick={() => navigation.push({ name: 'customer', id: customer.id })}
             />
           ))}

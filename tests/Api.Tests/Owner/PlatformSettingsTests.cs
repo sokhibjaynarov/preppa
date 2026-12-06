@@ -180,8 +180,8 @@ public sealed class PlatformSettingsTests(ApiPostgresFixture fixture) : IAsyncLi
                 Policies: endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Select(data => data.Policy ?? "").ToList())))
             .ToList();
 
-        // settings GET/PUT, admins GET/PUT/remove, templates GET/PUT.
-        Assert.Equal(7, routes.Count);
+        // settings GET/PUT, admins GET/PUT/remove, templates GET/PUT/reset.
+        Assert.Equal(8, routes.Count);
         Assert.All(routes, route => Assert.True(route.Policies.Contains(Policies.Owner), $"{route.Method} {route.Route} is not owner only"));
 
         using var support = fixture.CreateClient(await AdminTokenAsync(Services, AdminRole.Support));

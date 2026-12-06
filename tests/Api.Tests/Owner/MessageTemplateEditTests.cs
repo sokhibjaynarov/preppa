@@ -189,4 +189,112 @@ public sealed class MessageTemplateEditTests(ApiPostgresFixture fixture) : IAsyn
         Assert.Equal("Oshpaz matni", await WithDbAsync(Services, async db => await db.MessageTemplates.IgnoreQueryFilters([TenantFilter.Name])
             .Where(row => row.Key == cookOnly && row.Lang == Language.Uz).Select(row => row.Text).SingleAsync(Ct)));
     }
+
+    private const string CatalogKey = "cook.menu_post_failed.attempts";
+
+    private static Task<HttpResponseMessage> ResetAsync(HttpClient client, string key, string lang) =>
+        client.PostAsJsonAsync("/api/admin/templates/reset", new { key, lang }, Ct);
+
+    private static async Task RestoreAsync(IServiceProvider services, string key, Language lang)
+    {
+        Assert.True(DefaultTemplates.TryGet(key, lang, out var standard));
+        await WithDbAsync(services, async db => await db.MessageTemplates.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(row => row.Key == key && row.Lang == lang && row.CookId == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(row => row.Text, standard), Ct));
+    }
+
+    [Fact]
+    public async Task Reset_EditedText_BecomesCatalogText_AndAudited()
+    {
+        Assert.True(DefaultTemplates.TryGet(CatalogKey, Language.Uz, out var standard));
+        using var owner = await OwnerAsync();
+        try
+        {
+            Assert.Equal(HttpStatusCode.OK, (await EditAsync(owner, CatalogKey, "uz", "Yangi {group}")).StatusCode);
+
+            using var response = await ResetAsync(owner, CatalogKey, "uz");
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var body = (await response.Content.ReadFromJsonAsync<JsonObject>(Ct))!;
+            Assert.Equal(standard, body["text"]!.GetValue<string>());
+            Assert.Equal(standard, await TextAsync(Services, CatalogKey, Language.Uz));
+            var audit = await WithDbAsync(Services, async db => await db.AuditLog.IgnoreQueryFilters([TenantFilter.Name])
+                .Where(entry => entry.Action == "template.reset" && entry.EntityId == CatalogKey + ":uz")
+                .OrderByDescending(entry => entry.Id).FirstAsync(Ct));
+            Assert.Equal(AuditActorType.Owner, audit.ActorType);
+            Assert.Equal("message_templates", audit.Entity);
+            Assert.Equal("Yangi {group}", JsonNode.Parse(audit.Before!)!["text"]!.GetValue<string>());
+            Assert.Equal(standard, JsonNode.Parse(audit.After!)!["text"]!.GetValue<string>());
+        }
+        finally
+        {
+            await RestoreAsync(Services, CatalogKey, Language.Uz);
+        }
+    }
+
+    [Fact]
+    public async Task Reset_AlreadyStandard_200_NoAudit()
+    {
+        using var owner = await OwnerAsync();
+        await RestoreAsync(Services, CatalogKey, Language.Ru);
+        var before = await WithDbAsync(Services, async db => await db.AuditLog.IgnoreQueryFilters([TenantFilter.Name])
+            .CountAsync(entry => entry.Action == "template.reset" && entry.EntityId == CatalogKey + ":ru", Ct));
+
+        using var response = await ResetAsync(owner, CatalogKey, "ru");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var after = await WithDbAsync(Services, async db => await db.AuditLog.IgnoreQueryFilters([TenantFilter.Name])
+            .CountAsync(entry => entry.Action == "template.reset" && entry.EntityId == CatalogKey + ":ru", Ct));
+        Assert.Equal(before, after);
+    }
+
+    [Fact]
+    public async Task Reset_KeyNotInCatalogOrTable_404_BadLang_400()
+    {
+        var key = await SeedAsync("Salom", "Привет");
+        using var owner = await OwnerAsync();
+
+        Assert.Equal(HttpStatusCode.NotFound, (await ResetAsync(owner, key, "uz")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await ResetAsync(owner, Prefix + "missing", "uz")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await ResetAsync(owner, CatalogKey, "en")).StatusCode);
+        Assert.Equal("Salom", await TextAsync(Services, key, Language.Uz));
+    }
+
+    [Fact]
+    public async Task Reset_Support_403()
+    {
+        using var support = fixture.CreateClient(await AdminTokenAsync(Services, AdminRole.Support));
+
+        using var response = await ResetAsync(support, CatalogKey, "uz");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task List_ReportsDefaultTextAndIsDefault()
+    {
+        var custom = await SeedAsync("Salom", "Привет");
+        using var owner = await OwnerAsync();
+        try
+        {
+            Assert.True(DefaultTemplates.TryGet(CatalogKey, Language.Uz, out var standard));
+            Assert.Equal(HttpStatusCode.OK, (await EditAsync(owner, CatalogKey, "uz", "Yangi {group}")).StatusCode);
+
+            var edited = (await owner.GetFromJsonAsync<JsonObject>($"/api/admin/templates?prefix={CatalogKey}&lang=uz", Ct))!["items"]!.AsArray().Single()!;
+            var seeded = (await owner.GetFromJsonAsync<JsonObject>($"/api/admin/templates?prefix={custom}&lang=uz", Ct))!["items"]!.AsArray().Single()!;
+
+            Assert.Equal(standard, edited["defaultText"]!.GetValue<string>());
+            Assert.False(edited["isDefault"]!.GetValue<bool>());
+            Assert.Null(seeded["defaultText"]);
+            Assert.False(seeded["isDefault"]!.GetValue<bool>());
+
+            await ResetAsync(owner, CatalogKey, "uz");
+            var reset = (await owner.GetFromJsonAsync<JsonObject>($"/api/admin/templates?prefix={CatalogKey}&lang=uz", Ct))!["items"]!.AsArray().Single()!;
+            Assert.True(reset["isDefault"]!.GetValue<bool>());
+        }
+        finally
+        {
+            await RestoreAsync(Services, CatalogKey, Language.Uz);
+        }
+    }
 }

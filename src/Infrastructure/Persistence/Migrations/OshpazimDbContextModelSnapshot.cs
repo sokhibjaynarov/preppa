@@ -689,6 +689,11 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("credit_limit");
 
+                    b.Property<bool>("DebtRemindersEnabled")
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("debt_reminders_enabled");
+
                     b.Property<long?>("DefaultAddressId")
                         .HasColumnType("bigint")
                         .HasColumnName("default_address_id");

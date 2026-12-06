@@ -12,9 +12,10 @@ namespace Oshpazim.Api.Debts;
 
 /// <summary>
 /// DebtReminders (SPEC "Background job'lar", step 10), Friday 16:00 Tashkent (<see cref="DebtReminderSchedule.Cron"/>):
-/// for each cook who turned "Haftalik qarz eslatmasi" on, every customer with a debt who may be messaged gets one
-/// reminder from the cook's bot. The message is queued in the transaction that inserts the week's
-/// <c>debt_notices</c> row, so a second (or parallel) run sends nothing more. A late run after 20:00 sends nothing
+/// for each cook who turned "Haftalik qarz eslatmasi" on, every customer with a debt who may be messaged and has not
+/// turned it off in their Mini App profile (step 15, <c>debt_reminders_enabled</c>) gets one reminder from the cook's
+/// bot. The message is queued in the transaction that inserts the week's <c>debt_notices</c> row, so a second (or
+/// parallel) run sends nothing more. A late run after 20:00 sends nothing
 /// (<see cref="DebtReminderSchedule.InWindow"/>); with no active bot nothing is claimed, so the reminder can go out
 /// once the bot is back, still the same window. One customer's failure never stops the others; logs carry ids only.
 /// </summary>
@@ -74,7 +75,7 @@ public sealed class DebtRemindersJob(IServiceScopeFactory scopes, TimeProvider t
             var debtors = (await CustomerDebt.ComputeManyAsync(db, cancellationToken))
                 .Where(pair => pair.Value.Total > 0).Select(pair => pair.Key).ToList();
             customerIds = await db.CookCustomers.AsNoTracking()
-                .Where(customer => debtors.Contains(customer.Id) && customer.CanMessage
+                .Where(customer => debtors.Contains(customer.Id) && customer.CanMessage && customer.DebtRemindersEnabled
                     && customer.User.TelegramUserId != null && customer.User.DeletedAt == null)
                 .OrderBy(customer => customer.Id)
                 .Select(customer => customer.Id)
@@ -111,7 +112,8 @@ public sealed class DebtRemindersJob(IServiceScopeFactory scopes, TimeProvider t
         var botId = await db.CookBots.AsNoTracking().Where(bot => bot.Status == CookBotStatus.Active)
             .Select(bot => (long?)bot.BotId).FirstOrDefaultAsync(cancellationToken);
         var customer = await db.CookCustomers.AsNoTracking()
-            .Where(row => row.Id == customerId && row.CanMessage && row.User.TelegramUserId != null && row.User.DeletedAt == null)
+            .Where(row => row.Id == customerId && row.CanMessage && row.DebtRemindersEnabled
+                && row.User.TelegramUserId != null && row.User.DeletedAt == null)
             .Select(row => new { TelegramUserId = row.User.TelegramUserId!.Value, row.User.Language })
             .SingleOrDefaultAsync(cancellationToken);
         if (botId is not long cookBotId || customer is null)

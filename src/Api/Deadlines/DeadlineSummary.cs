@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Oshpazim.Api.Telegram;
 using Oshpazim.Domain;
+using Oshpazim.Domain.Addresses;
 using Oshpazim.Domain.Bonuses;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Menus;
@@ -252,19 +253,23 @@ public sealed class DeadlineSummary(OshpazimDbContext db, BotTexts texts)
         }
     }
 
-    /// <summary>"Chilonzor 9, 2-kirish, 4-qavat, 12-xonadon, mo'ljal: Korzinka, Domofon 12": the parts that are set.</summary>
+    /// <summary>
+    /// "Chilonzor 9, kirish 2, 4-qavat, xonadon 12, mo'ljal: Korzinka, Domofon 12": the parts that are set. Entrance, floor
+    /// and apartment get their label only as a bare number, like the Mini App (<see cref="AddressDetailFormat"/>: "3-qavat"
+    /// stays "3-qavat"); the landmark is free text and always keeps its label.
+    /// </summary>
     private static string Place(IReadOnlyDictionary<string, string> t, SummaryAddress address)
     {
-        static string? Labeled(IReadOnlyDictionary<string, string> t, string key, string? value) =>
-            string.IsNullOrWhiteSpace(value) ? null : Text(t, key, ("value", value));
+        static string? Detail(IReadOnlyDictionary<string, string> t, string key, string? value) =>
+            AddressDetailFormat.Format(value, t.GetValueOrDefault(key, key));
 
         return string.Join(", ", new[]
         {
             address.AddressText,
-            Labeled(t, "cook.summary.entrance", address.Entrance),
-            Labeled(t, "cook.summary.floor", address.Floor),
-            Labeled(t, "cook.summary.apartment", address.Apartment),
-            Labeled(t, "cook.summary.landmark", address.Landmark),
+            Detail(t, "cook.summary.entrance", address.Entrance),
+            Detail(t, "cook.summary.floor", address.Floor),
+            Detail(t, "cook.summary.apartment", address.Apartment),
+            string.IsNullOrWhiteSpace(address.Landmark) ? null : Text(t, "cook.summary.landmark", ("value", address.Landmark)),
             address.Note,
         }.Where(part => !string.IsNullOrWhiteSpace(part)));
     }
