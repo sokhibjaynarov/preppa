@@ -1,0 +1,40 @@
+---
+// Off until src/data/stories.ts has an approved story (see lib/proof.ts): then nothing is rendered.
+import { cookStories } from '../data/stories'
+import { visibleStories } from '../lib/proof'
+import { t } from '../i18n'
+import type { Lang } from '../i18n'
+interface Props { lang: Lang }
+const { lang } = Astro.props
+const stories = visibleStories(cookStories, lang)
+---
+{
+  stories.length > 0 && (
+    <section class="proof-wrap" id="oshpazlar" aria-labelledby="proof-title">
+      <div class="container">
+        <h2 class="section-title" id="proof-title">{t(lang, 'proofTitle')}</h2>
+        <ul class="stories">
+          {stories.map((story) => (
+            <li>
+              <blockquote>{story.quote[lang]}</blockquote>
+              <p class="who">
+                {story.photo && <img src={story.photo} alt="" width="48" height="48" loading="lazy" decoding="async" />}
+                <span><strong>{story.name}</strong>{story.place}</span>
+              </p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )
+}
+<style>
+  .proof-wrap { padding-bottom: var(--section-y); }
+  .stories { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+  li { padding: 20px; border-radius: var(--radius-lg); background: #fff; box-shadow: 0 0 0 1px var(--color-line) inset; }
+  blockquote { margin: 0; font-size: 1.0625rem; line-height: 1.5; }
+  .who { display: flex; align-items: center; gap: 12px; margin-top: 14px; color: var(--color-muted); font-size: 0.9375rem; }
+  .who img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .who strong { display: block; color: var(--color-ink); }
+  @media (min-width: 900px) { .stories { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; } }
+</style>

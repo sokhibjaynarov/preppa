@@ -23,7 +23,7 @@ async function hasNoHorizontalScroll(page: Page): Promise<void> {
 
 /** Visible links and buttons, and those under 44×44 px (SPEC "Qabul mezonlari": landing tap targets). */
 async function targetsUnder44(page: Page): Promise<{ checked: number; tooSmall: string[] }> {
-  const targets = page.locator('a, button')
+  const targets = page.locator('a, button, summary')
   const tooSmall: string[] = []
   let checked = 0
   for (let i = 0; i < (await targets.count()); i++) {
@@ -40,21 +40,24 @@ async function targetsUnder44(page: Page): Promise<{ checked: number; tooSmall: 
   return { checked, tooSmall }
 }
 
-test.describe('375 px (phone)', () => {
-  test.use({ viewport: { width: 375, height: 812 } })
+// Phones from the small Androids to the iPhone Pro: no sideways scroll, 44 px controls (SPEC "Qabul mezonlari").
+for (const width of [360, 375, 390]) {
+  test.describe(`${width} px (phone)`, () => {
+    test.use({ viewport: { width, height: 800 } })
 
-  test('has no horizontal scroll', async ({ page }) => {
-    await page.goto('/')
-    await hasNoHorizontalScroll(page)
-  })
+    test('has no horizontal scroll', async ({ page }) => {
+      await page.goto('/')
+      await hasNoHorizontalScroll(page)
+    })
 
-  test('every visible link and button is at least 44×44 px', async ({ page }) => {
-    await page.goto('/')
-    const { checked, tooSmall } = await targetsUnder44(page)
-    expect(checked).toBeGreaterThanOrEqual(3)
-    expect(tooSmall, `targets under 44×44: ${tooSmall.join(', ')}`).toEqual([])
+    test('every visible link, button and FAQ question is at least 44×44 px', async ({ page }) => {
+      await page.goto('/')
+      const { checked, tooSmall } = await targetsUnder44(page)
+      expect(checked).toBeGreaterThanOrEqual(8)
+      expect(tooSmall, `targets under 44×44: ${tooSmall.join(', ')}`).toEqual([])
+    })
   })
-})
+}
 
 test.describe('1440 px (desktop)', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
@@ -65,39 +68,150 @@ test.describe('1440 px (desktop)', () => {
   })
 })
 
-test('every CTA opens the platform bot with src_landing', async ({ page }) => {
+test('every CTA opens the platform bot with start=src_landing', async ({ page }) => {
   await page.goto('/')
+  // header, hero, pricing card, final block and the sticky bar
   const ctas = page.locator('a[data-cta]')
-  await expect(ctas).toHaveCount(3)
-  for (const name of ['Bepul boshlash', 'Bepul sinab koʻrish', 'Telegram’da yozish']) {
-    await expect(page.getByRole('link', { name, exact: true })).toHaveAttribute('href', ctaUrl)
-  }
+  await expect(ctas).toHaveCount(5)
+  expect(ctaUrl).toContain('start=src_landing')
   for (const href of await ctas.evaluateAll((links) => links.map((link) => link.getAttribute('href')))) {
     expect(href).toBe(ctaUrl)
   }
+  await expect(page.locator('a[data-hero-cta]')).toHaveText('Telegram’da bepul boshlash')
 
   // No other link points at the bot with a different start parameter.
   const botLinks = await page
     .locator(`a[href*="t.me/${bot}"]`)
     .evaluateAll((links) => links.map((link) => link.getAttribute('href')))
+  expect(botLinks).toHaveLength(5)
   expect(botLinks.every((href) => href === ctaUrl)).toBe(true)
 
   await expect(page.getByText(`@${bot}`, { exact: true })).toBeVisible()
 })
 
-test('every feature is live: the debt ledger (step 10) and the reports (step 12) carry no "Tez orada" badge', async ({ page }) => {
+// The sticky bar is for phones: it shows once the hero button has scrolled away and hides again at the final block.
+test.describe('sticky CTA', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('appears after the hero button leaves the screen and hides at the final CTA', async ({ page }) => {
+    await page.goto('/')
+    const bar = page.locator('[data-sticky]')
+    await expect(bar).toHaveAttribute('aria-hidden', 'true')
+    await expect(bar).not.toHaveClass(/is-on/)
+
+    await page.locator('#narx').scrollIntoViewIfNeeded()
+    await expect(bar).toHaveClass(/is-on/)
+    await expect(bar).toHaveAttribute('aria-hidden', 'false')
+    await expect(bar.getByRole('link')).toHaveAttribute('href', ctaUrl)
+    await expect(bar.getByRole('link')).toHaveAttribute('tabindex', '0')
+    // slides in (0.25 s) and sits on the bottom edge of the screen
+    await expect
+      .poll(async () => {
+        const box = await bar.boundingBox()
+        return box ? Math.round(box.y + box.height) : null
+      })
+      .toBeLessThanOrEqual(844)
+    await hasNoHorizontalScroll(page)
+
+    await page.locator('[data-final]').scrollIntoViewIfNeeded()
+    await expect(bar).not.toHaveClass(/is-on/)
+    await expect(bar).toHaveAttribute('aria-hidden', 'true')
+
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect(bar).not.toHaveClass(/is-on/)
+  })
+
+  test('is not shown on a desktop screen', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/')
+    await page.locator('#narx').scrollIntoViewIfNeeded()
+    await expect(page.locator('[data-sticky]')).toBeHidden()
+  })
+})
+
+// Price: only from PUBLIC_PRICE_MONTHLY. The build test (tests/build/price.test.ts) builds both cases;
+// this checks the page this run was built with.
+test('the price appears only when PUBLIC_PRICE_MONTHLY is set', async ({ page }) => {
   await page.goto('/')
-  const reports = page.locator('[data-feature="hisobotlar"]')
-  await expect(reports.getByRole('heading', { name: 'Hisobotlar', exact: true })).toBeVisible()
-  await expect(reports.getByText('Tez orada', { exact: true })).toHaveCount(0)
-  await expect(reports.getByText(/Kunlik va oylik tushum, eng koʻp sotilgan taomlar, eng faol manzillar/)).toBeVisible()
+  const price = process.env.PUBLIC_PRICE_MONTHLY?.trim()
+  const amount = page.locator('#narx .price')
+  if (price) {
+    await expect(amount).toContainText(price)
+    await expect(page.locator('.facts').first()).toContainText(price)
+  } else {
+    await expect(amount).toHaveCount(0)
+    expect(await page.content()).not.toMatch(/XX\s?XXX|\{price\}/)
+    await expect(page.locator('.facts li')).toHaveText(['Sinov davri bepul', 'Komissiya yoʻq', 'Mijozlaringiz hech narsa yuklamaydi'])
+  }
+})
 
-  const ledger = page.locator('[data-feature="qarz-daftari"]')
-  await expect(ledger.getByRole('heading', { name: 'Qarz daftari' })).toBeVisible()
-  await expect(ledger.getByText('Tez orada', { exact: true })).toHaveCount(0)
-  await expect(ledger.getByText(/Mijozlar balansi roʻyxati va haftalik eslatma/)).toBeVisible()
+// The proof section is off until there are real, approved stories (src/data/stories.ts).
+test('no proof placeholder is shown', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('#oshpazlar')).toHaveCount(0)
+  await expect(page.getByText(/Joy band|pilot|Pexels|vaqtinchalik/i)).toHaveCount(0)
+})
 
-  await expect(page.getByText('Tez orada', { exact: true })).toHaveCount(0)
+// Page weight: the first screen loads only the two phone pictures and the dish thumbnail; the rest is lazy.
+test('pictures are light: only the hero loads eagerly, all have a size, none is big', async ({ page }) => {
+  /** Pictures the page has loaded so far, with their sizes from the browser's resource timing. */
+  const loadedImages = () =>
+    page.evaluate(() =>
+      performance
+        .getEntriesByType('resource')
+        .filter((entry) => (entry as PerformanceResourceTiming).initiatorType === 'img')
+        .map((entry) => ({ url: entry.name, bytes: (entry as PerformanceResourceTiming).encodedBodySize })),
+    )
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.waitForLoadState('load')
+  await page.waitForLoadState('networkidle')
+  const attrsCount = await page.locator('main img').count()
+  const first = await loadedImages()
+  expect(first.length).toBeGreaterThanOrEqual(1)
+  // Chrome also fetches lazy pictures that are about a screen below the fold; the rest wait for the scroll.
+  expect(first.length).toBeLessThan(attrsCount)
+  expect(first.reduce((sum, image) => sum + image.bytes, 0)).toBeLessThan(250 * 1024)
+
+  const attrs = await page.locator('main img').evaluateAll((list) =>
+    list.map((img) => ({
+      src: img.getAttribute('src') ?? '',
+      loading: img.getAttribute('loading'),
+      width: img.getAttribute('width'),
+      height: img.getAttribute('height'),
+      // the second hero phone is hidden on a phone screen, so it may wait (lazy) until it is shown
+      inHero: Boolean(img.closest('.hero')) && img.checkVisibility(),
+    })),
+  )
+  expect(attrs.length).toBeGreaterThanOrEqual(8)
+  for (const img of attrs) {
+    expect(img.width && img.height, `${img.src} has width and height`).toBeTruthy()
+    if (img.inHero) expect(img.loading, `${img.src} (hero)`).not.toBe('lazy')
+    else expect(img.loading, `${img.src}`).toBe('lazy')
+  }
+
+  // Scroll through the page so the lazy pictures load, then weigh everything.
+  await page.evaluate(async () => {
+    for (let y = 0; y < document.body.scrollHeight; y += 500) {
+      window.scrollTo(0, y)
+      await new Promise((resolve) => setTimeout(resolve, 80))
+    }
+  })
+  await page.waitForLoadState('networkidle')
+  const all = await loadedImages()
+  expect(all.length).toBeGreaterThanOrEqual(8)
+  for (const image of all) expect(image.bytes, image.url).toBeLessThan(60 * 1024)
+  expect(all.reduce((sum, image) => sum + image.bytes, 0)).toBeLessThan(400 * 1024)
+})
+
+test('every feature is live: the page has no "Tez orada" badge and lists the extras', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByText('Tez orada')).toHaveCount(0)
+  const more = page.locator('#ekranlar')
+  await expect(more.getByText('Yana:', { exact: true })).toBeVisible()
+  await expect(more.getByText(/Oshxonangiz nomi va rasmi bilan oʻz botingiz/)).toBeVisible()
+  await expect(more.getByText(/Kunlik va oylik tushum, eng koʻp sotilgan taomlar/)).toBeVisible()
 })
 
 test('page has one h1, landmarks and anchor targets', async ({ page }) => {
@@ -107,7 +221,7 @@ test('page has one h1, landmarks and anchor targets', async ({ page }) => {
   await expect(page.getByRole('banner')).toHaveCount(1)
   await expect(page.getByRole('main')).toHaveCount(1)
   await expect(page.getByRole('contentinfo')).toHaveCount(1)
-  for (const id of ['qanday-ishlaydi', 'imkoniyatlar', 'savollar']) {
+  for (const id of ['qanday-ishlaydi', 'ekranlar', 'narx', 'savollar']) {
     await expect(page.locator(`#${id}`)).toHaveCount(1)
   }
   // The phone mock is a picture: nothing inside it can take focus.
@@ -121,9 +235,9 @@ test('speaks of addresses: "ofis" only in "(masalan, ofisdan)", in the text, tit
   expect(html).toContain('(masalan, ofisdan)')
   expect(html.replaceAll('(masalan, ofisdan)', '').match(/.{0,40}(ofis|офис|office).{0,40}/gi) ?? []).toEqual([])
 
-  const bonus = page.locator('[data-feature="jamoaviy-bonus"]')
-  await expect(bonus.getByRole('heading', { name: 'Jamoaviy bonus' })).toBeVisible()
-  await expect(bonus.getByText('Bitta manzildan (masalan, ofisdan) 10 ta buyurtma boʻlsa, yetkazish tekin.', { exact: false })).toBeVisible()
+  await expect(
+    page.locator('#ekranlar').getByText('Jamoaviy bonus: bitta manzildan (masalan, ofisdan) 10 ta buyurtma boʻlsa, yetkazish tekin', { exact: true }),
+  ).toBeVisible()
 })
 
 // Step 15: the Russian page at /ru/ (SPEC "Landing page", "Til"). Same config, other texts.
@@ -139,21 +253,23 @@ async function gotoRussian(page: Page): Promise<void> {
   await expect(page.locator('html')).toHaveAttribute('lang', 'ru')
 }
 
-test.describe('/ru/ at 375 px (phone)', () => {
-  test.use({ viewport: { width: 375, height: 812 } })
+for (const width of [360, 390]) {
+  test.describe(`/ru/ at ${width} px (phone)`, () => {
+    test.use({ viewport: { width, height: 800 } })
 
-  test('has no horizontal scroll', async ({ page }) => {
-    await gotoRussian(page)
-    await hasNoHorizontalScroll(page)
-  })
+    test('has no horizontal scroll', async ({ page }) => {
+      await gotoRussian(page)
+      await hasNoHorizontalScroll(page)
+    })
 
-  test('every visible link and button is at least 44×44 px', async ({ page }) => {
-    await gotoRussian(page)
-    const { checked, tooSmall } = await targetsUnder44(page)
-    expect(checked).toBeGreaterThanOrEqual(4)
-    expect(tooSmall, `targets under 44×44: ${tooSmall.join(', ')}`).toEqual([])
+    test('every visible link and button is at least 44×44 px', async ({ page }) => {
+      await gotoRussian(page)
+      const { checked, tooSmall } = await targetsUnder44(page)
+      expect(checked).toBeGreaterThanOrEqual(4)
+      expect(tooSmall, `targets under 44×44: ${tooSmall.join(', ')}`).toEqual([])
+    })
   })
-})
+}
 
 test.describe('/ru/ at 1440 px (desktop)', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
@@ -224,14 +340,12 @@ test('the language switcher goes to /ru/ and back to /', async ({ page }) => {
 test('/ru/: every bot link opens the platform bot with src_landing', async ({ page }) => {
   await gotoRussian(page)
   const ctas = page.locator('a[data-cta]')
-  await expect(ctas).toHaveCount(3)
-  for (const name of ['Начать бесплатно', 'Попробовать бесплатно', 'Написать в Telegram']) {
-    await expect(page.getByRole('link', { name, exact: true })).toHaveAttribute('href', ctaUrl)
-  }
+  await expect(ctas).toHaveCount(5)
+  await expect(page.locator('a[data-hero-cta]')).toHaveText('Начать бесплатно в Telegram')
   const botLinks = await page
     .locator(`a[href*="t.me/${bot}"]`)
     .evaluateAll((links) => links.map((link) => link.getAttribute('href')))
-  expect(botLinks).toHaveLength(3)
+  expect(botLinks).toHaveLength(5)
   expect(botLinks.every((href) => href === ctaUrl)).toBe(true)
   await expect(page.getByText(`@${bot}`, { exact: true })).toBeVisible()
 })
@@ -266,14 +380,13 @@ test('/ru/ speaks of addresses: "офис" only in "(например, из оф
   const html = await page.content()
   expect(html).toContain('(например, из офиса)')
   expect(html.replaceAll('(например, из офиса)', '').match(/.{0,40}(ofis|офис|office).{0,40}/gi) ?? []).toEqual([])
-  const bonus = page.locator('[data-feature="jamoaviy-bonus"]')
-  await expect(bonus.getByRole('heading', { name: 'Командный бонус' })).toBeVisible()
+  await expect(page.locator('#ekranlar').getByText(/^Командный бонус: если с одного адреса \(например, из офиса\) 10 заказов/)).toBeVisible()
 })
 
 test('/ru/: the FAQ price answer comes from the shared config', async ({ page }) => {
   await gotoRussian(page)
   const price = process.env.PUBLIC_PRICE_MONTHLY?.trim()
-  const answer = page.locator('#narx dd')
+  const answer = page.locator('#savollar details').first().locator('p')
   await expect(answer).toHaveText(
     price ? `Пробный период бесплатный. Затем ${price} сум в месяц.` : 'Пробный период бесплатный.',
   )

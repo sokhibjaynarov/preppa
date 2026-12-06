@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { LandingConfigError, parseLandingConfig, priceAnswer } from '../../src/lib/landing-config.ts'
+import { LandingConfigError, PRICE_PHRASES, parseLandingConfig, priceAnswer, priceText } from '../../src/lib/landing-config.ts'
+import { t } from '../../src/i18n/index.ts'
 
 const base = { PUBLIC_PLATFORM_BOT_USERNAME: 'oshpazim_test_bot', PUBLIC_SITE_URL: 'https://oshpazim.uz' }
 
@@ -88,5 +89,46 @@ describe('PUBLIC_SITE_URL', () => {
     assert.equal(parseLandingConfig({ ...base, PUBLIC_SITE_URL: 'https://oshpazim.uz/' }).siteUrl, 'https://oshpazim.uz')
     assert.equal(parseLandingConfig({ ...base, PUBLIC_SITE_URL: ' https://oshpazim.uz/ru/?x=1 ' }).siteUrl, 'https://oshpazim.uz')
     assert.equal(parseLandingConfig({ ...base, PUBLIC_SITE_URL: 'http://localhost:4321' }).siteUrl, 'http://localhost:4321')
+  })
+})
+
+// One price in the config, used by the hero, the sticky bar and the FAQ. Unset: the price phrase is gone.
+describe('price phrases', () => {
+  const phrases = Object.keys(PRICE_PHRASES) as (keyof typeof PRICE_PHRASES)[]
+
+  it('show the price, once, in both languages when it is set', () => {
+    for (const lang of ['uz', 'ru'] as const) {
+      for (const phrase of phrases) {
+        const text = priceText('99 000', phrase, lang)
+        assert.equal(text.split('99 000').length - 1, 1, `${lang} ${phrase}: ${text}`)
+        assert.doesNotMatch(text, /\{|XX|undefined|null/, `${lang} ${phrase}: ${text}`)
+      }
+    }
+  })
+
+  it('leave no price, placeholder or dangling separator when it is not set', () => {
+    for (const lang of ['uz', 'ru'] as const) {
+      for (const phrase of phrases) {
+        const text = priceText(null, phrase, lang)
+        assert.notEqual(text.trim(), '', `${lang} ${phrase}`)
+        assert.doesNotMatch(text, /\d|\{|XX|undefined|null|soʻm|сум/, `${lang} ${phrase}: ${text}`)
+        assert.doesNotMatch(text, /[,;:·—–-]\s*$/, `${lang} ${phrase} ends with a separator: ${text}`)
+        assert.doesNotMatch(text, /\s{2,}|\s[,.]/, `${lang} ${phrase} has a stray space: ${text}`)
+      }
+    }
+  })
+
+  it('keep the price placeholder only in the priced text of each pair', () => {
+    for (const [free, priced] of Object.values(PRICE_PHRASES)) {
+      for (const lang of ['uz', 'ru'] as const) {
+        assert.doesNotMatch(t(lang, free), /\{price\}/, `${lang}.${free}`)
+        assert.match(t(lang, priced), /\{price\}/, `${lang}.${priced}`)
+      }
+    }
+  })
+
+  it('are the same as the FAQ answer for the FAQ phrase', () => {
+    assert.equal(priceText('99 000', 'faq', 'uz'), priceAnswer('99 000', 'uz'))
+    assert.equal(priceText(null, 'faq', 'ru'), priceAnswer(null, 'ru'))
   })
 })

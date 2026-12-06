@@ -3,72 +3,31 @@ import { config } from '../config'
 import { priceAnswer } from '../lib/landing-config'
 import { t } from '../i18n'
 import type { Lang } from '../i18n'
-
-interface Props {
-  lang: Lang
-}
-
+interface Props { lang: Lang }
 const { lang } = Astro.props
-
 const items = [
+  { q: t(lang, 'faqPriceQ'), a: priceAnswer(config.priceMonthly, lang) },
   { q: t(lang, 'faqAppQ'), a: t(lang, 'faqAppA') },
+  { q: t(lang, 'faqMoneyQ'), a: t(lang, 'faqMoneyA') },
   { q: t(lang, 'faqBotQ'), a: t(lang, 'faqBotA') },
   { q: t(lang, 'faqPhoneQ'), a: t(lang, 'faqPhoneA') },
-  { q: t(lang, 'faqPriceQ'), a: priceAnswer(config.priceMonthly, lang), id: 'narx' },
 ]
 ---
-
-<section class="section" id="savollar" aria-labelledby="faq-title">
+<section class="section faq-wrap" id="savollar" aria-labelledby="faq-title">
   <div class="container">
     <h2 class="section-title" id="faq-title">{t(lang, 'faqTitle')}</h2>
-    <dl class="faq">
-      {
-        items.map((item) => (
-          <div class="faq__item" id={item.id}>
-            <dt>{item.q}</dt>
-            <dd>{item.a}</dd>
-          </div>
-        ))
-      }
-    </dl>
+    <div class="faq">
+      {items.map((i, idx) => <details open={idx < 2}><summary>{i.q}</summary><p>{i.a}</p></details>)}
+    </div>
   </div>
 </section>
-
 <style>
-  .faq {
-    display: grid;
-    column-gap: 16px;
-    margin: 0;
-  }
-
-  .faq__item {
-    padding-block: 20px;
-    border-bottom: 1px solid var(--color-line);
-  }
-
-  .faq__item:first-child {
-    padding-top: 0;
-  }
-
-  dt {
-    margin-bottom: 6px;
-    color: var(--color-ink);
-    font-size: 1.0625rem;
-    font-weight: 700;
-  }
-
-  dd {
-    margin: 0;
-    color: var(--color-text);
-  }
-
-  @media (min-width: 768px) {
-    .faq {
-      grid-template-columns: 1fr 1fr;
-    }
-
-    .faq__item:nth-child(2) {
-      padding-top: 0;
-    }
-  }
+  .faq-wrap { background: #fff; }
+  .faq { display: grid; gap: 10px; max-width: 820px; }
+  details { border-radius: var(--radius-md); background: var(--color-cream); }
+  summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 12px 18px; color: var(--color-ink); font-weight: 700; font-size: 1.0625rem; cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: '+'; flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #fff; color: var(--color-primary); font-size: 1.25rem; font-weight: 700; }
+  details[open] summary::after { content: '−'; }
+  details p { padding: 0 18px 16px; }
 </style>

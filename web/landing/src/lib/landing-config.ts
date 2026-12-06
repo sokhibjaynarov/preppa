@@ -2,7 +2,7 @@
 // `node --test` can import this file directly (tests/unit/config.test.ts).
 // One config for both pages (/ and /ru/): price, bot username and contacts.
 import { t } from '../i18n/index.ts'
-import type { Lang } from '../i18n/index.ts'
+import type { Lang, MessageKey } from '../i18n/index.ts'
 
 export type Env = Readonly<Record<string, string | boolean | undefined>>
 
@@ -43,11 +43,31 @@ export function ctaUrlFor(botUsername: string): string {
 }
 
 /**
+ * Texts that mention the price come in pairs: the plain text, and the same text with the price in it.
+ * Every place that shows the price goes through here, so without PUBLIC_PRICE_MONTHLY the price
+ * phrase is simply not there: no empty placeholder, no dangling separator.
+ * The test checks each pair (tests/unit/config.test.ts).
+ */
+export const PRICE_PHRASES = {
+  hero: ['heroTrial', 'heroTrialPrice'],
+  sticky: ['stickyNote', 'stickyNotePrice'],
+  faq: ['faqPriceFree', 'faqPriceMonthly'],
+} as const satisfies Record<string, readonly [MessageKey, MessageKey]>
+
+export type PricePhrase = keyof typeof PRICE_PHRASES
+
+/** The text for `phrase` in the page language: with the price when there is one, else without. */
+export function priceText(priceMonthly: string | null, phrase: PricePhrase, lang: Lang): string {
+  const [free, withPrice] = PRICE_PHRASES[phrase]
+  return priceMonthly ? t(lang, withPrice, { price: priceMonthly }) : t(lang, free)
+}
+
+/**
  * FAQ "Narxi qancha?" answer in the page language: without a price there is no price sentence at all.
  * Both pages pass the same `priceMonthly` (one config), only the words differ.
  */
 export function priceAnswer(priceMonthly: string | null, lang: Lang): string {
-  return priceMonthly ? t(lang, 'faqPriceMonthly', { price: priceMonthly }) : t(lang, 'faqPriceFree')
+  return priceText(priceMonthly, 'faq', lang)
 }
 
 export function parseLandingConfig(env: Env): LandingConfig {

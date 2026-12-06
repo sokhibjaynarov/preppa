@@ -33,7 +33,7 @@ describe('landing dictionaries', () => {
 
   // Decision 22: the Mini App's Russian terms (web/miniapp/src/i18n/ru.ts).
   it('use the Mini App terms in Russian', () => {
-    assert.equal(ru.featureDeadlineTitle, 'Конец приёма и лимит порций') // Mini App `deadline`: «Конец приёма»
+    assert.match(ru.step1Text, /конец приёма/) // Mini App `deadline`: «Конец приёма»
     for (const [key, value] of Object.entries(ru)) {
       assert.doesNotMatch(value, /в одно нажатие/, key) // Mini App: «одним нажатием»
       assert.doesNotMatch(value, /время приёма/i, key) // Mini App: «Конец приёма»
@@ -45,11 +45,34 @@ describe('landing dictionaries', () => {
   it('name the office only as the team bonus example', () => {
     const office = /ofis|офис|office/i
     const rest = (text: string) => text.replaceAll('(masalan, ofisdan)', '').replaceAll('(например, из офиса)', '')
-    assert.match(uz.featureBonusText, /\(masalan, ofisdan\)/)
-    assert.match(ru.featureBonusText, /\(например, из офиса\)/)
+    assert.match(uz.more2, /\(masalan, ofisdan\)/)
+    assert.match(ru.more2, /\(например, из офиса\)/)
     for (const [name, dictionary] of Object.entries({ uz, ru })) {
       for (const [key, value] of Object.entries(dictionary)) {
         assert.doesNotMatch(rest(value), office, `${name}.${key}`)
+      }
+    }
+  })
+})
+
+// The redesigned sections' texts (hero, screens, pricing, proof, sticky bar) live in the same two dictionaries.
+describe('redesign texts', () => {
+  const keys = [
+    'heroTitle', 'heroCta', 'heroNoFee', 'heroNoApp', 'shotCustomer', 'shotCook', 'foodTitle', 'baTitle', 'howTitle',
+    'momentsTitle', 'm1Title', 'm2Title', 'm3Title', 'moreTitle', 'priceTitle', 'priceFree', 'moneyTitle',
+    'proofTitle', 'faqMoneyQ', 'stickyCta', 'stickyNote', 'stickyNotePrice', 'langLabel',
+  ] as const
+  it('exist in both languages', () => {
+    for (const key of keys) {
+      assert.ok(uz[key].length > 0, `uz.${key}`)
+      assert.ok(ru[key].length > 0, `ru.${key}`)
+    }
+  })
+
+  it('have no placeholder or temporary-photo texts left from the mock', () => {
+    for (const [name, dictionary] of Object.entries({ uz, ru })) {
+      for (const [key, value] of Object.entries(dictionary)) {
+        assert.doesNotMatch(value, /XX|Pexels|vaqtinchalik|Joy band|Место занято|pilot/i, `${name}.${key}`)
       }
     }
   })
@@ -62,8 +85,8 @@ describe('t', () => {
   })
 
   it('fills placeholders', () => {
-    assert.equal(t('uz', 'stepLabel', { n: '2' }), '2-qadam: ')
-    assert.equal(t('ru', 'stepLabel', { n: '2' }), 'Шаг 2: ')
+    assert.equal(t('uz', 'heroTrialPrice', { price: '99 000' }), 'Sinov davri bepul, keyin oyiga 99 000 soʻm')
+    assert.equal(t('ru', 'heroTrialPrice', { price: '99 000' }), 'Пробный период бесплатный, затем 99 000 сум в месяц')
   })
 })
 

@@ -1,0 +1,124 @@
+---
+// A real-phone frame around a REAL Mini App screenshot (public/shots).
+// The iOS status bar (time, Dynamic Island, signal/wifi/battery) sits above the
+// screenshot so the island never covers the Telegram title. The screenshot keeps
+// its 390×844 ratio and is never stretched. The frame is taller by the status
+// bar so the Mini App bottom nav stays visible.
+interface Props { src: string; alt: string; class?: string; eager?: boolean }
+const { src, alt, class: cls = '', eager = false } = Astro.props
+---
+<figure class:list={['phone', cls]}>
+  <div class="phone__bezel">
+    <div class="phone__screen">
+      <div class="phone__status" aria-hidden="true">
+        <span class="phone__time">9:41</span>
+        <span class="phone__island"></span>
+        <span class="phone__icons">
+          <svg class="phone__signal" viewBox="0 0 17 12" focusable="false">
+            <rect x="0" y="7.5" width="3" height="4.5" rx="0.6"></rect>
+            <rect x="4.5" y="5" width="3" height="7" rx="0.6"></rect>
+            <rect x="9" y="2.5" width="3" height="9.5" rx="0.6"></rect>
+            <rect x="13.5" y="0" width="3" height="12" rx="0.6"></rect>
+          </svg>
+          <svg class="phone__wifi" viewBox="0 0 16 12" fill="none" focusable="false">
+            <path d="M1.3 4.2A9.4 9.4 0 0 1 8 1.7a9.4 9.4 0 0 1 6.7 2.5" stroke-width="1.6" stroke-linecap="round"></path>
+            <path d="M3.7 6.7A5.9 5.9 0 0 1 8 5a5.9 5.9 0 0 1 4.3 1.7" stroke-width="1.6" stroke-linecap="round"></path>
+            <circle cx="8" cy="10.2" r="1.35" fill="currentColor" stroke="none"></circle>
+          </svg>
+          <svg class="phone__battery" viewBox="0 0 25 13" fill="none" focusable="false">
+            <rect x="0.7" y="1.2" width="20.2" height="10.6" rx="2.3" stroke-width="1.25"></rect>
+            <rect x="2.3" y="2.8" width="13.8" height="7.4" rx="1.1" fill="currentColor" stroke="none"></rect>
+            <rect x="22.2" y="4.2" width="2.2" height="4.6" rx="0.8" fill="currentColor" stroke="none"></rect>
+          </svg>
+        </span>
+      </div>
+      <div class="phone__app">
+        <img src={src} alt={alt} width="390" height="844" loading={eager ? 'eager' : 'lazy'} decoding="async" />
+      </div>
+    </div>
+  </div>
+</figure>
+<style>
+  .phone { margin: 0; }
+
+  .phone__bezel {
+    position: relative;
+    padding: 10px;
+    border-radius: 46px;
+    background: #111614;
+    box-shadow:
+      0 0 0 1px #2c322f,
+      0 28px 50px -22px rgb(20 33 27 / 0.5),
+      inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  }
+
+  /* Status bar is 54 px at a 390 px screen and scales with the frame.
+     Screenshot stays 390×844 below it, so the Mini App nav is not cropped.
+     Outer ratio is then about 9:20.6 — slightly taller than 9:19.5, still a modern phone. */
+  .phone__screen {
+    container-type: inline-size;
+    overflow: hidden;
+    border-radius: 36px;
+    background: #f8f8f8;
+  }
+
+  .phone__status {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 13.85cqw; /* 54 / 390 */
+    padding: 0 5.4cqw 0 7.2cqw;
+    color: #111;
+    flex: none;
+  }
+
+  .phone__time {
+    position: relative;
+    z-index: 1;
+    font: 600 4.35cqw/1 system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+
+  .phone__island {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 0;
+    width: 32.3cqw; /* 126 / 390, like a current iPhone */
+    height: 9.2cqw; /* 36 / 390 */
+    transform: translate(-50%, -50%);
+    border-radius: 999px;
+    background: #0a0c0b;
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.06);
+    pointer-events: none;
+  }
+
+  .phone__icons {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 1.6cqw;
+    color: #111;
+  }
+
+  .phone__icons svg {
+    display: block;
+    height: 3.2cqw;
+    width: auto;
+    fill: currentColor;
+    stroke: currentColor;
+  }
+
+  .phone__app { aspect-ratio: 390 / 844; background: #fff; }
+
+  .phone__app img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+  }
+</style>
