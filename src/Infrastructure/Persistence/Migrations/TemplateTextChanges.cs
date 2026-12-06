@@ -40,6 +40,27 @@ public static class TemplateTextChanges
                     "{cook}: напоминание. Ваш долг {amount} сум.{card}",
                     "{cook}: напоминание. Ваш долг {amount} сум.{card}\n\nОтключить это напоминание можно в Mini App → Профиль."),
             ],
+
+            // Russian counts read right for any number (review of step 15): "ещё 1 заказ(а)" and "21 дней" are gone.
+            [typeof(RussianCountTexts)] =
+            [
+                new(
+                    "menu_post.bonus.discount", Language.Ru,
+                    "{address}: {count}/{threshold} — ещё {left} заказ(а), и скидка {percent}%",
+                    "{address}: {count}/{threshold} — до скидки {percent}% ещё {left}"),
+                new(
+                    "menu_post.bonus.free_delivery", Language.Ru,
+                    "{address}: {count}/{threshold} — ещё {left} заказ(а), и доставка бесплатно",
+                    "{address}: {count}/{threshold} — до бесплатной доставки ещё {left}"),
+                new(
+                    "menu_post.bonus.gift", Language.Ru,
+                    "{address}: {count}/{threshold} — ещё {left} заказ(а), и каждому {gift}",
+                    "{address}: {count}/{threshold} — до подарка ({gift} каждому) ещё {left}"),
+                new(
+                    "platform.registered", Language.Ru,
+                    "Поздравляем, {name}! Вы зарегистрированы, пробный период {trial_days} дней. Теперь создайте своего бота: нажмите кнопку и подтвердите в Telegram.",
+                    "Поздравляем, {name}! Вы зарегистрированы, пробный период — {trial_days} дн. Теперь создайте своего бота: нажмите кнопку и подтвердите в Telegram."),
+            ],
         };
 
     /// <summary>Old → new on every listed row that still has the old text.</summary>

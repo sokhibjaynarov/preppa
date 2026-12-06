@@ -306,19 +306,19 @@ public static class DefaultTemplates
             "меню будет опубликовано в {time}"),
         ["menu_post.bonus.discount"] = new(
             "{address}: {count}/{threshold} — yana {left} ta buyurtma bo'lsa, {percent}% chegirma",
-            "{address}: {count}/{threshold} — ещё {left} заказ(а), и скидка {percent}%"),
+            "{address}: {count}/{threshold} — до скидки {percent}% ещё {left}"),
         ["menu_post.bonus.discount.reached"] = new(
             "{address}: {count}/{threshold} — {percent}% chegirma ✅",
             "{address}: {count}/{threshold} — скидка {percent}% ✅"),
         ["menu_post.bonus.free_delivery"] = new(
             "{address}: {count}/{threshold} — yana {left} ta buyurtma bo'lsa, yetkazish tekin",
-            "{address}: {count}/{threshold} — ещё {left} заказ(а), и доставка бесплатно"),
+            "{address}: {count}/{threshold} — до бесплатной доставки ещё {left}"),
         ["menu_post.bonus.free_delivery.reached"] = new(
             "{address}: {count}/{threshold} — yetkazish tekin ✅",
             "{address}: {count}/{threshold} — доставка бесплатно ✅"),
         ["menu_post.bonus.gift"] = new(
             "{address}: {count}/{threshold} — yana {left} ta buyurtma bo'lsa, har kishiga {gift}",
-            "{address}: {count}/{threshold} — ещё {left} заказ(а), и каждому {gift}"),
+            "{address}: {count}/{threshold} — до подарка ({gift} каждому) ещё {left}"),
         ["menu_post.bonus.gift.reached"] = new(
             "{address}: {count}/{threshold} — har kishiga {gift} ✅",
             "{address}: {count}/{threshold} — каждому {gift} ✅"),
@@ -559,7 +559,7 @@ public static class DefaultTemplates
             "Я повар"),
         ["platform.registered"] = new(
             "Tabriklaymiz, {name}! Siz ro'yxatdan o'tdingiz, sinov davri {trial_days} kun. Endi botingizni yarating: tugmani bosing va Telegram'da tasdiqlang.",
-            "Поздравляем, {name}! Вы зарегистрированы, пробный период {trial_days} дней. Теперь создайте своего бота: нажмите кнопку и подтвердите в Telegram."),
+            "Поздравляем, {name}! Вы зарегистрированы, пробный период — {trial_days} дн. Теперь создайте своего бота: нажмите кнопку и подтвердите в Telegram."),
         ["platform.welcome"] = new(
             "Assalomu alaykum! Bu Oshpazim — uy oshpazlari uchun buyurtma platformasi. Ro'yxatdan o'tsangiz, o'z botingiz bo'ladi: menyu mijozlaringiz guruhiga chiqadi, buyurtmalar, bonus va qarzlar o'zi hisoblanadi.",
             "Здравствуйте! Это Oshpazim — платформа заказов для домашних поваров. После регистрации у вас будет свой бот: меню выходит в группу ваших клиентов, заказы, бонусы и долги считаются сами."),
