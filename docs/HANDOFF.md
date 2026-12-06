@@ -18,8 +18,8 @@
 
 ## Ochiq PR'lar
 
-- **#18 — 15-qadam: backlog va rus tili** (`step-15-backlog-ru` → `master`). Merge egasining "merge qil"idan keyin, merge commit bilan. 
-- **#19 — 15-qadam: landing'ning rus versiyasi `/ru/`** (`step-15-landing-ru` → `master`). Egasi ruscha matnni o'qiydi; `PUBLIC_SITE_URL` endi majburiy (build usiz to'xtaydi). #18 bilan SPEC'da kichik konflikt bo'lishi mumkin: ikkinchisi merge qilinganda hal qilinadi.
+- **#18 — 15-qadam: backlog va rus tili** (`step-15-backlog-ru` → `master`). Merge egasining "merge qil"idan keyin, merge commit bilan. Review'da ruscha sonli matnlar tuzatildi (Mini App, admin va bot: son oldidan izoh yoki o'zgarmas birlik, "ещё 1 заказ(а)" yo'q), bot matnlari uchun `RussianCountTexts` migratsiyasi (faqat tegilmagan qatorga).
+- **#19 — 15-qadam: landing'ning rus versiyasi `/ru/`** (`step-15-landing-ru` → `master`). Egasi ruscha matnni o'qiydi; `PUBLIC_SITE_URL` endi majburiy (build usiz to'xtaydi). #18 bilan konflikt yo'q (review'da SPEC qatorlari ajratildi): ikkalasi istalgan tartibda merge bo'ladi.
 - **#15 — Test serveri: Caddy uch domen, botlarni qayta ulash, avtomatik deploy** (`deploy-test-server`). 15-qadamga tegmaydi. Merge — egasi qaror qiladi.
 - **#2 — Dependabot: Npgsql 10.0.4 → 11.0.0** (`dependabot/nuget/Npgsql-11.0.0`). CI'ning beshala job'i o'tgan, lekin 2026-12-04 dagi eski `master` ustida. PR faqat `Npgsql`ni ko'taradi, `Npgsql.EntityFrameworkCore.PostgreSQL` esa 10.0.4 da qoladi. EF provider 10 Npgsql 10 uchun chiqarilgan, shuning uchun major versiyalarning bunday aralashishi xavfli. Odatda EF provider 11 chiqishini kutish kerak. Merge qilinmagan: egasi qaror qiladi.
 
