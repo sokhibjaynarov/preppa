@@ -1,5 +1,21 @@
-import type { Activity, CookStatus, InvoiceListItem, MenuStatus, PaymentMethod } from '../api/types.ts'
-import { t } from './index.ts'
+import type {
+  Activity,
+  BotSetupStepKind,
+  BroadcastAudience,
+  BroadcastStatus,
+  CookBotStatus,
+  CookStatus,
+  GroupBotStatus,
+  InvoiceListItem,
+  MenuPostStatus,
+  MenuStatus,
+  OrderPaidStatus,
+  OrderPaymentMethod,
+  OrderStatus,
+  PaymentMethod,
+} from '../api/types.ts'
+import { t, type MessageKey } from './index.ts'
+import { uz } from './uz.ts'
 
 export type StatusBadgeVariant = 'success' | 'info' | 'warning' | 'error' | 'neutral'
 
@@ -54,4 +70,110 @@ export function invoiceStatusVariant(invoice: Pick<InvoiceListItem, 'status' | '
 
 export function paymentMethodLabel(method: PaymentMethod): string {
   return t(`method.${method}`)
+}
+
+export function botStatusLabel(status: CookBotStatus): string {
+  return t(`botStatus.${status}`)
+}
+
+export function botStatusVariant(status: CookBotStatus): StatusBadgeVariant {
+  switch (status) {
+    case 'active':
+      return 'success'
+    case 'token_revoked':
+      return 'error'
+    case 'disabled':
+      return 'neutral'
+  }
+}
+
+export function setupStepLabel(kind: BotSetupStepKind): string {
+  return t(`botStep.${kind}`)
+}
+
+export function groupBotStatusLabel(status: GroupBotStatus): string {
+  return t(`groupBotStatus.${status}`)
+}
+
+export function groupBotStatusVariant(status: GroupBotStatus): StatusBadgeVariant {
+  switch (status) {
+    case 'member':
+    case 'administrator':
+      return 'success'
+    case 'restricted':
+      return 'warning'
+    case 'left':
+    case 'kicked':
+      return 'error'
+  }
+}
+
+export function menuPostStatusLabel(status: MenuPostStatus): string {
+  return t(`menuPostStatus.${status}`)
+}
+
+export function menuPostStatusVariant(status: MenuPostStatus): StatusBadgeVariant {
+  switch (status) {
+    case 'posted':
+      return 'success'
+    case 'pending':
+      return 'info'
+    case 'failed':
+      return 'error'
+  }
+}
+export function broadcastAudienceLabel(audience: BroadcastAudience): string {
+  return t(`broadcastAudience.${audience}`)
+}
+
+export function broadcastStatusLabel(status: BroadcastStatus): string {
+  return t(`broadcastStatus.${status}`)
+}
+
+export function broadcastStatusVariant(status: BroadcastStatus): StatusBadgeVariant {
+  switch (status) {
+    case 'draft':
+      return 'neutral'
+    case 'sending':
+      return 'warning'
+    case 'sent':
+      return 'success'
+  }
+}
+
+/** Every audited action this panel has a label for: the "Amal" filter offers these. */
+export const AUDIT_ACTIONS: readonly string[] = Object.keys(uz)
+  .filter((key) => key.startsWith('audit.action.'))
+  .map((key) => key.slice('audit.action.'.length))
+
+/** The label of an audited action; an action this panel does not know shows as its code. */
+export function auditActionLabel(action: string): string {
+  const key = `audit.action.${action}`
+  return Object.hasOwn(uz, key) ? t(key as MessageKey) : action
+}
+
+export function orderStatusLabel(status: OrderStatus): string {
+  return t(`orderStatus.${status}`)
+}
+
+export function orderStatusVariant(status: OrderStatus): StatusBadgeVariant {
+  switch (status) {
+    case 'accepted':
+      return 'info'
+    case 'preparing':
+    case 'on_the_way':
+      return 'warning'
+    case 'delivered':
+      return 'success'
+    case 'cancelled':
+      return 'neutral'
+  }
+}
+
+export function orderPaidLabel(status: OrderPaidStatus): string {
+  return t(`orderPaid.${status}`)
+}
+
+export function orderMethodLabel(method: OrderPaymentMethod): string {
+  return t(`orderMethod.${method}`)
 }

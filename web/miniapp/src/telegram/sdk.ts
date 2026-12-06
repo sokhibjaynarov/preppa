@@ -4,6 +4,7 @@ import {
   locationManager,
   mainButton,
   miniApp,
+  openLink,
   openTelegramLink,
   requestPhoneAccess,
   requestWriteAccess,
@@ -50,13 +51,17 @@ export function startTelegram(): void {
   attempt(() => miniApp.ready())
 }
 
-/** Shows Telegram's back button while `onBack` is set. */
-export function useBackButton(onBack: (() => void) | null): void {
+/**
+ * Shows Telegram's back button while `onBack` is set. Returns whether the native button is available, so a screen can
+ * render its own back control instead (outside Telegram: a browser, "Oshpaz nomidan kirish").
+ */
+export function useBackButton(onBack: (() => void) | null): boolean {
   const handler = useRef(onBack)
   useEffect(() => {
     handler.current = onBack
   })
   const visible = onBack !== null
+  const available = isBackButtonAvailable()
 
   useEffect(() => {
     if (!visible) {
@@ -74,6 +79,16 @@ export function useBackButton(onBack: (() => void) | null): void {
       attempt(() => backButton.hide())
     }
   }, [visible])
+
+  return available
+}
+
+function isBackButtonAvailable(): boolean {
+  try {
+    return backButton.isMounted()
+  } catch {
+    return false
+  }
 }
 
 export type MainButtonProps = { text: string; onClick: () => void; enabled?: boolean; loading?: boolean }
@@ -167,4 +182,18 @@ export async function getCurrentLocation(): Promise<CurrentLocation> {
 /** Opens a chat with the bot (the map fallback: the user sends the location there). False outside Telegram. */
 export function openBotChat(username: string): boolean {
   return attempt(() => openTelegramLink(`https://t.me/${username}`))
+}
+
+/**
+ * Telegram's share sheet for a link (the cook sends the courier link to anyone). False outside Telegram: the caller copies
+ * the link instead.
+ */
+export function shareTelegramLink(url: string): boolean {
+  return attempt(() => openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(url)}`))
+}
+
+/** Opens a web page outside the Mini App (Telegram's in-app browser); a new tab outside Telegram. */
+export function openExternalLink(url: string): boolean {
+  if (attempt(() => openLink(url))) return true
+  return window.open(url, '_blank', 'noopener,noreferrer') !== null
 }

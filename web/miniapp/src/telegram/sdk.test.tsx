@@ -4,13 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const setParams = vi.fn()
 vi.mock('@tma.js/sdk-react', () => ({
   init: vi.fn(),
-  backButton: { show: vi.fn(), hide: vi.fn(), onClick: vi.fn(() => () => {}), mount: vi.fn() },
+  backButton: { isMounted: () => true, show: vi.fn(), hide: vi.fn(), onClick: vi.fn(() => () => {}), mount: vi.fn() },
   mainButton: { isMounted: () => true, setParams, onClick: vi.fn(() => () => {}), mount: vi.fn() },
   miniApp: { mount: vi.fn(), ready: vi.fn() },
   themeParams: { mount: vi.fn(), bindCssVars: vi.fn(), isDark: Object.assign(() => true, { sub: vi.fn() }) },
 }))
 
-const { startTelegram, useMainButton } = await import('./sdk.ts')
+const { startTelegram, useBackButton, useMainButton } = await import('./sdk.ts')
 
 describe('Telegram theme', () => {
   it("marks Telegram's dark theme on <html>, so success and warning switch with Telegram, not with the OS", () => {
@@ -39,5 +39,19 @@ describe("Telegram's MainButton", () => {
     view.rerender(<Save loading />)
 
     expect(setParams).toHaveBeenLastCalledWith(expect.objectContaining({ isVisible: true, isEnabled: false, isLoaderVisible: true }))
+  })
+})
+
+function Back({ onAvailable }: { onAvailable: (available: boolean) => void }) {
+  onAvailable(useBackButton(() => {}))
+  return null
+}
+
+describe("Telegram's BackButton", () => {
+  it('reports that the native button is there, so the panel draws no back button of its own inside Telegram', () => {
+    const available = vi.fn()
+    render(<Back onAvailable={available} />)
+
+    expect(available).toHaveBeenLastCalledWith(true)
   })
 })

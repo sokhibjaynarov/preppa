@@ -94,22 +94,93 @@ public sealed class WebhookHealthCheckJob(IServiceScopeFactory scopes, TimeProvi
         }
     }
 
+    /// <summary>A short, token-free reason a <c>getWebhookInfo</c> call failed.</summary>
+    private static string CheckErrorOf(BotCallFailedException exception) =>
+        exception.ErrorCode is { } code
+            ? $"{code.ToString(CultureInfo.InvariantCulture)} {exception.Description}".Trim()
+            : exception.Description ?? "no_answer";
+
+    /// <summary>One <c>webhook_checks</c> row per bot, replaced by every run.</summary>
+    private static Task StoreAsync(
+        OshpazimDbContext db,
+        BotTarget target,
+        DateTimeOffset now,
+        int pending,
+        DateTimeOffset? lastErrorAt,
+        string? lastErrorMessage,
+        bool urlMatches,
+        string? checkError,
+        CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO webhook_checks (bot_id, cook_id, checked_at, pending_update_count, last_error_at, last_error_message, url_matches, check_error)
+            VALUES ({target.BotId}, {target.CookId}, {now}, {pending}, {lastErrorAt}, {lastErrorMessage}, {urlMatches}, {checkError})
+            ON CONFLICT (bot_id) DO UPDATE SET
+                cook_id = EXCLUDED.cook_id,
+                checked_at = EXCLUDED.checked_at,
+                pending_update_count = EXCLUDED.pending_update_count,
+                last_error_at = EXCLUDED.last_error_at,
+                last_error_message = EXCLUDED.last_error_message,
+                url_matches = EXCLUDED.url_matches,
+                check_error = EXCLUDED.check_error
+            """,
+            cancellationToken);
+
+    /// <summary>
+    /// <see cref="StoreAsync"/> that never throws: a failed write (database error) is logged and the run goes on with
+    /// the next bot. Nothing but the bot id and the error type is logged.
+    /// </summary>
+    private async Task TryStoreAsync(
+        OshpazimDbContext db,
+        BotTarget target,
+        DateTimeOffset now,
+        int pending,
+        DateTimeOffset? lastErrorAt,
+        string? lastErrorMessage,
+        bool urlMatches,
+        string? checkError,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await StoreAsync(db, target, now, pending, lastErrorAt, lastErrorMessage, urlMatches, checkError, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogError("Webhook check of bot {BotId} not stored: {ErrorType}.", target.BotId, exception.GetType().Name);
+        }
+    }
     private async Task<bool> CheckAsync(
         BotTarget target, string name, IReadOnlyCollection<long>? onlyOwnerTelegramIds, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
-        var info = await services.GetRequiredService<BotGateway>().CallAsync(
-            target, null, "getWebhookInfo", (client, ct) => client.GetWebhookInfo(ct), cancellationToken);
-
         var now = time.GetUtcNow();
+        var db = services.GetRequiredService<OshpazimDbContext>();
+        var expectedUrl = services.GetRequiredService<MiniAppLinks>().WebhookFor(target.BotId);
+        global::Telegram.Bot.Types.WebhookInfo info;
+        try
+        {
+            info = await services.GetRequiredService<BotGateway>().CallAsync(
+                target, null, "getWebhookInfo", (client, ct) => client.GetWebhookInfo(ct), cancellationToken);
+        }
+        catch (BotCallFailedException exception)
+        {
+            await TryStoreAsync(db, target, now, 0, null, null, false, CheckErrorOf(exception), cancellationToken);
+            throw;
+        }
+
+        DateTimeOffset? lastErrorAt = info.LastErrorDate is { } date ? new DateTimeOffset(date, TimeSpan.Zero) : null;
+        await TryStoreAsync(
+            db, target, now, info.PendingUpdateCount, lastErrorAt, info.LastErrorMessage,
+            expectedUrl is not null && string.Equals(info.Url, expectedUrl, StringComparison.Ordinal), null, cancellationToken);
+
         var recentError = info.LastErrorDate is { } errorAt && now - new DateTimeOffset(errorAt, TimeSpan.Zero) <= RecentError;
         if (info.PendingUpdateCount < PendingAlert && !recentError)
         {
             return false;
         }
 
-        var db = services.GetRequiredService<OshpazimDbContext>();
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         if (!await AlertThrottles.TryTakeAsync(db, $"webhook:{target.BotId.ToString(CultureInfo.InvariantCulture)}", now, AlertInterval, cancellationToken))
         {

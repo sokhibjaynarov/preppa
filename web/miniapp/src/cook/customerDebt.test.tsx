@@ -3,11 +3,12 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client.ts'
 import type { CookCustomerRow, CustomerDebtDetail, PaymentRecorded } from '../api/types.ts'
+import { setLanguage } from '../i18n/index.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCook } from '../test/renderCook.tsx'
 
 const card: CustomerDebtDetail = {
-  id: 1, firstName: 'Dilnoza', phone: '+998901112233', managedByCook: false, canMessage: true, creditLimit: null,
+  id: 1, firstName: 'Dilnoza', phone: '+998901112233', managedByCook: false, canMessage: true, debtRemindersEnabled: true, creditLimit: null,
   debt: 85_000, ledgerBalance: -50_000, openCreditOrders: 35_000,
   unpaidOrders: [
     { orderId: 11, menuId: 3, menuDate: '2026-12-01', total: 35_000, paid: 0, remaining: 35_000 },
@@ -151,5 +152,27 @@ describe('Customer card', () => {
 
     expect(await screen.findByText('Matn nusxalandi')).toBeInTheDocument()
     expect(writeText).toHaveBeenCalledWith("Malika: hisob-kitob.\nJami qarz: 85 000 so'm.")
+  })
+
+  it('says when the customer turned the weekly reminder off, and only then', async () => {
+    const { api } = fakeApi({ 'GET /api/cook/customers/1/debt': { ...card, debtRemindersEnabled: false } })
+    const { unmount } = renderCook(api, { name: 'customer', id: 1 })
+
+    expect(await screen.findByText("Haftalik eslatmani o'chirgan")).toBeInTheDocument()
+    unmount()
+
+    renderCook(fakeApi({ 'GET /api/cook/customers/1/debt': card }).api, { name: 'customer', id: 1 })
+    expect(await screen.findByText("85 000 so'm")).toBeInTheDocument()
+    expect(screen.queryByText("Haftalik eslatmani o'chirgan")).not.toBeInTheDocument()
+  })
+
+  it('says in Russian that the customer turned the reminder off, not the cook', async () => {
+    setLanguage('ru')
+    try {
+      renderCook(fakeApi({ 'GET /api/cook/customers/1/debt': { ...card, debtRemindersEnabled: false } }).api, { name: 'customer', id: 1 })
+      expect(await screen.findByText('Клиент отключил еженедельное напоминание')).toBeInTheDocument()
+    } finally {
+      setLanguage(null)
+    }
   })
 })

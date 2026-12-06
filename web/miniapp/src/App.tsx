@@ -1,10 +1,13 @@
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
-import { Suspense, lazy, useMemo, useState } from 'react'
-import { createApiClient } from './api/client.ts'
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
+import { ApiError, createApiClient } from './api/client.ts'
 import type { ApiClient } from './api/client.ts'
+import type { ImpersonationInfo, MiniAppSession } from './auth/authApi.ts'
 import { readBotId, readStartParam } from './auth/launchParams.ts'
 import { useAuth } from './auth/useAuth.ts'
 import type { AuthErrorReason } from './auth/useAuth.ts'
+import { ImpersonationContext, endsOnUnauthorized, readOnlyApi } from './cook/impersonation.ts'
+import type { Impersonation } from './cook/impersonation.ts'
 import { cookLaunchRoutes } from './cook/launch.ts'
 import { parseLaunch } from './customer/launch.ts'
 import type { CustomerLaunch } from './customer/launch.ts'
@@ -19,6 +22,7 @@ const CustomerApp = lazy(() => import('./customer/CustomerApp.tsx').then((module
 const errorKeys: Record<AuthErrorReason, MessageKey> = {
   'no-bot': 'noBot',
   'outside-telegram': 'outsideTelegram',
+  'invalid-code': 'code_invalid_code',
   rejected: 'rejected',
   network: 'network',
 }
@@ -77,18 +81,79 @@ function SignedIn({ token, isCook }: { token: string; isCook: boolean }) {
   )
 }
 
+/**
+ * "Oshpaz nomidan kirish": an admin in the cook's panel, in a browser tab. A read-only session sends no write at all;
+ * any 401 (ended elsewhere, 30 minutes, the admin removed) and the session's own end show "Sessiya tugadi" and drop
+ * every loaded row. No "Mijoz ko'rinishi" (the server refuses it).
+ */
+function Impersonating({ session, info }: { session: MiniAppSession; info: ImpersonationInfo }) {
+  const [queryClient] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 5_000 } } }))
+  const [ended, setEnded] = useState(false)
+  const raw = useMemo(() => createApiClient(session.token), [session.token])
+  const api = useMemo(() => endsOnUnauthorized(info.canWrite ? raw : readOnlyApi(raw), () => setEnded(true)), [raw, info.canWrite])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setEnded(true), Math.max(0, Date.parse(session.expiresAt) - Date.now()))
+    return () => window.clearTimeout(timer)
+  }, [session.expiresAt])
+
+  useEffect(() => {
+    if (ended) queryClient.clear()
+  }, [ended, queryClient])
+
+  const impersonation = useMemo<Impersonation>(
+    () => ({
+      cookName: info.cookName,
+      canWrite: info.canWrite,
+      expiresAt: session.expiresAt,
+      end: async () => {
+        try {
+          await raw.post('/api/auth/impersonation/end')
+        } catch (error) {
+          // Refused (already over: 401): the session has ended all the same. No answer: the button says so.
+          if (!(error instanceof ApiError)) throw error
+        }
+        setEnded(true)
+      },
+    }),
+    [raw, info.cookName, info.canWrite, session.expiresAt],
+  )
+
+  if (ended) return <Notice text={t('code_impersonation_ended')} />
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ImpersonationContext value={impersonation}>
+        <Suspense fallback={<Loading />}>
+          <CookApp api={api} />
+        </Suspense>
+      </ImpersonationContext>
+    </QueryClientProvider>
+  )
+}
+
+function Notice({ text, status = 'alert' }: { text: string; status?: 'alert' | 'status' }) {
+  return (
+    <main className="mx-auto grid max-w-160 gap-3 p-4">
+      <h1 className="text-[26px] font-extrabold">Oshpazim</h1>
+      <p role={status} className={status === 'alert' ? 'text-tg-danger' : 'text-tg-hint'}>
+        {text}
+      </p>
+    </main>
+  )
+}
+
 export function App() {
   const auth = useAuth()
 
   if (auth.status === 'ready') {
-    return <SignedIn token={auth.session.token} isCook={auth.session.roles.includes('cook')} />
+    const { impersonation } = auth.session
+    return impersonation ? (
+      <Impersonating session={auth.session} info={impersonation} />
+    ) : (
+      <SignedIn token={auth.session.token} isCook={auth.session.roles.includes('cook')} />
+    )
   }
 
-  return (
-    <main className="mx-auto grid max-w-160 gap-3 p-4">
-      <h1 className="text-[26px] font-extrabold">Oshpazim</h1>
-      {auth.status === 'loading' && <p role="status" className="text-tg-hint">{t('loading')}</p>}
-      {auth.status === 'error' && <p role="alert" className="text-tg-danger">{t(errorKeys[auth.reason])}</p>}
-    </main>
-  )
+  return auth.status === 'loading' ? <Notice text={t('loading')} status="status" /> : <Notice text={t(errorKeys[auth.reason])} />
 }

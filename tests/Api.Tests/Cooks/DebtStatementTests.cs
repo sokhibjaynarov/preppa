@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Oshpazim.Api.Cooks;
@@ -77,6 +78,30 @@ public sealed class DebtStatementTests(ApiPostgresFixture fixture)
         }
 
         Assert.Equal(2, (await StatementsAsync(world, customer.TelegramId)).Count);
+    }
+
+    /// <summary>Step 15 (D4): turning the weekly reminder off does not stop the statement the cook sends by hand.</summary>
+    [Fact]
+    public async Task Post_ReachesACustomerWhoTurnedTheWeeklyReminderOff()
+    {
+        var world = await WorldAsync();
+        var (customer, _) = await OrderAsync(fixture, world, "Dilnoza", canMessage: true);
+        using (var client = fixture.CreateClient(customer.Token))
+        using (var off = await client.PatchAsJsonAsync("/api/customer/profile", new { debtRemindersEnabled = false }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, off.StatusCode);
+            Assert.False(JsonNode.Parse(await off.Content.ReadAsStringAsync(Ct))?["profile"]?["debtRemindersEnabled"]?.GetValue<bool>() ?? true);
+        }
+
+        await CloseMenuAsync(Services, world);
+        using var cook = CookClient(fixture, world.Cook);
+
+        using (var sent = await cook.PostAsJsonAsync($"/api/cook/customers/{customer.ProfileId}/statement", new { clientRequestId = Guid.NewGuid() }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, sent.StatusCode);
+        }
+
+        Assert.StartsWith($"Cook {world.Cook.BotId}: hisob-kitob.\nJami qarz: 35 000 so'm.", Assert.Single(await StatementsAsync(world, customer.TelegramId)));
     }
 
     [Fact]

@@ -4,6 +4,8 @@ using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
+using Oshpazim.Domain.Platform;
+using Oshpazim.Infrastructure.Audit;
 using Oshpazim.Infrastructure.Persistence;
 
 namespace Oshpazim.Infrastructure.Orders;
@@ -400,13 +402,19 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
     /// recomputed. <paramref name="beforeCommit"/> runs in the transaction once the order is cancelled (never for a
     /// repeat or a refusal).
     /// </summary>
+    /// <param name="auditActor">
+    /// Who the <c>courier_payment_dropped</c> audit row names (step 14: an owner acting as the cook, with the session's
+    /// reason); by default the cook <paramref name="actorUserId"/>, or the system without one.
+    /// </param>
     public async Task<OrderResult> CancelAsync(
         long orderId,
         CancellationToken cancellationToken,
         bool allowClosedMenu = false,
         long? actorUserId = null,
-        Func<Order, OrderResult, CancellationToken, Task>? beforeCommit = null)
+        Func<Order, OrderResult, CancellationToken, Task>? beforeCommit = null,
+        AuditActor? auditActor = null)
     {
+        auditActor ??= actorUserId is long cookUserId ? AuditActor.Cook(cookUserId) : null;
         var cookId = CookId;
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await LockCustomerOfAsync(orderId, cancellationToken);
@@ -429,6 +437,17 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
         var refunded = 0L;
         if (afterClose)
         {
+            // Step 13: cash a courier entered for this order is moot now (never in the ledger); the audit keeps it.
+            var pending = await db.Payments
+                .Where(payment => payment.OrderId == order.Id && payment.Status == PaymentStatus.Pending)
+                .ToListAsync(cancellationToken);
+            foreach (var payment in pending)
+            {
+                db.Payments.Remove(payment);
+                db.AuditLog.Add(Infrastructure.Courier.CourierPaymentConfirmations.Dropped(
+                    payment, auditActor, "courier_payment_dropped", clock.GetUtcNow()));
+            }
+
             // The charge and any post-close edits are reversed (step 10); what was paid goes back to the customer as a
             // refund: there is no customer credit (owner, 2026-12-05). A second cancel finds nothing left to refund.
             var charged = await OrderLedger.ChargedAsync(db, order.Id, cancellationToken);
@@ -714,7 +733,9 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
 
         if (allowClosedMenu && menu?.Status == MenuStatus.Closed)
         {
-            return order.Status is OrderStatus.Accepted or OrderStatus.Preparing
+            // Step 13 decision 9: an order on the way may still be cancelled or changed by the cook (the customer was
+            // not in, refused it); a delivered one is final.
+            return order.Status is OrderStatus.Accepted or OrderStatus.Preparing or OrderStatus.OnTheWay
                 ? (order, menu, null)
                 : (null, null, OrderError.OrderNotEditable);
         }

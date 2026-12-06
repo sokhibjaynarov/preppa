@@ -64,7 +64,10 @@ public sealed partial class ModelConventionTests(PostgresFixture fixture)
                 + $"{foreignKey.PrincipalEntityType.ShortName()}: {foreignKey.DeleteBehavior}")
             .ToArray();
 
-        Assert.Empty(notRestrict);
+        // Removing an admin (step 14, Task 12) ends their impersonation sessions and keeps their broadcasts without an author.
+        Assert.Equal(
+            ["Broadcast -> AdminUser: SetNull", "ImpersonationSession -> AdminUser: Cascade"],
+            notRestrict.Order(StringComparer.Ordinal));
     }
 
     // Check constraints are kept only in the design-time model, not the read-optimized runtime one.

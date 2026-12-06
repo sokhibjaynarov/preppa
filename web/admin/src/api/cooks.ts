@@ -3,6 +3,8 @@ import { useApi } from './apiContext.ts'
 import { queryKeys } from './queryKeys.ts'
 import type {
   CookActivityResponse,
+  CookAddressesResponse,
+  CookBotResponse,
   CookDetail,
   CookListQuery,
   CookListResponse,
@@ -66,6 +68,32 @@ export function useCookActivity(id: number) {
   })
 }
 
+export function useCookBot(id: number) {
+  const api = useApi()
+  return useQuery({
+    queryKey: queryKeys.cookBot(id),
+    queryFn: ({ signal }) => api.request<CookBotResponse>(`/api/admin/cooks/${id}/bot`, { signal }),
+  })
+}
+
+export function useCookAddresses(id: number) {
+  const api = useApi()
+  return useQuery({
+    queryKey: queryKeys.cookAddresses(id),
+    queryFn: ({ signal }) => api.request<CookAddressesResponse>(`/api/admin/cooks/${id}/addresses`, { signal }),
+  })
+}
+
+/** Owner only: fetches the managed bot's current token from Telegram (202, no body) and reopens its webhook step. */
+export function useRefreshBotToken(id: number) {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.request<void>(`/api/admin/cooks/${id}/bot/refresh-token`, { method: 'POST' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.cookBot(id) }),
+  })
+}
+
 /** After a cook changes: the card gets the answer, the list and the dashboard refetch. */
 function useCookSaved(id: number) {
   const queryClient = useQueryClient()
@@ -96,11 +124,35 @@ export function useExtendTrial(id: number) {
   })
 }
 
+/** Owner only: "Bloklash" (status → suspended) with a required reason; the answer is the updated card. */
+export function useBlockCook(id: number) {
+  const api = useApi()
+  const onSaved = useCookSaved(id)
+  return useMutation({
+    mutationFn: (reason: string) =>
+      api.request<CookDetail>(`/api/admin/cooks/${id}/block`, { method: 'POST', body: { reason } }),
+    onSuccess: onSaved,
+  })
+}
+
+/** Owner only: "Blokdan chiqarish" restores the status from before the block. */
+export function useUnblockCook(id: number) {
+  const api = useApi()
+  const onSaved = useCookSaved(id)
+  return useMutation({
+    mutationFn: (reason: string) =>
+      api.request<CookDetail>(`/api/admin/cooks/${id}/unblock`, { method: 'POST', body: { reason } }),
+    onSuccess: onSaved,
+  })
+}
+
 export function useCreateCookInvite() {
   const api = useApi()
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () =>
       api.request<InviteResponse>('/api/admin/invites', { method: 'POST', body: { type: 'cook' } }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.invites }),
   })
 }
 

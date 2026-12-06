@@ -1,4 +1,12 @@
 ---
+import { t } from '../i18n'
+import type { Lang } from '../i18n'
+
+interface Props {
+  lang: Lang
+}
+
+const { lang } = Astro.props
 
 // Icon paths on a 24×24 grid, drawn with a 1.8 stroke.
 const icons = {
@@ -13,53 +21,50 @@ const icons = {
 
 <section class="section section--tinted" id="imkoniyatlar" aria-labelledby="features-title">
   <div class="container">
-    <h2 class="section-title" id="features-title">Imkoniyatlar</h2>
+    <h2 class="section-title" id="features-title">{t(lang, 'features')}</h2>
     <ul class="features">
       <li class="feature">
         <svg class="feature__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           {icons.bot.map((d) => <path d={d} />)}
         </svg>
-        <h3>Oʻz botingiz</h3>
-        <p>Oshxonangiz nomi va rasmi bilan. Mijozlar xabarni sizdan olayotganini koʻradi.</p>
+        <h3>{t(lang, 'featureBotTitle')}</h3>
+        <p>{t(lang, 'featureBotText')}</p>
       </li>
       <li class="feature" data-feature="jamoaviy-bonus">
         <svg class="feature__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           {icons.gift.map((d) => <path d={d} />)}
         </svg>
-        <h3>Jamoaviy bonus</h3>
-        <p>Bitta manzildan (masalan, ofisdan) 10 ta buyurtma boʻlsa, yetkazish tekin. Hamkasblar bir-birini oʻzlari chaqiradi.</p>
+        <h3>{t(lang, 'featureBonusTitle')}</h3>
+        <p>{t(lang, 'featureBonusText')}</p>
       </li>
       <li class="feature" data-feature="qarz-daftari">
         <svg class="feature__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           {icons.ledger.map((d) => <path d={d} />)}
         </svg>
-        <h3>Qarz daftari</h3>
-        <p>
-          Har bir buyurtma va toʻlov daftarga oʻzi yoziladi, toʻlovni bir bosishda belgilaysiz. Mijoz qarzini Mini App’da
-          koʻradi.
-        </p>
-        <p class="feature__soon">Mijozlar balansi roʻyxati va haftalik eslatma</p>
+        <h3>{t(lang, 'featureLedgerTitle')}</h3>
+        <p>{t(lang, 'featureLedgerText')}</p>
+        <p class="feature__soon">{t(lang, 'featureLedgerMore')}</p>
       </li>
       <li class="feature">
         <svg class="feature__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           {icons.clock.map((d) => <path d={d} />)}
         </svg>
-        <h3>Qabul vaqti va porsiya limiti</h3>
-        <p>Vaqt tugasa, qabul oʻzi yopiladi. Taom tugasa, menyuda “Tugadi” chiqadi.</p>
+        <h3>{t(lang, 'featureDeadlineTitle')}</h3>
+        <p>{t(lang, 'featureDeadlineText')}</p>
       </li>
       <li class="feature">
         <svg class="feature__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           {icons.truck.map((d) => <path d={d} />)}
         </svg>
-        <h3>Yetkazish roʻyxati</h3>
-        <p>Manzil, qavat, moʻljal va masʼul shaxs boʻyicha, nuqtalar xaritada. Yigʻiladigan naqd summa ham koʻrsatiladi.</p>
+        <h3>{t(lang, 'featureDeliveryTitle')}</h3>
+        <p>{t(lang, 'featureDeliveryText')}</p>
       </li>
       <li class="feature" data-feature="hisobotlar">
         <svg class="feature__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           {icons.chart.map((d) => <path d={d} />)}
         </svg>
-        <h3>Hisobotlar</h3>
-        <p>Kunlik va oylik tushum, eng koʻp sotilgan taomlar, eng faol manzillar.</p>
+        <h3>{t(lang, 'featureReportsTitle')}</h3>
+        <p>{t(lang, 'featureReportsText')}</p>
       </li>
     </ul>
   </div>

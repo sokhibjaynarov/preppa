@@ -38,8 +38,13 @@ export type ApiClient = {
 
 /** Calls the same-origin `/api` (Caddy and the Vite dev server proxy it) with the session's bearer token. */
 export function createApiClient(token: string, fetchImpl: typeof fetch = (...args) => fetch(...args)): ApiClient {
+  return createHeaderClient({ Authorization: `Bearer ${token}` }, fetchImpl)
+}
+
+/** The same client with its own credential headers (the courier page sends `X-Courier-Token`, no bearer). */
+export function createHeaderClient(credentials: Record<string, string>, fetchImpl: typeof fetch = (...args) => fetch(...args)): ApiClient {
   async function send<T>(method: string, path: string, body?: BodyInit, json = false, signal?: AbortSignal): Promise<T> {
-    const headers: Record<string, string> = { Authorization: `Bearer ${token}` }
+    const headers: Record<string, string> = { ...credentials }
     if (json) headers['Content-Type'] = 'application/json'
 
     let response: Response

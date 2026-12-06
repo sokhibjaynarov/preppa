@@ -1,13 +1,21 @@
 ---
 import { config } from '../config'
+import { t } from '../i18n'
+import type { Lang } from '../i18n'
+
+interface Props {
+  lang: Lang
+}
+
+const { lang } = Astro.props
 ---
 
 <section class="final-wrap" aria-labelledby="final-title">
   <div class="container">
     <div class="final">
-      <h2 id="final-title">Ertangi menyuni Oshpazim orqali chiqaring</h2>
-      <p>Telegram’da yozing: botingizni bir kunda tayyorlab beramiz. Sinov davri bepul.</p>
-      <a class="btn btn--light" href={config.ctaUrl} data-cta>Telegram’da yozish</a>
+      <h2 id="final-title">{t(lang, 'finalTitle')}</h2>
+      <p>{t(lang, 'finalText')}</p>
+      <a class="btn btn--light" href={config.ctaUrl} data-cta>{t(lang, 'finalCta')}</a>
       <p class="handle">@{config.botUsername}</p>
     </div>
   </div>

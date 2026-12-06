@@ -47,6 +47,7 @@ public static class BotWebhookEndpoints
         services.AddScoped<BotCreationRequests>();
         services.AddScoped<GroupLinks>();
         services.AddScoped<SupportContact>();
+        services.AddScoped<BotTokenRefresher>();
         services.AddScoped<ManagedBotHandler>();
         services.AddScoped<BotProvisioner>();
         services.AddScoped<BotSetup>();
@@ -66,6 +67,7 @@ public static class BotWebhookEndpoints
         services.AddOptions<MenuPosts.MenuPostOptions>().BindConfiguration(MenuPosts.MenuPostOptions.SectionName);
         services.AddScoped<MenuPosts.MenuPostRenderer>();
         services.AddScoped<MenuPosts.MenuPostSender>();
+        services.AddSingleton<MenuPosts.ISlowCycleAlert, MenuPosts.SentrySlowCycleAlert>();
         services.AddHostedService<MenuPosts.MenuPostPublisher>();
         services.AddHostedService<MenuPosts.MenuPostUpdater>();
         return services;

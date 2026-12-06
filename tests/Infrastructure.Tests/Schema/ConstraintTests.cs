@@ -376,6 +376,65 @@ public sealed class ConstraintTests(PostgresFixture fixture)
             "ck_courier_links_token_or_revoked");
     }
 
+    [Theory]
+    [InlineData(false, true)] // a pending payment without its courier link
+    [InlineData(true, false)] // a pending payment without its order
+    public async Task Payments_PendingNeedsCourierLinkAndOrder(bool hasLink, bool hasOrder)
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        await using var db = fixture.CreateContext(cookId: null);
+        db.Payments.Add(new Payment
+        {
+            CookId = graph.CookId,
+            CookCustomerId = graph.CookCustomerId,
+            Amount = 1_000,
+            Method = PaymentMethod.Cash,
+            Status = PaymentStatus.Pending,
+            CourierLinkId = hasLink ? graph.CourierLinkId : null,
+            OrderId = hasOrder ? graph.OrderId : null,
+        });
+
+        await DbAssert.ViolatesAsync(PostgresErrorCodes.CheckViolation, () => db.SaveChangesAsync(Ct), "ck_payments_pending_courier");
+    }
+
+    [Fact]
+    public async Task Payments_OnePendingPerOrder()
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        await using var db = fixture.CreateContext(cookId: null);
+        db.Payments.Add(new Payment
+        {
+            CookId = graph.CookId,
+            CookCustomerId = graph.CookCustomerId,
+            Amount = 1_000,
+            Method = PaymentMethod.Cash,
+            Status = PaymentStatus.Pending,
+            CourierLinkId = graph.CourierLinkId,
+            OrderId = graph.OrderId,
+        });
+
+        await DbAssert.ViolatesAsync(PostgresErrorCodes.UniqueViolation, () => db.SaveChangesAsync(Ct), "ux_payments_pending_order");
+    }
+
+    [Fact]
+    public async Task Payments_OrderOfAnotherCook_IsRejected()
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        var other = await CookGraph.SeedAsync(fixture, Ct);
+        await using var db = fixture.CreateContext(cookId: null);
+        db.Payments.Add(new Payment
+        {
+            CookId = graph.CookId,
+            CookCustomerId = graph.CookCustomerId,
+            Amount = 1_000,
+            Method = PaymentMethod.Cash,
+            Status = PaymentStatus.Confirmed,
+            OrderId = other.OrderId,
+        });
+
+        await DbAssert.ViolatesAsync(PostgresErrorCodes.ForeignKeyViolation, () => db.SaveChangesAsync(Ct), null);
+    }
+
     [Fact]
     public async Task MenuPosts_PendingTargetHasNoMessage_ButAPostedOneMust()
     {

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using Oshpazim.Infrastructure.Images;
@@ -60,7 +61,7 @@ public static class DependencyInjection
         services.TryAddSingleton<IImageStore>(serviceProvider =>
         {
             var options = serviceProvider.GetRequiredService<IOptions<R2Options>>();
-            return options.Value.IsConfigured ? new R2ImageStore(options) : new UnconfiguredImageStore();
+            return options.Value.IsConfigured ? new R2ImageStore(options, serviceProvider.GetService<ILogger<R2ImageStore>>()) : new UnconfiguredImageStore();
         });
         services.AddSingleton<ImageUrls>();
         services.AddSingleton(new ImageGate());
@@ -82,6 +83,9 @@ public static class DependencyInjection
         services.AddScoped<Orders.OrderPayments>();
         services.AddScoped<Orders.CustomerPayments>();
         services.AddScoped<Menus.MenuCloser>();
+        services.AddScoped<Courier.CourierLinks>();
+        services.AddScoped<Courier.CourierPaymentConfirmations>();
+        services.AddScoped<Courier.CourierReconciliation>();
 
         // Singleton on purpose: every merge opens its own scope, so its context never inherits a request's tenant.
         services.AddSingleton<Users.CustomerProfileMerger>();

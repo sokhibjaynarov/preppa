@@ -1,4 +1,6 @@
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using Oshpazim.Domain.Users;
 
 namespace Oshpazim.Infrastructure.Tests.Migrations;
 
@@ -38,5 +40,27 @@ public sealed class MessageTemplateWordingTests(PostgresFixture fixture)
         // received goes with the keyboard removal; return carries the Mini App button (one markup per message).
         string[] expected = ["bot.location_received", "bot.location_request", "bot.location_request.button", "bot.location_return", "bot.location_return.button"];
         Assert.Equal(expected.SelectMany(key => new[] { key, key }), keys.Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// "ещё 1 заказ(а)", "пробный период 21 дней": a Russian noun after a count takes a different form for 1, 2–4 and 5+,
+    /// so a Russian template puts the caption before the number or a unit that never changes after it ("5 сум", "5 мин.").
+    /// </summary>
+    [Fact]
+    public async Task RussianTextsPutNoDeclinableNounAfterACount()
+    {
+        await using var db = fixture.CreateContext(cookId: null);
+        var nounAfterCount = new Regex(
+            @"\{(count|left|orders|customers|threshold|qty|days|trial_days)\}\s+(?!сум|шт\.|мин\.|дн\.|этаж)[а-яё(]",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        var texts = await db.MessageTemplates
+            .IgnoreQueryFilters()
+            .Where(template => template.CookId == null && template.Lang == Language.Ru)
+            .Select(template => new { template.Key, template.Text })
+            .ToListAsync(Ct);
+
+        Assert.Empty(texts.Where(template => nounAfterCount.IsMatch(template.Text) || template.Text.Contains("заказ(а)", StringComparison.Ordinal))
+            .Select(template => template.Key).Order(StringComparer.Ordinal));
     }
 }

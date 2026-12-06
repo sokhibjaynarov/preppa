@@ -17,7 +17,14 @@ public sealed class TenantFilterCoverageTests
     [
         typeof(AdminUser), typeof(PhoneVerificationRequest), typeof(LocationRequest), typeof(Plan), typeof(Setting), typeof(Invite), typeof(Broadcast),
         typeof(ReceivedUpdate), typeof(OutboxMessage), typeof(RegistrationDraft), typeof(AlertThrottle),
+        typeof(ImpersonationSession), typeof(WebhookCheck),
     ];
+
+    /// <summary>
+    /// Platform tables that still carry a <c>cook_id</c> (which cook was acted as or checked); they are not cook-owned,
+    /// so neither the tenant filter nor the cook_id concurrency token applies.
+    /// </summary>
+    private static bool IsPlatformTable(Type type) => PlatformTables.Contains(type);
 
     [Fact]
     public void EveryEntityWithCookId_AndCookAndUser_HaveTenantFilter()
@@ -26,7 +33,7 @@ public sealed class TenantFilterCoverageTests
             .Where(entityType => entityType.FindProperty("CookId") is not null
                 || entityType.ClrType == typeof(Cook)
                 || entityType.ClrType == typeof(User))
-            .Where(entityType => !TenantModel.HasTenantFilter(entityType))
+            .Where(entityType => !TenantModel.HasTenantFilter(entityType) && !IsPlatformTable(entityType.ClrType))
             .Select(entityType => entityType.ClrType.Name)
             .ToArray();
 
@@ -83,6 +90,7 @@ public sealed class TenantFilterCoverageTests
         var notToken = TenantModel.Model.GetEntityTypes()
             .Where(entityType => entityType.FindProperty(nameof(ICookOwned.CookId)) is not null
                 && entityType.FindPrimaryKey() is not null)
+            .Where(entityType => !IsPlatformTable(entityType.ClrType))
             .Where(entityType => !entityType.FindProperty(nameof(ICookOwned.CookId))!.IsConcurrencyToken)
             .Select(entityType => entityType.ClrType.Name)
             .ToArray();

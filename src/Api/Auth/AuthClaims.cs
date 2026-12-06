@@ -23,4 +23,21 @@ public static class AuthClaims
     /// session that every writing <c>/api/customer</c> endpoint refuses with 403 <c>cook_preview</c>.
     /// </summary>
     public const string Preview = "preview";
+
+    /// <summary>
+    /// "Oshpaz nomidan kirish": the <c>impersonation_sessions.id</c> of an admin acting as the cook. Its token is a cook
+    /// token whose <see cref="Subject"/> is the admin's <c>users.id</c>; every request re-checks the session
+    /// (<see cref="AdminTokenRevalidation"/>), and the cook panel gate (<see cref="TenantEndpointExtensions.RequireCookTenant"/>)
+    /// refuses writes in a read-only session and the actions no admin may take as the cook.
+    /// </summary>
+    public const string Impersonation = "imp";
+
+    /// <summary><c>true</c> when the impersonation session may write (owner only, chosen at the start).</summary>
+    public const string ImpersonationWrite = "imp_write";
+
+    /// <summary>
+    /// The admin's role (<c>owner</c> or <c>support</c>) when the impersonation code was exchanged: a session lives only
+    /// while <c>admin_users</c> still has that role (plan decision 5: any role change ends it).
+    /// </summary>
+    public const string ImpersonationRole = "imp_role";
 }

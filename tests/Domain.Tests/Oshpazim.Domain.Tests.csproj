@@ -17,4 +17,9 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Shared with the Mini App's address.test.ts: one set of cases for both address detail formatters. -->
+    <None Include="..\fixtures\address-details.json" Link="fixtures\address-details.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

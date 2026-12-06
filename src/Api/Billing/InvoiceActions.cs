@@ -119,20 +119,14 @@ public sealed class InvoiceActions(
     }
 
     /// <summary>
-    /// After a payment or a cancellation: trial → active (payment only), past_due → active when no pending invoice is
-    /// past its due time. Returns the cook's status. Caller holds the cook lock.
+    /// After a payment or a cancellation: <see cref="CookStatusRecovery.Next"/> (trial → active on payment only, past_due →
+    /// active when no pending invoice is past its due time). Returns the cook's status. Caller holds the cook lock.
     /// </summary>
     private async Task<CookStatus> RecoverAsync(long cookId, long actorUserId, DateTimeOffset now, bool firstPayment, CancellationToken cancellationToken)
     {
         var cook = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).SingleAsync(row => row.Id == cookId, cancellationToken);
-        var overdue = await db.Invoices.IgnoreQueryFilters([TenantFilter.Name])
-            .AnyAsync(invoice => invoice.CookId == cookId && invoice.Status == InvoiceStatus.Pending && invoice.DueAt < now, cancellationToken);
-        var next = cook.Status switch
-        {
-            CookStatus.Trial when firstPayment => CookStatus.Active,
-            CookStatus.PastDue when !overdue => CookStatus.Active,
-            _ => cook.Status,
-        };
+        var overdue = await CookStatusRecovery.HasOverdueAsync(db, cookId, now, cancellationToken);
+        var next = CookStatusRecovery.Next(cook.Status, paid: firstPayment, overdue);
         if (next != cook.Status)
         {
             db.AuditLog.Add(StatusAudit(AuditActorType.Owner, actorUserId, cookId, cook.Status, next, firstPayment ? "invoice_paid" : "invoice_cancelled"));

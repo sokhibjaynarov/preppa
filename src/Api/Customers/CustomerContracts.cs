@@ -12,7 +12,9 @@ namespace Oshpazim.Api.Customers;
 
 /// <param name="CreditAllowed">The cook takes credit ("nasiya") orders.</param>
 /// <param name="BotUsername">The cook's bot (the session's): the map fallback opens its chat to send the location.</param>
-public sealed record CustomerCookHeader(string Name, string? PhotoUrl, bool CreditAllowed, string? BotUsername = null);
+/// <param name="DebtRemindersEnabled">The cook sends the weekly debt reminder: the profile shows its switch only then.</param>
+public sealed record CustomerCookHeader(
+    string Name, string? PhotoUrl, bool CreditAllowed, string? BotUsername, bool DebtRemindersEnabled);
 
 /// <param name="Phone">E.164, once verified (only the bot webhook sets it).</param>
 public sealed record CustomerUserResponse(string FirstName, string? Phone, Language Language);
@@ -77,7 +79,10 @@ public sealed record CustomerOrderAddress(
 
 /// <param name="Address">Null until the customer picks one from a group's addresses.</param>
 /// <param name="CanMessage">The cook's bot may message the customer (<c>requestWriteAccess</c> or a message to the bot).</param>
-public sealed record CustomerProfileResponse(long Id, CustomerAddressResponse? Address, bool CanMessage, bool RemindersEnabled);
+/// <param name="RemindersEnabled">The deadline reminder (15 minutes before the close).</param>
+/// <param name="DebtRemindersEnabled">The cook's weekly debt reminder may reach the customer (on unless they turned it off).</param>
+public sealed record CustomerProfileResponse(
+    long Id, CustomerAddressResponse? Address, bool CanMessage, bool RemindersEnabled, bool DebtRemindersEnabled);
 
 /// <param name="PhoneVerified">The customer's own contact reached this cook's bot (or they already have a profile here).</param>
 /// <param name="Profile">The customer's profile at this cook; null until onboarding creates it.</param>
@@ -88,7 +93,9 @@ public sealed record CustomerMeResponse(
 /// <summary>Every field optional: only the given ones change.</summary>
 /// <param name="AddressId">The new default: the customer's own active personal address, or one linked to <paramref name="Group"/>.</param>
 /// <param name="Group">The signed group ref the Mini App was opened with (<c>&lt;groupId&gt;_&lt;signature&gt;</c>).</param>
-public sealed record CustomerProfilePatch(string? FirstName, Language? Language, bool? RemindersEnabled, long? AddressId, string? Group);
+/// <param name="DebtRemindersEnabled">The weekly debt reminder for this customer at this cook only.</param>
+public sealed record CustomerProfilePatch(
+    string? FirstName, Language? Language, bool? RemindersEnabled, long? AddressId, string? Group, bool? DebtRemindersEnabled);
 
 /// <param name="Remaining">Portions left; null when the dish has no limit.</param>
 /// <param name="SoldOut">No portions left, or the cook marked it "tugadi".</param>

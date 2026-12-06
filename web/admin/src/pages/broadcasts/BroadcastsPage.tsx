@@ -1,0 +1,34 @@
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { Heading } from '@astryxdesign/core/Heading'
+import { Link } from '@astryxdesign/core/Link'
+import { useIsOwner } from '../../auth/adminSessionContext.ts'
+import { Page } from '../../components/Page.tsx'
+import { t } from '../../i18n/index.ts'
+import { BroadcastComposer } from './BroadcastComposer.tsx'
+import { BroadcastHistory } from './BroadcastHistory.tsx'
+
+/** "Xabarnoma" (SPEC "Super-admin panel": owner only, support gets a 403 screen). */
+export function BroadcastsPage() {
+  const isOwner = useIsOwner()
+
+  if (!isOwner) {
+    return (
+      <Page label={t('broadcasts.title')}>
+        <EmptyState
+          title={t('broadcasts.forbidden')}
+          headingLevel={1}
+          description={t('broadcasts.forbiddenDescription')}
+          actions={<Link href="/">{t('notFound.home')}</Link>}
+        />
+      </Page>
+    )
+  }
+
+  return (
+    <Page label={t('broadcasts.title')}>
+      <Heading level={1}>{t('broadcasts.title')}</Heading>
+      <BroadcastComposer />
+      <BroadcastHistory />
+    </Page>
+  )
+}

@@ -22,6 +22,7 @@ public sealed record RegisteredCook(long CookId, long OwnerUserId, long OwnerTel
 /// SPEC "Buyruqlar" (platform <c>/start</c> with <c>c_</c>, <c>i_</c>, <c>src_</c>), "Oshpaz paneli" 1 (name, phone,
 /// district, photo, then "Botimni yaratish"), "Oshpaz botini yaratish" step 2.
 /// </summary>
+[Collection(Oshpazim.Api.Tests.Billing.BillingCollection.Name)]
 public sealed class PlatformBotTests(ApiPostgresFixture fixture)
 {
     internal const string PlatformUsername = "bot123456789_bot";
@@ -191,7 +192,15 @@ public sealed class PlatformBotTests(ApiPostgresFixture fixture)
         Assert.Matches("^nodira_[a-z0-9]{6}_bot$", first.SuggestedUsername);
         Assert.Matches("^nodira_[a-z0-9]{6}_bot$", second.SuggestedUsername);
         Assert.NotEqual(first.SuggestedUsername, second.SuggestedUsername);
-        Assert.DoesNotContain(first.CookId.ToString(CultureInfo.InvariantCulture), first.SuggestedUsername, StringComparison.Ordinal);
+
+        // The shape is fixed (name, 6 random characters, "bot"), so the cook id can only be a whole segment of its own: the
+        // name part is "nodira" and the random part is exactly 6 characters, never "_<id>_". The id's digits may still
+        // occur inside the random 6 characters by chance, which says nothing about a leak.
+        var segments = first.SuggestedUsername.Split('_');
+        Assert.Equal(["nodira", "bot"], [segments[0], segments[^1]]);
+        Assert.Equal(3, segments.Length);
+        Assert.Equal(6, segments[1].Length);
+        Assert.DoesNotContain("_" + first.CookId.ToString(CultureInfo.InvariantCulture) + "_", first.SuggestedUsername, StringComparison.Ordinal);
     }
 
     [Fact]

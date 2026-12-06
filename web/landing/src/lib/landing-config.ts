@@ -1,5 +1,8 @@
 // Pure helpers for the build-time configuration. No import.meta here, so
 // `node --test` can import this file directly (tests/unit/config.test.ts).
+// One config for both pages (/ and /ru/): price, bot username and contacts.
+import { t } from '../i18n/index.ts'
+import type { Lang } from '../i18n/index.ts'
 
 export type Env = Readonly<Record<string, string | boolean | undefined>>
 
@@ -15,7 +18,8 @@ export interface LandingConfig {
   readonly phone: Contact | null
   readonly telegram: Contact | null
   readonly cfAnalyticsToken: string | null
-  readonly siteUrl: string | null
+  /** Origin of the public site, e.g. https://oshpazim.uz: canonical, hreflang and og:image are absolute on it. */
+  readonly siteUrl: string
 }
 
 const TELEGRAM_USERNAME = /^[A-Za-z0-9_]{5,32}$/
@@ -38,10 +42,12 @@ export function ctaUrlFor(botUsername: string): string {
   return `https://t.me/${botUsername}?start=src_landing`
 }
 
-/** FAQ "Narxi qancha?" answer: without a price there is no price sentence at all. */
-export function priceAnswer(priceMonthly: string | null): string {
-  const trial = 'Sinov davri bepul.'
-  return priceMonthly ? `${trial} Keyin oyiga ${priceMonthly} soʻm.` : trial
+/**
+ * FAQ "Narxi qancha?" answer in the page language: without a price there is no price sentence at all.
+ * Both pages pass the same `priceMonthly` (one config), only the words differ.
+ */
+export function priceAnswer(priceMonthly: string | null, lang: Lang): string {
+  return priceMonthly ? t(lang, 'faqPriceMonthly', { price: priceMonthly }) : t(lang, 'faqPriceFree')
 }
 
 export function parseLandingConfig(env: Env): LandingConfig {
@@ -76,20 +82,23 @@ export function parseLandingConfig(env: Env): LandingConfig {
     throw new LandingConfigError('PUBLIC_CF_ANALYTICS_TOKEN has unexpected characters (letters, digits, "-", "_" only).')
   }
 
+  // Required: Google ignores a relative hreflang, and link previews need an absolute og:image.
   const siteRaw = read(env, 'PUBLIC_SITE_URL')
-  let siteUrl: string | null = null
-  if (siteRaw) {
-    let parsed: URL
-    try {
-      parsed = new URL(siteRaw)
-    } catch {
-      throw new LandingConfigError(`PUBLIC_SITE_URL "${siteRaw}" is not a URL (e.g. https://oshpazim.uz).`)
-    }
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-      throw new LandingConfigError(`PUBLIC_SITE_URL "${siteRaw}" must be an http(s) URL.`)
-    }
-    siteUrl = parsed.origin
+  if (!siteRaw) {
+    throw new LandingConfigError(
+      'PUBLIC_SITE_URL is required: the public origin, an absolute https:// URL (e.g. https://oshpazim.uz). Canonical, hreflang and og:image are built on it. See web/landing/.env.example.',
+    )
   }
+  let parsed: URL
+  try {
+    parsed = new URL(siteRaw)
+  } catch {
+    throw new LandingConfigError(`PUBLIC_SITE_URL "${siteRaw}" is not an absolute URL (e.g. https://oshpazim.uz).`)
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new LandingConfigError(`PUBLIC_SITE_URL "${siteRaw}" must be an http(s) URL (e.g. https://oshpazim.uz).`)
+  }
+  const siteUrl = parsed.origin
 
   return {
     botUsername,

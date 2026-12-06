@@ -1,28 +1,33 @@
 import { buttonClass, listClass, rowButtonClass } from '../../ui/helpers.ts'
 import { t } from '../../i18n/index.ts'
 import { Empty, ErrorText, Loading, Screen, Section } from '../../ui/ui.tsx'
+import { useImpersonation } from '../impersonation.ts'
 import { useGroupLink, useGroups } from '../queries.ts'
 import { useNavigation } from '../routes.ts'
 
 /**
  * Guruhlar: the "add the bot to a group" link (startgroup=g_<token>) and the linked groups. A group appears here
- * within a minute of the bot being added (SPEC acceptance, step 4).
+ * within a minute of the bot being added (SPEC acceptance, step 4). An admin acting as the cook gets no link (it would
+ * link any group to the cook; 403 impersonation_not_allowed), so it is not even asked for.
  */
 export function GroupsScreen() {
   const navigation = useNavigation()
   const groups = useGroups()
-  const link = useGroupLink()
+  const impersonating = useImpersonation() !== null
+  const link = useGroupLink(!impersonating)
 
   return (
     <Screen title={t('groupsNav')}>
-      <Section>
-        {link.data && (
-          <a className={buttonClass('primary', true)} href={link.data.link} target="_blank" rel="noreferrer">
-            {t('groupLink')}
-          </a>
-        )}
-        <ErrorText error={link.error} />
-      </Section>
+      {!impersonating && (
+        <Section>
+          {link.data && (
+            <a className={buttonClass('primary', true)} href={link.data.link} target="_blank" rel="noreferrer">
+              {t('groupLink')}
+            </a>
+          )}
+          <ErrorText error={link.error} />
+        </Section>
+      )}
       {groups.isPending && <Loading />}
       <ErrorText error={groups.error} onRetry={() => void groups.refetch()} />
       {groups.data && groups.data.length === 0 && <Empty text={t('noGroups')} />}

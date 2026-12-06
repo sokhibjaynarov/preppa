@@ -35,7 +35,7 @@ public sealed class MenuEndpointsTests(ApiPostgresFixture fixture)
         var item = Assert.Single(menu.Items);
         Assert.Equal((plov.Id, "Plov", 32_000L, (int?)20, 0, false), (item.DishId, item.Name, item.Price, item.PortionLimit, item.SoldCount, item.SoldOut));
         Assert.Equal(menu.Id, (await api.GetAsync<MenuResponse>($"/api/cook/menus/{menu.Id}")).Id);
-        Assert.Contains(menu.Id, (await api.GetAsync<List<MenuResponse>>("/api/cook/menus")).Select(m => m.Id));
+        Assert.Contains(menu.Id, (await api.GetAsync<List<MenuListItem>>("/api/cook/menus")).Select(m => m.Id));
     }
 
     [Fact]
@@ -263,6 +263,27 @@ public sealed class MenuEndpointsTests(ApiPostgresFixture fixture)
         Assert.Equal((item.Price, item.PortionLimit, 3), (after.Price, after.PortionLimit, after.SoldCount));
     }
 
+    /// <summary>
+    /// One PATCH is one transaction: on a draft (the only state that still takes a price), a new price sent with a limit
+    /// below the portions already sold is 409 <c>limit_below_sold</c>, and the price stays as it was too.
+    /// </summary>
+    [Fact]
+    public async Task Patch_PriceWithLimitBelowSold_Is409_AndThePriceIsUnchanged()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var menu = await DraftAsync(api);
+        var item = menu.Items[0];
+        await SetSoldAsync(item.Id, 3);
+
+        using var response = await api.Client.PatchAsJsonAsync(
+            $"/api/cook/menus/{menu.Id}/items/{item.Id}", new { price = item.Price + 1_000, portionLimit = 2 }, CookApi.Json, Ct);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("limit_below_sold", await DishEndpointsTests.CodeAsync(response));
+        var after = (await api.GetAsync<MenuResponse>($"/api/cook/menus/{menu.Id}")).Items.Single();
+        Assert.Equal((MenuStatus.Draft, item.Price, item.PortionLimit, 3), (menu.Status, after.Price, after.PortionLimit, after.SoldCount));
+    }
+
     [Fact]
     public async Task CloseNow_MovesDeadlineToNow()
     {
@@ -300,9 +321,61 @@ public sealed class MenuEndpointsTests(ApiPostgresFixture fixture)
         ];
 
         Assert.All(responses, response => Assert.Equal(HttpStatusCode.NotFound, response.StatusCode));
-        Assert.DoesNotContain(menuB.Id, (await a.GetAsync<List<MenuResponse>>("/api/cook/menus")).Select(m => m.Id));
+        Assert.DoesNotContain(menuB.Id, (await a.GetAsync<List<MenuListItem>>("/api/cook/menus")).Select(m => m.Id));
         var untouched = await b.GetAsync<MenuResponse>($"/api/cook/menus/{menuB.Id}");
         Assert.Equal((menuB.DeadlineAt, false, 1), (untouched.DeadlineAt, untouched.Items[0].SoldOut, untouched.Items.Count));
+    }
+
+    // ---- List ----
+
+    [Fact]
+    public async Task List_ItemsHaveOnlyIdDateDeadlineAndStatus_NewestFirst_FromFilterApplies()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var plov = await DishAsync(api, "Plov", 30_000);
+        var first = await api.PostAsync<MenuResponse>("/api/cook/menus", MenuBody(Tomorrow.AddDays(1), (plov.Id, 30_000, 5)));
+        var third = await api.PostAsync<MenuResponse>("/api/cook/menus", MenuBody(Tomorrow.AddDays(3), (plov.Id, 30_000, 5)));
+        var second = await api.PostAsync<MenuResponse>("/api/cook/menus", MenuBody(Tomorrow.AddDays(2), (plov.Id, 30_000, 5)));
+        await api.PostAsync<MenuResponse>($"/api/cook/menus/{second.Id}/publish", new { groupIds = Array.Empty<long>() });
+
+        using var response = await api.Client.GetAsync("/api/cook/menus", Ct);
+        response.EnsureSuccessStatusCode();
+        var rows = (await response.Content.ReadFromJsonAsync<System.Text.Json.Nodes.JsonArray>(Ct))!;
+
+        Assert.Equal([third.Id, second.Id, first.Id], rows.Select(row => row!["id"]!.GetValue<long>()));
+        Assert.All(rows, row => Assert.Equal(["id", "date", "deadlineAt", "status"], row!.AsObject().Select(pair => pair.Key)));
+        Assert.Equal(["draft", "open", "draft"], rows.Select(row => row!["status"]!.GetValue<string>()));
+        Assert.Equal(third.Date.ToString("yyyy-MM-dd"), rows[0]!["date"]!.GetValue<string>());
+        Assert.Equal(third.DeadlineAt, rows[0]!["deadlineAt"]!.GetValue<DateTimeOffset>());
+
+        var filtered = await api.GetAsync<List<MenuListItem>>($"/api/cook/menus?from={Tomorrow.AddDays(2):yyyy-MM-dd}");
+        Assert.Equal([third.Id, second.Id], filtered.Select(item => item.Id));
+    }
+
+    [Fact]
+    public async Task List_ReturnsAtMost100Menus_NewestFirst()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var start = Tomorrow;
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+            db.DailyMenus.AddRange(Enumerable.Range(0, 102).Select(offset => new DailyMenu
+            {
+                CookId = api.Cook.CookId,
+                Date = start.AddDays(offset),
+                DeadlineAt = TashkentTime.At(start.AddDays(offset), new TimeOnly(10, 30)),
+                Status = MenuStatus.Closed,
+            }));
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var items = await api.GetAsync<List<MenuListItem>>("/api/cook/menus");
+
+        Assert.Equal(100, items.Count);
+        Assert.Equal(start.AddDays(101), items[0].Date);
+        Assert.Equal(start.AddDays(2), items[^1].Date);
+        Assert.All(items, item => Assert.Equal(MenuStatus.Closed, item.Status));
     }
 
     // ---- helpers ----

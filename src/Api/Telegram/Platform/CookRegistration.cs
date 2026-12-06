@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Oshpazim.Api.Admin;
 using Oshpazim.Domain.Analytics;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Platform;
@@ -54,10 +55,6 @@ public sealed record RegistrationResult(RegistrationState State, long? CookId = 
 public sealed class CookRegistration(OshpazimDbContext db, TelegramUserStore users, TimeProvider time)
 {
     public const string InviteSource = "invite";
-
-    public const string TrialDaysSetting = "trial_days";
-
-    public const int DefaultTrialDays = 14;
 
     public const int MaxDistrictLength = 64;
 
@@ -205,7 +202,8 @@ public sealed class CookRegistration(OshpazimDbContext db, TelegramUserStore use
             District = draft.District,
             PhotoFileId = photoFileId,
             Status = CookStatus.Trial,
-            TrialEndsAt = now.AddDays(await TrialDaysAsync(cancellationToken)),
+            TrialEndsAt = now.AddDays(await PlatformSettings.TrialDaysAsync(db, cancellationToken)),
+            WorkDays = await PlatformSettings.DefaultWorkDaysAsync(db, cancellationToken),
             Source = draft.Source,
             CreatedAt = now,
         };
@@ -318,17 +316,4 @@ public sealed class CookRegistration(OshpazimDbContext db, TelegramUserStore use
             .ExecuteUpdateAsync(
                 setters => setters.SetProperty(invite => invite.UsedBy, userId).SetProperty(invite => invite.UsedAt, now),
                 cancellationToken) == 1;
-
-    private async Task<int> TrialDaysAsync(CancellationToken cancellationToken)
-    {
-        var value = await db.Settings
-            .Where(setting => setting.Key == TrialDaysSetting)
-            .Select(setting => setting.Value)
-            .SingleOrDefaultAsync(cancellationToken);
-        return value is not null
-            && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var days)
-            && days is > 0 and <= 365
-            ? days
-            : DefaultTrialDays;
-    }
 }

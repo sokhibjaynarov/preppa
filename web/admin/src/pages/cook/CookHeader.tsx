@@ -1,13 +1,25 @@
 import { Avatar } from '@astryxdesign/core/Avatar'
 import { Badge } from '@astryxdesign/core/Badge'
+import { Button } from '@astryxdesign/core/Button'
 import { Heading } from '@astryxdesign/core/Heading'
 import { HStack, VStack } from '@astryxdesign/core/Layout'
 import { Link } from '@astryxdesign/core/Link'
+import { useState } from 'react'
 import type { CookDetail } from '../../api/types.ts'
+import { useIsOwner } from '../../auth/adminSessionContext.ts'
 import { t } from '../../i18n/index.ts'
 import { cookStatusLabel, cookStatusVariant } from '../../i18n/labels.ts'
+import { BlockDialog } from './BlockDialog.tsx'
+import { ImpersonateDialog } from './ImpersonateDialog.tsx'
+import { TelegramLinkButton } from './TelegramLinkButton.tsx'
+
+type OpenDialog = 'impersonate' | 'block' | 'unblock' | null
 
 export function CookHeader({ cook }: { cook: CookDetail }) {
+  const isOwner = useIsOwner()
+  const [dialog, setDialog] = useState<OpenDialog>(null)
+  const isBlocked = cook.status === 'suspended'
+
   return (
     <HStack gap={4} vAlign="center" wrap="wrap">
       <Avatar src={cook.photoUrl ?? undefined} name={cook.name} size="lg" tooltip={false} />
@@ -28,7 +40,22 @@ export function CookHeader({ cook }: { cook: CookDetail }) {
             </Link>
           )}
         </HStack>
+        <HStack gap={2} vAlign="center" wrap="wrap" role="group" aria-label={t('cook.actions')}>
+          <Button label={t('cook.impersonate')} onClick={() => setDialog('impersonate')} />
+          <TelegramLinkButton link={cook.telegramLink} />
+          {isOwner && (
+            <Button
+              label={isBlocked ? t('cook.unblock') : t('cook.block')}
+              variant={isBlocked ? 'secondary' : 'destructive'}
+              onClick={() => setDialog(isBlocked ? 'unblock' : 'block')}
+            />
+          )}
+        </HStack>
       </VStack>
+      {dialog === 'impersonate' && <ImpersonateDialog cook={cook} onClose={() => setDialog(null)} />}
+      {isOwner && (dialog === 'block' || dialog === 'unblock') && (
+        <BlockDialog cook={cook} mode={dialog} onClose={() => setDialog(null)} />
+      )}
     </HStack>
   )
 }

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Oshpazim.Domain.Analytics;
 using Oshpazim.Domain.Orders;
+using Oshpazim.Infrastructure.Audit;
 using Oshpazim.Infrastructure.Orders;
 using Oshpazim.Infrastructure.Persistence.Views;
 using Oshpazim.Infrastructure.Reports;
@@ -88,7 +89,7 @@ internal static class ReportMoney
         await using (var db = fixture.CreateContext(seed.CookId))
         {
             var result = await new CustomerPayments(db, clock).RecordAsync(
-                customer, Guid.NewGuid(), amount, Domain.Finance.PaymentMethod.Cash, null, seed.OwnerUserId, cancellationToken);
+                customer, Guid.NewGuid(), amount, Domain.Finance.PaymentMethod.Cash, null, AuditActor.Cook(seed.OwnerUserId), cancellationToken);
             Assert.Null(result.Error);
         }
 

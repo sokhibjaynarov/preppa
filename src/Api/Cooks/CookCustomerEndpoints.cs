@@ -28,23 +28,28 @@ public static class CookCustomerEndpoints
 
         // Step 10: every row carries the customer's debt and limit; sort=debt (and debtOnly) puts debtors first for
         // "Mijozlar va qarzlar"; the default (the order form's picker) stays by name. At most 200 rows (decision 13).
-        group.MapGet("", async (string? query, string? sort, bool? debtOnly, OshpazimDbContext db, CancellationToken cancellationToken) =>
+        // A support admin acting as the cook sees phones masked, so the query matches names only: a phone search would
+        // tell the digits the mask hides.
+        group.MapGet("", async (
+            string? query, string? sort, bool? debtOnly, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
         {
             var customers = db.CookCustomers.AsNoTracking();
             if (!string.IsNullOrWhiteSpace(query))
             {
                 var pattern = $"%{EscapeLike(query.Trim())}%";
-                customers = customers.Where(customer =>
-                    EF.Functions.ILike(customer.User.FirstName, pattern, "\\")
-                    || (customer.User.Phone != null && EF.Functions.ILike(customer.User.Phone, pattern, "\\")));
+                customers = viewer.MasksPhones
+                    ? customers.Where(customer => EF.Functions.ILike(customer.User.FirstName, pattern, "\\"))
+                    : customers.Where(customer =>
+                        EF.Functions.ILike(customer.User.FirstName, pattern, "\\")
+                        || (customer.User.Phone != null && EF.Functions.ILike(customer.User.Phone, pattern, "\\")));
             }
 
             return TypedResults.Ok(await CookCustomerDebtEndpoints.ListAsync(
-                db, customers, byDebt: string.Equals(sort, "debt", StringComparison.Ordinal), debtOnly == true, cancellationToken));
+                db, customers, byDebt: string.Equals(sort, "debt", StringComparison.Ordinal), debtOnly == true, viewer, cancellationToken));
         });
 
         group.MapPost("", async Task<Results<Created<CookCustomerResponse>, ValidationProblem, ProblemHttpResult>> (
-            PhoneCustomerRequest request, ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken) =>
+            PhoneCustomerRequest request, ClaimsPrincipal user, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
         {
             var errors = new Dictionary<string, string[]>();
             var name = request.Name?.Trim();
@@ -86,7 +91,8 @@ public static class CookCustomerEndpoints
             await db.SaveChangesAsync(cancellationToken);
             return TypedResults.Created(
                 $"/api/cook/customers/{profile.Id}",
-                new CookCustomerResponse(profile.Id, profile.UserId, name!, phone, profile.DefaultAddressId, ManagedByCook: true));
+                new CookCustomerResponse(
+                    profile.Id, profile.UserId, name!, viewer.Phone(phone), profile.DefaultAddressId, ManagedByCook: true, profile.DebtRemindersEnabled));
         });
 
         group.MapGet("{id:long}/addresses", ListAddressesAsync);
@@ -99,7 +105,7 @@ public static class CookCustomerEndpoints
 
     /// <summary>The customer's active personal addresses; the cook sees them for any customer.</summary>
     private static async Task<Results<Ok<List<PersonalAddressResponse>>, NotFound>> ListAddressesAsync(
-        long id, OshpazimDbContext db, CancellationToken cancellationToken)
+        long id, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken)
     {
         if (!await db.CookCustomers.AnyAsync(customer => customer.Id == id, cancellationToken))
         {
@@ -108,7 +114,7 @@ public static class CookCustomerEndpoints
 
         var rows = await Personal(db, id).AsNoTracking().Where(address => address.Active)
             .OrderBy(address => address.Name).ThenBy(address => address.Id).ToListAsync(cancellationToken);
-        return TypedResults.Ok(rows.Select(AddressView.ForCook).ToList());
+        return TypedResults.Ok(rows.Select(address => AddressView.ForCook(address, viewer)).ToList());
     }
 
     /// <summary>
@@ -116,7 +122,7 @@ public static class CookCustomerEndpoints
     /// is optional, the text then required. The first address becomes the customer's default.
     /// </summary>
     private static async Task<Results<Created<PersonalAddressResponse>, ValidationProblem, ProblemHttpResult>> CreateAddressAsync(
-        long id, AddressFields request, ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken)
+        long id, AddressFields request, ClaimsPrincipal user, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken)
     {
         if (await ManagedProfileAsync(db, id, cancellationToken) is { Problem: { } problem })
         {
@@ -141,11 +147,11 @@ public static class CookCustomerEndpoints
         await db.CookCustomers.Where(customer => customer.Id == id && customer.DefaultAddressId == null)
             .ExecuteUpdateAsync(set => set.SetProperty(customer => customer.DefaultAddressId, address.Id), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return TypedResults.Created($"/api/cook/customers/{id}/addresses/{address.Id}", AddressView.ForCook(address));
+        return TypedResults.Created($"/api/cook/customers/{id}/addresses/{address.Id}", AddressView.ForCook(address, viewer));
     }
 
     private static async Task<Results<Ok<PersonalAddressResponse>, ValidationProblem, ProblemHttpResult>> UpdateAddressAsync(
-        long id, long addressId, AddressFields request, OshpazimDbContext db, CancellationToken cancellationToken)
+        long id, long addressId, AddressFields request, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken)
     {
         if (await ManagedProfileAsync(db, id, cancellationToken) is { Problem: { } problem })
         {
@@ -171,7 +177,7 @@ public static class CookCustomerEndpoints
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.Ok(AddressView.ForCook(address));
+        return TypedResults.Ok(AddressView.ForCook(address, viewer));
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeactivateAddressAsync(

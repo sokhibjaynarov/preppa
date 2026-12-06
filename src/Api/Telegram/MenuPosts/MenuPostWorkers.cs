@@ -15,6 +15,9 @@ public sealed class MenuPostOptions
 
     /// <summary>How often posted menu posts are checked for a changed text (SPEC: at most every 30 seconds).</summary>
     public TimeSpan UpdateInterval { get; set; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>An update cycle longer than this logs a warning; three such cycles in a row alert Sentry once.</summary>
+    public TimeSpan SlowCycleWarning { get; set; } = TimeSpan.FromSeconds(20);
 }
 
 /// <summary>A menu was published, or a post was sent for retry.</summary>
@@ -120,8 +123,11 @@ public sealed class MenuPostUpdater(
     IOptions<MenuPostOptions> options,
     MenuPostUpdateSignal signal,
     TimeProvider time,
+    ISlowCycleAlert slowAlert,
     ILogger<MenuPostUpdater> logger) : BackgroundService
 {
+    private readonly SlowCycleReporter cycles = new(logger, new SlowCycleMonitor(options.Value.SlowCycleWarning), slowAlert);
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
@@ -129,7 +135,20 @@ public sealed class MenuPostUpdater(
             try
             {
                 await signal.WaitAsync(options.Value.UpdateInterval, time, stoppingToken);
-                await RunOnceAsync(stoppingToken);
+                var started = time.GetTimestamp();
+                int posts;
+                try
+                {
+                    posts = await RunOnceAsync(stoppingToken);
+                }
+                catch (Exception) when (!stoppingToken.IsCancellationRequested)
+                {
+                    // A failed cycle still took this long: it counts towards "slow" (the caller logs the error).
+                    cycles.Report(0, time.GetElapsedTime(started), failed: true);
+                    throw;
+                }
+
+                cycles.Report(posts, time.GetElapsedTime(started), failed: false);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -142,7 +161,7 @@ public sealed class MenuPostUpdater(
         }
     }
 
-    private async Task RunOnceAsync(CancellationToken cancellationToken)
+    private async Task<int> RunOnceAsync(CancellationToken cancellationToken)
     {
         List<long> posted;
         await using (var scope = scopes.CreateAsyncScope())
@@ -175,6 +194,8 @@ public sealed class MenuPostUpdater(
                 logger.LogWarning("Menu post {PostId} update failed: {ExceptionType}.", postId, exception.GetType().Name);
             }
         }
+
+        return posted.Count;
     }
 
     private async Task UpdateAsync(IServiceProvider services, long postId, CancellationToken cancellationToken)

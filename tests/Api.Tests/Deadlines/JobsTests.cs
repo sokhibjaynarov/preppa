@@ -52,7 +52,7 @@ public sealed class JobsTests(ApiPostgresFixture fixture)
     {
         var services = fixture.Services;
         var world = await CustomerApi.SeedWorldAsync(services);
-        var (customer, _) = await OrderAsync(fixture, world, "Dilnoza");
+        var (customer, orderId) = await OrderAsync(fixture, world, "Dilnoza");
         var now = DateTimeOffset.UtcNow;
         var (linkId, liveLinkId, paymentId, expired, used, live) = await WithDbAsync(services, async db =>
         {
@@ -71,7 +71,7 @@ public sealed class JobsTests(ApiPostgresFixture fixture)
             var payment = new Payment
             {
                 CookId = world.Cook.CookId, CookCustomerId = customer.ProfileId!.Value, Amount = 35_000, Method = PaymentMethod.Cash,
-                Status = PaymentStatus.Pending, CourierLinkId = link.Id,
+                Status = PaymentStatus.Pending, CourierLinkId = link.Id, OrderId = orderId,
             };
             db.Payments.Add(payment);
             await db.SaveChangesAsync(Ct);

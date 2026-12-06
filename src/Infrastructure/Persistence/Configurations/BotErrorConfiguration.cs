@@ -10,6 +10,7 @@ internal sealed class BotErrorConfiguration : IEntityTypeConfiguration<BotError>
     public void Configure(EntityTypeBuilder<BotError> builder)
     {
         builder.ToTable("bot_errors");
+        builder.HasIndex(error => error.CreatedAt);
         builder.HasOne<Cook>().WithMany().HasForeignKey(error => error.CookId);
     }
 }

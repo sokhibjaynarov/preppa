@@ -1,6 +1,6 @@
 # Oshpazim — 2-bosqich: Claude Code bilan qurish
 
-2-bosqich (9–15-qadamlar) va xavfsiz deploy (NightlyBackup, `update.sh`) to'liq pilotdan oldin quriladi. Qadamlar 1-bosqichdagidek o'tadi. 15-qadam va deploy'dan keyin 2 haftalik pilot boshlanadi; uning natijasi 3-bosqich rejasiga ta'sir qiladi. Production qoidalari (2-bo'lim) pilot boshlangandan keyin majburiy.
+2-bosqich (9–15-qadamlar) va xavfsiz deploy (NightlyBackup, `update.sh`) birinchi oshpazlar ulanishidan oldin quriladi. Qadamlar 1-bosqichdagidek o'tadi. 15-qadam va deploy'dan keyin birinchi oshpazlar platformada ishlay boshlaydi; ularning fikri (4-bo'lim) 3-bosqich rejasiga ta'sir qiladi. Production qoidalari (2-bo'lim) birinchi oshpazlar ishlay boshlagandan keyin majburiy.
 
 Tartib SPEC "Qurish tartibi"dagidek, o'zgarmaydi: 9 manzillar, 10 qarzlar, 11 billing, 12 hisobotlar, 13 kuryer, 14 to'liq admin panel, 15 backlog va rus tili, 16 — 3-bosqich.
 
@@ -13,7 +13,7 @@ Tartib SPEC "Qurish tartibi"dagidek, o'zgarmaydi: 9 manzillar, 10 qarzlar, 11 bi
 5. Tekshiruv promptini yuboring (pastda).
 6. Kamchiliklar tuzatiladi, PR ochiladi, CI yashil bo'ladi.
 7. Dev stack'da Telegram orqali qo'lda sinaysiz.
-8. Merge qilasiz. Production'ga chiqarish 2-bo'limdagi qoidalar bilan: ular pilot boshlangandan keyin majburiy; pilotdan oldingi birinchi production deploy ham xuddi shu ehtiyotkorlik bilan (kechki vaqt, zaxira, tekshiruv) qilinadi.
+8. Merge qilasiz. Production'ga chiqarish 2-bo'limdagi qoidalar bilan: ular birinchi oshpazlar ishlay boshlagandan keyin majburiy; undan oldingi birinchi production deploy ham xuddi shu ehtiyotkorlik bilan (kechki vaqt, zaxira, tekshiruv) qilinadi.
 
 Tekshiruv prompti (har qadamdan keyin):
 
@@ -23,11 +23,11 @@ Subagent orqali shu qadamdagi o'zgarishlarni docs/SPEC.md bilan solishtir: shu q
 
 ## 2. Production'ga chiqarish qoidalari
 
-Bu qoidalar pilot boshlangandan keyin majburiy. 9-qadamdagi `offices` → `addresses` qayta nomlash bitta migratsiyada qoladi (SPEC qarori: production'da hali foydalanuvchi yo'q).
+Bu qoidalar birinchi oshpazlar ishlay boshlagandan keyin majburiy. 9-qadamdagi `offices` → `addresses` qayta nomlash bitta migratsiyada qoladi (SPEC qarori: production'da hali foydalanuvchi yo'q).
 
 - **Vaqt:** deploy faqat kechqurun, yetkazish tugagandan keyin (masalan, 18:00 dan keyin). 08:00–14:00 oralig'ida hech narsa o'zgartirilmaydi: bu vaqtda oshpazlar menyu chiqaradi, mijozlar esa buyurtma beradi.
 - **Zaxira:** har bir deploy'dan oldin baza zaxiralanadi.
-- **Migratsiyalar orqaga mos bo'ladi:** ustunni o'chirish yoki uning nomini o'zgartirish ikki alohida deploy'ga bo'linadi. Bu qoida CLAUDE.md'ga deploy qadamida yoziladi va pilot boshlangandan keyin amal qiladi.
+- **Migratsiyalar orqaga mos bo'ladi:** ustunni o'chirish yoki uning nomini o'zgartirish ikki alohida deploy'ga bo'linadi. Bu qoida CLAUDE.md'ga deploy qadamida yoziladi va birinchi oshpazlar ishlay boshlagandan keyin amal qiladi.
 - **Deploy'dan keyin 5 daqiqalik tekshiruv:** `/stats`, test oshpaz bilan test menyu va bitta buyurtma.
 
 ## 3. Qadamlar bo'yicha promptlar
@@ -119,7 +119,7 @@ Avval reja ko'rsat.
 docs/SPEC.md'dagi "Qurish tartibi" 15-qadam backlog'ini va "Tez orada" hamda "keyin ko'rib chiqiladi" belgili bandlarni ro'yxat qilib ko'rsat. Har biri uchun yoz: foydalanuvchiga ta'siri, xavfi va taxminiy hajmi. Men tanlaganlarini bajar. Landing'ning rus versiyasi (/ru) ham shu qadamda qilinadi.
 ```
 
-### 15-qadamdan keyin, pilotdan oldin: NightlyBackup va deploy/update.sh
+### 15-qadamdan keyin, birinchi oshpazlardan oldin: NightlyBackup va deploy/update.sh
 
 ```
 Production'ga xavfsiz chiqarish uchun avval NightlyBackup'ni, keyin deploy/update.sh ni yoz. Kodda NightlyBackup hozir yo'q.
@@ -131,23 +131,46 @@ Production'ga xavfsiz chiqarish uchun avval NightlyBackup'ni, keyin deploy/updat
    c) migratsiyalarni qo'llaydi va api'ni qayta ishga tushiradi;
    d) /health va platforma botining webhook'ini tekshiradi, xato bo'lsa oldingi image'ga qaytaradi.
 3) Bazani zaxiradan qaytarish qo'lda qilinadi: buni DEPLOY.md'da qadamma-qadam yoz.
-4) CLAUDE.md'ga qoida qo'sh: migratsiyalar orqaga mos bo'lishi kerak; ustunni o'chirish yoki nomini o'zgartirish ikki alohida deploy'da qilinadi. Bu qoida pilot boshlangandan keyin majburiy (9-qadamdagi offices → addresses allaqachon bitta migratsiyada qilingan bo'ladi).
+4) CLAUDE.md'ga qoida qo'sh: migratsiyalar orqaga mos bo'lishi kerak; ustunni o'chirish yoki nomini o'zgartirish ikki alohida deploy'da qilinadi. Bu qoida birinchi oshpazlar ishlay boshlagandan keyin majburiy (9-qadamdagi offices → addresses allaqachon bitta migratsiyada qilingan bo'ladi).
 
 "Qabul mezonlari"dagi zaxira bandi shu qadamga tegishli: kechagi zaxira R2'da shifrlangan holda turadi va undan bazani tiklash mumkin. Avval reja ko'rsat.
 ```
 
-## 4. Pilot (15-qadam va deploy'dan keyin)
+## 4. Birinchi oshpazlar fikri (15-qadam va deploy'dan keyin)
 
-- [ ] Pilot kamida 2 hafta davom etdi.
-- [ ] Har bir oshpazdan so'raldi: nimaga ko'p vaqt ketadi, nima yetishmaydi, oyiga qancha to'lashga tayyor.
-- [ ] Javoblar `docs/PILOT.md` fayliga yozildi: har bir oshpaz uchun alohida bo'lim, iloji boricha ularning o'z so'zlari bilan.
+15-qadam va deploy'dan keyin platformaga ulangan birinchi oshpazlar uni odatdagidek ishlatadi. Ularning birinchi haftalarida (kamida 2 hafta) quyidagilarni kuzating va so'rang.
 
-Keyin Claude Code'ga 3-bosqich rejasini pilotga moslashtirishni topshirasiz:
+Har bir oshpazdan so'rang:
+
+- [ ] Nimaga ko'p vaqt ketadi (menyu tuzish, buyurtmalarni yig'ish, yetkazish, pul va qarz hisobi)?
+- [ ] Nima yetishmaydi?
+- [ ] Oyiga qancha to'lashga tayyor?
+
+O'zingiz kuzating:
+
+- [ ] Har kuni ishlatyaptimi: kechki hisobot (`[!]` belgisi, menyusiz ish kunlari) va admin dashboard (haftalik faol, ketib qolish xavfi).
+- [ ] Mijozlar buyurtmani o'zi beryaptimi yoki oshpaz hali ham telefon buyurtmalarini qo'lda kiritadimi.
+- [ ] Sentry va "Texnik monitoring"dagi xatolar; Sentry'da "UpdateMenuPosts cycles are slow" ogohlantirishi (postlarni parallel yangilash kerakligining signali).
+
+Backlog'dagi bandlarga talab (SPEC'da "(backlog: birinchi oshpazlar talabiga qarab)" belgisi bilan). Oshpaz o'zi so'rasa yoki ishida kerakligi ko'rinsa, yozib qo'ying:
+
+- [ ] Bir kunda bir nechta menyu (masalan, nonushta va tushlik).
+- [ ] Sodiqlik bonusi: har 10-tushlik tekin.
+- [ ] Xato bosilgan "Yetkazildi"ni qaytarish.
+- [ ] Oshpaz hisobotini eksport qilish.
+- [ ] Botda haftalik hisobot.
+- [ ] Postlarni parallel yangilash (oshpaz va guruh ko'payganda; signal yuqorida).
+- [ ] Admin panelda til almashtirgich (sizga yoki support xodimiga kerak bo'lsa).
+
+Javoblar `docs/FEEDBACK.md` fayliga yoziladi: har bir oshpaz uchun alohida bo'lim, iloji boricha ularning o'z so'zlari bilan.
+
+Keyin Claude Code'ga 3-bosqich rejasini birinchi oshpazlar fikriga moslashtirishni topshirasiz:
 
 ```
-docs/PILOT.md'dagi pilot natijalarini o'qi va docs/SPEC.md'dagi 3-bosqich rejasini (16-qadam: Click/Payme, ulgurji rejim, kompaniya hisoblari) bilan solishtir. Menga ko'rsat:
-- pilotda so'ralgan, lekin SPEC'da yo'q narsalar;
-- SPEC'da bor, lekin pilotda hech kim so'ramagan narsalar;
+docs/FEEDBACK.md'dagi birinchi oshpazlar fikrini o'qi va docs/SPEC.md'dagi 3-bosqich rejasi (16-qadam: Click/Payme, ulgurji rejim, kompaniya hisoblari) hamda "(backlog: birinchi oshpazlar talabiga qarab)" belgili bandlar bilan solishtir. Menga ko'rsat:
+- oshpazlar so'ragan, lekin SPEC'da yo'q narsalar;
+- SPEC'da bor, lekin hech kim so'ramagan narsalar;
+- backlog bandlaridan qaysilariga talab bo'ldi;
 - 3-bosqich tartibi bo'yicha taklifing.
 Hech narsani o'zgartirma. Men tasdiqlagach, SPEC'dagi "Qurish tartibi" va belgilarni yangila.
 ```
@@ -155,5 +178,5 @@ Hech narsani o'zgartirma. Men tasdiqlagach, SPEC'dagi "Qurish tartibi" va belgil
 ## 5. Esda tuting
 
 - Pulga oid kodni (billing, ledger, to'lovlar) o'zingiz o'qib chiqing.
-- Pilot davomida yangi imkoniyat yoki tuzatish chiqqanda oshpazlarga admin paneldagi xabarnoma orqali qisqa xabar yuboring.
+- Birinchi oshpazlar ishlayotganda yangi imkoniyat yoki tuzatish chiqqanda oshpazlarga admin paneldagi xabarnoma orqali qisqa xabar yuboring.
 - Asosiy manba repozitoriydagi `docs/SPEC.md`. claude.ai'dagi texnik topshiriq hujjati endi eskirgan.

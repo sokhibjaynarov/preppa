@@ -3,6 +3,7 @@ import { t } from '../../i18n/index.ts'
 import type { MessageKey } from '../../i18n/index.ts'
 import { Screen } from '../../ui/ui.tsx'
 import { useContext } from 'react'
+import { useImpersonation } from '../impersonation.ts'
 import type { CookRoute } from '../routes.ts'
 import { CustomerPreviewContext, useNavigation } from '../routes.ts'
 
@@ -17,7 +18,10 @@ const links: { label: MessageKey; route: CookRoute }[] = [
 
 export function MoreScreen() {
   const navigation = useNavigation()
-  const openCustomerView = useContext(CustomerPreviewContext)
+  // An admin acting as the cook gets no "Mijoz ko'rinishi" (the server refuses its session, 403 impersonation_not_allowed).
+  const impersonating = useImpersonation() !== null
+  const preview = useContext(CustomerPreviewContext)
+  const openCustomerView = impersonating ? null : preview
   return (
     <Screen title={t('moreTitle')}>
       <List>

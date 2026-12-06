@@ -1,21 +1,26 @@
 ---
 import { config } from '../config'
 import { priceAnswer } from '../lib/landing-config'
+import { t } from '../i18n'
+import type { Lang } from '../i18n'
+
+interface Props {
+  lang: Lang
+}
+
+const { lang } = Astro.props
 
 const items = [
-  { q: 'Mijozlarim ilova yuklashi kerakmi?', a: 'Yoʻq. Guruhdagi tugma menyuni Telegram ichida ochadi.' },
-  { q: 'Botni oʻzim yaratishim kerakmi?', a: 'Yoʻq. Botni oshxonangiz nomi va rasmi bilan biz yaratib, sozlab beramiz.' },
-  {
-    q: 'Telefon orqali kelgan buyurtmalar-chi?',
-    a: 'Ularni panelda mijoz nomidan qoʻshasiz, roʻyxat va qarz hisobiga oʻzi tushadi.',
-  },
-  { q: 'Narxi qancha?', a: priceAnswer(config.priceMonthly), id: 'narx' },
+  { q: t(lang, 'faqAppQ'), a: t(lang, 'faqAppA') },
+  { q: t(lang, 'faqBotQ'), a: t(lang, 'faqBotA') },
+  { q: t(lang, 'faqPhoneQ'), a: t(lang, 'faqPhoneA') },
+  { q: t(lang, 'faqPriceQ'), a: priceAnswer(config.priceMonthly, lang), id: 'narx' },
 ]
 ---
 
 <section class="section" id="savollar" aria-labelledby="faq-title">
   <div class="container">
-    <h2 class="section-title" id="faq-title">Koʻp beriladigan savollar</h2>
+    <h2 class="section-title" id="faq-title">{t(lang, 'faqTitle')}</h2>
     <dl class="faq">
       {
         items.map((item) => (

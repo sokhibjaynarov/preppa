@@ -85,7 +85,7 @@ public sealed class BotProvisioner(
                     step.LastError = null;
                 }
                 catch (Exception exception) when (exception is BotCallFailedException { IsUnauthorized: false } or ProfileTextTooLongException
-                    or Amazon.S3.AmazonS3Exception or HttpRequestException)
+                    or Amazon.S3.AmazonS3Exception or HttpRequestException or ImageStoreUnavailableException)
                 {
                     step.Attempts++;
                     step.LastError = Describe(exception);
@@ -245,14 +245,17 @@ public sealed class BotProvisioner(
             cancellationToken);
     }
 
-    /// <summary>The stored photo; null when R2 is not configured (then there is no stored photo to read).</summary>
+    /// <summary>
+    /// The stored photo; null when R2 is not configured (then there is no stored photo to read). A failing R2 is not
+    /// "no photo": it propagates and the step retries.
+    /// </summary>
     private async Task<byte[]?> StoredAsync(string key, CancellationToken cancellationToken)
     {
         try
         {
             return await images.GetAsync(key, cancellationToken);
         }
-        catch (ImageStoreUnavailableException)
+        catch (ImageStoreUnavailableException error) when (error.IsNotConfigured)
         {
             return null;
         }
@@ -287,7 +290,7 @@ public sealed class BotProvisioner(
         {
             key = await uploads.UploadAsync(new MemoryStream(photo), $"cooks/{cookId}/photo", cancellationToken);
         }
-        catch (Exception exception) when (exception is ImageStoreUnavailableException or ImageRejectedException)
+        catch (Exception exception) when (exception is ImageStoreUnavailableException { IsNotConfigured: true } or ImageRejectedException)
         {
             logger.LogWarning("Cook {CookId}: registration photo not copied to R2 ({ExceptionType}).", cookId, exception.GetType().Name);
             return null;

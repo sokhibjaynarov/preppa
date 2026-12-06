@@ -7,16 +7,17 @@ import { date, money, time } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import type { MessageKey } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
-import { addressDetails, addressTitle } from '../../ui/address.ts'
+import { addressDetails, addressTitle, placeName } from '../../ui/address.ts'
 import { copyText } from '../../ui/copy.ts'
-import { Hero } from '../../ui/display.tsx'
+import { Hero, StatusPill } from '../../ui/display.tsx'
 import { errorText, toNumber } from '../../ui/helpers.ts'
 import { List, Row } from '../../ui/list.tsx'
 import { Alert, Button, Confirm, ErrorText, Field, InlineRow, Loading, Screen, Section, Segmented, Status } from '../../ui/ui.tsx'
+import { useImpersonation } from '../impersonation.ts'
 import { keys, useCustomerDebt, useSave } from '../queries.ts'
 import { useApi } from '../routes.ts'
 
-const som = (value: number) => `${money(value)} so'm`
+const som = (value: number) => t('sum', { sum: money(value) })
 
 /** Digits only, at most 10 (the server caps a payment at 1 000 000 000). */
 const digitsOf = (value: string) => value.replace(/\D/g, '').slice(0, 10)
@@ -171,6 +172,8 @@ function CreditLimit({ detail }: { detail: CustomerDebtDetail }) {
 function Statement({ detail }: { detail: CustomerDebtDetail }) {
   const api = useApi()
   const client = useQueryClient()
+  // An admin acting as the cook does not write to the customer in the cook's name (403 impersonation_not_allowed): copy only.
+  const impersonating = useImpersonation() !== null
   const [status, setStatus] = useState<string | null>(null)
   const requestId = useRef<string | null>(null)
   const send = useSave(
@@ -198,7 +201,7 @@ function Statement({ detail }: { detail: CustomerDebtDetail }) {
 
   return (
     <Section title={t('statementTitle')}>
-      {detail.canMessage ? (
+      {impersonating ? null : detail.canMessage ? (
         <Confirm tone="neutral" label={t('statementSend')} confirmLabel={t('statementConfirm')} hint={t('statementHint')} onConfirm={() => send.mutate(undefined)} busy={send.isPending} />
       ) : (
         <>
@@ -208,7 +211,7 @@ function Statement({ detail }: { detail: CustomerDebtDetail }) {
           <p className="my-2 text-sm text-tg-hint">{t('statementCannot')}</p>
         </>
       )}
-      <div className="h-2" />
+      {!impersonating && <div className="h-2" />}
       <Button block variant="soft" onClick={() => void copy()}>
         {t('statementCopy')}
       </Button>
@@ -220,7 +223,10 @@ function Statement({ detail }: { detail: CustomerDebtDetail }) {
 
 const methodKey = (method: string): MessageKey | null => (method === 'cash' ? 'pay_cash' : method === 'card' ? 'pay_card' : null)
 
-/** The customer card (SPEC "Oshpaz paneli" 8, step 10): debt, unpaid orders, payment, limit, statement, addresses, payments. */
+/**
+ * The customer card (SPEC "Oshpaz paneli" 8, step 10): debt, unpaid orders, payment, limit, statement, addresses, payments.
+ * A badge says the customer turned the weekly reminder off (step 15), so the cook knows why none went.
+ */
 export function CustomerDebtScreen({ id }: { id: number }) {
   const card = useCustomerDebt(id)
   const detail = card.data
@@ -231,7 +237,12 @@ export function CustomerDebtScreen({ id }: { id: number }) {
       <ErrorText error={card.error} onRetry={() => void card.refetch()} />
       {detail && (
         <>
-          <Hero label={t('customerDebtTotal')} value={detail.debt > 0 ? som(detail.debt) : t('customerNoDebt')} aside={detail.phone ?? undefined} />
+          <Hero
+            badge={detail.debtRemindersEnabled ? undefined : <StatusPill tone="inverse">{t('customerDebtRemindersOff')}</StatusPill>}
+            label={t('customerDebtTotal')}
+            value={detail.debt > 0 ? som(detail.debt) : t('customerNoDebt')}
+            aside={detail.phone ?? undefined}
+          />
           {(detail.ledgerBalance < 0 || detail.openCreditOrders > 0) && (
             <List>
               {detail.ledgerBalance < 0 && <Line label={t('customerDebtClosed')} value={som(-detail.ledgerBalance)} />}
@@ -265,8 +276,8 @@ export function CustomerDebtScreen({ id }: { id: number }) {
               <List label={t('customerAddresses')}>
                 {detail.addresses.map((address) => (
                   <Row key={address.id}>
-                    <span className="block font-semibold">{addressTitle(address.name, address.floor)}</span>
-                    <span className="block text-[13px] text-tg-hint">{addressDetails(address)}</span>
+                    <span className="block font-semibold">{addressTitle(placeName(address), address.floor)}</span>
+                    {addressDetails(address) && <span className="block text-[13px] text-tg-hint">{addressDetails(address)}</span>}
                   </Row>
                 ))}
               </List>

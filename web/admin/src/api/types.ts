@@ -121,6 +121,8 @@ export type CookDetail = {
   orders7Days: number
   activeStreak: number
   platformDebt: number
+  /** `https://t.me/<username>`, the owner's `https://t.me/+<phone>`, or null (support, no username). */
+  telegramLink: string | null
 }
 
 export type UpdateCookRequest = {
@@ -160,6 +162,15 @@ export type CookActivityResponse = {
   averageCheck: number
   uniqueCustomers: number
   topDishes: TopDish[]
+}
+
+/** An open invite in the owner's list: never the token or the link. */
+export type ActiveInvite = {
+  id: number
+  type: 'cook' | 'admin'
+  createdByName: string
+  createdAt: string
+  expiresAt: string
 }
 
 export type InviteResponse = {
@@ -241,7 +252,6 @@ export type PlanRequest = {
 export type BillingSettings = {
   cardNumber: string | null
   cardHolder: string | null
-  dueDays: number
 }
 
 export type BillingReportMonth = { month: string; received: number; billed: number }
@@ -270,3 +280,231 @@ export const MAX_PLAN_TRIAL_DAYS = 90
 export const MAX_DUE_DAYS = 60
 export const MAX_CANCEL_REASON_LENGTH = 500
 export const MAX_CARD_HOLDER_LENGTH = 64
+
+export type CookBotStatus = 'active' | 'token_revoked' | 'disabled'
+export type BotSetupStepKind =
+  | 'webhook'
+  | 'name'
+  | 'description'
+  | 'short_description'
+  | 'photo'
+  | 'commands'
+  | 'menu_button'
+  | 'settings'
+export type GroupBotStatus = 'member' | 'administrator' | 'restricted' | 'left' | 'kicked'
+export type MenuPostStatus = 'pending' | 'posted' | 'failed'
+
+/** `webhook_checks`: the latest `getWebhookInfo` result of one bot (also used by the monitoring page). */
+export type WebhookCheck = {
+  botId: number
+  checkedAt: string
+  pendingUpdateCount: number
+  lastErrorAt: string | null
+  lastErrorMessage: string | null
+  urlMatches: boolean
+  checkError: string | null
+}
+
+export type BotError = {
+  createdAt: string
+  cookId: number | null
+  cookName: string | null
+  botId: number
+  chatId: number | null
+  method: string
+  errorCode: number | null
+  description: string | null
+}
+
+export type BotErrorsResponse = { items: BotError[]; total: number }
+
+export type BotErrorsQuery = {
+  cookId?: number
+  errorCode?: number
+  from?: string
+  to?: string
+  page?: number
+}
+
+export type WebhookMonitor = WebhookCheck & {
+  botUsername: string | null
+  cookId: number | null
+  cookName: string | null
+}
+
+export type RecurringJob = {
+  id: string
+  cron: string | null
+  lastRunAt: string | null
+  lastState: string | null
+  nextRunAt: string | null
+  lastError: string | null
+}
+
+export type MonitoringResponse = {
+  webhooks: WebhookMonitor[]
+  jobs: { available: boolean; items: RecurringJob[] }
+}
+
+export type BotSetupStep = { kind: BotSetupStepKind; done: boolean; lastError: string | null }
+
+export type CookBot = {
+  username: string
+  status: CookBotStatus
+  hasMainWebApp: boolean | null
+  setupSteps: BotSetupStep[]
+  webhook: WebhookCheck | null
+}
+
+export type CookGroup = {
+  id: number
+  title: string
+  memberCount: number | null
+  botStatus: GroupBotStatus
+  botRemovedAt: string | null
+  linkedAt: string
+  addressCount: number
+  lastPost: { status: MenuPostStatus; postedAt: string | null; error: string | null } | null
+}
+
+export type CookBotResponse = { bot: CookBot | null; groups: CookGroup[] }
+
+export type CookSharedAddress = {
+  id: number
+  name: string
+  active: boolean
+  addressText: string | null
+  contactName: string | null
+  contactPhone: string | null
+  orders: number
+  menus: number
+  bonusReached: number
+  /** bonusReached / menus, 0 without menus. */
+  bonusShare: number
+}
+
+/** Personal addresses arrive only as two numbers. */
+export type CookAddressesResponse = {
+  days: number
+  shared: CookSharedAddress[]
+  personalCount: number
+  personalOrders: number
+}
+
+export type AuditActorType = 'owner' | 'support' | 'cook' | 'courier' | 'system'
+
+export type AuditEntry = {
+  id: number
+  createdAt: string
+  actorType: AuditActorType
+  actorName: string | null
+  courierName: string | null
+  cookId: number | null
+  cookName: string | null
+  impersonating: boolean
+  action: string
+  entity: string | null
+  entityId: string | null
+  reason: string | null
+  before: unknown
+  after: unknown
+}
+
+export type AuditResponse = { items: AuditEntry[]; total: number }
+
+export type AuditQuery = {
+  cookId?: number
+  action?: string
+  from?: string
+  to?: string
+  page?: number
+}
+/* Step 14: the platform-wide orders list (`AdminOrderEndpoints`). */
+
+export const ORDER_STATUSES = ['accepted', 'preparing', 'on_the_way', 'delivered', 'cancelled'] as const
+export type OrderStatus = (typeof ORDER_STATUSES)[number]
+export const ORDER_PAID_FILTERS = ['paid', 'unpaid'] as const
+export type OrderPaidStatus = (typeof ORDER_PAID_FILTERS)[number]
+export const ORDER_ADDRESS_KINDS = ['shared', 'personal'] as const
+export type OrderAddressKind = (typeof ORDER_ADDRESS_KINDS)[number]
+export type OrderPaymentMethod = 'cash' | 'card' | 'credit'
+
+export type AdminOrder = {
+  id: number
+  menuDate: string
+  cookId: number
+  cookName: string
+  addressKind: OrderAddressKind
+  /** Only a shared address has a name; a personal one never reaches the panel. */
+  addressName: string | null
+  customerName: string
+  total: number
+  status: OrderStatus
+  paidStatus: OrderPaidStatus
+  paymentMethod: OrderPaymentMethod
+}
+
+export type AdminOrdersResponse = { items: AdminOrder[]; total: number; sum: number }
+
+export type AdminOrdersQuery = {
+  from: string
+  to: string
+  cookId?: number
+  status?: OrderStatus
+  paid?: OrderPaidStatus
+  addressKind?: OrderAddressKind
+  page?: number
+}
+
+/* Step 14: the owner's broadcast to cooks (`BroadcastEndpoints`). */
+
+export const BROADCAST_AUDIENCES = ['all', 'active', 'trial', 'debtor'] as const
+export type BroadcastAudience = (typeof BROADCAST_AUDIENCES)[number]
+export type BroadcastStatus = 'draft' | 'sending' | 'sent'
+export const MAX_BROADCAST_LENGTH = 4096
+
+export type Broadcast = {
+  id: number
+  text: string
+  audience: BroadcastAudience
+  status: BroadcastStatus
+  recipientCount: number
+  /** The current text was sent to the owner as a test. */
+  tested: boolean
+  testedAt: string | null
+  createdAt: string
+  startedAt: string | null
+  sent: number
+  failed: number
+  pending: number
+}
+
+export type BroadcastRequest = { text: string; audience: BroadcastAudience }
+export type BroadcastSaved = { id: number; recipientCount: number }
+
+/* Step 14: the Settings page (`PlatformSettingsEndpoints`, `AdminUserEndpoints`, `MessageTemplateEndpoints`). */
+
+export const MAX_TRIAL_DAYS = 90
+export const MAX_TEMPLATE_LENGTH = 4096
+
+export type PlatformSettings = {
+  trialDays: number
+  invoiceDueDays: number
+  /** Tashkent time, `HH:mm`. */
+  nightlyReportTime: string
+  /** ISO weekdays, 1 = Monday … 7 = Sunday. */
+  defaultWorkDays: number[]
+}
+
+export type AdminUser = {
+  id: number
+  name: string
+  username: string | null
+  role: 'owner' | 'support'
+  createdAt: string
+  isSelf: boolean
+}
+
+export type TemplateLang = 'uz' | 'ru'
+
+export type MessageTemplate = { key: string; lang: TemplateLang; text: string; defaultText?: string | null; isDefault?: boolean }
