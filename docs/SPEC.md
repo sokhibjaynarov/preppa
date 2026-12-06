@@ -63,7 +63,7 @@ Backend bitta .NET ilova: API, bot webhook'i va background job'lar bitta jarayon
 | Kirish | Mini App: Telegram initData HMAC tekshiruvi → JWT. Panel: Telegram Login Widget + ruxsat ro'yxati → JWT | Parolsiz |
 | Rasmlar | Cloudflare R2 (S3 bilan mos API, .NET'da AWSSDK.S3), o'z domeni orqali o'qiladi; yuklashdan oldin SkiaSharp (MIT) bilan 800 px va WebP (ImageSharp emas: 3.2+ build'da litsenziya kaliti talab qiladi) | Chiqish trafigi uchun to'lov yo'q, 10 GB gacha bepul; rasmlar shaxsiy ma'lumot emas |
 | Loglar va xatolar | Serilog (fayl + konsol), Sentry | Xatoni tez topish |
-| Deploy | Docker Compose: api, postgres, caddy | Caddy HTTPS sertifikatni o'zi oladi, webhook uchun HTTPS majburiy |
+| Deploy | Docker Compose: api, postgres, caddy (Caddy image'ida Mini App va admin build'lari, uch domen). Test serveri: Oracle Always Free, faqat test ma'lumotlari, `master`dan avtomatik deploy (`docs/DEPLOY-TEST.md`) | Caddy HTTPS sertifikatni o'zi oladi, webhook uchun HTTPS majburiy |
 | Zaxira nusxa | Har kecha pg\_dump, age bilan shifrlanib Cloudflare R2'dagi yopiq bucket'ga; 14 kun saqlanadi (lifecycle qoidasi), kalit faqat sizda | Ma'lumot yo'qolmasligi uchun |
 | CI/CD | GitHub Actions: build, test, image, SSH orqali deploy | Qo'lda deploy qilmaslik |
 | Landing page | Statik sayt (Astro), Cloudflare Pages, Cloudflare Web Analytics | Shaxsiy ma'lumot yig'maydi, hosting arzon va tez |

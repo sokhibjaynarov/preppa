@@ -1,0 +1,72 @@
+# Four sites (deploy/.env): the API, the Mini App, the admin panel and the landing page.
+# "localhost" and "*.localhost" get certificates from Caddy's local CA; a public domain gets one from Let's Encrypt.
+# The frontends call relative /api (SPEC: no CORS, same origin), proxied here to the API.
+# SITE_PREFIX: empty (Caddy terminates TLS) or "http://" behind a Cloudflare Tunnel (deploy/docker-compose.tunnel.yml),
+# where Cloudflare terminates TLS and Caddy serves plain HTTP on port 80 without asking for certificates.
+
+(common) {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
+
+# A Vite single-page app: hashed /assets/* never change (cached for a year); every other path is index.html,
+# revalidated on each load so a deploy is picked up at once.
+(spa) {
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+
+	# No index.html fallback here: a missing chunk (an old tab after a deploy) is a 404, never HTML cached for a year.
+	handle /assets/* {
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	handle {
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+{$SITE_PREFIX}{$API_DOMAIN} {
+	import common
+	reverse_proxy api:8080
+}
+
+# Telegram opens the Mini App in a frame (web.telegram.org): no X-Frame-Options here.
+{$SITE_PREFIX}{$APP_DOMAIN} {
+	import common
+	root * /srv/app
+	import spa
+}
+
+{$SITE_PREFIX}{$ADMIN_DOMAIN} {
+	import common
+	header X-Frame-Options "DENY"
+	root * /srv/admin
+	import spa
+}
+
+# The landing page: static Astro pages (/ uz, /ru/ ru), no /api. Hashed /_astro/* never change; the pages are
+# revalidated on each load. An unknown path is a 404 (no fallback: there is one page per language).
+{$SITE_PREFIX}{$LANDING_DOMAIN} {
+	import common
+	header X-Frame-Options "DENY"
+	root * /srv/landing
+
+	handle /_astro/* {
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	handle {
+		header Cache-Control "no-cache"
+		file_server
+	}
+}

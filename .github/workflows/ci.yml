@@ -10,7 +10,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A new push cancels a running PR build; on master it waits, so a deploy is never cut off half-way.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   backend:
@@ -74,8 +75,9 @@ jobs:
           sed -i "s|^TELEGRAM_TOKEN_ENCRYPTION_KEY=.*|TELEGRAM_TOKEN_ENCRYPTION_KEY=$(openssl rand -base64 32)|" deploy/.env
           sed -i "s|^JWT_SIGNING_KEY=.*|JWT_SIGNING_KEY=$(openssl rand -base64 32)|" deploy/.env
           sed -i "s|^TELEGRAM_PLATFORM_BOT_TOKEN=.*|TELEGRAM_PLATFORM_BOT_TOKEN=123456789:ci-placeholder-token|" deploy/.env
+          sed -i "s|^PLATFORM_BOT_USERNAME=.*|PLATFORM_BOT_USERNAME=oshpazim_ci_bot|" deploy/.env
 
-      - name: Build and start api, postgres, caddy
+      - name: Build and start api, postgres, caddy (with the Mini App and admin builds)
         run: docker compose up --detach --build --wait --wait-timeout 180
 
       - name: Liveness through Caddy
@@ -83,6 +85,50 @@ jobs:
 
       - name: Readiness (PostgreSQL) through Caddy
         run: curl --fail --silent --show-error --insecure https://localhost/health/ready
+
+      - name: Mini App and admin on their own domains (SPA fallback, /api proxy, cache and frame headers)
+        run: deploy/smoke/frontends.sh app.localhost admin.localhost
+
+      - name: Landing page on its own domain (uz and /ru/, bot links, site URL, headers, 404)
+        run: deploy/smoke/landing.sh oshpazim_ci_bot landing.localhost
+
+      - name: Tunnel mode compose file opens no host port and runs cloudflared (deploy/docker-compose.tunnel.yml)
+        run: |
+          printf 'DEPLOY_TARGET=tunnel\r\nCLOUDFLARE_TUNNEL_TOKEN=ci-placeholder\n' >> deploy/.env
+          deploy/compose.sh config --format json > "$RUNNER_TEMP/tunnel.json"
+          python3 - "$RUNNER_TEMP/tunnel.json" <<'PY'
+          import json, sys
+          c = json.load(open(sys.argv[1]))
+          assert c["name"] == "oshpazim-server", c["name"]
+          opened = {n: s["ports"] for n, s in c["services"].items() if s.get("ports")}
+          assert not opened, f"host ports in tunnel mode: {opened}"
+          assert c["services"]["caddy"]["environment"]["SITE_PREFIX"] == "http://"
+          assert c["services"]["cloudflared"]["environment"]["TUNNEL_TOKEN"] == "ci-placeholder"
+          assert c["services"]["api"]["image"] == "oshpazim-api:server"
+          print("tunnel compose file ok")
+          PY
+          sed -i '/^DEPLOY_TARGET=tunnel/d; /^CLOUDFLARE_TUNNEL_TOKEN=ci-placeholder/d' deploy/.env
+
+      - name: Caddy the tunnel way (SITE_PREFIX=http://) serves the frontends over plain HTTP
+        run: |
+          docker run --detach --name caddy-tunnel --network oshpazim_default --publish 127.0.0.1:8081:80 \
+            --env SITE_PREFIX=http:// --env API_DOMAIN=api.tunnel.test \
+            --env APP_DOMAIN=app.tunnel.test --env ADMIN_DOMAIN=admin.tunnel.test \
+            --env LANDING_DOMAIN=landing.tunnel.test oshpazim-caddy:local
+          curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-all-errors \
+            --resolve api.tunnel.test:8081:127.0.0.1 http://api.tunnel.test:8081/health/ready
+          echo
+          deploy/smoke/frontends.sh app.tunnel.test admin.tunnel.test http:8081
+          # The image was built for landing.localhost: only the domain routing is checked here, not the canonical.
+          curl --fail --silent --show-error --resolve landing.tunnel.test:8081:127.0.0.1 \
+            http://landing.tunnel.test:8081/ | grep -q 't.me/oshpazim_ci_bot?start=src_landing'
+          echo "ok   landing over plain HTTP"
+          docker rm --force caddy-tunnel
+
+      - name: Deploy health check reads a quoted, CRLF deploy/.env (deploy/health.sh)
+        run: |
+          printf 'API_DOMAIN="localhost"\r\n' > "$RUNNER_TEMP/quoted.env"
+          deploy/health.sh "$RUNNER_TEMP/quoted.env"
 
       - name: Photo upload through the API container (Release build converts the image)
         run: |
@@ -121,3 +167,33 @@ jobs:
       - name: Stop the stack
         if: always()
         run: docker compose down --volumes
+
+  deploy:
+    name: Deploy to the test server
+    # Only a green master, and only once the server is set up (repository variable DEPLOY_ENABLED; docs/DEPLOY-TEST.md).
+    needs: [backend, web, compose]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: test-server
+    concurrency:
+      group: deploy-test-server
+      cancel-in-progress: false
+    steps:
+      - name: SSH key and pinned host key
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Deploy this commit (deploy/deploy.sh on the server)
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          # The key's authorized_keys line forces deploy/deploy.sh; the command sent is only the commit SHA.
+          ssh -i ~/.ssh/id_deploy -o StrictHostKeyChecking=yes -o BatchMode=yes -o ServerAliveInterval=30 \
+            "$DEPLOY_USER@$DEPLOY_HOST" "$GITHUB_SHA"

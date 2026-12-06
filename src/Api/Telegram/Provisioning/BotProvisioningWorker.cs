@@ -21,6 +21,8 @@ public sealed class BotProvisioningWorker(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        await ReconcileLinksAsync(stoppingToken);
+
         while (!stoppingToken.IsCancellationRequested)
         {
             try
@@ -40,6 +42,20 @@ public sealed class BotProvisioningWorker(
             {
                 return;
             }
+        }
+    }
+
+    /// <summary>A changed public domain reopens every cook bot's link steps before the first round (<see cref="BotLinksReconciler"/>).</summary>
+    private async Task ReconcileLinksAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<BotLinksReconciler>().ReconcileAsync(cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogError("Bot link reconciliation failed: {ExceptionType}.", exception.GetType().Name);
         }
     }
 
