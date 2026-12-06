@@ -13,7 +13,8 @@
     "og": "node scripts/og.mjs",
     "test:unit": "node --test \"tests/unit/*.test.ts\"",
     "test:e2e": "playwright test",
-    "test": "npm run test:unit && npm run test:e2e"
+    "test": "npm run test:unit && npm run test:build && npm run test:e2e",
+    "test:build": "node --test \"tests/build/*.test.ts\""
   },
   "dependencies": {
     "astro": "^7.4.14"

@@ -1,0 +1,34 @@
+---
+import { t } from '../i18n'
+import type { Lang } from '../i18n'
+interface Props { lang: Lang }
+const { lang } = Astro.props
+const before = (['before1', 'before2', 'before3', 'before4'] as const).map((k) => t(lang, k))
+const after = (['after1', 'after2', 'after3', 'after4'] as const).map((k) => t(lang, k))
+---
+<section class="section ba-wrap" aria-labelledby="ba-title">
+  <div class="container">
+    <h2 class="section-title" id="ba-title">{t(lang, 'baTitle')}</h2>
+    <div class="ba">
+      <div class="col col--before"><h3>{t(lang, 'beforeTitle')}</h3><ul>{before.map((x) => <li>{x}</li>)}</ul></div>
+      <div class="col col--after"><h3>{t(lang, 'afterTitle')}</h3><ul>{after.map((x) => <li>{x}</li>)}</ul></div>
+    </div>
+  </div>
+</section>
+<style>
+  .ba-wrap { background: #fff; }
+  .ba { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .col { padding: 16px 14px; border-radius: var(--radius-md); }
+  .col--before { background: #f7efe9; }
+  .col--after { background: var(--color-primary); color: #fff; }
+  h3 { margin-bottom: 10px; font-size: 1rem; }
+  .col--before h3 { color: var(--color-danger-ink); }
+  .col--after h3 { color: #fff; }
+  ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+  li { position: relative; padding-left: 22px; font-size: 0.9375rem; line-height: 1.35; }
+  li::before { position: absolute; left: 0; top: 0; font-weight: 800; }
+  .col--before li { color: var(--color-text); }
+  .col--before li::before { content: '✕'; color: var(--color-danger-ink); }
+  .col--after li::before { content: '✓'; color: var(--color-amber); }
+  @media (min-width: 768px) { .ba { gap: 20px; max-width: 880px; } .col { padding: 28px; } li { font-size: 1.0625rem; } }
+</style>

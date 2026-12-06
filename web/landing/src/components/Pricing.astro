@@ -1,0 +1,45 @@
+---
+import { config } from '../config'
+import { t } from '../i18n'
+import type { Lang } from '../i18n'
+interface Props { lang: Lang }
+const { lang } = Astro.props
+const price = config.priceMonthly
+const inc = (['priceInc1', 'priceInc2', 'priceInc3', 'priceInc4'] as const).map((k) => t(lang, k))
+---
+<section class="section" id="narx" aria-labelledby="price-title">
+  <div class="container">
+    <h2 class="section-title" id="price-title">{t(lang, 'priceTitle')}</h2>
+    <div class="grid">
+      <div class="card">
+        {price ? <p class="label">{t(lang, 'priceLabel')}</p> : null}
+        {price ? <p class="price"><span>{price}</span> {t(lang, 'pricePer')}</p> : null}
+        <p class="free">{t(lang, 'priceFree')}</p>
+        <ul>{inc.map((i) => <li>{i}</li>)}</ul>
+        <a class="btn btn--primary" href={config.ctaUrl} data-cta>{t(lang, 'heroCta')}</a>
+      </div>
+      <div class="money">
+        <p class="chip">0%</p>
+        <h3>{t(lang, 'moneyTitle')}</h3>
+        <p>{t(lang, 'moneyText')}</p>
+      </div>
+    </div>
+  </div>
+</section>
+<style>
+  .grid { display: grid; gap: 14px; }
+  .card { padding: 24px 20px; border-radius: var(--radius-lg); background: #fff; box-shadow: 0 0 0 2px var(--color-primary) inset; }
+  .label { color: var(--color-muted); font-weight: 600; }
+  .price { margin-top: 4px; color: var(--color-ink); font-size: 1.125rem; font-weight: 600; }
+  .price span { font-size: 2.5rem; font-weight: 800; letter-spacing: -0.02em; }
+  .free { display: inline-block; margin-top: 8px; padding: 4px 12px; border-radius: var(--radius-pill); background: var(--color-amber-soft); color: var(--color-amber-ink); font-weight: 700; font-size: 0.9375rem; }
+  ul { display: grid; gap: 10px; margin: 18px 0 22px; padding: 0; list-style: none; }
+  li { position: relative; padding-left: 26px; }
+  li::before { content: '✓'; position: absolute; left: 0; color: var(--color-primary); font-weight: 800; }
+  .card .btn { width: 100%; min-height: 52px; }
+  .money { padding: 24px 20px; border-radius: var(--radius-lg); background: var(--color-dark); color: var(--color-dark-text); }
+  .chip { display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--color-amber); color: var(--color-ink); font-size: 1.375rem; font-weight: 800; }
+  .money h3 { margin-top: 14px; color: #fff; font-size: 1.5rem; }
+  .money p:last-child { margin-top: 8px; }
+  @media (min-width: 900px) { .grid { grid-template-columns: 1.1fr 0.9fr; gap: 24px; max-width: 980px; } .card, .money { padding: 36px; } .card .btn { width: auto; padding-inline: 28px; } }
+</style>

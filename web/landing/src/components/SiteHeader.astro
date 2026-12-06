@@ -1,0 +1,49 @@
+---
+import LogoMark from './LogoMark.astro'
+import { config } from '../config'
+import { languageNames, pagePath, t } from '../i18n'
+import type { Lang } from '../i18n'
+interface Props { lang: Lang }
+const { lang } = Astro.props
+const links = [
+  { href: '#qanday-ishlaydi', label: t(lang, 'howItWorks') },
+  { href: '#ekranlar', label: t(lang, 'navMoments') },
+  { href: '#narx', label: t(lang, 'navPrice') },
+  { href: '#savollar', label: t(lang, 'navFaq') },
+]
+const langs = (['uz', 'ru'] as const).map((code) => ({ code, label: code.toUpperCase(), name: languageNames[code] }))
+---
+<header class="hdr">
+  <div class="container hdr__in">
+    <a class="logo" href={pagePath(lang)} aria-label={t(lang, 'logoLabel')}><LogoMark /><span>Oshpazim</span></a>
+    <nav class="nav" aria-label={t(lang, 'navLabel')}>
+      <ul>{links.map((l) => <li><a href={l.href}>{l.label}</a></li>)}</ul>
+    </nav>
+    <div class="langs" role="group" aria-label={t(lang, 'langLabel')}>
+      {langs.map((l) => l.code === lang
+        ? <span class="langs__item is-on" aria-current="page" lang={l.code} title={l.name}>{l.label}</span>
+        : <a class="langs__item" href={pagePath(l.code)} hreflang={l.code} lang={l.code} aria-label={l.name} title={l.name}>{l.label}</a>)}
+    </div>
+    <a class="btn btn--primary hdr__cta" href={config.ctaUrl} data-cta>{t(lang, 'headerCta')}</a>
+  </div>
+</header>
+<style>
+  .hdr { position: relative; z-index: 5; }
+  .hdr__in { display: flex; align-items: center; gap: 12px; padding-block: 12px; }
+  .logo { display: inline-flex; align-items: center; gap: 10px; min-height: var(--tap); margin-right: auto; color: var(--color-primary); font-size: 1.25rem; font-weight: 800; text-decoration: none; }
+  .logo span { color: var(--color-ink); }
+  .nav { display: none; }
+  .langs { display: inline-flex; padding: 3px; border-radius: var(--radius-pill); background: #fff; box-shadow: 0 0 0 1px var(--color-line) inset; }
+  .langs__item { display: inline-flex; align-items: center; justify-content: center; min-width: 48px; min-height: 44px; padding-inline: 12px; border-radius: var(--radius-pill); color: var(--color-muted); font-size: 0.9375rem; font-weight: 700; text-decoration: none; }
+  .langs__item.is-on { background: var(--color-ink); color: #fff; }
+  a.langs__item:hover { color: var(--color-primary); }
+  .hdr__cta { display: none; }
+  @media (min-width: 900px) {
+    .hdr__in { padding-block: 18px; gap: 20px; }
+    .nav { display: block; }
+    .nav ul { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
+    .nav a { display: inline-flex; align-items: center; min-height: var(--tap); padding-inline: 12px; border-radius: var(--radius-sm); color: var(--color-ink); font-weight: 500; text-decoration: none; }
+    .nav a:hover { background: var(--color-cream-2); }
+    .hdr__cta { display: inline-flex; padding-inline: 20px; }
+  }
+</style>

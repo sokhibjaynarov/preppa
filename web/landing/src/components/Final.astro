@@ -1,0 +1,26 @@
+---
+import { config } from '../config'
+import { t } from '../i18n'
+import type { Lang } from '../i18n'
+interface Props { lang: Lang }
+const { lang } = Astro.props
+---
+<section class="final-wrap" aria-labelledby="final-title" data-final>
+  <div class="container">
+    <div class="final">
+      <h2 id="final-title">{t(lang, 'finalTitle')}</h2>
+      <p>{t(lang, 'finalText')}</p>
+      <a class="btn btn--light" href={config.ctaUrl} data-cta>{t(lang, 'finalCta')}</a>
+      <p class="handle">@{config.botUsername}</p>
+    </div>
+  </div>
+</section>
+<style>
+  .final-wrap { padding-block: var(--section-y); }
+  .final { padding: 44px 22px; border-radius: var(--radius-lg); text-align: center; color: #fff; background: linear-gradient(180deg, rgb(20 60 40 / 0.78), rgb(20 50 34 / 0.92)), url('/food/somsa.webp') center/cover; }
+  h2 { color: #fff; font-size: clamp(1.625rem, 1.2rem + 2vw, 2.75rem); font-weight: 800; max-width: 20ch; margin-inline: auto; }
+  p { margin-top: 10px; color: #e7efe9; }
+  .btn { margin-top: 22px; min-height: 54px; padding-inline: 26px; }
+  .handle { font-size: 0.875rem; color: #cfe0d5; }
+  @media (min-width: 900px) { .final { padding: 72px 40px; } }
+</style>
