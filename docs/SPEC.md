@@ -525,17 +525,21 @@ Landing page oshpazlarni jalb qiladi va bitta harakatga chaqiradi: platforma bot
 
 | Bo'lim | Mazmuni |
 | --- | --- |
-| Bosh qism | Sarlavha, qisqa tavsif, "Bepul sinab ko'rish" tugmasi, telefon ekranida guruhdagi menyu posti namunasi |
+| Sarlavha | Logo, bo'limlarga havolalar, `UZ` va `RU` almashtirgich, "Bepul boshlash" tugmasi |
+| Bosh qism | Sarlavha, qisqa tavsif, bitta tugma ("Telegram'da bepul boshlash"), qisqa ro'yxat (sinov davri bepul + narx, komissiya yo'q, mijozlar hech narsa yuklamaydi), ikkita telefonda haqiqiy Mini App ekranlari |
+| Taom rasmlari | Osh, somsa, shashlik (hozircha vaqtinchalik Pexels rasmlari, `web/landing/CREDITS.md`) |
 | Hozir va platforma bilan | Qo'lda sanash va daftar o'rniga avtomatik hisob |
 | Qanday ishlaydi | 3 qadam: menyu, buyurtma, tayyor ro'yxatlar |
-| Imkoniyatlar | O'z bot, jamoaviy bonus ("bitta manzildan, masalan ofisdan, 10 ta buyurtma bo'lsa, yetkazish tekin"; matn 9-qadamda almashadi), qarz daftari, qabul vaqti va porsiya limiti, yetkazish ro'yxati, hisobotlar |
-| Pul | To'lov to'g'ridan-to'g'ri oshpazga, komissiya yo'q |
-| Savollar | Ilova yuklash, botni kim yaratadi, telefon buyurtmalari, narx |
-| Yakuniy chaqiruv | "Telegram'da yozish" tugmasi |
+| Telefoningizda shunday ko'rinadi | Uch haqiqiy ekran (oshpaz xulosasi, mijoz savati, qarz daftari) va "Yana:" ro'yxati: o'z bot, jamoaviy bonus ("bitta manzildan (masalan, ofisdan) 10 ta buyurtma bo'lsa, yetkazish tekin"), qabul vaqti va porsiya limiti, yetkazish nuqtalari, hisobotlar |
+| Narx va pul | Bitta tarif (narx faqat `PUBLIC_PRICE_MONTHLY`dan), to'lov to'g'ridan-to'g'ri oshpazga, komissiya yo'q |
+| Oshpazlar aytadi | Hozir sahifada yo'q: komponent bor, lekin `src/data/stories.ts` bo'sh. Oshpaz roziligi (`approved: true`) bilan haqiqiy gap qo'shilgandagina chiqadi |
+| Savollar | Narx, ilova yuklash, pul kimga tushadi, botni kim yaratadi, telefon buyurtmalari |
+| Yakuniy chaqiruv | "Telegram'da bepul boshlash" tugmasi; telefonda ekran pastida yopishqoq tugma (bosh qismdagi tugma ko'rinmay qolgach chiqadi, yakuniy blokda yo'qoladi) |
 
 - Tugmalar `t.me/<platforma_bot>?start=src_landing` havolasini ochadi. `src_` parametri `cooks.source`ga yoziladi, shunda oshpaz qayerdan kelgani ko'rinadi.
-- Landing platformada hali yo'q imkoniyatni va'da qilmaydi (8-qadam qarori): 1-bosqichda yo'q narsa "Tez orada" belgisi bilan chiqadi. "Qarz daftari"dagi mijozlar balansi ro'yxati va haftalik eslatma 10-qadamda, "Hisobotlar" 12-qadamda chiqdi, belgilari olindi; hozir sahifada "Tez orada" yo'q (`SoonBadge` komponenti keyingisi uchun qoladi).
-- Build paytidagi o'zgaruvchilar (`web/landing/.env.example`): `PUBLIC_PLATFORM_BOT_USERNAME` (majburiy, bo'lmasa build to'xtaydi), `PUBLIC_PRICE_MONTHLY` (bo'sh bo'lsa FAQ javobi faqat "Sinov davri bepul."), `PUBLIC_CONTACT_PHONE`, `PUBLIC_CONTACT_TELEGRAM` (bo'sh bo'lsa ko'rinmaydi), `PUBLIC_CF_ANALYTICS_TOKEN`, `PUBLIC_SITE_URL`.
+- Landing platformada hali yo'q imkoniyatni va'da qilmaydi (8-qadam qarori): 1-bosqichda yo'q narsa "Tez orada" belgisi bilan chiqadi. "Qarz daftari"dagi mijozlar balansi ro'yxati va haftalik eslatma 10-qadamda, "Hisobotlar" 12-qadamda chiqdi, belgilari olindi; hozir sahifada "Tez orada" yo'q (dizayn yangilanishida `SoonBadge` komponenti olib tashlandi; kerak bo'lsa qaytariladi).
+- Build paytidagi o'zgaruvchilar (`web/landing/.env.example`): `PUBLIC_PLATFORM_BOT_USERNAME` (majburiy, bo'lmasa build to'xtaydi), `PUBLIC_PRICE_MONTHLY` (narx faqat shu yerda, kodda narx yo'q: bo'sh bo'lsa bosh qism, narx kartasi, yopishqoq tugma va FAQ'da narx jumlasi umuman chiqmaydi, "Sinov davri bepul" qoladi; `tests/build/price.test.ts` ikkala holatni build qilib tekshiradi), `PUBLIC_CONTACT_PHONE`, `PUBLIC_CONTACT_TELEGRAM` (bo'sh bo'lsa ko'rinmaydi), `PUBLIC_CF_ANALYTICS_TOKEN`, `PUBLIC_SITE_URL`.
+- Rasmlar: Mini App ekranlari va taom rasmlari `web/landing/public`da WebP, 2x o'lchamda, bosh qismdan tashqari hammasi `loading=lazy`. Ekranlardagi telefon raqamlari xiralashtirilgan. `/ru/` sahifada ruscha Mini App ekranlari (`shots/ru`). Vazn testlari: `tests/unit/assets.test.ts` va e2e.
 - Sahifa shaxsiy ma'lumot yig'maydi: forma yo'q, faqat Telegram havolasi.
 - Texnik: statik sayt (Astro), Cloudflare Pages'da, o'z domeni va HTTPS bilan.
 - SEO va ulashish: title, description, favicon va Open Graph rasmi, havola Telegram'da ulashilganda chiroyli ko'rinishi uchun.
@@ -825,7 +829,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 **Rasmlar va landing page**
 
 - [ ] Taom rasmi yuklanganda R2'ga 800 px WebP bo'lib tushadi va Mini App uni R2 domenidan ochadi. (5-qadam)
-- [ ] Landing page 375 px kenglikda gorizontal scroll'siz ochiladi, tugmalar 44 px dan kichik emas. (8-qadam, Playwright)
+- [ ] Landing page 360, 375 va 390 px kenglikda gorizontal scroll'siz ochiladi, tugmalar 44 px dan kichik emas. (8-qadam, Playwright; dizayn yangilanishida 360 va 390 qo'shildi)
 - [ ] Landing'dagi tugma platforma botini `src_landing` bilan ochadi (8-qadam) va oshpaz `cooks.source = landing` bilan yoziladi (bot tomoni 4-qadam).
 - [ ] Landing `/ru` 375 px kenglikda gorizontal scroll'siz, tugmalar 44 px dan kichik emas; `<html lang>` mos; ikkala sahifada `hreflang` (uz, ru, x-default) va bir-biriga almashtirgich; ruscha sahifadagi tugmalar ham platforma botini `src_landing` bilan ochadi. (15-qadam, Playwright)
 - [ ] Ro'yxatdan o'tishda yuborilgan oshpaz rasmi R2'ga 800 px WebP bo'lib ko'chiriladi va panelda almashtiriladi. (5-qadam)
