@@ -89,6 +89,34 @@ jobs:
       - name: Mini App and admin on their own domains (SPA fallback, /api proxy, cache and frame headers)
         run: deploy/smoke/frontends.sh app.localhost admin.localhost
 
+      - name: Tunnel mode compose file opens no host port and runs cloudflared (deploy/docker-compose.tunnel.yml)
+        run: |
+          printf 'DEPLOY_TARGET=tunnel\r\nCLOUDFLARE_TUNNEL_TOKEN=ci-placeholder\n' >> deploy/.env
+          deploy/compose.sh config --format json > "$RUNNER_TEMP/tunnel.json"
+          python3 - "$RUNNER_TEMP/tunnel.json" <<'PY'
+          import json, sys
+          c = json.load(open(sys.argv[1]))
+          assert c["name"] == "oshpazim-server", c["name"]
+          opened = {n: s["ports"] for n, s in c["services"].items() if s.get("ports")}
+          assert not opened, f"host ports in tunnel mode: {opened}"
+          assert c["services"]["caddy"]["environment"]["SITE_PREFIX"] == "http://"
+          assert c["services"]["cloudflared"]["environment"]["TUNNEL_TOKEN"] == "ci-placeholder"
+          assert c["services"]["api"]["image"] == "oshpazim-api:server"
+          print("tunnel compose file ok")
+          PY
+          sed -i '/^DEPLOY_TARGET=tunnel/d; /^CLOUDFLARE_TUNNEL_TOKEN=ci-placeholder/d' deploy/.env
+
+      - name: Caddy the tunnel way (SITE_PREFIX=http://) serves the frontends over plain HTTP
+        run: |
+          docker run --detach --name caddy-tunnel --network oshpazim_default --publish 127.0.0.1:8081:80 \
+            --env SITE_PREFIX=http:// --env API_DOMAIN=api.tunnel.test \
+            --env APP_DOMAIN=app.tunnel.test --env ADMIN_DOMAIN=admin.tunnel.test oshpazim-caddy:local
+          curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-all-errors \
+            --resolve api.tunnel.test:8081:127.0.0.1 http://api.tunnel.test:8081/health/ready
+          echo
+          deploy/smoke/frontends.sh app.tunnel.test admin.tunnel.test http:8081
+          docker rm --force caddy-tunnel
+
       - name: Deploy health check reads a quoted, CRLF deploy/.env (deploy/health.sh)
         run: |
           printf 'API_DOMAIN="localhost"\r\n' > "$RUNNER_TEMP/quoted.env"

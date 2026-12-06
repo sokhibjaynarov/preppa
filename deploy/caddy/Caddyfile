@@ -1,6 +1,8 @@
 # Three sites (deploy/.env): the API, the Mini App and the admin panel.
 # "localhost" and "*.localhost" get certificates from Caddy's local CA; a public domain gets one from Let's Encrypt.
 # The frontends call relative /api (SPEC: no CORS, same origin), proxied here to the API.
+# SITE_PREFIX: empty (Caddy terminates TLS) or "http://" behind a Cloudflare Tunnel (deploy/docker-compose.tunnel.yml),
+# where Cloudflare terminates TLS and Caddy serves plain HTTP on port 80 without asking for certificates.
 
 (common) {
 	encode zstd gzip
@@ -32,19 +34,19 @@
 	}
 }
 
-{$API_DOMAIN} {
+{$SITE_PREFIX}{$API_DOMAIN} {
 	import common
 	reverse_proxy api:8080
 }
 
 # Telegram opens the Mini App in a frame (web.telegram.org): no X-Frame-Options here.
-{$APP_DOMAIN} {
+{$SITE_PREFIX}{$APP_DOMAIN} {
 	import common
 	root * /srv/app
 	import spa
 }
 
-{$ADMIN_DOMAIN} {
+{$SITE_PREFIX}{$ADMIN_DOMAIN} {
 	import common
 	header X-Frame-Options "DENY"
 	root * /srv/admin

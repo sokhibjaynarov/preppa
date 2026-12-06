@@ -1,8 +1,12 @@
 # Test serveri: sozlash va deploy
 
-Oracle Cloud Always Free'dagi test serveri: API, Mini App va admin panel bitta serverda, `master`ga merge bo'lganda o'zi yangilanadi. Dizayn: `docs/superpowers/specs/2026-12-05-test-server-deploy-design.md`.
+Test serveri: API, Mini App va admin panel bitta mashinada, `master`ga merge bo'lganda o'zi yangilanadi. Dizayn: `docs/superpowers/specs/2026-12-05-test-server-deploy-design.md`.
 
-> **Faqat test ma'lumotlari.** Server xorijda. Haqiqiy mijozlarning ismi, telefoni va manzili O'zbekistondagi serverda turishi kerak (SPEC "Hosting"). Bu serverga faqat o'zingiz va sinovchilar kiradi.
+Ikki variant:
+- **A variant (1–10-bandlar):** oq IP'li server (Oracle Cloud Always Free). Caddy sertifikatni o'zi oladi, CI SSH orqali deploy qiladi.
+- **B variant (11-band):** oq IP'siz kompyuter (masalan uydagi desktop). Cloudflare Tunnel domenlarni Caddy'ga olib keladi, kompyuter `master`ni o'zi tekshirib deploy qiladi. Hozirgi test serveri shu variantda: `neutron.uz` subdomenlari.
+
+> **Faqat test ma'lumotlari.** Test serveri production emas (zaxira, uzluksiz ishlash yo'q; A variantda server xorijda). Haqiqiy mijozlarning ismi, telefoni va manzili O'zbekistondagi serverda turishi kerak (SPEC "Hosting"). Bu serverga faqat o'zingiz va sinovchilar kiradi.
 >
 > **Alohida test boti.** Telegram'da bitta botning bitta webhook'i bo'ladi. Serverga lokal ishlatayotgan platforma botingizni bermang: BotFather'da yangi test bot oching.
 
@@ -147,3 +151,105 @@ Deploy'ni vaqtincha o'chirish: `DEPLOY_ENABLED` ni `false` qiling.
 4. BotFather: `/setdomain` yangi admin domeniga, oshpaz botlarining Main Mini App manzillari (8-band).
 
 Eski xabarlardagi Mini App tugmalari eski domenda qoladi.
+
+## 11. B variant: oq IP'siz kompyuter (Cloudflare Tunnel)
+
+Kompyuterga tashqaridan hech qanday port ochilmaydi: `cloudflared` Cloudflare'ga o'zi ulanadi, GitHub'ga ham kompyuter o'zi so'rov yuboradi. Stack `deploy/docker-compose.tunnel.yml` bilan ishlaydi: host portlari yo'q, alohida loyiha nomi `oshpazim-server` (konteyner, tarmoq va volume'lar alohida), image'lar `:server` tegida. Shuning uchun shu kompyuterdagi dev stack (`docker compose -f deploy/docker-compose.yml`, portlar 80/443/8080/5433) yonma-yon ishlaydi va dev'dagi `down --volumes` test bazasiga tegmaydi. Faqat `docker system prune --volumes` kabi umumiy buyruqlar ikkalasini ham o'chiradi: ishlatmang.
+
+Hamma buyruqlar `docker` guruhidagi oddiy foydalanuvchi nomidan (sudo faqat ko'rsatilgan joyda).
+
+### 11.1. Kompyuter
+
+```bash
+# Docker Engine (Docker Desktop emas: u VM ichida va faqat tizimga kirganda ishlaydi)
+curl -fsSL https://get.docker.com | sudo sh
+sudo systemctl enable --now docker containerd
+sudo usermod -aG docker "$USER"      # keyin tizimdan chiqib qayta kiring
+docker run --rm hello-world
+
+# Uyqu va gibernatsiya o'chadi (server uxlamasin)
+sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target
+
+# Timer tizimga kirmasdan ham, qayta yuklangandan keyin ham ishlasin
+sudo loginctl enable-linger "$USER"
+```
+
+BIOS'da "Restore on AC Power Loss" → **Power On**: svet o'chib yonganda kompyuter o'zi yonadi, Docker va stack o'zi ko'tariladi (`restart: unless-stopped`).
+
+### 11.2. Domen Cloudflare'da
+
+`neutron.uz` Cloudflare'ga qo'shiladi (Add a domain → Free) va domen registratorida nameserver'lar Cloudflare bergan ikkitasiga almashtiriladi. Subdomenlar bir darajali bo'lsin (`oshpazim-api.neutron.uz`, `api.oshpazim.neutron.uz` emas): bepul sertifikat faqat `*.neutron.uz`ni qoplaydi.
+
+| Domen | Vazifa |
+|---|---|
+| `oshpazim-api.neutron.uz` | API va webhook'lar (`API_DOMAIN`) |
+| `oshpazim-app.neutron.uz` | Mini App (`APP_DOMAIN`) |
+| `oshpazim-admin.neutron.uz` | admin panel (`ADMIN_DOMAIN`) |
+
+### 11.3. Tunnel
+
+Cloudflare → Zero Trust → Networks → Tunnels → **Create a tunnel** → Cloudflared → nom `oshpazim-test`.
+- "Install and run a connector" sahifasidagi buyruqdan faqat **token**ni oling (`--token` dan keyingi uzun qator): u `CLOUDFLARE_TUNNEL_TOKEN` bo'ladi. Buyruqni o'zini ishga tushirmang: `cloudflared` compose ichida ishlaydi.
+- **Public hostnames**: uchta domen, har biri Service **HTTP** → `caddy:80`.
+- DNS yozuvlarini Cloudflare o'zi yaratadi (to'q sariq bulut, proxied).
+
+### 11.4. GitHub token va repo
+
+GitHub → Settings → Developer settings → **Fine-grained tokens** → Generate:
+- Repository access: **Only select repositories** → `oshpazim`;
+- Permissions: **Contents: Read-only**, **Actions: Read-only** (Metadata o'zi qo'shiladi); boshqa hech narsa.
+
+```bash
+install -d -m 700 ~/.config/oshpazim-deploy
+( umask 077; read -rsp "token: " t; echo; printf '%s\n' "$t" > ~/.config/oshpazim-deploy/github-token )
+
+git -c credential.helper='!f() { test "$1" = get && echo username=x-access-token && echo "password=$(cat ~/.config/oshpazim-deploy/github-token)"; }; f' \
+  clone https://github.com/sokhibjaynarov/oshpazim.git ~/oshpazim-server
+cd ~/oshpazim-server
+git config credential.helper '!f() { test "$1" = get && echo username=x-access-token && echo "password=$(cat ~/.config/oshpazim-deploy/github-token)"; }; f'
+```
+
+Server nusxasi (`~/oshpazim-server`) dev nusxadan alohida: unda kod yozilmaydi, `deploy.sh` uni kerakli commit'ga o'zi o'tkazadi.
+
+### 11.5. `deploy/.env`
+
+A variantdagi 6-band jadvali, qo'shimcha va farqlari bilan:
+
+| Kalit | Qiymat |
+|---|---|
+| `DEPLOY_TARGET` | `tunnel` |
+| `CLOUDFLARE_TUNNEL_TOKEN` | 11.3-banddagi token |
+| `API_DOMAIN`, `APP_DOMAIN`, `ADMIN_DOMAIN` | 11.2-banddagi uchta domen |
+| `TELEGRAM_WEBHOOK_BASE_URL`, `MINIAPP_URL`, `ADMIN_URL` | `https://` + shu domenlar |
+| `TELEGRAM_PLATFORM_BOT_TOKEN`, `PLATFORM_BOT_USERNAME` | **alohida test bot** (dev botingiz emas) |
+| `POSTGRES_PORT`, `API_PORT` | ishlatilmaydi (tunnel rejimida host portlari yo'q) |
+
+### 11.6. Birinchi ishga tushirish
+
+```bash
+cd ~/oshpazim-server
+deploy/compose.sh up -d --build --wait
+deploy/health.sh                      # Healthy (Cloudflare → tunnel → Caddy → API)
+deploy/compose.sh logs -f api         # kerak bo'lsa
+```
+
+`deploy/compose.sh` — `docker compose`ning o'zi, faqat `deploy/.env`dagi `DEPLOY_TARGET`ga qarab tunnel faylini qo'shadi. Server stack'ini doim u orqali boshqaring (`ps`, `logs`, `restart api`, `down`).
+
+BotFather: 8-banddagidek (`/setdomain` → `oshpazim-admin.neutron.uz`, oshpaz botlarining Main Mini App manzili `https://oshpazim-app.neutron.uz?b=<botId>`).
+
+### 11.7. Avtomatik deploy
+
+```bash
+mkdir -p ~/.config/systemd/user
+cp ~/oshpazim-server/deploy/systemd/oshpazim-deploy.{service,timer} ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now oshpazim-deploy.timer
+```
+
+Har 2 daqiqada `deploy/poll-deploy.sh` `master`ning oxirgi commit'ini so'raydi. Shu commit uchun CI (`ci.yml`, push) yashil tugagan bo'lsa, `deploy/deploy.sh <sha>` ishga tushadi: checkout, build, `up --wait`, health. CI qizil bo'lsa commit o'tkazib yuboriladi. Deploy yiqilsa, o'sha commit qayta urinilmaydi: keyingi commit yoki `deploy/poll-deploy.sh --retry`. CI'dagi SSH `deploy` job'i bu variantda kerak emas (`DEPLOY_ENABLED` yoqilmaydi).
+
+```bash
+journalctl --user -u oshpazim-deploy -f        # deploy log'i
+systemctl --user list-timers oshpazim-deploy*  # keyingi tekshiruv
+systemctl --user stop oshpazim-deploy.timer    # vaqtincha to'xtatish
+```
