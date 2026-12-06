@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Caddy with the production builds of the Mini App and the admin panel (deploy/caddy/Caddyfile serves them).
+# Caddy with the production builds of the Mini App, the admin panel and the landing page (deploy/caddy/Caddyfile serves them).
 # Build context is the repository root: docker build -f deploy/caddy/Dockerfile .
 # Its ignore file is deploy/caddy/Dockerfile.dockerignore (the root .dockerignore is the API image's).
 
@@ -22,7 +22,31 @@ ARG PLATFORM_BOT_USERNAME=""
 ENV VITE_PLATFORM_BOT_USERNAME=$PLATFORM_BOT_USERNAME
 RUN npm run build
 
+FROM --platform=$BUILDPLATFORM node:24-alpine AS landing
+WORKDIR /web/landing
+COPY web/landing/package.json web/landing/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY web/landing/ ./
+# Astro reads PUBLIC_* at build time (web/landing/.env.example). The site URL is https://<LANDING_DOMAIN>.
+ARG PLATFORM_BOT_USERNAME=""
+ARG LANDING_SITE_URL=""
+ARG LANDING_PRICE_MONTHLY=""
+ARG LANDING_CONTACT_PHONE=""
+ARG LANDING_CONTACT_TELEGRAM=""
+ARG LANDING_CF_ANALYTICS_TOKEN=""
+ENV PUBLIC_PLATFORM_BOT_USERNAME=$PLATFORM_BOT_USERNAME \
+    PUBLIC_SITE_URL=$LANDING_SITE_URL \
+    PUBLIC_PRICE_MONTHLY=$LANDING_PRICE_MONTHLY \
+    PUBLIC_CONTACT_PHONE=$LANDING_CONTACT_PHONE \
+    PUBLIC_CONTACT_TELEGRAM=$LANDING_CONTACT_TELEGRAM \
+    PUBLIC_CF_ANALYTICS_TOKEN=$LANDING_CF_ANALYTICS_TOKEN
+# The landing build refuses to run without the bot username (every CTA links to the bot). A local stack without
+# PLATFORM_BOT_USERNAME still starts: the landing domain then shows a one-line notice instead of the page.
+RUN if [ -n "$PUBLIC_PLATFORM_BOT_USERNAME" ]; then npm run build; \
+    else mkdir -p dist && printf '%s\n' '<!doctype html><meta charset="utf-8"><title>Oshpazim</title><p>Landing: PLATFORM_BOT_USERNAME is not set in deploy/.env.</p>' > dist/index.html; fi
+
 FROM caddy:2.11.9-alpine
 COPY --from=miniapp /web/miniapp/dist /srv/app
 COPY --from=admin /web/admin/dist /srv/admin
+COPY --from=landing /web/landing/dist /srv/landing
 COPY deploy/caddy/Caddyfile /etc/caddy/Caddyfile

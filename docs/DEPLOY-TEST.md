@@ -68,7 +68,7 @@ git clone git@github.com:sokhibjaynarov/oshpazim.git ~/oshpazim
 
 ## 5. DNS
 
-Domeningizda uchta A yozuvi, hammasi server IP'siga: masalan `oshpazim-api`, `oshpazim-app`, `oshpazim-admin`.
+Domeningizda to'rtta A yozuvi, hammasi server IP'siga: masalan `oshpazim-api`, `oshpazim-app`, `oshpazim-admin`, `oshpazim` (landing).
 
 DNS Cloudflare'da bo'lsa: **DNS only** (kulrang bulut). Caddy sertifikatni Let's Encrypt'dan o'zi oladi; Cloudflare proxy'si bilan buning uchun qo'shimcha sozlash kerak bo'lardi.
 
@@ -91,11 +91,12 @@ To'ldiriladi (lokal qiymatlarni qayta ishlatmang):
 | `TELEGRAM_PLATFORM_BOT_TOKEN` | test botining tokeni |
 | `PLATFORM_BOT_USERNAME` | test botining username'i, `@`siz |
 | `OWNER_TELEGRAM_ID` | sizning Telegram ID'ingiz |
-| `API_DOMAIN`, `APP_DOMAIN`, `ADMIN_DOMAIN` | uchta subdomen |
+| `API_DOMAIN`, `APP_DOMAIN`, `ADMIN_DOMAIN`, `LANDING_DOMAIN` | to'rtta subdomen |
 | `TELEGRAM_WEBHOOK_BASE_URL` | `https://<API_DOMAIN>` |
 | `MINIAPP_URL` | `https://<APP_DOMAIN>` |
 | `ADMIN_URL` | `https://<ADMIN_DOMAIN>` |
 | `R2_*` | ixtiyoriy (bo'lmasa rasm yuklash 503) |
+| `LANDING_PRICE_MONTHLY`, `LANDING_CONTACT_PHONE`, `LANDING_CONTACT_TELEGRAM` | ixtiyoriy (landing'da narx va kontaktlar; bo'sh bo'lsa ko'rsatilmaydi) |
 
 ## 7. Birinchi ishga tushirish
 
@@ -145,8 +146,8 @@ Deploy'ni vaqtincha o'chirish: `DEPLOY_ENABLED` ni `false` qiling.
 
 ## 10. Domenni almashtirish
 
-1. Yangi domenda uchta A yozuvi (5-band).
-2. `deploy/.env`da `API_DOMAIN`, `APP_DOMAIN`, `ADMIN_DOMAIN`, `TELEGRAM_WEBHOOK_BASE_URL`, `MINIAPP_URL`, `ADMIN_URL`.
+1. Yangi domenda to'rtta A yozuvi (5-band).
+2. `deploy/.env`da `API_DOMAIN`, `APP_DOMAIN`, `ADMIN_DOMAIN`, `LANDING_DOMAIN`, `TELEGRAM_WEBHOOK_BASE_URL`, `MINIAPP_URL`, `ADMIN_URL`.
 3. `docker compose -f deploy/docker-compose.yml up -d --build --wait`. Caddy yangi sertifikat oladi; API platforma botini yangi webhook'ga ulaydi va oshpaz botlarining webhook va Mini App tugmasini o'zi yangilaydi (`BotLinksReconciler`).
 4. BotFather: `/setdomain` yangi admin domeniga, oshpaz botlarining Main Mini App manzillari (8-band).
 
@@ -185,12 +186,13 @@ BIOS'da "Restore on AC Power Loss" → **Power On**: svet o'chib yonganda kompyu
 | `oshpazim-api.neutron.uz` | API va webhook'lar (`API_DOMAIN`) |
 | `oshpazim-app.neutron.uz` | Mini App (`APP_DOMAIN`) |
 | `oshpazim-admin.neutron.uz` | admin panel (`ADMIN_DOMAIN`) |
+| `oshpazim.neutron.uz` | landing (`LANDING_DOMAIN`; build'i `PLATFORM_BOT_USERNAME` va `https://<LANDING_DOMAIN>` bilan) |
 
 ### 11.3. Tunnel
 
-Cloudflare → Zero Trust → Networks → Tunnels → **Create a tunnel** → Cloudflared → nom `oshpazim-test`.
-- "Install and run a connector" sahifasidagi buyruqdan faqat **token**ni oling (`--token` dan keyingi uzun qator): u `CLOUDFLARE_TUNNEL_TOKEN` bo'ladi. Buyruqni o'zini ishga tushirmang: `cloudflared` compose ichida ishlaydi.
-- **Public hostnames**: uchta domen, har biri Service **HTTP** → `caddy:80`.
+Cloudflare dashboard (akkaunt darajasida) → **Networking → Tunnels** → **Create a Tunnel** → nom `oshpazim-test` (eski menyuda: Zero Trust → Networks → Tunnels).
+- Keyingi sahifada istalgan OS'ni (masalan Docker) tanlang va buyruqni nusxalash tugmasi bilan oling. Undan faqat **token**ni oling (`--token` dan keyingi, `eyJ` bilan boshlanadigan qator): u `CLOUDFLARE_TUNNEL_TOKEN` bo'ladi. Buyruqni o'zini ishga tushirmang: `cloudflared` compose ichida ishlaydi. "Continue" connector ulanmaguncha o'chiq turadi: sahifani yopsa bo'ladi, tunnel ro'yxatda qoladi.
+- **Public hostnames** (domen Cloudflare'da Active bo'lgach): to'rtta domen, har biri Service **HTTP** → `caddy:80`.
 - DNS yozuvlarini Cloudflare o'zi yaratadi (to'q sariq bulut, proxied).
 
 ### 11.4. GitHub token va repo
@@ -219,7 +221,7 @@ A variantdagi 6-band jadvali, qo'shimcha va farqlari bilan:
 |---|---|
 | `DEPLOY_TARGET` | `tunnel` |
 | `CLOUDFLARE_TUNNEL_TOKEN` | 11.3-banddagi token |
-| `API_DOMAIN`, `APP_DOMAIN`, `ADMIN_DOMAIN` | 11.2-banddagi uchta domen |
+| `API_DOMAIN`, `APP_DOMAIN`, `ADMIN_DOMAIN`, `LANDING_DOMAIN` | 11.2-banddagi to'rtta domen |
 | `TELEGRAM_WEBHOOK_BASE_URL`, `MINIAPP_URL`, `ADMIN_URL` | `https://` + shu domenlar |
 | `TELEGRAM_PLATFORM_BOT_TOKEN`, `PLATFORM_BOT_USERNAME` | **alohida test bot** (dev botingiz emas) |
 | `POSTGRES_PORT`, `API_PORT` | ishlatilmaydi (tunnel rejimida host portlari yo'q) |
@@ -230,6 +232,7 @@ A variantdagi 6-band jadvali, qo'shimcha va farqlari bilan:
 cd ~/oshpazim-server
 deploy/compose.sh up -d --build --wait
 deploy/health.sh                      # Healthy (Cloudflare → tunnel → Caddy → API)
+curl -sI https://oshpazim.neutron.uz/ | head -1   # landing: 200
 deploy/compose.sh logs -f api         # kerak bo'lsa
 ```
 

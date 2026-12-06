@@ -70,12 +70,18 @@ services:
       - "127.0.0.1:${API_PORT:-8080}:8080"
 
   caddy:
-    # Caddy 2.11.9 with the Mini App and admin production builds and deploy/caddy/Caddyfile inside.
+    # Caddy 2.11.9 with the Mini App, admin and landing production builds and deploy/caddy/Caddyfile inside.
     build:
       context: ..
       dockerfile: deploy/caddy/Dockerfile
       args:
         PLATFORM_BOT_USERNAME: ${PLATFORM_BOT_USERNAME:-}
+        # Canonical, hreflang and og:image of the landing page are absolute on this origin.
+        LANDING_SITE_URL: https://${LANDING_DOMAIN:-landing.localhost}
+        LANDING_PRICE_MONTHLY: ${LANDING_PRICE_MONTHLY:-}
+        LANDING_CONTACT_PHONE: ${LANDING_CONTACT_PHONE:-}
+        LANDING_CONTACT_TELEGRAM: ${LANDING_CONTACT_TELEGRAM:-}
+        LANDING_CF_ANALYTICS_TOKEN: ${LANDING_CF_ANALYTICS_TOKEN:-}
     image: oshpazim-caddy:local
     restart: unless-stopped
     depends_on:
@@ -86,6 +92,7 @@ services:
       # Mini App and admin panel domains; *.localhost works locally and in CI (see deploy/.env.example).
       APP_DOMAIN: ${APP_DOMAIN:-app.localhost}
       ADMIN_DOMAIN: ${ADMIN_DOMAIN:-admin.localhost}
+      LANDING_DOMAIN: ${LANDING_DOMAIN:-landing.localhost}
     ports:
       - "80:80"
       - "443:443"

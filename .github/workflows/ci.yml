@@ -89,6 +89,9 @@ jobs:
       - name: Mini App and admin on their own domains (SPA fallback, /api proxy, cache and frame headers)
         run: deploy/smoke/frontends.sh app.localhost admin.localhost
 
+      - name: Landing page on its own domain (uz and /ru/, bot links, site URL, headers, 404)
+        run: deploy/smoke/landing.sh oshpazim_ci_bot landing.localhost
+
       - name: Tunnel mode compose file opens no host port and runs cloudflared (deploy/docker-compose.tunnel.yml)
         run: |
           printf 'DEPLOY_TARGET=tunnel\r\nCLOUDFLARE_TUNNEL_TOKEN=ci-placeholder\n' >> deploy/.env
@@ -110,11 +113,16 @@ jobs:
         run: |
           docker run --detach --name caddy-tunnel --network oshpazim_default --publish 127.0.0.1:8081:80 \
             --env SITE_PREFIX=http:// --env API_DOMAIN=api.tunnel.test \
-            --env APP_DOMAIN=app.tunnel.test --env ADMIN_DOMAIN=admin.tunnel.test oshpazim-caddy:local
+            --env APP_DOMAIN=app.tunnel.test --env ADMIN_DOMAIN=admin.tunnel.test \
+            --env LANDING_DOMAIN=landing.tunnel.test oshpazim-caddy:local
           curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-all-errors \
             --resolve api.tunnel.test:8081:127.0.0.1 http://api.tunnel.test:8081/health/ready
           echo
           deploy/smoke/frontends.sh app.tunnel.test admin.tunnel.test http:8081
+          # The image was built for landing.localhost: only the domain routing is checked here, not the canonical.
+          curl --fail --silent --show-error --resolve landing.tunnel.test:8081:127.0.0.1 \
+            http://landing.tunnel.test:8081/ | grep -q 't.me/oshpazim_ci_bot?start=src_landing'
+          echo "ok   landing over plain HTTP"
           docker rm --force caddy-tunnel
 
       - name: Deploy health check reads a quoted, CRLF deploy/.env (deploy/health.sh)

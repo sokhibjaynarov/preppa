@@ -1,5 +1,5 @@
 # Test server on a machine without a public IP (docs/DEPLOY-TEST.md, "B variant"): a Cloudflare Tunnel carries the
-# three domains to Caddy, and Cloudflare terminates TLS. Used on top of docker-compose.yml, always through
+# four domains to Caddy, and Cloudflare terminates TLS. Used on top of docker-compose.yml, always through
 # deploy/compose.sh (DEPLOY_TARGET=tunnel in deploy/.env picks this file).
 #
 # The stack opens no host port, gets its own project name (containers, network and volumes) and its own image tags,
@@ -28,7 +28,8 @@ services:
     restart: unless-stopped
     depends_on:
       - caddy
-    # A remotely managed tunnel: its public hostnames (API_DOMAIN, APP_DOMAIN, ADMIN_DOMAIN → http://caddy:80) are set
+    # A remotely managed tunnel: its public hostnames (API_DOMAIN, APP_DOMAIN, ADMIN_DOMAIN, LANDING_DOMAIN →
+    # http://caddy:80) are set
     # in the Cloudflare dashboard. The token is the only secret here.
     command: tunnel --no-autoupdate run
     environment:

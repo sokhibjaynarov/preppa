@@ -20,7 +20,7 @@
 
 - **#18 — 15-qadam: backlog va rus tili** (`step-15-backlog-ru` → `master`). #20 (`master` 01d15b7) shu branch'ga merge qilindi (faqat HANDOFF/SPEC konflikti, kod toza). Merge egasining "merge qil"idan keyin, merge commit bilan. Review'da ruscha sonli matnlar tuzatildi (Mini App, admin va bot: son oldidan izoh yoki o'zgarmas birlik, "ещё 1 заказ(а)" yo'q), bot matnlari uchun `RussianCountTexts` migratsiyasi (faqat tegilmagan qatorga).
 - **#19 — 15-qadam: landing'ning rus versiyasi `/ru/`** (`step-15-landing-ru` → `master`). Egasi ruscha matnni o'qiydi; `PUBLIC_SITE_URL` endi majburiy (build usiz to'xtaydi). #18 bilan konflikt yo'q (review'da SPEC qatorlari ajratildi): ikkalasi istalgan tartibda merge bo'ladi.
-- **#15 — Test serveri: Caddy uch domen, botlarni qayta ulash, avtomatik deploy** (`deploy-test-server`). 2026-12-06: `master` merge qilindi va B variant qo'shildi: egasining uy kompyuteri (oq IP yo'q) Cloudflare Tunnel orqali, domenlar `oshpazim-{api,app,admin}.neutron.uz`, pull-deploy (`deploy/poll-deploy.sh` + systemd timer), dev stack bilan yonma-yon (`docs/DEPLOY-TEST.md` 11-band). 15-qadamga tegmaydi. Merge — egasi qaror qiladi.
+- **#15 — Test serveri: Caddy uch domen, botlarni qayta ulash, avtomatik deploy** (`deploy-test-server`). 2026-12-06: `master` merge qilindi va B variant qo'shildi: egasining uy kompyuteri (oq IP yo'q) Cloudflare Tunnel orqali, domenlar `oshpazim-{api,app,admin}.neutron.uz` va landing `oshpazim.neutron.uz` (Caddy image'ida, `LANDING_DOMAIN`, `deploy/smoke/landing.sh`), pull-deploy (`deploy/poll-deploy.sh` + systemd timer), dev stack bilan yonma-yon (`docs/DEPLOY-TEST.md` 11-band). 15-qadamga tegmaydi. Merge — egasi qaror qiladi.
 - **#2 — Dependabot: Npgsql 10.0.4 → 11.0.0** (`dependabot/nuget/Npgsql-11.0.0`). CI'ning beshala job'i o'tgan, lekin 2026-12-04 dagi eski `master` ustida. PR faqat `Npgsql`ni ko'taradi, `Npgsql.EntityFrameworkCore.PostgreSQL` esa 10.0.4 da qoladi. EF provider 10 Npgsql 10 uchun chiqarilgan, shuning uchun major versiyalarning bunday aralashishi xavfli. Odatda EF provider 11 chiqishini kutish kerak. Merge qilinmagan: egasi qaror qiladi.
 
 ## Qabul qilingan qarorlar
@@ -66,6 +66,7 @@
 
 **Test serveri B variant (2026-12-06, egasi tasdiqlagan).**
 - Oracle o'rniga hozircha egasining uy kompyuteri (Ubuntu 26.04 desktop, 8 yadro, 14 GB): Cloudflare Tunnel, vaqtincha `neutron.uz` subdomenlari, avtomatik deploy pull usulida (fine-grained token: Contents + Actions read-only). O'zgarishlar PR #15'ga qo'shildi. Production — baribir O'zbekistondagi VPS.
+- Sozlash holati (2026-12-06): Docker Engine, tunnel `oshpazim-test` va token, GitHub fine-grained token, server nusxasi `~/oshpazim-server` (`deploy-test-server` branch'ida, timer #15 merge'idan keyin), `deploy/.env` to'liq. Egasining qarorlari: test serverida Sentry yo'q (xatolar `deploy/compose.sh logs api`da), R2 dev bucket'i `oshpazim-dev` umumiy, landing ham shu stack'da (A variant, `oshpazim.neutron.uz`). Kutilmoqda: `neutron.uz` nameserver'lari Eskiz'dan Cloudflare'ga o'tishi, keyin tunnel'ga to'rtta public hostname, birinchi `up`, BotFather `/setdomain`.
 - Kompyuterda 2026-12-06 holatida Docker, .NET va Node o'rnatilmagan edi: egasi `docs/DEPLOY-TEST.md` 11.1-band bo'yicha o'rnatadi.
 
 **Test serveri (2026-12-05, egasi tasdiqlagan).**

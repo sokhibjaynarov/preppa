@@ -1,7 +1,8 @@
-# Build context of deploy/caddy/Dockerfile (the repository root): only the two frontends and the Caddyfile.
+# Build context of deploy/caddy/Dockerfile (the repository root): only the three frontends and the Caddyfile.
 *
 !web/miniapp/
 !web/admin/
+!web/landing/
 !deploy/caddy/Caddyfile
 **/node_modules/
 **/dist/
