@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { LandingConfigError, parseLandingConfig, priceAnswer } from '../../src/lib/landing-config.ts'
 
-const base = { PUBLIC_PLATFORM_BOT_USERNAME: 'oshpazim_test_bot' }
+const base = { PUBLIC_PLATFORM_BOT_USERNAME: 'oshpazim_test_bot', PUBLIC_SITE_URL: 'https://oshpazim.uz' }
 
 describe('PUBLIC_PLATFORM_BOT_USERNAME', () => {
   it('builds the CTA link with src_landing', () => {
@@ -12,17 +12,17 @@ describe('PUBLIC_PLATFORM_BOT_USERNAME', () => {
   })
 
   it('drops a leading @', () => {
-    assert.equal(parseLandingConfig({ PUBLIC_PLATFORM_BOT_USERNAME: '@oshpazim_bot' }).botUsername, 'oshpazim_bot')
+    assert.equal(parseLandingConfig({ ...base, PUBLIC_PLATFORM_BOT_USERNAME: '@oshpazim_bot' }).botUsername, 'oshpazim_bot')
   })
 
   it('fails when missing or empty', () => {
-    assert.throws(() => parseLandingConfig({}), LandingConfigError)
-    assert.throws(() => parseLandingConfig({ PUBLIC_PLATFORM_BOT_USERNAME: '  ' }), /is required/)
+    assert.throws(() => parseLandingConfig({ PUBLIC_SITE_URL: base.PUBLIC_SITE_URL }), LandingConfigError)
+    assert.throws(() => parseLandingConfig({ ...base, PUBLIC_PLATFORM_BOT_USERNAME: '  ' }), /PUBLIC_PLATFORM_BOT_USERNAME is required/)
   })
 
   it('fails when it is not a Telegram username', () => {
     for (const bad of ['abcd', 'has space', 'bad-name', 'a'.repeat(33), 'bot?start=x']) {
-      assert.throws(() => parseLandingConfig({ PUBLIC_PLATFORM_BOT_USERNAME: bad }), LandingConfigError, bad)
+      assert.throws(() => parseLandingConfig({ ...base, PUBLIC_PLATFORM_BOT_USERNAME: bad }), LandingConfigError, bad)
     }
   })
 })
@@ -31,13 +31,19 @@ describe('FAQ price answer', () => {
   it('has no price sentence when PUBLIC_PRICE_MONTHLY is empty', () => {
     const config = parseLandingConfig({ ...base, PUBLIC_PRICE_MONTHLY: '' })
     assert.equal(config.priceMonthly, null)
-    assert.equal(priceAnswer(config.priceMonthly), 'Sinov davri bepul.')
-    assert.equal(priceAnswer(parseLandingConfig(base).priceMonthly), 'Sinov davri bepul.')
+    assert.equal(priceAnswer(config.priceMonthly, 'uz'), 'Sinov davri bepul.')
+    assert.equal(priceAnswer(parseLandingConfig(base).priceMonthly, 'uz'), 'Sinov davri bepul.')
+    assert.equal(priceAnswer(config.priceMonthly, 'ru'), 'Пробный период бесплатный.')
   })
 
   it('adds the monthly price when set', () => {
     const config = parseLandingConfig({ ...base, PUBLIC_PRICE_MONTHLY: ' 99 000 ' })
-    assert.equal(priceAnswer(config.priceMonthly), 'Sinov davri bepul. Keyin oyiga 99 000 soʻm.')
+    assert.equal(priceAnswer(config.priceMonthly, 'uz'), 'Sinov davri bepul. Keyin oyiga 99 000 soʻm.')
+  })
+
+  it('gives both pages the same price from the one config', () => {
+    const config = parseLandingConfig({ ...base, PUBLIC_PRICE_MONTHLY: '99 000' })
+    assert.equal(priceAnswer(config.priceMonthly, 'ru'), 'Пробный период бесплатный. Затем 99 000 сум в месяц.')
   })
 })
 
@@ -59,15 +65,28 @@ describe('footer contacts', () => {
   })
 })
 
-describe('optional analytics and site URL', () => {
-  it('are null when empty', () => {
-    const config = parseLandingConfig(base)
-    assert.equal(config.cfAnalyticsToken, null)
-    assert.equal(config.siteUrl, null)
+describe('optional analytics', () => {
+  it('is null when empty', () => {
+    assert.equal(parseLandingConfig(base).cfAnalyticsToken, null)
+  })
+})
+
+// Canonical, hreflang and og:image must be absolute (Google ignores a relative hreflang), so the build needs the origin.
+describe('PUBLIC_SITE_URL', () => {
+  it('fails when missing or empty', () => {
+    assert.throws(() => parseLandingConfig({ PUBLIC_PLATFORM_BOT_USERNAME: 'oshpazim_test_bot' }), /PUBLIC_SITE_URL is required/)
+    assert.throws(() => parseLandingConfig({ ...base, PUBLIC_SITE_URL: '  ' }), /PUBLIC_SITE_URL is required/)
   })
 
-  it('normalise the site URL to its origin', () => {
+  it('fails when it is not an absolute http(s) URL', () => {
+    for (const bad of ['not a url', 'oshpazim.uz', '/ru/', 'ftp://oshpazim.uz', 'javascript:alert(1)']) {
+      assert.throws(() => parseLandingConfig({ ...base, PUBLIC_SITE_URL: bad }), LandingConfigError, bad)
+    }
+  })
+
+  it('is normalised to its origin', () => {
     assert.equal(parseLandingConfig({ ...base, PUBLIC_SITE_URL: 'https://oshpazim.uz/' }).siteUrl, 'https://oshpazim.uz')
-    assert.throws(() => parseLandingConfig({ ...base, PUBLIC_SITE_URL: 'not a url' }), LandingConfigError)
+    assert.equal(parseLandingConfig({ ...base, PUBLIC_SITE_URL: ' https://oshpazim.uz/ru/?x=1 ' }).siteUrl, 'https://oshpazim.uz')
+    assert.equal(parseLandingConfig({ ...base, PUBLIC_SITE_URL: 'http://localhost:4321' }).siteUrl, 'http://localhost:4321')
   })
 })

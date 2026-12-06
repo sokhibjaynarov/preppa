@@ -1,20 +1,25 @@
 ---
 import '../styles/global.css'
 import { config } from '../config'
+import { alternateLinks, ogImagePaths, ogLocales, otherLang, pageUrl, siteUrlFor, t } from '../i18n'
+import type { Lang } from '../i18n'
 
 interface Props {
-  title: string
-  description: string
+  lang: Lang
 }
 
-const { title, description } = Astro.props
-const ogImage = config.siteUrl ? `${config.siteUrl}/og.png` : '/og.png'
-const pageUrl = config.siteUrl ? `${config.siteUrl}/` : null
+const { lang } = Astro.props
+const title = t(lang, 'metaTitle')
+const description = t(lang, 'metaDescription')
+const ogImage = siteUrlFor(ogImagePaths[lang], config.siteUrl)
+// Each page is its own canonical. PUBLIC_SITE_URL is required, so canonical, hreflang and og:image are absolute.
+const canonical = pageUrl(lang, config.siteUrl)
+const alternates = alternateLinks(config.siteUrl)
 const beacon = config.cfAnalyticsToken ? JSON.stringify({ token: config.cfAnalyticsToken }) : null
 ---
 
 <!doctype html>
-<html lang="uz">
+<html lang={lang}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -22,20 +27,22 @@ const beacon = config.cfAnalyticsToken ? JSON.stringify({ token: config.cfAnalyt
     <meta name="theme-color" content="#1f6f4a" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    {pageUrl && <link rel="canonical" href={pageUrl} />}
+    <link rel="canonical" href={canonical} />
+    {alternates.map((link) => <link rel="alternate" hreflang={link.hreflang} href={link.href} />)}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 
     <meta property="og:type" content="website" />
-    <meta property="og:locale" content="uz_UZ" />
+    <meta property="og:locale" content={ogLocales[lang]} />
+    <meta property="og:locale:alternate" content={ogLocales[otherLang(lang)]} />
     <meta property="og:site_name" content="Oshpazim" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    {pageUrl && <meta property="og:url" content={pageUrl} />}
+    <meta property="og:url" content={canonical} />
     <meta property="og:image" content={ogImage} />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Oshpazim: buyurtmalar Telegram orqali oʻzi yigʻiladi" />
+    <meta property="og:image:alt" content={t(lang, 'ogImageAlt')} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
@@ -44,7 +51,7 @@ const beacon = config.cfAnalyticsToken ? JSON.stringify({ token: config.cfAnalyt
     {beacon && <script is:inline defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={beacon}></script>}
   </head>
   <body>
-    <a class="btn skip-link" href="#asosiy">Asosiy qismga oʻtish</a>
+    <a class="btn skip-link" href="#asosiy">{t(lang, 'skipLink')}</a>
     <slot />
   </body>
 </html>

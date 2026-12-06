@@ -38,8 +38,9 @@ jobs:
       run:
         working-directory: web/${{ matrix.app }}
     env:
-      # Landing build fails without the platform bot username; the other apps do not read it.
+      # Landing build fails without the platform bot username and the site URL; the other apps do not read them.
       PUBLIC_PLATFORM_BOT_USERNAME: ${{ matrix.app == 'landing' && 'oshpazim_ci_bot' || '' }}
+      PUBLIC_SITE_URL: ${{ matrix.app == 'landing' && 'https://oshpazim.example' || '' }}
     steps:
       - uses: actions/checkout@v7
 

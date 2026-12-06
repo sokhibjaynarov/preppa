@@ -1,9 +1,17 @@
 ---
 // "Tez orada": a feature the pilot (SPEC phase 1) does not have yet.
 // Plain text on purpose, so screen readers read it with the feature.
+import { t } from '../i18n'
+import type { Lang } from '../i18n'
+
+interface Props {
+  lang: Lang
+}
+
+const { lang } = Astro.props
 ---
 
-<span class="soon">Tez orada</span>
+<span class="soon">{t(lang, 'soon')}</span>
 
 <style>
   .soon {

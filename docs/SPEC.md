@@ -540,8 +540,8 @@ Landing page oshpazlarni jalb qiladi va bitta harakatga chaqiradi: platforma bot
 - Texnik: statik sayt (Astro), Cloudflare Pages'da, o'z domeni va HTTPS bilan.
 - SEO va ulashish: title, description, favicon va Open Graph rasmi, havola Telegram'da ulashilganda chiroyli ko'rinishi uchun.
 - Analitika: tashriflar Cloudflare Web Analytics'da, tugmani bosib kelgan oshpazlar esa botdagi `src_landing` orqali sanaladi.
-- Til: o'zbek (lotin); rus versiyasi 15-qadamda.
-- To'ldirish kerak: mahsulot nomi, narx, bot username, telefon va Telegram kontaktlari.
+- Til: o'zbekcha `/`, ruscha `/ru/` (15-qadam). Brauzer tili bo'yicha avtomatik yo'naltirish yo'q (statik sayt: JS yo'naltirish LCP va SEO'ga zarar). Sarlavhadagi almashtirgich ikkinchi sahifaga o'tkazadi; har sahifada o'z canonical'i, `hreflang` (uz, ru, x-default → `/`; hammasi absolyut) va `og:locale`. Narx, bot username va kontaktlar ikkala sahifaga bitta konfiguratsiyadan, faqat matnlar tilga qarab.
+- To'ldirish kerak: mahsulot nomi, sayt manzili (`PUBLIC_SITE_URL`; 15-qadamdan majburiy, bo'lmasa build to'xtaydi: canonical, `hreflang` va OG rasm absolyut manzil shundan), narx, bot username, telefon va Telegram kontaktlari.
 
 ## Rollar, kirish va xavfsizlik
 
@@ -827,6 +827,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Taom rasmi yuklanganda R2'ga 800 px WebP bo'lib tushadi va Mini App uni R2 domenidan ochadi. (5-qadam)
 - [ ] Landing page 375 px kenglikda gorizontal scroll'siz ochiladi, tugmalar 44 px dan kichik emas. (8-qadam, Playwright)
 - [ ] Landing'dagi tugma platforma botini `src_landing` bilan ochadi (8-qadam) va oshpaz `cooks.source = landing` bilan yoziladi (bot tomoni 4-qadam).
+- [ ] Landing `/ru` 375 px kenglikda gorizontal scroll'siz, tugmalar 44 px dan kichik emas; `<html lang>` mos; ikkala sahifada `hreflang` (uz, ru, x-default) va bir-biriga almashtirgich; ruscha sahifadagi tugmalar ham platforma botini `src_landing` bilan ochadi. (15-qadam, Playwright)
 - [ ] Ro'yxatdan o'tishda yuborilgan oshpaz rasmi R2'ga 800 px WebP bo'lib ko'chiriladi va panelda almashtiriladi. (5-qadam)
 
 **Manzillar va xarita** (9-qadam)

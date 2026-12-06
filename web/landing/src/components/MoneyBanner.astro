@@ -1,17 +1,22 @@
 ---
+import { t } from '../i18n'
+import type { Lang } from '../i18n'
+
+interface Props {
+  lang: Lang
+}
+
+const { lang } = Astro.props
 ---
 
 <section class="money-wrap" aria-labelledby="money-title">
   <div class="container">
     <div class="money">
       <div>
-        <h2 id="money-title">Pul toʻgʻridan-toʻgʻri sizga tushadi</h2>
-        <p>
-          Mijoz sizga naqd yoki karta orqali toʻlaydi. Oshpazim pulni oʻzi orqali oʻtkazmaydi, faqat kim toʻlagani va kim
-          qarzligini yuritadi.
-        </p>
+        <h2 id="money-title">{t(lang, 'moneyTitle')}</h2>
+        <p>{t(lang, 'moneyText')}</p>
       </div>
-      <p class="chip">Komissiya yoʻq</p>
+      <p class="chip">{t(lang, 'moneyChip')}</p>
     </div>
   </div>
 </section>

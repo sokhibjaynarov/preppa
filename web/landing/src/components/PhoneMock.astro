@@ -1,39 +1,45 @@
 ---
 // Decorative sample of a group menu post. Announced as one image with a
 // text description; nothing inside it is focusable.
-const dishes = [
-  { name: 'Osh', price: '35 000' },
-  { name: 'Lagʻmon', price: '32 000' },
-  { name: 'Mastava', price: '28 000' },
-  { name: 'Achchiq-chuchuk', price: '12 000' },
-]
+import { t } from '../i18n'
+import type { Lang } from '../i18n'
 
-const label =
-  'Namuna: Telegram guruhidagi menyu posti. Malika opa oshxonasi, bugungi menyu: osh 35 000, lagʻmon 32 000, mastava 28 000, achchiq-chuchuk 12 000 soʻm. Qabul 10:30 gacha. IT Park, 3-qavat: 10 tadan 7 ta buyurtma, yana 3 ta boʻlsa yetkazish tekin. Pastda “Buyurtma berish” tugmasi.'
+interface Props {
+  lang: Lang
+}
+
+const { lang } = Astro.props
+
+const dishes = [
+  { name: t(lang, 'mockDishOsh'), price: '35 000' },
+  { name: t(lang, 'mockDishLagmon'), price: '32 000' },
+  { name: t(lang, 'mockDishMastava'), price: '28 000' },
+  { name: t(lang, 'mockDishSalad'), price: '12 000' },
+]
 ---
 
-<div class="phone" role="img" aria-label={label}>
+<div class="phone" role="img" aria-label={t(lang, 'mockLabel')}>
   <div class="phone__screen">
     <div class="chat-head">
-      <span class="avatar">MO</span>
+      <span class="avatar">{t(lang, 'mockAvatar')}</span>
       <span class="chat-head__text">
-        <span class="chat-head__name">Malika opa oshxonasi</span>
-        <span class="chat-head__meta">IT Park guruhi · bot</span>
+        <span class="chat-head__name">{t(lang, 'mockCookName')}</span>
+        <span class="chat-head__meta">{t(lang, 'mockChatMeta')}</span>
       </span>
     </div>
     <div class="chat-body">
       <div class="post">
-        <p class="post__title">Bugungi menyu · 3-dekabr</p>
+        <p class="post__title">{t(lang, 'mockPostTitle')}</p>
         <ul class="post__dishes">
           {dishes.map((dish) => <li><span>{dish.name}</span><b>{dish.price}</b></li>)}
         </ul>
-        <p class="post__meta"><span>Qabul 10:30 gacha</span> · <span>yetkazish 12:30–13:00</span></p>
+        <p class="post__meta"><span>{t(lang, 'mockDeadline')}</span> · <span>{t(lang, 'mockDelivery')}</span></p>
         <div class="bonus">
-          <p class="bonus__row"><b>IT Park, 3-qavat</b><b>7 / 10</b></p>
+          <p class="bonus__row"><b>{t(lang, 'mockAddress')}</b><b>7 / 10</b></p>
           <div class="bonus__track"><div class="bonus__fill"></div></div>
-          <p class="bonus__note">Yana 3 ta buyurtma boʻlsa, yetkazish tekin</p>
+          <p class="bonus__note">{t(lang, 'mockBonusNote')}</p>
         </div>
-        <div class="post__button">Buyurtma berish</div>
+        <div class="post__button">{t(lang, 'mockButton')}</div>
       </div>
     </div>
   </div>

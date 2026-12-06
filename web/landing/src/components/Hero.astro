@@ -1,25 +1,30 @@
 ---
 import PhoneMock from './PhoneMock.astro'
 import { config } from '../config'
+import { t } from '../i18n'
+import type { Lang } from '../i18n'
+
+interface Props {
+  lang: Lang
+}
+
+const { lang } = Astro.props
 ---
 
 <section class="hero" aria-labelledby="hero-title">
   <div class="container hero__grid">
     <div class="hero__copy">
-      <p class="pill">Uy oshpazlari va kichik oshxonalar uchun</p>
-      <h1 id="hero-title">Buyurtmalar Telegram’da oʻzi yigʻilsin</h1>
-      <p class="lead">
-        Menyuni Telegram guruhga chiqaring, xodimlar bir bosishda buyurtma beradi. Qabul yopilgach, oshxona, qadoqlash va
-        yetkazish roʻyxatlari tayyor boʻladi.
-      </p>
+      <p class="pill">{t(lang, 'heroPill')}</p>
+      <h1 id="hero-title">{t(lang, 'heroTitle')}</h1>
+      <p class="lead">{t(lang, 'heroLead')}</p>
       <div class="actions">
-        <a class="btn btn--primary" href={config.ctaUrl} data-cta>Bepul sinab koʻrish</a>
-        <a class="btn btn--ghost" href="#qanday-ishlaydi">Qanday ishlaydi</a>
+        <a class="btn btn--primary" href={config.ctaUrl} data-cta>{t(lang, 'heroCta')}</a>
+        <a class="btn btn--ghost" href="#qanday-ishlaydi">{t(lang, 'howItWorks')}</a>
       </div>
-      <p class="note">Mijozlaringiz hech narsa yuklamaydi: hammasi Telegram ichida.</p>
+      <p class="note">{t(lang, 'heroNote')}</p>
     </div>
     <div class="hero__visual">
-      <PhoneMock />
+      <PhoneMock lang={lang} />
     </div>
   </div>
 </section>
@@ -52,6 +57,11 @@ import { config } from '../config'
     font-weight: 700;
     line-height: 1.06;
     letter-spacing: -0.02em;
+  }
+
+  /* Russian words run longer: three lines like the Uzbek title, not a lone last word. */
+  h1:lang(ru) {
+    max-width: 16ch;
   }
 
   .lead {
