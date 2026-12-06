@@ -20,7 +20,7 @@ public sealed class BotLinksReconcilerTests(ApiPostgresFixture fixture)
 
     private FakeTelegramApi Api => fixture.Factory.Telegram;
 
-    private static readonly BotLinks Links = new("https://api.example.test", "https://app.example.test/");
+    private static readonly BotLinks Links = new("https://api.example.test", "https://app.example.test/", BotLinksReconciler.CommandList);
 
     [Fact]
     public void NeedsReopen_FirstStart_IsFalse() =>
@@ -33,6 +33,56 @@ public sealed class BotLinksReconcilerTests(ApiPostgresFixture fixture)
     [Fact]
     public void NeedsReopen_ChangedMiniAppUrl_IsTrue() =>
         Assert.True(BotLinksReconciler.NeedsReopen(Links, Links with { MiniAppUrl = "https://app.other.test/" }));
+
+    [Fact]
+    public void StepsToReopen_ValueStoredBeforeTheCommandList_ReopensOnlyTheCommands() =>
+        Assert.Equal([BotSetupStepKind.Commands], BotLinksReconciler.StepsToReopen(Links with { Commands = null }, Links));
+
+    [Fact]
+    public void StepsToReopen_ChangedUrlAndCommands_ReopensBoth() =>
+        Assert.Equal(
+            [BotSetupStepKind.Webhook, BotSetupStepKind.MenuButton, BotSetupStepKind.Commands],
+            BotLinksReconciler.StepsToReopen(Links with { WebhookBaseUrl = "https://api.old.test", Commands = "start,menu,orders,help" }, Links));
+
+    [Fact]
+    public void StepsToReopen_FirstStartOrSame_ReopensNothing()
+    {
+        Assert.Empty(BotLinksReconciler.StepsToReopen(null, Links));
+        Assert.Empty(BotLinksReconciler.StepsToReopen(Links with { }, Links));
+    }
+
+    [Fact]
+    public void CommandList_HasLanguage() =>
+        Assert.Equal("start,menu,orders,language,help", BotLinksReconciler.CommandList);
+
+    [Fact]
+    public async Task NewBot_CommandMenu_HasLanguage_InBothLanguages()
+    {
+        var botId = await CreateSyncedBotAsync("lang_menu_bot");
+
+        var menus = Api.CallsTo(botId, "setMyCommands");
+        Assert.Equal(2, menus.Count);
+        Assert.All(menus, menu => Assert.Equal(
+            ["start", "menu", "orders", "language", "help"],
+            menu.Json("commands")!.AsArray().Select(command => command!["command"]!.GetValue<string>())));
+    }
+
+    [Fact]
+    public async Task Reopen_Commands_ResendsTheCommandMenuOnly()
+    {
+        var botId = await CreateSyncedBotAsync("recommand_bot");
+        Assert.Equal(2, Api.CallsTo(botId, "setMyCommands").Count);
+
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<BotLinksReconciler>().ReopenAsync([botId], [BotSetupStepKind.Commands], Ct);
+        }
+
+        await WaitForAsync(() => Api.CallsTo(botId, "setMyCommands").Count == 4);
+        await ManagedBotTests.WaitForBotAsync(fixture.Services, botId, row => row.ProfileSyncedAt != null);
+        Assert.Single(Api.CallsTo(botId, "setWebhook"));
+        Assert.Single(Api.CallsTo(botId, "setChatMenuButton"));
+    }
 
     [Fact]
     public async Task Reopen_ActiveBot_ResendsWebhookAndMenuButton()

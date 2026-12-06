@@ -18,8 +18,11 @@ public sealed partial class DefaultTemplatesTests(PostgresFixture fixture)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    /// <summary>Keys whose Russian text legitimately keeps no Cyrillic letters.</summary>
-    private static readonly string[] NoCyrillicRequired = ["owner.errors.item"];
+    /// <summary>
+    /// Keys whose Russian text legitimately keeps no Cyrillic letters: <c>language.button_uz</c> is the Uzbek language's
+    /// own name ("O'zbekcha"), the same in both rows of the language picker.
+    /// </summary>
+    private static readonly string[] NoCyrillicRequired = ["owner.errors.item", "language.button_uz"];
 
     [Fact]
     public async Task CatalogEqualsMigratedSharedTemplates()

@@ -334,6 +334,7 @@ A variantda oshpaz bilan oldindan kelishiladi: platformadan ketsa, bot unga tops
 | /start | Oshpaz boti | Mijoz | Salomlashish va Mini App tugmasi. `m_` parametri menyuni ochadi |
 | /menu | Oshpaz boti | Mijoz | Bugungi menyu |
 | /orders | Oshpaz boti | Mijoz | Mening buyurtmalarim |
+| /language | Ikkalasi | Hamma | "O'zbekcha / Русский" tugmalari; tanlov `users.language`ga yoziladi va keyingi barcha bot xabarlari shu tilda keladi ("Texnik qoidalar" → til; 15-qadam qo'shimchasi) |
 | /today | Platforma | Oshpaz | Bugungi holat qisqacha: menyu holati, buyurtmalar soni va summasi, manzillar bo'yicha (7-qadam) |
 | /summary | Platforma | Oshpaz | Bugungi xulosa hozir: qabul yopilgan bo'lsa yakuniy, aks holda joriy holat (7-qadam) |
 | /stats, /cook, /errors, /trials | Platforma | Owner | "Owner-bot" bo'limiga qarang |
@@ -349,6 +350,7 @@ A variantda oshpaz bilan oldindan kelishiladi: platformadan ketsa, bot unga tops
 - Telegram'ga yuboriladigan xabarlar va ogohlantirishlar (transactional outbox, `outbox_messages`) o'zgarish bilan bitta tranzaksiyada yoziladi; ularni alohida sender yuboradi va xato bo'lsa qayta urinadi. Bitta chatga xabarlar tartib bilan, turli chatlarga parallel ketadi.
 - Xatolar `bot_errors`ga bot ID bilan yoziladi.
 - Matnlar ikki tilda (o'zbek lotin, rus), shablon sifatida bazada saqlanadi.
+- **Til** (15-qadam qo'shimchasi, test serveri sinovidan): bot xabarlari foydalanuvchining `users.language`ida keladi, ikkala botda ham. Yozuv birinchi marta yaratilganda Telegram tilidan olinadi (`ru` bo'lsa rus, aks holda o'zbek); bazada yozuvi yo'q odamga Telegram tili ishlatiladi. Saqlangan til Telegram tilidan ustun turadi. Til uch joyda almashadi va hammasi shu bitta maydonni o'zgartiradi: `/language` (ikkala botda; yozuvi yo'q odam uchun yozuv tanlangan til bilan yaratiladi), Mini App profili (mijoz) va sozlamalari (oshpaz). Platforma botida Telegram tili o'zbek ham, rus ham bo'lmasa, salomlashuv ostida til tugmalari ham chiqadi; tanlangach, salomlashuv tanlangan tilda qayta keladi (oshpaz qayerdan kelgani, `src_`, saqlanadi). Ro'yxatdan o'tish o'rtasida til almashsa, joriy savol yangi tilda qaytariladi. Buyruq yangi qo'shilsa, mavjud oshpaz botlarining buyruqlar menyusi bir marta qayta o'rnatiladi.
 
 ## Bonuslar, to'lov va qarz hisobi
 
@@ -874,6 +876,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Bot xulosasidagi va Mini App'dagi manzil tafsilotlari bitta qoida bilan (bitta JSON fixture): kirish, qavat va xonadon faqat raqam bo'lsa yorliq oladi ("kirish 2", "4-qavat", "xonadon 17"; "подъезд 2", "4 этаж", "кв. 17"), aks holda o'zgarishsiz ("3-qavat" → "3-qavat"). Matn migratsiyasi owner tahrirlagan shablonga tegmaydi va uni log'ga yozadi. (15-qadam)
 - [ ] Kuryer sahifasi standart holda oshpaz tilida; almashtirgich bilan tanlangan til shu qurilmada eslab qolinadi; brauzer xotirasi ishlamasa ham sahifa ishlaydi. (15-qadam)
 - [ ] Haftalik eslatmani o'chirgan mijozga DebtReminders xabar yubormaydi (`debt_notices` ham yozilmaydi), boshqalarga yuboradi; oshpazning hisob-kitob xabari unga baribir ketadi; oshpaz buni mijoz kartasida ko'radi (`GET /api/cook/customers/{id}` va `/debt`); "Mijoz ko'rinishi" (preview) bu sozlamani o'zgartira olmaydi (403); boshqa mijozning sozlamasiga tegib bo'lmaydi. (15-qadam)
+- [ ] Ikkala botda `/language` "O'zbekcha / Русский" tugmalarini beradi; tanlov `users.language`ga yoziladi (yozuvi yo'q odamga yaratiladi), tasdiq yangi tilda keladi va keyingi bot xabarlari (`/start`, `/help`, ro'yxatdan o'tish savollari) shu tilda; saqlangan til Telegram tilidan ustun; noma'lum qiymatli tugma hech narsani o'zgartirmaydi. Platforma botida Telegram tili `uz`/`ru` bo'lmasa salomlashuvda til tugmalari bor (manba saqlanadi), `uz`/`ru` bo'lsa yo'q. Ikkala botning buyruqlar menyusida uz va ru tilida `/language` bor; mavjud oshpaz botlarining menyusi bir marta qayta o'rnatiladi. (15-qadam qo'shimchasi)
 - [ ] Postlarni yangilash aylanishining davomiyligi log'da; ketma-ket 3 aylanish 20 soniyadan oshsa bitta Sentry ogohlantirishi ketadi (faqat raqamlar), oddiy aylanishdan keyin qayta qurollanadi. (15-qadam)
 
 ## Qurish tartibi va AI bilan ishlash

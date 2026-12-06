@@ -18,7 +18,9 @@ namespace Oshpazim.Api.Telegram.Platform;
 /// <c>i_</c> (admin invite) or <c>src_</c> (where the cook came from), "Men oshpazman", the registration steps (name,
 /// phone contact, district, photo), <c>/help</c>, <c>managed_bot</c>, and the cook's <c>/today</c> and <c>/summary</c>
 /// (step 7: everything for the cook comes from the platform bot), and the owner mode's <c>/stats</c>, <c>/cook</c>,
-/// <c>/errors</c>, <c>/trials</c> for admins (step 8, <see cref="Owner.OwnerBot"/>).
+/// <c>/errors</c>, <c>/trials</c> for admins (step 8, <see cref="Owner.OwnerBot"/>), and <c>/language</c> with its
+/// <c>lang:</c> buttons (<see cref="BotLanguage"/>). Every text goes in the user's saved language, Telegram's only for
+/// someone not in <c>users</c> yet.
 /// Every reply goes through the outbox, in the webhook's transaction.
 /// </summary>
 public sealed partial class PlatformUpdateHandler(
@@ -31,6 +33,7 @@ public sealed partial class PlatformUpdateHandler(
     Deadlines.CookNotifications cookNotifications,
     Owner.OwnerBot ownerBot,
     BotTexts texts,
+    BotLanguage botLanguage,
     SupportContact support,
     BotGateway gateway,
     PlatformBot platform,
@@ -55,7 +58,11 @@ public sealed partial class PlatformUpdateHandler(
 
             case { CallbackQuery: { Data: { } data, From: { IsBot: false } from } query }:
                 await AnswerAsync(query.Id, cancellationToken);
-                if (data.StartsWith(RegisterCallbackPrefix, StringComparison.Ordinal))
+                if (BotLanguage.TryParse(data, out var picked, out var pickedSource))
+                {
+                    await PickLanguageAsync(from, picked, pickedSource is null ? null : Source(pickedSource), cancellationToken);
+                }
+                else if (data.StartsWith(RegisterCallbackPrefix, StringComparison.Ordinal))
                 {
                     var result = await registration.StartAsync(from, Source(data[RegisterCallbackPrefix.Length..]), null, cancellationToken);
                     await ReplyAsync(from, result, cancellationToken);
@@ -92,7 +99,7 @@ public sealed partial class PlatformUpdateHandler(
         }
 
         var (command, payload) = ParseCommand(text);
-        var language = BotTexts.LanguageOf(from.LanguageCode);
+        var language = await LanguageAsync(from, cancellationToken);
         switch (command)
         {
             case "/start" when payload.StartsWith("c_", StringComparison.Ordinal):
@@ -124,13 +131,15 @@ public sealed partial class PlatformUpdateHandler(
                 }
 
                 var source = payload.StartsWith("src_", StringComparison.Ordinal) ? Source(payload[4..]) : null;
+                await SendWelcomeAsync(from, language, source, offerLanguages: !BotLanguage.IsSpoken(from.LanguageCode), cancellationToken);
+                return;
+
+            case "/language":
                 await alerts.SendAsync(
                     from.Id,
                     language,
-                    "platform.welcome",
-                    async (lang, ct) => new InlineKeyboardMarkup(InlineKeyboardButton.WithCallbackData(
-                        await texts.GetAsync("platform.register_button", lang, null, ct),
-                        RegisterCallbackPrefix + source)),
+                    "platform.language_prompt",
+                    async (lang, ct) => new InlineKeyboardMarkup(await botLanguage.ButtonsAsync(lang, null, ct)),
                     null,
                     cancellationToken);
                 return;
@@ -178,6 +187,50 @@ public sealed partial class PlatformUpdateHandler(
             default:
                 await ReplyIfRegisteringAsync(from, await registration.TextAsync(from, text, cancellationToken), cancellationToken);
                 return;
+        }
+    }
+
+    /// <summary>
+    /// "Men oshpazman", and under it the language buttons when Telegram's language is neither Uzbek nor Russian (the
+    /// welcome then came in Uzbek, which the person may not read).
+    /// </summary>
+    private Task SendWelcomeAsync(TelegramUser from, Language language, string? source, bool offerLanguages, CancellationToken cancellationToken) =>
+        alerts.SendAsync(
+            from.Id,
+            language,
+            "platform.welcome",
+            async (lang, ct) =>
+            {
+                InlineKeyboardButton[] register = [InlineKeyboardButton.WithCallbackData(
+                    await texts.GetAsync("platform.register_button", lang, null, ct), RegisterCallbackPrefix + source)];
+                return new InlineKeyboardMarkup(offerLanguages ? [register, await botLanguage.ButtonsAsync(lang, null, ct, source)] : [register]);
+            },
+            null,
+            cancellationToken);
+
+    /// <summary>
+    /// Saves the pick and confirms it in the new language, then carries on where the person was: a registration repeats
+    /// its question, someone with nothing going on (not a cook, not an admin) gets the welcome again.
+    /// </summary>
+    private async Task PickLanguageAsync(TelegramUser from, Language language, string? source, CancellationToken cancellationToken)
+    {
+        await botLanguage.SaveAsync(from, language, cancellationToken);
+        await alerts.SendAsync(from.Id, language, "platform.language_saved", null, null, cancellationToken);
+
+        if (await registration.OwnCookOfAsync(from.Id, cancellationToken) is not null)
+        {
+            return;
+        }
+
+        if (await registration.CurrentAsync(from, cancellationToken) is { } current)
+        {
+            await ReplyAsync(from, current, cancellationToken);
+            return;
+        }
+
+        if (await ownerBot.AdminAsync(from.Id, cancellationToken) is null)
+        {
+            await SendWelcomeAsync(from, language, source, offerLanguages: false, cancellationToken);
         }
     }
 

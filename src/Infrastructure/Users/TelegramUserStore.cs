@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Oshpazim.Domain.Users;
 using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Infrastructure.Telegram.Auth;
 
@@ -24,6 +25,24 @@ public sealed class TelegramUserStore(OshpazimDbContext db)
             VALUES ({user.Id}, {user.FirstName}, {user.Username},
                     CASE WHEN {isRussian} THEN 'ru' ELSE 'uz' END)
             ON CONFLICT (telegram_user_id) DO UPDATE SET username = EXCLUDED.username
+            RETURNING id AS "Value"
+            """).ToListAsync(cancellationToken);
+        return ids.Single();
+    }
+
+    /// <summary>
+    /// The language the user picked in a bot (<c>/language</c>): one atomic statement that creates the row of someone
+    /// the platform has not seen yet (with that language) or changes the existing row's <c>language</c>. Every bot text
+    /// and the Mini App read this one column.
+    /// </summary>
+    /// <returns>The user's id.</returns>
+    public async Task<long> SetLanguageAsync(TelegramWebAppUser user, Language language, CancellationToken cancellationToken)
+    {
+        var code = language == Language.Ru ? "ru" : "uz";
+        var ids = await db.Database.SqlQuery<long>($"""
+            INSERT INTO users (telegram_user_id, first_name, username, language)
+            VALUES ({user.Id}, {user.FirstName}, {user.Username}, {code})
+            ON CONFLICT (telegram_user_id) DO UPDATE SET username = EXCLUDED.username, language = EXCLUDED.language
             RETURNING id AS "Value"
             """).ToListAsync(cancellationToken);
         return ids.Single();

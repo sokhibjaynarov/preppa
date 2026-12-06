@@ -107,6 +107,12 @@ public static class DefaultTemplates
         ["bot.invoice_reminder"] = new(
             "Oshpazim: eslatma. {period} uchun {amount} so'm to'lov kutilmoqda. Muddat: {due}.{card}",
             "Oshpazim: напоминание. Ожидается оплата {amount} сум за {period}. Срок: {due}.{card}"),
+        ["bot.language_prompt"] = new(
+            "Tilni tanlang / Выберите язык",
+            "Tilni tanlang / Выберите язык"),
+        ["bot.language_saved"] = new(
+            "Til: o'zbekcha. Endi xabarlar o'zbek tilida keladi.",
+            "Язык: русский. Теперь сообщения будут приходить на русском."),
         ["bot.location_received"] = new(
             "Joylashuv olindi.",
             "Местоположение получено."),
@@ -164,6 +170,9 @@ public static class DefaultTemplates
         ["cmd.help"] = new(
             "Yordam",
             "Помощь"),
+        ["cmd.language"] = new(
+            "Tilni o'zgartirish",
+            "Сменить язык"),
         ["cmd.menu"] = new(
             "Bugungi menyu",
             "Меню на сегодня"),
@@ -304,6 +313,12 @@ public static class DefaultTemplates
         ["cook.today.state.scheduled"] = new(
             "menyu {time} da e'lon qilinadi",
             "меню будет опубликовано в {time}"),
+        ["language.button_ru"] = new(
+            "Русский",
+            "Русский"),
+        ["language.button_uz"] = new(
+            "O'zbekcha",
+            "O'zbekcha"),
         ["menu_post.bonus.discount"] = new(
             "{address}: {count}/{threshold} — yana {left} ta buyurtma bo'lsa, {percent}% chegirma",
             "{address}: {count}/{threshold} — до скидки {percent}% ещё {left}"),
@@ -542,6 +557,12 @@ public static class DefaultTemplates
         ["platform.invite_invalid"] = new(
             "Taklif havolasi yaroqsiz, ishlatilgan yoki muddati o'tgan.",
             "Ссылка-приглашение недействительна, уже использована или истекла."),
+        ["platform.language_prompt"] = new(
+            "Tilni tanlang / Выберите язык",
+            "Tilni tanlang / Выберите язык"),
+        ["platform.language_saved"] = new(
+            "Til: o'zbekcha. Endi xabarlar o'zbek tilida keladi.",
+            "Язык: русский. Теперь сообщения будут приходить на русском."),
         ["platform.name_invalid"] = new(
             "Nom 1 dan 64 belgigacha bo'lsin. Qaytadan yozing.",
             "Имя должно быть от 1 до 64 символов. Напишите ещё раз."),
