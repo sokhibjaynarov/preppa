@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Oshpazim.Api.Auth;
+using Oshpazim.Api.Billing;
 using Oshpazim.Domain;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Platform;
@@ -79,7 +80,7 @@ public static class CookBlockEndpoints
         }
 
         var before = StatusJson(cook.Status);
-        cook.Status = block ? CookStatus.Suspended : await StatusBeforeBlockAsync(db, cook, stats.Now, cancellationToken);
+        cook.Status = block ? CookStatus.Suspended : await UnblockedStatusAsync(db, cook, stats.Now, cancellationToken);
         db.AuditLog.Add(new AuditLogEntry
         {
             ActorType = AuditActorType.Owner,
@@ -104,6 +105,20 @@ public static class CookBlockEndpoints
             Ok<CookDetailResponse> ok => ok,
             _ => TypedResults.NotFound(),
         };
+    }
+
+    /// <summary>
+    /// The status from before the block, then the billing recovery rule (<see cref="CookStatusRecovery"/>): a debt paid
+    /// or cancelled during the block makes a past_due cook active, a payment makes a trial cook active. The opposite way
+    /// (an invoice that fell overdue during the block) is left to TrialAndDueChecks, as for any working cook.
+    /// </summary>
+    private static async Task<CookStatus> UnblockedStatusAsync(OshpazimDbContext db, Cook cook, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var restored = await StatusBeforeBlockAsync(db, cook, now, cancellationToken);
+        return CookStatusRecovery.Next(
+            restored,
+            paid: restored == CookStatus.Trial && await CookStatusRecovery.HasPaidAsync(db, cook.Id, cancellationToken),
+            overdue: restored == CookStatus.PastDue && await CookStatusRecovery.HasOverdueAsync(db, cook.Id, now, cancellationToken));
     }
 
     /// <summary>

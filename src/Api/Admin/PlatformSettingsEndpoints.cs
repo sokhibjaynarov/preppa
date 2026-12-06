@@ -40,10 +40,11 @@ public static class PlatformSettings
     public static async Task<int> TrialDaysAsync(OshpazimDbContext db, CancellationToken cancellationToken)
     {
         var value = await ValueAsync(db, TrialDaysKey, cancellationToken);
+        // Step 11 allowed up to 365 days; a value stored then is read as today's maximum, not as the default.
         return value is not null
             && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var days)
-            && days is >= 1 and <= MaxTrialDays
-            ? days
+            && days >= 1
+            ? Math.Min(days, MaxTrialDays)
             : DefaultTrialDays;
     }
 
