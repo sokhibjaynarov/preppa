@@ -1,0 +1,56 @@
+---
+import Phone from './Phone.astro'
+import { t } from '../i18n'
+import type { Lang } from '../i18n'
+interface Props { lang: Lang }
+const { lang } = Astro.props
+const items = [
+  { k: t(lang, 'm1Kicker'), t: t(lang, 'm1Title'), x: t(lang, 'm1Text'), src: `/shots/${lang}/cook-xulosa.webp` },
+  { k: t(lang, 'm2Kicker'), t: t(lang, 'm2Title'), x: t(lang, 'm2Text'), src: `/shots/${lang}/cust-cart.webp` },
+  { k: t(lang, 'm3Kicker'), t: t(lang, 'm3Title'), x: t(lang, 'm3Text'), src: `/shots/${lang}/cook-qarzlar.webp` },
+]
+const more = (['more1', 'more2', 'more3', 'more4', 'more5'] as const).map((k) => t(lang, k))
+---
+<section class="section moments" id="ekranlar" aria-labelledby="mom-title">
+  <div class="container">
+    <h2 class="section-title" id="mom-title">{t(lang, 'momentsTitle')}</h2>
+    <div class="list">
+      {items.map((i, idx) => (
+        <article class:list={['m', { 'm--flip': idx % 2 === 1 }]}>
+          <div class="m__copy"><p class="kicker">{i.k}</p><h3>{i.t}</h3><p>{i.x}</p></div>
+          <div class="m__shot"><Phone src={i.src} alt={`${i.k}: ${i.t}`} /></div>
+        </article>
+      ))}
+    </div>
+    <div class="more">
+      <h3>{t(lang, 'moreTitle')}</h3>
+      <ul>{more.map((m) => <li>{m}</li>)}</ul>
+    </div>
+    <p class="realnote">{t(lang, 'realNote')}</p>
+  </div>
+</section>
+<style>
+  .moments { background: var(--color-section); overflow-x: clip; }
+  .list { display: grid; gap: 40px; }
+  .m { display: grid; gap: 18px; justify-items: center; }
+  .m__copy { justify-self: stretch; }
+  .kicker { display: inline-block; margin-bottom: 8px; padding: 3px 10px; border-radius: var(--radius-pill); background: var(--color-ink); color: #fff; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+  .m h3 { font-size: clamp(1.375rem, 1.1rem + 1.2vw, 2rem); font-weight: 800; letter-spacing: -0.01em; }
+  .m__copy p:last-child { margin-top: 8px; max-width: 30rem; font-size: 1.0625rem; }
+  .m__shot { width: min(78vw, 280px); }
+  .more { margin-top: 44px; padding: 20px; border-radius: var(--radius-md); background: #fff; }
+  .more h3 { font-size: 1rem; margin-bottom: 8px; }
+  .more ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .more li { position: relative; padding-left: 22px; }
+  .more li::before { content: '•'; position: absolute; left: 6px; color: var(--color-amber); font-weight: 800; }
+  .realnote { margin-top: 14px; color: var(--color-muted); font-size: 0.8125rem; }
+  @media (min-width: 900px) {
+    .list { gap: 72px; }
+    .m { grid-template-columns: 1fr 1fr; align-items: center; gap: 48px; }
+    .m__copy { justify-self: end; max-width: 30rem; }
+    .m--flip .m__copy { order: 2; justify-self: start; }
+    .m__shot { width: 290px; justify-self: start; }
+    .m--flip .m__shot { justify-self: end; }
+    .more ul { grid-template-columns: repeat(2, 1fr); column-gap: 32px; }
+  }
+</style>

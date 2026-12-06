@@ -9,7 +9,10 @@
   --color-muted: #55635c;
   --color-line: #e2e7e3;
   --color-surface: #ffffff;
-  --color-section: #f3f5f2;
+  --color-section: #f6efe3;
+  --color-cream: #fbf6ee;
+  --color-cream-2: #f3e9d8;
+  --color-terracotta: #b4532a;
   --color-amber: #e9a23b;
   --color-amber-soft: #fdefd6;
   --color-amber-ink: #6e430a;
@@ -20,7 +23,7 @@
 
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 
-  --radius-sm: 10px;
+  --radius-sm: 12px;
   --radius-md: 16px;
   --radius-lg: 24px;
   --radius-pill: 999px;
@@ -57,7 +60,7 @@ html {
 
 body {
   margin: 0;
-  background: var(--color-surface);
+  background: var(--color-cream);
   color: var(--color-text);
   font-family: var(--font-sans);
   font-size: 1rem;

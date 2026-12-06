@@ -1,0 +1,29 @@
+---
+import { t } from '../i18n'
+import type { Lang } from '../i18n'
+interface Props { lang: Lang }
+const { lang } = Astro.props
+const items = [
+  { src: '/food/osh-manti.webp', label: t(lang, 'foodOsh') },
+  { src: '/food/somsa.webp', label: t(lang, 'foodSomsa') },
+  { src: '/food/shashlik.webp', label: t(lang, 'foodShashlik') },
+]
+---
+<section class="food" aria-labelledby="food-title">
+  <div class="container">
+    <h2 id="food-title">{t(lang, 'foodTitle')}</h2>
+    <ul>
+      {items.map((i) => <li><img src={i.src} alt={i.label} width="640" height="640" loading="lazy" decoding="async" /><span>{i.label}</span></li>)}
+    </ul>
+  </div>
+</section>
+<style>
+  .food { padding-block: 8px 48px; }
+  h2 { max-width: 26ch; font-size: clamp(1.25rem, 1rem + 1vw, 1.75rem); font-weight: 700; }
+  ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 18px 0 0; padding: 0; list-style: none; }
+  li { position: relative; overflow: hidden; border-radius: var(--radius-md); aspect-ratio: 1; background: var(--color-cream-2); }
+  img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  span { font-size: 0.75rem !important; position: absolute; left: 6px; right: 6px; bottom: 6px; width: max-content; max-width: calc(100% - 12px); padding: 3px 8px; line-height: 1.25; border-radius: var(--radius-pill); background: rgb(255 255 255 / 0.92); color: var(--color-ink); font-size: 0.8125rem; font-weight: 700; }
+  .note { margin-top: 8px; color: var(--color-muted); font-size: 0.75rem; }
+  @media (min-width: 960px) { ul { gap: 20px; } li { aspect-ratio: 4 / 3; } span { left: 14px; bottom: 14px; font-size: 0.9375rem !important; } }
+</style>

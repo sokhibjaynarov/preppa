@@ -1,113 +1,76 @@
 ---
-import PhoneMock from './PhoneMock.astro'
+import Phone from './Phone.astro'
 import { config } from '../config'
+import { priceText } from '../lib/landing-config'
 import { t } from '../i18n'
 import type { Lang } from '../i18n'
-
-interface Props {
-  lang: Lang
-}
-
+interface Props { lang: Lang }
 const { lang } = Astro.props
 ---
-
 <section class="hero" aria-labelledby="hero-title">
   <div class="container hero__grid">
     <div class="hero__copy">
       <p class="pill">{t(lang, 'heroPill')}</p>
       <h1 id="hero-title">{t(lang, 'heroTitle')}</h1>
       <p class="lead">{t(lang, 'heroLead')}</p>
-      <div class="actions">
-        <a class="btn btn--primary" href={config.ctaUrl} data-cta>{t(lang, 'heroCta')}</a>
-        <a class="btn btn--ghost" href="#qanday-ishlaydi">{t(lang, 'howItWorks')}</a>
-      </div>
-      <p class="note">{t(lang, 'heroNote')}</p>
+      <a class="btn btn--primary cta" href={config.ctaUrl} data-cta data-hero-cta>
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.9 4.6 18.7 19.7c-.2 1.1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.4-5 9-8.2c.4-.4-.1-.6-.6-.2L6.3 13.3l-4.8-1.5c-1-.3-1-1 .2-1.5L20.5 3c.9-.3 1.6.2 1.4 1.6Z"/></svg>
+        {t(lang, 'heroCta')}
+      </a>
+      <ul class="facts">
+        <li><strong>{priceText(config.priceMonthly, 'hero', lang)}</strong></li>
+        <li class="facts__fee">{t(lang, 'heroNoFee')}</li>
+        <li>{t(lang, 'heroNoApp')}</li>
+      </ul>
     </div>
     <div class="hero__visual">
-      <PhoneMock lang={lang} />
+      <Phone class="ph ph--back" src={`/shots/${lang}/cook-bugun.webp`} alt={t(lang, 'shotCook')} />
+      <Phone class="ph ph--front" src={`/shots/${lang}/cust-menu.webp`} alt={t(lang, 'shotCustomer')} eager />
+      <figure class="dish"><img src="/food/osh-thumb.webp" alt="" width="256" height="256" /><figcaption>{t(lang, 'dishTag')}</figcaption></figure>
+      <p class="tag tag--front">{t(lang, 'shotCustomer')}</p>
+      <p class="tag tag--back">{t(lang, 'shotCook')}</p>
     </div>
   </div>
+  <p class="container realnote">{t(lang, 'realNote')}</p>
 </section>
-
 <style>
-  .hero {
-    padding-block: 24px var(--section-y);
-  }
+  .hero { padding-block: 8px 40px; overflow-x: clip; }
+  .hero__grid { display: grid; gap: 28px; align-items: center; }
+  .pill { display: inline-block; margin-bottom: 14px; padding: 5px 12px; border-radius: var(--radius-pill); background: var(--color-amber-soft); color: var(--color-amber-ink); font-size: 0.8125rem; font-weight: 700; }
+  h1 { font-size: clamp(2.125rem, 1.2rem + 4.2vw, 4.25rem); font-weight: 800; line-height: 1.04; letter-spacing: -0.025em; max-width: 13ch; }
+  h1:lang(ru) { max-width: 15ch; }
+  .lead { margin-top: 14px; max-width: 30rem; font-size: 1.125rem; line-height: 1.55; color: var(--color-text); }
+  .cta { gap: 10px; width: 100%; min-height: 56px; margin-top: 22px; border-radius: 14px; font-size: 1.0625rem; box-shadow: 0 10px 24px -12px rgb(31 111 74 / 0.8); }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 14px; padding: 0; list-style: none; color: var(--color-muted); font-size: 0.9375rem; }
+  .facts li { display: inline-flex; align-items: center; gap: 6px; }
+  .facts li::before { content: ''; width: 16px; height: 16px; flex: none; border-radius: 50%; background: var(--color-primary-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='%231f6f4a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat; }
+  .facts strong { color: var(--color-ink); }
+  .facts__fee { color: var(--color-ink); font-weight: 600; }
 
-  .hero__grid {
-    display: grid;
-    gap: 48px;
-    align-items: center;
-  }
+  .hero__visual { position: relative; display: grid; justify-items: center; padding-top: 8px; }
+  .hero__visual :global(.ph) { width: min(76vw, 290px); }
+  .hero__visual :global(.ph--back) { display: none; }
+  .dish { position: absolute; right: max(0px, calc(50% - 205px)); top: 52px; margin: 0; width: 112px; transform: rotate(6deg); }
+  .dish img { display: block; width: 112px; height: 112px; object-fit: cover; border-radius: 50%; border: 5px solid #fff; box-shadow: 0 12px 28px -10px rgb(0 0 0 / 0.4); }
+  .dish figcaption { margin-top: -14px; position: relative; justify-self: center; width: max-content; margin-inline: auto; padding: 4px 10px; border-radius: var(--radius-pill); background: #fff; color: var(--color-ink); font-size: 0.8125rem; font-weight: 700; box-shadow: 0 4px 12px -4px rgb(0 0 0 / 0.25); }
+  .tag { display: none; }
+  .realnote { margin-top: 14px; color: var(--color-muted); font-size: 0.8125rem; text-align: center; }
 
-  .pill {
-    display: inline-block;
-    margin-bottom: 20px;
-    padding: 4px 12px;
-    border-radius: var(--radius-pill);
-    background: var(--color-amber-soft);
-    color: var(--color-amber-ink);
-    font-size: 0.875rem;
-    font-weight: 600;
-  }
-
-  h1 {
-    max-width: 14ch;
-    font-size: clamp(2.375rem, 1.6rem + 3.3vw, 4rem);
-    font-weight: 700;
-    line-height: 1.06;
-    letter-spacing: -0.02em;
-  }
-
-  /* Russian words run longer: three lines like the Uzbek title, not a lone last word. */
-  h1:lang(ru) {
-    max-width: 16ch;
-  }
-
-  .lead {
-    max-width: 34rem;
-    margin-top: 20px;
-    color: var(--color-text);
-    font-size: 1.125rem;
-    line-height: 1.65;
-  }
-
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-top: 28px;
-  }
-
-  .actions .btn {
-    min-height: 52px;
-    font-size: 1.0625rem;
-  }
-
-  .note {
-    margin-top: 20px;
-    color: var(--color-muted);
-    font-size: 0.9375rem;
-  }
-
-  @media (max-width: 479px) {
-    .actions .btn {
-      flex: 1 1 100%;
-    }
-  }
-
+  @media (max-width: 380px) { .dish { width: 92px; right: 0; } .dish img { width: 92px; height: 92px; } }
+  @media (min-width: 600px) { .cta { width: auto; padding-inline: 28px; } }
   @media (min-width: 960px) {
-    .hero {
-      padding-top: 48px;
-    }
-
-    .hero__grid {
-      grid-template-columns: minmax(0, 1fr) 340px;
-      gap: 64px;
-    }
-
-    .hero__visual {
-      margin-right: 60px;
-    }
+    .hero { padding-block: 32px 64px; }
+    .hero__grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 40px; }
+    .lead { font-size: 1.25rem; }
+    .hero__visual { min-height: 700px; padding-top: 0; }
+    .hero__visual :global(.ph) { width: 290px; }
+    .hero__visual :global(.ph--front) { position: absolute; right: 40px; top: 10px; z-index: 2; }
+    .hero__visual :global(.ph--back) { display: block; position: absolute; left: 10px; top: 70px; width: 260px; transform: rotate(-7deg); opacity: 0.97; }
+    .dish { right: auto; left: -6px; top: 6px; z-index: 3; width: 128px; transform: rotate(-8deg); }
+    .dish img { width: 128px; height: 128px; }
+    .tag { display: block; position: absolute; z-index: 3; padding: 6px 12px; border-radius: var(--radius-pill); background: var(--color-ink); color: #fff; font-size: 0.8125rem; font-weight: 600; }
+    .tag--front { right: 0; bottom: 24px; }
+    .tag--back { left: 0; bottom: 70px; background: var(--color-amber); color: var(--color-ink); }
+    .realnote { text-align: left; margin-top: 0; }
   }
 </style>
