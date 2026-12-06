@@ -88,9 +88,10 @@ public sealed class CookBlockTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
-    public async Task Unblock_RestoresPreviousStatus()
+    public async Task Unblock_RestoresPreviousStatus_WhileTheDebtIsStillOverdue()
     {
         var cook = await CookAsync(Services, status: CookStatus.PastDue);
+        await Billing.BillingSeed.InvoiceAsync(Services, cook.CookId, new DateOnly(2026, 10, 1), DateTimeOffset.UtcNow.AddDays(-10));
         using var owner = await AdminAsync(AdminRole.Owner);
         Assert.Equal(HttpStatusCode.OK, (await PostAsync(owner, cook.CookId, "block")).StatusCode);
 
