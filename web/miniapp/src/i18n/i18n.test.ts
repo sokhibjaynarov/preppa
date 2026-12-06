@@ -44,6 +44,13 @@ describe('i18n', () => {
     expect(ru.statTotal).toBe('Итого, сум')
   })
 
+  // "ещё 1 заказа", "от 1 заказов": a Russian noun after a count needs a different form for 1, 2–4 and 5+, so the
+  // caption goes before the number ("Заказов: 5") or a unit that never changes follows it ("5 шт.", "5 сум").
+  it('puts no declinable Russian noun right after a count', () => {
+    const nounAfterCount = /\{(count|left|orders|customers|threshold|qty|days)\}\s+(?!сум|шт\.|мин\.?|дн\.|этаж)[а-яё(]/i
+    expect(Object.entries(ru).filter(([, text]) => nounAfterCount.test(text)).map(([key]) => key)).toEqual([])
+  })
+
   it('fills placeholders', () => {
     expect(t('ordersCount', { count: '3' })).toBe('Buyurtmalar: 3')
   })

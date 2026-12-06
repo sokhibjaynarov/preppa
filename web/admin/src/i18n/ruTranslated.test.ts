@@ -35,6 +35,13 @@ describe('admin Russian texts', () => {
     expect(keys.filter((key) => uz[key] === ru[key] && !sameInRussian.has(key))).toEqual([])
   })
 
+  // "ещё 1 заказа", "от 1 заказов": a Russian noun after a count needs a different form for 1, 2–4 and 5+, so the
+  // caption goes before the number ("Заказов: 5") or a unit that never changes follows it ("5 шт.", "5 сум").
+  it('puts no declinable Russian noun right after a count', () => {
+    const nounAfterCount = /\{(count|left|orders|customers|threshold|qty|days)\}\s+(?!сум|шт\.|мин\.?|дн\.|этаж)[а-яё(]/i
+    expect(Object.entries(ru).filter(([, text]) => nounAfterCount.test(text)).map(([key]) => key)).toEqual([])
+  })
+
   it('keeps every allow-listed key identical (a stale entry is removed)', () => {
     for (const key of sameInRussian) expect(ru[key as keyof typeof ru], key).toBe(uz[key as keyof typeof uz])
   })
