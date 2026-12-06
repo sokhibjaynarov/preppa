@@ -236,6 +236,8 @@ curl -sI https://oshpazim.neutron.uz/ | head -1   # landing: 200
 deploy/compose.sh logs -f api         # kerak bo'lsa
 ```
 
+Domen Cloudflare'ga yangi o'tgan bo'lsa, uydagi router (va kompyuter) eski "bunday domen yo'q" javobini bir necha soat keshda saqlaydi: brauzer domenni topmaydi, mobil internetda esa ochiladi. Stack'ga bu ta'sir qilmaydi: `deploy/health.sh` tunnel rejimida domenni 1.1.1.1 DoH orqali so'raydi. Kompyuterda: `resolvectl flush-caches`; telefonda: Wi-Fi DNS'ini vaqtincha `1.1.1.1`.
+
 `deploy/compose.sh` — `docker compose`ning o'zi, faqat `deploy/.env`dagi `DEPLOY_TARGET`ga qarab tunnel faylini qo'shadi. Server stack'ini doim u orqali boshqaring (`ps`, `logs`, `restart api`, `down`).
 
 BotFather: 8-banddagidek (`/setdomain` → `oshpazim-admin.neutron.uz`, oshpaz botlarining Main Mini App manzili `https://oshpazim-app.neutron.uz?b=<botId>`).

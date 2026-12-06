@@ -3,7 +3,9 @@
 # Usage: deploy/health.sh [env file]  (default: deploy/.env next to this script)
 # DEPLOY_TARGET empty or caddy: connects to 127.0.0.1 with the API domain as the TLS name, so there is no dependence on
 # the server reaching its own public IP. DEPLOY_TARGET=tunnel: the stack opens no host port, so the check goes the
-# whole public way (Cloudflare → tunnel → Caddy → API).
+# whole public way (Cloudflare → tunnel → Caddy → API). The name is resolved over DNS-over-HTTPS (1.1.1.1), not the
+# machine's resolver: a home router keeps a "no such domain" answer for hours after a domain moves to Cloudflare or
+# gets a new name, which would fail a deploy that is up.
 # Retries for about a minute: a first deploy waits for its Let's Encrypt certificate or for the tunnel to connect.
 set -euo pipefail
 
@@ -21,7 +23,7 @@ target=$(read_key DEPLOY_TARGET)
 
 args=()
 case "$target" in
-  tunnel) ;;
+  tunnel) args+=(--doh-url https://1.1.1.1/dns-query) ;;
   *)
     args+=(--resolve "$api_domain:443:127.0.0.1")
     # localhost and *.localhost get their certificate from Caddy's local CA, which this machine does not trust.
