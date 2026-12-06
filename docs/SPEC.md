@@ -525,13 +525,13 @@ Landing page oshpazlarni jalb qiladi va bitta harakatga chaqiradi: platforma bot
 
 - Tugmalar `t.me/<platforma_bot>?start=src_landing` havolasini ochadi. `src_` parametri `cooks.source`ga yoziladi, shunda oshpaz qayerdan kelgani ko'rinadi.
 - Landing pilotda hali yo'q imkoniyatni va'da qilmaydi (8-qadam qarori): 1-bosqichda yo'q narsa "Tez orada" belgisi bilan chiqadi. "Qarz daftari"dagi mijozlar balansi ro'yxati va haftalik eslatma 10-qadamda, "Hisobotlar" 12-qadamda chiqdi, belgilari olindi; hozir sahifada "Tez orada" yo'q (`SoonBadge` komponenti keyingisi uchun qoladi).
-- Build paytidagi o'zgaruvchilar (`web/landing/.env.example`): `PUBLIC_PLATFORM_BOT_USERNAME` va `PUBLIC_SITE_URL` (majburiy, bo'lmasa build to'xtaydi; sayt manzili absolyut http(s), canonical, `hreflang` va OG rasm shundan, 15-qadam), `PUBLIC_PRICE_MONTHLY` (bo'sh bo'lsa FAQ javobi faqat "Sinov davri bepul."), `PUBLIC_CONTACT_PHONE`, `PUBLIC_CONTACT_TELEGRAM` (bo'sh bo'lsa ko'rinmaydi), `PUBLIC_CF_ANALYTICS_TOKEN`.
+- Build paytidagi o'zgaruvchilar (`web/landing/.env.example`): `PUBLIC_PLATFORM_BOT_USERNAME` (majburiy, bo'lmasa build to'xtaydi), `PUBLIC_PRICE_MONTHLY` (bo'sh bo'lsa FAQ javobi faqat "Sinov davri bepul."), `PUBLIC_CONTACT_PHONE`, `PUBLIC_CONTACT_TELEGRAM` (bo'sh bo'lsa ko'rinmaydi), `PUBLIC_CF_ANALYTICS_TOKEN`, `PUBLIC_SITE_URL`.
 - Sahifa shaxsiy ma'lumot yig'maydi: forma yo'q, faqat Telegram havolasi.
 - Texnik: statik sayt (Astro), Cloudflare Pages'da, o'z domeni va HTTPS bilan.
 - SEO va ulashish: title, description, favicon va Open Graph rasmi, havola Telegram'da ulashilganda chiroyli ko'rinishi uchun.
 - Analitika: tashriflar Cloudflare Web Analytics'da, tugmani bosib kelgan oshpazlar esa botdagi `src_landing` orqali sanaladi.
 - Til: o'zbekcha `/`, ruscha `/ru/` (15-qadam). Brauzer tili bo'yicha avtomatik yo'naltirish yo'q (statik sayt: JS yo'naltirish LCP va SEO'ga zarar). Sarlavhadagi almashtirgich ikkinchi sahifaga o'tkazadi; har sahifada o'z canonical'i, `hreflang` (uz, ru, x-default → `/`; hammasi absolyut) va `og:locale`. Narx, bot username va kontaktlar ikkala sahifaga bitta konfiguratsiyadan, faqat matnlar tilga qarab.
-- To'ldirish kerak: mahsulot nomi, sayt manzili (`PUBLIC_SITE_URL`), narx, bot username, telefon va Telegram kontaktlari.
+- To'ldirish kerak: mahsulot nomi, sayt manzili (`PUBLIC_SITE_URL`; 15-qadamdan majburiy, bo'lmasa build to'xtaydi: canonical, `hreflang` va OG rasm absolyut manzil shundan), narx, bot username, telefon va Telegram kontaktlari.
 
 ## Rollar, kirish va xavfsizlik
 
@@ -863,7 +863,7 @@ AI'ga hujjatni bir yo'la bermang: bo'limma-bo'lim qurdiring va har qadamdan keyi
 12. **Hisobotlar** (bajarildi): oshpaz hisobotlari (kunlik, haftalik, oylik sotuv va tushum, eng ko'p sotilgan taomlar, umumiy manzillar reytingi, to'lanmagan summa).
 13. **Kuryer**: kuryer havolasi, xarita va navigator havolalari, "Yo'lga chiqdim" va "Yetkazildi", mijozga bot xabarlari, naqd summa va solishtirma.
 14. **To'liq admin panel**: oshpaz kartasining qolgan tablari (bot va guruhlar, manzillar, xatolar, audit), buyurtmalar jadvali, texnik monitoring, xabarnoma, sozlamalar, audit log, oshpaz nomidan kirish, bloklash.
-15. **Backlog va rus tili**: rus tili (landing'ning rus versiyasi (bajarildi, `/ru/`), Mini App, admin va bot matnlarining rus tarjimasi to'liq). Backlog (5-qadam review'idan, mayda kamchiliklar):
+15. **Backlog va rus tili**: rus tili (landing'ning rus versiyasi, Mini App, admin va bot matnlarining rus tarjimasi to'liq). Backlog (5-qadam review'idan, mayda kamchiliklar):
    - R2'ga yozishda xato bo'lsa (`AmazonS3Exception`, tarmoq) rasm yuklash 500 emas, 503 `images_unavailable` qaytarsin.
    - Menyu taomini o'zgartirish (`PATCH /api/cook/menus/{id}/items/{itemId}`) bitta tranzaksiyada, menyu `FOR UPDATE` bilan bo'lsin: e'lon bilan bir vaqtda narx o'zgarib qolmasin.
    - `GET /api/cook/menus` har menyu uchun alohida so'rov qilmasin (N+1): ro'yxatga faqat sana, holat va deadline kerak.
