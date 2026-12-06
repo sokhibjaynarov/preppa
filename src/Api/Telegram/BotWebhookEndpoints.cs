@@ -53,6 +53,7 @@ public static class BotWebhookEndpoints
         services.AddScoped<BotSetup>();
         services.AddScoped<BotLinksReconciler>();
         services.AddScoped<PlatformAlerts>();
+        services.AddScoped<BotLanguage>();
 
         services.AddSingleton<ProvisioningSignal>();
         services.AddSingleton<OutboxSignal>();

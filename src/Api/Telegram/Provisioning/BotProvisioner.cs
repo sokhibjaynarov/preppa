@@ -39,6 +39,12 @@ public sealed class BotProvisioner(
     /// <summary>Updates the bot receives: private messages and commands, buttons, group membership.</summary>
     public static readonly UpdateType[] CookBotUpdates = [UpdateType.Message, UpdateType.CallbackQuery, UpdateType.MyChatMember];
 
+    /// <summary>
+    /// A cook bot's command menu (SPEC "Buyruqlar"), each described by <c>cmd.&lt;command&gt;</c>. Changing the list reopens
+    /// every cook bot's <see cref="BotSetupStepKind.Commands"/> step once (<see cref="BotLinksReconciler"/>).
+    /// </summary>
+    public static readonly string[] CookBotCommands = ["start", "menu", "orders", "language", "help"];
+
     private const string RussianCode = "ru";
 
     private static readonly TimeSpan FirstRetry = TimeSpan.FromSeconds(2);
@@ -183,7 +189,7 @@ public sealed class BotProvisioner(
         foreach (var (language, code) in new[] { (Language.Uz, (string?)null), (Language.Ru, RussianCode) })
         {
             var commands = new List<BotCommand>();
-            foreach (var command in new[] { "start", "menu", "orders", "help" })
+            foreach (var command in CookBotCommands)
             {
                 commands.Add(new BotCommand(command, await texts.GetAsync("cmd." + command, language, target.CookId, cancellationToken)));
             }

@@ -9,16 +9,20 @@ using Oshpazim.Infrastructure.Telegram;
 
 namespace Oshpazim.Api.Telegram.Provisioning;
 
-/// <summary>The public URLs every cook bot was last set up with (<c>settings.bot_links</c>).</summary>
-public sealed record BotLinks(string WebhookBaseUrl, string MiniAppUrl);
+/// <summary>
+/// What every cook bot was last set up with (<c>settings.bot_links</c>): the public URLs and the command list
+/// (<see cref="BotProvisioner.CookBotCommands"/>, comma-separated; null in a value stored before it was recorded).
+/// </summary>
+public sealed record BotLinks(string WebhookBaseUrl, string MiniAppUrl, string? Commands = null);
 
 /// <summary>
 /// A new public domain must reach cook bots that were set up with the old one: their set-up steps are done and stay
 /// done, so nothing would send them the new webhook URL or Mini App button. On startup (before the first provisioning
 /// round) the configured URLs are compared with the ones stored at the previous start; when they differ, every cook
 /// bot's <see cref="BotSetupStepKind.Webhook"/> and <see cref="BotSetupStepKind.MenuButton"/> steps are reopened and
-/// the provisioning worker applies them. The platform bot needs nothing: <c>PlatformBotBootstrapper</c> registers its
-/// webhook on every start.
+/// the provisioning worker applies them. A changed command list (a new command such as <c>/language</c>) reopens every
+/// cook bot's <see cref="BotSetupStepKind.Commands"/> step the same way. The platform bot needs nothing:
+/// <c>PlatformBotBootstrapper</c> registers its webhook and commands on every start.
 /// </summary>
 public sealed class BotLinksReconciler(
     OshpazimDbContext db,
@@ -33,24 +37,52 @@ public sealed class BotLinksReconciler(
 
     private static readonly BotSetupStepKind[] LinkSteps = [BotSetupStepKind.Webhook, BotSetupStepKind.MenuButton];
 
-    /// <summary>The first start has nothing stored: its bots are set up with the current URLs anyway.</summary>
-    public static bool NeedsReopen(BotLinks? stored, BotLinks current) => stored is not null && stored != current;
+    /// <summary>The command list as stored in <see cref="BotLinks.Commands"/>.</summary>
+    public static string CommandList => string.Join(',', BotProvisioner.CookBotCommands);
+
+    /// <summary>
+    /// The steps to reopen on every cook bot. The first start has nothing stored: its bots are set up with the current
+    /// URLs and commands anyway.
+    /// </summary>
+    public static IReadOnlyList<BotSetupStepKind> StepsToReopen(BotLinks? stored, BotLinks current)
+    {
+        if (stored is null)
+        {
+            return [];
+        }
+
+        var steps = new List<BotSetupStepKind>();
+        if (stored.WebhookBaseUrl != current.WebhookBaseUrl || stored.MiniAppUrl != current.MiniAppUrl)
+        {
+            steps.AddRange(LinkSteps);
+        }
+
+        if (stored.Commands != current.Commands)
+        {
+            steps.Add(BotSetupStepKind.Commands);
+        }
+
+        return steps;
+    }
+
+    public static bool NeedsReopen(BotLinks? stored, BotLinks current) => StepsToReopen(stored, current).Count > 0;
 
     public async Task ReconcileAsync(CancellationToken cancellationToken)
     {
-        var current = new BotLinks(options.Value.WebhookBaseUrl, options.Value.MiniAppUrl);
+        var current = new BotLinks(options.Value.WebhookBaseUrl, options.Value.MiniAppUrl, CommandList);
         var row = await db.Settings.SingleOrDefaultAsync(setting => setting.Key == SettingKey, cancellationToken);
         var stored = row is null ? null : JsonSerializer.Deserialize<BotLinks>(row.Value);
 
-        if (NeedsReopen(stored, current))
+        var steps = StepsToReopen(stored, current);
+        if (steps.Count > 0)
         {
             var botIds = await db.CookBots
                 .IgnoreQueryFilters([TenantFilter.Name])
                 .OrderBy(bot => bot.Id)
                 .Select(bot => bot.BotId)
                 .ToListAsync(cancellationToken);
-            logger.LogInformation("Public URLs changed: reopening the webhook and menu button of {Count} cook bots.", botIds.Count);
-            await ReopenAsync(botIds, cancellationToken);
+            logger.LogInformation("Bot links changed: reopening {Steps} of {Count} cook bots.", string.Join(", ", steps), botIds.Count);
+            await ReopenAsync(botIds, steps, cancellationToken);
         }
 
         // Stored last: when the reopening stops half-way, the next start reopens every bot again (harmless).
@@ -71,7 +103,11 @@ public sealed class BotLinksReconciler(
     }
 
     /// <summary>Reopens <paramref name="botIds"/>' link steps, each bot under its lock in its own transaction.</summary>
-    public async Task ReopenAsync(IReadOnlyCollection<long> botIds, CancellationToken cancellationToken)
+    public Task ReopenAsync(IReadOnlyCollection<long> botIds, CancellationToken cancellationToken) =>
+        ReopenAsync(botIds, LinkSteps, cancellationToken);
+
+    /// <summary>Reopens <paramref name="steps"/> of <paramref name="botIds"/>, each bot under its lock in its own transaction.</summary>
+    public async Task ReopenAsync(IReadOnlyCollection<long> botIds, IReadOnlyCollection<BotSetupStepKind> steps, CancellationToken cancellationToken)
     {
         foreach (var botId in botIds)
         {
@@ -85,7 +121,7 @@ public sealed class BotLinksReconciler(
                 continue;
             }
 
-            await setup.OpenAsync(bot, LinkSteps, cancellationToken);
+            await setup.OpenAsync(bot, steps, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
 

@@ -59,7 +59,7 @@ public sealed class ManagedBotTests(ApiPostgresFixture fixture)
         Assert.Equal([0xFF, 0xD8], botPhoto[..2]); // JPEG made from the cook's photo in R2
         Assert.Equal(2, calls.Count(call => call.Method == "setMyCommands"));
         Assert.Equal(
-            ["start", "menu", "orders", "help"],
+            ["start", "menu", "orders", "language", "help"],
             calls.First(call => call.Method == "setMyCommands").Json("commands")!.AsArray().Select(command => command!["command"]!.GetValue<string>()));
         var menuButton = Single(calls, "setChatMenuButton").Json("menu_button")!;
         Assert.Equal("web_app", menuButton["type"]!.GetValue<string>());
