@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
 using Oshpazim.Domain.Platform;
 using Oshpazim.Infrastructure.Audit;
 using Oshpazim.Infrastructure.Persistence;
@@ -82,7 +83,7 @@ public static class TenantEndpointExtensions
             var result = await next(context);
             if (actor is not null && StatusOf(result, http) is >= 200 and < 300 and var status)
             {
-                await AuditWriteAsync(services, actor, cookId, $"{method} {route}", http.Request.RouteValues["id"], status);
+                await TryAuditWriteAsync(services, actor, cookId, $"{method} {route}", http.Request.RouteValues["id"], status);
             }
 
             return result;
@@ -135,6 +136,26 @@ public static class TenantEndpointExtensions
             IResult => http.Response.StatusCode,
             _ => StatusCodes.Status200OK,
         };
+    }
+
+    /// <summary>
+    /// The handlers commit their own transactions, so the audit row cannot join them; it follows the commit. If it
+    /// fails, the change has still happened: the answer stays the handler's (a 500 would invite a repeat of a
+    /// non-idempotent write) and the miss is logged at Error level for the owner to see.
+    /// </summary>
+    private static async Task TryAuditWriteAsync(
+        IServiceProvider services, AuditActor actor, long cookId, string route, object? id, int status)
+    {
+        try
+        {
+            await AuditWriteAsync(services, actor, cookId, route, id, status);
+        }
+        catch (Exception exception) when (exception is DbUpdateException or Npgsql.NpgsqlException or InvalidOperationException or TimeoutException)
+        {
+            services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(TenantEndpointExtensions)).LogError(
+                "impersonation.write audit not saved: session {SessionId}, cook {CookId}, {Route} ({Status}): {ErrorType}.",
+                actor.SessionId, cookId, route, status, exception.GetType().Name);
+        }
     }
 
     /// <summary>

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Oshpazim.Api.Auth;
@@ -36,7 +37,7 @@ public sealed record AuditPage(IReadOnlyList<AuditItemDto> Items, int Total);
 /// The audit log for the cook card's "Audit" tab and the "Audit log" page, newest first, 50 per page. Support never
 /// sees billing rows (<c>invoice.</c>, <c>plan.</c>, <c>billing.</c>) and gets phone-like values in before/after masked.
 /// </summary>
-public static class AuditEndpoints
+public static partial class AuditEndpoints
 {
     public const int PageSize = 50;
 
@@ -168,7 +169,7 @@ public static class AuditEndpoints
             row.Action,
             row.Entity,
             row.EntityId,
-            row.Reason,
+            isOwner ? row.Reason : MaskPhonesInText(row.Reason),
             ToJson(row.Before, isOwner, row.Action),
             ToJson(row.After, isOwner, row.Action))).ToList();
         return TypedResults.Ok(new AuditPage(items, total));
@@ -237,12 +238,63 @@ public static class AuditEndpoints
                 }
 
                 return array;
-            case JsonValue value when value.TryGetValue<string>(out var text) && PhoneNumber.TryNormalize(text, out var e164):
-                return JsonValue.Create(PhoneMask.Mask(e164));
+            case JsonValue value when value.TryGetValue<string>(out var text):
+                var inText = MaskPhonesInText(text);
+                return ReferenceEquals(inText, text) ? node : JsonValue.Create(inText);
+            case JsonValue value when value.GetValueKind() == JsonValueKind.Number && IsPhoneNumberValue(value.ToJsonString()):
+                return JsonValue.Create(PhoneMask.Mask("+" + value.ToJsonString()));
             default:
                 return node;
         }
     }
+
+    /// <summary>
+    /// Phone-like runs inside free text (a reason, a note): digits with spaces, <c>-</c> or brackets between them. A run
+    /// counts as a phone when it says it is international (<c>+</c> or <c>00</c>), or has the 9 digits of a local Uzbek
+    /// number or the 12 of one with 998; dates (<c>2026-12-05</c>), amounts and ids do not. Returns the same string when
+    /// nothing was masked.
+    /// </summary>
+    internal static string? MaskPhonesInText(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return text;
+        }
+
+        var changed = false;
+        string result;
+        try
+        {
+            result = PhoneRun().Replace(text, match =>
+            {
+                var masked = MaskRun(match.Value);
+                changed |= !ReferenceEquals(masked, match.Value);
+                return masked;
+            });
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            // Never show what could not be checked: every digit hidden.
+            return new string([.. text.Select(c => char.IsAsciiDigit(c) ? '*' : c)]);
+        }
+
+        return changed ? result : text;
+    }
+
+    private static string MaskRun(string run)
+    {
+        var international = run.StartsWith('+') || run.StartsWith("00", StringComparison.Ordinal);
+        var digits = run.Count(char.IsAsciiDigit) - (run.StartsWith("00", StringComparison.Ordinal) ? 2 : 0);
+        var phoneShaped = international ? digits >= 9 : digits == 9 || (digits == 12 && run.StartsWith("998", StringComparison.Ordinal));
+        return phoneShaped && PhoneNumber.TryNormalize(run, out var e164) ? PhoneMask.Mask(e164) : run;
+    }
+
+    /// <summary>A JSON number that is a whole Uzbek phone (12 digits, 998…): amounts, ids and Telegram ids are not.</summary>
+    private static bool IsPhoneNumberValue(string raw) =>
+        raw.Length == 12 && raw.StartsWith("998", StringComparison.Ordinal) && raw.All(char.IsAsciiDigit);
+
+    [GeneratedRegex(@"(?<![\d+])(?:\+|00)?\d(?:[\d \-()]*\d)?(?!\d)", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
+    private static partial Regex PhoneRun();
 
     private static DateOnly? ParseDate(string? value, string name, Dictionary<string, string[]> errors)
     {
