@@ -2,9 +2,9 @@
 
 > **Agent uchun:** vazifalar tartib bilan, har birida avval yiqiladigan test, keyin kod (TDD). **Bu hujjat faqat reja: kod yo'q, egasi SPEC diff va rejani tasdiqlamaguncha boshlanmaydi.** Dizayn (9 ekran) va 8 qaror egasi tomonidan 2026-12-07 da tasdiqlangan: `/workspace/payment-design/screens/`.
 
-**Goal:** karta bilan to'lagan mijoz o'tkazma chekining rasmini (ixtiyoriy) yuboradi; oshpaz tasdiqlaydi yoki rad etadi; tasdiq ledger'ga bitta to'lov bo'lib yoziladi (yopilishdan oldin tasdiqlansa — yopilganda). Chek rasmi PostgreSQL'da, 90 kun, faqat shu oshpaz va shu mijozga.
+**Goal:** karta bilan to'lagan mijoz o'tkazma chekining rasmini (ixtiyoriy) yuboradi; oshpaz tasdiqlaydi yoki rad etadi; tasdiq ledger'ga bitta to'lov bo'lib yoziladi (yopilishdan oldin tasdiqlansa — yopilganda). Chek rasmi R2'ning alohida yopiq bucket'ida, serverda AES-256-GCM bilan shifrlangan holda (egasi 2026-12-07 da shunday tanladi), 90 kun, faqat API orqali shu oshpaz va shu mijozga.
 
-**Spec:** `docs/SPEC.md` — "Bonuslar, to'lov va qarz hisobi" → "Karta cheki" (asosiy), "Mijoz Mini App'i" 3–4, "Oshpaz paneli" 5 va 10, "Rollar" (jadval, mijoz filtri, impersonation), "Ma'lumotlar modeli" (`payment_receipts`, `receipt_images`), "Background job'lar" (`PurgeExpiredReceipts`, NightlyBackup), "Qabul mezonlari" → "Karta cheki (16-qadam)".
+**Spec:** `docs/SPEC.md` — "Bonuslar, to'lov va qarz hisobi" → "Karta cheki" (asosiy), "Mijoz Mini App'i" 3–4, "Oshpaz paneli" 5 va 10, "Rollar" (jadval, mijoz filtri, impersonation), "Ma'lumotlar modeli" (`payment_receipts`, `receipt_deletions`), "Background job'lar" (`PurgeExpiredReceipts`, NightlyBackup), "Qabul mezonlari" → "Karta cheki (16-qadam)".
 
 **Branch:** `card-receipt-payment` (hozir faqat SPEC va shu reja). Kod uchun alohida branch `step-16-card-receipt`, `master`dan (PR #24 merge'idan keyin).
 
@@ -29,12 +29,12 @@
 - Kod: `CookSettingsEndpoints` (`card_bank`, `CardNumber.IsValid` Luhn), `PaymentCardResponse(bank)`, `CardField` komponenti.
 
 **2. Ma'lumotlar modeli va migratsiya**
-- Yiqiladigan testlar — Infrastructure.Tests: `ModelConventionTests` 42 jadval; `payment_receipts` qisman unique (order, status in pending/confirmed): ikkinchi `pending` DB xatosi, `rejected` ko'p bo'lishi mumkin; `client_request_id` unique; `receipt_images` cascade; global `cook_id` filtri va `CustomerFilter` (boshqa oshpaz/mijoz qatorni ko'rmaydi); migratsiya to'ldirilgan bazada ishlaydi.
+- Yiqiladigan testlar — Infrastructure.Tests: `ModelConventionTests` 42 jadval; `payment_receipts` qisman unique (order, status in pending/confirmed): ikkinchi `pending` DB xatosi, `rejected` ko'p bo'lishi mumkin; `client_request_id` unique; `receipt_deletions.object_key` unique; global `cook_id` filtri va `CustomerFilter` (boshqa oshpaz/mijoz qatorni ko'rmaydi); migratsiya to'ldirilgan bazada ishlaydi.
 - Kod: `PaymentReceipt`, `ReceiptStatus`, `ReceiptImage` entity va konfiguratsiya, migratsiya, `EventType`ga 3 qiymat.
 
 **3. Chek rasmini qayta kodlash va saqlash**
-- Yiqiladigan testlar — Infrastructure.Tests: mavjud fixture'lar bilan EXIF/GPS/XMP/ICC o'chadi, orientation qo'llanadi, eng uzun tomon ≤ 1600 px (kichigi kattalashmaydi), 10 MB+, rasm bo'lmagan fayl va piksel chegarasidan oshgan (decompression bomb) rad etiladi; `IReceiptStore` Put/Get/Delete (Postgres va soxta); ro'yxat so'rovi baytlarni o'qimaydi (EF so'rov matni testi); R2 saqlagichga chaqiruv yo'q.
-- Kod: `ImageProcessor.ToWebp(maxSide)` (800 px o'zgarmaydi), `ReceiptImages` servisi, `PostgresReceiptStore`.
+- Yiqiladigan testlar — Infrastructure.Tests: mavjud fixture'lar bilan EXIF/GPS/XMP/ICC o'chadi, orientation qo'llanadi, eng uzun tomon ≤ 1600 px (kichigi kattalashmaydi), 10 MB+, rasm bo'lmagan fayl va piksel chegarasidan oshgan (decompression bomb) rad etiladi; `ReceiptCipher`: shifrlash–ochish aylanmasi, har safar boshqa nonce, o'zgartirilgan bayt/teg, boshqa obyekt kaliti va boshqa kalit bilan ochilmaydi, eski kalit versiyasi rotatsiyadan keyin ochiladi; `ReceiptOptions` validatsiyasi (32 bayt base64, bucket taom rasmlari bucket'idan boshqa); saqlagichga faqat shifrlangan bayt ketadi (soxta saqlagich).
+- Kod: `ImageProcessor.ToWebp(maxSide)` (800 px o'zgarmaydi), `ReceiptCipher`, `ReceiptOptions`, `IReceiptStore` + `R2ReceiptStore` (yopiq bucket, `Cache-Control: private, no-store`), `ReceiptImages`.
 
 **4. Mijoz: chek yuklash va o'qish**
 - Yiqiladigan testlar — Api.Tests: 201 + chek `pending`; naqd/nasiya buyurtma 409 `receipt_not_card`; bekor qilingan 409 `order_cancelled`; boshqa mijozning buyurtmasi 404; preview 403 `cook_preview`; `pending`/`confirmed` bor 409 `receipt_exists`; rad etilgandan keyin yangi yuklash 201; 6-urinish 409 `receipt_attempts_exceeded`; bir xil `clientRequestId` (ketma-ket va parallel) bitta qator; yaroqsiz fayl 400; `RateLimits.Receipts`; `GET .../image` o'ziniki 200 (sarlavhalar: `private, no-store`, `nosniff`), boshqa mijoz va boshqa oshpaz 404, tokensiz 401; buyurtma javobida `receipt` (joriy holat) va urinishlar tarixi; menyu yopilgan va yetkazilgan buyurtmaga ham yuklanadi; oshpazga bitta outbox xabar (`cook.receipt_uploaded`), takroriy `clientRequestId` xabar bermaydi, oshpazning Telegram'i yo'q bo'lsa xabar yo'q.
@@ -56,9 +56,9 @@
 - Yiqiladigan testlar: mijoz `pending` chekli buyurtmani tahrirlasa chek `pending` qoladi, oshpaz DTO'sida `amountAtUpload` ≠ `orderTotal`, tasdiq joriy summaga; mijoz bekor qilsa `pending` chek `rejected` (xabarsiz); oshpaz tasdiqlangan, yozilmagan chekli buyurtmani bekor qilsa javobda `receiptRefund` summasi, mijozga `bot.order_refunded` qatorli xabar, ledger'ga yozuv yo'q, audit'da summa; yopilgandan keyin bekor/tahrir mavjud `refund`/"to'lanmagan" qoidasi bilan (regressiya testlari); karta o'zgarsa chek `card_last4` saqlaydi va avtomatik rad etilmaydi, oshpaz DTO'sida `cardChanged = true`.
 - Kod: `OrderService` (cancel/change) chek tekshiruvlari, DTO maydonlari.
 
-**9. Saqlash muddati, anonimlash, zaxira**
-- Yiqiladigan testlar — Api.Tests (`ManualTimeProvider`): `PurgeExpiredReceipts` 90 kun + 1 soniyada o'chiradi, 90 kun − 1 soniyada tegmaydi; qator va holat qoladi (`image_deleted_at`); eskirgan `pending` → `rejected`; qayta ishga tushirish zararsiz; 500 tadan partiyalab; `RecurringJobsRegistrar` testida job ro'yxatda (04:30); o'chirilgach `GET .../image` 404, `confirm`/`reject` 409 `receipt_image_deleted`; mijozni anonimlash rasmlarni darhol o'chiradi. NightlyBackup testi (`pre-pilot-backup` branch'i merge bo'lgach shu yerda): dump buyrug'ida `receipt_images` ma'lumoti chiqarilgan.
-- Kod: `PurgeExpiredReceiptsJob`, registrar, anonimlash yo'li, dump bayrog'i.
+**9. Saqlash muddati, anonimlash, R2 obyektlarini o'chirish navbati**
+- Yiqiladigan testlar — Api.Tests (`ManualTimeProvider`): `PurgeExpiredReceipts` 90 kun + 1 soniyada qatorni o'chiradi va obyektni navbatga qo'yadi, 90 kun − 1 soniyada tegmaydi; to'lov/ledger qoladi; qayta ishga tushirish zararsiz; 500 tadan partiyalab; navbat: R2 xatosida qator qoladi (attempts, next_attempt_at oshib boradi), yo'q obyekt muvaffaqiyat; yuklashdagi parallel takror va DB xatosidan qolgan obyekt navbatga tushadi; `RecurringJobsRegistrar` testida ikkala job (04:30 va har 10 daqiqa); o'chgan chekning `GET .../image` 404; `ForgetCustomerAsync` mijozning cheklarini darhol o'chiradi. NightlyBackup'ga hech narsa qo'shilmaydi (cheklar R2'da).
+- Kod: `ReceiptRetention`, `ReceiptDeletions` (outbox kabi navbat), `PurgeExpiredReceiptsJob`, `ReceiptDeletionsJob`, registrar.
 
 **10. Bot matnlari va xato kodlari**
 - Yiqiladigan testlar: har yangi shablon (`cook.receipt_uploaded`, `bot.receipt_confirmed`, `bot.receipt_rejected`, `bot.receipt_reason`) uz va ru'da bor (mavjud to'liqlik testi); yangi xato kodlari (`card_invalid`, `receipt_exists`, `receipt_confirmed`, `receipt_not_card`, `receipt_attempts_exceeded`, `receipt_image_deleted`) uchun `ErrorCodeTranslationsTests` (Mini App uz/ru matni).
@@ -78,7 +78,7 @@
 
 ## Xavflar va chegaralar
 
-- Postgres hajmi: `receipt_images` 90 kun to'planadi. Pilotdan keyin o'lchanadi; kerak bo'lsa `IReceiptStore` ortida fayl omboriga (server diski) ko'chiriladi, SPEC va mijozga ko'rinadigan narsa o'zgarmaydi.
-- `receipt_images` zaxiraga kirmaydi: server yo'qolsa cheklar yo'qoladi, to'lov yozuvlari (ledger) qoladi.
+- Haqiqiy R2 bilan avtomatik test yo'q (CI'da kalitlar yo'q): yopiq bucket, token huquqi va ommaviy kirish yo'qligini egasi qo'lda tekshiradi (PR tavsifidagi ro'yxat).
+- Shifrlash kaliti faqat serverdagi `.env`da: kalit yo'qolsa cheklar ochilmaydi. Egasi kalit nusxasini oflayn saqlaydi (HANDOFF → qo'lda vazifalar).
 - Telegram iOS'da `capture` atributi kamerani ochishi qurilmaga bog'liq: iPhone'da qo'lda sinov majburiy.
 - Bu qadamda yo'q: qarz to'lovi cheki, chek summasini avtomatik o'qish, ikkinchi karta, tasdiqni qaytarish, Click/Payme.
