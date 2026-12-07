@@ -125,6 +125,12 @@ public sealed partial class OshpazimDbContext
             payment => CurrentCustomerUserId == null
                 || CookCustomers.Any(profile => profile.Id == payment.CookCustomerId && profile.UserId == CurrentCustomerUserId));
 
+        // Step 16: a customer sees only their own receipts (the image endpoint also checks the order).
+        modelBuilder.Entity<PaymentReceipt>().HasQueryFilter(
+            CustomerFilter.Name,
+            receipt => CurrentCustomerUserId == null
+                || CookCustomers.Any(profile => profile.Id == receipt.CookCustomerId && profile.UserId == CurrentCustomerUserId));
+
         // The cook's own record of debt messages sent: nothing a customer session needs to read.
         modelBuilder.Entity<DebtNotice>().HasQueryFilter(CustomerFilter.Name, notice => CurrentCustomerUserId == null);
     }
