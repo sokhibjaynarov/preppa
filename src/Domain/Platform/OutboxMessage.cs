@@ -45,5 +45,11 @@ public sealed class OutboxMessage
     /// </summary>
     public string? AlertKey { get; set; }
 
+    /// <summary>
+    /// On a message to a cook through the cook's own bot: the platform bot it moves to if that bot refuses it (403: the
+    /// cook has not pressed Start or blocked it; 401: the token is broken). Null after the move, and on every other row.
+    /// </summary>
+    public long? FallbackBotId { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }
