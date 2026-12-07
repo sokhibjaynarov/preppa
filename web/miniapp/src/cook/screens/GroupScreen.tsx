@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Group, Language } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
-import { Button, Check, ErrorText, Loading, Screen, Section, Select } from '../../ui/ui.tsx'
+import { SaveBar, Check, ErrorText, Loading, Screen, Section, Select } from '../../ui/ui.tsx'
 import { keys, useGroups, useAddresses, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
@@ -16,6 +16,7 @@ function GroupForm({ group }: { group: Group }) {
     () => api.put<Group>(`/api/cook/groups/${group.id}`, { language, addressIds }),
     [keys.groups],
     () => navigation.back(),
+    { done: 'saved' },
   )
   const native = useMainButton({ text: t('save'), onClick: () => save.mutate(undefined), loading: save.isPending })
 
@@ -46,9 +47,9 @@ function GroupForm({ group }: { group: Group }) {
       </Section>
       <ErrorText error={save.error} />
       {!native && (
-        <Button variant="primary" onClick={() => save.mutate(undefined)} busy={save.isPending}>
+        <SaveBar onClick={() => save.mutate(undefined)} busy={save.isPending}>
           {t('save')}
-        </Button>
+        </SaveBar>
       )}
     </>
   )

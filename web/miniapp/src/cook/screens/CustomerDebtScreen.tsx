@@ -72,6 +72,7 @@ function PaymentForm({ detail }: { detail: CustomerDebtDetail }) {
             : t('paymentResultPartial'),
       )
     },
+    { done: 'paymentSaved' },
   )
   const submit = () => {
     if (value <= 0) return
@@ -139,6 +140,7 @@ function CreditLimit({ detail }: { detail: CustomerDebtDetail }) {
       client.setQueryData(keys.customerDebt(detail.id), updated)
       setSaved(true)
     },
+    { done: 'saved' },
   )
   return (
     <Section>

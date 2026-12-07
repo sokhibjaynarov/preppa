@@ -82,4 +82,74 @@ describe('Dishes (Taomlar)', () => {
 
     expect(calls.some((call) => call.path === '/api/cook/dishes/1/archive')).toBe(true)
   })
+
+  describe('after Saqlash the screen reacts (the form used to stay as it was and nothing showed)', () => {
+    it('a new dish: the form closes, the list shows the dish at once, a toast says it is saved', async () => {
+      const user = userEvent.setup()
+      let dishes: unknown[] = []
+      const { api, calls } = fakeApi({
+        'GET /api/cook/dishes': () => dishes,
+        'POST /api/cook/dishes': () => {
+          dishes = [{ ...plov, id: 9, name: "To'y oshi" }]
+          return dishes[0]
+        },
+      })
+
+      renderCook(api, { name: 'dishes' })
+      await user.click(await screen.findByRole('button', { name: "Taom qo'shish" }))
+      await user.type(await screen.findByLabelText('Nomi'), "To'y oshi")
+      await user.type(screen.getByLabelText("Narxi (so'm)"), '35000')
+      await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'Taomlar' })).toBeInTheDocument()
+      expect(await screen.findByText("To'y oshi")).toBeInTheDocument()
+      expect(screen.queryByLabelText('Nomi')).not.toBeInTheDocument()
+      expect(screen.getByRole('status')).toHaveTextContent('Taom saqlandi')
+      expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1)
+    })
+
+    it('an edited dish: back to the list with the new price and the same toast', async () => {
+      const user = userEvent.setup()
+      let current = plov
+      const { api } = fakeApi({
+        'GET /api/cook/dishes': () => [current],
+        'GET /api/cook/dishes/1': () => current,
+        'PUT /api/cook/dishes/1': () => {
+          current = { ...plov, price: 41000 }
+          return current
+        },
+      })
+
+      renderCook(api, { name: 'dishes' })
+      await user.click(await screen.findByText('Plov'))
+      const price = await screen.findByLabelText("Narxi (so'm)")
+      await user.clear(price)
+      await user.type(price, '41000')
+      await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+
+      expect(await screen.findByText("41 000 so'm")).toBeInTheDocument()
+      expect(screen.queryByLabelText('Nomi')).not.toBeInTheDocument()
+      expect(screen.getByRole('status')).toHaveTextContent('Taom saqlandi')
+    })
+
+    it('a failed save keeps the form and shows the error, with no toast', async () => {
+      const user = userEvent.setup()
+      const { api } = fakeApi({
+        'GET /api/cook/dishes': [],
+        'POST /api/cook/dishes': () => {
+          throw new ApiError(500, {})
+        },
+      })
+
+      renderCook(api, { name: 'dishes' })
+      await user.click(await screen.findByRole('button', { name: "Taom qo'shish" }))
+      await user.type(await screen.findByLabelText('Nomi'), 'Osh')
+      await user.type(screen.getByLabelText("Narxi (so'm)"), '1')
+      await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+
+      expect(await screen.findByRole('alert')).toBeInTheDocument()
+      expect(screen.getByLabelText('Nomi')).toHaveValue('Osh')
+      expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    })
+  })
 })

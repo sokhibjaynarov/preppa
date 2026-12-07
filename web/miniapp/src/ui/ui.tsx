@@ -1,8 +1,10 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { ChangeEvent, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
-import { t } from '../i18n/index.ts'
+import { date as formatDate } from '../format.ts'
+import { currentLanguage, t } from '../i18n/index.ts'
 import { buttonClass, errorText } from './helpers.ts'
 import type { ButtonVariant } from './helpers.ts'
+import { Icon } from './Icon.tsx'
 import { controlBox, fieldGap, rowGap } from './tokens.ts'
 
 /** One screen: a level-1 heading and its content. */
@@ -40,6 +42,23 @@ export function Section({ title, children, labelled = false, id }: { title?: str
   )
 }
 
+/**
+ * The save button of a form screen outside Telegram (inside Telegram the native MainButton does this job): one bar fixed
+ * at the bottom, above the home indicator, over a hairline. The screen has no tab bar then, and `main`'s bottom padding
+ * keeps the last field clear of the bar. With `onClick` it is a plain button, else the form's submit.
+ */
+export function SaveBar({ children, busy, onClick }: { children: ReactNode; busy?: boolean; onClick?: () => void }) {
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-20 border-t border-tg-line bg-tg-bg px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+      <div className="mx-auto max-w-160">
+        <Button variant="primary" type={onClick ? 'button' : 'submit'} onClick={onClick} busy={busy}>
+          {children}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 type ButtonProps = {
   children: ReactNode
   onClick?: () => void
@@ -61,11 +80,15 @@ export function Button({ children, onClick, variant = 'secondary', type = 'butto
   )
 }
 
-const control = `${controlBox} w-full border border-tg-line bg-tg-bg px-3 py-2 text-tg-text`
+/**
+ * `min-w-0 max-w-full` with `w-full`: iOS WebKit gives selects and inputs an intrinsic width (the longest option, the
+ * widest date) that a bare `w-full` does not override inside a grid or flex parent; the field then sticks out of its card.
+ */
+export const control = `${controlBox} block w-full min-w-0 max-w-full border border-tg-line bg-tg-bg px-3 py-2 text-base text-tg-text`
 
 function FieldShell({ id, label, hint, error, flush, children }: { id: string; label: string; hint?: string; error?: string; flush?: boolean; children: ReactNode }) {
   return (
-    <div className={`${flush ? '' : fieldGap} grid min-w-0 gap-1`}>
+    <div className={`${flush ? '' : fieldGap} grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1`}>
       <label htmlFor={id} className="text-sm text-tg-hint">
         {label}
       </label>
@@ -84,10 +107,58 @@ type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?
 
 export function Field({ label, hint, error, flush, ...input }: FieldProps) {
   const id = useId()
+  const described = hint || error ? `${id}-hint` : undefined
+  const picker: 'date' | 'time' | null = input.type === 'date' ? 'date' : input.type === 'time' ? 'time' : null
   return (
     <FieldShell id={id} label={label} hint={hint} error={error} flush={flush}>
-      <input id={id} className={control} aria-invalid={error ? true : undefined} aria-describedby={hint || error ? `${id}-hint` : undefined} {...input} />
+      {picker ? (
+        <PickerInput id={id} kind={picker} invalid={Boolean(error)} describedBy={described} {...input} />
+      ) : (
+        <input id={id} className={control} aria-invalid={error ? true : undefined} aria-describedby={described} {...input} />
+      )}
     </FieldShell>
+  )
+}
+
+/** How an empty picker reads: the time as "--:--", the date as the order day-month-year in the user's language. */
+function pickerPlaceholder(kind: 'date' | 'time'): string {
+  if (kind === 'time') return '--:--'
+  return currentLanguage() === 'ru' ? 'дд.мм.гггг' : 'kk.oo.yyyy'
+}
+
+/**
+ * A date or time field. The native input does the picking (the wheel or calendar of the phone) but is invisible and
+ * absolutely positioned over a box that shows the value ourselves, so that:
+ * - it cannot change the layout: iOS gives a native date or time input an intrinsic width and height that made it
+ *   stick out of its card and overlap its neighbour, and an empty one drew nothing at all;
+ * - the date reads "08.12.2026" and the time "11:00" (24 h) in every language, not as the phone's region sets it
+ *   ("8 Dec 2026"; iOS ignores the page `lang` for the display), and an empty one shows a placeholder.
+ * The input keeps its label, `required` and `value`, so assistive technology and forms see an ordinary input.
+ */
+function PickerInput({
+  id,
+  kind,
+  invalid,
+  describedBy,
+  ...input
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'className'> & { id: string; kind: 'date' | 'time'; invalid: boolean; describedBy?: string }) {
+  const value = typeof input.value === 'string' ? input.value : ''
+  const shown = kind === 'date' && value ? formatDate(value) : value
+  return (
+    <div
+      className={`${control} relative flex items-center justify-between gap-2 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-tg-link has-disabled:opacity-50`}
+    >
+      <span className={`min-w-0 truncate ${shown ? '' : 'text-tg-hint'}`}>{shown || pickerPlaceholder(kind)}</span>
+      <Icon name={kind === 'date' ? 'calendar' : 'clock'} size={20} className="shrink-0 text-tg-hint" />
+      <input
+        {...input}
+        id={id}
+        lang={currentLanguage()}
+        aria-invalid={invalid ? true : undefined}
+        aria-describedby={describedBy}
+        className="absolute inset-0 m-0 block size-full min-w-0 max-w-full cursor-pointer appearance-none opacity-0 outline-none"
+      />
+    </div>
   )
 }
 
@@ -219,21 +290,43 @@ export function Confirm({
   )
 }
 
-/** A photo picker: JPEG, PNG or WebP only, so iPhone converts HEIC to JPEG on upload. */
-export function PhotoInput({ label, url, alt, onFile, busy }: { label: string; url: string | null; alt: string; onFile: (file: File) => void; busy?: boolean }) {
+/**
+ * A photo picker without the browser's own file control (English "Choose File"): the photo, or a dashed placeholder tile,
+ * and a button; both open the (visually hidden) file input. JPEG, PNG or WebP only, so iPhone converts HEIC to JPEG on
+ * upload. While `busy` the button is disabled and says "Yuklanmoqda…". The caller shows the upload error.
+ */
+export function PhotoPicker({ label, url, alt, onFile, busy }: { label: string; url: string | null; alt: string; onFile: (file: File) => void; busy?: boolean }) {
   const id = useId()
+  const input = useRef<HTMLInputElement>(null)
+  const open = () => input.current?.click()
   return (
     <div className="mb-3 grid gap-2">
-      {url && <img src={url} alt={alt} width={96} height={96} loading="lazy" decoding="async" className="size-24 rounded-card object-cover" />}
       <label htmlFor={id} className="text-sm text-tg-hint">
         {label}
       </label>
+      <div className="flex items-center gap-3">
+        <label htmlFor={id} className="shrink-0 cursor-pointer rounded-card">
+          {url ? (
+            <img src={url} alt={alt} width={96} height={96} loading="lazy" decoding="async" className="size-24 rounded-card object-cover" />
+          ) : (
+            <span className="grid size-24 place-items-center rounded-card border-2 border-dashed border-tg-line text-tg-hint">
+              <Icon name="plus" size={28} />
+            </span>
+          )}
+        </label>
+        <div className="min-w-0 flex-1">
+          <Button onClick={open} busy={busy} block>
+            {busy ? t('photoUploading') : url ? t('photoChange') : t('photoAdd')}
+          </Button>
+        </div>
+      </div>
       <input
+        ref={input}
         id={id}
         type="file"
         accept="image/jpeg,image/png,image/webp"
         disabled={busy}
-        className="text-sm file:mr-3 file:min-h-11 file:rounded-control file:border-0 file:bg-tg-button/15 file:px-4 file:font-semibold file:text-tg-link"
+        className="sr-only"
         onChange={(event: ChangeEvent<HTMLInputElement>) => {
           const file = event.target.files?.[0]
           if (file) onFile(file)
@@ -241,6 +334,39 @@ export function PhotoInput({ label, url, alt, onFile, busy }: { label: string; u
         }}
       />
     </div>
+  )
+}
+
+/**
+ * A from-to pair of times under ONE group label, with short "dan" / "gacha" labels: a long label ("Standart yetkazish
+ * boshlanishi") wrapped to two lines next to a short one and the inputs sat at different heights. `fromName` and `toName`
+ * stay the inputs' full accessible names.
+ */
+export function TimeRange({
+  legend,
+  from,
+  to,
+  onFrom,
+  onTo,
+  fromName,
+  toName,
+}: {
+  legend: string
+  from: string
+  to: string
+  onFrom: (value: string) => void
+  onTo: (value: string) => void
+  fromName: string
+  toName: string
+}) {
+  return (
+    <fieldset className="mb-3 min-w-0">
+      <legend className="mb-1 text-sm text-tg-hint">{legend}</legend>
+      <div className={`grid grid-cols-2 items-end ${rowGap}`}>
+        <Field flush label={t('timeFrom')} aria-label={fromName} type="time" value={from} onChange={(event) => onFrom(event.target.value)} />
+        <Field flush label={t('timeTo')} aria-label={toName} type="time" value={to} onChange={(event) => onTo(event.target.value)} />
+      </div>
+    </fieldset>
   )
 }
 
@@ -258,13 +384,13 @@ type SegmentedProps<T extends string> = { label: string; value: T; options: { va
 export function Segmented<T extends string>({ label, value, options, onChange }: SegmentedProps<T>) {
   const name = useId()
   return (
-    <fieldset className="mb-3 grid gap-1">
+    <fieldset className="mb-3 grid min-w-0 gap-1">
       <legend className="mb-1 text-sm text-tg-hint">{label}</legend>
-      <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col items-stretch gap-1 border border-tg-line bg-tg-bg p-1">
+      <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col items-stretch gap-1 rounded-[calc(var(--radius-control)+0.25rem)] bg-tg-hint/15 p-1">
         {options.map((option) => (
           <label
             key={option.value}
-            className={`grid cursor-pointer place-items-center px-1 text-sm font-semibold has-checked:bg-tg-button has-checked:text-tg-button-text has-focus-visible:outline-2 has-focus-visible:outline-tg-link ${controlBox}`}
+            className={`grid cursor-pointer place-items-center px-1 text-sm font-semibold has-checked:bg-tg-button has-checked:text-tg-button-text has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-tg-link ${controlBox}`}
           >
             <input type="radio" className="sr-only" name={name} value={option.value} checked={option.value === value} onChange={() => onChange(option.value)} />
             {option.label}

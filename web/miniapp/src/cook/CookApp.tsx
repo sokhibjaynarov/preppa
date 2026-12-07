@@ -6,11 +6,12 @@ import { useBackButton } from '../telegram/sdk.ts'
 import { Icon } from '../ui/Icon.tsx'
 import type { IconName } from '../ui/Icon.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
+import { ToastProvider } from '../ui/toast.tsx'
 import { Button, Loading } from '../ui/ui.tsx'
 import { ImpersonationBanner } from './ImpersonationBanner.tsx'
 import { useImpersonation } from './impersonation.ts'
 import { useSettings } from './queries.ts'
-import { ApiContext, CustomerPreviewContext, NavigationContext, tabOf, tabs } from './routes.ts'
+import { ApiContext, CustomerPreviewContext, NavigationContext, isFormRoute, tabOf, tabs } from './routes.ts'
 import type { CookRoute, Navigation, Tab } from './routes.ts'
 
 // Screens load on demand: the first paint needs only the shell and the Today screen.
@@ -135,6 +136,11 @@ export function CookApp({
     [route],
   )
 
+  // A new screen opens at its top: carrying over the scroll of the screen below put the title under Telegram's header.
+  useEffect(() => {
+    window.scrollTo?.(0, 0)
+  }, [stack.length, route.name])
+
   const nativeBack = useBackButton(stack.length > 1 ? navigation.back : null)
   const current = tabOf(route)
   const impersonation = useImpersonation()
@@ -150,9 +156,10 @@ export function CookApp({
       <NavigationContext value={navigation}>
         {impersonation && <CookLanguage onLanguage={changeLanguage} />}
         {/* `key` re-renders the tree when the language changes: t() reads it at render time. */}
+        <ToastProvider>
         <div lang={language} key={language}>
           {impersonation && <ImpersonationBanner impersonation={impersonation} />}
-          <main className="mx-auto max-w-160 px-4 pt-4 pb-[calc(88px+env(safe-area-inset-bottom))]">
+          <main className="mx-auto max-w-160 px-4 pt-[calc(1rem+var(--app-top))] pb-[calc(88px+env(safe-area-inset-bottom))]">
             {!nativeBack && stack.length > 1 && (
               <div className="mb-2">
                 <Button variant="link" onClick={navigation.back}>
@@ -163,13 +170,16 @@ export function CookApp({
             )}
             <Suspense fallback={<Loading />}>{screenFor(route)}</Suspense>
           </main>
-          <TabBar
-            label={t('navLabel')}
-            tabs={tabs.map((tab) => ({ id: tab, label: t(tabLabels[tab]), icon: tabIcons[tab] }))}
-            current={current}
-            onSelect={navigation.tab}
-          />
+          {!isFormRoute(route) && (
+            <TabBar
+              label={t('navLabel')}
+              tabs={tabs.map((tab) => ({ id: tab, label: t(tabLabels[tab]), icon: tabIcons[tab] }))}
+              current={current}
+              onSelect={navigation.tab}
+            />
+          )}
         </div>
+        </ToastProvider>
       </NavigationContext>
       </CustomerPreviewContext>
     </ApiContext>

@@ -6,6 +6,7 @@ import { useBackButton } from '../telegram/sdk.ts'
 import { StatusPill } from '../ui/display.tsx'
 import type { IconName } from '../ui/Icon.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
+import { ToastProvider } from '../ui/toast.tsx'
 import { Button, Loading } from '../ui/ui.tsx'
 import { useCartStore } from './cart.ts'
 import type { CustomerLaunch } from './launch.ts'
@@ -123,6 +124,10 @@ export function CustomerApp({ api, launch, botId, preview = false, onExitPreview
     [api, launch, preview, carts],
   )
 
+  useEffect(() => {
+    window.scrollTo?.(0, 0)
+  }, [stack.length, route.name])
+
   useBackButton(stack.length > 1 ? navigation.back : null)
   const current = customerTabOf(route)
 
@@ -131,6 +136,7 @@ export function CustomerApp({ api, launch, botId, preview = false, onExitPreview
       <CustomerNavigationContext value={navigation}>
         <LanguageFromProfile onLanguage={session.changeLanguage} />
         {/* `lang` re-renders the tree when the language changes: t() reads it at render time. */}
+        <ToastProvider>
         <div lang={language} key={language}>
           {preview && (
             <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 bg-warning/20 px-4 py-2 text-sm" role="note">
@@ -139,16 +145,19 @@ export function CustomerApp({ api, launch, botId, preview = false, onExitPreview
             </div>
           )}
           <CookHeader />
-          <main className="mx-auto max-w-160 px-4 pt-4 pb-[calc(88px+env(safe-area-inset-bottom))]">
+          <main className="mx-auto max-w-160 px-4 pt-[calc(1rem+var(--app-top))] pb-[calc(88px+env(safe-area-inset-bottom))]">
             <Suspense fallback={<Loading />}>{screenFor(route)}</Suspense>
           </main>
-          <TabBar
-            label={t('custNavLabel')}
-            tabs={customerTabs.map((tab) => ({ id: tab, label: t(tabLabels[tab]), icon: tabIcons[tab] }))}
-            current={current}
-            onSelect={navigation.tab}
-          />
+          {route.name !== 'address-form' && (
+            <TabBar
+              label={t('custNavLabel')}
+              tabs={customerTabs.map((tab) => ({ id: tab, label: t(tabLabels[tab]), icon: tabIcons[tab] }))}
+              current={current}
+              onSelect={navigation.tab}
+            />
+          )}
         </div>
+        </ToastProvider>
       </CustomerNavigationContext>
     </CustomerSessionContext>
   )

@@ -4,7 +4,7 @@ import type { Customer, Menu, Order, PaymentMethod, PersonalAddress, PlacedOrder
 import { money } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
-import { Button, Confirm, ErrorText, Field, FieldRow, Loading, Screen, Section, Select, Status, TextArea } from '../../ui/ui.tsx'
+import { SaveBar, Button, Confirm, ErrorText, Field, FieldRow, Loading, Screen, Section, Select, Status, TextArea } from '../../ui/ui.tsx'
 import { placeName } from '../../ui/address.ts'
 import { toNumber } from '../../ui/helpers.ts'
 import { rowGap } from '../../ui/tokens.ts'
@@ -27,6 +27,7 @@ function NewCustomer({ onAdded }: { onAdded: (customer: Customer) => void }) {
       setOpen(false)
       onAdded(customer)
     },
+    { done: 'customerAdded' },
   )
 
   if (!open) return <Button variant="link" onClick={() => setOpen(true)}>{t('newCustomer')}</Button>
@@ -72,6 +73,7 @@ function NewCustomerAddress({ customerId, onAdded }: { customerId: number; onAdd
       setValues({ name: '', addressText: '', entrance: '', floor: '', apartment: '', landmark: '', note: '' })
       onAdded(address)
     },
+    { done: 'addressSaved' },
   )
 
   if (!open) return <Button variant="link" onClick={() => setOpen(true)}>{t('cookAddCustomerAddress')}</Button>
@@ -145,6 +147,7 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
         navigation.replace({ name: 'order-edit', menuId: menu.id, orderId: placed.order.id, notice: 'credit_limit' })
       }
     },
+    { done: 'saved' },
   )
   const cancel = useSave(() => api.post<PlacedOrder>(`/api/cook/orders/${order!.id}/cancel`), [keys.orders(menu.id), keys.today, keys.menu(menu.id)], () => navigation.back())
 
@@ -256,11 +259,7 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
         </div>
       )}
       {!native && !asking && order?.status !== 'cancelled' && (
-        <div className="mb-3">
-          <Button variant="primary" type="submit" busy={save.isPending}>
-            {t('saveOrder')}
-          </Button>
-        </div>
+        <SaveBar busy={save.isPending}>{t('saveOrder')}</SaveBar>
       )}
       {order && order.status !== 'cancelled' && (
         <Section>

@@ -20,7 +20,15 @@ public sealed record AddressProgress(long AddressId, string Name, int Orders, Li
 /// <param name="Total">Their total, whole so'm.</param>
 /// <param name="Addresses">Shared addresses with orders and their bonus progress (bonuses are for shared addresses only).</param>
 /// <param name="PersonalOrders">Live orders to personal addresses: counted, no bonus.</param>
-public sealed record TodayResponse(DateOnly Date, MenuResponse? Menu, int Orders, long Total, List<AddressProgress> Addresses, int PersonalOrders);
+/// <param name="Next">
+/// Only when there is no menu for today: the nearest later (not cancelled) menu, so "Bugun" shows what is coming instead of
+/// "no menu today" while a menu for tomorrow is open. Null when there is none either.
+/// </param>
+public sealed record TodayResponse(
+    DateOnly Date, MenuResponse? Menu, int Orders, long Total, List<AddressProgress> Addresses, int PersonalOrders, UpcomingMenu? Next = null);
+
+/// <summary>The nearest upcoming menu on "Bugun": its day, state, deadline and the live orders so far.</summary>
+public sealed record UpcomingMenu(long Id, DateOnly Date, MenuStatus Status, DateTimeOffset DeadlineAt, DateTimeOffset? PublishAt, int Orders, long Total);
 
 /// <summary>The "boshlash" checklist: what a new cook still has to set up.</summary>
 /// <param name="BotReady">The cook's bot exists, is active and its profile is set up.</param>
@@ -74,7 +82,24 @@ public static class CookTodayEndpoints
             .FirstOrDefaultAsync(cancellationToken);
         if (menuId is not long id)
         {
-            return TypedResults.Ok(new TodayResponse(today, null, 0, 0, [], 0));
+            var next = await db.DailyMenus
+                .Where(menu => menu.Date > today && menu.Status != MenuStatus.Cancelled)
+                .OrderBy(menu => menu.Date).ThenBy(menu => menu.Id)
+                .Select(menu => new { menu.Id, menu.Date, menu.Status, menu.DeadlineAt, menu.PublishAt })
+                .FirstOrDefaultAsync(cancellationToken);
+            if (next is null)
+            {
+                return TypedResults.Ok(new TodayResponse(today, null, 0, 0, [], 0));
+            }
+
+            var upcoming = await db.Orders
+                .Where(order => order.MenuId == next.Id && order.Status != OrderStatus.Cancelled)
+                .GroupBy(order => 1)
+                .Select(group => new { Orders = group.Count(), Total = group.Sum(order => order.Total) })
+                .FirstOrDefaultAsync(cancellationToken);
+            return TypedResults.Ok(new TodayResponse(
+                today, null, 0, 0, [], 0,
+                new UpcomingMenu(next.Id, next.Date, next.Status, next.DeadlineAt, next.PublishAt, upcoming?.Orders ?? 0, upcoming?.Total ?? 0)));
         }
 
         var menu = await CookMenuEndpoints.LoadAsync(db, id, urls, cancellationToken);

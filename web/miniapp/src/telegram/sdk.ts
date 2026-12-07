@@ -1,5 +1,6 @@
 import {
   backButton,
+  hapticFeedback,
   init,
   locationManager,
   mainButton,
@@ -9,6 +10,7 @@ import {
   requestPhoneAccess,
   requestWriteAccess,
   themeParams,
+  viewport,
 } from '@tma.js/sdk-react'
 import { useEffect, useRef } from 'react'
 
@@ -26,6 +28,11 @@ function attempt(action: () => void): boolean {
 }
 
 let started = false
+
+/** A short tap on the phone when a save went through (or failed); nothing outside Telegram or on a client without haptics. */
+export function haptic(kind: 'success' | 'error'): void {
+  attempt(() => hapticFeedback.notificationOccurred(kind))
+}
 
 /** Telegram's light or dark theme on <html>: `data-scheme` picks the success/warning colors, `color-scheme` the form controls. */
 export function applyColorScheme(isDark: boolean): void {
@@ -47,6 +54,14 @@ export function startTelegram(): void {
   })
   attempt(() => backButton.mount())
   attempt(() => mainButton.mount())
+  // `--tg-viewport-safe-area-inset-*` and `--tg-viewport-content-safe-area-inset-*`: the notch and Telegram's own header in
+  // fullscreen; index.css pads the page top by them (--app-top), so a title is never under the header.
+  attempt(() => {
+    void viewport
+      .mount()
+      .then(() => viewport.bindCssVars())
+      .catch(() => {})
+  })
   attempt(() => miniApp.mount())
   attempt(() => miniApp.ready())
 }

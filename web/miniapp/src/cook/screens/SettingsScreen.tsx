@@ -5,7 +5,8 @@ import { date } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import type { MessageKey } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
-import { Button, Check, ErrorText, Field, FieldRow, Loading, PhotoInput, Screen, Section, Select, Status, TextArea } from '../../ui/ui.tsx'
+import { DayChips } from '../../ui/DayChips.tsx'
+import { SaveBar, Button, Check, ErrorText, Field, Loading, PhotoPicker, Screen, Section, Select, Status, TextArea, TimeRange } from '../../ui/ui.tsx'
 import { toNumber } from '../../ui/helpers.ts'
 import { keys, useSave, useSettings } from '../queries.ts'
 import { useApi } from '../routes.ts'
@@ -22,6 +23,7 @@ function BotProfile({ settings }: { settings: CookSettings }) {
     () => api.patch('/api/cook/bot-profile', { name: name.trim(), description: description.trim() || null }),
     [keys.settings],
     () => setDone(true),
+    { done: 'saved' },
   )
 
   return (
@@ -74,7 +76,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
     defaultDeliveryFee: deliveryFee.trim() === '' ? undefined : (toNumber(deliveryFee) ?? 0),
   })
 
-  const save = useSave(() => api.put<CookSettings>('/api/cook/settings', input()), [keys.settings])
+  const save = useSave(() => api.put<CookSettings>('/api/cook/settings', input()), [keys.settings], undefined, { done: 'saved' })
   const photo = useSave(
     (file: File) => api.upload<CookSettings>('/api/cook/photo', file),
     [],
@@ -86,7 +88,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
   return (
     <>
       <Section>
-        <PhotoInput label={t('photo')} url={settings.photoUrl} alt={settings.displayName} onFile={(file) => photo.mutate(file)} busy={photo.isPending} />
+        <PhotoPicker label={t('photo')} url={settings.photoUrl} alt={settings.displayName} onFile={(file) => photo.mutate(file)} busy={photo.isPending} />
         <ErrorText error={photo.error} />
       </Section>
       <form
@@ -96,21 +98,17 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
         }}
       >
         <Section title={t('workDays')}>
-          <div className="flex flex-wrap gap-x-3 gap-y-1">
-            {days.map((day) => (
-              <Check
-                key={day}
-                label={t(`day${day}`)}
-                checked={workDays.includes(day)}
-                onChange={(checked) => setWorkDays(checked ? [...workDays, day] : workDays.filter((value) => value !== day))}
-              />
-            ))}
-          </div>
+          <DayChips label={t('workDays')} days={days} name={(day) => t(`day${day as (typeof days)[number]}`)} value={workDays} onChange={setWorkDays} />
           <Field label={t('defaultDeadline')} type="time" value={deadline} onChange={(event) => setDeadline(event.target.value)} />
-          <FieldRow columns={2}>
-            <Field label={t('defaultDeliveryFrom')} type="time" value={from} onChange={(event) => setFrom(event.target.value)} />
-            <Field label={t('defaultDeliveryTo')} type="time" value={to} onChange={(event) => setTo(event.target.value)} />
-          </FieldRow>
+          <TimeRange
+            legend={t('defaultDeliveryTime')}
+            from={from}
+            to={to}
+            onFrom={setFrom}
+            onTo={setTo}
+            fromName={t('defaultDeliveryFrom')}
+            toName={t('defaultDeliveryTo')}
+          />
           <Field
             label={t('defaultDeliveryFee')}
             inputMode="numeric"
@@ -142,11 +140,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
         </Section>
         <ErrorText error={save.error} />
         <Status text={save.isSuccess ? t('saved') : null} />
-        {!native && (
-          <Button variant="primary" type="submit" busy={save.isPending}>
-            {t('save')}
-          </Button>
-        )}
+        {!native && <SaveBar busy={save.isPending}>{t('save')}</SaveBar>}
       </form>
       <BotProfile settings={settings} />
       <Section title={t('subscription')}>

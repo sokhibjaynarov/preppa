@@ -174,4 +174,26 @@ describe('Hisobotlar', () => {
       setLanguage(null)
     }
   })
+
+  it('the chart card says so when no period has a sale, instead of an empty box with dashes', async () => {
+    const quiet = days.map((day) => bucket(day.start, day.end))
+    const { api } = fakeApi({
+      'GET /api/cook/reports?granularity=day': report({ buckets: quiet, selected: quiet[13]!, averageCheck: 0, dishes: [], addresses: [] }),
+    })
+    const { container } = renderCook(api, { name: 'reports' })
+    await screen.findByRole('region', { name: '14-dekabr' })
+
+    expect(screen.getByText("Bu davrda sotuv yo'q")).toBeInTheDocument()
+    expect(container.querySelectorAll('[data-chart] > div')).toHaveLength(0) // no bars
+    expect(container.querySelector('[data-chart]')).toHaveClass('py-4') // a low card, not the 96 px chart
+  })
+
+  it('the chart still draws its bars when there are sales', async () => {
+    const { api } = fakeApi({ 'GET /api/cook/reports?granularity=day': report() })
+    const { container } = renderCook(api, { name: 'reports' })
+    await screen.findByRole('region', { name: '14-dekabr' })
+
+    expect(screen.queryByText("Bu davrda sotuv yo'q")).not.toBeInTheDocument()
+    expect(container.querySelectorAll('[data-chart] > div')).toHaveLength(14)
+  })
 })

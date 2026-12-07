@@ -6,6 +6,7 @@ using Oshpazim.Api.Cooks;
 using Oshpazim.Domain;
 using Oshpazim.Domain.Bonuses;
 using Oshpazim.Domain.Cooks;
+using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Users;
 using Oshpazim.Infrastructure.Persistence;
 
@@ -136,6 +137,91 @@ public sealed class SettingsTodayStartTests(ApiPostgresFixture fixture)
 
         Assert.Null(result.Menu);
         Assert.Equal((0, 0L), (result.Orders, result.Total));
+    }
+
+    // ---- Today: the nearest upcoming menu ----
+
+    private static DateOnly TomorrowDate => TashkentTime.Today(DateTimeOffset.UtcNow).AddDays(1);
+
+    [Fact]
+    public async Task Today_WithoutTodaysMenu_ShowsTheNearestUpcomingOne()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var later = await MenuEndpointsTests.DraftAsync(api, TomorrowDate.AddDays(2));
+        var tomorrow = await MenuEndpointsTests.DraftAsync(api, TomorrowDate);
+
+        var result = await api.GetAsync<TodayResponse>("/api/cook/today");
+
+        Assert.Null(result.Menu);
+        var next = Assert.IsType<UpcomingMenu>(result.Next);
+        Assert.Equal((tomorrow.Id, TomorrowDate, MenuStatus.Draft), (next.Id, next.Date, next.Status));
+        Assert.Equal(tomorrow.DeadlineAt, next.DeadlineAt);
+        Assert.Equal((0, 0L), (next.Orders, next.Total));
+        Assert.NotEqual(later.Id, next.Id);
+    }
+
+    [Fact]
+    public async Task Today_UpcomingMenu_CarriesItsStatusAndLiveOrdersSoFar()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var address = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797, deliveryFee = 5_000 });
+        var published = await MenuEndpointsTests.PublishedAsync(api, TomorrowDate);
+        var customer = await api.PostAsync<CookCustomerResponse>("/api/cook/customers", new { name = "Mijoz", phone = "90 300 00 03", addressId = address.Id });
+        await api.PostAsync<PlacedOrderResponse>($"/api/cook/menus/{published.Id}/orders", new
+        {
+            clientRequestId = Guid.NewGuid(), cookCustomerId = customer.Id, items = new[] { new { menuItemId = published.Items[0].Id, qty = 2 } }, paymentMethod = "cash",
+        });
+
+        var result = await api.GetAsync<TodayResponse>("/api/cook/today");
+
+        var next = Assert.IsType<UpcomingMenu>(result.Next);
+        Assert.Equal((published.Id, MenuStatus.Open, 1), (next.Id, next.Status, next.Orders));
+        Assert.True(next.Total >= 60_000, $"the 2 portions of 30 000 are counted: {next.Total}");
+        Assert.Equal(0, result.Orders); // "today" itself stays empty: these are tomorrow's orders
+    }
+
+    [Fact]
+    public async Task Today_CancelledUpcomingMenus_AreSkipped()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var cancelled = await MenuEndpointsTests.DraftAsync(api, TomorrowDate);
+        var kept = await MenuEndpointsTests.DraftAsync(api, TomorrowDate.AddDays(1));
+        await SetStatusAsync(cancelled.Id, MenuStatus.Cancelled);
+
+        Assert.Equal(kept.Id, (await api.GetAsync<TodayResponse>("/api/cook/today")).Next!.Id);
+
+        await SetStatusAsync(kept.Id, MenuStatus.Cancelled);
+        var none = await api.GetAsync<TodayResponse>("/api/cook/today");
+        Assert.Null(none.Menu);
+        Assert.Null(none.Next);
+    }
+
+    [Fact]
+    public async Task Today_WithATodayMenu_HasNoNext_AndAnotherCooksMenuIsNeverShown()
+    {
+        using var mine = await CookApi.CreateAsync(fixture);
+        using var other = await CookApi.CreateAsync(fixture);
+        await MenuEndpointsTests.DraftAsync(other, TomorrowDate);
+
+        var without = await mine.GetAsync<TodayResponse>("/api/cook/today");
+        Assert.Null(without.Next); // the other cook's tomorrow menu is not mine (tenant filter)
+
+        Assert.SkipWhen(TashkentTime.TimeOfDay(DateTimeOffset.UtcNow) > new TimeOnly(23, 50), "Too close to midnight in Tashkent.");
+        await MenuEndpointsTests.DraftAsync(mine, TomorrowDate);
+        var todays = await MenuEndpointsTests.DishAsync(mine, "Osh", 30_000);
+        await mine.PostAsync<MenuResponse>("/api/cook/menus", MenuEndpointsTests.MenuBodyAt(TashkentTime.Today(DateTimeOffset.UtcNow), "23:59", null, null, (todays.Id, 30_000, null)));
+
+        var with = await mine.GetAsync<TodayResponse>("/api/cook/today");
+        Assert.NotNull(with.Menu);
+        Assert.Null(with.Next); // a menu for today wins; "next" only fills the empty day
+    }
+
+    private async Task SetStatusAsync(long menuId, MenuStatus status)
+    {
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        await db.DailyMenus.IgnoreQueryFilters().Where(menu => menu.Id == menuId)
+            .ExecuteUpdateAsync(set => set.SetProperty(menu => menu.Status, status), Ct);
     }
 
     // ---- Start checklist ----

@@ -26,6 +26,16 @@ export type CookRoute =
   | { name: 'customer'; id: number }
   | { name: 'reports' }
 
+/**
+ * Screens that are one form with its own save button (the native MainButton, or a bar fixed at the bottom outside
+ * Telegram). They have no tab bar: the bar and the save button would stack at the bottom of the screen.
+ */
+const formScreens: ReadonlySet<CookRoute['name']> = new Set(['menu-new', 'menu-edit', 'dish', 'address', 'group', 'settings', 'order-new', 'order-edit'])
+
+export function isFormRoute(route: CookRoute): boolean {
+  return formScreens.has(route.name)
+}
+
 export type Tab = 'today' | 'menus' | 'orders' | 'dishes' | 'more'
 
 export const tabs: Tab[] = ['today', 'menus', 'orders', 'dishes', 'more']

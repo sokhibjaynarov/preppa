@@ -59,7 +59,16 @@ jobs:
         if: matrix.app == 'landing'
         run: npx playwright install --with-deps chromium
 
+      - name: Install Playwright Chromium and WebKit (miniapp)
+        if: matrix.app == 'miniapp'
+        run: npx playwright install --with-deps chromium webkit
+
       - run: npm run test --if-present
+
+      # The built Mini App with a mocked API: form layout at 390 and 360 px (no field outside its card, no overlap).
+      - name: Mini App layout e2e
+        if: matrix.app == 'miniapp'
+        run: npm run test:e2e
 
   compose:
     name: Docker Compose smoke test

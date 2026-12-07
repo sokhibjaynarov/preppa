@@ -86,6 +86,7 @@ function NewLink({ menuId, addresses }: { menuId: number; addresses: CookCourier
       setName('')
       if (input.open && link.url) openExternalLink(link.url)
     },
+    { done: 'courierLinkCreated' },
   )
 
   const toggle = (id: number, on: boolean) => setChosen((current) => (on ? [...current, id] : current.filter((other) => other !== id)))
