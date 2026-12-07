@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using Oshpazim.Infrastructure.Images;
+using Oshpazim.Infrastructure.Receipts;
 using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
 using Oshpazim.Infrastructure.Telegram;
@@ -66,6 +67,9 @@ public static class DependencyInjection
         services.AddSingleton<ImageUrls>();
         services.AddSingleton(new ImageGate());
         services.AddSingleton<ImageUploads>();
+
+        // Step 16: card payment receipts, encrypted, in a private R2 bucket of their own.
+        services.AddReceipts();
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<IBotTokenProtector, BotTokenProtector>();

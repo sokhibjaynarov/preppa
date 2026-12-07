@@ -63,6 +63,12 @@ services:
       R2__SecretAccessKey: ${R2_SECRET_ACCESS_KEY:-}
       R2__Bucket: ${R2_BUCKET:-}
       R2__PublicBaseUrl: ${R2_PUBLIC_BASE_URL:-}
+      # Card payment receipts (step 16): a private bucket of their own, encrypted on the server (AES-256-GCM). All empty:
+      # receipt uploads answer 503. The key stays in .env only; keep an offline copy (see deploy/.env.example).
+      Receipts__Bucket: ${R2_RECEIPTS_BUCKET:-}
+      Receipts__EncryptionKey: ${RECEIPTS_ENCRYPTION_KEY:-}
+      Receipts__EncryptionKeyId: ${RECEIPTS_ENCRYPTION_KEY_ID:-1}
+      Receipts__PreviousEncryptionKeys: ${RECEIPTS_PREVIOUS_ENCRYPTION_KEYS:-}
       # Map style for the Mini App (MapLibre style JSON, https). Empty: the OpenFreeMap default in appsettings.json.
       Maps__StyleUrl: ${MAPS_STYLE_URL:-https://tiles.openfreemap.org/styles/liberty}
     ports:

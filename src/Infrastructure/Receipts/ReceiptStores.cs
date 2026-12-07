@@ -1,0 +1,62 @@
+using Amazon.S3;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Oshpazim.Infrastructure.Images;
+
+namespace Oshpazim.Infrastructure.Receipts;
+
+/// <summary>
+/// The private receipts bucket. Objects are already encrypted; nothing here is ever served by URL. A failure throws
+/// <see cref="ImageStoreUnavailableException"/> (the API answers 503 <c>receipts_unavailable</c>).
+/// </summary>
+public interface IReceiptStore
+{
+    bool IsConfigured { get; }
+
+    Task PutAsync(string key, byte[] content, CancellationToken cancellationToken);
+
+    /// <summary>Null when there is no such object.</summary>
+    Task<byte[]?> GetAsync(string key, CancellationToken cancellationToken);
+
+    /// <summary>Deleting a missing object succeeds (S3 semantics).</summary>
+    Task DeleteAsync(string key, CancellationToken cancellationToken);
+}
+
+/// <summary>R2 through the photo store's S3 client, pointed at the receipts bucket, objects marked private and uncacheable.</summary>
+public sealed class R2ReceiptStore : IReceiptStore, IDisposable
+{
+    private const string ContentType = "application/octet-stream";
+    private const string CacheControl = "private, no-store";
+
+    private readonly R2ImageStore _inner;
+
+    public R2ReceiptStore(IOptions<R2Options> r2, IOptions<ReceiptOptions> receipts, ILogger<R2ImageStore>? logger = null)
+        => _inner = new R2ImageStore(r2.Value, R2ImageStore.CreateConfig(r2.Value), logger, bucket: receipts.Value.Bucket, cacheControl: CacheControl);
+
+    /// <summary>For tests: another endpoint.</summary>
+    internal R2ReceiptStore(R2Options r2, string bucket, AmazonS3Config config, bool disablePayloadSigning = true)
+        => _inner = new R2ImageStore(r2, config, disablePayloadSigning: disablePayloadSigning, bucket: bucket, cacheControl: CacheControl);
+
+    public bool IsConfigured => true;
+
+    public Task PutAsync(string key, byte[] content, CancellationToken cancellationToken) =>
+        _inner.PutAsync(key, content, ContentType, cancellationToken);
+
+    public Task<byte[]?> GetAsync(string key, CancellationToken cancellationToken) => _inner.GetAsync(key, cancellationToken);
+
+    public Task DeleteAsync(string key, CancellationToken cancellationToken) => _inner.DeleteAsync(key, cancellationToken);
+
+    public void Dispose() => _inner.Dispose();
+}
+
+/// <summary>Receipts are not configured: every call fails as "not configured".</summary>
+internal sealed class UnconfiguredReceiptStore : IReceiptStore
+{
+    public bool IsConfigured => false;
+
+    public Task PutAsync(string key, byte[] content, CancellationToken cancellationToken) => throw new ImageStoreUnavailableException();
+
+    public Task<byte[]?> GetAsync(string key, CancellationToken cancellationToken) => throw new ImageStoreUnavailableException();
+
+    public Task DeleteAsync(string key, CancellationToken cancellationToken) => throw new ImageStoreUnavailableException();
+}
