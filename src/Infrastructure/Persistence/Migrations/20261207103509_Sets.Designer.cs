@@ -12,7 +12,7 @@ using Oshpazim.Infrastructure.Persistence;
 namespace Oshpazim.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(OshpazimDbContext))]
-    [Migration("20261207102330_Sets")]
+    [Migration("20261207103509_Sets")]
     partial class Sets
     {
         /// <inheritdoc />

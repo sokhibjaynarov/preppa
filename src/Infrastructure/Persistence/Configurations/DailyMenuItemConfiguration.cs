@@ -21,7 +21,8 @@ internal sealed class DailyMenuItemConfiguration : IEntityTypeConfiguration<Dail
             // Step 17: a row is a dish or a set, never both or neither.
             table.HasCheckConstraint("ck_daily_menu_items_dish_or_set", "(dish_id IS NULL) <> (set_id IS NULL)");
         });
-        builder.Property(item => item.Listed).HasDefaultValue(true);
+        // Sentinel true: EF sends an explicit false (a hidden row); true is left to the column default.
+        builder.Property(item => item.Listed).HasDefaultValue(true).HasSentinel(true);
         builder.HasAlternateKey(item => new { item.Id, item.CookId });
         builder.HasOne<DailyMenu>().WithMany()
             .HasForeignKey(item => new { item.MenuId, item.CookId })
