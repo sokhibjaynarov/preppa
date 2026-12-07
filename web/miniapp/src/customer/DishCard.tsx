@@ -12,7 +12,7 @@ type StepperProps = { name: string; qty: number; max: number; onChange: (qty: nu
 export function Stepper({ name, qty, max, onChange, plusRef }: StepperProps) {
   const button = 'grid size-11 place-items-center rounded-full disabled:opacity-40'
   return (
-    <div className="flex shrink-0 items-center rounded-full bg-tg-button text-tg-button-text" role="group" aria-label={name}>
+    <div className="flex w-32 shrink-0 items-center justify-between rounded-full bg-tg-button text-tg-button-text" role="group" aria-label={name}>
       <button type="button" className={button} aria-label={t('custLess', { name })} disabled={qty === 0} onClick={() => onChange(qty - 1)}>
         <Icon name="minus" size={20} />
       </button>
@@ -74,7 +74,7 @@ export function DishCard({ item, qty, max, readOnly, onChange }: Props) {
             type="button"
             onClick={() => change(1)}
             aria-label={t('custAddLabel', { name: item.name })}
-            className="min-h-11 shrink-0 rounded-full bg-tg-button px-4 text-sm font-semibold text-tg-button-text disabled:opacity-40"
+            className="min-h-11 w-32 shrink-0 rounded-full bg-tg-button px-2 text-sm font-semibold text-tg-button-text disabled:opacity-40"
             disabled={max === 0}
           >
             {t('custAdd')}

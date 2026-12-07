@@ -60,6 +60,19 @@ describe('Segmented', () => {
     expect(onChange).toHaveBeenCalledWith('card')
   })
 
+  it('the track is rounded to match its pills (pill radius + padding), grey, borderless; the picked pill has a shadow', () => {
+    const { container } = render(
+      <Segmented label="Davr" value="day" onChange={() => {}} options={[{ value: 'day', label: 'Kun' }, { value: 'week', label: 'Hafta' }]} />,
+    )
+    const track = container.querySelector('[role=radiogroup]')!
+    const classes = track.className.split(/\s+/)
+    expect(classes).toContain('rounded-[calc(var(--radius-control)+0.25rem)]')
+    expect(classes).toContain('bg-tg-hint/15')
+    expect(classes).toContain('p-1')
+    expect(classes).not.toContain('border')
+    expect(container.querySelector('[role=radiogroup] label')!.className).toContain('has-checked:shadow-sm')
+  })
+
   it('each segment is a 44 px tap target (controlBox), not only the outer group', () => {
     const { container } = render(
       <Segmented

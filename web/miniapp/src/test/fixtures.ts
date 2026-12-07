@@ -43,5 +43,5 @@ export const doneChecklist: StartChecklist = {
 }
 
 export function today(overrides: Partial<Today> = {}): Today {
-  return { date: '2026-12-05', menu: null, orders: 0, total: 0, addresses: [], personalOrders: 0, ...overrides }
+  return { date: '2026-12-05', menu: null, orders: 0, total: 0, addresses: [], personalOrders: 0, next: null, ...overrides }
 }

@@ -5,7 +5,7 @@ import { StatusPill } from '../../ui/display.tsx'
 import type { PillTone } from '../../ui/display.tsx'
 import { List, RowButton } from '../../ui/list.tsx'
 import { t } from '../../i18n/index.ts'
-import { Button, Empty, ErrorText, Loading, Screen, Section } from '../../ui/ui.tsx'
+import { Button, ErrorText, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { keys, useMenus, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
@@ -37,11 +37,15 @@ export function MenusScreen() {
   return (
     <Screen title={t('menusTitle')}>
       <Section>
-        <div className="mb-3 flex flex-wrap gap-2">
-          <Button variant="primary" onClick={() => copy.mutate(undefined)} busy={copy.isPending}>
+        {menus.data && menus.data.length === 0 && <p className="mb-3 text-center text-tg-hint">{t('menusEmpty')}</p>}
+        {/* Stacked, both the full width of the card, the same height and radius: a content-wide second button looked off. */}
+        <div className="mb-3 grid gap-2">
+          <Button variant="primary" block onClick={() => copy.mutate(undefined)} busy={copy.isPending}>
             {t('copyLast')}
           </Button>
-          <Button onClick={() => navigation.push({ name: 'menu-new' })}>{t('newMenu')}</Button>
+          <Button block onClick={() => navigation.push({ name: 'menu-new' })}>
+            {t('newMenu')}
+          </Button>
         </div>
         {copy.error instanceof ApiError && copy.error.code === 'no_previous_menu' ? (
           <p role="alert">{t('code_no_previous_menu')}</p>
@@ -55,7 +59,6 @@ export function MenusScreen() {
       </Section>
       {menus.isPending && <Loading />}
       <ErrorText error={menus.error} onRetry={() => void menus.refetch()} />
-      {menus.data && menus.data.length === 0 && <Empty text={t('empty')} />}
       {menus.data && menus.data.length > 0 && (
         <List>
           {menus.data.map((menu) => (

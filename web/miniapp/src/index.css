@@ -52,11 +52,30 @@
 }
 
 :root {
+  /* The top inset of the screen: the notch plus Telegram's header when the Mini App runs fullscreen; 0 elsewhere. */
+  --app-top: calc(var(--tg-viewport-safe-area-inset-top, 0px) + var(--tg-viewport-content-safe-area-inset-top, 0px));
   color-scheme: light dark;
   font-family: var(--font-sans);
   line-height: 1.5;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+}
+
+/*
+ * A fieldset and a form control never size by their content (browsers give a fieldset `min-inline-size: min-content`, and
+ * iOS WebKit gives date, time and select controls an intrinsic width): inside a card or a grid column they stay within it.
+ */
+@layer base {
+  fieldset {
+    min-inline-size: 0;
+  }
+
+  input,
+  select,
+  textarea {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
 }
 
 body {

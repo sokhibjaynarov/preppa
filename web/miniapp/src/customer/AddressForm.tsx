@@ -8,7 +8,7 @@ import { MapPicker } from '../map/MapPicker.tsx'
 import type { MapPoint } from '../map/MapPicker.tsx'
 import { useMainButton } from '../telegram/sdk.ts'
 import { clearDraft, peekDraft, saveDraft } from '../ui/formDraft.ts'
-import { Alert, Button, Field, FieldRow, Section } from '../ui/ui.tsx'
+import { SaveBar, Alert, Field, FieldRow, Section } from '../ui/ui.tsx'
 import { customerKeys, useMe } from './queries.ts'
 import { useCustomerSession } from './routes.ts'
 import { CustomerError } from './ui.tsx'
@@ -61,6 +61,7 @@ export function AddressForm({ address, onSaved }: Props) {
       void client.invalidateQueries({ queryKey: customerKeys.me })
       onSaved(saved)
     },
+    { done: 'saved' },
   )
 
   const submit = () => {
@@ -128,11 +129,7 @@ export function AddressForm({ address, onSaved }: Props) {
         <Field label={t('addressNote')} value={values.note} onChange={set('note')} maxLength={300} />
       </Section>
       <CustomerError error={save.error} />
-      {!native && (
-        <Button variant="primary" type="submit" busy={save.isPending}>
-          {t('custSaveAddress')}
-        </Button>
-      )}
+      {!native && <SaveBar busy={save.isPending}>{t('custSaveAddress')}</SaveBar>}
     </form>
   )
 }

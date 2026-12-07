@@ -6,7 +6,7 @@ import { LocationFallback } from '../../map/LocationFallback.tsx'
 import { MapPicker } from '../../map/MapPicker.tsx'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { clearDraft, peekDraft, saveDraft } from '../../ui/formDraft.ts'
-import { Button, ErrorText, Field, FieldRow, Loading, Screen, Section } from '../../ui/ui.tsx'
+import { SaveBar, Button, ErrorText, Field, FieldRow, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { toNumber } from '../../ui/helpers.ts'
 import { useImpersonation } from '../impersonation.ts'
 import { keys, useSave, useSettings } from '../queries.ts'
@@ -70,6 +70,7 @@ function AddressForm({ address }: { address?: Address }) {
       clearDraft('cook')
       navigation.back()
     },
+    { done: 'addressSaved' },
   )
   const archive = useSave(
     () => api.post<Address>(`/api/cook/addresses/${address!.id}/${address!.active ? 'archive' : 'restore'}`),
@@ -113,11 +114,7 @@ function AddressForm({ address }: { address?: Address }) {
         <Field label={t('deliveryFee')} inputMode="numeric" value={values.deliveryFee} onChange={set('deliveryFee')} required />
       </Section>
       <ErrorText error={save.error} />
-      {!native && (
-        <Button variant="primary" type="submit" busy={save.isPending}>
-          {t('save')}
-        </Button>
-      )}
+      {!native && <SaveBar busy={save.isPending}>{t('save')}</SaveBar>}
       {address && (
         <Section>
           <Button variant={address.active ? 'danger' : 'secondary'} onClick={() => archive.mutate(undefined)} busy={archive.isPending}>

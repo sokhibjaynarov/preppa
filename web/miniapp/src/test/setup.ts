@@ -19,8 +19,10 @@ vi.mock('@tma.js/sdk-react', () => {
     retrieveRawInitData: () => undefined,
     retrieveLaunchParams: outside,
     backButton: feature,
+    hapticFeedback: feature,
     mainButton: feature,
     miniApp: feature,
     themeParams: feature,
+    viewport: feature,
   }
 })

@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client.ts'
@@ -55,6 +55,24 @@ describe('Orders (Buyurtmalar)', () => {
     expect(screen.getByText('Plov × 2')).toBeInTheDocument()
     expect(screen.getByText("IT Park: 1 ta, 65 000 so'm")).toBeInTheDocument()
     expect(screen.getByText('Piyozsiz')).toBeInTheDocument()
+  })
+
+  it('shows each order\'s progress as a status pill (Qabul qilindi, Tayyorlanmoqda, Yo\'lda, Yetkazildi)', async () => {
+    const mk = (id: number, status: Order['status']): Order => ({ ...order, id, customerName: `Mijoz ${id}`, status })
+    const { api } = fakeApi({
+      'GET /api/cook/today': today({ menu: open }),
+      'GET /api/cook/menus/5/orders': { ...orders, orders: [mk(1, 'accepted'), mk(2, 'preparing'), mk(3, 'on_the_way'), mk(4, 'delivered'), mk(5, 'cancelled')] },
+    })
+
+    renderCook(api, { name: 'orders' })
+
+    const row = async (name: string) => (await screen.findByText(name)).closest('li') as HTMLElement
+    expect(within(await row('Mijoz 1')).getByText('Qabul qilindi')).toBeInTheDocument()
+    expect(within(await row('Mijoz 2')).getByText('Tayyorlanmoqda')).toBeInTheDocument()
+    expect(within(await row('Mijoz 3')).getByText("Yo'lda")).toBeInTheDocument()
+    expect(within(await row('Mijoz 4')).getByText('Yetkazildi')).toBeInTheDocument()
+    // A cancelled order keeps its single "Bekor qilingan" pill.
+    expect(within(await row('Mijoz 5')).getAllByText('Bekor qilingan')).toHaveLength(1)
   })
 
   it('counts the orders and their total at the top, leaving cancelled ones out', async () => {

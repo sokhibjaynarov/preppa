@@ -1,3 +1,4 @@
+using Oshpazim.Infrastructure.Images;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -14,10 +15,13 @@ using Telegram.Bot.Types.ReplyMarkups;
 namespace Oshpazim.Api.Telegram.MenuPosts;
 
 /// <param name="Text">The caption (photo post) or message text, plain text.</param>
-/// <param name="PhotoKey">R2 key of the post photo (first dish with a photo, else the cook's photo), or null.</param>
+/// <param name="PhotoKeys">
+/// R2 keys of the post photo(s), in menu order: the photographed dishes (at most <see cref="PhotoCollage.MaxPhotos"/>,
+/// sent as one collage), else just the cook's photo, else none (a text post).
+/// </param>
 /// <param name="Markup">The order button; null once orders are closed (an edit without markup removes the button).</param>
 /// <param name="Closed">The menu takes no more orders: the text says "Qabul yopildi".</param>
-public sealed record RenderedMenuPost(string Text, string? PhotoKey, InlineKeyboardMarkup? Markup, bool Closed);
+public sealed record RenderedMenuPost(string Text, IReadOnlyList<string> PhotoKeys, InlineKeyboardMarkup? Markup, bool Closed);
 
 /// <summary>
 /// Builds one group's menu post (SPEC "Menyu posti"): in the group's language, the dishes with prices, portions left
@@ -97,8 +101,13 @@ public sealed class MenuPostRenderer(OshpazimDbContext db, GroupRefs groupRefs, 
             ? $"https://t.me/{bot.Username}?startapp={payload}"
             : $"https://t.me/{bot.Username}?start={payload}";
         var markup = closed ? null : new InlineKeyboardMarkup(InlineKeyboardButton.WithUrl(Fill(texts, "menu_post.button"), link));
-        var photoKey = items.Select(item => item.PhotoKey).FirstOrDefault(key => key is not null) ?? cook.PhotoKey;
-        return new RenderedMenuPost(text, photoKey, markup, closed);
+        List<string> photoKeys = [.. items.Select(item => item.PhotoKey).OfType<string>().Distinct().Take(PhotoCollage.MaxPhotos)];
+        if (photoKeys.Count == 0 && cook.PhotoKey is { } cookKey)
+        {
+            photoKeys.Add(cookKey);
+        }
+
+        return new RenderedMenuPost(text, photoKeys, markup, closed);
     }
 
     /// <summary><c>m_&lt;menuId&gt;_g_&lt;groupRef&gt;</c>: at most 59 characters, within Telegram's 64 for a start parameter.</summary>

@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import { syncDocumentLanguage } from './i18n/index.ts'
 import { Root } from './Root.tsx'
 import { watchAppFocus } from './telegram/focus.ts'
 import { startTelegram } from './telegram/sdk.ts'
@@ -11,6 +12,7 @@ if (!root) {
 }
 
 startTelegram()
+syncDocumentLanguage()
 watchAppFocus()
 
 createRoot(root).render(

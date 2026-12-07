@@ -12,6 +12,7 @@ using Oshpazim.Domain;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Users;
+using Oshpazim.Infrastructure.Images;
 using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Tests.Shared;
 
@@ -51,6 +52,83 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
         var row = await PostRowAsync(menu.Id, group.Id);
         Assert.Equal((MenuPostStatus.Posted, true, caption), (row.Status, row.HasPhoto, row.LastText));
         Assert.NotNull(row.MessageId);
+    }
+
+    /// <summary>One photo per post: two photographed dishes used to show only the first. Now one sendPhoto carries a collage of both.</summary>
+    [Fact]
+    public async Task TwoPhotographedDishes_PostOneCollagePhoto()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var group = await GroupAsync(api);
+        var plov = await DishWithPhotoAsync(api, "Plov", 30_000);
+        var manti = await DishWithPhotoAsync(api, "Manti", 25_000);
+        var menu = await PublishAsync(api, [group.Id], (plov.Id, 30_000, null), (manti.Id, 25_000, null));
+
+        var post = await PostCallAsync(api, group, "sendPhoto");
+
+        var caption = post.Field("caption")!;
+        Assert.Contains("Plov", caption);
+        Assert.Contains("Manti", caption);
+        var photo = Assert.Single(post.FileContents);
+        using var collage = SkiaSharp.SKBitmap.Decode(photo);
+        Assert.Equal((PhotoCollage.Width, PhotoCollage.HeightFor(2)), (collage.Width, collage.Height));
+        Assert.Equal(1, Telegram.Calls.Count(call => call.BotId == api.Cook.BotId && call.Method == "sendPhoto" && call.Field("chat_id") == Chat(group))); // one message, not one per dish
+        Assert.True((await WaitForRowAsync(menu.Id, group.Id, row => row.Status == MenuPostStatus.Posted)).HasPhoto);
+    }
+
+    [Fact]
+    public async Task OnePhotographedDish_AmongSeveral_PostsThatPhotoAlone()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var group = await GroupAsync(api);
+        var plov = await DishWithPhotoAsync(api, "Plov", 30_000);
+        var salad = await MenuEndpointsTests.DishAsync(api, "Salat", 12_000);
+        await PublishAsync(api, [group.Id], (salad.Id, 12_000, null), (plov.Id, 30_000, null));
+
+        var post = await PostCallAsync(api, group, "sendPhoto");
+
+        using var photo = SkiaSharp.SKBitmap.Decode(Assert.Single(post.FileContents));
+        Assert.Equal((600, 400), (photo.Width, photo.Height)); // the dish photo itself, not a collage
+    }
+
+    /// <summary>A dish photo that is gone from R2 is left out; the other still goes out (alone), the menu is not held back.</summary>
+    [Fact]
+    public async Task OneOfTwoPhotosUnreadable_PostsTheOtherAlone()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var group = await GroupAsync(api);
+        var plov = await DishWithPhotoAsync(api, "Plov", 30_000);
+        var manti = await DishWithPhotoAsync(api, "Manti", 25_000);
+        var key = DishEndpointsTests.KeyOf((await api.GetAsync<DishResponse>($"/api/cook/dishes/{plov.Id}")).PhotoUrl);
+        fixture.Factory.Images.FailReads(key, new TimeoutException("R2 did not answer"));
+        await PublishAsync(api, [group.Id], (plov.Id, 30_000, null), (manti.Id, 25_000, null));
+
+        var post = await PostCallAsync(api, group, "sendPhoto");
+
+        using var photo = SkiaSharp.SKBitmap.Decode(Assert.Single(post.FileContents));
+        Assert.Equal((600, 400), (photo.Width, photo.Height));
+    }
+
+    /// <summary>The collage holds at most four photos; the caption still lists every dish.</summary>
+    [Fact]
+    public async Task SixPhotographedDishes_CollageOfFour()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var group = await GroupAsync(api);
+        var items = new List<(long, long, int?)>();
+        for (var i = 0; i < 6; i++)
+        {
+            var dish = await DishWithPhotoAsync(api, $"Taom {i}", 10_000 + i);
+            items.Add((dish.Id, 10_000 + i, null));
+        }
+
+        await PublishAsync(api, [group.Id], [.. items]);
+
+        var post = await PostCallAsync(api, group, "sendPhoto");
+
+        using var collage = SkiaSharp.SKBitmap.Decode(Assert.Single(post.FileContents));
+        Assert.Equal((PhotoCollage.Width, PhotoCollage.HeightFor(4)), (collage.Width, collage.Height));
+        Assert.Contains("Taom 5", post.Field("caption"));
     }
 
     [Fact]
