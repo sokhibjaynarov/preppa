@@ -25,7 +25,11 @@ public sealed record CookPlaceOrderRequest(
 
 public sealed record CookChangeOrderRequest(long AddressId, List<OrderLineRequest>? Items, OrderPaymentMethod PaymentMethod, string? Comment);
 
-public sealed record OrderItemResponse(long MenuItemId, string Name, int Qty, long UnitPrice, long LineTotal);
+/// <param name="Name">The dish's or (step 17) the set's name.</param>
+/// <param name="Components">A set line's composition (the menu's copy); null on a dish line.</param>
+public sealed record OrderItemResponse(
+    long MenuItemId, string Name, int Qty, long UnitPrice, long LineTotal,
+    MenuItemKind Kind = MenuItemKind.Dish, long? SetId = null, List<MenuSetComponentResponse>? Components = null);
 
 /// <param name="CustomerPhone">Masked for a support admin acting as the cook (<see cref="CookViewer.Phone"/>).</param>
 /// <param name="AddressName">Null when <see cref="CookOrderAddress.Hidden"/> (an admin acting as the cook, a personal address).</param>
@@ -356,7 +360,8 @@ public static class CookOrderEndpoints
         OrderError.CreditNotAllowed => CookProblems.BadRequest("credit_not_allowed", "Credit (nasiya) is turned off."),
         OrderError.MenuNotOpen => CookProblems.Conflict("menu_not_open", "The menu is not taking orders."),
         OrderError.DeadlinePassed => CookProblems.Conflict("deadline_passed", "The order deadline has passed."),
-        OrderError.SoldOut => CookProblems.Conflict("sold_out", "Not enough portions left.", ("menuItemIds", result.SoldOutMenuItemIds)),
+        OrderError.SoldOut => CookProblems.Conflict(
+            "sold_out", "Not enough portions left.", ("menuItemIds", result.SoldOutMenuItemIds), ("soldOutLines", result.SoldOutLines)),
         OrderError.CreditLimitExceeded => CookProblems.Conflict("credit_limit_exceeded", "Over the customer's credit limit."),
         OrderError.AlreadyOrdered => CookProblems.Conflict(
             "already_ordered", "The customer already has an order for this menu.", ("existingOrderId", result.ExistingOrderId)),
@@ -405,12 +410,10 @@ public static class CookOrderEndpoints
     /// <summary>The orders' lines by order, each order's in menu item order.</summary>
     private static async Task<ILookup<long, OrderItemResponse>> ItemsAsync(OshpazimDbContext db, List<long> ids, CancellationToken cancellationToken)
     {
-        var items = await db.OrderItems.AsNoTracking().Where(item => ids.Contains(item.OrderId))
-            .Join(db.DailyMenuItems, item => item.MenuItemId, menuItem => menuItem.Id, (item, menuItem) => new { item, menuItem.DishId })
-            .Join(db.Dishes, row => row.DishId, dish => dish.Id, (row, dish) => new { row.item, dish.Name })
-            .ToListAsync(cancellationToken);
-        return items.OrderBy(row => row.item.MenuItemId).ToLookup(
-            row => row.item.OrderId,
-            row => new OrderItemResponse(row.item.MenuItemId, row.Name, row.item.Qty, row.item.UnitPrice, row.item.LineTotal));
+        var items = await OrderLineRows.LoadAsync(db, ids, cancellationToken);
+        return items.ToLookup(
+            row => row.Item.OrderId,
+            row => new OrderItemResponse(
+                row.Item.MenuItemId, row.Name, row.Item.Qty, row.Item.UnitPrice, row.Item.LineTotal, row.Kind, row.SetId, row.Components));
     }
 }

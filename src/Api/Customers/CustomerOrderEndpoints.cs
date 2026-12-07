@@ -224,11 +224,10 @@ public static class CustomerOrderEndpoints
         }
 
         var language = await db.Users.AsNoTracking().Where(row => row.Id == profile.UserId).Select(row => row.Language).SingleAsync(cancellationToken);
-        var lines = await db.OrderItems.AsNoTracking().Where(item => item.OrderId == order.Id)
-            .Join(db.DailyMenuItems, item => item.MenuItemId, menuItem => menuItem.Id, (item, menuItem) => new { item.Qty, item.Id, menuItem.DishId })
-            .Join(db.Dishes, row => row.DishId, dish => dish.Id, (row, dish) => new { row.Id, row.Qty, dish.Name })
+        var lines = (await OrderLineRows.LoadAsync(db, [order.Id], cancellationToken))
+            .Select(row => new { row.Item.Id, row.Item.Qty, row.Name })
             .OrderBy(row => row.Id)
-            .ToListAsync(cancellationToken);
+            .ToList();
         var address = AddressSnapshot.Parse(order.AddressSnapshot).Name;
         var text = await texts.GetAsync(
             "bot.order_accepted",
@@ -283,11 +282,7 @@ public static class CustomerOrderEndpoints
         var orders = await db.Orders.AsNoTracking().Where(order => ids.Contains(order.Id))
             .Join(db.DailyMenus, order => order.MenuId, menu => menu.Id, (order, menu) => new { order, menu.Date, menu.DeadlineAt, menu.Status })
             .ToListAsync(cancellationToken);
-        var items = await db.OrderItems.AsNoTracking().Where(item => ids.Contains(item.OrderId))
-            .Join(db.DailyMenuItems, item => item.MenuItemId, menuItem => menuItem.Id, (item, menuItem) => new { item, menuItem.DishId })
-            .Join(db.Dishes, row => row.DishId, dish => dish.Id, (row, dish) => new { row.item, row.DishId, dish.Name })
-            .ToListAsync(cancellationToken);
-        var itemsByOrder = items.ToLookup(row => row.item.OrderId);
+        var itemsByOrder = (await OrderLineRows.LoadAsync(db, ids, cancellationToken)).ToLookup(row => row.Item.OrderId);
 
         return orders
             .OrderBy(row => ids.IndexOf(row.order.Id))
@@ -302,9 +297,10 @@ public static class CustomerOrderEndpoints
                 entry.row.order.AddressId,
                 entry.Address.Name,
                 CustomerOrderAddress.From(entry.Address),
-                itemsByOrder[entry.row.order.Id].OrderBy(item => item.item.MenuItemId)
+                itemsByOrder[entry.row.order.Id]
                     .Select(item => new CustomerOrderItemResponse(
-                        item.item.MenuItemId, item.DishId ?? 0, item.Name, item.item.Qty, item.item.UnitPrice, item.item.LineTotal))
+                        item.Item.MenuItemId, item.DishId, item.Name, item.Item.Qty, item.Item.UnitPrice, item.Item.LineTotal,
+                        item.Kind, item.SetId, item.Components))
                     .ToList(),
                 entry.row.order.Subtotal,
                 entry.row.order.DeliveryFee,

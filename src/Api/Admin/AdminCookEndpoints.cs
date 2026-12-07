@@ -78,7 +78,8 @@ public sealed record ActivityDay(DateOnly Date, long Orders, long Gmv, bool Menu
 
 public sealed record ActivityMenu(long Id, DateOnly Date, MenuStatus Status, long Orders, long Gmv);
 
-public sealed record TopDish(string Name, long Qty, long Revenue);
+/// <param name="IsSet">A set (step 17), ranked as one row by its set id; a dish row counts what was sold alone.</param>
+public sealed record TopDish(string Name, long Qty, long Revenue, bool IsSet = false);
 
 /// <summary>"Faollik" tab: the last 30 days.</summary>
 public sealed record CookActivityResponse(
@@ -278,10 +279,16 @@ public static partial class AdminCookEndpoints
                 from item in db.OrderItems.IgnoreQueryFilters([TenantFilter.Name])
                 join order in orders on item.OrderId equals order.Id
                 join menuItem in db.DailyMenuItems.IgnoreQueryFilters([TenantFilter.Name]) on item.MenuItemId equals menuItem.Id
-                join dish in db.Dishes.IgnoreQueryFilters([TenantFilter.Name]) on menuItem.DishId equals dish.Id
+                join dish in db.Dishes.IgnoreQueryFilters([TenantFilter.Name]) on menuItem.DishId equals (long?)dish.Id into dishes
+                from dish in dishes.DefaultIfEmpty()
+                join set in db.DishSets.IgnoreQueryFilters([TenantFilter.Name]) on menuItem.SetId equals (long?)set.Id into sets
+                from set in sets.DefaultIfEmpty()
                 where item.CookId == id
-                group item by new { dish.Id, dish.Name } into dishGroup
-                select new { dishGroup.Key.Name, Qty = dishGroup.Sum(item => (long)item.Qty), Revenue = dishGroup.Sum(item => item.LineTotal) })
+                group item by new { menuItem.DishId, menuItem.SetId, Name = dish != null ? dish.Name : set!.Name } into dishGroup
+                select new
+                {
+                    dishGroup.Key.Name, IsSet = dishGroup.Key.SetId != null, Qty = dishGroup.Sum(item => (long)item.Qty), Revenue = dishGroup.Sum(item => item.LineTotal),
+                })
             .OrderByDescending(dish => dish.Qty)
             .ThenBy(dish => dish.Name)
             .Take(TopDishesCount)
@@ -302,7 +309,7 @@ public static partial class AdminCookEndpoints
             totalGmv,
             CookMetrics.AverageCheck(totalGmv, totalOrders),
             uniqueCustomers,
-            topDishes.Select(dish => new TopDish(dish.Name, dish.Qty, dish.Revenue)).ToList()));
+            topDishes.Select(dish => new TopDish(dish.Name, dish.Qty, dish.Revenue, dish.IsSet)).ToList()));
     }
 
     /// <summary>
