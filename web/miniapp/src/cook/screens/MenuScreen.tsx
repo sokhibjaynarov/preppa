@@ -178,7 +178,7 @@ function AddItem({ menu }: { menu: Menu }) {
 function AddSet({ menu }: { menu: Menu }) {
   const api = useApi()
   const sets = useSets()
-  const options = (sets.data ?? []).filter((set) => !set.archived && !menu.items.some((item) => item.setId === set.id))
+  const options = (sets.data ?? []).filter((set) => !set.archived && !set.hasArchivedDish && !menu.items.some((item) => item.setId === set.id))
   const [setId, setSetId] = useState('')
   const add = useSave(
     () => {

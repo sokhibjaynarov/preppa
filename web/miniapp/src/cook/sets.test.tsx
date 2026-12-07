@@ -142,6 +142,26 @@ describe('Setlar (step 17): the menu form', () => {
     })
   })
 
+  it('a set with an archived dish is not offered; switching "Aralash" → "Faqat set" keeps a ticked dish\'s limit', async () => {
+    const user = userEvent.setup()
+    const broken = { ...lunchSet, id: 41, name: 'Eski set', hasArchivedDish: true }
+    const { api, calls } = fakeApi(routes({ 'GET /api/cook/sets': [lunchSet, broken] }))
+
+    renderCook(api, { name: 'menu-new' })
+    await user.click(await screen.findByRole('radio', { name: 'Aralash' }))
+    expect(screen.queryByRole('checkbox', { name: 'Eski set' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: 'Tushlik set' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Plov' }))
+    await user.click(screen.getByRole('radio', { name: 'Faqat set' }))
+
+    expect(screen.getByLabelText('Plov: limit')).toHaveValue('20')
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+    expect(calls.find((call) => call.method === 'POST' && call.path === '/api/cook/menus')?.body).toMatchObject({
+      sellMode: 'sets',
+      items: [{ setId: 40 }, { dishId: 1, portionLimit: 20, listed: false }, { dishId: 3, portionLimit: null, listed: false }],
+    })
+  })
+
   it('a draft in "sets" opens with its set and the hidden limits', async () => {
     const draft = menu({ id: 6, sellMode: 'sets', items: [setRow(), hiddenPlov, hiddenBread] })
     const { api } = fakeApi(routes({ 'GET /api/cook/menus/6': draft }))
@@ -198,7 +218,7 @@ describe('Setlar (step 17): a published menu', () => {
     const { api, calls } = fakeApi({
       'GET /api/cook/menus/5': open,
       'GET /api/cook/dishes': [plov, bread],
-      'GET /api/cook/sets': [lunchSet, other],
+      'GET /api/cook/sets': [lunchSet, other, { ...lunchSet, id: 42, name: 'Eski set', hasArchivedDish: true }],
       'POST /api/cook/menus/5/items': setRow({ id: 22, setId: 41, name: 'Katta set' }),
     })
 
@@ -207,6 +227,7 @@ describe('Setlar (step 17): a published menu', () => {
     await user.click(screen.getAllByRole('button', { name: "Qo'shish" })[0]!)
 
     expect(calls.find((call) => call.method === 'POST')?.body).toEqual({ setId: 41, price: 50000, portionLimit: 12 })
+    expect(within(screen.getByLabelText("Set qo'shish")).queryByRole('option', { name: /Eski set/ })).not.toBeInTheDocument()
     expect(screen.queryByLabelText("Taom qo'shish")).not.toBeInTheDocument() // sets: no dish alone
   })
 })

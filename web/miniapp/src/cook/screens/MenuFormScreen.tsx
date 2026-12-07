@@ -26,7 +26,7 @@ function setDishIds(sets: DishSet[], lines: Record<number, Line>): number[] {
 
 function MenuForm({
   dishes,
-  sets,
+  sets: catalog,
   menu,
   defaults,
 }: {
@@ -54,6 +54,8 @@ function MenuForm({
       }),
     ),
   )
+  // A set with an archived dish cannot go on a menu (the API refuses it); one already on this draft stays visible.
+  const sets = catalog.filter((set) => !set.hasArchivedDish || menu?.items.some((item) => item.setId === set.id))
   const [setRows, setSetRows] = useState<Record<number, Line>>(() =>
     Object.fromEntries(
       sets.map((set) => {
@@ -76,6 +78,9 @@ function MenuForm({
   const sellsSets = mode !== 'separate'
   const sellsDishes = mode !== 'sets'
   const listed = (dishId: number) => sellsDishes && lines[dishId]?.on === true
+  // A hidden row's limit: its own once typed, else the limit the dish had while ticked to sell alone (so "Aralash" →
+  // "Faqat set" keeps it), else none.
+  const hiddenLimit = (dishId: number) => hiddenLimits[dishId] ?? (lines[dishId]?.on ? lines[dishId].limit : '')
   const hidden = sellsSets ? setDishIds(sets, setRows).filter((dishId) => !listed(dishId)) : []
   const dishOf = (dishId: number) =>
     dishes.find((dish) => dish.id === dishId) ?? sets.flatMap((set) => set.items).find((item) => item.dishId === dishId)
@@ -94,7 +99,7 @@ function MenuForm({
     }
     for (const dishId of hidden) {
       const dish = dishOf(dishId)
-      items.push({ dishId, price: dish?.price ?? 0, portionLimit: toNumber(hiddenLimits[dishId] ?? ''), listed: false })
+      items.push({ dishId, price: dish?.price ?? 0, portionLimit: toNumber(hiddenLimit(dishId)), listed: false })
     }
     return { date: day, deadline, deliveryFrom: from || null, deliveryTo: to || null, sellMode: mode, items }
   }
@@ -191,7 +196,7 @@ function MenuForm({
                 label={t('limitOf', { name })}
                 inputMode="numeric"
                 placeholder={t('limitHint')}
-                value={hiddenLimits[dishId] ?? ''}
+                value={hiddenLimit(dishId)}
                 onChange={(event) => setHiddenLimits((current) => ({ ...current, [dishId]: event.target.value }))}
               />
             )
