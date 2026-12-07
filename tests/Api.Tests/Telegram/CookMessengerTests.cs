@@ -122,6 +122,7 @@ public sealed class CookMessengerTests(ApiPostgresFixture fixture)
     [Theory]
     [InlineData(403, "Forbidden: bot was blocked by the user", "Xabarlar endi")]
     [InlineData(403, "Forbidden: bot can't initiate conversation with a user", "Xabarlar endi")]
+    [InlineData(400, "Bad Request: chat not found", "Xabarlar endi")] // the cook never opened the bot
     [InlineData(401, "Unauthorized", "Botingiz")]
     public async Task OwnBotRefuses_TheSameRowMovesToThePlatformBot_SentOnce_NoOwnerAlert(int code, string description, string hint)
     {
@@ -142,7 +143,7 @@ public sealed class CookMessengerTests(ApiPostgresFixture fixture)
         Assert.NotNull(row.SentAt);
         Assert.Null(row.FailedAt);
         Assert.False(await WithDbAsync(db => db.OutboxMessages.AnyAsync(message => message.AlertKey == alert.Event, Ct)));
-        Assert.Equal(code != 403, await AccessAsync(cook)); // 403: the bot may not write to the cook any more
+        Assert.Equal(code == 401, await AccessAsync(cook)); // 403 or chat not found: the bot may not write to the cook
     }
 
     [Theory]

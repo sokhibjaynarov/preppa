@@ -120,7 +120,7 @@ public sealed class OutboxSender(
             await CallAsync(target, message, cancellationToken);
             message.SentAt = time.GetUtcNow();
         }
-        catch (BotCallFailedException exception) when (message.FallbackBotId is long && exception.ErrorCode is 403 or 401)
+        catch (BotCallFailedException exception) when (message.FallbackBotId is long && CannotReachTheCook(exception))
         {
             await MoveToFallbackAsync(scope.ServiceProvider, db, message, cookId, exception, cancellationToken);
         }
@@ -175,9 +175,9 @@ public sealed class OutboxSender(
     }
 
     /// <summary>
-    /// A cook message the cook's own bot refused (403: the cook has not pressed Start, or blocked it; 401: its token is
-    /// broken; or the bot is unknown) moves, as the same row, to its fallback (the platform bot) and is due at once: it
-    /// is sent once and no owner alert is queued, its failure alert still holds for the platform attempt. A 403 turns
+    /// A cook message the cook's own bot refused (403: the cook has not pressed Start, or blocked it; 400 "chat not
+    /// found": never opened it; 401: its token is broken; or the bot is unknown) moves, as the same row, to its fallback (the platform bot) and is due at once: it
+    /// is sent once and no owner alert is queued, its failure alert still holds for the platform attempt. A 403 or 400 turns
     /// <c>cook_chat_access</c> off, so later messages go to the platform bot directly; the daily hint follows. SPEC
     /// "Oshpazga xabarlar qaysi botdan".
     /// </summary>
@@ -206,7 +206,8 @@ public sealed class OutboxSender(
             return;
         }
 
-        if (exception?.ErrorCode == 403)
+        var noChat = exception?.ErrorCode is 403 or 400;
+        if (noChat)
         {
             var now = time.GetUtcNow();
             await db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
@@ -220,9 +221,17 @@ public sealed class OutboxSender(
         var messenger = services.GetRequiredService<CookMessenger>();
         if (await messenger.ChatAsync(refusingCookId, cancellationToken) is { } chat && chat.TelegramUserId == message.ChatId)
         {
-            await messenger.HintAsync(chat, exception?.ErrorCode == 403 ? CookHint.Start : CookHint.Broken, cancellationToken);
+            await messenger.HintAsync(chat, noChat ? CookHint.Start : CookHint.Broken, cancellationToken);
         }
     }
+
+    /// <summary>
+    /// The cook's own bot cannot write to the cook: 403 (not started, blocked), 400 "chat not found" (the cook never
+    /// opened it) or 401 (its token). Anything else is retried or fails on the cook's bot as before.
+    /// </summary>
+    private static bool CannotReachTheCook(BotCallFailedException exception) =>
+        exception.ErrorCode is 403 or 401
+        || (exception.ErrorCode == 400 && exception.Description?.Contains("chat not found", StringComparison.OrdinalIgnoreCase) == true);
 
     /// <summary>
     /// A message that carries an <see cref="OutboxFailureAlert"/> (the deadline summary) failed for good: the owners hear
