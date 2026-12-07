@@ -1,5 +1,5 @@
-import type { BonusProgress, Today } from '../../api/types.ts'
-import { countdown, date, money } from '../../format.ts'
+import type { BonusProgress, Today, UpcomingMenu } from '../../api/types.ts'
+import { addDays, countdown, date, money, time } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import type { MessageKey } from '../../i18n/index.ts'
 import { Hero, Progress, Stat, StatusPill, Tile, TileGrid } from '../../ui/display.tsx'
@@ -86,6 +86,28 @@ function MenuToday({ today }: { today: Today }) {
   )
 }
 
+/** The nearest later menu, shown when today has none: its day, state, deadline and the orders taken so far. */
+function UpcomingToday({ next, today }: { next: UpcomingMenu; today: string }) {
+  const navigation = useNavigation()
+  const day = next.date === addDays(today, 1) ? t('tomorrowDate', { date: date(next.date) }) : date(next.date)
+  return (
+    <section aria-label={t('upcomingMenu')}>
+      <Hero
+        badge={<StatusPill tone="inverse">{t(`status_${next.status}`)}</StatusPill>}
+        label={t('upcomingMenu')}
+        value={day}
+        aside={t('upcomingDeadline', { time: time(next.deadlineAt) })}
+      >
+        <Stat value={next.orders} label={t('statOrders')} />
+        <Stat value={money(next.total)} label={t('statTotal')} />
+      </Hero>
+      <div className="mb-5 grid gap-2">
+        <Button variant="primary" block onClick={() => navigation.push({ name: 'menu', id: next.id })}>{t('openMenu')}</Button>
+      </div>
+    </section>
+  )
+}
+
 /** Bugun (SPEC "Oshpaz paneli" 2): today's menu, orders and their total, deadline timer, address bonus progress. */
 export function TodayScreen() {
   const today = useToday()
@@ -98,10 +120,11 @@ export function TodayScreen() {
       {start.data && <StartCard start={start.data} />}
       {today.isPending && <Loading />}
       <ErrorText error={today.error} onRetry={() => void today.refetch()} />
-      {today.data && !today.data.menu && (
+      {today.data && !today.data.menu && today.data.next && <UpcomingToday next={today.data.next} today={today.data.date} />}
+      {today.data && !today.data.menu && !today.data.next && (
         <Section>
-          <p className="mb-3 text-center text-tg-hint">{t('noMenuToday')}</p>
-          <Button variant="primary" onClick={() => navigation.tab('menus')}>{t('tabMenus')}</Button>
+          <p className="mb-3 text-center text-tg-hint">{t('noMenuYet')}</p>
+          <Button variant="primary" block onClick={() => navigation.push({ name: 'menu-new' })}>{t('newMenu')}</Button>
         </Section>
       )}
       {today.data?.menu && <MenuToday today={today.data} />}

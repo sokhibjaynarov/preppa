@@ -19,9 +19,55 @@ describe('Today (Bugun)', () => {
     const checklist = await screen.findByRole('region', { name: 'Boshlash' })
     await userEvent.setup().click(within(checklist).getByRole('button', { name: /Sozlashni tugating/ }))
     expect(within(checklist).getByText('Bot tayyor').closest('li')).toHaveAttribute('data-done', 'true')
-    expect(within(checklist).getByText('Guruh ulangan').closest('li')).toHaveAttribute('data-done', 'false')
-    expect(within(checklist).getByText('Main Mini App yoqilgan').closest('li')).toHaveAttribute('data-done', 'false')
-    expect(screen.getByText("Bugungi menyu yo'q")).toBeInTheDocument()
+    expect(within(checklist).getByText("Botni Telegram guruhingizga qo'shing").closest('li')).toHaveAttribute('data-done', 'false')
+    expect(within(checklist).getByText('Botda Mini App yoqilishini kuting').closest('li')).toHaveAttribute('data-done', 'false')
+    expect(screen.getByText("Menyu yo'q")).toBeInTheDocument()
+  })
+
+  it('shows the nearest upcoming menu instead of "no menu" when only a later day has one', async () => {
+    const user = userEvent.setup()
+    const { api, calls } = fakeApi({
+      'GET /api/cook/today': today({
+        date: '2026-12-07',
+        next: { id: 9, date: '2026-12-08', status: 'open', deadlineAt: '2026-12-08T06:00:00Z', publishAt: null, orders: 2, total: 64000 },
+      }),
+      'GET /api/cook/start': doneChecklist,
+      'GET /api/cook/menus/9': menu({ id: 9, status: 'open', date: '2026-12-08' }),
+    })
+
+    renderCook(api)
+
+    const card = await screen.findByRole('region', { name: 'Keyingi menyu' })
+    expect(within(card).getByText('Ertaga, 08.12.2026')).toBeInTheDocument()
+    expect(within(card).getByText(/Qabul ochiq/)).toBeInTheDocument()
+    expect(within(card).getByText('Buyurtma 11:00 gacha')).toBeInTheDocument()
+    expect(within(card).getByText('buyurtma').closest('div')).toHaveTextContent('2')
+    expect(within(card).getByText("so'm jami").closest('div')).toHaveTextContent('64 000')
+    expect(screen.queryByText("Menyu yo'q")).not.toBeInTheDocument()
+    await user.click(within(card).getByRole('button', { name: 'Menyuni ochish' }))
+    await vi.waitFor(() => expect(calls).toContainEqual(expect.objectContaining({ method: 'GET', path: '/api/cook/menus/9' })))
+  })
+
+  it('labels a menu further ahead with its date only, and offers a new menu when there is none at all', async () => {
+    const user = userEvent.setup()
+    const { api } = fakeApi({
+      'GET /api/cook/today': today({
+        date: '2026-12-07',
+        next: { id: 9, date: '2026-12-10', status: 'draft', deadlineAt: '2026-12-10T06:00:00Z', publishAt: null, orders: 0, total: 0 },
+      }),
+      'GET /api/cook/start': doneChecklist,
+    })
+
+    const { unmount } = renderCook(api)
+    expect(await screen.findByText('10.12.2026')).toBeInTheDocument()
+    expect(screen.queryByText(/Ertaga/)).not.toBeInTheDocument()
+    unmount()
+
+    const empty = fakeApi({ 'GET /api/cook/today': today({ date: '2026-12-07' }), 'GET /api/cook/start': doneChecklist })
+    renderCook(empty.api)
+    expect(await screen.findByText("Menyu yo'q")).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Yangi menyu' }))
+    expect(await screen.findByRole('heading', { name: 'Yangi menyu' })).toBeInTheDocument()
   })
 
   it('shows the menu, order totals and address bonus progress; hides a finished checklist', async () => {

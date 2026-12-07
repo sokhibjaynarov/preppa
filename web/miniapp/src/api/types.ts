@@ -249,6 +249,18 @@ export type Today = {
   addresses: { addressId: number; name: string; orders: number; bonuses: BonusProgress[] }[]
   /** Today's live orders to personal addresses (no bonus progress). */
   personalOrders: number
+  /** Set only when there is no menu today: the nearest later menu (not cancelled), so Bugun is not empty while tomorrow's is open. */
+  next?: UpcomingMenu | null
+}
+
+export type UpcomingMenu = {
+  id: number
+  date: string
+  status: Menu['status']
+  deadlineAt: string
+  publishAt: string | null
+  orders: number
+  total: number
 }
 
 export type StartChecklist = {
