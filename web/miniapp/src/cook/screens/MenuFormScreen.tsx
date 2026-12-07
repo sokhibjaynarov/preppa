@@ -4,7 +4,7 @@ import { addDays, money, tashkentToday, time } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { DishPick } from '../../ui/DishPick.tsx'
-import { SaveBar, ErrorText, Field, FieldRow, Loading, Screen, Section } from '../../ui/ui.tsx'
+import { SaveBar, ErrorText, Field, FieldRow, Loading, Screen, Section, TimeRange } from '../../ui/ui.tsx'
 import { toNumber } from '../../ui/helpers.ts'
 import { keys, useDishes, useMenu, useSave, useSettings } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
@@ -62,10 +62,7 @@ function MenuForm({ dishes, menu, defaults }: { dishes: Dish[]; menu?: Menu; def
       <Section>
         <Field label={t('date')} type="date" value={day} onChange={(event) => setDay(event.target.value)} required />
         <Field label={t('deadline')} type="time" value={deadline} onChange={(event) => setDeadline(event.target.value)} required />
-        <FieldRow columns={2}>
-          <Field label={t('deliveryFrom')} type="time" value={from} onChange={(event) => setFrom(event.target.value)} />
-          <Field label={t('deliveryTo')} type="time" value={to} onChange={(event) => setTo(event.target.value)} />
-        </FieldRow>
+        <TimeRange legend={t('deliveryTime')} from={from} to={to} onFrom={setFrom} onTo={setTo} fromName={t('deliveryFrom')} toName={t('deliveryTo')} />
       </Section>
       <Section title={t('menuDishes')}>
         {dishes.length === 0 && <p className="text-tg-hint">{t('dishesEmpty')}</p>}

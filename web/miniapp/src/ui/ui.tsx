@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { ChangeEvent, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
 import { date as formatDate } from '../format.ts'
 import { currentLanguage, t } from '../i18n/index.ts'
@@ -290,21 +290,43 @@ export function Confirm({
   )
 }
 
-/** A photo picker: JPEG, PNG or WebP only, so iPhone converts HEIC to JPEG on upload. */
-export function PhotoInput({ label, url, alt, onFile, busy }: { label: string; url: string | null; alt: string; onFile: (file: File) => void; busy?: boolean }) {
+/**
+ * A photo picker without the browser's own file control (English "Choose File"): the photo, or a dashed placeholder tile,
+ * and a button; both open the (visually hidden) file input. JPEG, PNG or WebP only, so iPhone converts HEIC to JPEG on
+ * upload. While `busy` the button is disabled and says "Yuklanmoqda…". The caller shows the upload error.
+ */
+export function PhotoPicker({ label, url, alt, onFile, busy }: { label: string; url: string | null; alt: string; onFile: (file: File) => void; busy?: boolean }) {
   const id = useId()
+  const input = useRef<HTMLInputElement>(null)
+  const open = () => input.current?.click()
   return (
     <div className="mb-3 grid gap-2">
-      {url && <img src={url} alt={alt} width={96} height={96} loading="lazy" decoding="async" className="size-24 rounded-card object-cover" />}
       <label htmlFor={id} className="text-sm text-tg-hint">
         {label}
       </label>
+      <div className="flex items-center gap-3">
+        <label htmlFor={id} className="shrink-0 cursor-pointer rounded-card">
+          {url ? (
+            <img src={url} alt={alt} width={96} height={96} loading="lazy" decoding="async" className="size-24 rounded-card object-cover" />
+          ) : (
+            <span className="grid size-24 place-items-center rounded-card border-2 border-dashed border-tg-line text-tg-hint">
+              <Icon name="plus" size={28} />
+            </span>
+          )}
+        </label>
+        <div className="min-w-0 flex-1">
+          <Button onClick={open} busy={busy} block>
+            {busy ? t('photoUploading') : url ? t('photoChange') : t('photoAdd')}
+          </Button>
+        </div>
+      </div>
       <input
+        ref={input}
         id={id}
         type="file"
         accept="image/jpeg,image/png,image/webp"
         disabled={busy}
-        className="text-sm file:mr-3 file:min-h-11 file:rounded-control file:border-0 file:bg-tg-button/15 file:px-4 file:font-semibold file:text-tg-link"
+        className="sr-only"
         onChange={(event: ChangeEvent<HTMLInputElement>) => {
           const file = event.target.files?.[0]
           if (file) onFile(file)
@@ -312,6 +334,39 @@ export function PhotoInput({ label, url, alt, onFile, busy }: { label: string; u
         }}
       />
     </div>
+  )
+}
+
+/**
+ * A from-to pair of times under ONE group label, with short "dan" / "gacha" labels: a long label ("Standart yetkazish
+ * boshlanishi") wrapped to two lines next to a short one and the inputs sat at different heights. `fromName` and `toName`
+ * stay the inputs' full accessible names.
+ */
+export function TimeRange({
+  legend,
+  from,
+  to,
+  onFrom,
+  onTo,
+  fromName,
+  toName,
+}: {
+  legend: string
+  from: string
+  to: string
+  onFrom: (value: string) => void
+  onTo: (value: string) => void
+  fromName: string
+  toName: string
+}) {
+  return (
+    <fieldset className="mb-3 min-w-0">
+      <legend className="mb-1 text-sm text-tg-hint">{legend}</legend>
+      <div className={`grid grid-cols-2 items-end ${rowGap}`}>
+        <Field flush label={t('timeFrom')} aria-label={fromName} type="time" value={from} onChange={(event) => onFrom(event.target.value)} />
+        <Field flush label={t('timeTo')} aria-label={toName} type="time" value={to} onChange={(event) => onTo(event.target.value)} />
+      </div>
+    </fieldset>
   )
 }
 

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { CookSettings, Group, Address } from '../api/types.ts'
@@ -162,5 +162,19 @@ describe("More (Ko'proq)", () => {
     await user.click(screen.getByRole('button', { name: 'Saqlash' }))
 
     expect(calls.filter((call) => call.method === 'PUT').at(-1)?.body).toMatchObject({ debtRemindersEnabled: true })
+  })
+
+  it('the settings screen: work days in one row of chips, delivery times under one group label, no tab bar', async () => {
+    const { api } = fakeApi({ 'GET /api/cook/settings': settings })
+    const { container } = renderCook(api, { name: 'settings' })
+
+    const days = await screen.findByRole('group', { name: 'Ish kunlari' })
+    expect(within(days).getAllByRole('checkbox')).toHaveLength(7)
+    expect(days.querySelector('.grid')).toHaveClass('grid-cols-7')
+    const times = screen.getByRole('group', { name: 'Standart yetkazish vaqti' })
+    expect(within(times).getByLabelText('Standart yetkazish boshlanishi')).toBeInTheDocument()
+    expect(within(times).getByText('dan')).toBeInTheDocument()
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    expect(container.querySelector('input[type=file]')).toHaveClass('sr-only') // no native "Choose File"
   })
 })

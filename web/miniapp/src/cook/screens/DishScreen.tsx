@@ -5,7 +5,7 @@ import { dishCategories } from '../../api/types.ts'
 import type { Dish, DishCategory, DishInput } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
-import { SaveBar, Button, ErrorText, Field, Loading, PhotoInput, Screen, Section, Select, TextArea } from '../../ui/ui.tsx'
+import { SaveBar, Button, ErrorText, Field, Loading, PhotoPicker, Screen, Section, Select, TextArea } from '../../ui/ui.tsx'
 import { toNumber } from '../../ui/helpers.ts'
 import { keys, useDish, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
@@ -89,12 +89,12 @@ function DishForm({ dish }: { dish?: Dish }) {
       <Section>
         {dish ? (
           <>
-            <PhotoInput label={t('photo')} url={dish.photoUrl} alt={dish.name} onFile={(file) => photo.mutate(file)} busy={photo.isPending} />
+            <PhotoPicker label={t('photo')} url={dish.photoUrl} alt={dish.name} onFile={(file) => photo.mutate(file)} busy={photo.isPending} />
             <ErrorText error={photo.error} />
           </>
         ) : (
           <>
-            <PhotoInput label={t('photo')} url={preview} alt={t('photo')} onFile={setPending} />
+            <PhotoPicker label={t('photo')} url={preview} alt={t('photo')} onFile={setPending} />
             {pending && <p className="-mt-1 mb-1 text-sm text-tg-hint">{t('dishPhotoPending')}</p>}
           </>
         )}
