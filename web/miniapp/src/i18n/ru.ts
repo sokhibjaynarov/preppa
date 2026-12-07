@@ -94,6 +94,7 @@ export const ru: Record<MessageKey, string> = {
   cat_dessert: 'Десерт',
 
   menusTitle: 'Меню',
+  menusEmpty: 'Меню пока нет',
   copyLast: 'Скопировать последнее меню',
   newMenu: 'Новое меню',
   menuTitle: 'Меню на {date}',

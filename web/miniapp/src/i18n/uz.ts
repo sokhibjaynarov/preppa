@@ -92,6 +92,7 @@ export const uz = {
   cat_dessert: 'Shirinlik',
 
   menusTitle: 'Menyu',
+  menusEmpty: "Hali menyu yo'q",
   copyLast: 'Oxirgi menyuni nusxalash',
   newMenu: 'Yangi menyu',
   menuTitle: '{date} menyusi',

@@ -203,4 +203,16 @@ describe('Menus (Menyu)', () => {
     renderCook(api, { name: 'menus' })
     expect(await screen.findByRole('navigation')).toBeInTheDocument()
   })
+
+  it('the empty Menyu card: "Hali menyu yo\'q" inside it, the two actions stacked, both full width', async () => {
+    const { api } = fakeApi({ 'GET /api/cook/menus': [] })
+    renderCook(api, { name: 'menus' })
+
+    const copy = await screen.findByRole('button', { name: 'Oxirgi menyuni nusxalash' })
+    const create = screen.getByRole('button', { name: 'Yangi menyu' })
+    expect(copy.parentElement).toBe(create.parentElement)
+    expect(copy.parentElement).toHaveClass('grid', 'gap-2')
+    for (const button of [copy, create]) expect(button).toHaveClass('w-full', 'min-h-11', 'rounded-control')
+    expect(copy.closest('section')).toContainElement(await screen.findByText("Hali menyu yo'q"))
+  })
 })
