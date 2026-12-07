@@ -15,7 +15,7 @@ namespace Oshpazim.Api.Telegram;
 /// deadline summary, the 30-minute state, late and new orders, the credit limit, menu post and group notices, the
 /// replies to <c>/today</c> and <c>/summary</c>. They go from the cook's own bot when it may write to the cook (active,
 /// <c>cook_chat_access</c>), with the platform bot as the row's fallback (<see cref="OutboxSender"/> moves the row on a
-/// 403 or 401); otherwise from the platform bot, followed at most once a day by a one-line hint with an "open the bot"
+/// 403, 400 "chat not found", 401 or used-up attempts); otherwise from the platform bot, followed at most once a day by a one-line hint with an "open the bot"
 /// button. Billing, registration and owner messages do not come here: they stay on <see cref="PlatformAlerts"/>.
 /// Queued in the caller's transaction (<see cref="BotOutbox"/>).
 /// </summary>

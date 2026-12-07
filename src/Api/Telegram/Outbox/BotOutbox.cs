@@ -27,7 +27,7 @@ public sealed class BotOutbox(OshpazimDbContext db, TimeProvider time, AfterComm
     /// </param>
     /// <param name="alertKey">On an owner alert: the event it reports (<see cref="OutboxMessage.AlertKey"/>).</param>
     /// <param name="fallbackBotId">
-    /// On a cook message through the cook's own bot: the platform bot it moves to on a 403 or 401
+    /// On a cook message through the cook's own bot: the platform bot it moves to on a refusal (403, 400 "chat not found", 401) or when its attempts run out
     /// (<see cref="OutboxMessage.FallbackBotId"/>).
     /// </param>
     public void Send(
