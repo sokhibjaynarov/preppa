@@ -141,7 +141,7 @@ Qoidalar:
 Oshpaz paneli ham Mini App ichida (oshpaz rejimi), chunki uy oshpazlari telefondan ishlaydi. Botdagi menyu tugmasi oshpazga panelni ochadi.
 
 1. **Ro'yxatdan o'tish**: /start → "Men oshpazman" → ism, telefon, tuman, rasm → sinov davri boshlanadi → "Botimni yaratish" (oshpazning o'z boti yaratiladi va sozlanadi) → "Botni guruhga qo'shish" tugmasi (`startgroup` deep link) → bot guruhni shu oshpazga bog'laydi.
-2. **Bugun** (bosh ekran): bugungi menyu holati, buyurtmalar soni va summasi, deadline taymeri, umumiy manzillar bo'yicha bonus holati, "Qabulni hozir yopish" tugmasi. Ekran ochiq turganda buyurtmalar soni va summasi 10 soniyada o'zi yangilanadi ("Buyurtmalar" kabi); Mini App fonda, yig'ilgan yoki yopiq bo'lsa so'rov ketmaydi (15-qadam).
+2. **Bugun** (bosh ekran): bugun uchun menyu bo'lmasa, eng yaqin keyingi menyu kartasi ("Ertaga, 08.12", holati, deadline, buyurtmalar soni va summasi; bekor qilinganlar hisobga olinmaydi; `GET /api/cook/today` javobidagi `next`), "Menyu yo'q" va "Yangi menyu" tugmasi faqat hech qaysi kun uchun menyu bo'lmaganda; bugungi menyu holati, buyurtmalar soni va summasi, deadline taymeri, umumiy manzillar bo'yicha bonus holati, "Qabulni hozir yopish" tugmasi. Ekran ochiq turganda buyurtmalar soni va summasi 10 soniyada o'zi yangilanadi ("Buyurtmalar" kabi); Mini App fonda, yig'ilgan yoki yopiq bo'lsa so'rov ketmaydi (15-qadam).
 3. **Taomlar katalogi**: nom, tarkib, narx, rasm, kategoriya, standart porsiya limiti, faol yoki arxivda. Taom bir marta kiritiladi va har kuni qayta ishlatiladi.
 4. **Kunlik menyu**
    - Katalogdan taom tanlash, shu kun uchun narx va limitni o'zgartirish
