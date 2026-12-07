@@ -90,4 +90,28 @@ public sealed class SetReviewTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.BadRequest, zero.StatusCode);
         Assert.Equal(40_000, (await api.GetAsync<MenuResponse>($"/api/cook/menus/{menu.Id}")).Items.Single(item => item.Id == row.Id).Price);
     }
+
+    /// <summary>The same set added to a live menu twice at once: one wins, the other is 409 <c>set_on_menu</c>, never a 5xx or a second row.</summary>
+    [Fact]
+    public async Task ParallelAddOfOneSet_ToALiveMenu_OneRow_NoServerError()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var c = await MenuSetsTests.CatalogAsync(api);
+        var menu = await api.PostAsync<MenuResponse>("/api/cook/menus", MenuSetsTests.Body(Tomorrow, "mixed", MenuSetsTests.S(c.SetA, 40_000), MenuSetsTests.D(c.Palov, 35_000, 20)));
+        await api.PostAsync<MenuResponse>($"/api/cook/menus/{menu.Id}/publish", new { groupIds = Array.Empty<long>() });
+        using var start = new Barrier(5);
+
+        var statuses = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => Task.Run(async () =>
+        {
+            start.SignalAndWait(Ct);
+            using var response = await api.Client.PostAsJsonAsync($"/api/cook/menus/{menu.Id}/items", MenuSetsTests.S(c.SetB, 42_000), CookApi.Json, Ct);
+            return response.StatusCode;
+        })));
+
+        Assert.Equal(1, statuses.Count(status => status == HttpStatusCode.OK));
+        Assert.DoesNotContain(statuses, status => (int)status >= 500);
+        var after = await api.GetAsync<MenuResponse>($"/api/cook/menus/{menu.Id}");
+        Assert.Single(after.Items, item => item.SetId == c.SetB);
+        Assert.Single(after.Items, item => item.DishId == c.Salad);
+    }
 }
