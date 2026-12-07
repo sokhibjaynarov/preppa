@@ -21,7 +21,7 @@ describe('customer order', () => {
     const user = userEvent.setup()
     const placed: CustomerPlacedOrder = { order: customerOrder({ comment: 'Piyozsiz' }), creditLimitExceeded: false }
     const { api, calls } = fakeApi({
-      'GET /api/customer/me': me(),
+      'GET /api/customer/me': me({ cook: { ...me().cook, card: { number: '8600000000000007', holder: 'Malika Karimova', bank: 'Uzcard' } } }),
       'GET /api/customer/menus/5': customerMenu(),
       'POST /api/customer/menus/5/orders': placed,
       'GET /api/customer/orders/40': placed.order,

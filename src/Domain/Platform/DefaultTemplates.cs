@@ -172,6 +172,15 @@ public static class DefaultTemplates
         ["bot.orders_button"] = new(
             "Buyurtmalarim",
             "Мои заказы"),
+        ["bot.receipt_confirmed"] = new(
+            "{cook}: to'lovingiz qabul qilindi: {amount} so'm. Rahmat!",
+            "{cook}: ваша оплата принята: {amount} сум. Спасибо!"),
+        ["bot.receipt_reason"] = new(
+            "\nSabab: {reason}",
+            "\nПричина: {reason}"),
+        ["bot.receipt_rejected"] = new(
+            "{cook} chekingizni qabul qilmadi. Mini App'da to'g'ri chekni qayta yuboring.",
+            "{cook} не принял(а) ваш чек. Отправьте правильный чек ещё раз в Mini App."),
         ["bot.short_description"] = new(
             "{name}: bugungi menyu va buyurtma",
             "{name}: меню на сегодня и заказ"),
@@ -264,6 +273,9 @@ public static class DefaultTemplates
         ["cook.no_menu_today"] = new(
             "Bugun menyu yo'q.",
             "На сегодня меню нет."),
+        ["cook.receipt_uploaded"] = new(
+            "{name}: #{order} buyurtma uchun to'lov cheki keldi: {amount} so'm. Mini App → Buyurtmalar.",
+            "{name}: пришёл чек оплаты за заказ #{order}: {amount} сум. Mini App → Заказы."),
         ["cook.summary.address"] = new(
             "Manzil: {address}",
             "Адрес: {address}"),

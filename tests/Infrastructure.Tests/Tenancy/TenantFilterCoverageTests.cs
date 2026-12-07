@@ -1,5 +1,6 @@
 using Oshpazim.Domain;
 using Oshpazim.Domain.Cooks;
+using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Platform;
 using Oshpazim.Domain.Users;
 
@@ -17,7 +18,7 @@ public sealed class TenantFilterCoverageTests
     [
         typeof(AdminUser), typeof(PhoneVerificationRequest), typeof(LocationRequest), typeof(Plan), typeof(Setting), typeof(Invite), typeof(Broadcast),
         typeof(ReceivedUpdate), typeof(OutboxMessage), typeof(RegistrationDraft), typeof(AlertThrottle),
-        typeof(ImpersonationSession), typeof(WebhookCheck),
+        typeof(ImpersonationSession), typeof(WebhookCheck), typeof(ReceiptDeletion),
     ];
 
     /// <summary>

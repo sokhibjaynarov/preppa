@@ -1,0 +1,328 @@
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
+using Oshpazim.Api.Cooks;
+using Oshpazim.Api.Customers;
+using Oshpazim.Api.Tests.Cooks;
+using Oshpazim.Api.Tests.Customers;
+using Oshpazim.Domain.Finance;
+using Oshpazim.Domain.Orders;
+
+namespace Oshpazim.Api.Tests.Receipts;
+
+/// <summary>Step 16: the cook confirms or rejects a receipt; the ledger payment is written once, at the close or after it.</summary>
+public sealed class ReceiptDecisionTests(ApiPostgresFixture fixture)
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static object Change(ReceiptWorld w, int plov, string payment = "card") => new
+    {
+        items = new[] { new { menuItemId = w.World.PlovItemId, qty = plov } },
+        paymentMethod = payment,
+    };
+
+    private static object CookChange(ReceiptWorld w, int plov) => new
+    {
+        addressId = w.World.AddressId,
+        items = new[] { new { menuItemId = w.World.PlovItemId, qty = plov } },
+        paymentMethod = "card",
+    };
+
+    [Fact]
+    public async Task ConfirmBeforeClose_PaysTheOrder_WritesNothing_ThenTheCloseWritesOnePayment()
+    {
+        using var w = await ReceiptWorld.CreateAsync(fixture);
+        var receipt = await w.UploadOkAsync();
+
+        using (var confirm = await w.ConfirmAsync(receipt.Id))
+        {
+            await HttpAssert.StatusAsync(confirm, HttpStatusCode.OK);
+            var body = await CustomerApi.ReadAsync<CookReceiptsResponse>(w.Services, confirm);
+            Assert.Equal(PaidStatus.Paid, body.Order.PaidStatus);
+            Assert.Equal((ReceiptStatus.Confirmed, 65_000L), (body.Receipts.Single().Status, body.Receipts.Single().ConfirmedAmount));
+        }
+
+        Assert.Equal(PaidStatus.Paid, (await w.OrderRowAsync()).PaidStatus);
+        Assert.Empty(await w.PaymentsAsync());
+        Assert.Empty(await w.LedgerAsync());
+        Assert.Single(await w.CustomerMessagesAsync(), text => text.Contains("65 000", StringComparison.Ordinal));
+
+        // A second confirm: the same answer, no second message.
+        using (var again = await w.ConfirmAsync(receipt.Id))
+        {
+            await HttpAssert.StatusAsync(again, HttpStatusCode.OK);
+        }
+
+        Assert.Single(await w.CustomerMessagesAsync());
+
+        // The customer can neither change nor cancel a confirmed order.
+        using (var change = await w.CustomerClient.PutAsJsonAsync($"/api/customer/orders/{w.OrderId}", Change(w, 3), CookApi.Json, Ct))
+        {
+            await CustomerApi.AssertProblemAsync(change, HttpStatusCode.Conflict, "receipt_confirmed");
+        }
+
+        using (var cancel = await w.CustomerClient.PostAsync($"/api/customer/orders/{w.OrderId}/cancel", null, Ct))
+        {
+            await CustomerApi.AssertProblemAsync(cancel, HttpStatusCode.Conflict, "receipt_confirmed");
+        }
+
+        await w.CloseNowAsync();
+
+        var payment = Assert.Single(await w.PaymentsAsync());
+        Assert.Equal((65_000L, PaymentMethod.Card, PaymentStatus.Confirmed), (payment.Amount, payment.Method, payment.Status));
+        Assert.Equal(w.World.Cook.OwnerUserId, payment.CreatedBy);
+        Assert.Equal(0, await w.BalanceAsync());
+        Assert.Equal(payment.Id, (await w.ReceiptRowsAsync()).Single().PaymentId);
+        Assert.Equal(PaidStatus.Paid, (await w.OrderRowAsync()).PaidStatus);
+
+        // "To'landi: karta" afterwards finds the order paid: no second payment.
+        using (var manual = await w.CookClient.PostAsJsonAsync($"/api/cook/orders/{w.OrderId}/payment", new { method = "card" }, CookApi.Json, Ct))
+        {
+            await HttpAssert.StatusAsync(manual, HttpStatusCode.OK);
+        }
+
+        Assert.Single(await w.PaymentsAsync());
+    }
+
+    [Fact]
+    public async Task CookShrinksAConfirmedOrder_TheCloseRefundsTheExcess()
+    {
+        using var w = await ReceiptWorld.CreateAsync(fixture);
+        var receipt = await w.UploadOkAsync();
+        (await w.ConfirmAsync(receipt.Id)).Dispose();
+
+        using (var change = await w.CookClient.PutAsJsonAsync($"/api/cook/orders/{w.OrderId}", CookChange(w, 1), CookApi.Json, Ct))
+        {
+            await HttpAssert.StatusAsync(change, HttpStatusCode.OK);
+        }
+
+        await w.CloseNowAsync();
+
+        Assert.Equal(65_000, Assert.Single(await w.PaymentsAsync()).Amount);
+        var ledger = await w.LedgerAsync();
+        Assert.Equal(
+            [(LedgerEntryType.OrderCharge, -35_000L), (LedgerEntryType.Payment, 65_000L), (LedgerEntryType.Refund, -30_000L)],
+            ledger.Select(entry => (entry.Type, entry.Amount)));
+        Assert.Equal(0, await w.BalanceAsync());
+        Assert.Equal(PaidStatus.Paid, (await w.OrderRowAsync()).PaidStatus);
+    }
+
+    [Fact]
+    public async Task CookGrowsAConfirmedOrder_TheDifferenceStaysOwed()
+    {
+        using var w = await ReceiptWorld.CreateAsync(fixture);
+        var receipt = await w.UploadOkAsync();
+        (await w.ConfirmAsync(receipt.Id)).Dispose();
+
+        using (var change = await w.CookClient.PutAsJsonAsync($"/api/cook/orders/{w.OrderId}", CookChange(w, 3), CookApi.Json, Ct))
+        {
+            await HttpAssert.StatusAsync(change, HttpStatusCode.OK);
+        }
+
+        await w.CloseNowAsync();
+
+        Assert.Equal(65_000, Assert.Single(await w.PaymentsAsync()).Amount);
+        Assert.Equal(-30_000, await w.BalanceAsync());
+        Assert.Equal(PaidStatus.Unpaid, (await w.OrderRowAsync()).PaidStatus);
+    }
+
+    [Fact]
+    public async Task CookCancelsAConfirmedOrderBeforeTheClose_RefundIsShown_NothingInTheLedger()
+    {
+        using var w = await ReceiptWorld.CreateAsync(fixture);
+        var receipt = await w.UploadOkAsync();
+        (await w.ConfirmAsync(receipt.Id)).Dispose();
+
+        using var cancel = await w.CookClient.PostAsJsonAsync($"/api/cook/orders/{w.OrderId}/cancel", new { }, CookApi.Json, Ct);
+        await HttpAssert.StatusAsync(cancel, HttpStatusCode.OK);
+        var body = await CustomerApi.ReadAsync<PlacedOrderResponse>(w.Services, cancel);
+
+        Assert.Equal(65_000, body.Refunded);
+        Assert.Equal((OrderStatus.Cancelled, PaidStatus.Unpaid), (body.Order.Status, body.Order.PaidStatus));
+        Assert.Empty(await w.LedgerAsync());
+        Assert.Contains(await w.CustomerMessagesAsync(), text => text.Contains("65 000", StringComparison.Ordinal) && text.Contains("qaytariladi", StringComparison.Ordinal));
+
+        await w.CloseNowAsync();
+        Assert.Empty(await w.PaymentsAsync());
+        Assert.Equal(0, await w.BalanceAsync());
+    }
+
+    [Fact]
+    public async Task ConfirmAfterClose_PaysWhatIsLeft_Once_WhicheverComesFirst()
+    {
+        using var w = await ReceiptWorld.CreateAsync(fixture);
+        var receipt = await w.UploadOkAsync();
+        await w.CloseNowAsync();
+
+        using (var confirm = await w.ConfirmAsync(receipt.Id))
+        {
+            await HttpAssert.StatusAsync(confirm, HttpStatusCode.OK);
+        }
+
+        var payment = Assert.Single(await w.PaymentsAsync());
+        Assert.Equal((65_000L, PaymentMethod.Card), (payment.Amount, payment.Method));
+        Assert.Equal(payment.Id, (await w.ReceiptRowsAsync()).Single().PaymentId);
+        Assert.Equal(0, await w.BalanceAsync());
+
+        (await w.ConfirmAsync(receipt.Id)).Dispose();
+        (await w.CookClient.PostAsJsonAsync($"/api/cook/orders/{w.OrderId}/payment", new { method = "card" }, CookApi.Json, Ct)).Dispose();
+        Assert.Single(await w.PaymentsAsync());
+
+        // The other order: "To'landi: karta" first, then the receipt is confirmed with no payment of its own.
+        using var other = await ReceiptWorld.CreateAsync(fixture);
+        var second = await other.UploadOkAsync();
+        await other.CloseNowAsync();
+        (await other.CookClient.PostAsJsonAsync($"/api/cook/orders/{other.OrderId}/payment", new { method = "card" }, CookApi.Json, Ct)).Dispose();
+        using (var confirm = await other.ConfirmAsync(second.Id))
+        {
+            await HttpAssert.StatusAsync(confirm, HttpStatusCode.OK);
+        }
+
+        Assert.Single(await other.PaymentsAsync());
+        var row = (await other.ReceiptRowsAsync()).Single();
+        Assert.Equal((ReceiptStatus.Confirmed, (long?)null), (row.Status, row.PaymentId));
+    }
+
+    [Fact]
+    public async Task ParallelConfirmAndManualMark_CreateOnePayment()
+    {
+        using var w = await ReceiptWorld.CreateAsync(fixture);
+        var receipt = await w.UploadOkAsync();
+        await w.CloseNowAsync();
+
+        var calls = new List<Task<HttpResponseMessage>>();
+        for (var i = 0; i < 3; i++)
+        {
+            calls.Add(w.ConfirmAsync(receipt.Id));
+            calls.Add(w.CookClient.PostAsJsonAsync($"/api/cook/orders/{w.OrderId}/payment", new { method = "card" }, CookApi.Json, Ct));
+        }
+
+        foreach (var response in await Task.WhenAll(calls))
+        {
+            using (response)
+            {
+                Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(Ct));
+            }
+        }
+
+        Assert.Single(await w.PaymentsAsync());
+        Assert.Equal(0, await w.BalanceAsync());
+        Assert.Single(await w.CustomerMessagesAsync(), text => text.Contains("65 000", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Reject_LetsTheCustomerTryAgain_AndTheHistoryShowsOnBothSides()
+    {
+        using var w = await ReceiptWorld.CreateAsync(fixture);
+        var first = await w.UploadOkAsync();
+
+        using (var tooLong = await w.RejectAsync(first.Id, new string('x', 201)))
+        {
+            await CustomerApi.AssertProblemAsync(tooLong, HttpStatusCode.BadRequest, "reason_too_long");
+        }
+
+        using (var reject = await w.RejectAsync(first.Id, "<b>Summa</b> mos emas"))
+        {
+            await HttpAssert.StatusAsync(reject, HttpStatusCode.OK);
+        }
+
+        (await w.RejectAsync(first.Id, "yana")).Dispose(); // a second reject: no change, no second message
+        var messages = await w.CustomerMessagesAsync();
+        Assert.Single(messages, text => text.Contains("<b>Summa</b> mos emas", StringComparison.Ordinal));
+        Assert.DoesNotContain(messages, text => text.Contains("parse_mode", StringComparison.Ordinal));
+
+        var second = await w.UploadOkAsync();
+        using (var confirmRejected = await w.ConfirmAsync(first.Id))
+        {
+            await CustomerApi.AssertProblemAsync(confirmRejected, HttpStatusCode.Conflict, "receipt_rejected");
+        }
+
+        (await w.ConfirmAsync(second.Id)).Dispose();
+        using (var rejectConfirmed = await w.RejectAsync(second.Id))
+        {
+            await CustomerApi.AssertProblemAsync(rejectConfirmed, HttpStatusCode.Conflict, "receipt_confirmed");
+        }
+
+        var cook = await w.CookReceiptsAsync();
+        Assert.Equal([ReceiptStatus.Confirmed, ReceiptStatus.Rejected], cook.Receipts.Select(item => item.Status));
+        Assert.Equal("<b>Summa</b> mos emas", cook.Receipts[1].RejectReason);
+        var customer = await w.CustomerOrderAsync();
+        Assert.Equal([second.Id, first.Id], customer.Receipts.Select(item => item.Id));
+        Assert.Equal(3, customer.ReceiptAttemptsLeft);
+        Assert.Equal(2, (await w.CookMessagesAsync()).Count);
+    }
+
+    [Fact]
+    public async Task CustomerCancelOrMethodChange_RejectsThePendingReceipt()
+    {
+        using var w = await ReceiptWorld.CreateAsync(fixture);
+        await w.UploadOkAsync();
+        using (var change = await w.CustomerClient.PutAsJsonAsync($"/api/customer/orders/{w.OrderId}", Change(w, 2, "cash"), CookApi.Json, Ct))
+        {
+            await HttpAssert.StatusAsync(change, HttpStatusCode.OK);
+        }
+
+        Assert.Equal(ReceiptStatus.Rejected, (await w.ReceiptRowsAsync()).Single().Status);
+
+        using var other = await ReceiptWorld.CreateAsync(fixture);
+        await other.UploadOkAsync();
+        (await other.CustomerClient.PostAsync($"/api/customer/orders/{other.OrderId}/cancel", null, Ct)).Dispose();
+        var row = (await other.ReceiptRowsAsync()).Single();
+        Assert.Equal((ReceiptStatus.Rejected, (long?)null), (row.Status, row.DecidedBy));
+        Assert.Empty(await other.CustomerMessagesAsync());
+    }
+
+    [Fact]
+    public async Task AmountOrCardChangedSinceUpload_IsFlaggedForTheCook_AndConfirmUsesTheCurrentTotal()
+    {
+        using var w = await ReceiptWorld.CreateAsync(fixture);
+        var receipt = await w.UploadOkAsync();
+        using (var change = await w.CustomerClient.PutAsJsonAsync($"/api/customer/orders/{w.OrderId}", Change(w, 3), CookApi.Json, Ct))
+        {
+            await HttpAssert.StatusAsync(change, HttpStatusCode.OK);
+        }
+
+        await w.DbAsync(db => db.Cooks.IgnoreQueryFilters().Where(cook => cook.Id == w.World.Cook.CookId)
+            .ExecuteUpdateAsync(set => set.SetProperty(cook => cook.PaymentDetails, """{"card_number": "8600123456789012", "card_holder": "MALIKA K"}"""), Ct));
+
+        var view = await w.CookReceiptsAsync();
+        var item = view.Receipts.Single();
+        Assert.True(item.AmountChanged);
+        Assert.True(item.CardChanged);
+        Assert.Equal((65_000L, 95_000L), (item.AmountAtUpload, view.Order.Total));
+        Assert.Equal(ReceiptStatus.Pending, item.Status);
+
+        using var confirm = await w.ConfirmAsync(receipt.Id);
+        var body = await CustomerApi.ReadAsync<CookReceiptsResponse>(w.Services, confirm);
+        Assert.Equal(95_000, body.Receipts.Single().ConfirmedAmount);
+        Assert.Equal(ReceiptStatus.Confirmed, (await w.CookReceiptsAsync()).Order.Receipt);
+    }
+
+    [Fact]
+    public async Task ForeignOrderOrReceipt_Is404_ForTheCook()
+    {
+        using var w = await ReceiptWorld.CreateAsync(fixture);
+        using var other = await ReceiptWorld.CreateAsync(fixture);
+        var receipt = await w.UploadOkAsync();
+        var mine = await other.UploadOkAsync();
+
+        foreach (var path in new[]
+        {
+            $"/api/cook/orders/{w.OrderId}/receipts/{receipt.Id}/confirm",
+            $"/api/cook/orders/{w.OrderId}/receipts/{receipt.Id}/reject",
+            $"/api/cook/orders/{other.OrderId}/receipts/{receipt.Id}/confirm", // own order, foreign receipt id
+        })
+        {
+            using var response = await other.CookClient.PostAsJsonAsync(path, new { }, CookApi.Json, Ct);
+            await HttpAssert.StatusAsync(response, HttpStatusCode.NotFound);
+        }
+
+        using (var list = await other.CookClient.GetAsync($"/api/cook/orders/{w.OrderId}/receipts", Ct))
+        {
+            await HttpAssert.StatusAsync(list, HttpStatusCode.NotFound);
+        }
+
+        Assert.Equal(ReceiptStatus.Pending, (await w.ReceiptRowsAsync()).Single().Status);
+        Assert.Equal(ReceiptStatus.Pending, (await other.ReceiptRowsAsync()).Single(row => row.Id == mine.Id).Status);
+    }
+}

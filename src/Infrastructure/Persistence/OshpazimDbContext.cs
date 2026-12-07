@@ -96,6 +96,10 @@ public sealed partial class OshpazimDbContext(DbContextOptions<OshpazimDbContext
 
     public DbSet<DebtNotice> DebtNotices => Set<DebtNotice>();
 
+    public DbSet<PaymentReceipt> PaymentReceipts => Set<PaymentReceipt>();
+
+    public DbSet<ReceiptDeletion> ReceiptDeletions => Set<ReceiptDeletion>();
+
     /// <summary>The v_cook_daily_stats materialized view; refresh it with <see cref="Views.CookDailyStatsView.RefreshSql"/>.</summary>
     public DbSet<CookDailyStat> CookDailyStats => Set<CookDailyStat>();
 

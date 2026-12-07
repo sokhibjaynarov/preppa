@@ -34,6 +34,10 @@ export type ApiClient = {
   patch<T>(path: string, body: unknown): Promise<T>
   delete<T>(path: string): Promise<T>
   upload<T>(path: string, file: File): Promise<T>
+  /** POST of a multipart form (a receipt image with its request id). */
+  postForm<T>(path: string, form: FormData): Promise<T>
+  /** GET of a binary answer (a receipt image, never cached by the browser). */
+  blob(path: string, signal?: AbortSignal): Promise<Blob>
 }
 
 /** Calls the same-origin `/api` (Caddy and the Vite dev server proxy it) with the session's bearer token. */
@@ -43,18 +47,31 @@ export function createApiClient(token: string, fetchImpl: typeof fetch = (...arg
 
 /** The same client with its own credential headers (the courier page sends `X-Courier-Token`, no bearer). */
 export function createHeaderClient(credentials: Record<string, string>, fetchImpl: typeof fetch = (...args) => fetch(...args)): ApiClient {
-  async function send<T>(method: string, path: string, body?: BodyInit, json = false, signal?: AbortSignal): Promise<T> {
+  async function request(method: string, path: string, body?: BodyInit, json = false, signal?: AbortSignal, cache?: RequestCache): Promise<Response> {
     const headers: Record<string, string> = { ...credentials }
     if (json) headers['Content-Type'] = 'application/json'
 
-    let response: Response
     try {
-      response = await fetchImpl(path, { method, headers, body, signal })
+      return await fetchImpl(path, cache ? { method, headers, body, signal, cache } : { method, headers, body, signal })
     } catch (error) {
       if (signal?.aborted) throw error
       throw new NetworkError()
     }
+  }
 
+  async function failure(response: Response): Promise<ApiError> {
+    const text = await response.text()
+    let parsed: unknown = null
+    try {
+      parsed = text ? JSON.parse(text) : null
+    } catch {
+      parsed = null
+    }
+    return new ApiError(response.status, typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>) : {})
+  }
+
+  async function send<T>(method: string, path: string, body?: BodyInit, json = false, signal?: AbortSignal): Promise<T> {
+    const response = await request(method, path, body, json, signal)
     if (response.status === 204) return undefined as T
     const text = await response.text()
     let parsed: unknown = null
@@ -83,6 +100,12 @@ export function createHeaderClient(credentials: Record<string, string>, fetchImp
       const form = new FormData()
       form.append('file', file)
       return send('PUT', path, form)
+    },
+    postForm: (path, form) => send('POST', path, form),
+    blob: async (path, signal) => {
+      const response = await request('GET', path, undefined, false, signal, 'no-store')
+      if (!response.ok) throw await failure(response)
+      return response.blob()
     },
   }
 }

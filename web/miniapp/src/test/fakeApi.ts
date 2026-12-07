@@ -18,6 +18,7 @@ export function fakeApi(routes: Record<string, unknown | Handler>) {
     try {
       const value = typeof route === 'function' ? (route as Handler)(body) : route
       if (value instanceof Promise) return value as Promise<never> // a held answer: the test resolves it
+      if (value instanceof Blob) return Promise.resolve(value as never)
       return Promise.resolve(structuredClone(value) as never)
     } catch (error) {
       return Promise.reject(error)
@@ -31,6 +32,9 @@ export function fakeApi(routes: Record<string, unknown | Handler>) {
     patch: vi.fn((path: string, body: unknown) => answer('PATCH', path, body)),
     delete: vi.fn((path: string) => answer('DELETE', path)),
     upload: vi.fn((path: string, file: File) => answer('UPLOAD', path, file)),
+    postForm: vi.fn((path: string, form: FormData) => answer('FORM', path, form)),
+    // A binary answer: the route's value is the Blob itself (an ApiError handler simulates a refusal).
+    blob: vi.fn((path: string) => answer('BLOB', path)),
   }
 
   return { api, calls, routes }

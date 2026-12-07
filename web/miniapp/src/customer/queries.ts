@@ -7,6 +7,9 @@ export const timing = { phonePollMs: 1_500, phoneTimeoutMs: 30_000 }
 
 export const ORDERS_PAGE = 20
 
+/** How often an order with a receipt waiting for the cook is read again. */
+export const RECEIPT_REFETCH_MS = 15_000
+
 export const customerKeys = {
   me: ['customer', 'me'] as const,
   menu: (id: number | 'today') => ['customer', 'menu', id] as const,
@@ -38,6 +41,9 @@ export function useCustomerOrder(id: number | null | undefined) {
     queryKey: customerKeys.order(id ?? 0),
     queryFn: ({ signal }) => api.get<C.CustomerOrder>(`/api/customer/orders/${id}`, signal),
     enabled: id !== null && id !== undefined,
+    // A receipt waiting for the cook: the decision shows up on its own, not only after reopening the order.
+    refetchInterval: (query) => (query.state.data?.receipts?.[0]?.status === 'pending' ? RECEIPT_REFETCH_MS : false),
+    refetchIntervalInBackground: false,
   })
 }
 

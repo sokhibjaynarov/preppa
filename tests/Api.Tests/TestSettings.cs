@@ -10,4 +10,7 @@ internal static class TestSettings
 
     // Base64 of "test-jwt-signing-key-for-api-tst" (32 bytes); not used outside tests.
     public const string JwtSigningKey = "dGVzdC1qd3Qtc2lnbmluZy1rZXktZm9yLWFwaS10c3Q=";
+
+    // Base64 of "test-receipts-key-32-bytes-long!" (32 bytes); not used outside tests.
+    public const string ReceiptsEncryptionKey = "dGVzdC1yZWNlaXB0cy1rZXktMzItYnl0ZXMtbG9uZyE=";
 }

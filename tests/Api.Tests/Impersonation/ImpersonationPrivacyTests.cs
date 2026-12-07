@@ -49,7 +49,7 @@ public sealed class ImpersonationPrivacyTests(ApiPostgresFixture fixture)
     /// </summary>
     private sealed record World(
         CustomerWorld Base, long PhoneCustomerId, long PersonalAddressId, long PersonalOrderId, long SharedOrderId, long RuleId,
-        string TelegramCustomerPhone)
+        string TelegramCustomerPhone, long ReceiptId)
     {
         public long CookId => Base.Cook.CookId;
 
@@ -281,7 +281,11 @@ public sealed class ImpersonationPrivacyTests(ApiPostgresFixture fixture)
 
         var telegramPhone = await DeadlineWorld.WithDbAsync(services, db => db.Users.IgnoreQueryFilters([TenantFilter.Name])
             .Where(user => user.Id == telegramCustomer.UserId).Select(user => user.Phone!).SingleAsync(Ct));
-        return new World(world, customerId, homeId, personalOrderId, sharedOrderId, ruleId, telegramPhone);
+        // Step 16: a card receipt on the personal order (its image is the cook's and the customer's only).
+        var phoneUserId = await DeadlineWorld.WithDbAsync(services, db => db.CookCustomers.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(profile => profile.Id == customerId).Select(profile => profile.UserId).SingleAsync(Ct));
+        var receiptId = await Receipts.ReceiptSeed.AddAsync(services, world.Cook.CookId, customerId, personalOrderId, phoneUserId);
+        return new World(world, customerId, homeId, personalOrderId, sharedOrderId, ruleId, telegramPhone, receiptId);
     }
 
     /// <summary>
@@ -343,6 +347,7 @@ public sealed class ImpersonationPrivacyTests(ApiPostgresFixture fixture)
             ["/api/cook/menus/{id:long}/items/{itemId:long}"] = world.Base.PlovItemId,
             ["/api/cook/menus/{id:long}/posts/{groupId:long}"] = world.Base.GroupId,
             ["/api/cook/orders/{id:long}"] = world.PersonalOrderId,
+            ["/api/cook/orders/{id:long}/receipts/{receiptId:long}"] = world.ReceiptId,
         };
 
         var path = new StringBuilder();

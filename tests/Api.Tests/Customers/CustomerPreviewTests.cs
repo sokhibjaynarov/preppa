@@ -122,6 +122,12 @@ public sealed class CustomerPreviewTests(ApiPostgresFixture fixture)
             "PATCH /api/customer/profile" => new { firstName = "Preview", remindersEnabled = true, debtRemindersEnabled = false },
             _ => new { },
         };
+        if (route == "/api/customer/orders/{id:long}/receipts")
+        {
+            // A receipt is a multipart upload: the request a real customer sends.
+            return Receipts.ReceiptWorld.UploadWith(client, owner.OrderId, Receipts.ReceiptWorld.Jpeg(200, 200), Guid.NewGuid());
+        }
+
         return client.SendAsync(new HttpRequestMessage(new HttpMethod(method), path) { Content = JsonContent.Create(body) }, Ct);
     }
 

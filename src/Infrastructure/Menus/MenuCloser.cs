@@ -224,6 +224,8 @@ public sealed class MenuCloser(OshpazimDbContext db, CookTenant tenant, TimeProv
             }
         }
 
+        charges += await PayConfirmedReceiptsAsync(menu.CookId, orders, cancellationToken);
+
         if (menu.DeadlineAt > now)
         {
             menu.DeadlineAt = now; // closed early ("Qabulni hozir yopish")
@@ -256,6 +258,84 @@ public sealed class MenuCloser(OshpazimDbContext db, CookTenant tenant, TimeProv
         }
 
         return closed;
+    }
+
+    /// <summary>
+    /// Step 16 (SPEC "Karta cheki" 2): a receipt the cook confirmed before the close becomes the order's payment now, after
+    /// its charge: <c>payments</c> (card, by the confirming cook) and a ledger <c>payment</c> of what the customer
+    /// transferred (<c>confirmed_amount</c>); above the final total (a bonus, or the cook shrank the order) the excess is
+    /// refunded at once (no customer credit); below it the order is unpaid again and the difference stays owed. Cancelled
+    /// and 0 so'm orders get nothing. Returns the ledger entries written.
+    /// </summary>
+    private async Task<int> PayConfirmedReceiptsAsync(long cookId, List<Order> orders, CancellationToken cancellationToken)
+    {
+        var byId = orders.Where(order => order.Total > 0).ToDictionary(order => order.Id);
+        var ids = byId.Keys.ToList();
+        var receipts = await db.PaymentReceipts
+            .Where(receipt => ids.Contains(receipt.OrderId) && receipt.Status == ReceiptStatus.Confirmed && receipt.PaymentId == null)
+            .OrderBy(receipt => receipt.OrderId)
+            .ToListAsync(cancellationToken);
+        var written = new List<(PaymentReceipt Receipt, Payment Payment)>();
+        foreach (var receipt in receipts)
+        {
+            if (receipt.ConfirmedAmount is not > 0)
+            {
+                continue;
+            }
+
+            var payment = new Payment
+            {
+                CookId = cookId,
+                CookCustomerId = receipt.CookCustomerId,
+                Amount = receipt.ConfirmedAmount.Value,
+                Method = PaymentMethod.Card,
+                Status = PaymentStatus.Confirmed,
+                CreatedBy = receipt.DecidedBy,
+            };
+            db.Payments.Add(payment);
+            written.Add((receipt, payment));
+        }
+
+        if (written.Count == 0)
+        {
+            return 0;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        var entries = 0;
+        foreach (var (receipt, payment) in written)
+        {
+            var order = byId[receipt.OrderId];
+            receipt.PaymentId = payment.Id;
+            db.LedgerEntries.Add(new LedgerEntry
+            {
+                CookId = cookId,
+                CookCustomerId = order.CookCustomerId,
+                Type = LedgerEntryType.Payment,
+                Amount = payment.Amount,
+                OrderId = order.Id,
+                PaymentId = payment.Id,
+                CreatedBy = receipt.DecidedBy,
+            });
+            entries++;
+            if (payment.Amount > order.Total)
+            {
+                db.LedgerEntries.Add(new LedgerEntry
+                {
+                    CookId = cookId,
+                    CookCustomerId = order.CookCustomerId,
+                    Type = LedgerEntryType.Refund,
+                    Amount = order.Total - payment.Amount,
+                    OrderId = order.Id,
+                    CreatedBy = receipt.DecidedBy,
+                });
+                entries++;
+            }
+
+            order.PaidStatus = payment.Amount >= order.Total ? PaidStatus.Paid : PaidStatus.Unpaid;
+        }
+
+        return entries;
     }
 
     /// <summary>A failed close, in its own transaction: the counter grows and the error is kept; returns the new count.</summary>

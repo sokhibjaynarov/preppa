@@ -130,7 +130,7 @@ public sealed class OrderPayments(OshpazimDbContext db, TimeProvider clock)
             .Select(group => new { OrderId = group.Key, Sum = group.Sum(entry => entry.Amount) })
             .ToDictionaryAsync(row => row.OrderId, row => row.Sum, cancellationToken);
 
-        var toPay = new List<(Order Order, Payment? Payment)>();
+        var paid = new List<long>();
         foreach (var order in orders)
         {
             if (order.Status == OrderStatus.Cancelled)
@@ -148,81 +148,85 @@ public sealed class OrderPayments(OshpazimDbContext db, TimeProvider clock)
                 continue;
             }
 
-            order.PaidStatus = PaidStatus.Paid;
-
-            // A 0 so'm order has no charge, so nothing is paid into the ledger either.
-            Payment? payment = null;
-            var remaining = order.Total - paidSoFar.GetValueOrDefault(order.Id);
-            if (remaining > 0)
-            {
-                payment = new Payment
-                {
-                    CookId = cookId,
-                    CookCustomerId = order.CookCustomerId,
-                    Amount = remaining,
-                    Method = methodOf(order),
-                    Status = PaymentStatus.Confirmed,
-                    CreatedBy = actor.UserId,
-                };
-                db.Payments.Add(payment);
-            }
-
-            toPay.Add((order, payment));
+            await PayLockedAsync(db, order, methodOf(order), actor, paidSoFar.GetValueOrDefault(order.Id), now, cancellationToken);
+            paid.Add(order.Id);
         }
 
-        if (toPay.Count == 0)
+        if (paid.Count == 0)
         {
             return new PaymentResult([]);
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        foreach (var (order, payment) in toPay)
-        {
-            if (payment is not null)
-            {
-                db.LedgerEntries.Add(new LedgerEntry
-                {
-                    CookId = cookId,
-                    CookCustomerId = order.CookCustomerId,
-                    Type = LedgerEntryType.Payment,
-                    Amount = payment.Amount,
-                    OrderId = order.Id,
-                    PaymentId = payment.Id,
-                    CreatedBy = actor.UserId,
-                });
-            }
+        await transaction.CommitAsync(cancellationToken);
+        return new PaymentResult(paid);
+    }
 
-            db.AuditLog.Add(new AuditLogEntry
+    /// <summary>
+    /// Pays an unpaid, live order whose customer, menu and row are locked in the caller's transaction: the order paid, and
+    /// for what is left (<paramref name="paidSoFar"/>: payments less refunds on it) a confirmed <c>payments</c> row and a
+    /// <c>payment</c> ledger entry, an <c>audit_log</c> row and a <c>payment_marked</c> event. A 0 so'm remainder writes
+    /// no payment. Shared by "To'landi" and step 16's receipt confirmed after the close. Saves the payment (for its id);
+    /// the rest is saved by the caller.
+    /// </summary>
+    internal static async Task<Payment?> PayLockedAsync(
+        OshpazimDbContext db, Order order, PaymentMethod method, AuditActor actor, long paidSoFar, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        order.PaidStatus = PaidStatus.Paid;
+        Payment? payment = null;
+        var remaining = order.Total - paidSoFar;
+        if (remaining > 0)
+        {
+            payment = new Payment
             {
-                ActorType = actor.Type,
-                ActorUserId = actor.UserId,
-                ImpersonatingCookId = actor.ImpersonatingCookId,
-                Reason = actor.Reason,
-                CookId = cookId,
-                Action = "payment_marked",
-                Entity = "order",
-                EntityId = order.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                Before = new JsonObject { ["paid_status"] = "unpaid" }.ToJsonString(),
-                After = new JsonObject
-                {
-                    ["paid_status"] = "paid",
-                    ["payment_id"] = payment?.Id,
-                    ["amount"] = payment?.Amount ?? 0,
-                    ["method"] = payment is null ? null : payment.Method.ToString().ToLowerInvariant(),
-                }.ToJsonString(),
-                CreatedAt = now,
-            });
-            db.Events.Add(new AnalyticsEvent
+                CookId = order.CookId,
+                CookCustomerId = order.CookCustomerId,
+                Amount = remaining,
+                Method = method,
+                Status = PaymentStatus.Confirmed,
+                CreatedBy = actor.UserId,
+            };
+            db.Payments.Add(payment);
+            await db.SaveChangesAsync(cancellationToken);
+            db.LedgerEntries.Add(new LedgerEntry
             {
-                CookId = cookId,
-                UserId = actor.UserId,
-                Type = EventType.PaymentMarked,
-                Payload = new JsonObject { ["order_id"] = order.Id, ["amount"] = payment?.Amount ?? 0 }.ToJsonString(),
+                CookId = order.CookId,
+                CookCustomerId = order.CookCustomerId,
+                Type = LedgerEntryType.Payment,
+                Amount = payment.Amount,
+                OrderId = order.Id,
+                PaymentId = payment.Id,
+                CreatedBy = actor.UserId,
             });
         }
 
-        await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        return new PaymentResult(toPay.Select(row => row.Order.Id).ToList());
+        db.AuditLog.Add(new AuditLogEntry
+        {
+            ActorType = actor.Type,
+            ActorUserId = actor.UserId,
+            ImpersonatingCookId = actor.ImpersonatingCookId,
+            Reason = actor.Reason,
+            CookId = order.CookId,
+            Action = "payment_marked",
+            Entity = "order",
+            EntityId = order.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            Before = new JsonObject { ["paid_status"] = "unpaid" }.ToJsonString(),
+            After = new JsonObject
+            {
+                ["paid_status"] = "paid",
+                ["payment_id"] = payment?.Id,
+                ["amount"] = payment?.Amount ?? 0,
+                ["method"] = payment is null ? null : payment.Method.ToString().ToLowerInvariant(),
+            }.ToJsonString(),
+            CreatedAt = now,
+        });
+        db.Events.Add(new AnalyticsEvent
+        {
+            CookId = order.CookId,
+            UserId = actor.UserId,
+            Type = EventType.PaymentMarked,
+            Payload = new JsonObject { ["order_id"] = order.Id, ["amount"] = payment?.Amount ?? 0 }.ToJsonString(),
+        });
+        return payment;
     }
 }

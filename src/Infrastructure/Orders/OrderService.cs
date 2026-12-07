@@ -76,6 +76,9 @@ public enum OrderError
 
     /// <summary>After the close the address (and so the delivery fee and bonuses) cannot change (step 10, decision 6).</summary>
     OrderAddressLocked,
+
+    /// <summary>Step 16: the cook confirmed the order's card receipt; the customer can no longer change or cancel it.</summary>
+    ReceiptConfirmed,
 }
 
 public sealed record OrderResult
@@ -306,7 +309,8 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
         CancellationToken cancellationToken,
         Func<Order, OrderResult, CancellationToken, Task>? beforeCommit = null,
         bool allowClosedMenu = false,
-        long? actorUserId = null)
+        long? actorUserId = null,
+        bool byCustomer = false)
     {
         if (!IsValid(request.Lines, request.Comment))
         {
@@ -322,9 +326,16 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
             return OrderResult.Fail(error.Value);
         }
 
+        // Step 16: a confirmed receipt locks the order for the customer; the cook still changes it (the close settles it).
+        var receipt = await PaymentReceipts.LockLiveAsync(db, cookId, orderId, cancellationToken);
+        if (byCustomer && receipt?.Status == ReceiptStatus.Confirmed)
+        {
+            return OrderResult.Fail(OrderError.ReceiptConfirmed);
+        }
+
         if (menu!.Status == MenuStatus.Closed)
         {
-            return await ChangeAfterCloseAsync(order!, menu, request, actorUserId, transaction, beforeCommit, cancellationToken);
+            return await ChangeAfterCloseAsync(order!, menu, request, actorUserId, receipt, transaction, beforeCommit, cancellationToken);
         }
 
         var customer = await db.CookCustomers.AsNoTracking()
@@ -357,6 +368,17 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
         order.PaymentMethod = request.PaymentMethod;
         order.Comment = NormalizeComment(request.Comment);
         SetAmounts(order, request.Lines, prices, deliveryFee);
+
+        // Step 16: a pending receipt stays pending (the cook sees the amount changed) unless the order is no longer paid by
+        // card; a confirmed one keeps the order paid only while its new total is covered (the close writes the payment).
+        if (receipt?.Status == ReceiptStatus.Pending && order.PaymentMethod != OrderPaymentMethod.Card)
+        {
+            PaymentReceipts.RejectBySystem(receipt, clock.GetUtcNow());
+        }
+        else if (receipt?.Status == ReceiptStatus.Confirmed)
+        {
+            order.PaidStatus = order.Total > receipt.ConfirmedAmount ? PaidStatus.Unpaid : PaidStatus.Paid;
+        }
 
         var credit = await CheckCreditAsync(customer.Id, customer.CreditLimit, order, exceptOrderId: order.Id, cancellationToken);
         if (credit.Error is not null)
@@ -412,7 +434,8 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
         bool allowClosedMenu = false,
         long? actorUserId = null,
         Func<Order, OrderResult, CancellationToken, Task>? beforeCommit = null,
-        AuditActor? auditActor = null)
+        AuditActor? auditActor = null,
+        bool byCustomer = false)
     {
         auditActor ??= actorUserId is long cookUserId ? AuditActor.Cook(cookUserId) : null;
         var cookId = CookId;
@@ -427,6 +450,17 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
         if (order!.Status == OrderStatus.Cancelled)
         {
             return new OrderResult { Order = order };
+        }
+
+        var receipt = await PaymentReceipts.LockLiveAsync(db, cookId, orderId, cancellationToken);
+        if (byCustomer && receipt?.Status == ReceiptStatus.Confirmed)
+        {
+            return OrderResult.Fail(OrderError.ReceiptConfirmed);
+        }
+
+        if (receipt?.Status == ReceiptStatus.Pending)
+        {
+            PaymentReceipts.RejectBySystem(receipt, clock.GetUtcNow()); // nothing to pay any more: no reason, no message
         }
 
         var items = await db.OrderItems.AsNoTracking().Where(item => item.OrderId == order.Id).ToListAsync(cancellationToken);
@@ -479,6 +513,27 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
                 order.PaidStatus = PaidStatus.Unpaid;
             }
         }
+        else if (receipt is { Status: ReceiptStatus.Confirmed, PaymentId: null, ConfirmedAmount: > 0 })
+        {
+            // Step 16: the cook cancels an order whose receipt was confirmed before the close: the transfer was never
+            // written to the ledger (nothing to reverse), but the money goes back to the customer, which the cook is
+            // shown and the customer told. The audit keeps the amount.
+            refunded = receipt.ConfirmedAmount.Value;
+            order.PaidStatus = PaidStatus.Unpaid;
+            db.AuditLog.Add(new AuditLogEntry
+            {
+                ActorType = auditActor?.Type ?? AuditActorType.System,
+                ActorUserId = auditActor?.UserId,
+                ImpersonatingCookId = auditActor?.ImpersonatingCookId,
+                Reason = auditActor?.Reason,
+                CookId = cookId,
+                Action = "receipt.refund_on_cancel",
+                Entity = "payment_receipt",
+                EntityId = receipt.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                After = new System.Text.Json.Nodes.JsonObject { ["order_id"] = order.Id, ["refunded"] = refunded }.ToJsonString(),
+                CreatedAt = clock.GetUtcNow(),
+            });
+        }
 
         await db.SaveChangesAsync(cancellationToken);
         var result = new OrderResult { Order = order, AfterClose = afterClose, Refunded = Math.Max(0, refunded) };
@@ -501,6 +556,7 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
         DailyMenu menu,
         ChangeOrderRequest request,
         long? actorUserId,
+        PaymentReceipt? receipt,
         Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction transaction,
         Func<Order, OrderResult, CancellationToken, Task>? beforeCommit,
         CancellationToken cancellationToken)
@@ -582,6 +638,13 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
                 OrderId = order.Id,
                 CreatedBy = actorUserId,
             });
+        }
+
+        // A waiting receipt for an order that is no longer paid by card is turned down by the system (as before the close):
+        // otherwise the cook could confirm it and pay a cash order "by card".
+        if (receipt?.Status == ReceiptStatus.Pending && order.PaymentMethod != OrderPaymentMethod.Card)
+        {
+            PaymentReceipts.RejectBySystem(receipt, clock.GetUtcNow());
         }
 
         db.OrderItems.RemoveRange(oldItems);
