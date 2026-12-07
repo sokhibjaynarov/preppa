@@ -8,8 +8,8 @@ import { List, Row } from '../../ui/list.tsx'
 import { Button, Empty, ErrorText, Loading, Screen } from '../../ui/ui.tsx'
 import { keys, useMenu, useMenuOrders, useSave, useToday } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
+import { receiptTone, statusTone } from './orderTones.ts'
 
-const statusTone = { accepted: 'neutral', preparing: 'warning', on_the_way: 'accent', delivered: 'success' } as const
 
 /** "To'landi" after the close (step 7): cash or card transfer; a second tap creates no second payment. */
 function MarkPaid({ order }: { order: Order }) {
@@ -137,6 +137,8 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
                         {order.status !== 'cancelled' && (
                           <span className="mt-1.5 flex flex-wrap gap-1.5">
                             <StatusPill tone={statusTone[order.status]}>{t(`order_${order.status}`)}</StatusPill>
+                            {/* After the close a paid order already says "To'langan" below. */}
+                            {order.receipt && !(closed && order.receipt === 'confirmed') && <StatusPill tone={receiptTone[order.receipt]}>{t(`receiptStatus_${order.receipt}`)}</StatusPill>}
                           </span>
                         )}
                       </span>
@@ -144,6 +146,16 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
                         {order.status === 'cancelled' ? <StatusPill tone="danger">{t('order_cancelled')}</StatusPill> : t('sum', { sum: money(order.total) })}
                       </span>
                     </button>
+                    {order.receipt && order.status !== 'cancelled' && (
+                      <div className="px-4 pb-3">
+                        <Button
+                          variant={order.receipt === 'pending' ? 'primary' : 'secondary'}
+                          onClick={() => navigation.push({ name: 'order-receipt', menuId: order.menuId, orderId: order.id })}
+                        >
+                          {t('receiptView')}
+                        </Button>
+                      </div>
+                    )}
                     {closed && <MarkPaid order={order} />}
                   </li>
                 ))}

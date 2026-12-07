@@ -69,4 +69,30 @@ describe('createApiClient', () => {
     expect((init.body as FormData).get('file')).toBeInstanceOf(File)
     expect((init.headers as Record<string, string>)['Content-Type']).toBeUndefined()
   })
+
+  it('posts a multipart form as it is', async () => {
+    const fetchMock = respond(201, { id: 3 })
+    const api = createApiClient('tok', fetchMock)
+    const form = new FormData()
+    form.append('clientRequestId', 'r1')
+
+    expect(await api.postForm('/api/customer/orders/40/receipts', form)).toEqual({ id: 3 })
+    const init = fetchMock.mock.calls[0]![1]!
+    expect(init.method).toBe('POST')
+    expect(init.body).toBe(form)
+    expect((init.headers as Record<string, string>)['Content-Type']).toBeUndefined()
+  })
+
+  it('reads a binary answer with the token, never from the browser cache, and turns a refusal into ApiError', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(new Blob(['img'], { type: 'image/webp' }), { status: 200 }))
+    const api = createApiClient('tok', fetchMock)
+    const blob = await api.blob('/api/cook/orders/1/receipts/2/image')
+    expect(await blob.text()).toBe('img')
+    const init = fetchMock.mock.calls[0]![1]!
+    expect(init.cache).toBe('no-store')
+    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer tok')
+
+    const refusing = createApiClient('tok', respond(503, { code: 'receipts_unavailable' }))
+    await expect(refusing.blob('/x')).rejects.toMatchObject({ status: 503, code: 'receipts_unavailable' })
+  })
 })

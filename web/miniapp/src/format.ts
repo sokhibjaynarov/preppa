@@ -32,6 +32,11 @@ export function date(isoDate: string): string {
   return `${d}.${m}.${y}`
 }
 
+/** An instant as Tashkent date and wall time, "08.12.2026 11:26". */
+export function dateTime(instant: string | Date): string {
+  return `${date(tashkentToday(typeof instant === 'string' ? new Date(instant) : instant))} ${time(instant)}`
+}
+
 /** Today's Tashkent date, "yyyy-MM-dd". */
 export function tashkentToday(now: Date = new Date()): string {
   const local = tashkent(now)

@@ -14,7 +14,9 @@ namespace Oshpazim.Infrastructure.Images;
 /// </summary>
 public sealed class R2ImageStore : IImageStore, IDisposable
 {
-    private const string CacheControl = "public, max-age=31536000, immutable";
+    private const string PublicCacheControl = "public, max-age=31536000, immutable";
+
+    private readonly string _cacheControl;
 
     private readonly AmazonS3Client _client;
     private readonly string _bucket;
@@ -30,11 +32,19 @@ public sealed class R2ImageStore : IImageStore, IDisposable
     /// For tests: the same store against another endpoint (a local fake, plain HTTP, where the SDK refuses unsigned
     /// payloads) or with other retry/timeout settings.
     /// </summary>
+    /// <param name="bucket">Another bucket with the same credentials (the private receipts bucket); null: <see cref="R2Options.Bucket"/>.</param>
+    /// <param name="cacheControl">The objects' Cache-Control; null: public and immutable (photos).</param>
     internal R2ImageStore(
-        R2Options settings, AmazonS3Config config, ILogger<R2ImageStore>? logger = null, bool disablePayloadSigning = true)
+        R2Options settings,
+        AmazonS3Config config,
+        ILogger<R2ImageStore>? logger = null,
+        bool disablePayloadSigning = true,
+        string? bucket = null,
+        string? cacheControl = null)
     {
         _disablePayloadSigning = disablePayloadSigning;
-        _bucket = settings.Bucket;
+        _bucket = bucket ?? settings.Bucket;
+        _cacheControl = cacheControl ?? PublicCacheControl;
         _logger = logger ?? NullLogger<R2ImageStore>.Instance;
         _client = new AmazonS3Client(new BasicAWSCredentials(settings.AccessKeyId, settings.SecretAccessKey), config);
     }
@@ -66,7 +76,7 @@ public sealed class R2ImageStore : IImageStore, IDisposable
             DisablePayloadSigning = _disablePayloadSigning,
             DisableDefaultChecksumValidation = true,
         };
-        request.Headers.CacheControl = CacheControl;
+        request.Headers.CacheControl = _cacheControl;
         await GuardAsync(() => _client.PutObjectAsync(request, cancellationToken), cancellationToken);
     }
 

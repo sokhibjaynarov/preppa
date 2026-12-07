@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -143,7 +142,7 @@ public static class CustomerProfileEndpoints
     {
         var userId = user.GetUserId();
         var cook = await db.Cooks.AsNoTracking()
-            .Select(row => new { row.DisplayName, row.PhotoKey, row.CreditAllowed, row.DebtRemindersEnabled })
+            .Select(row => new { row.DisplayName, row.PhotoKey, row.CreditAllowed, row.DebtRemindersEnabled, row.PaymentDetails })
             .SingleAsync(cancellationToken);
 
         // The session user's own row: readable before they have a profile here, so the tenant filter is bypassed for it alone.
@@ -160,7 +159,7 @@ public static class CustomerProfileEndpoints
         var phoneVerified = profile is not null || await PhoneVerifiedHereAsync(db, user, cancellationToken);
 
         return new CustomerMeResponse(
-            new CustomerCookHeader(cook.DisplayName, urls.For(cook.PhotoKey), cook.CreditAllowed, botUsername, cook.DebtRemindersEnabled),
+            new CustomerCookHeader(cook.DisplayName, urls.For(cook.PhotoKey), cook.CreditAllowed, botUsername, cook.DebtRemindersEnabled, Card(cook.PaymentDetails)),
             self with { Phone = phoneVerified ? self.Phone : null },
             phoneVerified,
             profileResponse,
@@ -183,18 +182,8 @@ public static class CustomerProfileEndpoints
             await CustomerAddressView.BonusAddressesAsync(db, cancellationToken));
     }
 
-    internal static PaymentCardResponse? Card(string? paymentDetails)
-    {
-        if (string.IsNullOrEmpty(paymentDetails))
-        {
-            return null;
-        }
-
-        using var json = JsonDocument.Parse(paymentDetails);
-        var number = json.RootElement.TryGetProperty("card_number", out var value) ? value.GetString() : null;
-        var holder = json.RootElement.TryGetProperty("card_holder", out var name) ? name.GetString() : null;
-        return string.IsNullOrEmpty(number) ? null : new PaymentCardResponse(number, holder);
-    }
+    internal static PaymentCardResponse? Card(string? paymentDetails) =>
+        PaymentCard.Parse(paymentDetails) is { } card ? new PaymentCardResponse(card.Number, card.Holder, card.Bank) : null;
 
     private static async Task<CustomerProfileResponse> ProfileResponseAsync(
         OshpazimDbContext db, CookCustomer profile, CancellationToken cancellationToken) =>

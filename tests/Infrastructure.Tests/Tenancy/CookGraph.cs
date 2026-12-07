@@ -274,7 +274,21 @@ public sealed class CookGraph
             Kind = DebtNoticeKind.Weekly,
             NoticeKey = "2026-11-30",
         };
-        db.AddRange(paymentEntry, debtNotice);
+        var receipt = new PaymentReceipt
+        {
+            CookId = cook.Id,
+            CookCustomerId = profile.Id,
+            OrderId = order.Id,
+            Status = ReceiptStatus.Pending,
+            AmountAtUpload = order.Total,
+            CardLast4 = "0007",
+            ObjectKey = $"{cook.Id}/{Guid.CreateVersion7():N}",
+            KeyId = "1",
+            SizeBytes = 1_000,
+            ClientRequestId = Guid.NewGuid(),
+            UploadedBy = customer.Id,
+        };
+        db.AddRange(paymentEntry, debtNotice, receipt);
         await db.SaveChangesAsync(cancellationToken);
 
         return new CookGraph
@@ -333,6 +347,7 @@ public sealed class CookGraph
                 new(typeof(LedgerEntry), paymentEntry.Id),
                 new(typeof(Invoice), invoice.Id),
                 new(typeof(DebtNotice), debtNotice.Id),
+                new(typeof(PaymentReceipt), receipt.Id),
             ],
         };
     }

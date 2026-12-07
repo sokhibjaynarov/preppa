@@ -30,9 +30,17 @@ export type CustomerProfile = { id: number; address: CustomerAddress | null; can
 export type CustomerMe = {
   /**
    * `botUsername`: the cook's bot, whose chat the map fallback opens. `debtRemindersEnabled`: the cook sends the weekly
-   * debt reminder (the profile shows its switch only then).
+   * debt reminder (the profile shows its switch only then). `card`: where a card transfer goes (step 16); null: the cook
+   * set no card, so "Karta" is not offered.
    */
-  cook: { name: string; photoUrl: string | null; creditAllowed: boolean; botUsername: string | null; debtRemindersEnabled: boolean }
+  cook: {
+    name: string
+    photoUrl: string | null
+    creditAllowed: boolean
+    botUsername: string | null
+    debtRemindersEnabled: boolean
+    card?: PaymentCard | null
+  }
   user: { firstName: string; phone: string | null; language: Language }
   phoneVerified: boolean
   profile: CustomerProfile | null
@@ -102,6 +110,23 @@ export type CustomerOrderItem = {
   components?: SetComponent[] | null
 }
 
+/** The cook's card (step 16): 16 digits, the holder's name and the bank as the cook wrote them. */
+export type PaymentCard = { number: string; holder: string | null; bank?: string | null }
+
+export type ReceiptStatus = 'pending' | 'confirmed' | 'rejected'
+
+/** A card receipt the customer sent; `cardLast4`: the card it was sent for. */
+export type CustomerReceipt = {
+  id: number
+  status: ReceiptStatus
+  amountAtUpload: number
+  cardLast4: string | null
+  cardHolder: string | null
+  rejectReason: string | null
+  createdAt: string
+  decidedAt: string | null
+}
+
 export type CustomerOrder = {
   id: number
   menuId: number
@@ -121,6 +146,10 @@ export type CustomerOrder = {
   paidStatus: 'unpaid' | 'paid'
   comment: string | null
   createdAt: string
+  /** Step 16: the receipts sent for this order, newest first. */
+  receipts?: CustomerReceipt[]
+  /** Receipts that may still be sent (5 per order). */
+  receiptAttemptsLeft?: number
 }
 
 export type CustomerPlacedOrder = { order: CustomerOrder; creditLimitExceeded: boolean }
@@ -132,7 +161,7 @@ export type CustomerBalance = {
   ledgerBalance: number
   openCreditOrders: number
   creditLimit: number | null
-  card: { number: string; holder: string | null } | null
+  card: PaymentCard | null
 }
 
 export type OrderLineInput = { menuItemId: number; qty: number }

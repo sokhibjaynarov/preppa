@@ -443,10 +443,11 @@ public sealed class ImpersonationTests(ApiPostgresFixture fixture)
         var personal = await PersonalAddressesAsync(cookId);
 
         // Plan decision 3 (with step 13's courier link, made or revoked: ImpersonationCourierTests), the g_ group-attach
-        // link (review ruling) and a personal address the admin cannot see (review ruling on Task 3).
+        // link (review ruling), a personal address the admin cannot see (review ruling on Task 3) and step 16's receipt image.
         Assert.Equal(
             [
-                "GET /api/cook/group-link/", "GET /api/cook/location-request", "POST /api/cook/courier-links/{id:long}/revoke",
+                "GET /api/cook/group-link/", "GET /api/cook/location-request", "GET /api/cook/orders/{id:long}/receipts/{receiptId:long}/image",
+                "POST /api/cook/courier-links/{id:long}/revoke",
                 "POST /api/cook/customers/{id:long}/addresses", "POST /api/cook/customers/{id:long}/addresses/{addressId:long}/deactivate",
                 "POST /api/cook/customers/{id:long}/statement", "POST /api/cook/group-link/rotate", "POST /api/cook/location-request",
                 "POST /api/cook/menus/{id:long}/courier-links", "PUT /api/cook/customers/{id:long}/addresses/{addressId:long}",
@@ -461,7 +462,8 @@ public sealed class ImpersonationTests(ApiPostgresFixture fixture)
                 var addressRoute = route.Contains("/addresses", StringComparison.Ordinal);
                 var path = route[(method.Length + 1)..]
                     .Replace("{id:long}", (addressRoute ? phoneCustomerId : customer.ProfileId!.Value).ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
-                    .Replace("{addressId:long}", homeId.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+                    .Replace("{addressId:long}", homeId.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
+                    .Replace("{receiptId:long}", "1", StringComparison.Ordinal); // the gate refuses before any lookup
                 object? body = method == "GET" ? null
                     : addressRoute ? new { name = "Hijacked", addressText = "Hijacked" }
                     : new { clientRequestId = Guid.NewGuid() };

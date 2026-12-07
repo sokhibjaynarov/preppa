@@ -16,6 +16,7 @@ export const keys = {
   menu: (id: number) => ['menu', id] as const,
   orders: (menuId: number) => ['orders', menuId] as const,
   summary: (menuId: number) => ['summary', menuId] as const,
+  receipts: (orderId: number) => ['receipts', orderId] as const,
   customers: ['customers'] as const,
   customerDebts: ['customers', 'debts'] as const,
   customerDebt: (id: number) => ['customer-debt', id] as const,
@@ -202,5 +203,14 @@ export function useReports(granularity: T.ReportGranularity, anchor: string | nu
     queryKey: keys.reports(granularity, anchor),
     queryFn: ({ signal }) => api.get<T.CookReport>(reportsPath(granularity, anchor), signal),
     placeholderData: keepPreviousData,
+  })
+}
+
+/** Step 16: an order's card receipts, newest first, and the card they are checked against. */
+export function useReceipts(orderId: number) {
+  const api = useApi()
+  return useQuery({
+    queryKey: keys.receipts(orderId),
+    queryFn: ({ signal }) => api.get<T.CookReceipts>(`/api/cook/orders/${orderId}/receipts`, signal),
   })
 }

@@ -11,6 +11,7 @@ import { useMainButton } from '../../telegram/sdk.ts'
 import { Progress } from '../../ui/display.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { List, Row } from '../../ui/list.tsx'
+import { CardDetails } from '../../ui/PaymentCard.tsx'
 import { Button, Loading, Screen, Section, Segmented, TextArea } from '../../ui/ui.tsx'
 import { cartLines, cartSubtotal, emptyCart } from '../cart.ts'
 import { AddressPicker } from '../AddressPicker.tsx'
@@ -41,11 +42,20 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
   const hasBonuses =
     address?.kind === 'shared' &&
     ('hasBonuses' in address ? address.hasBonuses : (addresses.data?.find((candidate) => candidate.id === address.id)?.hasBonuses ?? (progress?.bonuses.length ?? 0) > 0))
-  const payments: PaymentMethod[] = me.cook.creditAllowed || cart.paymentMethod === 'credit' ? ['cash', 'card', 'credit'] : ['cash', 'card']
+  // "Karta" only when the cook has a card to transfer to (an edited card order keeps it); a card left in a new cart
+  // after the cook removed theirs falls back to cash.
+  const card = me.cook.card ?? null
+  const cardOffered = card !== null || (cart.editingOrderId !== null && cart.paymentMethod === 'card')
+  const paymentMethod: PaymentMethod = cart.paymentMethod === 'card' && !cardOffered ? 'cash' : cart.paymentMethod
+  const payments: PaymentMethod[] = [
+    'cash',
+    ...(cardOffered ? (['card'] as const) : []),
+    ...(me.cook.creditAllowed || paymentMethod === 'credit' ? (['credit'] as const) : []),
+  ]
 
   const submit = useSave(
     (requestId: string | null) => {
-      const body = { items: lines, paymentMethod: cart.paymentMethod, comment: cart.comment.trim() || null }
+      const body = { items: lines, paymentMethod, comment: cart.comment.trim() || null }
       // A shared address of the group the customer came from is allowed only with its signed ref.
       return cart.editingOrderId !== null
         ? api.put<CustomerPlacedOrder>(`/api/customer/orders/${cart.editingOrderId}`, { ...body, addressId: cart.addressId, group: launch.groupRef })
@@ -146,10 +156,16 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
         <TextArea label={t('custComment')} value={cart.comment} onChange={(comment) => carts.set(menu.id, { ...cart, comment })} />
         <Segmented
           label={t('payment')}
-          value={cart.paymentMethod}
-          onChange={(paymentMethod: PaymentMethod) => carts.set(menu.id, { ...cart, paymentMethod })}
+          value={paymentMethod}
+          onChange={(picked: PaymentMethod) => carts.set(menu.id, { ...cart, paymentMethod: picked })}
           options={payments.map((value) => ({ value, label: t(`pay_${value}`) }))}
         />
+        {paymentMethod === 'card' && card && (
+          <>
+            <CardDetails card={card} />
+            <p className="mt-2 text-[13px] text-tg-hint">{t('transferHint')}</p>
+          </>
+        )}
       </Section>
       <Section title={t('addressLabel')}>
         {address && (

@@ -31,7 +31,8 @@ public static class ImageProcessor
 
     private static readonly SKSamplingOptions Sampling = new(SKCubicResampler.Mitchell);
 
-    public static ProcessedImage ToWebp(byte[] source)
+    /// <param name="maxSide">Longest side of the result; payment receipts keep more detail (1600 px) than photos.</param>
+    public static ProcessedImage ToWebp(byte[] source, int maxSide = MaxSide)
     {
         ArgumentNullException.ThrowIfNull(source);
         if (source.Length > MaxBytes)
@@ -39,7 +40,7 @@ public static class ImageProcessor
             throw new ImageRejectedException(ImageRejection.TooLarge);
         }
 
-        using var pixels = Decode(source, out var origin);
+        using var pixels = Decode(source, maxSide, out var origin);
         using var oriented = Orient(pixels, origin);
         using var encoded = oriented.PeekPixels().Encode(new SKWebpEncoderOptions(SKWebpEncoderCompression.Lossy, WebpQuality))
             ?? throw new InvalidOperationException("WebP encoding failed.");
@@ -84,7 +85,7 @@ public static class ImageProcessor
     /// Decodes into sRGB at no more than <see cref="MaxSide"/> on the longest side (before orientation).
     /// JPEG and WebP decode natively at a reduced scale, so a large photo never needs its full-size pixels.
     /// </summary>
-    private static SKBitmap Decode(byte[] source, out SKEncodedOrigin origin)
+    private static SKBitmap Decode(byte[] source, int maxSide, out SKEncodedOrigin origin)
     {
         using var data = SKData.CreateCopy(source);
         using var codec = SKCodec.Create(data) ?? throw new ImageRejectedException(ImageRejection.NotAnImage);
@@ -109,7 +110,7 @@ public static class ImageProcessor
             throw new ImageRejectedException(ImageRejection.TooManyPixels);
         }
 
-        var target = FitInside(info.Width, info.Height);
+        var target = FitInside(info.Width, info.Height, maxSide);
         var decodeSize = DecodeSize(codec, target);
         var alphaType = info.AlphaType == SKAlphaType.Opaque ? SKAlphaType.Opaque : SKAlphaType.Premul;
         using var srgb = SKColorSpace.CreateSrgb();
@@ -192,15 +193,15 @@ public static class ImageProcessor
         return scaled.Width >= target.Width && scaled.Height >= target.Height && scaled.Width <= full.Width ? scaled : full;
     }
 
-    private static SKSizeI FitInside(int width, int height)
+    private static SKSizeI FitInside(int width, int height, int maxSide)
     {
         var longest = Math.Max(width, height);
-        if (longest <= MaxSide)
+        if (longest <= maxSide)
         {
             return new SKSizeI(width, height);
         }
 
-        var scale = (double)MaxSide / longest;
+        var scale = (double)maxSide / longest;
         return new SKSizeI(
             Math.Max(1, (int)Math.Round(width * scale)),
             Math.Max(1, (int)Math.Round(height * scale)));

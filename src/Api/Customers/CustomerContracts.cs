@@ -13,8 +13,9 @@ namespace Oshpazim.Api.Customers;
 /// <param name="CreditAllowed">The cook takes credit ("nasiya") orders.</param>
 /// <param name="BotUsername">The cook's bot (the session's): the map fallback opens its chat to send the location.</param>
 /// <param name="DebtRemindersEnabled">The cook sends the weekly debt reminder: the profile shows its switch only then.</param>
+/// <param name="Card">Step 16: the cook's card, whole (the customer transfers to it); null: no card, the cart offers no "Karta".</param>
 public sealed record CustomerCookHeader(
-    string Name, string? PhotoUrl, bool CreditAllowed, string? BotUsername, bool DebtRemindersEnabled);
+    string Name, string? PhotoUrl, bool CreditAllowed, string? BotUsername, bool DebtRemindersEnabled, PaymentCardResponse? Card = null);
 
 /// <param name="Phone">E.164, once verified (only the bot webhook sets it).</param>
 public sealed record CustomerUserResponse(string FirstName, string? Phone, Language Language);
@@ -181,7 +182,22 @@ public sealed record CustomerOrderResponse(
     OrderPaymentMethod PaymentMethod,
     PaidStatus PaidStatus,
     string? Comment,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    List<CustomerReceiptResponse> Receipts,
+    int ReceiptAttemptsLeft);
+
+/// <summary>A card receipt the customer sent (step 16), as the customer sees it; newest first on the order.</summary>
+/// <param name="CardLast4">The cook's card when it was sent (the card may have changed since).</param>
+/// <param name="RejectReason">The cook's plain-text reason; shown as text, never as markup.</param>
+public sealed record CustomerReceiptResponse(
+    long Id,
+    Oshpazim.Domain.Finance.ReceiptStatus Status,
+    long AmountAtUpload,
+    string? CardLast4,
+    string? CardHolder,
+    string? RejectReason,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? DecidedAt);
 
 /// <param name="CreditLimitExceeded">Accepted over the credit limit (the cook only warns).</param>
 public sealed record CustomerPlacedOrderResponse(CustomerOrderResponse Order, bool CreditLimitExceeded);
@@ -189,7 +205,8 @@ public sealed record CustomerPlacedOrderResponse(CustomerOrderResponse Order, bo
 /// <param name="NextBefore">Pass as <c>before</c> for older orders; null on the last page.</param>
 public sealed record CustomerOrdersPage(List<CustomerOrderResponse> Orders, long? NextBefore);
 
-public sealed record PaymentCardResponse(string Number, string? Holder);
+/// <param name="Bank">Step 16: the card's bank, optional.</param>
+public sealed record PaymentCardResponse(string Number, string? Holder, string? Bank = null);
 
 /// <summary>"Qarzim" (SPEC "Tarix va balans"), computed like the credit limit check (<c>CustomerDebt</c>).</summary>
 /// <param name="Debt">Whole so'm owed: ledger debt plus open credit orders not in the ledger yet.</param>

@@ -23,6 +23,7 @@ const OrdersScreen = lazy(() => import('./screens/OrdersScreen.tsx').then((modul
 const SummaryScreen = lazy(() => import('./screens/SummaryScreen.tsx').then((module) => ({ default: module.SummaryScreen })))
 const CourierScreen = lazy(() => import('./screens/CourierScreen.tsx').then((module) => ({ default: module.CourierScreen })))
 const OrderFormScreen = lazy(() => import('./screens/OrderFormScreen.tsx').then((module) => ({ default: module.OrderFormScreen })))
+const ReceiptScreen = lazy(() => import('./screens/ReceiptScreen.tsx').then((module) => ({ default: module.ReceiptScreen })))
 const DishesScreen = lazy(() => import('./screens/DishesScreen.tsx').then((module) => ({ default: module.DishesScreen })))
 const DishScreen = lazy(() => import('./screens/DishScreen.tsx').then((module) => ({ default: module.DishScreen })))
 const SetScreen = lazy(() => import('./screens/SetScreen.tsx').then((module) => ({ default: module.SetScreen })))
@@ -69,6 +70,8 @@ function screenFor(route: CookRoute) {
       return <OrderFormScreen menuId={route.menuId} />
     case 'order-edit':
       return <OrderFormScreen menuId={route.menuId} orderId={route.orderId} notice={route.notice} />
+    case 'order-receipt':
+      return <ReceiptScreen menuId={route.menuId} orderId={route.orderId} />
     case 'dishes':
       return <DishesScreen />
     case 'dish':

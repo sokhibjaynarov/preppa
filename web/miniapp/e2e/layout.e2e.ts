@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { WIDTHS, expectLayout, openApp } from './kit.ts'
 import { doneChecklist, plov, salad, today } from '../src/test/fixtures.ts'
+import { shot } from './support.ts'
 
 // The layout contract of the form screens, in a real browser at the two phone widths that matter (SPEC "Mini App"):
 // no field sticks out of its card, no two fields overlap, the page never scrolls sideways. The reported bug: on iPhone
@@ -17,6 +18,7 @@ const settings = {
   defaultDeliveryTo: '13:30',
   cardNumber: '8600123456789012',
   cardHolder: 'Malika Karimova',
+  cardBank: 'Uzcard',
   creditAllowed: true,
   creditBlock: false,
   language: 'uz',
@@ -104,7 +106,10 @@ for (const width of WIDTHS) {
       await page.getByRole('navigation').getByRole('button', { name: "Ko'proq", exact: true }).click()
       await page.getByText('Sozlamalar', { exact: true }).click()
       await expect(page.getByRole('heading', { name: 'Sozlamalar' })).toBeVisible()
+      await expect(page.getByLabel('Karta raqami')).toHaveValue('8600 1234 5678 9012')
+      await expect(page.getByLabel('Bank (ixtiyoriy)')).toHaveValue('Uzcard')
       await expectLayout(page, 'Sozlamalar')
+      await shot(page, width, test.info().project.name, '08-oshpaz-sozlamalar-karta')
       // No tab bar on a form screen: the save button is the only thing fixed at the bottom.
       await expect(page.getByRole('navigation')).toHaveCount(0)
 

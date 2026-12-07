@@ -51,7 +51,8 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
 
     /// <summary>Cook B's rows the probes aim at.</summary>
     internal sealed record Victim(
-        CustomerWorld World, long OrderId, long CustomerId, long PhoneCustomerId, long PersonalAddressId, long RuleId, long CourierLinkId, long CourierPaymentId);
+        CustomerWorld World, long OrderId, long CustomerId, long PhoneCustomerId, long PersonalAddressId, long RuleId, long CourierLinkId, long CourierPaymentId,
+        long ReceiptId);
 
     internal sealed record Probe(Expect Expect, Func<HttpClient, Victim, Task<HttpResponseMessage>> Send);
 
@@ -202,6 +203,15 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
             $"/api/cook/orders/{v.OrderId}/payment", Body(new { method = "cash" }), Ct)),
         ["POST /api/cook/menus/{id:long}/addresses/{addressId:long}/cash-paid"] = new(Expect.NotFound, (c, v) => c.PostAsync(
             $"/api/cook/menus/{v.World.MenuId}/addresses/{v.World.AddressId}/cash-paid", Body(new { }), Ct)),
+
+        // Card receipts (step 16).
+        ["GET /api/cook/orders/{id:long}/receipts"] = new(Expect.NotFound, (c, v) => c.GetAsync($"/api/cook/orders/{v.OrderId}/receipts", Ct)),
+        ["GET /api/cook/orders/{id:long}/receipts/{receiptId:long}/image"] = new(Expect.NotFound, (c, v) => c.GetAsync(
+            $"/api/cook/orders/{v.OrderId}/receipts/{v.ReceiptId}/image", Ct)),
+        ["POST /api/cook/orders/{id:long}/receipts/{receiptId:long}/confirm"] = new(Expect.NotFound, (c, v) => c.PostAsync(
+            $"/api/cook/orders/{v.OrderId}/receipts/{v.ReceiptId}/confirm", Body(new { }), Ct)),
+        ["POST /api/cook/orders/{id:long}/receipts/{receiptId:long}/reject"] = new(Expect.NotFound, (c, v) => c.PostAsync(
+            $"/api/cook/orders/{v.OrderId}/receipts/{v.ReceiptId}/reject", Body(new { reason = "x" }), Ct)),
     };
 
     private static MultipartFormDataContent Photo()
@@ -326,7 +336,8 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
         };
         db.Payments.Add(payment);
         await db.SaveChangesAsync(Ct);
-        return new Victim(world, orderId, customer.ProfileId!.Value, phoneCustomerId, homeId, ruleId, link.Id, payment.Id);
+        var receiptId = await Receipts.ReceiptSeed.AddAsync(services, world.Cook.CookId, customer.ProfileId!.Value, orderId, customer.UserId);
+        return new Victim(world, orderId, customer.ProfileId!.Value, phoneCustomerId, homeId, ruleId, link.Id, payment.Id, receiptId);
     }
 
     internal static async Task<string> SnapshotAsync(IServiceProvider services, Victim victim)
@@ -355,9 +366,11 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
             .Select(row => $"{row.Id}|{row.Status}|{row.Amount}").ToListAsync(Ct));
         var links = string.Join(';', await db.CourierLinks.IgnoreQueryFilters().Where(row => row.CookId == cookId).OrderBy(row => row.Id)
             .Select(row => $"{row.Id}|{row.Token}|{row.RevokedAt}").ToListAsync(Ct));
+        var receipts = string.Join(';', await db.PaymentReceipts.IgnoreQueryFilters().Where(row => row.CookId == cookId).OrderBy(row => row.Id)
+            .Select(row => $"{row.Id}|{row.Status}|{row.RejectReason}").ToListAsync(Ct));
         return string.Join(';', addresses) + $"#{order.Status}|{order.Total}|{order.PaidStatus}|{order.AddressId}"
             + $"#{menu.Status}|{menu.DeadlineAt}#" + string.Join(';', items) + "#" + string.Join(';', dishes) + "#" + string.Join(';', sets) + "#" + string.Join(';', setItems)
-            + $"#{rule.Threshold}|{rule.Active}#" + string.Join(';', groups) + "#" + string.Join(';', customers) + $"#{payments}#{links}";
+            + $"#{rule.Threshold}|{rule.Active}#" + string.Join(';', groups) + "#" + string.Join(';', customers) + $"#{payments}#{links}#{receipts}";
     }
 
     [Fact]

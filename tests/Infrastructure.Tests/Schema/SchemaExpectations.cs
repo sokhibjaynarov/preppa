@@ -21,6 +21,7 @@ public static class SchemaExpectations
 
         // Step 17: sets, their composition, and a set's composition copied onto a menu row.
         "dish_sets", "dish_set_items", "daily_menu_set_items",
+        "payment_receipts", "receipt_deletions",
     ];
 
     /// <summary>Money in whole so'm: every one of these is bigint.</summary>
@@ -32,6 +33,7 @@ public static class SchemaExpectations
         "orders.subtotal", "orders.delivery_fee", "orders.discount", "orders.total",
         "order_items.unit_price", "order_items.line_total",
         "bonus_applications.amount", "ledger_entries.amount", "payments.amount", "invoices.amount", "invoices.monthly_price", "invoices.per_order_price",
+        "payment_receipts.amount_at_upload", "payment_receipts.confirmed_amount",
         "v_cook_daily_stats.gmv",
     ];
 
@@ -101,6 +103,13 @@ public static class SchemaExpectations
         new("bonus_applications", "rule_id, order_id", null, false),
         new("outbox_messages", "alert_key, chat_id", "alert_key IS NOT NULL", false),
 
+        // Step 16: one live (pending or confirmed) receipt per order; a repeated upload creates one row; an R2 object
+        // is queued for deletion once.
+        new("payment_receipts", "order_id", "status = ANY (ARRAY['pending'::text, 'confirmed'::text])", false),
+        new("payment_receipts", "cook_id, client_request_id", null, false),
+        new("payment_receipts", "object_key", null, false),
+        new("receipt_deletions", "object_key", null, false),
+
         // Required by REFRESH MATERIALIZED VIEW CONCURRENTLY.
         new("v_cook_daily_stats", "cook_id, date", null, false),
 
@@ -130,6 +139,11 @@ public static class SchemaExpectations
 
         // Step 10: a customer's payment history, newest first.
         new("payments", ["cook_customer_id", "created_at"]),
+
+        // Step 16: an order's receipts; PurgeExpiredReceipts by age; the deletion queue by due time.
+        new("payment_receipts", ["order_id"]),
+        new("payment_receipts", ["created_at"]),
+        new("receipt_deletions", ["next_attempt_at"]),
     ];
 
     /// <summary>Non-unique partial indexes, each serving one lookup over a subset of rows.</summary>

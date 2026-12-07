@@ -1,0 +1,156 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import type { CookReceipt, CookReceipts } from '../../api/types.ts'
+import { dateTime, money } from '../../format.ts'
+import { t } from '../../i18n/index.ts'
+import { placeName } from '../../ui/address.ts'
+import { StatusPill } from '../../ui/display.tsx'
+import { ReceiptImage } from '../../ui/ReceiptImage.tsx'
+import { Alert, Button, Confirm, ErrorText, Loading, Screen, Section, TextArea } from '../../ui/ui.tsx'
+import { useImpersonation, useReadOnly } from '../impersonation.ts'
+import { keys, useReceipts, useSave } from '../queries.ts'
+import { useApi } from '../routes.ts'
+import { receiptTone, statusTone } from './orderTones.ts'
+
+/** The longest reason the server keeps (and sends to the customer). */
+const maxReason = 200
+
+/**
+ * "Chek" (step 16): the receipt the customer sent for a card order, to check against the bank app and accept or turn
+ * down. Accepting pays the order (after the close; before it, at the close); a reason goes to the customer as written.
+ * The image is the cook's only: an admin acting as the cook sees the receipt's state, never the picture.
+ */
+export function ReceiptScreen({ orderId, menuId }: { orderId: number; menuId: number }) {
+  const api = useApi()
+  const client = useQueryClient()
+  const readOnly = useReadOnly()
+  const impersonating = useImpersonation() !== null
+  const receipts = useReceipts(orderId)
+  const [reason, setReason] = useState('')
+  const refresh = [keys.orders(menuId), keys.summary(menuId), keys.today, keys.customers]
+  const show = (result: CookReceipts) => client.setQueryData(keys.receipts(orderId), result)
+  const confirm = useSave((receiptId: number) => api.post<CookReceipts>(`/api/cook/orders/${orderId}/receipts/${receiptId}/confirm`), refresh, show, {
+    done: 'receiptConfirmedPill',
+  })
+  const reject = useSave(
+    (receiptId: number) => api.post<CookReceipts>(`/api/cook/orders/${orderId}/receipts/${receiptId}/reject`, { reason: reason.trim() || null }),
+    refresh,
+    (result) => {
+      show(result)
+      setReason('')
+    },
+    { done: 'receiptRejectedDone' },
+  )
+
+  const data = receipts.data
+  const [latest, ...earlier] = data?.receipts ?? []
+  const order = data?.order
+  const imagePath = (receipt: CookReceipt) => `/api/cook/orders/${orderId}/receipts/${receipt.id}/image`
+
+  return (
+    <Screen title={t('orderTitle', { id: String(orderId) })}>
+      {receipts.isPending && <Loading />}
+      <ErrorText error={receipts.error} onRetry={() => void receipts.refetch()} />
+      {order && (
+        <>
+          <Section>
+            <p className="mb-1 text-sm break-words text-tg-hint">
+              {order.customerName} · {placeName({ name: order.addressName, hidden: order.address?.hidden })}
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              <StatusPill tone={order.status === 'cancelled' ? 'danger' : statusTone[order.status]}>{t(`order_${order.status}`)}</StatusPill>
+              {latest && <StatusPill tone={receiptTone[latest.status]}>{t(`receiptStatus_${latest.status}`)}</StatusPill>}
+            </div>
+          </Section>
+          <Section title={t('custCartItems')}>
+            <ul className="mb-3 divide-y divide-tg-line">
+              {order.items.map((item) => (
+                <li key={item.menuItemId} className="flex justify-between gap-3 py-2">
+                  <span className="min-w-0 break-words">
+                    {item.name} × {item.qty}
+                  </span>
+                  <span className="shrink-0 font-semibold">{t('sum', { sum: money(item.lineTotal) })}</span>
+                </li>
+              ))}
+            </ul>
+            <p>{t('custPaymentLine', { payment: t(`pay_${order.paymentMethod}`) })}</p>
+            <p className="mt-3 border-t border-tg-line pt-3 text-xl font-extrabold">{t('totalSum', { sum: money(order.total) })}</p>
+          </Section>
+          <Section title={t('receiptTitle')}>
+            {!latest ? (
+              <p className="text-tg-hint">{t('receiptNone')}</p>
+            ) : (
+              <>
+                <p className="mb-2 text-sm text-tg-hint">{t('receiptSentAt', { time: dateTime(latest.createdAt) })}</p>
+                <Facts receipt={latest} total={order.total} />
+                {impersonating ? (
+                  <p className="mb-3 rounded-card bg-tg-bg px-4 py-6 text-center text-sm text-tg-hint">{t('receiptImageHidden')}</p>
+                ) : (
+                  <div className="mb-3">
+                    <ReceiptImage api={api} path={imagePath(latest)} alt={t('receiptTitle')} />
+                  </div>
+                )}
+                {latest.status === 'rejected' && latest.rejectReason && <Alert text={t('receiptRejectedReason', { reason: latest.rejectReason })} />}
+                {latest.status === 'pending' && !readOnly && order.status !== 'cancelled' && (
+                  <>
+                    <TextArea label={t('receiptRejectReason')} placeholder={t('receiptRejectPlaceholder')} maxLength={maxReason} value={reason} onChange={setReason} />
+                    <div className="grid grid-cols-1 gap-2">
+                      <Confirm
+                        label={t('receiptConfirm')}
+                        confirmLabel={t('receiptConfirmQuestion')}
+                        hint={t('receiptConfirmHint')}
+                        tone="neutral"
+                        primary
+                        busy={confirm.isPending}
+                        onConfirm={() => confirm.mutate(latest.id)}
+                      />
+                      <Button variant="danger" block busy={reject.isPending} onClick={() => reject.mutate(latest.id)}>
+                        {t('receiptReject')}
+                      </Button>
+                    </div>
+                    <ErrorText error={confirm.error ?? reject.error} />
+                  </>
+                )}
+              </>
+            )}
+          </Section>
+          {earlier.length > 0 && (
+            <Section title={t('receiptHistory')} labelled>
+              <ul className="divide-y divide-tg-line">
+                {earlier.map((receipt) => (
+                  <li key={receipt.id} className="py-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusPill tone={receiptTone[receipt.status]}>{t(`receiptStatus_${receipt.status}`)}</StatusPill>
+                      <span className="text-sm text-tg-hint">{dateTime(receipt.createdAt)}</span>
+                    </div>
+                    {receipt.rejectReason && <p className="mt-1 text-sm break-words">{t('receiptRejectedReason', { reason: receipt.rejectReason })}</p>}
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
+        </>
+      )}
+    </Screen>
+  )
+}
+
+/** What to check against the bank app: a total changed since the receipt was sent, and a card changed since. */
+function Facts({ receipt, total }: { receipt: CookReceipt; total: number }) {
+  const notes: string[] = []
+  if (receipt.amountChanged) notes.push(t('receiptAmountChanged', { old: money(receipt.amountAtUpload), new: money(total) }))
+  else notes.push(t('receiptSum', { sum: money(receipt.amountAtUpload) }))
+  if (receipt.cardChanged && receipt.cardLast4) notes.push(t('receiptCardChanged', { last4: receipt.cardLast4 }))
+  return (
+    <ul className="mb-3 grid gap-1">
+      {notes.map((note, index) => (
+        <li
+          key={note}
+          className={index === 0 && !receipt.amountChanged ? 'text-sm text-tg-hint' : 'rounded-control bg-warning/15 px-3 py-2 text-sm font-semibold break-words text-warning'}
+        >
+          {note}
+        </li>
+      ))}
+    </ul>
+  )
+}

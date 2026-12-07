@@ -17,7 +17,7 @@ public sealed class ImageUploads(IImageStore store, ImageGate gate)
     }
 
     /// <summary>Stops reading one byte past the limit, so an oversized upload is never buffered whole.</summary>
-    private static async Task<byte[]> ReadAtMostAsync(Stream content, int limit, CancellationToken cancellationToken)
+    internal static async Task<byte[]> ReadAtMostAsync(Stream content, int limit, CancellationToken cancellationToken)
     {
         using var buffer = new MemoryStream();
         var chunk = new byte[81920];

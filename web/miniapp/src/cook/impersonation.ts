@@ -38,7 +38,7 @@ export function readOnlyRefusal(): ApiError {
 /** Reads go through; every write is refused without a request (any direct call, not only `useSave`). */
 export function readOnlyApi(api: ApiClient): ApiClient {
   const refuse = () => Promise.reject(readOnlyRefusal())
-  return { get: api.get, post: refuse, put: refuse, patch: refuse, delete: refuse, upload: refuse }
+  return { get: api.get, post: refuse, put: refuse, patch: refuse, delete: refuse, upload: refuse, postForm: refuse, blob: api.blob }
 }
 
 /**
@@ -60,5 +60,7 @@ export function endsOnUnauthorized(api: ApiClient, onEnded: () => void): ApiClie
     patch: (path, body) => watch(api.patch(path, body)),
     delete: (path) => watch(api.delete(path)),
     upload: (path, file) => watch(api.upload(path, file)),
+    postForm: (path, form) => watch(api.postForm(path, form)),
+    blob: (path, signal) => watch(api.blob(path, signal)),
   }
 }

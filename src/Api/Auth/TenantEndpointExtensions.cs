@@ -19,7 +19,8 @@ public static class TenantEndpointExtensions
     /// group-attach link, read or rotated (either hands out the token that links a group to the cook), a phone
     /// customer's personal address, created, edited or deactivated (the admin never sees it: <see cref="CookViewer"/>, so
     /// must not write it either), and step 13's courier link, made ("O'zim yetkazaman" too) or revoked: its token opens
-    /// the personal stops and phones to whoever holds it (the courier list shows an impersonating admin no URL either).
+    /// the personal stops and phones to whoever holds it (the courier list shows an impersonating admin no URL either),
+    /// and step 16's card receipt image (personal financial data: only the cook and the customer see it).
     /// "Mijoz ko'rinishi" is refused by its own endpoint (<c>POST /api/auth/miniapp/preview</c>), outside the cook groups.
     /// </summary>
     public static IReadOnlySet<string> ImpersonationForbidden { get; } = new[]
@@ -34,6 +35,7 @@ public static class TenantEndpointExtensions
         "POST /api/cook/customers/{id:long}/addresses/{addressId:long}/deactivate",
         "POST /api/cook/menus/{id:long}/courier-links",
         "POST /api/cook/courier-links/{id:long}/revoke",
+        "GET /api/cook/orders/{id:long}/receipts/{receiptId:long}/image",
     }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>

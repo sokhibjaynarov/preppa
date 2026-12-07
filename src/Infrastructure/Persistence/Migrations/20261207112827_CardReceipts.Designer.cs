@@ -12,8 +12,8 @@ using Oshpazim.Infrastructure.Persistence;
 namespace Oshpazim.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(OshpazimDbContext))]
-    [Migration("20261207113102_Sets")]
-    partial class Sets
+    [Migration("20261207112827_CardReceipts")]
+    partial class CardReceipts
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -69,7 +69,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
 
                     b.ToTable("events", null, t =>
                         {
-                            t.HasCheckConstraint("ck_events_type", "type IN ('menu_published', 'order_created', 'order_cancelled', 'menu_closed', 'summary_sent', 'payment_marked', 'cook_registered', 'group_linked', 'group_unlinked')");
+                            t.HasCheckConstraint("ck_events_type", "type IN ('menu_published', 'order_created', 'order_cancelled', 'menu_closed', 'summary_sent', 'payment_marked', 'cook_registered', 'group_linked', 'group_unlinked', 'receipt_uploaded', 'receipt_confirmed', 'receipt_rejected')");
                         });
                 });
 
@@ -1319,6 +1319,192 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Oshpazim.Domain.Finance.PaymentReceipt", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("AmountAtUpload")
+                        .HasColumnType("bigint")
+                        .HasColumnName("amount_at_upload");
+
+                    b.Property<string>("CardHolder")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("card_holder");
+
+                    b.Property<string>("CardLast4")
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)")
+                        .HasColumnName("card_last4");
+
+                    b.Property<Guid>("ClientRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("client_request_id");
+
+                    b.Property<long?>("ConfirmedAmount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("confirmed_amount");
+
+                    b.Property<long>("CookCustomerId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cook_customer_id");
+
+                    b.Property<long>("CookId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("cook_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<long?>("DecidedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("decided_by");
+
+                    b.Property<string>("KeyId")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("key_id");
+
+                    b.Property<string>("ObjectKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("object_key");
+
+                    b.Property<long>("OrderId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("order_id");
+
+                    b.Property<long?>("PaymentId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("payment_id");
+
+                    b.Property<string>("RejectReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reject_reason");
+
+                    b.Property<int>("SizeBytes")
+                        .HasColumnType("integer")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<long>("UploadedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("uploaded_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_payment_receipts");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_payment_receipts_created_at");
+
+                    b.HasIndex("DecidedBy")
+                        .HasDatabaseName("ix_payment_receipts_decided_by");
+
+                    b.HasIndex("ObjectKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_payment_receipts_object_key");
+
+                    b.HasIndex("UploadedBy")
+                        .HasDatabaseName("ix_payment_receipts_uploaded_by");
+
+                    b.HasIndex("CookCustomerId", "CookId")
+                        .HasDatabaseName("ix_payment_receipts_cook_customer_id_cook_id");
+
+                    b.HasIndex("CookId", "ClientRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_payment_receipts_cook_id_client_request_id");
+
+                    b.HasIndex("OrderId", "CookId")
+                        .HasDatabaseName("ix_payment_receipts_order_id_cook_id");
+
+                    b.HasIndex("PaymentId", "CookId")
+                        .HasDatabaseName("ix_payment_receipts_payment_id_cook_id");
+
+                    b.HasIndex(new[] { "OrderId" }, "ux_payment_receipts_live_order")
+                        .IsUnique()
+                        .HasDatabaseName("ux_payment_receipts_live_order")
+                        .HasFilter("status IN ('pending', 'confirmed')");
+
+                    b.ToTable("payment_receipts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_payment_receipts_amounts_non_negative", "amount_at_upload >= 0 AND (confirmed_amount IS NULL OR confirmed_amount >= 0)");
+
+                            t.HasCheckConstraint("ck_payment_receipts_confirmed_amount", "(status = 'confirmed') = (confirmed_amount IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_payment_receipts_size_positive", "size_bytes > 0");
+
+                            t.HasCheckConstraint("ck_payment_receipts_status", "status IN ('pending', 'confirmed', 'rejected')");
+                        });
+                });
+
+            modelBuilder.Entity("Oshpazim.Domain.Finance.ReceiptDeletion", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("LastError")
+                        .HasColumnType("text")
+                        .HasColumnName("last_error");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("ObjectKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("object_key");
+
+                    b.HasKey("Id")
+                        .HasName("pk_receipt_deletions");
+
+                    b.HasIndex("NextAttemptAt")
+                        .HasDatabaseName("ix_receipt_deletions_next_attempt_at");
+
+                    b.HasIndex("ObjectKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_receipt_deletions_object_key");
+
+                    b.ToTable("receipt_deletions", (string)null);
+                });
+
             modelBuilder.Entity("Oshpazim.Domain.Menus.DailyMenu", b =>
                 {
                     b.Property<long>("Id")
@@ -1379,11 +1565,6 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("publish_at");
 
-                    b.Property<string>("SellMode")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("sell_mode");
-
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("text")
@@ -1406,8 +1587,6 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.ToTable("daily_menus", null, t =>
                         {
                             t.HasCheckConstraint("ck_daily_menus_close_failures_non_negative", "close_failures >= 0");
-
-                            t.HasCheckConstraint("ck_daily_menus_sell_mode", "sell_mode IN ('separate', 'sets', 'mixed')");
 
                             t.HasCheckConstraint("ck_daily_menus_status", "status IN ('draft', 'scheduled', 'open', 'closed', 'delivered', 'cancelled')");
                         });
@@ -1433,15 +1612,9 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
-                    b.Property<long?>("DishId")
+                    b.Property<long>("DishId")
                         .HasColumnType("bigint")
                         .HasColumnName("dish_id");
-
-                    b.Property<bool>("Listed")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(true)
-                        .HasColumnName("listed");
 
                     b.Property<long>("MenuId")
                         .HasColumnType("bigint")
@@ -1454,10 +1627,6 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.Property<long>("Price")
                         .HasColumnType("bigint")
                         .HasColumnName("price");
-
-                    b.Property<long?>("SetId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("set_id");
 
                     b.Property<int>("SoldCount")
                         .HasColumnType("integer")
@@ -1479,79 +1648,13 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.HasIndex("MenuId", "CookId")
                         .HasDatabaseName("ix_daily_menu_items_menu_id_cook_id");
 
-                    b.HasIndex("MenuId", "DishId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_daily_menu_items_menu_id_dish_id")
-                        .HasFilter("dish_id IS NOT NULL");
-
-                    b.HasIndex("MenuId", "SetId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_daily_menu_items_menu_id_set_id")
-                        .HasFilter("set_id IS NOT NULL");
-
-                    b.HasIndex("SetId", "CookId")
-                        .HasDatabaseName("ix_daily_menu_items_set_id_cook_id");
-
                     b.ToTable("daily_menu_items", null, t =>
                         {
-                            t.HasCheckConstraint("ck_daily_menu_items_dish_or_set", "(dish_id IS NULL) <> (set_id IS NULL)");
-
                             t.HasCheckConstraint("ck_daily_menu_items_portion_limit_positive", "portion_limit > 0");
 
                             t.HasCheckConstraint("ck_daily_menu_items_price_non_negative", "price >= 0");
 
                             t.HasCheckConstraint("ck_daily_menu_items_sold_count_within_limit", "sold_count >= 0 AND (portion_limit IS NULL OR sold_count <= portion_limit)");
-                        });
-                });
-
-            modelBuilder.Entity("Oshpazim.Domain.Menus.DailyMenuSetItem", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<long>("CookId")
-                        .IsConcurrencyToken()
-                        .HasColumnType("bigint")
-                        .HasColumnName("cook_id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at")
-                        .HasDefaultValueSql("now()");
-
-                    b.Property<long>("DishId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("dish_id");
-
-                    b.Property<long>("MenuItemId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("menu_item_id");
-
-                    b.Property<int>("Qty")
-                        .HasColumnType("integer")
-                        .HasColumnName("qty");
-
-                    b.HasKey("Id")
-                        .HasName("pk_daily_menu_set_items");
-
-                    b.HasIndex("DishId", "CookId")
-                        .HasDatabaseName("ix_daily_menu_set_items_dish_id_cook_id");
-
-                    b.HasIndex("MenuItemId", "CookId")
-                        .HasDatabaseName("ix_daily_menu_set_items_menu_item_id_cook_id");
-
-                    b.HasIndex("MenuItemId", "DishId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_daily_menu_set_items_menu_item_id_dish_id");
-
-                    b.ToTable("daily_menu_set_items", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_daily_menu_set_items_qty_range", "qty BETWEEN 1 AND 9");
                         });
                 });
 
@@ -1616,126 +1719,11 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
 
                     b.ToTable("dishes", null, t =>
                         {
-                            t.HasCheckConstraint("ck_dishes_category", "category IN ('first_course', 'second_course', 'salad', 'drink', 'dessert', 'other')");
+                            t.HasCheckConstraint("ck_dishes_category", "category IN ('first_course', 'second_course', 'salad', 'drink', 'dessert')");
 
                             t.HasCheckConstraint("ck_dishes_default_limit_positive", "default_limit > 0");
 
                             t.HasCheckConstraint("ck_dishes_price_non_negative", "price >= 0");
-                        });
-                });
-
-            modelBuilder.Entity("Oshpazim.Domain.Menus.DishSet", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<bool>("Archived")
-                        .HasColumnType("boolean")
-                        .HasColumnName("archived");
-
-                    b.Property<long>("CookId")
-                        .IsConcurrencyToken()
-                        .HasColumnType("bigint")
-                        .HasColumnName("cook_id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at")
-                        .HasDefaultValueSql("now()");
-
-                    b.Property<int?>("DefaultLimit")
-                        .HasColumnType("integer")
-                        .HasColumnName("default_limit");
-
-                    b.Property<string>("Description")
-                        .HasColumnType("text")
-                        .HasColumnName("description");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("name");
-
-                    b.Property<string>("PhotoKey")
-                        .HasColumnType("text")
-                        .HasColumnName("photo_key");
-
-                    b.Property<long>("Price")
-                        .HasColumnType("bigint")
-                        .HasColumnName("price");
-
-                    b.HasKey("Id")
-                        .HasName("pk_dish_sets");
-
-                    b.HasAlternateKey("Id", "CookId")
-                        .HasName("ak_dish_sets_id_cook_id");
-
-                    b.HasIndex("CookId")
-                        .HasDatabaseName("ix_dish_sets_cook_id");
-
-                    b.ToTable("dish_sets", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_dish_sets_default_limit_positive", "default_limit > 0");
-
-                            t.HasCheckConstraint("ck_dish_sets_name_length", "char_length(name) BETWEEN 1 AND 80");
-
-                            t.HasCheckConstraint("ck_dish_sets_price_positive", "price >= 1");
-                        });
-                });
-
-            modelBuilder.Entity("Oshpazim.Domain.Menus.DishSetItem", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<long>("CookId")
-                        .IsConcurrencyToken()
-                        .HasColumnType("bigint")
-                        .HasColumnName("cook_id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at")
-                        .HasDefaultValueSql("now()");
-
-                    b.Property<long>("DishId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("dish_id");
-
-                    b.Property<int>("Qty")
-                        .HasColumnType("integer")
-                        .HasColumnName("qty");
-
-                    b.Property<long>("SetId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("set_id");
-
-                    b.HasKey("Id")
-                        .HasName("pk_dish_set_items");
-
-                    b.HasIndex("DishId", "CookId")
-                        .HasDatabaseName("ix_dish_set_items_dish_id_cook_id");
-
-                    b.HasIndex("SetId", "CookId")
-                        .HasDatabaseName("ix_dish_set_items_set_id_cook_id");
-
-                    b.HasIndex("SetId", "DishId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_dish_set_items_set_id_dish_id");
-
-                    b.ToTable("dish_set_items", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_dish_set_items_qty_range", "qty BETWEEN 1 AND 9");
                         });
                 });
 
@@ -3295,6 +3283,52 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_payments_orders_order_id_cook_id");
                 });
 
+            modelBuilder.Entity("Oshpazim.Domain.Finance.PaymentReceipt", b =>
+                {
+                    b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
+                        .WithMany()
+                        .HasForeignKey("CookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payment_receipts_cooks_cook_id");
+
+                    b.HasOne("Oshpazim.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("DecidedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_payment_receipts_users_decided_by");
+
+                    b.HasOne("Oshpazim.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UploadedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payment_receipts_users_uploaded_by");
+
+                    b.HasOne("Oshpazim.Domain.Cooks.CookCustomer", null)
+                        .WithMany()
+                        .HasForeignKey("CookCustomerId", "CookId")
+                        .HasPrincipalKey("Id", "CookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payment_receipts_cook_customers_cook_customer_id_cook_id");
+
+                    b.HasOne("Oshpazim.Domain.Orders.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId", "CookId")
+                        .HasPrincipalKey("Id", "CookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payment_receipts_orders_order_id_cook_id");
+
+                    b.HasOne("Oshpazim.Domain.Finance.Payment", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentId", "CookId")
+                        .HasPrincipalKey("Id", "CookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_payment_receipts_payments_payment_id_cook_id");
+                });
+
             modelBuilder.Entity("Oshpazim.Domain.Menus.DailyMenu", b =>
                 {
                     b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
@@ -3312,6 +3346,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasForeignKey("DishId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
                         .HasConstraintName("fk_daily_menu_items_dishes_dish_id_cook_id");
 
                     b.HasOne("Oshpazim.Domain.Menus.DailyMenu", null)
@@ -3321,32 +3356,6 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_daily_menu_items_daily_menus_menu_id_cook_id");
-
-                    b.HasOne("Oshpazim.Domain.Menus.DishSet", null)
-                        .WithMany()
-                        .HasForeignKey("SetId", "CookId")
-                        .HasPrincipalKey("Id", "CookId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_daily_menu_items_dish_sets_set_id_cook_id");
-                });
-
-            modelBuilder.Entity("Oshpazim.Domain.Menus.DailyMenuSetItem", b =>
-                {
-                    b.HasOne("Oshpazim.Domain.Menus.Dish", null)
-                        .WithMany()
-                        .HasForeignKey("DishId", "CookId")
-                        .HasPrincipalKey("Id", "CookId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_daily_menu_set_items_dishes_dish_id_cook_id");
-
-                    b.HasOne("Oshpazim.Domain.Menus.DailyMenuItem", null)
-                        .WithMany()
-                        .HasForeignKey("MenuItemId", "CookId")
-                        .HasPrincipalKey("Id", "CookId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_daily_menu_set_items_daily_menu_items_menu_item_id_cook_id");
                 });
 
             modelBuilder.Entity("Oshpazim.Domain.Menus.Dish", b =>
@@ -3357,35 +3366,6 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_dishes_cooks_cook_id");
-                });
-
-            modelBuilder.Entity("Oshpazim.Domain.Menus.DishSet", b =>
-                {
-                    b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
-                        .WithMany()
-                        .HasForeignKey("CookId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_dish_sets_cooks_cook_id");
-                });
-
-            modelBuilder.Entity("Oshpazim.Domain.Menus.DishSetItem", b =>
-                {
-                    b.HasOne("Oshpazim.Domain.Menus.Dish", null)
-                        .WithMany()
-                        .HasForeignKey("DishId", "CookId")
-                        .HasPrincipalKey("Id", "CookId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_dish_set_items_dishes_dish_id_cook_id");
-
-                    b.HasOne("Oshpazim.Domain.Menus.DishSet", null)
-                        .WithMany()
-                        .HasForeignKey("SetId", "CookId")
-                        .HasPrincipalKey("Id", "CookId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_dish_set_items_dish_sets_set_id_cook_id");
                 });
 
             modelBuilder.Entity("Oshpazim.Domain.Menus.MenuPost", b =>

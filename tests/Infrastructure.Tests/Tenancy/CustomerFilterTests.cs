@@ -14,7 +14,7 @@ namespace Oshpazim.Infrastructure.Tests.Tenancy;
 public sealed class CustomerFilterTests(IsolationFixture data) : IClassFixture<IsolationFixture>
 {
     /// <summary>Tables a customer session narrows to the customer's own rows.</summary>
-    private static readonly Type[] CustomerOwned = [typeof(Address), typeof(CookCustomer), typeof(Order), typeof(OrderItem), typeof(LedgerEntry), typeof(Payment), typeof(DebtNotice)];
+    private static readonly Type[] CustomerOwned = [typeof(Address), typeof(CookCustomer), typeof(Order), typeof(OrderItem), typeof(LedgerEntry), typeof(Payment), typeof(PaymentReceipt), typeof(DebtNotice)];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -38,6 +38,7 @@ public sealed class CustomerFilterTests(IsolationFixture data) : IClassFixture<I
         Assert.Empty(await db.OrderItems.ToListAsync(Ct));
         Assert.Empty(await db.LedgerEntries.ToListAsync(Ct));
         Assert.Empty(await db.Payments.ToListAsync(Ct));
+        Assert.Empty(await db.PaymentReceipts.ToListAsync(Ct));
         var profile = Assert.Single(await db.CookCustomers.ToListAsync(Ct));
         Assert.Equal(data.SharedUserId, profile.UserId);
 
@@ -55,6 +56,7 @@ public sealed class CustomerFilterTests(IsolationFixture data) : IClassFixture<I
         Assert.NotEmpty(await db.OrderItems.ToListAsync(Ct));
         Assert.NotEmpty(await db.LedgerEntries.ToListAsync(Ct));
         Assert.Equal([data.A.PaymentId], await db.Payments.Select(payment => payment.Id).ToListAsync(Ct));
+        Assert.Equal([data.A.OrderId], await db.PaymentReceipts.Select(receipt => receipt.OrderId).ToListAsync(Ct));
         Assert.Equal([data.A.CookCustomerId], await db.CookCustomers.Select(profile => profile.Id).ToListAsync(Ct));
     }
 

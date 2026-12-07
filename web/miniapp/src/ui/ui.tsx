@@ -177,11 +177,31 @@ export function InlineRow({ action, children }: { action: ReactNode; children: R
   )
 }
 
-export function TextArea({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+export function TextArea({
+  label,
+  value,
+  onChange,
+  maxLength,
+  placeholder,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  maxLength?: number
+  placeholder?: string
+}) {
   const id = useId()
   return (
     <FieldShell id={id} label={label}>
-      <textarea id={id} className={control} value={value} rows={2} onChange={(event) => onChange(event.target.value)} />
+      <textarea
+        id={id}
+        className={control}
+        value={value}
+        rows={2}
+        maxLength={maxLength}
+        placeholder={placeholder}
+        onChange={(event) => onChange(event.target.value)}
+      />
     </FieldShell>
   )
 }
@@ -253,6 +273,7 @@ export function Confirm({
   busy,
   compactLabel,
   tone = 'danger',
+  primary,
 }: {
   label: string
   confirmLabel: string
@@ -262,6 +283,8 @@ export function Confirm({
   /** A small red text action (visible text `compactLabel`, accessible name `label`) instead of the full-width button. */
   compactLabel?: string
   tone?: 'danger' | 'neutral'
+  /** The screen's main action (a neutral one): the first button is the primary one. */
+  primary?: boolean
 }) {
   const [asking, setAsking] = useState(false)
   const danger = tone === 'danger'
@@ -271,7 +294,7 @@ export function Confirm({
         {compactLabel}
       </Button>
     ) : (
-      <Button variant={danger ? 'danger' : 'secondary'} block onClick={() => setAsking(true)}>
+      <Button variant={danger ? 'danger' : primary ? 'primary' : 'secondary'} block onClick={() => setAsking(true)}>
         {label}
       </Button>
     )

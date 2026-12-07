@@ -1,6 +1,4 @@
 using System.Security.Claims;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Oshpazim.Api.Auth;
@@ -20,6 +18,7 @@ namespace Oshpazim.Api.Cooks;
 /// <param name="NotifyEachOrder">The platform bot tells the cook about every new order (else only the deadline summary).</param>
 /// <param name="DefaultDeliveryFee">Delivery to a personal address, whole so'm (SPEC "Manzillar va xarita"); null: unchanged. Sent (0 too) = the cook's explicit answer (start checklist).</param>
 /// <param name="DebtRemindersEnabled">"Haftalik qarz eslatmasi" (step 10): Friday 16:00 reminders to customers with a debt; null: unchanged.</param>
+/// <param name="CardBank">Step 16: the card's bank ("Uzcard", "Humo"…), optional, at most 32 characters; kept only with a number.</param>
 public sealed record CookSettingsRequest(
     int[]? WorkDays,
     TimeOnly? DefaultDeadline,
@@ -32,7 +31,8 @@ public sealed record CookSettingsRequest(
     Language Language,
     bool NotifyEachOrder = false,
     long? DefaultDeliveryFee = null,
-    bool? DebtRemindersEnabled = null);
+    bool? DebtRemindersEnabled = null,
+    string? CardBank = null);
 
 public sealed record SubscriptionResponse(CookStatus Status, DateTimeOffset? TrialEndsAt, string? PlanName, long? MonthlyPrice, long? PerOrderPrice);
 
@@ -48,6 +48,7 @@ public sealed record CookSettingsResponse(
     TimeOnly? DefaultDeliveryTo,
     string? CardNumber,
     string? CardHolder,
+    string? CardBank,
     bool CreditAllowed,
     bool CreditBlock,
     Language Language,
@@ -60,12 +61,13 @@ public sealed record CookSettingsResponse(
 
 /// <summary>
 /// Settings (SPEC "Oshpaz paneli" 10): work days, default deadline and delivery window, payment details
-/// (<c>{"card_number", "card_holder"}</c> in <c>cooks.payment_details</c>), credit, language, the cook's photo (R2),
+/// (<see cref="PaymentCard"/>: <c>{"card_number", "card_holder", "card_bank"}</c> in <c>cooks.payment_details</c>; step 16: one
+/// card, 16 digits passing Luhn, 400 <c>card_invalid</c>; an unchanged stored number is not checked again), credit, language, the cook's photo (R2),
 /// and — read only — subscription and bot status. Bot name and descriptions: <c>PATCH /api/cook/bot-profile</c>.
 /// </summary>
 public static class CookSettingsEndpoints
 {
-    public const int MaxCardHolder = 100;
+    public const int MaxCardHolder = PaymentCard.MaxHolder;
 
     public static IEndpointRouteBuilder MapCookSettingsEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -74,7 +76,7 @@ public static class CookSettingsEndpoints
         group.MapGet("settings", async (ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
             TypedResults.Ok(await LoadAsync(db, user.GetCookId(), urls, cancellationToken)));
 
-        group.MapPut("settings", async Task<Results<Ok<CookSettingsResponse>, ValidationProblem>> (
+        group.MapPut("settings", async Task<Results<Ok<CookSettingsResponse>, ValidationProblem, ProblemHttpResult>> (
             CookSettingsRequest request, ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, TimeProvider time, CancellationToken cancellationToken) =>
         {
             var errors = new Dictionary<string, string[]>();
@@ -84,15 +86,16 @@ public static class CookSettingsEndpoints
                 errors["workDays"] = ["One or more distinct days, 1 (Monday) to 7 (Sunday)."];
             }
 
-            var card = request.CardNumber is null ? null : new string(request.CardNumber.Where(c => c != ' ').ToArray());
-            if (card is { Length: > 0 } && (card.Length != 16 || !card.All(char.IsAsciiDigit)))
-            {
-                errors["cardNumber"] = ["16 digits."];
-            }
-
+            var cardInput = string.IsNullOrWhiteSpace(request.CardNumber) ? null : request.CardNumber;
+            var card = PaymentCard.Normalize(cardInput);
             if (request.CardHolder is { Length: > MaxCardHolder })
             {
                 errors["cardHolder"] = [$"At most {MaxCardHolder} characters."];
+            }
+
+            if (request.CardBank?.Trim() is { Length: > PaymentCard.MaxBank })
+            {
+                errors["cardBank"] = [$"At most {PaymentCard.MaxBank} characters."];
             }
 
             if (request.DefaultDeliveryFrom is { } from && request.DefaultDeliveryTo is { } to && from > to)
@@ -117,17 +120,24 @@ public static class CookSettingsEndpoints
 
             var cookId = user.GetCookId();
             var cook = await db.Cooks.Include(row => row.Owner).SingleAsync(row => row.Id == cookId, cancellationToken);
+
+            // Step 16: a new or changed number must be 16 digits passing Luhn; the stored one (maybe saved before the
+            // check) is not checked again, so it never blocks saving the other settings.
+            if (cardInput is not null && (card is null || (card != PaymentCard.Parse(cook.PaymentDetails)?.Number && !PaymentCard.PassesLuhn(card))))
+            {
+                return CookProblems.BadRequest("card_invalid", "The card number must be 16 digits of a real card.");
+            }
+
             cook.WorkDays = [.. workDays.Order()];
             cook.DefaultDeadline = request.DefaultDeadline;
             cook.DefaultDeliveryFrom = request.DefaultDeliveryFrom;
             cook.DefaultDeliveryTo = request.DefaultDeliveryTo;
-            cook.PaymentDetails = string.IsNullOrEmpty(card) && string.IsNullOrWhiteSpace(request.CardHolder)
+            cook.PaymentDetails = card is null
                 ? null
-                : new JsonObject
-                {
-                    ["card_number"] = string.IsNullOrEmpty(card) ? null : card,
-                    ["card_holder"] = string.IsNullOrWhiteSpace(request.CardHolder) ? null : request.CardHolder.Trim(),
-                }.ToJsonString();
+                : new PaymentCard(
+                    card,
+                    string.IsNullOrWhiteSpace(request.CardHolder) ? null : request.CardHolder.Trim(),
+                    string.IsNullOrWhiteSpace(request.CardBank) ? null : request.CardBank.Trim()).ToJson();
             cook.CreditAllowed = request.CreditAllowed;
             cook.CreditBlock = request.CreditBlock;
             cook.NotifyEachOrder = request.NotifyEachOrder;
@@ -204,17 +214,10 @@ public static class CookSettingsEndpoints
             .Select(row => new CookBotStatusResponse(row.Username, row.Status, row.HasMainWebApp == true))
             .FirstOrDefaultAsync(cancellationToken);
 
-        string? card = null, holder = null;
-        if (cook.PaymentDetails is { } details)
-        {
-            using var json = JsonDocument.Parse(details);
-            card = json.RootElement.TryGetProperty("card_number", out var number) ? number.GetString() : null;
-            holder = json.RootElement.TryGetProperty("card_holder", out var name) ? name.GetString() : null;
-        }
-
+        var card = PaymentCard.Parse(cook.PaymentDetails);
         return new CookSettingsResponse(
             cook.DisplayName, urls.For(cook.PhotoKey), cook.District, cook.WorkDays, cook.DefaultDeadline,
-            cook.DefaultDeliveryFrom, cook.DefaultDeliveryTo, card, holder, cook.CreditAllowed, cook.CreditBlock,
+            cook.DefaultDeliveryFrom, cook.DefaultDeliveryTo, card?.Number, card?.Holder, card?.Bank, cook.CreditAllowed, cook.CreditBlock,
             cook.Owner.Language,
             cook.NotifyEachOrder,
             cook.DefaultDeliveryFee,

@@ -11,4 +11,9 @@ public enum EventType
     CookRegistered,
     GroupLinked,
     GroupUnlinked,
+
+    /// <summary>Step 16: a customer uploaded a card payment receipt.</summary>
+    ReceiptUploaded,
+    ReceiptConfirmed,
+    ReceiptRejected,
 }
