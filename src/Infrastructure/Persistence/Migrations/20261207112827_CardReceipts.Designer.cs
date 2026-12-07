@@ -12,7 +12,7 @@ using Oshpazim.Infrastructure.Persistence;
 namespace Oshpazim.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(OshpazimDbContext))]
-    [Migration("20261207095315_CardReceipts")]
+    [Migration("20261207112827_CardReceipts")]
     partial class CardReceipts
     {
         /// <inheritdoc />
@@ -69,7 +69,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
 
                     b.ToTable("events", null, t =>
                         {
-                            t.HasCheckConstraint("ck_events_type", "type IN ('menu_published', 'order_created', 'order_cancelled', 'menu_closed', 'summary_sent', 'payment_marked', 'cook_registered', 'group_linked', 'group_unlinked')");
+                            t.HasCheckConstraint("ck_events_type", "type IN ('menu_published', 'order_created', 'order_cancelled', 'menu_closed', 'summary_sent', 'payment_marked', 'cook_registered', 'group_linked', 'group_unlinked', 'receipt_uploaded', 'receipt_confirmed', 'receipt_rejected')");
                         });
                 });
 
@@ -535,10 +535,24 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("bot_id");
 
+                    b.Property<bool>("CookChatAccess")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("cook_chat_access");
+
+                    b.Property<DateTimeOffset?>("CookChatAccessAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cook_chat_access_at");
+
                     b.Property<long>("CookId")
                         .IsConcurrencyToken()
                         .HasColumnType("bigint")
                         .HasColumnName("cook_id");
+
+                    b.Property<DateTimeOffset?>("CookStartHintAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cook_start_hint_at");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -2485,6 +2499,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.Property<string>("FailureAlert")
                         .HasColumnType("jsonb")
                         .HasColumnName("failure_alert");
+
+                    b.Property<long?>("FallbackBotId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("fallback_bot_id");
 
                     b.Property<string>("LastError")
                         .HasColumnType("text")

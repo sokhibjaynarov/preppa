@@ -325,8 +325,7 @@ public sealed class CustomerOrderTests(ApiPostgresFixture fixture)
 
         var placed = await CustomerApi.ReadAsync<CustomerPlacedOrderResponse>(Services, response);
         Assert.True(placed.CreditLimitExceeded);
-        var platformId = TelegramUpdates.PlatformBotId(Services);
-        var note = Assert.Single(await Outbox.MessagesAsync(fixture.Factory, platformId, world.Cook.OwnerTelegramId));
+        var note = Assert.Single(await Outbox.MessagesAsync(fixture.Factory, world.Cook.BotId, world.Cook.OwnerTelegramId));
         Assert.Equal("Sardor nasiya limitidan oshdi: qarz 65 000 so'm, limit 50 000 so'm. Buyurtma qabul qilindi.", note.Field("text"));
     }
 
@@ -355,7 +354,7 @@ public sealed class CustomerOrderTests(ApiPostgresFixture fixture)
         var placedChanged = await ChangeAsync(placerClient, placedId, "credit", (world.PlovItemId, 3));
 
         Assert.True(toCredit.CreditLimitExceeded && again.CreditLimitExceeded && placedChanged.CreditLimitExceeded);
-        var notes = (await Outbox.MessagesAsync(fixture.Factory, TelegramUpdates.PlatformBotId(Services), world.Cook.OwnerTelegramId))
+        var notes = (await Outbox.MessagesAsync(fixture.Factory, world.Cook.BotId, world.Cook.OwnerTelegramId))
             .Select(call => call.Field("text")!)
             .ToList();
         Assert.Equal(

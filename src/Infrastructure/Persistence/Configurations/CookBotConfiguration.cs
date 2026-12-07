@@ -18,5 +18,8 @@ internal sealed class CookBotConfiguration : IEntityTypeConfiguration<CookBot>
 
         // xmin as the concurrency token: the set-up worker and a token refresh never overwrite each other's save.
         builder.Property(bot => bot.Version).IsRowVersion();
+
+        // Existing bots start without access: the cook has to press Start in their own bot first.
+        builder.Property(bot => bot.CookChatAccess).HasDefaultValue(false);
     }
 }

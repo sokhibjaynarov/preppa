@@ -94,6 +94,29 @@ public sealed class OutboxRetryAfterTests(ApiPostgresFixture fixture)
         Assert.Equal(1, Calls(world.Cook.BotId, customer.TelegramId));
     }
 
+    [Theory]
+    [InlineData(403, "Forbidden: bot was blocked by the user")]
+    [InlineData(400, "Bad Request: chat not found")]
+    [InlineData(401, "Unauthorized")]
+    public async Task CustomerMessageRefused_NeverMovesToThePlatformBot_AndTheCooksAccessIsUntouched(int code, string description)
+    {
+        // A customer who blocked the cook's bot is not "the cook cannot be reached": no fallback row, no platform
+        // message, cook_chat_access stays on (SPEC "Oshpazga xabarlar qaysi botdan", error classification).
+        var (world, customer) = await SeedAsync();
+        var platformId = TelegramUpdates.PlatformBotId(Services);
+        fixture.Factory.Telegram.Enqueue(world.Cook.BotId, "sendMessage", FakeTelegramResponse.Error(code, description));
+
+        var id = await SendAsync(world.Cook.BotId, customer.TelegramId);
+        await Outbox.DrainedAsync(Services, customer.TelegramId);
+
+        var row = await ReadAsync(id);
+        Assert.Equal(world.Cook.BotId, row.BotId);
+        Assert.NotNull(row.FailedAt);
+        Assert.Equal(0, Calls(platformId, customer.TelegramId));
+        Assert.True(await WithDbAsync(db => db.CookBots.IgnoreQueryFilters()
+            .Where(bot => bot.BotId == world.Cook.BotId).Select(bot => bot.CookChatAccess).SingleAsync(Ct)));
+    }
+
     private async Task<(CustomerWorld World, SeededCustomer Customer)> SeedAsync()
     {
         var world = await CustomerApi.SeedWorldAsync(Services);

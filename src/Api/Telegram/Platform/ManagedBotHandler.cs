@@ -94,8 +94,13 @@ public sealed class ManagedBotHandler(
         await alerts.NotifyCookAsync(
             cookId,
             "platform.bot_ready",
-            async (language, ct) => new InlineKeyboardMarkup(InlineKeyboardButton.WithUrl(
-                await texts.GetAsync("platform.add_to_group_button", language, cookId, ct), groupLink)),
+            // First "open the bot": the bot may write to the cook only after they press Start (SPEC "Oshpazga xabarlar
+            // qaysi botdan"); then "add to a group".
+            async (language, ct) => new InlineKeyboardMarkup(new[]
+            {
+                new[] { InlineKeyboardButton.WithUrl(await texts.GetAsync("cook.hint.button", language, cookId, ct), CookMessenger.StartLink(username)) },
+                new[] { InlineKeyboardButton.WithUrl(await texts.GetAsync("platform.add_to_group_button", language, cookId, ct), groupLink) },
+            }),
             cancellationToken,
             ("username", username));
     }

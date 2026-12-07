@@ -16,13 +16,13 @@ using Oshpazim.Infrastructure.Persistence.Tenancy;
 namespace Oshpazim.Api.Deadlines;
 
 /// <summary>
-/// Everything the platform bot tells a cook about the day's orders (step 7 decision 6: all cook messages come from the
-/// platform bot; the cook's own bot talks to customers only): the deadline summary, a late order, a new order (when the
-/// cook asked for each one), the status 30 minutes before the deadline, and the replies to <c>/today</c> and
-/// <c>/summary</c>. Each is queued in the caller's transaction (<see cref="BotOutbox"/>).
+/// Everything the cook hears about the day's orders: the deadline summary, a late order, a new order (when the cook
+/// asked for each one), the status 30 minutes before the deadline, and the replies to <c>/today</c> and
+/// <c>/summary</c>. Sent through <see cref="CookMessenger"/>: from the cook's own bot once the cook pressed Start there,
+/// else from the platform bot (owner, 2026-12-07). Each is queued in the caller's transaction (<see cref="BotOutbox"/>).
 /// </summary>
 public sealed class CookNotifications(
-    OshpazimDbContext db, DeadlineSummary summary, PlatformAlerts alerts, BotTexts texts, TimeProvider time)
+    OshpazimDbContext db, DeadlineSummary summary, CookMessenger messenger, BotTexts texts, TimeProvider time)
 {
     /// <summary>
     /// The final summary, in the close transaction. Each message carries the owner alert "Deadline xulosasi
@@ -30,7 +30,7 @@ public sealed class CookNotifications(
     /// </summary>
     public async Task SummaryAsync(long menuId, long cookId, CancellationToken cancellationToken)
     {
-        if (await alerts.CookOwnerAsync(cookId, cancellationToken) is not { } owner)
+        if (await messenger.ChatAsync(cookId, cancellationToken) is not { } owner)
         {
             return;
         }
@@ -41,10 +41,8 @@ public sealed class CookNotifications(
             "owner.summary_failed",
             $"summary:{menuId}",
             new Dictionary<string, string> { ["cook"] = owner.CookName, ["date"] = Date(date) });
-        foreach (var message in await summary.RenderAsync(menuId, cookId, owner.Language, cancellationToken))
-        {
-            alerts.SendText(owner.TelegramUserId, message, failureAlert: failureAlert);
-        }
+        await messenger.SendAsync(
+            owner, await summary.RenderAsync(menuId, cookId, owner.Language, cancellationToken), cancellationToken, failureAlert: failureAlert);
 
         db.Events.Add(new AnalyticsEvent
         {
@@ -57,7 +55,7 @@ public sealed class CookNotifications(
     /// <summary>"Qo'shimcha buyurtma": who, which address, what, and the kitchen total now (not the whole summary again).</summary>
     public async Task LateOrderAsync(Order order, CancellationToken cancellationToken)
     {
-        if (await alerts.CookOwnerAsync(order.CookId, cancellationToken) is not { } owner)
+        if (await messenger.ChatAsync(order.CookId, cancellationToken) is not { } owner)
         {
             return;
         }
@@ -75,7 +73,7 @@ public sealed class CookNotifications(
             ("items", DeadlineSummary.Items(placed.Lines)),
             ("total", DeadlineSummary.Format(order.Total)),
             ("kitchen", string.Join('\n', data.Kitchen.Select(line => string.Create(CultureInfo.InvariantCulture, $"{line.Name} × {line.Qty}")))));
-        alerts.SendText(owner.TelegramUserId, text);
+        await messenger.SendAsync(owner, text, cancellationToken);
     }
 
     /// <summary>A new customer order, when the cook asked to hear about each one (<c>cooks.notify_each_order</c>).</summary>
@@ -83,14 +81,14 @@ public sealed class CookNotifications(
     {
         var wanted = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
             .Where(cook => cook.Id == order.CookId).Select(cook => cook.NotifyEachOrder).SingleAsync(cancellationToken);
-        if (!wanted || await alerts.CookOwnerAsync(order.CookId, cancellationToken) is not { } owner)
+        if (!wanted || await messenger.ChatAsync(order.CookId, cancellationToken) is not { } owner)
         {
             return;
         }
 
         var data = await summary.LoadAsync(order.MenuId, order.CookId, cancellationToken);
         var placed = data.Orders.Single(row => row.Id == order.Id);
-        alerts.SendText(owner.TelegramUserId, await texts.GetAsync(
+        await messenger.SendAsync(owner, await texts.GetAsync(
             "cook.new_order",
             owner.Language,
             order.CookId,
@@ -98,13 +96,13 @@ public sealed class CookNotifications(
             ("name", placed.CustomerName),
             ("address", data.Addresses[order.AddressId].Title),
             ("items", DeadlineSummary.Items(placed.Lines)),
-            ("total", DeadlineSummary.Format(order.Total))));
+            ("total", DeadlineSummary.Format(order.Total))), cancellationToken);
     }
 
     /// <summary>30 minutes before the deadline: orders so far, per address.</summary>
     public async Task DeadlineSoonAsync(long menuId, long cookId, CancellationToken cancellationToken)
     {
-        if (await alerts.CookOwnerAsync(cookId, cancellationToken) is not { } owner)
+        if (await messenger.ChatAsync(cookId, cancellationToken) is not { } owner)
         {
             return;
         }
@@ -119,15 +117,15 @@ public sealed class CookNotifications(
             ("orders", data.Orders.Count.ToString(CultureInfo.InvariantCulture)),
             ("total", DeadlineSummary.Format(data.Total))));
         await AppendAddressesAsync(text, data, owner.Language, cookId, cancellationToken);
-        alerts.SendText(owner.TelegramUserId, text.ToString());
+        await messenger.SendAsync(owner, text.ToString(), cancellationToken);
     }
 
     /// <summary><c>/today</c>: today's menu (Asia/Tashkent) in short — its state, orders and total, per address.</summary>
-    public async Task TodayAsync(long cookId, CookRecipient owner, CancellationToken cancellationToken)
+    public async Task TodayAsync(long cookId, CookChat owner, CancellationToken cancellationToken)
     {
         if (await TodayMenuAsync(cookId, cancellationToken) is not { } menu)
         {
-            alerts.SendText(owner.TelegramUserId, await texts.GetAsync("cook.no_menu_today", owner.Language, cookId, cancellationToken));
+            await messenger.SendAsync(owner, await texts.GetAsync("cook.no_menu_today", owner.Language, cookId, cancellationToken), cancellationToken);
             return;
         }
 
@@ -148,22 +146,19 @@ public sealed class CookNotifications(
             ("orders", data.Orders.Count.ToString(CultureInfo.InvariantCulture)),
             ("total", DeadlineSummary.Format(data.Total))));
         await AppendAddressesAsync(text, data, owner.Language, cookId, cancellationToken);
-        alerts.SendText(owner.TelegramUserId, text.ToString());
+        await messenger.SendAsync(owner, text.ToString(), cancellationToken);
     }
 
     /// <summary><c>/summary</c>: the summary of today's menu now — final after the deadline, else the current state.</summary>
-    public async Task CurrentSummaryAsync(long cookId, CookRecipient owner, CancellationToken cancellationToken)
+    public async Task CurrentSummaryAsync(long cookId, CookChat owner, CancellationToken cancellationToken)
     {
         if (await TodayMenuAsync(cookId, cancellationToken) is not { Status: MenuStatus.Open or MenuStatus.Closed or MenuStatus.Delivered } menu)
         {
-            alerts.SendText(owner.TelegramUserId, await texts.GetAsync("cook.no_menu_today", owner.Language, cookId, cancellationToken));
+            await messenger.SendAsync(owner, await texts.GetAsync("cook.no_menu_today", owner.Language, cookId, cancellationToken), cancellationToken);
             return;
         }
 
-        foreach (var message in await summary.RenderAsync(menu.Id, cookId, owner.Language, cancellationToken))
-        {
-            alerts.SendText(owner.TelegramUserId, message);
-        }
+        await messenger.SendAsync(owner, await summary.RenderAsync(menu.Id, cookId, owner.Language, cancellationToken), cancellationToken);
     }
 
     private async Task AppendAddressesAsync(StringBuilder text, SummaryData data, Language language, long cookId, CancellationToken cancellationToken)
