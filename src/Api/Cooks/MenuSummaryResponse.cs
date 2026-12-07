@@ -7,10 +7,21 @@ using Oshpazim.Domain.Orders;
 
 namespace Oshpazim.Api.Cooks;
 
-public sealed record SummaryKitchenLine(long MenuItemId, string Name, int Qty);
+/// <summary>A dish to cook, by dish (step 17): sets and alone added up, with the sources.</summary>
+public sealed record SummaryKitchenLine(long DishId, string Name, int Qty, List<SummaryKitchenSource> Sources);
+
+/// <param name="SetName">Null: the dish ordered alone.</param>
+public sealed record SummaryKitchenSource(string? SetName, int Qty);
+
+public sealed record SummarySetLine(long MenuItemId, string Name, int Qty);
+
+public sealed record SummaryComponentResponse(long DishId, string Name, int Qty);
+
+/// <summary>An order line on the packing list; a set carries its composition (each dish's count in one set).</summary>
+public sealed record SummaryPackingLine(long MenuItemId, string Name, int Qty, bool IsSet, List<SummaryComponentResponse> Components);
 
 public sealed record SummaryPackingOrder(
-    long OrderId, string CustomerName, List<SummaryKitchenLine> Items, string? Comment, List<string> Gifts, long Total,
+    long OrderId, string CustomerName, List<SummaryPackingLine> Items, string? Comment, List<string> Gifts, long Total,
     OrderPaymentMethod PaymentMethod, PaidStatus PaidStatus, bool Late);
 
 /// <summary>One stop of the delivery list (<see cref="SummaryAddress"/>): from the orders' address copies.</summary>
@@ -31,7 +42,7 @@ public sealed record SummaryAddressResponse(
 /// <param name="Final">The menu has closed: bonuses are applied and the lists are final.</param>
 public sealed record MenuSummaryResponse(
     long MenuId, DateOnly Date, MenuStatus Status, bool Final, int Orders, long Total,
-    List<SummaryKitchenLine> Kitchen, List<SummaryAddressResponse> Addresses)
+    List<SummaryKitchenLine> Kitchen, List<SummaryAddressResponse> Addresses, List<SummarySetLine> Sets)
 {
     /// <summary>
     /// The Mini App's "Xulosa" screen: the same data as the bot summary, as <paramref name="viewer"/> may see it
@@ -48,7 +59,8 @@ public sealed record MenuSummaryResponse(
             data.Final,
             data.Orders.Count,
             data.Total,
-            data.Kitchen.Select(line => new SummaryKitchenLine(line.MenuItemId, line.Name, line.Qty)).ToList(),
+            data.Kitchen.Select(line => new SummaryKitchenLine(
+                line.DishId, line.Name, line.Qty, line.Sources.Select(source => new SummaryKitchenSource(source.SetName, source.Qty)).ToList())).ToList(),
             data.AddressesInOrder.Select(address =>
             {
                 var place = CookAddressView.Of(address, viewer);
@@ -61,7 +73,9 @@ public sealed record MenuSummaryResponse(
                     orders.Select(order => new SummaryPackingOrder(
                         order.Id,
                         order.CustomerName,
-                        order.Lines.Select(line => new SummaryKitchenLine(line.MenuItemId, line.Name, line.Qty)).ToList(),
+                        order.Lines.Select(line => new SummaryPackingLine(
+                            line.MenuItemId, line.Name, line.Qty, line.IsSet,
+                            line.Components.Select(component => new SummaryComponentResponse(component.DishId, component.Name, component.Qty)).ToList())).ToList(),
                         order.Comment,
                         [.. order.Gifts],
                         order.Total,
@@ -69,6 +83,7 @@ public sealed record MenuSummaryResponse(
                         order.PaidStatus,
                         Late: data.Menu.ClosedAt is { } closedAt && order.CreatedAt > closedAt)).ToList(),
                     place.Hidden);
-            }).ToList());
+            }).ToList(),
+            data.SoldSets.Select(line => new SummarySetLine(line.MenuItemId, line.Name, line.Qty)).ToList());
     }
 }
