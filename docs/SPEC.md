@@ -109,7 +109,9 @@ Mijoz Mini App'ni guruhdagi post tugmasidan ochadi va uch qadamda buyurtma berad
 1. **Bugungi menyu** (`startapp=m_<menuId>` bilan ochiladi)
    - Oshpaz rasmi va nomi, sana, deadline'gacha qolgan vaqt (taymer), yetkazish vaqti oralig'i
    - Taom kartochkasi: rasm, nom, qisqa tarkib, narx, qolgan porsiya (limit bo'lsa), +/− tugmalari
-   - Kategoriyalar: 1-taom, 2-taom, salat, ichimlik, shirinlik
+   - Kategoriyalar: 1-taom, 2-taom, salat, ichimlik, shirinlik, non va boshqa (17-qadam)
+   - Setlar (17-qadam; menyuning sotuv usuliga qarab, "Setlar" bo'limi): `mixed` menyuda tepada "Setlar", pastda "Alohida taomlar" kategoriyalar bo'yicha; `sets` menyuda faqat setlar ("Bugun menyu faqat setlar bilan."). Set kartochkasi: rasm (yo'q bo'lsa belgi) va "N so'm tejaysiz" belgisi, nom, tarkib belgilari ("2 × Non"), set narxi va ustidan chizilgan alohida yig'indi, qolgan porsiya, Qo'shish/+/− tugmalari. Tugagan set xira va "Tugadi", sababi bilan ("Lag'mon tugadi"). Kategoriya chiplariga "Setlar" qo'shiladi
+   - Set ekrani ("Tarkibini ko'rish"): rasm, tarkib (taom × soni, har birining narxi), "Alohida olsangiz", "Set narxi", "Tejaysiz: N so'm · P%", "Set tarkibini o'zgartirib bo'lmaydi" (`mixed`da: "Boshqacha kerak bo'lsa, taomlarni alohida tanlang"), "Savatga qo'shish"
    - Pastda Telegram MainButton: "Buyurtma berish — 72 000 so'm"
    - Manzil bonus progressi, faqat mijozning tanlangan manzili umumiy bo'lsa: "IT Park, 3-qavat: 7/10 — yana 3 ta buyurtma bo'lsa, yetkazish tekin"
    - Deadline o'tgan bo'lsa: "Qabul yopildi", menyuni faqat ko'rish mumkin
@@ -118,7 +120,7 @@ Mijoz Mini App'ni guruhdagi post tugmasidan ochadi va uch qadamda buyurtma berad
    - Telefon har bir oshpazda alohida, shu oshpaz botiga kelgan contact bilan tasdiqlanadi (boshqa oshpazda tasdiqlangani hisobga olinmaydi)
    - Manzil ("Manzillar va xarita"ga qarang; 9-qadam): mijoz guruhdan kelgan va guruhga umumiy manzil bog'langan bo'lsa (`group_addresses`), o'sha manzillar taklif qilinadi; bitta bo'lsa, avtomatik tanlanadi. Aks holda mijoz xaritada nuqta tanlab, shaxsiy manzil yaratadi. Oshpazning boshqa umumiy manzillari ro'yxati ko'rinmaydi. Guruh posti tugmasi guruhni imzolangan havola bilan uzatadi: `m_<menuId>_g_<groupId>_<imzo>` (imzo — server kalitidan HMAC-SHA256, 16 hex belgi; ketma-ket `groupId`ni almashtirib boshqa guruh manzillarini ko'rib bo'lmaydi). 6-qadamdagi "Mening ofisim yo'q" so'rovi 9-qadamda olib tashlanadi: uning o'rnini shaxsiy manzil egallaydi
    - `requestWriteAccess`: oshpaz boti mijozga shaxsiy xabar yubora olishi uchun
-3. **Savat va tasdiqlash**: taomlar, izoh ("piyozsiz"), manzil (standart manzil oldindan tanlangan, almashtirish mumkin), jami summa, qo'llangan bonus, to'lov usuli (naqd, karta o'tkazmasi yoki oshpaz ruxsat bergan bo'lsa nasiya)
+3. **Savat va tasdiqlash**: taomlar va setlar (set qatori tarkibi bilan, "Setdan tejadingiz: N so'm"), izoh ("piyozsiz"), manzil (standart manzil oldindan tanlangan, almashtirish mumkin), jami summa, qo'llangan bonus, to'lov usuli (naqd, karta o'tkazmasi yoki oshpaz ruxsat bergan bo'lsa nasiya)
 4. **Buyurtmam**: holat (qabul qilindi → tayyorlanmoqda → yo'lda → yetkazildi), deadline'gacha tahrirlash yoki bekor qilish
 5. **Tarix va balans**: o'tgan buyurtmalar, shu oshpazdagi qarz, "Qarzni to'lash" (karta raqamini nusxalash; 3-bosqichda Click/Payme havolasi), "Takrorlash" tugmasi
 6. **Profil**: ism, telefon, manzillar (shaxsiy manzil qo'shish, tahrirlash, o'chirish, standart qilish; umumiy manzil faqat Mini App ochilgan guruhnikidan), til (o'zbek yoki rus), deadline eslatmasi (`reminders_enabled`), haftalik qarz eslatmasi (`debt_reminders_enabled`, 15-qadam): kalit faqat oshpaz haftalik eslatmani yoqqan bo'lsa ko'rinadi; mijoz uni o'chirsa, unga haftalik eslatma ketmaydi
@@ -130,7 +132,7 @@ Qoidalar:
 
 - Buyurtma faqat deadline'gacha qabul qilinadi, vaqtni server tekshiradi.
 - Istisno (7-qadam): oshpaz yopilgan, lekin hali yetkazilmagan menyuga kech buyurtma qo'sha oladi (telefon buyurtmasi). Kech buyurtma darhol "tayyorlanmoqda" bo'ladi, bonus olmaydi (bonus qayta hisoblanmaydi) va uning ledger yozuvi shu tranzaksiyada yoziladi. Butun xulosa qayta yuborilmaydi: oshpazga platforma boti orqali qisqa "Qo'shimcha buyurtma" xabari ketadi (kim, qaysi manzil, nima va yangilangan oshxona jami). Oshpaz yopilgan menyudagi buyurtmani bekor qila oladi: porsiyalar bo'shatiladi, ledger'ga +total `adjustment` yoziladi, bonus qayta hisoblanmaydi, mijozga oshpaz botidan xabar ketadi (`can_message` bo'lsa). Buyurtmaga to'langan bo'lsa (to'liq yoki qisman), shu summa mijozga qaytariladi: shu tranzaksiyada `refund` yozuvi (10-qadam; mijoz krediti yo'q). Mijoz yopilgan menyudagi buyurtmasini bekor qila olmaydi. Deadline o'tgan, lekin job menyuni hali yopmagan oraliqda (bir daqiqagacha) mijoz buyurtmasi rad etiladi; oshpazning telefon buyurtmasi yoki bekor qilishi esa avval menyuni job bilan bir xil yo'l bilan yopadi, keyin yopilgandan keyingi amal sifatida bajariladi. Oshpaz yopilgan menyudagi buyurtmani tahrirlay oladi (10-qadam): taomlar, soni, to'lov usuli va izoh o'zgaradi, manzil o'zgarmaydi (`order_address_locked`; marshrut rejalangan). Yetkazish haqi va bonus (`bonus_applications`) saqlanadi, chegirma faqat kamayishi mumkin (yangi summadan oshmaydi); ledger'ga `eski − yangi` farqi `adjustment` sifatida yoziladi, eski yozuv o'zgarmaydi. To'langan buyurtma summasi oshsa, u yana "to'lanmagan" bo'ladi; to'langan summadan kamaysa, ortig'i mijozga qaytariladi (`refund` yozuvi, shu tranzaksiyada) va buyurtma "to'landi" bo'lib qoladi. Nasiya limiti bu yerda faqat ogohlantiradi. Mijozga oshpaz botidan "o'zgartirildi" xabari ketadi (`can_message` bo'lsa). "Bugun" ekranida deadline'ni 15 daqiqaga uzaytirish tugmasi bor: menyu ochiq va deadline o'tmagan bo'lsagina ishlaydi (menyu `FOR UPDATE` bilan qulflanadi). (7-qadam)
-- Porsiya tugasa, taom "Tugadi" bo'ladi. Oxirgi porsiyani ikki kishi bir vaqtda olsa, faqat bittasiniki o'tadi.
+- Porsiya tugasa, taom "Tugadi" bo'ladi. Oxirgi porsiyani ikki kishi bir vaqtda olsa, faqat bittasiniki o'tadi. Set bilan: set tarkibidagi taomning porsiyasi ham kamayadi, birortasi yetmasa set "Tugadi" bo'ladi ("Setlar" → "Porsiya hisobi").
 - Bir mijoz bitta menyuga bitta buyurtma beradi va uni deadline'gacha tahrirlay oladi.
 - Buyurtmani faqat deadline'gacha tahrirlash yoki bekor qilish mumkin. Tahrirda `sold_count` farq bo'yicha o'zgaradi: kamaygan taomlar porsiyasi bo'shatiladi, ko'payganlari limit bilan bitta atomik UPDATE orqali olinadi; hammasi bitta tranzaksiyada. Birorta taomga porsiya yetmasa, butun tahrir rad etiladi va hech narsa o'zgarmaydi. Buyurtma bekor qilinganda ham porsiyalar bo'shatiladi.
 - Mijozning shu menyuda bekor qilinmagan buyurtmasi bor bo'lsa: so'rov xuddi shu `client_request_id` bilan kelsa, 200 va o'sha buyurtma qaytadi; boshqa `client_request_id` bilan kelsa, 409 va mavjud buyurtmaning id'si qaytadi. Bunda Mini App yangi buyurtma yaratmaydi, mavjudini tahrirlash ekranini ochadi. Oshpaz mijoz nomidan buyurtma qo'shganda ham shu qoida amal qiladi.
@@ -142,9 +144,10 @@ Oshpaz paneli ham Mini App ichida (oshpaz rejimi), chunki uy oshpazlari telefond
 
 1. **Ro'yxatdan o'tish**: /start → "Men oshpazman" → ism, telefon, tuman, rasm → sinov davri boshlanadi → "Botimni yaratish" (oshpazning o'z boti yaratiladi va sozlanadi) → "Botni guruhga qo'shish" tugmasi (`startgroup` deep link) → bot guruhni shu oshpazga bog'laydi.
 2. **Bugun** (bosh ekran): bugun uchun menyu bo'lmasa, eng yaqin keyingi menyu kartasi ("Ertaga, 08.12", holati, deadline, buyurtmalar soni va summasi; bekor qilinganlar hisobga olinmaydi; `GET /api/cook/today` javobidagi `next`), "Menyu yo'q" va "Yangi menyu" tugmasi faqat hech qaysi kun uchun menyu bo'lmaganda; bugungi menyu holati, buyurtmalar soni va summasi, deadline taymeri, umumiy manzillar bo'yicha bonus holati, "Qabulni hozir yopish" tugmasi. Ekran ochiq turganda buyurtmalar soni va summasi 10 soniyada o'zi yangilanadi ("Buyurtmalar" kabi); Mini App fonda, yig'ilgan yoki yopiq bo'lsa so'rov ketmaydi (15-qadam).
-3. **Taomlar katalogi**: nom, tarkib, narx, rasm, kategoriya, standart porsiya limiti, faol yoki arxivda. Taom bir marta kiritiladi va har kuni qayta ishlatiladi.
+3. **Taomlar katalogi**: nom, tarkib, narx, rasm, kategoriya, standart porsiya limiti, faol yoki arxivda. Taom bir marta kiritiladi va har kuni qayta ishlatiladi. Shu ekranda "Setlar" bo'limi (17-qadam): bir nechta taomdan bitta narxli set tuziladi ("Setlar" bo'limiga qarang).
 4. **Kunlik menyu**
    - Katalogdan taom tanlash, shu kun uchun narx va limitni o'zgartirish
+   - Sotuv usuli (17-qadam): "Alohida" (standart), "Faqat set" yoki "Aralash"; usulga qarab katalogdan setlar ham tanlanadi (narx va limit shu kun uchun). Usul e'londan keyin o'zgarmaydi ("Setlar" bo'limiga qarang)
    - Deadline, yetkazish vaqti oralig'i, menyu chiqadigan guruhlar
    - "Kechagi menyuni nusxalash" va rejalashtirilgan e'lon (masalan, ertalab 08:00). Nusxa oshpazning shu sanadan oldingi oxirgi bekor qilinmagan menyusidan olinadi (dushanba juma menyusini oladi): taomlar, narx va limitlar, deadline va yetkazish soatlari; arxivdagi taomlar tushib qoladi
    - Bir oshpazda bir kunda bitta menyu (bekor qilingan menyu hisobga olinmaydi). Bir kunda bir nechta menyu, masalan nonushta va tushlik (backlog: birinchi oshpazlar talabiga qarab)
@@ -152,8 +155,8 @@ Oshpaz paneli ham Mini App ichida (oshpaz rejimi), chunki uy oshpazlari telefond
    - E'londan keyin taom qo'shish yoki "tugadi" deb belgilash; limitni o'zgartirish mumkin, lekin sotilgan porsiyadan pastga emas; narx e'londan keyin o'zgarmaydi, e'lon bilan bir vaqtda kelgan o'zgarishda ham (taom yozuvlari menyuni qulflaydi; 15-qadam, "Texnik talablar" → "Menyu taomiga yozuv")
 5. **Buyurtmalar** (jonli): ro'yxat, taom bo'yicha jami, manzil bo'yicha guruhlash. Telefon orqali kelgan buyurtmani mijoz nomidan qo'lda qo'shish, tahrirlash va bekor qilish. Telegram'dan foydalanmaydigan mijozni oshpaz ism va telefon bilan qo'shadi ("Rollar, kirish va xavfsizlik" → "Mijoz profillari"). Qabul yopilgach (7-qadam): har bir buyurtmani "To'landi" (naqd yoki karta) deb belgilash, "Xulosa" ekranida manzil bo'yicha "Hammasi to'landi" (to'lanmagan naqd buyurtmalar; kuryer naqdni olib kelgach).
 6. **Deadline xulosasi** (avtomatik, platforma botiga ham keladi; Mini App'da "Xulosa" ekrani `GET /api/cook/menus/{id}/summary`; 7-qadam). Qabul yopilguncha xuddi shu ro'yxatlar "joriy holat" sifatida ko'rinadi
-   - Oshxona ro'yxati: taom × soni
-   - Qadoqlash ro'yxati: manzil → mijoz → taomlar va izoh
+   - Oshxona ro'yxati: taom × soni; setlar bo'lsa, "Sotilgan setlar" va setlar ichidagi taomlar qo'shilgan "Pishirish uchun jami" (17-qadam)
+   - Qadoqlash ro'yxati: manzil → mijoz → taomlar va izoh (set bitta qator va tarkibi bilan; 17-qadam)
    - Yetkazish ro'yxati: avval umumiy manzillar (nomi bo'yicha), keyin shaxsiy manzillar (mijoz ismi bo'yicha); manzil matni, kirish, qavat, xonadon yoki xona, mo'ljal, izoh, telefon (umumiy manzilda mas'ul shaxs, shaxsiy manzilda mijoz), yig'iladigan naqd summa (to'lanmagan naqd buyurtmalar). Hammasi buyurtmadagi manzil nusxasidan. Mini App'dagi "Xulosa" ekranida yetkazish nuqtalari xaritada ham ko'rinadi (9-qadam)
    - Har bir ro'yxat alohida xabar; 4096 belgidan oshsa, qatorlar bo'yicha bo'linadi
    - Kuryer uchun havola (13-qadam)
@@ -161,6 +164,81 @@ Oshpaz paneli ham Mini App ichida (oshpaz rejimi), chunki uy oshpazlari telefond
 8. **Mijozlar va qarzlar** (10-qadam; "Ko'proq"dagi birinchi qator): ro'yxat (qarzdorlar birinchi, qidiruv, "Faqat qarzdorlar"; 200 tagacha), mijoz kartasi: jami qarz (yopilgan buyurtmalar qarzi + ochiq nasiya), to'lanmagan buyurtmalar qoldig'i bilan, umumiy summa bilan to'lov (naqd yoki karta, izoh), nasiya limiti (bo'sh — cheklanmagan, 0–100 000 000 so'm, `audit_log`), hisob-kitob xabari (tasdiq bilan botda yuborish yoki matnni nusxalash), shaxsiy manzillar va oxirgi 20 ta to'lov. Mijoz haftalik qarz eslatmasini o'chirgan bo'lsa, kartada "Haftalik eslatmani o'chirgan" belgisi (15-qadam).
 9. **Hisobotlar** (12-qadam; "Ko'proq"dagi ikkinchi qator, `GET /api/cook/reports?granularity=day|week|month&anchor=yyyy-MM-dd`): kun (oxirgi 14), hafta (dushanba–yakshanba, oxirgi 8) va oy (oxirgi 12) bo'yicha ikki raqam yonma-yon — **Sotuv** (bekor qilinmagan buyurtmalar summasi, menyu sanasi bo'yicha, admin GMV'si bilan bir xil) va **Tushum** (olingan pul − qaytarilgan pul, pul olingan Toshkent kuni bo'yicha; refund kuni manfiy bo'lishi mumkin va shunday ko'rsatiladi). Tanlangan davr uchun: buyurtmalar soni, o'rtacha chek, "Olingan / qaytarilgan" (qaytarilgan bo'lsa), eng ko'p sotilgan 10 taom (soni va summasi), manzillar reytingi (umumiy manzillar buyurtmalar soni, keyin summa bo'yicha; barcha shaxsiy manzillar bitta "Shaxsiy manzillar" qatorida, nomsiz). **To'lanmagan summa** — hozirgi qarz (`CustomerDebt`, "Mijozlar va qarzlar" bilan bir xil), bosilsa shu ekranga o'tadi. Grafik — CSS ustunlar, bosilmaydi; davr ostidagi 44 px qatorlardan tanlanadi. Hisobot ochilganda view yangilanadi (jarayon bo'yicha 30 soniyada ko'pi bilan bir marta, `Reports:RefreshInterval`). Hisobot eksporti va botda haftalik hisobot yo'q (backlog: birinchi oshpazlar talabiga qarab).
 10. **Sozlamalar**: bot profili (nom, tavsif, rasm), ish kunlari, standart deadline va yetkazish vaqti, shaxsiy manzilga yetkazish narxi (`cooks.default_delivery_fee`; 9-qadam), to'lov ma'lumotlari (mijozga ko'rsatiladigan karta raqami, keyinroq Click/Payme), nasiyaga ruxsat, til, "har bir yangi buyurtma haqida xabar" (`cooks.notify_each_order`, standart: faqat xulosa), obuna holati va tarif.
+
+## Setlar (17-qadam)
+
+Set — bir nechta taom (masalan palov, salat, non va choy) bitta narxda. Oshpaz setni katalogda bir marta tuzadi va menyuga taom kabi qo'shadi. Menyu uch usuldan birida sotadi: faqat alohida taomlar (hozirgidek), faqat setlar yoki aralash. Reja: `docs/superpowers/plans/2026-12-07-step-17-sets.md`; dizayn (11 ekran) va qarorlarni egasi 2026-12-07 da tasdiqlagan: `/workspace/sets-design/screens/`. 17-qadam 16-qadamdan (karta cheki) keyin quriladi: buyurtma, savat, yopish va tahrirga ikkalasi ham tegadi.
+
+**Sotuv usuli** (`daily_menus.sell_mode`)
+
+| Usul | Mijoz nimani ko'radi | Menyuga nima qo'shiladi |
+| --- | --- | --- |
+| `separate` (standart) | Faqat taomlar: hozirgi menyu | Faqat taom; set qo'shilsa 400 `sets_not_allowed` |
+| `sets` | Faqat setlar; taomlar alohida sotilmaydi va ko'rinmaydi, faqat set tarkibida | Faqat set (kamida bitta); taom qo'shilsa 400 `dishes_not_allowed` |
+| `mixed` | Tepada setlar, pastda alohida taomlar | Kamida bitta set va kamida bitta taom (aks holda 400 `mixed_needs_both`) |
+
+- Usul faqat menyu e'lon qilinishidan oldin (qoralama yoki rejalashtirilgan menyuning `PUT`i) tanlanadi va o'zgaradi: `PUT` taomlar ro'yxatini usulga qarshi tekshiradi. E'londan keyin usulni o'zgartirib bo'lmaydi (409 `mode_locked`).
+- E'londan keyin (taom bilan bir xil qoida, "Texnik talablar" → "Menyu taomiga yozuv"): set qo'shish, limitni o'zgartirish (sotilgandan pastga emas) va "tugadi" belgilash mumkin; set narxini o'zgartirib va setni o'chirib bo'lmaydi. `mixed` menyuga e'londan keyin ham taom va set qo'shish mumkin, `sets` menyuga faqat set, `separate` menyuga faqat taom.
+- Nusxalash ("Kechagi menyuni nusxalash"): usul, setlar (narx va limit bilan) va taomlar ko'chadi. Tarkibida arxivdagi taom bor set yoki arxivdagi set tushib qoladi, arxivdagi taom ham (hozirgi qoida). Natija usulga mos kelmasa (masalan `sets`da setlar qolmadi), qoralama shunday saqlanadi va e'longa `no_items` yoki `mixed_needs_both` to'sadi.
+
+**Set katalogi** (Taomlar ekranida "Taomlar | Setlar" bo'limi)
+
+- Maydonlar: nom (1–80 belgi), tavsif (≤ 200, ixtiyoriy), rasm (ixtiyoriy, taom rasmi bilan bir xil qoidalar), narx (so'm, ≥ 1), standart limit (ixtiyoriy, > 0), arxiv.
+- Tarkib: 1–10 xil taom, har biridan 1–9 ta (masalan, 2 ta non); bir taom tarkibda bir marta, soni bilan. Jami kamida 2 porsiya (bitta taomni arzonroq sotish set emas: u menyudagi narx bilan hal qilinadi). Arxivdagi taom tarkibga qo'shilmaydi (400 `dish_archived`).
+- **Tejash** hisoblanadi, saqlanmaydi: alohida narxlar yig'indisi (taom katalog narxi × soni) − set narxi. Musbat bo'lsa "N so'm tejaysiz · P%" ko'rsatiladi. Set narxi yig'indidan yuqori bo'lsa, formada ogohlantirish chiqadi, lekin saqlash taqiqlanmaydi.
+- Taom keyin arxivga o'tsa: set katalogda qoladi va "Tarkibida arxivdagi taom" belgisi chiqadi; uni yangi menyuga qo'shib bo'lmaydi (400 `set_has_archived_dish`). Mavjud menyular va buyurtmalarga ta'sir qilmaydi. Setning o'zi istalgan vaqtda arxivga o'tadi va qaytariladi.
+- Yangi kategoriya: "Non va boshqa" (`other`, ro'yxatda oxirgi; ru: "Хлеб и прочее"). U non, qo'shimcha va boshqa setga kiradigan taomlar uchun; mijoz menyusida alohida taom bo'lib sotilsa shu nom bilan chiqadi.
+
+**Menyudagi set**
+
+- Set menyuda `daily_menu_items` qatori: `set_id` to'ldirilgan, `dish_id` NULL (ikkalasidan aniq bittasi to'ladi, CHECK). Narx, limit, `sold_count`, `sold_out` taomnikidek: set narxi va limiti shu kun uchun o'zgartiriladi (standart: katalogdagi narx va standart limit). Buyurtma qatori ham, savat ham, narx tekshiruvi ham shu `menu_item_id` bilan ishlaydi.
+- **Tarkib nusxasi**: qator yozilgan paytda (`POST`/`PUT`, e'londan keyin qo'shilganda) katalogdagi tarkib `daily_menu_set_items`ga ko'chadi (menu\_item\_id, dish\_id, qty). Katalogdagi setni keyin o'zgartirish menyudagi nusxaga ta'sir qilmaydi, e'londan keyin menyu qatori o'zgarmaydi, shuning uchun buyurtma bergan paytdagi tarkib hamisha o'sha qoladi (buyurtma qatorida alohida nusxa yo'q). Qoralamadagi setni yangilash uchun menyu qayta saqlanadi (`PUT` hamma qatorlarni qayta yozadi).
+- Mijoz set ichidagi taomni almashtira olmaydi va olib tashlay olmaydi. Boshqacha kerak bo'lsa, taomlarni alohida oladi (`mixed` menyuda).
+
+**Porsiya hisobi** (yagona hovuz; mavjud mexanizm: bitta atomik UPDATE)
+
+- Set sotilganda uning o'z `sold_count`i va tarkibidagi taomlarning porsiyasi birga kamayadi: tarkibdagi taom shu menyuda alohida qatori bilan turgan bo'lsa (`mixed`), uning `sold_count`i `qty × taomning set ichidagi soni` ga oshadi. Shunda "Palov: 20" setda ham, alohida sotuvda ham umumiy hisoblanadi. Menyuda alohida qatori bo'lmagan taom (masalan non faqat setda sotiladi) uchun hovuz yo'q: faqat setning o'z limiti ishlaydi. `sets` menyuda taom qatori yo'q, shuning uchun u yerda faqat setning limiti ishlaydi.
+- Bitta buyurtma o'zgarishidagi barcha o'zgarishlar (set qatori, uning taomlari, alohida taomlar) `menu_item_id` bo'yicha qo'shiladi va id tartibida, har biri mavjud UPDATE bilan olinadi: `UPDATE daily_menu_items SET sold_count = sold_count + @qty WHERE id = @id AND NOT sold_out AND (portion_limit IS NULL OR sold_count + @qty <= portion_limit)`. Birortasi 0 qator o'zgartirsa, butun tranzaksiya bekor bo'ladi va hech narsa o'zgarmaydi (hozirgi "Birorta taomga porsiya yetmasa..." qoidasi). Qulf tartibi o'zgarmaydi: mijoz qulfi → menyu `FOR SHARE` → buyurtma `FOR UPDATE` → menyu qatorlari id tartibida; set va taom qatorlari bitta jadvalda va bitta tartibda, shuning uchun o'zaro qulflanish (deadlock) bo'lmaydi.
+- Bo'shatish (tahrir, bekor qilish, kechiktirilgan tahrir) xuddi shu yig'indi bo'yicha, menyudagi tarkib nusxasidan: `sold_count >= x` sharti saqlanadi.
+- Qoldiq (mijozga ko'rinadigan): `min(setning limiti − sotilgan, har bir hovuzli taom uchun ⌊(limit − sotilgan) / soni⌋)`; hammasi cheksiz bo'lsa — cheksiz. Set "Tugadi": `sold_out` belgisi, qoldiq 0 yoki tarkibdagi hovuzli taom `sold_out` yoki qoldig'i setga yetmaydi. Javobda sabab bor (`soldOutReason`: `set` yoki tugagan taomning nomi, masalan "Lag'mon tugadi"). Oshpaz tarkibdagi taomni "tugadi" desa, uni o'z ichiga olgan setlar ham o'zi "Tugadi" bo'ladi.
+- Savatda set qatori bor, keyin porsiya yetmay qolsa, buyurtma rad etiladi: `sold_out` javobi shu set qatorining id'sini (va sababini) qaytaradi.
+- E'londan keyin menyuga qo'shilgan taom qatorining `sold_count`i shu menyudagi setlar allaqachon olgan porsiyadan boshlanadi (`Σ set sold_count × taomning soni`); kiritilgan limit shundan past bo'lsa 400 `limit_below_sold`.
+
+**Buyurtma**
+
+- `order_items` o'zgarmaydi: set qatori — `menu_item_id` set qatoriga, `qty` set soni, `unit_price` menyudagi set narxi, `line_total = qty × unit_price`. Jami, yetkazish haqi, chegirma, bonus, `ledger_entries`, to'lov, `payment_receipts` (16-qadam), kuryer va `MenuCloser` buyurtma jamisi bilan ishlaydi, shuning uchun o'zgarmaydi. Set bitta qator hisoblanadi (30 qator chegarasi, qator 99 tagacha).
+- Bonus: foizli chegirma jami summaga hozirgidek qo'llanadi; setga alohida qoida yo'q.
+- Buyurtma ekranida va tarixda set qatori nomi, soni va tarkibi bilan ("Tarkibi: palov, achichuk, non, choy"; bir xil taom bir nechta bo'lsa "2 non"). Javobdagi qator: `kind` (`dish`/`set`), `setId`, `components` (bitta set uchun taom nomi va soni).
+- Tahrir va bekor qilish: mijoz deadline'gacha, oshpaz yopilgandan keyin ham, set qatori boshqa qator kabi o'zgaradi; porsiyalar (set va tarkibidagi taomlar) birga olinadi yoki qaytariladi; ledger farqi, `refund` va to'lov holati jami summa bo'yicha, mavjud qoidalar (10- va 16-qadamlar) bilan.
+- "Takrorlash": o'tgan buyurtmadagi set bugungi menyuda `set_id` bo'yicha qidiriladi; tarkibi o'zgargan bo'lsa ham bugungi menyudagi set qo'shiladi (narx bugungisi).
+
+**API**
+
+- Oshpaz: `GET /api/cook/sets?archived=` (ro'yxat: id, nom, tavsif, rasm, narx, standart limit, arxiv, tarkib [taom id, nom, soni, arxivda], alohida yig'indi, tejash, `hasArchivedDish`), `GET /api/cook/sets/{id}`, `POST /api/cook/sets`, `PUT /api/cook/sets/{id}` (tarkib to'liq almashadi), `POST /api/cook/sets/{id}/archive` va `/restore`, `PUT` va `DELETE /api/cook/sets/{id}/photo` (taom bilan bir xil).
+- Menyu: `sellMode` (`MenuRequest`, `MenuResponse`); `MenuItemRequest` ga `setId` (yoki `dishId`, ikkalasi emas; 400 `item_kind`); menyu qatori javobida `kind`, `setId`, `components`, `remaining`, `soldOutReason`; `POST /api/cook/menus/{id}/items` set qo'shadi; `PATCH`, `DELETE` qoidalari taomnikidek. Yangi xato kodlari: `sets_not_allowed`, `dishes_not_allowed`, `mixed_needs_both`, `mode_locked`, `dish_archived`, `set_has_archived_dish`, `item_kind`; uz va ru matni bor (`ErrorCodeTranslationsTests`).
+- Mijoz: `GET /api/customer/menus/{id}` va `today` — `sellMode`; qatorlarda `kind`, `setId`, `components` (nom va soni), `separateSum` (alohida yig'indi), `saving` (musbat bo'lsa), `remaining`, `soldOut`, `soldOutReason`, `photoUrl` (set rasmi, bo'lmasa `null`). Mijoz buyurtma API'lari (`orders`) o'zgarmaydi: qator hamon `{menuItemId, qty}`.
+
+**Xulosa va ro'yxatlar** ("Oshpaz paneli" 6)
+
+- Oshxona ro'yxati endi ikki qismdan: "Sotilgan setlar" (set × soni) va "Pishirish uchun jami" (har taom: set ichidagilari va alohida buyurtmalar qo'shilgan jami). Har taom qatorida manbasi: "Tushlik set: 5 · alohida: 4". Jami taom bo'yicha (`dishId`), menyu qatori bo'yicha emas, chunki setdagi taomning menyuda alohida qatori bo'lmasligi mumkin. Soni = `Σ order_items.qty × taomning set ichidagi soni` (menyudagi tarkib nusxasidan) + alohida buyurtmalar.
+- Qadoqlash ro'yxati: har mijozda set bitta qator va tarkibi ("Tushlik set × 1" va ostida "palov, achichuk, non, choy"), keyin alohida taomlar.
+- Hamma joyda bir xil: Mini App "Xulosa", platforma yoki oshpaz botidagi xulosa xabarlari, "Qo'shimcha buyurtma" xabari, `/summary`, buyurtmalar ro'yxati va oshpaz telefon buyurtmasi formasi (set tanlanadi). Yangi bot matnlari `DefaultTemplates`da (uz va ru): `cook.summary.sets`, `cook.summary.kitchen_total`, `cook.summary.set_line`. 4096 belgidan oshsa, qatorlar bo'yicha bo'linadi (hozirgidek).
+- Kuryer sahifasi o'zgarmaydi (u taomlarni ko'rsatmaydi).
+
+**Menyu posti**
+
+- `mixed`: "Setlar:" bo'limi (set qatori `• Tushlik set — 42 000 so'm (qoldi 12)` va ostida `↳ palov, achichuk, non, choy`), keyin "Alohida taomlar:". `sets`: sarlavhasiz, faqat set qatorlari. `separate`: hozirgidek. Tugagan set "— tugadi" bilan (sabab postda yozilmaydi). "(qoldi N)" yuqoridagi qoldiq bo'yicha. Yangi matnlar `menu_post.sets_header`, `menu_post.dishes_header`, `menu_post.set_items` (uz va ru).
+- Kollaj rasmlari menyu tartibida: set rasmi (bo'lmasa tarkibidagi birinchi rasmli taom rasmi), keyin taom rasmlari; takrorlanmaydi, ko'pi bilan 4 ta. Post yuborilgandan keyin faqat izoh yangilanadi (hozirgi qoida).
+- 1024 belgidan oshsa tushish tartibi: avval bonus qatorlari, keyin set tarkibi (`↳`) qatorlari, keyin oxirgi qatorlar "…" bilan (ro'yxat setlardan boshlanadi, shuning uchun avval alohida taomlar tushadi). Sarlavha va deadline doim qoladi. Matnli postda (4096) shu tartib.
+
+**Hisobotlar** ("Oshpaz paneli" 9)
+
+- "Eng ko'p sotilgan 10" ro'yxatida set alohida qator (nomi, "Set" belgisi, soni va summasi), taom qatorlari faqat alohida sotuvdan hisoblanadi (setdagi taom taomning qatoriga qo'shilmaydi). Sotuv, tushum va to'lanmagan summa buyurtma jamisidan: o'zgarmaydi. Setlar `set_id` bo'yicha guruhlanadi (katalogdagi hozirgi nomi).
+
+**Rollar va ma'lumot**
+
+- Setlar va ularning tarkibi oshpaz doirasida (`cook_id`, global filtr), boshqa oshpaz ko'rmaydi. Oshpaz nomidan kirgan admin hammasini oshpaz kabi ko'radi. Mijoz faqat o'sha menyudagi setlarni ko'radi.
+- Admin buyurtmalar jadvalida set qatori set nomi bilan chiqadi.
 
 ## Kuryer
 
@@ -321,6 +399,7 @@ A variantda oshpaz bilan oldindan kelishiladi: platformadan ketsa, bot unga tops
 - Post rasmi: `sendPhoto` bitta rasm oladi, shuning uchun menyudagi rasmi bor taomlar (menyu tartibida, ko'pi bilan 4 ta) bitta kollajga yig'iladi: 1 ta rasm bo'lsa o'zi, 2 ta yonma-yon, 3 ta (chapda bitta katta, o'ngda ikkitasi ustma-ust), 4 ta (2×2); rasmlar markazdan kesiladi (cover), orasida ingichka oq chiziq, 1280 px kenglikda JPEG (`PhotoCollage`). R2'da topilmagan yoki o'qilmagan rasm kollajga kirmaydi; bitta qolsa o'zi yuboriladi. Rasmi bor taom bo'lmasa oshpaz rasmi, u ham bo'lmasa matnli xabar. Telegram'ga JPEG yuboriladi (R2'dagi WebP'dan o'giriladi). Post yuborilgandan keyin faqat izoh (matn) yangilanadi, kollaj o'zgarmaydi: keyin qo'shilgan taom rasmi kollajga kirmaydi. Matn rasm izohining 1024 belgilik chegarasidan oshsa, rasm o'rniga matnli xabar (4096 belgigacha) yuboriladi.
 - Post tili guruhniki: `tg_groups.language`, guruh ulanganda oshpazning tili qo'yiladi; oshpaz uni panelda har bir guruh uchun o'zgartiradi.
 - Guruhga umumiy manzillar biriktiriladi (`group_addresses`): oshpaz panelda har bir guruhga bir yoki bir nechta umumiy manzilni bog'laydi. Guruh postida faqat shu guruhga bog'langan umumiy manzillarning bonus progressi ko'rinadi ("IT Park: 7/10 — yana 3 ta buyurtma bo'lsa, yetkazish tekin"); boshqa manzillarning nomi va progressi ko'rinmaydi, aks holda oshpazning mijozlari boshqa kompaniyalarga ochilib qoladi. Shaxsiy manzillar progressda hech qachon ko'rinmaydi. Bog'langan manzil bo'lmasa, progress umuman ko'rsatilmaydi. Qolgan porsiyalar va "tugadi" belgisi hamma postlarda bir xil.
+- Setlar (17-qadam): post matni, kollaj rasmlari va 1024 belgi chegarasida tushish tartibi o'zgaradi ("Setlar" → "Menyu posti").
 - Post jonli yangilanadi (`editMessageCaption`, matnli postda `editMessageText`): ko'pi bilan 30 soniyada bir marta va faqat matn o'zgargan bo'lsa (`menu_posts.last_text`). Rasmli post izohi 1024 belgidan oshsa, avval bonus qatorlari, keyin oxirgi taomlar ("…") tushib qoladi. Bot chiqarilgan guruhdagi postlar tahrirlanmaydi; tahrir doimiy rad etilsa (xabar o'chirilgan, huquq yo'q), shu post boshqa tahrirlanmaydi (`menu_posts.edits_stopped_at`).
 - Yuborish: post `message_id` javob kelishi bilan darhol saqlanadi. Vaqtinchalik xato (429, 5xx, javob kelmadi) bo'lsa post `pending` qoladi va o'sib boruvchi kutish bilan qayta yuboriladi (`menu_posts.attempts`, `next_attempt_at`); 5 urinishdan keyin yoki doimiy xatoda `failed` bo'ladi. Guruh a'zolarga rasm yuborishni taqiqlasa (`sendPhoto` 400), post matn bilan yuboriladi. Doimiy xato Telegram'ning description'i bo'yicha ajratiladi: 403 yoki "bot was kicked", "not enough rights", "have no rights" va shu kabilar — bot guruhda yo'q yoki yozish taqiqlangan; "chat not found" — guruh topilmadi; "group chat was upgraded to a supergroup" — botni qaytadan ulash kerak. Bular oshpazga tushunarli matn bilan boradi. Qolgan 400 (va 401, 404) bizning xatomiz: Sentry'ga (Error log) va owner'ga yoziladi, oshpazga esa "texnik xato, tekshiryapmiz" ko'rsatiladi. Post `failed` bo'lsa, oshpazga platforma boti orqali (outbox) xabar ketadi: qaysi guruhga va nima sababdan chiqmadi. Panelda "Qayta yuborish" tugmasi postni yana `pending` qiladi.
 - Rejalashtirilgan menyu `publish_at` kelganda ochiladi (`scheduled` → `open`) va postlari yuboriladi. Shu paytda deadline allaqachon o'tgan bo'lsa (masalan, server ishlamay qolgan), menyu ochilmaydi, qoralamaga qaytadi va oshpazga xabar ketadi.
@@ -618,6 +697,8 @@ Hech qayerda parol yo'q: kirish Telegram orqali tasdiqlanadi, server esa rollar 
 
 Model 40 ta jadvaldan iborat (14-qadamdan keyin: `impersonation_sessions` va `webhook_checks` qo'shildi; 15-qadam jadval qo'shmadi, faqat `cook_customers.debt_reminders_enabled` ustunini; 13-qadam yangi jadval qo'shmadi — kuryer mavjud `courier_links`dan va `payments.order_id`dan foydalanadi; `debt_notices` 10-qadamda qo'shilgan; `offices` → `addresses` va unga bog'liq ustunlar 9-qadamda qayta nomlangan). Pul `bigint`da butun so'm bilan saqlanadi, vaqt `timestamptz`da (UTC), ekranda esa Asia/Tashkent vaqtida ko'rsatiladi.
 
+17-qadam modelga 3 ta jadval qo'shadi (`dish_sets`, `dish_set_items`, `daily_menu_set_items`) va `dishes.category`, `daily_menus.sell_mode`, `daily_menu_items.set_id` (`dish_id` NULL bo'la oladi) ustunlarini; u 16-qadamdan keyin quriladi, shuning uchun jami 16-qadamdagi sondan 3 ta ko'p.
+
 | Jadval | Asosiy maydonlar | Izoh |
 | --- | --- | --- |
 | users | telegram\_user\_id (unique; telefon mijozida NULL), first\_name, username, phone (telegram\_user\_id NULL bo'lsa majburiy), language, deleted\_at | Har qanday Telegram foydalanuvchi yoki oshpaz qo'shgan telefon mijozi |
@@ -629,12 +710,15 @@ Model 40 ta jadvaldan iborat (14-qadamdan keyin: `impersonation_sessions` va `we
 | tg\_groups | cook\_id, cook\_bot\_id, chat\_id, title, member\_count, bot\_status, bot\_removed\_at, linked\_at, language (post tili; standart oshpazning tili); unique (cook\_bot\_id, chat\_id) | Ulangan guruhlar |
 | group\_addresses | cook\_id, group\_id, address\_id (faqat umumiy manzil); unique (group\_id, address\_id) | Guruhga biriktirilgan umumiy manzillar: post shu manzillarning bonus progressini ko'rsatadi |
 | addresses | cook\_id, kind (shared, personal), client\_request\_id (idempotentlik; unique (cook\_id, client\_request\_id) NULL bo'lmaganda), cook\_customer\_id (faqat personal'da, majburiy; shared'da NULL), name (umumiy manzil nomi yoki "Uy", "Ish" yorlig'i), lat, lng (NULL faqat oshpaz kiritgan shaxsiy manzilda; unda address\_text majburiy), address\_text, entrance, floor, apartment (xonadon yoki xona), landmark (mo'ljal), note, contact\_name, contact\_phone, delivery\_fee (uchalasi faqat shared'da), active | Yetkazish manzillari: umumiy (oshpazniki) va shaxsiy (mijozniki) |
-| dishes | cook\_id, name, description, category, price, photo\_key (R2), default\_limit, archived | Taomlar katalogi |
-| daily\_menus | cook\_id, date (bekor qilinmaganlar orasida unique (cook\_id, date): kuniga bitta menyu), deadline\_at, delivery\_from, delivery\_to, status (draft, scheduled, open, closed, delivered, cancelled), publish\_at, closed\_at, close\_failures (ketma-ket yopilmagan urinishlar), last\_close\_error | Kunlik menyu |
-| daily\_menu\_items | menu\_id, dish\_id, price, portion\_limit, sold\_count, sold\_out | Menyudagi taom |
+| dishes | cook\_id, name, description, category (first\_course, second\_course, salad, drink, dessert, other — "Non va boshqa", 17-qadam), price, photo\_key (R2), default\_limit, archived | Taomlar katalogi |
+| dish\_sets | cook\_id, name (1–80), description (≤ 200), price (≥ 1), photo\_key (R2), default\_limit (> 0), archived; (id, cook\_id) alternate key | Setlar katalogi (17-qadam) |
+| dish\_set\_items | cook\_id, set\_id, dish\_id, qty (1–9); unique (set\_id, dish\_id) | Set tarkibi katalogda (17-qadam) |
+| daily\_menus | cook\_id, date (bekor qilinmaganlar orasida unique (cook\_id, date): kuniga bitta menyu), deadline\_at, delivery\_from, delivery\_to, status (draft, scheduled, open, closed, delivered, cancelled), sell\_mode (separate, sets, mixed; standart separate; 17-qadam), publish\_at, closed\_at, close\_failures (ketma-ket yopilmagan urinishlar), last\_close\_error | Kunlik menyu |
+| daily\_menu\_items | menu\_id, dish\_id, set\_id (17-qadam: ikkalasidan aniq bittasi to'lgan, CHECK; `dish_id` NULL bo'lishi mumkin), price, portion\_limit, sold\_count, sold\_out; unique (menu\_id, dish\_id) va unique (menu\_id, set\_id), ikkalasi qisman indeks | Menyudagi taom yoki set |
+| daily\_menu\_set\_items | cook\_id, menu\_item\_id (set qatori), dish\_id, qty; unique (menu\_item\_id, dish\_id) | Set tarkibining menyudagi nusxasi: qator yozilganda katalogdan ko'chadi va o'zgarmaydi (17-qadam) |
 | menu\_posts | cook\_id, menu\_id, group\_id, status (pending, posted, failed), message\_id (posted bo'lganda), posted\_at, error, last\_edited\_at, attempts, next\_attempt\_at, last\_text, has\_photo, edits\_stopped\_at; unique (menu\_id, group\_id) | Menyuning guruhdagi posti: e'lon nishoni va yuborilgan xabar |
 | orders | cook\_id, menu\_id, cook\_customer\_id, address\_id, address\_snapshot (jsonb: buyurtma paytidagi manzil maydonlari), status, subtotal, delivery\_fee, discount, total, payment\_method, paid\_status, comment, delivered\_at, created\_by, credit\_alert\_sent\_at (oshpazga limit ogohlantirishi yuborilgan vaqt), client\_request\_id (unique) | Buyurtma |
-| order\_items | order\_id, menu\_item\_id, qty, unit\_price, line\_total | Buyurtma qatorlari |
+| order\_items | order\_id, menu\_item\_id, qty, unit\_price, line\_total | Buyurtma qatorlari (menyu qatori taom yoki set bo'lishi mumkin; set tarkibi `daily_menu_set_items`dan o'qiladi) |
 | bonus\_rules | cook\_id, address\_id (faqat umumiy manzil; null = barcha umumiy manzillar), type, threshold, value (jsonb: tekin yetkazish — null, sovg'a — `{"text"}`, chegirma — `{"percent": 1–100}`), active | Bonus qoidalari |
 | bonus\_applications | rule\_id, menu\_id, address\_id, order\_id, amount | Qo'llangan bonuslar |
 | ledger\_entries | cook\_id, cook\_customer\_id, type (order\_charge, payment, adjustment, refund — manfiy, faqat buyurtmaga; 10-qadam), amount, order\_id, payment\_id, created\_by; unique (order\_id) type = order\_charge; unique (payment\_id, order\_id) type = payment (10-qadam; buyurtmaga bir nechta qisman to'lov) | Qarz daftari; faqat qo'shiladi |
@@ -731,7 +815,7 @@ Hangfire'da eng qisqa takrorlanish 1 daqiqa, shuning uchun UpdateMenuPosts va Pu
 - **Vaqt**: hamma hisob Asia/Tashkent (UTC+5) bo'yicha.
 - **Pul**: butun so'm, `bigint`; kasr sonlar ishlatilmaydi.
 - **Takroriy so'rov**: buyurtma `client_request_id` (UUID) bilan yuboriladi, takroriy so'rov o'sha buyurtmani qaytaradi (parallel kelgan takroriy so'rov ham). Shu mijozning shu menyudagi boshqa `client_request_id` bilan kelgan ikkinchi buyurtmasi 409 oladi ("Mijoz Mini App'i" → "Qoidalar").
-- **Porsiya limiti** bitta atomik so'rov bilan: `UPDATE daily_menu_items SET sold_count = sold_count + @qty WHERE id = @id AND (portion_limit IS NULL OR sold_count + @qty <= portion_limit)`. 0 qator o'zgarsa, taom "tugadi".
+- **Porsiya limiti** bitta atomik so'rov bilan: `UPDATE daily_menu_items SET sold_count = sold_count + @qty WHERE id = @id AND (portion_limit IS NULL OR sold_count + @qty <= portion_limit)`. 0 qator o'zgarsa, taom "tugadi". Set sotilganda bitta buyurtma o'zgarishining hamma qatorlari (set, uning taomlari, alohida taomlar) `menu_item_id` bo'yicha qo'shilib, id tartibida shu so'rov bilan olinadi ("Setlar" → "Porsiya hisobi").
 - **Deadline** serverda tekshiriladi; Mini App'dagi taymer faqat ko'rsatish uchun.
 - **Tranzaksiyalar**: buyurtma, uning qatorlari va `sold_count` bitta tranzaksiyada; deadline yopish, bonus va ledger ham bitta tranzaksiyada (har bir menyu uchun alohida).
 - **Menyu taomiga yozuv** (15-qadam): taom qo'shish, `PATCH`, o'chirish va qoralama yoki rejalashtirilgan menyuning `PUT`i bitta tranzaksiyada: `lock_timeout` 5 soniya → menyu `FOR UPDATE` → holat qulfdan keyin tekshiriladi → taom. E'lon menyuni qulflab turganda kelgan yozuv kutadi va e'londan keyin 409 oladi (`price_locked`, `menu_published`, yopilgan menyuda `menu_closed`); qulf 5 soniyadan uzoq ushlansa 409 `menu_busy` (Mini App matni bilan), 500 emas. E'lon: oshpaz `FOR SHARE` → menyu `FOR UPDATE`; e'lon tranzaksiyasida Telegram'ga tarmoq so'rovi yo'q (`menu_posts` `pending` → commit → yuboruvchi).
@@ -784,6 +868,30 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Hisobotda boshqa oshpazning taomi, manzili yoki mijozi ko'rinmaydi; shaxsiy manzillar faqat bitta nomsiz qatorda. (12-qadam)
 - [ ] "Hisobotlar" 390 va 360 px da gorizontal aylanishsiz; davr qatorlari va Kun/Hafta/Oy 44 px. (12-qadam)
 - [ ] Menyu e'lon qilinganda tanlangan har bir guruh uchun `menu_posts`da `pending` qator yaratiladi. (4–5-qadam)
+
+**Setlar (17-qadam)**
+
+- [ ] Oshpaz set tuzadi (nom, 2+ porsiyali tarkib, taom soni 1–9, narx); tejash alohida yig'indidan hisoblanadi va saqlanmaydi; narx yig'indidan yuqori bo'lsa formada ogohlantirish, saqlash o'tadi. Arxivdagi taom tarkibga qo'shilmaydi (`dish_archived`).
+- [ ] Setlar boshqa oshpazga ko'rinmaydi (izolyatsiya testlari: katalog, menyu qatori, tarkib nusxasi, `GET/PUT` boshqa oshpazning id'si bilan 404).
+- [ ] "Non va boshqa" (`other`) kategoriyali taom saqlanadi, mijoz menyusida kategoriyalarning oxirida turadi; uz va ru matni bor, bazadagi CHECK uni qabul qiladi.
+- [ ] `separate` menyu setni rad etadi, `sets` menyu taomni, `mixed` menyu faqat setdan yoki faqat taomdan iborat bo'lsa e'longa to'sadi; xato kodlari (`sets_not_allowed`, `dishes_not_allowed`, `mixed_needs_both`) uz va ru matni bilan.
+- [ ] Sotuv usuli faqat qoralama va rejalashtirilgan menyuda o'zgaradi; e'londan keyin `PUT` usulni o'zgartirsa 409 `mode_locked`. E'londan keyin set qo'shish, set limitini (sotilgandan pastga emas) o'zgartirish va "tugadi" belgilash mumkin; set narxini o'zgartirish va setni o'chirish 409.
+- [ ] Menyuga qo'shilgan setning tarkibi qator yozilgan paytdagi nusxa: katalogda set keyin o'zgartirilsa yoki tarkibdagi taom arxivlansa, e'lon qilingan menyu va undagi buyurtmalar o'zgarmaydi; tarkibida arxivdagi taom bor setni yangi menyuga qo'shish 400 `set_has_archived_dish`.
+- [ ] `mixed` menyuda palov limiti 20 bo'lib, 12 ta set (har birida 1 palov) va 8 ta alohida palov bir vaqtda buyurtma qilinsa, hammasi o'tadi; 21-porsiya (set bo'lsa ham, alohida bo'lsa ham) rad etiladi va hech narsa o'zgarmaydi (`sold_count` hech qayerda oshmaydi).
+- [ ] Oxirgi palov porsiyasini bir vaqtda biri set bilan, biri alohida olsa, faqat bittasi o'tadi; ikkinchisiga "tugadi" deyiladi, javobda set qatori va sababi bor. Parallel yuk ostida `sold_count` limitdan oshmaydi, qulflanish (deadlock) bo'lmaydi.
+- [ ] Tarkibdagi hovuzli taom tugagan yoki oshpaz "tugadi" deb belgilagan bo'lsa, uni o'z ichiga olgan set o'zi "Tugadi" bo'ladi va mijoz menyusida sabab ("Lag'mon tugadi") ko'rinadi; taom qaytsa set ham qaytadi. Setning o'z limiti tugasa, "Tugadi" sababi `set`.
+- [ ] Qoldiq `min(set limiti, har bir hovuzli taom ⌊qoldiq / soni⌋)`; menyuda alohida qatori yo'q taom (masalan non) yoki `sets` menyu uchun faqat setning limiti hisoblanadi.
+- [ ] Set sotilgan menyuga e'londan keyin taom qo'shilsa, uning `sold_count`i setlar allaqachon olgan porsiyadan boshlanadi; limit shundan past bo'lsa 400 `limit_below_sold`.
+- [ ] Buyurtma tahririda va bekor qilishda set va tarkibidagi taomlarning porsiyalari birga qaytadi (mijoz deadline'gacha, oshpaz yopilgandan keyin ham); bitta qatorga porsiya yetmasa, butun tahrir rad etiladi. Jami, yetkazish haqi, bonus, ledger, `refund` va to'lov holati set bor buyurtmada ham o'zgarishsiz: buyurtma jami bo'yicha.
+- [ ] `MenuCloser` set bor buyurtmalar uchun `order_charge`ni jami bo'yicha bir marta yozadi (takror ishga tushganda ikkinchi yozuv yo'q); 16-qadamdagi chek bilan to'langan, set bor buyurtmaning "Summa o'zgargan" ogohlantirishi jami o'zgarganda chiqadi.
+- [ ] Mijoz API'si setda `kind`, `components`, `separateSum`, `saving`, `remaining`, `soldOutReason`, menyuda `sellMode` qaytaradi; mijoz buyurtma qatori hamon `{menuItemId, qty}`; "Takrorlash" setni `set_id` bo'yicha bugungi menyudan topadi.
+- [ ] Mijoz Mini App'i: `mixed`da tepada Setlar, pastda Alohida taomlar; `sets`da faqat setlar; set ekrani; savatda set qatori tarkibi va "Setdan tejadingiz"; buyurtma ekranida tarkib; 390 va 360 px da gorizontal aylanish yo'q, 44 px, uz va ru, yangi ekranlar bundle chegarasida.
+- [ ] Oshpaz Mini App'i: Taomlar ekranida "Taomlar | Setlar", set formasi (taom soni stepper, tejash hisobi), menyu formasida sotuv usuli va setlar tanlovi, e'londan keyin usul tanlovi yo'q, telefon buyurtmasida set tanlanadi.
+- [ ] Xulosa (Mini App, bot xabari, `/summary`, "Qo'shimcha buyurtma"): "Sotilgan setlar" va "Pishirish uchun jami"; jami = setdagi taomlar + alohida (masalan, 5 Tushlik set va 4 alohida palov → "Palov × 9: Tushlik set 5 · alohida 4"); menyuda alohida qatori bo'lmagan taom (non) ham jamiga kiradi; qadoqlashda set bitta qator va tarkibi bilan.
+- [ ] Menyu posti: `mixed`da "Setlar:" va "Alohida taomlar:", `sets`da faqat setlar, `separate` o'zgarishsiz; set qatori narx, "(qoldi N)" va "— tugadi" bilan, ostida `↳` tarkib qatori; kollaj set rasmidan boshlanadi (yo'q bo'lsa tarkibidagi rasmli taomdan), takrorlanmaydi, 4 tadan ko'p emas; 1024 belgidan oshsa avval bonus, keyin tarkib qatorlari, keyin oxirgi qatorlar "…" bilan tushadi, sarlavha va deadline qoladi; matn faqat o'zgarganda tahrirlanadi.
+- [ ] "Kechagi menyuni nusxalash" usulni, setlarni (menyudagi narx va limit bilan) va taomlarni ko'chiradi; arxivdagi set yoki tarkibida arxivdagi taomi bor set tushib qoladi; sotilgan soni va "tugadi" ko'chmaydi.
+- [ ] Hisobotlarda "Eng ko'p sotilgan 10"da set alohida qator ("Set" belgisi), taom qatorlari faqat alohida sotuvdan; sotuv, tushum va to'lanmagan summa o'zgarishsiz.
+- [ ] `ModelConventionTests`, `TenantFilterCoverageTests`, `SchemaTests` yangi jadvallarni qamraydi; `dish_id` NULL bo'la oladigan menyu qatorini o'qiydigan hamma joy (buyurtma, xulosa, hisobot, post, admin jadvali, mijoz API'si) set qatori bilan testlangan.
 
 **Platforma va xavfsizlik**
 
@@ -909,7 +1017,8 @@ AI'ga hujjatni bir yo'la bermang: bo'limma-bo'lim qurdiring va har qadamdan keyi
    - Xarita tile'lari o'z serverimiz orqali (Caddy proxy yoki kesh): tashqi xizmat mijozning IP manzilini va qaysi hududni ko'rganini bilmasin. Style URL sozlamada bo'lgani uchun Mini App kodi o'zgarmaydi. (deploy qadamida: Caddy va domen yakuniy sozlangach) OpenFreeMap'ni self-host qilish — qilinmaydi.
    - Sodiqlik bonusi: har 10-tushlik tekin (mijoz va oshpaz juftligi bo'yicha hisoblagich; "Bonuslar, to'lov va qarz hisobi"). (backlog: birinchi oshpazlar talabiga qarab)
    Boshqa tanlanmaganlar: admin panelda til almashtirgich va bir kunda bir nechta menyu (backlog: birinchi oshpazlar talabiga qarab). MapLibre 6.x 15-qadamda qayta ko'rildi: 5.24.1 qoladi.
-16. **3-bosqich**: Click/Payme, ulgurji rejim, kompaniya hisoblari.
+17. **Setlar** (reja: `docs/superpowers/plans/2026-12-07-step-17-sets.md`; dizayn va qarorlarni egasi 2026-12-07 da tasdiqlagan; 16-qadamdan keyin quriladi): taomlardan bitta narxli set, menyu sotuv usuli (alohida, faqat set, aralash), umumiy porsiya hovuzi, set bilan buyurtma, oshxona jami, post, hisobot, "Non va boshqa" kategoriyasi. AI'ga "Setlar" bo'limini bering.
+18. **3-bosqich**: Click/Payme, ulgurji rejim, kompaniya hisoblari.
 
 **AI bilan ishlash**
 
