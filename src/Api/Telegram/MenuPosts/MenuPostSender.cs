@@ -82,8 +82,8 @@ public sealed class MenuPostSender(
         var botId = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
             .Where(bot => bot.Id == group.CookBotId).Select(bot => bot.BotId).SingleAsync(cancellationToken);
         var rendered = await renderer.RenderAsync(post.MenuId, post.GroupId, cancellationToken);
-        var photo = rendered.PhotoKey is not null && rendered.Text.Length <= MenuPostRenderer.MaxCaption
-            ? await JpegAsync(rendered.PhotoKey, cancellationToken)
+        var photo = rendered.PhotoKeys.Count > 0 && rendered.Text.Length <= MenuPostRenderer.MaxCaption
+            ? await JpegAsync(rendered.PhotoKeys, cancellationToken)
             : null;
 
         try
@@ -154,19 +154,41 @@ public sealed class MenuPostSender(
             client.SendMessage(chatId, rendered.Text, replyMarkup: rendered.Markup, cancellationToken: token), cancellationToken);
 
     /// <summary>
-    /// The stored WebP as JPEG for Telegram; null (a text post instead) when it cannot be had for any reason (R2 down
-    /// or slow, a bad stored file): the photo is never worth holding the menu back.
+    /// The stored WebP photo(s) as one JPEG for Telegram: the photo itself, or a collage of two to four dish photos
+    /// (<see cref="PhotoCollage"/>). A photo that is gone from R2 or cannot be read is left out of the collage; null (a
+    /// text post instead) when none can be had for any reason (R2 down or slow, bad stored files): the photo is never
+    /// worth holding the menu back.
     /// </summary>
-    private async Task<byte[]?> JpegAsync(string key, CancellationToken cancellationToken)
+    private async Task<byte[]?> JpegAsync(IReadOnlyList<string> keys, CancellationToken cancellationToken)
     {
+        var stored = new List<byte[]>();
+        foreach (var key in keys)
+        {
+            try
+            {
+                if (await images.GetAsync(key, cancellationToken) is { } bytes)
+                {
+                    stored.Add(bytes);
+                }
+            }
+            catch (Exception error) when (!cancellationToken.IsCancellationRequested)
+            {
+                logger.LogWarning("Menu post photo {Key} unavailable ({ExceptionType}); leaving it out.", key, error.GetType().Name);
+            }
+        }
+
+        if (stored.Count == 0)
+        {
+            return null;
+        }
+
         try
         {
-            var stored = await images.GetAsync(key, cancellationToken);
-            return stored is null ? null : await imageGate.RunAsync(() => ImageProcessor.ToJpeg(stored), cancellationToken);
+            return await imageGate.RunAsync(() => PhotoCollage.ToJpeg(stored), cancellationToken);
         }
         catch (Exception error) when (!cancellationToken.IsCancellationRequested)
         {
-            logger.LogWarning("Menu post photo {Key} unavailable ({ExceptionType}); posting text.", key, error.GetType().Name);
+            logger.LogWarning("Menu post photos could not be combined ({ExceptionType}); posting text.", error.GetType().Name);
             return null;
         }
     }
