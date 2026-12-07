@@ -99,7 +99,9 @@ public sealed class ReceiptReviewTests(ApiPostgresFixture fixture)
         var queued = await w.DbAsync(db => Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToListAsync(
             db.ReceiptDeletions.Select(row => row.ObjectKey).Where(key => key.StartsWith(w.World.Cook.CookId + "/")), Ct));
         Assert.DoesNotContain(keep, queued);
-        Assert.Equal(3, queued.Count);
+        // Every object that reached the bucket is either the receipt's or queued for deletion (a refused upload stores nothing).
+        var stored = fixture.Factory.Receipts.Objects.Keys.Where(key => key.StartsWith(w.World.Cook.CookId + "/", StringComparison.Ordinal)).ToList();
+        Assert.Equal(stored.Where(key => key != keep).Order(), queued.Order());
         Assert.Single(await w.CookMessagesAsync(), text => text.Contains($"#{w.OrderId}", StringComparison.Ordinal));
     }
 
