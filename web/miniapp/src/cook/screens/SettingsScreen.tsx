@@ -5,7 +5,9 @@ import { date } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import type { MessageKey } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
+import { cardDigits, cardProblem } from '../../ui/card.ts'
 import { DayChips } from '../../ui/DayChips.tsx'
+import { CardField } from '../../ui/PaymentCard.tsx'
 import { SaveBar, Button, Check, ErrorText, Field, Loading, PhotoPicker, Screen, Section, Select, Status, TextArea, TimeRange } from '../../ui/ui.tsx'
 import { toNumber } from '../../ui/helpers.ts'
 import { keys, useSave, useSettings } from '../queries.ts'
@@ -51,8 +53,11 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
   const [deadline, setDeadline] = useState(hhmm(settings.defaultDeadline))
   const [from, setFrom] = useState(hhmm(settings.defaultDeliveryFrom))
   const [to, setTo] = useState(hhmm(settings.defaultDeliveryTo))
-  const [card, setCard] = useState(settings.cardNumber ?? '')
+  const storedCard = cardDigits(settings.cardNumber ?? '')
+  const [card, setCard] = useState(storedCard)
   const [holder, setHolder] = useState(settings.cardHolder ?? '')
+  const [bank, setBank] = useState(settings.cardBank ?? '')
+  const [showCardProblem, setShowCardProblem] = useState(false)
   const [creditAllowed, setCreditAllowed] = useState(settings.creditAllowed)
   const [creditBlock, setCreditBlock] = useState(settings.creditBlock)
   const [language, setLanguage] = useState<Language>(settings.language)
@@ -65,8 +70,9 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
     defaultDeadline: deadline || null,
     defaultDeliveryFrom: from || null,
     defaultDeliveryTo: to || null,
-    cardNumber: card.trim() || null,
+    cardNumber: card || null,
     cardHolder: holder.trim() || null,
+    cardBank: bank.trim() || null,
     creditAllowed,
     creditBlock,
     language,
@@ -77,12 +83,21 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
   })
 
   const save = useSave(() => api.put<CookSettings>('/api/cook/settings', input()), [keys.settings], undefined, { done: 'saved' })
+  // The stored number (perhaps saved before the Luhn check) is not judged again, like on the server.
+  const problem = card === storedCard ? null : cardProblem(card)
+  const submit = () => {
+    if (problem) {
+      setShowCardProblem(true)
+      return
+    }
+    save.mutate(undefined)
+  }
   const photo = useSave(
     (file: File) => api.upload<CookSettings>('/api/cook/photo', file),
     [],
     (saved) => client.setQueryData(keys.settings, saved),
   )
-  const native = useMainButton({ text: t('save'), onClick: () => save.mutate(undefined), loading: save.isPending })
+  const native = useMainButton({ text: t('save'), onClick: submit, loading: save.isPending })
   const subscription = `sub_${settings.subscription.status}` as MessageKey
 
   return (
@@ -94,7 +109,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
       <form
         onSubmit={(event) => {
           event.preventDefault()
-          save.mutate(undefined)
+          submit()
         }}
       >
         <Section title={t('workDays')}>
@@ -118,8 +133,16 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
           />
         </Section>
         <Section title={t('payment')}>
-          <Field label={t('cardNumber')} inputMode="numeric" autoComplete="off" value={card} onChange={(event) => setCard(event.target.value)} />
-          <Field label={t('cardHolder')} value={holder} onChange={(event) => setHolder(event.target.value)} />
+          <p className="mb-3 text-sm text-tg-hint">{t('cardPaymentHint')}</p>
+          <CardField
+            label={t('cardNumber')}
+            value={card}
+            onChange={setCard}
+            // A typo shows once all 16 digits are in; a short number only when saving.
+            error={problem && (showCardProblem || problem === 'cardLuhn') ? t(problem) : undefined}
+          />
+          <Field label={t('cardHolder')} maxLength={100} autoComplete="off" value={holder} onChange={(event) => setHolder(event.target.value)} />
+          <Field label={t('cardBank')} maxLength={32} autoComplete="off" hint={t('cardBankHint')} value={bank} onChange={(event) => setBank(event.target.value)} />
           <Check label={t('creditAllowed')} checked={creditAllowed} onChange={setCreditAllowed} />
           <Check label={t('creditBlock')} checked={creditBlock} onChange={setCreditBlock} disabled={!creditAllowed} />
           <Select

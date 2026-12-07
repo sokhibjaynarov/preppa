@@ -106,6 +106,8 @@ describe("More (Ko'proq)", () => {
     renderCook(api, { name: 'settings' })
     await user.click(await screen.findByRole('checkbox', { name: 'Sh' }))
     await user.type(screen.getByLabelText('Karta raqami'), '8600 1234 5678 9012')
+    await user.type(screen.getByLabelText('Karta egasi'), 'Malika Karimova')
+    await user.type(screen.getByLabelText('Bank (ixtiyoriy)'), 'Kapitalbank')
     await user.click(screen.getByRole('checkbox', { name: 'Nasiyaga ruxsat' }))
     await user.click(screen.getByRole('checkbox', { name: 'Har bir yangi buyurtma haqida xabar' }))
     await user.clear(screen.getByLabelText("Shaxsiy manzilga yetkazish narxi (so'm)"))
@@ -117,8 +119,9 @@ describe("More (Ko'proq)", () => {
       defaultDeadline: '11:00',
       defaultDeliveryFrom: null,
       defaultDeliveryTo: null,
-      cardNumber: '8600 1234 5678 9012',
-      cardHolder: null,
+      cardNumber: '8600123456789012',
+      cardHolder: 'Malika Karimova',
+      cardBank: 'Kapitalbank',
       creditAllowed: true,
       creditBlock: false,
       language: 'uz',
@@ -127,6 +130,39 @@ describe("More (Ko'proq)", () => {
       defaultDeliveryFee: 8000,
     })
     expect(screen.getByText('Sinov davri')).toBeInTheDocument()
+  })
+
+  it('a card number with a typo or too few digits is not saved', async () => {
+    const user = userEvent.setup()
+    const { api, calls } = fakeApi({ 'GET /api/cook/settings': settings, 'PUT /api/cook/settings': settings })
+
+    renderCook(api, { name: 'settings' })
+    const field = await screen.findByLabelText('Karta raqami')
+    await user.type(field, '8600 1234')
+    expect(screen.queryByText('Karta raqami 16 ta raqamdan iborat')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+    expect(screen.getByText('Karta raqami 16 ta raqamdan iborat')).toBeInTheDocument()
+    await user.type(field, '5678 9013')
+    expect(screen.getByText("Karta raqami noto'g'ri: tekshirib qayta kiriting")).toBeInTheDocument()
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+    expect(calls.some((call) => call.method === 'PUT')).toBe(false)
+
+    await user.type(field, '{Backspace}2')
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+    expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({ cardNumber: '8600123456789012', cardBank: null })
+  })
+
+  it('a stored card is shown grouped and saved again as it is, even one saved before the check', async () => {
+    const user = userEvent.setup()
+    const stored = { ...settings, cardNumber: '8600000000000008', cardHolder: 'Malika', cardBank: 'Humo' }
+    const { api, calls } = fakeApi({ 'GET /api/cook/settings': stored, 'PUT /api/cook/settings': stored })
+
+    renderCook(api, { name: 'settings' })
+    expect(await screen.findByLabelText('Karta raqami')).toHaveValue('8600 0000 0000 0008')
+    expect(screen.getByLabelText('Bank (ixtiyoriy)')).toHaveValue('Humo')
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+    expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({ cardNumber: '8600000000000008', cardHolder: 'Malika', cardBank: 'Humo' })
   })
 
   it('the delivery fee is sent only when the cook answers it, and 0 is an answer', async () => {

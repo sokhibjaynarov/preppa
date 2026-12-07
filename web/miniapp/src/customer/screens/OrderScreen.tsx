@@ -8,7 +8,9 @@ import { addressDetails } from '../../ui/address.ts'
 import { StatusPill } from '../../ui/display.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Button, Confirm, Loading, Screen, Section, Status } from '../../ui/ui.tsx'
-import { customerKeys, useCustomerOrder } from '../queries.ts'
+import { CardDetails } from '../../ui/PaymentCard.tsx'
+import { customerKeys, useCustomerOrder, useMe } from '../queries.ts'
+import { ReceiptSection } from '../ReceiptSection.tsx'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
 import { CustomerError } from '../ui.tsx'
 
@@ -42,6 +44,7 @@ function OrderBody({ order, notice }: { order: CustomerOrder; notice?: 'placed' 
   const { api, preview } = useCustomerSession()
   const navigation = useCustomerNavigation()
   const client = useQueryClient()
+  const card = useMe().data?.cook.card ?? null
   const cancel = useSave(
     () => api.post<CustomerPlacedOrder>(`/api/customer/orders/${order.id}/cancel`),
     [customerKeys.menus, customerKeys.orders, customerKeys.balance],
@@ -81,7 +84,10 @@ function OrderBody({ order, notice }: { order: CustomerOrder; notice?: 'placed' 
             <StatusPill tone="success">{t('custPaid')}</StatusPill>
           </p>
         )}
+        {/* Where to transfer, until the cook has the money. */}
+        {order.paymentMethod === 'card' && order.paidStatus !== 'paid' && order.status !== 'cancelled' && card && <CardDetails card={card} />}
       </Section>
+      <ReceiptSection order={order} />
       {order.editable && !preview && (
         <Section>
           <p className="mb-3 text-sm text-tg-hint">{t('custEditableUntil', { time: time(order.deadlineAt) })}</p>

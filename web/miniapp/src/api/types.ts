@@ -218,6 +218,32 @@ export type Order = {
   createdAt: string
   /** Paid so far, from the ledger (payments less refunds); never above the total. */
   paid: number
+  /** Step 16: the state of the order's newest card receipt; null: none sent. */
+  receipt?: ReceiptStatus | null
+}
+
+export type ReceiptStatus = 'pending' | 'confirmed' | 'rejected'
+
+/** A card receipt as the cook reviews it. `amountChanged`: a waiting receipt whose order total changed since. */
+export type CookReceipt = {
+  id: number
+  status: ReceiptStatus
+  amountAtUpload: number
+  confirmedAmount: number | null
+  cardLast4: string | null
+  cardHolder: string | null
+  cardChanged: boolean
+  amountChanged: boolean
+  rejectReason: string | null
+  createdAt: string
+  decidedAt: string | null
+}
+
+export type CookReceipts = {
+  order: Order
+  receipts: CookReceipt[]
+  attemptsLeft: number
+  card: { number: string; holder: string | null; bank?: string | null } | null
 }
 
 /** `refunded`: given back to the customer by this cancel or edit (what was paid over the new total). */
@@ -286,6 +312,8 @@ export type CookSettings = {
   defaultDeliveryTo: string | null
   cardNumber: string | null
   cardHolder: string | null
+  /** The card's bank ("Uzcard", "Humo"), optional (step 16). */
+  cardBank?: string | null
   creditAllowed: boolean
   creditBlock: boolean
   language: Language
@@ -315,6 +343,7 @@ export type CookSettingsInput = Pick<
   | 'defaultDeliveryTo'
   | 'cardNumber'
   | 'cardHolder'
+  | 'cardBank'
   | 'creditAllowed'
   | 'creditBlock'
   | 'language'

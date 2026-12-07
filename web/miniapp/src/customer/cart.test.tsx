@@ -108,3 +108,66 @@ describe('cart address (SPEC "Manzillar va xarita")', () => {
     expect(row).toHaveAttribute('aria-pressed', 'false')
   })
 })
+
+describe('cart card transfer (step 16)', () => {
+  const card = { number: '8600000000000007', holder: 'Malika Karimova', bank: 'Uzcard' }
+  const withCard = () => me({ cook: { ...me().cook, card } })
+
+  it('shows the whole card with a copy button only while "Karta" is chosen', async () => {
+    const user = userEvent.setup()
+    const { api } = fakeApi({ 'GET /api/customer/me': withCard(), 'GET /api/customer/menus/5': customerMenu(), 'GET /api/customer/addresses': [itPark] })
+    renderCustomer(api)
+
+    await toCart(user)
+    expect(screen.queryByText('Oshpaz kartasi')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'Karta' }))
+    expect(screen.getByText('Oshpaz kartasi')).toBeInTheDocument()
+    expect(screen.getByText('8600 0000 0000 0007')).toBeInTheDocument()
+    expect(screen.getByText('Uzcard').closest('p')).toHaveTextContent('Malika Karimova · Uzcard')
+    expect(screen.getByRole('button', { name: 'Raqamni nusxalash' })).toBeInTheDocument()
+    expect(screen.getByText(/Shu summani oshpaz kartasiga o'tkazing/)).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'Naqd' }))
+    expect(screen.queryByText('8600 0000 0000 0007')).not.toBeInTheDocument()
+  })
+
+  it('offers no "Karta" when the cook set no card, and a card left in the cart becomes cash', async () => {
+    const user = userEvent.setup()
+    // A cart kept from before the cook removed their card.
+    sessionStorage.setItem('oshpazim.cart.42.5', JSON.stringify({ lines: { 11: 1 }, comment: '', paymentMethod: 'card', clientRequestId: null, editingOrderId: null, original: {}, addressId: null }))
+    const { api, calls } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/5': customerMenu(),
+      'GET /api/customer/addresses': [itPark],
+      'POST /api/customer/menus/5/orders': { order: customerOrder(), creditLimitExceeded: false },
+      'GET /api/customer/orders/40': customerOrder(),
+    })
+    renderCustomer(api)
+
+    await user.click(await screen.findByRole('button', { name: /Buyurtma berish/ }))
+    await screen.findByRole('heading', { name: 'Savat' })
+    const payment = screen.getByRole('radiogroup', { name: "To'lov" })
+    expect(within(payment).queryByRole('radio', { name: 'Karta' })).not.toBeInTheDocument()
+    expect(within(payment).getByRole('radio', { name: 'Naqd' })).toBeChecked()
+    await user.click(screen.getByRole('button', { name: /Tasdiqlash/ }))
+    await screen.findByText('Buyurtmangiz qabul qilindi')
+    expect(calls.find((call) => call.method === 'POST')?.body).toMatchObject({ paymentMethod: 'cash' })
+  })
+
+  it('an edited card order keeps "Karta" even after the cook removed the card', async () => {
+    const user = userEvent.setup()
+    const order = customerOrder({ paymentMethod: 'card' })
+    const { api } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/5': customerMenu({ myOrderId: 40 }),
+      'GET /api/customer/orders/40': order,
+      'GET /api/customer/addresses': [itPark],
+    })
+    renderCustomer(api)
+
+    await user.click(await screen.findByRole('button', { name: "Buyurtmamni ko'rish" }))
+    await user.click(await screen.findByRole('button', { name: "Buyurtmani o'zgartirish" }))
+    await user.click(await screen.findByRole('button', { name: /Buyurtmani o'zgartirish —/ }))
+    await screen.findByRole('heading', { name: 'Savat' })
+    expect(within(screen.getByRole('radiogroup', { name: "To'lov" })).getByRole('radio', { name: 'Karta' })).toBeChecked()
+  })
+})
