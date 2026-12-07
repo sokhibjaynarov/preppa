@@ -60,6 +60,9 @@ export type MenuPostStatus = 'pending' | 'posted' | 'failed'
 
 export type SetComponent = { dishId: number; name: string; qty: number }
 
+/** A menu row: a dish, or a set of dishes (step 17). */
+export type MenuItemKind = 'dish' | 'set'
+
 /**
  * A menu row: a dish, or (step 17) a set with its composition copy. `listed: false` is a hidden portion row of a set's
  * dish: not for sale alone, but its limit and "tugadi" hold for every set.

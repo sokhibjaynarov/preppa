@@ -3,6 +3,7 @@ import type { CustomerOrder, CustomerPlacedOrder } from '../../api/customerTypes
 import type { OrderStatus } from '../../api/types.ts'
 import { useSave } from '../../api/useSave.ts'
 import { date, money, time } from '../../format.ts'
+import { componentsText } from '../../ui/sets.ts'
 import { t } from '../../i18n/index.ts'
 import { addressDetails } from '../../ui/address.ts'
 import { StatusPill } from '../../ui/display.tsx'
@@ -59,7 +60,12 @@ function OrderBody({ order, notice }: { order: CustomerOrder; notice?: 'placed' 
         <ul className="mb-3 divide-y divide-tg-line">
           {order.items.map((item) => (
             <li key={item.menuItemId} className="flex justify-between gap-3 py-2">
-              <span className="min-w-0 break-words">{t('dishQty', { name: item.name, qty: String(item.qty) })}</span>
+              <span className="min-w-0 break-words">
+                {t('dishQty', { name: item.name, qty: String(item.qty) })}
+                {item.kind === 'set' && item.components && item.components.length > 0 && (
+                  <small className="block text-[13px] text-tg-hint">{t('custSetLine', { items: componentsText(item.components) })}</small>
+                )}
+              </span>
               <span className="shrink-0 font-semibold">{t('sum', { sum: money(item.lineTotal) })}</span>
             </li>
           ))}

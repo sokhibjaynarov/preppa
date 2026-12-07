@@ -87,7 +87,10 @@ export function HistoryScreen() {
       const lines: Record<string, number> = {}
       let skipped = false
       for (const line of order.items) {
-        const item = menu.items.find((candidate) => candidate.dishId === line.dishId)
+        // A set by its set id, a dish by its dish id among dishes on sale alone (a set row has no dish id).
+        const item = menu.items.find((candidate) =>
+          line.kind === 'set' ? candidate.kind === 'set' && candidate.setId === line.setId : candidate.kind !== 'set' && candidate.dishId === line.dishId,
+        )
         const qty = item ? Math.min(line.qty, maxQty(emptyCart, item)) : 0
         if (item && qty > 0) lines[String(item.id)] = qty
         if (qty < line.qty) skipped = true

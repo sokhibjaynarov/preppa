@@ -1,4 +1,4 @@
-import type { CustomerMe, CustomerMenu, CustomerAddress, CustomerOrder } from '../api/customerTypes.ts'
+import type { CustomerMe, CustomerMenu, CustomerMenuItem, CustomerAddress, CustomerOrder } from '../api/customerTypes.ts'
 
 export const groupRef = '17_0123456789abcdef'
 
@@ -109,6 +109,31 @@ export function customerOrder(overrides: Partial<CustomerOrder> = {}): CustomerO
     paidStatus: 'unpaid',
     comment: null,
     createdAt: '2026-12-05T04:00:00Z',
+    ...overrides,
+  }
+}
+
+/** "Tushlik set" (step 17): Plov + 2 × Non for 36 000 instead of 38 000, 9 left by the shared pool. */
+export function customerSetItem(overrides: Partial<CustomerMenuItem> = {}): CustomerMenuItem {
+  return {
+    id: 21,
+    dishId: null,
+    kind: 'set',
+    setId: 40,
+    name: 'Tushlik set',
+    description: null,
+    category: null,
+    photoUrl: null,
+    price: 36000,
+    remaining: 9,
+    soldOut: false,
+    components: [
+      { dishId: 1, name: 'Plov', category: 'second_course', qty: 1, photoUrl: null },
+      { dishId: 3, name: 'Non', category: 'other', qty: 2, photoUrl: null },
+    ],
+    separateSum: 38000,
+    saving: 2000,
+    soldOutReason: null,
     ...overrides,
   }
 }
