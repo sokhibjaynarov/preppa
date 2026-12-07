@@ -89,7 +89,7 @@ public sealed class CookBotTests(ApiPostgresFixture fixture)
         Assert.True(group["linked"]!.GetValue<bool>());
         Assert.Equal(12, group["memberCount"]!.GetValue<int>());
         Assert.Equal(1, await EventCountAsync(cook.CookId, EventType.GroupLinked));
-        Assert.Contains(await PlatformMessagesAsync(cook.OwnerTelegramId), message => message.Field("text") == "Botingiz \"IT Park ofis\" guruhiga ulandi.");
+        Assert.Contains(await CookMessagesAsync(cook), message => message.Field("text") == "Botingiz \"IT Park ofis\" guruhiga ulandi.");
     }
 
     [Fact]
@@ -183,7 +183,7 @@ public sealed class CookBotTests(ApiPostgresFixture fixture)
         Assert.NotNull(group["botRemovedAt"]);
         Assert.Equal(1, await EventCountAsync(cook.CookId, EventType.GroupUnlinked));
         Assert.Contains(await PlatformMessagesAsync(owner.TelegramId), message => message.Field("text") == $"Cook {cook.BotId}: bot \"Bank ofis\" guruhidan chiqarildi.");
-        Assert.Contains(await PlatformMessagesAsync(cook.OwnerTelegramId), message => message.Field("text")!.StartsWith("Botingiz \"Bank ofis\" guruhidan chiqarildi.", StringComparison.Ordinal));
+        Assert.Contains(await CookMessagesAsync(cook), message => message.Field("text")!.StartsWith("Botingiz \"Bank ofis\" guruhidan chiqarildi.", StringComparison.Ordinal));
 
         // Added back through the link: linked again, the same row.
         await LinkGroupAsync(cook, chatId, "Bank ofis");
@@ -351,6 +351,10 @@ public sealed class CookBotTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<JsonObject>(Ct))!["link"]!.GetValue<string>();
     }
+
+    /// <summary>What the cook's own bot sent the cook (seeded with <c>cook_chat_access</c>).</summary>
+    private Task<IReadOnlyList<TelegramCall>> CookMessagesAsync(SeededCook cook) =>
+        Outbox.MessagesAsync(fixture.Factory, cook.BotId, cook.OwnerTelegramId);
 
     private Task<IReadOnlyList<TelegramCall>> PlatformMessagesAsync(long telegramId) =>
         Outbox.MessagesAsync(fixture.Factory, PlatformBotId(fixture.Services), telegramId);

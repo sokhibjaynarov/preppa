@@ -189,6 +189,8 @@ public sealed class CloseDeadlinesTests(ApiPostgresFixture fixture)
         var owner = await ApiSeed.SeedAdminAsync(Services, AdminRole.Owner);
         var world = await CustomerApi.SeedWorldAsync(Services);
         var cookChat = world.Cook.OwnerTelegramId.ToString(CultureInfo.InvariantCulture);
+        // The cook blocked both bots: the summary moves from the cook's bot to the platform bot, which refuses too.
+        Telegram.Enqueue(world.Cook.BotId, "sendMessage", FakeTelegramResponse.Error(403, "Forbidden: bot was blocked by the user"));
         Telegram.Enqueue(
             TelegramUpdates.PlatformBotId(Services),
             "sendMessage",
@@ -214,13 +216,15 @@ public sealed class CloseDeadlinesTests(ApiPostgresFixture fixture)
         await OrderAsync(fixture, world, "Dilnoza"); // with an order the summary is 3 messages
         var cookChat = world.Cook.OwnerTelegramId.ToString(CultureInfo.InvariantCulture);
         var forbidden = FakeTelegramResponse.Error(403, "Forbidden: bot was blocked by the user");
+        Telegram.Enqueue(world.Cook.BotId, "sendMessage", forbidden, forbidden, forbidden);
         Telegram.Enqueue(TelegramUpdates.PlatformBotId(Services), "sendMessage", call => call.Field("chat_id") == cookChat, forbidden, forbidden, forbidden);
 
         await CloseMenuAsync(Services, world);
         await Outbox.DrainedAsync(Services, world.Cook.OwnerTelegramId);
 
         var parts = await WithDbAsync(Services, db => db.OutboxMessages
-            .Where(message => message.ChatId == world.Cook.OwnerTelegramId).Select(message => message.FailedAt).ToListAsync(Ct));
+            .Where(message => message.ChatId == world.Cook.OwnerTelegramId && message.FailureAlert != null) // not the hint
+            .Select(message => message.FailedAt).ToListAsync(Ct));
         Assert.Equal(3, parts.Count);
         Assert.All(parts, failedAt => Assert.NotNull(failedAt)); // every part failed for good
         var alerts = (await Outbox.MessagesAsync(fixture.Factory, TelegramUpdates.PlatformBotId(Services), owner.TelegramId))

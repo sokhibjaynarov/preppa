@@ -27,6 +27,7 @@ public sealed class MenuPostSender(
     IImageStore images,
     ImageGate imageGate,
     PlatformAlerts alerts,
+    CookMessenger cookMessenger,
     AfterCommit afterCommit,
     TimeProvider time,
     ILogger<MenuPostSender> logger)
@@ -212,7 +213,7 @@ public sealed class MenuPostSender(
             .SetProperty(row => row.Error, error)
             .SetProperty(row => row.Attempts, attempts ?? post.Attempts)
             .SetProperty(row => row.NextAttemptAt, (DateTimeOffset?)null), cancellationToken);
-        await alerts.NotifyCookAsync(
+        await cookMessenger.NotifyAsync(
             post.CookId,
             "cook.menu_post_failed." + kind,
             null,
@@ -261,7 +262,8 @@ public sealed class MenuPostSender(
             .AnyAsync(cook => cook.Id == cookId && cook.Status == CookStatus.Suspended, cancellationToken);
         if (suspended)
         {
-            // Suspended after scheduling: no new menu goes out (SPEC "Oshpaz holatlari").
+            // Suspended after scheduling: no new menu goes out (SPEC "Oshpaz holatlari"). An account notice: from the
+            // platform bot, as billing is (SPEC "Oshpazga xabarlar qaysi botdan").
             menu.Status = MenuStatus.Draft;
             menu.PublishAt = null;
             await db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name])
@@ -286,7 +288,7 @@ public sealed class MenuPostSender(
             await db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name])
                 .Where(post => post.MenuId == menuId && post.CookId == cookId)
                 .ExecuteDeleteAsync(cancellationToken);
-            await alerts.NotifyCookAsync(
+            await cookMessenger.NotifyAsync(
                 cookId,
                 "cook.menu_not_published",
                 null,

@@ -76,8 +76,9 @@ internal static class DeadlineWorld
     }
 
     /// <summary>Every platform bot message the cook received, once the outbox is drained for the cook's chat.</summary>
+    /// <summary>The cook's messages from their own bot (seeded with <c>cook_chat_access</c>: the direct path).</summary>
     public static async Task<List<string>> CookMessagesAsync(ApiPostgresFixture fixture, SeededCook cook) =>
-        [.. (await Outbox.MessagesAsync(fixture.Factory, TelegramUpdates.PlatformBotId(fixture.Services), cook.OwnerTelegramId))
+        [.. (await Outbox.MessagesAsync(fixture.Factory, cook.BotId, cook.OwnerTelegramId))
             .Select(call => call.Field("text") ?? "")];
 
     public static async Task<long> RuleAsync(IServiceProvider services, long cookId, BonusType type, int threshold, string? value = null)

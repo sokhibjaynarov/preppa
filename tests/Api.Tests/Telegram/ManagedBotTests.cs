@@ -75,9 +75,14 @@ public sealed class ManagedBotTests(ApiPostgresFixture fixture)
 
         var ready = (await PlatformMessagesAsync(cook.OwnerTelegramId))[^1];
         Assert.Contains("@malika_x_bot", ready.Field("text"), StringComparison.Ordinal);
+        Assert.Contains("Start", ready.Field("text"), StringComparison.Ordinal);
+        var keyboard = ready.Json("reply_markup")!["inline_keyboard"]!;
+        // First "open the bot" (the cook presses Start, so the bot may write to them), then "add to a group".
+        Assert.Equal("Botni ochish", keyboard[0]![0]!["text"]!.GetValue<string>());
+        Assert.Equal("https://t.me/malika_x_bot?start=cook", keyboard[0]![0]!["url"]!.GetValue<string>());
         Assert.Equal(
             $"https://t.me/malika_x_bot?startgroup=g_{await CookBotTests.ActiveGroupTokenAsync(fixture.Services, cook.CookId)}",
-            ready.Json("reply_markup")!["inline_keyboard"]![0]![0]!["url"]!.GetValue<string>());
+            keyboard[1]![0]!["url"]!.GetValue<string>());
     }
 
     [Fact]

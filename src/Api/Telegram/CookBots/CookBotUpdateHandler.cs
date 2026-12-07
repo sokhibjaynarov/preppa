@@ -22,6 +22,10 @@ namespace Oshpazim.Api.Telegram.CookBots;
 /// come with the deadline summary (step 7). A private message from a customer, or Telegram's
 /// <c>write_access_allowed</c> (the Mini App's <c>requestWriteAccess</c>), means the bot may message them:
 /// <c>cook_customers.can_message</c>.
+/// The cook (the cook owner's Telegram id, in the private chat) is told apart from customers (SPEC "Oshpazga xabarlar
+/// qaysi botdan"): any private message, button or unblock of theirs records that the bot may write to them
+/// (<c>cook_bots.cook_chat_access</c>, with their own command menu the first time), a block turns it off; their
+/// <c>/start</c> gets the cook greeting, and <c>/today</c> and <c>/summary</c> answer them only.
 /// </summary>
 public sealed class CookBotUpdateHandler(
     OshpazimDbContext db,
@@ -35,10 +39,30 @@ public sealed class CookBotUpdateHandler(
     SupportContact support,
     BotLanguage botLanguage,
     BotGateway gateway,
+    CookMessenger messenger,
+    Deadlines.CookNotifications cookNotifications,
+    TimeProvider time,
     ILogger<CookBotUpdateHandler> logger)
 {
+    /// <summary>The cook's own command menu in their chat: the customers' commands and the cook's two.</summary>
+    public static readonly string[] CookChatCommands = ["start", "menu", "orders", "today", "summary", "language", "help"];
+
     public async Task HandleAsync(WebhookBot bot, Update update, CancellationToken cancellationToken)
     {
+        var isCook = false;
+        if (PrivateSender(update) is { } sender && await CookTelegramIdAsync(bot, cancellationToken) == sender.Id)
+        {
+            isCook = true;
+            if (update.MyChatMember is { } member)
+            {
+                // A private chat's membership changes only when the person blocks or unblocks the bot.
+                await SetAccessAsync(bot, sender, member.NewChatMember.Status != ChatMemberStatus.Kicked, cancellationToken);
+                return;
+            }
+
+            await SetAccessAsync(bot, sender, true, cancellationToken);
+        }
+
         switch (update)
         {
             case { Message: { Contact: not null } message }:
@@ -59,6 +83,10 @@ public sealed class CookBotUpdateHandler(
                 {
                     await botLanguage.SaveAsync(from, picked, cancellationToken);
                     await ReplyAsync(bot, from, "bot.language_saved", button: null, url: null, cancellationToken);
+                    if (isCook)
+                    {
+                        await QueueCommandsAsync(bot, from, cancellationToken);
+                    }
                 }
 
                 break;
@@ -78,7 +106,7 @@ public sealed class CookBotUpdateHandler(
 
             case { Message: { Text: { } text, From: { IsBot: false } from, Chat.Type: ChatType.Private } }:
                 await CustomerMessaging.SetAsync(db, bot.CookId, from.Id, canMessage: true, cancellationToken);
-                await HandleCommandAsync(bot, from, text, cancellationToken);
+                await HandleCommandAsync(bot, from, text, isCook, cancellationToken);
                 break;
 
             default:
@@ -91,11 +119,25 @@ public sealed class CookBotUpdateHandler(
         }
     }
 
-    private async Task HandleCommandAsync(WebhookBot bot, TelegramUser from, string text, CancellationToken cancellationToken)
+    private async Task HandleCommandAsync(WebhookBot bot, TelegramUser from, string text, bool isCook, CancellationToken cancellationToken)
     {
         var (command, payload) = PlatformUpdateHandler.ParseCommand(text);
         switch (command)
         {
+            case "/start" when isCook && payload is ("" or CookMessenger.StartPayload):
+                await ReplyAsync(bot, from, "bot.cook_welcome", "bot.cook_panel_button", links.For(bot.BotId), cancellationToken);
+                break;
+
+            case "/today" or "/summary" when isCook:
+                if (await messenger.ChatAsync(bot.CookId, cancellationToken) is { } chat)
+                {
+                    await (command == "/today"
+                        ? cookNotifications.TodayAsync(bot.CookId, chat, cancellationToken)
+                        : cookNotifications.CurrentSummaryAsync(bot.CookId, chat, cancellationToken));
+                }
+
+                break;
+
             case "/start":
             case "/menu":
                 var (menuId, groupRef) = ParseMenuPayload(payload);
@@ -176,6 +218,56 @@ public sealed class CookBotUpdateHandler(
         }
 
         outbox.Send(bot.BotId, from.Id, text, markup);
+    }
+
+    /// <summary>The person behind a private-chat update (message, button, block or unblock), or null.</summary>
+    private static TelegramUser? PrivateSender(Update update) => update switch
+    {
+        { Message: { From: { IsBot: false } from, Chat.Type: ChatType.Private } } => from,
+        { CallbackQuery: { From: { IsBot: false } from, Message: null or { Chat.Type: ChatType.Private } } } => from,
+        { MyChatMember: { From: { IsBot: false } from, Chat.Type: ChatType.Private } } => from,
+        _ => null,
+    };
+
+    /// <summary>The Telegram id of the cook's owner (the one person this bot treats as the cook), or null.</summary>
+    private Task<long?> CookTelegramIdAsync(WebhookBot bot, CancellationToken cancellationToken) =>
+        (from cook in db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
+         join user in db.Users.IgnoreQueryFilters([TenantFilter.Name]) on cook.OwnerUserId equals user.Id
+         where cook.Id == bot.CookId && user.DeletedAt == null
+         select user.TelegramUserId)
+        .SingleOrDefaultAsync(cancellationToken);
+
+    /// <summary>
+    /// <c>cook_bots.cook_chat_access</c> on or off, in the webhook's transaction. Turned on for the first time (or again
+    /// after a block), the cook's chat gets its command menu with <c>/today</c> and <c>/summary</c>.
+    /// </summary>
+    private async Task SetAccessAsync(WebhookBot bot, TelegramUser cook, bool access, CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow();
+        var changed = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(row => row.BotId == bot.BotId && row.CookChatAccess != access)
+            .ExecuteUpdateAsync(set => set.SetProperty(row => row.CookChatAccess, access).SetProperty(row => row.CookChatAccessAt, now), cancellationToken);
+        if (changed > 0)
+        {
+            logger.LogInformation("Bot {BotId} of cook {CookId}: cook chat access {Access}.", bot.BotId, bot.CookId, access);
+            if (access)
+            {
+                await QueueCommandsAsync(bot, cook, cancellationToken);
+            }
+        }
+    }
+
+    /// <summary><see cref="CookChatCommands"/> in the cook's language, for the cook's chat only.</summary>
+    private async Task QueueCommandsAsync(WebhookBot bot, TelegramUser cook, CancellationToken cancellationToken)
+    {
+        var language = await LanguageAsync(cook, cancellationToken);
+        var commands = new List<BotCommand>();
+        foreach (var command in CookChatCommands)
+        {
+            commands.Add(new BotCommand(command, await texts.GetAsync("cmd." + command, language, bot.CookId, cancellationToken)));
+        }
+
+        outbox.SetCommands(bot.BotId, cook.Id, commands);
     }
 
     /// <summary>The user's saved language, or Telegram's for someone not in <c>users</c> yet.</summary>

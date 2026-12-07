@@ -32,6 +32,19 @@ public sealed class CookBot : ICookOwned
     /// </summary>
     public bool? HasMainWebApp { get; set; }
 
+    /// <summary>
+    /// Whether this bot may write to the cook (SPEC "Oshpazga xabarlar qaysi botdan"): Telegram bots cannot write first,
+    /// so it turns on when the cook writes to the bot (or unblocks it) and off on a 403 or a block. While it is off,
+    /// cook messages go through the platform bot.
+    /// </summary>
+    public bool CookChatAccess { get; set; }
+
+    /// <summary>When <see cref="CookChatAccess"/> last changed.</summary>
+    public DateTimeOffset? CookChatAccessAt { get; set; }
+
+    /// <summary>When the platform bot last sent the "open your bot and press Start" hint (at most once a day).</summary>
+    public DateTimeOffset? CookStartHintAt { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     /// <summary>PostgreSQL <c>xmin</c>: a save over a row someone else changed meanwhile fails instead of overwriting.</summary>
