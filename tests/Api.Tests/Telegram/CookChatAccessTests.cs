@@ -27,7 +27,7 @@ public sealed class CookChatAccessTests(ApiPostgresFixture fixture)
     [InlineData("/start cook")]
     public async Task CooksStart_TurnsAccessOn_AndGreetsTheCookWithThePanelButton(string start)
     {
-        var cook = await ApiSeed.SeedCookAsync(fixture.Services);
+        var cook = await ApiSeed.SeedCookAsync(fixture.Services, cookChatAccess: false);
 
         await DeliverAsync(cook, Text(User(cook.OwnerTelegramId), start));
 
@@ -43,7 +43,7 @@ public sealed class CookChatAccessTests(ApiPostgresFixture fixture)
     [Fact]
     public async Task CooksMenuLink_StillOpensTheMenu_AndTurnsAccessOn()
     {
-        var cook = await ApiSeed.SeedCookAsync(fixture.Services);
+        var cook = await ApiSeed.SeedCookAsync(fixture.Services, cookChatAccess: false);
 
         await DeliverAsync(cook, Text(User(cook.OwnerTelegramId), "/start m_42"));
 
@@ -58,7 +58,7 @@ public sealed class CookChatAccessTests(ApiPostgresFixture fixture)
     [MemberData(nameof(CookUpdates))]
     public async Task AnyPrivateSignOfTheCook_TurnsAccessOn(string kind)
     {
-        var cook = await ApiSeed.SeedCookAsync(fixture.Services);
+        var cook = await ApiSeed.SeedCookAsync(fixture.Services, cookChatAccess: false);
         var owner = User(cook.OwnerTelegramId);
 
         await DeliverAsync(cook, kind switch
@@ -85,8 +85,8 @@ public sealed class CookChatAccessTests(ApiPostgresFixture fixture)
     [Fact]
     public async Task SomeoneElse_OrTheCookInAGroup_GivesNoAccess()
     {
-        var cook = await ApiSeed.SeedCookAsync(fixture.Services);
-        var other = await ApiSeed.SeedCookAsync(fixture.Services);
+        var cook = await ApiSeed.SeedCookAsync(fixture.Services, cookChatAccess: false);
+        var other = await ApiSeed.SeedCookAsync(fixture.Services, cookChatAccess: false);
         var stranger = User(ApiSeed.NextTelegramId());
 
         await DeliverAsync(cook, Text(stranger, "/start cook"));
@@ -102,7 +102,7 @@ public sealed class CookChatAccessTests(ApiPostgresFixture fixture)
     [Fact]
     public async Task FirstAccess_PutsTodayAndSummaryInTheCooksMenu_Once()
     {
-        var cook = await ApiSeed.SeedCookAsync(fixture.Services);
+        var cook = await ApiSeed.SeedCookAsync(fixture.Services, cookChatAccess: false);
 
         await DeliverAsync(cook, Text(User(cook.OwnerTelegramId), "/start"));
         await DeliverAsync(cook, Text(User(cook.OwnerTelegramId), "/start"));
@@ -137,12 +137,13 @@ public sealed class CookChatAccessTests(ApiPostgresFixture fixture)
         var world = await CustomerApi.SeedWorldAsync(fixture.Services);
         var (customer, _) = await Deadlines.DeadlineWorld.OrderAsync(fixture, world, "Dilnoza");
         var before = (await Outbox.MessagesAsync(fixture.Factory, world.Cook.BotId, customer.TelegramId)).Count;
+        var access = await AccessAsync(world.Cook);
 
         await DeliverAsync(world.Cook, Text(User(customer.TelegramId), "/today"));
         await DeliverAsync(world.Cook, Text(User(customer.TelegramId), "/summary"));
 
         Assert.Equal(before, (await Outbox.MessagesAsync(fixture.Factory, world.Cook.BotId, customer.TelegramId)).Count);
-        Assert.False(await AccessAsync(world.Cook));
+        Assert.Equal(access, await AccessAsync(world.Cook));
     }
 
     private static JsonObject PrivateMyChatMember(SeededCook cook, string oldStatus, string newStatus)

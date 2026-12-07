@@ -26,6 +26,7 @@ public sealed class GroupMembershipHandler(
     BotOutbox outbox,
     GroupLinks groupLinks,
     PlatformAlerts alerts,
+    CookMessenger cookMessenger,
     TimeProvider time,
     ILogger<GroupMembershipHandler> logger)
 {
@@ -88,7 +89,7 @@ public sealed class GroupMembershipHandler(
         logger.LogInformation("Bot {BotId} removed from chat {ChatId}.", bot.BotId, update.Chat.Id);
         var cookName = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
             .Where(cook => cook.Id == bot.CookId).Select(cook => cook.DisplayName).SingleAsync(cancellationToken);
-        await alerts.NotifyCookAsync(bot.CookId, "cook.bot_removed", null, cancellationToken, ("group", group.Title));
+        await cookMessenger.NotifyAsync(bot.CookId, "cook.bot_removed", null, cancellationToken, ("group", group.Title));
         await alerts.NotifyOwnersAsync("owner.bot_removed", null, cancellationToken, ("cook", cookName), ("group", group.Title));
     }
 
@@ -178,7 +179,7 @@ public sealed class GroupMembershipHandler(
         await db.SaveChangesAsync(cancellationToken);
 
         logger.LogInformation("Bot {BotId} linked to chat {ChatId}.", bot.BotId, chat.Id);
-        await alerts.NotifyCookAsync(bot.CookId, "cook.group_linked", null, cancellationToken, ("group", title));
+        await cookMessenger.NotifyAsync(bot.CookId, "cook.group_linked", null, cancellationToken, ("group", title));
     }
 
     private async Task<int?> MemberCountAsync(WebhookBot bot, long chatId, CancellationToken cancellationToken)

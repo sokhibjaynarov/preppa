@@ -46,7 +46,7 @@ public sealed class CookMessengerTests(ApiPostgresFixture fixture)
     [Fact]
     public async Task CookWhoHasNotPressedStart_GetsItFromThePlatformBot_WithTheStartHint()
     {
-        var cook = await ApiSeed.SeedCookAsync(Services);
+        var cook = await ApiSeed.SeedCookAsync(Services, cookChatAccess: false);
 
         await NotifyAsync(cook, "Salom");
 
@@ -78,7 +78,7 @@ public sealed class CookMessengerTests(ApiPostgresFixture fixture)
     [Fact]
     public async Task CookWithNoBotYet_PlatformBot_NoHint()
     {
-        var cook = await ApiSeed.SeedCookAsync(Services);
+        var cook = await ApiSeed.SeedCookAsync(Services, cookChatAccess: false);
         await WithDbAsync(db => db.CookBots.IgnoreQueryFilters().Where(bot => bot.CookId == cook.CookId).ExecuteDeleteAsync(Ct));
 
         await NotifyAsync(cook, "Salom");
@@ -89,7 +89,7 @@ public sealed class CookMessengerTests(ApiPostgresFixture fixture)
     [Fact]
     public async Task Hint_AtMostOnceADay()
     {
-        var cook = await ApiSeed.SeedCookAsync(Services);
+        var cook = await ApiSeed.SeedCookAsync(Services, cookChatAccess: false);
 
         await NotifyAsync(cook, "Bir");
         await NotifyAsync(cook, "Ikki");

@@ -44,7 +44,7 @@ public static class ApiSeed
         IServiceProvider services,
         string? botToken = null,
         CookBotStatus status = CookBotStatus.Active,
-        bool cookChatAccess = false)
+        bool cookChatAccess = true)
     {
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
