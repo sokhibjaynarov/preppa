@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import type { Dish, Menu, MenuInput } from '../../api/types.ts'
-import { addDays, tashkentToday, time } from '../../format.ts'
+import { addDays, money, tashkentToday, time } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
-import { Button, Check, ErrorText, Field, FieldRow, Loading, Screen, Section } from '../../ui/ui.tsx'
+import { DishPick } from '../../ui/DishPick.tsx'
+import { SaveBar, ErrorText, Field, FieldRow, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { toNumber } from '../../ui/helpers.ts'
 import { keys, useDishes, useMenu, useSave, useSettings } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
@@ -46,6 +47,7 @@ function MenuForm({ dishes, menu, defaults }: { dishes: Dish[]; menu?: Menu; def
     () => (menu ? api.put<Menu>(`/api/cook/menus/${menu.id}`, body()) : api.post<Menu>('/api/cook/menus', body())),
     [keys.menus, keys.today, keys.start],
     (saved) => (menu ? navigation.back() : navigation.replace({ name: 'menu', id: saved.id })),
+    { done: 'menuSaved' },
   )
   const native = useMainButton({ text: t('save'), onClick: () => save.mutate(undefined), loading: save.isPending })
   const update = (dishId: number, change: Partial<Line>) => setLines((current) => ({ ...current, [dishId]: { ...current[dishId]!, ...change } }))
@@ -66,25 +68,30 @@ function MenuForm({ dishes, menu, defaults }: { dishes: Dish[]; menu?: Menu; def
         </FieldRow>
       </Section>
       <Section title={t('menuDishes')}>
-        {dishes.map((dish) => (
-          <fieldset key={dish.id} className="mb-3 rounded-card border border-tg-line p-3">
-            <legend>{dish.name}</legend>
-            <Check label={t('addToMenu')} checked={lines[dish.id]?.on ?? false} onChange={(on) => update(dish.id, { on })} />
-            {lines[dish.id]?.on && (
-              <FieldRow columns={2}>
-                <Field label={t('itemPrice')} inputMode="numeric" value={lines[dish.id]!.price} onChange={(event) => update(dish.id, { price: event.target.value })} />
-                <Field label={t('itemLimit')} inputMode="numeric" value={lines[dish.id]!.limit} placeholder={t('limitHint')} onChange={(event) => update(dish.id, { limit: event.target.value })} />
-              </FieldRow>
-            )}
-          </fieldset>
-        ))}
+        {dishes.length === 0 && <p className="text-tg-hint">{t('dishesEmpty')}</p>}
+        <ul>
+          {dishes.map((dish) => {
+            const line = lines[dish.id]!
+            return (
+              <DishPick
+                key={dish.id}
+                name={dish.name}
+                photoUrl={dish.photoUrl}
+                price={t('sum', { sum: money(toNumber(line.price) ?? dish.price) })}
+                checked={line.on}
+                onChange={(on) => update(dish.id, { on })}
+              >
+                <FieldRow columns={2}>
+                  <Field label={t('itemPrice')} inputMode="numeric" value={line.price} onChange={(event) => update(dish.id, { price: event.target.value })} />
+                  <Field label={t('itemLimit')} inputMode="numeric" value={line.limit} placeholder={t('limitHint')} onChange={(event) => update(dish.id, { limit: event.target.value })} />
+                </FieldRow>
+              </DishPick>
+            )
+          })}
+        </ul>
       </Section>
       <ErrorText error={save.error} />
-      {!native && (
-        <Button variant="primary" type="submit" busy={save.isPending}>
-          {t('save')}
-        </Button>
-      )}
+      {!native && <SaveBar busy={save.isPending}>{t('save')}</SaveBar>}
     </form>
   )
 }

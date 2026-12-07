@@ -1,11 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
 import { dishCategories } from '../../api/types.ts'
 import type { Dish, DishCategory, DishInput } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
-import { Button, ErrorText, Field, Loading, PhotoInput, Screen, Section, Select, TextArea } from '../../ui/ui.tsx'
+import { SaveBar, Button, ErrorText, Field, Loading, PhotoInput, Screen, Section, Select, TextArea } from '../../ui/ui.tsx'
 import { toNumber } from '../../ui/helpers.ts'
 import { keys, useDish, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
@@ -28,13 +28,31 @@ function DishForm({ dish }: { dish?: Dish }) {
     defaultLimit: toNumber(limit),
   })
 
+  // A new dish has no id to attach a photo to yet: the picked photo waits here and goes up right after the dish is saved.
+  const [pending, setPending] = useState<File | null>(null)
+  const preview = useMemo(() => (pending && typeof URL.createObjectURL === 'function' ? URL.createObjectURL(pending) : null), [pending])
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview)
+  }, [preview])
+
   const save = useSave(
-    () => (dish ? api.put<Dish>(`/api/cook/dishes/${dish.id}`, input()) : api.post<Dish>('/api/cook/dishes', input())),
-    [['dishes'], keys.start],
-    (saved) => {
-      client.setQueryData(keys.dish(saved.id), saved)
-      if (!dish) navigation.replace({ name: 'dish', id: saved.id }) // a saved dish can get its photo
+    async () => {
+      const saved = dish ? await api.put<Dish>(`/api/cook/dishes/${dish.id}`, input()) : await api.post<Dish>('/api/cook/dishes', input())
+      if (dish || !pending) return { saved, photoFailed: false }
+      try {
+        return { saved: await api.upload<Dish>(`/api/cook/dishes/${saved.id}/photo`, pending), photoFailed: false }
+      } catch {
+        return { saved, photoFailed: true } // the dish exists; its photo can be added from the dish's own screen
+      }
     },
+    [['dishes'], keys.start],
+    ({ saved }) => {
+      client.setQueryData(keys.dish(saved.id), saved)
+      // Back to the list, where the dish is already (the list was refreshed before this runs). Staying on the form,
+      // or swapping it for the same form of the saved dish, looked as if Saqlash did nothing.
+      navigation.back()
+    },
+    { done: (result) => (result.photoFailed ? 'dishSavedNoPhoto' : 'dishSaved') },
   )
   const archive = useSave(
     (archived: boolean) => api.post<Dish>(`/api/cook/dishes/${dish!.id}/${archived ? 'archive' : 'restore'}`),
@@ -68,18 +86,21 @@ function DishForm({ dish }: { dish?: Dish }) {
         <Field label={t('price')} inputMode="numeric" value={price} onChange={(event) => setPrice(event.target.value)} required error={fieldErrors.price?.[0]} />
         <Field label={t('defaultLimit')} inputMode="numeric" value={limit} hint={t('limitHint')} onChange={(event) => setLimit(event.target.value)} />
       </Section>
-      {dish && (
-        <Section>
-          <PhotoInput label={t('photo')} url={dish.photoUrl} alt={dish.name} onFile={(file) => photo.mutate(file)} busy={photo.isPending} />
-          <ErrorText error={photo.error} />
-        </Section>
-      )}
+      <Section>
+        {dish ? (
+          <>
+            <PhotoInput label={t('photo')} url={dish.photoUrl} alt={dish.name} onFile={(file) => photo.mutate(file)} busy={photo.isPending} />
+            <ErrorText error={photo.error} />
+          </>
+        ) : (
+          <>
+            <PhotoInput label={t('photo')} url={preview} alt={t('photo')} onFile={setPending} />
+            {pending && <p className="-mt-1 mb-1 text-sm text-tg-hint">{t('dishPhotoPending')}</p>}
+          </>
+        )}
+      </Section>
       <ErrorText error={save.error} />
-      {!native && (
-        <Button variant="primary" type="submit" busy={save.isPending}>
-          {t('save')}
-        </Button>
-      )}
+      {!native && <SaveBar busy={save.isPending}>{t('save')}</SaveBar>}
       {dish && (
         <Section>
           <Button variant={dish.archived ? 'secondary' : 'danger'} onClick={() => archive.mutate(!dish.archived)} busy={archive.isPending}>

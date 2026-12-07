@@ -37,6 +37,8 @@ export function BonusRulesScreen() {
         active: true,
       } satisfies BonusRuleInput),
     [keys.bonusRules, keys.today],
+    undefined,
+    { done: 'ruleAdded' },
   )
   const toggle = useSave(
     (rule: BonusRule) => api.put<BonusRule>(`/api/cook/bonus-rules/${rule.id}`, { ...rule, active: !rule.active }),

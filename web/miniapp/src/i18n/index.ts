@@ -15,6 +15,12 @@ let chosen: Language | null = null
  */
 export function setLanguage(language: Language | null): void {
   chosen = language
+  syncDocumentLanguage()
+}
+
+/** `<html lang>` follows the display language (screen readers, hyphenation, the pickers that honour it). */
+export function syncDocumentLanguage(): void {
+  if (typeof document !== 'undefined') document.documentElement.lang = currentLanguage()
 }
 
 /** The display language: the chosen one, else `ru` when Telegram says so, else Uzbek. */

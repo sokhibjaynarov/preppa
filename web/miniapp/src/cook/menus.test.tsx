@@ -99,8 +99,9 @@ describe('Menus (Menyu)', () => {
 
     renderCook(api, { name: 'menus' })
     await user.click(await screen.findByRole('button', { name: 'Yangi menyu' }))
-    const plovRow = await screen.findByRole('group', { name: 'Plov' })
-    await user.click(within(plovRow).getByRole('checkbox', { name: 'Menyuga qo\'shish' }))
+    const plovBox = await screen.findByRole('checkbox', { name: /Plov/ })
+    const plovRow = plovBox.closest('li')!
+    await user.click(plovBox)
     await user.clear(within(plovRow).getByLabelText('Narx'))
     await user.type(within(plovRow).getByLabelText('Narx'), '32000')
     await user.click(screen.getByRole('button', { name: 'Saqlash' }))
@@ -140,5 +141,66 @@ describe('Menus (Menyu)', () => {
     expect(calls.find((call) => call.path === '/api/cook/menus/5/items')?.body).toEqual({ dishId: 2, price: 12000, portionLimit: null })
     expect(calls.some((call) => call.path === '/api/cook/menus/5/posts/7/retry')).toBe(true)
     expect(screen.queryByRole('button', { name: "E'lon qilish" })).not.toBeInTheDocument()
+  })
+
+  describe('the dish picker of the menu form', () => {
+    const open = async () => {
+      const user = userEvent.setup()
+      const { api } = fakeApi({
+        'GET /api/cook/menus': [],
+        'GET /api/cook/dishes': [plov, { ...salad, photoUrl: 'https://img.test/salat.webp' }],
+        'GET /api/cook/settings': { defaultDeadline: '10:30:00', defaultDeliveryFrom: null, defaultDeliveryTo: null },
+      })
+      renderCook(api, { name: 'menu-new' })
+      await screen.findByRole('checkbox', { name: /Plov/ })
+      return user
+    }
+
+    it('shows each dish as one row: picture or first letter, name, price; no repeated "Menyuga qo\'shish" boxes', async () => {
+      await open()
+
+      const row = screen.getByRole('checkbox', { name: /Plov/ }).closest('li')!
+      expect(row).toHaveTextContent('Plov')
+      expect(row).toHaveTextContent("30 000 so'm")
+      expect(within(row).getByText('P')).toBeInTheDocument() // no photo: the first letter
+      expect(screen.getByRole('checkbox', { name: /Salat/ }).closest('li')!.querySelector('img')).toHaveAttribute('src', 'https://img.test/salat.webp')
+      expect(screen.queryByText("Menyuga qo'shish")).not.toBeInTheDocument()
+      expect(screen.queryByRole('group', { name: 'Plov' })).not.toBeInTheDocument()
+    })
+
+    it('a tap anywhere on the row selects it: highlighted, price and limit open inline only then', async () => {
+      const user = await open()
+      const row = screen.getByRole('checkbox', { name: /Plov/ }).closest('li')!
+
+      expect(within(row).queryByLabelText('Narx')).not.toBeInTheDocument()
+      await user.click(within(row).getByText('Plov')) // the name, not the checkbox
+      expect(screen.getByRole('checkbox', { name: /Plov/ })).toBeChecked()
+      expect(row).toHaveClass('border-tg-button')
+      expect(within(row).getByLabelText('Narx')).toBeInTheDocument()
+      expect(within(row).getByLabelText('Limit')).toBeInTheDocument()
+
+      await user.click(within(row).getByText('Plov'))
+      expect(screen.getByRole('checkbox', { name: /Plov/ })).not.toBeChecked()
+      expect(row).not.toHaveClass('border-tg-button')
+      expect(within(row).queryByLabelText('Narx')).not.toBeInTheDocument()
+    })
+
+    it('the row is at least 44 px tall (min-h-16 = 64 px)', async () => {
+      await open()
+      expect(screen.getByRole('checkbox', { name: /Plov/ }).closest('label')).toHaveClass('min-h-16')
+    })
+  })
+
+  it('a form screen has no tab bar (it would stack on the save button); a list screen has', async () => {
+    const { api } = fakeApi({ 'GET /api/cook/menus': [], 'GET /api/cook/dishes': [], 'GET /api/cook/settings': { defaultDeadline: '10:30:00', defaultDeliveryFrom: null, defaultDeliveryTo: null } })
+
+    const form = renderCook(api, { name: 'menu-new' })
+    const save = await screen.findByRole('button', { name: 'Saqlash' })
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    expect(save.closest('div.fixed')).toHaveClass('bottom-0') // one save bar
+    form.unmount()
+
+    renderCook(api, { name: 'menus' })
+    expect(await screen.findByRole('navigation')).toBeInTheDocument()
   })
 })

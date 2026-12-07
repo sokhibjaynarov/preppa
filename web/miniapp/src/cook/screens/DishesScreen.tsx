@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { money } from '../../format.ts'
-import { Icon } from '../../ui/Icon.tsx'
+import { DishThumb } from '../../ui/DishThumb.tsx'
+import { StatusPill } from '../../ui/display.tsx'
 import { List, RowButton } from '../../ui/list.tsx'
 import { t } from '../../i18n/index.ts'
-import { Button, Empty, ErrorText, Loading, Screen } from '../../ui/ui.tsx'
+import { Button, ErrorText, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { useDishes } from '../queries.ts'
 import { useNavigation } from '../routes.ts'
 
-/** Taomlar katalogi (SPEC "Oshpaz paneli" 3): active dishes, or the archive. */
+/** Taomlar katalogi (SPEC "Oshpaz paneli" 3): active dishes, or the archive, each with its photo, price and status. */
 export function DishesScreen() {
   const navigation = useNavigation()
   const [archived, setArchived] = useState(false)
@@ -20,23 +21,29 @@ export function DishesScreen() {
       </Button>
       {dishes.isPending && <Loading />}
       <ErrorText error={dishes.error} onRetry={() => void dishes.refetch()} />
-      {dishes.data && dishes.data.length === 0 && <Empty text={t('empty')} />}
+      {dishes.data && dishes.data.length === 0 && (
+        <Section>
+          <p className="mb-3 text-center text-tg-hint">{archived ? t('empty') : t('dishesEmpty')}</p>
+          {!archived && (
+            <Button variant="primary" onClick={() => navigation.push({ name: 'dish' })}>
+              {t('addDish')}
+            </Button>
+          )}
+        </Section>
+      )}
       {dishes.data && dishes.data.length > 0 && (
         <List>
           {dishes.data.map((dish) => (
             <RowButton
               key={dish.id}
-              media={
-                dish.photoUrl ? (
-                  <img src={dish.photoUrl} alt="" width={48} height={48} loading="lazy" decoding="async" className="size-12 shrink-0 rounded-control object-cover" />
-                ) : (
-                  <span className="grid size-12 shrink-0 place-items-center rounded-control bg-tg-bg text-tg-hint">
-                    <Icon name="dish" />
-                  </span>
-                )
-              }
+              media={<DishThumb name={dish.name} url={dish.photoUrl} />}
               title={dish.name}
-              subtitle={t(`cat_${dish.category}`)}
+              subtitle={
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span>{t(`cat_${dish.category}`)}</span>
+                  <StatusPill tone={dish.archived ? 'neutral' : 'success'}>{dish.archived ? t('archived') : t('dishActive')}</StatusPill>
+                </span>
+              }
               end={t('sum', { sum: money(dish.price) })}
               onClick={() => navigation.push({ name: 'dish', id: dish.id })}
             />

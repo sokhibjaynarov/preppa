@@ -1,8 +1,10 @@
 import { useId, useState } from 'react'
 import type { ChangeEvent, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
-import { t } from '../i18n/index.ts'
+import { date as formatDate } from '../format.ts'
+import { currentLanguage, t } from '../i18n/index.ts'
 import { buttonClass, errorText } from './helpers.ts'
 import type { ButtonVariant } from './helpers.ts'
+import { Icon } from './Icon.tsx'
 import { controlBox, fieldGap, rowGap } from './tokens.ts'
 
 /** One screen: a level-1 heading and its content. */
@@ -40,6 +42,23 @@ export function Section({ title, children, labelled = false, id }: { title?: str
   )
 }
 
+/**
+ * The save button of a form screen outside Telegram (inside Telegram the native MainButton does this job): one bar fixed
+ * at the bottom, above the home indicator, over a hairline. The screen has no tab bar then, and `main`'s bottom padding
+ * keeps the last field clear of the bar. With `onClick` it is a plain button, else the form's submit.
+ */
+export function SaveBar({ children, busy, onClick }: { children: ReactNode; busy?: boolean; onClick?: () => void }) {
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-20 border-t border-tg-line bg-tg-bg px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+      <div className="mx-auto max-w-160">
+        <Button variant="primary" type={onClick ? 'button' : 'submit'} onClick={onClick} busy={busy}>
+          {children}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 type ButtonProps = {
   children: ReactNode
   onClick?: () => void
@@ -61,11 +80,15 @@ export function Button({ children, onClick, variant = 'secondary', type = 'butto
   )
 }
 
-const control = `${controlBox} w-full border border-tg-line bg-tg-bg px-3 py-2 text-tg-text`
+/**
+ * `min-w-0 max-w-full` with `w-full`: iOS WebKit gives selects and inputs an intrinsic width (the longest option, the
+ * widest date) that a bare `w-full` does not override inside a grid or flex parent; the field then sticks out of its card.
+ */
+export const control = `${controlBox} block w-full min-w-0 max-w-full border border-tg-line bg-tg-bg px-3 py-2 text-base text-tg-text`
 
 function FieldShell({ id, label, hint, error, flush, children }: { id: string; label: string; hint?: string; error?: string; flush?: boolean; children: ReactNode }) {
   return (
-    <div className={`${flush ? '' : fieldGap} grid min-w-0 gap-1`}>
+    <div className={`${flush ? '' : fieldGap} grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1`}>
       <label htmlFor={id} className="text-sm text-tg-hint">
         {label}
       </label>
@@ -84,10 +107,58 @@ type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?
 
 export function Field({ label, hint, error, flush, ...input }: FieldProps) {
   const id = useId()
+  const described = hint || error ? `${id}-hint` : undefined
+  const picker: 'date' | 'time' | null = input.type === 'date' ? 'date' : input.type === 'time' ? 'time' : null
   return (
     <FieldShell id={id} label={label} hint={hint} error={error} flush={flush}>
-      <input id={id} className={control} aria-invalid={error ? true : undefined} aria-describedby={hint || error ? `${id}-hint` : undefined} {...input} />
+      {picker ? (
+        <PickerInput id={id} kind={picker} invalid={Boolean(error)} describedBy={described} {...input} />
+      ) : (
+        <input id={id} className={control} aria-invalid={error ? true : undefined} aria-describedby={described} {...input} />
+      )}
     </FieldShell>
+  )
+}
+
+/** How an empty picker reads: the time as "--:--", the date as the order day-month-year in the user's language. */
+function pickerPlaceholder(kind: 'date' | 'time'): string {
+  if (kind === 'time') return '--:--'
+  return currentLanguage() === 'ru' ? 'дд.мм.гггг' : 'kk.oo.yyyy'
+}
+
+/**
+ * A date or time field. The native input does the picking (the wheel or calendar of the phone) but is invisible and
+ * absolutely positioned over a box that shows the value ourselves, so that:
+ * - it cannot change the layout: iOS gives a native date or time input an intrinsic width and height that made it
+ *   stick out of its card and overlap its neighbour, and an empty one drew nothing at all;
+ * - the date reads "08.12.2026" and the time "11:00" (24 h) in every language, not as the phone's region sets it
+ *   ("8 Dec 2026"; iOS ignores the page `lang` for the display), and an empty one shows a placeholder.
+ * The input keeps its label, `required` and `value`, so assistive technology and forms see an ordinary input.
+ */
+function PickerInput({
+  id,
+  kind,
+  invalid,
+  describedBy,
+  ...input
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'className'> & { id: string; kind: 'date' | 'time'; invalid: boolean; describedBy?: string }) {
+  const value = typeof input.value === 'string' ? input.value : ''
+  const shown = kind === 'date' && value ? formatDate(value) : value
+  return (
+    <div
+      className={`${control} relative flex items-center justify-between gap-2 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-tg-link has-disabled:opacity-50`}
+    >
+      <span className={`min-w-0 truncate ${shown ? '' : 'text-tg-hint'}`}>{shown || pickerPlaceholder(kind)}</span>
+      <Icon name={kind === 'date' ? 'calendar' : 'clock'} size={20} className="shrink-0 text-tg-hint" />
+      <input
+        {...input}
+        id={id}
+        lang={currentLanguage()}
+        aria-invalid={invalid ? true : undefined}
+        aria-describedby={describedBy}
+        className="absolute inset-0 m-0 block size-full min-w-0 max-w-full cursor-pointer appearance-none opacity-0 outline-none"
+      />
+    </div>
   )
 }
 
@@ -258,7 +329,7 @@ type SegmentedProps<T extends string> = { label: string; value: T; options: { va
 export function Segmented<T extends string>({ label, value, options, onChange }: SegmentedProps<T>) {
   const name = useId()
   return (
-    <fieldset className="mb-3 grid gap-1">
+    <fieldset className="mb-3 grid min-w-0 gap-1">
       <legend className="mb-1 text-sm text-tg-hint">{label}</legend>
       <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col items-stretch gap-1 border border-tg-line bg-tg-bg p-1">
         {options.map((option) => (

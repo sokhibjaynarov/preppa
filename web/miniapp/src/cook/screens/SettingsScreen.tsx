@@ -5,7 +5,7 @@ import { date } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import type { MessageKey } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
-import { Button, Check, ErrorText, Field, FieldRow, Loading, PhotoInput, Screen, Section, Select, Status, TextArea } from '../../ui/ui.tsx'
+import { SaveBar, Button, Check, ErrorText, Field, FieldRow, Loading, PhotoInput, Screen, Section, Select, Status, TextArea } from '../../ui/ui.tsx'
 import { toNumber } from '../../ui/helpers.ts'
 import { keys, useSave, useSettings } from '../queries.ts'
 import { useApi } from '../routes.ts'
@@ -22,6 +22,7 @@ function BotProfile({ settings }: { settings: CookSettings }) {
     () => api.patch('/api/cook/bot-profile', { name: name.trim(), description: description.trim() || null }),
     [keys.settings],
     () => setDone(true),
+    { done: 'saved' },
   )
 
   return (
@@ -74,7 +75,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
     defaultDeliveryFee: deliveryFee.trim() === '' ? undefined : (toNumber(deliveryFee) ?? 0),
   })
 
-  const save = useSave(() => api.put<CookSettings>('/api/cook/settings', input()), [keys.settings])
+  const save = useSave(() => api.put<CookSettings>('/api/cook/settings', input()), [keys.settings], undefined, { done: 'saved' })
   const photo = useSave(
     (file: File) => api.upload<CookSettings>('/api/cook/photo', file),
     [],
@@ -142,11 +143,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
         </Section>
         <ErrorText error={save.error} />
         <Status text={save.isSuccess ? t('saved') : null} />
-        {!native && (
-          <Button variant="primary" type="submit" busy={save.isPending}>
-            {t('save')}
-          </Button>
-        )}
+        {!native && <SaveBar busy={save.isPending}>{t('save')}</SaveBar>}
       </form>
       <BotProfile settings={settings} />
       <Section title={t('subscription')}>

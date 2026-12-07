@@ -89,6 +89,7 @@ function ProfileForm({ me }: { me: CustomerMe }) {
       if (patch.language) changeLanguage(patch.language)
       setSaved(true)
     },
+    { done: 'saved' },
   )
   const profile = me.profile
   const readOnly = preview || profile === null

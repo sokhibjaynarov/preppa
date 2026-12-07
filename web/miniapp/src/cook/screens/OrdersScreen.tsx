@@ -15,6 +15,8 @@ function MarkPaid({ order }: { order: Order }) {
   const pay = useSave(
     (method: 'cash' | 'card') => api.post<Order>(`/api/cook/orders/${order.id}/payment`, { method }),
     [keys.orders(order.menuId), keys.summary(order.menuId)],
+    undefined,
+    { done: 'paymentSaved' },
   )
   if (order.status === 'cancelled') return null
   if (order.paidStatus === 'paid') {
