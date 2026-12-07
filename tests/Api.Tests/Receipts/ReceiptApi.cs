@@ -9,6 +9,7 @@ using Oshpazim.Api.Tests.Cooks;
 using Oshpazim.Api.Tests.Customers;
 using Oshpazim.Api.Tests.Deadlines;
 using Oshpazim.Domain.Finance;
+using Oshpazim.Domain.Platform;
 using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
 using Oshpazim.Infrastructure.Receipts;
@@ -34,11 +35,19 @@ internal sealed class ReceiptWorld : IDisposable
 
     public static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public static async Task<ReceiptWorld> CreateAsync(ApiPostgresFixture fixture, bool canMessage = true, string payment = "card", int plov = 2)
+    public static async Task<ReceiptWorld> CreateAsync(
+        ApiPostgresFixture fixture, bool canMessage = true, string payment = "card", int plov = 2, bool cookChatAccess = true)
     {
         var world = await CustomerApi.SeedWorldAsync(fixture.Services, plovLimit: 50);
         await DeadlineWorld.WithDbAsync(fixture.Services, db => db.Cooks.IgnoreQueryFilters().Where(cook => cook.Id == world.Cook.CookId)
             .ExecuteUpdateAsync(set => set.SetProperty(cook => cook.PaymentDetails, """{"card_number": "8600000000000007", "card_holder": "MALIKA K", "card_bank": "Uzcard"}"""), Ct));
+        if (!cookChatAccess)
+        {
+            await DeadlineWorld.WithDbAsync(fixture.Services, db => db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
+                .Where(bot => bot.BotId == world.Cook.BotId)
+                .ExecuteUpdateAsync(set => set.SetProperty(bot => bot.CookChatAccess, false), Ct));
+        }
+
         var (customer, orderId) = await DeadlineWorld.OrderAsync(fixture, world, "Aziz", payment: payment, canMessage: canMessage, lines: [(world.PlovItemId, plov)]);
         return new ReceiptWorld
         {
@@ -116,10 +125,20 @@ internal sealed class ReceiptWorld : IDisposable
         DbAsync(async db => (await db.OutboxMessages.AsNoTracking().Where(row => row.ChatId == Customer.TelegramId && row.Method == "sendMessage")
             .OrderBy(row => row.Id).Select(row => row.Payload).ToListAsync(Ct)).Select(text => text ?? "").Where(text => !text.Contains("Buyurtmangiz qabul qilindi", StringComparison.Ordinal)).ToList());
 
-    /// <summary>Messages queued to the cook's owner through the platform bot (payload text).</summary>
+    /// <summary>Messages queued to the cook's owner (payload text), from whichever bot carried them.</summary>
     public Task<List<string>> CookMessagesAsync() =>
         DbAsync(async db => (await db.OutboxMessages.AsNoTracking().Where(row => row.ChatId == World.Cook.OwnerTelegramId && row.Method == "sendMessage")
             .OrderBy(row => row.Id).Select(row => row.Payload).ToListAsync(Ct)).Select(text => text ?? "").ToList());
+
+    /// <summary>Outbox rows queued to the cook's owner (sendMessage), in order, so tests can check which bot carried them.</summary>
+    public Task<List<OutboxMessage>> CookOutboxAsync() =>
+        DbAsync(db => db.OutboxMessages.AsNoTracking().Where(row => row.ChatId == World.Cook.OwnerTelegramId && row.Method == "sendMessage")
+            .OrderBy(row => row.Id).ToListAsync(Ct));
+
+    /// <summary>Outbox rows queued to the customer after the "order accepted" notice, so tests can check bot and fallback.</summary>
+    public Task<List<OutboxMessage>> CustomerOutboxAsync() =>
+        DbAsync(async db => (await db.OutboxMessages.AsNoTracking().Where(row => row.ChatId == Customer.TelegramId && row.Method == "sendMessage")
+            .OrderBy(row => row.Id).ToListAsync(Ct)).Where(row => row.Payload is not { } text || !text.Contains("Buyurtmangiz qabul qilindi", StringComparison.Ordinal)).ToList());
 
     public InMemoryStoreView Store => new(Fixture.Factory.Receipts);
 
