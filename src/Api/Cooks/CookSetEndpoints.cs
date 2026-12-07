@@ -86,13 +86,19 @@ public static class CookSetEndpoints
         });
 
         group.MapPut("{id:long}", async Task<Results<Ok<SetResponse>, NotFound, ValidationProblem, ProblemHttpResult>> (
-            long id, SetRequest request, OshpazimDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
+            long id, SetRequest request, ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
         {
             if (Validate(request) is { } errors)
             {
                 return TypedResults.ValidationProblem(errors);
             }
 
+            // The set row first (FOR UPDATE, raw SQL carries cook_id): two saves of one set (a double tap, two devices)
+            // run one after the other, each reading the composition it replaces. Without it the second delete found
+            // nothing to delete (409 from EF, 500 for the cook) or hit the unique (set, dish) index.
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            await db.Database.ExecuteSqlAsync(
+                $"SELECT 1 FROM dish_sets WHERE id = {id} AND cook_id = {user.GetCookId()} FOR UPDATE", cancellationToken);
             var set = await db.DishSets.FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
             if (set is null)
             {
@@ -106,7 +112,6 @@ public static class CookSetEndpoints
                 return problem;
             }
 
-            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
             Apply(set, request);
             db.DishSetItems.RemoveRange(current);
             await db.SaveChangesAsync(cancellationToken);

@@ -598,6 +598,11 @@ public static class CookMenuEndpoints
             {
                 errors["price"] = [$"0–{CookDishEndpoints.MaxPrice} so'm."];
             }
+            else if (item.SetId is not null && request.Price is 0)
+            {
+                // The same floor as a set's catalog price and a menu write (SPEC "Set katalogi").
+                errors["price"] = [$"A set costs 1–{CookDishEndpoints.MaxPrice} so'm."];
+            }
 
             if (request.PortionLimit is < 1 or > CookDishEndpoints.MaxLimit)
             {
