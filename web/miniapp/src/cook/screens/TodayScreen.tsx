@@ -50,6 +50,11 @@ function MenuToday({ today }: { today: Today }) {
           <ErrorText error={closeNow.error} />
         </div>
       )}
+      {menu.status === 'closed' && (
+        <div className="mb-3 grid gap-2">
+          <Button variant="primary" block onClick={() => navigation.push({ name: 'courier', menuId: menu.id })}>{t('courierOpen')}</Button>
+        </div>
+      )}
       <TileGrid>
         <Tile icon="calendar" label={t('tabMenus')} onClick={() => navigation.push({ name: 'menu', id: menu.id })} />
         <Tile icon="receipt" label={t('tabOrders')} onClick={() => navigation.tab('orders')} />

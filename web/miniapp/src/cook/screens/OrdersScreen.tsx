@@ -9,6 +9,8 @@ import { Button, Empty, ErrorText, Loading, Screen } from '../../ui/ui.tsx'
 import { keys, useMenu, useMenuOrders, useSave, useToday } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
+const statusTone = { accepted: 'neutral', preparing: 'warning', on_the_way: 'accent', delivered: 'success' } as const
+
 /** "To'landi" after the close (step 7): cash or card transfer; a second tap creates no second payment. */
 function MarkPaid({ order }: { order: Order }) {
   const api = useApi()
@@ -132,6 +134,11 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
                           {placeName({ name: order.addressName, hidden: order.address?.hidden })} · {order.items.map((item) => `${item.name} × ${item.qty}`).join(', ')} · {time(order.createdAt)}
                         </span>
                         {order.comment && <span className="mt-0.5 block text-[13px]">{order.comment}</span>}
+                        {order.status !== 'cancelled' && (
+                          <span className="mt-1.5 flex flex-wrap gap-1.5">
+                            <StatusPill tone={statusTone[order.status]}>{t(`order_${order.status}`)}</StatusPill>
+                          </span>
+                        )}
                       </span>
                       <span className="shrink-0 font-bold">
                         {order.status === 'cancelled' ? <StatusPill tone="danger">{t('order_cancelled')}</StatusPill> : t('sum', { sum: money(order.total) })}

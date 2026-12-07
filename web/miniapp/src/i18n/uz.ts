@@ -420,6 +420,7 @@ export const uz = {
   summaryKitchen: "Oshxona ro'yxati",
   summaryPacking: "Qadoqlash ro'yxati",
   summaryDelivery: "Yetkazish ro'yxati",
+  courierLinkLater: 'Kuryer havolasi menyu {time} da yopilgach shu yerda chiqadi',
   summaryComment: 'Izoh: {comment}',
   summaryGift: "Sovg'a: {gift}",
   summaryCash: "Naqd yig'iladi: {sum} so'm",

@@ -421,6 +421,7 @@ export const ru: Record<MessageKey, string> = {
   summaryKitchen: 'Список для кухни',
   summaryPacking: 'Список для упаковки',
   summaryDelivery: 'Список доставки',
+  courierLinkLater: 'Ссылка для курьера появится здесь после закрытия меню в {time}',
   summaryComment: 'Комментарий: {comment}',
   summaryGift: 'Подарок: {gift}',
   summaryCash: 'Собрать наличными: {sum} сум',

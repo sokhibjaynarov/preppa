@@ -104,6 +104,31 @@ describe('Today (Bugun)', () => {
     expect(screen.queryByRole('region', { name: 'Boshlash' })).not.toBeInTheDocument()
   })
 
+  it('a closed menu offers the courier link and the summary right on Bugun; an open or delivered one does not offer the link', async () => {
+    const user = userEvent.setup()
+    const closed = menu({ status: 'closed', deadlineAt: '2026-12-05T05:00:00Z' })
+    const first = fakeApi({
+      'GET /api/cook/today': today({ menu: closed }),
+      'GET /api/cook/start': doneChecklist,
+      'GET /api/cook/menus/5/summary': { menuId: 5, date: '2026-12-05', status: 'closed', final: true, orders: 0, total: 0, kitchen: [], addresses: [] },
+      'GET /api/cook/menus/5/courier-links': { addresses: [], links: [] },
+      'GET /api/cook/settings': { displayName: 'Malika opa' },
+    })
+    const { unmount } = renderCook(first.api)
+
+    await user.click(await screen.findByRole('button', { name: 'Kuryerga havola' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Kuryer' })).toBeInTheDocument()
+    unmount()
+
+    for (const status of ['open', 'delivered'] as const) {
+      const other = fakeApi({ 'GET /api/cook/today': today({ menu: menu({ status, deadlineAt: '2099-01-01T06:00:00Z' }) }), 'GET /api/cook/start': doneChecklist })
+      const view = renderCook(other.api)
+      await screen.findByRole('button', { name: 'Buyurtmalar' })
+      expect(screen.queryByRole('button', { name: 'Kuryerga havola' })).not.toBeInTheDocument()
+      view.unmount()
+    }
+  })
+
   it('closes orders now after a confirmation', async () => {
     const user = userEvent.setup()
     const open = menu({ status: 'open', deadlineAt: '2099-01-01T06:00:00Z' })

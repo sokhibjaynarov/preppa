@@ -1,11 +1,11 @@
 import type { MarkedPaid, MenuSummary, SummaryLine, SummaryAddress } from '../../api/types.ts'
-import { date, money } from '../../format.ts'
+import { date, money, time } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { MapView } from '../../map/MapView.tsx'
 import { addressDetails, placeName } from '../../ui/address.ts'
 import { Hero, Stat, StatusPill } from '../../ui/display.tsx'
 import { Button, Empty, ErrorText, Loading, Screen, Section } from '../../ui/ui.tsx'
-import { keys, useMenuSummary, useSave } from '../queries.ts'
+import { keys, useMenu, useMenuSummary, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
 /**
@@ -43,6 +43,7 @@ export function SummaryScreen({ menuId }: { menuId: number }) {
   const api = useApi()
   const navigation = useNavigation()
   const summary = useMenuSummary(menuId)
+  const menu = useMenu(menuId)
   const data = summary.data
 
   return (
@@ -93,6 +94,7 @@ export function SummaryScreen({ menuId }: { menuId: number }) {
               </Section>
               <Section title={t('summaryDelivery')} labelled>
                 {/* Step 13: after the close the stops can go to a courier as a link. */}
+                {!data.final && menu.data && <p className="mb-3 text-sm text-tg-hint">{t('courierLinkLater', { time: time(menu.data.deadlineAt) })}</p>}
                 {data.final && (
                   <div className="mb-3">
                     <Button variant="primary" block onClick={() => navigation.push({ name: 'courier', menuId })}>

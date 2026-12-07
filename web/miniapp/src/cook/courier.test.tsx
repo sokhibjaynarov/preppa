@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client.ts'
 import type { MenuSummary } from '../api/types.ts'
+import { menu } from '../test/fixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCook } from '../test/renderCook.tsx'
 import type { CookCourierLink, CookCourierLinks } from './courierTypes.ts'
@@ -59,6 +60,28 @@ const summary: MenuSummary = {
 }
 
 describe('cook: Kuryer screen', () => {
+  it('before the close, the summary says where the courier link will appear, with the deadline time', async () => {
+    const { api } = fakeApi({
+      'GET /api/cook/menus/5/summary': { ...summary, status: 'open', final: false },
+      'GET /api/cook/menus/5': menu({ status: 'open', deadlineAt: '2099-01-01T06:00:00Z' }),
+    })
+    renderCook(api, { name: 'summary', menuId: 5 })
+
+    expect(await screen.findByText('Kuryer havolasi menyu 11:00 da yopilgach shu yerda chiqadi')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Kuryerga havola' })).not.toBeInTheDocument()
+  })
+
+  it('after the close, the hint is gone and the button is there', async () => {
+    const { api } = fakeApi({
+      'GET /api/cook/menus/5/summary': summary,
+      'GET /api/cook/menus/5': menu({ status: 'closed' }),
+    })
+    renderCook(api, { name: 'summary', menuId: 5 })
+
+    expect(await screen.findByRole('button', { name: 'Kuryerga havola' })).toBeInTheDocument()
+    expect(screen.queryByText(/shu yerda chiqadi/)).not.toBeInTheDocument()
+  })
+
   it('"Xulosa" of a closed menu opens the courier screen', async () => {
     const { api } = fakeApi({
       'GET /api/cook/menus/5/summary': summary,
