@@ -14,8 +14,8 @@ namespace Oshpazim.Api.Tests.Telegram;
 /// <summary>
 /// SPEC "Oshpazga xabarlar qaysi botdan": a cook message goes from the cook's own bot when it may write to the cook
 /// (active, <c>cook_chat_access</c>), carrying the platform bot as its fallback; otherwise from the platform bot with
-/// a daily hint. On a 403 or 401 the same outbox row moves to the platform bot (sent once, no owner alert); 5xx and
-/// 429 stay on the cook's bot; order within the chat holds.
+/// a daily hint. On a 403, a 400 "chat not found" or a 401 the same outbox row (with the rest of its line) moves to the platform bot (sent once, no owner alert); 5xx and
+/// 429 stay on the cook's bot until the attempts are used up, then the row moves too; order within the chat holds.
 /// </summary>
 public sealed class CookMessengerTests(ApiPostgresFixture fixture)
 {
@@ -189,7 +189,6 @@ public sealed class CookMessengerTests(ApiPostgresFixture fixture)
         Api.Enqueue(
             cook.BotId,
             "sendMessage",
-            FakeTelegramResponse.Error(403, "Forbidden: bot was blocked by the user"),
             FakeTelegramResponse.Error(403, "Forbidden: bot was blocked by the user"));
 
         await using (var scope = Services.CreateAsyncScope())
@@ -205,6 +204,65 @@ public sealed class CookMessengerTests(ApiPostgresFixture fixture)
         Assert.Equal("2-qism", texts[1]);
         Assert.StartsWith("Xabarlar endi", texts[2], StringComparison.Ordinal);
         Assert.Equal(3, texts.Count);
+    }
+
+    [Fact]
+    public async Task OwnBotRefusesTheFirstPart_TheLaterPartsMoveWithIt_NoneIsTriedOnTheOwnBotAgain()
+    {
+        // Review: the later rows used to stay in the cook bot's line, so a message queued meanwhile for the platform
+        // bot (access is already off) could overtake them. All rows of that line that carry a fallback move at once.
+        var cook = await ApiSeed.SeedCookAsync(Services, cookChatAccess: true);
+        Api.Enqueue(cook.BotId, "sendMessage", FakeTelegramResponse.Error(403, "Forbidden: bot was blocked by the user"));
+
+        await using (var scope = Services.CreateAsyncScope())
+        {
+            var messenger = scope.ServiceProvider.GetRequiredService<CookMessenger>();
+            await messenger.SendAsync((await messenger.ChatAsync(cook.CookId, Ct))!, ["1-qism", "2-qism", "3-qism"], Ct);
+            await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().SaveChangesAsync(Ct);
+            scope.ServiceProvider.GetRequiredService<AfterCommit>().Run();
+        }
+
+        var texts = await TextsAsync(PlatformId, cook.OwnerTelegramId);
+        Assert.Equal(["1-qism", "2-qism", "3-qism"], texts.Take(3));
+        Assert.StartsWith("Xabarlar endi", texts[3], StringComparison.Ordinal);
+        Assert.Equal(4, texts.Count);
+        Assert.Single(Calls(cook.BotId, cook.OwnerTelegramId));
+        Assert.All(await RowsAsync(cook.OwnerTelegramId), row => Assert.Null(row.FallbackBotId));
+    }
+
+    [Fact]
+    public async Task OwnBotKeepsFailingUntilTheLastAttempt_TheCooksMessageStillGoesOutFromThePlatformBot()
+    {
+        // Review: a cook message must not be lost because the cook's own bot is down for minutes (SPEC: the platform
+        // bot is the fallback); only the platform bot failing too ends it.
+        var cook = await ApiSeed.SeedCookAsync(Services, cookChatAccess: true);
+        Api.Enqueue(cook.BotId, "sendMessage", FakeTelegramResponse.Error(500, "Internal Server Error"));
+        var now = DateTimeOffset.UtcNow;
+        await WithDbAsync(async db =>
+        {
+            db.OutboxMessages.Add(new OutboxMessage
+            {
+                BotId = cook.BotId,
+                ChatId = cook.OwnerTelegramId,
+                Method = BotOutbox.SendMessage,
+                Payload = "{\"text\":\"Xulosa\"}",
+                FallbackBotId = PlatformId,
+                Attempts = OutboxSender.MaxAttempts - 1,
+                NextAttemptAt = now,
+                CreatedAt = now,
+            });
+            await db.SaveChangesAsync(Ct);
+            return true;
+        });
+
+        var texts = await TextsAsync(PlatformId, cook.OwnerTelegramId);
+
+        Assert.Equal("Xulosa", texts[0]);
+        var row = (await RowsAsync(cook.OwnerTelegramId)).First();
+        Assert.Equal(PlatformId, row.BotId);
+        Assert.NotNull(row.SentAt);
+        Assert.Null(row.FailedAt);
+        Assert.True(await AccessAsync(cook)); // a 5xx says nothing about whether the cook pressed Start
     }
 
     private async Task NotifyAsync(SeededCook cook, string text, OutboxFailureAlert? alert = null)

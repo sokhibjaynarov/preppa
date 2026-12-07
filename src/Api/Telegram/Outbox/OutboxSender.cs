@@ -124,6 +124,13 @@ public sealed class OutboxSender(
         {
             await MoveToFallbackAsync(scope.ServiceProvider, db, message, cookId, exception, cancellationToken);
         }
+        catch (BotCallFailedException exception) when (message.FallbackBotId is long && RetriesUsedUp(message, exception))
+        {
+            // The cook's own bot kept failing (5xx, no answer, a 429 it would not wait out): the cook's message still
+            // goes out, from the platform bot (SPEC "Oshpazga xabarlar qaysi botdan"). This says nothing about whether
+            // the cook may be written to, so cook_chat_access stays as it is.
+            await MoveToFallbackAsync(scope.ServiceProvider, db, message, cookId, exception, cancellationToken);
+        }
         catch (BotCallFailedException exception)
         {
             message.Attempts++;
@@ -195,10 +202,26 @@ public sealed class OutboxSender(
             : string.Create(
                 CultureInfo.InvariantCulture,
                 $"{exception.ErrorCode?.ToString(CultureInfo.InvariantCulture) ?? "no answer"}: {exception.Description}; moved to the platform bot");
-        message.BotId = message.FallbackBotId!.Value;
+        var fallbackBotId = message.FallbackBotId!.Value;
+        var chatId = message.ChatId;
+        var now = time.GetUtcNow();
+        message.BotId = fallbackBotId;
         message.FallbackBotId = null;
         message.Attempts = 0;
-        message.NextAttemptAt = time.GetUtcNow();
+        message.NextAttemptAt = now;
+
+        // The rest of this chat's line on the cook's bot (earlier parts of one summary, later messages) moves with it,
+        // in the same transaction: left behind, they would be sent after what was queued for the platform bot in the
+        // meantime (access is off now), or after the hint. Rows without a fallback (the cook's command menu, replies
+        // to the cook as a customer) stay: the platform bot cannot carry them.
+        await db.OutboxMessages
+            .Where(other => other.BotId == refusedBy && other.ChatId == chatId && other.FallbackBotId != null
+                && other.SentAt == null && other.FailedAt == null && other.Id != message.Id)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(other => other.BotId, fallbackBotId)
+                .SetProperty(other => other.FallbackBotId, (long?)null)
+                .SetProperty(other => other.Attempts, 0)
+                .SetProperty(other => other.NextAttemptAt, now), cancellationToken);
         services.GetRequiredService<AfterCommit>().Add(signal.Notify);
 
         if (cookId is not long refusingCookId)
@@ -209,7 +232,6 @@ public sealed class OutboxSender(
         var noChat = exception?.ErrorCode is 403 or 400;
         if (noChat)
         {
-            var now = time.GetUtcNow();
             await db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
                 .Where(bot => bot.BotId == refusedBy && bot.CookChatAccess)
                 .ExecuteUpdateAsync(set => set.SetProperty(bot => bot.CookChatAccess, false).SetProperty(bot => bot.CookChatAccessAt, now), cancellationToken);
@@ -224,6 +246,10 @@ public sealed class OutboxSender(
             await messenger.HintAsync(chat, noChat ? CookHint.Start : CookHint.Broken, cancellationToken);
         }
     }
+
+    /// <summary>The attempt that just failed was the last one this message gets, and it would not be final anyway.</summary>
+    private static bool RetriesUsedUp(OutboxMessage message, BotCallFailedException exception) =>
+        message.Attempts + 1 >= MaxAttempts && exception.ErrorCode is not (>= 400 and < 500 and not 429);
 
     /// <summary>
     /// The cook's own bot cannot write to the cook: 403 (not started, blocked), 400 "chat not found" (the cook never
