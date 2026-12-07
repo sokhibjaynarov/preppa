@@ -304,7 +304,7 @@ public static class CustomerOrderEndpoints
                 CustomerOrderAddress.From(entry.Address),
                 itemsByOrder[entry.row.order.Id].OrderBy(item => item.item.MenuItemId)
                     .Select(item => new CustomerOrderItemResponse(
-                        item.item.MenuItemId, item.DishId, item.Name, item.item.Qty, item.item.UnitPrice, item.item.LineTotal))
+                        item.item.MenuItemId, item.DishId ?? 0, item.Name, item.item.Qty, item.item.UnitPrice, item.item.LineTotal))
                     .ToList(),
                 entry.row.order.Subtotal,
                 entry.row.order.DeliveryFee,

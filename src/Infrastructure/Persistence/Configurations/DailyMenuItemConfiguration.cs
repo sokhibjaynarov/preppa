@@ -17,7 +17,11 @@ internal sealed class DailyMenuItemConfiguration : IEntityTypeConfiguration<Dail
             table.HasCheckConstraint(
                 "ck_daily_menu_items_sold_count_within_limit",
                 "sold_count >= 0 AND (portion_limit IS NULL OR sold_count <= portion_limit)");
+
+            // Step 17: a row is a dish or a set, never both or neither.
+            table.HasCheckConstraint("ck_daily_menu_items_dish_or_set", "(dish_id IS NULL) <> (set_id IS NULL)");
         });
+        builder.Property(item => item.Listed).HasDefaultValue(true);
         builder.HasAlternateKey(item => new { item.Id, item.CookId });
         builder.HasOne<DailyMenu>().WithMany()
             .HasForeignKey(item => new { item.MenuId, item.CookId })
@@ -25,5 +29,12 @@ internal sealed class DailyMenuItemConfiguration : IEntityTypeConfiguration<Dail
         builder.HasOne<Dish>().WithMany()
             .HasForeignKey(item => new { item.DishId, item.CookId })
             .HasPrincipalKey(dish => new { dish.Id, dish.CookId });
+        builder.HasOne<DishSet>().WithMany()
+            .HasForeignKey(item => new { item.SetId, item.CookId })
+            .HasPrincipalKey(set => new { set.Id, set.CookId });
+
+        // One row per dish and per set on a menu: a hidden portion row is promoted in place, never duplicated.
+        builder.HasIndex(item => new { item.MenuId, item.DishId }).IsUnique().HasFilter("dish_id IS NOT NULL");
+        builder.HasIndex(item => new { item.MenuId, item.SetId }).IsUnique().HasFilter("set_id IS NOT NULL");
     }
 }

@@ -76,6 +76,12 @@ public sealed partial class OshpazimDbContext(DbContextOptions<OshpazimDbContext
 
     public DbSet<DailyMenuItem> DailyMenuItems => Set<DailyMenuItem>();
 
+    public DbSet<DishSet> DishSets => Set<DishSet>();
+
+    public DbSet<DishSetItem> DishSetItems => Set<DishSetItem>();
+
+    public DbSet<DailyMenuSetItem> DailyMenuSetItems => Set<DailyMenuSetItem>();
+
     public DbSet<MenuPost> MenuPosts => Set<MenuPost>();
 
     public DbSet<Order> Orders => Set<Order>();

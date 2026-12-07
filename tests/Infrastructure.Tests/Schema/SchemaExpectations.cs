@@ -18,6 +18,9 @@ public static class SchemaExpectations
         "dishes", "daily_menus", "daily_menu_items", "menu_posts", "orders", "order_items",
         "bonus_rules", "bonus_applications", "payments", "ledger_entries", "invoices", "courier_links",
         "alert_throttles", "location_requests", "debt_notices", "impersonation_sessions", "webhook_checks",
+
+        // Step 17: sets, their composition, and a set's composition copied onto a menu row.
+        "dish_sets", "dish_set_items", "daily_menu_set_items",
     ];
 
     /// <summary>Money in whole so'm: every one of these is bigint.</summary>
@@ -25,7 +28,7 @@ public static class SchemaExpectations
     [
         "plans.monthly_price", "plans.per_order_price",
         "addresses.delivery_fee", "cooks.default_delivery_fee", "cook_customers.credit_limit",
-        "dishes.price", "daily_menu_items.price",
+        "dishes.price", "daily_menu_items.price", "dish_sets.price",
         "orders.subtotal", "orders.delivery_fee", "orders.discount", "orders.total",
         "order_items.unit_price", "order_items.line_total",
         "bonus_applications.amount", "ledger_entries.amount", "payments.amount", "invoices.amount", "invoices.monthly_price", "invoices.per_order_price",
@@ -70,6 +73,12 @@ public static class SchemaExpectations
         new("daily_menus", "cook_id, date", "status <> 'cancelled'::text", false),
         new("invoices", "cook_id, period_start", null, false),
 
+        // Step 17: one row per dish and per set on a menu (a hidden portion row is promoted in place); a dish once per set.
+        new("daily_menu_items", "menu_id, dish_id", "dish_id IS NOT NULL", false),
+        new("daily_menu_items", "menu_id, set_id", "set_id IS NOT NULL", false),
+        new("dish_set_items", "set_id, dish_id", null, false),
+        new("daily_menu_set_items", "menu_item_id, dish_id", null, false),
+
         // Step 11: plan names are unique ignoring case.
         new("plans", "lower(name)", null, false),
         new("courier_links", "token", null, false),
@@ -101,6 +110,7 @@ public static class SchemaExpectations
         new("addresses", "id, cook_id", null, false),
         new("cook_customers", "id, cook_id", null, false),
         new("dishes", "id, cook_id", null, false),
+        new("dish_sets", "id, cook_id", null, false),
         new("daily_menus", "id, cook_id", null, false),
         new("daily_menu_items", "id, cook_id", null, false),
         new("orders", "id, cook_id", null, false),

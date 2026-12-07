@@ -13,6 +13,11 @@ describe('i18n', () => {
     expect(Object.keys(ru).sort()).toEqual(Object.keys(uz).sort())
   })
 
+  it('names the "other" dish category in both languages', () => {
+    expect(uz.cat_other).toBe('Non va boshqa')
+    expect(ru.cat_other).toBe('Хлеб и прочее')
+  })
+
   it('has no empty texts', () => {
     for (const dictionary of [uz, ru]) {
       for (const [key, value] of Object.entries(dictionary)) {

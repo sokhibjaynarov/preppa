@@ -43,6 +43,11 @@ public sealed class CookGraph
 
     public required long MenuItemId { get; init; }
 
+    /// <summary>Step 17: a catalog set holding <see cref="DishId"/>, and its row on the menu.</summary>
+    public required long SetId { get; init; }
+
+    public required long SetMenuItemId { get; init; }
+
     public required long OrderId { get; init; }
 
     public required Guid OrderClientRequestId { get; init; }
@@ -152,15 +157,24 @@ public sealed class CookGraph
         await db.SaveChangesAsync(cancellationToken);
 
         var dish = new Dish { CookId = cook.Id, Name = "Osh", Category = DishCategory.SecondCourse, Price = 30_000 };
+        var set = new DishSet { CookId = cook.Id, Name = "Tushlik set", Price = 55_000 };
         var menu = new DailyMenu
         {
             CookId = cook.Id,
             Date = new DateOnly(2026, 12, 3),
             DeadlineAt = new DateTimeOffset(2026, 12, 3, 5, 30, 0, TimeSpan.Zero),
             Status = MenuStatus.Open,
+            SellMode = MenuSellMode.Mixed,
         };
-        db.AddRange(dish, menu);
+        db.AddRange(dish, set, menu);
         await db.SaveChangesAsync(cancellationToken);
+
+        var setItem = new DishSetItem { CookId = cook.Id, SetId = set.Id, DishId = dish.Id, Qty = 2 };
+        var setMenuItem = new DailyMenuItem { CookId = cook.Id, MenuId = menu.Id, SetId = set.Id, Price = 55_000 };
+        db.AddRange(setItem, setMenuItem);
+        await db.SaveChangesAsync(cancellationToken);
+        var menuSetItem = new DailyMenuSetItem { CookId = cook.Id, MenuItemId = setMenuItem.Id, DishId = dish.Id, Qty = 2 };
+        db.Add(menuSetItem);
 
         var menuItem = new DailyMenuItem
         {
@@ -276,6 +290,8 @@ public sealed class CookGraph
             DishId = dish.Id,
             MenuId = menu.Id,
             MenuItemId = menuItem.Id,
+            SetId = set.Id,
+            SetMenuItemId = setMenuItem.Id,
             OrderId = order.Id,
             OrderClientRequestId = order.ClientRequestId,
             BonusRuleId = bonusRule.Id,
@@ -302,6 +318,10 @@ public sealed class CookGraph
                 new(typeof(Dish), dish.Id),
                 new(typeof(DailyMenu), menu.Id),
                 new(typeof(DailyMenuItem), menuItem.Id),
+                new(typeof(DishSet), set.Id),
+                new(typeof(DishSetItem), setItem.Id),
+                new(typeof(DailyMenuItem), setMenuItem.Id),
+                new(typeof(DailyMenuSetItem), menuSetItem.Id),
                 new(typeof(MenuPost), post.Id),
                 new(typeof(Order), order.Id),
                 new(typeof(OrderItem), orderItem.Id),

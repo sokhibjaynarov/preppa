@@ -1,7 +1,7 @@
 // Shapes of the cook API (src/Api/Cooks). Enum values are the database's snake_case text.
 
-export type DishCategory = 'first_course' | 'second_course' | 'salad' | 'drink' | 'dessert'
-export const dishCategories: DishCategory[] = ['first_course', 'second_course', 'salad', 'drink', 'dessert']
+export type DishCategory = 'first_course' | 'second_course' | 'salad' | 'drink' | 'dessert' | 'other'
+export const dishCategories: DishCategory[] = ['first_course', 'second_course', 'salad', 'drink', 'dessert', 'other']
 
 export type Dish = {
   id: number

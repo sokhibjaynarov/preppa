@@ -36,7 +36,7 @@ public sealed record CopyMenuRequest(DateOnly Date);
 public sealed record MenuItemPatch(long? Price, int? PortionLimit, bool? Unlimited, bool? SoldOut);
 
 public sealed record MenuItemResponse(
-    long Id, long DishId, string Name, DishCategory Category, string? PhotoUrl, long Price, int? PortionLimit, int SoldCount, bool SoldOut);
+    long Id, long? DishId, string Name, DishCategory Category, string? PhotoUrl, long Price, int? PortionLimit, int SoldCount, bool SoldOut);
 
 public sealed record MenuPostResponse(long GroupId, string Title, MenuPostStatus Status, string? Error);
 
@@ -214,7 +214,7 @@ public static class CookMenuEndpoints
             .Where(item => item.MenuId == source.Id)
             .Join(db.Dishes.Where(dish => !dish.Archived), item => item.DishId, dish => dish.Id, (item, _) => item)
             .OrderBy(item => item.Id)
-            .Select(item => new MenuItemRequest(item.DishId, item.Price, item.PortionLimit))
+            .Select(item => new MenuItemRequest(item.DishId ?? 0, item.Price, item.PortionLimit))
             .ToListAsync(cancellationToken);
         var groupIds = await db.MenuPosts.AsNoTracking()
             .Where(post => post.MenuId == source.Id)

@@ -112,6 +112,7 @@ export const ru: Record<MessageKey, string> = {
   cat_salad: 'Салат',
   cat_drink: 'Напиток',
   cat_dessert: 'Десерт',
+  cat_other: 'Хлеб и прочее',
 
   menusTitle: 'Меню',
   menusEmpty: 'Меню пока нет',

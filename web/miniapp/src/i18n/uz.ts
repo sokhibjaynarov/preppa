@@ -110,6 +110,7 @@ export const uz = {
   cat_salad: 'Salat',
   cat_drink: 'Ichimlik',
   cat_dessert: 'Shirinlik',
+  cat_other: 'Non va boshqa',
 
   menusTitle: 'Menyu',
   menusEmpty: "Hali menyu yo'q",
