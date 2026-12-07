@@ -37,8 +37,10 @@ export function SetCard({ item, qty, max, readOnly, onChange, onOpen }: Props) {
       <div className="relative">
         {photo && <img src={photo} alt="" width={800} height={450} loading="lazy" decoding="async" className="h-35 w-full object-cover" />}
         {saving > 0 && !soldOut && (
-          <span className={photo ? 'absolute top-2 left-2' : 'block px-3.5 pt-3'}>
-            <StatusPill tone="success">{t('custSavingPill', { sum: money(saving) })}</StatusPill>
+          <span
+            className={`${photo ? 'absolute top-2 left-2' : 'mx-3.5 mt-3'} inline-flex rounded-full bg-success px-2.5 py-0.5 text-xs font-bold text-tg-bg`}
+          >
+            {t('custSavingPill', { sum: money(saving) })}
           </span>
         )}
       </div>
