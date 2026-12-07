@@ -141,7 +141,7 @@
    - [ ] Deadline xulosasida manzil qatori: "kirish 2, 4-qavat, xonadon 17" (raqam bo'lmagan qiymat o'zgarishsiz).
 2. **15-qadamdan keyin, birinchi oshpazlardan oldin: NightlyBackup va `deploy/update.sh`** (`docs/BOSHLASH-2.md` 3-bo'limidagi prompt). Keyin birinchi oshpazlar ulanadi va ularning fikri yig'iladi (BOSHLASH-2 4-bo'lim, `docs/FEEDBACK.md`).
 3. **Production'dan oldingi sozlamalar:** `Telegram:MiniAppUrl` (kuryer havolasi manzili; bo'sh bo'lsa havola yaratish 503 `mini_app_not_configured`), hosting `/c/*` yo'lini `index.html`ga qaytarishi (aks holda `?c=` zaxira shakliga o'tamiz), Navigator cheklov ko'rsatsa Yandex kaliti. Egasi tariflarni va platforma kartasini panelda kiritadi, `PUBLIC_PRICE_MONTHLY`ni landing'da to'ldiradi. Deploy qadamida: xarita tile'lari o'z serverimiz orqali (Caddy va domen yakuniy sozlangach). Tanlanmagan bandlar SPEC'da "(backlog: birinchi oshpazlar talabiga qarab)": admin panelda til almashtirgich, postlarni parallel yangilash, xato "Yetkazildi"ni qaytarish, hisobot eksporti, botda haftalik hisobot, sodiqlik bonusi, bir kunda bir nechta menyu.
-4. 16-qadam (3-bosqich) — birinchi oshpazlar fikridan keyin, SPEC "Qurish tartibi" va BOSHLASH-2 4-bo'limidagi prompt bo'yicha.
+4. 17-qadam (3-bosqich; 16-qadam — karta cheki, `docs/superpowers/plans/2026-12-07-step-16-card-receipt.md`) — birinchi oshpazlar fikridan keyin, SPEC "Qurish tartibi" va BOSHLASH-2 4-bo'limidagi prompt bo'yicha.
 
 ## Lokal branch'lar
 
