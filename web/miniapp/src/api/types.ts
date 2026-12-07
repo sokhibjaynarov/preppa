@@ -289,7 +289,7 @@ export type CookSettings = {
   creditAllowed: boolean
   creditBlock: boolean
   language: Language
-  /** The platform bot tells the cook about every new order (else only the deadline summary). */
+  /** The cook is told about every new order (else only the deadline summary), from their own bot when it may write to them. */
   notifyEachOrder: boolean
   /** The delivery fee to a personal address, whole so'm. */
   defaultDeliveryFee: number

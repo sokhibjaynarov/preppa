@@ -2,7 +2,9 @@
 
 **Qaror (egasi, 2026-12-07):** oshpazning kundalik ish xabarlari platforma botidan oshpazning o'z (managed) botiga o'tadi. Ro'yxatdan o'tish, bot yaratish, sinov, hisob-faktura, to'lov eslatmalari va owner xabarlari platforma botida qoladi. SPEC: "Telegram bot" → "Oshpazga xabarlar qaysi botdan". Kod hali yozilmagan; reja tasdiqlangach boshlanadi.
 
-**Branch:** `cook-bot-routing-spec` (faqat SPEC, reja, CLAUDE.md). Kod alohida branch'da, tasdiqdan keyin.
+**Branch:** `cook-bot-routing-spec` (faqat SPEC, reja, CLAUDE.md). Kod: `cook-bot-routing` (egasi 2026-12-07 tasdiqladi, 5 tavsiya bilan).
+
+**Amalda rejadan farq:** oshpaz chatidagi buyruqlar menyusi `cook_bot_setup_steps` qadami emas, outbox'dagi `setMyCommands` qatori (`BotCommandScopeChat`): Start'dan oldin qadam yiqilib `profile_synced_at`ni to'sardi. Outbox'dagi 401 faqat qatorni ko'chiradi; botni `token_revoked` qilish provisioner'da qoladi.
 
 ## Xabarlar inventari (kod bo'yicha)
 
