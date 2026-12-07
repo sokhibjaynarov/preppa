@@ -19,6 +19,9 @@ public sealed class DailyMenu : ICookOwned
 
     public MenuStatus Status { get; set; } = MenuStatus.Draft;
 
+    /// <summary>What the menu sells (step 17): dishes, sets or both. Changes only before publishing.</summary>
+    public MenuSellMode SellMode { get; set; } = MenuSellMode.Separate;
+
     public DateTimeOffset? PublishAt { get; set; }
 
     public DateTimeOffset? ClosedAt { get; set; }

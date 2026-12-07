@@ -14,9 +14,10 @@ const summary: MenuSummary = {
   orders: 2,
   total: 82000,
   kitchen: [
-    { menuItemId: 11, name: 'Plov', qty: 2 },
-    { menuItemId: 12, name: 'Salat', qty: 1 },
+    { dishId: 1, name: 'Plov', qty: 2, sources: [] },
+    { dishId: 2, name: 'Salat', qty: 1, sources: [] },
   ],
+  sets: [],
   addresses: [
     {
       addressId: 3,

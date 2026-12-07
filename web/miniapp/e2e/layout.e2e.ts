@@ -1,13 +1,12 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { WIDTHS, expectLayout, openApp } from './kit.ts'
 import { doneChecklist, plov, salad, today } from '../src/test/fixtures.ts'
-import { BOT, expectLayout, launchHash, shot } from './support.ts'
+import { shot } from './support.ts'
 
 // The layout contract of the form screens, in a real browser at the two phone widths that matter (SPEC "Mini App"):
 // no field sticks out of its card, no two fields overlap, the page never scrolls sideways. The reported bug: on iPhone
 // the date and time inputs of "Yangi menyu" were wider than the card and the two time inputs overlapped.
-
-const WIDTHS = [390, 360]
 
 const settings = {
   displayName: 'Malika',
@@ -52,19 +51,7 @@ const responses: Record<string, unknown> = {
 }
 
 async function openCook(page: Page, width: number, overrides: Record<string, unknown> = {}) {
-  await page.setViewportSize({ width, height: 844 })
-  await page.addInitScript(() => {
-    ;(window as unknown as { TelegramWebviewProxy: unknown }).TelegramWebviewProxy = { postEvent() {} }
-  })
-  await page.route('**/api/**', async (route) => {
-    const url = new URL(route.request().url())
-    if (url.pathname === '/api/auth/miniapp') {
-      return route.fulfill({ json: { token: 'e2e', expiresAt: '2099-01-01T00:00:00Z', userId: 1, cookId: 1, roles: ['cook'] } })
-    }
-    if (route.request().method() !== 'GET') return route.fulfill({ status: 400, json: { code: 'e2e_readonly' } })
-    return route.fulfill({ json: { ...responses, ...overrides }[url.pathname] ?? [] })
-  })
-  await page.goto(`/?b=${BOT}${launchHash()}`)
+  await openApp(page, width, { ...responses, ...overrides })
   await expect(page.getByRole('heading', { name: 'Bugun' })).toBeVisible()
 }
 

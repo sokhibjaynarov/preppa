@@ -8,6 +8,7 @@ using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
 using Oshpazim.Infrastructure.Images;
+using Oshpazim.Infrastructure.Menus;
 using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
 
@@ -59,10 +60,32 @@ public static class CustomerMenuEndpoints
             return null;
         }
 
-        var items = await db.DailyMenuItems.AsNoTracking().Where(item => item.MenuId == id)
-            .Join(db.Dishes.AsNoTracking(), item => item.DishId, dish => dish.Id, (item, dish) => new { item, dish })
-            .OrderBy(row => row.dish.Category).ThenBy(row => row.item.Id)
-            .ToListAsync(cancellationToken);
+        // Step 17: listed rows only (a hidden set component is not for sale alone); sets first, then dishes by category.
+        var items = (await (
+                from item in db.DailyMenuItems.AsNoTracking()
+                where item.MenuId == id && item.Listed
+                join dish in db.Dishes.AsNoTracking() on item.DishId equals (long?)dish.Id into dishes
+                from dish in dishes.DefaultIfEmpty()
+                join set in db.DishSets.AsNoTracking() on item.SetId equals (long?)set.Id into sets
+                from set in sets.DefaultIfEmpty()
+                select new { item, dish, set })
+            .ToListAsync(cancellationToken))
+            .OrderBy(row => row.set is null ? 1 : 0).ThenBy(row => row.dish?.Category).ThenBy(row => row.item.Id)
+            .ToList();
+        var pool = await MenuPool.LoadAsync(db, id, cancellationToken);
+        var setRowIds = items.Where(row => row.set is not null).Select(row => row.item.Id).ToList();
+        var components = (await db.DailyMenuSetItems.AsNoTracking().Where(component => setRowIds.Contains(component.MenuItemId))
+                .Join(db.Dishes.AsNoTracking(), component => component.DishId, dish => dish.Id, (component, dish) => new
+                {
+                    component.Id, component.MenuItemId, component.DishId, dish.Name, dish.Category, component.Qty, dish.PhotoKey,
+                })
+                .ToListAsync(cancellationToken))
+            .OrderBy(component => component.Id)
+            .ToLookup(component => component.MenuItemId);
+        var dishPrices = setRowIds.Count == 0
+            ? []
+            : await db.DailyMenuItems.AsNoTracking().Where(item => item.MenuId == id && item.DishId != null)
+                .ToDictionaryAsync(item => item.DishId!.Value, item => item.Price, cancellationToken);
 
         var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
         var myOrderId = profile is null
@@ -81,13 +104,29 @@ public static class CustomerMenuEndpoints
             AcceptingOrders: menu.Status == MenuStatus.Open && time.GetUtcNow() < menu.DeadlineAt,
             items.Select(row =>
             {
-                int? remaining = row.item.PortionLimit is int limit ? Math.Max(0, limit - row.item.SoldCount) : null;
+                var state = pool.State(row.item.Id);
+                if (row.set is null)
+                {
+                    return new CustomerMenuItemResponse(
+                        row.item.Id, row.dish!.Id, row.dish.Name, row.dish.Description, row.dish.Category, urls.For(row.dish.PhotoKey),
+                        row.item.Price, state.Remaining, state.SoldOut);
+                }
+
+                var parts = components[row.item.Id].ToList();
+                var separate = parts.Sum(part => part.Qty * dishPrices.GetValueOrDefault(part.DishId));
                 return new CustomerMenuItemResponse(
-                    row.item.Id, row.dish.Id, row.dish.Name, row.dish.Description, row.dish.Category, urls.For(row.dish.PhotoKey),
-                    row.item.Price, remaining, row.item.SoldOut || remaining == 0);
+                    row.item.Id, null, row.set.Name, row.set.Description, null, urls.For(row.set.PhotoKey),
+                    row.item.Price, state.Remaining, state.SoldOut,
+                    MenuItemKind.Set,
+                    row.set.Id,
+                    [.. parts.Select(part => new CustomerSetComponent(part.DishId, part.Name, part.Category, part.Qty, urls.For(part.PhotoKey)))],
+                    separate,
+                    separate > row.item.Price ? separate - row.item.Price : null,
+                    state.Reason);
             }).ToList(),
             profile?.DefaultAddressId is long addressId ? await ProgressAsync(db, id, addressId, cancellationToken) : null,
-            myOrderId);
+            myOrderId,
+            menu.SellMode);
     }
 
     /// <summary>

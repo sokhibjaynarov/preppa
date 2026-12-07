@@ -98,10 +98,35 @@ public sealed record CustomerMeResponse(
 public sealed record CustomerProfilePatch(
     string? FirstName, Language? Language, bool? RemindersEnabled, long? AddressId, string? Group, bool? DebtRemindersEnabled);
 
-/// <param name="Remaining">Portions left; null when the dish has no limit.</param>
-/// <param name="SoldOut">No portions left, or the cook marked it "tugadi".</param>
+/// <summary>A dish of a set on the customer's menu (step 17).</summary>
+public sealed record CustomerSetComponent(long DishId, string Name, DishCategory Category, int Qty, string? PhotoUrl);
+
+/// <param name="DishId">Null on a set row.</param>
+/// <param name="Category">Null on a set row.</param>
+/// <param name="Remaining">
+/// Portions left; null when unlimited. A set: the least of its own and each dish's pool ÷ its count (step 17).
+/// </param>
+/// <param name="SoldOut">No portions left, or the cook marked it "tugadi"; a set also when one of its dishes ran out.</param>
+/// <param name="Components">A set's composition (the menu's copy); null on a dish.</param>
+/// <param name="SeparateSum">A set: what its dishes cost one by one on this menu.</param>
+/// <param name="Saving">A set: <paramref name="SeparateSum"/> − price, only when positive.</param>
+/// <param name="SoldOutReason">A sold-out set: <c>set</c> (the set itself) or the name of the dish that ran out.</param>
 public sealed record CustomerMenuItemResponse(
-    long Id, long DishId, string Name, string? Description, DishCategory Category, string? PhotoUrl, long Price, int? Remaining, bool SoldOut);
+    long Id,
+    long? DishId,
+    string Name,
+    string? Description,
+    DishCategory? Category,
+    string? PhotoUrl,
+    long Price,
+    int? Remaining,
+    bool SoldOut,
+    MenuItemKind Kind = MenuItemKind.Dish,
+    long? SetId = null,
+    List<CustomerSetComponent>? Components = null,
+    long? SeparateSum = null,
+    long? Saving = null,
+    string? SoldOutReason = null);
 
 /// <summary>The customer's own shared address today: "IT Park, 3-qavat: 7/10 — yana 3 ta buyurtma bo'lsa, yetkazish tekin".</summary>
 /// <param name="Orders">The address's live orders of this menu (every customer's, counted only).</param>
@@ -120,7 +145,8 @@ public sealed record CustomerMenuResponse(
     bool AcceptingOrders,
     List<CustomerMenuItemResponse> Items,
     CustomerAddressProgress? Progress,
-    long? MyOrderId);
+    long? MyOrderId,
+    MenuSellMode SellMode = MenuSellMode.Separate);
 
 /// <param name="AddressId">Null: the profile's default address.</param>
 /// <param name="Group">The signed group ref the Mini App was opened with: its shared addresses may be chosen.</param>
@@ -131,7 +157,11 @@ public sealed record CustomerPlaceOrderRequest(
 public sealed record CustomerChangeOrderRequest(
     List<OrderLineRequest>? Items, OrderPaymentMethod PaymentMethod, string? Comment, long? AddressId = null, string? Group = null);
 
-public sealed record CustomerOrderItemResponse(long MenuItemId, long DishId, string Name, int Qty, long UnitPrice, long LineTotal);
+/// <param name="DishId">Null on a set line (step 17).</param>
+/// <param name="Components">A set line's composition (the menu's copy); null on a dish line.</param>
+public sealed record CustomerOrderItemResponse(
+    long MenuItemId, long? DishId, string Name, int Qty, long UnitPrice, long LineTotal,
+    MenuItemKind Kind = MenuItemKind.Dish, long? SetId = null, List<MenuSetComponentResponse>? Components = null);
 
 /// <param name="Editable">Accepted, and the menu still takes orders: the customer may change or cancel it.</param>
 public sealed record CustomerOrderResponse(

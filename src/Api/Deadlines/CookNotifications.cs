@@ -72,7 +72,7 @@ public sealed class CookNotifications(
             ("address", data.Addresses[order.AddressId].Title),
             ("items", DeadlineSummary.Items(placed.Lines)),
             ("total", DeadlineSummary.Format(order.Total)),
-            ("kitchen", string.Join('\n', data.Kitchen.Select(line => string.Create(CultureInfo.InvariantCulture, $"{line.Name} × {line.Qty}")))));
+            ("kitchen", DeadlineSummary.KitchenText(await texts.GetAllAsync("cook.summary.", owner.Language, order.CookId, cancellationToken), data)));
         await messenger.SendAsync(owner, text, cancellationToken);
     }
 

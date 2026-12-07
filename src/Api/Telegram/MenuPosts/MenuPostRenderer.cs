@@ -6,8 +6,10 @@ using Microsoft.EntityFrameworkCore;
 using Oshpazim.Domain;
 using Oshpazim.Domain.Bonuses;
 using Oshpazim.Domain.Cooks;
+using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
 using Oshpazim.Domain.Users;
+using Oshpazim.Infrastructure.Menus;
 using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
 using Telegram.Bot.Types.ReplyMarkups;
@@ -16,8 +18,9 @@ namespace Oshpazim.Api.Telegram.MenuPosts;
 
 /// <param name="Text">The caption (photo post) or message text, plain text.</param>
 /// <param name="PhotoKeys">
-/// R2 keys of the post photo(s), in menu order: the photographed dishes (at most <see cref="PhotoCollage.MaxPhotos"/>,
-/// sent as one collage), else just the cook's photo, else none (a text post).
+/// R2 keys of the post photo(s), in menu order: each set's photo (else its first photographed dish), then the listed
+/// dishes' photos, no repeats (at most <see cref="PhotoCollage.MaxPhotos"/>, sent as one collage), else just the cook's
+/// photo, else none (a text post).
 /// </param>
 /// <param name="Markup">The order button; null once orders are closed (an edit without markup removes the button).</param>
 /// <param name="Closed">The menu takes no more orders: the text says "Qabul yopildi".</param>
@@ -43,8 +46,9 @@ public sealed class MenuPostRenderer(OshpazimDbContext db, GroupRefs groupRefs, 
     public const int MaxText = 4096;
 
     /// <param name="maxLength">
-    /// The text must fit (a photo caption: <see cref="MaxCaption"/>). Over it, the bonus lines go first, then dishes from
-    /// the end (an "…" line marks the cut); the title and the deadline always stay.
+    /// The text must fit (a photo caption: <see cref="MaxCaption"/>). Over it, the bonus lines go first, then the sets'
+    /// "↳" composition lines, then lines from the end (an "…" line marks the cut; sets come first, so separate dishes go
+    /// first); the title and the deadline always stay.
     /// </param>
     public async Task<RenderedMenuPost> RenderAsync(long menuId, long groupId, CancellationToken cancellationToken, int maxLength = MaxText)
     {
@@ -55,13 +59,30 @@ public sealed class MenuPostRenderer(OshpazimDbContext db, GroupRefs groupRefs, 
             .Select(row => new { row.Username, row.HasMainWebApp }).SingleAsync(cancellationToken);
         var texts = await TextsAsync(group.Language, menu.CookId, cancellationToken);
 
-        var items = await Rows(db.DailyMenuItems).Where(item => item.MenuId == menuId)
-            .Join(Rows(db.Dishes), item => item.DishId, dish => dish.Id, (item, dish) => new
+        // Step 17: sets first (by row), then the listed dishes by category; hidden component rows are never shown alone.
+        var rows = await Rows(db.DailyMenuItems).Where(item => item.MenuId == menuId && item.Listed)
+            .GroupJoin(Rows(db.Dishes), item => item.DishId, dish => (long?)dish.Id, (item, dishes) => new { item, dishes })
+            .SelectMany(pair => pair.dishes.DefaultIfEmpty(), (pair, dish) => new { pair.item, dish })
+            .GroupJoin(Rows(db.DishSets), pair => pair.item.SetId, set => (long?)set.Id, (pair, sets) => new { pair.item, pair.dish, sets })
+            .SelectMany(pair => pair.sets.DefaultIfEmpty(), (pair, set) => new
             {
-                item.Id, dish.Name, dish.Category, dish.PhotoKey, item.Price, item.PortionLimit, item.SoldCount, item.SoldOut,
+                pair.item.Id, pair.item.Price, IsSet = pair.item.SetId != null,
+                Name = pair.dish != null ? pair.dish.Name : set!.Name,
+                Category = pair.dish != null ? pair.dish.Category : (DishCategory?)null,
+                PhotoKey = pair.dish != null ? pair.dish.PhotoKey : set!.PhotoKey,
             })
-            .OrderBy(item => item.Category).ThenBy(item => item.Id)
             .ToListAsync(cancellationToken);
+        var items = rows.OrderBy(item => item.IsSet ? 0 : 1).ThenBy(item => item.Category).ThenBy(item => item.Id).ToList();
+        var pool = await MenuPool.LoadAsync(db, menuId, cancellationToken, ignoreTenant: true);
+        var setIds = items.Where(item => item.IsSet).Select(item => item.Id).ToList();
+        var components = (await Rows(db.DailyMenuSetItems).Where(component => setIds.Contains(component.MenuItemId))
+                .Join(Rows(db.Dishes), component => component.DishId, dish => dish.Id, (component, dish) => new
+                {
+                    component.Id, component.MenuItemId, component.Qty, dish.Name, dish.PhotoKey,
+                })
+                .ToListAsync(cancellationToken))
+            .OrderBy(component => component.Id)
+            .ToLookup(component => component.MenuItemId);
 
         var closed = menu.Status != Domain.Menus.MenuStatus.Open || menu.DeadlineAt <= time.GetUtcNow();
         var title = Fill(texts, "menu_post.title", ("date", menu.Date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)));
@@ -70,21 +91,47 @@ public sealed class MenuPostRenderer(OshpazimDbContext db, GroupRefs groupRefs, 
             title += "\n" + Fill(texts, "menu_post.closed");
         }
 
-        var dishLines = new List<string>();
+        var sections = menu.SellMode == MenuSellMode.Mixed && items.Any(item => item.IsSet) && items.Any(item => !item.IsSet);
+        var lines = new List<PostLine>();
+        var photos = new List<string?>();
+        bool? section = null;
         foreach (var item in items)
         {
+            if (sections && section != item.IsSet)
+            {
+                section = item.IsSet;
+                if (lines.Count > 0)
+                {
+                    lines.Add(new PostLine("", LineKind.Gap));
+                }
+
+                lines.Add(new PostLine(Fill(texts, item.IsSet ? "menu_post.sets_header" : "menu_post.dishes_header"), LineKind.Header));
+            }
+
             var line = new StringBuilder(Fill(texts, "menu_post.dish", ("name", item.Name), ("price", item.Price.ToString("#,0", Money))));
-            var left = item.PortionLimit is int limit ? Math.Max(0, limit - item.SoldCount) : (int?)null;
-            if (item.SoldOut || left == 0)
+            var state = pool.State(item.Id);
+            if (state.SoldOut)
             {
                 line.Append(Fill(texts, "menu_post.sold_out"));
             }
-            else if (left is int count)
+            else if (state.Remaining is int count)
             {
                 line.Append(Fill(texts, "menu_post.left", ("count", count.ToString(CultureInfo.InvariantCulture))));
             }
 
-            dishLines.Add(line.ToString());
+            lines.Add(new PostLine(line.ToString(), LineKind.Item));
+            photos.Add(item.PhotoKey);
+            if (item.IsSet)
+            {
+                var parts = components[item.Id].ToList();
+                photos[^1] ??= parts.Select(part => part.PhotoKey).FirstOrDefault(key => key is not null);
+                if (parts.Count > 0)
+                {
+                    var names = string.Join(", ", parts.Select(part =>
+                        part.Qty > 1 ? string.Create(CultureInfo.InvariantCulture, $"{part.Name} × {part.Qty}") : part.Name));
+                    lines.Add(new PostLine(Fill(texts, "menu_post.set_items", ("items", names)), LineKind.Component));
+                }
+            }
         }
 
         var times = new List<string> { Fill(texts, "menu_post.deadline", ("time", Time(menu.DeadlineAt))) };
@@ -94,14 +141,14 @@ public sealed class MenuPostRenderer(OshpazimDbContext db, GroupRefs groupRefs, 
         }
 
         var bonusLines = await BonusLinesAsync(menu.CookId, menuId, groupId, texts, cancellationToken);
-        var text = Fit(title, dishLines, times, bonusLines, maxLength);
+        var text = Fit(title, lines, times, bonusLines, maxLength);
 
         var payload = StartPayload(menuId, groupRefs.Create(groupId));
         var link = bot.HasMainWebApp == true
             ? $"https://t.me/{bot.Username}?startapp={payload}"
             : $"https://t.me/{bot.Username}?start={payload}";
         var markup = closed ? null : new InlineKeyboardMarkup(InlineKeyboardButton.WithUrl(Fill(texts, "menu_post.button"), link));
-        List<string> photoKeys = [.. items.Select(item => item.PhotoKey).OfType<string>().Distinct().Take(PhotoCollage.MaxPhotos)];
+        List<string> photoKeys = [.. photos.OfType<string>().Distinct().Take(PhotoCollage.MaxPhotos)];
         if (photoKeys.Count == 0 && cook.PhotoKey is { } cookKey)
         {
             photoKeys.Add(cookKey);
@@ -114,11 +161,27 @@ public sealed class MenuPostRenderer(OshpazimDbContext db, GroupRefs groupRefs, 
     public static string StartPayload(long menuId, string groupRef) =>
         string.Create(CultureInfo.InvariantCulture, $"m_{menuId}_g_{groupRef}");
 
-    private static string Fit(string title, List<string> dishes, List<string> times, List<string> bonus, int maxLength)
+    private enum LineKind
     {
-        static string Compose(string title, IEnumerable<string> dishes, List<string> times, List<string> bonus)
+        Item,
+
+        /// <summary>A set's "↳" composition line: dropped before any item line.</summary>
+        Component,
+
+        /// <summary>"Setlar:" / "Alohida taomlar:" in a mixed menu.</summary>
+        Header,
+
+        /// <summary>The empty line between the two sections.</summary>
+        Gap,
+    }
+
+    private sealed record PostLine(string Text, LineKind Kind);
+
+    private static string Fit(string title, List<PostLine> lines, List<string> times, List<string> bonus, int maxLength)
+    {
+        static string Compose(string title, IEnumerable<string> lines, List<string> times, List<string> bonus)
         {
-            var blocks = new List<string> { title, string.Join('\n', dishes), string.Join('\n', times) };
+            var blocks = new List<string> { title, string.Join('\n', lines), string.Join('\n', times) };
             if (bonus.Count > 0)
             {
                 blocks.Add(string.Join('\n', bonus));
@@ -127,15 +190,39 @@ public sealed class MenuPostRenderer(OshpazimDbContext db, GroupRefs groupRefs, 
             return string.Join("\n\n", blocks.Where(block => block.Length > 0));
         }
 
-        var full = Compose(title, dishes, times, bonus);
+        var all = lines.Select(line => line.Text).ToList();
+        var full = Compose(title, all, times, bonus);
         if (full.Length <= maxLength)
         {
             return full;
         }
 
-        for (var keep = dishes.Count; keep >= 0; keep--)
+        var withComposition = Compose(title, all, times, []);
+        if (withComposition.Length <= maxLength)
         {
-            var shown = keep == dishes.Count ? dishes : dishes.Take(keep).Append("…");
+            return withComposition;
+        }
+
+        var items = lines.Where(line => line.Kind != LineKind.Component).ToList();
+        for (var keep = items.Count; keep >= 0; keep--)
+        {
+            IEnumerable<string> shown;
+            if (keep == items.Count)
+            {
+                shown = items.Select(line => line.Text);
+            }
+            else
+            {
+                // No section header or empty line right before the "…": the cut never leaves a dangling "Alohida taomlar:".
+                var kept = items.Take(keep).ToList();
+                while (kept.Count > 0 && kept[^1].Kind is LineKind.Header or LineKind.Gap)
+                {
+                    kept.RemoveAt(kept.Count - 1);
+                }
+
+                shown = kept.Select(line => line.Text).Append("…");
+            }
+
             var text = Compose(title, shown, times, []);
             if (text.Length <= maxLength)
             {

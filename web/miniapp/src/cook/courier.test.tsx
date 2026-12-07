@@ -52,7 +52,8 @@ function links(overrides: Partial<CookCourierLinks> = {}): CookCourierLinks {
 
 const summary: MenuSummary = {
   menuId: 5, date: '2026-12-05', status: 'closed', final: true, orders: 1, total: 35_000,
-  kitchen: [{ menuItemId: 11, name: 'Plov', qty: 1 }],
+  kitchen: [{ dishId: 1, name: 'Plov', qty: 1, sources: [] }],
+  sets: [],
   addresses: [{
     addressId: 3, name: 'IT Park', kind: 'shared', lat: null, lng: null, addressText: null, entrance: null, floor: null, apartment: null,
     landmark: null, note: null, contactName: null, contactPhone: null, orders: 1, total: 35_000, cash: 35_000, packing: [],

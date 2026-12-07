@@ -27,7 +27,23 @@ public sealed record SummaryOrder(
     PaidStatus PaidStatus,
     DateTimeOffset CreatedAt);
 
-public sealed record SummaryLine(long MenuItemId, string Name, DishCategory Category, int Qty);
+/// <summary>An order line: a dish, or (step 17) a set with its composition copy (each dish's count in one set).</summary>
+public sealed record SummaryLine(
+    long MenuItemId, long? DishId, string Name, DishCategory? Category, int Qty, long? SetId, IReadOnlyList<SummaryComponent> Components)
+{
+    public bool IsSet => SetId is not null;
+}
+
+public sealed record SummaryComponent(long DishId, string Name, DishCategory Category, int Qty);
+
+/// <summary>Where a dish's kitchen total comes from: a set (by name) or the dish ordered alone (<c>null</c>).</summary>
+public sealed record KitchenSource(string? SetName, int Qty);
+
+/// <summary>One dish to cook: sets' portions and the dish alone added up (by dish, not by menu row).</summary>
+public sealed record KitchenLine(long DishId, string Name, DishCategory Category, int Qty, IReadOnlyList<KitchenSource> Sources);
+
+/// <summary>A set sold: its menu row, name and count over the live orders.</summary>
+public sealed record SoldSetLine(long MenuItemId, string Name, int Qty);
 
 /// <summary>
 /// One delivery stop: an address of the menu's orders, as its first order copied it (<c>orders.address_snapshot</c>).
@@ -53,11 +69,32 @@ public sealed record SummaryData(
 
     public long Total => Orders.Sum(order => order.Total);
 
-    /// <summary>Kitchen list: dish × portions over the live orders, in menu category order.</summary>
-    public IReadOnlyList<SummaryLine> Kitchen => Orders.SelectMany(order => order.Lines)
-        .GroupBy(line => (line.MenuItemId, line.Name, line.Category))
-        .Select(group => new SummaryLine(group.Key.MenuItemId, group.Key.Name, group.Key.Category, group.Sum(line => line.Qty)))
+    /// <summary>
+    /// Kitchen list: dish × portions over the live orders, in menu category order. Step 17: a set adds its count × each
+    /// component's count to that dish; the sources say how much came from each set and how much alone.
+    /// </summary>
+    public IReadOnlyList<KitchenLine> Kitchen => Orders.SelectMany(order => order.Lines)
+        .SelectMany(line => line.IsSet
+            ? line.Components.Select(component => (component.DishId, component.Name, component.Category, Qty: line.Qty * component.Qty, SetName: (string?)line.Name))
+            : [(line.DishId!.Value, line.Name, line.Category!.Value, line.Qty, SetName: (string?)null)])
+        .GroupBy(part => part.Item1)
+        .Select(group => new KitchenLine(
+            group.Key,
+            group.First().Name,
+            group.First().Category,
+            group.Sum(part => part.Item4),
+            group.GroupBy(part => part.SetName)
+                .Select(source => new KitchenSource(source.Key, source.Sum(part => part.Item4)))
+                .OrderBy(source => source.SetName is null).ThenBy(source => source.SetName, StringComparer.Ordinal)
+                .ToList()))
         .OrderBy(line => line.Category).ThenBy(line => line.Name, StringComparer.Ordinal)
+        .ToList();
+
+    /// <summary>Sets sold over the live orders, by name (step 17).</summary>
+    public IReadOnlyList<SoldSetLine> SoldSets => Orders.SelectMany(order => order.Lines).Where(line => line.IsSet)
+        .GroupBy(line => (line.MenuItemId, line.Name))
+        .Select(group => new SoldSetLine(group.Key.MenuItemId, group.Key.Name, group.Sum(line => line.Qty)))
+        .OrderBy(line => line.Name, StringComparer.Ordinal)
         .ToList();
 
     /// <summary>The packing and delivery order: shared addresses by name, then personal ones by the customer's name.</summary>
@@ -103,13 +140,38 @@ public sealed class DeadlineSummary(OshpazimDbContext db, BotTexts texts)
             .OrderBy(row => row.order.Id)
             .ToListAsync(cancellationToken);
         var orderIds = orders.Select(row => row.order.Id).ToList();
-        var lines = (await Rows(db.OrderItems)
-                .Where(item => orderIds.Contains(item.OrderId) && item.CookId == cookId)
-                .Join(Rows(db.DailyMenuItems), item => item.MenuItemId, menuItem => menuItem.Id, (item, menuItem) => new { item, menuItem.DishId })
-                .Join(Rows(db.Dishes), row => row.DishId, dish => dish.Id, (row, dish) => new { row.item.OrderId, row.item.MenuItemId, dish.Name, dish.Category, row.item.Qty })
-                .OrderBy(row => row.MenuItemId)
+        // Left joins: a set row has no dish (step 17); an inner join would silently drop it.
+        var lineRows = await (
+                from item in Rows(db.OrderItems)
+                where orderIds.Contains(item.OrderId) && item.CookId == cookId
+                join menuItem in Rows(db.DailyMenuItems) on item.MenuItemId equals menuItem.Id
+                join dish in Rows(db.Dishes) on menuItem.DishId equals (long?)dish.Id into dishMatch
+                from dish in dishMatch.DefaultIfEmpty()
+                join set in Rows(db.DishSets) on menuItem.SetId equals (long?)set.Id into setMatch
+                from set in setMatch.DefaultIfEmpty()
+                select new
+                {
+                    item.OrderId,
+                    item.MenuItemId,
+                    menuItem.DishId,
+                    menuItem.SetId,
+                    Name = dish != null ? dish.Name : set!.Name,
+                    Category = dish != null ? (DishCategory?)dish.Category : null,
+                    item.Qty,
+                })
+            .ToListAsync(cancellationToken);
+        var setRowIds = lineRows.Where(row => row.SetId != null).Select(row => row.MenuItemId).Distinct().ToList();
+        var components = (await Rows(db.DailyMenuSetItems)
+                .Where(component => setRowIds.Contains(component.MenuItemId) && component.CookId == cookId)
+                .Join(Rows(db.Dishes), component => component.DishId, dish => dish.Id,
+                    (component, dish) => new { ComponentId = component.Id, component.MenuItemId, DishId = dish.Id, dish.Name, dish.Category, component.Qty })
+                .OrderBy(row => row.ComponentId)
                 .ToListAsync(cancellationToken))
-            .ToLookup(row => row.OrderId, row => new SummaryLine(row.MenuItemId, row.Name, row.Category, row.Qty));
+            .ToLookup(row => row.MenuItemId, row => new SummaryComponent(row.DishId, row.Name, row.Category, row.Qty));
+        var lines = lineRows
+            .OrderBy(row => row.SetId == null).ThenBy(row => row.MenuItemId)
+            .ToLookup(row => row.OrderId, row => new SummaryLine(
+                row.MenuItemId, row.DishId, row.Name, row.Category, row.Qty, row.SetId, [.. components[row.MenuItemId]]));
         var gifts = (await Rows(db.BonusApplications)
                 .Where(application => application.MenuId == menuId && application.CookId == cookId && application.OrderId != null)
                 .Join(Rows(db.BonusRules).Where(rule => rule.Type == BonusType.Gift), application => application.RuleId, rule => rule.Id,
@@ -155,7 +217,7 @@ public sealed class DeadlineSummary(OshpazimDbContext db, BotTexts texts)
         }
 
         head.AppendLine().AppendLine().AppendLine(Text(t, "cook.summary.kitchen"));
-        head.AppendJoin('\n', data.Kitchen.Select(line => string.Create(CultureInfo.InvariantCulture, $"{line.Name} × {line.Qty}")));
+        head.Append(KitchenText(t, data));
 
         var packing = new StringBuilder(Text(t, "cook.summary.packing"));
         foreach (var address in data.AddressesInOrder)
@@ -163,7 +225,7 @@ public sealed class DeadlineSummary(OshpazimDbContext db, BotTexts texts)
             packing.AppendLine().AppendLine().Append(address.Title);
             foreach (var order in data.Orders.Where(order => order.AddressId == address.Id).OrderBy(order => order.CustomerName, StringComparer.Ordinal))
             {
-                packing.AppendLine().Append("• ").Append(order.CustomerName).Append(": ").Append(Items(order.Lines));
+                packing.AppendLine().Append("• ").Append(order.CustomerName).Append(": ").Append(PackingItems(t, order.Lines));
                 if (order.Comment is { } comment)
                 {
                     packing.Append("; ").Append(Text(t, "cook.summary.comment", ("comment", comment)));
@@ -207,10 +269,45 @@ public sealed class DeadlineSummary(OshpazimDbContext db, BotTexts texts)
         return [.. Split(head.ToString()), .. Split(packing.ToString()), .. Split(delivery.ToString())];
     }
 
-    /// <summary>The kitchen list alone (dish × portions), as lines: the "qo'shimcha buyurtma" note repeats it.</summary>
-    public async Task<string> KitchenAsync(long menuId, long cookId, CancellationToken cancellationToken) =>
-        string.Join('\n', (await LoadAsync(menuId, cookId, cancellationToken)).Kitchen
-            .Select(line => string.Create(CultureInfo.InvariantCulture, $"{line.Name} × {line.Qty}")));
+    /// <summary>
+    /// The kitchen list as lines ("Plov × 2"), as before when nothing is a set. With sets (step 17): "Sotilgan setlar"
+    /// (set × count), then "Pishirish uchun jami" with each dish's sources when a set is among them
+    /// ("Plov × 9 (Tushlik set: 5 · alohida: 4)"). <paramref name="t"/> holds the <c>cook.summary.*</c> texts.
+    /// </summary>
+    public static string KitchenText(IReadOnlyDictionary<string, string> t, SummaryData data)
+    {
+        var dishes = data.Kitchen.Select(line => line.Sources.Any(source => source.SetName is not null)
+            ? string.Create(CultureInfo.InvariantCulture, $"{line.Name} × {line.Qty} ({string.Join(" · ", line.Sources.Select(source => Source(t, source)))})")
+            : string.Create(CultureInfo.InvariantCulture, $"{line.Name} × {line.Qty}"));
+        if (data.SoldSets.Count == 0)
+        {
+            return string.Join('\n', dishes);
+        }
+
+        return new StringBuilder()
+            .AppendLine(Text(t, "cook.summary.sets"))
+            .AppendJoin('\n', data.SoldSets.Select(line => string.Create(CultureInfo.InvariantCulture, $"{line.Name} × {line.Qty}")))
+            .AppendLine().AppendLine()
+            .AppendLine(Text(t, "cook.summary.kitchen_total"))
+            .AppendJoin('\n', dishes)
+            .ToString();
+    }
+
+    /// <summary>A packing line per order line; a set carries its composition ("Tushlik set × 1 (tarkibi: Plov, Non × 2)").</summary>
+    public static string PackingItems(IReadOnlyDictionary<string, string> t, IEnumerable<SummaryLine> lines) =>
+        string.Join(", ", lines.Select(line => line.IsSet
+            ? string.Create(CultureInfo.InvariantCulture, $"{line.Name} × {line.Qty} ({Text(t, "cook.summary.set_line", ("items", Components(line.Components)))})")
+            : string.Create(CultureInfo.InvariantCulture, $"{line.Name} × {line.Qty}")));
+
+    /// <summary>"Plov, Non × 2": one set's dishes, a count only above one.</summary>
+    public static string Components(IEnumerable<SummaryComponent> components) =>
+        string.Join(", ", components.Select(component => component.Qty == 1
+            ? component.Name
+            : string.Create(CultureInfo.InvariantCulture, $"{component.Name} × {component.Qty}")));
+
+    private static string Source(IReadOnlyDictionary<string, string> t, KitchenSource source) => source.SetName is { } name
+        ? string.Create(CultureInfo.InvariantCulture, $"{name}: {source.Qty}")
+        : Text(t, "cook.summary.alone", ("qty", Count(source.Qty)));
 
     /// <summary>Cuts a text into messages of at most <see cref="MaxMessage"/> characters, at line ends where it can.</summary>
     public static IReadOnlyList<string> Split(string text)

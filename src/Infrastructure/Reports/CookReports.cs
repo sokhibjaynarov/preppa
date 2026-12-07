@@ -20,7 +20,8 @@ public sealed record ReportBucket(DateOnly Start, DateOnly End, long Orders, lon
 }
 
 /// <param name="Total">Line totals of the dish (before the order's discount, without delivery).</param>
-public sealed record ReportDish(long DishId, string Name, long Qty, long Total);
+/// <summary>One ranked row: a dish sold alone (<paramref name="DishId"/>), or a set (step 17: <paramref name="IsSet"/>, <paramref name="SetId"/>).</summary>
+public sealed record ReportDish(long? DishId, string Name, long Qty, long Total, long? SetId = null, bool IsSet = false);
 
 /// <summary>A shared address of the cook, or (<paramref name="Personal"/>) every personal address in one row, unnamed.</summary>
 public sealed record ReportAddress(long? AddressId, string? Name, bool Personal, long Orders, long Total);
@@ -105,8 +106,9 @@ public sealed class CookReports(OshpazimDbContext db)
     }
 
     /// <summary>
-    /// Dishes of the orders on <paramref name="range"/>'s menu dates (cancelled orders left out, like the sales), most
-    /// portions first; their totals add up to the orders' subtotals.
+    /// Dishes and sets of the orders on <paramref name="range"/>'s menu dates (cancelled orders left out, like the sales),
+    /// most portions first; their totals add up to the orders' subtotals. A set is one row by its set id; a dish row is what
+    /// was sold alone (a set's components are not added to it; hidden component rows take no order lines).
     /// </summary>
     public async Task<List<ReportDish>> DishesAsync(ReportRange range, int? limit, CancellationToken cancellationToken)
     {
@@ -115,15 +117,19 @@ public sealed class CookReports(OshpazimDbContext db)
                 join order in db.Orders on item.OrderId equals order.Id
                 join menu in db.DailyMenus on order.MenuId equals menu.Id
                 join menuItem in db.DailyMenuItems on item.MenuItemId equals menuItem.Id
-                join dish in db.Dishes on menuItem.DishId equals dish.Id
+                join dish in db.Dishes on menuItem.DishId equals (long?)dish.Id into dishMatch
+                from dish in dishMatch.DefaultIfEmpty()
+                join set in db.DishSets on menuItem.SetId equals (long?)set.Id into setMatch
+                from set in setMatch.DefaultIfEmpty()
                 where order.Status != OrderStatus.Cancelled && menu.Date >= range.Start && menu.Date <= range.End
-                group item by new { dish.Id, dish.Name } into byDish
+                group item by new { menuItem.DishId, menuItem.SetId, Name = dish != null ? dish.Name : set!.Name } into byRow
                 select new
                 {
-                    byDish.Key.Id,
-                    byDish.Key.Name,
-                    Qty = byDish.Sum(item => (long)item.Qty),
-                    Total = byDish.Sum(item => item.LineTotal),
+                    byRow.Key.DishId,
+                    byRow.Key.SetId,
+                    byRow.Key.Name,
+                    Qty = byRow.Sum(item => (long)item.Qty),
+                    Total = byRow.Sum(item => item.LineTotal),
                 })
             .ToListAsync(cancellationToken);
 
@@ -131,8 +137,9 @@ public sealed class CookReports(OshpazimDbContext db)
             .OrderByDescending(row => row.Qty)
             .ThenByDescending(row => row.Total)
             .ThenBy(row => row.Name, StringComparer.Ordinal)
-            .ThenBy(row => row.Id)
-            .Select(row => new ReportDish(row.Id, row.Name, row.Qty, row.Total));
+            .ThenBy(row => row.SetId ?? 0)
+            .ThenBy(row => row.DishId ?? 0)
+            .Select(row => new ReportDish(row.DishId, row.Name, row.Qty, row.Total, row.SetId, row.SetId != null));
         return (limit is { } max ? sorted.Take(max) : sorted).ToList();
     }
 

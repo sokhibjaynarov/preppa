@@ -21,7 +21,7 @@ describe('Menus (Menyu)', () => {
       'POST /api/cook/menus/copy-last': { menu: copy, groupIds: [7] },
       'GET /api/cook/menus/6': copy,
       'GET /api/cook/groups': groups,
-      'GET /api/cook/dishes': [plov, salad],
+      'GET /api/cook/dishes': [plov, salad], 'GET /api/cook/sets': [],
       'POST /api/cook/menus/6/publish': { ...copy, status: 'open', posts: [{ groupId: 7, title: 'IT Park tushlik', status: 'pending', error: null }] },
     })
 
@@ -45,7 +45,7 @@ describe('Menus (Menyu)', () => {
       ],
       'GET /api/cook/menus/7': full,
       'GET /api/cook/groups': groups,
-      'GET /api/cook/dishes': [plov],
+      'GET /api/cook/dishes': [plov], 'GET /api/cook/sets': [],
     })
 
     renderCook(api, { name: 'menus' })
@@ -66,7 +66,7 @@ describe('Menus (Menyu)', () => {
     const { api, calls } = fakeApi({
       'GET /api/cook/menus/6': copy,
       'GET /api/cook/groups': groups,
-      'GET /api/cook/dishes': [plov],
+      'GET /api/cook/dishes': [plov], 'GET /api/cook/sets': [],
       'POST /api/cook/menus/6/publish': { ...copy, status: 'scheduled' },
     })
 
@@ -90,7 +90,7 @@ describe('Menus (Menyu)', () => {
     const tomorrow = addDays(tashkentToday(), 1)
     const { api, calls } = fakeApi({
       'GET /api/cook/menus': [],
-      'GET /api/cook/dishes': [plov, salad],
+      'GET /api/cook/dishes': [plov, salad], 'GET /api/cook/sets': [],
       'GET /api/cook/settings': { defaultDeadline: '10:30:00', defaultDeliveryFrom: '12:00:00', defaultDeliveryTo: '13:00:00' },
       'POST /api/cook/menus': menu({ id: 9 }),
       'GET /api/cook/menus/9': menu({ id: 9 }),
@@ -111,6 +111,7 @@ describe('Menus (Menyu)', () => {
       deadline: '10:30',
       deliveryFrom: '12:00',
       deliveryTo: '13:00',
+      sellMode: 'separate',
       items: [{ dishId: 1, price: 32000, portionLimit: 20 }],
     })
   })
@@ -125,7 +126,7 @@ describe('Menus (Menyu)', () => {
     const { api, calls } = fakeApi({
       'GET /api/cook/menus/5': open,
       'GET /api/cook/groups': groups,
-      'GET /api/cook/dishes': [plov, salad],
+      'GET /api/cook/dishes': [plov, salad], 'GET /api/cook/sets': [],
       'PATCH /api/cook/menus/5/items/11': { ...open.items[0], soldOut: true },
       'POST /api/cook/menus/5/items': { ...open.items[0], id: 12, dishId: 2, name: 'Salat', price: 12000, portionLimit: null },
       'POST /api/cook/menus/5/posts/7/retry': { ...open, posts: [{ groupId: 7, title: 'IT Park tushlik', status: 'pending', error: null }] },
@@ -148,7 +149,7 @@ describe('Menus (Menyu)', () => {
       const user = userEvent.setup()
       const { api } = fakeApi({
         'GET /api/cook/menus': [],
-        'GET /api/cook/dishes': [plov, { ...salad, photoUrl: 'https://img.test/salat.webp' }],
+        'GET /api/cook/dishes': [plov, { ...salad, photoUrl: 'https://img.test/salat.webp' }], 'GET /api/cook/sets': [],
         'GET /api/cook/settings': { defaultDeadline: '10:30:00', defaultDeliveryFrom: null, defaultDeliveryTo: null },
       })
       renderCook(api, { name: 'menu-new' })
@@ -192,7 +193,7 @@ describe('Menus (Menyu)', () => {
   })
 
   it('a form screen has no tab bar (it would stack on the save button); a list screen has', async () => {
-    const { api } = fakeApi({ 'GET /api/cook/menus': [], 'GET /api/cook/dishes': [], 'GET /api/cook/settings': { defaultDeadline: '10:30:00', defaultDeliveryFrom: null, defaultDeliveryTo: null } })
+    const { api } = fakeApi({ 'GET /api/cook/menus': [], 'GET /api/cook/dishes': [], 'GET /api/cook/sets': [], 'GET /api/cook/settings': { defaultDeadline: '10:30:00', defaultDeliveryFrom: null, defaultDeliveryTo: null } })
 
     const form = renderCook(api, { name: 'menu-new' })
     const save = await screen.findByRole('button', { name: 'Saqlash' })

@@ -20,9 +20,10 @@ public sealed partial class DefaultTemplatesTests(PostgresFixture fixture)
 
     /// <summary>
     /// Keys whose Russian text legitimately keeps no Cyrillic letters: <c>language.button_uz</c> is the Uzbek language's
-    /// own name ("O'zbekcha"), the same in both rows of the language picker.
+    /// own name ("O'zbekcha"), the same in both rows of the language picker. <c>menu_post.set_items</c> (step 17) is an arrow
+    /// and the set's dish names only ("↳ {items}").
     /// </summary>
-    private static readonly string[] NoCyrillicRequired = ["owner.errors.item", "language.button_uz"];
+    private static readonly string[] NoCyrillicRequired = ["owner.errors.item", "language.button_uz", "menu_post.set_items"];
 
     [Fact]
     public async Task CatalogEqualsMigratedSharedTemplates()

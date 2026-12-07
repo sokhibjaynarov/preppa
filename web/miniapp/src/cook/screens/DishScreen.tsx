@@ -45,7 +45,7 @@ function DishForm({ dish }: { dish?: Dish }) {
         return { saved, photoFailed: true } // the dish exists; its photo can be added from the dish's own screen
       }
     },
-    [['dishes'], keys.start],
+    [['dishes'], ['sets'], ['set'], keys.start],
     ({ saved }) => {
       client.setQueryData(keys.dish(saved.id), saved)
       // Back to the list, where the dish is already (the list was refreshed before this runs). Staying on the form,
@@ -56,12 +56,12 @@ function DishForm({ dish }: { dish?: Dish }) {
   )
   const archive = useSave(
     (archived: boolean) => api.post<Dish>(`/api/cook/dishes/${dish!.id}/${archived ? 'archive' : 'restore'}`),
-    [['dishes'], keys.start],
+    [['dishes'], ['sets'], ['set'], keys.start],
     (saved) => client.setQueryData(keys.dish(saved.id), saved),
   )
   const photo = useSave(
     (file: File) => api.upload<Dish>(`/api/cook/dishes/${dish!.id}/photo`, file),
-    [['dishes']],
+    [['dishes'], ['sets'], ['set']],
     (saved) => client.setQueryData(keys.dish(saved.id), saved),
   )
   const native = useMainButton({ text: t('save'), onClick: () => save.mutate(undefined), loading: save.isPending })

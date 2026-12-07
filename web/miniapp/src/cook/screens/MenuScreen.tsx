@@ -4,9 +4,11 @@ import { date, money, tashkentInstant, time } from '../../format.ts'
 import { listClass } from '../../ui/helpers.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
+import { StatusPill } from '../../ui/display.tsx'
+import { componentsText } from '../../ui/sets.ts'
 import { Button, Check, Empty, ErrorText, Field, InlineRow, Loading, Screen, Section, Select } from '../../ui/ui.tsx'
 import { toNumber } from '../../ui/helpers.ts'
-import { keys, useDishes, useGroups, useMenu, useSave } from '../queries.ts'
+import { keys, useDishes, useGroups, useMenu, useSave, useSets } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
 const postable = (group: Group) => group.linked && (group.botStatus === 'member' || group.botStatus === 'administrator')
@@ -66,22 +68,47 @@ function PublishSection({ menu, preselected }: { menu: Menu; preselected?: numbe
 
 function ItemRow({ menu, item }: { menu: Menu; item: MenuItem }) {
   const api = useApi()
+  const dishes = useDishes()
   const [limit, setLimit] = useState(item.portionLimit?.toString() ?? '')
   const patch = useSave((body: Record<string, unknown>) => api.patch(`/api/cook/menus/${menu.id}/items/${item.id}`, body), [keys.menu(menu.id), keys.today])
+  // "Aralash": a hidden pool row goes on sale alone; the API turns the same row listed, keeping its pool.
+  const sellAlone = useSave(
+    () => {
+      const dish = (dishes.data ?? []).find((candidate) => candidate.id === item.dishId)
+      return api.post(`/api/cook/menus/${menu.id}/items`, { dishId: item.dishId, price: dish?.price ?? item.price, portionLimit: item.portionLimit })
+    },
+    [keys.menu(menu.id), keys.today],
+  )
   const live = menu.status !== 'draft'
+  const hidden = item.kind === 'dish' && !item.listed
+  const sold =
+    item.portionLimit === null
+      ? t(hidden ? 'hiddenRowNoLimit' : 'soldNoLimit', { sold: String(item.soldCount) })
+      : t(hidden ? 'hiddenRowLine' : 'soldOf', { sold: String(item.soldCount), limit: String(item.portionLimit) })
+  const reason =
+    item.soldOutReason && item.soldOutReason !== 'set' && item.soldOutReason !== item.name ? t('soldOutBecause', { name: item.soldOutReason }) : null
 
   return (
-    <li>
+    <li aria-label={item.name}>
       <div className="grid min-w-0 flex-1 gap-1">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <strong className="min-w-0 break-words">{item.name}</strong>
-          <span className="font-semibold tabular-nums">{t('sum', { sum: money(item.price) })}</span>
+          <strong className="min-w-0 break-words">
+            {item.name}
+            {item.kind === 'set' && (
+              <>
+                {' '}
+                <StatusPill tone="accent">{t('setPill')}</StatusPill>
+              </>
+            )}
+          </strong>
+          {!hidden && <span className="font-semibold tabular-nums">{t('sum', { sum: money(item.price) })}</span>}
         </div>
-        <small className="text-[13px] text-tg-hint">
-          {item.portionLimit === null
-            ? t('soldNoLimit', { sold: String(item.soldCount) })
-            : t('soldOf', { sold: String(item.soldCount), limit: String(item.portionLimit) })}
-        </small>
+        {item.kind === 'set' && <small className="text-[13px] text-tg-hint">{componentsText(item.components)}</small>}
+        <small className="text-[13px] text-tg-hint">{sold}</small>
+        {item.remaining !== null && item.remaining !== undefined && item.remaining > 0 && item.kind === 'set' && (
+          <small className="text-[13px] text-tg-hint">{t('setRemaining', { count: String(item.remaining) })}</small>
+        )}
+        {reason && <small className="text-[13px] font-semibold text-warning">{reason}</small>}
         {live && (
           <>
             <InlineRow
@@ -97,9 +124,14 @@ function ItemRow({ menu, item }: { menu: Menu; item: MenuItem }) {
               <Field flush label={t('itemLimit')} placeholder={t('limitHint')} inputMode="numeric" value={limit} onChange={(event) => setLimit(event.target.value)} />
             </InlineRow>
             <Check label={t('soldOutShort')} ariaLabel={t('soldOutLabel', { name: item.name })} checked={item.soldOut} onChange={(soldOut) => patch.mutate({ soldOut })} />
+            {hidden && menu.sellMode === 'mixed' && (
+              <Button onClick={() => sellAlone.mutate(undefined)} busy={sellAlone.isPending}>
+                {t('sellAlone')}
+              </Button>
+            )}
           </>
         )}
-        <ErrorText error={patch.error} />
+        <ErrorText error={patch.error ?? sellAlone.error} />
       </div>
     </li>
   )
@@ -108,7 +140,7 @@ function ItemRow({ menu, item }: { menu: Menu; item: MenuItem }) {
 function AddItem({ menu }: { menu: Menu }) {
   const api = useApi()
   const dishes = useDishes()
-  const options = (dishes.data ?? []).filter((dish) => !menu.items.some((item) => item.dishId === dish.id))
+  const options = (dishes.data ?? []).filter((dish) => !menu.items.some((item) => item.kind === 'dish' && item.dishId === dish.id))
   const [dishId, setDishId] = useState('')
   const add = useSave(
     () => {
@@ -135,6 +167,44 @@ function AddItem({ menu }: { menu: Menu }) {
           value={dishId}
           onChange={(event) => setDishId(event.target.value)}
           options={[{ value: '', label: '—' }, ...options.map((dish) => ({ value: String(dish.id), label: `${dish.name} · ${money(dish.price)}` }))]}
+        />
+      </InlineRow>
+      <ErrorText error={add.error} />
+    </>
+  )
+}
+
+/** A set from the catalog onto a live "sets"/"Aralash" menu; the API adds hidden rows for new component dishes. */
+function AddSet({ menu }: { menu: Menu }) {
+  const api = useApi()
+  const sets = useSets()
+  const options = (sets.data ?? []).filter((set) => !set.archived && !set.hasArchivedDish && !menu.items.some((item) => item.setId === set.id))
+  const [setId, setSetId] = useState('')
+  const add = useSave(
+    () => {
+      const set = options.find((candidate) => candidate.id === Number(setId))!
+      return api.post(`/api/cook/menus/${menu.id}/items`, { setId: set.id, price: set.price, portionLimit: set.defaultLimit })
+    },
+    [keys.menu(menu.id), keys.today],
+    () => setSetId(''),
+  )
+
+  if (options.length === 0) return null
+  return (
+    <>
+      <InlineRow
+        action={
+          <Button onClick={() => add.mutate(undefined)} disabled={!setId} busy={add.isPending}>
+            {t('addItemButton')}
+          </Button>
+        }
+      >
+        <Select
+          flush
+          label={t('addSet')}
+          value={setId}
+          onChange={(event) => setSetId(event.target.value)}
+          options={[{ value: '', label: '—' }, ...options.map((set) => ({ value: String(set.id), label: `${set.name} · ${money(set.price)}` }))]}
         />
       </InlineRow>
       <ErrorText error={add.error} />
@@ -169,7 +239,7 @@ function Posts({ menu }: { menu: Menu }) {
   )
 }
 
-/** One daily menu: before publishing — edit and publish; after — sold out, limits, extra dishes, posts. */
+/** One daily menu: before publishing — edit and publish; after — sold out, limits, extra dishes and sets, posts. Sets, dishes and the hidden portion rows (step 17) in their own sections. */
 export function MenuScreen({ id, groupIds }: { id: number; groupIds?: number[] }) {
   const navigation = useNavigation()
   const menu = useMenu(id)
@@ -180,6 +250,9 @@ export function MenuScreen({ id, groupIds }: { id: number; groupIds?: number[] }
   const data = menu.data
   const draft = data.status === 'draft'
   const changeable = draft || data.status === 'scheduled' || data.status === 'open'
+  const sets = data.items.filter((item) => item.kind === 'set')
+  const listedDishes = data.items.filter((item) => item.kind === 'dish' && item.listed)
+  const hiddenRows = data.items.filter((item) => item.kind === 'dish' && !item.listed)
 
   return (
     <Screen
@@ -198,16 +271,39 @@ export function MenuScreen({ id, groupIds }: { id: number; groupIds?: number[] }
           {t('deadline')}: {time(data.deadlineAt)}
           {data.deliveryFrom && data.deliveryTo && ` · ${t('deliveryFrom')}: ${time(data.deliveryFrom)}–${time(data.deliveryTo)}`}
         </p>
+        {data.sellMode !== 'separate' && <p>{t('modeLine', { mode: t(`mode_${data.sellMode}`) })}</p>}
         {data.status === 'scheduled' && data.publishAt && <p>{t('scheduledFor', { time: time(data.publishAt) })}</p>}
       </Section>
-      <Section title={t('menuDishes')}>
-        <ul className={listClass}>
-          {data.items.map((item) => (
-            <ItemRow key={item.id} menu={data} item={item} />
-          ))}
-        </ul>
-        {changeable && !draft && <AddItem menu={data} />}
-      </Section>
+      {data.sellMode !== 'separate' && (
+        <Section title={t('menuSets')}>
+          <ul className={listClass}>
+            {sets.map((item) => (
+              <ItemRow key={item.id} menu={data} item={item} />
+            ))}
+          </ul>
+          {changeable && !draft && <AddSet menu={data} />}
+        </Section>
+      )}
+      {data.sellMode !== 'sets' && (
+        <Section title={t('menuDishes')}>
+          <ul className={listClass}>
+            {listedDishes.map((item) => (
+              <ItemRow key={item.id} menu={data} item={item} />
+            ))}
+          </ul>
+          {changeable && !draft && <AddItem menu={data} />}
+        </Section>
+      )}
+      {hiddenRows.length > 0 && (
+        <Section title={t('portionLimits')} labelled>
+          <p className="mb-2 text-sm text-tg-hint">{data.sellMode === 'mixed' ? t('mixedSharedHint') : t('portionLimitsHint')}</p>
+          <ul className={listClass}>
+            {hiddenRows.map((item) => (
+              <ItemRow key={item.id} menu={data} item={item} />
+            ))}
+          </ul>
+        </Section>
+      )}
       {draft && <PublishSection menu={data} preselected={groupIds} />}
       {!draft && <Posts menu={data} />}
     </Screen>

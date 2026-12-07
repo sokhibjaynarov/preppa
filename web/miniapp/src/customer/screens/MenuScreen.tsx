@@ -16,6 +16,7 @@ import type { Cart } from '../cart.ts'
 import { useCustomerMenu, useCustomerOrder, useMe } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
 import { DishCard } from '../DishCard.tsx'
+import { SetCard } from '../SetCard.tsx'
 import { addressTitle } from '../../ui/address.ts'
 import { bonusLine } from '../text.ts'
 import { CustomerError } from '../ui.tsx'
@@ -58,9 +59,15 @@ function MenuBody({ menu, me, editOrderId, notice }: { menu: CustomerMenu; me: C
   const label = editing ? t('custEditButton', { sum: money(subtotal) }) : t('custOrderButton', { sum: money(subtotal) })
   const native = useMainButton(showButton ? { text: label, onClick: next } : null)
 
+  // Step 17: sets on top ("Faqat set": only them), dishes by category below.
+  const sets = menu.items.filter((item) => item.kind === 'set')
   const byCategory = dishCategories
-    .map((category: DishCategory) => ({ category, items: menu.items.filter((item) => item.category === category) }))
+    .map((category: DishCategory) => ({ category, items: menu.items.filter((item) => item.kind !== 'set' && item.category === category) }))
     .filter((group) => group.items.length > 0)
+  const chips = [
+    ...(sets.length > 0 ? [{ target: 'cat-sets', label: t('custSetsTitle') }] : []),
+    ...byCategory.map((group) => ({ target: `cat-${group.category}`, label: t(`cat_${group.category}`) })),
+  ]
 
   return (
     <>
@@ -100,7 +107,30 @@ function MenuBody({ menu, me, editOrderId, notice }: { menu: CustomerMenu; me: C
           </Button>
         </Section>
       )}
-      {byCategory.length > 1 && <Chips label={t('custCategories')} items={byCategory.map((group) => ({ target: `cat-${group.category}`, label: t(`cat_${group.category}`) }))} />}
+      {chips.length > 1 && <Chips label={t('custCategories')} items={chips} />}
+      {menu.sellMode === 'sets' && <p className="mb-3 text-sm text-tg-hint">{t('custSetsOnly')}</p>}
+      {sets.length > 0 && (
+        <section id="cat-sets" role="region" aria-labelledby="cat-sets-title" className="mb-5 scroll-mt-16">
+          <h2 id="cat-sets-title" className="text-lg font-extrabold">
+            {t('custSetsTitle')}
+          </h2>
+          <p className="mb-2 text-[13px] text-tg-hint">{t('custSetsHint')}</p>
+          <ul className="grid gap-3">
+            {sets.map((item) => (
+              <SetCard
+                key={item.id}
+                item={item}
+                qty={cart.lines[String(item.id)] ?? 0}
+                max={maxQty(cart, item)}
+                readOnly={readOnly}
+                onChange={(qty) => setQty(item, qty)}
+                onOpen={() => navigation.push({ name: 'set', menuId: menu.id, id: item.id })}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
+      {sets.length > 0 && byCategory.length > 0 && <h2 className="mb-2 text-xl font-extrabold">{t('custDishesAlone')}</h2>}
       {byCategory.map((group) => (
         <section key={group.category} id={`cat-${group.category}`} role="region" aria-labelledby={`cat-${group.category}-title`} className="mb-5 scroll-mt-16">
           <h2 id={`cat-${group.category}-title`} className="mb-2 text-lg font-extrabold">

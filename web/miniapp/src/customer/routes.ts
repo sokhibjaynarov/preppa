@@ -9,6 +9,8 @@ export type CustomerRoute =
   | { name: 'menu'; menuId?: number | null; editOrderId?: number; notice?: 'already_ordered' }
   | { name: 'onboarding'; menuId: number }
   | { name: 'cart'; menuId: number }
+  /** One set of a menu (step 17): its composition and saving. */
+  | { name: 'set'; menuId: number; id: number }
   | { name: 'order'; id: number; notice?: 'placed' | 'credit_limit' }
   | { name: 'orders' }
   | { name: 'profile' }
