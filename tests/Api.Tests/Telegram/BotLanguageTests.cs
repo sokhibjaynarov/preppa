@@ -13,8 +13,8 @@ namespace Oshpazim.Api.Tests.Telegram;
 
 /// <summary>
 /// SPEC "Telegram bot" → "Til" and "Buyruqlar" (<c>/language</c> on both bots): the picker saves <c>users.language</c>,
-/// every later bot text follows it, the saved language wins over Telegram's, and the platform bot's welcome offers the
-/// two languages when Telegram's is neither Uzbek nor Russian.
+/// every later bot text follows it, the saved language wins over Telegram's, and the platform bot's <c>/start</c> asks the
+/// language before the welcome for someone new whose Telegram language is neither Uzbek nor Russian.
 /// </summary>
 public sealed class BotLanguageTests(ApiPostgresFixture fixture)
 {
@@ -70,7 +70,7 @@ public sealed class BotLanguageTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
-    public async Task Welcome_ForAnotherTelegramLanguage_OffersTheLanguages_AndKeepsTheSource()
+    public async Task Start_ForAnotherTelegramLanguage_AsksTheLanguageFirst_ThenWelcomesInIt_KeepingTheSource()
     {
         var user = User(ApiSeed.NextTelegramId(), languageCode: "en");
         var telegramId = user["id"]!.GetValue<long>();
@@ -78,46 +78,72 @@ public sealed class BotLanguageTests(ApiPostgresFixture fixture)
 
         await DeliverToPlatformAsync(client, Text(user, "/start src_landing"));
 
-        var welcome = (await PlatformMessagesAsync(telegramId)).Single();
-        Assert.Equal(Standard("platform.welcome", Language.Uz), welcome.Field("text"));
-        Assert.Equal(2, Rows(welcome).Count);
-        Assert.Equal(["reg:landing"], CallbackData(welcome, row: 0));
-        Assert.Equal(["lang:uz:landing", "lang:ru:landing"], CallbackData(welcome, row: 1));
+        // Only the bilingual question: no Uzbek welcome the person may not read.
+        var prompt = (await PlatformMessagesAsync(telegramId)).Single();
+        Assert.Equal(Standard("platform.language_prompt", Language.Uz), prompt.Field("text"));
+        Assert.Single(Rows(prompt));
+        Assert.Equal(["lang:uz:landing", "lang:ru:landing"], CallbackData(prompt, row: 0));
+        Assert.Null(await LanguageOfAsync(telegramId));
 
         await DeliverToPlatformAsync(client, Callback(user, "lang:ru:landing"));
 
-        var again = (await PlatformMessagesAsync(telegramId))[^1];
-        Assert.Equal(Standard("platform.welcome", Language.Ru), again.Field("text"));
-        Assert.Equal(["reg:landing"], CallbackData(again, row: 0));
-        Assert.Single(Rows(again));
+        var messages = await PlatformMessagesAsync(telegramId);
+        Assert.Equal(3, messages.Count);
+        Assert.Equal(Standard("platform.language_saved", Language.Ru), messages[1].Field("text"));
+        Assert.Equal(Standard("platform.welcome", Language.Ru), messages[2].Field("text"));
+        Assert.Single(Rows(messages[2]));
+        Assert.Equal(["reg:landing"], CallbackData(messages[2], row: 0));
+    }
+
+    [Fact]
+    public async Task Start_AfterThePick_WelcomesAtOnce_WithoutAskingAgain()
+    {
+        var user = User(ApiSeed.NextTelegramId(), languageCode: "en");
+        var telegramId = user["id"]!.GetValue<long>();
+        using var client = fixture.CreateClient();
+        await DeliverToPlatformAsync(client, Text(user, "/start"));
+        await DeliverToPlatformAsync(client, Callback(user, "lang:ru"));
+        var before = (await PlatformMessagesAsync(telegramId)).Count;
+
+        await DeliverToPlatformAsync(client, Text(user, "/start"));
+
+        var messages = await PlatformMessagesAsync(telegramId);
+        Assert.Equal(before + 1, messages.Count);
+        Assert.Equal(Standard("platform.welcome", Language.Ru), messages[^1].Field("text"));
+        Assert.Equal(["reg:"], CallbackData(messages[^1], row: 0));
+        Assert.Single(Rows(messages[^1]));
     }
 
     [Theory]
-    [InlineData("uz")]
-    [InlineData("ru")]
-    [InlineData("ru-RU")]
-    [InlineData("UZ")]
-    public async Task Welcome_ForASpokenTelegramLanguage_HasNoPicker(string languageCode)
+    [InlineData("uz", Language.Uz)]
+    [InlineData("ru", Language.Ru)]
+    [InlineData("ru-RU", Language.Ru)]
+    [InlineData("UZ", Language.Uz)]
+    public async Task Start_ForASpokenTelegramLanguage_WelcomesAtOnce(string languageCode, Language expected)
     {
         var user = User(ApiSeed.NextTelegramId(), languageCode: languageCode);
         using var client = fixture.CreateClient();
 
         await DeliverToPlatformAsync(client, Text(user, "/start"));
 
-        Assert.Single(Rows((await PlatformMessagesAsync(user["id"]!.GetValue<long>())).Single()));
+        var welcome = (await PlatformMessagesAsync(user["id"]!.GetValue<long>())).Single();
+        Assert.Equal(Standard("platform.welcome", expected), welcome.Field("text"));
+        Assert.Single(Rows(welcome));
     }
 
     [Theory]
     [InlineData(null)]
     [InlineData("pt-br")]
-    public async Task Welcome_WithoutASpokenTelegramLanguage_HasThePicker(string? languageCode)
+    public async Task Start_WithoutASpokenTelegramLanguage_AsksTheLanguage(string? languageCode)
     {
         var user = User(ApiSeed.NextTelegramId(), languageCode: languageCode);
         using var client = fixture.CreateClient();
 
         await DeliverToPlatformAsync(client, Text(user, "/start"));
 
-        Assert.Equal(2, Rows((await PlatformMessagesAsync(user["id"]!.GetValue<long>())).Single()).Count);
+        var prompt = (await PlatformMessagesAsync(user["id"]!.GetValue<long>())).Single();
+        Assert.Equal(Standard("platform.language_prompt", Language.Uz), prompt.Field("text"));
+        Assert.Equal(["lang:uz", "lang:ru"], CallbackData(prompt, row: 0));
     }
 
     [Fact]

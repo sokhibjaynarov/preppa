@@ -67,7 +67,7 @@ public sealed class BotTexts(OshpazimDbContext db, ILogger<BotTexts> logger)
     }
 
     public static Language LanguageOf(string? telegramLanguageCode) =>
-        string.Equals(telegramLanguageCode, "ru", StringComparison.OrdinalIgnoreCase) ? Language.Ru : Language.Uz;
+        TelegramLanguageCode.ToLanguage(telegramLanguageCode);
 
     public static string Fill(string text, params (string Name, string Value)[] values)
     {

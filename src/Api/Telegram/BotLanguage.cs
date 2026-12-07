@@ -7,8 +7,9 @@ using TelegramUser = Telegram.Bot.Types.User;
 namespace Oshpazim.Api.Telegram;
 
 /// <summary>
-/// The language picker of both bots (SPEC "Telegram bot" → "Til"): <c>/language</c> and, on the platform bot's welcome,
-/// for a Telegram language other than Uzbek or Russian, two buttons <c>lang:uz</c> / <c>lang:ru</c>. A pick is saved in
+/// The language picker of both bots (SPEC "Telegram bot" → "Til"): <c>/language</c> and, on the platform bot's
+/// <c>/start</c> before the welcome, for someone new whose Telegram language is neither Uzbek nor Russian, two buttons
+/// <c>lang:uz</c> / <c>lang:ru</c>. A pick is saved in
 /// <c>users.language</c> (the row is created for someone not seen yet): every bot text and the Mini App read it.
 /// </summary>
 public sealed class BotLanguage(BotTexts texts, TelegramUserStore users)
@@ -16,8 +17,8 @@ public sealed class BotLanguage(BotTexts texts, TelegramUserStore users)
     public const string CallbackPrefix = "lang:";
 
     /// <summary>
-    /// <c>lang:uz</c> or <c>lang:ru</c>, optionally followed by <c>:&lt;source&gt;</c> (the welcome's buttons keep where the
-    /// person came from, <c>src_</c>, for the welcome they bring back). Any other value picks nothing.
+    /// <c>lang:uz</c> or <c>lang:ru</c>, optionally followed by <c>:&lt;source&gt;</c> (the <c>/start</c> question keeps where the
+    /// person came from, <c>src_</c>, for the welcome the pick brings). Any other value picks nothing.
     /// </summary>
     public static bool TryParse(string data, out Language language, out string? source)
     {
@@ -44,19 +45,6 @@ public sealed class BotLanguage(BotTexts texts, TelegramUserStore users)
                 source = null;
                 return false;
         }
-    }
-
-    /// <summary>Telegram's <c>language_code</c> is one the bots speak (<c>uz</c>, <c>ru</c>, with or without a region).</summary>
-    public static bool IsSpoken(string? telegramLanguageCode)
-    {
-        if (string.IsNullOrEmpty(telegramLanguageCode))
-        {
-            return false;
-        }
-
-        var dash = telegramLanguageCode.IndexOf('-', StringComparison.Ordinal);
-        var primary = dash < 0 ? telegramLanguageCode : telegramLanguageCode[..dash];
-        return primary.Equals("uz", StringComparison.OrdinalIgnoreCase) || primary.Equals("ru", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

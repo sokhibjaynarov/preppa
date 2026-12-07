@@ -131,7 +131,19 @@ public sealed partial class PlatformUpdateHandler(
                 }
 
                 var source = payload.StartsWith("src_", StringComparison.Ordinal) ? Source(payload[4..]) : null;
-                await SendWelcomeAsync(from, language, source, offerLanguages: !BotLanguage.IsSpoken(from.LanguageCode), cancellationToken);
+                if (!TelegramLanguageCode.IsSpoken(from.LanguageCode) && !await KnownAsync(from, cancellationToken))
+                {
+                    await alerts.SendAsync(
+                        from.Id,
+                        language,
+                        "platform.language_prompt",
+                        async (lang, ct) => new InlineKeyboardMarkup(await botLanguage.ButtonsAsync(lang, null, ct, source)),
+                        null,
+                        cancellationToken);
+                    return;
+                }
+
+                await SendWelcomeAsync(from, language, source, cancellationToken);
                 return;
 
             case "/language":
@@ -190,21 +202,14 @@ public sealed partial class PlatformUpdateHandler(
         }
     }
 
-    /// <summary>
-    /// "Men oshpazman", and under it the language buttons when Telegram's language is neither Uzbek nor Russian (the
-    /// welcome then came in Uzbek, which the person may not read).
-    /// </summary>
-    private Task SendWelcomeAsync(TelegramUser from, Language language, string? source, bool offerLanguages, CancellationToken cancellationToken) =>
+    /// <summary>"Men oshpazman", in the person's language (asked first on <c>/start</c> when Telegram's is neither Uzbek nor Russian).</summary>
+    private Task SendWelcomeAsync(TelegramUser from, Language language, string? source, CancellationToken cancellationToken) =>
         alerts.SendAsync(
             from.Id,
             language,
             "platform.welcome",
-            async (lang, ct) =>
-            {
-                InlineKeyboardButton[] register = [InlineKeyboardButton.WithCallbackData(
-                    await texts.GetAsync("platform.register_button", lang, null, ct), RegisterCallbackPrefix + source)];
-                return new InlineKeyboardMarkup(offerLanguages ? [register, await botLanguage.ButtonsAsync(lang, null, ct, source)] : [register]);
-            },
+            async (lang, ct) => new InlineKeyboardMarkup(InlineKeyboardButton.WithCallbackData(
+                await texts.GetAsync("platform.register_button", lang, null, ct), RegisterCallbackPrefix + source)),
             null,
             cancellationToken);
 
@@ -230,7 +235,7 @@ public sealed partial class PlatformUpdateHandler(
 
         if (await ownerBot.AdminAsync(from.Id, cancellationToken) is null)
         {
-            await SendWelcomeAsync(from, language, source, offerLanguages: false, cancellationToken);
+            await SendWelcomeAsync(from, language, source, cancellationToken);
         }
     }
 
@@ -362,6 +367,10 @@ public sealed partial class PlatformUpdateHandler(
          join user in db.Users.IgnoreQueryFilters([TenantFilter.Name]) on admin.UserId equals user.Id
          where admin.Role == AdminRole.Owner && user.TelegramUserId != null && user.DeletedAt == null
          select user.TelegramUserId!.Value).ToListAsync(cancellationToken);
+
+    /// <summary>Someone with a <c>users</c> row: their language is saved (picked, or taken from Telegram on first contact).</summary>
+    private Task<bool> KnownAsync(TelegramUser from, CancellationToken cancellationToken) =>
+        db.Users.IgnoreQueryFilters([TenantFilter.Name]).AnyAsync(user => user.TelegramUserId == from.Id, cancellationToken);
 
     /// <summary>The user's saved language, or Telegram's for someone not in <c>users</c> yet.</summary>
     private async Task<Language> LanguageAsync(TelegramUser from, CancellationToken cancellationToken) =>
