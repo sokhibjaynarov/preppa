@@ -75,6 +75,29 @@ public sealed class DishEndpointsTests(ApiPostgresFixture fixture)
         Assert.False(restored.Archived);
     }
 
+    [Fact]
+    public async Task Create_OtherCategory_IsSaved()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+
+        var created = await api.PostAsync<DishResponse>(
+            "/api/cook/dishes", new { name = "Non", category = "other", price = 5_000, defaultLimit = (int?)null });
+
+        Assert.Equal(DishCategory.Other, created.Category);
+        Assert.Equal(DishCategory.Other, (await api.GetAsync<DishResponse>($"/api/cook/dishes/{created.Id}")).Category);
+    }
+
+    [Fact]
+    public async Task Create_UnknownCategory_Returns400()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+
+        using var response = await api.Client.PostAsJsonAsync(
+            "/api/cook/dishes", new { name = "Non", category = "bread", price = 5_000 }, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     [Theory]
     [InlineData("", 30_000, 20)]
     [InlineData("Plov", -1, 20)]

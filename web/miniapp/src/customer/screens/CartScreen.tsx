@@ -5,6 +5,7 @@ import type { CustomerMenu, CustomerMe, CustomerPlacedOrder } from '../../api/cu
 import type { PaymentMethod } from '../../api/types.ts'
 import { useSave } from '../../api/useSave.ts'
 import { money } from '../../format.ts'
+import { componentsText } from '../../ui/sets.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { Progress } from '../../ui/display.tsx'
@@ -99,6 +100,17 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
     }
   }, [error, code, carts, client, menu.id, navigation])
   const soldOutIds = code === 'sold_out' && error instanceof ApiError && Array.isArray(error.body.menuItemIds) ? (error.body.menuItemIds as number[]) : []
+  // Step 17: why a line ran out — a set through one of its dishes says which ("Non tugadi").
+  const soldOutLines =
+    code === 'sold_out' && error instanceof ApiError && Array.isArray(error.body.soldOutLines)
+      ? (error.body.soldOutLines as { menuItemId: number; reason: string | null }[])
+      : []
+  const soldOutLine = (menuItemId: number) => {
+    const reason = soldOutLines.find((line) => line.menuItemId === menuItemId)?.reason
+    return reason && reason !== 'set' ? t('custSoldOutBecause', { name: reason }) : t('custSoldOutLine')
+  }
+  // What the sets in the cart save against their dishes one by one.
+  const setSaving = lines.reduce((sum, line) => sum + line.qty * (menu.items.find((item) => item.id === line.menuItemId)?.saving ?? 0), 0)
 
   const canSend = lines.length > 0 && address !== null && menu.acceptingOrders
   const label = t(cart.editingOrderId !== null ? 'custSaveChanges' : 'custConfirm', { sum: money(subtotal + deliveryFee) })
@@ -120,10 +132,13 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
               <div className="flex items-center gap-3">
                 <span className="min-w-0 flex-1">
                   <b className="block">{item.name}</b>
+                  {item.kind === 'set' && item.components && (
+                    <span className="block text-[13px] text-tg-hint">{t('custSetLine', { items: componentsText(item.components) })}</span>
+                  )}
                   <span className="text-[13px] text-tg-hint">
                     {t('sum', { sum: money(item.price) })} × {line.qty}
                   </span>
-                  {soldOutIds.includes(item.id) && <strong className="block text-sm text-tg-danger">{t('custSoldOutLine')}</strong>}
+                  {soldOutIds.includes(item.id) && <strong className="block text-sm text-tg-danger">{soldOutLine(item.id)}</strong>}
                 </span>
                 <span className="shrink-0 font-bold">{t('sum', { sum: money(line.qty * item.price) })}</span>
               </div>
@@ -184,6 +199,7 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
       <Section>
         <p>{t('custSubtotal', { sum: money(subtotal) })}</p>
         <p>{t('custDeliveryFee', { sum: money(deliveryFee) })}</p>
+        {setSaving > 0 && <p className="text-success">{t('custSetSaved', { sum: money(setSaving) })}</p>}
         {hasBonuses && <p className="mt-1 text-[13px] text-tg-hint">{t('custBonusNote')}</p>}
         <p className="mt-3 border-t border-tg-line pt-3 text-xl font-extrabold">{t('totalSum', { sum: money(subtotal + deliveryFee) })}</p>
       </Section>

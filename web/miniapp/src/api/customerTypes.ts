@@ -1,6 +1,19 @@
 // Shapes of the customer API (src/Api/Customers/CustomerContracts.cs). Enum values are the database's snake_case text.
 
-import type { AddressFields, AddressKind, AddressSnapshot, BonusProgress, DishCategory, Language, MenuStatus, OrderStatus, PaymentMethod } from './types.ts'
+import type {
+  AddressFields,
+  AddressKind,
+  AddressSnapshot,
+  BonusProgress,
+  DishCategory,
+  Language,
+  MenuItemKind,
+  MenuSellMode,
+  MenuStatus,
+  OrderStatus,
+  PaymentMethod,
+  SetComponent,
+} from './types.ts'
 
 /**
  * An address as the customer sees it: their own personal one or a shared one they may use (never its contact person).
@@ -44,16 +57,29 @@ export type CustomerProfilePatch = {
   group?: string
 }
 
+/** One dish of a set on the customer's menu (step 17), with its count in one set. */
+export type CustomerSetComponent = { dishId: number; name: string; category: DishCategory; qty: number; photoUrl: string | null }
+
+/**
+ * A dish or (step 17) a set on the customer's menu. A set has no dish or category; `remaining` is what the shared portion
+ * pool allows; `saving` is set only when positive; `soldOutReason` says why a set ran out (`set` or the dish's name).
+ */
 export type CustomerMenuItem = {
   id: number
-  dishId: number
+  dishId: number | null
+  kind?: MenuItemKind
+  setId?: number | null
   name: string
   description: string | null
-  category: DishCategory
+  category: DishCategory | null
   photoUrl: string | null
   price: number
   remaining: number | null
   soldOut: boolean
+  components?: CustomerSetComponent[] | null
+  separateSum?: number | null
+  saving?: number | null
+  soldOutReason?: string | null
 }
 
 export type CustomerAddressProgress = { addressId: number; name: string; floor: string | null; orders: number; bonuses: BonusProgress[] }
@@ -69,9 +95,20 @@ export type CustomerMenu = {
   items: CustomerMenuItem[]
   progress: CustomerAddressProgress | null
   myOrderId: number | null
+  sellMode?: MenuSellMode
 }
 
-export type CustomerOrderItem = { menuItemId: number; dishId: number; name: string; qty: number; unitPrice: number; lineTotal: number }
+export type CustomerOrderItem = {
+  menuItemId: number
+  dishId: number | null
+  name: string
+  qty: number
+  unitPrice: number
+  lineTotal: number
+  kind?: MenuItemKind
+  setId?: number | null
+  components?: SetComponent[] | null
+}
 
 /** The cook's card (step 16): 16 digits, the holder's name and the bank as the cook wrote them. */
 export type PaymentCard = { number: string; holder: string | null; bank?: string | null }

@@ -1,7 +1,7 @@
 // Shapes of the cook API (src/Api/Cooks). Enum values are the database's snake_case text.
 
-export type DishCategory = 'first_course' | 'second_course' | 'salad' | 'drink' | 'dessert'
-export const dishCategories: DishCategory[] = ['first_course', 'second_course', 'salad', 'drink', 'dessert']
+export type DishCategory = 'first_course' | 'second_course' | 'salad' | 'drink' | 'dessert' | 'other'
+export const dishCategories: DishCategory[] = ['first_course', 'second_course', 'salad', 'drink', 'dessert', 'other']
 
 export type Dish = {
   id: number
@@ -16,19 +16,75 @@ export type Dish = {
 
 export type DishInput = Pick<Dish, 'name' | 'description' | 'category' | 'price' | 'defaultLimit'>
 
-export type MenuStatus = 'draft' | 'scheduled' | 'open' | 'closed' | 'delivered' | 'cancelled'
-export type MenuPostStatus = 'pending' | 'posted' | 'failed'
-
-export type MenuItem = {
-  id: number
+/** Step 17: a set of the cook's catalog (one price for several dishes). */
+export type DishSetItem = {
   dishId: number
   name: string
   category: DishCategory
+  price: number
+  qty: number
+  archived: boolean
+  photoUrl: string | null
+}
+
+export type DishSet = {
+  id: number
+  name: string
+  description: string | null
+  photoUrl: string | null
+  price: number
+  defaultLimit: number | null
+  archived: boolean
+  items: DishSetItem[]
+  /** What the dishes cost one by one (catalog prices). */
+  separateSum: number
+  /** separateSum − price; may be zero or negative (the form warns). */
+  saving: number
+  hasArchivedDish: boolean
+}
+
+export type DishSetInput = {
+  name: string
+  description: string | null
+  price: number
+  defaultLimit: number | null
+  items: { dishId: number; qty: number }[]
+}
+
+/** How a menu sells (step 17): dishes alone, sets only, or both. */
+export type MenuSellMode = 'separate' | 'sets' | 'mixed'
+export const sellModes: MenuSellMode[] = ['separate', 'sets', 'mixed']
+
+export type MenuStatus = 'draft' | 'scheduled' | 'open' | 'closed' | 'delivered' | 'cancelled'
+export type MenuPostStatus = 'pending' | 'posted' | 'failed'
+
+export type SetComponent = { dishId: number; name: string; qty: number }
+
+/** A menu row: a dish, or a set of dishes (step 17). */
+export type MenuItemKind = 'dish' | 'set'
+
+/**
+ * A menu row: a dish, or (step 17) a set with its composition copy. `listed: false` is a hidden portion row of a set's
+ * dish: not for sale alone, but its limit and "tugadi" hold for every set.
+ */
+export type MenuItem = {
+  id: number
+  dishId: number | null
+  name: string
+  category: DishCategory | null
   photoUrl: string | null
   price: number
   portionLimit: number | null
   soldCount: number
   soldOut: boolean
+  kind: 'dish' | 'set'
+  setId: number | null
+  listed: boolean
+  components: SetComponent[]
+  /** Portions left by the shared pool (a set: the least over itself and its dishes); null when unlimited. */
+  remaining?: number | null
+  /** A sold-out set: 'set' or the name of the dish that ran out. */
+  soldOutReason?: string | null
 }
 
 export type MenuPost = { groupId: number; title: string; status: MenuPostStatus; error: string | null }
@@ -43,12 +99,14 @@ export type Menu = {
   publishAt: string | null
   items: MenuItem[]
   posts: MenuPost[]
+  sellMode: MenuSellMode
 }
 
 /** One row of `GET /api/cook/menus`: what the list screen shows. */
 export type MenuListItem = Pick<Menu, 'id' | 'date' | 'deadlineAt' | 'status'>
 
-export type MenuItemInput = { dishId: number; price: number; portionLimit: number | null }
+/** A dish (`dishId`) or a set (`setId`); `listed: false` saves a set dish's hidden portion row (its limit only). */
+export type MenuItemInput = { dishId?: number; setId?: number; price: number; portionLimit: number | null; listed?: boolean }
 
 /** Times are Asia/Tashkent wall clock, "HH:mm". */
 export type MenuInput = {
@@ -56,6 +114,7 @@ export type MenuInput = {
   deadline: string
   deliveryFrom: string | null
   deliveryTo: string | null
+  sellMode: MenuSellMode
   items: MenuItemInput[]
 }
 
@@ -194,7 +253,17 @@ export type DebtStatementSent = { text: string; repeated: boolean }
 export type PaymentMethod = 'cash' | 'card' | 'credit'
 export type OrderStatus = 'accepted' | 'preparing' | 'on_the_way' | 'delivered' | 'cancelled'
 
-export type OrderItem = { menuItemId: number; name: string; qty: number; unitPrice: number; lineTotal: number }
+export type OrderItem = {
+  menuItemId: number
+  name: string
+  qty: number
+  unitPrice: number
+  lineTotal: number
+  kind?: 'dish' | 'set'
+  setId?: number | null
+  /** A set line's composition; null on a dish line. */
+  components?: SetComponent[] | null
+}
 
 export type Order = {
   id: number
@@ -354,7 +423,16 @@ export type CookSettingsInput = Pick<
   defaultDeliveryFee?: number
 }
 
-export type SummaryLine = { menuItemId: number; name: string; qty: number }
+/** A packing line: a dish, or a set with its composition. */
+export type SummaryLine = { menuItemId: number; name: string; qty: number; isSet?: boolean; components?: SetComponent[] }
+
+/** Where a dish's kitchen portions go: a set (`setName`) or alone (null). */
+export type KitchenSource = { setName: string | null; qty: number }
+
+/** One dish to cook, summed over sets and orders alone (step 17). */
+export type KitchenLine = { dishId: number; name: string; qty: number; sources: KitchenSource[] }
+
+export type SoldSet = { menuItemId: number; name: string; qty: number }
 
 export type SummaryOrder = {
   orderId: number
@@ -391,8 +469,9 @@ export type MenuSummary = {
   final: boolean
   orders: number
   total: number
-  kitchen: SummaryLine[]
+  kitchen: KitchenLine[]
   addresses: SummaryAddress[]
+  sets: SoldSet[]
 }
 
 export type MarkedPaid = { paidOrderIds: number[] }
@@ -412,7 +491,8 @@ export type ReportBucket = {
   net: number
 }
 
-export type ReportDish = { dishId: number; name: string; qty: number; total: number }
+/** A dish sold alone, or (step 17, `isSet`) a set as one row. */
+export type ReportDish = { dishId: number | null; name: string; qty: number; total: number; setId?: number | null; isSet?: boolean }
 
 /** A shared address, or every personal address in one unnamed row (`personal`). */
 export type ReportAddress = { addressId: number | null; name: string | null; personal: boolean; orders: number; total: number }

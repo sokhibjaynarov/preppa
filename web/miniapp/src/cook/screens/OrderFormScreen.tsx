@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
 import type { Customer, Menu, Order, PaymentMethod, PersonalAddress, PlacedOrder } from '../../api/types.ts'
 import { money } from '../../format.ts'
+import { componentsText } from '../../ui/sets.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { SaveBar, Button, Confirm, ErrorText, Field, FieldRow, Loading, Screen, Section, Select, Status, TextArea } from '../../ui/ui.tsx'
@@ -108,8 +109,10 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
   const all = [...customers, ...added.filter((extra) => !customers.some((customer) => customer.id === extra.id))]
   const [customerId, setCustomerId] = useState(order ? String(order.customerId) : '')
   const [addressId, setAddressId] = useState(order ? String(order.addressId) : '')
+  // Sets and dishes on sale (step 17): a hidden pool row is never sold alone, unless an old order already has it.
+  const sellable = menu.items.filter((item) => item.kind === 'set' || item.listed || order?.items.some((line) => line.menuItemId === item.id))
   const [qty, setQty] = useState<Record<number, string>>(() =>
-    Object.fromEntries(menu.items.map((item) => [item.id, String(order?.items.find((line) => line.menuItemId === item.id)?.qty ?? 0)])),
+    Object.fromEntries(sellable.map((item) => [item.id, String(order?.items.find((line) => line.menuItemId === item.id)?.qty ?? 0)])),
   )
   const [payment, setPayment] = useState<PaymentMethod>(order?.paymentMethod ?? 'cash')
   const [comment, setComment] = useState(order?.comment ?? '')
@@ -126,7 +129,7 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
     if (address) setAddressId(String(address))
   }
 
-  const items = menu.items
+  const items = sellable
     .map((item) => ({ menuItemId: item.id, qty: toNumber(qty[item.id] ?? '0') ?? 0 }))
     .filter((line) => line.qty > 0)
   const fields = { addressId: addressId ? Number(addressId) : null, items, paymentMethod: payment, comment: comment.trim() || null }
@@ -222,12 +225,12 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
         {!afterClose && !impersonating && customer?.managedByCook && <NewCustomerAddress customerId={customer.id} onAdded={(address) => setAddressId(String(address.id))} />}
       </Section>
       <Section title={t('menuDishes')}>
-        {menu.items.map((item) => (
+        {sellable.map((item) => (
           <Field
             key={item.id}
             label={t('qtyLabel', { name: item.name })}
             inputMode="numeric"
-            hint={`${money(item.price)}${item.soldOut ? ` · ${t('status_closed')}` : ''}`}
+            hint={`${item.kind === 'set' ? `${componentsText(item.components)} · ` : ''}${money(item.price)}${item.soldOut ? ` · ${t('status_closed')}` : ''}`}
             value={qty[item.id] ?? '0'}
             onChange={(event) => setQty((current) => ({ ...current, [item.id]: event.target.value }))}
           />

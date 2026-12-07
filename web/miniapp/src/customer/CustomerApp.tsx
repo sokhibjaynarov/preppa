@@ -21,6 +21,7 @@ const CartScreen = lazy(() => import('./screens/CartScreen.tsx').then((module) =
 const OnboardingScreen = lazy(() => import('./screens/OnboardingScreen.tsx').then((module) => ({ default: module.OnboardingScreen })))
 const OrderScreen = lazy(() => import('./screens/OrderScreen.tsx').then((module) => ({ default: module.OrderScreen })))
 const HistoryScreen = lazy(() => import('./screens/HistoryScreen.tsx').then((module) => ({ default: module.HistoryScreen })))
+const SetDetailScreen = lazy(() => import('./screens/SetDetailScreen.tsx').then((module) => ({ default: module.SetDetailScreen })))
 const AddressFormScreen = lazy(() => import('./screens/AddressFormScreen.tsx').then((module) => ({ default: module.AddressFormScreen })))
 const ProfileScreen = lazy(() => import('./screens/ProfileScreen.tsx').then((module) => ({ default: module.ProfileScreen })))
 
@@ -35,6 +36,8 @@ function screenFor(route: CustomerRoute) {
       return <OnboardingScreen menuId={route.menuId} />
     case 'cart':
       return <CartScreen menuId={route.menuId} />
+    case 'set':
+      return <SetDetailScreen key={route.id} menuId={route.menuId} id={route.id} />
     case 'order':
       return <OrderScreen key={route.id} id={route.id} notice={route.notice} />
     case 'orders':

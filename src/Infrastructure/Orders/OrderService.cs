@@ -6,11 +6,19 @@ using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
 using Oshpazim.Domain.Platform;
 using Oshpazim.Infrastructure.Audit;
+using Oshpazim.Infrastructure.Menus;
 using Oshpazim.Infrastructure.Persistence;
 
 namespace Oshpazim.Infrastructure.Orders;
 
 public sealed record OrderLine(long MenuItemId, int Qty);
+
+/// <summary>
+/// An order line refused for portions (step 17). <paramref name="Reason"/>: null for a dish line; for a set line
+/// <see cref="Domain.Menus.PortionPool.SetReason"/> when the set row itself ran out, else the name of the component dish
+/// that ran out ("Lag'mon tugadi").
+/// </summary>
+public sealed record SoldOutLine(long MenuItemId, string? Reason);
 
 public sealed record PlaceOrderRequest(
     Guid ClientRequestId,
@@ -95,7 +103,11 @@ public sealed record OrderResult
 
     public long? ExistingOrderId { get; init; }
 
+    /// <summary>The order lines (menu item ids, in request order) refused for portions; a set line when any of its dishes ran out.</summary>
     public IReadOnlyList<long> SoldOutMenuItemIds { get; init; } = [];
+
+    /// <summary><see cref="SoldOutMenuItemIds"/> with the reason of each (step 17).</summary>
+    public IReadOnlyList<SoldOutLine> SoldOutLines { get; init; } = [];
 
     /// <summary>Placed or cancelled on a closed menu (after the deadline summary): the cook gets a separate note.</summary>
     public bool AfterClose { get; init; }
@@ -221,7 +233,7 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
             if (soldOut.Count > 0)
             {
                 await transaction.RollbackAsync(cancellationToken);
-                return new OrderResult { Error = OrderError.SoldOut, SoldOutMenuItemIds = soldOut };
+                return await SoldOutAsync(menu.Id, soldOut, request.Lines, cancellationToken);
             }
 
             db.Orders.Add(order);
@@ -399,7 +411,7 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
         {
             await transaction.RollbackAsync(cancellationToken);
             db.ChangeTracker.Clear();
-            return new OrderResult { Error = OrderError.SoldOut, SoldOutMenuItemIds = soldOut };
+            return await SoldOutAsync(menu.Id, soldOut, request.Lines, cancellationToken);
         }
 
         db.OrderItems.RemoveRange(oldItems);
@@ -598,7 +610,7 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
         {
             await transaction.RollbackAsync(cancellationToken);
             db.ChangeTracker.Clear();
-            return new OrderResult { Error = OrderError.SoldOut, SoldOutMenuItemIds = soldOut };
+            return await SoldOutAsync(menu.Id, soldOut, request.Lines, cancellationToken);
         }
 
         // Shrank below what was paid: the excess goes back to the customer (no customer credit, owner 2026-12-05).
@@ -811,13 +823,16 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
         return CheckMenu(menu) is { } menuError ? (null, null, menuError) : (order, menu, null);
     }
 
-    /// <summary>Today's price of every line's menu item, or null if any line is not on this menu.</summary>
+    /// <summary>
+    /// Today's price of every line's menu item, or null if any line is not on this menu. A hidden set component
+    /// (<c>listed = false</c>, step 17) is not for sale alone.
+    /// </summary>
     private async Task<Dictionary<long, long>?> MenuPricesAsync(
         long menuId, IReadOnlyList<OrderLine> lines, CancellationToken cancellationToken)
     {
         var ids = lines.Select(line => line.MenuItemId).ToList();
         var prices = await db.DailyMenuItems.AsNoTracking()
-            .Where(item => item.MenuId == menuId && ids.Contains(item.Id))
+            .Where(item => item.MenuId == menuId && item.Listed && ids.Contains(item.Id))
             .ToDictionaryAsync(item => item.Id, item => item.Price, cancellationToken);
         return prices.Count == ids.Count ? prices : null;
     }
@@ -891,15 +906,44 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
     }
 
     /// <summary>
-    /// Moves <c>sold_count</c> by each delta, in menu item order: a positive delta is taken only if the item is not
-    /// marked sold out and stays within its limit (one atomic UPDATE); a negative one is released. Returns the items
-    /// whose portions did not fit; the caller then rolls the transaction back. Raw SQL adds cook_id itself.
+    /// The refusal for rows that ran out: each order line taking one of them, in request order, with its reason (a set's
+    /// own row: "set"; else the first of its dishes, in composition order, that ran out).
+    /// </summary>
+    private async Task<OrderResult> SoldOutAsync(
+        long menuId, IReadOnlyCollection<long> rows, IReadOnlyList<OrderLine> lines, CancellationToken cancellationToken)
+    {
+        var pool = await MenuPool.LoadAsync(db, menuId, cancellationToken, ignoreTenant: true);
+        var names = pool.Rows.ToDictionary(row => row.Id, row => row.Name);
+        var refused = new List<SoldOutLine>();
+        foreach (var line in lines)
+        {
+            var isSet = pool.Composition.SetRows.TryGetValue(line.MenuItemId, out var components);
+            if (rows.Contains(line.MenuItemId))
+            {
+                refused.Add(new SoldOutLine(line.MenuItemId, isSet ? PortionPool.SetReason : null));
+            }
+            else if (isSet && components!.Select(component => (long?)pool.Composition.DishRows[component.DishId]).FirstOrDefault(row => rows.Contains(row!.Value)) is long row)
+            {
+                refused.Add(new SoldOutLine(line.MenuItemId, names[row]));
+            }
+        }
+
+        return new OrderResult { Error = OrderError.SoldOut, SoldOutMenuItemIds = [.. refused.Select(line => line.MenuItemId)], SoldOutLines = refused };
+    }
+
+    /// <summary>
+    /// Moves <c>sold_count</c> by each line delta, expanded through the shared pool (step 17: a set line also moves each
+    /// component's row, qty × the dish's count in the set; all deltas summed per row), in menu item order: a positive
+    /// delta is taken only if the row is not marked sold out and stays within its limit (one atomic UPDATE); a negative
+    /// one is released. Returns the rows whose portions did not fit; the caller then rolls the transaction back. Raw SQL
+    /// adds cook_id itself. The composition is read by menu id (already this cook's, locked by the caller).
     /// </summary>
     private async Task<List<long>> TakePortionsAsync(
-        long menuId, IEnumerable<(long MenuItemId, int Qty)> deltas, long cookId, CancellationToken cancellationToken)
+        long menuId, IEnumerable<(long MenuItemId, int Qty)> lineDeltas, long cookId, CancellationToken cancellationToken)
     {
+        var composition = await MenuPool.CompositionAsync(db, menuId, cancellationToken, ignoreTenant: true);
         var soldOut = new List<long>();
-        foreach (var (menuItemId, qty) in deltas.OrderBy(delta => delta.MenuItemId))
+        foreach (var (menuItemId, qty) in PortionPool.Expand(lineDeltas, composition))
         {
             if (qty > 0)
             {

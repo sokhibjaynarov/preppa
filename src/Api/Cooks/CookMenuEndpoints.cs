@@ -18,11 +18,16 @@ using Oshpazim.Infrastructure.Persistence.Tenancy;
 
 namespace Oshpazim.Api.Cooks;
 
-public sealed record MenuItemRequest(long DishId, long Price, int? PortionLimit);
+/// <summary>A dish or (step 17) a set: exactly one of <paramref name="DishId"/> and <paramref name="SetId"/> (400 <c>item_kind</c>).</summary>
+/// <param name="Listed">
+/// Dishes only. False: the "Porsiya limitlari" row of a set component (its limit; the price is the catalog's). Null or
+/// true: sold on its own.
+/// </param>
+public sealed record MenuItemRequest(long? DishId, long Price, int? PortionLimit, long? SetId = null, bool? Listed = null);
 
 /// <param name="Deadline">Asia/Tashkent wall time on <paramref name="Date"/>; stored as a UTC instant.</param>
 public sealed record MenuRequest(
-    DateOnly Date, TimeOnly Deadline, TimeOnly? DeliveryFrom, TimeOnly? DeliveryTo, List<MenuItemRequest>? Items);
+    DateOnly Date, TimeOnly Deadline, TimeOnly? DeliveryFrom, TimeOnly? DeliveryTo, List<MenuItemRequest>? Items, MenuSellMode? SellMode = null);
 
 /// <param name="PublishAt">Null or past: publish now (status open). Later: scheduled until then.</param>
 public sealed record PublishMenuRequest(List<long>? GroupIds, DateTimeOffset? PublishAt);
@@ -35,8 +40,35 @@ public sealed record CopyMenuRequest(DateOnly Date);
 /// <param name="SoldOut">The cook's "tugadi" mark.</param>
 public sealed record MenuItemPatch(long? Price, int? PortionLimit, bool? Unlimited, bool? SoldOut);
 
+public enum MenuItemKind
+{
+    Dish,
+    Set,
+}
+
+/// <summary>One dish of a set row's composition copy, with its count in one set.</summary>
+public sealed record MenuSetComponentResponse(long DishId, string Name, int Qty);
+
+/// <param name="Category">Null on a set row.</param>
+/// <param name="Listed">False on a hidden portion row of a set component (step 17); true on set rows.</param>
+/// <param name="Remaining">Portions left by the shared pool (a set: the least over itself and its dishes); null when unlimited.</param>
+/// <param name="SoldOutReason">A sold-out set: <c>set</c> or the name of the dish that ran out.</param>
 public sealed record MenuItemResponse(
-    long Id, long DishId, string Name, DishCategory Category, string? PhotoUrl, long Price, int? PortionLimit, int SoldCount, bool SoldOut);
+    long Id,
+    long? DishId,
+    string Name,
+    DishCategory? Category,
+    string? PhotoUrl,
+    long Price,
+    int? PortionLimit,
+    int SoldCount,
+    bool SoldOut,
+    MenuItemKind Kind,
+    long? SetId,
+    bool Listed,
+    List<MenuSetComponentResponse> Components,
+    int? Remaining = null,
+    string? SoldOutReason = null);
 
 public sealed record MenuPostResponse(long GroupId, string Title, MenuPostStatus Status, string? Error);
 
@@ -49,7 +81,8 @@ public sealed record MenuResponse(
     MenuStatus Status,
     DateTimeOffset? PublishAt,
     List<MenuItemResponse> Items,
-    List<MenuPostResponse> Posts);
+    List<MenuPostResponse> Posts,
+    MenuSellMode SellMode);
 
 /// <summary>One row of the menus list: only what the list screen shows (date, deadline, status).</summary>
 public sealed record MenuListItem(long Id, DateOnly Date, DateTimeOffset DeadlineAt, MenuStatus Status);
@@ -109,7 +142,7 @@ public static class CookMenuEndpoints
         MenuRequest request, ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, TimeProvider time,
         CancellationToken cancellationToken)
     {
-        if (await ValidateAsync(request, db, time, cancellationToken) is { } errors)
+        if (Validate(request, time) is { } errors)
         {
             return TypedResults.ValidationProblem(errors);
         }
@@ -119,9 +152,20 @@ public static class CookMenuEndpoints
             return MenuExists(existing);
         }
 
-        var menu = new DailyMenu { CookId = user.GetCookId() };
+        var menu = new DailyMenu { CookId = user.GetCookId(), SellMode = request.SellMode ?? MenuSellMode.Separate };
         ApplyTimes(menu, request.Date, request.Deadline, request.DeliveryFrom, request.DeliveryTo);
-        if (await SaveNewAsync(db, menu, request.Items ?? [], cancellationToken) is { } conflict)
+        var outcome = await CookMenuRows.PlanAsync(db, menu, menu.SellMode, request.Items ?? [], cancellationToken);
+        if (outcome.Errors is { } itemErrors)
+        {
+            return TypedResults.ValidationProblem(itemErrors);
+        }
+
+        if (outcome.Problem is { } problem)
+        {
+            return problem;
+        }
+
+        if (await SaveNewAsync(db, menu, outcome.Plan!, cancellationToken) is { } conflict)
         {
             return conflict;
         }
@@ -150,12 +194,26 @@ public static class CookMenuEndpoints
 
                 if (menu.Status is not (MenuStatus.Draft or MenuStatus.Scheduled))
                 {
-                    return CookProblems.Conflict("menu_published", "A published menu is changed item by item.");
+                    return request.SellMode is { } mode && mode != menu.SellMode
+                        ? CookProblems.Conflict("mode_locked", "The sell mode is fixed once the menu is published.")
+                        : CookProblems.Conflict("menu_published", "A published menu is changed item by item.");
                 }
 
-                if (await ValidateAsync(request, db, time, cancellationToken) is { } errors)
+                if (Validate(request, time) is { } errors)
                 {
                     return TypedResults.ValidationProblem(errors);
+                }
+
+                var sellMode = request.SellMode ?? menu.SellMode;
+                var outcome = await CookMenuRows.PlanAsync(db, menu, sellMode, request.Items ?? [], cancellationToken);
+                if (outcome.Errors is { } itemErrors)
+                {
+                    return TypedResults.ValidationProblem(itemErrors);
+                }
+
+                if (outcome.Problem is { } problem)
+                {
+                    return problem;
                 }
 
                 if (await ExistingMenuAsync(db, request.Date, exceptId: menu.Id, cancellationToken) is { } existing)
@@ -164,9 +222,10 @@ public static class CookMenuEndpoints
                 }
 
                 ApplyTimes(menu, request.Date, request.Deadline, request.DeliveryFrom, request.DeliveryTo);
-                db.DailyMenuItems.RemoveRange(await db.DailyMenuItems.Where(item => item.MenuId == menu.Id).ToListAsync(cancellationToken));
-                db.DailyMenuItems.AddRange(NewItems(menu, request.Items ?? []));
+                menu.SellMode = sellMode;
+                await CookMenuRows.DeleteAllAsync(db, menu.Id, cancellationToken);
                 await db.SaveChangesAsync(cancellationToken);
+                await CookMenuRows.SaveAsync(db, outcome.Plan!, cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
             }
             catch (DbUpdateException error) when (IsMenuPerDayViolation(error))
@@ -210,31 +269,57 @@ public static class CookMenuEndpoints
             return MenuExists(existing);
         }
 
-        var items = await db.DailyMenuItems.AsNoTracking()
-            .Where(item => item.MenuId == source.Id)
-            .Join(db.Dishes.Where(dish => !dish.Archived), item => item.DishId, dish => dish.Id, (item, _) => item)
-            .OrderBy(item => item.Id)
-            .Select(item => new MenuItemRequest(item.DishId, item.Price, item.PortionLimit))
-            .ToListAsync(cancellationToken);
+        var items = await CopiedItemsAsync(db, source.Id, cancellationToken);
         var groupIds = await db.MenuPosts.AsNoTracking()
             .Where(post => post.MenuId == source.Id)
             .Join(db.TgGroups.Where(group => PostableGroups.Contains(group.BotStatus)), post => post.GroupId, group => group.Id, (post, _) => post.GroupId)
             .OrderBy(id => id)
             .ToListAsync(cancellationToken);
 
-        var menu = new DailyMenu { CookId = user.GetCookId() };
+        var menu = new DailyMenu { CookId = user.GetCookId(), SellMode = source.SellMode };
         ApplyTimes(
             menu,
             request.Date,
             TashkentTime.TimeOfDay(source.DeadlineAt),
             source.DeliveryFrom is { } from ? TashkentTime.TimeOfDay(from) : null,
             source.DeliveryTo is { } to ? TashkentTime.TimeOfDay(to) : null);
-        if (await SaveNewAsync(db, menu, items, cancellationToken) is { } conflict)
+        var outcome = await CookMenuRows.PlanAsync(db, menu, menu.SellMode, items, cancellationToken);
+        if (outcome.Errors is { } copyErrors)
+        {
+            return TypedResults.ValidationProblem(copyErrors);
+        }
+
+        if (outcome.Problem is { } copyProblem)
+        {
+            return copyProblem;
+        }
+
+        if (await SaveNewAsync(db, menu, outcome.Plan!, cancellationToken) is { } conflict)
         {
             return conflict;
         }
 
         return TypedResults.Ok(new CopiedMenuResponse((await LoadAsync(db, menu.Id, urls, cancellationToken))!, groupIds));
+    }
+
+    /// <summary>
+    /// The copy's item requests (step 17): sets with their menu price and limit, dishes sold on their own, the hidden
+    /// component rows with their limits. An archived dish, an archived set and a set with an archived dish drop out; the
+    /// copy takes each set's current catalog composition. The result may not suit the mode: it stays a draft and the
+    /// publish check stops it.
+    /// </summary>
+    private static async Task<List<MenuItemRequest>> CopiedItemsAsync(OshpazimDbContext db, long sourceMenuId, CancellationToken cancellationToken)
+    {
+        var rows = await ItemsQuery(db).Where(row => row.Item.MenuId == sourceMenuId).OrderBy(row => row.Item.Id).ToListAsync(cancellationToken);
+        var setIds = rows.Where(row => row.Set is { Archived: false }).Select(row => row.Set!.Id).ToList();
+        var compositions = await CookMenuRows.CatalogCompositionsAsync(db, setIds, cancellationToken);
+        var usable = compositions.Where(pair => pair.Value.Count > 0 && pair.Value.All(component => !component.Archived)).Select(pair => pair.Key).ToHashSet();
+        return rows
+            .Where(row => row.Set is null ? row.Dish is { Archived: false } : usable.Contains(row.Set.Id))
+            .Select(row => row.Set is not null
+                ? new MenuItemRequest(null, row.Item.Price, row.Item.PortionLimit, SetId: row.Set.Id)
+                : new MenuItemRequest(row.Item.DishId, row.Item.Price, row.Item.PortionLimit, Listed: row.Item.Listed ? null : false))
+            .ToList();
     }
 
     private static async Task<Results<Ok<MenuResponse>, NotFound, ProblemHttpResult>> PublishAsync(
@@ -274,9 +359,9 @@ public static class CookMenuEndpoints
             return CookProblems.Conflict("deadline_passed", "The order deadline has already passed.");
         }
 
-        if (!await db.DailyMenuItems.AnyAsync(item => item.MenuId == menu.Id, cancellationToken))
+        if (await CookMenuRows.CheckPublishableAsync(db, menu, cancellationToken) is { } notPublishable)
         {
-            return CookProblems.BadRequest("no_items", "Add at least one dish before publishing.");
+            return notPublishable;
         }
 
         var groupIds = (request.GroupIds ?? []).Distinct().ToList();
@@ -371,20 +456,33 @@ public static class CookMenuEndpoints
                 return CookProblems.Conflict("menu_closed", "Orders for this menu are closed.");
             }
 
-            if (await ValidateItemsAsync([request], db, cancellationToken) is { } errors)
+            if (CookMenuRows.CheckKinds(menu.SellMode, [request]) is { } kindProblem)
+            {
+                return kindProblem;
+            }
+
+            if (request.Listed == false)
+            {
+                return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["listed"] = ["A hidden portion row comes only with a set."],
+                });
+            }
+
+            var result = CookMenuRows.IsSet(request)
+                ? await AddSetAsync(db, menu, request, cancellationToken)
+                : await AddDishAsync(db, menu, request, cancellationToken);
+            if (result.Errors is { } errors)
             {
                 return TypedResults.ValidationProblem(errors);
             }
 
-            if (await db.DailyMenuItems.AnyAsync(item => item.MenuId == menu.Id && item.DishId == request.DishId, cancellationToken))
+            if (result.Problem is { } problem)
             {
-                return CookProblems.Conflict("dish_on_menu", "This dish is already on the menu.");
+                return problem;
             }
 
-            var item = NewItems(menu, [request]).Single();
-            db.DailyMenuItems.Add(item);
-            await db.SaveChangesAsync(cancellationToken);
-            var added = await LoadItemAsync(db, item.Id, urls, cancellationToken);
+            var added = await LoadItemAsync(db, result.ItemId, urls, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return TypedResults.Ok(added);
         }
@@ -393,6 +491,85 @@ public static class CookMenuEndpoints
             return MenuBusy();
         }
     }
+
+    private sealed record AddResult(long ItemId, Dictionary<string, string[]>? Errors = null, ProblemHttpResult? Problem = null);
+
+    /// <summary>
+    /// A set added to a menu (draft or after publishing, step 17): its row, its composition copy, and a hidden row for each
+    /// component dish that has no row on this menu yet (nothing has sold it, so it starts at 0).
+    /// </summary>
+    private static async Task<AddResult> AddSetAsync(OshpazimDbContext db, DailyMenu menu, MenuItemRequest request, CancellationToken cancellationToken)
+    {
+        var outcome = await CookMenuRows.PlanAsync(db, menu, menu.SellMode, [request], cancellationToken);
+        if (outcome.Plan is null)
+        {
+            return new AddResult(0, outcome.Errors, outcome.Problem);
+        }
+
+        if (await db.DailyMenuItems.AnyAsync(item => item.MenuId == menu.Id && item.SetId == request.SetId, cancellationToken))
+        {
+            return new AddResult(0, Problem: CookProblems.Conflict("set_on_menu", "This set is already on the menu."));
+        }
+
+        var existingDishes = await db.DailyMenuItems.Where(item => item.MenuId == menu.Id && item.DishId != null)
+            .Select(item => item.DishId!.Value).ToListAsync(cancellationToken);
+        var plan = outcome.Plan with { Rows = outcome.Plan.Rows.Where(row => row.DishId is null || !existingDishes.Contains(row.DishId.Value)).ToList() };
+        await CookMenuRows.SaveAsync(db, plan, cancellationToken);
+        return new AddResult(plan.Rows.Single(row => row.SetId == request.SetId).Id);
+    }
+
+    /// <summary>
+    /// A dish sold on its own. One with a hidden component row (a <c>mixed</c> menu) is promoted in place, never
+    /// duplicated: the sold count stays; after publishing the price stays too and a new limit is never below what is sold.
+    /// </summary>
+    private static async Task<AddResult> AddDishAsync(OshpazimDbContext db, DailyMenu menu, MenuItemRequest request, CancellationToken cancellationToken)
+    {
+        if (await ValidateItemsAsync([request], db, cancellationToken) is { } errors)
+        {
+            return new AddResult(0, errors);
+        }
+
+        var existing = await db.DailyMenuItems.FirstOrDefaultAsync(item => item.MenuId == menu.Id && item.DishId == request.DishId, cancellationToken);
+        if (existing is { Listed: true })
+        {
+            return new AddResult(0, Problem: CookProblems.Conflict("dish_on_menu", "This dish is already on the menu."));
+        }
+
+        if (existing is null)
+        {
+            var row = CookMenuRows.NewRow(menu, null, request.DishId, request.Price, request.PortionLimit, listedRow: true);
+            db.DailyMenuItems.Add(row);
+            await db.SaveChangesAsync(cancellationToken);
+            return new AddResult(row.Id);
+        }
+
+        if (menu.Status is MenuStatus.Draft or MenuStatus.Scheduled)
+        {
+            existing.Price = request.Price;
+            existing.PortionLimit = request.PortionLimit;
+        }
+        else if (request.PortionLimit is int limit)
+        {
+            // Atomic against orders taking portions at the same moment: never below what is sold.
+            var changed = await db.Database.ExecuteSqlAsync(
+                $"""
+                UPDATE daily_menu_items SET portion_limit = {limit}
+                WHERE id = {existing.Id} AND cook_id = {menu.CookId} AND sold_count <= {limit}
+                """,
+                cancellationToken);
+            if (changed == 0)
+            {
+                return new AddResult(0, Problem: CookProblems.Conflict("limit_below_sold", "The limit cannot be lower than the portions already sold."));
+            }
+
+            await db.Entry(existing).ReloadAsync(cancellationToken);
+        }
+
+        existing.Listed = true;
+        await db.SaveChangesAsync(cancellationToken);
+        return new AddResult(existing.Id);
+    }
+
 
     private static async Task<Results<Ok<MenuItemResponse>, NotFound, ValidationProblem, ProblemHttpResult>> PatchItemAsync(
         long id, long itemId, MenuItemPatch request, ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls,
@@ -421,6 +598,11 @@ public static class CookMenuEndpoints
             {
                 errors["price"] = [$"0–{CookDishEndpoints.MaxPrice} so'm."];
             }
+            else if (item.SetId is not null && request.Price is 0)
+            {
+                // The same floor as a set's catalog price and a menu write (SPEC "Set katalogi").
+                errors["price"] = [$"A set costs 1–{CookDishEndpoints.MaxPrice} so'm."];
+            }
 
             if (request.PortionLimit is < 1 or > CookDishEndpoints.MaxLimit)
             {
@@ -434,6 +616,12 @@ public static class CookMenuEndpoints
 
             if (request.Price is long price && price != item.Price)
             {
+                // A hidden component row keeps the catalog price it was written with (step 17).
+                if (item is { DishId: not null, Listed: false })
+                {
+                    return CookProblems.Conflict("price_locked", "A hidden portion row has no price of its own.");
+                }
+
                 // The status was read under the menu lock: a publish either committed before it (open: refused) or
                 // waits for this transaction and publishes the new price.
                 if (menu.Status == MenuStatus.Open)
@@ -501,7 +689,11 @@ public static class CookMenuEndpoints
                 return CookProblems.Conflict("menu_published", "After publishing, mark the dish \"tugadi\" instead.");
             }
 
-            db.DailyMenuItems.Remove(item);
+            if (await DeleteDraftRowAsync(db, menu, item, cancellationToken) is { } problem)
+            {
+                return problem;
+            }
+
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return TypedResults.NoContent();
@@ -511,6 +703,44 @@ public static class CookMenuEndpoints
             return MenuBusy();
         }
     }
+
+    /// <summary>
+    /// A draft row removed (step 17). A set takes its composition copy and every hidden row no other set on the menu
+    /// still holds. A dish sold on its own that a set on the menu holds turns hidden (catalog price); a hidden component
+    /// row stays (409 <c>set_component</c>): its set is removed instead.
+    /// </summary>
+    private static async Task<ProblemHttpResult?> DeleteDraftRowAsync(OshpazimDbContext db, DailyMenu menu, DailyMenuItem item, CancellationToken cancellationToken)
+    {
+        var menuRowIds = db.DailyMenuItems.Where(row => row.MenuId == menu.Id).Select(row => row.Id);
+        if (item.SetId is not null)
+        {
+            await db.DailyMenuSetItems.Where(component => component.MenuItemId == item.Id).ExecuteDeleteAsync(cancellationToken);
+            var held = db.DailyMenuSetItems.Where(component => menuRowIds.Contains(component.MenuItemId)).Select(component => component.DishId);
+            await db.DailyMenuItems
+                .Where(row => row.MenuId == menu.Id && row.DishId != null && !row.Listed && !held.Contains(row.DishId!.Value))
+                .ExecuteDeleteAsync(cancellationToken);
+            db.DailyMenuItems.Remove(item);
+            return null;
+        }
+
+        var isComponent = await db.DailyMenuSetItems.AnyAsync(
+            component => menuRowIds.Contains(component.MenuItemId) && component.DishId == item.DishId, cancellationToken);
+        if (!isComponent)
+        {
+            db.DailyMenuItems.Remove(item);
+            return null;
+        }
+
+        if (!item.Listed)
+        {
+            return CookProblems.Conflict("set_component", "This dish is in a set on the menu: remove the set instead.");
+        }
+
+        item.Listed = false;
+        item.Price = await db.Dishes.Where(dish => dish.Id == item.DishId).Select(dish => dish.Price).SingleAsync(cancellationToken);
+        return null;
+    }
+
 
     /// <summary>
     /// The first step of every write to a menu's items (add, change, delete, the draft's PUT), inside the write's
@@ -613,10 +843,10 @@ public static class CookMenuEndpoints
         menu.Status is MenuStatus.Draft or MenuStatus.Scheduled
         || (menu.Status == MenuStatus.Open && menu.DeadlineAt > now);
 
-    private static async Task<Dictionary<string, string[]>?> ValidateAsync(
-        MenuRequest request, OshpazimDbContext db, TimeProvider time, CancellationToken cancellationToken)
+    /// <summary>The menu's own fields; its items are checked by <see cref="CookMenuRows.PlanAsync"/>.</summary>
+    private static Dictionary<string, string[]>? Validate(MenuRequest request, TimeProvider time)
     {
-        var errors = await ValidateItemsAsync(request.Items ?? [], db, cancellationToken) ?? [];
+        var errors = new Dictionary<string, string[]>();
         if (request.Date < TashkentTime.Today(time.GetUtcNow()))
         {
             errors["date"] = ["Today or later."];
@@ -634,7 +864,7 @@ public static class CookMenuEndpoints
         IReadOnlyList<MenuItemRequest> items, OshpazimDbContext db, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
-        var dishIds = items.Select(item => item.DishId).ToList();
+        var dishIds = items.Select(item => item.DishId!.Value).ToList();
         if (dishIds.Distinct().Count() != dishIds.Count)
         {
             errors["items"] = ["A dish appears twice."];
@@ -668,27 +898,21 @@ public static class CookMenuEndpoints
         menu.DeliveryTo = deliveryTo is { } to ? TashkentTime.At(date, to) : null;
     }
 
-    private static IEnumerable<DailyMenuItem> NewItems(DailyMenu menu, IEnumerable<MenuItemRequest> items) =>
-        items.Select(item => new DailyMenuItem
-        {
-            CookId = menu.CookId,
-            MenuId = menu.Id,
-            DishId = item.DishId,
-            Price = item.Price,
-            PortionLimit = item.PortionLimit,
-        });
-
     /// <summary>Inserts the menu and its items in one transaction; a parallel menu for the same day is a 409.</summary>
     private static async Task<ProblemHttpResult?> SaveNewAsync(
-        OshpazimDbContext db, DailyMenu menu, IReadOnlyList<MenuItemRequest> items, CancellationToken cancellationToken)
+        OshpazimDbContext db, DailyMenu menu, CookMenuRows.Plan plan, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         try
         {
             db.DailyMenus.Add(menu);
             await db.SaveChangesAsync(cancellationToken);
-            db.DailyMenuItems.AddRange(NewItems(menu, items));
-            await db.SaveChangesAsync(cancellationToken);
+            foreach (var row in plan.Rows)
+            {
+                row.MenuId = menu.Id;
+            }
+
+            await CookMenuRows.SaveAsync(db, plan, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return null;
         }
@@ -720,8 +944,12 @@ public static class CookMenuEndpoints
             return null;
         }
 
-        var items = await ItemsQuery(db).Where(row => row.Item.MenuId == id).OrderBy(row => row.Dish.Category).ThenBy(row => row.Item.Id)
+        // Sets first, then dishes by category.
+        var items = await ItemsQuery(db).Where(row => row.Item.MenuId == id)
+            .OrderBy(row => row.Item.SetId == null).ThenBy(row => row.Dish!.Category).ThenBy(row => row.Item.Id)
             .ToListAsync(cancellationToken);
+        var components = await ComponentsAsync(db, items.Where(row => row.Set is not null).Select(row => row.Item.Id).ToList(), cancellationToken);
+        var pool = await MenuPool.LoadAsync(db, id, cancellationToken);
         var posts = await db.MenuPosts.AsNoTracking().Where(post => post.MenuId == id)
             .Join(db.TgGroups, post => post.GroupId, group => group.Id, (post, group) => new { post, group.Title })
             .OrderBy(row => row.post.GroupId)
@@ -730,27 +958,70 @@ public static class CookMenuEndpoints
 
         return new MenuResponse(
             menu.Id, menu.Date, menu.DeadlineAt, menu.DeliveryFrom, menu.DeliveryTo, menu.Status, menu.PublishAt,
-            items.Select(row => ToResponse(row.Item, row.Dish, urls)).ToList(), posts);
+            items.Select(row => ToResponse(row, components, urls, pool.State(row.Item.Id))).ToList(), posts, menu.SellMode);
     }
 
     private static async Task<MenuItemResponse> LoadItemAsync(OshpazimDbContext db, long itemId, ImageUrls urls, CancellationToken cancellationToken)
     {
         var row = await ItemsQuery(db).SingleAsync(row => row.Item.Id == itemId, cancellationToken);
-        return ToResponse(row.Item, row.Dish, urls);
+        var components = await ComponentsAsync(db, row.Set is null ? [] : [row.Item.Id], cancellationToken);
+        var pool = await MenuPool.LoadAsync(db, row.Item.MenuId, cancellationToken);
+        return ToResponse(row, components, urls, pool.State(row.Item.Id));
     }
 
-    private static IQueryable<ItemWithDish> ItemsQuery(OshpazimDbContext db) =>
-        db.DailyMenuItems.AsNoTracking()
-            .Join(db.Dishes.AsNoTracking(), item => item.DishId, dish => dish.Id, (item, dish) => new ItemWithDish { Item = item, Dish = dish });
+    /// <summary>
+    /// Every row with its dish or (step 17) its set: two left joins, since <c>dish_id</c> is null on a set row and an
+    /// inner join would silently drop it.
+    /// </summary>
+    private static IQueryable<ItemRow> ItemsQuery(OshpazimDbContext db) =>
+        from item in db.DailyMenuItems.AsNoTracking()
+        join dish in db.Dishes.AsNoTracking() on item.DishId equals (long?)dish.Id into dishes
+        from dish in dishes.DefaultIfEmpty()
+        join set in db.DishSets.AsNoTracking() on item.SetId equals (long?)set.Id into sets
+        from set in sets.DefaultIfEmpty()
+        select new ItemRow { Item = item, Dish = dish, Set = set };
 
-    private static MenuItemResponse ToResponse(DailyMenuItem item, Dish dish, ImageUrls urls) => new(
-        item.Id, item.DishId, dish.Name, dish.Category, urls.For(dish.PhotoKey), item.Price, item.PortionLimit, item.SoldCount, item.SoldOut);
+    /// <summary>The composition copies of the given set rows, by row id, in composition order.</summary>
+    internal static async Task<ILookup<long, MenuSetComponentResponse>> ComponentsAsync(
+        OshpazimDbContext db, IReadOnlyCollection<long> setRowIds, CancellationToken cancellationToken)
+    {
+        if (setRowIds.Count == 0)
+        {
+            return Array.Empty<(long, MenuSetComponentResponse)>().ToLookup(pair => pair.Item1, pair => pair.Item2);
+        }
+
+        var rows = await db.DailyMenuSetItems.AsNoTracking()
+            .Where(component => setRowIds.Contains(component.MenuItemId))
+            .Join(db.Dishes.AsNoTracking(), component => component.DishId, dish => dish.Id, (component, dish) => new { component.Id, component.MenuItemId, component.DishId, dish.Name, component.Qty })
+            .OrderBy(row => row.Id)
+            .ToListAsync(cancellationToken);
+        return rows.ToLookup(row => row.MenuItemId, row => new MenuSetComponentResponse(row.DishId, row.Name, row.Qty));
+    }
+
+    private static MenuItemResponse ToResponse(ItemRow row, ILookup<long, MenuSetComponentResponse> components, ImageUrls urls, PoolState state) => new(
+        row.Item.Id,
+        row.Item.DishId,
+        row.Dish?.Name ?? row.Set!.Name,
+        row.Dish?.Category,
+        urls.For(row.Dish?.PhotoKey ?? row.Set?.PhotoKey),
+        row.Item.Price,
+        row.Item.PortionLimit,
+        row.Item.SoldCount,
+        row.Item.SoldOut,
+        row.Set is null ? MenuItemKind.Dish : MenuItemKind.Set,
+        row.Item.SetId,
+        row.Item.Listed,
+        components[row.Item.Id].ToList(),
+        state.Remaining,
+        state.Reason);
 
     /// <summary>A member-init projection (not a positional record), so EF can still filter and order on it.</summary>
-    private sealed class ItemWithDish
+    private sealed class ItemRow
     {
         public required DailyMenuItem Item { get; init; }
 
-        public required Dish Dish { get; init; }
+        public Dish? Dish { get; init; }
+
+        public DishSet? Set { get; init; }
     }
 }

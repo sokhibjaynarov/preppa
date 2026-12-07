@@ -277,7 +277,7 @@ public sealed class MenuItemLockTests(ApiPostgresFixture fixture)
         return await db.DailyMenuItems.IgnoreQueryFilters().Where(item => item.Id == itemId).Select(item => item.Price).SingleAsync(Ct);
     }
 
-    private async Task<List<(long Id, long DishId, long Price)>> ItemsAsync(long menuId)
+    private async Task<List<(long Id, long? DishId, long Price)>> ItemsAsync(long menuId)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();

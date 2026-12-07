@@ -1,8 +1,9 @@
-import type { MarkedPaid, MenuSummary, SummaryLine, SummaryAddress } from '../../api/types.ts'
+import type { KitchenLine, MarkedPaid, MenuSummary, SummaryLine, SummaryAddress } from '../../api/types.ts'
 import { date, money, time } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { MapView } from '../../map/MapView.tsx'
 import { addressDetails, placeName } from '../../ui/address.ts'
+import { componentsText } from '../../ui/sets.ts'
 import { Hero, Stat, StatusPill } from '../../ui/display.tsx'
 import { Button, Empty, ErrorText, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { keys, useMenu, useMenuSummary, useSave } from '../queries.ts'
@@ -14,6 +15,16 @@ import { useApi, useNavigation } from '../routes.ts'
  */
 const stopName = (address: SummaryAddress) =>
   address.kind === 'personal' && address.contactName ? `${address.contactName} (${placeName(address)})` : placeName(address)
+
+/** "Tushlik set: 5 · alohida: 4" under a dish cooked for sets; nothing when it only sells alone. */
+const sources = (line: KitchenLine) =>
+  line.sources.some((source) => source.setName !== null)
+    ? line.sources
+        .map((source) =>
+          source.setName === null ? t('kitchenAlone', { qty: String(source.qty) }) : t('kitchenSource', { name: source.setName, qty: String(source.qty) }),
+        )
+        .join(' · ')
+    : null
 
 const lines = (items: SummaryLine[]) => items.map((item) => t('dishQty', { name: item.name, qty: String(item.qty) })).join(', ')
 
@@ -35,7 +46,8 @@ function AddressCashPaid({ summary, address }: { summary: MenuSummary; address: 
 }
 
 /**
- * Deadline summary (SPEC "Oshpaz paneli" 6), the same lists the platform bot sends: kitchen (dish × portions),
+ * Deadline summary (SPEC "Oshpaz paneli" 6), the same lists the platform bot sends: sold sets (step 17), kitchen (dish ×
+ * portions, with what sets they go into),
  * packing (address → customer → dishes, comment, gift) and delivery (addresses, address, contact, cash to collect).
  * Before the close it is the current state; after it, final.
  */
@@ -59,11 +71,24 @@ export function SummaryScreen({ menuId }: { menuId: number }) {
           {data.orders === 0 && <Empty text={t('noOrders')} />}
           {data.orders > 0 && (
             <>
+              {data.sets.length > 0 && (
+                <Section title={t('summarySets')} labelled>
+                  <ul className="divide-y divide-tg-line">
+                    {data.sets.map((set) => (
+                      <li key={set.menuItemId} className="py-2 font-semibold">
+                        {t('dishQty', { name: set.name, qty: String(set.qty) })}
+                      </li>
+                    ))}
+                  </ul>
+                </Section>
+              )}
               <Section title={t('summaryKitchen')} labelled>
+                {data.sets.length > 0 && <p className="mb-1 text-sm text-tg-hint">{t('summaryKitchenHint')}</p>}
                 <ul className="divide-y divide-tg-line">
                   {data.kitchen.map((line) => (
-                    <li key={line.menuItemId} className="py-2 font-semibold">
-                      {t('dishQty', { name: line.name, qty: String(line.qty) })}
+                    <li key={line.dishId} className="grid py-2">
+                      <span className="font-semibold">{t('dishQty', { name: line.name, qty: String(line.qty) })}</span>
+                      {sources(line) && <small className="text-[13px] text-tg-hint">{sources(line)}</small>}
                     </li>
                   ))}
                 </ul>
@@ -80,6 +105,13 @@ export function SummaryScreen({ menuId }: { menuId: number }) {
                             {order.late && <small className="text-[13px] text-tg-hint"> · {t('lateOrder')}</small>}
                           </span>
                           <span>{lines(order.items)}</span>
+                          {order.items
+                            .filter((item) => item.isSet && item.components && item.components.length > 0)
+                            .map((item) => (
+                              <small key={item.menuItemId} className="text-[13px] text-tg-hint">
+                                {t('packingSet', { name: item.name, items: componentsText(item.components!) })}
+                              </small>
+                            ))}
                           {order.comment && <small className="text-[13px]">{t('summaryComment', { comment: order.comment })}</small>}
                           {order.gifts.map((gift) => (
                             <small key={gift} className="text-[13px] text-success">

@@ -122,6 +122,18 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
         ["PUT /api/cook/dishes/{id:long}/photo"] = new(Expect.NotFound, (c, v) => c.PutAsync($"/api/cook/dishes/{v.World.PlovDishId}/photo", Photo(), Ct)),
         ["DELETE /api/cook/dishes/{id:long}/photo"] = new(Expect.NotFound, (c, v) => c.DeleteAsync($"/api/cook/dishes/{v.World.PlovDishId}/photo", Ct)),
 
+        // Step 17: the set catalog.
+        ["GET /api/cook/sets/"] = new(Expect.NoVictimData, (c, _) => c.GetAsync("/api/cook/sets?archived=false", Ct)),
+        ["GET /api/cook/sets/{id:long}"] = new(Expect.NotFound, (c, v) => c.GetAsync($"/api/cook/sets/{v.World.SetId}", Ct)),
+        ["POST /api/cook/sets/"] = new(Expect.NoVictimData, (c, v) => c.PostAsync(
+            "/api/cook/sets", Body(new { name = "A set", price = 1_000, items = new[] { new { dishId = v.World.PlovDishId, qty = 2 } } }), Ct)),
+        ["PUT /api/cook/sets/{id:long}"] = new(Expect.NotFound, (c, v) => c.PutAsync(
+            $"/api/cook/sets/{v.World.SetId}", Body(new { name = "Hijacked", price = 1_000, items = new[] { new { dishId = v.World.PlovDishId, qty = 2 } } }), Ct)),
+        ["POST /api/cook/sets/{id:long}/archive"] = new(Expect.NotFound, (c, v) => c.PostAsync($"/api/cook/sets/{v.World.SetId}/archive", Body(new { }), Ct)),
+        ["POST /api/cook/sets/{id:long}/restore"] = new(Expect.NotFound, (c, v) => c.PostAsync($"/api/cook/sets/{v.World.SetId}/restore", Body(new { }), Ct)),
+        ["PUT /api/cook/sets/{id:long}/photo"] = new(Expect.NotFound, (c, v) => c.PutAsync($"/api/cook/sets/{v.World.SetId}/photo", Photo(), Ct)),
+        ["DELETE /api/cook/sets/{id:long}/photo"] = new(Expect.NotFound, (c, v) => c.DeleteAsync($"/api/cook/sets/{v.World.SetId}/photo", Ct)),
+
         // Groups, group link, bot profile, settings, photo, home, location fallback.
         ["GET /api/cook/groups/"] = new(Expect.NoVictimData, (c, _) => c.GetAsync("/api/cook/groups", Ct)),
         ["PUT /api/cook/groups/{id:long}"] = new(Expect.NotFound, (c, v) => c.PutAsync(
@@ -304,6 +316,8 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
             .ExecuteUpdateAsync(set => set.SetProperty(row => row.Name, row => Sentinel + "-" + row.Name), Ct);
         await db.Dishes.IgnoreQueryFilters().Where(row => row.CookId == world.Cook.CookId)
             .ExecuteUpdateAsync(set => set.SetProperty(row => row.Name, row => Sentinel + "-" + row.Name), Ct);
+        await db.DishSets.IgnoreQueryFilters().Where(row => row.CookId == world.Cook.CookId)
+            .ExecuteUpdateAsync(set => set.SetProperty(row => row.Name, row => Sentinel + "-" + row.Name), Ct);
         await db.TgGroups.IgnoreQueryFilters().Where(row => row.CookId == world.Cook.CookId)
             .ExecuteUpdateAsync(set => set.SetProperty(row => row.Title, row => Sentinel + "-" + row.Title), Ct);
 
@@ -339,6 +353,10 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
             .Select(row => $"{row.Price}|{row.PortionLimit}|{row.SoldOut}").ToListAsync(Ct);
         var dishes = await db.Dishes.IgnoreQueryFilters().AsNoTracking().Where(row => row.CookId == cookId).OrderBy(row => row.Id)
             .Select(row => $"{row.Name}|{row.Archived}|{row.PhotoKey}").ToListAsync(Ct);
+        var sets = await db.DishSets.IgnoreQueryFilters().AsNoTracking().Where(row => row.CookId == cookId).OrderBy(row => row.Id)
+            .Select(row => $"{row.Name}|{row.Price}|{row.Archived}|{row.PhotoKey}").ToListAsync(Ct);
+        var setItems = await db.DishSetItems.IgnoreQueryFilters().AsNoTracking().Where(row => row.CookId == cookId).OrderBy(row => row.Id)
+            .Select(row => $"{row.SetId}|{row.DishId}|{row.Qty}").ToListAsync(Ct);
         var rule = await db.BonusRules.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.Id == victim.RuleId, Ct);
         var groups = await db.TgGroups.IgnoreQueryFilters().AsNoTracking().Where(row => row.CookId == cookId).OrderBy(row => row.Id)
             .Select(row => $"{row.Language}").ToListAsync(Ct);
@@ -351,7 +369,7 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
         var receipts = string.Join(';', await db.PaymentReceipts.IgnoreQueryFilters().Where(row => row.CookId == cookId).OrderBy(row => row.Id)
             .Select(row => $"{row.Id}|{row.Status}|{row.RejectReason}").ToListAsync(Ct));
         return string.Join(';', addresses) + $"#{order.Status}|{order.Total}|{order.PaidStatus}|{order.AddressId}"
-            + $"#{menu.Status}|{menu.DeadlineAt}#" + string.Join(';', items) + "#" + string.Join(';', dishes)
+            + $"#{menu.Status}|{menu.DeadlineAt}#" + string.Join(';', items) + "#" + string.Join(';', dishes) + "#" + string.Join(';', sets) + "#" + string.Join(';', setItems)
             + $"#{rule.Threshold}|{rule.Active}#" + string.Join(';', groups) + "#" + string.Join(';', customers) + $"#{payments}#{links}#{receipts}";
     }
 

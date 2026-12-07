@@ -15,5 +15,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["e2e", "playwright.config.ts", "src/test/fixtures.ts"]
+  "include": ["e2e", "playwright.config.ts", "src/test/fixtures.ts", "src/test/customerFixtures.ts"]
 }

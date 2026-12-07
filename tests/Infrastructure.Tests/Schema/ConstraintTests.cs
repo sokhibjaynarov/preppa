@@ -159,6 +159,110 @@ public sealed class ConstraintTests(PostgresFixture fixture)
             "ck_order_items_line_total_matches");
     }
 
+    // ---- Step 17: sets ----
+
+    [Fact]
+    public async Task MenuItems_NeitherDishNorSet_OrBoth_AreRejected()
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        foreach (var (dishId, setId) in new (long?, long?)[] { (null, null), (graph.DishId, graph.SetId) })
+        {
+            await using var db = fixture.CreateContext(cookId: null);
+            db.DailyMenuItems.Add(new DailyMenuItem { CookId = graph.CookId, MenuId = graph.MenuId, DishId = dishId, SetId = setId, Price = 1 });
+            await DbAssert.ViolatesAsync(PostgresErrorCodes.CheckViolation, () => db.SaveChangesAsync(Ct), "ck_daily_menu_items_dish_or_set");
+        }
+    }
+
+    [Fact]
+    public async Task MenuItems_SameDishOrSetTwiceOnOneMenu_IsRejected()
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        foreach (var (dishId, setId) in new (long?, long?)[] { (graph.DishId, null), (null, graph.SetId) })
+        {
+            await using var db = fixture.CreateContext(cookId: null);
+            db.DailyMenuItems.Add(new DailyMenuItem { CookId = graph.CookId, MenuId = graph.MenuId, DishId = dishId, SetId = setId, Price = 1, Listed = false });
+            await DbAssert.ViolatesAsync(PostgresErrorCodes.UniqueViolation, () => db.SaveChangesAsync(Ct));
+        }
+    }
+
+    [Fact]
+    public async Task MenuItems_ListedDefaultsToTrue_AndMenusToSeparate()
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        await using var db = fixture.CreateContext(cookId: null);
+        var dish = new Dish { CookId = graph.CookId, Name = "Non", Category = DishCategory.Other, Price = 3_000 };
+        db.Dishes.Add(dish);
+        await db.SaveChangesAsync(Ct);
+
+        // Raw inserts without the new columns: what rows written before step 17 get.
+        await db.Database.ExecuteSqlAsync(
+            $"INSERT INTO daily_menu_items (cook_id, menu_id, dish_id, price, sold_count, sold_out) VALUES ({graph.CookId}, {graph.MenuId}, {dish.Id}, 3000, 0, false)",
+            Ct);
+        var listed = await db.DailyMenuItems.IgnoreQueryFilters().Where(item => item.MenuId == graph.MenuId && item.DishId == dish.Id)
+            .Select(item => item.Listed).SingleAsync(Ct);
+        var menuId = await db.Database.SqlQuery<long>(
+            $"INSERT INTO daily_menus (cook_id, date, deadline_at, status, close_failures) VALUES ({graph.CookId}, '2027-01-05', now(), 'draft', 0) RETURNING id AS \"Value\"")
+            .ToListAsync(Ct);
+        var mode = await db.DailyMenus.IgnoreQueryFilters().Where(menu => menu.Id == menuId[0]).Select(menu => menu.SellMode).SingleAsync(Ct);
+
+        Assert.True(listed);
+        Assert.Equal(MenuSellMode.Separate, mode);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(10)]
+    public async Task SetItems_QtyOutside1To9_IsRejected(int qty)
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        await using var db = fixture.CreateContext(cookId: null);
+        var bread = new Dish { CookId = graph.CookId, Name = "Non", Category = DishCategory.Other, Price = 3_000 };
+        db.Dishes.Add(bread);
+        await db.SaveChangesAsync(Ct);
+
+        db.DishSetItems.Add(new DishSetItem { CookId = graph.CookId, SetId = graph.SetId, DishId = bread.Id, Qty = qty });
+        await DbAssert.ViolatesAsync(PostgresErrorCodes.CheckViolation, () => db.SaveChangesAsync(Ct), "ck_dish_set_items_qty_range");
+
+        db.ChangeTracker.Clear();
+        db.DailyMenuSetItems.Add(new DailyMenuSetItem { CookId = graph.CookId, MenuItemId = graph.SetMenuItemId, DishId = bread.Id, Qty = qty });
+        await DbAssert.ViolatesAsync(PostgresErrorCodes.CheckViolation, () => db.SaveChangesAsync(Ct), "ck_daily_menu_set_items_qty_range");
+    }
+
+    [Fact]
+    public async Task DishSets_PriceBelowOneOrLongName_IsRejected()
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        await using (var db = fixture.CreateContext(cookId: null))
+        {
+            db.DishSets.Add(new DishSet { CookId = graph.CookId, Name = "Arzon", Price = 0 });
+            await DbAssert.ViolatesAsync(PostgresErrorCodes.CheckViolation, () => db.SaveChangesAsync(Ct), "ck_dish_sets_price_positive");
+        }
+
+        await using (var db = fixture.CreateContext(cookId: null))
+        {
+            db.DishSets.Add(new DishSet { CookId = graph.CookId, Name = new string('a', DishSet.MaxName + 1), Price = 1 });
+            await DbAssert.ViolatesAsync(PostgresErrorCodes.CheckViolation, () => db.SaveChangesAsync(Ct), "ck_dish_sets_name_length");
+        }
+    }
+
+    [Fact]
+    public async Task SetItems_SameDishTwiceInOneSet_IsRejected()
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        await using var db = fixture.CreateContext(cookId: null);
+        db.DishSetItems.Add(new DishSetItem { CookId = graph.CookId, SetId = graph.SetId, DishId = graph.DishId, Qty = 1 });
+        await DbAssert.ViolatesAsync(PostgresErrorCodes.UniqueViolation, () => db.SaveChangesAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Dishes_CategoryOther_IsAccepted()
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        await using var db = fixture.CreateContext(cookId: null);
+        db.Dishes.Add(new Dish { CookId = graph.CookId, Name = "Non", Category = DishCategory.Other, Price = 3_000 });
+        await db.SaveChangesAsync(Ct);
+    }
+
     [Fact]
     public async Task MenuItems_SoldCountAbovePortionLimit_IsRejected()
     {

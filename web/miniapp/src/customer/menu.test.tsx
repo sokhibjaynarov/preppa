@@ -73,6 +73,27 @@ describe('customer menu', () => {
     expect(screen.queryByRole('button', { name: /Buyurtma berish/ })).not.toBeInTheDocument()
   })
 
+  it('shows the "Non va boshqa" category last', async () => {
+    const menu = customerMenu()
+    menu.items = [
+      { id: 13, dishId: 3, name: 'Non', description: null, category: 'other', photoUrl: null, price: 5000, remaining: null, soldOut: false },
+      ...menu.items,
+      { id: 14, dishId: 4, name: 'Chak-chak', description: null, category: 'dessert', photoUrl: null, price: 15000, remaining: null, soldOut: false },
+    ]
+    const { api } = fakeApi({ 'GET /api/customer/me': me(), 'GET /api/customer/menus/5': menu })
+    renderCustomer(api)
+
+    await screen.findByRole('heading', { name: 'Non' })
+    const categories = screen.getAllByRole('region').map((region) => region.getAttribute('aria-labelledby')).filter((id) => id?.startsWith('cat-'))
+    expect(categories).toEqual([
+      'cat-second_course-title',
+      'cat-salad-title',
+      'cat-dessert-title',
+      'cat-other-title',
+    ])
+    expect(screen.getByRole('region', { name: 'Non va boshqa' })).toBeInTheDocument()
+  })
+
   it('marks a sold-out dish "Tugadi" without a stepper', async () => {
     const menu = customerMenu()
     menu.items[0] = { ...menu.items[0]!, remaining: 0, soldOut: true }

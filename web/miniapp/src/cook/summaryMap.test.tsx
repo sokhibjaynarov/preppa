@@ -22,7 +22,8 @@ const stop = (overrides: Partial<SummaryAddress>): SummaryAddress => ({
 
 const summary: MenuSummary = {
   menuId: 5, date: '2026-12-05', status: 'closed', final: true, orders: 3, total: 105000,
-  kitchen: [{ menuItemId: 11, name: 'Plov', qty: 3 }],
+  kitchen: [{ dishId: 1, name: 'Plov', qty: 3, sources: [] }],
+  sets: [],
   addresses: [
     stop({ addressId: 3, name: 'IT Park', lat: 41.3385, lng: 69.3342, contactName: 'Zuhra' }),
     stop({ addressId: 30, name: 'Uy', kind: 'personal', lat: 41.2875, lng: 69.2041, addressText: "Navoiy ko'chasi 12", contactName: 'Aziz' }),

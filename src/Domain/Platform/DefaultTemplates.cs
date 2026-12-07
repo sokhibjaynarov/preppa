@@ -279,6 +279,9 @@ public static class DefaultTemplates
         ["cook.summary.address"] = new(
             "Manzil: {address}",
             "Адрес: {address}"),
+        ["cook.summary.alone"] = new(
+            "alohida: {qty}",
+            "отдельно: {qty}"),
         ["cook.summary.apartment"] = new(
             "xonadon {value}",
             "кв. {value}"),
@@ -312,12 +315,21 @@ public static class DefaultTemplates
         ["cook.summary.kitchen"] = new(
             "Oshxona ro'yxati:",
             "Список для кухни:"),
+        ["cook.summary.kitchen_total"] = new(
+            "Pishirish uchun jami:",
+            "Всего приготовить:"),
         ["cook.summary.landmark"] = new(
             "mo'ljal: {value}",
             "ориентир: {value}"),
         ["cook.summary.packing"] = new(
             "Qadoqlash ro'yxati:",
             "Список для упаковки:"),
+        ["cook.summary.set_line"] = new(
+            "tarkibi: {items}",
+            "состав: {items}"),
+        ["cook.summary.sets"] = new(
+            "Sotilgan setlar:",
+            "Продано сетов:"),
         ["cook.summary.stop"] = new(
             "{address}: {orders} ta buyurtma",
             "{address}: заказов {orders}"),
@@ -387,9 +399,18 @@ public static class DefaultTemplates
         ["menu_post.dish"] = new(
             "• {name} — {price} so'm",
             "• {name} — {price} сум"),
+        ["menu_post.dishes_header"] = new(
+            "Alohida taomlar:",
+            "Отдельные блюда:"),
         ["menu_post.left"] = new(
             " (qoldi {count})",
             " (осталось {count})"),
+        ["menu_post.set_items"] = new(
+            "↳ {items}",
+            "↳ {items}"),
+        ["menu_post.sets_header"] = new(
+            "Setlar:",
+            "Сеты:"),
         ["menu_post.sold_out"] = new(
             " — tugadi",
             " — закончилось"),

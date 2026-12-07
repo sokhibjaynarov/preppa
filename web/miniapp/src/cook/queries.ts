@@ -10,6 +10,8 @@ export const keys = {
   start: ['start'] as const,
   dishes: (archived: boolean) => ['dishes', archived] as const,
   dish: (id: number) => ['dish', id] as const,
+  sets: (archived: boolean) => ['sets', archived] as const,
+  set: (id: number) => ['set', id] as const,
   menus: ['menus'] as const,
   menu: (id: number) => ['menu', id] as const,
   orders: (menuId: number) => ['orders', menuId] as const,
@@ -56,6 +58,25 @@ export function useDish(id: number | undefined) {
   return useQuery({
     queryKey: keys.dish(id ?? 0),
     queryFn: ({ signal }) => api.get<T.Dish>(`/api/cook/dishes/${id}`, signal),
+    enabled: id !== undefined,
+  })
+}
+
+/** Step 17: the cook's sets (active, or the archive). */
+export function useSets(archived = false, enabled = true) {
+  const api = useApi()
+  return useQuery({
+    queryKey: keys.sets(archived),
+    queryFn: ({ signal }) => api.get<T.DishSet[]>(archived ? '/api/cook/sets?archived=true' : '/api/cook/sets', signal),
+    enabled,
+  })
+}
+
+export function useSet(id: number | undefined) {
+  const api = useApi()
+  return useQuery({
+    queryKey: keys.set(id ?? 0),
+    queryFn: ({ signal }) => api.get<T.DishSet>(`/api/cook/sets/${id}`, signal),
     enabled: id !== undefined,
   })
 }
