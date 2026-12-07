@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Oshpazim.Domain.Platform;
 using Oshpazim.Infrastructure.Persistence;
 using Telegram.Bot;
+using Telegram.Bot.Types;
 using Telegram.Bot.Types.ReplyMarkups;
 
 namespace Oshpazim.Api.Telegram.Outbox;
@@ -18,12 +19,25 @@ public sealed class BotOutbox(OshpazimDbContext db, TimeProvider time, AfterComm
 
     public const string LeaveChat = "leaveChat";
 
+    /// <summary><c>setMyCommands</c> for one private chat (<c>BotCommandScopeChat</c>): the cook's own command menu.</summary>
+    public const string SetChatCommands = "setMyCommands";
+
     /// <param name="failureAlert">
     /// The owner alert to queue if Telegram never takes this message (<see cref="OutboxFailureAlert"/>); null: none.
     /// </param>
     /// <param name="alertKey">On an owner alert: the event it reports (<see cref="OutboxMessage.AlertKey"/>).</param>
+    /// <param name="fallbackBotId">
+    /// On a cook message through the cook's own bot: the platform bot it moves to on a 403 or 401
+    /// (<see cref="OutboxMessage.FallbackBotId"/>).
+    /// </param>
     public void Send(
-        long botId, long chatId, string text, ReplyMarkup? markup = null, OutboxFailureAlert? failureAlert = null, string? alertKey = null)
+        long botId,
+        long chatId,
+        string text,
+        ReplyMarkup? markup = null,
+        OutboxFailureAlert? failureAlert = null,
+        string? alertKey = null,
+        long? fallbackBotId = null)
     {
         var payload = new JsonObject { ["text"] = text };
         if (markup is not null)
@@ -38,12 +52,30 @@ public sealed class BotOutbox(OshpazimDbContext db, TimeProvider time, AfterComm
             payload["reply_markup"] = JsonSerializer.SerializeToNode(markup, markup.GetType(), JsonBotAPI.Options);
         }
 
-        Add(botId, chatId, SendMessage, payload.ToJsonString(), failureAlert?.ToJson(), alertKey);
+        Add(botId, chatId, SendMessage, payload.ToJsonString(), failureAlert?.ToJson(), alertKey, fallbackBotId);
     }
 
     public void Leave(long botId, long chatId) => Add(botId, chatId, LeaveChat, payload: null, failureAlert: null, alertKey: null);
 
-    private void Add(long botId, long chatId, string method, string? payload, string? failureAlert, string? alertKey)
+    /// <summary>The command menu of one private chat, in that person's language (<see cref="SetChatCommands"/>).</summary>
+    public void SetCommands(long botId, long chatId, IReadOnlyList<BotCommand> commands)
+    {
+        var list = new JsonArray();
+        foreach (var command in commands)
+        {
+            list.Add(new JsonObject { ["command"] = command.Command, ["description"] = command.Description });
+        }
+
+        Add(botId, chatId, SetChatCommands, new JsonObject { ["commands"] = list }.ToJsonString(), failureAlert: null, alertKey: null);
+    }
+
+    /// <summary>The commands stored by <see cref="SetCommands"/>.</summary>
+    public static List<BotCommand> ReadCommands(JsonNode payload) =>
+        [.. payload["commands"]!.AsArray().Select(command => new BotCommand(
+            command!["command"]!.GetValue<string>(), command["description"]!.GetValue<string>()))];
+
+    private void Add(
+        long botId, long chatId, string method, string? payload, string? failureAlert, string? alertKey, long? fallbackBotId = null)
     {
         var now = time.GetUtcNow();
         db.OutboxMessages.Add(new OutboxMessage
@@ -54,6 +86,7 @@ public sealed class BotOutbox(OshpazimDbContext db, TimeProvider time, AfterComm
             Payload = payload,
             FailureAlert = failureAlert,
             AlertKey = alertKey,
+            FallbackBotId = fallbackBotId,
             NextAttemptAt = now,
             CreatedAt = now,
         });

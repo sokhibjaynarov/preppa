@@ -6,6 +6,7 @@ using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
 using Oshpazim.Infrastructure.Telegram.Bots;
 using Telegram.Bot;
+using Telegram.Bot.Types;
 
 namespace Oshpazim.Api.Telegram.Outbox;
 
@@ -119,6 +120,10 @@ public sealed class OutboxSender(
             await CallAsync(target, message, cancellationToken);
             message.SentAt = time.GetUtcNow();
         }
+        catch (BotCallFailedException exception) when (message.FallbackBotId is long && exception.ErrorCode is 403 or 401)
+        {
+            await MoveToFallbackAsync(scope.ServiceProvider, db, message, cookId, exception, cancellationToken);
+        }
         catch (BotCallFailedException exception)
         {
             message.Attempts++;
@@ -152,6 +157,10 @@ public sealed class OutboxSender(
                 message.NextAttemptAt = time.GetUtcNow() + delay;
             }
         }
+        catch (BotNotFoundException) when (message.FallbackBotId is long)
+        {
+            await MoveToFallbackAsync(scope.ServiceProvider, db, message, cookId, null, cancellationToken);
+        }
         catch (BotNotFoundException)
         {
             message.Attempts++;
@@ -163,6 +172,56 @@ public sealed class OutboxSender(
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         scope.ServiceProvider.GetRequiredService<AfterCommit>().Run();
+    }
+
+    /// <summary>
+    /// A cook message the cook's own bot refused (403: the cook has not pressed Start, or blocked it; 401: its token is
+    /// broken; or the bot is unknown) moves, as the same row, to its fallback (the platform bot) and is due at once: it
+    /// is sent once and no owner alert is queued, its failure alert still holds for the platform attempt. A 403 turns
+    /// <c>cook_chat_access</c> off, so later messages go to the platform bot directly; the daily hint follows. SPEC
+    /// "Oshpazga xabarlar qaysi botdan".
+    /// </summary>
+    private async Task MoveToFallbackAsync(
+        IServiceProvider services,
+        OshpazimDbContext db,
+        OutboxMessage message,
+        long? cookId,
+        BotCallFailedException? exception,
+        CancellationToken cancellationToken)
+    {
+        var refusedBy = message.BotId;
+        message.LastError = exception is null
+            ? "unknown bot; moved to the platform bot"
+            : string.Create(
+                CultureInfo.InvariantCulture,
+                $"{exception.ErrorCode?.ToString(CultureInfo.InvariantCulture) ?? "no answer"}: {exception.Description}; moved to the platform bot");
+        message.BotId = message.FallbackBotId!.Value;
+        message.FallbackBotId = null;
+        message.Attempts = 0;
+        message.NextAttemptAt = time.GetUtcNow();
+        services.GetRequiredService<AfterCommit>().Add(signal.Notify);
+
+        if (cookId is not long refusingCookId)
+        {
+            return;
+        }
+
+        if (exception?.ErrorCode == 403)
+        {
+            var now = time.GetUtcNow();
+            await db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
+                .Where(bot => bot.BotId == refusedBy && bot.CookChatAccess)
+                .ExecuteUpdateAsync(set => set.SetProperty(bot => bot.CookChatAccess, false).SetProperty(bot => bot.CookChatAccessAt, now), cancellationToken);
+        }
+
+        logger.LogInformation(
+            "Outbox message {MessageId} of bot {BotId} refused ({Error}): moved to the platform bot.",
+            message.Id, refusedBy, exception?.ErrorCode?.ToString(CultureInfo.InvariantCulture) ?? "unknown bot");
+        var messenger = services.GetRequiredService<CookMessenger>();
+        if (await messenger.ChatAsync(refusingCookId, cancellationToken) is { } chat && chat.TelegramUserId == message.ChatId)
+        {
+            await messenger.HintAsync(chat, exception?.ErrorCode == 403 ? CookHint.Start : CookHint.Broken, cancellationToken);
+        }
     }
 
     /// <summary>
@@ -196,6 +255,16 @@ public sealed class OutboxSender(
                     message.ChatId,
                     message.Method,
                     (client, ct) => client.SendMessage(message.ChatId, text, replyMarkup: markup, cancellationToken: ct),
+                    cancellationToken);
+                break;
+
+            case BotOutbox.SetChatCommands:
+                var commands = BotOutbox.ReadCommands(JsonNode.Parse(message.Payload!)!);
+                await gateway.CallAsync(
+                    target,
+                    message.ChatId,
+                    message.Method,
+                    (client, ct) => client.SetMyCommands(commands, new BotCommandScopeChat { ChatId = message.ChatId }, cancellationToken: ct),
                     cancellationToken);
                 break;
 

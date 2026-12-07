@@ -43,7 +43,8 @@ public static class ApiSeed
     public static async Task<SeededCook> SeedCookAsync(
         IServiceProvider services,
         string? botToken = null,
-        CookBotStatus status = CookBotStatus.Active)
+        CookBotStatus status = CookBotStatus.Active,
+        bool cookChatAccess = false)
     {
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
@@ -67,6 +68,9 @@ public static class ApiSeed
             TokenEncrypted = protector.Protect(botId, token),
             WebhookSecret = webhookSecret,
             Status = status,
+
+            // Whether the cook pressed Start in their own bot (cook messages come from it then).
+            CookChatAccess = cookChatAccess,
 
             // An existing, set-up bot: the provisioning worker leaves it alone.
             ProfileSyncedAt = DateTimeOffset.UtcNow,
