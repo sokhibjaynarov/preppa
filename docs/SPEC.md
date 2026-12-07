@@ -1028,7 +1028,7 @@ AI'ga hujjatni bir yo'la bermang: bo'limma-bo'lim qurdiring va har qadamdan keyi
    - Xarita tile'lari o'z serverimiz orqali (Caddy proxy yoki kesh): tashqi xizmat mijozning IP manzilini va qaysi hududni ko'rganini bilmasin. Style URL sozlamada bo'lgani uchun Mini App kodi o'zgarmaydi. (deploy qadamida: Caddy va domen yakuniy sozlangach) OpenFreeMap'ni self-host qilish — qilinmaydi.
    - Sodiqlik bonusi: har 10-tushlik tekin (mijoz va oshpaz juftligi bo'yicha hisoblagich; "Bonuslar, to'lov va qarz hisobi"). (backlog: birinchi oshpazlar talabiga qarab)
    Boshqa tanlanmaganlar: admin panelda til almashtirgich va bir kunda bir nechta menyu (backlog: birinchi oshpazlar talabiga qarab). MapLibre 6.x 15-qadamda qayta ko'rildi: 5.24.1 qoladi.
-17. **Setlar** (reja: `docs/superpowers/plans/2026-12-07-step-17-sets.md`; dizayn va qarorlarni egasi 2026-12-07 da tasdiqlagan; 16-qadamdan keyin quriladi): taomlardan bitta narxli set, menyu sotuv usuli (alohida, faqat set, aralash), umumiy porsiya hovuzi, set bilan buyurtma, oshxona jami, post, hisobot, "Non va boshqa" kategoriyasi. AI'ga "Setlar" bo'limini bering.
+17. **Setlar** (reja: `docs/superpowers/plans/2026-12-07-step-17-sets.md`; dizayn va qarorlarni egasi 2026-12-07 da tasdiqlagan; 16-qadamdan keyin quriladi): taomlardan bitta narxli set, menyu sotuv usuli (alohida, faqat set, aralash), umumiy porsiya hovuzi, set bilan buyurtma, oshxona jami, post, hisobot, "Non va boshqa" kategoriyasi. AI'ga "Setlar" bo'limini bering. Kod: PR #28 (`step-17-sets`, 2026-12-07; 16-qadam va `cook-bot-routing`dan keyin rebase qilinadi).
 18. **3-bosqich**: Click/Payme, ulgurji rejim, kompaniya hisoblari.
 
 **AI bilan ishlash**
