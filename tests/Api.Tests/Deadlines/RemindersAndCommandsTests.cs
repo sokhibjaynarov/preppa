@@ -13,7 +13,8 @@ namespace Oshpazim.Api.Tests.Deadlines;
 
 /// <summary>
 /// DeadlineReminders (30 minutes: the cook; 15 minutes: customers who asked for it), the cook's <c>/today</c> and
-/// <c>/summary</c> in the platform bot, and the "each new order" note (step 7).
+/// <c>/summary</c> (in the cook's own bot; the platform bot points there, or answers itself before the cook pressed
+/// Start), and the "each new order" note (step 7).
 /// </summary>
 public sealed class RemindersAndCommandsTests(ApiPostgresFixture fixture)
 {
@@ -91,7 +92,7 @@ public sealed class RemindersAndCommandsTests(ApiPostgresFixture fixture)
         var world = await CustomerApi.SeedWorldAsync(Services);
         await OrderAsync(fixture, world, "Dilnoza");
 
-        await CommandAsync(world.Cook.OwnerTelegramId, "/today");
+        await CookCommandAsync(world.Cook, "/today");
 
         var message = Assert.Single(await CookMessagesAsync(fixture, world.Cook));
         Assert.StartsWith($"{Today(world, Services)}: qabul ochiq, ", message);
@@ -105,7 +106,7 @@ public sealed class RemindersAndCommandsTests(ApiPostgresFixture fixture)
         var world = await CustomerApi.SeedWorldAsync(Services);
         await OrderAsync(fixture, world, "Dilnoza");
 
-        await CommandAsync(world.Cook.OwnerTelegramId, "/summary");
+        await CookCommandAsync(world.Cook, "/summary");
         var current = await CookMessagesAsync(fixture, world.Cook);
         await CloseMenuAsync(Services, world);
         var closed = await CookMessagesAsync(fixture, world.Cook);
@@ -130,11 +131,44 @@ public sealed class RemindersAndCommandsTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
+    public async Task PlatformToday_CookWithOwnBot_ToldWhereItMoved()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        await OrderAsync(fixture, world, "Dilnoza");
+
+        await CommandAsync(world.Cook.OwnerTelegramId, "/today");
+
+        var call = Assert.Single(await Outbox.MessagesAsync(fixture.Factory, TelegramUpdates.PlatformBotId(Services), world.Cook.OwnerTelegramId));
+        Assert.StartsWith("Bu endi botingizda: @", call.Field("text"), StringComparison.Ordinal);
+        Assert.Contains("?start=cook", call.Field("reply_markup"), StringComparison.Ordinal);
+        Assert.Empty(await CookMessagesAsync(fixture, world.Cook));
+    }
+
+    [Fact]
+    public async Task PlatformToday_CookHasNotPressedStart_GetsStateThenHint()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        await OrderAsync(fixture, world, "Dilnoza");
+        await WithDbAsync(Services, db => db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(bot => bot.BotId == world.Cook.BotId)
+            .ExecuteUpdateAsync(set => set.SetProperty(bot => bot.CookChatAccess, false), Ct));
+
+        await CommandAsync(world.Cook.OwnerTelegramId, "/today");
+
+        var texts = (await Outbox.MessagesAsync(fixture.Factory, TelegramUpdates.PlatformBotId(Services), world.Cook.OwnerTelegramId))
+            .Select(call => call.Field("text")!).ToList();
+        Assert.Equal(2, texts.Count);
+        Assert.Contains("Buyurtmalar: 1 ta, jami 35 000 so'm.", texts[0]);
+        Assert.StartsWith("Xabarlar endi @", texts[1], StringComparison.Ordinal);
+        Assert.Empty(await CookMessagesAsync(fixture, world.Cook));
+    }
+
+    [Fact]
     public async Task NoMenuToday_CookToldSo()
     {
         var cook = await Seed.ApiSeed.SeedCookAsync(Services);
 
-        await CommandAsync(cook.OwnerTelegramId, "/today");
+        await CookCommandAsync(cook, "/today");
 
         Assert.Equal(["Bugun menyu yo'q."], await CookMessagesAsync(fixture, cook));
     }
@@ -169,6 +203,14 @@ public sealed class RemindersAndCommandsTests(ApiPostgresFixture fixture)
         {
             Assert.Empty(messages);
         }
+    }
+
+    private async Task CookCommandAsync(Seed.SeededCook cook, string text)
+    {
+        using var client = fixture.CreateClient();
+        using var response = await TelegramUpdates.PostAsync(
+            client, cook.BotId, cook.WebhookSecret, TelegramUpdates.Text(TelegramUpdates.User(cook.OwnerTelegramId), text), Ct);
+        response.EnsureSuccessStatusCode();
     }
 
     private async Task CommandAsync(long telegramId, string text)

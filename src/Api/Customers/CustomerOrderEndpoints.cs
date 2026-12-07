@@ -53,7 +53,7 @@ public static class CustomerOrderEndpoints
         BotTexts texts,
         BotOutbox outbox,
         MiniAppLinks links,
-        PlatformAlerts alerts,
+        CookMessenger cookMessenger,
         CookNotifications notifications,
         AfterCommit afterCommit,
         GroupRefs groupRefs,
@@ -82,7 +82,7 @@ public static class CustomerOrderEndpoints
             beforeCommit: async (order, placed, ct) =>
             {
                 await ConfirmToCustomerAsync(db, texts, outbox, links, user, profile, order, ct);
-                await AlertCreditLimitAsync(db, alerts, time, profile, order, placed, ct);
+                await AlertCreditLimitAsync(db, cookMessenger, time, profile, order, placed, ct);
                 await notifications.NewOrderAsync(order, ct);
             });
         if (result.Error is not null)
@@ -129,7 +129,7 @@ public static class CustomerOrderEndpoints
     }
 
     private static async Task<Results<Ok<CustomerPlacedOrderResponse>, NotFound, ProblemHttpResult>> ChangeAsync(
-        long id, CustomerChangeOrderRequest request, ClaimsPrincipal user, OshpazimDbContext db, OrderService orders, PlatformAlerts alerts,
+        long id, CustomerChangeOrderRequest request, ClaimsPrincipal user, OshpazimDbContext db, OrderService orders, CookMessenger cookMessenger,
         AfterCommit afterCommit, GroupRefs groupRefs, TimeProvider time, CancellationToken cancellationToken)
     {
         var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
@@ -151,7 +151,7 @@ public static class CustomerOrderEndpoints
                 AllowedSharedAddressIds = await CustomerAddressView.GroupSharedIdsAsync(db, groupRefs, request.Group, cancellationToken),
             },
             cancellationToken,
-            beforeCommit: (order, changed, ct) => AlertCreditLimitAsync(db, alerts, time, profile!, order, changed, ct));
+            beforeCommit: (order, changed, ct) => AlertCreditLimitAsync(db, cookMessenger, time, profile!, order, changed, ct));
         if (result.Error is not null)
         {
             return Problem(result);
@@ -251,7 +251,7 @@ public static class CustomerOrderEndpoints
     /// </summary>
     private static async Task AlertCreditLimitAsync(
         OshpazimDbContext db,
-        PlatformAlerts alerts,
+        CookMessenger cookMessenger,
         TimeProvider time,
         CookCustomer profile,
         Order order,
@@ -264,7 +264,7 @@ public static class CustomerOrderEndpoints
         }
 
         var name = await db.Users.AsNoTracking().Where(row => row.Id == profile.UserId).Select(row => row.FirstName).SingleAsync(cancellationToken);
-        await alerts.NotifyCookAsync(
+        await cookMessenger.NotifyAsync(
             profile.CookId,
             "cook.credit_limit_exceeded",
             null,

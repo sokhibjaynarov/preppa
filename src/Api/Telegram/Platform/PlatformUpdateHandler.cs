@@ -31,6 +31,7 @@ public sealed partial class PlatformUpdateHandler(
     ManagedBotHandler managedBots,
     PlatformAlerts alerts,
     Deadlines.CookNotifications cookNotifications,
+    CookMessenger cookMessenger,
     Owner.OwnerBot ownerBot,
     BotTexts texts,
     BotLanguage botLanguage,
@@ -158,8 +159,25 @@ public sealed partial class PlatformUpdateHandler(
 
             case "/today" or "/summary":
                 if (await registration.OwnCookOfAsync(from.Id, cancellationToken) is long ownCookId
-                    && await alerts.CookOwnerAsync(ownCookId, cancellationToken) is { } owner)
+                    && await cookMessenger.ChatAsync(ownCookId, cancellationToken) is { } owner)
                 {
+                    if (owner.Direct)
+                    {
+                        // The cook's own bot works and may write to them: that is where these live now.
+                        await alerts.SendAsync(
+                            from.Id,
+                            owner.Language,
+                            "platform.today_moved",
+                            async (lang, ct) => new InlineKeyboardMarkup(InlineKeyboardButton.WithUrl(
+                                await texts.GetAsync("cook.hint.button", lang, ownCookId, ct), CookMessenger.StartLink(owner.Username!))),
+                            ownCookId,
+                            cancellationToken,
+                            ("username", owner.Username!),
+                            ("command", command));
+                        return;
+                    }
+
+                    // Fallback: the cook's bot cannot reach them yet, so the platform bot answers (with the daily hint).
                     await (command == "/today"
                         ? cookNotifications.TodayAsync(ownCookId, owner, cancellationToken)
                         : cookNotifications.CurrentSummaryAsync(ownCookId, owner, cancellationToken));

@@ -61,6 +61,19 @@ public static class TemplateTextChanges
                     "Поздравляем, {name}! Вы зарегистрированы, пробный период {trial_days} дней. Теперь создайте своего бота: нажмите кнопку и подтвердите в Telegram.",
                     "Поздравляем, {name}! Вы зарегистрированы, пробный период — {trial_days} дн. Теперь создайте своего бота: нажмите кнопку и подтвердите в Telegram."),
             ],
+
+            // Cook messages come from the cook's own bot (owner, 2026-12-07): the cook opens it and presses Start first.
+            [typeof(CookChatAccess)] =
+            [
+                new(
+                    "platform.bot_ready", Language.Uz,
+                    "Botingiz tayyor: @{username}. Uni mijozlaringiz guruhiga qo'shing: menyu shu guruhga chiqadi.",
+                    "Botingiz tayyor: @{username}. Avval uni oching va Start bosing: xulosa, buyurtmalar va eslatmalar shu botga keladi. Keyin uni mijozlaringiz guruhiga qo'shing: menyu shu guruhga chiqadi."),
+                new(
+                    "platform.bot_ready", Language.Ru,
+                    "Ваш бот готов: @{username}. Добавьте его в группу ваших клиентов: меню будет выходить в эту группу.",
+                    "Ваш бот готов: @{username}. Сначала откройте его и нажмите «Запустить» (Start): итоги, заказы и напоминания будут приходить в этот бот. Затем добавьте его в группу ваших клиентов: меню будет выходить в эту группу."),
+            ],
         };
 
     /// <summary>Old → new on every listed row that still has the old text.</summary>

@@ -18,7 +18,7 @@
 
 ## Ochiq PR'lar
 
-- **#28 — Setlar (17-qadam)** (`step-17-sets` → `master`, 2026-12-07): set katalogi, menyu sotuv usuli (Alohida / Faqat set / Aralash), umumiy porsiya hovuzi (`PortionPool`, yashirin `listed = false` qatorlar), xulosa/post/hisobot/admin va Mini App (oshpaz va mijoz). #27 (16-qadam) va #26 (`cook-bot-routing`) bilan kutilgan konfliktlar; rebase'da `Sets`/`SetTexts` migratsiyalari va `ModelSnapshot` qayta yaratiladi (`master` snapshot'idan, `sell_mode` standarti `separate`). Merge — egasi, boshqa PR'lardan keyin rebase bilan.
+- **#28 — Setlar (17-qadam)** (`step-17-sets` → `master`, 2026-12-07): set katalogi, menyu sotuv usuli (Alohida / Faqat set / Aralash), umumiy porsiya hovuzi (`PortionPool`, yashirin `listed = false` qatorlar), xulosa/post/hisobot/admin va Mini App (oshpaz va mijoz). #26 (`cook-bot-routing`) merge qilingach `master` shu branch'ga birlashtirildi; #27 (16-qadam) bilan kutilgan konfliktlar; rebase'da `Sets`/`SetTexts` migratsiyalari va `ModelSnapshot` qayta yaratiladi (`master` snapshot'idan, `sell_mode` standarti `separate`). Merge — egasi, boshqa PR'lardan keyin rebase bilan.
   **Egasining qo'lda sinovi (17-qadam):**
   - [ ] Taomlar → Setlar: "Tushlik set" (palov + 2 non) tuzish; tejash va foiz to'g'ri, narx yig'indidan qimmat bo'lsa ogohlantirish chiqadi, saqlanadi.
   - [ ] Aralash menyu: set + alohida palov (limit 20) + "Porsiya limitlari"da non; e'lon qilish; guruh postida bo'limlar, `↳` tarkib va kollaj.
@@ -28,6 +28,8 @@
   - [ ] Faqat set menyu: mijozda alohida taom yo'q, "Bugun menyu faqat setlar bilan."; e'londan keyin usulni o'zgartirib bo'lmaydi.
   - [ ] Xulosa (Mini App va bot): "Sotilgan setlar", oshxona jami manbasi bilan, qadoqlashda tarkib.
   - [ ] Hisobotda set "Set" belgisi bilan bitta qator; "Takrorlash" setni qayta savatga soladi.
+- **Oshpaz xabarlari o'z botidan** (`cook-bot-routing` → `master`, 2026-12-07): SPEC "Oshpazga xabarlar qaysi botdan", reja `docs/superpowers/plans/2026-12-07-cook-bot-routing.md`. `CookMessenger`: oshpaz boti faol va `cook_chat_access` bo'lsa ish xabarlari o'z botidan (`fallback_bot_id` = platforma; 403/400/401 da va urinishlar tugaganda qator (butun navbati bilan) ko'chadi), aks holda platforma + kuniga bir maslahat. Billing, suspend, ro'yxatdan o'tish, owner xabarlari platformada. Mavjud oshpazlar `cook_chat_access=false` bilan boshlaydi: egasi "Start bosing" xabarnomasini yuboradi. Follow-up: 16-qadamdagi `cook.receipt_uploaded` `CookMessenger`ga o'tishi kerak (qaysi PR avval merge bo'lishiga qarab).
+
 - **#25 — Til salomlashuvdan oldin so'raladi** (`bot-language-first` → `master`, 2026-12-07, egasining sinovidan): #23 (merge qilingan) ustidan. Platforma botida yangi odamning Telegram tili `uz`/`ru` bo'lmasa, `/start` avval faqat "Tilni tanlang / Выберите язык"ni beradi, tanlangach salomlashuv shu tilda keladi (`src_` saqlanadi), qayta so'ralmaydi; salomlashuv ostidagi til tugmalari olib tashlandi. `ru-RU` kabi kodlar endi rus (`TelegramLanguageCode`, Domain). Migratsiya yo'q. Merge — egasining Telegram sinovidan keyin.
 - **#2 — Dependabot: Npgsql 10.0.4 → 11.0.0** (`dependabot/nuget/Npgsql-11.0.0`). CI'ning beshala job'i o'tgan, lekin 2026-12-04 dagi eski `master` ustida. PR faqat `Npgsql`ni ko'taradi, `Npgsql.EntityFrameworkCore.PostgreSQL` esa 10.0.4 da qoladi. EF provider 10 Npgsql 10 uchun chiqarilgan, shuning uchun major versiyalarning bunday aralashishi xavfli. Odatda EF provider 11 chiqishini kutish kerak. Merge qilinmagan: egasi qaror qiladi.
 

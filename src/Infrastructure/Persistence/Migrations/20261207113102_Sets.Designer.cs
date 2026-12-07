@@ -12,8 +12,8 @@ using Oshpazim.Infrastructure.Persistence;
 namespace Oshpazim.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(OshpazimDbContext))]
-    [Migration("20261207104531_SetTexts")]
-    partial class SetTexts
+    [Migration("20261207113102_Sets")]
+    partial class Sets
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -535,10 +535,24 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("bot_id");
 
+                    b.Property<bool>("CookChatAccess")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("cook_chat_access");
+
+                    b.Property<DateTimeOffset?>("CookChatAccessAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cook_chat_access_at");
+
                     b.Property<long>("CookId")
                         .IsConcurrencyToken()
                         .HasColumnType("bigint")
                         .HasColumnName("cook_id");
+
+                    b.Property<DateTimeOffset?>("CookStartHintAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cook_start_hint_at");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -2497,6 +2511,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.Property<string>("FailureAlert")
                         .HasColumnType("jsonb")
                         .HasColumnName("failure_alert");
+
+                    b.Property<long?>("FallbackBotId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("fallback_bot_id");
 
                     b.Property<string>("LastError")
                         .HasColumnType("text")

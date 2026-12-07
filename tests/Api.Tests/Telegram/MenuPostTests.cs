@@ -686,7 +686,7 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
     private async Task<string> WaitForCookAlertAsync(CookApi api, Func<string, bool> match)
     {
         var call = await Telegram.WaitForAsync(
-            call => call.BotId == TelegramUpdates.PlatformBotId(fixture.Services) && call.Method == "sendMessage"
+            call => call.BotId == api.Cook.BotId && call.Method == "sendMessage" // the cook's own bot (cook_chat_access)
                 && call.Field("chat_id") == api.Cook.OwnerTelegramId.ToString(CultureInfo.InvariantCulture)
                 && match(call.Field("text") ?? ""),
             Wait);

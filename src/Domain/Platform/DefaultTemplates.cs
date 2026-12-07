@@ -27,9 +27,23 @@ public static class DefaultTemplates
 
     private static readonly Dictionary<string, Entry> Catalog = new(StringComparer.Ordinal)
     {
+        ["bot.cook_panel_button"] = new(
+            "Oshpaz paneli",
+            "Панель повара"),
         ["bot.cook_past_due"] = new(
             """Oshpazim: {period} uchun {amount} so'm hali to'lanmagan, hisobingiz "to'lov kechikkan" holatiga o'tdi. Ishlashda davom etasiz.{card}""",
             "Oshpazim: {amount} сум за {period} ещё не оплачены, ваш аккаунт переведён в статус «оплата просрочена». Вы продолжаете работать.{card}"),
+        ["bot.cook_welcome"] = new(
+            """
+            Salom, {name}! Bu sizning botingiz. Endi deadline xulosasi, buyurtmalar va eslatmalar shu yerga keladi.
+            /today — bugungi holat
+            /summary — xulosa
+            """,
+            """
+            Здравствуйте, {name}! Это ваш бот. Теперь итоги после дедлайна, заказы и напоминания будут приходить сюда.
+            /today — состояние на сегодня
+            /summary — итоги
+            """),
         ["bot.deadline_reminder"] = new(
             "{cook}: buyurtma qabuli {time} da yopiladi, 15 daqiqa qoldi.",
             "{cook}: приём заказов закроется в {time}, осталось 15 минут."),
@@ -200,6 +214,15 @@ public static class DefaultTemplates
         ["cook.group_linked"] = new(
             """Botingiz "{group}" guruhiga ulandi.""",
             """Ваш бот подключён к группе "{group}"."""),
+        ["cook.hint.broken"] = new(
+            "Botingiz @{username} hozir ishlamayapti, shuning uchun xabar shu yerga keldi. Yordam: {support}",
+            "Ваш бот @{username} сейчас не работает, поэтому сообщение пришло сюда. Помощь: {support}"),
+        ["cook.hint.button"] = new(
+            "Botni ochish",
+            "Открыть бота"),
+        ["cook.hint.start"] = new(
+            "Xabarlar endi @{username} botingizdan keladi. Botni oching va Start bosing.",
+            "Сообщения теперь приходят из вашего бота @{username}. Откройте бота и нажмите «Запустить» (Start)."),
         ["cook.late_order"] = new(
             """
             Qo'shimcha buyurtma ({date}): {name}, {address}: {items}. Jami {total} so'm.
@@ -564,8 +587,8 @@ public static class DefaultTemplates
             "Siz ro'yxatdan o'tgansiz, lekin botingiz hali yaratilmagan. Tugmani bosing va Telegram'da tasdiqlang.",
             "Вы зарегистрированы, но бот ещё не создан. Нажмите кнопку и подтвердите в Telegram."),
         ["platform.bot_ready"] = new(
-            "Botingiz tayyor: @{username}. Uni mijozlaringiz guruhiga qo'shing: menyu shu guruhga chiqadi.",
-            "Ваш бот готов: @{username}. Добавьте его в группу ваших клиентов: меню будет выходить в эту группу."),
+            "Botingiz tayyor: @{username}. Avval uni oching va Start bosing: xulosa, buyurtmalar va eslatmalar shu botga keladi. Keyin uni mijozlaringiz guruhiga qo'shing: menyu shu guruhga chiqadi.",
+            "Ваш бот готов: @{username}. Сначала откройте его и нажмите «Запустить» (Start): итоги, заказы и напоминания будут приходить в этот бот. Затем добавьте его в группу ваших клиентов: меню будет выходить в эту группу."),
         ["platform.create_bot_button"] = new(
             "Botimni yaratish",
             "Создать моего бота"),
@@ -602,6 +625,9 @@ public static class DefaultTemplates
         ["platform.registered"] = new(
             "Tabriklaymiz, {name}! Siz ro'yxatdan o'tdingiz, sinov davri {trial_days} kun. Endi botingizni yarating: tugmani bosing va Telegram'da tasdiqlang.",
             "Поздравляем, {name}! Вы зарегистрированы, пробный период — {trial_days} дн. Теперь создайте своего бота: нажмите кнопку и подтвердите в Telegram."),
+        ["platform.today_moved"] = new(
+            "Bu endi botingizda: @{username}. Uni oching va {command} yozing.",
+            "Это теперь в вашем боте: @{username}. Откройте его и отправьте {command}."),
         ["platform.welcome"] = new(
             "Assalomu alaykum! Bu Oshpazim — uy oshpazlari uchun buyurtma platformasi. Ro'yxatdan o'tsangiz, o'z botingiz bo'ladi: menyu mijozlaringiz guruhiga chiqadi, buyurtmalar, bonus va qarzlar o'zi hisoblanadi.",
             "Здравствуйте! Это Oshpazim — платформа заказов для домашних поваров. После регистрации у вас будет свой бот: меню выходит в группу ваших клиентов, заказы, бонусы и долги считаются сами."),
