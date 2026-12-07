@@ -156,6 +156,8 @@ export const ru: Record<MessageKey, string> = {
   code_not_an_image: 'Это не фото',
   code_unsupported_format: 'Только JPEG, PNG или WebP',
   code_too_many_pixels: 'Слишком большое разрешение',
+  code_dish_archived: 'Архивное блюдо нельзя добавить в сет',
+  code_dish_not_found: 'Блюдо не найдено в каталоге',
   code_images_unavailable: 'Хранилище фото сейчас недоступно',
   code_file_required: 'Выберите фото',
   code_already_ordered: 'У клиента уже есть заказ — измените его',

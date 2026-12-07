@@ -37,7 +37,9 @@ internal sealed record CustomerWorld(
     long MenuId,
     long PlovItemId,
     long SaladItemId,
-    long PlovDishId);
+    long PlovDishId,
+    long SaladDishId,
+    long SetId);
 
 internal sealed record SeededCustomer(long UserId, long TelegramId, long? ProfileId, string Token);
 
@@ -109,10 +111,19 @@ internal static class CustomerApi
             new GroupAddress { CookId = cook.CookId, GroupId = otherGroup.Id, AddressId = otherAddress.Id });
         await db.SaveChangesAsync(Ct);
 
+        // Step 17: a catalog set (not on the menu): Plov + Salat for 38 000.
+        var lunch = new DishSet { CookId = cook.CookId, Name = "Tushlik set", Price = 38_000 };
+        db.Add(lunch);
+        await db.SaveChangesAsync(Ct);
+        db.AddRange(
+            new DishSetItem { CookId = cook.CookId, SetId = lunch.Id, DishId = plov.Id, Qty = 1 },
+            new DishSetItem { CookId = cook.CookId, SetId = lunch.Id, DishId = salad.Id, Qty = 1 });
+        await db.SaveChangesAsync(Ct);
+
         var refs = services.GetRequiredService<GroupRefs>();
         return new CustomerWorld(
             cook, group.Id, refs.Create(group.Id), otherGroup.Id, refs.Create(otherGroup.Id), address.Id, otherAddress.Id, inactive.Id,
-            menu.Id, plovItem.Id, saladItem.Id, plov.Id);
+            menu.Id, plovItem.Id, saladItem.Id, plov.Id, salad.Id, lunch.Id);
     }
 
     /// <summary>A Telegram user with a Mini App token for the world's bot, with or without a profile at the cook.</summary>

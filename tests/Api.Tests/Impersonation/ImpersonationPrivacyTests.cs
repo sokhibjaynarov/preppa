@@ -337,6 +337,7 @@ public sealed class ImpersonationPrivacyTests(ApiPostgresFixture fixture)
             ["/api/cook/customers/{id:long}"] = world.PhoneCustomerId,
             ["/api/cook/customers/{id:long}/addresses/{addressId:long}"] = world.PersonalAddressId,
             ["/api/cook/dishes/{id:long}"] = world.Base.PlovDishId,
+            ["/api/cook/sets/{id:long}"] = world.Base.SetId,
             ["/api/cook/groups/{id:long}"] = world.Base.GroupId,
             ["/api/cook/menus/{id:long}"] = world.Base.MenuId,
             ["/api/cook/menus/{id:long}/addresses/{addressId:long}"] = world.Base.AddressId,

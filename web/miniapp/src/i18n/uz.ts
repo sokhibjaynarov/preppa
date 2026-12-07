@@ -154,6 +154,8 @@ export const uz = {
   code_not_an_image: 'Bu fayl rasm emas',
   code_unsupported_format: 'Faqat JPEG, PNG yoki WebP',
   code_too_many_pixels: "Rasm o'lchami juda katta",
+  code_dish_archived: "Arxivdagi taomni setga qo'shib bo'lmaydi",
+  code_dish_not_found: 'Taom katalogda topilmadi',
   code_images_unavailable: 'Rasm saqlash hozir ishlamayapti',
   code_file_required: 'Rasmni tanlang',
   code_already_ordered: 'Bu mijozning buyurtmasi bor — uni tahrirlang',
