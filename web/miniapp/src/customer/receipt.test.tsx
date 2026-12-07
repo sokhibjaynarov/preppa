@@ -214,4 +214,33 @@ describe('card receipt (customer)', () => {
     expect(within(section).queryByRole('button', { name: 'Galereyadan' })).not.toBeInTheDocument()
     expect(within(section).queryByLabelText('Galereyadan')).not.toBeInTheDocument()
   })
+
+  it('a photo over 10 MB is refused before any upload', async () => {
+    const user = userEvent.setup()
+    const { api, calls } = fakeApi(routes(cardOrder()))
+    renderCustomer(api)
+    const section = await openOrder(user)
+    const big = new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'katta.jpg', { type: 'image/jpeg' })
+    await user.upload(within(section).getByLabelText('Galereyadan'), big)
+    expect(within(section).getByRole('alert')).toHaveTextContent('Rasm 10 MB dan katta')
+    expect(within(section).queryByRole('img')).not.toBeInTheDocument()
+    expect(calls.some((call) => call.method === 'FORM')).toBe(false)
+  })
+
+  it('a receipt waiting for the cook is read again until decided', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      let order = cardOrder({ receipts: [receipt()], receiptAttemptsLeft: 4 })
+      const { api } = fakeApi(routes(order, { 'GET /api/customer/orders/40': () => order, 'BLOB /api/customer/orders/40/receipts/3/image': new Blob(['x']) }))
+      renderCustomer(api)
+      const section = await openOrder(user)
+      expect(within(section).getByText('Tasdiq kutilmoqda')).toBeInTheDocument()
+      order = cardOrder({ paidStatus: 'paid', receipts: [receipt({ status: 'confirmed' })], receiptAttemptsLeft: 4 })
+      await vi.advanceTimersByTimeAsync(15_000)
+      expect(await within(section).findByText("To'lov qabul qilindi")).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

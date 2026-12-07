@@ -15,6 +15,8 @@ import { CustomerError } from './ui.tsx'
 
 /** The formats the server takes; an iPhone turns a HEIC photo into JPEG for this list. */
 const accept = 'image/jpeg,image/png,image/webp'
+/** The server's limit: a bigger photo is refused here, before minutes of upload on a phone. */
+const maxBytes = 10 * 1024 * 1024
 
 const pill: Record<CustomerReceipt['status'], { tone: PillTone; text: () => string }> = {
   pending: { tone: 'warning', text: () => t('receiptPendingPill') },
@@ -34,6 +36,7 @@ export function ReceiptSection({ order }: { order: CustomerOrder }) {
   const camera = useRef<HTMLInputElement>(null)
   const gallery = useRef<HTMLInputElement>(null)
   const [picked, setPicked] = useState<Picked | null>(null)
+  const [tooLarge, setTooLarge] = useState(false)
   const receipts = order.receipts ?? []
   const [latest, ...earlier] = receipts
   const attemptsLeft = order.receiptAttemptsLeft ?? 0
@@ -61,6 +64,8 @@ export function ReceiptSection({ order }: { order: CustomerOrder }) {
     event.target.value = ''
     if (!file) return
     send.reset()
+    setTooLarge(file.size > maxBytes)
+    if (file.size > maxBytes) return
     setPicked({ file, url: URL.createObjectURL(file), requestId: globalThis.crypto.randomUUID() })
   }
   const pickers = (
@@ -120,6 +125,7 @@ export function ReceiptSection({ order }: { order: CustomerOrder }) {
           )}
           {canSend && (
             <>
+              {tooLarge && <Alert text={t('code_too_large')} />}
               <div className="grid grid-cols-2 gap-2">
                 <Button onClick={() => camera.current?.click()}>{t('receiptCamera')}</Button>
                 <Button onClick={() => gallery.current?.click()}>{t('receiptGallery')}</Button>
