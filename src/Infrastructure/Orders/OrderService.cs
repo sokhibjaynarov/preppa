@@ -335,7 +335,7 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
 
         if (menu!.Status == MenuStatus.Closed)
         {
-            return await ChangeAfterCloseAsync(order!, menu, request, actorUserId, transaction, beforeCommit, cancellationToken);
+            return await ChangeAfterCloseAsync(order!, menu, request, actorUserId, receipt, transaction, beforeCommit, cancellationToken);
         }
 
         var customer = await db.CookCustomers.AsNoTracking()
@@ -556,6 +556,7 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
         DailyMenu menu,
         ChangeOrderRequest request,
         long? actorUserId,
+        PaymentReceipt? receipt,
         Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction transaction,
         Func<Order, OrderResult, CancellationToken, Task>? beforeCommit,
         CancellationToken cancellationToken)
@@ -637,6 +638,13 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
                 OrderId = order.Id,
                 CreatedBy = actorUserId,
             });
+        }
+
+        // A waiting receipt for an order that is no longer paid by card is turned down by the system (as before the close):
+        // otherwise the cook could confirm it and pay a cash order "by card".
+        if (receipt?.Status == ReceiptStatus.Pending && order.PaymentMethod != OrderPaymentMethod.Card)
+        {
+            PaymentReceipts.RejectBySystem(receipt, clock.GetUtcNow());
         }
 
         db.OrderItems.RemoveRange(oldItems);

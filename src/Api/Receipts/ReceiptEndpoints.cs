@@ -32,7 +32,9 @@ public static class ReceiptEndpoints
     public static IEndpointRouteBuilder MapReceiptEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var customer = endpoints.MapGroup("/api/customer/orders").RequireCustomerTenant();
-        customer.MapPost("{id:long}/receipts", UploadAsync).AsPhotoUpload().RequireRateLimiting(RateLimits.Receipts);
+        // The body is held in memory (at most 11 MB): above 64 KB ASP.NET Core would spool the plaintext image to a temp file.
+        customer.MapPost("{id:long}/receipts", UploadAsync).AsPhotoUpload().RequireRateLimiting(RateLimits.Receipts)
+            .WithMetadata(new RequestFormLimitsAttribute { MemoryBufferThreshold = (int)CookPhotos.MaxRequestBytes });
         customer.MapGet("{id:long}/receipts/{receiptId:long}/image", CustomerImageAsync);
 
         var cook = endpoints.MapGroup("/api/cook/orders").RequireCookTenant();
