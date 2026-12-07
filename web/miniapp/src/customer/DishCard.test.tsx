@@ -27,6 +27,14 @@ function Card({ item = plov, max = 3, start = 0 }: { item?: CustomerMenuItem; ma
 }
 
 describe('DishCard', () => {
+  it('the "Qo\'shish" button and the stepper that replaces it are the same width (no jump when a dish is added)', async () => {
+    render(<Card />)
+    const add = screen.getByRole('button', { name: /Plov/ })
+    expect(add).toHaveClass('w-32')
+    await userEvent.setup().click(add)
+    expect(screen.getByRole('group', { name: 'Plov' })).toHaveClass('w-32')
+  })
+
   it('leaves no empty photo space for a dish without a photo', () => {
     const { container } = render(<Card />)
     expect(container.querySelector('img')).toBeNull()
