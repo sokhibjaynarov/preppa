@@ -26,6 +26,13 @@ function Figure({ label, value, negative }: { label: string; value: ReactNode; n
  */
 function Chart({ buckets, selected }: { buckets: ReportBucket[]; selected: string }) {
   const top = Math.max(1, ...buckets.map((bucket) => bucket.sales))
+  if (buckets.every((bucket) => bucket.sales === 0)) {
+    return (
+      <div data-chart className="mb-3 rounded-card bg-tg-section px-4 py-4 text-center text-tg-hint">
+        {t('reportsNoSales')}
+      </div>
+    )
+  }
   return (
     <div data-chart aria-hidden="true" className="mb-3 flex h-24 items-end gap-0.5 rounded-card bg-tg-section p-3">
       {buckets.map((bucket) => (

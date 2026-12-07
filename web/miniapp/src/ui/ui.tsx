@@ -331,11 +331,11 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
   return (
     <fieldset className="mb-3 grid min-w-0 gap-1">
       <legend className="mb-1 text-sm text-tg-hint">{label}</legend>
-      <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col items-stretch gap-1 border border-tg-line bg-tg-bg p-1">
+      <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col items-stretch gap-1 rounded-[calc(var(--radius-control)+0.25rem)] bg-tg-hint/15 p-1">
         {options.map((option) => (
           <label
             key={option.value}
-            className={`grid cursor-pointer place-items-center px-1 text-sm font-semibold has-checked:bg-tg-button has-checked:text-tg-button-text has-focus-visible:outline-2 has-focus-visible:outline-tg-link ${controlBox}`}
+            className={`grid cursor-pointer place-items-center px-1 text-sm font-semibold has-checked:bg-tg-button has-checked:text-tg-button-text has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-tg-link ${controlBox}`}
           >
             <input type="radio" className="sr-only" name={name} value={option.value} checked={option.value === value} onChange={() => onChange(option.value)} />
             {option.label}

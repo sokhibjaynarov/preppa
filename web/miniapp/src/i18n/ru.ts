@@ -529,6 +529,7 @@ export const ru: Record<MessageKey, string> = {
   reportsPersonal: 'Личные адреса',
   reportsUnpaid: 'Неоплаченная сумма',
   reportsUnpaidRow: 'Клиентов: {customers} · Клиенты и долги',
+  reportsNoSales: 'Продаж за этот период нет',
   reportsEmpty: 'За этот период заказов нет',
   courierTitle: 'Доставка',
   languageNameUz: "O'z",
