@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { ReportBucket, ReportGranularity } from '../../api/types.ts'
 import { formatPeriod, money } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
+import { StatusPill } from '../../ui/display.tsx'
 import { List, Row, RowButton } from '../../ui/list.tsx'
 import { Empty, ErrorText, Loading, Screen, Section, Segmented } from '../../ui/ui.tsx'
 import { useReports } from '../queries.ts'
@@ -132,8 +133,11 @@ export function ReportsScreen() {
           ) : (
             <List label={t('reportsDishes')}>
               {report.dishes.map((dish) => (
-                <Row key={dish.dishId}>
-                  <span className="block font-semibold">{dish.name}</span>
+                <Row key={dish.isSet ? `set-${dish.setId}` : `dish-${dish.dishId}`}>
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold">{dish.name}</span>
+                    {dish.isSet && <StatusPill tone="accent">{t('setPill')}</StatusPill>}
+                  </span>
                   <span className="block text-[13px] text-tg-hint">{t('reportsDishRow', { qty: String(dish.qty), sum: money(dish.total) })}</span>
                 </Row>
               ))}

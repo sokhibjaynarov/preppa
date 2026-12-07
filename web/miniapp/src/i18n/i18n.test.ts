@@ -5,8 +5,9 @@ import { t } from './index.ts'
 import { ru } from './ru.ts'
 import { uz } from './uz.ts'
 
-// Quantity suffix of a dish ("2 x"), and the language switcher's own names ("O'z", "Рус" read the same in both).
-const sameInRussian = new Set<string>(['dishQty', 'lang_uz', 'lang_ru', 'languageNameUz', 'languageNameRu'])
+// Quantity suffix of a dish ("2 x"), the language switcher's own names ("O'z", "Рус" read the same in both), and a
+// set's "name: count" / "name: composition" lines (step 17).
+const sameInRussian = new Set<string>(['dishQty', 'kitchenSource', 'packingSet', 'lang_uz', 'lang_ru', 'languageNameUz', 'languageNameRu'])
 
 describe('i18n', () => {
   it('has every Uzbek key in Russian and nothing extra', () => {

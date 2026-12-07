@@ -26,7 +26,7 @@ export function DishPick({
   return (
     <li className={`mb-2 rounded-card border-2 ${checked ? 'border-tg-button bg-tg-button/10' : 'border-transparent bg-tg-bg'}`}>
       <label className="flex min-h-16 cursor-pointer items-center gap-3 p-2 has-focus-visible:outline-2 has-focus-visible:outline-tg-link">
-        <input type="checkbox" className="peer sr-only" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+        <input type="checkbox" aria-label={name} className="peer sr-only" checked={checked} onChange={(event) => onChange(event.target.checked)} />
         <DishThumb name={name} url={photoUrl} />
         <span className="min-w-0 flex-1">
           <span className="block font-semibold break-words">{name}</span>
