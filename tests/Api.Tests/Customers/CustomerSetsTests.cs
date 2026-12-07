@@ -171,6 +171,22 @@ public sealed class CustomerSetsTests(ApiPostgresFixture fixture)
         Assert.Equal([new TopDish("Tushlik set", 3, 3 * SetWorld.SetPrice, IsSet: true), new TopDish("Plov", 1, 30_000)], activity.TopDishes);
     }
 
+    [Fact]
+    public async Task CookMenu_RowsCarryPoolRemainingAndReason()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services, plovLimit: 5);
+        var sets = await SetWorld.AddLunchSetAsync(Services, world, breadLimit: 1);
+        using var cook = CookClient(fixture, world.Cook);
+
+        var menu = (await cook.GetFromJsonAsync<MenuResponse>($"/api/cook/menus/{world.MenuId}", CustomerApi.Json(Services), Ct))!;
+
+        var set = menu.Items.Single(item => item.Id == sets.SetRowId);
+        Assert.Equal(((int?)0, true, "Non"), (set.Remaining, set.SoldOut || set.Remaining == 0, set.SoldOutReason));
+        var plov = menu.Items.Single(item => item.Id == world.PlovItemId);
+        Assert.Equal(((int?)5, (string?)null), (plov.Remaining, plov.SoldOutReason));
+        Assert.False(menu.Items.Single(item => item.Id == sets.BreadRowId).Listed);
+    }
+
     private static void AssertSetLine(MenuItemKind kind, long? setId, List<MenuSetComponentResponse>? components, SetMenu sets)
     {
         Assert.Equal((MenuItemKind.Set, (long?)sets.SetId), (kind, setId));

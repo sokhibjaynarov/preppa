@@ -51,6 +51,8 @@ public sealed record MenuSetComponentResponse(long DishId, string Name, int Qty)
 
 /// <param name="Category">Null on a set row.</param>
 /// <param name="Listed">False on a hidden portion row of a set component (step 17); true on set rows.</param>
+/// <param name="Remaining">Portions left by the shared pool (a set: the least over itself and its dishes); null when unlimited.</param>
+/// <param name="SoldOutReason">A sold-out set: <c>set</c> or the name of the dish that ran out.</param>
 public sealed record MenuItemResponse(
     long Id,
     long? DishId,
@@ -64,7 +66,9 @@ public sealed record MenuItemResponse(
     MenuItemKind Kind,
     long? SetId,
     bool Listed,
-    List<MenuSetComponentResponse> Components);
+    List<MenuSetComponentResponse> Components,
+    int? Remaining = null,
+    string? SoldOutReason = null);
 
 public sealed record MenuPostResponse(long GroupId, string Title, MenuPostStatus Status, string? Error);
 
@@ -940,6 +944,7 @@ public static class CookMenuEndpoints
             .OrderBy(row => row.Item.SetId == null).ThenBy(row => row.Dish!.Category).ThenBy(row => row.Item.Id)
             .ToListAsync(cancellationToken);
         var components = await ComponentsAsync(db, items.Where(row => row.Set is not null).Select(row => row.Item.Id).ToList(), cancellationToken);
+        var pool = await MenuPool.LoadAsync(db, id, cancellationToken);
         var posts = await db.MenuPosts.AsNoTracking().Where(post => post.MenuId == id)
             .Join(db.TgGroups, post => post.GroupId, group => group.Id, (post, group) => new { post, group.Title })
             .OrderBy(row => row.post.GroupId)
@@ -948,14 +953,15 @@ public static class CookMenuEndpoints
 
         return new MenuResponse(
             menu.Id, menu.Date, menu.DeadlineAt, menu.DeliveryFrom, menu.DeliveryTo, menu.Status, menu.PublishAt,
-            items.Select(row => ToResponse(row, components, urls)).ToList(), posts, menu.SellMode);
+            items.Select(row => ToResponse(row, components, urls, pool.State(row.Item.Id))).ToList(), posts, menu.SellMode);
     }
 
     private static async Task<MenuItemResponse> LoadItemAsync(OshpazimDbContext db, long itemId, ImageUrls urls, CancellationToken cancellationToken)
     {
         var row = await ItemsQuery(db).SingleAsync(row => row.Item.Id == itemId, cancellationToken);
         var components = await ComponentsAsync(db, row.Set is null ? [] : [row.Item.Id], cancellationToken);
-        return ToResponse(row, components, urls);
+        var pool = await MenuPool.LoadAsync(db, row.Item.MenuId, cancellationToken);
+        return ToResponse(row, components, urls, pool.State(row.Item.Id));
     }
 
     /// <summary>
@@ -987,7 +993,7 @@ public static class CookMenuEndpoints
         return rows.ToLookup(row => row.MenuItemId, row => new MenuSetComponentResponse(row.DishId, row.Name, row.Qty));
     }
 
-    private static MenuItemResponse ToResponse(ItemRow row, ILookup<long, MenuSetComponentResponse> components, ImageUrls urls) => new(
+    private static MenuItemResponse ToResponse(ItemRow row, ILookup<long, MenuSetComponentResponse> components, ImageUrls urls, PoolState state) => new(
         row.Item.Id,
         row.Item.DishId,
         row.Dish?.Name ?? row.Set!.Name,
@@ -1000,7 +1006,9 @@ public static class CookMenuEndpoints
         row.Set is null ? MenuItemKind.Dish : MenuItemKind.Set,
         row.Item.SetId,
         row.Item.Listed,
-        components[row.Item.Id].ToList());
+        components[row.Item.Id].ToList(),
+        state.Remaining,
+        state.Reason);
 
     /// <summary>A member-init projection (not a positional record), so EF can still filter and order on it.</summary>
     private sealed class ItemRow
