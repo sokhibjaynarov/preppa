@@ -152,7 +152,22 @@ public sealed record CustomerOrderResponse(
     OrderPaymentMethod PaymentMethod,
     PaidStatus PaidStatus,
     string? Comment,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    List<CustomerReceiptResponse> Receipts,
+    int ReceiptAttemptsLeft);
+
+/// <summary>A card receipt the customer sent (step 16), as the customer sees it; newest first on the order.</summary>
+/// <param name="CardLast4">The cook's card when it was sent (the card may have changed since).</param>
+/// <param name="RejectReason">The cook's plain-text reason; shown as text, never as markup.</param>
+public sealed record CustomerReceiptResponse(
+    long Id,
+    Oshpazim.Domain.Finance.ReceiptStatus Status,
+    long AmountAtUpload,
+    string? CardLast4,
+    string? CardHolder,
+    string? RejectReason,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? DecidedAt);
 
 /// <param name="CreditLimitExceeded">Accepted over the credit limit (the cook only warns).</param>
 public sealed record CustomerPlacedOrderResponse(CustomerOrderResponse Order, bool CreditLimitExceeded);

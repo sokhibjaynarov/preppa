@@ -4,37 +4,41 @@ using Oshpazim.Infrastructure.Receipts;
 
 namespace Oshpazim.Tests.Shared;
 
-/// <summary>The private receipts bucket for tests: encrypted objects in memory, with R2 outages on demand.</summary>
+/// <summary>
+/// The private receipts bucket for tests: encrypted objects in memory, with R2 outages on demand. Outages are set per key
+/// prefix (a cook's <c>{cookId}/</c>), so parallel tests sharing one host do not trip each other.
+/// </summary>
 public sealed class InMemoryReceiptStore : IReceiptStore
 {
     private readonly ConcurrentDictionary<string, byte[]> _objects = new();
-    private int _failPuts;
-    private int _failGets;
-    private int _failDeletes;
+    private readonly ConcurrentDictionary<(string Operation, string Prefix), int> _faults = new();
+    private readonly ConcurrentQueue<string> _deleted = new();
 
     public IReadOnlyDictionary<string, byte[]> Objects => _objects;
 
     public bool IsConfigured => true;
 
-    public List<string> Deleted { get; } = [];
+    /// <summary>Every key a delete was called for (also missing ones).</summary>
+    public IReadOnlyCollection<string> Deleted => _deleted;
 
-    /// <summary>The next <paramref name="count"/> writes fail as if R2 were down.</summary>
-    public void FailPuts(int count = int.MaxValue) => Volatile.Write(ref _failPuts, count);
+    /// <summary>The next <paramref name="count"/> writes under <paramref name="prefix"/> fail as if R2 were down.</summary>
+    public void FailPuts(string prefix = "", int count = int.MaxValue) => _faults[("put", prefix)] = count;
 
-    public void FailGets(int count = int.MaxValue) => Volatile.Write(ref _failGets, count);
+    public void FailGets(string prefix = "", int count = int.MaxValue) => _faults[("get", prefix)] = count;
 
-    public void FailDeletes(int count = int.MaxValue) => Volatile.Write(ref _failDeletes, count);
+    public void FailDeletes(string prefix = "", int count = int.MaxValue) => _faults[("delete", prefix)] = count;
 
-    public void Heal()
+    public void Heal(string prefix = "")
     {
-        Volatile.Write(ref _failPuts, 0);
-        Volatile.Write(ref _failGets, 0);
-        Volatile.Write(ref _failDeletes, 0);
+        foreach (var operation in new[] { "put", "get", "delete" })
+        {
+            _faults.TryRemove((operation, prefix), out _);
+        }
     }
 
     public Task PutAsync(string key, byte[] content, CancellationToken cancellationToken)
     {
-        if (Take(ref _failPuts))
+        if (Take("put", key))
         {
             return Task.FromException(new ImageStoreUnavailableException(new TimeoutException()));
         }
@@ -45,7 +49,7 @@ public sealed class InMemoryReceiptStore : IReceiptStore
 
     public Task<byte[]?> GetAsync(string key, CancellationToken cancellationToken)
     {
-        if (Take(ref _failGets))
+        if (Take("get", key))
         {
             return Task.FromException<byte[]?>(new ImageStoreUnavailableException(new TimeoutException()));
         }
@@ -55,37 +59,38 @@ public sealed class InMemoryReceiptStore : IReceiptStore
 
     public Task DeleteAsync(string key, CancellationToken cancellationToken)
     {
-        if (Take(ref _failDeletes))
+        if (Take("delete", key))
         {
             return Task.FromException(new ImageStoreUnavailableException(new TimeoutException()));
         }
 
         _objects.TryRemove(key, out _);
-        lock (Deleted)
-        {
-            Deleted.Add(key);
-        }
-
+        _deleted.Enqueue(key);
         return Task.CompletedTask;
     }
 
     /// <summary>Replaces a stored object's bytes (a tampered or corrupted object).</summary>
     public void Overwrite(string key, byte[] content) => _objects[key] = content;
 
-    private static bool Take(ref int counter)
+    private bool Take(string operation, string key)
     {
-        while (true)
+        foreach (var ((op, prefix), _) in _faults)
         {
-            var current = Volatile.Read(ref counter);
-            if (current <= 0)
+            if (op != operation || !key.StartsWith(prefix, StringComparison.Ordinal))
             {
-                return false;
+                continue;
             }
 
-            if (Interlocked.CompareExchange(ref counter, current == int.MaxValue ? current : current - 1, current) == current)
+            while (_faults.TryGetValue((op, prefix), out var left) && left > 0)
             {
-                return true;
+                var next = left == int.MaxValue ? left : left - 1;
+                if (_faults.TryUpdate((op, prefix), next, left))
+                {
+                    return true;
+                }
             }
         }
+
+        return false;
     }
 }

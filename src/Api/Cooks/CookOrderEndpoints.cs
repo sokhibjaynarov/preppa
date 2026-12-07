@@ -30,6 +30,7 @@ public sealed record OrderItemResponse(long MenuItemId, string Name, int Qty, lo
 /// <param name="CustomerPhone">Masked for a support admin acting as the cook (<see cref="CookViewer.Phone"/>).</param>
 /// <param name="AddressName">Null when <see cref="CookOrderAddress.Hidden"/> (an admin acting as the cook, a personal address).</param>
 /// <param name="Paid">Paid on the order so far, from the ledger (payments less refunds); never above <paramref name="Total"/>.</param>
+/// <param name="Receipt">Step 16: the state of the order's newest card receipt (the list badge); null: none sent.</param>
 public sealed record CookOrderDetail(
     long Id,
     long MenuId,
@@ -49,7 +50,29 @@ public sealed record CookOrderDetail(
     PaidStatus PaidStatus,
     string? Comment,
     DateTimeOffset CreatedAt,
-    long Paid);
+    long Paid,
+    ReceiptStatus? Receipt = null);
+
+/// <summary>A card receipt as the cook reviews it (step 16).</summary>
+/// <param name="CardChanged">The cook's card changed since the receipt was sent (it shows the card it was sent to).</param>
+/// <param name="AmountChanged">A waiting receipt whose order total changed since it was sent: a confirm takes the current total.</param>
+public sealed record CookReceiptResponse(
+    long Id,
+    ReceiptStatus Status,
+    long AmountAtUpload,
+    long? ConfirmedAmount,
+    string? CardLast4,
+    string? CardHolder,
+    bool CardChanged,
+    bool AmountChanged,
+    string? RejectReason,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? DecidedAt);
+
+/// <param name="Receipts">Newest first: the live one (if any) and the rejected attempts.</param>
+/// <param name="AttemptsLeft">Receipts the customer may still send for the order.</param>
+/// <param name="Card">The cook's card now; null: none set.</param>
+public sealed record CookReceiptsResponse(CookOrderDetail Order, List<CookReceiptResponse> Receipts, int AttemptsLeft, Customers.PaymentCardResponse? Card);
 
 /// <param name="CreditLimitExceeded">Accepted over the customer's credit limit: the cook only warns.</param>
 /// <param name="Refunded">Given back to the customer by this cancel or edit (what was paid over the new total); 0 otherwise.</param>
@@ -218,7 +241,7 @@ public static class CookOrderEndpoints
             actorUserId: user.GetUserId(),
             beforeCommit: async (order, cancelled, ct) =>
             {
-                if (cancelled.AfterClose)
+                if (cancelled.AfterClose || cancelled.Refunded > 0) // step 16: a confirmed receipt refunded before the close
                 {
                     await TellCustomerCancelledAsync(db, texts, outbox, order, cancelled.Refunded, ct);
                 }
@@ -363,6 +386,7 @@ public static class CookOrderEndpoints
         OrderError.RequestIdInUse => CookProblems.Conflict("request_id_in_use", "This request id belongs to another order."),
         OrderError.OrderNotEditable => CookProblems.Conflict("order_not_editable", "The order can no longer be changed."),
         OrderError.OrderAddressLocked => CookProblems.Conflict("order_address_locked", "After the close the address cannot change."),
+        OrderError.ReceiptConfirmed => CookProblems.Conflict("receipt_confirmed", "The cook confirmed the card receipt: ask the cook to change the order."),
         _ => throw new ArgumentOutOfRangeException(nameof(result), result.Error, null),
     };
 
@@ -383,6 +407,10 @@ public static class CookOrderEndpoints
             .GroupBy(entry => entry.OrderId!.Value)
             .Select(group => new { OrderId = group.Key, Sum = group.Sum(entry => entry.Amount) })
             .ToDictionaryAsync(row => row.OrderId, row => row.Sum, cancellationToken);
+        var receipts = await db.PaymentReceipts.AsNoTracking().Where(receipt => ids.Contains(receipt.OrderId))
+            .GroupBy(receipt => receipt.OrderId)
+            .Select(group => group.OrderByDescending(receipt => receipt.Id).Select(receipt => new { receipt.OrderId, receipt.Status }).First())
+            .ToDictionaryAsync(row => row.OrderId, row => row.Status, cancellationToken);
 
         return orders
             .OrderBy(row => ids.IndexOf(row.order.Id))
@@ -397,7 +425,8 @@ public static class CookOrderEndpoints
                     row.order.Status,
                     [.. itemsByOrder[row.order.Id]],
                     row.order.Subtotal, row.order.DeliveryFee, row.order.Discount, row.order.Total, row.order.PaymentMethod,
-                    row.order.PaidStatus, row.order.Comment, row.order.CreatedAt, paid.GetValueOrDefault(row.order.Id));
+                    row.order.PaidStatus, row.order.Comment, row.order.CreatedAt, paid.GetValueOrDefault(row.order.Id),
+                    receipts.TryGetValue(row.order.Id, out var receipt) ? receipt : null);
             })
             .ToList();
     }

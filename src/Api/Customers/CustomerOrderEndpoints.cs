@@ -151,7 +151,8 @@ public static class CustomerOrderEndpoints
                 AllowedSharedAddressIds = await CustomerAddressView.GroupSharedIdsAsync(db, groupRefs, request.Group, cancellationToken),
             },
             cancellationToken,
-            beforeCommit: (order, changed, ct) => AlertCreditLimitAsync(db, alerts, time, profile!, order, changed, ct));
+            beforeCommit: (order, changed, ct) => AlertCreditLimitAsync(db, alerts, time, profile!, order, changed, ct),
+            byCustomer: true);
         if (result.Error is not null)
         {
             return Problem(result);
@@ -171,7 +172,7 @@ public static class CustomerOrderEndpoints
             return TypedResults.NotFound();
         }
 
-        var result = await orders.CancelAsync(id, cancellationToken);
+        var result = await orders.CancelAsync(id, cancellationToken, byCustomer: true);
         if (result.Error is not null)
         {
             return Problem(result);
@@ -288,6 +289,10 @@ public static class CustomerOrderEndpoints
             .Join(db.Dishes, row => row.DishId, dish => dish.Id, (row, dish) => new { row.item, row.DishId, dish.Name })
             .ToListAsync(cancellationToken);
         var itemsByOrder = items.ToLookup(row => row.item.OrderId);
+        var receipts = (await db.PaymentReceipts.AsNoTracking().Where(receipt => ids.Contains(receipt.OrderId))
+                .OrderByDescending(receipt => receipt.Id)
+                .ToListAsync(cancellationToken))
+            .ToLookup(receipt => receipt.OrderId);
 
         return orders
             .OrderBy(row => ids.IndexOf(row.order.Id))
@@ -313,7 +318,9 @@ public static class CustomerOrderEndpoints
                 entry.row.order.PaymentMethod,
                 entry.row.order.PaidStatus,
                 entry.row.order.Comment,
-                entry.row.order.CreatedAt))
+                entry.row.order.CreatedAt,
+                [.. receipts[entry.row.order.Id].Select(Receipts.ReceiptEndpoints.ForCustomer)],
+                Math.Max(0, Domain.Finance.PaymentReceipt.AttemptsPerOrder - receipts[entry.row.order.Id].Count())))
             .ToList();
     }
 }

@@ -85,6 +85,8 @@ public static class DependencyInjection
         services.AddScoped<Users.TelegramUserStore>();
         services.AddScoped<Orders.OrderService>();
         services.AddScoped<Orders.OrderPayments>();
+        services.AddScoped<Orders.PaymentReceipts>();
+        services.AddScoped<ReceiptRetention>();
         services.AddScoped<Orders.CustomerPayments>();
         services.AddScoped<Menus.MenuCloser>();
         services.AddScoped<Courier.CourierLinks>();

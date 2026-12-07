@@ -41,7 +41,7 @@ public sealed partial class CustomerIsolationTests(ApiPostgresFixture fixture)
         NoVictimData,
     }
 
-    private sealed record Victim(SeededCustomer Customer, long OrderId, Guid ClientRequestId, long MenuId, long AddressId, Guid AddressRequestId);
+    private sealed record Victim(SeededCustomer Customer, long OrderId, Guid ClientRequestId, long MenuId, long AddressId, Guid AddressRequestId, long ReceiptId);
 
     private sealed record Probe(Expect Expect, Func<HttpClient, Victim, CustomerWorld, Task<HttpResponseMessage>> Send);
 
@@ -85,6 +85,10 @@ public sealed partial class CustomerIsolationTests(ApiPostgresFixture fixture)
             Ct)),
         ["POST /api/customer/orders/{id:long}/cancel"] = new(Expect.NotFound, (client, victim, _) => client.PostAsJsonAsync(
             $"/api/customer/orders/{victim.OrderId}/cancel", new { }, Ct)),
+        ["POST /api/customer/orders/{id:long}/receipts"] = new(Expect.NotFound, (client, victim, _) => Receipts.ReceiptWorld.UploadWith(
+            client, victim.OrderId, Receipts.ReceiptWorld.Jpeg(200, 200), Guid.NewGuid())),
+        ["GET /api/customer/orders/{id:long}/receipts/{receiptId:long}/image"] = new(Expect.NotFound, (client, victim, _) => client.GetAsync(
+            $"/api/customer/orders/{victim.OrderId}/receipts/{victim.ReceiptId}/image", Ct)),
         ["GET /api/customer/balance"] = new(Expect.NoVictimData, (client, _, _) => client.GetAsync("/api/customer/balance", Ct)),
     };
 
@@ -174,7 +178,8 @@ public sealed partial class CustomerIsolationTests(ApiPostgresFixture fixture)
             Lat = VictimLat, Lng = 69.2, ReceivedAt = DateTimeOffset.UtcNow,
         });
         await db.SaveChangesAsync(Ct);
-        return new Victim(customer, orderId, requestId, victimWorld.MenuId, addressId, addressRequestId);
+        var receiptId = await Receipts.ReceiptSeed.AddAsync(Services, victimWorld.Cook.CookId, customer.ProfileId!.Value, orderId, customer.UserId);
+        return new Victim(customer, orderId, requestId, victimWorld.MenuId, addressId, addressRequestId, receiptId);
     }
 
     private async Task<string> SnapshotAsync(Victim victim)
@@ -187,8 +192,10 @@ public sealed partial class CustomerIsolationTests(ApiPostgresFixture fixture)
         var profile = await db.CookCustomers.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.Id == victim.Customer.ProfileId, Ct);
         var address = await db.Addresses.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.Id == victim.AddressId, Ct);
         var location = await db.LocationRequests.AsNoTracking().SingleAsync(row => row.UserId == victim.Customer.UserId, Ct);
+        var receipts = await db.PaymentReceipts.IgnoreQueryFilters().AsNoTracking().Where(row => row.OrderId == victim.OrderId)
+            .Select(row => $"{row.Id}:{row.Status}").ToListAsync(Ct);
         return $"{location.Lat}|{location.ReceivedAt}|{order.Status}|{order.Total}|{order.Comment}|{order.PaymentMethod}|{string.Join(',', items)}|{profile.DefaultAddressId}|{profile.RemindersEnabled}|{profile.DebtRemindersEnabled}|{profile.CanMessage}"
-            + $"|{address.Name}|{address.AddressText}|{address.Active}";
+            + $"|{address.Name}|{address.AddressText}|{address.Active}|{string.Join(',', receipts)}";
     }
 
     /// <summary>

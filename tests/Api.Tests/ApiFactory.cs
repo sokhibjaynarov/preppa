@@ -1,4 +1,5 @@
 using Oshpazim.Infrastructure.Images;
+using Oshpazim.Infrastructure.Receipts;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -49,6 +50,9 @@ public sealed class ApiFactory(
     /// <summary>The image store of this host (in memory).</summary>
     public InMemoryImageStore Images { get; } = new();
 
+    /// <summary>The private receipts bucket of this host (in memory; objects are the encrypted bytes).</summary>
+    public InMemoryReceiptStore Receipts { get; } = new();
+
     /// <summary><c>Admin:PanelUrl</c>: owner-bot replies link cooks to it.</summary>
     public const string AdminPanelUrl = "https://admin.oshpazim.test";
 
@@ -67,6 +71,10 @@ public sealed class ApiFactory(
         builder.UseSetting("R2:SecretAccessKey", "test-secret");
         builder.UseSetting("R2:Bucket", "oshpazim-test");
         builder.UseSetting("R2:PublicBaseUrl", ImageBaseUrl);
+
+        // Step 16: receipts in their own (in-memory) private bucket, encrypted with a test key.
+        builder.UseSetting("Receipts:Bucket", "oshpazim-receipts-test");
+        builder.UseSetting("Receipts:EncryptionKey", TestSettings.ReceiptsEncryptionKey);
 
         // No Hangfire: every host shares one database, and a job run would close or remind another test's menus.
         // Tests run the jobs themselves, for their own cook only (RunOnceAsync).
@@ -93,6 +101,8 @@ public sealed class ApiFactory(
             services.AddSingleton(new TelegramHttp(Telegram));
             services.RemoveAll<IImageStore>();
             services.AddSingleton<IImageStore>(Images);
+            services.RemoveAll<IReceiptStore>();
+            services.AddSingleton<IReceiptStore>(Receipts);
 
             // Telegram's pace (25 a second per bot, one a second per private chat) is the gateway's (BotGatewayTests). Here every test owner
             // gets every test's owner alert through one shared outbox, 16 chats at a time: at the real pace the owner
