@@ -30,7 +30,7 @@ public sealed class ReceiptUploadTests(ApiPostgresFixture fixture)
         Assert.Equal(stored.Length, row.SizeBytes);
         Assert.True(stored.AsSpan().IndexOf("WEBP"u8) < 0, "the bucket must hold only ciphertext");
 
-        // One platform bot message to the cook per upload.
+        // One cook message per upload (through CookMessenger).
         var cookMessage = Assert.Single(await w.CookMessagesAsync(), text => text.Contains("65 000", StringComparison.Ordinal) && text.Contains("Aziz", StringComparison.Ordinal));
         Assert.Contains($"#{w.OrderId}", cookMessage, StringComparison.Ordinal);
 

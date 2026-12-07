@@ -9,7 +9,6 @@ using Oshpazim.Api.Customers;
 using Oshpazim.Api.Deadlines;
 using Oshpazim.Api.Telegram;
 using Oshpazim.Api.Telegram.Outbox;
-using Oshpazim.Api.Telegram.Platform;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Orders;
@@ -59,7 +58,7 @@ public static class ReceiptEndpoints
         OshpazimDbContext db,
         PaymentReceipts receipts,
         ReceiptFiles files,
-        PlatformAlerts alerts,
+        CookMessenger messenger,
         AfterCommit afterCommit,
         CancellationToken cancellationToken)
     {
@@ -117,7 +116,7 @@ public static class ReceiptEndpoints
             user.GetUserId(),
             requestId,
             stored,
-            (receipt, order, ct) => alerts.NotifyCookAsync(
+            (receipt, order, ct) => messenger.NotifyAsync(
                 order.CookId,
                 "cook.receipt_uploaded",
                 null,
