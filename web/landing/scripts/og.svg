@@ -6,19 +6,19 @@
       <path d="M12 4.5c-1.2 1.4 1.2 2.6 0 4M16.5 4.5c-1.2 1.4 1.2 2.6 0 4M21 4.5c-1.2 1.4 1.2 2.6 0 4"/>
       <path d="M4 13h24"/><path d="M6 13c0 6.1 4.5 10.5 10 10.5S26 19.1 26 13"/><path d="M11 27.5h10"/>
     </g>
-    <text x="76" y="40" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="34" font-weight="800" fill="#14211b">Oshpazim</text>
+    <text x="76" y="40" font-family="Segoe UI, Noto Sans, Helvetica Neue, Arial, sans-serif" font-size="34" font-weight="800" fill="#14211b">Oshpazim</text>
   </g>
-  <g font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#14211b">
+  <g font-family="Segoe UI, Noto Sans, Helvetica Neue, Arial, sans-serif" fill="#14211b">
     <text x="80" y="250" font-size="68" font-weight="800">Buyurtmalar</text>
     <text x="80" y="330" font-size="68" font-weight="800">Telegram’da oʻzi</text>
     <text x="80" y="410" font-size="68" font-weight="800">yigʻilsin</text>
-    <text x="80" y="480" font-size="28" fill="#33413a">Menyu Telegram guruhda, roʻyxatlar va toʻlovlar hisobi tayyor.</text>
+    <text x="80" y="480" font-size="28" fill="#33413a">Menyu guruhda, roʻyxatlar va toʻlovlar hisobi tayyor.</text>
   </g>
   <g transform="translate(80 520)">
     <rect width="300" height="56" rx="12" fill="#1f6f4a"/>
-    <text x="150" y="37" text-anchor="middle" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="24" font-weight="700" fill="#fff">Bepul sinab koʻrish</text>
+    <text x="150" y="37" text-anchor="middle" font-family="Segoe UI, Noto Sans, Helvetica Neue, Arial, sans-serif" font-size="24" font-weight="700" fill="#fff">Bepul sinab koʻrish</text>
   </g>
-  <g transform="translate(860 70)" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif">
+  <g transform="translate(860 70)" font-family="Segoe UI, Noto Sans, Helvetica Neue, Arial, sans-serif">
     <rect width="270" height="490" rx="36" fill="#15201b"/>
     <rect x="8" y="8" width="254" height="474" rx="29" fill="#dfe9e2"/>
     <path d="M8 37a29 29 0 0 1 29-29h196a29 29 0 0 1 29 29v41H8z" fill="#fff"/>
@@ -34,7 +34,7 @@
       <text x="34" y="202">Mastava</text><text x="236" y="202" text-anchor="end" font-weight="700">28 000</text>
       <text x="34" y="226">Achchiq-chuchuk</text><text x="236" y="226" text-anchor="end" font-weight="700">12 000</text>
     </g>
-    <text x="34" y="256" font-size="11" fill="#55635c">Qabul 10:30 gacha · yetkazish 12:30–13:00</text>
+    <text x="34" y="256" font-size="10.5" fill="#55635c">Qabul 10:30 gacha · yetkazish 12:30–13:00</text>
     <rect x="30" y="272" width="210" height="96" rx="10" fill="#f3f5f2"/>
     <text x="42" y="296" font-size="12" font-weight="700" fill="#14211b">IT Park, 3-qavat</text>
     <text x="228" y="296" text-anchor="end" font-size="12" font-weight="700" fill="#14211b">7 / 10</text>
