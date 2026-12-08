@@ -8,6 +8,7 @@ import { StatusPill } from '../ui/display.tsx'
 import type { PillTone } from '../ui/display.tsx'
 import { Icon } from '../ui/Icon.tsx'
 import { ReceiptImage } from '../ui/ReceiptImage.tsx'
+import { shrinkPhoto } from '../ui/shrinkPhoto.ts'
 import { Alert, Button, Section, Status } from '../ui/ui.tsx'
 import { customerKeys } from './queries.ts'
 import { useCustomerSession } from './routes.ts'
@@ -15,7 +16,7 @@ import { CustomerError } from './ui.tsx'
 
 /** The formats the server takes; an iPhone turns a HEIC photo into JPEG for this list. */
 const accept = 'image/jpeg,image/png,image/webp'
-/** The server's limit: a bigger photo is refused here, before minutes of upload on a phone. */
+/** The server's limit, checked after the photo is made small: only what the phone could not shrink can still be refused. */
 const maxBytes = 10 * 1024 * 1024
 
 const pill: Record<CustomerReceipt['status'], { tone: PillTone; text: () => string }> = {
@@ -37,6 +38,7 @@ export function ReceiptSection({ order }: { order: CustomerOrder }) {
   const gallery = useRef<HTMLInputElement>(null)
   const [picked, setPicked] = useState<Picked | null>(null)
   const [tooLarge, setTooLarge] = useState(false)
+  const [preparing, setPreparing] = useState(false)
   const receipts = order.receipts ?? []
   const [latest, ...earlier] = receipts
   const attemptsLeft = order.receiptAttemptsLeft ?? 0
@@ -59,19 +61,27 @@ export function ReceiptSection({ order }: { order: CustomerOrder }) {
   const open = !latest || latest.status === 'rejected'
   const canSend = open && attemptsLeft > 0 && order.status !== 'cancelled' && order.paymentMethod === 'card' && !preview
   const imagePath = (receipt: CustomerReceipt) => `/api/customer/orders/${order.id}/receipts/${receipt.id}/image`
-  const choose = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
+  // The photo is made small on the phone first (a few hundred KB instead of megabytes, no GPS): see shrinkPhoto.
+  const choose = async (event: ChangeEvent<HTMLInputElement>) => {
+    const original = event.target.files?.[0]
     event.target.value = ''
-    if (!file) return
+    if (!original) return
     send.reset()
-    setTooLarge(file.size > maxBytes)
-    if (file.size > maxBytes) return
+    setTooLarge(false)
+    setPreparing(true)
+    const file = await shrinkPhoto(original)
+    setPreparing(false)
+    if (file.size > maxBytes) {
+      setTooLarge(true)
+      return
+    }
     setPicked({ file, url: URL.createObjectURL(file), requestId: globalThis.crypto.randomUUID() })
   }
+  const onChoose = (event: ChangeEvent<HTMLInputElement>) => void choose(event)
   const pickers = (
     <>
-      <input ref={camera} type="file" accept={accept} capture="environment" className="sr-only" tabIndex={-1} aria-label={t('receiptCamera')} onChange={choose} />
-      <input ref={gallery} type="file" accept={accept} className="sr-only" tabIndex={-1} aria-label={t('receiptGallery')} onChange={choose} />
+      <input ref={camera} type="file" accept={accept} capture="environment" className="sr-only" tabIndex={-1} aria-label={t('receiptCamera')} onChange={onChoose} />
+      <input ref={gallery} type="file" accept={accept} className="sr-only" tabIndex={-1} aria-label={t('receiptGallery')} onChange={onChoose} />
     </>
   )
 
@@ -81,7 +91,7 @@ export function ReceiptSection({ order }: { order: CustomerOrder }) {
         <>
           <img src={picked.url} alt={t('receiptSelectedAlt')} className="mb-3 max-h-[60vh] w-full rounded-card object-contain" />
           <div className="mb-3 grid grid-cols-2 gap-2">
-            <Button onClick={() => gallery.current?.click()} disabled={send.isPending}>
+            <Button onClick={() => gallery.current?.click()} disabled={send.isPending || preparing}>
               {t('receiptReplace')}
             </Button>
             <Button variant="danger" onClick={() => setPicked(null)} disabled={send.isPending}>
@@ -144,8 +154,12 @@ export function ReceiptSection({ order }: { order: CustomerOrder }) {
             <>
               {tooLarge && <Alert text={t('code_too_large')} />}
               <div className="grid grid-cols-2 gap-2">
-                <Button onClick={() => camera.current?.click()}>{t('receiptCamera')}</Button>
-                <Button onClick={() => gallery.current?.click()}>{t('receiptGallery')}</Button>
+                <Button onClick={() => camera.current?.click()} disabled={preparing}>
+                  {t('receiptCamera')}
+                </Button>
+                <Button onClick={() => gallery.current?.click()} disabled={preparing}>
+                  {t('receiptGallery')}
+                </Button>
               </div>
               {latest && <p className="mt-2 text-sm text-tg-hint">{t('receiptAttemptsLeft', { count: String(attemptsLeft) })}</p>}
               {pickers}

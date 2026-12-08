@@ -18,6 +18,8 @@ type Receipt = { id: number; status: 'pending' | 'confirmed' | 'rejected'; rejec
 class Backend {
   receipts: Receipt[] = []
   uploads: string[] = []
+  /** The photo part of each upload: its content type and bytes, as the server would get them. */
+  files: { name: string; type: string; bytes: Buffer }[] = []
   /** False: the customer has not ordered yet (the cart). */
   ordered = true
   private nextId = 1
@@ -80,6 +82,12 @@ class Backend {
       const body = request.postDataBuffer()?.toString('latin1') ?? ''
       const id = /name="clientRequestId"\r\n\r\n([^\r]+)/.exec(body)?.[1] ?? ''
       this.uploads.push(id)
+      const part = /name="file"; filename="([^"]*)"\r\nContent-Type: ([^\r]+)\r\n\r\n/.exec(body)
+      if (part) {
+        const start = part.index + part[0].length
+        const end = body.indexOf('\r\n--', start)
+        this.files.push({ name: part[1], type: part[2], bytes: Buffer.from(body.slice(start, end), 'latin1') })
+      }
       const receipt: Receipt = { id: this.nextId++, status: 'pending', rejectReason: null, createdAt: '2026-12-08T06:26:00Z' }
       this.receipts.push(receipt)
       return route.fulfill({ status: 201, json: this.customerOrder().receipts[0] })
@@ -142,6 +150,20 @@ async function sendReceipt(page: Page) {
   return section
 }
 
+/** Width and height from a JPEG's SOF marker. */
+function jpegSize(bytes: Buffer): { width: number; height: number } {
+  let at = 2
+  while (at < bytes.length) {
+    const marker = bytes[at + 1]
+    const length = bytes.readUInt16BE(at + 2)
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      return { height: bytes.readUInt16BE(at + 5), width: bytes.readUInt16BE(at + 7) }
+    }
+    at += 2 + length
+  }
+  throw new Error('no SOF marker')
+}
+
 async function cookReceipt(page: Page) {
   await page.getByRole('navigation').getByRole('button', { name: 'Buyurtmalar', exact: true }).click()
   await page.getByRole('button', { name: "Chekni ko'rish" }).click()
@@ -172,6 +194,38 @@ for (const width of WIDTHS) {
       await expectLayout(customer, 'cart with card')
       await expectTapTargets(customer, 'cart with card')
       await shot(customer, width, browserName, '00-mijoz-savat-karta')
+    })
+
+    test('a big camera photo leaves the phone as a JPEG of at most 1600 px', async ({ browser, browserName }) => {
+      const backend = new Backend()
+      const customer = await open(browser, backend, 'customer', width)
+      const section = await customerOrder(customer)
+      // A 3200×2400 photo drawn by the browser itself, so the engine under test decodes and shrinks it.
+      const big = await customer.evaluate(() => {
+        const canvas = document.createElement('canvas')
+        canvas.width = 3200
+        canvas.height = 2400
+        const context = canvas.getContext('2d')!
+        const gradient = context.createLinearGradient(0, 0, 3200, 2400)
+        gradient.addColorStop(0, 'rgb(240, 240, 240)')
+        gradient.addColorStop(1, 'rgb(30, 60, 120)')
+        context.fillStyle = gradient
+        context.fillRect(0, 0, 3200, 2400)
+        context.fillStyle = 'rgb(0, 0, 0)'
+        context.font = '200px sans-serif'
+        context.fillText('72 000', 400, 1200)
+        return canvas.toDataURL('image/png').split(',')[1]
+      })
+      await section.getByLabel('Galereyadan').setInputFiles({ name: 'IMG_0001.png', mimeType: 'image/png', buffer: Buffer.from(big, 'base64') })
+      await expect(section.getByRole('img', { name: 'Tanlangan chek rasmi' })).toBeVisible()
+      await section.getByRole('button', { name: 'Chekni yuborish' }).click()
+      await expect(section.getByText('Tasdiq kutilmoqda')).toBeVisible()
+      expect(backend.files).toHaveLength(1)
+      expect(backend.files[0].type).toBe('image/jpeg')
+      expect(backend.files[0].name).toBe('IMG_0001.jpg')
+      // Playwright's WebKit hands the route an empty file part (the request body of a Blob is not exposed): the size is
+      // read where the engine gives the bytes, and the unit tests pin the 1600 px rule itself.
+      if (browserName !== 'webkit') expect(jpegSize(backend.files[0].bytes)).toEqual({ width: 1600, height: 1200 })
     })
 
     test('card receipt: sent, accepted by the cook, the order is paid', async ({ browser, browserName }) => {

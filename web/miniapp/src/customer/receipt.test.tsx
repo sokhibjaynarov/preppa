@@ -231,6 +231,30 @@ describe('card receipt (customer)', () => {
     expect(within(section).queryByLabelText('Galereyadan')).not.toBeInTheDocument()
   })
 
+  it('makes a big camera photo small on the phone and sends the small JPEG (a 12 MB photo is no longer refused)', async () => {
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 4032, height: 3024, close: vi.fn() })))
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ fillRect: vi.fn(), drawImage: vi.fn() } as unknown as CanvasRenderingContext2D)
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((callback, type) => callback(new Blob([new Uint8Array(350_000)], { type })))
+    try {
+      const user = userEvent.setup()
+      const { api, calls } = fakeApi(routes(cardOrder(), { 'FORM /api/customer/orders/40/receipts': receipt() }))
+      renderCustomer(api)
+      const section = await openOrder(user)
+
+      const big = new File([new Uint8Array(12 * 1024 * 1024)], 'IMG_0042.jpg', { type: 'image/jpeg' })
+      await user.upload(within(section).getByLabelText('Suratga olish'), big)
+      expect(await within(section).findByRole('img', { name: 'Tanlangan chek rasmi' })).toBeInTheDocument()
+      expect(within(section).queryByRole('alert')).not.toBeInTheDocument()
+      await user.click(within(section).getByRole('button', { name: 'Chekni yuborish' }))
+
+      const sent = (calls.find((call) => call.method === 'FORM')!.body as FormData).get('file') as File
+      expect([sent.type, sent.size, sent.name]).toEqual(['image/jpeg', 350_000, 'IMG_0042.jpg'])
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  // Only where the phone cannot shrink it (jsdom has no createImageBitmap): the original goes, and the server's limit holds.
   it('a photo over 10 MB is refused before any upload', async () => {
     const user = userEvent.setup()
     const { api, calls } = fakeApi(routes(cardOrder()))
