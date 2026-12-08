@@ -22,8 +22,8 @@ menu_id=$("$@" <<SQL | grep -E '^[0-9]+$' | head -n 1
 WITH owner AS (
   INSERT INTO users (telegram_user_id, first_name, language) VALUES ($telegram_id, 'Smoke deadline', 'uz') RETURNING id
 ), cook AS (
-  INSERT INTO cooks (owner_user_id, display_name, status, work_days, credit_allowed, credit_block)
-  SELECT id, 'Smoke deadline cook', 'trial', '{1,2,3,4,5,6,7}', false, false FROM owner
+  INSERT INTO cooks (owner_user_id, display_name, status, work_days)
+  SELECT id, 'Smoke deadline cook', 'trial', '{1,2,3,4,5,6,7}' FROM owner
   RETURNING id
 )
 INSERT INTO daily_menus (cook_id, date, deadline_at, status, close_failures)
