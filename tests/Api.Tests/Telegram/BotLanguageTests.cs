@@ -34,8 +34,8 @@ public sealed class BotLanguageTests(ApiPostgresFixture fixture)
         await DeliverToPlatformAsync(client, Text(user, "/language"));
         var prompt = (await PlatformMessagesAsync(telegramId)).Single();
         Assert.Equal(Standard("platform.language_prompt", Language.Uz), prompt.Field("text"));
-        Assert.Equal(["lang:uz", "lang:ru"], CallbackData(prompt, row: 0));
-        Assert.Equal(["O'zbekcha", "Русский"], ButtonTexts(prompt, row: 0));
+        Assert.Equal(["lang:uz", "lang:ru", "lang:en"], CallbackData(prompt, row: 0));
+        Assert.Equal(["O'zbekcha", "Русский", "English"], ButtonTexts(prompt, row: 0));
         Assert.Null(await LanguageOfAsync(telegramId));
 
         await DeliverToPlatformAsync(client, Callback(user, "lang:ru"));
@@ -78,11 +78,11 @@ public sealed class BotLanguageTests(ApiPostgresFixture fixture)
 
         await DeliverToPlatformAsync(client, Text(user, "/start src_landing"));
 
-        // Only the bilingual question: no Uzbek welcome the person may not read.
+        // Only the three-language question: no Uzbek welcome the person may not read (Telegram "en" is not picked for them).
         var prompt = (await PlatformMessagesAsync(telegramId)).Single();
         Assert.Equal(Standard("platform.language_prompt", Language.Uz), prompt.Field("text"));
         Assert.Single(Rows(prompt));
-        Assert.Equal(["lang:uz:landing", "lang:ru:landing"], CallbackData(prompt, row: 0));
+        Assert.Equal(["lang:uz:landing", "lang:ru:landing", "lang:en:landing"], CallbackData(prompt, row: 0));
         Assert.Null(await LanguageOfAsync(telegramId));
 
         await DeliverToPlatformAsync(client, Callback(user, "lang:ru:landing"));
@@ -93,6 +93,51 @@ public sealed class BotLanguageTests(ApiPostgresFixture fixture)
         Assert.Equal(Standard("platform.welcome", Language.Ru), messages[2].Field("text"));
         Assert.Single(Rows(messages[2]));
         Assert.Equal(["reg:landing"], CallbackData(messages[2], row: 0));
+    }
+
+    /// <summary>
+    /// Step 18: English only when picked. Someone whose Telegram speaks English is asked (three buttons); <c>lang:en</c>
+    /// saves <c>users.language = en</c> and the welcome and later texts come in English.
+    /// </summary>
+    [Fact]
+    public async Task Pick_English_SavesIt_AndTheWelcomeAndLaterTextsAreEnglish()
+    {
+        var user = User(ApiSeed.NextTelegramId(), languageCode: "en");
+        var telegramId = user["id"]!.GetValue<long>();
+        using var client = fixture.CreateClient();
+        await DeliverToPlatformAsync(client, Text(user, "/start src_landing"));
+        Assert.Null(await LanguageOfAsync(telegramId));
+
+        await DeliverToPlatformAsync(client, Callback(user, "lang:en:landing"));
+
+        Assert.Equal(Language.En, await LanguageOfAsync(telegramId));
+        var messages = await PlatformMessagesAsync(telegramId);
+        Assert.Equal(3, messages.Count);
+        Assert.Equal("Language: English. Messages will now come in English.", messages[1].Field("text"));
+        Assert.Equal(Standard("platform.welcome", Language.En), messages[2].Field("text"));
+        Assert.StartsWith("Hello! This is Oshpazim", messages[2].Field("text"), StringComparison.Ordinal);
+        Assert.Equal(["reg:landing"], CallbackData(messages[2], row: 0));
+        Assert.Equal(["I'm a cook"], ButtonTexts(messages[2], row: 0));
+
+        await DeliverToPlatformAsync(client, Text(user, "/language"));
+        var prompt = (await PlatformMessagesAsync(telegramId))[^1];
+        Assert.Equal(["O'zbekcha", "Русский", "English"], ButtonTexts(prompt, row: 0));
+    }
+
+    [Fact]
+    public async Task Pick_English_OnACookBot_SavesIt()
+    {
+        var cook = await ApiSeed.SeedCookAsync(fixture.Services);
+        var customer = User(ApiSeed.NextTelegramId(), languageCode: "ru");
+        var telegramId = customer["id"]!.GetValue<long>();
+        using var client = fixture.CreateClient();
+
+        await DeliverAsync(client, cook.BotId, cook.WebhookSecret, Callback(customer, "lang:en"));
+
+        Assert.Equal(Language.En, await LanguageOfAsync(telegramId));
+        Assert.Equal(
+            Standard("bot.language_saved", Language.En),
+            (await Outbox.MessagesAsync(fixture.Factory, cook.BotId, telegramId))[^1].Field("text"));
     }
 
     [Fact]
@@ -143,7 +188,7 @@ public sealed class BotLanguageTests(ApiPostgresFixture fixture)
 
         var prompt = (await PlatformMessagesAsync(user["id"]!.GetValue<long>())).Single();
         Assert.Equal(Standard("platform.language_prompt", Language.Uz), prompt.Field("text"));
-        Assert.Equal(["lang:uz", "lang:ru"], CallbackData(prompt, row: 0));
+        Assert.Equal(["lang:uz", "lang:ru", "lang:en"], CallbackData(prompt, row: 0));
     }
 
     [Fact]
@@ -181,7 +226,8 @@ public sealed class BotLanguageTests(ApiPostgresFixture fixture)
     }
 
     [Theory]
-    [InlineData("lang:en")]
+    [InlineData("lang:fr")]
+    [InlineData("lang:EN")]
     [InlineData("lang:")]
     [InlineData("lang")]
     [InlineData("lang:RU")]
@@ -211,7 +257,7 @@ public sealed class BotLanguageTests(ApiPostgresFixture fixture)
         await DeliverAsync(client, cook.BotId, cook.WebhookSecret, Text(customer, "/language"));
         var prompt = (await Outbox.MessagesAsync(fixture.Factory, cook.BotId, telegramId)).Single();
         Assert.Equal(Standard("bot.language_prompt", Language.Uz), prompt.Field("text"));
-        Assert.Equal(["lang:uz", "lang:ru"], CallbackData(prompt, row: 0));
+        Assert.Equal(["lang:uz", "lang:ru", "lang:en"], CallbackData(prompt, row: 0));
 
         await DeliverAsync(client, cook.BotId, cook.WebhookSecret, Callback(customer, "lang:ru"));
         Assert.Equal(Language.Ru, await LanguageOfAsync(telegramId));
@@ -247,7 +293,7 @@ public sealed class BotLanguageTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
-    public void TryParse_ReadsOnlyUzAndRu_WithAnOptionalSource()
+    public void TryParse_ReadsUzRuAndEn_WithAnOptionalSource()
     {
         Assert.True(BotLanguage.TryParse("lang:uz", out var uz, out var none));
         Assert.Equal((Language.Uz, (string?)null), (uz, none));
@@ -256,7 +302,9 @@ public sealed class BotLanguageTests(ApiPostgresFixture fixture)
         Assert.True(BotLanguage.TryParse("lang:ru:", out _, out var empty));
         Assert.Null(empty);
         Assert.False(BotLanguage.TryParse("reg:landing", out _, out _));
-        Assert.False(BotLanguage.TryParse("lang:en:landing", out _, out var dropped));
+        Assert.True(BotLanguage.TryParse("lang:en:landing", out var en, out var enSource));
+        Assert.Equal((Language.En, "landing"), (en, enSource));
+        Assert.False(BotLanguage.TryParse("lang:fr:landing", out _, out var dropped));
         Assert.Null(dropped);
     }
 

@@ -125,7 +125,14 @@ public sealed class DeadlineSummary(OshpazimDbContext db, BotTexts texts)
 
     private static readonly NumberFormatInfo Money = new() { NumberGroupSeparator = " ", NumberGroupSizes = [3] };
 
-    public static string Format(long amount) => amount.ToString("#,0", Money);
+    private static readonly NumberFormatInfo EnglishMoney = new() { NumberGroupSeparator = ",", NumberGroupSizes = [3] };
+
+    /// <summary>
+    /// A bot text's amount in the text's language: "72 000" in Uzbek and Russian, "72,000" in English (owner, 2026-12-08;
+    /// the English templates add "UZS").
+    /// </summary>
+    public static string Format(long amount, Language language) =>
+        amount.ToString("#,0", language == Language.En ? EnglishMoney : Money);
 
     public static string Items(IEnumerable<SummaryLine> lines) =>
         string.Join(", ", lines.Select(line => string.Create(CultureInfo.InvariantCulture, $"{line.Name} × {line.Qty}")));
@@ -209,7 +216,7 @@ public sealed class DeadlineSummary(OshpazimDbContext db, BotTexts texts)
 
         var head = new StringBuilder()
             .AppendLine(Text(t, data.Final ? "cook.summary.title" : "cook.summary.title_current", ("date", date)))
-            .Append(Text(t, "cook.summary.totals", ("orders", Count(data.Orders.Count)), ("total", Format(data.Total))));
+            .Append(Text(t, "cook.summary.totals", ("orders", Count(data.Orders.Count)), ("total", Format(data.Total, language))));
         if (data.Orders.Count == 0)
         {
             head.AppendLine().AppendLine().Append(Text(t, "cook.summary.empty"));
@@ -262,7 +269,7 @@ public sealed class DeadlineSummary(OshpazimDbContext db, BotTexts texts)
             var cash = data.CashFor(address.Id);
             if (cash > 0)
             {
-                delivery.AppendLine().Append(Text(t, "cook.summary.cash", ("amount", Format(cash))));
+                delivery.AppendLine().Append(Text(t, "cook.summary.cash", ("amount", Format(cash, language))));
             }
         }
 

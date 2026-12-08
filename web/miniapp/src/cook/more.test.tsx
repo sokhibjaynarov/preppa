@@ -1,7 +1,8 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { CookSettings, Group, Address } from '../api/types.ts'
+import { setLanguage } from '../i18n/index.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCook } from '../test/renderCook.tsx'
 
@@ -25,6 +26,8 @@ const settings: CookSettings = {
 }
 
 describe("More (Ko'proq)", () => {
+  afterEach(() => setLanguage(null))
+
   it('opens addresses, bonus rules, groups and settings', async () => {
     const user = userEvent.setup()
     const { api } = fakeApi({ 'GET /api/cook/addresses': [itPark] })
@@ -125,6 +128,29 @@ describe("More (Ko'proq)", () => {
       defaultDeliveryFee: 8000,
     })
     expect(screen.getByText('Sinov davri')).toBeInTheDocument()
+  })
+
+  it('lists the three languages, each in its own language, and the panel follows the saved one', async () => {
+    const user = userEvent.setup()
+    let current: CookSettings = settings
+    const { api, calls } = fakeApi({
+      'GET /api/cook/settings': () => current,
+      'PUT /api/cook/settings': (body: unknown) => {
+        current = { ...current, language: (body as { language: 'en' }).language }
+        return current
+      },
+    })
+
+    renderCook(api, { name: 'settings' })
+    const picker = await screen.findByLabelText('Til')
+    expect(within(picker).getAllByRole('option').map((option) => option.textContent)).toEqual(["O'zbekcha", 'Русский', 'English'])
+    await user.selectOptions(picker, 'en')
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+
+    expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({ language: 'en' })
+    expect(await screen.findByLabelText('Language')).toHaveValue('en')
+    expect(screen.getByText('Trial')).toBeInTheDocument()
+    expect(document.documentElement.lang).toBe('en')
   })
 
   it('a card number with a typo or too few digits is not saved', async () => {

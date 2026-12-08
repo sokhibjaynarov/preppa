@@ -1,11 +1,27 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { setLanguage, t } from './i18n/index.ts'
+import { toNumber } from './ui/helpers.ts'
 import { addDays, countdown, date, money, tashkentInstant, tashkentToday, time } from './format.ts'
 
 describe('format', () => {
+  afterEach(() => setLanguage(null))
+
   it('groups so\'m by thousands with spaces', () => {
     expect(money(30000)).toBe('30 000')
     expect(money(1250000)).toBe('1 250 000')
     expect(money(900)).toBe('900')
+  })
+
+  it('groups English amounts en-US style, with UZS after them', () => {
+    setLanguage('en')
+    expect(money(72000)).toBe('72,000')
+    expect(money(1250000)).toBe('1,250,000')
+    expect(money(-10000)).toBe('\u221210,000')
+    expect(t('sum', { sum: money(72000) })).toBe('72,000 UZS')
+    // An amount field prefilled with money() reads back as the same number.
+    expect(toNumber(money(1250000))).toBe(1250000)
+    setLanguage('ru')
+    expect(t('sum', { sum: money(72000) })).toBe('72 000 сум')
   })
 
   it('shows instants as Tashkent wall time (UTC+5)', () => {

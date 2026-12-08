@@ -4,12 +4,16 @@ import { currentLanguage } from './i18n/index.ts'
 
 const TASHKENT_OFFSET_MS = 5 * 60 * 60 * 1000
 
-/** 30000 → "30 000"; a negative amount (a refund day) keeps its sign as a real minus: −10000 → "−10 000". */
+/**
+ * 30000 → "30 000" ("30,000" in English, en-US grouping); a negative amount (a refund day) keeps its sign as a real
+ * minus: −10000 → "−10 000". Grouped by hand: Chrome has no Uzbek ICU data for `Intl`.
+ */
 export function money(value: number): string {
   const whole = Math.trunc(value)
+  const separator = currentLanguage() === 'en' ? ',' : ' '
   const digits = Math.abs(whole)
     .toString()
-    .replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
+    .replace(/\B(?=(\d{3})+(?!\d))/g, separator)
   return whole < 0 ? `\u2212${digits}` : digits
 }
 
@@ -71,19 +75,32 @@ const monthsRuOf = ['января', 'февраля', 'марта', 'апрел�
 /** Russian months on their own ("декабрь 2026"). */
 const monthsRu = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь']
 
+/** English months: short after or before a day ("Dec 5"), full on their own ("December 2026"). */
+const monthsEnShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const monthsEn = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
 function parts(isoDate: string) {
   const [y, m, d] = isoDate.split('-').map(Number) as [number, number, number]
   return { year: y, month: m - 1, day: d }
 }
 
 /**
- * A report period in words: a day "5-dekabr" / "5 декабря", a week "1–7-dekabr" / "1–7 декабря" (across months
- * "30-noyabr – 6-dekabr"), a month "dekabr 2026" / "декабрь 2026".
+ * A report period in words: a day "5-dekabr" / "5 декабря" / "Dec 5", a week "1–7-dekabr" / "1–7 декабря" /
+ * "Dec 1–7" (across months "30-noyabr – 6-dekabr", "Nov 30 – Dec 6"), a month "dekabr 2026" / "декабрь 2026" /
+ * "December 2026".
  */
 export function formatPeriod(granularity: 'day' | 'week' | 'month', start: string, end: string): string {
-  const ru = currentLanguage() === 'ru'
+  const language = currentLanguage()
   const from = parts(start)
   const to = parts(end)
+  if (language === 'en') {
+    const dayOf = (value: { day: number; month: number }) => `${monthsEnShort[value.month]} ${value.day}`
+    if (granularity === 'month') return `${monthsEn[from.month]} ${from.year}`
+    if (granularity === 'day' || start === end) return dayOf(from)
+    if (from.month === to.month) return `${dayOf(from)}–${to.day}`
+    return `${dayOf(from)} – ${dayOf(to)}`
+  }
+  const ru = language === 'ru'
   const dayOf = (value: { day: number; month: number }) => (ru ? `${value.day} ${monthsRuOf[value.month]}` : `${value.day}-${monthsUz[value.month]}`)
   if (granularity === 'month') return `${(ru ? monthsRu : monthsUz)[from.month]} ${from.year}`
   if (granularity === 'day' || start === end) return dayOf(from)

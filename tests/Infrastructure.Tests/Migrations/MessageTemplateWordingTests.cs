@@ -46,8 +46,28 @@ public sealed class MessageTemplateWordingTests(PostgresFixture fixture)
         Assert.Empty(offending);
     }
 
+    /// <summary>
+    /// Step 18: the English texts follow the same rules in English words: no "office", and no "debt", "credit", "loan" or
+    /// "owe" (the unpaid amount is "unpaid"). Whole words, case ignored.
+    /// </summary>
     [Fact]
-    public async Task LocationFallbackTextsExistInBothLanguages()
+    public async Task EnglishTextsSayNeitherOfficeNorDebt()
+    {
+        await using var db = fixture.CreateContext(cookId: null);
+        var forbidden = new Regex(@"\b(office|offices|debt|debts|credit|loan|loans|owe|owes|owed|owing)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        var texts = await db.MessageTemplates
+            .IgnoreQueryFilters()
+            .Where(template => template.CookId == null && template.Lang == Language.En)
+            .Select(template => new { template.Key, template.Text })
+            .ToListAsync(Ct);
+
+        Assert.NotEmpty(texts);
+        Assert.Empty(texts.Where(template => forbidden.IsMatch(template.Text)).Select(template => template.Key));
+    }
+
+    [Fact]
+    public async Task LocationFallbackTextsExistInEveryLanguage()
     {
         await using var db = fixture.CreateContext(cookId: null);
 
@@ -59,7 +79,7 @@ public sealed class MessageTemplateWordingTests(PostgresFixture fixture)
 
         // received goes with the keyboard removal; return carries the Mini App button (one markup per message).
         string[] expected = ["bot.location_received", "bot.location_request", "bot.location_request.button", "bot.location_return", "bot.location_return.button"];
-        Assert.Equal(expected.SelectMany(key => new[] { key, key }), keys.Order(StringComparer.Ordinal));
+        Assert.Equal(expected.SelectMany(key => new[] { key, key, key }), keys.Order(StringComparer.Ordinal));
     }
 
     /// <summary>

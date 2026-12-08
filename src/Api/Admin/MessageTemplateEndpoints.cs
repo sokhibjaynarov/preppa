@@ -54,7 +54,7 @@ public static class MessageTemplateEndpoints
         {
             if (!TryParseLanguage(lang, out var parsed))
             {
-                return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["lang"] = ["uz or ru."] });
+                return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["lang"] = ["uz, ru or en."] });
             }
 
             language = parsed;
@@ -89,7 +89,7 @@ public static class MessageTemplateEndpoints
 
         if (!TryParseLanguage(request.Lang, out language))
         {
-            errors["lang"] = ["uz or ru."];
+            errors["lang"] = ["uz, ru or en."];
         }
 
         var text = request.Text ?? string.Empty;
@@ -146,7 +146,7 @@ public static class MessageTemplateEndpoints
 
         if (!TryParseLanguage(request.Lang, out var language))
         {
-            errors["lang"] = ["uz or ru."];
+            errors["lang"] = ["uz, ru or en."];
         }
 
         if (errors.Count > 0)
@@ -228,11 +228,19 @@ public static class MessageTemplateEndpoints
             case "ru":
                 language = Language.Ru;
                 return true;
+            case "en":
+                language = Language.En;
+                return true;
             default:
                 language = default;
                 return false;
         }
     }
 
-    private static string LanguageName(Language language) => language == Language.Ru ? "ru" : "uz";
+    private static string LanguageName(Language language) => language switch
+    {
+        Language.Ru => "ru",
+        Language.En => "en",
+        _ => "uz",
+    };
 }

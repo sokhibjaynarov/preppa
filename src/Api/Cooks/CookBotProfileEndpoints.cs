@@ -11,7 +11,8 @@ using Oshpazim.Infrastructure.Persistence;
 
 namespace Oshpazim.Api.Cooks;
 
-/// <param name="Language">Which language the descriptions are for; Uzbek when not given.</param>
+/// <param name="Language">Which language the descriptions are for (uz or ru, the only ones the bot profile sets); Uzbek when
+/// not given.</param>
 public sealed record BotProfileRequest(string? Name, string? Description, string? ShortDescription, Language? Language);
 
 public static class CookBotProfileEndpoints
@@ -52,6 +53,13 @@ public static class CookBotProfileEndpoints
         if (request.ShortDescription is { Length: > BotProfileLimits.ShortDescription })
         {
             errors["shortDescription"] = [$"At most {BotProfileLimits.ShortDescription} characters."];
+        }
+
+        // Telegram shows a bot's profile by the app's language and the bots set only the default (Uzbek) and ru
+        // (owner, 2026-12-08): an English profile text would never be seen.
+        if (request.Language is { } requested && requested is not (Language.Uz or Language.Ru))
+        {
+            errors["language"] = ["Only uz or ru."];
         }
 
         if (errors.Count > 0)

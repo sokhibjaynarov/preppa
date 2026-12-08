@@ -505,6 +505,6 @@ export type AdminUser = {
   isSelf: boolean
 }
 
-export type TemplateLang = 'uz' | 'ru'
+export type TemplateLang = 'uz' | 'ru' | 'en'
 
 export type MessageTemplate = { key: string; lang: TemplateLang; text: string; defaultText?: string | null; isDefault?: boolean }

@@ -64,7 +64,8 @@ describe('Hisobotlar', () => {
       "Shaxsiy manzillar1 ta buyurtma · 40 000 so'm",
     ])
     expect(screen.getByRole('button', { name: /To'lanmagan summa/ })).toHaveTextContent("50 000 so'm")
-    expect(calls).toHaveLength(1)
+    // One report request (the panel also reads the cook's settings for its language).
+    expect(calls.filter((call) => call.path.startsWith('/api/cook/reports'))).toHaveLength(1)
   })
 
   it('the chart is decoration; periods are picked by 44 px rows, newest first, and the lists follow', async () => {
@@ -117,7 +118,7 @@ describe('Hisobotlar', () => {
     expect(await screen.findByRole('region', { name: '14–20-dekabr' })).toBeInTheDocument()
     await user.click(screen.getByRole('radio', { name: 'Oy' }))
     expect(await screen.findByRole('region', { name: 'dekabr 2026' })).toHaveTextContent("450 000 so'm")
-    expect(calls.map((call) => call.path)).toEqual([
+    expect(calls.map((call) => call.path).filter((path) => path.startsWith('/api/cook/reports'))).toEqual([
       '/api/cook/reports?granularity=day',
       '/api/cook/reports?granularity=week',
       '/api/cook/reports?granularity=month',

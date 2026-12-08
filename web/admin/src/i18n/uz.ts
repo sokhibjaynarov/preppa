@@ -668,6 +668,8 @@ export const uz = {
   'templates.resetDone': 'Standart matn qaytarildi',
   'templates.resetFailed': 'Qaytarib bo‘lmadi. Keyinroq qayta urinib ko‘ring.',
   'audit.action.template.reset': 'Xabar matni standartga qaytarildi',
+  'language.label': 'Til',
+  'templates.enProfileNote': 'Telegram bot profili (tavsif, qisqa tavsif, Mini App tugmasi) va buyruqlar (cmd.*) faqat o‘zbek va rus tilida: inglizcha matnlari Telegram’ga yuborilmaydi.',
 } as const
 
 export type MessageKey = keyof typeof uz

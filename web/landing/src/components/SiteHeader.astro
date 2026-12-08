@@ -1,7 +1,7 @@
 ---
 import LogoMark from './LogoMark.astro'
 import { config } from '../config'
-import { languageNames, pagePath, t } from '../i18n'
+import { languageNames, langs as pageLangs, pagePath, t } from '../i18n'
 import type { Lang } from '../i18n'
 interface Props { lang: Lang }
 const { lang } = Astro.props
@@ -11,7 +11,7 @@ const links = [
   { href: '#narx', label: t(lang, 'navPrice') },
   { href: '#savollar', label: t(lang, 'navFaq') },
 ]
-const langs = (['uz', 'ru'] as const).map((code) => ({ code, label: code.toUpperCase(), name: languageNames[code] }))
+const langs = pageLangs.map((code) => ({ code, label: code.toUpperCase(), name: languageNames[code] }))
 ---
 <header class="hdr">
   <div class="container hdr__in">

@@ -85,7 +85,7 @@ public sealed class OwnerBot(
             ("active", Number(totals.ActiveToday)),
             ("cooks", Number(totals.Cooks)),
             ("orders", Number(totals.OrdersToday)),
-            ("gmv", DeadlineSummary.Format(totals.GmvToday)))).Append('\n');
+            ("gmv", DeadlineSummary.Format(totals.GmvToday, language)))).Append('\n');
         report.Append('\n');
 
         if (cooks.Count == 0)
@@ -165,12 +165,12 @@ public sealed class OwnerBot(
             ("active", Number(totals.ActiveToday)),
             ("cooks", Number(totals.Cooks)),
             ("orders", Number(totals.OrdersToday)),
-            ("gmv", DeadlineSummary.Format(totals.GmvToday)),
+            ("gmv", DeadlineSummary.Format(totals.GmvToday, admin.Language)),
             ("weekly", Number(totals.WeeklyActive)),
             ("orders7", Number(totals.Orders7Days)),
-            ("gmv7", DeadlineSummary.Format(totals.Gmv7Days)),
+            ("gmv7", DeadlineSummary.Format(totals.Gmv7Days, admin.Language)),
             ("trials", Number(all.Count(cook => cook.Status == CookStatus.Trial))),
-            ("mrr", DeadlineSummary.Format(await stats.MrrAsync(all, cancellationToken))));
+            ("mrr", DeadlineSummary.Format(await stats.MrrAsync(all, cancellationToken), admin.Language)));
     }
 
     /// <summary><c>/cook &lt;name or phone&gt;</c>: one cook's short card with the panel link, or the matches to choose from.</summary>

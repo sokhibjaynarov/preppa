@@ -19,11 +19,28 @@ public sealed partial class DefaultTemplatesTests(PostgresFixture fixture)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>
-    /// Keys whose Russian text legitimately keeps no Cyrillic letters: <c>language.button_uz</c> is the Uzbek language's
-    /// own name ("O'zbekcha"), the same in both rows of the language picker. <c>menu_post.set_items</c> (step 17) is an arrow
-    /// and the set's dish names only ("↳ {items}").
+    /// Keys whose Russian text legitimately keeps no Cyrillic letters: <c>language.button_uz</c> and <c>language.button_en</c>
+    /// are the languages' own names ("O'zbekcha", "English"), the same in every row of the language picker.
+    /// <c>menu_post.set_items</c> (step 17) is an arrow and the set's dish names only ("↳ {items}").
     /// </summary>
-    private static readonly string[] NoCyrillicRequired = ["owner.errors.item", "language.button_uz", "menu_post.set_items"];
+    private static readonly string[] NoCyrillicRequired =
+        ["owner.errors.item", "language.button_uz", "language.button_en", "menu_post.set_items"];
+
+    /// <summary>
+    /// Keys whose English text may contain Cyrillic (step 18): the Russian language's own name and the three-language
+    /// question.
+    /// </summary>
+    private static readonly string[] CyrillicAllowedInEnglish = ["language.button_ru", "bot.language_prompt", "platform.language_prompt"];
+
+    /// <summary>
+    /// Keys whose English text may equal the Uzbek one (step 18): no words, or the same words in every language (the
+    /// languages' own names and the three-language question).
+    /// </summary>
+    private static readonly string[] EnglishMayEqualUzbek =
+    [
+        "owner.errors.item", "menu_post.set_items", "language.button_uz", "language.button_ru", "language.button_en",
+        "bot.language_prompt", "platform.language_prompt",
+    ];
 
     [Fact]
     public async Task CatalogEqualsMigratedSharedTemplates()
@@ -70,14 +87,16 @@ public sealed partial class DefaultTemplatesTests(PostgresFixture fixture)
 
         var withoutRu = complete.Where(row => !(row.Key == "platform.help" && row.Lang == Language.Ru)).ToList();
         var withoutUz = complete.Where(row => !(row.Key == "platform.help" && row.Lang == Language.Uz)).ToList();
+        var withoutEn = complete.Where(row => !(row.Key == "platform.help" && row.Lang == Language.En)).ToList();
 
         Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertCatalogMatches(withoutRu));
         Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertCatalogMatches(withoutUz));
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertCatalogMatches(withoutEn));
     }
 
     /// <summary>
-    /// Every database (key, lang) row has the same text in the catalog, and every catalog key has both an <c>uz</c> and a
-    /// <c>ru</c> row in the database: the two sets of (key, lang) pairs are equal.
+    /// Every database (key, lang) row has the same text in the catalog, and every catalog key has an <c>uz</c>, a <c>ru</c>
+    /// and an <c>en</c> row in the database: the two sets of (key, lang) pairs are equal.
     /// </summary>
     private static void AssertCatalogMatches(IReadOnlyCollection<(string Key, Language Lang, string Text)> rows)
     {
@@ -97,7 +116,7 @@ public sealed partial class DefaultTemplatesTests(PostgresFixture fixture)
 
     private static List<(string Key, Language Lang, string Text)> CatalogRows() =>
     [
-        .. DefaultTemplates.Keys.SelectMany(key => new[] { Language.Uz, Language.Ru }.Select(lang =>
+        .. DefaultTemplates.Keys.SelectMany(key => new[] { Language.Uz, Language.Ru, Language.En }.Select(lang =>
         {
             Assert.True(DefaultTemplates.TryGet(key, lang, out var text));
             return (key, lang, text);
@@ -125,6 +144,47 @@ public sealed partial class DefaultTemplatesTests(PostgresFixture fixture)
             {
                 Assert.True(Cyrillic().IsMatch(ru), $"{key}: ru text has no Cyrillic letter");
             }
+        }
+    }
+
+    /// <summary>
+    /// Step 18: every shared template has an English text, not blank, with the Uzbek placeholders, without Cyrillic and not
+    /// just the Uzbek text copied (allow-lists above).
+    /// </summary>
+    [Fact]
+    public void EveryCatalogKeyHasAnEnglishTranslation()
+    {
+        foreach (var key in DefaultTemplates.Keys)
+        {
+            Assert.True(DefaultTemplates.TryGet(key, Language.Uz, out var uz), $"{key} has no uz text");
+            Assert.True(DefaultTemplates.TryGet(key, Language.En, out var en), $"{key} has no en text");
+            Assert.False(string.IsNullOrWhiteSpace(en), $"{key} en is empty");
+            Assert.True(
+                TemplatePlaceholders.Of(uz).SetEquals(TemplatePlaceholders.Of(en)),
+                $"{key}: placeholders differ between uz and en");
+
+            if (!CyrillicAllowedInEnglish.Contains(key))
+            {
+                Assert.False(Cyrillic().IsMatch(en), $"{key}: en text has Cyrillic letters");
+            }
+
+            if (!EnglishMayEqualUzbek.Contains(key))
+            {
+                Assert.NotEqual(uz, en);
+            }
+        }
+    }
+
+    /// <summary>Money in English texts is "72,000 UZS" (owner, 2026-12-08): never "so'm" or "сум".</summary>
+    [Fact]
+    public void EnglishTextsSayUzs()
+    {
+        foreach (var key in DefaultTemplates.Keys)
+        {
+            Assert.True(DefaultTemplates.TryGet(key, Language.Uz, out var uz));
+            Assert.True(DefaultTemplates.TryGet(key, Language.En, out var en));
+            Assert.DoesNotContain("so'm", en, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(uz.Contains("so'm", StringComparison.Ordinal), en.Contains("UZS", StringComparison.Ordinal));
         }
     }
 

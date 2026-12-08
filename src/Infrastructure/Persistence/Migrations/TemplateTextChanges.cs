@@ -87,7 +87,20 @@ public static class TemplateTextChanges
                     "Здравствуйте! Это Oshpazim — платформа заказов для домашних поваров. После регистрации у вас будет свой бот: меню выходит в группу ваших клиентов, заказы, бонусы и долги считаются сами.",
                     "Здравствуйте! Это Oshpazim — платформа заказов для домашних поваров. После регистрации у вас будет свой бот: меню выходит в группу ваших клиентов, заказы, бонусы и оплаты считаются сами."),
             ],
+
+            // English is the third language (step 18): the language question names it too.
+            [typeof(English)] =
+            [
+                new("bot.language_prompt", Language.Uz, OldLanguagePrompt, NewLanguagePrompt),
+                new("bot.language_prompt", Language.Ru, OldLanguagePrompt, NewLanguagePrompt),
+                new("platform.language_prompt", Language.Uz, OldLanguagePrompt, NewLanguagePrompt),
+                new("platform.language_prompt", Language.Ru, OldLanguagePrompt, NewLanguagePrompt),
+            ],
         };
+
+    private const string OldLanguagePrompt = "Tilni tanlang / Выберите язык";
+
+    private const string NewLanguagePrompt = "Tilni tanlang / Выберите язык / Choose a language";
 
     /// <summary>Old → new on every listed row that still has the old text.</summary>
     public static void Up(MigrationBuilder builder, Migration migration)

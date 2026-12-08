@@ -17,6 +17,7 @@ describe('proof section', () => {
     assert.deepEqual(cookStories, [])
     assert.deepEqual(visibleStories(cookStories, 'uz'), [])
     assert.deepEqual(visibleStories(cookStories, 'ru'), [])
+    assert.deepEqual(visibleStories(cookStories, 'en'), [])
   })
 
   it('shows an approved story with a name and a quote', () => {
@@ -32,5 +33,8 @@ describe('proof section', () => {
     assert.deepEqual(visibleStories([story({ name: ' ' })], 'uz'), [])
     assert.deepEqual(visibleStories([story({ quote: { uz: 'Juda qulay', ru: '' } })], 'ru'), [])
     assert.equal(visibleStories([story({ quote: { uz: 'Juda qulay', ru: '' } })], 'uz').length, 1)
+    // no English quote: the story stays off /en/ only
+    assert.deepEqual(visibleStories([story()], 'en'), [])
+    assert.equal(visibleStories([story({ quote: { uz: 'Juda qulay', ru: 'Очень удобно', en: 'So handy' } })], 'en').length, 1)
   })
 })

@@ -101,7 +101,7 @@ public static class CookSettingsEndpoints
 
             if (!Enum.IsDefined(request.Language))
             {
-                errors["language"] = ["uz or ru."];
+                errors["language"] = ["uz, ru or en."];
             }
 
             if (request.DefaultDeliveryFee is < 0 or > CookAddressEndpoints.MaxDeliveryFee)

@@ -1,7 +1,7 @@
 ---
 import '../styles/global.css'
 import { config } from '../config'
-import { alternateLinks, ogImagePaths, ogLocales, otherLang, pageUrl, siteUrlFor, t } from '../i18n'
+import { alternateLinks, ogImagePaths, ogLocales, otherLangs, pageUrl, siteUrlFor, t } from '../i18n'
 import type { Lang } from '../i18n'
 
 interface Props {
@@ -33,7 +33,7 @@ const beacon = config.cfAnalyticsToken ? JSON.stringify({ token: config.cfAnalyt
 
     <meta property="og:type" content="website" />
     <meta property="og:locale" content={ogLocales[lang]} />
-    <meta property="og:locale:alternate" content={ogLocales[otherLang(lang)]} />
+    {otherLangs(lang).map((other) => <meta property="og:locale:alternate" content={ogLocales[other]} />)}
     <meta property="og:site_name" content="Oshpazim" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />

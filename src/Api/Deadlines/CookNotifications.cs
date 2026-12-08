@@ -71,7 +71,7 @@ public sealed class CookNotifications(
             ("name", placed.CustomerName),
             ("address", data.Addresses[order.AddressId].Title),
             ("items", DeadlineSummary.Items(placed.Lines)),
-            ("total", DeadlineSummary.Format(order.Total)),
+            ("total", DeadlineSummary.Format(order.Total, owner.Language)),
             ("kitchen", DeadlineSummary.KitchenText(await texts.GetAllAsync("cook.summary.", owner.Language, order.CookId, cancellationToken), data)));
         await messenger.SendAsync(owner, text, cancellationToken);
     }
@@ -96,7 +96,7 @@ public sealed class CookNotifications(
             ("name", placed.CustomerName),
             ("address", data.Addresses[order.AddressId].Title),
             ("items", DeadlineSummary.Items(placed.Lines)),
-            ("total", DeadlineSummary.Format(order.Total))), cancellationToken);
+            ("total", DeadlineSummary.Format(order.Total, owner.Language))), cancellationToken);
     }
 
     /// <summary>30 minutes before the deadline: orders so far, per address.</summary>
@@ -115,7 +115,7 @@ public sealed class CookNotifications(
             cancellationToken,
             ("time", Time(data.Menu.DeadlineAt)),
             ("orders", data.Orders.Count.ToString(CultureInfo.InvariantCulture)),
-            ("total", DeadlineSummary.Format(data.Total))));
+            ("total", DeadlineSummary.Format(data.Total, owner.Language))));
         await AppendAddressesAsync(text, data, owner.Language, cookId, cancellationToken);
         await messenger.SendAsync(owner, text.ToString(), cancellationToken);
     }
@@ -144,7 +144,7 @@ public sealed class CookNotifications(
             ("date", Date(menu.Date)),
             ("state", state),
             ("orders", data.Orders.Count.ToString(CultureInfo.InvariantCulture)),
-            ("total", DeadlineSummary.Format(data.Total))));
+            ("total", DeadlineSummary.Format(data.Total, owner.Language))));
         await AppendAddressesAsync(text, data, owner.Language, cookId, cancellationToken);
         await messenger.SendAsync(owner, text.ToString(), cancellationToken);
     }

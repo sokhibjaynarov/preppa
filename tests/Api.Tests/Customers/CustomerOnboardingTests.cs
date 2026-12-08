@@ -217,6 +217,24 @@ public sealed class CustomerOnboardingTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
     }
 
+    /// <summary>Step 18: English is picked in the Mini App profile and the profile answers with it.</summary>
+    [Fact]
+    public async Task Profile_Language_CanBeEnglish()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        var customer = await CustomerApi.CustomerAsync(Services, world);
+        using var client = fixture.CreateClient(customer.Token);
+
+        using var response = await client.PatchAsJsonAsync("/api/customer/profile", new { language = "en" }, Ct);
+        using var unknown = await client.PatchAsJsonAsync("/api/customer/profile", new { language = "fr" }, Ct);
+
+        var me = await CustomerApi.ReadAsync<CustomerMeResponse>(Services, response);
+        Assert.Equal(Language.En, me.User.Language);
+        Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
+        var body = await client.GetStringAsync("/api/customer/me", Ct);
+        Assert.Contains("\"language\":\"en\"", body, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task NoAddressRequest_IsGone_TheCustomerAddsTheirOwnAddressInstead()
     {

@@ -5,21 +5,21 @@ using Oshpazim.Infrastructure.Persistence.Conventions;
 namespace Oshpazim.Api.Tests;
 
 /// <summary>
-/// Every machine-readable <c>code</c> the API answers with must have a Mini App text in Uzbek and Russian
-/// (<c>code_&lt;code&gt;</c> in web/miniapp/src/i18n/uz.ts and ru.ts). A new code without its texts fails here, not
+/// Every machine-readable <c>code</c> the API answers with must have a Mini App text in Uzbek, Russian and English
+/// (<c>code_&lt;code&gt;</c> in web/miniapp/src/i18n/uz.ts, ru.ts and en.ts, step 18). A new code without its texts fails here, not
 /// in front of a cook as a bare "Xatolik".
 /// </summary>
 public sealed partial class ErrorCodeTranslationsTests
 {
     [Fact]
-    public void EveryApiErrorCode_HasUzbekAndRussianText()
+    public void EveryApiErrorCode_HasUzbekRussianAndEnglishText()
     {
         var root = RepositoryRoot();
         var codes = ApiCodes(root);
         Assert.Contains("sold_out", codes); // the scan works: a known code is found
         Assert.Contains("not_an_image", codes);
 
-        foreach (var language in new[] { "uz", "ru" })
+        foreach (var language in new[] { "uz", "ru", "en" })
         {
             var dictionary = File.ReadAllText(Path.Combine(root, "web", "miniapp", "src", "i18n", language + ".ts"));
             var missing = codes.Where(code => !Regex.IsMatch(dictionary, $@"^\s*code_{code}\s*:", RegexOptions.Multiline)).ToList();

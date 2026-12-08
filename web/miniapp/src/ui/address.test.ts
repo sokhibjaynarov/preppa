@@ -7,7 +7,7 @@ import { addressDetails, addressTitle, formatDetail, formatFloor, type DetailFie
 
 afterEach(() => setLanguage(null))
 
-type DetailCase = { field: DetailField; lang: 'uz' | 'ru'; value: string | null; expected: string | null }
+type DetailCase = { field: DetailField; lang: 'uz' | 'ru' | 'en'; value: string | null; expected: string | null }
 
 // The bot summary's formatter (AddressDetailFormat, tests/Domain.Tests) runs the same cases: one rule for both.
 const fixture = JSON.parse(readFileSync(join(import.meta.dirname, '../../../../tests/fixtures/address-details.json'), 'utf8')) as {

@@ -46,6 +46,17 @@ public sealed class SettingsTodayStartTests(ApiPostgresFixture fixture)
         Assert.Equal($"cook_{api.Cook.BotId}_bot", read.Bot!.Username);
     }
 
+    /// <summary>Step 18: the cook may pick English for the panel and the bot.</summary>
+    [Fact]
+    public async Task Settings_LanguageEnglish()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+
+        await api.PutAsync<CookSettingsResponse>("/api/cook/settings", new { workDays = new[] { 1, 2, 3, 4, 5 }, language = "en" });
+
+        Assert.Equal(Language.En, (await api.GetAsync<CookSettingsResponse>("/api/cook/settings")).Language);
+    }
+
     [Theory]
     [InlineData(new[] { 0 }, "8600123456789012")]
     [InlineData(new[] { 1, 1 }, "8600123456789012")]

@@ -5,6 +5,7 @@ import { useLocation } from 'react-router'
 import { useAdminSession, useSignOut } from '../auth/adminSessionContext.ts'
 import { t } from '../i18n/index.ts'
 import { HangfireNavItem } from './HangfireNavItem.tsx'
+import { LanguageSwitcher } from './LanguageSwitcher.tsx'
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
@@ -24,6 +25,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               subheading={t(isOwner ? 'role.owner' : 'role.support')}
             />
           }
+          topContent={<LanguageSwitcher />}
           footer={
             <SideNavSection title={t('nav.signOut')} isHeaderHidden>
               <SideNavItem label={t('nav.signOut')} onClick={() => signOut()} />

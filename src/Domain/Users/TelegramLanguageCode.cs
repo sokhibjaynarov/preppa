@@ -10,7 +10,10 @@ public static class TelegramLanguageCode
     /// <summary>Russian for <c>ru</c> (any region), Uzbek for everything else.</summary>
     public static Language ToLanguage(string? code) => Is(code, "ru") ? Language.Ru : Language.Uz;
 
-    /// <summary>A language the bots speak: <c>uz</c> or <c>ru</c>, with or without a region.</summary>
+    /// <summary>
+    /// A language the bots pick on their own: <c>uz</c> or <c>ru</c>, with or without a region. English (<c>en</c>) is not one:
+    /// it is spoken only when picked (owner, 2026-12-08), so an <c>en</c> user is asked first like any other.
+    /// </summary>
     public static bool IsSpoken(string? code) => Is(code, "uz") || Is(code, "ru");
 
     private static bool Is(string? code, string primary)

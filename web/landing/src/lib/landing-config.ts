@@ -1,6 +1,6 @@
 // Pure helpers for the build-time configuration. No import.meta here, so
 // `node --test` can import this file directly (tests/unit/config.test.ts).
-// One config for both pages (/ and /ru/): price, bot username and contacts.
+// One config for every page (/, /ru/, /en/): price, bot username and contacts.
 import { t } from '../i18n/index.ts'
 import type { Lang, MessageKey } from '../i18n/index.ts'
 
@@ -56,15 +56,27 @@ export const PRICE_PHRASES = {
 
 export type PricePhrase = keyof typeof PRICE_PHRASES
 
+/**
+ * The price as the page language writes it. PUBLIC_PRICE_MONTHLY is written the Uzbek way ("99 000"), which the
+ * Uzbek and Russian pages show as it is; the English page groups a whole number with commas ("99,000"), like the
+ * Mini App's English amounts. Anything that is not a plain whole number is shown as it was given.
+ */
+export function formatPrice(priceMonthly: string, lang: Lang): string {
+  if (lang !== 'en') return priceMonthly
+  const digits = priceMonthly.replace(/[\s\u00a0\u202f,.]/g, '')
+  if (!/^\d{1,15}$/.test(digits)) return priceMonthly
+  return Number(digits).toLocaleString('en-US')
+}
+
 /** The text for `phrase` in the page language: with the price when there is one, else without. */
 export function priceText(priceMonthly: string | null, phrase: PricePhrase, lang: Lang): string {
   const [free, withPrice] = PRICE_PHRASES[phrase]
-  return priceMonthly ? t(lang, withPrice, { price: priceMonthly }) : t(lang, free)
+  return priceMonthly ? t(lang, withPrice, { price: formatPrice(priceMonthly, lang) }) : t(lang, free)
 }
 
 /**
  * FAQ "Narxi qancha?" answer in the page language: without a price there is no price sentence at all.
- * Both pages pass the same `priceMonthly` (one config), only the words differ.
+ * Every page passes the same `priceMonthly` (one config), only the words (and the English digit grouping) differ.
  */
 export function priceAnswer(priceMonthly: string | null, lang: Lang): string {
   return priceText(priceMonthly, 'faq', lang)

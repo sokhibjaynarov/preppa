@@ -9,8 +9,8 @@ export interface CookStory {
   readonly name: string
   /** Kitchen or district, e.g. "Chilonzor". */
   readonly place: string
-  /** What they said, in each page language. */
-  readonly quote: Readonly<Record<Lang, string>>
+  /** What they said, per page language; a page without its language's quote leaves the story out. */
+  readonly quote: Readonly<Partial<Record<Lang, string>>>
   /** Optional photo under public/, e.g. "/cooks/malika.webp". Square, 2x of the 96 px it is shown at. */
   readonly photo?: string
   /** True only with the cook's own OK to publish their name, photo and words. */
@@ -20,6 +20,6 @@ export interface CookStory {
 /** The stories that may be published on `lang`'s page: approved, with a name and a quote in that language. */
 export function visibleStories(stories: readonly CookStory[], lang: Lang): CookStory[] {
   return stories.filter(
-    (story) => story.approved === true && story.name.trim() !== '' && story.quote[lang].trim() !== '',
+    (story) => story.approved === true && story.name.trim() !== '' && (story.quote[lang] ?? '').trim() !== '',
   )
 }

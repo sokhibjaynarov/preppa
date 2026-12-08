@@ -879,7 +879,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_tg_groups_bot_status", "bot_status IN ('member', 'administrator', 'restricted', 'left', 'kicked')");
 
-                            t.HasCheckConstraint("ck_tg_groups_language", "language IN ('uz', 'ru')");
+                            t.HasCheckConstraint("ck_tg_groups_language", "language IN ('uz', 'ru', 'en')");
                         });
                 });
 
@@ -2571,7 +2571,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
 
                     b.ToTable("message_templates", null, t =>
                         {
-                            t.HasCheckConstraint("ck_message_templates_lang", "lang IN ('uz', 'ru')");
+                            t.HasCheckConstraint("ck_message_templates_lang", "lang IN ('uz', 'ru', 'en')");
                         });
                 });
 
@@ -3055,7 +3055,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
 
                     b.ToTable("users", null, t =>
                         {
-                            t.HasCheckConstraint("ck_users_language", "language IN ('uz', 'ru')");
+                            t.HasCheckConstraint("ck_users_language", "language IN ('uz', 'ru', 'en')");
 
                             t.HasCheckConstraint("ck_users_phone_e164", "phone ~ '^\\+[1-9][0-9]{7,14}$'");
 

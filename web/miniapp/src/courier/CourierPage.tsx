@@ -24,7 +24,7 @@ const languageKey = 'oshpazim.courier.language'
 function savedLanguage(): Language | null {
   try {
     const value = localStorage.getItem(languageKey)
-    return value === 'uz' || value === 'ru' ? value : null
+    return value === 'uz' || value === 'ru' || value === 'en' ? value : null
   } catch {
     return null
   }
@@ -131,6 +131,7 @@ export function CourierPage({ api }: { api: ApiClient }) {
           options={[
             { value: 'uz', label: t('languageNameUz') },
             { value: 'ru', label: t('languageNameRu') },
+            { value: 'en', label: t('languageNameEn') },
           ]}
           onChange={(next) => {
             saveLanguage(next)

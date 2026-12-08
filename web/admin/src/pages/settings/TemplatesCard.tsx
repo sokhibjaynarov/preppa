@@ -17,6 +17,7 @@ import { MAX_TEMPLATE_LENGTH, type MessageTemplate, type TemplateLang } from '..
 import { PageLoading } from '../../components/PageLoading.tsx'
 import { QueryError } from '../../components/QueryError.tsx'
 import { t } from '../../i18n/index.ts'
+import { LANGUAGE_NAMES, LANGUAGES } from '../../i18n/language.ts'
 import { errorStatus, fieldErrors, mutationErrorTitle } from '../cook/mutationErrors.ts'
 
 type Row = MessageTemplate & Record<string, unknown>
@@ -24,6 +25,10 @@ type Row = MessageTemplate & Record<string, unknown>
 /** Texts applied to a bot only while it is set up (profile, commands, menu button): an edit does not reach existing bots. */
 function isBotProfileKey(key: string): boolean {
   return key === 'bot.description' || key === 'bot.short_description' || key === 'bot.menu_button' || key.startsWith('cmd.')
+}
+
+function templateLang(value: string): TemplateLang {
+  return value === 'ru' || value === 'en' ? value : 'uz'
 }
 
 /** The shared bot texts: a prefix filter, a language switch, one text edited at a time. */
@@ -85,11 +90,13 @@ export function TemplatesCard() {
           autoComplete="off"
           width={280}
         />
-        <SegmentedControl label={t('templates.lang')} value={lang} onChange={(value) => setLang(value === 'ru' ? 'ru' : 'uz')}>
-          <SegmentedControlItem value="uz" label="O‘zbekcha" />
-          <SegmentedControlItem value="ru" label="Русский" />
+        <SegmentedControl label={t('templates.lang')} value={lang} onChange={(value) => setLang(templateLang(value))}>
+          {LANGUAGES.map((item) => (
+            <SegmentedControlItem key={item} value={item} label={LANGUAGE_NAMES[item]} />
+          ))}
         </SegmentedControl>
       </HStack>
+      {lang === 'en' && <Banner status="info" title={t('templates.enProfileNote')} />}
       {templates.isPending ? (
         <PageLoading />
       ) : templates.isError ? (
@@ -134,6 +141,9 @@ function TemplateDialog({ template, onClose }: { template: MessageTemplate; onCl
           <DialogHeader title={t('templates.editTitle')} onOpenChange={(open) => !open && onClose()} />
           <Text type="supporting" color="secondary">{`${template.key} · ${template.lang}`}</Text>
           {isBotProfileKey(template.key) && <Banner status="info" title={t('templates.newBotsOnly')} />}
+          {isBotProfileKey(template.key) && template.lang === 'en' && (
+            <Banner status="warning" title={t('templates.enProfileNote')} />
+          )}
           {save.isError && !errors.text && (
             <Banner status="error" title={mutationErrorTitle(save.error, t('templates.invalid'), t('templates.failed'))} />
           )}

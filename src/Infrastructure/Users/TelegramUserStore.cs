@@ -38,7 +38,7 @@ public sealed class TelegramUserStore(OshpazimDbContext db)
     /// <returns>The user's id.</returns>
     public async Task<long> SetLanguageAsync(TelegramWebAppUser user, Language language, CancellationToken cancellationToken)
     {
-        var code = language == Language.Ru ? "ru" : "uz";
+        var code = language switch { Language.Ru => "ru", Language.En => "en", _ => "uz" };
         var ids = await db.Database.SqlQuery<long>($"""
             INSERT INTO users (telegram_user_id, first_name, username, language)
             VALUES ({user.Id}, {user.FirstName}, {user.Username}, {code})

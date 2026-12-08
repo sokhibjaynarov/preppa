@@ -124,10 +124,13 @@ public static class ReceiptEndpoints
                 order.CookId,
                 "cook.receipt_uploaded",
                 null,
-                ct,
-                ("name", name),
-                ("order", order.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)),
-                ("amount", DeadlineSummary.Format(order.Total))));
+                language =>
+                [
+                    ("name", name),
+                    ("order", order.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                    ("amount", DeadlineSummary.Format(order.Total, language)),
+                ],
+                ct));
         if (result.Error is { } error)
         {
             return Problem(error);
@@ -207,7 +210,7 @@ public static class ReceiptEndpoints
                 if (await CustomerChatAsync(db, order, ct) is { } chat)
                 {
                     outbox.Send(chat.BotId, chat.TelegramUserId, await texts.GetAsync(
-                        "bot.receipt_confirmed", chat.Language, order.CookId, ct, ("cook", chat.Cook), ("amount", DeadlineSummary.Format(receipt.ConfirmedAmount ?? order.Total))));
+                        "bot.receipt_confirmed", chat.Language, order.CookId, ct, ("cook", chat.Cook), ("amount", DeadlineSummary.Format(receipt.ConfirmedAmount ?? order.Total, chat.Language))));
                 }
             },
             cancellationToken);

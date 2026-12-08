@@ -15,7 +15,7 @@ The page does not say they are placeholders: only this file does.
 Cropped to a square (`osh-thumb` 256 px, the others 640 px) and saved as WebP, so they are sharp at 2x.
 `somsa-bg.webp` is the uncropped portrait photo (667 px wide, lower quality), used only behind a dark overlay in the last block.
 
-## Mini App screens (public/shots/uz, public/shots/ru)
+## Mini App screens (public/shots/uz, public/shots/ru, public/shots/en)
 
 Real screens of the Mini App (master code), in Uzbek (`uz/`, for `/`) and in Russian (`ru/`, for `/ru/`), 390×844 at 2x,
 saved as 640×1385 WebP. Captured in headless Chrome against a local API with a demo database (demo cook "Malika opa oshxonasi", demo customers).
@@ -26,7 +26,13 @@ saved as 640×1385 WebP. Captured in headless Chrome against a local API with a 
 - The Telegram top bar ("Yopish", the kitchen name) and the blue bottom button are drawn by the capture harness, because Telegram's own controls do not exist outside Telegram.
   The page's phone frame (status bar with 9:41, island) is HTML and CSS (`src/components/Phone.astro`).
 - To refresh the screens after the Mini App changes, capture them again at 390×844 @2x, blur any number, resize to 640 px wide, save as WebP (quality about 80) under the same names.
-  `tests/unit/assets.test.ts` keeps the files small (60 KB each) and the two languages in step.
+  `tests/unit/assets.test.ts` keeps the files small (60 KB each) and the three languages in step.
+- **English (`en/`, for `/en/`), 2026-12-08.** Same five screens and the same demo numbers, in English (kitchen "Malika's Kitchen",
+  dishes Lagman, Mastava, Plov, Achichuk salad, Compote), from `web/miniapp/e2e/landingShots.e2e.ts`: the Mini App build with a
+  mocked API in Playwright WebKit at 390×844 @2x; that spec also draws Telegram's top bar ("Close"/"Back") and, on the customer
+  screens, the MainButton with the text the app set. No screen shows a phone number. Refresh:
+  `npm --prefix web/miniapp run build`, then in `web/miniapp` `LANDING_SHOTS_DIR=<dir> npx playwright test landingShots --project=webkit`,
+  then `node web/landing/scripts/shots.mjs <dir> en` (640×1385 WebP, quality 80), then `npm --prefix web/landing run og` for `og-en.png`.
 
 ## Cook photos and quotes
 

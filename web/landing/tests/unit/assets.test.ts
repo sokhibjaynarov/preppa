@@ -5,17 +5,19 @@ import { describe, it } from 'node:test'
 
 // Page weight guard: the pictures are webp, sized for 2x, and small (public/shots, public/food).
 const publicDir = new URL('../../public/', import.meta.url).pathname
-const folders = ['shots/uz', 'shots/ru', 'food']
+const langs = ['uz', 'ru', 'en']
+const folders = [...langs.map((lang) => `shots/${lang}`), 'food']
 const files = folders.flatMap((folder) => readdirSync(join(publicDir, folder)).map((name) => join(folder, name)))
 
 describe('landing pictures', () => {
   it('are there', () => {
-    assert.ok(files.length >= 15, files.join(', '))
+    assert.ok(files.length >= 20, files.join(', '))
   })
 
-  it('has the same Mini App screens in Uzbek and Russian (public/shots/uz and public/shots/ru)', () => {
+  it('has the same Mini App screens in Uzbek, Russian and English (public/shots/uz, ru, en)', () => {
     const names = (lang: string) => readdirSync(join(publicDir, 'shots', lang)).sort()
     assert.deepEqual(names('ru'), names('uz'))
+    assert.deepEqual(names('en'), names('uz'))
     assert.deepEqual(names('uz'), ['cook-bugun.webp', 'cook-mijozlar.webp', 'cook-xulosa.webp', 'cust-cart.webp', 'cust-menu.webp'])
   })
 
@@ -28,7 +30,7 @@ describe('landing pictures', () => {
   })
 
   it('weigh at most 400 KB together on one page (its own language and the food photos)', () => {
-    for (const lang of ['uz', 'ru']) {
+    for (const lang of langs) {
       const own = files.filter((file) => file.startsWith('food') || file.startsWith(join('shots', lang)))
       const total = own.reduce((sum, file) => sum + statSync(join(publicDir, file)).size, 0)
       assert.ok(total <= 400 * 1024, `${lang}: ${Math.round(total / 1024)} KB`)

@@ -81,19 +81,31 @@ public sealed class CookMessenger(
         SendAsync(chat, [text], cancellationToken, markup);
 
     /// <summary>A template in the cook's language, with optional buttons; nothing when the cook has no Telegram id.</summary>
-    public async Task NotifyAsync(
+    public Task NotifyAsync(
         long cookId,
         string key,
         MarkupFactory? markup,
         CancellationToken cancellationToken,
-        params (string Name, string Value)[] values)
+        params (string Name, string Value)[] values) =>
+        NotifyAsync(cookId, key, markup, _ => values, cancellationToken);
+
+    /// <summary>
+    /// <see cref="NotifyAsync(long, string, MarkupFactory?, CancellationToken, (string Name, string Value)[])"/> with values
+    /// that depend on the cook's language (an amount: <c>DeadlineSummary.Format</c>).
+    /// </summary>
+    public async Task NotifyAsync(
+        long cookId,
+        string key,
+        MarkupFactory? markup,
+        Func<Language, (string Name, string Value)[]> values,
+        CancellationToken cancellationToken)
     {
         if (await ChatAsync(cookId, cancellationToken) is not { } chat)
         {
             return;
         }
 
-        var text = await texts.GetAsync(key, chat.Language, cookId, cancellationToken, values);
+        var text = await texts.GetAsync(key, chat.Language, cookId, cancellationToken, values(chat.Language));
         var buttons = markup is null ? null : await markup(chat.Language, cancellationToken);
         await SendAsync(chat, [text], cancellationToken, buttons);
     }

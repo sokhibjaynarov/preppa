@@ -185,7 +185,7 @@ export type BonusRule = {
 
 export type BonusRuleInput = Omit<BonusRule, 'id'>
 
-export type Language = 'uz' | 'ru'
+export type Language = 'uz' | 'ru' | 'en'
 
 export type Group = {
   id: number

@@ -240,11 +240,19 @@ test('speaks of addresses: "ofis" only in "(masalan, ofisdan)", in the text, tit
   ).toBeVisible()
 })
 
-// Step 15: the Russian page at /ru/ (SPEC "Landing page", "Til"). Same config, other texts.
+// Step 15: the Russian page at /ru/; step 18: the English page at /en/ (SPEC "Landing page", "Til"). Same config, other texts.
 const pages = [
-  { lang: 'uz', path: '/', ogImage: '/og.png', ogLocale: 'uz_UZ', ogLocaleAlternate: 'ru_RU' },
-  { lang: 'ru', path: '/ru/', ogImage: '/og-ru.png', ogLocale: 'ru_RU', ogLocaleAlternate: 'uz_UZ' },
+  { lang: 'uz', path: '/', ogImage: '/og.png', ogLocale: 'uz_UZ', ogLocaleAlternates: ['ru_RU', 'en_US'] },
+  { lang: 'ru', path: '/ru/', ogImage: '/og-ru.png', ogLocale: 'ru_RU', ogLocaleAlternates: ['uz_UZ', 'en_US'] },
+  { lang: 'en', path: '/en/', ogImage: '/og-en.png', ogLocale: 'en_US', ogLocaleAlternates: ['uz_UZ', 'ru_RU'] },
 ] as const
+
+/** Opens /en/ and checks it is the built English page, so no test passes on a 404. */
+async function gotoEnglish(page: Page): Promise<void> {
+  const response = await page.goto('/en/')
+  expect(response?.status()).toBe(200)
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+}
 
 /** Opens /ru/ and checks it is the built Russian page, so no test passes on a 404. */
 async function gotoRussian(page: Page): Promise<void> {
@@ -253,7 +261,7 @@ async function gotoRussian(page: Page): Promise<void> {
   await expect(page.locator('html')).toHaveAttribute('lang', 'ru')
 }
 
-for (const width of [360, 390]) {
+for (const width of [360, 375, 390]) {
   test.describe(`/ru/ at ${width} px (phone)`, () => {
     test.use({ viewport: { width, height: 800 } })
 
@@ -290,8 +298,8 @@ test('/ru/ is Russian: html lang, one h1, landmarks', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Перейти к основному содержанию' })).toHaveAttribute('href', '#asosiy')
 })
 
-for (const { lang, path, ogImage, ogLocale, ogLocaleAlternate } of pages) {
-  test(`${path}: absolute hreflang uz, ru and x-default, its own canonical and OG locale/image`, async ({ page }) => {
+for (const { lang, path, ogImage, ogLocale, ogLocaleAlternates } of pages) {
+  test(`${path}: absolute hreflang uz, ru, en and x-default, its own canonical and OG locale/image`, async ({ page }) => {
     await page.goto(path)
     // Google ignores a relative hreflang: every URL here is absolute on PUBLIC_SITE_URL.
     const alternates = await page
@@ -300,6 +308,7 @@ for (const { lang, path, ogImage, ogLocale, ogLocaleAlternate } of pages) {
     expect(alternates).toEqual([
       ['uz', `${site}/`],
       ['ru', `${site}/ru/`],
+      ['en', `${site}/en/`],
       ['x-default', `${site}/`],
     ])
 
@@ -310,7 +319,10 @@ for (const { lang, path, ogImage, ogLocale, ogLocaleAlternate } of pages) {
 
     await expect(page.locator('html')).toHaveAttribute('lang', lang)
     await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute('content', ogLocale)
-    await expect(page.locator('meta[property="og:locale:alternate"]')).toHaveAttribute('content', ogLocaleAlternate)
+    const localeAlternates = await page
+      .locator('meta[property="og:locale:alternate"]')
+      .evaluateAll((metas) => metas.map((meta) => meta.getAttribute('content')))
+    expect(localeAlternates).toEqual([...ogLocaleAlternates])
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', `${site}${ogImage}`)
     await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute('content', `${site}${ogImage}`)
 
@@ -320,7 +332,25 @@ for (const { lang, path, ogImage, ogLocale, ogLocaleAlternate } of pages) {
   })
 }
 
-test('the language switcher goes to /ru/ and back to /', async ({ page }) => {
+// Each page's switcher links to the other two pages, each link marked with its own language.
+for (const { lang, path } of pages) {
+  test(`${path}: the language switcher links to the other two pages`, async ({ page }) => {
+    await page.goto(path)
+    const switcher = page.getByRole('banner').getByRole('group')
+    await expect(switcher.locator('[aria-current="page"]')).toHaveAttribute('lang', lang)
+    const links = await switcher
+      .getByRole('link')
+      .evaluateAll((list) => list.map((link) => [link.getAttribute('href'), link.getAttribute('hreflang'), link.getAttribute('lang'), link.getAttribute('aria-label')]))
+    const all = [
+      ['/', 'uz', 'uz', 'Oʻzbekcha'],
+      ['/ru/', 'ru', 'ru', 'Русский'],
+      ['/en/', 'en', 'en', 'English'],
+    ]
+    expect(links).toEqual(all.filter(([, code]) => code !== lang))
+  })
+}
+
+test('the language switcher goes / → /ru/ → /en/ → /', async ({ page }) => {
   await page.goto('/')
   const toRussian = page.getByRole('banner').getByRole('link', { name: 'Русский', exact: true })
   await expect(toRussian).toHaveAttribute('hreflang', 'ru')
@@ -328,6 +358,10 @@ test('the language switcher goes to /ru/ and back to /', async ({ page }) => {
   await toRussian.click()
   await expect(page).toHaveURL((url) => url.pathname === '/ru/')
   await expect(page.locator('html')).toHaveAttribute('lang', 'ru')
+
+  await page.getByRole('banner').getByRole('link', { name: 'English', exact: true }).click()
+  await expect(page).toHaveURL((url) => url.pathname === '/en/')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
 
   const toUzbek = page.getByRole('banner').getByRole('link', { name: 'Oʻzbekcha', exact: true })
   await expect(toUzbek).toHaveAttribute('hreflang', 'uz')
@@ -390,4 +424,99 @@ test('/ru/: the FAQ price answer comes from the shared config', async ({ page })
   await expect(answer).toHaveText(
     price ? `Пробный период бесплатный. Затем ${price} сум в месяц.` : 'Пробный период бесплатный.',
   )
+})
+
+// Step 18: the English page at /en/.
+for (const width of [360, 375, 390]) {
+  test.describe(`/en/ at ${width} px (phone)`, () => {
+    test.use({ viewport: { width, height: 800 } })
+
+    test('has no horizontal scroll', async ({ page }) => {
+      await gotoEnglish(page)
+      await hasNoHorizontalScroll(page)
+    })
+
+    test('every visible link, button and FAQ question is at least 44×44 px', async ({ page }) => {
+      await gotoEnglish(page)
+      const { checked, tooSmall } = await targetsUnder44(page)
+      expect(checked).toBeGreaterThanOrEqual(8)
+      expect(tooSmall, `targets under 44×44: ${tooSmall.join(', ')}`).toEqual([])
+    })
+  })
+}
+
+test.describe('/en/ at 1440 px (desktop)', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('has no horizontal scroll', async ({ page }) => {
+    await gotoEnglish(page)
+    await hasNoHorizontalScroll(page)
+  })
+})
+
+test('/en/ is English: html lang, one h1, landmarks, English Mini App screens', async ({ page }) => {
+  await gotoEnglish(page)
+  await expect(page.locator('h1')).toHaveCount(1)
+  await expect(page.locator('h1')).toHaveText('Let Telegram collect your orders for you')
+  await expect(page.getByRole('banner')).toHaveCount(1)
+  await expect(page.getByRole('main')).toHaveCount(1)
+  await expect(page.getByRole('contentinfo')).toHaveCount(1)
+  await expect(page.getByRole('link', { name: 'Skip to main content' })).toHaveAttribute('href', '#asosiy')
+  const shots = await page.locator('main img[src*="/shots/"]').evaluateAll((list) => list.map((img) => img.getAttribute('src')))
+  expect(shots.length).toBeGreaterThanOrEqual(5)
+  for (const src of shots) expect(src).toMatch(/^\/shots\/en\//)
+  for (const src of new Set(shots)) expect((await page.request.get(src!)).status()).toBe(200)
+})
+
+test('/en/: every bot link opens the platform bot with src_landing', async ({ page }) => {
+  await gotoEnglish(page)
+  const ctas = page.locator('a[data-cta]')
+  await expect(ctas).toHaveCount(5)
+  await expect(page.locator('a[data-hero-cta]')).toHaveText('Start free in Telegram')
+  const botLinks = await page
+    .locator(`a[href*="t.me/${bot}"]`)
+    .evaluateAll((links) => links.map((link) => link.getAttribute('href')))
+  expect(botLinks).toHaveLength(5)
+  expect(botLinks.every((href) => href === ctaUrl)).toBe(true)
+  await expect(page.getByText(`@${bot}`, { exact: true })).toBeVisible()
+})
+
+test('/en/: the English text has no Uzbek or Cyrillic letters, no debt words and no "Coming soon"', async ({ page }) => {
+  await gotoEnglish(page)
+  // Visible text and accessible labels in English; the switcher links to the other pages carry their own lang.
+  const englishText = await page.evaluate(() => {
+    const isEnglish = (element: Element | null) => element?.closest('[lang]')?.getAttribute('lang') === 'en'
+    const parts: string[] = [document.title]
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement
+      if (!parent || !isEnglish(parent) || !parent.checkVisibility()) continue
+      parts.push(node.textContent ?? '')
+    }
+    for (const element of document.querySelectorAll('[aria-label]')) {
+      if (isEnglish(element)) parts.push(element.getAttribute('aria-label') ?? '')
+    }
+    return parts.join('\n')
+  })
+  expect(englishText).toContain('Let Telegram collect your orders for you')
+  expect(englishText.match(/.{0,30}(ʻ|[\u0400-\u04ff]).{0,30}/gi) ?? []).toEqual([])
+  expect(englishText.match(/.{0,30}\b(debt|credit|loan)\b.{0,30}/gi) ?? []).toEqual([])
+  expect(englishText).not.toMatch(/soʻm|so'm|Coming soon/i)
+  await expect(page.getByText('Tez orada')).toHaveCount(0)
+})
+
+test('/en/ speaks of addresses: "office" only in "(an office, for example)"', async ({ page }) => {
+  await gotoEnglish(page)
+  const html = await page.content()
+  expect(html).toContain('(an office, for example)')
+  expect(html.replaceAll('(an office, for example)', '').match(/.{0,40}(ofis|офис|office).{0,40}/gi) ?? []).toEqual([])
+  await expect(page.locator('#ekranlar').getByText(/^Team bonus: 10 orders from one address \(an office, for example\)/)).toBeVisible()
+})
+
+test('/en/: the FAQ price answer comes from the shared config, in UZS with en-US grouping', async ({ page }) => {
+  await gotoEnglish(page)
+  const price = process.env.PUBLIC_PRICE_MONTHLY?.trim()
+  const shown = price && /^[\d\s\u00a0]+$/.test(price) ? Number(price.replace(/\D/g, '')).toLocaleString('en-US') : price
+  const answer = page.locator('#savollar details').first().locator('p')
+  await expect(answer).toHaveText(price ? `The trial is free. After that, ${shown} UZS a month.` : 'The trial is free.')
 })
