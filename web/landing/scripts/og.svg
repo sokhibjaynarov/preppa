@@ -6,43 +6,48 @@
       <path d="M12 4.5c-1.2 1.4 1.2 2.6 0 4M16.5 4.5c-1.2 1.4 1.2 2.6 0 4M21 4.5c-1.2 1.4 1.2 2.6 0 4"/>
       <path d="M4 13h24"/><path d="M6 13c0 6.1 4.5 10.5 10 10.5S26 19.1 26 13"/><path d="M11 27.5h10"/>
     </g>
-    <text x="76" y="40" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="34" font-weight="800" fill="#14211b">Oshpazim</text>
+    <text x="76" y="40" font-family="Segoe UI, Noto Sans, Helvetica Neue, Arial, sans-serif" font-size="34" font-weight="800" fill="#14211b">Oshpazim</text>
   </g>
-  <g font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#14211b">
+  <g font-family="Segoe UI, Noto Sans, Helvetica Neue, Arial, sans-serif" fill="#14211b">
     <text x="80" y="250" font-size="68" font-weight="800">Buyurtmalar</text>
     <text x="80" y="330" font-size="68" font-weight="800">Telegram’da oʻzi</text>
     <text x="80" y="410" font-size="68" font-weight="800">yigʻilsin</text>
-    <text x="80" y="480" font-size="28" fill="#33413a">Menyu Telegram guruhda, roʻyxatlar va toʻlovlar hisobi tayyor.</text>
+    <text x="80" y="480" font-size="28" fill="#33413a">Menyu guruhda, roʻyxatlar va toʻlovlar hisobi tayyor.</text>
   </g>
   <g transform="translate(80 520)">
     <rect width="300" height="56" rx="12" fill="#1f6f4a"/>
-    <text x="150" y="37" text-anchor="middle" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="24" font-weight="700" fill="#fff">Bepul sinab koʻrish</text>
+    <text x="150" y="37" text-anchor="middle" font-family="Segoe UI, Noto Sans, Helvetica Neue, Arial, sans-serif" font-size="24" font-weight="700" fill="#fff">Bepul sinab koʻrish</text>
   </g>
-  <g transform="translate(860 70)" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif">
-    <rect width="270" height="490" rx="36" fill="#15201b"/>
-    <rect x="8" y="8" width="254" height="474" rx="29" fill="#dfe9e2"/>
-    <path d="M8 37a29 29 0 0 1 29-29h196a29 29 0 0 1 29 29v41H8z" fill="#fff"/>
-    <circle cx="44" cy="46" r="17" fill="#1f6f4a"/>
-    <text x="44" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">MO</text>
-    <text x="70" y="42" font-size="14" font-weight="700" fill="#14211b">Malika opa oshxonasi</text>
-    <text x="70" y="60" font-size="12" fill="#55635c">IT Park guruhi · bot</text>
-    <rect x="20" y="96" width="230" height="370" rx="14" fill="#fff"/>
-    <text x="34" y="124" font-size="14" font-weight="700" fill="#14211b">Bugungi menyu · 3-dekabr</text>
-    <g font-size="13" fill="#14211b">
-      <text x="34" y="154">Osh</text><text x="236" y="154" text-anchor="end" font-weight="700">35 000</text>
-      <text x="34" y="178">Lagʻmon</text><text x="236" y="178" text-anchor="end" font-weight="700">32 000</text>
-      <text x="34" y="202">Mastava</text><text x="236" y="202" text-anchor="end" font-weight="700">28 000</text>
-      <text x="34" y="226">Achchiq-chuchuk</text><text x="236" y="226" text-anchor="end" font-weight="700">12 000</text>
+  <defs>
+    <filter id="shadow" x="-30%" y="-20%" width="160%" height="140%">
+      <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#14211b" flood-opacity="0.22"/>
+    </filter>
+    <clipPath id="screen"><rect x="10" y="10" width="236" height="536" rx="36"/></clipPath>
+  </defs>
+  <g transform="translate(884 37)" font-family="Segoe UI, Noto Sans, Helvetica Neue, Arial, sans-serif">
+    <!-- side buttons -->
+    <rect x="-3" y="104" width="4" height="26" rx="2" fill="#2a3530"/>
+    <rect x="-3" y="146" width="4" height="46" rx="2" fill="#2a3530"/>
+    <rect x="-3" y="202" width="4" height="46" rx="2" fill="#2a3530"/>
+    <rect x="255" y="164" width="4" height="72" rx="2" fill="#2a3530"/>
+    <!-- body -->
+    <rect width="256" height="556" rx="46" fill="#15201b" filter="url(#shadow)"/>
+    <rect x="2" y="2" width="252" height="552" rx="44" fill="none" stroke="#3a4741" stroke-width="1.5"/>
+    <g clip-path="url(#screen)">
+      <rect x="10" y="10" width="236" height="536" fill="#ffffff"/>
+      <!-- status bar -->
+      <rect x="10" y="10" width="236" height="34" fill="#f8f8f8"/>
+      <text x="44" y="33" font-size="12.5" font-weight="700" fill="#000">9:41</text>
+      <g transform="translate(184 23)" fill="#000">
+        <rect x="0" y="6" width="3" height="4" rx="0.8"/><rect x="4.5" y="4" width="3" height="6" rx="0.8"/>
+        <rect x="9" y="2" width="3" height="8" rx="0.8"/><rect x="13.5" y="0" width="3" height="10" rx="0.8"/>
+        <rect x="22" y="0.5" width="19" height="9" rx="2.6" fill="none" stroke="#000" stroke-opacity="0.4" stroke-width="1"/>
+        <rect x="23.8" y="2.3" width="13" height="5.4" rx="1.4"/>
+        <rect x="42.2" y="3.3" width="1.6" height="3.4" rx="0.8" fill-opacity="0.4"/>
+      </g>
+      <image x="10" y="44" width="236" height="510.7" preserveAspectRatio="xMidYMin slice" href="{{screen}}"/>
     </g>
-    <text x="34" y="256" font-size="11" fill="#55635c">Qabul 10:30 gacha · yetkazish 12:30–13:00</text>
-    <rect x="30" y="272" width="210" height="96" rx="10" fill="#f3f5f2"/>
-    <text x="42" y="296" font-size="12" font-weight="700" fill="#14211b">IT Park, 3-qavat</text>
-    <text x="228" y="296" text-anchor="end" font-size="12" font-weight="700" fill="#14211b">7 / 10</text>
-    <rect x="42" y="308" width="186" height="6" rx="3" fill="#d8dfda"/>
-    <rect x="42" y="308" width="130" height="6" rx="3" fill="#e9a23b"/>
-    <text x="42" y="336" font-size="11" fill="#55635c">Yana 3 ta buyurtma boʻlsa,</text>
-    <text x="42" y="352" font-size="11" fill="#55635c">yetkazish tekin</text>
-    <rect x="30" y="390" width="210" height="40" rx="10" fill="#1f6f4a"/>
-    <text x="135" y="415" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">Buyurtma berish</text>
+    <!-- dynamic island -->
+    <rect x="92" y="19" width="72" height="21" rx="10.5" fill="#000"/>
   </g>
 </svg>

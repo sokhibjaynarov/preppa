@@ -16,7 +16,7 @@ describe('landing pictures', () => {
   it('has the same Mini App screens in Uzbek and Russian (public/shots/uz and public/shots/ru)', () => {
     const names = (lang: string) => readdirSync(join(publicDir, 'shots', lang)).sort()
     assert.deepEqual(names('ru'), names('uz'))
-    assert.deepEqual(names('uz'), ['cook-bugun.webp', 'cook-qarzlar.webp', 'cook-xulosa.webp', 'cust-cart.webp', 'cust-menu.webp'])
+    assert.deepEqual(names('uz'), ['cook-bugun.webp', 'cook-mijozlar.webp', 'cook-xulosa.webp', 'cust-cart.webp', 'cust-menu.webp'])
   })
 
   it('are webp, each at most 60 KB', () => {
