@@ -160,7 +160,8 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
   const delta = afterClose ? newTotal - order.total : 0
   // No customer credit (owner, 2026-12-05): what was paid over the new total, or all of it on a cancel, goes back.
   const refundOnSave = afterClose ? Math.max(0, order.paid - newTotal) : 0
-  const refundOnCancel = afterClose ? order.paid : 0
+  // Before the close a card receipt the cook confirmed is not in the ledger yet, but a cancel gives it back too (step 16).
+  const refundOnCancel = afterClose ? order.paid : (order?.receiptPaid ?? 0)
   const [askRefund, setAskRefund] = useState(false)
   const asking = askRefund && refundOnSave > 0
   const submit = () => (refundOnSave > 0 && !asking ? setAskRefund(true) : save.mutate(undefined))

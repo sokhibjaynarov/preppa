@@ -17,6 +17,7 @@ public sealed class R2ImageStore : IImageStore, IDisposable
     private const string PublicCacheControl = "public, max-age=31536000, immutable";
 
     private readonly string _cacheControl;
+    private readonly string _label;
 
     private readonly AmazonS3Client _client;
     private readonly string _bucket;
@@ -34,14 +35,17 @@ public sealed class R2ImageStore : IImageStore, IDisposable
     /// </summary>
     /// <param name="bucket">Another bucket with the same credentials (the private receipts bucket); null: <see cref="R2Options.Bucket"/>.</param>
     /// <param name="cacheControl">The objects' Cache-Control; null: public and immutable (photos).</param>
+    /// <param name="label">Which store a failure log names (<c>images</c> or <c>receipts</c>); never the bucket's name.</param>
     internal R2ImageStore(
         R2Options settings,
         AmazonS3Config config,
         ILogger<R2ImageStore>? logger = null,
         bool disablePayloadSigning = true,
         string? bucket = null,
-        string? cacheControl = null)
+        string? cacheControl = null,
+        string label = ImagesLabel)
     {
+        _label = label;
         _disablePayloadSigning = disablePayloadSigning;
         _bucket = bucket ?? settings.Bucket;
         _cacheControl = cacheControl ?? PublicCacheControl;
@@ -49,7 +53,11 @@ public sealed class R2ImageStore : IImageStore, IDisposable
         _client = new AmazonS3Client(new BasicAWSCredentials(settings.AccessKeyId, settings.SecretAccessKey), config);
     }
 
-    internal static AmazonS3Config CreateConfig(R2Options settings) => new()
+    public const string ImagesLabel = "images";
+
+    /// <param name="timeout">Per attempt; null: 30 s.</param>
+    /// <param name="maxErrorRetry">Retries after the first attempt; null: 2.</param>
+    internal static AmazonS3Config CreateConfig(R2Options settings, TimeSpan? timeout = null, int? maxErrorRetry = null) => new()
     {
         ServiceURL = $"https://{settings.AccountId}.r2.cloudflarestorage.com",
         AuthenticationRegion = "auto",
@@ -60,8 +68,8 @@ public sealed class R2ImageStore : IImageStore, IDisposable
         ResponseChecksumValidation = ResponseChecksumValidation.WHEN_REQUIRED,
 
         // A silent or hung R2 fails in bounded time (the caller answers 503), not after minutes of SDK defaults.
-        Timeout = TimeSpan.FromSeconds(30),
-        MaxErrorRetry = 2,
+        Timeout = timeout ?? TimeSpan.FromSeconds(30),
+        MaxErrorRetry = maxErrorRetry ?? 2,
     };
 
     public async Task PutAsync(string key, byte[] content, string contentType, CancellationToken cancellationToken)
@@ -77,11 +85,12 @@ public sealed class R2ImageStore : IImageStore, IDisposable
             DisableDefaultChecksumValidation = true,
         };
         request.Headers.CacheControl = _cacheControl;
-        await GuardAsync(() => _client.PutObjectAsync(request, cancellationToken), cancellationToken);
+        await GuardAsync("Put", () => _client.PutObjectAsync(request, cancellationToken), cancellationToken);
     }
 
     public Task<byte[]?> GetAsync(string key, CancellationToken cancellationToken) =>
         GuardAsync(
+            "Get",
             async () =>
             {
                 try
@@ -99,14 +108,15 @@ public sealed class R2ImageStore : IImageStore, IDisposable
             cancellationToken);
 
     public async Task DeleteAsync(string key, CancellationToken cancellationToken) =>
-        await GuardAsync(() => _client.DeleteObjectAsync(_bucket, key, cancellationToken), cancellationToken);
+        await GuardAsync("Delete", () => _client.DeleteObjectAsync(_bucket, key, cancellationToken), cancellationToken);
 
     /// <summary>
     /// Runs one R2 call; a failure of R2 itself (an S3 error answer, no connection, a timeout that is not the caller's
-    /// cancellation) becomes <see cref="ImageStoreUnavailableException"/>. Only the exception type and the HTTP
-    /// status are logged: never the key, the URL or the message.
+    /// cancellation) becomes <see cref="ImageStoreUnavailableException"/>. Logged: the store's label, the operation, the
+    /// exception type, the HTTP status and the S3 error code (<c>AccessDenied</c>, <c>NoSuchBucket</c>): never the key,
+    /// the bucket, the URL or the message.
     /// </summary>
-    private async Task<T> GuardAsync<T>(Func<Task<T>> call, CancellationToken cancellationToken)
+    private async Task<T> GuardAsync<T>(string operation, Func<Task<T>> call, CancellationToken cancellationToken)
     {
         try
         {
@@ -114,10 +124,14 @@ public sealed class R2ImageStore : IImageStore, IDisposable
         }
         catch (Exception error) when (IsStoreFailure(error, cancellationToken))
         {
+            var service = error as AmazonServiceException;
             _logger.LogWarning(
-                "R2 call failed ({ExceptionType}, HTTP status {StatusCode}).",
+                "R2 {Store} {Operation} failed ({ExceptionType}, HTTP status {StatusCode}, S3 code {ErrorCode}).",
+                _label,
+                operation,
                 error.GetType().Name,
-                (error as AmazonServiceException)?.StatusCode.ToString() ?? "none");
+                service?.StatusCode.ToString() ?? "none",
+                ImageStoreUnavailableException.SafeCode(service?.ErrorCode) ?? "none");
             throw new ImageStoreUnavailableException(error);
         }
     }

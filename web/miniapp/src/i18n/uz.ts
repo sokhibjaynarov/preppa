@@ -716,6 +716,8 @@ export const uz = {
   receiptRejectPlaceholder: 'Masalan, summa mos emas',
   receiptAmountChanged: "Summa o'zgargan: {old} → {new} so'm. Tasdiq joriy summaga bo'ladi.",
   receiptCardChanged: 'Chek oldingi kartaga yuborilgan: •••• {last4}',
+  receiptSentToCard: "Chek shu kartaga o'tkazma uchun yuborilgan: •••• {last4}",
+  receiptRejectedBySystem: "Buyurtma bekor qilingani yoki to'lov usuli o'zgargani uchun chek ko'rib chiqilmadi.",
   receiptNone: 'Mijoz hali chek yubormagan',
   receiptRejectedDone: 'Chek rad etildi',
   receiptCardLine: 'Karta: •••• {last4}',

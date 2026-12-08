@@ -121,6 +121,8 @@ export type CustomerReceipt = {
   rejectReason: string | null
   createdAt: string
   decidedAt: string | null
+  /** Turned down by the system (the order was cancelled or moved off card), not by the cook. */
+  rejectedBySystem?: boolean
 }
 
 export type CustomerOrder = {

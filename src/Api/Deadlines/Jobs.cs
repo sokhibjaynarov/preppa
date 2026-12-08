@@ -39,6 +39,7 @@ public static class Jobs
         services.AddScoped<CleanupExpiredLinksJob>();
         services.AddScoped<PurgeExpiredReceiptsJob>();
         services.AddScoped<ReceiptDeletionsJob>();
+        services.AddSingleton<Receipts.ReceiptStoreCheckJob>();
         services.AddScoped<Billing.BillingMessages>();
         services.AddScoped<Billing.InvoiceActions>();
         services.AddSingleton<Billing.InvoiceGenerator>();
@@ -107,6 +108,8 @@ public sealed class RecurringJobsRegistrar(IRecurringJobManager jobs) : IHostedS
         jobs.AddOrUpdate<WebhookHealthCheckJob>(WebhookHealthCheckJob.Id, job => job.RunAsync(CancellationToken.None), EveryFiveMinutes, utc);
         jobs.AddOrUpdate<PurgeExpiredReceiptsJob>(PurgeExpiredReceiptsJob.Id, job => job.RunAsync(CancellationToken.None), PurgeExpiredReceiptsJob.Cron, utc);
         jobs.AddOrUpdate<ReceiptDeletionsJob>(ReceiptDeletionsJob.Id, job => job.RunAsync(CancellationToken.None), ReceiptDeletionsJob.Cron, utc);
+        jobs.AddOrUpdate<Receipts.ReceiptStoreCheckJob>(
+            Receipts.ReceiptStoreCheckJob.Id, job => job.RunAsync(CancellationToken.None), Receipts.ReceiptStoreCheckJob.Cron, utc);
         return Task.CompletedTask;
     }
 

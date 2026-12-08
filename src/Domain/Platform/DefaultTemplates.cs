@@ -457,6 +457,9 @@ public static class DefaultTemplates
         ["owner.platform_bot"] = new(
             "platforma boti",
             "бот платформы"),
+        ["owner.receipts_unavailable"] = new(
+            "To'lov cheklari saqlagichi (R2) ishlamayapti: {problem}. Mijozlar chek yubora olmaydi yoki oshpaz uni ocha olmaydi. R2 tokenining cheklar bucket'iga ruxsatini va R2_RECEIPTS_BUCKET ni tekshiring.",
+            "Хранилище чеков оплаты (R2) не работает: {problem}. Клиенты не могут отправить чек, или повар не может его открыть. Проверьте доступ токена R2 к бакету чеков и R2_RECEIPTS_BUCKET."),
         ["owner.report.cook"] = new(
             "{mark}  {cook}: {orders} buyurtma{addresses}",
             "{mark}  {cook}: заказов {orders}{addresses}"),

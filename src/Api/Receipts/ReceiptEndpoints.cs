@@ -46,7 +46,10 @@ public static class ReceiptEndpoints
 
     internal static CustomerReceiptResponse ForCustomer(PaymentReceipt receipt) => new(
         receipt.Id, receipt.Status, receipt.AmountAtUpload, receipt.CardLast4, receipt.CardHolder, receipt.RejectReason,
-        receipt.CreatedAt, receipt.DecidedAt);
+        receipt.CreatedAt, receipt.DecidedAt, RejectedBySystem(receipt));
+
+    /// <summary>The system rejects a waiting receipt with no decider (<c>PaymentReceipts.RejectBySystem</c>); a cook always has one.</summary>
+    private static bool RejectedBySystem(PaymentReceipt receipt) => receipt.Status == ReceiptStatus.Rejected && receipt.DecidedBy is null;
 
     // ---- The customer ----
 
@@ -94,6 +97,8 @@ public static class ReceiptEndpoints
             return Unavailable();
         }
 
+        // Read before the image is stored: after that nothing may fail between the stored object and its row (or deletion).
+        var name = await db.Users.AsNoTracking().Where(row => row.Id == profile.UserId).Select(row => row.FirstName).SingleAsync(cancellationToken);
         StoredReceipt stored;
         try
         {
@@ -109,7 +114,6 @@ public static class ReceiptEndpoints
             return Unavailable();
         }
 
-        var name = await db.Users.AsNoTracking().Where(row => row.Id == profile.UserId).Select(row => row.FirstName).SingleAsync(cancellationToken);
         var result = await receipts.AddAsync(
             id,
             profile.Id,
@@ -123,8 +127,7 @@ public static class ReceiptEndpoints
                 ct,
                 ("name", name),
                 ("order", order.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)),
-                ("amount", DeadlineSummary.Format(order.Total))),
-            cancellationToken);
+                ("amount", DeadlineSummary.Format(order.Total))));
         if (result.Error is { } error)
         {
             return Problem(error);
@@ -136,14 +139,21 @@ public static class ReceiptEndpoints
     }
 
     private static async Task<Results<FileContentHttpResult, NotFound, ProblemHttpResult>> CustomerImageAsync(
-        long id, long receiptId, ClaimsPrincipal user, HttpContext http, OshpazimDbContext db, ReceiptFiles files, CancellationToken cancellationToken)
+        long id,
+        long receiptId,
+        ClaimsPrincipal user,
+        HttpContext http,
+        OshpazimDbContext db,
+        ReceiptFiles files,
+        ILogger<ReceiptFiles> logger,
+        CancellationToken cancellationToken)
     {
         var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
-        var key = profile is null
+        var stored = profile is null
             ? null
             : await db.PaymentReceipts.Where(receipt => receipt.Id == receiptId && receipt.OrderId == id && receipt.CookCustomerId == profile.Id)
-                .Select(receipt => receipt.ObjectKey).FirstOrDefaultAsync(cancellationToken);
-        return await ImageAsync(key, http, files, cancellationToken);
+                .Select(receipt => new ImageRow(receipt.Id, receipt.ObjectKey, receipt.KeyId)).FirstOrDefaultAsync(cancellationToken);
+        return await ImageAsync(stored, http, files, logger, cancellationToken);
     }
 
     // ---- The cook ----
@@ -161,11 +171,11 @@ public static class ReceiptEndpoints
     }
 
     private static async Task<Results<FileContentHttpResult, NotFound, ProblemHttpResult>> CookImageAsync(
-        long id, long receiptId, HttpContext http, OshpazimDbContext db, ReceiptFiles files, CancellationToken cancellationToken)
+        long id, long receiptId, HttpContext http, OshpazimDbContext db, ReceiptFiles files, ILogger<ReceiptFiles> logger, CancellationToken cancellationToken)
     {
-        var key = await db.PaymentReceipts.Where(receipt => receipt.Id == receiptId && receipt.OrderId == id)
-            .Select(receipt => receipt.ObjectKey).FirstOrDefaultAsync(cancellationToken);
-        return await ImageAsync(key, http, files, cancellationToken);
+        var stored = await db.PaymentReceipts.Where(receipt => receipt.Id == receiptId && receipt.OrderId == id)
+            .Select(receipt => new ImageRow(receipt.Id, receipt.ObjectKey, receipt.KeyId)).FirstOrDefaultAsync(cancellationToken);
+        return await ImageAsync(stored, http, files, logger, cancellationToken);
     }
 
     private static async Task<Results<Ok<CookReceiptsResponse>, NotFound, ProblemHttpResult>> ConfirmAsync(
@@ -272,23 +282,25 @@ public static class ReceiptEndpoints
                 AmountChanged: receipt.Status == ReceiptStatus.Pending && receipt.AmountAtUpload != order.Total,
                 receipt.RejectReason,
                 receipt.CreatedAt,
-                receipt.DecidedAt))
+                receipt.DecidedAt,
+                RejectedBySystem(receipt)))
             .ToList();
         return new CookReceiptsResponse(
-            order, receipts, Math.Max(0, PaymentReceipt.AttemptsPerOrder - rows.Count), CustomerProfileEndpoints.Card(card?.ToJson()));
+            order, receipts, Math.Max(0, PaymentReceipt.AttemptsPerOrder - rows.Count), viewer.Card(CustomerProfileEndpoints.Card(card?.ToJson())));
     }
 
     // ---- Shared ----
 
     /// <summary>
     /// Decrypts and returns the image: never cached by anyone (<c>private, no-store</c>), never sniffed. 404 for a
-    /// receipt that is not the caller's (<paramref name="objectKey"/> null) or whose object is gone; 503 when R2 is down
-    /// or the object does not decrypt (tampered, or its key is not configured).
+    /// receipt that is not the caller's (<paramref name="stored"/> null) or whose object is gone; 503 when R2 is down
+    /// or the object does not decrypt (tampered, or its key is not configured). A failed decrypt is logged as an error
+    /// (receipt id and key id only): it means a lost or wrong key, or a changed object, and needs the owner.
     /// </summary>
     private static async Task<Results<FileContentHttpResult, NotFound, ProblemHttpResult>> ImageAsync(
-        string? objectKey, HttpContext http, ReceiptFiles files, CancellationToken cancellationToken)
+        ImageRow? stored, HttpContext http, ReceiptFiles files, ILogger<ReceiptFiles> logger, CancellationToken cancellationToken)
     {
-        if (objectKey is null)
+        if (stored is null)
         {
             return TypedResults.NotFound();
         }
@@ -296,10 +308,15 @@ public static class ReceiptEndpoints
         byte[]? image;
         try
         {
-            image = await files.ReadAsync(objectKey, cancellationToken);
+            image = await files.ReadAsync(stored.ObjectKey, cancellationToken);
         }
-        catch (Exception error) when (error is ImageStoreUnavailableException or CryptographicException)
+        catch (ImageStoreUnavailableException)
         {
+            return Unavailable();
+        }
+        catch (CryptographicException)
+        {
+            logger.LogError("Receipt {ReceiptId} did not decrypt (key id {KeyId}): a lost or wrong key, or a changed object.", stored.Id, stored.KeyId);
             return Unavailable();
         }
 
@@ -312,6 +329,8 @@ public static class ReceiptEndpoints
         http.Response.Headers.XContentTypeOptions = "nosniff";
         return TypedResults.File(image, "image/webp");
     }
+
+    private sealed record ImageRow(long Id, string ObjectKey, string KeyId);
 
     private static Task<long?> MenuOfAsync(OshpazimDbContext db, long orderId, CancellationToken cancellationToken) =>
         db.Orders.Where(order => order.Id == orderId).Select(order => (long?)order.MenuId).FirstOrDefaultAsync(cancellationToken);

@@ -27,6 +27,13 @@ export class NetworkError extends Error {
   }
 }
 
+/**
+ * A multipart upload (a receipt photo on mobile data) gives up after this long, so the button never spins without end:
+ * the server answers within about 45 s even with R2 hung, and Cloudflare cuts a request at 100 s. A retry sends the
+ * same request id, so a receipt that did arrive is not sent twice.
+ */
+export const uploadTimeoutMs = 90_000
+
 export type ApiClient = {
   get<T>(path: string, signal?: AbortSignal): Promise<T>
   post<T>(path: string, body?: unknown): Promise<T>
@@ -34,7 +41,7 @@ export type ApiClient = {
   patch<T>(path: string, body: unknown): Promise<T>
   delete<T>(path: string): Promise<T>
   upload<T>(path: string, file: File): Promise<T>
-  /** POST of a multipart form (a receipt image with its request id). */
+  /** POST of a multipart form (a receipt image with its request id); no answer within `uploadTimeoutMs` is a NetworkError. */
   postForm<T>(path: string, form: FormData): Promise<T>
   /** GET of a binary answer (a receipt image, never cached by the browser). */
   blob(path: string, signal?: AbortSignal): Promise<Blob>
@@ -101,7 +108,18 @@ export function createHeaderClient(credentials: Record<string, string>, fetchImp
       form.append('file', file)
       return send('PUT', path, form)
     },
-    postForm: (path, form) => send('POST', path, form),
+    postForm: async (path, form) => {
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), uploadTimeoutMs)
+      try {
+        return await send('POST', path, form, false, controller.signal)
+      } catch (error) {
+        if (controller.signal.aborted) throw new NetworkError()
+        throw error
+      } finally {
+        clearTimeout(timer)
+      }
+    },
     blob: async (path, signal) => {
       const response = await request('GET', path, undefined, false, signal, 'no-store')
       if (!response.ok) throw await failure(response)

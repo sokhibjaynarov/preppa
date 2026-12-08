@@ -266,6 +266,26 @@ describe('Orders (Buyurtmalar)', () => {
     expect(calls.some((call) => call.path === '/api/cook/orders/31/cancel')).toBe(true)
   })
 
+  it('cancelling before the close an order whose card receipt the cook accepted says what goes back (step 16)', async () => {
+    const user = userEvent.setup()
+    // Accepted before the close: paid, nothing in the ledger yet (paid 0), the receipt's amount goes back on a cancel.
+    const accepted = { ...order, paymentMethod: 'card' as const, paidStatus: 'paid' as const, paid: 0, receipt: 'confirmed' as const, receiptPaid: 65000 }
+    const { api, calls } = fakeApi({
+      'GET /api/cook/menus/5': open,
+      'GET /api/cook/menus/5/orders': { ...orders, orders: [accepted] },
+      'GET /api/cook/customers': [],
+      'GET /api/cook/addresses': [],
+      'POST /api/cook/orders/31/cancel': { order: { ...accepted, status: 'cancelled', paidStatus: 'unpaid', receiptPaid: 0 }, refunded: 65000 },
+    })
+
+    renderCook(api, { name: 'order-edit', menuId: 5, orderId: 31 })
+    await user.click(await screen.findByRole('button', { name: 'Buyurtmani bekor qilish' }))
+    expect(screen.getByText("65 000 so'm mijozga qaytariladi.")).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Ha, bekor qilish' }))
+
+    expect(calls.some((call) => call.path === '/api/cook/orders/31/cancel')).toBe(true)
+  })
+
   it('cancelling a paid order after the close says what goes back to the customer (no credit)', async () => {
     const user = userEvent.setup()
     const closed = menu({ status: 'closed', deadlineAt: '2026-12-05T06:00:00Z' })

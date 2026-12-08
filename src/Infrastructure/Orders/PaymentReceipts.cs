@@ -91,7 +91,9 @@ public sealed class PaymentReceipts(OshpazimDbContext db, TimeProvider clock)
     /// <summary>
     /// Inserts the receipt for an image already stored as <paramref name="stored"/>. On a refusal or a lost race the object is
     /// queued for deletion (<see cref="ReceiptRetention.EnqueueAsync"/>), so nothing is left in the bucket without a row.
-    /// <paramref name="beforeCommit"/> queues the cook's message in the same transaction.
+    /// <paramref name="beforeCommit"/> queues the cook's message in the same transaction. The object is already in the
+    /// bucket, so the request's cancellation (a phone that dropped the connection) no longer applies: the row or the
+    /// deletion is written whatever the client does.
     /// </summary>
     public async Task<ReceiptResult> AddAsync(
         long orderId,
@@ -99,30 +101,33 @@ public sealed class PaymentReceipts(OshpazimDbContext db, TimeProvider clock)
         long uploadedBy,
         Guid clientRequestId,
         StoredReceipt stored,
-        Func<PaymentReceipt, Order, CancellationToken, Task>? beforeCommit,
-        CancellationToken cancellationToken)
+        Func<PaymentReceipt, Order, CancellationToken, Task>? beforeCommit)
     {
         var cookId = CookId;
+        var none = CancellationToken.None;
         ReceiptResult result;
         try
         {
-            result = await InsertAsync(cookId, orderId, cookCustomerId, uploadedBy, clientRequestId, stored, beforeCommit, cancellationToken);
-        }
-        catch (DbUpdateException error) when (error.InnerException is PostgresException { SqlState: UniqueViolation })
-        {
-            db.ChangeTracker.Clear();
-            result = await RepeatAsync(orderId, cookCustomerId, clientRequestId, cancellationToken) ?? ReceiptResult.Fail(ReceiptError.ReceiptExists);
+            try
+            {
+                result = await InsertAsync(cookId, orderId, cookCustomerId, uploadedBy, clientRequestId, stored, beforeCommit, none);
+            }
+            catch (DbUpdateException error) when (error.InnerException is PostgresException { SqlState: UniqueViolation })
+            {
+                db.ChangeTracker.Clear();
+                result = await RepeatAsync(orderId, cookCustomerId, clientRequestId, none) ?? ReceiptResult.Fail(ReceiptError.ReceiptExists);
+            }
         }
         catch
         {
             db.ChangeTracker.Clear();
-            await ReceiptRetention.EnqueueAsync(db, stored.ObjectKey, CancellationToken.None);
+            await ReceiptRetention.EnqueueAsync(db, stored.ObjectKey, none);
             throw;
         }
 
         if (result.Receipt?.ObjectKey != stored.ObjectKey)
         {
-            await ReceiptRetention.EnqueueAsync(db, stored.ObjectKey, cancellationToken);
+            await ReceiptRetention.EnqueueAsync(db, stored.ObjectKey, none);
         }
 
         return result;

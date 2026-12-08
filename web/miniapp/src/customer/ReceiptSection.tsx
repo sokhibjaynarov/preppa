@@ -98,7 +98,24 @@ export function ReceiptSection({ order }: { order: CustomerOrder }) {
         <>
           {!latest && <p className="mb-3 text-sm text-tg-hint">{t('receiptIntro')}</p>}
           {latest?.status === 'pending' && <Status text={t('receiptSentWaiting')} />}
-          {latest?.status === 'rejected' && <Alert text={latest.rejectReason ? t('receiptRejectedReason', { reason: latest.rejectReason }) : t('receiptRejectedAlert')} />}
+          {/* The card this receipt was sent for: the cook may have changed it since (SPEC "Karta cheki"). */}
+          {latest?.status === 'pending' && latest.cardLast4 && (
+            <p className="mb-3 text-sm text-tg-hint break-words">
+              {t('receiptSentToCard', { last4: latest.cardLast4 })}
+              {latest.cardHolder && ` · ${latest.cardHolder}`}
+            </p>
+          )}
+          {latest?.status === 'rejected' && (
+            <Alert
+              text={
+                latest.rejectedBySystem
+                  ? t('receiptRejectedBySystem')
+                  : latest.rejectReason
+                    ? t('receiptRejectedReason', { reason: latest.rejectReason })
+                    : t('receiptRejectedAlert')
+              }
+            />
+          )}
           {latest && (
             <>
               <p className="mb-3 flex flex-wrap items-center gap-1.5">
@@ -150,6 +167,7 @@ export function ReceiptSection({ order }: { order: CustomerOrder }) {
                   <span className="text-sm text-tg-hint">{dateTime(receipt.createdAt)}</span>
                 </span>
                 {receipt.rejectReason && <span className="mt-1 block text-sm break-words">{t('receiptRejectedReason', { reason: receipt.rejectReason })}</span>}
+                {receipt.rejectedBySystem && <span className="mt-1 block text-sm text-tg-hint">{t('receiptRejectedBySystem')}</span>}
               </li>
             ))}
           </ul>

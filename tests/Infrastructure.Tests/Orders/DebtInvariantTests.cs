@@ -15,6 +15,7 @@ namespace Oshpazim.Infrastructure.Tests.Orders;
 /// the bulk <see cref="CustomerDebt"/> agree; an unpaid order always has something left; "paid" means the payment
 /// entries cover the total; a payment over the payable amount is refused and writes nothing. Step 12: every
 /// <see cref="ReportEvery"/> steps the cook's report adds up to the same orders and ledger (<see cref="ReportCheckAsync"/>).
+/// Step 16: card receipts the cook confirms, before the close (paid at the close) and after it (paid at once), are steps too.
 /// </summary>
 public sealed class DebtInvariantTests(PostgresFixture fixture)
 {
@@ -62,7 +63,7 @@ public sealed class DebtInvariantTests(PostgresFixture fixture)
                 menu = await DebtSeed.AddMenuAsync(fixture, seed, day, Ct);
                 clock.Now = menu.DeadlineAt.AddHours(-1);
             }
-            else if (roll < 75)
+            else if (roll < 70)
             {
                 op = "pay";
                 await using var db = fixture.CreateContext(seed.CookId);
@@ -89,6 +90,14 @@ public sealed class DebtInvariantTests(PostgresFixture fixture)
                 {
                     Assert.True(result.Error is null, $"step {step}: pay {amount} of {payable}: {result.Error}");
                     Assert.Equal(amount, result.Allocations.Sum(line => line.Amount));
+                }
+            }
+            else if (roll < 75)
+            {
+                op = "receipt";
+                if (!await ConfirmReceiptAsync(seed, random, clock, step))
+                {
+                    continue;
                 }
             }
             else if (roll < 90)
@@ -132,7 +141,52 @@ public sealed class DebtInvariantTests(PostgresFixture fixture)
         await ReportCheckAsync(seed, day, $"seed {randomSeed}, end");
 
         // The run did every kind of step.
-        Assert.All(new[] { "place", "close", "pay", "edit", "cancel" }, op => Assert.True(stats.GetValueOrDefault(op) > 5, $"{op}: {stats.GetValueOrDefault(op)}"));
+        Assert.All(new[] { "place", "close", "pay", "receipt", "edit", "cancel" }, op => Assert.True(stats.GetValueOrDefault(op) > 5, $"{op}: {stats.GetValueOrDefault(op)}"));
+    }
+
+    /// <summary>
+    /// The customer sent a card receipt for a random unpaid card order (open or closed menu) and the cook confirms it:
+    /// before the close the order is only marked paid (the close writes the payment), after it what is left is paid now.
+    /// </summary>
+    private async Task<bool> ConfirmReceiptAsync(OrderSeed seed, Random random, TestClock clock, int step)
+    {
+        await using var db = fixture.CreateContext(seed.CookId);
+        var candidates = await db.Orders
+            .Where(order => order.Status != OrderStatus.Cancelled && order.PaymentMethod == OrderPaymentMethod.Card && order.PaidStatus == PaidStatus.Unpaid
+                && !db.PaymentReceipts.Any(receipt => receipt.OrderId == order.Id
+                    && (receipt.Status == ReceiptStatus.Pending || receipt.Status == ReceiptStatus.Confirmed))
+                && db.DailyMenus.Any(menu => menu.Id == order.MenuId
+                    && (menu.Status == Domain.Menus.MenuStatus.Open || menu.Status == Domain.Menus.MenuStatus.Closed)))
+            .OrderBy(order => order.Id)
+            .Select(order => new { order.Id, order.CookCustomerId, order.Total })
+            .ToListAsync(Ct);
+        if (candidates.Count == 0)
+        {
+            return false;
+        }
+
+        var pick = candidates[random.Next(candidates.Count)];
+        var receipt = new PaymentReceipt
+        {
+            CookId = seed.CookId,
+            CookCustomerId = pick.CookCustomerId,
+            OrderId = pick.Id,
+            Status = ReceiptStatus.Pending,
+            AmountAtUpload = pick.Total,
+            ObjectKey = $"{seed.CookId}/{Guid.NewGuid():N}",
+            KeyId = "1",
+            SizeBytes = 10,
+            ClientRequestId = Guid.NewGuid(),
+            UploadedBy = seed.OwnerUserId,
+            CreatedAt = clock.GetUtcNow(),
+        };
+        db.PaymentReceipts.Add(receipt);
+        await db.SaveChangesAsync(Ct);
+
+        await using var decide = fixture.CreateContext(seed.CookId);
+        var result = await new PaymentReceipts(decide, clock).ConfirmAsync(pick.Id, receipt.Id, AuditActor.Cook(seed.OwnerUserId), null, Ct);
+        Assert.True(result.Error is null, $"step {step}: confirm receipt {result.Error}");
+        return true;
     }
 
     private static Task<long> LedgerAsync(Persistence.OshpazimDbContext db, long customer) =>

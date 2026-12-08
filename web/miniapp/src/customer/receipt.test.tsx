@@ -141,6 +141,22 @@ describe('card receipt (customer)', () => {
     expect(within(section).getByText('Chek yuborildi. Oshpaz tasdiqlashini kutyapti.')).toBeInTheDocument()
     expect(await within(section).findByRole('img', { name: 'Chek rasmi' })).toHaveAttribute('src', 'blob:1')
     expect(within(section).queryByRole('button', { name: 'Galereyadan' })).not.toBeInTheDocument()
+    // The card it was sent for, not the cook's current one (which may have changed since).
+    expect(within(section).getByText(/Chek shu kartaga o'tkazma uchun yuborilgan: •••• 0007/)).toHaveTextContent('Malika Karimova')
+    expect(screen.queryByText('8600 0000 0000 0007')).not.toBeInTheDocument()
+  })
+
+  it('turned down by the system (order cancelled, or no longer card): says so, not "the cook rejected"', async () => {
+    const user = userEvent.setup()
+    const { api } = fakeApi(
+      routes(cardOrder({ status: 'cancelled', editable: false, receipts: [receipt({ status: 'rejected', rejectedBySystem: true })], receiptAttemptsLeft: 4 }), {
+        'BLOB /api/customer/orders/40/receipts/3/image': new Blob(['x']),
+      }),
+    )
+    renderCustomer(api)
+    const section = await openOrder(user)
+    expect(within(section).getByRole('alert')).toHaveTextContent("chek ko'rib chiqilmadi")
+    expect(within(section).queryByText(/To'g'ri chekni qayta yuboring/)).not.toBeInTheDocument()
   })
 
   it('accepted: "To\'lov qabul qilindi", the card block is gone', async () => {

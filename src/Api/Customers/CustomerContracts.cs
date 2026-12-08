@@ -185,6 +185,10 @@ public sealed record CustomerOrderResponse(
 /// <summary>A card receipt the customer sent (step 16), as the customer sees it; newest first on the order.</summary>
 /// <param name="CardLast4">The cook's card when it was sent (the card may have changed since).</param>
 /// <param name="RejectReason">The cook's plain-text reason; shown as text, never as markup.</param>
+/// <param name="RejectedBySystem">
+/// Rejected by the system, not the cook: the order was cancelled or is no longer paid by card (the Mini App says so instead
+/// of "the cook turned it down").
+/// </param>
 public sealed record CustomerReceiptResponse(
     long Id,
     Oshpazim.Domain.Finance.ReceiptStatus Status,
@@ -193,7 +197,8 @@ public sealed record CustomerReceiptResponse(
     string? CardHolder,
     string? RejectReason,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? DecidedAt);
+    DateTimeOffset? DecidedAt,
+    bool RejectedBySystem = false);
 
 public sealed record CustomerPlacedOrderResponse(CustomerOrderResponse Order);
 
