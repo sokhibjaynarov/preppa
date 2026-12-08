@@ -20,8 +20,9 @@ Cropped to a square (`osh-thumb` 256 px, the others 640 px) and saved as WebP, s
 Real screens of the Mini App (master code), in Uzbek (`uz/`, for `/`) and in Russian (`ru/`, for `/ru/`), 390×844 at 2x,
 saved as 640×1385 WebP. Captured in headless Chrome against a local API with a demo database (demo cook "Malika opa oshxonasi", demo customers).
 
-- **Phone numbers.** No screen shows one: `cook-mijozlar.webp` (the customers list, re-captured 2026-12-08 after credit was removed,
-  from the Mini App build with a mocked API, Noto Sans) has demo customers without phones.
+- **Phone numbers.** No screen shows one; the customers list has demo customers without phones.
+- **Re-captured 2026-12-08** after credit was removed: `cook-mijozlar.webp` (customers list) and `cust-cart.webp` (cash and card only),
+  from the Mini App build with a mocked API (Playwright, Noto Sans); the Telegram bars come from the earlier capture.
 - The Telegram top bar ("Yopish", the kitchen name) and the blue bottom button are drawn by the capture harness, because Telegram's own controls do not exist outside Telegram.
   The page's phone frame (status bar with 9:41, island) is HTML and CSS (`src/components/Phone.astro`).
 - To refresh the screens after the Mini App changes, capture them again at 390×844 @2x, blur any number, resize to 640 px wide, save as WebP (quality about 80) under the same names.
