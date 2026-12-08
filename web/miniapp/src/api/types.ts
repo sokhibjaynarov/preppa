@@ -275,6 +275,8 @@ export type Order = {
   paid: number
   /** Step 16: the state of the order's newest card receipt; null: none sent. */
   receipt?: ReceiptStatus | null
+  /** Step 16: paid by a receipt confirmed before the close, not in the ledger yet: what a cancel now gives back. */
+  receiptPaid?: number
 }
 
 export type ReceiptStatus = 'pending' | 'confirmed' | 'rejected'
@@ -292,6 +294,8 @@ export type CookReceipt = {
   rejectReason: string | null
   createdAt: string
   decidedAt: string | null
+  /** Turned down by the system (the order was cancelled or moved off card), not by the cook. */
+  rejectedBySystem?: boolean
 }
 
 export type CookReceipts = {

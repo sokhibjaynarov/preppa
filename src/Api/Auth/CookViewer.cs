@@ -28,4 +28,19 @@ public sealed class CookViewer(IHttpContextAccessor accessor)
 
     /// <summary>A customer's or contact person's phone as this viewer may see it.</summary>
     public string? Phone(string? phone) => phone is not null && MasksPhones ? PhoneMask.Mask(phone) : phone;
+
+    /// <summary>
+    /// The cook's own card number as this viewer may see it: a support admin gets "8600 **** **** 0007" (enough to tell
+    /// cards apart, like the billing audit), the cook and the owner the whole number.
+    /// </summary>
+    public string? CardNumber(string? number) => number is not null && MasksPhones ? MaskCard(number) : number;
+
+    public Customers.PaymentCardResponse? Card(Customers.PaymentCardResponse? card) =>
+        card is null ? null : card with { Number = CardNumber(card.Number)! };
+
+    private static string MaskCard(string number)
+    {
+        var digits = new string([.. number.Where(char.IsAsciiDigit)]);
+        return digits.Length >= 8 ? $"{digits[..4]} **** **** {digits[^4..]}" : "****";
+    }
 }

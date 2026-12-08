@@ -91,6 +91,7 @@ export function ReceiptScreen({ orderId, menuId }: { orderId: number; menuId: nu
                   </div>
                 )}
                 {latest.status === 'rejected' && latest.rejectReason && <Alert text={t('receiptRejectedReason', { reason: latest.rejectReason })} />}
+                {latest.rejectedBySystem && <p className="mb-3 text-sm text-tg-hint">{t('receiptRejectedBySystem')}</p>}
                 {latest.status === 'pending' && !readOnly && order.status !== 'cancelled' && (
                   <>
                     <TextArea label={t('receiptRejectReason')} placeholder={t('receiptRejectPlaceholder')} maxLength={maxReason} value={reason} onChange={setReason} />
@@ -124,6 +125,7 @@ export function ReceiptScreen({ orderId, menuId }: { orderId: number; menuId: nu
                       <span className="text-sm text-tg-hint">{dateTime(receipt.createdAt)}</span>
                     </div>
                     {receipt.rejectReason && <p className="mt-1 text-sm break-words">{t('receiptRejectedReason', { reason: receipt.rejectReason })}</p>}
+                    {receipt.rejectedBySystem && <p className="mt-1 text-sm text-tg-hint">{t('receiptRejectedBySystem')}</p>}
                   </li>
                 ))}
               </ul>

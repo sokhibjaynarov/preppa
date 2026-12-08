@@ -121,6 +121,17 @@ public sealed class ImpersonationPrivacyTests(ApiPostgresFixture fixture)
         var shared = (await Api.GetAsync(session.Token, $"/api/cook/addresses/{world.Base.AddressId}")).Json;
         Assert.Equal(MaskedContactPhone, shared["contactPhone"]?.GetValue<string>());
 
+        // The cook's own card: support sees only its first and last four digits (settings, the receipt screen).
+        foreach (var (route, reply) in replies)
+        {
+            Assert.False(reply.Body.Contains("5678", StringComparison.Ordinal), $"{route} shows the whole card number: {reply.Body}");
+        }
+
+        var settings = (await Api.GetAsync(session.Token, "/api/cook/settings")).Json;
+        Assert.Equal("8600 **** **** 9012", settings["cardNumber"]?.GetValue<string>());
+        var receipts = (await Api.GetAsync(session.Token, $"/api/cook/orders/{world.PersonalOrderId}/receipts")).Json;
+        Assert.Equal("8600 **** **** 9012", receipts["card"]!["number"]?.GetValue<string>());
+
         // Masked phones are no search key either: support never searches by phone.
         var byPhone = await Api.GetAsync(session.Token, "/api/cook/customers?query=1234567");
         Assert.Equal(HttpStatusCode.OK, byPhone.Status);
@@ -144,6 +155,7 @@ public sealed class ImpersonationPrivacyTests(ApiPostgresFixture fixture)
         }
 
         Assert.DoesNotContain("***", all, StringComparison.Ordinal);
+        Assert.Contains("5678", (await Api.GetAsync(session.Token, "/api/cook/settings")).Json["cardNumber"]?.GetValue<string>(), StringComparison.Ordinal);
         var stops = (await Api.GetAsync(session.Token, $"/api/cook/menus/{world.Base.MenuId}/summary")).Json["addresses"]!.AsArray();
         Assert.Equal(CustomerPhone, Row(stops, "kind", "personal")["contactPhone"]?.GetValue<string>());
         var byPhone = (await Api.GetAsync(session.Token, "/api/cook/customers?query=1234567")).Json.AsArray();

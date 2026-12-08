@@ -44,6 +44,7 @@ public sealed class JobsTests(ApiPostgresFixture fixture)
         Assert.Equal("0 4 * * *", jobs[Oshpazim.Api.Billing.TrialAndDueChecksJob.Id]); // step 11: daily 09:00 Tashkent
         Assert.Equal("30 23 * * *", jobs[PurgeExpiredReceiptsJob.Id]); // step 16: daily 04:30 Tashkent
         Assert.Equal("*/10 * * * *", jobs[ReceiptDeletionsJob.Id]); // step 16: the R2 delete queue
+        Assert.Equal("*/10 * * * *", jobs[Oshpazim.Api.Receipts.ReceiptStoreCheckJob.Id]); // the receipts bucket's probe
         Assert.Equal(TimeSpan.FromSeconds(5), Jobs.SchedulePollingInterval);
     }
 

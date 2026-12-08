@@ -28,14 +28,25 @@ public sealed class R2ReceiptStore : IReceiptStore, IDisposable
     private const string ContentType = "application/octet-stream";
     private const string CacheControl = "private, no-store";
 
+    public const string Label = "receipts";
+
+    /// <summary>
+    /// A customer waits for the upload on a phone, behind Cloudflare's 100 s limit: 20 s per attempt and one retry keeps
+    /// a hung R2 well under it (photos keep 30 s and two retries).
+    /// </summary>
+    internal static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
+
+    internal const int MaxErrorRetry = 1;
+
     private readonly R2ImageStore _inner;
 
     public R2ReceiptStore(IOptions<R2Options> r2, IOptions<ReceiptOptions> receipts, ILogger<R2ImageStore>? logger = null)
-        => _inner = new R2ImageStore(r2.Value, R2ImageStore.CreateConfig(r2.Value), logger, bucket: receipts.Value.Bucket, cacheControl: CacheControl);
+        => _inner = new R2ImageStore(
+            r2.Value, R2ImageStore.CreateConfig(r2.Value, Timeout, MaxErrorRetry), logger, bucket: receipts.Value.Bucket, cacheControl: CacheControl, label: Label);
 
     /// <summary>For tests: another endpoint.</summary>
-    internal R2ReceiptStore(R2Options r2, string bucket, AmazonS3Config config, bool disablePayloadSigning = true)
-        => _inner = new R2ImageStore(r2, config, disablePayloadSigning: disablePayloadSigning, bucket: bucket, cacheControl: CacheControl);
+    internal R2ReceiptStore(R2Options r2, string bucket, AmazonS3Config config, bool disablePayloadSigning = true, ILogger<R2ImageStore>? logger = null)
+        => _inner = new R2ImageStore(r2, config, logger, disablePayloadSigning: disablePayloadSigning, bucket: bucket, cacheControl: CacheControl, label: Label);
 
     public bool IsConfigured => true;
 

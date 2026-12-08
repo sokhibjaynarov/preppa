@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ApiError, NetworkError, createApiClient } from './client.ts'
+import { ApiError, NetworkError, createApiClient, uploadTimeoutMs } from './client.ts'
 
 function respond(status: number, body?: unknown) {
   return vi.fn<typeof fetch>().mockResolvedValue(
@@ -81,6 +81,24 @@ describe('createApiClient', () => {
     expect(init.method).toBe('POST')
     expect(init.body).toBe(form)
     expect((init.headers as Record<string, string>)['Content-Type']).toBeUndefined()
+  })
+
+  it('gives up on a multipart upload with no answer after uploadTimeoutMs, as a network error', async () => {
+    vi.useFakeTimers()
+    try {
+      const fetchMock = vi.fn<typeof fetch>((_path, init) => new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+      }))
+      const api = createApiClient('tok', fetchMock)
+      const sent = api.postForm('/api/customer/orders/40/receipts', new FormData())
+      const outcome = expect(sent).rejects.toBeInstanceOf(NetworkError)
+      await vi.advanceTimersByTimeAsync(uploadTimeoutMs - 1)
+      expect(fetchMock.mock.calls[0]![1]!.signal!.aborted).toBe(false)
+      await vi.advanceTimersByTimeAsync(1)
+      await outcome
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('reads a binary answer with the token, never from the browser cache, and turns a refusal into ApiError', async () => {

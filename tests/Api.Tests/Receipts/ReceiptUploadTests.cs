@@ -100,7 +100,13 @@ public sealed class ReceiptUploadTests(ApiPostgresFixture fixture)
 
         using (var response = await w.UploadAsync(file: new byte[Infrastructure.Images.ImageProcessor.MaxBytes + 10]))
         {
-            Assert.Contains(response.StatusCode, new[] { HttpStatusCode.BadRequest, HttpStatusCode.RequestEntityTooLarge });
+            await CustomerApi.AssertProblemAsync(response, HttpStatusCode.BadRequest, "too_large");
+        }
+
+        // A decompression bomb: 12000×9000 (108 MP) in the JPEG header, refused before any pixel is decoded.
+        using (var response = await w.UploadAsync(file: WithFrameSize(ReceiptWorld.Jpeg(64, 48), 12000, 9000)))
+        {
+            await CustomerApi.AssertProblemAsync(response, HttpStatusCode.BadRequest, "too_many_pixels");
         }
 
         Assert.Empty(await w.ReceiptRowsAsync());
@@ -153,6 +159,64 @@ public sealed class ReceiptUploadTests(ApiPostgresFixture fixture)
         }
     }
 
+    /// <summary>
+    /// The image is in the bucket before its row is written: when the insert fails for any reason (here the cook's message
+    /// throws inside the transaction), the object is queued for deletion, never left in the bucket with no row.
+    /// </summary>
+    [Fact]
+    public async Task StoredObject_WhoseRowFails_IsQueuedForDeletion()
+    {
+        using var w = await ReceiptWorld.CreateAsync(fixture);
+        var stored = await w.Services.GetRequiredService<ReceiptFiles>().SaveAsync(new MemoryStream(ReceiptWorld.Jpeg()), w.World.Cook.CookId, Ct);
+
+        await using (var scope = w.Services.CreateAsyncScope())
+        {
+            scope.ServiceProvider.GetRequiredService<Infrastructure.Persistence.Tenancy.CookTenant>().SetCook(w.World.Cook.CookId);
+            var receipts = scope.ServiceProvider.GetRequiredService<Infrastructure.Orders.PaymentReceipts>();
+            await Assert.ThrowsAsync<InvalidOperationException>(() => receipts.AddAsync(
+                w.OrderId, w.Customer.ProfileId!.Value, w.Customer.UserId, Guid.NewGuid(), stored,
+                (_, _, _) => throw new InvalidOperationException("the message could not be queued")));
+        }
+
+        Assert.Empty(await w.ReceiptRowsAsync());
+        var queued = await w.DbAsync(db => Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToListAsync(
+            db.ReceiptDeletions.Where(row => row.ObjectKey == stored.ObjectKey).Select(row => row.ObjectKey), Ct));
+        Assert.Single(queued);
+    }
+
+    /// <summary>Past 90 days the receipt is purged: its image answers 404 to both sides, and its object leaves the bucket.</summary>
+    [Fact]
+    public async Task PurgedReceipt_ImageIs404_ForBothSides()
+    {
+        using var w = await ReceiptWorld.CreateAsync(fixture);
+        var receipt = await w.UploadOkAsync();
+        var key = (await w.ReceiptRowsAsync()).Single().ObjectKey;
+        await w.DbAsync(db => Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ExecuteUpdateAsync(
+            Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.IgnoreQueryFilters(db.PaymentReceipts).Where(row => row.Id == receipt.Id),
+            set => set.SetProperty(row => row.CreatedAt, DateTimeOffset.UtcNow.AddDays(-91)),
+            Ct));
+
+        await using (var scope = w.Services.CreateAsyncScope())
+        {
+            var retention = scope.ServiceProvider.GetRequiredService<ReceiptRetention>();
+            Assert.Equal(1, await retention.PurgeExpiredAsync(Ct, [w.World.Cook.CookId]));
+            await retention.ProcessDeletionsAsync(Ct, [w.World.Cook.CookId]);
+        }
+
+        foreach (var (client, path) in new[]
+        {
+            (w.CustomerClient, $"/api/customer/orders/{w.OrderId}/receipts/{receipt.Id}/image"),
+            (w.CookClient, $"/api/cook/orders/{w.OrderId}/receipts/{receipt.Id}/image"),
+        })
+        {
+            using var image = await client.GetAsync(path, Ct);
+            await HttpAssert.StatusAsync(image, HttpStatusCode.NotFound);
+        }
+
+        Assert.Null(w.Store.Object(key));
+        Assert.Empty((await w.CustomerOrderAsync()).Receipts);
+    }
+
     [Fact]
     public async Task StoreDown_Is503_AndNothingIsSaved()
     {
@@ -180,6 +244,11 @@ public sealed class ReceiptUploadTests(ApiPostgresFixture fixture)
         using var image = await w.CookClient.GetAsync($"/api/cook/orders/{w.OrderId}/receipts/{receipt.Id}/image", Ct);
 
         await CustomerApi.AssertProblemAsync(image, HttpStatusCode.ServiceUnavailable, "receipts_unavailable");
+
+        // A failed decrypt means a lost key or a changed object: an error with the receipt and key ids, never the object key.
+        var logged = Assert.Single(fixture.Logs.Entries, entry => entry.StartsWith("[Error]", StringComparison.Ordinal) && entry.Contains($"Receipt {receipt.Id} did not decrypt", StringComparison.Ordinal));
+        Assert.Contains("key id 1", logged, StringComparison.Ordinal);
+        Assert.DoesNotContain(row.ObjectKey, logged, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -231,5 +300,22 @@ public sealed class ReceiptUploadTests(ApiPostgresFixture fixture)
         public Task<byte[]?> GetAsync(string key, CancellationToken cancellationToken) => throw new Infrastructure.Images.ImageStoreUnavailableException();
 
         public Task DeleteAsync(string key, CancellationToken cancellationToken) => throw new Infrastructure.Images.ImageStoreUnavailableException();
+    }
+
+    /// <summary>Rewrites the frame size in a JPEG's SOF header; the scan data stays the original size.</summary>
+    private static byte[] WithFrameSize(byte[] jpeg, int width, int height)
+    {
+        var copy = (byte[])jpeg.Clone();
+        for (var i = 2; i < copy.Length - 9; i++)
+        {
+            if (copy[i] == 0xFF && copy[i + 1] is 0xC0 or 0xC1 or 0xC2)
+            {
+                System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(copy.AsSpan(i + 5), (ushort)height);
+                System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(copy.AsSpan(i + 7), (ushort)width);
+                return copy;
+            }
+        }
+
+        throw new ArgumentException("No SOF marker.", nameof(jpeg));
     }
 }

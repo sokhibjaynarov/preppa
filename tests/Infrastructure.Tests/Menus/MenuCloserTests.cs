@@ -155,6 +155,52 @@ public sealed class MenuCloserTests(PostgresFixture fixture)
         Assert.Empty(await ChargesAsync(seed));
     }
 
+    /// <summary>
+    /// Step 16: a card receipt the cook confirmed before the close, on an order the close brings to 0 so'm (a 100%
+    /// discount and free delivery): no charge, no payment, no ledger entry, the receipt stays unlinked.
+    /// </summary>
+    [Fact]
+    public async Task ZeroTotalOrder_WithAConfirmedReceipt_WritesNothing()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: 1);
+        await RuleAsync(seed, BonusType.Discount, 1, percent: 100);
+        await RuleAsync(seed, BonusType.FreeDelivery, 1);
+        var orderId = Assert.Single(await PlaceEachAsync(seed, 1));
+        long receiptId;
+        await using (var db = fixture.CreateContext(seed.CookId))
+        {
+            var order = await db.Orders.SingleAsync(row => row.Id == orderId, Ct);
+            order.PaidStatus = PaidStatus.Paid; // as a confirm before the close leaves it
+            var receipt = new PaymentReceipt
+            {
+                CookId = seed.CookId,
+                CookCustomerId = order.CookCustomerId,
+                OrderId = orderId,
+                Status = ReceiptStatus.Confirmed,
+                AmountAtUpload = order.Total,
+                ConfirmedAmount = order.Total,
+                ObjectKey = $"{seed.CookId}/{Guid.NewGuid():N}",
+                KeyId = "1",
+                SizeBytes = 10,
+                ClientRequestId = Guid.NewGuid(),
+                UploadedBy = seed.OwnerUserId,
+                DecidedBy = seed.OwnerUserId,
+                DecidedAt = _clock.Now,
+            };
+            db.PaymentReceipts.Add(receipt);
+            await db.SaveChangesAsync(Ct);
+            receiptId = receipt.Id;
+        }
+
+        var attempt = await CloseDueAsync(seed);
+
+        Assert.Equal((1, 0L, 0), (attempt!.Closed!.Orders, attempt.Closed.Total, attempt.Closed.LedgerEntries));
+        await using var check = fixture.CreateContext(seed.CookId);
+        Assert.Empty(await check.LedgerEntries.Where(entry => entry.OrderId == orderId).ToListAsync(Ct));
+        Assert.Empty(await check.Payments.Where(payment => payment.CookCustomerId == check.Orders.Single(row => row.Id == orderId).CookCustomerId).ToListAsync(Ct));
+        Assert.Null((await check.PaymentReceipts.SingleAsync(row => row.Id == receiptId, Ct)).PaymentId);
+    }
+
     [Fact]
     public async Task Close_MenuClosedOnce_EventRecorded_FailureCounterReset()
     {

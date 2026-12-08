@@ -117,6 +117,18 @@ describe('Card receipts (cook)', () => {
     expect(within(history).getByText('Chek rad etildi: Xira rasm')).toBeInTheDocument()
   })
 
+  it('a receipt the system turned down (the customer cancelled) says it was not the cook', async () => {
+    const dropped = { ...pending, status: 'rejected' as const, rejectedBySystem: true, decidedAt: '2026-12-08T06:40:00Z' }
+    const { api } = fakeApi({
+      'GET /api/cook/orders/31/receipts': view([dropped], { status: 'cancelled', receipt: 'rejected' }),
+      [`BLOB ${image}`]: new Blob(['x']),
+    })
+
+    renderCook(api, route)
+    expect(await screen.findByText("Buyurtma bekor qilingani yoki to'lov usuli o'zgargani uchun chek ko'rib chiqilmadi.")).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Rad etish' })).not.toBeInTheDocument()
+  })
+
   it('shows a refusal of the decision (the order was cancelled meanwhile)', async () => {
     const user = userEvent.setup()
     const { api } = fakeApi({

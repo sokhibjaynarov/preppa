@@ -131,13 +131,19 @@ public sealed class ReceiptDecisionTests(ApiPostgresFixture fixture)
     {
         using var w = await ReceiptWorld.CreateAsync(fixture);
         var receipt = await w.UploadOkAsync();
+        Assert.Equal(0, (await w.CookReceiptsAsync()).Order.ReceiptPaid); // waiting: nothing paid yet
         (await w.ConfirmAsync(receipt.Id)).Dispose();
+
+        // Before the cancel, the panel already knows what it would give back ("X so'm mijozga qaytariladi").
+        var before = (await w.CookReceiptsAsync()).Order;
+        Assert.Equal((0L, 65_000L), (before.Paid, before.ReceiptPaid));
 
         using var cancel = await w.CookClient.PostAsJsonAsync($"/api/cook/orders/{w.OrderId}/cancel", new { }, CookApi.Json, Ct);
         await HttpAssert.StatusAsync(cancel, HttpStatusCode.OK);
         var body = await CustomerApi.ReadAsync<PlacedOrderResponse>(w.Services, cancel);
 
         Assert.Equal(65_000, body.Refunded);
+        Assert.Equal(0, body.Order.ReceiptPaid);
         Assert.Equal((OrderStatus.Cancelled, PaidStatus.Unpaid), (body.Order.Status, body.Order.PaidStatus));
         Assert.Empty(await w.LedgerAsync());
         Assert.Contains(await w.CustomerMessagesAsync(), text => text.Contains("65 000", StringComparison.Ordinal) && text.Contains("qaytariladi", StringComparison.Ordinal));
@@ -246,6 +252,7 @@ public sealed class ReceiptDecisionTests(ApiPostgresFixture fixture)
         var cook = await w.CookReceiptsAsync();
         Assert.Equal([ReceiptStatus.Confirmed, ReceiptStatus.Rejected], cook.Receipts.Select(item => item.Status));
         Assert.Equal("<b>Summa</b> mos emas", cook.Receipts[1].RejectReason);
+        Assert.False(cook.Receipts[1].RejectedBySystem);
         var customer = await w.CustomerOrderAsync();
         Assert.Equal([second.Id, first.Id], customer.Receipts.Select(item => item.Id));
         Assert.Equal(3, customer.ReceiptAttemptsLeft);
@@ -270,6 +277,10 @@ public sealed class ReceiptDecisionTests(ApiPostgresFixture fixture)
         var row = (await other.ReceiptRowsAsync()).Single();
         Assert.Equal((ReceiptStatus.Rejected, (long?)null), (row.Status, row.DecidedBy));
         Assert.Empty(await other.CustomerMessagesAsync());
+
+        // Both sides are told it was the system, not the cook, that turned it down.
+        Assert.True(Assert.Single((await other.CustomerOrderAsync()).Receipts).RejectedBySystem);
+        Assert.True(Assert.Single((await w.CookReceiptsAsync()).Receipts).RejectedBySystem);
     }
 
     [Fact]

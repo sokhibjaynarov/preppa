@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using Amazon.S3;
+using Microsoft.Extensions.Logging;
 using Oshpazim.Infrastructure.Images;
 using Oshpazim.Infrastructure.Receipts;
 
@@ -57,12 +58,58 @@ public sealed class R2ReceiptStoreTests
         Assert.Equal(("DELETE", "/oshpazim-receipts/7/abc"), (request.Method, request.Path));
     }
 
-    private static R2ReceiptStore StoreFor(string url) =>
+    /// <summary>
+    /// Today's real failure: a token without the receipts bucket answers 403 AccessDenied. The log tells which store and
+    /// which operation failed, and the S3 code, so it is not mistaken for the photos bucket; never the bucket or the key.
+    /// </summary>
+    [Fact]
+    public async Task Forbidden_IsUnavailable_AndTheLogNamesTheStoreOperationAndCode()
+    {
+        const string AccessDenied = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Error><Code>AccessDenied</Code><Message>Access Denied</Message></Error>";
+        using var endpoint = new RecordingEndpoint(403, AccessDenied);
+        var log = new ListLogger();
+        using var store = StoreFor(endpoint.Url, log);
+
+        await Assert.ThrowsAsync<ImageStoreUnavailableException>(() => store.PutAsync("7/secret-key", [1, 2, 3], Ct));
+
+        var line = Assert.Single(log.Lines);
+        Assert.Contains("receipts", line, StringComparison.Ordinal);
+        Assert.Contains("Put", line, StringComparison.Ordinal);
+        Assert.Contains("Forbidden", line, StringComparison.Ordinal);
+        Assert.Contains("AccessDenied", line, StringComparison.Ordinal);
+        Assert.DoesNotContain("oshpazim-receipts", line, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret-key", line, StringComparison.Ordinal);
+    }
+
+    /// <summary>The customer waits on a phone behind Cloudflare's 100 s limit: 20 s per attempt, one retry.</summary>
+    [Fact]
+    public void ProductionConfig_FailsWellUnderCloudflaresLimit()
+    {
+        Assert.Equal(TimeSpan.FromSeconds(20), R2ReceiptStore.Timeout);
+        Assert.Equal(1, R2ReceiptStore.MaxErrorRetry);
+        Assert.True(R2ReceiptStore.Timeout * (R2ReceiptStore.MaxErrorRetry + 1) < TimeSpan.FromSeconds(60));
+    }
+
+    private static R2ReceiptStore StoreFor(string url, ILogger<R2ImageStore>? logger = null) =>
         new(
             new R2Options { AccessKeyId = "test", SecretAccessKey = "test", Bucket = "oshpazim-photos" },
             "oshpazim-receipts",
             new AmazonS3Config { ServiceURL = url, AuthenticationRegion = "auto", ForcePathStyle = true, MaxErrorRetry = 0, Timeout = TimeSpan.FromSeconds(10) },
-            disablePayloadSigning: false);
+            disablePayloadSigning: false,
+            logger);
+
+    private sealed class ListLogger : ILogger<R2ImageStore>
+    {
+        public ConcurrentQueue<string> Lines { get; } = new();
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Lines.Enqueue(formatter(state, exception));
+    }
 
     private sealed record Recorded(string Method, string Path, string? CacheControl, string? ContentType);
 
@@ -70,7 +117,7 @@ public sealed class R2ReceiptStoreTests
     {
         private readonly HttpListener _listener = new();
 
-        public RecordingEndpoint(int status)
+        public RecordingEndpoint(int status, string? body = null)
         {
             var probe = new TcpListener(IPAddress.Loopback, 0);
             probe.Start();
@@ -101,6 +148,13 @@ public sealed class R2ReceiptStoreTests
 
                     Requests.Enqueue(new Recorded(request.HttpMethod, request.Url!.AbsolutePath, request.Headers["Cache-Control"], request.ContentType));
                     context.Response.StatusCode = status;
+                    if (body is not null)
+                    {
+                        context.Response.ContentType = "application/xml";
+                        var bytes = System.Text.Encoding.UTF8.GetBytes(body);
+                        await context.Response.OutputStream.WriteAsync(bytes);
+                    }
+
                     context.Response.Close();
                 }
             });

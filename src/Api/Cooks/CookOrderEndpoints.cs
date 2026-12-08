@@ -35,6 +35,10 @@ public sealed record OrderItemResponse(
 /// <param name="AddressName">Null when <see cref="CookOrderAddress.Hidden"/> (an admin acting as the cook, a personal address).</param>
 /// <param name="Paid">Paid on the order so far, from the ledger (payments less refunds); never above <paramref name="Total"/>.</param>
 /// <param name="Receipt">Step 16: the state of the order's newest card receipt (the list badge); null: none sent.</param>
+/// <param name="ReceiptPaid">
+/// Step 16: paid through a card receipt the cook confirmed before the close, not in the ledger yet (<c>MenuCloser</c>
+/// writes it): what cancelling the order now gives back to the customer. 0 otherwise.
+/// </param>
 public sealed record CookOrderDetail(
     long Id,
     long MenuId,
@@ -55,11 +59,13 @@ public sealed record CookOrderDetail(
     string? Comment,
     DateTimeOffset CreatedAt,
     long Paid,
-    ReceiptStatus? Receipt = null);
+    ReceiptStatus? Receipt = null,
+    long ReceiptPaid = 0);
 
 /// <summary>A card receipt as the cook reviews it (step 16).</summary>
 /// <param name="CardChanged">The cook's card changed since the receipt was sent (it shows the card it was sent to).</param>
 /// <param name="AmountChanged">A waiting receipt whose order total changed since it was sent: a confirm takes the current total.</param>
+/// <param name="RejectedBySystem">Rejected by the system (the order was cancelled or moved off card), not by the cook.</param>
 public sealed record CookReceiptResponse(
     long Id,
     ReceiptStatus Status,
@@ -71,7 +77,8 @@ public sealed record CookReceiptResponse(
     bool AmountChanged,
     string? RejectReason,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? DecidedAt);
+    DateTimeOffset? DecidedAt,
+    bool RejectedBySystem = false);
 
 /// <param name="Receipts">Newest first: the live one (if any) and the rejected attempts.</param>
 /// <param name="AttemptsLeft">Receipts the customer may still send for the order.</param>
@@ -411,8 +418,9 @@ public static class CookOrderEndpoints
             .ToDictionaryAsync(row => row.OrderId, row => row.Sum, cancellationToken);
         var receipts = await db.PaymentReceipts.AsNoTracking().Where(receipt => ids.Contains(receipt.OrderId))
             .GroupBy(receipt => receipt.OrderId)
-            .Select(group => group.OrderByDescending(receipt => receipt.Id).Select(receipt => new { receipt.OrderId, receipt.Status }).First())
-            .ToDictionaryAsync(row => row.OrderId, row => row.Status, cancellationToken);
+            .Select(group => group.OrderByDescending(receipt => receipt.Id)
+                .Select(receipt => new { receipt.OrderId, receipt.Status, receipt.PaymentId, receipt.ConfirmedAmount }).First())
+            .ToDictionaryAsync(row => row.OrderId, cancellationToken);
 
         return orders
             .OrderBy(row => ids.IndexOf(row.order.Id))
@@ -428,7 +436,12 @@ public static class CookOrderEndpoints
                     [.. itemsByOrder[row.order.Id]],
                     row.order.Subtotal, row.order.DeliveryFee, row.order.Discount, row.order.Total, row.order.PaymentMethod,
                     row.order.PaidStatus, row.order.Comment, row.order.CreatedAt, paid.GetValueOrDefault(row.order.Id),
-                    receipts.TryGetValue(row.order.Id, out var receipt) ? receipt : null);
+                    receipts.TryGetValue(row.order.Id, out var receipt) ? receipt.Status : null,
+                    // As OrderService.CancelAsync refunds it before the close: confirmed, never written as a payment.
+                    receipt is { Status: ReceiptStatus.Confirmed, PaymentId: null, ConfirmedAmount: > 0 } && paid.GetValueOrDefault(row.order.Id) == 0
+                        && row.order.Status != OrderStatus.Cancelled
+                        ? receipt.ConfirmedAmount.Value
+                        : 0);
             })
             .ToList();
     }

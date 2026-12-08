@@ -65,8 +65,12 @@ public static class CookSettingsEndpoints
     {
         var group = endpoints.MapGroup("/api/cook").RequireCookTenant();
 
-        group.MapGet("settings", async (ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
-            TypedResults.Ok(await LoadAsync(db, user.GetCookId(), urls, cancellationToken)));
+        // Only the read masks the card for a support admin acting as the cook: support sessions cannot write.
+        group.MapGet("settings", async (ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, CookViewer viewer, CancellationToken cancellationToken) =>
+        {
+            var settings = await LoadAsync(db, user.GetCookId(), urls, cancellationToken);
+            return TypedResults.Ok(settings with { CardNumber = viewer.CardNumber(settings.CardNumber) });
+        });
 
         group.MapPut("settings", async Task<Results<Ok<CookSettingsResponse>, ValidationProblem, ProblemHttpResult>> (
             CookSettingsRequest request, ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, TimeProvider time, CancellationToken cancellationToken) =>

@@ -718,6 +718,8 @@ export const ru: Record<MessageKey, string> = {
   receiptRejectPlaceholder: 'Например, сумма не совпадает',
   receiptAmountChanged: 'Сумма изменилась: {old} → {new} сум. Подтверждение — на текущую сумму.',
   receiptCardChanged: 'Чек отправлен на прежнюю карту: •••• {last4}',
+  receiptSentToCard: 'Чек отправлен за перевод на карту: •••• {last4}',
+  receiptRejectedBySystem: 'Чек не рассматривался: заказ отменён или изменён способ оплаты.',
   receiptNone: 'Клиент ещё не отправил чек',
   receiptRejectedDone: 'Чек отклонён',
   receiptCardLine: 'Карта: •••• {last4}',

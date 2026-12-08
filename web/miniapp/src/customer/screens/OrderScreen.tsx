@@ -90,8 +90,10 @@ function OrderBody({ order, notice }: { order: CustomerOrder; notice?: 'placed' 
             <StatusPill tone="success">{t('custPaid')}</StatusPill>
           </p>
         )}
-        {/* Where to transfer, until the cook has the money. */}
-        {order.paymentMethod === 'card' && order.paidStatus !== 'paid' && order.status !== 'cancelled' && card && <CardDetails card={card} />}
+        {/* Where to transfer, until the cook has the money; a waiting receipt shows the card it was sent for instead. */}
+        {order.paymentMethod === 'card' && order.paidStatus !== 'paid' && order.status !== 'cancelled' && card && order.receipts?.[0]?.status !== 'pending' && (
+          <CardDetails card={card} />
+        )}
       </Section>
       <ReceiptSection order={order} />
       {order.editable && !preview && (
