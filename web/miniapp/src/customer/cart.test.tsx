@@ -21,7 +21,7 @@ describe('cart address (SPEC "Manzillar va xarita")', () => {
       'GET /api/customer/me': me(),
       'GET /api/customer/menus/5': customerMenu(),
       [`GET /api/customer/addresses?group=${groupRef}`]: [itPark, home],
-      'POST /api/customer/menus/5/orders': { order: customerOrder({ addressId: 30, addressName: 'Uy' }), creditLimitExceeded: false },
+      'POST /api/customer/menus/5/orders': { order: customerOrder({ addressId: 30, addressName: 'Uy' }) },
       'GET /api/customer/orders/40': customerOrder({ addressId: 30, addressName: 'Uy' }),
     })
     renderCustomer(api, { groupRef })
@@ -138,7 +138,7 @@ describe('cart card transfer (step 16)', () => {
       'GET /api/customer/me': me(),
       'GET /api/customer/menus/5': customerMenu(),
       'GET /api/customer/addresses': [itPark],
-      'POST /api/customer/menus/5/orders': { order: customerOrder(), creditLimitExceeded: false },
+      'POST /api/customer/menus/5/orders': { order: customerOrder() },
       'GET /api/customer/orders/40': customerOrder(),
     })
     renderCustomer(api)

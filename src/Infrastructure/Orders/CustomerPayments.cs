@@ -166,7 +166,7 @@ public sealed class CustomerPayments(OshpazimDbContext db, TimeProvider clock)
             return CustomerPaymentResult.Fail(CustomerPaymentError.RequestIdInUse);
         }
 
-        var before = await CustomerDebt.ComputeAsync(db, cookCustomerId, null, cancellationToken);
+        var before = await CustomerDebt.ComputeAsync(db, cookCustomerId, cancellationToken);
         var unpaid = await UnpaidOrdersAsync(db, cookCustomerId, cancellationToken);
         var max = Math.Min(Math.Max(0, -before.LedgerBalance), unpaid.Sum(order => order.Remaining));
         if (amount > max)

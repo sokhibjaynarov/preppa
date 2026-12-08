@@ -10,8 +10,7 @@ describe('step 10 routes and texts', () => {
   })
 
   it('has texts for the new error codes', () => {
-    expect(errorText(new ApiError(409, { code: 'payment_exceeds_debt' }))).toBe("To'lov qarzdan ko'p bo'lib qoldi")
+    expect(errorText(new ApiError(409, { code: 'payment_exceeds_debt' }))).toBe("To'lov to'lanmagan summadan ko'p bo'lib qoldi")
     expect(errorText(new ApiError(409, { code: 'customer_cannot_be_messaged' }))).toBe("Bu mijozga bot orqali yozib bo'lmaydi")
-    expect(errorText(new ApiError(400, { code: 'credit_limit_invalid' }))).toBe("Limit 0 dan 100 000 000 so'mgacha bo'lishi kerak")
   })
 })

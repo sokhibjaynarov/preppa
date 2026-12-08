@@ -19,13 +19,10 @@ const settings = {
   cardNumber: '8600123456789012',
   cardHolder: 'Malika Karimova',
   cardBank: 'Uzcard',
-  creditAllowed: true,
-  creditBlock: false,
   language: 'uz',
   notifyEachOrder: true,
   defaultDeliveryFee: 5000,
   defaultDeliveryFeeSet: true,
-  debtRemindersEnabled: true,
   subscription: { status: 'trial', trialEndsAt: '2027-03-01T00:00:00Z', paidUntil: null },
 }
 

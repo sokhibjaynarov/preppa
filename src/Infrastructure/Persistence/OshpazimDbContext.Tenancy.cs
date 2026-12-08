@@ -130,9 +130,6 @@ public sealed partial class OshpazimDbContext
             CustomerFilter.Name,
             receipt => CurrentCustomerUserId == null
                 || CookCustomers.Any(profile => profile.Id == receipt.CookCustomerId && profile.UserId == CurrentCustomerUserId));
-
-        // The cook's own record of debt messages sent: nothing a customer session needs to read.
-        modelBuilder.Entity<DebtNotice>().HasQueryFilter(CustomerFilter.Name, notice => CurrentCustomerUserId == null);
     }
 
     private void ApplyCookOwnedFilter<TEntity>(ModelBuilder modelBuilder)

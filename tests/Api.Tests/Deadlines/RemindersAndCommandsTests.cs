@@ -185,7 +185,7 @@ public sealed class RemindersAndCommandsTests(ApiPostgresFixture fixture)
         var settings = (await cook.GetFromJsonAsync<CookSettingsResponse>("/api/cook/settings", CustomerApi.Json(Services), Ct))!;
         using (var put = await cook.PutAsJsonAsync("/api/cook/settings", new
         {
-            workDays = settings.WorkDays, creditAllowed = false, creditBlock = false, language = "uz", notifyEachOrder,
+            workDays = settings.WorkDays, language = "uz", notifyEachOrder,
         }, CustomerApi.Json(Services), Ct))
         {
             Assert.True(put.IsSuccessStatusCode);

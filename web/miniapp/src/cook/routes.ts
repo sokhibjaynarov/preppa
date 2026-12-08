@@ -12,7 +12,7 @@ export type CookRoute =
   | { name: 'summary'; menuId: number }
   | { name: 'courier'; menuId: number }
   | { name: 'order-new'; menuId: number }
-  | { name: 'order-edit'; menuId: number; orderId: number; notice?: 'already_ordered' | 'credit_limit' }
+  | { name: 'order-edit'; menuId: number; orderId: number; notice?: 'already_ordered' }
   | { name: 'order-receipt'; menuId: number; orderId: number }
   | { name: 'dishes' }
   | { name: 'dish'; id?: number }

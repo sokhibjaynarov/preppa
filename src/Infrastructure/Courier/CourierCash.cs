@@ -16,7 +16,7 @@ public enum CourierCashError
     NotFound,
     InvalidAmount,
 
-    /// <summary>A card or credit order: the courier collects no cash for it.</summary>
+    /// <summary>A card order: the courier collects no cash for it.</summary>
     NotCash,
 
     /// <summary>Nothing is owed on the order (paid, cancelled).</summary>

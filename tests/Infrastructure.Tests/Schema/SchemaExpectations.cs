@@ -17,7 +17,7 @@ public static class SchemaExpectations
         "message_templates", "bot_errors", "telegram_updates", "outbox_messages", "events", "audit_log",
         "dishes", "daily_menus", "daily_menu_items", "menu_posts", "orders", "order_items",
         "bonus_rules", "bonus_applications", "payments", "ledger_entries", "invoices", "courier_links",
-        "alert_throttles", "location_requests", "debt_notices", "impersonation_sessions", "webhook_checks",
+        "alert_throttles", "location_requests", "impersonation_sessions", "webhook_checks",
 
         // Step 17: sets, their composition, and a set's composition copied onto a menu row.
         "dish_sets", "dish_set_items", "daily_menu_set_items",
@@ -28,7 +28,7 @@ public static class SchemaExpectations
     public static readonly string[] MoneyColumns =
     [
         "plans.monthly_price", "plans.per_order_price",
-        "addresses.delivery_fee", "cooks.default_delivery_fee", "cook_customers.credit_limit",
+        "addresses.delivery_fee", "cooks.default_delivery_fee",
         "dishes.price", "daily_menu_items.price", "dish_sets.price",
         "orders.subtotal", "orders.delivery_fee", "orders.discount", "orders.total",
         "order_items.unit_price", "order_items.line_total",
@@ -94,9 +94,8 @@ public static class SchemaExpectations
         // Step 10: a partial payment puts several payment entries on one order, one per payment.
         new("ledger_entries", "payment_id, order_id", "type = 'payment'::text AND order_id IS NOT NULL", false),
 
-        // Step 10: a repeated "To'lovni belgilash" creates one payment; a reminder or statement goes once per key.
+        // Step 10: a repeated "To'lovni belgilash" creates one payment.
         new("payments", "cook_id, client_request_id", "client_request_id IS NOT NULL", false),
-        new("debt_notices", "cook_customer_id, kind, notice_key", null, false),
 
         // Step 13: an order has at most one courier-entered (pending) cash payment; a correction updates it.
         new("payments", "order_id", "status = 'pending'::text", false),

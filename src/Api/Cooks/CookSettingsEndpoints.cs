@@ -13,11 +13,9 @@ namespace Oshpazim.Api.Cooks;
 
 /// <param name="WorkDays">ISO weekdays, 1 = Monday … 7 = Sunday.</param>
 /// <param name="CardNumber">Shown to customers for card transfers; 16 digits, spaces allowed.</param>
-/// <param name="CreditBlock">Over a customer's credit limit: block the order (true) or only warn (false).</param>
 /// <param name="Language">The cook's own panel and bot language.</param>
 /// <param name="NotifyEachOrder">The platform bot tells the cook about every new order (else only the deadline summary).</param>
 /// <param name="DefaultDeliveryFee">Delivery to a personal address, whole so'm (SPEC "Manzillar va xarita"); null: unchanged. Sent (0 too) = the cook's explicit answer (start checklist).</param>
-/// <param name="DebtRemindersEnabled">"Haftalik qarz eslatmasi" (step 10): Friday 16:00 reminders to customers with a debt; null: unchanged.</param>
 /// <param name="CardBank">Step 16: the card's bank ("Uzcard", "Humo"…), optional, at most 32 characters; kept only with a number.</param>
 public sealed record CookSettingsRequest(
     int[]? WorkDays,
@@ -26,12 +24,9 @@ public sealed record CookSettingsRequest(
     TimeOnly? DefaultDeliveryTo,
     string? CardNumber,
     string? CardHolder,
-    bool CreditAllowed,
-    bool CreditBlock,
     Language Language,
     bool NotifyEachOrder = false,
     long? DefaultDeliveryFee = null,
-    bool? DebtRemindersEnabled = null,
     string? CardBank = null);
 
 public sealed record SubscriptionResponse(CookStatus Status, DateTimeOffset? TrialEndsAt, string? PlanName, long? MonthlyPrice, long? PerOrderPrice);
@@ -49,13 +44,10 @@ public sealed record CookSettingsResponse(
     string? CardNumber,
     string? CardHolder,
     string? CardBank,
-    bool CreditAllowed,
-    bool CreditBlock,
     Language Language,
     bool NotifyEachOrder,
     long DefaultDeliveryFee,
     bool DefaultDeliveryFeeSet,
-    bool DebtRemindersEnabled,
     SubscriptionResponse Subscription,
     CookBotStatusResponse? Bot);
 
@@ -138,19 +130,12 @@ public static class CookSettingsEndpoints
                     card,
                     string.IsNullOrWhiteSpace(request.CardHolder) ? null : request.CardHolder.Trim(),
                     string.IsNullOrWhiteSpace(request.CardBank) ? null : request.CardBank.Trim()).ToJson();
-            cook.CreditAllowed = request.CreditAllowed;
-            cook.CreditBlock = request.CreditBlock;
             cook.NotifyEachOrder = request.NotifyEachOrder;
             if (request.DefaultDeliveryFee is { } fee)
             {
                 // Sent on purpose, 0 too: the start checklist's fee step is done (a save without the field leaves it as it is).
                 cook.DefaultDeliveryFee = fee;
                 cook.DefaultDeliveryFeeSetAt ??= time.GetUtcNow();
-            }
-
-            if (request.DebtRemindersEnabled is bool reminders)
-            {
-                cook.DebtRemindersEnabled = reminders;
             }
 
             cook.Owner.Language = request.Language;
@@ -217,12 +202,11 @@ public static class CookSettingsEndpoints
         var card = PaymentCard.Parse(cook.PaymentDetails);
         return new CookSettingsResponse(
             cook.DisplayName, urls.For(cook.PhotoKey), cook.District, cook.WorkDays, cook.DefaultDeadline,
-            cook.DefaultDeliveryFrom, cook.DefaultDeliveryTo, card?.Number, card?.Holder, card?.Bank, cook.CreditAllowed, cook.CreditBlock,
+            cook.DefaultDeliveryFrom, cook.DefaultDeliveryTo, card?.Number, card?.Holder, card?.Bank,
             cook.Owner.Language,
             cook.NotifyEachOrder,
             cook.DefaultDeliveryFee,
             cook.DefaultDeliveryFeeSetAt is not null,
-            cook.DebtRemindersEnabled,
             new SubscriptionResponse(cook.Status, cook.TrialEndsAt, plan?.Name, plan?.MonthlyPrice, plan?.PerOrderPrice),
             bot);
     }

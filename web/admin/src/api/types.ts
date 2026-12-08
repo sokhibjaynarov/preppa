@@ -427,7 +427,7 @@ export const ORDER_PAID_FILTERS = ['paid', 'unpaid'] as const
 export type OrderPaidStatus = (typeof ORDER_PAID_FILTERS)[number]
 export const ORDER_ADDRESS_KINDS = ['shared', 'personal'] as const
 export type OrderAddressKind = (typeof ORDER_ADDRESS_KINDS)[number]
-export type OrderPaymentMethod = 'cash' | 'card' | 'credit'
+export type OrderPaymentMethod = 'cash' | 'card'
 
 export type AdminOrder = {
   id: number

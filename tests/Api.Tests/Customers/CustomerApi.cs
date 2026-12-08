@@ -58,9 +58,7 @@ internal static class CustomerApi
     public static async Task<CustomerWorld> SeedWorldAsync(
         IServiceProvider services,
         int? plovLimit = 5,
-        DateTimeOffset? deadline = null,
-        bool creditAllowed = false,
-        bool creditBlock = false)
+        DateTimeOffset? deadline = null)
     {
         var cook = await ApiSeed.SeedCookAsync(services);
         await using var scope = services.CreateAsyncScope();
@@ -68,8 +66,7 @@ internal static class CustomerApi
 
         var cookBotId = await db.CookBots.IgnoreQueryFilters().Where(bot => bot.CookId == cook.CookId).Select(bot => bot.Id).SingleAsync(Ct);
         await db.Cooks.IgnoreQueryFilters().Where(row => row.Id == cook.CookId).ExecuteUpdateAsync(
-            set => set.SetProperty(row => row.CreditAllowed, creditAllowed).SetProperty(row => row.CreditBlock, creditBlock)
-                .SetProperty(row => row.PaymentDetails, """{"card_number": "8600 1234 5678 9012", "card_holder": "MALIKA K"}"""),
+            set => set.SetProperty(row => row.PaymentDetails, """{"card_number": "8600 1234 5678 9012", "card_holder": "MALIKA K"}"""),
             Ct);
 
         TgGroup Group(string title) => new()
@@ -134,7 +131,6 @@ internal static class CustomerApi
         bool withAddress = true,
         string firstName = "Dilnoza",
         bool canMessage = false,
-        long? creditLimit = null,
         Language language = Language.Uz)
     {
         await using var scope = services.CreateAsyncScope();
@@ -151,7 +147,6 @@ internal static class CustomerApi
             var profile = new CookCustomer
             {
                 CookId = world.Cook.CookId, UserId = user.Id, DefaultAddressId = withAddress ? world.AddressId : null, CanMessage = canMessage,
-                CreditLimit = creditLimit,
             };
             db.CookCustomers.Add(profile);
             await db.SaveChangesAsync(Ct);

@@ -31,14 +31,14 @@ const report = (patch: Partial<CookReport> = {}): CookReport => ({
     { addressId: 3, name: 'IT Park', personal: false, orders: 3, total: 110_000 },
     { addressId: null, name: null, personal: true, orders: 1, total: 40_000 },
   ],
-  unpaid: { total: 85_000, ledgerDebt: 50_000, openCredit: 35_000, customers: 2 },
+  unpaid: { total: 50_000, ledgerDebt: 50_000, customers: 2 },
   ...patch,
 })
 
 const weeks = [bucket('2026-12-07', '2026-12-13', { orders: 9, sales: 300_000, net: 250_000, received: 260_000, refunded: 10_000 }), bucket('2026-12-14', '2026-12-20', { orders: 4, sales: 150_000, net: 90_000, received: 90_000 })]
 
 describe('Hisobotlar', () => {
-  it("is the second row in Ko'proq, under Mijozlar va qarzlar", async () => {
+  it("is the second row in Ko'proq, under Mijozlar", async () => {
     const { api } = fakeApi({})
     renderCook(api, { name: 'more' })
     const row = await screen.findByRole('button', { name: 'Hisobotlar' })
@@ -63,7 +63,7 @@ describe('Hisobotlar', () => {
       "IT Park3 ta buyurtma · 110 000 so'm",
       "Shaxsiy manzillar1 ta buyurtma · 40 000 so'm",
     ])
-    expect(screen.getByRole('button', { name: /To'lanmagan summa/ })).toHaveTextContent("85 000 so'm")
+    expect(screen.getByRole('button', { name: /To'lanmagan summa/ })).toHaveTextContent("50 000 so'm")
     expect(calls).toHaveLength(1)
   })
 
@@ -124,18 +124,18 @@ describe('Hisobotlar', () => {
     ])
   })
 
-  it('opens Mijozlar va qarzlar from the unpaid row', async () => {
+  it('opens Mijozlar from the unpaid row', async () => {
     const user = userEvent.setup()
     const { api } = fakeApi({ 'GET /api/cook/reports?granularity=day': report(), 'GET /api/cook/customers?sort=debt': [] })
     renderCook(api, { name: 'reports' })
 
     await user.click(await screen.findByRole('button', { name: /To'lanmagan summa/ }))
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Mijozlar va qarzlar' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Mijozlar' })).toBeInTheDocument()
   })
 
   it('an empty cook sees zeros and a calm empty text, not an error', async () => {
-    const empty = report({ selected: days[0]!, buckets: days.map((day) => ({ ...day, orders: 0, sales: 0, received: 0, refunded: 0, net: 0 })), averageCheck: 0, dishes: [], addresses: [], unpaid: { total: 0, ledgerDebt: 0, openCredit: 0, customers: 0 } })
+    const empty = report({ selected: days[0]!, buckets: days.map((day) => ({ ...day, orders: 0, sales: 0, received: 0, refunded: 0, net: 0 })), averageCheck: 0, dishes: [], addresses: [], unpaid: { total: 0, ledgerDebt: 0, customers: 0 } })
     const { api } = fakeApi({ 'GET /api/cook/reports?granularity=day': { ...empty, selected: empty.buckets[13] } })
     renderCook(api, { name: 'reports' })
 

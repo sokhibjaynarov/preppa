@@ -20,7 +20,6 @@ export const keys = {
   customers: ['customers'] as const,
   customerDebts: ['customers', 'debts'] as const,
   customerDebt: (id: number) => ['customer-debt', id] as const,
-  statement: (id: number) => ['customer-statement', id] as const,
   addresses: (active: boolean) => ['addresses', active] as const,
   bonusRules: ['bonus-rules'] as const,
   groups: ['groups'] as const,
@@ -137,16 +136,6 @@ export function useCustomerDebt(id: number) {
   return useQuery({
     queryKey: keys.customerDebt(id),
     queryFn: ({ signal }) => api.get<T.CustomerDebtDetail>(`/api/cook/customers/${id}/debt`, signal),
-  })
-}
-
-/** The statement text, fetched only when the cook asks to copy it. */
-export function useStatement(id: number, enabled: boolean) {
-  const api = useApi()
-  return useQuery({
-    queryKey: keys.statement(id),
-    queryFn: ({ signal }) => api.get<T.DebtStatement>(`/api/cook/customers/${id}/statement`, signal),
-    enabled,
   })
 }
 

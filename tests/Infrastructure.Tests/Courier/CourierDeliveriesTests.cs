@@ -127,7 +127,7 @@ public sealed class CourierDeliveriesTests(PostgresFixture fixture)
         var service = new OrderService(cook, world.Clock);
         Assert.Null((await service.CancelAsync(world.Orders[0], Ct, allowClosedMenu: true, actorUserId: world.Seed.OwnerUserId)).Error);
         Assert.Equal(OrderError.OrderNotEditable, (await service.CancelAsync(world.Orders[2], Ct, allowClosedMenu: true, actorUserId: world.Seed.OwnerUserId)).Error);
-        Assert.Equal(0, (await CustomerDebt.ComputeAsync(cook, world.Seed.Customers[0], null, Ct)).Total);
+        Assert.Equal(0, (await CustomerDebt.ComputeAsync(cook, world.Seed.Customers[0], Ct)).Total);
         Assert.True(await cook.LedgerEntries.AnyAsync(entry => entry.OrderId == world.Orders[0] && entry.Type == LedgerEntryType.Adjustment, Ct));
     }
 }

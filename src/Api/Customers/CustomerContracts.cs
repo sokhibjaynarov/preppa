@@ -10,12 +10,10 @@ namespace Oshpazim.Api.Customers;
 // The customer Mini App's API (SPEC "Mijoz Mini App'i"). Every response carries only the session customer's own data,
 // the cook's public header and the menu; never another customer's rows, never an address's contact person.
 
-/// <param name="CreditAllowed">The cook takes credit ("nasiya") orders.</param>
 /// <param name="BotUsername">The cook's bot (the session's): the map fallback opens its chat to send the location.</param>
-/// <param name="DebtRemindersEnabled">The cook sends the weekly debt reminder: the profile shows its switch only then.</param>
 /// <param name="Card">Step 16: the cook's card, whole (the customer transfers to it); null: no card, the cart offers no "Karta".</param>
 public sealed record CustomerCookHeader(
-    string Name, string? PhotoUrl, bool CreditAllowed, string? BotUsername, bool DebtRemindersEnabled, PaymentCardResponse? Card = null);
+    string Name, string? PhotoUrl, string? BotUsername, PaymentCardResponse? Card = null);
 
 /// <param name="Phone">E.164, once verified (only the bot webhook sets it).</param>
 public sealed record CustomerUserResponse(string FirstName, string? Phone, Language Language);
@@ -81,9 +79,8 @@ public sealed record CustomerOrderAddress(
 /// <param name="Address">Null until the customer picks one from a group's addresses.</param>
 /// <param name="CanMessage">The cook's bot may message the customer (<c>requestWriteAccess</c> or a message to the bot).</param>
 /// <param name="RemindersEnabled">The deadline reminder (15 minutes before the close).</param>
-/// <param name="DebtRemindersEnabled">The cook's weekly debt reminder may reach the customer (on unless they turned it off).</param>
 public sealed record CustomerProfileResponse(
-    long Id, CustomerAddressResponse? Address, bool CanMessage, bool RemindersEnabled, bool DebtRemindersEnabled);
+    long Id, CustomerAddressResponse? Address, bool CanMessage, bool RemindersEnabled);
 
 /// <param name="PhoneVerified">The customer's own contact reached this cook's bot (or they already have a profile here).</param>
 /// <param name="Profile">The customer's profile at this cook; null until onboarding creates it.</param>
@@ -94,9 +91,8 @@ public sealed record CustomerMeResponse(
 /// <summary>Every field optional: only the given ones change.</summary>
 /// <param name="AddressId">The new default: the customer's own active personal address, or one linked to <paramref name="Group"/>.</param>
 /// <param name="Group">The signed group ref the Mini App was opened with (<c>&lt;groupId&gt;_&lt;signature&gt;</c>).</param>
-/// <param name="DebtRemindersEnabled">The weekly debt reminder for this customer at this cook only.</param>
 public sealed record CustomerProfilePatch(
-    string? FirstName, Language? Language, bool? RemindersEnabled, long? AddressId, string? Group, bool? DebtRemindersEnabled);
+    string? FirstName, Language? Language, bool? RemindersEnabled, long? AddressId, string? Group);
 
 /// <summary>A dish of a set on the customer's menu (step 17).</summary>
 public sealed record CustomerSetComponent(long DishId, string Name, DishCategory Category, int Qty, string? PhotoUrl);
@@ -199,8 +195,7 @@ public sealed record CustomerReceiptResponse(
     DateTimeOffset CreatedAt,
     DateTimeOffset? DecidedAt);
 
-/// <param name="CreditLimitExceeded">Accepted over the credit limit (the cook only warns).</param>
-public sealed record CustomerPlacedOrderResponse(CustomerOrderResponse Order, bool CreditLimitExceeded);
+public sealed record CustomerPlacedOrderResponse(CustomerOrderResponse Order);
 
 /// <param name="NextBefore">Pass as <c>before</c> for older orders; null on the last page.</param>
 public sealed record CustomerOrdersPage(List<CustomerOrderResponse> Orders, long? NextBefore);
@@ -208,10 +203,7 @@ public sealed record CustomerOrdersPage(List<CustomerOrderResponse> Orders, long
 /// <param name="Bank">Step 16: the card's bank, optional.</param>
 public sealed record PaymentCardResponse(string Number, string? Holder, string? Bank = null);
 
-/// <summary>"Qarzim" (SPEC "Tarix va balans"), computed like the credit limit check (<c>CustomerDebt</c>).</summary>
-/// <param name="Debt">Whole so'm owed: ledger debt plus open credit orders not in the ledger yet.</param>
-/// <param name="LedgerBalance">The ledger sum: negative is debt, positive is paid ahead.</param>
-/// <param name="OpenCreditOrders">Open credit orders not in the ledger yet.</param>
-/// <param name="CreditLimit">The cook's credit limit for this customer; null means none.</param>
-/// <param name="Card">The card the cook asks customers to pay to ("Qarzni to'lash" copies its number).</param>
-public sealed record CustomerBalanceResponse(long Debt, long LedgerBalance, long OpenCreditOrders, long? CreditLimit, PaymentCardResponse? Card);
+/// <summary>"To'lanmagan" (SPEC "Tarix va balans"): <c>CustomerDebt.ForCustomerAsync</c>.</summary>
+/// <param name="Debt">Whole so'm not paid yet; cash a courier took counts as paid (2026-12-08).</param>
+/// <param name="Card">The card the cook asks customers to pay to ("To'lash" copies its number).</param>
+public sealed record CustomerBalanceResponse(long Debt, PaymentCardResponse? Card);

@@ -95,7 +95,7 @@ describe('Setlar (step 17): cart, order, history', () => {
     const { api, calls } = fakeApi({
       'GET /api/customer/me': me(),
       'GET /api/customer/menus/5': mixed,
-      'POST /api/customer/menus/5/orders': { order: setOrder, creditLimitExceeded: false },
+      'POST /api/customer/menus/5/orders': { order: setOrder },
       'GET /api/customer/orders/40': setOrder,
     })
 
@@ -119,7 +119,7 @@ describe('Setlar (step 17): cart, order, history', () => {
     const { api } = fakeApi({
       'GET /api/customer/me': me(),
       'GET /api/customer/orders?limit=20': { orders: [{ ...setOrder, id: 30, menuId: 4, status: 'delivered', editable: false }], nextBefore: null },
-      'GET /api/customer/balance': { debt: 0, ledgerBalance: 0, openCreditOrders: 0, creditLimit: 0, card: null },
+      'GET /api/customer/balance': { debt: 0, card: null },
       'GET /api/customer/menus/today': customerMenu({ sellMode: 'mixed', items: [customerSetItem({ id: 25 }), plov] }),
       'GET /api/customer/menus/5': customerMenu({ sellMode: 'mixed', items: [customerSetItem({ id: 25 }), plov] }),
     })

@@ -29,7 +29,7 @@ const orders = {
       total: 30000,
       status: 'delivered',
       paidStatus: 'paid',
-      paymentMethod: 'credit',
+      paymentMethod: 'card',
     },
   ],
   total: 2,

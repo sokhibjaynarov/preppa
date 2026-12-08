@@ -24,6 +24,8 @@ public sealed class TemplateTextMigrationTests(PostgresFixture fixture)
 
     private const string BeforeOptOut = "20261205193524_AddressDetailTexts";
 
+    private const string BeforeRemoveCredit = "20261207115855_SetTexts";
+
     private const string OwnerText = "Kirish: {value}";
 
     private const string OwnerReminder = "{cook}: долг {amount} сум.{card}";
@@ -61,7 +63,7 @@ public sealed class TemplateTextMigrationTests(PostgresFixture fixture)
         await database.Services.ApplyMigrationsAsync(Ct);
 
         Assert.Equal("kirish {value}", await TextAsync(database.ConnectionString, "cook.summary.entrance", "uz"));
-        Assert.Equal(ReminderUz, await TextAsync(database.ConnectionString, "bot.debt_reminder", "uz"));
+        Assert.Null(await TextAsync(database.ConnectionString, "bot.debt_reminder", "uz")); // RemoveCredit dropped it
         Assert.DoesNotContain(database.Logs.Entries, entry => entry.Category == typeof(DatabaseMigrator).FullName);
     }
 
@@ -83,7 +85,7 @@ public sealed class TemplateTextMigrationTests(PostgresFixture fixture)
             INSERT INTO cook_customers (id, cook_id, user_id, can_message, reminders_enabled) VALUES (930001, 930001, 930002, true, false);
             """);
 
-        await database.Services.ApplyMigrationsAsync(Ct);
+        await database.Services.ApplyMigrationsAsync(Ct, BeforeRemoveCredit);
 
         Assert.Equal(ReminderUz, await TextAsync(database.ConnectionString, "bot.debt_reminder", "uz"));
         Assert.Equal(OwnerReminder, await TextAsync(database.ConnectionString, "bot.debt_reminder", "ru"));
@@ -102,7 +104,7 @@ public sealed class TemplateTextMigrationTests(PostgresFixture fixture)
     public async Task CustomerDebtReminderOptOut_Down_RemovesTheHintAndTheColumn_KeepsTheOwnersEdit()
     {
         await using var database = await DatabaseAsync();
-        await database.Services.ApplyMigrationsAsync(Ct);
+        await database.Services.ApplyMigrationsAsync(Ct, BeforeRemoveCredit);
         await OwnerEditsAsync(database.ConnectionString, "bot.debt_reminder", "ru", OwnerReminder);
 
         await database.MigrateToAsync(BeforeOptOut);
@@ -110,6 +112,54 @@ public sealed class TemplateTextMigrationTests(PostgresFixture fixture)
         Assert.Equal("{cook}: eslatma. Qarzingiz {amount} so'm.{card}", await TextAsync(database.ConnectionString, "bot.debt_reminder", "uz"));
         Assert.Equal(OwnerReminder, await TextAsync(database.ConnectionString, "bot.debt_reminder", "ru"));
         Assert.Equal("0", await ScalarAsync(database.ConnectionString, ColumnSql("count(*)")));
+    }
+
+    /// <summary>
+    /// Credit is gone (2026-12-07): <c>RemoveCredit</c> turns a credit order into cash, deletes the credit and debt-message
+    /// texts (an owner's edit too: nothing sends them any more) and changes the standard welcome, keeping an owner's edit
+    /// with a warning; <c>Down</c> brings the texts back.
+    /// </summary>
+    [Fact]
+    public async Task RemoveCredit_CreditOrdersBecomeCash_DebtTextsGo_WelcomeChanges_KeepsTheOwnersEdit()
+    {
+        await using var database = await DatabaseAsync();
+        await database.Services.ApplyMigrationsAsync(Ct, BeforeRemoveCredit);
+        await OwnerEditsAsync(database.ConnectionString, "platform.welcome", "ru", "Привет!");
+        await OwnerEditsAsync(database.ConnectionString, "bot.debt_statement", "uz", "Qarz: {amount}");
+        await ExecuteAsync(database.ConnectionString, """
+            INSERT INTO users (id, first_name, language, telegram_user_id) VALUES (950001, 'Aziza', 'uz', 950001), (950002, 'Bek', 'uz', 950002);
+            INSERT INTO cooks (id, owner_user_id, display_name, status, work_days, credit_allowed, credit_block, default_delivery_fee)
+                VALUES (950001, 950001, 'Aziza oshxonasi', 'active', '{1,2,3,4,5}', true, false, 0);
+            INSERT INTO addresses (id, cook_id, kind, name, lat, lng, delivery_fee, active) VALUES (950001, 950001, 'shared', 'IT Park', 41.3, 69.2, 0, true);
+            INSERT INTO cook_customers (id, cook_id, user_id, can_message, reminders_enabled, credit_limit) VALUES (950001, 950001, 950002, true, false, 50000);
+            INSERT INTO daily_menus (id, cook_id, date, deadline_at, status, close_failures) VALUES (950001, 950001, '2026-12-01', '2026-12-01 06:00:00+00', 'open', 0);
+            INSERT INTO orders (id, cook_id, menu_id, cook_customer_id, address_id, address_snapshot, created_by, status, subtotal,
+                    delivery_fee, discount, total, payment_method, paid_status, client_request_id)
+                VALUES (950001, 950001, 950001, 950001, 950001, '{"name":"IT Park"}', 950002, 'accepted', 30000, 0, 0, 30000,
+                    'credit', 'unpaid', '00000000-0000-0000-0000-000000000951');
+            """);
+
+        await database.Services.ApplyMigrationsAsync(Ct);
+
+        Assert.Equal("cash", await ScalarAsync(database.ConnectionString, "SELECT payment_method FROM orders WHERE id = 950001"));
+        Assert.Equal("0", await ScalarAsync(database.ConnectionString,
+            "SELECT count(*)::text FROM message_templates WHERE key IN ('bot.debt.card', 'bot.debt.more', 'bot.debt.order_line', 'bot.debt_reminder', 'bot.debt_statement', 'cook.credit_limit_exceeded')"));
+        Assert.Contains("bonus va to'lovlar", await TextAsync(database.ConnectionString, "platform.welcome", "uz"), StringComparison.Ordinal);
+        Assert.Equal("Привет!", await TextAsync(database.ConnectionString, "platform.welcome", "ru"));
+        Assert.Equal("0", await ScalarAsync(database.ConnectionString,
+            "SELECT count(*)::text FROM information_schema.columns WHERE column_name IN ('credit_allowed', 'credit_block', 'credit_limit', 'credit_alert_sent_at', 'debt_reminders_enabled')"));
+        var refused = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(database.ConnectionString,
+            "UPDATE orders SET payment_method = 'credit' WHERE id = 950001"));
+        Assert.Equal(PostgresErrorCodes.CheckViolation, refused.SqlState);
+        var warning = Assert.Single(database.Logs.Entries, entry => entry.Level == LogLevel.Warning && entry.Category == typeof(DatabaseMigrator).FullName);
+        Assert.Contains("platform.welcome", warning.Message, StringComparison.Ordinal);
+
+        await database.MigrateToAsync(BeforeRemoveCredit);
+
+        Assert.Equal(ReminderUz, await TextAsync(database.ConnectionString, "bot.debt_reminder", "uz"));
+        Assert.Contains("{cook}: расчёт.", await TextAsync(database.ConnectionString, "bot.debt_statement", "ru"), StringComparison.Ordinal);
+        Assert.Contains("bonus va qarzlar", await TextAsync(database.ConnectionString, "platform.welcome", "uz"), StringComparison.Ordinal);
+        Assert.Equal("Привет!", await TextAsync(database.ConnectionString, "platform.welcome", "ru"));
     }
 
     /// <summary>

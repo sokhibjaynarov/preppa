@@ -11,6 +11,15 @@ describe('landing dictionaries', () => {
     assert.deepEqual(Object.keys(ru).sort(), Object.keys(uz).sort())
   })
 
+  // Owner, 2026-12-07: no cook sells on credit; the landing promises payment tracking, not a debt book.
+  it('never speak of debt or credit', () => {
+    for (const [name, dictionary] of Object.entries({ uz, ru })) {
+      for (const [key, value] of Object.entries(dictionary)) {
+        assert.doesNotMatch(value, /qarz|nasiya|долг|кредит/i, `${name}.${key}`)
+      }
+    }
+  })
+
   it('have no empty texts', () => {
     for (const [name, dictionary] of Object.entries({ uz, ru })) {
       for (const [key, value] of Object.entries(dictionary)) {

@@ -203,39 +203,29 @@ export type Group = {
 /** `managedByCook`: a phone customer (no Telegram); the cook enters their personal addresses. */
 export type Customer = { id: number; userId: number; firstName: string; phone: string | null; addressId: number | null; managedByCook: boolean }
 
-/** A row of "Mijozlar va qarzlar" (step 10): the customer plus the debt (`CustomerDebt` on the server). */
+/** A row of "Mijozlar": the customer plus what is unpaid (`CustomerDebt` on the server). */
 export type CookCustomerRow = Customer & {
-  /** What the customer owes; the same number as their "Qarzim". */
+  /** What is unpaid (the ledger); the cook's view, courier cash waiting for confirmation still counts. */
   debt: number
   ledgerBalance: number
-  openCreditOrders: number
-  creditLimit: number | null
   canMessage: boolean
 }
 
 export type UnpaidOrder = { orderId: number; menuId: number; menuDate: string; total: number; paid: number; remaining: number }
 
-export type OpenCreditOrder = { orderId: number; menuId: number; menuDate: string; total: number }
-
 /** A recorded payment; `click`/`payme` come only from older data. */
 export type CustomerPayment = { id: number; amount: number; method: 'cash' | 'card' | 'click' | 'payme'; note: string | null; createdAt: string }
 
-/** The customer card: debt parts, unpaid orders (oldest first), the last 20 payments and personal addresses. */
+/** The customer card: the unpaid sum, unpaid orders (oldest first), the last 20 payments and personal addresses. */
 export type CustomerDebtDetail = {
   id: number
   firstName: string
   phone: string | null
   managedByCook: boolean
   canMessage: boolean
-  /** False: the customer turned the weekly debt reminder off in their profile. */
-  debtRemindersEnabled: boolean
-  creditLimit: number | null
   debt: number
   ledgerBalance: number
-  openCreditOrders: number
-  /** Paid ahead ("Ortiqcha to'langan"). */
   unpaidOrders: UnpaidOrder[]
-  openOrders: OpenCreditOrder[]
   payments: CustomerPayment[]
   addresses: PersonalAddress[]
 }
@@ -246,11 +236,7 @@ export type PaymentAllocation = { orderId: number; menuDate: string; amount: num
 
 export type PaymentRecorded = { paymentId: number; amount: number; method: 'cash' | 'card'; allocations: PaymentAllocation[]; debt: number }
 
-export type DebtStatement = { text: string; debt: number; canMessage: boolean }
-
-export type DebtStatementSent = { text: string; repeated: boolean }
-
-export type PaymentMethod = 'cash' | 'card' | 'credit'
+export type PaymentMethod = 'cash' | 'card'
 export type OrderStatus = 'accepted' | 'preparing' | 'on_the_way' | 'delivered' | 'cancelled'
 
 export type OrderItem = {
@@ -316,7 +302,7 @@ export type CookReceipts = {
 }
 
 /** `refunded`: given back to the customer by this cancel or edit (what was paid over the new total). */
-export type PlacedOrder = { order: Order; creditLimitExceeded: boolean; refunded: number }
+export type PlacedOrder = { order: Order; refunded: number }
 
 export type MenuOrders = {
   orders: Order[]
@@ -383,8 +369,6 @@ export type CookSettings = {
   cardHolder: string | null
   /** The card's bank ("Uzcard", "Humo"), optional (step 16). */
   cardBank?: string | null
-  creditAllowed: boolean
-  creditBlock: boolean
   language: Language
   /** The cook is told about every new order (else only the deadline summary), from their own bot when it may write to them. */
   notifyEachOrder: boolean
@@ -392,8 +376,6 @@ export type CookSettings = {
   defaultDeliveryFee: number
   /** The cook saved the fee on purpose (0 too); false: still the default 0, shown as an empty field. */
   defaultDeliveryFeeSet: boolean
-  /** "Haftalik qarz eslatmasi" (step 10). */
-  debtRemindersEnabled: boolean
   subscription: {
     status: string
     trialEndsAt: string | null
@@ -413,11 +395,8 @@ export type CookSettingsInput = Pick<
   | 'cardNumber'
   | 'cardHolder'
   | 'cardBank'
-  | 'creditAllowed'
-  | 'creditBlock'
   | 'language'
   | 'notifyEachOrder'
-  | 'debtRemindersEnabled'
 > & {
   /** Left out until the cook answers it (0 = free delivery is an answer). */
   defaultDeliveryFee?: number
@@ -497,7 +476,7 @@ export type ReportDish = { dishId: number | null; name: string; qty: number; tot
 /** A shared address, or every personal address in one unnamed row (`personal`). */
 export type ReportAddress = { addressId: number | null; name: string | null; personal: boolean; orders: number; total: number }
 
-export type ReportUnpaid = { total: number; ledgerDebt: number; openCredit: number; customers: number }
+export type ReportUnpaid = { total: number; ledgerDebt: number; customers: number }
 
 export type CookReport = {
   granularity: ReportGranularity

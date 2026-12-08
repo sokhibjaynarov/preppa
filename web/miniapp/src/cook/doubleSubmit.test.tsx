@@ -67,7 +67,7 @@ describe('A second tap while saving creates nothing twice', () => {
   it('order', async () => {
     const user = userEvent.setup()
     const open = menu({ status: 'open', deadlineAt: '2099-01-01T06:00:00Z' })
-    const answer = held({ order: { id: 31 }, creditLimitExceeded: false })
+    const answer = held({ order: { id: 31 } })
     const { api, calls } = fakeApi({
       'GET /api/cook/menus/5': open,
       'GET /api/cook/customers': [{ id: 21, userId: 1, firstName: 'Dilnoza', phone: null, addressId: 3 }],

@@ -102,7 +102,7 @@ public sealed class CustomerOnboardingTests(ApiPostgresFixture fixture)
         var history = await CustomerApi.GetAsync<CustomerOrdersPage>(Services, client, "/api/customer/orders");
         Assert.Equal([phoneCustomer.OrderId!.Value], history.Orders.Select(order => order.Id));
         var balance = await CustomerApi.GetAsync<CustomerBalanceResponse>(Services, client, "/api/customer/balance");
-        Assert.Equal((35_000L, -35_000L), (balance.Debt, balance.LedgerBalance));
+        Assert.Equal(35_000L, balance.Debt);
     }
 
     /// <summary>
@@ -215,67 +215,6 @@ public sealed class CustomerOnboardingTests(ApiPostgresFixture fixture)
         var me = await CustomerApi.ReadAsync<CustomerMeResponse>(Services, response);
         Assert.Equal(("Dilnoza opa", Language.Ru, true), (me.User.FirstName, me.User.Language, me.Profile!.RemindersEnabled));
         Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
-    }
-
-    /// <summary>
-    /// Step 15 (D4): the customer turns the cook's weekly debt reminder off for themselves. Only the session's own profile
-    /// at this cook changes: not another customer's, not the same user's profile at another cook.
-    /// </summary>
-    [Fact]
-    public async Task Profile_DebtRemindersOff_ChangesOnlyTheSessionsOwnProfile()
-    {
-        var world = await CustomerApi.SeedWorldAsync(Services);
-        var otherCook = await CustomerApi.SeedWorldAsync(Services);
-        var customer = await CustomerApi.CustomerAsync(Services, world, firstName: "Dilnoza");
-        var neighbour = await CustomerApi.CustomerAsync(Services, world, firstName: "Bobur");
-        var elsewhere = await ProfileAtAsync(otherCook, customer.UserId);
-        using var client = fixture.CreateClient(customer.Token);
-
-        Assert.True(await DebtRemindersAsync(client));
-
-        using (var off = await client.PatchAsJsonAsync("/api/customer/profile", new { debtRemindersEnabled = false }, Ct))
-        {
-            Assert.Equal(HttpStatusCode.OK, off.StatusCode);
-            Assert.False(JsonNode.Parse(await off.Content.ReadAsStringAsync(Ct))?["profile"]?["debtRemindersEnabled"]?.GetValue<bool>());
-        }
-
-        Assert.False(await DebtRemindersAsync(client));
-        Assert.Equal([customer.ProfileId!.Value], await OptedOutAsync(customer.ProfileId.Value, neighbour.ProfileId!.Value, elsewhere));
-
-        // A PATCH without the field leaves it alone; true turns the reminder back on.
-        using (var renamed = await client.PatchAsJsonAsync("/api/customer/profile", new { firstName = "Dilnoza opa" }, Ct))
-        {
-            Assert.Equal(HttpStatusCode.OK, renamed.StatusCode);
-        }
-
-        Assert.False(await DebtRemindersAsync(client));
-        using (var on = await client.PatchAsJsonAsync("/api/customer/profile", new { debtRemindersEnabled = true }, Ct))
-        {
-            Assert.Equal(HttpStatusCode.OK, on.StatusCode);
-        }
-
-        Assert.True(await DebtRemindersAsync(client));
-        Assert.Empty(await OptedOutAsync(customer.ProfileId.Value, neighbour.ProfileId.Value, elsewhere));
-    }
-
-    /// <summary>Step 15 (D4): <c>me</c> says whether the cook sends the weekly debt reminder (the profile shows the switch only then).</summary>
-    [Fact]
-    public async Task Me_TellsWhetherTheCookSendsTheWeeklyDebtReminder()
-    {
-        var world = await CustomerApi.SeedWorldAsync(Services);
-        var customer = await CustomerApi.CustomerAsync(Services, world);
-        using var client = fixture.CreateClient(customer.Token);
-
-        Assert.False(await CookDebtRemindersAsync(client));
-
-        await using (var scope = Services.CreateAsyncScope())
-        {
-            await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().Cooks.IgnoreQueryFilters([TenantFilter.Name])
-                .Where(cook => cook.Id == world.Cook.CookId)
-                .ExecuteUpdateAsync(set => set.SetProperty(cook => cook.DebtRemindersEnabled, true), Ct);
-        }
-
-        Assert.True(await CookDebtRemindersAsync(client));
     }
 
     [Fact]
@@ -406,22 +345,6 @@ public sealed class CustomerOnboardingTests(ApiPostgresFixture fixture)
     }
 
     /// <summary>Which of these profiles turned the weekly debt reminder off.</summary>
-    private async Task<List<long>> OptedOutAsync(params long[] profileIds)
-    {
-        await using var scope = Services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().Database
-            .SqlQuery<long>($"""SELECT id AS "Value" FROM cook_customers WHERE id = ANY({profileIds}) AND NOT debt_reminders_enabled ORDER BY id""")
-            .ToListAsync(Ct);
-    }
-
-    /// <summary>The profile's own switch, as <c>me</c> returns it (null: no such field).</summary>
-    private static async Task<bool?> DebtRemindersAsync(HttpClient client) =>
-        (await MeAsync(client))?["profile"]?["debtRemindersEnabled"]?.GetValue<bool>();
-
-    /// <summary>Whether the cook sends the weekly debt reminder, as <c>me</c> returns it (null: no such field).</summary>
-    private static async Task<bool?> CookDebtRemindersAsync(HttpClient client) =>
-        (await MeAsync(client))?["cook"]?["debtRemindersEnabled"]?.GetValue<bool>();
-
     private static async Task<JsonNode?> MeAsync(HttpClient client)
     {
         using var response = await client.GetAsync("/api/customer/me", Ct);

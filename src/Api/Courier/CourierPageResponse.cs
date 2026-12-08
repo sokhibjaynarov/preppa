@@ -41,8 +41,8 @@ public sealed record CourierStopResponse(
     long Cash,
     IReadOnlyList<CourierOrderResponse> Orders);
 
-/// <param name="Cash">Paid in cash on delivery (a card or credit order: "naqd yo'q", nothing to collect).</param>
-/// <param name="Remaining">Cash still to collect for this order (0 for card and credit), from the ledger.</param>
+/// <param name="Cash">Paid in cash on delivery (a card order: "naqd yo'q", nothing to collect).</param>
+/// <param name="Remaining">Cash still to collect for this order (0 for card), from the ledger.</param>
 /// <param name="Marked">What the courier entered and the cook has not confirmed yet; null when nothing is pending.</param>
 public sealed record CourierOrderResponse(
     long Id,

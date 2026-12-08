@@ -79,6 +79,37 @@ public sealed class CourierActionTests(ApiPostgresFixture fixture)
         Assert.Equal(0, await CourierWorld.WithDbAsync(Services, world.CookId, db => db.LedgerEntries.CountAsync(entry => entry.PaymentId == payment.Id, Ct)));
     }
 
+    /// <summary>
+    /// 2026-12-08: once the courier has taken all the cash still owed on an order, the customer sees it paid and owes
+    /// nothing; the cook still sees the debt until confirming. A part leaves the order unpaid, the rest owed.
+    /// </summary>
+    [Fact]
+    public async Task Cash_CountsAsPaidForTheCustomer_TheCookStillConfirms()
+    {
+        var world = await CourierWorld.CreateAsync(fixture);
+        var (_, token) = await world.LinkAsync(Services, world.ItParkId);
+        using var courier = CourierWorld.Client(fixture, token);
+        using var customer = fixture.CreateClient(world.Dilnoza.Token);
+        var total = await CourierWorld.WithDbAsync(Services, world.CookId, db => db.Orders.Where(order => order.Id == world.DilnozaOrder).Select(order => order.Total).SingleAsync(Ct));
+
+        await PostAsync(courier, "/api/courier/cash", new { orderId = world.DilnozaOrder, amount = 10_000, clientRequestId = Guid.NewGuid() });
+        Assert.Equal((PaidStatus.Unpaid, total - 10_000), await CustomerViewAsync(customer, world.DilnozaOrder));
+
+        await PostAsync(courier, "/api/courier/cash", new { orderId = world.DilnozaOrder, amount = total, clientRequestId = Guid.NewGuid() });
+        Assert.Equal((PaidStatus.Paid, 0L), await CustomerViewAsync(customer, world.DilnozaOrder));
+
+        using var cook = CookClient(fixture, world.World.Cook);
+        var card = await CustomerApi.GetAsync<Oshpazim.Api.Cooks.CustomerDebtDetail>(Services, cook, $"/api/cook/customers/{world.Dilnoza.ProfileId}/debt");
+        Assert.Equal(total, card.Debt);
+    }
+
+    private async Task<(PaidStatus Order, long Balance)> CustomerViewAsync(HttpClient customer, long orderId)
+    {
+        var order = await CustomerApi.GetAsync<Oshpazim.Api.Customers.CustomerOrderResponse>(Services, customer, $"/api/customer/orders/{orderId}");
+        var balance = await CustomerApi.GetAsync<Oshpazim.Api.Customers.CustomerBalanceResponse>(Services, customer, "/api/customer/balance");
+        return (order.PaidStatus, balance.Debt);
+    }
+
     [Theory]
     [InlineData("card", 1_000, HttpStatusCode.Conflict, "courier_not_cash")]
     [InlineData("cash", 0, HttpStatusCode.BadRequest, "invalid_amount")]

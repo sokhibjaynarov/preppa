@@ -19,7 +19,7 @@ async function toCart(user: ReturnType<typeof userEvent.setup>, plov = 2) {
 describe('customer order', () => {
   it('places the order with the comment and payment method, then shows it', async () => {
     const user = userEvent.setup()
-    const placed: CustomerPlacedOrder = { order: customerOrder({ comment: 'Piyozsiz' }), creditLimitExceeded: false }
+    const placed: CustomerPlacedOrder = { order: customerOrder({ comment: 'Piyozsiz' }) }
     const { api, calls } = fakeApi({
       'GET /api/customer/me': me({ cook: { ...me().cook, card: { number: '8600000000000007', holder: 'Malika Karimova', bank: 'Uzcard' } } }),
       'GET /api/customer/menus/5': customerMenu(),
@@ -32,7 +32,8 @@ describe('customer order', () => {
     expect(screen.getByText("Yetkazish: 5 000 so'm")).toBeInTheDocument()
     await user.type(screen.getByLabelText(/Izoh/), 'Piyozsiz')
     await user.click(screen.getByRole('radio', { name: 'Karta' }))
-    expect(within(screen.getByRole('radiogroup', { name: "To'lov" })).queryByRole('radio', { name: 'Nasiya' })).not.toBeInTheDocument() // cook allows no credit
+    // Owner, 2026-12-07: no credit, only cash and card.
+    expect(within(screen.getByRole('radiogroup', { name: "To'lov" })).getAllByRole('radio').map((radio) => (radio as HTMLInputElement).value)).toEqual(['cash', 'card'])
     await user.click(screen.getByRole('button', { name: "Tasdiqlash — 65 000 so'm" }))
 
     expect(await screen.findByText('Buyurtmangiz qabul qilindi')).toBeInTheDocument()
@@ -53,7 +54,7 @@ describe('customer order', () => {
       'POST /api/customer/menus/5/orders': () => {
         attempt += 1
         if (attempt === 1) throw new NetworkError()
-        return { order: customerOrder(), creditLimitExceeded: false }
+        return { order: customerOrder() }
       },
       'GET /api/customer/orders/40': customerOrder(),
     })
@@ -79,7 +80,7 @@ describe('customer order', () => {
         throw new ApiError(409, { code: 'already_ordered', existingOrderId: 77 })
       },
       'GET /api/customer/orders/77': existing,
-      'PUT /api/customer/orders/77': { order: existing, creditLimitExceeded: false },
+      'PUT /api/customer/orders/77': { order: existing },
     })
     renderCustomer(api)
 
@@ -123,7 +124,7 @@ describe('customer order', () => {
       'GET /api/customer/me': me(),
       'GET /api/customer/menus/5': customerMenu({ myOrderId: 40 }),
       'GET /api/customer/orders/40': customerOrder(),
-      'POST /api/customer/orders/40/cancel': { order: customerOrder({ status: 'cancelled', editable: false }), creditLimitExceeded: false },
+      'POST /api/customer/orders/40/cancel': { order: customerOrder({ status: 'cancelled', editable: false }) },
     })
     renderCustomer(api)
 
@@ -172,7 +173,7 @@ describe('customer order', () => {
     const { api } = fakeApi({
       'GET /api/customer/me': me(),
       'GET /api/customer/orders?limit=20': { orders: [order], nextBefore: null },
-      'GET /api/customer/balance': { debt: 0, ledgerBalance: 0, openCreditOrders: 0, creditLimit: null, card: null },
+      'GET /api/customer/balance': { debt: 0, card: null },
       'GET /api/customer/orders/40': order,
     })
     renderCustomer(api, { page: 'orders' })

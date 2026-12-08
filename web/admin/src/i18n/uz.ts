@@ -529,7 +529,6 @@ export const uz = {
   'orderPaid.unpaid': 'To‘lanmagan',
   'orderMethod.cash': 'Naqd',
   'orderMethod.card': 'Karta',
-  'orderMethod.credit': 'Nasiya',
   'nav.broadcasts': 'Xabarnoma',
   'broadcasts.title': 'Xabarnoma',
   'broadcasts.forbidden': 'Xabarnoma faqat owner uchun',

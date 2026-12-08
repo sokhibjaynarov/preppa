@@ -18,6 +18,8 @@ public sealed class DebtLedgerMigrationTests(PostgresFixture fixture)
 {
     private const string Before = "20261205085026_DeliveryFeeSetAt";
 
+    private const string BeforeRemoveCredit = "20261207115855_SetTexts";
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -58,7 +60,8 @@ public sealed class DebtLedgerMigrationTests(PostgresFixture fixture)
 
         await using (var scope = services.CreateAsyncScope())
         {
-            await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().Database.MigrateAsync(Ct);
+            // Up to the last migration that still had the credit columns (RemoveCredit drops them).
+            await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().GetService<IMigrator>().MigrateAsync(BeforeRemoveCredit, Ct);
         }
 
         Assert.Equal("0", await ScalarAsync(connectionString, "SELECT sum(amount) FROM ledger_entries WHERE cook_customer_id = 920001"));

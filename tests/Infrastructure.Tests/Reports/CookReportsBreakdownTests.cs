@@ -118,10 +118,10 @@ public sealed class CookReportsBreakdownTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task Unpaid_IsTheCustomerListsDebt_LedgerPlusOpenCredit_ForThisCookOnly()
+    public async Task Unpaid_IsTheCustomerListsDebt_LedgerOnly_ForThisCookOnly()
     {
         var clock = new TestClock(OrderSeed.Now);
-        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: 3, creditAllowed: true);
+        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: 3);
         var other = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: 1);
         await OrderSeed.AddLedgerEntryAsync(fixture, other.CookId, other.Customers[0], -99_000, Ct);
 
@@ -133,15 +133,15 @@ public sealed class CookReportsBreakdownTests(PostgresFixture fixture)
         await ReportMoney.PayAsync(fixture, seed, clock, seed.Customers[0], 20_000, clock.Now, Ct);
         await OrderSeed.AddLedgerEntryAsync(fixture, seed.CookId, seed.Customers[2], 10_000, Ct);
 
-        // Tuesday (open): a credit order of customer 1, not in the ledger yet.
+        // Tuesday (open): a card order of customer 1, not in the ledger until the close: not unpaid yet.
         var tuesday = await ReportSeed.MenuAsync(fixture, seed, clock, Monday.AddDays(1), Ct);
-        var credit = await ReportSeed.OrderAsync(fixture, seed, clock, tuesday.MenuId, seed.Customers[1], Ct, plov: 1, itemPlov: tuesday.PlovItemId,
-            method: OrderPaymentMethod.Credit);
+        await ReportSeed.OrderAsync(fixture, seed, clock, tuesday.MenuId, seed.Customers[1], Ct, plov: 1, itemPlov: tuesday.PlovItemId,
+            method: OrderPaymentMethod.Card);
 
         var report = await ReportSeed.ReportAsync(fixture, seed.CookId, ReportGranularity.Day, Monday.AddDays(1), Ct);
 
         var ledgerDebt = cash.Total - 20_000;
-        Assert.Equal(new ReportUnpaid(ledgerDebt + credit.Total, ledgerDebt, credit.Total, 2), report.Unpaid);
+        Assert.Equal(new ReportUnpaid(ledgerDebt, ledgerDebt, 1), report.Unpaid);
         await using var db = fixture.CreateContext(seed.CookId);
         Assert.Equal((await CustomerDebt.ComputeManyAsync(db, Ct)).Values.Sum(debt => debt.Total), report.Unpaid.Total);
     }

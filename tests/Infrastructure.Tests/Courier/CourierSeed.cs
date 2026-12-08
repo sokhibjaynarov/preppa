@@ -32,14 +32,14 @@ internal sealed class CourierSeed
 
     public static async Task<CourierSeed> CreateAsync(PostgresFixture fixture, CancellationToken cancellationToken, bool close = true)
     {
-        var seed = await OrderSeed.CreateAsync(fixture, cancellationToken, plovLimit: null, customers: 4, creditAllowed: true);
+        var seed = await OrderSeed.CreateAsync(fixture, cancellationToken, plovLimit: null, customers: 4);
         var clock = new TestClock(OrderSeed.Now);
         var bank = await OrderSeed.AddSharedAddressAsync(fixture, seed.CookId, cancellationToken);
         var home = await OrderSeed.AddPersonalAddressAsync(fixture, seed.CookId, seed.Customers[3], cancellationToken);
         var orders = new List<long>
         {
             (await DebtSeed.PlaceAsync(fixture, seed, clock, seed.MenuId, seed.Customers[0], [new(seed.PlovItemId, 1)], OrderPaymentMethod.Cash, cancellationToken)).Id,
-            (await DebtSeed.PlaceAsync(fixture, seed, clock, seed.MenuId, seed.Customers[1], [new(seed.PlovItemId, 1)], OrderPaymentMethod.Credit, cancellationToken)).Id,
+            (await DebtSeed.PlaceAsync(fixture, seed, clock, seed.MenuId, seed.Customers[1], [new(seed.PlovItemId, 1)], OrderPaymentMethod.Card, cancellationToken)).Id,
             (await DebtSeed.PlaceAsync(fixture, seed, clock, seed.MenuId, seed.Customers[2], [new(seed.PlovItemId, 1)], OrderPaymentMethod.Cash, cancellationToken, bank)).Id,
             (await DebtSeed.PlaceAsync(fixture, seed, clock, seed.MenuId, seed.Customers[3], [new(seed.PlovItemId, 1)], OrderPaymentMethod.Cash, cancellationToken, home)).Id,
         };
@@ -69,6 +69,6 @@ internal sealed class CourierSeed
     public async Task<long> DebtAsync(PostgresFixture fixture, int customer, CancellationToken cancellationToken)
     {
         await using var db = fixture.CreateContext(CookId);
-        return (await CustomerDebt.ComputeAsync(db, Seed.Customers[customer], null, cancellationToken)).Total;
+        return (await CustomerDebt.ComputeAsync(db, Seed.Customers[customer], cancellationToken)).Total;
     }
 }

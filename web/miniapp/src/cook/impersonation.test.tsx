@@ -28,8 +28,8 @@ const exchanged = (overrides: Record<string, unknown> = {}) => ({
 
 const settings = (language: 'uz' | 'ru'): CookSettings => ({
   displayName: 'Malika opa', photoUrl: null, district: null, workDays: [1, 2, 3, 4, 5], defaultDeadline: '11:00:00',
-  defaultDeliveryFrom: null, defaultDeliveryTo: null, cardNumber: null, cardHolder: null, creditAllowed: false, creditBlock: false,
-  language, notifyEachOrder: false, defaultDeliveryFee: 0, defaultDeliveryFeeSet: true, debtRemindersEnabled: false,
+  defaultDeliveryFrom: null, defaultDeliveryTo: null, cardNumber: null, cardHolder: null,
+  language, notifyEachOrder: false, defaultDeliveryFee: 0, defaultDeliveryFeeSet: true,
   subscription: { status: 'trial', trialEndsAt: null, planName: null, monthlyPrice: null, perOrderPrice: null },
   bot: { username: 'malika_bot', status: 'active', hasMainWebApp: true },
 })
@@ -243,14 +243,14 @@ describe('Oshpaz nomidan kirish: the cook panel', () => {
     expect(calls.filter((call) => call.path.includes('location-request'))).toEqual([])
   })
 
-  it("hides the statement message to the customer and shows a hidden personal address as 'Shaxsiy manzil'", async () => {
+  it("shows a hidden personal address on the customer card as 'Shaxsiy manzil'", async () => {
     const hidden = {
       id: 9, cookCustomerId: 4, name: null, lat: null, lng: null, addressText: null, entrance: null, floor: null, apartment: null,
       landmark: null, note: null, active: true, hidden: true,
     } satisfies PersonalAddress
     const card: CustomerDebtDetail = {
-      id: 4, firstName: 'Aziza', phone: '+998 90 *** ** 67', managedByCook: true, canMessage: true, debtRemindersEnabled: true, creditLimit: null, debt: 0,
-      ledgerBalance: 0, openCreditOrders: 0, unpaidOrders: [], openOrders: [], payments: [], addresses: [hidden],
+      id: 4, firstName: 'Aziza', phone: '+998 90 *** ** 67', managedByCook: true, canMessage: true, debt: 0,
+      ledgerBalance: 0, unpaidOrders: [], payments: [], addresses: [hidden],
     }
     const { api } = fakeApi({ 'GET /api/cook/customers/4/debt': card })
 
@@ -258,8 +258,6 @@ describe('Oshpaz nomidan kirish: the cook panel', () => {
 
     const addresses = await screen.findByRole('list', { name: 'Manzillari' })
     expect(addresses).toHaveTextContent('Shaxsiy manzil')
-    expect(screen.queryByRole('button', { name: 'Hisob-kitob yuborish' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Matnni nusxalash' })).toBeInTheDocument()
   })
 
   it("the order form offers no new personal address and names a hidden one 'Shaxsiy manzil'", async () => {

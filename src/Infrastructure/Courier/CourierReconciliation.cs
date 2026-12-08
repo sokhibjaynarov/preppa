@@ -15,7 +15,7 @@ public sealed record CourierLinkTotals(long LinkId, long Expected, long Marked, 
 
 /// <summary>
 /// The end-of-day reconciliation (SPEC "Kuryer" 7, step 13 decision 13), per courier link of a menu. Only cash orders:
-/// card and credit orders are not collected by the courier. Read from the ledger and <c>payments</c>; nothing stored.
+/// card orders are not collected by the courier. Read from the ledger and <c>payments</c>; nothing stored.
 /// </summary>
 public sealed class CourierReconciliation(OshpazimDbContext db)
 {

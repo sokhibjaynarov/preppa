@@ -102,11 +102,6 @@ public static class CustomerProfileEndpoints
             profile.RemindersEnabled = reminders;
         }
 
-        if (request.DebtRemindersEnabled is bool debtReminders)
-        {
-            profile.DebtRemindersEnabled = debtReminders;
-        }
-
         if (firstName is not null || request.Language is not null)
         {
             // Visible here: the profile exists, so the tenant filter shows the customer their own row.
@@ -142,7 +137,7 @@ public static class CustomerProfileEndpoints
     {
         var userId = user.GetUserId();
         var cook = await db.Cooks.AsNoTracking()
-            .Select(row => new { row.DisplayName, row.PhotoKey, row.CreditAllowed, row.DebtRemindersEnabled, row.PaymentDetails })
+            .Select(row => new { row.DisplayName, row.PhotoKey, row.PaymentDetails })
             .SingleAsync(cancellationToken);
 
         // The session user's own row: readable before they have a profile here, so the tenant filter is bypassed for it alone.
@@ -159,7 +154,7 @@ public static class CustomerProfileEndpoints
         var phoneVerified = profile is not null || await PhoneVerifiedHereAsync(db, user, cancellationToken);
 
         return new CustomerMeResponse(
-            new CustomerCookHeader(cook.DisplayName, urls.For(cook.PhotoKey), cook.CreditAllowed, botUsername, cook.DebtRemindersEnabled, Card(cook.PaymentDetails)),
+            new CustomerCookHeader(cook.DisplayName, urls.For(cook.PhotoKey), botUsername, Card(cook.PaymentDetails)),
             self with { Phone = phoneVerified ? self.Phone : null },
             phoneVerified,
             profileResponse,
@@ -188,8 +183,7 @@ public static class CustomerProfileEndpoints
     private static async Task<CustomerProfileResponse> ProfileResponseAsync(
         OshpazimDbContext db, CookCustomer profile, CancellationToken cancellationToken) =>
         new(
-            profile.Id, await AddressAsync(db, profile.DefaultAddressId, cancellationToken), profile.CanMessage, profile.RemindersEnabled,
-            profile.DebtRemindersEnabled);
+            profile.Id, await AddressAsync(db, profile.DefaultAddressId, cancellationToken), profile.CanMessage, profile.RemindersEnabled);
 
     /// <summary>
     /// The user's own contact reached this cook's bot (SPEC: the phone is verified at every cook, before the profile).

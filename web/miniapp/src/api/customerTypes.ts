@@ -24,21 +24,18 @@ export type CustomerAddress = AddressFields & { id: number; kind: AddressKind; d
 /** A personal address from the form; `clientRequestId` makes a second "Saqlash" create nothing new. */
 export type CustomerAddressInput = AddressFields & { clientRequestId?: string }
 
-/** `remindersEnabled`: the deadline reminder; `debtRemindersEnabled`: the cook's weekly debt reminder may reach the customer. */
-export type CustomerProfile = { id: number; address: CustomerAddress | null; canMessage: boolean; remindersEnabled: boolean; debtRemindersEnabled: boolean }
+/** `remindersEnabled`: the deadline reminder. */
+export type CustomerProfile = { id: number; address: CustomerAddress | null; canMessage: boolean; remindersEnabled: boolean }
 
 export type CustomerMe = {
   /**
-   * `botUsername`: the cook's bot, whose chat the map fallback opens. `debtRemindersEnabled`: the cook sends the weekly
-   * debt reminder (the profile shows its switch only then). `card`: where a card transfer goes (step 16); null: the cook
-   * set no card, so "Karta" is not offered.
+   * `botUsername`: the cook's bot, whose chat the map fallback opens. `card`: where a card transfer goes (step 16); null:
+   * the cook set no card, so "Karta" is not offered.
    */
   cook: {
     name: string
     photoUrl: string | null
-    creditAllowed: boolean
     botUsername: string | null
-    debtRemindersEnabled: boolean
     card?: PaymentCard | null
   }
   user: { firstName: string; phone: string | null; language: Language }
@@ -52,7 +49,6 @@ export type CustomerProfilePatch = {
   firstName?: string
   language?: Language
   remindersEnabled?: boolean
-  debtRemindersEnabled?: boolean
   addressId?: number
   group?: string
 }
@@ -152,15 +148,13 @@ export type CustomerOrder = {
   receiptAttemptsLeft?: number
 }
 
-export type CustomerPlacedOrder = { order: CustomerOrder; creditLimitExceeded: boolean }
+export type CustomerPlacedOrder = { order: CustomerOrder }
 
 export type CustomerOrdersPage = { orders: CustomerOrder[]; nextBefore: number | null }
 
+/** `debt`: what the customer still has to pay; cash a courier already took counts as paid (owner, 2026-12-08). */
 export type CustomerBalance = {
   debt: number
-  ledgerBalance: number
-  openCreditOrders: number
-  creditLimit: number | null
   card: PaymentCard | null
 }
 

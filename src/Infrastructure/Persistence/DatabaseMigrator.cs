@@ -11,12 +11,22 @@ namespace Oshpazim.Infrastructure.Persistence;
 
 public static class DatabaseMigrator
 {
-    public static async Task ApplyMigrationsAsync(this IServiceProvider services, CancellationToken cancellationToken)
+    /// <param name="target">Tests only: stop at this migration (its id); null applies every pending one.</param>
+    public static async Task ApplyMigrationsAsync(this IServiceProvider services, CancellationToken cancellationToken, string? target = null)
     {
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
-        var pending = (await db.Database.GetPendingMigrationsAsync(cancellationToken)).ToList();
-        await db.Database.MigrateAsync(cancellationToken);
+        var pending = (await db.Database.GetPendingMigrationsAsync(cancellationToken))
+            .Where(id => target is null || string.CompareOrdinal(id, target) <= 0)
+            .ToList();
+        if (target is null)
+        {
+            await db.Database.MigrateAsync(cancellationToken);
+        }
+        else
+        {
+            await db.GetService<IMigrator>().MigrateAsync(target, cancellationToken);
+        }
 
         var logger = (services.GetService<ILoggerFactory>() ?? NullLoggerFactory.Instance).CreateLogger(typeof(DatabaseMigrator).FullName!);
         await LogKeptTemplateTextsAsync(db, pending, logger, cancellationToken);

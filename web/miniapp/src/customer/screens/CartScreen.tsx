@@ -43,15 +43,11 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
     address?.kind === 'shared' &&
     ('hasBonuses' in address ? address.hasBonuses : (addresses.data?.find((candidate) => candidate.id === address.id)?.hasBonuses ?? (progress?.bonuses.length ?? 0) > 0))
   // "Karta" only when the cook has a card to transfer to (an edited card order keeps it); a card left in a new cart
-  // after the cook removed theirs falls back to cash.
+  // after the cook removed theirs falls back to cash, and so does any other method a stored cart may still hold.
   const card = me.cook.card ?? null
   const cardOffered = card !== null || (cart.editingOrderId !== null && cart.paymentMethod === 'card')
-  const paymentMethod: PaymentMethod = cart.paymentMethod === 'card' && !cardOffered ? 'cash' : cart.paymentMethod
-  const payments: PaymentMethod[] = [
-    'cash',
-    ...(cardOffered ? (['card'] as const) : []),
-    ...(me.cook.creditAllowed || paymentMethod === 'credit' ? (['credit'] as const) : []),
-  ]
+  const paymentMethod: PaymentMethod = cart.paymentMethod === 'card' && cardOffered ? 'card' : 'cash'
+  const payments: PaymentMethod[] = ['cash', ...(cardOffered ? (['card'] as const) : [])]
 
   const submit = useSave(
     (requestId: string | null) => {
@@ -70,7 +66,7 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
     (placed) => {
       carts.set(menu.id, null)
       client.setQueryData(customerKeys.order(placed.order.id), placed.order)
-      navigation.replace({ name: 'order', id: placed.order.id, notice: placed.creditLimitExceeded ? 'credit_limit' : 'placed' })
+      navigation.replace({ name: 'order', id: placed.order.id, notice: 'placed' })
     },
   )
 

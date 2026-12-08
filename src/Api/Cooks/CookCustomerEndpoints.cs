@@ -92,7 +92,7 @@ public static class CookCustomerEndpoints
             return TypedResults.Created(
                 $"/api/cook/customers/{profile.Id}",
                 new CookCustomerResponse(
-                    profile.Id, profile.UserId, name!, viewer.Phone(phone), profile.DefaultAddressId, ManagedByCook: true, profile.DebtRemindersEnabled));
+                    profile.Id, profile.UserId, name!, viewer.Phone(phone), profile.DefaultAddressId, ManagedByCook: true));
         });
 
         group.MapGet("{id:long}/addresses", ListAddressesAsync);

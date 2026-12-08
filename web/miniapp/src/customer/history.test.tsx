@@ -7,10 +7,7 @@ import { fakeApi } from '../test/fakeApi.ts'
 import { renderCustomer } from '../test/renderCustomer.tsx'
 
 const balance: CustomerBalance = {
-  debt: 95_000,
-  ledgerBalance: -30_000,
-  openCreditOrders: 65_000,
-  creditLimit: 300_000,
+  debt: 30_000,
   card: { number: '8600 1234 5678 9012', holder: 'Malika' },
 }
 
@@ -27,7 +24,7 @@ const yesterday = customerOrder({
 })
 
 describe('customer history and balance', () => {
-  it('shows past orders and the debt computed like the credit limit (ledger + open credit orders)', async () => {
+  it('shows past orders and what is still unpaid', async () => {
     const { api } = fakeApi({
       'GET /api/customer/me': me(),
       'GET /api/customer/orders?limit=20': { orders: [yesterday], nextBefore: null },
@@ -35,7 +32,8 @@ describe('customer history and balance', () => {
     })
     renderCustomer(api, { page: 'orders' })
 
-    expect(await screen.findByText("Qarzingiz: 95 000 so'm")).toBeInTheDocument()
+    expect(await screen.findByText("To'lanmagan: 30 000 so'm")).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: "To'lash: karta raqamini nusxalash" })).toBeInTheDocument()
     expect(screen.getByText(/Plov × 2, Manti × 1/)).toBeInTheDocument()
     expect(screen.getByText(/Karta: 8600 1234 5678 9012/)).toBeInTheDocument()
   })

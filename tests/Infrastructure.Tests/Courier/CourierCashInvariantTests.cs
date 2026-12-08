@@ -159,7 +159,7 @@ public sealed class CourierCashInvariantTests(PostgresFixture fixture)
         var result = new Dictionary<int, long>();
         foreach (var index in new[] { 0, 2, 3 })
         {
-            result[index] = (await CustomerDebt.ComputeAsync(db, world.Seed.Customers[index], null, Ct)).Total;
+            result[index] = (await CustomerDebt.ComputeAsync(db, world.Seed.Customers[index], Ct)).Total;
         }
 
         return result;

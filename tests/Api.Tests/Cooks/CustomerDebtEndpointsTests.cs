@@ -32,7 +32,7 @@ public sealed class CustomerDebtEndpointsTests(ApiPostgresFixture fixture)
 
         var byDebt = await GetAsync<List<CookCustomerListItem>>(cook, "/api/cook/customers?sort=debt");
         Assert.Equal("Dilnoza", byDebt[0].FirstName);
-        Assert.Equal((35_000L, -35_000L, 0L, (long?)null), (byDebt[0].Debt, byDebt[0].LedgerBalance, byDebt[0].OpenCreditOrders, byDebt[0].CreditLimit));
+        Assert.Equal((35_000L, -35_000L), (byDebt[0].Debt, byDebt[0].LedgerBalance));
         Assert.Contains(byDebt, row => row.FirstName == "Anvar" && row.Debt == 0);
 
         var debtors = await GetAsync<List<CookCustomerListItem>>(cook, "/api/cook/customers?debtOnly=true");
@@ -118,87 +118,47 @@ public sealed class CustomerDebtEndpointsTests(ApiPostgresFixture fixture)
         Assert.Equal(25_000, card.UnpaidOrders.Single().Remaining);
     }
 
-    [Fact]
-    public async Task CreditLimit_SetValidatedAudited_AndUsedByTheNextOrder()
-    {
-        var world = await CustomerApi.SeedWorldAsync(Services, plovLimit: null, creditAllowed: true, creditBlock: true);
-        var customer = await CustomerApi.CustomerAsync(Services, world, firstName: "Aziz");
-        using var cook = CookClient(fixture, world.Cook);
-        var path = $"/api/cook/customers/{customer.ProfileId}";
-
-        foreach (var bad in new long[] { -1, 100_000_001 })
-        {
-            using var refused = await cook.PatchAsJsonAsync(path, new { creditLimit = bad }, Ct);
-            await CustomerApi.AssertProblemAsync(refused, HttpStatusCode.BadRequest, "credit_limit_invalid");
-        }
-
-        using (var set = await cook.PatchAsJsonAsync(path, new { creditLimit = 20_000 }, Ct))
-        {
-            Assert.Equal(HttpStatusCode.OK, set.StatusCode);
-            Assert.Equal(20_000, (await CustomerApi.ReadAsync<CustomerDebtDetail>(Services, set)).CreditLimit);
-        }
-
-        using var customerClient = fixture.CreateClient(customer.Token);
-        using (var order = await CustomerApi.PlaceAsync(customerClient, world.MenuId, CustomerApi.OrderBody(paymentMethod: "credit", lines: [(world.PlovItemId, 1)])))
-        {
-            await CustomerApi.AssertProblemAsync(order, HttpStatusCode.Conflict, "credit_limit_exceeded");
-        }
-
-        using (var unlimited = await cook.PatchAsJsonAsync(path, new { creditLimit = (long?)null }, Ct))
-        {
-            Assert.Null((await CustomerApi.ReadAsync<CustomerDebtDetail>(Services, unlimited)).CreditLimit);
-        }
-
-        var audit = await WithDbAsync(Services, db => db.AuditLog.IgnoreQueryFilters([TenantFilter.Name])
-            .Where(entry => entry.CookId == world.Cook.CookId && entry.Action == "credit_limit_changed").OrderBy(entry => entry.Id).ToListAsync(Ct));
-        Assert.Equal(2, audit.Count);
-        Assert.Equal(AuditActorType.Cook, audit[0].ActorType);
-        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"credit_limit":null}"""), JsonNode.Parse(audit[0].Before!)), audit[0].Before);
-        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"credit_limit":20000}"""), JsonNode.Parse(audit[0].After!)), audit[0].After);
-    }
-
-    [Fact]
-    public async Task Settings_WeeklyDebtReminder_OffByDefault_Saved_UntouchedWhenNotSent()
-    {
-        var world = await CustomerApi.SeedWorldAsync(Services);
-        using var cook = CookClient(fixture, world.Cook);
-        Assert.False((await GetAsync<CookSettingsResponse>(cook, "/api/cook/settings")).DebtRemindersEnabled);
-
-        using (var on = await cook.PutAsJsonAsync("/api/cook/settings", new { workDays = new[] { 1, 2 }, language = "uz", debtRemindersEnabled = true }, Ct))
-        {
-            Assert.True((await CustomerApi.ReadAsync<CookSettingsResponse>(Services, on)).DebtRemindersEnabled);
-        }
-
-        using var other = await cook.PutAsJsonAsync("/api/cook/settings", new { workDays = new[] { 1 }, language = "uz" }, Ct);
-        Assert.True((await CustomerApi.ReadAsync<CookSettingsResponse>(Services, other)).DebtRemindersEnabled);
-    }
-
     /// <summary>
-    /// Step 15 (D4): the card (and <c>GET /api/cook/customers/{id}</c>) says the customer turned the weekly reminder off,
-    /// so the cook knows why none went.
+    /// Credit is gone (owner, 2026-12-07): no credit limit or statement routes, no credit or weekly-reminder fields, and
+    /// an order "on credit" is a bad request.
     /// </summary>
     [Fact]
-    public async Task Card_ShowsThatTheCustomerTurnedTheWeeklyReminderOff()
+    public async Task Credit_IsGone_NoRoutes_NoFields_NoPaymentMethod()
     {
         var world = await CustomerApi.SeedWorldAsync(Services, plovLimit: null);
-        var customer = await CustomerApi.CustomerAsync(Services, world, firstName: "Dilnoza");
+        var customer = await CustomerApi.CustomerAsync(Services, world, firstName: "Aziz");
         using var cook = CookClient(fixture, world.Cook);
-        string[] paths = [$"/api/cook/customers/{customer.ProfileId}/debt", $"/api/cook/customers/{customer.ProfileId}"];
+        using var customerClient = fixture.CreateClient(customer.Token);
+        var path = $"/api/cook/customers/{customer.ProfileId}";
 
-        foreach (var path in paths)
+        using (var limit = await cook.PatchAsJsonAsync(path, new { creditLimit = 20_000 }, Ct))
         {
-            Assert.True(await DebtRemindersAsync(cook, path), path);
+            Assert.Equal(HttpStatusCode.MethodNotAllowed, limit.StatusCode);
         }
 
-        using (var client = fixture.CreateClient(customer.Token))
-        using (var off = await client.PatchAsJsonAsync("/api/customer/profile", new { debtRemindersEnabled = false }, Ct))
+        using (var statement = await cook.GetAsync($"{path}/statement", Ct))
+        using (var send = await PostAsync(cook, $"{path}/statement", new { clientRequestId = Guid.NewGuid() }))
         {
-            Assert.Equal(HttpStatusCode.OK, off.StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, statement.StatusCode);
+            Assert.True(send.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed, send.StatusCode.ToString());
         }
 
-        foreach (var path in paths)
+        using (var order = await CustomerApi.PlaceAsync(customerClient, world.MenuId, CustomerApi.OrderBody(paymentMethod: "credit", lines: [(world.PlovItemId, 1)])))
         {
-            Assert.False(await DebtRemindersAsync(cook, path), path);
+            Assert.Equal(HttpStatusCode.BadRequest, order.StatusCode);
+        }
+
+        string[] gone = ["creditAllowed", "creditBlock", "creditLimit", "openCreditOrders", "openOrders", "debtRemindersEnabled", "creditLimitExceeded"];
+        foreach (var (client, read) in new[]
+        {
+            (cook, "/api/cook/settings"), (cook, path), (cook, $"{path}/debt"), (cook, "/api/cook/customers"),
+            (customerClient, "/api/customer/me"), (customerClient, "/api/customer/balance"),
+        })
+        {
+            using var response = await client.GetAsync(read, Ct);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var body = await response.Content.ReadAsStringAsync(Ct);
+            Assert.All(gone, field => Assert.DoesNotContain($"\"{field}\"", body, StringComparison.Ordinal));
         }
     }
 
@@ -216,14 +176,6 @@ public sealed class CustomerDebtEndpointsTests(ApiPostgresFixture fixture)
     }
 
     private async Task<T> GetAsync<T>(HttpClient client, string path) => await CustomerApi.GetAsync<T>(Services, client, path);
-
-    /// <summary>The customer's weekly reminder switch as the cook's endpoint returns it (null: no such field).</summary>
-    private static async Task<bool?> DebtRemindersAsync(HttpClient cook, string path)
-    {
-        using var response = await cook.GetAsync(path, Ct);
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        return JsonNode.Parse(await response.Content.ReadAsStringAsync(Ct))?["debtRemindersEnabled"]?.GetValue<bool>();
-    }
 
     private sealed record BalanceView(long Debt);
 }

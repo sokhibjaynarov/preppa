@@ -31,8 +31,6 @@ public sealed class SettingsTodayStartTests(ApiPostgresFixture fixture)
             defaultDeliveryTo = "13:00",
             cardNumber = "8600 1234 5678 9012",
             cardHolder = "Malika Karimova",
-            creditAllowed = true,
-            creditBlock = true,
             language = "ru",
             defaultDeliveryFee = 7_000,
         });
@@ -42,7 +40,7 @@ public sealed class SettingsTodayStartTests(ApiPostgresFixture fixture)
         Assert.Equal([1, 2, 3, 4, 5, 6], read.WorkDays);
         Assert.Equal((new TimeOnly(10, 30), new TimeOnly(12, 0), new TimeOnly(13, 0)), (read.DefaultDeadline, read.DefaultDeliveryFrom, read.DefaultDeliveryTo));
         Assert.Equal(("8600123456789012", "Malika Karimova"), (read.CardNumber, read.CardHolder));
-        Assert.Equal((true, true, Language.Ru), (read.CreditAllowed, read.CreditBlock, read.Language));
+        Assert.Equal(Language.Ru, read.Language);
         Assert.Equal(7_000, read.DefaultDeliveryFee);
         Assert.Equal(CookStatus.Trial, read.Subscription.Status);
         Assert.Equal($"cook_{api.Cook.BotId}_bot", read.Bot!.Username);

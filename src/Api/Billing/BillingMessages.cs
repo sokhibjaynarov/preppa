@@ -53,7 +53,7 @@ public sealed class BillingMessages(BotTexts texts, SupportContact support, Oshp
     private async Task<string> TextAsync(
         string key, Invoice invoice, Language language, CancellationToken cancellationToken, params (string Name, string Value)[] more)
     {
-        var card = Debts.DebtMessages.CardLine(await BillingSettings.PaymentDetailsJsonAsync(db, cancellationToken)) is { } line
+        var card = BillingSettings.CardLine(await BillingSettings.PaymentDetailsJsonAsync(db, cancellationToken)) is { } line
             ? await texts.GetAsync("bot.invoice.card", language, null, cancellationToken, ("card", line))
             : await texts.GetAsync("bot.invoice.no_card", language, null, cancellationToken, ("support", await support.GetAsync(cancellationToken)));
         (string, string)[] values = [.. Values(invoice), ("card", card), .. more];

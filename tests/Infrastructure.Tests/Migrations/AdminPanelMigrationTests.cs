@@ -19,6 +19,8 @@ public sealed class AdminPanelMigrationTests(PostgresFixture fixture)
 {
     private const string Before = "20261205135146_CourierDelivery";
 
+    private const string BeforeRemoveCredit = "20261207115855_SetTexts";
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -33,7 +35,7 @@ public sealed class AdminPanelMigrationTests(PostgresFixture fixture)
             INSERT INTO broadcasts (id, text, audience, sent_count, failed_count, created_by) VALUES (940001, 'Eski', '{}', 0, 0, 940001);
             """);
 
-        await database.Migrator.MigrateAsync(null, Ct);
+        await database.Migrator.MigrateAsync(BeforeRemoveCredit, Ct); // the cook insert below names the credit columns
 
         Assert.Equal("draft|0", await ScalarAsync(database.ConnectionString, "SELECT status || '|' || recipient_count FROM broadcasts WHERE id = 940001"));
         await ExecuteAsync(database.ConnectionString, "INSERT INTO broadcasts (id, text, audience, sent_count, failed_count, created_by) VALUES (940002, 'Yangi', '{}', 0, 0, 940001)");

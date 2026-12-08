@@ -30,7 +30,26 @@ public static class BillingSettings
             : BillingRules.DefaultDueDays;
     }
 
-    /// <summary>The raw JSON (for <see cref="Debts.DebtMessages.CardLine"/>), or null.</summary>
+    /// <summary>The card of <c>payment_details</c> (<c>{card_number, card_holder}</c>): "8600 … (Holder)", or null.</summary>
+    public static string? CardLine(string? paymentDetails)
+    {
+        if (string.IsNullOrWhiteSpace(paymentDetails))
+        {
+            return null;
+        }
+
+        using var json = System.Text.Json.JsonDocument.Parse(paymentDetails);
+        var number = CardText(json.RootElement, "card_number");
+        var holder = CardText(json.RootElement, "card_holder");
+        return number is null ? null : holder is null ? number : $"{number} ({holder})";
+    }
+
+    private static string? CardText(System.Text.Json.JsonElement root, string name) =>
+        root.TryGetProperty(name, out var value) && value.ValueKind == System.Text.Json.JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString())
+            ? value.GetString()!.Trim()
+            : null;
+
+    /// <summary>The raw JSON (for <see cref="CardLine"/>), or null.</summary>
     public static Task<string?> PaymentDetailsJsonAsync(OshpazimDbContext db, CancellationToken cancellationToken) =>
         ValueAsync(db, PaymentDetailsKey, cancellationToken);
 

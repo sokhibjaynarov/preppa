@@ -15,7 +15,7 @@ public static class TenantEndpointExtensions
     /// <summary>
     /// Cook panel actions an admin acting as the cook may never take, even in a writing session (step 14 plan
     /// decision 3), as "METHOD route template": the location fallback (its bot message goes to the cook's chat, not the
-    /// admin's), the debt statement message (writing to a customer in the cook's name) and the cook's <c>g_</c>
+    /// admin's) and the cook's <c>g_</c>
     /// group-attach link, read or rotated (either hands out the token that links a group to the cook), a phone
     /// customer's personal address, created, edited or deactivated (the admin never sees it: <see cref="CookViewer"/>, so
     /// must not write it either), and step 13's courier link, made ("O'zim yetkazaman" too) or revoked: its token opens
@@ -29,7 +29,6 @@ public static class TenantEndpointExtensions
         "POST /api/cook/group-link/rotate",
         "GET /api/cook/location-request",
         "POST /api/cook/location-request",
-        "POST /api/cook/customers/{id:long}/statement",
         "POST /api/cook/customers/{id:long}/addresses",
         "PUT /api/cook/customers/{id:long}/addresses/{addressId:long}",
         "POST /api/cook/customers/{id:long}/addresses/{addressId:long}/deactivate",

@@ -97,13 +97,12 @@ public sealed class ImpersonationReadOnlyTests(ApiPostgresFixture fixture)
             await db.LedgerEntries.IgnoreQueryFilters().CountAsync(row => row.CookId == cookId, Ct),
             await db.BonusRules.IgnoreQueryFilters().CountAsync(row => row.CookId == cookId, Ct),
             await db.MenuPosts.IgnoreQueryFilters().CountAsync(row => row.CookId == cookId, Ct),
-            await db.DebtNotices.IgnoreQueryFilters().CountAsync(row => row.CookId == cookId, Ct),
             await db.GroupLinkTokens.IgnoreQueryFilters().CountAsync(row => row.CookId == cookId, Ct),
             await db.Events.IgnoreQueryFilters().CountAsync(row => row.CookId == cookId, Ct),
             await db.LocationRequests.CountAsync(row => row.UserId == adminUserId, Ct),
         };
         var cook = await db.Cooks.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.Id == cookId, Ct);
         return string.Join(',', counts) + $"|{cook.DisplayName}|{cook.PhotoKey}|{string.Join('-', cook.WorkDays)}|{cook.DefaultDeliveryFee}"
-            + $"|{cook.NotifyEachOrder}|{cook.DebtRemindersEnabled}|{cook.CreditAllowed}|{cook.LastActiveAt}";
+            + $"|{cook.NotifyEachOrder}|{cook.LastActiveAt}";
     }
 }

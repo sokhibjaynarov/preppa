@@ -8,7 +8,6 @@ import { errorText } from '../ui/helpers.ts'
 
 /** Customer wording where the shared (cook-facing) code text would read wrong. */
 const customerCodes: Partial<Record<string, MessageKey>> = {
-  credit_limit_exceeded: 'custCode_credit_limit_exceeded',
   already_ordered: 'custCode_already_ordered',
   unknown_address: 'code_address_required',
 }

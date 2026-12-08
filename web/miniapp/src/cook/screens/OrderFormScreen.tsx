@@ -13,7 +13,7 @@ import { useImpersonation } from '../impersonation.ts'
 import { keys, useAddresses, useCustomerAddresses, useCustomers, useMenu, useMenuOrders, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
-const payments: PaymentMethod[] = ['cash', 'card', 'credit']
+const payments: PaymentMethod[] = ['cash', 'card']
 
 /** Adds a phone customer (name and phone) without leaving the order form. */
 function NewCustomer({ onAdded }: { onAdded: (customer: Customer) => void }) {
@@ -98,7 +98,7 @@ function NewCustomerAddress({ customerId, onAdded }: { customerId: number; onAdd
   )
 }
 
-function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: Customer[]; order?: Order; notice?: 'already_ordered' | 'credit_limit' }) {
+function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: Customer[]; order?: Order; notice?: 'already_ordered' }) {
   const api = useApi()
   const navigation = useNavigation()
   const addresses = useAddresses()
@@ -116,9 +116,7 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
   )
   const [payment, setPayment] = useState<PaymentMethod>(order?.paymentMethod ?? 'cash')
   const [comment, setComment] = useState(order?.comment ?? '')
-  const [warning, setWarning] = useState<string | null>(
-    notice === 'already_ordered' ? t('alreadyOrdered') : notice === 'credit_limit' ? t('creditWarning') : null,
-  )
+  const warning = notice === 'already_ordered' ? t('alreadyOrdered') : null
 
   const customer = all.find((candidate) => String(candidate.id) === customerId) ?? null
   const personal = useCustomerAddresses(order ? order.customerId : (customer?.id ?? null))
@@ -140,16 +138,7 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
         ? api.put<PlacedOrder>(`/api/cook/orders/${order.id}`, fields)
         : api.post<PlacedOrder>(`/api/cook/menus/${menu.id}/orders`, { clientRequestId: requestId, cookCustomerId: Number(customerId), ...fields }),
     [keys.orders(menu.id), keys.today, keys.menu(menu.id), keys.customerDebts],
-    (placed) => {
-      if (!placed.creditLimitExceeded) {
-        navigation.back()
-      } else if (order) {
-        setWarning(t('creditWarning'))
-      } else {
-        // Saved: from now on this form edits that order (a resubmit would only repeat the first request).
-        navigation.replace({ name: 'order-edit', menuId: menu.id, orderId: placed.order.id, notice: 'credit_limit' })
-      }
-    },
+    () => navigation.back(),
     { done: 'saved' },
   )
   const cancel = useSave(() => api.post<PlacedOrder>(`/api/cook/orders/${order!.id}/cancel`), [keys.orders(menu.id), keys.today, keys.menu(menu.id)], () => navigation.back())
@@ -163,7 +152,7 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
     if (existing !== null) navigation.replace({ name: 'order-edit', menuId: menu.id, orderId: existing, notice: 'already_ordered' })
   }, [existing, menu.id, navigation])
 
-  // After the close (step 10): the address is fixed (the route is planned), the difference goes to the customer's debt.
+  // After the close (step 10): the address is fixed (the route is planned), the difference changes what is unpaid.
   const afterClose = order !== undefined && (menu.status === 'closed' || menu.status === 'delivered')
   const total = items.reduce((sum, line) => sum + line.qty * (menu.items.find((item) => item.id === line.menuItemId)?.price ?? 0), 0)
   // As the server sets it after the close: the delivery fee stays, the discount never grows.
@@ -281,7 +270,7 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
 }
 
 /** A phone order on a customer's behalf: new, or an existing one to change or cancel (until the deadline). */
-export function OrderFormScreen({ menuId, orderId, notice }: { menuId: number; orderId?: number; notice?: 'already_ordered' | 'credit_limit' }) {
+export function OrderFormScreen({ menuId, orderId, notice }: { menuId: number; orderId?: number; notice?: 'already_ordered' }) {
   const menu = useMenu(menuId)
   const customers = useCustomers()
   const orders = useMenuOrders(orderId === undefined ? undefined : menuId)

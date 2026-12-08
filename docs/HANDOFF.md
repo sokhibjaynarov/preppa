@@ -18,6 +18,14 @@
 
 ## Ochiq PR'lar
 
+- **Nasiyani olib tashlash** (`remove-credit` → `master`, 2026-12-08; reja `docs/superpowers/plans/2026-12-07-remove-credit.md`): egasining qarori (2026-12-07, "hech kim qarzga ishlamaydi") — nasiya to'lov usuli, nasiya limiti, haftalik qarz eslatmasi (DebtReminders) va hisob-kitob xabari olib tashlandi; "qarz" o'rniga "to'lanmagan". Daftar (`ledger_entries`), umumiy summa bilan to'lov, kuryer naqdi, pul qaytarish va hisobotlar qoladi. 2026-12-08 qarori: kuryer kiritgan naqd mijoz ekranida darhol to'langan (`CustomerDebt.ForCustomerAsync`, buyurtma `paidStatus`), oshpaz tomonida tasdiqgacha kutilmoqda. Migratsiya `RemoveCredit`: 6 ustun va `debt_notices` o'chadi, `credit` buyurtmalar `cash` bo'ladi, 6 bot matni o'chadi, salomlashuv "bonus va to'lovlar" (`TemplateTextChanges`). `debt-reminders` Hangfire job'i start'da `RemoveIfExists`. Ichki nomlar (`CustomerDebt`, `/debt`, `payment_exceeds_debt`) o'zgarmadi.
+  **Qolgan qo'lda ishlar:** landing'dagi `public/shots/{uz,ru}/cook-qarzlar.webp` skrinshoti eski "Mijozlar va qarzlar" ekranini ko'rsatadi (yangi "Mijozlar" ekranidan qayta olish kerak); `og.png`/`og-ru.png` eski matnda — SVG'lar yangilangan, asl shrift bor mashinada `npm --prefix web/landing run og`.
+  **Egasining qo'lda sinovi:**
+  - [ ] Mijoz savatida va oshpazning buyurtma formasida faqat naqd va karta.
+  - [ ] Oshpaz: "Ko'proq" → "Mijozlar", "Faqat to'lanmaganlar", mijoz kartasida limit va hisob-kitob yo'q; Sozlamalarda nasiya va haftalik eslatma yo'q.
+  - [ ] Mijoz: Tarix → "To'lanmagan", "To'lash: karta raqamini nusxalash"; profilda haftalik eslatma kaliti yo'q.
+  - [ ] Kuryer naqd buyurtmaning pulini kiritgach mijozda buyurtma "to'landi", "To'lanmagan" kamaygan; oshpazda tasdiqlaguncha kutilmoqda.
+
 - **#28 — Setlar (17-qadam)** (`step-17-sets` → `master`, 2026-12-07): set katalogi, menyu sotuv usuli (Alohida / Faqat set / Aralash), umumiy porsiya hovuzi (`PortionPool`, yashirin `listed = false` qatorlar), xulosa/post/hisobot/admin va Mini App (oshpaz va mijoz). #26 (`cook-bot-routing`) merge qilingach `master` shu branch'ga birlashtirildi; #27 (16-qadam) bilan kutilgan konfliktlar; rebase'da `Sets`/`SetTexts` migratsiyalari va `ModelSnapshot` qayta yaratiladi (`master` snapshot'idan, `sell_mode` standarti `separate`). Merge — egasi, boshqa PR'lardan keyin rebase bilan.
   **Egasining qo'lda sinovi (17-qadam):**
   - [ ] Taomlar → Setlar: "Tushlik set" (palov + 2 non) tuzish; tejash va foiz to'g'ri, narx yig'indidan qimmat bo'lsa ogohlantirish chiqadi, saqlanadi.

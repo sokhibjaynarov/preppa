@@ -31,7 +31,7 @@ public sealed class DebtInvariantTests(PostgresFixture fixture)
     {
         var random = new Random(randomSeed);
         var clock = new TestClock(OrderSeed.Now);
-        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: 3, creditAllowed: true);
+        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: 3);
         var day = DateOnly.FromDateTime(OrderSeed.Now.UtcDateTime).AddDays(1);
         var menu = await DebtSeed.AddMenuAsync(fixture, seed, day, Ct);
         clock.Now = menu.DeadlineAt.AddHours(-1);
@@ -49,7 +49,7 @@ public sealed class DebtInvariantTests(PostgresFixture fixture)
                 await using var db = fixture.CreateContext(seed.CookId);
                 var result = await new OrderService(db, clock).PlaceAsync(
                     new PlaceOrderRequest(Guid.NewGuid(), menu.MenuId, customer, seed.AddressId, [.. lines.Where(line => line.Qty > 0)],
-                        random.Next(2) == 0 ? OrderPaymentMethod.Credit : OrderPaymentMethod.Cash, Comment: null, CreatedBy: seed.OwnerUserId),
+                        random.Next(2) == 0 ? OrderPaymentMethod.Card : OrderPaymentMethod.Cash, Comment: null, CreatedBy: seed.OwnerUserId),
                     Ct);
                 Assert.True(result.Error is null or OrderError.AlreadyOrdered, $"step {step}: place {result.Error}");
             }
@@ -66,7 +66,7 @@ public sealed class DebtInvariantTests(PostgresFixture fixture)
             {
                 op = "pay";
                 await using var db = fixture.CreateContext(seed.CookId);
-                var debt = await CustomerDebt.ComputeAsync(db, customer, null, Ct);
+                var debt = await CustomerDebt.ComputeAsync(db, customer, Ct);
                 var unpaid = await CustomerPayments.UnpaidOrdersAsync(db, customer, Ct);
                 var payable = Math.Min(Math.Max(0, -debt.LedgerBalance), unpaid.Sum(order => order.Remaining));
                 var over = random.Next(8) == 0;
@@ -195,7 +195,7 @@ public sealed class DebtInvariantTests(PostgresFixture fixture)
                 Assert.True(order.Payments + order.Refunds == 0, $"{where}: cancelled order {order.Id} keeps {order.Payments + order.Refunds}");
             }
 
-            var single = await CustomerDebt.ComputeAsync(db, customer, null, Ct);
+            var single = await CustomerDebt.ComputeAsync(db, customer, Ct);
             Assert.Equal(bulk.GetValueOrDefault(customer, CustomerDebt.None), single);
             Assert.True(single.Total >= 0, where);
 

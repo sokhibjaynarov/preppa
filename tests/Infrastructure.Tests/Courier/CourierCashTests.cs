@@ -67,6 +67,47 @@ public sealed class CourierCashTests(PostgresFixture fixture)
         Assert.Equal(1, await after.LedgerEntries.CountAsync(row => row.PaymentId == payment.Id, Ct));
     }
 
+    /// <summary>
+    /// 2026-12-08: what the customer sees as unpaid drops as soon as the courier takes the cash; the cook's number waits
+    /// for the confirm, and a reject brings the customer's back.
+    /// </summary>
+    [Fact]
+    public async Task CustomersUnpaid_CountsTheCouriersCash_TheCooksWaitsForTheConfirm()
+    {
+        var world = await CourierSeed.CreateAsync(fixture, Ct);
+        var scope = await world.LinkAsync(fixture, Ct, world.ItParkId);
+        var total = await world.TotalAsync(fixture, 0, Ct);
+        var customer = world.Seed.Customers[0];
+
+        var part = (await EnterAsync(world, scope, 0, 10_000)).Payment!;
+        await using (var db = fixture.CreateContext(world.CookId))
+        {
+            Assert.Equal(total - 10_000, await CustomerDebt.ForCustomerAsync(db, customer, Ct));
+            Assert.Equal(total, (await CustomerDebt.ComputeAsync(db, customer, Ct)).Total);
+        }
+
+        await using (var db = fixture.CreateContext(world.CookId))
+        {
+            Assert.Null((await new CourierPaymentConfirmations(db, world.Clock).RejectAsync(part.Id, AuditActor.Cook(world.Seed.OwnerUserId), Ct)).Error);
+        }
+
+        await using (var db = fixture.CreateContext(world.CookId))
+        {
+            Assert.Equal(total, await CustomerDebt.ForCustomerAsync(db, customer, Ct));
+        }
+
+        var all = (await EnterAsync(world, scope, 0, total)).Payment!;
+        await using (var db = fixture.CreateContext(world.CookId))
+        {
+            Assert.Equal(0, await CustomerDebt.ForCustomerAsync(db, customer, Ct));
+            Assert.Equal(total, (await CustomerDebt.ComputeAsync(db, customer, Ct)).Total);
+        }
+
+        Assert.Null((await ConfirmAsync(world, all.Id)).Error);
+        await using var after = fixture.CreateContext(world.CookId);
+        Assert.Equal((0L, 0L), (await CustomerDebt.ForCustomerAsync(after, customer, Ct), (await CustomerDebt.ComputeAsync(after, customer, Ct)).Total));
+    }
+
     [Fact]
     public async Task Confirm_SettlesTheCouriersOrder_NotTheOldestDebt()
     {
@@ -93,7 +134,7 @@ public sealed class CourierCashTests(PostgresFixture fixture)
         Assert.Equal((CourierCashError.ExceedsRemaining, total), (above.Error, above.Remaining));
         Assert.Equal(CourierCashError.InvalidAmount, (await EnterAsync(world, scope, 0, 0)).Error);
         Assert.Equal(CourierCashError.InvalidAmount, (await EnterAsync(world, scope, 0, -5)).Error);
-        Assert.Equal(CourierCashError.NotCash, (await EnterAsync(world, scope, 1, 1_000)).Error); // a credit order
+        Assert.Equal(CourierCashError.NotCash, (await EnterAsync(world, scope, 1, 1_000)).Error); // a card order
         Assert.Equal(CourierCashError.NotFound, (await EnterAsync(world, scope, 2, 1_000)).Error); // the Bank is not on the link
         await using var db = fixture.CreateContext(world.CookId);
         Assert.Equal(0, await db.Payments.CountAsync(Ct));

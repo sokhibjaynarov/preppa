@@ -104,7 +104,7 @@ public sealed class AdminOrdersTests(ApiPostgresFixture fixture)
             orders[0].Status = OrderStatus.OnTheWay;
             orders[1].Status = OrderStatus.Delivered;
             orders[1].PaidStatus = PaidStatus.Paid;
-            orders[1].PaymentMethod = OrderPaymentMethod.Credit;
+            orders[1].PaymentMethod = OrderPaymentMethod.Card;
             await db.SaveChangesAsync(Ct);
         });
 
@@ -121,7 +121,7 @@ public sealed class AdminOrdersTests(ApiPostgresFixture fixture)
 
         var delivered = await GetAsync(client, baseUrl + "&status=delivered&paid=paid");
         Assert.Equal(1, delivered["total"]!.GetValue<int>());
-        Assert.Equal("credit", delivered["items"]![0]!["paymentMethod"]!.GetValue<string>());
+        Assert.Equal("card", delivered["items"]![0]!["paymentMethod"]!.GetValue<string>());
         Assert.Equal("paid", delivered["items"]![0]!["paidStatus"]!.GetValue<string>());
 
         var cancelled = await GetAsync(client, baseUrl + "&status=cancelled");
