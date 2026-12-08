@@ -10,7 +10,7 @@ import { useBalance, useCustomerOrders } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
 import { CustomerError } from '../ui.tsx'
 
-/** "Qarzim" and "Qarzni to'lash": the debt counts open credit orders too, as the credit limit does. */
+/** "To'lanmagan" and "To'lash": what is still to pay; cash a courier already took counts as paid (owner, 2026-12-08). */
 function Balance() {
   const balance = useBalance(true)
   const [copied, setCopied] = useState<boolean | null>(null)
@@ -65,7 +65,7 @@ function OrderRow({ order, onRepeat, repeating }: { order: CustomerOrder; onRepe
   )
 }
 
-/** "Tarix va balans" (SPEC "Mijoz Mini App'i" 5): past orders, the debt at this cook, and "Takrorlash". */
+/** "Tarix va balans" (SPEC "Mijoz Mini App'i" 5): past orders, what is unpaid at this cook, and "Takrorlash". */
 export function HistoryScreen() {
   const { api, carts, preview } = useCustomerSession()
   const navigation = useCustomerNavigation()

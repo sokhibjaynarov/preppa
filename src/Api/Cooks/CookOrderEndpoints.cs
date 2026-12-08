@@ -78,9 +78,8 @@ public sealed record CookReceiptResponse(
 /// <param name="Card">The cook's card now; null: none set.</param>
 public sealed record CookReceiptsResponse(CookOrderDetail Order, List<CookReceiptResponse> Receipts, int AttemptsLeft, Customers.PaymentCardResponse? Card);
 
-/// <param name="CreditLimitExceeded">Accepted over the customer's credit limit: the cook only warns.</param>
 /// <param name="Refunded">Given back to the customer by this cancel or edit (what was paid over the new total); 0 otherwise.</param>
-public sealed record PlacedOrderResponse(CookOrderDetail Order, bool CreditLimitExceeded, long Refunded = 0);
+public sealed record PlacedOrderResponse(CookOrderDetail Order, long Refunded = 0);
 
 /// <param name="Method">How the money came: <c>cash</c> or <c>card</c> (transfer).</param>
 public sealed record MarkPaidRequest(PaymentMethod Method);
@@ -186,7 +185,7 @@ public static class CookOrderEndpoints
         }
 
         afterCommit.Run();
-        var body = new PlacedOrderResponse((await LoadAsync(db, [result.Order!.Id], viewer, cancellationToken)).Single(), result.CreditLimitExceeded);
+        var body = new PlacedOrderResponse((await LoadAsync(db, [result.Order!.Id], viewer, cancellationToken)).Single());
         return result.Created
             ? TypedResults.Created($"/api/cook/orders/{result.Order.Id}", body)
             : TypedResults.Ok(body);
@@ -225,7 +224,7 @@ public static class CookOrderEndpoints
         }
 
         afterCommit.Run();
-        return TypedResults.Ok(new PlacedOrderResponse((await LoadAsync(db, [id], viewer, cancellationToken)).Single(), result.CreditLimitExceeded, result.Refunded));
+        return TypedResults.Ok(new PlacedOrderResponse((await LoadAsync(db, [id], viewer, cancellationToken)).Single(), result.Refunded));
     }
 
     private static async Task<Results<Ok<PlacedOrderResponse>, NotFound, ProblemHttpResult>> CancelAsync(
@@ -257,7 +256,7 @@ public static class CookOrderEndpoints
         }
 
         afterCommit.Run();
-        return TypedResults.Ok(new PlacedOrderResponse((await LoadAsync(db, [id], viewer, cancellationToken)).Single(), CreditLimitExceeded: false, result.Refunded));
+        return TypedResults.Ok(new PlacedOrderResponse((await LoadAsync(db, [id], viewer, cancellationToken)).Single(), result.Refunded));
     }
 
     /// <summary>"To'landi" for one order: cash or card transfer.</summary>
@@ -380,12 +379,10 @@ public static class CookOrderEndpoints
         OrderError.CustomerNotFound => CookProblems.BadRequest("unknown_customer", "Unknown customer."),
         OrderError.AddressNotFound => CookProblems.BadRequest("unknown_address", "Choose one of your active addresses."),
         OrderError.ItemNotOnMenu => CookProblems.BadRequest("item_not_on_menu", "A dish is not on this menu."),
-        OrderError.CreditNotAllowed => CookProblems.BadRequest("credit_not_allowed", "Credit (nasiya) is turned off."),
         OrderError.MenuNotOpen => CookProblems.Conflict("menu_not_open", "The menu is not taking orders."),
         OrderError.DeadlinePassed => CookProblems.Conflict("deadline_passed", "The order deadline has passed."),
         OrderError.SoldOut => CookProblems.Conflict(
             "sold_out", "Not enough portions left.", ("menuItemIds", result.SoldOutMenuItemIds), ("soldOutLines", result.SoldOutLines)),
-        OrderError.CreditLimitExceeded => CookProblems.Conflict("credit_limit_exceeded", "Over the customer's credit limit."),
         OrderError.AlreadyOrdered => CookProblems.Conflict(
             "already_ordered", "The customer already has an order for this menu.", ("existingOrderId", result.ExistingOrderId)),
         OrderError.RequestIdInUse => CookProblems.Conflict("request_id_in_use", "This request id belongs to another order."),

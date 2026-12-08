@@ -8,29 +8,29 @@ import { renderCook } from '../test/renderCook.tsx'
 
 const row = (patch: Partial<CookCustomerRow>): CookCustomerRow => ({
   id: 1, userId: 1, firstName: 'Dilnoza', phone: '+998901112233', addressId: null, managedByCook: false,
-  debt: 0, ledgerBalance: 0, openCreditOrders: 0, creditLimit: null, canMessage: true, ...patch,
+  debt: 0, ledgerBalance: 0, canMessage: true, ...patch,
 })
 
-const dilnoza = row({ id: 1, firstName: 'Dilnoza', debt: 85_000, ledgerBalance: -50_000, openCreditOrders: 35_000, creditLimit: 200_000 })
+const dilnoza = row({ id: 1, firstName: 'Dilnoza', debt: 85_000, ledgerBalance: -50_000 })
 const anvar = row({ id: 2, firstName: 'Anvar', phone: null, debt: 0 })
 
-describe('Mijozlar va qarzlar', () => {
+describe('Mijozlar', () => {
   it("is the first row in Ko'proq", async () => {
     const { api } = fakeApi({})
     renderCook(api, { name: 'more' })
-    const first = await screen.findByRole('button', { name: 'Mijozlar va qarzlar' })
+    const first = await screen.findByRole('button', { name: 'Mijozlar' })
     const list = first.closest('ul')!
     expect(within(list).getAllByRole('button')[0]).toBe(first)
   })
 
-  it('lists debtors first with the debt on the right and the limit in small text', async () => {
+  it('lists unpaid first with the unpaid sum on the right and the phone in small text', async () => {
     const { api } = fakeApi({ 'GET /api/cook/customers?sort=debt': [dilnoza, anvar] })
     renderCook(api, { name: 'customers' })
 
-    const buttons = within(await screen.findByRole('list', { name: 'Mijozlar va qarzlar' })).getAllByRole('button')
+    const buttons = within(await screen.findByRole('list', { name: 'Mijozlar' })).getAllByRole('button')
     expect(buttons[0]).toHaveTextContent('Dilnoza')
     expect(buttons[0]).toHaveTextContent("85 000 so'm")
-    expect(buttons[0]).toHaveTextContent("Limit: 200 000 so'm")
+    expect(buttons[0]).not.toHaveTextContent('Limit')
     expect(buttons[0]).toHaveTextContent('+998901112233')
     expect(buttons[1]).toHaveTextContent('Anvar')
     expect(buttons[1]).toHaveTextContent('—')
@@ -47,7 +47,7 @@ describe('Mijozlar va qarzlar', () => {
     await screen.findByText('Anvar')
 
     await user.type(screen.getByLabelText('Ism yoki telefon'), 'dil')
-    await user.click(screen.getByRole('checkbox', { name: 'Faqat qarzdorlar' }))
+    await user.click(screen.getByRole('checkbox', { name: "Faqat to'lanmaganlar" }))
 
     expect(await screen.findByText('Dilnoza')).toBeInTheDocument()
     expect(calls.map((call) => call.path)).toContain('/api/cook/customers?sort=debt&query=dil&debtOnly=true')

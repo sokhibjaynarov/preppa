@@ -18,7 +18,7 @@ describe('MapLibre stays lazy', () => {
       'GET /api/customer/menus/5': customerMenu(),
       'GET /api/customer/orders?limit=20': { orders: [customerOrder()], nextBefore: null },
       'GET /api/customer/orders/40': customerOrder(),
-      'GET /api/customer/balance': { debt: 0, ledgerBalance: 0, openCreditOrders: 0, creditLimit: null, card: null },
+      'GET /api/customer/balance': { debt: 0, card: null },
     })
     const view = renderCustomer(api)
     expect(await screen.findByRole('heading', { name: 'Bugungi menyu' })).toBeInTheDocument()

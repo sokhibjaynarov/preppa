@@ -387,23 +387,22 @@ public sealed class ImpersonationTests(ApiPostgresFixture fixture)
         var read = await Api.GetAsync(session.Token, Today);
         var dish = await Api.PostAsync(session.Token, "/api/cook/dishes", Dish);
         var invalid = await Api.PostAsync(session.Token, "/api/cook/dishes", new { name = "", category = "second_course", price = 1 });
-        var limit = await Api.SendAsync(session.Token, HttpMethod.Patch, $"/api/cook/customers/{profileId}", new { creditLimit = 50_000 });
         var payment = await Api.PostAsync(session.Token, $"/api/cook/customers/{profileId}/payments",
             new { clientRequestId = Guid.NewGuid(), amount = 10_000, method = "cash" });
         var paid = await Api.PostAsync(session.Token, $"/api/cook/orders/{orderId}/payment", new { method = "cash" });
 
         Assert.Equal(
-            (HttpStatusCode.OK, HttpStatusCode.Created, HttpStatusCode.BadRequest, HttpStatusCode.OK, HttpStatusCode.Created, HttpStatusCode.OK),
-            (read.Status, dish.Status, invalid.Status, limit.Status, payment.Status, paid.Status));
+            (HttpStatusCode.OK, HttpStatusCode.Created, HttpStatusCode.BadRequest, HttpStatusCode.Created, HttpStatusCode.OK),
+            (read.Status, dish.Status, invalid.Status, payment.Status, paid.Status));
 
         // Each successful write, by route template; reads and refused writes are not.
         var writes = await Api.AuditAsync(cookId, "impersonation.write");
         Assert.Equal(
-            ["POST /api/cook/dishes/", "PATCH /api/cook/customers/{id:long}", "POST /api/cook/customers/{id:long}/payments", "POST /api/cook/orders/{id:long}/payment"],
+            ["POST /api/cook/dishes/", "POST /api/cook/customers/{id:long}/payments", "POST /api/cook/orders/{id:long}/payment"],
             writes.Select(entry => entry.Entity));
         var profile = profileId.ToString(CultureInfo.InvariantCulture);
-        Assert.Equal([null, profile, profile, orderId.ToString(CultureInfo.InvariantCulture)], writes.Select(entry => entry.EntityId));
-        Assert.Equal([201, 200, 201, 200], writes.Select(entry => JsonNode.Parse(entry.After!)!["status"]!.GetValue<int>()));
+        Assert.Equal([null, profile, orderId.ToString(CultureInfo.InvariantCulture)], writes.Select(entry => entry.EntityId));
+        Assert.Equal([201, 201, 200], writes.Select(entry => JsonNode.Parse(entry.After!)!["status"]!.GetValue<int>()));
         Assert.All(writes, entry => AssertActor(entry, AuditActorType.Owner, owner.UserId, cookId));
 
         // Each change row carries the session's reason and its id.
@@ -412,7 +411,7 @@ public sealed class ImpersonationTests(ApiPostgresFixture fixture)
         Assert.All(writes, entry => Assert.Equal(sessionId, JsonNode.Parse(entry.After!)!["session_id"]!.GetValue<long>()));
 
         // The money audits name the owner acting as the cook, not the cook, with the session's reason.
-        foreach (var action in new[] { "credit_limit_changed", "payment_recorded", "payment_marked" })
+        foreach (var action in new[] { "payment_recorded", "payment_marked" })
         {
             var entry = Assert.Single(await Api.AuditAsync(cookId, action));
             AssertActor(entry, AuditActorType.Owner, owner.UserId, cookId);
@@ -449,7 +448,7 @@ public sealed class ImpersonationTests(ApiPostgresFixture fixture)
                 "GET /api/cook/group-link/", "GET /api/cook/location-request", "GET /api/cook/orders/{id:long}/receipts/{receiptId:long}/image",
                 "POST /api/cook/courier-links/{id:long}/revoke",
                 "POST /api/cook/customers/{id:long}/addresses", "POST /api/cook/customers/{id:long}/addresses/{addressId:long}/deactivate",
-                "POST /api/cook/customers/{id:long}/statement", "POST /api/cook/group-link/rotate", "POST /api/cook/location-request",
+                "POST /api/cook/group-link/rotate", "POST /api/cook/location-request",
                 "POST /api/cook/menus/{id:long}/courier-links", "PUT /api/cook/customers/{id:long}/addresses/{addressId:long}",
             ],
             TenantEndpointExtensions.ImpersonationForbidden.Order(StringComparer.Ordinal));

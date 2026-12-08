@@ -54,7 +54,7 @@ public sealed class ReportEndpointsTests(ApiPostgresFixture fixture)
         Assert.Equal((3L, 90_000L), (plov.Qty, plov.Total));
         var address = Assert.Single(report.Addresses);
         Assert.Equal((world.AddressId, 2L, 100_000L), (address.AddressId, address.Orders, address.Total));
-        Assert.Equal(new ReportUnpaid(80_000, 80_000, 0, 2), report.Unpaid);
+        Assert.Equal(new ReportUnpaid(80_000, 80_000, 2), report.Unpaid);
     }
 
     [Fact]

@@ -58,11 +58,8 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
   const [holder, setHolder] = useState(settings.cardHolder ?? '')
   const [bank, setBank] = useState(settings.cardBank ?? '')
   const [showCardProblem, setShowCardProblem] = useState(false)
-  const [creditAllowed, setCreditAllowed] = useState(settings.creditAllowed)
-  const [creditBlock, setCreditBlock] = useState(settings.creditBlock)
   const [language, setLanguage] = useState<Language>(settings.language)
   const [notifyEachOrder, setNotifyEachOrder] = useState(settings.notifyEachOrder)
-  const [debtReminders, setDebtReminders] = useState(settings.debtRemindersEnabled)
   const [deliveryFee, setDeliveryFee] = useState(settings.defaultDeliveryFeeSet ? String(settings.defaultDeliveryFee) : '')
 
   const input = (): CookSettingsInput => ({
@@ -73,11 +70,8 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
     cardNumber: card || null,
     cardHolder: holder.trim() || null,
     cardBank: bank.trim() || null,
-    creditAllowed,
-    creditBlock,
     language,
     notifyEachOrder,
-    debtRemindersEnabled: debtReminders,
     // Empty = not answered yet: not sent, so the start checklist's step stays open. 0 (free delivery) is an answer.
     defaultDeliveryFee: deliveryFee.trim() === '' ? undefined : (toNumber(deliveryFee) ?? 0),
   })
@@ -143,8 +137,6 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
           />
           <Field label={t('cardHolder')} maxLength={100} autoComplete="off" value={holder} onChange={(event) => setHolder(event.target.value)} />
           <Field label={t('cardBank')} maxLength={32} autoComplete="off" hint={t('cardBankHint')} value={bank} onChange={(event) => setBank(event.target.value)} />
-          <Check label={t('creditAllowed')} checked={creditAllowed} onChange={setCreditAllowed} />
-          <Check label={t('creditBlock')} checked={creditBlock} onChange={setCreditBlock} disabled={!creditAllowed} />
           <Select
             label={t('language')}
             value={language}
@@ -158,8 +150,6 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
         <Section title={t('notifications')}>
           <Check label={t('notifyEachOrder')} checked={notifyEachOrder} onChange={setNotifyEachOrder} />
           <small className="text-[13px] text-tg-hint">{t('notifyEachOrderHint')}</small>
-          <Check label={t('debtReminders')} checked={debtReminders} onChange={setDebtReminders} />
-          <small className="text-[13px] text-tg-hint">{t('debtRemindersHint')}</small>
         </Section>
         <ErrorText error={save.error} />
         <Status text={save.isSuccess ? t('saved') : null} />

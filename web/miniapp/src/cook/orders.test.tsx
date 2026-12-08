@@ -108,7 +108,7 @@ describe('Orders (Buyurtmalar)', () => {
       'GET /api/cook/customers': [{ id: 21, userId: 1, firstName: 'Dilnoza', phone: '+998901112233', addressId: 3, managedByCook: false }],
       'GET /api/cook/customers/21/addresses': [],
       'GET /api/cook/addresses': [itPark],
-      'POST /api/cook/menus/5/orders': { order, creditLimitExceeded: false },
+      'POST /api/cook/menus/5/orders': { order },
       'GET /api/cook/menus/5/orders': orders,
     })
 
@@ -137,7 +137,7 @@ describe('Orders (Buyurtmalar)', () => {
         personal.push(created)
         return created
       },
-      'POST /api/cook/menus/5/orders': { order, creditLimitExceeded: false },
+      'POST /api/cook/menus/5/orders': { order },
       'GET /api/cook/menus/5/orders': orders,
     })
 
@@ -217,29 +217,16 @@ describe('Orders (Buyurtmalar)', () => {
     expect(await screen.findByText('Bu mijozning buyurtmasi bor — uni tahrirlang')).toHaveAttribute('role', 'status')
   })
 
-  it('after an order over the credit limit, opens the saved order instead of leaving a stale form (review #4)', async () => {
-    const user = userEvent.setup()
-    const { api, calls } = fakeApi({
+  it('offers only cash and card (owner, 2026-12-07: no credit)', async () => {
+    const { api } = fakeApi({
       'GET /api/cook/menus/5': open,
       'GET /api/cook/customers': [{ id: 21, userId: 1, firstName: 'Dilnoza', phone: null, addressId: 3 }],
       'GET /api/cook/addresses': [],
-      'POST /api/cook/menus/5/orders': { order: { ...order, paymentMethod: 'credit' }, creditLimitExceeded: true },
-      'GET /api/cook/menus/5/orders': { ...orders, orders: [{ ...order, paymentMethod: 'credit' }] },
-      'PUT /api/cook/orders/31': { order, creditLimitExceeded: false },
     })
 
     renderCook(api, { name: 'order-new', menuId: 5 })
-    await user.selectOptions(await screen.findByLabelText('Mijoz'), '21')
-    await user.clear(screen.getByLabelText('Plov soni'))
-    await user.type(screen.getByLabelText('Plov soni'), '2')
-    await user.selectOptions(screen.getByLabelText("To'lov"), 'credit')
-    await user.click(screen.getByRole('button', { name: 'Buyurtmani saqlash' }))
-
-    expect(await screen.findByRole('heading', { level: 1, name: 'Buyurtma #31' })).toBeInTheDocument()
-    expect(await screen.findByText('Mijoz nasiya limitidan oshdi')).toHaveAttribute('role', 'status')
-    await user.selectOptions(screen.getByLabelText("To'lov"), 'cash')
-    await user.click(screen.getByRole('button', { name: 'Buyurtmani saqlash' }))
-    expect(calls.find((call) => call.method === 'PUT' && call.path === '/api/cook/orders/31')?.body).toMatchObject({ paymentMethod: 'cash' })
+    const method = await screen.findByLabelText("To'lov")
+    expect(within(method).getAllByRole('option').map((option) => (option as HTMLOptionElement).value)).toEqual(['cash', 'card'])
   })
 
   it("opens a menu's orders from the menu screen, not only today's (review #5)", async () => {
@@ -268,7 +255,7 @@ describe('Orders (Buyurtmalar)', () => {
       'GET /api/cook/menus/5/orders': orders,
       'GET /api/cook/customers': [],
       'GET /api/cook/addresses': [],
-      'POST /api/cook/orders/31/cancel': { order: { ...order, status: 'cancelled' }, creditLimitExceeded: false, refunded: 0 },
+      'POST /api/cook/orders/31/cancel': { order: { ...order, status: 'cancelled' }, refunded: 0 },
     })
 
     renderCook(api, { name: 'order-edit', menuId: 5, orderId: 31 })
@@ -289,7 +276,7 @@ describe('Orders (Buyurtmalar)', () => {
       'GET /api/cook/customers': [],
       'GET /api/cook/addresses': [itPark],
       'GET /api/cook/customers/21/addresses': [],
-      'POST /api/cook/orders/31/cancel': { order: { ...paid, status: 'cancelled', paid: 0 }, creditLimitExceeded: false, refunded: 65000 },
+      'POST /api/cook/orders/31/cancel': { order: { ...paid, status: 'cancelled', paid: 0 }, refunded: 65000 },
     })
 
     renderCook(api, { name: 'order-edit', menuId: 5, orderId: 31 })
@@ -310,14 +297,14 @@ describe('Orders (Buyurtmalar)', () => {
       'GET /api/cook/customers': [],
       'GET /api/cook/addresses': [itPark],
       'GET /api/cook/customers/21/addresses': [],
-      'PUT /api/cook/orders/31': { order: { ...paid, total: 35000, paid: 35000 }, creditLimitExceeded: false, refunded: 30000 },
+      'PUT /api/cook/orders/31': { order: { ...paid, total: 35000, paid: 35000 }, refunded: 30000 },
     })
 
     renderCook(api, { name: 'order-edit', menuId: 5, orderId: 31 })
     const plov = await screen.findByLabelText(/Plov/)
     await user.clear(plov)
     await user.type(plov, '1')
-    expect(screen.getByText("Qarzga farq: −30 000 so'm")).toBeInTheDocument()
+    expect(screen.getByText("Farq: −30 000 so'm")).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Buyurtmani saqlash' }))
 
     // Not saved yet: the cook confirms the refund first.
@@ -338,7 +325,7 @@ describe('Orders (Buyurtmalar)', () => {
       'GET /api/cook/customers': [],
       'GET /api/cook/addresses': [itPark],
       'GET /api/cook/customers/21/addresses': [],
-      'PUT /api/cook/orders/31': { order: { ...order, total: 35000 }, creditLimitExceeded: false, refunded: 0 },
+      'PUT /api/cook/orders/31': { order: { ...order, total: 35000 }, refunded: 0 },
     })
 
     renderCook(api, { name: 'order-edit', menuId: 5, orderId: 31 })
@@ -351,7 +338,7 @@ describe('Orders (Buyurtmalar)', () => {
     expect(screen.queryByText(/mijozga qaytariladi/)).not.toBeInTheDocument()
   })
 
-  it('edits an order after the close: the address is locked and the debt difference is shown (step 10)', async () => {
+  it('edits an order after the close: the address is locked and the difference is shown (step 10)', async () => {
     const user = userEvent.setup()
     const closed = menu({ status: 'closed', deadlineAt: '2026-12-05T06:00:00Z' })
     const { api, calls } = fakeApi({
@@ -360,17 +347,17 @@ describe('Orders (Buyurtmalar)', () => {
       'GET /api/cook/customers': [],
       'GET /api/cook/addresses': [itPark],
       'GET /api/cook/customers/21/addresses': [],
-      'PUT /api/cook/orders/31': { order: { ...order, total: 95000 }, creditLimitExceeded: false },
+      'PUT /api/cook/orders/31': { order: { ...order, total: 95000 } },
     })
 
     renderCook(api, { name: 'order-edit', menuId: 5, orderId: 31 })
     expect(await screen.findByLabelText('Manzil')).toBeDisabled()
-    expect(screen.getByText("Qabul yopilgan: manzil o'zgarmaydi, summa farqi mijoz qarziga yoziladi.")).toBeInTheDocument()
+    expect(screen.getByText("Qabul yopilgan: manzil o'zgarmaydi, summa farqi to'lanmagan summaga qo'shiladi.")).toBeInTheDocument()
 
     const plov = screen.getByLabelText(/Plov/)
     await user.clear(plov)
     await user.type(plov, '3')
-    expect(screen.getByText("Qarzga farq: +30 000 so'm")).toBeInTheDocument()
+    expect(screen.getByText("Farq: +30 000 so'm")).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Buyurtmani saqlash' }))
 
     expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({ addressId: 3, items: [{ menuItemId: 11, qty: 3 }] })

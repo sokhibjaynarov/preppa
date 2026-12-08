@@ -41,7 +41,7 @@ function StatusSteps({ status }: { status: OrderStatus }) {
   )
 }
 
-function OrderBody({ order, notice }: { order: CustomerOrder; notice?: 'placed' | 'credit_limit' }) {
+function OrderBody({ order, notice }: { order: CustomerOrder; notice?: 'placed' }) {
   const { api, preview } = useCustomerSession()
   const navigation = useCustomerNavigation()
   const client = useQueryClient()
@@ -54,7 +54,7 @@ function OrderBody({ order, notice }: { order: CustomerOrder; notice?: 'placed' 
 
   return (
     <>
-      <Status text={notice === 'placed' ? t('custOrderPlaced') : notice === 'credit_limit' ? t('custCreditWarning') : null} />
+      <Status text={notice === 'placed' ? t('custOrderPlaced') : null} />
       <Section>
         <p className="mb-3 text-sm text-tg-hint">{t('custOrderFor', { date: date(order.menuDate) })}</p>
         <StatusSteps status={order.status} />
@@ -111,7 +111,7 @@ function OrderBody({ order, notice }: { order: CustomerOrder; notice?: 'placed' 
 }
 
 /** "Buyurtmam" (SPEC "Mijoz Mini App'i" 4): status, and changing or cancelling until the deadline. */
-export function OrderScreen({ id, notice }: { id: number; notice?: 'placed' | 'credit_limit' }) {
+export function OrderScreen({ id, notice }: { id: number; notice?: 'placed' }) {
   const order = useCustomerOrder(id)
   return (
     <Screen title={t('orderTitle', { id: String(id) })}>

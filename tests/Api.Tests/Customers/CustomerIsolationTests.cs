@@ -51,7 +51,7 @@ public sealed partial class CustomerIsolationTests(ApiPostgresFixture fixture)
         ["GET /api/customer/me"] = new(Expect.NoVictimData, (client, _, _) => client.GetAsync("/api/customer/me", Ct)),
         ["POST /api/customer/phone"] = new(Expect.NoVictimData, (client, _, _) => client.PostAsync("/api/customer/phone", null, Ct)),
         ["POST /api/customer/profile"] = new(Expect.NoVictimData, (client, _, _) => client.PostAsJsonAsync("/api/customer/profile", new { }, Ct)),
-        ["PATCH /api/customer/profile"] = new(Expect.NoVictimData, (client, victim, _) => client.PatchAsJsonAsync("/api/customer/profile", new { remindersEnabled = true, debtRemindersEnabled = false, addressId = victim.AddressId }, Ct)),
+        ["PATCH /api/customer/profile"] = new(Expect.NoVictimData, (client, victim, _) => client.PatchAsJsonAsync("/api/customer/profile", new { remindersEnabled = true, addressId = victim.AddressId }, Ct)),
         ["GET /api/customer/addresses"] = new(Expect.NoVictimData, (client, _, world) => client.GetAsync($"/api/customer/addresses?group={world.GroupRef}", Ct)),
 
         // Creating an address with the victim's client_request_id must not hand back the victim's address.
@@ -194,7 +194,7 @@ public sealed partial class CustomerIsolationTests(ApiPostgresFixture fixture)
         var location = await db.LocationRequests.AsNoTracking().SingleAsync(row => row.UserId == victim.Customer.UserId, Ct);
         var receipts = await db.PaymentReceipts.IgnoreQueryFilters().AsNoTracking().Where(row => row.OrderId == victim.OrderId)
             .Select(row => $"{row.Id}:{row.Status}").ToListAsync(Ct);
-        return $"{location.Lat}|{location.ReceivedAt}|{order.Status}|{order.Total}|{order.Comment}|{order.PaymentMethod}|{string.Join(',', items)}|{profile.DefaultAddressId}|{profile.RemindersEnabled}|{profile.DebtRemindersEnabled}|{profile.CanMessage}"
+        return $"{location.Lat}|{location.ReceivedAt}|{order.Status}|{order.Total}|{order.Comment}|{order.PaymentMethod}|{string.Join(',', items)}|{profile.DefaultAddressId}|{profile.RemindersEnabled}|{profile.CanMessage}"
             + $"|{address.Name}|{address.AddressText}|{address.Active}|{string.Join(',', receipts)}";
     }
 

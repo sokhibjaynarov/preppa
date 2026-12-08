@@ -285,84 +285,22 @@ public sealed class CustomerOrderTests(ApiPostgresFixture fixture)
     }
 
     /// <summary>
-    /// SPEC "Qarz": the limit counts ledger debt plus open credit orders not in the ledger yet, with this order; and the
-    /// customer's "Qarzim" shows the same sum, so it never says less than the limit counts.
+    /// "To'lanmagan" (credit is gone, 2026-12-07): the ledger's unpaid amount and the cook's card; an order of a menu
+    /// that has not closed is not unpaid yet.
     /// </summary>
     [Fact]
-    public async Task CreditLimit_CountsOpenCreditOrders_AndBalanceShowsTheSameDebt()
+    public async Task Balance_IsTheLedgersUnpaidAmount_WithTheCard()
     {
-        var world = await CustomerApi.SeedWorldAsync(Services, plovLimit: null, creditAllowed: true, creditBlock: true);
-        var customer = await CustomerApi.CustomerAsync(Services, world, creditLimit: 100_000);
-        var secondMenu = await SecondMenuAsync(world);
+        var world = await CustomerApi.SeedWorldAsync(Services, plovLimit: null);
+        var customer = await CustomerApi.CustomerAsync(Services, world);
         await LedgerAsync(world, customer, -20_000);
         using var client = fixture.CreateClient(customer.Token);
 
-        // 20 000 ledger debt + 65 000 = 85 000 ≤ 100 000.
-        using var first = await CustomerApi.PlaceAsync(client, world.MenuId, CustomerApi.OrderBody(paymentMethod: "credit", lines: [(world.PlovItemId, 2)]));
+        using var open = await CustomerApi.PlaceAsync(client, world.MenuId, CustomerApi.OrderBody(paymentMethod: "card", lines: [(world.PlovItemId, 2)]));
         var balance = await CustomerApi.GetAsync<CustomerBalanceResponse>(Services, client, "/api/customer/balance");
 
-        // 85 000 + 35 000 = 120 000 > 100 000: the cook blocks.
-        using var second = await CustomerApi.PlaceAsync(client, secondMenu.MenuId, CustomerApi.OrderBody(paymentMethod: "credit", lines: [(secondMenu.ItemId, 1)]));
-
-        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
-        Assert.Equal((85_000L, -20_000L, 65_000L, (long?)100_000), (balance.Debt, balance.LedgerBalance, balance.OpenCreditOrders, balance.CreditLimit));
-        Assert.Equal(new PaymentCardResponse("8600 1234 5678 9012", "MALIKA K"), balance.Card);
-        await CustomerApi.AssertProblemAsync(second, HttpStatusCode.Conflict, "credit_limit_exceeded");
-
-        // A cash order is not credit: no limit.
-        using var cash = await CustomerApi.PlaceAsync(client, secondMenu.MenuId, CustomerApi.OrderBody(lines: [(secondMenu.ItemId, 1)]));
-        Assert.Equal(HttpStatusCode.Created, cash.StatusCode);
-    }
-
-    [Fact]
-    public async Task CreditLimit_WarnOnly_AcceptsAndTellsTheCook()
-    {
-        var world = await CustomerApi.SeedWorldAsync(Services, plovLimit: null, creditAllowed: true, creditBlock: false);
-        var customer = await CustomerApi.CustomerAsync(Services, world, firstName: "Sardor", creditLimit: 50_000);
-        using var client = fixture.CreateClient(customer.Token);
-
-        using var response = await CustomerApi.PlaceAsync(client, world.MenuId, CustomerApi.OrderBody(paymentMethod: "credit", lines: [(world.PlovItemId, 2)]));
-
-        var placed = await CustomerApi.ReadAsync<CustomerPlacedOrderResponse>(Services, response);
-        Assert.True(placed.CreditLimitExceeded);
-        var note = Assert.Single(await Outbox.MessagesAsync(fixture.Factory, world.Cook.BotId, world.Cook.OwnerTelegramId));
-        Assert.Equal("Sardor nasiya limitidan oshdi: qarz 65 000 so'm, limit 50 000 so'm. Buyurtma qabul qilindi.", note.Field("text"));
-    }
-
-    /// <summary>
-    /// A change that takes the customer over the limit (warn-only cook) tells the cook too, but once per order: a later
-    /// change, or a change of an order whose placement already told the cook, sends nothing more.
-    /// </summary>
-    [Fact]
-    public async Task CreditLimit_WarnOnly_ChangeOverTheLimit_TellsTheCookOncePerOrder()
-    {
-        var world = await CustomerApi.SeedWorldAsync(Services, plovLimit: null, creditAllowed: true, creditBlock: false);
-        var changer = await CustomerApi.CustomerAsync(Services, world, firstName: "Sardor", creditLimit: 50_000);
-        var placer = await CustomerApi.CustomerAsync(Services, world, firstName: "Aziz", creditLimit: 50_000);
-        using var changerClient = fixture.CreateClient(changer.Token);
-        using var placerClient = fixture.CreateClient(placer.Token);
-
-        // Sardor: a cash order (no check), then changed to credit over the limit, then changed again.
-        using var cash = await CustomerApi.PlaceAsync(changerClient, world.MenuId, CustomerApi.OrderBody(lines: [(world.PlovItemId, 1)]));
-        var cashId = (await CustomerApi.ReadAsync<CustomerPlacedOrderResponse>(Services, cash)).Order.Id;
-        var toCredit = await ChangeAsync(changerClient, cashId, "credit", (world.PlovItemId, 2)); // 65 000
-        var again = await ChangeAsync(changerClient, cashId, "credit", (world.PlovItemId, 2), (world.SaladItemId, 1)); // 77 000
-
-        // Aziz: placed over the limit (told on placement), then changed while still over it.
-        using var placed = await CustomerApi.PlaceAsync(placerClient, world.MenuId, CustomerApi.OrderBody(paymentMethod: "credit", lines: [(world.PlovItemId, 2)]));
-        var placedId = (await CustomerApi.ReadAsync<CustomerPlacedOrderResponse>(Services, placed)).Order.Id;
-        var placedChanged = await ChangeAsync(placerClient, placedId, "credit", (world.PlovItemId, 3));
-
-        Assert.True(toCredit.CreditLimitExceeded && again.CreditLimitExceeded && placedChanged.CreditLimitExceeded);
-        var notes = (await Outbox.MessagesAsync(fixture.Factory, world.Cook.BotId, world.Cook.OwnerTelegramId))
-            .Select(call => call.Field("text")!)
-            .ToList();
-        Assert.Equal(
-            [
-                "Sardor nasiya limitidan oshdi: qarz 65 000 so'm, limit 50 000 so'm. Buyurtma qabul qilindi.",
-                "Aziz nasiya limitidan oshdi: qarz 65 000 so'm, limit 50 000 so'm. Buyurtma qabul qilindi.",
-            ],
-            notes);
+        Assert.Equal(HttpStatusCode.Created, open.StatusCode);
+        Assert.Equal(new CustomerBalanceResponse(20_000, new PaymentCardResponse("8600 1234 5678 9012", "MALIKA K")), balance);
     }
 
     [Fact]

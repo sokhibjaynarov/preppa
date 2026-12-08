@@ -409,18 +409,6 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
-                    b.Property<bool>("CreditAllowed")
-                        .HasColumnType("boolean")
-                        .HasColumnName("credit_allowed");
-
-                    b.Property<bool>("CreditBlock")
-                        .HasColumnType("boolean")
-                        .HasColumnName("credit_block");
-
-                    b.Property<bool>("DebtRemindersEnabled")
-                        .HasColumnType("boolean")
-                        .HasColumnName("debt_reminders_enabled");
-
                     b.Property<TimeOnly?>("DefaultDeadline")
                         .HasColumnType("time without time zone")
                         .HasColumnName("default_deadline");
@@ -699,15 +687,6 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
-                    b.Property<long?>("CreditLimit")
-                        .HasColumnType("bigint")
-                        .HasColumnName("credit_limit");
-
-                    b.Property<bool>("DebtRemindersEnabled")
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(true)
-                        .HasColumnName("debt_reminders_enabled");
-
                     b.Property<long?>("DefaultAddressId")
                         .HasColumnType("bigint")
                         .HasColumnName("default_address_id");
@@ -736,10 +715,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.HasIndex("DefaultAddressId", "CookId")
                         .HasDatabaseName("ix_cook_customers_default_address_id_cook_id");
 
-                    b.ToTable("cook_customers", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_cook_customers_credit_limit_non_negative", "credit_limit >= 0");
-                        });
+                    b.ToTable("cook_customers", (string)null);
                 });
 
             modelBuilder.Entity("Oshpazim.Domain.Cooks.GroupAddress", b =>
@@ -971,59 +947,6 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.ToTable("courier_links", null, t =>
                         {
                             t.HasCheckConstraint("ck_courier_links_token_or_revoked", "(token IS NULL) = (revoked_at IS NOT NULL)");
-                        });
-                });
-
-            modelBuilder.Entity("Oshpazim.Domain.Finance.DebtNotice", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<long>("CookCustomerId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("cook_customer_id");
-
-                    b.Property<long>("CookId")
-                        .IsConcurrencyToken()
-                        .HasColumnType("bigint")
-                        .HasColumnName("cook_id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at")
-                        .HasDefaultValueSql("now()");
-
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("kind");
-
-                    b.Property<string>("NoticeKey")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("notice_key");
-
-                    b.HasKey("Id")
-                        .HasName("pk_debt_notices");
-
-                    b.HasIndex("CookId")
-                        .HasDatabaseName("ix_debt_notices_cook_id");
-
-                    b.HasIndex("CookCustomerId", "CookId")
-                        .HasDatabaseName("ix_debt_notices_cook_customer_id_cook_id");
-
-                    b.HasIndex("CookCustomerId", "Kind", "NoticeKey")
-                        .IsUnique()
-                        .HasDatabaseName("ix_debt_notices_cook_customer_id_kind_notice_key");
-
-                    b.ToTable("debt_notices", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_debt_notices_kind", "kind IN ('weekly', 'statement')");
                         });
                 });
 
@@ -2061,10 +1984,6 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("created_by");
 
-                    b.Property<DateTimeOffset?>("CreditAlertSentAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("credit_alert_sent_at");
-
                     b.Property<DateTimeOffset?>("DeliveredAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("delivered_at");
@@ -2142,7 +2061,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_orders_paid_status", "paid_status IN ('unpaid', 'paid')");
 
-                            t.HasCheckConstraint("ck_orders_payment_method", "payment_method IN ('cash', 'card', 'credit')");
+                            t.HasCheckConstraint("ck_orders_payment_method", "payment_method IN ('cash', 'card')");
 
                             t.HasCheckConstraint("ck_orders_status", "status IN ('accepted', 'preparing', 'on_the_way', 'delivered', 'cancelled')");
 
@@ -3366,24 +3285,6 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_courier_links_daily_menus_menu_id_cook_id");
-                });
-
-            modelBuilder.Entity("Oshpazim.Domain.Finance.DebtNotice", b =>
-                {
-                    b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
-                        .WithMany()
-                        .HasForeignKey("CookId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_debt_notices_cooks_cook_id");
-
-                    b.HasOne("Oshpazim.Domain.Cooks.CookCustomer", null)
-                        .WithMany()
-                        .HasForeignKey("CookCustomerId", "CookId")
-                        .HasPrincipalKey("Id", "CookId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_debt_notices_cook_customers_cook_customer_id_cook_id");
                 });
 
             modelBuilder.Entity("Oshpazim.Domain.Finance.Invoice", b =>

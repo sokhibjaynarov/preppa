@@ -10,6 +10,7 @@ using Oshpazim.Api.Telegram;
 using Oshpazim.Api.Telegram.Outbox;
 using Oshpazim.Api.Telegram.Platform;
 using Oshpazim.Domain.Cooks;
+using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
 using Oshpazim.Infrastructure.Orders;
@@ -53,7 +54,6 @@ public static class CustomerOrderEndpoints
         BotTexts texts,
         BotOutbox outbox,
         MiniAppLinks links,
-        CookMessenger cookMessenger,
         CookNotifications notifications,
         AfterCommit afterCommit,
         GroupRefs groupRefs,
@@ -82,7 +82,6 @@ public static class CustomerOrderEndpoints
             beforeCommit: async (order, placed, ct) =>
             {
                 await ConfirmToCustomerAsync(db, texts, outbox, links, user, profile, order, ct);
-                await AlertCreditLimitAsync(db, cookMessenger, time, profile, order, placed, ct);
                 await notifications.NewOrderAsync(order, ct);
             });
         if (result.Error is not null)
@@ -92,7 +91,7 @@ public static class CustomerOrderEndpoints
 
         afterCommit.Run();
         var body = new CustomerPlacedOrderResponse(
-            (await LoadAsync(db, [result.Order!.Id], time, cancellationToken)).Single(), result.CreditLimitExceeded);
+            (await LoadAsync(db, [result.Order!.Id], time, cancellationToken)).Single());
         return result.Created
             ? TypedResults.Created($"/api/customer/orders/{result.Order.Id}", body)
             : TypedResults.Ok(body);
@@ -129,7 +128,7 @@ public static class CustomerOrderEndpoints
     }
 
     private static async Task<Results<Ok<CustomerPlacedOrderResponse>, NotFound, ProblemHttpResult>> ChangeAsync(
-        long id, CustomerChangeOrderRequest request, ClaimsPrincipal user, OshpazimDbContext db, OrderService orders, CookMessenger cookMessenger,
+        long id, CustomerChangeOrderRequest request, ClaimsPrincipal user, OshpazimDbContext db, OrderService orders,
         AfterCommit afterCommit, GroupRefs groupRefs, TimeProvider time, CancellationToken cancellationToken)
     {
         var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
@@ -151,7 +150,6 @@ public static class CustomerOrderEndpoints
                 AllowedSharedAddressIds = await CustomerAddressView.GroupSharedIdsAsync(db, groupRefs, request.Group, cancellationToken),
             },
             cancellationToken,
-            beforeCommit: (order, changed, ct) => AlertCreditLimitAsync(db, cookMessenger, time, profile!, order, changed, ct),
             byCustomer: true);
         if (result.Error is not null)
         {
@@ -160,7 +158,7 @@ public static class CustomerOrderEndpoints
 
         afterCommit.Run();
         return TypedResults.Ok(new CustomerPlacedOrderResponse(
-            (await LoadAsync(db, [id], time, cancellationToken)).Single(), result.CreditLimitExceeded));
+            (await LoadAsync(db, [id], time, cancellationToken)).Single()));
     }
 
     private static async Task<Results<Ok<CustomerPlacedOrderResponse>, NotFound, ProblemHttpResult>> CancelAsync(
@@ -178,10 +176,10 @@ public static class CustomerOrderEndpoints
             return Problem(result);
         }
 
-        return TypedResults.Ok(new CustomerPlacedOrderResponse((await LoadAsync(db, [id], time, cancellationToken)).Single(), CreditLimitExceeded: false));
+        return TypedResults.Ok(new CustomerPlacedOrderResponse((await LoadAsync(db, [id], time, cancellationToken)).Single()));
     }
 
-    /// <summary>"Qarzim": the same formula as the credit limit check (<see cref="CustomerDebt"/>).</summary>
+    /// <summary>"To'lanmagan": the ledger's unpaid amount less the cash a courier took (<see cref="CustomerDebt.ForCustomerAsync"/>).</summary>
     private static async Task<Results<Ok<CustomerBalanceResponse>, ProblemHttpResult>> BalanceAsync(
         ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken)
     {
@@ -191,10 +189,9 @@ public static class CustomerOrderEndpoints
             return CustomerProfileEndpoints.ProfileRequired();
         }
 
-        var debt = await CustomerDebt.ComputeAsync(db, profile.Id, exceptOrderId: null, cancellationToken);
+        var debt = await CustomerDebt.ForCustomerAsync(db, profile.Id, cancellationToken);
         var details = await db.Cooks.AsNoTracking().Select(cook => cook.PaymentDetails).SingleAsync(cancellationToken);
-        return TypedResults.Ok(new CustomerBalanceResponse(
-            debt.Total, debt.LedgerBalance, debt.OpenCreditOrders, profile.CreditLimit, CustomerProfileEndpoints.Card(details)));
+        return TypedResults.Ok(new CustomerBalanceResponse(debt, CustomerProfileEndpoints.Card(details)));
     }
 
     /// <summary>Not found stays a bare 404; the customer's own refusals get their own codes, the rest the order service's.</summary>
@@ -246,36 +243,6 @@ public static class CustomerOrderEndpoints
         outbox.Send(user.GetBotId(), user.GetTelegramUserId(), text, markup);
     }
 
-    /// <summary>
-    /// Placed or changed over the credit limit (the cook only warns): a note to the cook through the platform bot, once per
-    /// order. Runs in the order service's transaction with the order locked, so two changes cannot both send it.
-    /// </summary>
-    private static async Task AlertCreditLimitAsync(
-        OshpazimDbContext db,
-        CookMessenger cookMessenger,
-        TimeProvider time,
-        CookCustomer profile,
-        Order order,
-        OrderResult result,
-        CancellationToken cancellationToken)
-    {
-        if (result is not { CreditLimitExceeded: true, CreditDebt: long debt, CreditLimit: long limit } || order.CreditAlertSentAt is not null)
-        {
-            return;
-        }
-
-        var name = await db.Users.AsNoTracking().Where(row => row.Id == profile.UserId).Select(row => row.FirstName).SingleAsync(cancellationToken);
-        await cookMessenger.NotifyAsync(
-            profile.CookId,
-            "cook.credit_limit_exceeded",
-            null,
-            cancellationToken,
-            ("name", name),
-            ("debt", debt.ToString("#,0", Money)),
-            ("limit", limit.ToString("#,0", Money)));
-        order.CreditAlertSentAt = time.GetUtcNow();
-    }
-
     internal static async Task<List<CustomerOrderResponse>> LoadAsync(
         OshpazimDbContext db, List<long> ids, TimeProvider time, CancellationToken cancellationToken)
     {
@@ -284,6 +251,7 @@ public static class CustomerOrderEndpoints
             .Join(db.DailyMenus, order => order.MenuId, menu => menu.Id, (order, menu) => new { order, menu.Date, menu.DeadlineAt, menu.Status })
             .ToListAsync(cancellationToken);
         var itemsByOrder = (await OrderLineRows.LoadAsync(db, ids, cancellationToken)).ToLookup(row => row.Item.OrderId);
+        var paidByCustomer = await PaidByCustomerAsync(db, ids, cancellationToken);
         var receipts = (await db.PaymentReceipts.AsNoTracking().Where(receipt => ids.Contains(receipt.OrderId))
                 .OrderByDescending(receipt => receipt.Id)
                 .ToListAsync(cancellationToken))
@@ -312,11 +280,41 @@ public static class CustomerOrderEndpoints
                 entry.row.order.Discount,
                 entry.row.order.Total,
                 entry.row.order.PaymentMethod,
-                entry.row.order.PaidStatus,
+                paidByCustomer.Contains(entry.row.order.Id) ? PaidStatus.Paid : entry.row.order.PaidStatus,
                 entry.row.order.Comment,
                 entry.row.order.CreatedAt,
                 [.. receipts[entry.row.order.Id].Select(Receipts.ReceiptEndpoints.ForCustomer)],
                 Math.Max(0, Domain.Finance.PaymentReceipt.AttemptsPerOrder - receipts[entry.row.order.Id].Count())))
             .ToList();
+    }
+
+    /// <summary>
+    /// Unpaid orders the customer has paid as far as they can tell (2026-12-08): a courier took the cash for all that is
+    /// left on it (<c>payments</c> pending, not yet confirmed by the cook). The cook still sees the order unpaid and the
+    /// pending cash until the confirm; a reject makes it unpaid for the customer again.
+    /// </summary>
+    private static async Task<HashSet<long>> PaidByCustomerAsync(OshpazimDbContext db, List<long> ids, CancellationToken cancellationToken)
+    {
+        var pending = await db.Payments.AsNoTracking()
+            .Where(payment => payment.Status == PaymentStatus.Pending && payment.OrderId != null && ids.Contains(payment.OrderId.Value))
+            .Select(payment => new { OrderId = payment.OrderId!.Value, payment.Amount })
+            .ToListAsync(cancellationToken);
+        if (pending.Count == 0)
+        {
+            return [];
+        }
+
+        var orderIds = pending.Select(row => row.OrderId).ToList();
+        var totals = await db.Orders.AsNoTracking().Where(order => orderIds.Contains(order.Id) && order.PaidStatus == PaidStatus.Unpaid)
+            .ToDictionaryAsync(order => order.Id, order => order.Total, cancellationToken);
+        var paid = await db.LedgerEntries.AsNoTracking()
+            .Where(entry => entry.OrderId != null && orderIds.Contains(entry.OrderId.Value)
+                && (entry.Type == LedgerEntryType.Payment || entry.Type == LedgerEntryType.Refund))
+            .GroupBy(entry => entry.OrderId!.Value)
+            .Select(group => new { OrderId = group.Key, Sum = group.Sum(entry => entry.Amount) })
+            .ToDictionaryAsync(row => row.OrderId, row => row.Sum, cancellationToken);
+        return [.. pending
+            .Where(row => totals.TryGetValue(row.OrderId, out var total) && row.Amount >= total - paid.GetValueOrDefault(row.OrderId))
+            .Select(row => row.OrderId)];
     }
 }

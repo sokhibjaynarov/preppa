@@ -65,7 +65,6 @@ public static class AdminOrderEndpoints
     {
         [OrderPaymentMethod.Cash] = "cash",
         [OrderPaymentMethod.Card] = "card",
-        [OrderPaymentMethod.Credit] = "credit",
     };
 
     public static IEndpointRouteBuilder MapAdminOrderEndpoints(this IEndpointRouteBuilder endpoints)

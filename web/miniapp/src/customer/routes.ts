@@ -11,7 +11,7 @@ export type CustomerRoute =
   | { name: 'cart'; menuId: number }
   /** One set of a menu (step 17): its composition and saving. */
   | { name: 'set'; menuId: number; id: number }
-  | { name: 'order'; id: number; notice?: 'placed' | 'credit_limit' }
+  | { name: 'order'; id: number; notice?: 'placed' }
   | { name: 'orders' }
   | { name: 'profile' }
   /** A personal address: new, or `id` to edit. */

@@ -39,10 +39,10 @@ export const home: CustomerAddress = {
 
 export function me(overrides: Partial<CustomerMe> = {}): CustomerMe {
   return {
-    cook: { name: 'Malika opa', photoUrl: null, creditAllowed: false, botUsername: 'malika_bot', debtRemindersEnabled: false },
+    cook: { name: 'Malika opa', photoUrl: null, botUsername: 'malika_bot' },
     user: { firstName: 'Aziz', phone: '+998901234567', language: 'uz' },
     phoneVerified: true,
-    profile: { id: 9, address: itPark, canMessage: true, remindersEnabled: false, debtRemindersEnabled: true },
+    profile: { id: 9, address: itPark, canMessage: true, remindersEnabled: false },
     isPreview: false,
     ...overrides,
   }

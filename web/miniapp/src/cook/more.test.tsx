@@ -17,10 +17,9 @@ const group: Group = {
 const settings: CookSettings = {
   displayName: 'Malika opa', photoUrl: null, district: 'Chilonzor', workDays: [1, 2, 3, 4, 5],
   defaultDeadline: '11:00:00', defaultDeliveryFrom: null, defaultDeliveryTo: null, cardNumber: null, cardHolder: null,
-  creditAllowed: false, creditBlock: false, language: 'uz', notifyEachOrder: false,
+  language: 'uz', notifyEachOrder: false,
   defaultDeliveryFee: 0,
   defaultDeliveryFeeSet: false,
-  debtRemindersEnabled: false,
   subscription: { status: 'trial', trialEndsAt: '2026-12-31T00:00:00Z', planName: null, monthlyPrice: null, perOrderPrice: null },
   bot: { username: 'malika_bot', status: 'active', hasMainWebApp: false },
 }
@@ -108,7 +107,6 @@ describe("More (Ko'proq)", () => {
     await user.type(screen.getByLabelText('Karta raqami'), '8600 1234 5678 9012')
     await user.type(screen.getByLabelText('Karta egasi'), 'Malika Karimova')
     await user.type(screen.getByLabelText('Bank (ixtiyoriy)'), 'Kapitalbank')
-    await user.click(screen.getByRole('checkbox', { name: 'Nasiyaga ruxsat' }))
     await user.click(screen.getByRole('checkbox', { name: 'Har bir yangi buyurtma haqida xabar' }))
     await user.clear(screen.getByLabelText("Shaxsiy manzilga yetkazish narxi (so'm)"))
     await user.type(screen.getByLabelText("Shaxsiy manzilga yetkazish narxi (so'm)"), '8000')
@@ -122,11 +120,8 @@ describe("More (Ko'proq)", () => {
       cardNumber: '8600123456789012',
       cardHolder: 'Malika Karimova',
       cardBank: 'Kapitalbank',
-      creditAllowed: true,
-      creditBlock: false,
       language: 'uz',
       notifyEachOrder: true,
-      debtRemindersEnabled: false,
       defaultDeliveryFee: 8000,
     })
     expect(screen.getByText('Sinov davri')).toBeInTheDocument()
@@ -187,17 +182,12 @@ describe("More (Ko'proq)", () => {
     expect(await screen.findByLabelText("Shaxsiy manzilga yetkazish narxi (so'm)")).toHaveValue('0')
   })
 
-  it('turns the weekly debt reminder on (off by default)', async () => {
-    const user = userEvent.setup()
-    const { api, calls } = fakeApi({ 'GET /api/cook/settings': settings, 'PUT /api/cook/settings': { ...settings, debtRemindersEnabled: true } })
-
+  it('has no credit or weekly debt reminder switch (owner, 2026-12-07: no credit)', async () => {
+    const { api } = fakeApi({ 'GET /api/cook/settings': settings })
     renderCook(api, { name: 'settings' })
-    const reminder = await screen.findByRole('checkbox', { name: 'Haftalik qarz eslatmasi' })
-    expect(reminder).not.toBeChecked()
-    await user.click(reminder)
-    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
 
-    expect(calls.filter((call) => call.method === 'PUT').at(-1)?.body).toMatchObject({ debtRemindersEnabled: true })
+    await screen.findByLabelText('Karta raqami')
+    expect(screen.queryByRole('checkbox', { name: /nasiya|limit|eslatma/i })).not.toBeInTheDocument()
   })
 
   it('the settings screen: work days in one row of chips, delivery times under one group label, no tab bar', async () => {

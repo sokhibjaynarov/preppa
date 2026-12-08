@@ -74,6 +74,19 @@ public static class TemplateTextChanges
                     "Ваш бот готов: @{username}. Добавьте его в группу ваших клиентов: меню будет выходить в эту группу.",
                     "Ваш бот готов: @{username}. Сначала откройте его и нажмите «Запустить» (Start): итоги, заказы и напоминания будут приходить в этот бот. Затем добавьте его в группу ваших клиентов: меню будет выходить в эту группу."),
             ],
+
+            // Credit ("nasiya") is gone (owner, 2026-12-07): the welcome speaks of payments, not debts.
+            [typeof(RemoveCredit)] =
+            [
+                new(
+                    "platform.welcome", Language.Uz,
+                    "Assalomu alaykum! Bu Oshpazim — uy oshpazlari uchun buyurtma platformasi. Ro'yxatdan o'tsangiz, o'z botingiz bo'ladi: menyu mijozlaringiz guruhiga chiqadi, buyurtmalar, bonus va qarzlar o'zi hisoblanadi.",
+                    "Assalomu alaykum! Bu Oshpazim — uy oshpazlari uchun buyurtma platformasi. Ro'yxatdan o'tsangiz, o'z botingiz bo'ladi: menyu mijozlaringiz guruhiga chiqadi, buyurtmalar, bonus va to'lovlar o'zi hisoblanadi."),
+                new(
+                    "platform.welcome", Language.Ru,
+                    "Здравствуйте! Это Oshpazim — платформа заказов для домашних поваров. После регистрации у вас будет свой бот: меню выходит в группу ваших клиентов, заказы, бонусы и долги считаются сами.",
+                    "Здравствуйте! Это Oshpazim — платформа заказов для домашних поваров. После регистрации у вас будет свой бот: меню выходит в группу ваших клиентов, заказы, бонусы и оплаты считаются сами."),
+            ],
         };
 
     /// <summary>Old → new on every listed row that still has the old text.</summary>

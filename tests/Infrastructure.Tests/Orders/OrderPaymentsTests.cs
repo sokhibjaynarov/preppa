@@ -36,7 +36,7 @@ public sealed class OrderPaymentsTests(PostgresFixture fixture)
         var audit = await db.AuditLog.SingleAsync(Ct);
         Assert.Equal((AuditActorType.Cook, (long?)seed.OwnerUserId, "payment_marked", orders[0].ToString(System.Globalization.CultureInfo.InvariantCulture)),
             (audit.ActorType, audit.ActorUserId, audit.Action, audit.EntityId));
-        Assert.Equal(0, (await CustomerDebt.ComputeAsync(db, seed.Customers[0], null, Ct)).Total);
+        Assert.Equal(0, (await CustomerDebt.ComputeAsync(db, seed.Customers[0], Ct)).Total);
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public sealed class OrderPaymentsTests(PostgresFixture fixture)
         var (seed, _) = await ClosedMenuAsync(1);
 
         await using var db = fixture.CreateContext(seed.CookId);
-        Assert.Equal(OrderTotal, (await CustomerDebt.ComputeAsync(db, seed.Customers[0], null, Ct)).Total);
+        Assert.Equal(OrderTotal, (await CustomerDebt.ComputeAsync(db, seed.Customers[0], Ct)).Total);
     }
 
     [Fact]

@@ -12,7 +12,7 @@
     <text x="80" y="250" font-size="68" font-weight="800">Пусть заказы</text>
     <text x="80" y="330" font-size="68" font-weight="800">в Telegram</text>
     <text x="80" y="410" font-size="68" font-weight="800">собираются сами</text>
-    <text x="80" y="480" font-size="28" fill="#33413a">Меню в группе Telegram, списки и учёт долгов готовы.</text>
+    <text x="80" y="480" font-size="28" fill="#33413a">Меню в группе Telegram, списки и учёт оплат готовы.</text>
   </g>
   <g transform="translate(80 520)">
     <rect width="340" height="56" rx="12" fill="#1f6f4a"/>

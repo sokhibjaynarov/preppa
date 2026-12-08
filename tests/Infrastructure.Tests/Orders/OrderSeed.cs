@@ -39,10 +39,7 @@ internal sealed class OrderSeed
         CancellationToken cancellationToken,
         int? plovLimit = 5,
         int customers = 1,
-        MenuStatus status = MenuStatus.Open,
-        bool creditAllowed = false,
-        bool creditBlock = false,
-        long? creditLimit = null)
+        MenuStatus status = MenuStatus.Open)
     {
         await using var db = fixture.CreateContext(cookId: null);
 
@@ -56,8 +53,6 @@ internal sealed class OrderSeed
         {
             OwnerUserId = owner.Id,
             DisplayName = "Malika opa",
-            CreditAllowed = creditAllowed,
-            CreditBlock = creditBlock,
         };
         db.Cooks.Add(cook);
         await db.SaveChangesAsync(cancellationToken);
@@ -83,7 +78,7 @@ internal sealed class OrderSeed
         var saladItem = new DailyMenuItem { CookId = cook.Id, MenuId = menu.Id, DishId = salad.Id, Price = 12_000 };
         var profiles = users.Select(user => new CookCustomer
         {
-            CookId = cook.Id, UserId = user.Id, DefaultAddressId = address.Id, CreditLimit = creditLimit,
+            CookId = cook.Id, UserId = user.Id, DefaultAddressId = address.Id,
         }).ToList();
         db.AddRange(plovItem, saladItem);
         db.AddRange(profiles);

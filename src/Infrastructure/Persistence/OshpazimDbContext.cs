@@ -100,8 +100,6 @@ public sealed partial class OshpazimDbContext(DbContextOptions<OshpazimDbContext
 
     public DbSet<Invoice> Invoices => Set<Invoice>();
 
-    public DbSet<DebtNotice> DebtNotices => Set<DebtNotice>();
-
     public DbSet<PaymentReceipt> PaymentReceipts => Set<PaymentReceipt>();
 
     public DbSet<ReceiptDeletion> ReceiptDeletions => Set<ReceiptDeletion>();

@@ -530,7 +530,6 @@ export const ru: Record<MessageKey, string> = {
   'orderPaid.unpaid': 'Не оплачен',
   'orderMethod.cash': 'Наличные',
   'orderMethod.card': 'Карта',
-  'orderMethod.credit': 'В долг',
   'nav.broadcasts': 'Рассылка',
   'broadcasts.title': 'Рассылка',
   'broadcasts.forbidden': 'Рассылка только для владельца',

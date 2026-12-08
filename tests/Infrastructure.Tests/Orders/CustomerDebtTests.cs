@@ -5,8 +5,8 @@ using Oshpazim.Infrastructure.Orders;
 namespace Oshpazim.Infrastructure.Tests.Orders;
 
 /// <summary>
-/// Step 10: the customer list and the reminders compute every customer's debt in one query; it must be exactly the
-/// one-customer formula the credit limit and the customer's "Qarzim" use (SPEC "Qarz (balans)").
+/// Step 10: the customer list and the report compute every customer's unpaid amount in one query; it must be exactly the
+/// one-customer formula the customer card uses (SPEC "To'lanmagan summa").
 /// </summary>
 public sealed class CustomerDebtTests(PostgresFixture fixture)
 {
@@ -17,21 +17,21 @@ public sealed class CustomerDebtTests(PostgresFixture fixture)
     [Fact]
     public async Task Many_EqualsOneByOne_ForEveryKindOfCustomer()
     {
-        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: 6, creditAllowed: true);
+        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: 6);
         var (later, laterSalad, _, _) = await DebtSeed.AddMenuAsync(fixture, seed, new DateOnly(2026, 12, 4), Ct);
         OrderLine[] salad = [new(seed.SaladItemId, 1)];
 
-        // 0: an open credit order on tomorrow's menu (not in the ledger yet) and a closed cash order today.
+        // 0: an open card order on tomorrow's menu (not in the ledger until it closes) and a closed cash order today.
         await DebtSeed.PlaceAsync(fixture, seed, _clock, seed.MenuId, seed.Customers[0], salad, OrderPaymentMethod.Cash, Ct);
-        await DebtSeed.PlaceAsync(fixture, seed, _clock, later, seed.Customers[0], [new(laterSalad, 2)], OrderPaymentMethod.Credit, Ct);
+        await DebtSeed.PlaceAsync(fixture, seed, _clock, later, seed.Customers[0], [new(laterSalad, 2)], OrderPaymentMethod.Card, Ct);
 
-        // 1: a closed credit order, paid; 2: closed and cancelled after the close; 3: a credit of 7 000 in the ledger.
-        var paid = await DebtSeed.PlaceAsync(fixture, seed, _clock, seed.MenuId, seed.Customers[1], salad, OrderPaymentMethod.Credit, Ct);
-        var cancelled = await DebtSeed.PlaceAsync(fixture, seed, _clock, seed.MenuId, seed.Customers[2], salad, OrderPaymentMethod.Credit, Ct);
+        // 1: a closed card order, paid; 2: closed and cancelled after the close; 3: a positive 7 000 in the ledger.
+        var paid = await DebtSeed.PlaceAsync(fixture, seed, _clock, seed.MenuId, seed.Customers[1], salad, OrderPaymentMethod.Card, Ct);
+        var cancelled = await DebtSeed.PlaceAsync(fixture, seed, _clock, seed.MenuId, seed.Customers[2], salad, OrderPaymentMethod.Card, Ct);
         await OrderSeed.AddLedgerEntryAsync(fixture, seed.CookId, seed.Customers[3], 7_000, Ct);
 
-        // 4: an open credit order cancelled before the close; 5: nothing at all.
-        var dropped = await DebtSeed.PlaceAsync(fixture, seed, _clock, later, seed.Customers[4], [new(laterSalad, 1)], OrderPaymentMethod.Credit, Ct);
+        // 4: an open card order cancelled before the close; 5: nothing at all.
+        var dropped = await DebtSeed.PlaceAsync(fixture, seed, _clock, later, seed.Customers[4], [new(laterSalad, 1)], OrderPaymentMethod.Card, Ct);
         await using (var db = fixture.CreateContext(seed.CookId))
         {
             Assert.Null((await new OrderService(db, _clock).CancelAsync(dropped.Id, Ct)).Error);
@@ -63,12 +63,11 @@ public sealed class CustomerDebtTests(PostgresFixture fixture)
         Assert.DoesNotContain(other.Customers[0], many.Keys);
         foreach (var customer in seed.Customers)
         {
-            var one = await CustomerDebt.ComputeAsync(cook, customer, null, Ct);
+            var one = await CustomerDebt.ComputeAsync(cook, customer, Ct);
             Assert.Equal(one, many.GetValueOrDefault(customer, CustomerDebt.None));
         }
 
-        Assert.Equal(17_000 + 29_000, many[seed.Customers[0]].Total);
-        Assert.Equal(29_000, many[seed.Customers[0]].OpenCreditOrders);
+        Assert.Equal(17_000, many[seed.Customers[0]].Total);
         Assert.Equal(0, many.GetValueOrDefault(seed.Customers[1], CustomerDebt.None).Total);
         Assert.Equal(0, many.GetValueOrDefault(seed.Customers[2], CustomerDebt.None).Total);
         Assert.Equal((7_000, 0L), (many[seed.Customers[3]].LedgerBalance, many[seed.Customers[3]].Total));

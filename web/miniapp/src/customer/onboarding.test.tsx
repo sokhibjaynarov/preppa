@@ -62,7 +62,7 @@ function server(addresses: CustomerAddress[] | null) {
     me({
       user: { firstName: 'Aziz', phone: state.verified ? '+998901234567' : null, language: 'uz' },
       phoneVerified: state.verified,
-      profile: state.created ? { id: 9, address: state.address, canMessage: state.canMessage, remindersEnabled: false, debtRemindersEnabled: true } : null,
+      profile: state.created ? { id: 9, address: state.address, canMessage: state.canMessage, remindersEnabled: false } : null,
     })
 
   const routes: Record<string, unknown> = {
@@ -197,7 +197,7 @@ describe('customer onboarding', () => {
   it('does not ask for the phone again once verified, and skips write access when the bot may already write', async () => {
     const user = userEvent.setup()
     const { api } = fakeApi({
-      'GET /api/customer/me': me({ profile: { id: 9, address: null, canMessage: true, remindersEnabled: false, debtRemindersEnabled: true } }),
+      'GET /api/customer/me': me({ profile: { id: 9, address: null, canMessage: true, remindersEnabled: false } }),
       'GET /api/customer/menus/5': customerMenu(),
       [`GET /api/customer/addresses?group=${groupRef}`]: [itPark, bank],
     })

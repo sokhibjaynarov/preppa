@@ -63,7 +63,7 @@ public sealed class OrderPayments(OshpazimDbContext db, TimeProvider clock)
         return await MarkAsync(menuId.Value, [orderId], _ => method, actor, cancellationToken);
     }
 
-    /// <summary>Every unpaid cash order of the address on this menu (credit and card orders are left alone).</summary>
+    /// <summary>Every unpaid cash order of the address on this menu (card orders are left alone).</summary>
     public async Task<PaymentResult> MarkAddressCashPaidAsync(
         long menuId, long addressId, AuditActor actor, CancellationToken cancellationToken)
     {

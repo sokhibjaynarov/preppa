@@ -26,6 +26,26 @@ public sealed class MessageTemplateWordingTests(PostgresFixture fixture)
         Assert.Empty(offending);
     }
 
+    /// <summary>Credit ("nasiya") is gone (owner, 2026-12-07): no bot text speaks of debt or credit.</summary>
+    [Fact]
+    public async Task NoTemplateMentionsDebtOrCredit()
+    {
+        await using var db = fixture.CreateContext(cookId: null);
+
+        var offending = await db.MessageTemplates
+            .IgnoreQueryFilters()
+            .Where(template => EF.Functions.ILike(template.Text, "%qarz%")
+                || EF.Functions.ILike(template.Text, "%nasiya%")
+                || EF.Functions.ILike(template.Text, "%долг%")
+                || EF.Functions.ILike(template.Text, "%кредит%")
+                || EF.Functions.ILike(template.Key, "%debt%")
+                || EF.Functions.ILike(template.Key, "%credit%"))
+            .Select(template => template.Key)
+            .ToListAsync(Ct);
+
+        Assert.Empty(offending);
+    }
+
     [Fact]
     public async Task LocationFallbackTextsExistInBothLanguages()
     {

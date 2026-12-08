@@ -41,7 +41,7 @@ public sealed class CustomerPaymentsTests(PostgresFixture fixture)
         {
             var paid = await db.Orders.ToDictionaryAsync(order => order.Id, order => order.PaidStatus, Ct);
             Assert.Equal((PaidStatus.Paid, PaidStatus.Paid, PaidStatus.Unpaid), (paid[orders.Dec1], paid[orders.Dec2], paid[orders.Dec3]));
-            Assert.Equal(Debt - 50_000, (await CustomerDebt.ComputeAsync(db, seed.Customers[0], null, Ct)).Total);
+            Assert.Equal(Debt - 50_000, (await CustomerDebt.ComputeAsync(db, seed.Customers[0], Ct)).Total);
             Assert.Equal(3, await db.LedgerEntries.CountAsync(entry => entry.PaymentId == first.Payment!.Id, Ct));
             Assert.Equal(31_000, (await CustomerPayments.UnpaidOrdersAsync(db, seed.Customers[0], Ct)).Single().Remaining);
         }
@@ -52,7 +52,7 @@ public sealed class CustomerPaymentsTests(PostgresFixture fixture)
         await using var after = fixture.CreateContext(seed.CookId);
         Assert.Equal(PaidStatus.Paid, (await after.Orders.SingleAsync(order => order.Id == orders.Dec3, Ct)).PaidStatus);
         Assert.Equal(2, await after.LedgerEntries.CountAsync(entry => entry.OrderId == orders.Dec3 && entry.Type == LedgerEntryType.Payment, Ct));
-        Assert.Equal(0, (await CustomerDebt.ComputeAsync(after, seed.Customers[0], null, Ct)).Total);
+        Assert.Equal(0, (await CustomerDebt.ComputeAsync(after, seed.Customers[0], Ct)).Total);
         Assert.Empty(await CustomerPayments.UnpaidOrdersAsync(after, seed.Customers[0], Ct));
     }
 
@@ -71,11 +71,11 @@ public sealed class CustomerPaymentsTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task OpenCreditOrders_AreNotPayableYet()
+    public async Task OrdersOfAnOpenMenu_AreNotPayableYet()
     {
-        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, creditAllowed: true);
+        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null);
         _clock.Now = OrderSeed.Now;
-        await DebtSeed.PlaceAsync(fixture, seed, _clock, seed.MenuId, seed.Customers[0], [new(seed.SaladItemId, 1)], OrderPaymentMethod.Credit, Ct);
+        await DebtSeed.PlaceAsync(fixture, seed, _clock, seed.MenuId, seed.Customers[0], [new(seed.SaladItemId, 1)], OrderPaymentMethod.Card, Ct);
 
         var result = await PayAsync(seed, 1_000);
 
@@ -112,7 +112,7 @@ public sealed class CustomerPaymentsTests(PostgresFixture fixture)
         await using var db = fixture.CreateContext(seed.CookId);
         var payment = await db.Payments.SingleAsync(Ct);
         Assert.Equal(("naqd, kuryer orqali", PaymentStatus.Confirmed, (long?)seed.OwnerUserId, (Guid?)id), (payment.Note, payment.Status, payment.CreatedBy, payment.ClientRequestId));
-        Assert.Equal(Debt - 20_000, (await CustomerDebt.ComputeAsync(db, seed.Customers[0], null, Ct)).Total);
+        Assert.Equal(Debt - 20_000, (await CustomerDebt.ComputeAsync(db, seed.Customers[0], Ct)).Total);
     }
 
     [Fact]
@@ -132,7 +132,7 @@ public sealed class CustomerPaymentsTests(PostgresFixture fixture)
         Assert.Single(results, result => result.Created);
         await using var db = fixture.CreateContext(seed.CookId);
         Assert.Equal(1, await db.Payments.CountAsync(Ct));
-        Assert.Equal(Debt - 20_000, (await CustomerDebt.ComputeAsync(db, seed.Customers[0], null, Ct)).Total);
+        Assert.Equal(Debt - 20_000, (await CustomerDebt.ComputeAsync(db, seed.Customers[0], Ct)).Total);
     }
 
     [Fact]
@@ -150,7 +150,7 @@ public sealed class CustomerPaymentsTests(PostgresFixture fixture)
         Assert.Single(results, result => result.Error is null);
         Assert.Single(results, result => result.Error == CustomerPaymentError.ExceedsDebt);
         await using var db = fixture.CreateContext(seed.CookId);
-        Assert.Equal(Debt - 50_000, (await CustomerDebt.ComputeAsync(db, seed.Customers[0], null, Ct)).Total);
+        Assert.Equal(Debt - 50_000, (await CustomerDebt.ComputeAsync(db, seed.Customers[0], Ct)).Total);
         Assert.Equal(50_000, await db.LedgerEntries.Where(entry => entry.Type == LedgerEntryType.Payment).SumAsync(entry => entry.Amount, Ct));
     }
 
@@ -168,7 +168,7 @@ public sealed class CustomerPaymentsTests(PostgresFixture fixture)
         await using var check = fixture.CreateContext(seed.CookId);
         Assert.Equal(0, await check.Payments.CountAsync(Ct));
         Assert.All(await check.Orders.ToListAsync(Ct), order => Assert.Equal(PaidStatus.Unpaid, order.PaidStatus));
-        Assert.Equal(Debt, (await CustomerDebt.ComputeAsync(check, seed.Customers[0], null, Ct)).Total);
+        Assert.Equal(Debt, (await CustomerDebt.ComputeAsync(check, seed.Customers[0], Ct)).Total);
     }
 
     [Fact]
@@ -233,7 +233,7 @@ public sealed class CustomerPaymentsTests(PostgresFixture fixture)
 
         await using var check = fixture.CreateContext(seed.CookId);
         Assert.Equal(12_000, (await check.Payments.OrderByDescending(payment => payment.Id).FirstAsync(Ct)).Amount);
-        Assert.Equal(Debt - 17_000, (await CustomerDebt.ComputeAsync(check, seed.Customers[0], null, Ct)).Total);
+        Assert.Equal(Debt - 17_000, (await CustomerDebt.ComputeAsync(check, seed.Customers[0], Ct)).Total);
     }
 
     [Fact]
@@ -251,7 +251,7 @@ public sealed class CustomerPaymentsTests(PostgresFixture fixture)
 
         await using (var db = fixture.CreateContext(seed.CookId))
         {
-            var debt = (await CustomerDebt.ComputeAsync(db, seed.Customers[0], null, Ct)).Total;
+            var debt = (await CustomerDebt.ComputeAsync(db, seed.Customers[0], Ct)).Total;
             Assert.Equal(Debt - 17_000, debt);
             Assert.Equal(debt, (await CustomerPayments.UnpaidOrdersAsync(db, seed.Customers[0], Ct)).Sum(order => order.Remaining));
         }
@@ -259,7 +259,7 @@ public sealed class CustomerPaymentsTests(PostgresFixture fixture)
         var pay = await PayAsync(seed, Debt - 17_000); // all the rest
         Assert.Null(pay.Error);
         await using var after = fixture.CreateContext(seed.CookId);
-        Assert.Equal(0, (await CustomerDebt.ComputeAsync(after, seed.Customers[0], null, Ct)).Total);
+        Assert.Equal(0, (await CustomerDebt.ComputeAsync(after, seed.Customers[0], Ct)).Total);
         Assert.Empty(await CustomerPayments.UnpaidOrdersAsync(after, seed.Customers[0], Ct));
         Assert.All(await after.Orders.Where(order => order.Status != OrderStatus.Cancelled).ToListAsync(Ct), order => Assert.Equal(PaidStatus.Paid, order.PaidStatus));
     }
@@ -267,13 +267,13 @@ public sealed class CustomerPaymentsTests(PostgresFixture fixture)
     private async Task<(OrderSeed Seed, (long Dec1, long Dec2, long Dec3) Orders)> ThreeClosedOrdersAsync(int customers = 1)
     {
         _clock.Now = new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
-        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: customers, creditAllowed: true);
+        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: customers);
         var dec1 = await DebtSeed.AddMenuAsync(fixture, seed, new DateOnly(2026, 12, 1), Ct);
         var dec2 = await DebtSeed.AddMenuAsync(fixture, seed, new DateOnly(2026, 12, 2), Ct);
         var c = seed.Customers[0];
-        var o3 = await DebtSeed.PlaceAsync(fixture, seed, _clock, seed.MenuId, c, [new(seed.PlovItemId, 1)], OrderPaymentMethod.Credit, Ct);
-        var o2 = await DebtSeed.PlaceAsync(fixture, seed, _clock, dec2.MenuId, c, [new(dec2.SaladItemId, 2)], OrderPaymentMethod.Credit, Ct);
-        var o1 = await DebtSeed.PlaceAsync(fixture, seed, _clock, dec1.MenuId, c, [new(dec1.SaladItemId, 1)], OrderPaymentMethod.Credit, Ct);
+        var o3 = await DebtSeed.PlaceAsync(fixture, seed, _clock, seed.MenuId, c, [new(seed.PlovItemId, 1)], OrderPaymentMethod.Card, Ct);
+        var o2 = await DebtSeed.PlaceAsync(fixture, seed, _clock, dec2.MenuId, c, [new(dec2.SaladItemId, 2)], OrderPaymentMethod.Card, Ct);
+        var o1 = await DebtSeed.PlaceAsync(fixture, seed, _clock, dec1.MenuId, c, [new(dec1.SaladItemId, 1)], OrderPaymentMethod.Card, Ct);
         _clock.Now = seed.DeadlineAt.AddSeconds(1);
         await DebtSeed.CloseDueAsync(fixture, seed, _clock, Ct);
         return (seed, (o1.Id, o2.Id, o3.Id));

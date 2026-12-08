@@ -7,8 +7,8 @@ import { useCustomerDebts } from '../queries.ts'
 import { useNavigation } from '../routes.ts'
 
 /**
- * "Mijozlar va qarzlar" (SPEC "Oshpaz paneli" 8, step 10): every customer with what they owe, debtors first. Search and
- * the "only debtors" switch go to the server; a row opens the customer's card.
+ * "Mijozlar" (SPEC "Oshpaz paneli" 8): every customer with what is unpaid, unpaid first. Search and the "only unpaid"
+ * switch go to the server; a row opens the customer's card.
  */
 export function CustomersScreen() {
   const navigation = useNavigation()
@@ -32,11 +32,7 @@ export function CustomersScreen() {
             <RowButton
               key={customer.id}
               title={customer.firstName}
-              subtitle={
-                [customer.phone, customer.creditLimit !== null ? t('customerLimit', { amount: money(customer.creditLimit) }) : null]
-                  .filter(Boolean)
-                  .join(' · ') || undefined
-              }
+              subtitle={customer.phone ?? undefined}
               end={customer.debt > 0 ? <span className="text-tg-danger">{t('sum', { sum: money(customer.debt) })}</span> : <span className="text-tg-hint">—</span>}
               onClick={() => navigation.push({ name: 'customer', id: customer.id })}
             />

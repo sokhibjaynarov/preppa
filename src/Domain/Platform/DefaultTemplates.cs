@@ -47,37 +47,6 @@ public static class DefaultTemplates
         ["bot.deadline_reminder"] = new(
             "{cook}: buyurtma qabuli {time} da yopiladi, 15 daqiqa qoldi.",
             "{cook}: приём заказов закроется в {time}, осталось 15 минут."),
-        ["bot.debt.card"] = new(
-            "\n\nTo'lov uchun: {card}",
-            "\n\nДля оплаты: {card}"),
-        ["bot.debt.more"] = new(
-            "va yana {count} ta buyurtma",
-            "и ещё заказов: {count}"),
-        ["bot.debt.order_line"] = new(
-            "{date} — {amount} so'm",
-            "{date} — {amount} сум"),
-        ["bot.debt_reminder"] = new(
-            """
-            {cook}: eslatma. Qarzingiz {amount} so'm.{card}
-
-            Bu eslatmani Mini App → Profil'da o'chirishingiz mumkin.
-            """,
-            """
-            {cook}: напоминание. Ваш долг {amount} сум.{card}
-
-            Отключить это напоминание можно в Mini App → Профиль.
-            """),
-        ["bot.debt_statement"] = new(
-            """
-            {cook}: hisob-kitob.
-            Jami qarz: {amount} so'm.
-            {orders}{card}
-            """,
-            """
-            {cook}: расчёт.
-            Общий долг: {amount} сум.
-            {orders}{card}
-            """),
         ["bot.description"] = new(
             "{name} — uy ovqatlari. Bugungi menyuni ko'ring va manzilingizga buyurtma bering.",
             "{name} — домашняя еда. Смотрите меню на сегодня и заказывайте с доставкой по вашему адресу."),
@@ -214,9 +183,6 @@ public static class DefaultTemplates
         ["cook.bot_removed"] = new(
             """Botingiz "{group}" guruhidan chiqarildi. Menyu endi bu guruhga chiqmaydi.""",
             """Вашего бота удалили из группы "{group}". Меню больше не будет выходить в эту группу."""),
-        ["cook.credit_limit_exceeded"] = new(
-            "{name} nasiya limitidan oshdi: qarz {debt} so'm, limit {limit} so'm. Buyurtma qabul qilindi.",
-            "{name} превысил лимит в долг: долг {debt} сум, лимит {limit} сум. Заказ принят."),
         ["cook.deadline_soon"] = new(
             "Qabul {time} da yopiladi, 30 daqiqa qoldi. Hozircha {orders} ta buyurtma, jami {total} so'm.",
             "Приём закроется в {time}, осталось 30 минут. Пока заказов: {orders}, всего {total} сум."),
@@ -641,7 +607,7 @@ public static class DefaultTemplates
             "Bu endi botingizda: @{username}. Uni oching va {command} yozing.",
             "Это теперь в вашем боте: @{username}. Откройте его и отправьте {command}."),
         ["platform.welcome"] = new(
-            "Assalomu alaykum! Bu Oshpazim — uy oshpazlari uchun buyurtma platformasi. Ro'yxatdan o'tsangiz, o'z botingiz bo'ladi: menyu mijozlaringiz guruhiga chiqadi, buyurtmalar, bonus va qarzlar o'zi hisoblanadi.",
-            "Здравствуйте! Это Oshpazim — платформа заказов для домашних поваров. После регистрации у вас будет свой бот: меню выходит в группу ваших клиентов, заказы, бонусы и долги считаются сами."),
+            "Assalomu alaykum! Bu Oshpazim — uy oshpazlari uchun buyurtma platformasi. Ro'yxatdan o'tsangiz, o'z botingiz bo'ladi: menyu mijozlaringiz guruhiga chiqadi, buyurtmalar, bonus va to'lovlar o'zi hisoblanadi.",
+            "Здравствуйте! Это Oshpazim — платформа заказов для домашних поваров. После регистрации у вас будет свой бот: меню выходит в группу ваших клиентов, заказы, бонусы и оплаты считаются сами."),
     };
 }

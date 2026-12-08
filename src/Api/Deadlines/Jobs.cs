@@ -21,7 +21,7 @@ public sealed class JobsOptions
 /// Hangfire (SPEC "Texnologiyalar": recurring jobs, retries, own dashboard, no Redis) with its tables in PostgreSQL
 /// (schema <c>hangfire</c>). Recurring jobs, in UTC (Tashkent is a fixed +05:00): CloseDeadlines, DeadlineReminders
 /// and NightlyOwnerReport (sends once its configured time has come) every minute, RefreshStatsView and
-/// WebhookHealthCheck every 5 minutes, CleanupExpiredLinks at 04:00 Tashkent, DebtReminders on Fridays at 16:00 Tashkent, GenerateInvoices daily at 03:00 and TrialAndDueChecks daily at 09:00 Tashkent (step 11). The scheduler polls every 5 s, so a
+/// WebhookHealthCheck every 5 minutes, CleanupExpiredLinks at 04:00 Tashkent, GenerateInvoices daily at 03:00 and TrialAndDueChecks daily at 09:00 Tashkent (step 11). The scheduler polls every 5 s, so a
 /// minute job starts within seconds of its minute. The dashboard is at <c>/api/admin/hangfire</c>, owner only
 /// (<see cref="Admin.HangfireDashboard"/>).
 /// </summary>
@@ -39,8 +39,6 @@ public static class Jobs
         services.AddScoped<CleanupExpiredLinksJob>();
         services.AddScoped<PurgeExpiredReceiptsJob>();
         services.AddScoped<ReceiptDeletionsJob>();
-        services.AddScoped<Debts.DebtMessages>();
-        services.AddSingleton<Debts.DebtRemindersJob>();
         services.AddScoped<Billing.BillingMessages>();
         services.AddScoped<Billing.InvoiceActions>();
         services.AddSingleton<Billing.InvoiceGenerator>();
@@ -85,13 +83,20 @@ public sealed class RecurringJobsRegistrar(IRecurringJobManager jobs) : IHostedS
 
     public const string EveryFiveMinutes = "*/5 * * * *";
 
+    /// <summary>Recurring jobs that no longer exist: removed on start, so the scheduler stops calling a missing type.</summary>
+    public static readonly string[] Removed = ["debt-reminders"];
+
     public Task StartAsync(CancellationToken cancellationToken)
     {
         var utc = new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc };
+        foreach (var id in Removed)
+        {
+            // The weekly debt reminder went with credit ("nasiya", 2026-12-07).
+            jobs.RemoveIfExists(id);
+        }
+
         jobs.AddOrUpdate<CloseDeadlinesJob>(CloseDeadlinesJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Minutely(), utc);
         jobs.AddOrUpdate<DeadlineRemindersJob>(DeadlineRemindersJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Minutely(), utc);
-        jobs.AddOrUpdate<Debts.DebtRemindersJob>(
-            Debts.DebtRemindersJob.Id, job => job.RunAsync(CancellationToken.None), Oshpazim.Domain.Finance.DebtReminderSchedule.Cron, utc);
         jobs.AddOrUpdate<CleanupExpiredLinksJob>(CleanupExpiredLinksJob.Id, job => job.RunAsync(CancellationToken.None), CleanupCron, utc);
         jobs.AddOrUpdate<NightlyOwnerReportJob>(NightlyOwnerReportJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Minutely(), utc);
         jobs.AddOrUpdate<RefreshStatsViewJob>(RefreshStatsViewJob.Id, job => job.RunAsync(CancellationToken.None), EveryFiveMinutes, utc);

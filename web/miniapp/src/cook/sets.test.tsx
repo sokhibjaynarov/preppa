@@ -296,7 +296,7 @@ describe('Setlar (step 17): summary, orders, reports', () => {
         { dishId: 1, setId: null, isSet: false, name: 'Plov', qty: 1, total: 30000 },
       ],
       addresses: [],
-      unpaid: { total: 0, ledgerDebt: 0, openCredit: 0, customers: 0 },
+      unpaid: { total: 0, ledgerDebt: 0, customers: 0 },
     }
     const { api } = fakeApi({ 'GET /api/cook/reports?granularity=day': report })
 

@@ -14,7 +14,7 @@ namespace Oshpazim.Infrastructure.Tests.Tenancy;
 public sealed class CustomerFilterTests(IsolationFixture data) : IClassFixture<IsolationFixture>
 {
     /// <summary>Tables a customer session narrows to the customer's own rows.</summary>
-    private static readonly Type[] CustomerOwned = [typeof(Address), typeof(CookCustomer), typeof(Order), typeof(OrderItem), typeof(LedgerEntry), typeof(Payment), typeof(PaymentReceipt), typeof(DebtNotice)];
+    private static readonly Type[] CustomerOwned = [typeof(Address), typeof(CookCustomer), typeof(Order), typeof(OrderItem), typeof(LedgerEntry), typeof(Payment), typeof(PaymentReceipt)];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -58,18 +58,6 @@ public sealed class CustomerFilterTests(IsolationFixture data) : IClassFixture<I
         Assert.Equal([data.A.PaymentId], await db.Payments.Select(payment => payment.Id).ToListAsync(Ct));
         Assert.Equal([data.A.OrderId], await db.PaymentReceipts.Select(receipt => receipt.OrderId).ToListAsync(Ct));
         Assert.Equal([data.A.CookCustomerId], await db.CookCustomers.Select(profile => profile.Id).ToListAsync(Ct));
-    }
-
-    [Fact]
-    public async Task DebtNotices_AreTheCooksOwnRecord_NeverShownInACustomerSession()
-    {
-        await using (var customer = data.Postgres.CreateCustomerContext(data.A.CookId, data.A.CustomerUserId))
-        {
-            Assert.Empty(await customer.DebtNotices.ToListAsync(Ct));
-        }
-
-        await using var cook = data.Postgres.CreateContext(data.A.CookId);
-        Assert.Single(await cook.DebtNotices.ToListAsync(Ct));
     }
 
     [Fact]

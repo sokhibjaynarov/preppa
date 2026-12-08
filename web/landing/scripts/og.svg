@@ -12,7 +12,7 @@
     <text x="80" y="250" font-size="68" font-weight="800">Buyurtmalar</text>
     <text x="80" y="330" font-size="68" font-weight="800">Telegram’da oʻzi</text>
     <text x="80" y="410" font-size="68" font-weight="800">yigʻilsin</text>
-    <text x="80" y="480" font-size="28" fill="#33413a">Menyu Telegram guruhda, roʻyxatlar va qarz daftari tayyor.</text>
+    <text x="80" y="480" font-size="28" fill="#33413a">Menyu Telegram guruhda, roʻyxatlar va toʻlovlar hisobi tayyor.</text>
   </g>
   <g transform="translate(80 520)">
     <rect width="300" height="56" rx="12" fill="#1f6f4a"/>

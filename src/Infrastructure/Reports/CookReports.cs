@@ -27,7 +27,7 @@ public sealed record ReportDish(long? DishId, string Name, long Qty, long Total,
 public sealed record ReportAddress(long? AddressId, string? Name, bool Personal, long Orders, long Total);
 
 /// <summary>What customers owe now: <see cref="CustomerDebt"/> summed, the customer list's numbers.</summary>
-public sealed record ReportUnpaid(long Total, long LedgerDebt, long OpenCredit, int Customers);
+public sealed record ReportUnpaid(long Total, long LedgerDebt, int Customers);
 
 public sealed record CookReport(
     ReportGranularity Granularity,
@@ -188,7 +188,6 @@ public sealed class CookReports(OshpazimDbContext db)
         return new ReportUnpaid(
             checked(debts.Sum(debt => debt.Total)),
             checked(debts.Sum(debt => Math.Max(0, -debt.LedgerBalance))),
-            checked(debts.Sum(debt => debt.OpenCreditOrders)),
             debts.Count(debt => debt.Total > 0));
     }
 }

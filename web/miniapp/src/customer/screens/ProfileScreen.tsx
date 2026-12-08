@@ -130,17 +130,6 @@ function ProfileForm({ me }: { me: CustomerMe }) {
           onChange={(remindersEnabled) => save.mutate({ remindersEnabled })}
         />
         <p className="mb-2 text-sm text-tg-hint">{t('custRemindersHint')}</p>
-        {me.cook.debtRemindersEnabled && (
-          <>
-            <Check
-              label={t('custDebtReminders')}
-              checked={profile?.debtRemindersEnabled ?? true}
-              disabled={readOnly || save.isPending}
-              onChange={(debtRemindersEnabled) => save.mutate({ debtRemindersEnabled })}
-            />
-            <p className="mb-2 text-sm text-tg-hint">{t('custDebtRemindersHint')}</p>
-          </>
-        )}
       </Section>
       <Status text={saved && !save.isPending ? t('saved') : null} />
       <CustomerError error={save.error} />

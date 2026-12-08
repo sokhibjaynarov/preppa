@@ -30,8 +30,8 @@ ids=$("$@" <<SQL
 WITH owner AS (
   INSERT INTO users (telegram_user_id, first_name, language) VALUES ($telegram_id, 'Smoke', 'uz') RETURNING id
 )
-INSERT INTO cooks (owner_user_id, display_name, status, work_days, credit_allowed, credit_block)
-SELECT id, 'Smoke cook', 'trial', '{1,2,3,4,5}', false, false FROM owner
+INSERT INTO cooks (owner_user_id, display_name, status, work_days)
+SELECT id, 'Smoke cook', 'trial', '{1,2,3,4,5}' FROM owner
 RETURNING owner_user_id || ' ' || id;
 SQL
 )

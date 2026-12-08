@@ -456,7 +456,7 @@ public sealed class MenuCloserTests(PostgresFixture fixture)
         Assert.Equal(2, await db.BonusApplications.CountAsync(Ct)); // not recomputed: the other order keeps free delivery
         Assert.Equal(0L, (await db.Orders.SingleAsync(order => order.Id == orders[1], Ct)).DeliveryFee);
         Assert.Equal(1, (await db.DailyMenuItems.SingleAsync(item => item.Id == seed.PlovItemId, Ct)).SoldCount);
-        Assert.Equal(0, (await CustomerDebt.ComputeAsync(db, seed.Customers[0], null, Ct)).Total);
+        Assert.Equal(0, (await CustomerDebt.ComputeAsync(db, seed.Customers[0], Ct)).Total);
     }
 
     // ---- Helpers ----
