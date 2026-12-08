@@ -1,17 +1,22 @@
 import { locale, t } from '../i18n/index.ts'
+import { currentLanguage } from '../i18n/language.ts'
 
 const TASHKENT = 'Asia/Tashkent'
 /** Thin (narrow no-break) space between digit groups: "3 480 000". */
 const GROUP_SEPARATOR = ' '
 const EMPTY = '—'
 
-/** Whole number with thin grouping: 3480000 → "3 480 000". */
+/** English groups digits the en-US way: "3,480,000". */
+const ENGLISH_GROUP_SEPARATOR = ','
+
+/** Whole number with thin grouping: 3480000 → "3 480 000" (English: "3,480,000"). */
 export function formatNumber(value: number): string {
-  const digits = String(Math.trunc(Math.abs(value))).replace(/\B(?=(\d{3})+(?!\d))/g, GROUP_SEPARATOR)
+  const separator = currentLanguage() === 'en' ? ENGLISH_GROUP_SEPARATOR : GROUP_SEPARATOR
+  const digits = String(Math.trunc(Math.abs(value))).replace(/\B(?=(\d{3})+(?!\d))/g, separator)
   return value < 0 ? `−${digits}` : digits
 }
 
-/** Whole so'm: 3480000 → "3 480 000 so‘m". */
+/** Whole so'm: 3480000 → "3 480 000 so‘m" (English: "3,480,000 UZS"). */
 export function formatMoney(value: number): string {
   return t('common.money', { amount: formatNumber(value) })
 }
@@ -63,6 +68,8 @@ export function formatDateTime(iso: string | null | undefined): string {
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    // Tashkent business hours read in 24 h in every language ("14:05", not "02:05 PM").
+    hourCycle: 'h23',
   }).format(new Date(iso))
 }
 

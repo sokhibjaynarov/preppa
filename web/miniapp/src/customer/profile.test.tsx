@@ -31,6 +31,31 @@ describe('customer profile', () => {
     expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ language: 'ru' })
   })
 
+  it('switches to English when the customer picks it, with each language named in its own language', async () => {
+    const user = userEvent.setup()
+    let current: CustomerMe = me()
+    const { api, calls } = fakeApi({
+      'GET /api/customer/me': () => current,
+      'GET /api/customer/menus/5': customerMenu(),
+      'PATCH /api/customer/profile': (body: unknown) => {
+        current = me({ user: { ...current.user, language: (body as { language: 'en' }).language } })
+        return current
+      },
+    })
+    renderCustomer(api)
+
+    await user.click(await screen.findByRole('button', { name: 'Profil' }))
+    const picker = await screen.findByLabelText('Til')
+    expect(within(picker).getAllByRole('option').map((option) => option.textContent)).toEqual(["O'zbekcha", 'Русский', 'English'])
+    await user.selectOptions(picker, 'en')
+
+    expect(await screen.findByRole('heading', { name: 'Profile' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'My orders' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Language')).toHaveValue('en')
+    expect(document.documentElement.lang).toBe('en')
+    expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ language: 'en' })
+  })
+
   it('opens in the language saved on the server', async () => {
     const { api } = fakeApi({ 'GET /api/customer/me': me({ user: { firstName: 'Aziz', phone: null, language: 'ru' } }), 'GET /api/customer/menus/5': customerMenu() })
     renderCustomer(api)

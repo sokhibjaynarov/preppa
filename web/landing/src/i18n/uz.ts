@@ -1,4 +1,4 @@
-// Uzbek (Latin) texts of the landing page at /. Russian (/ru/) is ru.ts with the same keys
+// Uzbek (Latin) texts of the landing page at /. Russian (/ru/) is ru.ts and English (/en/) en.ts, with the same keys
 // (tests/unit/i18n.test.ts). Price, bot username and contacts are not texts: they come from
 // the shared build config (src/config.ts). Texts with a price come in pairs, "...Price" has {price}
 // (priceText in src/lib/landing-config.ts), so without a price no price phrase is left.

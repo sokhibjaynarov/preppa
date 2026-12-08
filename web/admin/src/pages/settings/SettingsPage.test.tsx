@@ -114,6 +114,26 @@ describe('Settings page', () => {
     }
   })
 
+  it('has an English segment: it asks for lang=en and notes that Telegram profiles stay uz and ru', async () => {
+    const english: MessageTemplate[] = [{ key: 'cmd.start', lang: 'en', text: 'Start' }]
+    const { calls } = mockApi([
+      { path: /^\/api\/admin\/templates\?.*lang=en/, respond: () => json({ items: english }) },
+      ...routes(),
+    ])
+    renderApp('/settings', 'owner')
+
+    await screen.findAllByRole('button', { name: t('templates.edit') })
+    expect(screen.queryByText(t('templates.enProfileNote'))).not.toBeInTheDocument()
+    for (const name of ['O‘zbekcha', 'Русский']) expect(screen.getByRole('radio', { name })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: 'English' }))
+
+    expect(await screen.findByText(t('templates.enProfileNote'))).toBeInTheDocument()
+    await waitFor(() => expect(calls.some((call) => call.url.includes('lang=en'))).toBe(true))
+    fireEvent.click(await screen.findByRole('button', { name: t('templates.edit') }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(t('templates.enProfileNote'))).toBeInTheDocument()
+  })
+
   describe('reset to standard', () => {
     const edited: MessageTemplate = { key: 'bot.welcome', lang: 'uz', text: 'Salom {name}!', defaultText: 'Salom {name}', isDefault: false }
     const standard: MessageTemplate = { key: 'cmd.start', lang: 'uz', text: 'Boshlash', defaultText: 'Boshlash', isDefault: true }

@@ -61,8 +61,16 @@ public sealed class PlatformAlerts(OshpazimDbContext db, BotTexts texts, BotOutb
     /// An owner alert about <paramref name="eventKey"/>, unless one was already queued for it: each queued alert row
     /// carries the event (<c>outbox_messages.alert_key</c>, unique per chat). False when the event was reported before.
     /// </summary>
+    public Task<bool> NotifyOwnersOnceAsync(
+        string eventKey, string key, CancellationToken cancellationToken, params (string Name, string Value)[] values) =>
+        NotifyOwnersOnceAsync(eventKey, key, _ => values, cancellationToken);
+
+    /// <summary>
+    /// <see cref="NotifyOwnersOnceAsync(string, string, CancellationToken, (string Name, string Value)[])"/> with values that
+    /// depend on each owner's language (an amount: "72 000" or "72,000", <c>DeadlineSummary.Format</c>).
+    /// </summary>
     public async Task<bool> NotifyOwnersOnceAsync(
-        string eventKey, string key, CancellationToken cancellationToken, params (string Name, string Value)[] values)
+        string eventKey, string key, Func<Language, (string Name, string Value)[]> values, CancellationToken cancellationToken)
     {
         if (await db.OutboxMessages.AnyAsync(message => message.AlertKey == eventKey, cancellationToken))
         {
@@ -77,7 +85,7 @@ public sealed class PlatformAlerts(OshpazimDbContext db, BotTexts texts, BotOutb
             .ToListAsync(cancellationToken);
         foreach (var owner in owners)
         {
-            var text = await texts.GetAsync(key, owner.Language, null, cancellationToken, values);
+            var text = await texts.GetAsync(key, owner.Language, null, cancellationToken, values(owner.Language));
             outbox.Send(platform.Id, owner.TelegramUserId, text, alertKey: eventKey);
         }
 

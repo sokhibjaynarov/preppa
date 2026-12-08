@@ -18,10 +18,12 @@ public sealed class GroupSettingsTests(ApiPostgresFixture fixture)
         var bank = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "Bank", lat = 41.3111, lng = 69.2797, deliveryFee = 5_000 });
 
         var updated = await api.PutAsync<CookGroupResponse>($"/api/cook/groups/{group}", new { language = "ru", addressIds = new[] { itPark.Id, bank.Id } });
+        var english = await api.PutAsync<CookGroupResponse>($"/api/cook/groups/{group}", new { language = "en", addressIds = new[] { itPark.Id } });
         var narrowed = await api.PutAsync<CookGroupResponse>($"/api/cook/groups/{group}", new { language = "uz", addressIds = new[] { bank.Id } });
 
         Assert.Equal(Language.Ru, updated.Language);
         Assert.Equal(new[] { itPark.Id, bank.Id }.Order(), updated.AddressIds.Order());
+        Assert.Equal(Language.En, english.Language); // step 18: a group may get its posts in English
         Assert.Equal(Language.Uz, narrowed.Language);
         Assert.Equal([bank.Id], narrowed.AddressIds);
         var listed = Assert.Single(await api.GetAsync<List<CookGroupResponse>>("/api/cook/groups"));

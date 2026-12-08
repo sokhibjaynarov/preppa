@@ -152,4 +152,14 @@ describe('AuthProvider', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Вход отклонён')
   })
+
+  // Owner, 2026-12-08: English is only the user's own choice; Telegram's "en" keeps the Uzbek default.
+  it('stays Uzbek when language_code is en', async () => {
+    sdk.initData = 'query_id=x'
+    sdk.language = 'en'
+    fetchMock.mockImplementation(() => Promise.resolve(new Response(null, { status: 401 })))
+    renderApp()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Kirish rad etildi')
+  })
 })

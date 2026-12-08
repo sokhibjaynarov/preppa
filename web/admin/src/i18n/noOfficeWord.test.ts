@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { en } from './en.ts'
 import { ru } from './ru.ts'
 import { uz } from './uz.ts'
 
@@ -6,8 +7,8 @@ import { uz } from './uz.ts'
 const officeWord = /ofis|офис|office/i
 
 describe('admin texts', () => {
-  it('never say "ofis" (uz, ru): neither in a text nor in a key', () => {
-    for (const dictionary of [uz, ru]) {
+  it('never say "ofis" (uz, ru, en): neither in a text nor in a key', () => {
+    for (const dictionary of [uz, ru, en]) {
       for (const [key, value] of Object.entries(dictionary)) {
         expect(key, key).not.toMatch(officeWord)
         expect(value, key).not.toMatch(officeWord)

@@ -31,8 +31,6 @@ public static class CustomerOrderEndpoints
 
     public const int MaxPageSize = 50;
 
-    private static readonly NumberFormatInfo Money = new() { NumberGroupSeparator = " ", NumberGroupSizes = [3] };
-
     public static IEndpointRouteBuilder MapCustomerOrderEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var customer = endpoints.MapGroup("/api/customer").RequireCustomerTenant();
@@ -233,7 +231,7 @@ public static class CustomerOrderEndpoints
             profile.CookId,
             cancellationToken,
             ("items", string.Join(", ", lines.Select(line => $"{line.Name} × {line.Qty.ToString(CultureInfo.InvariantCulture)}"))),
-            ("total", order.Total.ToString("#,0", Money)),
+            ("total", DeadlineSummary.Format(order.Total, language)),
             ("address", address));
         InlineKeyboardMarkup? markup = links.IsConfigured
             ? new InlineKeyboardMarkup(InlineKeyboardButton.WithWebApp(

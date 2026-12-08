@@ -270,6 +270,27 @@ public sealed class BotSetupTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    /// <summary>
+    /// Step 18 (owner, 2026-12-08): the bot profile is set only for the default (Uzbek) and ru language codes, so an
+    /// English description would never be shown: refused.
+    /// </summary>
+    [Fact]
+    public async Task BotProfileEndpoint_RefusesEnglishTexts()
+    {
+        var cook = await ApiSeed.SeedCookAsync(fixture.Services);
+        using var client = CookClient(cook);
+
+        using var response = await client.PatchAsJsonAsync(
+            "/api/cook/bot-profile", new { description = "Home-cooked food", language = "en" }, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        Assert.Contains("language", body, StringComparison.Ordinal);
+        await using var scope = fixture.Services.CreateAsyncScope();
+        Assert.False(await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().MessageTemplates.IgnoreQueryFilters()
+            .AnyAsync(row => row.CookId == cook.CookId && row.Lang == Domain.Users.Language.En, Ct));
+    }
+
     [Fact]
     public async Task BotProfileEndpoint_AppliesTheChangeToTheBot()
     {

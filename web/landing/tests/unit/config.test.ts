@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { LandingConfigError, PRICE_PHRASES, parseLandingConfig, priceAnswer, priceText } from '../../src/lib/landing-config.ts'
+import { LandingConfigError, PRICE_PHRASES, formatPrice, parseLandingConfig, priceAnswer, priceText } from '../../src/lib/landing-config.ts'
 import { t } from '../../src/i18n/index.ts'
 
 const base = { PUBLIC_PLATFORM_BOT_USERNAME: 'oshpazim_test_bot', PUBLIC_SITE_URL: 'https://oshpazim.uz' }
@@ -42,9 +42,11 @@ describe('FAQ price answer', () => {
     assert.equal(priceAnswer(config.priceMonthly, 'uz'), 'Sinov davri bepul. Keyin oyiga 99 000 soʻm.')
   })
 
-  it('gives both pages the same price from the one config', () => {
+  it('gives every page the same price from the one config', () => {
     const config = parseLandingConfig({ ...base, PUBLIC_PRICE_MONTHLY: '99 000' })
     assert.equal(priceAnswer(config.priceMonthly, 'ru'), 'Пробный период бесплатный. Затем 99 000 сум в месяц.')
+    assert.equal(priceAnswer(config.priceMonthly, 'en'), 'The trial is free. After that, 99,000 UZS a month.')
+    assert.equal(priceAnswer(null, 'en'), 'The trial is free.')
   })
 })
 
@@ -96,22 +98,23 @@ describe('PUBLIC_SITE_URL', () => {
 describe('price phrases', () => {
   const phrases = Object.keys(PRICE_PHRASES) as (keyof typeof PRICE_PHRASES)[]
 
-  it('show the price, once, in both languages when it is set', () => {
-    for (const lang of ['uz', 'ru'] as const) {
+  it('show the price, once, in every language when it is set (English groups it with commas)', () => {
+    for (const lang of ['uz', 'ru', 'en'] as const) {
       for (const phrase of phrases) {
         const text = priceText('99 000', phrase, lang)
-        assert.equal(text.split('99 000').length - 1, 1, `${lang} ${phrase}: ${text}`)
+        const shown = lang === 'en' ? '99,000' : '99 000'
+        assert.equal(text.split(shown).length - 1, 1, `${lang} ${phrase}: ${text}`)
         assert.doesNotMatch(text, /\{|XX|undefined|null/, `${lang} ${phrase}: ${text}`)
       }
     }
   })
 
   it('leave no price, placeholder or dangling separator when it is not set', () => {
-    for (const lang of ['uz', 'ru'] as const) {
+    for (const lang of ['uz', 'ru', 'en'] as const) {
       for (const phrase of phrases) {
         const text = priceText(null, phrase, lang)
         assert.notEqual(text.trim(), '', `${lang} ${phrase}`)
-        assert.doesNotMatch(text, /\d|\{|XX|undefined|null|soʻm|сум/, `${lang} ${phrase}: ${text}`)
+        assert.doesNotMatch(text, /\d|\{|XX|undefined|null|soʻm|сум|UZS/, `${lang} ${phrase}: ${text}`)
         assert.doesNotMatch(text, /[,;:·—–-]\s*$/, `${lang} ${phrase} ends with a separator: ${text}`)
         assert.doesNotMatch(text, /\s{2,}|\s[,.]/, `${lang} ${phrase} has a stray space: ${text}`)
       }
@@ -120,7 +123,7 @@ describe('price phrases', () => {
 
   it('keep the price placeholder only in the priced text of each pair', () => {
     for (const [free, priced] of Object.values(PRICE_PHRASES)) {
-      for (const lang of ['uz', 'ru'] as const) {
+      for (const lang of ['uz', 'ru', 'en'] as const) {
         assert.doesNotMatch(t(lang, free), /\{price\}/, `${lang}.${free}`)
         assert.match(t(lang, priced), /\{price\}/, `${lang}.${priced}`)
       }
@@ -130,5 +133,22 @@ describe('price phrases', () => {
   it('are the same as the FAQ answer for the FAQ phrase', () => {
     assert.equal(priceText('99 000', 'faq', 'uz'), priceAnswer('99 000', 'uz'))
     assert.equal(priceText(null, 'faq', 'ru'), priceAnswer(null, 'ru'))
+  })
+})
+
+describe('formatPrice', () => {
+  it('keeps the price as given on the Uzbek and Russian pages', () => {
+    assert.equal(formatPrice('99 000', 'uz'), '99 000')
+    assert.equal(formatPrice('99 000', 'ru'), '99 000')
+  })
+
+  it('groups a whole number the en-US way on the English page', () => {
+    assert.equal(formatPrice('99 000', 'en'), '99,000')
+    assert.equal(formatPrice('150000', 'en'), '150,000')
+    assert.equal(formatPrice('1\u00a0250\u00a0000', 'en'), '1,250,000')
+  })
+
+  it('leaves anything that is not a plain whole number as it is', () => {
+    assert.equal(formatPrice('99 000 dan', 'en'), '99 000 dan')
   })
 })

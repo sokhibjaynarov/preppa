@@ -6,6 +6,7 @@ import { Spinner } from '@astryxdesign/core/Spinner'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import { useState } from 'react'
 import { t, type MessageKey } from '../i18n/index.ts'
+import { LanguageSwitcher } from '../shell/LanguageSwitcher.tsx'
 import { AuthRejectedError, NotAdminError, signInAdmin } from './authApi.ts'
 import type { AdminSession } from './session.ts'
 import { TelegramLoginButton, type TelegramAuthPayload } from './TelegramLoginButton.tsx'
@@ -70,6 +71,8 @@ export function LoginPage({ onSignedIn, isSessionExpired = false }: Props) {
           ) : (
             <TelegramLoginButton botUsername={botUsername} onAuth={handleAuth} />
           )}
+
+          <LanguageSwitcher />
         </VStack>
       </Card>
     </Center>

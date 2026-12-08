@@ -8,7 +8,7 @@ namespace Oshpazim.Api.Courier;
 /// cook DTO. No comment, gift, price, fee, balance, payment method or card; a customer's phone only at their own
 /// personal address. <c>CourierPageTests.ResponseFields_AreTheWhitelist</c> fails when a field is added.
 /// </summary>
-/// <param name="Language">The cook's language ("uz" or "ru"): the page speaks it (decision 15).</param>
+/// <param name="Language">The cook's language ("uz", "ru" or "en"): the page speaks it (decision 15).</param>
 /// <param name="Started">"Yo'lga chiqdim" was pressed on this link.</param>
 public sealed record CourierPageResponse(
     string Language,

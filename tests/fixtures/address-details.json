@@ -21,6 +21,12 @@
     { "field": "entrance", "lang": "uz", "value": "  ", "expected": null },
     { "field": "entrance", "lang": "ru", "value": null, "expected": null },
     { "field": "apartment", "lang": "uz", "value": null, "expected": null },
-    { "field": "apartment", "lang": "ru", "value": "", "expected": null }
+    { "field": "apartment", "lang": "ru", "value": "", "expected": null },
+    { "field": "floor", "lang": "en", "value": "4", "expected": "floor 4" },
+    { "field": "floor", "lang": "en", "value": "3-qavat", "expected": "3-qavat" },
+    { "field": "entrance", "lang": "en", "value": "2", "expected": "entrance 2" },
+    { "field": "apartment", "lang": "en", "value": " 17 ", "expected": "apt 17" },
+    { "field": "apartment", "lang": "en", "value": "17a", "expected": "17a" },
+    { "field": "floor", "lang": "en", "value": "", "expected": null }
   ]
 }

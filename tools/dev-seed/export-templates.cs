@@ -31,7 +31,7 @@ if (connection is null)
     return 2;
 }
 
-var rows = new SortedDictionary<string, (string? Uz, string? Ru)>(StringComparer.Ordinal);
+var rows = new SortedDictionary<string, (string? Uz, string? Ru, string? En)>(StringComparer.Ordinal);
 await using (var dataSource = NpgsqlDataSource.Create(connection))
 await using (var command = dataSource.CreateCommand("SELECT key, lang, text FROM message_templates WHERE cook_id IS NULL"))
 await using (var reader = await command.ExecuteReaderAsync())
@@ -44,18 +44,19 @@ await using (var reader = await command.ExecuteReaderAsync())
         rows.TryGetValue(key, out var pair);
         pair = lang switch
         {
-            "uz" => (text, pair.Ru),
-            "ru" => (pair.Uz, text),
+            "uz" => (text, pair.Ru, pair.En),
+            "ru" => (pair.Uz, text, pair.En),
+            "en" => (pair.Uz, pair.Ru, text),
             _ => throw new InvalidOperationException($"Unknown language '{lang}' on {key}"),
         };
         rows[key] = pair;
     }
 }
 
-var incomplete = rows.Where(row => row.Value.Uz is null || row.Value.Ru is null).Select(row => row.Key).ToList();
+var incomplete = rows.Where(row => row.Value.Uz is null || row.Value.Ru is null || row.Value.En is null).Select(row => row.Key).ToList();
 if (incomplete.Count > 0)
 {
-    Console.Error.WriteLine($"Keys without both languages: {string.Join(", ", incomplete)}");
+    Console.Error.WriteLine($"Keys without all three languages: {string.Join(", ", incomplete)}");
     return 1;
 }
 
@@ -77,7 +78,12 @@ code.AppendLine("    public static bool TryGet(string key, Language lang, out st
 code.AppendLine("    {");
 code.AppendLine("        if (Catalog.TryGetValue(key, out var entry))");
 code.AppendLine("        {");
-code.AppendLine("            text = lang == Language.Ru ? entry.Ru : entry.Uz;");
+code.AppendLine("            text = lang switch");
+code.AppendLine("            {");
+code.AppendLine("                Language.Ru => entry.Ru,");
+code.AppendLine("                Language.En => entry.En,");
+code.AppendLine("                _ => entry.Uz,");
+code.AppendLine("            };");
 code.AppendLine("            return true;");
 code.AppendLine("        }");
 code.AppendLine();
@@ -85,15 +91,16 @@ code.AppendLine("        text = string.Empty;");
 code.AppendLine("        return false;");
 code.AppendLine("    }");
 code.AppendLine();
-code.AppendLine("    private sealed record Entry(string Uz, string Ru);");
+code.AppendLine("    private sealed record Entry(string Uz, string Ru, string En);");
 code.AppendLine();
 code.AppendLine("    private static readonly Dictionary<string, Entry> Catalog = new(StringComparer.Ordinal)");
 code.AppendLine("    {");
-foreach (var (key, (uz, ru)) in rows)
+foreach (var (key, (uz, ru, en)) in rows)
 {
     code.AppendLine($"        [{Literal(key, 12)}] = new(");
     code.AppendLine($"            {Literal(uz!, 12)},");
-    code.AppendLine($"            {Literal(ru!, 12)}),");
+    code.AppendLine($"            {Literal(ru!, 12)},");
+    code.AppendLine($"            {Literal(en!, 12)}),");
 }
 
 code.AppendLine("    };");

@@ -7,6 +7,7 @@ using Oshpazim.Domain.Analytics;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Platform;
+using Oshpazim.Domain.Users;
 using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
 
@@ -84,11 +85,11 @@ public sealed class TrialAndDueChecks(IServiceScopeFactory scopes, ILogger<Trial
         async Task<bool> FirstAsync(string key) =>
             !queued.Contains(key) && !await db.OutboxMessages.AnyAsync(message => message.AlertKey == key, cancellationToken) && queued.Add(key);
 
-        async Task OwnersOnceAsync(string key, string template, params (string, string)[] values)
+        async Task OwnersOnceAsync(string key, string template, Func<Language, (string Name, string Value)[]> values)
         {
             if (await FirstAsync(key))
             {
-                await alerts.NotifyOwnersOnceAsync(key, template, cancellationToken, values);
+                await alerts.NotifyOwnersOnceAsync(key, template, values, cancellationToken);
             }
         }
 
@@ -107,7 +108,7 @@ public sealed class TrialAndDueChecks(IServiceScopeFactory scopes, ILogger<Trial
 
             if (now >= trialEndsAt)
             {
-                await OwnersOnceAsync(BillingRules.TrialEndedKey(cookId, trialEndsAt), "owner.trial_ended", ("cook", cook.DisplayName), ("date", date));
+                await OwnersOnceAsync(BillingRules.TrialEndedKey(cookId, trialEndsAt), "owner.trial_ended", _ => [("cook", cook.DisplayName), ("date", date)]);
             }
         }
 
@@ -130,7 +131,7 @@ public sealed class TrialAndDueChecks(IServiceScopeFactory scopes, ILogger<Trial
                     InvoiceGenerator.UndeliveredAlert(late, cook.DisplayName));
             }
 
-            await OwnersOnceAsync(OwnerKey(key), "owner.cook_past_due", OwnerValues(cook, late));
+            await OwnersOnceAsync(OwnerKey(key), "owner.cook_past_due", language => OwnerValues(cook, late, language));
         }
 
         // 3. "Muddati o'tdi": on the due day, then weekly, to the cook and the owners.
@@ -144,7 +145,7 @@ public sealed class TrialAndDueChecks(IServiceScopeFactory scopes, ILogger<Trial
                     InvoiceGenerator.UndeliveredAlert(invoice, cook.DisplayName));
             }
 
-            await OwnersOnceAsync(OwnerKey(key), "owner.invoice_overdue", OwnerValues(cook, invoice));
+            await OwnersOnceAsync(OwnerKey(key), "owner.invoice_overdue", language => OwnerValues(cook, invoice, language));
         }
 
         // 4. churned: 30 days without activity.
@@ -171,8 +172,8 @@ public sealed class TrialAndDueChecks(IServiceScopeFactory scopes, ILogger<Trial
     /// <summary>The owners' copy of a cook's event: its own key (alert_key is unique per chat, checked across chats).</summary>
     private static string OwnerKey(string key) => "owner-" + key;
 
-    private static (string, string)[] OwnerValues(Cook cook, Invoice invoice) =>
-        [("cook", cook.DisplayName), .. BillingMessages.Values(invoice)];
+    private static (string Name, string Value)[] OwnerValues(Cook cook, Invoice invoice, Language language) =>
+        [("cook", cook.DisplayName), .. BillingMessages.Values(invoice, language)];
 }
 
 /// <summary>The recurring TrialAndDueChecks: daily at 09:00 Tashkent (04:00 UTC).</summary>

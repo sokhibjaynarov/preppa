@@ -15,7 +15,12 @@ public static class DefaultTemplates
     {
         if (Catalog.TryGetValue(key, out var entry))
         {
-            text = lang == Language.Ru ? entry.Ru : entry.Uz;
+            text = lang switch
+            {
+                Language.Ru => entry.Ru,
+                Language.En => entry.En,
+                _ => entry.Uz,
+            };
             return true;
         }
 
@@ -23,16 +28,18 @@ public static class DefaultTemplates
         return false;
     }
 
-    private sealed record Entry(string Uz, string Ru);
+    private sealed record Entry(string Uz, string Ru, string En);
 
     private static readonly Dictionary<string, Entry> Catalog = new(StringComparer.Ordinal)
     {
         ["bot.cook_panel_button"] = new(
             "Oshpaz paneli",
-            "Панель повара"),
+            "Панель повара",
+            "Cook panel"),
         ["bot.cook_past_due"] = new(
             """Oshpazim: {period} uchun {amount} so'm hali to'lanmagan, hisobingiz "to'lov kechikkan" holatiga o'tdi. Ishlashda davom etasiz.{card}""",
-            "Oshpazim: {amount} сум за {period} ещё не оплачены, ваш аккаунт переведён в статус «оплата просрочена». Вы продолжаете работать.{card}"),
+            "Oshpazim: {amount} сум за {period} ещё не оплачены, ваш аккаунт переведён в статус «оплата просрочена». Вы продолжаете работать.{card}",
+            """Oshpazim: {amount} UZS for {period} is still unpaid, so your account is now "payment overdue". You can keep working.{card}"""),
         ["bot.cook_welcome"] = new(
             """
             Salom, {name}! Bu sizning botingiz. Endi deadline xulosasi, buyurtmalar va eslatmalar shu yerga keladi.
@@ -43,16 +50,24 @@ public static class DefaultTemplates
             Здравствуйте, {name}! Это ваш бот. Теперь итоги после дедлайна, заказы и напоминания будут приходить сюда.
             /today — состояние на сегодня
             /summary — итоги
+            """,
+            """
+            Hello, {name}! This is your bot. The order deadline summary, orders and reminders will now come here.
+            /today — today's status
+            /summary — summary
             """),
         ["bot.deadline_reminder"] = new(
             "{cook}: buyurtma qabuli {time} da yopiladi, 15 daqiqa qoldi.",
-            "{cook}: приём заказов закроется в {time}, осталось 15 минут."),
+            "{cook}: приём заказов закроется в {time}, осталось 15 минут.",
+            "{cook}: orders close at {time}, 15 minutes left."),
         ["bot.description"] = new(
             "{name} — uy ovqatlari. Bugungi menyuni ko'ring va manzilingizga buyurtma bering.",
-            "{name} — домашняя еда. Смотрите меню на сегодня и заказывайте с доставкой по вашему адресу."),
+            "{name} — домашняя еда. Смотрите меню на сегодня и заказывайте с доставкой по вашему адресу.",
+            "{name} — home-cooked food. See today's menu and order delivery to your address."),
         ["bot.help"] = new(
             "Menyu va buyurtmalar tugma orqali ochiladi. /menu — bugungi menyu, /orders — buyurtmalarim. Support: {support}",
-            "Меню и заказы открываются кнопкой. /menu — меню на сегодня, /orders — мои заказы. Support: {support}"),
+            "Меню и заказы открываются кнопкой. /menu — меню на сегодня, /orders — мои заказы. Support: {support}",
+            "The menu and orders open with the button. /menu — today's menu, /orders — my orders. Support: {support}"),
         ["bot.invoice.breakdown"] = new(
             """
             Oylik to'lov: {monthly} so'm
@@ -61,13 +76,19 @@ public static class DefaultTemplates
             """
             Ежемесячная плата: {monthly} сум
             Заказы: {orders} × {per_order} сум
+            """,
+            """
+            Monthly fee: {monthly} UZS
+            Orders: {orders} × {per_order} UZS
             """),
         ["bot.invoice.card"] = new(
             "\n\nTo'lov uchun karta: {card}",
-            "\n\nКарта для оплаты: {card}"),
+            "\n\nКарта для оплаты: {card}",
+            "\n\nCard for payment: {card}"),
         ["bot.invoice.no_card"] = new(
             "\n\nTo'lov rekvizitlari uchun: {support}",
-            "\n\nРеквизиты для оплаты: {support}"),
+            "\n\nРеквизиты для оплаты: {support}",
+            "\n\nFor payment details: {support}"),
         ["bot.invoice_issued"] = new(
             """
             Oshpazim: {period} uchun hisob-faktura.
@@ -80,124 +101,169 @@ public static class DefaultTemplates
             {breakdown}
             Итого: {amount} сум.
             Срок оплаты: {due}.{card}
+            """,
+            """
+            Oshpazim: invoice for {period}.
+            {breakdown}
+            Total: {amount} UZS.
+            Due date: {due}.{card}
             """),
         ["bot.invoice_overdue"] = new(
             "Oshpazim: {period} uchun {amount} so'm to'lov muddati ({due}) o'tdi. Iltimos, to'lovni amalga oshiring.{card}",
-            "Oshpazim: срок оплаты {amount} сум за {period} ({due}) прошёл. Пожалуйста, оплатите.{card}"),
+            "Oshpazim: срок оплаты {amount} сум за {period} ({due}) прошёл. Пожалуйста, оплатите.{card}",
+            "Oshpazim: the payment of {amount} UZS for {period} was due on {due}. Please pay it.{card}"),
         ["bot.invoice_paid"] = new(
             "Oshpazim: {period} uchun {amount} so'm to'lovingiz qabul qilindi. Rahmat!",
-            "Oshpazim: ваша оплата {amount} сум за {period} получена. Спасибо!"),
+            "Oshpazim: ваша оплата {amount} сум за {period} получена. Спасибо!",
+            "Oshpazim: your payment of {amount} UZS for {period} has been received. Thank you!"),
         ["bot.invoice_reminder"] = new(
             "Oshpazim: eslatma. {period} uchun {amount} so'm to'lov kutilmoqda. Muddat: {due}.{card}",
-            "Oshpazim: напоминание. Ожидается оплата {amount} сум за {period}. Срок: {due}.{card}"),
+            "Oshpazim: напоминание. Ожидается оплата {amount} сум за {period}. Срок: {due}.{card}",
+            "Oshpazim: reminder. A payment of {amount} UZS for {period} is pending. Due date: {due}.{card}"),
         ["bot.language_prompt"] = new(
-            "Tilni tanlang / Выберите язык",
-            "Tilni tanlang / Выберите язык"),
+            "Tilni tanlang / Выберите язык / Choose a language",
+            "Tilni tanlang / Выберите язык / Choose a language",
+            "Tilni tanlang / Выберите язык / Choose a language"),
         ["bot.language_saved"] = new(
             "Til: o'zbekcha. Endi xabarlar o'zbek tilida keladi.",
-            "Язык: русский. Теперь сообщения будут приходить на русском."),
+            "Язык: русский. Теперь сообщения будут приходить на русском.",
+            "Language: English. Messages will now come in English."),
         ["bot.location_received"] = new(
             "Joylashuv olindi.",
-            "Местоположение получено."),
+            "Местоположение получено.",
+            "Location received."),
         ["bot.location_request"] = new(
             "Manzil uchun joylashuvingizni yuboring: pastdagi tugmani bosing.",
-            "Отправьте своё местоположение для адреса: нажмите кнопку ниже."),
+            "Отправьте своё местоположение для адреса: нажмите кнопку ниже.",
+            "Send your location for the address: tap the button below."),
         ["bot.location_request.button"] = new(
             "Joylashuvni yuborish",
-            "Отправить местоположение"),
+            "Отправить местоположение",
+            "Send location"),
         ["bot.location_return"] = new(
             "Mini App'ga qayting va manzilni saqlang.",
-            "Вернитесь в Mini App и сохраните адрес."),
+            "Вернитесь в Mini App и сохраните адрес.",
+            "Go back to the Mini App and save the address."),
         ["bot.location_return.button"] = new(
             "Mini App'ga qaytish",
-            "Вернуться в Mini App"),
+            "Вернуться в Mini App",
+            "Back to the Mini App"),
         ["bot.menu_button"] = new(
             "Menyu",
-            "Меню"),
+            "Меню",
+            "Menu"),
         ["bot.open_menu_button"] = new(
             "Menyuni ochish",
-            "Открыть меню"),
+            "Открыть меню",
+            "Open menu"),
         ["bot.order_accepted"] = new(
             "Buyurtmangiz qabul qilindi: {items}. Jami: {total} so'm. Manzil: {address}. Deadline'gacha uni Mini App'da o'zgartirishingiz yoki bekor qilishingiz mumkin.",
-            "Ваш заказ принят: {items}. Итого: {total} сум. Адрес: {address}. До дедлайна его можно изменить или отменить в Mini App."),
+            "Ваш заказ принят: {items}. Итого: {total} сум. Адрес: {address}. До дедлайна его можно изменить или отменить в Mini App.",
+            "Your order has been accepted: {items}. Total: {total} UZS. Address: {address}. You can change or cancel it in the Mini App until the order deadline."),
         ["bot.order_cancelled_by_cook"] = new(
             "{cook} {date} kungi buyurtmangizni bekor qildi: {items}.",
-            "{cook} отменил(а) ваш заказ на {date}: {items}."),
+            "{cook} отменил(а) ваш заказ на {date}: {items}.",
+            "{cook} cancelled your order for {date}: {items}."),
         ["bot.order_delivered"] = new(
             "{cook}: buyurtmangiz yetkazildi. Yoqimli ishtaha!",
-            "{cook}: ваш заказ доставлен. Приятного аппетита!"),
+            "{cook}: ваш заказ доставлен. Приятного аппетита!",
+            "{cook}: your order has been delivered. Enjoy your meal!"),
         ["bot.order_edited_after_close"] = new(
             "{cook} {date} kungi buyurtmangizni o'zgartirdi: {items}. Summa: {old} so'm → {new} so'm.",
-            "{cook} изменил(а) ваш заказ на {date}: {items}. Сумма: {old} сум → {new} сум."),
+            "{cook} изменил(а) ваш заказ на {date}: {items}. Сумма: {old} сум → {new} сум.",
+            "{cook} changed your order for {date}: {items}. Amount: {old} UZS → {new} UZS."),
         ["bot.order_on_the_way"] = new(
             "{cook}: buyurtmangiz yo'lga chiqdi.",
-            "{cook}: ваш заказ в пути."),
+            "{cook}: ваш заказ в пути.",
+            "{cook}: your order is on the way."),
         ["bot.order_refunded"] = new(
             "\n{amount} so'm sizga qaytariladi.",
-            "\n{amount} сум вам вернут."),
+            "\n{amount} сум вам вернут.",
+            "\n{amount} UZS will be returned to you."),
         ["bot.orders"] = new(
             "Buyurtmalaringizni ko'rish uchun tugmani bosing.",
-            "Нажмите кнопку, чтобы посмотреть ваши заказы."),
+            "Нажмите кнопку, чтобы посмотреть ваши заказы.",
+            "Tap the button to see your orders."),
         ["bot.orders_button"] = new(
             "Buyurtmalarim",
-            "Мои заказы"),
+            "Мои заказы",
+            "My orders"),
         ["bot.receipt_confirmed"] = new(
             "{cook}: to'lovingiz qabul qilindi: {amount} so'm. Rahmat!",
-            "{cook}: ваша оплата принята: {amount} сум. Спасибо!"),
+            "{cook}: ваша оплата принята: {amount} сум. Спасибо!",
+            "{cook}: your payment has been accepted: {amount} UZS. Thank you!"),
         ["bot.receipt_reason"] = new(
             "\nSabab: {reason}",
-            "\nПричина: {reason}"),
+            "\nПричина: {reason}",
+            "\nReason: {reason}"),
         ["bot.receipt_rejected"] = new(
             "{cook} chekingizni qabul qilmadi. Mini App'da to'g'ri chekni qayta yuboring.",
-            "{cook} не принял(а) ваш чек. Отправьте правильный чек ещё раз в Mini App."),
+            "{cook} не принял(а) ваш чек. Отправьте правильный чек ещё раз в Mini App.",
+            "{cook} did not accept your receipt. Send the correct receipt again in the Mini App."),
         ["bot.short_description"] = new(
             "{name}: bugungi menyu va buyurtma",
-            "{name}: меню на сегодня и заказ"),
+            "{name}: меню на сегодня и заказ",
+            "{name}: today's menu and ordering"),
         ["bot.start"] = new(
             "Assalomu alaykum! {name} botiga xush kelibsiz. Bugungi menyuni ochish uchun tugmani bosing.",
-            "Здравствуйте! Добро пожаловать в бот {name}. Нажмите кнопку, чтобы открыть меню на сегодня."),
+            "Здравствуйте! Добро пожаловать в бот {name}. Нажмите кнопку, чтобы открыть меню на сегодня.",
+            "Hello! Welcome to the {name} bot. Tap the button to open today's menu."),
         ["bot.trial_ending"] = new(
             "Oshpazim: sinov davringiz {date} kuni tugaydi. Undan keyin oylik to'lov boshlanadi.",
-            "Oshpazim: ваш пробный период заканчивается {date}. После него начнётся ежемесячная оплата."),
+            "Oshpazim: ваш пробный период заканчивается {date}. После него начнётся ежемесячная оплата.",
+            "Oshpazim: your trial ends on {date}. After that the monthly fee starts."),
         ["cmd.help"] = new(
             "Yordam",
-            "Помощь"),
+            "Помощь",
+            "Help"),
         ["cmd.language"] = new(
             "Tilni o'zgartirish",
-            "Сменить язык"),
+            "Сменить язык",
+            "Change language"),
         ["cmd.menu"] = new(
             "Bugungi menyu",
-            "Меню на сегодня"),
+            "Меню на сегодня",
+            "Today's menu"),
         ["cmd.orders"] = new(
             "Mening buyurtmalarim",
-            "Мои заказы"),
+            "Мои заказы",
+            "My orders"),
         ["cmd.start"] = new(
             "Boshlash",
-            "Начать"),
+            "Начать",
+            "Start"),
         ["cmd.summary"] = new(
             "Joriy xulosa",
-            "Текущие итоги"),
+            "Текущие итоги",
+            "Current summary"),
         ["cmd.today"] = new(
             "Bugungi holat",
-            "Состояние на сегодня"),
+            "Состояние на сегодня",
+            "Today's status"),
         ["cook.bot_removed"] = new(
             """Botingiz "{group}" guruhidan chiqarildi. Menyu endi bu guruhga chiqmaydi.""",
-            """Вашего бота удалили из группы "{group}". Меню больше не будет выходить в эту группу."""),
+            """Вашего бота удалили из группы "{group}". Меню больше не будет выходить в эту группу.""",
+            """Your bot was removed from the "{group}" group. The menu will no longer be posted there."""),
         ["cook.deadline_soon"] = new(
             "Qabul {time} da yopiladi, 30 daqiqa qoldi. Hozircha {orders} ta buyurtma, jami {total} so'm.",
-            "Приём закроется в {time}, осталось 30 минут. Пока заказов: {orders}, всего {total} сум."),
+            "Приём закроется в {time}, осталось 30 минут. Пока заказов: {orders}, всего {total} сум.",
+            "Orders close at {time}, 30 minutes left. Orders so far: {orders}, total {total} UZS."),
         ["cook.group_linked"] = new(
             """Botingiz "{group}" guruhiga ulandi.""",
-            """Ваш бот подключён к группе "{group}"."""),
+            """Ваш бот подключён к группе "{group}".""",
+            """Your bot is now linked to the "{group}" group."""),
         ["cook.hint.broken"] = new(
             "Botingiz @{username} hozir ishlamayapti, shuning uchun xabar shu yerga keldi. Yordam: {support}",
-            "Ваш бот @{username} сейчас не работает, поэтому сообщение пришло сюда. Помощь: {support}"),
+            "Ваш бот @{username} сейчас не работает, поэтому сообщение пришло сюда. Помощь: {support}",
+            "Your bot @{username} is not working right now, so this message came here. Help: {support}"),
         ["cook.hint.button"] = new(
             "Botni ochish",
-            "Открыть бота"),
+            "Открыть бота",
+            "Open the bot"),
         ["cook.hint.start"] = new(
             "Xabarlar endi @{username} botingizdan keladi. Botni oching va Start bosing.",
-            "Сообщения теперь приходят из вашего бота @{username}. Откройте бота и нажмите «Запустить» (Start)."),
+            "Сообщения теперь приходят из вашего бота @{username}. Откройте бота и нажмите «Запустить» (Start).",
+            "Messages now come from your bot @{username}. Open the bot and tap Start."),
         ["cook.late_order"] = new(
             """
             Qo'shimcha buyurtma ({date}): {name}, {address}: {items}. Jami {total} so'm.
@@ -208,184 +274,252 @@ public static class DefaultTemplates
             Дополнительный заказ ({date}): {name}, {address}: {items}. Итого {total} сум.
             Для кухни теперь:
             {kitchen}
+            """,
+            """
+            Extra order ({date}): {name}, {address}: {items}. Total {total} UZS.
+            Kitchen total now:
+            {kitchen}
             """),
         ["cook.menu_not_published"] = new(
             "{date} menyusi e'lon qilinmadi: e'lon vaqti kelganda qabul vaqti ({deadline}) o'tib ketgan edi. Menyu qoralamaga qaytdi.",
-            "Меню на {date} не опубликовано: когда пришло время публикации, приём заказов ({deadline}) уже закончился. Меню вернулось в черновики."),
+            "Меню на {date} не опубликовано: когда пришло время публикации, приём заказов ({deadline}) уже закончился. Меню вернулось в черновики.",
+            "The menu for {date} was not published: when its publishing time came, the order deadline ({deadline}) had already passed. The menu went back to drafts."),
         ["cook.menu_not_published_suspended"] = new(
             "{date} menyusi e'lon qilinmadi: hisobingiz to'xtatilgan. Savollar uchun /help",
-            "Меню на {date} не опубликовано: аккаунт приостановлен. Вопросы: /help"),
+            "Меню на {date} не опубликовано: аккаунт приостановлен. Вопросы: /help",
+            "The menu for {date} was not published: your account is suspended. Questions: /help"),
         ["cook.menu_post_failed.attempts"] = new(
             """Menyu posti "{group}" guruhiga chiqmadi: Telegram 5 marta javob bermadi. Panelda "Qayta yuborish"ni bosing.""",
-            """Пост меню не вышел в группе "{group}": Telegram не ответил 5 раз. Нажмите в панели "Отправить снова" (Qayta yuborish)."""),
+            """Пост меню не вышел в группе "{group}": Telegram не ответил 5 раз. Нажмите в панели "Отправить снова" (Qayta yuborish).""",
+            """The menu post did not go out in the "{group}" group: Telegram did not respond 5 times. Tap "Send again" in the panel."""),
         ["cook.menu_post_failed.deadline"] = new(
             """Menyu posti "{group}" guruhiga chiqmadi: qabul vaqti o'tib ketgan edi.""",
-            """Пост меню не вышел в группе "{group}": время приёма заказов уже прошло."""),
+            """Пост меню не вышел в группе "{group}": время приёма заказов уже прошло.""",
+            """The menu post did not go out in the "{group}" group: the order deadline had already passed."""),
         ["cook.menu_post_failed.forbidden"] = new(
             """Menyu posti "{group}" guruhiga chiqmadi: bot guruhda yo'q yoki yozish taqiqlangan. Tuzatib, panelda "Qayta yuborish"ni bosing.""",
-            """Пост меню не вышел в группе "{group}": бота нет в группе или ему запрещено писать. Исправьте и нажмите в панели "Отправить снова" (Qayta yuborish)."""),
+            """Пост меню не вышел в группе "{group}": бота нет в группе или ему запрещено писать. Исправьте и нажмите в панели "Отправить снова" (Qayta yuborish).""",
+            """The menu post did not go out in the "{group}" group: the bot is not in the group or may not write there. Fix it and tap "Send again" in the panel."""),
         ["cook.menu_post_failed.not_found"] = new(
             """Menyu posti "{group}" guruhiga chiqmadi: Telegram guruhni topmadi ({code}). Panelda "Qayta yuborish"ni bosing.""",
-            """Пост меню не вышел в группе "{group}": Telegram не нашёл группу ({code}). Нажмите в панели "Отправить снова" (Qayta yuborish)."""),
+            """Пост меню не вышел в группе "{group}": Telegram не нашёл группу ({code}). Нажмите в панели "Отправить снова" (Qayta yuborish).""",
+            """The menu post did not go out in the "{group}" group: Telegram could not find the group ({code}). Tap "Send again" in the panel."""),
         ["cook.menu_post_failed.technical"] = new(
             """Menyu posti "{group}" guruhiga chiqmadi: texnik xato, tekshiryapmiz.""",
-            """Пост меню не вышел в группе "{group}": техническая ошибка, мы проверяем."""),
+            """Пост меню не вышел в группе "{group}": техническая ошибка, мы проверяем.""",
+            """The menu post did not go out in the "{group}" group: a technical error, we are looking into it."""),
         ["cook.menu_post_failed.upgraded"] = new(
             """Menyu posti "{group}" guruhiga chiqmadi: guruh supergroup'ga aylangan. Botni guruh havolasi orqali qaytadan qo'shing.""",
-            """Пост меню не вышел в группе "{group}": группа стала супергруппой. Добавьте бота заново по ссылке для группы."""),
+            """Пост меню не вышел в группе "{group}": группа стала супергруппой. Добавьте бота заново по ссылке для группы.""",
+            """The menu post did not go out in the "{group}" group: the group became a supergroup. Add the bot again through the group link."""),
         ["cook.new_order"] = new(
             "Yangi buyurtma: {name}, {address}: {items}. Jami {total} so'm.",
-            "Новый заказ: {name}, {address}: {items}. Итого {total} сум."),
+            "Новый заказ: {name}, {address}: {items}. Итого {total} сум.",
+            "New order: {name}, {address}: {items}. Total {total} UZS."),
         ["cook.no_menu_today"] = new(
             "Bugun menyu yo'q.",
-            "На сегодня меню нет."),
+            "На сегодня меню нет.",
+            "No menu today."),
         ["cook.receipt_uploaded"] = new(
             "{name}: #{order} buyurtma uchun to'lov cheki keldi: {amount} so'm. Mini App → Buyurtmalar.",
-            "{name}: пришёл чек оплаты за заказ #{order}: {amount} сум. Mini App → Заказы."),
+            "{name}: пришёл чек оплаты за заказ #{order}: {amount} сум. Mini App → Заказы.",
+            "{name}: a payment receipt arrived for order #{order}: {amount} UZS. Mini App → Orders."),
         ["cook.summary.address"] = new(
             "Manzil: {address}",
-            "Адрес: {address}"),
+            "Адрес: {address}",
+            "Address: {address}"),
         ["cook.summary.alone"] = new(
             "alohida: {qty}",
-            "отдельно: {qty}"),
+            "отдельно: {qty}",
+            "alone: {qty}"),
         ["cook.summary.apartment"] = new(
             "xonadon {value}",
-            "кв. {value}"),
+            "кв. {value}",
+            "apt {value}"),
         ["cook.summary.cash"] = new(
             "Naqd yig'iladi: {amount} so'm",
-            "Собрать наличными: {amount} сум"),
+            "Собрать наличными: {amount} сум",
+            "Cash to collect: {amount} UZS"),
         ["cook.summary.comment"] = new(
             "izoh: {comment}",
-            "комментарий: {comment}"),
+            "комментарий: {comment}",
+            "comment: {comment}"),
         ["cook.summary.contact"] = new(
             "Mas'ul: {contact}",
-            "Ответственный: {contact}"),
+            "Ответственный: {contact}",
+            "Contact: {contact}"),
         ["cook.summary.customer"] = new(
             "Mijoz: {contact}",
-            "Клиент: {contact}"),
+            "Клиент: {contact}",
+            "Customer: {contact}"),
         ["cook.summary.delivery"] = new(
             "Yetkazish ro'yxati:",
-            "Список доставки:"),
+            "Список доставки:",
+            "Delivery list:"),
         ["cook.summary.empty"] = new(
             "Buyurtma yo'q.",
-            "Заказов нет."),
+            "Заказов нет.",
+            "No orders."),
         ["cook.summary.entrance"] = new(
             "kirish {value}",
-            "подъезд {value}"),
+            "подъезд {value}",
+            "entrance {value}"),
         ["cook.summary.floor"] = new(
             "{value}-qavat",
-            "{value} этаж"),
+            "{value} этаж",
+            "floor {value}"),
         ["cook.summary.gift"] = new(
             "sovg'a: {gift}",
-            "подарок: {gift}"),
+            "подарок: {gift}",
+            "gift: {gift}"),
         ["cook.summary.kitchen"] = new(
             "Oshxona ro'yxati:",
-            "Список для кухни:"),
+            "Список для кухни:",
+            "Kitchen list:"),
         ["cook.summary.kitchen_total"] = new(
             "Pishirish uchun jami:",
-            "Всего приготовить:"),
+            "Всего приготовить:",
+            "Total to cook:"),
         ["cook.summary.landmark"] = new(
             "mo'ljal: {value}",
-            "ориентир: {value}"),
+            "ориентир: {value}",
+            "landmark: {value}"),
         ["cook.summary.packing"] = new(
             "Qadoqlash ro'yxati:",
-            "Список для упаковки:"),
+            "Список для упаковки:",
+            "Packing list:"),
         ["cook.summary.set_line"] = new(
             "tarkibi: {items}",
-            "состав: {items}"),
+            "состав: {items}",
+            "contents: {items}"),
         ["cook.summary.sets"] = new(
             "Sotilgan setlar:",
-            "Продано сетов:"),
+            "Продано сетов:",
+            "Sets sold:"),
         ["cook.summary.stop"] = new(
             "{address}: {orders} ta buyurtma",
-            "{address}: заказов {orders}"),
+            "{address}: заказов {orders}",
+            "{address} — orders: {orders}"),
         ["cook.summary.title"] = new(
             "{date}: deadline xulosasi",
-            "{date}: итоги приёма заказов"),
+            "{date}: итоги приёма заказов",
+            "{date}: order deadline summary"),
         ["cook.summary.title_current"] = new(
             "{date}: joriy holat (qabul hali yopilmagan)",
-            "{date}: текущее состояние (приём ещё открыт)"),
+            "{date}: текущее состояние (приём ещё открыт)",
+            "{date}: current status (orders still open)"),
         ["cook.summary.totals"] = new(
             "Buyurtmalar: {orders} ta, jami {total} so'm",
-            "Заказов: {orders}, всего {total} сум"),
+            "Заказов: {orders}, всего {total} сум",
+            "Orders: {orders}, total {total} UZS"),
         ["cook.today"] = new(
             "{date}: {state}. Buyurtmalar: {orders} ta, jami {total} so'm.",
-            "{date}: {state}. Заказов: {orders}, всего {total} сум."),
+            "{date}: {state}. Заказов: {orders}, всего {total} сум.",
+            "{date}: {state}. Orders: {orders}, total {total} UZS."),
         ["cook.today.state.closed"] = new(
             "qabul yopilgan",
-            "приём закрыт"),
+            "приём закрыт",
+            "orders closed"),
         ["cook.today.state.delivered"] = new(
             "yetkazilgan",
-            "доставлено"),
+            "доставлено",
+            "delivered"),
         ["cook.today.state.draft"] = new(
             "menyu qoralamada",
-            "меню в черновике"),
+            "меню в черновике",
+            "menu is a draft"),
         ["cook.today.state.open"] = new(
             "qabul ochiq, {time} gacha",
-            "приём открыт до {time}"),
+            "приём открыт до {time}",
+            "orders open until {time}"),
         ["cook.today.state.scheduled"] = new(
             "menyu {time} da e'lon qilinadi",
-            "меню будет опубликовано в {time}"),
+            "меню будет опубликовано в {time}",
+            "menu will be published at {time}"),
+        ["language.button_en"] = new(
+            "English",
+            "English",
+            "English"),
         ["language.button_ru"] = new(
+            "Русский",
             "Русский",
             "Русский"),
         ["language.button_uz"] = new(
             "O'zbekcha",
+            "O'zbekcha",
             "O'zbekcha"),
         ["menu_post.bonus.discount"] = new(
             "{address}: {count}/{threshold} — yana {left} ta buyurtma bo'lsa, {percent}% chegirma",
-            "{address}: {count}/{threshold} — до скидки {percent}% ещё {left}"),
+            "{address}: {count}/{threshold} — до скидки {percent}% ещё {left}",
+            "{address}: {count}/{threshold} — {left} more for a {percent}% discount"),
         ["menu_post.bonus.discount.reached"] = new(
             "{address}: {count}/{threshold} — {percent}% chegirma ✅",
-            "{address}: {count}/{threshold} — скидка {percent}% ✅"),
+            "{address}: {count}/{threshold} — скидка {percent}% ✅",
+            "{address}: {count}/{threshold} — {percent}% discount ✅"),
         ["menu_post.bonus.free_delivery"] = new(
             "{address}: {count}/{threshold} — yana {left} ta buyurtma bo'lsa, yetkazish tekin",
-            "{address}: {count}/{threshold} — до бесплатной доставки ещё {left}"),
+            "{address}: {count}/{threshold} — до бесплатной доставки ещё {left}",
+            "{address}: {count}/{threshold} — {left} more for free delivery"),
         ["menu_post.bonus.free_delivery.reached"] = new(
             "{address}: {count}/{threshold} — yetkazish tekin ✅",
-            "{address}: {count}/{threshold} — доставка бесплатно ✅"),
+            "{address}: {count}/{threshold} — доставка бесплатно ✅",
+            "{address}: {count}/{threshold} — free delivery ✅"),
         ["menu_post.bonus.gift"] = new(
             "{address}: {count}/{threshold} — yana {left} ta buyurtma bo'lsa, har kishiga {gift}",
-            "{address}: {count}/{threshold} — до подарка ({gift} каждому) ещё {left}"),
+            "{address}: {count}/{threshold} — до подарка ({gift} каждому) ещё {left}",
+            "{address}: {count}/{threshold} — {left} more for {gift} for everyone"),
         ["menu_post.bonus.gift.reached"] = new(
             "{address}: {count}/{threshold} — har kishiga {gift} ✅",
-            "{address}: {count}/{threshold} — каждому {gift} ✅"),
+            "{address}: {count}/{threshold} — каждому {gift} ✅",
+            "{address}: {count}/{threshold} — {gift} for everyone ✅"),
         ["menu_post.button"] = new(
             "Buyurtma berish",
-            "Заказать"),
+            "Заказать",
+            "Order"),
         ["menu_post.closed"] = new(
             "Qabul yopildi.",
-            "Приём закрыт."),
+            "Приём закрыт.",
+            "Orders closed."),
         ["menu_post.deadline"] = new(
             "Buyurtma: {time} gacha",
-            "Заказ до {time}"),
+            "Заказ до {time}",
+            "Order by {time}"),
         ["menu_post.delivery"] = new(
             "Yetkazish: {from}–{to}",
-            "Доставка: {from}–{to}"),
+            "Доставка: {from}–{to}",
+            "Delivery: {from}–{to}"),
         ["menu_post.dish"] = new(
             "• {name} — {price} so'm",
-            "• {name} — {price} сум"),
+            "• {name} — {price} сум",
+            "• {name} — {price} UZS"),
         ["menu_post.dishes_header"] = new(
             "Alohida taomlar:",
-            "Отдельные блюда:"),
+            "Отдельные блюда:",
+            "Separate dishes:"),
         ["menu_post.left"] = new(
             " (qoldi {count})",
-            " (осталось {count})"),
+            " (осталось {count})",
+            " ({count} left)"),
         ["menu_post.set_items"] = new(
+            "↳ {items}",
             "↳ {items}",
             "↳ {items}"),
         ["menu_post.sets_header"] = new(
             "Setlar:",
-            "Сеты:"),
+            "Сеты:",
+            "Sets:"),
         ["menu_post.sold_out"] = new(
             " — tugadi",
-            " — закончилось"),
+            " — закончилось",
+            " — sold out"),
         ["menu_post.title"] = new(
             "🍽 {date} menyusi",
-            "🍽 Меню на {date}"),
+            "🍽 Меню на {date}",
+            "🍽 Menu for {date}"),
         ["owner.bot_removed"] = new(
             """{cook}: bot "{group}" guruhidan chiqarildi.""",
-            """{cook}: бота удалили из группы "{group}"."""),
+            """{cook}: бота удалили из группы "{group}".""",
+            """{cook}: the bot was removed from the "{group}" group."""),
         ["owner.cook.card"] = new(
             """
             {cook} — {status}
@@ -402,6 +536,14 @@ public static class DefaultTemplates
             Тариф: {plan} | Конец пробного: {trial}
             7 дней: заказов {orders} | Активных дней подряд: {streak}
             Последняя активность: {last}
+            """,
+            """
+            {cook} — {status}
+            Phone: {phone}
+            District: {district}
+            Plan: {plan} | Trial ends: {trial}
+            Orders (7 days): {orders} | Active days in a row: {streak}
+            Last activity: {last}
             """),
         ["owner.cook.many"] = new(
             """
@@ -411,85 +553,115 @@ public static class DefaultTemplates
             """
             Найдено поваров: {count}, уточните:
             {list}
+            """,
+            """
+            Cooks found: {count}, be more specific:
+            {list}
             """),
         ["owner.cook.not_found"] = new(
             "Topilmadi: {query}",
-            "Не найдено: {query}"),
+            "Не найдено: {query}",
+            "Not found: {query}"),
         ["owner.cook.usage"] = new(
             "Yozing: /cook <ism yoki telefon>",
-            "Напишите: /cook <имя или телефон>"),
+            "Напишите: /cook <имя или телефон>",
+            "Type: /cook <name or phone>"),
         ["owner.cook_churned"] = new(
             """{cook} 30 kundan beri faol emas: holati "yopilgan" (churned).""",
-            "{cook} не активен(на) 30 дней: статус «ушёл» (churned)."),
+            "{cook} не активен(на) 30 дней: статус «ушёл» (churned).",
+            """{cook} has not been active for 30 days: status "churned"."""),
         ["owner.cook_past_due"] = new(
             """{cook} "to'lov kechikkan" holatiga o'tdi: {period} uchun {amount} so'm.""",
-            "{cook} переведён(а) в статус «оплата просрочена»: {amount} сум за {period}."),
+            "{cook} переведён(а) в статус «оплата просрочена»: {amount} сум за {period}.",
+            """{cook} is now "payment overdue": {amount} UZS for {period}."""),
         ["owner.cooks_without_plan"] = new(
             "{period}: tarifi yo'q oshpazlarga hisob-faktura chiqmadi: {cooks}",
-            "{period}: поварам без тарифа счёт не выставлен: {cooks}"),
+            "{period}: поварам без тарифа счёт не выставлен: {cooks}",
+            "{period}: no invoice was issued to cooks without a plan: {cooks}"),
         ["owner.errors.item"] = new(
+            "{time} {bot}: {method} {code} {description}",
             "{time} {bot}: {method} {code} {description}",
             "{time} {bot}: {method} {code} {description}"),
         ["owner.errors.none"] = new(
             "Xato yo'q.",
-            "Ошибок нет."),
+            "Ошибок нет.",
+            "No errors."),
         ["owner.errors.title"] = new(
             "Oxirgi xatolar:",
-            "Последние ошибки:"),
+            "Последние ошибки:",
+            "Latest errors:"),
         ["owner.invoice_overdue"] = new(
             "{cook}: {period} uchun {amount} so'm to'lov muddati ({due}) o'tdi.",
-            "{cook}: срок оплаты {amount} сум за {period} ({due}) прошёл."),
+            "{cook}: срок оплаты {amount} сум за {period} ({due}) прошёл.",
+            "{cook}: the payment of {amount} UZS for {period} was due on {due}."),
         ["owner.invoice_undelivered"] = new(
             "{cook}ga {period} hisob-fakturasi yetkazilmadi: {error}",
-            "{cook}: счёт за {period} не доставлен: {error}"),
+            "{cook}: счёт за {period} не доставлен: {error}",
+            "The invoice for {period} did not reach {cook}: {error}"),
         ["owner.menu_close_failed"] = new(
             "{cook}: {date} menyusi {failures} marta ketma-ket yopilmadi. Oxirgi xato: {error}",
-            "{cook}: меню на {date} не закрылось {failures} раза подряд. Последняя ошибка: {error}"),
+            "{cook}: меню на {date} не закрылось {failures} раза подряд. Последняя ошибка: {error}",
+            "{cook}: the menu for {date} failed to close {failures} times in a row. Last error: {error}"),
         ["owner.menu_post_failed"] = new(
             """{cook}: menyu posti "{group}" guruhiga chiqmadi, so'rov xato: {error}""",
-            """{cook}: пост меню не вышел в группе "{group}", ошибка запроса: {error}"""),
+            """{cook}: пост меню не вышел в группе "{group}", ошибка запроса: {error}""",
+            """{cook}: the menu post did not go out in the "{group}" group, request error: {error}"""),
         ["owner.new_cook"] = new(
             "Yangi oshpaz ro'yxatdan o'tdi: {name} (manba: {source}). Botini o'zingiz yaratmoqchi bo'lsangiz, tugmani bosing.",
-            "Зарегистрировался новый повар: {name} (источник: {source}). Чтобы создать его бота самому, нажмите кнопку."),
+            "Зарегистрировался новый повар: {name} (источник: {source}). Чтобы создать его бота самому, нажмите кнопку.",
+            "A new cook has registered: {name} (source: {source}). To create their bot yourself, tap the button."),
         ["owner.payment_details_missing"] = new(
             "To'lov rekvizitlari kiritilmagan: hisob-fakturalar kartasiz yuborildi (Billing → To'lov rekvizitlari).",
-            "Реквизиты для оплаты не заданы: счета отправлены без карты (Billing → Реквизиты)."),
+            "Реквизиты для оплаты не заданы: счета отправлены без карты (Billing → Реквизиты).",
+            "Payment details are not set: invoices were sent without a card (Billing → Payment details)."),
         ["owner.platform_bot"] = new(
             "platforma boti",
-            "бот платформы"),
+            "бот платформы",
+            "platform bot"),
         ["owner.receipts_unavailable"] = new(
             "To'lov cheklari saqlagichi (R2) ishlamayapti: {problem}. Mijozlar chek yubora olmaydi yoki oshpaz uni ocha olmaydi. R2 tokenining cheklar bucket'iga ruxsatini va R2_RECEIPTS_BUCKET ni tekshiring.",
-            "Хранилище чеков оплаты (R2) не работает: {problem}. Клиенты не могут отправить чек, или повар не может его открыть. Проверьте доступ токена R2 к бакету чеков и R2_RECEIPTS_BUCKET."),
+            "Хранилище чеков оплаты (R2) не работает: {problem}. Клиенты не могут отправить чек, или повар не может его открыть. Проверьте доступ токена R2 к бакету чеков и R2_RECEIPTS_BUCKET.",
+            "The payment receipt store (R2) is not working: {problem}. Customers cannot send a receipt, or the cook cannot open it. Check the R2 token's access to the receipts bucket and R2_RECEIPTS_BUCKET."),
         ["owner.report.cook"] = new(
             "{mark}  {cook}: {orders} buyurtma{addresses}",
-            "{mark}  {cook}: заказов {orders}{addresses}"),
+            "{mark}  {cook}: заказов {orders}{addresses}",
+            "{mark}  {cook}: orders {orders}{addresses}"),
         ["owner.report.day_off"] = new(
             ", dam olish kuni",
-            ", выходной"),
+            ", выходной",
+            ", day off"),
         ["owner.report.errors"] = new(
             "Xatolar: {errors} (bot guruhdan chiqarilgan: {removed})",
-            "Ошибки: {errors} (бот удалён из группы: {removed})"),
+            "Ошибки: {errors} (бот удалён из группы: {removed})",
+            "Errors: {errors} (bot removed from a group: {removed})"),
         ["owner.report.no_cooks"] = new(
             "Oshpazlar yo'q.",
-            "Поваров нет."),
+            "Поваров нет.",
+            "No cooks."),
         ["owner.report.no_menu_days"] = new(
             ", {days} ish kunidan beri menyu yo'q",
-            ", нет меню рабочих дней: {days}"),
+            ", нет меню рабочих дней: {days}",
+            ", work days without a menu: {days}"),
         ["owner.report.personal"] = new(
             "shaxsiy {count}",
-            "личные {count}"),
+            "личные {count}",
+            "personal {count}"),
         ["owner.report.title"] = new(
             "Bugun, {date}",
-            "Сегодня, {date}"),
+            "Сегодня, {date}",
+            "Today, {date}"),
         ["owner.report.totals"] = new(
             "Faol oshpazlar: {active}/{cooks} | Buyurtmalar: {orders} | GMV: {gmv} so'm",
-            "Активные повара: {active}/{cooks} | Заказы: {orders} | GMV: {gmv} сум"),
+            "Активные повара: {active}/{cooks} | Заказы: {orders} | GMV: {gmv} сум",
+            "Active cooks: {active}/{cooks} | Orders: {orders} | GMV: {gmv} UZS"),
         ["owner.report.trial_item"] = new(
             "{cook} ({days} kun)",
-            "{cook} ({days} дн.)"),
+            "{cook} ({days} дн.)",
+            "{cook} ({days} d)"),
         ["owner.report.trials"] = new(
             "Sinov tugayapti: {list}",
-            "Пробный период заканчивается: {list}"),
+            "Пробный период заканчивается: {list}",
+            "Trial ending: {list}"),
         ["owner.stats"] = new(
             """
             Bugun, {date}: faol oshpazlar {active}/{cooks}, buyurtmalar {orders}, GMV {gmv} so'm
@@ -500,117 +672,159 @@ public static class DefaultTemplates
             Сегодня, {date}: активные повара {active}/{cooks}, заказы {orders}, GMV {gmv} сум
             7 дней: активны за неделю {weekly}/{cooks}, заказы {orders7}, GMV {gmv7} сум
             На пробном: {trials} | MRR: {mrr} сум
+            """,
+            """
+            Today, {date}: active cooks {active}/{cooks}, orders {orders}, GMV {gmv} UZS
+            7 days: active this week {weekly}/{cooks}, orders {orders7}, GMV {gmv7} UZS
+            On trial: {trials} | MRR: {mrr} UZS
             """),
         ["owner.status.active"] = new(
             "faol",
-            "активен"),
+            "активен",
+            "active"),
         ["owner.status.churned"] = new(
             "ketgan",
-            "ушёл"),
+            "ушёл",
+            "churned"),
         ["owner.status.past_due"] = new(
             "to'lov kechikkan",
-            "просрочена оплата"),
+            "просрочена оплата",
+            "payment overdue"),
         ["owner.status.suspended"] = new(
             "to'xtatilgan",
-            "приостановлен"),
+            "приостановлен",
+            "suspended"),
         ["owner.status.trial"] = new(
             "sinovda",
-            "пробный период"),
+            "пробный период",
+            "on trial"),
         ["owner.summary_failed"] = new(
             "{cook}: {date} deadline xulosasi oshpazga yuborilmadi ({error}).",
-            "{cook}: итоги приёма на {date} не доставлены повару ({error})."),
+            "{cook}: итоги приёма на {date} не доставлены повару ({error}).",
+            "{cook}: the order deadline summary for {date} was not delivered to the cook ({error})."),
         ["owner.token_revoked"] = new(
             "{cook}: @{username} botining tokeni ishlamayapti. Bot to'xtagan.",
-            "{cook}: токен бота @{username} не работает. Бот остановлен."),
+            "{cook}: токен бота @{username} не работает. Бот остановлен.",
+            "{cook}: the token of the bot @{username} does not work. The bot has stopped."),
         ["owner.trial_ended"] = new(
             "{cook}: sinov davri {date} kuni tugadi.",
-            "{cook}: пробный период закончился {date}."),
+            "{cook}: пробный период закончился {date}.",
+            "{cook}: the trial ended on {date}."),
         ["owner.trials.item"] = new(
             "{cook}: {days} kun qoldi ({date} gacha)",
-            "{cook}: осталось {days} дн. (до {date})"),
+            "{cook}: осталось {days} дн. (до {date})",
+            "{cook}: {days} d left (until {date})"),
         ["owner.trials.item_open"] = new(
             "{cook}: muddat belgilanmagan",
-            "{cook}: срок не задан"),
+            "{cook}: срок не задан",
+            "{cook}: no end date set"),
         ["owner.trials.item_over"] = new(
             "{cook}: sinov {date} da tugagan",
-            "{cook}: пробный период закончился {date}"),
+            "{cook}: пробный период закончился {date}",
+            "{cook}: trial ended on {date}"),
         ["owner.trials.none"] = new(
             "Sinovda oshpaz yo'q.",
-            "Поваров на пробном периоде нет."),
+            "Поваров на пробном периоде нет.",
+            "No cooks on trial."),
         ["owner.trials.title"] = new(
             "Sinovdagi oshpazlar:",
-            "Повара на пробном периоде:"),
+            "Повара на пробном периоде:",
+            "Cooks on trial:"),
         ["owner.unmatched_bot"] = new(
             "@{username} boti yaratildi (yaratuvchi Telegram ID: {creator}), lekin uni kutayotgan so'rov topilmadi: bog'lanmadi.",
-            "Бот @{username} создан (Telegram ID создателя: {creator}), но ожидающего запроса нет: не привязан."),
+            "Бот @{username} создан (Telegram ID создателя: {creator}), но ожидающего запроса нет: не привязан.",
+            "The bot @{username} was created (creator's Telegram ID: {creator}), but no request was waiting for it: not linked."),
         ["owner.webhook_unhealthy"] = new(
             "{bot} webhook'ida muammo: {pending} ta kutayotgan update, oxirgi xato: {error}",
-            "Проблема с вебхуком {bot}: ожидающих обновлений {pending}, последняя ошибка: {error}"),
+            "Проблема с вебхуком {bot}: ожидающих обновлений {pending}, последняя ошибка: {error}",
+            "Problem with the {bot} webhook: pending updates: {pending}, last error: {error}"),
         ["platform.add_to_group_button"] = new(
             "Guruhga qo'shish",
-            "Добавить в группу"),
+            "Добавить в группу",
+            "Add to group"),
         ["platform.admin_added"] = new(
             "Siz admin panelga support sifatida qo'shildingiz.",
-            "Вы добавлены в админ-панель как support."),
+            "Вы добавлены в админ-панель как support.",
+            "You have been added to the admin panel as support."),
         ["platform.ask_district"] = new(
             "Qaysi tumandansiz? Yozib yuboring.",
-            "В каком вы районе? Напишите."),
+            "В каком вы районе? Напишите.",
+            "Which district are you in? Type it."),
         ["platform.ask_name"] = new(
             "Ismingiz yoki oshxonangiz nomini yozing. U botingiz nomi bo'ladi (64 belgigacha).",
-            "Напишите ваше имя или название кухни. Это будет имя вашего бота (до 64 символов)."),
+            "Напишите ваше имя или название кухни. Это будет имя вашего бота (до 64 символов).",
+            "Type your name or your kitchen's name. It will be your bot's name (up to 64 characters)."),
         ["platform.ask_phone"] = new(
             "Telefon raqamingizni pastdagi tugma orqali yuboring.",
-            "Отправьте свой номер телефона кнопкой ниже."),
+            "Отправьте свой номер телефона кнопкой ниже.",
+            "Send your phone number with the button below."),
         ["platform.ask_photo"] = new(
             "Oshxonangiz yoki o'zingizning rasmingizni yuboring. U botingiz rasmi bo'ladi.",
-            "Отправьте фото вашей кухни или своё фото. Это будет фото вашего бота."),
+            "Отправьте фото вашей кухни или своё фото. Это будет фото вашего бота.",
+            "Send a photo of your kitchen or of yourself. It will be your bot's photo."),
         ["platform.bot_pending"] = new(
             "Siz ro'yxatdan o'tgansiz, lekin botingiz hali yaratilmagan. Tugmani bosing va Telegram'da tasdiqlang.",
-            "Вы зарегистрированы, но бот ещё не создан. Нажмите кнопку и подтвердите в Telegram."),
+            "Вы зарегистрированы, но бот ещё не создан. Нажмите кнопку и подтвердите в Telegram.",
+            "You are registered, but your bot has not been created yet. Tap the button and confirm in Telegram."),
         ["platform.bot_ready"] = new(
             "Botingiz tayyor: @{username}. Avval uni oching va Start bosing: xulosa, buyurtmalar va eslatmalar shu botga keladi. Keyin uni mijozlaringiz guruhiga qo'shing: menyu shu guruhga chiqadi.",
-            "Ваш бот готов: @{username}. Сначала откройте его и нажмите «Запустить» (Start): итоги, заказы и напоминания будут приходить в этот бот. Затем добавьте его в группу ваших клиентов: меню будет выходить в эту группу."),
+            "Ваш бот готов: @{username}. Сначала откройте его и нажмите «Запустить» (Start): итоги, заказы и напоминания будут приходить в этот бот. Затем добавьте его в группу ваших клиентов: меню будет выходить в эту группу.",
+            "Your bot is ready: @{username}. First open it and tap Start: the summary, orders and reminders will come to this bot. Then add it to your customers' group: the menu will be posted there."),
         ["platform.create_bot_button"] = new(
             "Botimni yaratish",
-            "Создать моего бота"),
+            "Создать моего бота",
+            "Create my bot"),
         ["platform.district_invalid"] = new(
             "Tuman nomi 1 dan 64 belgigacha bo'lsin.",
-            "Название района должно быть от 1 до 64 символов."),
+            "Название района должно быть от 1 до 64 символов.",
+            "The district name must be 1 to 64 characters."),
         ["platform.help"] = new(
             "Oshpazim: uy oshpazlari uchun buyurtma platformasi. /start — ro'yxatdan o'tish va botingiz holati. Support: {support}",
-            "Oshpazim: платформа заказов для домашних поваров. /start — регистрация и статус вашего бота. Support: {support}"),
+            "Oshpazim: платформа заказов для домашних поваров. /start — регистрация и статус вашего бота. Support: {support}",
+            "Oshpazim: an ordering platform for home cooks. /start — registration and your bot's status. Support: {support}"),
         ["platform.invite_invalid"] = new(
             "Taklif havolasi yaroqsiz, ishlatilgan yoki muddati o'tgan.",
-            "Ссылка-приглашение недействительна, уже использована или истекла."),
+            "Ссылка-приглашение недействительна, уже использована или истекла.",
+            "The invite link is invalid, already used or expired."),
         ["platform.language_prompt"] = new(
-            "Tilni tanlang / Выберите язык",
-            "Tilni tanlang / Выберите язык"),
+            "Tilni tanlang / Выберите язык / Choose a language",
+            "Tilni tanlang / Выберите язык / Choose a language",
+            "Tilni tanlang / Выберите язык / Choose a language"),
         ["platform.language_saved"] = new(
             "Til: o'zbekcha. Endi xabarlar o'zbek tilida keladi.",
-            "Язык: русский. Теперь сообщения будут приходить на русском."),
+            "Язык: русский. Теперь сообщения будут приходить на русском.",
+            "Language: English. Messages will now come in English."),
         ["platform.name_invalid"] = new(
             "Nom 1 dan 64 belgigacha bo'lsin. Qaytadan yozing.",
-            "Имя должно быть от 1 до 64 символов. Напишите ещё раз."),
+            "Имя должно быть от 1 до 64 символов. Напишите ещё раз.",
+            "The name must be 1 to 64 characters. Type it again."),
         ["platform.phone_button"] = new(
             "Telefonimni yuborish",
-            "Отправить мой телефон"),
+            "Отправить мой телефон",
+            "Send my phone"),
         ["platform.phone_invalid"] = new(
             "Faqat o'z raqamingizni pastdagi tugma orqali yuboring.",
-            "Отправьте только свой номер кнопкой ниже."),
+            "Отправьте только свой номер кнопкой ниже.",
+            "Send only your own number with the button below."),
         ["platform.photo_invalid"] = new(
             "Iltimos, rasm yuboring.",
-            "Пожалуйста, отправьте фото."),
+            "Пожалуйста, отправьте фото.",
+            "Please send a photo."),
         ["platform.register_button"] = new(
             "Men oshpazman",
-            "Я повар"),
+            "Я повар",
+            "I'm a cook"),
         ["platform.registered"] = new(
             "Tabriklaymiz, {name}! Siz ro'yxatdan o'tdingiz, sinov davri {trial_days} kun. Endi botingizni yarating: tugmani bosing va Telegram'da tasdiqlang.",
-            "Поздравляем, {name}! Вы зарегистрированы, пробный период — {trial_days} дн. Теперь создайте своего бота: нажмите кнопку и подтвердите в Telegram."),
+            "Поздравляем, {name}! Вы зарегистрированы, пробный период — {trial_days} дн. Теперь создайте своего бота: нажмите кнопку и подтвердите в Telegram.",
+            "Congratulations, {name}! You are registered, with a {trial_days}-day trial. Now create your bot: tap the button and confirm in Telegram."),
         ["platform.today_moved"] = new(
             "Bu endi botingizda: @{username}. Uni oching va {command} yozing.",
-            "Это теперь в вашем боте: @{username}. Откройте его и отправьте {command}."),
+            "Это теперь в вашем боте: @{username}. Откройте его и отправьте {command}.",
+            "This is now in your bot: @{username}. Open it and send {command}."),
         ["platform.welcome"] = new(
             "Assalomu alaykum! Bu Oshpazim — uy oshpazlari uchun buyurtma platformasi. Ro'yxatdan o'tsangiz, o'z botingiz bo'ladi: menyu mijozlaringiz guruhiga chiqadi, buyurtmalar, bonus va to'lovlar o'zi hisoblanadi.",
-            "Здравствуйте! Это Oshpazim — платформа заказов для домашних поваров. После регистрации у вас будет свой бот: меню выходит в группу ваших клиентов, заказы, бонусы и оплаты считаются сами."),
+            "Здравствуйте! Это Oshpazim — платформа заказов для домашних поваров. После регистрации у вас будет свой бот: меню выходит в группу ваших клиентов, заказы, бонусы и оплаты считаются сами.",
+            "Hello! This is Oshpazim — an ordering platform for home cooks. Once you register, you get your own bot: the menu is posted to your customers' group, and orders, bonuses and payments are counted automatically."),
     };
 }

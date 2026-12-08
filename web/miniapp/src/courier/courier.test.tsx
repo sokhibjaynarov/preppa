@@ -219,7 +219,7 @@ describe('courier page', () => {
   })
 
   describe('language switcher', () => {
-    const load = (language: 'uz' | 'ru') => fakeApi({ 'GET /api/courier/page': page({ language }), 'GET /api/maps/config': { styleUrl: null } })
+    const load = (language: 'uz' | 'ru' | 'en') => fakeApi({ 'GET /api/courier/page': page({ language }), 'GET /api/maps/config': { styleUrl: null } })
 
     it('starts in the cook’s language, with the matching option checked', async () => {
       renderPage(load('ru').api)
@@ -245,6 +245,22 @@ describe('courier page', () => {
 
       expect(await screen.findByRole('button', { name: "Yo'lga chiqdim" })).toBeInTheDocument()
       expect(screen.getByRole('radio', { name: "O'z" })).toBeChecked()
+    })
+
+    it('offers English too, and a saved English choice opens the page in English', async () => {
+      localStorage.setItem(languageKey, 'en')
+      renderPage(load('uz').api)
+
+      expect(await screen.findByRole('button', { name: "I'm on my way" })).toBeInTheDocument()
+      const group = screen.getByRole('radiogroup')
+      expect(within(group).getAllByRole('radio').map((radio) => radio.closest('label')?.textContent)).toEqual(["O'z", 'Рус', 'Eng'])
+      expect(within(group).getByRole('radio', { name: 'Eng' })).toBeChecked()
+    })
+
+    it('starts in English when the cook works in English', async () => {
+      renderPage(load('en').api)
+
+      expect(await screen.findByRole('button', { name: "I'm on my way" })).toBeInTheDocument()
     })
 
     it('ignores a saved value that is not a language', async () => {

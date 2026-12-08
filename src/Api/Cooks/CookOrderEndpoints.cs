@@ -333,8 +333,8 @@ public static class CookOrderEndpoints
             ("cook", cook),
             ("date", CookNotifications.Date(date)),
             ("items", string.Join(", ", items.Select(item => $"{item.Name} × {item.Qty}"))),
-            ("old", DeadlineSummary.Format(previousTotal)),
-            ("new", DeadlineSummary.Format(order.Total))) + await RefundLineAsync(texts, customer.Language, order.CookId, refunded, cancellationToken));
+            ("old", DeadlineSummary.Format(previousTotal, customer.Language)),
+            ("new", DeadlineSummary.Format(order.Total, customer.Language))) + await RefundLineAsync(texts, customer.Language, order.CookId, refunded, cancellationToken));
     }
 
     /// <summary>
@@ -372,7 +372,7 @@ public static class CookOrderEndpoints
     /// <summary>"X so'm sizga qaytariladi." after a cancel or edit that gave money back (no customer credit, step 10).</summary>
     private static async Task<string> RefundLineAsync(BotTexts texts, Language language, long cookId, long refunded, CancellationToken cancellationToken) =>
         refunded > 0
-            ? await texts.GetAsync("bot.order_refunded", language, cookId, cancellationToken, ("amount", DeadlineSummary.Format(refunded)))
+            ? await texts.GetAsync("bot.order_refunded", language, cookId, cancellationToken, ("amount", DeadlineSummary.Format(refunded, language)))
             : string.Empty;
 
     internal static List<OrderLine> Lines(List<OrderLineRequest>? items) =>

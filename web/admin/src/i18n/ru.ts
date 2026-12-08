@@ -669,4 +669,6 @@ export const ru: Record<MessageKey, string> = {
   'templates.resetDone': 'Стандартный текст возвращён',
   'templates.resetFailed': 'Не удалось вернуть. Попробуйте позже.',
   'audit.action.template.reset': 'Текст сообщения возвращён к стандартному',
+  'language.label': 'Язык',
+  'templates.enProfileNote': 'Профиль бота в Telegram (описание, краткое описание, кнопка Mini App) и команды (cmd.*) бывают только на узбекском и русском: английские тексты в Telegram не отправляются.',
 }

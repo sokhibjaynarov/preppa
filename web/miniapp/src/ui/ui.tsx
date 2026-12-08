@@ -123,7 +123,7 @@ export function Field({ label, hint, error, flush, ...input }: FieldProps) {
 /** How an empty picker reads: the time as "--:--", the date as the order day-month-year in the user's language. */
 function pickerPlaceholder(kind: 'date' | 'time'): string {
   if (kind === 'time') return '--:--'
-  return currentLanguage() === 'ru' ? 'дд.мм.гггг' : 'kk.oo.yyyy'
+  return { uz: 'kk.oo.yyyy', ru: 'дд.мм.гггг', en: 'dd.mm.yyyy' }[currentLanguage()]
 }
 
 /**

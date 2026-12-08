@@ -185,7 +185,8 @@ public sealed class MessageTemplateEditTests(ApiPostgresFixture fixture) : IAsyn
 
         Assert.Equal(HttpStatusCode.NotFound, (await EditAsync(owner, Prefix + "missing", "uz", "Salom")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await EditAsync(owner, cookOnly, "uz", "Yangi")).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await EditAsync(owner, key, "en", "Hello")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await EditAsync(owner, key, "fr", "Bonjour")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await EditAsync(owner, key, "en", "Hello")).StatusCode); // no English row
         Assert.Equal("Oshpaz matni", await WithDbAsync(Services, async db => await db.MessageTemplates.IgnoreQueryFilters([TenantFilter.Name])
             .Where(row => row.Key == cookOnly && row.Lang == Language.Uz).Select(row => row.Text).SingleAsync(Ct)));
     }
@@ -232,6 +233,37 @@ public sealed class MessageTemplateEditTests(ApiPostgresFixture fixture) : IAsyn
         }
     }
 
+    /// <summary>Step 18: the English texts are listed, edited and reset like the others (<c>lang=en</c>).</summary>
+    [Fact]
+    public async Task English_ListEditReset()
+    {
+        Assert.True(DefaultTemplates.TryGet(CatalogKey, Language.En, out var standard));
+        using var owner = await OwnerAsync();
+        try
+        {
+            var listed = (await owner.GetFromJsonAsync<JsonObject>($"/api/admin/templates?prefix={CatalogKey}&lang=en", Ct))!["items"]!.AsArray().Single()!;
+            Assert.Equal("en", listed["lang"]!.GetValue<string>());
+            Assert.Equal(standard, listed["text"]!.GetValue<string>());
+            Assert.True(listed["isDefault"]!.GetValue<bool>());
+
+            Assert.Equal(HttpStatusCode.OK, (await EditAsync(owner, CatalogKey, "en", "Post failed in {group}")).StatusCode);
+            Assert.Equal("Post failed in {group}", await TextAsync(Services, CatalogKey, Language.En));
+            Assert.Equal(HttpStatusCode.BadRequest, (await EditAsync(owner, CatalogKey, "en", "Post failed")).StatusCode); // {group} lost
+            var audit = await WithDbAsync(Services, async db => await db.AuditLog.IgnoreQueryFilters([TenantFilter.Name])
+                .Where(entry => entry.Action == "template.update" && entry.EntityId == CatalogKey + ":en")
+                .OrderByDescending(entry => entry.Id).FirstOrDefaultAsync(Ct));
+            Assert.NotNull(audit);
+
+            using var reset = await ResetAsync(owner, CatalogKey, "en");
+            Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
+            Assert.Equal(standard, await TextAsync(Services, CatalogKey, Language.En));
+        }
+        finally
+        {
+            await RestoreAsync(Services, CatalogKey, Language.En);
+        }
+    }
+
     [Fact]
     public async Task Reset_AlreadyStandard_200_NoAudit()
     {
@@ -256,7 +288,7 @@ public sealed class MessageTemplateEditTests(ApiPostgresFixture fixture) : IAsyn
 
         Assert.Equal(HttpStatusCode.NotFound, (await ResetAsync(owner, key, "uz")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await ResetAsync(owner, Prefix + "missing", "uz")).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await ResetAsync(owner, CatalogKey, "en")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await ResetAsync(owner, CatalogKey, "fr")).StatusCode);
         Assert.Equal("Salom", await TextAsync(Services, key, Language.Uz));
     }
 

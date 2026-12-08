@@ -35,6 +35,15 @@ describe('step 12 reports: data, route and texts', () => {
     expect(formatPeriod('month', '2026-02-01', '2026-02-28')).toBe('февраль 2026')
   })
 
+  it('names a day, a week and a month in English', () => {
+    setLanguage('en')
+    expect(formatPeriod('day', '2026-12-05', '2026-12-05')).toBe('Dec 5')
+    expect(formatPeriod('week', '2026-12-01', '2026-12-07')).toBe('Dec 1–7')
+    expect(formatPeriod('week', '2026-11-30', '2026-12-06')).toBe('Nov 30 – Dec 6')
+    expect(formatPeriod('week', '2026-12-28', '2027-01-03')).toBe('Dec 28 – Jan 3')
+    expect(formatPeriod('month', '2026-12-01', '2026-12-31')).toBe('December 2026')
+  })
+
   it('shows a negative amount with a real minus, never clipped to zero', () => {
     expect(money(-10000)).toBe('−10 000')
     expect(money(-900)).toBe('−900')
@@ -43,8 +52,8 @@ describe('step 12 reports: data, route and texts', () => {
     expect(t('sum', { sum: money(-10000) })).toBe("−10 000 so'm")
   })
 
-  it('has every report text in both languages', () => {
-    for (const language of ['uz', 'ru'] as const) {
+  it('has every report text in every language', () => {
+    for (const language of ['uz', 'ru', 'en'] as const) {
       setLanguage(language)
       for (const key of ['reportsTitle', 'reportsSales', 'reportsNet', 'reportsUnpaid', 'reportsPersonal', 'reportsEmpty'] as const) {
         expect(t(key)).not.toBe(key)

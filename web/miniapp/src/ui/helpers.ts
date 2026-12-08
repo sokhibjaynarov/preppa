@@ -18,9 +18,9 @@ function hasKey(key: string): key is MessageKey {
   return t(key as MessageKey) !== key
 }
 
-/** Digits of a number field; empty → null. */
+/** Digits of a number field ("30 000", or "30,000" in English); empty → null. */
 export function toNumber(value: string): number | null {
-  const digits = value.replace(/\s/g, '')
+  const digits = value.replace(/[\s,]/g, '')
   return digits === '' ? null : Number(digits)
 }
 

@@ -37,8 +37,6 @@ public sealed record RenderedMenuPost(string Text, IReadOnlyList<string> PhotoKe
 /// </summary>
 public sealed class MenuPostRenderer(OshpazimDbContext db, GroupRefs groupRefs, TimeProvider time)
 {
-    private static readonly NumberFormatInfo Money = new() { NumberGroupSeparator = " ", NumberGroupSizes = [3] };
-
     /// <summary>Telegram's limit for a photo caption.</summary>
     public const int MaxCaption = 1024;
 
@@ -108,7 +106,7 @@ public sealed class MenuPostRenderer(OshpazimDbContext db, GroupRefs groupRefs, 
                 lines.Add(new PostLine(Fill(texts, item.IsSet ? "menu_post.sets_header" : "menu_post.dishes_header"), LineKind.Header));
             }
 
-            var line = new StringBuilder(Fill(texts, "menu_post.dish", ("name", item.Name), ("price", item.Price.ToString("#,0", Money))));
+            var line = new StringBuilder(Fill(texts, "menu_post.dish", ("name", item.Name), ("price", Deadlines.DeadlineSummary.Format(item.Price, group.Language))));
             var state = pool.State(item.Id);
             if (state.SoldOut)
             {

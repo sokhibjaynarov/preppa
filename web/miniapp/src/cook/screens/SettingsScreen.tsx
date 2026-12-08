@@ -144,6 +144,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
             options={[
               { value: 'uz', label: t('lang_uz') },
               { value: 'ru', label: t('lang_ru') },
+            { value: 'en', label: t('lang_en') },
             ]}
           />
         </Section>

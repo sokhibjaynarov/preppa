@@ -3,15 +3,13 @@ import { useState } from 'react'
 import type { CustomerAddress, CustomerMe, CustomerProfilePatch } from '../../api/customerTypes.ts'
 import type { Language } from '../../api/types.ts'
 import { useSave } from '../../api/useSave.ts'
-import { t } from '../../i18n/index.ts'
+import { languages, t } from '../../i18n/index.ts'
 import { addressDetails, addressTitle } from '../../ui/address.ts'
 import { StatusPill } from '../../ui/display.tsx'
 import { Button, Check, Confirm, Field, Loading, Screen, Section, Select, Status } from '../../ui/ui.tsx'
 import { customerKeys, useCustomerAddresses, useMe } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
 import { CustomerError } from '../ui.tsx'
-
-const languages: Language[] = ['uz', 'ru']
 
 /**
  * "Manzillarim": the customer's own addresses (add, edit, deactivate) and the shared ones they may use (their default

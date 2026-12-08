@@ -102,8 +102,9 @@ function screenFor(route: CookRoute) {
 }
 
 /**
- * An admin acting as the cook reads the panel in the cook's language (the profile's), not in their own Telegram's;
- * until the settings arrive, the default one.
+ * The panel speaks the cook's saved language (settings), which wins over Telegram's `language_code`: English is only
+ * ever a choice there (step 18). An admin acting as the cook reads it in the cook's language too, not in their own
+ * Telegram's. Until the settings arrive, the default one.
  */
 function CookLanguage({ onLanguage }: { onLanguage: (language: Language) => void }) {
   const language = useSettings().data?.language
@@ -160,7 +161,7 @@ export function CookApp({
     <ApiContext value={api}>
       <CustomerPreviewContext value={onCustomerPreview ?? null}>
       <NavigationContext value={navigation}>
-        {impersonation && <CookLanguage onLanguage={changeLanguage} />}
+        <CookLanguage onLanguage={changeLanguage} />
         {/* `key` re-renders the tree when the language changes: t() reads it at render time. */}
         <ToastProvider>
         <div lang={language} key={language}>

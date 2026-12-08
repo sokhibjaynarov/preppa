@@ -26,6 +26,8 @@ public sealed class TemplateTextMigrationTests(PostgresFixture fixture)
 
     private const string BeforeRemoveCredit = "20261207115855_SetTexts";
 
+    private const string BeforeEnglish = "20261208071028_RemoveCredit";
+
     private const string OwnerText = "Kirish: {value}";
 
     private const string OwnerReminder = "{cook}: долг {amount} сум.{card}";
@@ -160,6 +162,58 @@ public sealed class TemplateTextMigrationTests(PostgresFixture fixture)
         Assert.Contains("{cook}: расчёт.", await TextAsync(database.ConnectionString, "bot.debt_statement", "ru"), StringComparison.Ordinal);
         Assert.Contains("bonus va qarzlar", await TextAsync(database.ConnectionString, "platform.welcome", "uz"), StringComparison.Ordinal);
         Assert.Equal("Привет!", await TextAsync(database.ConnectionString, "platform.welcome", "ru"));
+    }
+
+    /// <summary>
+    /// Step 18: <c>English</c> lets users, groups and templates take <c>en</c>, writes an English row for every shared
+    /// template, adds the third picker button and names English in the language question, keeping an owner's edit with a
+    /// warning. <c>Down</c> removes every English row and moves English users and groups back to Uzbek.
+    /// </summary>
+    [Fact]
+    public async Task English_AddsEnglishRows_ExtendsThePrompt_KeepsTheOwnersEdit_AndDownGoesBackToUzbek()
+    {
+        await using var database = await DatabaseAsync();
+        await database.Services.ApplyMigrationsAsync(Ct, BeforeEnglish);
+        await OwnerEditsAsync(database.ConnectionString, "bot.language_prompt", "ru", "Язык?");
+        var refused = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(database.ConnectionString,
+            "INSERT INTO users (id, first_name, language, telegram_user_id) VALUES (960009, 'Early', 'en', 960009)"));
+        Assert.Equal(PostgresErrorCodes.CheckViolation, refused.SqlState);
+
+        await database.Services.ApplyMigrationsAsync(Ct);
+
+        const string Prompt = "Tilni tanlang / Выберите язык / Choose a language";
+        Assert.Equal(Prompt, await TextAsync(database.ConnectionString, "platform.language_prompt", "uz"));
+        Assert.Equal(Prompt, await TextAsync(database.ConnectionString, "platform.language_prompt", "ru"));
+        Assert.Equal(Prompt, await TextAsync(database.ConnectionString, "bot.language_prompt", "uz"));
+        Assert.Equal("Язык?", await TextAsync(database.ConnectionString, "bot.language_prompt", "ru"));
+        Assert.Equal("English", await TextAsync(database.ConnectionString, "language.button_en", "uz"));
+        Assert.Equal("English", await TextAsync(database.ConnectionString, "language.button_en", "ru"));
+        Assert.Equal("English", await TextAsync(database.ConnectionString, "language.button_en", "en"));
+        Assert.Equal(
+            await ScalarAsync(database.ConnectionString, "SELECT count(*)::text FROM message_templates WHERE cook_id IS NULL AND lang = 'uz'"),
+            await ScalarAsync(database.ConnectionString, "SELECT count(*)::text FROM message_templates WHERE cook_id IS NULL AND lang = 'en'"));
+        var warning = Assert.Single(database.Logs.Entries, entry => entry.Level == LogLevel.Warning && entry.Category == typeof(DatabaseMigrator).FullName);
+        Assert.Contains("bot.language_prompt", warning.Message, StringComparison.Ordinal);
+
+        await ExecuteAsync(database.ConnectionString, """
+            INSERT INTO users (id, first_name, language, telegram_user_id) VALUES (960001, 'Aziza', 'en', 960001);
+            INSERT INTO cooks (id, owner_user_id, display_name, status, work_days, default_delivery_fee)
+                VALUES (960001, 960001, 'Aziza oshxonasi', 'active', '{1,2,3,4,5}', 0);
+            INSERT INTO cook_bots (id, cook_id, bot_id, username, token_encrypted, webhook_secret, status, has_main_web_app)
+                VALUES (960001, 960001, 960001, 'aziza_bot', '\x00'::bytea, 'secret', 'active', false);
+            INSERT INTO tg_groups (id, cook_id, cook_bot_id, chat_id, title, bot_status, linked_at, language)
+                VALUES (960001, 960001, 960001, -960001, 'IT Park', 'member', now(), 'en');
+            INSERT INTO message_templates (cook_id, key, lang, text) VALUES (960001, 'bot.start', 'en', 'Hi!');
+            """);
+
+        await database.MigrateToAsync(BeforeEnglish);
+
+        Assert.Equal("uz", await ScalarAsync(database.ConnectionString, "SELECT language FROM users WHERE id = 960001"));
+        Assert.Equal("uz", await ScalarAsync(database.ConnectionString, "SELECT language FROM tg_groups WHERE id = 960001"));
+        Assert.Equal("0", await ScalarAsync(database.ConnectionString,
+            "SELECT count(*)::text FROM message_templates WHERE lang = 'en' OR key = 'language.button_en'"));
+        Assert.Equal("Tilni tanlang / Выберите язык", await TextAsync(database.ConnectionString, "platform.language_prompt", "ru"));
+        Assert.Equal("Язык?", await TextAsync(database.ConnectionString, "bot.language_prompt", "ru"));
     }
 
     /// <summary>

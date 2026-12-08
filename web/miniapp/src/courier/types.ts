@@ -2,7 +2,7 @@ import type { AddressKind, OrderStatus } from '../api/types.ts'
 
 /** `GET /api/courier/page`: the server's whitelist (no comment, gift, price, balance or card). */
 export type CourierPageData = {
-  language: 'uz' | 'ru'
+  language: 'uz' | 'ru' | 'en'
   cookName: string
   courierName: string | null
   menuDate: string

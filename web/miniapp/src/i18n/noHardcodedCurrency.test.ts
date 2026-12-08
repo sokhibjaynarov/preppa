@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 // The currency name comes from the i18n files: a literal in a component stays Uzbek in the Russian UI.
-const currencyWord = /so'm|soʻm|so‘m|so’m|сум/i
+const currencyWord = /so'm|soʻm|so‘m|so’m|сум|\bUZS\b/i
 
 const sources = import.meta.glob<string>(
   ['/src/**/*.{ts,tsx}', '!/src/**/*.test.{ts,tsx}', '!/src/i18n/**'],

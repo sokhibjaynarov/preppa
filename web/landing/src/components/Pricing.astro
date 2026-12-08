@@ -1,10 +1,11 @@
 ---
 import { config } from '../config'
 import { t } from '../i18n'
+import { formatPrice } from '../lib/landing-config'
 import type { Lang } from '../i18n'
 interface Props { lang: Lang }
 const { lang } = Astro.props
-const price = config.priceMonthly
+const price = config.priceMonthly ? formatPrice(config.priceMonthly, lang) : null
 const inc = (['priceInc1', 'priceInc2', 'priceInc3', 'priceInc4'] as const).map((k) => t(lang, k))
 ---
 <section class="section" id="narx" aria-labelledby="price-title">
