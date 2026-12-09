@@ -182,6 +182,7 @@ const summary = {
 
 const customerRow = (id: number, firstName: string, debt: number) => ({
   id, userId: 100 + id, firstName, phone: null, addressId: 3, managedByCook: false, debt, ledgerBalance: -debt, canMessage: true,
+  addressName: 'IT Park', orderCount: 8, lastOrderDate: '2026-12-08',
 })
 const customers = [
   customerRow(1, 'Gulnora', 382000), customerRow(2, 'Kamola', 379000), customerRow(3, 'Aziz', 266000), customerRow(4, 'Jasur', 214000),

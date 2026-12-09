@@ -22,7 +22,7 @@ namespace Oshpazim.Api.Cooks;
 /// <param name="CanMessage">The cook's bot may write to them (Telegram customer who allowed it).</param>
 public sealed record CookCustomerListItem(
     long Id, long UserId, string FirstName, string? Phone, long? AddressId, bool ManagedByCook,
-    long Debt, long LedgerBalance, bool CanMessage);
+    long Debt, long LedgerBalance, bool CanMessage, string? AddressName, int OrderCount, DateOnly? LastOrderDate);
 
 /// <param name="Paid">Paid on it so far (from the ledger); <paramref name="Remaining"/> is what is left.</param>
 public sealed record UnpaidOrderView(long OrderId, long MenuId, DateOnly MenuDate, long Total, long Paid, long Remaining);
@@ -40,6 +40,9 @@ public sealed record CustomerDebtDetail(
     bool CanMessage,
     long Debt,
     long LedgerBalance,
+    string? AddressName,
+    int OrderCount,
+    DateOnly? LastOrderDate,
     List<UnpaidOrderView> UnpaidOrders,
     List<PaymentView> Payments,
     List<PersonalAddressResponse> Addresses);
@@ -98,7 +101,7 @@ public static class CookCustomerDebtEndpoints
             return new CookCustomerListItem(
                 row.Id, row.UserId, row.FirstName, viewer.Phone(row.Phone), row.DefaultAddressId, row.TelegramUserId == null,
                 debt.Total, debt.LedgerBalance,
-                hasBot && row.CanMessage && row.TelegramUserId != null && !row.Deleted);
+                hasBot && row.CanMessage && row.TelegramUserId != null && !row.Deleted, null, 0, null);
         });
         if (debtOnly)
         {
@@ -143,7 +146,7 @@ public static class CookCustomerDebtEndpoints
 
         return new CustomerDebtDetail(
             customer.Id, customer.FirstName, viewer.Phone(customer.Phone), customer.TelegramUserId == null, canMessage,
-            debt.Total, debt.LedgerBalance,
+            debt.Total, debt.LedgerBalance, null, 0, null,
             unpaid.Select(order => new UnpaidOrderView(order.OrderId, order.MenuId, order.MenuDate, order.Total, order.Paid, order.Remaining)).ToList(),
             payments, addresses.Select(address => AddressView.ForCook(address, viewer)).ToList());
     }

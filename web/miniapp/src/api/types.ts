@@ -209,6 +209,11 @@ export type CookCustomerRow = Customer & {
   debt: number
   ledgerBalance: number
   canMessage: boolean
+  /** The customer's default address ("IT Park", "Uy"); null when none, inactive, or a personal one hidden from an admin. */
+  addressName: string | null
+  /** Orders that were not cancelled, and the menu date (`yyyy-MM-dd`) of the latest one. */
+  orderCount: number
+  lastOrderDate: string | null
 }
 
 export type UnpaidOrder = { orderId: number; menuId: number; menuDate: string; total: number; paid: number; remaining: number }
@@ -225,6 +230,9 @@ export type CustomerDebtDetail = {
   canMessage: boolean
   debt: number
   ledgerBalance: number
+  addressName: string | null
+  orderCount: number
+  lastOrderDate: string | null
   unpaidOrders: UnpaidOrder[]
   payments: CustomerPayment[]
   addresses: PersonalAddress[]
