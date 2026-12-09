@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Net.Http.Json;
 using System.Reflection;
@@ -47,6 +48,20 @@ public sealed class CourierPageTests(ApiPostgresFixture fixture)
         Assert.Equal((AddressKind.Personal, "Bobur", await world.PhoneAsync(Services, world.Bobur), CourierWorld.HomeText),
             (home.Kind, home.ContactName, home.Phone, home.AddressText));
         Assert.Equal([("Plov", 2)], Assert.Single(home.Orders).Lines.Select(line => (line.Name, line.Qty)));
+    }
+
+    [Fact]
+    public async Task Page_LeavesOutTaxiOrders_TheCookSendsThemByTaxi()
+    {
+        var world = await CourierWorld.CreateAsync(fixture);
+        await CourierWorld.WithDbAsync(Services, world.CookId, db => db.Orders.Where(order => order.Id == world.SardorOrder)
+            .ExecuteUpdateAsync(set => set.SetProperty(order => order.Fulfillment, OrderFulfillment.Taxi), Ct));
+        var (_, token) = await world.LinkAsync(Services, world.ItParkId);
+        using var client = CourierWorld.Client(fixture, token);
+
+        var page = (await client.GetFromJsonAsync<CourierPageResponse>("/api/courier/page", CourierWorld.Json(Services), Ct))!;
+
+        Assert.Equal([world.DilnozaOrder], Assert.Single(page.Stops).Orders.Select(order => order.Id));
     }
 
     [Fact]

@@ -133,7 +133,11 @@ public sealed class CourierPage(OshpazimDbContext db, DeadlineSummary summary)
     public async Task<CourierPageResponse> LoadAsync(CourierScope scope, CancellationToken cancellationToken)
     {
         var data = await summary.LoadAsync(scope.MenuId, scope.CookId, cancellationToken);
-        var orders = data.Orders.Where(order => order.AddressId is long addressId && scope.Covers(addressId)).ToList();
+        // Taxi and pickup orders never reach the courier (step 19); a stop left with only taxi orders is not a stop.
+        var orders = data.Orders.Where(order => order.Fulfillment == OrderFulfillment.Delivery
+            && order.AddressId is long addressId && scope.Covers(addressId)).ToList();
+        var taxiOnly = data.Orders.Where(order => order.AddressId is not null).GroupBy(order => order.AddressId!.Value)
+            .Where(group => group.All(order => order.Fulfillment == OrderFulfillment.Taxi)).Select(group => group.Key).ToHashSet();
         var ids = orders.Select(order => order.Id).ToList();
         var statuses = await db.Orders.Where(order => ids.Contains(order.Id))
             .ToDictionaryAsync(order => order.Id, order => order.Status, cancellationToken);
@@ -159,7 +163,7 @@ public sealed class CourierPage(OshpazimDbContext db, DeadlineSummary summary)
                 statuses[order.Id], cash, remaining, pending.TryGetValue(order.Id, out var marked) ? marked : null);
         }
 
-        var stops = data.AddressesInOrder.Where(address => scope.Covers(address.Id)).Select(address =>
+        var stops = data.AddressesInOrder.Where(address => scope.Covers(address.Id) && !taxiOnly.Contains(address.Id)).Select(address =>
         {
             var here = orders.Where(order => order.AddressId == address.Id)
                 .OrderBy(order => order.CustomerName, StringComparer.Ordinal).ThenBy(order => order.Id)
