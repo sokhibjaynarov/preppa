@@ -91,11 +91,12 @@ for (const width of WIDTHS) {
       }
       const taxi = { ...order, id: 32, customerName: 'Aziz', addressId: 30, addressName: 'Uy', fulfillment: 'taxi', customerPaysDriver: true }
       const closed = menu({ status: 'closed', date: '2026-12-09' })
-      await openApp(page, width, { ...cook, '/api/cook/today': today({ date: '2026-12-09', menu: closed, orders: 2, total: 120000, pickupOrders: 1, taxiOrders: 1 }), '/api/cook/menus/5/orders': { orders: [order, taxi], dishes: [], addresses: [] } })
+      await openApp(page, width, { ...cook, '/api/cook/today': today({ date: '2026-12-09', menu: closed, orders: 2, total: 120000, pickupOrders: 1, taxiOrders: 1 }), '/api/cook/menus/5': closed, '/api/cook/menus/5/orders': { orders: [order, taxi], dishes: [{ menuItemId: 11, name: 'Plov', qty: 4 }], addresses: [] } })
       await expect(page.getByText('Olib ketish: 1')).toBeVisible()
       await page.getByRole('navigation').getByRole('button', { name: 'Buyurtmalar', exact: true }).click()
       await expect(page.getByRole('button', { name: 'Tayyor', exact: true })).toBeVisible()
       await expect(page.getByText('Yetkazish: taksi')).toBeVisible()
+      await expect(page.getByText('status_', { exact: false })).toHaveCount(0)
       await expectLayout(page, 'Buyurtmalar: olib ketish va taksi')
       await shoot(page, width, 'K3-cook-orders-pickup-taxi')
     })
