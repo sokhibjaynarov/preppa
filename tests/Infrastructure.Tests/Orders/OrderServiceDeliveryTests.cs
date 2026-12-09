@@ -1,0 +1,247 @@
+using Microsoft.EntityFrameworkCore;
+using Oshpazim.Domain.Cooks;
+using Oshpazim.Domain.Delivery;
+using Oshpazim.Domain.Menus;
+using Oshpazim.Domain.Orders;
+using Oshpazim.Infrastructure.Orders;
+
+namespace Oshpazim.Infrastructure.Tests.Orders;
+
+/// <summary>
+/// 19-qadam "Yetkazish shartlari": the order's delivery fee comes from the cook's terms (the same for every address),
+/// is computed on the server and frozen on the order; pickup orders have no address and no fee; taxi orders carry no
+/// fee (the customer pays the driver).
+/// </summary>
+public sealed class OrderServiceDeliveryTests(PostgresFixture fixture)
+{
+    // The seed's kitchen; the personal address (41.2995, 69.2401) is 3.6 km away in a straight line.
+    private const double KitchenLat = 41.3111;
+    private const double KitchenLng = 69.2797;
+
+    private readonly TestClock _clock = new(OrderSeed.Now);
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static readonly IReadOnlySet<long> NoGroup = new HashSet<long>();
+
+    [Fact]
+    public async Task Distance_FeeFromTheStraightLineKm_RoundedTo100_SharedAndPersonalAlike()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct, customers: 2);
+        await SetTermsAsync(seed, Distance);
+        var home = await OrderSeed.AddPersonalAddressAsync(fixture, seed.CookId, seed.Customers[0], Ct);
+
+        var personal = await CustomerPlaceAsync(seed, 0, home);
+        Assert.Null(personal.Error);
+        Assert.Equal((OrderFulfillment.Delivery, 3.6m, 17_200L, 30_000L + 17_200), (personal.Order!.Fulfillment, personal.Order.DeliveryKm, personal.Order.DeliveryFee, personal.Order.Total));
+
+        // The shared address (41.3111, 69.2797) is the kitchen itself: 0 km, the base fee only. No address has a fee of its own.
+        var shared = await CustomerPlaceAsync(seed, 1, seed.AddressId);
+        Assert.Equal((0m, 10_000L), (shared.Order!.DeliveryKm, shared.Order.DeliveryFee));
+    }
+
+    [Fact]
+    public async Task Distance_PastTheRadius_IsRefused()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct);
+        await SetTermsAsync(seed, terms => { Distance(terms); terms.MaxRadiusKm = 3m; });
+        var home = await OrderSeed.AddPersonalAddressAsync(fixture, seed.CookId, seed.Customers[0], Ct);
+
+        Assert.Equal(OrderError.OutsideRadius, (await CustomerPlaceAsync(seed, 0, home)).Error);
+    }
+
+    [Fact]
+    public async Task FreeCondition_Portions_MakesItFree()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct);
+        await SetTermsAsync(seed, terms => { Distance(terms); terms.FreeFromPortions = 2; });
+        var home = await OrderSeed.AddPersonalAddressAsync(fixture, seed.CookId, seed.Customers[0], Ct);
+
+        var two = await CustomerPlaceAsync(seed, 0, home, lines: [(seed.PlovItemId, 1), (seed.SaladItemId, 1)]);
+        Assert.Equal((0L, 42_000L), (two.Order!.DeliveryFee, two.Order.Total));
+    }
+
+    [Fact]
+    public async Task Pickup_NoAddress_NoFee_TheSnapshotIsThePickupPlace()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct);
+        await SetTermsAsync(seed, terms => { terms.PickupEnabled = true; terms.PickupText = "Amir Temur 12"; terms.PickupLandmark = "Yashil darvoza"; });
+
+        var result = await CustomerPlaceAsync(seed, 0, addressId: null, pickup: true);
+
+        Assert.Null(result.Error);
+        Assert.Equal((OrderFulfillment.Pickup, (long?)null, 0L, 30_000L), (result.Order!.Fulfillment, result.Order.AddressId, result.Order.DeliveryFee, result.Order.Total));
+        var snapshot = AddressSnapshot.Parse(result.Order.AddressSnapshot);
+        Assert.Equal(("Amir Temur 12", "Yashil darvoza", AddressKind.Shared), (snapshot.Name, snapshot.Landmark, snapshot.Kind));
+    }
+
+    [Fact]
+    public async Task Pickup_WhenTheCookHasNone_IsRefused_DeliveryWithoutAnAddressToo()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct);
+
+        Assert.Equal(OrderError.PickupUnavailable, (await CustomerPlaceAsync(seed, 0, addressId: null, pickup: true)).Error);
+        Assert.Equal(OrderError.AddressRequired, (await CustomerPlaceAsync(seed, 0, addressId: null)).Error);
+    }
+
+    [Fact]
+    public async Task Taxi_TheCustomerPaysTheDriver_NothingInTheTotal()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct);
+        await SetTermsAsync(seed, terms => terms.Mode = DeliveryMode.Taxi);
+
+        var result = await CustomerPlaceAsync(seed, 0, seed.AddressId);
+
+        Assert.Equal((OrderFulfillment.Taxi, true, 0L, 30_000L), (result.Order!.Fulfillment, result.Order.CustomerPaysDriver, result.Order.DeliveryFee, result.Order.Total));
+    }
+
+    [Fact]
+    public async Task Taxi_FreeConditionMet_TheCookPays()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct);
+        await SetTermsAsync(seed, terms => { terms.Mode = DeliveryMode.Taxi; terms.FreeFromSubtotal = 30_000; });
+
+        var result = await CustomerPlaceAsync(seed, 0, seed.AddressId);
+
+        Assert.Equal((OrderFulfillment.Taxi, false, 0L), (result.Order!.Fulfillment, result.Order.CustomerPaysDriver, result.Order.DeliveryFee));
+    }
+
+    [Fact]
+    public async Task FeeIsFrozen_UntilTheAddressTheTypeOrTheLinesChange()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct);
+        await SetTermsAsync(seed, terms => { terms.PickupEnabled = true; terms.PickupText = "Amir Temur 12"; });
+        var placed = await CustomerPlaceAsync(seed, 0, seed.AddressId);
+        var orderId = placed.Order!.Id;
+        Assert.Equal(5_000, placed.Order.DeliveryFee);
+
+        await SetTermsAsync(seed, terms => terms.FixedFee = 9_000);
+
+        // Only the comment changes: the fee stays.
+        var comment = await CustomerChangeAsync(seed, orderId, seed.AddressId, comment: "Eshik oldida", lines: [(seed.PlovItemId, 1)]);
+        Assert.Equal(5_000, comment.Order!.DeliveryFee);
+
+        // The lines change: today's terms (19-qadam, savol 1).
+        var more = await CustomerChangeAsync(seed, orderId, seed.AddressId, lines: [(seed.PlovItemId, 2)]);
+        Assert.Equal((9_000L, 69_000L), (more.Order!.DeliveryFee, more.Order.Total));
+
+        // To pickup: no address, no fee; back to delivery: the address and the fee again.
+        var pickup = await CustomerChangeAsync(seed, orderId, addressId: null, pickup: true, lines: [(seed.PlovItemId, 2)]);
+        Assert.Equal((OrderFulfillment.Pickup, (long?)null, 0L, 60_000L), (pickup.Order!.Fulfillment, pickup.Order.AddressId, pickup.Order.DeliveryFee, pickup.Order.Total));
+        var back = await CustomerChangeAsync(seed, orderId, seed.AddressId, lines: [(seed.PlovItemId, 2)]);
+        Assert.Equal((OrderFulfillment.Delivery, (long?)seed.AddressId, 9_000L), (back.Order!.Fulfillment, back.Order.AddressId, back.Order.DeliveryFee));
+        Assert.Equal("IT Park", AddressSnapshot.Parse(back.Order.AddressSnapshot).Name);
+    }
+
+    [Fact]
+    public async Task AfterTheClose_TheTypeIsLocked_AndTheFeeStays()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct);
+        await SetTermsAsync(seed, terms => { terms.PickupEnabled = true; terms.PickupText = "Amir Temur 12"; });
+        var placed = await CustomerPlaceAsync(seed, 0, seed.AddressId);
+        await using (var db = fixture.CreateContext(seed.CookId))
+        {
+            await db.DailyMenus.Where(menu => menu.Id == seed.MenuId).ExecuteUpdateAsync(set => set.SetProperty(menu => menu.Status, MenuStatus.Closed), Ct);
+        }
+
+        await SetTermsAsync(seed, terms => terms.FixedFee = 9_000);
+
+        Assert.Equal(OrderError.OrderFulfillmentLocked, (await CookChangeAsync(seed, placed.Order!.Id, addressId: null, pickup: true, lines: [(seed.PlovItemId, 1)])).Error);
+        var grown = await CookChangeAsync(seed, placed.Order.Id, seed.AddressId, lines: [(seed.PlovItemId, 2)]);
+        Assert.Null(grown.Error);
+        Assert.Equal((5_000L, 65_000L), (grown.Order!.DeliveryFee, grown.Order.Total));
+    }
+
+    [Fact]
+    public async Task Cook_DistanceToAnAddressWithoutAPoint_NeedsTheFeeTyped()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct);
+        await SetTermsAsync(seed, Distance);
+        var typed = await OrderSeed.AddPersonalAddressAsync(fixture, seed.CookId, seed.Customers[0], Ct, withPoint: false);
+
+        Assert.Equal(OrderError.DeliveryPointRequired, (await CookPlaceAsync(seed, typed, manualFee: null)).Error);
+        var result = await CookPlaceAsync(seed, typed, manualFee: 12_000);
+        Assert.Null(result.Error);
+        Assert.Equal((12_000L, (decimal?)null), (result.Order!.DeliveryFee, result.Order.DeliveryKm));
+    }
+
+    [Fact]
+    public async Task NoTermsRow_IsAFixedZeroFee()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct);
+        await using (var db = fixture.CreateContext(seed.CookId))
+        {
+            await db.DeliveryTerms.ExecuteDeleteAsync(Ct);
+        }
+
+        Assert.Equal(0, (await CustomerPlaceAsync(seed, 0, seed.AddressId)).Order!.DeliveryFee);
+    }
+
+    private static void Distance(DeliveryTerms terms)
+    {
+        terms.Mode = DeliveryMode.Distance;
+        terms.BaseFee = 10_000;
+        terms.PerKmFee = 2_000;
+        terms.KitchenLat = KitchenLat;
+        terms.KitchenLng = KitchenLng;
+    }
+
+    private Task SetTermsAsync(OrderSeed seed, Action<DeliveryTerms> change) => OrderSeed.SetTermsAsync(fixture, seed.CookId, change, Ct);
+
+    private async Task<OrderResult> CustomerPlaceAsync(
+        OrderSeed seed, int customer, long? addressId, bool pickup = false, (long Item, int Qty)[]? lines = null)
+    {
+        await using var db = fixture.CreateCustomerContext(seed.CookId, seed.CustomerUserIds[customer]);
+        return await new OrderService(db, _clock).PlaceAsync(
+            new PlaceOrderRequest(
+                Guid.NewGuid(), seed.MenuId, seed.Customers[customer], addressId,
+                [.. (lines ?? [(seed.PlovItemId, 1)]).Select(line => new OrderLine(line.Item, line.Qty))],
+                OrderPaymentMethod.Cash, Comment: null, CreatedBy: seed.CustomerUserIds[customer])
+            {
+                AllowedSharedAddressIds = NoGroup,
+                Pickup = pickup,
+            },
+            Ct);
+    }
+
+    private async Task<OrderResult> CookPlaceAsync(OrderSeed seed, long addressId, long? manualFee)
+    {
+        await using var db = fixture.CreateContext(seed.CookId);
+        return await new OrderService(db, _clock).PlaceAsync(
+            new PlaceOrderRequest(
+                Guid.NewGuid(), seed.MenuId, seed.Customers[0], addressId, [new OrderLine(seed.PlovItemId, 1)],
+                OrderPaymentMethod.Cash, Comment: null, CreatedBy: seed.OwnerUserId)
+            {
+                ManualDeliveryFee = manualFee,
+            },
+            Ct);
+    }
+
+    private async Task<OrderResult> CustomerChangeAsync(
+        OrderSeed seed, long orderId, long? addressId, (long Item, int Qty)[] lines, bool pickup = false, string? comment = null)
+    {
+        await using var db = fixture.CreateCustomerContext(seed.CookId, seed.CustomerUserIds[0]);
+        return await new OrderService(db, _clock).ChangeAsync(
+            orderId,
+            new ChangeOrderRequest(addressId, [.. lines.Select(line => new OrderLine(line.Item, line.Qty))], OrderPaymentMethod.Cash, comment)
+            {
+                AllowedSharedAddressIds = NoGroup,
+                Pickup = pickup,
+            },
+            Ct);
+    }
+
+    private async Task<OrderResult> CookChangeAsync(OrderSeed seed, long orderId, long? addressId, (long Item, int Qty)[] lines, bool pickup = false)
+    {
+        await using var db = fixture.CreateContext(seed.CookId);
+        return await new OrderService(db, _clock).ChangeAsync(
+            orderId,
+            new ChangeOrderRequest(addressId, [.. lines.Select(line => new OrderLine(line.Item, line.Qty))], OrderPaymentMethod.Cash, Comment: null)
+            {
+                Pickup = pickup,
+            },
+            Ct,
+            allowClosedMenu: true,
+            actorUserId: seed.OwnerUserId);
+    }
+}
