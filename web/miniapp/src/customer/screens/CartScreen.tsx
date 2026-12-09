@@ -296,7 +296,7 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
       {blockedDelivery && lines.length > 0 && menu.acceptingOrders && (
         <>
           <div className="h-16" aria-hidden="true" />
-          <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-10 mx-auto max-w-160 px-3">
+          <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-10 mx-auto max-w-160 px-4">
             <Button variant="primary" disabled>
               {t('custCannotDeliver')}
             </Button>

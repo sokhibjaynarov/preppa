@@ -94,7 +94,7 @@ for (const width of WIDTHS) {
       await openApp(page, width, { ...cook, '/api/cook/today': today({ date: '2026-12-09', menu: closed, orders: 2, total: 120000, pickupOrders: 1, taxiOrders: 1 }), '/api/cook/menus/5/orders': { orders: [order, taxi], dishes: [], addresses: [] } })
       await expect(page.getByText('Olib ketish: 1')).toBeVisible()
       await page.getByRole('navigation').getByRole('button', { name: 'Buyurtmalar', exact: true }).click()
-      await expect(page.getByRole('button', { name: 'Tayyor' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Tayyor', exact: true })).toBeVisible()
       await expect(page.getByText('Yetkazish: taksi')).toBeVisible()
       await expectLayout(page, 'Buyurtmalar: olib ketish va taksi')
       await shoot(page, width, 'K3-cook-orders-pickup-taxi')
