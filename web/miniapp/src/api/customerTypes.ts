@@ -94,6 +94,33 @@ export type CustomerMenu = {
   sellMode?: MenuSellMode
 }
 
+/** One day chip of the menu screen (`GET /api/customer/menus/available`). */
+export type CustomerMenuDay = {
+  id: number
+  date: string
+  status: MenuStatus
+  deadlineAt: string
+  acceptingOrders: boolean
+  /** The customer's own live order of that menu: the chip's check mark. */
+  myOrderId: number | null
+}
+
+export type CustomerMenuDays = {
+  /** Tashkent date by the server's clock: "Bugun" / "Ertaga" are counted from it, not from the phone's clock. */
+  today: string
+  menus: CustomerMenuDay[]
+}
+
+/** A dish of "Barcha taomlar" (`GET /api/customer/dishes`): read-only, it cannot be ordered outside a menu. */
+export type CustomerDish = {
+  id: number
+  name: string
+  description: string | null
+  category: DishCategory
+  photoUrl: string | null
+  price: number
+}
+
 export type CustomerOrderItem = {
   menuItemId: number
   dishId: number | null

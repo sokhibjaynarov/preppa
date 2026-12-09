@@ -24,8 +24,17 @@ public sealed record AddressProgress(long AddressId, string Name, int Orders, Li
 /// Only when there is no menu for today: the nearest later (not cancelled) menu, so "Bugun" shows what is coming instead of
 /// "no menu today" while a menu for tomorrow is open. Null when there is none either.
 /// </param>
+/// <param name="Upcoming">"Kelgusi menyular": every later (not cancelled) menu by date, with or without a menu for today.</param>
+/// <param name="StillOpen">
+/// Earlier days' menus still open: a deadline extended past midnight keeps yesterday's menu taking orders until it closes.
+/// </param>
 public sealed record TodayResponse(
-    DateOnly Date, MenuResponse? Menu, int Orders, long Total, List<AddressProgress> Addresses, int PersonalOrders, UpcomingMenu? Next = null);
+    DateOnly Date, MenuResponse? Menu, int Orders, long Total, List<AddressProgress> Addresses, int PersonalOrders, UpcomingMenu? Next = null)
+{
+    public List<UpcomingMenu> Upcoming { get; init; } = [];
+
+    public List<UpcomingMenu> StillOpen { get; init; } = [];
+}
 
 /// <summary>The nearest upcoming menu on "Bugun": its day, state, deadline and the live orders so far.</summary>
 public sealed record UpcomingMenu(long Id, DateOnly Date, MenuStatus Status, DateTimeOffset DeadlineAt, DateTimeOffset? PublishAt, int Orders, long Total);

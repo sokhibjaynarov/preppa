@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { CustomerBalance } from '../api/customerTypes.ts'
-import { customerMenu, customerOrder, me } from '../test/customerFixtures.ts'
+import { customerMenu, customerOrder, me, menuDay, menuDays } from '../test/customerFixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCustomer } from '../test/renderCustomer.tsx'
 
@@ -38,13 +38,13 @@ describe('customer history and balance', () => {
     expect(screen.getByText(/Karta: 8600 1234 5678 9012/)).toBeInTheDocument()
   })
 
-  it('"Takrorlash" fills today\'s cart with the same dishes still on the menu', async () => {
+  it('"Takrorlash" fills the cart of the day taking orders with the same dishes still on the menu', async () => {
     const user = userEvent.setup()
     const { api } = fakeApi({
       'GET /api/customer/me': me(),
       'GET /api/customer/orders?limit=20': { orders: [yesterday], nextBefore: null },
       'GET /api/customer/balance': { ...balance, debt: 0 },
-      'GET /api/customer/menus/today': customerMenu(),
+      'GET /api/customer/menus/available': menuDays([menuDay({ id: 5, date: '2026-12-05' })]),
       'GET /api/customer/menus/5': customerMenu(),
     })
     renderCustomer(api, { page: 'orders', menuId: null })

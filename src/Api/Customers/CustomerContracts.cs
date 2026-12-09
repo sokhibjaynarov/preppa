@@ -128,6 +128,18 @@ public sealed record CustomerMenuItemResponse(
 /// <param name="Orders">The address's live orders of this menu (every customer's, counted only).</param>
 public sealed record CustomerAddressProgress(long AddressId, string Name, string? Floor, int Orders, List<BonusProgress> Bonuses);
 
+/// <summary>One day chip of the customer's menu screen: a published menu from today on (or an earlier one still open).</summary>
+/// <param name="AcceptingOrders">Open and before the deadline, by the server's clock.</param>
+/// <param name="MyOrderId">The session customer's own live order of this menu, if any (the chip's check mark).</param>
+public sealed record CustomerMenuDay(long Id, DateOnly Date, MenuStatus Status, DateTimeOffset DeadlineAt, bool AcceptingOrders, long? MyOrderId);
+
+/// <param name="Today">The Tashkent date by the server's clock: the chips say "Bugun" / "Ertaga" from it, not from the phone's.</param>
+/// <param name="Menus">By date, then id.</param>
+public sealed record CustomerMenuDaysResponse(DateOnly Today, List<CustomerMenuDay> Menus);
+
+/// <summary>A dish of "Barcha taomlar" (read-only): never the cook's own settings (default portion limit, archived).</summary>
+public sealed record CustomerDishResponse(long Id, string Name, string? Description, DishCategory Category, string? PhotoUrl, long Price);
+
 /// <param name="AcceptingOrders">Open and before the deadline, by the server's clock (the timer is display only).</param>
 /// <param name="Progress">The bonus progress of the customer's default address; null without one or when it is personal (no bonuses).</param>
 /// <param name="MyOrderId">The customer's live (not cancelled) order of this menu, if any.</param>
