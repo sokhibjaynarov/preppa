@@ -228,16 +228,12 @@ test('page has one h1, landmarks and anchor targets', async ({ page }) => {
   await expect(page.locator('.phone a, .phone button, .phone [tabindex]')).toHaveCount(0)
 })
 
-// Step 9: one idea, "manzil"; the office stays only as the example in the team bonus (SPEC "Landing page").
-test('speaks of addresses: "ofis" only in "(masalan, ofisdan)", in the text, title and image texts', async ({ page }) => {
+// Step 9: one idea, "manzil"; step 19 removed the team bonus, the office's last example (SPEC "Landing page").
+test('speaks of addresses: no "ofis" and no bonus, in the text, title and image texts', async ({ page }) => {
   await page.goto('/')
   const html = await page.content()
-  expect(html).toContain('(masalan, ofisdan)')
-  expect(html.replaceAll('(masalan, ofisdan)', '').match(/.{0,40}(ofis|офис|office).{0,40}/gi) ?? []).toEqual([])
-
-  await expect(
-    page.locator('#ekranlar').getByText('Jamoaviy bonus: bitta manzildan (masalan, ofisdan) 10 ta buyurtma boʻlsa, yetkazish tekin', { exact: true }),
-  ).toBeVisible()
+  expect(html.match(/.{0,40}(ofis|офис|office|bonus).{0,40}/gi) ?? []).toEqual([])
+  await expect(page.locator('#ekranlar').getByText(/^Yetkazish shartlari oʻzingizniki: bepul, bitta narx, masofaga qarab yoki taksi narxida/)).toBeVisible()
 })
 
 // Step 15: the Russian page at /ru/; step 18: the English page at /en/ (SPEC "Landing page", "Til"). Same config, other texts.
@@ -409,12 +405,11 @@ test('/ru/: the Russian text has no Uzbek letters and no "Скоро"', async ({
   await expect(page.getByText('Tez orada')).toHaveCount(0)
 })
 
-test('/ru/ speaks of addresses: "офис" only in "(например, из офиса)"', async ({ page }) => {
+test('/ru/ speaks of addresses: no "офис" and no bonus', async ({ page }) => {
   await gotoRussian(page)
   const html = await page.content()
-  expect(html).toContain('(например, из офиса)')
-  expect(html.replaceAll('(например, из офиса)', '').match(/.{0,40}(ofis|офис|office).{0,40}/gi) ?? []).toEqual([])
-  await expect(page.locator('#ekranlar').getByText(/^Командный бонус: если с одного адреса \(например, из офиса\) 10 заказов/)).toBeVisible()
+  expect(html.match(/.{0,40}(ofis|офис|office|бонус).{0,40}/gi) ?? []).toEqual([])
+  await expect(page.locator('#ekranlar').getByText(/^Свои условия доставки: бесплатно, одна цена, по расстоянию или по цене такси/)).toBeVisible()
 })
 
 test('/ru/: the FAQ price answer comes from the shared config', async ({ page }) => {
@@ -505,12 +500,11 @@ test('/en/: the English text has no Uzbek or Cyrillic letters, no debt words and
   await expect(page.getByText('Tez orada')).toHaveCount(0)
 })
 
-test('/en/ speaks of addresses: "office" only in "(an office, for example)"', async ({ page }) => {
+test('/en/ speaks of addresses: no "office" and no bonus', async ({ page }) => {
   await gotoEnglish(page)
   const html = await page.content()
-  expect(html).toContain('(an office, for example)')
-  expect(html.replaceAll('(an office, for example)', '').match(/.{0,40}(ofis|офис|office).{0,40}/gi) ?? []).toEqual([])
-  await expect(page.locator('#ekranlar').getByText(/^Team bonus: 10 orders from one address \(an office, for example\)/)).toBeVisible()
+  expect(html.match(/.{0,40}(ofis|офис|office|bonus).{0,40}/gi) ?? []).toEqual([])
+  await expect(page.locator('#ekranlar').getByText(/^Your own delivery terms: free, one price, by distance or at the taxi fare/)).toBeVisible()
 })
 
 test('/en/: the FAQ price answer comes from the shared config, in UZS with en-US grouping', async ({ page }) => {

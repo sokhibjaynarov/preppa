@@ -63,17 +63,12 @@ describe('landing dictionaries', () => {
     }
   })
 
-  // SPEC "Landing page": the office is only the team bonus example, nowhere else.
-  it('name the office only as the team bonus example', () => {
-    const office = /ofis|офис|office/i
-    const rest = (text: string) =>
-      text.replaceAll('(masalan, ofisdan)', '').replaceAll('(например, из офиса)', '').replaceAll('(an office, for example)', '')
-    assert.match(uz.more2, /\(masalan, ofisdan\)/)
-    assert.match(ru.more2, /\(например, из офиса\)/)
-    assert.match(en.more2, /\(an office, for example\)/)
+  // Step 19 removed the team bonus, and with it the last office example: no office anywhere, no bonus.
+  it('name no office and no bonus', () => {
     for (const [name, dictionary] of Object.entries({ uz, ru, en })) {
       for (const [key, value] of Object.entries(dictionary)) {
-        assert.doesNotMatch(rest(value), office, `${name}.${key}`)
+        assert.doesNotMatch(value, /ofis|офис|office/i, `${name}.${key}`)
+        assert.doesNotMatch(value, /bonus|бонус/i, `${name}.${key}`)
       }
     }
   })

@@ -34,6 +34,13 @@ saved as 640×1385 WebP. Captured in headless Chrome against a local API with a 
   `npm --prefix web/miniapp run build`, then in `web/miniapp` `LANDING_SHOTS_DIR=<dir> npx playwright test landingShots --project=webkit`,
   then `node web/landing/scripts/shots.mjs <dir> en` (640×1385 WebP, quality 80), then `npm --prefix web/landing run og` for `og-en.png`.
 
+- **All three languages re-captured 2026-12-09** (step 19, delivery terms): the bonus progress is gone from the customer menu
+  and from "Bugun"; the menu shows the cook's "Yetkazish shartlari" card. All five screens of `uz/`, `ru/` and `en/` now come
+  from `web/miniapp/e2e/landingShots.e2e.ts` with `LANDING_LANG=uz|ru|en` (same demo kitchen, dishes and sums as before; the
+  date is the day of the capture). Refresh, per language: `npm --prefix web/miniapp run build`, then in `web/miniapp`
+  `LANDING_LANG=<lang> LANDING_SHOTS_DIR=<dir>/<lang> npx playwright test landingShots --project=webkit`, then
+  `node web/landing/scripts/shots.mjs <dir>/<lang> <lang>`, then `npm --prefix web/landing run og`.
+
 ## Cook photos and quotes
 
 None yet. `src/data/stories.ts` is empty, so the "Oshpazlar aytadi" section is not on the page. See `src/lib/proof.ts` for how to turn it on.

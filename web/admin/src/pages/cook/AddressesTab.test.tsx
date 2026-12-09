@@ -17,8 +17,6 @@ const addresses: CookAddressesResponse = {
       contactPhone: '+998 90 *** ** 12',
       orders: 12,
       menus: 3,
-      bonusReached: 2,
-      bonusShare: 0.6667,
     },
     {
       id: 2,
@@ -29,8 +27,6 @@ const addresses: CookAddressesResponse = {
       contactPhone: null,
       orders: 0,
       menus: 0,
-      bonusReached: 0,
-      bonusShare: 0,
     },
   ],
   personalCount: 4,
@@ -49,7 +45,7 @@ function routes(extra: ApiRoute[] = []): ApiRoute[] {
 describe('cook card "Manzillar"', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('lists shared addresses with orders, menus and a rounded-down bonus share, and the personal summary', async () => {
+  it('lists shared addresses with orders and menus, no bonus columns (step 19), and the personal summary', async () => {
     mockApi(routes())
     renderApp('/cooks/5?tab=manzillar', 'support')
 
@@ -60,7 +56,8 @@ describe('cook card "Manzillar"', () => {
     expect(within(row).getByText('Aziza')).toBeInTheDocument()
     expect(within(row).getByText('+998 90 *** ** 12')).toBeInTheDocument()
     expect(within(row).getByText('12')).toBeInTheDocument()
-    expect(within(row).getByText('66%')).toBeInTheDocument()
+    expect(within(row).getByText('3')).toBeInTheDocument()
+    expect(within(table).queryByText(/%$/)).not.toBeInTheDocument()
     const inactive = within(table).getByText('Eski bino').closest('tr')!
     expect(within(inactive).getByText(t('addresses.inactive'))).toBeInTheDocument()
     expect(within(panel).getByText(t('addresses.note'))).toBeInTheDocument()

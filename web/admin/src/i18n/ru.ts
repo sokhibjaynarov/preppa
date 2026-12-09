@@ -390,8 +390,6 @@ export const ru: Record<MessageKey, string> = {
   'addresses.col.contact': 'Контакт',
   'addresses.col.orders': 'Заказы',
   'addresses.col.menus': 'Меню',
-  'addresses.col.bonus': 'Достигли бонуса',
-  'addresses.col.share': 'Доля',
   'cook.tab.xatolar': 'Ошибки',
   'nav.monitoring': 'Техмониторинг',
   'errors.table': 'Ошибки Telegram',
