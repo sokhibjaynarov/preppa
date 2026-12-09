@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -123,7 +124,8 @@ public sealed class ImpersonationPrivacyTests(ApiPostgresFixture fixture)
         // The cook's own card: support sees only its first and last four digits (settings, the receipt screen).
         foreach (var (route, reply) in replies)
         {
-            Assert.False(reply.Body.Contains("5678", StringComparison.Ordinal), $"{route} shows the whole card number: {reply.Body}");
+            // Digit-bounded: a timestamp's fraction (".567889") is not the card group.
+            Assert.False(Regex.IsMatch(reply.Body, @"(?<!\d)5678(?!\d)"), $"{route} shows the whole card number: {reply.Body}");
         }
 
         var settings = (await Api.GetAsync(session.Token, "/api/cook/settings")).Json;
