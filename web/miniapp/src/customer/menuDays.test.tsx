@@ -172,6 +172,26 @@ describe('menu days (future menus for the customer)', () => {
     expect(calls.some((call) => call.path === '/api/customer/menus/today')).toBe(false)
   })
 
+  it('"Takrorlash" skips a day the customer already ordered for: tomorrow, not today', async () => {
+    const user = userEvent.setup()
+    const { api, calls } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/orders?limit=20': { orders: [customerOrder({ id: 30, menuId: 4, menuDate: '2026-12-04', status: 'delivered', editable: false })], nextBefore: null },
+      'GET /api/customer/balance': { debt: 0, card: null },
+      'GET /api/customer/menus/available': menuDays([
+        menuDay({ id: 5, date: '2026-12-05', myOrderId: 40 }),
+        menuDay({ id: 6, date: '2026-12-06' }),
+      ]),
+      'GET /api/customer/menus/6': tomorrowMenu,
+    })
+    renderCustomer(api, { page: 'orders', menuId: null })
+
+    await user.click(await screen.findByRole('button', { name: 'Takrorlash' }))
+
+    expect(await screen.findByRole('heading', { name: 'Ertangi menyu' })).toBeInTheDocument()
+    expect(calls.some((call) => call.path === '/api/customer/menus/5')).toBe(false)
+  })
+
   it('falls back to today\'s menu when the day list cannot be read', async () => {
     const { api } = fakeApi({
       'GET /api/customer/me': me(),
