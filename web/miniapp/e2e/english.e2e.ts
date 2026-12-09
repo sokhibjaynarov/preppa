@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { WIDTHS, expectLayout, openApp } from './kit.ts'
 import { shot } from './support.ts'
-import { customerMenu, customerOrder, customerSetItem, me } from '../src/test/customerFixtures.ts'
+import { customerMenu, customerOrder, customerSetItem, me, menuDay, menuDays } from '../src/test/customerFixtures.ts'
 import { doneChecklist, menu, plov, salad, today } from '../src/test/fixtures.ts'
 
 // Step 18 (English): English labels run longer than Uzbek ones, so the main screens keep the layout contract in English
@@ -54,7 +54,13 @@ async function openCustomer(page: Page, width: number) {
   await openApp(
     page,
     width,
-    { '/api/customer/me': english, '/api/customer/menus/5': customerMenuBody, '/api/customer/addresses': [], '/api/customer/orders/40': placed },
+    {
+      '/api/customer/me': english,
+      '/api/customer/menus/available': menuDays([menuDay({ id: 5, date: '2026-12-05', deadlineAt })]),
+      '/api/customer/menus/5': customerMenuBody,
+      '/api/customer/addresses': [],
+      '/api/customer/orders/40': placed,
+    },
     { roles: [], query: '&m=5', writes: { 'POST /api/customer/menus/5/orders': { order: placed } } },
   )
   await expect(page.getByRole('heading', { name: "Today's menu" })).toBeVisible()

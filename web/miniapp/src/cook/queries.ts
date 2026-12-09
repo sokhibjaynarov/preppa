@@ -28,12 +28,15 @@ export const keys = {
   reports: (granularity: T.ReportGranularity, anchor: string | null) => ['reports', granularity, anchor] as const,
 }
 
-export function useToday(enabled = true) {
+export function useToday() {
   const api = useApi()
   return useQuery({
     queryKey: keys.today,
-    queryFn: ({ signal }) => api.get<T.Today>('/api/cook/today', signal),
-    enabled,
+    // An API older than this Mini App (mid-deploy) sends no other days: show none rather than crash.
+    queryFn: async ({ signal }) => {
+      const today = await api.get<T.Today>('/api/cook/today', signal)
+      return { ...today, upcoming: today.upcoming ?? [], stillOpen: today.stillOpen ?? [] }
+    },
     refetchInterval: ORDERS_REFETCH_MS,
     refetchIntervalInBackground: false,
   })

@@ -28,7 +28,9 @@ describe('menu days (future menus for the customer)', () => {
     await user.click(within(chips).getByRole('button', { name: 'Ertaga' }))
 
     expect(await screen.findByRole('heading', { name: 'Ertangi menyu' })).toBeInTheDocument()
-    expect(within(chips).getByRole('button', { name: 'Ertaga' })).toHaveAttribute('aria-current', 'true')
+    const after = screen.getByRole('navigation', { name: 'Menyu kuni' })
+    expect(within(after).getByRole('button', { name: 'Ertaga' })).toHaveAttribute('aria-current', 'true')
+    expect(within(after).getByRole('button', { name: 'Bugun' })).not.toHaveAttribute('aria-current')
     expect(calls.some((call) => call.path === '/api/customer/menus/6')).toBe(true)
   })
 
@@ -128,7 +130,7 @@ describe('menu days (future menus for the customer)', () => {
     await user.click(await screen.findByRole('button', { name: 'Barcha taomlar' }))
 
     expect(await screen.findByRole('heading', { name: 'Barcha taomlar' })).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: '1-taom' })).getByRole('heading', { name: 'Mastava' })).toBeInTheDocument()
+    expect(within(await screen.findByRole('region', { name: '1-taom' })).getByRole('heading', { name: 'Mastava' })).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: '2-taom' })).getByText("30 000 so'm")).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Salat' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /qo'shish/ })).not.toBeInTheDocument()

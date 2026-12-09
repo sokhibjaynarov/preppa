@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react'
 import { ApiError } from '../api/client.ts'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { customerMenu, customerOrder, customerSetItem, me } from '../test/customerFixtures.ts'
+import { customerMenu, customerOrder, customerSetItem, me, menuDay, menuDays } from '../test/customerFixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCustomer } from '../test/renderCustomer.tsx'
 
@@ -120,7 +120,7 @@ describe('Setlar (step 17): cart, order, history', () => {
       'GET /api/customer/me': me(),
       'GET /api/customer/orders?limit=20': { orders: [{ ...setOrder, id: 30, menuId: 4, status: 'delivered', editable: false }], nextBefore: null },
       'GET /api/customer/balance': { debt: 0, card: null },
-      'GET /api/customer/menus/today': customerMenu({ sellMode: 'mixed', items: [customerSetItem({ id: 25 }), plov] }),
+      'GET /api/customer/menus/available': menuDays([menuDay({ id: 5, date: '2026-12-05' })]),
       'GET /api/customer/menus/5': customerMenu({ sellMode: 'mixed', items: [customerSetItem({ id: 25 }), plov] }),
     })
     renderCustomer(api, { page: 'orders', menuId: null })

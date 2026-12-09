@@ -1,14 +1,40 @@
-import type { Order } from '../../api/types.ts'
-import { money, time } from '../../format.ts'
+import type { Order, Today } from '../../api/types.ts'
+import { addDays, date, money, time } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { placeName } from '../../ui/address.ts'
 import { StatusPill } from '../../ui/display.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { List, Row } from '../../ui/list.tsx'
+import { MenuDayChips } from '../../ui/MenuDayChips.tsx'
+import { menuDayLabel } from '../../ui/menuDay.ts'
+import type { MenuDayChip } from '../../ui/MenuDayChips.tsx'
 import { Button, Empty, ErrorText, Loading, Screen } from '../../ui/ui.tsx'
 import { keys, useMenu, useMenuOrders, useSave, useToday } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
-import { receiptTone, statusTone } from './orderTones.ts'
+import { menuTone, receiptTone, statusTone } from './orderTones.ts'
+
+type OrdersDay = MenuDayChip & { date: string }
+
+/**
+ * The days the orders switcher offers: an earlier day still taking orders (its deadline extended past midnight), today's
+ * menu, then the later published ones (open, closed or delivered); drafts and scheduled menus have no orders yet.
+ */
+function ordersDays(today: Today): OrdersDay[] {
+  const chip = (id: number, day: string, orders: number): OrdersDay => ({ id, date: day, label: menuDayLabel(day, today.date), badge: orders })
+  const later = today.upcoming.filter((menu) => menu.status === 'open' || menu.status === 'closed' || menu.status === 'delivered')
+  return [
+    ...today.stillOpen.map((menu) => chip(menu.id, menu.date, menu.orders)),
+    ...(today.menu ? [chip(today.menu.id, today.menu.date, today.orders)] : []),
+    ...later.map((menu) => chip(menu.id, menu.date, menu.orders)),
+  ]
+}
+
+/** Without a picked day: today's menu, else the first later day taking orders, else the first day. */
+function defaultDay(today: Today, days: OrdersDay[]): number | undefined {
+  if (today.menu) return today.menu.id
+  const open = today.upcoming.find((menu) => menu.status === 'open' && days.some((day) => day.id === menu.id))
+  return open?.id ?? days[0]?.id
+}
 
 
 /** "To'landi" after the close (step 7): cash or card transfer; a second tap creates no second payment. */
@@ -44,17 +70,21 @@ function MarkPaid({ order }: { order: Order }) {
 }
 
 /**
- * Buyurtmalar (SPEC "Oshpaz paneli" 5): today's live orders, refreshed every 10 seconds; kitchen count per dish,
+ * Buyurtmalar (SPEC "Oshpaz paneli" 5): a day switcher (today and the later published days), the day's live orders, refreshed every 10 seconds; kitchen count per dish,
  * orders per address, and phone orders added on a customer's behalf. After the close (step 7): a late phone order,
  * "To'landi" per order, and the deadline summary.
  */
 export function OrdersScreen({ menuId }: { menuId?: number }) {
   const navigation = useNavigation()
-  const today = useToday(menuId === undefined)
-  const shownMenuId = menuId ?? today.data?.menu?.id
+  const today = useToday()
+  const days = today.data ? ordersDays(today.data) : []
+  const shownMenuId = menuId ?? (today.data ? defaultDay(today.data, days) : undefined)
   const orders = useMenuOrders(shownMenuId)
   const menu = useMenu(shownMenuId)
   const closed = menu.data?.status === 'closed' || menu.data?.status === 'delivered'
+  const shownDate = menu.data?.date ?? days.find((day) => day.id === shownMenuId)?.date
+  // Opened on a day (a "Bugun" card, a summary link) the day's own orders still show when "Bugun" fails to load.
+  const todayError = menuId === undefined ? today.error : null
 
   return (
     <Screen
@@ -71,9 +101,19 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
         ) : undefined
       }
     >
+      {/* One day only (or a day the switcher does not list, e.g. an old one from the menus list): no switcher. */}
+      {(days.length > 1 || (days.length === 1 && days[0]!.id !== shownMenuId)) && (
+        <MenuDayChips items={days} selected={shownMenuId ?? null} onSelect={(id) => navigation.replace({ name: 'orders', menuId: id })} />
+      )}
+      {shownDate && today.data && (
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <b className="text-lg">{shownDate === addDays(today.data.date, 1) ? t('tomorrowDate', { date: date(shownDate) }) : date(shownDate)}</b>
+          {menu.data && <StatusPill tone={menuTone[menu.data.status]}>{t(`status_${menu.data.status}`)}</StatusPill>}
+        </div>
+      )}
       {menuId === undefined && today.isPending && <Loading />}
-      <ErrorText error={today.error ?? orders.error} onRetry={() => void (today.error ? today.refetch() : orders.refetch())} />
-      {menuId === undefined && today.data && !today.data.menu && <Empty text={t('noOpenMenu')} />}
+      <ErrorText error={todayError ?? orders.error} onRetry={() => void (todayError ? today.refetch() : orders.refetch())} />
+      {menuId === undefined && today.data && shownMenuId === undefined && <Empty text={t('noOpenMenu')} />}
       {orders.data && (
         <>
           <div className="mb-5 grid grid-cols-2 gap-2">

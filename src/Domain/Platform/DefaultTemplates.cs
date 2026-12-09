@@ -320,6 +320,10 @@ public static class DefaultTemplates
             "Bugun menyu yo'q.",
             "На сегодня меню нет.",
             "No menu today."),
+        ["cook.other_open_days"] = new(
+            "Qabul ochiq boshqa kunlar:",
+            "Другие дни с открытым приёмом:",
+            "Other days taking orders:"),
         ["cook.receipt_uploaded"] = new(
             "{name}: #{order} buyurtma uchun to'lov cheki keldi: {amount} so'm. Mini App → Buyurtmalar.",
             "{name}: пришёл чек оплаты за заказ #{order}: {amount} сум. Mini App → Заказы.",

@@ -243,7 +243,9 @@ describe('Orders (Buyurtmalar)', () => {
     await user.click(await screen.findByRole('button', { name: 'Shu menyu buyurtmalari' }))
 
     expect(await screen.findByText('Dilnoza')).toBeInTheDocument()
-    expect(calls.some((call) => call.path === '/api/cook/today')).toBe(false)
+    // "Bugun" loads only for the day switcher (unmocked here): the menu's own orders show regardless.
+    expect(calls.some((call) => call.path === '/api/cook/menus/6/orders')).toBe(true)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: "Buyurtma qo'shish" }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Yangi buyurtma' })).toBeInTheDocument()
   })

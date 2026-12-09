@@ -27,8 +27,65 @@ public static class CustomerMenuEndpoints
     {
         var group = endpoints.MapGroup("/api/customer/menus").RequireCustomerTenant();
         group.MapGet("today", TodayAsync);
+        group.MapGet("available", AvailableAsync);
         group.MapGet("{id:long}", GetAsync);
+        endpoints.MapGroup("/api/customer").RequireCustomerTenant().MapGet("dishes", DishesAsync);
         return endpoints;
+    }
+
+    /// <summary>How many day chips at most: a cook publishes days ahead, rarely more than a week.</summary>
+    internal const int MaxDays = 14;
+
+    /// <summary>
+    /// The day chips: every published menu from today on (Tashkent, by the server's clock), a later day's as soon as the
+    /// cook publishes it, plus an earlier day's menu still taking orders (its deadline extended past midnight).
+    /// </summary>
+    private static async Task<Ok<CustomerMenuDaysResponse>> AvailableAsync(
+        ClaimsPrincipal user, OshpazimDbContext db, TimeProvider time, CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow();
+        var today = TashkentTime.Today(now);
+        var menus = await db.DailyMenus.AsNoTracking()
+            .Where(menu => Published.Contains(menu.Status) && (menu.Date >= today || (menu.Status == MenuStatus.Open && menu.DeadlineAt > now)))
+            .OrderBy(menu => menu.Date).ThenBy(menu => menu.Id)
+            .Take(MaxDays)
+            .Select(menu => new { menu.Id, menu.Date, menu.Status, menu.DeadlineAt })
+            .ToListAsync(cancellationToken);
+
+        // One query for the check marks: the customer's own live orders of these menus (the customer filter scopes it too).
+        var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
+        var ids = menus.Select(menu => menu.Id).ToList();
+        var mine = profile is null || ids.Count == 0
+            ? []
+            : await db.Orders
+                .Where(order => ids.Contains(order.MenuId) && order.CookCustomerId == profile.Id && order.Status != OrderStatus.Cancelled)
+                .GroupBy(order => order.MenuId)
+                .Select(group => new { MenuId = group.Key, OrderId = group.Min(order => order.Id) })
+                .ToDictionaryAsync(row => row.MenuId, row => row.OrderId, cancellationToken);
+
+        return TypedResults.Ok(new CustomerMenuDaysResponse(
+            today,
+            [.. menus.Select(menu => new CustomerMenuDay(
+                menu.Id, menu.Date, menu.Status, menu.DeadlineAt,
+                AcceptingOrders: menu.Status == MenuStatus.Open && now < menu.DeadlineAt,
+                mine.TryGetValue(menu.Id, out var orderId) ? orderId : null))]));
+    }
+
+    /// <summary>"Barcha taomlar": the cook's active dishes, read-only (only a menu's dishes can be ordered).</summary>
+    private static async Task<Ok<List<CustomerDishResponse>>> DishesAsync(
+        OshpazimDbContext db, ImageUrls urls, CancellationToken cancellationToken)
+    {
+        var dishes = await db.Dishes.AsNoTracking().Where(dish => !dish.Archived)
+            .OrderBy(dish => dish.Name).ThenBy(dish => dish.Id)
+            .Select(dish => new { dish.Id, dish.Name, dish.Description, dish.Category, dish.PhotoKey, dish.Price })
+            .ToListAsync(cancellationToken);
+
+        // By name in the database (its ICU collation), then by category in the menu's order: the column is text, so the
+        // database would sort categories alphabetically. OrderBy is stable, names stay sorted inside a category.
+        return TypedResults.Ok(dishes
+            .OrderBy(dish => dish.Category)
+            .Select(dish => new CustomerDishResponse(dish.Id, dish.Name, dish.Description, dish.Category, urls.For(dish.PhotoKey), dish.Price))
+            .ToList());
     }
 
     private static async Task<Results<Ok<CustomerMenuResponse>, ProblemHttpResult>> TodayAsync(

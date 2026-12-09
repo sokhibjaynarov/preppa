@@ -14,6 +14,8 @@ export const customerKeys = {
   me: ['customer', 'me'] as const,
   menu: (id: number | 'today') => ['customer', 'menu', id] as const,
   menus: ['customer', 'menu'] as const,
+  menuDays: ['customer', 'menu', 'available'] as const,
+  dishes: ['customer', 'dishes'] as const,
   order: (id: number) => ['customer', 'order', id] as const,
   orders: ['customer', 'orders'] as const,
   balance: ['customer', 'balance'] as const,
@@ -26,13 +28,33 @@ export function useMe(refetchInterval: number | false = false) {
 }
 
 /** A menu by id, or today's menu (404 `no_menu_today` when there is none). */
-export function useCustomerMenu(menuId: number | null | undefined) {
+export function useCustomerMenu(menuId: number | null | undefined, enabled = true) {
   const { api } = useCustomerSession()
   return useQuery({
     queryKey: customerKeys.menu(menuId ?? 'today'),
     queryFn: ({ signal }) => api.get<C.CustomerMenu>(menuId ? `/api/customer/menus/${menuId}` : '/api/customer/menus/today', signal),
     refetchInterval: 30_000,
+    enabled,
   })
+}
+
+/**
+ * The day chips: published menus from today on (and an earlier one still taking orders), with the server's Tashkent
+ * date. Under `menus`, so whatever refreshes the menus after an order refreshes the check marks too.
+ */
+export function useMenuDays() {
+  const { api } = useCustomerSession()
+  return useQuery({
+    queryKey: customerKeys.menuDays,
+    queryFn: ({ signal }) => api.get<C.CustomerMenuDays>('/api/customer/menus/available', signal),
+    refetchInterval: 60_000,
+  })
+}
+
+/** "Barcha taomlar": the cook's active dishes, read-only. */
+export function useCatalogDishes() {
+  const { api } = useCustomerSession()
+  return useQuery({ queryKey: customerKeys.dishes, queryFn: ({ signal }) => api.get<C.CustomerDish[]>('/api/customer/dishes', signal) })
 }
 
 export function useCustomerOrder(id: number | null | undefined) {

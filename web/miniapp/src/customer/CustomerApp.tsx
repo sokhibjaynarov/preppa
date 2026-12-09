@@ -17,6 +17,7 @@ import type { CustomerNavigation, CustomerRoute, CustomerSession, CustomerTab } 
 import { MenuScreen } from './screens/MenuScreen.tsx'
 
 // The menu is the first paint; the rest loads when opened.
+const AllDishesScreen = lazy(() => import('./screens/AllDishesScreen.tsx').then((module) => ({ default: module.AllDishesScreen })))
 const CartScreen = lazy(() => import('./screens/CartScreen.tsx').then((module) => ({ default: module.CartScreen })))
 const OnboardingScreen = lazy(() => import('./screens/OnboardingScreen.tsx').then((module) => ({ default: module.OnboardingScreen })))
 const OrderScreen = lazy(() => import('./screens/OrderScreen.tsx').then((module) => ({ default: module.OrderScreen })))
@@ -34,6 +35,8 @@ function screenFor(route: CustomerRoute) {
       return <MenuScreen key={`${route.menuId ?? 'today'}-${route.editOrderId ?? ''}`} menuId={route.menuId ?? null} editOrderId={route.editOrderId} notice={route.notice} />
     case 'onboarding':
       return <OnboardingScreen menuId={route.menuId} />
+    case 'dishes':
+      return <AllDishesScreen />
     case 'cart':
       return <CartScreen menuId={route.menuId} />
     case 'set':
