@@ -177,6 +177,23 @@ public sealed class OrderServiceDeliveryTests(PostgresFixture fixture)
         Assert.Equal(0, (await CustomerPlaceAsync(seed, 0, seed.AddressId)).Order!.DeliveryFee);
     }
 
+    [Fact]
+    public async Task Reports_PickupOrders_AreARowOfTheirOwn_AndTheAddressRowsStillAddUpToSales()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct, customers: 2);
+        await SetTermsAsync(seed, terms => { terms.PickupEnabled = true; terms.PickupText = "Amir Temur 12"; });
+        Assert.Null((await CustomerPlaceAsync(seed, 0, seed.AddressId)).Error);
+        Assert.Null((await CustomerPlaceAsync(seed, 1, addressId: null, pickup: true)).Error);
+
+        await using var db = fixture.CreateContext(seed.CookId);
+        var day = new DateOnly(2026, 12, 3);
+        var rows = await new Oshpazim.Infrastructure.Reports.CookReports(db).AddressesAsync(new Oshpazim.Domain.Analytics.ReportRange(day, day), Ct);
+
+        Assert.Equal(
+            [("IT Park", false, 1L, 35_000L), ((string?)null, true, 1L, 30_000L)],
+            rows.Select(row => (row.Name, row.Pickup, row.Orders, row.Total)).ToArray());
+    }
+
     private static void Distance(DeliveryTerms terms)
     {
         terms.Mode = DeliveryMode.Distance;

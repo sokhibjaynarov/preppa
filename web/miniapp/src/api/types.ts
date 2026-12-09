@@ -506,7 +506,8 @@ export type ReportBucket = {
 export type ReportDish = { dishId: number | null; name: string; qty: number; total: number; setId?: number | null; isSet?: boolean }
 
 /** A shared address, or every personal address in one unnamed row (`personal`). */
-export type ReportAddress = { addressId: number | null; name: string | null; personal: boolean; orders: number; total: number }
+/** `pickup`: the row of pickup orders (no address, step 19). */
+export type ReportAddress = { addressId: number | null; name: string | null; personal: boolean; pickup?: boolean; orders: number; total: number }
 
 export type ReportUnpaid = { total: number; ledgerDebt: number; customers: number }
 

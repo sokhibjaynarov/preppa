@@ -30,6 +30,7 @@ const report = (patch: Partial<CookReport> = {}): CookReport => ({
   addresses: [
     { addressId: 3, name: 'IT Park', personal: false, orders: 3, total: 110_000 },
     { addressId: null, name: null, personal: true, orders: 1, total: 40_000 },
+    { addressId: null, name: null, personal: false, pickup: true, orders: 1, total: 30_000 },
   ],
   unpaid: { total: 50_000, ledgerDebt: 50_000, customers: 2 },
   ...patch,
@@ -62,6 +63,7 @@ describe('Hisobotlar', () => {
     expect(within(addresses).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       "IT Park3 ta buyurtma · 110 000 so'm",
       "Shaxsiy manzillar1 ta buyurtma · 40 000 so'm",
+      "Olib ketish1 ta buyurtma · 30 000 so'm", // step 19: pickup orders have no address, a row of their own
     ])
     expect(screen.getByRole('button', { name: /To'lanmagan summa/ })).toHaveTextContent("50 000 so'm")
     // One report request (the panel also reads the cook's settings for its language).

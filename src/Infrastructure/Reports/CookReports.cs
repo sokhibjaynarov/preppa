@@ -24,7 +24,8 @@ public sealed record ReportBucket(DateOnly Start, DateOnly End, long Orders, lon
 public sealed record ReportDish(long? DishId, string Name, long Qty, long Total, long? SetId = null, bool IsSet = false);
 
 /// <summary>A shared address of the cook, or (<paramref name="Personal"/>) every personal address in one row, unnamed.</summary>
-public sealed record ReportAddress(long? AddressId, string? Name, bool Personal, long Orders, long Total);
+/// <summary>One row of the address report; <paramref name="Pickup"/> is the row of pickup orders (no address, 19-qadam).</summary>
+public sealed record ReportAddress(long? AddressId, string? Name, bool Personal, long Orders, long Total, bool Pickup = false);
 
 /// <summary>What customers owe now: <see cref="CustomerDebt"/> summed, the customer list's numbers.</summary>
 public sealed record ReportUnpaid(long Total, long LedgerDebt, int Customers);
@@ -145,7 +146,8 @@ public sealed class CookReports(OshpazimDbContext db)
 
     /// <summary>
     /// Orders of <paramref name="range"/> by address: the cook's shared addresses by order count then total, and every
-    /// personal address in one unnamed row last (a customer's home is not the cook's report). Totals add up to sales.
+    /// personal address in one unnamed row, then the pickup orders (no address, 19-qadam) in a row of their own last (a
+    /// customer's home is not the cook's report). Totals add up to sales.
     /// </summary>
     public async Task<List<ReportAddress>> AddressesAsync(ReportRange range, CancellationToken cancellationToken)
     {
@@ -176,6 +178,18 @@ public sealed class CookReports(OshpazimDbContext db)
         if (personal.Count > 0)
         {
             shared.Add(new ReportAddress(null, null, true, personal.Sum(row => row.Orders), checked(personal.Sum(row => row.Total))));
+        }
+
+        var pickup = await (
+                from order in db.Orders.AsNoTracking()
+                join menu in db.DailyMenus on order.MenuId equals menu.Id
+                where order.AddressId == null && order.Status != OrderStatus.Cancelled && menu.Date >= range.Start && menu.Date <= range.End
+                group order by 1 into all
+                select new { Orders = all.LongCount(), Total = all.Sum(order => order.Total) })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (pickup is { Orders: > 0 })
+        {
+            shared.Add(new ReportAddress(null, null, false, pickup.Orders, pickup.Total, Pickup: true));
         }
 
         return shared;

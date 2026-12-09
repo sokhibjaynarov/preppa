@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { CustomerBalance } from '../api/customerTypes.ts'
-import { customerMenu, customerOrder, me, menuDay, menuDays } from '../test/customerFixtures.ts'
+import { customerMenu, customerOrder, deliveryTerms, me, menuDay, menuDays } from '../test/customerFixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCustomer } from '../test/renderCustomer.tsx'
 
@@ -54,5 +54,23 @@ describe('customer history and balance', () => {
     // Plov (dish 1) is item 11 today; Manti is not on today's menu.
     expect(await screen.findByRole('button', { name: "Buyurtma berish — 60 000 so'm" })).toBeInTheDocument()
     expect(screen.getByRole('status', { name: 'Plov soni' })).toHaveTextContent('2')
+  })
+
+  it('"Takrorlash" of a picked-up order comes back as pickup (step 19)', async () => {
+    const user = userEvent.setup()
+    const pickup = { text: 'Chilonzor 9, 12-uy', landmark: null, note: null, point: null }
+    const { api } = fakeApi({
+      'GET /api/customer/me': me({ cook: { name: 'Malika opa', photoUrl: null, botUsername: 'malika_bot', delivery: deliveryTerms({ pickup }) } }),
+      'GET /api/customer/orders?limit=20': { orders: [{ ...yesterday, fulfillment: 'pickup', addressId: null, deliveryFee: 0 }], nextBefore: null },
+      'GET /api/customer/balance': { ...balance, debt: 0 },
+      'GET /api/customer/menus/available': menuDays([menuDay({ id: 5, date: '2026-12-05' })]),
+      'GET /api/customer/menus/5': customerMenu(),
+    })
+    renderCustomer(api, { page: 'orders', menuId: null })
+
+    await user.click(await screen.findByRole('button', { name: 'Takrorlash' }))
+    await user.click(await screen.findByRole('button', { name: /Buyurtma berish/ }))
+    await screen.findByRole('heading', { name: 'Savat' })
+    expect(screen.getByText('Olib ketish: bepul')).toBeInTheDocument()
   })
 })
