@@ -12,7 +12,7 @@ namespace Oshpazim.Api.Deadlines;
 
 /// <summary>
 /// CloseDeadlines (SPEC "Background job'lar"), every minute: closes every open menu whose deadline has passed, each in
-/// its own transaction and scope (<see cref="MenuCloser"/>: bonus, ledger, summary for the cook, <c>FOR UPDATE SKIP
+/// its own transaction and scope (<see cref="MenuCloser"/>: ledger, summary for the cook, <c>FOR UPDATE SKIP
 /// LOCKED</c>, open → closed once). One menu's failure never stops the others: it is rolled back, logged as an error
 /// (Sentry), counted in <c>close_failures</c> with <c>last_close_error</c>, and the third failure in a row alerts the
 /// owners once. Closed menus wake the post updater, which turns their group posts into "Qabul yopildi".

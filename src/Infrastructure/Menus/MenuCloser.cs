@@ -29,7 +29,7 @@ public enum CloseNowResult
 }
 
 /// <summary>
-/// Closes a menu (SPEC "Background job'lar", "Bonuslar, to'lov va qarz hisobi"): in one transaction, with the menu
+/// Closes a menu (SPEC "Background job'lar", "To'lov va qarz hisobi"): in one transaction, with the menu
 /// locked FOR UPDATE, it moves the live orders to "preparing" (their amounts were fixed when placed: 19-qadam), writes an <c>order_charge</c> ledger entry for every
 /// order with a total above 0 (every payment method: cash counts as debt until the cook marks it paid), sets the menu
 /// <c>closed</c> (open → closed happens once) and records <c>menu_closed</c>. The caller's <c>beforeCommit</c> (the
@@ -225,7 +225,7 @@ public sealed class MenuCloser(OshpazimDbContext db, CookTenant tenant, TimeProv
     /// <summary>
     /// Step 16 (SPEC "Karta cheki" 2): a receipt the cook confirmed before the close becomes the order's payment now, after
     /// its charge: <c>payments</c> (card, by the confirming cook) and a ledger <c>payment</c> of what the customer
-    /// transferred (<c>confirmed_amount</c>); above the final total (a bonus, or the cook shrank the order) the excess is
+    /// transferred (<c>confirmed_amount</c>); above the final total (the cook shrank the order) the excess is
     /// refunded at once (no customer credit); below it the order is unpaid again and the difference stays owed. Cancelled
     /// and 0 so'm orders get nothing. Returns the ledger entries written.
     /// </summary>

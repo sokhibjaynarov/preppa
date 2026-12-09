@@ -93,7 +93,7 @@ public enum OrderError
     /// <summary>The order is cancelled or already past "accepted".</summary>
     OrderNotEditable,
 
-    /// <summary>After the close the address (and so the delivery fee and bonuses) cannot change (step 10, decision 6).</summary>
+    /// <summary>After the close the address (and so the delivery fee) cannot change (step 10, decision 6).</summary>
     OrderAddressLocked,
 
     /// <summary>Step 16: the cook confirmed the order's card receipt; the customer can no longer change or cancel it.</summary>
@@ -347,7 +347,7 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
     /// </param>
     /// <param name="allowClosedMenu">
     /// The cook (step 10): an order of a closed, not yet delivered menu may change too. The address stays; the delivery
-    /// fee and discount the close gave it stay (bonuses are not recomputed; the discount never exceeds the new amount);
+    /// fee and discount stay (the fee is not recomputed after the close; the discount never exceeds the new amount);
     /// the ledger gets an <c>adjustment</c> of old − new; a paid order that grows is unpaid again.
     /// </param>
     public async Task<OrderResult> ChangeAsync(
@@ -483,8 +483,8 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
     /// <summary>
     /// Cancels until the deadline and releases every portion; cancelling a cancelled order changes nothing.
     /// With <paramref name="allowClosedMenu"/> (the cook, step 7) an order of a closed, not yet delivered menu can be
-    /// cancelled too: its ledger charge is reversed with an <c>adjustment</c> (+total) and the bonuses are not
-    /// recomputed. <paramref name="beforeCommit"/> runs in the transaction once the order is cancelled (never for a
+    /// cancelled too: its ledger charge is reversed with an <c>adjustment</c> (+total).
+    /// <paramref name="beforeCommit"/> runs in the transaction once the order is cancelled (never for a
     /// repeat or a refusal).
     /// </summary>
     /// <param name="auditActor">
@@ -612,7 +612,7 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
 
     /// <summary>
     /// A change on a closed menu (step 10), inside <see cref="ChangeAsync"/>'s transaction with the customer, menu and
-    /// order locked. Never touches <c>bonus_applications</c>, the order's delivery fee, or the earlier ledger rows.
+    /// order locked. Never touches the order's delivery fee or the earlier ledger rows.
     /// </summary>
     private async Task<OrderResult> ChangeAfterCloseAsync(
         Order order,

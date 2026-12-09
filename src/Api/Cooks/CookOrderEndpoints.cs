@@ -126,7 +126,7 @@ public sealed record MenuOrdersResponse(List<CookOrderDetail> Orders, List<DishT
 /// behalf. Every change goes through <see cref="OrderService"/>, under the same rules as the customer's own orders
 /// (deadline, portion limits, one live order per customer and menu, idempotent client_request_id).
 /// Step 7: a menu past its deadline that the job has not closed yet is closed first (<see cref="DueMenus"/>).
-/// After the close the cook may still add a late phone order (no bonus, charged at once, the cook gets a
+/// After the close the cook may still add a late phone order (charged at once, the cook gets a
 /// "Qo'shimcha buyurtma" note) or cancel an order (its charge is reversed, the customer is told), and marks orders
 /// paid ("To'landi", one order or every unpaid cash order of an address).
 /// </summary>
@@ -228,8 +228,8 @@ public static class CookOrderEndpoints
     }
 
     /// <summary>
-    /// Changes an order; step 10: also on a closed menu (ledger adjustment of the difference, bonuses kept, the address
-    /// locked), and the customer hears old → new from the cook's bot.
+    /// Changes an order; step 10: also on a closed menu (ledger adjustment of the difference, the delivery fee kept, the
+    /// address locked), and the customer hears old → new from the cook's bot.
     /// </summary>
     private static async Task<Results<Ok<PlacedOrderResponse>, NotFound, ProblemHttpResult>> ChangeAsync(
         long id, CookChangeOrderRequest request, ClaimsPrincipal user, OshpazimDbContext db, OrderService orders, BotTexts texts,
