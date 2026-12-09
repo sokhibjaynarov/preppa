@@ -250,7 +250,7 @@ describe('Oshpaz nomidan kirish: the cook panel', () => {
     } satisfies PersonalAddress
     const card: CustomerDebtDetail = {
       id: 4, firstName: 'Aziza', phone: '+998 90 *** ** 67', managedByCook: true, canMessage: true, debt: 0,
-      ledgerBalance: 0, unpaidOrders: [], payments: [], addresses: [hidden],
+      ledgerBalance: 0, addressName: null, orderCount: 0, lastOrderDate: null, unpaidOrders: [], payments: [], addresses: [hidden],
     }
     const { api } = fakeApi({ 'GET /api/cook/customers/4/debt': card })
 

@@ -1,6 +1,6 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client.ts'
 import type { CookCustomerRow, CustomerDebtDetail, PaymentRecorded } from '../api/types.ts'
 import { setLanguage } from '../i18n/index.ts'
@@ -9,7 +9,7 @@ import { renderCook } from '../test/renderCook.tsx'
 
 const card: CustomerDebtDetail = {
   id: 1, firstName: 'Dilnoza', phone: '+998901112233', managedByCook: false, canMessage: true,
-  debt: 50_000, ledgerBalance: -50_000,
+  debt: 50_000, ledgerBalance: -50_000, addressName: 'IT Park', orderCount: 9, lastOrderDate: '2026-12-08',
   unpaidOrders: [
     { orderId: 11, menuId: 3, menuDate: '2026-12-01', total: 35_000, paid: 0, remaining: 35_000 },
     { orderId: 12, menuId: 4, menuDate: '2026-12-02', total: 30_000, paid: 15_000, remaining: 15_000 },
@@ -29,9 +29,18 @@ const recorded: PaymentRecorded = {
 }
 
 describe('Customer card', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-09T10:30:00+05:00'))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    setLanguage(null)
+  })
+
   it('opens from the list', async () => {
     const user = userEvent.setup()
-    const row: CookCustomerRow = { id: 1, userId: 1, firstName: 'Dilnoza', phone: null, addressId: null, managedByCook: false, debt: 50_000, ledgerBalance: -50_000, canMessage: true }
+    const row: CookCustomerRow = { id: 1, userId: 1, firstName: 'Dilnoza', phone: null, addressId: null, managedByCook: false, debt: 50_000, ledgerBalance: -50_000, canMessage: true, addressName: null, orderCount: 0, lastOrderDate: null }
     const { api } = fakeApi({ 'GET /api/cook/customers?sort=debt': [row], 'GET /api/cook/customers/1/debt': card })
     renderCook(api, { name: 'customers' })
     await user.click(await screen.findByRole('button', { name: /Dilnoza/ }))
@@ -44,10 +53,54 @@ describe('Customer card', () => {
 
     expect(await screen.findByText("50 000 so'm")).toBeInTheDocument()
     expect(screen.getByText("To'lanmagan")).toBeInTheDocument()
-    expect(screen.getByText('02.12.2026').closest('li')).toHaveTextContent("Jami 30 000, to'langan 15 000")
-    expect(screen.getByText('02.12.2026').closest('li')).toHaveTextContent("15 000 so'm")
+    expect(screen.getByText('2-dek').closest('li')).toHaveTextContent("Jami 30 000, to'langan 15 000")
+    expect(screen.getByText('2-dek').closest('li')).toHaveTextContent("15 000 so'm")
+    expect(screen.getByText('1-dek').closest('li')).toHaveTextContent("35 000 so'm")
+    expect(screen.getByRole('heading', { name: "To'lanmagan buyurtmalar · 2" })).toBeInTheDocument()
     expect(screen.getByText('Uy, 4-qavat')).toBeInTheDocument()
     expect(screen.getByText('03.12.2026 12:00 · naqd')).toBeInTheDocument()
+  })
+
+  it('shows how many orders and the last one, then who they are: phone, address, how they order', async () => {
+    const { api } = fakeApi({ 'GET /api/cook/customers/1/debt': card })
+    renderCook(api, { name: 'customer', id: 1 })
+
+    const hero = (await screen.findByText("To'lanmagan")).closest('.rounded-card') as HTMLElement
+    expect(within(hero).getByText('Buyurtmalar').previousElementSibling).toHaveTextContent('9')
+    expect(within(hero).getByText('Oxirgi buyurtma').previousElementSibling).toHaveTextContent('kecha')
+    const contact = screen.getByRole('list', { name: 'Aloqa' })
+    expect(within(contact).getByRole('link', { name: '+998901112233' })).toHaveAttribute('href', 'tel:+998901112233')
+    expect(within(contact).getByText('Manzil').closest('li')).toHaveTextContent('IT Park')
+    expect(contact).toHaveTextContent('Telegram orqali buyurtma beradi')
+  })
+
+  it('has no phone row for a customer without a phone, and says a hand-added one orders by phone', async () => {
+    const { api } = fakeApi({ 'GET /api/cook/customers/1/debt': { ...card, phone: null, addressName: null, managedByCook: true, orderCount: 0, lastOrderDate: null } })
+    renderCook(api, { name: 'customer', id: 1 })
+
+    const contact = await screen.findByRole('list', { name: 'Aloqa' })
+    expect(within(contact).queryByText('Telefon')).not.toBeInTheDocument()
+    expect(within(contact).queryByText('Manzil')).not.toBeInTheDocument()
+    expect(contact).toHaveTextContent("Qo'lda qo'shilgan (Telegramsiz)")
+    expect(screen.getByText('Oxirgi buyurtma').previousElementSibling).toHaveTextContent('—') // only the hero has this caption
+  })
+
+  it('shows a masked phone (an admin acting as the cook) as plain text, not as a call link', async () => {
+    const { api } = fakeApi({ 'GET /api/cook/customers/1/debt': { ...card, phone: '+998 90 *** ** 12' } })
+    renderCook(api, { name: 'customer', id: 1 })
+
+    const contact = await screen.findByRole('list', { name: 'Aloqa' })
+    expect(contact).toHaveTextContent('+998 90 *** ** 12')
+    expect(within(contact).queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('lists what is unpaid before the payment form', async () => {
+    const { api } = fakeApi({ 'GET /api/cook/customers/1/debt': card })
+    renderCook(api, { name: 'customer', id: 1 })
+
+    const unpaid = await screen.findByRole('heading', { name: "To'lanmagan buyurtmalar · 2" })
+    const payment = screen.getByRole('heading', { name: "To'lov qabul qilish" })
+    expect(unpaid.compareDocumentPosition(payment) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('records a payment with one request id, kept for a retry after a failure', async () => {
@@ -111,7 +164,7 @@ describe('Customer card', () => {
     try {
       renderCook(fakeApi({ 'GET /api/cook/customers/1/debt': card }).api, { name: 'customer', id: 1 })
       expect(await screen.findByText('Не оплачено')).toBeInTheDocument()
-      expect(screen.getByRole('heading', { name: 'Неоплаченные заказы' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Неоплаченные заказы · 2' })).toBeInTheDocument()
     } finally {
       setLanguage(null)
     }

@@ -22,7 +22,7 @@ namespace Oshpazim.Api.Cooks;
 /// <param name="CanMessage">The cook's bot may write to them (Telegram customer who allowed it).</param>
 public sealed record CookCustomerListItem(
     long Id, long UserId, string FirstName, string? Phone, long? AddressId, bool ManagedByCook,
-    long Debt, long LedgerBalance, bool CanMessage);
+    long Debt, long LedgerBalance, bool CanMessage, string? AddressName, int OrderCount, DateOnly? LastOrderDate);
 
 /// <param name="Paid">Paid on it so far (from the ledger); <paramref name="Remaining"/> is what is left.</param>
 public sealed record UnpaidOrderView(long OrderId, long MenuId, DateOnly MenuDate, long Total, long Paid, long Remaining);
@@ -40,6 +40,9 @@ public sealed record CustomerDebtDetail(
     bool CanMessage,
     long Debt,
     long LedgerBalance,
+    string? AddressName,
+    int OrderCount,
+    DateOnly? LastOrderDate,
     List<UnpaidOrderView> UnpaidOrders,
     List<PaymentView> Payments,
     List<PersonalAddressResponse> Addresses);
@@ -84,6 +87,7 @@ public static class CookCustomerDebtEndpoints
         }
 
         var debts = await CustomerDebt.ComputeManyAsync(db, cancellationToken);
+        var stats = await CustomerOrderStats.ComputeManyAsync(db, cancellationToken);
         var hasBot = await HasActiveBotAsync(db, cancellationToken);
         var rows = await customers
             .Select(customer => new
@@ -92,13 +96,17 @@ public static class CookCustomerDebtEndpoints
                 customer.User.TelegramUserId, customer.CanMessage, Deleted = customer.User.DeletedAt != null,
             })
             .ToListAsync(cancellationToken);
+        var addressNames = await AddressNamesAsync(db, rows.Select(row => row.DefaultAddressId), viewer, cancellationToken);
         var items = rows.Select(row =>
         {
             var debt = debts.GetValueOrDefault(row.Id, CustomerDebt.None);
+            var orders = stats.GetValueOrDefault(row.Id, CustomerOrderStats.None);
             return new CookCustomerListItem(
                 row.Id, row.UserId, row.FirstName, viewer.Phone(row.Phone), row.DefaultAddressId, row.TelegramUserId == null,
                 debt.Total, debt.LedgerBalance,
-                hasBot && row.CanMessage && row.TelegramUserId != null && !row.Deleted);
+                hasBot && row.CanMessage && row.TelegramUserId != null && !row.Deleted,
+                row.DefaultAddressId is long addressId ? addressNames.GetValueOrDefault(addressId) : null,
+                orders.OrderCount, orders.LastOrderDate);
         });
         if (debtOnly)
         {
@@ -113,12 +121,31 @@ public static class CookCustomerDebtEndpoints
         return items.Take(200).ToList();
     }
 
+    /// <summary>
+    /// The names of the customers' default addresses, in one query (active ones only: a deactivated address is no address).
+    /// An admin acting as the cook never gets a personal address's name (<see cref="CookViewer.HidesPersonalAddresses"/>).
+    /// </summary>
+    private static async Task<Dictionary<long, string>> AddressNamesAsync(
+        OshpazimDbContext db, IEnumerable<long?> addressIds, CookViewer viewer, CancellationToken cancellationToken)
+    {
+        var ids = addressIds.OfType<long>().Distinct().ToArray();
+        if (ids.Length == 0)
+        {
+            return [];
+        }
+
+        var hidesPersonal = viewer.HidesPersonalAddresses;
+        return await db.Addresses.AsNoTracking()
+            .Where(address => ids.Contains(address.Id) && address.Active && (!hidesPersonal || address.Kind == AddressKind.Shared))
+            .ToDictionaryAsync(address => address.Id, address => address.Name, cancellationToken);
+    }
+
     internal static async Task<CustomerDebtDetail?> LoadAsync(OshpazimDbContext db, long id, CookViewer viewer, CancellationToken cancellationToken)
     {
         var customer = await db.CookCustomers.AsNoTracking().Where(row => row.Id == id)
             .Select(row => new
             {
-                row.Id, row.User.FirstName, row.User.Phone, row.User.TelegramUserId, row.CanMessage,
+                row.Id, row.User.FirstName, row.User.Phone, row.User.TelegramUserId, row.CanMessage, row.DefaultAddressId,
                 Deleted = row.User.DeletedAt != null,
             })
             .SingleOrDefaultAsync(cancellationToken);
@@ -128,6 +155,8 @@ public static class CookCustomerDebtEndpoints
         }
 
         var debt = await CustomerDebt.ComputeAsync(db, id, cancellationToken);
+        var orders = await CustomerOrderStats.ComputeAsync(db, id, cancellationToken);
+        var addressNames = await AddressNamesAsync(db, [customer.DefaultAddressId], viewer, cancellationToken);
         var unpaid = await CustomerPayments.UnpaidOrdersAsync(db, id, cancellationToken);
         // A courier's pending cash (step 13) is not a payment until the cook confirms it.
         var payments = await db.Payments.AsNoTracking().Where(payment => payment.CookCustomerId == id && payment.Status == PaymentStatus.Confirmed)
@@ -144,6 +173,7 @@ public static class CookCustomerDebtEndpoints
         return new CustomerDebtDetail(
             customer.Id, customer.FirstName, viewer.Phone(customer.Phone), customer.TelegramUserId == null, canMessage,
             debt.Total, debt.LedgerBalance,
+            customer.DefaultAddressId is long addressId ? addressNames.GetValueOrDefault(addressId) : null, orders.OrderCount, orders.LastOrderDate,
             unpaid.Select(order => new UnpaidOrderView(order.OrderId, order.MenuId, order.MenuDate, order.Total, order.Paid, order.Remaining)).ToList(),
             payments, addresses.Select(address => AddressView.ForCook(address, viewer)).ToList());
     }

@@ -118,14 +118,13 @@ export function useCustomers() {
   return useQuery({ queryKey: keys.customers, queryFn: ({ signal }) => api.get<T.Customer[]>('/api/cook/customers', signal) })
 }
 
-/** "Mijozlar va qarzlar": debtors first (`sort=debt`); `query` and `debtOnly` go to the server. */
-export function useCustomerDebts(query: string, debtOnly: boolean) {
+/** "Mijozlar": the biggest unpaid sum first (`sort=debt`); `query` goes to the server, the filter chips work on the answer. */
+export function useCustomerDebts(query: string) {
   const api = useApi()
   const params = new URLSearchParams({ sort: 'debt' })
   if (query.trim()) params.set('query', query.trim())
-  if (debtOnly) params.set('debtOnly', 'true')
   return useQuery({
-    queryKey: [...keys.customerDebts, query.trim(), debtOnly],
+    queryKey: [...keys.customerDebts, query.trim()],
     queryFn: ({ signal }) => api.get<T.CookCustomerRow[]>(`/api/cook/customers?${params}`, signal),
     placeholderData: keepPreviousData,
   })

@@ -7,7 +7,8 @@ import { t } from '../../i18n/index.ts'
 import type { MessageKey } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { addressDetails, addressTitle, placeName } from '../../ui/address.ts'
-import { Hero } from '../../ui/display.tsx'
+import { Hero, Stat } from '../../ui/display.tsx'
+import { shortDate } from '../customerFormat.ts'
 import { errorText, toNumber } from '../../ui/helpers.ts'
 import { List, Row } from '../../ui/list.tsx'
 import { Alert, Button, ErrorText, Field, InlineRow, Loading, Screen, Section, Segmented, Status } from '../../ui/ui.tsx'
@@ -21,14 +22,18 @@ const digitsOf = (value: string) => value.replace(/\D/g, '').slice(0, 10)
 
 const spaced = (digits: string) => (digits === '' ? '' : money(Number(digits)))
 
-function Line({ label, value, sub }: { label: ReactNode; value: ReactNode; sub?: ReactNode }) {
+/**
+ * `wrapValue`: the value is text that may be long (an address name, up to 100 characters), so it may shrink and wrap on
+ * the right while the short label keeps its width. Money values keep `shrink-0` and never wrap.
+ */
+function Line({ label, value, sub, wrapValue = false }: { label: ReactNode; value: ReactNode; sub?: ReactNode; wrapValue?: boolean }) {
   return (
-    <li className="flex min-h-11 items-center gap-3 px-4 py-3">
-      <span className="min-w-0 flex-1 break-words">
+    <li className={`flex min-h-11 gap-3 px-4 py-3 ${wrapValue ? 'items-start' : 'items-center'}`}>
+      <span className={`${wrapValue ? 'shrink-0' : 'min-w-0 flex-1'} break-words`}>
         <span className="block">{label}</span>
         {sub && <span className="mt-0.5 block text-[13px] leading-snug text-tg-hint">{sub}</span>}
       </span>
-      <span className="shrink-0 font-semibold tabular-nums">{value}</span>
+      <span className={`${wrapValue ? 'min-w-0 flex-1 break-words text-right' : 'shrink-0'} font-semibold tabular-nums`}>{value}</span>
     </li>
   )
 }
@@ -139,20 +144,27 @@ export function CustomerDebtScreen({ id }: { id: number }) {
       <ErrorText error={card.error} onRetry={() => void card.refetch()} />
       {detail && (
         <>
-          <Hero
-            label={t('customerDebtTotal')}
-            value={detail.debt > 0 ? som(detail.debt) : t('customerNoDebt')}
-            aside={detail.phone ?? undefined}
-          />
-          <PaymentForm key={`pay-${detail.id}`} detail={detail} />
+          <Hero label={t('customerDebtTotal')} value={detail.debt > 0 ? som(detail.debt) : t('customerNoDebt')}>
+            <Stat value={detail.orderCount} label={t('customerStatOrders')} />
+            <Stat value={detail.lastOrderDate ? shortDate(detail.lastOrderDate) : '—'} label={t('customerStatLast')} />
+          </Hero>
+          <List label={t('customerContactTitle')}>
+            {detail.phone && <Line label={t('customerPhoneLabel')} value={detail.phone.includes('*') ? detail.phone : <a className="text-tg-link" href={`tel:${detail.phone}`}>{detail.phone}</a>} />}
+            {detail.addressName && <Line wrapValue label={t('customerAddressLabel')} value={detail.addressName} />}
+            <Row>
+              <span className="text-[13px] text-tg-hint">{detail.managedByCook ? t('customerKindPhone') : t('customerKindTelegram')}</span>
+            </Row>
+          </List>
           {detail.unpaidOrders.length > 0 && (
             <>
-              <h2 className="mt-4 mb-2 text-lg font-bold">{t('customerUnpaidTitle')}</h2>
+              <h2 className="mt-4 mb-2 text-lg font-bold">
+                {t('customerUnpaidTitle')} · {detail.unpaidOrders.length}
+              </h2>
               <List label={t('customerUnpaidTitle')}>
                 {detail.unpaidOrders.map((order) => (
                   <Line
                     key={order.orderId}
-                    label={date(order.menuDate)}
+                    label={shortDate(order.menuDate, { words: false })}
                     sub={order.paid > 0 ? t('customerUnpaidPart', { total: money(order.total), paid: money(order.paid) }) : undefined}
                     value={som(order.remaining)}
                   />
@@ -160,6 +172,7 @@ export function CustomerDebtScreen({ id }: { id: number }) {
               </List>
             </>
           )}
+          <PaymentForm key={`pay-${detail.id}`} detail={detail} />
           {detail.addresses.length > 0 && (
             <>
               <h2 className="mt-4 mb-2 text-lg font-bold">{t('customerAddresses')}</h2>
