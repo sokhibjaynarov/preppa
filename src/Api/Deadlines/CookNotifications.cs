@@ -88,7 +88,7 @@ public sealed class CookNotifications(
 
         var data = await summary.LoadAsync(order.MenuId, order.CookId, cancellationToken);
         var placed = data.Orders.Single(row => row.Id == order.Id);
-        await messenger.SendAsync(owner, await texts.GetAsync(
+        var text = await texts.GetAsync(
             "cook.new_order",
             owner.Language,
             order.CookId,
@@ -96,7 +96,15 @@ public sealed class CookNotifications(
             ("name", placed.CustomerName),
             ("address", data.Addresses[order.AddressId].Title),
             ("items", DeadlineSummary.Items(placed.Lines)),
-            ("total", DeadlineSummary.Format(order.Total, owner.Language))), cancellationToken);
+            ("total", DeadlineSummary.Format(order.Total, owner.Language)));
+
+        // Customers order for later days too: the message names a day other than today, so it is not taken for today's order.
+        if (data.Menu.Date != TashkentTime.Today(time.GetUtcNow()))
+        {
+            text += $" ({Date(data.Menu.Date)})";
+        }
+
+        await messenger.SendAsync(owner, text, cancellationToken);
     }
 
     /// <summary>30 minutes before the deadline: orders so far, per address.</summary>

@@ -266,6 +266,34 @@ public sealed class RemindersAndCommandsTests(ApiPostgresFixture fixture)
         }
     }
 
+    /// <summary>
+    /// A customer can order for a later day now: the per-order message says which day it is for, so "Yangi buyurtma"
+    /// is not taken for today's order. An order on today's menu keeps the text as it was.
+    /// </summary>
+    [Fact]
+    public async Task NewCustomerOrder_OnALaterDay_SaysWhichDay()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        using var cook = CookClient(fixture, world.Cook);
+        var settings = (await cook.GetFromJsonAsync<CookSettingsResponse>("/api/cook/settings", CustomerApi.Json(Services), Ct))!;
+        using (var put = await cook.PutAsJsonAsync("/api/cook/settings", new { workDays = settings.WorkDays, language = "uz", notifyEachOrder = true }, CustomerApi.Json(Services), Ct))
+        {
+            Assert.True(put.IsSuccessStatusCode);
+        }
+
+        var tomorrow = await MenuDays.AddAsync(Services, world, MenuDays.Day(1), MenuStatus.Open);
+        var customer = await CustomerApi.CustomerAsync(Services, world, firstName: "Dilnoza");
+        using (var client = fixture.CreateClient(customer.Token))
+        using (var placed = await CustomerApi.PlaceAsync(client, tomorrow.MenuId, CustomerApi.OrderBody(lines: [(tomorrow.PlovItemId, 1)])))
+        {
+            Assert.Equal(System.Net.HttpStatusCode.Created, placed.StatusCode);
+        }
+
+        Assert.Equal(
+            [$"Yangi buyurtma: Dilnoza, IT Park: Plov × 1. Jami 35 000 so'm. ({CookNotifications.Date(MenuDays.Day(1))})"],
+            await CookMessagesAsync(fixture, world.Cook));
+    }
+
     private async Task CookCommandAsync(Seed.SeededCook cook, string text)
     {
         using var client = fixture.CreateClient();

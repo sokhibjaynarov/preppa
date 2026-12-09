@@ -660,7 +660,7 @@ Buyruqlar owner va support uchun ishlaydi (support telefonni qisman ko'radi va t
 | Sinov 3 kundan keyin tugaydi (11-qadam) | Oshpaz | Kuniga bir marta |
 | Hisob-faktura muddati o'tdi (11-qadam) | Oshpaz va owner | Bir marta, keyin haftada bir |
 
-**Oshpazga bildirishnomalar**: yangi buyurtma (har biri yoki faqat xulosa, `cooks.notify_each_order`; 7-qadam, xulosa bilan birga), deadline'dan 30 daqiqa oldin joriy holat (7-qadam), qo'shimcha (kech) buyurtma (7-qadam), "Mening ofisim yo'q" so'rovi (6-qadam; 9-qadamda olib tashlanadi). Nasiya limiti xabari yo'q (nasiya olib tashlandi, egasi 2026-12-07). Hammasi oshpazning o'z botidan (outbox; "Oshpazga xabarlar qaysi botdan"); bot hali ochilmagan yoki ishlamasa platforma botidan, maslahat bilan.
+**Oshpazga bildirishnomalar**: yangi buyurtma (har biri yoki faqat xulosa, `cooks.notify_each_order`; 7-qadam, xulosa bilan birga; bugundan boshqa kun menyusiga buyurtma bo'lsa xabar oxirida kun yoziladi: "(10.12.2026)"), deadline'dan 30 daqiqa oldin joriy holat (7-qadam), qo'shimcha (kech) buyurtma (7-qadam), "Mening ofisim yo'q" so'rovi (6-qadam; 9-qadamda olib tashlanadi). Nasiya limiti xabari yo'q (nasiya olib tashlandi, egasi 2026-12-07). Hammasi oshpazning o'z botidan (outbox; "Oshpazga xabarlar qaysi botdan"); bot hali ochilmagan yoki ishlamasa platforma botidan, maslahat bilan.
 
 ## Landing page
 
