@@ -242,7 +242,8 @@ function Posts({ menu }: { menu: Menu }) {
 /** "Qabul" on an open menu of any day (a later one too, not only today's on "Bugun"): +15 minutes or close it now. */
 function AcceptanceSection({ menu }: { menu: Menu }) {
   const api = useApi()
-  const invalidates = [keys.today, keys.menu(menu.id), keys.summary(menu.id)]
+  // The menus list shows the state and deadline too.
+  const invalidates = [keys.today, keys.menus, keys.menu(menu.id), keys.summary(menu.id)]
   const extend = useSave(() => api.post(`/api/cook/menus/${menu.id}/extend-deadline`), invalidates)
   const closeNow = useSave(() => api.post(`/api/cook/menus/${menu.id}/close-now`), invalidates)
   return (
