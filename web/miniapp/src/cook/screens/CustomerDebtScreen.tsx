@@ -7,7 +7,8 @@ import { t } from '../../i18n/index.ts'
 import type { MessageKey } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { addressDetails, addressTitle, placeName } from '../../ui/address.ts'
-import { Hero } from '../../ui/display.tsx'
+import { Hero, Stat } from '../../ui/display.tsx'
+import { shortDate } from '../customerFormat.ts'
 import { errorText, toNumber } from '../../ui/helpers.ts'
 import { List, Row } from '../../ui/list.tsx'
 import { Alert, Button, ErrorText, Field, InlineRow, Loading, Screen, Section, Segmented, Status } from '../../ui/ui.tsx'
@@ -139,20 +140,27 @@ export function CustomerDebtScreen({ id }: { id: number }) {
       <ErrorText error={card.error} onRetry={() => void card.refetch()} />
       {detail && (
         <>
-          <Hero
-            label={t('customerDebtTotal')}
-            value={detail.debt > 0 ? som(detail.debt) : t('customerNoDebt')}
-            aside={detail.phone ?? undefined}
-          />
-          <PaymentForm key={`pay-${detail.id}`} detail={detail} />
+          <Hero label={t('customerDebtTotal')} value={detail.debt > 0 ? som(detail.debt) : t('customerNoDebt')}>
+            <Stat value={detail.orderCount} label={t('customerStatOrders')} />
+            <Stat value={detail.lastOrderDate ? shortDate(detail.lastOrderDate) : '—'} label={t('customerStatLast')} />
+          </Hero>
+          <List label={t('customerContactTitle')}>
+            {detail.phone && <Line label={t('customerPhoneLabel')} value={detail.phone.includes('*') ? detail.phone : <a className="text-tg-link" href={`tel:${detail.phone}`}>{detail.phone}</a>} />}
+            {detail.addressName && <Line label={t('customerAddressLabel')} value={detail.addressName} />}
+            <Row>
+              <span className="text-[13px] text-tg-hint">{detail.managedByCook ? t('customerKindPhone') : t('customerKindTelegram')}</span>
+            </Row>
+          </List>
           {detail.unpaidOrders.length > 0 && (
             <>
-              <h2 className="mt-4 mb-2 text-lg font-bold">{t('customerUnpaidTitle')}</h2>
+              <h2 className="mt-4 mb-2 text-lg font-bold">
+                {t('customerUnpaidTitle')} · {detail.unpaidOrders.length}
+              </h2>
               <List label={t('customerUnpaidTitle')}>
                 {detail.unpaidOrders.map((order) => (
                   <Line
                     key={order.orderId}
-                    label={date(order.menuDate)}
+                    label={shortDate(order.menuDate, { words: false })}
                     sub={order.paid > 0 ? t('customerUnpaidPart', { total: money(order.total), paid: money(order.paid) }) : undefined}
                     value={som(order.remaining)}
                   />
@@ -160,6 +168,7 @@ export function CustomerDebtScreen({ id }: { id: number }) {
               </List>
             </>
           )}
+          <PaymentForm key={`pay-${detail.id}`} detail={detail} />
           {detail.addresses.length > 0 && (
             <>
               <h2 className="mt-4 mb-2 text-lg font-bold">{t('customerAddresses')}</h2>

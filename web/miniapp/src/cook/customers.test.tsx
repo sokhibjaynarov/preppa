@@ -38,7 +38,7 @@ describe('Mijozlar', () => {
     const { api } = fakeApi({ 'GET /api/cook/customers?sort=debt': all })
     renderCook(api, { name: 'customers' })
 
-    const hero = (await screen.findByText("Jami to'lanmagan")).parentElement!.parentElement!
+    const hero = (await screen.findByText("Jami to'lanmagan")).closest('.rounded-card') as HTMLElement
     expect(hero).toHaveTextContent("120 000 so'm")
     expect(within(hero).getByText("To'lamaganlar").previousElementSibling).toHaveTextContent('2')
     expect(within(hero).getByText('Mijozlar').previousElementSibling).toHaveTextContent('4')

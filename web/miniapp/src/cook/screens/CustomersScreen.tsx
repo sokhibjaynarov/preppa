@@ -1,42 +1,117 @@
 import { useState } from 'react'
 import { money } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
+import { Hero, Stat } from '../../ui/display.tsx'
+import { Icon } from '../../ui/Icon.tsx'
 import { List, RowButton } from '../../ui/list.tsx'
-import { Check, Empty, ErrorText, Field, Loading, Screen } from '../../ui/ui.tsx'
+import { Empty, ErrorText, Field, Loading, Screen } from '../../ui/ui.tsx'
+import { initials, shortDate } from '../customerFormat.ts'
 import { useCustomerDebts } from '../queries.ts'
 import { useNavigation } from '../routes.ts'
 
+type Filter = 'all' | 'unpaid' | 'paid'
+
+const som = (value: number) => t('sum', { sum: money(value) })
+
 /**
- * "Mijozlar" (SPEC "Oshpaz paneli" 8): every customer with what is unpaid, unpaid first. Search and the "only unpaid"
- * switch go to the server; a row opens the customer's card.
+ * "Mijozlar" (SPEC "Oshpaz paneli" 8): the total unpaid on top, filter chips with counts, and one clearly labelled row per
+ * customer: avatar, name, address, order count and last order, and either "To'lanmagan" with the sum or "To'langan".
+ * Search goes to the server; the chips filter the loaded list (the server sends at most 200 rows, the biggest unpaid first,
+ * so the total is complete unless more than 200 customers owe).
  */
 export function CustomersScreen() {
   const navigation = useNavigation()
   const [query, setQuery] = useState('')
-  const [debtOnly, setDebtOnly] = useState(false)
-  const customers = useCustomerDebts(query, debtOnly)
-  const filtered = query.trim() !== '' || debtOnly
+  const [filter, setFilter] = useState<Filter>('all')
+  const customers = useCustomerDebts(query)
+  const all = customers.data ?? []
+  const owing = all.filter((customer) => customer.debt > 0)
+  const totalDue = owing.reduce((sum, customer) => sum + customer.debt, 0)
+  const shown = filter === 'unpaid' ? owing : filter === 'paid' ? all.filter((customer) => customer.debt === 0) : all
+  const chips: { value: Filter; label: string; count: number }[] = [
+    { value: 'all', label: t('customersFilterAll'), count: all.length },
+    { value: 'unpaid', label: t('customersFilterUnpaid'), count: owing.length },
+    { value: 'paid', label: t('customersFilterPaid'), count: all.length - owing.length },
+  ]
 
   return (
     <Screen title={t('customersTitle')}>
+      {customers.data && !query.trim() && (
+        <Hero label={t('customersTotalDue')} value={som(totalDue)}>
+          <Stat value={owing.length} label={t('customersStatDebtors')} />
+          <Stat value={all.length} label={t('customersStatAll')} />
+        </Hero>
+      )}
       <Field label={t('customersSearch')} type="search" value={query} onChange={(event) => setQuery(event.target.value)} autoComplete="off" />
-      <Check label={t('customersDebtOnly')} checked={debtOnly} onChange={setDebtOnly} />
+      <div role="group" aria-label={t('customersFilters')} className="mb-3 grid grid-cols-3 gap-2">
+        {chips.map((chip) => (
+          <button
+            key={chip.value}
+            type="button"
+            aria-pressed={filter === chip.value}
+            onClick={() => setFilter(chip.value)}
+            className="min-h-11 min-w-0 rounded-full bg-tg-section px-2 text-sm font-semibold whitespace-nowrap aria-pressed:bg-tg-text aria-pressed:text-tg-bg"
+          >
+            {chip.label} <span className="tabular-nums opacity-70">{chip.count}</span>
+          </button>
+        ))}
+      </div>
       {customers.isPending && <Loading />}
       <ErrorText error={customers.error} onRetry={() => void customers.refetch()} />
-      {customers.data && customers.data.length === 0 && (
-        <Empty text={t(debtOnly && !query.trim() ? 'customersNoDebtors' : filtered ? 'customersNotFound' : 'customersEmpty')} />
+      {customers.data && shown.length === 0 && (
+        <Empty text={t(query.trim() ? 'customersNotFound' : filter === 'unpaid' ? 'customersNoDebtors' : 'customersEmpty')} />
       )}
-      {customers.data && customers.data.length > 0 && (
+      {shown.length > 0 && (
         <List label={t('customersTitle')}>
-          {customers.data.map((customer) => (
-            <RowButton
-              key={customer.id}
-              title={customer.firstName}
-              subtitle={customer.phone ?? undefined}
-              end={customer.debt > 0 ? <span className="text-tg-danger">{t('sum', { sum: money(customer.debt) })}</span> : <span className="text-tg-hint">—</span>}
-              onClick={() => navigation.push({ name: 'customer', id: customer.id })}
-            />
-          ))}
+          {shown.map((customer) => {
+            const owes = customer.debt > 0
+            const meta =
+              customer.orderCount === 0
+                ? [t('customerNoOrders')]
+                : [t('customerOrdersCount', { count: String(customer.orderCount) }), customer.lastOrderDate && t('customerLastOrder', { date: shortDate(customer.lastOrderDate) })].filter(Boolean)
+            return (
+              <RowButton
+                key={customer.id}
+                chevron={false}
+                media={
+                  <span
+                    aria-hidden="true"
+                    className={`grid size-9 shrink-0 place-items-center rounded-full text-sm font-bold ${owes ? 'bg-tg-danger/15 text-tg-danger' : 'bg-tg-hint/15 text-tg-hint'}`}
+                  >
+                    {initials(customer.firstName)}
+                  </span>
+                }
+                title={customer.firstName}
+                subtitle={
+                  <>
+                    {customer.addressName && <span className="block">{customer.addressName}</span>}
+                    <span className="block">
+                      {meta.map((part, index) => (
+                        <span key={index} className="whitespace-nowrap">
+                          {part}
+                          {index < meta.length - 1 && ' · '}
+                        </span>
+                      ))}
+                    </span>
+                  </>
+                }
+                end={
+                  owes ? (
+                    <span className="block text-right">
+                      <span className="block text-xs font-semibold text-tg-hint">{t('customerDebtTotal')}</span>
+                      <span className="block text-tg-danger tabular-nums">{som(customer.debt)}</span>
+                    </span>
+                  ) : (
+                    <span className="flex items-center gap-1 text-sm text-success">
+                      <Icon name="check" size={16} />
+                      {t('customersFilterPaid')}
+                    </span>
+                  )
+                }
+                onClick={() => navigation.push({ name: 'customer', id: customer.id })}
+              />
+            )
+          })}
         </List>
       )}
     </Screen>

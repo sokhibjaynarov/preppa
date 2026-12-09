@@ -20,6 +20,11 @@ describe('shortDate', () => {
     expect(shortDate('2026-01-02')).toBe('2-yan')
   })
 
+  it('keeps the date as a date where words would blur it', () => {
+    expect(shortDate('2026-12-08', { words: false })).toBe('8-dek')
+    expect(shortDate('2026-12-09', { words: false })).toBe('9-dek')
+  })
+
   it('follows the display language', () => {
     setLanguage('ru')
     expect([shortDate('2026-12-09'), shortDate('2026-12-08'), shortDate('2026-12-04')]).toEqual(['сегодня', 'вчера', '4 дек'])

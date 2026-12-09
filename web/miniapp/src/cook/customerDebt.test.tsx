@@ -65,10 +65,10 @@ describe('Customer card', () => {
     const { api } = fakeApi({ 'GET /api/cook/customers/1/debt': card })
     renderCook(api, { name: 'customer', id: 1 })
 
-    const orders = (await screen.findByText('Buyurtmalar')).previousElementSibling
-    expect(orders).toHaveTextContent('9')
-    expect(screen.getByText('Oxirgi buyurtma').previousElementSibling).toHaveTextContent('kecha')
-    const contact = screen.getByRole('list', { name: 'Mijozlar' })
+    const hero = (await screen.findByText("To'lanmagan")).closest('.rounded-card') as HTMLElement
+    expect(within(hero).getByText('Buyurtmalar').previousElementSibling).toHaveTextContent('9')
+    expect(within(hero).getByText('Oxirgi buyurtma').previousElementSibling).toHaveTextContent('kecha')
+    const contact = screen.getByRole('list', { name: 'Aloqa' })
     expect(within(contact).getByRole('link', { name: '+998901112233' })).toHaveAttribute('href', 'tel:+998901112233')
     expect(within(contact).getByText('Manzil').closest('li')).toHaveTextContent('IT Park')
     expect(contact).toHaveTextContent('Telegram orqali buyurtma beradi')
@@ -78,11 +78,20 @@ describe('Customer card', () => {
     const { api } = fakeApi({ 'GET /api/cook/customers/1/debt': { ...card, phone: null, addressName: null, managedByCook: true, orderCount: 0, lastOrderDate: null } })
     renderCook(api, { name: 'customer', id: 1 })
 
-    const contact = await screen.findByRole('list', { name: 'Mijozlar' })
+    const contact = await screen.findByRole('list', { name: 'Aloqa' })
     expect(within(contact).queryByText('Telefon')).not.toBeInTheDocument()
     expect(within(contact).queryByText('Manzil')).not.toBeInTheDocument()
     expect(contact).toHaveTextContent("Qo'lda qo'shilgan (Telegramsiz)")
-    expect(screen.getByText('Oxirgi buyurtma').previousElementSibling).toHaveTextContent('—')
+    expect(screen.getByText('Oxirgi buyurtma').previousElementSibling).toHaveTextContent('—') // only the hero has this caption
+  })
+
+  it('shows a masked phone (an admin acting as the cook) as plain text, not as a call link', async () => {
+    const { api } = fakeApi({ 'GET /api/cook/customers/1/debt': { ...card, phone: '+998 90 *** ** 12' } })
+    renderCook(api, { name: 'customer', id: 1 })
+
+    const contact = await screen.findByRole('list', { name: 'Aloqa' })
+    expect(contact).toHaveTextContent('+998 90 *** ** 12')
+    expect(within(contact).queryByRole('link')).not.toBeInTheDocument()
   })
 
   it('lists what is unpaid before the payment form', async () => {
@@ -155,7 +164,7 @@ describe('Customer card', () => {
     try {
       renderCook(fakeApi({ 'GET /api/cook/customers/1/debt': card }).api, { name: 'customer', id: 1 })
       expect(await screen.findByText('Не оплачено')).toBeInTheDocument()
-      expect(screen.getByRole('heading', { name: 'Неоплаченные заказы' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Неоплаченные заказы · 2' })).toBeInTheDocument()
     } finally {
       setLanguage(null)
     }
