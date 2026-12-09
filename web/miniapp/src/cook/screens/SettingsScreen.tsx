@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import type { CookSettings, CookSettingsInput, Language } from '../../api/types.ts'
+import type { CookSettings, CookSettingsInput, DeliveryTerms, Language } from '../../api/types.ts'
 import { date } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import type { MessageKey } from '../../i18n/index.ts'
@@ -9,9 +9,9 @@ import { cardDigits, cardProblem } from '../../ui/card.ts'
 import { DayChips } from '../../ui/DayChips.tsx'
 import { CardField } from '../../ui/PaymentCard.tsx'
 import { SaveBar, Button, Check, ErrorText, Field, Loading, PhotoPicker, Screen, Section, Select, Status, TextArea, TimeRange } from '../../ui/ui.tsx'
-import { toNumber } from '../../ui/helpers.ts'
-import { keys, useSave, useSettings } from '../queries.ts'
-import { useApi } from '../routes.ts'
+import { List, RowButton } from '../../ui/list.tsx'
+import { keys, useDeliveryTerms, useSave, useSettings } from '../queries.ts'
+import { useApi, useNavigation } from '../routes.ts'
 
 const days = [1, 2, 3, 4, 5, 6, 7] as const
 const hhmm = (value: string | null) => (value ? value.slice(0, 5) : '')
@@ -46,6 +46,29 @@ function BotProfile({ settings }: { settings: CookSettings }) {
   )
 }
 
+/** The way the cook delivers in one line ("Masofaga qarab · Olib ketish"). */
+export function deliverySummary(terms: DeliveryTerms): string {
+  const mode = t(`deliveryMode_${terms.mode}`)
+  return terms.pickup.enabled ? `${mode} · ${t('deliveryPickupSection')}` : mode
+}
+
+/** Step 19: "Yetkazish shartlari" moved to its own screen; this row shows the current way and opens it. */
+function DeliveryRow() {
+  const navigation = useNavigation()
+  const terms = useDeliveryTerms()
+  // Shown once the terms answered (or failed): the row names the current way from the start.
+  if (terms.isPending) return null
+  return (
+    <List>
+      <RowButton
+        title={t('deliveryTermsTitle')}
+        subtitle={terms.data ? (terms.data.configured ? deliverySummary(terms.data) : t('stepDeliveryTermsTodo')) : undefined}
+        onClick={() => navigation.push({ name: 'delivery' })}
+      />
+    </List>
+  )
+}
+
 function SettingsForm({ settings }: { settings: CookSettings }) {
   const api = useApi()
   const client = useQueryClient()
@@ -60,7 +83,6 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
   const [showCardProblem, setShowCardProblem] = useState(false)
   const [language, setLanguage] = useState<Language>(settings.language)
   const [notifyEachOrder, setNotifyEachOrder] = useState(settings.notifyEachOrder)
-  const [deliveryFee, setDeliveryFee] = useState(settings.defaultDeliveryFeeSet ? String(settings.defaultDeliveryFee) : '')
 
   const input = (): CookSettingsInput => ({
     workDays: days.filter((day) => workDays.includes(day)),
@@ -72,8 +94,6 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
     cardBank: bank.trim() || null,
     language,
     notifyEachOrder,
-    // Empty = not answered yet: not sent, so the start checklist's step stays open. 0 (free delivery) is an answer.
-    defaultDeliveryFee: deliveryFee.trim() === '' ? undefined : (toNumber(deliveryFee) ?? 0),
   })
 
   const save = useSave(() => api.put<CookSettings>('/api/cook/settings', input()), [keys.settings], undefined, { done: 'saved' })
@@ -118,14 +138,8 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
             fromName={t('defaultDeliveryFrom')}
             toName={t('defaultDeliveryTo')}
           />
-          <Field
-            label={t('defaultDeliveryFee')}
-            inputMode="numeric"
-            hint={t('defaultDeliveryFeeHint')}
-            value={deliveryFee}
-            onChange={(event) => setDeliveryFee(event.target.value)}
-          />
         </Section>
+        <DeliveryRow />
         <Section title={t('payment')}>
           <p className="mb-3 text-sm text-tg-hint">{t('cardPaymentHint')}</p>
           <CardField

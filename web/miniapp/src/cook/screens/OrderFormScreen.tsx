@@ -5,12 +5,12 @@ import { money } from '../../format.ts'
 import { componentsText } from '../../ui/sets.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
-import { SaveBar, Button, Confirm, ErrorText, Field, FieldRow, Loading, Screen, Section, Select, Status, TextArea } from '../../ui/ui.tsx'
+import { SaveBar, Button, Confirm, ErrorText, Field, FieldRow, Loading, Screen, Section, Segmented, Select, Status, TextArea } from '../../ui/ui.tsx'
 import { placeName } from '../../ui/address.ts'
 import { toNumber } from '../../ui/helpers.ts'
 import { rowGap } from '../../ui/tokens.ts'
 import { useImpersonation } from '../impersonation.ts'
-import { keys, useAddresses, useCustomerAddresses, useCustomers, useMenu, useMenuOrders, useSave } from '../queries.ts'
+import { keys, useAddresses, useCustomerAddresses, useCustomers, useDeliveryTerms, useMenu, useMenuOrders, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
 const payments: PaymentMethod[] = ['cash', 'card']
@@ -108,7 +108,11 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
   const [added, setAdded] = useState<Customer[]>([])
   const all = [...customers, ...added.filter((extra) => !customers.some((customer) => customer.id === extra.id))]
   const [customerId, setCustomerId] = useState(order ? String(order.customerId) : '')
-  const [addressId, setAddressId] = useState(order ? String(order.addressId) : '')
+  const [addressId, setAddressId] = useState(order?.addressId != null ? String(order.addressId) : '')
+  const terms = useDeliveryTerms()
+  // Step 19: the customer picks the order up (no address), when the cook offers pickup or the order is one already.
+  const [pickup, setPickup] = useState(order?.fulfillment === 'pickup')
+  const [manualFee, setManualFee] = useState(order && order.fulfillment !== 'pickup' ? String(order.deliveryFee) : '')
   // Sets and dishes on sale (step 17): a hidden pool row is never sold alone, unless an old order already has it.
   const sellable = menu.items.filter((item) => item.kind === 'set' || item.listed || order?.items.some((line) => line.menuItemId === item.id))
   const [qty, setQty] = useState<Record<number, string>>(() =>
@@ -130,7 +134,18 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
   const items = sellable
     .map((item) => ({ menuItemId: item.id, qty: toNumber(qty[item.id] ?? '0') ?? 0 }))
     .filter((line) => line.qty > 0)
-  const fields = { addressId: addressId ? Number(addressId) : null, items, paymentMethod: payment, comment: comment.trim() || null }
+  // Distance terms and an address without a map point (a phone customer's, typed by the cook): the cook types the fee.
+  const chosenPoint = [...(personal.data ?? []), ...(addresses.data ?? [])].find((address) => String(address.id) === addressId)
+  const needsFee = !pickup && terms.data?.mode === 'distance' && chosenPoint !== undefined && (chosenPoint.lat == null || chosenPoint.lng == null)
+  const pickupOffered = terms.data?.pickup.enabled === true || order?.fulfillment === 'pickup'
+  const fields = {
+    addressId: !pickup && addressId ? Number(addressId) : null,
+    items,
+    paymentMethod: payment,
+    comment: comment.trim() || null,
+    fulfillment: pickup ? ('pickup' as const) : ('delivery' as const),
+    deliveryFee: needsFee ? toNumber(manualFee) : null,
+  }
 
   const save = useSave(
     () =>
@@ -196,23 +211,41 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
             />
           </>
         )}
-        <Select
-          label={t('addressLabel')}
-          value={addressId}
-          onChange={(event) => setAddressId(event.target.value)}
-          disabled={afterClose}
-          options={[
-            { value: '', label: t('customerAddress') },
-            ...(personal.data ?? []).map((address) => ({
-              value: String(address.id),
-              label: address.addressText ? `${placeName(address)} · ${address.addressText}` : placeName(address),
-            })),
-            ...(addresses.data ?? []).map((address) => ({ value: String(address.id), label: address.name })),
-          ]}
-        />
+        {pickupOffered && !afterClose && (
+          <Segmented
+            label={t('orderFormFulfillment')}
+            value={pickup ? 'pickup' : 'delivery'}
+            onChange={(picked) => setPickup(picked === 'pickup')}
+            options={[
+              { value: 'delivery', label: t('custFulfillDelivery') },
+              { value: 'pickup', label: t('custFulfillPickup') },
+            ]}
+          />
+        )}
+        {pickup ? (
+          <p className="mb-2 font-semibold">{t('orderPickup')}{terms.data?.pickup.text ? ` · ${terms.data.pickup.text}` : ''}</p>
+        ) : (
+          <Select
+            label={t('addressLabel')}
+            value={addressId}
+            onChange={(event) => setAddressId(event.target.value)}
+            disabled={afterClose}
+            options={[
+              { value: '', label: t('customerAddress') },
+              ...(personal.data ?? []).map((address) => ({
+                value: String(address.id),
+                label: address.addressText ? `${placeName(address)} · ${address.addressText}` : placeName(address),
+              })),
+              ...(addresses.data ?? []).map((address) => ({ value: String(address.id), label: address.name })),
+            ]}
+          />
+        )}
+        {needsFee && !afterClose && (
+          <Field label={t('orderFormManualFee')} inputMode="numeric" hint={t('orderFormManualFeeHint')} value={manualFee} onChange={(event) => setManualFee(event.target.value)} />
+        )}
         {afterClose && <p className="mb-2 text-[13px] text-tg-hint">{t('orderClosedEditHint')}</p>}
         <ErrorText error={personal.error} />
-        {!afterClose && !impersonating && customer?.managedByCook && <NewCustomerAddress customerId={customer.id} onAdded={(address) => setAddressId(String(address.id))} />}
+        {!afterClose && !pickup && !impersonating && customer?.managedByCook && <NewCustomerAddress customerId={customer.id} onAdded={(address) => setAddressId(String(address.id))} />}
       </Section>
       <Section title={t('menuDishes')}>
         {sellable.map((item) => (

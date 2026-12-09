@@ -1,4 +1,4 @@
-import type { CustomerDish, CustomerMe, CustomerMenu, CustomerMenuDay, CustomerMenuDays, CustomerMenuItem, CustomerAddress, CustomerOrder } from '../api/customerTypes.ts'
+import type { CustomerDeliveryTerms, CustomerDish, CustomerMe, CustomerMenu, CustomerMenuDay, CustomerMenuDays, CustomerMenuItem, CustomerAddress, CustomerOrder } from '../api/customerTypes.ts'
 
 export const groupRef = '17_0123456789abcdef'
 
@@ -14,12 +14,11 @@ export const itPark: CustomerAddress = {
   apartment: null,
   landmark: null,
   note: null,
-  deliveryFee: 5000,
   isDefault: true,
-  hasBonuses: true,
+  distanceKm: null,
 }
 
-/** A customer's own address ("Uy"): no bonuses, the cook's default fee. */
+/** A customer's own address ("Uy"). */
 export const home: CustomerAddress = {
   id: 30,
   kind: 'personal',
@@ -32,14 +31,29 @@ export const home: CustomerAddress = {
   apartment: '17',
   landmark: 'Makro yonida',
   note: null,
-  deliveryFee: 8000,
   isDefault: false,
-  hasBonuses: false,
+  distanceKm: null,
+}
+
+/** The cook's delivery terms as the customer sees them: by default one fixed 5 000 so'm fee, no pickup. */
+export function deliveryTerms(overrides: Partial<CustomerDeliveryTerms> = {}): CustomerDeliveryTerms {
+  return {
+    mode: 'fixed',
+    fixedFee: 5000,
+    baseFee: 0,
+    perKmFee: 0,
+    maxRadiusKm: null,
+    freeFromSubtotal: null,
+    freeFromPortions: null,
+    freeWithinKm: null,
+    pickup: null,
+    ...overrides,
+  }
 }
 
 export function me(overrides: Partial<CustomerMe> = {}): CustomerMe {
   return {
-    cook: { name: 'Malika opa', photoUrl: null, botUsername: 'malika_bot' },
+    cook: { name: 'Malika opa', photoUrl: null, botUsername: 'malika_bot', delivery: deliveryTerms() },
     user: { firstName: 'Aziz', phone: '+998901234567', language: 'uz' },
     phoneVerified: true,
     profile: { id: 9, address: itPark, canMessage: true, remindersEnabled: false },
@@ -66,13 +80,6 @@ export function customerMenu(overrides: Partial<CustomerMenu> = {}): CustomerMen
       { id: 11, dishId: 1, name: 'Plov', description: 'Guruch, sabzi', category: 'second_course', photoUrl: null, price: 30000, remaining: 3, soldOut: false },
       { id: 12, dishId: 2, name: 'Salat', description: null, category: 'salad', photoUrl: null, price: 12000, remaining: null, soldOut: false },
     ],
-    progress: {
-      addressId: 3,
-      name: 'IT Park',
-      floor: '3-qavat',
-      orders: 7,
-      bonuses: [{ ruleId: 1, type: 'free_delivery', threshold: 10, reached: false, remaining: 3, giftText: null, discountPercent: null }],
-    },
     myOrderId: null,
     ...overrides,
   }
@@ -109,6 +116,10 @@ export function customerOrder(overrides: Partial<CustomerOrder> = {}): CustomerO
     paidStatus: 'unpaid',
     comment: null,
     createdAt: '2026-12-05T04:00:00Z',
+    fulfillment: 'delivery',
+    deliveryKm: null,
+    customerPaysDriver: false,
+    readyAt: null,
     ...overrides,
   }
 }

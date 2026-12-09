@@ -7,7 +7,7 @@ import { addDays, countdown, date, formatPeriod, money, tashkentToday, time } fr
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { Chips } from '../../ui/Chips.tsx'
-import { Hero, Progress } from '../../ui/display.tsx'
+import { Hero } from '../../ui/display.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { MenuDayChips } from '../../ui/MenuDayChips.tsx'
 import { menuDayLabel } from '../../ui/menuDay.ts'
@@ -19,8 +19,7 @@ import { useCustomerMenu, useCustomerOrder, useMe, useMenuDays } from '../querie
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
 import { DishCard } from '../DishCard.tsx'
 import { SetCard } from '../SetCard.tsx'
-import { addressTitle } from '../../ui/address.ts'
-import { bonusLine } from '../text.ts'
+import { summaryLines } from '../../delivery/terms.ts'
 import { CustomerError } from '../ui.tsx'
 
 function MenuBody({ menu, me, editOrderId, notice }: { menu: CustomerMenu; me: CustomerMe | undefined; editOrderId?: number; notice?: 'already_ordered' }) {
@@ -92,14 +91,23 @@ function MenuBody({ menu, me, editOrderId, notice }: { menu: CustomerMenu; me: C
           ) : undefined
         }
       />
-      {menu.progress && menu.progress.bonuses.length > 0 && (
-        <div className="mb-3 grid gap-3 rounded-card bg-success/10 p-3">
-          {menu.progress.bonuses.map((bonus) => (
-            <Progress key={bonus.ruleId} value={menu.progress!.orders} max={bonus.threshold} label={addressTitle(menu.progress!.name, menu.progress!.floor)}>
-              {bonusLine(menu.progress!, bonus)}
-            </Progress>
-          ))}
-        </div>
+      {me?.cook.delivery && (
+        // Step 19 (C1): the cook's delivery terms in plain sentences, the same for every address.
+        <section aria-labelledby="delivery-terms" className="mb-3 flex gap-2.5 rounded-card bg-tg-section p-3.5">
+          <span className="mt-0.5 shrink-0 text-tg-link" aria-hidden="true">
+            <Icon name="truck" size={20} />
+          </span>
+          <div className="grid min-w-0 gap-0.5 break-words">
+            <h2 id="delivery-terms" className="text-sm font-bold text-tg-hint">
+              {t('custDeliveryTermsTitle')}
+            </h2>
+            {summaryLines(me.cook.delivery).map((line) => (
+              <p key={line} className="text-sm">
+                {line}
+              </p>
+            ))}
+          </div>
+        </section>
       )}
       <Status text={notice === 'already_ordered' ? t('custCode_already_ordered') : null} />
       {!menu.acceptingOrders && (

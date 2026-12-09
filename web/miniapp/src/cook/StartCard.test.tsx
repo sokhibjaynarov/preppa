@@ -24,7 +24,7 @@ describe('StartCard', () => {
   })
 
   it('words every open step as an instruction, and says the Main Mini App is not the cook\'s job', async () => {
-    render(<StartCard start={{ botReady: false, botUsername: null, mainMiniApp: false, groupLinkCreated: false, groups: 0, addresses: 0, dishes: 0, menuCreated: false, deliveryFeeSet: false }} />)
+    render(<StartCard start={{ botReady: false, botUsername: null, mainMiniApp: false, groupLinkCreated: false, groups: 0, addresses: 0, dishes: 0, menuCreated: false, deliveryConfigured: false }} />)
     await userEvent.setup().click(screen.getByRole('button', { name: /Sozlashni tugating/ }))
     const rows = screen.getAllByRole('listitem').map((row) => row.textContent)
     expect(rows).toHaveLength(8)
@@ -32,9 +32,9 @@ describe('StartCard', () => {
     expect(screen.getByText('Botda Mini App yoqilishini kuting').closest('li')).toHaveTextContent("platforma BotFather'da yoqadi")
   })
 
-  it('asks for the delivery fee to a personal address (plan decision 5)', () => {
-    render(<StartCard start={{ ...doneChecklist, deliveryFeeSet: false }} />)
-    expect(screen.getByRole('button', { name: /Sozlashni tugating/ })).toHaveTextContent("Keyingi qadam: Shaxsiy manzilga yetkazish narxini kiriting")
+  it('asks for the delivery terms (step 19)', () => {
+    render(<StartCard start={{ ...doneChecklist, deliveryConfigured: false }} />)
+    expect(screen.getByRole('button', { name: /Sozlashni tugating/ })).toHaveTextContent('Keyingi qadam: Yetkazish shartlarini belgilang')
   })
 
   it('is a region named "Boshlash"', () => {

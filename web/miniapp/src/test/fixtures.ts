@@ -57,11 +57,11 @@ export const doneChecklist: StartChecklist = {
   addresses: 1,
   dishes: 1,
   menuCreated: true,
-  deliveryFeeSet: true,
+  deliveryConfigured: true,
 }
 
 export function today(overrides: Partial<Today> = {}): Today {
-  return { date: '2026-12-05', menu: null, orders: 0, total: 0, addresses: [], personalOrders: 0, next: null, upcoming: [], stillOpen: [], ...overrides }
+  return { date: '2026-12-05', menu: null, orders: 0, total: 0, addresses: [], personalOrders: 0, pickupOrders: 0, taxiOrders: 0, next: null, upcoming: [], stillOpen: [], ...overrides }
 }
 
 export const bread: Dish = { ...plov, id: 3, name: 'Non', category: 'other', price: 4000, defaultLimit: null, description: null }

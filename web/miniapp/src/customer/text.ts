@@ -1,9 +1,6 @@
 import { ApiError, NetworkError } from '../api/client.ts'
-import type { CustomerAddressProgress } from '../api/customerTypes.ts'
-import type { BonusProgress } from '../api/types.ts'
 import { t } from '../i18n/index.ts'
 import type { MessageKey } from '../i18n/index.ts'
-import { addressTitle } from '../ui/address.ts'
 import { errorText } from '../ui/helpers.ts'
 
 /** Customer wording where the shared (cook-facing) code text would read wrong. */
@@ -21,23 +18,4 @@ export function customerErrorText(error: unknown): string {
   }
 
   return errorText(error)
-}
-
-/** "IT Park, 3-qavat: 7/10 — yana 3 ta buyurtma bo'lsa, yetkazish tekin" (SPEC "Bugungi menyu"). */
-export function bonusLine(progress: CustomerAddressProgress, bonus: BonusProgress): string {
-  const values = {
-    address: addressTitle(progress.name, progress.floor),
-    count: String(progress.orders),
-    threshold: String(bonus.threshold),
-    left: String(bonus.remaining),
-    gift: bonus.giftText ?? '',
-    percent: String(bonus.discountPercent ?? ''),
-  }
-  const key: MessageKey =
-    bonus.type === 'free_delivery'
-      ? bonus.reached ? 'custBonusFreeReached' : 'custBonusFree'
-      : bonus.type === 'gift'
-        ? bonus.reached ? 'custBonusGiftReached' : 'custBonusGift'
-        : bonus.reached ? 'custBonusDiscountReached' : 'custBonusDiscount'
-  return t(key, values)
 }

@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { money } from '../../format.ts'
 import { listClass, rowButtonClass } from '../../ui/helpers.ts'
 import { t } from '../../i18n/index.ts'
 import { MapView } from '../../map/MapView.tsx'
@@ -43,7 +42,6 @@ export function AddressesScreen() {
                   </>
                 )}
               </span>
-              <span>{t('sum', { sum: money(address.deliveryFee) })}</span>
             </button>
           </li>
         ))}

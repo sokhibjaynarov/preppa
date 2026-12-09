@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import type { CustomerAddress, CustomerMe } from '../api/customerTypes.ts'
 import { useSave } from '../api/useSave.ts'
-import { money } from '../format.ts'
+import { km } from '../delivery/terms.ts'
 import { t } from '../i18n/index.ts'
 import { addressTitle } from '../ui/address.ts'
 import { Button, Loading, Section } from '../ui/ui.tsx'
@@ -84,7 +84,7 @@ export function AddressPicker({ current, autoSelectSingle = false, onSelect, onC
             >
               <b className="break-words">{addressTitle(address.name, address.floor)}</b>
               <small className="row-span-2 self-center whitespace-nowrap text-right text-[13px] text-tg-hint">
-                {t('custDeliveryFee', { sum: money(address.deliveryFee) })}
+                {address.distanceKm != null ? t('custDistanceKm', { km: km(address.distanceKm, true) }) : null}
               </small>
               {address.addressText && <span className="break-words text-sm text-tg-hint">{address.addressText}</span>}
             </button>

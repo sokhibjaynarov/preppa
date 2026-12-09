@@ -4,12 +4,14 @@ import type {
   AddressFields,
   AddressKind,
   AddressSnapshot,
-  BonusProgress,
+  DeliveryMode,
+  DeliveryPoint,
   DishCategory,
   Language,
   MenuItemKind,
   MenuSellMode,
   MenuStatus,
+  OrderFulfillment,
   OrderStatus,
   PaymentMethod,
   SetComponent,
@@ -17,9 +19,29 @@ import type {
 
 /**
  * An address as the customer sees it: their own personal one or a shared one they may use (never its contact person).
- * `deliveryFee`: the shared address's own fee, or the cook's default fee for a personal one.
+ * `distanceKm`: straight-line km from the kitchen (0.1 km), only when the cook's terms use distance; the cart quotes the
+ * fee from it, the same way the server does.
  */
-export type CustomerAddress = AddressFields & { id: number; kind: AddressKind; deliveryFee: number; isDefault: boolean; hasBonuses: boolean }
+export type CustomerAddress = AddressFields & { id: number; kind: AddressKind; isDefault: boolean; distanceKm?: number | null }
+
+/** Where to pick an order up (shown only when the cook turned pickup on). */
+export type CustomerPickup = { text: string; landmark: string | null; note: string | null; point: DeliveryPoint | null }
+
+/**
+ * Step 19: the cook's delivery terms as a customer sees them (never the kitchen point). Fees outside the mode are 0, the
+ * radius is set only in distance mode, `pickup` is null when the cook does not offer it.
+ */
+export type CustomerDeliveryTerms = {
+  mode: DeliveryMode
+  fixedFee: number
+  baseFee: number
+  perKmFee: number
+  maxRadiusKm: number | null
+  freeFromSubtotal: number | null
+  freeFromPortions: number | null
+  freeWithinKm: number | null
+  pickup: CustomerPickup | null
+}
 
 /** A personal address from the form; `clientRequestId` makes a second "Saqlash" create nothing new. */
 export type CustomerAddressInput = AddressFields & { clientRequestId?: string }
@@ -37,6 +59,8 @@ export type CustomerMe = {
     photoUrl: string | null
     botUsername: string | null
     card?: PaymentCard | null
+    /** Step 19: the delivery terms, the same for every address. */
+    delivery?: CustomerDeliveryTerms | null
   }
   user: { firstName: string; phone: string | null; language: Language }
   phoneVerified: boolean
@@ -78,8 +102,6 @@ export type CustomerMenuItem = {
   soldOutReason?: string | null
 }
 
-export type CustomerAddressProgress = { addressId: number; name: string; floor: string | null; orders: number; bonuses: BonusProgress[] }
-
 export type CustomerMenu = {
   id: number
   date: string
@@ -89,7 +111,6 @@ export type CustomerMenu = {
   status: MenuStatus
   acceptingOrders: boolean
   items: CustomerMenuItem[]
-  progress: CustomerAddressProgress | null
   myOrderId: number | null
   sellMode?: MenuSellMode
 }
@@ -159,7 +180,8 @@ export type CustomerOrder = {
   deadlineAt: string
   status: OrderStatus
   editable: boolean
-  addressId: number
+  /** Null on a pickup order (`address` is then the pickup place's copy). */
+  addressId: number | null
   addressName: string
   address: AddressSnapshot
   items: CustomerOrderItem[]
@@ -175,6 +197,13 @@ export type CustomerOrder = {
   receipts?: CustomerReceipt[]
   /** Receipts that may still be sent (5 per order). */
   receiptAttemptsLeft?: number
+  /** Step 19: courier, taxi or pickup. */
+  fulfillment: OrderFulfillment
+  deliveryKm: number | null
+  /** Taxi: the customer pays the driver (not in the total). */
+  customerPaysDriver: boolean
+  /** Pickup: when the cook said it is ready. */
+  readyAt: string | null
 }
 
 export type CustomerPlacedOrder = { order: CustomerOrder }
