@@ -39,11 +39,11 @@ const summary: MenuSummary = {
       packing: [
         {
           orderId: 31, customerName: 'Aziz', items: [{ menuItemId: 11, name: 'Plov', qty: 1 }, { menuItemId: 12, name: 'Salat', qty: 1 }],
-          comment: null, gifts: ['Kompot'], total: 47000, paymentMethod: 'card', paidStatus: 'unpaid', late: false,
+          comment: null, total: 47000, paymentMethod: 'card', paidStatus: 'unpaid', late: false,
         },
         {
           orderId: 32, customerName: 'Dilnoza', items: [{ menuItemId: 11, name: 'Plov', qty: 1 }],
-          comment: 'Piyozsiz', gifts: [], total: 35000, paymentMethod: 'cash', paidStatus: 'unpaid', late: true,
+          comment: 'Piyozsiz', total: 35000, paymentMethod: 'cash', paidStatus: 'unpaid', late: true,
         },
       ],
     },
@@ -70,6 +70,10 @@ const order: Order = {
   comment: null,
   createdAt: '2026-12-05T04:00:00Z',
   paid: 0,
+  fulfillment: 'delivery',
+  deliveryKm: null,
+  customerPaysDriver: false,
+  readyAt: null,
 }
 
 const orders = (paid: Order['paidStatus'] = 'unpaid'): MenuOrders => ({
@@ -92,7 +96,6 @@ describe('Deadline summary and after the close (step 7)', () => {
 
     const packing = screen.getByRole('region', { name: "Qadoqlash ro'yxati" })
     expect(within(packing).getByText('Plov × 1, Salat × 1')).toBeInTheDocument()
-    expect(within(packing).getByText("Sovg'a: Kompot")).toBeInTheDocument()
     expect(within(packing).getByText('Izoh: Piyozsiz')).toBeInTheDocument()
     expect(within(packing).getByText("· qo'shimcha")).toBeInTheDocument()
 

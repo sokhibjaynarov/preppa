@@ -244,7 +244,7 @@ describe('Setlar (step 17): summary, orders, reports', () => {
       addressId: 3, name: 'IT Park', kind: 'shared', lat: null, lng: null, addressText: null, entrance: null, floor: null, apartment: null,
       landmark: null, note: null, contactName: null, contactPhone: null, orders: 1, total: 110000, cash: 0,
       packing: [{
-        orderId: 31, customerName: 'Dilnoza', comment: null, gifts: [], total: 102000, paymentMethod: 'cash', paidStatus: 'paid', late: false,
+        orderId: 31, customerName: 'Dilnoza', comment: null, total: 102000, paymentMethod: 'cash', paidStatus: 'paid', late: false,
         items: [
           { menuItemId: 11, name: 'Plov', qty: 1, isSet: false, components: [] },
           { menuItemId: 21, name: 'Tushlik set', qty: 2, isSet: true, components: [{ dishId: 1, name: 'Plov', qty: 1 }, { dishId: 3, name: 'Non', qty: 2 }] },

@@ -24,8 +24,6 @@ export function StartCard({ start }: { start: StartChecklist }) {
   const done = steps.filter((step) => step.done(start)).length
   const next = steps.find((step) => !step.done(start))
   if (!next) return null
-  // The step in its own element ("Keyingi qadam: <step>"), wherever the language puts it.
-  const [nextBefore = '', nextAfter = ''] = t('startNext', { step: '\u0000' }).split('\u0000')
 
   return (
     <section role="region" aria-label={t('startTitle')} className="mb-3 overflow-hidden rounded-card bg-warning/15">
@@ -40,11 +38,7 @@ export function StartCard({ start }: { start: StartChecklist }) {
         </span>
         <span className="min-w-0 flex-1 break-words">
           <b className="block text-sm">{t('startCardTitle')}</b>
-          <span className="block text-[13px] text-tg-hint">
-            {nextBefore}
-            <span>{t(next.todo)}</span>
-            {nextAfter}
-          </span>
+          <span className="block text-[13px] text-tg-hint">{t('startNext', { step: t(next.todo) })}</span>
         </span>
         <Icon name="chevron" size={20} className={`shrink-0 text-tg-hint transition-transform ${open ? 'rotate-90' : ''}`} />
       </button>

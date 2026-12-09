@@ -123,14 +123,6 @@ export function SummaryScreen({ menuId }: { menuId: number }) {
                       {address.packing.map((order) => (
                         <PackingOrder key={order.orderId} order={order} />
                       ))}
-                          {order.comment && <small className="text-[13px]">{t('summaryComment', { comment: order.comment })}</small>}
-                          {order.gifts.map((gift) => (
-                            <small key={gift} className="text-[13px] text-success">
-                              {t('summaryGift', { gift })}
-                            </small>
-                          ))}
-                        </li>
-                      ))}
                     </ul>
                   </div>
                 ))}

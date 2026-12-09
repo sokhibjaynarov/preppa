@@ -46,8 +46,8 @@ await import('maplibre-gl')
 
 const styleUrl = 'https://tiles.example.test/styles/liberty'
 const blank = { addressText: null, entrance: null, floor: null, apartment: null, landmark: null, note: null, contactName: null, contactPhone: null }
-const itPark: Address = { id: 3, name: 'IT Park', lat: 41.3385, lng: 69.3342, ...blank, addressText: "Mirzo Ulug'bek 1", deliveryFee: 5000, active: true }
-const bank: Address = { id: 4, name: 'Bank', lat: 41.3, lng: 69.25, ...blank, deliveryFee: 7000, active: true }
+const itPark: Address = { id: 3, name: 'IT Park', lat: 41.3385, lng: 69.3342, ...blank, addressText: "Mirzo Ulug'bek 1", active: true }
+const bank: Address = { id: 4, name: 'Bank', lat: 41.3, lng: 69.25, ...blank, active: true }
 const settings = { bot: { username: 'malika_bot', status: 'active', hasMainWebApp: true } } as CookSettings
 
 describe('Manzillar (cook)', () => {
@@ -87,12 +87,11 @@ describe('Manzillar (cook)', () => {
     await user.type(screen.getByLabelText('Izoh (kuryer uchun)'), 'Qorovulga bering')
     await user.type(screen.getByLabelText("Mas'ul shaxs"), 'Zuhra')
     await user.type(screen.getByLabelText("Mas'ul telefoni"), '+998909998877')
-    await user.type(screen.getByLabelText("Yetkazish narxi (so'm)"), '5000')
     await user.click(screen.getByRole('button', { name: 'Saqlash' }))
 
     expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
       name: 'IT Park', lat: 41.3385, lng: 69.3342, addressText: "Mirzo Ulug'bek 1", entrance: '1', floor: '3', apartment: null,
-      landmark: 'Metro yonida', note: 'Qorovulga bering', contactName: 'Zuhra', contactPhone: '+998909998877', deliveryFee: 5000,
+      landmark: 'Metro yonida', note: 'Qorovulga bering', contactName: 'Zuhra', contactPhone: '+998909998877',
     })
   })
 
@@ -119,7 +118,6 @@ describe('Manzillar (cook)', () => {
 
     expect(await screen.findByText('Joylashuv olindi ✓')).toBeInTheDocument()
     expect(telegram.links).toEqual(['https://t.me/malika_bot'])
-    await user.type(screen.getByLabelText("Yetkazish narxi (so'm)"), '5000')
     await user.click(screen.getByRole('button', { name: 'Saqlash' }))
     expect(calls.find((call) => call.path === '/api/cook/addresses' && call.method === 'POST')?.body).toMatchObject({ lat: 41.31, lng: 69.28 })
   })
@@ -139,7 +137,6 @@ describe('Manzillar (cook)', () => {
     const first = renderCook(api, { name: 'address' })
     await user.type(await screen.findByLabelText('Nomi'), 'IT Park')
     await user.type(screen.getByLabelText("Manzil (ko'cha, uy)"), 'Universitet 7')
-    await user.type(screen.getByLabelText("Yetkazish narxi (so'm)"), '5000')
     await user.click(await screen.findByRole('button', { name: 'Joylashuvni bot orqali yuborish' }))
     expect(telegram.links).toEqual(['https://t.me/malika_bot'])
     first.unmount() // Telegram closed the Mini App
@@ -147,7 +144,6 @@ describe('Manzillar (cook)', () => {
     const second = renderCook(api, { name: 'address' })
     expect(await screen.findByLabelText('Nomi')).toHaveValue('IT Park')
     expect(screen.getByLabelText("Manzil (ko'cha, uy)")).toHaveValue('Universitet 7')
-    expect(screen.getByLabelText("Yetkazish narxi (so'm)")).toHaveValue('5000')
     second.unmount()
 
     renderCook(api, { name: 'address' })

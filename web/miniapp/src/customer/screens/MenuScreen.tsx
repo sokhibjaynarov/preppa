@@ -53,7 +53,9 @@ function MenuBody({ menu, me, editOrderId, notice }: { menu: CustomerMenu; me: C
 
   const next = () => {
     const profile = me?.profile
-    navigation.push(profile?.address ? { name: 'cart', menuId: menu.id } : { name: 'onboarding', menuId: menu.id })
+    // Step 19: a customer without an address who picks up (the cook offers pickup) goes straight to the cart.
+    const pickupOnly = profile && !profile.address && me?.cook.delivery?.pickup && cart.pickup === true
+    navigation.push(profile?.address || pickupOnly ? { name: 'cart', menuId: menu.id } : { name: 'onboarding', menuId: menu.id })
   }
 
   const showButton = !readOnly && hasLines && (!orderId || cart.editingOrderId === orderId)

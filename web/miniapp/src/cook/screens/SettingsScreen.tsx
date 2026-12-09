@@ -47,7 +47,7 @@ function BotProfile({ settings }: { settings: CookSettings }) {
 }
 
 /** The way the cook delivers in one line ("Masofaga qarab · Olib ketish"). */
-export function deliverySummary(terms: DeliveryTerms): string {
+function deliverySummary(terms: DeliveryTerms): string {
   const mode = t(`deliveryMode_${terms.mode}`)
   return terms.pickup.enabled ? `${mode} · ${t('deliveryPickupSection')}` : mode
 }

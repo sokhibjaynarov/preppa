@@ -46,19 +46,7 @@ describe('A second tap while saving creates nothing twice', () => {
 
     renderCook(api, { name: 'address' })
     await user.type(await screen.findByLabelText('Nomi'), 'IT Park')
-    await user.type(screen.getByLabelText("Yetkazish narxi (so'm)"), '5000')
     doubleTap(screen.getByRole('button', { name: 'Saqlash' }))
-    await answer.release()
-
-    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1)
-  })
-
-  it('bonus rule', async () => {
-    const answer = held({ id: 1, addressId: null, type: 'free_delivery', threshold: 10, giftText: null, discountPercent: null, active: true })
-    const { api, calls } = fakeApi({ 'GET /api/cook/bonus-rules': [], 'GET /api/cook/addresses': [], 'POST /api/cook/bonus-rules': () => answer.promise })
-
-    renderCook(api, { name: 'bonus-rules' })
-    doubleTap(await screen.findByRole('button', { name: "Qoida qo'shish" }))
     await answer.release()
 
     expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1)

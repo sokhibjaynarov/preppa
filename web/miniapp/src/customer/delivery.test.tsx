@@ -36,7 +36,8 @@ function world(terms: CustomerDeliveryTerms, address: CustomerAddress = near) {
 }
 
 async function toCart(user: ReturnType<typeof userEvent.setup>, qty = 1) {
-  for (let i = 0; i < qty; i++) await user.click(await screen.findByRole('button', { name: "Plov: qo'shish" }))
+  await user.click(await screen.findByRole('button', { name: "Plov: qo'shish" }))
+  for (let i = 1; i < qty; i++) await user.click(screen.getByRole('button', { name: "Plov: bittaga ko'paytirish" }))
   await user.click(screen.getByRole('button', { name: /Buyurtma berish/ }))
   await screen.findByRole('heading', { name: 'Savat' })
 }
@@ -67,7 +68,7 @@ describe('cart (C2–C5)', () => {
     expect(screen.getByText("Jami: 106 400 so'm")).toBeInTheDocument()
 
     const choice = screen.getByRole('radiogroup', { name: 'Qanday olasiz?' })
-    const comment = screen.getByLabelText('Izoh')
+    const comment = screen.getByLabelText(/^Izoh/)
     expect(choice.compareDocumentPosition(comment) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 

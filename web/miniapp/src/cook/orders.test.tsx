@@ -27,6 +27,10 @@ const order: Order = {
   comment: 'Piyozsiz',
   createdAt: '2026-12-05T04:00:00Z',
   paid: 0,
+  fulfillment: 'delivery',
+  deliveryKm: null,
+  customerPaysDriver: false,
+  readyAt: null,
 }
 
 const orders: MenuOrders = {
@@ -36,7 +40,7 @@ const orders: MenuOrders = {
 }
 
 const blank = { addressText: null, entrance: null, floor: null, apartment: null, landmark: null, note: null }
-const itPark: Address = { id: 3, name: 'IT Park', lat: 41.3385, lng: 69.3342, ...blank, contactName: null, contactPhone: null, deliveryFee: 5000, active: true }
+const itPark: Address = { id: 3, name: 'IT Park', lat: 41.3385, lng: 69.3342, ...blank, contactName: null, contactPhone: null, active: true }
 const home: PersonalAddress = { id: 30, cookCustomerId: 21, name: 'Uy', lat: 41.2875, lng: 69.2041, ...blank, addressText: "Navoiy ko'chasi 12", active: true }
 
 const open = menu({ status: 'open', deadlineAt: '2099-01-01T06:00:00Z' })

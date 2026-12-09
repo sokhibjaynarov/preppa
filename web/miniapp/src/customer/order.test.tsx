@@ -38,7 +38,7 @@ describe('customer order', () => {
 
     expect(await screen.findByText('Buyurtmangiz qabul qilindi')).toBeInTheDocument()
     const body = calls.find((call) => call.method === 'POST')!.body as Body
-    expect(body).toEqual({ clientRequestId: expect.any(String), items: [{ menuItemId: 11, qty: 2 }], paymentMethod: 'card', comment: 'Piyozsiz', addressId: 3, group: null })
+    expect(body).toEqual({ clientRequestId: expect.any(String), items: [{ menuItemId: 11, qty: 2 }], paymentMethod: 'card', comment: 'Piyozsiz', addressId: 3, group: null, fulfillment: 'delivery' })
     const steps = screen.getByRole('list', { name: 'Buyurtma holati' })
     // The check circles are icons: the state is said in text too.
     expect(within(steps).getByText('Qabul qilindi').closest('li')).toHaveTextContent(/^Bajarildi: Qabul qilindi$/)
@@ -97,7 +97,7 @@ describe('customer order', () => {
 
     expect(await screen.findByText('Buyurtmangiz qabul qilindi')).toBeInTheDocument()
     expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1) // no second order
-    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ items: [{ menuItemId: 12, qty: 2 }], paymentMethod: 'cash', comment: null, addressId: null, group: null })
+    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ items: [{ menuItemId: 12, qty: 2 }], paymentMethod: 'cash', comment: null, addressId: null, group: null, fulfillment: 'delivery' })
   })
 
   it('marks the dish whose portions ran out (409 sold_out)', async () => {

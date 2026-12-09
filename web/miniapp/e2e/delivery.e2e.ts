@@ -53,7 +53,8 @@ async function openCustomer(page: Page, width: number, terms = distance, distanc
 }
 
 async function toCart(page: Page, qty: number) {
-  for (let i = 0; i < qty; i++) await page.getByRole('button', { name: "Plov: qo'shish" }).click()
+  await page.getByRole('button', { name: "Plov: qo'shish" }).click()
+  for (let i = 1; i < qty; i++) await page.getByRole('button', { name: "Plov: bittaga ko'paytirish" }).click()
   await page.evaluate(() => {
     const telegram = (window as unknown as { Telegram?: { WebView?: { receiveEvent?: (type: string, data?: unknown) => void } } }).Telegram
     telegram?.WebView?.receiveEvent?.('main_button_pressed')

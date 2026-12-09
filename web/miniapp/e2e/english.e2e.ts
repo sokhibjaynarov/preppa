@@ -108,11 +108,6 @@ const cook: Record<string, unknown> = {
     addresses: [
       {
         addressId: 3, name: 'IT Park, business center on Mirzo Ulugbek street', orders: 17,
-        bonuses: [
-          { ruleId: 1, type: 'free_delivery', threshold: 20, reached: false, remaining: 3, giftText: null, discountPercent: null },
-          { ruleId: 2, type: 'gift', threshold: 30, reached: false, remaining: 13, giftText: 'Fruit compote for everyone', discountPercent: null },
-          { ruleId: 3, type: 'discount', threshold: 10, reached: true, remaining: 0, giftText: null, discountPercent: 10 },
-        ],
       },
     ],
   }),

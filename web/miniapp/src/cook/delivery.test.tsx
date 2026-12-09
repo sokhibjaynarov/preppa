@@ -131,7 +131,7 @@ describe('Yetkazish screen (K1/K2)', () => {
       'GET /api/cook/start': { botReady: true, botUsername: 'malika_bot', mainMiniApp: true, groupLinkCreated: true, groups: 1, addresses: 1, dishes: 1, menuCreated: true, deliveryConfigured: false },
     })
     renderCook(api)
-    expect(await screen.findByText('Yetkazish shartlarini belgilang')).toBeInTheDocument()
+    expect(await screen.findByText('Keyingi qadam: Yetkazish shartlarini belgilang')).toBeInTheDocument()
   })
 })
 

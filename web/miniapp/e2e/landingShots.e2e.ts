@@ -100,13 +100,7 @@ const customerMenuBody = customerMenu({
   deliveryFrom: '2026-12-08T07:30:00Z',
   deliveryTo: '2026-12-08T08:30:00Z',
   items: [lagman, mastava, plov, achichuk, compote],
-  progress: {
-    addressId: 3,
-    name: 'IT Park',
-    floor: '3',
-    orders: 3,
-    bonuses: [{ ruleId: 1, type: 'free_delivery', threshold: 10, reached: false, remaining: 7, giftText: null, discountPercent: null }],
-  },
+
 })
 
 test('landing: customer menu and cart, in English', async ({ page, browserName }) => {
@@ -144,7 +138,7 @@ const open = menu({
 
 const line = (menuItemId: number, name: string, qty = 1) => ({ menuItemId, name, qty })
 const order = (orderId: number, customerName: string, items: ReturnType<typeof line>[], total: number) => ({
-  orderId, customerName, items, comment: null, gifts: [], total, paymentMethod: 'cash' as const, paidStatus: 'unpaid' as const, late: false,
+  orderId, customerName, items, comment: null, total, paymentMethod: 'cash' as const, paidStatus: 'unpaid' as const, late: false,
 })
 const sharedStop = (addressId: number, name: string, packing: ReturnType<typeof order>[]) => ({
   addressId, kind: 'shared' as const, name, lat: null, lng: null, addressText: null, entrance: null, floor: null, apartment: null, landmark: null, note: null,
@@ -204,8 +198,8 @@ const cook: Record<string, unknown> = {
     total: 427000,
     personalOrders: 1,
     addresses: [
-      { addressId: 3, name: 'IT Park', orders: 3, bonuses: [{ ruleId: 1, type: 'free_delivery', threshold: 10, reached: false, remaining: 7, giftText: null, discountPercent: null }] },
-      { addressId: 4, name: 'Kapitalbank', orders: 4, bonuses: [{ ruleId: 2, type: 'gift', threshold: 5, reached: false, remaining: 1, giftText: 'Compote', discountPercent: null }] },
+      { addressId: 3, name: 'IT Park', orders: 3 },
+      { addressId: 4, name: 'Kapitalbank', orders: 4 },
     ],
   }),
   '/api/cook/start': doneChecklist,
