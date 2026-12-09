@@ -1,22 +1,13 @@
 import { ApiError } from '../../api/client.ts'
-import type { CopiedMenu, MenuStatus } from '../../api/types.ts'
+import type { CopiedMenu } from '../../api/types.ts'
 import { addDays, date, tashkentToday, time } from '../../format.ts'
 import { StatusPill } from '../../ui/display.tsx'
-import type { PillTone } from '../../ui/display.tsx'
 import { List, RowButton } from '../../ui/list.tsx'
 import { t } from '../../i18n/index.ts'
 import { Button, ErrorText, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { keys, useMenus, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
-
-const menuTone: Record<MenuStatus, PillTone> = {
-  draft: 'neutral',
-  scheduled: 'accent',
-  open: 'success',
-  closed: 'neutral',
-  delivered: 'neutral',
-  cancelled: 'danger',
-}
+import { menuTone } from './orderTones.ts'
 
 /**
  * Menyu list (SPEC "Oshpaz paneli" 4). "Oxirgi menyuni nusxalash" makes tomorrow's draft from the latest menu and

@@ -67,6 +67,8 @@ public sealed partial class CustomerIsolationTests(ApiPostgresFixture fixture)
         ["POST /api/customer/write-access"] = new(Expect.NoVictimData, (client, _, _) => client.PostAsJsonAsync("/api/customer/write-access", new { }, Ct)),
         ["GET /api/customer/menus/today"] = new(Expect.NoVictimData, (client, _, _) => client.GetAsync("/api/customer/menus/today", Ct)),
         ["GET /api/customer/menus/{id:long}"] = new(Expect.NoVictimData, (client, victim, _) => client.GetAsync($"/api/customer/menus/{victim.MenuId}", Ct)),
+        ["GET /api/customer/menus/available"] = new(Expect.NoVictimData, (client, _, _) => client.GetAsync("/api/customer/menus/available", Ct)),
+        ["GET /api/customer/dishes"] = new(Expect.NoVictimData, (client, _, _) => client.GetAsync("/api/customer/dishes", Ct)),
 
         // Placing an order with the victim's client_request_id must not hand back the victim's order.
         ["POST /api/customer/menus/{id:long}/orders"] = new(Expect.NoVictimData, async (client, victim, world) =>

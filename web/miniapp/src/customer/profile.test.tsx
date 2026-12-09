@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { CustomerMe } from '../api/customerTypes.ts'
 import { setLanguage } from '../i18n/index.ts'
-import { customerMenu, groupRef, home, itPark, me } from '../test/customerFixtures.ts'
+import { customerMenu, groupRef, home, itPark, me, menuDays } from '../test/customerFixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCustomer } from '../test/renderCustomer.tsx'
 
@@ -57,7 +57,11 @@ describe('customer profile', () => {
   })
 
   it('opens in the language saved on the server', async () => {
-    const { api } = fakeApi({ 'GET /api/customer/me': me({ user: { firstName: 'Aziz', phone: null, language: 'ru' } }), 'GET /api/customer/menus/5': customerMenu() })
+    const { api } = fakeApi({
+      'GET /api/customer/me': me({ user: { firstName: 'Aziz', phone: null, language: 'ru' } }),
+      'GET /api/customer/menus/available': menuDays(),
+      'GET /api/customer/menus/5': customerMenu(),
+    })
     renderCustomer(api)
 
     expect(await screen.findByRole('heading', { name: 'Меню на сегодня' })).toBeInTheDocument()

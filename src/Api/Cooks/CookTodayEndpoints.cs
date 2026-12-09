@@ -21,11 +21,20 @@ public sealed record AddressProgress(long AddressId, string Name, int Orders, Li
 /// <param name="Addresses">Shared addresses with orders and their bonus progress (bonuses are for shared addresses only).</param>
 /// <param name="PersonalOrders">Live orders to personal addresses: counted, no bonus.</param>
 /// <param name="Next">
-/// Only when there is no menu for today: the nearest later (not cancelled) menu, so "Bugun" shows what is coming instead of
-/// "no menu today" while a menu for tomorrow is open. Null when there is none either.
+/// Only when there is no menu for today: the nearest later (not cancelled) menu (the first of <c>Upcoming</c>), so "Bugun"
+/// shows what is coming instead of "no menu today" while a menu for tomorrow is open. Null when there is none either.
+/// </param>
+/// <param name="Upcoming">"Kelgusi menyular": every later (not cancelled) menu by date, with or without a menu for today.</param>
+/// <param name="StillOpen">
+/// Earlier days' menus still open: a deadline extended past midnight keeps yesterday's menu taking orders until it closes.
 /// </param>
 public sealed record TodayResponse(
-    DateOnly Date, MenuResponse? Menu, int Orders, long Total, List<AddressProgress> Addresses, int PersonalOrders, UpcomingMenu? Next = null);
+    DateOnly Date, MenuResponse? Menu, int Orders, long Total, List<AddressProgress> Addresses, int PersonalOrders, UpcomingMenu? Next = null)
+{
+    public List<UpcomingMenu> Upcoming { get; init; } = [];
+
+    public List<UpcomingMenu> StillOpen { get; init; } = [];
+}
 
 /// <summary>The nearest upcoming menu on "Bugun": its day, state, deadline and the live orders so far.</summary>
 public sealed record UpcomingMenu(long Id, DateOnly Date, MenuStatus Status, DateTimeOffset DeadlineAt, DateTimeOffset? PublishAt, int Orders, long Total);
@@ -72,34 +81,25 @@ public static class CookTodayEndpoints
         return endpoints;
     }
 
+    /// <summary>How many later menus "Bugun" lists at most.</summary>
+    internal const int MaxUpcoming = 14;
+
     private static async Task<Microsoft.AspNetCore.Http.HttpResults.Ok<TodayResponse>> TodayAsync(
         OshpazimDbContext db, ImageUrls urls, TimeProvider time, CancellationToken cancellationToken)
     {
         var today = TashkentTime.Today(time.GetUtcNow());
+        var (upcoming, stillOpen) = await OtherDaysAsync(db, today, cancellationToken);
         var menuId = await db.DailyMenus
             .Where(menu => menu.Date == today && menu.Status != MenuStatus.Cancelled)
             .Select(menu => (long?)menu.Id)
             .FirstOrDefaultAsync(cancellationToken);
         if (menuId is not long id)
         {
-            var next = await db.DailyMenus
-                .Where(menu => menu.Date > today && menu.Status != MenuStatus.Cancelled)
-                .OrderBy(menu => menu.Date).ThenBy(menu => menu.Id)
-                .Select(menu => new { menu.Id, menu.Date, menu.Status, menu.DeadlineAt, menu.PublishAt })
-                .FirstOrDefaultAsync(cancellationToken);
-            if (next is null)
+            return TypedResults.Ok(new TodayResponse(today, null, 0, 0, [], 0, upcoming.FirstOrDefault())
             {
-                return TypedResults.Ok(new TodayResponse(today, null, 0, 0, [], 0));
-            }
-
-            var upcoming = await db.Orders
-                .Where(order => order.MenuId == next.Id && order.Status != OrderStatus.Cancelled)
-                .GroupBy(order => 1)
-                .Select(group => new { Orders = group.Count(), Total = group.Sum(order => order.Total) })
-                .FirstOrDefaultAsync(cancellationToken);
-            return TypedResults.Ok(new TodayResponse(
-                today, null, 0, 0, [], 0,
-                new UpcomingMenu(next.Id, next.Date, next.Status, next.DeadlineAt, next.PublishAt, upcoming?.Orders ?? 0, upcoming?.Total ?? 0)));
+                Upcoming = upcoming,
+                StillOpen = stillOpen,
+            });
         }
 
         var menu = await CookMenuEndpoints.LoadAsync(db, id, urls, cancellationToken);
@@ -125,6 +125,42 @@ public static class CookTodayEndpoints
 
         return TypedResults.Ok(new TodayResponse(
             today, menu, byAddress.Sum(row => row.Orders), byAddress.Sum(row => row.Total), addresses,
-            byAddress.Where(row => !names.ContainsKey(row.AddressId)).Sum(row => row.Orders)));
+            byAddress.Where(row => !names.ContainsKey(row.AddressId)).Sum(row => row.Orders))
+        {
+            Upcoming = upcoming,
+            StillOpen = stillOpen,
+        });
+    }
+
+    /// <summary>
+    /// The later (not cancelled) menus by date, and the earlier days' menus still open (a deadline extended past midnight
+    /// keeps one open until the deadline job closes it), each with its live orders and total: two queries in all.
+    /// </summary>
+    private static async Task<(List<UpcomingMenu> Upcoming, List<UpcomingMenu> StillOpen)> OtherDaysAsync(
+        OshpazimDbContext db, DateOnly today, CancellationToken cancellationToken)
+    {
+        var menus = await db.DailyMenus
+            .Where(menu => (menu.Date > today && menu.Status != MenuStatus.Cancelled) || (menu.Date < today && menu.Status == MenuStatus.Open))
+            .OrderBy(menu => menu.Date).ThenBy(menu => menu.Id)
+            .Take(MaxUpcoming)
+            .Select(menu => new { menu.Id, menu.Date, menu.Status, menu.DeadlineAt, menu.PublishAt })
+            .ToListAsync(cancellationToken);
+        if (menus.Count == 0)
+        {
+            return ([], []);
+        }
+
+        var ids = menus.Select(menu => menu.Id).ToList();
+        var orders = await db.Orders
+            .Where(order => ids.Contains(order.MenuId) && order.Status != OrderStatus.Cancelled)
+            .GroupBy(order => order.MenuId)
+            .Select(group => new { MenuId = group.Key, Orders = group.Count(), Total = group.Sum(order => order.Total) })
+            .ToDictionaryAsync(row => row.MenuId, cancellationToken);
+        var rows = menus.Select(menu => new UpcomingMenu(
+                menu.Id, menu.Date, menu.Status, menu.DeadlineAt, menu.PublishAt,
+                orders.TryGetValue(menu.Id, out var sum) ? sum.Orders : 0,
+                orders.TryGetValue(menu.Id, out var total) ? total.Total : 0))
+            .ToList();
+        return ([.. rows.Where(row => row.Date > today)], [.. rows.Where(row => row.Date < today)]);
     }
 }

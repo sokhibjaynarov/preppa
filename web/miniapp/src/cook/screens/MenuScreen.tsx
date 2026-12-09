@@ -6,7 +6,7 @@ import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { StatusPill } from '../../ui/display.tsx'
 import { componentsText } from '../../ui/sets.ts'
-import { Button, Check, Empty, ErrorText, Field, InlineRow, Loading, Screen, Section, Select } from '../../ui/ui.tsx'
+import { Button, Check, Confirm, Empty, ErrorText, Field, InlineRow, Loading, Screen, Section, Select } from '../../ui/ui.tsx'
 import { toNumber } from '../../ui/helpers.ts'
 import { keys, useDishes, useGroups, useMenu, useSave, useSets } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
@@ -239,6 +239,26 @@ function Posts({ menu }: { menu: Menu }) {
   )
 }
 
+/** "Qabul" on an open menu of any day (a later one too, not only today's on "Bugun"): +15 minutes or close it now. */
+function AcceptanceSection({ menu }: { menu: Menu }) {
+  const api = useApi()
+  // The menus list shows the state and deadline too.
+  const invalidates = [keys.today, keys.menus, keys.menu(menu.id), keys.summary(menu.id)]
+  const extend = useSave(() => api.post(`/api/cook/menus/${menu.id}/extend-deadline`), invalidates)
+  const closeNow = useSave(() => api.post(`/api/cook/menus/${menu.id}/close-now`), invalidates)
+  return (
+    <Section title={t('acceptanceTitle')} labelled>
+      <div className="grid gap-2">
+        <Button variant="soft" block onClick={() => extend.mutate(undefined)} busy={extend.isPending}>
+          {t('extendDeadlineLong')}
+        </Button>
+        <Confirm label={t('closeNow')} confirmLabel={t('closeNowConfirm')} hint={t('closeNowHint')} onConfirm={() => closeNow.mutate(undefined)} busy={closeNow.isPending} />
+      </div>
+      <ErrorText error={extend.error ?? closeNow.error} />
+    </Section>
+  )
+}
+
 /** One daily menu: before publishing — edit and publish; after — sold out, limits, extra dishes and sets, posts. Sets, dishes and the hidden portion rows (step 17) in their own sections. */
 export function MenuScreen({ id, groupIds }: { id: number; groupIds?: number[] }) {
   const navigation = useNavigation()
@@ -274,6 +294,7 @@ export function MenuScreen({ id, groupIds }: { id: number; groupIds?: number[] }
         {data.sellMode !== 'separate' && <p>{t('modeLine', { mode: t(`mode_${data.sellMode}`) })}</p>}
         {data.status === 'scheduled' && data.publishAt && <p>{t('scheduledFor', { time: time(data.publishAt) })}</p>}
       </Section>
+      {data.status === 'open' && <AcceptanceSection menu={data} />}
       {data.sellMode !== 'separate' && (
         <Section title={t('menuSets')}>
           <ul className={listClass}>

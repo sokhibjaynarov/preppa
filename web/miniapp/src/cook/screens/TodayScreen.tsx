@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import type { BonusProgress, Today, UpcomingMenu } from '../../api/types.ts'
 import { addDays, countdown, date, money, time } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
@@ -8,6 +9,7 @@ import { StartCard } from '../StartCard.tsx'
 import { useNow } from '../../ui/useNow.ts'
 import { keys, useSave, useStart, useToday } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
+import { menuTone } from './orderTones.ts'
 
 function bonusText(bonus: BonusProgress): string {
   const values = { left: String(bonus.remaining), gift: bonus.giftText ?? '', percent: String(bonus.discountPercent ?? '') }
@@ -113,7 +115,66 @@ function UpcomingToday({ next, today }: { next: UpcomingMenu; today: string }) {
   )
 }
 
-/** Bugun (SPEC "Oshpaz paneli" 2): today's menu, orders and their total, deadline timer, address bonus progress. */
+/** "Ertaga, 10.12.2026" / "11.12.2026": a later (or still open earlier) menu's day on "Bugun". */
+function dayTitle(day: string, today: string): string {
+  return day === addDays(today, 1) ? t('tomorrowDate', { date: date(day) }) : date(day)
+}
+
+/**
+ * "Kelgusi menyular" (and "Hali ochiq menyular": an earlier day extended past midnight): a card per menu with its day,
+ * state, deadline (or publish time), orders and total, and "Menyu" / "Buyurtmalar" (the orders screen on that day).
+ */
+function MenuCards({ title, menus, today }: { title: string; menus: UpcomingMenu[]; today: string }) {
+  const navigation = useNavigation()
+  const headingId = useId()
+  return (
+    <section aria-labelledby={headingId} className="mt-5">
+      <h2 id={headingId} className="mb-2 text-lg font-extrabold">
+        {title}
+      </h2>
+      <ul className="grid gap-3">
+        {menus.map((next) => (
+          <li key={next.id} className="grid gap-3 rounded-card bg-tg-section p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <b className="block text-lg leading-tight">{dayTitle(next.date, today)}</b>
+                <span className="text-sm text-tg-hint">
+                  {next.status === 'scheduled' && next.publishAt ? t('upcomingPublishAt', { time: time(next.publishAt) }) : t('upcomingDeadline', { time: time(next.deadlineAt) })}
+                </span>
+              </div>
+              <StatusPill tone={menuTone[next.status]}>{t(`status_${next.status}`)}</StatusPill>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="rounded-control bg-tg-bg px-3 py-2">
+                <b className="block text-xl leading-tight tabular-nums">{next.orders}</b>
+                <span className="text-sm text-tg-hint">{t('statOrders')}</span>
+              </div>
+              <div className="rounded-control bg-tg-bg px-3 py-2">
+                <b className="block text-xl leading-tight tabular-nums">{money(next.total)}</b>
+                <span className="text-sm text-tg-hint">{t('statTotal')}</span>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Button onClick={() => navigation.push({ name: 'menu', id: next.id })}>{t('tabMenus')}</Button>
+              <Button variant="primary" onClick={() => navigation.push({ name: 'orders', menuId: next.id })}>
+                {t('tabOrders')}
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function upcoming(today: Today): UpcomingMenu[] {
+  return today.menu ? today.upcoming : today.upcoming.filter((menu) => menu.id !== today.next?.id)
+}
+
+/**
+ * Bugun (SPEC "Oshpaz paneli" 2): today's menu, orders and their total, deadline timer, address bonus progress; below
+ * it the later menus, above it an earlier day's menu still open.
+ */
 export function TodayScreen() {
   const today = useToday()
   const start = useStart()
@@ -132,7 +193,10 @@ export function TodayScreen() {
           <Button variant="primary" block onClick={() => navigation.push({ name: 'menu-new' })}>{t('newMenu')}</Button>
         </Section>
       )}
+      {today.data && today.data.stillOpen.length > 0 && <MenuCards title={t('stillOpenMenus')} menus={today.data.stillOpen} today={today.data.date} />}
       {today.data?.menu && <MenuToday today={today.data} />}
+      {/* Without a menu today the nearest later one is the card above: the list holds the rest. */}
+      {today.data && upcoming(today.data).length > 0 && <MenuCards title={t('upcomingMenus')} menus={upcoming(today.data)} today={today.data.date} />}
     </Screen>
   )
 }

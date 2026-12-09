@@ -1,4 +1,4 @@
-import type { CustomerMe, CustomerMenu, CustomerMenuItem, CustomerAddress, CustomerOrder } from '../api/customerTypes.ts'
+import type { CustomerDish, CustomerMe, CustomerMenu, CustomerMenuDay, CustomerMenuDays, CustomerMenuItem, CustomerAddress, CustomerOrder } from '../api/customerTypes.ts'
 
 export const groupRef = '17_0123456789abcdef'
 
@@ -137,3 +137,22 @@ export function customerSetItem(overrides: Partial<CustomerMenuItem> = {}): Cust
     ...overrides,
   }
 }
+
+/** A day chip: an open menu taking orders, no order of mine. */
+export function menuDay(overrides: Partial<CustomerMenuDay> & Pick<CustomerMenuDay, 'id' | 'date'>): CustomerMenuDay {
+  return { status: 'open', deadlineAt: '2099-12-05T06:00:00Z', acceptingOrders: true, myOrderId: null, ...overrides }
+}
+
+/** `GET /api/customer/menus/available`: today (5, 2026-12-05), tomorrow (6) and 8 December (7), all open. */
+export function menuDays(menus?: CustomerMenuDay[]): CustomerMenuDays {
+  return {
+    today: '2026-12-05',
+    menus: menus ?? [menuDay({ id: 5, date: '2026-12-05' }), menuDay({ id: 6, date: '2026-12-06' }), menuDay({ id: 7, date: '2026-12-08' })],
+  }
+}
+
+export const catalogDishes: CustomerDish[] = [
+  { id: 3, name: 'Mastava', description: "Guruchli sho'rva", category: 'first_course', photoUrl: 'https://img.example/mastava.webp', price: 25000 },
+  { id: 1, name: 'Plov', description: 'Guruch, sabzi', category: 'second_course', photoUrl: null, price: 30000 },
+  { id: 2, name: 'Salat', description: null, category: 'salad', photoUrl: null, price: 12000 },
+]

@@ -60,10 +60,14 @@ public sealed class CustomerPreviewTests(ApiPostgresFixture fixture)
 
         using var me = await preview.GetAsync("/api/customer/me", Ct);
         using var menu = await preview.GetAsync($"/api/customer/menus/{world.MenuId}", Ct);
+        using var days = await preview.GetAsync("/api/customer/menus/available", Ct);
+        using var dishes = await preview.GetAsync("/api/customer/dishes", Ct);
 
         Assert.Equal(HttpStatusCode.OK, me.StatusCode);
         Assert.True(JsonNode.Parse(await me.Content.ReadAsStringAsync(Ct))!["isPreview"]!.GetValue<bool>());
         Assert.Equal(HttpStatusCode.OK, menu.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, days.StatusCode); // the day chips in the cook's customer view
+        Assert.Equal(HttpStatusCode.OK, dishes.StatusCode);
     }
 
     /// <summary>The cook's own token is not a customer session: it cannot read or write as a customer.</summary>

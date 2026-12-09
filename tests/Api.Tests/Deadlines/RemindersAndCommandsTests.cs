@@ -6,6 +6,7 @@ using Oshpazim.Api.Cooks;
 using Oshpazim.Api.Deadlines;
 using Oshpazim.Api.Tests.Customers;
 using Oshpazim.Api.Tests.Telegram;
+using Oshpazim.Domain.Menus;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
 using static Oshpazim.Api.Tests.Deadlines.DeadlineWorld;
 
@@ -173,6 +174,66 @@ public sealed class RemindersAndCommandsTests(ApiPostgresFixture fixture)
         Assert.Equal(["Bugun menyu yo'q."], await CookMessagesAsync(fixture, cook));
     }
 
+    // ---- /today and /summary: other days still taking orders ----
+
+    [Fact]
+    public async Task Today_AlsoListsOtherDaysTakingOrders_NotDrafts()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        var tomorrow = await MenuDays.AddAsync(Services, world, MenuDays.Day(1), MenuStatus.Open);
+        await MenuDays.AddAsync(Services, world, MenuDays.Day(2), MenuStatus.Draft);
+        await OrderOnAsync(world, tomorrow);
+
+        await CookCommandAsync(world.Cook, "/today");
+
+        var message = Assert.Single(await CookMessagesAsync(fixture, world.Cook));
+        Assert.StartsWith($"{Today(world, Services)}: qabul ochiq, ", message);
+        Assert.EndsWith(
+            $"\n\nQabul ochiq boshqa kunlar:\n{CookNotifications.Date(MenuDays.Day(1))}: qabul ochiq, 11:00 gacha. Buyurtmalar: 1 ta, jami 35 000 so'm.",
+            message);
+        Assert.DoesNotContain(CookNotifications.Date(MenuDays.Day(2)), message);
+    }
+
+    [Fact]
+    public async Task NoMenuToday_ButTomorrowOpen_CookToldBoth()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        await MenuDays.SetStatusAsync(Services, world.MenuId, MenuStatus.Cancelled);
+        await MenuDays.AddAsync(Services, world, MenuDays.Day(1), MenuStatus.Open);
+
+        await CookCommandAsync(world.Cook, "/today");
+        await CookCommandAsync(world.Cook, "/summary");
+
+        var tomorrowLine = $"{CookNotifications.Date(MenuDays.Day(1))}: qabul ochiq, 11:00 gacha. Buyurtmalar: 0 ta, jami 0 so'm.";
+        Assert.Equal(
+            [$"Bugun menyu yo'q.\n\nQabul ochiq boshqa kunlar:\n{tomorrowLine}", $"Bugun menyu yo'q.\n\nQabul ochiq boshqa kunlar:\n{tomorrowLine}"],
+            await CookMessagesAsync(fixture, world.Cook));
+    }
+
+    [Fact]
+    public async Task Summary_AfterTodaysSummary_ListsOtherDaysTakingOrders()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        var tomorrow = await MenuDays.AddAsync(Services, world, MenuDays.Day(1), MenuStatus.Open);
+        await OrderOnAsync(world, tomorrow);
+
+        await CookCommandAsync(world.Cook, "/summary");
+
+        var messages = await CookMessagesAsync(fixture, world.Cook);
+        Assert.StartsWith($"{Today(world, Services)}: joriy holat (qabul hali yopilmagan)", messages[0]);
+        Assert.Equal(
+            $"Qabul ochiq boshqa kunlar:\n{CookNotifications.Date(MenuDays.Day(1))}: qabul ochiq, 11:00 gacha. Buyurtmalar: 1 ta, jami 35 000 so'm.",
+            messages[^1]);
+    }
+
+    private async Task OrderOnAsync(CustomerWorld world, (long MenuId, long PlovItemId) menu)
+    {
+        var customer = await CustomerApi.CustomerAsync(Services, world);
+        using var client = fixture.CreateClient(customer.Token);
+        using var placed = await CustomerApi.PlaceAsync(client, menu.MenuId, CustomerApi.OrderBody(lines: [(menu.PlovItemId, 1)]));
+        Assert.Equal(System.Net.HttpStatusCode.Created, placed.StatusCode);
+    }
+
     // ---- "Yangi buyurtma" for cooks who asked for each order ----
 
     [Theory]
@@ -203,6 +264,34 @@ public sealed class RemindersAndCommandsTests(ApiPostgresFixture fixture)
         {
             Assert.Empty(messages);
         }
+    }
+
+    /// <summary>
+    /// A customer can order for a later day now: the per-order message says which day it is for, so "Yangi buyurtma"
+    /// is not taken for today's order. An order on today's menu keeps the text as it was.
+    /// </summary>
+    [Fact]
+    public async Task NewCustomerOrder_OnALaterDay_SaysWhichDay()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        using var cook = CookClient(fixture, world.Cook);
+        var settings = (await cook.GetFromJsonAsync<CookSettingsResponse>("/api/cook/settings", CustomerApi.Json(Services), Ct))!;
+        using (var put = await cook.PutAsJsonAsync("/api/cook/settings", new { workDays = settings.WorkDays, language = "uz", notifyEachOrder = true }, CustomerApi.Json(Services), Ct))
+        {
+            Assert.True(put.IsSuccessStatusCode);
+        }
+
+        var tomorrow = await MenuDays.AddAsync(Services, world, MenuDays.Day(1), MenuStatus.Open);
+        var customer = await CustomerApi.CustomerAsync(Services, world, firstName: "Dilnoza");
+        using (var client = fixture.CreateClient(customer.Token))
+        using (var placed = await CustomerApi.PlaceAsync(client, tomorrow.MenuId, CustomerApi.OrderBody(lines: [(tomorrow.PlovItemId, 1)])))
+        {
+            Assert.Equal(System.Net.HttpStatusCode.Created, placed.StatusCode);
+        }
+
+        Assert.Equal(
+            [$"Yangi buyurtma: Dilnoza, IT Park: Plov × 1. Jami 35 000 so'm. ({CookNotifications.Date(MenuDays.Day(1))})"],
+            await CookMessagesAsync(fixture, world.Cook));
     }
 
     private async Task CookCommandAsync(Seed.SeededCook cook, string text)

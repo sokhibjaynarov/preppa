@@ -4,7 +4,7 @@ import { ApiError } from '../../api/client.ts'
 import type { CustomerMenu, CustomerMe, CustomerPlacedOrder } from '../../api/customerTypes.ts'
 import type { PaymentMethod } from '../../api/types.ts'
 import { useSave } from '../../api/useSave.ts'
-import { money } from '../../format.ts'
+import { addDays, formatPeriod, money, tashkentToday, time } from '../../format.ts'
 import { componentsText } from '../../ui/sets.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
@@ -15,11 +15,37 @@ import { CardDetails } from '../../ui/PaymentCard.tsx'
 import { Button, Loading, Screen, Section, Segmented, TextArea } from '../../ui/ui.tsx'
 import { cartLines, cartSubtotal, emptyCart } from '../cart.ts'
 import { AddressPicker } from '../AddressPicker.tsx'
-import { customerKeys, useCustomerAddresses, useCustomerMenu, useCustomerOrder, useMe } from '../queries.ts'
+import { customerKeys, useCustomerAddresses, useCustomerMenu, useCustomerOrder, useMe, useMenuDays } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
 import { bonusLine } from '../text.ts'
 import { addressDetails, addressTitle } from '../../ui/address.ts'
 import { CustomerError } from '../ui.tsx'
+
+/** "Ertaga, 6-dekabr uchun buyurtma · Qabul 11:00 gacha": with menus of several days the customer never orders for the wrong one. */
+function OrderDay({ menu }: { menu: CustomerMenu }) {
+  const today = useMenuDays().data?.today ?? tashkentToday()
+  const day = formatPeriod('day', menu.date, menu.date)
+  const title =
+    menu.date === today
+      ? t('custOrderForToday', { date: day })
+      : menu.date === addDays(today, 1)
+        ? t('custOrderForTomorrow', { date: day })
+        : t('custOrderForDay', { date: day })
+  return (
+    <div className="mb-3 flex items-start gap-3 rounded-card bg-tg-button/15 p-3.5">
+      <span className="mt-0.5 text-tg-link" aria-hidden="true">
+        <Icon name="calendar" size={22} />
+      </span>
+      <div className="min-w-0">
+        <p className="font-bold">{title}</p>
+        <p className="text-[13px] text-tg-hint">
+          {t('custOrderUntil', { time: time(menu.deadlineAt) })}
+          {menu.deliveryFrom && menu.deliveryTo ? ` · ${t('custDelivery', { from: time(menu.deliveryFrom), to: time(menu.deliveryTo) })}` : ''}
+        </p>
+      </div>
+    </div>
+  )
+}
 
 function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
   const { api, carts, launch } = useCustomerSession()
@@ -119,6 +145,7 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
         if (canSend) send()
       }}
     >
+      <OrderDay menu={menu} />
       <h2 className="sr-only">{t('custCartItems')}</h2>
       <List>
         {lines.map((line) => {

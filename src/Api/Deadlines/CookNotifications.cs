@@ -88,7 +88,7 @@ public sealed class CookNotifications(
 
         var data = await summary.LoadAsync(order.MenuId, order.CookId, cancellationToken);
         var placed = data.Orders.Single(row => row.Id == order.Id);
-        await messenger.SendAsync(owner, await texts.GetAsync(
+        var text = await texts.GetAsync(
             "cook.new_order",
             owner.Language,
             order.CookId,
@@ -96,7 +96,15 @@ public sealed class CookNotifications(
             ("name", placed.CustomerName),
             ("address", data.Addresses[order.AddressId].Title),
             ("items", DeadlineSummary.Items(placed.Lines)),
-            ("total", DeadlineSummary.Format(order.Total, owner.Language))), cancellationToken);
+            ("total", DeadlineSummary.Format(order.Total, owner.Language)));
+
+        // Customers order for later days too: the message names a day other than today, so it is not taken for today's order.
+        if (data.Menu.Date != TashkentTime.Today(time.GetUtcNow()))
+        {
+            text += $" ({Date(data.Menu.Date)})";
+        }
+
+        await messenger.SendAsync(owner, text, cancellationToken);
     }
 
     /// <summary>30 minutes before the deadline: orders so far, per address.</summary>
@@ -120,46 +128,114 @@ public sealed class CookNotifications(
         await messenger.SendAsync(owner, text.ToString(), cancellationToken);
     }
 
-    /// <summary><c>/today</c>: today's menu (Asia/Tashkent) in short — its state, orders and total, per address.</summary>
+    /// <summary>
+    /// <c>/today</c>: today's menu (Asia/Tashkent) in short — its state, orders and total, per address — then the other
+    /// days still taking orders (a later day's published menu, an earlier one extended past midnight).
+    /// </summary>
     public async Task TodayAsync(long cookId, CookChat owner, CancellationToken cancellationToken)
     {
+        var otherDays = await OtherOpenDaysAsync(cookId, owner.Language, cancellationToken);
         if (await TodayMenuAsync(cookId, cancellationToken) is not { } menu)
         {
-            await messenger.SendAsync(owner, await texts.GetAsync("cook.no_menu_today", owner.Language, cookId, cancellationToken), cancellationToken);
+            await messenger.SendAsync(owner, await NoMenuTodayAsync(cookId, owner.Language, otherDays, cancellationToken), cancellationToken);
             return;
         }
 
         var data = await summary.LoadAsync(menu.Id, cookId, cancellationToken);
-        var state = await texts.GetAsync(
-            "cook.today.state." + menu.Status.ToString().ToLowerInvariant(),
-            owner.Language,
-            cookId,
-            cancellationToken,
-            ("time", Time(menu.Status == MenuStatus.Scheduled && menu.PublishAt is { } publishAt ? publishAt : menu.DeadlineAt)));
-        var text = new StringBuilder(await texts.GetAsync(
-            "cook.today",
-            owner.Language,
-            cookId,
-            cancellationToken,
-            ("date", Date(menu.Date)),
-            ("state", state),
-            ("orders", data.Orders.Count.ToString(CultureInfo.InvariantCulture)),
-            ("total", DeadlineSummary.Format(data.Total, owner.Language))));
+        var t = await texts.GetAllAsync("cook.today", owner.Language, cookId, cancellationToken);
+        var text = new StringBuilder(DayLine(t, owner.Language, menu, data.Orders.Count, data.Total));
         await AppendAddressesAsync(text, data, owner.Language, cookId, cancellationToken);
+        if (otherDays is not null)
+        {
+            text.AppendLine().AppendLine().Append(otherDays);
+        }
+
         await messenger.SendAsync(owner, text.ToString(), cancellationToken);
     }
 
-    /// <summary><c>/summary</c>: the summary of today's menu now — final after the deadline, else the current state.</summary>
+    /// <summary>
+    /// <c>/summary</c>: the summary of today's menu now — final after the deadline, else the current state — then the other
+    /// days still taking orders in a message of their own.
+    /// </summary>
     public async Task CurrentSummaryAsync(long cookId, CookChat owner, CancellationToken cancellationToken)
     {
+        var otherDays = await OtherOpenDaysAsync(cookId, owner.Language, cancellationToken);
         if (await TodayMenuAsync(cookId, cancellationToken) is not { Status: MenuStatus.Open or MenuStatus.Closed or MenuStatus.Delivered } menu)
         {
-            await messenger.SendAsync(owner, await texts.GetAsync("cook.no_menu_today", owner.Language, cookId, cancellationToken), cancellationToken);
+            await messenger.SendAsync(owner, await NoMenuTodayAsync(cookId, owner.Language, otherDays, cancellationToken), cancellationToken);
             return;
         }
 
         await messenger.SendAsync(owner, await summary.RenderAsync(menu.Id, cookId, owner.Language, cancellationToken), cancellationToken);
+        if (otherDays is not null)
+        {
+            await messenger.SendAsync(owner, otherDays, cancellationToken);
+        }
     }
+
+    private async Task<string> NoMenuTodayAsync(long cookId, Language language, string? otherDays, CancellationToken cancellationToken)
+    {
+        var text = await texts.GetAsync("cook.no_menu_today", language, cookId, cancellationToken);
+        return otherDays is null ? text : $"{text}\n\n{otherDays}";
+    }
+
+    /// <summary>"10.12.2026: qabul ochiq, 11:00 gacha. Buyurtmalar: 2 ta, jami 70 000 so'm." (<c>cook.today</c>).</summary>
+    /// <param name="t">The <c>cook.today</c> texts (<see cref="BotTexts.GetAllAsync"/>): one query for any number of lines.</param>
+    private static string DayLine(IReadOnlyDictionary<string, string> t, Language language, DailyMenu menu, int orders, long total)
+    {
+        var state = Text(
+            t,
+            "cook.today.state." + menu.Status.ToString().ToLowerInvariant(),
+            ("time", Time(menu.Status == MenuStatus.Scheduled && menu.PublishAt is { } publishAt ? publishAt : menu.DeadlineAt)));
+        return Text(
+            t,
+            "cook.today",
+            ("date", Date(menu.Date)),
+            ("state", state),
+            ("orders", orders.ToString(CultureInfo.InvariantCulture)),
+            ("total", DeadlineSummary.Format(total, language)));
+    }
+
+    private static string Text(IReadOnlyDictionary<string, string> t, string key, params (string Name, string Value)[] values) =>
+        BotTexts.Fill(t.GetValueOrDefault(key, key), values);
+
+    /// <summary>
+    /// "Qabul ochiq boshqa kunlar:" and a line per open menu of another day (by date), or null when there is none. Two
+    /// queries whatever the number of days: the menus, then their live orders grouped.
+    /// </summary>
+    private async Task<string?> OtherOpenDaysAsync(long cookId, Language language, CancellationToken cancellationToken)
+    {
+        var today = TashkentTime.Today(time.GetUtcNow());
+        var menus = await db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking()
+            .Where(menu => menu.CookId == cookId && menu.Date != today && menu.Status == MenuStatus.Open)
+            .OrderBy(menu => menu.Date).ThenBy(menu => menu.Id)
+            .Take(OtherDaysLimit)
+            .ToListAsync(cancellationToken);
+        if (menus.Count == 0)
+        {
+            return null;
+        }
+
+        var ids = menus.Select(menu => menu.Id).ToList();
+        var orders = await db.Orders.IgnoreQueryFilters([TenantFilter.Name, CustomerFilter.Name]).AsNoTracking()
+            .Where(order => order.CookId == cookId && ids.Contains(order.MenuId) && order.Status != OrderStatus.Cancelled)
+            .GroupBy(order => order.MenuId)
+            .Select(group => new { MenuId = group.Key, Orders = group.Count(), Total = group.Sum(order => order.Total) })
+            .ToDictionaryAsync(row => row.MenuId, cancellationToken);
+
+        var t = await texts.GetAllAsync("cook.today", language, cookId, cancellationToken);
+        var text = new StringBuilder(await texts.GetAsync("cook.other_open_days", language, cookId, cancellationToken));
+        foreach (var menu in menus)
+        {
+            var sum = orders.GetValueOrDefault(menu.Id);
+            text.AppendLine().Append(DayLine(t, language, menu, sum?.Orders ?? 0, sum?.Total ?? 0));
+        }
+
+        return text.ToString();
+    }
+
+    /// <summary>At most this many other days are listed (a cook publishes a week ahead at most).</summary>
+    private const int OtherDaysLimit = 14;
 
     private async Task AppendAddressesAsync(StringBuilder text, SummaryData data, Language language, long cookId, CancellationToken cancellationToken)
     {

@@ -1,12 +1,13 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import type { CustomerMenu, CustomerOrder } from '../../api/customerTypes.ts'
+import type { CustomerMenu, CustomerMenuDays, CustomerOrder } from '../../api/customerTypes.ts'
 import { date, money } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { copyText } from '../../ui/copy.ts'
 import { controlBox } from '../../ui/tokens.ts'
 import { Button, Empty, Loading, Screen, Section, Status } from '../../ui/ui.tsx'
 import { emptyCart, maxQty } from '../cart.ts'
-import { useBalance, useCustomerOrders } from '../queries.ts'
+import { customerKeys, useBalance, useCustomerOrders } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
 import { CustomerError } from '../ui.tsx'
 
@@ -73,12 +74,27 @@ export function HistoryScreen() {
   const [repeatNote, setRepeatNote] = useState<string | null>(null)
   const [repeating, setRepeating] = useState<number | null>(null)
 
-  // "Takrorlash": the same dishes from today's menu, where they are still available.
+  const client = useQueryClient()
+
+  // "Takrorlash": the same dishes from the first day still taking orders (today, else tomorrow's...) without an order of
+  // the customer's yet, else the first one taking orders; where they are still available.
   const repeat = async (order: CustomerOrder) => {
     setRepeating(order.id)
     setRepeatNote(null)
     try {
-      const menu = await api.get<CustomerMenu>('/api/customer/menus/today')
+      const days = await client.fetchQuery({
+        queryKey: customerKeys.menuDays,
+        queryFn: ({ signal }) => api.get<CustomerMenuDays>('/api/customer/menus/available', signal),
+        staleTime: 0,
+      })
+      const open = days.menus.filter((day) => day.acceptingOrders)
+      const target = open.find((day) => day.myOrderId === null) ?? open[0]
+      if (!target) {
+        setRepeatNote(days.menus.length > 0 ? t('acceptClosed') : t('noMenuToday'))
+        return
+      }
+
+      const menu = await api.get<CustomerMenu>(`/api/customer/menus/${target.id}`)
       if (!menu.acceptingOrders) {
         setRepeatNote(t('acceptClosed'))
         return

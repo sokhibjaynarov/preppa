@@ -344,6 +344,10 @@ export type Today = {
   personalOrders: number
   /** Set only when there is no menu today: the nearest later menu (not cancelled), so Bugun is not empty while tomorrow's is open. */
   next?: UpcomingMenu | null
+  /** "Kelgusi menyular": every later (not cancelled) menu by date, with or without a menu today. */
+  upcoming: UpcomingMenu[]
+  /** Earlier days' menus still open (a deadline extended past midnight): the orders day switcher shows them first. */
+  stillOpen: UpcomingMenu[]
 }
 
 export type UpcomingMenu = {
