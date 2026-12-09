@@ -1,9 +1,9 @@
 namespace Oshpazim.Domain.Cooks;
 
 /// <summary>
-/// A delivery address (SPEC "Manzillar va xarita"): a shared one the cook creates (an office, a building; linked to
-/// groups, the only kind with threshold bonuses, its own contact and fee) or a customer's personal one (home, work;
-/// fee from <see cref="Cook.DefaultDeliveryFee"/>). Never deleted: <see cref="Active"/> turns false. Fees are whole so'm.
+/// A delivery address (SPEC "Manzillar va xarita"): a shared one the cook creates (a building; linked to groups, with a
+/// contact person) or a customer's personal one (home, work). The kind only decides group choice and privacy: the fee
+/// is the cook's delivery terms for every address (19-qadam). Never deleted: <see cref="Active"/> turns false.
 /// A personal address is private: only its customer, the cook and that day's courier see it; never support or the owner.
 /// </summary>
 public sealed class Address : ICookOwned
@@ -50,9 +50,6 @@ public sealed class Address : ICookOwned
     public string? ContactName { get; set; }
 
     public string? ContactPhone { get; set; }
-
-    /// <summary>Shared only (set there, null on personal).</summary>
-    public long? DeliveryFee { get; set; }
 
     public bool Active { get; set; } = true;
 

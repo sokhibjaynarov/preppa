@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Bonuses;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Users;
@@ -11,8 +10,8 @@ using static Oshpazim.Api.Tests.Owner.StatsSeed;
 namespace Oshpazim.Api.Tests.Owner;
 
 /// <summary>
-/// Step 14, Task 7: the cook card's "Manzillar" tab. Last 30 days by menu date; shared addresses with orders, menus and
-/// bonus hits; personal addresses only as two numbers.
+/// Step 14, Task 7: the cook card's "Manzillar" tab. Last 30 days by menu date; shared addresses with orders and menus
+/// (the bonus columns went with 19-qadam); personal addresses only as two numbers.
 /// </summary>
 public sealed class AdminCookAddressTests(ApiPostgresFixture fixture)
 {
@@ -29,26 +28,13 @@ public sealed class AdminCookAddressTests(ApiPostgresFixture fixture)
     private static JsonElement Shared(JsonElement body, string name) =>
         body.GetProperty("shared").EnumerateArray().Single(row => row.GetProperty("name").GetString() == name);
 
-    private Task HitBonusAsync(long cookId, long menuId, string addressName) =>
-        WithDbAsync(Services, async db =>
-        {
-            var addressId = await db.Addresses.IgnoreQueryFilters([TenantFilter.Name])
-                .Where(a => a.CookId == cookId && a.Name == addressName).Select(a => a.Id).SingleAsync(Ct);
-            var rule = new BonusRule { CookId = cookId, AddressId = addressId, Type = BonusType.FreeDelivery, Threshold = 2 };
-            db.BonusRules.Add(rule);
-            await db.SaveChangesAsync(Ct);
-            db.BonusApplications.Add(new BonusApplication { CookId = cookId, RuleId = rule.Id, MenuId = menuId, AddressId = addressId, Amount = 0 });
-            await db.SaveChangesAsync(Ct);
-        });
-
     [Fact]
-    public async Task Shared_CountsOrdersAndBonusHits()
+    public async Task Shared_CountsOrdersAndMenus()
     {
         var cook = await CookAsync(Services, status: CookStatus.Active);
-        var first = await MenuAsync(Services, cook.CookId, Today.AddDays(-1), MenuStatus.Closed,
+        await MenuAsync(Services, cook.CookId, Today.AddDays(-1), MenuStatus.Closed,
             new SeedOrder("IT Park", 30_000), new SeedOrder("IT Park", 30_000), new SeedOrder("Bank", 30_000));
         await MenuAsync(Services, cook.CookId, Today.AddDays(-2), MenuStatus.Closed, new SeedOrder("IT Park", 30_000));
-        await HitBonusAsync(cook.CookId, first, "IT Park");
 
         var body = await GetAsync(cook.CookId);
 
@@ -56,11 +42,9 @@ public sealed class AdminCookAddressTests(ApiPostgresFixture fixture)
         var itPark = Shared(body, "IT Park");
         Assert.Equal(3, itPark.GetProperty("orders").GetInt64());
         Assert.Equal(2, itPark.GetProperty("menus").GetInt64());
-        Assert.Equal(1, itPark.GetProperty("bonusReached").GetInt64());
-        Assert.Equal(0.5, itPark.GetProperty("bonusShare").GetDouble());
+        Assert.False(itPark.TryGetProperty("bonusShare", out _));
         var bank = Shared(body, "Bank");
         Assert.Equal(1, bank.GetProperty("orders").GetInt64());
-        Assert.Equal(0, bank.GetProperty("bonusShare").GetDouble());
     }
 
     [Fact]

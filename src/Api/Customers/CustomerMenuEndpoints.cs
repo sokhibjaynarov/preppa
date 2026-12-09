@@ -16,7 +16,7 @@ namespace Oshpazim.Api.Customers;
 
 /// <summary>
 /// "Bugungi menyu" (SPEC "Mijoz Mini App'i" 1): a published menu (open, closed or delivered; drafts, scheduled and
-/// cancelled menus are not found), its dishes with portions left, the bonus progress of the customer's own address and
+/// cancelled menus are not found), its dishes with portions left, and
 /// the customer's own live order. Readable without a profile: onboarding starts only when the customer orders.
 /// </summary>
 public static class CustomerMenuEndpoints
@@ -181,32 +181,7 @@ public static class CustomerMenuEndpoints
                     separate > row.item.Price ? separate - row.item.Price : null,
                     state.Reason);
             }).ToList(),
-            profile?.DefaultAddressId is long addressId ? await ProgressAsync(db, id, addressId, cancellationToken) : null,
             myOrderId,
             menu.SellMode);
-    }
-
-    /// <summary>
-    /// The customer's own address only (never another address's name or count). The count is every customer's live
-    /// orders at that address: an aggregate, so it alone bypasses the customer filter and returns no rows.
-    /// </summary>
-    private static async Task<CustomerAddressProgress?> ProgressAsync(
-        OshpazimDbContext db, long menuId, long addressId, CancellationToken cancellationToken)
-    {
-        // Shared only: a personal address has no bonuses (SPEC "Bonuslar").
-        var address = await db.Addresses.AsNoTracking().Where(row => row.Id == addressId && row.Active && row.Kind == AddressKind.Shared)
-            .Select(row => new { row.Name, row.Floor })
-            .FirstOrDefaultAsync(cancellationToken);
-        if (address is null)
-        {
-            return null;
-        }
-
-        var orders = await db.Orders.IgnoreQueryFilters([CustomerFilter.Name])
-            .CountAsync(order => order.MenuId == menuId && order.AddressId == addressId && order.Status != OrderStatus.Cancelled, cancellationToken);
-        var rules = await db.BonusRules.AsNoTracking()
-            .Where(rule => rule.Active && (rule.AddressId == null || rule.AddressId == addressId))
-            .ToListAsync(cancellationToken);
-        return new CustomerAddressProgress(addressId, address.Name, address.Floor, orders, AddressBonusProgress.For(rules, addressId, orders));
     }
 }

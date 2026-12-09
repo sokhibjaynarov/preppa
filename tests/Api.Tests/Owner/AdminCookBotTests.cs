@@ -52,8 +52,8 @@ public sealed class AdminCookBotTests(ApiPostgresFixture fixture)
                 MemberCount = 42, BotStatus = GroupBotStatus.Kicked, BotRemovedAt = DateTimeOffset.UtcNow.AddMinutes(-3),
             };
             var quiet = new TgGroup { CookId = cook.CookId, CookBotId = botRowId, ChatId = -300_000 - cook.CookId, Title = "Yangi guruh", BotStatus = GroupBotStatus.Member };
-            var first = new Address { CookId = cook.CookId, Name = "A", Kind = AddressKind.Shared, DeliveryFee = 0, Lat = 41.3, Lng = 69.2 };
-            var second = new Address { CookId = cook.CookId, Name = "B", Kind = AddressKind.Shared, DeliveryFee = 0, Lat = 41.3, Lng = 69.2 };
+            var first = new Address { CookId = cook.CookId, Name = "A", Kind = AddressKind.Shared, Lat = 41.3, Lng = 69.2 };
+            var second = new Address { CookId = cook.CookId, Name = "B", Kind = AddressKind.Shared, Lat = 41.3, Lng = 69.2 };
             db.TgGroups.AddRange(group, quiet);
             db.Addresses.AddRange(first, second);
             await db.SaveChangesAsync(Ct);

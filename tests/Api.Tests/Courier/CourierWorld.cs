@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Oshpazim.Api.Customers;
 using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Domain.Bonuses;
 using Oshpazim.Infrastructure.Courier;
 using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
@@ -14,7 +13,7 @@ namespace Oshpazim.Api.Tests.Courier;
 
 /// <summary>
 /// Step 13: a closed menu with three stops and canary values a courier must never see. IT Park (shared): Dilnoza (cash,
-/// comment and gift canaries), Sardor (card); Bank (shared): Kamola (cash); Bobur's own "Uy" (personal, cash). Every
+/// comment canary), Sardor (card); Bank (shared): Kamola (cash); Bobur's own "Uy" (personal, cash). Every
 /// customer has a phone of their own (<see cref="PhoneAsync"/>); the cook's card details are the fake test card.
 /// </summary>
 internal sealed record CourierWorld(
@@ -31,7 +30,6 @@ internal sealed record CourierWorld(
 {
 
     public const string Comment = "canary-comment-dilnoza";
-    public const string Gift = "canary-gift-kompot";
     public const string FakeCard = "8600 0000 0000 0000";
     public const string HomeText = "canary-home-yunusobod";
 
@@ -45,7 +43,6 @@ internal sealed record CourierWorld(
     {
         var services = fixture.Services;
         var world = await CustomerApi.SeedWorldAsync(services, plovLimit: 20);
-        await RuleAsync(services, world.Cook.CookId, BonusType.Gift, 1, $$"""{"text": "{{Gift}}"}""");
         await using (var scope = services.CreateAsyncScope())
         {
             await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().Cooks.IgnoreQueryFilters()

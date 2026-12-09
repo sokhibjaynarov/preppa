@@ -11,7 +11,7 @@ namespace Oshpazim.Api.Tests.Courier;
 
 /// <summary>
 /// Step 13, the courier page (SPEC "Kuryer" 3 and its last paragraph): only the link's stops; at a shared address the
-/// contact person's phone and never a customer's, at a personal one its owner's; no comment, gift, price, balance or
+/// contact person's phone and never a customer's, at a personal one its owner's; no comment, price, balance or
 /// card; the fields are a fixed whitelist.
 /// </summary>
 public sealed class CourierPageTests(ApiPostgresFixture fixture)
@@ -60,7 +60,7 @@ public sealed class CourierPageTests(ApiPostgresFixture fixture)
         var json = await itParkClient.GetStringAsync("/api/courier/page", Ct);
         string[] never =
         [
-            CourierWorld.Comment, CourierWorld.Gift, CourierWorld.FakeCard, CourierWorld.HomeText, "Bank Markaziy", "Kamola", "Bobur",
+            CourierWorld.Comment, CourierWorld.FakeCard, CourierWorld.HomeText, "Bank Markaziy", "Kamola", "Bobur",
             await world.PhoneAsync(Services, world.Dilnoza), await world.PhoneAsync(Services, world.Sardor),
             await world.PhoneAsync(Services, world.Kamola), await world.PhoneAsync(Services, world.Bobur),
             "\"comment\"", "\"gift", "\"total\"", "\"price\"", "\"deliveryFee\"", "\"balance\"", "\"debt\"", "\"paymentMethod\"", "\"card",

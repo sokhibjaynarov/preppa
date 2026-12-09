@@ -14,8 +14,8 @@ public sealed class GroupSettingsTests(ApiPostgresFixture fixture)
     {
         using var api = await CookApi.CreateAsync(fixture);
         var group = await new MenuEndpointsTests(fixture).SeedGroupAsync(api);
-        var itPark = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797, deliveryFee = 5_000 });
-        var bank = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "Bank", lat = 41.3111, lng = 69.2797, deliveryFee = 5_000 });
+        var itPark = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797 });
+        var bank = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "Bank", lat = 41.3111, lng = 69.2797 });
 
         var updated = await api.PutAsync<CookGroupResponse>($"/api/cook/groups/{group}", new { language = "ru", addressIds = new[] { itPark.Id, bank.Id } });
         var english = await api.PutAsync<CookGroupResponse>($"/api/cook/groups/{group}", new { language = "en", addressIds = new[] { itPark.Id } });
@@ -37,7 +37,7 @@ public sealed class GroupSettingsTests(ApiPostgresFixture fixture)
         using var b = await CookApi.CreateAsync(fixture);
         var groupA = await new MenuEndpointsTests(fixture).SeedGroupAsync(a);
         var groupB = await new MenuEndpointsTests(fixture).SeedGroupAsync(b);
-        var addressB = await b.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "B manzil", lat = 41.3111, lng = 69.2797, deliveryFee = 0 });
+        var addressB = await b.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "B manzil", lat = 41.3111, lng = 69.2797 });
 
         using var foreignGroup = await a.Client.PutAsJsonAsync($"/api/cook/groups/{groupB}", new { language = "uz", addressIds = Array.Empty<long>() }, CookApi.Json, Ct);
         using var foreignAddress = await a.Client.PutAsJsonAsync($"/api/cook/groups/{groupA}", new { language = "uz", addressIds = new[] { addressB.Id } }, CookApi.Json, Ct);

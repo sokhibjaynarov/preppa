@@ -196,12 +196,13 @@ public sealed class OrderEndpointsTests(ApiPostgresFixture fixture)
     // ---- helpers ----
 
     private static async Task<long> AddressAsync(CookApi api) =>
-        (await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797, deliveryFee = 5_000 })).Id;
+        (await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797 })).Id;
 
     /// <summary>An open menu (plov 30 000, limit 5), an address with 5 000 delivery and a phone customer there.</summary>
     private static async Task<(MenuResponse Menu, long Customer, long Address)> SetupAsync(CookApi api)
     {
         var address = await AddressAsync(api);
+        await api.PutAsync<DeliveryTermsResponse>("/api/cook/delivery", new { mode = "fixed", fixedFee = 5_000 });
         var menu = await MenuEndpointsTests.PublishedAsync(api);
         var customer = await api.PostAsync<CookCustomerResponse>(
             "/api/cook/customers", new { name = "Dilnoza", phone = $"90 {Random.Shared.Next(100, 999)} {Random.Shared.Next(10, 99)} {Random.Shared.Next(10, 99)}", addressId = address });

@@ -176,6 +176,10 @@ public static class DefaultTemplates
             "{cook}: buyurtmangiz yo'lga chiqdi.",
             "{cook}: ваш заказ в пути.",
             "{cook}: your order is on the way."),
+        ["bot.order_ready_pickup"] = new(
+            "{cook}: buyurtmangiz tayyor! Olib ketish manzili: {address}.{note}",
+            "{cook}: ваш заказ готов! Адрес самовывоза: {address}.{note}",
+            "{cook}: your order is ready! Pickup address: {address}.{note}"),
         ["bot.order_refunded"] = new(
             "\n{amount} so'm sizga qaytariladi.",
             "\n{amount} сум вам вернут.",
@@ -188,6 +192,10 @@ public static class DefaultTemplates
             "Buyurtmalarim",
             "Мои заказы",
             "My orders"),
+        ["bot.pickup_place"] = new(
+            "olib ketish — {address}",
+            "самовывоз — {address}",
+            "pickup — {address}"),
         ["bot.receipt_confirmed"] = new(
             "{cook}: to'lovingiz qabul qilindi: {amount} so'm. Rahmat!",
             "{cook}: ваша оплата принята: {amount} сум. Спасибо!",
@@ -320,6 +328,14 @@ public static class DefaultTemplates
             "Bugun menyu yo'q.",
             "На сегодня меню нет.",
             "No menu today."),
+        ["cook.order.pickup"] = new(
+            "olib ketadi",
+            "самовывоз",
+            "pickup"),
+        ["cook.order.taxi"] = new(
+            "taksi",
+            "такси",
+            "taxi"),
         ["cook.other_open_days"] = new(
             "Qabul ochiq boshqa kunlar:",
             "Другие дни с открытым приёмом:",
@@ -372,10 +388,6 @@ public static class DefaultTemplates
             "{value}-qavat",
             "{value} этаж",
             "floor {value}"),
-        ["cook.summary.gift"] = new(
-            "sovg'a: {gift}",
-            "подарок: {gift}",
-            "gift: {gift}"),
         ["cook.summary.kitchen"] = new(
             "Oshxona ro'yxati:",
             "Список для кухни:",
@@ -392,6 +404,10 @@ public static class DefaultTemplates
             "Qadoqlash ro'yxati:",
             "Список для упаковки:",
             "Packing list:"),
+        ["cook.summary.pickup_title"] = new(
+            "Olib ketish:",
+            "Самовывоз:",
+            "Pickup:"),
         ["cook.summary.set_line"] = new(
             "tarkibi: {items}",
             "состав: {items}",
@@ -452,30 +468,6 @@ public static class DefaultTemplates
             "O'zbekcha",
             "O'zbekcha",
             "O'zbekcha"),
-        ["menu_post.bonus.discount"] = new(
-            "{address}: {count}/{threshold} — yana {left} ta buyurtma bo'lsa, {percent}% chegirma",
-            "{address}: {count}/{threshold} — до скидки {percent}% ещё {left}",
-            "{address}: {count}/{threshold} — {left} more for a {percent}% discount"),
-        ["menu_post.bonus.discount.reached"] = new(
-            "{address}: {count}/{threshold} — {percent}% chegirma ✅",
-            "{address}: {count}/{threshold} — скидка {percent}% ✅",
-            "{address}: {count}/{threshold} — {percent}% discount ✅"),
-        ["menu_post.bonus.free_delivery"] = new(
-            "{address}: {count}/{threshold} — yana {left} ta buyurtma bo'lsa, yetkazish tekin",
-            "{address}: {count}/{threshold} — до бесплатной доставки ещё {left}",
-            "{address}: {count}/{threshold} — {left} more for free delivery"),
-        ["menu_post.bonus.free_delivery.reached"] = new(
-            "{address}: {count}/{threshold} — yetkazish tekin ✅",
-            "{address}: {count}/{threshold} — доставка бесплатно ✅",
-            "{address}: {count}/{threshold} — free delivery ✅"),
-        ["menu_post.bonus.gift"] = new(
-            "{address}: {count}/{threshold} — yana {left} ta buyurtma bo'lsa, har kishiga {gift}",
-            "{address}: {count}/{threshold} — до подарка ({gift} каждому) ещё {left}",
-            "{address}: {count}/{threshold} — {left} more for {gift} for everyone"),
-        ["menu_post.bonus.gift.reached"] = new(
-            "{address}: {count}/{threshold} — har kishiga {gift} ✅",
-            "{address}: {count}/{threshold} — каждому {gift} ✅",
-            "{address}: {count}/{threshold} — {gift} for everyone ✅"),
         ["menu_post.button"] = new(
             "Buyurtma berish",
             "Заказать",
@@ -827,8 +819,8 @@ public static class DefaultTemplates
             "Это теперь в вашем боте: @{username}. Откройте его и отправьте {command}.",
             "This is now in your bot: @{username}. Open it and send {command}."),
         ["platform.welcome"] = new(
-            "Assalomu alaykum! Bu Oshpazim — uy oshpazlari uchun buyurtma platformasi. Ro'yxatdan o'tsangiz, o'z botingiz bo'ladi: menyu mijozlaringiz guruhiga chiqadi, buyurtmalar, bonus va to'lovlar o'zi hisoblanadi.",
-            "Здравствуйте! Это Oshpazim — платформа заказов для домашних поваров. После регистрации у вас будет свой бот: меню выходит в группу ваших клиентов, заказы, бонусы и оплаты считаются сами.",
-            "Hello! This is Oshpazim — an ordering platform for home cooks. Once you register, you get your own bot: the menu is posted to your customers' group, and orders, bonuses and payments are counted automatically."),
+            "Assalomu alaykum! Bu Oshpazim — uy oshpazlari uchun buyurtma platformasi. Ro'yxatdan o'tsangiz, o'z botingiz bo'ladi: menyu mijozlaringiz guruhiga chiqadi, buyurtmalar, yetkazish narxi va to'lovlar o'zi hisoblanadi.",
+            "Здравствуйте! Это Oshpazim — платформа заказов для домашних поваров. После регистрации у вас будет свой бот: меню выходит в группу ваших клиентов, заказы, доставка и оплаты считаются сами.",
+            "Hello! This is Oshpazim — an ordering platform for home cooks. Once you register, you get your own bot: the menu is posted to your customers' group, and orders, delivery fees and payments are counted automatically."),
     };
 }

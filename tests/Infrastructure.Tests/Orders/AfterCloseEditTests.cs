@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Bonuses;
+using Oshpazim.Domain.Delivery;
 using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
@@ -10,8 +10,7 @@ namespace Oshpazim.Infrastructure.Tests.Orders;
 
 /// <summary>
 /// Step 10: the cook edits an order of a closed menu (SPEC "Qoidalar"): the ledger gets an adjustment of the difference
-/// (old − new, debt sign), the old charge stays, bonuses are not recomputed (the order keeps its delivery fee and
-/// discount), the address cannot change (decision 6), a paid order that grows is unpaid again, one that shrinks below what was paid gets the excess refunded (decision 7, no customer credit), the credit
+/// (old − new, debt sign), the old charge stays, the delivery fee is not recomputed, the address cannot change (decision 6), a paid order that grows is unpaid again, one that shrinks below what was paid gets the excess refunded (decision 7, no customer credit), the credit
 /// limit only warns (decision 8).
 /// </summary>
 public sealed class AfterCloseEditTests(PostgresFixture fixture)
@@ -58,51 +57,19 @@ public sealed class AfterCloseEditTests(PostgresFixture fixture)
         Assert.Equal(Salad + Fee, (await CustomerDebt.ComputeAsync(db, seed.Customers[0], Ct)).Total);
     }
 
+    /// <summary>19-qadam: after the close the fee stays as the close left it, even when the terms changed since.</summary>
     [Fact]
-    public async Task FreeDeliveryBonus_IsKept_NotRecomputed()
+    public async Task DeliveryFee_IsKept_NotRecomputed()
     {
-        var (seed, order) = await ClosedOrderAsync(rule: (BonusType.FreeDelivery, null));
-        await using (var before = fixture.CreateContext(seed.CookId))
-        {
-            var closed = await before.Orders.SingleAsync(row => row.Id == order, Ct);
-            Assert.Equal((0L, Salad), (closed.DeliveryFee, closed.Total));
-        }
+        var (seed, order) = await ClosedOrderAsync();
+        await OrderSeed.SetTermsAsync(fixture, seed.CookId, terms => terms.Mode = DeliveryMode.Free, Ct);
 
         Assert.Null((await EditAsync(seed, order, [new(seed.SaladItemId, 2)])).Error);
 
         await using var db = fixture.CreateContext(seed.CookId);
         var edited = await db.Orders.SingleAsync(row => row.Id == order, Ct);
-        Assert.Equal((2 * Salad, 0L, 0L, 2 * Salad), (edited.Subtotal, edited.DeliveryFee, edited.Discount, edited.Total));
-        Assert.Equal(1, await db.BonusApplications.CountAsync(Ct));
-        Assert.Equal(2 * Salad, (await CustomerDebt.ComputeAsync(db, seed.Customers[0], Ct)).Total);
-    }
-
-    [Fact]
-    public async Task DiscountBonus_IsKept_AndNeverAboveTheNewAmount()
-    {
-        var (seed, order) = await ClosedOrderAsync([new(s => s.PlovItemId, 1)], rule: (BonusType.Discount, 50));
-        long discount;
-        await using (var before = fixture.CreateContext(seed.CookId))
-        {
-            discount = (await before.Orders.SingleAsync(row => row.Id == order, Ct)).Discount;
-            Assert.Equal(15_000, discount);
-        }
-
-        Assert.Null((await EditAsync(seed, order, [new(seed.PlovItemId, 2)])).Error);
-        await using (var db = fixture.CreateContext(seed.CookId))
-        {
-            var edited = await db.Orders.SingleAsync(row => row.Id == order, Ct);
-            Assert.Equal((60_000L, Fee, discount, 60_000 + Fee - discount), (edited.Subtotal, edited.DeliveryFee, edited.Discount, edited.Total));
-            var applied = await db.BonusApplications.SingleAsync(Ct);
-            Assert.Equal(15_000, applied.Amount);
-        }
-
-        // Down to one salad: 12 000 + 5 000 is above the kept 15 000 discount, so it stays 15 000.
-        Assert.Null((await EditAsync(seed, order, [new(seed.SaladItemId, 1)])).Error);
-        await using var after = fixture.CreateContext(seed.CookId);
-        var small = await after.Orders.SingleAsync(row => row.Id == order, Ct);
-        Assert.Equal((Salad, 15_000L, Salad + Fee - 15_000), (small.Subtotal, small.Discount, small.Total));
-        Assert.Equal(-small.Total, await after.LedgerEntries.Where(entry => entry.OrderId == order).SumAsync(entry => entry.Amount, Ct));
+        Assert.Equal((2 * Salad, Fee, 0L, 2 * Salad + Fee), (edited.Subtotal, edited.DeliveryFee, edited.Discount, edited.Total));
+        Assert.Equal(2 * Salad + Fee, (await CustomerDebt.ComputeAsync(db, seed.Customers[0], Ct)).Total);
     }
 
     [Fact]
@@ -300,23 +267,11 @@ public sealed class AfterCloseEditTests(PostgresFixture fixture)
 
     private async Task<(OrderSeed Seed, long Order)> ClosedOrderAsync(
         Line[]? lines = null,
-        (BonusType Type, int? Percent)? rule = null,
         OrderPaymentMethod method = OrderPaymentMethod.Cash,
         int? plovLimit = null)
     {
         _clock.Now = OrderSeed.Now;
         var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: plovLimit);
-        if (rule is { } bonus)
-        {
-            await using var db = fixture.CreateContext(seed.CookId);
-            db.BonusRules.Add(new BonusRule
-            {
-                CookId = seed.CookId, AddressId = seed.AddressId, Type = bonus.Type, Threshold = 1, Active = true,
-                Value = bonus.Percent is int p ? $$"""{"percent": {{p}}}""" : null,
-            });
-            await db.SaveChangesAsync(Ct);
-        }
-
         var order = await DebtSeed.PlaceAsync(
             fixture, seed, _clock, seed.MenuId, seed.Customers[0],
             (lines ?? [new(s => s.SaladItemId, 1)]).Select(line => new OrderLine(line.Item(seed), line.Qty)).ToList(), method, Ct);

@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Bonuses;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Delivery;
 using Oshpazim.Domain.Finance;
@@ -88,9 +87,7 @@ public sealed partial class OshpazimDbContext(DbContextOptions<OshpazimDbContext
 
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
 
-    public DbSet<BonusRule> BonusRules => Set<BonusRule>();
-
-    public DbSet<BonusApplication> BonusApplications => Set<BonusApplication>();
+    public DbSet<DeliveryTerms> DeliveryTerms => Set<DeliveryTerms>();
 
     public DbSet<CourierLink> CourierLinks => Set<CourierLink>();
 

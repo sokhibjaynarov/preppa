@@ -19,7 +19,7 @@ public enum AddressProblem
     TextRequired,
 }
 
-/// <summary>SPEC "Manzillar va xarita" → "Maydonlar" and the delivery fee rule.</summary>
+/// <summary>SPEC "Manzillar va xarita" → "Maydonlar". The delivery fee comes from the cook's terms (<see cref="Delivery.DeliveryRules"/>).</summary>
 public static class AddressRules
 {
     public static AddressProblem? Check(Address address, AddressAuthor author)
@@ -43,12 +43,5 @@ public static class AddressRules
         }
 
         return string.IsNullOrWhiteSpace(address.AddressText) ? AddressProblem.TextRequired : null;
-    }
-
-    /// <summary>A shared address has its own fee; a personal one takes the cook's default fee.</summary>
-    public static long DeliveryFee(Address address, long cookDefaultDeliveryFee)
-    {
-        ArgumentNullException.ThrowIfNull(address);
-        return address.Kind == AddressKind.Shared ? address.DeliveryFee ?? 0 : cookDefaultDeliveryFee;
     }
 }

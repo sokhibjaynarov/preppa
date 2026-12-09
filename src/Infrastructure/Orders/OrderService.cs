@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Oshpazim.Domain.Cooks;
+using Oshpazim.Domain.Delivery;
 using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
@@ -24,24 +25,30 @@ public sealed record PlaceOrderRequest(
     Guid ClientRequestId,
     long MenuId,
     long CookCustomerId,
-    long AddressId,
+    long? AddressId,
     IReadOnlyList<OrderLine> Lines,
     OrderPaymentMethod PaymentMethod,
     string? Comment,
     long CreatedBy)
 {
     /// <summary>
-    /// The cook's late phone order (SPEC "Qoidalar", step 7): also accepted on a closed (not yet delivered) menu. It
-    /// gets no bonus (bonuses are not recomputed after the close) and its ledger charge is written at once.
+    /// The cook's late phone order (SPEC "Qoidalar", step 7): also accepted on a closed (not yet delivered) menu; its
+    /// ledger charge is written at once.
     /// </summary>
     public bool AllowClosedMenu { get; init; }
+
+    /// <inheritdoc cref="ChangeOrderRequest.Pickup"/>
+    public bool Pickup { get; init; }
+
+    /// <inheritdoc cref="ChangeOrderRequest.ManualDeliveryFee"/>
+    public long? ManualDeliveryFee { get; init; }
 
     /// <inheritdoc cref="ChangeOrderRequest.AllowedSharedAddressIds"/>
     public IReadOnlySet<long>? AllowedSharedAddressIds { get; init; }
 }
 
 public sealed record ChangeOrderRequest(
-    long AddressId,
+    long? AddressId,
     IReadOnlyList<OrderLine> Lines,
     OrderPaymentMethod PaymentMethod,
     string? Comment)
@@ -52,6 +59,14 @@ public sealed record ChangeOrderRequest(
     /// own active personal addresses are allowed. Null for the cook: any active shared address.
     /// </summary>
     public IReadOnlySet<long>? AllowedSharedAddressIds { get; init; }
+
+    /// <summary>The customer picks the order up (19-qadam): no address, no fee; the cook must offer pickup.</summary>
+    public bool Pickup { get; init; }
+
+    /// <summary>
+    /// The cook's phone order only: the fee typed for an address without a map point in distance mode (0 – 1 000 000).
+    /// </summary>
+    public long? ManualDeliveryFee { get; init; }
 }
 
 public enum OrderError
@@ -83,6 +98,30 @@ public enum OrderError
 
     /// <summary>Step 16: the cook confirmed the order's card receipt; the customer can no longer change or cancel it.</summary>
     ReceiptConfirmed,
+
+    /// <summary>19-qadam: the address is farther from the kitchen than the cook delivers.</summary>
+    OutsideRadius,
+
+    /// <summary>Pickup asked for, but the cook does not offer it.</summary>
+    PickupUnavailable,
+
+    /// <summary>A delivery without an address.</summary>
+    AddressRequired,
+
+    /// <summary>After the close, delivery and pickup cannot be swapped (the fee stays as it was).</summary>
+    OrderFulfillmentLocked,
+
+    /// <summary>Distance mode and an address without a map point: the cook types the fee.</summary>
+    DeliveryPointRequired,
+
+    /// <summary>"Tayyor" is for pickup orders only.</summary>
+    OrderNotPickup,
+
+    /// <summary>"Tayyor"/"Berildi" only once the menu closed (the order is being prepared or on its way).</summary>
+    OrderNotPreparing,
+
+    /// <summary>A delivery is marked delivered by the courier's list, not by "Berildi".</summary>
+    OrderNeedsCourier,
 }
 
 public sealed record OrderResult
@@ -110,6 +149,9 @@ public sealed record OrderResult
 
     /// <summary>Given back to the customer by this cancel or edit (a <c>refund</c> ledger entry); 0 when nothing was paid over the total.</summary>
     public long Refunded { get; init; }
+
+    /// <summary>"Tayyor"/"Berildi": false when the order already was (a repeated tap sends nothing).</summary>
+    public bool Changed { get; init; }
 
     internal static OrderResult Fail(OrderError error) => new() { Error = error };
 }
@@ -148,7 +190,7 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
         Func<Order, OrderResult, CancellationToken, Task>? beforeCommit = null)
     {
         // An empty id would match whichever order was placed without one: another customer's.
-        if (request.ClientRequestId == Guid.Empty || !IsValid(request.Lines, request.Comment))
+        if (request.ClientRequestId == Guid.Empty || !IsValid(request.Lines, request.Comment) || !ValidManualFee(request.ManualDeliveryFee))
         {
             return OrderResult.Fail(OrderError.InvalidRequest);
         }
@@ -176,11 +218,19 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
                 return OrderResult.Fail(OrderError.CustomerNotFound);
             }
 
-            var address = await FindAllowedAddressAsync(
-                request.AddressId, customer, request.AllowedSharedAddressIds, cancellationToken);
-            if (address is null)
+            Address? address = null;
+            if (!request.Pickup)
             {
-                return OrderResult.Fail(OrderError.AddressNotFound);
+                if (request.AddressId is not long addressId)
+                {
+                    return OrderResult.Fail(OrderError.AddressRequired);
+                }
+
+                address = await FindAllowedAddressAsync(addressId, customer, request.AllowedSharedAddressIds, cancellationToken);
+                if (address is null)
+                {
+                    return OrderResult.Fail(OrderError.AddressNotFound);
+                }
             }
 
             if (await LiveOrderIdAsync(menu!.Id, customer.Id, cancellationToken) is long existingId)
@@ -199,15 +249,20 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
                 CookId = cookId,
                 MenuId = menu.Id,
                 CookCustomerId = customer.Id,
-                AddressId = address.Id,
-                AddressSnapshot = AddressSnapshot.From(address).ToJson(),
                 PaymentMethod = request.PaymentMethod,
                 Comment = NormalizeComment(request.Comment),
                 CreatedBy = request.CreatedBy,
                 ClientRequestId = request.ClientRequestId,
                 Status = late ? OrderStatus.Preparing : OrderStatus.Accepted,
             };
-            SetAmounts(order, request.Lines, prices, await DeliveryFeeAsync(address, cancellationToken));
+            var delivery = await QuoteAsync(request.Pickup, address?.Lat, address?.Lng, request.Lines, prices, request.ManualDeliveryFee, cancellationToken);
+            if (Refusal(delivery.Quote) is { } refused)
+            {
+                return OrderResult.Fail(refused);
+            }
+
+            SetDelivery(order, delivery, address);
+            SetAmounts(order, request.Lines, prices, order.DeliveryFee);
 
             var soldOut = await TakePortionsAsync(
                 menu.Id, request.Lines.Select(line => (line.MenuItemId, line.Qty)), cookId, cancellationToken);
@@ -304,7 +359,7 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
         long? actorUserId = null,
         bool byCustomer = false)
     {
-        if (!IsValid(request.Lines, request.Comment))
+        if (!IsValid(request.Lines, request.Comment) || !ValidManualFee(request.ManualDeliveryFee))
         {
             return OrderResult.Fail(OrderError.InvalidRequest);
         }
@@ -333,21 +388,26 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
         var customer = await db.CookCustomers.AsNoTracking()
             .SingleAsync(row => row.Id == order!.CookCustomerId, cancellationToken);
 
-        // The same address keeps the order's copy and fee (even if the address was edited or archived since); another
-        // one is checked like a new order's and replaces both.
-        var deliveryFee = order!.DeliveryFee;
-        if (request.AddressId != order.AddressId)
+        // The same address keeps the order's copy (even if the address was edited or archived since); another one is
+        // checked like a new order's and replaces it. The fee is frozen at order time and computed again from today's
+        // terms only when the address, pickup/delivery or the lines change (19-qadam, savol 1).
+        var typeChanged = request.Pickup != (order!.Fulfillment == OrderFulfillment.Pickup);
+        Address? address = null;
+        if (!request.Pickup)
         {
-            var address = await FindAllowedAddressAsync(
-                request.AddressId, customer, request.AllowedSharedAddressIds, cancellationToken);
-            if (address is null)
+            if (request.AddressId is not long addressId)
             {
-                return OrderResult.Fail(OrderError.AddressNotFound);
+                return OrderResult.Fail(OrderError.AddressRequired);
             }
 
-            order.AddressId = address.Id;
-            order.AddressSnapshot = AddressSnapshot.From(address).ToJson();
-            deliveryFee = await DeliveryFeeAsync(address, cancellationToken);
+            if (addressId != order.AddressId)
+            {
+                address = await FindAllowedAddressAsync(addressId, customer, request.AllowedSharedAddressIds, cancellationToken);
+                if (address is null)
+                {
+                    return OrderResult.Fail(OrderError.AddressNotFound);
+                }
+            }
         }
 
         var prices = await MenuPricesAsync(menu!.Id, request.Lines, cancellationToken);
@@ -357,9 +417,28 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
             return OrderResult.Fail(OrderError.ItemNotOnMenu);
         }
 
+        var oldItems = await db.OrderItems.Where(item => item.OrderId == order.Id).ToListAsync(cancellationToken);
+        var linesChanged = !oldItems.Select(item => (item.MenuItemId, item.Qty)).OrderBy(line => line.MenuItemId)
+            .SequenceEqual(request.Lines.Select(line => (line.MenuItemId, line.Qty)).OrderBy(line => line.MenuItemId));
+        if (typeChanged || address is not null || linesChanged)
+        {
+            // The same address: its point as copied on the order. A fee the cook typed stays unless a new one is typed.
+            var point = address is null && !request.Pickup ? AddressSnapshot.Parse(order.AddressSnapshot) : null;
+            var manualFee = request.ManualDeliveryFee ?? (typeChanged || address is not null ? null : order.DeliveryFee);
+            var delivery = await QuoteAsync(
+                request.Pickup, address?.Lat ?? point?.Lat, address?.Lng ?? point?.Lng, request.Lines, prices, manualFee, cancellationToken);
+            if (Refusal(delivery.Quote) is { } refused)
+            {
+                db.ChangeTracker.Clear();
+                return OrderResult.Fail(refused);
+            }
+
+            SetDelivery(order, delivery, address);
+        }
+
         order.PaymentMethod = request.PaymentMethod;
         order.Comment = NormalizeComment(request.Comment);
-        SetAmounts(order, request.Lines, prices, deliveryFee);
+        SetAmounts(order, request.Lines, prices, order.DeliveryFee);
 
         // Step 16: a pending receipt stays pending (the cook sees the amount changed) unless the order is no longer paid by
         // card; a confirmed one keeps the order paid only while its new total is covered (the close writes the payment).
@@ -372,7 +451,6 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
             order.PaidStatus = order.Total > receipt.ConfirmedAmount ? PaidStatus.Unpaid : PaidStatus.Paid;
         }
 
-        var oldItems = await db.OrderItems.Where(item => item.OrderId == order.Id).ToListAsync(cancellationToken);
         var deltas = oldItems.Select(item => (item.MenuItemId, Qty: -item.Qty))
             .Concat(request.Lines.Select(line => (line.MenuItemId, line.Qty)))
             .GroupBy(delta => delta.MenuItemId)
@@ -546,7 +624,12 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
         Func<Order, OrderResult, CancellationToken, Task>? beforeCommit,
         CancellationToken cancellationToken)
     {
-        if (request.AddressId != order.AddressId)
+        if (request.Pickup != (order.Fulfillment == OrderFulfillment.Pickup))
+        {
+            return OrderResult.Fail(OrderError.OrderFulfillmentLocked);
+        }
+
+        if (!request.Pickup && request.AddressId != order.AddressId)
         {
             return OrderResult.Fail(OrderError.OrderAddressLocked);
         }
@@ -639,6 +722,72 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
         return result;
     }
 
+    /// <summary>
+    /// "Tayyor" (19-qadam): a pickup order being prepared (the menu closed) is ready. Once: a repeat changes nothing and
+    /// <paramref name="beforeCommit"/> (the customer's bot message) runs only the first time.
+    /// </summary>
+    public Task<OrderResult> MarkReadyAsync(
+        long orderId, CancellationToken cancellationToken, Func<Order, OrderResult, CancellationToken, Task>? beforeCommit = null) =>
+        HandOverAsync(orderId, ready: true, beforeCommit, cancellationToken);
+
+    /// <summary>"Berildi": a pickup or taxi order is handed over (delivered). A delivery goes through the courier's list.</summary>
+    public Task<OrderResult> CompleteAsync(long orderId, CancellationToken cancellationToken) =>
+        HandOverAsync(orderId, ready: false, null, cancellationToken);
+
+    private async Task<OrderResult> HandOverAsync(
+        long orderId, bool ready, Func<Order, OrderResult, CancellationToken, Task>? beforeCommit, CancellationToken cancellationToken)
+    {
+        var cookId = CookId;
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var menuId = await db.Orders.Where(order => order.Id == orderId).Select(order => (long?)order.MenuId).FirstOrDefaultAsync(cancellationToken);
+        if (menuId is null)
+        {
+            return OrderResult.Fail(OrderError.OrderNotFound);
+        }
+
+        await LockMenuAsync(menuId.Value, cookId, cancellationToken);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM orders WHERE id = {orderId} AND cook_id = {cookId} FOR UPDATE", cancellationToken);
+        var order = await db.Orders.FirstAsync(row => row.Id == orderId, cancellationToken);
+
+        if (ready ? order.Fulfillment != OrderFulfillment.Pickup : order.Fulfillment == OrderFulfillment.Delivery)
+        {
+            return OrderResult.Fail(ready ? OrderError.OrderNotPickup : OrderError.OrderNeedsCourier);
+        }
+
+        var done = ready ? order.ReadyAt is not null && order.Status == OrderStatus.Preparing : order.Status == OrderStatus.Delivered;
+        if (done)
+        {
+            return new OrderResult { Order = order };
+        }
+
+        if (ready ? order.Status != OrderStatus.Preparing : order.Status is not (OrderStatus.Preparing or OrderStatus.OnTheWay))
+        {
+            return OrderResult.Fail(OrderError.OrderNotPreparing);
+        }
+
+        var now = clock.GetUtcNow();
+        if (ready)
+        {
+            order.ReadyAt = now;
+        }
+        else
+        {
+            order.Status = OrderStatus.Delivered;
+            order.DeliveredAt = now;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        var result = new OrderResult { Order = order, Changed = true };
+        if (beforeCommit is not null)
+        {
+            await beforeCommit(order, result, cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return result;
+    }
+
     /// <summary>Takes <see cref="CustomerLock"/> for the order's customer (cook_customer_id never changes), before any row lock.</summary>
     private async Task LockCustomerOfAsync(long orderId, CancellationToken cancellationToken)
     {
@@ -706,11 +855,63 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
         };
     }
 
-    /// <summary>Shared: the address's own fee; personal: the cook's default (<c>cooks.default_delivery_fee</c>).</summary>
-    private async Task<long> DeliveryFeeAsync(Address address, CancellationToken cancellationToken) =>
-        address.Kind == AddressKind.Shared
-            ? AddressRules.DeliveryFee(address, 0)
-            : AddressRules.DeliveryFee(address, await db.Cooks.Select(cook => cook.DefaultDeliveryFee).SingleAsync(cancellationToken));
+    private sealed record Delivery(DeliveryQuote Quote, DeliveryTerms Terms);
+
+    /// <summary>
+    /// The fee from the cook's terms (<see cref="DeliveryRules.Quote"/>, 19-qadam): a missing terms row is fixed 0. The
+    /// distance is from the kitchen to the address point, rounded to 0.1 km; kept on the order only when the terms use it.
+    /// </summary>
+    private async Task<Delivery> QuoteAsync(
+        bool pickup, double? lat, double? lng, IReadOnlyList<OrderLine> lines, Dictionary<long, long> prices, long? manualFee,
+        CancellationToken cancellationToken)
+    {
+        var terms = await db.DeliveryTerms.AsNoTracking().FirstOrDefaultAsync(cancellationToken) ?? DeliveryTerms.Default(CookId);
+        var km = DeliveryRules.UsesDistance(terms) ? DeliveryRules.DistanceKm(terms, lat, lng) : null;
+        var subtotal = lines.Sum(line => line.Qty * prices[line.MenuItemId]);
+        var request = new DeliveryRequest(pickup, km, subtotal, DeliveryRules.Portions(lines.Select(line => line.Qty)), manualFee);
+        return new Delivery(DeliveryRules.Quote(terms, request), terms);
+    }
+
+    private static OrderError? Refusal(DeliveryQuote quote) => quote.Kind switch
+    {
+        DeliveryQuoteKind.Outside => OrderError.OutsideRadius,
+        DeliveryQuoteKind.NeedsPoint => OrderError.DeliveryPointRequired,
+        DeliveryQuoteKind.PickupUnavailable => OrderError.PickupUnavailable,
+        _ => null,
+    };
+
+    /// <summary>
+    /// Writes the quote on the order. A new address replaces the address and its copy; pickup clears the address and
+    /// copies the cook's pickup place (public, so a shared kind) into the snapshot that lists and messages read.
+    /// </summary>
+    private static void SetDelivery(Order order, Delivery delivery, Address? address)
+    {
+        var quote = delivery.Quote;
+        order.Fulfillment = quote.Fulfillment;
+        order.DeliveryFee = quote.Fee;
+        order.DeliveryKm = quote.DistanceKm;
+        order.CustomerPaysDriver = quote.CustomerPaysDriver;
+        if (quote.Fulfillment == OrderFulfillment.Pickup)
+        {
+            order.AddressId = null;
+            order.AddressSnapshot = PickupSnapshot(delivery.Terms).ToJson();
+        }
+        else
+        {
+            order.ReadyAt = null;
+            if (address is not null)
+            {
+                order.AddressId = address.Id;
+                order.AddressSnapshot = AddressSnapshot.From(address).ToJson();
+            }
+        }
+    }
+
+    /// <summary>The cook's pickup place as an order's address copy.</summary>
+    public static AddressSnapshot PickupSnapshot(DeliveryTerms terms) =>
+        new(AddressKind.Shared, terms.PickupText ?? "", terms.PickupLat, terms.PickupLng, null, null, null, null, terms.PickupLandmark, terms.PickupNote, null, null);
+
+    private static bool ValidManualFee(long? fee) => fee is null or >= 0 and <= DeliveryRules.MaxFee;
 
     /// <summary>FOR SHARE: closing or editing the menu waits until this transaction ends. Raw SQL adds cook_id itself.</summary>
     private async Task<DailyMenu?> LockMenuAsync(long menuId, long cookId, CancellationToken cancellationToken)
@@ -777,14 +978,13 @@ public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
     {
         order.Subtotal = lines.Sum(line => line.Qty * prices[line.MenuItemId]);
         order.DeliveryFee = deliveryFee;
-        order.Discount = 0; // address bonuses are applied once, when the deadline closes the menu (step 7)
+        order.Discount = 0; // kept for old orders' history (the address bonuses were removed in 19-qadam)
         order.Total = order.Subtotal + order.DeliveryFee - order.Discount;
     }
 
     /// <summary>
-    /// After the close (step 10): new lines, but the delivery fee and discount the close gave the order stay (bonuses are
-    /// applied once, SPEC "Bonuslar"); the discount is capped so the total never goes below zero. Never use
-    /// <see cref="SetAmounts"/> here: it zeroes the discount.
+    /// After the close (step 10): new lines, but the delivery fee stays (frozen, 19-qadam) and an old order's discount
+    /// is capped so the total never goes below zero. Never use <see cref="SetAmounts"/> here: it zeroes the discount.
     /// </summary>
     private static void SetAmountsAfterClose(Order order, IReadOnlyList<OrderLine> lines, Dictionary<long, long> prices)
     {

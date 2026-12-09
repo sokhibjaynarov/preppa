@@ -261,63 +261,6 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
-    public async Task BonusProgress_ShowsOnlyAddressesLinkedToTheGroup()
-    {
-        using var api = await CookApi.CreateAsync(fixture);
-        var itPark = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797, deliveryFee = 5_000 });
-        var bank = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "Bank", lat = 41.3111, lng = 69.2797, deliveryFee = 5_000 });
-        await api.PostAsync<BonusRuleResponse>("/api/cook/bonus-rules", new { type = "free_delivery", threshold = 3 });
-        var itGroup = await GroupAsync(api);
-        var plainGroup = await GroupAsync(api);
-        await api.PutAsync<CookGroupResponse>($"/api/cook/groups/{itGroup.Id}", new { language = "uz", addressIds = new[] { itPark.Id } });
-        var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
-        var menu = await PublishAsync(api, [], (plov.Id, 30_000, null));
-        await OrderAsync(api, menu, itPark.Id, "90 400 00 01");
-        await OrderAsync(api, menu, bank.Id, "90 400 00 02");
-        await OrderAsync(api, menu, bank.Id, "90 400 00 03");
-        await RetargetAsync(menu.Id, itGroup.Id, plainGroup.Id);
-
-        var itPost = (await PostCallAsync(api, itGroup, "sendMessage")).Field("text")!;
-        var plainPost = (await PostCallAsync(api, plainGroup, "sendMessage")).Field("text")!;
-
-        Assert.Contains("IT Park: 1/3 — yana 2 ta buyurtma bo'lsa, yetkazish tekin", itPost);
-        Assert.DoesNotContain("Bank", itPost);
-        Assert.DoesNotContain("IT Park", plainPost);
-        Assert.DoesNotContain("Bank", plainPost);
-    }
-
-    /// <summary>Q6: a personal address is never in the post's bonus progress, even if it ended up linked to the group.</summary>
-    [Fact]
-    public async Task BonusProgress_NeverShowsAPersonalAddress()
-    {
-        using var api = await CookApi.CreateAsync(fixture);
-        await api.PostAsync<BonusRuleResponse>("/api/cook/bonus-rules", new { type = "free_delivery", threshold = 3 });
-        var group = await GroupAsync(api);
-        var customer = await api.PostAsync<CookCustomerResponse>("/api/cook/customers", new { name = "Mijoz", phone = "90 400 00 09" });
-        var home = await api.PostAsync<Oshpazim.Api.Addresses.PersonalAddressResponse>(
-            $"/api/cook/customers/{customer.Id}/addresses", new { name = "sentinel-uy", addressText = "Chilonzor" });
-        await using (var scope = fixture.Services.CreateAsyncScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
-            db.GroupAddresses.Add(new GroupAddress { CookId = api.Cook.CookId, GroupId = group.Id, AddressId = home.Id });
-            await db.SaveChangesAsync(Ct);
-        }
-
-        var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
-        var menu = await PublishAsync(api, [], (plov.Id, 30_000, null));
-        await api.PostAsync<PlacedOrderResponse>($"/api/cook/menus/{menu.Id}/orders", new
-        {
-            clientRequestId = Guid.NewGuid(), cookCustomerId = customer.Id, addressId = home.Id,
-            items = new[] { new { menuItemId = menu.Items[0].Id, qty = 1 } }, paymentMethod = "cash",
-        });
-        await RetargetAsync(menu.Id, group.Id);
-
-        var post = (await PostCallAsync(api, group, "sendMessage")).Field("text")!;
-
-        Assert.DoesNotContain("sentinel-uy", post);
-    }
-
-    [Fact]
     public async Task TransientError_StaysPendingWithGrowingDelay()
     {
         using var api = await CookApi.CreateAsync(fixture);
@@ -402,7 +345,7 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
     public async Task Updater_SkipsGroupsWithoutTheBot()
     {
         using var api = await CookApi.CreateAsync(fixture);
-        var address = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797, deliveryFee = 5_000 });
+        var address = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797 });
         var group = await GroupAsync(api);
         var stillLinked = await GroupAsync(api);
         var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
@@ -430,7 +373,7 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
     public async Task Updater_PermanentEditError_StopsEditingThatPost()
     {
         using var api = await CookApi.CreateAsync(fixture);
-        var address = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797, deliveryFee = 5_000 });
+        var address = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797 });
         var group = await GroupAsync(api);
         var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
         var menu = await PublishAsync(api, [group.Id], (plov.Id, 30_000, 5));
@@ -513,7 +456,7 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
     {
         Assert.Equal(TimeSpan.FromSeconds(30), new MenuPostOptions().UpdateInterval);
         using var api = await CookApi.CreateAsync(fixture);
-        var address = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797, deliveryFee = 5_000 });
+        var address = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797 });
         var group = await GroupAsync(api);
         var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
         var menu = await PublishAsync(api, [group.Id], (plov.Id, 30_000, 5));
@@ -533,20 +476,16 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
         Assert.Single(Telegram.CallsTo(api.Cook.BotId, "editMessageText"), call => call.Field("chat_id") == Chat(group));
     }
 
-    /// <summary>
-    /// SPEC acceptance (step 6 part): after a customer's own order in the Mini App, the group post's bonus progress
-    /// updates within 30 seconds.
-    /// </summary>
+    /// <summary>SPEC acceptance (step 6 part): after a customer's own order in the Mini App, the group post updates within 30 seconds.</summary>
     [Fact]
-    public async Task OrderByCustomer_UpdatesTheBonusProgressWithin30Seconds()
+    public async Task OrderByCustomer_UpdatesThePostWithin30Seconds()
     {
         using var api = await CookApi.CreateAsync(fixture);
-        var itPark = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797, deliveryFee = 5_000 });
-        await api.PostAsync<BonusRuleResponse>("/api/cook/bonus-rules", new { type = "free_delivery", threshold = 3 });
+        var itPark = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797 });
         var group = await GroupAsync(api);
         await api.PutAsync<CookGroupResponse>($"/api/cook/groups/{group.Id}", new { language = "uz", addressIds = new[] { itPark.Id } });
         var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
-        var menu = await PublishAsync(api, [group.Id], (plov.Id, 30_000, null));
+        var menu = await PublishAsync(api, [group.Id], (plov.Id, 30_000, 5));
         await PostCallAsync(api, group, "sendMessage");
         var token = await CustomerTokenAsync(api, itPark.Id);
         using var customer = fixture.CreateClient(token);
@@ -559,12 +498,13 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.Created, order.StatusCode);
         var edit = await Telegram.WaitForAsync(
             call => call.BotId == api.Cook.BotId && call.Method == "editMessageText" && call.Field("chat_id") == Chat(group)
-                && call.Field("text")!.Contains("IT Park: 1/3", StringComparison.Ordinal),
+                && call.Field("text")!.Contains("qoldi 4", StringComparison.Ordinal),
             Wait);
         watch.Stop();
 
         Assert.InRange(watch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(30));
-        Assert.Contains("IT Park: 1/3 — yana 2 ta buyurtma bo'lsa, yetkazish tekin", edit.Field("text"));
+        Assert.Contains("Plov — 30 000 so'm (qoldi 4)", edit.Field("text"));
+        Assert.DoesNotContain("IT Park", edit.Field("text"));
     }
 
     // ---- helpers ----

@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Oshpazim.Api.Cooks;
 using Oshpazim.Domain;
-using Oshpazim.Domain.Bonuses;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Users;
@@ -32,7 +31,6 @@ public sealed class SettingsTodayStartTests(ApiPostgresFixture fixture)
             cardNumber = "8600 1234 5678 9012",
             cardHolder = "Malika Karimova",
             language = "ru",
-            defaultDeliveryFee = 7_000,
         });
 
         var read = await api.GetAsync<CookSettingsResponse>("/api/cook/settings");
@@ -41,7 +39,6 @@ public sealed class SettingsTodayStartTests(ApiPostgresFixture fixture)
         Assert.Equal((new TimeOnly(10, 30), new TimeOnly(12, 0), new TimeOnly(13, 0)), (read.DefaultDeadline, read.DefaultDeliveryFrom, read.DefaultDeliveryTo));
         Assert.Equal(("8600123456789012", "Malika Karimova"), (read.CardNumber, read.CardHolder));
         Assert.Equal(Language.Ru, read.Language);
-        Assert.Equal(7_000, read.DefaultDeliveryFee);
         Assert.Equal(CookStatus.Trial, read.Subscription.Status);
         Assert.Equal($"cook_{api.Cook.BotId}_bot", read.Bot!.Username);
     }
@@ -70,20 +67,6 @@ public sealed class SettingsTodayStartTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
-    /// <summary>The fee for delivering to a personal address (SPEC "Manzillar va xarita"): whole so'm, not negative.</summary>
-    [Theory]
-    [InlineData(-1)]
-    [InlineData(1_000_001)]
-    public async Task Settings_DefaultDeliveryFeeOutOfRange_Returns400(long defaultDeliveryFee)
-    {
-        using var api = await CookApi.CreateAsync(fixture);
-
-        using var response = await api.Client.PutAsJsonAsync(
-            "/api/cook/settings", new { workDays = new[] { 1 }, language = "uz", defaultDeliveryFee }, CookApi.Json, Ct);
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-    }
-
     [Fact]
     public async Task CookPhoto_UploadReplacesAndIsServedFromR2()
     {
@@ -104,12 +87,11 @@ public sealed class SettingsTodayStartTests(ApiPostgresFixture fixture)
     // ---- Today ----
 
     [Fact]
-    public async Task Today_ShowsMenuOrderTotalsAndAddressBonusProgress()
+    public async Task Today_ShowsMenuOrderTotalsAndOrdersPerAddress()
     {
         using var api = await CookApi.CreateAsync(fixture);
-        var address = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797, deliveryFee = 5_000 });
-        await api.PostAsync<BonusRuleResponse>("/api/cook/bonus-rules", new { addressId = address.Id, type = "free_delivery", threshold = 3 });
-        await api.PostAsync<BonusRuleResponse>("/api/cook/bonus-rules", new { type = "gift", threshold = 1, giftText = "Kompot" });
+        var address = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797 });
+        await api.PutAsync<DeliveryTermsResponse>("/api/cook/delivery", new { mode = "fixed", fixedFee = 5_000 });
         var today = TashkentTime.Today(DateTimeOffset.UtcNow);
         Assert.SkipWhen(TashkentTime.TimeOfDay(DateTimeOffset.UtcNow) > new TimeOnly(23, 50), "Too close to midnight in Tashkent.");
         var dish = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
@@ -131,10 +113,7 @@ public sealed class SettingsTodayStartTests(ApiPostgresFixture fixture)
         Assert.Equal((2, 70_000L), (result.Orders, result.Total));
         var progress = Assert.Single(result.Addresses);
         Assert.Equal((address.Id, 2), (progress.AddressId, progress.Orders));
-        var free = Assert.Single(progress.Bonuses, bonus => bonus.Type == BonusType.FreeDelivery);
-        Assert.Equal((3, false, 1), (free.Threshold, free.Reached, free.Remaining));
-        var gift = Assert.Single(progress.Bonuses, bonus => bonus.Type == BonusType.Gift);
-        Assert.Equal((true, 0), (gift.Reached, gift.Remaining));
+        Assert.Equal((0, 0), (result.PickupOrders, result.TaxiOrders));
     }
 
     [Fact]
@@ -173,7 +152,7 @@ public sealed class SettingsTodayStartTests(ApiPostgresFixture fixture)
     public async Task Today_UpcomingMenu_CarriesItsStatusAndLiveOrdersSoFar()
     {
         using var api = await CookApi.CreateAsync(fixture);
-        var address = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797, deliveryFee = 5_000 });
+        var address = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797 });
         var published = await MenuEndpointsTests.PublishedAsync(api, TomorrowDate);
         var customer = await api.PostAsync<CookCustomerResponse>("/api/cook/customers", new { name = "Mijoz", phone = "90 300 00 03", addressId = address.Id });
         await api.PostAsync<PlacedOrderResponse>($"/api/cook/menus/{published.Id}/orders", new
@@ -242,7 +221,7 @@ public sealed class SettingsTodayStartTests(ApiPostgresFixture fixture)
 
         var empty = await api.GetAsync<StartChecklistResponse>("/api/cook/start");
         Assert.Equal((true, false, false, 0, 0, 0, false), (empty.BotReady, empty.MainMiniApp, empty.GroupLinkCreated, empty.Groups, empty.Addresses, empty.Dishes, empty.MenuCreated));
-        Assert.False(empty.DeliveryFeeSet); // plan decision 5: the personal-address fee (default 0) is a checklist step
+        Assert.False(empty.DeliveryConfigured); // 19-qadam: the delivery terms are a checklist step
 
         await using (var scope = fixture.Services.CreateAsyncScope())
         {
@@ -254,36 +233,16 @@ public sealed class SettingsTodayStartTests(ApiPostgresFixture fixture)
         await api.GetAsync<GroupLinkResponse>("/api/cook/group-link");
         await new MenuEndpointsTests(fixture).SeedGroupAsync(api);
         await new MenuEndpointsTests(fixture).SeedGroupAsync(api, GroupBotStatus.Kicked);
-        await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797, deliveryFee = 5_000 });
+        await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797 });
         var customer = await api.PostAsync<CookCustomerResponse>("/api/cook/customers", new { name = "Malika", phone = "90 555 77 88" });
         await api.PostAsync<Oshpazim.Api.Addresses.PersonalAddressResponse>(
             $"/api/cook/customers/{customer.Id}/addresses", new { name = "Uy", addressText = "Chilonzor" }); // not a shared address
         await MenuEndpointsTests.DraftAsync(api);
-        await api.PutAsync<CookSettingsResponse>("/api/cook/settings", new { workDays = new[] { 1 }, language = "uz", defaultDeliveryFee = 8_000 });
+        await api.PutAsync<DeliveryTermsResponse>("/api/cook/delivery", new { mode = "fixed", fixedFee = 8_000 });
 
         var done = await api.GetAsync<StartChecklistResponse>("/api/cook/start");
         Assert.Equal((true, true, true, 1, 1, 1, true), (done.BotReady, done.MainMiniApp, done.GroupLinkCreated, done.Groups, done.Addresses, done.Dishes, done.MenuCreated));
-        Assert.True(done.DeliveryFeeSet);
+        Assert.True(done.DeliveryConfigured);
     }
 
-    [Fact]
-    public async Task Start_DeliveryFeeStep_IsDoneByAnExplicitSave_EvenOfZero_NotByTheDefault()
-    {
-        using var api = await CookApi.CreateAsync(fixture);
-        Assert.False((await api.GetAsync<StartChecklistResponse>("/api/cook/start")).DeliveryFeeSet);
-        Assert.False((await api.GetAsync<CookSettingsResponse>("/api/cook/settings")).DefaultDeliveryFeeSet); // the form shows an empty field
-
-        // Saving the settings without the fee field leaves the step open: the default 0 is not an answer.
-        await api.PutAsync<CookSettingsResponse>("/api/cook/settings", new { workDays = new[] { 1 }, language = "uz" });
-        Assert.False((await api.GetAsync<StartChecklistResponse>("/api/cook/start")).DeliveryFeeSet);
-
-        // 0 saved on purpose (free delivery to personal addresses) completes it.
-        var saved = await api.PutAsync<CookSettingsResponse>("/api/cook/settings", new { workDays = new[] { 1 }, language = "uz", defaultDeliveryFee = 0 });
-        Assert.Equal((0L, true), (saved.DefaultDeliveryFee, saved.DefaultDeliveryFeeSet));
-        Assert.True((await api.GetAsync<StartChecklistResponse>("/api/cook/start")).DeliveryFeeSet);
-
-        // A later save without the field keeps it done.
-        await api.PutAsync<CookSettingsResponse>("/api/cook/settings", new { workDays = new[] { 1, 2 }, language = "uz" });
-        Assert.True((await api.GetAsync<StartChecklistResponse>("/api/cook/start")).DeliveryFeeSet);
-    }
 }

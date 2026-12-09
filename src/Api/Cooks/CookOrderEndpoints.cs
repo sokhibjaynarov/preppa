@@ -18,12 +18,17 @@ namespace Oshpazim.Api.Cooks;
 
 public sealed record OrderLineRequest(long MenuItemId, int Qty);
 
-/// <param name="AddressId">Null: the customer's own address.</param>
+/// <param name="AddressId">Null: the customer's own address (none for pickup).</param>
+/// <param name="Fulfillment"><c>pickup</c>: the customer picks it up (19-qadam); anything else is a delivery by the cook's terms.</param>
+/// <param name="DeliveryFee">The fee typed for an address without a map point in distance mode; otherwise ignored.</param>
 public sealed record CookPlaceOrderRequest(
     Guid ClientRequestId, long CookCustomerId, long? AddressId, List<OrderLineRequest>? Items,
-    OrderPaymentMethod PaymentMethod, string? Comment);
+    OrderPaymentMethod PaymentMethod, string? Comment, OrderFulfillment? Fulfillment = null, long? DeliveryFee = null);
 
-public sealed record CookChangeOrderRequest(long AddressId, List<OrderLineRequest>? Items, OrderPaymentMethod PaymentMethod, string? Comment);
+/// <param name="AddressId">Null with pickup.</param>
+public sealed record CookChangeOrderRequest(
+    long? AddressId, List<OrderLineRequest>? Items, OrderPaymentMethod PaymentMethod, string? Comment,
+    OrderFulfillment? Fulfillment = null, long? DeliveryFee = null);
 
 /// <param name="Name">The dish's or (step 17) the set's name.</param>
 /// <param name="Components">A set line's composition (the menu's copy); null on a dish line.</param>
@@ -39,13 +44,18 @@ public sealed record OrderItemResponse(
 /// Step 16: paid through a card receipt the cook confirmed before the close, not in the ledger yet (<c>MenuCloser</c>
 /// writes it): what cancelling the order now gives back to the customer. 0 otherwise.
 /// </param>
+/// <param name="AddressId">Null for a pickup order (its <paramref name="Address"/> is the pickup place).</param>
+/// <param name="Fulfillment">Delivery, taxi or pickup (19-qadam).</param>
+/// <param name="DeliveryKm">Straight-line km from the kitchen at order time, when the terms used it.</param>
+/// <param name="CustomerPaysDriver">Taxi: the customer pays the driver; false on a free taxi (the cook pays).</param>
+/// <param name="ReadyAt">Pickup: when the cook said "Tayyor".</param>
 public sealed record CookOrderDetail(
     long Id,
     long MenuId,
     long CustomerId,
     string CustomerName,
     string? CustomerPhone,
-    long AddressId,
+    long? AddressId,
     string? AddressName,
     CookOrderAddress Address,
     OrderStatus Status,
@@ -60,7 +70,11 @@ public sealed record CookOrderDetail(
     DateTimeOffset CreatedAt,
     long Paid,
     ReceiptStatus? Receipt = null,
-    long ReceiptPaid = 0);
+    long ReceiptPaid = 0,
+    OrderFulfillment Fulfillment = OrderFulfillment.Delivery,
+    decimal? DeliveryKm = null,
+    bool CustomerPaysDriver = false,
+    DateTimeOffset? ReadyAt = null);
 
 /// <summary>A card receipt as the cook reviews it (step 16).</summary>
 /// <param name="CardChanged">The cook's card changed since the receipt was sent (it shows the card it was sent to).</param>
@@ -96,9 +110,11 @@ public sealed record MarkedPaidResponse(List<long> PaidOrderIds);
 
 public sealed record DishTotal(long MenuItemId, string Name, int Qty);
 
+/// <param name="AddressId">0 on the pickup group.</param>
 /// <param name="Name">A shared address's name; a personal one as "Aziza (Uy)", or only "Aziza" when <paramref name="Hidden"/>.</param>
 /// <param name="Hidden">A personal address an admin acting as the cook may not see (step 14 plan decision 4).</param>
-public sealed record AddressTotal(long AddressId, string Name, int Orders, long Total, bool Hidden);
+/// <param name="Pickup">The pickup orders (19-qadam), last.</param>
+public sealed record AddressTotal(long AddressId, string Name, int Orders, long Total, bool Hidden, bool Pickup = false);
 
 /// <param name="Orders">Every order of the menu, cancelled ones included (shown struck through).</param>
 /// <param name="Dishes">Portions per dish over live (not cancelled) orders: the kitchen count.</param>
@@ -126,6 +142,8 @@ public static class CookOrderEndpoints
         orders.MapPut("{id:long}", ChangeAsync).RequireRateLimiting(RateLimits.Orders);
         orders.MapPost("{id:long}/cancel", CancelAsync).RequireRateLimiting(RateLimits.Orders);
         orders.MapPost("{id:long}/payment", MarkPaidAsync).RequireRateLimiting(RateLimits.Orders);
+        orders.MapPost("{id:long}/ready", ReadyAsync).RequireRateLimiting(RateLimits.Orders);
+        orders.MapPost("{id:long}/complete", CompleteAsync).RequireRateLimiting(RateLimits.Orders);
         menus.MapPost("{id:long}/addresses/{addressId:long}/cash-paid", MarkAddressCashPaidAsync).RequireRateLimiting(RateLimits.Orders);
         return endpoints;
     }
@@ -149,7 +167,7 @@ public static class CookOrderEndpoints
             .OrderByDescending(total => total.Qty).ToList();
         // Shared addresses by name, then personal ones under the customer ("Aziza (Uy)"), as in the summary; a hidden
         // personal address (an admin acting as the cook) only under the customer ("Aziza").
-        var addresses = live.GroupBy(order => order.AddressId)
+        var addresses = live.Where(order => order.AddressId is not null).GroupBy(order => order.AddressId!.Value)
             .Select(group =>
             {
                 var first = group.First();
@@ -160,6 +178,11 @@ public static class CookOrderEndpoints
             })
             .OrderBy(row => row.shared ? 0 : 1).ThenBy(row => row.total.Name, StringComparer.Ordinal)
             .Select(row => row.total).ToList();
+        var pickups = live.Where(order => order.Fulfillment == OrderFulfillment.Pickup).ToList();
+        if (pickups.Count > 0)
+        {
+            addresses.Add(new AddressTotal(0, pickups[0].AddressName ?? "", pickups.Count, pickups.Sum(order => order.Total), Hidden: false, Pickup: true));
+        }
 
         return TypedResults.Ok(new MenuOrdersResponse(details, dishes, addresses));
     }
@@ -171,13 +194,19 @@ public static class CookOrderEndpoints
         // Past the deadline but not closed yet: close it now, so this becomes a late order.
         await dueMenus.CloseIfDueAsync(id, cancellationToken);
 
-        var addressId = request.AddressId ?? await db.CookCustomers.Where(customer => customer.Id == request.CookCustomerId)
-            .Select(customer => customer.DefaultAddressId).FirstOrDefaultAsync(cancellationToken) ?? 0;
+        var pickup = request.Fulfillment == OrderFulfillment.Pickup;
+        var addressId = pickup ? null : request.AddressId ?? await db.CookCustomers.Where(customer => customer.Id == request.CookCustomerId)
+            .Select(customer => customer.DefaultAddressId).FirstOrDefaultAsync(cancellationToken);
 
         var result = await orders.PlaceAsync(
             new PlaceOrderRequest(
                 request.ClientRequestId, id, request.CookCustomerId, addressId, Lines(request.Items), request.PaymentMethod,
-                request.Comment, CreatedBy: user.GetUserId()) { AllowClosedMenu = true },
+                request.Comment, CreatedBy: user.GetUserId())
+            {
+                AllowClosedMenu = true,
+                Pickup = pickup,
+                ManualDeliveryFee = request.DeliveryFee,
+            },
             cancellationToken,
             beforeCommit: async (order, placed, ct) =>
             {
@@ -214,7 +243,12 @@ public static class CookOrderEndpoints
 
         var result = await orders.ChangeAsync(
             id,
-            new ChangeOrderRequest(request.AddressId, Lines(request.Items), request.PaymentMethod, request.Comment),
+            new ChangeOrderRequest(
+                request.Fulfillment == OrderFulfillment.Pickup ? null : request.AddressId, Lines(request.Items), request.PaymentMethod, request.Comment)
+            {
+                Pickup = request.Fulfillment == OrderFulfillment.Pickup,
+                ManualDeliveryFee = request.DeliveryFee,
+            },
             cancellationToken,
             beforeCommit: async (order, changed, ct) =>
             {
@@ -278,6 +312,60 @@ public static class CookOrderEndpoints
         }
 
         return TypedResults.Ok((await LoadAsync(db, [id], viewer, cancellationToken)).Single());
+    }
+
+    /// <summary>
+    /// "Tayyor" (19-qadam): a pickup order is ready; the customer hears it once from the cook's bot (a repeat sends
+    /// nothing). 409 <c>order_not_pickup</c> / <c>order_not_preparing</c> (before the close).
+    /// </summary>
+    private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> ReadyAsync(
+        long id, OshpazimDbContext db, OrderService orders, BotTexts texts, BotOutbox outbox, AfterCommit afterCommit, CancellationToken cancellationToken)
+    {
+        var result = await orders.MarkReadyAsync(id, cancellationToken, (order, _, ct) => TellCustomerReadyAsync(db, texts, outbox, order, ct));
+        if (result.Error is not null)
+        {
+            return Problem(result);
+        }
+
+        afterCommit.Run();
+        return TypedResults.NoContent();
+    }
+
+    /// <summary>"Berildi": a pickup or taxi order is handed over. A delivery is marked by the courier's list (409 <c>order_needs_courier</c>).</summary>
+    private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> CompleteAsync(
+        long id, OrderService orders, CancellationToken cancellationToken)
+    {
+        var result = await orders.CompleteAsync(id, cancellationToken);
+        return result.Error is not null ? Problem(result) : TypedResults.NoContent();
+    }
+
+    /// <summary>"Buyurtmangiz tayyor! Olib ketish manzili: …" from the cook's bot, if it may message the customer. In the transaction.</summary>
+    private static async Task TellCustomerReadyAsync(
+        OshpazimDbContext db, BotTexts texts, BotOutbox outbox, Order order, CancellationToken cancellationToken)
+    {
+        var customer = await db.CookCustomers.AsNoTracking()
+            .Where(profile => profile.Id == order.CookCustomerId && profile.CanMessage
+                && profile.User.TelegramUserId != null && profile.User.DeletedAt == null)
+            .Select(profile => new { TelegramUserId = profile.User.TelegramUserId!.Value, profile.User.Language })
+            .FirstOrDefaultAsync(cancellationToken);
+        var bot = await db.CookBots.AsNoTracking().Where(row => row.Status == CookBotStatus.Active)
+            .Select(row => (long?)row.BotId).FirstOrDefaultAsync(cancellationToken);
+        if (customer is null || bot is not long botId)
+        {
+            return;
+        }
+
+        var cook = await db.Cooks.AsNoTracking().Select(row => row.DisplayName).SingleAsync(cancellationToken);
+        var place = AddressSnapshot.Parse(order.AddressSnapshot);
+        var address = place.Landmark is { Length: > 0 } landmark ? $"{place.Name} ({landmark})" : place.Name;
+        outbox.Send(botId, customer.TelegramUserId, await texts.GetAsync(
+            "bot.order_ready_pickup",
+            customer.Language,
+            order.CookId,
+            cancellationToken,
+            ("cook", cook),
+            ("address", address),
+            ("note", place.Note is { Length: > 0 } note ? " " + note : "")));
     }
 
     /// <summary>"Hammasi to'landi" for an address: every unpaid cash order (the courier brought the cash).</summary>
@@ -396,6 +484,14 @@ public static class CookOrderEndpoints
         OrderError.OrderNotEditable => CookProblems.Conflict("order_not_editable", "The order can no longer be changed."),
         OrderError.OrderAddressLocked => CookProblems.Conflict("order_address_locked", "After the close the address cannot change."),
         OrderError.ReceiptConfirmed => CookProblems.Conflict("receipt_confirmed", "The cook confirmed the card receipt: ask the cook to change the order."),
+        OrderError.OutsideRadius => CookProblems.Conflict("outside_radius", "The address is farther than the cook delivers."),
+        OrderError.PickupUnavailable => CookProblems.Conflict("pickup_unavailable", "The cook does not offer pickup."),
+        OrderError.AddressRequired => CookProblems.Conflict("address_required", "Choose a delivery address."),
+        OrderError.OrderFulfillmentLocked => CookProblems.Conflict("order_fulfillment_locked", "After the close delivery and pickup cannot be swapped."),
+        OrderError.DeliveryPointRequired => CookProblems.Conflict("delivery_point_required", "The address has no map point: type the delivery fee."),
+        OrderError.OrderNotPickup => CookProblems.Conflict("order_not_pickup", "Only a pickup order is marked ready."),
+        OrderError.OrderNotPreparing => CookProblems.Conflict("order_not_preparing", "The order is not being prepared yet: wait for the close."),
+        OrderError.OrderNeedsCourier => CookProblems.Conflict("order_needs_courier", "A delivery is marked delivered from the courier's list."),
         _ => throw new ArgumentOutOfRangeException(nameof(result), result.Error, null),
     };
 
@@ -441,7 +537,11 @@ public static class CookOrderEndpoints
                     receipt is { Status: ReceiptStatus.Confirmed, PaymentId: null, ConfirmedAmount: > 0 } && paid.GetValueOrDefault(row.order.Id) == 0
                         && row.order.Status != OrderStatus.Cancelled
                         ? receipt.ConfirmedAmount.Value
-                        : 0);
+                        : 0,
+                    row.order.Fulfillment,
+                    row.order.DeliveryKm,
+                    row.order.CustomerPaysDriver,
+                    row.order.ReadyAt);
             })
             .ToList();
     }

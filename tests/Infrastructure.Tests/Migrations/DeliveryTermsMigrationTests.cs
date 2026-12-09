@@ -66,7 +66,7 @@ public sealed class DeliveryTermsMigrationTests(PostgresFixture fixture)
         Assert.Equal(
             "920001:fixed:0:false|920002:free:0:true|920003:fixed:8000:true",
             await ScalarAsync(connectionString, """
-                SELECT string_agg(concat(cook_id, ':', mode, ':', fixed_fee, ':', configured_at IS NOT NULL), '|' ORDER BY cook_id)
+                SELECT string_agg(concat(cook_id, ':', mode, ':', fixed_fee, ':', (configured_at IS NOT NULL)::text), '|' ORDER BY cook_id)
                 FROM delivery_terms WHERE cook_id BETWEEN 920001 AND 920003
                 """));
         Assert.Equal("false", await ScalarAsync(connectionString, "SELECT bool_or(pickup_enabled)::text FROM delivery_terms WHERE cook_id BETWEEN 920001 AND 920003"));

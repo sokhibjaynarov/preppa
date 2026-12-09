@@ -136,7 +136,7 @@ internal sealed class OrderSeed
         PostgresFixture fixture, long cookId, Action<DeliveryTerms> change, CancellationToken cancellationToken)
     {
         await using var db = fixture.CreateContext(cookId: null);
-        var terms = await db.DeliveryTerms.SingleOrDefaultAsync(row => row.CookId == cookId, cancellationToken);
+        var terms = await db.DeliveryTerms.IgnoreQueryFilters().SingleOrDefaultAsync(row => row.CookId == cookId, cancellationToken);
         if (terms is null)
         {
             terms = new DeliveryTerms { CookId = cookId };

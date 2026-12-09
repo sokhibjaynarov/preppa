@@ -52,8 +52,8 @@ public sealed class CloseDeadlinesJob(IServiceScopeFactory scopes, MenuPostUpdat
                 {
                     services.GetRequiredService<AfterCommit>().Run();
                     logger.LogInformation(
-                        "Menu {MenuId} of cook {CookId} closed: {Orders} orders, {Bonuses} bonuses, {Charges} ledger charges.",
-                        closed.MenuId, closed.CookId, closed.Orders, closed.BonusApplications, closed.LedgerEntries);
+                        "Menu {MenuId} of cook {CookId} closed: {Orders} orders, {Charges} ledger charges.",
+                        closed.MenuId, closed.CookId, closed.Orders, closed.LedgerEntries);
                 }
             }
 

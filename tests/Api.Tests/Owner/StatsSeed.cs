@@ -85,7 +85,7 @@ public static class StatsSeed
             {
                 address = await db.Addresses.IgnoreQueryFilters([TenantFilter.Name])
                     .FirstOrDefaultAsync(row => row.CookId == cookId && row.Name == seed.Address, Ct)
-                    ?? new Address { CookId = cookId, Name = seed.Address, Lat = 41.3111, Lng = 69.2797, DeliveryFee = 0 };
+                    ?? new Address { CookId = cookId, Name = seed.Address, Lat = 41.3111, Lng = 69.2797 };
                 if (address.Id == 0)
                 {
                     db.Addresses.Add(address);

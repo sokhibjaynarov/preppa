@@ -103,7 +103,7 @@ public static class ApiSeed
         var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
 
         var customer = new User { TelegramUserId = NextTelegramId(), FirstName = "Customer" };
-        var address = new Address { CookId = cookId, Name = "Address " + Guid.NewGuid().ToString("N"), Lat = 41.3111, Lng = 69.2797, DeliveryFee = 5_000 };
+        var address = new Address { CookId = cookId, Name = "Address " + Guid.NewGuid().ToString("N"), Lat = 41.3111, Lng = 69.2797 };
         var menu = new DailyMenu
         {
             CookId = cookId,
@@ -166,7 +166,7 @@ public static class ApiSeed
             .Where(cook => cook.Id == cookId)
             .Select(cook => cook.OwnerUserId)
             .SingleAsync();
-        var address = new Address { CookId = cookId, Name = "Address " + Guid.NewGuid().ToString("N"), Lat = 41.3111, Lng = 69.2797, DeliveryFee = 5_000 };
+        var address = new Address { CookId = cookId, Name = "Address " + Guid.NewGuid().ToString("N"), Lat = 41.3111, Lng = 69.2797 };
         var menu = new DailyMenu
         {
             CookId = cookId,

@@ -20,6 +20,23 @@ public static class TemplateTextChanges
     public static IReadOnlyDictionary<Type, IReadOnlyList<TemplateTextChange>> ByMigration { get; } =
         new Dictionary<Type, IReadOnlyList<TemplateTextChange>>
         {
+            // 19-qadam: the address bonuses are gone; the welcome names the delivery fee instead.
+            [typeof(DeliveryTermsAndPickup)] =
+            [
+                new(
+                    "platform.welcome", Language.Uz,
+                    "Assalomu alaykum! Bu Oshpazim — uy oshpazlari uchun buyurtma platformasi. Ro'yxatdan o'tsangiz, o'z botingiz bo'ladi: menyu mijozlaringiz guruhiga chiqadi, buyurtmalar, bonus va to'lovlar o'zi hisoblanadi.",
+                    "Assalomu alaykum! Bu Oshpazim — uy oshpazlari uchun buyurtma platformasi. Ro'yxatdan o'tsangiz, o'z botingiz bo'ladi: menyu mijozlaringiz guruhiga chiqadi, buyurtmalar, yetkazish narxi va to'lovlar o'zi hisoblanadi."),
+                new(
+                    "platform.welcome", Language.Ru,
+                    "Здравствуйте! Это Oshpazim — платформа заказов для домашних поваров. После регистрации у вас будет свой бот: меню выходит в группу ваших клиентов, заказы, бонусы и оплаты считаются сами.",
+                    "Здравствуйте! Это Oshpazim — платформа заказов для домашних поваров. После регистрации у вас будет свой бот: меню выходит в группу ваших клиентов, заказы, доставка и оплаты считаются сами."),
+                new(
+                    "platform.welcome", Language.En,
+                    "Hello! This is Oshpazim — an ordering platform for home cooks. Once you register, you get your own bot: the menu is posted to your customers' group, and orders, bonuses and payments are counted automatically.",
+                    "Hello! This is Oshpazim — an ordering platform for home cooks. Once you register, you get your own bot: the menu is posted to your customers' group, and orders, delivery fees and payments are counted automatically."),
+            ],
+
             // D1: entrance, floor and apartment labelled like the Mini App ("kirish 2", "4 этаж", "xonadon 17").
             [typeof(AddressDetailTexts)] =
             [

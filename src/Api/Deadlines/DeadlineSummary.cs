@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 using Oshpazim.Api.Telegram;
 using Oshpazim.Domain;
 using Oshpazim.Domain.Addresses;
-using Oshpazim.Domain.Bonuses;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
@@ -15,17 +14,18 @@ using Oshpazim.Infrastructure.Persistence.Tenancy;
 namespace Oshpazim.Api.Deadlines;
 
 /// <summary>One live order as the summary lists it.</summary>
+/// <param name="AddressId">Null for pickup (19-qadam): packed under "Olib ketish", never a delivery stop.</param>
 public sealed record SummaryOrder(
     long Id,
-    long AddressId,
+    long? AddressId,
     string CustomerName,
     IReadOnlyList<SummaryLine> Lines,
     string? Comment,
-    IReadOnlyList<string> Gifts,
     long Total,
     OrderPaymentMethod PaymentMethod,
     PaidStatus PaidStatus,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    OrderFulfillment Fulfillment = OrderFulfillment.Delivery);
 
 /// <summary>An order line: a dish, or (step 17) a set with its composition copy (each dish's count in one set).</summary>
 public sealed record SummaryLine(
@@ -98,13 +98,17 @@ public sealed record SummaryData(
         .ToList();
 
     /// <summary>The packing and delivery order: shared addresses by name, then personal ones by the customer's name.</summary>
-    public IReadOnlyList<SummaryAddress> AddressesInOrder => Orders.Select(order => order.AddressId).Distinct()
+    public IReadOnlyList<SummaryAddress> AddressesInOrder => Orders.Where(order => order.AddressId is not null).Select(order => order.AddressId!.Value).Distinct()
         .Select(id => Addresses[id])
         .OrderBy(address => address.Kind == AddressKind.Shared ? 0 : 1)
         .ThenBy(address => address.Kind == AddressKind.Shared ? address.Name : address.ContactName, StringComparer.Ordinal)
         .ThenBy(address => address.Name, StringComparer.Ordinal)
         .ThenBy(address => address.Id)
         .ToList();
+
+    /// <summary>Pickup orders, by customer: the customers come for them.</summary>
+    public IReadOnlyList<SummaryOrder> PickupOrders => Orders.Where(order => order.Fulfillment == OrderFulfillment.Pickup)
+        .OrderBy(order => order.CustomerName, StringComparer.Ordinal).ThenBy(order => order.Id).ToList();
 
     /// <summary>Cash the courier collects at an address: unpaid cash orders.</summary>
     public long CashFor(long addressId) => Orders
@@ -114,7 +118,7 @@ public sealed record SummaryData(
 
 /// <summary>
 /// The deadline summary (SPEC "Oshpaz paneli" 6): kitchen list (dish × portions), packing list (address → customer →
-/// dishes, comment and gift) and delivery list (stops in order from the orders' address copies: address fields, the
+/// dishes, comment; pickup orders last under "Olib ketish") and delivery list (stops in order from the orders' address copies: address fields, the
 /// contact person or the customer with their phone, cash to collect).
 /// Rendered as plain text in the cook's language, one message per list, each split to Telegram's 4096 characters.
 /// Platform code: reads with the cook id explicit, so it works in a job, a webhook and a cook or customer request.
@@ -179,15 +183,8 @@ public sealed class DeadlineSummary(OshpazimDbContext db, BotTexts texts)
             .OrderBy(row => row.SetId == null).ThenBy(row => row.MenuItemId)
             .ToLookup(row => row.OrderId, row => new SummaryLine(
                 row.MenuItemId, row.DishId, row.Name, row.Category, row.Qty, row.SetId, [.. components[row.MenuItemId]]));
-        var gifts = (await Rows(db.BonusApplications)
-                .Where(application => application.MenuId == menuId && application.CookId == cookId && application.OrderId != null)
-                .Join(Rows(db.BonusRules).Where(rule => rule.Type == BonusType.Gift), application => application.RuleId, rule => rule.Id,
-                    (application, rule) => new { OrderId = application.OrderId!.Value, rule.Value })
-                .ToListAsync(cancellationToken))
-            .ToLookup(row => row.OrderId, row => BonusRuleValue.Read(row.Value).GiftText ?? "");
-
         // Each stop from its first order's copy: an address edited later does not change placed orders (SPEC Q4).
-        var addresses = orders.GroupBy(row => row.order.AddressId).ToDictionary(
+        var addresses = orders.Where(row => row.order.AddressId is not null).GroupBy(row => row.order.AddressId!.Value).ToDictionary(
             group => group.Key,
             group =>
             {
@@ -202,8 +199,8 @@ public sealed class DeadlineSummary(OshpazimDbContext db, BotTexts texts)
         return new SummaryData(
             menu,
             orders.Select(row => new SummaryOrder(
-                row.order.Id, row.order.AddressId, row.FirstName, [.. lines[row.order.Id]], row.order.Comment, [.. gifts[row.order.Id]],
-                row.order.Total, row.order.PaymentMethod, row.order.PaidStatus, row.order.CreatedAt)).ToList(),
+                row.order.Id, row.order.AddressId, row.FirstName, [.. lines[row.order.Id]], row.order.Comment,
+                row.order.Total, row.order.PaymentMethod, row.order.PaidStatus, row.order.CreatedAt, row.order.Fulfillment)).ToList(),
             addresses);
     }
 
@@ -226,6 +223,7 @@ public sealed class DeadlineSummary(OshpazimDbContext db, BotTexts texts)
         head.AppendLine().AppendLine().AppendLine(Text(t, "cook.summary.kitchen"));
         head.Append(KitchenText(t, data));
 
+        var taxi = await texts.GetAsync("cook.order.taxi", language, cookId, cancellationToken);
         var packing = new StringBuilder(Text(t, "cook.summary.packing"));
         foreach (var address in data.AddressesInOrder)
         {
@@ -238,9 +236,22 @@ public sealed class DeadlineSummary(OshpazimDbContext db, BotTexts texts)
                     packing.Append("; ").Append(Text(t, "cook.summary.comment", ("comment", comment)));
                 }
 
-                foreach (var gift in order.Gifts)
+                if (order.Fulfillment == OrderFulfillment.Taxi)
                 {
-                    packing.Append("; ").Append(Text(t, "cook.summary.gift", ("gift", gift)));
+                    packing.Append(" (").Append(taxi).Append(')');
+                }
+            }
+        }
+
+        if (data.PickupOrders.Count > 0)
+        {
+            packing.AppendLine().AppendLine().Append(Text(t, "cook.summary.pickup_title"));
+            foreach (var order in data.PickupOrders)
+            {
+                packing.AppendLine().Append("• ").Append(order.CustomerName).Append(": ").Append(PackingItems(t, order.Lines));
+                if (order.Comment is { } comment)
+                {
+                    packing.Append("; ").Append(Text(t, "cook.summary.comment", ("comment", comment)));
                 }
             }
         }
@@ -253,6 +264,10 @@ public sealed class DeadlineSummary(OshpazimDbContext db, BotTexts texts)
             delivery.AppendLine().AppendLine()
                 .Append(Count(++number)).Append(". ")
                 .Append(Text(t, "cook.summary.stop", ("address", address.Title), ("orders", Count(orders))));
+            if (data.Orders.Any(order => order.AddressId == address.Id && order.Fulfillment == OrderFulfillment.Taxi))
+            {
+                delivery.Append(" (").Append(taxi).Append(')');
+            }
             var place = Place(t, address);
             if (place.Length > 0)
             {

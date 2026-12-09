@@ -28,6 +28,9 @@ public sealed class TemplateTextMigrationTests(PostgresFixture fixture)
 
     private const string BeforeEnglish = "20261208071028_RemoveCredit";
 
+    /// <summary>Step 19 drops the fee columns these tests seed and rewrites the welcome text again, so they stop before it.</summary>
+    private const string BeforeDeliveryTerms = "20261209111626_OtherOpenDaysText";
+
     private const string OwnerText = "Kirish: {value}";
 
     private const string OwnerReminder = "{cook}: долг {amount} сум.{card}";
@@ -141,7 +144,7 @@ public sealed class TemplateTextMigrationTests(PostgresFixture fixture)
                     'credit', 'unpaid', '00000000-0000-0000-0000-000000000951');
             """);
 
-        await database.Services.ApplyMigrationsAsync(Ct);
+        await database.Services.ApplyMigrationsAsync(Ct, BeforeDeliveryTerms);
 
         Assert.Equal("cash", await ScalarAsync(database.ConnectionString, "SELECT payment_method FROM orders WHERE id = 950001"));
         Assert.Equal("0", await ScalarAsync(database.ConnectionString,
@@ -179,7 +182,7 @@ public sealed class TemplateTextMigrationTests(PostgresFixture fixture)
             "INSERT INTO users (id, first_name, language, telegram_user_id) VALUES (960009, 'Early', 'en', 960009)"));
         Assert.Equal(PostgresErrorCodes.CheckViolation, refused.SqlState);
 
-        await database.Services.ApplyMigrationsAsync(Ct);
+        await database.Services.ApplyMigrationsAsync(Ct, BeforeDeliveryTerms);
 
         const string Prompt = "Tilni tanlang / Выберите язык / Choose a language";
         Assert.Equal(Prompt, await TextAsync(database.ConnectionString, "platform.language_prompt", "uz"));

@@ -154,7 +154,9 @@ public static class CustomerProfileEndpoints
         var phoneVerified = profile is not null || await PhoneVerifiedHereAsync(db, user, cancellationToken);
 
         return new CustomerMeResponse(
-            new CustomerCookHeader(cook.DisplayName, urls.For(cook.PhotoKey), botUsername, Card(cook.PaymentDetails)),
+            new CustomerCookHeader(
+                cook.DisplayName, urls.For(cook.PhotoKey), botUsername, Card(cook.PaymentDetails),
+                CustomerDeliveryTerms.Of(await CustomerAddressView.TermsAsync(db, cancellationToken))),
             self with { Phone = phoneVerified ? self.Phone : null },
             phoneVerified,
             profileResponse,
@@ -170,11 +172,7 @@ public static class CustomerProfileEndpoints
             return null;
         }
 
-        return CustomerAddressView.From(
-            address,
-            await CustomerAddressView.CookDefaultFeeAsync(db, cancellationToken),
-            id,
-            await CustomerAddressView.BonusAddressesAsync(db, cancellationToken));
+        return CustomerAddressView.From(address, await CustomerAddressView.TermsAsync(db, cancellationToken), id);
     }
 
     internal static PaymentCardResponse? Card(string? paymentDetails) =>

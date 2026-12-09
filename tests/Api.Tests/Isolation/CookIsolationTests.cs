@@ -10,7 +10,6 @@ using Oshpazim.Api.Tests.Cooks;
 using Oshpazim.Api.Tests.Customers;
 using Oshpazim.Api.Tests.Deadlines;
 using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Bonuses;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Users;
 using Oshpazim.Infrastructure.Persistence;
@@ -51,7 +50,7 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
 
     /// <summary>Cook B's rows the probes aim at.</summary>
     internal sealed record Victim(
-        CustomerWorld World, long OrderId, long CustomerId, long PhoneCustomerId, long PersonalAddressId, long RuleId, long CourierLinkId, long CourierPaymentId,
+        CustomerWorld World, long OrderId, long CustomerId, long PhoneCustomerId, long PersonalAddressId, long CourierLinkId, long CourierPaymentId,
         long ReceiptId);
 
     internal sealed record Probe(Expect Expect, Func<HttpClient, Victim, Task<HttpResponseMessage>> Send);
@@ -60,7 +59,7 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
 
     private static JsonContent Body(object value) => JsonContent.Create(value, options: CookApi.Json);
 
-    private static object Shared(string name) => new { name, lat = 41.3, lng = 69.2, addressText = "x", deliveryFee = 1 };
+    private static object Shared(string name) => new { name, lat = 41.3, lng = 69.2, addressText = "x" };
 
     private static object Order(Victim v) => new
     {
@@ -74,19 +73,16 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
     /// </summary>
     internal static readonly Dictionary<string, Probe> Probes = new()
     {
-        // Addresses (shared) and bonus rules.
+        // Addresses (shared) and the delivery terms (step 19).
         ["GET /api/cook/addresses/"] = new(Expect.NoVictimData, (c, _) => c.GetAsync("/api/cook/addresses?active=false", Ct)),
         ["GET /api/cook/addresses/{id:long}"] = new(Expect.NotFound, (c, v) => c.GetAsync($"/api/cook/addresses/{v.World.AddressId}", Ct)),
         ["POST /api/cook/addresses/"] = new(Expect.NoVictimData, (c, _) => c.PostAsync("/api/cook/addresses", Body(Shared("A manzil")), Ct)),
         ["PUT /api/cook/addresses/{id:long}"] = new(Expect.NotFound, (c, v) => c.PutAsync($"/api/cook/addresses/{v.World.AddressId}", Body(Shared("Hijacked")), Ct)),
         ["POST /api/cook/addresses/{id:long}/archive"] = new(Expect.NotFound, (c, v) => c.PostAsync($"/api/cook/addresses/{v.World.AddressId}/archive", Body(new { }), Ct)),
         ["POST /api/cook/addresses/{id:long}/restore"] = new(Expect.NotFound, (c, v) => c.PostAsync($"/api/cook/addresses/{v.World.InactiveAddressId}/restore", Body(new { }), Ct)),
-        ["GET /api/cook/bonus-rules/"] = new(Expect.NoVictimData, (c, _) => c.GetAsync("/api/cook/bonus-rules", Ct)),
-        ["GET /api/cook/bonus-rules/{id:long}"] = new(Expect.NotFound, (c, v) => c.GetAsync($"/api/cook/bonus-rules/{v.RuleId}", Ct)),
-        ["POST /api/cook/bonus-rules/"] = new(Expect.NoVictimData, (c, v) => c.PostAsync(
-            "/api/cook/bonus-rules", Body(new { addressId = v.World.AddressId, type = "free_delivery", threshold = 1 }), Ct)),
-        ["PUT /api/cook/bonus-rules/{id:long}"] = new(Expect.NotFound, (c, v) => c.PutAsync(
-            $"/api/cook/bonus-rules/{v.RuleId}", Body(new { type = "free_delivery", threshold = 99 }), Ct)),
+        ["GET /api/cook/delivery"] = new(Expect.NoVictimData, (c, _) => c.GetAsync("/api/cook/delivery", Ct)),
+        ["PUT /api/cook/delivery"] = new(Expect.NoVictimData, (c, _) => c.PutAsync(
+            "/api/cook/delivery", Body(new { mode = "fixed", fixedFee = 1_000, pickup = new { enabled = true, text = "A oshxona" } }), Ct)),
 
         // Customers and their personal addresses.
         ["GET /api/cook/customers/"] = new(Expect.NoVictimData, (c, _) => c.GetAsync($"/api/cook/customers?query={Sentinel}", Ct)),
@@ -194,6 +190,8 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
             addressId = v.World.AddressId, items = new[] { new { menuItemId = v.World.PlovItemId, qty = 3 } }, paymentMethod = "cash",
         }), Ct)),
         ["POST /api/cook/orders/{id:long}/cancel"] = new(Expect.NotFound, (c, v) => c.PostAsync($"/api/cook/orders/{v.OrderId}/cancel", Body(new { }), Ct)),
+        ["POST /api/cook/orders/{id:long}/ready"] = new(Expect.NotFound, (c, v) => c.PostAsync($"/api/cook/orders/{v.OrderId}/ready", Body(new { }), Ct)),
+        ["POST /api/cook/orders/{id:long}/complete"] = new(Expect.NotFound, (c, v) => c.PostAsync($"/api/cook/orders/{v.OrderId}/complete", Body(new { }), Ct)),
         ["POST /api/cook/orders/{id:long}/payment"] = new(Expect.NotFound, (c, v) => c.PostAsync(
             $"/api/cook/orders/{v.OrderId}/payment", Body(new { method = "cash" }), Ct)),
         ["POST /api/cook/menus/{id:long}/addresses/{addressId:long}/cash-paid"] = new(Expect.NotFound, (c, v) => c.PostAsync(
@@ -291,13 +289,22 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
         Assert.Equal(before, await SnapshotAsync(fixture.Services, victim));
     }
 
-    /// <summary>Cook B: the customer world, an order, a phone customer with a personal address, a bonus rule; names carry the sentinel.</summary>
+    /// <summary>Cook B: the customer world, an order, a phone customer with a personal address, delivery terms with a kitchen point and pickup; names carry the sentinel.</summary>
     internal static async Task<Victim> SeedVictimAsync(ApiPostgresFixture fixture)
     {
         var services = fixture.Services;
         var world = await CustomerApi.SeedWorldAsync(services, plovLimit: 10);
         var (customer, orderId) = await DeadlineWorld.OrderAsync(fixture, world, $"{Sentinel}-customer", comment: $"{Sentinel}-comment");
-        var ruleId = await DeadlineWorld.RuleAsync(services, world.Cook.CookId, BonusType.Gift, 5, $"{{\"text\": \"{Sentinel}-gift\"}}");
+        await CustomerApi.SetTermsAsync(services, world.Cook.CookId, terms =>
+        {
+            terms.Mode = Domain.Delivery.DeliveryMode.Distance;
+            terms.BaseFee = 7_000;
+            terms.PerKmFee = 1_000;
+            terms.KitchenLat = 41.2999;
+            terms.KitchenLng = 69.2999;
+            terms.PickupEnabled = true;
+            terms.PickupText = $"{Sentinel}-pickup";
+        });
         using var cookB = fixture.CreateClient(CustomerApi.CookToken(services, world.Cook));
         using var phoneCustomer = await cookB.PostAsync("/api/cook/customers", Body(new { name = $"{Sentinel}-phone", phone = "90 777 66 55" }), Ct);
         var phoneCustomerId = (await phoneCustomer.Content.ReadFromJsonAsync<CookCustomerResponse>(CookApi.Json, Ct))!.Id;
@@ -332,7 +339,7 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
         db.Payments.Add(payment);
         await db.SaveChangesAsync(Ct);
         var receiptId = await Receipts.ReceiptSeed.AddAsync(services, world.Cook.CookId, customer.ProfileId!.Value, orderId, customer.UserId);
-        return new Victim(world, orderId, customer.ProfileId!.Value, phoneCustomerId, homeId, ruleId, link.Id, payment.Id, receiptId);
+        return new Victim(world, orderId, customer.ProfileId!.Value, phoneCustomerId, homeId, link.Id, payment.Id, receiptId);
     }
 
     internal static async Task<string> SnapshotAsync(IServiceProvider services, Victim victim)
@@ -341,7 +348,7 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
         var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
         var cookId = victim.World.Cook.CookId;
         var addresses = await db.Addresses.IgnoreQueryFilters().AsNoTracking().Where(row => row.CookId == cookId).OrderBy(row => row.Id)
-            .Select(row => $"{row.Name}|{row.AddressText}|{row.Active}|{row.DeliveryFee}").ToListAsync(Ct);
+            .Select(row => $"{row.Name}|{row.AddressText}|{row.Active}").ToListAsync(Ct);
         var order = await db.Orders.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.Id == victim.OrderId, Ct);
         var menu = await db.DailyMenus.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.Id == victim.World.MenuId, Ct);
         var items = await db.DailyMenuItems.IgnoreQueryFilters().AsNoTracking().Where(row => row.MenuId == menu.Id).OrderBy(row => row.Id)
@@ -352,7 +359,7 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
             .Select(row => $"{row.Name}|{row.Price}|{row.Archived}|{row.PhotoKey}").ToListAsync(Ct);
         var setItems = await db.DishSetItems.IgnoreQueryFilters().AsNoTracking().Where(row => row.CookId == cookId).OrderBy(row => row.Id)
             .Select(row => $"{row.SetId}|{row.DishId}|{row.Qty}").ToListAsync(Ct);
-        var rule = await db.BonusRules.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.Id == victim.RuleId, Ct);
+        var terms = await db.DeliveryTerms.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.CookId == cookId, Ct);
         var groups = await db.TgGroups.IgnoreQueryFilters().AsNoTracking().Where(row => row.CookId == cookId).OrderBy(row => row.Id)
             .Select(row => $"{row.Language}").ToListAsync(Ct);
         var customers = await db.CookCustomers.IgnoreQueryFilters().AsNoTracking().Where(row => row.CookId == cookId).OrderBy(row => row.Id)
@@ -365,7 +372,7 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
             .Select(row => $"{row.Id}|{row.Status}|{row.RejectReason}").ToListAsync(Ct));
         return string.Join(';', addresses) + $"#{order.Status}|{order.Total}|{order.PaidStatus}|{order.AddressId}"
             + $"#{menu.Status}|{menu.DeadlineAt}#" + string.Join(';', items) + "#" + string.Join(';', dishes) + "#" + string.Join(';', sets) + "#" + string.Join(';', setItems)
-            + $"#{rule.Threshold}|{rule.Active}#" + string.Join(';', groups) + "#" + string.Join(';', customers) + $"#{payments}#{links}#{receipts}";
+            + $"#{terms.Mode}|{terms.FixedFee}|{terms.PickupText}|{terms.ConfiguredAt}#" + string.Join(';', groups) + "#" + string.Join(';', customers) + $"#{payments}#{links}#{receipts}";
     }
 
     [Fact]

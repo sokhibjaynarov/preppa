@@ -64,7 +64,10 @@ public static class CustomerOrderEndpoints
             return CustomerProfileEndpoints.ProfileRequired();
         }
 
-        if ((request.AddressId ?? profile.DefaultAddressId) is not long addressId)
+        // 19-qadam: pickup needs no address at all (a customer who never saved one may order).
+        var pickup = request.Fulfillment == OrderFulfillment.Pickup;
+        var addressId = pickup ? null : request.AddressId ?? profile.DefaultAddressId;
+        if (!pickup && addressId is null)
         {
             return AddressRequired();
         }
@@ -75,6 +78,7 @@ public static class CustomerOrderEndpoints
                 request.Comment, CreatedBy: user.GetUserId())
             {
                 AllowedSharedAddressIds = await CustomerAddressView.GroupSharedIdsAsync(db, groupRefs, request.Group, cancellationToken),
+                Pickup = pickup,
             },
             cancellationToken,
             beforeCommit: async (order, placed, ct) =>
@@ -130,22 +134,26 @@ public static class CustomerOrderEndpoints
         AfterCommit afterCommit, GroupRefs groupRefs, TimeProvider time, CancellationToken cancellationToken)
     {
         var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
-        var orderAddress = profile is null
+        var current = profile is null
             ? null
             : await db.Orders.Where(order => order.Id == id && order.CookCustomerId == profile.Id)
-                .Select(order => (long?)order.AddressId)
+                .Select(order => new { order.AddressId, order.Fulfillment })
                 .FirstOrDefaultAsync(cancellationToken);
-        if (orderAddress is not long currentAddress)
+        if (current is null)
         {
             return TypedResults.NotFound();
         }
 
-        // No address in the request: the order keeps its own (and its copy).
+        // No address in the request: the order keeps its own (and its copy); from pickup back to delivery, the profile's
+        // default. No fulfillment: unchanged.
+        var pickup = request.Fulfillment is { } fulfillment ? fulfillment == OrderFulfillment.Pickup : current.Fulfillment == OrderFulfillment.Pickup;
+        var addressId = pickup ? null : request.AddressId ?? current.AddressId ?? profile!.DefaultAddressId;
         var result = await orders.ChangeAsync(
             id,
-            new ChangeOrderRequest(request.AddressId ?? currentAddress, CookOrderEndpoints.Lines(request.Items), request.PaymentMethod, request.Comment)
+            new ChangeOrderRequest(addressId, CookOrderEndpoints.Lines(request.Items), request.PaymentMethod, request.Comment)
             {
                 AllowedSharedAddressIds = await CustomerAddressView.GroupSharedIdsAsync(db, groupRefs, request.Group, cancellationToken),
+                Pickup = pickup,
             },
             cancellationToken,
             byCustomer: true);
@@ -225,6 +233,11 @@ public static class CustomerOrderEndpoints
             .OrderBy(row => row.Id)
             .ToList();
         var address = AddressSnapshot.Parse(order.AddressSnapshot).Name;
+        if (order.Fulfillment == OrderFulfillment.Pickup)
+        {
+            address = await texts.GetAsync("bot.pickup_place", language, profile.CookId, cancellationToken, ("address", address));
+        }
+
         var text = await texts.GetAsync(
             "bot.order_accepted",
             language,
@@ -282,7 +295,11 @@ public static class CustomerOrderEndpoints
                 entry.row.order.Comment,
                 entry.row.order.CreatedAt,
                 [.. receipts[entry.row.order.Id].Select(Receipts.ReceiptEndpoints.ForCustomer)],
-                Math.Max(0, Domain.Finance.PaymentReceipt.AttemptsPerOrder - receipts[entry.row.order.Id].Count())))
+                Math.Max(0, Domain.Finance.PaymentReceipt.AttemptsPerOrder - receipts[entry.row.order.Id].Count()),
+                entry.row.order.Fulfillment,
+                entry.row.order.DeliveryKm,
+                entry.row.order.CustomerPaysDriver,
+                entry.row.order.ReadyAt))
             .ToList();
     }
 

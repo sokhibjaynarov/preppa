@@ -11,7 +11,7 @@ public sealed record CookOrderResponse(
     long Id,
     long MenuId,
     long CookCustomerId,
-    long AddressId,
+    long? AddressId,
     OrderStatus Status,
     long Total,
     PaidStatus PaidStatus);

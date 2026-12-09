@@ -9,7 +9,6 @@ using Oshpazim.Api.Tests.Customers;
 using Oshpazim.Api.Tests.Seed;
 using Oshpazim.Api.Tests.Telegram;
 using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Bonuses;
 using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
@@ -40,7 +39,6 @@ public sealed class CloseDeadlinesTests(ApiPostgresFixture fixture)
     public async Task AfterDeadline_CookGetsKitchenPackingAndDeliveryLists()
     {
         var world = await CustomerApi.SeedWorldAsync(Services, plovLimit: null);
-        await RuleAsync(Services, world.Cook.CookId, BonusType.Gift, 2, """{"text":"Kompot"}""");
         await OrderAsync(fixture, world, "Dilnoza", comment: "Piyozsiz");
         await OrderAsync(fixture, world, "Aziz", payment: "card", lines: [(world.PlovItemId, 1), (world.SaladItemId, 1)]);
 
@@ -50,15 +48,16 @@ public sealed class CloseDeadlinesTests(ApiPostgresFixture fixture)
         Assert.Equal(3, messages.Count);
         var (kitchen, packing, delivery) = (messages[0], messages[1], messages[2]);
         Assert.StartsWith($"{Today(world, Services)}: deadline xulosasi", kitchen);
-        Assert.Contains("Buyurtmalar: 2 ta, jami 82 000 so'm", kitchen); // 35 000 + 47 000: a gift is not money
+        Assert.Contains("Buyurtmalar: 2 ta, jami 82 000 so'm", kitchen); // 35 000 + 47 000
         Assert.Contains("Oshxona ro'yxati:", kitchen);
         Assert.Contains("Plov × 2", kitchen);
         Assert.Contains("Salat × 1", kitchen);
 
         Assert.StartsWith("Qadoqlash ro'yxati:", packing);
         Assert.Contains("IT Park", packing);
-        Assert.Contains("• Aziz: Plov × 1, Salat × 1; sovg'a: Kompot", packing);
-        Assert.Contains("• Dilnoza: Plov × 1; izoh: Piyozsiz; sovg'a: Kompot", packing);
+        Assert.Contains("• Aziz: Plov × 1, Salat × 1", packing);
+        Assert.Contains("• Dilnoza: Plov × 1; izoh: Piyozsiz", packing);
+        Assert.DoesNotContain("sovg'a", packing);
 
         Assert.StartsWith("Yetkazish ro'yxati:", delivery);
         Assert.Contains("1. IT Park: 2 ta buyurtma", delivery);
@@ -71,49 +70,12 @@ public sealed class CloseDeadlinesTests(ApiPostgresFixture fixture)
             .AnyAsync(row => row.CookId == world.Cook.CookId && row.Type == EventType.SummarySent, Ct)));
     }
 
-    // ---- Acceptance: threshold 10 → 10 orders deliver free; one cancelled before the deadline → no bonus ----
-
-    [Theory]
-    [InlineData(false, 0L)]
-    [InlineData(true, 5_000L)]
-    public async Task ThresholdTen_TenOrders_FreeDeliveryUnlessOneCancelled(bool cancelOne, long fee)
-    {
-        var world = await CustomerApi.SeedWorldAsync(Services, plovLimit: null);
-        await RuleAsync(Services, world.Cook.CookId, BonusType.FreeDelivery, 10);
-        var orders = new List<(SeededCustomer Customer, long OrderId)>();
-        for (var i = 0; i < 10; i++)
-        {
-            orders.Add(await OrderAsync(fixture, world, $"Mijoz {i}"));
-        }
-
-        if (cancelOne)
-        {
-            using var client = fixture.CreateClient(orders[0].Customer.Token);
-            using var cancel = await PostAsync(client, $"/api/customer/orders/{orders[0].OrderId}/cancel", new { });
-            Assert.Equal(HttpStatusCode.OK, cancel.StatusCode);
-        }
-
-        await CloseMenuAsync(Services, world);
-
-        using var cook = CookClient(fixture, world.Cook);
-        var list = await cook.GetFromJsonAsync<MenuOrdersResponse>($"/api/cook/menus/{world.MenuId}/orders", CustomerApi.Json(Services), Ct);
-        var live = list!.Orders.Where(order => order.Status != OrderStatus.Cancelled).ToList();
-        Assert.Equal(cancelOne ? 9 : 10, live.Count);
-        Assert.All(live, order => Assert.Equal((fee, 30_000 + fee, OrderStatus.Preparing), (order.DeliveryFee, order.Total, order.Status)));
-        var applied = await WithDbAsync(Services, db => db.BonusApplications.IgnoreQueryFilters([TenantFilter.Name])
-            .CountAsync(row => row.MenuId == world.MenuId, Ct));
-        Assert.Equal(cancelOne ? 0 : 10, applied);
-        var charges = await LedgerAsync(world, LedgerEntryType.OrderCharge);
-        Assert.Equal(live.Select(order => (order.Id, -order.Total)).Order(), charges.Select(entry => (entry.OrderId!.Value, entry.Amount)).Order());
-    }
-
     // ---- Run twice: one close, one summary ----
 
     [Fact]
     public async Task JobTwiceAtOnce_ThenAgain_ClosesOnceAndSendsOneSummary()
     {
         var world = await CustomerApi.SeedWorldAsync(Services, plovLimit: null);
-        await RuleAsync(Services, world.Cook.CookId, BonusType.FreeDelivery, 2);
         await OrderAsync(fixture, world, "Dilnoza");
         await OrderAsync(fixture, world, "Aziz");
         await PassDeadlineAsync(Services, world.MenuId);
@@ -125,8 +87,6 @@ public sealed class CloseDeadlinesTests(ApiPostgresFixture fixture)
         Assert.Empty(again);
         Assert.Equal(3, (await CookMessagesAsync(fixture, world.Cook)).Count);
         Assert.Equal(2, (await LedgerAsync(world, LedgerEntryType.OrderCharge)).Count);
-        Assert.Equal(2, await WithDbAsync(Services, db => db.BonusApplications.IgnoreQueryFilters([TenantFilter.Name])
-            .CountAsync(row => row.MenuId == world.MenuId, Ct)));
     }
 
     [Fact]
@@ -148,8 +108,11 @@ public sealed class CloseDeadlinesTests(ApiPostgresFixture fixture)
         var owner = await ApiSeed.SeedAdminAsync(Services, AdminRole.Owner);
         var broken = await CustomerApi.SeedWorldAsync(Services);
         var healthy = await CustomerApi.SeedWorldAsync(Services);
-        var rule = await RuleAsync(Services, broken.Cook.CookId, BonusType.Discount, 1, """{"percent": 0}""");
         await OrderAsync(fixture, broken, "Dilnoza");
+        var trigger = $"break_ledger_{broken.Cook.CookId}";
+        await SqlAsync(
+            $"CREATE FUNCTION {trigger}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.cook_id = {broken.Cook.CookId} THEN RAISE EXCEPTION 'broken'; END IF; RETURN NEW; END $$; "
+            + $"CREATE TRIGGER {trigger} BEFORE INSERT ON ledger_entries FOR EACH ROW EXECUTE FUNCTION {trigger}();");
         await OrderAsync(fixture, healthy, "Aziz");
         await PassDeadlineAsync(Services, broken.MenuId);
         await PassDeadlineAsync(Services, healthy.MenuId);
@@ -166,7 +129,7 @@ public sealed class CloseDeadlinesTests(ApiPostgresFixture fixture)
 
         var menu = await MenuAsync(broken.MenuId);
         Assert.Equal((MenuStatus.Open, 4), (menu.Status, menu.CloseFailures));
-        Assert.StartsWith("InvalidOperationException", menu.LastCloseError);
+        Assert.False(string.IsNullOrEmpty(menu.LastCloseError));
         var alerts = (await Outbox.MessagesAsync(fixture.Factory, TelegramUpdates.PlatformBotId(Services), owner.TelegramId))
             .Select(call => call.Field("text")!)
             .Where(text => text.Contains($"Cook {broken.Cook.BotId}", StringComparison.Ordinal))
@@ -174,8 +137,7 @@ public sealed class CloseDeadlinesTests(ApiPostgresFixture fixture)
         var alert = Assert.Single(alerts);
         Assert.Contains("3 marta ketma-ket yopilmadi", alert);
 
-        await WithDbAsync(Services, db => db.BonusRules.IgnoreQueryFilters([TenantFilter.Name]).Where(row => row.Id == rule)
-            .ExecuteUpdateAsync(set => set.SetProperty(row => row.Value, """{"percent": 10}"""), Ct));
+        await SqlAsync($"DROP TRIGGER {trigger} ON ledger_entries; DROP FUNCTION {trigger}();");
         Assert.NotNull(Assert.Single(await job.RunOnceAsync([broken.Cook.CookId], Ct)).Closed);
         menu = await MenuAsync(broken.MenuId);
         Assert.Equal((MenuStatus.Closed, 0, (string?)null), (menu.Status, menu.CloseFailures, menu.LastCloseError));
@@ -299,4 +261,12 @@ public sealed class CloseDeadlinesTests(ApiPostgresFixture fixture)
     private Task<List<LedgerEntry>> LedgerAsync(CustomerWorld world, LedgerEntryType type) =>
         WithDbAsync(Services, db => db.LedgerEntries.IgnoreQueryFilters([TenantFilter.Name, CustomerFilter.Name]).AsNoTracking()
             .Where(entry => entry.CookId == world.Cook.CookId && entry.Type == type).ToListAsync(Ct));
+
+    private async Task SqlAsync(string sql)
+    {
+        await using var connection = new Npgsql.NpgsqlConnection(fixture.ConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var command = new Npgsql.NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync(Ct);
+    }
 }

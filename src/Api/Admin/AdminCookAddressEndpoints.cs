@@ -10,7 +10,6 @@ using Oshpazim.Infrastructure.Persistence.Tenancy;
 
 namespace Oshpazim.Api.Admin;
 
-/// <param name="BonusShare">Bonus-reached menus / menus (0 without menus): SPEC "Bonus chegarasiga yetish ulushi".</param>
 public sealed record CookSharedAddressDto(
     long Id,
     string Name,
@@ -19,9 +18,7 @@ public sealed record CookSharedAddressDto(
     string? ContactName,
     string? ContactPhone,
     long Orders,
-    long Menus,
-    long BonusReached,
-    double BonusShare);
+    long Menus);
 
 /// <summary>Personal addresses only as two numbers: the owner and support never see their names, texts or points.</summary>
 public sealed record CookAddressesResponse(
@@ -66,17 +63,10 @@ public static class AdminCookAddressEndpoints
 
         var orderCounts = await (
                 from order in windowOrders
-                group order by order.AddressId into byAddress
+                where order.AddressId != null
+                group order by order.AddressId!.Value into byAddress
                 select new { AddressId = byAddress.Key, Orders = (long)byAddress.Count(), Menus = (long)byAddress.Select(o => o.MenuId).Distinct().Count() })
             .ToDictionaryAsync(row => row.AddressId, cancellationToken);
-
-        var bonusCounts = await (
-                from application in db.BonusApplications.IgnoreQueryFilters([TenantFilter.Name])
-                join menu in menus on application.MenuId equals menu.Id
-                where application.CookId == id
-                group application by application.AddressId into byAddress
-                select new { AddressId = byAddress.Key, Reached = (long)byAddress.Select(a => a.MenuId).Distinct().Count() })
-            .ToDictionaryAsync(row => row.AddressId, row => row.Reached, cancellationToken);
 
         var shared = await addresses.Where(address => address.Kind == AddressKind.Shared)
             .OrderBy(address => address.Name).ThenBy(address => address.Id)
@@ -96,12 +86,10 @@ public static class AdminCookAddressEndpoints
             shared.Select(address =>
             {
                 var counts = orderCounts.GetValueOrDefault(address.Id);
-                var reached = bonusCounts.GetValueOrDefault(address.Id);
                 return new CookSharedAddressDto(
                     address.Id, address.Name, address.Active, address.AddressText, address.ContactName,
                     PhoneMask.ForViewer(address.ContactPhone, isOwner),
-                    counts?.Orders ?? 0, counts?.Menus ?? 0, reached,
-                    counts is { Menus: > 0 } ? (double)reached / counts.Menus : 0);
+                    counts?.Orders ?? 0, counts?.Menus ?? 0);
             }).ToList(),
             personalCount,
             personalOrders));

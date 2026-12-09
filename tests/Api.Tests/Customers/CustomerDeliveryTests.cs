@@ -33,8 +33,8 @@ public sealed class CustomerDeliveryTests(ApiPostgresFixture fixture)
         await SetTermsAsync(Services, world.Cook.CookId, Distance);
         var customer = await CustomerAsync(Services, world);
         using var client = fixture.CreateClient(customer.Token);
-        await AddAddressAsync(Services, client);
-        using var placed = await PlaceAsync(client, world.MenuId, OrderBody(lines: (world.PlovItemId, 1)));
+        var home = await AddAddressAsync(Services, client); // 5.7 km; the shared default is outside the 7 km radius
+        using var placed = await PlaceAsync(client, world.MenuId, OrderBodyTo(home.Id, group: null, lines: (world.PlovItemId, 1)));
         Assert.Equal(HttpStatusCode.Created, placed.StatusCode);
 
         var me = JsonNode.Parse(await client.GetStringAsync("/api/customer/me", Ct))!;

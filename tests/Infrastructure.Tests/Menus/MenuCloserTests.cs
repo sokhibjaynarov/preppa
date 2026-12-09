@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Bonuses;
 using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
@@ -13,7 +12,7 @@ using Oshpazim.Infrastructure.Tests.Orders;
 namespace Oshpazim.Infrastructure.Tests.Menus;
 
 /// <summary>
-/// CloseDeadlines (SPEC "Background job'lar", "Bonuslar"): the menu, its bonuses and its ledger close in one
+/// CloseDeadlines (SPEC "Background job'lar"): the menu and its ledger close in one
 /// transaction, once, against real PostgreSQL. Every test seeds its own cook and runs the closer for that cook only.
 /// </summary>
 public sealed class MenuCloserTests(PostgresFixture fixture)
@@ -25,181 +24,7 @@ public sealed class MenuCloserTests(PostgresFixture fixture)
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    // ---- Acceptance: threshold 10 → 10 orders all get free delivery; one cancelled before the deadline → no bonus ----
-
-    [Fact]
-    public async Task ThresholdTen_TenOrders_EveryOrderDeliveredFree_ChargedAndRecorded()
-    {
-        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: 10);
-        var rule = await RuleAsync(seed, BonusType.FreeDelivery, 10);
-        var orders = await PlaceEachAsync(seed, 10);
-
-        var attempt = await CloseDueAsync(seed);
-
-        Assert.NotNull(attempt?.Closed);
-        Assert.Equal((10, 10 * Plov), (attempt.Closed.Orders, attempt.Closed.Total));
-        await using var db = fixture.CreateContext(seed.CookId);
-        var rows = await db.Orders.Where(order => order.MenuId == seed.MenuId).ToListAsync(Ct);
-        Assert.All(rows, order => Assert.Equal((0L, 0L, Plov, OrderStatus.Preparing), (order.DeliveryFee, order.Discount, order.Total, order.Status)));
-        var applications = await db.BonusApplications.Where(application => application.MenuId == seed.MenuId).ToListAsync(Ct);
-        Assert.Equal(orders.Order(), applications.Select(application => application.OrderId!.Value).Order());
-        Assert.All(applications, application => Assert.Equal((rule, seed.AddressId, Fee), (application.RuleId, application.AddressId, application.Amount)));
-        var charges = await ChargesAsync(seed);
-        Assert.Equal(10, charges.Count);
-        Assert.All(charges, charge => Assert.Equal(-Plov, charge.Amount));
-    }
-
-    /// <summary>SPEC "Bonuslar": only shared addresses get threshold bonuses; a personal order never gets one.</summary>
-    [Fact]
-    public async Task ThresholdOne_OrderToAPersonalAddress_NoBonus_TheSharedOneGetsIt()
-    {
-        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: 2);
-        await using (var db = fixture.CreateContext(seed.CookId))
-        {
-            await db.Cooks.ExecuteUpdateAsync(set => set.SetProperty(cook => cook.DefaultDeliveryFee, 3_000), Ct);
-        }
-
-        await RuleAsync(seed, BonusType.FreeDelivery, 1);
-        var home = await OrderSeed.AddPersonalAddressAsync(fixture, seed.CookId, seed.Customers[0], Ct);
-        OrderResult personal;
-        await using (var db = fixture.CreateContext(seed.CookId))
-        {
-            personal = await new OrderService(db, _clock).PlaceAsync(
-                new PlaceOrderRequest(Guid.NewGuid(), seed.MenuId, seed.Customers[0], home, [new OrderLine(seed.PlovItemId, 1)],
-                    OrderPaymentMethod.Cash, Comment: null, CreatedBy: seed.OwnerUserId),
-                Ct);
-        }
-
-        var shared = await PlaceAsync(seed, seed.Customers[1]);
-
-        await CloseDueAsync(seed);
-
-        await using var check = fixture.CreateContext(seed.CookId);
-        var fees = await check.Orders.Where(order => order.MenuId == seed.MenuId).ToDictionaryAsync(order => order.Id, order => order.DeliveryFee, Ct);
-        Assert.Equal(3_000, fees[personal.Order!.Id]);
-        Assert.Equal(0, fees[shared.Order!.Id]);
-        var application = Assert.Single(await check.BonusApplications.Where(row => row.MenuId == seed.MenuId).ToListAsync(Ct));
-        Assert.Equal(shared.Order.Id, application.OrderId);
-    }
-
-    [Fact]
-    public async Task ThresholdTen_TenOrdersOneCancelledBeforeDeadline_NoBonusForAnyone()
-    {
-        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: 10);
-        await RuleAsync(seed, BonusType.FreeDelivery, 10);
-        var orders = await PlaceEachAsync(seed, 10);
-        await CancelAsync(seed, orders[3]);
-
-        await CloseDueAsync(seed);
-
-        await using var db = fixture.CreateContext(seed.CookId);
-        var live = await db.Orders.Where(order => order.MenuId == seed.MenuId && order.Status != OrderStatus.Cancelled).ToListAsync(Ct);
-        Assert.Equal(9, live.Count);
-        Assert.All(live, order => Assert.Equal((Fee, Plov + Fee), (order.DeliveryFee, order.Total)));
-        Assert.False(await db.BonusApplications.AnyAsync(application => application.MenuId == seed.MenuId, Ct));
-
-        // The cancelled order is neither charged nor touched by the close.
-        var charges = await ChargesAsync(seed);
-        Assert.Equal(9, charges.Count);
-        Assert.DoesNotContain(orders[3], charges.Select(charge => charge.OrderId!.Value));
-        var cancelled = await db.Orders.SingleAsync(order => order.Id == orders[3], Ct);
-        Assert.Equal((OrderStatus.Cancelled, Fee), (cancelled.Status, cancelled.DeliveryFee));
-    }
-
-    [Fact]
-    public async Task ElevenOrdersOneCancelled_TenLeft_BonusApplies()
-    {
-        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: 11);
-        await RuleAsync(seed, BonusType.FreeDelivery, 10);
-        var orders = await PlaceEachAsync(seed, 11);
-        await CancelAsync(seed, orders[0]);
-
-        await CloseDueAsync(seed);
-
-        await using var db = fixture.CreateContext(seed.CookId);
-        Assert.Equal(10, await db.BonusApplications.CountAsync(application => application.MenuId == seed.MenuId, Ct));
-        Assert.False(await db.BonusApplications.AnyAsync(application => application.OrderId == orders[0], Ct));
-    }
-
-    [Fact]
-    public async Task HighestReachedDiscount_InactiveAndOtherAddressRulesIgnored()
-    {
-        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: 4);
-        await RuleAsync(seed, BonusType.Discount, 2, percent: 5);
-        var ten = await RuleAsync(seed, BonusType.Discount, 4, percent: 10);
-        await RuleAsync(seed, BonusType.Discount, 3, percent: 50, active: false);
-        await RuleAsync(seed, BonusType.FreeDelivery, 1, addressId: await AddressAsync(seed, "Bank"));
-        await PlaceEachAsync(seed, 4);
-
-        await CloseDueAsync(seed);
-
-        await using var db = fixture.CreateContext(seed.CookId);
-        var rows = await db.Orders.Where(order => order.MenuId == seed.MenuId).ToListAsync(Ct);
-        Assert.All(rows, order => Assert.Equal((Fee, 3_000L, Plov + Fee - 3_000), (order.DeliveryFee, order.Discount, order.Total)));
-        var applications = await db.BonusApplications.Where(application => application.MenuId == seed.MenuId).ToListAsync(Ct);
-        Assert.Equal(4, applications.Count);
-        Assert.All(applications, application => Assert.Equal((ten, 3_000L), (application.RuleId, application.Amount)));
-    }
-
-    [Fact]
-    public async Task ZeroTotalOrder_GetsNoLedgerEntry()
-    {
-        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: 2);
-        await RuleAsync(seed, BonusType.Discount, 1, percent: 100);
-        await RuleAsync(seed, BonusType.FreeDelivery, 1);
-        await PlaceEachAsync(seed, 2);
-
-        var attempt = await CloseDueAsync(seed);
-
-        Assert.Equal((2, 0L, 0), (attempt!.Closed!.Orders, attempt.Closed.Total, attempt.Closed.LedgerEntries));
-        Assert.Empty(await ChargesAsync(seed));
-    }
-
-    /// <summary>
-    /// Step 16: a card receipt the cook confirmed before the close, on an order the close brings to 0 so'm (a 100%
-    /// discount and free delivery): no charge, no payment, no ledger entry, the receipt stays unlinked.
-    /// </summary>
-    [Fact]
-    public async Task ZeroTotalOrder_WithAConfirmedReceipt_WritesNothing()
-    {
-        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: 1);
-        await RuleAsync(seed, BonusType.Discount, 1, percent: 100);
-        await RuleAsync(seed, BonusType.FreeDelivery, 1);
-        var orderId = Assert.Single(await PlaceEachAsync(seed, 1));
-        long receiptId;
-        await using (var db = fixture.CreateContext(seed.CookId))
-        {
-            var order = await db.Orders.SingleAsync(row => row.Id == orderId, Ct);
-            order.PaidStatus = PaidStatus.Paid; // as a confirm before the close leaves it
-            var receipt = new PaymentReceipt
-            {
-                CookId = seed.CookId,
-                CookCustomerId = order.CookCustomerId,
-                OrderId = orderId,
-                Status = ReceiptStatus.Confirmed,
-                AmountAtUpload = order.Total,
-                ConfirmedAmount = order.Total,
-                ObjectKey = $"{seed.CookId}/{Guid.NewGuid():N}",
-                KeyId = "1",
-                SizeBytes = 10,
-                ClientRequestId = Guid.NewGuid(),
-                UploadedBy = seed.OwnerUserId,
-                DecidedBy = seed.OwnerUserId,
-                DecidedAt = _clock.Now,
-            };
-            db.PaymentReceipts.Add(receipt);
-            await db.SaveChangesAsync(Ct);
-            receiptId = receipt.Id;
-        }
-
-        var attempt = await CloseDueAsync(seed);
-
-        Assert.Equal((1, 0L, 0), (attempt!.Closed!.Orders, attempt.Closed.Total, attempt.Closed.LedgerEntries));
-        await using var check = fixture.CreateContext(seed.CookId);
-        Assert.Empty(await check.LedgerEntries.Where(entry => entry.OrderId == orderId).ToListAsync(Ct));
-        Assert.Empty(await check.Payments.Where(payment => payment.CookCustomerId == check.Orders.Single(row => row.Id == orderId).CookCustomerId).ToListAsync(Ct));
-        Assert.Null((await check.PaymentReceipts.SingleAsync(row => row.Id == receiptId, Ct)).PaymentId);
-    }
+    // ---- Close ----
 
     [Fact]
     public async Task Close_MenuClosedOnce_EventRecorded_FailureCounterReset()
@@ -239,7 +64,6 @@ public sealed class MenuCloserTests(PostgresFixture fixture)
     public async Task RunTwice_SecondRunFindsNothing()
     {
         var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: 3);
-        await RuleAsync(seed, BonusType.FreeDelivery, 3);
         await PlaceEachAsync(seed, 3);
 
         Assert.NotNull((await CloseDueAsync(seed))?.Closed);
@@ -247,7 +71,6 @@ public sealed class MenuCloserTests(PostgresFixture fixture)
 
         await using var db = fixture.CreateContext(seed.CookId);
         Assert.Equal(3, (await ChargesAsync(seed)).Count);
-        Assert.Equal(3, await db.BonusApplications.CountAsync(application => application.MenuId == seed.MenuId, Ct));
         Assert.Equal(1, await db.Events.CountAsync(row => row.Type == EventType.MenuClosed, Ct));
     }
 
@@ -255,7 +78,6 @@ public sealed class MenuCloserTests(PostgresFixture fixture)
     public async Task TwoRunsAtOnce_MenuClosedExactlyOnce()
     {
         var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: 5);
-        await RuleAsync(seed, BonusType.FreeDelivery, 5);
         await PlaceEachAsync(seed, 5);
         _clock.Now = seed.DeadlineAt.AddSeconds(1);
         var summaries = 0;
@@ -293,7 +115,6 @@ public sealed class MenuCloserTests(PostgresFixture fixture)
         Assert.Equal(1, summaries);
         await using var check = fixture.CreateContext(seed.CookId);
         Assert.Equal(5, (await ChargesAsync(seed)).Count);
-        Assert.Equal(5, await check.BonusApplications.CountAsync(application => application.MenuId == seed.MenuId, Ct));
         Assert.Equal(1, await check.Events.CountAsync(row => row.Type == EventType.MenuClosed, Ct));
     }
 
@@ -332,15 +153,36 @@ public sealed class MenuCloserTests(PostgresFixture fixture)
     {
         var broken = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: 1);
         var healthy = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: 1);
-        await RuleAsync(broken, BonusType.Discount, 1, rawValue: """{"percent": 0}""");
         await PlaceEachAsync(broken, 1);
         await PlaceEachAsync(healthy, 1);
         _clock.Now = broken.DeadlineAt.AddSeconds(1);
 
-        var attempts = new List<CloseAttempt>();
-        while (await CloseNextAsync([broken.CookId, healthy.CookId], attempts.Select(a => a.MenuId).ToList()) is { } attempt)
+        // The broken cook's ledger write fails (a trigger for that cook only), so its close fails midway.
+        var trigger = $"break_ledger_{broken.CookId}";
+        await using (var setup = new NpgsqlConnection(fixture.ConnectionString))
         {
-            attempts.Add(attempt);
+            await setup.OpenAsync(Ct);
+            await using var create = new NpgsqlCommand(
+                $"CREATE FUNCTION {trigger}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.cook_id = {broken.CookId} THEN RAISE EXCEPTION 'broken'; END IF; RETURN NEW; END $$; "
+                + $"CREATE TRIGGER {trigger} BEFORE INSERT ON ledger_entries FOR EACH ROW EXECUTE FUNCTION {trigger}();",
+                setup);
+            await create.ExecuteNonQueryAsync(Ct);
+        }
+
+        var attempts = new List<CloseAttempt>();
+        try
+        {
+            while (await CloseNextAsync([broken.CookId, healthy.CookId], attempts.Select(a => a.MenuId).ToList()) is { } attempt)
+            {
+                attempts.Add(attempt);
+            }
+        }
+        finally
+        {
+            await using var cleanup = new NpgsqlConnection(fixture.ConnectionString);
+            await cleanup.OpenAsync(Ct);
+            await using var drop = new NpgsqlCommand($"DROP TRIGGER {trigger} ON ledger_entries; DROP FUNCTION {trigger}();", cleanup);
+            await drop.ExecuteNonQueryAsync(Ct);
         }
 
         Assert.Equal(2, attempts.Count);
@@ -455,10 +297,9 @@ public sealed class MenuCloserTests(PostgresFixture fixture)
     // ---- Late phone order and cancel after the close (step 7 decision 5) ----
 
     [Fact]
-    public async Task LateCookOrder_OnClosedMenu_ChargedAtOnceWithoutBonus_CustomerRefused()
+    public async Task LateCookOrder_OnClosedMenu_ChargedAtOnce_CustomerRefused()
     {
         var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: 3);
-        await RuleAsync(seed, BonusType.FreeDelivery, 2);
         await PlaceEachAsync(seed, 2);
         await CloseDueAsync(seed);
 
@@ -472,16 +313,12 @@ public sealed class MenuCloserTests(PostgresFixture fixture)
         Assert.Equal((OrderStatus.Preparing, Fee, Plov + Fee), (late.Order!.Status, late.Order.DeliveryFee, late.Order.Total));
         var charge = Assert.Single(await ChargesAsync(seed), entry => entry.OrderId == late.Order.Id);
         Assert.Equal(-(Plov + Fee), charge.Amount);
-        await using var db = fixture.CreateContext(seed.CookId);
-        Assert.False(await db.BonusApplications.AnyAsync(application => application.OrderId == late.Order.Id, Ct));
-        Assert.Equal(2, await db.BonusApplications.CountAsync(Ct)); // the closed menu's bonuses stay as they were
     }
 
     [Fact]
-    public async Task CancelAfterClose_ChargeReversed_BonusesKept_PortionsReleased_OnlyOnce()
+    public async Task CancelAfterClose_ChargeReversed_TheOtherOrderKept_PortionsReleased_OnlyOnce()
     {
         var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: 5, customers: 2);
-        await RuleAsync(seed, BonusType.FreeDelivery, 2);
         var orders = await PlaceEachAsync(seed, 2);
         await CloseDueAsync(seed);
 
@@ -498,9 +335,8 @@ public sealed class MenuCloserTests(PostgresFixture fixture)
         Assert.Equal(OrderStatus.Cancelled, repeat.Order!.Status);
         await using var db = fixture.CreateContext(seed.CookId);
         var entries = await db.LedgerEntries.Where(entry => entry.OrderId == orders[0]).OrderBy(entry => entry.Id).ToListAsync(Ct);
-        Assert.Equal([(LedgerEntryType.OrderCharge, -Plov), (LedgerEntryType.Adjustment, Plov)], entries.Select(entry => (entry.Type, entry.Amount)));
-        Assert.Equal(2, await db.BonusApplications.CountAsync(Ct)); // not recomputed: the other order keeps free delivery
-        Assert.Equal(0L, (await db.Orders.SingleAsync(order => order.Id == orders[1], Ct)).DeliveryFee);
+        Assert.Equal([(LedgerEntryType.OrderCharge, -(Plov + Fee)), (LedgerEntryType.Adjustment, Plov + Fee)], entries.Select(entry => (entry.Type, entry.Amount)));
+        Assert.Equal(Fee, (await db.Orders.SingleAsync(order => order.Id == orders[1], Ct)).DeliveryFee); // not recomputed
         Assert.Equal(1, (await db.DailyMenuItems.SingleAsync(item => item.Id == seed.PlovItemId, Ct)).SoldCount);
         Assert.Equal(0, (await CustomerDebt.ComputeAsync(db, seed.Customers[0], Ct)).Total);
     }
@@ -562,30 +398,4 @@ public sealed class MenuCloserTests(PostgresFixture fixture)
         return await db.LedgerEntries.Where(entry => entry.Type == LedgerEntryType.OrderCharge).ToListAsync(Ct);
     }
 
-    private async Task<long> RuleAsync(
-        OrderSeed seed, BonusType type, int threshold, int? percent = null, long? addressId = null, bool active = true, string? rawValue = null)
-    {
-        await using var db = fixture.CreateContext(seed.CookId);
-        var rule = new BonusRule
-        {
-            CookId = seed.CookId,
-            AddressId = addressId,
-            Type = type,
-            Threshold = threshold,
-            Active = active,
-            Value = rawValue ?? (percent is int p ? $$"""{"percent": {{p}}}""" : null),
-        };
-        db.BonusRules.Add(rule);
-        await db.SaveChangesAsync(Ct);
-        return rule.Id;
-    }
-
-    private async Task<long> AddressAsync(OrderSeed seed, string name)
-    {
-        await using var db = fixture.CreateContext(seed.CookId);
-        var address = new Domain.Cooks.Address { CookId = seed.CookId, Name = name, Lat = 41.3111, Lng = 69.2797, DeliveryFee = Fee };
-        db.Addresses.Add(address);
-        await db.SaveChangesAsync(Ct);
-        return address.Id;
-    }
 }

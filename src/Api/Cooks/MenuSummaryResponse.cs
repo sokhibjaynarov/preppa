@@ -20,9 +20,10 @@ public sealed record SummaryComponentResponse(long DishId, string Name, int Qty)
 /// <summary>An order line on the packing list; a set carries its composition (each dish's count in one set).</summary>
 public sealed record SummaryPackingLine(long MenuItemId, string Name, int Qty, bool IsSet, List<SummaryComponentResponse> Components);
 
+/// <param name="Fulfillment">Taxi marks the order (the cook sends a taxi); pickup orders are listed apart.</param>
 public sealed record SummaryPackingOrder(
-    long OrderId, string CustomerName, List<SummaryPackingLine> Items, string? Comment, List<string> Gifts, long Total,
-    OrderPaymentMethod PaymentMethod, PaidStatus PaidStatus, bool Late);
+    long OrderId, string CustomerName, List<SummaryPackingLine> Items, string? Comment, long Total,
+    OrderPaymentMethod PaymentMethod, PaidStatus PaidStatus, bool Late, OrderFulfillment Fulfillment = OrderFulfillment.Delivery);
 
 /// <summary>One stop of the delivery list (<see cref="SummaryAddress"/>): from the orders' address copies.</summary>
 /// <param name="Name">Null when <paramref name="Hidden"/>.</param>
@@ -39,10 +40,11 @@ public sealed record SummaryAddressResponse(
     string? Apartment, string? Landmark, string? Note, string? ContactName, string? ContactPhone,
     int Orders, long Total, long Cash, List<SummaryPackingOrder> Packing, bool Hidden);
 
-/// <param name="Final">The menu has closed: bonuses are applied and the lists are final.</param>
+/// <param name="Final">The menu has closed: the lists are final.</param>
+/// <param name="Pickup">19-qadam: the orders customers pick up, by customer (never a delivery stop).</param>
 public sealed record MenuSummaryResponse(
     long MenuId, DateOnly Date, MenuStatus Status, bool Final, int Orders, long Total,
-    List<SummaryKitchenLine> Kitchen, List<SummaryAddressResponse> Addresses, List<SummarySetLine> Sets)
+    List<SummaryKitchenLine> Kitchen, List<SummaryAddressResponse> Addresses, List<SummarySetLine> Sets, List<SummaryPackingOrder> Pickup)
 {
     /// <summary>
     /// The Mini App's "Xulosa" screen: the same data as the bot summary, as <paramref name="viewer"/> may see it
@@ -70,20 +72,23 @@ public sealed record MenuSummaryResponse(
                     address.Id, place.Kind, place.Name, place.Lat, place.Lng, place.AddressText, place.Entrance, place.Floor,
                     place.Apartment, place.Landmark, place.Note, address.ContactName, viewer.Phone(address.ContactPhone),
                     orders.Count, orders.Sum(order => order.Total), data.CashFor(address.Id),
-                    orders.Select(order => new SummaryPackingOrder(
-                        order.Id,
-                        order.CustomerName,
-                        order.Lines.Select(line => new SummaryPackingLine(
-                            line.MenuItemId, line.Name, line.Qty, line.IsSet,
-                            line.Components.Select(component => new SummaryComponentResponse(component.DishId, component.Name, component.Qty)).ToList())).ToList(),
-                        order.Comment,
-                        [.. order.Gifts],
-                        order.Total,
-                        order.PaymentMethod,
-                        order.PaidStatus,
-                        Late: data.Menu.ClosedAt is { } closedAt && order.CreatedAt > closedAt)).ToList(),
+                    orders.Select(order => Packing(data, order)).ToList(),
                     place.Hidden);
             }).ToList(),
-            data.SoldSets.Select(line => new SummarySetLine(line.MenuItemId, line.Name, line.Qty)).ToList());
+            data.SoldSets.Select(line => new SummarySetLine(line.MenuItemId, line.Name, line.Qty)).ToList(),
+            data.PickupOrders.Select(order => Packing(data, order)).ToList());
     }
+
+    private static SummaryPackingOrder Packing(SummaryData data, SummaryOrder order) => new(
+        order.Id,
+        order.CustomerName,
+        order.Lines.Select(line => new SummaryPackingLine(
+            line.MenuItemId, line.Name, line.Qty, line.IsSet,
+            line.Components.Select(component => new SummaryComponentResponse(component.DishId, component.Name, component.Qty)).ToList())).ToList(),
+        order.Comment,
+        order.Total,
+        order.PaymentMethod,
+        order.PaidStatus,
+        Late: data.Menu.ClosedAt is { } closedAt && order.CreatedAt > closedAt,
+        order.Fulfillment);
 }

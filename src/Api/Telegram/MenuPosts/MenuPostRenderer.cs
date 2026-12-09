@@ -4,7 +4,6 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Oshpazim.Domain;
-using Oshpazim.Domain.Bonuses;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
@@ -28,7 +27,7 @@ public sealed record RenderedMenuPost(string Text, IReadOnlyList<string> PhotoKe
 
 /// <summary>
 /// Builds one group's menu post (SPEC "Menyu posti"): in the group's language, the dishes with prices, portions left
-/// and "tugadi", the deadline and delivery window, and the bonus progress of the addresses linked to this group only.
+/// and "tugadi", the deadline and delivery window (the address bonus lines went with 19-qadam).
 /// The button is a url button (web_app buttons do not work in groups): the Main Mini App link when the bot has one,
 /// else the two-click <c>?start=...</c> path. Both carry the menu and the signed group ref
 /// (<c>m_&lt;menuId&gt;_g_&lt;groupId&gt;_&lt;signature&gt;</c>, <see cref="GroupRefs"/>), so the Mini App offers only this
@@ -44,7 +43,7 @@ public sealed class MenuPostRenderer(OshpazimDbContext db, GroupRefs groupRefs, 
     public const int MaxText = 4096;
 
     /// <param name="maxLength">
-    /// The text must fit (a photo caption: <see cref="MaxCaption"/>). Over it, the bonus lines go first, then the sets'
+    /// The text must fit (a photo caption: <see cref="MaxCaption"/>). Over it, the sets'
     /// "↳" composition lines, then lines from the end (an "…" line marks the cut; sets come first, so separate dishes go
     /// first); the title and the deadline always stay.
     /// </param>
@@ -138,8 +137,7 @@ public sealed class MenuPostRenderer(OshpazimDbContext db, GroupRefs groupRefs, 
             times.Add(Fill(texts, "menu_post.delivery", ("from", Time(from)), ("to", Time(to))));
         }
 
-        var bonusLines = await BonusLinesAsync(menu.CookId, menuId, groupId, texts, cancellationToken);
-        var text = Fit(title, lines, times, bonusLines, maxLength);
+        var text = Fit(title, lines, times, maxLength);
 
         var payload = StartPayload(menuId, groupRefs.Create(groupId));
         var link = bot.HasMainWebApp == true
@@ -175,30 +173,19 @@ public sealed class MenuPostRenderer(OshpazimDbContext db, GroupRefs groupRefs, 
 
     private sealed record PostLine(string Text, LineKind Kind);
 
-    private static string Fit(string title, List<PostLine> lines, List<string> times, List<string> bonus, int maxLength)
+    private static string Fit(string title, List<PostLine> lines, List<string> times, int maxLength)
     {
-        static string Compose(string title, IEnumerable<string> lines, List<string> times, List<string> bonus)
+        static string Compose(string title, IEnumerable<string> lines, List<string> times)
         {
             var blocks = new List<string> { title, string.Join('\n', lines), string.Join('\n', times) };
-            if (bonus.Count > 0)
-            {
-                blocks.Add(string.Join('\n', bonus));
-            }
-
             return string.Join("\n\n", blocks.Where(block => block.Length > 0));
         }
 
         var all = lines.Select(line => line.Text).ToList();
-        var full = Compose(title, all, times, bonus);
+        var full = Compose(title, all, times);
         if (full.Length <= maxLength)
         {
             return full;
-        }
-
-        var withComposition = Compose(title, all, times, []);
-        if (withComposition.Length <= maxLength)
-        {
-            return withComposition;
         }
 
         var items = lines.Where(line => line.Kind != LineKind.Component).ToList();
@@ -221,68 +208,15 @@ public sealed class MenuPostRenderer(OshpazimDbContext db, GroupRefs groupRefs, 
                 shown = kept.Select(line => line.Text).Append("…");
             }
 
-            var text = Compose(title, shown, times, []);
+            var text = Compose(title, shown, times);
             if (text.Length <= maxLength)
             {
                 return text;
             }
         }
 
-        return Compose(title, ["…"], times, [])[..Math.Min(maxLength, Compose(title, ["…"], times, []).Length)];
-    }
-
-    /// <summary>
-    /// One line per active bonus rule of each shared address linked to the group (never a personal one) (address rules and all-address rules), with
-    /// that address's live orders on this menu. No linked address: no lines at all, so no company sees another's.
-    /// </summary>
-    private async Task<List<string>> BonusLinesAsync(
-        long cookId, long menuId, long groupId, Dictionary<string, string> texts, CancellationToken cancellationToken)
-    {
-        var addresses = await Rows(db.GroupAddresses).Where(link => link.GroupId == groupId)
-            .Join(Rows(db.Addresses).Where(address => address.Active && address.Kind == AddressKind.Shared), link => link.AddressId, address => address.Id, (_, address) => new { address.Id, address.Name })
-            .OrderBy(address => address.Name)
-            .ToListAsync(cancellationToken);
-        if (addresses.Count == 0)
-        {
-            return [];
-        }
-
-        var addressIds = addresses.Select(address => address.Id).ToList();
-        var counts = await Rows(db.Orders)
-            .Where(order => order.MenuId == menuId && order.Status != OrderStatus.Cancelled && addressIds.Contains(order.AddressId))
-            .GroupBy(order => order.AddressId)
-            .Select(group => new { AddressId = group.Key, Count = group.Count() })
-            .ToDictionaryAsync(row => row.AddressId, row => row.Count, cancellationToken);
-        var rules = await Rows(db.BonusRules).Where(rule => rule.CookId == cookId && rule.Active)
-            .OrderBy(rule => rule.Type).ThenBy(rule => rule.Threshold)
-            .ToListAsync(cancellationToken);
-
-        var lines = new List<string>();
-        foreach (var address in addresses)
-        {
-            var count = counts.GetValueOrDefault(address.Id);
-            foreach (var rule in rules.Where(rule => rule.AddressId is null || rule.AddressId == address.Id))
-            {
-                var key = "menu_post.bonus." + rule.Type switch
-                {
-                    BonusType.FreeDelivery => "free_delivery",
-                    BonusType.Gift => "gift",
-                    _ => "discount",
-                };
-                var (gift, percent) = ReadValue(rule.Value);
-                lines.Add(Fill(
-                    texts,
-                    count >= rule.Threshold ? key + ".reached" : key,
-                    ("address", address.Name),
-                    ("count", count.ToString(CultureInfo.InvariantCulture)),
-                    ("threshold", rule.Threshold.ToString(CultureInfo.InvariantCulture)),
-                    ("left", Math.Max(0, rule.Threshold - count).ToString(CultureInfo.InvariantCulture)),
-                    ("gift", gift ?? ""),
-                    ("percent", percent?.ToString(CultureInfo.InvariantCulture) ?? "")));
-            }
-        }
-
-        return lines;
+        var last = Compose(title, ["…"], times);
+        return last[..Math.Min(maxLength, last.Length)];
     }
 
     /// <summary>Every <c>menu_post.*</c> text in one query: the cook's own beats shared, the language beats Uzbek.</summary>
@@ -310,19 +244,6 @@ public sealed class MenuPostRenderer(OshpazimDbContext db, GroupRefs groupRefs, 
         }
 
         return text.ToString();
-    }
-
-    private static (string? Gift, int? Percent) ReadValue(string? value)
-    {
-        if (value is null)
-        {
-            return (null, null);
-        }
-
-        using var json = JsonDocument.Parse(value);
-        return (
-            json.RootElement.TryGetProperty("text", out var text) ? text.GetString() : null,
-            json.RootElement.TryGetProperty("percent", out var percent) ? percent.GetInt32() : null);
     }
 
     private static string Time(DateTimeOffset instant) =>

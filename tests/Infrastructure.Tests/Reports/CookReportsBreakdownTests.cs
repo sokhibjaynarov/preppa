@@ -72,7 +72,7 @@ public sealed class CookReportsBreakdownTests(PostgresFixture fixture)
     {
         var clock = new TestClock(OrderSeed.Now);
         var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: 6);
-        var bank = await OrderSeed.AddSharedAddressAsync(fixture, seed.CookId, Ct, name: "Bank", fee: 7_000);
+        var bank = await OrderSeed.AddSharedAddressAsync(fixture, seed.CookId, Ct, name: "Bank");
         var home3 = await OrderSeed.AddPersonalAddressAsync(fixture, seed.CookId, seed.Customers[3], Ct, name: "Uyim");
         var home4 = await OrderSeed.AddPersonalAddressAsync(fixture, seed.CookId, seed.Customers[4], Ct, name: "Ishxona");
         var menu = await ReportSeed.MenuAsync(fixture, seed, clock, Monday, Ct);
@@ -107,7 +107,7 @@ public sealed class CookReportsBreakdownTests(PostgresFixture fixture)
     {
         var clock = new TestClock(OrderSeed.Now);
         var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: 2);
-        var bank = await OrderSeed.AddSharedAddressAsync(fixture, seed.CookId, Ct, name: "Bank", fee: 7_000);
+        var bank = await OrderSeed.AddSharedAddressAsync(fixture, seed.CookId, Ct, name: "Bank");
         var menu = await ReportSeed.MenuAsync(fixture, seed, clock, Monday, Ct);
         await ReportSeed.OrderAsync(fixture, seed, clock, menu.MenuId, seed.Customers[0], Ct, plov: 1, itemPlov: menu.PlovItemId);
         await ReportSeed.OrderAsync(fixture, seed, clock, menu.MenuId, seed.Customers[1], Ct, plov: 2, itemPlov: menu.PlovItemId, addressId: bank);

@@ -9,7 +9,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Oshpazim.Api.Auth;
 using Oshpazim.Api.Tests.Customers;
 using Oshpazim.Api.Tests.Deadlines;
-using Oshpazim.Domain.Bonuses;
 using Oshpazim.Domain.Users;
 using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
@@ -48,7 +47,7 @@ public sealed class ImpersonationPrivacyTests(ApiPostgresFixture fixture)
     /// (<see cref="CustomerPhone"/>) to a personal address whose every field carries <see cref="Sentinel"/>.
     /// </summary>
     private sealed record World(
-        CustomerWorld Base, long PhoneCustomerId, long PersonalAddressId, long PersonalOrderId, long SharedOrderId, long RuleId,
+        CustomerWorld Base, long PhoneCustomerId, long PersonalAddressId, long PersonalOrderId, long SharedOrderId,
         string TelegramCustomerPhone, long ReceiptId)
     {
         public long CookId => Base.Cook.CookId;
@@ -252,7 +251,6 @@ public sealed class ImpersonationPrivacyTests(ApiPostgresFixture fixture)
         var services = fixture.Services;
         var world = await CustomerApi.SeedWorldAsync(services, plovLimit: 10);
         var (telegramCustomer, sharedOrderId) = await DeadlineWorld.OrderAsync(fixture, world, "Dilnoza");
-        var ruleId = await DeadlineWorld.RuleAsync(services, world.Cook.CookId, BonusType.Gift, 1, """{"text": "Kompot"}""");
 
         using var cook = DeadlineWorld.CookClient(fixture, world.Cook);
         var customer = await ReadAsync(await cook.PostAsJsonAsync("/api/cook/customers", new { name = CustomerName, phone = "90 123 45 67" }, Ct));
@@ -297,7 +295,7 @@ public sealed class ImpersonationPrivacyTests(ApiPostgresFixture fixture)
         var phoneUserId = await DeadlineWorld.WithDbAsync(services, db => db.CookCustomers.IgnoreQueryFilters([TenantFilter.Name])
             .Where(profile => profile.Id == customerId).Select(profile => profile.UserId).SingleAsync(Ct));
         var receiptId = await Receipts.ReceiptSeed.AddAsync(services, world.Cook.CookId, customerId, personalOrderId, phoneUserId);
-        return new World(world, customerId, homeId, personalOrderId, sharedOrderId, ruleId, telegramPhone, receiptId);
+        return new World(world, customerId, homeId, personalOrderId, sharedOrderId, telegramPhone, receiptId);
     }
 
     /// <summary>
@@ -349,7 +347,6 @@ public sealed class ImpersonationPrivacyTests(ApiPostgresFixture fixture)
         var values = new Dictionary<string, long>(StringComparer.Ordinal)
         {
             ["/api/cook/addresses/{id:long}"] = world.Base.AddressId,
-            ["/api/cook/bonus-rules/{id:long}"] = world.RuleId,
             ["/api/cook/customers/{id:long}"] = world.PhoneCustomerId,
             ["/api/cook/customers/{id:long}/addresses/{addressId:long}"] = world.PersonalAddressId,
             ["/api/cook/dishes/{id:long}"] = world.Base.PlovDishId,

@@ -41,15 +41,6 @@ public sealed class Cook
     /// <summary>Default delivery window end, Asia/Tashkent time of day.</summary>
     public TimeOnly? DefaultDeliveryTo { get; set; }
 
-    /// <summary>Delivery fee to a customer's personal address, whole so'm (a shared address has its own fee).</summary>
-    public long DefaultDeliveryFee { get; set; }
-
-    /// <summary>
-    /// When the cook first saved <see cref="DefaultDeliveryFee"/> on purpose (0 = free delivery counts); null until then.
-    /// The start checklist's delivery-fee step is done by this, not by the fee being above the default 0.
-    /// </summary>
-    public DateTimeOffset? DefaultDeliveryFeeSetAt { get; set; }
-
     /// <summary>Payment details shown to customers, raw JSON (jsonb).</summary>
     public string? PaymentDetails { get; set; }
 
