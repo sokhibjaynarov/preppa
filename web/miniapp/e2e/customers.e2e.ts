@@ -53,3 +53,23 @@ for (const width of WIDTHS) {
     })
   })
 }
+
+// The card's "Aloqa" rows: a long address name (up to 100 characters) wraps on the right; the "Manzil" label stays on one
+// line instead of being squeezed into one letter per line.
+const longAddress = "Kapitalbank bosh ofisi binosi, 5-qavat, chap qanot, buxgalteriya bo'limi yonidagi xona, kirish 3"
+
+for (const width of WIDTHS) {
+  test.describe(`customer card contact ${width}px`, () => {
+    test('a long address does not squeeze the address label', async ({ page }) => {
+      await openApp(page, width, { ...cook, '/api/cook/customers/1/debt': { ...card, addressName: longAddress } })
+      await page.getByRole('navigation').getByRole('button', { name: "Ko'proq", exact: true }).click()
+      await page.getByText('Mijozlar', { exact: true }).click()
+      await page.getByRole('button', { name: /Dilnoza/ }).click()
+      const contact = page.getByRole('list', { name: 'Aloqa' })
+      const label = contact.getByText('Manzil', { exact: true })
+      await expect(label).toBeVisible()
+      const [labelBox, phoneBox] = await Promise.all([label.boundingBox(), contact.getByText('Telefon', { exact: true }).boundingBox()])
+      expect(labelBox!.height, 'the address label is one line, like the phone label').toBeLessThanOrEqual(phoneBox!.height + 1)
+    })
+  })
+}

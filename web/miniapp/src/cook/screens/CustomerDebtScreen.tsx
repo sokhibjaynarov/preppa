@@ -22,14 +22,18 @@ const digitsOf = (value: string) => value.replace(/\D/g, '').slice(0, 10)
 
 const spaced = (digits: string) => (digits === '' ? '' : money(Number(digits)))
 
-function Line({ label, value, sub }: { label: ReactNode; value: ReactNode; sub?: ReactNode }) {
+/**
+ * `wrapValue`: the value is text that may be long (an address name, up to 100 characters), so it may shrink and wrap on
+ * the right while the short label keeps its width. Money values keep `shrink-0` and never wrap.
+ */
+function Line({ label, value, sub, wrapValue = false }: { label: ReactNode; value: ReactNode; sub?: ReactNode; wrapValue?: boolean }) {
   return (
-    <li className="flex min-h-11 items-center gap-3 px-4 py-3">
-      <span className="min-w-0 flex-1 break-words">
+    <li className={`flex min-h-11 gap-3 px-4 py-3 ${wrapValue ? 'items-start' : 'items-center'}`}>
+      <span className={`${wrapValue ? 'shrink-0' : 'min-w-0 flex-1'} break-words`}>
         <span className="block">{label}</span>
         {sub && <span className="mt-0.5 block text-[13px] leading-snug text-tg-hint">{sub}</span>}
       </span>
-      <span className="shrink-0 font-semibold tabular-nums">{value}</span>
+      <span className={`${wrapValue ? 'min-w-0 flex-1 break-words text-right' : 'shrink-0'} font-semibold tabular-nums`}>{value}</span>
     </li>
   )
 }
@@ -146,7 +150,7 @@ export function CustomerDebtScreen({ id }: { id: number }) {
           </Hero>
           <List label={t('customerContactTitle')}>
             {detail.phone && <Line label={t('customerPhoneLabel')} value={detail.phone.includes('*') ? detail.phone : <a className="text-tg-link" href={`tel:${detail.phone}`}>{detail.phone}</a>} />}
-            {detail.addressName && <Line label={t('customerAddressLabel')} value={detail.addressName} />}
+            {detail.addressName && <Line wrapValue label={t('customerAddressLabel')} value={detail.addressName} />}
             <Row>
               <span className="text-[13px] text-tg-hint">{detail.managedByCook ? t('customerKindPhone') : t('customerKindTelegram')}</span>
             </Row>
