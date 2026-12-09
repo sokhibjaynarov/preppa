@@ -115,6 +115,18 @@ describe('Mijozlar', () => {
     expect(await screen.findByText("To'lanmagan summasi bor mijoz yo'q")).toBeInTheDocument()
   })
 
+  it('does not say "no customers yet" on the paid chip when there are customers, only unpaid ones', async () => {
+    const user = userEvent.setup()
+    const { api } = fakeApi({ 'GET /api/cook/customers?sort=debt': [dilnoza, jasur] })
+    renderCook(api, { name: 'customers' })
+    await list()
+
+    await user.click(screen.getByRole('button', { name: "To'langan 0" }))
+
+    expect(await screen.findByText("Hamma mijozlarda to'lanmagan summa bor")).toBeInTheDocument()
+    expect(screen.queryByText("Mijozlar hali yo'q")).not.toBeInTheDocument()
+  })
+
   it('searches on the server, without the old debtOnly switch, and hides the totals while searching', async () => {
     const user = userEvent.setup()
     const { api, calls } = fakeApi({

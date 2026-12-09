@@ -496,6 +496,7 @@ export const en: Record<MessageKey, string> = {
   customersSearch: 'Name or phone',
   customersEmpty: 'No customers yet',
   customersNoDebtors: 'No customers with an unpaid amount',
+  customersAllUnpaid: 'Every customer has an unpaid amount',
   customersNotFound: 'No one found',
   customerNoDebt: 'All paid',
   customerDebtTotal: 'Unpaid',

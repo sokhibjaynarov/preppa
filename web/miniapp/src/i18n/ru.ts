@@ -496,6 +496,7 @@ export const ru: Record<MessageKey, string> = {
   customersSearch: 'Имя или телефон',
   customersEmpty: 'Клиентов пока нет',
   customersNoDebtors: 'Клиентов с неоплаченной суммой нет',
+  customersAllUnpaid: 'Неоплаченная сумма есть у всех клиентов',
   customersNotFound: 'Никто не найден',
   customerNoDebt: 'Всё оплачено',
   customerDebtTotal: 'Не оплачено',

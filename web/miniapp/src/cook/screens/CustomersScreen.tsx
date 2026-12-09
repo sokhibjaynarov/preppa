@@ -59,7 +59,7 @@ export function CustomersScreen() {
       {customers.isPending && <Loading />}
       <ErrorText error={customers.error} onRetry={() => void customers.refetch()} />
       {customers.data && shown.length === 0 && (
-        <Empty text={t(query.trim() ? 'customersNotFound' : filter === 'unpaid' ? 'customersNoDebtors' : 'customersEmpty')} />
+        <Empty text={t(query.trim() ? 'customersNotFound' : filter === 'unpaid' ? 'customersNoDebtors' : filter === 'paid' && all.length > 0 ? 'customersAllUnpaid' : 'customersEmpty')} />
       )}
       {shown.length > 0 && (
         <List label={t('customersTitle')}>

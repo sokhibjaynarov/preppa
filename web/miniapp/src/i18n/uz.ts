@@ -494,6 +494,7 @@ export const uz = {
   customersSearch: 'Ism yoki telefon',
   customersEmpty: "Mijozlar hali yo'q",
   customersNoDebtors: "To'lanmagan summasi bor mijoz yo'q",
+  customersAllUnpaid: "Hamma mijozlarda to'lanmagan summa bor",
   customersNotFound: 'Hech kim topilmadi',
   customerNoDebt: "Hammasi to'langan",
   customerDebtTotal: "To'lanmagan",
