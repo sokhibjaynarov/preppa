@@ -98,7 +98,13 @@ function Ownerless({ cook, state }: { cook: CookDetail; state: HandoverState }) 
           </Heading>
           <OwnerlessBadge />
         </HStack>
-        <Text textWrap="pretty">{shownLink ? t('cook.handover.howItWorks') : t('cook.handover.description')}</Text>
+        <Text textWrap="pretty">
+          {shownLink
+            ? t('cook.handover.howItWorks')
+            : cook.botUsername
+              ? t('cook.handover.descriptionWithBot', { bot: `@${cook.botUsername}` })
+              : t('cook.handover.description')}
+        </Text>
 
         {create.isError && phoneError === undefined && (
           <Banner

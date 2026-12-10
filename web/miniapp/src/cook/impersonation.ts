@@ -45,10 +45,10 @@ export function readOnlyApi(api: ApiClient): ApiClient {
  * Any 401 means the session is over ("Chiqish" elsewhere, 30 minutes, the admin removed or their role changed): the
  * server adds `impersonation_ended` only sometimes, so the status alone decides.
  */
-export function endsOnUnauthorized(api: ApiClient, onEnded: () => void): ApiClient {
+export function endsOnUnauthorized(api: ApiClient, onEnded: () => void, code?: string): ApiClient {
   function watch<T>(request: Promise<T>): Promise<T> {
     return request.catch((error: unknown) => {
-      if (error instanceof ApiError && error.status === 401) onEnded()
+      if (error instanceof ApiError && error.status === 401 && (code === undefined || error.code === code)) onEnded()
       throw error
     })
   }

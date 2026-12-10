@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { ApiError, createApiClient } from './api/client.ts'
 import type { ApiClient } from './api/client.ts'
 import type { ImpersonationInfo, MiniAppSession } from './auth/authApi.ts'
@@ -34,7 +34,19 @@ type PreviewSession = { token: string; expiresAt: string }
  * the cook's token). The cook's own token is not a customer session; the server refuses every customer write of the
  * preview token (403 `cook_preview`). A fresh session each time the view opens.
  */
-function CustomerPreview({ cookApi, launch, botId, onExit }: { cookApi: ApiClient; launch: CustomerLaunch; botId: number | null; onExit: () => void }) {
+function CustomerPreview({
+  cookApi,
+  launch,
+  botId,
+  onExit,
+  onOwnerChanged,
+}: {
+  cookApi: ApiClient
+  launch: CustomerLaunch
+  botId: number | null
+  onExit: () => void
+  onOwnerChanged: () => void
+}) {
   const session = useQuery({
     queryKey: ['preview-session'],
     queryFn: () => cookApi.post<PreviewSession>('/api/auth/miniapp/preview'),
@@ -43,7 +55,10 @@ function CustomerPreview({ cookApi, launch, botId, onExit }: { cookApi: ApiClien
     retry: false,
   })
   const token = session.data?.token
-  const previewApi = useMemo(() => (token ? createApiClient(token) : null), [token])
+  const previewApi = useMemo(
+    () => (token ? endsOnUnauthorized(createApiClient(token), onOwnerChanged, OWNER_CHANGED) : null),
+    [token, onOwnerChanged],
+  )
 
   if (session.error) {
     return (
@@ -59,12 +74,27 @@ function CustomerPreview({ cookApi, launch, botId, onExit }: { cookApi: ApiClien
   return <CustomerApp api={previewApi} launch={launch} botId={botId} preview onExitPreview={onExit} />
 }
 
+/** 401 code of a cook token whose user no longer owns the cook ("Egasini bo'shatish" in the admin panel). */
+const OWNER_CHANGED = 'cook_owner_changed'
+
 function SignedIn({ token, isCook }: { token: string; isCook: boolean }) {
   const [queryClient] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 5_000 } } }))
-  const api = useMemo(() => createApiClient(token), [token])
+  const [ownerChanged, setOwnerChanged] = useState(false)
+  const onOwnerChanged = useCallback(() => setOwnerChanged(true), [])
+  const api = useMemo(
+    () => (isCook ? endsOnUnauthorized(createApiClient(token), onOwnerChanged, OWNER_CHANGED) : createApiClient(token)),
+    [token, isCook, onOwnerChanged],
+  )
   const [botId] = useState(() => readBotId(window.location.search))
   const [launch] = useState(() => parseLaunch(window.location.search, readStartParam(), botId))
   const [preview, setPreview] = useState(false)
+
+  useEffect(() => {
+    if (ownerChanged) queryClient.clear()
+  }, [ownerChanged, queryClient])
+
+  // The panel's data is no longer theirs: nothing loaded stays on screen; reopening signs them in as what they are now.
+  if (ownerChanged) return <Notice text={t('code_cook_owner_changed')} />
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -72,7 +102,7 @@ function SignedIn({ token, isCook }: { token: string; isCook: boolean }) {
         {!isCook ? (
           <CustomerApp api={api} launch={launch} botId={botId} />
         ) : preview ? (
-          <CustomerPreview cookApi={api} launch={launch} botId={botId} onExit={() => setPreview(false)} />
+          <CustomerPreview cookApi={api} launch={launch} botId={botId} onExit={() => setPreview(false)} onOwnerChanged={onOwnerChanged} />
         ) : (
           <CookApp api={api} initialRoute={cookLaunchRoutes(launch.page)} onCustomerPreview={() => setPreview(true)} />
         )}

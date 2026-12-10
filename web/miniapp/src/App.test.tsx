@@ -45,3 +45,47 @@ describe('App roles', () => {
     expect(await screen.findByRole('navigation', { name: 'Oshpaz paneli' })).toBeInTheDocument()
   })
 })
+
+describe('App after "Egasini bo\'shatish"', () => {
+  it('a cook token answered 401 cook_owner_changed shows "no longer the owner" instead of the panel', async () => {
+    const { t } = await import('./i18n/index.ts')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ code: 'cook_owner_changed' }), {
+            status: 401,
+            headers: { 'Content-Type': 'application/problem+json' },
+          }),
+        ),
+      ),
+    )
+    const { AuthContext } = await import('./auth/useAuth.ts')
+    const session = { token: 't', expiresAt: '2099-01-01T00:00:00Z', userId: 1, cookId: 1, roles: ['cook' as const] }
+
+    render(
+      <AuthContext value={{ status: 'ready', session }}>
+        <App />
+      </AuthContext>,
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('code_cook_owner_changed'))
+    expect(screen.queryByRole('navigation', { name: 'Oshpaz paneli' })).not.toBeInTheDocument()
+  })
+
+  it('another 401 of a cook token does not end the panel', async () => {
+    const { t } = await import('./i18n/index.ts')
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ code: 'other' }), { status: 401 }))))
+    const { AuthContext } = await import('./auth/useAuth.ts')
+    const session = { token: 't', expiresAt: '2099-01-01T00:00:00Z', userId: 1, cookId: 1, roles: ['cook' as const] }
+
+    render(
+      <AuthContext value={{ status: 'ready', session }}>
+        <App />
+      </AuthContext>,
+    )
+
+    expect(await screen.findByRole('navigation', { name: 'Oshpaz paneli' })).toBeInTheDocument()
+    expect(screen.queryByText(t('code_cook_owner_changed'))).not.toBeInTheDocument()
+  })
+})

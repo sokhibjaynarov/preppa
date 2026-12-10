@@ -77,18 +77,37 @@ public sealed class JwtAuthenticationTests(ApiPostgresFixture fixture)
     [Fact]
     public async Task Me_WithHandBuiltTokenSignedByApiKey_ReturnsClaims()
     {
-        using var client = fixture.CreateClient(TestTokens.Sign(TestTokens.MiniAppClaims("customer", "cook")));
+        // A cook token is checked against the cook's owner on every request: the claims name a real cook and its owner.
+        var cook = await ApiSeed.SeedCookAsync(fixture.Services);
+        var claims = TestTokens.MiniAppClaims("customer", "cook");
+        claims["sub"] = cook.OwnerUserId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        claims["tg_id"] = cook.OwnerTelegramId;
+        claims["cook_id"] = cook.CookId;
+        claims["bot_id"] = cook.BotId;
+        using var client = fixture.CreateClient(TestTokens.Sign(claims));
 
         using var response = await client.GetAsync("/api/me", Ct);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
         var me = body.RootElement;
-        Assert.Equal(TestTokens.UserId, me.GetProperty("userId").GetInt64());
-        Assert.Equal(TestTokens.TelegramUserId, me.GetProperty("telegramUserId").GetInt64());
+        Assert.Equal(cook.OwnerUserId, me.GetProperty("userId").GetInt64());
+        Assert.Equal(cook.OwnerTelegramId, me.GetProperty("telegramUserId").GetInt64());
         Assert.Equal(["customer", "cook"], RolesOf(me));
-        Assert.Equal(TestTokens.CookId, me.GetProperty("cookId").GetInt64());
-        Assert.Equal(TestTokens.BotId, me.GetProperty("botId").GetInt64());
+        Assert.Equal(cook.CookId, me.GetProperty("cookId").GetInt64());
+        Assert.Equal(cook.BotId, me.GetProperty("botId").GetInt64());
+    }
+
+    [Fact]
+    public async Task Me_WithACookTokenOfSomeoneWhoDoesNotOwnTheCook_Gets401CookOwnerChanged()
+    {
+        using var client = fixture.CreateClient(TestTokens.Sign(TestTokens.MiniAppClaims("customer", "cook")));
+
+        using var response = await client.GetAsync("/api/me", Ct);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+        Assert.Equal("cook_owner_changed", body.RootElement.GetProperty("code").GetString());
     }
 
     [Fact]

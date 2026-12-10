@@ -243,6 +243,14 @@ public sealed class CookBotUpdateHandler(
     /// </summary>
     private async Task SetAccessAsync(WebhookBot bot, TelegramUser cook, bool access, CancellationToken cancellationToken)
     {
+        // The owner read before was not locked: "Egasini bo'shatish" may have committed since. The cook row FOR SHARE
+        // waits for a running release (FOR NO KEY UPDATE), and the owner read under it decides, so an old owner's
+        // update never turns access back on for a cook they no longer own.
+        if (access && !await StillOwnerAsync(bot, cook, cancellationToken))
+        {
+            return;
+        }
+
         var now = time.GetUtcNow();
         var changed = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
             .Where(row => row.BotId == bot.BotId && row.CookChatAccess != access)
@@ -255,6 +263,17 @@ public sealed class CookBotUpdateHandler(
                 await QueueCommandsAsync(bot, cook, cancellationToken);
             }
         }
+    }
+
+    private async Task<bool> StillOwnerAsync(WebhookBot bot, TelegramUser cook, CancellationToken cancellationToken)
+    {
+        var owners = await db.Database.SqlQuery<long?>($"""
+            SELECT u.telegram_user_id AS "Value"
+            FROM cooks c JOIN users u ON u.id = c.owner_user_id AND u.deleted_at IS NULL
+            WHERE c.id = {bot.CookId}
+            FOR SHARE OF c
+            """).ToListAsync(cancellationToken);
+        return owners is [long owner] && owner == cook.Id;
     }
 
     /// <summary><see cref="CookChatCommands"/> in the cook's language, for the cook's chat only.</summary>

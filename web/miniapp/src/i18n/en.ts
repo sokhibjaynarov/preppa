@@ -183,6 +183,8 @@ export const en: Record<MessageKey, string> = {
   code_dish_on_menu: 'This dish is already on the menu',
   code_menu_closed: 'Orders for this menu are closed',
   code_cook_has_owner: 'The cook already has an owner',
+  code_cook_has_no_owner: 'The cook has no owner',
+  code_cook_owner_changed: 'You are no longer the owner of this kitchen. Close the app and open it again.',
   code_menu_busy: 'The menu is busy right now, try again in a moment',
 
   ordersTitle: 'Orders',

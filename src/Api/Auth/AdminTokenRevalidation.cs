@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Oshpazim.Domain.Users;
 using Oshpazim.Infrastructure.Persistence;
+using Oshpazim.Infrastructure.Persistence.Tenancy;
 
 namespace Oshpazim.Api.Auth;
 
@@ -12,7 +13,8 @@ namespace Oshpazim.Api.Auth;
 /// cook ("Oshpaz nomidan kirish", a Mini App token with <see cref="AuthClaims.Impersonation"/>): its session must still be
 /// live with the admin's role unchanged (<see cref="ImpersonationSessions.FindLiveAsync"/>), or the request gets 401
 /// <c>impersonation_ended</c>; a live session is kept for the request (<see cref="AuditActorExtensions.GetLiveImpersonation"/>).
-/// Other Mini App tokens are not checked.
+/// A cook's own Mini App token and their "customer view" need the user to still own the cook (401
+/// <c>cook_owner_changed</c> after "Egasini bo'shatish"); customer tokens are not checked.
 /// </summary>
 public static class AdminTokenRevalidation
 {
@@ -30,6 +32,12 @@ public static class AdminTokenRevalidation
         if (principal.HasClaim(claim => claim.Type == AuthClaims.Impersonation))
         {
             await ValidateImpersonationAsync(context, principal);
+            return;
+        }
+
+        if (principal.HasClaim(AudienceClaim, Audiences.MiniApp))
+        {
+            await ValidateCookOwnerAsync(context, principal);
             return;
         }
 
@@ -61,15 +69,49 @@ public static class AdminTokenRevalidation
     /// </summary>
     public static async Task ChallengeAsync(JwtBearerChallengeContext context)
     {
-        if (context.AuthenticateFailure is not ImpersonationEndedException)
+        var (code, title) = context.AuthenticateFailure switch
+        {
+            ImpersonationEndedException => ("impersonation_ended", "The impersonation session has ended."),
+            CookOwnerChangedException => ("cook_owner_changed", "The user no longer owns this cook."),
+            _ => (null, null),
+        };
+        if (code is null)
         {
             return;
         }
 
         context.HandleResponse();
         context.Response.Headers.WWWAuthenticate = JwtBearerDefaults.AuthenticationScheme;
-        await Cooks.CookProblems.Problem(StatusCodes.Status401Unauthorized, "impersonation_ended", "The impersonation session has ended.")
-            .ExecuteAsync(context.HttpContext);
+        await Cooks.CookProblems.Problem(StatusCodes.Status401Unauthorized, code, title!).ExecuteAsync(context.HttpContext);
+    }
+
+    /// <summary>
+    /// The cook's own Mini App token (<c>cook</c> role) and their "customer view" (<c>preview</c>) carry the cook they
+    /// owned at login: every request checks they still own it (spec §13a.6), so "Egasini bo'shatish" ends them at once
+    /// (401 <c>cook_owner_changed</c>; the Mini App signs in again and gets what the person is now). Customer tokens
+    /// are not about ownership and are not checked.
+    /// </summary>
+    private static async Task ValidateCookOwnerAsync(TokenValidatedContext context, System.Security.Claims.ClaimsPrincipal principal)
+    {
+        if (!principal.HasClaim(AuthClaims.Role, Roles.Cook) && !principal.IsPreview())
+        {
+            return;
+        }
+
+        if (!long.TryParse(principal.FindFirst(AuthClaims.Subject)?.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var userId)
+            || !long.TryParse(principal.FindFirst(AuthClaims.CookId)?.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var cookId))
+        {
+            context.Fail(new CookOwnerChangedException());
+            return;
+        }
+
+        var db = context.HttpContext.RequestServices.GetRequiredService<OshpazimDbContext>();
+        var owns = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking()
+            .AnyAsync(cook => cook.Id == cookId && cook.OwnerUserId == userId, context.HttpContext.RequestAborted);
+        if (!owns)
+        {
+            context.Fail(new CookOwnerChangedException());
+        }
     }
 
     private static async Task ValidateImpersonationAsync(TokenValidatedContext context, System.Security.Claims.ClaimsPrincipal principal)
@@ -115,4 +157,7 @@ public static class AdminTokenRevalidation
 
     /// <summary>The authentication failure of a token whose impersonation session is over.</summary>
     private sealed class ImpersonationEndedException() : Exception("The impersonation session has ended.");
+
+    /// <summary>The authentication failure of a cook token whose user no longer owns the cook.</summary>
+    private sealed class CookOwnerChangedException() : Exception("The user no longer owns this cook.");
 }

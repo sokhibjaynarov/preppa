@@ -303,7 +303,7 @@ public sealed partial class PlatformUpdateHandler(
                 return;
 
             case RegistrationState.HandedOver:
-                await SendHandedOverAsync(from, result.CookId!.Value, result.TrialDays!.Value, cancellationToken);
+                await SendHandedOverAsync(from, result.CookId!.Value, result.TrialDays, cancellationToken);
                 return;
 
             case RegistrationState.HandoverInvalid:
@@ -441,31 +441,74 @@ public sealed partial class PlatformUpdateHandler(
     }
 
     /// <summary>
-    /// The person took an admin-made cook (spec §2 "Oshpaz" 2, design 05 and 08): "Tabriklaymiz… Botimni yaratish" to
-    /// them, the notice (no create-bot button) to the owners.
+    /// The person took the cook (spec §2 "Oshpaz" 2, designs 05 and 08). A cook without a bot: "Tabriklaymiz… Botimni
+    /// yaratish" to them, with the trial days when the trial started now (<paramref name="trialDays"/>; null for a cook
+    /// released from an earlier owner, whose trial stays). A cook with a bot (released, PR3): its username and an
+    /// "open the bot" button, since the bot writes to them only after they press Start there. The owners get the notice,
+    /// never a create-bot button.
     /// </summary>
-    private async Task SendHandedOverAsync(TelegramUser from, long cookId, int trialDays, CancellationToken cancellationToken)
+    private async Task SendHandedOverAsync(TelegramUser from, long cookId, int? trialDays, CancellationToken cancellationToken)
     {
         var displayName = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
             .Where(cook => cook.Id == cookId).Select(cook => cook.DisplayName).SingleAsync(cancellationToken);
-        await alerts.SendAsync(
-            from.Id,
-            await LanguageAsync(from, cancellationToken),
-            "platform.handover_done",
-            await CreateBotButtonAsync(from, cookId, displayName, cancellationToken),
-            cookId,
-            cancellationToken,
-            ("name", from.FirstName),
-            ("cook", displayName),
-            ("trial_days", trialDays.ToString(CultureInfo.InvariantCulture)));
+        var botUsername = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(bot => bot.CookId == cookId).Select(bot => bot.Username).SingleOrDefaultAsync(cancellationToken);
+        var language = await LanguageAsync(from, cancellationToken);
+
+        if (botUsername is { Length: > 0 } bot)
+        {
+            var botLink = CookMessenger.StartLink(bot);
+            await alerts.SendAsync(
+                from.Id,
+                language,
+                "platform.handover_done_with_bot",
+                async (lang, ct) => new InlineKeyboardMarkup(InlineKeyboardButton.WithUrl(
+                    await texts.GetAsync("platform.open_bot_button", lang, null, ct), botLink)),
+                cookId,
+                cancellationToken,
+                ("name", from.FirstName),
+                ("cook", displayName),
+                ("bot", "@" + bot));
+        }
+        else if (trialDays is int days)
+        {
+            await alerts.SendAsync(
+                from.Id,
+                language,
+                "platform.handover_done",
+                await CreateBotButtonAsync(from, cookId, displayName, cancellationToken),
+                cookId,
+                cancellationToken,
+                ("name", from.FirstName),
+                ("cook", displayName),
+                ("trial_days", days.ToString(CultureInfo.InvariantCulture)));
+        }
+        else
+        {
+            await alerts.SendAsync(
+                from.Id,
+                language,
+                "platform.handover_done_again",
+                await CreateBotButtonAsync(from, cookId, displayName, cancellationToken),
+                cookId,
+                cancellationToken,
+                ("name", from.FirstName),
+                ("cook", displayName));
+        }
 
         var person = $"{from.FirstName} {from.LastName}".Trim();
-        await alerts.NotifyOwnersAsync(
-            "owner.cook_handover_accepted",
-            OpenCookButton(cookId),
-            cancellationToken,
-            ("cook", displayName),
-            ("owner", from.Username is { Length: > 0 } username ? $"{person} (@{username})" : person));
+        var owner = from.Username is { Length: > 0 } username ? $"{person} (@{username})" : person;
+        if (botUsername is { Length: > 0 } ownBot)
+        {
+            await alerts.NotifyOwnersAsync(
+                "owner.cook_handover_accepted_with_bot", OpenCookButton(cookId), cancellationToken,
+                ("cook", displayName), ("owner", owner), ("bot", "@" + ownBot));
+        }
+        else
+        {
+            await alerts.NotifyOwnersAsync(
+                "owner.cook_handover_accepted", OpenCookButton(cookId), cancellationToken, ("cook", displayName), ("owner", owner));
+        }
     }
 
     private Task SendPlainAsync(TelegramUser from, Language language, string key, CancellationToken cancellationToken) =>

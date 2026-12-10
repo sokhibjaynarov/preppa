@@ -15,7 +15,7 @@ import { HANDOVER_CARD_ID, HANDOVER_PHONE_ID } from './HandoverCard.tsx'
 import { ImpersonateDialog } from './ImpersonateDialog.tsx'
 import { TelegramLinkButton } from './TelegramLinkButton.tsx'
 
-type OpenDialog = 'impersonate' | 'block' | 'unblock' | null
+type OpenDialog = 'impersonate' | 'block' | 'unblock' | 'release' | null
 
 export function CookHeader({ cook }: { cook: CookDetail }) {
   const isOwner = useIsOwner()
@@ -55,6 +55,9 @@ export function CookHeader({ cook }: { cook: CookDetail }) {
             <Button label={t('cook.handover.button')} variant="primary" onClick={showHandover} />
           )}
           <TelegramLinkButton link={cook.telegramLink} />
+          {isOwner && cook.hasOwner && (
+            <Button label={t('cook.release.button')} variant="secondary" onClick={() => setDialog('release')} />
+          )}
           {isOwner && (
             <Button
               label={isBlocked ? t('cook.unblock') : t('cook.block')}
@@ -65,7 +68,7 @@ export function CookHeader({ cook }: { cook: CookDetail }) {
         </HStack>
       </VStack>
       {dialog === 'impersonate' && <ImpersonateDialog cook={cook} onClose={() => setDialog(null)} />}
-      {isOwner && (dialog === 'block' || dialog === 'unblock') && (
+      {isOwner && (dialog === 'block' || dialog === 'unblock' || dialog === 'release') && (
         <BlockDialog cook={cook} mode={dialog} onClose={() => setDialog(null)} />
       )}
     </HStack>

@@ -199,6 +199,23 @@ export function useBlockCook(id: number) {
   })
 }
 
+/**
+ * Owner only: "Egasini bo'shatish" (cook handover PR3). The cook keeps its bot and data; its handover card opens again.
+ */
+export function useReleaseOwner(id: number) {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  const onSaved = useCookSaved(id)
+  return useMutation({
+    mutationFn: (reason: string) =>
+      api.request<CookDetail>(`/api/admin/cooks/${id}/release-owner`, { method: 'POST', body: { reason } }),
+    onSuccess: (detail: CookDetail) => {
+      onSaved(detail)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cookHandover(id) })
+    },
+  })
+}
+
 /** Owner only: "Blokdan chiqarish" restores the status from before the block. */
 export function useUnblockCook(id: number) {
   const api = useApi()

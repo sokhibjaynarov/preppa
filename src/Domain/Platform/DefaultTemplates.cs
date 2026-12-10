@@ -570,6 +570,10 @@ public static class DefaultTemplates
             "Oshpaz {cook} topshirib olindi: egasi {owner}. Bot hali yaratilmagan.",
             "Повар {cook} передан: владелец {owner}. Бот ещё не создан.",
             "The cook {cook} has been handed over: owner {owner}. The bot has not been created yet."),
+        ["owner.cook_handover_accepted_with_bot"] = new(
+            "Oshpaz {cook} topshirib olindi: egasi {owner}. Bot: {bot}.",
+            "Повар {cook} передан: владелец {owner}. Бот: {bot}.",
+            "The cook {cook} has been handed over: owner {owner}. Bot: {bot}."),
         ["owner.cook_past_due"] = new(
             """{cook} "to'lov kechikkan" holatiga o'tdi: {period} uchun {amount} so'm.""",
             "{cook} переведён(а) в статус «оплата просрочена»: {amount} сум за {period}.",
@@ -786,6 +790,14 @@ public static class DefaultTemplates
             "Tabriklaymiz, {name}! {cook} endi sizniki, sinov davri {trial_days} kun. Endi botingizni yarating: tugmani bosing va Telegram'da tasdiqlang.",
             "Поздравляем, {name}! {cook} теперь ваша кухня, пробный период — {trial_days} дн. Теперь создайте своего бота: нажмите кнопку и подтвердите в Telegram.",
             "Congratulations, {name}! {cook} is now yours, with a {trial_days}-day trial. Now create your bot: tap the button and confirm in Telegram."),
+        ["platform.handover_done_again"] = new(
+            "Tabriklaymiz, {name}! {cook} endi sizniki. Endi botingizni yarating: tugmani bosing va Telegram'da tasdiqlang.",
+            "Поздравляем, {name}! {cook} теперь ваша кухня. Теперь создайте своего бота: нажмите кнопку и подтвердите в Telegram.",
+            "Congratulations, {name}! {cook} is now yours. Now create your bot: tap the button and confirm in Telegram."),
+        ["platform.handover_done_with_bot"] = new(
+            "Tabriklaymiz, {name}! {cook} endi sizniki. Uning boti — {bot}: buyurtmalar va xabarlarni olish uchun botni oching va Start bosing.",
+            "Поздравляем, {name}! {cook} теперь ваша кухня. Её бот — {bot}: откройте его и нажмите Start, чтобы получать заказы и сообщения.",
+            "Congratulations, {name}! {cook} is now yours. Its bot is {bot}: open it and press Start to get orders and messages."),
         ["platform.handover_has_cook"] = new(
             "Sizda allaqachon oshpaz hisobi bor. Bu havola boshqa oshpaz uchun: admin'dan so'rang.",
             "У вас уже есть аккаунт повара. Эта ссылка для другого повара: обратитесь к администратору.",
@@ -822,6 +834,10 @@ public static class DefaultTemplates
             "Nom 1 dan 64 belgigacha bo'lsin. Qaytadan yozing.",
             "Имя должно быть от 1 до 64 символов. Напишите ещё раз.",
             "The name must be 1 to 64 characters. Type it again."),
+        ["platform.open_bot_button"] = new(
+            "Botni ochish",
+            "Открыть бота",
+            "Open the bot"),
         ["platform.phone_button"] = new(
             "Telefonimni yuborish",
             "Отправить мой телефон",

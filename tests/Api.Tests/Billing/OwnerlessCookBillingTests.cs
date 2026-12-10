@@ -2,10 +2,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Oshpazim.Api.Admin;
 using Oshpazim.Api.Billing;
+using Oshpazim.Domain;
 using Oshpazim.Domain.Platform;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Api.Tests.Owner;
+using Oshpazim.Api.Tests.Seed;
 using static Oshpazim.Api.Tests.Billing.BillingSeed;
 using static Oshpazim.Api.Tests.Owner.OwnerlessSeed;
 using Ct2 = Oshpazim.Api.Tests.Billing.BillingSeed;
@@ -34,6 +36,57 @@ public sealed class OwnerlessCookBillingTests(ApiPostgresFixture fixture)
         await MakeOwnerlessAsync(Services, cook.CookId);
 
         var created = await Services.GetRequiredService<InvoiceGenerator>().RunAsync(FirstOfDecember, [cook.CookId], Ct);
+
+        Assert.Empty(created);
+        Assert.Empty(await InvoicesAsync(Services, cook.CookId));
+    }
+
+    /// <summary>"Oshpaz topshirib olindi" at <paramref name="at"/>: the day the current owner took the cook.</summary>
+    private Task AcceptedAtAsync(SeededCook cook, DateTimeOffset at) =>
+        StatsSeed.WithDbAsync(Services, async db =>
+        {
+            db.AuditLog.Add(new AuditLogEntry
+            {
+                ActorType = AuditActorType.Cook,
+                ActorUserId = cook.OwnerUserId,
+                CookId = cook.CookId,
+                Action = "cook.handover_accepted",
+                Entity = "cook",
+                EntityId = cook.CookId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                CreatedAt = at.ToUniversalTime(),
+            });
+            await db.SaveChangesAsync(Ct);
+        });
+
+    [Fact]
+    public async Task HandedOverCook_IsBilledOnlyForOrdersFromTheDayItsOwnerTookIt()
+    {
+        await CardAsync(Services);
+        var plan = await StatsSeed.PlanAsync(Services, monthlyPrice: 150_000, perOrderPrice: 1_000);
+        var cook = await CookAsync(Services, CookStatus.Active, plan);
+        await StatsSeed.MenuAsync(Services, cook.CookId, new DateOnly(2026, 11, 3), MenuStatus.Closed,
+            new SeedOrder("IT Park", 30_000), new SeedOrder("IT Park", 30_000));
+        await StatsSeed.MenuAsync(Services, cook.CookId, new DateOnly(2026, 11, 20), MenuStatus.Closed, new SeedOrder("IT Park", 30_000));
+        await AcceptedAtAsync(cook, new DateTimeOffset(2026, 11, 15, 9, 0, 0, TashkentTime.Offset));
+
+        var created = await Services.GetRequiredService<InvoiceGenerator>().RunAsync(FirstOfDecember, [cook.CookId], Ct);
+
+        Assert.Single(created);
+        var invoice = Assert.Single(await InvoicesAsync(Services, cook.CookId));
+        Assert.Equal(1, invoice.OrderCount);
+        Assert.Equal(151_000, invoice.Amount);
+    }
+
+    [Fact]
+    public async Task HandedOverCook_TakenAfterThePeriod_GetsNoInvoiceForIt()
+    {
+        await CardAsync(Services);
+        var plan = await StatsSeed.PlanAsync(Services, monthlyPrice: 150_000, perOrderPrice: 1_000);
+        var cook = await CookAsync(Services, CookStatus.Active, plan);
+        await StatsSeed.MenuAsync(Services, cook.CookId, new DateOnly(2026, 11, 20), MenuStatus.Closed, new SeedOrder("IT Park", 30_000));
+        await AcceptedAtAsync(cook, FirstOfDecember.AddHours(1)); // 1 December, 04:00 in Tashkent
+
+        var created = await Services.GetRequiredService<InvoiceGenerator>().RunAsync(FirstOfDecember.AddDays(5), [cook.CookId], Ct);
 
         Assert.Empty(created);
         Assert.Empty(await InvoicesAsync(Services, cook.CookId));
