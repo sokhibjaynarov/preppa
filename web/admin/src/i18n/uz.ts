@@ -198,7 +198,7 @@ export const uz = {
   'cook.block.submit': 'Bloklash',
   'cook.release.button': 'Egasini bo‘shatish',
   'cook.release.title': 'Egasini bo‘shatish',
-  'cook.release.description': '{cook} hozirgi egasidan ajratiladi. Bot, guruhlar, mijozlar, buyurtmalar, menyular, holat va sinov joyida qoladi. Eski egasi oshpaz panelidan darhol chiqadi va bot unga oshpaz xabarlarini yubormaydi.',
+  'cook.release.description': '{cook} hozirgi egasidan ajratiladi. Bot, guruhlar, mijozlar, buyurtmalar, menyular, holat va sinov joyida qoladi. Eski egasi oshpaz panelidan darhol chiqadi va bot unga oshpaz xabarlarini yubormaydi. Uning telefoni va to‘lov kartasi o‘chiriladi, ochiq kuryer havolalari bekor qilinadi.',
   'cook.release.next': 'Keyin “Oshpazga topshirish” kartasidan yangi egaga havola bering: u havolani ochib, o‘z botida Start bosadi.',
   'cook.release.submit': 'Bo‘shatish',
   'cook.unblock': 'Blokdan chiqarish',

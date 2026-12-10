@@ -16,7 +16,7 @@ namespace Oshpazim.Api.Admin;
 
 /// <summary>
 /// "Egasini bo'shatish" (cook handover PR3, docs/superpowers/specs/2026-12-10-cook-handover.md §4, §6, §11 variant A):
-/// the owner takes a cook away from its Telegram user. Only the ownership changes: the bot, its groups, the customers,
+/// the owner takes a cook away from its Telegram user. The ownership and the owner's own phone and card change: the bot, its groups, the customers,
 /// orders, menus, status and trial stay. The cook's bot stops writing to the old owner (<c>cook_chat_access</c> off, their
 /// <c>/today</c> menu cleared), unused create-bot requests go, and the old owner's open tokens fail at their next request
 /// (<see cref="AdminTokenRevalidation"/>). The cook is then handed over with an ordinary <c>h_</c> link.
@@ -68,14 +68,20 @@ public static class CookReleaseOwnerEndpoints
         }
 
         var now = time.GetUtcNow();
+        var hadCard = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(row => row.Id == id).Select(row => row.PaymentDetails != null).SingleAsync(cancellationToken);
         var oldOwnerTelegramId = await db.Users.IgnoreQueryFilters([TenantFilter.Name])
             .Where(row => row.Id == oldOwner).Select(row => row.TelegramUserId).SingleAsync(cancellationToken);
         var botId = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
             .Where(row => row.CookId == id).Select(row => (long?)row.BotId).SingleOrDefaultAsync(cancellationToken);
 
         await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).Where(row => row.Id == id)
-            // The phone is the owner's own contact (the handover writes the new one): the old owner's goes with them.
-            .ExecuteUpdateAsync(set => set.SetProperty(row => row.OwnerUserId, (long?)null).SetProperty(row => row.Phone, (string?)null), cancellationToken);
+            // The phone and the card are the owner's own (the new owner gives theirs): the old owner's go with them, so
+            // no customer transfers money to someone who no longer runs the kitchen.
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(row => row.OwnerUserId, (long?)null)
+                .SetProperty(row => row.Phone, (string?)null)
+                .SetProperty(row => row.PaymentDetails, (string?)null), cancellationToken);
         await db.BotCreationRequests.IgnoreQueryFilters([TenantFilter.Name])
             .Where(row => row.CookId == id && row.UsedAt == null)
             .ExecuteDeleteAsync(cancellationToken);
@@ -107,7 +113,8 @@ public static class CookReleaseOwnerEndpoints
             Entity = "cooks",
             EntityId = id.ToString(CultureInfo.InvariantCulture),
             Before = JsonSerializer.Serialize(new { owner_user_id = oldOwner }),
-            After = JsonSerializer.Serialize(new { owner_user_id = (long?)null, courier_links_revoked = revokedLinks }),
+            // Never the card itself: only that it was cleared.
+            After = JsonSerializer.Serialize(new { owner_user_id = (long?)null, courier_links_revoked = revokedLinks, payment_details_cleared = hadCard }),
             Reason = reason,
             CreatedAt = now,
         });

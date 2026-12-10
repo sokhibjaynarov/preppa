@@ -81,7 +81,10 @@ public sealed class ReleaseOwnerTests(ApiPostgresFixture fixture)
     public async Task ReleaseOwner_AsOwner_NullsOwner_TurnsOffCookChatAccess_AuditsBeforeAfterAndReason()
     {
         var cook = await ApiSeed.SeedCookAsync(Services, cookChatAccess: true);
-        await WithDbAsync(Services, db => db.Database.ExecuteSqlAsync($"UPDATE cooks SET phone = '+998901112233' WHERE id = {cook.CookId}", Ct));
+        // A parameter, not SQL text: the shared host's logs must never show a card number (BillingSettingsTests).
+        const string card = """{"card_number":"9860000000000017","card_holder":"OLD OWNER"}""";
+        await WithDbAsync(Services, db => db.Database.ExecuteSqlAsync(
+            $"UPDATE cooks SET phone = '+998901112233', payment_details = {card}::jsonb WHERE id = {cook.CookId}", Ct));
 
         using var response = await ReleaseAsync(cook.CookId);
 
@@ -90,11 +93,14 @@ public sealed class ReleaseOwnerTests(ApiPostgresFixture fixture)
         var released = await CookAsync(Services, cook.CookId);
         Assert.Null(released.OwnerUserId);
         Assert.Null(released.Phone);
+        Assert.Null(released.PaymentDetails);
         Assert.False(await ChatAccessAsync(cook.BotId));
         var changed = Assert.Single(await AuditAsync(Services, cook.CookId, "cook.owner_changed"));
         Assert.Equal(Reason, changed.Reason);
         Assert.Equal(cook.OwnerUserId, JsonNode.Parse(changed.Before!)!["owner_user_id"]!.GetValue<long>());
         Assert.Null(JsonNode.Parse(changed.After!)!["owner_user_id"]);
+        Assert.True(JsonNode.Parse(changed.After!)!["payment_details_cleared"]!.GetValue<bool>());
+        Assert.DoesNotContain("9860", changed.Before + changed.After, StringComparison.Ordinal);
     }
 
     [Theory]

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Oshpazim.Api.Telegram;
 using Oshpazim.Api.Telegram.Outbox;
 using Oshpazim.Api.Telegram.Platform;
+using Oshpazim.Domain;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Menus;
@@ -25,6 +26,9 @@ namespace Oshpazim.Api.Billing;
 public sealed class InvoiceGenerator(IServiceScopeFactory scopes, ILogger<InvoiceGenerator> logger)
 {
     private static readonly MenuStatus[] BilledMenus = [MenuStatus.Open, MenuStatus.Closed, MenuStatus.Delivered];
+
+    /// <summary>The audit action of a handover's acceptance (<c>CookRegistration.AcceptHandoverAsync</c>).</summary>
+    private const string HandoverAccepted = "cook.handover_accepted";
 
     /// <param name="onlyCookIds">Only these cooks, owner alerts under keys of their own (tests); null: every cook.</param>
     /// <returns>The ids of the invoices created now.</returns>
@@ -106,9 +110,27 @@ public sealed class InvoiceGenerator(IServiceScopeFactory scopes, ILogger<Invoic
             return null;
         }
 
+        // A handed-over cook's owner pays from the Tashkent day they took it (cook handover PR3): not for the admin's
+        // preparation, not for an earlier owner's orders. A period that ended before that day is not theirs at all.
+        var ownerSince = await db.AuditLog.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking()
+            .Where(entry => entry.CookId == cookId && entry.Action == HandoverAccepted)
+            .OrderByDescending(entry => entry.CreatedAt)
+            .Select(entry => (DateTimeOffset?)entry.CreatedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+        var from = period.Start;
+        if (ownerSince is { } since && TashkentTime.Today(since) > from)
+        {
+            from = TashkentTime.Today(since);
+        }
+
+        if (from >= period.End)
+        {
+            return null;
+        }
+
         var plan = await db.Plans.AsNoTracking().SingleAsync(row => row.Id == cook.PlanId, cancellationToken);
         var menus = db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
-            .Where(menu => menu.CookId == cookId && menu.Date >= period.Start && menu.Date < period.End && BilledMenus.Contains(menu.Status))
+            .Where(menu => menu.CookId == cookId && menu.Date >= from && menu.Date < period.End && BilledMenus.Contains(menu.Status))
             .Select(menu => menu.Id);
         long orders = await db.Orders.IgnoreQueryFilters([TenantFilter.Name])
             .CountAsync(order => order.CookId == cookId && order.Status != OrderStatus.Cancelled && menus.Contains(order.MenuId), cancellationToken);

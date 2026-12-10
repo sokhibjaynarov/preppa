@@ -199,7 +199,7 @@ export const en: Record<MessageKey, string> = {
   'cook.block.submit': 'Block',
   'cook.release.button': 'Release the owner',
   'cook.release.title': 'Release the owner',
-  'cook.release.description': '{cook} will be detached from its current owner. The bot, groups, customers, orders, menus, status and trial stay. The previous owner leaves the cook panel at once, and the bot stops sending them the cook’s messages.',
+  'cook.release.description': '{cook} will be detached from its current owner. The bot, groups, customers, orders, menus, status and trial stay. The previous owner leaves the cook panel at once, and the bot stops sending them the cook’s messages. Their phone and payment card are removed, and open courier links are revoked.',
   'cook.release.next': 'Then give the new owner a link from the “Hand over to the cook” card: they open it and press Start in their bot.',
   'cook.release.submit': 'Release',
   'cook.unblock': 'Unblock',
