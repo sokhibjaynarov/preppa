@@ -416,6 +416,8 @@ export type CookSettings = {
     perOrderPrice: number | null
   }
   bot: { username: string; status: string; hasMainWebApp: boolean } | null
+  /** False for an admin-made cook not yet handed over: the language belongs to its future owner (cook handover §13a.5). */
+  hasOwner?: boolean
 }
 
 export type CookSettingsInput = Pick<

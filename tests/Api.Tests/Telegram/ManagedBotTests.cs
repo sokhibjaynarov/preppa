@@ -129,6 +129,7 @@ public sealed class ManagedBotTests(ApiPostgresFixture fixture)
         var owner = await ApiSeed.SeedAdminAsync(fixture.Services, AdminRole.Owner);
         var first = await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId(), "Aziza"));
         var second = await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId(), "Barno"));
+        await RequestForAsync(owner.TelegramId, first, second);
         var botId = NextBotId();
 
         await DeliverToPlatformAsync(fixture.Factory, ManagedBot(owner.TelegramId, botId, second.SuggestedUsername.ToUpperInvariant()));
@@ -141,8 +142,10 @@ public sealed class ManagedBotTests(ApiPostgresFixture fixture)
     public async Task OwnerWithRequestsForSeveralCooks_AndAnUnknownUsername_IsNotLinked()
     {
         var owner = await ApiSeed.SeedAdminAsync(fixture.Services, AdminRole.Owner);
-        await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId(), "Aziza"));
-        await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId(), "Barno"));
+        await RequestForAsync(
+            owner.TelegramId,
+            await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId(), "Aziza")),
+            await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId(), "Barno")));
         var botId = NextBotId();
 
         await DeliverToPlatformAsync(fixture.Factory, ManagedBot(owner.TelegramId, botId, "which_one_bot"));
@@ -313,6 +316,29 @@ public sealed class ManagedBotTests(ApiPostgresFixture fixture)
         }
 
         Assert.DoesNotContain("api.telegram.org", stored, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Open requests of one creator for several cooks, under each cook's suggested username. Registration no longer
+    /// writes owner requests (cook handover §13a.4); <c>BotCreationRequests.FindAsync</c> still settles such a case.
+    /// </summary>
+    private async Task RequestForAsync(long creatorTelegramId, params RegisteredCook[] cooks)
+    {
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        foreach (var cook in cooks)
+        {
+            db.BotCreationRequests.Add(new BotCreationRequest
+            {
+                CookId = cook.CookId,
+                CreatorTelegramId = creatorTelegramId,
+                SuggestedUsername = cook.SuggestedUsername,
+                ExpiresAt = DateTimeOffset.UtcNow.AddHours(1),
+                CreatedAt = DateTimeOffset.UtcNow,
+            });
+        }
+
+        await db.SaveChangesAsync(Ct);
     }
 
     internal static long NextBotId() => Interlocked.Increment(ref _nextBotId);

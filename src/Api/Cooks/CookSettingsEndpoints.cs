@@ -45,7 +45,8 @@ public sealed record CookSettingsResponse(
     Language Language,
     bool NotifyEachOrder,
     SubscriptionResponse Subscription,
-    CookBotStatusResponse? Bot);
+    CookBotStatusResponse? Bot,
+    bool HasOwner);
 
 /// <summary>
 /// Settings (SPEC "Oshpaz paneli" 10): work days, default deadline and delivery window, payment details
@@ -200,6 +201,7 @@ public static class CookSettingsEndpoints
             cook.Owner?.Language ?? Cook.LanguageWithoutOwner,
             cook.NotifyEachOrder,
             new SubscriptionResponse(cook.Status, cook.TrialEndsAt, plan?.Name, plan?.MonthlyPrice, plan?.PerOrderPrice),
-            bot);
+            bot,
+            cook.OwnerUserId is not null);
     }
 }

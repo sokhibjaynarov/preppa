@@ -6,6 +6,7 @@ import { t } from '../../i18n/index.ts'
 import { CookEditForm } from './CookEditForm.tsx'
 import { CookFacts } from './CookFacts.tsx'
 import { ExtendTrialForm } from './ExtendTrialForm.tsx'
+import { HandoverCard } from './HandoverCard.tsx'
 
 /** "Umumiy": profile facts for everyone; the owner also edits and extends the trial. */
 export function GeneralTab({ cook }: { cook: CookDetail }) {
@@ -13,6 +14,7 @@ export function GeneralTab({ cook }: { cook: CookDetail }) {
 
   return (
     <VStack gap={8}>
+      <HandoverCard cook={cook} />
       <CookFacts cook={cook} hasNotes={!isOwner} />
       {isOwner && (
         <VStack gap={4} as="section" aria-labelledby="cook-edit-heading" maxWidth={640}>

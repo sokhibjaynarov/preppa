@@ -566,6 +566,10 @@ public static class DefaultTemplates
             """{cook} 30 kundan beri faol emas: holati "yopilgan" (churned).""",
             "{cook} не активен(на) 30 дней: статус «ушёл» (churned).",
             """{cook} has not been active for 30 days: status "churned"."""),
+        ["owner.cook_handover_accepted"] = new(
+            "Oshpaz {cook} topshirib olindi: egasi {owner}. Bot hali yaratilmagan.",
+            "Повар {cook} передан: владелец {owner}. Бот ещё не создан.",
+            "The cook {cook} has been handed over: owner {owner}. The bot has not been created yet."),
         ["owner.cook_past_due"] = new(
             """{cook} "to'lov kechikkan" holatiga o'tdi: {period} uchun {amount} so'm.""",
             "{cook} переведён(а) в статус «оплата просрочена»: {amount} сум за {period}.",
@@ -603,9 +607,13 @@ public static class DefaultTemplates
             """{cook}: пост меню не вышел в группе "{group}", ошибка запроса: {error}""",
             """{cook}: the menu post did not go out in the "{group}" group, request error: {error}"""),
         ["owner.new_cook"] = new(
-            "Yangi oshpaz ro'yxatdan o'tdi: {name} (manba: {source}). Botini o'zingiz yaratmoqchi bo'lsangiz, tugmani bosing.",
-            "Зарегистрировался новый повар: {name} (источник: {source}). Чтобы создать его бота самому, нажмите кнопку.",
-            "A new cook has registered: {name} (source: {source}). To create their bot yourself, tap the button."),
+            "Yangi oshpaz ro'yxatdan o'tdi: {name} (manba: {source}). Botini oshpazning o'zi yaratadi.",
+            "Зарегистрировался новый повар: {name} (источник: {source}). Бота повар создаёт сам.",
+            "A new cook has registered: {name} (source: {source}). The cook creates their bot themselves."),
+        ["owner.open_cook_button"] = new(
+            "Oshpazni ochish",
+            "Открыть повара",
+            "Open the cook"),
         ["owner.payment_details_missing"] = new(
             "To'lov rekvizitlari kiritilmagan: hisob-fakturalar kartasiz yuborildi (Billing → To'lov rekvizitlari).",
             "Реквизиты для оплаты не заданы: счета отправлены без карты (Billing → Реквизиты).",
@@ -774,6 +782,26 @@ public static class DefaultTemplates
             "Tuman nomi 1 dan 64 belgigacha bo'lsin.",
             "Название района должно быть от 1 до 64 символов.",
             "The district name must be 1 to 64 characters."),
+        ["platform.handover_done"] = new(
+            "Tabriklaymiz, {name}! {cook} endi sizniki, sinov davri {trial_days} kun. Endi botingizni yarating: tugmani bosing va Telegram'da tasdiqlang.",
+            "Поздравляем, {name}! {cook} теперь ваша кухня, пробный период — {trial_days} дн. Теперь создайте своего бота: нажмите кнопку и подтвердите в Telegram.",
+            "Congratulations, {name}! {cook} is now yours, with a {trial_days}-day trial. Now create your bot: tap the button and confirm in Telegram."),
+        ["platform.handover_has_cook"] = new(
+            "Sizda allaqachon oshpaz hisobi bor. Bu havola boshqa oshpaz uchun: admin'dan so'rang.",
+            "У вас уже есть аккаунт повара. Эта ссылка для другого повара: обратитесь к администратору.",
+            "You already have a cook account. This link is for another cook: ask the admin."),
+        ["platform.handover_invalid"] = new(
+            "Bu havola eskirgan, ishlatilgan yoki bekor qilingan. Admin'dan yangi havola so'rang.",
+            "Эта ссылка устарела, уже использована или отменена. Попросите у администратора новую.",
+            "This link has expired, has already been used or was cancelled. Ask the admin for a new one."),
+        ["platform.handover_phone_mismatch"] = new(
+            "Bu havola boshqa telefon raqami uchun yaratilgan. Oshpaz uni o'z raqami bilan ochishi kerak; bo'lmasa admin'dan yangi havola so'rang.",
+            "Эта ссылка создана для другого номера телефона. Повар должен открыть её со своим номером; иначе попросите у администратора новую.",
+            "This link was made for another phone number. The cook must open it with their own number; otherwise ask the admin for a new link."),
+        ["platform.handover_welcome"] = new(
+            "Assalomu alaykum! Siz uchun «{name}» tayyorlab qo'yilgan: menyu, taomlar va sozlamalar tayyor. Egasi bo'lish uchun pastdagi tugma orqali telefon raqamingizni yuboring.",
+            "Здравствуйте! Для вас подготовлена кухня «{name}»: меню, блюда и настройки готовы. Чтобы стать её владельцем, отправьте свой номер телефона кнопкой ниже.",
+            "Hello! “{name}” has been prepared for you: the menu, dishes and settings are ready. To become its owner, send your phone number with the button below."),
         ["platform.help"] = new(
             "Oshpazim: uy oshpazlari uchun buyurtma platformasi. /start — ro'yxatdan o'tish va botingiz holati. Support: {support}",
             "Oshpazim: платформа заказов для домашних поваров. /start — регистрация и статус вашего бота. Support: {support}",

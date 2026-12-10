@@ -3,7 +3,9 @@
 Asos: `origin/master` `d81634d` (#37 merge qilingan), kod bo'yicha tekshirilgan.
 Dizayn screenshot'lari PR tavsifida (§3 nomlari bo'yicha); PR-1 ekranlari haqiqiy ilovadan olingan.
 
-**Holat:** PR-1 (`feat/ownerless-cook`) — §12 bo'yicha. PR-2, PR-3 — keyin. Qabul qilingan qarorlar §13a'da.
+**Holat:** PR-1 (`feat/ownerless-cook`, #38) — §12 bo'yicha. PR-2 (`feat/cook-handover`) — topshirish havolasi (§4 "Topshirish", "UI (admin)", §5, §6 release-owner'siz, §8). PR-3 — "Egasini bo'shatish". Qabul qilingan qarorlar §13a'da.
+
+**PR-2'dagi aniqliklar:** havola holati `GET /api/admin/cooks/{id}/handover` to'rt holatda (`none`, `open`, `expired`, `used`): muddati o'tgan havola alohida ko'rsatiladi, yangisi uni almashtiradi. "Oshpaz telefoni" `invites.expected_phone`da (E.164, faqat `cook_handover`), mos kelmasa `platform.handover_phone_mismatch`. Qoralama `cook_registrations.handover_invite_id` + qadam `handover_phone` (§5 dagi tanlov). Qabul va havola yaratish oshpaz qatorini `FOR NO KEY UPDATE` bilan qulflaydi: o'zaro navbat bilan ishlaydi, lekin bekor qilishning audit qatori (`cook_id` FK) bilan deadlock bo'lmaydi. Owner'larga xabarlarda "Botimni yaratish" o'rniga "Oshpazni ochish" (`Admin:PanelUrl` bo'lsa); `owner.new_cook` matni migratsiya `CookHandover`da `TemplateTextChanges` bilan o'zgardi. Admin `users`da familiya saqlanmaydi: kartada egasi `first_name` + `@username`, owner'ning Telegram xabarida Telegram'dagi to'liq ism.
 
 ## 0. Maqsad
 
@@ -76,7 +78,7 @@ Hammasi uydirma ma'lumot (ism, `+998 ** *** 12 34`, token). Haqiqiy telefon/kart
 - [ ] `/start h_<token>`: ochiq havola bo'lsa xush kelibsiz + telefon tugmasi; bo'lmasa "havola eskirgan" xabari.
 - [ ] Faqat o'z kontakti (`contact.user_id == from.id`, forward emas) qabul qilinadi; boshqa kontakt rad etiladi, havola ochiq qoladi.
 - [ ] Qabul **bitta tranzaksiyada**: havolani sarflash (`UPDATE invites … WHERE used_at IS NULL AND expires_at > now`) + `UPDATE cooks SET owner_user_id, phone, trial_ends_at WHERE id AND owner_user_id IS NULL` (ikkalasi 1 qator) + audit + `CookRegistered` event + ro'yxatdan o'tish qoralamasini o'chirish. Poygada bitta g'olib.
-- [ ] Qabul qilgach oshpaz "Botimni yaratish" tugmasini oladi; request faqat uning Telegram id'siga yoziladi. Owner'lar `owner.cook_handover_accepted` xabarini oladi (tugmasiz).
+- [ ] Qabul qilgach oshpaz "Botimni yaratish" tugmasini oladi; request faqat uning Telegram id'siga yoziladi. Owner'lar `owner.cook_handover_accepted` xabarini oladi: "Botimni yaratish" tugmasisiz, faqat "Oshpazni ochish" (admin kartasi, dizayn 08). Oshpazi bor odamning rad etilishi auditga bir havola uchun bir marta yoziladi.
 - [ ] Oshpazning boshqa oshpazi bo'lsa: rad etiladi, havola sarflanmaydi, owner'ga ogohlantirish yo'q (faqat audit `cook.handover_rejected`, `reason: has_cook`).
 - [ ] Qabuldan keyin Mini App'ga oshpaz o'z botidan kirganda `isOwner = true` (`MiniAppAuthEndpoints.cs:95`) → `cook` roli.
 

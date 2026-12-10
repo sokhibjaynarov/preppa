@@ -65,6 +65,9 @@ public sealed class OwnerlessCookImpersonationTests(ApiPostgresFixture fixture)
 
         Assert.Equal(HttpStatusCode.OK, read.Status);
         Assert.Equal("uz", read.Json["language"]!.GetValue<string>());
+
+        // Cook handover PR2 (§13a.5): the Mini App hides the language field until someone owns the cook.
+        Assert.False(read.Json["hasOwner"]!.GetValue<bool>());
         Assert.Null(read.Json["bot"]);
         Assert.Equal(HttpStatusCode.OK, saved.Status);
         Assert.Equal("uz", saved.Json["language"]!.GetValue<string>());

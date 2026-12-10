@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Oshpazim.Domain.Users;
 using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
@@ -15,7 +16,8 @@ namespace Oshpazim.Api.Telegram.Platform;
 
 /// <summary>
 /// Updates of the platform bot (SPEC "Buyruqlar", "Oshpaz paneli" 1): <c>/start</c> with <c>c_</c> (cook invite),
-/// <c>i_</c> (admin invite) or <c>src_</c> (where the cook came from), "Men oshpazman", the registration steps (name,
+/// <c>i_</c> (admin invite), <c>h_</c> (handover of an admin-made cook, its phone step and acceptance) or <c>src_</c>
+/// (where the cook came from), "Men oshpazman", the registration steps (name,
 /// phone contact, district, photo), <c>/help</c>, <c>managed_bot</c>, and the cook's <c>/today</c> and <c>/summary</c>
 /// (step 7: everything for the cook comes from the platform bot), and the owner mode's <c>/stats</c>, <c>/cook</c>,
 /// <c>/errors</c>, <c>/trials</c> for admins (step 8, <see cref="Owner.OwnerBot"/>), and <c>/language</c> with its
@@ -38,6 +40,7 @@ public sealed partial class PlatformUpdateHandler(
     SupportContact support,
     BotGateway gateway,
     PlatformBot platform,
+    IOptions<Owner.AdminPanelOptions> panel,
     ILogger<PlatformUpdateHandler> logger)
 {
     public const string RegisterCallbackPrefix = "reg:";
@@ -105,6 +108,10 @@ public sealed partial class PlatformUpdateHandler(
         {
             case "/start" when payload.StartsWith("c_", StringComparison.Ordinal):
                 await ReplyAsync(from, await registration.StartAsync(from, null, payload[2..], cancellationToken), cancellationToken);
+                return;
+
+            case "/start" when payload.StartsWith("h_", StringComparison.Ordinal):
+                await ReplyAsync(from, await registration.StartHandoverAsync(from, payload[2..], cancellationToken), cancellationToken);
                 return;
 
             case "/start" when payload.StartsWith("i_", StringComparison.Ordinal):
@@ -277,6 +284,40 @@ public sealed partial class PlatformUpdateHandler(
                 await SendCookStatusAsync(from, result.CookId!.Value, result.State == RegistrationState.Created, cancellationToken);
                 return;
 
+            case RegistrationState.HandoverWelcome:
+                var cookName = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
+                    .Where(cook => cook.Id == result.CookId).Select(cook => cook.DisplayName).SingleAsync(cancellationToken);
+                await alerts.SendAsync(
+                    from.Id,
+                    language,
+                    "platform.handover_welcome",
+                    async (lang, ct) => new ReplyKeyboardMarkup(KeyboardButton.WithRequestContact(
+                        await texts.GetAsync("platform.phone_button", lang, null, ct)))
+                    {
+                        ResizeKeyboard = true,
+                        OneTimeKeyboard = true,
+                    },
+                    result.CookId,
+                    cancellationToken,
+                    ("name", cookName));
+                return;
+
+            case RegistrationState.HandedOver:
+                await SendHandedOverAsync(from, result.CookId!.Value, result.TrialDays!.Value, cancellationToken);
+                return;
+
+            case RegistrationState.HandoverInvalid:
+                await SendPlainAsync(from, language, "platform.handover_invalid", cancellationToken);
+                return;
+
+            case RegistrationState.HandoverHasCook:
+                await SendPlainAsync(from, language, "platform.handover_has_cook", cancellationToken);
+                return;
+
+            case RegistrationState.HandoverPhoneMismatch:
+                await SendPlainAsync(from, language, "platform.handover_phone_mismatch", cancellationToken);
+                return;
+
             case RegistrationState.AskPhone or RegistrationState.PhoneInvalid:
                 await alerts.SendAsync(
                     from.Id,
@@ -315,7 +356,8 @@ public sealed partial class PlatformUpdateHandler(
 
     /// <summary>
     /// After registration (or <c>/start</c> by a cook): "your bot is ready" with the group link, or the "create my bot"
-    /// link with a fresh pending request. A new cook is also announced to the owners, each with a request of their own.
+    /// link with a fresh pending request, for the cook only (spec §13a.4: a bot an owner creates stays in the owner's
+    /// Telegram account). A new cook is announced to the owners with a link to its admin page.
     /// </summary>
     private async Task SendCookStatusAsync(TelegramUser from, long cookId, bool created, CancellationToken cancellationToken)
     {
@@ -350,11 +392,7 @@ public sealed partial class PlatformUpdateHandler(
             return;
         }
 
-        var owners = created ? await OwnerTelegramIdsAsync(cancellationToken) : [];
-        var suggested = creationRequests.Issue(cook.Id, cook.DisplayName, [from.Id, .. owners]);
-        var newBotLink = BotUsernames.NewBotLink(await platform.GetUsernameAsync(cancellationToken), suggested, cook.DisplayName);
-        MarkupFactory createBotButton = async (lang, ct) => new InlineKeyboardMarkup(InlineKeyboardButton.WithUrl(
-            await texts.GetAsync("platform.create_bot_button", lang, null, ct), newBotLink));
+        var createBotButton = await CreateBotButtonAsync(from, cook.Id, cook.DisplayName, cancellationToken);
 
         if (!created)
         {
@@ -374,17 +412,65 @@ public sealed partial class PlatformUpdateHandler(
             ("trial_days", trialDays.ToString(CultureInfo.InvariantCulture)));
         await alerts.NotifyOwnersAsync(
             "owner.new_cook",
-            createBotButton,
+            OpenCookButton(cook.Id),
             cancellationToken,
             ("name", cook.DisplayName),
             ("source", cook.Source ?? "—"));
     }
 
-    private Task<List<long>> OwnerTelegramIdsAsync(CancellationToken cancellationToken) =>
-        (from admin in db.AdminUsers
-         join user in db.Users.IgnoreQueryFilters([TenantFilter.Name]) on admin.UserId equals user.Id
-         where admin.Role == AdminRole.Owner && user.TelegramUserId != null && user.DeletedAt == null
-         select user.TelegramUserId!.Value).ToListAsync(cancellationToken);
+    /// <summary>A fresh "Botimni yaratish" request for the person only, and the button that opens Telegram's bot creation.</summary>
+    private async Task<MarkupFactory> CreateBotButtonAsync(TelegramUser from, long cookId, string displayName, CancellationToken cancellationToken)
+    {
+        var suggested = creationRequests.Issue(cookId, displayName, [from.Id]);
+        var newBotLink = BotUsernames.NewBotLink(await platform.GetUsernameAsync(cancellationToken), suggested, displayName);
+        return async (lang, ct) => new InlineKeyboardMarkup(InlineKeyboardButton.WithUrl(
+            await texts.GetAsync("platform.create_bot_button", lang, null, ct), newBotLink));
+    }
+
+    /// <summary>"Oshpazni ochish": the cook's admin page, when <c>Admin:PanelUrl</c> is set; otherwise no button.</summary>
+    private MarkupFactory? OpenCookButton(long cookId)
+    {
+        if (panel.Value.PanelUrl is not { Length: > 0 } url)
+        {
+            return null;
+        }
+
+        var link = $"{url.TrimEnd('/')}/cooks/{cookId.ToString(CultureInfo.InvariantCulture)}";
+        return async (lang, ct) => new InlineKeyboardMarkup(InlineKeyboardButton.WithUrl(
+            await texts.GetAsync("owner.open_cook_button", lang, null, ct), link));
+    }
+
+    /// <summary>
+    /// The person took an admin-made cook (spec §2 "Oshpaz" 2, design 05 and 08): "Tabriklaymiz… Botimni yaratish" to
+    /// them, the notice (no create-bot button) to the owners.
+    /// </summary>
+    private async Task SendHandedOverAsync(TelegramUser from, long cookId, int trialDays, CancellationToken cancellationToken)
+    {
+        var displayName = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(cook => cook.Id == cookId).Select(cook => cook.DisplayName).SingleAsync(cancellationToken);
+        await alerts.SendAsync(
+            from.Id,
+            await LanguageAsync(from, cancellationToken),
+            "platform.handover_done",
+            await CreateBotButtonAsync(from, cookId, displayName, cancellationToken),
+            cookId,
+            cancellationToken,
+            ("name", from.FirstName),
+            ("cook", displayName),
+            ("trial_days", trialDays.ToString(CultureInfo.InvariantCulture)));
+
+        var person = $"{from.FirstName} {from.LastName}".Trim();
+        await alerts.NotifyOwnersAsync(
+            "owner.cook_handover_accepted",
+            OpenCookButton(cookId),
+            cancellationToken,
+            ("cook", displayName),
+            ("owner", from.Username is { Length: > 0 } username ? $"{person} (@{username})" : person));
+    }
+
+    private Task SendPlainAsync(TelegramUser from, Language language, string key, CancellationToken cancellationToken) =>
+        alerts.SendAsync(
+            from.Id, language, key, (_, _) => Task.FromResult<ReplyMarkup?>(new ReplyKeyboardRemove()), null, cancellationToken);
 
     /// <summary>Someone with a <c>users</c> row: their language is saved (picked, or taken from Telegram on first contact).</summary>
     private Task<bool> KnownAsync(TelegramUser from, CancellationToken cancellationToken) =>

@@ -15,6 +15,7 @@ const sameInEnglish = new Set<string>([
   'chart.gmv',
   'cook.telegram',
   'cook.bot',
+  'cook.handover.bot',
   'activity.gmv',
   'activity.col.gmv',
   'nav.billing',

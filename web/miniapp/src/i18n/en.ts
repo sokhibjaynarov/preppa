@@ -182,6 +182,7 @@ export const en: Record<MessageKey, string> = {
   code_publish_after_deadline: 'The publish time must be before the order deadline',
   code_dish_on_menu: 'This dish is already on the menu',
   code_menu_closed: 'Orders for this menu are closed',
+  code_cook_has_owner: 'The cook already has an owner',
   code_menu_busy: 'The menu is busy right now, try again in a moment',
 
   ordersTitle: 'Orders',

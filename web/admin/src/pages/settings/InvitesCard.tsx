@@ -26,7 +26,14 @@ export function InvitesCard() {
 
   const columns = useMemo<TableColumn<Row>[]>(
     () => [
-      { key: 'type', header: t('invites.col.type'), width: pixel(120), renderCell: (invite) => t(`invites.type.${invite.type}`) },
+      {
+        key: 'type',
+        header: t('invites.col.type'),
+        width: pixel(180),
+        // A handover link names its cook.
+        renderCell: (invite) =>
+          invite.cookName ? `${t(`invites.type.${invite.type}`)}: ${invite.cookName}` : t(`invites.type.${invite.type}`),
+      },
       { key: 'createdByName', header: t('invites.col.createdBy'), width: proportional(2, { minWidth: 140 }) },
       { key: 'createdAt', header: t('invites.col.createdAt'), width: pixel(150), renderCell: (invite) => formatDateTime(invite.createdAt) },
       { key: 'expiresAt', header: t('invites.col.expiresAt'), width: pixel(150), renderCell: (invite) => formatDateTime(invite.expiresAt) },

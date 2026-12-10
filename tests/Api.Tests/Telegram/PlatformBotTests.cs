@@ -230,23 +230,22 @@ public sealed class PlatformBotTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
-    public async Task NewCook_IsAnnouncedToOwnersWithTheirOwnCreateBotLink()
+    public async Task NewCook_IsAnnouncedToOwners_WithItsAdminPage_AndNoCreateBotRequestOfTheirOwn()
     {
         var owner = await ApiSeed.SeedAdminAsync(fixture.Services, AdminRole.Owner);
         var cook = await RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId(), "Shoira"), "src_olx");
 
         var alert = (await MessagesAsync(owner.TelegramId)).Single(message => message.Field("text")!.Contains("Shoira", StringComparison.Ordinal));
         Assert.Contains("manba: olx", alert.Field("text"), StringComparison.Ordinal);
-        Assert.Equal($"https://t.me/newbot/{PlatformUsername}/{cook.SuggestedUsername}?name=Shoira", Button(alert)["url"]!.GetValue<string>());
+        Assert.Equal($"{ApiFactory.AdminPanelUrl}/cooks/{cook.CookId}", Button(alert)["url"]!.GetValue<string>());
 
-        // The owner's link is a pending request of its own: the owner may create the bot instead of the cook.
+        // Cook handover §13a.4: a bot an owner created would stay in the owner's Telegram account, so only the cook gets a request.
         await using var scope = fixture.Services.CreateAsyncScope();
         var creators = await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().BotCreationRequests.IgnoreQueryFilters()
             .Where(request => request.CookId == cook.CookId)
             .Select(request => request.CreatorTelegramId)
             .ToListAsync(Ct);
-        Assert.Contains(cook.OwnerTelegramId, creators);
-        Assert.Contains(owner.TelegramId, creators);
+        Assert.Equal([cook.OwnerTelegramId], creators);
     }
 
     [Fact]

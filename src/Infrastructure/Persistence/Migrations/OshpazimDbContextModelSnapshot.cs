@@ -2490,6 +2490,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<long?>("CookId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cook_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -2499,6 +2503,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.Property<long>("CreatedBy")
                         .HasColumnType("bigint")
                         .HasColumnName("created_by");
+
+                    b.Property<string>("ExpectedPhone")
+                        .HasColumnType("text")
+                        .HasColumnName("expected_phone");
 
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("timestamp with time zone")
@@ -2525,6 +2533,11 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_invites");
 
+                    b.HasIndex("CookId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_invites_open_handover")
+                        .HasFilter("type = 'cook_handover' AND used_at IS NULL");
+
                     b.HasIndex("CreatedBy")
                         .HasDatabaseName("ix_invites_created_by");
 
@@ -2537,7 +2550,11 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
 
                     b.ToTable("invites", null, t =>
                         {
-                            t.HasCheckConstraint("ck_invites_type", "type IN ('cook', 'admin')");
+                            t.HasCheckConstraint("ck_invites_cook_id", "(type = 'cook_handover') = (cook_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_invites_expected_phone", "expected_phone IS NULL OR (type = 'cook_handover' AND expected_phone ~ '^\\+[1-9][0-9]{7,14}$')");
+
+                            t.HasCheckConstraint("ck_invites_type", "type IN ('cook', 'admin', 'cook_handover')");
                         });
                 });
 
@@ -2984,6 +3001,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("district");
 
+                    b.Property<long?>("HandoverInviteId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("handover_invite_id");
+
                     b.Property<string>("InviteToken")
                         .HasColumnType("text")
                         .HasColumnName("invite_token");
@@ -3016,7 +3037,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_cook_registrations_phone_e164", "phone IS NULL OR phone ~ '^\\+[1-9][0-9]{7,14}$'");
 
-                            t.HasCheckConstraint("ck_cook_registrations_step", "step IN ('name', 'phone', 'district', 'photo')");
+                            t.HasCheckConstraint("ck_cook_registrations_step", "step IN ('name', 'phone', 'district', 'photo', 'handover_phone')");
                         });
                 });
 
@@ -3638,6 +3659,12 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Oshpazim.Domain.Platform.Invite", b =>
                 {
+                    b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
+                        .WithMany()
+                        .HasForeignKey("CookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_invites_cooks_cook_id");
+
                     b.HasOne("Oshpazim.Domain.Users.User", null)
                         .WithMany()
                         .HasForeignKey("CreatedBy")

@@ -151,16 +151,19 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
           />
           <Field label={t('cardHolder')} maxLength={100} autoComplete="off" value={holder} onChange={(event) => setHolder(event.target.value)} />
           <Field label={t('cardBank')} maxLength={32} autoComplete="off" hint={t('cardBankHint')} value={bank} onChange={(event) => setBank(event.target.value)} />
-          <Select
-            label={t('language')}
-            value={language}
-            onChange={(event) => setLanguage(event.target.value as Language)}
-            options={[
-              { value: 'uz', label: t('lang_uz') },
-              { value: 'ru', label: t('lang_ru') },
-            { value: 'en', label: t('lang_en') },
-            ]}
-          />
+          {/* An ownerless cook (cook handover): the language is its future owner's choice, the API keeps Uzbek. */}
+          {settings.hasOwner !== false && (
+            <Select
+              label={t('language')}
+              value={language}
+              onChange={(event) => setLanguage(event.target.value as Language)}
+              options={[
+                { value: 'uz', label: t('lang_uz') },
+                { value: 'ru', label: t('lang_ru') },
+                { value: 'en', label: t('lang_en') },
+              ]}
+            />
+          )}
         </Section>
         <Section title={t('notifications')}>
           <Check label={t('notifyEachOrder')} checked={notifyEachOrder} onChange={setNotifyEachOrder} />
