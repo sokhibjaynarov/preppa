@@ -101,132 +101,6 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.ToView("v_cook_daily_stats", (string)null);
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Bonuses.BonusApplication", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<long>("AddressId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("address_id");
-
-                    b.Property<long>("Amount")
-                        .HasColumnType("bigint")
-                        .HasColumnName("amount");
-
-                    b.Property<long>("CookId")
-                        .IsConcurrencyToken()
-                        .HasColumnType("bigint")
-                        .HasColumnName("cook_id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at")
-                        .HasDefaultValueSql("now()");
-
-                    b.Property<long>("MenuId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("menu_id");
-
-                    b.Property<long?>("OrderId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("order_id");
-
-                    b.Property<long>("RuleId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("rule_id");
-
-                    b.HasKey("Id")
-                        .HasName("pk_bonus_applications");
-
-                    b.HasIndex("AddressId", "CookId")
-                        .HasDatabaseName("ix_bonus_applications_address_id_cook_id");
-
-                    b.HasIndex("MenuId", "CookId")
-                        .HasDatabaseName("ix_bonus_applications_menu_id_cook_id");
-
-                    b.HasIndex("OrderId", "CookId")
-                        .HasDatabaseName("ix_bonus_applications_order_id_cook_id");
-
-                    b.HasIndex("RuleId", "CookId")
-                        .HasDatabaseName("ix_bonus_applications_rule_id_cook_id");
-
-                    b.HasIndex("RuleId", "OrderId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_bonus_applications_rule_id_order_id");
-
-                    b.ToTable("bonus_applications", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_bonus_applications_amount_non_negative", "amount >= 0");
-                        });
-                });
-
-            modelBuilder.Entity("Oshpazim.Domain.Bonuses.BonusRule", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<bool>("Active")
-                        .HasColumnType("boolean")
-                        .HasColumnName("active");
-
-                    b.Property<long?>("AddressId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("address_id");
-
-                    b.Property<long>("CookId")
-                        .IsConcurrencyToken()
-                        .HasColumnType("bigint")
-                        .HasColumnName("cook_id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at")
-                        .HasDefaultValueSql("now()");
-
-                    b.Property<int>("Threshold")
-                        .HasColumnType("integer")
-                        .HasColumnName("threshold");
-
-                    b.Property<string>("Type")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("type");
-
-                    b.Property<string>("Value")
-                        .HasColumnType("jsonb")
-                        .HasColumnName("value");
-
-                    b.HasKey("Id")
-                        .HasName("pk_bonus_rules");
-
-                    b.HasAlternateKey("Id", "CookId")
-                        .HasName("ak_bonus_rules_id_cook_id");
-
-                    b.HasIndex("CookId")
-                        .HasDatabaseName("ix_bonus_rules_cook_id");
-
-                    b.HasIndex("AddressId", "CookId")
-                        .HasDatabaseName("ix_bonus_rules_address_id_cook_id");
-
-                    b.ToTable("bonus_rules", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_bonus_rules_threshold_positive", "threshold > 0");
-
-                            t.HasCheckConstraint("ck_bonus_rules_type", "type IN ('free_delivery', 'gift', 'discount')");
-                        });
-                });
-
             modelBuilder.Entity("Oshpazim.Domain.Cooks.Address", b =>
                 {
                     b.Property<long>("Id")
@@ -274,10 +148,6 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
-
-                    b.Property<long?>("DeliveryFee")
-                        .HasColumnType("bigint")
-                        .HasColumnName("delivery_fee");
 
                     b.Property<string>("Entrance")
                         .HasColumnType("text")
@@ -329,11 +199,9 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
 
                     b.ToTable("addresses", null, t =>
                         {
-                            t.HasCheckConstraint("ck_addresses_delivery_fee_non_negative", "delivery_fee >= 0");
-
                             t.HasCheckConstraint("ck_addresses_kind", "kind IN ('shared', 'personal')");
 
-                            t.HasCheckConstraint("ck_addresses_kind_owner", "(kind = 'shared' AND cook_customer_id IS NULL AND delivery_fee IS NOT NULL) OR (kind = 'personal' AND cook_customer_id IS NOT NULL AND delivery_fee IS NULL AND contact_name IS NULL AND contact_phone IS NULL)");
+                            t.HasCheckConstraint("ck_addresses_kind_owner", "(kind = 'shared' AND cook_customer_id IS NULL) OR (kind = 'personal' AND cook_customer_id IS NOT NULL AND contact_name IS NULL AND contact_phone IS NULL)");
 
                             t.HasCheckConstraint("ck_addresses_point_or_text", "lat IS NOT NULL OR btrim(coalesce(address_text, '')) <> ''");
 
@@ -412,14 +280,6 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.Property<TimeOnly?>("DefaultDeadline")
                         .HasColumnType("time without time zone")
                         .HasColumnName("default_deadline");
-
-                    b.Property<long>("DefaultDeliveryFee")
-                        .HasColumnType("bigint")
-                        .HasColumnName("default_delivery_fee");
-
-                    b.Property<DateTimeOffset?>("DefaultDeliveryFeeSetAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("default_delivery_fee_set_at");
 
                     b.Property<TimeOnly?>("DefaultDeliveryFrom")
                         .HasColumnType("time without time zone")
@@ -947,6 +807,135 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.ToTable("courier_links", null, t =>
                         {
                             t.HasCheckConstraint("ck_courier_links_token_or_revoked", "(token IS NULL) = (revoked_at IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Oshpazim.Domain.Delivery.DeliveryTerms", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BaseFee")
+                        .HasColumnType("bigint")
+                        .HasColumnName("base_fee");
+
+                    b.Property<DateTimeOffset?>("ConfiguredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("configured_at");
+
+                    b.Property<long>("CookId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("cook_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<long>("FixedFee")
+                        .HasColumnType("bigint")
+                        .HasColumnName("fixed_fee");
+
+                    b.Property<int?>("FreeFromPortions")
+                        .HasColumnType("integer")
+                        .HasColumnName("free_from_portions");
+
+                    b.Property<long?>("FreeFromSubtotal")
+                        .HasColumnType("bigint")
+                        .HasColumnName("free_from_subtotal");
+
+                    b.Property<decimal?>("FreeWithinKm")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)")
+                        .HasColumnName("free_within_km");
+
+                    b.Property<double?>("KitchenLat")
+                        .HasColumnType("double precision")
+                        .HasColumnName("kitchen_lat");
+
+                    b.Property<double?>("KitchenLng")
+                        .HasColumnType("double precision")
+                        .HasColumnName("kitchen_lng");
+
+                    b.Property<decimal?>("MaxRadiusKm")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)")
+                        .HasColumnName("max_radius_km");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("mode");
+
+                    b.Property<long>("PerKmFee")
+                        .HasColumnType("bigint")
+                        .HasColumnName("per_km_fee");
+
+                    b.Property<bool>("PickupEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("pickup_enabled");
+
+                    b.Property<string>("PickupLandmark")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("pickup_landmark");
+
+                    b.Property<double?>("PickupLat")
+                        .HasColumnType("double precision")
+                        .HasColumnName("pickup_lat");
+
+                    b.Property<double?>("PickupLng")
+                        .HasColumnType("double precision")
+                        .HasColumnName("pickup_lng");
+
+                    b.Property<string>("PickupNote")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("pickup_note");
+
+                    b.Property<string>("PickupText")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("pickup_text");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_delivery_terms");
+
+                    b.HasIndex("CookId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_delivery_terms_cook_id");
+
+                    b.ToTable("delivery_terms", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_delivery_terms_fees", "fixed_fee BETWEEN 0 AND 1000000 AND base_fee BETWEEN 0 AND 1000000 AND per_km_fee BETWEEN 0 AND 100000");
+
+                            t.HasCheckConstraint("ck_delivery_terms_free_from", "(free_from_subtotal IS NULL OR free_from_subtotal >= 1) AND (free_from_portions IS NULL OR free_from_portions BETWEEN 1 AND 1000)");
+
+                            t.HasCheckConstraint("ck_delivery_terms_kitchen_pair", "(kitchen_lat IS NULL) = (kitchen_lng IS NULL)");
+
+                            t.HasCheckConstraint("ck_delivery_terms_kitchen_range", "kitchen_lat BETWEEN -90 AND 90 AND kitchen_lng BETWEEN -180 AND 180");
+
+                            t.HasCheckConstraint("ck_delivery_terms_kitchen_required", "(mode <> 'distance' AND free_within_km IS NULL) OR kitchen_lat IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_delivery_terms_km", "(max_radius_km IS NULL OR max_radius_km BETWEEN 0.5 AND 100) AND (free_within_km IS NULL OR free_within_km BETWEEN 0.5 AND 100)");
+
+                            t.HasCheckConstraint("ck_delivery_terms_mode", "mode IN ('free', 'fixed', 'distance', 'taxi')");
+
+                            t.HasCheckConstraint("ck_delivery_terms_pickup_pair", "(pickup_lat IS NULL) = (pickup_lng IS NULL)");
+
+                            t.HasCheckConstraint("ck_delivery_terms_pickup_range", "pickup_lat BETWEEN -90 AND 90 AND pickup_lng BETWEEN -180 AND 180");
+
+                            t.HasCheckConstraint("ck_delivery_terms_pickup_text", "NOT pickup_enabled OR btrim(coalesce(pickup_text, '')) <> ''");
                         });
                 });
 
@@ -1948,7 +1937,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
-                    b.Property<long>("AddressId")
+                    b.Property<long?>("AddressId")
                         .HasColumnType("bigint")
                         .HasColumnName("address_id");
 
@@ -1984,6 +1973,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("created_by");
 
+                    b.Property<bool>("CustomerPaysDriver")
+                        .HasColumnType("boolean")
+                        .HasColumnName("customer_pays_driver");
+
                     b.Property<DateTimeOffset?>("DeliveredAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("delivered_at");
@@ -1992,9 +1985,19 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("delivery_fee");
 
+                    b.Property<decimal?>("DeliveryKm")
+                        .HasPrecision(5, 1)
+                        .HasColumnType("numeric(5,1)")
+                        .HasColumnName("delivery_km");
+
                     b.Property<long>("Discount")
                         .HasColumnType("bigint")
                         .HasColumnName("discount");
+
+                    b.Property<string>("Fulfillment")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("fulfillment");
 
                     b.Property<long>("MenuId")
                         .HasColumnType("bigint")
@@ -2009,6 +2012,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("payment_method");
+
+                    b.Property<DateTimeOffset?>("ReadyAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ready_at");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -2057,11 +2064,23 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_orders_delivery_fee_non_negative", "delivery_fee >= 0");
 
+                            t.HasCheckConstraint("ck_orders_delivery_km_range", "delivery_km IS NULL OR delivery_km >= 0");
+
                             t.HasCheckConstraint("ck_orders_discount_non_negative", "discount >= 0");
+
+                            t.HasCheckConstraint("ck_orders_driver_taxi_only", "NOT customer_pays_driver OR (fulfillment = 'taxi' AND delivery_fee = 0)");
+
+                            t.HasCheckConstraint("ck_orders_fulfillment", "fulfillment IN ('delivery', 'taxi', 'pickup')");
 
                             t.HasCheckConstraint("ck_orders_paid_status", "paid_status IN ('unpaid', 'paid')");
 
                             t.HasCheckConstraint("ck_orders_payment_method", "payment_method IN ('cash', 'card')");
+
+                            t.HasCheckConstraint("ck_orders_pickup_no_address", "(fulfillment = 'pickup') = (address_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_orders_pickup_no_fee", "fulfillment <> 'pickup' OR delivery_fee = 0");
+
+                            t.HasCheckConstraint("ck_orders_ready_pickup_only", "ready_at IS NULL OR fulfillment = 'pickup'");
 
                             t.HasCheckConstraint("ck_orders_status", "status IN ('accepted', 'preparing', 'on_the_way', 'delivered', 'cancelled')");
 
@@ -3079,57 +3098,6 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_events_users_user_id");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Bonuses.BonusApplication", b =>
-                {
-                    b.HasOne("Oshpazim.Domain.Cooks.Address", null)
-                        .WithMany()
-                        .HasForeignKey("AddressId", "CookId")
-                        .HasPrincipalKey("Id", "CookId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_bonus_applications_addresses_address_id_cook_id");
-
-                    b.HasOne("Oshpazim.Domain.Menus.DailyMenu", null)
-                        .WithMany()
-                        .HasForeignKey("MenuId", "CookId")
-                        .HasPrincipalKey("Id", "CookId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_bonus_applications_daily_menus_menu_id_cook_id");
-
-                    b.HasOne("Oshpazim.Domain.Orders.Order", null)
-                        .WithMany()
-                        .HasForeignKey("OrderId", "CookId")
-                        .HasPrincipalKey("Id", "CookId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_bonus_applications_orders_order_id_cook_id");
-
-                    b.HasOne("Oshpazim.Domain.Bonuses.BonusRule", null)
-                        .WithMany()
-                        .HasForeignKey("RuleId", "CookId")
-                        .HasPrincipalKey("Id", "CookId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_bonus_applications_bonus_rules_rule_id_cook_id");
-                });
-
-            modelBuilder.Entity("Oshpazim.Domain.Bonuses.BonusRule", b =>
-                {
-                    b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
-                        .WithMany()
-                        .HasForeignKey("CookId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_bonus_rules_cooks_cook_id");
-
-                    b.HasOne("Oshpazim.Domain.Cooks.Address", null)
-                        .WithMany()
-                        .HasForeignKey("AddressId", "CookId")
-                        .HasPrincipalKey("Id", "CookId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_bonus_rules_addresses_address_id_cook_id");
-                });
-
             modelBuilder.Entity("Oshpazim.Domain.Cooks.Address", b =>
                 {
                     b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
@@ -3285,6 +3253,16 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_courier_links_daily_menus_menu_id_cook_id");
+                });
+
+            modelBuilder.Entity("Oshpazim.Domain.Delivery.DeliveryTerms", b =>
+                {
+                    b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
+                        .WithOne()
+                        .HasForeignKey("Oshpazim.Domain.Delivery.DeliveryTerms", "CookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_delivery_terms_cooks_cook_id");
                 });
 
             modelBuilder.Entity("Oshpazim.Domain.Finance.Invoice", b =>
@@ -3558,7 +3536,6 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasForeignKey("AddressId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_orders_addresses_address_id_cook_id");
 
                     b.HasOne("Oshpazim.Domain.Cooks.CookCustomer", null)

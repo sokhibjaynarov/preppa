@@ -265,7 +265,7 @@ public sealed class AfterCloseTests(ApiPostgresFixture fixture)
         var (_, orderId) = await OrderAsync(fixture, world, "Dilnoza");
         await CloseMenuAsync(Services, world);
         using var cook = CookClient(fixture, world.Cook);
-        var other = await ReadAsync<AddressResponse>(await PostAsync(cook, "/api/cook/addresses", new { name = "Bank", lat = 41.32, lng = 69.25, deliveryFee = 0 }));
+        var other = await ReadAsync<AddressResponse>(await PostAsync(cook, "/api/cook/addresses", new { name = "Bank", lat = 41.32, lng = 69.25 }));
 
         using var response = await cook.PutAsJsonAsync($"/api/cook/orders/{orderId}", new
         {

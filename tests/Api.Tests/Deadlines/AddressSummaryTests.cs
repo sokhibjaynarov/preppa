@@ -56,7 +56,7 @@ public sealed class AddressSummaryTests(ApiPostgresFixture fixture)
         // The cook renames IT Park afterwards: the placed orders keep the old copy.
         using (var edit = await cook.PutAsJsonAsync($"/api/cook/addresses/{world.AddressId}", new
         {
-            name = "Yangi bino", lat = 41.35, lng = 69.33, addressText = "Boshqa ko'cha", deliveryFee = 5_000,
+            name = "Yangi bino", lat = 41.35, lng = 69.33, addressText = "Boshqa ko'cha",
         }, json, Ct))
         {
             edit.EnsureSuccessStatusCode();
@@ -86,12 +86,11 @@ public sealed class AddressSummaryTests(ApiPostgresFixture fixture)
         Assert.True(delivery.IndexOf("Aziza", StringComparison.Ordinal) < delivery.IndexOf("Bobur", StringComparison.Ordinal));
     }
 
-    /// <summary>"Bugun" and <c>/today</c>: bonus progress only for shared addresses; personal orders are only counted.</summary>
+    /// <summary>"Bugun" and <c>/today</c>: rows only for shared addresses; personal orders are only counted.</summary>
     [Fact]
-    public async Task Today_BonusProgressOnlyForSharedAddresses()
+    public async Task Today_RowsOnlyForSharedAddresses()
     {
         var world = await CustomerApi.SeedWorldAsync(Services, plovLimit: 10);
-        await RuleAsync(Services, world.Cook.CookId, Domain.Bonuses.BonusType.Gift, 1, "{\"text\": \"Kompot\"}");
         await OrderAsync(fixture, world, "Dilnoza");
         var bobur = await CustomerApi.CustomerAsync(Services, world, firstName: "Bobur");
         using (var client = fixture.CreateClient(bobur.Token))
@@ -130,7 +129,7 @@ public sealed class AddressSummaryTests(ApiPostgresFixture fixture)
         });
         using (var edit = await cook.PutAsJsonAsync($"/api/cook/addresses/{world.AddressId}", new
         {
-            name = "Yangi bino", lat = 41.35, lng = 69.33, deliveryFee = 5_000,
+            name = "Yangi bino", lat = 41.35, lng = 69.33,
         }, json, Ct))
         {
             edit.EnsureSuccessStatusCode();

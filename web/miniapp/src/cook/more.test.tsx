@@ -7,7 +7,7 @@ import { fakeApi } from '../test/fakeApi.ts'
 import { renderCook } from '../test/renderCook.tsx'
 
 const itPark: Address = {
-  id: 3, name: 'IT Park', addressText: null, lat: 41.3385, lng: 69.3342, entrance: null, floor: null, apartment: null, landmark: null, note: null, contactName: null, contactPhone: null, deliveryFee: 5000, active: true,
+  id: 3, name: 'IT Park', addressText: null, lat: 41.3385, lng: 69.3342, entrance: null, floor: null, apartment: null, landmark: null, note: null, contactName: null, contactPhone: null, active: true,
 }
 
 const group: Group = {
@@ -19,8 +19,6 @@ const settings: CookSettings = {
   displayName: 'Malika opa', photoUrl: null, district: 'Chilonzor', workDays: [1, 2, 3, 4, 5],
   defaultDeadline: '11:00:00', defaultDeliveryFrom: null, defaultDeliveryTo: null, cardNumber: null, cardHolder: null,
   language: 'uz', notifyEachOrder: false,
-  defaultDeliveryFee: 0,
-  defaultDeliveryFeeSet: false,
   subscription: { status: 'trial', trialEndsAt: '2026-12-31T00:00:00Z', planName: null, monthlyPrice: null, perOrderPrice: null },
   bot: { username: 'malika_bot', status: 'active', hasMainWebApp: false },
 }
@@ -28,7 +26,7 @@ const settings: CookSettings = {
 describe("More (Ko'proq)", () => {
   afterEach(() => setLanguage(null))
 
-  it('opens addresses, bonus rules, groups and settings', async () => {
+  it('opens addresses; no bonus rules any more', async () => {
     const user = userEvent.setup()
     const { api } = fakeApi({ 'GET /api/cook/addresses': [itPark] })
 
@@ -38,38 +36,24 @@ describe("More (Ko'proq)", () => {
     expect(await screen.findByText('IT Park')).toBeInTheDocument()
   })
 
-  it('adds an address with its delivery fee', async () => {
+  it('lists no "Bonus qoidalari"', async () => {
+    renderCook(fakeApi({}).api, { name: 'more' })
+    expect(await screen.findByRole('button', { name: 'Manzillar' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Bonus/ })).not.toBeInTheDocument()
+  })
+
+  it('adds an address without a fee of its own (step 19)', async () => {
     const user = userEvent.setup()
     const { api, calls } = fakeApi({ 'GET /api/cook/addresses': [], 'POST /api/cook/addresses': itPark })
 
     renderCook(api, { name: 'address' })
     await user.type(await screen.findByLabelText('Nomi'), 'IT Park')
     await user.type(screen.getByLabelText("Manzil (ko'cha, uy)"), "Mirzo Ulug'bek")
-    await user.type(screen.getByLabelText("Yetkazish narxi (so'm)"), '5000')
+    expect(screen.queryByLabelText("Yetkazish narxi (so'm)")).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Saqlash' }))
 
-    expect(calls.find((call) => call.method === 'POST')?.body).toMatchObject({ name: 'IT Park', addressText: "Mirzo Ulug'bek", deliveryFee: 5000 })
-  })
-
-  it('adds a discount bonus rule for one address', async () => {
-    const user = userEvent.setup()
-    const { api, calls } = fakeApi({
-      'GET /api/cook/bonus-rules': [],
-      'GET /api/cook/addresses': [itPark],
-      'POST /api/cook/bonus-rules': { id: 1, addressId: 3, type: 'discount', threshold: 20, giftText: null, discountPercent: 5, active: true },
-    })
-
-    renderCook(api, { name: 'bonus-rules' })
-    await user.selectOptions(await screen.findByLabelText('Turi'), 'discount')
-    await user.selectOptions(screen.getByLabelText('Manzil'), '3')
-    await user.clear(screen.getByLabelText('Chegara (buyurtma)'))
-    await user.type(screen.getByLabelText('Chegara (buyurtma)'), '20')
-    await user.type(screen.getByLabelText('Chegirma (%)'), '5')
-    await user.click(screen.getByRole('button', { name: "Qoida qo'shish" }))
-
-    expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
-      addressId: 3, type: 'discount', threshold: 20, giftText: null, discountPercent: 5, active: true,
-    })
+    expect(calls.find((call) => call.method === 'POST')?.body).toMatchObject({ name: 'IT Park', addressText: "Mirzo Ulug'bek" })
+    expect(calls.find((call) => call.method === 'POST')?.body).not.toHaveProperty('deliveryFee')
   })
 
   it("sets a group's post language and linked addresses", async () => {
@@ -111,8 +95,6 @@ describe("More (Ko'proq)", () => {
     await user.type(screen.getByLabelText('Karta egasi'), 'Malika Karimova')
     await user.type(screen.getByLabelText('Bank (ixtiyoriy)'), 'Kapitalbank')
     await user.click(screen.getByRole('checkbox', { name: 'Har bir yangi buyurtma haqida xabar' }))
-    await user.clear(screen.getByLabelText("Shaxsiy manzilga yetkazish narxi (so'm)"))
-    await user.type(screen.getByLabelText("Shaxsiy manzilga yetkazish narxi (so'm)"), '8000')
     await user.click(screen.getByRole('button', { name: 'Saqlash' }))
 
     expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
@@ -125,7 +107,6 @@ describe("More (Ko'proq)", () => {
       cardBank: 'Kapitalbank',
       language: 'uz',
       notifyEachOrder: true,
-      defaultDeliveryFee: 8000,
     })
     expect(screen.getByText('Sinov davri')).toBeInTheDocument()
   })
@@ -186,26 +167,14 @@ describe("More (Ko'proq)", () => {
     expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({ cardNumber: '8600000000000008', cardHolder: 'Malika', cardBank: 'Humo' })
   })
 
-  it('the delivery fee is sent only when the cook answers it, and 0 is an answer', async () => {
-    const user = userEvent.setup()
-    const { api, calls } = fakeApi({ 'GET /api/cook/settings': settings, 'PUT /api/cook/settings': settings })
+  it('has no delivery fee field: a "Yetkazish shartlari" row opens the terms (step 19)', async () => {
+    const { api, calls } = fakeApi({ 'GET /api/cook/settings': settings, 'PUT /api/cook/settings': settings, 'GET /api/cook/delivery': { mode: 'fixed', fixedFee: 0, baseFee: 0, perKmFee: 0, maxRadiusKm: null, kitchen: null, freeFromSubtotal: null, freeFromPortions: null, freeWithinKm: null, pickup: { enabled: false, text: null, landmark: null, note: null, point: null }, configured: false } })
 
     renderCook(api, { name: 'settings' })
-    const fee = await screen.findByLabelText("Shaxsiy manzilga yetkazish narxi (so'm)")
-    expect(fee).toHaveValue('') // not answered yet: the default 0 is not shown as an answer
-    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+    expect(await screen.findByRole('button', { name: /Yetkazish shartlari/ })).toHaveTextContent('Yetkazish shartlarini belgilang')
+    expect(screen.queryByLabelText(/yetkazish narxi/i)).not.toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Saqlash' }))
     expect(JSON.parse(JSON.stringify(calls.filter((call) => call.method === 'PUT').at(-1)?.body))).not.toHaveProperty('defaultDeliveryFee')
-
-    await user.type(fee, '0')
-    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
-    expect(calls.filter((call) => call.method === 'PUT').at(-1)?.body).toMatchObject({ defaultDeliveryFee: 0 })
-  })
-
-  it('shows a saved fee as it is, 0 included', async () => {
-    const { api } = fakeApi({ 'GET /api/cook/settings': { ...settings, defaultDeliveryFeeSet: true } })
-
-    renderCook(api, { name: 'settings' })
-    expect(await screen.findByLabelText("Shaxsiy manzilga yetkazish narxi (so'm)")).toHaveValue('0')
   })
 
   it('has no credit or weekly debt reminder switch (owner, 2026-12-07: no credit)', async () => {

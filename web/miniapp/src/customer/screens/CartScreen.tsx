@@ -9,6 +9,8 @@ import { componentsText } from '../../ui/sets.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { Progress } from '../../ui/display.tsx'
+import { freeHint, km, quote } from '../../delivery/terms.ts'
+import { googleDirectionsUrl } from '../../courier/mapLinks.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { List, Row } from '../../ui/list.tsx'
 import { CardDetails } from '../../ui/PaymentCard.tsx'
@@ -17,7 +19,6 @@ import { cartLines, cartSubtotal, emptyCart } from '../cart.ts'
 import { AddressPicker } from '../AddressPicker.tsx'
 import { customerKeys, useCustomerAddresses, useCustomerMenu, useCustomerOrder, useMe, useMenuDays } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
-import { bonusLine } from '../text.ts'
 import { addressDetails, addressTitle } from '../../ui/address.ts'
 import { CustomerError } from '../ui.tsx'
 
@@ -61,13 +62,20 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
   const chosen = cart.addressId !== null ? (addresses.data?.find((candidate) => candidate.id === cart.addressId) ?? null) : null
   const kept = cart.editingOrderId !== null ? (editing.data ?? null) : null
   const fallback = me.profile?.address ?? null
-  const address = chosen ?? (kept ? { ...kept.address, id: kept.addressId, deliveryFee: kept.deliveryFee } : fallback)
-  const deliveryFee = address?.deliveryFee ?? 0
-  const progress = menu.progress && address?.kind === 'shared' && menu.progress.addressId === address.id ? menu.progress : null
-  // The note is about a shared address's bonus rules; the list says which shared addresses have one (a kept order's copy: by id).
-  const hasBonuses =
-    address?.kind === 'shared' &&
-    ('hasBonuses' in address ? address.hasBonuses : (addresses.data?.find((candidate) => candidate.id === address.id)?.hasBonuses ?? (progress?.bonuses.length ?? 0) > 0))
+  const keptAddress = kept && kept.fulfillment !== 'pickup' && kept.addressId !== null ? { ...kept.address, id: kept.addressId } : null
+  const address = chosen ?? (kept ? (keptAddress ?? fallback) : fallback)
+  // Step 19: the cook's terms (the same for every address) and how the customer gets the order.
+  const terms = me.cook.delivery ?? null
+  const pickupOffered = terms?.pickup != null || kept?.fulfillment === 'pickup'
+  const pickup = pickupOffered && (cart.pickup ?? kept?.fulfillment === 'pickup')
+  // Km from the kitchen (the server's, 0.1 km): the chosen address's, else the kept order's, else the default's.
+  const distanceKm = chosen ? (chosen.distanceKm ?? null) : keptAddress ? (kept?.deliveryKm ?? null) : (fallback?.distanceKm ?? null)
+  const portions = lines.reduce((sum, line) => sum + line.qty, 0)
+  const delivery = terms ? quote(terms, { pickup, distanceKm, subtotal, portions }) : null
+  const deliveryFee = delivery?.fee ?? 0
+  const hint = terms && !pickup && delivery?.kind !== 'outside' && delivery?.kind !== 'free' ? freeHint(terms, subtotal, portions) : null
+  const blockedDelivery = !pickup && (delivery?.kind === 'outside' || delivery?.kind === 'needs_point')
+  const choosePickup = () => carts.set(menu.id, { ...cart, pickup: true })
   // "Karta" only when the cook has a card to transfer to (an edited card order keeps it); a card left in a new cart
   // after the cook removed theirs falls back to cash, and so does any other method a stored cart may still hold.
   const card = me.cook.card ?? null
@@ -77,14 +85,14 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
 
   const submit = useSave(
     (requestId: string | null) => {
-      const body = { items: lines, paymentMethod, comment: cart.comment.trim() || null }
+      const body = { items: lines, paymentMethod, comment: cart.comment.trim() || null, fulfillment: pickup ? 'pickup' : 'delivery' }
       // A shared address of the group the customer came from is allowed only with its signed ref.
       return cart.editingOrderId !== null
-        ? api.put<CustomerPlacedOrder>(`/api/customer/orders/${cart.editingOrderId}`, { ...body, addressId: cart.addressId, group: launch.groupRef })
+        ? api.put<CustomerPlacedOrder>(`/api/customer/orders/${cart.editingOrderId}`, { ...body, addressId: pickup ? null : cart.addressId, group: launch.groupRef })
         : api.post<CustomerPlacedOrder>(`/api/customer/menus/${menu.id}/orders`, {
             clientRequestId: requestId,
             ...body,
-            addressId: address?.id ?? null,
+            addressId: pickup ? null : (address?.id ?? null),
             group: launch.groupRef,
           })
     },
@@ -134,7 +142,7 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
   // What the sets in the cart save against their dishes one by one.
   const setSaving = lines.reduce((sum, line) => sum + line.qty * (menu.items.find((item) => item.id === line.menuItemId)?.saving ?? 0), 0)
 
-  const canSend = lines.length > 0 && address !== null && menu.acceptingOrders
+  const canSend = lines.length > 0 && (pickup || (address !== null && !blockedDelivery)) && menu.acceptingOrders
   const label = t(cart.editingOrderId !== null ? 'custSaveChanges' : 'custConfirm', { sum: money(subtotal + deliveryFee) })
   const native = useMainButton(canSend ? { text: label, onClick: send, loading: submit.isPending } : null)
 
@@ -175,6 +183,74 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
           </Button>
         </li>
       </List>
+      <Section title={pickupOffered ? undefined : t('addressLabel')}>
+        {pickupOffered && (
+          <Segmented
+            label={t('custHowToGet')}
+            value={pickup ? 'pickup' : 'delivery'}
+            onChange={(picked) => carts.set(menu.id, { ...cart, pickup: picked === 'pickup' })}
+            options={[
+              { value: 'delivery', label: t('custFulfillDelivery') },
+              { value: 'pickup', label: t('custFulfillPickup') },
+            ]}
+          />
+        )}
+        {pickup && terms?.pickup ? (
+          <div className="grid gap-0.5 break-words">
+            <p className="text-sm text-tg-hint">{t('custPickupPlace')}</p>
+            <p className="font-semibold">{terms.pickup.text}</p>
+            {terms.pickup.landmark && <p className="text-sm text-tg-hint">{terms.pickup.landmark}</p>}
+            {terms.pickup.note && <p className="text-sm">{terms.pickup.note}</p>}
+            {terms.pickup.point && (
+              <a className="inline-flex min-h-11 items-center font-semibold text-tg-link" href={googleDirectionsUrl(terms.pickup.point.lat, terms.pickup.point.lng) ?? undefined} target="_blank" rel="noreferrer">
+                <Icon name="location" size={18} />
+                {t('custOpenMap')}
+              </a>
+            )}
+          </div>
+        ) : pickup ? (
+          <p className="font-semibold">{kept?.address.name ?? t('custFulfillPickup')}</p>
+        ) : (
+          <>
+            {address && (
+              <>
+                <p className="font-semibold">{addressTitle(address.name, address.floor)}</p>
+                {addressDetails({ ...address, floor: null }) && <p className="mb-2 text-sm text-tg-hint">{addressDetails({ ...address, floor: null })}</p>}
+              </>
+            )}
+            {delivery?.kind === 'outside' && terms?.maxRadiusKm != null && distanceKm !== null && (
+              <div role="alert" className="my-2 grid gap-1 rounded-control bg-tg-danger/10 p-3">
+                <b className="text-tg-danger">{t('custOutsideTitle')}</b>
+                <p className="text-sm">{t('custOutsideText', { km: km(distanceKm, true), radius: km(terms.maxRadiusKm) })}</p>
+                {pickupOffered && (
+                  <Button variant="primary" onClick={choosePickup}>
+                    {t('custChoosePickup')}
+                  </Button>
+                )}
+              </div>
+            )}
+            {delivery?.kind === 'needs_point' && (
+              <p role="alert" className="my-2 rounded-control bg-tg-danger/10 p-3 text-sm">
+                {t('custNeedsPoint')}
+              </p>
+            )}
+            {!changingAddress && (
+              <Button variant="link" onClick={() => setChangingAddress(true)}>
+                {t('custChangeAddress')}
+              </Button>
+            )}
+            {changingAddress && (
+              <AddressPicker
+                bare
+                current={chosen ?? (keptAddress ? null : fallback)}
+                onSelect={(picked) => carts.set(menu.id, { ...cart, addressId: picked.id })}
+                onChosen={() => setChangingAddress(false)}
+                onAddNew={() => navigation.push({ name: 'address-form' })}
+              />
+            )}
+          </>
+        )}
+      </Section>
       <Section>
         <TextArea label={t('custComment')} value={cart.comment} onChange={(comment) => carts.set(menu.id, { ...cart, comment })} />
         <Segmented
@@ -190,43 +266,43 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
           </>
         )}
       </Section>
-      <Section title={t('addressLabel')}>
-        {address && (
-          <>
-            <p className="font-semibold">{addressTitle(address.name, address.floor)}</p>
-            {addressDetails({ ...address, floor: null }) && <p className="mb-2 text-sm text-tg-hint">{addressDetails({ ...address, floor: null })}</p>}
-          </>
-        )}
-        {progress?.bonuses.map((bonus) => (
-          <div key={bonus.ruleId} className="mb-2">
-            <Progress value={progress.orders} max={bonus.threshold} label={addressTitle(progress.name, progress.floor)}>
-              {bonusLine(progress, bonus)}
-            </Progress>
-          </div>
-        ))}
-        {!changingAddress && (
-          <Button variant="link" onClick={() => setChangingAddress(true)}>
-            {t('custChangeAddress')}
-          </Button>
-        )}
-        {changingAddress && (
-          <AddressPicker
-            bare
-            current={address && 'isDefault' in address ? address : null}
-            onSelect={(picked) => carts.set(menu.id, { ...cart, addressId: picked.id })}
-            onChosen={() => setChangingAddress(false)}
-            onAddNew={() => navigation.push({ name: 'address-form' })}
-          />
-        )}
-      </Section>
       <Section>
         <p>{t('custSubtotal', { sum: money(subtotal) })}</p>
-        <p>{t('custDeliveryFee', { sum: money(deliveryFee) })}</p>
+        {pickup ? (
+          <p>{t('custCartPickupFree')}</p>
+        ) : delivery?.kind === 'taxi' ? (
+          <>
+            <p>{t('custCartTaxi')}</p>
+            <p className="text-[13px] text-tg-hint">{t('custCartTaxiNote')}</p>
+          </>
+        ) : delivery?.kind === 'free' ? (
+          <p className="font-semibold text-success">{t('custCartDeliveryFree')}</p>
+        ) : delivery?.kind === 'fee' ? (
+          <p>{distanceKm !== null && terms?.mode === 'distance' ? t('custCartDeliveryKm', { km: km(distanceKm, true), sum: money(deliveryFee) }) : t('custDeliveryFee', { sum: money(deliveryFee) })}</p>
+        ) : null}
+        {hint && (
+          <div className="my-2">
+            <Progress value={hint.progress} max={hint.target} label={t('custFreeProgress')}>
+              {hint.portions !== null && hint.progress === portions && hint.target === terms?.freeFromPortions
+                ? t('custFreeLeftPortions', { portions: String(hint.portions) })
+                : t('custFreeLeftSum', { sum: money(hint.sum ?? 0) })}
+            </Progress>
+          </div>
+        )}
         {setSaving > 0 && <p className="text-success">{t('custSetSaved', { sum: money(setSaving) })}</p>}
-        {hasBonuses && <p className="mt-1 text-[13px] text-tg-hint">{t('custBonusNote')}</p>}
         <p className="mt-3 border-t border-tg-line pt-3 text-xl font-extrabold">{t('totalSum', { sum: money(subtotal + deliveryFee) })}</p>
       </Section>
       {code !== 'already_ordered' && <CustomerError error={error} onRetry={error && !(error instanceof ApiError) ? send : undefined} />}
+      {blockedDelivery && lines.length > 0 && menu.acceptingOrders && (
+        <>
+          <div className="h-16" aria-hidden="true" />
+          <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-10 mx-auto max-w-160 px-4">
+            <Button variant="primary" disabled>
+              {t('custCannotDeliver')}
+            </Button>
+          </div>
+        </>
+      )}
       {canSend && !native && (
         <>
           <div className="h-16" aria-hidden="true" />

@@ -8,7 +8,6 @@ using Oshpazim.Api.Deadlines;
 using Oshpazim.Api.Tests.Customers;
 using Oshpazim.Api.Tests.Seed;
 using Oshpazim.Api.Tests.Telegram;
-using Oshpazim.Domain.Bonuses;
 using Oshpazim.Infrastructure.Menus;
 using Oshpazim.Infrastructure.Persistence;
 using Oshpazim.Infrastructure.Persistence.Tenancy;
@@ -80,16 +79,6 @@ internal static class DeadlineWorld
     public static async Task<List<string>> CookMessagesAsync(ApiPostgresFixture fixture, SeededCook cook) =>
         [.. (await Outbox.MessagesAsync(fixture.Factory, cook.BotId, cook.OwnerTelegramId))
             .Select(call => call.Field("text") ?? "")];
-
-    public static async Task<long> RuleAsync(IServiceProvider services, long cookId, BonusType type, int threshold, string? value = null)
-    {
-        await using var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
-        var rule = new BonusRule { CookId = cookId, Type = type, Threshold = threshold, Value = value };
-        db.BonusRules.Add(rule);
-        await db.SaveChangesAsync(Ct);
-        return rule.Id;
-    }
 
     public static async Task<T> WithDbAsync<T>(IServiceProvider services, Func<OshpazimDbContext, Task<T>> read)
     {

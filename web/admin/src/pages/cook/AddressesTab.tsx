@@ -45,14 +45,6 @@ const columns = withColumnFloor<Row>([
   },
   { key: 'orders', header: t('addresses.col.orders'), align: 'end', renderCell: (row) => numberCell(row.orders) },
   { key: 'menus', header: t('addresses.col.menus'), align: 'end', renderCell: (row) => numberCell(row.menus) },
-  { key: 'bonusReached', header: t('addresses.col.bonus'), align: 'end', renderCell: (row) => numberCell(row.bonusReached) },
-  {
-    key: 'bonusShare',
-    header: t('addresses.col.share'),
-    align: 'end',
-    // Whole percent, rounded down (2/3 shows 66%); the epsilon keeps 0.29 * 100 from landing on 28.
-    renderCell: (row) => <Text hasTabularNumbers>{`${Math.floor(row.bonusShare * 100 + 1e-9)}%`}</Text>,
-  },
 ])
 
 /** "Manzillar": the cook's shared addresses over the last 30 days; personal addresses only as two numbers. */

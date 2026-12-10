@@ -7,7 +7,7 @@ public sealed class AddressRulesTests
 {
     private static Address Shared(double? lat = 41.31, double? lng = 69.28, string? text = null) => new()
     {
-        Kind = AddressKind.Shared, Name = "IT Park", Lat = lat, Lng = lng, AddressText = text, DeliveryFee = 5_000,
+        Kind = AddressKind.Shared, Name = "IT Park", Lat = lat, Lng = lng, AddressText = text,
         ContactName = "Aziz", ContactPhone = "+998901112233", Entrance = "2", Floor = "3", Apartment = "301", Landmark = "Bank yonida", Note = "Qo'ng'iroq qiling",
     };
 
@@ -44,13 +44,6 @@ public sealed class AddressRulesTests
     {
         Assert.Null(AddressRules.Check(Shared(), AddressAuthor.Cook));
         Assert.Null(AddressRules.Check(Personal(), AddressAuthor.Customer));
-    }
-
-    [Fact]
-    public void DeliveryFee_SharedFromTheAddress_PersonalFromTheCookDefault()
-    {
-        Assert.Equal(5_000, AddressRules.DeliveryFee(Shared(), cookDefaultDeliveryFee: 12_000));
-        Assert.Equal(12_000, AddressRules.DeliveryFee(Personal(), cookDefaultDeliveryFee: 12_000));
     }
 
     [Fact]

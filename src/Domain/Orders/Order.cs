@@ -14,8 +14,23 @@ public sealed class Order : ICookOwned
 
     public long CookCustomerId { get; set; }
 
-    /// <summary>The address the order goes to: grouping and bonuses. What is shown comes from <see cref="AddressSnapshot"/>.</summary>
-    public long AddressId { get; set; }
+    /// <summary>
+    /// The address the order goes to, for grouping only (what is shown comes from <see cref="AddressSnapshot"/>); null for
+    /// a pickup order, whose snapshot holds the cook's pickup place.
+    /// </summary>
+    public long? AddressId { get; set; }
+
+    /// <summary>Delivery, taxi or pickup (19-qadam); set with the fee when the order is placed.</summary>
+    public OrderFulfillment Fulfillment { get; set; } = OrderFulfillment.Delivery;
+
+    /// <summary>Straight-line km from the kitchen at order time (0.1 km), when the terms needed it.</summary>
+    public decimal? DeliveryKm { get; set; }
+
+    /// <summary>Taxi only: the customer pays the driver (nothing of it is in <see cref="Total"/>).</summary>
+    public bool CustomerPaysDriver { get; set; }
+
+    /// <summary>Pickup only: when the cook said it is ready (the customer was told once).</summary>
+    public DateTimeOffset? ReadyAt { get; set; }
 
     /// <summary>
     /// The address fields at order time (<see cref="Cooks.AddressSnapshot"/> as jsonb): lists and history read this, so a

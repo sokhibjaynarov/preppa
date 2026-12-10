@@ -2,7 +2,6 @@ using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Oshpazim.Api.Customers;
-using Oshpazim.Domain.Bonuses;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Infrastructure.Persistence;
 
@@ -16,10 +15,9 @@ public sealed class CustomerMenuTests(ApiPostgresFixture fixture)
     private IServiceProvider Services => fixture.Services;
 
     [Fact]
-    public async Task Menu_ShowsDishesPortionsLeft_AndTheBonusProgressOfTheCustomersOwnAddressOnly()
+    public async Task Menu_ShowsDishesPortionsLeft_NeverAnotherAddress()
     {
         var world = await CustomerApi.SeedWorldAsync(Services, plovLimit: 5);
-        await RuleAsync(world, BonusType.FreeDelivery, threshold: 10);
         var colleague = await CustomerApi.CustomerAsync(Services, world);
         var viewer = await CustomerApi.CustomerAsync(Services, world);
         await MoveAddressAsync(colleague, world.AddressId);
@@ -47,10 +45,6 @@ public sealed class CustomerMenuTests(ApiPostgresFixture fixture)
         var plov = menu.Items.Single(item => item.Id == world.PlovItemId);
         Assert.Equal(("Plov", "guruch, go'sht, sabzi", 30_000L, (int?)2, false), (plov.Name, plov.Description, plov.Price, plov.Remaining, plov.SoldOut));
         Assert.Null(menu.Items.Single(item => item.Id == world.SaladItemId).Remaining);
-        var progress = menu.Progress!;
-        Assert.Equal((world.AddressId, "IT Park", "3-qavat", 1), (progress.AddressId, progress.Name, progress.Floor, progress.Orders));
-        var bonus = Assert.Single(progress.Bonuses);
-        Assert.Equal((BonusType.FreeDelivery, 10, 9, false), (bonus.Type, bonus.Threshold, bonus.Remaining, bonus.Reached));
         Assert.DoesNotContain("Bank Markaziy", json);
     }
 
@@ -121,14 +115,6 @@ public sealed class CustomerMenuTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.NotFound, menu.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, order.StatusCode);
         Assert.Equal(0, await CustomerApi.SoldAsync(Services, theirs.PlovItemId));
-    }
-
-    private async Task RuleAsync(CustomerWorld world, BonusType type, int threshold)
-    {
-        await using var scope = Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
-        db.BonusRules.Add(new BonusRule { CookId = world.Cook.CookId, Type = type, Threshold = threshold });
-        await db.SaveChangesAsync(Ct);
     }
 
     private async Task MoveAddressAsync(SeededCustomer customer, long addressId)

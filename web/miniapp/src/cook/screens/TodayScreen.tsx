@@ -1,26 +1,14 @@
 import { useId } from 'react'
-import type { BonusProgress, Today, UpcomingMenu } from '../../api/types.ts'
+import type { Today, UpcomingMenu } from '../../api/types.ts'
 import { addDays, countdown, date, money, time } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
-import type { MessageKey } from '../../i18n/index.ts'
-import { Hero, Progress, Stat, StatusPill, Tile, TileGrid } from '../../ui/display.tsx'
+import { Hero, Stat, StatusPill, Tile, TileGrid } from '../../ui/display.tsx'
 import { Button, Confirm, ErrorText, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { StartCard } from '../StartCard.tsx'
 import { useNow } from '../../ui/useNow.ts'
 import { keys, useSave, useStart, useToday } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 import { menuTone } from './orderTones.ts'
-
-function bonusText(bonus: BonusProgress): string {
-  const values = { left: String(bonus.remaining), gift: bonus.giftText ?? '', percent: String(bonus.discountPercent ?? '') }
-  const key: MessageKey =
-    bonus.type === 'free_delivery'
-      ? bonus.reached ? 'bonusFreeDone' : 'bonusFreeLeft'
-      : bonus.type === 'gift'
-        ? bonus.reached ? 'bonusGiftDone' : 'bonusGiftLeft'
-        : bonus.reached ? 'bonusDiscountDone' : 'bonusDiscountLeft'
-  return t(key, values)
-}
 
 function MenuToday({ today }: { today: Today }) {
   const api = useApi()
@@ -64,26 +52,21 @@ function MenuToday({ today }: { today: Today }) {
           <Tile icon="edit" label={t('summaryTitle')} onClick={() => navigation.push({ name: 'summary', menuId: menu.id })} />
         )}
       </TileGrid>
-      {today.personalOrders > 0 && <p className="mb-3 text-sm font-semibold">{t('todayPersonalOrders', { count: String(today.personalOrders) })}</p>}
+      {(today.personalOrders > 0 || today.pickupOrders > 0 || today.taxiOrders > 0) && (
+        <p className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold">
+          {today.personalOrders > 0 && <span>{t('todayPersonalOrders', { count: String(today.personalOrders) })}</span>}
+          {today.pickupOrders > 0 && <span>{t('todayPickup', { count: String(today.pickupOrders) })}</span>}
+          {today.taxiOrders > 0 && <span>{t('todayTaxi', { count: String(today.taxiOrders) })}</span>}
+        </p>
+      )}
       {today.addresses.length > 0 && (
         <>
           <h2 className="mb-2 text-lg font-extrabold">{t('addressesTitle')}</h2>
           <ul className="grid gap-2">
             {today.addresses.map((address) => (
-              <li key={address.addressId} className="grid gap-2 rounded-card border border-tg-line p-3.5">
-                <div className="flex items-baseline justify-between gap-3">
-                  <b className="min-w-0 break-words">{address.name}</b>
-                  <span className="shrink-0 text-sm font-semibold text-tg-hint">{t('addressCount', { count: String(address.orders) })}</span>
-                </div>
-                {address.bonuses.length === 0 ? (
-                  <p className="text-sm text-tg-hint">{t('noBonus')}</p>
-                ) : (
-                  address.bonuses.map((bonus) => (
-                    <Progress key={bonus.ruleId} value={address.orders} max={bonus.threshold} label={address.name}>
-                      <span className={bonus.reached ? 'font-semibold text-success' : undefined}>{bonusText(bonus)}</span>
-                    </Progress>
-                  ))
-                )}
+              <li key={address.addressId} className="flex items-baseline justify-between gap-3 rounded-card border border-tg-line p-3.5">
+                <b className="min-w-0 break-words">{address.name}</b>
+                <span className="shrink-0 text-sm font-semibold text-tg-hint">{t('addressCount', { count: String(address.orders) })}</span>
               </li>
             ))}
           </ul>
@@ -172,7 +155,7 @@ function upcoming(today: Today): UpcomingMenu[] {
 }
 
 /**
- * Bugun (SPEC "Oshpaz paneli" 2): today's menu, orders and their total, deadline timer, address bonus progress; below
+ * Bugun (SPEC "Oshpaz paneli" 2): today's menu, orders and their total, deadline timer, orders per shared address, pickup and taxi counts; below
  * it the later menus, above it an earlier day's menu still open.
  */
 export function TodayScreen() {

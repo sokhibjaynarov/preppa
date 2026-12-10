@@ -389,8 +389,6 @@ export const uz = {
   'addresses.col.contact': 'Aloqa',
   'addresses.col.orders': 'Buyurtmalar',
   'addresses.col.menus': 'Menyular',
-  'addresses.col.bonus': 'Bonusga yetgan',
-  'addresses.col.share': 'Ulushi',
   'cook.tab.xatolar': 'Xatolar',
   'nav.monitoring': 'Texnik monitoring',
   'errors.table': 'Telegram xatolari',

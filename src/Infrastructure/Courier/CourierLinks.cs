@@ -48,8 +48,9 @@ public sealed class CourierLinks(OshpazimDbContext db, TimeProvider clock)
 
     /// <summary>The menu's addresses that have a live (not cancelled) order: what a link can cover.</summary>
     public Task<List<long>> MenuAddressIdsAsync(long menuId, CancellationToken cancellationToken) =>
-        db.Orders.Where(order => order.MenuId == menuId && order.Status != OrderStatus.Cancelled)
-            .Select(order => order.AddressId).Distinct().OrderBy(id => id).ToListAsync(cancellationToken);
+        db.Orders.Where(order => order.MenuId == menuId && order.Status != OrderStatus.Cancelled
+                && order.Fulfillment == OrderFulfillment.Delivery && order.AddressId != null)
+            .Select(order => order.AddressId!.Value).Distinct().OrderBy(id => id).ToListAsync(cancellationToken);
 
     public async Task<CourierLinkResult> CreateAsync(
         long menuId, IReadOnlyCollection<long> addressIds, string? courierName, long actorUserId, CancellationToken cancellationToken)

@@ -116,18 +116,31 @@ function WriteAccessStep({ onDone }: { onDone: () => void }) {
  * The first address: a single shared address of the group the customer came from is picked without asking; several
  * are offered; with none (no group, or a group without addresses) the customer puts their own on the map.
  */
-function AddressStep({ onDone }: { onDone: () => void }) {
+function AddressStep({ onDone, onPickup }: { onDone: () => void; onPickup: (() => void) | null }) {
   const [adding, setAdding] = useState(false)
   const add = useCallback(() => setAdding(true), [])
+  // Step 19: with pickup on, the address may wait; the order goes to the pickup place.
+  const pickup = onPickup && (
+    <Section>
+      <p className="mb-2 text-sm">{t('custPickupOnlyHint')}</p>
+      <Button onClick={onPickup}>{t('custPickupOnlyButton')}</Button>
+    </Section>
+  )
   if (adding) {
     return (
       <>
+        {pickup}
         <h2 className="mb-2 text-lg font-extrabold">{t('custNewAddressTitle')}</h2>
         <AddressForm onSaved={onDone} />
       </>
     )
   }
-  return <AddressPicker current={null} autoSelectSingle onChosen={onDone} onAddNew={add} onEmpty={add} />
+  return (
+    <>
+      {pickup}
+      <AddressPicker current={null} autoSelectSingle onChosen={onDone} onAddNew={add} onEmpty={add} />
+    </>
+  )
 }
 
 /**
@@ -135,7 +148,7 @@ function AddressStep({ onDone }: { onDone: () => void }) {
  * (from the group the customer came from), then permission for the bot to write. Ends at the cart.
  */
 export function OnboardingScreen({ menuId }: { menuId: number }) {
-  const { preview } = useCustomerSession()
+  const { preview, carts } = useCustomerSession()
   const navigation = useCustomerNavigation()
   const client = useQueryClient()
   const [polling, setPolling] = useState(false)
@@ -143,6 +156,7 @@ export function OnboardingScreen({ menuId }: { menuId: number }) {
   const writeKey = 'oshpazim.writeAccessAsked'
   const [writeAsked, setWriteAsked] = useState(() => readSession(writeKey) === '1')
   const [addressDone, setAddressDone] = useState(false)
+  const [pickupOnly, setPickupOnly] = useState(false)
 
   const data = me.data
   const address = data?.profile?.address ?? null
@@ -151,7 +165,12 @@ export function OnboardingScreen({ menuId }: { menuId: number }) {
     writeSession(writeKey, '1')
     setWriteAsked(true)
   }, [])
-  const ready = data?.profile && address && (writeAsked || data.profile.canMessage)
+  const pickupOffered = data?.cook.delivery?.pickup != null
+  const choosePickup = useCallback(() => {
+    carts.set(menuId, { ...carts.get(menuId), pickup: true })
+    setPickupOnly(true)
+  }, [carts, menuId])
+  const ready = data?.profile && (address || pickupOnly) && (writeAsked || data.profile.canMessage)
 
   useEffect(() => {
     if (ready) {
@@ -165,8 +184,8 @@ export function OnboardingScreen({ menuId }: { menuId: number }) {
   else if (!data) step = me.error ? <CustomerError error={me.error} onRetry={() => void me.refetch()} /> : <Loading />
   else if (!data.phoneVerified) step = <PhoneStep me={data} onPoll={setPolling} />
   else if (!data.profile) step = <ProfileStep />
-  else if (!address && !addressDone) step = <AddressStep onDone={finishAddress} />
-  else if (!address) step = <Loading />
+  else if (!address && !addressDone && !pickupOnly) step = <AddressStep onDone={finishAddress} onPickup={pickupOffered ? choosePickup : null} />
+  else if (!address && !pickupOnly) step = <Loading />
   else if (!writeAsked && !data.profile.canMessage) step = <WriteAccessStep onDone={finishWrite} />
   else step = <Loading />
 

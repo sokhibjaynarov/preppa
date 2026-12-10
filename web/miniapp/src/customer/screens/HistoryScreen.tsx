@@ -118,7 +118,8 @@ export function HistoryScreen() {
       }
 
       const current = carts.get(menu.id)
-      carts.set(menu.id, { ...emptyCart, paymentMethod: current.paymentMethod, lines })
+      // The way the last order came (step 19): pickup again if it was picked up, else delivery.
+      carts.set(menu.id, { ...emptyCart, paymentMethod: current.paymentMethod, lines, pickup: order.fulfillment === 'pickup' ? true : null })
       navigation.tab('menu')
       navigation.replace({ name: 'menu', menuId: menu.id })
       if (skipped) setRepeatNote(t('custRepeatPartial'))

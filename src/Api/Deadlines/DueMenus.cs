@@ -10,8 +10,8 @@ namespace Oshpazim.Api.Deadlines;
 /// <summary>
 /// Between the deadline and the next CloseDeadlines run (up to a minute) a menu is still "open" although no order is
 /// taken. When the cook adds a phone order or cancels an order in that window, the menu is closed first, by the same
-/// close as the job (bonus, ledger, summary), and the cook's action then runs as an after-close one (late order without
-/// bonus, cancel with a ledger adjustment). Customers are not affected: their orders are refused after the deadline.
+/// close as the job (ledger, summary), and the cook's action then runs as an after-close one (late order charged at
+/// once, cancel with a ledger adjustment). Customers are not affected: their orders are refused after the deadline.
 /// </summary>
 public sealed class DueMenus(
     OshpazimDbContext db,

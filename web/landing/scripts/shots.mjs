@@ -1,6 +1,6 @@
 // Turns the Mini App screens (390×844 at 2x PNG) into the page's pictures: 640 px wide WebP under public/shots/<lang>/.
 //   node scripts/shots.mjs <png dir> <lang>
-// The English screens come from web/miniapp/e2e/landingShots.e2e.ts (LANDING_SHOTS_DIR); see CREDITS.md.
+// The screens of every language come from web/miniapp/e2e/landingShots.e2e.ts (LANDING_LANG, LANDING_SHOTS_DIR); see CREDITS.md.
 // tests/unit/assets.test.ts keeps each file under 60 KB and the languages in step.
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'

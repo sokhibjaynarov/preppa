@@ -11,7 +11,6 @@ export type IconName =
   | 'minus'
   | 'clock'
   | 'truck'
-  | 'gift'
   | 'check'
   | 'chevron'
   | 'phone'
@@ -51,7 +50,6 @@ const shapes: Record<IconName, ReactElement> = {
       <circle cx="18" cy="18" r="2" />
     </>
   ),
-  gift: <path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8S10 3 7.5 4.5 9 8 12 8zm0 0s2-5 4.5-3.5S15 8 12 8z" />,
   check: <polyline points="4 12.5 9.5 18 20 6" />,
   chevron: <polyline points="9 5 16 12 9 19" />,
   phone: <path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z" />,

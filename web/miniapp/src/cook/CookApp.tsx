@@ -30,12 +30,12 @@ const SetScreen = lazy(() => import('./screens/SetScreen.tsx').then((module) => 
 const MoreScreen = lazy(() => import('./screens/MoreScreen.tsx').then((module) => ({ default: module.MoreScreen })))
 const AddressesScreen = lazy(() => import('./screens/AddressesScreen.tsx').then((module) => ({ default: module.AddressesScreen })))
 const AddressScreen = lazy(() => import('./screens/AddressScreen.tsx').then((module) => ({ default: module.AddressScreen })))
-const BonusRulesScreen = lazy(() => import('./screens/BonusRulesScreen.tsx').then((module) => ({ default: module.BonusRulesScreen })))
 const GroupsScreen = lazy(() => import('./screens/GroupsScreen.tsx').then((module) => ({ default: module.GroupsScreen })))
 const GroupScreen = lazy(() => import('./screens/GroupScreen.tsx').then((module) => ({ default: module.GroupScreen })))
 const CustomersScreen = lazy(() => import('./screens/CustomersScreen.tsx').then((module) => ({ default: module.CustomersScreen })))
 const CustomerDebtScreen = lazy(() => import('./screens/CustomerDebtScreen.tsx').then((module) => ({ default: module.CustomerDebtScreen })))
 const ReportsScreen = lazy(() => import('./screens/ReportsScreen.tsx').then((module) => ({ default: module.ReportsScreen })))
+const DeliveryScreen = lazy(() => import('./screens/DeliveryScreen.tsx').then((module) => ({ default: module.DeliveryScreen })))
 const SettingsScreen = lazy(() => import('./screens/SettingsScreen.tsx').then((module) => ({ default: module.SettingsScreen })))
 
 const tabLabels: Record<Tab, MessageKey> = {
@@ -84,14 +84,14 @@ function screenFor(route: CookRoute) {
       return <AddressesScreen />
     case 'address':
       return <AddressScreen id={route.id} />
-    case 'bonus-rules':
-      return <BonusRulesScreen />
     case 'groups':
       return <GroupsScreen />
     case 'group':
       return <GroupScreen id={route.id} />
     case 'settings':
       return <SettingsScreen />
+    case 'delivery':
+      return <DeliveryScreen />
     case 'customers':
       return <CustomersScreen />
     case 'customer':

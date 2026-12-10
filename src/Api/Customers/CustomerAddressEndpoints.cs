@@ -7,6 +7,7 @@ using Oshpazim.Api.Auth;
 using Oshpazim.Api.Cooks;
 using Oshpazim.Api.Telegram;
 using Oshpazim.Domain.Cooks;
+using Oshpazim.Domain.Delivery;
 using Oshpazim.Infrastructure.Persistence;
 
 namespace Oshpazim.Api.Customers;
@@ -14,7 +15,7 @@ namespace Oshpazim.Api.Customers;
 /// <summary>The one mapper from an address to what a customer sees (plan decision 9): never a contact person.</summary>
 internal static class CustomerAddressView
 {
-    public static CustomerAddressResponse From(Address address, long cookDefaultFee, long? defaultAddressId, BonusAddresses? bonuses = null) => new(
+    public static CustomerAddressResponse From(Address address, DeliveryTerms terms, long? defaultAddressId) => new(
         address.Id,
         address.Kind,
         address.Name,
@@ -26,24 +27,13 @@ internal static class CustomerAddressView
         address.Apartment,
         address.Landmark,
         address.Note,
-        AddressRules.DeliveryFee(address, cookDefaultFee),
         address.Id == defaultAddressId,
-        address.Kind == AddressKind.Shared && bonuses?.Has(address.Id) == true);
+        DeliveryRules.UsesDistance(terms) ? DeliveryRules.DistanceKm(terms, address.Lat, address.Lng) : null);
 
-    /// <summary>The addresses with an active bonus rule: the ones named by a rule, or all when a rule names none.</summary>
-    public sealed class BonusAddresses(bool all, HashSet<long> ids)
-    {
-        public bool Has(long addressId) => all || ids.Contains(addressId);
-    }
-
-    public static async Task<BonusAddresses> BonusAddressesAsync(OshpazimDbContext db, CancellationToken cancellationToken)
-    {
-        var named = await db.BonusRules.AsNoTracking().Where(rule => rule.Active).Select(rule => rule.AddressId).ToListAsync(cancellationToken);
-        return new BonusAddresses(named.Contains(null), named.OfType<long>().ToHashSet());
-    }
-
-    public static Task<long> CookDefaultFeeAsync(OshpazimDbContext db, CancellationToken cancellationToken) =>
-        db.Cooks.Select(cook => cook.DefaultDeliveryFee).SingleAsync(cancellationToken);
+    /// <summary>The cook's terms (a missing row: the default), for the distances.</summary>
+    public static async Task<DeliveryTerms> TermsAsync(OshpazimDbContext db, CancellationToken cancellationToken) =>
+        await db.DeliveryTerms.AsNoTracking().FirstOrDefaultAsync(cancellationToken)
+            ?? DeliveryTerms.Default(await db.Cooks.Select(cook => cook.Id).SingleAsync(cancellationToken));
 
     /// <summary>The active shared addresses linked to the group of a valid signed ref; none without one.</summary>
     public static async Task<HashSet<long>> GroupSharedIdsAsync(
@@ -100,9 +90,8 @@ public static class CustomerAddressEndpoints
                     || (address.Kind == AddressKind.Personal && profileId != null && address.CookCustomerId == profileId)))
             .OrderBy(address => address.Kind == AddressKind.Shared ? 0 : 1).ThenBy(address => address.Name).ThenBy(address => address.Id)
             .ToListAsync(cancellationToken);
-        var fee = await CustomerAddressView.CookDefaultFeeAsync(db, cancellationToken);
-        var bonuses = await CustomerAddressView.BonusAddressesAsync(db, cancellationToken);
-        return TypedResults.Ok(rows.Select(address => CustomerAddressView.From(address, fee, profile?.DefaultAddressId, bonuses)).ToList());
+        var terms = await CustomerAddressView.TermsAsync(db, cancellationToken);
+        return TypedResults.Ok(rows.Select(address => CustomerAddressView.From(address, terms, profile?.DefaultAddressId)).ToList());
     }
 
     private static async Task<Results<Created<CustomerAddressResponse>, Ok<CustomerAddressResponse>, ValidationProblem, ProblemHttpResult>> CreateAsync(
@@ -160,9 +149,9 @@ public static class CustomerAddressEndpoints
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        var fee = await CustomerAddressView.CookDefaultFeeAsync(db, cancellationToken);
+        var terms = await CustomerAddressView.TermsAsync(db, cancellationToken);
         return TypedResults.Created(
-            $"/api/customer/addresses/{address.Id}", CustomerAddressView.From(address, fee, tracked.DefaultAddressId));
+            $"/api/customer/addresses/{address.Id}", CustomerAddressView.From(address, terms, tracked.DefaultAddressId));
     }
 
     private static async Task<Results<Ok<CustomerAddressResponse>, NotFound, ValidationProblem, ProblemHttpResult>> UpdateAsync(
@@ -187,8 +176,8 @@ public static class CustomerAddressEndpoints
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        var fee = await CustomerAddressView.CookDefaultFeeAsync(db, cancellationToken);
-        return TypedResults.Ok(CustomerAddressView.From(address, fee, profile!.DefaultAddressId));
+        var terms = await CustomerAddressView.TermsAsync(db, cancellationToken);
+        return TypedResults.Ok(CustomerAddressView.From(address, terms, profile!.DefaultAddressId));
     }
 
     /// <summary>Addresses are never deleted (orders point at them): inactive, and no longer the default.</summary>
@@ -234,7 +223,7 @@ public static class CustomerAddressEndpoints
         }
 
         var defaultId = await db.CookCustomers.Where(row => row.Id == profileId).Select(row => row.DefaultAddressId).SingleAsync(cancellationToken);
-        var fee = await CustomerAddressView.CookDefaultFeeAsync(db, cancellationToken);
-        return TypedResults.Ok(CustomerAddressView.From(existing, fee, defaultId));
+        var terms = await CustomerAddressView.TermsAsync(db, cancellationToken);
+        return TypedResults.Ok(CustomerAddressView.From(existing, terms, defaultId));
     }
 }

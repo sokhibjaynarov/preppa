@@ -390,8 +390,6 @@ export const en: Record<MessageKey, string> = {
   'addresses.col.contact': 'Contact',
   'addresses.col.orders': 'Orders',
   'addresses.col.menus': 'Menus',
-  'addresses.col.bonus': 'Reached bonus',
-  'addresses.col.share': 'Share',
   'cook.tab.xatolar': 'Errors',
   'nav.monitoring': 'Monitoring',
   'errors.table': 'Telegram errors',

@@ -135,12 +135,11 @@ export type AddressFields = {
   note: string | null
 }
 
-/** A shared address (the cook's): groups link to it, bonuses count there, it has a contact person and its own fee. */
+/** A shared address (the cook's): groups link to it and it has a contact person. The fee comes from the cook's delivery terms. */
 export type Address = AddressFields & {
   id: number
   contactName: string | null
   contactPhone: string | null
-  deliveryFee: number
   active: boolean
 }
 
@@ -171,19 +170,37 @@ export type LocationRequestState = {
 
 export type MapsConfig = { styleUrl: string }
 
-export type BonusType = 'free_delivery' | 'gift' | 'discount'
+/** A point on the map. */
+export type DeliveryPoint = { lat: number; lng: number }
 
-export type BonusRule = {
-  id: number
-  addressId: number | null
-  type: BonusType
-  threshold: number
-  giftText: string | null
-  discountPercent: number | null
-  active: boolean
+/** Step 19: free, one fixed fee, by straight-line distance from the kitchen, or at the taxi fare (the customer pays the driver). */
+export type DeliveryMode = 'free' | 'fixed' | 'distance' | 'taxi'
+
+/** How an order reaches the customer: a courier, a taxi the cook calls, or the customer picks it up (no address). */
+export type OrderFulfillment = 'delivery' | 'taxi' | 'pickup'
+
+/** Where the customer picks an order up; `point` is public (the kitchen point is not). */
+export type DeliveryPickup = { enabled: boolean; text: string | null; landmark: string | null; note: string | null; point: DeliveryPoint | null }
+
+/**
+ * The cook's delivery terms (`GET/PUT /api/cook/delivery`), the same for every address. A free condition (any one met)
+ * applies in fixed, distance and taxi modes; the radius only in distance mode. `configured`: saved on purpose.
+ */
+export type DeliveryTerms = {
+  mode: DeliveryMode
+  fixedFee: number
+  baseFee: number
+  perKmFee: number
+  maxRadiusKm: number | null
+  kitchen: DeliveryPoint | null
+  freeFromSubtotal: number | null
+  freeFromPortions: number | null
+  freeWithinKm: number | null
+  pickup: DeliveryPickup
+  configured: boolean
 }
 
-export type BonusRuleInput = Omit<BonusRule, 'id'>
+export type DeliveryTermsInput = Omit<DeliveryTerms, 'configured'>
 
 export type Language = 'uz' | 'ru' | 'en'
 
@@ -265,7 +282,8 @@ export type Order = {
   customerId: number
   customerName: string
   customerPhone: string | null
-  addressId: number
+  /** Null on a pickup order (no address; `address` is the pickup place's copy). */
+  addressId: number | null
   /** Null when the address is hidden (`address.hidden`). */
   addressName: string | null
   address: CookOrderAddress
@@ -285,6 +303,14 @@ export type Order = {
   receipt?: ReceiptStatus | null
   /** Step 16: paid by a receipt confirmed before the close, not in the ledger yet: what a cancel now gives back. */
   receiptPaid?: number
+  /** Step 19: courier, taxi or pickup. */
+  fulfillment: OrderFulfillment
+  /** Km from the kitchen when the fee was computed (distance terms); null otherwise. */
+  deliveryKm: number | null
+  /** A taxi order whose driver the customer pays (false: the free condition was met, the cook pays). */
+  customerPaysDriver: boolean
+  /** When the cook said a pickup order is ready (the bot told the customer). */
+  readyAt: string | null
 }
 
 export type ReceiptStatus = 'pending' | 'confirmed' | 'rejected'
@@ -320,17 +346,7 @@ export type MenuOrders = {
   orders: Order[]
   dishes: { menuItemId: number; name: string; qty: number }[]
   /** Shared addresses by name, then personal ones ("Aziza (Uy)"); a hidden personal one is the customer's name only. */
-  addresses: { addressId: number; name: string; orders: number; total: number; hidden?: boolean }[]
-}
-
-export type BonusProgress = {
-  ruleId: number
-  type: BonusType
-  threshold: number
-  reached: boolean
-  remaining: number
-  giftText: string | null
-  discountPercent: number | null
+  addresses: { addressId: number; name: string; orders: number; total: number; hidden?: boolean; pickup?: boolean }[]
 }
 
 export type Today = {
@@ -338,10 +354,14 @@ export type Today = {
   menu: Menu | null
   orders: number
   total: number
-  /** Shared addresses only: bonuses count there. */
-  addresses: { addressId: number; name: string; orders: number; bonuses: BonusProgress[] }[]
-  /** Today's live orders to personal addresses (no bonus progress). */
+  /** Shared addresses with orders, by name. */
+  addresses: { addressId: number; name: string; orders: number }[]
+  /** Today's live orders to personal addresses. */
   personalOrders: number
+  /** Step 19: today's live pickup orders (no address). */
+  pickupOrders: number
+  /** Today's live taxi orders (the cook calls a taxi). */
+  taxiOrders: number
   /** Set only when there is no menu today: the nearest later menu (not cancelled), so Bugun is not empty while tomorrow's is open. */
   next?: UpcomingMenu | null
   /** "Kelgusi menyular": every later (not cancelled) menu by date, with or without a menu today. */
@@ -369,8 +389,8 @@ export type StartChecklist = {
   addresses: number
   dishes: number
   menuCreated: boolean
-  /** The delivery fee to a personal address is set (plan decision 5). */
-  deliveryFeeSet: boolean
+  /** Step 19: the cook saved the delivery terms on purpose (the migrated default does not count). */
+  deliveryConfigured: boolean
 }
 
 export type CookSettings = {
@@ -388,10 +408,6 @@ export type CookSettings = {
   language: Language
   /** The cook is told about every new order (else only the deadline summary), from their own bot when it may write to them. */
   notifyEachOrder: boolean
-  /** The delivery fee to a personal address, whole so'm. */
-  defaultDeliveryFee: number
-  /** The cook saved the fee on purpose (0 too); false: still the default 0, shown as an empty field. */
-  defaultDeliveryFeeSet: boolean
   subscription: {
     status: string
     trialEndsAt: string | null
@@ -413,10 +429,7 @@ export type CookSettingsInput = Pick<
   | 'cardBank'
   | 'language'
   | 'notifyEachOrder'
-> & {
-  /** Left out until the cook answers it (0 = free delivery is an answer). */
-  defaultDeliveryFee?: number
-}
+>
 
 /** A packing line: a dish, or a set with its composition. */
 export type SummaryLine = { menuItemId: number; name: string; qty: number; isSet?: boolean; components?: SetComponent[] }
@@ -434,12 +447,13 @@ export type SummaryOrder = {
   customerName: string
   items: SummaryLine[]
   comment: string | null
-  gifts: string[]
   total: number
   paymentMethod: PaymentMethod
   paidStatus: 'unpaid' | 'paid'
   /** Added by the cook after the close. */
   late: boolean
+  /** Step 19: a taxi order is marked on its stop; pickup orders are in `MenuSummary.pickup`. */
+  fulfillment?: OrderFulfillment
 }
 
 /** One stop of the delivery list, from the orders' address copies: shared by name, then personal by customer. */
@@ -467,6 +481,8 @@ export type MenuSummary = {
   kitchen: KitchenLine[]
   addresses: SummaryAddress[]
   sets: SoldSet[]
+  /** Step 19: pickup orders, packed apart (no delivery stop). */
+  pickup?: SummaryOrder[]
 }
 
 export type MarkedPaid = { paidOrderIds: number[] }
@@ -490,7 +506,8 @@ export type ReportBucket = {
 export type ReportDish = { dishId: number | null; name: string; qty: number; total: number; setId?: number | null; isSet?: boolean }
 
 /** A shared address, or every personal address in one unnamed row (`personal`). */
-export type ReportAddress = { addressId: number | null; name: string | null; personal: boolean; orders: number; total: number }
+/** `pickup`: the row of pickup orders (no address, step 19). */
+export type ReportAddress = { addressId: number | null; name: string | null; personal: boolean; pickup?: boolean; orders: number; total: number }
 
 export type ReportUnpaid = { total: number; ledgerDebt: number; customers: number }
 

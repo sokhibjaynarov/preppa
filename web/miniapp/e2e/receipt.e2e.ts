@@ -106,11 +106,11 @@ class Backend {
       '/api/customer/me': {
         cook: { name: 'Malika opa', photoUrl: null, botUsername: 'malika_bot', card },
         user: { firstName: 'Aziz', phone: '+998901234567', language: 'uz' }, phoneVerified: true,
-        profile: { id: 9, address: { id: 3, ...this.address, deliveryFee: 0, isDefault: true, hasBonuses: false }, canMessage: true, remindersEnabled: false }, isPreview: false,
+        profile: { id: 9, address: { id: 3, ...this.address, isDefault: true, distanceKm: null }, canMessage: true, remindersEnabled: false }, isPreview: false,
       },
       '/api/customer/menus/5': {
         id: 5, date: '2026-12-08', deadlineAt: '2099-12-08T06:00:00Z', deliveryFrom: '2026-12-08T07:30:00Z', deliveryTo: '2026-12-08T08:30:00Z', status: 'open',
-        acceptingOrders: true, progress: null, myOrderId: this.ordered ? 40 : null,
+        acceptingOrders: true, myOrderId: this.ordered ? 40 : null,
         items: [
           { id: 11, dishId: 1, name: 'Palov', description: null, category: 'second_course', photoUrl: null, price: 32000, remaining: null, soldOut: false },
           { id: 12, dishId: 2, name: 'Kompot', description: null, category: 'drink', photoUrl: null, price: 8000, remaining: null, soldOut: false },

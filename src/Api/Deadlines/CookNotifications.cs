@@ -69,11 +69,26 @@ public sealed class CookNotifications(
             cancellationToken,
             ("date", Date(data.Menu.Date)),
             ("name", placed.CustomerName),
-            ("address", data.Addresses[order.AddressId].Title),
+            ("address", await WhereAsync(data, placed, owner.Language, cancellationToken)),
             ("items", DeadlineSummary.Items(placed.Lines)),
             ("total", DeadlineSummary.Format(order.Total, owner.Language)),
             ("kitchen", DeadlineSummary.KitchenText(await texts.GetAllAsync("cook.summary.", owner.Language, order.CookId, cancellationToken), data)));
         await messenger.SendAsync(owner, text, cancellationToken);
+    }
+
+    /// <summary>Where the order goes: its stop ("IT Park", "Aziza (Uy) (taksi)"), or "olib ketadi" for pickup (19-qadam).</summary>
+    private async Task<string> WhereAsync(SummaryData data, SummaryOrder order, Language language, CancellationToken cancellationToken)
+    {
+        var cookId = data.Menu.CookId;
+        if (order.AddressId is not long addressId)
+        {
+            return await texts.GetAsync("cook.order.pickup", language, cookId, cancellationToken);
+        }
+
+        var title = data.Addresses[addressId].Title;
+        return order.Fulfillment == OrderFulfillment.Taxi
+            ? $"{title} ({await texts.GetAsync("cook.order.taxi", language, cookId, cancellationToken)})"
+            : title;
     }
 
     /// <summary>A new customer order, when the cook asked to hear about each one (<c>cooks.notify_each_order</c>).</summary>
@@ -94,7 +109,7 @@ public sealed class CookNotifications(
             order.CookId,
             cancellationToken,
             ("name", placed.CustomerName),
-            ("address", data.Addresses[order.AddressId].Title),
+            ("address", await WhereAsync(data, placed, owner.Language, cancellationToken)),
             ("items", DeadlineSummary.Items(placed.Lines)),
             ("total", DeadlineSummary.Format(order.Total, owner.Language)));
 

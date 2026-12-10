@@ -1,8 +1,8 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CustomerMe, CustomerAddress } from '../api/customerTypes.ts'
-import { customerMenu, groupRef, home, itPark, me } from '../test/customerFixtures.ts'
+import type { CustomerAddress, CustomerDeliveryTerms, CustomerMe } from '../api/customerTypes.ts'
+import { customerMenu, customerOrder, deliveryTerms, groupRef, home, itPark, me } from '../test/customerFixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCustomer } from '../test/renderCustomer.tsx'
 import { timing } from './queries.ts'
@@ -47,10 +47,10 @@ vi.mock('@tma.js/sdk-react', () => {
   }
 })
 
-const bank: CustomerAddress = { ...itPark, id: 4, name: 'Bank', addressText: null, floor: null, deliveryFee: 7000, isDefault: false, hasBonuses: false }
+const bank: CustomerAddress = { ...itPark, id: 4, name: 'Bank', addressText: null, floor: null, isDefault: false }
 
 /** A newcomer whose phone the bot verifies once Telegram shares the contact (after a few polls). */
-function server(addresses: CustomerAddress[] | null) {
+function server(addresses: CustomerAddress[] | null, delivery: CustomerDeliveryTerms = deliveryTerms()) {
   const state = { verified: false, created: false, address: null as CustomerAddress | null, canMessage: false, personal: [] as CustomerAddress[] }
   telegram.onPhone = () => {
     // The webhook verifies a moment later: the app must poll /me to notice.
@@ -60,6 +60,7 @@ function server(addresses: CustomerAddress[] | null) {
   }
   const current = (): CustomerMe =>
     me({
+      cook: { name: 'Malika opa', photoUrl: null, botUsername: 'malika_bot', delivery },
       user: { firstName: 'Aziz', phone: state.verified ? '+998901234567' : null, language: 'uz' },
       phoneVerified: state.verified,
       profile: state.created ? { id: 9, address: state.address, canMessage: state.canMessage, remindersEnabled: false } : null,
@@ -90,6 +91,11 @@ function server(addresses: CustomerAddress[] | null) {
       state.address = created
       return created
     },
+    'POST /api/customer/menus/5/orders': (body: unknown) => {
+      const pickup = (body as { fulfillment?: string }).fulfillment === 'pickup'
+      return { order: customerOrder(pickup ? { fulfillment: 'pickup', addressId: null, addressName: 'Amir Temur 12', deliveryFee: 0 } : {}) }
+    },
+    'GET /api/customer/orders/40': customerOrder(),
     'POST /api/customer/write-access': () => {
       state.canMessage = true
       return undefined
@@ -209,5 +215,37 @@ describe('customer onboarding', () => {
     expect(await screen.findByRole('heading', { name: 'Manzilingizni tanlang' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Telefon raqamni yuborish' })).not.toBeInTheDocument()
     expect(telegram.log).toEqual([])
+  })
+
+  it('pickup-only (19-qadam): with pickup on, the customer may skip the address and order to pick up', async () => {
+    const user = userEvent.setup()
+    const pickup = { text: 'Amir Temur 12', landmark: null, note: null, point: null }
+    const { api, calls, state } = server(null, deliveryTerms({ mode: 'fixed', fixedFee: 5000, pickup }))
+    renderCustomer(api, { menuId: 5, groupRef: null })
+
+    await startOrder(user)
+    expect(await screen.findByText("Manzil kerak emas — buyurtmani o'zingiz olib ketasiz.", {}, { timeout: 3000 })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Olib ketaman' }))
+
+    expect(await screen.findByRole('heading', { name: 'Savat' })).toBeInTheDocument()
+    expect(telegram.log).toEqual(['pending', 'requestPhoneAccess', 'requestWriteAccess']) // still asked: the bot says when it is ready
+    expect(screen.getByRole('radio', { name: 'Olib ketish' })).toBeChecked()
+    expect(screen.getByText('Amir Temur 12')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: "Tasdiqlash — 30 000 so'm" }))
+
+    expect(await screen.findByText('Buyurtmangiz qabul qilindi')).toBeInTheDocument()
+    expect(calls.find((call) => call.path === '/api/customer/menus/5/orders')?.body).toMatchObject({ fulfillment: 'pickup', addressId: null })
+    expect(calls.some((call) => call.path === '/api/customer/addresses' && call.method === 'POST')).toBe(false)
+    expect(state.address).toBeNull()
+  })
+
+  it('without pickup the address is still required', async () => {
+    const user = userEvent.setup()
+    const { api } = server(null)
+    renderCustomer(api, { menuId: 5, groupRef: null })
+
+    await startOrder(user)
+    expect(await screen.findByLabelText('Nomi (masalan, Uy yoki Ish)', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Olib ketaman' })).not.toBeInTheDocument()
   })
 })

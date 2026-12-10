@@ -56,7 +56,7 @@ function GroupForm({ group }: { group: Group }) {
   )
 }
 
-/** One group: the language of its menu posts and the addresses whose bonus progress it shows (only theirs). */
+/** One group: the language of its menu posts and the addresses its customers pick from (only theirs). */
 export function GroupScreen({ id }: { id: number }) {
   const groups = useGroups()
   const group = groups.data?.find((candidate) => candidate.id === id)

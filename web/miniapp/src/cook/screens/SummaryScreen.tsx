@@ -1,4 +1,4 @@
-import type { KitchenLine, MarkedPaid, MenuSummary, SummaryLine, SummaryAddress } from '../../api/types.ts'
+import type { KitchenLine, MarkedPaid, MenuSummary, SummaryAddress, SummaryLine, SummaryOrder } from '../../api/types.ts'
 import { date, money, time } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { MapView } from '../../map/MapView.tsx'
@@ -45,10 +45,32 @@ function AddressCashPaid({ summary, address }: { summary: MenuSummary; address: 
   )
 }
 
+/** One order to pack: the customer, the lines (a set with its composition), the comment; a taxi order is marked. */
+function PackingOrder({ order }: { order: SummaryOrder }) {
+  return (
+    <li className="grid py-2 break-words">
+      <span>
+        <strong>{order.customerName}</strong>
+        {order.late && <small className="text-[13px] text-tg-hint"> · {t('lateOrder')}</small>}
+        {order.fulfillment === 'taxi' && <small className="text-[13px] font-semibold"> · {t('orderTaxi')}</small>}
+      </span>
+      <span>{lines(order.items)}</span>
+      {order.items
+        .filter((item) => item.isSet && item.components && item.components.length > 0)
+        .map((item) => (
+          <small key={item.menuItemId} className="text-[13px] text-tg-hint">
+            {t('packingSet', { name: item.name, items: componentsText(item.components!) })}
+          </small>
+        ))}
+      {order.comment && <small className="text-[13px]">{t('summaryComment', { comment: order.comment })}</small>}
+    </li>
+  )
+}
+
 /**
  * Deadline summary (SPEC "Oshpaz paneli" 6), the same lists the platform bot sends: sold sets (step 17), kitchen (dish ×
  * portions, with what sets they go into),
- * packing (address → customer → dishes, comment, gift) and delivery (addresses, address, contact, cash to collect).
+ * packing (address → customer → dishes, comment; pickup orders apart) and delivery (addresses, address, contact, cash to collect).
  * Before the close it is the current state; after it, final.
  */
 export function SummaryScreen({ menuId }: { menuId: number }) {
@@ -99,30 +121,21 @@ export function SummaryScreen({ menuId }: { menuId: number }) {
                     <h3 className="mb-1 font-bold text-tg-link">{stopName(address)}</h3>
                     <ul className="divide-y divide-tg-line">
                       {address.packing.map((order) => (
-                        <li key={order.orderId} className="grid py-2 break-words">
-                          <span>
-                            <strong>{order.customerName}</strong>
-                            {order.late && <small className="text-[13px] text-tg-hint"> · {t('lateOrder')}</small>}
-                          </span>
-                          <span>{lines(order.items)}</span>
-                          {order.items
-                            .filter((item) => item.isSet && item.components && item.components.length > 0)
-                            .map((item) => (
-                              <small key={item.menuItemId} className="text-[13px] text-tg-hint">
-                                {t('packingSet', { name: item.name, items: componentsText(item.components!) })}
-                              </small>
-                            ))}
-                          {order.comment && <small className="text-[13px]">{t('summaryComment', { comment: order.comment })}</small>}
-                          {order.gifts.map((gift) => (
-                            <small key={gift} className="text-[13px] text-success">
-                              {t('summaryGift', { gift })}
-                            </small>
-                          ))}
-                        </li>
+                        <PackingOrder key={order.orderId} order={order} />
                       ))}
                     </ul>
                   </div>
                 ))}
+                {data.pickup && data.pickup.length > 0 && (
+                  <div className="mb-3 last:mb-0">
+                    <h3 className="mb-1 font-bold text-tg-link">{t('summaryPickupTitle')}</h3>
+                    <ul className="divide-y divide-tg-line">
+                      {data.pickup.map((order) => (
+                        <PackingOrder key={order.orderId} order={order} />
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </Section>
               <Section title={t('summaryDelivery')} labelled>
                 {/* Step 13: after the close the stops can go to a courier as a link. */}
@@ -149,6 +162,7 @@ export function SummaryScreen({ menuId }: { menuId: number }) {
                       <strong>
                         {data.addresses.length > 1 && `${index + 1}. `}
                         {t('addressOrders', { address: stopName(address), orders: String(address.orders) })}
+                        {address.packing.some((order) => order.fulfillment === 'taxi') && ` (${t('summaryTaxi')})`}
                       </strong>
                       {addressDetails(address) && <span className="text-sm">{addressDetails(address)}</span>}
                       {address.note && <span className="text-sm text-tg-hint">{address.note}</span>}

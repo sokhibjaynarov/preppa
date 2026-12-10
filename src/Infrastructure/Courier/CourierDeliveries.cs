@@ -59,13 +59,16 @@ public sealed class CourierDeliveries(OshpazimDbContext db, TimeProvider clock)
         return await MoveAsync(scope, ScopeOrders(scope).Where(order => ids.Contains(order.Id)).Select(order => order.Id), depart: false, beforeCommit, cancellationToken);
     }
 
-    /// <summary>The link's orders: its menu, its addresses (the tenant filter already limits them to its cook).</summary>
+    /// <summary>
+    /// The link's orders: its menu, its addresses (the tenant filter already limits them to its cook). Only deliveries:
+    /// pickup and taxi orders never ride with a courier (19-qadam).
+    /// </summary>
     internal IQueryable<Order> ScopeOrders(CourierScope scope)
     {
-        var orders = db.Orders.Where(order => order.MenuId == scope.MenuId);
+        var orders = db.Orders.Where(order => order.MenuId == scope.MenuId && order.Fulfillment == OrderFulfillment.Delivery && order.AddressId != null);
         if (scope.AddressIds is { } addressIds)
         {
-            orders = orders.Where(order => addressIds.Contains(order.AddressId));
+            orders = orders.Where(order => addressIds.Contains(order.AddressId!.Value));
         }
 
         return orders;
@@ -98,7 +101,7 @@ public sealed class CourierDeliveries(OshpazimDbContext db, TimeProvider clock)
                     order.DeliveredAt = now;
                 }
 
-                changed.Add(new CourierOrderChange(order.Id, order.CookCustomerId, order.AddressId));
+                changed.Add(new CourierOrderChange(order.Id, order.CookCustomerId, order.AddressId!.Value));
             }
         }
 

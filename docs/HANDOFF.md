@@ -18,6 +18,22 @@
 
 ## Ochiq PR'lar
 
+- **19-qadam — yetkazish shartlari va olib ketish** (`feat/delivery-terms` → `master`, 2026-12-09; SPEC va checklist `docs/superpowers/specs/2026-12-09-step-19-delivery-terms.md`). Egasining qarorlari (t84u, t85u, t86u): shartlar hamma manzilga bir xil; manzil narxi va bonuslar olib tashlandi; usullar bepul / bitta narx / masofaga qarab / taksi narxida, bepullik shartlari, radius; olib ketish manzilsiz (onboarding ham), "Tayyor"/"Berildi". Migratsiya `DeliveryTermsAndPickup`: oshpazlar `fixed`/`free`ga ko'chadi, `addresses.delivery_fee` va `cooks.default_delivery_fee*` o'chadi, `bonus_*` → `legacy_bonus_*` (bir release). **Release'dan oldin:** PR tavsifidagi so'rov bilan bonus qoidasi yoki alohida manzil narxi bo'lgan oshpazlarni topib, admin "Xabarnoma" orqali ogohlantirish; release'ni menyular yopilgan paytda (tunda) qilish.
+  **Egasining qo'lda sinovi (iPhone, Telegram):**
+  - [ ] Oshpaz: Sozlamalar → "Yetkazish shartlari" → "Bitta narx" 5 000 so'm → Saqlash ("Saqlandi"); "Boshlash" kartasida "Yetkazish shartlarini belgilang" bandi yopiladi.
+  - [ ] Oshpaz: "Masofaga qarab" → xaritada oshxona nuqtasi, boshlang'ich 10 000, har km 2 000, eng uzoq 7 km → misol qatori va "Mijoz shunday ko'radi" kartasi to'g'ri; WebGL yo'q telefonda nuqta bot orqali yuboriladi.
+  - [ ] Oshpaz: "Shart bilan bepul" → 5 porsiyadan; "Olib ketish" yoqiladi (manzil, mo'ljal, izoh; nuqta ixtiyoriy) → Saqlash.
+  - [ ] Mijoz: menyuda "Yetkazish shartlari" kartasi (bonus progressi yo'q); savatda "Qanday olasiz?" izohdan yuqorida; "Yetkazish: 3,2 km · 16 400 so'm" va "Yana 2 porsiya — yetkazish bepul"; 5 porsiyada "Yetkazish: bepul".
+  - [ ] Mijoz: 7 km dan uzoq manzil → "Yetkazib bera olmaymiz" kartasi, "Olib ketishni tanlash" tugmasi, pastki tugma "Yetkazish mumkin emas" (o'chiq).
+  - [ ] Mijoz: "Olib ketish" → olib ketish manzili, "Xaritada ochish" (nuqta bo'lsa), "Olib ketish: bepul"; buyurtma berish; buyurtma ekranida olib ketish joyi.
+  - [ ] Yangi mijoz (olib ketish yoqilgan oshpazda): onboarding'da manzil o'rniga "Olib ketaman" → manzilsiz buyurtma beradi. Olib ketish o'chiq oshpazda manzil majburiy.
+  - [ ] Oshpaz: "Taksi narxida" → mijoz savatida "haydovchiga o'zingiz to'laysiz", jami faqat taomlar; oshpazning buyurtma kartasida "Yetkazish: taksi" va kim to'lashi.
+  - [ ] Oshpaz: qabul yopilgach olib ketish buyurtmasida "Tayyor" → mijozga bot xabari bir marta keladi, kartada "Tayyor ✓"; "Berildi" → buyurtma yetkazilgan. Taksi buyurtmasida "Berildi".
+  - [ ] Oshpaz: "Bugun"da "Olib ketish: N", "Taksi: N"; "Xulosa"da alohida "Olib ketish" bloki, taksi belgisi; kuryer havolasida olib ketish va taksi buyurtmalari yo'q; "Hisobotlar"da "Olib ketish" qatori.
+  - [ ] Oshpaz: "Ko'proq"da "Bonus qoidalari" yo'q; manzil formasida narx maydoni yo'q; guruh postida bonus qatorlari yo'q.
+  - [ ] Oshpaz telefon buyurtmasi: nuqtasiz manzil + "Masofaga qarab" → narxni qo'lda kiritish maydoni; "Olib ketish" tanlovi.
+  - [ ] Ruscha va inglizcha: shartlar kartasi va savat matnlari tabiiy o'qiladi; 360 px ekranda hech narsa kesilmaydi.
+  - [ ] Admin: oshpaz kartasi → "Manzillar" tabida bonus ustunlari yo'q. Landing (uz/ru/en): "Yana:" ro'yxatida yetkazish shartlari, skrinshotlarda bonus yo'q.
 - **#34 — 18-qadam: ingliz tili** (`step-18-english` → `master`, 2026-12-08; reja `docs/superpowers/plans/2026-12-08-step-18-english.md`). Egasining qarorlari: Telegram `en` yangi odamga ham o'zbekcha (ingliz tili faqat o'zi tanlasa); admin panelda uz/ru/en almashtirgich (`localStorage`); pul `72,000 UZS`. Migratsiya `English`: uchta til cheklovida `en`, har umumiy shablonga `en` qatori, `language.button_en`, til savoli uch tilli (`TemplateTextChanges`). Bot tavsifi va buyruqlari Telegram'da inglizcha emas (backlog). Oshpaz paneli endi doim sozlamalardagi tilda (oldin faqat impersonation'da; Telegram `en` o'zbekka tushgani uchun kerak bo'ldi; sozlamalar yuklanguncha bir lahza Telegram tilida). #33 dan keyin rebase qilindi: `owner.receipts_unavailable` ning `en` qatori `English` migratsiyasining o'zida (u `ReceiptStoreAlert`dan keyin ishlaydi), #33 dagi chek i18n kalitlari inglizchada.
   **Egasining qo'lda sinovi:**
   - [ ] Mijoz: Mini App profili → English; menyu, savat, buyurtma inglizcha, summalar `72,000 UZS`; bot xabarlari (buyurtma qabul qilindi, yo'lda) inglizcha.
@@ -76,7 +92,7 @@
 - Ledger'dagi kichik, keyinga qoldirilgan kamchiliklar (kod darajasi, SPEC talabi emas): `.superpowers/sdd/2026-12-05-step-14-admin/progress.md` (`minor (deferred)`); final review'da ko'rib chiqiladi. Beqaror test: `PlatformBotTests.SuggestedUsernames_HaveARandomPart_NotTheCookId` (tasodifiy qo'shimcha cook id raqamini o'z ichiga olishi mumkin).
 
 **Manzillar (2026-12-05, egasi tasdiqlagan; batafsil SPEC "Manzillar va xarita").**
-- "Ofis" o'rniga yagona tushuncha — manzil. Umumiy manzilni (ofis, bino, tashkilot) oshpaz yaratadi va guruhlarga bog'laydi, bonus chegaralari faqat shu manzillarda ishlaydi. Shaxsiy manzilni mijoz o'zi yaratadi. Uni faqat mijoz, oshpaz va yetkazish kuni kuryer (o'z havolasi ichida) ko'radi.
+- "Ofis" o'rniga yagona tushuncha — manzil. Umumiy manzilni (ofis, bino, tashkilot) oshpaz yaratadi va guruhlarga bog'laydi, bonus chegaralari faqat shu manzillarda ishlaydi (19-qadamda bonuslar olib tashlandi, narx oshpazning yagona shartlaridan). Shaxsiy manzilni mijoz o'zi yaratadi. Uni faqat mijoz, oshpaz va yetkazish kuni kuryer (o'z havolasi ichida) ko'radi.
 - UI'da (uz va ru i18n, `message_templates`) "ofis" so'zi qolmaydi. Kodda `offices` → `addresses` bitta migratsiya bilan qayta nomlanadi: production'da hali foydalanuvchi yo'q.
 - Buyurtma manzilning nusxasini saqlaydi (`orders.address_snapshot`).
 - Joylashuv Telegram LocationManager orqali olinadi. Xarita: MapLibre GL + OpenFreeMap, style URL sozlamada (`Maps:StyleUrl`), OSM attribution ko'rinadi. MapLibre lazy chunk bo'lib yuklanadi. Geokoder yo'q, Yandex Maps API yo'q. Zaxira yo'l: oshpaz botining chatida `request_location` tugmasi (telefon tasdig'i sxemasi bilan bir xil, `location_requests`).
@@ -89,7 +105,7 @@
   - Support va owner shaxsiy manzilni ko'rmaydi (faqat sonini), oshpaz nomidan kirishda ham.
   - Mijoz bot orqali joylashuv yuborishi uchun bot unga yoza olmasa, avval `requestWriteAccess` so'raladi.
 - Kuryer keyinga qoldirilmaydi: u 2-bosqichda, 13-qadamda quriladi.
-- Landing matni "manzil"ga almashadi, lekin ofis misol sifatida qoladi. Masalan: "Jamoaviy bonus: bitta manzildan (masalan, ofisdan) 10 ta buyurtma bo'lsa, yetkazish tekin". Bu 9-qadamda qilinadi.
+- Landing matni "manzil"ga almashadi, lekin ofis misol sifatida qoladi. Masalan: "Jamoaviy bonus: bitta manzildan (masalan, ofisdan) 10 ta buyurtma bo'lsa, yetkazish tekin". Bu 9-qadamda qilinadi. (19-qadamda bu da'vo "o'z yetkazish shartlaringiz"ga almashdi, ofis misoli ham ketdi.)
 - 15-qadamda ko'rib chiqilganlar:
   - Xarita tile'larini o'z serverimiz orqali proxy yoki kesh qilish — deploy qadamida (Caddy va domen yakuniy sozlangach); OpenFreeMap'ni self-host qilish — qilinmaydi.
   - "Sodiqlik" bonusi — backlog (birinchi oshpazlar talabiga qarab).

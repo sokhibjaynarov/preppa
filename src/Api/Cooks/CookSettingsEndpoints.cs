@@ -15,7 +15,6 @@ namespace Oshpazim.Api.Cooks;
 /// <param name="CardNumber">Shown to customers for card transfers; 16 digits, spaces allowed.</param>
 /// <param name="Language">The cook's own panel and bot language.</param>
 /// <param name="NotifyEachOrder">The platform bot tells the cook about every new order (else only the deadline summary).</param>
-/// <param name="DefaultDeliveryFee">Delivery to a personal address, whole so'm (SPEC "Manzillar va xarita"); null: unchanged. Sent (0 too) = the cook's explicit answer (start checklist).</param>
 /// <param name="CardBank">Step 16: the card's bank ("Uzcard", "Humo"…), optional, at most 32 characters; kept only with a number.</param>
 public sealed record CookSettingsRequest(
     int[]? WorkDays,
@@ -26,7 +25,6 @@ public sealed record CookSettingsRequest(
     string? CardHolder,
     Language Language,
     bool NotifyEachOrder = false,
-    long? DefaultDeliveryFee = null,
     string? CardBank = null);
 
 public sealed record SubscriptionResponse(CookStatus Status, DateTimeOffset? TrialEndsAt, string? PlanName, long? MonthlyPrice, long? PerOrderPrice);
@@ -46,8 +44,6 @@ public sealed record CookSettingsResponse(
     string? CardBank,
     Language Language,
     bool NotifyEachOrder,
-    long DefaultDeliveryFee,
-    bool DefaultDeliveryFeeSet,
     SubscriptionResponse Subscription,
     CookBotStatusResponse? Bot);
 
@@ -73,7 +69,7 @@ public static class CookSettingsEndpoints
         });
 
         group.MapPut("settings", async Task<Results<Ok<CookSettingsResponse>, ValidationProblem, ProblemHttpResult>> (
-            CookSettingsRequest request, ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, TimeProvider time, CancellationToken cancellationToken) =>
+            CookSettingsRequest request, ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
         {
             var errors = new Dictionary<string, string[]>();
             var workDays = request.WorkDays ?? [];
@@ -104,11 +100,6 @@ public static class CookSettingsEndpoints
                 errors["language"] = ["uz, ru or en."];
             }
 
-            if (request.DefaultDeliveryFee is < 0 or > CookAddressEndpoints.MaxDeliveryFee)
-            {
-                errors["defaultDeliveryFee"] = [$"0–{CookAddressEndpoints.MaxDeliveryFee} so'm."];
-            }
-
             if (errors.Count > 0)
             {
                 return TypedResults.ValidationProblem(errors);
@@ -135,13 +126,6 @@ public static class CookSettingsEndpoints
                     string.IsNullOrWhiteSpace(request.CardHolder) ? null : request.CardHolder.Trim(),
                     string.IsNullOrWhiteSpace(request.CardBank) ? null : request.CardBank.Trim()).ToJson();
             cook.NotifyEachOrder = request.NotifyEachOrder;
-            if (request.DefaultDeliveryFee is { } fee)
-            {
-                // Sent on purpose, 0 too: the start checklist's fee step is done (a save without the field leaves it as it is).
-                cook.DefaultDeliveryFee = fee;
-                cook.DefaultDeliveryFeeSetAt ??= time.GetUtcNow();
-            }
-
             cook.Owner.Language = request.Language;
             await db.SaveChangesAsync(cancellationToken);
             return TypedResults.Ok(await LoadAsync(db, cookId, urls, cancellationToken));
@@ -209,8 +193,6 @@ public static class CookSettingsEndpoints
             cook.DefaultDeliveryFrom, cook.DefaultDeliveryTo, card?.Number, card?.Holder, card?.Bank,
             cook.Owner.Language,
             cook.NotifyEachOrder,
-            cook.DefaultDeliveryFee,
-            cook.DefaultDeliveryFeeSetAt is not null,
             new SubscriptionResponse(cook.Status, cook.TrialEndsAt, plan?.Name, plan?.MonthlyPrice, plan?.PerOrderPrice),
             bot);
     }

@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Net.Http.Json;
 using System.Reflection;
@@ -11,7 +12,7 @@ namespace Oshpazim.Api.Tests.Courier;
 
 /// <summary>
 /// Step 13, the courier page (SPEC "Kuryer" 3 and its last paragraph): only the link's stops; at a shared address the
-/// contact person's phone and never a customer's, at a personal one its owner's; no comment, gift, price, balance or
+/// contact person's phone and never a customer's, at a personal one its owner's; no comment, price, balance or
 /// card; the fields are a fixed whitelist.
 /// </summary>
 public sealed class CourierPageTests(ApiPostgresFixture fixture)
@@ -50,6 +51,20 @@ public sealed class CourierPageTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
+    public async Task Page_LeavesOutTaxiOrders_TheCookSendsThemByTaxi()
+    {
+        var world = await CourierWorld.CreateAsync(fixture);
+        await CourierWorld.WithDbAsync(Services, world.CookId, db => db.Orders.Where(order => order.Id == world.SardorOrder)
+            .ExecuteUpdateAsync(set => set.SetProperty(order => order.Fulfillment, OrderFulfillment.Taxi), Ct));
+        var (_, token) = await world.LinkAsync(Services, world.ItParkId);
+        using var client = CourierWorld.Client(fixture, token);
+
+        var page = (await client.GetFromJsonAsync<CourierPageResponse>("/api/courier/page", CourierWorld.Json(Services), Ct))!;
+
+        Assert.Equal([world.DilnozaOrder], Assert.Single(page.Stops).Orders.Select(order => order.Id));
+    }
+
+    [Fact]
     public async Task Page_RawJson_HasNoCanary()
     {
         var world = await CourierWorld.CreateAsync(fixture);
@@ -60,7 +75,7 @@ public sealed class CourierPageTests(ApiPostgresFixture fixture)
         var json = await itParkClient.GetStringAsync("/api/courier/page", Ct);
         string[] never =
         [
-            CourierWorld.Comment, CourierWorld.Gift, CourierWorld.FakeCard, CourierWorld.HomeText, "Bank Markaziy", "Kamola", "Bobur",
+            CourierWorld.Comment, CourierWorld.FakeCard, CourierWorld.HomeText, "Bank Markaziy", "Kamola", "Bobur",
             await world.PhoneAsync(Services, world.Dilnoza), await world.PhoneAsync(Services, world.Sardor),
             await world.PhoneAsync(Services, world.Kamola), await world.PhoneAsync(Services, world.Bobur),
             "\"comment\"", "\"gift", "\"total\"", "\"price\"", "\"deliveryFee\"", "\"balance\"", "\"debt\"", "\"paymentMethod\"", "\"card",

@@ -18,8 +18,8 @@ public sealed class SchemaTests(PostgresFixture fixture)
     {
         var tables = await _catalog.TablesAsync(Ct);
 
-        // SPEC "Ma'lumotlar modeli": phone_verification_requests (step 3), step 4's tables, group_addresses (step 5) and alert_throttles (step 8) location_requests (step 9) and step 17's three set tables included.
-        Assert.Equal(44, SchemaExpectations.Tables.Length);
+        // SPEC "Ma'lumotlar modeli": phone_verification_requests (step 3), step 4's tables, group_addresses (step 5) and alert_throttles (step 8) location_requests (step 9) step 17's three set tables and step 19's delivery_terms (the bonus tables kept one release as legacy_*) included.
+        Assert.Equal(45, SchemaExpectations.Tables.Length);
         Assert.Equal(SchemaExpectations.Tables.Order(), tables.Order());
     }
 
@@ -40,7 +40,8 @@ public sealed class SchemaTests(PostgresFixture fixture)
 
         foreach (var (name, column) in byName)
         {
-            if (column.Type.StartsWith("numeric", StringComparison.Ordinal) || ForbiddenTypes.Contains(column.Type))
+            var km = SchemaExpectations.KmColumns.Contains(name) && column.Type is "numeric(4,1)" or "numeric(5,1)";
+            if ((column.Type.StartsWith("numeric", StringComparison.Ordinal) && !km) || ForbiddenTypes.Contains(column.Type))
             {
                 violations.Add($"{name} is {column.Type}");
             }

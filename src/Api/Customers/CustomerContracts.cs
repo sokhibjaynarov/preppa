@@ -1,6 +1,7 @@
 using Oshpazim.Api.Addresses;
 using Oshpazim.Api.Cooks;
 using Oshpazim.Domain.Cooks;
+using Oshpazim.Domain.Delivery;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Orders;
 using Oshpazim.Domain.Users;
@@ -12,8 +13,44 @@ namespace Oshpazim.Api.Customers;
 
 /// <param name="BotUsername">The cook's bot (the session's): the map fallback opens its chat to send the location.</param>
 /// <param name="Card">Step 16: the cook's card, whole (the customer transfers to it); null: no card, the cart offers no "Karta".</param>
+/// <param name="Delivery">19-qadam: the cook's public delivery terms (never the kitchen point).</param>
 public sealed record CustomerCookHeader(
-    string Name, string? PhotoUrl, string? BotUsername, PaymentCardResponse? Card = null);
+    string Name, string? PhotoUrl, string? BotUsername, PaymentCardResponse? Card = null, CustomerDeliveryTerms? Delivery = null);
+
+/// <summary>Where to pick an order up: the cook chose to show it, the point too.</summary>
+public sealed record CustomerPickup(string Text, string? Landmark, string? Note, DeliveryPoint? Point);
+
+/// <summary>
+/// The cook's delivery terms as a customer sees them: the cart computes the same fee as the server
+/// (<see cref="DeliveryRules.Quote"/>, from the address's <see cref="CustomerAddressResponse.DistanceKm"/>). The kitchen
+/// point stays on the server.
+/// </summary>
+/// <param name="MaxRadiusKm">Only in distance mode (a radius means nothing elsewhere).</param>
+/// <param name="Pickup">Null: the cook offers no pickup.</param>
+public sealed record CustomerDeliveryTerms(
+    DeliveryMode Mode,
+    long FixedFee,
+    long BaseFee,
+    long PerKmFee,
+    decimal? MaxRadiusKm,
+    long? FreeFromSubtotal,
+    int? FreeFromPortions,
+    decimal? FreeWithinKm,
+    CustomerPickup? Pickup)
+{
+    public static CustomerDeliveryTerms Of(DeliveryTerms terms) => new(
+        terms.Mode,
+        terms.Mode == DeliveryMode.Fixed ? terms.FixedFee : 0,
+        terms.Mode == DeliveryMode.Distance ? terms.BaseFee : 0,
+        terms.Mode == DeliveryMode.Distance ? terms.PerKmFee : 0,
+        terms.Mode == DeliveryMode.Distance ? terms.MaxRadiusKm : null,
+        terms.FreeFromSubtotal,
+        terms.FreeFromPortions,
+        terms.FreeWithinKm,
+        terms.PickupEnabled && terms.PickupText is { } text
+            ? new CustomerPickup(text, terms.PickupLandmark, terms.PickupNote, CookDeliveryEndpoints.Point(terms.PickupLat, terms.PickupLng))
+            : null);
+}
 
 /// <param name="Phone">E.164, once verified (only the bot webhook sets it).</param>
 public sealed record CustomerUserResponse(string FirstName, string? Phone, Language Language);
@@ -22,9 +59,11 @@ public sealed record CustomerUserResponse(string FirstName, string? Phone, Langu
 /// An address as a customer sees it (<see cref="CustomerAddressView"/>): their own personal one, or a shared one they may
 /// use; never the contact person or phone of a shared address.
 /// </summary>
-/// <param name="DeliveryFee">Shared: the address's fee; personal: the cook's default fee.</param>
 /// <param name="IsDefault">The profile's default address (pre-selected in the cart).</param>
-/// <param name="HasBonuses">A shared address with an active bonus rule (the cart's bonus note); never for a personal one.</param>
+/// <param name="DistanceKm">
+/// Straight-line km from the kitchen (0.1), only when the cook's terms use distance and both points are known; the
+/// cart prices it with <see cref="CustomerDeliveryTerms"/>.
+/// </param>
 public sealed record CustomerAddressResponse(
     long Id,
     AddressKind Kind,
@@ -37,9 +76,8 @@ public sealed record CustomerAddressResponse(
     string? Apartment,
     string? Landmark,
     string? Note,
-    long DeliveryFee,
     bool IsDefault,
-    bool HasBonuses);
+    decimal? DistanceKm);
 
 /// <summary>A personal address from the Mini App's form. The point is required (SPEC: no address without a point).</summary>
 /// <param name="ClientRequestId">Pressing "Saqlash" twice creates one address (plan decision 4).</param>
@@ -124,10 +162,6 @@ public sealed record CustomerMenuItemResponse(
     long? Saving = null,
     string? SoldOutReason = null);
 
-/// <summary>The customer's own shared address today: "IT Park, 3-qavat: 7/10 — yana 3 ta buyurtma bo'lsa, yetkazish tekin".</summary>
-/// <param name="Orders">The address's live orders of this menu (every customer's, counted only).</param>
-public sealed record CustomerAddressProgress(long AddressId, string Name, string? Floor, int Orders, List<BonusProgress> Bonuses);
-
 /// <summary>One day chip of the customer's menu screen: a published menu from today on (or an earlier one still open).</summary>
 /// <param name="AcceptingOrders">Open and before the deadline, by the server's clock.</param>
 /// <param name="MyOrderId">The session customer's own live order of this menu, if any (the chip's check mark).</param>
@@ -141,7 +175,6 @@ public sealed record CustomerMenuDaysResponse(DateOnly Today, List<CustomerMenuD
 public sealed record CustomerDishResponse(long Id, string Name, string? Description, DishCategory Category, string? PhotoUrl, long Price);
 
 /// <param name="AcceptingOrders">Open and before the deadline, by the server's clock (the timer is display only).</param>
-/// <param name="Progress">The bonus progress of the customer's default address; null without one or when it is personal (no bonuses).</param>
 /// <param name="MyOrderId">The customer's live (not cancelled) order of this menu, if any.</param>
 public sealed record CustomerMenuResponse(
     long Id,
@@ -152,18 +185,21 @@ public sealed record CustomerMenuResponse(
     MenuStatus Status,
     bool AcceptingOrders,
     List<CustomerMenuItemResponse> Items,
-    CustomerAddressProgress? Progress,
     long? MyOrderId,
     MenuSellMode SellMode = MenuSellMode.Separate);
 
-/// <param name="AddressId">Null: the profile's default address.</param>
+/// <param name="AddressId">Null: the profile's default address (ignored with pickup).</param>
 /// <param name="Group">The signed group ref the Mini App was opened with: its shared addresses may be chosen.</param>
+/// <param name="Fulfillment"><c>pickup</c>: no address, no fee (19-qadam); otherwise delivered by the cook's terms (taxi included).</param>
 public sealed record CustomerPlaceOrderRequest(
-    Guid ClientRequestId, List<OrderLineRequest>? Items, OrderPaymentMethod PaymentMethod, string? Comment, long? AddressId = null, string? Group = null);
+    Guid ClientRequestId, List<OrderLineRequest>? Items, OrderPaymentMethod PaymentMethod, string? Comment, long? AddressId = null, string? Group = null,
+    OrderFulfillment? Fulfillment = null);
 
-/// <param name="AddressId">Null: the order keeps its address (and its copy).</param>
+/// <param name="AddressId">Null: the order keeps its address (and its copy); from pickup back to delivery, the profile's default.</param>
+/// <param name="Fulfillment">Null: unchanged; <c>pickup</c> or <c>delivery</c> to switch.</param>
 public sealed record CustomerChangeOrderRequest(
-    List<OrderLineRequest>? Items, OrderPaymentMethod PaymentMethod, string? Comment, long? AddressId = null, string? Group = null);
+    List<OrderLineRequest>? Items, OrderPaymentMethod PaymentMethod, string? Comment, long? AddressId = null, string? Group = null,
+    OrderFulfillment? Fulfillment = null);
 
 /// <param name="DishId">Null on a set line (step 17).</param>
 /// <param name="Components">A set line's composition (the menu's copy); null on a dish line.</param>
@@ -172,6 +208,9 @@ public sealed record CustomerOrderItemResponse(
     MenuItemKind Kind = MenuItemKind.Dish, long? SetId = null, List<MenuSetComponentResponse>? Components = null);
 
 /// <param name="Editable">Accepted, and the menu still takes orders: the customer may change or cancel it.</param>
+/// <param name="AddressId">Null on pickup: <paramref name="Address"/> is then the pickup place.</param>
+/// <param name="CustomerPaysDriver">Taxi: the customer pays the driver on top of <paramref name="Total"/>.</param>
+/// <param name="ReadyAt">Pickup: the cook said "Tayyor".</param>
 public sealed record CustomerOrderResponse(
     long Id,
     long MenuId,
@@ -179,7 +218,7 @@ public sealed record CustomerOrderResponse(
     DateTimeOffset DeadlineAt,
     OrderStatus Status,
     bool Editable,
-    long AddressId,
+    long? AddressId,
     string AddressName,
     CustomerOrderAddress Address,
     List<CustomerOrderItemResponse> Items,
@@ -192,7 +231,11 @@ public sealed record CustomerOrderResponse(
     string? Comment,
     DateTimeOffset CreatedAt,
     List<CustomerReceiptResponse> Receipts,
-    int ReceiptAttemptsLeft);
+    int ReceiptAttemptsLeft,
+    OrderFulfillment Fulfillment = OrderFulfillment.Delivery,
+    decimal? DeliveryKm = null,
+    bool CustomerPaysDriver = false,
+    DateTimeOffset? ReadyAt = null);
 
 /// <summary>A card receipt the customer sent (step 16), as the customer sees it; newest first on the order.</summary>
 /// <param name="CardLast4">The cook's card when it was sent (the card may have changed since).</param>

@@ -21,7 +21,7 @@ export const keys = {
   customerDebts: ['customers', 'debts'] as const,
   customerDebt: (id: number) => ['customer-debt', id] as const,
   addresses: (active: boolean) => ['addresses', active] as const,
-  bonusRules: ['bonus-rules'] as const,
+  delivery: ['delivery'] as const,
   groups: ['groups'] as const,
   groupLink: ['group-link'] as const,
   settings: ['settings'] as const,
@@ -159,9 +159,10 @@ export function useCustomerAddresses(customerId: number | null) {
   })
 }
 
-export function useBonusRules() {
+/** Step 19: the cook's delivery terms (the same for every address). */
+export function useDeliveryTerms() {
   const api = useApi()
-  return useQuery({ queryKey: keys.bonusRules, queryFn: ({ signal }) => api.get<T.BonusRule[]>('/api/cook/bonus-rules', signal) })
+  return useQuery({ queryKey: keys.delivery, queryFn: ({ signal }) => api.get<T.DeliveryTerms>('/api/cook/delivery', signal) })
 }
 
 export function useGroups() {

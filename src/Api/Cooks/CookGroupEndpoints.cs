@@ -21,7 +21,7 @@ public sealed record CookGroupResponse(
     Language Language,
     List<long> AddressIds);
 
-/// <param name="AddressIds">Addresses linked to the group: its menu post shows their bonus progress, and only theirs.</param>
+/// <param name="AddressIds">Addresses linked to the group: its customers choose among them, and only them.</param>
 public sealed record GroupSettingsRequest(Language Language, List<long>? AddressIds);
 
 public static class CookGroupEndpoints

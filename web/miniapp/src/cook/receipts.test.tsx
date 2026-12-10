@@ -12,7 +12,7 @@ const order: Order = {
   id: 31, menuId: 5, customerId: 21, customerName: 'Aziz', customerPhone: null, addressId: 3, addressName: 'IT Park',
   address: { kind: 'shared', name: 'IT Park', lat: 41.3385, lng: 69.3342, addressText: null, entrance: null, floor: null, apartment: null, landmark: null, note: null },
   status: 'preparing', items: [{ menuItemId: 11, name: 'Palov', qty: 2, unitPrice: 32000, lineTotal: 64000 }], subtotal: 64000, deliveryFee: 8000,
-  discount: 0, total: 72000, paymentMethod: 'card', paidStatus: 'unpaid', comment: null, createdAt: '2026-12-08T05:12:00Z', paid: 0, receipt: 'pending',
+  discount: 0, total: 72000, paymentMethod: 'card', paidStatus: 'unpaid', comment: null, createdAt: '2026-12-08T05:12:00Z', paid: 0, receipt: 'pending', fulfillment: 'delivery', deliveryKm: null, customerPaysDriver: false, readyAt: null,
 }
 
 const pending: CookReceipt = {

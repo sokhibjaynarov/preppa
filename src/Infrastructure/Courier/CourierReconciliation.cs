@@ -25,11 +25,13 @@ public sealed class CourierReconciliation(OshpazimDbContext db)
             .Select(link => new { link.Id, link.AddressIds }).ToListAsync(cancellationToken);
         var ledger = db.LedgerEntries;
         var orders = await db.Orders.AsNoTracking()
-            .Where(order => order.MenuId == menuId && order.Status != OrderStatus.Cancelled && order.PaymentMethod == OrderPaymentMethod.Cash)
+            // Pickup and taxi orders never ride with a courier (19-qadam).
+            .Where(order => order.MenuId == menuId && order.Status != OrderStatus.Cancelled && order.PaymentMethod == OrderPaymentMethod.Cash
+                && order.Fulfillment == OrderFulfillment.Delivery && order.AddressId != null)
             .Select(order => new
             {
                 order.Id,
-                order.AddressId,
+                AddressId = order.AddressId!.Value,
                 order.Total,
                 Paid = ledger.Where(entry => entry.OrderId == order.Id
                         && (entry.Type == LedgerEntryType.Payment || entry.Type == LedgerEntryType.Refund))

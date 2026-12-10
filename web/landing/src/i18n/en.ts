@@ -64,7 +64,7 @@ export const en: Record<MessageKey, string> = {
     'Every order and payment is recorded for you. Mark a payment in one tap, and see the cash your courier collected too.',
   moreTitle: 'Also:',
   more1: 'Your own bot with your kitchen’s name and photo',
-  more2: 'Team bonus: 10 orders from one address (an office, for example) and delivery is free',
+  more2: 'Your own delivery terms: free, one price, by distance or at the taxi fare; pickup too',
   more3: 'Orders close on time by themselves; a dish that runs out shows “Sold out”',
   more4: 'Delivery stops on a map, with the cash to collect',
   more5: 'Daily and monthly income, your best-selling dishes',

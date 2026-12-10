@@ -74,13 +74,35 @@ function OrderBody({ order, notice }: { order: CustomerOrder; notice?: 'placed' 
           ))}
         </ul>
         <p>{t('custSubtotal', { sum: money(order.subtotal) })}</p>
-        <p>{t('custDeliveryFee', { sum: money(order.deliveryFee) })}</p>
+        {order.fulfillment === 'pickup' ? (
+          <p>{t('custCartPickupFree')}</p>
+        ) : order.fulfillment === 'taxi' && order.customerPaysDriver ? (
+          <>
+            <p>{t('custCartTaxi')}</p>
+            <p className="text-[13px] text-tg-hint">{t('custCartTaxiNote')}</p>
+          </>
+        ) : (
+          <p>{order.deliveryFee === 0 ? t('custCartDeliveryFree') : t('custDeliveryFee', { sum: money(order.deliveryFee) })}</p>
+        )}
         {order.discount > 0 && <p className="text-success">{t('custDiscount', { sum: money(order.discount) })}</p>}
         <p className="mt-3 border-t border-tg-line pt-3 text-xl font-extrabold">{t('totalSum', { sum: money(order.total) })}</p>
       </Section>
       <Section>
-        {/* The order's own copy: what the courier was told, even if the address changed since. */}
-        <p>{t('custAddressLine', { address: order.address.name })}</p>
+        {order.fulfillment === 'pickup' ? (
+          // Step 19: no address; the copy is the pickup place the cook named.
+          <>
+            <p className="text-sm text-tg-hint">{t('custPickupPlace')}</p>
+            <p className="font-semibold break-words">{order.address.name}</p>
+            {order.readyAt && order.status !== 'delivered' && order.status !== 'cancelled' && (
+              <p className="my-1">
+                <StatusPill tone="success">{t('custPickupReady')}</StatusPill>
+              </p>
+            )}
+          </>
+        ) : (
+          // The order's own copy: what the courier was told, even if the address changed since.
+          <p>{t('custAddressLine', { address: order.address.name })}</p>
+        )}
         {addressDetails(order.address) && <p className="text-sm text-tg-hint">{addressDetails(order.address)}</p>}
         {order.address.note && <p className="text-sm text-tg-hint break-words">{order.address.note}</p>}
         <p>{t('custPaymentLine', { payment: t(`pay_${order.paymentMethod}`) })}</p>

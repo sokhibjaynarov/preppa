@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using Oshpazim.Domain.Bonuses;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Delivery;
 using Oshpazim.Domain.Finance;
@@ -336,14 +335,6 @@ public sealed class ConstraintTests(PostgresFixture fixture)
     {
         var graph = await CookGraph.SeedAsync(fixture, Ct);
 
-        var rule = new BonusRule
-        {
-            CookId = graph.CookId,
-            AddressId = null,
-            Type = BonusType.Discount,
-            Threshold = 20,
-            Value = "{\"percent\": 5}",
-        };
         var payment = new Payment
         {
             CookId = graph.CookId,
@@ -362,39 +353,21 @@ public sealed class ConstraintTests(PostgresFixture fixture)
             OrderId = null,
             PaymentId = null,
         };
-        BonusApplication application;
         await using (var db = fixture.CreateContext(cookId: null))
         {
-            db.AddRange(rule, payment, adjustment);
-            await db.SaveChangesAsync(Ct);
-
-            application = new BonusApplication
-            {
-                CookId = graph.CookId,
-                RuleId = rule.Id,
-                MenuId = graph.MenuId,
-                AddressId = graph.AddressId,
-                OrderId = null,
-                Amount = 0,
-            };
-            db.Add(application);
+            db.AddRange(payment, adjustment);
             await db.SaveChangesAsync(Ct);
         }
 
         await using var check = fixture.CreateContext(cookId: null);
-        var savedRule = await check.BonusRules.IgnoreQueryFilters().SingleAsync(r => r.Id == rule.Id, Ct);
         var savedPayment = await check.Payments.IgnoreQueryFilters().SingleAsync(p => p.Id == payment.Id, Ct);
         var savedEntry = await check.LedgerEntries.IgnoreQueryFilters().SingleAsync(e => e.Id == adjustment.Id, Ct);
-        var savedApplication = await check.BonusApplications.IgnoreQueryFilters()
-            .SingleAsync(a => a.Id == application.Id, Ct);
 
-        Assert.Null(savedRule.AddressId);
         Assert.Null(savedPayment.CourierLinkId);
         Assert.Null(savedEntry.OrderId);
         Assert.Null(savedEntry.PaymentId);
-        Assert.Null(savedApplication.OrderId);
         Assert.All(
-            [savedRule.CookId, savedPayment.CookId, savedEntry.CookId, savedApplication.CookId],
+            [savedPayment.CookId, savedEntry.CookId],
             cookId => Assert.Equal(graph.CookId, cookId));
     }
 
@@ -606,15 +579,12 @@ public sealed class ConstraintTests(PostgresFixture fixture)
     public static TheoryData<string, string> BrokenAddresses() => new()
     {
         { "shared_without_point", "ck_addresses_shared_point" },
-        { "shared_without_fee", "ck_addresses_kind_owner" },
         { "shared_with_customer", "ck_addresses_kind_owner" },
         { "personal_without_customer", "ck_addresses_kind_owner" },
-        { "personal_with_fee", "ck_addresses_kind_owner" },
         { "personal_with_contact", "ck_addresses_kind_owner" },
         { "personal_without_point_or_text", "ck_addresses_point_or_text" },
         { "half_a_point", "ck_addresses_point_pair" },
         { "point_out_of_range", "ck_addresses_point_range" },
-        { "negative_fee", "ck_addresses_delivery_fee_non_negative" },
     };
 
     [Theory]
@@ -623,7 +593,7 @@ public sealed class ConstraintTests(PostgresFixture fixture)
     {
         var graph = await CookGraph.SeedAsync(fixture, Ct);
         await using var db = fixture.CreateContext(graph.CookId);
-        var shared = new Address { CookId = graph.CookId, Name = "IT Park", Lat = 41.3, Lng = 69.2, DeliveryFee = 5_000 };
+        var shared = new Address { CookId = graph.CookId, Name = "IT Park", Lat = 41.3, Lng = 69.2 };
         var personal = new Address
         {
             CookId = graph.CookId, Kind = AddressKind.Personal, CookCustomerId = graph.CookCustomerId, Name = "Uy",
@@ -632,15 +602,12 @@ public sealed class ConstraintTests(PostgresFixture fixture)
         var address = broken switch
         {
             "shared_without_point" => Change(shared, a => { a.Lat = null; a.Lng = null; a.AddressText = "Matn"; }),
-            "shared_without_fee" => Change(shared, a => a.DeliveryFee = null),
             "shared_with_customer" => Change(shared, a => a.CookCustomerId = graph.CookCustomerId),
             "personal_without_customer" => Change(personal, a => a.CookCustomerId = null),
-            "personal_with_fee" => Change(personal, a => a.DeliveryFee = 0),
             "personal_with_contact" => Change(personal, a => a.ContactPhone = "+998901234567"),
             "personal_without_point_or_text" => Change(personal, a => { a.Lat = null; a.Lng = null; a.AddressText = "  "; }),
             "half_a_point" => Change(personal, a => a.Lng = null),
             "point_out_of_range" => Change(shared, a => a.Lat = 91),
-            "negative_fee" => Change(shared, a => a.DeliveryFee = -1),
             _ => throw new ArgumentOutOfRangeException(nameof(broken)),
         };
         db.Addresses.Add(address);

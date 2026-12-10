@@ -77,7 +77,7 @@ internal static class CustomerApi
 
         Address NewAddress(string name, bool active = true) => new()
         {
-            CookId = cook.CookId, Name = name, Lat = 41.3111, Lng = 69.2797, Floor = "3-qavat", AddressText = "Mirzo Ulug'bek 1", DeliveryFee = 5_000,
+            CookId = cook.CookId, Name = name, Lat = 41.3111, Lng = 69.2797, Floor = "3-qavat", AddressText = "Mirzo Ulug'bek 1",
             ContactName = AddressContactName, ContactPhone = AddressContactPhone, Active = active,
         };
 
@@ -96,6 +96,7 @@ internal static class CustomerApi
             Status = MenuStatus.Open,
         };
         db.AddRange(group, otherGroup, address, otherAddress, inactive, plov, salad, menu);
+        db.DeliveryTerms.Add(new Domain.Delivery.DeliveryTerms { CookId = cook.CookId, Mode = Domain.Delivery.DeliveryMode.Fixed, FixedFee = 5_000 });
         await db.SaveChangesAsync(Ct);
 
         var plovItem = new DailyMenuItem { CookId = cook.CookId, MenuId = menu.Id, DishId = plov.Id, Price = 30_000, PortionLimit = plovLimit };
@@ -240,6 +241,25 @@ internal static class CustomerApi
         var body = await response.Content.ReadAsStringAsync(Ct);
         Assert.True(response.StatusCode == status, $"expected {(int)status} {code}, got {(int)response.StatusCode}: {body}");
         Assert.Equal(code, JsonNode.Parse(body)?["code"]?.GetValue<string>());
+    }
+
+    /// <summary>
+    /// 19-qadam: changes the cook's delivery terms (the world starts with a fixed 5 000 so'm fee for every address), as a
+    /// platform write with no tenant.
+    /// </summary>
+    public static async Task SetTermsAsync(IServiceProvider services, long cookId, Action<Domain.Delivery.DeliveryTerms> change)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var terms = await db.DeliveryTerms.IgnoreQueryFilters([TenantFilter.Name]).SingleOrDefaultAsync(row => row.CookId == cookId, Ct);
+        if (terms is null)
+        {
+            terms = new Domain.Delivery.DeliveryTerms { CookId = cookId };
+            db.DeliveryTerms.Add(terms);
+        }
+
+        change(terms);
+        await db.SaveChangesAsync(Ct);
     }
 
     /// <summary>Platform-level read (no tenant) of a menu item's sold portions.</summary>

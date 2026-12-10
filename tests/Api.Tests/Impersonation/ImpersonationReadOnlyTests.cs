@@ -95,14 +95,14 @@ public sealed class ImpersonationReadOnlyTests(ApiPostgresFixture fixture)
             await db.Orders.IgnoreQueryFilters().CountAsync(row => row.CookId == cookId, Ct),
             await db.Payments.IgnoreQueryFilters().CountAsync(row => row.CookId == cookId, Ct),
             await db.LedgerEntries.IgnoreQueryFilters().CountAsync(row => row.CookId == cookId, Ct),
-            await db.BonusRules.IgnoreQueryFilters().CountAsync(row => row.CookId == cookId, Ct),
+            await db.DeliveryTerms.IgnoreQueryFilters().CountAsync(row => row.CookId == cookId, Ct),
             await db.MenuPosts.IgnoreQueryFilters().CountAsync(row => row.CookId == cookId, Ct),
             await db.GroupLinkTokens.IgnoreQueryFilters().CountAsync(row => row.CookId == cookId, Ct),
             await db.Events.IgnoreQueryFilters().CountAsync(row => row.CookId == cookId, Ct),
             await db.LocationRequests.CountAsync(row => row.UserId == adminUserId, Ct),
         };
         var cook = await db.Cooks.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.Id == cookId, Ct);
-        return string.Join(',', counts) + $"|{cook.DisplayName}|{cook.PhotoKey}|{string.Join('-', cook.WorkDays)}|{cook.DefaultDeliveryFee}"
+        return string.Join(',', counts) + $"|{cook.DisplayName}|{cook.PhotoKey}|{string.Join('-', cook.WorkDays)}"
             + $"|{cook.NotifyEachOrder}|{cook.LastActiveAt}";
     }
 }

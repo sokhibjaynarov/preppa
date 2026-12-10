@@ -63,7 +63,7 @@ export const uz = {
     'Har bir buyurtma va toʻlov oʻzi yoziladi. Toʻlovni bir bosishda belgilaysiz, kuryer olgan naqd ham koʻrinib turadi.',
   moreTitle: 'Yana:',
   more1: 'Oshxonangiz nomi va rasmi bilan oʻz botingiz',
-  more2: 'Jamoaviy bonus: bitta manzildan (masalan, ofisdan) 10 ta buyurtma boʻlsa, yetkazish tekin',
+  more2: 'Yetkazish shartlari oʻzingizniki: bepul, bitta narx, masofaga qarab yoki taksi narxida; olib ketish ham boʻladi',
   more3: 'Vaqt tugasa qabul oʻzi yopiladi, taom tugasa “Tugadi”',
   more4: 'Yetkazish nuqtalari xaritada, yigʻiladigan naqd summa bilan',
   more5: 'Kunlik va oylik tushum, eng koʻp sotilgan taomlar',

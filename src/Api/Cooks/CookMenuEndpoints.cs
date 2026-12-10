@@ -94,7 +94,7 @@ public sealed record CopiedMenuResponse(MenuResponse Menu, List<long> GroupIds);
 /// Daily menus (SPEC "Oshpaz paneli" 4, "Menyu e'loni"). One menu per day. A draft is edited freely; publishing
 /// opens it (or schedules it) and queues one <c>pending</c> <c>menu_posts</c> row per chosen group. After publishing,
 /// dishes can still be added and marked "tugadi", limits changed (never below what is sold); prices are fixed.
-/// "Close now" closes the menu at once, as the deadline job would (bonus, ledger, summary); before the deadline the
+/// "Close now" closes the menu at once, as the deadline job would (ledger, summary); before the deadline the
 /// cook can also move it 15 minutes later ("+15 daqiqa", step 7).
 /// </summary>
 public static class CookMenuEndpoints
@@ -769,7 +769,7 @@ public static class CookMenuEndpoints
 
     /// <summary>
     /// "Qabulni hozir yopish": the deadline becomes now, so the server stops accepting orders at once. The UPDATE waits
-    /// for orders in flight (they hold the menu FOR SHARE). Closing the day (bonus, ledger, summary) is step 7.
+    /// for orders in flight (they hold the menu FOR SHARE). Closing the day (ledger, summary) is step 7.
     /// </summary>
     /// <summary>
     /// "Qabulni hozir yopish": the deadline becomes now and the menu closes in this request, exactly as the deadline

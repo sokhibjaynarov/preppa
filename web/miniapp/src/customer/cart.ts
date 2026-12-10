@@ -19,9 +19,11 @@ export type Cart = {
   original: Record<string, number>
   /** The address chosen for this order; null: the profile's default (or, when editing, the order's own). */
   addressId: number | null
+  /** Step 19: the customer picks the order up (no address); null: not chosen yet (delivery). */
+  pickup?: boolean | null
 }
 
-export const emptyCart: Cart = { lines: {}, comment: '', paymentMethod: 'cash', clientRequestId: null, editingOrderId: null, original: {}, addressId: null }
+export const emptyCart: Cart = { lines: {}, comment: '', paymentMethod: 'cash', clientRequestId: null, editingOrderId: null, original: {}, addressId: null, pickup: null }
 
 export type CartStore = {
   get: (menuId: number) => Cart
@@ -74,6 +76,7 @@ export function cartFromOrder(order: CustomerOrder): Cart {
     clientRequestId: null,
     editingOrderId: order.id,
     addressId: null,
+    pickup: order.fulfillment === 'pickup',
     original: { ...lines },
   }
 }

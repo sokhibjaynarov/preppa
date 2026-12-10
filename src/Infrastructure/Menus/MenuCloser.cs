@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Bonuses;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Menus;
@@ -13,9 +12,9 @@ using Oshpazim.Infrastructure.Persistence.Tenancy;
 namespace Oshpazim.Infrastructure.Menus;
 
 /// <param name="Orders">Live (not cancelled) orders of the menu.</param>
-/// <param name="Total">Their final total after the bonuses, whole so'm.</param>
+/// <param name="Total">Their total (fixed when each was placed), whole so'm.</param>
 /// <param name="LedgerEntries">Order charges written (orders with a total above 0).</param>
-public sealed record ClosedMenu(long MenuId, long CookId, int Orders, long Total, int BonusApplications, int LedgerEntries);
+public sealed record ClosedMenu(long MenuId, long CookId, int Orders, long Total, int LedgerEntries);
 
 /// <summary>One menu the deadline job tried: <see cref="Closed"/> on success, else <see cref="Error"/> (all rolled back).</summary>
 public sealed record CloseAttempt(long MenuId, long CookId, ClosedMenu? Closed, Exception? Error);
@@ -30,14 +29,13 @@ public enum CloseNowResult
 }
 
 /// <summary>
-/// Closes a menu (SPEC "Background job'lar", "Bonuslar, to'lov va qarz hisobi"): in one transaction, with the menu
-/// locked FOR UPDATE, it applies the address bonuses (<see cref="AddressBonuses"/>) to the live orders, records each in
-/// <c>bonus_applications</c>, moves the orders to "preparing", writes an <c>order_charge</c> ledger entry for every
+/// Closes a menu (SPEC "Background job'lar", "To'lov va qarz hisobi"): in one transaction, with the menu
+/// locked FOR UPDATE, it moves the live orders to "preparing" (their amounts were fixed when placed: 19-qadam), writes an <c>order_charge</c> ledger entry for every
 /// order with a total above 0 (every payment method: cash counts as debt until the cook marks it paid), sets the menu
 /// <c>closed</c> (open → closed happens once) and records <c>menu_closed</c>. The caller's <c>beforeCommit</c> (the
 /// summary for the cook, through the outbox) commits with it or not at all.
 /// Lock order: orders take the menu FOR SHARE first, so the close waits for orders in flight and no order can slip in
-/// after the bonuses are computed.
+/// after the close.
 /// </summary>
 public sealed class MenuCloser(OshpazimDbContext db, CookTenant tenant, TimeProvider clock)
 {
@@ -166,47 +164,12 @@ public sealed class MenuCloser(OshpazimDbContext db, CookTenant tenant, TimeProv
             .Where(order => order.MenuId == menuId && order.Status != OrderStatus.Cancelled)
             .OrderBy(order => order.Id)
             .ToListAsync(cancellationToken);
-        var rules = (await db.BonusRules.AsNoTracking().Where(rule => rule.Active).OrderBy(rule => rule.Id).ToListAsync(cancellationToken))
-            .Select(BonusRuleValue.ToInput)
-            .ToList();
-        // Bonuses only on shared addresses (SPEC "Bonuslar"); a personal order neither counts nor gets one.
-        var addressIds = orders.Select(order => order.AddressId).Distinct().ToList();
-        var shared = (await db.Addresses.AsNoTracking()
-                .Where(address => addressIds.Contains(address.Id) && address.Kind == AddressKind.Shared)
-                .Select(address => address.Id)
-                .ToListAsync(cancellationToken))
-            .ToHashSet();
-        var bonuses = AddressBonuses.Apply(
-                orders.Select(order => new BonusOrder(
-                    order.Id, order.AddressId, order.Subtotal, order.DeliveryFee, shared.Contains(order.AddressId))).ToList(),
-                rules)
-            .ToDictionary(bonus => bonus.OrderId);
-
-        var applications = 0;
         var charges = 0;
         foreach (var order in orders)
         {
-            var bonus = bonuses[order.Id];
-            order.DeliveryFee = bonus.DeliveryFee;
-            order.Discount = bonus.Discount;
-            order.Total = bonus.Total;
             if (order.Status == OrderStatus.Accepted)
             {
                 order.Status = OrderStatus.Preparing;
-            }
-
-            foreach (var applied in bonus.Applied)
-            {
-                db.BonusApplications.Add(new BonusApplication
-                {
-                    CookId = menu.CookId,
-                    RuleId = applied.RuleId,
-                    MenuId = menuId,
-                    AddressId = order.AddressId,
-                    OrderId = order.Id,
-                    Amount = applied.Amount,
-                });
-                applications++;
             }
 
             // A 0 so'm order gets no ledger entry at all.
@@ -236,7 +199,7 @@ public sealed class MenuCloser(OshpazimDbContext db, CookTenant tenant, TimeProv
         menu.CloseFailures = 0;
         menu.LastCloseError = null;
 
-        var closed = new ClosedMenu(menuId, menu.CookId, orders.Count, orders.Sum(order => order.Total), applications, charges);
+        var closed = new ClosedMenu(menuId, menu.CookId, orders.Count, orders.Sum(order => order.Total), charges);
         db.Events.Add(new AnalyticsEvent
         {
             CookId = menu.CookId,
@@ -246,7 +209,6 @@ public sealed class MenuCloser(OshpazimDbContext db, CookTenant tenant, TimeProv
                 ["menu_id"] = menuId,
                 ["orders"] = closed.Orders,
                 ["total"] = closed.Total,
-                ["bonus_applications"] = applications,
             }.ToJsonString(),
         });
         await db.SaveChangesAsync(cancellationToken);
@@ -263,7 +225,7 @@ public sealed class MenuCloser(OshpazimDbContext db, CookTenant tenant, TimeProv
     /// <summary>
     /// Step 16 (SPEC "Karta cheki" 2): a receipt the cook confirmed before the close becomes the order's payment now, after
     /// its charge: <c>payments</c> (card, by the confirming cook) and a ledger <c>payment</c> of what the customer
-    /// transferred (<c>confirmed_amount</c>); above the final total (a bonus, or the cook shrank the order) the excess is
+    /// transferred (<c>confirmed_amount</c>); above the final total (the cook shrank the order) the excess is
     /// refunded at once (no customer credit); below it the order is unpaid again and the difference stays owed. Cancelled
     /// and 0 so'm orders get nothing. Returns the ledger entries written.
     /// </summary>

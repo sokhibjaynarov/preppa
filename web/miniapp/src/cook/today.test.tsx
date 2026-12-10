@@ -70,7 +70,7 @@ describe('Today (Bugun)', () => {
     expect(await screen.findByRole('heading', { name: 'Yangi menyu' })).toBeInTheDocument()
   })
 
-  it('shows the menu, order totals and address bonus progress; hides a finished checklist', async () => {
+  it('shows the menu, order totals and orders per address; hides a finished checklist', async () => {
     const { api } = fakeApi({
       'GET /api/cook/today': today({
         menu: menu({ status: 'open', deadlineAt: '2099-01-01T06:00:00Z' }),
@@ -78,12 +78,7 @@ describe('Today (Bugun)', () => {
         total: 70000,
         personalOrders: 1,
         addresses: [
-          {
-            addressId: 3,
-            name: 'IT Park',
-            orders: 2,
-            bonuses: [{ ruleId: 1, type: 'free_delivery', threshold: 3, reached: false, remaining: 1, giftText: null, discountPercent: null }],
-          },
+          { addressId: 3, name: 'IT Park', orders: 2 },
         ],
       }),
       'GET /api/cook/start': doneChecklist,
@@ -93,14 +88,10 @@ describe('Today (Bugun)', () => {
 
     expect((await screen.findByText('buyurtma')).closest('div')).toHaveTextContent('3')
     expect(screen.getByText("so'm jami").closest('div')).toHaveTextContent('70 000')
-    // Personal addresses: only counted, no bonus (SPEC "Bonus faqat umumiy manzilda").
     expect(screen.getByText('Shaxsiy manzillarga: 1 ta')).toBeInTheDocument()
     const address = screen.getByText('IT Park').closest('li')!
     expect(within(address).getByText('2 ta')).toBeInTheDocument()
-    const bar = within(address).getByRole('progressbar', { name: 'IT Park' })
-    expect(bar).toHaveAttribute('aria-valuenow', '2')
-    expect(bar).toHaveAttribute('aria-valuemax', '3')
-    expect(within(address).getByText('Tekin yetkazishgacha yana 1 ta')).toBeInTheDocument()
+    expect(within(address).queryByRole('progressbar')).not.toBeInTheDocument() // no bonus rules any more (step 19)
     expect(screen.queryByRole('region', { name: 'Boshlash' })).not.toBeInTheDocument()
   })
 

@@ -1,5 +1,4 @@
 using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Bonuses;
 using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Delivery;
 using Oshpazim.Domain.Finance;
@@ -52,7 +51,7 @@ public sealed class CookGraph
 
     public required Guid OrderClientRequestId { get; init; }
 
-    public required long BonusRuleId { get; init; }
+    public required long DeliveryTermsId { get; init; }
 
     public required long CourierLinkId { get; init; }
 
@@ -107,7 +106,7 @@ public sealed class CookGraph
             TokenEncrypted = [1, 2, 3],
             WebhookSecret = NewToken(),
         };
-        var address = new Address { CookId = cook.Id, Name = "IT Park", Lat = 41.3111, Lng = 69.2797, DeliveryFee = 5_000 };
+        var address = new Address { CookId = cook.Id, Name = "IT Park", Lat = 41.3111, Lng = 69.2797 };
         db.CookBots.Add(bot);
         db.Addresses.Add(address);
         await db.SaveChangesAsync(cancellationToken);
@@ -207,7 +206,7 @@ public sealed class CookGraph
             UnitPrice = 30_000,
             LineTotal = 30_000,
         };
-        var bonusRule = new BonusRule { CookId = cook.Id, AddressId = address.Id, Type = BonusType.FreeDelivery, Threshold = 10 };
+        var terms = new DeliveryTerms { CookId = cook.Id, Mode = DeliveryMode.Fixed, FixedFee = 5_000 };
         var courierLink = new CourierLink
         {
             CookId = cook.Id,
@@ -225,18 +224,9 @@ public sealed class CookGraph
             Amount = 99_000,
             DueAt = new DateTimeOffset(2026, 12, 8, 0, 0, 0, TimeSpan.Zero),
         };
-        db.AddRange(orderItem, bonusRule, courierLink, invoice);
+        db.AddRange(orderItem, terms, courierLink, invoice);
         await db.SaveChangesAsync(cancellationToken);
 
-        var bonusApplication = new BonusApplication
-        {
-            CookId = cook.Id,
-            RuleId = bonusRule.Id,
-            MenuId = menu.Id,
-            AddressId = address.Id,
-            OrderId = order.Id,
-            Amount = 5_000,
-        };
         var payment = new Payment
         {
             CookId = cook.Id,
@@ -255,7 +245,7 @@ public sealed class CookGraph
             Amount = -order.Total,
             OrderId = order.Id,
         };
-        db.AddRange(bonusApplication, payment, charge);
+        db.AddRange(payment, charge);
         await db.SaveChangesAsync(cancellationToken);
 
         var paymentEntry = new LedgerEntry
@@ -301,7 +291,7 @@ public sealed class CookGraph
             SetMenuItemId = setMenuItem.Id,
             OrderId = order.Id,
             OrderClientRequestId = order.ClientRequestId,
-            BonusRuleId = bonusRule.Id,
+            DeliveryTermsId = terms.Id,
             CourierLinkId = courierLink.Id,
             PaymentId = payment.Id,
             Rows =
@@ -332,8 +322,7 @@ public sealed class CookGraph
                 new(typeof(MenuPost), post.Id),
                 new(typeof(Order), order.Id),
                 new(typeof(OrderItem), orderItem.Id),
-                new(typeof(BonusRule), bonusRule.Id),
-                new(typeof(BonusApplication), bonusApplication.Id),
+                new(typeof(DeliveryTerms), terms.Id),
                 new(typeof(CourierLink), courierLink.Id),
                 new(typeof(Payment), payment.Id),
                 new(typeof(LedgerEntry), charge.Id),

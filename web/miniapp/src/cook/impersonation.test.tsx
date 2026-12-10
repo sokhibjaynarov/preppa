@@ -29,7 +29,7 @@ const exchanged = (overrides: Record<string, unknown> = {}) => ({
 const settings = (language: 'uz' | 'ru'): CookSettings => ({
   displayName: 'Malika opa', photoUrl: null, district: null, workDays: [1, 2, 3, 4, 5], defaultDeadline: '11:00:00',
   defaultDeliveryFrom: null, defaultDeliveryTo: null, cardNumber: null, cardHolder: null,
-  language, notifyEachOrder: false, defaultDeliveryFee: 0, defaultDeliveryFeeSet: true,
+  language, notifyEachOrder: false,
   subscription: { status: 'trial', trialEndsAt: null, planName: null, monthlyPrice: null, perOrderPrice: null },
   bot: { username: 'malika_bot', status: 'active', hasMainWebApp: true },
 })
@@ -286,6 +286,7 @@ describe('Oshpaz nomidan kirish: the cook panel', () => {
       address: { kind: 'personal', name: null, lat: null, lng: null, addressText: null, entrance: null, floor: null, apartment: null, landmark: null, note: null, hidden: true },
       status: 'accepted', items: [{ menuItemId: 11, name: 'Plov', qty: 1, unitPrice: 30000, lineTotal: 30000 }], subtotal: 30000,
       deliveryFee: 0, discount: 0, total: 30000, paymentMethod: 'cash', paidStatus: 'unpaid', comment: null, createdAt: '2026-12-05T04:00:00Z', paid: 0,
+      fulfillment: 'delivery', deliveryKm: null, customerPaysDriver: false, readyAt: null,
     }
     const orders: MenuOrders = {
       orders: [order],

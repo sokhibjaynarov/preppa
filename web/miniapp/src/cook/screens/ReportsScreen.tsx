@@ -150,8 +150,8 @@ export function ReportsScreen() {
           ) : (
             <List label={t('reportsAddresses')}>
               {report.addresses.map((address) => (
-                <Row key={address.addressId ?? 'personal'}>
-                  <span className="block font-semibold">{address.personal ? t('reportsPersonal') : address.name}</span>
+                <Row key={address.addressId ?? (address.pickup ? 'pickup' : 'personal')}>
+                  <span className="block font-semibold">{address.pickup ? t('orderPickup') : address.personal ? t('reportsPersonal') : address.name}</span>
                   <span className="block text-[13px] text-tg-hint">
                     {t('reportsAddressRow', { orders: String(address.orders), sum: money(address.total) })}
                   </span>

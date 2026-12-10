@@ -70,6 +70,35 @@ function MarkPaid({ order }: { order: Order }) {
 }
 
 /**
+ * Step 19: a pickup order gets "Tayyor" (the bot tells the customer) and "Berildi"; a taxi order only "Berildi" (no
+ * courier takes it). Shown once the order is being prepared (after the close).
+ */
+function FulfillmentActions({ order }: { order: Order }) {
+  const api = useApi()
+  const invalidate = [keys.orders(order.menuId), keys.summary(order.menuId), keys.today]
+  const ready = useSave(() => api.post(`/api/cook/orders/${order.id}/ready`), invalidate)
+  const handed = useSave(() => api.post(`/api/cook/orders/${order.id}/complete`), invalidate)
+  if (order.fulfillment === 'delivery' || (order.status !== 'preparing' && order.status !== 'on_the_way')) return null
+  const canReady = order.fulfillment === 'pickup' && order.status === 'preparing' && order.readyAt === null
+  return (
+    <div className="px-4 pb-3">
+      <div className="grid grid-cols-2 gap-2">
+        {canReady && (
+          <Button variant="primary" onClick={() => ready.mutate(undefined)} busy={ready.isPending}>
+            {t('orderReady')}
+          </Button>
+        )}
+        <Button onClick={() => handed.mutate(undefined)} busy={handed.isPending}>
+          {t('orderHanded')}
+        </Button>
+      </div>
+      {canReady && <p className="mt-1 text-[13px] text-tg-hint">{t('orderReadyHint')}</p>}
+      <ErrorText error={ready.error ?? handed.error} />
+    </div>
+  )
+}
+
+/**
  * Buyurtmalar (SPEC "Oshpaz paneli" 5): a day switcher (today and the later published days), the day's live orders, refreshed every 10 seconds; kitchen count per dish,
  * orders per address, and phone orders added on a customer's behalf. After the close (step 7): a late phone order,
  * "To'landi" per order, and the deadline summary.
@@ -173,10 +202,16 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
                         <span className="block text-[13px] leading-snug text-tg-hint">
                           {placeName({ name: order.addressName, hidden: order.address?.hidden })} · {order.items.map((item) => `${item.name} × ${item.qty}`).join(', ')} · {time(order.createdAt)}
                         </span>
+                        {order.fulfillment === 'taxi' && (
+                          <span className="mt-0.5 block text-[13px] font-semibold">{t(order.customerPaysDriver ? 'orderTaxiCustomerPays' : 'orderTaxiCookPays')}</span>
+                        )}
                         {order.comment && <span className="mt-0.5 block text-[13px]">{order.comment}</span>}
                         {order.status !== 'cancelled' && (
                           <span className="mt-1.5 flex flex-wrap gap-1.5">
                             <StatusPill tone={statusTone[order.status]}>{t(`order_${order.status}`)}</StatusPill>
+                            {order.fulfillment === 'pickup' && <StatusPill tone="accent">{t('orderPickup')}</StatusPill>}
+                            {order.fulfillment === 'pickup' && order.readyAt && order.status !== 'delivered' && <StatusPill tone="success">{t('orderReadyDone')}</StatusPill>}
+                            {order.fulfillment === 'taxi' && <StatusPill tone="warning">{t('orderTaxi')}</StatusPill>}
                             {/* After the close a paid order already says "To'langan" below. */}
                             {order.receipt && !(closed && order.receipt === 'confirmed') && <StatusPill tone={receiptTone[order.receipt]}>{t(`receiptStatus_${order.receipt}`)}</StatusPill>}
                           </span>
@@ -196,6 +231,7 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
                         </Button>
                       </div>
                     )}
+                    <FulfillmentActions order={order} />
                     {closed && <MarkPaid order={order} />}
                   </li>
                 ))}

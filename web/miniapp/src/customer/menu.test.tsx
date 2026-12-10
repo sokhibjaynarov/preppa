@@ -6,7 +6,7 @@ import { fakeApi } from '../test/fakeApi.ts'
 import { renderCustomer } from '../test/renderCustomer.tsx'
 
 describe('customer menu', () => {
-  it('opens the menu of the link (?m=) with dishes, portions left and the own address progress', async () => {
+  it('opens the menu of the link (?m=) with dishes, portions left and the delivery terms (no bonus progress)', async () => {
     const { api, calls } = fakeApi({ 'GET /api/customer/me': me(), 'GET /api/customer/menus/5': customerMenu() })
 
     renderCustomer(api, { menuId: 5 })
@@ -15,8 +15,8 @@ describe('customer menu', () => {
     expect(screen.getByText('Guruch, sabzi')).toBeInTheDocument()
     expect(screen.getByText('3 ta qoldi')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: '2-taom' })).toBeInTheDocument()
-    expect(screen.getByText("IT Park, 3-qavat: 7/10 — yana 3 ta buyurtma bo'lsa, yetkazish tekin")).toBeInTheDocument()
-    expect(screen.getByRole('progressbar', { name: 'IT Park, 3-qavat' })).toHaveAttribute('aria-valuenow', '7')
+    expect(screen.getByRole('region', { name: 'Yetkazish shartlari' })).toHaveTextContent("Yetkazish: 5 000 so'm.")
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Kategoriyalar' })).toBeInTheDocument()
     expect(await screen.findByText('Malika opa')).toBeInTheDocument() // cook header
     expect(calls.some((call) => call.path === '/api/customer/menus/5')).toBe(true)

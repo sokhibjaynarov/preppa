@@ -2,21 +2,38 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { openApp } from './kit.ts'
-import { customerMenu, me } from '../src/test/customerFixtures.ts'
+import { customerMenu, deliveryTerms, me } from '../src/test/customerFixtures.ts'
 import { doneChecklist, dishRow, menu, today } from '../src/test/fixtures.ts'
+import { en } from '../src/i18n/en.ts'
+import { ru } from '../src/i18n/ru.ts'
+import { uz } from '../src/i18n/uz.ts'
 
-// The English Mini App screens of the landing page (web/landing/public/shots/en): the same five screens and demo data
-// as shots/uz and shots/ru, in English. Runs only with LANDING_SHOTS_DIR set, in WebKit (the e2e's iOS engine):
+// The Mini App screens of the landing page (web/landing/public/shots/<lang>): the same five screens and demo data in
+// each language (LANDING_LANG = uz, ru or en; en by default). Runs only with LANDING_SHOTS_DIR set, in WebKit (the e2e's
+// iOS engine):
 //
-//   LANDING_SHOTS_DIR=/tmp/shots npx playwright test landingShots --project=webkit
-//   node ../landing/scripts/shots.mjs /tmp/shots en
+//   LANDING_LANG=uz LANDING_SHOTS_DIR=/tmp/shots/uz npx playwright test landingShots --project=webkit
+//   node ../landing/scripts/shots.mjs /tmp/shots/uz uz
 //
 // Each screen is 390×844 at 2x: the Mini App between Telegram's top bar ("× Close" / "‹ Back", the kitchen name) and,
 // on the customer screens, the blue MainButton with the text the app asked Telegram for. Telegram draws those bars
 // itself, so this file draws them around the app's own screenshot. No screen shows a phone number.
 
 const dir = process.env.LANDING_SHOTS_DIR
-const KITCHEN = "Malika's Kitchen"
+const lang = (process.env.LANDING_LANG ?? 'en') as 'uz' | 'ru' | 'en'
+const texts = { uz, ru, en }[lang]
+/** The demo kitchen, Telegram's own bar words and the dishes, as the earlier uz/ru captures had them. */
+const demo = {
+  uz: { kitchen: 'Malika opa oshxonasi', close: 'Yopish', back: 'Orqaga', dishes: ["Lag'mon", 'Mastava', 'Osh', 'Achchiq-chuchuk', 'Kompot'], lagman: "Qo'lda cho'zilgan" },
+  ru: { kitchen: 'Кухня Малики', close: 'Закрыть', back: 'Назад', dishes: ['Лагман', 'Мастава', 'Плов', 'Ачичук', 'Компот'], lagman: 'Лапша ручной вытяжки' },
+  en: { kitchen: "Malika's Kitchen", close: 'Close', back: 'Back', dishes: ['Lagman', 'Mastava', 'Plov', 'Achichuk salad', 'Compote'], lagman: 'Hand-pulled noodles' },
+}[lang]
+const [LAGMAN, MASTAVA, PLOV, ACHICHUK, COMPOTE] = demo.dishes as [string, string, string, string, string]
+const KITCHEN = demo.kitchen
+/** Today in Tashkent, so the customer sees "today's menu" whenever the screens are taken. */
+const DAY = new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10)
+/** "53 000" / "53,000": the sum as the app writes it, whatever the group separator. */
+const sum = (thousands: number) => new RegExp(`${thousands}\\D?000`)
 const TOP_BAR = 44
 const BOTTOM_BAR = 82
 const HEIGHT = 844
@@ -53,7 +70,7 @@ async function save(page: Page, name: string, top: 'close' | 'back', withButton:
   await page.waitForTimeout(300)
   const app = (await page.screenshot()).toString('base64')
 
-  const left = top === 'close' ? '<span class="x">✕</span>Close' : '<span class="lt">‹</span>Back'
+  const left = top === 'close' ? `<span class="x">✕</span>${escape(demo.close)}` : `<span class="lt">‹</span>${escape(demo.back)}`
   const html = `<!doctype html><html><head><style>
     * { box-sizing: border-box; margin: 0; }
     body { width: 390px; height: ${HEIGHT}px; overflow: hidden; background: #fff; font-family: "Noto Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
@@ -82,45 +99,40 @@ async function save(page: Page, name: string, top: 'close' | 'back', withButton:
   await page.setViewportSize({ width: 390, height: HEIGHT })
 }
 
-// --- Customer: the menu and the cart (the same dishes and sums as shots/uz) ---
+// --- Customer: the menu and the cart (the same dishes and sums in every language) ---
 
-const lagman = { id: 11, dishId: 1, name: 'Lagman', description: 'Hand-pulled noodles', category: 'first_course' as const, photoUrl: null, price: 32000, remaining: 22, soldOut: false }
-const mastava = { id: 12, dishId: 2, name: 'Mastava', description: null, category: 'first_course' as const, photoUrl: null, price: 28000, remaining: 19, soldOut: false }
-const plov = { id: 13, dishId: 3, name: 'Plov', description: null, category: 'second_course' as const, photoUrl: null, price: 35000, remaining: 14, soldOut: false }
-const achichuk = { id: 14, dishId: 4, name: 'Achichuk salad', description: null, category: 'salad' as const, photoUrl: null, price: 12000, remaining: null, soldOut: false }
-const compote = { id: 15, dishId: 5, name: 'Compote', description: null, category: 'drink' as const, photoUrl: null, price: 6000, remaining: null, soldOut: false }
+const lagman = { id: 11, dishId: 1, name: LAGMAN, description: demo.lagman, category: 'first_course' as const, photoUrl: null, price: 32000, remaining: 22, soldOut: false }
+const mastava = { id: 12, dishId: 2, name: MASTAVA, description: null, category: 'first_course' as const, photoUrl: null, price: 28000, remaining: 19, soldOut: false }
+const plov = { id: 13, dishId: 3, name: PLOV, description: null, category: 'second_course' as const, photoUrl: null, price: 35000, remaining: 14, soldOut: false }
+const achichuk = { id: 14, dishId: 4, name: ACHICHUK, description: null, category: 'salad' as const, photoUrl: null, price: 12000, remaining: null, soldOut: false }
+const compote = { id: 15, dishId: 5, name: COMPOTE, description: null, category: 'drink' as const, photoUrl: null, price: 6000, remaining: null, soldOut: false }
 
 const customer = me({
-  cook: { name: KITCHEN, photoUrl: null, botUsername: 'malika_bot', card: { number: '8600000000000007', holder: 'Malika Karimova', bank: 'Uzcard' } },
-  user: { firstName: 'Aziz', phone: null, language: 'en' },
+  cook: { name: KITCHEN, photoUrl: null, botUsername: 'malika_bot', card: { number: '8600000000000007', holder: 'Malika Karimova', bank: 'Uzcard' }, delivery: deliveryTerms() },
+  user: { firstName: 'Aziz', phone: null, language: lang },
 })
 const customerMenuBody = customerMenu({
-  date: '2026-12-08',
+  date: DAY,
   deadlineAt: new Date(Date.now() + 5 * 3600_000 - 43_000).toISOString(),
-  deliveryFrom: '2026-12-08T07:30:00Z',
-  deliveryTo: '2026-12-08T08:30:00Z',
+  deliveryFrom: `${DAY}T07:30:00Z`,
+  deliveryTo: `${DAY}T08:30:00Z`,
   items: [lagman, mastava, plov, achichuk, compote],
-  progress: {
-    addressId: 3,
-    name: 'IT Park',
-    floor: '3',
-    orders: 3,
-    bonuses: [{ ruleId: 1, type: 'free_delivery', threshold: 10, reached: false, remaining: 7, giftText: null, discountPercent: null }],
-  },
+
 })
 
-test('landing: customer menu and cart, in English', async ({ page, browserName }) => {
+test(`landing: customer menu and cart (${lang})`, async ({ page, browserName }) => {
   test.skip(browserName !== 'webkit', 'the landing screens come from WebKit')
   await recordMainButton(page)
   await openApp(page, 390, { '/api/customer/me': customer, '/api/customer/menus/5': customerMenuBody, '/api/customer/addresses': [] }, { roles: [], query: '&m=5' })
-  await expect(page.getByRole('heading', { name: "Today's menu" })).toBeVisible()
-  for (const dish of ['Plov', 'Achichuk salad', 'Compote']) await page.getByRole('button', { name: `${dish}: add` }).click()
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __mainButton: string | null }).__mainButton)).toContain('53,000')
+  await expect(page.getByRole('heading', { name: texts.custMenuTitle })).toBeVisible()
+  await expect(page.getByRole('region', { name: texts.custDeliveryTermsTitle })).toBeVisible()
+  for (const dish of [PLOV, ACHICHUK, COMPOTE]) await page.getByRole('button', { name: texts.custAddLabel.replace('{name}', dish) }).click()
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __mainButton: string | null }).__mainButton)).toMatch(sum(53))
   await save(page, 'cust-menu', 'close', true)
 
   await page.evaluate(() => window.postMessage(JSON.stringify({ eventType: 'main_button_pressed', eventData: {} }), '*'))
-  await expect(page.getByRole('heading', { name: 'Cart' })).toBeVisible()
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __mainButton: string | null }).__mainButton)).toContain('58,000')
+  await expect(page.getByRole('heading', { name: texts.custCartTitle })).toBeVisible()
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __mainButton: string | null }).__mainButton)).toMatch(sum(58))
   await save(page, 'cust-cart', 'back', true)
 })
 
@@ -128,23 +140,23 @@ test('landing: customer menu and cart, in English', async ({ page, browserName }
 
 const open = menu({
   id: 5,
-  date: '2026-12-08',
+  date: DAY,
   status: 'open',
   deadlineAt: new Date(Date.now() + 5 * 3600_000 + 51_000).toISOString(),
-  deliveryFrom: '2026-12-08T07:30:00Z',
-  deliveryTo: '2026-12-08T08:30:00Z',
+  deliveryFrom: `${DAY}T07:30:00Z`,
+  deliveryTo: `${DAY}T08:30:00Z`,
   items: [
-    dishRow({ id: 11, dishId: 1, name: 'Lagman', category: 'first_course', price: 32000, portionLimit: 25, soldCount: 3 }),
-    dishRow({ id: 12, dishId: 2, name: 'Mastava', category: 'first_course', price: 28000, portionLimit: 20, soldCount: 1 }),
-    dishRow({ id: 13, dishId: 3, name: 'Plov', category: 'second_course', price: 35000, portionLimit: 20, soldCount: 6 }),
-    dishRow({ id: 14, dishId: 4, name: 'Achichuk salad', category: 'salad', price: 12000, soldCount: 2 }),
-    dishRow({ id: 15, dishId: 5, name: 'Compote', category: 'drink', price: 6000, soldCount: 3 }),
+    dishRow({ id: 11, dishId: 1, name: LAGMAN, category: 'first_course', price: 32000, portionLimit: 25, soldCount: 3 }),
+    dishRow({ id: 12, dishId: 2, name: MASTAVA, category: 'first_course', price: 28000, portionLimit: 20, soldCount: 1 }),
+    dishRow({ id: 13, dishId: 3, name: PLOV, category: 'second_course', price: 35000, portionLimit: 20, soldCount: 6 }),
+    dishRow({ id: 14, dishId: 4, name: ACHICHUK, category: 'salad', price: 12000, soldCount: 2 }),
+    dishRow({ id: 15, dishId: 5, name: COMPOTE, category: 'drink', price: 6000, soldCount: 3 }),
   ],
 })
 
 const line = (menuItemId: number, name: string, qty = 1) => ({ menuItemId, name, qty })
 const order = (orderId: number, customerName: string, items: ReturnType<typeof line>[], total: number) => ({
-  orderId, customerName, items, comment: null, gifts: [], total, paymentMethod: 'cash' as const, paidStatus: 'unpaid' as const, late: false,
+  orderId, customerName, items, comment: null, total, paymentMethod: 'cash' as const, paidStatus: 'unpaid' as const, late: false,
 })
 const sharedStop = (addressId: number, name: string, packing: ReturnType<typeof order>[]) => ({
   addressId, kind: 'shared' as const, name, lat: null, lng: null, addressText: null, entrance: null, floor: null, apartment: null, landmark: null, note: null,
@@ -152,37 +164,37 @@ const sharedStop = (addressId: number, name: string, packing: ReturnType<typeof 
 })
 const summary = {
   menuId: 5,
-  date: '2026-12-08',
+  date: DAY,
   status: 'open',
   final: false,
   orders: 8,
   total: 427000,
   sets: [],
   kitchen: [
-    { dishId: 1, name: 'Lagman', qty: 3, sources: [{ setName: null, qty: 3 }] },
-    { dishId: 2, name: 'Mastava', qty: 1, sources: [{ setName: null, qty: 1 }] },
-    { dishId: 3, name: 'Plov', qty: 6, sources: [{ setName: null, qty: 6 }] },
-    { dishId: 4, name: 'Achichuk salad', qty: 2, sources: [{ setName: null, qty: 2 }] },
-    { dishId: 5, name: 'Compote', qty: 3, sources: [{ setName: null, qty: 3 }] },
+    { dishId: 1, name: LAGMAN, qty: 3, sources: [{ setName: null, qty: 3 }] },
+    { dishId: 2, name: MASTAVA, qty: 1, sources: [{ setName: null, qty: 1 }] },
+    { dishId: 3, name: PLOV, qty: 6, sources: [{ setName: null, qty: 6 }] },
+    { dishId: 4, name: ACHICHUK, qty: 2, sources: [{ setName: null, qty: 2 }] },
+    { dishId: 5, name: COMPOTE, qty: 3, sources: [{ setName: null, qty: 3 }] },
   ],
   addresses: [
     sharedStop(3, 'IT Park', [
-      order(1, 'Aziz', [line(13, 'Plov'), line(15, 'Compote')], 46000),
-      order(2, 'Otabek', [line(13, 'Plov'), line(11, 'Lagman')], 72000),
-      order(3, 'Dilnoza', [line(12, 'Mastava'), line(14, 'Achichuk salad')], 45000),
+      order(1, 'Aziz', [line(13, PLOV), line(15, COMPOTE)], 46000),
+      order(2, 'Otabek', [line(13, PLOV), line(11, LAGMAN)], 72000),
+      order(3, 'Dilnoza', [line(12, MASTAVA), line(14, ACHICHUK)], 45000),
     ]),
     sharedStop(4, 'Kapitalbank', [
-      order(4, 'Kamola', [line(13, 'Plov'), line(15, 'Compote')], 46000),
-      order(5, 'Jasur', [line(13, 'Plov'), line(11, 'Lagman')], 72000),
-      order(6, 'Gulnora', [line(13, 'Plov')], 40000),
-      order(7, 'Sardor', [line(11, 'Lagman'), line(15, 'Compote')], 43000),
+      order(4, 'Kamola', [line(13, PLOV), line(15, COMPOTE)], 46000),
+      order(5, 'Jasur', [line(13, PLOV), line(11, LAGMAN)], 72000),
+      order(6, 'Gulnora', [line(13, PLOV)], 40000),
+      order(7, 'Sardor', [line(11, LAGMAN), line(15, COMPOTE)], 43000),
     ]),
   ],
 }
 
 const customerRow = (id: number, firstName: string, debt: number) => ({
   id, userId: 100 + id, firstName, phone: null, addressId: 3, managedByCook: false, debt, ledgerBalance: -debt, canMessage: true,
-  addressName: 'IT Park', orderCount: 8, lastOrderDate: '2026-12-08',
+  addressName: 'IT Park', orderCount: 8, lastOrderDate: DAY,
 })
 const customers = [
   customerRow(1, 'Gulnora', 382000), customerRow(2, 'Kamola', 379000), customerRow(3, 'Aziz', 266000), customerRow(4, 'Jasur', 214000),
@@ -192,20 +204,20 @@ const customers = [
 
 const settings = {
   displayName: 'Malika', photoUrl: null, district: 'Chilonzor', workDays: [1, 2, 3, 4, 5], defaultDeadline: '10:30', defaultDeliveryFrom: '12:30',
-  defaultDeliveryTo: '13:30', cardNumber: null, cardHolder: null, cardBank: null, language: 'en', notifyEachOrder: true, defaultDeliveryFee: 5000,
-  defaultDeliveryFeeSet: true, subscription: { status: 'trial', trialEndsAt: '2027-03-01T00:00:00Z', paidUntil: null },
+  defaultDeliveryTo: '13:30', cardNumber: null, cardHolder: null, cardBank: null, language: lang, notifyEachOrder: true,
+  subscription: { status: 'trial', trialEndsAt: '2027-03-01T00:00:00Z', paidUntil: null },
 }
 
 const cook: Record<string, unknown> = {
   '/api/cook/today': today({
-    date: '2026-12-08',
+    date: DAY,
     menu: open,
     orders: 8,
     total: 427000,
     personalOrders: 1,
     addresses: [
-      { addressId: 3, name: 'IT Park', orders: 3, bonuses: [{ ruleId: 1, type: 'free_delivery', threshold: 10, reached: false, remaining: 7, giftText: null, discountPercent: null }] },
-      { addressId: 4, name: 'Kapitalbank', orders: 4, bonuses: [{ ruleId: 2, type: 'gift', threshold: 5, reached: false, remaining: 1, giftText: 'Compote', discountPercent: null }] },
+      { addressId: 3, name: 'IT Park', orders: 3 },
+      { addressId: 4, name: 'Kapitalbank', orders: 4 },
     ],
   }),
   '/api/cook/start': doneChecklist,
@@ -218,22 +230,22 @@ const cook: Record<string, unknown> = {
   '/api/cook/addresses': [],
 }
 
-test('landing: cook Today, Summary and Customers, in English', async ({ page, browserName }) => {
+test(`landing: cook Today, Summary and Customers (${lang})`, async ({ page, browserName }) => {
   test.skip(browserName !== 'webkit', 'the landing screens come from WebKit')
   await recordMainButton(page)
   await openApp(page, 390, cook)
-  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
-  await expect(page.getByText('427,000', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: texts.tabToday })).toBeVisible()
+  await expect(page.getByText(sum(427)).first()).toBeVisible()
   await save(page, 'cook-bugun', 'close', false)
 
-  await page.getByRole('button', { name: 'Summary' }).first().click()
-  await expect(page.getByRole('heading', { name: 'Summary' })).toBeVisible()
+  await page.getByRole('button', { name: texts.summaryTitle }).first().click()
+  await expect(page.getByRole('heading', { name: texts.summaryTitle })).toBeVisible()
   await expect(page.getByText('Otabek')).toBeVisible()
   await save(page, 'cook-xulosa', 'back', false)
 
-  await page.getByRole('navigation').getByRole('button', { name: 'More', exact: true }).click()
-  await page.getByText('Customers', { exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Customers' })).toBeVisible()
+  await page.getByRole('navigation').getByRole('button', { name: texts.tabMore, exact: true }).click()
+  await page.getByText(texts.customersTitle, { exact: true }).click()
+  await expect(page.getByRole('heading', { name: texts.customersTitle })).toBeVisible()
   await expect(page.getByText('Zarina')).toBeVisible()
   await save(page, 'cook-mijozlar', 'back', false)
 })

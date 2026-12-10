@@ -7,7 +7,6 @@ import { MapPicker } from '../../map/MapPicker.tsx'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { clearDraft, peekDraft, saveDraft } from '../../ui/formDraft.ts'
 import { SaveBar, Button, ErrorText, Field, FieldRow, Loading, Screen, Section } from '../../ui/ui.tsx'
-import { toNumber } from '../../ui/helpers.ts'
 import { useImpersonation } from '../impersonation.ts'
 import { keys, useSave, useSettings } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
@@ -15,7 +14,7 @@ import { useApi, useNavigation } from '../routes.ts'
 const text = (value: string) => value.trim() || null
 
 /** Asked for only when the map failed: the cook's bot, whose chat gets the location button. */
-function CookLocationFallback({ onPoint, beforeOpen }: { onPoint: (point: { lat: number; lng: number }) => void; beforeOpen: () => void }) {
+export function CookLocationFallback({ onPoint, beforeOpen }: { onPoint: (point: { lat: number; lng: number }) => void; beforeOpen: () => void }) {
   const api = useApi()
   const settings = useSettings()
   if (settings.isPending) return <Loading />
@@ -42,7 +41,6 @@ function AddressForm({ address }: { address?: Address }) {
     note: address?.note ?? '',
     contactName: address?.contactName ?? '',
     contactPhone: address?.contactPhone ?? '',
-    deliveryFee: address ? String(address.deliveryFee) : '',
     ...draft?.values,
   })
   const [point, setPoint] = useState(address?.lat != null && address.lng != null ? { lat: address.lat, lng: address.lng } : null)
@@ -60,7 +58,6 @@ function AddressForm({ address }: { address?: Address }) {
     note: text(values.note),
     contactName: text(values.contactName),
     contactPhone: text(values.contactPhone),
-    deliveryFee: toNumber(values.deliveryFee) ?? 0,
   })
 
   const save = useSave(
@@ -111,7 +108,6 @@ function AddressForm({ address }: { address?: Address }) {
         <Field label={t('addressNote')} value={values.note} onChange={set('note')} />
         <Field label={t('contactName')} value={values.contactName} onChange={set('contactName')} />
         <Field label={t('contactPhone')} type="tel" inputMode="tel" value={values.contactPhone} onChange={set('contactPhone')} />
-        <Field label={t('deliveryFee')} inputMode="numeric" value={values.deliveryFee} onChange={set('deliveryFee')} required />
       </Section>
       <ErrorText error={save.error} />
       {!native && <SaveBar busy={save.isPending}>{t('save')}</SaveBar>}
@@ -127,7 +123,7 @@ function AddressForm({ address }: { address?: Address }) {
   )
 }
 
-/** One shared address: name, map point, text, entrance, floor, apartment, landmark, note, contact, delivery fee. */
+/** One shared address: name, map point, text, entrance, floor, apartment, landmark, note, contact (the fee comes from the delivery terms). */
 export function AddressScreen({ id }: { id?: number }) {
   const api = useApi()
   const address = useQuery({

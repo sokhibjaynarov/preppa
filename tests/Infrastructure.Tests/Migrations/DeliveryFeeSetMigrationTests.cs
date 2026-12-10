@@ -14,6 +14,9 @@ namespace Oshpazim.Infrastructure.Tests.Migrations;
 /// </summary>
 public sealed class DeliveryFeeSetMigrationTests(PostgresFixture fixture)
 {
+    /// <summary>Step 19 (<c>DeliveryTermsAndPickup</c>) drops the fee columns this test reads, so it stops just before.</summary>
+    private const string BeforeDeliveryTerms = "20261209111626_OtherOpenDaysText";
+
     private const string Before = "20261205065824_Addresses";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -43,7 +46,7 @@ public sealed class DeliveryFeeSetMigrationTests(PostgresFixture fixture)
 
         await using (var scope = services.CreateAsyncScope())
         {
-            await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().Database.MigrateAsync(Ct);
+            await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().GetService<IMigrator>().MigrateAsync(BeforeDeliveryTerms, Ct);
         }
 
         Assert.Equal("true|false", await ScalarAsync(connectionString,

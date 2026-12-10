@@ -16,26 +16,33 @@ public static class SchemaExpectations
         "cook_registrations", "bot_creation_requests", "group_link_tokens", "cook_bot_setup_steps",
         "message_templates", "bot_errors", "telegram_updates", "outbox_messages", "events", "audit_log",
         "dishes", "daily_menus", "daily_menu_items", "menu_posts", "orders", "order_items",
-        "bonus_rules", "bonus_applications", "payments", "ledger_entries", "invoices", "courier_links",
+        "legacy_bonus_rules", "legacy_bonus_applications", "payments", "ledger_entries", "invoices", "courier_links",
         "alert_throttles", "location_requests", "impersonation_sessions", "webhook_checks",
 
         // Step 17: sets, their composition, and a set's composition copied onto a menu row.
         "dish_sets", "dish_set_items", "daily_menu_set_items",
         "payment_receipts", "receipt_deletions",
+
+        // Step 19: one delivery terms row per cook (the bonus tables stay one release as legacy_*).
+        "delivery_terms",
     ];
 
     /// <summary>Money in whole so'm: every one of these is bigint.</summary>
     public static readonly string[] MoneyColumns =
     [
         "plans.monthly_price", "plans.per_order_price",
-        "addresses.delivery_fee", "cooks.default_delivery_fee",
+        "delivery_terms.fixed_fee", "delivery_terms.base_fee", "delivery_terms.per_km_fee", "delivery_terms.free_from_subtotal",
         "dishes.price", "daily_menu_items.price", "dish_sets.price",
         "orders.subtotal", "orders.delivery_fee", "orders.discount", "orders.total",
         "order_items.unit_price", "order_items.line_total",
-        "bonus_applications.amount", "ledger_entries.amount", "payments.amount", "invoices.amount", "invoices.monthly_price", "invoices.per_order_price",
+        "legacy_bonus_applications.amount", "ledger_entries.amount", "payments.amount", "invoices.amount", "invoices.monthly_price", "invoices.per_order_price",
         "payment_receipts.amount_at_upload", "payment_receipts.confirmed_amount",
         "v_cook_daily_stats.gmv",
     ];
+
+    /// <summary>Step 19: distances in km to 0.1 (numeric, never money): the only numeric columns.</summary>
+    public static readonly string[] KmColumns =
+        ["orders.delivery_km", "delivery_terms.max_radius_km", "delivery_terms.free_within_km"];
 
     /// <summary>The only calendar-date (date) columns.</summary>
     public static readonly string[] DateColumns =
@@ -48,7 +55,10 @@ public static class SchemaExpectations
 
     /// <summary>The only double precision columns (coordinates, never money).</summary>
     public static readonly string[] FloatColumns =
-        ["addresses.lat", "addresses.lng", "location_requests.lat", "location_requests.lng"];
+        [
+            "addresses.lat", "addresses.lng", "location_requests.lat", "location_requests.lng",
+            "delivery_terms.kitchen_lat", "delivery_terms.kitchen_lng", "delivery_terms.pickup_lat", "delivery_terms.pickup_lng",
+        ];
 
     public static readonly UniqueIndex[] UniqueIndexes =
     [
@@ -88,7 +98,7 @@ public static class SchemaExpectations
         // Step 14: an impersonation code is exchanged once; its hash is unique.
         new("impersonation_sessions", "code_hash", null, false),
 
-        // Step 7: a second close or a double "To'landi" cannot charge, pay or apply a bonus twice.
+        // Step 7: a second close or a double "To'landi" cannot charge or pay twice.
         new("ledger_entries", "order_id", "type = 'order_charge'::text", false),
 
         // Step 10: a partial payment puts several payment entries on one order, one per payment.
@@ -99,7 +109,10 @@ public static class SchemaExpectations
 
         // Step 13: an order has at most one courier-entered (pending) cash payment; a correction updates it.
         new("payments", "order_id", "status = 'pending'::text", false),
-        new("bonus_applications", "rule_id, order_id", null, false),
+        new("legacy_bonus_applications", "rule_id, order_id", null, false),
+
+        // Step 19: one delivery terms row per cook.
+        new("delivery_terms", "cook_id", null, false),
         new("outbox_messages", "alert_key, chat_id", "alert_key IS NOT NULL", false),
 
         // Step 16: one live (pending or confirmed) receipt per order; a repeated upload creates one row; an R2 object
@@ -122,7 +135,7 @@ public static class SchemaExpectations
         new("daily_menus", "id, cook_id", null, false),
         new("daily_menu_items", "id, cook_id", null, false),
         new("orders", "id, cook_id", null, false),
-        new("bonus_rules", "id, cook_id", null, false),
+        new("legacy_bonus_rules", "id, cook_id", null, false),
         new("payments", "id, cook_id", null, false),
         new("courier_links", "id, cook_id", null, false),
     ];

@@ -10,13 +10,11 @@ internal sealed class AddressConfiguration : IEntityTypeConfiguration<Address>
     {
         builder.ToTable("addresses", table =>
         {
-            table.HasCheckConstraint("ck_addresses_delivery_fee_non_negative", "delivery_fee >= 0");
-
-            // Shared: the cook's, no customer, its own fee. Personal: one customer's, no contact person and no own fee.
+            // Shared: the cook's, no customer. Personal: one customer's, no contact person. The fee is the cook's terms (19-qadam).
             table.HasCheckConstraint(
                 "ck_addresses_kind_owner",
-                "(kind = 'shared' AND cook_customer_id IS NULL AND delivery_fee IS NOT NULL) OR "
-                + "(kind = 'personal' AND cook_customer_id IS NOT NULL AND delivery_fee IS NULL AND contact_name IS NULL AND contact_phone IS NULL)");
+                "(kind = 'shared' AND cook_customer_id IS NULL) OR "
+                + "(kind = 'personal' AND cook_customer_id IS NOT NULL AND contact_name IS NULL AND contact_phone IS NULL)");
             table.HasCheckConstraint("ck_addresses_point_pair", "(lat IS NULL) = (lng IS NULL)");
             table.HasCheckConstraint("ck_addresses_point_range", "lat BETWEEN -90 AND 90 AND lng BETWEEN -180 AND 180");
 

@@ -11,7 +11,6 @@ const links: { label: MessageKey; route: CookRoute }[] = [
   { label: 'customersTitle', route: { name: 'customers' } },
   { label: 'reportsTitle', route: { name: 'reports' } },
   { label: 'addressesTitle', route: { name: 'addresses' } },
-  { label: 'bonusRulesTitle', route: { name: 'bonus-rules' } },
   { label: 'groupsNav', route: { name: 'groups' } },
   { label: 'settingsTitle', route: { name: 'settings' } },
 ]

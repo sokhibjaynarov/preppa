@@ -14,7 +14,7 @@ const steps: { key: MessageKey; todo: MessageKey; done: (start: StartChecklist) 
   { key: 'stepAddresses', todo: 'stepAddressesTodo', done: (start) => start.addresses > 0 },
   { key: 'stepDishes', todo: 'stepDishesTodo', done: (start) => start.dishes > 0 },
   { key: 'stepMenu', todo: 'stepMenuTodo', done: (start) => start.menuCreated },
-  { key: 'stepDeliveryFee', todo: 'stepDeliveryFeeTodo', done: (start) => start.deliveryFeeSet },
+  { key: 'stepDeliveryTerms', todo: 'stepDeliveryTermsTodo', done: (start) => start.deliveryConfigured },
 ]
 
 /** The "boshlash" checklist (step 5 decision 1) folded into one card: progress ring and the next step; hidden once done. */

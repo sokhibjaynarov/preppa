@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Oshpazim.Api.Telegram.MenuPosts;
 using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Domain.Bonuses;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Users;
 using Oshpazim.Infrastructure.Persistence;
@@ -85,24 +84,14 @@ public sealed class MenuPostSetsTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
-    public async Task OverTheLimit_BonusFirst_ThenCompositionLines_ThenLastLines()
+    public async Task OverTheLimit_CompositionLinesFirst_ThenLastLines()
     {
         var world = await CustomerApi.SeedWorldAsync(Services, plovLimit: null);
         await SetWorld.AddLunchSetAsync(Services, world);
-        await WithDbAsync(async db =>
-        {
-            db.BonusRules.Add(new BonusRule { CookId = world.Cook.CookId, AddressId = world.AddressId, Type = BonusType.FreeDelivery, Threshold = 10 });
-            await db.SaveChangesAsync(Ct);
-        });
-
         var full = await RenderAsync(world);
-        Assert.Contains("yetkazish tekin", full.Text);
+        Assert.Contains("↳ Plov, Non × 2", full.Text);
 
-        var noBonus = await RenderAsync(world, full.Text.Length - 1);
-        Assert.DoesNotContain("yetkazish tekin", noBonus.Text);
-        Assert.Contains("↳ Plov, Non × 2", noBonus.Text);
-
-        var noComposition = await RenderAsync(world, noBonus.Text.Length - 1);
+        var noComposition = await RenderAsync(world, full.Text.Length - 1);
         Assert.DoesNotContain("↳", noComposition.Text);
         Assert.Contains("• Salat — 12 000 so'm\n\nBuyurtma:", noComposition.Text);
 

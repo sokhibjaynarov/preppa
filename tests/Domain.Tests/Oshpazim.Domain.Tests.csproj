@@ -20,6 +20,8 @@
   <ItemGroup>
     <!-- Shared with the Mini App's address.test.ts: one set of cases for both address detail formatters. -->
     <None Include="..\fixtures\address-details.json" Link="fixtures\address-details.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Shared with the Mini App's delivery/terms.test.ts: one set of cases for DeliveryRules.Quote and quote(). -->
+    <None Include="..\fixtures\delivery-quote.json" Link="fixtures\delivery-quote.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

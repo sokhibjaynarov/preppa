@@ -7,11 +7,11 @@ namespace Oshpazim.Infrastructure.Tests.Orders;
 
 /// <summary>
 /// SPEC "Mijoz manzili qanday tanlanadi" and "Buyurtmadagi nusxa": which address an order may go to, what it costs
-/// (shared: its own fee, personal: the cook's default fee) and the copy (<c>address_snapshot</c>) the order keeps.
+/// (19-qadam: the cook's terms, the same for every address) and the copy (<c>address_snapshot</c>) the order keeps.
 /// </summary>
 public sealed class OrderServiceAddressTests(PostgresFixture fixture)
 {
-    private const long DefaultFee = 3_000;
+    private const long Fee = 5_000; // OrderSeed: fixed 5 000
 
     private readonly TestClock _clock = new(OrderSeed.Now);
 
@@ -20,7 +20,7 @@ public sealed class OrderServiceAddressTests(PostgresFixture fixture)
     private static readonly IReadOnlySet<long> NoGroup = new HashSet<long>();
 
     [Fact]
-    public async Task Customer_OwnPersonalAddress_CookDefaultFee_FullSnapshot()
+    public async Task Customer_OwnPersonalAddress_TheTermsFee_FullSnapshot()
     {
         var seed = await SeedAsync();
         var home = await OrderSeed.AddPersonalAddressAsync(fixture, seed.CookId, seed.Customers[0], Ct);
@@ -28,7 +28,7 @@ public sealed class OrderServiceAddressTests(PostgresFixture fixture)
         var result = await CustomerPlaceAsync(seed, 0, home, NoGroup);
 
         Assert.Null(result.Error);
-        Assert.Equal((home, DefaultFee, 30_000 + DefaultFee), (result.Order!.AddressId, result.Order.DeliveryFee, result.Order.Total));
+        Assert.Equal((home, Fee, 30_000 + Fee), (result.Order!.AddressId, result.Order.DeliveryFee, result.Order.Total));
         var snapshot = AddressSnapshot.Parse(result.Order.AddressSnapshot);
         Assert.Equal(
             new AddressSnapshot(AddressKind.Personal, "Uy", 41.2995, 69.2401, "Chilonzor 9", "2", "4", "12", "Korzinka yonida", "Domofon 12", null, null),
@@ -58,17 +58,17 @@ public sealed class OrderServiceAddressTests(PostgresFixture fixture)
     public async Task Customer_DefaultSharedWithoutGroup_Or_ASharedLinkedToTheSignedGroup_Ok()
     {
         var seed = await SeedAsync();
-        var bank = await OrderSeed.AddSharedAddressAsync(fixture, seed.CookId, Ct, fee: 7_000);
+        var bank = await OrderSeed.AddSharedAddressAsync(fixture, seed.CookId, Ct);
 
         var byDefault = await CustomerPlaceAsync(seed, 0, seed.AddressId, NoGroup);
         Assert.Null(byDefault.Error);
-        Assert.Equal(5_000, byDefault.Order!.DeliveryFee);
+        Assert.Equal(Fee, byDefault.Order!.DeliveryFee);
         await CancelAsync(seed, byDefault.Order.Id);
 
         var byGroup = await CustomerPlaceAsync(seed, 0, bank, new HashSet<long> { bank });
         Assert.Null(byGroup.Error);
         var snapshot = AddressSnapshot.Parse(byGroup.Order!.AddressSnapshot);
-        Assert.Equal((AddressKind.Shared, "Bank", "Kotiba", "+998901112233", 7_000L), (snapshot.Kind, snapshot.Name, snapshot.ContactName, snapshot.ContactPhone, byGroup.Order.DeliveryFee));
+        Assert.Equal((AddressKind.Shared, "Bank", "Kotiba", "+998901112233", Fee), (snapshot.Kind, snapshot.Name, snapshot.ContactName, snapshot.ContactPhone, byGroup.Order.DeliveryFee));
     }
 
     [Fact]
@@ -96,34 +96,34 @@ public sealed class OrderServiceAddressTests(PostgresFixture fixture)
         {
             await db.Addresses.Where(address => address.Id == home)
                 .ExecuteUpdateAsync(set => set.SetProperty(address => address.AddressText, "Yunusobod 4").SetProperty(address => address.Active, false), Ct);
-            await db.Cooks.ExecuteUpdateAsync(set => set.SetProperty(cook => cook.DefaultDeliveryFee, 9_000), Ct);
         }
 
+        await OrderSeed.SetTermsAsync(fixture, seed.CookId, terms => terms.FixedFee = 9_000, Ct);
+
         Assert.Equal("Chilonzor 9", AddressSnapshot.Parse(await SnapshotAsync(seed, orderId)).AddressText);
 
-        // Same address, new lines: the copy and the fee stay, even though the address is archived now.
+        // Same address, only the comment: the copy and the fee stay, even though the address is archived now.
+        var comment = await CustomerChangeAsync(seed, 0, orderId, home, NoGroup, (seed.PlovItemId, 1));
+        Assert.Null(comment.Error);
+        Assert.Equal(Fee, comment.Order!.DeliveryFee);
+
+        // Same address, new lines: the copy stays, the fee follows today's terms (19-qadam, savol 1).
         var sameAddress = await CustomerChangeAsync(seed, 0, orderId, home, NoGroup, (seed.PlovItemId, 2));
         Assert.Null(sameAddress.Error);
-        Assert.Equal(DefaultFee, sameAddress.Order!.DeliveryFee);
+        Assert.Equal(9_000, sameAddress.Order!.DeliveryFee);
         Assert.Equal("Chilonzor 9", AddressSnapshot.Parse(await SnapshotAsync(seed, orderId)).AddressText);
 
-        // Moving it to another address: the new copy and fee.
+        // Moving it to another address: the new copy, the fee by today's terms.
         var moved = await CustomerChangeAsync(seed, 0, orderId, seed.AddressId, NoGroup, (seed.PlovItemId, 2));
         Assert.Null(moved.Error);
-        Assert.Equal(5_000, moved.Order!.DeliveryFee);
+        Assert.Equal(9_000, moved.Order!.DeliveryFee);
         Assert.Equal("IT Park", AddressSnapshot.Parse(await SnapshotAsync(seed, orderId)).Name);
 
         // Back to the archived one: refused like any address the customer may not use.
         Assert.Equal(OrderError.AddressNotFound, (await CustomerChangeAsync(seed, 0, orderId, home, NoGroup, (seed.PlovItemId, 2))).Error);
     }
 
-    private async Task<OrderSeed> SeedAsync(int customers = 1)
-    {
-        var seed = await OrderSeed.CreateAsync(fixture, Ct, customers: customers);
-        await using var db = fixture.CreateContext(seed.CookId);
-        await db.Cooks.ExecuteUpdateAsync(set => set.SetProperty(cook => cook.DefaultDeliveryFee, DefaultFee), Ct);
-        return seed;
-    }
+    private Task<OrderSeed> SeedAsync(int customers = 1) => OrderSeed.CreateAsync(fixture, Ct, customers: customers);
 
     private async Task<OrderResult> CustomerPlaceAsync(OrderSeed seed, int customer, long addressId, IReadOnlySet<long> groupAddresses)
     {

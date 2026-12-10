@@ -284,8 +284,8 @@ public static class CookCourierEndpoints
                 [.. payments.Where(payment => payment.CourierLinkId == link.Id).Select(payment =>
                 {
                     var (addressId, name) = orders.TryGetValue(payment.OrderId, out var order)
-                        ? (order.AddressId, order.CustomerName)
-                        : (extra[payment.OrderId].AddressId, extra[payment.OrderId].FirstName);
+                        ? (order.AddressId ?? 0, order.CustomerName)
+                        : (extra[payment.OrderId].AddressId ?? 0, extra[payment.OrderId].FirstName);
                     return new CookCourierPaymentResponse(payment.Id, payment.OrderId, addressId, name, payment.Amount, payment.Status, payment.CreatedAt);
                 })]);
         }

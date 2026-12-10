@@ -1,4 +1,6 @@
+using Microsoft.EntityFrameworkCore;
 using Oshpazim.Domain.Cooks;
+using Oshpazim.Domain.Delivery;
 using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Menus;
 using Oshpazim.Domain.Users;
@@ -7,7 +9,7 @@ using Oshpazim.Infrastructure.Tests.Tenancy;
 namespace Oshpazim.Infrastructure.Tests.Orders;
 
 /// <summary>
-/// One cook with an address (5 000 so'm delivery), customers and an open menu:
+/// One cook with an address, delivery terms (fixed 5 000 so'm for every address, step 19), customers and an open menu:
 /// plov 30 000 (portion limit given), salad 12 000 (no limit). Seeded through a context with no tenant.
 /// </summary>
 internal sealed class OrderSeed
@@ -57,7 +59,8 @@ internal sealed class OrderSeed
         db.Cooks.Add(cook);
         await db.SaveChangesAsync(cancellationToken);
 
-        var address = new Address { CookId = cook.Id, Name = "IT Park", Lat = 41.3111, Lng = 69.2797, DeliveryFee = 5_000 };
+        var address = new Address { CookId = cook.Id, Name = "IT Park", Lat = 41.3111, Lng = 69.2797 };
+        db.DeliveryTerms.Add(new DeliveryTerms { CookId = cook.Id, Mode = DeliveryMode.Fixed, FixedFee = 5_000 });
         var plov = new Dish { CookId = cook.Id, Name = "Plov", Category = DishCategory.SecondCourse, Price = 30_000 };
         var salad = new Dish { CookId = cook.Id, Name = "Salat", Category = DishCategory.Salad, Price = 12_000 };
         var deadline = Now.AddHours(3);
@@ -116,16 +119,32 @@ internal sealed class OrderSeed
 
     /// <summary>Another active shared address of the cook (not linked to any group).</summary>
     public static async Task<long> AddSharedAddressAsync(
-        PostgresFixture fixture, long cookId, CancellationToken cancellationToken, string name = "Bank", long fee = 7_000)
+        PostgresFixture fixture, long cookId, CancellationToken cancellationToken, string name = "Bank")
     {
         await using var db = fixture.CreateContext(cookId: null);
         var address = new Address
         {
-            CookId = cookId, Name = name, Lat = 41.32, Lng = 69.25, DeliveryFee = fee, ContactName = "Kotiba", ContactPhone = "+998901112233",
+            CookId = cookId, Name = name, Lat = 41.32, Lng = 69.25, ContactName = "Kotiba", ContactPhone = "+998901112233",
         };
         db.Addresses.Add(address);
         await db.SaveChangesAsync(cancellationToken);
         return address.Id;
+    }
+
+    /// <summary>Changes the cook's delivery terms (step 19), with no tenant.</summary>
+    public static async Task SetTermsAsync(
+        PostgresFixture fixture, long cookId, Action<DeliveryTerms> change, CancellationToken cancellationToken)
+    {
+        await using var db = fixture.CreateContext(cookId: null);
+        var terms = await db.DeliveryTerms.IgnoreQueryFilters().SingleOrDefaultAsync(row => row.CookId == cookId, cancellationToken);
+        if (terms is null)
+        {
+            terms = new DeliveryTerms { CookId = cookId };
+            db.DeliveryTerms.Add(terms);
+        }
+
+        change(terms);
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     public static async Task AddLedgerEntryAsync(
