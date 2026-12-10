@@ -138,6 +138,9 @@ public sealed class AdminUserTests(ApiPostgresFixture fixture)
         await using var scope = Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
         await using var transaction = await db.Database.BeginTransactionAsync(Ct);
+        // Other tests add owners all the time; one committed between the demotion below and the check would make the
+        // target not the last owner. EXCLUSIVE blocks new admins (not reads) until the rollback.
+        await db.Database.ExecuteSqlRawAsync("LOCK TABLE admin_users IN EXCLUSIVE MODE", Ct);
         await db.AdminUsers.Where(row => row.Role == AdminRole.Owner && row.Id != targetId).ExecuteUpdateAsync(set => set.SetProperty(row => row.Role, AdminRole.Support), Ct);
 
         var result = await AdminRoster.ChangeRoleAsync(db, caller.UserId, targetId, AdminRole.Support, Ct);
@@ -156,6 +159,9 @@ public sealed class AdminUserTests(ApiPostgresFixture fixture)
         await using var scope = Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
         await using var transaction = await db.Database.BeginTransactionAsync(Ct);
+        // Other tests add owners all the time; one committed between the demotion below and the check would make the
+        // target not the last owner. EXCLUSIVE blocks new admins (not reads) until the rollback.
+        await db.Database.ExecuteSqlRawAsync("LOCK TABLE admin_users IN EXCLUSIVE MODE", Ct);
         await db.AdminUsers.Where(row => row.Role == AdminRole.Owner && row.Id != targetId).ExecuteUpdateAsync(set => set.SetProperty(row => row.Role, AdminRole.Support), Ct);
 
         var result = await AdminRoster.RemoveAsync(db, caller.UserId, targetId, Ct);
