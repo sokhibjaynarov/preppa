@@ -60,6 +60,8 @@ describe('Create cook (owner)', () => {
     expect(post?.body).toEqual({ name: 'Ixlos food', district: 'Yunusobod' })
     expect(await screen.findByRole('heading', { level: 1, name: 'Ixlos food' })).toBeInTheDocument()
     expect(screen.getByText(t('cooks.ownerless'))).toBeInTheDocument()
+    // No trial runs before the handover, so there is none to extend.
+    expect(screen.queryByRole('heading', { name: t('cook.trial.title') })).not.toBeInTheDocument()
   })
 
   it('keeps the dialog open with the server’s field errors', async () => {

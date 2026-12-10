@@ -564,6 +564,11 @@ public static partial class AdminCookEndpoints
             return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["status"] = ["Only a cook on trial has a trial to extend."] });
         }
 
+        if (cook.OwnerUserId is null)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["status"] = ["A cook with no owner has no trial yet; it starts when the cook is handed over."] });
+        }
+
         var before = Snapshot(cook);
         var now = stats.Now;
 

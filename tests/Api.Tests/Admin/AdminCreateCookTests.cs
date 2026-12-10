@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
@@ -209,5 +210,20 @@ public sealed class AdminCreateCookTests(ApiPostgresFixture fixture)
         Assert.DoesNotContain(name, nightly);
         Assert.Contains("Sinovda: 0", stats);
         Assert.DoesNotContain(name, trials);
+    }
+
+    [Fact]
+    public async Task OwnerlessCook_TrialCannotBeExtended_ItStartsAtTheHandover()
+    {
+        var owner = await AdminTokenAsync(Services, AdminRole.Owner);
+        var (_, body, _) = await CreateAsync(owner, Form(UniqueName("Sinovsiz"), "Olmazor"));
+        var id = body!["id"]!.GetValue<long>();
+        using var client = fixture.CreateClient(owner);
+
+        using var response = await client.PostAsJsonAsync($"{Url}/{id}/extend-trial", new { days = 7 }, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Null(await WithDbAsync(Services, db => db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(row => row.Id == id).Select(row => row.TrialEndsAt).SingleAsync(Ct)));
     }
 }
