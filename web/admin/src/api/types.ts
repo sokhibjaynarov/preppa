@@ -171,9 +171,33 @@ export type CookActivityResponse = {
 /** An open invite in the owner's list: never the token or the link. */
 export type ActiveInvite = {
   id: number
-  type: 'cook' | 'admin'
+  type: 'cook' | 'admin' | 'cook_handover'
   createdByName: string
   createdAt: string
+  expiresAt: string
+  /** A handover link names its cook (cook handover PR2). */
+  cookId?: number | null
+  cookName?: string | null
+}
+
+/** "Oshpazga topshirish" (cook handover PR2): the last handover link of a cook, never its token or link. */
+export type HandoverState = {
+  state: 'none' | 'open' | 'expired' | 'used'
+  inviteId: number | null
+  createdByName: string | null
+  createdAt: string | null
+  expiresAt: string | null
+  /** Masked for support. */
+  expectedPhone: string | null
+  usedAt: string | null
+  usedByName: string | null
+  usedByUsername: string | null
+}
+
+/** The link is in this answer only: the server never returns it again. */
+export type HandoverLinkResponse = {
+  inviteId: number
+  link: string
   expiresAt: string
 }
 

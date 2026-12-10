@@ -134,6 +134,19 @@ describe("More (Ko'proq)", () => {
     expect(document.documentElement.lang).toBe('en')
   })
 
+  it('an ownerless cook (admin acting as it before the handover) has no language field; the save keeps working', async () => {
+    const user = userEvent.setup()
+    const ownerless: CookSettings = { ...settings, hasOwner: false, bot: null }
+    const { api, calls } = fakeApi({ 'GET /api/cook/settings': ownerless, 'PUT /api/cook/settings': ownerless })
+
+    renderCook(api, { name: 'settings' })
+    await screen.findByLabelText('Karta raqami')
+    expect(screen.queryByLabelText('Til')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+
+    expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({ language: 'uz' })
+  })
+
   it('a card number with a typo or too few digits is not saved', async () => {
     const user = userEvent.setup()
     const { api, calls } = fakeApi({ 'GET /api/cook/settings': settings, 'PUT /api/cook/settings': settings })

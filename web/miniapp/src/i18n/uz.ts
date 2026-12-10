@@ -180,6 +180,7 @@ export const uz = {
   code_publish_after_deadline: "E'lon vaqti qabul tugashidan oldin bo'lishi kerak",
   code_dish_on_menu: 'Bu taom menyuda bor',
   code_menu_closed: 'Bu menyuga qabul yopilgan',
+  code_cook_has_owner: "Oshpazning egasi allaqachon bor",
   code_menu_busy: "Menyu hozir band, birozdan keyin qayta urinib ko'ring",
 
   ordersTitle: 'Buyurtmalar',

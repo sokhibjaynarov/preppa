@@ -9,6 +9,8 @@ import type {
   CookListQuery,
   CookListResponse,
   CreateCookRequest,
+  HandoverLinkResponse,
+  HandoverState,
   InviteResponse,
   Plan,
   UpdateCookRequest,
@@ -113,6 +115,45 @@ export function useCreateCook() {
     onSuccess: (detail) => {
       queryClient.setQueryData(queryKeys.cook(detail.id), detail)
       void queryClient.invalidateQueries({ queryKey: queryKeys.cooks })
+    },
+  })
+}
+
+export function useCookHandover(id: number) {
+  const api = useApi()
+  return useQuery({
+    queryKey: queryKeys.cookHandover(id),
+    queryFn: ({ signal }) => api.request<HandoverState>(`/api/admin/cooks/${id}/handover`, { signal }),
+  })
+}
+
+/**
+ * Owner only: a new one-time `h_` link (7 days), replacing an open one. The link comes back here once; the card
+ * keeps it in memory only, and the state refetches without it.
+ */
+export function useCreateHandover(id: number) {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (expectedPhone: string | null) =>
+      api.request<HandoverLinkResponse>(`/api/admin/cooks/${id}/handover`, { method: 'POST', body: { expectedPhone } }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cookHandover(id) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.invites })
+    },
+  })
+}
+
+/** Owner only: "Bekor qilish" deletes the open link (`DELETE /api/admin/invites/{id}`; a link used meanwhile is 404). */
+export function useRevokeHandover(id: number) {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (inviteId: number) => api.request<void>(`/api/admin/invites/${inviteId}`, { method: 'DELETE' }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cookHandover(id) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cook(id) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.invites })
     },
   })
 }

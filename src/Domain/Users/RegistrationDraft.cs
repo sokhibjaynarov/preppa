@@ -18,6 +18,12 @@ public sealed class RegistrationDraft
     /// <summary>The <c>c_</c> invite, used up when the cook is created.</summary>
     public string? InviteToken { get; set; }
 
+    /// <summary>
+    /// The handover invite (<c>h_</c>) being taken, with <see cref="RegistrationStep.HandoverPhone"/>. Not a foreign
+    /// key: a revoked invite is deleted, and the acceptance's conditional update decides then.
+    /// </summary>
+    public long? HandoverInviteId { get; set; }
+
     public string? DisplayName { get; set; }
 
     /// <summary>E.164, from a contact Telegram vouches for (<c>contact.user_id == from.id</c>).</summary>

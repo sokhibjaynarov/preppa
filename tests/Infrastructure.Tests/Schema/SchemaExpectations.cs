@@ -70,6 +70,9 @@ public static class SchemaExpectations
         // Step 9: a repeated "save" of a new address creates one row.
         new("addresses", "cook_id, client_request_id", "client_request_id IS NOT NULL", false),
         new("invites", "token", null, false),
+
+        // Cook handover PR2: one open handover link per cook.
+        new("invites", "cook_id", "type = 'cook_handover'::text AND used_at IS NULL", false),
         new("cook_bots", "bot_id", null, false),
         new("cook_bots", "cook_id", null, false),
         new("cook_registrations", "user_id", null, false),

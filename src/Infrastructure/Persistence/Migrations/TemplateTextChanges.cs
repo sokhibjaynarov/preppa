@@ -20,6 +20,23 @@ public static class TemplateTextChanges
     public static IReadOnlyDictionary<Type, IReadOnlyList<TemplateTextChange>> ByMigration { get; } =
         new Dictionary<Type, IReadOnlyList<TemplateTextChange>>
         {
+            // Cook handover PR2 (§13a.4): owners get no create-bot request, so the new-cook alert offers none.
+            [typeof(CookHandover)] =
+            [
+                new(
+                    "owner.new_cook", Language.Uz,
+                    "Yangi oshpaz ro'yxatdan o'tdi: {name} (manba: {source}). Botini o'zingiz yaratmoqchi bo'lsangiz, tugmani bosing.",
+                    "Yangi oshpaz ro'yxatdan o'tdi: {name} (manba: {source}). Botini oshpazning o'zi yaratadi."),
+                new(
+                    "owner.new_cook", Language.Ru,
+                    "Зарегистрировался новый повар: {name} (источник: {source}). Чтобы создать его бота самому, нажмите кнопку.",
+                    "Зарегистрировался новый повар: {name} (источник: {source}). Бота повар создаёт сам."),
+                new(
+                    "owner.new_cook", Language.En,
+                    "A new cook has registered: {name} (source: {source}). To create their bot yourself, tap the button.",
+                    "A new cook has registered: {name} (source: {source}). The cook creates their bot themselves."),
+            ],
+
             // 19-qadam: the address bonuses are gone; the welcome names the delivery fee instead.
             [typeof(DeliveryTermsAndPickup)] =
             [

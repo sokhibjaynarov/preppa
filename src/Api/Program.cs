@@ -111,6 +111,7 @@ app.MapReceiptEndpoints();
 app.MapBotWebhookEndpoints();
 app.MapInvoiceEndpoints();
 app.MapInviteEndpoints();
+app.MapCookHandoverEndpoints();
 app.MapAdminDashboardEndpoints();
 app.MapAdminCookEndpoints();
 app.MapImpersonationEndpoints();

@@ -61,6 +61,114 @@ public sealed class ConstraintTests(PostgresFixture fixture)
         Assert.Equal((PostgresErrorCodes.ForeignKeyViolation, "fk_cooks_users_owner_user_id"), (unknown.SqlState, unknown.ConstraintName));
     }
 
+    private static Invite NewInvite(InviteType type, long createdBy, long? cookId, string? expectedPhone = null, DateTimeOffset? usedAt = null) => new()
+    {
+        Type = type,
+        Token = CookGraph.NewToken(),
+        CreatedBy = createdBy,
+        CookId = cookId,
+        ExpectedPhone = expectedPhone,
+        UsedBy = usedAt is null ? null : createdBy,
+        UsedAt = usedAt,
+        ExpiresAt = DateTimeOffset.UtcNow.AddDays(7),
+        CreatedAt = DateTimeOffset.UtcNow,
+    };
+
+    /// <summary>Cook handover PR2 (spec §5): a handover link always names its cook, the other invites never do.</summary>
+    [Theory]
+    [InlineData(InviteType.CookHandover, false)]
+    [InlineData(InviteType.Cook, true)]
+    [InlineData(InviteType.Admin, true)]
+    public async Task Invites_CookIdGoesWithTheHandoverTypeOnly(InviteType type, bool withCook)
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        await using var db = fixture.CreateContext(cookId: null);
+        db.Invites.Add(NewInvite(type, graph.OwnerUserId, withCook ? graph.CookId : null));
+
+        await DbAssert.ViolatesAsync(PostgresErrorCodes.CheckViolation, () => db.SaveChangesAsync(Ct), "ck_invites_cook_id");
+    }
+
+    [Fact]
+    public async Task Invites_HandoverWithItsCook_AndOtherTypesWithout_AreAccepted()
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        await using var db = fixture.CreateContext(cookId: null);
+        db.Invites.Add(NewInvite(InviteType.CookHandover, graph.OwnerUserId, graph.CookId, "+998901234567"));
+        db.Invites.Add(NewInvite(InviteType.Cook, graph.OwnerUserId, null));
+        db.Invites.Add(NewInvite(InviteType.Admin, graph.OwnerUserId, null));
+
+        await db.SaveChangesAsync(Ct);
+    }
+
+    [Fact]
+    public async Task Invites_HandoverCookMustExist()
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        await using var db = fixture.CreateContext(cookId: null);
+        db.Invites.Add(NewInvite(InviteType.CookHandover, graph.OwnerUserId, long.MaxValue));
+
+        await DbAssert.ViolatesAsync(PostgresErrorCodes.ForeignKeyViolation, () => db.SaveChangesAsync(Ct), "fk_invites_cooks_cook_id");
+    }
+
+    [Theory]
+    [InlineData(InviteType.CookHandover, "998901234567")]
+    [InlineData(InviteType.CookHandover, "+99890 123")]
+    [InlineData(InviteType.Cook, "+998901234567")]
+    public async Task Invites_ExpectedPhone_IsE164_AndOnlyOnAHandover(InviteType type, string phone)
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        await using var db = fixture.CreateContext(cookId: null);
+        db.Invites.Add(NewInvite(type, graph.OwnerUserId, type == InviteType.CookHandover ? graph.CookId : null, phone));
+
+        await DbAssert.ViolatesAsync(PostgresErrorCodes.CheckViolation, () => db.SaveChangesAsync(Ct), "ck_invites_expected_phone");
+    }
+
+    [Fact]
+    public async Task Invites_OnlyOneOpenHandoverPerCook()
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        await using (var db = fixture.CreateContext(cookId: null))
+        {
+            db.Invites.Add(NewInvite(InviteType.CookHandover, graph.OwnerUserId, graph.CookId));
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await using var second = fixture.CreateContext(cookId: null);
+        second.Invites.Add(NewInvite(InviteType.CookHandover, graph.OwnerUserId, graph.CookId));
+
+        await DbAssert.ViolatesAsync(PostgresErrorCodes.UniqueViolation, () => second.SaveChangesAsync(Ct), "ux_invites_open_handover");
+    }
+
+    [Fact]
+    public async Task Invites_UsedHandover_DoesNotBlockANewOne()
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        await using var db = fixture.CreateContext(cookId: null);
+        db.Invites.Add(NewInvite(InviteType.CookHandover, graph.OwnerUserId, graph.CookId, usedAt: DateTimeOffset.UtcNow));
+        db.Invites.Add(NewInvite(InviteType.CookHandover, graph.OwnerUserId, graph.CookId));
+
+        await db.SaveChangesAsync(Ct);
+    }
+
+    [Fact]
+    public async Task CookRegistrations_HandoverPhoneStep_IsAllowed()
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        await using var db = fixture.CreateContext(cookId: null);
+        var user = CookGraph.NewUser("Dilnoza");
+        db.Users.Add(user);
+        await db.SaveChangesAsync(Ct);
+        db.RegistrationDrafts.Add(new RegistrationDraft
+        {
+            UserId = user.Id,
+            Step = RegistrationStep.HandoverPhone,
+            HandoverInviteId = graph.CookId,
+            CreatedAt = DateTimeOffset.UtcNow,
+        });
+
+        await db.SaveChangesAsync(Ct);
+    }
+
     [Fact]
     public async Task OptionalCompositeReference_CanBeNull()
     {

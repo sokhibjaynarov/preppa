@@ -7,4 +7,7 @@ public enum RegistrationStep
     Phone,
     District,
     Photo,
+
+    /// <summary>A handover link (<c>h_</c>) was opened: waiting for the person's own phone contact.</summary>
+    HandoverPhone,
 }
