@@ -5,7 +5,7 @@ import { HStack, VStack } from '@astryxdesign/core/Layout'
 import { Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { useState, type FormEvent } from 'react'
-import { useBlockCook, useUnblockCook } from '../../api/cooks.ts'
+import { useBlockCook, useReleaseOwner, useUnblockCook } from '../../api/cooks.ts'
 import { MAX_REASON_LENGTH, MIN_REASON_LENGTH } from '../../api/impersonation.ts'
 import type { CookDetail } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
@@ -13,15 +13,19 @@ import { errorStatus, fieldErrors, mutationErrorTitle } from './mutationErrors.t
 
 type Props = {
   cook: CookDetail
-  mode: 'block' | 'unblock'
+  mode: 'block' | 'unblock' | 'release'
   onClose: () => void
 }
 
-/** Owner only: blocking and unblocking both need a reason (3–500 characters), which goes to the audit log. */
+/**
+ * Owner only: blocking, unblocking and "Egasini bo'shatish" all need a reason (3–500 characters), which goes to the
+ * audit log.
+ */
 export function BlockDialog({ cook, mode, onClose }: Props) {
   const block = useBlockCook(cook.id)
   const unblock = useUnblockCook(cook.id)
-  const mutation = mode === 'block' ? block : unblock
+  const release = useReleaseOwner(cook.id)
+  const mutation = mode === 'block' ? block : mode === 'unblock' ? unblock : release
   const [reason, setReason] = useState('')
   const trimmed = reason.trim()
   const isValid = trimmed.length >= MIN_REASON_LENGTH && trimmed.length <= MAX_REASON_LENGTH
@@ -39,6 +43,7 @@ export function BlockDialog({ cook, mode, onClose }: Props) {
       <VStack as="form" gap={4} onSubmit={handleSubmit} aria-label={title}>
         <DialogHeader title={title} onOpenChange={(open) => !open && onClose()} />
         <Text textWrap="pretty">{t(`cook.${mode}.description`, { cook: cook.name })}</Text>
+        {mode === 'release' && <Banner status="info" title={t('cook.release.next')} />}
         {mutation.isError && (
           <Banner
             status="error"
@@ -61,7 +66,7 @@ export function BlockDialog({ cook, mode, onClose }: Props) {
           <Button
             type="submit"
             label={t(`cook.${mode}.submit`)}
-            variant={mode === 'block' ? 'destructive' : 'primary'}
+            variant={mode === 'unblock' ? 'primary' : 'destructive'}
             isLoading={mutation.isPending}
             isDisabled={!isValid}
           />

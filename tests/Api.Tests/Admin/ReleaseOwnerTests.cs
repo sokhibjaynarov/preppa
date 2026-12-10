@@ -1,0 +1,377 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Oshpazim.Api.Auth;
+using Oshpazim.Api.Telegram;
+using Oshpazim.Api.Tests.Auth;
+using Oshpazim.Api.Tests.Impersonation;
+using Oshpazim.Api.Tests.Seed;
+using Oshpazim.Api.Tests.Telegram;
+using Oshpazim.Domain.Analytics;
+using Oshpazim.Domain.Platform;
+using Oshpazim.Domain.Users;
+using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Oshpazim.Tests.Shared;
+using static Oshpazim.Api.Tests.Admin.HandoverSeed;
+using static Oshpazim.Api.Tests.Owner.StatsSeed;
+using static Oshpazim.Api.Tests.Telegram.TelegramUpdates;
+
+namespace Oshpazim.Api.Tests.Admin;
+
+/// <summary>
+/// Cook handover PR3, "Egasini bo'shatish" (docs/superpowers/specs/2026-12-10-cook-handover.md §4 "Mavjud oshpazni
+/// o'tkazish", §6, §11 variant A, §13a.6): the owner takes a cook away from its Telegram user, keeping the bot, the
+/// customers and the orders; the cook is handed over again with an ordinary <c>h_</c> link, and the old owner's
+/// tokens stop working at their next request. Acceptance reads the trial setting, so the class shares
+/// <see cref="Billing.BillingCollection"/>.
+/// </summary>
+[Collection(Billing.BillingCollection.Name)]
+public sealed class ReleaseOwnerTests(ApiPostgresFixture fixture)
+{
+    private const string Reason = "Ixlos boshqa oshpazga o'tadi";
+
+    private IServiceProvider Services => fixture.Services;
+
+    private static string Template(string key)
+    {
+        Assert.True(DefaultTemplates.TryGet(key, Language.Uz, out var text), key);
+        return text;
+    }
+
+    private async Task<HttpResponseMessage> ReleaseAsync(long cookId, string? reason = Reason, string? token = null)
+    {
+        using var client = fixture.CreateClient(token ?? await OwnerTokenAsync(Services));
+        return await client.PostAsJsonAsync($"/api/admin/cooks/{cookId}/release-owner", new { reason }, Ct);
+    }
+
+    private async Task<SeededCook> ReleasedCookAsync()
+    {
+        var cook = await ApiSeed.SeedCookAsync(Services, cookChatAccess: true);
+        using var response = await ReleaseAsync(cook.CookId);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return cook;
+    }
+
+    private async Task DeliverPlatformAsync(JsonObject update)
+    {
+        using var client = fixture.CreateClient();
+        using var response = await PostAsync(client, PlatformBotId(Services), PlatformSecret(Services), update, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    private async Task AcceptAsync(JsonObject user, HandoverLink link)
+    {
+        await DeliverPlatformAsync(Text(user, "/start h_" + link.Token));
+        await DeliverPlatformAsync(Contact(user, user["id"]!.GetValue<long>(), Phone().TrimStart('+')));
+    }
+
+    private Task<bool> ChatAccessAsync(long botId) =>
+        WithDbAsync(Services, db => db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(bot => bot.BotId == botId).Select(bot => bot.CookChatAccess).SingleAsync(Ct));
+
+    private static async Task<string?> CodeAsync(HttpResponseMessage response)
+    {
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        return body.Length == 0 ? null : JsonNode.Parse(body)?["code"]?.GetValue<string>();
+    }
+
+    [Fact]
+    public async Task ReleaseOwner_AsOwner_NullsOwner_TurnsOffCookChatAccess_AuditsBeforeAfterAndReason()
+    {
+        var cook = await ApiSeed.SeedCookAsync(Services, cookChatAccess: true);
+        await WithDbAsync(Services, db => db.Database.ExecuteSqlAsync($"UPDATE cooks SET phone = '+998901112233' WHERE id = {cook.CookId}", Ct));
+
+        using var response = await ReleaseAsync(cook.CookId);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.False(JsonNode.Parse(await response.Content.ReadAsStringAsync(Ct))!["hasOwner"]!.GetValue<bool>());
+        var released = await CookAsync(Services, cook.CookId);
+        Assert.Null(released.OwnerUserId);
+        Assert.Null(released.Phone);
+        Assert.False(await ChatAccessAsync(cook.BotId));
+        var changed = Assert.Single(await AuditAsync(Services, cook.CookId, "cook.owner_changed"));
+        Assert.Equal(Reason, changed.Reason);
+        Assert.Equal(cook.OwnerUserId, JsonNode.Parse(changed.Before!)!["owner_user_id"]!.GetValue<long>());
+        Assert.Null(JsonNode.Parse(changed.After!)!["owner_user_id"]);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("ab")]
+    public async Task ReleaseOwner_WithoutAReason_Gets400_AndChangesNothing(string? reason)
+    {
+        var cook = await ApiSeed.SeedCookAsync(Services);
+
+        using var response = await ReleaseAsync(cook.CookId, reason);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(cook.OwnerUserId, (await CookAsync(Services, cook.CookId)).OwnerUserId);
+    }
+
+    [Fact]
+    public async Task ReleaseOwner_AsSupport_Gets403()
+    {
+        var cook = await ApiSeed.SeedCookAsync(Services);
+        var support = await SilentAdminAsync(Services, AdminRole.Support);
+        var token = Services.GetRequiredService<JwtIssuer>().IssueAdmin(support.UserId, support.TelegramId, Roles.Support).Token;
+
+        using var response = await ReleaseAsync(cook.CookId, token: token);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(cook.OwnerUserId, (await CookAsync(Services, cook.CookId)).OwnerUserId);
+    }
+
+    [Fact]
+    public async Task ReleaseOwner_OnAnOwnerlessCook_Gets409_AndAnUnknownCook404()
+    {
+        var ownerless = await OwnerlessCookAsync(fixture);
+
+        using var conflict = await ReleaseAsync(ownerless.Id);
+        using var missing = await ReleaseAsync(long.MaxValue - 7);
+
+        Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+        Assert.Equal("cook_has_no_owner", await CodeAsync(conflict));
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+    }
+
+    [Fact]
+    public async Task ReleaseOwner_KeepsTheBotMenusOrdersAndCustomers()
+    {
+        var cook = await ApiSeed.SeedCookAsync(Services);
+        await ApiSeed.SeedCookDataAsync(Services, cook.CookId);
+
+        Task<int[]> CountsAsync() => WithDbAsync(Services, async db => new[]
+        {
+            await db.CookBots.IgnoreQueryFilters([TenantFilter.Name]).CountAsync(row => row.CookId == cook.CookId, Ct),
+            await db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name]).CountAsync(row => row.CookId == cook.CookId, Ct),
+            await db.Orders.IgnoreQueryFilters([TenantFilter.Name]).CountAsync(row => row.CookId == cook.CookId, Ct),
+            await db.CookCustomers.IgnoreQueryFilters([TenantFilter.Name]).CountAsync(row => row.CookId == cook.CookId, Ct),
+        });
+        var before = await CountsAsync();
+
+        using var response = await ReleaseAsync(cook.CookId);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(before, await CountsAsync());
+        Assert.All(before, count => Assert.True(count > 0));
+    }
+
+    [Fact]
+    public async Task ReleaseOwner_RevokesLiveCourierLinks()
+    {
+        var cook = await ApiSeed.SeedCookAsync(Services);
+        var data = await ApiSeed.SeedCookDataAsync(Services, cook.CookId);
+        var linkId = await WithDbAsync(Services, async db =>
+        {
+            var link = new Domain.Delivery.CourierLink
+            {
+                CookId = cook.CookId,
+                MenuId = data.MenuId,
+                CourierName = "Jasur",
+                Token = Guid.NewGuid().ToString("N"),
+                ExpiresAt = DateTimeOffset.UtcNow.AddHours(12),
+                CreatedAt = DateTimeOffset.UtcNow,
+            };
+            db.CourierLinks.Add(link);
+            await db.SaveChangesAsync(Ct);
+            return link.Id;
+        });
+
+        using var response = await ReleaseAsync(cook.CookId);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var revoked = await WithDbAsync(Services, db => db.CourierLinks.IgnoreQueryFilters([TenantFilter.Name])
+            .SingleAsync(link => link.Id == linkId, Ct));
+        Assert.Null(revoked.Token);
+        Assert.NotNull(revoked.RevokedAt);
+        var changed = Assert.Single(await AuditAsync(Services, cook.CookId, "cook.owner_changed"));
+        Assert.Equal(1, JsonNode.Parse(changed.After!)!["courier_links_revoked"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task AfterRelease_TheOwnersNotice_NamesTheBot_WithoutACreateBotButton()
+    {
+        var owner = await ApiSeed.SeedAdminAsync(Services, AdminRole.Owner);
+        var cook = await ReleasedCookAsync();
+        var name = (await CookAsync(Services, cook.CookId)).DisplayName;
+        var person = User(ApiSeed.NextTelegramId(), "Dilnoza");
+
+        await AcceptAsync(person, await LinkAsync(fixture, cook.CookId));
+
+        var notice = (await Outbox.MessagesAsync(fixture.Factory, PlatformBotId(Services), owner.TelegramId))
+            .Single(message => message.Field("text")!.Contains(name, StringComparison.Ordinal));
+        Assert.StartsWith(Template("owner.cook_handover_accepted_with_bot").Split('{')[0], notice.Field("text"), StringComparison.Ordinal);
+        Assert.Contains($"@cook_{cook.BotId}_bot", notice.Field("text"), StringComparison.Ordinal);
+        Assert.DoesNotContain("newbot", notice.Json("reply_markup")!.ToJsonString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ReleaseOwner_ClearsTheOldOwnersCookCommandsInTheCooksBot()
+    {
+        var cook = await ReleasedCookAsync();
+
+        var cleared = await WithDbAsync(Services, db => db.OutboxMessages.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(row => row.BotId == cook.BotId && row.ChatId == cook.OwnerTelegramId && row.Method == "setMyCommands")
+            .Select(row => row.Payload).ToListAsync(Ct));
+
+        Assert.Empty(JsonNode.Parse(Assert.Single(cleared)!)!["commands"]!.AsArray());
+    }
+
+    [Fact]
+    public async Task AfterRelease_AHandoverLink_GivesTheCookToANewPerson_KeepingItsTrial_WithoutABotRequestOrRegistrationEvent()
+    {
+        var cook = await ReleasedCookAsync();
+        var trialBefore = (await CookAsync(Services, cook.CookId)).TrialEndsAt;
+        var link = await LinkAsync(fixture, cook.CookId);
+        var person = User(ApiSeed.NextTelegramId(), "Dilnoza");
+
+        await AcceptAsync(person, link);
+
+        var taken = await CookAsync(Services, cook.CookId);
+        Assert.Equal(await UserIdAsync(Services, person["id"]!.GetValue<long>()), taken.OwnerUserId);
+        Assert.Equal(trialBefore, taken.TrialEndsAt);
+        Assert.Empty(await WithDbAsync(Services, db => db.BotCreationRequests.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(row => row.CookId == cook.CookId).ToListAsync(Ct)));
+        Assert.Equal(0, await WithDbAsync(Services, db => db.Events.IgnoreQueryFilters([TenantFilter.Name])
+            .CountAsync(row => row.CookId == cook.CookId && row.Type == EventType.CookRegistered, Ct)));
+
+        var done = (await Outbox.MessagesAsync(fixture.Factory, PlatformBotId(Services), person["id"]!.GetValue<long>()))[^1];
+        Assert.StartsWith(Template("platform.handover_done_with_bot").Split('{')[0], done.Field("text"), StringComparison.Ordinal);
+        Assert.Contains($"@cook_{cook.BotId}_bot", done.Field("text"), StringComparison.Ordinal);
+        var button = done.Json("reply_markup")!["inline_keyboard"]![0]![0]!;
+        Assert.Equal(CookMessenger.StartLink($"cook_{cook.BotId}_bot"), button["url"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task AfterRelease_TheNewOwnersStartInTheCooksBot_TurnsCookChatAccessOn()
+    {
+        var cook = await ReleasedCookAsync();
+        var link = await LinkAsync(fixture, cook.CookId);
+        var person = User(ApiSeed.NextTelegramId(), "Dilnoza");
+        await AcceptAsync(person, link);
+
+        using var client = fixture.CreateClient();
+        using var response = await PostAsync(client, cook.BotId, cook.WebhookSecret, Text(person, "/start"), Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(await ChatAccessAsync(cook.BotId));
+    }
+
+    [Fact]
+    public async Task AfterRelease_TheOldOwnersStart_DoesNotTurnCookChatAccessOn()
+    {
+        var cook = await ReleasedCookAsync();
+
+        using var client = fixture.CreateClient();
+        using var response = await PostAsync(client, cook.BotId, cook.WebhookSecret, Text(User(cook.OwnerTelegramId), "/start"), Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.False(await ChatAccessAsync(cook.BotId));
+    }
+
+    [Fact]
+    public async Task AfterRelease_TheOldOwnersMiniAppLogin_IsACustomer()
+    {
+        var cook = await ReleasedCookAsync();
+
+        using var client = fixture.CreateClient();
+        using var response = await client.PostAsJsonAsync(
+            "/api/auth/miniapp", new { botId = cook.BotId, initData = MiniAppLoginTests.SignedInitData(cook.BotToken, cook.OwnerTelegramId) }, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var roles = JsonNode.Parse(await response.Content.ReadAsStringAsync(Ct))!["roles"]!.AsArray().Select(role => role!.GetValue<string>());
+        Assert.Equal([Roles.Customer], roles);
+    }
+
+    [Fact]
+    public async Task TheOldOwnersOpenCookToken_Gets401CookOwnerChanged_AtItsNextRequest()
+    {
+        var cook = await ApiSeed.SeedCookAsync(Services);
+        var token = Services.GetRequiredService<JwtIssuer>()
+            .IssueMiniApp(cook.OwnerUserId, cook.OwnerTelegramId, cook.CookId, cook.BotId, [Roles.Cook]).Token;
+        using var client = fixture.CreateClient(token);
+        using var before = await client.GetAsync("/api/cook/settings", Ct);
+        Assert.Equal(HttpStatusCode.OK, before.StatusCode);
+
+        using var release = await ReleaseAsync(cook.CookId);
+        using var after = await client.GetAsync("/api/cook/settings", Ct);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, after.StatusCode);
+        Assert.Equal("cook_owner_changed", await CodeAsync(after));
+    }
+
+    [Fact]
+    public async Task TheOldOwnersCustomerViewToken_Gets401_AfterRelease()
+    {
+        var cook = await ApiSeed.SeedCookAsync(Services);
+        var token = Services.GetRequiredService<JwtIssuer>()
+            .IssueMiniAppPreview(cook.OwnerUserId, cook.OwnerTelegramId, cook.CookId, cook.BotId, DateTimeOffset.UtcNow.AddHours(1)).Token;
+        using var client = fixture.CreateClient(token);
+        using var before = await client.GetAsync("/api/customer/menus/today", Ct);
+        Assert.NotEqual(HttpStatusCode.Unauthorized, before.StatusCode);
+
+        using var release = await ReleaseAsync(cook.CookId);
+        using var after = await client.GetAsync("/api/customer/menus/today", Ct);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, after.StatusCode);
+        Assert.Equal("cook_owner_changed", await CodeAsync(after));
+    }
+
+    [Fact]
+    public async Task AnAdminsImpersonationSession_KeepsWorking_AfterRelease()
+    {
+        var api = ImpersonationApi.For(fixture);
+        var cook = await ApiSeed.SeedCookAsync(Services);
+        var owner = await api.AdminAsync(AdminRole.Owner);
+        var session = await api.SessionAsync(owner, cook.CookId, write: true);
+
+        using var release = await ReleaseAsync(cook.CookId);
+        var read = await api.GetAsync(session.Token, "/api/cook/settings");
+
+        Assert.Equal(HttpStatusCode.OK, read.Status);
+    }
+
+    [Fact]
+    public async Task AnotherCooksToken_IsNotAffected_ByARelease()
+    {
+        var released = await ApiSeed.SeedCookAsync(Services);
+        var other = await ApiSeed.SeedCookAsync(Services);
+        var token = Services.GetRequiredService<JwtIssuer>()
+            .IssueMiniApp(other.OwnerUserId, other.OwnerTelegramId, other.CookId, other.BotId, [Roles.Cook]).Token;
+
+        using var release = await ReleaseAsync(released.CookId);
+        using var client = fixture.CreateClient(token);
+        using var response = await client.GetAsync("/api/cook/settings", Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task AfterRelease_ABotlessCook_IsTakenWithTheCreateBotButton_AndNoNewTrial()
+    {
+        var ownerless = await OwnerlessCookAsync(fixture);
+        var first = User(ApiSeed.NextTelegramId(), "Aziza");
+        await AcceptAsync(first, await LinkAsync(fixture, ownerless.Id));
+        var trialBefore = (await CookAsync(Services, ownerless.Id)).TrialEndsAt;
+        Assert.NotNull(trialBefore);
+        using (var release = await ReleaseAsync(ownerless.Id))
+        {
+            Assert.Equal(HttpStatusCode.OK, release.StatusCode);
+        }
+
+        var second = User(ApiSeed.NextTelegramId(), "Dilnoza");
+        await AcceptAsync(second, await LinkAsync(fixture, ownerless.Id));
+
+        Assert.Equal(trialBefore, (await CookAsync(Services, ownerless.Id)).TrialEndsAt);
+        var done = (await Outbox.MessagesAsync(fixture.Factory, PlatformBotId(Services), second["id"]!.GetValue<long>()))[^1];
+        Assert.StartsWith(Template("platform.handover_done_again").Split('{')[0], done.Field("text"), StringComparison.Ordinal);
+        Assert.StartsWith("https://t.me/newbot/", done.Json("reply_markup")!["inline_keyboard"]![0]![0]!["url"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Equal([second["id"]!.GetValue<long>()], await WithDbAsync(Services, db => db.BotCreationRequests.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(row => row.CookId == ownerless.Id && row.UsedAt == null).Select(row => row.CreatorTelegramId).ToListAsync(Ct)));
+        Assert.Equal(1, await WithDbAsync(Services, db => db.Events.IgnoreQueryFilters([TenantFilter.Name])
+            .CountAsync(row => row.CookId == ownerless.Id && row.Type == EventType.CookRegistered, Ct)));
+    }
+}

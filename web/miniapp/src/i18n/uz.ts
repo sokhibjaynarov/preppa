@@ -181,6 +181,8 @@ export const uz = {
   code_dish_on_menu: 'Bu taom menyuda bor',
   code_menu_closed: 'Bu menyuga qabul yopilgan',
   code_cook_has_owner: "Oshpazning egasi allaqachon bor",
+  code_cook_has_no_owner: "Oshpazning egasi yo'q",
+  code_cook_owner_changed: 'Siz endi bu oshxonaning egasi emassiz. Ilovani yopib, qayta oching.',
   code_menu_busy: "Menyu hozir band, birozdan keyin qayta urinib ko'ring",
 
   ordersTitle: 'Buyurtmalar',

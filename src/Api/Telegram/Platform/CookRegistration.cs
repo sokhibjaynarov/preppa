@@ -78,6 +78,9 @@ public sealed class CookRegistration(OshpazimDbContext db, TelegramUserStore use
 
     private const string HandoverRejected = "cook.handover_rejected";
 
+    /// <summary>The audit action of "Egasini bo'shatish" (<c>CookReleaseOwnerEndpoints</c>).</summary>
+    internal const string OwnerChanged = "cook.owner_changed";
+
     /// <summary>"Men oshpazman" or a <c>c_</c> invite: starts (or resumes) the registration.</summary>
     public async Task<RegistrationResult> StartAsync(
         TelegramUser from, string? source, string? cookInviteToken, CancellationToken cancellationToken)
@@ -376,8 +379,11 @@ public sealed class CookRegistration(OshpazimDbContext db, TelegramUserStore use
         cook.OwnerUserId = userId;
         cook.Phone = phone;
 
-        // The trial starts now (spec §1): an admin-made cook waited without one.
-        if (cook.Status == CookStatus.Trial)
+        // A cook that had an owner before ("Egasini bo'shatish") keeps its status, trial and plan, and was registered
+        // already. Otherwise the trial starts now (spec §1): an admin-made cook waited without one.
+        var released = await db.AuditLog.IgnoreQueryFilters([TenantFilter.Name])
+            .AnyAsync(entry => entry.CookId == cook.Id && entry.Action == OwnerChanged, cancellationToken);
+        if (!released && cook.Status == CookStatus.Trial)
         {
             cook.TrialEndsAt = now.AddDays(trialDays);
         }
@@ -395,16 +401,20 @@ public sealed class CookRegistration(OshpazimDbContext db, TelegramUserStore use
             After = JsonSerializer.Serialize(new { owner_user_id = userId, invite_id = invite.Id, trial_ends_at = cook.TrialEndsAt }),
             CreatedAt = now,
         });
-        db.Events.Add(new AnalyticsEvent
+        if (!released)
         {
-            CookId = cook.Id,
-            UserId = userId,
-            Type = EventType.CookRegistered,
-            Payload = JsonSerializer.Serialize(new { source = cook.Source, handover = true }),
-            CreatedAt = now,
-        });
+            db.Events.Add(new AnalyticsEvent
+            {
+                CookId = cook.Id,
+                UserId = userId,
+                Type = EventType.CookRegistered,
+                Payload = JsonSerializer.Serialize(new { source = cook.Source, handover = true }),
+                CreatedAt = now,
+            });
+        }
+
         await db.SaveChangesAsync(cancellationToken);
-        return new RegistrationResult(RegistrationState.HandedOver, cook.Id, trialDays);
+        return new RegistrationResult(RegistrationState.HandedOver, cook.Id, released ? null : trialDays);
     }
 
     private sealed record HandoverInvite(long Id, long CookId, string? ExpectedPhone, DateTimeOffset ExpiresAt, DateTimeOffset? UsedAt)
