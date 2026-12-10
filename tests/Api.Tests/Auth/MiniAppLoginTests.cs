@@ -157,6 +157,19 @@ public sealed class MiniAppLoginTests(ApiPostgresFixture fixture)
         Assert.Equal(["cook"], body.Roles);
     }
 
+    /// <summary>Cook handover: a cook with no owner has no cook in its app; whoever owned it before is a customer.</summary>
+    [Fact]
+    public async Task OwnerlessCook_ItsFormerOwner_GetsOnlyTheCustomerRole()
+    {
+        var cook = await ApiSeed.SeedCookAsync(fixture.Services);
+        await Owner.OwnerlessSeed.MakeOwnerlessAsync(fixture.Services, cook.CookId);
+
+        var response = await PostAsync(cook.BotId, SignedInitData(cook.BotToken, cook.OwnerTelegramId));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(["customer"], (await ReadAsync(response)).Roles);
+    }
+
     [Fact]
     public async Task CookInOtherCooksApp_GetsOnlyCustomerRole()
     {

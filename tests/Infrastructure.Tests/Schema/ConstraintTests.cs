@@ -45,6 +45,22 @@ public sealed class ConstraintTests(PostgresFixture fixture)
         await DbAssert.ViolatesAsync(PostgresErrorCodes.UniqueViolation, () => second.SaveChangesAsync(Ct));
     }
 
+    /// <summary>Cook handover (docs/superpowers/specs/2026-12-10-cook-handover.md §4): an admin-made cook has no owner yet,
+    /// but an owner that is set must still be a real user.</summary>
+    [Fact]
+    public async Task Cooks_OwnerUserId_CanBeNull_ButMustReferenceAUserWhenSet()
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        await using var db = fixture.CreateContext(cookId: null);
+
+        await db.Database.ExecuteSqlAsync($"UPDATE cooks SET owner_user_id = NULL WHERE id = {graph.CookId}", Ct);
+
+        Assert.True(await db.Database.SqlQuery<bool>($"SELECT owner_user_id IS NULL AS \"Value\" FROM cooks WHERE id = {graph.CookId}").SingleAsync(Ct));
+        await DbAssert.ViolatesAsync(
+            PostgresErrorCodes.ForeignKeyViolation,
+            () => db.Database.ExecuteSqlAsync($"UPDATE cooks SET owner_user_id = {long.MaxValue} WHERE id = {graph.CookId}", Ct));
+    }
+
     [Fact]
     public async Task OptionalCompositeReference_CanBeNull()
     {
