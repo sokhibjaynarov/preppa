@@ -78,7 +78,7 @@ Hammasi uydirma ma'lumot (ism, `+998 ** *** 12 34`, token). Haqiqiy telefon/kart
 - [ ] `/start h_<token>`: ochiq havola bo'lsa xush kelibsiz + telefon tugmasi; bo'lmasa "havola eskirgan" xabari.
 - [ ] Faqat o'z kontakti (`contact.user_id == from.id`, forward emas) qabul qilinadi; boshqa kontakt rad etiladi, havola ochiq qoladi.
 - [ ] Qabul **bitta tranzaksiyada**: havolani sarflash (`UPDATE invites … WHERE used_at IS NULL AND expires_at > now`) + `UPDATE cooks SET owner_user_id, phone, trial_ends_at WHERE id AND owner_user_id IS NULL` (ikkalasi 1 qator) + audit + `CookRegistered` event + ro'yxatdan o'tish qoralamasini o'chirish. Poygada bitta g'olib.
-- [ ] Qabul qilgach oshpaz "Botimni yaratish" tugmasini oladi; request faqat uning Telegram id'siga yoziladi. Owner'lar `owner.cook_handover_accepted` xabarini oladi (tugmasiz).
+- [ ] Qabul qilgach oshpaz "Botimni yaratish" tugmasini oladi; request faqat uning Telegram id'siga yoziladi. Owner'lar `owner.cook_handover_accepted` xabarini oladi: "Botimni yaratish" tugmasisiz, faqat "Oshpazni ochish" (admin kartasi, dizayn 08). Oshpazi bor odamning rad etilishi auditga bir havola uchun bir marta yoziladi.
 - [ ] Oshpazning boshqa oshpazi bo'lsa: rad etiladi, havola sarflanmaydi, owner'ga ogohlantirish yo'q (faqat audit `cook.handover_rejected`, `reason: has_cook`).
 - [ ] Qabuldan keyin Mini App'ga oshpaz o'z botidan kirganda `isOwner = true` (`MiniAppAuthEndpoints.cs:95`) → `cook` roli.
 

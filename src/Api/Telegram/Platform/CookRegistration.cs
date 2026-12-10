@@ -167,7 +167,7 @@ public sealed class CookRegistration(OshpazimDbContext db, TelegramUserStore use
 
         if (await OwnCookAsync(userId, cancellationToken) is not null)
         {
-            Reject(userId, invite.CookId, invite.Id, now);
+            await RejectAsync(userId, invite.CookId, invite.Id, now, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
             return new RegistrationResult(RegistrationState.HandoverHasCook);
         }
@@ -346,7 +346,7 @@ public sealed class CookRegistration(OshpazimDbContext db, TelegramUserStore use
 
         if (await OwnCookAsync(userId, cancellationToken) is not null)
         {
-            Reject(userId, invite.CookId, invite.Id, now);
+            await RejectAsync(userId, invite.CookId, invite.Id, now, cancellationToken);
             return await DropAsync(draft, RegistrationState.HandoverHasCook, cancellationToken);
         }
 
@@ -428,7 +428,20 @@ public sealed class CookRegistration(OshpazimDbContext db, TelegramUserStore use
     }
 
     /// <summary>Audit only (spec §4): no owner alert, and the link is not used up.</summary>
-    private void Reject(long userId, long cookId, long inviteId, DateTimeOffset now) =>
+    /// <summary>
+    /// Audits a refusal once per person and link (the user row is locked): tapping the link again only repeats the reply.
+    /// </summary>
+    private async Task RejectAsync(long userId, long cookId, long inviteId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var entityId = inviteId.ToString(CultureInfo.InvariantCulture);
+        if (await db.AuditLog.IgnoreQueryFilters([TenantFilter.Name]).AnyAsync(
+                entry => entry.Action == HandoverRejected && entry.Entity == "invites" && entry.EntityId == entityId
+                    && entry.ActorUserId == userId,
+                cancellationToken))
+        {
+            return;
+        }
+
         db.AuditLog.Add(new AuditLogEntry
         {
             ActorType = AuditActorType.Cook,
@@ -441,6 +454,7 @@ public sealed class CookRegistration(OshpazimDbContext db, TelegramUserStore use
             Reason = "has_cook",
             CreatedAt = now,
         });
+    }
 
     /// <summary>An <c>i_</c> invite makes the user a support admin (owners are set up separately).</summary>
     public async Task<AdminInviteOutcome> AcceptAdminInviteAsync(

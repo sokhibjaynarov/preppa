@@ -326,6 +326,11 @@ public sealed class CookHandoverBotTests(ApiPostgresFixture fixture)
         var rejected = Assert.Single(await AuditAsync(Services, cookId, "cook.handover_rejected"));
         Assert.Equal("has_cook", rejected.Reason);
         Assert.DoesNotContain(await MessagesAsync(owner.TelegramId), message => message.Field("text")!.Contains(name, StringComparison.Ordinal));
+
+        // Tapping the link again repeats the reply, not the audit row.
+        await DeliverAsync(Text(user, "/start h_" + link.Token));
+        Assert.Equal(2, (await MessagesAsync(existing.OwnerTelegramId)).Count(message => message.Field("text") == Template("platform.handover_has_cook")));
+        Assert.Single(await AuditAsync(Services, cookId, "cook.handover_rejected"));
     }
 
     [Fact]
