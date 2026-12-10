@@ -8,6 +8,7 @@ import type {
   CookDetail,
   CookListQuery,
   CookListResponse,
+  CreateCookRequest,
   InviteResponse,
   Plan,
   UpdateCookRequest,
@@ -91,6 +92,28 @@ export function useRefreshBotToken(id: number) {
   return useMutation({
     mutationFn: () => api.request<void>(`/api/admin/cooks/${id}/bot/refresh-token`, { method: 'POST' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.cookBot(id) }),
+  })
+}
+
+/**
+ * Owner only, "Oshpaz yaratish": a cook with no owner and no bot (multipart, the photo optional). The card gets the
+ * answer; the list refetches (the dashboard does not count such a cook).
+ */
+export function useCreateCook() {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ name, district, photo }: CreateCookRequest) => {
+      const form = new FormData()
+      form.append('name', name)
+      form.append('district', district)
+      if (photo) form.append('file', photo)
+      return api.request<CookDetail>('/api/admin/cooks', { method: 'POST', body: form })
+    },
+    onSuccess: (detail) => {
+      queryClient.setQueryData(queryKeys.cook(detail.id), detail)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cooks })
+    },
   })
 }
 

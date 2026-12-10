@@ -72,7 +72,7 @@ public sealed class OwnerBot(
     public async Task<string> NightlyReportAsync(
         Language language, DateTimeOffset now, IReadOnlyCollection<long>? onlyCookIds, CancellationToken cancellationToken)
     {
-        var all = await stats.CooksAsync(now, onlyCookIds, cancellationToken);
+        var all = await stats.OwnedCooksAsync(now, onlyCookIds, cancellationToken);
         var cooks = all.Where(cook => CookMetrics.IsWorking(cook.Status)).ToList();
         var totals = PlatformTotals.Of(all);
         var today = TashkentTime.Today(now);
@@ -154,7 +154,7 @@ public sealed class OwnerBot(
         AdminRecipient admin, IReadOnlyCollection<long>? onlyCookIds, CancellationToken cancellationToken)
     {
         var now = stats.Now;
-        var all = await stats.CooksAsync(now, onlyCookIds, cancellationToken);
+        var all = await stats.OwnedCooksAsync(now, onlyCookIds, cancellationToken);
         var totals = PlatformTotals.Of(all);
         return await texts.GetAsync(
             "owner.stats",
@@ -260,7 +260,7 @@ public sealed class OwnerBot(
         var t = new Texts(await texts.GetAllAsync("owner.", admin.Language, null, cancellationToken));
         var now = stats.Now;
         var trials = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking()
-            .Where(cook => cook.Status == CookStatus.Trial)
+            .Where(cook => cook.Status == CookStatus.Trial && cook.OwnerUserId != null) // no trial runs before the handover
             .OrderBy(cook => cook.TrialEndsAt)
             .ThenBy(cook => cook.DisplayName)
             .Select(cook => new { cook.DisplayName, cook.TrialEndsAt })

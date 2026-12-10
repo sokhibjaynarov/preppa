@@ -56,9 +56,9 @@ public sealed class ConstraintTests(PostgresFixture fixture)
         await db.Database.ExecuteSqlAsync($"UPDATE cooks SET owner_user_id = NULL WHERE id = {graph.CookId}", Ct);
 
         Assert.True(await db.Database.SqlQuery<bool>($"SELECT owner_user_id IS NULL AS \"Value\" FROM cooks WHERE id = {graph.CookId}").SingleAsync(Ct));
-        await DbAssert.ViolatesAsync(
-            PostgresErrorCodes.ForeignKeyViolation,
+        var unknown = await Assert.ThrowsAsync<PostgresException>(
             () => db.Database.ExecuteSqlAsync($"UPDATE cooks SET owner_user_id = {long.MaxValue} WHERE id = {graph.CookId}", Ct));
+        Assert.Equal((PostgresErrorCodes.ForeignKeyViolation, "fk_cooks_users_owner_user_id"), (unknown.SqlState, unknown.ConstraintName));
     }
 
     [Fact]

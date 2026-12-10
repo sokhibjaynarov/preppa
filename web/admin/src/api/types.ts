@@ -74,6 +74,8 @@ export type CookListItem = {
   platformDebt: number
   weeklyActive: boolean
   missedMenuDays: number
+  /** False for a cook made in the panel and not handed over yet ("Egasi yo‘q"). */
+  hasOwner: boolean
 }
 
 export type CookListResponse = {
@@ -123,6 +125,8 @@ export type CookDetail = {
   platformDebt: number
   /** `https://t.me/<username>`, the owner's `https://t.me/+<phone>`, or null (support, no username). */
   telegramLink: string | null
+  /** False for a cook made in the panel and not handed over yet ("Egasi yo‘q"). */
+  hasOwner: boolean
 }
 
 export type UpdateCookRequest = {
@@ -183,6 +187,16 @@ export type InviteResponse = {
 /** Notes are capped on the server (`AdminCookEndpoints.MaxNotesLength`). */
 export const MAX_NOTES_LENGTH = 2000
 export const MAX_TRIAL_EXTENSION_DAYS = 90
+
+/** "Oshpaz yaratish": name (the future bot name, Telegram's limit) and district, as the API checks them. */
+export const MAX_COOK_NAME_LENGTH = 64
+export const MAX_COOK_DISTRICT_LENGTH = 64
+
+export type CreateCookRequest = {
+  name: string
+  district: string
+  photo: File | null
+}
 
 /* Step 11 billing (`InvoiceEndpoints`, `PlanEndpoints`, `BillingSettingsEndpoints`, `BillingReport`). Owner only. */
 

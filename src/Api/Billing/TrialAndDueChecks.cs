@@ -39,7 +39,8 @@ public sealed class TrialAndDueChecks(IServiceScopeFactory scopes, ILogger<Trial
         await using (var scope = scopes.CreateAsyncScope())
         {
             cooks = await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().Cooks.IgnoreQueryFilters([TenantFilter.Name])
-                .Where(cook => (ids == null || ids.Contains(cook.Id)) && Working.Contains(cook.Status))
+                // A cook not handed over yet has no trial running and is not billed (cook handover spec §4).
+                .Where(cook => (ids == null || ids.Contains(cook.Id)) && Working.Contains(cook.Status) && cook.OwnerUserId != null)
                 .OrderBy(cook => cook.Id)
                 .Select(cook => cook.Id)
                 .ToListAsync(cancellationToken);
@@ -74,7 +75,7 @@ public sealed class TrialAndDueChecks(IServiceScopeFactory scopes, ILogger<Trial
 
         await db.Database.ExecuteSqlAsync($"SELECT id FROM cooks WHERE id = {cookId} FOR UPDATE", cancellationToken);
         var cook = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).SingleAsync(row => row.Id == cookId, cancellationToken);
-        if (!Working.Contains(cook.Status))
+        if (!Working.Contains(cook.Status) || cook.OwnerUserId is null)
         {
             return; // the owner suspended or closed it since the list was read
         }

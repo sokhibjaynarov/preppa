@@ -164,7 +164,7 @@ public static class ApiSeed
 
         var ownerUserId = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
             .Where(cook => cook.Id == cookId)
-            .Select(cook => cook.OwnerUserId)
+            .Select(cook => cook.OwnerUserId!.Value)
             .SingleAsync();
         var address = new Address { CookId = cookId, Name = "Address " + Guid.NewGuid().ToString("N"), Lat = 41.3111, Lng = 69.2797 };
         var menu = new DailyMenu

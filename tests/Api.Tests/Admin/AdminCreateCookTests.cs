@@ -125,7 +125,7 @@ public sealed class AdminCreateCookTests(ApiPostgresFixture fixture)
         var (status, body, _) = await CreateAsync(await AdminTokenAsync(Services, AdminRole.Owner), Form(name, district));
 
         Assert.Equal(HttpStatusCode.BadRequest, status);
-        Assert.NotNull(body!["errors"]?[field]);
+        Assert.True(body!["errors"]?[field] is not null, body.ToJsonString());
     }
 
     [Fact]

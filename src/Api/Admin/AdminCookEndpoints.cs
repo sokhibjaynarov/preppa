@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Oshpazim.Api.Auth;
+using Oshpazim.Api.Cooks;
+using Oshpazim.Api.Telegram.Platform;
 using Oshpazim.Domain;
 using Oshpazim.Domain.Analytics;
 using Oshpazim.Domain.Cooks;
@@ -44,7 +46,8 @@ public sealed record CookListItem(
     int ActiveStreak,
     long PlatformDebt,
     bool WeeklyActive,
-    int MissedMenuDays);
+    int MissedMenuDays,
+    bool HasOwner);
 
 public sealed record CookListResponse(IReadOnlyList<CookListItem> Items, IReadOnlyList<string> Sources);
 
@@ -67,12 +70,14 @@ public sealed record CookDetailResponse(
     long Orders7Days,
     int ActiveStreak,
     long PlatformDebt,
-    string? TelegramLink);
+    string? TelegramLink,
+    bool HasOwner);
 
 /// <summary>The owner's edit of a cook's "Umumiy" tab: every field is sent (null clears plan, source and notes).</summary>
 public sealed record UpdateCookRequest(CookStatus? Status, long? PlanId, string? Source, string? Notes);
 
 public sealed record ExtendTrialRequest(int Days);
+
 
 public sealed record ActivityDay(DateOnly Date, long Orders, long Gmv, bool MenuPublished, bool Active);
 
@@ -104,6 +109,9 @@ public static partial class AdminCookEndpoints
     public const int MaxNotesLength = 2000;
     public const int MaxTrialExtensionDays = 90;
 
+    /// <summary><c>cooks.source</c> of a cook the owner made in the panel.</summary>
+    public const string AdminMadeSource = "admin";
+
     [GeneratedRegex("^[a-z0-9_]{1,32}$")]
     private static partial Regex SourcePattern();
 
@@ -116,6 +124,7 @@ public static partial class AdminCookEndpoints
         group.MapGet("cooks/{id:long}/activity", ActivityAsync);
         group.MapPut("cooks/{id:long}", UpdateAsync).RequireAuthorization(Policies.Owner);
         group.MapPost("cooks/{id:long}/extend-trial", ExtendTrialAsync).RequireAuthorization(Policies.Owner);
+        group.MapPost("cooks", CreateAsync).RequireAuthorization(Policies.Owner).AsPhotoUpload();
         return endpoints;
     }
 
@@ -192,11 +201,13 @@ public static partial class AdminCookEndpoints
             return TypedResults.NotFound();
         }
 
+        // A left join: a cook made in the panel has no owner until it is handed over.
         var extra = await (
                 from row in db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
-                join owner in db.Users.IgnoreQueryFilters([TenantFilter.Name]) on row.OwnerUserId equals owner.Id
+                join owner in db.Users.IgnoreQueryFilters([TenantFilter.Name]) on row.OwnerUserId equals owner.Id into owners
+                from owner in owners.DefaultIfEmpty()
                 where row.Id == id
-                select new { row.Notes, row.PhotoKey, owner.Username })
+                select new { row.Notes, row.PhotoKey, Username = owner == null ? null : owner.Username })
             .AsNoTracking()
             .SingleAsync(cancellationToken);
         var botUsername = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
@@ -221,7 +232,104 @@ public static partial class AdminCookEndpoints
             cook.Orders7Days,
             cook.ActiveStreak,
             cook.PlatformDebt,
-            TelegramLink(extra.Username, cook.Phone, PhoneMask.IsOwner(user))));
+            TelegramLink(extra.Username, cook.Phone, PhoneMask.IsOwner(user)),
+            cook.HasOwner));
+    }
+
+    /// <summary>
+    /// <c>POST /api/admin/cooks</c> (owner only): a trial cook with no owner, no bot, no trial end and no plan (its
+    /// trial starts when it is handed over), the platform's default work days, source <c>admin</c>. With a photo it is
+    /// stored as the cook's (later the bot's) photo; a rejected photo makes no cook. Multipart, so a photo can come along.
+    /// </summary>
+    /// <param name="name">The cook's or the kitchen's name, 1–64 characters (it becomes the bot's name).</param>
+    /// <param name="district">1–64 characters.</param>
+    private static async Task<Results<Created<CookDetailResponse>, ValidationProblem, ProblemHttpResult, NotFound>> CreateAsync(
+        [FromForm] string? name,
+        [FromForm] string? district,
+        IFormFile? file,
+        ClaimsPrincipal user,
+        PlatformStats stats,
+        OshpazimDbContext db,
+        ImageUploads uploads,
+        ImageUrls urls,
+        TimeProvider time,
+        CancellationToken cancellationToken)
+    {
+        name = name?.Trim() ?? "";
+        district = district?.Trim() ?? "";
+        var errors = new Dictionary<string, string[]>();
+        if (name.Length is 0 or > BotProfileLimits.Name)
+        {
+            errors["name"] = [$"1–{BotProfileLimits.Name} characters."];
+        }
+
+        if (district.Length is 0 or > CookRegistration.MaxDistrictLength)
+        {
+            errors["district"] = [$"1–{CookRegistration.MaxDistrictLength} characters."];
+        }
+
+        if (errors.Count > 0)
+        {
+            return TypedResults.ValidationProblem(errors);
+        }
+
+        var now = time.GetUtcNow();
+        await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
+        {
+            var cook = new Cook
+            {
+                OwnerUserId = null,
+                DisplayName = name,
+                District = district,
+                Status = CookStatus.Trial,
+                TrialEndsAt = null,
+                PlanId = null,
+                WorkDays = await PlatformSettings.DefaultWorkDaysAsync(db, cancellationToken),
+                Source = AdminMadeSource,
+                CreatedAt = now,
+            };
+            db.Cooks.Add(cook);
+            await db.SaveChangesAsync(cancellationToken);
+
+            // The photo needs the cook's id for its folder; a rejected one rolls the cook back (the transaction is not
+            // committed). A photo stored but then not committed is only an orphan in R2.
+            if (file is not null)
+            {
+                var (key, problem) = await CookPhotos.UploadAsync(file, $"cooks/{cook.Id}/photo", uploads, cancellationToken);
+                if (problem is not null)
+                {
+                    return problem;
+                }
+
+                cook.PhotoKey = key;
+            }
+
+            db.AuditLog.Add(new AuditLogEntry
+            {
+                ActorType = AuditActorType.Owner,
+                ActorUserId = user.GetUserId(),
+                CookId = cook.Id,
+                Action = "cook.created_by_admin",
+                Entity = "cook",
+                EntityId = cook.Id.ToString(CultureInfo.InvariantCulture),
+                After = JsonSerializer.Serialize(new
+                {
+                    display_name = cook.DisplayName,
+                    district = cook.District,
+                    status = SnakeCaseEnum.ToSnakeCase(cook.Status.ToString()),
+                    source = cook.Source,
+                    work_days = cook.WorkDays,
+                    photo = cook.PhotoKey is not null,
+                }),
+            });
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            db.ChangeTracker.Clear();
+
+            return await GetAsync(cook.Id, user, stats, db, urls, cancellationToken) is { Result: Ok<CookDetailResponse> { Value: { } detail } }
+                ? TypedResults.Created($"/api/admin/cooks/{cook.Id.ToString(CultureInfo.InvariantCulture)}", detail)
+                : TypedResults.NotFound();
+        }
     }
 
     /// <summary>
@@ -574,7 +682,8 @@ public static partial class AdminCookEndpoints
                 cook.ActiveStreak,
                 cook.PlatformDebt,
                 cook.WeeklyActive,
-                cook.MissedMenuDays))
+                cook.MissedMenuDays,
+                cook.HasOwner))
             .ToList();
     }
 

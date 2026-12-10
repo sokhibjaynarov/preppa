@@ -7,9 +7,17 @@ public sealed class Cook
 {
     public long Id { get; set; }
 
-    public long OwnerUserId { get; set; }
+    /// <summary>
+    /// The Telegram user who runs this cook. Null for a cook the platform owner made in the admin panel and has not
+    /// handed over yet (docs/superpowers/specs/2026-12-10-cook-handover.md): no one is its cook, it has no trial
+    /// running and is not billed.
+    /// </summary>
+    public long? OwnerUserId { get; set; }
 
-    public User Owner { get; set; } = null!;
+    public User? Owner { get; set; }
+
+    /// <summary>The panel and bot language of a cook with no owner (an owner's own language is on their user).</summary>
+    public const Language LanguageWithoutOwner = Language.Uz;
 
     public required string DisplayName { get; set; }
 

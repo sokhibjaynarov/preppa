@@ -9,6 +9,7 @@ import type { CookDetail } from '../../api/types.ts'
 import { useIsOwner } from '../../auth/adminSessionContext.ts'
 import { t } from '../../i18n/index.ts'
 import { cookStatusLabel, cookStatusVariant } from '../../i18n/labels.ts'
+import { OwnerlessBadge } from '../cooks/OwnerlessBadge.tsx'
 import { BlockDialog } from './BlockDialog.tsx'
 import { ImpersonateDialog } from './ImpersonateDialog.tsx'
 import { TelegramLinkButton } from './TelegramLinkButton.tsx'
@@ -27,6 +28,7 @@ export function CookHeader({ cook }: { cook: CookDetail }) {
         <HStack gap={3} vAlign="center" wrap="wrap">
           <Heading level={1}>{cook.name}</Heading>
           <Badge variant={cookStatusVariant(cook.status)} label={cookStatusLabel(cook.status)} />
+          {!cook.hasOwner && <OwnerlessBadge />}
         </HStack>
         <HStack gap={4} wrap="wrap">
           {cook.telegramUsername && (
