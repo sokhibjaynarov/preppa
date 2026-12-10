@@ -310,7 +310,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("notify_each_order");
 
-                    b.Property<long>("OwnerUserId")
+                    b.Property<long?>("OwnerUserId")
                         .HasColumnType("bigint")
                         .HasColumnName("owner_user_id");
 
@@ -3131,7 +3131,6 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .WithMany("OwnedCooks")
                         .HasForeignKey("OwnerUserId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_cooks_users_owner_user_id");
 
                     b.HasOne("Oshpazim.Domain.Platform.Plan", null)

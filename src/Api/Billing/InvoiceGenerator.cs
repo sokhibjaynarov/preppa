@@ -39,6 +39,7 @@ public sealed class InvoiceGenerator(IServiceScopeFactory scopes, ILogger<Invoic
             var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
             cooks = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking()
                 .Where(cook => (ids == null || ids.Contains(cook.Id))
+                    && cook.OwnerUserId != null // a cook not handed over yet is not billed (cook handover spec §4)
                     && (cook.Status == CookStatus.Trial || cook.Status == CookStatus.Active || cook.Status == CookStatus.PastDue))
                 .OrderBy(cook => cook.Id)
                 .Select(cook => new Candidate(cook.Id, cook.DisplayName, cook.Status, cook.PlanId, cook.TrialEndsAt, cook.CreatedAt))
@@ -98,9 +99,9 @@ public sealed class InvoiceGenerator(IServiceScopeFactory scopes, ILogger<Invoic
         await db.Database.ExecuteSqlAsync($"SELECT id FROM cooks WHERE id = {cookId} FOR UPDATE", cancellationToken);
         var cook = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking()
             .Where(row => row.Id == cookId)
-            .Select(row => new { row.Status, row.PlanId, row.TrialEndsAt, row.CreatedAt })
+            .Select(row => new { row.Status, row.PlanId, row.TrialEndsAt, row.CreatedAt, HasOwner = row.OwnerUserId != null })
             .SingleAsync(cancellationToken);
-        if (!BillingRules.IsBillable(cook.Status, cook.PlanId, cook.TrialEndsAt, cook.CreatedAt, period))
+        if (!cook.HasOwner || !BillingRules.IsBillable(cook.Status, cook.PlanId, cook.TrialEndsAt, cook.CreatedAt, period))
         {
             return null;
         }

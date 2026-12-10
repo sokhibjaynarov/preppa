@@ -1,4 +1,5 @@
 import { Badge } from '@astryxdesign/core/Badge'
+import { HStack } from '@astryxdesign/core/Layout'
 import { Link } from '@astryxdesign/core/Link'
 import {
   Table,
@@ -14,6 +15,7 @@ import { COOK_SORTS, type CookListItem, type CookSort, type SortDir } from '../.
 import { formatDateTime, formatInstantDate, formatMoney, formatNumber, orDash } from '../../format/format.ts'
 import { t } from '../../i18n/index.ts'
 import { cookStatusLabel, cookStatusVariant } from '../../i18n/labels.ts'
+import { OwnerlessBadge } from './OwnerlessBadge.tsx'
 
 type Row = CookListItem & Record<string, unknown>
 
@@ -27,7 +29,12 @@ const columns: TableColumn<Row>[] = [
     header: t('cooks.col.name'),
     width: proportional(2, { minWidth: 160 }),
     sortable: { sortKey: 'name' },
-    renderCell: (cook) => <Link href={`/cooks/${cook.id}`}>{cook.name}</Link>,
+    renderCell: (cook) => (
+      <HStack gap={2} vAlign="center" wrap="wrap">
+        <Link href={`/cooks/${cook.id}`}>{cook.name}</Link>
+        {!cook.hasOwner && <OwnerlessBadge />}
+      </HStack>
+    ),
   },
   { key: 'phone', header: t('cooks.col.phone'), width: pixel(160), renderCell: (cook) => orDash(cook.phone) },
   { key: 'district', header: t('cooks.col.district'), width: pixel(140), renderCell: (cook) => orDash(cook.district) },

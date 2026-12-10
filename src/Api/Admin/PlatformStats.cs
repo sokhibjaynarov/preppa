@@ -35,7 +35,8 @@ public sealed record CookOverview(
     int MissedMenuDays,
     DateTimeOffset? LastActivity,
     long PlatformDebt,
-    long OverdueDebt);
+    long OverdueDebt,
+    bool HasOwner);
 
 /// <summary>
 /// The platform's totals over the working cooks (<see cref="CookMetrics.IsWorking"/>): the panel's KPIs,
@@ -98,6 +99,7 @@ public sealed class PlatformStats(OshpazimDbContext db, TimeProvider time)
                 cook.WorkDays,
                 cook.DefaultDeadline,
                 cook.LastActiveAt,
+                HasOwner = cook.OwnerUserId != null,
             })
             .ToListAsync(cancellationToken);
         var ids = cooks.Select(cook => cook.Id).ToList();
@@ -166,9 +168,19 @@ public sealed class PlatformStats(OshpazimDbContext db, TimeProvider time)
                 MissedMenuDays: CookMetrics.MissedMenuDays(Day, cook.WorkDays, today, todayCounts, since),
                 LastActivity: lastActivity,
                 PlatformDebt: debts[cook.Id].Sum(invoice => invoice.Amount),
-                OverdueDebt: debts[cook.Id].Where(invoice => BillingRules.IsOverdue(invoice.DueAt, now)).Sum(invoice => invoice.Amount));
+                OverdueDebt: debts[cook.Id].Where(invoice => BillingRules.IsOverdue(invoice.DueAt, now)).Sum(invoice => invoice.Amount),
+                HasOwner: cook.HasOwner);
         }).ToList();
     }
+
+    /// <summary>
+    /// The cooks that count for the platform's numbers (KPIs, MRR, trials, <c>/stats</c>, the nightly report): those
+    /// with an owner. A cook made in the admin panel and not handed over yet has no one running it, no trial and no
+    /// bill (docs/superpowers/specs/2026-12-10-cook-handover.md); it is listed in the panel, not counted.
+    /// </summary>
+    public async Task<IReadOnlyList<CookOverview>> OwnedCooksAsync(
+        DateTimeOffset now, IReadOnlyCollection<long>? onlyCookIds, CancellationToken cancellationToken) =>
+        [.. (await CooksAsync(now, onlyCookIds, cancellationToken)).Where(cook => cook.HasOwner)];
 
     /// <summary>MRR over the given cooks (see <see cref="CookMetrics.Mrr"/>).</summary>
     public async Task<long> MrrAsync(IReadOnlyList<CookOverview> cooks, CancellationToken cancellationToken)
@@ -181,7 +193,7 @@ public sealed class PlatformStats(OshpazimDbContext db, TimeProvider time)
 
     /// <summary>
     /// The last <paramref name="days"/> days of the platform: orders, GMV and active cooks per day, over the cooks
-    /// working now (the same cooks as <see cref="PlatformTotals"/>, so today's point equals the KPI cards).
+    /// working now with an owner (the same cooks as <see cref="PlatformTotals"/> of <see cref="OwnedCooksAsync"/>, so today's point equals the KPI cards).
     /// </summary>
     public async Task<IReadOnlyList<PlatformDay>> DaysAsync(
         DateTimeOffset now, int days, IReadOnlyCollection<long>? onlyCookIds, CancellationToken cancellationToken)
@@ -190,7 +202,7 @@ public sealed class PlatformStats(OshpazimDbContext db, TimeProvider time)
         var from = today.AddDays(-(days - 1));
         var scope = onlyCookIds?.ToList();
         var working = db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
-            .Where(cook => CookMetrics.WorkingStatuses.Contains(cook.Status))
+            .Where(cook => CookMetrics.WorkingStatuses.Contains(cook.Status) && cook.OwnerUserId != null)
             .Select(cook => cook.Id);
         var rows = await db.CookDailyStats.IgnoreQueryFilters([TenantFilter.Name])
             .AsNoTracking()

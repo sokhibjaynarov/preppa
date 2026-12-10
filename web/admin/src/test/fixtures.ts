@@ -56,6 +56,7 @@ export function cookItem(overrides: Partial<CookListItem> = {}): CookListItem {
     platformDebt: 0,
     weeklyActive: true,
     missedMenuDays: 0,
+    hasOwner: true,
     ...overrides,
   }
 }
@@ -81,6 +82,7 @@ export function cookDetail(overrides: Partial<CookDetail> = {}): CookDetail {
     activeStreak: 3,
     platformDebt: 0,
     telegramLink: 'https://t.me/dilnoza',
+    hasOwner: true,
     ...overrides,
   }
 }

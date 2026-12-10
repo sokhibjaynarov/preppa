@@ -20,7 +20,8 @@ export function GeneralTab({ cook }: { cook: CookDetail }) {
             {t('cook.edit.title')}
           </Heading>
           <CookEditForm key={cook.id} cook={cook} />
-          {cook.status === 'trial' && <ExtendTrialForm cookId={cook.id} />}
+          {/* A cook with no owner has no trial yet: it starts when the cook is handed over. */}
+          {cook.status === 'trial' && cook.hasOwner && <ExtendTrialForm cookId={cook.id} />}
         </VStack>
       )}
     </VStack>

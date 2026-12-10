@@ -149,11 +149,13 @@ public sealed class GroupMembershipHandler(
         if (group is null)
         {
             // Posts go out in the cook's language until the cook picks the group's own (SPEC "Menyu posti").
+            // A cook with no owner (made in the admin panel, or released) posts in Uzbek.
             var language = await (
                     from cook in db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
-                    join owner in db.Users.IgnoreQueryFilters([TenantFilter.Name]) on cook.OwnerUserId equals owner.Id
+                    join owner in db.Users.IgnoreQueryFilters([TenantFilter.Name]) on cook.OwnerUserId equals owner.Id into owners
+                    from owner in owners.DefaultIfEmpty()
                     where cook.Id == bot.CookId
-                    select owner.Language)
+                    select owner == null ? Cook.LanguageWithoutOwner : owner.Language)
                 .SingleAsync(cancellationToken);
             group = new TgGroup
             {

@@ -5,7 +5,7 @@ import { Heading } from '@astryxdesign/core/Heading'
 import { HStack, StackItem, VStack } from '@astryxdesign/core/Layout'
 import { Text } from '@astryxdesign/core/Text'
 import { useToast } from '@astryxdesign/core/Toast'
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { useCooks, useCreateCookInvite, useExportCooksCsv, usePlans } from '../../api/cooks.ts'
 import type { CookSort, SortDir } from '../../api/types.ts'
 import { useIsOwner } from '../../auth/adminSessionContext.ts'
@@ -15,6 +15,7 @@ import { QueryError } from '../../components/QueryError.tsx'
 import { t } from '../../i18n/index.ts'
 import { CookFilters } from './CookFilters.tsx'
 import { CooksTable } from './CooksTable.tsx'
+import { CreateCookDialog } from './CreateCookDialog.tsx'
 import { InviteLinkCard } from './InviteLinkCard.tsx'
 import { useCookListParams } from './useCookListParams.ts'
 
@@ -26,6 +27,7 @@ export function CooksPage() {
   const plans = usePlans()
   const exportCsv = useExportCooksCsv()
   const invite = useCreateCookInvite()
+  const [isCreating, setIsCreating] = useState(false)
 
   const handleSortChange = useCallback(
     (sort: CookSort, dir: SortDir) => update({ sort, dir }),
@@ -50,13 +52,15 @@ export function CooksPage() {
         {isOwner && (
           <Button
             label={t('invite.button')}
-            variant="primary"
+            variant="secondary"
             clickAction={async () => {
               await invite.mutateAsync().catch(() => undefined)
             }}
           />
         )}
+        {isOwner && <Button label={t('createCook.button')} variant="primary" onClick={() => setIsCreating(true)} />}
       </HStack>
+      {isOwner && isCreating && <CreateCookDialog onClose={() => setIsCreating(false)} />}
 
       {isOwner && invite.isError && <Banner status="error" title={t('invite.error')} />}
       {isOwner && invite.data && <InviteLinkCard invite={invite.data} onClose={invite.reset} />}

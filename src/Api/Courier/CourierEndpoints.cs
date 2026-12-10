@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Oshpazim.Api.Auth;
 using Oshpazim.Api.Cooks;
 using Oshpazim.Api.Deadlines;
+using Oshpazim.Domain.Cooks;
 using Oshpazim.Domain.Delivery;
 using Oshpazim.Domain.Finance;
 using Oshpazim.Domain.Orders;
@@ -152,7 +153,8 @@ public sealed class CourierPage(OshpazimDbContext db, DeadlineSummary summary)
             .ToDictionaryAsync(payment => payment.OrderId!.Value, payment => payment.Amount, cancellationToken);
         var link = await db.CourierLinks.Where(row => row.Id == scope.LinkId).Select(row => new { row.StartedAt }).SingleAsync(cancellationToken);
         var cook = await db.Cooks.Where(row => row.Id == scope.CookId)
-            .Select(row => new { row.DisplayName, row.Owner.Language }).SingleAsync(cancellationToken);
+            .Select(row => new { row.DisplayName, Language = row.Owner == null ? Cook.LanguageWithoutOwner : row.Owner.Language })
+            .SingleAsync(cancellationToken);
 
         CourierOrderResponse Order(SummaryOrder order)
         {

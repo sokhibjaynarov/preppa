@@ -8,6 +8,7 @@ export type ApiCall = {
   method: string
   /** Path with query string, as the app requested it. */
   url: string
+  /** JSON body parsed; a FormData body as `{ field: value }` (a file as its name). */
   body: unknown
 }
 
@@ -31,7 +32,12 @@ export function mockApi(routes: ApiRoute[]): { fetch: Mock; calls: ApiCall[] } {
   const calls: ApiCall[] = []
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
-    const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined
+    const body =
+      typeof init?.body === 'string'
+        ? (JSON.parse(init.body) as unknown)
+        : init?.body instanceof FormData
+          ? Object.fromEntries([...init.body.entries()].map(([key, value]) => [key, typeof value === 'string' ? value : value.name]))
+          : undefined
     const call: ApiCall = { method: init?.method ?? 'GET', url, body }
     calls.push(call)
     const route = routes.find((candidate) => matches(candidate, call))

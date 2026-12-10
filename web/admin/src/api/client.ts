@@ -15,6 +15,7 @@ export class ApiError extends Error {
 
 type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
+  /** JSON-serialised, or sent as is when it is a FormData (multipart). */
   body?: unknown
   signal?: AbortSignal
 }
@@ -64,11 +65,13 @@ async function toApiError(response: Response): Promise<ApiError> {
 export function createApiClient(token: string, onUnauthorized: () => void): ApiClient {
   async function send(path: string, options: RequestOptions, accept: string): Promise<Response> {
     const headers: Record<string, string> = { Authorization: `Bearer ${token}`, Accept: accept }
-    if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+    // A FormData body (a photo upload) sets its own multipart Content-Type with the boundary.
+    const isForm = options.body instanceof FormData
+    if (options.body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
     const response = await fetch(path, {
       method: options.method ?? 'GET',
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.body === undefined ? undefined : isForm ? (options.body as FormData) : JSON.stringify(options.body),
       signal: options.signal,
     })
     if (response.status === 401) {

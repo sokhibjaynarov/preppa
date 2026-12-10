@@ -126,7 +126,13 @@ public static class CookSettingsEndpoints
                     string.IsNullOrWhiteSpace(request.CardHolder) ? null : request.CardHolder.Trim(),
                     string.IsNullOrWhiteSpace(request.CardBank) ? null : request.CardBank.Trim()).ToJson();
             cook.NotifyEachOrder = request.NotifyEachOrder;
-            cook.Owner.Language = request.Language;
+            // The language is the owner's own (their user's): a cook with no owner yet (made in the admin panel, set up
+            // through "Oshpaz nomidan kirish") keeps Uzbek; the Mini App always sends one, so it is ignored, not refused.
+            if (cook.Owner is not null)
+            {
+                cook.Owner.Language = request.Language;
+            }
+
             await db.SaveChangesAsync(cancellationToken);
             return TypedResults.Ok(await LoadAsync(db, cookId, urls, cancellationToken));
         });
@@ -191,7 +197,7 @@ public static class CookSettingsEndpoints
         return new CookSettingsResponse(
             cook.DisplayName, urls.For(cook.PhotoKey), cook.District, cook.WorkDays, cook.DefaultDeadline,
             cook.DefaultDeliveryFrom, cook.DefaultDeliveryTo, card?.Number, card?.Holder, card?.Bank,
-            cook.Owner.Language,
+            cook.Owner?.Language ?? Cook.LanguageWithoutOwner,
             cook.NotifyEachOrder,
             new SubscriptionResponse(cook.Status, cook.TrialEndsAt, plan?.Name, plan?.MonthlyPrice, plan?.PerOrderPrice),
             bot);

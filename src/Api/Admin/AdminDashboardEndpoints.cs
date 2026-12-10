@@ -73,7 +73,7 @@ public static class AdminDashboardEndpoints
         PlatformStats stats, OshpazimDbContext db, IReadOnlyCollection<long>? onlyCookIds, CancellationToken cancellationToken)
     {
         var now = stats.Now;
-        var cooks = await stats.CooksAsync(now, onlyCookIds, cancellationToken);
+        var cooks = await stats.OwnedCooksAsync(now, onlyCookIds, cancellationToken);
         var totals = PlatformTotals.Of(cooks);
 
         var kpis = new DashboardKpis(
