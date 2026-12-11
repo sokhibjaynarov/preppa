@@ -14,11 +14,11 @@
     "@astryxdesign/core": "0.7.17",
     "@astryxdesign/theme-neutral": "0.7.17",
     "@stylexjs/stylex": "0.19.2",
-    "@tanstack/react-query": "5.108.1",
+    "@tanstack/react-query": "5.108.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "7.18.6",
-    "recharts": "3.11.0"
+    "recharts": "3.11.3"
   },
   "devDependencies": {
     "@astryxdesign/cli": "0.7.17",
@@ -30,7 +30,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "happy-dom": "21.0.4",
-    "oxlint": "^1.94.0",
+    "oxlint": "^1.97.0",
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
     "vitest": "5.1.2"
