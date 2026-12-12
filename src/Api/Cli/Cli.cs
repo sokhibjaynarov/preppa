@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Oshpazim.Infrastructure;
+using Oshpazim.Infrastructure.Backups;
 using Oshpazim.Infrastructure.Persistence;
 
 namespace Oshpazim.Api.Cli;
@@ -19,6 +20,7 @@ public static class Cli
     public static readonly IReadOnlySet<string> Commands = new HashSet<string>(StringComparer.Ordinal)
     {
         MigrateCommand.Name,
+        BackupCommand.Name,
         CheckWebhookCommand.Name,
     };
 
@@ -42,6 +44,7 @@ public static class Cli
             return args[0] switch
             {
                 MigrateCommand.Name => await MigrateCommand.RunAsync(services, cancellation.Token),
+                BackupCommand.Name => await BackupCommand.RunAsync(services, args[1..], cancellation.Token),
                 CheckWebhookCommand.Name => await CheckWebhookCommand.RunAsync(services, args[1..], cancellation.Token),
                 _ => 2,
             };
@@ -71,6 +74,8 @@ public static class Cli
         {
             builder.Services.AddSingleton<Telegram.MiniAppLinks>();
         }
+
+        builder.Services.AddOshpazimBackups();
 
         // AddHealthChecks brings its publisher's hosted service; a command host runs none.
         builder.Services.RemoveAll<IHostedService>();

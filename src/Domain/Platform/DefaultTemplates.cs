@@ -512,6 +512,18 @@ public static class DefaultTemplates
             "🍽 {date} menyusi",
             "🍽 Меню на {date}",
             "🍽 Menu for {date}"),
+        ["owner.backup_failed"] = new(
+            "Kechki zaxira ({date}) olinmadi: {problem}. Admin panel → Monitoring → nightly-backup.",
+            "Ночная резервная копия ({date}) не создана: {problem}. Админ-панель → Мониторинг → nightly-backup.",
+            "The nightly backup ({date}) was not made: {problem}. Admin panel → Monitoring → nightly-backup."),
+        ["owner.backup_mirror_failed"] = new(
+            "Zaxira ikkinchi joyga ko'chirilmadi: {problem}. Serverdagi nusxa bor; Tailscale va SSH kalitini tekshiring.",
+            "Резервная копия не скопирована во второе место: {problem}. Копия на сервере есть; проверьте Tailscale и SSH-ключ.",
+            "The backup was not copied to the second location: {problem}. The copy on the server is there; check Tailscale and the SSH key."),
+        ["owner.backup_stale"] = new(
+            "Oxirgi zaxira {hours} soat oldin olingan: kechki zaxira ishlamayapti. Admin panel → Monitoring → nightly-backup.",
+            "Последняя резервная копия создана {hours} ч назад: ночное копирование не работает. Админ-панель → Мониторинг → nightly-backup.",
+            "The last backup was made {hours} hours ago: the nightly backup is not running. Admin panel → Monitoring → nightly-backup."),
         ["owner.bot_removed"] = new(
             """{cook}: bot "{group}" guruhidan chiqarildi.""",
             """{cook}: бота удалили из группы "{group}".""",
@@ -582,6 +594,10 @@ public static class DefaultTemplates
             "{period}: tarifi yo'q oshpazlarga hisob-faktura chiqmadi: {cooks}",
             "{period}: поварам без тарифа счёт не выставлен: {cooks}",
             "{period}: no invoice was issued to cooks without a plan: {cooks}"),
+        ["owner.disk_high"] = new(
+            "Server diski {percent}% band (chegara {limit}%). Eski image'lar va zaxiralarni tekshiring.",
+            "Диск сервера занят на {percent}% (порог {limit}%). Проверьте старые образы и резервные копии.",
+            "The server disk is {percent}% full (limit {limit}%). Check old images and backups."),
         ["owner.errors.item"] = new(
             "{time} {bot}: {method} {code} {description}",
             "{time} {bot}: {method} {code} {description}",
@@ -602,6 +618,10 @@ public static class DefaultTemplates
             "{cook}ga {period} hisob-fakturasi yetkazilmadi: {error}",
             "{cook}: счёт за {period} не доставлен: {error}",
             "The invoice for {period} did not reach {cook}: {error}"),
+        ["owner.memory_high"] = new(
+            "Server RAM'i {percent}% band (chegara {limit}%). Konteynerlar xotirasini tekshiring.",
+            "Оперативная память сервера занята на {percent}% (порог {limit}%). Проверьте память контейнеров.",
+            "The server's RAM is {percent}% used (limit {limit}%). Check the containers' memory."),
         ["owner.menu_close_failed"] = new(
             "{cook}: {date} menyusi {failures} marta ketma-ket yopilmadi. Oxirgi xato: {error}",
             "{cook}: меню на {date} не закрылось {failures} раза подряд. Последняя ошибка: {error}",
