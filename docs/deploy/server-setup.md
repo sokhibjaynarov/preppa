@@ -1,0 +1,135 @@
+# Production serveri: qo'lda sozlash
+
+Production serveri — Eskiz VPS (Toshkent). Bu fayl serverda qo'lda qilingan ishlarni yozib boradi: nima qilingan va qanday qilingan. Deploy va zaxira bilan ishlash: `docs/deploy/DEPLOY.md`.
+
+## 1. Server
+
+| | |
+| --- | --- |
+| Provayder | Eskiz (Toshkent), KVM |
+| OS | Ubuntu 24.04 LTS |
+| CPU / RAM | 2 vCPU, 2 GB RAM |
+| Swap | 2 GB `/swapfile` (provayderniki 512 MB edi, almashtirildi: 3-bo'lim) |
+| Disk | 40 GB NVMe |
+| Tarmoq | internet 30 Mbit/s, TAS-IX 200 Mbit/s |
+
+## 2. Holat (2026-12-12 ga qadar qilingan)
+
+- Kirish: hozircha faqat `root`. SSH faqat kalit bilan: `/etc/ssh/sshd_config`da `PermitRootLogin prohibit-password`, `PasswordAuthentication no`.
+- UFW yoqilgan, faqat OpenSSH ochiq (`ufw allow OpenSSH`, `ufw enable`; `ufw status` → `22/tcp ALLOW`).
+- `fail2ban` (sshd jail) va `unattended-upgrades` (xavfsizlik yangilanishlari) o'rnatilgan.
+- Docker CE va compose plugin v5.8.1 (Docker'ning rasmiy apt repozitoriyasidan).
+- Docker loglari aylanadi: `/etc/docker/daemon.json`:
+
+  ```json
+  { "log-driver": "json-file", "log-opts": { "max-size": "10m", "max-file": "3" } }
+  ```
+
+  (`systemctl restart docker`; faqat yangi yaratilgan konteynerlarga ta'sir qiladi.)
+
+## 3. Swap: 512 MB → 2 GB
+
+Provayder oldindan 512 MB `/swapfile` qo'ygan edi. 2 GB RAM'da API (700M), PostgreSQL (600M), Caddy va cloudflared uchun bu kam, shuning uchun u 2 GB'li fayl bilan almashtirildi:
+
+```bash
+swapon --show                      # oldin: /swapfile 512M
+swapoff /swapfile
+rm /swapfile
+fallocate -l 2G /swapfile
+chmod 600 /swapfile
+mkswap /swapfile
+swapon /swapfile
+grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+swapon --show                      # keyin: /swapfile 2G
+free -h
+```
+
+Fayl nomi o'zgarmagani uchun `/etc/fstab`dagi provayder qatori yaroqli qoladi; `grep … || echo` qatori u yo'q bo'lsagina qo'shadi. Qayta yuklashdan keyin `swapon --show` 2G ko'rsatishini tekshiring.
+
+## 4. Docker va UFW
+
+Docker o'zi iptables qoidalarini yozadi: `ports:` bilan ochilgan port UFW'ni chetlab o'tadi (UFW "deny" desa ham tashqaridan ochiq bo'ladi). Shuning uchun production compose faylida (`deploy/prod/docker-compose.yml`) hech bir xizmatda `ports:` yo'q: tashqi kirish faqat Cloudflare Tunnel orqali (cloudflared → `caddy:80`). CI `deploy/tests/prod-compose.sh` bilan buni tekshiradi. Serverda tekshirish: `ss -tlnp` da tashqi interfeysda faqat `22` (sshd) tinglanishi, `docker ps` da `PORTS` ustuni bo'sh bo'lishi kerak.
+
+## 5. Qilinadigan ishlar (birinchi deploy'dan oldin)
+
+### 5.1. `oshpazim` foydalanuvchisi (qaror A1)
+
+Konteynerlarni root emas, alohida foydalanuvchi boshqaradi. `docker` guruhi amalda root'ga teng, lekin kalitlar, loglar va fayl egaligi ajraladi; sudo yo'q.
+
+```bash
+adduser --disabled-password --gecos "" oshpazim
+usermod -aG docker oshpazim
+
+install -d -o oshpazim -g oshpazim -m 750 /opt/oshpazim
+# Zaxiralar: API konteyneri (UID 1654) yozadi; setgid guruh oshpazim fayllarni o'qiy oladi (scp uchun; fayllar 640, shifrlangan).
+install -d -m 755 /var/lib/oshpazim
+install -d -o 1654 -g oshpazim -m 2750 /var/lib/oshpazim/backups
+# Ikkinchi joy uchun SSH kaliti (keyinroq, DEPLOY.md "Ikkinchi joy"): faqat API'ning foydalanuvchisi o'qiydi.
+install -d -o 1654 -g 1654 -m 700 /etc/oshpazim/backup-mirror
+```
+
+### 5.2. SSH kalitlari
+
+Ikkala kalit ham egasining kompyuterida yaratiladi; serverga faqat public qismi tushadi.
+
+```bash
+# Egasining kompyuterida:
+ssh-keygen -t ed25519 -f ~/.ssh/oshpazim-prod -C "sokhib oshpazim"          # o'zingizniki (parol bilan)
+ssh-keygen -t ed25519 -f ./prod-deploy -C "github-actions-deploy" -N ""      # GitHub Actions uchun
+```
+
+Serverda `/home/oshpazim/.ssh/authorized_keys` (egasi `oshpazim`, `700`/`600`):
+
+```
+ssh-ed25519 AAAA… sokhib oshpazim
+command="/opt/oshpazim/ssh-deploy.sh",restrict ssh-ed25519 AAAA… github-actions-deploy
+```
+
+`restrict` port forwarding, agent, X11 va PTY'ni o'chiradi; `command=` kalit nima so'ramasin, faqat `ssh-deploy.sh`ni ishga tushiradi. U faqat 40 belgili hex sha'ni qabul qiladi, boshqa har qanday so'rov rad etiladi va `/opt/oshpazim/logs/ssh-deploy.log` hamda syslog'ga (`journalctl -t oshpazim-deploy`) yoziladi (`deploy/tests/ssh-deploy.sh`).
+
+Host kaliti (GitHub'ga `PROD_SSH_KNOWN_HOSTS` uchun): serverda `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` barmoq izini ko'ring, o'z kompyuteringizda `ssh-keyscan -t ed25519 <server IP>` natijasining barmoq izi (`ssh-keyscan … | ssh-keygen -lf -`) bir xil ekanini tekshiring.
+
+### 5.3. GitHub sozlamalari (repo → Settings)
+
+GitHub Free'da private repo uchun environment secret va required reviewers yo'q, shuning uchun hammasi repository darajasida:
+
+- Secrets → Actions: `PROD_SSH_KEY` (`prod-deploy` faylining ichi), `PROD_SSH_KNOWN_HOSTS` (`ssh-keyscan` qatori), `PROD_SSH_HOST` (IP), `PROD_SSH_USER` = `oshpazim`. Keyin `prod-deploy` faylini kompyuterdan o'chiring.
+- Variables → Actions: `PROD_PLATFORM_BOT_USERNAME` (prod platforma boti, `@`siz), `PROD_LANDING_DOMAIN` (domen olingach), ixtiyoriy `PROD_LANDING_PRICE_MONTHLY`, `PROD_LANDING_CONTACT_PHONE`, `PROD_LANDING_CONTACT_TELEGRAM`, `PROD_LANDING_CF_ANALYTICS_TOKEN`. Ular Caddy image'iga yig'ish paytida kiradi: o'zgartirgandan keyin `master`ga yangi commit (yoki ci.yml'ni qayta ishga tushirish) kerak.
+- "Deploy production" workflow'i faqat `master`dan va faqat `sokhibjaynarov` bosganda ishlaydi (tugmaning o'zi tasdiq).
+
+### 5.4. Cloudflare Tunnel
+
+Cloudflare Zero Trust → Networks → Tunnels → Create (Cloudflared, remotely managed), nomi masalan `oshpazim-prod`. Token `.env`dagi `CLOUDFLARE_TUNNEL_TOKEN`ga. Konnektorni serverga o'rnatmang: u compose ichidagi `cloudflared` konteyneri. Public hostname'lar domen olingach qo'shiladi (`DEPLOY.md` → "Domen olingach"). cloudflared serverdan tashqariga ulanadi (7844 port, QUIC/HTTP2), UFW'da kiruvchi port kerak emas.
+
+### 5.5. `.env` va skriptlar
+
+```bash
+# Egasining kompyuterida: deploy/prod/.env.example dan to'ldirilgan nusxa.
+scp -i ~/.ssh/oshpazim-prod prod.env oshpazim@<server>:/opt/oshpazim/.env
+# Serverda (oshpazim):
+chmod 600 /opt/oshpazim/.env
+```
+
+`update.sh` va `ssh-deploy.sh` birinchi marta image'dan olinadi (keyin har muvaffaqiyatli deploy ularni o'zi yangilaydi). Birinchi image uchun qisqa muddatli PAT kerak (`DEPLOY.md` → "Qo'lda deploy"):
+
+```bash
+docker login ghcr.io -u sokhibjaynarov              # parol o'rniga PAT (read:packages, 1 kunlik)
+sha=<master'dagi yashil commit, 40 belgi>
+docker pull ghcr.io/sokhibjaynarov/oshpazim-api:$sha
+id=$(docker create ghcr.io/sokhibjaynarov/oshpazim-api:$sha)
+docker cp "$id:/deploy/update.sh" /opt/oshpazim/update.sh
+docker cp "$id:/deploy/ssh-deploy.sh" /opt/oshpazim/ssh-deploy.sh
+docker rm "$id"
+chmod 755 /opt/oshpazim/update.sh /opt/oshpazim/ssh-deploy.sh
+/opt/oshpazim/update.sh $sha                        # birinchi deploy
+docker logout ghcr.io
+```
+
+Keyin PAT'ni GitHub'da o'chiring.
+
+## 6. O'zgarishlar jurnali
+
+| Sana | Kim | Nima |
+| --- | --- | --- |
+| 2026-12 | Sokhib | Ubuntu 24.04, SSH faqat kalit, UFW (OpenSSH), fail2ban, unattended-upgrades, Docker CE + compose v5.8.1, log rotation 10m × 3 |
+| 2026-12 | Sokhib | Swap: provayderning 512 MB `/swapfile`i 2 GB'ga almashtirildi |

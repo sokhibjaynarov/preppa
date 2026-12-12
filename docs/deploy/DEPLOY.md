@@ -1,0 +1,200 @@
+# Production deploy, zaxira va tiklash
+
+SPEC: "Qurish tartibi" 19b "Production deploy", "Qabul mezonlari" → "Production deploy", "Background job'lar" (NightlyBackup, ResourceCheck). Serverni qo'lda sozlash: `docs/deploy/server-setup.md`. Reja va egasining qarorlari: `docs/superpowers/plans/2026-12-12-production-deploy.md`.
+
+## 1. Qanday ishlaydi
+
+```
+master push (CI yashil) → images job → ghcr.io/sokhibjaynarov/oshpazim-api:<sha>, oshpazim-caddy:<sha>
+"Deploy production" tugmasi → SSH (kalit faqat ssh-deploy.sh'ni ishga tushiradi) → /opt/oshpazim/update.sh <sha>
+  pull → releases/<sha>/ (compose fayli image ichidan) → backup → migrate → up → /health/ready + webhook
+  xato → oldingi reliz; muvaffaqiyat → faqat joriy va oldingi image qoladi
+Tashqaridan: Cloudflare → tunnel (cloudflared) → caddy:80 → api:8080; serverda ochiq port yo'q
+```
+
+Serverdagi fayllar (`/opt/oshpazim`, egasi `oshpazim`):
+
+| Yo'l | Nima |
+| --- | --- |
+| `.env` | sozlamalar va maxfiy kalitlar (600), namuna `deploy/prod/.env.example` |
+| `update.sh`, `ssh-deploy.sh` | har muvaffaqiyatli deploy image'dan yangilaydi |
+| `releases/<sha>/docker-compose.yml` | joriy va oldingi reliz |
+| `state/current`, `state/previous` | joriy va oldingi sha |
+| `logs/deploy.log`, `logs/ssh-deploy.log` | deploy natijalari; rad etilgan SSH so'rovlari |
+| `/var/lib/oshpazim/backups` | shifrlangan zaxiralar (7 kun) |
+
+Konteynerlarni qo'lda boshqarish (serverda, `oshpazim`):
+
+```bash
+cd /opt/oshpazim
+export IMAGE_TAG=$(cat state/current)
+alias dc='docker compose -p oshpazim --env-file .env -f releases/$IMAGE_TAG/docker-compose.yml'
+dc ps
+dc logs --tail 200 api
+dc exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+## 2. Deploy
+
+**Qachon:** faqat kechqurun, yetkazish tugagandan keyin. `update.sh` 08:00–14:00 (Toshkent) oralig'ida `--force`siz rad etadi (BOSHLASH-2 §2). Deploy'dan keyin 5 daqiqalik tekshiruv: `/stats`, test oshpaz bilan test menyu va bitta buyurtma.
+
+### 2.1. Tugma bilan (asosiy yo'l)
+
+GitHub → Actions → "Deploy production" → Run workflow (branch `master`). `sha` bo'sh bo'lsa, `master`ning oxirgi commiti olinadi; boshqa commit uchun 40 belgili sha kiriting. Image'lari GHCR'da bo'lishi kerak: ular faqat CI'si yashil `master` commitlari uchun yig'iladi.
+
+Job faqat `master`dan va faqat `sokhibjaynarov` bosganda ishlaydi. U serverga faqat sha'ni yuboradi; GHCR uchun shu job'ning `GITHUB_TOKEN`i (`packages: read`, job tugagach yaroqsiz) stdin orqali boradi, `ssh-deploy.sh` u bilan vaqtinchalik Docker config'da login qiladi va pull'dan keyin o'chiradi.
+
+### 2.2. Qo'lda (zaxira yo'l)
+
+Serverda doimiy GHCR tokeni yo'q (qaror C1). Qo'lda deploy uchun qisqa muddatli token:
+
+1. GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate: faqat `read:packages`, muddati 1 kun. (Fine-grained token GHCR'da ishlamaydi.)
+2. Serverda:
+
+   ```bash
+   docker login ghcr.io -u sokhibjaynarov        # Password: tokenni qo'ying
+   /opt/oshpazim/update.sh <40 belgili sha>      # 08:00–14:00 da faqat --force bilan
+   docker logout ghcr.io
+   ```
+
+3. GitHub'da tokenni o'chiring.
+
+### 2.3. Qaytish (rollback)
+
+- **Avtomatik:** yangi reliz sog'lom ko'tarilmasa yoki platforma botining webhook'i tekshiruvdan o'tmasa, `update.sh` oldingi relizni o'z compose fayli va lokal image'lari bilan qayta ishga tushiradi va 1 bilan chiqadi (tugma qizil bo'ladi).
+- **Qo'lda:** `/opt/oshpazim/update.sh --rollback` oldingi relizni lokal image'lardan ishga tushiradi: pull yo'q, token kerak emas, migratsiya yo'q.
+- **Baza avtomatik qaytarilmaydi.** Migratsiyalar orqaga mos (CLAUDE.md): eski reliz yangi sxema bilan ishlay oladi. Migratsiyaning o'zi yiqilsa, eski API ishlashda davom etadi; har migratsiya o'z tranzaksiyasida, yiqilgani qaytariladi, oldingilari qoladi. Bazani zaxiradan qaytarish kerak bo'lsa: 4-bo'lim.
+
+## 3. Zaxira
+
+- **NightlyBackup** har kuni 03:30 (Toshkent): `pg_dump --format=custom | age -r <recipient>` → `/var/lib/oshpazim/backups/oshpazim-nightly-YYYY-MM-DD.dump.age`. Xato bo'lsa owner'larga `owner.backup_failed` (sana bo'yicha bir marta), job Monitoring'da "Failed".
+- **Deploy oldidan:** `update.sh` yangi image bilan xuddi shunday zaxira oladi: `oshpazim-predeploy-<vaqt>-<sha12>.dump.age`. Zaxira yiqilsa deploy to'xtaydi.
+- **Saqlash:** 7 kun (eng oxirgisi hech qachon o'chmaydi). R2'ga yuborilmaydi (yuridik masala hal bo'lmagan, egasi 2026-12-12).
+- **Kuzatuv:** oxirgi zaxira 26 soatdan eski bo'lsa `owner.backup_stale`; disk 80% dan oshsa `owner.disk_high` (6 soatda bir marta).
+- **Fayllar** `640`, egasi API foydalanuvchisi (UID 1654), guruhi `oshpazim`: server buzilsa ham faqat recipient bor, ochib bo'lmaydi.
+
+### 3.1. age kaliti (egasining kompyuterida, bir marta)
+
+Kalit jufti serverda yaratilmaydi.
+
+```bash
+# Kompyuteringizda (age: https://github.com/FiloSottile/age; Ubuntu: apt install age, macOS: brew install age)
+age-keygen -o oshpazim-backup.key
+#   Public key: age1…        ← shu qatorni .env'dagi BACKUP_AGE_RECIPIENT ga qo'ying
+```
+
+- `oshpazim-backup.key` (`AGE-SECRET-KEY-1…`) — maxfiy kalit. Uni parol menejeriga (fayl yoki maxfiy eslatma sifatida) saqlang, keyin diskdan o'chiring. Kalit yo'qolsa, birorta zaxira ochilmaydi.
+- Serverga faqat `age1…` (recipient) qo'yiladi: `BACKUP_AGE_RECIPIENT=age1…` `/opt/oshpazim/.env`da, keyin `update.sh <joriy sha> --force` (yoki keyingi deploy) API'ni yangi sozlama bilan qayta yaratadi.
+- Recipient'ni tekshirish: `age-keygen -y oshpazim-backup.key` xuddi shu `age1…`ni chiqaradi.
+
+### 3.2. Zaxirani o'z kompyuteringizga yuklab olish
+
+Ikkinchi joy ulanmaguncha zaxiralarni haftada kamida bir marta o'z kompyuteringizga oling (oylik tiklash sinovi ham shundan boshlanadi):
+
+```bash
+scp -i ~/.ssh/oshpazim-prod "oshpazim@<server>:/var/lib/oshpazim/backups/oshpazim-nightly-$(date +%F).dump.age" ~/oshpazim-backups/
+```
+
+(Bugungi zaxira 03:30 da olinadi; boshqa kun uchun sanani almashtiring. Ro'yxat: `ssh -i ~/.ssh/oshpazim-prod oshpazim@<server> ls -l /var/lib/oshpazim/backups`.)
+
+### 3.3. Ikkinchi joy (uy serveri, Tailscale) — keyinroq
+
+Sozlama bilan yoqiladi, kod tayyor. Production server uydagi nusxalarni o'chira ham, o'qiy ham olmaydi.
+
+1. Ikkala serverda Tailscale; uy serverining Tailscale IP'si (`100.x.y.z`).
+2. Uy serverida `oshpazim-backup` foydalanuvchisi, papka (masalan `/srv/oshpazim-backups`), `rrsync` (rsync paketida). `authorized_keys`:
+
+   ```
+   command="rrsync -wo /srv/oshpazim-backups",restrict ssh-ed25519 AAAA… oshpazim-prod-backup
+   ```
+
+   `-wo` — faqat yozish. Eski nusxalarni uy serveri o'zi tozalaydi (masalan cron: `find /srv/oshpazim-backups -name '*.dump.age' -mtime +60 -delete`).
+3. Production serverida (root): `ssh-keygen -t ed25519 -N "" -C oshpazim-prod-backup -f /etc/oshpazim/backup-mirror/id_ed25519`; `ssh-keyscan -t ed25519 100.x.y.z > /etc/oshpazim/backup-mirror/known_hosts` (barmoq izini uy serverida tekshiring); `chown -R 1654:1654 /etc/oshpazim/backup-mirror; chmod 600 /etc/oshpazim/backup-mirror/*`.
+4. `.env`: `BACKUP_MIRROR_TARGET=oshpazim-backup@100.x.y.z:` → `update.sh <joriy sha> --force`.
+5. Keyingi kechada nusxa uy serverida paydo bo'ladi. Xato bo'lsa `owner.backup_mirror_failed` (6 soatda bir marta); serverdagi nusxa baribir qoladi.
+
+## 4. Bazani zaxiradan tiklash (qo'lda)
+
+Faqat haqiqiy kerak bo'lganda va egasining qarori bilan. Barcha joriy ma'lumot zaxira holatiga qaytadi.
+
+1. **Kerakli zaxirani tanlang** va o'z kompyuteringizga oling (3.2).
+2. **Kompyuteringizda oching:**
+
+   ```bash
+   age --decrypt --identity oshpazim-backup.key --output oshpazim.dump oshpazim-nightly-YYYY-MM-DD.dump.age
+   ```
+
+   (`oshpazim-backup.key` parol menejeridan vaqtincha; ishdan keyin o'chiring.)
+3. **Serverga yuboring:** `scp -i ~/.ssh/oshpazim-prod oshpazim.dump oshpazim@<server>:/tmp/oshpazim.dump`.
+4. **Serverda** (`oshpazim`, 1-bo'limdagi `dc` alias bilan):
+
+   ```bash
+   dc stop cloudflared caddy api                              # mijozlar va webhook'lar to'xtaydi
+   dc run --rm -T --no-deps api backup --label before-restore # hozirgi holatning zaxirasi
+   dc exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
+   dc exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-privileges --exit-on-error' < /tmp/oshpazim.dump
+   dc run --rm -T --no-deps api migrate                       # zaxira eski relizdan bo'lsa
+   dc up -d --wait
+   dc exec -T caddy sh -c 'wget -q -O - --header "Host: $API_DOMAIN" http://127.0.0.1/health/ready'
+   rm /tmp/oshpazim.dump
+   ```
+
+5. Kompyuteringizdagi ochilgan `oshpazim.dump`ni o'chiring. Admin panelda Monitoring va `/stats` ni tekshiring.
+
+Telegram'ga yuborilmay qolgan xabarlar (outbox) zaxira vaqtidagi holatda qaytadi; zaxiradan keyingi buyurtmalar yo'qoladi — oshpazlarni ogohlantiring.
+
+## 5. Oylik tiklash sinovi
+
+Har oy (SPEC "Texnik talablar" → "Zaxira"), egasining kompyuterida, Docker bilan:
+
+1. Oxirgi kechagi zaxirani yuklab oling (3.2 dagi `scp`).
+2. Oching (4-bo'lim, 2-qadam).
+3. Toza PostgreSQL 18 ga tiklang va sanang:
+
+   ```bash
+   docker run -d --name restore-check -e POSTGRES_PASSWORD=check -e POSTGRES_DB=restored \
+     -e POSTGRES_INITDB_ARGS="--encoding=UTF8 --locale-provider=icu --icu-locale=und" \
+     -v "$PWD:/work:ro" postgres:18.7-trixie
+   sleep 5
+   docker exec restore-check pg_restore -U postgres -d restored --no-owner --no-privileges --exit-on-error /work/oshpazim.dump
+   docker exec restore-check psql -U postgres -d restored -c \
+     'select (select max(migration_id) from "__EFMigrationsHistory") as migration, (select count(*) from cooks) as cooks, (select count(*) from orders) as orders, (select max(created_at) from orders) as last_order'
+   docker rm -f restore-check
+   rm oshpazim.dump
+   ```
+
+4. Natija: migratsiya oxirgi relizniki, oshpaz va buyurtmalar soni admin paneldagidek, oxirgi buyurtma zaxira kunidan. Sinov sanasi va natijasini `docs/HANDOFF.md`ga yozing.
+
+CI har PR'da xuddi shu yo'lni test kaliti bilan tekshiradi (`deploy/tests/backup-restore.sh`), lekin haqiqiy kalit va haqiqiy zaxira bilan sinovni faqat siz qila olasiz.
+
+## 6. Domen olingach
+
+Rejada domen o'rniga sozlama qiymatlari turibdi. Domen tanlangach:
+
+1. **Cloudflare:** domen zonasi Cloudflare'da; tunnel `oshpazim-prod` → Public Hostnames: `<API_DOMAIN>`, `<APP_DOMAIN>`, `<ADMIN_DOMAIN>`, `<LANDING_DOMAIN>` → `http://caddy:80`.
+2. **Server `.env`:** `API_DOMAIN`, `APP_DOMAIN`, `ADMIN_DOMAIN`, `LANDING_DOMAIN`; `TELEGRAM_WEBHOOK_BASE_URL=https://<API_DOMAIN>`, `MINIAPP_URL=https://<APP_DOMAIN>/`, `ADMIN_URL=https://<ADMIN_DOMAIN>`.
+3. **GitHub variables:** `PROD_LANDING_DOMAIN`, `PROD_PLATFORM_BOT_USERNAME` (+ narx, kontaktlar, `PROD_LANDING_CF_ANALYTICS_TOKEN`) → yangi `master` build (Caddy image'iga yig'ish paytida kiradi).
+4. **R2 (prod):** rasmlar bucket'i va uning custom domeni (`R2_PUBLIC_BASE_URL`, masalan `https://img.<domen>`), cheklar bucket'i (ommaviy kirishsiz, 100 kunlik lifecycle), API token; `RECEIPTS_ENCRYPTION_KEY` (`openssl rand -base64 32`, oflayn nusxasi bilan).
+5. **Telegram:** prod platforma boti (BotFather, Bot Management yoqilgan), `/setdomain` → `<ADMIN_DOMAIN>` (admin login); har oshpaz botining Main Mini App URL'i (`https://<APP_DOMAIN>/?b=<botId>`) BotFather'da qo'lda.
+6. **Deploy:** `update.sh <joriy sha> --force` yoki tugma → `check-webhook` platforma botining webhook'ini tekshiradi.
+7. **Keyin, alohida PR:** xarita tile'larini o'z serverimiz orqali o'tkazish (OpenFreeMap style JSON'idagi absolyut URL'lar qayta yoziladi).
+
+## 7. Ulanishlar va xotira
+
+| | Chegara |
+| --- | --- |
+| api | 700M, `DOTNET_gcServer=0`, pool 16, Hangfire 8 |
+| postgres | 600M, `shared_buffers=256MB`, `effective_cache_size=768MB`, `work_mem=4MB`, `maintenance_work_mem=64MB`, `max_connections=40` |
+| caddy, cloudflared | 128M dan |
+| `migrate`/`backup`/`check-webhook` | pool 2, Hangfire va hosted service'larsiz |
+
+Eng yomon holat (deploy paytida eski API ishlab turganda): 16 + 8 + 2 + pg_dump 1 + superuser zaxirasi 3 + qo'lda psql 1 = 31 < 40 (`CliTests.ConnectionBudget_StaysUnderPostgresMaxConnections`, `deploy/tests/prod-compose.sh`). RAM yoki disk 80% dan oshsa owner'larga xabar (6 soatda bir marta).
+
+## 8. GitHub Actions daqiqalari (Free: oyiga 2000)
+
+| | Taxminan |
+| --- | --- |
+| PR push (backend, 3 ta web, compose) | ~24 daqiqa |
+| `master` push (+ images) | ~31 daqiqa |
+| Rollback testi (faqat `deploy/**` yoki `ci.yml` o'zgarsa, yoki qo'lda) | ~8 daqiqa |
+| Deploy production | ~2 daqiqa |
