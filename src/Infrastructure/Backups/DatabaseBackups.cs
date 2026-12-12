@@ -10,7 +10,8 @@ public sealed record BackupResult(string FileName, bool Created, IReadOnlyList<s
 
 /// <summary>
 /// Encrypted database backups in <see cref="BackupOptions.Directory"/> (SPEC NightlyBackup): <c>pg_dump | age</c>
-/// into a <c>.tmp</c> file, renamed when complete (a crash never leaves a file that looks whole), mode 600; then the
+/// into a <c>.tmp</c> file, renamed when complete (a crash never leaves a file that looks whole), mode 640 (the host directory's setgid group
+/// <c>oshpazim</c> may read it for <c>scp</c>; the content is encrypted); then the
 /// retention (<see cref="BackupRetention"/>). One nightly file per Tashkent date: a second run that day keeps it.
 /// </summary>
 public sealed class DatabaseBackups(
@@ -60,7 +61,7 @@ public sealed class DatabaseBackups(
 
                 if (!OperatingSystem.IsWindows())
                 {
-                    File.SetUnixFileMode(partial, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                    File.SetUnixFileMode(partial, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead);
                 }
 
                 File.Move(partial, path);

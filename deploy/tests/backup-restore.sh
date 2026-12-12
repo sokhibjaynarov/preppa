@@ -36,10 +36,10 @@ echo "recipient $recipient"
   api backup --label ci-restore-check
 file="$(cd "$work/backups" && ls oshpazim-predeploy-*-ci-restore-check.dump.age)"
 echo "backup $file ($(stat -c %s "$work/backups/$file") bytes, mode $(stat -c %a "$work/backups/$file"))"
-test "$(stat -c %a "$work/backups/$file")" = 600
+test "$(stat -c %a "$work/backups/$file")" = 640
 
 # 3. Encrypted.
-# (Mode 600, owned by the API's user: read inside its image.)
+# (Mode 640, owned by the API's user: read inside its image.)
 as_api sh -c "head -c 21 '/work/backups/$file' | grep -q '^age-encryption.org/v1'" || { echo "not an age file" >&2; exit 1; }
 if as_api grep -q --text 'message_templates' "/work/backups/$file"; then echo "plaintext in the backup" >&2; exit 1; fi
 

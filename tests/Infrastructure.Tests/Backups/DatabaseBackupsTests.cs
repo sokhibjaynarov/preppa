@@ -8,7 +8,7 @@ namespace Oshpazim.Infrastructure.Tests.Backups;
 // Linux only: the backups run in the Linux API container (file modes, shell stand-ins).
 
 /// <summary>
-/// The backup directory: a finished backup only (written as <c>.tmp</c>, renamed), mode 600, one nightly file per date,
+/// The backup directory: a finished backup only (written as <c>.tmp</c>, renamed), mode 640, one nightly file per date,
 /// the retention after each run, and the second location only when configured. Real pg_dump and age are exercised in
 /// CI's compose smoke test (backup → decrypt → <c>pg_restore</c>); here they are shell stand-ins.
 /// </summary>
@@ -31,13 +31,13 @@ public sealed class DatabaseBackupsTests : IDisposable
         NullLogger<DatabaseBackups>.Instance);
 
     [Fact]
-    public async Task Nightly_WritesOneOwnerOnlyFilePerDate()
+    public async Task Nightly_WritesOneFilePerDate_ReadableByTheGroupOnly()
     {
         var first = await Backups().CreateAsync(BackupKind.Nightly, null, CancellationToken.None);
         Assert.True(first.Created);
         Assert.Equal("oshpazim-nightly-2026-12-13.dump.age", first.FileName);
         var path = Path.Combine(_directory, first.FileName);
-        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(path));
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead, File.GetUnixFileMode(path));
         Assert.Empty(Directory.GetFiles(_directory, "*.tmp"));
 
         var again = await Backups().CreateAsync(BackupKind.Nightly, null, CancellationToken.None);
