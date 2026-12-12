@@ -17,13 +17,13 @@
 #
 # Layout (OSHPAZIM_HOME, default /opt/oshpazim): .env (mode 600), releases/<sha>/, state/{current,previous,lock},
 # logs/. Pulls use the default Docker config, or OSHPAZIM_PULL_DOCKER_CONFIG (ssh-deploy.sh: a throwaway login).
-# Tests only: OSHPAZIM_REGISTRY (a local registry), OSHPAZIM_COMPOSE_OVERRIDE (an extra compose file),
+# Tests only: OSHPAZIM_REGISTRY (a local registry), OSHPAZIM_PROJECT, OSHPAZIM_COMPOSE_OVERRIDE (an extra compose file),
 # OSHPAZIM_TASHKENT_HHMM (the clock).
 set -euo pipefail
 
 home="${OSHPAZIM_HOME:-/opt/oshpazim}"
 registry="${OSHPAZIM_REGISTRY:-ghcr.io/sokhibjaynarov}"
-project="oshpazim"
+project="${OSHPAZIM_PROJECT:-oshpazim}"
 
 log() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
 fail() { log "error: $*" >&2; exit 1; }
