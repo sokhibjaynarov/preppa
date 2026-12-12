@@ -1,5 +1,6 @@
 using Hangfire;
 using Hangfire.PostgreSql;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Oshpazim.Api.Owner;
 using Oshpazim.Infrastructure.Backups;
@@ -28,7 +29,7 @@ public sealed class JobsOptions
 /// Hangfire (SPEC "Texnologiyalar": recurring jobs, retries, own dashboard, no Redis) with its tables in PostgreSQL
 /// (schema <c>hangfire</c>). Recurring jobs, in UTC (Tashkent is a fixed +05:00): CloseDeadlines, DeadlineReminders
 /// and NightlyOwnerReport (sends once its configured time has come) every minute, RefreshStatsView and
-/// WebhookHealthCheck every 5 minutes, CleanupExpiredLinks at 04:00 Tashkent, GenerateInvoices daily at 03:00 and TrialAndDueChecks daily at 09:00 Tashkent (step 11), NightlyBackup daily at 03:30 Tashkent (Production deploy). The scheduler polls every 5 s, so a
+/// WebhookHealthCheck every 5 minutes, CleanupExpiredLinks at 04:00 Tashkent, GenerateInvoices daily at 03:00 and TrialAndDueChecks daily at 09:00 Tashkent (step 11), NightlyBackup daily at 03:30 Tashkent and ResourceCheck every 5 minutes (Production deploy). The scheduler polls every 5 s, so a
 /// minute job starts within seconds of its minute. The dashboard is at <c>/api/admin/hangfire</c>, owner only
 /// (<see cref="Admin.HangfireDashboard"/>).
 /// </summary>
@@ -55,6 +56,9 @@ public static class Jobs
         services.AddSingleton<Billing.TrialAndDueChecksJob>();
         services.AddOshpazimBackups();
         services.AddSingleton<Backups.NightlyBackupJob>();
+        services.AddOptions<Monitoring.ResourceCheckOptions>().BindConfiguration(Monitoring.ResourceCheckOptions.SectionName);
+        services.TryAddSingleton<Monitoring.IServerResources, Monitoring.HostResources>();
+        services.AddSingleton<Monitoring.ResourceCheckJob>();
 
         services.AddOptions<JobsOptions>().BindConfiguration(JobsOptions.SectionName);
         var options = configuration.GetSection(JobsOptions.SectionName).Get<JobsOptions>() ?? new JobsOptions();
@@ -125,6 +129,8 @@ public sealed class RecurringJobsRegistrar(IRecurringJobManager jobs) : IHostedS
             Receipts.ReceiptStoreCheckJob.Id, job => job.RunAsync(CancellationToken.None), Receipts.ReceiptStoreCheckJob.Cron, utc);
         jobs.AddOrUpdate<Backups.NightlyBackupJob>(
             Backups.NightlyBackupJob.Id, job => job.RunAsync(CancellationToken.None), Backups.NightlyBackupJob.Cron, utc);
+        jobs.AddOrUpdate<Monitoring.ResourceCheckJob>(
+            Monitoring.ResourceCheckJob.Id, job => job.RunAsync(CancellationToken.None), Monitoring.ResourceCheckJob.Cron, utc);
         return Task.CompletedTask;
     }
 

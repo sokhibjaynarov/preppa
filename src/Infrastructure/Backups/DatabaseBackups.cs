@@ -101,6 +101,15 @@ public sealed class DatabaseBackups(
             .ToList();
     }
 
+    /// <summary>When the newest backup file was written (its file time), or null without any.</summary>
+    public DateTimeOffset? NewestWrittenAt()
+    {
+        var files = List();
+        return files.Count == 0
+            ? null
+            : files.Max(file => new DateTimeOffset(File.GetLastWriteTimeUtc(Path.Combine(options.Value.Directory, file.Name)), TimeSpan.Zero));
+    }
+
     private List<string> Prune(BackupOptions settings, DateTimeOffset now)
     {
         var deleted = new List<string>();
