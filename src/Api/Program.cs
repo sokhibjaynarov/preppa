@@ -27,6 +27,13 @@ if (args is ["check-images", var imagePath])
     return;
 }
 
+// Deploy commands (deploy/update.sh): migrate, check-webhook. No web host, no Hangfire, no hosted services.
+if (Oshpazim.Api.Cli.Cli.Handles(args))
+{
+    Environment.ExitCode = await Oshpazim.Api.Cli.Cli.RunAsync(args);
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Errors go to Sentry when Sentry:Dsn is set (env Sentry__Dsn); without a DSN the SDK stays off.

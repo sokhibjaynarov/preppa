@@ -15,6 +15,12 @@ public sealed class JobsOptions
 
     /// <summary>Run the Hangfire server (the workers) in this process.</summary>
     public bool RunServer { get; set; } = true;
+
+    /// <summary>
+    /// Hangfire's own connection pool (its storage opens connections from the connection string, apart from the API's
+    /// data source). Production: API 16 + Hangfire 8 under <c>max_connections = 40</c> (SPEC "Production deploy").
+    /// </summary>
+    public int MaxPoolSize { get; set; } = 8;
 }
 
 /// <summary>
@@ -59,8 +65,8 @@ public static class Jobs
             .UseSimpleAssemblyNameTypeSerializer()
             .UseRecommendedSerializerSettings()
             .UsePostgreSqlStorage(
-                bootstrap => bootstrap.UseNpgsqlConnection(
-                    serviceProvider.GetRequiredService<IOptions<ConnectionStringOptions>>().Value.Postgres),
+                bootstrap => bootstrap.UseNpgsqlConnection(HangfireConnectionString(
+                    serviceProvider.GetRequiredService<IOptions<ConnectionStringOptions>>().Value.Postgres, options.MaxPoolSize)),
                 new PostgreSqlStorageOptions { SchemaName = "hangfire", PrepareSchemaIfNecessary = true }));
         if (options.RunServer)
         {
@@ -74,6 +80,10 @@ public static class Jobs
         services.AddHostedService<RecurringJobsRegistrar>();
         return services;
     }
+
+    /// <summary>The connection string for Hangfire's storage: its pool capped at <paramref name="maxPoolSize"/>.</summary>
+    public static string HangfireConnectionString(string connectionString, int maxPoolSize) =>
+        new Npgsql.NpgsqlConnectionStringBuilder(connectionString) { MaxPoolSize = maxPoolSize }.ConnectionString;
 }
 
 /// <summary>Adds or updates the recurring jobs when the app starts (after the migrations ran).</summary>
