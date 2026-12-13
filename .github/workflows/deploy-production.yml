@@ -1,0 +1,81 @@
+name: Deploy production
+
+# The owner's button (SPEC "Production deploy", docs/deploy/DEPLOY.md). Pressing it is the approval: GitHub Free has
+# no required reviewers or environment secrets for a private repository, so there is no environment here; the job
+# runs only from master and only for the owner. The server's deploy key may run nothing but
+# /opt/oshpazim/ssh-deploy.sh, which takes only the commit sha (update.sh refuses 08:00-14:00 Tashkent).
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Commit to deploy (40 characters; empty: the master commit this run starts from). Its images must be in GHCR."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to production
+    if: github.ref == 'refs/heads/master' && github.actor == 'sokhibjaynarov' && github.triggering_actor == 'sokhibjaynarov'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Commit
+        id: commit
+        env:
+          INPUT_SHA: ${{ inputs.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          sha="${INPUT_SHA:-$HEAD_SHA}"
+          if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::sha must be 40 lowercase hex characters"
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Deploying $sha"
+
+      # The images exist only for a master commit whose CI was green (ci.yml: images needs backend, web, compose).
+      - name: Images exist in GHCR
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin >/dev/null
+          for image in oshpazim-api oshpazim-caddy; do
+            docker manifest inspect "ghcr.io/sokhibjaynarov/$image:$SHA" >/dev/null \
+              || { echo "::error::ghcr.io/sokhibjaynarov/$image:$SHA not found (is CI green on master for this commit?)"; exit 1; }
+          done
+          docker logout ghcr.io >/dev/null
+
+      - name: SSH key and pinned host key
+        env:
+          PROD_SSH_KEY: ${{ secrets.PROD_SSH_KEY }}
+          PROD_SSH_KNOWN_HOSTS: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$PROD_SSH_KEY" > ~/.ssh/id_prod
+          chmod 600 ~/.ssh/id_prod
+          printf '%s\n' "$PROD_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      # The command sent is only the sha; the GHCR token (this job's GITHUB_TOKEN, packages: read, valid until the job
+      # ends) goes on stdin for a throwaway login on the server.
+      - name: Deploy (update.sh on the server)
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+          PROD_SSH_HOST: ${{ secrets.PROD_SSH_HOST }}
+          PROD_SSH_USER: ${{ secrets.PROD_SSH_USER }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s\n' "$GHCR_TOKEN" | ssh -i ~/.ssh/id_prod -o StrictHostKeyChecking=yes -o BatchMode=yes \
+            -o ServerAliveInterval=30 "$PROD_SSH_USER@$PROD_SSH_HOST" "$SHA"
+
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/id_prod

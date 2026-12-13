@@ -1,0 +1,46 @@
+name: Deploy rollback test
+
+# deploy/tests/update-rollback.sh: update.sh against a local registry (good → broken, rolled back → good → --rollback).
+# About 8 minutes of Actions time (GitHub Free: 2000 a month), so only when the deploy scripts or the CI workflow
+# change, and by hand.
+on:
+  pull_request:
+    paths:
+      - "deploy/**"
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/deploy-rollback-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rollback-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rollback:
+    name: update.sh deploys, rolls back and cleans up
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      # Not the default builder: the test's own `docker build`s (FROM the API image) must use the local daemon.
+      - uses: docker/setup-buildx-action@v4
+        id: buildx
+        with:
+          use: false
+
+      - name: API image (cached by the master builds)
+        uses: docker/build-push-action@v7
+        with:
+          builder: ${{ steps.buildx.outputs.name }}
+          context: .
+          file: src/Api/Dockerfile
+          load: true
+          tags: oshpazim-api:rollback-test
+          cache-from: type=gha,scope=api
+
+      - name: update.sh end to end
+        run: deploy/tests/update-rollback.sh oshpazim-api:rollback-test

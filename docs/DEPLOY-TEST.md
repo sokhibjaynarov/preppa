@@ -1,10 +1,10 @@
 # Test serveri: sozlash va deploy
 
-Test serveri: API, Mini App va admin panel bitta mashinada, `master`ga merge bo'lganda o'zi yangilanadi. Dizayn: `docs/superpowers/specs/2026-12-05-test-server-deploy-design.md`.
+Test serveri: API, Mini App va admin panel bitta mashinada, `staging`ga merge bo'lganda o'zi yangilanadi (2026-12-13 gacha `master`dan edi; `master` endi production: `docs/deploy/DEPLOY.md`). Dizayn: `docs/superpowers/specs/2026-12-05-test-server-deploy-design.md`.
 
 Ikki variant:
 - **A variant (1–10-bandlar):** oq IP'li server (Oracle Cloud Always Free). Caddy sertifikatni o'zi oladi, CI SSH orqali deploy qiladi.
-- **B variant (11-band):** oq IP'siz kompyuter (masalan uydagi desktop). Cloudflare Tunnel domenlarni Caddy'ga olib keladi, kompyuter `master`ni o'zi tekshirib deploy qiladi. Hozirgi test serveri shu variantda: `neutron.uz` subdomenlari.
+- **B variant (11-band):** oq IP'siz kompyuter (masalan uydagi desktop). Cloudflare Tunnel domenlarni Caddy'ga olib keladi, kompyuter `staging`ni o'zi tekshirib deploy qiladi. Hozirgi test serveri shu variantda: `neutron.uz` subdomenlari.
 
 > **Faqat test ma'lumotlari.** Test serveri production emas (zaxira, uzluksiz ishlash yo'q; A variantda server xorijda). Haqiqiy mijozlarning ismi, telefoni va manzili O'zbekistondagi serverda turishi kerak (SPEC "Hosting"). Bu serverga faqat o'zingiz va sinovchilar kiradi.
 >
@@ -132,7 +132,7 @@ ssh-keyscan <server-ip>          # DEPLOY_KNOWN_HOSTS ga
 
 GitHub → repo → Settings:
 - **Environments → New environment** `test-server`:
-  - **Deployment branches and tags → Selected branches and tags** → faqat `master`. Aks holda har qanday branch'dagi workflow kalitni o'qiy olardi.
+  - **Deployment branches and tags → Selected branches and tags** → faqat `staging`. Aks holda har qanday branch'dagi workflow kalitni o'qiy olardi.
   - Environment secrets:
     - `DEPLOY_SSH_KEY` — yuqoridagi private kalit;
     - `DEPLOY_KNOWN_HOSTS` — `ssh-keyscan` chiqishi;
@@ -140,7 +140,7 @@ GitHub → repo → Settings:
     - `DEPLOY_USER` — `deploy`.
 - **Secrets and variables → Actions → Variables** → `DEPLOY_ENABLED` = `true`.
 
-Shundan keyin `master`ga har merge: CI (build, test, smoke) yashil bo'lsa, `Deploy to the test server` job'i serverda `deploy/deploy.sh <commit>`ni ishga tushiradi (image'larni yig'adi, migratsiyalar API startida qo'llanadi, health tekshiriladi). Job qizil bo'lsa, server oldingi konteynerlarda qolishi mumkin: `docker compose -f deploy/docker-compose.yml logs api`.
+Shundan keyin `staging`ga har merge: CI (build, test, smoke) yashil bo'lsa, `Deploy to the test server` job'i serverda `deploy/deploy.sh <commit>`ni ishga tushiradi (image'larni yig'adi, migratsiyalar API startida qo'llanadi, health tekshiriladi). Job qizil bo'lsa, server oldingi konteynerlarda qolishi mumkin: `docker compose -f deploy/docker-compose.yml logs api`.
 
 Deploy'ni vaqtincha o'chirish: `DEPLOY_ENABLED` ni `false` qiling.
 
@@ -251,7 +251,7 @@ systemctl --user daemon-reload
 systemctl --user enable --now oshpazim-deploy.timer
 ```
 
-Har 2 daqiqada `deploy/poll-deploy.sh` `master`ning oxirgi commit'ini so'raydi. Shu commit uchun CI (`ci.yml`, push) yashil tugagan bo'lsa, `deploy/deploy.sh <sha>` ishga tushadi: checkout, build, `up --wait`, health. CI qizil bo'lsa commit o'tkazib yuboriladi. Deploy yiqilsa, o'sha commit qayta urinilmaydi: keyingi commit yoki `deploy/poll-deploy.sh --retry`. CI'dagi SSH `deploy` job'i bu variantda kerak emas (`DEPLOY_ENABLED` yoqilmaydi).
+Har 2 daqiqada `deploy/poll-deploy.sh` `staging`ning oxirgi commit'ini so'raydi (boshqa branch: `OSHPAZIM_DEPLOY_BRANCH`, systemd'da `systemctl --user edit oshpazim-deploy.service` → `[Service]` `Environment=OSHPAZIM_DEPLOY_BRANCH=<branch>`). Shu commit uchun CI (`ci.yml`, push) yashil tugagan bo'lsa, `deploy/deploy.sh <sha>` ishga tushadi: checkout, build, `up --wait`, health. CI qizil bo'lsa commit o'tkazib yuboriladi. Deploy yiqilsa, o'sha commit qayta urinilmaydi: keyingi commit yoki `deploy/poll-deploy.sh --retry`. CI'dagi SSH `deploy` job'i bu variantda kerak emas (`DEPLOY_ENABLED` yoqilmaydi).
 
 ```bash
 journalctl --user -u oshpazim-deploy -f        # deploy log'i

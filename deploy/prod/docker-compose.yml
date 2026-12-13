@@ -1,0 +1,137 @@
+# Production stack (SPEC "Production deploy"; docs/deploy/DEPLOY.md). Images come from GHCR, built by GitHub Actions:
+# nothing is built on the server. This file ships inside the API image (/deploy) and deploy/prod/update.sh extracts it
+# per release to /opt/oshpazim/releases/<sha>/, so a rollback starts the previous release with its own file.
+#
+# No service publishes a port: Docker's published ports bypass UFW, and the only way in is the Cloudflare Tunnel
+# (cloudflared → caddy:80, plain HTTP; Cloudflare terminates TLS). Health checks run inside the containers.
+#
+# Memory (2 GB RAM, 2 GB swap): api 700M, postgres 600M, caddy 128M, cloudflared 128M.
+# Connections (max_connections 40): API pool 16 + Hangfire 8 + a one-off deploy command 2 + its pg_dump 1
+# + superuser_reserved_connections 3 (CliTests.ConnectionBudget_StaysUnderPostgresMaxConnections).
+#
+# Usage (through update.sh): docker compose -p oshpazim --env-file /opt/oshpazim/.env -f <release>/docker-compose.yml …
+# IMAGE_TAG (the commit) is set by update.sh; OSHPAZIM_REGISTRY only by CI's rollback test (a local registry).
+
+name: oshpazim
+
+services:
+  postgres:
+    # Debian (glibc), release pinned: a silent glibc/ICU upgrade would change collation versions under text indexes.
+    image: postgres:18.7-trixie
+    restart: unless-stopped
+    command:
+      - postgres
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - effective_cache_size=768MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=64MB
+      - -c
+      - max_connections=40
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      # ICU root collation (case-insensitive order for Uzbek Latin and Russian names); applied when the volume is created.
+      POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale-provider=icu --icu-locale=und
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    mem_limit: 600m
+    # Parallel query workers use /dev/shm (Docker's default is 64 MB).
+    shm_size: 128m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready --host=127.0.0.1 --username=$${POSTGRES_USER} --dbname=$${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+  api:
+    image: ${OSHPAZIM_REGISTRY:-ghcr.io/sokhibjaynarov}/oshpazim-api:${IMAGE_TAG:?IMAGE_TAG is set by update.sh}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 700m
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      # Workstation GC: Server GC keeps a heap per core and sizes itself for throughput, not for 700 MB.
+      DOTNET_gcServer: "0"
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Maximum Pool Size=16
+      Jobs__MaxPoolSize: "8"
+      # update.sh applies migrations with the `migrate` command before the new API starts, while the old one still runs.
+      Database__ApplyMigrationsOnStartup: "false"
+      Sentry__Dsn: ${SENTRY_DSN:-}
+      Telegram__TokenEncryptionKey: ${TELEGRAM_TOKEN_ENCRYPTION_KEY:?TELEGRAM_TOKEN_ENCRYPTION_KEY is required}
+      Telegram__PlatformBotToken: ${TELEGRAM_PLATFORM_BOT_TOKEN:?TELEGRAM_PLATFORM_BOT_TOKEN is required}
+      # Domain-dependent (docs/deploy/DEPLOY.md, "Domen olingach"): empty until the domain is chosen.
+      Telegram__WebhookBaseUrl: ${TELEGRAM_WEBHOOK_BASE_URL:-}
+      Telegram__MiniAppUrl: ${MINIAPP_URL:-}
+      Admin__PanelUrl: ${ADMIN_URL:-}
+      Auth__JwtSigningKey: ${JWT_SIGNING_KEY:?JWT_SIGNING_KEY is required}
+      Auth__BootstrapOwnerTelegramId: ${OWNER_TELEGRAM_ID:-}
+      R2__AccountId: ${R2_ACCOUNT_ID:-}
+      R2__AccessKeyId: ${R2_ACCESS_KEY_ID:-}
+      R2__SecretAccessKey: ${R2_SECRET_ACCESS_KEY:-}
+      R2__Bucket: ${R2_BUCKET:-}
+      R2__PublicBaseUrl: ${R2_PUBLIC_BASE_URL:-}
+      Receipts__Bucket: ${R2_RECEIPTS_BUCKET:-}
+      Receipts__EncryptionKey: ${RECEIPTS_ENCRYPTION_KEY:-}
+      Receipts__EncryptionKeyId: ${RECEIPTS_ENCRYPTION_KEY_ID:-1}
+      Receipts__PreviousEncryptionKeys: ${RECEIPTS_PREVIOUS_ENCRYPTION_KEYS:-}
+      Maps__StyleUrl: ${MAPS_STYLE_URL:-https://tiles.openfreemap.org/styles/liberty}
+      # NightlyBackup: only the owner's age public key is on the server (docs/deploy/DEPLOY.md, "age kaliti").
+      Backup__Directory: /backups
+      Backup__AgeRecipient: ${BACKUP_AGE_RECIPIENT:?BACKUP_AGE_RECIPIENT (age1…) is required}
+      # Second location (home server over Tailscale); empty: off.
+      Backup__Mirror__Target: ${BACKUP_MIRROR_TARGET:-}
+      # RAM and disk above 80% alert the owners; the disk is measured on the backup directory (the host's root fs).
+      Monitoring__Resources__Enabled: "true"
+      Monitoring__Resources__DiskPath: /backups
+    volumes:
+      # Owned by the API's user (UID 1654) on the host: docs/deploy/server-setup.md.
+      - ${BACKUP_DIR:-/var/lib/oshpazim/backups}:/backups
+      - ${BACKUP_MIRROR_DIR:-/etc/oshpazim/backup-mirror}:/backup-mirror:ro
+
+  caddy:
+    image: ${OSHPAZIM_REGISTRY:-ghcr.io/sokhibjaynarov}/oshpazim-caddy:${IMAGE_TAG:?IMAGE_TAG is set by update.sh}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    mem_limit: 128m
+    environment:
+      # Plain HTTP on :80 inside the compose network; the tunnel is the only client.
+      SITE_PREFIX: "http://"
+      API_DOMAIN: ${API_DOMAIN:?API_DOMAIN is required}
+      APP_DOMAIN: ${APP_DOMAIN:?APP_DOMAIN is required}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:?ADMIN_DOMAIN is required}
+      LANDING_DOMAIN: ${LANDING_DOMAIN:?LANDING_DOMAIN is required}
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null --header \"Host: $${API_DOMAIN}\" http://127.0.0.1/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.0
+    restart: unless-stopped
+    depends_on:
+      - caddy
+    mem_limit: 128m
+    # A remotely managed tunnel: its public hostnames (the four domains → http://caddy:80) are set in Cloudflare.
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?CLOUDFLARE_TUNNEL_TOKEN is required}
+
+volumes:
+  postgres-data:
+  caddy-data:
+  caddy-config:

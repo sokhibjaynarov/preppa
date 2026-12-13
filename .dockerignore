@@ -13,6 +13,8 @@ docs/
 web/
 tests/
 deploy/
+# The production bundle ships inside the API image (/deploy).
+!deploy/prod/
 **/.env
 **/.env.*
 *.md

@@ -20,10 +20,25 @@ RUN dotnet publish src/Api/Oshpazim.Api.csproj \
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 
-# curl is used only by the container health check.
+# curl: the container health check. NightlyBackup and the deploy's `backup` command (SPEC "Production deploy"):
+# pg_dump of the server's major version (18, from the PostgreSQL apt repository: Ubuntu's own is older), age (the
+# owner's public key encrypts each dump), rsync and ssh (the optional copy to the second location).
 RUN apt-get update \
-    && apt-get install --yes --no-install-recommends curl \
-    && rm -rf /var/lib/apt/lists/*
+    && apt-get install --yes --no-install-recommends curl ca-certificates \
+    && install -d /usr/share/postgresql-common/pgdg \
+    && curl --fail --silent --show-error --location -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+        https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+    && . /etc/os-release \
+    && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
+        > /etc/apt/sources.list.d/pgdg.list \
+    && apt-get update \
+    && apt-get install --yes --no-install-recommends postgresql-client-18 age rsync openssh-client \
+    && rm -rf /var/lib/apt/lists/* \
+    && pg_dump --version | grep -q ' 18\.' \
+    && age --version
+
+# The production deploy bundle (compose file, update.sh, ssh-deploy.sh): update.sh extracts it per release.
+COPY deploy/prod/ /deploy/
 
 WORKDIR /app
 COPY --from=build /app ./

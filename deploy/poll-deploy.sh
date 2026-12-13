@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Pull-based auto deploy for a test server without a public IP (docs/DEPLOY-TEST.md, "B variant"): GitHub cannot reach
 # the machine, so the machine asks GitHub. A systemd timer (deploy/systemd/oshpazim-deploy.timer) runs this every
-# 2 minutes. It deploys the newest master commit once CI's workflow run for that commit's push has finished green
-# (backend, web, compose; the SSH deploy job is skipped and does not count against it).
+# 2 minutes. It deploys the newest commit of the staging branch (OSHPAZIM_DEPLOY_BRANCH, default staging; master goes to
+# production) once CI's workflow run for that commit's push has finished green (backend, web, compose; the skipped jobs
+# do not count against it).
 #
 # Usage: deploy/poll-deploy.sh            one check, deploy if there is a new green commit
 #        deploy/poll-deploy.sh --retry    also retry a commit whose deploy failed before
@@ -17,12 +18,17 @@ main() {
   local workflow="ci.yml"
   local token_file="${OSHPAZIM_DEPLOY_TOKEN_FILE:-$HOME/.config/oshpazim-deploy/github-token}"
   local state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/oshpazim-deploy"
+  local branch="${OSHPAZIM_DEPLOY_BRANCH:-staging}"
   local retry=no
   [ "${1:-}" = "--retry" ] && retry=yes
 
   if [ ! -r "$token_file" ]; then
     echo "token file $token_file is missing (docs/DEPLOY-TEST.md)" >&2
     exit 1
+  fi
+  if ! [[ "$branch" =~ ^[A-Za-z0-9._-]{1,100}$ ]]; then
+    echo "OSHPAZIM_DEPLOY_BRANCH must be a plain branch name" >&2
+    exit 2
   fi
   mkdir -p "$state_dir"
 
@@ -34,9 +40,9 @@ main() {
   fi
 
   local sha
-  sha=$(github "repos/$repo/commits/master" | json 'd["sha"]')
+  sha=$(github "repos/$repo/commits/$branch" | json 'd["sha"]')
   if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
-    echo "unexpected master sha from GitHub" >&2
+    echo "unexpected $branch sha from GitHub" >&2
     exit 1
   fi
 
@@ -59,13 +65,13 @@ main() {
   fi
   if [ "$conclusion" != "success" ]; then
     if [ "$(cat "$state_dir/skipped" 2>/dev/null || true)" != "$sha" ]; then
-      echo "master $sha: CI concluded '$conclusion', not deploying"
+      echo "$branch $sha: CI concluded '$conclusion', not deploying"
       echo "$sha" >"$state_dir/skipped"
     fi
     return 0
   fi
 
-  echo "master $sha: CI green, deploying"
+  echo "$branch $sha: CI green, deploying"
   local repo_dir
   repo_dir="$(cd "$(dirname "$0")/.." && pwd)"
   # deploy.sh checks the commit out (git writes new files, so the running script is not changed under bash), starts

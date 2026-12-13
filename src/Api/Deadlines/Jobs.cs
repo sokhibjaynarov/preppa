@@ -1,7 +1,9 @@
 using Hangfire;
 using Hangfire.PostgreSql;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Oshpazim.Api.Owner;
+using Oshpazim.Infrastructure.Backups;
 using Oshpazim.Infrastructure.Persistence;
 
 namespace Oshpazim.Api.Deadlines;
@@ -15,13 +17,19 @@ public sealed class JobsOptions
 
     /// <summary>Run the Hangfire server (the workers) in this process.</summary>
     public bool RunServer { get; set; } = true;
+
+    /// <summary>
+    /// Hangfire's own connection pool (its storage opens connections from the connection string, apart from the API's
+    /// data source). Production: API 16 + Hangfire 8 under <c>max_connections = 40</c> (SPEC "Production deploy").
+    /// </summary>
+    public int MaxPoolSize { get; set; } = 8;
 }
 
 /// <summary>
 /// Hangfire (SPEC "Texnologiyalar": recurring jobs, retries, own dashboard, no Redis) with its tables in PostgreSQL
 /// (schema <c>hangfire</c>). Recurring jobs, in UTC (Tashkent is a fixed +05:00): CloseDeadlines, DeadlineReminders
 /// and NightlyOwnerReport (sends once its configured time has come) every minute, RefreshStatsView and
-/// WebhookHealthCheck every 5 minutes, CleanupExpiredLinks at 04:00 Tashkent, GenerateInvoices daily at 03:00 and TrialAndDueChecks daily at 09:00 Tashkent (step 11). The scheduler polls every 5 s, so a
+/// WebhookHealthCheck every 5 minutes, CleanupExpiredLinks at 04:00 Tashkent, GenerateInvoices daily at 03:00 and TrialAndDueChecks daily at 09:00 Tashkent (step 11), NightlyBackup daily at 03:30 Tashkent and ResourceCheck every 5 minutes (Production deploy). The scheduler polls every 5 s, so a
 /// minute job starts within seconds of its minute. The dashboard is at <c>/api/admin/hangfire</c>, owner only
 /// (<see cref="Admin.HangfireDashboard"/>).
 /// </summary>
@@ -46,6 +54,11 @@ public static class Jobs
         services.AddSingleton<Billing.GenerateInvoicesJob>();
         services.AddSingleton<Billing.TrialAndDueChecks>();
         services.AddSingleton<Billing.TrialAndDueChecksJob>();
+        services.AddOshpazimBackups();
+        services.AddSingleton<Backups.NightlyBackupJob>();
+        services.AddOptions<Monitoring.ResourceCheckOptions>().BindConfiguration(Monitoring.ResourceCheckOptions.SectionName);
+        services.TryAddSingleton<Monitoring.IServerResources, Monitoring.HostResources>();
+        services.AddSingleton<Monitoring.ResourceCheckJob>();
 
         services.AddOptions<JobsOptions>().BindConfiguration(JobsOptions.SectionName);
         var options = configuration.GetSection(JobsOptions.SectionName).Get<JobsOptions>() ?? new JobsOptions();
@@ -59,8 +72,8 @@ public static class Jobs
             .UseSimpleAssemblyNameTypeSerializer()
             .UseRecommendedSerializerSettings()
             .UsePostgreSqlStorage(
-                bootstrap => bootstrap.UseNpgsqlConnection(
-                    serviceProvider.GetRequiredService<IOptions<ConnectionStringOptions>>().Value.Postgres),
+                bootstrap => bootstrap.UseNpgsqlConnection(HangfireConnectionString(
+                    serviceProvider.GetRequiredService<IOptions<ConnectionStringOptions>>().Value.Postgres, options.MaxPoolSize)),
                 new PostgreSqlStorageOptions { SchemaName = "hangfire", PrepareSchemaIfNecessary = true }));
         if (options.RunServer)
         {
@@ -74,6 +87,10 @@ public static class Jobs
         services.AddHostedService<RecurringJobsRegistrar>();
         return services;
     }
+
+    /// <summary>The connection string for Hangfire's storage: its pool capped at <paramref name="maxPoolSize"/>.</summary>
+    public static string HangfireConnectionString(string connectionString, int maxPoolSize) =>
+        new Npgsql.NpgsqlConnectionStringBuilder(connectionString) { MaxPoolSize = maxPoolSize }.ConnectionString;
 }
 
 /// <summary>Adds or updates the recurring jobs when the app starts (after the migrations ran).</summary>
@@ -110,6 +127,10 @@ public sealed class RecurringJobsRegistrar(IRecurringJobManager jobs) : IHostedS
         jobs.AddOrUpdate<ReceiptDeletionsJob>(ReceiptDeletionsJob.Id, job => job.RunAsync(CancellationToken.None), ReceiptDeletionsJob.Cron, utc);
         jobs.AddOrUpdate<Receipts.ReceiptStoreCheckJob>(
             Receipts.ReceiptStoreCheckJob.Id, job => job.RunAsync(CancellationToken.None), Receipts.ReceiptStoreCheckJob.Cron, utc);
+        jobs.AddOrUpdate<Backups.NightlyBackupJob>(
+            Backups.NightlyBackupJob.Id, job => job.RunAsync(CancellationToken.None), Backups.NightlyBackupJob.Cron, utc);
+        jobs.AddOrUpdate<Monitoring.ResourceCheckJob>(
+            Monitoring.ResourceCheckJob.Id, job => job.RunAsync(CancellationToken.None), Monitoring.ResourceCheckJob.Cron, utc);
         return Task.CompletedTask;
     }
 

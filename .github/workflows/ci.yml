@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main, master]
+    # staging: the test server (deploy/poll-deploy.sh); master: production images.
+    branches: [main, master, staging]
   pull_request:
 
 permissions:
@@ -10,7 +11,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  # A new push cancels a running PR build; on master it waits, so a deploy is never cut off half-way.
+  # A new push cancels a running PR build; on master and staging it waits, so a deploy is never cut off half-way.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -169,6 +170,18 @@ jobs:
           echo "collation check: $result"
           test "$result" = "t"
 
+      - name: Backup is encrypted and restores (backup command → age → pg_restore into a fresh PostgreSQL 18)
+        run: deploy/tests/backup-restore.sh oshpazim-api:local docker compose
+
+      - name: Production compose file (no ports, memory limits, PostgreSQL settings, pools)
+        run: deploy/tests/prod-compose.sh
+
+      - name: Deploy key's forced command takes only a 40-character sha (deploy/prod/ssh-deploy.sh)
+        run: deploy/tests/ssh-deploy.sh
+
+      - name: update.sh refuses a bad sha and the 08:00-14:00 window before touching Docker
+        run: deploy/tests/update-args.sh
+
       - name: Container logs
         if: failure()
         run: docker compose logs
@@ -177,11 +190,100 @@ jobs:
         if: always()
         run: docker compose down --volumes
 
+  images:
+    name: Production images (GHCR)
+    # Only a green master push: images are built here and never on the production server (SPEC "Production deploy").
+    needs: [backend, web, compose]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: API image (with the production deploy bundle in /deploy)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: src/Api/Dockerfile
+          platforms: linux/amd64
+          push: true
+          provenance: false
+          tags: ghcr.io/sokhibjaynarov/oshpazim-api:${{ github.sha }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+
+      - name: Caddy image (Mini App, admin and landing production builds)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/caddy/Dockerfile
+          platforms: linux/amd64
+          push: true
+          provenance: false
+          tags: ghcr.io/sokhibjaynarov/oshpazim-caddy:${{ github.sha }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          # Repository variables (docs/deploy/DEPLOY.md, "Domen olingach"); until the domain is chosen the landing
+          # page's canonical URL is a placeholder.
+          build-args: |
+            PLATFORM_BOT_USERNAME=${{ vars.PROD_PLATFORM_BOT_USERNAME }}
+            LANDING_SITE_URL=${{ vars.PROD_LANDING_DOMAIN && format('https://{0}', vars.PROD_LANDING_DOMAIN) || 'https://oshpazim.invalid' }}
+            LANDING_PRICE_MONTHLY=${{ vars.PROD_LANDING_PRICE_MONTHLY }}
+            LANDING_CONTACT_PHONE=${{ vars.PROD_LANDING_CONTACT_PHONE }}
+            LANDING_CONTACT_TELEGRAM=${{ vars.PROD_LANDING_CONTACT_TELEGRAM }}
+            LANDING_CF_ANALYTICS_TOKEN=${{ vars.PROD_LANDING_CF_ANALYTICS_TOKEN }}
+          cache-from: type=gha,scope=caddy
+          cache-to: type=gha,scope=caddy,mode=max
+
+      # The run's Summary page shows what is ready and the link to the owner's deploy button (deploy-production.yml).
+      - name: Ready for production (Summary)
+        env:
+          SHA: ${{ github.sha }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          {
+            echo "## ✅ Prod'ga tayyor: \`${SHA:0:12}\`"
+            echo
+            echo "- \`ghcr.io/sokhibjaynarov/oshpazim-api:$SHA\`"
+            echo "- \`ghcr.io/sokhibjaynarov/oshpazim-caddy:$SHA\`"
+            echo
+            echo "**[🚀 Deploy production]($REPO_URL/actions/workflows/deploy-production.yml)** → *Run workflow* (branch \`master\`)."
+            echo "\`sha\` bo'sh qolsa \`master\`ning oxirgi commiti tushadi; aynan shu commit uchun: \`$SHA\`."
+            echo "08:00–14:00 (Toshkent) oralig'ida \`update.sh\` deploy qilmaydi."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Keeps GHCR small; the server keeps its own current and previous images. Clean-up only.
+      - name: Keep the newest 20 versions of each image
+        continue-on-error: true
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: oshpazim-api
+          package-type: container
+          min-versions-to-keep: 20
+
+      - name: Keep the newest 20 Caddy image versions
+        continue-on-error: true
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: oshpazim-caddy
+          package-type: container
+          min-versions-to-keep: 20
+
   deploy:
     name: Deploy to the test server
-    # Only a green master, and only once the server is set up (repository variable DEPLOY_ENABLED; docs/DEPLOY-TEST.md).
+    # Only a green staging push, and only once the server is set up (repository variable DEPLOY_ENABLED; docs/DEPLOY-TEST.md).
     needs: [backend, web, compose]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.DEPLOY_ENABLED == 'true'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/staging' && vars.DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment: test-server
     concurrency:
