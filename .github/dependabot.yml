@@ -1,10 +1,12 @@
 # Dependency updates (step 5 decision 3: the image library opens untrusted photos, so NuGet must stay current).
+# Into staging: an update reaches the test server first, then production with the next staging → master PR.
 version: 2
 updates:
   - package-ecosystem: nuget
     directory: "/"
     schedule:
       interval: weekly
+    target-branch: staging
     open-pull-requests-limit: 10
     groups:
       nuget-minor-and-patch:
@@ -14,6 +16,7 @@ updates:
     directory: "/web/miniapp"
     schedule:
       interval: weekly
+    target-branch: staging
     groups:
       miniapp-minor-and-patch:
         update-types: [minor, patch]
@@ -22,6 +25,7 @@ updates:
     directory: "/web/admin"
     schedule:
       interval: weekly
+    target-branch: staging
     # Astryx is pinned to an exact version on purpose (CLAUDE.md): bump it by hand.
     ignore:
       - dependency-name: "@astryxdesign/*"
@@ -33,6 +37,7 @@ updates:
     directory: "/web/landing"
     schedule:
       interval: weekly
+    target-branch: staging
     groups:
       landing-minor-and-patch:
         update-types: [minor, patch]

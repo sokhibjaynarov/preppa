@@ -4,6 +4,8 @@ SPEC: "Qurish tartibi" 19b "Production deploy", "Qabul mezonlari" → "Productio
 
 ## 1. Qanday ishlaydi
 
+Branch'lar (egasi 2026-12-13): ish `staging`ga PR bilan kiradi → uydagi test server o'zi yangilanadi (`docs/DEPLOY-TEST.md`); reliz — PR `staging` → `master` → image'lar → tugma.
+
 ```
 master push (CI yashil) → images job → ghcr.io/sokhibjaynarov/oshpazim-api:<sha>, oshpazim-caddy:<sha>
 "Deploy production" tugmasi → SSH (kalit faqat ssh-deploy.sh'ni ishga tushiradi) → /opt/oshpazim/update.sh <sha>

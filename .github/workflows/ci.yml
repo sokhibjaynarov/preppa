@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main, master]
+    # staging: the test server (deploy/poll-deploy.sh); master: production images.
+    branches: [main, master, staging]
   pull_request:
 
 permissions:
@@ -10,7 +11,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  # A new push cancels a running PR build; on master it waits, so a deploy is never cut off half-way.
+  # A new push cancels a running PR build; on master and staging it waits, so a deploy is never cut off half-way.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -263,9 +264,9 @@ jobs:
 
   deploy:
     name: Deploy to the test server
-    # Only a green master, and only once the server is set up (repository variable DEPLOY_ENABLED; docs/DEPLOY-TEST.md).
+    # Only a green staging push, and only once the server is set up (repository variable DEPLOY_ENABLED; docs/DEPLOY-TEST.md).
     needs: [backend, web, compose]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.DEPLOY_ENABLED == 'true'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/staging' && vars.DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment: test-server
     concurrency:
