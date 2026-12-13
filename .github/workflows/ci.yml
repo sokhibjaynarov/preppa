@@ -245,6 +245,23 @@ jobs:
           cache-from: type=gha,scope=caddy
           cache-to: type=gha,scope=caddy,mode=max
 
+      # The run's Summary page shows what is ready and the link to the owner's deploy button (deploy-production.yml).
+      - name: Ready for production (Summary)
+        env:
+          SHA: ${{ github.sha }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          {
+            echo "## ✅ Prod'ga tayyor: \`${SHA:0:12}\`"
+            echo
+            echo "- \`ghcr.io/sokhibjaynarov/oshpazim-api:$SHA\`"
+            echo "- \`ghcr.io/sokhibjaynarov/oshpazim-caddy:$SHA\`"
+            echo
+            echo "**[🚀 Deploy production]($REPO_URL/actions/workflows/deploy-production.yml)** → *Run workflow* (branch \`master\`)."
+            echo "\`sha\` bo'sh qolsa \`master\`ning oxirgi commiti tushadi; aynan shu commit uchun: \`$SHA\`."
+            echo "08:00–14:00 (Toshkent) oralig'ida \`update.sh\` deploy qilmaydi."
+          } >> "$GITHUB_STEP_SUMMARY"
+
       # Keeps GHCR small; the server keeps its own current and previous images. Clean-up only.
       - name: Keep the newest 20 versions of each image
         continue-on-error: true

@@ -42,7 +42,7 @@ dc exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 
 ### 2.1. Tugma bilan (asosiy yo'l)
 
-GitHub → Actions → "Deploy production" → Run workflow (branch `master`). `sha` bo'sh bo'lsa, `master`ning oxirgi commiti olinadi; boshqa commit uchun 40 belgili sha kiriting. Image'lari GHCR'da bo'lishi kerak: ular faqat CI'si yashil `master` commitlari uchun yig'iladi.
+GitHub → Actions → "Deploy production" → Run workflow (branch `master`). Yashil `master` CI run'ining Summary sahifasida "✅ Prod'ga tayyor" bo'limi va shu tugmaga havola chiqadi. `sha` bo'sh bo'lsa, `master`ning oxirgi commiti olinadi; boshqa commit uchun 40 belgili sha kiriting. Image'lari GHCR'da bo'lishi kerak: ular faqat CI'si yashil `master` commitlari uchun yig'iladi.
 
 Job faqat `master`dan va faqat `sokhibjaynarov` bosganda ishlaydi. U serverga faqat sha'ni yuboradi; GHCR uchun shu job'ning `GITHUB_TOKEN`i (`packages: read`, job tugagach yaroqsiz) stdin orqali boradi, `ssh-deploy.sh` u bilan vaqtinchalik Docker config'da login qiladi va pull'dan keyin o'chiradi.
 
