@@ -46,11 +46,11 @@ export function ctaUrlFor(botUsername: string): string {
  * Texts that mention the price come in pairs: the plain text, and the same text with the price in it.
  * Every place that shows the price goes through here, so without PUBLIC_PRICE_MONTHLY the price
  * phrase is simply not there: no empty placeholder, no dangling separator.
- * The test checks each pair (tests/unit/config.test.ts).
+ * The test checks each pair (tests/unit/config.test.ts). The sticky bar is not a pair: it always shows
+ * `stickyNote` and adds a second line, `stickyPrice`, only when there is a price (Sticky.astro).
  */
 export const PRICE_PHRASES = {
   hero: ['heroTrial', 'heroTrialPrice'],
-  sticky: ['stickyNote', 'stickyNotePrice'],
   faq: ['faqPriceFree', 'faqPriceMonthly'],
 } as const satisfies Record<string, readonly [MessageKey, MessageKey]>
 

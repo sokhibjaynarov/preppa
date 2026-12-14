@@ -1,6 +1,8 @@
 ---
+// Footer: what Preppa is, the page's sections, the three languages and the contacts (each contact only when set).
+import Wordmark from './Wordmark.astro'
 import { config } from '../config'
-import { t } from '../i18n'
+import { languageNames, langs as pageLangs, pagePath, t } from '../i18n'
 import type { Lang } from '../i18n'
 
 interface Props {
@@ -9,6 +11,13 @@ interface Props {
 
 const { lang } = Astro.props
 
+const sections = [
+  { href: '#qanday-ishlaydi', label: t(lang, 'howItWorks') },
+  { href: '#ekranlar', label: t(lang, 'navMoments') },
+  { href: '#narx', label: t(lang, 'navPrice') },
+  { href: '#savollar', label: t(lang, 'navFaq') },
+]
+
 const contacts = [
   config.phone && { ...config.phone, kind: t(lang, 'contactPhone') },
   config.telegram && { ...config.telegram, kind: t(lang, 'contactTelegram') },
@@ -16,63 +25,132 @@ const contacts = [
 ---
 
 <footer class="footer">
-  <div class="container footer__inner">
-    <p>{t(lang, 'footerCopyright')}</p>
+  <div class="container footer__grid">
+    <div class="brand">
+      <a class="logo" href={pagePath(lang)} aria-label={t(lang, 'logoLabel')}><Wordmark /></a>
+      <p>{t(lang, 'footerTagline')}</p>
+    </div>
+    <nav class="col" aria-labelledby="footer-sections">
+      <h2 id="footer-sections">{t(lang, 'footerSections')}</h2>
+      <ul>{sections.map((link) => <li><a href={link.href}>{link.label}</a></li>)}</ul>
+    </nav>
+    <div class="col">
+      <h2 id="footer-langs">{t(lang, 'footerLanguage')}</h2>
+      <ul aria-labelledby="footer-langs">
+        {pageLangs.map((code) => (
+          <li>
+            {code === lang
+              ? <span class="is-on" aria-current="page" lang={code}>{languageNames[code]}</span>
+              : <a href={pagePath(code)} hreflang={code} lang={code}>{languageNames[code]}</a>}
+          </li>
+        ))}
+      </ul>
+    </div>
     {
       contacts.length > 0 && (
-        <ul class="contacts" aria-label={t(lang, 'footerContacts')}>
-          {contacts.map((contact) => (
-            <li>
-              <a href={contact.href}>
-                <span class="visually-hidden">{contact.kind}: </span>
-                {contact.label}
-              </a>
-            </li>
-          ))}
-        </ul>
+        <div class="col">
+          <h2 id="footer-contacts">{t(lang, 'footerContacts')}</h2>
+          <ul aria-labelledby="footer-contacts">
+            {contacts.map((contact) => (
+              <li>
+                <a href={contact.href}>
+                  <span class="visually-hidden">{contact.kind}: </span>
+                  {contact.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
       )
     }
+  </div>
+  <div class="container footer__bottom">
+    <p>{t(lang, 'footerCopyright')}</p>
   </div>
 </footer>
 
 <style>
   .footer {
     border-top: 1px solid var(--color-line);
+    background: #fff;
     color: var(--color-muted);
     font-size: 0.9375rem;
   }
 
-  .footer__inner {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px 24px;
-    padding-block: 20px;
+  .footer__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 20px;
+    padding-block: 40px 28px;
   }
 
-  .contacts {
-    display: flex;
-    flex-wrap: wrap;
+  .brand {
+    grid-column: 1 / -1;
+    max-width: 26rem;
+  }
+
+  .logo {
+    display: inline-flex;
     align-items: center;
+    min-height: var(--tap);
+    text-decoration: none;
+  }
+
+  .brand p {
+    margin-top: 6px;
+    line-height: 1.5;
+  }
+
+  h2 {
+    margin-bottom: 4px;
+    color: var(--color-ink);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  ul {
     padding: 0;
     list-style: none;
   }
 
-  .contacts li + li::before {
-    content: '·';
-    margin-inline: 8px;
-  }
-
-  .contacts a {
+  li a,
+  li span {
     display: inline-flex;
     align-items: center;
+    min-width: var(--tap);
     min-height: var(--tap);
     color: var(--color-text);
+    text-decoration: none;
+  }
+
+  li a:hover {
+    color: var(--color-primary);
+    text-decoration: underline;
     text-underline-offset: 3px;
   }
 
-  .contacts a:hover {
-    color: var(--color-primary);
+  li .is-on {
+    color: var(--color-ink);
+    font-weight: 700;
+  }
+
+  .footer__bottom {
+    padding-block: 16px calc(16px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--color-line);
+    font-size: 0.875rem;
+  }
+
+  @media (min-width: 900px) {
+    .footer__grid {
+      grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+      gap: 40px;
+      padding-block: 56px 40px;
+    }
+
+    .brand {
+      grid-column: auto;
+    }
   }
 </style>

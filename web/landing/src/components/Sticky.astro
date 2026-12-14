@@ -1,14 +1,16 @@
 ---
 import { config } from '../config'
-import { priceText } from '../lib/landing-config'
+import { formatPrice } from '../lib/landing-config'
 import { t } from '../i18n'
 import type { Lang } from '../i18n'
 interface Props { lang: Lang }
 const { lang } = Astro.props
+// Two lines on purpose: the trial on top, the price under it, so a narrow phone never splits "99 000 soʻm".
+const price = config.priceMonthly ? t(lang, 'stickyPrice', { price: formatPrice(config.priceMonthly, lang) }) : null
 ---
 <div class="sticky" data-sticky aria-hidden="true">
   <div class="sticky__in">
-    <p>{priceText(config.priceMonthly, 'sticky', lang)}</p>
+    <p><strong>{t(lang, 'stickyNote')}</strong>{price && <span>{price}</span>}</p>
     <a class="btn btn--primary" href={config.ctaUrl} data-cta tabindex="-1">{t(lang, 'stickyCta')}</a>
   </div>
 </div>
@@ -25,14 +27,19 @@ const { lang } = Astro.props
       bar.querySelector('a')?.setAttribute('tabindex', on ? '0' : '-1')
     }
     new IntersectionObserver(([e]) => { heroSeen = e.isIntersecting || e.boundingClientRect.top > 0; sync() }).observe(hero)
-    new IntersectionObserver(([e]) => { finalSeen = e.isIntersecting; sync() }).observe(final)
+    // Past the final block too (the footer): the bar would cover the footer's last lines.
+    new IntersectionObserver(([e]) => { finalSeen = e.isIntersecting || e.boundingClientRect.top < 0; sync() }).observe(final)
   }
 </script>
 <style>
-  .sticky { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom)); background: rgb(251 246 238 / 0.96); backdrop-filter: blur(8px); box-shadow: 0 -8px 24px -12px rgb(20 33 27 / 0.35); transform: translateY(110%); transition: transform 0.25s ease; }
+  .sticky { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom)); background: rgb(255 248 244 / 0.96); backdrop-filter: blur(8px); box-shadow: 0 -8px 24px -12px rgb(43 15 23 / 0.3); transform: translateY(110%); transition: transform 0.25s ease; }
   .sticky.is-on { transform: none; }
   .sticky__in { display: flex; align-items: center; gap: 12px; max-width: 560px; margin-inline: auto; }
   .sticky p { flex: 1; min-width: 0; color: var(--color-text); font-size: 0.8125rem; line-height: 1.3; }
-  .sticky .btn { flex: none; min-height: 50px; padding-inline: 20px; }
+  .sticky strong, .sticky span { display: block; }
+  .sticky strong { color: var(--color-ink); font-size: 0.875rem; text-wrap: balance; }
+  /* The price line never breaks inside "99 000 soʻm" on the phones we support (360 px and up). */
+  @media (min-width: 360px) { .sticky span { white-space: nowrap; } }
+  .sticky .btn { flex: none; min-height: 50px; padding-inline: 16px; }
   @media (min-width: 960px) { .sticky { display: none; } }
 </style>

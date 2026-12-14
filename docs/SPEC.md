@@ -669,27 +669,32 @@ Landing page oshpazlarni jalb qiladi va bitta harakatga chaqiradi: platforma bot
 
 | Bo'lim | Mazmuni |
 | --- | --- |
-| Sarlavha | Logo, bo'limlarga havolalar, `UZ` va `RU` almashtirgich, "Bepul boshlash" tugmasi |
+| Sarlavha | Suzuvchi kapsula (2026-12-14, Foodoo uslubida): ekran tepasida qoladi (`sticky`, sahifa siljimaydi), aylantirilganda soya oladi, keng ekranda torayadi; logo to'liq qoladi (ikonkaga almashmaydi, egasi 2026-12-14). Ichida logo, bo'limlarga havolalar, `UZ`/`RU`/`EN` almashtirgich, "Bepul boshlash" tugmasi. Telefonda: logo, almashtirgich va "Menyu" tugmasi (4 bo'lim; havola, Escape yoki tashqariga bosish yopadi); CTA telefonda faqat pastki yopishqoq panelda |
 | Bosh qism | Sarlavha, qisqa tavsif, bitta tugma ("Telegram'da bepul boshlash"), qisqa ro'yxat (sinov davri bepul + narx, komissiya yo'q, mijozlar hech narsa yuklamaydi), ikkita telefonda haqiqiy Mini App ekranlari |
 | Taom rasmlari | Osh, somsa, shashlik (hozircha vaqtinchalik Pexels rasmlari, `web/landing/CREDITS.md`) |
 | Hozir va platforma bilan | Qo'lda sanash va daftar o'rniga avtomatik hisob |
 | Qanday ishlaydi | 3 qadam: menyu, buyurtma, tayyor ro'yxatlar |
-| Telefoningizda shunday ko'rinadi | Uch haqiqiy ekran (oshpaz xulosasi, mijoz savati, to'lovlar hisobi) va "Yana:" ro'yxati: o'z bot, o'z yetkazish shartlari ("bepul, bitta narx, masofaga qarab yoki taksi narxida; olib ketish ham boʻladi"; 19-qadam), qabul vaqti va porsiya limiti, yetkazish nuqtalari, hisobotlar |
-| Narx va pul | Bitta tarif (narx faqat `PUBLIC_PRICE_MONTHLY`dan), to'lov to'g'ridan-to'g'ri oshpazga, komissiya yo'q |
+| Telefoningizda shunday ko'rinadi | Uch haqiqiy ekran (oshpaz xulosasi, mijoz savati, to'lovlar hisobi) |
+| Yana nimalar bor | 8 ta karta (ikonka, sarlavha, bir qator; `#imkoniyatlar`; 2026-12-14 "Yana:" ro'yxati o'rniga): o'z bot, yetkazish shartlari ("bepul, bitta narx, masofaga qarab yoki taksi narxida; olib ketish ham boʻladi"; 19-qadam), qabul o'zi yopiladi va "Tugadi", kuryer havolasi, hisobotlar, setlar, karta cheki, 3 til |
+| Preppa nima qilmaydi | Qora ishonch bloki (`#ishonch`, 2026-12-14): komissiya olmaydi va pul Preppa orqali o'tmaydi; mijozga ilova yuklatmaydi; mijozlar ro'yxati faqat oshpazniki (boshqa oshpazlar ko'rmaydi, ism va telefonlar O'zbekistondagi serverda) |
+| Narx | Bitta tarif kartasi, markazda (narx faqat `PUBLIC_PRICE_MONTHLY`dan); "komissiya yo'q" ishonch blokining birinchi bandi |
 | Oshpazlar aytadi | Hozir sahifada yo'q: komponent bor, lekin `src/data/stories.ts` bo'sh. Oshpaz roziligi (`approved: true`) bilan haqiqiy gap qo'shilgandagina chiqadi |
-| Savollar | Narx, ilova yuklash, pul kimga tushadi, botni kim yaratadi, telefon buyurtmalari |
-| Yakuniy chaqiruv | "Telegram'da bepul boshlash" tugmasi; telefonda ekran pastida yopishqoq tugma (bosh qismdagi tugma ko'rinmay qolgach chiqadi, yakuniy blokda yo'qoladi) |
+| Savollar | 10 ta (2026-12-14): narx, sinov tugashi, ilova yuklash, pul kimga tushadi, botni kim yaratadi, bir nechta guruh, telefon buyurtmalari, qabul yopilishi, kuryer, rus va ingliz tili; birinchi ikkitasi ochiq. Kompyuterda sarlavha chapda, savollar o'ngda; `PUBLIC_CONTACT_TELEGRAM` bo'lsa sarlavha ostida "Javob topmadingizmi?" havolasi |
+| Yakuniy chaqiruv | "Telegram'da bepul boshlash" tugmasi; telefonda ekran pastida yopishqoq tugma (bosh qismdagi tugma ko'rinmay qolgach chiqadi, yakuniy blokda va undan keyin, footer'da, yo'qoladi): ikki qator, tepada "Sinov davri bepul", ostida narx (narx bo'lsa) |
+| Footer | Logo va bir qatorli tavsif, bo'limlar, uchala til (har havola o'z tilida), aloqa (bo'sh bo'lsa yo'q), © |
 
 - Tugmalar `t.me/<platforma_bot>?start=src_landing` havolasini ochadi. `src_` parametri `cooks.source`ga yoziladi, shunda oshpaz qayerdan kelgani ko'rinadi.
 - Landing platformada hali yo'q imkoniyatni va'da qilmaydi (8-qadam qarori): 1-bosqichda yo'q narsa "Tez orada" belgisi bilan chiqadi. "To'lovlar hisobi"dagi mijozlar ro'yxati 10-qadamda (haftalik eslatma nasiya bilan birga olib tashlandi, 2026-12-07), "Hisobotlar" 12-qadamda chiqdi, belgilari olindi; hozir sahifada "Tez orada" yo'q (dizayn yangilanishida `SoonBadge` komponenti olib tashlandi; kerak bo'lsa qaytariladi).
 - Build paytidagi o'zgaruvchilar (`web/landing/.env.example`): `PUBLIC_PLATFORM_BOT_USERNAME` (majburiy, bo'lmasa build to'xtaydi), `PUBLIC_PRICE_MONTHLY` (narx faqat shu yerda, kodda narx yo'q: bo'sh bo'lsa bosh qism, narx kartasi, yopishqoq tugma va FAQ'da narx jumlasi umuman chiqmaydi, "Sinov davri bepul" qoladi; `tests/build/price.test.ts` ikkala holatni build qilib tekshiradi), `PUBLIC_CONTACT_PHONE`, `PUBLIC_CONTACT_TELEGRAM` (bo'sh bo'lsa ko'rinmaydi), `PUBLIC_CF_ANALYTICS_TOKEN`, `PUBLIC_SITE_URL`.
 - Rasmlar: Mini App ekranlari va taom rasmlari `web/landing/public`da WebP, 2x o'lchamda, bosh qismdan tashqari hammasi `loading=lazy`. Ekranlardagi telefon raqamlari xiralashtirilgan. `/ru/` sahifada ruscha Mini App ekranlari (`shots/ru`). Vazn testlari: `tests/unit/assets.test.ts` va e2e.
 - Sahifa shaxsiy ma'lumot yig'maydi: forma yo'q, faqat Telegram havolasi.
+- Harakat (2026-12-14): pastga aylantirganda bo'lim sarlavhalari, kartalar, ishonch bloki, narx kartasi, savollar va yakuniy blok bir marta yumshoq chiqadi (`Reveal.astro`). Faqat `prefers-reduced-motion: no-preference`da, faqat sahifa ochilganda birinchi ekrandan pastdagilar (ekrandagi hech narsa yashirilmaydi), faqat opacity va transform (CLS yo'q); skript ishlamasa hech narsa yashirin qolmaydi.
 - Texnik: statik sayt (Astro), Cloudflare Pages'da, o'z domeni va HTTPS bilan.
 - SEO va ulashish: title, description, favicon va Open Graph rasmi, havola Telegram'da ulashilganda chiroyli ko'rinishi uchun.
 - Analitika: tashriflar Cloudflare Web Analytics'da, tugmani bosib kelgan oshpazlar esa botdagi `src_landing` orqali sanaladi.
 - Til: o'zbekcha `/`, ruscha `/ru/` (15-qadam), inglizcha `/en/` (18-qadam; `hreflang` en, `og:locale` `en_US`, `og-en.png`, `shots/en`). Brauzer tili bo'yicha avtomatik yo'naltirish yo'q (statik sayt: JS yo'naltirish LCP va SEO'ga zarar). Sarlavhadagi almashtirgich ikkinchi sahifaga o'tkazadi; har sahifada o'z canonical'i, `hreflang` (uz, ru, x-default → `/`; hammasi absolyut) va `og:locale`. Narx, bot username va kontaktlar ikkala sahifaga bitta konfiguratsiyadan, faqat matnlar tilga qarab.
-- To'ldirish kerak: mahsulot nomi, sayt manzili (`PUBLIC_SITE_URL`; 15-qadamdan majburiy, bo'lmasa build to'xtaydi: canonical, `hreflang` va OG rasm absolyut manzil shundan), narx, bot username, telefon va Telegram kontaktlari.
+- Brend (egasi 2026-12-14): landing "Preppa" nomi bilan chiqadi. Sarlavha va footer'da Preppa logotipi (`Wordmark.astro`, manbasi `docs/brand/preppa/logo/`, qoidalari o'sha yerdagi `README.md`), favicon (`.ico`, `.svg`, `apple-touch-icon.png`), `og:site_name` va OG rasmlar ham Preppa; uch tildagi matnlarda "Oshpazim" yo'q (e2e). Bot, Mini App va admin hozircha Oshpazim nomida (alohida qadam).
+- To'ldirish kerak: sayt manzili (`PUBLIC_SITE_URL`; 15-qadamdan majburiy, bo'lmasa build to'xtaydi: canonical, `hreflang` va OG rasm absolyut manzil shundan), narx, bot username, telefon va Telegram kontaktlari.
 
 ## Rollar, kirish va xavfsizlik
 

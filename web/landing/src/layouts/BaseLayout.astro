@@ -24,17 +24,19 @@ const beacon = config.cfAnalyticsToken ? JSON.stringify({ token: config.cfAnalyt
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light" />
-    <meta name="theme-color" content="#1f6f4a" />
+    <meta name="theme-color" content="#c41e3a" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     {alternates.map((link) => <link rel="alternate" hreflang={link.hreflang} href={link.href} />)}
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
     <meta property="og:type" content="website" />
     <meta property="og:locale" content={ogLocales[lang]} />
     {otherLangs(lang).map((other) => <meta property="og:locale:alternate" content={ogLocales[other]} />)}
-    <meta property="og:site_name" content="Oshpazim" />
+    <meta property="og:site_name" content="Preppa" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />

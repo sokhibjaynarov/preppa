@@ -1,0 +1,51 @@
+---
+// "What else you get": every card is a feature that is live in the platform today (SPEC "Landing page":
+// the landing never promises what the platform does not have).
+import { t } from '../i18n'
+import type { Lang } from '../i18n'
+interface Props { lang: Lang }
+const { lang } = Astro.props
+
+// 24×24 line icons, drawn with the text colour.
+const icons = {
+  bot: '<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13.5h.01M15 13.5h.01M9.5 17h5"/>',
+  truck: '<path d="M2 6.5h12v9.5H2zM14 10h4l3 3v3h-7"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/>',
+  pin: '<path d="M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.3"/>',
+  chart: '<path d="M3.5 20h17M6.5 16.5v-4M11 16.5V7.5M15.5 16.5v-6M20 16.5V4.5"/>',
+  layers: '<path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/>',
+  receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.4 2.5 3.7 5.5 3.7 9s-1.3 6.5-3.7 9c-2.4-2.5-3.7-5.5-3.7-9S9.6 5.5 12 3z"/>',
+} as const
+
+const features = ([
+  [1, 'bot'], [2, 'truck'], [3, 'clock'], [4, 'pin'], [5, 'chart'], [6, 'layers'], [7, 'receipt'], [8, 'globe'],
+] as const).map(([n, icon]) => ({ icon: icons[icon], title: t(lang, `f${n}Title`), text: t(lang, `f${n}Text`) }))
+---
+<section class="section" id="imkoniyatlar" aria-labelledby="features-title">
+  <div class="container">
+    <h2 class="section-title" id="features-title">{t(lang, 'featuresTitle')}</h2>
+    <ul class="grid">
+      {features.map((f) => (
+        <li>
+          <span class="icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" set:html={f.icon} /></span>
+          <h3>{f.title}</h3>
+          <p>{f.text}</p>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+<style>
+  .grid { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+  li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; align-items: start; align-content: start; padding: 18px; border-radius: var(--radius-md); background: #fff; box-shadow: 0 0 0 1px var(--color-line) inset; }
+  .icon { grid-row: span 2; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--color-primary-soft); color: var(--color-primary); }
+  h3 { font-size: 1.0625rem; font-weight: 700; }
+  p { margin-top: 4px; color: var(--color-text); font-size: 0.9375rem; line-height: 1.5; }
+  @media (min-width: 600px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } }
+  @media (min-width: 1000px) {
+    .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+    li { grid-template-columns: minmax(0, 1fr); padding: 24px; }
+    .icon { grid-row: auto; margin-bottom: 16px; }
+  }
+</style>
