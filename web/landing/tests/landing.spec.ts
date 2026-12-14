@@ -252,6 +252,19 @@ const pages = [
   { lang: 'en', path: '/en/', ogImage: '/og-en.png', ogLocale: 'en_US', ogLocaleAlternates: ['uz_UZ', 'ru_RU'] },
 ] as const
 
+// The trust block: three things Oshpazim never does, on every page (no commission, no app, customers stay the cook's).
+for (const { path } of pages) {
+  test(`${path}: the trust block lists three things Oshpazim never does`, async ({ page }) => {
+    await page.goto(path)
+    const trust = page.locator('#ishonch')
+    await expect(trust.getByRole('heading', { level: 2 })).toBeVisible()
+    await expect(trust.getByRole('listitem')).toHaveCount(3)
+    // The pricing section keeps one card and its CTA; the "0%" card moved into the trust block.
+    await expect(page.locator('#narx .card')).toHaveCount(1)
+    await expect(page.locator('#narx a[data-cta]')).toHaveCount(1)
+  })
+}
+
 // The footer: what Oshpazim is, the sections, the three languages (each link in its own language) and the copyright.
 for (const { lang, path } of pages) {
   test(`${path}: the footer links the sections and the other two languages`, async ({ page }) => {

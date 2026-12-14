@@ -78,7 +78,7 @@ describe('landing dictionaries', () => {
 describe('redesign texts', () => {
   const keys = [
     'heroTitle', 'heroCta', 'heroNoFee', 'heroNoApp', 'shotCustomer', 'shotCook', 'foodTitle', 'baTitle', 'howTitle',
-    'momentsTitle', 'm1Title', 'm2Title', 'm3Title', 'featuresTitle', 'f1Title', 'f8Text', 'priceTitle', 'priceFree', 'moneyTitle',
+    'momentsTitle', 'm1Title', 'm2Title', 'm3Title', 'featuresTitle', 'f1Title', 'f8Text', 'priceTitle', 'priceFree', 'trustTitle', 'trust3Text',
     'proofTitle', 'faqMoneyQ', 'stickyCta', 'stickyNote', 'stickyPrice', 'langLabel',
   ] as const
   it('exist in every language', () => {
