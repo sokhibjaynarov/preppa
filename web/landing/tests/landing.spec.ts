@@ -119,7 +119,7 @@ test.describe('sticky CTA', () => {
 
     // Past the final block, in the footer, it stays away: it would cover the footer's last lines.
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
-    await expect(page.getByRole('contentinfo').getByText('© 2026 Oshpazim · Toshkent')).toBeInViewport()
+    await expect(page.getByRole('contentinfo').getByText('© 2026 Preppa · Toshkent')).toBeInViewport()
     await expect(bar).not.toHaveClass(/is-on/)
 
     await page.evaluate(() => window.scrollTo(0, 0))
@@ -406,6 +406,96 @@ for (const { lang, path, ogImage, ogLocale, ogLocaleAlternates } of pages) {
     expect(image.headers()['content-type']).toBe('image/png')
   })
 }
+
+// The brand is Preppa (owner 2026-12-14): the wordmark in the header and footer, the Preppa favicons, no "Oshpazim" left.
+const logoLabels = { uz: 'Preppa, bosh sahifa', ru: 'Preppa, главная страница', en: 'Preppa, home page' }
+for (const { lang, path } of pages) {
+  test(`${path}: the Preppa wordmark, favicons and site name; no "Oshpazim"`, async ({ page }) => {
+    await page.goto(path)
+    for (const region of [page.getByRole('banner'), page.getByRole('contentinfo')]) {
+      const logo = region.getByRole('link', { name: logoLabels[lang], exact: true })
+      await expect(logo).toHaveAttribute('href', path)
+      await expect(logo.locator('svg.wordmark:visible path')).toHaveCount(2)
+      const box = await logo.boundingBox()
+      expect(box?.height).toBeGreaterThanOrEqual(44)
+    }
+    await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute('content', 'Preppa')
+    expect(await page.title()).toMatch(/^Preppa: /)
+    for (const href of ['/favicon.ico', '/favicon.svg', '/apple-touch-icon.png']) {
+      await expect(page.locator(`head link[href="${href}"]`)).toHaveCount(1)
+      expect((await page.request.get(href)).status()).toBe(200)
+    }
+    const html = await page.content()
+    expect(html.match(/.{0,30}oshpazim.{0,30}/gi)?.filter((hit) => !hit.includes('oshpazim_test_bot') && !hit.includes('oshpazim.example')) ?? []).toEqual([])
+  })
+}
+
+// The header is a floating pill that stays on screen; wide screens narrow it once scrolled, the full wordmark stays.
+test.describe('floating header at 1440 px', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('stays at the top while scrolling, narrows and keeps the full wordmark', async ({ page }) => {
+    await page.goto('/ru/')
+    const pill = page.locator('.hdr__pill')
+    const before = await pill.boundingBox()
+    const logo = page.getByRole('banner').locator('svg.wordmark')
+    await expect(logo).toBeVisible()
+    const logoBefore = await logo.boundingBox()
+    await page.evaluate(() => window.scrollTo(0, 2000))
+    await expect(page.locator('.hdr')).toHaveClass(/is-scrolled/)
+    await expect(logo).toBeVisible()
+    expect((await logo.boundingBox())!.width).toBe(logoBefore!.width)
+    await expect.poll(async () => (await pill.boundingBox())?.width).toBeLessThan(before!.width)
+    const after = await pill.boundingBox()
+    expect(after!.y).toBeGreaterThanOrEqual(0)
+    expect(after!.y).toBeLessThan(24)
+    // nothing inside the narrow pill overflows (the Russian labels are the longest)
+    expect(await pill.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Цена', exact: true })).toBeVisible()
+  })
+
+  test('a section link leaves the heading below the pill', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('banner').getByRole('navigation').getByRole('link', { name: 'Narx' }).click()
+    await expect(page).toHaveURL(/#narx$/)
+    const pillBottom = (await page.locator('.hdr__pill').boundingBox())!
+    await expect.poll(async () => (await page.locator('#narx').boundingBox())!.y).toBeGreaterThanOrEqual(pillBottom.y + pillBottom.height - 1)
+  })
+})
+
+test.describe('header menu at 360 px', () => {
+  test.use({ viewport: { width: 360, height: 800 } })
+
+  test('the menu button opens the sections; a link, Escape or a tap outside closes it', async ({ page }) => {
+    await page.goto('/')
+    const menu = page.getByRole('banner').locator('details.menu')
+    const button = menu.locator('summary')
+    const panel = menu.getByRole('navigation')
+    await expect(page.getByRole('banner').locator('.hdr__cta')).toBeHidden()
+    await expect(button).toHaveAccessibleName('Menyu')
+    await expect(panel).toBeHidden()
+
+    await button.click()
+    await expect(panel).toBeVisible()
+    for (const label of ['Qanday ishlaydi', 'Ekranlar', 'Narx', 'Savollar']) {
+      const box = await panel.getByRole('link', { name: label }).boundingBox()
+      expect(box!.height).toBeGreaterThanOrEqual(44)
+    }
+    await panel.getByRole('link', { name: 'Savollar' }).click()
+    await expect(page).toHaveURL(/#savollar$/)
+    await expect(panel).toBeHidden()
+
+    await button.click()
+    await expect(panel).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(panel).toBeHidden()
+    await expect(button).toBeFocused()
+
+    await button.click()
+    await page.mouse.click(180, 700)
+    await expect(panel).toBeHidden()
+  })
+})
 
 // Each page's switcher links to the other two pages, each link marked with its own language.
 for (const { lang, path } of pages) {

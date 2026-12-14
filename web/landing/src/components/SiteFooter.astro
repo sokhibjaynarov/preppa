@@ -1,6 +1,6 @@
 ---
-// Footer: what Oshpazim is, the page's sections, the three languages and the contacts (each contact only when set).
-import LogoMark from './LogoMark.astro'
+// Footer: what Preppa is, the page's sections, the three languages and the contacts (each contact only when set).
+import Wordmark from './Wordmark.astro'
 import { config } from '../config'
 import { languageNames, langs as pageLangs, pagePath, t } from '../i18n'
 import type { Lang } from '../i18n'
@@ -27,7 +27,7 @@ const contacts = [
 <footer class="footer">
   <div class="container footer__grid">
     <div class="brand">
-      <a class="logo" href={pagePath(lang)} aria-label={t(lang, 'logoLabel')}><LogoMark /><span>Oshpazim</span></a>
+      <a class="logo" href={pagePath(lang)} aria-label={t(lang, 'logoLabel')}><Wordmark /></a>
       <p>{t(lang, 'footerTagline')}</p>
     </div>
     <nav class="col" aria-labelledby="footer-sections">
@@ -92,16 +92,8 @@ const contacts = [
   .logo {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
     min-height: var(--tap);
-    color: var(--color-primary);
-    font-size: 1.25rem;
-    font-weight: 800;
     text-decoration: none;
-  }
-
-  .logo span {
-    color: var(--color-ink);
   }
 
   .brand p {
