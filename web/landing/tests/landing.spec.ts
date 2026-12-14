@@ -275,6 +275,35 @@ for (const { path } of pages) {
   })
 }
 
+// Soft scroll-in animation (Reveal.astro): only with motion allowed, never on what is on screen at load,
+// and every block ends up shown once scrolled to.
+test.describe('scroll-in animation', () => {
+  test('is off for prefers-reduced-motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/')
+    await expect(page.locator('.reveal')).toHaveCount(0)
+  })
+
+  test('hides nothing on the first screen and shows every block once scrolled to', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto('/')
+    await expect.poll(() => page.locator('.reveal').count()).toBeGreaterThan(10)
+    const onFirstScreen = await page
+      .locator('.reveal')
+      .evaluateAll((list) => list.filter((el) => el.getBoundingClientRect().top - 18 < window.innerHeight).length)
+    expect(onFirstScreen).toBe(0)
+
+    await page.evaluate(async () => {
+      for (let y = 0; y < document.documentElement.scrollHeight; y += 400) {
+        window.scrollTo(0, y)
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      }
+      window.scrollTo(0, document.documentElement.scrollHeight)
+    })
+    await expect(page.locator('.reveal:not(.is-in)')).toHaveCount(0)
+  })
+})
+
 // The footer: what Oshpazim is, the sections, the three languages (each link in its own language) and the copyright.
 for (const { lang, path } of pages) {
   test(`${path}: the footer links the sections and the other two languages`, async ({ page }) => {

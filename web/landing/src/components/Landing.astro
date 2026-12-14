@@ -14,6 +14,7 @@ import Proof from './Proof.astro'
 import Faq from './Faq.astro'
 import Final from './Final.astro'
 import Sticky from './Sticky.astro'
+import Reveal from './Reveal.astro'
 import SiteFooter from './SiteFooter.astro'
 import type { Lang } from '../i18n'
 interface Props { lang: Lang }
@@ -36,4 +37,5 @@ const { lang } = Astro.props
   </main>
   <SiteFooter lang={lang} />
   <Sticky lang={lang} />
+  <Reveal />
 </BaseLayout>
