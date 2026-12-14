@@ -425,8 +425,9 @@ for (const { lang, path } of pages) {
       await expect(page.locator(`head link[href="${href}"]`)).toHaveCount(1)
       expect((await page.request.get(href)).status()).toBe(200)
     }
-    const html = await page.content()
-    expect(html.match(/.{0,30}oshpazim.{0,30}/gi)?.filter((hit) => !hit.includes('oshpazim_test_bot') && !hit.includes('oshpazim.example')) ?? []).toEqual([])
+    // the configured bot username and site host may still say oshpazim; nothing else may
+    const html = (await page.content()).replaceAll(bot, '').replaceAll(new URL(site).host, '')
+    expect(html.match(/.{0,30}oshpazim.{0,30}/gi) ?? []).toEqual([])
   })
 }
 
