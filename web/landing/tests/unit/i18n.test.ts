@@ -79,7 +79,7 @@ describe('redesign texts', () => {
   const keys = [
     'heroTitle', 'heroCta', 'heroNoFee', 'heroNoApp', 'shotCustomer', 'shotCook', 'foodTitle', 'baTitle', 'howTitle',
     'momentsTitle', 'm1Title', 'm2Title', 'm3Title', 'moreTitle', 'priceTitle', 'priceFree', 'moneyTitle',
-    'proofTitle', 'faqMoneyQ', 'stickyCta', 'stickyNote', 'stickyNotePrice', 'langLabel',
+    'proofTitle', 'faqMoneyQ', 'stickyCta', 'stickyNote', 'stickyPrice', 'langLabel',
   ] as const
   it('exist in every language', () => {
     for (const key of keys) {
