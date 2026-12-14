@@ -265,6 +265,16 @@ for (const { path } of pages) {
   })
 }
 
+// FAQ: ten questions on every page, the price first; the first two are open.
+for (const { path } of pages) {
+  test(`${path}: the FAQ has ten questions, the first two open`, async ({ page }) => {
+    await page.goto(path)
+    const questions = page.locator('#savollar details')
+    await expect(questions).toHaveCount(10)
+    await expect(page.locator('#savollar details[open]')).toHaveCount(2)
+  })
+}
+
 // The footer: what Oshpazim is, the sections, the three languages (each link in its own language) and the copyright.
 for (const { lang, path } of pages) {
   test(`${path}: the footer links the sections and the other two languages`, async ({ page }) => {

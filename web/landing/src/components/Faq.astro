@@ -5,12 +5,18 @@ import { t } from '../i18n'
 import type { Lang } from '../i18n'
 interface Props { lang: Lang }
 const { lang } = Astro.props
+// Each answer is how the platform works today (SPEC): groups, deadline close, courier link, languages, trial reminder.
 const items = [
   { q: t(lang, 'faqPriceQ'), a: priceAnswer(config.priceMonthly, lang) },
+  { q: t(lang, 'faqTrialQ'), a: t(lang, 'faqTrialA') },
   { q: t(lang, 'faqAppQ'), a: t(lang, 'faqAppA') },
   { q: t(lang, 'faqMoneyQ'), a: t(lang, 'faqMoneyA') },
   { q: t(lang, 'faqBotQ'), a: t(lang, 'faqBotA') },
+  { q: t(lang, 'faqGroupsQ'), a: t(lang, 'faqGroupsA') },
   { q: t(lang, 'faqPhoneQ'), a: t(lang, 'faqPhoneA') },
+  { q: t(lang, 'faqCloseQ'), a: t(lang, 'faqCloseA') },
+  { q: t(lang, 'faqCourierQ'), a: t(lang, 'faqCourierA') },
+  { q: t(lang, 'faqLangQ'), a: t(lang, 'faqLangA') },
 ]
 ---
 <section class="section faq-wrap" id="savollar" aria-labelledby="faq-title">
