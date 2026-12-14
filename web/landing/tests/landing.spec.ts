@@ -213,10 +213,14 @@ test('pictures are light: only the hero loads eagerly, all have a size, none is 
 test('every feature is live: the page has no "Tez orada" badge and lists the extras', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByText('Tez orada')).toHaveCount(0)
-  const more = page.locator('#ekranlar')
-  await expect(more.getByText('Yana:', { exact: true })).toBeVisible()
-  await expect(more.getByText(/Oshxonangiz nomi va rasmi bilan oʻz botingiz/)).toBeVisible()
-  await expect(more.getByText(/Kunlik va oylik tushum, eng koʻp sotilgan taomlar/)).toBeVisible()
+  const features = page.locator('#imkoniyatlar')
+  await expect(features.getByRole('heading', { level: 2, name: 'Yana nimalar bor' })).toBeVisible()
+  await expect(features.getByRole('listitem')).toHaveCount(8)
+  await expect(features.getByRole('heading', { level: 3 })).toHaveText([
+    'Oʻz botingiz', 'Yetkazish shartlari', 'Qabul oʻzi yopiladi', 'Kuryer havolasi',
+    'Hisobotlar', 'Setlar', 'Karta cheki', '3 til',
+  ])
+  await expect(features.getByText(/Kunlik va oylik tushum, eng koʻp sotilgan taomlar/)).toBeVisible()
 })
 
 test('page has one h1, landmarks and anchor targets', async ({ page }) => {
@@ -238,7 +242,7 @@ test('speaks of addresses: no "ofis" and no bonus, in the text, title and image 
   await page.goto('/')
   const html = await page.content()
   expect(html.match(/.{0,40}(ofis|офис|office|bonus).{0,40}/gi) ?? []).toEqual([])
-  await expect(page.locator('#ekranlar').getByText(/^Yetkazish shartlari oʻzingizniki: bepul, bitta narx, masofaga qarab yoki taksi narxida/)).toBeVisible()
+  await expect(page.locator('#imkoniyatlar').getByText(/^Oʻzingiz tanlaysiz: bepul, bitta narx, masofaga qarab yoki taksi narxida; olib ketish ham boʻladi/)).toBeVisible()
 })
 
 // Step 15: the Russian page at /ru/; step 18: the English page at /en/ (SPEC "Landing page", "Til"). Same config, other texts.
@@ -432,7 +436,7 @@ test('/ru/ speaks of addresses: no "офис" and no bonus', async ({ page }) =>
   await gotoRussian(page)
   const html = await page.content()
   expect(html.match(/.{0,40}(ofis|офис|office|бонус).{0,40}/gi) ?? []).toEqual([])
-  await expect(page.locator('#ekranlar').getByText(/^Свои условия доставки: бесплатно, одна цена, по расстоянию или по цене такси/)).toBeVisible()
+  await expect(page.locator('#imkoniyatlar').getByText(/^Выбираете сами: бесплатно, одна цена, по расстоянию или по цене такси; можно и самовывоз/)).toBeVisible()
 })
 
 test('/ru/: the FAQ price answer comes from the shared config', async ({ page }) => {
@@ -527,7 +531,7 @@ test('/en/ speaks of addresses: no "office" and no bonus', async ({ page }) => {
   await gotoEnglish(page)
   const html = await page.content()
   expect(html.match(/.{0,40}(ofis|офис|office|bonus).{0,40}/gi) ?? []).toEqual([])
-  await expect(page.locator('#ekranlar').getByText(/^Your own delivery terms: free, one price, by distance or at the taxi fare/)).toBeVisible()
+  await expect(page.locator('#imkoniyatlar').getByText(/^Your choice: free, one price, by distance or at the taxi fare; pickup too/)).toBeVisible()
 })
 
 test('/en/: the FAQ price answer comes from the shared config, in UZS with en-US grouping', async ({ page }) => {
