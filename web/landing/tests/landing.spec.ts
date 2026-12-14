@@ -117,6 +117,11 @@ test.describe('sticky CTA', () => {
     await expect(bar).not.toHaveClass(/is-on/)
     await expect(bar).toHaveAttribute('aria-hidden', 'true')
 
+    // Past the final block, in the footer, it stays away: it would cover the footer's last lines.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    await expect(page.getByRole('contentinfo').getByText('© 2026 Oshpazim · Toshkent')).toBeInViewport()
+    await expect(bar).not.toHaveClass(/is-on/)
+
     await page.evaluate(() => window.scrollTo(0, 0))
     await expect(bar).not.toHaveClass(/is-on/)
   })
@@ -242,6 +247,24 @@ const pages = [
   { lang: 'ru', path: '/ru/', ogImage: '/og-ru.png', ogLocale: 'ru_RU', ogLocaleAlternates: ['uz_UZ', 'en_US'] },
   { lang: 'en', path: '/en/', ogImage: '/og-en.png', ogLocale: 'en_US', ogLocaleAlternates: ['uz_UZ', 'ru_RU'] },
 ] as const
+
+// The footer: what Oshpazim is, the sections, the three languages (each link in its own language) and the copyright.
+for (const { lang, path } of pages) {
+  test(`${path}: the footer links the sections and the other two languages`, async ({ page }) => {
+    await page.goto(path)
+    const footer = page.getByRole('contentinfo')
+    for (const id of ['qanday-ishlaydi', 'ekranlar', 'narx', 'savollar']) {
+      await expect(footer.locator(`a[href="#${id}"]`)).toHaveCount(1)
+    }
+    await expect(footer.locator('[aria-current="page"]')).toHaveAttribute('lang', lang)
+    const languages = await footer
+      .locator('a[hreflang]')
+      .evaluateAll((list) => list.map((link) => [link.getAttribute('href'), link.getAttribute('lang')]))
+    const all = [['/', 'uz'], ['/ru/', 'ru'], ['/en/', 'en']]
+    expect(languages).toEqual(all.filter(([, code]) => code !== lang))
+    await expect(footer.locator('.logo')).toHaveAttribute('href', path)
+  })
+}
 
 /** Opens /en/ and checks it is the built English page, so no test passes on a 404. */
 async function gotoEnglish(page: Page): Promise<void> {

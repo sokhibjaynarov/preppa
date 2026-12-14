@@ -100,6 +100,9 @@ export const ru: Record<MessageKey, string> = {
   stickyPrice: 'затем {price} сум/мес',
   footerCopyright: '© 2026 Oshpazim · Ташкент',
   footerContacts: 'Контакты',
+  footerTagline: 'Для домашних поваров и небольших кухонь: заказы, списки и учёт оплат в Telegram.',
+  footerSections: 'Разделы',
+  footerLanguage: 'Язык',
   contactPhone: 'Телефон',
   contactTelegram: 'Telegram',
 }

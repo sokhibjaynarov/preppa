@@ -27,7 +27,8 @@ const price = config.priceMonthly ? t(lang, 'stickyPrice', { price: formatPrice(
       bar.querySelector('a')?.setAttribute('tabindex', on ? '0' : '-1')
     }
     new IntersectionObserver(([e]) => { heroSeen = e.isIntersecting || e.boundingClientRect.top > 0; sync() }).observe(hero)
-    new IntersectionObserver(([e]) => { finalSeen = e.isIntersecting; sync() }).observe(final)
+    // Past the final block too (the footer): the bar would cover the footer's last lines.
+    new IntersectionObserver(([e]) => { finalSeen = e.isIntersecting || e.boundingClientRect.top < 0; sync() }).observe(final)
   }
 </script>
 <style>

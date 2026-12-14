@@ -100,6 +100,9 @@ export const uz = {
   stickyPrice: 'keyin oyiga {price} soʻm',
   footerCopyright: '© 2026 Oshpazim · Toshkent',
   footerContacts: 'Aloqa',
+  footerTagline: 'Uy oshpazlari va kichik oshxonalar uchun: buyurtmalar, roʻyxatlar va toʻlovlar hisobi Telegram’da.',
+  footerSections: 'Boʻlimlar',
+  footerLanguage: 'Til',
   contactPhone: 'Telefon',
   contactTelegram: 'Telegram',
 } as const
