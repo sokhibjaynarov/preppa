@@ -108,7 +108,7 @@ export const uz = {
   faqPhoneQ: 'Telefon orqali kelgan buyurtmalar-chi?',
   faqPhoneA: 'Ularni panelda mijoz nomidan qoʻshasiz, roʻyxat va toʻlovlar hisobiga oʻzi tushadi.',
   faqTrialQ: 'Sinov davri tugasa nima boʻladi?',
-  faqTrialA: 'Tugashiga 3 kun qolganda bot eslatadi. Davom ettirsangiz, oyiga bir marta toʻlaysiz; menyular, mijozlar va hisob joyida qoladi.',
+  faqTrialA: 'Tugashiga 3 kun qolganda bot eslatadi. Davom ettirsangiz, hammasi joyida qoladi: menyular, mijozlar va toʻlovlar hisobi.',
   faqGroupsQ: 'Menyuni bir nechta guruhga chiqarsa boʻladimi?',
   faqGroupsA: 'Ha. Botni har bir guruhga qoʻshasiz: menyu hammasiga chiqadi, buyurtmalar esa bitta roʻyxatga tushadi.',
   faqCloseQ: 'Qabul vaqti tugasa nima boʻladi?',

@@ -109,7 +109,7 @@ export const en: Record<MessageKey, string> = {
   faqPhoneQ: 'What about orders by phone?',
   faqPhoneA: 'Add them in your panel on the customer’s behalf, and they go into the lists and payment records.',
   faqTrialQ: 'What happens when the trial ends?',
-  faqTrialA: 'The bot reminds you 3 days before it ends. If you carry on, you pay once a month; your menus, customers and records stay in place.',
+  faqTrialA: 'The bot reminds you 3 days before it ends. If you carry on, everything stays in place: your menus, customers and payment records.',
   faqGroupsQ: 'Can I post the menu to several groups?',
   faqGroupsA: 'Yes. Add the bot to each group: the menu goes out to all of them, and the orders land in one list.',
   faqCloseQ: 'What happens when ordering closes?',
