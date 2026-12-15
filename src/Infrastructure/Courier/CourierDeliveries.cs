@@ -1,12 +1,12 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Delivery;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Domain.Delivery;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Infrastructure.Courier;
+namespace Preppa.Infrastructure.Courier;
 
 /// <summary>An order a courier action moved on: who to tell.</summary>
 public sealed record CourierOrderChange(long OrderId, long CookCustomerId, long AddressId);
@@ -26,7 +26,7 @@ public sealed record CourierDeliveryResult(IReadOnlyList<CourierOrderChange> Cha
 /// written at the close). Menu FOR SHARE, then the orders FOR UPDATE in id order (as <c>OrderService</c>).
 /// <c>beforeCommit</c> gets the orders that changed (the customers' bot messages are queued there).
 /// </summary>
-public sealed class CourierDeliveries(OshpazimDbContext db, TimeProvider clock)
+public sealed class CourierDeliveries(PreppaDbContext db, TimeProvider clock)
 {
     public Task<CourierDeliveryResult> DepartAsync(
         CourierScope scope, Func<IReadOnlyList<CourierOrderChange>, CancellationToken, Task>? beforeCommit, CancellationToken cancellationToken) =>

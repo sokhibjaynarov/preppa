@@ -1,7 +1,7 @@
 using System.Text;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
-namespace Oshpazim.Infrastructure.Persistence.Conventions;
+namespace Preppa.Infrastructure.Persistence.Conventions;
 
 /// <summary>Enums are stored as snake_case text: <c>OnTheWay</c> becomes <c>on_the_way</c>.</summary>
 public static class SnakeCaseEnum

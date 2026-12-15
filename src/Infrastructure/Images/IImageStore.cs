@@ -1,4 +1,4 @@
-namespace Oshpazim.Infrastructure.Images;
+namespace Preppa.Infrastructure.Images;
 
 public interface IImageStore
 {

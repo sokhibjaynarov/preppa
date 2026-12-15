@@ -1,4 +1,4 @@
-namespace Oshpazim.Infrastructure.Tests.Schema;
+namespace Preppa.Infrastructure.Tests.Schema;
 
 /// <summary>
 /// SPEC "Telegram bot" → "Oshpazga xabarlar qaysi botdan": whether the cook's own bot may write to the cook

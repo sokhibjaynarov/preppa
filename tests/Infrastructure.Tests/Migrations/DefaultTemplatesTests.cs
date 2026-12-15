@@ -3,11 +3,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
 
-namespace Oshpazim.Infrastructure.Tests.Migrations;
+namespace Preppa.Infrastructure.Tests.Migrations;
 
 /// <summary>
 /// <see cref="DefaultTemplates"/> is the "standard text" of every shared bot template and must equal the migrated
@@ -49,7 +49,7 @@ public sealed partial class DefaultTemplatesTests(PostgresFixture fixture)
         var name = $"templates_{Guid.NewGuid():N}";
         await ExecuteAsync(fixture.ConnectionString, $"CREATE DATABASE {name}");
         var connectionString = new NpgsqlConnectionStringBuilder(fixture.ConnectionString) { Database = name }.ConnectionString;
-        List<Oshpazim.Domain.Platform.MessageTemplate> rows;
+        List<Preppa.Domain.Platform.MessageTemplate> rows;
         try
         {
             var configuration = new ConfigurationBuilder()
@@ -60,7 +60,7 @@ public sealed partial class DefaultTemplatesTests(PostgresFixture fixture)
                 .AddInfrastructure()
                 .BuildServiceProvider(validateScopes: true);
             await using var scope = services.CreateAsyncScope();
-            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+            var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
             await db.Database.MigrateAsync(Ct);
             rows = await db.MessageTemplates
                 .IgnoreQueryFilters()

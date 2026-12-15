@@ -1,16 +1,16 @@
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Billing;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Api.Tests.Telegram;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Billing;
+using Preppa.Api.Tests.Seed;
+using Preppa.Api.Tests.Telegram;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Tests.Billing;
+namespace Preppa.Api.Tests.Billing;
 
 /// <summary>
 /// The billing test classes share the global billing settings (platform card, payment term): one collection, so they
@@ -96,7 +96,7 @@ internal static class BillingSeed
         {
             if (set)
             {
-                await BillingSettings.SetAsync(db, BillingSettings.PaymentDetailsKey, $$"""{"card_number":"{{Card}}","card_holder":"Oshpazim"}""", Ct);
+                await BillingSettings.SetAsync(db, BillingSettings.PaymentDetailsKey, $$"""{"card_number":"{{Card}}","card_holder":"Preppa"}""", Ct);
                 return 1;
             }
 

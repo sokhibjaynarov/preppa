@@ -2,12 +2,12 @@ using System.Collections.Frozen;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Audit;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Audit;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Auth;
+namespace Preppa.Api.Auth;
 
 /// <summary>Endpoint groups that set the request's tenant before any handler touches the database.</summary>
 public static class TenantEndpointExtensions
@@ -59,7 +59,7 @@ public static class TenantEndpointExtensions
             {
                 services.GetRequiredService<CookTenant>().SetCook(cookId);
                 await services.GetRequiredService<Cooks.CookActivityTracker>().TouchAsync(
-                    services.GetRequiredService<OshpazimDbContext>(), cookId, http.RequestAborted);
+                    services.GetRequiredService<PreppaDbContext>(), cookId, http.RequestAborted);
                 return await next(context);
             }
 
@@ -168,7 +168,7 @@ public static class TenantEndpointExtensions
         IServiceProvider services, AuditActor actor, long cookId, string route, object? id, int status)
     {
         await using var scope = services.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         db.AuditLog.Add(new AuditLogEntry
         {
             ActorType = actor.Type,

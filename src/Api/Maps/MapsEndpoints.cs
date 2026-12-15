@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Options;
 
-namespace Oshpazim.Api.Maps;
+namespace Preppa.Api.Maps;
 
 /// <summary>Map settings (SPEC "Joylashuv va xarita"): the vector style the Mini App's map loads.</summary>
 public sealed class MapsOptions

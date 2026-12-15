@@ -1,6 +1,6 @@
-using Oshpazim.Domain.Cooks;
+using Preppa.Domain.Cooks;
 
-namespace Oshpazim.Domain.Tests;
+namespace Preppa.Domain.Tests;
 
 /// <summary>SPEC "Manzillar va xarita" → "Maydonlar": a point is required, except on a cook-entered personal address.</summary>
 public sealed class AddressRulesTests

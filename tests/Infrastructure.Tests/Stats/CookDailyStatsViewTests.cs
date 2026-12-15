@@ -1,13 +1,13 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Views;
-using Oshpazim.Infrastructure.Tests.Tenancy;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Views;
+using Preppa.Infrastructure.Tests.Tenancy;
 
-namespace Oshpazim.Infrastructure.Tests.Stats;
+namespace Preppa.Infrastructure.Tests.Stats;
 
 /// <summary>SPEC "Metrikalar ta'riflari": v_cook_daily_stats (cook_id, date, menu_published, orders, gmv, unique_customers).</summary>
 public sealed class CookDailyStatsViewTests(PostgresFixture fixture)
@@ -131,7 +131,7 @@ public sealed class CookDailyStatsViewTests(PostgresFixture fixture)
         return await db.CookDailyStats.ToListAsync(Ct);
     }
 
-    private static async Task<long> AddMenuAsync(OshpazimDbContext db, CookGraph graph, DateOnly date, MenuStatus status)
+    private static async Task<long> AddMenuAsync(PreppaDbContext db, CookGraph graph, DateOnly date, MenuStatus status)
     {
         var menu = new DailyMenu
         {
@@ -147,7 +147,7 @@ public sealed class CookDailyStatsViewTests(PostgresFixture fixture)
 
     /// <summary>Adds an order; without <paramref name="customerId"/> each order gets a new customer.</summary>
     private static async Task AddOrderAsync(
-        OshpazimDbContext db,
+        PreppaDbContext db,
         CookGraph graph,
         long menuId,
         long total,

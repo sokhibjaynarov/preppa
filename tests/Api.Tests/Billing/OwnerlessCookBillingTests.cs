@@ -1,18 +1,18 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Admin;
-using Oshpazim.Api.Billing;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Api.Tests.Owner;
-using Oshpazim.Api.Tests.Seed;
-using static Oshpazim.Api.Tests.Billing.BillingSeed;
-using static Oshpazim.Api.Tests.Owner.OwnerlessSeed;
-using Ct2 = Oshpazim.Api.Tests.Billing.BillingSeed;
+using Preppa.Api.Admin;
+using Preppa.Api.Billing;
+using Preppa.Domain;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Menus;
+using Preppa.Api.Tests.Owner;
+using Preppa.Api.Tests.Seed;
+using static Preppa.Api.Tests.Billing.BillingSeed;
+using static Preppa.Api.Tests.Owner.OwnerlessSeed;
+using Ct2 = Preppa.Api.Tests.Billing.BillingSeed;
 
-namespace Oshpazim.Api.Tests.Billing;
+namespace Preppa.Api.Tests.Billing;
 
 /// <summary>
 /// Cook handover PR1 (spec §4, §7): a cook with no owner is not billed and its trial does not run: no invoice even

@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Courier;
-using Oshpazim.Infrastructure.Orders;
-using Oshpazim.Infrastructure.Tests.Orders;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Courier;
+using Preppa.Infrastructure.Orders;
+using Preppa.Infrastructure.Tests.Orders;
 
-namespace Oshpazim.Infrastructure.Tests.Courier;
+namespace Preppa.Infrastructure.Tests.Courier;
 
 /// <summary>
 /// Step 13: an <see cref="OrderSeed"/> cook with a closed menu. Customer 0 (cash) and customer 1 (credit) at the shared

@@ -7,14 +7,14 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Api.Tests.Deadlines;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Auth;
+using Preppa.Api.Tests.Customers;
+using Preppa.Api.Tests.Deadlines;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Tests.Impersonation;
+namespace Preppa.Api.Tests.Impersonation;
 
 /// <summary>
 /// Step 14 acceptance 2 and plan decision 4: an admin acting as the cook ("Oshpaz nomidan kirish") never sees a personal
@@ -104,7 +104,7 @@ public sealed class ImpersonationPrivacyTests(ApiPostgresFixture fixture)
         var all = string.Concat(replies.Select(reply => reply.Reply.Body));
         Assert.Contains(MaskedCustomerPhone, all, StringComparison.Ordinal);
         Assert.Contains(MaskedContactPhone, all, StringComparison.Ordinal);
-        Assert.Contains(Oshpazim.Api.Admin.PhoneMask.Mask(world.TelegramCustomerPhone), all, StringComparison.Ordinal);
+        Assert.Contains(Preppa.Api.Admin.PhoneMask.Mask(world.TelegramCustomerPhone), all, StringComparison.Ordinal);
 
         // Field by field: the customer card, the customer list, the orders, the delivery list, the shared address.
         var card = (await Api.GetAsync(session.Token, $"/api/cook/customers/{world.PhoneCustomerId}")).Json;

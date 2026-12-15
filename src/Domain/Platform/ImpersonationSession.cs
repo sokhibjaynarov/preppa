@@ -1,6 +1,6 @@
-using Oshpazim.Domain.Users;
+using Preppa.Domain.Users;
 
-namespace Oshpazim.Domain.Platform;
+namespace Preppa.Domain.Platform;
 
 /// <summary>
 /// An admin acting as a cook ("Oshpazning ko'zi bilan"). Platform table: not cook-owned, so no tenant filter.

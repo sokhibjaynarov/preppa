@@ -1,8 +1,8 @@
 using System.Buffers.Text;
 using System.Security.Cryptography;
-using Oshpazim.Domain.Orders;
+using Preppa.Domain.Orders;
 
-namespace Oshpazim.Domain.Delivery;
+namespace Preppa.Domain.Delivery;
 
 /// <summary>Where a courier link stands at a given instant.</summary>
 public enum CourierLinkState

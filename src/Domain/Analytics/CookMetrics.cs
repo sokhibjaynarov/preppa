@@ -1,6 +1,6 @@
-using Oshpazim.Domain.Cooks;
+using Preppa.Domain.Cooks;
 
-namespace Oshpazim.Domain.Analytics;
+namespace Preppa.Domain.Analytics;
 
 /// <summary>One cook's day as the metrics read it (a <c>v_cook_daily_stats</c> row; a missing row is an empty day).</summary>
 public readonly record struct CookDay(bool MenuPublished, long Orders, long Gmv)

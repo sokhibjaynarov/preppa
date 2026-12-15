@@ -1,8 +1,8 @@
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Infrastructure.Orders;
-using Oshpazim.Infrastructure.Tests.Orders;
+using Preppa.Domain.Analytics;
+using Preppa.Infrastructure.Orders;
+using Preppa.Infrastructure.Tests.Orders;
 
-namespace Oshpazim.Infrastructure.Tests.Reports;
+namespace Preppa.Infrastructure.Tests.Reports;
 
 /// <summary>
 /// Step 12, plan Task 2: "Sotuv" comes from v_cook_daily_stats (the admin dashboard's view): not-cancelled order totals

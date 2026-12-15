@@ -1,6 +1,6 @@
-using Oshpazim.Infrastructure.Images;
+using Preppa.Infrastructure.Images;
 
-namespace Oshpazim.Infrastructure.Tests.Images;
+namespace Preppa.Infrastructure.Tests.Images;
 
 public sealed class ImageSelfCheckTests
 {

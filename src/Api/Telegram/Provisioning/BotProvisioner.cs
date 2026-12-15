@@ -1,17 +1,17 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Telegram.Platform;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Images;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Infrastructure.Telegram.Bots;
+using Preppa.Api.Telegram.Platform;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Telegram.Bots;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
 
-namespace Oshpazim.Api.Telegram.Provisioning;
+namespace Preppa.Api.Telegram.Provisioning;
 
 /// <summary>
 /// Applies a cook bot's open set-up steps (SPEC "Oshpaz botini yaratish" step 5): the webhook first, then name,
@@ -22,7 +22,7 @@ namespace Oshpazim.Api.Telegram.Provisioning;
 /// transaction per bot.
 /// </summary>
 public sealed class BotProvisioner(
-    OshpazimDbContext db,
+    PreppaDbContext db,
     BotSetup setup,
     BotGateway gateway,
     BotClients clients,

@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Menus;
+namespace Preppa.Domain.Menus;
 
 /// <summary>
 /// A dish or a set (step 17) on a daily menu, with that day's price and portion limit. Exactly one of

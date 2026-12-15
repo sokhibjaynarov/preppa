@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Telegram;
+namespace Preppa.Api.Telegram;
 
 /// <summary>
 /// <c>cook_customers.can_message</c>: whether a cook's bot may write to a customer in private. Set when the customer
@@ -13,7 +13,7 @@ public static class CustomerMessaging
 {
     /// <summary>Updates the customer's profile at the cook, if they have one; a person with no profile is left alone.</summary>
     public static async Task<int> SetAsync(
-        OshpazimDbContext db, long cookId, long telegramUserId, bool canMessage, CancellationToken cancellationToken)
+        PreppaDbContext db, long cookId, long telegramUserId, bool canMessage, CancellationToken cancellationToken)
     {
         var userId = await db.Users
             .IgnoreQueryFilters([TenantFilter.Name])

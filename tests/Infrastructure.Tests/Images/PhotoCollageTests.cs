@@ -1,7 +1,7 @@
-using Oshpazim.Infrastructure.Images;
+using Preppa.Infrastructure.Images;
 using SkiaSharp;
 
-namespace Oshpazim.Infrastructure.Tests.Images;
+namespace Preppa.Infrastructure.Tests.Images;
 
 /// <summary>The menu post collage (SPEC "Menyu posti"): tile layout and the rendered JPEG.</summary>
 public sealed class PhotoCollageTests

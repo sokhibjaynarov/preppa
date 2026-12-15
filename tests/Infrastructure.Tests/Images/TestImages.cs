@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Text;
 using SkiaSharp;
 
-namespace Oshpazim.Infrastructure.Tests.Images;
+namespace Preppa.Infrastructure.Tests.Images;
 
 /// <summary>Builds test images: Skia-encoded pixels plus hand-written JPEG metadata segments.</summary>
 internal static class TestImages
@@ -13,7 +13,7 @@ internal static class TestImages
     public static readonly SKColor White = new(255, 255, 255);
 
     /// <summary>Text that only the metadata segments carry; it must not survive processing.</summary>
-    public const string MetadataMarker = "oshpazim-private-marker";
+    public const string MetadataMarker = "preppa-private-marker";
 
     public static byte[] Jpeg(int width, int height, int quality = 95) =>
         Encode(Quadrants(width, height), SKEncodedImageFormat.Jpeg, quality);

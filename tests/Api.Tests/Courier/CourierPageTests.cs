@@ -2,13 +2,13 @@ using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Net.Http.Json;
 using System.Reflection;
-using Oshpazim.Api.Courier;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Orders;
-using static Oshpazim.Api.Tests.Deadlines.DeadlineWorld;
+using Preppa.Api.Courier;
+using Preppa.Api.Tests.Customers;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Orders;
+using static Preppa.Api.Tests.Deadlines.DeadlineWorld;
 
-namespace Oshpazim.Api.Tests.Courier;
+namespace Preppa.Api.Tests.Courier;
 
 /// <summary>
 /// Step 13, the courier page (SPEC "Kuryer" 3 and its last paragraph): only the link's stops; at a shared address the

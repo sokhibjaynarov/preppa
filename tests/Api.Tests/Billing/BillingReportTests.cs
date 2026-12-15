@@ -2,18 +2,18 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Admin;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using static Oshpazim.Api.Tests.Billing.BillingSeed;
-using static Oshpazim.Api.Tests.Owner.StatsSeed;
-using Ct2 = Oshpazim.Api.Tests.Billing.BillingSeed;
+using Preppa.Api.Admin;
+using Preppa.Domain;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using static Preppa.Api.Tests.Billing.BillingSeed;
+using static Preppa.Api.Tests.Owner.StatsSeed;
+using Ct2 = Preppa.Api.Tests.Billing.BillingSeed;
 
-namespace Oshpazim.Api.Tests.Billing;
+namespace Preppa.Api.Tests.Billing;
 
 /// <summary>
 /// The owner's receipts report (SPEC "Super-admin panel" 5 "Billing": "tushum hisoboti"; plan Task 8): money received
@@ -52,7 +52,7 @@ public sealed class BillingReportTests(ApiPostgresFixture fixture)
             .ExecuteUpdateAsync(set => set.SetProperty(row => row.Status, InvoiceStatus.Cancelled), Ct));
 
         await using var scope = Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var report = await BillingReport.BuildAsync(db, now, 12, ids, Ct);
 
         Assert.Equal(12, report.Months.Count);

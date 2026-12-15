@@ -1,6 +1,6 @@
 using System.Security.Claims;
 
-namespace Oshpazim.Api.Auth;
+namespace Preppa.Api.Auth;
 
 /// <summary>
 /// The signed-in user as the token describes them. <see cref="CookId"/> and <see cref="BotId"/> are null for admin tokens;

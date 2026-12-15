@@ -2,13 +2,13 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Tests.Shared;
-using static Oshpazim.Api.Tests.Telegram.TelegramUpdates;
+using Preppa.Api.Tests.Customers;
+using Preppa.Api.Tests.Seed;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Tests.Shared;
+using static Preppa.Api.Tests.Telegram.TelegramUpdates;
 
-namespace Oshpazim.Api.Tests.Telegram;
+namespace Preppa.Api.Tests.Telegram;
 
 /// <summary>
 /// SPEC "Oshpazga xabarlar qaysi botdan": the cook's own bot knows the cook (<c>from.id</c> = the cook owner's
@@ -163,7 +163,7 @@ public sealed class CookChatAccessTests(ApiPostgresFixture fixture)
     private async Task<bool> AccessAsync(SeededCook cook)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().CookBots.IgnoreQueryFilters()
+        return await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().CookBots.IgnoreQueryFilters()
             .Where(bot => bot.BotId == cook.BotId).Select(bot => bot.CookChatAccess).SingleAsync(Ct);
     }
 }

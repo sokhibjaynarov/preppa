@@ -5,19 +5,19 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Admin;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Tests.Billing;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Api.Tests.Telegram;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Tests.Shared;
-using static Oshpazim.Api.Tests.Owner.StatsSeed;
+using Preppa.Api.Admin;
+using Preppa.Api.Auth;
+using Preppa.Api.Tests.Billing;
+using Preppa.Api.Tests.Seed;
+using Preppa.Api.Tests.Telegram;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Tests.Shared;
+using static Preppa.Api.Tests.Owner.StatsSeed;
 
-namespace Oshpazim.Api.Tests.Owner;
+namespace Preppa.Api.Tests.Owner;
 
 /// <summary>
 /// Step 14, Task 11: the owner's broadcast to cooks. A broadcast goes out only after a test to the owner's own chat
@@ -356,9 +356,9 @@ public sealed class BroadcastTests(ApiPostgresFixture fixture) : IAsyncLifetime
     private async Task<IReadOnlyList<TelegramCall>> Messages(SeededCook cook) =>
         await Outbox.MessagesAsync(fixture.Factory, PlatformBotId, cook.OwnerTelegramId);
 
-    private async Task<List<Oshpazim.Domain.Platform.OutboxMessage>> WithRowsAsync(long broadcastId)
+    private async Task<List<Preppa.Domain.Platform.OutboxMessage>> WithRowsAsync(long broadcastId)
     {
-        var rows = new List<Oshpazim.Domain.Platform.OutboxMessage>();
+        var rows = new List<Preppa.Domain.Platform.OutboxMessage>();
         await WithDbAsync(Services, async db => rows.AddRange(await db.OutboxMessages.AsNoTracking()
             .Where(row => row.AlertKey == "broadcast:" + broadcastId).ToListAsync(Ct)));
         return rows;

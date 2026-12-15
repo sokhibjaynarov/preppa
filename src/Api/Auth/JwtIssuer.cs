@@ -2,9 +2,9 @@ using System.Globalization;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
-using Oshpazim.Domain.Users;
+using Preppa.Domain.Users;
 
-namespace Oshpazim.Api.Auth;
+namespace Preppa.Api.Auth;
 
 /// <summary>A signed JWT and the moment it stops being accepted (its <c>exp</c>).</summary>
 public sealed record IssuedToken(string Token, DateTimeOffset ExpiresAt);

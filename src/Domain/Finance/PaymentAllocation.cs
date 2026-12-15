@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Finance;
+namespace Preppa.Domain.Finance;
 
 /// <summary>An order that may take part of a payment: what is still owed on it (whole so'm) and its menu's date.</summary>
 public sealed record AllocationOrder(long OrderId, DateOnly MenuDate, long Remaining);

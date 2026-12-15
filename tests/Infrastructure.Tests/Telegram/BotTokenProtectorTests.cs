@@ -3,9 +3,9 @@ using System.Text;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Oshpazim.Infrastructure.Telegram;
+using Preppa.Infrastructure.Telegram;
 
-namespace Oshpazim.Infrastructure.Tests.Telegram;
+namespace Preppa.Infrastructure.Tests.Telegram;
 
 public sealed class BotTokenProtectorTests
 {

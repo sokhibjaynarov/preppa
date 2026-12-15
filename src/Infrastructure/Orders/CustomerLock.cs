@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Infrastructure.Orders;
+namespace Preppa.Infrastructure.Orders;
 
 /// <summary>
 /// One customer's money, one writer at a time (step 10, decision 12): a transaction-scoped advisory lock on the
@@ -11,11 +11,11 @@ namespace Oshpazim.Infrastructure.Orders;
 /// </summary>
 public static class CustomerLock
 {
-    public static async Task TakeAsync(OshpazimDbContext db, long cookCustomerId, CancellationToken cancellationToken) =>
+    public static async Task TakeAsync(PreppaDbContext db, long cookCustomerId, CancellationToken cancellationToken) =>
         await db.Database.ExecuteSqlAsync(
             $"SELECT pg_advisory_xact_lock(hashtextextended('customer_debt:' || {cookCustomerId}::text, 0))", cancellationToken);
 
-    public static async Task TakeAsync(OshpazimDbContext db, IEnumerable<long> cookCustomerIds, CancellationToken cancellationToken)
+    public static async Task TakeAsync(PreppaDbContext db, IEnumerable<long> cookCustomerIds, CancellationToken cancellationToken)
     {
         foreach (var id in cookCustomerIds.Distinct().Order())
         {

@@ -1,15 +1,15 @@
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Tests.Shared;
-using static Oshpazim.Api.Tests.Telegram.TelegramUpdates;
+using Preppa.Api.Telegram;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Tests.Shared;
+using static Preppa.Api.Tests.Telegram.TelegramUpdates;
 
-namespace Oshpazim.Api.Tests.Telegram;
+namespace Preppa.Api.Tests.Telegram;
 
 /// <summary>
 /// SPEC "Telegram bot" → "Til" and "Buyruqlar" (<c>/language</c> on both bots): the picker saves <c>users.language</c>,
@@ -115,7 +115,7 @@ public sealed class BotLanguageTests(ApiPostgresFixture fixture)
         Assert.Equal(3, messages.Count);
         Assert.Equal("Language: English. Messages will now come in English.", messages[1].Field("text"));
         Assert.Equal(Standard("platform.welcome", Language.En), messages[2].Field("text"));
-        Assert.StartsWith("Hello! This is Oshpazim", messages[2].Field("text"), StringComparison.Ordinal);
+        Assert.StartsWith("Hello! This is Preppa", messages[2].Field("text"), StringComparison.Ordinal);
         Assert.Equal(["reg:landing"], CallbackData(messages[2], row: 0));
         Assert.Equal(["I'm a cook"], ButtonTexts(messages[2], row: 0));
 
@@ -320,7 +320,7 @@ public sealed class BotLanguageTests(ApiPostgresFixture fixture)
     private async Task<Language?> LanguageOfAsync(long telegramId)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().Users.IgnoreQueryFilters()
+        return await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().Users.IgnoreQueryFilters()
             .Where(user => user.TelegramUserId == telegramId)
             .Select(user => (Language?)user.Language)
             .SingleOrDefaultAsync(Ct);

@@ -1,10 +1,10 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Tests.Shared;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Tests.Shared;
 
-namespace Oshpazim.Api.Tests.Telegram;
+namespace Preppa.Api.Tests.Telegram;
 
 /// <summary>
 /// Bot messages leave through the outbox after the webhook commits. Tests wait until the outbox has nothing left
@@ -20,7 +20,7 @@ internal static class Outbox
         {
             await using (var scope = services.CreateAsyncScope())
             {
-                var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+                var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
                 if (!await db.OutboxMessages.AnyAsync(
                         message => message.ChatId == chatId && message.SentAt == null && message.FailedAt == null,
                         TestContext.Current.CancellationToken))
@@ -32,11 +32,11 @@ internal static class Outbox
             if (DateTime.UtcNow > deadline)
             {
                 await using var scope = services.CreateAsyncScope();
-                var stuck = await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().OutboxMessages
+                var stuck = await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().OutboxMessages
                     .Where(message => message.ChatId == chatId && message.SentAt == null && message.FailedAt == null)
                     .Select(message => $"#{message.Id} bot {message.BotId} attempts {message.Attempts} next {message.NextAttemptAt:O} error {message.LastError}")
                     .ToListAsync(TestContext.Current.CancellationToken);
-                var oldest = await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().OutboxMessages
+                var oldest = await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().OutboxMessages
                     .Where(message => message.SentAt == null && message.FailedAt == null)
                     .OrderBy(message => message.Id)
                     .Take(5)

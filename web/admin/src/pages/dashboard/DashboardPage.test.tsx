@@ -75,12 +75,12 @@ describe('DashboardPage', () => {
   })
 
   it('returns to the login page when the session has expired', async () => {
-    vi.stubEnv('VITE_PLATFORM_BOT_USERNAME', 'oshpazim_platform_bot')
+    vi.stubEnv('VITE_PLATFORM_BOT_USERNAME', 'preppa_platform_bot')
     mockApi([{ path: '/api/admin/dashboard', respond: () => new Response(null, { status: 401 }) }])
     renderApp('/')
 
     expect(await screen.findByText(t('login.error.expired'))).toBeInTheDocument()
-    expect(sessionStorage.getItem('oshpazim.admin.session')).toBeNull()
+    expect(sessionStorage.getItem('preppa.admin.session')).toBeNull()
     vi.unstubAllEnvs()
   })
 })

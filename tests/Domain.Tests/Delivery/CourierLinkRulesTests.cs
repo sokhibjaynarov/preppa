@@ -1,7 +1,7 @@
-using Oshpazim.Domain.Delivery;
-using Oshpazim.Domain.Orders;
+using Preppa.Domain.Delivery;
+using Preppa.Domain.Orders;
 
-namespace Oshpazim.Domain.Tests.Delivery;
+namespace Preppa.Domain.Tests.Delivery;
 
 public sealed class CourierLinkRulesTests
 {

@@ -1,11 +1,11 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Auth;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Cooks;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Admin;
+namespace Preppa.Api.Admin;
 
 /// <param name="Cooks">Cooks still working with the platform: trial, active and past_due.</param>
 /// <param name="ActiveWeek">"Haftalik faol" cooks (3+ active work days of the last 7).</param>
@@ -65,12 +65,12 @@ public static class AdminDashboardEndpoints
         return endpoints;
     }
 
-    private static async Task<DashboardResponse> GetAsync(PlatformStats stats, OshpazimDbContext db, CancellationToken cancellationToken) =>
+    private static async Task<DashboardResponse> GetAsync(PlatformStats stats, PreppaDbContext db, CancellationToken cancellationToken) =>
         await BuildAsync(stats, db, null, cancellationToken);
 
     /// <param name="onlyCookIds">Only these cooks (tests share one database); null: every cook.</param>
     public static async Task<DashboardResponse> BuildAsync(
-        PlatformStats stats, OshpazimDbContext db, IReadOnlyCollection<long>? onlyCookIds, CancellationToken cancellationToken)
+        PlatformStats stats, PreppaDbContext db, IReadOnlyCollection<long>? onlyCookIds, CancellationToken cancellationToken)
     {
         var now = stats.Now;
         var cooks = await stats.OwnedCooksAsync(now, onlyCookIds, cancellationToken);

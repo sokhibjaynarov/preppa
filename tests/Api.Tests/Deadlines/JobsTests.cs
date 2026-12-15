@@ -2,17 +2,17 @@ using Hangfire;
 using Hangfire.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Deadlines;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Domain.Delivery;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using static Oshpazim.Api.Tests.Deadlines.DeadlineWorld;
+using Preppa.Api.Deadlines;
+using Preppa.Api.Tests.Customers;
+using Preppa.Domain.Delivery;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using static Preppa.Api.Tests.Deadlines.DeadlineWorld;
 
-namespace Oshpazim.Api.Tests.Deadlines;
+namespace Preppa.Api.Tests.Deadlines;
 
 /// <summary>The Hangfire schedule and CleanupExpiredLinks.</summary>
 [Collection(HangfireGlobalState.Name)]
@@ -37,16 +37,16 @@ public sealed class JobsTests(ApiPostgresFixture fixture)
         Assert.DoesNotContain("debt-reminders", jobs.Keys); // credit is gone (2026-12-07): no weekly debt reminder
 
         // Step 8: the nightly report checks its time every minute; the stats view and webhook health every 5 minutes.
-        Assert.Equal(Cron.Minutely(), jobs[Oshpazim.Api.Owner.NightlyOwnerReportJob.Id]);
-        Assert.Equal("*/5 * * * *", jobs[Oshpazim.Api.Owner.RefreshStatsViewJob.Id]);
-        Assert.Equal("*/5 * * * *", jobs[Oshpazim.Api.Owner.WebhookHealthCheckJob.Id]);
-        Assert.Equal("0 22 * * *", jobs[Oshpazim.Api.Billing.GenerateInvoicesJob.Id]); // step 11: daily 03:00 Tashkent
-        Assert.Equal("0 4 * * *", jobs[Oshpazim.Api.Billing.TrialAndDueChecksJob.Id]); // step 11: daily 09:00 Tashkent
+        Assert.Equal(Cron.Minutely(), jobs[Preppa.Api.Owner.NightlyOwnerReportJob.Id]);
+        Assert.Equal("*/5 * * * *", jobs[Preppa.Api.Owner.RefreshStatsViewJob.Id]);
+        Assert.Equal("*/5 * * * *", jobs[Preppa.Api.Owner.WebhookHealthCheckJob.Id]);
+        Assert.Equal("0 22 * * *", jobs[Preppa.Api.Billing.GenerateInvoicesJob.Id]); // step 11: daily 03:00 Tashkent
+        Assert.Equal("0 4 * * *", jobs[Preppa.Api.Billing.TrialAndDueChecksJob.Id]); // step 11: daily 09:00 Tashkent
         Assert.Equal("30 23 * * *", jobs[PurgeExpiredReceiptsJob.Id]); // step 16: daily 04:30 Tashkent
         Assert.Equal("*/10 * * * *", jobs[ReceiptDeletionsJob.Id]); // step 16: the R2 delete queue
-        Assert.Equal("*/10 * * * *", jobs[Oshpazim.Api.Receipts.ReceiptStoreCheckJob.Id]); // the receipts bucket's probe
-        Assert.Equal("30 22 * * *", jobs[Oshpazim.Api.Backups.NightlyBackupJob.Id]); // Production deploy: daily 03:30 Tashkent
-        Assert.Equal("*/5 * * * *", jobs[Oshpazim.Api.Monitoring.ResourceCheckJob.Id]); // Production deploy: RAM, disk, stale backup
+        Assert.Equal("*/10 * * * *", jobs[Preppa.Api.Receipts.ReceiptStoreCheckJob.Id]); // the receipts bucket's probe
+        Assert.Equal("30 22 * * *", jobs[Preppa.Api.Backups.NightlyBackupJob.Id]); // Production deploy: daily 03:30 Tashkent
+        Assert.Equal("*/5 * * * *", jobs[Preppa.Api.Monitoring.ResourceCheckJob.Id]); // Production deploy: RAM, disk, stale backup
         Assert.Equal(TimeSpan.FromSeconds(5), Jobs.SchedulePollingInterval);
     }
 

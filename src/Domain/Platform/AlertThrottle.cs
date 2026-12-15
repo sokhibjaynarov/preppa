@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Platform;
+namespace Preppa.Domain.Platform;
 
 /// <summary>
 /// When an owner alert that repeats at most every so often (e.g. "webhook'da muammo": 30 minutes) was last queued,

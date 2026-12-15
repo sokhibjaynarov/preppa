@@ -1,4 +1,4 @@
-namespace Oshpazim.Infrastructure.Persistence.Tenancy;
+namespace Preppa.Infrastructure.Persistence.Tenancy;
 
 /// <summary>
 /// The named query filter that scopes rows to the current cook. Platform code (webhooks, login, jobs,

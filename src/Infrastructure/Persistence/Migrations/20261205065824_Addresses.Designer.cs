@@ -5,13 +5,13 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence;
 
 #nullable disable
 
-namespace Oshpazim.Infrastructure.Persistence.Migrations
+namespace Preppa.Infrastructure.Persistence.Migrations
 {
-    [DbContext(typeof(OshpazimDbContext))]
+    [DbContext(typeof(PreppaDbContext))]
     [Migration("20261205065824_Addresses")]
     partial class Addresses
     {
@@ -25,7 +25,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Oshpazim.Domain.Analytics.AnalyticsEvent", b =>
+            modelBuilder.Entity("Preppa.Domain.Analytics.AnalyticsEvent", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -73,7 +73,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Analytics.CookDailyStat", b =>
+            modelBuilder.Entity("Preppa.Domain.Analytics.CookDailyStat", b =>
                 {
                     b.Property<long>("CookId")
                         .HasColumnType("bigint")
@@ -104,7 +104,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.ToView("v_cook_daily_stats", (string)null);
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Bonuses.BonusApplication", b =>
+            modelBuilder.Entity("Preppa.Domain.Bonuses.BonusApplication", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -169,7 +169,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Bonuses.BonusRule", b =>
+            modelBuilder.Entity("Preppa.Domain.Bonuses.BonusRule", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -230,7 +230,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Cooks.Address", b =>
+            modelBuilder.Entity("Preppa.Domain.Cooks.Address", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -348,7 +348,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Cooks.BotCreationRequest", b =>
+            modelBuilder.Entity("Preppa.Domain.Cooks.BotCreationRequest", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -397,7 +397,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.ToTable("bot_creation_requests", (string)null);
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Cooks.Cook", b =>
+            modelBuilder.Entity("Preppa.Domain.Cooks.Cook", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -514,7 +514,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Cooks.CookBot", b =>
+            modelBuilder.Entity("Preppa.Domain.Cooks.CookBot", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -592,7 +592,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Cooks.CookBotSetupStep", b =>
+            modelBuilder.Entity("Preppa.Domain.Cooks.CookBotSetupStep", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -656,7 +656,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Cooks.CookCustomer", b =>
+            modelBuilder.Entity("Preppa.Domain.Cooks.CookCustomer", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -718,7 +718,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Cooks.GroupAddress", b =>
+            modelBuilder.Entity("Preppa.Domain.Cooks.GroupAddress", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -762,7 +762,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.ToTable("group_addresses", (string)null);
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Cooks.GroupLinkToken", b =>
+            modelBuilder.Entity("Preppa.Domain.Cooks.GroupLinkToken", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -804,7 +804,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.ToTable("group_link_tokens", (string)null);
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Cooks.TgGroup", b =>
+            modelBuilder.Entity("Preppa.Domain.Cooks.TgGroup", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -883,7 +883,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Delivery.CourierLink", b =>
+            modelBuilder.Entity("Preppa.Domain.Delivery.CourierLink", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -950,7 +950,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Finance.Invoice", b =>
+            modelBuilder.Entity("Preppa.Domain.Finance.Invoice", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -1018,7 +1018,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Finance.LedgerEntry", b =>
+            modelBuilder.Entity("Preppa.Domain.Finance.LedgerEntry", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -1099,7 +1099,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Finance.Payment", b =>
+            modelBuilder.Entity("Preppa.Domain.Finance.Payment", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -1181,7 +1181,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Menus.DailyMenu", b =>
+            modelBuilder.Entity("Preppa.Domain.Menus.DailyMenu", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -1268,7 +1268,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Menus.DailyMenuItem", b =>
+            modelBuilder.Entity("Preppa.Domain.Menus.DailyMenuItem", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -1334,7 +1334,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Menus.Dish", b =>
+            modelBuilder.Entity("Preppa.Domain.Menus.Dish", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -1403,7 +1403,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Menus.MenuPost", b =>
+            modelBuilder.Entity("Preppa.Domain.Menus.MenuPost", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -1497,7 +1497,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Orders.Order", b =>
+            modelBuilder.Entity("Preppa.Domain.Orders.Order", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -1635,7 +1635,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Orders.OrderItem", b =>
+            modelBuilder.Entity("Preppa.Domain.Orders.OrderItem", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -1694,7 +1694,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Platform.AlertThrottle", b =>
+            modelBuilder.Entity("Preppa.Domain.Platform.AlertThrottle", b =>
                 {
                     b.Property<string>("Key")
                         .HasColumnType("text")
@@ -1716,7 +1716,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.ToTable("alert_throttles", (string)null);
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Platform.AuditLogEntry", b =>
+            modelBuilder.Entity("Preppa.Domain.Platform.AuditLogEntry", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -1805,7 +1805,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Platform.BotError", b =>
+            modelBuilder.Entity("Preppa.Domain.Platform.BotError", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -1859,7 +1859,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.ToTable("bot_errors", (string)null);
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Platform.Broadcast", b =>
+            modelBuilder.Entity("Preppa.Domain.Platform.Broadcast", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -1910,7 +1910,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Platform.Invite", b =>
+            modelBuilder.Entity("Preppa.Domain.Platform.Invite", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -1970,7 +1970,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Platform.MessageTemplate", b =>
+            modelBuilder.Entity("Preppa.Domain.Platform.MessageTemplate", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -2023,7 +2023,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Platform.OutboxMessage", b =>
+            modelBuilder.Entity("Preppa.Domain.Platform.OutboxMessage", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -2098,7 +2098,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.ToTable("outbox_messages", (string)null);
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Platform.Plan", b =>
+            modelBuilder.Entity("Preppa.Domain.Platform.Plan", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -2147,7 +2147,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Platform.ReceivedUpdate", b =>
+            modelBuilder.Entity("Preppa.Domain.Platform.ReceivedUpdate", b =>
                 {
                     b.Property<long>("BotId")
                         .HasColumnType("bigint")
@@ -2177,7 +2177,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.ToTable("telegram_updates", (string)null);
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Platform.Setting", b =>
+            modelBuilder.Entity("Preppa.Domain.Platform.Setting", b =>
                 {
                     b.Property<string>("Key")
                         .HasColumnType("text")
@@ -2200,7 +2200,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.ToTable("settings", (string)null);
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Users.AdminUser", b =>
+            modelBuilder.Entity("Preppa.Domain.Users.AdminUser", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -2237,7 +2237,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Users.LocationRequest", b =>
+            modelBuilder.Entity("Preppa.Domain.Users.LocationRequest", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -2291,7 +2291,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Users.PhoneVerificationRequest", b =>
+            modelBuilder.Entity("Preppa.Domain.Users.PhoneVerificationRequest", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -2332,7 +2332,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.ToTable("phone_verification_requests", (string)null);
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Users.RegistrationDraft", b =>
+            modelBuilder.Entity("Preppa.Domain.Users.RegistrationDraft", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -2391,7 +2391,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Users.User", b =>
+            modelBuilder.Entity("Preppa.Domain.Users.User", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -2453,25 +2453,25 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Analytics.AnalyticsEvent", b =>
+            modelBuilder.Entity("Preppa.Domain.Analytics.AnalyticsEvent", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
+                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
                         .WithMany()
                         .HasForeignKey("CookId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_events_cooks_cook_id");
 
-                    b.HasOne("Oshpazim.Domain.Users.User", null)
+                    b.HasOne("Preppa.Domain.Users.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_events_users_user_id");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Bonuses.BonusApplication", b =>
+            modelBuilder.Entity("Preppa.Domain.Bonuses.BonusApplication", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Cooks.Address", null)
+                    b.HasOne("Preppa.Domain.Cooks.Address", null)
                         .WithMany()
                         .HasForeignKey("AddressId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
@@ -2479,7 +2479,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_bonus_applications_addresses_address_id_cook_id");
 
-                    b.HasOne("Oshpazim.Domain.Menus.DailyMenu", null)
+                    b.HasOne("Preppa.Domain.Menus.DailyMenu", null)
                         .WithMany()
                         .HasForeignKey("MenuId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
@@ -2487,14 +2487,14 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_bonus_applications_daily_menus_menu_id_cook_id");
 
-                    b.HasOne("Oshpazim.Domain.Orders.Order", null)
+                    b.HasOne("Preppa.Domain.Orders.Order", null)
                         .WithMany()
                         .HasForeignKey("OrderId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_bonus_applications_orders_order_id_cook_id");
 
-                    b.HasOne("Oshpazim.Domain.Bonuses.BonusRule", null)
+                    b.HasOne("Preppa.Domain.Bonuses.BonusRule", null)
                         .WithMany()
                         .HasForeignKey("RuleId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
@@ -2503,16 +2503,16 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_bonus_applications_bonus_rules_rule_id_cook_id");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Bonuses.BonusRule", b =>
+            modelBuilder.Entity("Preppa.Domain.Bonuses.BonusRule", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
+                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
                         .WithMany()
                         .HasForeignKey("CookId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_bonus_rules_cooks_cook_id");
 
-                    b.HasOne("Oshpazim.Domain.Cooks.Address", null)
+                    b.HasOne("Preppa.Domain.Cooks.Address", null)
                         .WithMany()
                         .HasForeignKey("AddressId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
@@ -2520,16 +2520,16 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_bonus_rules_addresses_address_id_cook_id");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Cooks.Address", b =>
+            modelBuilder.Entity("Preppa.Domain.Cooks.Address", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
+                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
                         .WithMany()
                         .HasForeignKey("CookId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_addresses_cooks_cook_id");
 
-                    b.HasOne("Oshpazim.Domain.Cooks.CookCustomer", null)
+                    b.HasOne("Preppa.Domain.Cooks.CookCustomer", null)
                         .WithMany()
                         .HasForeignKey("CookCustomerId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
@@ -2537,9 +2537,9 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_addresses_cook_customers_cook_customer_id_cook_id");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Cooks.BotCreationRequest", b =>
+            modelBuilder.Entity("Preppa.Domain.Cooks.BotCreationRequest", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
+                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
                         .WithMany()
                         .HasForeignKey("CookId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -2547,16 +2547,16 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_bot_creation_requests_cooks_cook_id");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Cooks.Cook", b =>
+            modelBuilder.Entity("Preppa.Domain.Cooks.Cook", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Users.User", "Owner")
+                    b.HasOne("Preppa.Domain.Users.User", "Owner")
                         .WithMany("OwnedCooks")
                         .HasForeignKey("OwnerUserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_cooks_users_owner_user_id");
 
-                    b.HasOne("Oshpazim.Domain.Platform.Plan", null)
+                    b.HasOne("Preppa.Domain.Platform.Plan", null)
                         .WithMany()
                         .HasForeignKey("PlanId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -2565,9 +2565,9 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.Navigation("Owner");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Cooks.CookBot", b =>
+            modelBuilder.Entity("Preppa.Domain.Cooks.CookBot", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
+                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
                         .WithMany()
                         .HasForeignKey("CookId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -2575,16 +2575,16 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_cook_bots_cooks_cook_id");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Cooks.CookBotSetupStep", b =>
+            modelBuilder.Entity("Preppa.Domain.Cooks.CookBotSetupStep", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
+                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
                         .WithMany()
                         .HasForeignKey("CookId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_cook_bot_setup_steps_cooks_cook_id");
 
-                    b.HasOne("Oshpazim.Domain.Cooks.CookBot", null)
+                    b.HasOne("Preppa.Domain.Cooks.CookBot", null)
                         .WithMany()
                         .HasForeignKey("CookBotId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
@@ -2593,23 +2593,23 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_cook_bot_setup_steps_cook_bots_cook_bot_id_cook_id");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Cooks.CookCustomer", b =>
+            modelBuilder.Entity("Preppa.Domain.Cooks.CookCustomer", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
+                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
                         .WithMany()
                         .HasForeignKey("CookId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_cook_customers_cooks_cook_id");
 
-                    b.HasOne("Oshpazim.Domain.Users.User", "User")
+                    b.HasOne("Preppa.Domain.Users.User", "User")
                         .WithMany("CustomerProfiles")
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_cook_customers_users_user_id");
 
-                    b.HasOne("Oshpazim.Domain.Cooks.Address", null)
+                    b.HasOne("Preppa.Domain.Cooks.Address", null)
                         .WithMany()
                         .HasForeignKey("DefaultAddressId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
@@ -2619,9 +2619,9 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Cooks.GroupAddress", b =>
+            modelBuilder.Entity("Preppa.Domain.Cooks.GroupAddress", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Cooks.Address", null)
+                    b.HasOne("Preppa.Domain.Cooks.Address", null)
                         .WithMany()
                         .HasForeignKey("AddressId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
@@ -2629,7 +2629,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_group_addresses_addresses_address_id_cook_id");
 
-                    b.HasOne("Oshpazim.Domain.Cooks.TgGroup", null)
+                    b.HasOne("Preppa.Domain.Cooks.TgGroup", null)
                         .WithMany()
                         .HasForeignKey("GroupId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
@@ -2638,9 +2638,9 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_group_addresses_tg_groups_group_id_cook_id");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Cooks.GroupLinkToken", b =>
+            modelBuilder.Entity("Preppa.Domain.Cooks.GroupLinkToken", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
+                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
                         .WithMany()
                         .HasForeignKey("CookId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -2648,16 +2648,16 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_group_link_tokens_cooks_cook_id");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Cooks.TgGroup", b =>
+            modelBuilder.Entity("Preppa.Domain.Cooks.TgGroup", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
+                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
                         .WithMany()
                         .HasForeignKey("CookId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_tg_groups_cooks_cook_id");
 
-                    b.HasOne("Oshpazim.Domain.Cooks.CookBot", null)
+                    b.HasOne("Preppa.Domain.Cooks.CookBot", null)
                         .WithMany()
                         .HasForeignKey("CookBotId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
@@ -2666,9 +2666,9 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_tg_groups_cook_bots_cook_bot_id_cook_id");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Delivery.CourierLink", b =>
+            modelBuilder.Entity("Preppa.Domain.Delivery.CourierLink", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Menus.DailyMenu", null)
+                    b.HasOne("Preppa.Domain.Menus.DailyMenu", null)
                         .WithMany()
                         .HasForeignKey("MenuId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
@@ -2677,9 +2677,9 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_courier_links_daily_menus_menu_id_cook_id");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Finance.Invoice", b =>
+            modelBuilder.Entity("Preppa.Domain.Finance.Invoice", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
+                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
                         .WithMany()
                         .HasForeignKey("CookId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -2687,22 +2687,22 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_invoices_cooks_cook_id");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Finance.LedgerEntry", b =>
+            modelBuilder.Entity("Preppa.Domain.Finance.LedgerEntry", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
+                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
                         .WithMany()
                         .HasForeignKey("CookId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_ledger_entries_cooks_cook_id");
 
-                    b.HasOne("Oshpazim.Domain.Users.User", null)
+                    b.HasOne("Preppa.Domain.Users.User", null)
                         .WithMany()
                         .HasForeignKey("CreatedBy")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_ledger_entries_users_created_by");
 
-                    b.HasOne("Oshpazim.Domain.Cooks.CookCustomer", null)
+                    b.HasOne("Preppa.Domain.Cooks.CookCustomer", null)
                         .WithMany()
                         .HasForeignKey("CookCustomerId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
@@ -2710,14 +2710,14 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_ledger_entries_cook_customers_cook_customer_id_cook_id");
 
-                    b.HasOne("Oshpazim.Domain.Orders.Order", null)
+                    b.HasOne("Preppa.Domain.Orders.Order", null)
                         .WithMany()
                         .HasForeignKey("OrderId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_ledger_entries_orders_order_id_cook_id");
 
-                    b.HasOne("Oshpazim.Domain.Finance.Payment", null)
+                    b.HasOne("Preppa.Domain.Finance.Payment", null)
                         .WithMany()
                         .HasForeignKey("PaymentId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
@@ -2725,22 +2725,22 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_ledger_entries_payments_payment_id_cook_id");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Finance.Payment", b =>
+            modelBuilder.Entity("Preppa.Domain.Finance.Payment", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
+                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
                         .WithMany()
                         .HasForeignKey("CookId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_payments_cooks_cook_id");
 
-                    b.HasOne("Oshpazim.Domain.Users.User", null)
+                    b.HasOne("Preppa.Domain.Users.User", null)
                         .WithMany()
                         .HasForeignKey("CreatedBy")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_payments_users_created_by");
 
-                    b.HasOne("Oshpazim.Domain.Cooks.CookCustomer", null)
+                    b.HasOne("Preppa.Domain.Cooks.CookCustomer", null)
                         .WithMany()
                         .HasForeignKey("CookCustomerId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
@@ -2748,7 +2748,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_payments_cook_customers_cook_customer_id_cook_id");
 
-                    b.HasOne("Oshpazim.Domain.Delivery.CourierLink", null)
+                    b.HasOne("Preppa.Domain.Delivery.CourierLink", null)
                         .WithMany()
                         .HasForeignKey("CourierLinkId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
@@ -2756,9 +2756,9 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_payments_courier_links_courier_link_id_cook_id");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Menus.DailyMenu", b =>
+            modelBuilder.Entity("Preppa.Domain.Menus.DailyMenu", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
+                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
                         .WithMany()
                         .HasForeignKey("CookId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -2766,9 +2766,9 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_daily_menus_cooks_cook_id");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Menus.DailyMenuItem", b =>
+            modelBuilder.Entity("Preppa.Domain.Menus.DailyMenuItem", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Menus.Dish", null)
+                    b.HasOne("Preppa.Domain.Menus.Dish", null)
                         .WithMany()
                         .HasForeignKey("DishId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
@@ -2776,7 +2776,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_daily_menu_items_dishes_dish_id_cook_id");
 
-                    b.HasOne("Oshpazim.Domain.Menus.DailyMenu", null)
+                    b.HasOne("Preppa.Domain.Menus.DailyMenu", null)
                         .WithMany()
                         .HasForeignKey("MenuId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
@@ -2785,9 +2785,9 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_daily_menu_items_daily_menus_menu_id_cook_id");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Menus.Dish", b =>
+            modelBuilder.Entity("Preppa.Domain.Menus.Dish", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
+                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
                         .WithMany()
                         .HasForeignKey("CookId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -2795,9 +2795,9 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_dishes_cooks_cook_id");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Menus.MenuPost", b =>
+            modelBuilder.Entity("Preppa.Domain.Menus.MenuPost", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Cooks.TgGroup", null)
+                    b.HasOne("Preppa.Domain.Cooks.TgGroup", null)
                         .WithMany()
                         .HasForeignKey("GroupId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
@@ -2805,7 +2805,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_menu_posts_tg_groups_group_id_cook_id");
 
-                    b.HasOne("Oshpazim.Domain.Menus.DailyMenu", null)
+                    b.HasOne("Preppa.Domain.Menus.DailyMenu", null)
                         .WithMany()
                         .HasForeignKey("MenuId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
@@ -2814,23 +2814,23 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_menu_posts_daily_menus_menu_id_cook_id");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Orders.Order", b =>
+            modelBuilder.Entity("Preppa.Domain.Orders.Order", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
+                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
                         .WithMany()
                         .HasForeignKey("CookId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_orders_cooks_cook_id");
 
-                    b.HasOne("Oshpazim.Domain.Users.User", null)
+                    b.HasOne("Preppa.Domain.Users.User", null)
                         .WithMany()
                         .HasForeignKey("CreatedBy")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_orders_users_created_by");
 
-                    b.HasOne("Oshpazim.Domain.Cooks.Address", null)
+                    b.HasOne("Preppa.Domain.Cooks.Address", null)
                         .WithMany()
                         .HasForeignKey("AddressId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
@@ -2838,7 +2838,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_orders_addresses_address_id_cook_id");
 
-                    b.HasOne("Oshpazim.Domain.Cooks.CookCustomer", null)
+                    b.HasOne("Preppa.Domain.Cooks.CookCustomer", null)
                         .WithMany()
                         .HasForeignKey("CookCustomerId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
@@ -2846,7 +2846,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_orders_cook_customers_cook_customer_id_cook_id");
 
-                    b.HasOne("Oshpazim.Domain.Menus.DailyMenu", null)
+                    b.HasOne("Preppa.Domain.Menus.DailyMenu", null)
                         .WithMany()
                         .HasForeignKey("MenuId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
@@ -2855,9 +2855,9 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_orders_daily_menus_menu_id_cook_id");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Orders.OrderItem", b =>
+            modelBuilder.Entity("Preppa.Domain.Orders.OrderItem", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Menus.DailyMenuItem", null)
+                    b.HasOne("Preppa.Domain.Menus.DailyMenuItem", null)
                         .WithMany()
                         .HasForeignKey("MenuItemId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
@@ -2865,7 +2865,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_order_items_daily_menu_items_menu_item_id_cook_id");
 
-                    b.HasOne("Oshpazim.Domain.Orders.Order", null)
+                    b.HasOne("Preppa.Domain.Orders.Order", null)
                         .WithMany()
                         .HasForeignKey("OrderId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
@@ -2874,27 +2874,27 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_order_items_orders_order_id_cook_id");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Platform.AuditLogEntry", b =>
+            modelBuilder.Entity("Preppa.Domain.Platform.AuditLogEntry", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Users.User", null)
+                    b.HasOne("Preppa.Domain.Users.User", null)
                         .WithMany()
                         .HasForeignKey("ActorUserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_audit_log_users_actor_user_id");
 
-                    b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
+                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
                         .WithMany()
                         .HasForeignKey("CookId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_audit_log_cooks_cook_id");
 
-                    b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
+                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
                         .WithMany()
                         .HasForeignKey("ImpersonatingCookId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_audit_log_cooks_impersonating_cook_id");
 
-                    b.HasOne("Oshpazim.Domain.Delivery.CourierLink", null)
+                    b.HasOne("Preppa.Domain.Delivery.CourierLink", null)
                         .WithMany()
                         .HasForeignKey("CourierLinkId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
@@ -2902,18 +2902,18 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_audit_log_courier_links_courier_link_id_cook_id");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Platform.BotError", b =>
+            modelBuilder.Entity("Preppa.Domain.Platform.BotError", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
+                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
                         .WithMany()
                         .HasForeignKey("CookId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_bot_errors_cooks_cook_id");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Platform.Broadcast", b =>
+            modelBuilder.Entity("Preppa.Domain.Platform.Broadcast", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Users.AdminUser", null)
+                    b.HasOne("Preppa.Domain.Users.AdminUser", null)
                         .WithMany()
                         .HasForeignKey("CreatedBy")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -2921,34 +2921,34 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_broadcasts_admin_users_created_by");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Platform.Invite", b =>
+            modelBuilder.Entity("Preppa.Domain.Platform.Invite", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Users.User", null)
+                    b.HasOne("Preppa.Domain.Users.User", null)
                         .WithMany()
                         .HasForeignKey("CreatedBy")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_invites_users_created_by");
 
-                    b.HasOne("Oshpazim.Domain.Users.User", null)
+                    b.HasOne("Preppa.Domain.Users.User", null)
                         .WithMany()
                         .HasForeignKey("UsedBy")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_invites_users_used_by");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Platform.MessageTemplate", b =>
+            modelBuilder.Entity("Preppa.Domain.Platform.MessageTemplate", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Cooks.Cook", null)
+                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
                         .WithMany()
                         .HasForeignKey("CookId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_message_templates_cooks_cook_id");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Users.AdminUser", b =>
+            modelBuilder.Entity("Preppa.Domain.Users.AdminUser", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Users.User", null)
+                    b.HasOne("Preppa.Domain.Users.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -2956,9 +2956,9 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_admin_users_users_user_id");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Users.LocationRequest", b =>
+            modelBuilder.Entity("Preppa.Domain.Users.LocationRequest", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Users.User", null)
+                    b.HasOne("Preppa.Domain.Users.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -2966,9 +2966,9 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_location_requests_users_user_id");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Users.PhoneVerificationRequest", b =>
+            modelBuilder.Entity("Preppa.Domain.Users.PhoneVerificationRequest", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Users.User", null)
+                    b.HasOne("Preppa.Domain.Users.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -2976,9 +2976,9 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_phone_verification_requests_users_user_id");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Users.RegistrationDraft", b =>
+            modelBuilder.Entity("Preppa.Domain.Users.RegistrationDraft", b =>
                 {
-                    b.HasOne("Oshpazim.Domain.Users.User", null)
+                    b.HasOne("Preppa.Domain.Users.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -2986,7 +2986,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_cook_registrations_users_user_id");
                 });
 
-            modelBuilder.Entity("Oshpazim.Domain.Users.User", b =>
+            modelBuilder.Entity("Preppa.Domain.Users.User", b =>
                 {
                     b.Navigation("CustomerProfiles");
 

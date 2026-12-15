@@ -6,14 +6,14 @@
 #   4. decrypt with the identity, pg_restore into a fresh PostgreSQL 18 container
 #   5. the restored database has the same migrations and the same row counts in a few tables
 # Usage: deploy/tests/backup-restore.sh <api image> <compose command…>
-#   e.g. deploy/tests/backup-restore.sh oshpazim-api:local docker compose -f deploy/docker-compose.yml
+#   e.g. deploy/tests/backup-restore.sh preppa-api:local docker compose -f deploy/docker-compose.yml
 set -euo pipefail
 
 image="$1"
 shift
 compose=("$@")
 work="$(mktemp -d)"
-restore="oshpazim-restore-check-$$"
+restore="preppa-restore-check-$$"
 cleanup() {
   docker rm --force "$restore" >/dev/null 2>&1 || true
   docker run --rm -v "$work:/work" --entrypoint sh "$image" -c 'rm -rf /work/*' >/dev/null 2>&1 || true
@@ -34,7 +34,7 @@ echo "recipient $recipient"
 "${compose[@]}" run --rm -T --no-deps \
   -e "Backup__AgeRecipient=$recipient" -e Backup__Directory=/backups -v "$work/backups:/backups" \
   api backup --label ci-restore-check
-file="$(cd "$work/backups" && ls oshpazim-predeploy-*-ci-restore-check.dump.age)"
+file="$(cd "$work/backups" && ls preppa-predeploy-*-ci-restore-check.dump.age)"
 echo "backup $file ($(stat -c %s "$work/backups/$file") bytes, mode $(stat -c %a "$work/backups/$file"))"
 test "$(stat -c %a "$work/backups/$file")" = 640
 

@@ -5,19 +5,19 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Admin;
-using Oshpazim.Api.Owner;
-using Oshpazim.Api.Tests.Cooks;
-using Oshpazim.Api.Tests.Owner;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using static Oshpazim.Api.Tests.Owner.OwnerlessSeed;
-using static Oshpazim.Api.Tests.Owner.StatsSeed;
+using Preppa.Api.Admin;
+using Preppa.Api.Owner;
+using Preppa.Api.Tests.Cooks;
+using Preppa.Api.Tests.Owner;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using static Preppa.Api.Tests.Owner.OwnerlessSeed;
+using static Preppa.Api.Tests.Owner.StatsSeed;
 
-namespace Oshpazim.Api.Tests.Admin;
+namespace Preppa.Api.Tests.Admin;
 
 /// <summary>
 /// Cook handover PR1 (docs/superpowers/specs/2026-12-10-cook-handover.md §4, §7, §9): the platform owner makes a cook
@@ -186,7 +186,7 @@ public sealed class AdminCreateCookTests(ApiPostgresFixture fixture)
         await using (var scope = Services.CreateAsyncScope())
         {
             dashboard = await AdminDashboardEndpoints.BuildAsync(
-                scope.ServiceProvider.GetRequiredService<PlatformStats>(), scope.ServiceProvider.GetRequiredService<OshpazimDbContext>(), [cook.CookId], Ct);
+                scope.ServiceProvider.GetRequiredService<PlatformStats>(), scope.ServiceProvider.GetRequiredService<PreppaDbContext>(), [cook.CookId], Ct);
         }
 
         Assert.Equal((0, 0, 0L), (dashboard.Kpis.Cooks, dashboard.Kpis.Trials, dashboard.Kpis.Mrr));

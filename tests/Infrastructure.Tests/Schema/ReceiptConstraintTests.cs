@@ -1,8 +1,8 @@
 using Npgsql;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Infrastructure.Tests.Tenancy;
+using Preppa.Domain.Finance;
+using Preppa.Infrastructure.Tests.Tenancy;
 
-namespace Oshpazim.Infrastructure.Tests.Schema;
+namespace Preppa.Infrastructure.Tests.Schema;
 
 /// <summary>Step 16: what the database itself enforces on payment receipts and their deletion queue.</summary>
 public sealed class ReceiptConstraintTests(PostgresFixture fixture)

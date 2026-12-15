@@ -1,8 +1,8 @@
-using Oshpazim.Infrastructure.Images;
-using Oshpazim.Tests.Shared;
-using static Oshpazim.Infrastructure.Tests.Images.TestImages;
+using Preppa.Infrastructure.Images;
+using Preppa.Tests.Shared;
+using static Preppa.Infrastructure.Tests.Images.TestImages;
 
-namespace Oshpazim.Infrastructure.Tests.Images;
+namespace Preppa.Infrastructure.Tests.Images;
 
 public sealed class ImageGateTests
 {

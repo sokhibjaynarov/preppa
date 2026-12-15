@@ -1,7 +1,7 @@
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Orders;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Orders;
 
-namespace Oshpazim.Api.Courier;
+namespace Preppa.Api.Courier;
 
 /// <summary>
 /// The courier page (SPEC "Kuryer" 3, step 13 decision 14): a whitelist built field by field, never an entity or a

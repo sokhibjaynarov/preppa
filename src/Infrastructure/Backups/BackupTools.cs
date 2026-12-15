@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Text;
 using Npgsql;
 
-namespace Oshpazim.Infrastructure.Backups;
+namespace Preppa.Infrastructure.Backups;
 
 /// <summary>A backup step failed. The message is safe for owners and logs: a tool, its exit code, its first error line.</summary>
 public sealed class BackupFailedException(string problem, Exception? inner = null) : Exception(problem, inner)
@@ -44,7 +44,7 @@ public sealed class ProcessBackupTools : IBackupTools
         dump.Environment["PGDATABASE"] = connection.Database;
         dump.Environment["PGUSER"] = connection.Username;
         dump.Environment["PGPASSWORD"] = connection.Password;
-        dump.Environment["PGAPPNAME"] = "oshpazim-backup";
+        dump.Environment["PGAPPNAME"] = "preppa-backup";
 
         var encrypt = new ProcessStartInfo(options.AgePath)
         {

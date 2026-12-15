@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Cooks;
+namespace Preppa.Domain.Cooks;
 
 /// <summary>
 /// Bot API limits on a bot's profile (<c>setMyName</c>, <c>setMyDescription</c>, <c>setMyShortDescription</c>).

@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 
-namespace Oshpazim.Infrastructure.Tests.Schema;
+namespace Preppa.Infrastructure.Tests.Schema;
 
 public sealed class SchemaTests(PostgresFixture fixture)
 {

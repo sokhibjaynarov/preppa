@@ -4,17 +4,17 @@ using System.Net.Http.Json;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Customers;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Api.Tests.Telegram;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Customers;
+using Preppa.Api.Telegram;
+using Preppa.Api.Tests.Seed;
+using Preppa.Api.Tests.Telegram;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Tests.Customers;
+namespace Preppa.Api.Tests.Customers;
 
 /// <summary>
 /// The customer's own orders through the Mini App API (SPEC "Mijoz Mini App'i", acceptance "Mijoz"): server deadline,
@@ -280,7 +280,7 @@ public sealed class CustomerOrderTests(ApiPostgresFixture fixture)
         await CustomerApi.AssertProblemAsync(order, HttpStatusCode.Forbidden, "cook_preview");
         Assert.Equal(0, await CustomerApi.SoldAsync(Services, world.PlovItemId));
         await using var scope = Services.CreateAsyncScope();
-        Assert.False(await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().CookCustomers.IgnoreQueryFilters()
+        Assert.False(await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().CookCustomers.IgnoreQueryFilters()
             .AnyAsync(row => row.CookId == world.Cook.CookId && row.UserId == world.Cook.OwnerUserId, Ct));
     }
 
@@ -367,7 +367,7 @@ public sealed class CustomerOrderTests(ApiPostgresFixture fixture)
     private async Task<int> LiveOrdersAsync(long menuId)
     {
         await using var scope = Services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().Orders.IgnoreQueryFilters()
+        return await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().Orders.IgnoreQueryFilters()
             .CountAsync(order => order.MenuId == menuId && order.Status != OrderStatus.Cancelled, Ct);
     }
 
@@ -375,7 +375,7 @@ public sealed class CustomerOrderTests(ApiPostgresFixture fixture)
     private async Task<(long MenuId, long ItemId)> SecondMenuAsync(CustomerWorld world)
     {
         await using var scope = Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var dish = new Domain.Menus.Dish { CookId = world.Cook.CookId, Name = "Lag'mon", Category = DishCategory.FirstCourse, Price = 30_000 };
         var menu = new DailyMenu
         {
@@ -395,7 +395,7 @@ public sealed class CustomerOrderTests(ApiPostgresFixture fixture)
     private async Task LedgerAsync(CustomerWorld world, SeededCustomer customer, long amount)
     {
         await using var scope = Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         db.LedgerEntries.Add(new LedgerEntry
         {
             CookId = world.Cook.CookId, CookCustomerId = customer.ProfileId!.Value, Type = LedgerEntryType.Adjustment, Amount = amount,

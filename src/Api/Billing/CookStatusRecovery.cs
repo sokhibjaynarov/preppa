@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Finance;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Billing;
+namespace Preppa.Api.Billing;
 
 /// <summary>
 /// The one billing recovery rule (plan decisions 6, 11): a trial cook who has paid becomes active ("birinchi to'lovdan
@@ -23,11 +23,11 @@ public static class CookStatusRecovery
         _ => status,
     };
 
-    public static Task<bool> HasOverdueAsync(OshpazimDbContext db, long cookId, DateTimeOffset now, CancellationToken cancellationToken) =>
+    public static Task<bool> HasOverdueAsync(PreppaDbContext db, long cookId, DateTimeOffset now, CancellationToken cancellationToken) =>
         db.Invoices.IgnoreQueryFilters([TenantFilter.Name])
             .AnyAsync(invoice => invoice.CookId == cookId && invoice.Status == InvoiceStatus.Pending && invoice.DueAt < now, cancellationToken);
 
-    public static Task<bool> HasPaidAsync(OshpazimDbContext db, long cookId, CancellationToken cancellationToken) =>
+    public static Task<bool> HasPaidAsync(PreppaDbContext db, long cookId, CancellationToken cancellationToken) =>
         db.Invoices.IgnoreQueryFilters([TenantFilter.Name])
             .AnyAsync(invoice => invoice.CookId == cookId && invoice.Status == InvoiceStatus.Paid, cancellationToken);
 }

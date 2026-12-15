@@ -2,14 +2,14 @@ using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Auth;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Admin;
+namespace Preppa.Api.Admin;
 
 public sealed record MessageTemplateDto(string Key, Language Lang, string Text, string? DefaultText, bool IsDefault)
 {
@@ -47,7 +47,7 @@ public static class MessageTemplateEndpoints
         return endpoints;
     }
 
-    private static async Task<IResult> ListAsync(string? prefix, string? lang, OshpazimDbContext db, CancellationToken cancellationToken)
+    private static async Task<IResult> ListAsync(string? prefix, string? lang, PreppaDbContext db, CancellationToken cancellationToken)
     {
         Language? language = null;
         if (!string.IsNullOrEmpty(lang))
@@ -78,7 +78,7 @@ public static class MessageTemplateEndpoints
     }
 
     private static async Task<IResult> UpdateAsync(
-        MessageTemplateRequest request, ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken)
+        MessageTemplateRequest request, ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
         var language = default(Language);
@@ -136,7 +136,7 @@ public static class MessageTemplateEndpoints
 
     /// <summary>"Standartga qaytarish": the shared text goes back to the code catalog's text (no catalog entry: 404).</summary>
     private static async Task<IResult> ResetAsync(
-        MessageTemplateRequest request, ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken)
+        MessageTemplateRequest request, ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
         if (string.IsNullOrEmpty(request.Key))

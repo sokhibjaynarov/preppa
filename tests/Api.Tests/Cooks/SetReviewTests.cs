@@ -2,11 +2,11 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Domain;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Cooks;
+using Preppa.Domain;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Tests.Cooks;
+namespace Preppa.Api.Tests.Cooks;
 
 /// <summary>Independent review of step 17 (PR #28): what the author's tests did not probe.</summary>
 public sealed class SetReviewTests(ApiPostgresFixture fixture)
@@ -71,7 +71,7 @@ public sealed class SetReviewTests(ApiPostgresFixture fixture)
         var after = await cook.GetAsync<MenuResponse>($"/api/cook/menus/{menu.Id}");
         Assert.DoesNotContain(after.Items, item => item.SetId == theirs.SetA || item.SetId == theirs.SetB);
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         Assert.Equal(0, await db.DailyMenuItems.IgnoreQueryFilters().CountAsync(item => item.CookId == victim.Cook.CookId && item.SetId != null, Ct));
         Assert.Equal(0, await db.DailyMenuSetItems.IgnoreQueryFilters().CountAsync(item => item.CookId == victim.Cook.CookId, Ct));
     }

@@ -1,6 +1,6 @@
-using Oshpazim.Domain.Cooks;
+using Preppa.Domain.Cooks;
 
-namespace Oshpazim.Domain.Tests.Cooks;
+namespace Preppa.Domain.Tests.Cooks;
 
 public sealed class PaymentCardTests
 {

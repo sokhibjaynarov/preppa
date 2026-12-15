@@ -1,15 +1,15 @@
 using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Telegram.Outbox;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Tests.Shared;
+using Preppa.Api.Telegram;
+using Preppa.Api.Telegram.Outbox;
+using Preppa.Api.Tests.Customers;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Tests.Shared;
 
-namespace Oshpazim.Api.Tests.Telegram;
+namespace Preppa.Api.Tests.Telegram;
 
 /// <summary>
 /// Step 10 (weekly debt reminders go out to many customers at once): a Telegram 429 is honoured. A short
@@ -130,7 +130,7 @@ public sealed class OutboxRetryAfterTests(ApiPostgresFixture fixture)
     private async Task<long> SendAsync(long botId, long chatId)
     {
         await using var scope = Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         scope.ServiceProvider.GetRequiredService<BotOutbox>().Send(botId, chatId, "Eslatma");
         await db.SaveChangesAsync(Ct);
         scope.ServiceProvider.GetRequiredService<AfterCommit>().Run();
@@ -156,9 +156,9 @@ public sealed class OutboxRetryAfterTests(ApiPostgresFixture fixture)
         }
     }
 
-    private async Task<T> WithDbAsync<T>(Func<OshpazimDbContext, Task<T>> read)
+    private async Task<T> WithDbAsync<T>(Func<PreppaDbContext, Task<T>> read)
     {
         await using var scope = Services.CreateAsyncScope();
-        return await read(scope.ServiceProvider.GetRequiredService<OshpazimDbContext>());
+        return await read(scope.ServiceProvider.GetRequiredService<PreppaDbContext>());
     }
 }

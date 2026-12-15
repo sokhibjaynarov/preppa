@@ -4,9 +4,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Infrastructure.Tests.Migrations;
+namespace Preppa.Infrastructure.Tests.Migrations;
 
 /// <summary>
 /// Cook handover PR1 (<c>OwnerlessCook</c>, docs/superpowers/specs/2026-12-10-cook-handover.md): <c>cooks.owner_user_id</c>
@@ -77,7 +77,7 @@ public sealed class OwnerlessCookMigrationTests(PostgresFixture fixture)
         var services = new ServiceCollection().AddSingleton<IConfiguration>(configuration).AddInfrastructure()
             .BuildServiceProvider(validateScopes: true);
         var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         return new MigrationDatabase(connectionString, db.GetService<IMigrator>(), scope, services);
     }
 

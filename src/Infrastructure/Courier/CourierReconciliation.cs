@@ -1,9 +1,9 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Infrastructure.Courier;
+namespace Preppa.Infrastructure.Courier;
 
 /// <param name="Expected">"Olinishi kerak": what is still owed on the link's live cash orders, plus what the link's courier already handed over (confirmed). An order's owed amount counts on one link only: the one holding its pending cash, else the newest link covering its address.</param>
 /// <param name="Marked">"Kuryer belgilagan": pending + confirmed through this link.</param>
@@ -17,7 +17,7 @@ public sealed record CourierLinkTotals(long LinkId, long Expected, long Marked, 
 /// The end-of-day reconciliation (SPEC "Kuryer" 7, step 13 decision 13), per courier link of a menu. Only cash orders:
 /// card orders are not collected by the courier. Read from the ledger and <c>payments</c>; nothing stored.
 /// </summary>
-public sealed class CourierReconciliation(OshpazimDbContext db)
+public sealed class CourierReconciliation(PreppaDbContext db)
 {
     public async Task<Dictionary<long, CourierLinkTotals>> ForMenuAsync(long menuId, CancellationToken cancellationToken)
     {

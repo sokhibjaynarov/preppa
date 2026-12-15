@@ -2,7 +2,7 @@
 
 #nullable disable
 
-namespace Oshpazim.Infrastructure.Persistence.Migrations
+namespace Preppa.Infrastructure.Persistence.Migrations
 {
     /// <summary>
     /// Step 15 (D1): the delivery list labels entrance, floor and apartment like the Mini App: "kirish {value}",

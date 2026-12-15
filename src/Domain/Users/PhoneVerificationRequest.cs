@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Users;
+namespace Preppa.Domain.Users;
 
 /// <summary>
 /// A customer asked, in a cook's Mini App, to confirm their phone. The phone counts as verified only when the

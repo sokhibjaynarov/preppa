@@ -4,15 +4,15 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Auth;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Tests.Auth;
+namespace Preppa.Api.Tests.Auth;
 
 /// <summary>SPEC acceptance: support cannot modify an invoice (403); the owner can, with an audit trail.</summary>
 public sealed class RoleAuthorizationTests(ApiPostgresFixture fixture)
@@ -31,7 +31,7 @@ public sealed class RoleAuthorizationTests(ApiPostgresFixture fixture)
     private async Task<(Invoice Invoice, List<AuditLogEntry> Audit)> LoadAsync(long invoiceId)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var invoice = await db.Invoices.IgnoreQueryFilters([TenantFilter.Name]).SingleAsync(i => i.Id == invoiceId);
         var entityId = invoiceId.ToString(CultureInfo.InvariantCulture);
         var audit = await db.AuditLog.IgnoreQueryFilters([TenantFilter.Name])

@@ -1,14 +1,14 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Billing;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using static Oshpazim.Api.Tests.Owner.StatsSeed;
+using Preppa.Api.Billing;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using static Preppa.Api.Tests.Owner.StatsSeed;
 
-namespace Oshpazim.Api.Tests.Billing;
+namespace Preppa.Api.Tests.Billing;
 
 /// <summary>
 /// The billing settings (plan decisions 5, 10, 14): the platform card a cook pays to, owner only (the payment term lives on the Settings page). The

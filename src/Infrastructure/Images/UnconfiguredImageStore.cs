@@ -1,4 +1,4 @@
-namespace Oshpazim.Infrastructure.Images;
+namespace Preppa.Infrastructure.Images;
 
 /// <summary>Used when R2 is not configured: every call fails with <see cref="ImageStoreUnavailableException"/>.</summary>
 internal sealed class UnconfiguredImageStore : IImageStore

@@ -1,7 +1,7 @@
-using Oshpazim.Api.Admin;
-using Oshpazim.Domain.Users;
+using Preppa.Api.Admin;
+using Preppa.Domain.Users;
 
-namespace Oshpazim.Api.Auth;
+namespace Preppa.Api.Auth;
 
 /// <summary>
 /// Who reads a cook panel answer (step 14 plan decision 4): the cook, or an admin acting as the cook ("Oshpaz nomidan

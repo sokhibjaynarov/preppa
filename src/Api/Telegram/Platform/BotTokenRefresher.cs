@@ -1,10 +1,10 @@
-using Oshpazim.Api.Telegram.Provisioning;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Infrastructure.Telegram;
-using Oshpazim.Infrastructure.Telegram.Bots;
+using Preppa.Api.Telegram.Provisioning;
+using Preppa.Domain.Cooks;
+using Preppa.Infrastructure.Telegram;
+using Preppa.Infrastructure.Telegram.Bots;
 using Telegram.Bot;
 
-namespace Oshpazim.Api.Telegram.Platform;
+namespace Preppa.Api.Telegram.Platform;
 
 /// <summary>
 /// Fetching a managed bot's token (<c>getManagedBotToken</c>) and storing a new one on its cook bot, for the

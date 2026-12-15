@@ -2,14 +2,14 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Audit;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Audit;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Infrastructure.Orders;
+namespace Preppa.Infrastructure.Orders;
 
 public enum CustomerPaymentError
 {
@@ -63,7 +63,7 @@ public sealed record UnpaidOrder(long OrderId, long MenuId, DateOnly MenuDate, l
 /// amount is at most the ledger debt. What is paid on an order is read from the ledger (no second column). A repeated
 /// client_request_id returns the first payment. Takes <see cref="CustomerLock"/> first, then the orders FOR UPDATE.
 /// </summary>
-public sealed class CustomerPayments(OshpazimDbContext db, TimeProvider clock)
+public sealed class CustomerPayments(PreppaDbContext db, TimeProvider clock)
 {
     public const int MaxNoteLength = 200;
 
@@ -119,11 +119,11 @@ public sealed class CustomerPayments(OshpazimDbContext db, TimeProvider clock)
 
     /// <summary>The customer's charged orders with something still owed, oldest first (menu date, then id).</summary>
     public static async Task<IReadOnlyList<UnpaidOrder>> UnpaidOrdersAsync(
-        OshpazimDbContext db, long cookCustomerId, CancellationToken cancellationToken) =>
+        PreppaDbContext db, long cookCustomerId, CancellationToken cancellationToken) =>
         (await ChargedOrdersAsync(db, cookCustomerId, cancellationToken)).Where(order => order.Remaining > 0).ToList();
 
     private static async Task<List<UnpaidOrder>> ChargedOrdersAsync(
-        OshpazimDbContext db, long cookCustomerId, CancellationToken cancellationToken)
+        PreppaDbContext db, long cookCustomerId, CancellationToken cancellationToken)
     {
         var ledger = db.LedgerEntries;
         return await db.Orders

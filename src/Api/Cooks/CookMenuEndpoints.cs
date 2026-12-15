@@ -3,20 +3,20 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Deadlines;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Telegram.MenuPosts;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Infrastructure.Images;
-using Oshpazim.Infrastructure.Menus;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Auth;
+using Preppa.Api.Deadlines;
+using Preppa.Api.Telegram;
+using Preppa.Api.Telegram.MenuPosts;
+using Preppa.Domain;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Menus;
+using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Menus;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Cooks;
+namespace Preppa.Api.Cooks;
 
 /// <summary>A dish or (step 17) a set: exactly one of <paramref name="DishId"/> and <paramref name="SetId"/> (400 <c>item_kind</c>).</summary>
 /// <param name="Listed">
@@ -110,7 +110,7 @@ public static class CookMenuEndpoints
 
         group.MapGet("", ListAsync);
         group.MapGet("{id:long}", async Task<Results<Ok<MenuResponse>, NotFound>> (
-            long id, OshpazimDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
+            long id, PreppaDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
             await LoadAsync(db, id, urls, cancellationToken) is { } menu ? TypedResults.Ok(menu) : TypedResults.NotFound());
         group.MapPost("", CreateAsync);
         group.MapPut("{id:long}", UpdateAsync);
@@ -128,7 +128,7 @@ public static class CookMenuEndpoints
 
     /// <summary>Menus from <paramref name="from"/> (default: 30 days ago, Tashkent) on, newest first.</summary>
     private static async Task<Ok<List<MenuListItem>>> ListAsync(
-        DateOnly? from, OshpazimDbContext db, TimeProvider time, CancellationToken cancellationToken)
+        DateOnly? from, PreppaDbContext db, TimeProvider time, CancellationToken cancellationToken)
     {
         var since = from ?? TashkentTime.Today(time.GetUtcNow()).AddDays(-30);
         var menus = await db.DailyMenus.AsNoTracking().Where(menu => menu.Date >= since)
@@ -139,7 +139,7 @@ public static class CookMenuEndpoints
     }
 
     private static async Task<Results<Created<MenuResponse>, ValidationProblem, ProblemHttpResult>> CreateAsync(
-        MenuRequest request, ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, TimeProvider time,
+        MenuRequest request, ClaimsPrincipal user, PreppaDbContext db, ImageUrls urls, TimeProvider time,
         CancellationToken cancellationToken)
     {
         if (Validate(request, time) is { } errors)
@@ -179,7 +179,7 @@ public static class CookMenuEndpoints
     /// meanwhile makes it 409 <c>menu_published</c>.
     /// </summary>
     private static async Task<Results<Ok<MenuResponse>, NotFound, ValidationProblem, ProblemHttpResult>> UpdateAsync(
-        long id, MenuRequest request, ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, TimeProvider time,
+        long id, MenuRequest request, ClaimsPrincipal user, PreppaDbContext db, ImageUrls urls, TimeProvider time,
         CancellationToken cancellationToken)
     {
         await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
@@ -247,7 +247,7 @@ public static class CookMenuEndpoints
     /// times; nothing sold and nothing marked "tugadi".
     /// </summary>
     private static async Task<Results<Ok<CopiedMenuResponse>, ValidationProblem, ProblemHttpResult>> CopyLastAsync(
-        CopyMenuRequest request, ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, TimeProvider time,
+        CopyMenuRequest request, ClaimsPrincipal user, PreppaDbContext db, ImageUrls urls, TimeProvider time,
         CancellationToken cancellationToken)
     {
         if (request.Date < TashkentTime.Today(time.GetUtcNow()))
@@ -308,7 +308,7 @@ public static class CookMenuEndpoints
     /// copy takes each set's current catalog composition. The result may not suit the mode: it stays a draft and the
     /// publish check stops it.
     /// </summary>
-    private static async Task<List<MenuItemRequest>> CopiedItemsAsync(OshpazimDbContext db, long sourceMenuId, CancellationToken cancellationToken)
+    private static async Task<List<MenuItemRequest>> CopiedItemsAsync(PreppaDbContext db, long sourceMenuId, CancellationToken cancellationToken)
     {
         var rows = await ItemsQuery(db).Where(row => row.Item.MenuId == sourceMenuId).OrderBy(row => row.Item.Id).ToListAsync(cancellationToken);
         var setIds = rows.Where(row => row.Set is { Archived: false }).Select(row => row.Set!.Id).ToList();
@@ -323,7 +323,7 @@ public static class CookMenuEndpoints
     }
 
     private static async Task<Results<Ok<MenuResponse>, NotFound, ProblemHttpResult>> PublishAsync(
-        long id, PublishMenuRequest request, ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, TimeProvider time,
+        long id, PublishMenuRequest request, ClaimsPrincipal user, PreppaDbContext db, ImageUrls urls, TimeProvider time,
         MenuPostSignal postSignal, CancellationToken cancellationToken)
     {
         var cookId = user.GetCookId();
@@ -407,7 +407,7 @@ public static class CookMenuEndpoints
     /// (SPEC "Menyu posti"). Only failed posts: a posted one is never sent twice.
     /// </summary>
     private static async Task<Results<Ok<MenuResponse>, NotFound, ProblemHttpResult>> RetryPostAsync(
-        long id, long groupId, OshpazimDbContext db, ImageUrls urls, TimeProvider time, MenuPostSignal postSignal,
+        long id, long groupId, PreppaDbContext db, ImageUrls urls, TimeProvider time, MenuPostSignal postSignal,
         CancellationToken cancellationToken)
     {
         var menu = await db.DailyMenus.AsNoTracking().FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
@@ -439,7 +439,7 @@ public static class CookMenuEndpoints
     }
 
     private static async Task<Results<Ok<MenuItemResponse>, NotFound, ValidationProblem, ProblemHttpResult>> AddItemAsync(
-        long id, MenuItemRequest request, ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, TimeProvider time,
+        long id, MenuItemRequest request, ClaimsPrincipal user, PreppaDbContext db, ImageUrls urls, TimeProvider time,
         CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -498,7 +498,7 @@ public static class CookMenuEndpoints
     /// A set added to a menu (draft or after publishing, step 17): its row, its composition copy, and a hidden row for each
     /// component dish that has no row on this menu yet (nothing has sold it, so it starts at 0).
     /// </summary>
-    private static async Task<AddResult> AddSetAsync(OshpazimDbContext db, DailyMenu menu, MenuItemRequest request, CancellationToken cancellationToken)
+    private static async Task<AddResult> AddSetAsync(PreppaDbContext db, DailyMenu menu, MenuItemRequest request, CancellationToken cancellationToken)
     {
         var outcome = await CookMenuRows.PlanAsync(db, menu, menu.SellMode, [request], cancellationToken);
         if (outcome.Plan is null)
@@ -522,7 +522,7 @@ public static class CookMenuEndpoints
     /// A dish sold on its own. One with a hidden component row (a <c>mixed</c> menu) is promoted in place, never
     /// duplicated: the sold count stays; after publishing the price stays too and a new limit is never below what is sold.
     /// </summary>
-    private static async Task<AddResult> AddDishAsync(OshpazimDbContext db, DailyMenu menu, MenuItemRequest request, CancellationToken cancellationToken)
+    private static async Task<AddResult> AddDishAsync(PreppaDbContext db, DailyMenu menu, MenuItemRequest request, CancellationToken cancellationToken)
     {
         if (await ValidateItemsAsync([request], db, cancellationToken) is { } errors)
         {
@@ -572,7 +572,7 @@ public static class CookMenuEndpoints
 
 
     private static async Task<Results<Ok<MenuItemResponse>, NotFound, ValidationProblem, ProblemHttpResult>> PatchItemAsync(
-        long id, long itemId, MenuItemPatch request, ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls,
+        long id, long itemId, MenuItemPatch request, ClaimsPrincipal user, PreppaDbContext db, ImageUrls urls,
         CancellationToken cancellationToken)
     {
         var cookId = user.GetCookId();
@@ -670,7 +670,7 @@ public static class CookMenuEndpoints
     }
 
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteItemAsync(
-        long id, long itemId, ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken)
+        long id, long itemId, ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         try
@@ -709,7 +709,7 @@ public static class CookMenuEndpoints
     /// still holds. A dish sold on its own that a set on the menu holds turns hidden (catalog price); a hidden component
     /// row stays (409 <c>set_component</c>): its set is removed instead.
     /// </summary>
-    private static async Task<ProblemHttpResult?> DeleteDraftRowAsync(OshpazimDbContext db, DailyMenu menu, DailyMenuItem item, CancellationToken cancellationToken)
+    private static async Task<ProblemHttpResult?> DeleteDraftRowAsync(PreppaDbContext db, DailyMenu menu, DailyMenuItem item, CancellationToken cancellationToken)
     {
         var menuRowIds = db.DailyMenuItems.Where(row => row.MenuId == menu.Id).Select(row => row.Id);
         if (item.SetId is not null)
@@ -752,7 +752,7 @@ public static class CookMenuEndpoints
     /// carries cook_id itself. The menu comes back tracked and is read only here, so a caller that changes it (the PUT)
     /// saves the locked row, never an earlier read.
     /// </summary>
-    private static async Task<DailyMenu?> LockMenuAsync(OshpazimDbContext db, long id, long cookId, CancellationToken cancellationToken)
+    private static async Task<DailyMenu?> LockMenuAsync(PreppaDbContext db, long id, long cookId, CancellationToken cancellationToken)
     {
         await db.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '5s'", cancellationToken);
         await db.Database.ExecuteSqlAsync(
@@ -776,7 +776,7 @@ public static class CookMenuEndpoints
     /// job closes it (<see cref="MenuCloser"/>), so the summary comes at once.
     /// </summary>
     private static async Task<Results<Ok<MenuResponse>, NotFound, ProblemHttpResult>> CloseNowAsync(
-        long id, OshpazimDbContext db, ImageUrls urls, MenuCloser closer, CookNotifications notifications, AfterCommit afterCommit,
+        long id, PreppaDbContext db, ImageUrls urls, MenuCloser closer, CookNotifications notifications, AfterCommit afterCommit,
         MenuPostUpdateSignal postSignal, CancellationToken cancellationToken)
     {
         var (result, _) = await closer.CloseNowAsync(
@@ -801,7 +801,7 @@ public static class CookMenuEndpoints
     /// not passed. The menu is locked FOR UPDATE, so the deadline job cannot close it in between.
     /// </summary>
     private static async Task<Results<Ok<MenuResponse>, NotFound, ProblemHttpResult>> ExtendDeadlineAsync(
-        long id, ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, TimeProvider time, CancellationToken cancellationToken)
+        long id, ClaimsPrincipal user, PreppaDbContext db, ImageUrls urls, TimeProvider time, CancellationToken cancellationToken)
     {
         var cookId = user.GetCookId();
         await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
@@ -829,7 +829,7 @@ public static class CookMenuEndpoints
 
     /// <summary>The three lists of the deadline summary (final after the close, else the current state).</summary>
     private static async Task<Results<Ok<MenuSummaryResponse>, NotFound>> SummaryAsync(
-        long id, ClaimsPrincipal user, OshpazimDbContext db, DeadlineSummary summary, CookViewer viewer, CancellationToken cancellationToken)
+        long id, ClaimsPrincipal user, PreppaDbContext db, DeadlineSummary summary, CookViewer viewer, CancellationToken cancellationToken)
     {
         if (!await db.DailyMenus.AnyAsync(menu => menu.Id == id, cancellationToken))
         {
@@ -861,7 +861,7 @@ public static class CookMenuEndpoints
     }
 
     private static async Task<Dictionary<string, string[]>?> ValidateItemsAsync(
-        IReadOnlyList<MenuItemRequest> items, OshpazimDbContext db, CancellationToken cancellationToken)
+        IReadOnlyList<MenuItemRequest> items, PreppaDbContext db, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
         var dishIds = items.Select(item => item.DishId!.Value).ToList();
@@ -900,7 +900,7 @@ public static class CookMenuEndpoints
 
     /// <summary>Inserts the menu and its items in one transaction; a parallel menu for the same day is a 409.</summary>
     private static async Task<ProblemHttpResult?> SaveNewAsync(
-        OshpazimDbContext db, DailyMenu menu, CookMenuRows.Plan plan, CancellationToken cancellationToken)
+        PreppaDbContext db, DailyMenu menu, CookMenuRows.Plan plan, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         try
@@ -928,7 +928,7 @@ public static class CookMenuEndpoints
     private static bool IsMenuPerDayViolation(DbUpdateException error) =>
         error.InnerException is PostgresException { SqlState: UniqueViolation, ConstraintName: MenuPerDayIndex };
 
-    private static Task<long?> ExistingMenuAsync(OshpazimDbContext db, DateOnly date, long? exceptId, CancellationToken cancellationToken) =>
+    private static Task<long?> ExistingMenuAsync(PreppaDbContext db, DateOnly date, long? exceptId, CancellationToken cancellationToken) =>
         db.DailyMenus.Where(menu => menu.Date == date && menu.Status != MenuStatus.Cancelled && menu.Id != exceptId)
             .Select(menu => (long?)menu.Id)
             .FirstOrDefaultAsync(cancellationToken);
@@ -936,7 +936,7 @@ public static class CookMenuEndpoints
     private static ProblemHttpResult MenuExists(long existingMenuId) =>
         CookProblems.Conflict("menu_exists", "There is already a menu for this day.", ("existingMenuId", existingMenuId));
 
-    internal static async Task<MenuResponse?> LoadAsync(OshpazimDbContext db, long id, ImageUrls urls, CancellationToken cancellationToken)
+    internal static async Task<MenuResponse?> LoadAsync(PreppaDbContext db, long id, ImageUrls urls, CancellationToken cancellationToken)
     {
         var menu = await db.DailyMenus.AsNoTracking().FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
         if (menu is null)
@@ -961,7 +961,7 @@ public static class CookMenuEndpoints
             items.Select(row => ToResponse(row, components, urls, pool.State(row.Item.Id))).ToList(), posts, menu.SellMode);
     }
 
-    private static async Task<MenuItemResponse> LoadItemAsync(OshpazimDbContext db, long itemId, ImageUrls urls, CancellationToken cancellationToken)
+    private static async Task<MenuItemResponse> LoadItemAsync(PreppaDbContext db, long itemId, ImageUrls urls, CancellationToken cancellationToken)
     {
         var row = await ItemsQuery(db).SingleAsync(row => row.Item.Id == itemId, cancellationToken);
         var components = await ComponentsAsync(db, row.Set is null ? [] : [row.Item.Id], cancellationToken);
@@ -973,7 +973,7 @@ public static class CookMenuEndpoints
     /// Every row with its dish or (step 17) its set: two left joins, since <c>dish_id</c> is null on a set row and an
     /// inner join would silently drop it.
     /// </summary>
-    private static IQueryable<ItemRow> ItemsQuery(OshpazimDbContext db) =>
+    private static IQueryable<ItemRow> ItemsQuery(PreppaDbContext db) =>
         from item in db.DailyMenuItems.AsNoTracking()
         join dish in db.Dishes.AsNoTracking() on item.DishId equals (long?)dish.Id into dishes
         from dish in dishes.DefaultIfEmpty()
@@ -983,7 +983,7 @@ public static class CookMenuEndpoints
 
     /// <summary>The composition copies of the given set rows, by row id, in composition order.</summary>
     internal static async Task<ILookup<long, MenuSetComponentResponse>> ComponentsAsync(
-        OshpazimDbContext db, IReadOnlyCollection<long> setRowIds, CancellationToken cancellationToken)
+        PreppaDbContext db, IReadOnlyCollection<long> setRowIds, CancellationToken cancellationToken)
     {
         if (setRowIds.Count == 0)
         {

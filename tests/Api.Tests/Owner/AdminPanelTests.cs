@@ -5,19 +5,19 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Admin;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using static Oshpazim.Api.Tests.Owner.StatsSeed;
+using Preppa.Api.Admin;
+using Preppa.Api.Tests.Customers;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using static Preppa.Api.Tests.Owner.StatsSeed;
 
-namespace Oshpazim.Api.Tests.Owner;
+namespace Preppa.Api.Tests.Owner;
 
 /// <summary>
 /// The admin panel's dashboard, cooks list and cook card ("Umumiy", "Faollik") of step 8: numbers by the SPEC metric
@@ -308,7 +308,7 @@ public sealed class AdminPanelTests(ApiPostgresFixture fixture)
     private async Task<UncommittedChange> HoldCookAsync(long cookId)
     {
         var scope = Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var transaction = await db.Database.BeginTransactionAsync(Ct);
         await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).Where(row => row.Id == cookId)
             .ExecuteUpdateAsync(set => set.SetProperty(row => row.Notes, "held"), Ct);
@@ -378,7 +378,7 @@ public sealed class AdminPanelTests(ApiPostgresFixture fixture)
         var open = Task.Run(async () =>
         {
             await using var scope = Services.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<Oshpazim.Api.Telegram.MenuPosts.MenuPostSender>().OpenScheduledAsync(menuId, Ct);
+            await scope.ServiceProvider.GetRequiredService<Preppa.Api.Telegram.MenuPosts.MenuPostSender>().OpenScheduledAsync(menuId, Ct);
         }, Ct);
         await Task.Delay(TimeSpan.FromSeconds(1), Ct);
         Assert.False(open.IsCompleted);
@@ -396,7 +396,7 @@ public sealed class AdminPanelTests(ApiPostgresFixture fixture)
     private async Task<UncommittedChange> SuspendUncommittedAsync(long cookId)
     {
         var scope = Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var transaction = await db.Database.BeginTransactionAsync(Ct);
         await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).Where(cook => cook.Id == cookId)
             .ExecuteUpdateAsync(set => set.SetProperty(cook => cook.Status, CookStatus.Suspended), Ct);
@@ -426,7 +426,7 @@ public sealed class AdminPanelTests(ApiPostgresFixture fixture)
 
         await using (var scope = Services.CreateAsyncScope())
         {
-            await scope.ServiceProvider.GetRequiredService<Oshpazim.Api.Telegram.MenuPosts.MenuPostSender>().OpenScheduledAsync(menuId, Ct);
+            await scope.ServiceProvider.GetRequiredService<Preppa.Api.Telegram.MenuPosts.MenuPostSender>().OpenScheduledAsync(menuId, Ct);
         }
 
         Assert.Equal(MenuStatus.Draft, await WithDbAsync(Services, db => db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
@@ -493,6 +493,6 @@ public sealed class AdminPanelTests(ApiPostgresFixture fixture)
     {
         await using var scope = Services.CreateAsyncScope();
         return await AdminDashboardEndpoints.BuildAsync(
-            scope.ServiceProvider.GetRequiredService<PlatformStats>(), scope.ServiceProvider.GetRequiredService<OshpazimDbContext>(), cookIds, Ct);
+            scope.ServiceProvider.GetRequiredService<PlatformStats>(), scope.ServiceProvider.GetRequiredService<PreppaDbContext>(), cookIds, Ct);
     }
 }

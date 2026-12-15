@@ -2,7 +2,7 @@
 
 #nullable disable
 
-namespace Oshpazim.Infrastructure.Persistence.Migrations
+namespace Preppa.Infrastructure.Persistence.Migrations
 {
     /// <inheritdoc />
     public partial class HelpSupportContact : Migration
@@ -11,8 +11,8 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
         private static readonly string[][] Before =
         [
             ["platform.help",
-                "Oshpazim: uy oshpazlari uchun buyurtma platformasi. /start — ro'yxatdan o'tish va botingiz holati. Savol bo'lsa, shu yerga yozing.",
-                "Oshpazim: платформа заказов для домашних поваров. /start — регистрация и статус вашего бота. Если есть вопрос, напишите сюда."],
+                "Preppa: uy oshpazlari uchun buyurtma platformasi. /start — ro'yxatdan o'tish va botingiz holati. Savol bo'lsa, shu yerga yozing.",
+                "Preppa: платформа заказов для домашних поваров. /start — регистрация и статус вашего бота. Если есть вопрос, напишите сюда."],
             ["bot.help",
                 "Menyu va buyurtmalar tugma orqali ochiladi. /menu — bugungi menyu, /orders — buyurtmalarim.",
                 "Меню и заказы открываются кнопкой. /menu — меню на сегодня, /orders — мои заказы."],
@@ -21,8 +21,8 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
         private static readonly string[][] After =
         [
             ["platform.help",
-                "Oshpazim: uy oshpazlari uchun buyurtma platformasi. /start — ro'yxatdan o'tish va botingiz holati. Support: {support}",
-                "Oshpazim: платформа заказов для домашних поваров. /start — регистрация и статус вашего бота. Support: {support}"],
+                "Preppa: uy oshpazlari uchun buyurtma platformasi. /start — ro'yxatdan o'tish va botingiz holati. Support: {support}",
+                "Preppa: платформа заказов для домашних поваров. /start — регистрация и статус вашего бота. Support: {support}"],
             ["bot.help",
                 "Menyu va buyurtmalar tugma orqali ochiladi. /menu — bugungi menyu, /orders — buyurtmalarim. Support: {support}",
                 "Меню и заказы открываются кнопкой. /menu — меню на сегодня, /orders — мои заказы. Support: {support}"],

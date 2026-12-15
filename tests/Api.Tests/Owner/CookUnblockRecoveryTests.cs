@@ -3,16 +3,16 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Billing;
-using Oshpazim.Api.Tests.Billing;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using static Oshpazim.Api.Tests.Billing.BillingSeed;
-using Stats = Oshpazim.Api.Tests.Owner.StatsSeed;
+using Preppa.Api.Billing;
+using Preppa.Api.Tests.Billing;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using static Preppa.Api.Tests.Billing.BillingSeed;
+using Stats = Preppa.Api.Tests.Owner.StatsSeed;
 
-namespace Oshpazim.Api.Tests.Owner;
+namespace Preppa.Api.Tests.Owner;
 
 /// <summary>
 /// Step 14 follow-up: "Blokdan chiqarish" restores the status from before the block, then applies the billing recovery

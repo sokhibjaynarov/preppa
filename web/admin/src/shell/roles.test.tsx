@@ -87,14 +87,14 @@ describe('owner and support', () => {
   })
 
   it('signs out from the navigation', async () => {
-    vi.stubEnv('VITE_PLATFORM_BOT_USERNAME', 'oshpazim_platform_bot')
+    vi.stubEnv('VITE_PLATFORM_BOT_USERNAME', 'preppa_platform_bot')
     mockApi(routes)
     renderApp('/', 'support')
 
     fireEvent.click(await screen.findByRole('button', { name: t('nav.signOut') }))
 
     expect(await screen.findByRole('heading', { level: 1, name: t('login.title') })).toBeInTheDocument()
-    expect(sessionStorage.getItem('oshpazim.admin.session')).toBeNull()
+    expect(sessionStorage.getItem('preppa.admin.session')).toBeNull()
     vi.unstubAllEnvs()
   })
 })

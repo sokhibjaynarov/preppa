@@ -1,13 +1,13 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using static Oshpazim.Api.Tests.Admin.HandoverSeed;
-using static Oshpazim.Api.Tests.Owner.StatsSeed;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using static Preppa.Api.Tests.Admin.HandoverSeed;
+using static Preppa.Api.Tests.Owner.StatsSeed;
 
-namespace Oshpazim.Api.Tests.Admin;
+namespace Preppa.Api.Tests.Admin;
 
 /// <summary>
 /// Cook handover PR2 (docs/superpowers/specs/2026-12-10-cook-handover.md §4 "Topshirish", §6): the owner makes a

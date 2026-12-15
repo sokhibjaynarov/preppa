@@ -3,15 +3,15 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Infrastructure.Images;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Tests.Shared;
-using static Oshpazim.Api.Tests.Telegram.TelegramUpdates;
+using Preppa.Api.Auth;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Cooks;
+using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Tests.Shared;
+using static Preppa.Api.Tests.Telegram.TelegramUpdates;
 
-namespace Oshpazim.Api.Tests.Telegram;
+namespace Preppa.Api.Tests.Telegram;
 
 /// <summary>
 /// SPEC "Oshpaz botini yaratish" steps 5–7: each set-up step has its own state and is retried until it succeeds;
@@ -96,7 +96,7 @@ public sealed class BotSetupTests(ApiPostgresFixture fixture)
     {
         var cook = await ApiSeed.SeedCookAsync(fixture.Services);
         using var client = CookClient(cook);
-        using var form = new MultipartFormDataContent { { new ByteArrayContent(Oshpazim.Api.Tests.Cooks.CookApi.Jpeg(1000, 1000)), "file", "me.jpg" } };
+        using var form = new MultipartFormDataContent { { new ByteArrayContent(Preppa.Api.Tests.Cooks.CookApi.Jpeg(1000, 1000)), "file", "me.jpg" } };
 
         using var response = await client.PutAsync("/api/cook/photo", form, Ct);
 
@@ -241,17 +241,17 @@ public sealed class BotSetupTests(ApiPostgresFixture fixture)
         var cook = await ApiSeed.SeedCookAsync(fixture.Services);
         await using var first = fixture.Services.CreateAsyncScope();
         await using var second = fixture.Services.CreateAsyncScope();
-        var stale = await first.ServiceProvider.GetRequiredService<OshpazimDbContext>().CookBots.IgnoreQueryFilters()
+        var stale = await first.ServiceProvider.GetRequiredService<PreppaDbContext>().CookBots.IgnoreQueryFilters()
             .SingleAsync(bot => bot.BotId == cook.BotId, Ct);
-        var fresh = await second.ServiceProvider.GetRequiredService<OshpazimDbContext>().CookBots.IgnoreQueryFilters()
+        var fresh = await second.ServiceProvider.GetRequiredService<PreppaDbContext>().CookBots.IgnoreQueryFilters()
             .SingleAsync(bot => bot.BotId == cook.BotId, Ct);
 
         fresh.Username = "changed_bot";
-        await second.ServiceProvider.GetRequiredService<OshpazimDbContext>().SaveChangesAsync(Ct);
+        await second.ServiceProvider.GetRequiredService<PreppaDbContext>().SaveChangesAsync(Ct);
         stale.Status = CookBotStatus.TokenRevoked;
 
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
-            () => first.ServiceProvider.GetRequiredService<OshpazimDbContext>().SaveChangesAsync(Ct));
+            () => first.ServiceProvider.GetRequiredService<PreppaDbContext>().SaveChangesAsync(Ct));
     }
 
     [Theory]
@@ -287,7 +287,7 @@ public sealed class BotSetupTests(ApiPostgresFixture fixture)
         var body = await response.Content.ReadAsStringAsync(Ct);
         Assert.Contains("language", body, StringComparison.Ordinal);
         await using var scope = fixture.Services.CreateAsyncScope();
-        Assert.False(await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().MessageTemplates.IgnoreQueryFilters()
+        Assert.False(await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().MessageTemplates.IgnoreQueryFilters()
             .AnyAsync(row => row.CookId == cook.CookId && row.Lang == Domain.Users.Language.En, Ct));
     }
 
@@ -329,14 +329,14 @@ public sealed class BotSetupTests(ApiPostgresFixture fixture)
     private async Task<string?> PhotoKeyAsync(long cookId)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().Cooks.IgnoreQueryFilters()
+        return await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().Cooks.IgnoreQueryFilters()
             .Where(row => row.Id == cookId).Select(row => row.PhotoKey).SingleAsync(Ct);
     }
 
     private async Task<List<CookBotSetupStep>> StepsAsync(long cookBotId)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().CookBotSetupSteps.IgnoreQueryFilters()
+        return await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().CookBotSetupSteps.IgnoreQueryFilters()
             .AsNoTracking().Where(step => step.CookBotId == cookBotId).ToListAsync(Ct);
     }
 

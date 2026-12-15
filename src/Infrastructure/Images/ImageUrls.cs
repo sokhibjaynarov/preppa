@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Options;
 
-namespace Oshpazim.Infrastructure.Images;
+namespace Preppa.Infrastructure.Images;
 
 /// <summary>Public URL of a stored image: the database keeps only the object key.</summary>
 public sealed class ImageUrls(IOptions<R2Options> options)

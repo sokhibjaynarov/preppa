@@ -1,16 +1,16 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Domain.Cooks;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Telegram.Platform;
+namespace Preppa.Api.Telegram.Platform;
 
 /// <summary>
 /// Pending "Botimni yaratish" requests (SPEC "Oshpaz botini yaratish" steps 2–4). Every time a link is given, a
 /// request is written for the person it is given to; a <c>managed_bot</c> update links its bot only through one.
 /// Platform code: no tenant.
 /// </summary>
-public sealed class BotCreationRequests(OshpazimDbContext db, TimeProvider time)
+public sealed class BotCreationRequests(PreppaDbContext db, TimeProvider time)
 {
     public static readonly TimeSpan Lifetime = TimeSpan.FromHours(24);
 

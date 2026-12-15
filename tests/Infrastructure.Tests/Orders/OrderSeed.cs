@@ -1,12 +1,12 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Delivery;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Tests.Tenancy;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Delivery;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Tests.Tenancy;
 
-namespace Oshpazim.Infrastructure.Tests.Orders;
+namespace Preppa.Infrastructure.Tests.Orders;
 
 /// <summary>
 /// One cook with an address, delivery terms (fixed 5 000 so'm for every address, step 19), customers and an open menu:

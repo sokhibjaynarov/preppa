@@ -4,15 +4,15 @@ using Microsoft.AspNetCore.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Oshpazim.Api.Addresses;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Api.Customers;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Infrastructure.Persistence;
-using static Oshpazim.Api.Tests.Deadlines.DeadlineWorld;
+using Preppa.Api.Addresses;
+using Preppa.Api.Cooks;
+using Preppa.Api.Customers;
+using Preppa.Api.Tests.Customers;
+using Preppa.Domain.Cooks;
+using Preppa.Infrastructure.Persistence;
+using static Preppa.Api.Tests.Deadlines.DeadlineWorld;
 
-namespace Oshpazim.Api.Tests.Deadlines;
+namespace Preppa.Api.Tests.Deadlines;
 
 /// <summary>
 /// Step 9: the summary (screen and bot messages) lists every stop of the menu, shared and personal, from the orders'
@@ -153,7 +153,7 @@ public sealed class AddressSummaryTests(ApiPostgresFixture fixture)
     private async Task<string?> PhoneAsync(long userId)
     {
         await using var scope = Services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().Users.IgnoreQueryFilters()
+        return await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().Users.IgnoreQueryFilters()
             .Where(user => user.Id == userId).Select(user => user.Phone).SingleAsync(Ct);
     }
 }

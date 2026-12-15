@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Analytics;
+namespace Preppa.Domain.Analytics;
 
 /// <summary>An analytics event (table <c>events</c>). <see cref="Payload"/> is raw JSON (jsonb).</summary>
 public sealed class AnalyticsEvent : ICookOwned

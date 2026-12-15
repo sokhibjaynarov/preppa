@@ -1,19 +1,19 @@
-using Oshpazim.Infrastructure.Images;
+using Preppa.Infrastructure.Images;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Menus;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Domain;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Menus;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 using Telegram.Bot.Types.ReplyMarkups;
 
-namespace Oshpazim.Api.Telegram.MenuPosts;
+namespace Preppa.Api.Telegram.MenuPosts;
 
 /// <param name="Text">The caption (photo post) or message text, plain text.</param>
 /// <param name="PhotoKeys">
@@ -34,7 +34,7 @@ public sealed record RenderedMenuPost(string Text, IReadOnlyList<string> PhotoKe
 /// group's addresses. Once the deadline has passed (or the menu closed) the post says "Qabul yopildi" under the title and
 /// has no button (SPEC "Menyu posti", step 7). Platform code: reads across cooks explicitly.
 /// </summary>
-public sealed class MenuPostRenderer(OshpazimDbContext db, GroupRefs groupRefs, TimeProvider time)
+public sealed class MenuPostRenderer(PreppaDbContext db, GroupRefs groupRefs, TimeProvider time)
 {
     /// <summary>Telegram's limit for a photo caption.</summary>
     public const int MaxCaption = 1024;

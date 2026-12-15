@@ -1,7 +1,7 @@
 using Hangfire;
-using Oshpazim.Infrastructure.Receipts;
+using Preppa.Infrastructure.Receipts;
 
-namespace Oshpazim.Api.Deadlines;
+namespace Preppa.Api.Deadlines;
 
 /// <summary>
 /// PurgeExpiredReceipts (SPEC "Background job'lar", step 16), daily 04:30 Tashkent: receipts uploaded more than 90 days

@@ -1,11 +1,11 @@
 using System.Diagnostics;
 using SkiaSharp;
 
-namespace Oshpazim.Infrastructure.Images;
+namespace Preppa.Infrastructure.Images;
 
 /// <summary>
 /// Converts a generated photo the way an upload is converted. The API image runs it at build time
-/// (<c>dotnet Oshpazim.Api.dll check-images</c>), so an image whose native Skia library is missing never ships.
+/// (<c>dotnet Preppa.Api.dll check-images</c>), so an image whose native Skia library is missing never ships.
 /// </summary>
 public static class ImageSelfCheck
 {

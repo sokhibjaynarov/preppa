@@ -8,7 +8,7 @@ export const LANGUAGES: readonly Language[] = ['uz', 'ru', 'en']
 export const LANGUAGE_NAMES: Record<Language, string> = { uz: 'O‘zbekcha', ru: 'Русский', en: 'English' }
 
 /** The panel's language choice in `localStorage`; every access may throw (private mode, blocked storage). */
-export const LANGUAGE_STORAGE_KEY = 'oshpazim.admin.language'
+export const LANGUAGE_STORAGE_KEY = 'preppa.admin.language'
 
 function isLanguage(value: unknown): value is Language {
   return value === 'uz' || value === 'ru' || value === 'en'

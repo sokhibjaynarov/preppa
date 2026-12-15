@@ -1,4 +1,4 @@
-namespace Oshpazim.Infrastructure.Telegram.Bots;
+namespace Preppa.Infrastructure.Telegram.Bots;
 
 /// <summary>Writes failed Bot API calls to <c>bot_errors</c>.</summary>
 public interface IBotErrorRecorder

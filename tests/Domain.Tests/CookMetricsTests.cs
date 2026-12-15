@@ -1,7 +1,7 @@
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Cooks;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Cooks;
 
-namespace Oshpazim.Domain.Tests;
+namespace Preppa.Domain.Tests;
 
 public sealed class CookMetricsTests
 {

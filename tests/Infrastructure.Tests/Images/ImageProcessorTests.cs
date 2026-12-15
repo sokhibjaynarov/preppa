@@ -1,8 +1,8 @@
-using Oshpazim.Infrastructure.Images;
+using Preppa.Infrastructure.Images;
 using SkiaSharp;
-using static Oshpazim.Infrastructure.Tests.Images.TestImages;
+using static Preppa.Infrastructure.Tests.Images.TestImages;
 
-namespace Oshpazim.Infrastructure.Tests.Images;
+namespace Preppa.Infrastructure.Tests.Images;
 
 public sealed class ImageProcessorTests
 {

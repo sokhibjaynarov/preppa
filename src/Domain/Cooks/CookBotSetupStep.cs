@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Cooks;
+namespace Preppa.Domain.Cooks;
 
 /// <summary>
 /// The state of one set-up step of a cook bot (table <c>cook_bot_setup_steps</c>). A step not done is retried, with a

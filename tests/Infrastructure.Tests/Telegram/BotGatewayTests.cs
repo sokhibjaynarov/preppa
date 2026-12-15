@@ -3,12 +3,12 @@ using System.Net.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using Oshpazim.Infrastructure.Telegram;
-using Oshpazim.Infrastructure.Telegram.Bots;
-using Oshpazim.Tests.Shared;
+using Preppa.Infrastructure.Telegram;
+using Preppa.Infrastructure.Telegram.Bots;
+using Preppa.Tests.Shared;
 using Telegram.Bot;
 
-namespace Oshpazim.Infrastructure.Tests.Telegram;
+namespace Preppa.Infrastructure.Tests.Telegram;
 
 public sealed class BotGatewayTests : IDisposable
 {

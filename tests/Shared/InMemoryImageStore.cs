@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
-using Oshpazim.Infrastructure.Images;
+using Preppa.Infrastructure.Images;
 
-namespace Oshpazim.Tests.Shared;
+namespace Preppa.Tests.Shared;
 
 /// <summary>Image store for tests: keeps objects in memory instead of R2.</summary>
 public sealed class InMemoryImageStore : IImageStore

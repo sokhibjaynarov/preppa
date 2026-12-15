@@ -1,14 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Domain;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Infrastructure.Persistence;
+namespace Preppa.Infrastructure.Persistence;
 
 /// <summary>
 /// Tenant isolation, all in one place:
@@ -17,7 +17,7 @@ namespace Oshpazim.Infrastructure.Persistence;
 /// <see cref="EnsureChangedUsersAreVisibleAsync"/> for users (they have no cook_id);
 /// references — composite (x_id, cook_id) foreign keys in the entity configurations.
 /// </summary>
-public sealed partial class OshpazimDbContext
+public sealed partial class PreppaDbContext
 {
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -37,7 +37,7 @@ public sealed partial class OshpazimDbContext
 
     private void ApplyTenantFilters(ModelBuilder modelBuilder)
     {
-        var applyCookOwned = typeof(OshpazimDbContext).GetMethod(
+        var applyCookOwned = typeof(PreppaDbContext).GetMethod(
             nameof(ApplyCookOwnedFilter),
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
 

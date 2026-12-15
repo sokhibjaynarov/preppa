@@ -4,19 +4,19 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Telegram.MenuPosts;
-using Oshpazim.Api.Tests.Cooks;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Images;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Tests.Shared;
+using Preppa.Api.Cooks;
+using Preppa.Api.Telegram;
+using Preppa.Api.Telegram.MenuPosts;
+using Preppa.Api.Tests.Cooks;
+using Preppa.Domain;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Tests.Shared;
 
-namespace Oshpazim.Api.Tests.Telegram;
+namespace Preppa.Api.Tests.Telegram;
 
 /// <summary>
 /// Menu posts in groups (SPEC "Menyu posti"): the shared host runs MenuPostPublisher and MenuPostUpdater against the
@@ -354,7 +354,7 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
         await PostCallAsync(api, stillLinked, "sendMessage");
         await using (var scope = fixture.Services.CreateAsyncScope())
         {
-            await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().TgGroups.IgnoreQueryFilters()
+            await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().TgGroups.IgnoreQueryFilters()
                 .Where(row => row.Id == group.Id)
                 .ExecuteUpdateAsync(set => set.SetProperty(row => row.BotStatus, GroupBotStatus.Kicked)
                     .SetProperty(row => row.BotRemovedAt, DateTimeOffset.UtcNow), Ct);
@@ -435,7 +435,7 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
         // The server was down: both the publish time and the deadline are in the past now.
         await using (var scope = fixture.Services.CreateAsyncScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+            var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
             await db.DailyMenus.IgnoreQueryFilters().Where(menu => menu.Id == draft.Id).ExecuteUpdateAsync(set => set
                 .SetProperty(menu => menu.PublishAt, DateTimeOffset.UtcNow.AddHours(-3))
                 .SetProperty(menu => menu.DeadlineAt, DateTimeOffset.UtcNow.AddHours(-1)), Ct);
@@ -525,7 +525,7 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
     {
         var id = await new MenuEndpointsTests(fixture).SeedGroupAsync(api);
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var row = await db.TgGroups.IgnoreQueryFilters().SingleAsync(group => group.Id == id, Ct);
         var title = $"Ofis guruhi {id}";
         await db.TgGroups.IgnoreQueryFilters().Where(group => group.Id == id).ExecuteUpdateAsync(set => set.SetProperty(group => group.Title, title), Ct);
@@ -536,7 +536,7 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
     private async Task<string> CustomerTokenAsync(CookApi api, long addressId)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var telegramId = Seed.ApiSeed.NextTelegramId();
         var user = new User { TelegramUserId = telegramId, FirstName = "Mijoz" };
         db.Users.Add(user);
@@ -549,7 +549,7 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
     private async Task SetMainMiniAppAsync(CookApi api, bool enabled)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().CookBots.IgnoreQueryFilters()
+        await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().CookBots.IgnoreQueryFilters()
             .Where(bot => bot.CookId == api.Cook.CookId)
             .ExecuteUpdateAsync(set => set.SetProperty(bot => bot.HasMainWebApp, enabled), Ct);
     }
@@ -581,7 +581,7 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
     private async Task RetargetAsync(long menuId, params long[] groupIds)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var cookId = await db.DailyMenus.IgnoreQueryFilters().Where(menu => menu.Id == menuId).Select(menu => menu.CookId).SingleAsync(Ct);
         db.MenuPosts.AddRange(groupIds.Select(groupId => new MenuPost { CookId = cookId, MenuId = menuId, GroupId = groupId }));
         await db.SaveChangesAsync(Ct);
@@ -591,7 +591,7 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
     private async Task SetPublishAtAsync(long menuId, DateTimeOffset publishAt)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().DailyMenus.IgnoreQueryFilters()
+        await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().DailyMenus.IgnoreQueryFilters()
             .Where(menu => menu.Id == menuId)
             .ExecuteUpdateAsync(set => set.SetProperty(menu => menu.PublishAt, publishAt), Ct);
         scope.ServiceProvider.GetRequiredService<MenuPostSignal>().Notify();
@@ -603,7 +603,7 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
     private async Task<MenuPost> PostRowAsync(long menuId, long groupId)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().MenuPosts.IgnoreQueryFilters().AsNoTracking()
+        return await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().MenuPosts.IgnoreQueryFilters().AsNoTracking()
             .SingleAsync(post => post.MenuId == menuId && post.GroupId == groupId, Ct);
     }
 

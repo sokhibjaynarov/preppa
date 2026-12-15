@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Addresses;
+namespace Preppa.Domain.Addresses;
 
 /// <summary>
 /// An address detail (entrance, floor, apartment) as people read it, the same rule as the Mini App's

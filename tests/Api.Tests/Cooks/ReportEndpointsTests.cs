@@ -2,15 +2,15 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Infrastructure.Reports;
-using static Oshpazim.Api.Tests.Deadlines.DeadlineWorld;
+using Preppa.Api.Auth;
+using Preppa.Api.Cooks;
+using Preppa.Api.Tests.Customers;
+using Preppa.Domain;
+using Preppa.Domain.Analytics;
+using Preppa.Infrastructure.Reports;
+using static Preppa.Api.Tests.Deadlines.DeadlineWorld;
 
-namespace Oshpazim.Api.Tests.Cooks;
+namespace Preppa.Api.Tests.Cooks;
 
 /// <summary>
 /// Step 12 "Hisobotlar" (SPEC "Oshpaz paneli" 9): <c>GET /api/cook/reports</c> — sales, money, dishes, addresses and

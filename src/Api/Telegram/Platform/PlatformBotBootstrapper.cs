@@ -1,12 +1,12 @@
 using Microsoft.Extensions.Options;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Telegram;
-using Oshpazim.Infrastructure.Telegram.Bots;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Telegram;
+using Preppa.Infrastructure.Telegram.Bots;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
 
-namespace Oshpazim.Api.Telegram.Platform;
+namespace Preppa.Api.Telegram.Platform;
 
 /// <summary>
 /// On startup, when <c>Telegram:WebhookBaseUrl</c> is set: turns on bot management for the platform bot if it is

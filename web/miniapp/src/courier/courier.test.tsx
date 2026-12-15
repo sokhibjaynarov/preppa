@@ -9,7 +9,7 @@ import { fakeApi } from '../test/fakeApi.ts'
 import { CourierPage } from './CourierPage.tsx'
 import type { CourierPageData } from './types.ts'
 
-const languageKey = 'oshpazim.courier.language'
+const languageKey = 'preppa.courier.language'
 
 beforeEach(() => localStorage.clear())
 afterEach(() => {

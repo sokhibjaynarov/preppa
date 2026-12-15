@@ -3,7 +3,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace Oshpazim.Infrastructure.Telegram.Auth;
+namespace Preppa.Infrastructure.Telegram.Auth;
 
 /// <summary>Shared parsing and HMAC checking for Telegram signed payloads (Mini App initData, Login Widget).</summary>
 internal static class WebAppSignature

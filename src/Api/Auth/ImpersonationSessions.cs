@@ -4,12 +4,12 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Auth;
+namespace Preppa.Api.Auth;
 
 /// <summary>The Mini App's sign-in answer for an impersonation code: a cook token plus whose panel it opens.</summary>
 /// <param name="UserId">The admin's <c>users.id</c>.</param>
@@ -35,7 +35,7 @@ public sealed record LiveImpersonation(long SessionId, string Reason);
 /// (plan decision 5): <see cref="FindLiveAsync"/> runs on every request. Only the code's SHA-256 is stored;
 /// neither the code nor the token is ever logged. Start and end are audited here, writes by the cook panel gate.
 /// </summary>
-public sealed class ImpersonationSessions(OshpazimDbContext db, JwtIssuer jwt, TimeProvider time)
+public sealed class ImpersonationSessions(PreppaDbContext db, JwtIssuer jwt, TimeProvider time)
 {
     public static readonly TimeSpan SessionLifetime = TimeSpan.FromMinutes(30);
 

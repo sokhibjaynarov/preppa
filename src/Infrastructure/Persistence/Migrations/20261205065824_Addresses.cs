@@ -4,7 +4,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
-namespace Oshpazim.Infrastructure.Persistence.Migrations
+namespace Preppa.Infrastructure.Persistence.Migrations
 {
     /// <summary>
     /// Step 9 (SPEC "Manzillar va xarita"): one concept, the address. Renames <c>offices</c> → <c>addresses</c>,
@@ -31,8 +31,8 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                 "Botingiz tayyor: @{username}. Uni mijozlaringiz guruhiga qo'shing: menyu shu guruhga chiqadi.",
                 "Ваш бот готов: @{username}. Добавьте его в группу ваших клиентов: меню будет выходить в эту группу."],
             ["platform.welcome",
-                "Assalomu alaykum! Bu Oshpazim — uy oshpazlari uchun buyurtma platformasi. Ro'yxatdan o'tsangiz, o'z botingiz bo'ladi: menyu mijozlaringiz guruhiga chiqadi, buyurtmalar, bonus va qarzlar o'zi hisoblanadi.",
-                "Здравствуйте! Это Oshpazim — платформа заказов для домашних поваров. После регистрации у вас будет свой бот: меню выходит в группу ваших клиентов, заказы, бонусы и долги считаются сами."],
+                "Assalomu alaykum! Bu Preppa — uy oshpazlari uchun buyurtma platformasi. Ro'yxatdan o'tsangiz, o'z botingiz bo'ladi: menyu mijozlaringiz guruhiga chiqadi, buyurtmalar, bonus va qarzlar o'zi hisoblanadi.",
+                "Здравствуйте! Это Preppa — платформа заказов для домашних поваров. После регистрации у вас будет свой бот: меню выходит в группу ваших клиентов, заказы, бонусы и долги считаются сами."],
         ];
 
         /// <summary>New texts: the "send your location through the bot" fallback and the delivery list. Key, Uzbek (Latin), Russian.</summary>

@@ -1,15 +1,15 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Menus;
-using Oshpazim.Infrastructure.Orders;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Infrastructure.Tests.Orders;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Menus;
+using Preppa.Infrastructure.Orders;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Tests.Orders;
 
-namespace Oshpazim.Infrastructure.Tests.Menus;
+namespace Preppa.Infrastructure.Tests.Menus;
 
 /// <summary>
 /// CloseDeadlines (SPEC "Background job'lar"): the menu and its ledger close in one

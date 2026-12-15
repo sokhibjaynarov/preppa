@@ -1,13 +1,13 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Telegram.Outbox;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Telegram.Outbox;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
 using Telegram.Bot.Types.ReplyMarkups;
 
-namespace Oshpazim.Api.Telegram;
+namespace Preppa.Api.Telegram;
 
 /// <summary>
 /// The map fallback's second half (SPEC "Manzillar va xarita" → "Zaxira yo'l"): a location counts only when the sender
@@ -15,7 +15,7 @@ namespace Oshpazim.Api.Telegram;
 /// Anything else is ignored. Coordinates are never logged.
 /// </summary>
 public sealed class LocationMessageHandler(
-    OshpazimDbContext db,
+    PreppaDbContext db,
     BotTexts texts,
     BotOutbox outbox,
     MiniAppLinks links,

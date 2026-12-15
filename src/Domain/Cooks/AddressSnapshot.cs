@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Oshpazim.Domain.Cooks;
+namespace Preppa.Domain.Cooks;
 
 /// <summary>
 /// The address as it was when the order was placed (or its address changed): <c>orders.address_snapshot</c>, jsonb with

@@ -1,10 +1,10 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Oshpazim.Infrastructure.Images;
-using Oshpazim.Infrastructure.Receipts;
+using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Receipts;
 
-namespace Oshpazim.Infrastructure.Tests.Receipts;
+namespace Preppa.Infrastructure.Tests.Receipts;
 
 public sealed class ReceiptOptionsTests
 {
@@ -15,7 +15,7 @@ public sealed class ReceiptOptionsTests
         ["R2:AccountId"] = "0123456789abcdef0123456789abcdef",
         ["R2:AccessKeyId"] = "access-key-id",
         ["R2:SecretAccessKey"] = "secret-access-key",
-        ["R2:Bucket"] = "oshpazim-dev",
+        ["R2:Bucket"] = "preppa-dev",
         ["R2:PublicBaseUrl"] = "https://img.example.uz",
     };
 
@@ -23,7 +23,7 @@ public sealed class ReceiptOptionsTests
     {
         var settings = new Dictionary<string, string?>(R2)
         {
-            ["Receipts:Bucket"] = "oshpazim-receipts-dev",
+            ["Receipts:Bucket"] = "preppa-receipts-dev",
             ["Receipts:EncryptionKey"] = Key,
         };
         foreach (var (key, value) in changes)
@@ -58,7 +58,7 @@ public sealed class ReceiptOptionsTests
     [InlineData("Receipts:Bucket", "")]
     [InlineData("Receipts:EncryptionKey", "")]
     [InlineData("Receipts:EncryptionKey", "c2hvcnQ=")] // 5 bytes
-    [InlineData("Receipts:Bucket", "oshpazim-dev")] // the public photos bucket
+    [InlineData("Receipts:Bucket", "preppa-dev")] // the public photos bucket
     [InlineData("Receipts:EncryptionKeyId", "has space")]
     [InlineData("Receipts:PreviousEncryptionKeys", "old")]
     [InlineData("Receipts:PreviousEncryptionKeys", "1:c2hvcnQ=")]

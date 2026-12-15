@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Cooks;
+namespace Preppa.Api.Cooks;
 
 /// <summary>An order line with what it sold: a dish (<see cref="DishId"/>) or (step 17) a set with its composition copy.</summary>
 internal sealed record OrderLineRow(OrderItem Item, long? DishId, long? SetId, string Name, List<MenuSetComponentResponse>? Components)
@@ -17,7 +17,7 @@ internal sealed record OrderLineRow(OrderItem Item, long? DishId, long? SetId, s
 internal static class OrderLineRows
 {
     /// <summary>The lines of <paramref name="orderIds"/>, each order's in menu item order.</summary>
-    public static async Task<List<OrderLineRow>> LoadAsync(OshpazimDbContext db, IReadOnlyCollection<long> orderIds, CancellationToken cancellationToken)
+    public static async Task<List<OrderLineRow>> LoadAsync(PreppaDbContext db, IReadOnlyCollection<long> orderIds, CancellationToken cancellationToken)
     {
         var rows = await (
                 from item in db.OrderItems.AsNoTracking()

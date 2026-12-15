@@ -1,4 +1,4 @@
-namespace Oshpazim.Api.Telegram;
+namespace Preppa.Api.Telegram;
 
 /// <summary>Deletes received update ids older than 7 days (SPEC "Loglar"), at startup and then hourly.</summary>
 public sealed class ReceivedUpdateRetention(

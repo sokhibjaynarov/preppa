@@ -1,11 +1,11 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Auth;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Cooks;
+namespace Preppa.Api.Cooks;
 
 public sealed record CookOrderResponse(
     long Id,
@@ -32,7 +32,7 @@ public static class CookReadEndpoints
         var group = endpoints.MapGroup("/api/cook").RequireCookTenant();
 
         group.MapGet("orders/{id:long}", async Task<Results<Ok<CookOrderResponse>, NotFound>> (
-            long id, OshpazimDbContext db, CancellationToken cancellationToken) =>
+            long id, PreppaDbContext db, CancellationToken cancellationToken) =>
         {
             var order = await db.Orders
                 .Where(o => o.Id == id)
@@ -42,7 +42,7 @@ public static class CookReadEndpoints
         });
 
         group.MapGet("customers/{id:long}", async Task<Results<Ok<CookCustomerResponse>, NotFound>> (
-            long id, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
+            long id, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
         {
             var customer = await db.CookCustomers
                 .Where(c => c.Id == id)

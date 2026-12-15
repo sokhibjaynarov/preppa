@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Delivery;
+namespace Preppa.Domain.Delivery;
 
 /// <summary>A one-off delivery-list link for a courier, valid for one menu.</summary>
 public sealed class CourierLink : ICookOwned

@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Cooks;
+namespace Preppa.Domain.Cooks;
 
 /// <summary>Who saves an address: the customer in the Mini App, or the cook in the panel.</summary>
 public enum AddressAuthor

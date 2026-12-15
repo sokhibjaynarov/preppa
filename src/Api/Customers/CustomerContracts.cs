@@ -1,12 +1,12 @@
-using Oshpazim.Api.Addresses;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Delivery;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Users;
+using Preppa.Api.Addresses;
+using Preppa.Api.Cooks;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Delivery;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Users;
 
-namespace Oshpazim.Api.Customers;
+namespace Preppa.Api.Customers;
 
 // The customer Mini App's API (SPEC "Mijoz Mini App'i"). Every response carries only the session customer's own data,
 // the cook's public header and the menu; never another customer's rows, never an address's contact person.
@@ -246,7 +246,7 @@ public sealed record CustomerOrderResponse(
 /// </param>
 public sealed record CustomerReceiptResponse(
     long Id,
-    Oshpazim.Domain.Finance.ReceiptStatus Status,
+    Preppa.Domain.Finance.ReceiptStatus Status,
     long AmountAtUpload,
     string? CardLast4,
     string? CardHolder,

@@ -1,15 +1,15 @@
 using System.Globalization;
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Telegram.Platform;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Infrastructure.Telegram.Bots;
+using Preppa.Api.Telegram;
+using Preppa.Api.Telegram.Platform;
+using Preppa.Domain.Cooks;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Telegram.Bots;
 using Telegram.Bot;
 
-namespace Oshpazim.Api.Owner;
+namespace Preppa.Api.Owner;
 
 /// <summary>
 /// WebhookHealthCheck (SPEC "Background job'lar"; "Darhol yuboriladigan ogohlantirishlar": "Webhook'da 50+ kutayotgan
@@ -42,7 +42,7 @@ public sealed class WebhookHealthCheckJob(IServiceScopeFactory scopes, TimeProvi
         await using (var scope = scopes.CreateAsyncScope())
         {
             var services = scope.ServiceProvider;
-            var db = services.GetRequiredService<OshpazimDbContext>();
+            var db = services.GetRequiredService<PreppaDbContext>();
             var platform = services.GetRequiredService<PlatformBot>();
             var cookBots = await (
                     from bot in db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
@@ -102,7 +102,7 @@ public sealed class WebhookHealthCheckJob(IServiceScopeFactory scopes, TimeProvi
 
     /// <summary>One <c>webhook_checks</c> row per bot, replaced by every run.</summary>
     private static Task StoreAsync(
-        OshpazimDbContext db,
+        PreppaDbContext db,
         BotTarget target,
         DateTimeOffset now,
         int pending,
@@ -131,7 +131,7 @@ public sealed class WebhookHealthCheckJob(IServiceScopeFactory scopes, TimeProvi
     /// the next bot. Nothing but the bot id and the error type is logged.
     /// </summary>
     private async Task TryStoreAsync(
-        OshpazimDbContext db,
+        PreppaDbContext db,
         BotTarget target,
         DateTimeOffset now,
         int pending,
@@ -156,7 +156,7 @@ public sealed class WebhookHealthCheckJob(IServiceScopeFactory scopes, TimeProvi
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
         var now = time.GetUtcNow();
-        var db = services.GetRequiredService<OshpazimDbContext>();
+        var db = services.GetRequiredService<PreppaDbContext>();
         var expectedUrl = services.GetRequiredService<MiniAppLinks>().WebhookFor(target.BotId);
         global::Telegram.Bot.Types.WebhookInfo info;
         try
@@ -223,7 +223,7 @@ public static class AlertThrottles
     /// transaction that queues the alert: a rollback releases the claim.
     /// </summary>
     public static async Task<bool> TryTakeAsync(
-        OshpazimDbContext db, string key, DateTimeOffset now, TimeSpan interval, CancellationToken cancellationToken)
+        PreppaDbContext db, string key, DateTimeOffset now, TimeSpan interval, CancellationToken cancellationToken)
     {
         var staleBefore = now - interval;
         var taken = await db.Database.SqlQuery<string>(

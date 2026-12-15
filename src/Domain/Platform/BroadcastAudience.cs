@@ -1,6 +1,6 @@
-using Oshpazim.Domain.Cooks;
+using Preppa.Domain.Cooks;
 
-namespace Oshpazim.Domain.Platform;
+namespace Preppa.Domain.Platform;
 
 /// <summary>Who a broadcast ("Xabarnoma") goes to.</summary>
 public enum BroadcastAudience

@@ -3,13 +3,13 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Tests.Isolation;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Auth;
+using Preppa.Api.Tests.Isolation;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Tests.Impersonation;
+namespace Preppa.Api.Tests.Impersonation;
 
 /// <summary>
 /// Step 14 acceptance: a read-only "Oshpaz nomidan kirish" session gets 403 <c>impersonation_read_only</c> on every
@@ -84,7 +84,7 @@ public sealed class ImpersonationReadOnlyTests(ApiPostgresFixture fixture)
     private async Task<string> RowCountsAsync(long cookId, long adminUserId)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var counts = new[]
         {
             await db.Dishes.IgnoreQueryFilters().CountAsync(row => row.CookId == cookId, Ct),

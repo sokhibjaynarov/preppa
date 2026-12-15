@@ -1,16 +1,16 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Delivery;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Audit;
-using Oshpazim.Infrastructure.Menus;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Delivery;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Audit;
+using Preppa.Infrastructure.Menus;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Infrastructure.Orders;
+namespace Preppa.Infrastructure.Orders;
 
 public sealed record OrderLine(long MenuItemId, int Qty);
 
@@ -165,7 +165,7 @@ public sealed record OrderResult
 /// Locks are always taken menu first (FOR SHARE), then order (FOR UPDATE), then menu items in id order,
 /// so closing a menu (FOR UPDATE on the menu) waits for in-flight orders and nothing deadlocks.
 /// </summary>
-public sealed class OrderService(OshpazimDbContext db, TimeProvider clock)
+public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
 {
     public const int MaxQtyPerLine = 99;
 

@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Finance;
+namespace Preppa.Domain.Finance;
 
 /// <summary>The platform's monthly invoice to a cook. <see cref="Amount"/> is whole so'm.</summary>
 public sealed class Invoice : ICookOwned

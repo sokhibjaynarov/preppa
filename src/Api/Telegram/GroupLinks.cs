@@ -1,18 +1,18 @@
 using System.Buffers.Text;
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Domain.Cooks;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Telegram;
+namespace Preppa.Api.Telegram;
 
 /// <summary>
 /// The cook's group link (SPEC "Guruhga ulash"): <c>t.me/&lt;bot&gt;?startgroup=g_&lt;token&gt;</c>. One active token
 /// per cook, used for any number of groups until the cook revokes it. Reads across cooks explicitly (platform code
 /// and the cook's own endpoints both pass the cook id).
 /// </summary>
-public sealed class GroupLinks(OshpazimDbContext db, TimeProvider time)
+public sealed class GroupLinks(PreppaDbContext db, TimeProvider time)
 {
     public const string PayloadPrefix = "g_";
 

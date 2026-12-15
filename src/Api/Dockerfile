@@ -6,13 +6,13 @@ WORKDIR /repo
 
 # Restore first so the layer is cached until a project file or package version changes.
 COPY global.json Directory.Build.props Directory.Packages.props ./
-COPY src/Domain/Oshpazim.Domain.csproj src/Domain/
-COPY src/Infrastructure/Oshpazim.Infrastructure.csproj src/Infrastructure/
-COPY src/Api/Oshpazim.Api.csproj src/Api/
-RUN dotnet restore src/Api/Oshpazim.Api.csproj
+COPY src/Domain/Preppa.Domain.csproj src/Domain/
+COPY src/Infrastructure/Preppa.Infrastructure.csproj src/Infrastructure/
+COPY src/Api/Preppa.Api.csproj src/Api/
+RUN dotnet restore src/Api/Preppa.Api.csproj
 
 COPY src/ src/
-RUN dotnet publish src/Api/Oshpazim.Api.csproj \
+RUN dotnet publish src/Api/Preppa.Api.csproj \
     --configuration Release \
     --no-restore \
     --output /app \
@@ -47,11 +47,11 @@ COPY --from=build /app ./
 USER $APP_UID
 
 # The Release build must convert a photo in this runtime image (SkiaSharp native library); the build fails otherwise.
-RUN ["dotnet", "Oshpazim.Api.dll", "check-images"]
+RUN ["dotnet", "Preppa.Api.dll", "check-images"]
 EXPOSE 8080
 ENV ASPNETCORE_HTTP_PORTS=8080
 
 HEALTHCHECK --interval=10s --timeout=3s --start-period=15s --retries=5 \
     CMD ["curl", "--fail", "--silent", "--show-error", "http://localhost:8080/health"]
 
-ENTRYPOINT ["dotnet", "Oshpazim.Api.dll"]
+ENTRYPOINT ["dotnet", "Preppa.Api.dll"]

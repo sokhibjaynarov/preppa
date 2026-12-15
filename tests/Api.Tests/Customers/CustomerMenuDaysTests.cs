@@ -1,11 +1,11 @@
 using System.Net;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Customers;
-using Oshpazim.Domain.Menus;
-using static Oshpazim.Api.Tests.Customers.MenuDays;
+using Preppa.Api.Customers;
+using Preppa.Domain.Menus;
+using static Preppa.Api.Tests.Customers.MenuDays;
 
-namespace Oshpazim.Api.Tests.Customers;
+namespace Preppa.Api.Tests.Customers;
 
 /// <summary>
 /// The customer's day chips (<c>GET /api/customer/menus/available</c>): every published menu from today on (Tashkent), a

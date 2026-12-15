@@ -1,10 +1,10 @@
 using System.Globalization;
 using Hangfire;
 using Microsoft.Extensions.Options;
-using Oshpazim.Api.Owner;
-using Oshpazim.Infrastructure.Backups;
+using Preppa.Api.Owner;
+using Preppa.Infrastructure.Backups;
 
-namespace Oshpazim.Api.Monitoring;
+namespace Preppa.Api.Monitoring;
 
 /// <summary>Section <c>Monitoring:Resources</c>. Off by default: only the production compose file turns it on.</summary>
 public sealed class ResourceCheckOptions

@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Sentry.AspNetCore;
 
-namespace Oshpazim.Api.Tests;
+namespace Preppa.Api.Tests;
 
 public sealed class SentryConfigurationTests
 {

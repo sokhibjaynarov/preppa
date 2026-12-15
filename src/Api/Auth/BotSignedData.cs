@@ -1,9 +1,9 @@
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Infrastructure.Telegram;
+using Preppa.Domain.Cooks;
+using Preppa.Infrastructure.Telegram;
 
-namespace Oshpazim.Api.Auth;
+namespace Preppa.Api.Auth;
 
 /// <summary>
 /// An active cook bot's decrypted token. A plain class, not a record: a record's generated <c>ToString</c>

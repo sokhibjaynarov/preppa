@@ -1,10 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Domain.Delivery;
+using Preppa.Api.Cooks;
+using Preppa.Domain.Delivery;
 
-namespace Oshpazim.Api.Tests.Cooks;
+namespace Preppa.Api.Tests.Cooks;
 
 /// <summary>
 /// 19-qadam "Yetkazish" screen: <c>GET/PUT /api/cook/delivery</c>. One set of terms per cook for every address; the

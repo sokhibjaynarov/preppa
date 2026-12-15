@@ -1,11 +1,11 @@
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Infrastructure.Reports;
-using static Oshpazim.Api.Tests.Deadlines.DeadlineWorld;
+using Preppa.Api.Tests.Customers;
+using Preppa.Infrastructure.Reports;
+using static Preppa.Api.Tests.Deadlines.DeadlineWorld;
 
-namespace Oshpazim.Api.Tests.Cooks;
+namespace Preppa.Api.Tests.Cooks;
 
 /// <summary>
 /// Step 17 reports (SPEC "Setlar" → "Hisobot"): a set is one ranked row by its set id (<c>isSet</c>, portions, sum);

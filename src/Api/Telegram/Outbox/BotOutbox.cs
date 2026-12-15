@@ -1,19 +1,19 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Persistence;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.ReplyMarkups;
 
-namespace Oshpazim.Api.Telegram.Outbox;
+namespace Preppa.Api.Telegram.Outbox;
 
 /// <summary>
 /// Bot API calls that change something in Telegram (messages, leaving a chat) are queued here, in the caller's
 /// transaction (SPEC "Texnik qoidalar": every bot has a send queue). The caller's <c>SaveChanges</c> writes them;
 /// <see cref="OutboxSender"/> sends them after the commit and retries failures.
 /// </summary>
-public sealed class BotOutbox(OshpazimDbContext db, TimeProvider time, AfterCommit afterCommit, OutboxSignal signal)
+public sealed class BotOutbox(PreppaDbContext db, TimeProvider time, AfterCommit afterCommit, OutboxSignal signal)
 {
     public const string SendMessage = "sendMessage";
 

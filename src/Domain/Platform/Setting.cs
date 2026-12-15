@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Platform;
+namespace Preppa.Domain.Platform;
 
 /// <summary>Platform-wide setting. <see cref="Value"/> is raw JSON (jsonb).</summary>
 public sealed class Setting

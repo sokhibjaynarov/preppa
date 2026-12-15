@@ -2,7 +2,7 @@
 
 #nullable disable
 
-namespace Oshpazim.Infrastructure.Persistence.Migrations
+namespace Preppa.Infrastructure.Persistence.Migrations
 {
     /// <summary>
     /// v_cook_daily_stats (SPEC "Metrikalar ta'riflari"): one row per cook and Asia/Tashkent day.

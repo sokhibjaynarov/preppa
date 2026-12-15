@@ -3,18 +3,18 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Addresses;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Telegram.Outbox;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Orders;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Addresses;
+using Preppa.Api.Auth;
+using Preppa.Api.Telegram;
+using Preppa.Api.Telegram.Outbox;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Orders;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Cooks;
+namespace Preppa.Api.Cooks;
 
 /// <summary>A row of "Mijozlar": the customer as <see cref="CookCustomerResponse"/>, plus what they have not paid (<see cref="CustomerDebt"/>).</summary>
 /// <param name="Phone">Masked for a support admin acting as the cook (<see cref="CookViewer.Phone"/>).</param>
@@ -78,7 +78,7 @@ public static class CookCustomerDebtEndpoints
 
     /// <summary>The list rows, every customer's debt in one go (<see cref="CustomerDebt.ComputeManyAsync"/>).</summary>
     internal static async Task<List<CookCustomerListItem>> ListAsync(
-        OshpazimDbContext db, IQueryable<CookCustomer> customers, bool byDebt, bool debtOnly, CookViewer viewer, CancellationToken cancellationToken)
+        PreppaDbContext db, IQueryable<CookCustomer> customers, bool byDebt, bool debtOnly, CookViewer viewer, CancellationToken cancellationToken)
     {
         var byName = !byDebt && !debtOnly;
         if (byName)
@@ -126,7 +126,7 @@ public static class CookCustomerDebtEndpoints
     /// An admin acting as the cook never gets a personal address's name (<see cref="CookViewer.HidesPersonalAddresses"/>).
     /// </summary>
     private static async Task<Dictionary<long, string>> AddressNamesAsync(
-        OshpazimDbContext db, IEnumerable<long?> addressIds, CookViewer viewer, CancellationToken cancellationToken)
+        PreppaDbContext db, IEnumerable<long?> addressIds, CookViewer viewer, CancellationToken cancellationToken)
     {
         var ids = addressIds.OfType<long>().Distinct().ToArray();
         if (ids.Length == 0)
@@ -140,7 +140,7 @@ public static class CookCustomerDebtEndpoints
             .ToDictionaryAsync(address => address.Id, address => address.Name, cancellationToken);
     }
 
-    internal static async Task<CustomerDebtDetail?> LoadAsync(OshpazimDbContext db, long id, CookViewer viewer, CancellationToken cancellationToken)
+    internal static async Task<CustomerDebtDetail?> LoadAsync(PreppaDbContext db, long id, CookViewer viewer, CancellationToken cancellationToken)
     {
         var customer = await db.CookCustomers.AsNoTracking().Where(row => row.Id == id)
             .Select(row => new
@@ -178,15 +178,15 @@ public static class CookCustomerDebtEndpoints
             payments, addresses.Select(address => AddressView.ForCook(address, viewer)).ToList());
     }
 
-    internal static Task<bool> HasActiveBotAsync(OshpazimDbContext db, CancellationToken cancellationToken) =>
+    internal static Task<bool> HasActiveBotAsync(PreppaDbContext db, CancellationToken cancellationToken) =>
         db.CookBots.AnyAsync(bot => bot.Status == CookBotStatus.Active, cancellationToken);
 
     private static async Task<Results<Ok<CustomerDebtDetail>, NotFound>> DetailAsync(
-        long id, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
+        long id, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
         await LoadAsync(db, id, viewer, cancellationToken) is { } detail ? TypedResults.Ok(detail) : TypedResults.NotFound();
 
     private static async Task<Results<Created<PaymentRecordedResponse>, Ok<PaymentRecordedResponse>, NotFound, ProblemHttpResult>> RecordPaymentAsync(
-        long id, RecordPaymentRequest request, HttpContext http, OshpazimDbContext db, CustomerPayments payments, CancellationToken cancellationToken)
+        long id, RecordPaymentRequest request, HttpContext http, PreppaDbContext db, CustomerPayments payments, CancellationToken cancellationToken)
     {
         var result = await payments.RecordAsync(
             id, request.ClientRequestId, request.Amount, request.Method, request.Note, http.GetAuditActor(), cancellationToken);

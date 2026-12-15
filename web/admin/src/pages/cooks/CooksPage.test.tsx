@@ -162,7 +162,7 @@ describe('CooksPage', () => {
         method: 'POST',
         path: '/api/admin/invites',
         respond: () =>
-          json({ id: 1, type: 'cook', link: 'https://t.me/oshpazim_bot?start=c_abc', expiresAt: '2026-12-11T10:00:00Z' }),
+          json({ id: 1, type: 'cook', link: 'https://t.me/preppa_bot?start=c_abc', expiresAt: '2026-12-11T10:00:00Z' }),
       },
     ])
     renderApp('/cooks', 'owner')
@@ -170,7 +170,7 @@ describe('CooksPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: t('invite.button') }))
 
-    expect(await screen.findByDisplayValue('https://t.me/oshpazim_bot?start=c_abc')).toBeInTheDocument()
+    expect(await screen.findByDisplayValue('https://t.me/preppa_bot?start=c_abc')).toBeInTheDocument()
     expect(calls.find((call) => call.url === '/api/admin/invites')?.body).toEqual({ type: 'cook' })
     expect(screen.getByRole('button', { name: t('invite.copy') })).toBeInTheDocument()
   })

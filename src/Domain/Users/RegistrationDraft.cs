@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Users;
+namespace Preppa.Domain.Users;
 
 /// <summary>
 /// A cook registration in progress in the platform bot (table <c>cook_registrations</c>): name, phone (the sender's

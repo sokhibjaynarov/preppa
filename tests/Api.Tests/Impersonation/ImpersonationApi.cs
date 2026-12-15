@@ -4,13 +4,13 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Tests.Owner;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Tests.Owner;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Tests.Impersonation;
+namespace Preppa.Api.Tests.Impersonation;
 
 /// <summary>An admin as the tests use them: <c>users.id</c>, the admin panel token and the role.</summary>
 internal sealed record TestAdmin(long UserId, string Token, AdminRole Role);
@@ -112,7 +112,7 @@ internal sealed class ImpersonationApi(IServiceProvider services, Func<HttpClien
     public async Task<List<AuditLogEntry>> AuditAsync(long cookId, string action)
     {
         await using var scope = services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().AuditLog
+        return await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().AuditLog
             .IgnoreQueryFilters([TenantFilter.Name])
             .Where(entry => entry.CookId == cookId && entry.Action == action)
             .OrderBy(entry => entry.Id)
@@ -123,7 +123,7 @@ internal sealed class ImpersonationApi(IServiceProvider services, Func<HttpClien
     public async Task<List<ImpersonationSession>> SessionsAsync(long cookId)
     {
         await using var scope = services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().ImpersonationSessions
+        return await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().ImpersonationSessions
             .Where(session => session.CookId == cookId)
             .OrderBy(session => session.Id)
             .AsNoTracking()

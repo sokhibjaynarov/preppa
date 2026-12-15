@@ -1,4 +1,4 @@
-namespace Oshpazim.Api.Auth;
+namespace Preppa.Api.Auth;
 
 /// <summary>Values of the <see cref="AuthClaims.Role"/> claim.</summary>
 public static class Roles

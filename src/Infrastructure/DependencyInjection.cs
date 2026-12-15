@@ -4,14 +4,14 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
-using Oshpazim.Infrastructure.Images;
-using Oshpazim.Infrastructure.Receipts;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Infrastructure.Telegram;
-using Oshpazim.Infrastructure.Telegram.Bots;
+using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Receipts;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Telegram;
+using Preppa.Infrastructure.Telegram.Bots;
 
-namespace Oshpazim.Infrastructure;
+namespace Preppa.Infrastructure;
 
 public static class DependencyInjection
 {
@@ -106,7 +106,7 @@ public static class DependencyInjection
         services.AddScoped<CookTenant>();
         services.AddScoped<ICookTenant>(serviceProvider => serviceProvider.GetRequiredService<CookTenant>());
 
-        services.AddDbContext<OshpazimDbContext>((serviceProvider, options) => options
+        services.AddDbContext<PreppaDbContext>((serviceProvider, options) => options
             .UseNpgsql(serviceProvider.GetRequiredService<NpgsqlDataSource>())
             .UseSnakeCaseNamingConvention());
 

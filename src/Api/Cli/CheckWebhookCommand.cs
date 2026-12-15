@@ -1,9 +1,9 @@
 using System.Globalization;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Infrastructure.Telegram.Bots;
+using Preppa.Api.Telegram;
+using Preppa.Infrastructure.Telegram.Bots;
 using Telegram.Bot;
 
-namespace Oshpazim.Api.Cli;
+namespace Preppa.Api.Cli;
 
 /// <summary>
 /// <c>check-webhook [--wait-seconds N]</c> (deploy, after <c>/health/ready</c>): the platform bot's <c>getWebhookInfo</c>

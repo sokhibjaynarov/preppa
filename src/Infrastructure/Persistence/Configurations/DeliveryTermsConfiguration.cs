@@ -1,9 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Delivery;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Delivery;
 
-namespace Oshpazim.Infrastructure.Persistence.Configurations;
+namespace Preppa.Infrastructure.Persistence.Configurations;
 
 internal sealed class DeliveryTermsConfiguration : IEntityTypeConfiguration<DeliveryTerms>
 {

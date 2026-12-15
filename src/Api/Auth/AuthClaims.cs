@@ -1,4 +1,4 @@
-namespace Oshpazim.Api.Auth;
+namespace Preppa.Api.Auth;
 
 /// <summary>Claim names in API JWTs. Inbound claim mapping is off, so these are also the names in the principal.</summary>
 public static class AuthClaims

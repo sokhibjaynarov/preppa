@@ -1,6 +1,6 @@
 using System.Threading.Channels;
 
-namespace Oshpazim.Api.Telegram;
+namespace Preppa.Api.Telegram;
 
 /// <summary>Wakes a background worker as soon as it has work, instead of at its next poll.</summary>
 public abstract class WorkSignal

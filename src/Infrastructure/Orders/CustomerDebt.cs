@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Domain.Finance;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Infrastructure.Orders;
+namespace Preppa.Infrastructure.Orders;
 
 /// <summary>
 /// What a customer has not paid yet at one cook ("to'lanmagan", SPEC "To'lanmagan summa"): the ledger's debt, never below
@@ -20,7 +20,7 @@ public sealed record CustomerDebt(long LedgerBalance)
     /// <summary>A customer with no ledger entries.</summary>
     public static readonly CustomerDebt None = new(0);
 
-    public static async Task<CustomerDebt> ComputeAsync(OshpazimDbContext db, long cookCustomerId, CancellationToken cancellationToken) =>
+    public static async Task<CustomerDebt> ComputeAsync(PreppaDbContext db, long cookCustomerId, CancellationToken cancellationToken) =>
         new(await db.LedgerEntries
             .Where(entry => entry.CookCustomerId == cookCustomerId)
             .SumAsync(entry => entry.Amount, cancellationToken));
@@ -29,7 +29,7 @@ public sealed record CustomerDebt(long LedgerBalance)
     /// The customer's own "To'lanmagan" (2026-12-08): <see cref="Total"/> less the cash a courier took and the cook has
     /// not confirmed yet (<c>payments</c> pending; each at most its order's remaining amount, so never below zero).
     /// </summary>
-    public static async Task<long> ForCustomerAsync(OshpazimDbContext db, long cookCustomerId, CancellationToken cancellationToken)
+    public static async Task<long> ForCustomerAsync(PreppaDbContext db, long cookCustomerId, CancellationToken cancellationToken)
     {
         var debt = await ComputeAsync(db, cookCustomerId, cancellationToken);
         var pending = await db.Payments
@@ -44,7 +44,7 @@ public sealed record CustomerDebt(long LedgerBalance)
     /// <c>GetValueOrDefault(id, None)</c>.
     /// </summary>
     public static async Task<IReadOnlyDictionary<long, CustomerDebt>> ComputeManyAsync(
-        OshpazimDbContext db, CancellationToken cancellationToken) =>
+        PreppaDbContext db, CancellationToken cancellationToken) =>
         await db.LedgerEntries
             .GroupBy(entry => entry.CookCustomerId)
             .Select(group => new { CookCustomerId = group.Key, Sum = group.Sum(entry => entry.Amount) })

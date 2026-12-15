@@ -1,16 +1,16 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Api.Customers;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Telegram.Outbox;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Auth;
+using Preppa.Api.Cooks;
+using Preppa.Api.Customers;
+using Preppa.Api.Telegram;
+using Preppa.Api.Telegram.Outbox;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
 using Telegram.Bot.Types.ReplyMarkups;
 
-namespace Oshpazim.Api.Addresses;
+namespace Preppa.Api.Addresses;
 
 /// <param name="Status"><c>none</c>, <c>pending</c>, <c>received</c> or <c>expired</c>.</param>
 /// <param name="Lat">Only when <c>received</c>.</param>
@@ -37,7 +37,7 @@ public static class LocationRequestEndpoints
     }
 
     private static async Task<Results<Accepted<LocationRequestResponse>, ProblemHttpResult>> StartForCustomerAsync(
-        ClaimsPrincipal user, OshpazimDbContext db, BotTexts texts, BotOutbox outbox, TimeProvider time, CancellationToken cancellationToken)
+        ClaimsPrincipal user, PreppaDbContext db, BotTexts texts, BotOutbox outbox, TimeProvider time, CancellationToken cancellationToken)
     {
         var userId = user.GetUserId();
         var profile = await db.CookCustomers.AsNoTracking()
@@ -58,11 +58,11 @@ public static class LocationRequestEndpoints
     }
 
     private static async Task<Accepted<LocationRequestResponse>> StartForCookAsync(
-        ClaimsPrincipal user, OshpazimDbContext db, BotTexts texts, BotOutbox outbox, TimeProvider time, CancellationToken cancellationToken) =>
+        ClaimsPrincipal user, PreppaDbContext db, BotTexts texts, BotOutbox outbox, TimeProvider time, CancellationToken cancellationToken) =>
         TypedResults.Accepted((string?)null, await StartAsync(user, db, texts, outbox, time, cancellationToken));
 
     private static async Task<LocationRequestResponse> StartAsync(
-        ClaimsPrincipal user, OshpazimDbContext db, BotTexts texts, BotOutbox outbox, TimeProvider time, CancellationToken cancellationToken)
+        ClaimsPrincipal user, PreppaDbContext db, BotTexts texts, BotOutbox outbox, TimeProvider time, CancellationToken cancellationToken)
     {
         var userId = user.GetUserId();
         var botId = user.GetBotId();
@@ -90,7 +90,7 @@ public static class LocationRequestEndpoints
     }
 
     private static async Task<Ok<LocationRequestResponse>> StatusAsync(
-        ClaimsPrincipal user, OshpazimDbContext db, TimeProvider time, CancellationToken cancellationToken)
+        ClaimsPrincipal user, PreppaDbContext db, TimeProvider time, CancellationToken cancellationToken)
     {
         var userId = user.GetUserId();
         var botId = user.GetBotId();

@@ -121,17 +121,17 @@ describe('page URLs', () => {
   })
 
   it('are absolute on the site origin (canonical, hreflang)', () => {
-    assert.equal(pageUrl('uz', 'https://oshpazim.uz'), 'https://oshpazim.uz/')
-    assert.equal(pageUrl('ru', 'https://oshpazim.uz'), 'https://oshpazim.uz/ru/')
-    assert.equal(pageUrl('en', 'https://oshpazim.uz'), 'https://oshpazim.uz/en/')
+    assert.equal(pageUrl('uz', 'https://preppa.uz'), 'https://preppa.uz/')
+    assert.equal(pageUrl('ru', 'https://preppa.uz'), 'https://preppa.uz/ru/')
+    assert.equal(pageUrl('en', 'https://preppa.uz'), 'https://preppa.uz/en/')
   })
 
   it('list hreflang uz, ru, en and x-default (Uzbek)', () => {
-    assert.deepEqual(alternateLinks('https://oshpazim.uz'), [
-      { hreflang: 'uz', href: 'https://oshpazim.uz/' },
-      { hreflang: 'ru', href: 'https://oshpazim.uz/ru/' },
-      { hreflang: 'en', href: 'https://oshpazim.uz/en/' },
-      { hreflang: 'x-default', href: 'https://oshpazim.uz/' },
+    assert.deepEqual(alternateLinks('https://preppa.uz'), [
+      { hreflang: 'uz', href: 'https://preppa.uz/' },
+      { hreflang: 'ru', href: 'https://preppa.uz/ru/' },
+      { hreflang: 'en', href: 'https://preppa.uz/en/' },
+      { hreflang: 'x-default', href: 'https://preppa.uz/' },
     ])
   })
 

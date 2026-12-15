@@ -3,14 +3,14 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using static Oshpazim.Api.Tests.Deadlines.DeadlineWorld;
+using Preppa.Api.Cooks;
+using Preppa.Api.Tests.Customers;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using static Preppa.Api.Tests.Deadlines.DeadlineWorld;
 
-namespace Oshpazim.Api.Tests.Cooks;
+namespace Preppa.Api.Tests.Cooks;
 
 /// <summary>
 /// Step 10 "Mijozlar va qarzlar" (SPEC "Oshpaz paneli" 8): the list with every customer's debt (debtors first), the

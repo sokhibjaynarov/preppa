@@ -163,7 +163,7 @@
 
 Bu qadam kod emas; asosiy sessiya bajaradi (subagent emas).
 
-- [ ] **Step 1:** Visual companion serverini tekshiring (`.superpowers/brainstorm/393230-1796390632/state/server-info` bor, `server-stopped` yo'q; to'xtagan bo'lsa `start-server.sh --project-dir D:/private/oshpazim` bilan qayta ishga tushiring).
+- [ ] **Step 1:** Visual companion serverini tekshiring (`.superpowers/brainstorm/393230-1796390632/state/server-info` bor, `server-stopped` yo'q; to'xtagan bo'lsa `start-server.sh --project-dir D:/private/preppa` bilan qayta ishga tushiring).
 - [ ] **Step 2:** `cart-orders.html` yozing: mijoz "Savat" (taomlar `List`, izoh, to'lov usuli, ofis, jami bloki, zaxira tugma) va oshpaz "Buyurtmalar" (taom bo'yicha jami plitkalari, ofislar `List`, buyurtma qatorlari: ism, ofis · taomlar · vaqt, summa, yopilgandan keyin "To'landi: naqd/karta"), yorug' mavzuda, B uslubida.
 - [ ] **Step 3:** Egasiga URL va qisqa tavsif; javobni kuting. O'zgartirish so'ralsa `cart-orders-v2.html`. Tasdiqlangan qarorlarni spec'ning "Egasi hal qilgan qismlar" bo'limiga qo'shib commit qiling: `docs: cart and orders mockup decisions`.
 

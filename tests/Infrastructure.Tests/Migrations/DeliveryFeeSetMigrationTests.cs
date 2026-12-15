@@ -4,9 +4,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Infrastructure.Tests.Migrations;
+namespace Preppa.Infrastructure.Tests.Migrations;
 
 /// <summary>
 /// <c>cooks.default_delivery_fee_set_at</c> (the start checklist's delivery-fee step): a cook that already has a fee above
@@ -34,7 +34,7 @@ public sealed class DeliveryFeeSetMigrationTests(PostgresFixture fixture)
             .BuildServiceProvider(validateScopes: true);
         await using (var scope = services.CreateAsyncScope())
         {
-            await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().GetService<IMigrator>().MigrateAsync(Before, Ct);
+            await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().GetService<IMigrator>().MigrateAsync(Before, Ct);
         }
 
         await ExecuteAsync(connectionString, """
@@ -46,7 +46,7 @@ public sealed class DeliveryFeeSetMigrationTests(PostgresFixture fixture)
 
         await using (var scope = services.CreateAsyncScope())
         {
-            await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().GetService<IMigrator>().MigrateAsync(BeforeDeliveryTerms, Ct);
+            await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().GetService<IMigrator>().MigrateAsync(BeforeDeliveryTerms, Ct);
         }
 
         Assert.Equal("true|false", await ScalarAsync(connectionString,

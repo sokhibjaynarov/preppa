@@ -2,13 +2,13 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Api.Customers;
-using Oshpazim.Api.Tests.Cooks;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Cooks;
+using Preppa.Api.Customers;
+using Preppa.Api.Tests.Cooks;
+using Preppa.Api.Tests.Customers;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Tests.Receipts;
+namespace Preppa.Api.Tests.Receipts;
 
 /// <summary>Step 16, plan task 1: the cook's one card (number with Luhn, holder, optional bank) and the customer's view of it.</summary>
 public sealed class CardSettingsTests(ApiPostgresFixture fixture)
@@ -102,7 +102,7 @@ public sealed class CardSettingsTests(ApiPostgresFixture fixture)
     private async Task SetDetailsAsync(long cookId, string? details)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().Cooks.IgnoreQueryFilters()
+        await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().Cooks.IgnoreQueryFilters()
             .Where(cook => cook.Id == cookId).ExecuteUpdateAsync(set => set.SetProperty(cook => cook.PaymentDetails, details), Ct);
     }
 }

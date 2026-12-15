@@ -1,4 +1,4 @@
-namespace Oshpazim.Infrastructure.Persistence.Tenancy;
+namespace Preppa.Infrastructure.Persistence.Tenancy;
 
 /// <summary>The cook whose data the current scope may read and write, and who is acting.</summary>
 public interface ICookTenant

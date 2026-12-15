@@ -1,7 +1,7 @@
 using Hangfire;
-using Oshpazim.Api.Admin;
+using Preppa.Api.Admin;
 
-namespace Oshpazim.Api.Owner;
+namespace Preppa.Api.Owner;
 
 /// <summary>
 /// RefreshStatsView (SPEC "Background job'lar"), every 5 minutes: <c>REFRESH MATERIALIZED VIEW CONCURRENTLY

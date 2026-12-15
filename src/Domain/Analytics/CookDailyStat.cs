@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Analytics;
+namespace Preppa.Domain.Analytics;
 
 /// <summary>
 /// One row of the <c>v_cook_daily_stats</c> materialized view: a cook's day in Asia/Tashkent.

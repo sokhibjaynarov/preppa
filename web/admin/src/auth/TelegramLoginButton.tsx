@@ -9,7 +9,7 @@ type Props = {
 }
 
 const WIDGET_SRC = 'https://telegram.org/js/telegram-widget.js?22'
-const CALLBACK_NAME = 'oshpazimTelegramAuth'
+const CALLBACK_NAME = 'preppaTelegramAuth'
 
 export function TelegramLoginButton({ botUsername, onAuth }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null)

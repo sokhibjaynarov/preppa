@@ -1,11 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Receipts;
-using Oshpazim.Api.Tests.Deadlines;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Users;
+using Preppa.Api.Receipts;
+using Preppa.Api.Tests.Deadlines;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Users;
 
-namespace Oshpazim.Api.Tests.Receipts;
+namespace Preppa.Api.Tests.Receipts;
 
 /// <summary>
 /// The receipts bucket's check (every 10 minutes): a working bucket passes and leaves no probe object; a failing one, or a

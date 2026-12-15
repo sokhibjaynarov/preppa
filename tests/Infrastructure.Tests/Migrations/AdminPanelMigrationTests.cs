@@ -4,9 +4,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Infrastructure.Tests.Migrations;
+namespace Preppa.Infrastructure.Tests.Migrations;
 
 /// <summary>
 /// Step 14 (<c>AdminPanel</c>, one migration after step 13's <c>CourierDelivery</c>): broadcasts get a status (old and new
@@ -108,7 +108,7 @@ public sealed class AdminPanelMigrationTests(PostgresFixture fixture)
         var services = new ServiceCollection().AddSingleton<IConfiguration>(configuration).AddInfrastructure()
             .BuildServiceProvider(validateScopes: true);
         var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         return new MigrationDatabase(connectionString, db.GetService<IMigrator>(), scope, services);
     }
 

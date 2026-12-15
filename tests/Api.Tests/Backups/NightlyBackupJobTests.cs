@@ -2,12 +2,12 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Oshpazim.Api.Backups;
-using Oshpazim.Api.Tests.Deadlines;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Backups;
+using Preppa.Api.Backups;
+using Preppa.Api.Tests.Deadlines;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Backups;
 
-namespace Oshpazim.Api.Tests.Backups;
+namespace Preppa.Api.Tests.Backups;
 
 /// <summary>
 /// NightlyBackup (SPEC "Background job'lar"): a backup lands in the directory; a failure alerts the owners once per
@@ -20,7 +20,7 @@ public sealed class NightlyBackupJobTests(ApiPostgresFixture fixture) : IAsyncLi
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private readonly string _directory = Directory.CreateTempSubdirectory("oshpazim-job-backups-").FullName;
+    private readonly string _directory = Directory.CreateTempSubdirectory("preppa-job-backups-").FullName;
     private readonly FakeTools _tools = new();
     private ApiFactory? _factory;
 
@@ -56,7 +56,7 @@ public sealed class NightlyBackupJobTests(ApiPostgresFixture fixture) : IAsyncLi
     {
         var job = Factory().Services.GetRequiredService<NightlyBackupJob>();
         Assert.Null(await job.RunOnceAsync([], Ct));
-        Assert.Single(Directory.GetFiles(_directory, "oshpazim-nightly-*.dump.age"));
+        Assert.Single(Directory.GetFiles(_directory, "preppa-nightly-*.dump.age"));
     }
 
     [Fact]

@@ -1,7 +1,7 @@
-using Oshpazim.Api.Admin;
-using Oshpazim.Api.Cooks;
+using Preppa.Api.Admin;
+using Preppa.Api.Cooks;
 
-namespace Oshpazim.Api.Owner;
+namespace Preppa.Api.Owner;
 
 public static class OwnerServices
 {

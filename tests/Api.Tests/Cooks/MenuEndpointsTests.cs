@@ -3,14 +3,14 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Cooks;
+using Preppa.Domain;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Menus;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Tests.Cooks;
+namespace Preppa.Api.Tests.Cooks;
 
 public sealed class MenuEndpointsTests(ApiPostgresFixture fixture)
 {
@@ -110,7 +110,7 @@ public sealed class MenuEndpointsTests(ApiPostgresFixture fixture)
         Assert.Equal(groups.Order(), published.Posts.Select(post => post.GroupId).Order());
         Assert.All(published.Posts, post => Assert.Contains(post.Status, new[] { MenuPostStatus.Pending, MenuPostStatus.Posted }));
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var rows = await db.MenuPosts.IgnoreQueryFilters().Where(post => post.MenuId == menu.Id).ToListAsync(Ct);
         Assert.Equal(groups.Order(), rows.Select(post => post.GroupId).Order());
         // Created pending; the publisher (running in this host) may already have posted them.
@@ -359,7 +359,7 @@ public sealed class MenuEndpointsTests(ApiPostgresFixture fixture)
         var start = Tomorrow;
         await using (var scope = fixture.Services.CreateAsyncScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+            var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
             db.DailyMenus.AddRange(Enumerable.Range(0, 102).Select(offset => new DailyMenu
             {
                 CookId = api.Cook.CookId,
@@ -416,7 +416,7 @@ public sealed class MenuEndpointsTests(ApiPostgresFixture fixture)
     internal async Task<long> SeedGroupAsync(CookApi api, GroupBotStatus status = GroupBotStatus.Member)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var botId = await db.CookBots.IgnoreQueryFilters().Where(bot => bot.CookId == api.Cook.CookId).Select(bot => bot.Id).SingleAsync(Ct);
         var group = new TgGroup
         {
@@ -435,7 +435,7 @@ public sealed class MenuEndpointsTests(ApiPostgresFixture fixture)
     private async Task SetSoldAsync(long menuItemId, int sold)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         await db.DailyMenuItems.IgnoreQueryFilters().Where(item => item.Id == menuItemId)
             .ExecuteUpdateAsync(set => set.SetProperty(item => item.SoldCount, sold), Ct);
     }

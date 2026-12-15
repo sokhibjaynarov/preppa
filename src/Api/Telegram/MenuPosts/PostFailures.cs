@@ -1,6 +1,6 @@
-using Oshpazim.Infrastructure.Telegram.Bots;
+using Preppa.Infrastructure.Telegram.Bots;
 
-namespace Oshpazim.Api.Telegram.MenuPosts;
+namespace Preppa.Api.Telegram.MenuPosts;
 
 /// <summary>Why Telegram refused a menu post, as the cook (or, for our own bugs, the owner) needs to hear it.</summary>
 public enum PostFailureKind

@@ -1,16 +1,16 @@
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Telegram.Outbox;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Telegram;
+using Preppa.Api.Telegram.Outbox;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.ReplyMarkups;
 
-namespace Oshpazim.Api.Deadlines;
+namespace Preppa.Api.Deadlines;
 
 /// <summary>
 /// DeadlineReminders (SPEC "Background job'lar"), every minute: 30 minutes before an open menu's deadline the cook gets
@@ -39,7 +39,7 @@ public sealed class DeadlineRemindersJob(IServiceScopeFactory scopes, TimeProvid
         List<(long MenuId, long CookId, bool Cook, bool Customers)> due;
         await using (var scope = scopes.CreateAsyncScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+            var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
             var cookSoon = now + CookLead;
             var customerSoon = now + CustomerLead;
             due = (await db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking()
@@ -80,7 +80,7 @@ public sealed class DeadlineRemindersJob(IServiceScopeFactory scopes, TimeProvid
         {
             await using var scope = scopes.CreateAsyncScope();
             var services = scope.ServiceProvider;
-            var db = services.GetRequiredService<OshpazimDbContext>();
+            var db = services.GetRequiredService<PreppaDbContext>();
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
             if (await work(services, cancellationToken))
             {
@@ -97,7 +97,7 @@ public sealed class DeadlineRemindersJob(IServiceScopeFactory scopes, TimeProvid
 
     private async Task<bool> RemindCookAsync(IServiceProvider services, long menuId, long cookId, CancellationToken cancellationToken)
     {
-        var db = services.GetRequiredService<OshpazimDbContext>();
+        var db = services.GetRequiredService<PreppaDbContext>();
         var now = time.GetUtcNow();
         var claimed = await db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
             .Where(menu => menu.Id == menuId && menu.CookId == cookId && menu.CookReminderSentAt == null
@@ -114,7 +114,7 @@ public sealed class DeadlineRemindersJob(IServiceScopeFactory scopes, TimeProvid
 
     private async Task<bool> RemindCustomersAsync(IServiceProvider services, long menuId, long cookId, CancellationToken cancellationToken)
     {
-        var db = services.GetRequiredService<OshpazimDbContext>();
+        var db = services.GetRequiredService<PreppaDbContext>();
         var now = time.GetUtcNow();
         var claimed = await db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
             .Where(menu => menu.Id == menuId && menu.CookId == cookId && menu.CustomerReminderSentAt == null

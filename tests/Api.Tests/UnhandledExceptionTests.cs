@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Oshpazim.Api.Tests;
+namespace Preppa.Api.Tests;
 
 public sealed class UnhandledExceptionTests
 {

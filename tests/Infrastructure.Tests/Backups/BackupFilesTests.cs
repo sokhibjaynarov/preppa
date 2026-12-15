@@ -1,6 +1,6 @@
-using Oshpazim.Infrastructure.Backups;
+using Preppa.Infrastructure.Backups;
 
-namespace Oshpazim.Infrastructure.Tests.Backups;
+namespace Preppa.Infrastructure.Tests.Backups;
 
 /// <summary>NightlyBackup's file names and the 7-day retention (SPEC "Background job'lar" → NightlyBackup).</summary>
 public sealed class BackupFilesTests
@@ -11,19 +11,19 @@ public sealed class BackupFilesTests
     public void Names_RoundTrip()
     {
         var nightly = BackupFiles.NightlyName(new DateOnly(2026, 12, 13));
-        Assert.Equal("oshpazim-nightly-2026-12-13.dump.age", nightly);
+        Assert.Equal("preppa-nightly-2026-12-13.dump.age", nightly);
         Assert.Equal(new BackupFile(nightly, BackupKind.Nightly, new DateTimeOffset(2026, 12, 13, 0, 0, 0, TimeSpan.FromHours(5))), BackupFiles.Parse(nightly));
 
         var preDeploy = BackupFiles.PreDeployName(Now, "96efeb6");
-        Assert.Equal("oshpazim-predeploy-20261212T223000Z-96efeb6.dump.age", preDeploy);
+        Assert.Equal("preppa-predeploy-20261212T223000Z-96efeb6.dump.age", preDeploy);
         Assert.Equal(new BackupFile(preDeploy, BackupKind.PreDeploy, Now), BackupFiles.Parse(preDeploy));
     }
 
     [Theory]
-    [InlineData("oshpazim-nightly-2026-12-13.dump.age.tmp")]
+    [InlineData("preppa-nightly-2026-12-13.dump.age.tmp")]
     [InlineData("notes.txt")]
-    [InlineData("oshpazim-nightly-2026-13-40.dump.age")]
-    [InlineData("oshpazim-predeploy-20261212T223000Z-UPPER.dump.age")]
+    [InlineData("preppa-nightly-2026-13-40.dump.age")]
+    [InlineData("preppa-predeploy-20261212T223000Z-UPPER.dump.age")]
     public void Strangers_AreNotBackups(string name) => Assert.Null(BackupFiles.Parse(name));
 
     [Theory]
@@ -47,7 +47,7 @@ public sealed class BackupFilesTests
         // 13th 03:30 Tashkent minus 7 days: older than the 6th 03:30. A nightly file stands for the start of its Tashkent
         // date, so the 6th goes too: 7 nightly files stay (the 7th to the 13th), oldest deleted first.
         Assert.Equal(
-            ["oshpazim-nightly-2026-12-04.dump.age", "oshpazim-nightly-2026-12-05.dump.age", "oshpazim-predeploy-20261204T223000Z-old.dump.age", "oshpazim-nightly-2026-12-06.dump.age"],
+            ["preppa-nightly-2026-12-04.dump.age", "preppa-nightly-2026-12-05.dump.age", "preppa-predeploy-20261204T223000Z-old.dump.age", "preppa-nightly-2026-12-06.dump.age"],
             deleted);
     }
 

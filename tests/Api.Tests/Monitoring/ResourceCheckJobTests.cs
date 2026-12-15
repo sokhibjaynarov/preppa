@@ -2,12 +2,12 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Oshpazim.Api.Monitoring;
-using Oshpazim.Api.Tests.Deadlines;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Backups;
+using Preppa.Api.Monitoring;
+using Preppa.Api.Tests.Deadlines;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Backups;
 
-namespace Oshpazim.Api.Tests.Monitoring;
+namespace Preppa.Api.Tests.Monitoring;
 
 /// <summary>
 /// SPEC "Qabul mezonlari" → "Production deploy": the server's RAM or disk above 80% alerts the owners at most every
@@ -18,7 +18,7 @@ public sealed class ResourceCheckJobTests(ApiPostgresFixture fixture) : IAsyncLi
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private readonly string _directory = Directory.CreateTempSubdirectory("oshpazim-resource-backups-").FullName;
+    private readonly string _directory = Directory.CreateTempSubdirectory("preppa-resource-backups-").FullName;
     private readonly FakeResources _resources = new();
     private ApiFactory? _factory;
 

@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 
-namespace Oshpazim.Infrastructure.Telegram;
+namespace Preppa.Infrastructure.Telegram;
 
 /// <summary>Encrypts cook bot tokens at rest, bound to the bot row they belong to.</summary>
 public interface IBotTokenProtector

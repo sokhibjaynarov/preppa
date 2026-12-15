@@ -3,11 +3,11 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Tests.Cooks;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Tests.Cooks;
+using Preppa.Api.Tests.Customers;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Tests.Telegram;
+namespace Preppa.Api.Tests.Telegram;
 
 /// <summary>
 /// The map fallback (SPEC "Joylashuv va xarita", acceptance Q8): when the map cannot load, the Mini App asks the cook's
@@ -91,7 +91,7 @@ public sealed class LocationRequestTests(ApiPostgresFixture fixture)
         // Expired: 10 minutes and 1 second ago.
         await using (var scope = Services.CreateAsyncScope())
         {
-            await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().Database.ExecuteSqlAsync($"""
+            await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().Database.ExecuteSqlAsync($"""
                 UPDATE location_requests SET expires_at = now() - interval '1 second' WHERE user_id = {customer.UserId}
                 """, Ct);
         }
@@ -137,6 +137,6 @@ public sealed class LocationRequestTests(ApiPostgresFixture fixture)
     private async Task<int> RequestCountAsync(long userId)
     {
         await using var scope = Services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().LocationRequests.CountAsync(row => row.UserId == userId, Ct);
+        return await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().LocationRequests.CountAsync(row => row.UserId == userId, Ct);
     }
 }

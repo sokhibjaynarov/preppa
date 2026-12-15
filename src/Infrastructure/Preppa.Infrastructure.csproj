@@ -13,11 +13,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="Oshpazim.Infrastructure.Tests" />
+    <InternalsVisibleTo Include="Preppa.Infrastructure.Tests" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Domain\Oshpazim.Domain.csproj" />
+    <ProjectReference Include="..\Domain\Preppa.Domain.csproj" />
   </ItemGroup>
 
 </Project>

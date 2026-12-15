@@ -3,22 +3,22 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Tests.Auth;
-using Oshpazim.Api.Tests.Impersonation;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Api.Tests.Telegram;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Tests.Shared;
-using static Oshpazim.Api.Tests.Admin.HandoverSeed;
-using static Oshpazim.Api.Tests.Owner.StatsSeed;
-using static Oshpazim.Api.Tests.Telegram.TelegramUpdates;
+using Preppa.Api.Auth;
+using Preppa.Api.Telegram;
+using Preppa.Api.Tests.Auth;
+using Preppa.Api.Tests.Impersonation;
+using Preppa.Api.Tests.Seed;
+using Preppa.Api.Tests.Telegram;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Tests.Shared;
+using static Preppa.Api.Tests.Admin.HandoverSeed;
+using static Preppa.Api.Tests.Owner.StatsSeed;
+using static Preppa.Api.Tests.Telegram.TelegramUpdates;
 
-namespace Oshpazim.Api.Tests.Admin;
+namespace Preppa.Api.Tests.Admin;
 
 /// <summary>
 /// Cook handover PR3, "Egasini bo'shatish" (docs/superpowers/specs/2026-12-10-cook-handover.md §4 "Mavjud oshpazni

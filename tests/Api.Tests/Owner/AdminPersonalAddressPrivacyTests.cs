@@ -1,14 +1,14 @@
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using static Oshpazim.Api.Tests.Owner.StatsSeed;
+using Preppa.Domain;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using static Preppa.Api.Tests.Owner.StatsSeed;
 
-namespace Oshpazim.Api.Tests.Owner;
+namespace Preppa.Api.Tests.Owner;
 
 /// <summary>
 /// SPEC acceptance Q5 and plan decision 9: support and the owner never see a personal address. Every
@@ -49,7 +49,7 @@ public sealed class AdminPersonalAddressPrivacyTests(ApiPostgresFixture fixture)
         }
 
         await using var scope = services.CreateAsyncScope();
-        var payloads = await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().Events.IgnoreQueryFilters()
+        var payloads = await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().Events.IgnoreQueryFilters()
             .Where(row => row.CookId == cook.CookId).Select(row => row.Payload).ToListAsync(Ct);
         Assert.DoesNotContain(payloads, payload => payload != null && payload.Contains(Sentinel, StringComparison.Ordinal) || payload != null && payload.Contains("41.2875", StringComparison.Ordinal));
     }

@@ -6,18 +6,18 @@ using Microsoft.AspNetCore.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Customers;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Auth;
+using Preppa.Api.Customers;
+using Preppa.Api.Telegram;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Tests.Customers;
+namespace Preppa.Api.Tests.Customers;
 
 /// <summary>
 /// One cook's world for customer tests: two groups, each with its own linked address (plus an inactive address in the
@@ -62,7 +62,7 @@ internal static class CustomerApi
     {
         var cook = await ApiSeed.SeedCookAsync(services);
         await using var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
 
         var cookBotId = await db.CookBots.IgnoreQueryFilters().Where(bot => bot.CookId == cook.CookId).Select(bot => bot.Id).SingleAsync(Ct);
         await db.Cooks.IgnoreQueryFilters().Where(row => row.Id == cook.CookId).ExecuteUpdateAsync(
@@ -135,7 +135,7 @@ internal static class CustomerApi
         Language language = Language.Uz)
     {
         await using var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
 
         var telegramId = ApiSeed.NextTelegramId();
         var user = new User { TelegramUserId = telegramId, FirstName = firstName, Phone = ApiSeed.NextPhone(), Language = language };
@@ -250,7 +250,7 @@ internal static class CustomerApi
     public static async Task SetTermsAsync(IServiceProvider services, long cookId, Action<Domain.Delivery.DeliveryTerms> change)
     {
         await using var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var terms = await db.DeliveryTerms.IgnoreQueryFilters([TenantFilter.Name]).SingleOrDefaultAsync(row => row.CookId == cookId, Ct);
         if (terms is null)
         {
@@ -266,7 +266,7 @@ internal static class CustomerApi
     public static async Task<int> SoldAsync(IServiceProvider services, long menuItemId)
     {
         await using var scope = services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().DailyMenuItems
+        return await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().DailyMenuItems
             .IgnoreQueryFilters([TenantFilter.Name]).Where(item => item.Id == menuItemId).Select(item => item.SoldCount).SingleAsync(Ct);
     }
 }

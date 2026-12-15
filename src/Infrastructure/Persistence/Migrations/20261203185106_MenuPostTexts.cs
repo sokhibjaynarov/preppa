@@ -2,7 +2,7 @@
 
 #nullable disable
 
-namespace Oshpazim.Infrastructure.Persistence.Migrations
+namespace Preppa.Infrastructure.Persistence.Migrations
 {
     /// <summary>
     /// Bot texts of the group menu post (SPEC "Menyu posti") and of the cook's alerts about it. Shared rows (cook_id

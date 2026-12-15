@@ -1,18 +1,18 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Delivery;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence.Conventions;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Delivery;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence.Conventions;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Infrastructure.Persistence;
+namespace Preppa.Infrastructure.Persistence;
 
-public sealed partial class OshpazimDbContext(DbContextOptions<OshpazimDbContext> options, ICookTenant tenant)
+public sealed partial class PreppaDbContext(DbContextOptions<PreppaDbContext> options, ICookTenant tenant)
     : DbContext(options)
 {
     public DbSet<User> Users => Set<User>();
@@ -112,7 +112,7 @@ public sealed partial class OshpazimDbContext(DbContextOptions<OshpazimDbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.ApplyConfigurationsFromAssembly(typeof(OshpazimDbContext).Assembly);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(PreppaDbContext).Assembly);
         ModelConventions.Apply(modelBuilder);
         ApplyTenantFilters(modelBuilder);
     }

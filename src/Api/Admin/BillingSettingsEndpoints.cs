@@ -3,13 +3,13 @@ using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Billing;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Auth;
+using Preppa.Api.Billing;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Admin;
+namespace Preppa.Api.Admin;
 
 public sealed record BillingSettingsResponse(string? CardNumber, string? CardHolder);
 
@@ -33,14 +33,14 @@ public static class BillingSettingsEndpoints
         return endpoints;
     }
 
-    private static async Task<BillingSettingsResponse> GetAsync(OshpazimDbContext db, CancellationToken cancellationToken)
+    private static async Task<BillingSettingsResponse> GetAsync(PreppaDbContext db, CancellationToken cancellationToken)
     {
         var card = await BillingSettings.PaymentDetailsAsync(db, cancellationToken);
         return new BillingSettingsResponse(card?.CardNumber, card?.CardHolder);
     }
 
     private static async Task<Results<Ok<BillingSettingsResponse>, ValidationProblem>> PutAsync(
-        BillingSettingsRequest request, ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken)
+        BillingSettingsRequest request, ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
         string? number = null;

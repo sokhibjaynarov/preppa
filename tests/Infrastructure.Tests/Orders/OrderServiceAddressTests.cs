@@ -1,9 +1,9 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Orders;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Orders;
 
-namespace Oshpazim.Infrastructure.Tests.Orders;
+namespace Preppa.Infrastructure.Tests.Orders;
 
 /// <summary>
 /// SPEC "Mijoz manzili qanday tanlanadi" and "Buyurtmadagi nusxa": which address an order may go to, what it costs

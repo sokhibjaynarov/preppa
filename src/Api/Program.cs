@@ -1,36 +1,36 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
-using Oshpazim.Api.Addresses;
-using Oshpazim.Api.Admin;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Api.Courier;
-using Oshpazim.Api.Customers;
-using Oshpazim.Api.Deadlines;
-using Oshpazim.Api.Maps;
-using Oshpazim.Api.Owner;
-using Oshpazim.Api.Receipts;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Infrastructure;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Addresses;
+using Preppa.Api.Admin;
+using Preppa.Api.Auth;
+using Preppa.Api.Cooks;
+using Preppa.Api.Courier;
+using Preppa.Api.Customers;
+using Preppa.Api.Deadlines;
+using Preppa.Api.Maps;
+using Preppa.Api.Owner;
+using Preppa.Api.Receipts;
+using Preppa.Api.Telegram;
+using Preppa.Infrastructure;
+using Preppa.Infrastructure.Persistence;
 
 // Build-time check of the Docker image (native Skia library loads, a photo converts); no host, no settings.
 if (args is ["check-images"])
 {
-    Console.WriteLine(Oshpazim.Infrastructure.Images.ImageSelfCheck.Run());
+    Console.WriteLine(Preppa.Infrastructure.Images.ImageSelfCheck.Run());
     return;
 }
 
 if (args is ["check-images", var imagePath])
 {
-    Console.WriteLine(Oshpazim.Infrastructure.Images.ImageSelfCheck.RunFile(imagePath));
+    Console.WriteLine(Preppa.Infrastructure.Images.ImageSelfCheck.RunFile(imagePath));
     return;
 }
 
 // Deploy commands (deploy/update.sh): migrate, check-webhook. No web host, no Hangfire, no hosted services.
-if (Oshpazim.Api.Cli.Cli.Handles(args))
+if (Preppa.Api.Cli.Cli.Handles(args))
 {
-    Environment.ExitCode = await Oshpazim.Api.Cli.Cli.RunAsync(args);
+    Environment.ExitCode = await Preppa.Api.Cli.Cli.RunAsync(args);
     return;
 }
 
@@ -47,11 +47,11 @@ builder.WebHost.UseSentry(options =>
 });
 
 builder.Services.AddInfrastructure();
-builder.Services.AddOshpazimAuth();
-builder.Services.AddOshpazimRateLimits();
+builder.Services.AddPreppaAuth();
+builder.Services.AddPreppaRateLimits();
 builder.Services.AddBotWebhooks();
 builder.Services.AddOwnerAndAdmin();
-builder.Services.AddOshpazimJobs(builder.Configuration);
+builder.Services.AddPreppaJobs(builder.Configuration);
 builder.Services.AddMaps();
 builder.Services.AddCookReports();
 builder.Services.AddCourier();

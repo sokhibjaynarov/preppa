@@ -19,7 +19,7 @@ import type { CourierOrder, CourierPageData, CourierStop } from './types.ts'
 const pageKey = ['courier', 'page']
 
 /** The courier's own language choice stays on this device only: nothing goes to the server, and the key holds no token. */
-const languageKey = 'oshpazim.courier.language'
+const languageKey = 'preppa.courier.language'
 
 function savedLanguage(): Language | null {
   try {

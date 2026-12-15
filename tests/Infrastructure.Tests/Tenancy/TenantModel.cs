@@ -1,10 +1,10 @@
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Infrastructure.Tests.Tenancy;
+namespace Preppa.Infrastructure.Tests.Tenancy;
 
 /// <summary>The EF model as tests see it, plus helpers to query any entity type by <see cref="Type"/>.</summary>
 internal static class TenantModel
@@ -32,12 +32,12 @@ internal static class TenantModel
         Model.GetEntityTypes().Single(entityType => entityType.ClrType.Name == name).ClrType;
 
     /// <summary>Every row of <paramref name="entity"/> the context's filters let through.</summary>
-    public static Task<List<object>> AllRowsAsync(OshpazimDbContext db, Type entity, CancellationToken cancellationToken) =>
+    public static Task<List<object>> AllRowsAsync(PreppaDbContext db, Type entity, CancellationToken cancellationToken) =>
         (Task<List<object>>)AllRowsMethod.MakeGenericMethod(entity).Invoke(null, [db, cancellationToken])!;
 
     public static object? Read(object row, string property) => row.GetType().GetProperty(property)?.GetValue(row);
 
-    private static async Task<List<object>> AllRowsCoreAsync<T>(OshpazimDbContext db, CancellationToken cancellationToken)
+    private static async Task<List<object>> AllRowsCoreAsync<T>(PreppaDbContext db, CancellationToken cancellationToken)
         where T : class =>
         (await db.Set<T>().AsNoTracking().ToListAsync(cancellationToken)).Cast<object>().ToList();
 }

@@ -4,17 +4,17 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Tests.Shared;
-using static Oshpazim.Api.Tests.Telegram.TelegramUpdates;
+using Preppa.Api.Auth;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Tests.Shared;
+using static Preppa.Api.Tests.Telegram.TelegramUpdates;
 
-namespace Oshpazim.Api.Tests.Telegram;
+namespace Preppa.Api.Tests.Telegram;
 
 public sealed record RegisteredCook(long CookId, long OwnerUserId, long OwnerTelegramId, string SuggestedUsername);
 
@@ -22,7 +22,7 @@ public sealed record RegisteredCook(long CookId, long OwnerUserId, long OwnerTel
 /// SPEC "Buyruqlar" (platform <c>/start</c> with <c>c_</c>, <c>i_</c>, <c>src_</c>), "Oshpaz paneli" 1 (name, phone,
 /// district, photo, then "Botimni yaratish"), "Oshpaz botini yaratish" step 2.
 /// </summary>
-[Collection(Oshpazim.Api.Tests.Billing.BillingCollection.Name)]
+[Collection(Preppa.Api.Tests.Billing.BillingCollection.Name)]
 public sealed class PlatformBotTests(ApiPostgresFixture fixture)
 {
     internal const string PlatformUsername = "bot123456789_bot";
@@ -57,7 +57,7 @@ public sealed class PlatformBotTests(ApiPostgresFixture fixture)
         await DeliverAsync(Photo(user));
 
         await using var scope = factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var cook = await (
                 from candidate in db.Cooks.IgnoreQueryFilters()
                 join owner in db.Users.IgnoreQueryFilters() on candidate.OwnerUserId equals owner.Id
@@ -220,7 +220,7 @@ public sealed class PlatformBotTests(ApiPostgresFixture fixture)
 
         Assert.All(responses, response => Assert.Equal(HttpStatusCode.OK, response.StatusCode));
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         Assert.Equal(1, await (
                 from cook in db.Cooks.IgnoreQueryFilters()
                 join owner in db.Users.IgnoreQueryFilters() on cook.OwnerUserId equals owner.Id
@@ -241,7 +241,7 @@ public sealed class PlatformBotTests(ApiPostgresFixture fixture)
 
         // Cook handover §13a.4: a bot an owner created would stay in the owner's Telegram account, so only the cook gets a request.
         await using var scope = fixture.Services.CreateAsyncScope();
-        var creators = await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().BotCreationRequests.IgnoreQueryFilters()
+        var creators = await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().BotCreationRequests.IgnoreQueryFilters()
             .Where(request => request.CookId == cook.CookId)
             .Select(request => request.CreatorTelegramId)
             .ToListAsync(Ct);
@@ -261,7 +261,7 @@ public sealed class PlatformBotTests(ApiPostgresFixture fixture)
         Assert.StartsWith("Siz ro'yxatdan o'tgansiz", pending.Field("text"), StringComparison.Ordinal);
         Assert.StartsWith($"https://t.me/newbot/{PlatformUsername}/zarina_", Button(pending)["url"]!.GetValue<string>(), StringComparison.Ordinal);
         await using var scope = fixture.Services.CreateAsyncScope();
-        Assert.True(await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().BotCreationRequests.IgnoreQueryFilters()
+        Assert.True(await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().BotCreationRequests.IgnoreQueryFilters()
             .AnyAsync(request => request.CookId == cook.CookId && request.CreatorTelegramId == cook.OwnerTelegramId
                 && request.ExpiresAt > DateTimeOffset.UtcNow, Ct));
     }
@@ -278,7 +278,7 @@ public sealed class PlatformBotTests(ApiPostgresFixture fixture)
         await DeliverAsync(client, Text(second, "/start c_" + token));
 
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         Assert.Equal("invite", (await db.Cooks.IgnoreQueryFilters().SingleAsync(c => c.Id == cook.CookId, Ct)).Source);
         var invite = await db.Invites.SingleAsync(i => i.Token == token, Ct);
         Assert.Equal(cook.OwnerUserId, invite.UsedBy);
@@ -299,7 +299,7 @@ public sealed class PlatformBotTests(ApiPostgresFixture fixture)
 
         Assert.Contains("yaroqsiz", (await MessagesAsync(user["id"]!.GetValue<long>())).Single().Field("text"), StringComparison.Ordinal);
         await using var scope = fixture.Services.CreateAsyncScope();
-        Assert.Null((await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().Invites.SingleAsync(i => i.Token == token, Ct)).UsedAt);
+        Assert.Null((await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().Invites.SingleAsync(i => i.Token == token, Ct)).UsedAt);
     }
 
     [Fact]
@@ -312,7 +312,7 @@ public sealed class PlatformBotTests(ApiPostgresFixture fixture)
         await DeliverAsync(client, Text(User(telegramId), "/start i_" + token));
 
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var role = await (
                 from admin in db.AdminUsers
                 join user in db.Users.IgnoreQueryFilters() on admin.UserId equals user.Id
@@ -353,7 +353,7 @@ public sealed class PlatformBotTests(ApiPostgresFixture fixture)
         Assert.Matches("^[A-Za-z0-9_-]{22}$", token);
 
         await using var scope = fixture.Services.CreateAsyncScope();
-        var invite = await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().Invites.SingleAsync(i => i.Token == token, Ct);
+        var invite = await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().Invites.SingleAsync(i => i.Token == token, Ct);
         Assert.Equal(InviteType.Cook, invite.Type);
         Assert.Equal(owner.UserId, invite.CreatedBy);
     }
@@ -383,7 +383,7 @@ public sealed class PlatformBotTests(ApiPostgresFixture fixture)
     internal static async Task ExpireRequestsAsync(IServiceProvider services, long cookId)
     {
         await using var scope = services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().BotCreationRequests.IgnoreQueryFilters()
+        await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().BotCreationRequests.IgnoreQueryFilters()
             .Where(request => request.CookId == cookId)
             .ExecuteUpdateAsync(setters => setters.SetProperty(request => request.ExpiresAt, DateTimeOffset.UtcNow.AddMinutes(-1)), TestContext.Current.CancellationToken);
     }
@@ -407,7 +407,7 @@ public sealed class PlatformBotTests(ApiPostgresFixture fixture)
     private async Task<Cook?> FindCookAsync(long telegramId)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         return await (
                 from cook in db.Cooks.IgnoreQueryFilters()
                 join owner in db.Users.IgnoreQueryFilters() on cook.OwnerUserId equals owner.Id
@@ -419,7 +419,7 @@ public sealed class PlatformBotTests(ApiPostgresFixture fixture)
     private async Task<RegistrationDraft?> DraftAsync(long telegramId)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         return await (
                 from draft in db.RegistrationDrafts
                 join user in db.Users.IgnoreQueryFilters() on draft.UserId equals user.Id
@@ -431,7 +431,7 @@ public sealed class PlatformBotTests(ApiPostgresFixture fixture)
     private async Task<int> EventCountAsync(long cookId, EventType type)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().Events.IgnoreQueryFilters()
+        return await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().Events.IgnoreQueryFilters()
             .CountAsync(e => e.CookId == cookId && e.Type == type, Ct);
     }
 
@@ -441,7 +441,7 @@ public sealed class PlatformBotTests(ApiPostgresFixture fixture)
         // check owner alerts.
         var creator = await ApiSeed.SeedAdminAsync(fixture.Services, AdminRole.Support);
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var token = Guid.NewGuid().ToString("N")[..22];
         db.Invites.Add(new Invite { Type = type, Token = token, CreatedBy = creator.UserId, ExpiresAt = DateTimeOffset.UtcNow + lifetime });
         await db.SaveChangesAsync(Ct);

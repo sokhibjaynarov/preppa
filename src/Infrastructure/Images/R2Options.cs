@@ -1,4 +1,4 @@
-namespace Oshpazim.Infrastructure.Images;
+namespace Preppa.Infrastructure.Images;
 
 /// <summary>
 /// Cloudflare R2 bucket for dish and cook photos (S3 API). All empty: images are not configured

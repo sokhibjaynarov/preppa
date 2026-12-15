@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Oshpazim.Infrastructure.Telegram.Auth;
+namespace Preppa.Infrastructure.Telegram.Auth;
 
 public static class InitDataValidator
 {

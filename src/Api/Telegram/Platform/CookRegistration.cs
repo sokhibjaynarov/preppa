@@ -1,19 +1,19 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Admin;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Infrastructure.Telegram.Auth;
-using Oshpazim.Infrastructure.Users;
+using Preppa.Api.Admin;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Telegram.Auth;
+using Preppa.Infrastructure.Users;
 using Message = Telegram.Bot.Types.Message;
 using TelegramUser = Telegram.Bot.Types.User;
 
-namespace Oshpazim.Api.Telegram.Platform;
+namespace Preppa.Api.Telegram.Platform;
 
 public enum AdminInviteOutcome
 {
@@ -70,7 +70,7 @@ public sealed record RegistrationResult(RegistrationState State, long? CookId = 
 /// A handover link (<c>h_</c>, docs/superpowers/specs/2026-12-10-cook-handover.md) uses the same draft with one step,
 /// <see cref="RegistrationStep.HandoverPhone"/>: the person's own contact makes them the owner of an admin-made cook.
 /// </summary>
-public sealed class CookRegistration(OshpazimDbContext db, TelegramUserStore users, TimeProvider time)
+public sealed class CookRegistration(PreppaDbContext db, TelegramUserStore users, TimeProvider time)
 {
     public const string InviteSource = "invite";
 

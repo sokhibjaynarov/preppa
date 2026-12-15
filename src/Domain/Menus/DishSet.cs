@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Menus;
+namespace Preppa.Domain.Menus;
 
 /// <summary>
 /// A catalog set (step 17): several dishes for one price, e.g. plov, salad, bread and tea. Archived, never deleted:

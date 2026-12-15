@@ -1,12 +1,12 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Infrastructure.Images;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Auth;
+using Preppa.Domain.Menus;
+using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Cooks;
+namespace Preppa.Api.Cooks;
 
 public sealed record SetItemRequest(long DishId, int Qty);
 
@@ -44,7 +44,7 @@ public static class CookSetEndpoints
     {
         var group = endpoints.MapGroup("/api/cook/sets").RequireCookTenant();
 
-        group.MapGet("", async (bool? archived, OshpazimDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
+        group.MapGet("", async (bool? archived, PreppaDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
         {
             var wanted = archived ?? false;
             var sets = await db.DishSets.AsNoTracking()
@@ -55,13 +55,13 @@ public static class CookSetEndpoints
         });
 
         group.MapGet("{id:long}", async Task<Results<Ok<SetResponse>, NotFound>> (
-            long id, OshpazimDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
+            long id, PreppaDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
             await db.DishSets.AsNoTracking().FirstOrDefaultAsync(set => set.Id == id, cancellationToken) is { } set
                 ? TypedResults.Ok(await ToResponseAsync(set, db, urls, cancellationToken))
                 : TypedResults.NotFound());
 
         group.MapPost("", async Task<Results<Created<SetResponse>, ValidationProblem, ProblemHttpResult>> (
-            SetRequest request, ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
+            SetRequest request, ClaimsPrincipal user, PreppaDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
         {
             if (Validate(request) is { } errors)
             {
@@ -86,7 +86,7 @@ public static class CookSetEndpoints
         });
 
         group.MapPut("{id:long}", async Task<Results<Ok<SetResponse>, NotFound, ValidationProblem, ProblemHttpResult>> (
-            long id, SetRequest request, ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
+            long id, SetRequest request, ClaimsPrincipal user, PreppaDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
         {
             if (Validate(request) is { } errors)
             {
@@ -121,17 +121,17 @@ public static class CookSetEndpoints
             return TypedResults.Ok(await ToResponseAsync(set, db, urls, cancellationToken));
         });
 
-        group.MapPost("{id:long}/archive", (long id, OshpazimDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
+        group.MapPost("{id:long}/archive", (long id, PreppaDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
             SetArchivedAsync(id, archived: true, db, urls, cancellationToken));
 
-        group.MapPost("{id:long}/restore", (long id, OshpazimDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
+        group.MapPost("{id:long}/restore", (long id, PreppaDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
             SetArchivedAsync(id, archived: false, db, urls, cancellationToken));
 
         group.MapPut("{id:long}/photo", async Task<Results<Ok<SetResponse>, NotFound, ProblemHttpResult>> (
             long id,
             IFormFile? file,
             ClaimsPrincipal user,
-            OshpazimDbContext db,
+            PreppaDbContext db,
             ImageUploads uploads,
             IImageStore store,
             ImageUrls urls,
@@ -158,7 +158,7 @@ public static class CookSetEndpoints
         }).AsPhotoUpload();
 
         group.MapDelete("{id:long}/photo", async Task<Results<Ok<SetResponse>, NotFound>> (
-            long id, OshpazimDbContext db, IImageStore store, ImageUrls urls, ILogger<SetResponse> logger, CancellationToken cancellationToken) =>
+            long id, PreppaDbContext db, IImageStore store, ImageUrls urls, ILogger<SetResponse> logger, CancellationToken cancellationToken) =>
         {
             var set = await db.DishSets.FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
             if (set is null)
@@ -177,7 +177,7 @@ public static class CookSetEndpoints
     }
 
     private static async Task<Results<Ok<SetResponse>, NotFound>> SetArchivedAsync(
-        long id, bool archived, OshpazimDbContext db, ImageUrls urls, CancellationToken cancellationToken)
+        long id, bool archived, PreppaDbContext db, ImageUrls urls, CancellationToken cancellationToken)
     {
         var set = await db.DishSets.FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
         if (set is null)
@@ -236,7 +236,7 @@ public static class CookSetEndpoints
 
     /// <summary>Every dish is the cook's own (tenant filter), and none is archived unless it was in the set already.</summary>
     private static async Task<ProblemHttpResult?> CheckDishesAsync(
-        IReadOnlyList<SetItemRequest> items, IReadOnlySet<long> allowedArchived, OshpazimDbContext db, CancellationToken cancellationToken)
+        IReadOnlyList<SetItemRequest> items, IReadOnlySet<long> allowedArchived, PreppaDbContext db, CancellationToken cancellationToken)
     {
         var ids = items.Select(item => item.DishId).ToList();
         var dishes = await db.Dishes.AsNoTracking().Where(dish => ids.Contains(dish.Id))
@@ -259,11 +259,11 @@ public static class CookSetEndpoints
         set.DefaultLimit = request.DefaultLimit;
     }
 
-    private static async Task<SetResponse> ToResponseAsync(DishSet set, OshpazimDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
+    private static async Task<SetResponse> ToResponseAsync(DishSet set, PreppaDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
         (await ToResponsesAsync([set], db, urls, cancellationToken))[0];
 
     internal static async Task<List<SetResponse>> ToResponsesAsync(
-        IReadOnlyList<DishSet> sets, OshpazimDbContext db, ImageUrls urls, CancellationToken cancellationToken)
+        IReadOnlyList<DishSet> sets, PreppaDbContext db, ImageUrls urls, CancellationToken cancellationToken)
     {
         var setIds = sets.Select(set => set.Id).ToList();
         var items = await db.DishSetItems.AsNoTracking()

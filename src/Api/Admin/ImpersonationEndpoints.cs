@@ -1,11 +1,11 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Options;
-using Oshpazim.Api.Auth;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Telegram;
+using Preppa.Api.Auth;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Telegram;
 
-namespace Oshpazim.Api.Admin;
+namespace Preppa.Api.Admin;
 
 public sealed record ImpersonationStartRequest(string? Reason, bool Write);
 

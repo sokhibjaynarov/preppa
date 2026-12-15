@@ -1,13 +1,13 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Infrastructure.Telegram;
-using Oshpazim.Infrastructure.Telegram.Auth;
-using Oshpazim.Infrastructure.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Telegram;
+using Preppa.Infrastructure.Telegram.Auth;
+using Preppa.Infrastructure.Users;
 
-namespace Oshpazim.Api.Auth;
+namespace Preppa.Api.Auth;
 
 public sealed record MiniAppLoginRequest(long BotId, string InitData);
 
@@ -52,7 +52,7 @@ public static class MiniAppAuthEndpoints
 
     private static async Task<Results<Ok<MiniAppLoginResponse>, UnauthorizedHttpResult, BadRequest>> LoginAsync(
         MiniAppLoginRequest? request,
-        OshpazimDbContext db,
+        PreppaDbContext db,
         IBotTokenProtector protector,
         TelegramUserStore users,
         JwtIssuer jwt,
@@ -67,7 +67,7 @@ public static class MiniAppAuthEndpoints
             return TypedResults.BadRequest();
         }
 
-        var logger = loggerFactory.CreateLogger("Oshpazim.Api.Auth.MiniAppLogin");
+        var logger = loggerFactory.CreateLogger("Preppa.Api.Auth.MiniAppLogin");
 
         // Platform code with no tenant: it reads across cooks, so it opts out of the tenant filter.
         var bot = await db.CookBots

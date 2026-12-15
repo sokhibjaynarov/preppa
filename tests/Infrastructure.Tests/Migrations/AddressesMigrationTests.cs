@@ -4,9 +4,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Infrastructure.Tests.Migrations;
+namespace Preppa.Infrastructure.Tests.Migrations;
 
 /// <summary>
 /// Step 9's migration renames offices to addresses in place (plan decision 2/3): an office, its group link, a
@@ -29,7 +29,7 @@ public sealed class AddressesMigrationTests(PostgresFixture fixture)
         await using var services = Services(connectionString);
         await using (var scope = services.CreateAsyncScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+            var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
             await db.GetService<IMigrator>().MigrateAsync(Step8, Ct);
         }
 
@@ -51,7 +51,7 @@ public sealed class AddressesMigrationTests(PostgresFixture fixture)
 
         await using (var scope = services.CreateAsyncScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+            var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
             await db.GetService<IMigrator>().MigrateAsync(BeforeDeliveryTerms, Ct);
         }
 

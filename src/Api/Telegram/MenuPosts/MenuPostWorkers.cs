@@ -1,13 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Infrastructure.Telegram.Bots;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Menus;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Telegram.Bots;
 using Telegram.Bot;
 
-namespace Oshpazim.Api.Telegram.MenuPosts;
+namespace Preppa.Api.Telegram.MenuPosts;
 
 public sealed class MenuPostOptions
 {
@@ -66,7 +66,7 @@ public sealed class MenuPostPublisher(
         List<long> duePosts;
         await using (var scope = scopes.CreateAsyncScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+            var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
             var now = time.GetUtcNow();
             dueMenus = await db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
                 .Where(menu => menu.Status == MenuStatus.Scheduled && menu.PublishAt <= now)
@@ -81,7 +81,7 @@ public sealed class MenuPostPublisher(
 
         await using (var scope = scopes.CreateAsyncScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+            var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
             var now = time.GetUtcNow();
             duePosts = await db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name])
                 .Where(post => post.Status == MenuPostStatus.Pending && (post.NextAttemptAt == null || post.NextAttemptAt <= now))
@@ -166,7 +166,7 @@ public sealed class MenuPostUpdater(
         List<long> posted;
         await using (var scope = scopes.CreateAsyncScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+            var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
             var now = time.GetUtcNow();
             posted = await db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name])
                 .Where(post => post.Status == MenuPostStatus.Posted && post.EditsStoppedAt == null)
@@ -200,7 +200,7 @@ public sealed class MenuPostUpdater(
 
     private async Task UpdateAsync(IServiceProvider services, long postId, CancellationToken cancellationToken)
     {
-        var db = services.GetRequiredService<OshpazimDbContext>();
+        var db = services.GetRequiredService<PreppaDbContext>();
         var post = await db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking().SingleAsync(row => row.Id == postId, cancellationToken);
         var rendered = await services.GetRequiredService<MenuPostRenderer>().RenderAsync(
             post.MenuId, post.GroupId, cancellationToken, post.HasPhoto ? MenuPostRenderer.MaxCaption : MenuPostRenderer.MaxText);
@@ -267,7 +267,7 @@ public sealed class MenuPostUpdater(
                 .SetProperty(row => row.ClosedShownAt, row => rendered.Closed ? time.GetUtcNow() : row.ClosedShownAt), cancellationToken);
     }
 
-    private Task MarkClosedShownAsync(OshpazimDbContext db, MenuPost post, CancellationToken cancellationToken) =>
+    private Task MarkClosedShownAsync(PreppaDbContext db, MenuPost post, CancellationToken cancellationToken) =>
         db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name])
             .Where(row => row.Id == post.Id && row.CookId == post.CookId)
             .ExecuteUpdateAsync(set => set.SetProperty(row => row.ClosedShownAt, time.GetUtcNow()), cancellationToken);

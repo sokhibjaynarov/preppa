@@ -2,13 +2,13 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using Oshpazim.Api.Deadlines;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Deadlines;
+using Preppa.Api.Tests.Customers;
+using Preppa.Domain.Menus;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Tests.Deadlines;
+namespace Preppa.Api.Tests.Deadlines;
 
 /// <summary>
 /// A closed menu's group post changes at once, not at the next update round: the close wakes the updater
@@ -74,9 +74,9 @@ public sealed class PostUpdateSignalTests(ApiPostgresFixture fixture)
         return host;
     }
 
-    private static async Task<T> WithDbAsync<T>(IServiceProvider services, Func<OshpazimDbContext, Task<T>> work)
+    private static async Task<T> WithDbAsync<T>(IServiceProvider services, Func<PreppaDbContext, Task<T>> work)
     {
         await using var scope = services.CreateAsyncScope();
-        return await work(scope.ServiceProvider.GetRequiredService<OshpazimDbContext>());
+        return await work(scope.ServiceProvider.GetRequiredService<PreppaDbContext>());
     }
 }

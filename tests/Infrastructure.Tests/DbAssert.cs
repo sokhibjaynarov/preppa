@@ -1,10 +1,10 @@
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Tests.Tenancy;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Tests.Tenancy;
 
-namespace Oshpazim.Infrastructure.Tests;
+namespace Preppa.Infrastructure.Tests;
 
 internal static class DbAssert
 {
@@ -30,12 +30,12 @@ internal static class DbAssert
 
     /// <summary>Whether the row exists in the database, bypassing every query filter.</summary>
     public static Task<bool> ExistsIgnoringFiltersAsync(
-        OshpazimDbContext db,
+        PreppaDbContext db,
         EntityRef row,
         CancellationToken cancellationToken) =>
         (Task<bool>)ExistsMethod.MakeGenericMethod(row.Entity).Invoke(null, [db, row.Id, cancellationToken])!;
 
-    private static Task<bool> ExistsCoreAsync<T>(OshpazimDbContext db, long id, CancellationToken cancellationToken)
+    private static Task<bool> ExistsCoreAsync<T>(PreppaDbContext db, long id, CancellationToken cancellationToken)
         where T : class =>
         db.Set<T>().IgnoreQueryFilters().AnyAsync(entity => EF.Property<long>(entity, "Id") == id, cancellationToken);
 }

@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Platform;
+namespace Preppa.Domain.Platform;
 
 /// <summary>
 /// A Telegram update a bot webhook accepted (table <c>telegram_updates</c>). The (bot id, update id) key makes each

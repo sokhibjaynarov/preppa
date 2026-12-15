@@ -1,8 +1,8 @@
 using System.Net;
-using Oshpazim.Domain.Delivery;
-using static Oshpazim.Api.Tests.Deadlines.DeadlineWorld;
+using Preppa.Domain.Delivery;
+using static Preppa.Api.Tests.Deadlines.DeadlineWorld;
 
-namespace Oshpazim.Api.Tests.Courier;
+namespace Preppa.Api.Tests.Courier;
 
 /// <summary>
 /// Step 13: the courier routes are anonymous, so the limits go by the link: 60 requests a minute per token, and the

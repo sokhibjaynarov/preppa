@@ -1,6 +1,6 @@
-using Oshpazim.Domain.Platform;
+using Preppa.Domain.Platform;
 
-namespace Oshpazim.Infrastructure.Audit;
+namespace Preppa.Infrastructure.Audit;
 
 /// <summary>
 /// Who an <c>audit_log</c> row names as the actor of a cook panel change: the cook (<see cref="AuditActorType.Cook"/>,

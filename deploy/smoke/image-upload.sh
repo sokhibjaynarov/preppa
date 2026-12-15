@@ -41,7 +41,7 @@ echo "seeded cook $cook_id (user $user_id)"
 b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
 now=$(date +%s)
 header=$(printf '{"alg":"HS256","typ":"JWT"}' | b64url)
-payload=$(printf '{"sub":"%s","tg_id":%s,"role":["cook"],"cook_id":%s,"bot_id":0,"iss":"oshpazim","aud":"miniapp","iat":%s,"nbf":%s,"exp":%s}' \
+payload=$(printf '{"sub":"%s","tg_id":%s,"role":["cook"],"cook_id":%s,"bot_id":0,"iss":"preppa","aud":"miniapp","iat":%s,"nbf":%s,"exp":%s}' \
   "$user_id" "$telegram_id" "$cook_id" "$now" "$now" "$((now + 600))" | b64url)
 key_hex=$(printf '%s' "$key" | openssl base64 -d -A | od -An -tx1 | tr -d ' \n')
 signature=$(printf '%s.%s' "$header" "$payload" | openssl dgst -sha256 -mac HMAC -macopt "hexkey:$key_hex" -binary | b64url)

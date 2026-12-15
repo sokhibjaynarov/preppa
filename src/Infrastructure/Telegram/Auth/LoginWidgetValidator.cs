@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace Oshpazim.Infrastructure.Telegram.Auth;
+namespace Preppa.Infrastructure.Telegram.Auth;
 
 /// <summary>Legacy Telegram Login Widget check (<c>secret = SHA256(platform bot token)</c>).</summary>
 public static class LoginWidgetValidator

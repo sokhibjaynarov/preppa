@@ -1,14 +1,14 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Delivery;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Orders;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Domain.Delivery;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Orders;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Infrastructure.Courier;
+namespace Preppa.Infrastructure.Courier;
 
 public enum CourierCashError
 {
@@ -39,7 +39,7 @@ public sealed record CourierCashResult(Payment? Payment, long Remaining, Courier
 /// entry corrects its amount. At most what is still owed. A repeated client_request_id returns the same payment.
 /// Lock order as for every money write: the customer (<see cref="CustomerLock"/>), menu FOR SHARE, the order FOR UPDATE.
 /// </summary>
-public sealed class CourierCash(OshpazimDbContext db, TimeProvider clock)
+public sealed class CourierCash(PreppaDbContext db, TimeProvider clock)
 {
     public async Task<CourierCashResult> EnterAsync(
         CourierScope scope, long orderId, long amount, Guid clientRequestId, CancellationToken cancellationToken)

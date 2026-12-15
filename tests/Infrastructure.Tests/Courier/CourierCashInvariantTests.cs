@@ -1,11 +1,11 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Audit;
-using Oshpazim.Infrastructure.Courier;
-using Oshpazim.Infrastructure.Orders;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Audit;
+using Preppa.Infrastructure.Courier;
+using Preppa.Infrastructure.Orders;
 
-namespace Oshpazim.Infrastructure.Tests.Courier;
+namespace Preppa.Infrastructure.Tests.Courier;
 
 /// <summary>
 /// Step 13 money invariant (plan "Moslik testlari" 1–3): over random courier and cook steps — courier cash entered and
@@ -149,7 +149,7 @@ public sealed class CourierCashInvariantTests(PostgresFixture fixture)
         }
     }
 
-    private static Task<long?> PendingOfAsync(Oshpazim.Infrastructure.Persistence.OshpazimDbContext db, long orderId) =>
+    private static Task<long?> PendingOfAsync(Preppa.Infrastructure.Persistence.PreppaDbContext db, long orderId) =>
         db.Payments.Where(payment => payment.OrderId == orderId && payment.Status == PaymentStatus.Pending)
             .Select(payment => (long?)payment.Id).FirstOrDefaultAsync(Ct);
 

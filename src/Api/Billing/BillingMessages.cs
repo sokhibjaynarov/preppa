@@ -1,11 +1,11 @@
-using Oshpazim.Api.Deadlines;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Deadlines;
+using Preppa.Api.Telegram;
+using Preppa.Domain;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Billing;
+namespace Preppa.Api.Billing;
 
 /// <summary>
 /// The billing texts of the platform bot (step 11; seeded in the <c>Billing</c> migration, uz and ru): the invoice with
@@ -13,7 +13,7 @@ namespace Oshpazim.Api.Billing;
 /// past_due. Money as "35 000" ("35,000" in English), dates <c>dd.MM.yyyy</c> in Tashkent, the period "01.11.2026 – 30.11.2026". Without a
 /// platform card the support contact stands in its place.
 /// </summary>
-public sealed class BillingMessages(BotTexts texts, SupportContact support, OshpazimDbContext db)
+public sealed class BillingMessages(BotTexts texts, SupportContact support, PreppaDbContext db)
 {
     public static string Period(DateOnly start, DateOnly end) =>
         $"{CookNotifications.Date(start)} – {CookNotifications.Date(end.AddDays(-1))}";

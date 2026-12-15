@@ -3,11 +3,11 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 using Telegram.Bot;
 
-namespace Oshpazim.Infrastructure.Telegram.Bots;
+namespace Preppa.Infrastructure.Telegram.Bots;
 
 /// <summary>
 /// One <see cref="TelegramBotClient"/> per bot (SPEC "Texnik qoidalar"). Cook bot tokens are read from
@@ -69,7 +69,7 @@ public sealed class BotClients
         await using (var scope = _scopes.CreateAsyncScope())
         {
             // Platform code: the bot id alone names the row, across cooks.
-            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+            var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
             var encrypted = await db.CookBots
                 .IgnoreQueryFilters([TenantFilter.Name])
                 .Where(bot => bot.BotId == botId)

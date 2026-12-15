@@ -1,6 +1,6 @@
-using Oshpazim.Infrastructure.Backups;
+using Preppa.Infrastructure.Backups;
 
-namespace Oshpazim.Infrastructure.Tests.Backups;
+namespace Preppa.Infrastructure.Tests.Backups;
 
 // Linux only: the backups run in the Linux API container (file modes, shell stand-ins).
 
@@ -12,7 +12,7 @@ namespace Oshpazim.Infrastructure.Tests.Backups;
 [System.Runtime.Versioning.SupportedOSPlatform("linux")]
 public sealed class ProcessBackupToolsTests : IDisposable
 {
-    private readonly string _directory = Directory.CreateTempSubdirectory("oshpazim-tools-").FullName;
+    private readonly string _directory = Directory.CreateTempSubdirectory("preppa-tools-").FullName;
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
@@ -42,10 +42,10 @@ public sealed class ProcessBackupToolsTests : IDisposable
         var output = Path.Combine(_directory, "out.age");
 
         await new ProcessBackupTools().DumpEncryptedAsync(
-            "Host=db;Port=5432;Database=oshpazim;Username=app;Password=s3cret", Options(pgDump, Age()), output, CancellationToken.None);
+            "Host=db;Port=5432;Database=preppa;Username=app;Password=s3cret", Options(pgDump, Age()), output, CancellationToken.None);
 
         var bytes = await File.ReadAllBytesAsync(output, CancellationToken.None);
-        Assert.Equal(300000 + "db|oshpazim|app|s3cret".Length, bytes.Length);
+        Assert.Equal(300000 + "db|preppa|app|s3cret".Length, bytes.Length);
         Assert.Equal("--format=custom --no-password", (await File.ReadAllTextAsync(args, CancellationToken.None)).Trim());
     }
 
@@ -86,10 +86,10 @@ public sealed class ProcessBackupToolsTests : IDisposable
         options.RsyncPath = rsync;
         options.Mirror.Target = "backup@100.64.0.7:";
 
-        await new ProcessBackupTools().MirrorAsync("/backups/oshpazim-nightly-2026-12-13.dump.age", options, CancellationToken.None);
+        await new ProcessBackupTools().MirrorAsync("/backups/preppa-nightly-2026-12-13.dump.age", options, CancellationToken.None);
 
         var lines = await File.ReadAllLinesAsync(args, CancellationToken.None);
-        Assert.Equal("/backups/oshpazim-nightly-2026-12-13.dump.age", lines[^2]);
+        Assert.Equal("/backups/preppa-nightly-2026-12-13.dump.age", lines[^2]);
         Assert.Equal("backup@100.64.0.7:", lines[^1]);
         Assert.Contains("StrictHostKeyChecking=yes", lines.Single(line => line.StartsWith("ssh ", StringComparison.Ordinal)), StringComparison.Ordinal);
     }

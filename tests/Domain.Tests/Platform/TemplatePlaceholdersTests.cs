@@ -1,6 +1,6 @@
-using Oshpazim.Domain.Platform;
+using Preppa.Domain.Platform;
 
-namespace Oshpazim.Domain.Tests.Platform;
+namespace Preppa.Domain.Tests.Platform;
 
 /// <summary>Step 14, Task 12: a template edit may not change the <c>{name}</c> tokens the code fills in.</summary>
 public sealed class TemplatePlaceholdersTests

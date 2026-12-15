@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Platform;
+namespace Preppa.Domain.Platform;
 
 /// <summary>
 /// The latest webhook health check of one bot (the platform bot or a cook's bot), written by WebhookHealthCheckJob.

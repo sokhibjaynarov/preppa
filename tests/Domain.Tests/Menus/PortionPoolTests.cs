@@ -1,6 +1,6 @@
-using Oshpazim.Domain.Menus;
+using Preppa.Domain.Menus;
 
-namespace Oshpazim.Domain.Tests.Menus;
+namespace Preppa.Domain.Tests.Menus;
 
 /// <summary>
 /// Step 17 shared portion pool (SPEC "Setlar" → "Porsiya hisobi"): a set line takes its own row and every component's

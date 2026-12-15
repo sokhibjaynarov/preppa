@@ -5,16 +5,16 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Admin;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Tests.Shared;
-using static Oshpazim.Api.Tests.Telegram.TelegramUpdates;
+using Preppa.Api.Admin;
+using Preppa.Api.Auth;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Tests.Shared;
+using static Preppa.Api.Tests.Telegram.TelegramUpdates;
 
-namespace Oshpazim.Api.Tests.Telegram;
+namespace Preppa.Api.Tests.Telegram;
 
 /// <summary>
 /// SPEC "Buyruqlar" (cook bot), "Guruhga ulash" (<c>startgroup=g_&lt;token&gt;</c>); "Qabul mezonlari": group in the
@@ -32,7 +32,7 @@ public sealed class CookBotTests(ApiPostgresFixture fixture)
     internal static async Task<string> ActiveGroupTokenAsync(IServiceProvider services, long cookId)
     {
         await using var scope = services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().GroupLinkTokens.IgnoreQueryFilters()
+        return await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().GroupLinkTokens.IgnoreQueryFilters()
             .Where(token => token.CookId == cookId && token.RevokedAt == null)
             .Select(token => token.Token)
             .SingleAsync(TestContext.Current.CancellationToken);
@@ -98,7 +98,7 @@ public sealed class CookBotTests(ApiPostgresFixture fixture)
         var cook = await ApiSeed.SeedCookAsync(fixture.Services);
         await using (var scope = fixture.Services.CreateAsyncScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+            var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
             await db.Users.IgnoreQueryFilters().Where(user => user.Id == cook.OwnerUserId)
                 .ExecuteUpdateAsync(set => set.SetProperty(user => user.Language, Language.Ru), TestContext.Current.CancellationToken);
         }
@@ -224,7 +224,7 @@ public sealed class CookBotTests(ApiPostgresFixture fixture)
         {
             dashboard = await AdminDashboardEndpoints.BuildAsync(
                 scope.ServiceProvider.GetRequiredService<PlatformStats>(),
-                scope.ServiceProvider.GetRequiredService<OshpazimDbContext>(),
+                scope.ServiceProvider.GetRequiredService<PreppaDbContext>(),
                 [cook.CookId],
                 TestContext.Current.CancellationToken);
         }
@@ -257,7 +257,7 @@ public sealed class CookBotTests(ApiPostgresFixture fixture)
             .ToList();
         Assert.Equal(3, attempts.Count);
         await using var scope = fixture.Services.CreateAsyncScope();
-        Assert.True(await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().OutboxMessages
+        Assert.True(await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().OutboxMessages
             .AnyAsync(message => message.ChatId == owner.TelegramId && message.Attempts == 2 && message.SentAt != null, Ct));
     }
 
@@ -362,7 +362,7 @@ public sealed class CookBotTests(ApiPostgresFixture fixture)
     private async Task<int> EventCountAsync(long cookId, EventType type)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().Events.IgnoreQueryFilters()
+        return await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().Events.IgnoreQueryFilters()
             .CountAsync(e => e.CookId == cookId && e.Type == type, Ct);
     }
 }

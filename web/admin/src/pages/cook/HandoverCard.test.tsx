@@ -29,7 +29,7 @@ const open: HandoverState = {
   ...none, state: 'open', inviteId: 31, createdByName: 'Sokhib', createdAt: '2026-12-10T14:40:00Z', expiresAt: '2026-12-17T14:40:00Z',
 }
 
-const LINK = 'https://t.me/oshpazim_test_bot?start=h_Xk3vQ9mT2uLp7aZr4NwY8c'
+const LINK = 'https://t.me/preppa_test_bot?start=h_Xk3vQ9mT2uLp7aZr4NwY8c'
 
 function routes(detail: CookDetail, state: () => HandoverState, extra: ApiRoute[] = []): ApiRoute[] {
   return [

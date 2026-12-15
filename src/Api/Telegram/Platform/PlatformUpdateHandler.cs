@@ -2,17 +2,17 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Infrastructure.Telegram.Bots;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Telegram.Bots;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
 using Telegram.Bot.Types.ReplyMarkups;
 using TelegramUser = Telegram.Bot.Types.User;
 
-namespace Oshpazim.Api.Telegram.Platform;
+namespace Preppa.Api.Telegram.Platform;
 
 /// <summary>
 /// Updates of the platform bot (SPEC "Buyruqlar", "Oshpaz paneli" 1): <c>/start</c> with <c>c_</c> (cook invite),
@@ -26,7 +26,7 @@ namespace Oshpazim.Api.Telegram.Platform;
 /// Every reply goes through the outbox, in the webhook's transaction.
 /// </summary>
 public sealed partial class PlatformUpdateHandler(
-    OshpazimDbContext db,
+    PreppaDbContext db,
     CookRegistration registration,
     BotCreationRequests creationRequests,
     GroupLinks groupLinks,
@@ -400,7 +400,7 @@ public sealed partial class PlatformUpdateHandler(
             return;
         }
 
-        var trialDays = cook.TrialEndsAt is { } ends ? (int)Math.Round((ends - cook.CreatedAt).TotalDays) : Oshpazim.Api.Admin.PlatformSettings.DefaultTrialDays;
+        var trialDays = cook.TrialEndsAt is { } ends ? (int)Math.Round((ends - cook.CreatedAt).TotalDays) : Preppa.Api.Admin.PlatformSettings.DefaultTrialDays;
         await alerts.SendAsync(
             from.Id,
             language,

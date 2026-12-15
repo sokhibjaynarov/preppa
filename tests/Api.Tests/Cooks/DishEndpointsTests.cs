@@ -5,15 +5,15 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Infrastructure.Images;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Auth;
+using Preppa.Api.Cooks;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Menus;
+using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Persistence;
 using SkiaSharp;
 
-namespace Oshpazim.Api.Tests.Cooks;
+namespace Preppa.Api.Tests.Cooks;
 
 public sealed class DishEndpointsTests(ApiPostgresFixture fixture)
 {
@@ -213,7 +213,7 @@ public sealed class DishEndpointsTests(ApiPostgresFixture fixture)
         using var created = await client.PostAsJsonAsync("/api/cook/dishes", Plov(), Ct);
         var dish = (await created.Content.ReadFromJsonAsync<DishResponse>(CookApi.Json, Ct))!;
         await using var scope = factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         await db.Dishes.IgnoreQueryFilters().Where(row => row.Id == dish.Id)
             .ExecuteUpdateAsync(set => set.SetProperty(row => row.PhotoKey, "old/key.webp"), Ct);
         var form = new MultipartFormDataContent { { new ByteArrayContent(CookApi.Jpeg(100, 100)), "file", "a.jpg" } };

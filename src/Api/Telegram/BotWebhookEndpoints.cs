@@ -3,18 +3,18 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Telegram.CookBots;
-using Oshpazim.Api.Telegram.Outbox;
-using Oshpazim.Api.Telegram.Platform;
-using Oshpazim.Api.Telegram.Provisioning;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Infrastructure.Telegram.Bots;
+using Preppa.Api.Telegram.CookBots;
+using Preppa.Api.Telegram.Outbox;
+using Preppa.Api.Telegram.Platform;
+using Preppa.Api.Telegram.Provisioning;
+using Preppa.Domain.Cooks;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Telegram.Bots;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 
-namespace Oshpazim.Api.Telegram;
+namespace Preppa.Api.Telegram;
 
 /// <summary>A cook bot whose webhook request passed the secret check.</summary>
 public sealed record WebhookBot(long BotId, long CookId)
@@ -26,7 +26,7 @@ public static class BotWebhookEndpoints
 {
     public const string SecretTokenHeader = "X-Telegram-Bot-Api-Secret-Token";
 
-    internal const string LoggerCategory = "Oshpazim.Api.Telegram.BotWebhook";
+    internal const string LoggerCategory = "Preppa.Api.Telegram.BotWebhook";
 
     /// <summary>Update handlers, bot texts and the background services of the bots.</summary>
     public static IServiceCollection AddBotWebhooks(this IServiceCollection services)
@@ -93,7 +93,7 @@ public static class BotWebhookEndpoints
     private static async Task<Results<Ok, UnauthorizedHttpResult>> HandleAsync(
         long botId,
         HttpRequest request,
-        OshpazimDbContext db,
+        PreppaDbContext db,
         PlatformBot platformBot,
         ReceivedUpdates receivedUpdates,
         AfterCommit afterCommit,

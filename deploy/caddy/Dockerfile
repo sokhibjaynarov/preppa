@@ -43,7 +43,7 @@ ENV PUBLIC_PLATFORM_BOT_USERNAME=$PLATFORM_BOT_USERNAME \
 # The landing build refuses to run without the bot username (every CTA links to the bot). A local stack without
 # PLATFORM_BOT_USERNAME still starts: the landing domain then shows a one-line notice instead of the page.
 RUN if [ -n "$PUBLIC_PLATFORM_BOT_USERNAME" ]; then npm run build; \
-    else mkdir -p dist && printf '%s\n' '<!doctype html><meta charset="utf-8"><title>Oshpazim</title><p>Landing: PLATFORM_BOT_USERNAME is not set in deploy/.env.</p>' > dist/index.html; fi
+    else mkdir -p dist && printf '%s\n' '<!doctype html><meta charset="utf-8"><title>Preppa</title><p>Landing: PLATFORM_BOT_USERNAME is not set in deploy/.env.</p>' > dist/index.html; fi
 
 FROM caddy:2.11.9-alpine
 COPY --from=miniapp /web/miniapp/dist /srv/app

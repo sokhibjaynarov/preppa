@@ -54,6 +54,6 @@ describe('courier route', () => {
 
   it('any other path is the Telegram app as before', () => {
     render(<Root location={{ pathname: '/', search: '' }} />)
-    expect(screen.getByRole('heading', { level: 1, name: 'Oshpazim' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Preppa' })).toBeInTheDocument()
   })
 })

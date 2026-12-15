@@ -4,12 +4,12 @@ using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Cooks;
+using Preppa.Domain;
+using Preppa.Domain.Menus;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Tests.Cooks;
+namespace Preppa.Api.Tests.Cooks;
 
 /// <summary>
 /// Writes to a menu's items (add, change, delete, the draft's PUT) take the menu row FOR UPDATE first and read its status after the
@@ -273,14 +273,14 @@ public sealed class MenuItemLockTests(ApiPostgresFixture fixture)
     private async Task<long> PriceAsync(long itemId)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         return await db.DailyMenuItems.IgnoreQueryFilters().Where(item => item.Id == itemId).Select(item => item.Price).SingleAsync(Ct);
     }
 
     private async Task<List<(long Id, long? DishId, long Price)>> ItemsAsync(long menuId)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var items = await db.DailyMenuItems.IgnoreQueryFilters().Where(item => item.MenuId == menuId).OrderBy(item => item.Id)
             .Select(item => new { item.Id, item.DishId, item.Price }).ToListAsync(Ct);
         return items.Select(item => (item.Id, item.DishId, item.Price)).ToList();
@@ -289,7 +289,7 @@ public sealed class MenuItemLockTests(ApiPostgresFixture fixture)
     private async Task<int> ItemCountAsync(long menuId)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         return await db.DailyMenuItems.IgnoreQueryFilters().CountAsync(item => item.MenuId == menuId, Ct);
     }
 

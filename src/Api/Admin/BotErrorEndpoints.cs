@@ -1,12 +1,12 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Domain;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Auth;
+using Preppa.Domain;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Admin;
+namespace Preppa.Api.Admin;
 
 public sealed record BotErrorQuery(long? CookId, long? BotId, int? ErrorCode, string? From, string? To, int? Page);
 
@@ -39,7 +39,7 @@ public static class BotErrorEndpoints
     }
 
     private static async Task<Results<Ok<BotErrorPage>, ValidationProblem>> ListAsync(
-        [AsParameters] BotErrorQuery query, OshpazimDbContext db, CancellationToken cancellationToken)
+        [AsParameters] BotErrorQuery query, PreppaDbContext db, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
         var from = ParseDate(query.From, "from", errors);

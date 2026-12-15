@@ -1,13 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Telegram.Provisioning;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Tests.Shared;
-using static Oshpazim.Api.Tests.Telegram.TelegramUpdates;
+using Preppa.Api.Telegram.Provisioning;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Cooks;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Tests.Shared;
+using static Preppa.Api.Tests.Telegram.TelegramUpdates;
 
-namespace Oshpazim.Api.Tests.Telegram;
+namespace Preppa.Api.Tests.Telegram;
 
 /// <summary>
 /// A new public domain (<c>Telegram:WebhookBaseUrl</c>, <c>Telegram:MiniAppUrl</c>) reaches cook bots that were set up
@@ -155,7 +155,7 @@ public sealed class BotLinksReconcilerTests(ApiPostgresFixture fixture)
     private async Task SetStatusAsync(long botId, CookBotStatus status)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().CookBots.IgnoreQueryFilters()
+        await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().CookBots.IgnoreQueryFilters()
             .Where(row => row.BotId == botId)
             .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Status, status), Ct);
     }
@@ -163,7 +163,7 @@ public sealed class BotLinksReconcilerTests(ApiPostgresFixture fixture)
     private async Task<List<CookBotSetupStep>> StepsAsync(long cookBotId)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().CookBotSetupSteps.IgnoreQueryFilters()
+        return await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().CookBotSetupSteps.IgnoreQueryFilters()
             .AsNoTracking().Where(step => step.CookBotId == cookBotId).ToListAsync(Ct);
     }
 

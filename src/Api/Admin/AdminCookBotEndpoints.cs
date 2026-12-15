@@ -4,18 +4,18 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Telegram.Platform;
-using Oshpazim.Api.Telegram.Provisioning;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Infrastructure.Telegram.Bots;
+using Preppa.Api.Auth;
+using Preppa.Api.Telegram;
+using Preppa.Api.Telegram.Platform;
+using Preppa.Api.Telegram.Provisioning;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Telegram.Bots;
 
-namespace Oshpazim.Api.Admin;
+namespace Preppa.Api.Admin;
 
 public sealed record BotSetupStepDto(BotSetupStepKind Kind, bool Done, string? LastError);
 
@@ -60,7 +60,7 @@ public static class AdminCookBotEndpoints
     }
 
     private static async Task<Results<Ok<CookBotResponse>, NotFound>> GetAsync(
-        long id, OshpazimDbContext db, CancellationToken cancellationToken)
+        long id, PreppaDbContext db, CancellationToken cancellationToken)
     {
         if (!await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).AnyAsync(cook => cook.Id == id, cancellationToken))
         {
@@ -114,7 +114,7 @@ public static class AdminCookBotEndpoints
     private static async Task<Results<Accepted, NotFound, ProblemHttpResult>> RefreshTokenAsync(
         long id,
         ClaimsPrincipal user,
-        OshpazimDbContext db,
+        PreppaDbContext db,
         BotSetup setup,
         BotTokenRefresher refresher,
         AfterCommit afterCommit,
