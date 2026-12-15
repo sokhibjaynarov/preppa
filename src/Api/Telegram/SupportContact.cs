@@ -1,15 +1,15 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Telegram.Bots;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Telegram.Bots;
 
-namespace Oshpazim.Api.Telegram;
+namespace Preppa.Api.Telegram;
 
 /// <summary>
 /// The support contact <c>/help</c> shows on both bots (SPEC "Buyruqlar": "Yordam va support kontakti"): the
-/// <c>support_contact</c> setting (a JSON string, e.g. <c>"@oshpazim_support"</c>), or the platform bot.
+/// <c>support_contact</c> setting (a JSON string, e.g. <c>"@preppa_support"</c>), or the platform bot.
 /// </summary>
-public sealed class SupportContact(OshpazimDbContext db, PlatformBot platform)
+public sealed class SupportContact(PreppaDbContext db, PlatformBot platform)
 {
     public const string SettingKey = "support_contact";
 

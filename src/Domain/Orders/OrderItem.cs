@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Orders;
+namespace Preppa.Domain.Orders;
 
 /// <summary>An order line. <see cref="LineTotal"/> = <see cref="Qty"/> × <see cref="UnitPrice"/>, whole so'm.</summary>
 public sealed class OrderItem : ICookOwned

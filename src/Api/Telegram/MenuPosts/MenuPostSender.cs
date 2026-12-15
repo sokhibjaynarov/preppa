@@ -1,17 +1,17 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Telegram.Platform;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Infrastructure.Images;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Infrastructure.Telegram.Bots;
+using Preppa.Api.Telegram.Platform;
+using Preppa.Domain;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Menus;
+using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Telegram.Bots;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 
-namespace Oshpazim.Api.Telegram.MenuPosts;
+namespace Preppa.Api.Telegram.MenuPosts;
 
 /// <summary>
 /// Sends one pending menu post (SPEC "Menyu posti"). The post is claimed first (a lease on <c>next_attempt_at</c>), so
@@ -21,7 +21,7 @@ namespace Oshpazim.Api.Telegram.MenuPosts;
 /// Platform code: no tenant, every query and raw statement names the cook itself.
 /// </summary>
 public sealed class MenuPostSender(
-    OshpazimDbContext db,
+    PreppaDbContext db,
     MenuPostRenderer renderer,
     BotGateway gateway,
     IImageStore images,

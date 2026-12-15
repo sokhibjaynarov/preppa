@@ -1,14 +1,14 @@
 using System.Globalization;
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Telegram.MenuPosts;
-using Oshpazim.Api.Telegram.Platform;
-using Oshpazim.Infrastructure.Menus;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Telegram;
+using Preppa.Api.Telegram.MenuPosts;
+using Preppa.Api.Telegram.Platform;
+using Preppa.Infrastructure.Menus;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Deadlines;
+namespace Preppa.Api.Deadlines;
 
 /// <summary>
 /// CloseDeadlines (SPEC "Background job'lar"), every minute: closes every open menu whose deadline has passed, each in
@@ -78,7 +78,7 @@ public sealed class CloseDeadlinesJob(IServiceScopeFactory scopes, MenuPostUpdat
         {
             await using var scope = scopes.CreateAsyncScope();
             var services = scope.ServiceProvider;
-            var db = services.GetRequiredService<OshpazimDbContext>();
+            var db = services.GetRequiredService<PreppaDbContext>();
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
             var failures = await services.GetRequiredService<MenuCloser>().RecordFailureAsync(attempt.MenuId, attempt.CookId, error, cancellationToken);
             logger.LogError(

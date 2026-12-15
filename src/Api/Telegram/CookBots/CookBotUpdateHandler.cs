@@ -1,18 +1,18 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Telegram.Outbox;
-using Oshpazim.Api.Telegram.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Infrastructure.Telegram.Bots;
+using Preppa.Api.Telegram.Outbox;
+using Preppa.Api.Telegram.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Telegram.Bots;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
 using Telegram.Bot.Types.ReplyMarkups;
 using TelegramUser = Telegram.Bot.Types.User;
 
-namespace Oshpazim.Api.Telegram.CookBots;
+namespace Preppa.Api.Telegram.CookBots;
 
 /// <summary>
 /// Updates of a cook's bot: the phone contact (step 3), group membership (<c>my_chat_member</c>, group →
@@ -28,7 +28,7 @@ namespace Oshpazim.Api.Telegram.CookBots;
 /// <c>/start</c> gets the cook greeting, and <c>/today</c> and <c>/summary</c> answer them only.
 /// </summary>
 public sealed class CookBotUpdateHandler(
-    OshpazimDbContext db,
+    PreppaDbContext db,
     PhoneContactHandler contacts,
     LocationMessageHandler locations,
     GroupMembershipHandler groups,

@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Analytics;
+namespace Preppa.Domain.Analytics;
 
 /// <summary>How a cook's report groups days (step 12, plan decisions 2–3).</summary>
 public enum ReportGranularity

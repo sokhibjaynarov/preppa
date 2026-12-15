@@ -1,9 +1,9 @@
 using System.Text.Json;
-using Oshpazim.Domain.Addresses;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
+using Preppa.Domain.Addresses;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
 
-namespace Oshpazim.Domain.Tests.Addresses;
+namespace Preppa.Domain.Tests.Addresses;
 
 /// <summary>
 /// Step 15 (D1): the bot summary labels entrance, floor and apartment by the Mini App's rule. Both formatters run the

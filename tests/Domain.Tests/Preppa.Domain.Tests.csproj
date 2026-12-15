@@ -10,7 +10,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Domain\Oshpazim.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Domain\Preppa.Domain.csproj" />
   </ItemGroup>
 
   <ItemGroup>

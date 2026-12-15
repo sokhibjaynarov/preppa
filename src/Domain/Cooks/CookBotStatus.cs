@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Cooks;
+namespace Preppa.Domain.Cooks;
 
 public enum CookBotStatus
 {

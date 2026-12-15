@@ -1,13 +1,13 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Audit;
-using Oshpazim.Infrastructure.Menus;
-using Oshpazim.Infrastructure.Orders;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Audit;
+using Preppa.Infrastructure.Menus;
+using Preppa.Infrastructure.Orders;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Infrastructure.Tests.Orders;
+namespace Preppa.Infrastructure.Tests.Orders;
 
 /// <summary>The cook's "To'landi" (step 7 decision 2): after the close every order is a charge until it is marked paid.</summary>
 public sealed class OrderPaymentsTests(PostgresFixture fixture)

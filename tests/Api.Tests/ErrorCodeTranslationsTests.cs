@@ -1,8 +1,8 @@
 using System.Text.RegularExpressions;
-using Oshpazim.Infrastructure.Images;
-using Oshpazim.Infrastructure.Persistence.Conventions;
+using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Persistence.Conventions;
 
-namespace Oshpazim.Api.Tests;
+namespace Preppa.Api.Tests;
 
 /// <summary>
 /// Every machine-readable <c>code</c> the API answers with must have a Mini App text in Uzbek, Russian and English
@@ -50,7 +50,7 @@ public sealed partial class ErrorCodeTranslationsTests
     private static string RepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Oshpazim.slnx")))
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Preppa.slnx")))
         {
             directory = directory.Parent;
         }

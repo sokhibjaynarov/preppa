@@ -2,17 +2,17 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Oshpazim.Api.Addresses;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Deadlines;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Delivery;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Infrastructure.Courier;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Telegram;
+using Preppa.Api.Addresses;
+using Preppa.Api.Auth;
+using Preppa.Api.Deadlines;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Delivery;
+using Preppa.Domain.Finance;
+using Preppa.Infrastructure.Courier;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Telegram;
 
-namespace Oshpazim.Api.Cooks;
+namespace Preppa.Api.Cooks;
 
 /// <param name="State"><c>active</c>, <c>expired</c> or <c>revoked</c>.</param>
 /// <param name="Url">
@@ -82,7 +82,7 @@ public static class CookCourierEndpoints
 
     private static async Task<Results<Ok<CookCourierLinksResponse>, ProblemHttpResult>> ListAsync(
         long id,
-        OshpazimDbContext db,
+        PreppaDbContext db,
         DeadlineSummary summary,
         IOptions<TelegramOptions> telegram,
         TimeProvider clock,
@@ -101,7 +101,7 @@ public static class CookCourierEndpoints
         long id,
         CreateCourierLinkRequest request,
         ClaimsPrincipal user,
-        OshpazimDbContext db,
+        PreppaDbContext db,
         CourierLinks links,
         DeadlineSummary summary,
         IOptions<TelegramOptions> telegram,
@@ -138,7 +138,7 @@ public static class CookCourierEndpoints
     private static async Task<Results<Ok<CookCourierLinkResponse>, ProblemHttpResult>> RevokeAsync(
         long id,
         ClaimsPrincipal user,
-        OshpazimDbContext db,
+        PreppaDbContext db,
         CourierLinks links,
         DeadlineSummary summary,
         IOptions<TelegramOptions> telegram,
@@ -159,7 +159,7 @@ public static class CookCourierEndpoints
     private static async Task<Results<Ok<CookCourierLinksResponse>, ProblemHttpResult>> ConfirmAsync(
         long id,
         HttpContext http,
-        OshpazimDbContext db,
+        PreppaDbContext db,
         CourierPaymentConfirmations confirmations,
         DeadlineSummary summary,
         IOptions<TelegramOptions> telegram,
@@ -179,7 +179,7 @@ public static class CookCourierEndpoints
     private static async Task<Results<Ok<CookCourierLinksResponse>, ProblemHttpResult>> RejectAsync(
         long id,
         HttpContext http,
-        OshpazimDbContext db,
+        PreppaDbContext db,
         CourierPaymentConfirmations confirmations,
         DeadlineSummary summary,
         IOptions<TelegramOptions> telegram,
@@ -199,7 +199,7 @@ public static class CookCourierEndpoints
     }
 
     private static async Task<Results<Ok<CourierConfirmAllResponse>, ProblemHttpResult>> ConfirmAllAsync(
-        long id, HttpContext http, OshpazimDbContext db, CourierPaymentConfirmations confirmations, CancellationToken cancellationToken)
+        long id, HttpContext http, PreppaDbContext db, CourierPaymentConfirmations confirmations, CancellationToken cancellationToken)
     {
         if (!await db.CourierLinks.AnyAsync(link => link.Id == id, cancellationToken))
         {
@@ -224,13 +224,13 @@ public static class CookCourierEndpoints
 
     private static ProblemHttpResult NotFound() => CookProblems.Problem(StatusCodes.Status404NotFound, "not_found", "Not found.");
 
-    private static Task<long?> PaymentMenuAsync(OshpazimDbContext db, long paymentId, CancellationToken cancellationToken) =>
+    private static Task<long?> PaymentMenuAsync(PreppaDbContext db, long paymentId, CancellationToken cancellationToken) =>
         db.Payments.Where(payment => payment.Id == paymentId && payment.CourierLinkId != null)
             .Join(db.CourierLinks, payment => payment.CourierLinkId, link => link.Id, (payment, link) => (long?)link.MenuId)
             .FirstOrDefaultAsync(cancellationToken);
 
     private static async Task<CookCourierLinksResponse> AfterPaymentAsync(
-        OshpazimDbContext db, DeadlineSummary summary, TelegramOptions telegram, TimeProvider clock, CookViewer viewer, long paymentId,
+        PreppaDbContext db, DeadlineSummary summary, TelegramOptions telegram, TimeProvider clock, CookViewer viewer, long paymentId,
         CancellationToken cancellationToken)
     {
         db.ChangeTracker.Clear();
@@ -247,7 +247,7 @@ public static class CookCourierEndpoints
     /// only as its customer (step 14 plan decisions 3 and 4; <see cref="CookAddressView.Hides"/>).
     /// </summary>
     private static async Task<CookCourierLinksResponse> LoadAsync(
-        OshpazimDbContext db,
+        PreppaDbContext db,
         DeadlineSummary summary,
         TelegramOptions telegram,
         TimeProvider clock,

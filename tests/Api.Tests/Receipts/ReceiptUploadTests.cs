@@ -1,12 +1,12 @@
 using System.Net;
-using Oshpazim.Api.Customers;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Infrastructure.Receipts;
+using Preppa.Api.Customers;
+using Preppa.Api.Tests.Customers;
+using Preppa.Domain.Finance;
+using Preppa.Infrastructure.Receipts;
 using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp;
 
-namespace Oshpazim.Api.Tests.Receipts;
+namespace Preppa.Api.Tests.Receipts;
 
 /// <summary>Step 16: the customer uploads a transfer receipt for their own card order (SPEC "Karta cheki").</summary>
 public sealed class ReceiptUploadTests(ApiPostgresFixture fixture)

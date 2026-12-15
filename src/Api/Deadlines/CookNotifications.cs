@@ -2,18 +2,18 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Telegram.Outbox;
-using Oshpazim.Api.Telegram.Platform;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Telegram;
+using Preppa.Api.Telegram.Outbox;
+using Preppa.Api.Telegram.Platform;
+using Preppa.Domain;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Deadlines;
+namespace Preppa.Api.Deadlines;
 
 /// <summary>
 /// Everything the cook hears about the day's orders: the deadline summary, a late order, a new order (when the cook
@@ -22,7 +22,7 @@ namespace Oshpazim.Api.Deadlines;
 /// else from the platform bot (owner, 2026-12-07). Each is queued in the caller's transaction (<see cref="BotOutbox"/>).
 /// </summary>
 public sealed class CookNotifications(
-    OshpazimDbContext db, DeadlineSummary summary, CookMessenger messenger, BotTexts texts, TimeProvider time)
+    PreppaDbContext db, DeadlineSummary summary, CookMessenger messenger, BotTexts texts, TimeProvider time)
 {
     /// <summary>
     /// The final summary, in the close transaction. Each message carries the owner alert "Deadline xulosasi

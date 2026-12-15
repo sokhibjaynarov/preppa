@@ -22,8 +22,8 @@ function build(name: string, price: string): Pages {
     stdio: 'pipe',
     env: {
       ...process.env,
-      PUBLIC_PLATFORM_BOT_USERNAME: 'oshpazim_price_bot',
-      PUBLIC_SITE_URL: 'https://oshpazim.example',
+      PUBLIC_PLATFORM_BOT_USERNAME: 'preppa_price_bot',
+      PUBLIC_SITE_URL: 'https://preppa.example',
       PUBLIC_PRICE_MONTHLY: price,
     },
   })

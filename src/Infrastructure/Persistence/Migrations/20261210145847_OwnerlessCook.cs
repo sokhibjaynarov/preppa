@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace Oshpazim.Infrastructure.Persistence.Migrations
+namespace Preppa.Infrastructure.Persistence.Migrations
 {
     /// <summary>
     /// Cook handover PR1 (docs/superpowers/specs/2026-12-10-cook-handover.md): <c>cooks.owner_user_id</c> may be null,

@@ -1,16 +1,16 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Infrastructure.Telegram;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Telegram;
 
-namespace Oshpazim.Api.Tests.Seed;
+namespace Preppa.Api.Tests.Seed;
 
 /// <param name="WebhookSecret">The bot's expected <c>X-Telegram-Bot-Api-Secret-Token</c>.</param>
 public sealed record SeededCook(long CookId, long OwnerUserId, long OwnerTelegramId, long BotId, string BotToken, string WebhookSecret);
@@ -47,7 +47,7 @@ public static class ApiSeed
         bool cookChatAccess = true)
     {
         await using var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var protector = scope.ServiceProvider.GetRequiredService<IBotTokenProtector>();
 
         var botId = Interlocked.Increment(ref _nextBotId);
@@ -84,7 +84,7 @@ public static class ApiSeed
     public static async Task<SeededAdmin> SeedAdminAsync(IServiceProvider services, AdminRole role)
     {
         await using var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
 
         var telegramId = NextTelegramId();
         var user = new User { TelegramUserId = telegramId, FirstName = "Admin" };
@@ -100,7 +100,7 @@ public static class ApiSeed
     public static async Task<SeededCookData> SeedCookDataAsync(IServiceProvider services, long cookId)
     {
         await using var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
 
         var customer = new User { TelegramUserId = NextTelegramId(), FirstName = "Customer" };
         var address = new Address { CookId = cookId, Name = "Address " + Guid.NewGuid().ToString("N"), Lat = 41.3111, Lng = 69.2797 };
@@ -149,7 +149,7 @@ public static class ApiSeed
         bool withOrder = false)
     {
         await using var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
 
         var number = phone ?? NextPhone();
         var user = new User { TelegramUserId = null, FirstName = "Bahrom aka", Phone = number };
@@ -201,7 +201,7 @@ public static class ApiSeed
     public static async Task<long> SeedCustomerProfileAsync(IServiceProvider services, long cookId, long userId)
     {
         await using var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
 
         var profile = new CookCustomer { CookId = cookId, UserId = userId };
         db.Add(profile);
@@ -214,7 +214,7 @@ public static class ApiSeed
     public static async Task<long> SeedInvoiceAsync(IServiceProvider services, long cookId)
     {
         await using var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
 
         var invoice = new Invoice
         {

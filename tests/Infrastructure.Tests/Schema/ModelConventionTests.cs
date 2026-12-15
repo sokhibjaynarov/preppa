@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 
-namespace Oshpazim.Infrastructure.Tests.Schema;
+namespace Preppa.Infrastructure.Tests.Schema;
 
 public sealed partial class ModelConventionTests(PostgresFixture fixture)
 {

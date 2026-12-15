@@ -1,6 +1,6 @@
 using Sentry;
 
-namespace Oshpazim.Api.Telegram.MenuPosts;
+namespace Preppa.Api.Telegram.MenuPosts;
 
 /// <summary>
 /// Decides when UpdateMenuPosts cycles have stayed slow: after <c>consecutiveLimit</c> slow cycles in a row it says

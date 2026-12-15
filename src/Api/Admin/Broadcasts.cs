@@ -1,12 +1,12 @@
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Admin;
+namespace Preppa.Api.Admin;
 
 /// <summary>
 /// Limits a broadcast's recipients to the given cooks: null in production (everyone the audience covers). A test sets it
@@ -21,7 +21,7 @@ public sealed class BroadcastRecipientScope
 public sealed record BroadcastRecipient(long CookId, long ChatId);
 
 /// <summary>Who a broadcast reaches and how its text is fingerprinted for "tested".</summary>
-public sealed class Broadcasts(OshpazimDbContext db, BroadcastRecipientScope scope, TimeProvider time)
+public sealed class Broadcasts(PreppaDbContext db, BroadcastRecipientScope scope, TimeProvider time)
 {
     public const int MaxTextLength = 4096;
 

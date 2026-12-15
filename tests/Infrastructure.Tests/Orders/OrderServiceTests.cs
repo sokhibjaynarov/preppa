@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Orders;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Orders;
 
-namespace Oshpazim.Infrastructure.Tests.Orders;
+namespace Preppa.Infrastructure.Tests.Orders;
 
 public sealed class OrderServiceTests(PostgresFixture fixture)
 {

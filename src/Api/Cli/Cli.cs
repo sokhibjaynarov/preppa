@@ -1,10 +1,10 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
-using Oshpazim.Infrastructure;
-using Oshpazim.Infrastructure.Backups;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Infrastructure;
+using Preppa.Infrastructure.Backups;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Cli;
+namespace Preppa.Api.Cli;
 
 /// <summary>
 /// One-off commands of the API image, run by <c>deploy/update.sh</c> in a container beside the running API
@@ -38,7 +38,7 @@ public static class Cli
         };
 
         var services = host.Services;
-        var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger("Oshpazim.Cli");
+        var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger("Preppa.Cli");
         try
         {
             return args[0] switch
@@ -75,7 +75,7 @@ public static class Cli
             builder.Services.AddSingleton<Telegram.MiniAppLinks>();
         }
 
-        builder.Services.AddOshpazimBackups();
+        builder.Services.AddPreppaBackups();
 
         // AddHealthChecks brings its publisher's hosted service; a command host runs none.
         builder.Services.RemoveAll<IHostedService>();

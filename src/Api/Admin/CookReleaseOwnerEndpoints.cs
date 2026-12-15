@@ -3,16 +3,16 @@ using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Telegram.Outbox;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Images;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Auth;
+using Preppa.Api.Cooks;
+using Preppa.Api.Telegram;
+using Preppa.Api.Telegram.Outbox;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Admin;
+namespace Preppa.Api.Admin;
 
 /// <summary>
 /// "Egasini bo'shatish" (cook handover PR3, docs/superpowers/specs/2026-12-10-cook-handover.md §4, §6, §11 variant A):
@@ -35,7 +35,7 @@ public static class CookReleaseOwnerEndpoints
         CookBlockRequest? request,
         ClaimsPrincipal user,
         PlatformStats stats,
-        OshpazimDbContext db,
+        PreppaDbContext db,
         ImageUrls urls,
         BotOutbox outbox,
         AfterCommit afterCommit,

@@ -1,6 +1,6 @@
 using SkiaSharp;
 
-namespace Oshpazim.Infrastructure.Images;
+namespace Preppa.Infrastructure.Images;
 
 /// <summary>A tile of the collage canvas, in pixels.</summary>
 public readonly record struct CollageTile(int X, int Y, int Width, int Height);

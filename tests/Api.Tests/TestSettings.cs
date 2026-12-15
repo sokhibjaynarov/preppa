@@ -1,4 +1,4 @@
-namespace Oshpazim.Api.Tests;
+namespace Preppa.Api.Tests;
 
 /// <summary>Configuration every test host needs to pass startup validation. Test-only values.</summary>
 internal static class TestSettings

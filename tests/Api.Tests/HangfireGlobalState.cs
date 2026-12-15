@@ -1,4 +1,4 @@
-namespace Oshpazim.Api.Tests;
+namespace Preppa.Api.Tests;
 
 /// <summary>
 /// Hangfire keeps its log provider and job storage in process-wide statics (<c>GlobalConfiguration</c>), set by whichever

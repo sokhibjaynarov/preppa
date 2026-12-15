@@ -2,11 +2,11 @@ using Hangfire;
 using Hangfire.PostgreSql;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
-using Oshpazim.Api.Owner;
-using Oshpazim.Infrastructure.Backups;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Owner;
+using Preppa.Infrastructure.Backups;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Deadlines;
+namespace Preppa.Api.Deadlines;
 
 public sealed class JobsOptions
 {
@@ -37,7 +37,7 @@ public static class Jobs
 {
     public static readonly TimeSpan SchedulePollingInterval = TimeSpan.FromSeconds(5);
 
-    public static IServiceCollection AddOshpazimJobs(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddPreppaJobs(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddScoped<DeadlineSummary>();
         services.AddScoped<CookNotifications>();
@@ -54,7 +54,7 @@ public static class Jobs
         services.AddSingleton<Billing.GenerateInvoicesJob>();
         services.AddSingleton<Billing.TrialAndDueChecks>();
         services.AddSingleton<Billing.TrialAndDueChecksJob>();
-        services.AddOshpazimBackups();
+        services.AddPreppaBackups();
         services.AddSingleton<Backups.NightlyBackupJob>();
         services.AddOptions<Monitoring.ResourceCheckOptions>().BindConfiguration(Monitoring.ResourceCheckOptions.SectionName);
         services.TryAddSingleton<Monitoring.IServerResources, Monitoring.HostResources>();

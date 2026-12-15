@@ -1,9 +1,9 @@
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Deadlines;
+namespace Preppa.Api.Deadlines;
 
 /// <summary>
 /// CleanupExpiredLinks (SPEC "Background job'lar"), daily 04:00 Tashkent: deletes expired invite links that were never
@@ -11,7 +11,7 @@ namespace Oshpazim.Api.Deadlines;
 /// <c>payments.courier_link_id</c> records which courier collected the cash: an expired one only loses its token
 /// (<c>token</c> = NULL, <c>revoked_at</c>). Expired <c>location_requests</c> (the bot location fallback) are deleted. Platform code across cooks: EF with the filter ignored, no raw SQL.
 /// </summary>
-public sealed class CleanupExpiredLinksJob(OshpazimDbContext db, TimeProvider time, ILogger<CleanupExpiredLinksJob> logger)
+public sealed class CleanupExpiredLinksJob(PreppaDbContext db, TimeProvider time, ILogger<CleanupExpiredLinksJob> logger)
 {
     public const string Id = "cleanup-expired-links";
 

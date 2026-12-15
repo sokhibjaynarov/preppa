@@ -1,7 +1,7 @@
-using Oshpazim.Infrastructure.Telegram.Auth;
-using Oshpazim.Tests.Shared;
+using Preppa.Infrastructure.Telegram.Auth;
+using Preppa.Tests.Shared;
 
-namespace Oshpazim.Infrastructure.Tests.Telegram;
+namespace Preppa.Infrastructure.Tests.Telegram;
 
 public sealed class LoginWidgetValidatorTests
 {

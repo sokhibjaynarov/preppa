@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Users;
+namespace Preppa.Domain.Users;
 
 /// <summary>
 /// A pending "send your location through the bot" request (SPEC "Manzillar va xarita" → "Zaxira yo'l"), the same scheme

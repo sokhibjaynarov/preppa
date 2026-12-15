@@ -1,12 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Telegram.MenuPosts;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Telegram.MenuPosts;
+using Preppa.Api.Tests.Customers;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Tests.Telegram;
+namespace Preppa.Api.Tests.Telegram;
 
 /// <summary>
 /// Step 17 menu post (SPEC "Setlar" → "Menyu posti"): <c>mixed</c> has "Setlar:" with a "↳" composition line under each
@@ -134,7 +134,7 @@ public sealed class MenuPostSetsTests(ApiPostgresFixture fixture)
             .ExecuteUpdateAsync(set => set.SetProperty(row => row.PhotoKey, "set.webp"), Ct));
         Assert.Equal(["set.webp", "plov.webp", "salad.webp"], (await RenderAsync(world)).PhotoKeys);
 
-        static Task<int> Dish(OshpazimDbContext db, long id, string key) =>
+        static Task<int> Dish(PreppaDbContext db, long id, string key) =>
             db.Dishes.IgnoreQueryFilters().Where(dish => dish.Id == id).ExecuteUpdateAsync(set => set.SetProperty(dish => dish.PhotoKey, key), Ct);
     }
 
@@ -175,9 +175,9 @@ public sealed class MenuPostSetsTests(ApiPostgresFixture fixture)
         return await scope.ServiceProvider.GetRequiredService<MenuPostRenderer>().RenderAsync(world.MenuId, world.GroupId, Ct, maxLength);
     }
 
-    private async Task WithDbAsync(Func<OshpazimDbContext, Task> action)
+    private async Task WithDbAsync(Func<PreppaDbContext, Task> action)
     {
         await using var scope = Services.CreateAsyncScope();
-        await action(scope.ServiceProvider.GetRequiredService<OshpazimDbContext>());
+        await action(scope.ServiceProvider.GetRequiredService<PreppaDbContext>());
     }
 }

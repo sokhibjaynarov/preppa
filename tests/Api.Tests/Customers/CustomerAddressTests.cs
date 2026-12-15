@@ -2,11 +2,11 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Customers;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Customers;
+using Preppa.Domain.Cooks;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Tests.Customers;
+namespace Preppa.Api.Tests.Customers;
 
 /// <summary>
 /// SPEC "Manzillar va xarita" → "Mijoz manzili qanday tanlanadi": the customer's own (personal) addresses, the
@@ -161,7 +161,7 @@ public sealed class CustomerAddressTests(ApiPostgresFixture fixture)
     private async Task<int> PersonalCountAsync(long profileId)
     {
         await using var scope = Services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().Addresses.IgnoreQueryFilters()
+        return await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().Addresses.IgnoreQueryFilters()
             .CountAsync(address => address.CookCustomerId == profileId, Ct);
     }
 }

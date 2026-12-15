@@ -1,6 +1,6 @@
 using Microsoft.IdentityModel.Tokens;
 
-namespace Oshpazim.Api.Auth;
+namespace Preppa.Api.Auth;
 
 public sealed class AuthOptions
 {
@@ -14,7 +14,7 @@ public sealed class AuthOptions
     /// <summary>Base64 of the HS256 key that signs and validates every API JWT. A secret: never log it.</summary>
     public string JwtSigningKey { get; set; } = "";
 
-    public string Issuer { get; set; } = "oshpazim";
+    public string Issuer { get; set; } = "preppa";
 
     /// <summary>SPEC "Kirish": the Mini App gets a 12-hour JWT.</summary>
     public TimeSpan MiniAppTokenLifetime { get; set; } = TimeSpan.FromHours(12);

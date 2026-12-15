@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 
-namespace Oshpazim.Api.Tests;
+namespace Preppa.Api.Tests;
 
 /// <summary>Keeps every formatted log message and exception text, for tests that look for leaked secrets.</summary>
 public sealed class CapturingLoggerProvider : ILoggerProvider

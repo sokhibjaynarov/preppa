@@ -1,12 +1,12 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Infrastructure.Users;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Users;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
 
-namespace Oshpazim.Api.Telegram;
+namespace Preppa.Api.Telegram;
 
 /// <summary>
 /// Phone verification (SPEC "Mijoz profillari"): a contact message in the bot's private chat whose
@@ -14,7 +14,7 @@ namespace Oshpazim.Api.Telegram;
 /// while the sender has a pending request started from this bot's Mini App (<c>POST /api/customer/phone</c>).
 /// </summary>
 public sealed class PhoneContactHandler(
-    OshpazimDbContext db,
+    PreppaDbContext db,
     CustomerProfileMerger merger,
     TimeProvider time,
     ILoggerFactory loggerFactory)

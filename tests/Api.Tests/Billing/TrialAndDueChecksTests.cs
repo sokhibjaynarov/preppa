@@ -1,19 +1,19 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Billing;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using static Oshpazim.Api.Tests.Billing.BillingSeed;
-using static Oshpazim.Api.Tests.Owner.StatsSeed;
-using Ct2 = Oshpazim.Api.Tests.Billing.BillingSeed;
+using Preppa.Api.Billing;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using static Preppa.Api.Tests.Billing.BillingSeed;
+using static Preppa.Api.Tests.Owner.StatsSeed;
+using Ct2 = Preppa.Api.Tests.Billing.BillingSeed;
 
-namespace Oshpazim.Api.Tests.Billing;
+namespace Preppa.Api.Tests.Billing;
 
 /// <summary>
 /// TrialAndDueChecks (SPEC "Background job'lar": "Sinov tugashiga 3 kun qolganda eslatma; to'lov muddatidan 7 kun
@@ -51,7 +51,7 @@ public sealed class TrialAndDueChecksTests(ApiPostgresFixture fixture)
         await RunTwiceAsync(Now, soon.CookId, far.CookId, active.CookId, russian.CookId);
 
         Assert.Equal(
-            "Oshpazim: sinov davringiz 12.12.2026 kuni tugaydi. Undan keyin oylik to'lov boshlanadi.",
+            "Preppa: sinov davringiz 12.12.2026 kuni tugaydi. Undan keyin oylik to'lov boshlanadi.",
             Assert.Single(await PlatformMessagesAsync(fixture, soon.OwnerTelegramId)));
         Assert.Empty(await PlatformMessagesAsync(fixture, far.OwnerTelegramId));
         Assert.Empty(await PlatformMessagesAsync(fixture, active.OwnerTelegramId));
@@ -109,8 +109,8 @@ public sealed class TrialAndDueChecksTests(ApiPostgresFixture fixture)
 
         // The past_due message stands for this week's "muddati o'tdi": one message, not two.
         Assert.Equal(
-            "Oshpazim: 01.11.2026 – 30.11.2026 uchun 153 000 so'm hali to'lanmagan, hisobingiz \"to'lov kechikkan\" holatiga o'tdi. "
-            + "Ishlashda davom etasiz.\n\nTo'lov uchun karta: " + Card + " (Oshpazim)",
+            "Preppa: 01.11.2026 – 30.11.2026 uchun 153 000 so'm hali to'lanmagan, hisobingiz \"to'lov kechikkan\" holatiga o'tdi. "
+            + "Ishlashda davom etasiz.\n\nTo'lov uchun karta: " + Card + " (Preppa)",
             Assert.Single(await PlatformMessagesAsync(fixture, cook.OwnerTelegramId)));
         Assert.Equal(
             $"{name} \"to'lov kechikkan\" holatiga o'tdi: 01.11.2026 – 30.11.2026 uchun 153 000 so'm.",
@@ -145,8 +145,8 @@ public sealed class TrialAndDueChecksTests(ApiPostgresFixture fixture)
 
         await RunTwiceAsync(Now, cook.CookId, paid.CookId);
         Assert.Equal(
-            "Oshpazim: 01.11.2026 – 30.11.2026 uchun 153 000 so'm to'lov muddati (10.12.2026) o'tdi. Iltimos, to'lovni amalga oshiring."
-            + "\n\nTo'lov uchun karta: " + Card + " (Oshpazim)",
+            "Preppa: 01.11.2026 – 30.11.2026 uchun 153 000 so'm to'lov muddati (10.12.2026) o'tdi. Iltimos, to'lovni amalga oshiring."
+            + "\n\nTo'lov uchun karta: " + Card + " (Preppa)",
             Assert.Single(await PlatformMessagesAsync(fixture, cook.OwnerTelegramId)));
         Assert.Equal(
             $"{name}: 01.11.2026 – 30.11.2026 uchun 153 000 so'm to'lov muddati (10.12.2026) o'tdi.",

@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Domain;
+using Preppa.Domain.Menus;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Tests.Customers;
+namespace Preppa.Api.Tests.Customers;
 
 /// <summary>Menus of other days for a <see cref="CustomerWorld"/>: rows inserted with no tenant, each with Plov on it.</summary>
 internal static class MenuDays
@@ -23,7 +23,7 @@ internal static class MenuDays
         IServiceProvider services, CustomerWorld world, DateOnly date, MenuStatus status, DateTimeOffset? deadline = null)
     {
         await using var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var menu = new DailyMenu { CookId = world.Cook.CookId, Date = date, DeadlineAt = deadline ?? At(date, 11), Status = status };
         db.DailyMenus.Add(menu);
         await db.SaveChangesAsync(Ct);
@@ -36,14 +36,14 @@ internal static class MenuDays
     public static async Task SetStatusAsync(IServiceProvider services, long menuId, MenuStatus status)
     {
         await using var scope = services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().DailyMenus.IgnoreQueryFilters()
+        await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().DailyMenus.IgnoreQueryFilters()
             .Where(menu => menu.Id == menuId).ExecuteUpdateAsync(set => set.SetProperty(menu => menu.Status, status), Ct);
     }
 
     public static async Task SetDeadlineAsync(IServiceProvider services, long menuId, DateTimeOffset deadline)
     {
         await using var scope = services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().DailyMenus.IgnoreQueryFilters()
+        await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().DailyMenus.IgnoreQueryFilters()
             .Where(menu => menu.Id == menuId).ExecuteUpdateAsync(set => set.SetProperty(menu => menu.DeadlineAt, deadline), Ct);
     }
 }

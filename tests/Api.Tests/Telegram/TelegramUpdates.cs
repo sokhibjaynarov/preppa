@@ -2,9 +2,9 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Infrastructure.Telegram.Bots;
+using Preppa.Infrastructure.Telegram.Bots;
 
-namespace Oshpazim.Api.Tests.Telegram;
+namespace Preppa.Api.Tests.Telegram;
 
 /// <summary>Bot API update JSON, shaped as Telegram sends it, and delivery to <c>POST /tg/{botId}</c>.</summary>
 internal static class TelegramUpdates

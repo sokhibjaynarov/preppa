@@ -1,4 +1,4 @@
-namespace Oshpazim.Api.Telegram;
+namespace Preppa.Api.Telegram;
 
 /// <summary>
 /// In-memory effects that must wait until the scope's transaction has committed: waking a worker (it would find

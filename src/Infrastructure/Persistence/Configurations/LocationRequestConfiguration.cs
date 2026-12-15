@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Oshpazim.Domain.Users;
+using Preppa.Domain.Users;
 
-namespace Oshpazim.Infrastructure.Persistence.Configurations;
+namespace Preppa.Infrastructure.Persistence.Configurations;
 
 internal sealed class LocationRequestConfiguration : IEntityTypeConfiguration<LocationRequest>
 {

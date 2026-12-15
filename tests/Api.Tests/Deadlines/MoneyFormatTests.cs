@@ -1,7 +1,7 @@
-using Oshpazim.Api.Deadlines;
-using Oshpazim.Domain.Users;
+using Preppa.Api.Deadlines;
+using Preppa.Domain.Users;
 
-namespace Oshpazim.Api.Tests.Deadlines;
+namespace Preppa.Api.Tests.Deadlines;
 
 /// <summary>A bot text's amount: "72 000" in Uzbek and Russian, "72,000" in English (step 18, owner 2026-12-08).</summary>
 public sealed class MoneyFormatTests

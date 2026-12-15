@@ -2,17 +2,17 @@ using System.Globalization;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Customers;
-using Oshpazim.Api.Deadlines;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Api.Tests.Telegram;
-using Oshpazim.Infrastructure.Menus;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Auth;
+using Preppa.Api.Customers;
+using Preppa.Api.Deadlines;
+using Preppa.Api.Tests.Customers;
+using Preppa.Api.Tests.Seed;
+using Preppa.Api.Tests.Telegram;
+using Preppa.Infrastructure.Menus;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Tests.Deadlines;
+namespace Preppa.Api.Tests.Deadlines;
 
 /// <summary>
 /// Step 7 helpers over <see cref="CustomerApi.SeedWorldAsync"/> (a cook with an open menu of today, IT Park address,
@@ -49,7 +49,7 @@ internal static class DeadlineWorld
     public static async Task PassDeadlineAsync(IServiceProvider services, long menuId)
     {
         await using var scope = services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
+        await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
             .Where(menu => menu.Id == menuId)
             .ExecuteUpdateAsync(set => set.SetProperty(menu => menu.DeadlineAt, DateTimeOffset.UtcNow.AddSeconds(-1)), Ct);
     }
@@ -57,7 +57,7 @@ internal static class DeadlineWorld
     public static async Task SetDeadlineAsync(IServiceProvider services, long menuId, DateTimeOffset deadline)
     {
         await using var scope = services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
+        await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
             .Where(menu => menu.Id == menuId)
             .ExecuteUpdateAsync(set => set.SetProperty(menu => menu.DeadlineAt, deadline), Ct);
     }
@@ -80,10 +80,10 @@ internal static class DeadlineWorld
         [.. (await Outbox.MessagesAsync(fixture.Factory, cook.BotId, cook.OwnerTelegramId))
             .Select(call => call.Field("text") ?? "")];
 
-    public static async Task<T> WithDbAsync<T>(IServiceProvider services, Func<OshpazimDbContext, Task<T>> read)
+    public static async Task<T> WithDbAsync<T>(IServiceProvider services, Func<PreppaDbContext, Task<T>> read)
     {
         await using var scope = services.CreateAsyncScope();
-        return await read(scope.ServiceProvider.GetRequiredService<OshpazimDbContext>());
+        return await read(scope.ServiceProvider.GetRequiredService<PreppaDbContext>());
     }
 
     public static string Today(CustomerWorld world, IServiceProvider services) =>

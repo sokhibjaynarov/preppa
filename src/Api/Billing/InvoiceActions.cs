@@ -1,16 +1,16 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Telegram.Platform;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Conventions;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Telegram;
+using Preppa.Api.Telegram.Platform;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Conventions;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Billing;
+namespace Preppa.Api.Billing;
 
 public enum InvoiceActionOutcome
 {
@@ -31,7 +31,7 @@ public sealed record InvoiceActionResult(InvoiceActionOutcome Outcome, Invoice? 
 /// Suspended and churned stay as the owner set them. The cook hears through the platform bot.
 /// </summary>
 public sealed class InvoiceActions(
-    OshpazimDbContext db, PlatformAlerts alerts, BillingMessages messages, AfterCommit afterCommit, TimeProvider time)
+    PreppaDbContext db, PlatformAlerts alerts, BillingMessages messages, AfterCommit afterCommit, TimeProvider time)
 {
     public async Task<InvoiceActionResult> MarkPaidAsync(long id, PaymentMethod method, long actorUserId, CancellationToken cancellationToken)
     {

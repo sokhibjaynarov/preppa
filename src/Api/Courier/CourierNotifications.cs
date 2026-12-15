@@ -1,18 +1,18 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Telegram.Outbox;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Infrastructure.Courier;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Telegram;
+using Preppa.Api.Telegram.Outbox;
+using Preppa.Domain.Cooks;
+using Preppa.Infrastructure.Courier;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Courier;
+namespace Preppa.Api.Courier;
 
 /// <summary>
 /// Step 13 decision 10 (SPEC "Kuryer" 4–5): the customers whose orders the courier just moved hear it from the cook's
 /// bot, one message per customer, in their own language, queued in the courier's transaction (so a press that moved
 /// nothing, or failed, sends nothing). Only customers the bot may write to; no address or phone in the text.
 /// </summary>
-public sealed class CourierNotifications(OshpazimDbContext db, BotTexts texts, BotOutbox outbox)
+public sealed class CourierNotifications(PreppaDbContext db, BotTexts texts, BotOutbox outbox)
 {
     public const string OnTheWay = "bot.order_on_the_way";
 

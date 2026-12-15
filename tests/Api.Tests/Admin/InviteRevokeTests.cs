@@ -3,24 +3,24 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Api.Tests.Telegram;
-using Oshpazim.Tests.Shared;
-using static Oshpazim.Api.Tests.Owner.StatsSeed;
-using static Oshpazim.Api.Tests.Telegram.TelegramUpdates;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Tests.Telegram;
+using Preppa.Tests.Shared;
+using static Preppa.Api.Tests.Owner.StatsSeed;
+using static Preppa.Api.Tests.Telegram.TelegramUpdates;
 
-namespace Oshpazim.Api.Tests.Admin;
+namespace Preppa.Api.Tests.Admin;
 
 /// <summary>
 /// Step 15, Task 4: the owner lists open invites and revokes one. The revoke is one conditional DELETE against the
 /// acceptance's conditional UPDATE, so a revoked token is simply unknown to the bot and a race has one winner. Invites
 /// are created by a silent support admin (no Telegram id): no owner alert for the cooks these tests register.
 /// </summary>
-[Collection(Oshpazim.Api.Tests.Billing.BillingCollection.Name)]
+[Collection(Preppa.Api.Tests.Billing.BillingCollection.Name)]
 public sealed class InviteRevokeTests(ApiPostgresFixture fixture)
 {
     private IServiceProvider Services => fixture.Services;

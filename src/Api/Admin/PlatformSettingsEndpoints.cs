@@ -3,15 +3,15 @@ using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Billing;
-using Oshpazim.Api.Owner;
-using Oshpazim.Api.Telegram.Platform;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Auth;
+using Preppa.Api.Billing;
+using Preppa.Api.Owner;
+using Preppa.Api.Telegram.Platform;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Admin;
+namespace Preppa.Api.Admin;
 
 /// <param name="TrialDays">Trial length for cooks who register from now on (a cook's own trial end never moves).</param>
 /// <param name="InvoiceDueDays">Payment term of an invoice, in days from its creation.</param>
@@ -37,7 +37,7 @@ public static class PlatformSettings
 
     public static readonly int[] FallbackWorkDays = [1, 2, 3, 4, 5];
 
-    public static async Task<int> TrialDaysAsync(OshpazimDbContext db, CancellationToken cancellationToken)
+    public static async Task<int> TrialDaysAsync(PreppaDbContext db, CancellationToken cancellationToken)
     {
         var value = await ValueAsync(db, TrialDaysKey, cancellationToken);
         // Step 11 allowed up to 365 days; a value stored then is read as today's maximum, not as the default.
@@ -48,7 +48,7 @@ public static class PlatformSettings
             : DefaultTrialDays;
     }
 
-    public static async Task<int[]> DefaultWorkDaysAsync(OshpazimDbContext db, CancellationToken cancellationToken)
+    public static async Task<int[]> DefaultWorkDaysAsync(PreppaDbContext db, CancellationToken cancellationToken)
     {
         var value = await ValueAsync(db, DefaultWorkDaysKey, cancellationToken);
         try
@@ -63,7 +63,7 @@ public static class PlatformSettings
         }
     }
 
-    public static async Task<PlatformSettingsDto> ReadAsync(OshpazimDbContext db, CancellationToken cancellationToken) => new(
+    public static async Task<PlatformSettingsDto> ReadAsync(PreppaDbContext db, CancellationToken cancellationToken) => new(
         await TrialDaysAsync(db, cancellationToken),
         await BillingSettings.DueDaysAsync(db, cancellationToken),
         (await NightlyOwnerReportJob.ReportTimeAsync(db, cancellationToken)).ToString("HH:mm", CultureInfo.InvariantCulture),
@@ -72,7 +72,7 @@ public static class PlatformSettings
     /// <summary>Distinct ISO weekdays, at least one.</summary>
     public static bool IsValidDays(int[] days) => days.Length is >= 1 and <= 7 && days.All(day => day is >= 1 and <= 7) && days.Distinct().Count() == days.Length;
 
-    private static Task<string?> ValueAsync(OshpazimDbContext db, string key, CancellationToken cancellationToken) =>
+    private static Task<string?> ValueAsync(PreppaDbContext db, string key, CancellationToken cancellationToken) =>
         db.Settings.AsNoTracking().Where(setting => setting.Key == key).Select(setting => (string?)setting.Value).SingleOrDefaultAsync(cancellationToken);
 }
 
@@ -90,11 +90,11 @@ public static class PlatformSettingsEndpoints
         return endpoints;
     }
 
-    private static Task<PlatformSettingsDto> GetAsync(OshpazimDbContext db, CancellationToken cancellationToken) =>
+    private static Task<PlatformSettingsDto> GetAsync(PreppaDbContext db, CancellationToken cancellationToken) =>
         PlatformSettings.ReadAsync(db, cancellationToken);
 
     private static async Task<Results<Ok<PlatformSettingsDto>, ValidationProblem>> PutAsync(
-        PlatformSettingsRequest request, ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken)
+        PlatformSettingsRequest request, ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
         if (request.TrialDays is not (>= 1 and <= PlatformSettings.MaxTrialDays))

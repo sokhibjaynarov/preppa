@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Users;
+namespace Preppa.Domain.Users;
 
 /// <summary>
 /// Telegram's <c>language_code</c> (an IETF tag such as <c>ru</c>, <c>ru-RU</c>, <c>uz</c>): only its primary subtag

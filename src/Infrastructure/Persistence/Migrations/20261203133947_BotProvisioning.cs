@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace Oshpazim.Infrastructure.Persistence.Migrations
+namespace Preppa.Infrastructure.Persistence.Migrations
 {
     /// <inheritdoc />
     public partial class BotProvisioning : Migration
@@ -12,8 +12,8 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
         private static readonly string[][] Templates =
         [
             ["platform.welcome",
-                "Assalomu alaykum! Bu Oshpazim — uy oshpazlari uchun buyurtma platformasi. Ro'yxatdan o'tsangiz, o'z botingiz bo'ladi: menyu ofis guruhiga chiqadi, buyurtmalar, bonus va qarzlar o'zi hisoblanadi.",
-                "Здравствуйте! Это Oshpazim — платформа заказов для домашних поваров. После регистрации у вас будет свой бот: меню выходит в группу офиса, заказы, бонусы и долги считаются сами."],
+                "Assalomu alaykum! Bu Preppa — uy oshpazlari uchun buyurtma platformasi. Ro'yxatdan o'tsangiz, o'z botingiz bo'ladi: menyu ofis guruhiga chiqadi, buyurtmalar, bonus va qarzlar o'zi hisoblanadi.",
+                "Здравствуйте! Это Preppa — платформа заказов для домашних поваров. После регистрации у вас будет свой бот: меню выходит в группу офиса, заказы, бонусы и долги считаются сами."],
             ["platform.register_button", "Ro'yxatdan o'tish", "Зарегистрироваться"],
             ["platform.registered",
                 "Tabriklaymiz, {name}! Siz ro'yxatdan o'tdingiz, sinov davri {trial_days} kun. Endi botingizni yarating: tugmani bosing va Telegram'da tasdiqlang.",
@@ -33,8 +33,8 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
                 "Siz admin panelga support sifatida qo'shildingiz.",
                 "Вы добавлены в админ-панель как support."],
             ["platform.help",
-                "Oshpazim: uy oshpazlari uchun buyurtma platformasi. /start — ro'yxatdan o'tish va botingiz holati. Savol bo'lsa, shu yerga yozing.",
-                "Oshpazim: платформа заказов для домашних поваров. /start — регистрация и статус вашего бота. Если есть вопрос, напишите сюда."],
+                "Preppa: uy oshpazlari uchun buyurtma platformasi. /start — ro'yxatdan o'tish va botingiz holati. Savol bo'lsa, shu yerga yozing.",
+                "Preppa: платформа заказов для домашних поваров. /start — регистрация и статус вашего бота. Если есть вопрос, напишите сюда."],
             ["owner.new_cook",
                 "Yangi oshpaz ro'yxatdan o'tdi: {name} (manba: {source}). Botini o'zingiz yaratmoqchi bo'lsangiz, tugmani bosing.",
                 "Зарегистрировался новый повар: {name} (источник: {source}). Чтобы создать его бота самому, нажмите кнопку."],

@@ -1,13 +1,13 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using static Oshpazim.Api.Tests.Owner.StatsSeed;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using static Preppa.Api.Tests.Owner.StatsSeed;
 
-namespace Oshpazim.Api.Tests.Owner;
+namespace Preppa.Api.Tests.Owner;
 
 /// <summary>
 /// Step 14, Task 7: the cook card's "Manzillar" tab. Last 30 days by menu date; shared addresses with orders and menus

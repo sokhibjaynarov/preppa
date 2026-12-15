@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Platform;
+namespace Preppa.Domain.Platform;
 
 /// <summary>Platform subscription plan. Prices are whole so'm.</summary>
 public sealed class Plan

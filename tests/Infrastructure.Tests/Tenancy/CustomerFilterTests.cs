@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Infrastructure.Tests.Tenancy;
+namespace Preppa.Infrastructure.Tests.Tenancy;
 
 /// <summary>
 /// Change 2: in a customer's own Mini App session the customer-owned tables show only that customer's rows, so an

@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Cooks;
+namespace Preppa.Domain.Cooks;
 
 /// <summary>
 /// One Bot API setting of a cook bot (SPEC "Oshpaz botini yaratish" step 5). Ordered: the webhook first, so the bot

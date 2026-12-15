@@ -5,13 +5,13 @@ using System.Text.Json;
 using System.Globalization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Infrastructure.Telegram.Bots;
+using Preppa.Api.Auth;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Telegram.Bots;
 
-namespace Oshpazim.Api.Admin;
+namespace Preppa.Api.Admin;
 
 public sealed record CreateInviteRequest(InviteType? Type);
 
@@ -43,7 +43,7 @@ public static class InviteEndpoints
         return endpoints;
     }
 
-    private static async Task<ActiveInviteList> ListAsync(OshpazimDbContext db, TimeProvider time, CancellationToken cancellationToken)
+    private static async Task<ActiveInviteList> ListAsync(PreppaDbContext db, TimeProvider time, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
         var cooks = db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking();
@@ -70,7 +70,7 @@ public static class InviteEndpoints
     /// row (type and expiry never change); the audit row commits with the delete, so a lost race writes nothing.
     /// </summary>
     private static async Task<Results<NoContent, NotFound>> RevokeAsync(
-        long id, ClaimsPrincipal user, OshpazimDbContext db, TimeProvider time, CancellationToken cancellationToken)
+        long id, ClaimsPrincipal user, PreppaDbContext db, TimeProvider time, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var info = await db.Invites.AsNoTracking().Where(invite => invite.Id == id)
@@ -106,7 +106,7 @@ public static class InviteEndpoints
     private static async Task<Results<Ok<InviteResponse>, BadRequest>> CreateAsync(
         CreateInviteRequest request,
         ClaimsPrincipal user,
-        OshpazimDbContext db,
+        PreppaDbContext db,
         PlatformBot platform,
         TimeProvider time,
         CancellationToken cancellationToken)

@@ -1,11 +1,11 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Domain.Delivery;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Auth;
+using Preppa.Domain.Delivery;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Cooks;
+namespace Preppa.Api.Cooks;
 
 /// <summary>A map point.</summary>
 public sealed record DeliveryPoint(double Lat, double Lng);
@@ -55,11 +55,11 @@ public static class CookDeliveryEndpoints
     {
         var group = endpoints.MapGroup("/api/cook").RequireCookTenant();
 
-        group.MapGet("delivery", async (ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken) =>
+        group.MapGet("delivery", async (ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken) =>
             TypedResults.Ok(ToResponse(await db.DeliveryTerms.AsNoTracking().FirstOrDefaultAsync(cancellationToken) ?? DeliveryTerms.Default(user.GetCookId()))));
 
         group.MapPut("delivery", async Task<Results<Ok<DeliveryTermsResponse>, ValidationProblem>> (
-            DeliveryTermsRequest request, ClaimsPrincipal user, OshpazimDbContext db, TimeProvider time, CancellationToken cancellationToken) =>
+            DeliveryTermsRequest request, ClaimsPrincipal user, PreppaDbContext db, TimeProvider time, CancellationToken cancellationToken) =>
         {
             var terms = await db.DeliveryTerms.FirstOrDefaultAsync(cancellationToken);
             var candidate = terms ?? DeliveryTerms.Default(user.GetCookId());

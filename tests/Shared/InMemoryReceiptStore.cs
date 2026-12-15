@@ -1,8 +1,8 @@
 using System.Collections.Concurrent;
-using Oshpazim.Infrastructure.Images;
-using Oshpazim.Infrastructure.Receipts;
+using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Receipts;
 
-namespace Oshpazim.Tests.Shared;
+namespace Preppa.Tests.Shared;
 
 /// <summary>
 /// The private receipts bucket for tests: encrypted objects in memory, with R2 outages on demand. Outages are set per key

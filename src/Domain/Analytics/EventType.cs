@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Analytics;
+namespace Preppa.Domain.Analytics;
 
 public enum EventType
 {

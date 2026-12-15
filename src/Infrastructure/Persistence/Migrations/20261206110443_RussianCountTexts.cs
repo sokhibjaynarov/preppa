@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace Oshpazim.Infrastructure.Persistence.Migrations
+namespace Preppa.Infrastructure.Persistence.Migrations
 {
     /// <summary>
     /// Step 15 review: Russian bot texts with a count read right for any number ("до бесплатной доставки ещё 1", "пробный

@@ -1,6 +1,6 @@
-using Oshpazim.Domain.Platform;
+using Preppa.Domain.Platform;
 
-namespace Oshpazim.Api.Admin;
+namespace Preppa.Api.Admin;
 
 /// <summary>
 /// The latest webhook health check of one bot (<c>webhook_checks</c>, written every 5 minutes by

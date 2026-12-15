@@ -1,9 +1,9 @@
 using System.Net;
 using System.Net.Sockets;
 using Amazon.S3;
-using Oshpazim.Infrastructure.Images;
+using Preppa.Infrastructure.Images;
 
-namespace Oshpazim.Infrastructure.Tests.Images;
+namespace Preppa.Infrastructure.Tests.Images;
 
 /// <summary>
 /// A failed R2 call must surface as <see cref="ImageStoreUnavailableException"/> (the API answers 503), never as an

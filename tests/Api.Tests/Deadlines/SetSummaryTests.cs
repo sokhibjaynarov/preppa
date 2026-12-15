@@ -1,12 +1,12 @@
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Api.Deadlines;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Domain.Users;
-using static Oshpazim.Api.Tests.Deadlines.DeadlineWorld;
+using Preppa.Api.Cooks;
+using Preppa.Api.Deadlines;
+using Preppa.Api.Tests.Customers;
+using Preppa.Domain.Users;
+using static Preppa.Api.Tests.Deadlines.DeadlineWorld;
 
-namespace Oshpazim.Api.Tests.Deadlines;
+namespace Preppa.Api.Tests.Deadlines;
 
 /// <summary>
 /// Step 17 summary (SPEC "Setlar" → "Xulosa va ro'yxatlar"): sold sets, the kitchen total per dish with its sources

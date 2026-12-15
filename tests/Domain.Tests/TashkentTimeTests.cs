@@ -1,6 +1,6 @@
-using Oshpazim.Domain;
+using Preppa.Domain;
 
-namespace Oshpazim.Domain.Tests;
+namespace Preppa.Domain.Tests;
 
 public sealed class TashkentTimeTests
 {

@@ -8,16 +8,16 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Api.Tests.Auth;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Tests.Shared;
+using Preppa.Api.Auth;
+using Preppa.Api.Cooks;
+using Preppa.Api.Tests.Auth;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Tests.Shared;
 
-namespace Oshpazim.Api.Tests.Customers;
+namespace Preppa.Api.Tests.Customers;
 
 /// <summary>
 /// SPEC acceptance: a profile the cook added by phone is merged with the person's Mini App profile once they
@@ -77,7 +77,7 @@ public sealed class PhoneMergeTests(ApiPostgresFixture fixture)
         Assert.NotNull(verifiedAt);
 
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var profile = await db.CookCustomers.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking()
             .SingleAsync(c => c.Id == phoneCustomer.CookCustomerId, Ct);
         Assert.Equal(session.UserId, profile.UserId);
@@ -310,7 +310,7 @@ public sealed class PhoneMergeTests(ApiPostgresFixture fixture)
         // The request was started 10 minutes and 1 second ago.
         await using (var scope = fixture.Services.CreateAsyncScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+            var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
             var updated = await db.Database.ExecuteSqlAsync($"""
                 UPDATE phone_verification_requests
                 SET expires_at = expires_at - interval '10 minutes 1 second',
@@ -442,7 +442,7 @@ public sealed class PhoneMergeTests(ApiPostgresFixture fixture)
         Assert.NotNull(Assert.Single(await VerifiedAtAsync(session.UserId, cook.BotId)));
 
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var ownProfile = await db.CookCustomers.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking()
             .SingleAsync(c => c.Id == ownProfileId, Ct);
         Assert.Equal(session.UserId, ownProfile.UserId);
@@ -647,7 +647,7 @@ public sealed class PhoneMergeTests(ApiPostgresFixture fixture)
         SeededPhoneCustomer phoneCustomer, long telegramUserId, IServiceProvider services)
     {
         await using var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var profileUserId = await db.CookCustomers.IgnoreQueryFilters([TenantFilter.Name])
             .Where(c => c.Id == phoneCustomer.CookCustomerId).Select(c => c.UserId).SingleAsync(Ct);
         var deletedAt = await db.Users.IgnoreQueryFilters([TenantFilter.Name])
@@ -663,7 +663,7 @@ public sealed class PhoneMergeTests(ApiPostgresFixture fixture)
     private async Task<string?> TelegramUserPhoneAsync(long userId)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         return await db.Users.IgnoreQueryFilters([TenantFilter.Name])
             .Where(u => u.Id == userId).Select(u => u.Phone).SingleAsync(Ct);
     }
@@ -672,7 +672,7 @@ public sealed class PhoneMergeTests(ApiPostgresFixture fixture)
     private async Task<DateTimeOffset?[]> VerifiedAtAsync(long userId, long botId)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var rows = await db.Database.SqlQuery<DateTimeOffset?>($"""
             SELECT verified_at AS "Value" FROM phone_verification_requests
             WHERE user_id = {userId} AND bot_id = {botId}
@@ -683,7 +683,7 @@ public sealed class PhoneMergeTests(ApiPostgresFixture fixture)
     private async Task DisableBotAsync(long botId)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         await db.Database.ExecuteSqlAsync($"UPDATE cook_bots SET status = 'disabled' WHERE bot_id = {botId}", Ct);
     }
 

@@ -1,14 +1,14 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Auth;
+using Preppa.Domain;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Admin;
+namespace Preppa.Api.Admin;
 
 public sealed record CookSharedAddressDto(
     long Id,
@@ -40,7 +40,7 @@ public static class AdminCookAddressEndpoints
     }
 
     private static async Task<Results<Ok<CookAddressesResponse>, NotFound>> GetAsync(
-        long id, ClaimsPrincipal user, PlatformStats stats, OshpazimDbContext db, CancellationToken cancellationToken)
+        long id, ClaimsPrincipal user, PlatformStats stats, PreppaDbContext db, CancellationToken cancellationToken)
     {
         if (!await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).AnyAsync(cook => cook.Id == id, cancellationToken))
         {

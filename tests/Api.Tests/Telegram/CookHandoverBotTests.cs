@@ -3,22 +3,22 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Tests.Admin;
-using Oshpazim.Api.Tests.Auth;
-using Oshpazim.Api.Tests.Owner;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Tests.Shared;
-using static Oshpazim.Api.Tests.Admin.HandoverSeed;
-using static Oshpazim.Api.Tests.Owner.StatsSeed;
-using static Oshpazim.Api.Tests.Telegram.TelegramUpdates;
+using Preppa.Api.Auth;
+using Preppa.Api.Tests.Admin;
+using Preppa.Api.Tests.Auth;
+using Preppa.Api.Tests.Owner;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Tests.Shared;
+using static Preppa.Api.Tests.Admin.HandoverSeed;
+using static Preppa.Api.Tests.Owner.StatsSeed;
+using static Preppa.Api.Tests.Telegram.TelegramUpdates;
 
-namespace Oshpazim.Api.Tests.Telegram;
+namespace Preppa.Api.Tests.Telegram;
 
 /// <summary>
 /// Cook handover PR2 (docs/superpowers/specs/2026-12-10-cook-handover.md §2 "Oshpaz", §4 "Topshirish", §13a): the
@@ -218,8 +218,8 @@ public sealed class CookHandoverBotTests(ApiPostgresFixture fixture)
     public async Task HandoverContact_TrialLength_FollowsTheSetting_NotAFixedFourteen()
     {
         var saved = await WithDbAsync(Services, db => db.Settings.AsNoTracking()
-            .Where(setting => setting.Key == Oshpazim.Api.Admin.PlatformSettings.TrialDaysKey).Select(setting => setting.Value).SingleOrDefaultAsync(Ct));
-        await WithDbAsync(Services, async db => await Oshpazim.Api.Billing.BillingSettings.SetAsync(db, Oshpazim.Api.Admin.PlatformSettings.TrialDaysKey, "9", Ct));
+            .Where(setting => setting.Key == Preppa.Api.Admin.PlatformSettings.TrialDaysKey).Select(setting => setting.Value).SingleOrDefaultAsync(Ct));
+        await WithDbAsync(Services, async db => await Preppa.Api.Billing.BillingSettings.SetAsync(db, Preppa.Api.Admin.PlatformSettings.TrialDaysKey, "9", Ct));
         try
         {
             var (cookId, _, link) = await OpenLinkAsync();
@@ -237,11 +237,11 @@ public sealed class CookHandoverBotTests(ApiPostgresFixture fixture)
             {
                 if (saved is null)
                 {
-                    await db.Settings.Where(setting => setting.Key == Oshpazim.Api.Admin.PlatformSettings.TrialDaysKey).ExecuteDeleteAsync(CancellationToken.None);
+                    await db.Settings.Where(setting => setting.Key == Preppa.Api.Admin.PlatformSettings.TrialDaysKey).ExecuteDeleteAsync(CancellationToken.None);
                 }
                 else
                 {
-                    await Oshpazim.Api.Billing.BillingSettings.SetAsync(db, Oshpazim.Api.Admin.PlatformSettings.TrialDaysKey, saved, CancellationToken.None);
+                    await Preppa.Api.Billing.BillingSettings.SetAsync(db, Preppa.Api.Admin.PlatformSettings.TrialDaysKey, saved, CancellationToken.None);
                 }
             });
         }
@@ -514,6 +514,6 @@ public sealed class CookHandoverBotTests(ApiPostgresFixture fixture)
         Assert.DoesNotContain("newbot", alert.Json("reply_markup")?.ToJsonString() ?? "", StringComparison.Ordinal);
     }
 
-    private static Task<int> Api_TrialDaysAsync(Infrastructure.Persistence.OshpazimDbContext db) =>
-        Oshpazim.Api.Admin.PlatformSettings.TrialDaysAsync(db, Ct);
+    private static Task<int> Api_TrialDaysAsync(Infrastructure.Persistence.PreppaDbContext db) =>
+        Preppa.Api.Admin.PlatformSettings.TrialDaysAsync(db, Ct);
 }

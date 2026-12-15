@@ -8,18 +8,18 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Api.Tests.Owner;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using static Oshpazim.Api.Tests.Deadlines.DeadlineWorld;
+using Preppa.Api.Auth;
+using Preppa.Api.Tests.Customers;
+using Preppa.Api.Tests.Owner;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using static Preppa.Api.Tests.Deadlines.DeadlineWorld;
 
-namespace Oshpazim.Api.Tests.Impersonation;
+namespace Preppa.Api.Tests.Impersonation;
 
 /// <summary>
 /// "Oshpaz nomidan kirish" (SPEC "Rollar, kirish va xavfsizlik"; step 14 plan decisions 1–5): an admin starts a session

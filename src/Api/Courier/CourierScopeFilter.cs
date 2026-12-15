@@ -1,10 +1,10 @@
 using Microsoft.AspNetCore.Http.HttpResults;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Infrastructure.Courier;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Cooks;
+using Preppa.Infrastructure.Courier;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Courier;
+namespace Preppa.Api.Courier;
 
 /// <summary>
 /// The courier's only credential (step 13 decision 4): the link token in <see cref="Header"/>, never in the API URL,
@@ -29,7 +29,7 @@ public sealed class CourierScopeFilter(TimeProvider clock, CourierMissLimiter mi
         var http = context.HttpContext;
         var services = http.RequestServices;
         var token = http.Request.Headers[Header].ToString();
-        var scope = await CourierLinks.FindActiveAsync(services.GetRequiredService<OshpazimDbContext>(), token, clock.GetUtcNow(), http.RequestAborted);
+        var scope = await CourierLinks.FindActiveAsync(services.GetRequiredService<PreppaDbContext>(), token, clock.GetUtcNow(), http.RequestAborted);
         if (scope is null)
         {
             return misses.TryTake()

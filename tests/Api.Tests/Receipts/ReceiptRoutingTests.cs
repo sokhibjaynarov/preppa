@@ -1,7 +1,7 @@
-using Oshpazim.Api.Tests.Telegram;
-using Oshpazim.Domain.Platform;
+using Preppa.Api.Tests.Telegram;
+using Preppa.Domain.Platform;
 
-namespace Oshpazim.Api.Tests.Receipts;
+namespace Preppa.Api.Tests.Receipts;
 
 /// <summary>
 /// Cook-facing receipt notices go through <c>CookMessenger</c> (SPEC "Oshpazga xabarlar qaysi botdan");

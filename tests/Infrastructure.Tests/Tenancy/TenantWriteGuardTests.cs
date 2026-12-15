@@ -1,12 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Infrastructure.Tests.Tenancy;
+namespace Preppa.Infrastructure.Tests.Tenancy;
 
 /// <summary>A cook-scoped context can only write its own cook's rows.</summary>
 public sealed class TenantWriteGuardTests(PostgresFixture fixture)

@@ -3,18 +3,18 @@ using System.Net.Http.Json;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Addresses;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Api.Tests.Cooks;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Api.Tests.Deadlines;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Addresses;
+using Preppa.Api.Auth;
+using Preppa.Api.Cooks;
+using Preppa.Api.Tests.Cooks;
+using Preppa.Api.Tests.Customers;
+using Preppa.Api.Tests.Deadlines;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Tests.Isolation;
+namespace Preppa.Api.Tests.Isolation;
 
 /// <summary>
 /// SPEC acceptance: a cook's token asking for another cook's menu, order or customer gets 404. Plan decision 12 (step 9):
@@ -313,7 +313,7 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
         var homeId = (await home.Content.ReadFromJsonAsync<PersonalAddressResponse>(CookApi.Json, Ct))!.Id;
 
         await using var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         await db.Addresses.IgnoreQueryFilters().Where(row => row.CookId == world.Cook.CookId && row.Kind == AddressKind.Shared)
             .ExecuteUpdateAsync(set => set.SetProperty(row => row.Name, row => Sentinel + "-" + row.Name), Ct);
         await db.Dishes.IgnoreQueryFilters().Where(row => row.CookId == world.Cook.CookId)
@@ -345,7 +345,7 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
     internal static async Task<string> SnapshotAsync(IServiceProvider services, Victim victim)
     {
         await using var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var cookId = victim.World.Cook.CookId;
         var addresses = await db.Addresses.IgnoreQueryFilters().AsNoTracking().Where(row => row.CookId == cookId).OrderBy(row => row.Id)
             .Select(row => $"{row.Name}|{row.AddressText}|{row.Active}").ToListAsync(Ct);

@@ -1,8 +1,8 @@
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Deadlines;
-using Oshpazim.Domain.Cooks;
+using Preppa.Api.Auth;
+using Preppa.Api.Deadlines;
+using Preppa.Domain.Cooks;
 
-namespace Oshpazim.Api.Addresses;
+namespace Preppa.Api.Addresses;
 
 /// <summary>A customer's personal address as the cook sees it (panel only; never in the admin API or owner-bot).</summary>
 /// <param name="Hidden">

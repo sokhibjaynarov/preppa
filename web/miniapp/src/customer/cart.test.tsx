@@ -124,7 +124,7 @@ describe('cart card transfer (step 16)', () => {
   it('offers no "Karta" when the cook set no card, and a card left in the cart becomes cash', async () => {
     const user = userEvent.setup()
     // A cart kept from before the cook removed their card.
-    sessionStorage.setItem('oshpazim.cart.42.5', JSON.stringify({ lines: { 11: 1 }, comment: '', paymentMethod: 'card', clientRequestId: null, editingOrderId: null, original: {}, addressId: null }))
+    sessionStorage.setItem('preppa.cart.42.5', JSON.stringify({ lines: { 11: 1 }, comment: '', paymentMethod: 'card', clientRequestId: null, editingOrderId: null, original: {}, addressId: null }))
     const { api, calls } = fakeApi({
       'GET /api/customer/me': me(),
       'GET /api/customer/menus/5': customerMenu(),

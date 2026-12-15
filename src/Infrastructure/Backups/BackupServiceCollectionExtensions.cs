@@ -1,11 +1,11 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
-namespace Oshpazim.Infrastructure.Backups;
+namespace Preppa.Infrastructure.Backups;
 
 public static class BackupServiceCollectionExtensions
 {
-    public static IServiceCollection AddOshpazimBackups(this IServiceCollection services)
+    public static IServiceCollection AddPreppaBackups(this IServiceCollection services)
     {
         services.AddOptions<BackupOptions>()
             .BindConfiguration(BackupOptions.SectionName)

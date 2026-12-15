@@ -3,20 +3,20 @@ using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Api.Tests.Impersonation;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using static Oshpazim.Api.Tests.Deadlines.DeadlineWorld;
+using Preppa.Api.Cooks;
+using Preppa.Api.Tests.Customers;
+using Preppa.Api.Tests.Impersonation;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using static Preppa.Api.Tests.Deadlines.DeadlineWorld;
 
-namespace Oshpazim.Api.Tests.Cooks;
+namespace Preppa.Api.Tests.Cooks;
 
 /// <summary>
 /// "Mijozlar" (design approved 2026-12-09): every row of the list and the customer card carry the default address's
@@ -198,7 +198,7 @@ public sealed class CustomerListStatsTests(ApiPostgresFixture fixture)
     private async Task AddOrderAsync(CustomerWorld world, SeededCustomer customer, DateOnly date, OrderStatus status)
     {
         await using var scope = Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var menu = await db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
             .FirstOrDefaultAsync(row => row.CookId == world.Cook.CookId && row.Date == date, Ct);
         if (menu is null)
@@ -219,14 +219,14 @@ public sealed class CustomerListStatsTests(ApiPostgresFixture fixture)
     private async Task SetDefaultAddressAsync(long profileId, long addressId)
     {
         await using var scope = Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().CookCustomers.IgnoreQueryFilters([TenantFilter.Name])
+        await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().CookCustomers.IgnoreQueryFilters([TenantFilter.Name])
             .Where(profile => profile.Id == profileId).ExecuteUpdateAsync(set => set.SetProperty(profile => profile.DefaultAddressId, addressId), Ct);
     }
 
     private async Task<long> PersonalAddressAsync(CustomerWorld world, long profileId)
     {
         await using var scope = Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var address = new Address
         {
             CookId = world.Cook.CookId, Kind = AddressKind.Personal, CookCustomerId = profileId, Name = PersonalName, Lat = 41.2995, Lng = 69.2401,

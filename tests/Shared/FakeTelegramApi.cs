@@ -5,7 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace Oshpazim.Tests.Shared;
+namespace Preppa.Tests.Shared;
 
 /// <summary>One Bot API request the fake received. <see cref="Fields"/> holds each parameter as JSON text.</summary>
 public sealed record TelegramCall(

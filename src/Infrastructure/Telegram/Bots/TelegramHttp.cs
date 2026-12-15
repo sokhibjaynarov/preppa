@@ -1,4 +1,4 @@
-namespace Oshpazim.Infrastructure.Telegram.Bots;
+namespace Preppa.Infrastructure.Telegram.Bots;
 
 /// <summary>
 /// The one <see cref="HttpClient"/> for Bot API calls. Deliberately not from <c>IHttpClientFactory</c>: its logging

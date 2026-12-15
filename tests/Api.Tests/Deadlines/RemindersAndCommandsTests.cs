@@ -2,15 +2,15 @@ using System.Globalization;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Api.Deadlines;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Api.Tests.Telegram;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using static Oshpazim.Api.Tests.Deadlines.DeadlineWorld;
+using Preppa.Api.Cooks;
+using Preppa.Api.Deadlines;
+using Preppa.Api.Tests.Customers;
+using Preppa.Api.Tests.Telegram;
+using Preppa.Domain.Menus;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using static Preppa.Api.Tests.Deadlines.DeadlineWorld;
 
-namespace Oshpazim.Api.Tests.Deadlines;
+namespace Preppa.Api.Tests.Deadlines;
 
 /// <summary>
 /// DeadlineReminders (30 minutes: the cook; 15 minutes: customers who asked for it), the cook's <c>/today</c> and

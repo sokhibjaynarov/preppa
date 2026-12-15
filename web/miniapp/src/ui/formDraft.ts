@@ -10,7 +10,7 @@ const TTL_MS = 30 * 60_000
 
 type Stored = { addressId: number | null; values: Record<string, string>; savedAt: number }
 
-const key = (role: 'cook' | 'customer') => `oshpazim.addressDraft.${role}`
+const key = (role: 'cook' | 'customer') => `preppa.addressDraft.${role}`
 
 function readLocal(name: string): string | null {
   try {

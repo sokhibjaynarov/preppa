@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 using Telegram.Bot;
 using Telegram.Bot.Exceptions;
 
-namespace Oshpazim.Infrastructure.Telegram.Bots;
+namespace Preppa.Infrastructure.Telegram.Bots;
 
 /// <summary>
 /// Every Bot API call goes through here (SPEC "Texnik qoidalar"): a queue per bot (token bucket) and per chat

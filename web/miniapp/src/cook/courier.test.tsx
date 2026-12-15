@@ -22,7 +22,7 @@ vi.mock('../telegram/sdk.ts', async (original) => ({
   },
 }))
 
-const url = 'https://app.oshpazim.uz/c/AbCdEfGhIjKlMnOpQrStUvWxYz012-_9'
+const url = 'https://app.preppa.uz/c/AbCdEfGhIjKlMnOpQrStUvWxYz012-_9'
 
 /** The owner's write session of "Oshpaz nomidan kirish" (step 14). */
 const writing: Impersonation = { cookName: 'Malika opa', canWrite: true, expiresAt: '2099-01-01T00:00:00Z', end: () => Promise.resolve() }

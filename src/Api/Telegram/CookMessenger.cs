@@ -1,14 +1,14 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Telegram.Outbox;
-using Oshpazim.Api.Telegram.Platform;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Infrastructure.Telegram.Bots;
+using Preppa.Api.Telegram.Outbox;
+using Preppa.Api.Telegram.Platform;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Telegram.Bots;
 using Telegram.Bot.Types.ReplyMarkups;
 
-namespace Oshpazim.Api.Telegram;
+namespace Preppa.Api.Telegram;
 
 /// <summary>
 /// The cook's day-to-day messages (SPEC "Telegram bot" → "Oshpazga xabarlar qaysi botdan"; owner, 2026-12-07): the
@@ -20,7 +20,7 @@ namespace Oshpazim.Api.Telegram;
 /// Queued in the caller's transaction (<see cref="BotOutbox"/>).
 /// </summary>
 public sealed class CookMessenger(
-    OshpazimDbContext db, BotTexts texts, BotOutbox outbox, PlatformBot platform, SupportContact support, TimeProvider time)
+    PreppaDbContext db, BotTexts texts, BotOutbox outbox, PlatformBot platform, SupportContact support, TimeProvider time)
 {
     /// <summary>How often the platform bot repeats the hint.</summary>
     public static readonly TimeSpan HintInterval = TimeSpan.FromHours(24);

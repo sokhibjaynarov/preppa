@@ -1,8 +1,8 @@
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Telegram.Platform;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Telegram;
+using Preppa.Api.Telegram.Platform;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Owner;
+namespace Preppa.Api.Owner;
 
 /// <summary>
 /// An owner alert that repeats at most once per interval (<see cref="AlertThrottles"/>, 7-qadam dedupe), queued in
@@ -21,7 +21,7 @@ public static class ThrottledOwnerAlert
         CancellationToken cancellationToken,
         params (string Name, string Value)[] values)
     {
-        var db = services.GetRequiredService<OshpazimDbContext>();
+        var db = services.GetRequiredService<PreppaDbContext>();
         var now = services.GetRequiredService<TimeProvider>().GetUtcNow();
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         if (!await AlertThrottles.TryTakeAsync(db, throttleKey, now, interval, cancellationToken))

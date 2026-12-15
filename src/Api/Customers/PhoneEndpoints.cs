@@ -1,12 +1,12 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Auth;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Customers;
+namespace Preppa.Api.Customers;
 
 /// <param name="Status">Always <see cref="PendingStatus"/>.</param>
 /// <param name="ExpiresAt">The user's contact must reach the cook's bot before this time.</param>
@@ -34,7 +34,7 @@ public static class PhoneEndpoints
     // No body parameter: whatever the client sends (a contact, a phone) is never read.
     private static async Task<Results<Accepted<PhoneVerificationPendingResponse>, UnauthorizedHttpResult>> StartAsync(
         ClaimsPrincipal user,
-        OshpazimDbContext db,
+        PreppaDbContext db,
         TimeProvider time,
         ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
@@ -47,7 +47,7 @@ public static class PhoneEndpoints
             .AnyAsync(bot => bot.BotId == botId && bot.Status == CookBotStatus.Active, cancellationToken);
         if (!botIsActive)
         {
-            loggerFactory.CreateLogger("Oshpazim.Api.Customers.PhoneVerification").LogInformation(
+            loggerFactory.CreateLogger("Preppa.Api.Customers.PhoneVerification").LogInformation(
                 "Phone verification start rejected for user {UserId}: bot {BotId} is unknown or inactive.", userId, botId);
             return TypedResults.Unauthorized();
         }

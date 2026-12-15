@@ -1,12 +1,12 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Telegram.Outbox;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Infrastructure.Telegram.Bots;
+using Preppa.Api.Telegram.Outbox;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Telegram.Bots;
 using Telegram.Bot.Types.ReplyMarkups;
 
-namespace Oshpazim.Api.Telegram.Platform;
+namespace Preppa.Api.Telegram.Platform;
 
 /// <summary>Builds a message's buttons in the recipient's language (or returns null for none).</summary>
 public delegate Task<ReplyMarkup?> MarkupFactory(Language language, CancellationToken cancellationToken);
@@ -16,7 +16,7 @@ public delegate Task<ReplyMarkup?> MarkupFactory(Language language, Cancellation
 /// owner, each in the recipient's language. Queued in the caller's transaction (<see cref="BotOutbox"/>), so an alert
 /// is sent exactly when its change commits, and retried until Telegram takes it.
 /// </summary>
-public sealed class PlatformAlerts(OshpazimDbContext db, BotTexts texts, BotOutbox outbox, PlatformBot platform)
+public sealed class PlatformAlerts(PreppaDbContext db, BotTexts texts, BotOutbox outbox, PlatformBot platform)
 {
     public async Task NotifyOwnersAsync(
         string key,

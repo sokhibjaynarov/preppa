@@ -1,11 +1,11 @@
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Api.Tests.Telegram;
-using Oshpazim.Domain.Users;
-using static Oshpazim.Api.Tests.Deadlines.DeadlineWorld;
+using Preppa.Api.Tests.Customers;
+using Preppa.Api.Tests.Telegram;
+using Preppa.Domain.Users;
+using static Preppa.Api.Tests.Deadlines.DeadlineWorld;
 
-namespace Oshpazim.Api.Tests.Courier;
+namespace Preppa.Api.Tests.Courier;
 
 /// <summary>
 /// Step 13 decision 10 (SPEC "Kuryer" 4–5): "Yo'lga chiqdim" and "Yetkazildi" tell each customer whose order moved,

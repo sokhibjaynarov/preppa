@@ -2,13 +2,13 @@ using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Auth;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Admin;
+namespace Preppa.Api.Admin;
 
 /// <summary>Never a phone: the list is for choosing whom to demote or remove.</summary>
 public sealed record AdminUserDto(long Id, string Name, string? Username, AdminRole Role, DateTimeOffset CreatedAt, bool IsSelf);
@@ -38,7 +38,7 @@ public static class AdminRoster
     /// <param name="callerUserId"><c>users.id</c> of the owner who acts; they never change themselves.</param>
     /// <param name="adminId"><c>admin_users.id</c> of the target.</param>
     public static async Task<AdminChange> ChangeRoleAsync(
-        OshpazimDbContext db, long callerUserId, long adminId, AdminRole role, CancellationToken cancellationToken)
+        PreppaDbContext db, long callerUserId, long adminId, AdminRole role, CancellationToken cancellationToken)
     {
         var (target, owners) = await LockAsync(db, adminId, cancellationToken);
         if (target is null)
@@ -68,7 +68,7 @@ public static class AdminRoster
     }
 
     public static async Task<AdminChange> RemoveAsync(
-        OshpazimDbContext db, long callerUserId, long adminId, CancellationToken cancellationToken)
+        PreppaDbContext db, long callerUserId, long adminId, CancellationToken cancellationToken)
     {
         var (target, owners) = await LockAsync(db, adminId, cancellationToken);
         if (target is null)
@@ -92,7 +92,7 @@ public static class AdminRoster
         return AdminChange.Done;
     }
 
-    private static async Task<(AdminUser? Target, int Owners)> LockAsync(OshpazimDbContext db, long adminId, CancellationToken cancellationToken)
+    private static async Task<(AdminUser? Target, int Owners)> LockAsync(PreppaDbContext db, long adminId, CancellationToken cancellationToken)
     {
         await db.Database.ExecuteSqlAsync(
             $"SELECT id FROM admin_users WHERE role = 'owner' OR id = {adminId} ORDER BY id FOR UPDATE", cancellationToken);
@@ -128,7 +128,7 @@ public static class AdminUserEndpoints
         return endpoints;
     }
 
-    private static async Task<AdminUserList> ListAsync(ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken)
+    private static async Task<AdminUserList> ListAsync(ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken)
     {
         var self = user.GetUserId();
         var rows = await (
@@ -141,7 +141,7 @@ public static class AdminUserEndpoints
     }
 
     private static async Task<IResult> ChangeRoleAsync(
-        long id, AdminRoleRequest request, ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken)
+        long id, AdminRoleRequest request, ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken)
     {
         if (!Enum.TryParse<AdminRole>(request.Role, ignoreCase: true, out var role) || !Enum.IsDefined(role) || request.Role!.All(char.IsAsciiDigit))
         {
@@ -154,7 +154,7 @@ public static class AdminUserEndpoints
         return Respond(result, "role");
     }
 
-    private static async Task<IResult> RemoveAsync(long id, ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken)
+    private static async Task<IResult> RemoveAsync(long id, ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var result = await AdminRoster.RemoveAsync(db, user.GetUserId(), id, cancellationToken);

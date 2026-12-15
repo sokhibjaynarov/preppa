@@ -1,13 +1,13 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Infrastructure.Audit;
-using Oshpazim.Infrastructure.Orders;
-using Oshpazim.Infrastructure.Persistence.Views;
-using Oshpazim.Infrastructure.Reports;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Analytics;
+using Preppa.Infrastructure.Audit;
+using Preppa.Infrastructure.Orders;
+using Preppa.Infrastructure.Persistence.Views;
+using Preppa.Infrastructure.Reports;
 
-namespace Oshpazim.Infrastructure.Tests.Orders;
+namespace Preppa.Infrastructure.Tests.Orders;
 
 /// <summary>
 /// Step 10 acceptance 10: a random run of orders, closes, payments by total amount, post-close edits and cancels.
@@ -189,7 +189,7 @@ public sealed class DebtInvariantTests(PostgresFixture fixture)
         return true;
     }
 
-    private static Task<long> LedgerAsync(Persistence.OshpazimDbContext db, long customer) =>
+    private static Task<long> LedgerAsync(Persistence.PreppaDbContext db, long customer) =>
         db.LedgerEntries.Where(entry => entry.CookCustomerId == customer).SumAsync(entry => entry.Amount, Ct);
 
     /// <summary>A random not-cancelled order: of a closed menu only, or of any menu that is not delivered.</summary>

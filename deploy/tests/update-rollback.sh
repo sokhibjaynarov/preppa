@@ -12,16 +12,16 @@ set -euo pipefail
 api_image="$1"
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 registry="localhost:5000"
-project="oshpazim-rollback-test"
+project="preppa-rollback-test"
 home="$(mktemp -d)"
 build="$(mktemp -d)"
-registry_container="oshpazim-test-registry-$$"
+registry_container="preppa-test-registry-$$"
 a=$(openssl rand -hex 20) b=$(openssl rand -hex 20) c=$(openssl rand -hex 20)
 
 compose_down() {
   for release in "$home"/releases/*/; do
     [ -f "$release/docker-compose.yml" ] || continue
-    IMAGE_TAG=x OSHPAZIM_REGISTRY="$registry" docker compose -p "$project" --env-file "$home/.env" \
+    IMAGE_TAG=x PREPPA_REGISTRY="$registry" docker compose -p "$project" --env-file "$home/.env" \
       -f "$release/docker-compose.yml" -f "$home/override.yml" down --volumes >/dev/null 2>&1 || true
     break
   done
@@ -35,7 +35,7 @@ cleanup() {
   compose_down
   docker rm --force "$registry_container" >/dev/null 2>&1 || true
   for tag in "$a" "$b" "$c"; do
-    docker image rm "$registry/oshpazim-api:$tag" "$registry/oshpazim-caddy:$tag" >/dev/null 2>&1 || true
+    docker image rm "$registry/preppa-api:$tag" "$registry/preppa-caddy:$tag" >/dev/null 2>&1 || true
   done
   docker run --rm -v "$home:/work" --entrypoint sh "$api_image" -c 'rm -rf /work/backups/*' >/dev/null 2>&1 || true
   rm -rf "$home" "$build"
@@ -47,8 +47,8 @@ step() { printf '\n== %s\n' "$*"; }
 check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; exit 1; fi; }
 running_api() { docker inspect --format '{{.Config.Image}}' "$project-api-1"; }
 update() {
-  OSHPAZIM_HOME="$home" OSHPAZIM_REGISTRY="$registry" OSHPAZIM_PROJECT="$project" OSHPAZIM_TASHKENT_HHMM=2000 \
-    OSHPAZIM_COMPOSE_OVERRIDE="$home/override.yml" "$repo/deploy/prod/update.sh" "$@"
+  PREPPA_HOME="$home" PREPPA_REGISTRY="$registry" PREPPA_PROJECT="$project" PREPPA_TASHKENT_HHMM=2000 \
+    PREPPA_COMPOSE_OVERRIDE="$home/override.yml" "$repo/deploy/prod/update.sh" "$@"
 }
 
 step "registry and images"
@@ -58,22 +58,22 @@ for _ in $(seq 1 20); do curl --silent --fail http://localhost:5000/v2/ >/dev/nu
 # Caddy stand-in: the real Caddyfile without the frontend builds (routing, /api proxy and health are what is tested).
 cp "$repo/deploy/caddy/Caddyfile" "$build/Caddyfile"
 printf 'FROM caddy:2.11.9-alpine\nRUN mkdir -p /srv/app /srv/admin /srv/landing\nCOPY Caddyfile /etc/caddy/Caddyfile\n' >"$build/Dockerfile.caddy"
-docker build --quiet --file "$build/Dockerfile.caddy" --tag "$registry/oshpazim-caddy:$a" "$build" >/dev/null
+docker build --quiet --file "$build/Dockerfile.caddy" --tag "$registry/preppa-caddy:$a" "$build" >/dev/null
 
 # B: the deploy commands work, the API itself exits at start.
-printf '#!/bin/sh\ncase "$1" in backup|migrate|check-webhook) exec dotnet Oshpazim.Api.dll "$@" ;; esac\necho "broken release" >&2\nexit 1\n' >"$build/broken.sh"
+printf '#!/bin/sh\ncase "$1" in backup|migrate|check-webhook) exec dotnet Preppa.Api.dll "$@" ;; esac\necho "broken release" >&2\nexit 1\n' >"$build/broken.sh"
 printf 'FROM %s\nCOPY --chmod=755 broken.sh /broken.sh\nENTRYPOINT ["/broken.sh"]\n' "$api_image" >"$build/Dockerfile.broken"
-docker build --quiet --file "$build/Dockerfile.broken" --tag "$registry/oshpazim-api:$b" "$build" >/dev/null
+docker build --quiet --file "$build/Dockerfile.broken" --tag "$registry/preppa-api:$b" "$build" >/dev/null
 
-docker tag "$api_image" "$registry/oshpazim-api:$a"
-docker tag "$api_image" "$registry/oshpazim-api:$c"
-docker tag "$registry/oshpazim-caddy:$a" "$registry/oshpazim-caddy:$b"
-docker tag "$registry/oshpazim-caddy:$a" "$registry/oshpazim-caddy:$c"
+docker tag "$api_image" "$registry/preppa-api:$a"
+docker tag "$api_image" "$registry/preppa-api:$c"
+docker tag "$registry/preppa-caddy:$a" "$registry/preppa-caddy:$b"
+docker tag "$registry/preppa-caddy:$a" "$registry/preppa-caddy:$c"
 for tag in "$a" "$b" "$c"; do
-  docker push --quiet "$registry/oshpazim-api:$tag" >/dev/null
-  docker push --quiet "$registry/oshpazim-caddy:$tag" >/dev/null
+  docker push --quiet "$registry/preppa-api:$tag" >/dev/null
+  docker push --quiet "$registry/preppa-caddy:$tag" >/dev/null
   # Pulled by update.sh, not found locally.
-  docker image rm "$registry/oshpazim-api:$tag" "$registry/oshpazim-caddy:$tag" >/dev/null
+  docker image rm "$registry/preppa-api:$tag" "$registry/preppa-caddy:$tag" >/dev/null
 done
 
 step "server home"
@@ -84,8 +84,8 @@ docker run --rm -v "$home:/work" --entrypoint age-keygen "$api_image" -o /work/b
 recipient=$(docker run --rm -v "$home:/work" --entrypoint age-keygen "$api_image" -y /work/backups/identity.txt)
 docker run --rm -v "$home:/work" --entrypoint rm "$api_image" /work/backups/identity.txt
 cat >"$home/.env" <<ENV
-POSTGRES_DB=oshpazim
-POSTGRES_USER=oshpazim
+POSTGRES_DB=preppa
+POSTGRES_USER=preppa
 POSTGRES_PASSWORD=rollback-test
 TELEGRAM_TOKEN_ENCRYPTION_KEY=$(openssl rand -base64 32)
 JWT_SIGNING_KEY=$(openssl rand -base64 32)
@@ -105,29 +105,29 @@ printf 'services:\n  cloudflared:\n    image: busybox:1.37\n    command: ["sleep
 
 step "A: first deploy"
 update "$a"
-check "A runs" '[ "$(running_api)" = "$registry/oshpazim-api:$a" ]'
+check "A runs" '[ "$(running_api)" = "$registry/preppa-api:$a" ]'
 check "current A" '[ "$(cat "$home/state/current")" = "$a" ]'
 
 step "B: broken release"
 status=0
 update "$b" || status=$?
 check "B reported a failure" '[ "$status" -eq 1 ]'
-check "A runs again" '[ "$(running_api)" = "$registry/oshpazim-api:$a" ]'
+check "A runs again" '[ "$(running_api)" = "$registry/preppa-api:$a" ]'
 check "current still A" '[ "$(cat "$home/state/current")" = "$a" ]'
 check "A answers through Caddy" 'docker exec "$project-caddy-1" wget -q -O /dev/null --header "Host: api.example.invalid" http://127.0.0.1/health/ready'
 
 step "C: good release"
 update "$c"
-check "C runs" '[ "$(running_api)" = "$registry/oshpazim-api:$c" ]'
+check "C runs" '[ "$(running_api)" = "$registry/preppa-api:$c" ]'
 check "current C, previous A" '[ "$(cat "$home/state/current")" = "$c" ] && [ "$(cat "$home/state/previous")" = "$a" ]'
-check "B's images are gone" '! docker image inspect "$registry/oshpazim-api:$b" >/dev/null 2>&1 && ! docker image inspect "$registry/oshpazim-caddy:$b" >/dev/null 2>&1'
-check "A's images are kept" 'docker image inspect "$registry/oshpazim-api:$a" >/dev/null 2>&1'
+check "B's images are gone" '! docker image inspect "$registry/preppa-api:$b" >/dev/null 2>&1 && ! docker image inspect "$registry/preppa-caddy:$b" >/dev/null 2>&1'
+check "A's images are kept" 'docker image inspect "$registry/preppa-api:$a" >/dev/null 2>&1'
 check "two release directories" '[ "$(ls "$home/releases" | sort | tr "\n" " ")" = "$(printf "%s\n%s\n" "$a" "$c" | sort | tr "\n" " ")" ]'
-check "a backup before each deploy" '[ "$(docker run --rm -v "$home:/work" --entrypoint sh "$api_image" -c "ls /work/backups/oshpazim-predeploy-*.dump.age | wc -l")" -eq 3 ]'
+check "a backup before each deploy" '[ "$(docker run --rm -v "$home:/work" --entrypoint sh "$api_image" -c "ls /work/backups/preppa-predeploy-*.dump.age | wc -l")" -eq 3 ]'
 
 step "--rollback"
 update --rollback
-check "A runs" '[ "$(running_api)" = "$registry/oshpazim-api:$a" ]'
+check "A runs" '[ "$(running_api)" = "$registry/preppa-api:$a" ]'
 check "current A, previous C" '[ "$(cat "$home/state/current")" = "$a" ] && [ "$(cat "$home/state/previous")" = "$c" ]'
 
 printf '\nupdate.sh rollback test ok\n'

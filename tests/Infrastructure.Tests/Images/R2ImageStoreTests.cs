@@ -1,11 +1,11 @@
 using Microsoft.Extensions.Options;
-using Oshpazim.Infrastructure.Images;
-using static Oshpazim.Infrastructure.Tests.Images.TestImages;
+using Preppa.Infrastructure.Images;
+using static Preppa.Infrastructure.Tests.Images.TestImages;
 
-namespace Oshpazim.Infrastructure.Tests.Images;
+namespace Preppa.Infrastructure.Tests.Images;
 
 /// <summary>
-/// Talks to the real dev bucket (<c>oshpazim-dev</c>). Keys come from the environment (<c>R2__AccountId</c>, …)
+/// Talks to the real dev bucket (<c>preppa-dev</c>). Keys come from the environment (<c>R2__AccountId</c>, …)
 /// or from <c>deploy/.env</c> (<c>R2_ACCOUNT_ID</c>, …); without them (CI) the test is skipped.
 /// </summary>
 public sealed class R2ImageStoreTests
@@ -77,7 +77,7 @@ public sealed class R2ImageStoreTests
     private static Dictionary<string, string> ReadEnvFile()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Oshpazim.slnx")))
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Preppa.slnx")))
         {
             directory = directory.Parent;
         }

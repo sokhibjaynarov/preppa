@@ -9,8 +9,8 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 cat >"$work/.env" <<'ENV'
-POSTGRES_DB=oshpazim
-POSTGRES_USER=oshpazim
+POSTGRES_DB=preppa
+POSTGRES_USER=preppa
 POSTGRES_PASSWORD=ci-password
 TELEGRAM_TOKEN_ENCRYPTION_KEY=ci
 TELEGRAM_PLATFORM_BOT_TOKEN=123:ci
@@ -23,7 +23,7 @@ LANDING_DOMAIN=example.invalid
 CLOUDFLARE_TUNNEL_TOKEN=ci
 ENV
 
-IMAGE_TAG=0123456789abcdef0123456789abcdef01234567 docker compose -p oshpazim --env-file "$work/.env" \
+IMAGE_TAG=0123456789abcdef0123456789abcdef01234567 docker compose -p preppa --env-file "$work/.env" \
   -f "$repo/deploy/prod/docker-compose.yml" config --format json >"$work/config.json"
 
 python3 -I - "$work/config.json" <<'PY'
@@ -42,8 +42,8 @@ limits = {name: int(svc.get("mem_limit", 0)) // mib for name, svc in s.items()}
 assert limits == {"api": 700, "postgres": 600, "caddy": 128, "cloudflared": 128}, limits
 
 sha = "0123456789abcdef0123456789abcdef01234567"
-assert s["api"]["image"] == f"ghcr.io/sokhibjaynarov/oshpazim-api:{sha}", s["api"]["image"]
-assert s["caddy"]["image"] == f"ghcr.io/sokhibjaynarov/oshpazim-caddy:{sha}", s["caddy"]["image"]
+assert s["api"]["image"] == f"ghcr.io/sokhibjaynarov/preppa-api:{sha}", s["api"]["image"]
+assert s["caddy"]["image"] == f"ghcr.io/sokhibjaynarov/preppa-caddy:{sha}", s["caddy"]["image"]
 
 env = s["api"]["environment"]
 assert env["DOTNET_gcServer"] == "0"

@@ -1,7 +1,7 @@
 using System.Security.Claims;
-using Oshpazim.Api.Auth;
+using Preppa.Api.Auth;
 
-namespace Oshpazim.Api.Admin;
+namespace Preppa.Api.Admin;
 
 /// <summary>
 /// "Support telefon raqamlarni qisman ko'radi (+998 90 *** ** 12), owner to'liq ko'radi" (SPEC "Boshqa qoidalar").

@@ -41,8 +41,8 @@ jobs:
         working-directory: web/${{ matrix.app }}
     env:
       # Landing build fails without the platform bot username and the site URL; the other apps do not read them.
-      PUBLIC_PLATFORM_BOT_USERNAME: ${{ matrix.app == 'landing' && 'oshpazim_ci_bot' || '' }}
-      PUBLIC_SITE_URL: ${{ matrix.app == 'landing' && 'https://oshpazim.example' || '' }}
+      PUBLIC_PLATFORM_BOT_USERNAME: ${{ matrix.app == 'landing' && 'preppa_ci_bot' || '' }}
+      PUBLIC_SITE_URL: ${{ matrix.app == 'landing' && 'https://preppa.example' || '' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -85,7 +85,7 @@ jobs:
           sed -i "s|^TELEGRAM_TOKEN_ENCRYPTION_KEY=.*|TELEGRAM_TOKEN_ENCRYPTION_KEY=$(openssl rand -base64 32)|" deploy/.env
           sed -i "s|^JWT_SIGNING_KEY=.*|JWT_SIGNING_KEY=$(openssl rand -base64 32)|" deploy/.env
           sed -i "s|^TELEGRAM_PLATFORM_BOT_TOKEN=.*|TELEGRAM_PLATFORM_BOT_TOKEN=123456789:ci-placeholder-token|" deploy/.env
-          sed -i "s|^PLATFORM_BOT_USERNAME=.*|PLATFORM_BOT_USERNAME=oshpazim_ci_bot|" deploy/.env
+          sed -i "s|^PLATFORM_BOT_USERNAME=.*|PLATFORM_BOT_USERNAME=preppa_ci_bot|" deploy/.env
 
       - name: Build and start api, postgres, caddy (with the Mini App and admin builds)
         run: docker compose up --detach --build --wait --wait-timeout 180
@@ -100,7 +100,7 @@ jobs:
         run: deploy/smoke/frontends.sh app.localhost admin.localhost
 
       - name: Landing page on its own domain (uz and /ru/, bot links, site URL, headers, 404)
-        run: deploy/smoke/landing.sh oshpazim_ci_bot landing.localhost
+        run: deploy/smoke/landing.sh preppa_ci_bot landing.localhost
 
       - name: Tunnel mode compose file opens no host port and runs cloudflared (deploy/docker-compose.tunnel.yml)
         run: |
@@ -109,29 +109,29 @@ jobs:
           python3 - "$RUNNER_TEMP/tunnel.json" <<'PY'
           import json, sys
           c = json.load(open(sys.argv[1]))
-          assert c["name"] == "oshpazim-server", c["name"]
+          assert c["name"] == "preppa-server", c["name"]
           opened = {n: s["ports"] for n, s in c["services"].items() if s.get("ports")}
           assert not opened, f"host ports in tunnel mode: {opened}"
           assert c["services"]["caddy"]["environment"]["SITE_PREFIX"] == "http://"
           assert c["services"]["cloudflared"]["environment"]["TUNNEL_TOKEN"] == "ci-placeholder"
-          assert c["services"]["api"]["image"] == "oshpazim-api:server"
+          assert c["services"]["api"]["image"] == "preppa-api:server"
           print("tunnel compose file ok")
           PY
           sed -i '/^DEPLOY_TARGET=tunnel/d; /^CLOUDFLARE_TUNNEL_TOKEN=ci-placeholder/d' deploy/.env
 
       - name: Caddy the tunnel way (SITE_PREFIX=http://) serves the frontends over plain HTTP
         run: |
-          docker run --detach --name caddy-tunnel --network oshpazim_default --publish 127.0.0.1:8081:80 \
+          docker run --detach --name caddy-tunnel --network preppa_default --publish 127.0.0.1:8081:80 \
             --env SITE_PREFIX=http:// --env API_DOMAIN=api.tunnel.test \
             --env APP_DOMAIN=app.tunnel.test --env ADMIN_DOMAIN=admin.tunnel.test \
-            --env LANDING_DOMAIN=landing.tunnel.test oshpazim-caddy:local
+            --env LANDING_DOMAIN=landing.tunnel.test preppa-caddy:local
           curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-all-errors \
             --resolve api.tunnel.test:8081:127.0.0.1 http://api.tunnel.test:8081/health/ready
           echo
           deploy/smoke/frontends.sh app.tunnel.test admin.tunnel.test http:8081
           # The image was built for landing.localhost: only the domain routing is checked here, not the canonical.
           curl --fail --silent --show-error --resolve landing.tunnel.test:8081:127.0.0.1 \
-            http://landing.tunnel.test:8081/ | grep -q 't.me/oshpazim_ci_bot?start=src_landing'
+            http://landing.tunnel.test:8081/ | grep -q 't.me/preppa_ci_bot?start=src_landing'
           echo "ok   landing over plain HTTP"
           docker rm --force caddy-tunnel
 
@@ -171,7 +171,7 @@ jobs:
           test "$result" = "t"
 
       - name: Backup is encrypted and restores (backup command → age → pg_restore into a fresh PostgreSQL 18)
-        run: deploy/tests/backup-restore.sh oshpazim-api:local docker compose
+        run: deploy/tests/backup-restore.sh preppa-api:local docker compose
 
       - name: Production compose file (no ports, memory limits, PostgreSQL settings, pools)
         run: deploy/tests/prod-compose.sh
@@ -218,7 +218,7 @@ jobs:
           platforms: linux/amd64
           push: true
           provenance: false
-          tags: ghcr.io/sokhibjaynarov/oshpazim-api:${{ github.sha }}
+          tags: ghcr.io/sokhibjaynarov/preppa-api:${{ github.sha }}
           labels: org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha,scope=api
           cache-to: type=gha,scope=api,mode=max
@@ -231,13 +231,13 @@ jobs:
           platforms: linux/amd64
           push: true
           provenance: false
-          tags: ghcr.io/sokhibjaynarov/oshpazim-caddy:${{ github.sha }}
+          tags: ghcr.io/sokhibjaynarov/preppa-caddy:${{ github.sha }}
           labels: org.opencontainers.image.revision=${{ github.sha }}
           # Repository variables (docs/deploy/DEPLOY.md, "Domen olingach"); until the domain is chosen the landing
           # page's canonical URL is a placeholder.
           build-args: |
             PLATFORM_BOT_USERNAME=${{ vars.PROD_PLATFORM_BOT_USERNAME }}
-            LANDING_SITE_URL=${{ vars.PROD_LANDING_DOMAIN && format('https://{0}', vars.PROD_LANDING_DOMAIN) || 'https://oshpazim.invalid' }}
+            LANDING_SITE_URL=${{ vars.PROD_LANDING_DOMAIN && format('https://{0}', vars.PROD_LANDING_DOMAIN) || 'https://preppa.invalid' }}
             LANDING_PRICE_MONTHLY=${{ vars.PROD_LANDING_PRICE_MONTHLY }}
             LANDING_CONTACT_PHONE=${{ vars.PROD_LANDING_CONTACT_PHONE }}
             LANDING_CONTACT_TELEGRAM=${{ vars.PROD_LANDING_CONTACT_TELEGRAM }}
@@ -254,8 +254,8 @@ jobs:
           {
             echo "## ✅ Prod'ga tayyor: \`${SHA:0:12}\`"
             echo
-            echo "- \`ghcr.io/sokhibjaynarov/oshpazim-api:$SHA\`"
-            echo "- \`ghcr.io/sokhibjaynarov/oshpazim-caddy:$SHA\`"
+            echo "- \`ghcr.io/sokhibjaynarov/preppa-api:$SHA\`"
+            echo "- \`ghcr.io/sokhibjaynarov/preppa-caddy:$SHA\`"
             echo
             echo "**[🚀 Deploy production]($REPO_URL/actions/workflows/deploy-production.yml)** → *Run workflow* (branch \`master\`)."
             echo "\`sha\` bo'sh qolsa \`master\`ning oxirgi commiti tushadi; aynan shu commit uchun: \`$SHA\`."
@@ -267,7 +267,7 @@ jobs:
         continue-on-error: true
         uses: actions/delete-package-versions@v5
         with:
-          package-name: oshpazim-api
+          package-name: preppa-api
           package-type: container
           min-versions-to-keep: 20
 
@@ -275,7 +275,7 @@ jobs:
         continue-on-error: true
         uses: actions/delete-package-versions@v5
         with:
-          package-name: oshpazim-caddy
+          package-name: preppa-caddy
           package-type: container
           min-versions-to-keep: 20
 

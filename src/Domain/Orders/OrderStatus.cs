@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Orders;
+namespace Preppa.Domain.Orders;
 
 public enum OrderStatus
 {

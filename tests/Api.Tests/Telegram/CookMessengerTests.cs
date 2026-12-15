@@ -1,15 +1,15 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Telegram.Outbox;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Tests.Shared;
+using Preppa.Api.Telegram;
+using Preppa.Api.Telegram.Outbox;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Tests.Shared;
 
-namespace Oshpazim.Api.Tests.Telegram;
+namespace Preppa.Api.Tests.Telegram;
 
 /// <summary>
 /// SPEC "Oshpazga xabarlar qaysi botdan": a cook message goes from the cook's own bot when it may write to the cook
@@ -195,7 +195,7 @@ public sealed class CookMessengerTests(ApiPostgresFixture fixture)
         {
             var messenger = scope.ServiceProvider.GetRequiredService<CookMessenger>();
             await messenger.SendAsync((await messenger.ChatAsync(cook.CookId, Ct))!, ["1-qism", "2-qism"], Ct);
-            await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().SaveChangesAsync(Ct);
+            await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().SaveChangesAsync(Ct);
             scope.ServiceProvider.GetRequiredService<AfterCommit>().Run();
         }
 
@@ -218,7 +218,7 @@ public sealed class CookMessengerTests(ApiPostgresFixture fixture)
         {
             var messenger = scope.ServiceProvider.GetRequiredService<CookMessenger>();
             await messenger.SendAsync((await messenger.ChatAsync(cook.CookId, Ct))!, ["1-qism", "2-qism", "3-qism"], Ct);
-            await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().SaveChangesAsync(Ct);
+            await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().SaveChangesAsync(Ct);
             scope.ServiceProvider.GetRequiredService<AfterCommit>().Run();
         }
 
@@ -271,7 +271,7 @@ public sealed class CookMessengerTests(ApiPostgresFixture fixture)
         var messenger = scope.ServiceProvider.GetRequiredService<CookMessenger>();
         var chat = await messenger.ChatAsync(cook.CookId, Ct);
         await messenger.SendAsync(chat!, [text], Ct, failureAlert: alert);
-        await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().SaveChangesAsync(Ct);
+        await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().SaveChangesAsync(Ct);
         scope.ServiceProvider.GetRequiredService<AfterCommit>().Run();
     }
 
@@ -289,9 +289,9 @@ public sealed class CookMessengerTests(ApiPostgresFixture fixture)
     private Task<bool> AccessAsync(SeededCook cook) =>
         WithDbAsync(db => db.CookBots.IgnoreQueryFilters().Where(bot => bot.BotId == cook.BotId).Select(bot => bot.CookChatAccess).SingleAsync(Ct));
 
-    private async Task<T> WithDbAsync<T>(Func<OshpazimDbContext, Task<T>> read)
+    private async Task<T> WithDbAsync<T>(Func<PreppaDbContext, Task<T>> read)
     {
         await using var scope = Services.CreateAsyncScope();
-        return await read(scope.ServiceProvider.GetRequiredService<OshpazimDbContext>());
+        return await read(scope.ServiceProvider.GetRequiredService<PreppaDbContext>());
     }
 }

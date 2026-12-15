@@ -4,11 +4,11 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Tests.Seed;
+using Preppa.Api.Auth;
+using Preppa.Api.Tests.Seed;
 using SkiaSharp;
 
-namespace Oshpazim.Api.Tests.Cooks;
+namespace Preppa.Api.Tests.Cooks;
 
 /// <summary>A seeded cook and an HTTP client carrying that cook's Mini App token.</summary>
 internal sealed class CookApi : IDisposable

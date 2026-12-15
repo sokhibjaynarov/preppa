@@ -1,6 +1,6 @@
-using Oshpazim.Domain.Users;
+using Preppa.Domain.Users;
 
-namespace Oshpazim.Domain.Cooks;
+namespace Preppa.Domain.Cooks;
 
 /// <summary>A Telegram group linked to one of the cook's bots.</summary>
 public sealed class TgGroup : ICookOwned

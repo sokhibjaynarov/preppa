@@ -4,10 +4,10 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Oshpazim.Infrastructure.Persistence.Migrations;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Persistence.Migrations;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Infrastructure.Persistence;
+namespace Preppa.Infrastructure.Persistence;
 
 public static class DatabaseMigrator
 {
@@ -15,7 +15,7 @@ public static class DatabaseMigrator
     public static async Task ApplyMigrationsAsync(this IServiceProvider services, CancellationToken cancellationToken, string? target = null)
     {
         await using var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var pending = (await db.Database.GetPendingMigrationsAsync(cancellationToken))
             .Where(id => target is null || string.CompareOrdinal(id, target) <= 0)
             .ToList();
@@ -37,7 +37,7 @@ public static class DatabaseMigrator
     /// because the owner had edited it. Key, language and migration only: the text itself is not logged.
     /// </summary>
     private static async Task LogKeptTemplateTextsAsync(
-        OshpazimDbContext db, IReadOnlyList<string> applied, ILogger logger, CancellationToken cancellationToken)
+        PreppaDbContext db, IReadOnlyList<string> applied, ILogger logger, CancellationToken cancellationToken)
     {
         var migrations = db.GetService<IMigrationsAssembly>().Migrations;
         var changes = LastChanges(applied.Select(id => (id, migrations[id].AsType())), TemplateTextChanges.ByMigration);

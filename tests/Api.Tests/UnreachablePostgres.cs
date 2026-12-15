@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 
-namespace Oshpazim.Api.Tests;
+namespace Preppa.Api.Tests;
 
 internal static class UnreachablePostgres
 {
@@ -16,6 +16,6 @@ internal static class UnreachablePostgres
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
         listener.Stop();
 
-        return $"Host=127.0.0.1;Port={port};Database=oshpazim;Username=oshpazim;Password=unused;Timeout=2";
+        return $"Host=127.0.0.1;Port={port};Database=preppa;Username=preppa;Password=unused;Timeout=2";
     }
 }

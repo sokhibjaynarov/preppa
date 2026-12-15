@@ -1,13 +1,13 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Addresses;
-using Oshpazim.Api.Auth;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Addresses;
+using Preppa.Api.Auth;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Cooks;
+namespace Preppa.Api.Cooks;
 
 /// <param name="AddressId">Optional: one of the cook's active shared addresses.</param>
 public sealed record PhoneCustomerRequest(string? Name, string? Phone, long? AddressId);
@@ -31,7 +31,7 @@ public static class CookCustomerEndpoints
         // A support admin acting as the cook sees phones masked, so the query matches names only: a phone search would
         // tell the digits the mask hides.
         group.MapGet("", async (
-            string? query, string? sort, bool? debtOnly, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
+            string? query, string? sort, bool? debtOnly, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
         {
             var customers = db.CookCustomers.AsNoTracking();
             if (!string.IsNullOrWhiteSpace(query))
@@ -49,7 +49,7 @@ public static class CookCustomerEndpoints
         });
 
         group.MapPost("", async Task<Results<Created<CookCustomerResponse>, ValidationProblem, ProblemHttpResult>> (
-            PhoneCustomerRequest request, ClaimsPrincipal user, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
+            PhoneCustomerRequest request, ClaimsPrincipal user, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
         {
             var errors = new Dictionary<string, string[]>();
             var name = request.Name?.Trim();
@@ -105,7 +105,7 @@ public static class CookCustomerEndpoints
 
     /// <summary>The customer's active personal addresses; the cook sees them for any customer.</summary>
     private static async Task<Results<Ok<List<PersonalAddressResponse>>, NotFound>> ListAddressesAsync(
-        long id, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken)
+        long id, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken)
     {
         if (!await db.CookCustomers.AnyAsync(customer => customer.Id == id, cancellationToken))
         {
@@ -122,7 +122,7 @@ public static class CookCustomerEndpoints
     /// is optional, the text then required. The first address becomes the customer's default.
     /// </summary>
     private static async Task<Results<Created<PersonalAddressResponse>, ValidationProblem, ProblemHttpResult>> CreateAddressAsync(
-        long id, AddressFields request, ClaimsPrincipal user, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken)
+        long id, AddressFields request, ClaimsPrincipal user, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken)
     {
         if (await ManagedProfileAsync(db, id, cancellationToken) is { Problem: { } problem })
         {
@@ -151,7 +151,7 @@ public static class CookCustomerEndpoints
     }
 
     private static async Task<Results<Ok<PersonalAddressResponse>, ValidationProblem, ProblemHttpResult>> UpdateAddressAsync(
-        long id, long addressId, AddressFields request, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken)
+        long id, long addressId, AddressFields request, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken)
     {
         if (await ManagedProfileAsync(db, id, cancellationToken) is { Problem: { } problem })
         {
@@ -181,7 +181,7 @@ public static class CookCustomerEndpoints
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeactivateAddressAsync(
-        long id, long addressId, OshpazimDbContext db, CancellationToken cancellationToken)
+        long id, long addressId, PreppaDbContext db, CancellationToken cancellationToken)
     {
         if (await ManagedProfileAsync(db, id, cancellationToken) is { Problem: { } problem })
         {
@@ -203,12 +203,12 @@ public static class CookCustomerEndpoints
         return TypedResults.NoContent();
     }
 
-    private static IQueryable<Address> Personal(OshpazimDbContext db, long customerId) =>
+    private static IQueryable<Address> Personal(PreppaDbContext db, long customerId) =>
         db.Addresses.Where(address => address.Kind == AddressKind.Personal && address.CookCustomerId == customerId);
 
     /// <summary>404 for no such customer (another cook's too); 409 for a Telegram customer.</summary>
     private static async Task<(bool Found, ProblemHttpResult? Problem)> ManagedProfileAsync(
-        OshpazimDbContext db, long id, CancellationToken cancellationToken)
+        PreppaDbContext db, long id, CancellationToken cancellationToken)
     {
         var telegram = await db.CookCustomers.Where(customer => customer.Id == id)
             .Select(customer => new { customer.User.TelegramUserId })

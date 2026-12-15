@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain;
+namespace Preppa.Domain;
 
 /// <summary>
 /// Business days and wall-clock times are Asia/Tashkent (SPEC "Texnik talablar"): UTC+5 all year, no daylight

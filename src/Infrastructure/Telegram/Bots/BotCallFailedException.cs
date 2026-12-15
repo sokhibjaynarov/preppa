@@ -1,4 +1,4 @@
-namespace Oshpazim.Infrastructure.Telegram.Bots;
+namespace Preppa.Infrastructure.Telegram.Bots;
 
 /// <summary>
 /// A Bot API call failed after any 429 retries; the failure is already in <c>bot_errors</c>. The message names

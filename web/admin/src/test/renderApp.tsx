@@ -61,7 +61,7 @@ export function problem(status: number, errors?: Record<string, string[]>): Resp
 /** Signs in as `role` and renders the whole app at `path`. */
 export function renderApp(path: string, role: AdminRole = 'owner') {
   sessionStorage.setItem(
-    'oshpazim.admin.session',
+    'preppa.admin.session',
     JSON.stringify({
       token: 'jwt-token',
       expiresAt: new Date(Date.now() + 3_600_000).toISOString(),

@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Finance;
+namespace Preppa.Domain.Finance;
 
 /// <summary>How money actually arrived (customer payments and cook invoices).</summary>
 public enum PaymentMethod

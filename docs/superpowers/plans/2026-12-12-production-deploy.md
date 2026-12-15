@@ -10,7 +10,7 @@ Egasi rejani 2026-12-12 da tasdiqlagan. SPEC: "Qurish tartibi" 19b, "Qabul mezon
 - `mem_limit`: api 700M, postgres 600M, caddy 128M, cloudflared 128M; API `DOTNET_gcServer=0`. Postgres: `shared_buffers=256MB`, `effective_cache_size=768MB`, `work_mem=4MB`, `maintenance_work_mem=64MB`, `max_connections=40`.
 - Rasm qayta ishlash: `ImageGate` allaqachon 2 ta (o'zgarish yo'q, test bilan tasdiqlanadi).
 - RAM yoki disk 80% dan oshsa owner'ga xabar, `alert_throttles` bilan (6 soatda bir marta).
-- A1: `oshpazim` foydalanuvchisi (`docker` guruhi, sudo'siz).
+- A1: `preppa` foydalanuvchisi (`docker` guruhi, sudo'siz).
 - B1 (GitHub Free uchun): `workflow_dispatch` tugmasi tasdiqning o'zi; environment yo'q, SSH kaliti repository secret'da; job faqat `refs/heads/master` va `github.actor == sokhibjaynarov`; serverda qo'lda `update.sh <sha>` ham ishlaydi.
 - C1: deploy job'ining `GITHUB_TOKEN`i (`packages: read`) SSH stdin orqali; pull'dan keyin `docker logout`. Qo'lda deploy: qisqa muddatli `read:packages` PAT bilan login → pull → logout. Rollback lokal image bilan.
 - SSH majburiy buyrug'i: `SSH_ORIGINAL_COMMAND` faqat 40 belgili hex sha; boshqasi rad etiladi va log'ga yoziladi (test bilan).

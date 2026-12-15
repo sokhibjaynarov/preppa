@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Finance;
+namespace Preppa.Domain.Finance;
 
 public enum PaymentStatus
 {

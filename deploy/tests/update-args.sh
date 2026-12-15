@@ -12,7 +12,7 @@ failures=0
 expect() { # expect <status> <hhmm> <args…>
   local want="$1" hhmm="$2" status=0
   shift 2
-  OSHPAZIM_HOME="$home" OSHPAZIM_TASHKENT_HHMM="$hhmm" "$repo/deploy/prod/update.sh" "$@" >/dev/null 2>&1 || status=$?
+  PREPPA_HOME="$home" PREPPA_TASHKENT_HHMM="$hhmm" "$repo/deploy/prod/update.sh" "$@" >/dev/null 2>&1 || status=$?
   if [ "$status" -eq "$want" ]; then
     echo "ok   $hhmm $* → $status"
   else

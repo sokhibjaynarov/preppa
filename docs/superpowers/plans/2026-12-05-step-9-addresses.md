@@ -143,7 +143,7 @@ EF `migrations add` bilan yaratiladi, keyin qo'lda tahrirlanadi: hamma qayta nom
 - [ ] Kod: entity va konfiguratsiyalar qayta nomlanadi (mexanik, butun `src` va `tests`), migratsiya qo'lda tahrirlanadi, `has-pending-model-changes` toza. Mavjud 750 test yashil qoladi (faqat nomlar o'zgaradi).
 
 ### Task 3: `CustomerFilter` va tenant
-**Files:** `OshpazimDbContext.Tenancy.cs`, `tests/Infrastructure.Tests/Tenancy/*`
+**Files:** `PreppaDbContext.Tenancy.cs`, `tests/Infrastructure.Tests/Tenancy/*`
 - [ ] Yiqiladigan test: mijoz konteksida `Addresses` faqat `kind = shared` va o'z `cook_customer_id`li qatorlarni beradi; boshqa mijozning shaxsiy manzili `Find`/`FirstOrDefault`da yo'q; boshqa oshpazniki `TenantFilter` bilan yo'q.
 - [ ] Kod: `modelBuilder.Entity<Address>().HasQueryFilter(CustomerFilter.Name, ...)`. (Umumiy manzilning mijozga ko'rinishi endpoint darajasida: imzolangan guruh havolasi yoki standart manzil.)
 

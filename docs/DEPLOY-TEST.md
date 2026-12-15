@@ -63,19 +63,19 @@ cat >> ~/.ssh/config <<'EOF'
 Host github.com
   IdentityFile ~/.ssh/github_deploy
 EOF
-git clone git@github.com:sokhibjaynarov/oshpazim.git ~/oshpazim
+git clone git@github.com:sokhibjaynarov/preppa.git ~/preppa
 ```
 
 ## 5. DNS
 
-Domeningizda to'rtta A yozuvi, hammasi server IP'siga: masalan `oshpazim-api`, `oshpazim-app`, `oshpazim-admin`, `oshpazim` (landing).
+Domeningizda to'rtta A yozuvi, hammasi server IP'siga: masalan `preppa-api`, `preppa-app`, `preppa-admin`, `preppa` (landing).
 
 DNS Cloudflare'da bo'lsa: **DNS only** (kulrang bulut). Caddy sertifikatni Let's Encrypt'dan o'zi oladi; Cloudflare proxy'si bilan buning uchun qo'shimcha sozlash kerak bo'lardi.
 
 ## 6. `deploy/.env`
 
 ```bash
-cd ~/oshpazim
+cd ~/preppa
 cp deploy/.env.example deploy/.env
 openssl rand -base64 32   # JWT_SIGNING_KEY uchun
 openssl rand -base64 32   # TELEGRAM_TOKEN_ENCRYPTION_KEY uchun
@@ -101,7 +101,7 @@ To'ldiriladi (lokal qiymatlarni qayta ishlatmang):
 ## 7. Birinchi ishga tushirish
 
 ```bash
-cd ~/oshpazim
+cd ~/preppa
 docker compose -f deploy/docker-compose.yml up -d --build --wait
 curl https://<API_DOMAIN>/health/ready   # Healthy
 ```
@@ -120,7 +120,7 @@ GitHub Actions serverga kirishi uchun alohida kalit. U faqat `deploy/deploy.sh`n
 ```bash
 # serverda, deploy foydalanuvchisi nomidan
 ssh-keygen -t ed25519 -N "" -f ~/.ssh/github_actions
-echo "command=\"$HOME/oshpazim/deploy/deploy.sh\",restrict $(cat ~/.ssh/github_actions.pub)" >> ~/.ssh/authorized_keys
+echo "command=\"$HOME/preppa/deploy/deploy.sh\",restrict $(cat ~/.ssh/github_actions.pub)" >> ~/.ssh/authorized_keys
 cat ~/.ssh/github_actions        # DEPLOY_SSH_KEY ga nusxalang
 rm ~/.ssh/github_actions ~/.ssh/github_actions.pub   # private kalit serverda qolmasin
 ```
@@ -155,7 +155,7 @@ Eski xabarlardagi Mini App tugmalari eski domenda qoladi.
 
 ## 11. B variant: oq IP'siz kompyuter (Cloudflare Tunnel)
 
-Kompyuterga tashqaridan hech qanday port ochilmaydi: `cloudflared` Cloudflare'ga o'zi ulanadi, GitHub'ga ham kompyuter o'zi so'rov yuboradi. Stack `deploy/docker-compose.tunnel.yml` bilan ishlaydi: host portlari yo'q, alohida loyiha nomi `oshpazim-server` (konteyner, tarmoq va volume'lar alohida), image'lar `:server` tegida. Shuning uchun shu kompyuterdagi dev stack (`docker compose -f deploy/docker-compose.yml`, portlar 80/443/8080/5433) yonma-yon ishlaydi va dev'dagi `down --volumes` test bazasiga tegmaydi. Faqat `docker system prune --volumes` kabi umumiy buyruqlar ikkalasini ham o'chiradi: ishlatmang.
+Kompyuterga tashqaridan hech qanday port ochilmaydi: `cloudflared` Cloudflare'ga o'zi ulanadi, GitHub'ga ham kompyuter o'zi so'rov yuboradi. Stack `deploy/docker-compose.tunnel.yml` bilan ishlaydi: host portlari yo'q, alohida loyiha nomi `preppa-server` (konteyner, tarmoq va volume'lar alohida), image'lar `:server` tegida. Shuning uchun shu kompyuterdagi dev stack (`docker compose -f deploy/docker-compose.yml`, portlar 80/443/8080/5433) yonma-yon ishlaydi va dev'dagi `down --volumes` test bazasiga tegmaydi. Faqat `docker system prune --volumes` kabi umumiy buyruqlar ikkalasini ham o'chiradi: ishlatmang.
 
 Hamma buyruqlar `docker` guruhidagi oddiy foydalanuvchi nomidan (sudo faqat ko'rsatilgan joyda).
 
@@ -179,18 +179,18 @@ BIOS'da "Restore on AC Power Loss" → **Power On**: svet o'chib yonganda kompyu
 
 ### 11.2. Domen Cloudflare'da
 
-`neutron.uz` Cloudflare'ga qo'shiladi (Add a domain → Free) va domen registratorida nameserver'lar Cloudflare bergan ikkitasiga almashtiriladi. Subdomenlar bir darajali bo'lsin (`oshpazim-api.neutron.uz`, `api.oshpazim.neutron.uz` emas): bepul sertifikat faqat `*.neutron.uz`ni qoplaydi.
+`neutron.uz` Cloudflare'ga qo'shiladi (Add a domain → Free) va domen registratorida nameserver'lar Cloudflare bergan ikkitasiga almashtiriladi. Subdomenlar bir darajali bo'lsin (`preppa-api.neutron.uz`, `api.preppa.neutron.uz` emas): bepul sertifikat faqat `*.neutron.uz`ni qoplaydi.
 
 | Domen | Vazifa |
 |---|---|
-| `oshpazim-api.neutron.uz` | API va webhook'lar (`API_DOMAIN`) |
-| `oshpazim-app.neutron.uz` | Mini App (`APP_DOMAIN`) |
-| `oshpazim-admin.neutron.uz` | admin panel (`ADMIN_DOMAIN`) |
-| `oshpazim.neutron.uz` | landing (`LANDING_DOMAIN`; build'i `PLATFORM_BOT_USERNAME` va `https://<LANDING_DOMAIN>` bilan) |
+| `preppa-api.neutron.uz` | API va webhook'lar (`API_DOMAIN`) |
+| `preppa-app.neutron.uz` | Mini App (`APP_DOMAIN`) |
+| `preppa-admin.neutron.uz` | admin panel (`ADMIN_DOMAIN`) |
+| `preppa.neutron.uz` | landing (`LANDING_DOMAIN`; build'i `PLATFORM_BOT_USERNAME` va `https://<LANDING_DOMAIN>` bilan) |
 
 ### 11.3. Tunnel
 
-Cloudflare dashboard (akkaunt darajasida) → **Networking → Tunnels** → **Create a Tunnel** → nom `oshpazim-test` (eski menyuda: Zero Trust → Networks → Tunnels).
+Cloudflare dashboard (akkaunt darajasida) → **Networking → Tunnels** → **Create a Tunnel** → nom `preppa-test` (eski menyuda: Zero Trust → Networks → Tunnels).
 - Keyingi sahifada istalgan OS'ni (masalan Docker) tanlang va buyruqni nusxalash tugmasi bilan oling. Undan faqat **token**ni oling (`--token` dan keyingi, `eyJ` bilan boshlanadigan qator): u `CLOUDFLARE_TUNNEL_TOKEN` bo'ladi. Buyruqni o'zini ishga tushirmang: `cloudflared` compose ichida ishlaydi. "Continue" connector ulanmaguncha o'chiq turadi: sahifani yopsa bo'ladi, tunnel ro'yxatda qoladi.
 - **Public hostnames** (domen Cloudflare'da Active bo'lgach): to'rtta domen, har biri Service **HTTP** → `caddy:80`.
 - DNS yozuvlarini Cloudflare o'zi yaratadi (to'q sariq bulut, proxied).
@@ -198,20 +198,20 @@ Cloudflare dashboard (akkaunt darajasida) → **Networking → Tunnels** → **C
 ### 11.4. GitHub token va repo
 
 GitHub → Settings → Developer settings → **Fine-grained tokens** → Generate:
-- Repository access: **Only select repositories** → `oshpazim`;
+- Repository access: **Only select repositories** → `preppa`;
 - Permissions: **Contents: Read-only**, **Actions: Read-only** (Metadata o'zi qo'shiladi); boshqa hech narsa.
 
 ```bash
-install -d -m 700 ~/.config/oshpazim-deploy
-( umask 077; read -rsp "token: " t; echo; printf '%s\n' "$t" > ~/.config/oshpazim-deploy/github-token )
+install -d -m 700 ~/.config/preppa-deploy
+( umask 077; read -rsp "token: " t; echo; printf '%s\n' "$t" > ~/.config/preppa-deploy/github-token )
 
-git -c credential.helper='!f() { test "$1" = get && echo username=x-access-token && echo "password=$(cat ~/.config/oshpazim-deploy/github-token)"; }; f' \
-  clone https://github.com/sokhibjaynarov/oshpazim.git ~/oshpazim-server
-cd ~/oshpazim-server
-git config credential.helper '!f() { test "$1" = get && echo username=x-access-token && echo "password=$(cat ~/.config/oshpazim-deploy/github-token)"; }; f'
+git -c credential.helper='!f() { test "$1" = get && echo username=x-access-token && echo "password=$(cat ~/.config/preppa-deploy/github-token)"; }; f' \
+  clone https://github.com/sokhibjaynarov/preppa.git ~/preppa-server
+cd ~/preppa-server
+git config credential.helper '!f() { test "$1" = get && echo username=x-access-token && echo "password=$(cat ~/.config/preppa-deploy/github-token)"; }; f'
 ```
 
-Server nusxasi (`~/oshpazim-server`) dev nusxadan alohida: unda kod yozilmaydi, `deploy.sh` uni kerakli commit'ga o'zi o'tkazadi.
+Server nusxasi (`~/preppa-server`) dev nusxadan alohida: unda kod yozilmaydi, `deploy.sh` uni kerakli commit'ga o'zi o'tkazadi.
 
 ### 11.5. `deploy/.env`
 
@@ -229,10 +229,10 @@ A variantdagi 6-band jadvali, qo'shimcha va farqlari bilan:
 ### 11.6. Birinchi ishga tushirish
 
 ```bash
-cd ~/oshpazim-server
+cd ~/preppa-server
 deploy/compose.sh up -d --build --wait
 deploy/health.sh                      # Healthy (Cloudflare → tunnel → Caddy → API)
-curl -sI https://oshpazim.neutron.uz/ | head -1   # landing: 200
+curl -sI https://preppa.neutron.uz/ | head -1   # landing: 200
 deploy/compose.sh logs -f api         # kerak bo'lsa
 ```
 
@@ -240,21 +240,21 @@ Domen Cloudflare'ga yangi o'tgan bo'lsa, uydagi router (va kompyuter) eski "bund
 
 `deploy/compose.sh` — `docker compose`ning o'zi, faqat `deploy/.env`dagi `DEPLOY_TARGET`ga qarab tunnel faylini qo'shadi. Server stack'ini doim u orqali boshqaring (`ps`, `logs`, `restart api`, `down`).
 
-BotFather: 8-banddagidek (`/setdomain` → `oshpazim-admin.neutron.uz`, oshpaz botlarining Main Mini App manzili `https://oshpazim-app.neutron.uz?b=<botId>`).
+BotFather: 8-banddagidek (`/setdomain` → `preppa-admin.neutron.uz`, oshpaz botlarining Main Mini App manzili `https://preppa-app.neutron.uz?b=<botId>`).
 
 ### 11.7. Avtomatik deploy
 
 ```bash
 mkdir -p ~/.config/systemd/user
-cp ~/oshpazim-server/deploy/systemd/oshpazim-deploy.{service,timer} ~/.config/systemd/user/
+cp ~/preppa-server/deploy/systemd/preppa-deploy.{service,timer} ~/.config/systemd/user/
 systemctl --user daemon-reload
-systemctl --user enable --now oshpazim-deploy.timer
+systemctl --user enable --now preppa-deploy.timer
 ```
 
-Har 2 daqiqada `deploy/poll-deploy.sh` `staging`ning oxirgi commit'ini so'raydi (boshqa branch: `OSHPAZIM_DEPLOY_BRANCH`, systemd'da `systemctl --user edit oshpazim-deploy.service` → `[Service]` `Environment=OSHPAZIM_DEPLOY_BRANCH=<branch>`). Shu commit uchun CI (`ci.yml`, push) yashil tugagan bo'lsa, `deploy/deploy.sh <sha>` ishga tushadi: checkout, build, `up --wait`, health. CI qizil bo'lsa commit o'tkazib yuboriladi. Deploy yiqilsa, o'sha commit qayta urinilmaydi: keyingi commit yoki `deploy/poll-deploy.sh --retry`. CI'dagi SSH `deploy` job'i bu variantda kerak emas (`DEPLOY_ENABLED` yoqilmaydi).
+Har 2 daqiqada `deploy/poll-deploy.sh` `staging`ning oxirgi commit'ini so'raydi (boshqa branch: `PREPPA_DEPLOY_BRANCH`, systemd'da `systemctl --user edit preppa-deploy.service` → `[Service]` `Environment=PREPPA_DEPLOY_BRANCH=<branch>`). Shu commit uchun CI (`ci.yml`, push) yashil tugagan bo'lsa, `deploy/deploy.sh <sha>` ishga tushadi: checkout, build, `up --wait`, health. CI qizil bo'lsa commit o'tkazib yuboriladi. Deploy yiqilsa, o'sha commit qayta urinilmaydi: keyingi commit yoki `deploy/poll-deploy.sh --retry`. CI'dagi SSH `deploy` job'i bu variantda kerak emas (`DEPLOY_ENABLED` yoqilmaydi).
 
 ```bash
-journalctl --user -u oshpazim-deploy -f        # deploy log'i
-systemctl --user list-timers oshpazim-deploy*  # keyingi tekshiruv
-systemctl --user stop oshpazim-deploy.timer    # vaqtincha to'xtatish
+journalctl --user -u preppa-deploy -f        # deploy log'i
+systemctl --user list-timers preppa-deploy*  # keyingi tekshiruv
+systemctl --user stop preppa-deploy.timer    # vaqtincha to'xtatish
 ```

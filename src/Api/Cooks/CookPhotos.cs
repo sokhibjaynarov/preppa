@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
-using Oshpazim.Infrastructure.Images;
-using Oshpazim.Infrastructure.Persistence.Conventions;
+using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Persistence.Conventions;
 
-namespace Oshpazim.Api.Cooks;
+namespace Preppa.Api.Cooks;
 
 /// <summary>
 /// Photo uploads of the cook panel (dish photo, cook photo): multipart field <c>file</c>, converted by

@@ -1,11 +1,11 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Customers;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Api.Tests.Telegram;
-using Oshpazim.Domain.Users;
-using static Oshpazim.Api.Tests.Deadlines.DeadlineWorld;
+using Preppa.Api.Customers;
+using Preppa.Api.Tests.Customers;
+using Preppa.Api.Tests.Telegram;
+using Preppa.Domain.Users;
+using static Preppa.Api.Tests.Deadlines.DeadlineWorld;
 
-namespace Oshpazim.Api.Tests.Deadlines;
+namespace Preppa.Api.Tests.Deadlines;
 
 /// <summary>
 /// Step 18: someone who picked English gets the bot's messages in English, money as "65,000 UZS" (owner, 2026-12-08):

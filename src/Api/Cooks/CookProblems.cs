@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 
-namespace Oshpazim.Api.Cooks;
+namespace Preppa.Api.Cooks;
 
 /// <summary>ProblemDetails with a machine-readable <c>code</c> (snake_case) that the Mini App maps to its own text.</summary>
 internal static class CookProblems

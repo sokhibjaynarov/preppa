@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Menus;
+namespace Preppa.Domain.Menus;
 
 /// <summary>
 /// The composition of a set row on a daily menu, copied from the catalog when the row is written and never changed

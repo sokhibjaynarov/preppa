@@ -1,13 +1,13 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Addresses;
-using Oshpazim.Api.Auth;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Addresses;
+using Preppa.Api.Auth;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Cooks;
+namespace Preppa.Api.Cooks;
 
 /// <summary>A shared address (SPEC "Manzillar va xarita"): the point is required; the contact is the cook's. No fee of its own (19-qadam).</summary>
 public sealed record AddressRequest(
@@ -34,7 +34,7 @@ public static class CookAddressEndpoints
     {
         var addresses = endpoints.MapGroup("/api/cook/addresses").RequireCookTenant();
 
-        addresses.MapGet("", async (bool? active, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
+        addresses.MapGet("", async (bool? active, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
         {
             var wanted = active ?? true;
             var rows = await Shared(db).AsNoTracking().Where(address => address.Active == wanted)
@@ -43,13 +43,13 @@ public static class CookAddressEndpoints
         });
 
         addresses.MapGet("{id:long}", async Task<Results<Ok<AddressResponse>, NotFound>> (
-            long id, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
+            long id, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
             await Shared(db).AsNoTracking().FirstOrDefaultAsync(address => address.Id == id, cancellationToken) is { } address
                 ? TypedResults.Ok(ToResponse(address, viewer))
                 : TypedResults.NotFound());
 
         addresses.MapPost("", async Task<Results<Created<AddressResponse>, ValidationProblem, ProblemHttpResult>> (
-            AddressRequest request, ClaimsPrincipal user, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
+            AddressRequest request, ClaimsPrincipal user, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
         {
             var (errors, phone) = Validate(request);
             if (errors is not null)
@@ -70,7 +70,7 @@ public static class CookAddressEndpoints
         });
 
         addresses.MapPut("{id:long}", async Task<Results<Ok<AddressResponse>, NotFound, ValidationProblem, ProblemHttpResult>> (
-            long id, AddressRequest request, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
+            long id, AddressRequest request, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
         {
             var (errors, phone) = Validate(request);
             if (errors is not null)
@@ -95,16 +95,16 @@ public static class CookAddressEndpoints
             return TypedResults.Ok(ToResponse(address, viewer));
         });
 
-        addresses.MapPost("{id:long}/archive", (long id, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
+        addresses.MapPost("{id:long}/archive", (long id, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
             SetActiveAsync(id, active: false, db, viewer, cancellationToken));
-        addresses.MapPost("{id:long}/restore", (long id, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
+        addresses.MapPost("{id:long}/restore", (long id, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
             SetActiveAsync(id, active: true, db, viewer, cancellationToken));
 
         return endpoints;
     }
 
     private static async Task<Results<Ok<AddressResponse>, NotFound>> SetActiveAsync(
-        long id, bool active, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken)
+        long id, bool active, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken)
     {
         var address = await Shared(db).FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
         if (address is null)
@@ -118,7 +118,7 @@ public static class CookAddressEndpoints
     }
 
     /// <summary>The cook's shared addresses: personal ones (customers') are never reachable here.</summary>
-    internal static IQueryable<Address> Shared(OshpazimDbContext db) => db.Addresses.Where(address => address.Kind == AddressKind.Shared);
+    internal static IQueryable<Address> Shared(PreppaDbContext db) => db.Addresses.Where(address => address.Kind == AddressKind.Shared);
 
     private static (Dictionary<string, string[]>? Errors, string? Phone) Validate(AddressRequest request)
     {

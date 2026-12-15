@@ -4,20 +4,20 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Npgsql;
-using Oshpazim.Api.Cli;
-using Oshpazim.Api.Deadlines;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Cli;
+using Preppa.Api.Deadlines;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Tests.Cli;
+namespace Preppa.Api.Tests.Cli;
 
 /// <summary>
 /// SPEC "Qabul mezonlari" → "Production deploy": the one-off deploy commands start no Hangfire server and no hosted
-/// service, and connect with a pool of <see cref="Oshpazim.Api.Cli.Cli.PoolSize"/>; the deploy stays under
+/// service, and connect with a pool of <see cref="Preppa.Api.Cli.Cli.PoolSize"/>; the deploy stays under
 /// <c>max_connections = 40</c>.
 /// </summary>
 public sealed class CliTests(ApiPostgresFixture fixture)
 {
-    private IHost Host(string command) => Oshpazim.Api.Cli.Cli.BuildHost(command, configuration => configuration.AddInMemoryCollection(
+    private IHost Host(string command) => Preppa.Api.Cli.Cli.BuildHost(command, configuration => configuration.AddInMemoryCollection(
         new Dictionary<string, string?>
         {
             ["ConnectionStrings:Postgres"] = fixture.ConnectionString,
@@ -37,8 +37,8 @@ public sealed class CliTests(ApiPostgresFixture fixture)
         Assert.Null(host.Services.GetService<IBackgroundJobClient>());
 
         var connection = host.Services.GetRequiredService<IOptions<ConnectionStringOptions>>().Value.Postgres;
-        Assert.Equal(Oshpazim.Api.Cli.Cli.PoolSize, new NpgsqlConnectionStringBuilder(connection).MaxPoolSize);
-        Assert.Equal(2, Oshpazim.Api.Cli.Cli.PoolSize);
+        Assert.Equal(Preppa.Api.Cli.Cli.PoolSize, new NpgsqlConnectionStringBuilder(connection).MaxPoolSize);
+        Assert.Equal(2, Preppa.Api.Cli.Cli.PoolSize);
     }
 
     [Fact]
@@ -51,11 +51,11 @@ public sealed class CliTests(ApiPostgresFixture fixture)
     [Fact]
     public void OnlyTheDeployCommands_AreHandled()
     {
-        Assert.True(Oshpazim.Api.Cli.Cli.Handles(["migrate"]));
-        Assert.True(Oshpazim.Api.Cli.Cli.Handles(["check-webhook", "--wait-seconds", "5"]));
-        Assert.False(Oshpazim.Api.Cli.Cli.Handles([]));
-        Assert.False(Oshpazim.Api.Cli.Cli.Handles(["--urls", "http://+:8080"]));
-        Assert.False(Oshpazim.Api.Cli.Cli.Handles(["check-images"])); // its own branch, before the CLI
+        Assert.True(Preppa.Api.Cli.Cli.Handles(["migrate"]));
+        Assert.True(Preppa.Api.Cli.Cli.Handles(["check-webhook", "--wait-seconds", "5"]));
+        Assert.False(Preppa.Api.Cli.Cli.Handles([]));
+        Assert.False(Preppa.Api.Cli.Cli.Handles(["--urls", "http://+:8080"]));
+        Assert.False(Preppa.Api.Cli.Cli.Handles(["check-images"])); // its own branch, before the CLI
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public sealed class CliTests(ApiPostgresFixture fixture)
     {
         // Production (deploy/docker-compose.prod.yml): the old API runs while a one-off command and its pg_dump run.
         const int api = 16, hangfire = 8, pgDump = 1, superuserReserved = 3, manualPsql = 1;
-        Assert.True(api + new JobsOptions().MaxPoolSize + Oshpazim.Api.Cli.Cli.PoolSize + pgDump + superuserReserved + manualPsql <= 40);
+        Assert.True(api + new JobsOptions().MaxPoolSize + Preppa.Api.Cli.Cli.PoolSize + pgDump + superuserReserved + manualPsql <= 40);
         Assert.Equal(hangfire, new JobsOptions().MaxPoolSize);
     }
 

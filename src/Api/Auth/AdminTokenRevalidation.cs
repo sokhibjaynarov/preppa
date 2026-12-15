@@ -1,11 +1,11 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Auth;
+namespace Preppa.Api.Auth;
 
 /// <summary>
 /// A token issued for an admin is only as good as the <c>admin_users</c> row behind it: a removed admin or a changed role
@@ -53,7 +53,7 @@ public static class AdminTokenRevalidation
             return;
         }
 
-        var db = context.HttpContext.RequestServices.GetRequiredService<OshpazimDbContext>();
+        var db = context.HttpContext.RequestServices.GetRequiredService<PreppaDbContext>();
         var stillAdmin = await db.AdminUsers
             .AsNoTracking()
             .AnyAsync(admin => admin.UserId == userId && admin.Role == role, context.HttpContext.RequestAborted);
@@ -105,7 +105,7 @@ public static class AdminTokenRevalidation
             return;
         }
 
-        var db = context.HttpContext.RequestServices.GetRequiredService<OshpazimDbContext>();
+        var db = context.HttpContext.RequestServices.GetRequiredService<PreppaDbContext>();
         var owns = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking()
             .AnyAsync(cook => cook.Id == cookId && cook.OwnerUserId == userId, context.HttpContext.RequestAborted);
         if (!owns)

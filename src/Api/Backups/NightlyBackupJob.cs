@@ -1,10 +1,10 @@
 using System.Globalization;
 using Hangfire;
-using Oshpazim.Api.Owner;
-using Oshpazim.Domain;
-using Oshpazim.Infrastructure.Backups;
+using Preppa.Api.Owner;
+using Preppa.Domain;
+using Preppa.Infrastructure.Backups;
 
-namespace Oshpazim.Api.Backups;
+namespace Preppa.Api.Backups;
 
 /// <summary>
 /// NightlyBackup (SPEC "Background job'lar"), 03:30 Tashkent: an age-encrypted <c>pg_dump</c> in the backup directory

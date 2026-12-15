@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Menus;
+namespace Preppa.Domain.Menus;
 
 /// <summary>A cook's menu for one day.</summary>
 public sealed class DailyMenu : ICookOwned

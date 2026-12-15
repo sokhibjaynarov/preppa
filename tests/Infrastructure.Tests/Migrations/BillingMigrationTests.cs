@@ -4,9 +4,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Infrastructure.Tests.Migrations;
+namespace Preppa.Infrastructure.Tests.Migrations;
 
 /// <summary>
 /// Step 11 (<c>Billing</c>): invoices keep what their amount was made of (plan, prices, order count; 0 on old rows);
@@ -40,7 +40,7 @@ public sealed class BillingMigrationTests(PostgresFixture fixture)
             .BuildServiceProvider(validateScopes: true);
         await using (var scope = services.CreateAsyncScope())
         {
-            await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().GetService<IMigrator>().MigrateAsync(Before, Ct);
+            await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().GetService<IMigrator>().MigrateAsync(Before, Ct);
         }
 
         await ExecuteAsync(connectionString, """
@@ -54,7 +54,7 @@ public sealed class BillingMigrationTests(PostgresFixture fixture)
 
         await using (var scope = services.CreateAsyncScope())
         {
-            await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().Database.MigrateAsync(Ct);
+            await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().Database.MigrateAsync(Ct);
         }
 
         Assert.Equal("5|0|0|0|", await ScalarAsync(connectionString,

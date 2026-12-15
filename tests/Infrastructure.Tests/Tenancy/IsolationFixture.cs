@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence.Views;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence.Views;
 
-namespace Oshpazim.Infrastructure.Tests.Tenancy;
+namespace Preppa.Infrastructure.Tests.Tenancy;
 
 /// <summary>
 /// Cook A and cook B, each with a row in every cook-owned table, plus a user who is a customer

@@ -4,14 +4,14 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Customers;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Customers;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Tests.Customers;
+namespace Preppa.Api.Tests.Customers;
 
 /// <summary>
 /// Change 2: one customer can never reach another customer's data, in the same cook or another one. Every
@@ -169,7 +169,7 @@ public sealed partial class CustomerIsolationTests(ApiPostgresFixture fixture)
         var addressId = (await CustomerApi.ReadAsync<CustomerAddressResponse>(Services, address)).Id;
 
         await using var scope = Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         db.LedgerEntries.Add(new LedgerEntry
         {
             CookId = victimWorld.Cook.CookId, CookCustomerId = customer.ProfileId!.Value, Type = LedgerEntryType.Adjustment, Amount = VictimLedger,
@@ -187,7 +187,7 @@ public sealed partial class CustomerIsolationTests(ApiPostgresFixture fixture)
     private async Task<string> SnapshotAsync(Victim victim)
     {
         await using var scope = Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var order = await db.Orders.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.Id == victim.OrderId, Ct);
         var items = await db.OrderItems.IgnoreQueryFilters().AsNoTracking().Where(item => item.OrderId == victim.OrderId)
             .Select(item => $"{item.MenuItemId}x{item.Qty}").ToListAsync(Ct);

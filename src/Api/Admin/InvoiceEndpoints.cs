@@ -2,14 +2,14 @@ using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Billing;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Auth;
+using Preppa.Api.Billing;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Finance;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Admin;
+namespace Preppa.Api.Admin;
 
 /// <summary>"To'landi": only how the money came; the amount is always the invoice's whole amount (no partial payment).</summary>
 public sealed record MarkInvoicePaidRequest(PaymentMethod? Method);
@@ -75,7 +75,7 @@ public static class InvoiceEndpoints
         [Microsoft.AspNetCore.Mvc.FromQuery] string? period,
         [Microsoft.AspNetCore.Mvc.FromQuery] long? cookId,
         [Microsoft.AspNetCore.Mvc.FromQuery] int? page,
-        OshpazimDbContext db,
+        PreppaDbContext db,
         TimeProvider time,
         CancellationToken cancellationToken)
     {

@@ -1,16 +1,16 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Telegram.Provisioning;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Infrastructure.Telegram;
-using Oshpazim.Infrastructure.Telegram.Bots;
+using Preppa.Api.Telegram.Provisioning;
+using Preppa.Domain.Cooks;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Telegram;
+using Preppa.Infrastructure.Telegram.Bots;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.ReplyMarkups;
 
-namespace Oshpazim.Api.Telegram.Platform;
+namespace Preppa.Api.Telegram.Platform;
 
 /// <summary>
 /// The <c>managed_bot</c> update (SPEC "Oshpaz botini yaratish", steps 3, 4 and 7). Telegram sends it both when a bot
@@ -21,7 +21,7 @@ namespace Oshpazim.Api.Telegram.Platform;
 /// webhook's transaction.
 /// </summary>
 public sealed class ManagedBotHandler(
-    OshpazimDbContext db,
+    PreppaDbContext db,
     BotTokenRefresher tokens,
     IBotTokenProtector protector,
     BotCreationRequests creationRequests,

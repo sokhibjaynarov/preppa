@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Menus;
+namespace Preppa.Domain.Menus;
 
 /// <summary>A catalog dish, entered once and reused in daily menus. Price is whole so'm.</summary>
 public sealed class Dish : ICookOwned

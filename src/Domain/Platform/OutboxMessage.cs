@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Platform;
+namespace Preppa.Domain.Platform;
 
 /// <summary>
 /// A Bot API call a webhook handler or a job decided to make (table <c>outbox_messages</c>). It is written in the same

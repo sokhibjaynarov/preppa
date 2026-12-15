@@ -1,13 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Infrastructure.Images;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Receipts;
-using Oshpazim.Infrastructure.Tests.Tenancy;
-using Oshpazim.Tests.Shared;
+using Preppa.Domain.Finance;
+using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Receipts;
+using Preppa.Infrastructure.Tests.Tenancy;
+using Preppa.Tests.Shared;
 
-namespace Oshpazim.Infrastructure.Tests.Receipts;
+namespace Preppa.Infrastructure.Tests.Receipts;
 
 /// <summary>
 /// Step 16 (SPEC "Karta cheki" → "Maxfiylik va saqlash muddati"): receipts go 90 days after the upload, the row at once and
@@ -20,7 +20,7 @@ public sealed class ReceiptRetentionTests(PostgresFixture fixture)
 
     private readonly InMemoryReceiptStore _store = new();
 
-    private ReceiptRetention Retention(OshpazimDbContext db) =>
+    private ReceiptRetention Retention(PreppaDbContext db) =>
         new(db, new ReceiptFiles(_store, ReceiptCipherTests.Cipher(ReceiptCipherTests.NewKey(), "1"), new ImageGate()), TimeProvider.System, NullLogger<ReceiptRetention>.Instance);
 
     private async Task<string> AddReceiptAsync(CookGraph graph, TimeSpan age, ReceiptStatus status = ReceiptStatus.Rejected)
@@ -161,7 +161,7 @@ public sealed class ReceiptRetentionTests(PostgresFixture fixture)
         Assert.Equal(1, await db.ReceiptDeletions.CountAsync(row => row.ObjectKey == key, Ct));
     }
 
-    private static Task MakeDueAsync(OshpazimDbContext db, string key) =>
+    private static Task MakeDueAsync(PreppaDbContext db, string key) =>
         db.ReceiptDeletions.Where(row => row.ObjectKey == key)
             .ExecuteUpdateAsync(set => set.SetProperty(row => row.NextAttemptAt, DateTimeOffset.UtcNow.AddSeconds(-1)), Ct);
 

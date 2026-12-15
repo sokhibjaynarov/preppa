@@ -18,7 +18,7 @@ describe('App', () => {
       </AuthProvider>,
     )
 
-    const heading = screen.getByRole('heading', { level: 1, name: 'Oshpazim' })
+    const heading = screen.getByRole('heading', { level: 1, name: 'Preppa' })
     expect(screen.getByRole('main')).toContainElement(heading)
   })
 })

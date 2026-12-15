@@ -6,21 +6,21 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Api.Telegram.Platform;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Images;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Conventions;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Auth;
+using Preppa.Api.Cooks;
+using Preppa.Api.Telegram.Platform;
+using Preppa.Domain;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Conventions;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Admin;
+namespace Preppa.Api.Admin;
 
 /// <summary>Query of <c>GET /api/admin/cooks</c> and its CSV.</summary>
 /// <param name="Status">A cook status (<c>trial</c>, <c>active</c>, <c>past_due</c>, <c>suspended</c>, <c>churned</c>).</param>
@@ -145,7 +145,7 @@ public static partial class AdminCookEndpoints
         [AsParameters] CookListQuery query,
         ClaimsPrincipal user,
         PlatformStats stats,
-        OshpazimDbContext db,
+        PreppaDbContext db,
         CancellationToken cancellationToken)
     {
         if (Validate(query) is { } errors)
@@ -194,7 +194,7 @@ public static partial class AdminCookEndpoints
     }
 
     internal static async Task<Results<Ok<CookDetailResponse>, NotFound>> GetAsync(
-        long id, ClaimsPrincipal user, PlatformStats stats, OshpazimDbContext db, ImageUrls urls, CancellationToken cancellationToken)
+        long id, ClaimsPrincipal user, PlatformStats stats, PreppaDbContext db, ImageUrls urls, CancellationToken cancellationToken)
     {
         if ((await stats.CooksAsync(stats.Now, [id], cancellationToken)).SingleOrDefault() is not { } cook)
         {
@@ -249,7 +249,7 @@ public static partial class AdminCookEndpoints
         IFormFile? file,
         ClaimsPrincipal user,
         PlatformStats stats,
-        OshpazimDbContext db,
+        PreppaDbContext db,
         ImageUploads uploads,
         ImageUrls urls,
         TimeProvider time,
@@ -353,7 +353,7 @@ public static partial class AdminCookEndpoints
     }
 
     private static async Task<Results<Ok<CookActivityResponse>, NotFound>> ActivityAsync(
-        long id, PlatformStats stats, OshpazimDbContext db, CancellationToken cancellationToken)
+        long id, PlatformStats stats, PreppaDbContext db, CancellationToken cancellationToken)
     {
         if (!await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).AnyAsync(cook => cook.Id == id, cancellationToken))
         {
@@ -424,7 +424,7 @@ public static partial class AdminCookEndpoints
     /// Locks the cook row (FOR UPDATE) for an owner's edit: two edits run one at a time on fresh data, and a menu
     /// publish (it takes the cook FOR SHARE before the menu) waits for the edit and sees its status.
     /// </summary>
-    internal static async Task LockCookAsync(OshpazimDbContext db, long id, CancellationToken cancellationToken) =>
+    internal static async Task LockCookAsync(PreppaDbContext db, long id, CancellationToken cancellationToken) =>
         await db.Database.ExecuteSqlAsync($"SELECT id FROM cooks WHERE id = {id} FOR UPDATE", cancellationToken);
 
     private static async Task<Results<Ok<CookDetailResponse>, NotFound, ValidationProblem>> UpdateAsync(
@@ -432,7 +432,7 @@ public static partial class AdminCookEndpoints
         UpdateCookRequest request,
         ClaimsPrincipal user,
         PlatformStats stats,
-        OshpazimDbContext db,
+        PreppaDbContext db,
         ImageUrls urls,
         CancellationToken cancellationToken)
     {
@@ -522,7 +522,7 @@ public static partial class AdminCookEndpoints
     }
 
     /// <summary>Scheduled menus of a cook that just became suspended go back to draft; their posts are dropped.</summary>
-    internal static async Task UnscheduleMenusAsync(OshpazimDbContext db, long id, CancellationToken cancellationToken)
+    internal static async Task UnscheduleMenusAsync(PreppaDbContext db, long id, CancellationToken cancellationToken)
     {
         var scheduled = db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
             .Where(menu => menu.CookId == id && menu.Status == MenuStatus.Scheduled)
@@ -542,7 +542,7 @@ public static partial class AdminCookEndpoints
         ExtendTrialRequest request,
         ClaimsPrincipal user,
         PlatformStats stats,
-        OshpazimDbContext db,
+        PreppaDbContext db,
         ImageUrls urls,
         CancellationToken cancellationToken)
     {

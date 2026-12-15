@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Orders;
+namespace Preppa.Domain.Orders;
 
 /// <summary>How an order reaches the customer (19-qadam).</summary>
 public enum OrderFulfillment

@@ -1,13 +1,13 @@
 using System.Reflection;
 
-namespace Oshpazim.Domain.Tests;
+namespace Preppa.Domain.Tests;
 
 public sealed class LayeringTests
 {
     private static readonly string[] ForbiddenAssemblyPrefixes =
     [
-        "Oshpazim.Infrastructure",
-        "Oshpazim.Api",
+        "Preppa.Infrastructure",
+        "Preppa.Api",
         "Microsoft.AspNetCore",
         "Microsoft.EntityFrameworkCore",
         "Npgsql",
@@ -18,7 +18,7 @@ public sealed class LayeringTests
     [Fact]
     public void Domain_DoesNotDependOnInfrastructureOrFrameworks()
     {
-        var domain = Assembly.Load(new AssemblyName("Oshpazim.Domain"));
+        var domain = Assembly.Load(new AssemblyName("Preppa.Domain"));
 
         var forbidden = domain.GetReferencedAssemblies()
             .Select(reference => reference.Name ?? string.Empty)

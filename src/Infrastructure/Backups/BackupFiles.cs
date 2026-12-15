@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
-using Oshpazim.Domain;
+using Preppa.Domain;
 
-namespace Oshpazim.Infrastructure.Backups;
+namespace Preppa.Infrastructure.Backups;
 
 public enum BackupKind
 {
@@ -14,8 +14,8 @@ public enum BackupKind
 public sealed record BackupFile(string Name, BackupKind Kind, DateTimeOffset TakenAt);
 
 /// <summary>
-/// File names: <c>oshpazim-nightly-2026-12-12.dump.age</c> (one per Tashkent date) and
-/// <c>oshpazim-predeploy-20261212T183000Z-&lt;label&gt;.dump.age</c> (label: the commit being deployed).
+/// File names: <c>preppa-nightly-2026-12-12.dump.age</c> (one per Tashkent date) and
+/// <c>preppa-predeploy-20261212T183000Z-&lt;label&gt;.dump.age</c> (label: the commit being deployed).
 /// </summary>
 public static partial class BackupFiles
 {
@@ -24,11 +24,11 @@ public static partial class BackupFiles
     public const string PartialSuffix = ".tmp";
 
     public static string NightlyName(DateOnly tashkentDate) =>
-        $"oshpazim-nightly-{tashkentDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}{Suffix}";
+        $"preppa-nightly-{tashkentDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}{Suffix}";
 
     public static string PreDeployName(DateTimeOffset at, string label) =>
         IsLabel(label)
-            ? $"oshpazim-predeploy-{at.UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture)}-{label}{Suffix}"
+            ? $"preppa-predeploy-{at.UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture)}-{label}{Suffix}"
             : throw new ArgumentException("A label is 1-40 characters: a-z, 0-9 and '-'.", nameof(label));
 
     public static bool IsLabel(string label) => LabelPattern().IsMatch(label);
@@ -56,10 +56,10 @@ public static partial class BackupFiles
     [GeneratedRegex("^[a-z0-9-]{1,40}$")]
     private static partial Regex LabelPattern();
 
-    [GeneratedRegex(@"^oshpazim-nightly-(\d{4}-\d{2}-\d{2})\.dump\.age$")]
+    [GeneratedRegex(@"^preppa-nightly-(\d{4}-\d{2}-\d{2})\.dump\.age$")]
     private static partial Regex NightlyPattern();
 
-    [GeneratedRegex(@"^oshpazim-predeploy-(\d{8}T\d{6}Z)-[a-z0-9-]{1,40}\.dump\.age$")]
+    [GeneratedRegex(@"^preppa-predeploy-(\d{8}T\d{6}Z)-[a-z0-9-]{1,40}\.dump\.age$")]
     private static partial Regex PreDeployPattern();
 }
 

@@ -1,13 +1,13 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Audit;
-using Oshpazim.Infrastructure.Courier;
-using Oshpazim.Infrastructure.Orders;
-using Oshpazim.Infrastructure.Tests.Orders;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Audit;
+using Preppa.Infrastructure.Courier;
+using Preppa.Infrastructure.Orders;
+using Preppa.Infrastructure.Tests.Orders;
 
-namespace Oshpazim.Infrastructure.Tests.Courier;
+namespace Preppa.Infrastructure.Tests.Courier;
 
 /// <summary>
 /// Step 13 (SPEC "Kuryer" 6–7, decisions 11–13): the courier's cash is a pending payment for one order; the balance

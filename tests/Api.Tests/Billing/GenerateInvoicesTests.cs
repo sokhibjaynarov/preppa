@@ -1,20 +1,20 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Billing;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Api.Tests.Owner;
-using static Oshpazim.Api.Tests.Billing.BillingSeed;
-using static Oshpazim.Api.Tests.Owner.StatsSeed;
-using Ct2 = Oshpazim.Api.Tests.Billing.BillingSeed;
+using Preppa.Api.Billing;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Tests.Owner;
+using static Preppa.Api.Tests.Billing.BillingSeed;
+using static Preppa.Api.Tests.Owner.StatsSeed;
+using Ct2 = Preppa.Api.Tests.Billing.BillingSeed;
 
-namespace Oshpazim.Api.Tests.Billing;
+namespace Preppa.Api.Tests.Billing;
 
 /// <summary>
 /// GenerateInvoices (SPEC "Background job'lar": on the 1st at 03:00 Tashkent, unique (cook_id, period_start); acceptance:
@@ -59,8 +59,8 @@ public sealed class GenerateInvoicesTests(ApiPostgresFixture fixture)
 
         var message = Assert.Single(await PlatformMessagesAsync(fixture, cook.OwnerTelegramId));
         Assert.Equal(
-            "Oshpazim: 01.11.2026 – 30.11.2026 uchun hisob-faktura.\nOylik to'lov: 150 000 so'm\nBuyurtmalar: 3 × 1 000 so'm\n"
-            + "Jami: 153 000 so'm.\nTo'lov muddati: 08.12.2026.\n\nTo'lov uchun karta: " + Card + " (Oshpazim)",
+            "Preppa: 01.11.2026 – 30.11.2026 uchun hisob-faktura.\nOylik to'lov: 150 000 so'm\nBuyurtmalar: 3 × 1 000 so'm\n"
+            + "Jami: 153 000 so'm.\nTo'lov muddati: 08.12.2026.\n\nTo'lov uchun karta: " + Card + " (Preppa)",
             message);
 
         var audit = await WithDbAsync(Services, db => db.AuditLog.IgnoreQueryFilters([TenantFilter.Name])
@@ -137,7 +137,7 @@ public sealed class GenerateInvoicesTests(ApiPostgresFixture fixture)
 
             Assert.Equal(BillingRules.DueAt(FirstOfDecember, 10), Assert.Single(await InvoicesAsync(Services, cook.CookId)).DueAt);
             var message = Assert.Single(await PlatformMessagesAsync(fixture, cook.OwnerTelegramId));
-            Assert.StartsWith("Oshpazim: счёт за 01.11.2026 – 30.11.2026.\nЕжемесячная плата: 99 000 сум\nЗаказы: 0 × 0 сум\nИтого: 99 000 сум.\nСрок оплаты: 11.12.2026.", message);
+            Assert.StartsWith("Preppa: счёт за 01.11.2026 – 30.11.2026.\nЕжемесячная плата: 99 000 сум\nЗаказы: 0 × 0 сум\nИтого: 99 000 сум.\nСрок оплаты: 11.12.2026.", message);
             Assert.Contains("\n\nРеквизиты для оплаты: @", message);
             Assert.Single(await PlatformMessagesAsync(fixture, owner.TelegramId), text => text.StartsWith("To'lov rekvizitlari kiritilmagan", StringComparison.Ordinal));
         }

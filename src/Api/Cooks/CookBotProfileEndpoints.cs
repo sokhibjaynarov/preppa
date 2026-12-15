@@ -1,15 +1,15 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Telegram.Provisioning;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Auth;
+using Preppa.Api.Telegram;
+using Preppa.Api.Telegram.Provisioning;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Cooks;
+namespace Preppa.Api.Cooks;
 
 /// <param name="Language">Which language the descriptions are for (uz or ru, the only ones the bot profile sets); Uzbek when
 /// not given.</param>
@@ -32,7 +32,7 @@ public static class CookBotProfileEndpoints
     private static async Task<Results<NoContent, ValidationProblem>> UpdateAsync(
         BotProfileRequest request,
         ClaimsPrincipal user,
-        OshpazimDbContext db,
+        PreppaDbContext db,
         BotSetup setup,
         ProvisioningSignal provisioning,
         TimeProvider time,
@@ -112,7 +112,7 @@ public static class CookBotProfileEndpoints
 
     /// <summary>The cook's own text for <paramref name="key"/>, which <see cref="BotTexts"/> prefers to the shared one.</summary>
     private static async Task SetTextAsync(
-        OshpazimDbContext db, long cookId, string key, Language language, string text, TimeProvider time, CancellationToken cancellationToken)
+        PreppaDbContext db, long cookId, string key, Language language, string text, TimeProvider time, CancellationToken cancellationToken)
     {
         var own = await db.MessageTemplates.SingleOrDefaultAsync(
             template => template.Key == key && template.Lang == language && template.CookId == cookId, cancellationToken);

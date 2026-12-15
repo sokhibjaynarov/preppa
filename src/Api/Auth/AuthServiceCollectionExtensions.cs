@@ -4,9 +4,9 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
-using Oshpazim.Infrastructure.Persistence.Conventions;
+using Preppa.Infrastructure.Persistence.Conventions;
 
-namespace Oshpazim.Api.Auth;
+namespace Preppa.Api.Auth;
 
 public static class AuthServiceCollectionExtensions
 {
@@ -17,7 +17,7 @@ public static class AuthServiceCollectionExtensions
     /// ProblemDetails errors and snake_case enum values in JSON. No CORS: every frontend reaches the API on its
     /// own origin, through a reverse proxy of <c>/api</c>.
     /// </summary>
-    public static IServiceCollection AddOshpazimAuth(this IServiceCollection services)
+    public static IServiceCollection AddPreppaAuth(this IServiceCollection services)
     {
         services.AddOptions<AuthOptions>()
             .BindConfiguration(AuthOptions.SectionName)
@@ -34,7 +34,7 @@ public static class AuthServiceCollectionExtensions
         services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
             .Configure<IOptions<AuthOptions>>((jwt, auth) => ConfigureJwtBearer(jwt, auth.Value));
 
-        services.AddAuthorizationBuilder().AddOshpazimPolicies();
+        services.AddAuthorizationBuilder().AddPreppaPolicies();
 
         // Error responses with no body (401, 403, 404) get a generic ProblemDetails body (UseStatusCodePages).
         services.AddProblemDetails();

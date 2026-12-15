@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Cooks;
+namespace Preppa.Domain.Cooks;
 
 /// <summary>The cook's managed Telegram bot.</summary>
 public sealed class CookBot : ICookOwned

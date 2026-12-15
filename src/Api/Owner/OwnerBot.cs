@@ -2,26 +2,26 @@ using System.Globalization;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Oshpazim.Api.Admin;
-using Oshpazim.Api.Deadlines;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Conventions;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Admin;
+using Preppa.Api.Deadlines;
+using Preppa.Api.Telegram;
+using Preppa.Domain;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Conventions;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Owner;
+namespace Preppa.Api.Owner;
 
 /// <summary>Where the admin panel lives, for links in owner-bot replies (<c>Admin:PanelUrl</c>, env <c>ADMIN_URL</c>).</summary>
 public sealed class AdminPanelOptions
 {
     public const string SectionName = "Admin";
 
-    /// <summary>e.g. <c>https://admin.oshpazim.uz</c>; empty: replies carry no link.</summary>
+    /// <summary>e.g. <c>https://admin.preppa.uz</c>; empty: replies carry no link.</summary>
     public string PanelUrl { get; set; } = "";
 }
 
@@ -38,7 +38,7 @@ public sealed record AdminRecipient(long TelegramUserId, Language Language, Admi
 /// <see cref="PlatformStats"/>, the same formulas the panel uses.
 /// </summary>
 public sealed class OwnerBot(
-    OshpazimDbContext db, PlatformStats stats, BotTexts texts, IOptions<AdminPanelOptions> panel)
+    PreppaDbContext db, PlatformStats stats, BotTexts texts, IOptions<AdminPanelOptions> panel)
 {
     public const int CookMatches = 5;
     public const int ErrorCount = 10;

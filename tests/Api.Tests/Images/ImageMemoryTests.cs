@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using SkiaSharp;
 
-namespace Oshpazim.Api.Tests.Images;
+namespace Preppa.Api.Tests.Images;
 
 /// <summary>
 /// Converts a 48 MP phone-size photo in a separate API process (<c>check-images &lt;file&gt;</c>), which reports
@@ -21,7 +21,7 @@ public sealed partial class ImageMemoryTests
     public async Task Converting48MpPhoto_DecodesAtReducedScale(SKEncodedImageFormat format, string extension)
     {
         var ct = TestContext.Current.CancellationToken;
-        var path = Path.Combine(Path.GetTempPath(), $"oshpazim-48mp-{Guid.NewGuid():N}.{extension}");
+        var path = Path.Combine(Path.GetTempPath(), $"preppa-48mp-{Guid.NewGuid():N}.{extension}");
         await File.WriteAllBytesAsync(path, Encode(8000, 6000, format), ct);
         try
         {

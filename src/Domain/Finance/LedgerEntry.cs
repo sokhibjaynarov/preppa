@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Finance;
+namespace Preppa.Domain.Finance;
 
 /// <summary>
 /// A debt-book entry for one cook and customer. Signed whole so'm: the balance is the sum

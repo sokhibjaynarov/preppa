@@ -1,14 +1,14 @@
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Audit;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Audit;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Infrastructure.Orders;
+namespace Preppa.Infrastructure.Orders;
 
 public enum PaymentError
 {
@@ -41,7 +41,7 @@ public sealed record PaymentResult(IReadOnlyList<long> PaidOrderIds, PaymentErro
 /// partly paid order is paid only what is left (from the ledger). Lock order as in <see cref="OrderService"/>: the customers (<see cref="CustomerLock"/>), menu FOR SHARE,
 /// then orders FOR UPDATE in id order.
 /// </summary>
-public sealed class OrderPayments(OshpazimDbContext db, TimeProvider clock)
+public sealed class OrderPayments(PreppaDbContext db, TimeProvider clock)
 {
     private long CookId => db.CurrentCookId ?? throw new InvalidOperationException("Payments need the cook's tenant.");
 
@@ -170,7 +170,7 @@ public sealed class OrderPayments(OshpazimDbContext db, TimeProvider clock)
     /// the rest is saved by the caller.
     /// </summary>
     internal static async Task<Payment?> PayLockedAsync(
-        OshpazimDbContext db, Order order, PaymentMethod method, AuditActor actor, long paidSoFar, DateTimeOffset now, CancellationToken cancellationToken)
+        PreppaDbContext db, Order order, PaymentMethod method, AuditActor actor, long paidSoFar, DateTimeOffset now, CancellationToken cancellationToken)
     {
         order.PaidStatus = PaidStatus.Paid;
         Payment? payment = null;

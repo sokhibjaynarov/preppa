@@ -4,9 +4,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Infrastructure.Tests.Migrations;
+namespace Preppa.Infrastructure.Tests.Migrations;
 
 /// <summary>
 /// 19-qadam: every cook gets <c>delivery_terms</c> from the old default fee (never set: fixed, the start step stays open;
@@ -32,7 +32,7 @@ public sealed class DeliveryTermsMigrationTests(PostgresFixture fixture)
             .BuildServiceProvider(validateScopes: true);
         await using (var scope = services.CreateAsyncScope())
         {
-            await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().GetService<IMigrator>().MigrateAsync(Before, Ct);
+            await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().GetService<IMigrator>().MigrateAsync(Before, Ct);
         }
 
         await ExecuteAsync(connectionString, """
@@ -60,7 +60,7 @@ public sealed class DeliveryTermsMigrationTests(PostgresFixture fixture)
 
         await using (var scope = services.CreateAsyncScope())
         {
-            await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().Database.MigrateAsync(Ct);
+            await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().Database.MigrateAsync(Ct);
         }
 
         Assert.Equal(

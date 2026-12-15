@@ -1,12 +1,12 @@
 using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Logging;
-using Oshpazim.Api.Tests;
+using Preppa.Api.Tests;
 using Testcontainers.PostgreSql;
 
 [assembly: AssemblyFixture(typeof(ApiPostgresFixture))]
 
-namespace Oshpazim.Api.Tests;
+namespace Preppa.Api.Tests;
 
 /// <summary>
 /// One PostgreSQL container and one API host per test run. The host applies the migrations on startup,

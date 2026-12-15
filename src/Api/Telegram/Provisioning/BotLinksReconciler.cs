@@ -1,13 +1,13 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Infrastructure.Telegram;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Telegram;
 
-namespace Oshpazim.Api.Telegram.Provisioning;
+namespace Preppa.Api.Telegram.Provisioning;
 
 /// <summary>
 /// What every cook bot was last set up with (<c>settings.bot_links</c>): the public URLs and the command list
@@ -25,7 +25,7 @@ public sealed record BotLinks(string WebhookBaseUrl, string MiniAppUrl, string? 
 /// <c>PlatformBotBootstrapper</c> registers its webhook and commands on every start.
 /// </summary>
 public sealed class BotLinksReconciler(
-    OshpazimDbContext db,
+    PreppaDbContext db,
     BotSetup setup,
     AfterCommit afterCommit,
     ProvisioningSignal signal,

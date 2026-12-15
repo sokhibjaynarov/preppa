@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Extensions.Options;
 
-namespace Oshpazim.Api.Tests.Maps;
+namespace Preppa.Api.Tests.Maps;
 
 /// <summary>
 /// SPEC "Joylashuv va xarita": the map style comes from <c>Maps:StyleUrl</c> (no hard-coded tile server); the
@@ -31,12 +31,12 @@ public sealed class MapsConfigTests
     {
         await using var factory = new ApiFactory(
             UnreachablePostgres.ConnectionString(),
-            new Dictionary<string, string?> { ["Maps:StyleUrl"] = "https://maps.oshpazim.test/style.json" });
+            new Dictionary<string, string?> { ["Maps:StyleUrl"] = "https://maps.preppa.test/style.json" });
         using var client = factory.CreateClient();
 
         var body = await client.GetFromJsonAsync<Dictionary<string, string>>("/api/maps/config", Ct);
 
-        Assert.Equal("https://maps.oshpazim.test/style.json", body!["styleUrl"]);
+        Assert.Equal("https://maps.preppa.test/style.json", body!["styleUrl"]);
     }
 
     [Theory]
@@ -72,7 +72,7 @@ public sealed class MapsConfigTests
     private static string RepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Oshpazim.slnx")) && !Directory.Exists(Path.Combine(directory.FullName, ".git")))
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Preppa.slnx")) && !Directory.Exists(Path.Combine(directory.FullName, ".git")))
         {
             directory = directory.Parent;
         }

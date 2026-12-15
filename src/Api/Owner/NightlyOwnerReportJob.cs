@@ -2,15 +2,15 @@ using System.Globalization;
 using System.Text.Json;
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Admin;
-using Oshpazim.Api.Deadlines;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Telegram.Outbox;
-using Oshpazim.Domain;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Telegram.Bots;
+using Preppa.Api.Admin;
+using Preppa.Api.Deadlines;
+using Preppa.Api.Telegram;
+using Preppa.Api.Telegram.Outbox;
+using Preppa.Domain;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Telegram.Bots;
 
-namespace Oshpazim.Api.Owner;
+namespace Preppa.Api.Owner;
 
 /// <summary>
 /// NightlyOwnerReport (SPEC "Background job'lar": daily 21:00, "sozlanadi"): runs every minute and, once Tashkent time
@@ -42,7 +42,7 @@ public sealed class NightlyOwnerReportJob(IServiceScopeFactory scopes, TimeProvi
     {
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
-        var db = services.GetRequiredService<OshpazimDbContext>();
+        var db = services.GetRequiredService<PreppaDbContext>();
 
         var today = TashkentTime.Today(now);
         if (TashkentTime.TimeOfDay(now) < await ReportTimeAsync(db, cancellationToken))
@@ -89,7 +89,7 @@ public sealed class NightlyOwnerReportJob(IServiceScopeFactory scopes, TimeProvi
     }
 
     /// <summary>The report time from <c>settings</c>, or 21:00 when unset or unreadable.</summary>
-    public static async Task<TimeOnly> ReportTimeAsync(OshpazimDbContext db, CancellationToken cancellationToken)
+    public static async Task<TimeOnly> ReportTimeAsync(PreppaDbContext db, CancellationToken cancellationToken)
     {
         var value = await db.Settings.AsNoTracking()
             .Where(setting => setting.Key == SettingKey).Select(setting => setting.Value).SingleOrDefaultAsync(cancellationToken);

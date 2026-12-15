@@ -1,18 +1,18 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using Oshpazim.Api.Telegram.Outbox;
-using Oshpazim.Api.Telegram.Platform;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Infrastructure.Telegram.Bots;
+using Preppa.Api.Telegram.Outbox;
+using Preppa.Api.Telegram.Platform;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Cooks;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Telegram.Bots;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
 
-namespace Oshpazim.Api.Telegram.CookBots;
+namespace Preppa.Api.Telegram.CookBots;
 
 /// <summary>
 /// Linking groups (SPEC "Guruhga ulash"): the <c>/start@bot g_&lt;token&gt;</c> that the cook's <c>startgroup</c> link
@@ -21,7 +21,7 @@ namespace Oshpazim.Api.Telegram.CookBots;
 /// tenant; runs in the webhook's transaction.
 /// </summary>
 public sealed class GroupMembershipHandler(
-    OshpazimDbContext db,
+    PreppaDbContext db,
     BotGateway gateway,
     BotOutbox outbox,
     GroupLinks groupLinks,

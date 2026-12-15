@@ -1,4 +1,4 @@
-namespace Oshpazim.Infrastructure.Tests.Schema;
+namespace Preppa.Infrastructure.Tests.Schema;
 
 public sealed record UniqueIndex(string Table, string Columns, string? Predicate, bool NullsNotDistinct);
 

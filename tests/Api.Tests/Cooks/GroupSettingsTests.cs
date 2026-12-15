@@ -1,9 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Domain.Users;
+using Preppa.Api.Cooks;
+using Preppa.Domain.Users;
 
-namespace Oshpazim.Api.Tests.Cooks;
+namespace Preppa.Api.Tests.Cooks;
 
 public sealed class GroupSettingsTests(ApiPostgresFixture fixture)
 {
@@ -53,7 +53,7 @@ public sealed class GroupSettingsTests(ApiPostgresFixture fixture)
         using var api = await CookApi.CreateAsync(fixture);
         var group = await new MenuEndpointsTests(fixture).SeedGroupAsync(api);
         var customer = await api.PostAsync<CookCustomerResponse>("/api/cook/customers", new { name = "Malika", phone = "90 555 22 11" });
-        var home = await api.PostAsync<Oshpazim.Api.Addresses.PersonalAddressResponse>(
+        var home = await api.PostAsync<Preppa.Api.Addresses.PersonalAddressResponse>(
             $"/api/cook/customers/{customer.Id}/addresses", new { name = "Uy", addressText = "Chilonzor" });
 
         using var response = await api.Client.PutAsJsonAsync($"/api/cook/groups/{group}", new { language = "uz", addressIds = new[] { home.Id } }, CookApi.Json, Ct);

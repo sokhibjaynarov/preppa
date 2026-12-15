@@ -1,9 +1,9 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
 
-namespace Oshpazim.Infrastructure.Tests.Tenancy;
+namespace Preppa.Infrastructure.Tests.Tenancy;
 
 /// <summary>SPEC: "A oshpaz B oshpazning birorta ham ma'lumotini ololmaydi" — at the DbContext level.</summary>
 public sealed class TenantIsolationTests(IsolationFixture data) : IClassFixture<IsolationFixture>

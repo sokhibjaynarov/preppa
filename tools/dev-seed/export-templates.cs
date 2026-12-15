@@ -1,4 +1,4 @@
-#:project ../../src/Infrastructure/Oshpazim.Infrastructure.csproj
+#:project ../../src/Infrastructure/Preppa.Infrastructure.csproj
 #:property PublishAot=false
 
 // Dev only. Regenerates src/Domain/Platform/DefaultTemplates.cs from the shared rows (cook_id is null) of a
@@ -61,9 +61,9 @@ if (incomplete.Count > 0)
 }
 
 var code = new StringBuilder();
-code.AppendLine("using Oshpazim.Domain.Users;");
+code.AppendLine("using Preppa.Domain.Users;");
 code.AppendLine();
-code.AppendLine("namespace Oshpazim.Domain.Platform;");
+code.AppendLine("namespace Preppa.Domain.Platform;");
 code.AppendLine();
 code.AppendLine("/// <summary>");
 code.AppendLine("/// The standard text of every shared bot template (<c>message_templates</c> with no cook), the base of \"reset to default\".");

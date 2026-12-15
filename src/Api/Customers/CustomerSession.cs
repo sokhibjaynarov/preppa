@@ -1,10 +1,10 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Auth;
+using Preppa.Domain.Cooks;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Customers;
+namespace Preppa.Api.Customers;
 
 /// <summary>
 /// The session customer of a <c>/api/customer</c> request (tenant set by <see cref="TenantEndpointExtensions.RequireCustomerTenant"/>).
@@ -14,7 +14,7 @@ namespace Oshpazim.Api.Customers;
 internal static class CustomerSession
 {
     /// <summary>The session user's profile at the session cook, or null before onboarding (and always for the cook).</summary>
-    public static Task<CookCustomer?> ProfileAsync(OshpazimDbContext db, ClaimsPrincipal user, CancellationToken cancellationToken)
+    public static Task<CookCustomer?> ProfileAsync(PreppaDbContext db, ClaimsPrincipal user, CancellationToken cancellationToken)
     {
         var userId = user.GetUserId();
         return db.CookCustomers.FirstOrDefaultAsync(profile => profile.UserId == userId, cancellationToken);

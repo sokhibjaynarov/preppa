@@ -1,7 +1,7 @@
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Audit;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Audit;
 
-namespace Oshpazim.Api.Auth;
+namespace Preppa.Api.Auth;
 
 /// <summary>
 /// Who a cook panel request acts as, for <c>audit_log</c>: the cook, or an owner acting as the cook in the live

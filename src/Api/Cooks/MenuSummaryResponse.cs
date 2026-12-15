@@ -1,11 +1,11 @@
-using Oshpazim.Api.Addresses;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Deadlines;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
+using Preppa.Api.Addresses;
+using Preppa.Api.Auth;
+using Preppa.Api.Deadlines;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
 
-namespace Oshpazim.Api.Cooks;
+namespace Preppa.Api.Cooks;
 
 /// <summary>A dish to cook, by dish (step 17): sets and alone added up, with the sources.</summary>
 public sealed record SummaryKitchenLine(long DishId, string Name, int Qty, List<SummaryKitchenSource> Sources);

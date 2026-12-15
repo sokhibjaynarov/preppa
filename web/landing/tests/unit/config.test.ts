@@ -3,17 +3,17 @@ import { describe, it } from 'node:test'
 import { LandingConfigError, PRICE_PHRASES, formatPrice, parseLandingConfig, priceAnswer, priceText } from '../../src/lib/landing-config.ts'
 import { t } from '../../src/i18n/index.ts'
 
-const base = { PUBLIC_PLATFORM_BOT_USERNAME: 'oshpazim_test_bot', PUBLIC_SITE_URL: 'https://oshpazim.uz' }
+const base = { PUBLIC_PLATFORM_BOT_USERNAME: 'preppa_test_bot', PUBLIC_SITE_URL: 'https://preppa.uz' }
 
 describe('PUBLIC_PLATFORM_BOT_USERNAME', () => {
   it('builds the CTA link with src_landing', () => {
     const config = parseLandingConfig(base)
-    assert.equal(config.ctaUrl, 'https://t.me/oshpazim_test_bot?start=src_landing')
-    assert.equal(config.botUsername, 'oshpazim_test_bot')
+    assert.equal(config.ctaUrl, 'https://t.me/preppa_test_bot?start=src_landing')
+    assert.equal(config.botUsername, 'preppa_test_bot')
   })
 
   it('drops a leading @', () => {
-    assert.equal(parseLandingConfig({ ...base, PUBLIC_PLATFORM_BOT_USERNAME: '@oshpazim_bot' }).botUsername, 'oshpazim_bot')
+    assert.equal(parseLandingConfig({ ...base, PUBLIC_PLATFORM_BOT_USERNAME: '@preppa_bot' }).botUsername, 'preppa_bot')
   })
 
   it('fails when missing or empty', () => {
@@ -61,10 +61,10 @@ describe('footer contacts', () => {
     const config = parseLandingConfig({
       ...base,
       PUBLIC_CONTACT_PHONE: '+998 90 123 45 67',
-      PUBLIC_CONTACT_TELEGRAM: '@oshpazim_support',
+      PUBLIC_CONTACT_TELEGRAM: '@preppa_support',
     })
     assert.deepEqual(config.phone, { href: 'tel:+998901234567', label: '+998 90 123 45 67' })
-    assert.deepEqual(config.telegram, { href: 'https://t.me/oshpazim_support', label: '@oshpazim_support' })
+    assert.deepEqual(config.telegram, { href: 'https://t.me/preppa_support', label: '@preppa_support' })
   })
 })
 
@@ -77,19 +77,19 @@ describe('optional analytics', () => {
 // Canonical, hreflang and og:image must be absolute (Google ignores a relative hreflang), so the build needs the origin.
 describe('PUBLIC_SITE_URL', () => {
   it('fails when missing or empty', () => {
-    assert.throws(() => parseLandingConfig({ PUBLIC_PLATFORM_BOT_USERNAME: 'oshpazim_test_bot' }), /PUBLIC_SITE_URL is required/)
+    assert.throws(() => parseLandingConfig({ PUBLIC_PLATFORM_BOT_USERNAME: 'preppa_test_bot' }), /PUBLIC_SITE_URL is required/)
     assert.throws(() => parseLandingConfig({ ...base, PUBLIC_SITE_URL: '  ' }), /PUBLIC_SITE_URL is required/)
   })
 
   it('fails when it is not an absolute http(s) URL', () => {
-    for (const bad of ['not a url', 'oshpazim.uz', '/ru/', 'ftp://oshpazim.uz', 'javascript:alert(1)']) {
+    for (const bad of ['not a url', 'preppa.uz', '/ru/', 'ftp://preppa.uz', 'javascript:alert(1)']) {
       assert.throws(() => parseLandingConfig({ ...base, PUBLIC_SITE_URL: bad }), LandingConfigError, bad)
     }
   })
 
   it('is normalised to its origin', () => {
-    assert.equal(parseLandingConfig({ ...base, PUBLIC_SITE_URL: 'https://oshpazim.uz/' }).siteUrl, 'https://oshpazim.uz')
-    assert.equal(parseLandingConfig({ ...base, PUBLIC_SITE_URL: ' https://oshpazim.uz/ru/?x=1 ' }).siteUrl, 'https://oshpazim.uz')
+    assert.equal(parseLandingConfig({ ...base, PUBLIC_SITE_URL: 'https://preppa.uz/' }).siteUrl, 'https://preppa.uz')
+    assert.equal(parseLandingConfig({ ...base, PUBLIC_SITE_URL: ' https://preppa.uz/ru/?x=1 ' }).siteUrl, 'https://preppa.uz')
     assert.equal(parseLandingConfig({ ...base, PUBLIC_SITE_URL: 'http://localhost:4321' }).siteUrl, 'http://localhost:4321')
   })
 })

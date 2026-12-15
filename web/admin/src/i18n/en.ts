@@ -1,7 +1,7 @@
 import type { MessageKey } from './uz.ts'
 
 export const en: Record<MessageKey, string> = {
-  'login.title': 'Oshpazim administrator',
+  'login.title': 'Preppa administrator',
   'login.subtitle': 'Sign in with Telegram to continue.',
   'login.loading': 'Checking…',
   'login.error.rejected': 'Telegram data was not confirmed or has expired. Try again.',
@@ -9,7 +9,7 @@ export const en: Record<MessageKey, string> = {
   'login.error.generic': 'Could not sign in. Check your connection and try again later.',
   'login.error.config': 'The platform bot is not configured: set VITE_PLATFORM_BOT_USERNAME.',
   'login.error.expired': 'Your session has ended. Sign in again.',
-  'app.title': 'Oshpazim admin',
+  'app.title': 'Preppa admin',
 
   'nav.label': 'Main menu',
   'nav.dashboard': 'Dashboard',

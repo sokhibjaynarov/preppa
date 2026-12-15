@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Delivery;
+namespace Preppa.Domain.Delivery;
 
 /// <summary>How a cook prices delivery (19-qadam "Yetkazish shartlari"); the same for every address.</summary>
 public enum DeliveryMode

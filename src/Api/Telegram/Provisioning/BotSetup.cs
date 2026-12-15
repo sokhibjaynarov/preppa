@@ -1,16 +1,16 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Domain.Cooks;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Telegram.Provisioning;
+namespace Preppa.Api.Telegram.Provisioning;
 
 /// <summary>
 /// The set-up state of cook bots (<c>cook_bot_setup_steps</c>) and the per-bot lock. Every operation on one bot (the
 /// set-up worker, a token refresh, a profile change) takes <see cref="LockAsync"/> first, inside its transaction, so
 /// they run one at a time and none overwrites another's outcome.
 /// </summary>
-public sealed class BotSetup(OshpazimDbContext db, TimeProvider time)
+public sealed class BotSetup(PreppaDbContext db, TimeProvider time)
 {
     public static readonly BotSetupStepKind[] AllSteps = Enum.GetValues<BotSetupStepKind>();
 

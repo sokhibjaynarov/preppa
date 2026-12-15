@@ -1,14 +1,14 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Auth;
+using Preppa.Domain;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Admin;
+namespace Preppa.Api.Admin;
 
 public sealed record AdminOrderQuery(string? From, string? To, long? CookId, string? Status, string? Paid, string? AddressKind, int? Page);
 
@@ -74,7 +74,7 @@ public static class AdminOrderEndpoints
     }
 
     private static async Task<Results<Ok<AdminOrderPage>, ValidationProblem>> ListAsync(
-        [AsParameters] AdminOrderQuery query, OshpazimDbContext db, TimeProvider time, CancellationToken cancellationToken)
+        [AsParameters] AdminOrderQuery query, PreppaDbContext db, TimeProvider time, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
         var from = ParseDate(query.From, "from", errors);

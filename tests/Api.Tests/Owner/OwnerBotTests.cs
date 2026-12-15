@@ -2,26 +2,26 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Owner;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Api.Tests.Telegram;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Tests.Shared;
-using static Oshpazim.Api.Tests.Owner.StatsSeed;
+using Preppa.Api.Owner;
+using Preppa.Api.Tests.Seed;
+using Preppa.Api.Tests.Telegram;
+using Preppa.Domain;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Tests.Shared;
+using static Preppa.Api.Tests.Owner.StatsSeed;
 
-namespace Oshpazim.Api.Tests.Owner;
+namespace Preppa.Api.Tests.Owner;
 
 /// <summary>
 /// The platform bot's owner mode (step 8): the nightly report (21:00, once per date, 0-order cooks marked), the
 /// owner commands for admins only (support with masked phones), and the webhook health alert (once per 30 minutes).
 /// </summary>
-[Collection(Oshpazim.Api.Tests.Billing.BillingCollection.Name)]
+[Collection(Preppa.Api.Tests.Billing.BillingCollection.Name)]
 public sealed class OwnerBotTests(ApiPostgresFixture fixture)
 {
     private IServiceProvider Services => fixture.Services;
@@ -104,7 +104,7 @@ public sealed class OwnerBotTests(ApiPostgresFixture fixture)
     public async Task NightlyReport_TimeComesFromSettings()
     {
         await using var scope = Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         Assert.Equal(new TimeOnly(21, 0), await NightlyOwnerReportJob.ReportTimeAsync(db, Ct));
 
         // Inside a transaction that is never committed: the shared database keeps its 21:00.
@@ -254,7 +254,7 @@ public sealed class OwnerBotTests(ApiPostgresFixture fixture)
     {
         await using var scope = Services.CreateAsyncScope();
         return await AlertThrottles.TryTakeAsync(
-            scope.ServiceProvider.GetRequiredService<OshpazimDbContext>(), key, now, WebhookHealthCheckJob.AlertInterval, Ct);
+            scope.ServiceProvider.GetRequiredService<PreppaDbContext>(), key, now, WebhookHealthCheckJob.AlertInterval, Ct);
     }
 
     [Fact]

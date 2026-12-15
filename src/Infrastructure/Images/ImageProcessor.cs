@@ -1,6 +1,6 @@
 using SkiaSharp;
 
-namespace Oshpazim.Infrastructure.Images;
+namespace Preppa.Infrastructure.Images;
 
 /// <summary>
 /// Turns an uploaded photo into the stored form (SPEC "Rasmlar"): WebP, longest side at most 800 px,

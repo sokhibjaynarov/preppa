@@ -1,11 +1,11 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Telegram.MenuPosts;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Infrastructure.Menus;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Telegram;
+using Preppa.Api.Telegram.MenuPosts;
+using Preppa.Domain.Menus;
+using Preppa.Infrastructure.Menus;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Deadlines;
+namespace Preppa.Api.Deadlines;
 
 /// <summary>
 /// Between the deadline and the next CloseDeadlines run (up to a minute) a menu is still "open" although no order is
@@ -14,7 +14,7 @@ namespace Oshpazim.Api.Deadlines;
 /// once, cancel with a ledger adjustment). Customers are not affected: their orders are refused after the deadline.
 /// </summary>
 public sealed class DueMenus(
-    OshpazimDbContext db,
+    PreppaDbContext db,
     MenuCloser closer,
     CookNotifications notifications,
     AfterCommit afterCommit,

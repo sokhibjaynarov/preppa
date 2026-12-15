@@ -1,4 +1,4 @@
-namespace Oshpazim.Infrastructure.Telegram.Auth;
+namespace Preppa.Infrastructure.Telegram.Auth;
 
 public enum TelegramAuthFailure
 {

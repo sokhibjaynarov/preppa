@@ -1,13 +1,13 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Audit;
-using Oshpazim.Infrastructure.Orders;
-using Oshpazim.Infrastructure.Persistence.Views;
-using Oshpazim.Infrastructure.Reports;
-using Oshpazim.Infrastructure.Tests.Orders;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Audit;
+using Preppa.Infrastructure.Orders;
+using Preppa.Infrastructure.Persistence.Views;
+using Preppa.Infrastructure.Reports;
+using Preppa.Infrastructure.Tests.Orders;
 
-namespace Oshpazim.Infrastructure.Tests.Reports;
+namespace Preppa.Infrastructure.Tests.Reports;
 
 /// <summary>Step 12 helpers: orders on dated menus through the real order service, and the report read as the cook.</summary>
 internal static class ReportSeed

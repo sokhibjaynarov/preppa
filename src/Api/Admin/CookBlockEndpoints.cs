@@ -3,17 +3,17 @@ using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Billing;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Images;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Conventions;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Auth;
+using Preppa.Api.Billing;
+using Preppa.Domain;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Conventions;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Admin;
+namespace Preppa.Api.Admin;
 
 /// <summary>Body of <c>/block</c> and <c>/unblock</c>: a reason of 3 to 500 characters (trimmed).</summary>
 public sealed record CookBlockRequest(string? Reason);
@@ -37,11 +37,11 @@ public static class CookBlockEndpoints
     }
 
     private static Task<Results<Ok<CookDetailResponse>, NotFound, ValidationProblem>> BlockAsync(
-        long id, CookBlockRequest? request, ClaimsPrincipal user, PlatformStats stats, OshpazimDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
+        long id, CookBlockRequest? request, ClaimsPrincipal user, PlatformStats stats, PreppaDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
         ChangeAsync(id, request, user, stats, db, urls, block: true, cancellationToken);
 
     private static Task<Results<Ok<CookDetailResponse>, NotFound, ValidationProblem>> UnblockAsync(
-        long id, CookBlockRequest? request, ClaimsPrincipal user, PlatformStats stats, OshpazimDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
+        long id, CookBlockRequest? request, ClaimsPrincipal user, PlatformStats stats, PreppaDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
         ChangeAsync(id, request, user, stats, db, urls, block: false, cancellationToken);
 
     private static async Task<Results<Ok<CookDetailResponse>, NotFound, ValidationProblem>> ChangeAsync(
@@ -49,7 +49,7 @@ public static class CookBlockEndpoints
         CookBlockRequest? request,
         ClaimsPrincipal user,
         PlatformStats stats,
-        OshpazimDbContext db,
+        PreppaDbContext db,
         ImageUrls urls,
         bool block,
         CancellationToken cancellationToken)
@@ -112,7 +112,7 @@ public static class CookBlockEndpoints
     /// or cancelled during the block makes a past_due cook active, a payment makes a trial cook active. The opposite way
     /// (an invoice that fell overdue during the block) is left to TrialAndDueChecks, as for any working cook.
     /// </summary>
-    private static async Task<CookStatus> UnblockedStatusAsync(OshpazimDbContext db, Cook cook, DateTimeOffset now, CancellationToken cancellationToken)
+    private static async Task<CookStatus> UnblockedStatusAsync(PreppaDbContext db, Cook cook, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var restored = await StatusBeforeBlockAsync(db, cook, now, cancellationToken);
         return CookStatusRecovery.Next(
@@ -125,7 +125,7 @@ public static class CookBlockEndpoints
     /// The status from before the latest change to <c>suspended</c> (a block, or an edit in "Umumiy"); a cook with no
     /// such record (suspended by a job or by hand in the database) goes back to trial while it has trial left, else active.
     /// </summary>
-    private static async Task<CookStatus> StatusBeforeBlockAsync(OshpazimDbContext db, Cook cook, DateTimeOffset now, CancellationToken cancellationToken)
+    private static async Task<CookStatus> StatusBeforeBlockAsync(PreppaDbContext db, Cook cook, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var entries = await db.AuditLog.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking()
             .Where(entry => entry.CookId == cook.Id && (entry.Action == "cook.block" || entry.Action == "cook.update"))

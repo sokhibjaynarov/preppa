@@ -7,7 +7,7 @@ export type AdminSession = {
   role: AdminRole
 }
 
-const STORAGE_KEY = 'oshpazim.admin.session'
+const STORAGE_KEY = 'preppa.admin.session'
 
 export function isAdminSession(value: unknown): value is AdminSession {
   if (typeof value !== 'object' || value === null) return false

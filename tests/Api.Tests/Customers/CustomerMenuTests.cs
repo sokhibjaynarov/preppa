@@ -1,11 +1,11 @@
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Customers;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Customers;
+using Preppa.Domain.Menus;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Tests.Customers;
+namespace Preppa.Api.Tests.Customers;
 
 /// <summary>"Bugungi menyu" for the customer (SPEC "Mijoz Mini App'i" 1).</summary>
 public sealed class CustomerMenuTests(ApiPostgresFixture fixture)
@@ -54,7 +54,7 @@ public sealed class CustomerMenuTests(ApiPostgresFixture fixture)
         var world = await CustomerApi.SeedWorldAsync(Services, plovLimit: null);
         await using (var scope = Services.CreateAsyncScope())
         {
-            await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().DailyMenuItems.IgnoreQueryFilters()
+            await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().DailyMenuItems.IgnoreQueryFilters()
                 .Where(item => item.Id == world.PlovItemId).ExecuteUpdateAsync(set => set.SetProperty(item => item.SoldOut, true), Ct);
         }
 
@@ -120,14 +120,14 @@ public sealed class CustomerMenuTests(ApiPostgresFixture fixture)
     private async Task MoveAddressAsync(SeededCustomer customer, long addressId)
     {
         await using var scope = Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().CookCustomers.IgnoreQueryFilters()
+        await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().CookCustomers.IgnoreQueryFilters()
             .Where(profile => profile.Id == customer.ProfileId).ExecuteUpdateAsync(set => set.SetProperty(profile => profile.DefaultAddressId, addressId), Ct);
     }
 
     private async Task SetStatusAsync(long menuId, MenuStatus status)
     {
         await using var scope = Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().DailyMenus.IgnoreQueryFilters()
+        await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().DailyMenus.IgnoreQueryFilters()
             .Where(menu => menu.Id == menuId).ExecuteUpdateAsync(set => set.SetProperty(menu => menu.Status, status), Ct);
     }
 }

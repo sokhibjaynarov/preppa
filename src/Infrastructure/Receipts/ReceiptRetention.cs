@@ -1,9 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Domain.Finance;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Infrastructure.Receipts;
+namespace Preppa.Infrastructure.Receipts;
 
 /// <summary>
 /// Receipt retention (SPEC "Karta cheki" → "Maxfiylik va saqlash muddati"). A receipt row is deleted 90 days after the
@@ -12,7 +12,7 @@ namespace Oshpazim.Infrastructure.Receipts;
 /// counts a missing object as done. The payment and the ledger stay. Platform code across cooks (the tenant filter is
 /// ignored); <c>cookIds</c> narrows a run to some cooks (tests).
 /// </summary>
-public sealed class ReceiptRetention(OshpazimDbContext db, ReceiptFiles files, TimeProvider clock, ILogger<ReceiptRetention> logger)
+public sealed class ReceiptRetention(PreppaDbContext db, ReceiptFiles files, TimeProvider clock, ILogger<ReceiptRetention> logger)
 {
     public static readonly TimeSpan Keep = TimeSpan.FromDays(90);
 
@@ -23,7 +23,7 @@ public sealed class ReceiptRetention(OshpazimDbContext db, ReceiptFiles files, T
     private static readonly TimeSpan MaxWait = TimeSpan.FromHours(6);
 
     /// <summary>Queues an object for deletion (once per key), in the caller's transaction if there is one.</summary>
-    public static async Task EnqueueAsync(OshpazimDbContext db, string objectKey, CancellationToken cancellationToken) =>
+    public static async Task EnqueueAsync(PreppaDbContext db, string objectKey, CancellationToken cancellationToken) =>
         await db.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO receipt_deletions (object_key, attempts, next_attempt_at, created_at)

@@ -1,10 +1,10 @@
 using System.Net;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Domain.Menus;
-using static Oshpazim.Api.Tests.Customers.MenuDays;
+using Preppa.Api.Cooks;
+using Preppa.Api.Tests.Customers;
+using Preppa.Domain.Menus;
+using static Preppa.Api.Tests.Customers.MenuDays;
 
-namespace Oshpazim.Api.Tests.Cooks;
+namespace Preppa.Api.Tests.Cooks;
 
 /// <summary>
 /// "Bugun" also lists the later menus ("Kelgusi menyular", with today's menu or without it) and an earlier day's menu still

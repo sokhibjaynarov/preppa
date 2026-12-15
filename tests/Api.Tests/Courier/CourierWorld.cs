@@ -2,14 +2,14 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Customers;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Infrastructure.Courier;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using static Oshpazim.Api.Tests.Deadlines.DeadlineWorld;
+using Preppa.Api.Customers;
+using Preppa.Api.Tests.Customers;
+using Preppa.Infrastructure.Courier;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using static Preppa.Api.Tests.Deadlines.DeadlineWorld;
 
-namespace Oshpazim.Api.Tests.Courier;
+namespace Preppa.Api.Tests.Courier;
 
 /// <summary>
 /// Step 13: a closed menu with three stops and canary values a courier must never see. IT Park (shared): Dilnoza (cash,
@@ -45,7 +45,7 @@ internal sealed record CourierWorld(
         var world = await CustomerApi.SeedWorldAsync(services, plovLimit: 20);
         await using (var scope = services.CreateAsyncScope())
         {
-            await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().Cooks.IgnoreQueryFilters()
+            await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().Cooks.IgnoreQueryFilters()
                 .Where(cook => cook.Id == world.Cook.CookId)
                 .ExecuteUpdateAsync(set => set.SetProperty(cook => cook.PaymentDetails, $$"""{"card_number": "{{FakeCard}}", "card_holder": "TEST"}"""), Ct);
         }
@@ -90,7 +90,7 @@ internal sealed record CourierWorld(
     public async Task<string> PhoneAsync(IServiceProvider services, SeededCustomer customer)
     {
         await using var scope = services.CreateAsyncScope();
-        return (await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().Users.IgnoreQueryFilters()
+        return (await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().Users.IgnoreQueryFilters()
             .Where(user => user.Id == customer.UserId).Select(user => user.Phone).SingleAsync(Ct))!;
     }
 
@@ -107,10 +107,10 @@ internal sealed record CourierWorld(
 
     public static JsonSerializerOptions Json(IServiceProvider services) => CustomerApi.Json(services);
 
-    public static async Task<T> WithDbAsync<T>(IServiceProvider services, long cookId, Func<OshpazimDbContext, Task<T>> read)
+    public static async Task<T> WithDbAsync<T>(IServiceProvider services, long cookId, Func<PreppaDbContext, Task<T>> read)
     {
         await using var scope = services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<CookTenant>().SetCook(cookId);
-        return await read(scope.ServiceProvider.GetRequiredService<OshpazimDbContext>());
+        return await read(scope.ServiceProvider.GetRequiredService<PreppaDbContext>());
     }
 }

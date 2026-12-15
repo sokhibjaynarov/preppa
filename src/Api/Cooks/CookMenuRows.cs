@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Domain.Menus;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Cooks;
+namespace Preppa.Api.Cooks;
 
 /// <summary>
 /// The rows a menu's items request becomes (step 17, SPEC "Setlar" → "Sotuv usuli", "Yashirin porsiya qatorlari"): set
@@ -41,7 +41,7 @@ internal static class CookMenuRows
 
     /// <summary>Validates <paramref name="items"/> against <paramref name="mode"/> and the catalog and plans the rows.</summary>
     public static async Task<Outcome> PlanAsync(
-        OshpazimDbContext db, DailyMenu menu, MenuSellMode mode, IReadOnlyList<MenuItemRequest> items, CancellationToken cancellationToken)
+        PreppaDbContext db, DailyMenu menu, MenuSellMode mode, IReadOnlyList<MenuItemRequest> items, CancellationToken cancellationToken)
     {
         if (CheckKinds(mode, items) is { } kindProblem)
         {
@@ -127,7 +127,7 @@ internal static class CookMenuRows
     }
 
     /// <summary>Inserts the planned rows, then their composition copies (they need the set rows' ids).</summary>
-    public static async Task SaveAsync(OshpazimDbContext db, Plan plan, CancellationToken cancellationToken)
+    public static async Task SaveAsync(PreppaDbContext db, Plan plan, CancellationToken cancellationToken)
     {
         db.DailyMenuItems.AddRange(plan.Rows);
         await db.SaveChangesAsync(cancellationToken);
@@ -139,7 +139,7 @@ internal static class CookMenuRows
     }
 
     /// <summary>Removes every row of a draft menu: composition copies first (foreign keys are Restrict).</summary>
-    public static async Task DeleteAllAsync(OshpazimDbContext db, long menuId, CancellationToken cancellationToken)
+    public static async Task DeleteAllAsync(PreppaDbContext db, long menuId, CancellationToken cancellationToken)
     {
         var rowIds = db.DailyMenuItems.Where(item => item.MenuId == menuId).Select(item => item.Id);
         await db.DailyMenuSetItems.Where(component => rowIds.Contains(component.MenuItemId)).ExecuteDeleteAsync(cancellationToken);
@@ -150,7 +150,7 @@ internal static class CookMenuRows
     internal sealed record CatalogComponent(long DishId, int Qty, long Price, bool Archived);
 
     public static async Task<Dictionary<long, List<CatalogComponent>>> CatalogCompositionsAsync(
-        OshpazimDbContext db, IReadOnlyCollection<long> setIds, CancellationToken cancellationToken)
+        PreppaDbContext db, IReadOnlyCollection<long> setIds, CancellationToken cancellationToken)
     {
         var rows = await db.DishSetItems.AsNoTracking()
             .Where(item => setIds.Contains(item.SetId))
@@ -169,7 +169,7 @@ internal static class CookMenuRows
     /// The publish check of the sell mode (SPEC "Sotuv usuli"): separate needs a dish, sets a set, mixed both a set and a
     /// dish sold on its own (a hidden component row is not enough).
     /// </summary>
-    public static async Task<ProblemHttpResult?> CheckPublishableAsync(OshpazimDbContext db, DailyMenu menu, CancellationToken cancellationToken)
+    public static async Task<ProblemHttpResult?> CheckPublishableAsync(PreppaDbContext db, DailyMenu menu, CancellationToken cancellationToken)
     {
         var hasSet = await db.DailyMenuItems.AnyAsync(item => item.MenuId == menu.Id && item.SetId != null, cancellationToken);
         var hasDish = await db.DailyMenuItems.AnyAsync(item => item.MenuId == menu.Id && item.DishId != null && item.Listed, cancellationToken);

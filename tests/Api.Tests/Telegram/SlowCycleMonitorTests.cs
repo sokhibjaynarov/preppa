@@ -2,9 +2,9 @@ using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Sentry;
-using Oshpazim.Api.Telegram.MenuPosts;
+using Preppa.Api.Telegram.MenuPosts;
 
-namespace Oshpazim.Api.Tests.Telegram;
+namespace Preppa.Api.Tests.Telegram;
 
 /// <summary>Pure logic of the UpdateMenuPosts slow-cycle alert (step 15, B5 is measured first): no database.</summary>
 public sealed class SlowCycleMonitorTests

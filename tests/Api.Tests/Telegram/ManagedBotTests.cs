@@ -4,15 +4,15 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Telegram;
-using Oshpazim.Tests.Shared;
-using static Oshpazim.Api.Tests.Telegram.TelegramUpdates;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Telegram;
+using Preppa.Tests.Shared;
+using static Preppa.Api.Tests.Telegram.TelegramUpdates;
 
-namespace Oshpazim.Api.Tests.Telegram;
+namespace Preppa.Api.Tests.Telegram;
 
 /// <summary>
 /// SPEC "Oshpaz botini yaratish" steps 2–4 and 7, "Qabul mezonlari" → Botlar: a bot is linked only to the cook
@@ -303,7 +303,7 @@ public sealed class ManagedBotTests(ApiPostgresFixture fixture)
         }
 
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var errors = await db.BotErrors.IgnoreQueryFilters().Where(error => error.BotId == botId).ToListAsync(Ct);
         Assert.Contains(errors, error => error.Method == "setMyProfilePhoto" && error.ErrorCode == 400);
         Assert.Contains(errors, error => error.Method == "setMyShortDescription" && error.ErrorCode == null);
@@ -325,7 +325,7 @@ public sealed class ManagedBotTests(ApiPostgresFixture fixture)
     private async Task RequestForAsync(long creatorTelegramId, params RegisteredCook[] cooks)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         foreach (var cook in cooks)
         {
             db.BotCreationRequests.Add(new BotCreationRequest
@@ -374,7 +374,7 @@ public sealed class ManagedBotTests(ApiPostgresFixture fixture)
     internal static async Task<CookBot?> FindBotAsync(IServiceProvider services, long botId)
     {
         await using var scope = services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().CookBots.IgnoreQueryFilters()
+        return await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().CookBots.IgnoreQueryFilters()
             .AsNoTracking().SingleOrDefaultAsync(bot => bot.BotId == botId, Ct);
     }
 

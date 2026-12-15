@@ -4,12 +4,12 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using Oshpazim.Api.Auth;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Auth;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Admin;
+namespace Preppa.Api.Admin;
 
 /// <param name="Cooks">Cooks on the plan now (any status).</param>
 public sealed record PlanResponse(long Id, string Name, long MonthlyPrice, long PerOrderPrice, int TrialDays, bool Active, int Cooks);
@@ -37,7 +37,7 @@ public static class PlanEndpoints
         return endpoints;
     }
 
-    private static async Task<List<PlanResponse>> ListAsync(OshpazimDbContext db, CancellationToken cancellationToken)
+    private static async Task<List<PlanResponse>> ListAsync(PreppaDbContext db, CancellationToken cancellationToken)
     {
         var cooks = db.Cooks.IgnoreQueryFilters([TenantFilter.Name]);
         return await db.Plans.AsNoTracking()
@@ -49,7 +49,7 @@ public static class PlanEndpoints
     }
 
     private static async Task<Results<Created<PlanResponse>, ValidationProblem>> CreateAsync(
-        CreatePlanRequest request, ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken)
+        CreatePlanRequest request, ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken)
     {
         if (Validate(request.Name, request.MonthlyPrice, request.PerOrderPrice, request.TrialDays) is { } errors)
         {
@@ -84,7 +84,7 @@ public static class PlanEndpoints
     }
 
     private static async Task<Results<Ok<PlanResponse>, NotFound, ValidationProblem>> UpdateAsync(
-        long id, UpdatePlanRequest request, ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken)
+        long id, UpdatePlanRequest request, ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken)
     {
         var errors = Validate(request.Name, request.MonthlyPrice, request.PerOrderPrice, request.TrialDays) ?? [];
         if (request.Active is null)
@@ -154,7 +154,7 @@ public static class PlanEndpoints
         return errors.Count == 0 ? null : errors;
     }
 
-    private static Task<bool> NameTakenAsync(OshpazimDbContext db, string name, long? exceptId, CancellationToken cancellationToken)
+    private static Task<bool> NameTakenAsync(PreppaDbContext db, string name, long? exceptId, CancellationToken cancellationToken)
     {
         var lower = name.ToLowerInvariant();
         return db.Plans.AnyAsync(plan => plan.Name.ToLower() == lower && plan.Id != exceptId, cancellationToken);

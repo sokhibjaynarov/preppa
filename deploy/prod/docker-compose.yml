@@ -1,6 +1,6 @@
 # Production stack (SPEC "Production deploy"; docs/deploy/DEPLOY.md). Images come from GHCR, built by GitHub Actions:
 # nothing is built on the server. This file ships inside the API image (/deploy) and deploy/prod/update.sh extracts it
-# per release to /opt/oshpazim/releases/<sha>/, so a rollback starts the previous release with its own file.
+# per release to /opt/preppa/releases/<sha>/, so a rollback starts the previous release with its own file.
 #
 # No service publishes a port: Docker's published ports bypass UFW, and the only way in is the Cloudflare Tunnel
 # (cloudflared → caddy:80, plain HTTP; Cloudflare terminates TLS). Health checks run inside the containers.
@@ -9,10 +9,10 @@
 # Connections (max_connections 40): API pool 16 + Hangfire 8 + a one-off deploy command 2 + its pg_dump 1
 # + superuser_reserved_connections 3 (CliTests.ConnectionBudget_StaysUnderPostgresMaxConnections).
 #
-# Usage (through update.sh): docker compose -p oshpazim --env-file /opt/oshpazim/.env -f <release>/docker-compose.yml …
-# IMAGE_TAG (the commit) is set by update.sh; OSHPAZIM_REGISTRY only by CI's rollback test (a local registry).
+# Usage (through update.sh): docker compose -p preppa --env-file /opt/preppa/.env -f <release>/docker-compose.yml …
+# IMAGE_TAG (the commit) is set by update.sh; PREPPA_REGISTRY only by CI's rollback test (a local registry).
 
-name: oshpazim
+name: preppa
 
 services:
   postgres:
@@ -50,7 +50,7 @@ services:
       start_period: 20s
 
   api:
-    image: ${OSHPAZIM_REGISTRY:-ghcr.io/sokhibjaynarov}/oshpazim-api:${IMAGE_TAG:?IMAGE_TAG is set by update.sh}
+    image: ${PREPPA_REGISTRY:-ghcr.io/sokhibjaynarov}/preppa-api:${IMAGE_TAG:?IMAGE_TAG is set by update.sh}
     restart: unless-stopped
     depends_on:
       postgres:
@@ -93,11 +93,11 @@ services:
       Monitoring__Resources__DiskPath: /backups
     volumes:
       # Owned by the API's user (UID 1654) on the host: docs/deploy/server-setup.md.
-      - ${BACKUP_DIR:-/var/lib/oshpazim/backups}:/backups
-      - ${BACKUP_MIRROR_DIR:-/etc/oshpazim/backup-mirror}:/backup-mirror:ro
+      - ${BACKUP_DIR:-/var/lib/preppa/backups}:/backups
+      - ${BACKUP_MIRROR_DIR:-/etc/preppa/backup-mirror}:/backup-mirror:ro
 
   caddy:
-    image: ${OSHPAZIM_REGISTRY:-ghcr.io/sokhibjaynarov}/oshpazim-caddy:${IMAGE_TAG:?IMAGE_TAG is set by update.sh}
+    image: ${PREPPA_REGISTRY:-ghcr.io/sokhibjaynarov}/preppa-caddy:${IMAGE_TAG:?IMAGE_TAG is set by update.sh}
     restart: unless-stopped
     depends_on:
       api:

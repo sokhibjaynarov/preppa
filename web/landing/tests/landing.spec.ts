@@ -2,13 +2,13 @@ import { expect, test, type Page } from '@playwright/test'
 
 const bot = process.env.PUBLIC_PLATFORM_BOT_USERNAME?.trim().replace(/^@/, '')
 if (!bot) {
-  throw new Error('Set PUBLIC_PLATFORM_BOT_USERNAME to the value the site was built with (e.g. oshpazim_test_bot).')
+  throw new Error('Set PUBLIC_PLATFORM_BOT_USERNAME to the value the site was built with (e.g. preppa_test_bot).')
 }
 const ctaUrl = `https://t.me/${bot}?start=src_landing`
 
 const siteUrl = process.env.PUBLIC_SITE_URL?.trim()
 if (!siteUrl) {
-  throw new Error('Set PUBLIC_SITE_URL to the value the site was built with (e.g. https://oshpazim.example).')
+  throw new Error('Set PUBLIC_SITE_URL to the value the site was built with (e.g. https://preppa.example).')
 }
 /** The origin the build puts in canonical, hreflang and og:image. */
 const site = new URL(siteUrl).origin
@@ -252,9 +252,9 @@ const pages = [
   { lang: 'en', path: '/en/', ogImage: '/og-en.png', ogLocale: 'en_US', ogLocaleAlternates: ['uz_UZ', 'ru_RU'] },
 ] as const
 
-// The trust block: three things Oshpazim never does, on every page (no commission, no app, customers stay the cook's).
+// The trust block: three things Preppa never does, on every page (no commission, no app, customers stay the cook's).
 for (const { path } of pages) {
-  test(`${path}: the trust block lists three things Oshpazim never does`, async ({ page }) => {
+  test(`${path}: the trust block lists three things Preppa never does`, async ({ page }) => {
     await page.goto(path)
     const trust = page.locator('#ishonch')
     await expect(trust.getByRole('heading', { level: 2 })).toBeVisible()
@@ -304,7 +304,7 @@ test.describe('scroll-in animation', () => {
   })
 })
 
-// The footer: what Oshpazim is, the sections, the three languages (each link in its own language) and the copyright.
+// The footer: what Preppa is, the sections, the three languages (each link in its own language) and the copyright.
 for (const { lang, path } of pages) {
   test(`${path}: the footer links the sections and the other two languages`, async ({ page }) => {
     await page.goto(path)
@@ -407,7 +407,7 @@ for (const { lang, path, ogImage, ogLocale, ogLocaleAlternates } of pages) {
   })
 }
 
-// The brand is Preppa (owner 2026-12-14): the wordmark in the header and footer, the Preppa favicons, no "Oshpazim" left.
+// The brand is Preppa (owner 2026-12-14): the wordmark in the header and footer, the Preppa favicons, no "Oshpazim" (the former name) left.
 const logoLabels = { uz: 'Preppa, bosh sahifa', ru: 'Preppa, главная страница', en: 'Preppa, home page' }
 for (const { lang, path } of pages) {
   test(`${path}: the Preppa wordmark, favicons and site name; no "Oshpazim"`, async ({ page }) => {

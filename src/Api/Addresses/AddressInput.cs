@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Http.HttpResults;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Domain.Cooks;
+using Preppa.Api.Cooks;
+using Preppa.Domain.Cooks;
 
-namespace Oshpazim.Api.Addresses;
+namespace Preppa.Api.Addresses;
 
 /// <summary>The address fields every form sends (SPEC "Manzillar va xarita" → "Maydonlar"); trimmed, empty → null.</summary>
 public sealed record AddressFields(

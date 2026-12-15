@@ -135,7 +135,7 @@ Yangi xato kodlari (uz/ru/en, `ErrorCodeTranslationsTests`): `cook_has_owner`, `
 | `src/Api/Auth/MiniAppAuthEndpoints.cs:95` | `cook.OwnerUserId == userId` — nullable bilan ham to'g'ri (egasizda hech kim cook emas) | o'zgarmaydi, test |
 | `src/Api/Admin/PlatformStats.cs`, `AdminDashboardEndpoints.cs`, `Owner/OwnerBot.cs`, `Owner/NightlyOwnerReportJob.cs` | egasiz oshpaz "sinov", "xavf ostida" sanaladi | `CookOverview.HasOwner`, KPI va ro'yxatlardan chiqariladi |
 | `src/Api/Billing/InvoiceGenerator.cs:42` | `BillingRules.IsBillable` `trial_ends_at ?? created_at` — plan berilsa egasiz oshpazga hisob yozilishi mumkin | `OwnerUserId != null` sharti |
-| `src/Infrastructure/Persistence/OshpazimDbContext.Tenancy.cs:83` | `User` filtri `OwnedCooks` | o'zgarmaydi |
+| `src/Infrastructure/Persistence/PreppaDbContext.Tenancy.cs:83` | `User` filtri `OwnedCooks` | o'zgarmaydi |
 | `tests/**`, `tools/dev-seed/seed-cook-bot.cs` | `OwnerUserId = …` (long→long? mos), `Assert.Equal(long, long?)` | kompilyatsiya tuzatiladi |
 | Telegram `cook_bots` + `BotCreationRequests.FindAsync` | so'rov `CreatorTelegramId` bo'yicha; owner request olmasa, owner yaratgan bot "unmatched" bo'ladi | ataylab shunday (savol 4) |
 
@@ -228,7 +228,7 @@ Holat: oshpaz Ixlos_food, bot @ixlosfood_demo_bot, **Telegram'da bot egasi — S
 - "Bir akkauntga 20 bot" chegarasi: Telegram'dan bizga kelgan xatoda ko'rindi; rasmiy hujjatda topilmadi.
 
 **Variantlar:**
-- **A. Faqat Oshpazim egasi o'zgaradi, bot Sokhib akkauntida qoladi** (bugun ishlaydi, Telegram'ga bog'liq emas). Admin "Egasini bo'shatish" → topshirish havolasi → oshpaz egasi bo'ladi, `cook_chat_access` qayta yoqiladi. Oshpaz Mini App va xabarlardan to'liq foydalanadi (token platforma qo'lida). Kamchilik: Telegram darajasida bot Sokhib akkauntida (BotFather sozlamalari, o'chirish, 20 chegara Sokhibda qoladi).
+- **A. Faqat Preppa egasi o'zgaradi, bot Sokhib akkauntida qoladi** (bugun ishlaydi, Telegram'ga bog'liq emas). Admin "Egasini bo'shatish" → topshirish havolasi → oshpaz egasi bo'ladi, `cook_chat_access` qayta yoqiladi. Oshpaz Mini App va xabarlardan to'liq foydalanadi (token platforma qo'lida). Kamchilik: Telegram darajasida bot Sokhib akkauntida (BotFather sozlamalari, o'chirish, 20 chegara Sokhibda qoladi).
 - **B. A + BotFather orqali egalikni oshpazga o'tkazish.** Avval throwaway managed botda sinash: o'tkazishdan keyin (1) token ishlaydimi, (2) `managed_bot` update keladimi va nimani aytadi, (3) `replaceManagedBotToken`/`getManagedBotToken` hamon platforma botiga ruxsat beradimi. Hammasi "ha" bo'lsa — Ixlos uchun qo'llaymiz. Birorta "yo'q" bo'lsa — C.
 - **C. Yangi bot oshpaz akkauntidan** (`Botimni yaratish`), eski demo bot o'chiriladi. `cook_bots.cook_id` unique, shuning uchun eski qator o'chiriladi/almashtiriladi; guruhlar va mijozlarning `can_message` holati eski botga bog'liq — mijozlar yangi botda qayta Start bosishi kerak. Ixlos hozir demo (test buyurtma #5) bo'lgani uchun arzon; jonli oshpazda og'ir.
 - **Tavsiya:** Ixlos uchun hozir **A** (bot demo, oshpaz sozlamalarni ko'ra boshlaydi); parallel **B**ni throwaway botda sinaymiz; real ishga tushishdan oldin natijaga qarab B yoki C.

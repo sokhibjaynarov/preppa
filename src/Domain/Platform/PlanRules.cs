@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Platform;
+namespace Preppa.Domain.Platform;
 
 /// <summary>
 /// Plan validation (plan decision 13). The caps only stop typos (an extra zero must not reach a cook's invoice); the

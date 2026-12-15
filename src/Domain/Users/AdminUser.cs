@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Users;
+namespace Preppa.Domain.Users;
 
 /// <summary>A user who can sign in to the admin panel.</summary>
 public sealed class AdminUser

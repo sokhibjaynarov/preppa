@@ -1,9 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Domain.Orders;
+using Preppa.Api.Cooks;
+using Preppa.Domain.Orders;
 
-namespace Oshpazim.Api.Tests.Cooks;
+namespace Preppa.Api.Tests.Cooks;
 
 public sealed class OrderEndpointsTests(ApiPostgresFixture fixture)
 {

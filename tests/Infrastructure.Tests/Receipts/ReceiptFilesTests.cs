@@ -1,10 +1,10 @@
-using Oshpazim.Infrastructure.Images;
-using Oshpazim.Infrastructure.Receipts;
-using Oshpazim.Tests.Shared;
+using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Receipts;
+using Preppa.Tests.Shared;
 using SkiaSharp;
-using static Oshpazim.Infrastructure.Tests.Images.TestImages;
+using static Preppa.Infrastructure.Tests.Images.TestImages;
 
-namespace Oshpazim.Infrastructure.Tests.Receipts;
+namespace Preppa.Infrastructure.Tests.Receipts;
 
 /// <summary>Step 16: an upload is re-encoded (WebP, at most 1600 px, no metadata), then encrypted, then stored.</summary>
 public sealed class ReceiptFilesTests

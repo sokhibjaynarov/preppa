@@ -1,15 +1,15 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Infrastructure;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Infrastructure.Tests;
+using Preppa.Infrastructure;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Tests;
 using Testcontainers.PostgreSql;
 
 [assembly: AssemblyFixture(typeof(PostgresFixture))]
 
-namespace Oshpazim.Infrastructure.Tests;
+namespace Preppa.Infrastructure.Tests;
 
 /// <summary>
 /// One PostgreSQL container per test run, migrated through the production DI registration.
@@ -28,7 +28,7 @@ public sealed class PostgresFixture : IAsyncLifetime
     // AddDbContext options keep the resolving scope as EF's application service provider,
     // so that scope lives as long as the fixture.
     private AsyncServiceScope? _optionsScope;
-    private DbContextOptions<OshpazimDbContext>? _options;
+    private DbContextOptions<PreppaDbContext>? _options;
 
     public string ConnectionString => _container.GetConnectionString();
 
@@ -48,14 +48,14 @@ public sealed class PostgresFixture : IAsyncLifetime
         await _services.ApplyMigrationsAsync(CancellationToken.None);
 
         _optionsScope = _services.CreateAsyncScope();
-        _options = _optionsScope.Value.ServiceProvider.GetRequiredService<DbContextOptions<OshpazimDbContext>>();
+        _options = _optionsScope.Value.ServiceProvider.GetRequiredService<DbContextOptions<PreppaDbContext>>();
     }
 
     /// <summary>
     /// A context acting as cook <paramref name="cookId"/> (the cook's panel), or a platform context
     /// with no tenant when it is null.
     /// </summary>
-    public OshpazimDbContext CreateContext(long? cookId)
+    public PreppaDbContext CreateContext(long? cookId)
     {
         var tenant = new CookTenant();
         if (cookId is long id)
@@ -67,7 +67,7 @@ public sealed class PostgresFixture : IAsyncLifetime
     }
 
     /// <summary>A context acting as customer <paramref name="userId"/> in cook <paramref name="cookId"/>'s Mini App.</summary>
-    public OshpazimDbContext CreateCustomerContext(long cookId, long userId)
+    public PreppaDbContext CreateCustomerContext(long cookId, long userId)
     {
         var tenant = new CookTenant();
         tenant.SetCustomer(cookId, userId);
@@ -75,11 +75,11 @@ public sealed class PostgresFixture : IAsyncLifetime
     }
 
     /// <summary>A cook context with EF interceptors (fault injection: a write that fails half-way).</summary>
-    public OshpazimDbContext CreateContext(long cookId, params Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor[] interceptors)
+    public PreppaDbContext CreateContext(long cookId, params Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor[] interceptors)
     {
         var tenant = new CookTenant();
         tenant.SetCook(cookId);
-        var options = new DbContextOptionsBuilder<OshpazimDbContext>(
+        var options = new DbContextOptionsBuilder<PreppaDbContext>(
                 _options ?? throw new InvalidOperationException("The fixture is not initialized."))
             .AddInterceptors(interceptors)
             .Options;
@@ -87,7 +87,7 @@ public sealed class PostgresFixture : IAsyncLifetime
     }
 
     /// <summary>A context over the given tenant holder (a job sets the tenant itself).</summary>
-    public OshpazimDbContext CreateContext(CookTenant tenant) =>
+    public PreppaDbContext CreateContext(CookTenant tenant) =>
         new(_options ?? throw new InvalidOperationException("The fixture is not initialized."), tenant);
 
     public async ValueTask DisposeAsync()

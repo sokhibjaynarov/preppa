@@ -2,14 +2,14 @@ using System.Globalization;
 using System.Security.Cryptography;
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Owner;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Telegram.Platform;
-using Oshpazim.Infrastructure.Images;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Receipts;
+using Preppa.Api.Owner;
+using Preppa.Api.Telegram;
+using Preppa.Api.Telegram.Platform;
+using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Receipts;
 
-namespace Oshpazim.Api.Receipts;
+namespace Preppa.Api.Receipts;
 
 /// <summary>
 /// ReceiptStoreCheck, every 10 minutes: the private receipts bucket is written, read back and deleted with a small probe
@@ -57,7 +57,7 @@ public sealed class ReceiptStoreCheckJob(IServiceScopeFactory scopes, TimeProvid
         }
 
         var problem = await ProbeAsync(services.GetRequiredService<IReceiptStore>(), cancellationToken)
-            ?? await StuckDeletionsAsync(services.GetRequiredService<OshpazimDbContext>(), cancellationToken);
+            ?? await StuckDeletionsAsync(services.GetRequiredService<PreppaDbContext>(), cancellationToken);
         if (problem is null)
         {
             return null;
@@ -93,7 +93,7 @@ public sealed class ReceiptStoreCheckJob(IServiceScopeFactory scopes, TimeProvid
         }
     }
 
-    private async Task<string?> StuckDeletionsAsync(OshpazimDbContext db, CancellationToken cancellationToken)
+    private async Task<string?> StuckDeletionsAsync(PreppaDbContext db, CancellationToken cancellationToken)
     {
         var before = time.GetUtcNow() - DeletionsStuckAfter;
         var stuck = await db.ReceiptDeletions.CountAsync(row => row.CreatedAt < before, cancellationToken);
@@ -103,7 +103,7 @@ public sealed class ReceiptStoreCheckJob(IServiceScopeFactory scopes, TimeProvid
     private async Task<bool> AlertAsync(
         IServiceProvider services, string problem, IReadOnlyCollection<long>? onlyOwnerTelegramIds, CancellationToken cancellationToken)
     {
-        var db = services.GetRequiredService<OshpazimDbContext>();
+        var db = services.GetRequiredService<PreppaDbContext>();
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         if (!await AlertThrottles.TryTakeAsync(db, ThrottleKey, time.GetUtcNow(), AlertInterval, cancellationToken))
         {

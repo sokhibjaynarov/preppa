@@ -1,6 +1,6 @@
-using Oshpazim.Domain.Finance;
+using Preppa.Domain.Finance;
 
-namespace Oshpazim.Domain.Tests.Finance;
+namespace Preppa.Domain.Tests.Finance;
 
 /// <summary>SPEC "Qarz (balans)": a payment by total amount settles orders oldest first (menu date, then id), the last one partly.</summary>
 public sealed class PaymentAllocationTests

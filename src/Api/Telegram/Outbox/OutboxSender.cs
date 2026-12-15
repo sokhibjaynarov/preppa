@@ -1,14 +1,14 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Infrastructure.Telegram.Bots;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Telegram.Bots;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 
-namespace Oshpazim.Api.Telegram.Outbox;
+namespace Preppa.Api.Telegram.Outbox;
 
 /// <summary>
 /// Sends <c>outbox_messages</c> through <see cref="BotGateway"/>: at once when <see cref="OutboxSignal"/> fires,
@@ -66,7 +66,7 @@ public sealed class OutboxSender(
         List<OutboxKey> due;
         await using (var scope = scopes.CreateAsyncScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+            var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
             var now = time.GetUtcNow();
             var pending = db.OutboxMessages.Where(message => message.SentAt == null && message.FailedAt == null);
             due = await pending
@@ -96,7 +96,7 @@ public sealed class OutboxSender(
     private async Task SendOneAsync(long id, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
         // outbox_messages has no cook_id: a platform table, no tenant clause to add.
@@ -190,7 +190,7 @@ public sealed class OutboxSender(
     /// </summary>
     private async Task MoveToFallbackAsync(
         IServiceProvider services,
-        OshpazimDbContext db,
+        PreppaDbContext db,
         OutboxMessage message,
         long? cookId,
         BotCallFailedException? exception,

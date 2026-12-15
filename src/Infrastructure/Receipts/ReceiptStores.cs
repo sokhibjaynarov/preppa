@@ -1,9 +1,9 @@
 using Amazon.S3;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Oshpazim.Infrastructure.Images;
+using Preppa.Infrastructure.Images;
 
-namespace Oshpazim.Infrastructure.Receipts;
+namespace Preppa.Infrastructure.Receipts;
 
 /// <summary>
 /// The private receipts bucket. Objects are already encrypted; nothing here is ever served by URL. A failure throws

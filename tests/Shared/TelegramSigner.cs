@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 
-namespace Oshpazim.Tests.Shared;
+namespace Preppa.Tests.Shared;
 
 /// <summary>Independent re-implementation of Telegram's signing schemes for tests. Does not use production code.</summary>
 public static class TelegramSigner

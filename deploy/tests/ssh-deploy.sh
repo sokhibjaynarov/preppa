@@ -14,7 +14,7 @@ sha=0123456789abcdef0123456789abcdef01234567
 failures=0
 
 run() { # run <request> → exit status; stdin is empty (no GHCR token)
-  OSHPAZIM_HOME="$home" SSH_ORIGINAL_COMMAND="$1" SSH_CLIENT="203.0.113.7 51234 22" \
+  PREPPA_HOME="$home" SSH_ORIGINAL_COMMAND="$1" SSH_CLIENT="203.0.113.7 51234 22" \
     "$repo/deploy/prod/ssh-deploy.sh" </dev/null >/dev/null 2>&1
 }
 
@@ -56,7 +56,7 @@ expect_rejected "$sha && id"
 expect_rejected '$(id)'
 expect_rejected "\`id\`"
 expect_rejected "bash -i"
-expect_rejected "scp -t /opt/oshpazim"
+expect_rejected "scp -t /opt/preppa"
 expect_rejected "rsync --server . /"
 expect_rejected "0123456789abcdef0123456789abcdef0123456g"
 

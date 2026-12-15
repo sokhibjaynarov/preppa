@@ -1,11 +1,11 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Menus;
-using Oshpazim.Infrastructure.Orders;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Menus;
+using Preppa.Infrastructure.Orders;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Infrastructure.Tests.Orders;
+namespace Preppa.Infrastructure.Tests.Orders;
 
 /// <summary>Step 10 helpers: more menus for an <see cref="OrderSeed"/> cook (one per date), orders on them, and closing.</summary>
 internal static class DebtSeed

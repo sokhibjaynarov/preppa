@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Oshpazim.Infrastructure.Images;
+using Preppa.Infrastructure.Images;
 
-namespace Oshpazim.Infrastructure.Tests.Images;
+namespace Preppa.Infrastructure.Tests.Images;
 
 public sealed class ImageStorageOptionsTests
 {
@@ -12,7 +12,7 @@ public sealed class ImageStorageOptionsTests
         ["R2:AccountId"] = "0123456789abcdef0123456789abcdef",
         ["R2:AccessKeyId"] = "access-key-id",
         ["R2:SecretAccessKey"] = "secret-access-key",
-        ["R2:Bucket"] = "oshpazim-dev",
+        ["R2:Bucket"] = "preppa-dev",
         ["R2:PublicBaseUrl"] = "https://img.example.uz",
     };
 

@@ -41,7 +41,7 @@ export function parseLaunch(search: string, startParam: string | null, botId: nu
     groupRef = match[2] ?? groupRef
   }
 
-  if (botId !== null) writeSession(`oshpazim.group.${botId}`, null)
+  if (botId !== null) writeSession(`preppa.group.${botId}`, null)
   if (groupRef !== null && !GROUP_REF.test(groupRef)) groupRef = null
 
   const page = query.get('p')

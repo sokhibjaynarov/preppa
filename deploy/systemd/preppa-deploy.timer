@@ -1,0 +1,11 @@
+# Runs preppa-deploy.service every 2 minutes, also after a reboot (needs `loginctl enable-linger` for the account).
+[Unit]
+Description=Preppa test server: check for a new green staging commit every 2 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=2min
+Unit=preppa-deploy.service
+
+[Install]
+WantedBy=timers.target

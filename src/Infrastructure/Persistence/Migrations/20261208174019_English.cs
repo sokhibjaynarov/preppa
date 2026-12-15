@@ -2,7 +2,7 @@
 
 #nullable disable
 
-namespace Oshpazim.Infrastructure.Persistence.Migrations
+namespace Preppa.Infrastructure.Persistence.Migrations
 {
     /// <summary>
     /// English, the third language (step 18, owner 2026-12-08): <c>users.language</c>, <c>tg_groups.language</c> and
@@ -18,7 +18,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
         internal static readonly string[][] EnglishTexts =
         [
             ["bot.cook_panel_button", "Cook panel"],
-            ["bot.cook_past_due", "Oshpazim: {amount} UZS for {period} is still unpaid, so your account is now \"payment overdue\". You can keep working.{card}"],
+            ["bot.cook_past_due", "Preppa: {amount} UZS for {period} is still unpaid, so your account is now \"payment overdue\". You can keep working.{card}"],
             ["bot.cook_welcome", "Hello, {name}! This is your bot. The order deadline summary, orders and reminders will now come here.\n/today — today's status\n/summary — summary"],
             ["bot.deadline_reminder", "{cook}: orders close at {time}, 15 minutes left."],
             ["bot.description", "{name} — home-cooked food. See today's menu and order delivery to your address."],
@@ -26,10 +26,10 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
             ["bot.invoice.breakdown", "Monthly fee: {monthly} UZS\nOrders: {orders} × {per_order} UZS"],
             ["bot.invoice.card", "\n\nCard for payment: {card}"],
             ["bot.invoice.no_card", "\n\nFor payment details: {support}"],
-            ["bot.invoice_issued", "Oshpazim: invoice for {period}.\n{breakdown}\nTotal: {amount} UZS.\nDue date: {due}.{card}"],
-            ["bot.invoice_overdue", "Oshpazim: the payment of {amount} UZS for {period} was due on {due}. Please pay it.{card}"],
-            ["bot.invoice_paid", "Oshpazim: your payment of {amount} UZS for {period} has been received. Thank you!"],
-            ["bot.invoice_reminder", "Oshpazim: reminder. A payment of {amount} UZS for {period} is pending. Due date: {due}.{card}"],
+            ["bot.invoice_issued", "Preppa: invoice for {period}.\n{breakdown}\nTotal: {amount} UZS.\nDue date: {due}.{card}"],
+            ["bot.invoice_overdue", "Preppa: the payment of {amount} UZS for {period} was due on {due}. Please pay it.{card}"],
+            ["bot.invoice_paid", "Preppa: your payment of {amount} UZS for {period} has been received. Thank you!"],
+            ["bot.invoice_reminder", "Preppa: reminder. A payment of {amount} UZS for {period} is pending. Due date: {due}.{card}"],
             ["bot.language_prompt", "Tilni tanlang / Выберите язык / Choose a language"],
             ["bot.language_saved", "Language: English. Messages will now come in English."],
             ["bot.location_received", "Location received."],
@@ -52,7 +52,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
             ["bot.receipt_rejected", "{cook} did not accept your receipt. Send the correct receipt again in the Mini App."],
             ["bot.short_description", "{name}: today's menu and ordering"],
             ["bot.start", "Hello! Welcome to the {name} bot. Tap the button to open today's menu."],
-            ["bot.trial_ending", "Oshpazim: your trial ends on {date}. After that the monthly fee starts."],
+            ["bot.trial_ending", "Preppa: your trial ends on {date}. After that the monthly fee starts."],
             ["cmd.help", "Help"],
             ["cmd.language", "Change language"],
             ["cmd.menu", "Today's menu"],
@@ -181,7 +181,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
             ["platform.bot_ready", "Your bot is ready: @{username}. First open it and tap Start: the summary, orders and reminders will come to this bot. Then add it to your customers' group: the menu will be posted there."],
             ["platform.create_bot_button", "Create my bot"],
             ["platform.district_invalid", "The district name must be 1 to 64 characters."],
-            ["platform.help", "Oshpazim: an ordering platform for home cooks. /start — registration and your bot's status. Support: {support}"],
+            ["platform.help", "Preppa: an ordering platform for home cooks. /start — registration and your bot's status. Support: {support}"],
             ["platform.invite_invalid", "The invite link is invalid, already used or expired."],
             ["platform.language_prompt", "Tilni tanlang / Выберите язык / Choose a language"],
             ["platform.language_saved", "Language: English. Messages will now come in English."],
@@ -192,7 +192,7 @@ namespace Oshpazim.Infrastructure.Persistence.Migrations
             ["platform.register_button", "I'm a cook"],
             ["platform.registered", "Congratulations, {name}! You are registered, with a {trial_days}-day trial. Now create your bot: tap the button and confirm in Telegram."],
             ["platform.today_moved", "This is now in your bot: @{username}. Open it and send {command}."],
-            ["platform.welcome", "Hello! This is Oshpazim — an ordering platform for home cooks. Once you register, you get your own bot: the menu is posted to your customers' group, and orders, bonuses and payments are counted automatically."],
+            ["platform.welcome", "Hello! This is Preppa — an ordering platform for home cooks. Once you register, you get your own bot: the menu is posted to your customers' group, and orders, bonuses and payments are counted automatically."],
         ];
 
         /// <inheritdoc />

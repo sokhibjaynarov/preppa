@@ -49,7 +49,7 @@
   - `curl -sk -o /dev/null -w '%{http_code}' $RESOLVE https://admin.localhost/api/admin/cooks` → `401`.
   - `curl -sIk $RESOLVE https://app.localhost/` sarlavhalarida `cache-control: no-cache` bor va `x-frame-options` yo'q; `https://admin.localhost/`da `x-frame-options: DENY` bor.
   - `index.html`dagi birinchi `/assets/….js` yo'li uchun `cache-control` ichida `immutable` bor.
-  - Compose `.env` yaratish qadamiga `PLATFORM_BOT_USERNAME=oshpazim_ci_bot` qo'shiladi.
+  - Compose `.env` yaratish qadamiga `PLATFORM_BOT_USERNAME=preppa_ci_bot` qo'shiladi.
 
 - [ ] **Step 2: Lokal yiqilishini ko'rish.** `docker compose -f deploy/docker-compose.yml up -d --build --wait`, keyin Step 1'dagi birinchi `curl` → muvaffaqiyatsiz (`app.localhost` uchun sayt yo'q).
 
@@ -99,7 +99,7 @@
 }
 ```
 
-- [ ] **Step 5: `docker-compose.yml` `caddy` servisi.** `image:` o'rniga `build: { context: .., dockerfile: deploy/caddy/Dockerfile, args: { PLATFORM_BOT_USERNAME: ${PLATFORM_BOT_USERNAME:-} } }`, `image: oshpazim-caddy:local`; `environment`ga `APP_DOMAIN: ${APP_DOMAIN:-app.localhost}`, `ADMIN_DOMAIN: ${ADMIN_DOMAIN:-admin.localhost}`; `./Caddyfile` volume'i olib tashlanadi. `.env.example`ga uchta kalit izohi bilan (`API_DOMAIN` yonida; `PLATFORM_BOT_USERNAME` — `@`siz, admin login uchun).
+- [ ] **Step 5: `docker-compose.yml` `caddy` servisi.** `image:` o'rniga `build: { context: .., dockerfile: deploy/caddy/Dockerfile, args: { PLATFORM_BOT_USERNAME: ${PLATFORM_BOT_USERNAME:-} } }`, `image: preppa-caddy:local`; `environment`ga `APP_DOMAIN: ${APP_DOMAIN:-app.localhost}`, `ADMIN_DOMAIN: ${ADMIN_DOMAIN:-admin.localhost}`; `./Caddyfile` volume'i olib tashlanadi. `.env.example`ga uchta kalit izohi bilan (`API_DOMAIN` yonida; `PLATFORM_BOT_USERNAME` — `@`siz, admin login uchun).
 
 - [ ] **Step 6: Lokal tekshirish.** `docker compose -f deploy/docker-compose.yml up -d --build --wait`, Step 1'dagi har bir `curl` (PowerShell'da `curl.exe`) kutilgan natijani beradi; `curl -k https://localhost/health/ready` → `Healthy`.
 
@@ -157,7 +157,7 @@
 
 - [ ] **Step 3: `ci.yml`.** Workflow `concurrency.cancel-in-progress: ${{ github.event_name == 'pull_request' }}`. Yangi job:
   - `deploy`: `needs: [backend, web, compose]`, `if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.DEPLOY_ENABLED == 'true'`, `environment: test-server`, `concurrency: { group: deploy-test-server, cancel-in-progress: false }`, `runs-on: ubuntu-latest`.
-  - Qadamlar: `~/.ssh/id_deploy` (600) ga `DEPLOY_SSH_KEY`, `~/.ssh/known_hosts` ga `DEPLOY_KNOWN_HOSTS`; `ssh -i ~/.ssh/id_deploy -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST" "~/oshpazim/deploy/deploy.sh $GITHUB_SHA"`. Secret'lar `env:` orqali beriladi, buyruq matniga qo'yilmaydi.
+  - Qadamlar: `~/.ssh/id_deploy` (600) ga `DEPLOY_SSH_KEY`, `~/.ssh/known_hosts` ga `DEPLOY_KNOWN_HOSTS`; `ssh -i ~/.ssh/id_deploy -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST" "~/preppa/deploy/deploy.sh $GITHUB_SHA"`. Secret'lar `env:` orqali beriladi, buyruq matniga qo'yilmaydi.
 
 - [ ] **Step 4: Tekshirish.** `actionlint` mavjud bo'lsa `actionlint .github/workflows/ci.yml` → xatosiz; aks holda `npx --yes yaml-lint .github/workflows/ci.yml`. PR'da `deploy` job "skipped" ko'rinadi (PR event).
 
@@ -175,7 +175,7 @@
   1. Ogohlantirish: faqat test ma'lumotlari (SPEC "Hosting"); alohida test platforma boti.
   2. Oracle: akkaunt, asosiy region, Pay-As-You-Go (idle reclaim), limitlar (A1.Flex 2 OCPU / 12 GB, disk 200 GB, server diski 50 GB).
   3. Server: `VM.Standard.A1.Flex` 2/12, Ubuntu 24.04 aarch64, SSH kalit; Security List va `iptables`da 80/443 TCP, 443 UDP (`netfilter-persistent save`).
-  4. Docker Engine + compose plugin; `deploy` foydalanuvchisi (`docker` guruhi); GitHub deploy key (faqat o'qish) bilan `git clone` → `~/oshpazim`.
+  4. Docker Engine + compose plugin; `deploy` foydalanuvchisi (`docker` guruhi); GitHub deploy key (faqat o'qish) bilan `git clone` → `~/preppa`.
   5. DNS: uchta A yozuvi; Cloudflare'da bo'lsa "DNS only".
   6. `deploy/.env`: `.env.example`dan; yangi `JWT_SIGNING_KEY` va `TELEGRAM_TOKEN_ENCRYPTION_KEY` (`openssl rand -base64 32`); `API_DOMAIN`/`APP_DOMAIN`/`ADMIN_DOMAIN`; `TELEGRAM_WEBHOOK_BASE_URL=https://<API_DOMAIN>`, `MINIAPP_URL=https://<APP_DOMAIN>`, `ADMIN_URL=https://<ADMIN_DOMAIN>`; `PLATFORM_BOT_USERNAME`; `OWNER_TELEGRAM_ID`.
   7. Birinchi ishga tushirish: `docker compose -f deploy/docker-compose.yml up -d --build --wait`, `curl https://<API_DOMAIN>/health/ready`.

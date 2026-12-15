@@ -1,17 +1,17 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Deadlines;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Telegram.Platform;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Deadlines;
+using Preppa.Api.Telegram;
+using Preppa.Api.Telegram.Platform;
+using Preppa.Domain;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Billing;
+namespace Preppa.Api.Billing;
 
 /// <summary>
 /// TrialAndDueChecks (SPEC "Background job'lar"; plan decisions 6–8, 12), per working cook (trial, active, past_due;
@@ -38,7 +38,7 @@ public sealed class TrialAndDueChecks(IServiceScopeFactory scopes, ILogger<Trial
         List<long> cooks;
         await using (var scope = scopes.CreateAsyncScope())
         {
-            cooks = await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().Cooks.IgnoreQueryFilters([TenantFilter.Name])
+            cooks = await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().Cooks.IgnoreQueryFilters([TenantFilter.Name])
                 // A cook not handed over yet has no trial running and is not billed (cook handover spec §4).
                 .Where(cook => (ids == null || ids.Contains(cook.Id)) && Working.Contains(cook.Status) && cook.OwnerUserId != null)
                 .OrderBy(cook => cook.Id)
@@ -67,7 +67,7 @@ public sealed class TrialAndDueChecks(IServiceScopeFactory scopes, ILogger<Trial
     {
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
-        var db = services.GetRequiredService<OshpazimDbContext>();
+        var db = services.GetRequiredService<PreppaDbContext>();
         var alerts = services.GetRequiredService<PlatformAlerts>();
         var texts = services.GetRequiredService<BotTexts>();
         var messages = services.GetRequiredService<BillingMessages>();
@@ -164,7 +164,7 @@ public sealed class TrialAndDueChecks(IServiceScopeFactory scopes, ILogger<Trial
         services.GetRequiredService<AfterCommit>().Run();
     }
 
-    private static void Move(OshpazimDbContext db, Cook cook, CookStatus to, string reason)
+    private static void Move(PreppaDbContext db, Cook cook, CookStatus to, string reason)
     {
         db.AuditLog.Add(InvoiceActions.StatusAudit(AuditActorType.System, null, cook.Id, cook.Status, to, reason));
         cook.Status = to;

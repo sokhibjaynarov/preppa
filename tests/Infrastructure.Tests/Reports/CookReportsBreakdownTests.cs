@@ -1,10 +1,10 @@
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Orders;
-using Oshpazim.Infrastructure.Reports;
-using Oshpazim.Infrastructure.Tests.Orders;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Orders;
+using Preppa.Infrastructure.Reports;
+using Preppa.Infrastructure.Tests.Orders;
 
-namespace Oshpazim.Infrastructure.Tests.Reports;
+namespace Preppa.Infrastructure.Tests.Reports;
 
 /// <summary>
 /// Step 12, plan Task 4: the selected period's dishes and addresses (orders on its menu dates, cancelled left out) and

@@ -3,13 +3,13 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Infrastructure.Courier;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using static Oshpazim.Api.Tests.Deadlines.DeadlineWorld;
+using Preppa.Api.Tests.Customers;
+using Preppa.Infrastructure.Courier;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using static Preppa.Api.Tests.Deadlines.DeadlineWorld;
 
-namespace Oshpazim.Api.Tests.Courier;
+namespace Preppa.Api.Tests.Courier;
 
 /// <summary>
 /// Step 13 decision 4 and 17: the token travels in <c>X-Courier-Token</c>; no token, a wrong one, an expired or a
@@ -56,7 +56,7 @@ public sealed class CourierAccessTests(ApiPostgresFixture fixture)
         var (revokedId, revoked) = await world.LinkAsync(Services, world.BankId);
         await using (var scope = Services.CreateAsyncScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+            var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
             await db.CourierLinks.IgnoreQueryFilters().Where(link => link.Id == expiredId)
                 .ExecuteUpdateAsync(set => set.SetProperty(link => link.ExpiresAt, DateTimeOffset.UtcNow.AddSeconds(-1)), Ct);
             scope.ServiceProvider.GetRequiredService<CookTenant>().SetCook(world.CookId);

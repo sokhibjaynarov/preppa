@@ -1,13 +1,13 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Auth;
+using Preppa.Domain;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Finance;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Admin;
+namespace Preppa.Api.Admin;
 
 /// <param name="Month">The Tashkent month's first day.</param>
 /// <param name="Received">Paid invoices by the Tashkent month of <c>paid_at</c>.</param>
@@ -38,7 +38,7 @@ public static class BillingReport
     }
 
     private static async Task<Results<Ok<BillingReportResponse>, ValidationProblem>> GetAsync(
-        int? months, OshpazimDbContext db, TimeProvider time, CancellationToken cancellationToken)
+        int? months, PreppaDbContext db, TimeProvider time, CancellationToken cancellationToken)
     {
         if (months is < 1 or > MaxMonths)
         {
@@ -50,7 +50,7 @@ public static class BillingReport
 
     /// <param name="onlyCookIds">Only these cooks (tests share one database); null: every cook.</param>
     public static async Task<BillingReportResponse> BuildAsync(
-        OshpazimDbContext db, DateTimeOffset now, int months, IReadOnlyCollection<long>? onlyCookIds, CancellationToken cancellationToken)
+        PreppaDbContext db, DateTimeOffset now, int months, IReadOnlyCollection<long>? onlyCookIds, CancellationToken cancellationToken)
     {
         var today = TashkentTime.Today(now);
         var newest = new DateOnly(today.Year, today.Month, 1);

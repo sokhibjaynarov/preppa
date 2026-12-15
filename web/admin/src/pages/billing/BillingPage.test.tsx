@@ -12,7 +12,7 @@ const routes: ApiRoute[] = [
   { path: '/api/admin/billing/report', respond: () => json(billingReport) },
   {
     path: '/api/admin/billing/settings',
-    respond: () => json({ cardNumber: '8600 0000 0000 0000', cardHolder: 'Oshpazim' }),
+    respond: () => json({ cardNumber: '8600 0000 0000 0000', cardHolder: 'Preppa' }),
   },
 ]
 
@@ -203,7 +203,7 @@ describe('Billing page', () => {
       {
         method: 'PUT',
         path: '/api/admin/billing/settings',
-        respond: () => json({ cardNumber: '8600 0000 0000 0000', cardHolder: 'Oshpazim MChJ' }),
+        respond: () => json({ cardNumber: '8600 0000 0000 0000', cardHolder: 'Preppa MChJ' }),
       },
       ...routes,
     ])
@@ -212,14 +212,14 @@ describe('Billing page', () => {
     const form = await screen.findByRole('form', { name: t('settings.title') })
     expect(within(form).getByRole('textbox', { name: new RegExp(escape(t('settings.cardNumber'))) })).toHaveValue('8600 0000 0000 0000')
     fireEvent.change(within(form).getByRole('textbox', { name: new RegExp(t('settings.cardHolder')) }), {
-      target: { value: 'Oshpazim MChJ' },
+      target: { value: 'Preppa MChJ' },
     })
     fireEvent.click(within(form).getByRole('button', { name: t('settings.save') }))
 
     await waitFor(() =>
       expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
         cardNumber: '8600 0000 0000 0000',
-        cardHolder: 'Oshpazim MChJ',
+        cardHolder: 'Preppa MChJ',
       }),
     )
   })

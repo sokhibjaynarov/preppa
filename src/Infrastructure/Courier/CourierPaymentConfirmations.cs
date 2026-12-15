@@ -1,15 +1,15 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Audit;
-using Oshpazim.Infrastructure.Orders;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Audit;
+using Preppa.Infrastructure.Orders;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Infrastructure.Courier;
+namespace Preppa.Infrastructure.Courier;
 
 public enum CourierConfirmError
 {
@@ -32,7 +32,7 @@ public sealed record CourierConfirmResult(long PaymentId, CourierConfirmError? E
 /// (the cook recorded another payment, the order shrank) nothing is written: the cook rejects it instead. Rejecting
 /// deletes the pending row (the audit row keeps it). Takes <see cref="CustomerLock"/>, then the order and payment.
 /// </summary>
-public sealed class CourierPaymentConfirmations(OshpazimDbContext db, TimeProvider clock)
+public sealed class CourierPaymentConfirmations(PreppaDbContext db, TimeProvider clock)
 {
     private long CookId => db.CurrentCookId ?? throw new InvalidOperationException("Courier payments need the cook's tenant.");
 
