@@ -220,7 +220,9 @@
    - [x] `preppa.uz`ni Cloudflare'ga qo'shish (Free) va Eskiz panelida NS'ni almashtirish (2026-12-15; reyestrda hali eski NS).
    - [x] Tunnel `preppa-prod` (5.4) va Published application routes: `preppa.uz`, `app.preppa.uz`, `admin.preppa.uz`, `api.preppa.uz` → `http://caddy:80`.
    - [x] `/opt/preppa/.env`: `TELEGRAM_PLATFORM_BOT_TOKEN`, `CLOUDFLARE_TUNNEL_TOKEN`, `BACKUP_AGE_RECIPIENT` (X25519, `age-keygen -pq=false`). `.env` nusxasi parol menejerida.
-   - [ ] Domen faol bo'lgach: webhook URL'ni qaytarish va qayta deploy (Claude), keyin `https://preppa.uz`, bot `/start`, admin login.
+   - [x] Domen faol (2026-12-15 20:15, NS `lia`/`nero.ns.cloudflare.com`): to'rtta domen tashqaridan HTTPS 200. `TELEGRAM_WEBHOOK_BASE_URL=https://api.preppa.uz` qaytarildi, `update.sh cfcd7b3… --force` (20:20): `check-webhook` ok, `can_manage_bots=true` (API yoqdi).
+   - [ ] Egasining sinovi: `https://preppa.uz`, `@preppauz_bot` `/start` va `/stats`, admin login (`/setdomain` dan keyin).
+   - [ ] Prod'da EF har SQL buyrug'ini Information darajasida log qiladi (`Microsoft.EntityFrameworkCore.Database.Command`; parametrlar `?`, shaxsiy ma'lumot yo'q): alohida PR bilan Warning'ga tushirish.
    - [ ] BotFather: `/setdomain` → `admin.preppa.uz` (admin login uchun).
    - [ ] Landing variable'lari (narx, telefon, Telegram, CF analytics) bo'lsa qo'yiladi va `images` qayta yig'iladi.
    - [ ] R2 prod bucket'lari (DEPLOY.md 6.4), repo'ni private'ga qaytarish va GHCR package'lari ko'rinishini qaror qilish. Keyin birinchi oshpazlar ulanadi va ularning fikri yig'iladi (BOSHLASH-2 4-bo'lim, `docs/FEEDBACK.md`).
