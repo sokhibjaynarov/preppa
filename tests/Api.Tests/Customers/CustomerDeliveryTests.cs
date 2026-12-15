@@ -3,15 +3,15 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Customers;
-using Oshpazim.Api.Tests.Telegram;
-using Oshpazim.Domain.Delivery;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using static Oshpazim.Api.Tests.Customers.CustomerApi;
+using Preppa.Api.Customers;
+using Preppa.Api.Tests.Telegram;
+using Preppa.Domain.Delivery;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using static Preppa.Api.Tests.Customers.CustomerApi;
 
-namespace Oshpazim.Api.Tests.Customers;
+namespace Preppa.Api.Tests.Customers;
 
 /// <summary>
 /// 19-qadam on the customer's side: the cook's public terms on <c>/me</c> (never the kitchen point), the distance of

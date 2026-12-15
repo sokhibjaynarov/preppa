@@ -2,14 +2,14 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Tests.Owner;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using static Oshpazim.Api.Tests.Owner.StatsSeed;
+using Preppa.Api.Tests.Owner;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using static Preppa.Api.Tests.Owner.StatsSeed;
 
-namespace Oshpazim.Api.Tests.Admin;
+namespace Preppa.Api.Tests.Admin;
 
 /// <summary>An open handover link as the owner got it: the only place its token is ever seen.</summary>
 internal sealed record HandoverLink(long InviteId, string Link, string Token, DateTimeOffset ExpiresAt);

@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Platform;
+namespace Preppa.Domain.Platform;
 
 /// <summary>One-time invite link for a cook, an admin, or the handover of an ownerless cook.</summary>
 public sealed class Invite

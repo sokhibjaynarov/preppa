@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Options;
 
-namespace Oshpazim.Infrastructure.Telegram;
+namespace Preppa.Infrastructure.Telegram;
 
 /// <summary>AES-256-GCM; layout <c>version(1)=0x01 || nonce(12) || ciphertext || tag(16)</c>, associated data = bot id (int64 big-endian).</summary>
 public sealed class BotTokenProtector : IBotTokenProtector

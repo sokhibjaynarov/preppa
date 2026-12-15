@@ -3,7 +3,7 @@ using System.Text.Json;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
-namespace Oshpazim.Api.Tests.Auth;
+namespace Preppa.Api.Tests.Auth;
 
 /// <summary>
 /// Hand-built tokens for cases the API never issues (other key, expired, unsigned, odd claims).
@@ -39,7 +39,7 @@ internal static class TestTokens
         var iat = issuedAt ?? DateTimeOffset.UtcNow;
         var descriptor = new SecurityTokenDescriptor
         {
-            Issuer = "oshpazim",
+            Issuer = "preppa",
             Audience = audience,
             Claims = claims,
             IssuedAt = iat.UtcDateTime,
@@ -59,7 +59,7 @@ internal static class TestTokens
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var payload = new Dictionary<string, object>(claims)
         {
-            ["iss"] = "oshpazim",
+            ["iss"] = "preppa",
             ["aud"] = "miniapp",
             ["iat"] = now,
             ["nbf"] = now,

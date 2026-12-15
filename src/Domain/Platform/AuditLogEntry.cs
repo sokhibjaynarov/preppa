@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Platform;
+namespace Preppa.Domain.Platform;
 
 /// <summary>
 /// An audited action: admin actions and every money change, with before/after values as raw JSON (jsonb).

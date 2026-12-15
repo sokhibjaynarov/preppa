@@ -1,11 +1,11 @@
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Infrastructure.Persistence.Conventions;
+using Preppa.Domain.Cooks;
+using Preppa.Infrastructure.Persistence.Conventions;
 using HttpJsonOptions = Microsoft.AspNetCore.Http.Json.JsonOptions;
 
-namespace Oshpazim.Api.Tests;
+namespace Preppa.Api.Tests;
 
 public sealed class JsonOptionsTests(ApiPostgresFixture fixture)
 {

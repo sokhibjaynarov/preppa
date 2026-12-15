@@ -2,22 +2,22 @@ using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Addresses;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Api.Deadlines;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Telegram.Outbox;
-using Oshpazim.Api.Telegram.Platform;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Orders;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Addresses;
+using Preppa.Api.Auth;
+using Preppa.Api.Cooks;
+using Preppa.Api.Deadlines;
+using Preppa.Api.Telegram;
+using Preppa.Api.Telegram.Outbox;
+using Preppa.Api.Telegram.Platform;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Orders;
+using Preppa.Infrastructure.Persistence;
 using Telegram.Bot.Types.ReplyMarkups;
 
-namespace Oshpazim.Api.Customers;
+namespace Preppa.Api.Customers;
 
 /// <summary>
 /// The customer's own orders (SPEC "Mijoz Mini App'i" 3–5): place, change and cancel until the deadline, history and
@@ -47,7 +47,7 @@ public static class CustomerOrderEndpoints
         long id,
         CustomerPlaceOrderRequest request,
         ClaimsPrincipal user,
-        OshpazimDbContext db,
+        PreppaDbContext db,
         OrderService orders,
         BotTexts texts,
         BotOutbox outbox,
@@ -100,7 +100,7 @@ public static class CustomerOrderEndpoints
     }
 
     private static async Task<Ok<CustomerOrdersPage>> ListAsync(
-        long? before, int? limit, ClaimsPrincipal user, OshpazimDbContext db, TimeProvider time, CancellationToken cancellationToken)
+        long? before, int? limit, ClaimsPrincipal user, PreppaDbContext db, TimeProvider time, CancellationToken cancellationToken)
     {
         var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
         if (profile is null)
@@ -121,7 +121,7 @@ public static class CustomerOrderEndpoints
     }
 
     private static async Task<Results<Ok<CustomerOrderResponse>, NotFound>> GetAsync(
-        long id, ClaimsPrincipal user, OshpazimDbContext db, TimeProvider time, CancellationToken cancellationToken)
+        long id, ClaimsPrincipal user, PreppaDbContext db, TimeProvider time, CancellationToken cancellationToken)
     {
         var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
         var owned = profile is not null
@@ -130,7 +130,7 @@ public static class CustomerOrderEndpoints
     }
 
     private static async Task<Results<Ok<CustomerPlacedOrderResponse>, NotFound, ProblemHttpResult>> ChangeAsync(
-        long id, CustomerChangeOrderRequest request, ClaimsPrincipal user, OshpazimDbContext db, OrderService orders,
+        long id, CustomerChangeOrderRequest request, ClaimsPrincipal user, PreppaDbContext db, OrderService orders,
         AfterCommit afterCommit, GroupRefs groupRefs, TimeProvider time, CancellationToken cancellationToken)
     {
         var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
@@ -168,7 +168,7 @@ public static class CustomerOrderEndpoints
     }
 
     private static async Task<Results<Ok<CustomerPlacedOrderResponse>, NotFound, ProblemHttpResult>> CancelAsync(
-        long id, ClaimsPrincipal user, OshpazimDbContext db, OrderService orders, TimeProvider time, CancellationToken cancellationToken)
+        long id, ClaimsPrincipal user, PreppaDbContext db, OrderService orders, TimeProvider time, CancellationToken cancellationToken)
     {
         var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
         if (profile is null || !await db.Orders.AnyAsync(order => order.Id == id && order.CookCustomerId == profile.Id, cancellationToken))
@@ -187,7 +187,7 @@ public static class CustomerOrderEndpoints
 
     /// <summary>"To'lanmagan": the ledger's unpaid amount less the cash a courier took (<see cref="CustomerDebt.ForCustomerAsync"/>).</summary>
     private static async Task<Results<Ok<CustomerBalanceResponse>, ProblemHttpResult>> BalanceAsync(
-        ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken)
+        ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken)
     {
         var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
         if (profile is null)
@@ -213,7 +213,7 @@ public static class CustomerOrderEndpoints
 
     /// <summary>In the new order's transaction: the "accepted" message through the cook's bot, only if it may message the customer.</summary>
     private static async Task ConfirmToCustomerAsync(
-        OshpazimDbContext db,
+        PreppaDbContext db,
         BotTexts texts,
         BotOutbox outbox,
         MiniAppLinks links,
@@ -255,7 +255,7 @@ public static class CustomerOrderEndpoints
     }
 
     internal static async Task<List<CustomerOrderResponse>> LoadAsync(
-        OshpazimDbContext db, List<long> ids, TimeProvider time, CancellationToken cancellationToken)
+        PreppaDbContext db, List<long> ids, TimeProvider time, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
         var orders = await db.Orders.AsNoTracking().Where(order => ids.Contains(order.Id))
@@ -308,7 +308,7 @@ public static class CustomerOrderEndpoints
     /// left on it (<c>payments</c> pending, not yet confirmed by the cook). The cook still sees the order unpaid and the
     /// pending cash until the confirm; a reject makes it unpaid for the customer again.
     /// </summary>
-    private static async Task<HashSet<long>> PaidByCustomerAsync(OshpazimDbContext db, List<long> ids, CancellationToken cancellationToken)
+    private static async Task<HashSet<long>> PaidByCustomerAsync(PreppaDbContext db, List<long> ids, CancellationToken cancellationToken)
     {
         var pending = await db.Payments.AsNoTracking()
             .Where(payment => payment.Status == PaymentStatus.Pending && payment.OrderId != null && ids.Contains(payment.OrderId.Value))

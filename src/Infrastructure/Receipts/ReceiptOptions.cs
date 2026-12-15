@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
-using Oshpazim.Infrastructure.Telegram;
+using Preppa.Infrastructure.Telegram;
 
-namespace Oshpazim.Infrastructure.Receipts;
+namespace Preppa.Infrastructure.Receipts;
 
 /// <summary>
 /// Card payment receipts (SPEC "Karta cheki", step 16): a private R2 bucket of their own (same R2 account and token as the

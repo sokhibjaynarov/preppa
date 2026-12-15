@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Menus;
+namespace Preppa.Domain.Menus;
 
 /// <summary>
 /// The menu's post in one Telegram group. A pending row is a publish target; once sent it holds the message.

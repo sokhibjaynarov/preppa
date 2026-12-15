@@ -1,20 +1,20 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Addresses;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Deadlines;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Telegram.Outbox;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Orders;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Addresses;
+using Preppa.Api.Auth;
+using Preppa.Api.Deadlines;
+using Preppa.Api.Telegram;
+using Preppa.Api.Telegram.Outbox;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Orders;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Cooks;
+namespace Preppa.Api.Cooks;
 
 public sealed record OrderLineRequest(long MenuItemId, int Qty);
 
@@ -149,7 +149,7 @@ public static class CookOrderEndpoints
     }
 
     private static async Task<Results<Ok<MenuOrdersResponse>, NotFound>> ListAsync(
-        long id, OshpazimDbContext db, CookViewer viewer, CancellationToken cancellationToken)
+        long id, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken)
     {
         if (!await db.DailyMenus.AnyAsync(menu => menu.Id == id, cancellationToken))
         {
@@ -188,7 +188,7 @@ public static class CookOrderEndpoints
     }
 
     private static async Task<Results<Created<PlacedOrderResponse>, Ok<PlacedOrderResponse>, NotFound, ProblemHttpResult>> PlaceAsync(
-        long id, CookPlaceOrderRequest request, ClaimsPrincipal user, OshpazimDbContext db, OrderService orders,
+        long id, CookPlaceOrderRequest request, ClaimsPrincipal user, PreppaDbContext db, OrderService orders,
         CookNotifications notifications, DueMenus dueMenus, AfterCommit afterCommit, CookViewer viewer, CancellationToken cancellationToken)
     {
         // Past the deadline but not closed yet: close it now, so this becomes a late order.
@@ -232,7 +232,7 @@ public static class CookOrderEndpoints
     /// address locked), and the customer hears old → new from the cook's bot.
     /// </summary>
     private static async Task<Results<Ok<PlacedOrderResponse>, NotFound, ProblemHttpResult>> ChangeAsync(
-        long id, CookChangeOrderRequest request, ClaimsPrincipal user, OshpazimDbContext db, OrderService orders, BotTexts texts,
+        long id, CookChangeOrderRequest request, ClaimsPrincipal user, PreppaDbContext db, OrderService orders, BotTexts texts,
         BotOutbox outbox, DueMenus dueMenus, AfterCommit afterCommit, CookViewer viewer, CancellationToken cancellationToken)
     {
         if (await db.Orders.Where(order => order.Id == id).Select(order => (long?)order.MenuId).FirstOrDefaultAsync(cancellationToken) is long menuId)
@@ -269,7 +269,7 @@ public static class CookOrderEndpoints
     }
 
     private static async Task<Results<Ok<PlacedOrderResponse>, NotFound, ProblemHttpResult>> CancelAsync(
-        long id, ClaimsPrincipal user, HttpContext http, OshpazimDbContext db, OrderService orders, BotTexts texts, BotOutbox outbox,
+        long id, ClaimsPrincipal user, HttpContext http, PreppaDbContext db, OrderService orders, BotTexts texts, BotOutbox outbox,
         DueMenus dueMenus, AfterCommit afterCommit, CookViewer viewer, CancellationToken cancellationToken)
     {
         if (await db.Orders.Where(order => order.Id == id).Select(order => (long?)order.MenuId).FirstOrDefaultAsync(cancellationToken) is long menuId)
@@ -302,7 +302,7 @@ public static class CookOrderEndpoints
 
     /// <summary>"To'landi" for one order: cash or card transfer.</summary>
     private static async Task<Results<Ok<CookOrderDetail>, NotFound, ProblemHttpResult>> MarkPaidAsync(
-        long id, MarkPaidRequest request, HttpContext http, OshpazimDbContext db, OrderPayments payments, CookViewer viewer,
+        long id, MarkPaidRequest request, HttpContext http, PreppaDbContext db, OrderPayments payments, CookViewer viewer,
         CancellationToken cancellationToken)
     {
         var result = await payments.MarkOrderPaidAsync(id, request.Method, http.GetAuditActor(), cancellationToken);
@@ -319,7 +319,7 @@ public static class CookOrderEndpoints
     /// nothing). 409 <c>order_not_pickup</c> / <c>order_not_preparing</c> (before the close).
     /// </summary>
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> ReadyAsync(
-        long id, OshpazimDbContext db, OrderService orders, BotTexts texts, BotOutbox outbox, AfterCommit afterCommit, CancellationToken cancellationToken)
+        long id, PreppaDbContext db, OrderService orders, BotTexts texts, BotOutbox outbox, AfterCommit afterCommit, CancellationToken cancellationToken)
     {
         var result = await orders.MarkReadyAsync(id, cancellationToken, (order, _, ct) => TellCustomerReadyAsync(db, texts, outbox, order, ct));
         if (result.Error is not null)
@@ -341,7 +341,7 @@ public static class CookOrderEndpoints
 
     /// <summary>"Buyurtmangiz tayyor! Olib ketish manzili: …" from the cook's bot, if it may message the customer. In the transaction.</summary>
     private static async Task TellCustomerReadyAsync(
-        OshpazimDbContext db, BotTexts texts, BotOutbox outbox, Order order, CancellationToken cancellationToken)
+        PreppaDbContext db, BotTexts texts, BotOutbox outbox, Order order, CancellationToken cancellationToken)
     {
         var customer = await db.CookCustomers.AsNoTracking()
             .Where(profile => profile.Id == order.CookCustomerId && profile.CanMessage
@@ -396,7 +396,7 @@ public static class CookOrderEndpoints
     /// if it may message them. Runs in the change transaction.
     /// </summary>
     private static async Task TellCustomerEditedAsync(
-        OshpazimDbContext db, BotTexts texts, BotOutbox outbox, Order order, long previousTotal, long refunded, CancellationToken cancellationToken)
+        PreppaDbContext db, BotTexts texts, BotOutbox outbox, Order order, long previousTotal, long refunded, CancellationToken cancellationToken)
     {
         var customer = await db.CookCustomers.AsNoTracking()
             .Where(profile => profile.Id == order.CookCustomerId && profile.CanMessage
@@ -430,7 +430,7 @@ public static class CookOrderEndpoints
     /// Runs in the cancel transaction.
     /// </summary>
     private static async Task TellCustomerCancelledAsync(
-        OshpazimDbContext db, BotTexts texts, BotOutbox outbox, Order order, long refunded, CancellationToken cancellationToken)
+        PreppaDbContext db, BotTexts texts, BotOutbox outbox, Order order, long refunded, CancellationToken cancellationToken)
     {
         var customer = await db.CookCustomers.AsNoTracking()
             .Where(profile => profile.Id == order.CookCustomerId && profile.CanMessage
@@ -500,7 +500,7 @@ public static class CookOrderEndpoints
     /// address (<see cref="CookAddressView"/>) and, as support, masked phones.
     /// </summary>
     internal static async Task<List<CookOrderDetail>> LoadAsync(
-        OshpazimDbContext db, List<long> ids, CookViewer viewer, CancellationToken cancellationToken)
+        PreppaDbContext db, List<long> ids, CookViewer viewer, CancellationToken cancellationToken)
     {
         var orders = await db.Orders.AsNoTracking().Where(order => ids.Contains(order.Id))
             .Join(db.CookCustomers, order => order.CookCustomerId, customer => customer.Id, (order, customer) => new { order, customer.User.FirstName, customer.User.Phone })
@@ -547,7 +547,7 @@ public static class CookOrderEndpoints
     }
 
     /// <summary>The orders' lines by order, each order's in menu item order.</summary>
-    private static async Task<ILookup<long, OrderItemResponse>> ItemsAsync(OshpazimDbContext db, List<long> ids, CancellationToken cancellationToken)
+    private static async Task<ILookup<long, OrderItemResponse>> ItemsAsync(PreppaDbContext db, List<long> ids, CancellationToken cancellationToken)
     {
         var items = await OrderLineRows.LoadAsync(db, ids, cancellationToken);
         return items.ToLookup(

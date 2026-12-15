@@ -1,7 +1,7 @@
 using System.Net;
 using Microsoft.Extensions.Options;
 
-namespace Oshpazim.Api.Tests;
+namespace Preppa.Api.Tests;
 
 public sealed class HealthEndpointTests
 {

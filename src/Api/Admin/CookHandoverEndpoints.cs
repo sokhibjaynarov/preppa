@@ -3,15 +3,15 @@ using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Infrastructure.Telegram.Bots;
+using Preppa.Api.Auth;
+using Preppa.Api.Cooks;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Telegram.Bots;
 
-namespace Oshpazim.Api.Admin;
+namespace Preppa.Api.Admin;
 
 /// <param name="ExpectedPhone">Optional "Oshpaz telefoni": only this person's own contact may take the cook.</param>
 public sealed record CreateHandoverRequest(string? ExpectedPhone);
@@ -77,7 +77,7 @@ public static class CookHandoverEndpoints
     };
 
     private static async Task<Results<Ok<HandoverStateResponse>, NotFound>> GetAsync(
-        long id, ClaimsPrincipal user, OshpazimDbContext db, TimeProvider time, CancellationToken cancellationToken)
+        long id, ClaimsPrincipal user, PreppaDbContext db, TimeProvider time, CancellationToken cancellationToken)
     {
         if (!await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).AnyAsync(cook => cook.Id == id, cancellationToken))
         {
@@ -130,7 +130,7 @@ public static class CookHandoverEndpoints
         long id,
         CreateHandoverRequest? request,
         ClaimsPrincipal user,
-        OshpazimDbContext db,
+        PreppaDbContext db,
         PlatformBot platform,
         TimeProvider time,
         CancellationToken cancellationToken)

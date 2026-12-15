@@ -1,26 +1,26 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Infrastructure.Persistence;
+namespace Preppa.Infrastructure.Persistence;
 
 /// <summary>Used only by <c>dotnet ef</c>. Adding a migration does not connect to the database.</summary>
-public sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<OshpazimDbContext>
+public sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<PreppaDbContext>
 {
     // The local development database from deploy/.env.example and appsettings.Development.json.
     private const string DevelopmentConnectionString =
-        "Host=localhost;Port=5433;Database=oshpazim;Username=oshpazim;Password=oshpazim_dev";
+        "Host=localhost;Port=5433;Database=preppa;Username=preppa;Password=preppa_dev";
 
-    public OshpazimDbContext CreateDbContext(string[] args)
+    public PreppaDbContext CreateDbContext(string[] args)
     {
         var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__Postgres")
             ?? DevelopmentConnectionString;
 
-        var options = new DbContextOptionsBuilder<OshpazimDbContext>()
+        var options = new DbContextOptionsBuilder<PreppaDbContext>()
             .UseNpgsql(connectionString)
             .UseSnakeCaseNamingConvention()
             .Options;
 
-        return new OshpazimDbContext(options, new CookTenant());
+        return new PreppaDbContext(options, new CookTenant());
     }
 }

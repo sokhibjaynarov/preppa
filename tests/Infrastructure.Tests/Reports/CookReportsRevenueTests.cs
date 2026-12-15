@@ -1,11 +1,11 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Orders;
-using Oshpazim.Infrastructure.Tests.Orders;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Orders;
+using Preppa.Infrastructure.Tests.Orders;
 
-namespace Oshpazim.Infrastructure.Tests.Reports;
+namespace Preppa.Infrastructure.Tests.Reports;
 
 /// <summary>
 /// Step 12, plan Task 3: "Tushum" = payments − refunds, on the Tashkent day the ledger entry was written. Charges and

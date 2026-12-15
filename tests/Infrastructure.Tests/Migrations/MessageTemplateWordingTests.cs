@@ -1,8 +1,8 @@
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Users;
+using Preppa.Domain.Users;
 
-namespace Oshpazim.Infrastructure.Tests.Migrations;
+namespace Preppa.Infrastructure.Tests.Migrations;
 
 /// <summary>SPEC "Manzillar va xarita": the word is "manzil"; no bot text says "ofis"/"офис" or uses {office}.</summary>
 public sealed class MessageTemplateWordingTests(PostgresFixture fixture)

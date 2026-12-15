@@ -2,7 +2,7 @@
 
 #nullable disable
 
-namespace Oshpazim.Infrastructure.Persistence.Migrations
+namespace Preppa.Infrastructure.Persistence.Migrations
 {
     /// <summary>
     /// The owners' alert when the private receipts bucket fails its check (<c>ReceiptStoreCheckJob</c>, every 10 minutes):

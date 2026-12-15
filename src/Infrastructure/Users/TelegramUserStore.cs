@@ -1,12 +1,12 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Telegram.Auth;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Telegram.Auth;
 
-namespace Oshpazim.Infrastructure.Users;
+namespace Preppa.Infrastructure.Users;
 
 /// <summary>Creates or refreshes the <c>users</c> row of a Telegram user who signed in. Platform code: no tenant.</summary>
-public sealed class TelegramUserStore(OshpazimDbContext db)
+public sealed class TelegramUserStore(PreppaDbContext db)
 {
     /// <summary>
     /// One atomic statement, so parallel first logins create one row. A new row takes the Telegram language

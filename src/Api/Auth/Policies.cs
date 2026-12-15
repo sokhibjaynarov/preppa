@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.JsonWebTokens;
 
-namespace Oshpazim.Api.Auth;
+namespace Preppa.Api.Auth;
 
 /// <summary>
 /// Authorization policies, mapped to the SPEC "Ruxsatlar" table. Each policy also pins the token audience,
@@ -36,7 +36,7 @@ public static class Policies
     /// </summary>
     public const string Owner = "Owner";
 
-    internal static AuthorizationBuilder AddOshpazimPolicies(this AuthorizationBuilder builder) => builder
+    internal static AuthorizationBuilder AddPreppaPolicies(this AuthorizationBuilder builder) => builder
         .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
         .AddPolicy(Customer, policy => policy
             .RequireClaim(JwtRegisteredClaimNames.Aud, Audiences.MiniApp)

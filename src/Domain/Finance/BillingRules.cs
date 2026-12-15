@@ -1,7 +1,7 @@
 using System.Globalization;
-using Oshpazim.Domain.Cooks;
+using Preppa.Domain.Cooks;
 
-namespace Oshpazim.Domain.Finance;
+namespace Preppa.Domain.Finance;
 
 /// <summary>
 /// Step 11 billing rules (SPEC "Oshpaz holatlari", "Background job'lar"; plan decisions 4–8, 12), pure: the jobs and

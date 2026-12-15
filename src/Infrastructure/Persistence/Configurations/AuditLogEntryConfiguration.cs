@@ -1,11 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Delivery;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Delivery;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
 
-namespace Oshpazim.Infrastructure.Persistence.Configurations;
+namespace Preppa.Infrastructure.Persistence.Configurations;
 
 internal sealed class AuditLogEntryConfiguration : IEntityTypeConfiguration<AuditLogEntry>
 {

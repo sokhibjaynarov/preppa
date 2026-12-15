@@ -5,15 +5,15 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Api.Customers;
-using Oshpazim.Api.Tests.Cooks;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Images;
+using Preppa.Api.Cooks;
+using Preppa.Api.Customers;
+using Preppa.Api.Tests.Cooks;
+using Preppa.Api.Tests.Customers;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Images;
 
-namespace Oshpazim.Api.Tests.Receipts;
+namespace Preppa.Api.Tests.Receipts;
 
 /// <summary>Step 16, independent review: the holes the first pass left (after-close method change, plaintext temp files) and the races it never raced.</summary>
 public sealed class ReceiptReviewTests(ApiPostgresFixture fixture)

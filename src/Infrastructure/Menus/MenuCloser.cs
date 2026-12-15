@@ -1,15 +1,15 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Infrastructure.Menus;
+namespace Preppa.Infrastructure.Menus;
 
 /// <param name="Orders">Live (not cancelled) orders of the menu.</param>
 /// <param name="Total">Their total (fixed when each was placed), whole so'm.</param>
@@ -37,7 +37,7 @@ public enum CloseNowResult
 /// Lock order: orders take the menu FOR SHARE first, so the close waits for orders in flight and no order can slip in
 /// after the close.
 /// </summary>
-public sealed class MenuCloser(OshpazimDbContext db, CookTenant tenant, TimeProvider clock)
+public sealed class MenuCloser(PreppaDbContext db, CookTenant tenant, TimeProvider clock)
 {
     /// <summary>
     /// The deadline job: claims the next open menu whose deadline has passed (<c>FOR UPDATE SKIP LOCKED</c>, so two

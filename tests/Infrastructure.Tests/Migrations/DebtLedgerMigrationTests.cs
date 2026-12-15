@@ -4,9 +4,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Infrastructure.Tests.Migrations;
+namespace Preppa.Infrastructure.Tests.Migrations;
 
 /// <summary>
 /// Step 10 (<c>DebtLedger</c>): the step 7 "one payment entry per order" index becomes one per (payment, order), so a
@@ -35,7 +35,7 @@ public sealed class DebtLedgerMigrationTests(PostgresFixture fixture)
             .BuildServiceProvider(validateScopes: true);
         await using (var scope = services.CreateAsyncScope())
         {
-            await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().GetService<IMigrator>().MigrateAsync(Before, Ct);
+            await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().GetService<IMigrator>().MigrateAsync(Before, Ct);
         }
 
         await ExecuteAsync(connectionString, """
@@ -61,7 +61,7 @@ public sealed class DebtLedgerMigrationTests(PostgresFixture fixture)
         await using (var scope = services.CreateAsyncScope())
         {
             // Up to the last migration that still had the credit columns (RemoveCredit drops them).
-            await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().GetService<IMigrator>().MigrateAsync(BeforeRemoveCredit, Ct);
+            await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().GetService<IMigrator>().MigrateAsync(BeforeRemoveCredit, Ct);
         }
 
         Assert.Equal("0", await ScalarAsync(connectionString, "SELECT sum(amount) FROM ledger_entries WHERE cook_customer_id = 920001"));

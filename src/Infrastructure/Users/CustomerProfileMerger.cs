@@ -3,11 +3,11 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Infrastructure.Users;
+namespace Preppa.Infrastructure.Users;
 
 /// <param name="Merged">Phone profiles that now belong to the Telegram user.</param>
 /// <param name="Skipped">Phone profiles left alone: the Telegram user already has a profile at that cook.</param>
@@ -42,7 +42,7 @@ public sealed class CustomerProfileMerger(
     public async Task<ProfileMergeResult> MergeAsync(long userId, string phoneE164, long cookId, CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 

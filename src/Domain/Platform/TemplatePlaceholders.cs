@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace Oshpazim.Domain.Platform;
+namespace Preppa.Domain.Platform;
 
 /// <summary>
 /// The <c>{name}</c> tokens of a message template. Code fills them in by name, so an edit may not add, drop or rename one;

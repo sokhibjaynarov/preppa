@@ -2,7 +2,7 @@
 
 #nullable disable
 
-namespace Oshpazim.Infrastructure.Persistence.Migrations
+namespace Preppa.Infrastructure.Persistence.Migrations
 {
     /// <summary>
     /// Step 13 (courier): a courier's cash is a pending payment for one order (<c>payments.order_id</c>, one pending per

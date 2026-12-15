@@ -4,7 +4,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
-namespace Oshpazim.Infrastructure.Persistence.Migrations
+namespace Preppa.Infrastructure.Persistence.Migrations
 {
     /// <inheritdoc />
     public partial class BotOutbox : Migration

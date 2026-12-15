@@ -1,8 +1,8 @@
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Platform;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Platform;
 
-namespace Oshpazim.Domain.Tests.Finance;
+namespace Preppa.Domain.Tests.Finance;
 
 /// <summary>
 /// Step 11 billing rules (SPEC "Super-admin panel" 5, "Oshpaz holatlari", "Background job'lar"; plan decisions 2–8,

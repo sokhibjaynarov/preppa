@@ -1,6 +1,6 @@
 using Npgsql;
 
-namespace Oshpazim.Infrastructure.Tests.Schema;
+namespace Preppa.Infrastructure.Tests.Schema;
 
 public sealed record DbColumn(string Table, string Column, string Type, bool Nullable, string? Default);
 

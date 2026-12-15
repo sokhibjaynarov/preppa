@@ -3,7 +3,7 @@
 ## Food photos (public/food): TEMPORARY placeholders
 
 Free photos from Pexels ([licence](https://www.pexels.com/license/): free to use, no credit required; we credit anyway).
-They are **not photos of Oshpazim cooks' food**. Replace them with real photos from the first cooks before launch.
+They are **not photos of Preppa cooks' food**. Replace them with real photos from the first cooks before launch.
 The page does not say they are placeholders: only this file does.
 
 | File | Dish | Source | Author (as on the Pexels page) |

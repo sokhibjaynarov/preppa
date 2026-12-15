@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Orders;
+namespace Preppa.Domain.Orders;
 
 /// <summary>
 /// A customer's order for one daily menu. Amounts are whole so'm and

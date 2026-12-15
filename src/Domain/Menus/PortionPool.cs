@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Menus;
+namespace Preppa.Domain.Menus;
 
 /// <summary>One dish of a set row's composition copy on a menu: its count in one set.</summary>
 public sealed record SetComponent(long DishId, int Qty);

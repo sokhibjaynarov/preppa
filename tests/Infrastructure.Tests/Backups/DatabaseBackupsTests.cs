@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using Oshpazim.Infrastructure.Backups;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Infrastructure.Backups;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Infrastructure.Tests.Backups;
+namespace Preppa.Infrastructure.Tests.Backups;
 
 // Linux only: the backups run in the Linux API container (file modes, shell stand-ins).
 
@@ -17,7 +17,7 @@ public sealed class DatabaseBackupsTests : IDisposable
 {
     public const string Recipient = "age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p";
 
-    private readonly string _directory = Directory.CreateTempSubdirectory("oshpazim-backups-").FullName;
+    private readonly string _directory = Directory.CreateTempSubdirectory("preppa-backups-").FullName;
     private readonly Clock _time = new(new DateTimeOffset(2026, 12, 12, 22, 30, 0, TimeSpan.Zero));
     private readonly FakeTools _tools = new();
 
@@ -35,7 +35,7 @@ public sealed class DatabaseBackupsTests : IDisposable
     {
         var first = await Backups().CreateAsync(BackupKind.Nightly, null, CancellationToken.None);
         Assert.True(first.Created);
-        Assert.Equal("oshpazim-nightly-2026-12-13.dump.age", first.FileName);
+        Assert.Equal("preppa-nightly-2026-12-13.dump.age", first.FileName);
         var path = Path.Combine(_directory, first.FileName);
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead, File.GetUnixFileMode(path));
         Assert.Empty(Directory.GetFiles(_directory, "*.tmp"));
@@ -72,16 +72,16 @@ public sealed class DatabaseBackupsTests : IDisposable
             _time.Advance(TimeSpan.FromDays(1));
         }
 
-        var nightly = Directory.GetFiles(_directory, "oshpazim-nightly-*").Select(Path.GetFileName).Order().ToList();
+        var nightly = Directory.GetFiles(_directory, "preppa-nightly-*").Select(Path.GetFileName).Order().ToList();
         Assert.Equal(7, nightly.Count); // the last 7 days: the 16th to the 22nd
-        Assert.Equal("oshpazim-nightly-2026-12-16.dump.age", nightly[0]);
-        Assert.Equal(8, Directory.GetFiles(_directory, "oshpazim-predeploy-*").Length); // taken at the same minute: exactly 7 days old stays
+        Assert.Equal("preppa-nightly-2026-12-16.dump.age", nightly[0]);
+        Assert.Equal(8, Directory.GetFiles(_directory, "preppa-predeploy-*").Length); // taken at the same minute: exactly 7 days old stays
     }
 
     [Fact]
     public async Task OldPartialFiles_AreRemoved()
     {
-        var partial = Path.Combine(_directory, "oshpazim-nightly-2026-12-01.dump.age.tmp");
+        var partial = Path.Combine(_directory, "preppa-nightly-2026-12-01.dump.age.tmp");
         await File.WriteAllTextAsync(partial, "half", CancellationToken.None);
         File.SetLastWriteTimeUtc(partial, _time.GetUtcNow().UtcDateTime.AddDays(-1));
 

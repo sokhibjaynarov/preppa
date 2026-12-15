@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Platform;
+namespace Preppa.Domain.Platform;
 
 public enum InviteType
 {

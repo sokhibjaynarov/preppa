@@ -1,13 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Orders;
-using static Oshpazim.Api.Tests.Deadlines.DeadlineWorld;
+using Preppa.Api.Cooks;
+using Preppa.Api.Tests.Customers;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Orders;
+using static Preppa.Api.Tests.Deadlines.DeadlineWorld;
 
-namespace Oshpazim.Api.Tests.Courier;
+namespace Preppa.Api.Tests.Courier;
 
 /// <summary>
 /// Step 13, the cook's "Kuryer" screen API: links for chosen addresses of a closed menu (no overlap), their URL from

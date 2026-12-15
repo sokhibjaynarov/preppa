@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace Oshpazim.Infrastructure.Persistence.Migrations
+namespace Preppa.Infrastructure.Persistence.Migrations
 {
     /// <summary>
     /// Step 8: <c>alert_throttles</c> (owner alerts that repeat at most once per interval, e.g. the webhook health

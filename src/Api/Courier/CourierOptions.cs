@@ -1,7 +1,7 @@
 using System.Threading.RateLimiting;
 using Microsoft.Extensions.Options;
 
-namespace Oshpazim.Api.Courier;
+namespace Preppa.Api.Courier;
 
 /// <summary>Limits of the anonymous courier routes (section <c>Courier</c>).</summary>
 public sealed class CourierOptions

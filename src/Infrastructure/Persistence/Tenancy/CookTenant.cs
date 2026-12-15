@@ -1,4 +1,4 @@
-namespace Oshpazim.Infrastructure.Persistence.Tenancy;
+namespace Preppa.Infrastructure.Persistence.Tenancy;
 
 /// <summary>
 /// Scoped tenant holder. Authentication (or a job, per cook) sets it once per scope;

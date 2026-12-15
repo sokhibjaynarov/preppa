@@ -1,6 +1,6 @@
 using Amazon.Runtime;
 
-namespace Oshpazim.Infrastructure.Images;
+namespace Preppa.Infrastructure.Images;
 
 /// <summary>
 /// The image store cannot be used: R2 is not configured (<see cref="IsNotConfigured"/>) or a call to it failed

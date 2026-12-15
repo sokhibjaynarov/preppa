@@ -1,12 +1,12 @@
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Owner;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Tests.Shared;
-using static Oshpazim.Api.Tests.Owner.StatsSeed;
+using Preppa.Api.Owner;
+using Preppa.Domain.Platform;
+using Preppa.Tests.Shared;
+using static Preppa.Api.Tests.Owner.StatsSeed;
 
-namespace Oshpazim.Api.Tests.Owner;
+namespace Preppa.Api.Tests.Owner;
 
 /// <summary>Step 14, Task 6: every WebhookHealthCheck run stores one <c>webhook_checks</c> row per bot.</summary>
 public sealed class WebhookHealthCheckTests(ApiPostgresFixture fixture)

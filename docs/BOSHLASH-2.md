@@ -1,4 +1,4 @@
-# Oshpazim — 2-bosqich: Claude Code bilan qurish
+# Preppa — 2-bosqich: Claude Code bilan qurish
 
 2-bosqich (9–15-qadamlar) va xavfsiz deploy (NightlyBackup, `update.sh`) birinchi oshpazlar ulanishidan oldin quriladi. Qadamlar 1-bosqichdagidek o'tadi. 15-qadam va deploy'dan keyin birinchi oshpazlar platformada ishlay boshlaydi; ularning fikri (4-bo'lim) 3-bosqich rejasiga ta'sir qiladi. Production qoidalari (2-bo'lim) birinchi oshpazlar ishlay boshlagandan keyin majburiy.
 

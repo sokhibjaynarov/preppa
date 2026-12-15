@@ -2,15 +2,15 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using Oshpazim.Api.Addresses;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Delivery;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Addresses;
+using Preppa.Api.Auth;
+using Preppa.Api.Cooks;
+using Preppa.Api.Telegram;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Delivery;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Customers;
+namespace Preppa.Api.Customers;
 
 /// <summary>The one mapper from an address to what a customer sees (plan decision 9): never a contact person.</summary>
 internal static class CustomerAddressView
@@ -31,13 +31,13 @@ internal static class CustomerAddressView
         DeliveryRules.UsesDistance(terms) ? DeliveryRules.DistanceKm(terms, address.Lat, address.Lng) : null);
 
     /// <summary>The cook's terms (a missing row: the default), for the distances.</summary>
-    public static async Task<DeliveryTerms> TermsAsync(OshpazimDbContext db, CancellationToken cancellationToken) =>
+    public static async Task<DeliveryTerms> TermsAsync(PreppaDbContext db, CancellationToken cancellationToken) =>
         await db.DeliveryTerms.AsNoTracking().FirstOrDefaultAsync(cancellationToken)
             ?? DeliveryTerms.Default(await db.Cooks.Select(cook => cook.Id).SingleAsync(cancellationToken));
 
     /// <summary>The active shared addresses linked to the group of a valid signed ref; none without one.</summary>
     public static async Task<HashSet<long>> GroupSharedIdsAsync(
-        OshpazimDbContext db, GroupRefs groupRefs, string? group, CancellationToken cancellationToken)
+        PreppaDbContext db, GroupRefs groupRefs, string? group, CancellationToken cancellationToken)
     {
         if (!groupRefs.TryRead(group, out var groupId))
         {
@@ -74,7 +74,7 @@ public static class CustomerAddressEndpoints
 
     /// <summary>Own active personal addresses, the default (if shared and active) and the signed group's shared ones.</summary>
     private static async Task<Ok<List<CustomerAddressResponse>>> ListAsync(
-        string? group, ClaimsPrincipal user, OshpazimDbContext db, GroupRefs groupRefs, CancellationToken cancellationToken)
+        string? group, ClaimsPrincipal user, PreppaDbContext db, GroupRefs groupRefs, CancellationToken cancellationToken)
     {
         var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
         var shared = await CustomerAddressView.GroupSharedIdsAsync(db, groupRefs, group, cancellationToken);
@@ -95,7 +95,7 @@ public static class CustomerAddressEndpoints
     }
 
     private static async Task<Results<Created<CustomerAddressResponse>, Ok<CustomerAddressResponse>, ValidationProblem, ProblemHttpResult>> CreateAsync(
-        CustomerAddressRequest request, ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken)
+        CustomerAddressRequest request, ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken)
     {
         var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
         if (profile is null)
@@ -155,7 +155,7 @@ public static class CustomerAddressEndpoints
     }
 
     private static async Task<Results<Ok<CustomerAddressResponse>, NotFound, ValidationProblem, ProblemHttpResult>> UpdateAsync(
-        long id, CustomerAddressRequest request, ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken)
+        long id, CustomerAddressRequest request, ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken)
     {
         var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
         var address = profile is null ? null : await OwnAsync(db, profile.Id, id, cancellationToken);
@@ -182,7 +182,7 @@ public static class CustomerAddressEndpoints
 
     /// <summary>Addresses are never deleted (orders point at them): inactive, and no longer the default.</summary>
     private static async Task<Results<NoContent, NotFound>> DeactivateAsync(
-        long id, ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken)
+        long id, ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken)
     {
         var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
         var address = profile is null ? null : await OwnAsync(db, profile.Id, id, cancellationToken);
@@ -201,14 +201,14 @@ public static class CustomerAddressEndpoints
         return TypedResults.NoContent();
     }
 
-    private static Task<Address?> OwnAsync(OshpazimDbContext db, long profileId, long id, CancellationToken cancellationToken) =>
+    private static Task<Address?> OwnAsync(PreppaDbContext db, long profileId, long id, CancellationToken cancellationToken) =>
         db.Addresses.FirstOrDefaultAsync(
             address => address.Id == id && address.Kind == AddressKind.Personal && address.CookCustomerId == profileId && address.Active,
             cancellationToken);
 
     /// <summary>The same request again: the address it created (200), if it is this customer's.</summary>
     private static async Task<Results<Created<CustomerAddressResponse>, Ok<CustomerAddressResponse>, ValidationProblem, ProblemHttpResult>?> RepeatAsync(
-        OshpazimDbContext db, long profileId, Guid requestId, CancellationToken cancellationToken)
+        PreppaDbContext db, long profileId, Guid requestId, CancellationToken cancellationToken)
     {
         var existing = await db.Addresses.AsNoTracking()
             .FirstOrDefaultAsync(address => address.ClientRequestId == requestId, cancellationToken);

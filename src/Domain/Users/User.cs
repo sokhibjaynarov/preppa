@@ -1,6 +1,6 @@
-using Oshpazim.Domain.Cooks;
+using Preppa.Domain.Cooks;
 
-namespace Oshpazim.Domain.Users;
+namespace Preppa.Domain.Users;
 
 /// <summary>Any Telegram user: customer, cook owner or admin.</summary>
 public sealed class User

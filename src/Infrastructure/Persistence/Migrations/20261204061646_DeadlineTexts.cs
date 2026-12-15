@@ -2,7 +2,7 @@
 
 #nullable disable
 
-namespace Oshpazim.Infrastructure.Persistence.Migrations
+namespace Preppa.Infrastructure.Persistence.Migrations
 {
     /// <summary>
     /// Bot texts of step 7: the deadline summary (kitchen, packing, delivery lists), the platform bot's notes to the cook

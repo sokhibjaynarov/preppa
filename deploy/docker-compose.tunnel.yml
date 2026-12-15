@@ -3,21 +3,21 @@
 # deploy/compose.sh (DEPLOY_TARGET=tunnel in deploy/.env picks this file).
 #
 # The stack opens no host port, gets its own project name (containers, network and volumes) and its own image tags,
-# so the developer stack (docker-compose.yml alone: ports 80/443/8080/5433, project "oshpazim", ":local" images)
+# so the developer stack (docker-compose.yml alone: ports 80/443/8080/5433, project "preppa", ":local" images)
 # can run beside it on the same machine, and `docker compose down --volumes` there never touches this database.
 
-name: oshpazim-server
+name: preppa-server
 
 services:
   postgres:
     ports: !reset []
 
   api:
-    image: oshpazim-api:server
+    image: preppa-api:server
     ports: !reset []
 
   caddy:
-    image: oshpazim-caddy:server
+    image: preppa-caddy:server
     environment:
       # Plain HTTP on :80 inside the compose network; the tunnel is the only client.
       SITE_PREFIX: "http://"

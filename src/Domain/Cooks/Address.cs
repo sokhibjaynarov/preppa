@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Cooks;
+namespace Preppa.Domain.Cooks;
 
 /// <summary>
 /// A delivery address (SPEC "Manzillar va xarita"): a shared one the cook creates (a building; linked to groups, with a

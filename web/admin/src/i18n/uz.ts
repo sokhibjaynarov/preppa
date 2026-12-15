@@ -1,5 +1,5 @@
 export const uz = {
-  'login.title': 'Oshpazim administratori',
+  'login.title': 'Preppa administratori',
   'login.subtitle': 'Davom etish uchun Telegram orqali kiring.',
   'login.loading': 'Tekshirilmoqda…',
   'login.error.rejected': 'Telegram ma’lumotlari tasdiqlanmadi yoki eskirgan. Qayta urinib ko‘ring.',
@@ -8,7 +8,7 @@ export const uz = {
   'login.error.config':
     'Platforma boti sozlanmagan: VITE_PLATFORM_BOT_USERNAME o‘zgaruvchisini belgilang.',
   'login.error.expired': 'Sessiya tugadi. Qayta kiring.',
-  'app.title': 'Oshpazim admin',
+  'app.title': 'Preppa admin',
 
   'nav.label': 'Asosiy menyu',
   'nav.dashboard': 'Dashboard',

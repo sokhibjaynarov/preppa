@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Users;
+namespace Preppa.Domain.Users;
 
 public enum AdminRole
 {

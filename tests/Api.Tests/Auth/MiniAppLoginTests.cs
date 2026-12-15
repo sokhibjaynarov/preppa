@@ -4,15 +4,15 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Tests.Shared;
+using Preppa.Api.Auth;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Tests.Shared;
 
-namespace Oshpazim.Api.Tests.Auth;
+namespace Preppa.Api.Tests.Auth;
 
 public sealed class MiniAppLoginTests(ApiPostgresFixture fixture)
 {
@@ -196,7 +196,7 @@ public sealed class MiniAppLoginTests(ApiPostgresFixture fixture)
 
         Assert.All(responses, response => Assert.Equal(HttpStatusCode.OK, response.StatusCode));
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         Assert.Equal(1, await db.Users.IgnoreQueryFilters([TenantFilter.Name]).CountAsync(user => user.TelegramUserId == telegramId, TestContext.Current.CancellationToken));
     }
 
@@ -233,7 +233,7 @@ public sealed class MiniAppLoginTests(ApiPostgresFixture fixture)
     private async Task<User> FindUserAsync(long telegramId)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         return await db.Users.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking()
             .SingleAsync(user => user.TelegramUserId == telegramId);
     }

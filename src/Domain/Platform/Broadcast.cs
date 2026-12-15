@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Platform;
+namespace Preppa.Domain.Platform;
 
 /// <summary>Message from the platform to cooks. <see cref="Audience"/> is raw JSON (jsonb).</summary>
 public sealed class Broadcast

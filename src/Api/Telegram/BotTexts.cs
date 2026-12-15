@@ -1,17 +1,17 @@
 using System.Text;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Telegram;
+namespace Preppa.Api.Telegram;
 
 /// <summary>
 /// Bot texts from <c>message_templates</c> (SPEC "Texnik qoidalar"): the cook's own text first, then the shared
 /// one; the requested language first, then Uzbek. <c>{name}</c>-style placeholders are filled in; the result is
 /// plain text (no parse mode), so no escaping is needed.
 /// </summary>
-public sealed class BotTexts(OshpazimDbContext db, ILogger<BotTexts> logger)
+public sealed class BotTexts(PreppaDbContext db, ILogger<BotTexts> logger)
 {
     public async Task<string> GetAsync(
         string key,

@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Admin;
-using Oshpazim.Api.Billing;
-using Oshpazim.Api.Tests.Billing;
-using static Oshpazim.Api.Tests.Owner.StatsSeed;
+using Preppa.Api.Admin;
+using Preppa.Api.Billing;
+using Preppa.Api.Tests.Billing;
+using static Preppa.Api.Tests.Owner.StatsSeed;
 
-namespace Oshpazim.Api.Tests.Owner;
+namespace Preppa.Api.Tests.Owner;
 
 /// <summary>
 /// Step 14 follow-up: a stored <c>trial_days</c> above today's 90-day limit (step 11 allowed up to 365) is read as 90,

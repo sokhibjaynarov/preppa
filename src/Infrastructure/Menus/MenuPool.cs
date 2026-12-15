@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Domain.Menus;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Infrastructure.Menus;
+namespace Preppa.Infrastructure.Menus;
 
 /// <summary>A menu's rows and composition as <see cref="PortionPool"/> reads them (step 17).</summary>
 public sealed record MenuPoolSnapshot(IReadOnlyList<PoolRow> Rows, MenuComposition Composition)
@@ -17,7 +17,7 @@ public static class MenuPool
     /// <paramref name="ignoreTenant"/> for jobs that already scope by menu id.
     /// </summary>
     public static async Task<MenuComposition> CompositionAsync(
-        OshpazimDbContext db, long menuId, CancellationToken cancellationToken, bool ignoreTenant = false)
+        PreppaDbContext db, long menuId, CancellationToken cancellationToken, bool ignoreTenant = false)
     {
         var items = ignoreTenant ? db.DailyMenuItems.IgnoreQueryFilters() : db.DailyMenuItems;
         var components = ignoreTenant ? db.DailyMenuSetItems.IgnoreQueryFilters() : db.DailyMenuSetItems;
@@ -34,7 +34,7 @@ public static class MenuPool
     }
 
     /// <summary>Every row of the menu with its name (dish or set), and the composition.</summary>
-    public static async Task<MenuPoolSnapshot> LoadAsync(OshpazimDbContext db, long menuId, CancellationToken cancellationToken, bool ignoreTenant = false)
+    public static async Task<MenuPoolSnapshot> LoadAsync(PreppaDbContext db, long menuId, CancellationToken cancellationToken, bool ignoreTenant = false)
     {
         var items = ignoreTenant ? db.DailyMenuItems.IgnoreQueryFilters() : db.DailyMenuItems;
         var dishes = ignoreTenant ? db.Dishes.IgnoreQueryFilters() : db.Dishes;

@@ -3,22 +3,22 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Api.Deadlines;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Api.Tests.Telegram;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Tests.Shared;
-using static Oshpazim.Api.Tests.Deadlines.DeadlineWorld;
+using Preppa.Api.Cooks;
+using Preppa.Api.Deadlines;
+using Preppa.Api.Tests.Customers;
+using Preppa.Api.Tests.Seed;
+using Preppa.Api.Tests.Telegram;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Tests.Shared;
+using static Preppa.Api.Tests.Deadlines.DeadlineWorld;
 
-namespace Oshpazim.Api.Tests.Deadlines;
+namespace Preppa.Api.Tests.Deadlines;
 
 /// <summary>
 /// CloseDeadlines through the whole API (SPEC "Qabul mezonlari", step 7): the summary's three lists reach the cook

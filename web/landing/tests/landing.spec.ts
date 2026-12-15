@@ -2,13 +2,13 @@ import { expect, test, type Page } from '@playwright/test'
 
 const bot = process.env.PUBLIC_PLATFORM_BOT_USERNAME?.trim().replace(/^@/, '')
 if (!bot) {
-  throw new Error('Set PUBLIC_PLATFORM_BOT_USERNAME to the value the site was built with (e.g. oshpazim_test_bot).')
+  throw new Error('Set PUBLIC_PLATFORM_BOT_USERNAME to the value the site was built with (e.g. preppa_test_bot).')
 }
 const ctaUrl = `https://t.me/${bot}?start=src_landing`
 
 const siteUrl = process.env.PUBLIC_SITE_URL?.trim()
 if (!siteUrl) {
-  throw new Error('Set PUBLIC_SITE_URL to the value the site was built with (e.g. https://oshpazim.example).')
+  throw new Error('Set PUBLIC_SITE_URL to the value the site was built with (e.g. https://preppa.example).')
 }
 /** The origin the build puts in canonical, hreflang and og:image. */
 const site = new URL(siteUrl).origin
@@ -117,6 +117,11 @@ test.describe('sticky CTA', () => {
     await expect(bar).not.toHaveClass(/is-on/)
     await expect(bar).toHaveAttribute('aria-hidden', 'true')
 
+    // Past the final block, in the footer, it stays away: it would cover the footer's last lines.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    await expect(page.getByRole('contentinfo').getByText('© 2026 Preppa · Toshkent')).toBeInViewport()
+    await expect(bar).not.toHaveClass(/is-on/)
+
     await page.evaluate(() => window.scrollTo(0, 0))
     await expect(bar).not.toHaveClass(/is-on/)
   })
@@ -208,10 +213,14 @@ test('pictures are light: only the hero loads eagerly, all have a size, none is 
 test('every feature is live: the page has no "Tez orada" badge and lists the extras', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByText('Tez orada')).toHaveCount(0)
-  const more = page.locator('#ekranlar')
-  await expect(more.getByText('Yana:', { exact: true })).toBeVisible()
-  await expect(more.getByText(/Oshxonangiz nomi va rasmi bilan oʻz botingiz/)).toBeVisible()
-  await expect(more.getByText(/Kunlik va oylik tushum, eng koʻp sotilgan taomlar/)).toBeVisible()
+  const features = page.locator('#imkoniyatlar')
+  await expect(features.getByRole('heading', { level: 2, name: 'Yana nimalar bor' })).toBeVisible()
+  await expect(features.getByRole('listitem')).toHaveCount(8)
+  await expect(features.getByRole('heading', { level: 3 })).toHaveText([
+    'Oʻz botingiz', 'Yetkazish shartlari', 'Qabul oʻzi yopiladi', 'Kuryer havolasi',
+    'Hisobotlar', 'Setlar', 'Karta cheki', '3 til',
+  ])
+  await expect(features.getByText(/Kunlik va oylik tushum, eng koʻp sotilgan taomlar/)).toBeVisible()
 })
 
 test('page has one h1, landmarks and anchor targets', async ({ page }) => {
@@ -233,7 +242,7 @@ test('speaks of addresses: no "ofis" and no bonus, in the text, title and image 
   await page.goto('/')
   const html = await page.content()
   expect(html.match(/.{0,40}(ofis|офис|office|bonus).{0,40}/gi) ?? []).toEqual([])
-  await expect(page.locator('#ekranlar').getByText(/^Yetkazish shartlari oʻzingizniki: bepul, bitta narx, masofaga qarab yoki taksi narxida/)).toBeVisible()
+  await expect(page.locator('#imkoniyatlar').getByText(/^Oʻzingiz tanlaysiz: bepul, bitta narx, masofaga qarab yoki taksi narxida; olib ketish ham boʻladi/)).toBeVisible()
 })
 
 // Step 15: the Russian page at /ru/; step 18: the English page at /en/ (SPEC "Landing page", "Til"). Same config, other texts.
@@ -242,6 +251,76 @@ const pages = [
   { lang: 'ru', path: '/ru/', ogImage: '/og-ru.png', ogLocale: 'ru_RU', ogLocaleAlternates: ['uz_UZ', 'en_US'] },
   { lang: 'en', path: '/en/', ogImage: '/og-en.png', ogLocale: 'en_US', ogLocaleAlternates: ['uz_UZ', 'ru_RU'] },
 ] as const
+
+// The trust block: three things Preppa never does, on every page (no commission, no app, customers stay the cook's).
+for (const { path } of pages) {
+  test(`${path}: the trust block lists three things Preppa never does`, async ({ page }) => {
+    await page.goto(path)
+    const trust = page.locator('#ishonch')
+    await expect(trust.getByRole('heading', { level: 2 })).toBeVisible()
+    await expect(trust.getByRole('listitem')).toHaveCount(3)
+    // The pricing section keeps one card and its CTA; the "0%" card moved into the trust block.
+    await expect(page.locator('#narx .card')).toHaveCount(1)
+    await expect(page.locator('#narx a[data-cta]')).toHaveCount(1)
+  })
+}
+
+// FAQ: ten questions on every page, the price first; the first two are open.
+for (const { path } of pages) {
+  test(`${path}: the FAQ has ten questions, the first two open`, async ({ page }) => {
+    await page.goto(path)
+    const questions = page.locator('#savollar details')
+    await expect(questions).toHaveCount(10)
+    await expect(page.locator('#savollar details[open]')).toHaveCount(2)
+  })
+}
+
+// Soft scroll-in animation (Reveal.astro): only with motion allowed, never on what is on screen at load,
+// and every block ends up shown once scrolled to.
+test.describe('scroll-in animation', () => {
+  test('is off for prefers-reduced-motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/')
+    await expect(page.locator('.reveal')).toHaveCount(0)
+  })
+
+  test('hides nothing on the first screen and shows every block once scrolled to', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto('/')
+    await expect.poll(() => page.locator('.reveal').count()).toBeGreaterThan(10)
+    const onFirstScreen = await page
+      .locator('.reveal')
+      .evaluateAll((list) => list.filter((el) => el.getBoundingClientRect().top - 18 < window.innerHeight).length)
+    expect(onFirstScreen).toBe(0)
+
+    await page.evaluate(async () => {
+      for (let y = 0; y < document.documentElement.scrollHeight; y += 400) {
+        window.scrollTo(0, y)
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      }
+      window.scrollTo(0, document.documentElement.scrollHeight)
+    })
+    await expect(page.locator('.reveal:not(.is-in)')).toHaveCount(0)
+  })
+})
+
+// The footer: what Preppa is, the sections, the three languages (each link in its own language) and the copyright.
+for (const { lang, path } of pages) {
+  test(`${path}: the footer links the sections and the other two languages`, async ({ page }) => {
+    await page.goto(path)
+    const footer = page.getByRole('contentinfo')
+    for (const id of ['qanday-ishlaydi', 'ekranlar', 'narx', 'savollar']) {
+      await expect(footer.locator(`a[href="#${id}"]`)).toHaveCount(1)
+    }
+    await expect(footer.locator('[aria-current="page"]')).toHaveAttribute('lang', lang)
+    const languages = await footer
+      .locator('a[hreflang]')
+      .evaluateAll((list) => list.map((link) => [link.getAttribute('href'), link.getAttribute('lang')]))
+    const all = [['/', 'uz'], ['/ru/', 'ru'], ['/en/', 'en']]
+    expect(languages).toEqual(all.filter(([, code]) => code !== lang))
+    await expect(footer.locator('.logo')).toHaveAttribute('href', path)
+  })
+}
 
 /** Opens /en/ and checks it is the built English page, so no test passes on a 404. */
 async function gotoEnglish(page: Page): Promise<void> {
@@ -328,6 +407,97 @@ for (const { lang, path, ogImage, ogLocale, ogLocaleAlternates } of pages) {
   })
 }
 
+// The brand is Preppa (owner 2026-12-14): the wordmark in the header and footer, the Preppa favicons, no "Oshpazim" (the former name) left.
+const logoLabels = { uz: 'Preppa, bosh sahifa', ru: 'Preppa, главная страница', en: 'Preppa, home page' }
+for (const { lang, path } of pages) {
+  test(`${path}: the Preppa wordmark, favicons and site name; no "Oshpazim"`, async ({ page }) => {
+    await page.goto(path)
+    for (const region of [page.getByRole('banner'), page.getByRole('contentinfo')]) {
+      const logo = region.getByRole('link', { name: logoLabels[lang], exact: true })
+      await expect(logo).toHaveAttribute('href', path)
+      await expect(logo.locator('svg.wordmark:visible path')).toHaveCount(2)
+      const box = await logo.boundingBox()
+      expect(box?.height).toBeGreaterThanOrEqual(44)
+    }
+    await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute('content', 'Preppa')
+    expect(await page.title()).toMatch(/^Preppa: /)
+    for (const href of ['/favicon.ico', '/favicon.svg', '/apple-touch-icon.png']) {
+      await expect(page.locator(`head link[href="${href}"]`)).toHaveCount(1)
+      expect((await page.request.get(href)).status()).toBe(200)
+    }
+    // the configured bot username and site host may still say oshpazim; nothing else may
+    const html = (await page.content()).replaceAll(bot, '').replaceAll(new URL(site).host, '')
+    expect(html.match(/.{0,30}oshpazim.{0,30}/gi) ?? []).toEqual([])
+  })
+}
+
+// The header is a floating pill that stays on screen; wide screens narrow it once scrolled, the full wordmark stays.
+test.describe('floating header at 1440 px', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('stays at the top while scrolling, narrows and keeps the full wordmark', async ({ page }) => {
+    await page.goto('/ru/')
+    const pill = page.locator('.hdr__pill')
+    const before = await pill.boundingBox()
+    const logo = page.getByRole('banner').locator('svg.wordmark')
+    await expect(logo).toBeVisible()
+    const logoBefore = await logo.boundingBox()
+    await page.evaluate(() => window.scrollTo(0, 2000))
+    await expect(page.locator('.hdr')).toHaveClass(/is-scrolled/)
+    await expect(logo).toBeVisible()
+    expect((await logo.boundingBox())!.width).toBe(logoBefore!.width)
+    await expect.poll(async () => (await pill.boundingBox())?.width).toBeLessThan(before!.width)
+    const after = await pill.boundingBox()
+    expect(after!.y).toBeGreaterThanOrEqual(0)
+    expect(after!.y).toBeLessThan(24)
+    // nothing inside the narrow pill overflows (the Russian labels are the longest)
+    expect(await pill.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Цена', exact: true })).toBeVisible()
+  })
+
+  test('a section link leaves the heading below the pill', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('banner').getByRole('navigation').getByRole('link', { name: 'Narx' }).click()
+    await expect(page).toHaveURL(/#narx$/)
+    const pillBottom = (await page.locator('.hdr__pill').boundingBox())!
+    await expect.poll(async () => (await page.locator('#narx').boundingBox())!.y).toBeGreaterThanOrEqual(pillBottom.y + pillBottom.height - 1)
+  })
+})
+
+test.describe('header menu at 360 px', () => {
+  test.use({ viewport: { width: 360, height: 800 } })
+
+  test('the menu button opens the sections; a link, Escape or a tap outside closes it', async ({ page }) => {
+    await page.goto('/')
+    const menu = page.getByRole('banner').locator('details.menu')
+    const button = menu.locator('summary')
+    const panel = menu.getByRole('navigation')
+    await expect(page.getByRole('banner').locator('.hdr__cta')).toBeHidden()
+    await expect(button).toHaveAccessibleName('Menyu')
+    await expect(panel).toBeHidden()
+
+    await button.click()
+    await expect(panel).toBeVisible()
+    for (const label of ['Qanday ishlaydi', 'Ekranlar', 'Narx', 'Savollar']) {
+      const box = await panel.getByRole('link', { name: label }).boundingBox()
+      expect(box!.height).toBeGreaterThanOrEqual(44)
+    }
+    await panel.getByRole('link', { name: 'Savollar' }).click()
+    await expect(page).toHaveURL(/#savollar$/)
+    await expect(panel).toBeHidden()
+
+    await button.click()
+    await expect(panel).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(panel).toBeHidden()
+    await expect(button).toBeFocused()
+
+    await button.click()
+    await page.mouse.click(180, 700)
+    await expect(panel).toBeHidden()
+  })
+})
+
 // Each page's switcher links to the other two pages, each link marked with its own language.
 for (const { lang, path } of pages) {
   test(`${path}: the language switcher links to the other two pages`, async ({ page }) => {
@@ -409,7 +579,7 @@ test('/ru/ speaks of addresses: no "офис" and no bonus', async ({ page }) =>
   await gotoRussian(page)
   const html = await page.content()
   expect(html.match(/.{0,40}(ofis|офис|office|бонус).{0,40}/gi) ?? []).toEqual([])
-  await expect(page.locator('#ekranlar').getByText(/^Свои условия доставки: бесплатно, одна цена, по расстоянию или по цене такси/)).toBeVisible()
+  await expect(page.locator('#imkoniyatlar').getByText(/^Выбираете сами: бесплатно, одна цена, по расстоянию или по цене такси; можно и самовывоз/)).toBeVisible()
 })
 
 test('/ru/: the FAQ price answer comes from the shared config', async ({ page }) => {
@@ -504,7 +674,7 @@ test('/en/ speaks of addresses: no "office" and no bonus', async ({ page }) => {
   await gotoEnglish(page)
   const html = await page.content()
   expect(html.match(/.{0,40}(ofis|офис|office|bonus).{0,40}/gi) ?? []).toEqual([])
-  await expect(page.locator('#ekranlar').getByText(/^Your own delivery terms: free, one price, by distance or at the taxi fare/)).toBeVisible()
+  await expect(page.locator('#imkoniyatlar').getByText(/^Your choice: free, one price, by distance or at the taxi fare; pickup too/)).toBeVisible()
 })
 
 test('/en/: the FAQ price answer comes from the shared config, in UZS with en-US grouping', async ({ page }) => {

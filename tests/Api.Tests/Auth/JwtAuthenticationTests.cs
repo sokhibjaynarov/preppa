@@ -4,11 +4,11 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Users;
+using Preppa.Api.Auth;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Users;
 
-namespace Oshpazim.Api.Tests.Auth;
+namespace Preppa.Api.Tests.Auth;
 
 public sealed class JwtAuthenticationTests(ApiPostgresFixture fixture)
 {
@@ -163,7 +163,7 @@ public sealed class JwtAuthenticationTests(ApiPostgresFixture fixture)
         Assert.Equal(43200, exp - iat);
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(exp), issued.ExpiresAt);
         Assert.Equal(["miniapp"], token.Audiences);
-        Assert.Equal("oshpazim", token.Issuer);
+        Assert.Equal("preppa", token.Issuer);
     }
 
     [Fact]
@@ -181,7 +181,7 @@ public sealed class JwtAuthenticationTests(ApiPostgresFixture fixture)
         Assert.Equal(28800, exp - iat);
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(exp), issued.ExpiresAt);
         Assert.Equal(["admin"], token.Audiences);
-        Assert.Equal("oshpazim", token.Issuer);
+        Assert.Equal("preppa", token.Issuer);
     }
 
     [Theory]

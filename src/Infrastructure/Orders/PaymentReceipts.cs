@@ -2,17 +2,17 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Audit;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Receipts;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Audit;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Receipts;
 
-namespace Oshpazim.Infrastructure.Orders;
+namespace Preppa.Infrastructure.Orders;
 
 public enum ReceiptError
 {
@@ -61,7 +61,7 @@ public sealed record ReceiptResult(PaymentReceipt? Receipt, ReceiptError? Error 
 /// order FOR UPDATE, receipt FOR UPDATE. A confirm before the close only marks the order paid (the ledger payment is
 /// written by <c>MenuCloser</c>); after it, it pays what is left like "To'landi" (<see cref="OrderPayments.PayLockedAsync"/>).
 /// </summary>
-public sealed class PaymentReceipts(OshpazimDbContext db, TimeProvider clock)
+public sealed class PaymentReceipts(PreppaDbContext db, TimeProvider clock)
 {
     private const string UniqueViolation = "23505";
 
@@ -316,7 +316,7 @@ public sealed class PaymentReceipts(OshpazimDbContext db, TimeProvider clock)
     /// The order's live (pending or confirmed) receipt, locked FOR UPDATE in the caller's transaction (after the order),
     /// or null. Used by <see cref="OrderService"/> when an order changes.
     /// </summary>
-    internal static async Task<PaymentReceipt?> LockLiveAsync(OshpazimDbContext db, long cookId, long orderId, CancellationToken cancellationToken)
+    internal static async Task<PaymentReceipt?> LockLiveAsync(PreppaDbContext db, long cookId, long orderId, CancellationToken cancellationToken)
     {
         await db.Database.ExecuteSqlAsync(
             $"SELECT 1 FROM payment_receipts WHERE order_id = {orderId} AND cook_id = {cookId} AND status IN ('pending', 'confirmed') FOR UPDATE",

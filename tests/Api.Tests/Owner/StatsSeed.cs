@@ -1,18 +1,18 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Admin;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Admin;
+using Preppa.Api.Auth;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Tests.Owner;
+namespace Preppa.Api.Tests.Owner;
 
 /// <summary>One order of a seeded menu: its address, total, dish and quantity; cancelled orders never count.</summary>
 /// <param name="Personal">To a personal address of the order's customer, named <paramref name="Address"/> (step 9).</param>
@@ -65,7 +65,7 @@ public static class StatsSeed
         IServiceProvider services, long cookId, DateOnly date, MenuStatus status = MenuStatus.Closed, params SeedOrder[] orders)
     {
         await using var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var menu = new DailyMenu
         {
             CookId = cookId,
@@ -166,7 +166,7 @@ public static class StatsSeed
     public static async Task<SeededAdmin> SilentAdminAsync(IServiceProvider services, AdminRole role)
     {
         await using var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var user = new User { TelegramUserId = null, FirstName = "Admin", Phone = ApiSeed.NextPhone() };
         db.Users.Add(user);
         await db.SaveChangesAsync(Ct);
@@ -185,22 +185,22 @@ public static class StatsSeed
     public static async Task<long> PlanAsync(IServiceProvider services, long monthlyPrice, long perOrderPrice)
     {
         await using var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var plan = new Plan { Name = "Tarif " + Guid.NewGuid().ToString("N")[..6], MonthlyPrice = monthlyPrice, PerOrderPrice = perOrderPrice, TrialDays = 14 };
         db.Plans.Add(plan);
         await db.SaveChangesAsync(Ct);
         return plan.Id;
     }
 
-    public static async Task WithDbAsync(IServiceProvider services, Func<OshpazimDbContext, Task> action)
+    public static async Task WithDbAsync(IServiceProvider services, Func<PreppaDbContext, Task> action)
     {
         await using var scope = services.CreateAsyncScope();
-        await action(scope.ServiceProvider.GetRequiredService<OshpazimDbContext>());
+        await action(scope.ServiceProvider.GetRequiredService<PreppaDbContext>());
     }
 
-    public static async Task<T> WithDbAsync<T>(IServiceProvider services, Func<OshpazimDbContext, Task<T>> action)
+    public static async Task<T> WithDbAsync<T>(IServiceProvider services, Func<PreppaDbContext, Task<T>> action)
     {
         await using var scope = services.CreateAsyncScope();
-        return await action(scope.ServiceProvider.GetRequiredService<OshpazimDbContext>());
+        return await action(scope.ServiceProvider.GetRequiredService<PreppaDbContext>());
     }
 }

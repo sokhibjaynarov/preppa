@@ -29,6 +29,6 @@ describe('group post button', () => {
 
     expect(await screen.findByRole('heading', { name: 'Plov' })).toBeInTheDocument()
     expect(fetchMock.mock.calls.map((call) => call[0])).toContain('/api/customer/menus/5')
-    expect(window.sessionStorage.getItem('oshpazim.group.42')).toBeNull() // not kept for a later launch without a group
+    expect(window.sessionStorage.getItem('preppa.group.42')).toBeNull() // not kept for a later launch without a group
   })
 })

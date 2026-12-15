@@ -1,8 +1,8 @@
 using System.Text.Json;
-using Oshpazim.Domain.Delivery;
-using Oshpazim.Domain.Orders;
+using Preppa.Domain.Delivery;
+using Preppa.Domain.Orders;
 
-namespace Oshpazim.Domain.Tests.Delivery;
+namespace Preppa.Domain.Tests.Delivery;
 
 /// <summary>
 /// 19-qadam "Yetkazish shartlari": the fee of an order from the cook's terms (<see cref="DeliveryRules.Quote"/>), the

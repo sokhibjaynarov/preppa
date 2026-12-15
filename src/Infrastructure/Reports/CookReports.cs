@@ -1,13 +1,13 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Orders;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Domain;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Orders;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Infrastructure.Reports;
+namespace Preppa.Infrastructure.Reports;
 
 /// <summary>
 /// One period of the cook's report. <see cref="Sales"/> and <see cref="Orders"/> are the admin dashboard's GMV and
@@ -45,7 +45,7 @@ public sealed record CookReport(
 /// so another cook's rows cannot get in. Sales come from the admin's own view; money from the ledger's payment and
 /// refund entries (charges and adjustments are debt, not money); unpaid from <see cref="CustomerDebt"/>.
 /// </summary>
-public sealed class CookReports(OshpazimDbContext db)
+public sealed class CookReports(PreppaDbContext db)
 {
     /// <summary>Dishes listed for a period (plan decision 4).</summary>
     public const int TopDishes = 10;

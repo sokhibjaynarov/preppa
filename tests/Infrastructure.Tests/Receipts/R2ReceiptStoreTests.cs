@@ -3,10 +3,10 @@ using System.Net;
 using System.Net.Sockets;
 using Amazon.S3;
 using Microsoft.Extensions.Logging;
-using Oshpazim.Infrastructure.Images;
-using Oshpazim.Infrastructure.Receipts;
+using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Receipts;
 
-namespace Oshpazim.Infrastructure.Tests.Receipts;
+namespace Preppa.Infrastructure.Tests.Receipts;
 
 /// <summary>
 /// The receipts store talks S3 to its own private bucket (not the public photos bucket) and never marks an object
@@ -26,7 +26,7 @@ public sealed class R2ReceiptStoreTests
 
         var request = Assert.Single(endpoint.Requests);
         Assert.Equal("PUT", request.Method);
-        Assert.Equal("/oshpazim-receipts/7/abc", request.Path);
+        Assert.Equal("/preppa-receipts/7/abc", request.Path);
         Assert.Equal("private, no-store", request.CacheControl);
         Assert.Equal("application/octet-stream", request.ContentType);
     }
@@ -38,7 +38,7 @@ public sealed class R2ReceiptStoreTests
         using (var store = StoreFor(missing.Url))
         {
             Assert.Null(await store.GetAsync("7/abc", Ct));
-            Assert.Equal("/oshpazim-receipts/7/abc", Assert.Single(missing.Requests).Path);
+            Assert.Equal("/preppa-receipts/7/abc", Assert.Single(missing.Requests).Path);
         }
 
         using var failing = new RecordingEndpoint(500);
@@ -55,7 +55,7 @@ public sealed class R2ReceiptStoreTests
         await store.DeleteAsync("7/abc", Ct);
 
         var request = Assert.Single(endpoint.Requests);
-        Assert.Equal(("DELETE", "/oshpazim-receipts/7/abc"), (request.Method, request.Path));
+        Assert.Equal(("DELETE", "/preppa-receipts/7/abc"), (request.Method, request.Path));
     }
 
     /// <summary>
@@ -77,7 +77,7 @@ public sealed class R2ReceiptStoreTests
         Assert.Contains("Put", line, StringComparison.Ordinal);
         Assert.Contains("Forbidden", line, StringComparison.Ordinal);
         Assert.Contains("AccessDenied", line, StringComparison.Ordinal);
-        Assert.DoesNotContain("oshpazim-receipts", line, StringComparison.Ordinal);
+        Assert.DoesNotContain("preppa-receipts", line, StringComparison.Ordinal);
         Assert.DoesNotContain("secret-key", line, StringComparison.Ordinal);
     }
 
@@ -92,8 +92,8 @@ public sealed class R2ReceiptStoreTests
 
     private static R2ReceiptStore StoreFor(string url, ILogger<R2ImageStore>? logger = null) =>
         new(
-            new R2Options { AccessKeyId = "test", SecretAccessKey = "test", Bucket = "oshpazim-photos" },
-            "oshpazim-receipts",
+            new R2Options { AccessKeyId = "test", SecretAccessKey = "test", Bucket = "preppa-photos" },
+            "preppa-receipts",
             new AmazonS3Config { ServiceURL = url, AuthenticationRegion = "auto", ForcePathStyle = true, MaxErrorRetry = 0, Timeout = TimeSpan.FromSeconds(10) },
             disablePayloadSigning: false,
             logger);

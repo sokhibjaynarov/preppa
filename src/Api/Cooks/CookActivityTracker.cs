@@ -1,9 +1,9 @@
 using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Cooks;
+namespace Preppa.Api.Cooks;
 
 /// <summary>
 /// "Oxirgi faollik" (SPEC "Metrikalar ta'riflari"): panel use sets <c>cooks.last_active_at</c>, at most once per
@@ -16,7 +16,7 @@ public sealed class CookActivityTracker(TimeProvider time, ILogger<CookActivityT
 
     private readonly ConcurrentDictionary<long, DateTimeOffset> _written = new();
 
-    public async Task TouchAsync(OshpazimDbContext db, long cookId, CancellationToken cancellationToken)
+    public async Task TouchAsync(PreppaDbContext db, long cookId, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
         if (_written.TryGetValue(cookId, out var last) && now - last < Interval)

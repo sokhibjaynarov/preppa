@@ -1,9 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Infrastructure.Telegram.Bots;
+namespace Preppa.Infrastructure.Telegram.Bots;
 
 /// <summary>Platform code: each error is written in its own scope with no tenant.</summary>
 public sealed class BotErrorRecorder(IServiceScopeFactory scopes, TimeProvider time, ILogger<BotErrorRecorder> logger)
@@ -16,7 +16,7 @@ public sealed class BotErrorRecorder(IServiceScopeFactory scopes, TimeProvider t
         try
         {
             await using var scope = scopes.CreateAsyncScope();
-            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+            var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
             db.BotErrors.Add(new BotError
             {
                 CookId = bot.CookId,

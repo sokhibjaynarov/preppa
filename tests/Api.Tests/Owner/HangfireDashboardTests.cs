@@ -1,14 +1,14 @@
 using System.Net;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Admin;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Tests.Auth;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Users;
-using static Oshpazim.Api.Tests.Owner.StatsSeed;
+using Preppa.Api.Admin;
+using Preppa.Api.Auth;
+using Preppa.Api.Tests.Auth;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Users;
+using static Preppa.Api.Tests.Owner.StatsSeed;
 
-namespace Oshpazim.Api.Tests.Owner;
+namespace Preppa.Api.Tests.Owner;
 
 /// <summary>
 /// The Hangfire dashboard is the owner's only (SPEC "Texnik monitoring"): a 15-minute cookie for its path alone,
@@ -103,7 +103,7 @@ public sealed class HangfireDashboardTests(ApiPostgresFixture fixture)
             request.Headers.Add("Cookie", cookie);
             using var response = await browser.SendAsync(request, Ct);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            Assert.Contains("Oshpazim jobs", await response.Content.ReadAsStringAsync(Ct));
+            Assert.Contains("Preppa jobs", await response.Content.ReadAsStringAsync(Ct));
         }
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await browser.GetAsync(HangfireDashboard.Path, Ct)).StatusCode);

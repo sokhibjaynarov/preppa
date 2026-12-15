@@ -1,12 +1,12 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using System.Security.Claims;
-using Oshpazim.Domain.Users;
+using Preppa.Domain.Users;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Auth;
+using Preppa.Domain.Cooks;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Cooks;
+namespace Preppa.Api.Cooks;
 
 /// <param name="Linked">False after the bot was removed from the group (<see cref="BotRemovedAt"/> is set).</param>
 public sealed record CookGroupResponse(
@@ -34,11 +34,11 @@ public static class CookGroupEndpoints
     public static IEndpointRouteBuilder MapCookGroupEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/api/cook/groups").RequireCookTenant();
-        group.MapGet("", async (OshpazimDbContext db, CancellationToken cancellationToken) =>
+        group.MapGet("", async (PreppaDbContext db, CancellationToken cancellationToken) =>
             TypedResults.Ok(await LoadAsync(db, groupId: null, cancellationToken)));
 
         group.MapPut("{id:long}", async Task<Results<Ok<CookGroupResponse>, NotFound, ValidationProblem>> (
-            long id, GroupSettingsRequest request, ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken) =>
+            long id, GroupSettingsRequest request, ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken) =>
         {
             var tgGroup = await db.TgGroups.FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
             if (tgGroup is null)
@@ -70,7 +70,7 @@ public static class CookGroupEndpoints
         return endpoints;
     }
 
-    private static async Task<List<CookGroupResponse>> LoadAsync(OshpazimDbContext db, long? groupId, CancellationToken cancellationToken)
+    private static async Task<List<CookGroupResponse>> LoadAsync(PreppaDbContext db, long? groupId, CancellationToken cancellationToken)
     {
         var groups = await db.TgGroups.AsNoTracking()
             .Where(group => groupId == null || group.Id == groupId)

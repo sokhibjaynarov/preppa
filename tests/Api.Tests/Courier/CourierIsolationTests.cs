@@ -4,11 +4,11 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Infrastructure.Persistence;
-using static Oshpazim.Api.Tests.Deadlines.DeadlineWorld;
+using Preppa.Api.Tests.Customers;
+using Preppa.Infrastructure.Persistence;
+using static Preppa.Api.Tests.Deadlines.DeadlineWorld;
 
-namespace Oshpazim.Api.Tests.Courier;
+namespace Preppa.Api.Tests.Courier;
 
 /// <summary>
 /// Step 13: a courier link reaches only its own cook, menu and addresses. Every <c>/api/courier</c> route the API
@@ -104,7 +104,7 @@ public sealed class CourierIsolationTests(ApiPostgresFixture fixture)
     private async Task<string> SnapshotAsync(Victims victims)
     {
         await using var scope = Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var orders = await db.Orders.IgnoreQueryFilters().AsNoTracking().Where(order => victims.OrderIds.Contains(order.Id))
             .OrderBy(order => order.Id).Select(order => $"{order.Id}:{order.Status}:{order.PaidStatus}:{order.DeliveredAt}").ToListAsync(Ct);
         var payments = await db.Payments.IgnoreQueryFilters().AsNoTracking()

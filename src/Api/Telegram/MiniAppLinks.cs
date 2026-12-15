@@ -1,8 +1,8 @@
 using System.Globalization;
 using Microsoft.Extensions.Options;
-using Oshpazim.Infrastructure.Telegram;
+using Preppa.Infrastructure.Telegram;
 
-namespace Oshpazim.Api.Telegram;
+namespace Preppa.Api.Telegram;
 
 /// <summary>
 /// URLs of the one Mini App for every bot (SPEC "Mini App"): <c>{MiniAppUrl}?b=&lt;botId&gt;</c>, plus <c>m</c>

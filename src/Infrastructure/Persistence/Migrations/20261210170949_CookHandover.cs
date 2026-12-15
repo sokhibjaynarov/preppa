@@ -2,7 +2,7 @@
 
 #nullable disable
 
-namespace Oshpazim.Infrastructure.Persistence.Migrations
+namespace Preppa.Infrastructure.Persistence.Migrations
 {
     /// <summary>
     /// Cook handover PR2 (docs/superpowers/specs/2026-12-10-cook-handover.md §5): the <c>cook_handover</c> invite

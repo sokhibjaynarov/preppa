@@ -1,14 +1,14 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Delivery;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Domain.Delivery;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Infrastructure.Courier;
+namespace Preppa.Infrastructure.Courier;
 
 /// <summary>
 /// What one courier request may touch (step 13): the link's cook, menu and addresses. Every courier query is narrowed
@@ -42,7 +42,7 @@ public sealed record CourierLinkResult(CourierLink? Link, CourierLinkError? Erro
 /// 24 hours, an address on at most one active link at a time (two couriers split the addresses). Revoking clears the
 /// token; a link row is never deleted (payments name it). Every change is in <c>audit_log</c> (no token in it).
 /// </summary>
-public sealed class CourierLinks(OshpazimDbContext db, TimeProvider clock)
+public sealed class CourierLinks(PreppaDbContext db, TimeProvider clock)
 {
     private long CookId => db.CurrentCookId ?? throw new InvalidOperationException("Courier links need the cook's tenant.");
 
@@ -152,7 +152,7 @@ public sealed class CourierLinks(OshpazimDbContext db, TimeProvider clock)
     /// request has no cook yet, so the tenant filter is ignored here explicitly and only here.
     /// </summary>
     public static async Task<CourierScope?> FindActiveAsync(
-        OshpazimDbContext db, string? token, DateTimeOffset now, CancellationToken cancellationToken)
+        PreppaDbContext db, string? token, DateTimeOffset now, CancellationToken cancellationToken)
     {
         if (!CourierLinkRules.LooksLikeToken(token))
         {

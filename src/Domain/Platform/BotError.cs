@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Platform;
+namespace Preppa.Domain.Platform;
 
 /// <summary>A failed Telegram Bot API call. <see cref="CookId"/> is null for the platform bot.</summary>
 public sealed class BotError

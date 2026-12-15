@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { t } from '../i18n/index.ts'
 import { AuthGate } from './AuthGate.tsx'
 
-const KEY = 'oshpazim.admin.session'
-const CALLBACK = 'oshpazimTelegramAuth'
+const KEY = 'preppa.admin.session'
+const CALLBACK = 'preppaTelegramAuth'
 const WIDGET_USER = { id: 42, first_name: 'Ada', auth_date: 1_700_000_000, hash: 'abc' }
 
 function session(expiresInMs: number) {
@@ -45,7 +45,7 @@ async function fireWidgetAuth() {
 
 describe('AuthGate', () => {
   beforeEach(() => {
-    vi.stubEnv('VITE_PLATFORM_BOT_USERNAME', 'oshpazim_platform_bot')
+    vi.stubEnv('VITE_PLATFORM_BOT_USERNAME', 'preppa_platform_bot')
     sessionStorage.clear()
   })
   afterEach(() => {
@@ -61,7 +61,7 @@ describe('AuthGate', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: t('login.title') })).toBeInTheDocument()
     expect(screen.queryByText('App content')).not.toBeInTheDocument()
-    expect(widgetScripts()[0]?.getAttribute('data-telegram-login')).toBe('oshpazim_platform_bot')
+    expect(widgetScripts()[0]?.getAttribute('data-telegram-login')).toBe('preppa_platform_bot')
     expect(widgetScripts()[0]?.getAttribute('data-size')).toBe('large')
     expect(widgetScripts()[0]?.hasAttribute('data-request-access')).toBe(false)
   })

@@ -2,7 +2,7 @@
 
 #nullable disable
 
-namespace Oshpazim.Infrastructure.Persistence.Migrations
+namespace Preppa.Infrastructure.Persistence.Migrations
 {
     /// <summary>
     /// The language picker of both bots (SPEC "Telegram bot" → "Til"; found on the test server): <c>/language</c> and its

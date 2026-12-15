@@ -1,4 +1,4 @@
-namespace Oshpazim.Infrastructure.Persistence.Tenancy;
+namespace Preppa.Infrastructure.Persistence.Tenancy;
 
 /// <summary>
 /// The named query filter that, in a customer's own Mini App session (<see cref="CookTenant.SetCustomer"/>), narrows

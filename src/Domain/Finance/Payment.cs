@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Finance;
+namespace Preppa.Domain.Finance;
 
 /// <summary>Money a customer paid the cook directly. <see cref="Amount"/> is whole so'm.</summary>
 public sealed class Payment : ICookOwned

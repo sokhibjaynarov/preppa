@@ -1,6 +1,6 @@
-using Oshpazim.Domain.Orders;
+using Preppa.Domain.Orders;
 
-namespace Oshpazim.Domain.Delivery;
+namespace Preppa.Domain.Delivery;
 
 /// <summary>What the order asks for: pickup or delivery, the distance from the kitchen (already rounded), the food.</summary>
 /// <param name="ManualFee">The cook's own fee for an address without a point in distance mode (phone orders only).</param>

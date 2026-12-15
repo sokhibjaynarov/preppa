@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace Oshpazim.Infrastructure.Persistence.Migrations
+namespace Preppa.Infrastructure.Persistence.Migrations
 {
     /// <summary>
     /// Cook messages move to the cook's own bot (owner, 2026-12-07; SPEC "Telegram bot" → "Oshpazga xabarlar qaysi

@@ -4,12 +4,12 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Tests.Customers;
+namespace Preppa.Api.Tests.Customers;
 
 /// <summary>
 /// The cook's "Mijoz ko'rinishi" (SPEC "Mijoz Mini App'i" 7) is a separate, read-only session: the cook's own token is
@@ -157,7 +157,7 @@ public sealed class CustomerPreviewTests(ApiPostgresFixture fixture)
     private async Task<OwnerData> OwnerProfileAndOrderAsync(CustomerWorld world)
     {
         await using var scope = Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var profile = new CookCustomer { CookId = world.Cook.CookId, UserId = world.Cook.OwnerUserId, DefaultAddressId = world.AddressId };
         db.CookCustomers.Add(profile);
         await db.SaveChangesAsync(Ct);
@@ -179,7 +179,7 @@ public sealed class CustomerPreviewTests(ApiPostgresFixture fixture)
     private async Task<string> SnapshotAsync(CustomerWorld world, OwnerData owner)
     {
         await using var scope = Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var orders = await db.Orders.IgnoreQueryFilters().Where(order => order.CookId == world.Cook.CookId)
             .OrderBy(order => order.Id).Select(order => $"{order.Id}:{order.Status}:{order.Total}").ToListAsync(Ct);
         var profile = await db.CookCustomers.IgnoreQueryFilters().SingleAsync(row => row.Id == owner.ProfileId, Ct);

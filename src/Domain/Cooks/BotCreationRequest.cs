@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Cooks;
+namespace Preppa.Domain.Cooks;
 
 /// <summary>
 /// A "Botimni yaratish" link given to one person (table <c>bot_creation_requests</c>). A managed bot is linked to the

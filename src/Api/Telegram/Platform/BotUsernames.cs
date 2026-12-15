@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace Oshpazim.Api.Telegram.Platform;
+namespace Preppa.Api.Telegram.Platform;
 
 /// <summary>
 /// The username suggested in a cook's "create my bot" link: a Latin slug of the cook's name, a random part (so two

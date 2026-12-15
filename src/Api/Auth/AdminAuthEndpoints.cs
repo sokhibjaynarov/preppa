@@ -3,15 +3,15 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Infrastructure.Telegram;
-using Oshpazim.Infrastructure.Telegram.Auth;
-using Oshpazim.Infrastructure.Users;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Telegram;
+using Preppa.Infrastructure.Telegram.Auth;
+using Preppa.Infrastructure.Users;
 
-namespace Oshpazim.Api.Auth;
+namespace Preppa.Api.Auth;
 
 public sealed record AdminLoginResponse(string Token, DateTimeOffset ExpiresAt, long UserId, string Role);
 
@@ -31,7 +31,7 @@ public static class AdminAuthEndpoints
 
     private static async Task<Results<Ok<AdminLoginResponse>, UnauthorizedHttpResult, ForbidHttpResult, BadRequest>> LoginAsync(
         Dictionary<string, JsonElement>? body,
-        OshpazimDbContext db,
+        PreppaDbContext db,
         TelegramUserStore users,
         JwtIssuer jwt,
         IOptions<AuthOptions> authOptions,
@@ -45,7 +45,7 @@ public static class AdminAuthEndpoints
             return TypedResults.BadRequest();
         }
 
-        var logger = loggerFactory.CreateLogger("Oshpazim.Api.Auth.AdminLogin");
+        var logger = loggerFactory.CreateLogger("Preppa.Api.Auth.AdminLogin");
 
         var result = LoginWidgetValidator.Validate(
             fields, telegramOptions.Value.PlatformBotToken, time.GetUtcNow(), authOptions.Value.LoginWidgetMaxAge);
@@ -112,7 +112,7 @@ public static class AdminAuthEndpoints
         return true;
     }
 
-    private static Task<AdminRef?> FindAdminAsync(OshpazimDbContext db, long telegramUserId, CancellationToken cancellationToken) =>
+    private static Task<AdminRef?> FindAdminAsync(PreppaDbContext db, long telegramUserId, CancellationToken cancellationToken) =>
         db.AdminUsers
             .AsNoTracking()
             .Join(
@@ -127,7 +127,7 @@ public static class AdminAuthEndpoints
     /// under an advisory lock, so concurrent first logins create one owner and one audit row.
     /// </summary>
     private static async Task<AdminRef?> BootstrapOwnerAsync(
-        OshpazimDbContext db,
+        PreppaDbContext db,
         TelegramUserStore users,
         TelegramLoginUser widgetUser,
         ILogger logger,

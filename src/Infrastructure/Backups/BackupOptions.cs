@@ -1,4 +1,4 @@
-namespace Oshpazim.Infrastructure.Backups;
+namespace Preppa.Infrastructure.Backups;
 
 /// <summary>
 /// NightlyBackup and the deploy's backup (SPEC "Background job'lar" → NightlyBackup, "Production deploy"). Section
@@ -9,7 +9,7 @@ public sealed class BackupOptions
 {
     public const string SectionName = "Backup";
 
-    /// <summary>Where the encrypted dumps are written (production: the host's <c>/var/lib/oshpazim/backups</c>).</summary>
+    /// <summary>Where the encrypted dumps are written (production: the host's <c>/var/lib/preppa/backups</c>).</summary>
     public string Directory { get; set; } = "/backups";
 
     /// <summary>
@@ -45,7 +45,7 @@ public sealed class BackupOptions
 /// </summary>
 public sealed class BackupMirrorOptions
 {
-    /// <summary>rsync destination, e.g. <c>oshpazim-backup@100.64.0.7:</c> (a path under the rrsync root).</summary>
+    /// <summary>rsync destination, e.g. <c>preppa-backup@100.64.0.7:</c> (a path under the rrsync root).</summary>
     public string Target { get; set; } = string.Empty;
 
     public string SshKeyFile { get; set; } = "/backup-mirror/id_ed25519";

@@ -52,20 +52,20 @@ Docker o'zi iptables qoidalarini yozadi: `ports:` bilan ochilgan port UFW'ni che
 
 ## 5. Qilinadigan ishlar (birinchi deploy'dan oldin)
 
-### 5.1. `oshpazim` foydalanuvchisi (qaror A1)
+### 5.1. `preppa` foydalanuvchisi (qaror A1)
 
 Konteynerlarni root emas, alohida foydalanuvchi boshqaradi. `docker` guruhi amalda root'ga teng, lekin kalitlar, loglar va fayl egaligi ajraladi; sudo yo'q.
 
 ```bash
-adduser --disabled-password --gecos "" oshpazim
-usermod -aG docker oshpazim
+adduser --disabled-password --gecos "" preppa
+usermod -aG docker preppa
 
-install -d -o oshpazim -g oshpazim -m 750 /opt/oshpazim
-# Zaxiralar: API konteyneri (UID 1654) yozadi; setgid guruh oshpazim fayllarni o'qiy oladi (scp uchun; fayllar 640, shifrlangan).
-install -d -m 755 /var/lib/oshpazim
-install -d -o 1654 -g oshpazim -m 2750 /var/lib/oshpazim/backups
+install -d -o preppa -g preppa -m 750 /opt/preppa
+# Zaxiralar: API konteyneri (UID 1654) yozadi; setgid guruh preppa fayllarni o'qiy oladi (scp uchun; fayllar 640, shifrlangan).
+install -d -m 755 /var/lib/preppa
+install -d -o 1654 -g preppa -m 2750 /var/lib/preppa/backups
 # Ikkinchi joy uchun SSH kaliti (keyinroq, DEPLOY.md "Ikkinchi joy"): faqat API'ning foydalanuvchisi o'qiydi.
-install -d -o 1654 -g 1654 -m 700 /etc/oshpazim/backup-mirror
+install -d -o 1654 -g 1654 -m 700 /etc/preppa/backup-mirror
 ```
 
 ### 5.2. SSH kalitlari
@@ -74,18 +74,18 @@ Ikkala kalit ham egasining kompyuterida yaratiladi; serverga faqat public qismi 
 
 ```bash
 # Egasining kompyuterida:
-ssh-keygen -t ed25519 -f ~/.ssh/oshpazim-prod -C "sokhib oshpazim"          # o'zingizniki (parol bilan)
+ssh-keygen -t ed25519 -f ~/.ssh/preppa-prod -C "sokhib preppa"          # o'zingizniki (parol bilan)
 ssh-keygen -t ed25519 -f ./prod-deploy -C "github-actions-deploy" -N ""      # GitHub Actions uchun
 ```
 
-Serverda `/home/oshpazim/.ssh/authorized_keys` (egasi `oshpazim`, `700`/`600`):
+Serverda `/home/preppa/.ssh/authorized_keys` (egasi `preppa`, `700`/`600`):
 
 ```
-ssh-ed25519 AAAA… sokhib oshpazim
-command="/opt/oshpazim/ssh-deploy.sh",restrict ssh-ed25519 AAAA… github-actions-deploy
+ssh-ed25519 AAAA… sokhib preppa
+command="/opt/preppa/ssh-deploy.sh",restrict ssh-ed25519 AAAA… github-actions-deploy
 ```
 
-`restrict` port forwarding, agent, X11 va PTY'ni o'chiradi; `command=` kalit nima so'ramasin, faqat `ssh-deploy.sh`ni ishga tushiradi. U faqat 40 belgili hex sha'ni qabul qiladi, boshqa har qanday so'rov rad etiladi va `/opt/oshpazim/logs/ssh-deploy.log` hamda syslog'ga (`journalctl -t oshpazim-deploy`) yoziladi (`deploy/tests/ssh-deploy.sh`).
+`restrict` port forwarding, agent, X11 va PTY'ni o'chiradi; `command=` kalit nima so'ramasin, faqat `ssh-deploy.sh`ni ishga tushiradi. U faqat 40 belgili hex sha'ni qabul qiladi, boshqa har qanday so'rov rad etiladi va `/opt/preppa/logs/ssh-deploy.log` hamda syslog'ga (`journalctl -t preppa-deploy`) yoziladi (`deploy/tests/ssh-deploy.sh`).
 
 Host kaliti (GitHub'ga `PROD_SSH_KNOWN_HOSTS` uchun): serverda `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` barmoq izini ko'ring, o'z kompyuteringizda `ssh-keyscan -t ed25519 <server IP>` natijasining barmoq izi (`ssh-keyscan … | ssh-keygen -lf -`) bir xil ekanini tekshiring.
 
@@ -93,21 +93,21 @@ Host kaliti (GitHub'ga `PROD_SSH_KNOWN_HOSTS` uchun): serverda `ssh-keygen -lf /
 
 GitHub Free'da private repo uchun environment secret va required reviewers yo'q, shuning uchun hammasi repository darajasida:
 
-- Secrets → Actions: `PROD_SSH_KEY` (`prod-deploy` faylining ichi), `PROD_SSH_KNOWN_HOSTS` (`ssh-keyscan` qatori), `PROD_SSH_HOST` (IP), `PROD_SSH_USER` = `oshpazim`. Keyin `prod-deploy` faylini kompyuterdan o'chiring.
+- Secrets → Actions: `PROD_SSH_KEY` (`prod-deploy` faylining ichi), `PROD_SSH_KNOWN_HOSTS` (`ssh-keyscan` qatori), `PROD_SSH_HOST` (IP), `PROD_SSH_USER` = `preppa`. Keyin `prod-deploy` faylini kompyuterdan o'chiring.
 - Variables → Actions: `PROD_PLATFORM_BOT_USERNAME` (prod platforma boti, `@`siz), `PROD_LANDING_DOMAIN` (domen olingach), ixtiyoriy `PROD_LANDING_PRICE_MONTHLY`, `PROD_LANDING_CONTACT_PHONE`, `PROD_LANDING_CONTACT_TELEGRAM`, `PROD_LANDING_CF_ANALYTICS_TOKEN`. Ular Caddy image'iga yig'ish paytida kiradi: o'zgartirgandan keyin `master`ga yangi commit (yoki ci.yml'ni qayta ishga tushirish) kerak.
 - "Deploy production" workflow'i faqat `master`dan va faqat `sokhibjaynarov` bosganda ishlaydi (tugmaning o'zi tasdiq).
 
 ### 5.4. Cloudflare Tunnel
 
-Cloudflare Zero Trust → Networks → Tunnels → Create (Cloudflared, remotely managed), nomi masalan `oshpazim-prod`. Token `.env`dagi `CLOUDFLARE_TUNNEL_TOKEN`ga. Konnektorni serverga o'rnatmang: u compose ichidagi `cloudflared` konteyneri. Public hostname'lar domen olingach qo'shiladi (`DEPLOY.md` → "Domen olingach"). cloudflared serverdan tashqariga ulanadi (7844 port, QUIC/HTTP2), UFW'da kiruvchi port kerak emas.
+Cloudflare Zero Trust → Networks → Tunnels → Create (Cloudflared, remotely managed), nomi masalan `preppa-prod`. Token `.env`dagi `CLOUDFLARE_TUNNEL_TOKEN`ga. Konnektorni serverga o'rnatmang: u compose ichidagi `cloudflared` konteyneri. Public hostname'lar domen olingach qo'shiladi (`DEPLOY.md` → "Domen olingach"). cloudflared serverdan tashqariga ulanadi (7844 port, QUIC/HTTP2), UFW'da kiruvchi port kerak emas.
 
 ### 5.5. `.env` va skriptlar
 
 ```bash
 # Egasining kompyuterida: deploy/prod/.env.example dan to'ldirilgan nusxa.
-scp -i ~/.ssh/oshpazim-prod prod.env oshpazim@<server>:/opt/oshpazim/.env
-# Serverda (oshpazim):
-chmod 600 /opt/oshpazim/.env
+scp -i ~/.ssh/preppa-prod prod.env preppa@<server>:/opt/preppa/.env
+# Serverda (preppa):
+chmod 600 /opt/preppa/.env
 ```
 
 `update.sh` va `ssh-deploy.sh` birinchi marta image'dan olinadi (keyin har muvaffaqiyatli deploy ularni o'zi yangilaydi). Birinchi image uchun qisqa muddatli PAT kerak (`DEPLOY.md` → "Qo'lda deploy"):
@@ -115,13 +115,13 @@ chmod 600 /opt/oshpazim/.env
 ```bash
 docker login ghcr.io -u sokhibjaynarov              # parol o'rniga PAT (read:packages, 1 kunlik)
 sha=<master'dagi yashil commit, 40 belgi>
-docker pull ghcr.io/sokhibjaynarov/oshpazim-api:$sha
-id=$(docker create ghcr.io/sokhibjaynarov/oshpazim-api:$sha)
-docker cp "$id:/deploy/update.sh" /opt/oshpazim/update.sh
-docker cp "$id:/deploy/ssh-deploy.sh" /opt/oshpazim/ssh-deploy.sh
+docker pull ghcr.io/sokhibjaynarov/preppa-api:$sha
+id=$(docker create ghcr.io/sokhibjaynarov/preppa-api:$sha)
+docker cp "$id:/deploy/update.sh" /opt/preppa/update.sh
+docker cp "$id:/deploy/ssh-deploy.sh" /opt/preppa/ssh-deploy.sh
 docker rm "$id"
-chmod 755 /opt/oshpazim/update.sh /opt/oshpazim/ssh-deploy.sh
-/opt/oshpazim/update.sh $sha                        # birinchi deploy
+chmod 755 /opt/preppa/update.sh /opt/preppa/ssh-deploy.sh
+/opt/preppa/update.sh $sha                        # birinchi deploy
 docker logout ghcr.io
 ```
 

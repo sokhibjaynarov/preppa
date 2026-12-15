@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Menus;
+using Preppa.Domain.Menus;
 
-namespace Oshpazim.Infrastructure.Tests.Orders;
+namespace Preppa.Infrastructure.Tests.Orders;
 
 /// <param name="LunchRowId">"Tushlik set" (Plov × 1 + Non × 2, 36 000).</param>
 /// <param name="BigRowId">"Katta set" (Plov × 2 + Salat × 1, 65 000).</param>

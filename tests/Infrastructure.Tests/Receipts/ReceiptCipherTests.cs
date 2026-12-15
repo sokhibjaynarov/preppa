@@ -1,9 +1,9 @@
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Options;
-using Oshpazim.Infrastructure.Receipts;
+using Preppa.Infrastructure.Receipts;
 
-namespace Oshpazim.Infrastructure.Tests.Receipts;
+namespace Preppa.Infrastructure.Tests.Receipts;
 
 /// <summary>Step 16: receipts are encrypted on the server (AES-256-GCM, random nonce per object, key id for rotation).</summary>
 public sealed class ReceiptCipherTests

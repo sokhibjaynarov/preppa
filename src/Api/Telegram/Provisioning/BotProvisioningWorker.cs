@@ -1,9 +1,9 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Domain.Cooks;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Telegram.Provisioning;
+namespace Preppa.Api.Telegram.Provisioning;
 
 /// <summary>
 /// The set-up job: every <see cref="PollInterval"/>, and at once when <see cref="ProvisioningSignal"/> fires (a new
@@ -64,7 +64,7 @@ public sealed class BotProvisioningWorker(
         List<long> pending;
         await using (var scope = scopes.CreateAsyncScope())
         {
-            pending = await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().CookBots
+            pending = await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().CookBots
                 .IgnoreQueryFilters([TenantFilter.Name])
                 .Where(bot => bot.Status == CookBotStatus.Active && bot.ProfileSyncedAt == null)
                 .OrderBy(bot => bot.Id)

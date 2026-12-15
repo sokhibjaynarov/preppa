@@ -1,4 +1,4 @@
-namespace Oshpazim.Api.Tests;
+namespace Preppa.Api.Tests;
 
 /// <summary>A clock the test moves by hand.</summary>
 internal sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider

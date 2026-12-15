@@ -1,4 +1,4 @@
-namespace Oshpazim.Api.Tests;
+namespace Preppa.Api.Tests;
 
 /// <summary>A clock stopped at <paramref name="now"/>.</summary>
 internal sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider

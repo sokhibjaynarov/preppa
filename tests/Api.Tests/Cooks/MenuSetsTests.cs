@@ -2,12 +2,12 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Cooks;
+using Preppa.Domain;
+using Preppa.Domain.Menus;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Tests.Cooks;
+namespace Preppa.Api.Tests.Cooks;
 
 /// <summary>
 /// Step 17 menu API (SPEC "Setlar" → "Sotuv usuli", "Menyudagi set", "Yashirin porsiya qatorlari"): sell modes, set rows
@@ -52,7 +52,7 @@ public sealed class MenuSetsTests(ApiPostgresFixture fixture)
     private async Task<List<(long DishId, int Qty)>> CompositionAsync(long menuItemId)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         return (await db.DailyMenuSetItems.IgnoreQueryFilters().Where(row => row.MenuItemId == menuItemId).OrderBy(row => row.DishId)
             .Select(row => new { row.DishId, row.Qty }).ToListAsync(Ct)).Select(row => (row.DishId, row.Qty)).ToList();
     }
@@ -60,7 +60,7 @@ public sealed class MenuSetsTests(ApiPostgresFixture fixture)
     private async Task SetSoldAsync(long menuItemId, int sold)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         await db.DailyMenuItems.IgnoreQueryFilters().Where(item => item.Id == menuItemId)
             .ExecuteUpdateAsync(set => set.SetProperty(item => item.SoldCount, sold), Ct);
     }

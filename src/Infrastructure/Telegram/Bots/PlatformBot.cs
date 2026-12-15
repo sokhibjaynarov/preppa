@@ -5,7 +5,7 @@ using System.Text;
 using Microsoft.Extensions.Options;
 using Telegram.Bot;
 
-namespace Oshpazim.Infrastructure.Telegram.Bots;
+namespace Preppa.Infrastructure.Telegram.Bots;
 
 /// <summary>
 /// Facts about the platform bot: its id, its webhook secret and (from <c>getMe</c>, cached) its username.

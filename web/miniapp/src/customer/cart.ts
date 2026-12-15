@@ -50,7 +50,7 @@ function load(key: string): Cart | null {
 /** Carts per menu, kept in memory and mirrored to sessionStorage (so onboarding or a reload keeps the choice). */
 export function useCartStore(botId: number | null): CartStore {
   const [carts, setCarts] = useState<Record<number, Cart | null>>({})
-  const keyOf = useCallback((menuId: number) => `oshpazim.cart.${botId ?? 0}.${menuId}`, [botId])
+  const keyOf = useCallback((menuId: number) => `preppa.cart.${botId ?? 0}.${menuId}`, [botId])
 
   const get = useCallback(
     (menuId: number) => (menuId in carts ? carts[menuId] : load(keyOf(menuId))) ?? emptyCart,

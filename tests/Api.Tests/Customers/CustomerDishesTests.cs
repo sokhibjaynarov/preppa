@@ -1,9 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Customers;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Customers;
+using Preppa.Domain.Menus;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Tests.Customers;
+namespace Preppa.Api.Tests.Customers;
 
 /// <summary>
 /// "Barcha taomlar" (<c>GET /api/customer/dishes</c>): the cook's catalog, read-only. Archived dishes and another cook's
@@ -62,7 +62,7 @@ public sealed class CustomerDishesTests(ApiPostgresFixture fixture)
         CustomerWorld world, string name, DishCategory category, string? description = null, string? photoKey = null, int? defaultLimit = null, bool archived = false)
     {
         await using var scope = Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var dish = new Dish
         {
             CookId = world.Cook.CookId, Name = name, Description = description, Category = category, Price = 18_000, PhotoKey = photoKey,

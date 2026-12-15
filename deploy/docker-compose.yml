@@ -1,4 +1,4 @@
-name: oshpazim
+name: preppa
 
 services:
   postgres:
@@ -34,7 +34,7 @@ services:
     build:
       context: ..
       dockerfile: src/Api/Dockerfile
-    image: oshpazim-api:local
+    image: preppa-api:local
     restart: unless-stopped
     depends_on:
       postgres:
@@ -88,7 +88,7 @@ services:
         LANDING_CONTACT_PHONE: ${LANDING_CONTACT_PHONE:-}
         LANDING_CONTACT_TELEGRAM: ${LANDING_CONTACT_TELEGRAM:-}
         LANDING_CF_ANALYTICS_TOKEN: ${LANDING_CF_ANALYTICS_TOKEN:-}
-    image: oshpazim-caddy:local
+    image: preppa-caddy:local
     restart: unless-stopped
     depends_on:
       api:

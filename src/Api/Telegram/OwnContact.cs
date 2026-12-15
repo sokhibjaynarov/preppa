@@ -1,8 +1,8 @@
-using Oshpazim.Domain.Users;
+using Preppa.Domain.Users;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
 
-namespace Oshpazim.Api.Telegram;
+namespace Preppa.Api.Telegram;
 
 /// <summary>
 /// A phone Telegram vouches for (SPEC "Mijoz profillari", 3rd step): a contact message in a private chat, sent right

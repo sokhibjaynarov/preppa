@@ -1,10 +1,10 @@
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Telegram.Auth;
-using Oshpazim.Infrastructure.Users;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Telegram.Auth;
+using Preppa.Infrastructure.Users;
 using Telegram.Bot.Types.ReplyMarkups;
 using TelegramUser = Telegram.Bot.Types.User;
 
-namespace Oshpazim.Api.Telegram;
+namespace Preppa.Api.Telegram;
 
 /// <summary>
 /// The language picker of both bots (SPEC "Telegram bot" → "Til"): <c>/language</c> and, on the platform bot's

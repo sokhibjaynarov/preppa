@@ -1,18 +1,18 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Images;
-using Oshpazim.Infrastructure.Menus;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Auth;
+using Preppa.Api.Cooks;
+using Preppa.Domain;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Menus;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Customers;
+namespace Preppa.Api.Customers;
 
 /// <summary>
 /// "Bugungi menyu" (SPEC "Mijoz Mini App'i" 1): a published menu (open, closed or delivered; drafts, scheduled and
@@ -41,7 +41,7 @@ public static class CustomerMenuEndpoints
     /// cook publishes it, plus an earlier day's menu still taking orders (its deadline extended past midnight).
     /// </summary>
     private static async Task<Ok<CustomerMenuDaysResponse>> AvailableAsync(
-        ClaimsPrincipal user, OshpazimDbContext db, TimeProvider time, CancellationToken cancellationToken)
+        ClaimsPrincipal user, PreppaDbContext db, TimeProvider time, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
         var today = TashkentTime.Today(now);
@@ -73,7 +73,7 @@ public static class CustomerMenuEndpoints
 
     /// <summary>"Barcha taomlar": the cook's active dishes, read-only (only a menu's dishes can be ordered).</summary>
     private static async Task<Ok<List<CustomerDishResponse>>> DishesAsync(
-        OshpazimDbContext db, ImageUrls urls, CancellationToken cancellationToken)
+        PreppaDbContext db, ImageUrls urls, CancellationToken cancellationToken)
     {
         var dishes = await db.Dishes.AsNoTracking().Where(dish => !dish.Archived)
             .OrderBy(dish => dish.Name).ThenBy(dish => dish.Id)
@@ -89,7 +89,7 @@ public static class CustomerMenuEndpoints
     }
 
     private static async Task<Results<Ok<CustomerMenuResponse>, ProblemHttpResult>> TodayAsync(
-        ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, TimeProvider time, CancellationToken cancellationToken)
+        ClaimsPrincipal user, PreppaDbContext db, ImageUrls urls, TimeProvider time, CancellationToken cancellationToken)
     {
         var today = TashkentTime.Today(time.GetUtcNow());
         var id = await db.DailyMenus.Where(menu => menu.Date == today && Published.Contains(menu.Status))
@@ -104,11 +104,11 @@ public static class CustomerMenuEndpoints
     }
 
     private static async Task<Results<Ok<CustomerMenuResponse>, NotFound>> GetAsync(
-        long id, ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, TimeProvider time, CancellationToken cancellationToken) =>
+        long id, ClaimsPrincipal user, PreppaDbContext db, ImageUrls urls, TimeProvider time, CancellationToken cancellationToken) =>
         await LoadAsync(db, id, user, urls, time, cancellationToken) is { } menu ? TypedResults.Ok(menu) : TypedResults.NotFound();
 
     internal static async Task<CustomerMenuResponse?> LoadAsync(
-        OshpazimDbContext db, long id, ClaimsPrincipal user, ImageUrls urls, TimeProvider time, CancellationToken cancellationToken)
+        PreppaDbContext db, long id, ClaimsPrincipal user, ImageUrls urls, TimeProvider time, CancellationToken cancellationToken)
     {
         var menu = await db.DailyMenus.AsNoTracking()
             .FirstOrDefaultAsync(row => row.Id == id && Published.Contains(row.Status), cancellationToken);

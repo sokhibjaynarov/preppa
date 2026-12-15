@@ -3,17 +3,17 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Admin;
-using Oshpazim.Api.Tests.Billing;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Api.Tests.Impersonation;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using static Oshpazim.Api.Tests.Owner.StatsSeed;
+using Preppa.Api.Admin;
+using Preppa.Api.Tests.Billing;
+using Preppa.Api.Tests.Seed;
+using Preppa.Api.Tests.Impersonation;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using static Preppa.Api.Tests.Owner.StatsSeed;
 
-namespace Oshpazim.Api.Tests.Owner;
+namespace Preppa.Api.Tests.Owner;
 
 /// <summary>
 /// Step 14, Task 12: the admin list, role change and removal (owner only). A removal deletes the <c>admin_users</c> row,
@@ -136,7 +136,7 @@ public sealed class AdminUserTests(ApiPostgresFixture fixture)
         var target = await SilentAdminAsync(Services, AdminRole.Owner);
         var targetId = await AdminIdAsync(Services, target);
         await using var scope = Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         await using var transaction = await db.Database.BeginTransactionAsync(Ct);
         // Other tests add owners all the time; one committed between the demotion below and the check would make the
         // target not the last owner. EXCLUSIVE blocks new admins (not reads) until the rollback.
@@ -157,7 +157,7 @@ public sealed class AdminUserTests(ApiPostgresFixture fixture)
         var target = await SilentAdminAsync(Services, AdminRole.Owner);
         var targetId = await AdminIdAsync(Services, target);
         await using var scope = Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         await using var transaction = await db.Database.BeginTransactionAsync(Ct);
         // Other tests add owners all the time; one committed between the demotion below and the check would make the
         // target not the last owner. EXCLUSIVE blocks new admins (not reads) until the rollback.

@@ -4,14 +4,14 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Auth;
+using Preppa.Domain;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Admin;
+namespace Preppa.Api.Admin;
 
 public sealed record AuditQuery(long? CookId, long? ActorUserId, string? ActorType, string? Action, string? From, string? To, int? Page);
 
@@ -53,7 +53,7 @@ public static partial class AuditEndpoints
     }
 
     private static async Task<Results<Ok<AuditPage>, ValidationProblem>> ListAsync(
-        [AsParameters] AuditQuery query, System.Security.Claims.ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken)
+        [AsParameters] AuditQuery query, System.Security.Claims.ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
         var from = ParseDate(query.From, "from", errors);

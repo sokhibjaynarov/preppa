@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Oshpazim.Domain.Cooks;
+using Preppa.Domain.Cooks;
 
-namespace Oshpazim.Infrastructure.Persistence.Configurations;
+namespace Preppa.Infrastructure.Persistence.Configurations;
 
 internal sealed class CookCustomerConfiguration : IEntityTypeConfiguration<CookCustomer>
 {

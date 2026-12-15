@@ -1,6 +1,6 @@
-using Oshpazim.Domain.Users;
+using Preppa.Domain.Users;
 
-namespace Oshpazim.Domain.Platform;
+namespace Preppa.Domain.Platform;
 
 /// <summary>Bot message text. A null <see cref="CookId"/> is the shared default; a cook may override it.</summary>
 public sealed class MessageTemplate

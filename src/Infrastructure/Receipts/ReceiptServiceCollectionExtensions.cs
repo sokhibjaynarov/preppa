@@ -3,9 +3,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Oshpazim.Infrastructure.Images;
+using Preppa.Infrastructure.Images;
 
-namespace Oshpazim.Infrastructure.Receipts;
+namespace Preppa.Infrastructure.Receipts;
 
 public static class ReceiptServiceCollectionExtensions
 {

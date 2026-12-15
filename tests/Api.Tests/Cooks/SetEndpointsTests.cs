@@ -2,11 +2,11 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Infrastructure.Images;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Cooks;
+using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Tests.Cooks;
+namespace Preppa.Api.Tests.Cooks;
 
 /// <summary>Set catalog (step 17, SPEC "Setlar" → "Set katalogi"): /api/cook/sets.</summary>
 public sealed class SetEndpointsTests(ApiPostgresFixture fixture)
@@ -68,7 +68,7 @@ public sealed class SetEndpointsTests(ApiPostgresFixture fixture)
         Assert.Equal(("Katta set", 40_000L), (updated.Name, updated.Price));
         Assert.Equal([(palov.Id, 1), (bread.Id, 3)], updated.Items.Select(item => (item.DishId, item.Qty)));
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         Assert.Equal(2, await db.DishSetItems.IgnoreQueryFilters().CountAsync(row => row.SetId == created.Id, Ct));
     }
 

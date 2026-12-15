@@ -7,12 +7,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Deadlines;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Auth;
+using Preppa.Api.Deadlines;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Admin;
+namespace Preppa.Api.Admin;
 
 /// <summary>
 /// The Hangfire dashboard (SPEC "Texnik monitoring": owner only) at <c>/api/admin/hangfire</c>, under <c>/api</c> so
@@ -24,7 +24,7 @@ namespace Oshpazim.Api.Admin;
 public static class HangfireDashboard
 {
     public const string Path = "/api/admin/hangfire";
-    public const string CookieName = "oshpazim_hangfire";
+    public const string CookieName = "preppa_hangfire";
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(15);
 
     private static readonly TimeSpan ClockSkew = TimeSpan.FromSeconds(30);
@@ -47,7 +47,7 @@ public static class HangfireDashboard
             app.MapHangfireDashboard(Path, new DashboardOptions
             {
                 AsyncAuthorization = [new OwnerCookieAuthorization()],
-                DashboardTitle = "Oshpazim jobs",
+                DashboardTitle = "Preppa jobs",
                 DisplayStorageConnectionString = false,
                 AppPath = null,
             }).AllowAnonymous();
@@ -103,7 +103,7 @@ public static class HangfireDashboard
             return false;
         }
 
-        var db = services.GetRequiredService<OshpazimDbContext>();
+        var db = services.GetRequiredService<PreppaDbContext>();
         return await db.AdminUsers.AsNoTracking()
             .AnyAsync(admin => admin.UserId == userId && admin.Role == AdminRole.Owner, context.RequestAborted);
     }

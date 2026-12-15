@@ -165,7 +165,7 @@ function Impersonating({ session, info }: { session: MiniAppSession; info: Imper
 function Notice({ text, status = 'alert' }: { text: string; status?: 'alert' | 'status' }) {
   return (
     <main className="mx-auto grid max-w-160 gap-3 p-4">
-      <h1 className="text-[26px] font-extrabold">Oshpazim</h1>
+      <h1 className="text-[26px] font-extrabold">Preppa</h1>
       <p role={status} className={status === 'alert' ? 'text-tg-danger' : 'text-tg-hint'}>
         {text}
       </p>

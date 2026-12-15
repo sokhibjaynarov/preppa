@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Security.Claims;
 
-namespace Oshpazim.Api.Auth;
+namespace Preppa.Api.Auth;
 
 /// <summary>
 /// An admin acting as the cook ("Oshpaz nomidan kirish"), from the token's <see cref="AuthClaims.Impersonation"/> claims.

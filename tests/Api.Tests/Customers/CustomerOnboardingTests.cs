@@ -3,19 +3,19 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Customers;
-using Oshpazim.Api.Tests.Auth;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Api.Tests.Telegram;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Tests.Shared;
+using Preppa.Api.Auth;
+using Preppa.Api.Customers;
+using Preppa.Api.Tests.Auth;
+using Preppa.Api.Tests.Seed;
+using Preppa.Api.Tests.Telegram;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Tests.Shared;
 
-namespace Oshpazim.Api.Tests.Customers;
+namespace Preppa.Api.Tests.Customers;
 
 /// <summary>
 /// The customer's first entry (SPEC "Mijoz Mini App'i" 2, "Mijoz profillari"): the phone is verified through this
@@ -119,7 +119,7 @@ public sealed class CustomerOnboardingTests(ApiPostgresFixture fixture)
         var me = await CustomerApi.GetAsync<CustomerMeResponse>(Services, client, "/api/customer/me");
 
         using var scope = Services.CreateScope();
-        var username = await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().CookBots.IgnoreQueryFilters()
+        var username = await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().CookBots.IgnoreQueryFilters()
             .Where(bot => bot.CookId == world.Cook.CookId).Select(bot => bot.Username).SingleAsync(Ct);
         Assert.Equal(username, me.Cook.BotUsername);
     }
@@ -325,28 +325,28 @@ public sealed class CustomerOnboardingTests(ApiPostgresFixture fixture)
     private async Task<int> ProfilesAsync(CustomerWorld world, long userId)
     {
         await using var scope = Services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().CookCustomers.IgnoreQueryFilters()
+        return await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().CookCustomers.IgnoreQueryFilters()
             .CountAsync(profile => profile.CookId == world.Cook.CookId && profile.UserId == userId, Ct);
     }
 
     private async Task<bool> CanMessageAsync(long profileId)
     {
         await using var scope = Services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().CookCustomers.IgnoreQueryFilters()
+        return await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().CookCustomers.IgnoreQueryFilters()
             .Where(profile => profile.Id == profileId).Select(profile => profile.CanMessage).SingleAsync(Ct);
     }
 
     private async Task<string?> PhoneAsync(long userId)
     {
         await using var scope = Services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().Users.IgnoreQueryFilters([TenantFilter.Name])
+        return await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().Users.IgnoreQueryFilters([TenantFilter.Name])
             .Where(user => user.Id == userId).Select(user => user.Phone).SingleAsync(Ct);
     }
 
     private async Task LedgerAsync(long cookId, long profileId, long amount)
     {
         await using var scope = Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         db.LedgerEntries.Add(new LedgerEntry { CookId = cookId, CookCustomerId = profileId, Type = LedgerEntryType.Adjustment, Amount = amount });
         await db.SaveChangesAsync(Ct);
     }
@@ -355,7 +355,7 @@ public sealed class CustomerOnboardingTests(ApiPostgresFixture fixture)
     private async Task<long> ProfileAtAsync(CustomerWorld world, long userId)
     {
         await using var scope = Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var profile = new CookCustomer { CookId = world.Cook.CookId, UserId = userId };
         db.CookCustomers.Add(profile);
         await db.SaveChangesAsync(Ct);

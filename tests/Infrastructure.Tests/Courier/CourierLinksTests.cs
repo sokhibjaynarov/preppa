@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Delivery;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Courier;
-using Oshpazim.Infrastructure.Tests.Tenancy;
+using Preppa.Domain.Delivery;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Courier;
+using Preppa.Infrastructure.Tests.Tenancy;
 
-namespace Oshpazim.Infrastructure.Tests.Courier;
+namespace Preppa.Infrastructure.Tests.Courier;
 
 /// <summary>Step 13 (SPEC "Kuryer" 1–2, decisions 3, 4, 17): the cook's courier links.</summary>
 public sealed class CourierLinksTests(PostgresFixture fixture)

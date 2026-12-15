@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Options;
 
-namespace Oshpazim.Infrastructure.Receipts;
+namespace Preppa.Infrastructure.Receipts;
 
 /// <summary>
 /// AES-256-GCM for receipt objects. Layout: <c>"OSR" 0x01 || keyIdLength(1) || keyId(ASCII) || nonce(12) || ciphertext || tag(16)</c>.

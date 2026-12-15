@@ -1,11 +1,11 @@
 using Hangfire;
 using Hangfire.Storage;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Auth;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Admin;
+namespace Preppa.Api.Admin;
 
 /// <param name="CookId">Null for the platform bot.</param>
 public sealed record WebhookMonitorDto(
@@ -50,7 +50,7 @@ public static class MonitoringEndpoints
     }
 
     private static async Task<MonitoringResponse> GetAsync(
-        OshpazimDbContext db, IServiceProvider services, CancellationToken cancellationToken)
+        PreppaDbContext db, IServiceProvider services, CancellationToken cancellationToken)
     {
         var rows = await db.WebhookChecks.AsNoTracking()
             .OrderBy(check => check.CookId != null).ThenBy(check => check.BotId)

@@ -1,13 +1,13 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Domain;
+using Preppa.Domain.Analytics;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Menus;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Admin;
+namespace Preppa.Api.Admin;
 
 /// <summary>A cook as the admin panel, the owner bot and the nightly report see them (SPEC "Metrikalar ta'riflari").</summary>
 public sealed record CookOverview(
@@ -67,7 +67,7 @@ public sealed record PlatformDay(DateOnly Date, long Orders, long Gmv, int Activ
 /// from <c>v_cook_daily_stats</c> (refreshed every 5 minutes) with the <see cref="CookMetrics"/> formulas, so the
 /// panel, <c>/stats</c> and the nightly report never disagree. Cooks are tens, days 60: plain in-memory work.
 /// </summary>
-public sealed class PlatformStats(OshpazimDbContext db, TimeProvider time)
+public sealed class PlatformStats(PreppaDbContext db, TimeProvider time)
 {
     /// <summary>Days of stats read for streaks and missed days; a longer streak shows as this many.</summary>
     public const int WindowDays = 60;

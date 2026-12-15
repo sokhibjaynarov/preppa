@@ -3,22 +3,22 @@ using System.Security.Cryptography;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Api.Customers;
-using Oshpazim.Api.Deadlines;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Telegram.Outbox;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Images;
-using Oshpazim.Infrastructure.Orders;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Conventions;
-using Oshpazim.Infrastructure.Receipts;
+using Preppa.Api.Auth;
+using Preppa.Api.Cooks;
+using Preppa.Api.Customers;
+using Preppa.Api.Deadlines;
+using Preppa.Api.Telegram;
+using Preppa.Api.Telegram.Outbox;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Orders;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Conventions;
+using Preppa.Infrastructure.Receipts;
 
-namespace Oshpazim.Api.Receipts;
+namespace Preppa.Api.Receipts;
 
 /// <summary>
 /// Card payment receipts (SPEC "Karta cheki", step 16). The customer sends a receipt image for their own card order; the
@@ -58,7 +58,7 @@ public static class ReceiptEndpoints
         IFormFile? file,
         [FromForm] Guid? clientRequestId,
         ClaimsPrincipal user,
-        OshpazimDbContext db,
+        PreppaDbContext db,
         PaymentReceipts receipts,
         ReceiptFiles files,
         CookMessenger messenger,
@@ -146,7 +146,7 @@ public static class ReceiptEndpoints
         long receiptId,
         ClaimsPrincipal user,
         HttpContext http,
-        OshpazimDbContext db,
+        PreppaDbContext db,
         ReceiptFiles files,
         ILogger<ReceiptFiles> logger,
         CancellationToken cancellationToken)
@@ -162,7 +162,7 @@ public static class ReceiptEndpoints
     // ---- The cook ----
 
     private static async Task<Results<Ok<CookReceiptsResponse>, NotFound>> CookListAsync(
-        long id, OshpazimDbContext db, CookViewer viewer, DueMenus dueMenus, CancellationToken cancellationToken)
+        long id, PreppaDbContext db, CookViewer viewer, DueMenus dueMenus, CancellationToken cancellationToken)
     {
         if (await MenuOfAsync(db, id, cancellationToken) is not long menuId)
         {
@@ -174,7 +174,7 @@ public static class ReceiptEndpoints
     }
 
     private static async Task<Results<FileContentHttpResult, NotFound, ProblemHttpResult>> CookImageAsync(
-        long id, long receiptId, HttpContext http, OshpazimDbContext db, ReceiptFiles files, ILogger<ReceiptFiles> logger, CancellationToken cancellationToken)
+        long id, long receiptId, HttpContext http, PreppaDbContext db, ReceiptFiles files, ILogger<ReceiptFiles> logger, CancellationToken cancellationToken)
     {
         var stored = await db.PaymentReceipts.Where(receipt => receipt.Id == receiptId && receipt.OrderId == id)
             .Select(receipt => new ImageRow(receipt.Id, receipt.ObjectKey, receipt.KeyId)).FirstOrDefaultAsync(cancellationToken);
@@ -185,7 +185,7 @@ public static class ReceiptEndpoints
         long id,
         long receiptId,
         HttpContext http,
-        OshpazimDbContext db,
+        PreppaDbContext db,
         PaymentReceipts receipts,
         BotTexts texts,
         BotOutbox outbox,
@@ -224,7 +224,7 @@ public static class ReceiptEndpoints
         long receiptId,
         RejectReceiptRequest? request,
         HttpContext http,
-        OshpazimDbContext db,
+        PreppaDbContext db,
         PaymentReceipts receipts,
         BotTexts texts,
         BotOutbox outbox,
@@ -256,7 +256,7 @@ public static class ReceiptEndpoints
     }
 
     private static async Task<Results<Ok<CookReceiptsResponse>, NotFound, ProblemHttpResult>> DecisionAsync(
-        ReceiptResult result, long orderId, OshpazimDbContext db, AfterCommit afterCommit, CookViewer viewer, CancellationToken cancellationToken)
+        ReceiptResult result, long orderId, PreppaDbContext db, AfterCommit afterCommit, CookViewer viewer, CancellationToken cancellationToken)
     {
         if (result.Error is { } error)
         {
@@ -268,7 +268,7 @@ public static class ReceiptEndpoints
     }
 
     /// <summary>The order as the panel shows it, its receipts newest first, and the card they are checked against.</summary>
-    private static async Task<CookReceiptsResponse> CookViewAsync(OshpazimDbContext db, long orderId, CookViewer viewer, CancellationToken cancellationToken)
+    private static async Task<CookReceiptsResponse> CookViewAsync(PreppaDbContext db, long orderId, CookViewer viewer, CancellationToken cancellationToken)
     {
         var order = (await CookOrderEndpoints.LoadAsync(db, [orderId], viewer, cancellationToken)).Single();
         var card = PaymentCard.Parse(await db.Cooks.AsNoTracking().Select(cook => cook.PaymentDetails).SingleAsync(cancellationToken));
@@ -335,13 +335,13 @@ public static class ReceiptEndpoints
 
     private sealed record ImageRow(long Id, string ObjectKey, string KeyId);
 
-    private static Task<long?> MenuOfAsync(OshpazimDbContext db, long orderId, CancellationToken cancellationToken) =>
+    private static Task<long?> MenuOfAsync(PreppaDbContext db, long orderId, CancellationToken cancellationToken) =>
         db.Orders.Where(order => order.Id == orderId).Select(order => (long?)order.MenuId).FirstOrDefaultAsync(cancellationToken);
 
     private sealed record CustomerChat(long BotId, long TelegramUserId, Domain.Users.Language Language, string Cook);
 
     /// <summary>The customer's chat with the cook's bot, when the bot may message them (<c>can_message</c>); null otherwise.</summary>
-    private static async Task<CustomerChat?> CustomerChatAsync(OshpazimDbContext db, Order order, CancellationToken cancellationToken)
+    private static async Task<CustomerChat?> CustomerChatAsync(PreppaDbContext db, Order order, CancellationToken cancellationToken)
     {
         var customer = await db.CookCustomers.AsNoTracking()
             .Where(profile => profile.Id == order.CookCustomerId && profile.CanMessage

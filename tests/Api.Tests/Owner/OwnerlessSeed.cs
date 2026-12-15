@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Tests.Seed;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Tests.Owner;
+namespace Preppa.Api.Tests.Owner;
 
 /// <summary>
 /// PR1 (cook handover): an ownerless cook, the state an admin-made cook is in until it is handed over. Raw SQL on

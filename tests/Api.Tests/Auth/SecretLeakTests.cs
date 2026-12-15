@@ -4,10 +4,10 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Tests.Seed;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Tests.Auth;
+namespace Preppa.Api.Tests.Auth;
 
 public sealed class SecretLeakTests(ApiPostgresFixture fixture)
 {
@@ -87,7 +87,7 @@ Assert.Contains(entries, entry => entry.Contains("Mini App login rejected", Stri
     private static async Task CorruptTokenAsync(IServiceProvider services, long botId)
     {
         await using var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         await db.Database.ExecuteSqlAsync($"UPDATE cook_bots SET token_encrypted = '\\x0102030405'::bytea WHERE bot_id = {botId}");
     }
 }

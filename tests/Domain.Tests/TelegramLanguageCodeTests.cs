@@ -1,6 +1,6 @@
-using Oshpazim.Domain.Users;
+using Preppa.Domain.Users;
 
-namespace Oshpazim.Domain.Tests;
+namespace Preppa.Domain.Tests;
 
 public sealed class TelegramLanguageCodeTests
 {

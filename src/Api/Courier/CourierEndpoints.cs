@@ -2,17 +2,17 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Api.Deadlines;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Delivery;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Courier;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Auth;
+using Preppa.Api.Cooks;
+using Preppa.Api.Deadlines;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Delivery;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Courier;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Courier;
+namespace Preppa.Api.Courier;
 
 /// <summary>
 /// The courier's page API (SPEC "Kuryer" 3–6, step 13): anonymous routes behind <see cref="CourierScopeFilter"/>,
@@ -71,7 +71,7 @@ public static class CourierEndpoints
         TypedResults.Ok(await page.LoadAsync(CourierScopeFilter.ScopeOf(http), cancellationToken));
 
     private static async Task<Ok<CourierPageResponse>> DepartAsync(
-        HttpContext http, OshpazimDbContext db, TimeProvider clock, CourierPage page, CourierNotifications notifications, CancellationToken cancellationToken)
+        HttpContext http, PreppaDbContext db, TimeProvider clock, CourierPage page, CourierNotifications notifications, CancellationToken cancellationToken)
     {
         var scope = CourierScopeFilter.ScopeOf(http);
         await new CourierDeliveries(db, clock).DepartAsync(
@@ -82,7 +82,7 @@ public static class CourierEndpoints
     private static async Task<Results<Ok<CourierPageResponse>, ProblemHttpResult>> DeliverAsync(
         CourierDeliverRequest request,
         HttpContext http,
-        OshpazimDbContext db,
+        PreppaDbContext db,
         TimeProvider clock,
         CourierPage page,
         CourierNotifications notifications,
@@ -101,7 +101,7 @@ public static class CourierEndpoints
     }
 
     private static async Task<Results<Ok<CourierPageResponse>, ProblemHttpResult>> CashAsync(
-        CourierCashRequest request, HttpContext http, OshpazimDbContext db, TimeProvider clock, CourierPage page, CancellationToken cancellationToken)
+        CourierCashRequest request, HttpContext http, PreppaDbContext db, TimeProvider clock, CourierPage page, CancellationToken cancellationToken)
     {
         var scope = CourierScopeFilter.ScopeOf(http);
         var result = await new CourierCash(db, clock).EnterAsync(scope, request.OrderId, request.Amount, request.ClientRequestId, cancellationToken);
@@ -129,7 +129,7 @@ public static class CourierEndpoints
 }
 
 /// <summary>Builds <see cref="CourierPageResponse"/> for a scope: the summary's stops and phone rule, narrowed to the link.</summary>
-public sealed class CourierPage(OshpazimDbContext db, DeadlineSummary summary)
+public sealed class CourierPage(PreppaDbContext db, DeadlineSummary summary)
 {
     public async Task<CourierPageResponse> LoadAsync(CourierScope scope, CancellationToken cancellationToken)
     {

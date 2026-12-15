@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The deploy key's forced command (docs/deploy/server-setup.md):
-#   command="/opt/oshpazim/ssh-deploy.sh",restrict ssh-ed25519 AAAA… github-actions-deploy
+#   command="/opt/preppa/ssh-deploy.sh",restrict ssh-ed25519 AAAA… github-actions-deploy
 # OpenSSH runs this whatever the client asked for and puts the request in SSH_ORIGINAL_COMMAND. Only a bare
 # 40-character lowercase hex commit sha is accepted; anything else is refused and logged (time, client address and
 # the request, escaped and cut to 200 characters) to logs/ssh-deploy.log and syslog.
@@ -10,7 +10,7 @@
 # never written to the server's own Docker config, logged or put on a command line.
 set -euo pipefail
 
-home="${OSHPAZIM_HOME:-/opt/oshpazim}"
+home="${PREPPA_HOME:-/opt/preppa}"
 request="${SSH_ORIGINAL_COMMAND-}"
 client="${SSH_CLIENT:-local}"
 client="${client%% *}"
@@ -20,7 +20,7 @@ if ! [[ "$request" =~ ^[0-9a-f]{40}$ ]]; then
   shown="$(printf '%q' "${request:0:200}")"
   line="$(date -u +%Y-%m-%dT%H:%M:%SZ) rejected from $client: $shown"
   printf '%s\n' "$line" >>"$home/logs/ssh-deploy.log"
-  logger -t oshpazim-deploy "$line" 2>/dev/null || true
+  logger -t preppa-deploy "$line" 2>/dev/null || true
   echo "rejected: the deploy key only takes a 40-character commit sha" >&2
   exit 2
 fi
@@ -47,7 +47,7 @@ if [ -n "$token" ]; then
 fi
 
 set +e
-OSHPAZIM_PULL_DOCKER_CONFIG="$pull_config" "$home/update.sh" "$sha" 2>&1 | tee -a "$home/logs/deploy.log"
+PREPPA_PULL_DOCKER_CONFIG="$pull_config" "$home/update.sh" "$sha" 2>&1 | tee -a "$home/logs/deploy.log"
 status="${PIPESTATUS[0]}"
 set -e
 exit "$status"

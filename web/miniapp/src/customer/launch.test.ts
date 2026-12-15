@@ -22,9 +22,9 @@ describe('customer launch', () => {
   })
 
   it('takes the group from the current launch only: a launch without one clears what an earlier launch left', () => {
-    window.sessionStorage.setItem('oshpazim.group.42', ref) // left by an earlier group launch in this webview
+    window.sessionStorage.setItem('preppa.group.42', ref) // left by an earlier group launch in this webview
     expect(parseLaunch('?b=42', 'm_5', 42).groupRef).toBeNull()
-    expect(window.sessionStorage.getItem('oshpazim.group.42')).toBeNull()
+    expect(window.sessionStorage.getItem('preppa.group.42')).toBeNull()
 
     expect(parseLaunch('?b=42', `m_5_g_${ref}`, 42).groupRef).toBe(ref)
     expect(parseLaunch('?b=42&p=orders', null, 42).groupRef).toBeNull() // /orders, later in the same session

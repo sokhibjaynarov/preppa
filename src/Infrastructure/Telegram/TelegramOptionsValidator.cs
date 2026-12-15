@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace Oshpazim.Infrastructure.Telegram;
+namespace Preppa.Infrastructure.Telegram;
 
 internal static partial class TelegramOptionsValidator
 {

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pull-based auto deploy for a test server without a public IP (docs/DEPLOY-TEST.md, "B variant"): GitHub cannot reach
-# the machine, so the machine asks GitHub. A systemd timer (deploy/systemd/oshpazim-deploy.timer) runs this every
-# 2 minutes. It deploys the newest commit of the staging branch (OSHPAZIM_DEPLOY_BRANCH, default staging; master goes to
+# the machine, so the machine asks GitHub. A systemd timer (deploy/systemd/preppa-deploy.timer) runs this every
+# 2 minutes. It deploys the newest commit of the staging branch (PREPPA_DEPLOY_BRANCH, default staging; master goes to
 # production) once CI's workflow run for that commit's push has finished green (backend, web, compose; the skipped jobs
 # do not count against it).
 #
@@ -9,16 +9,16 @@
 #        deploy/poll-deploy.sh --retry    also retry a commit whose deploy failed before
 #
 # Token: a fine-grained GitHub token for this repository only, read-only (Contents: Read, Actions: Read), in
-# ~/.config/oshpazim-deploy/github-token (mode 600), or the file named by OSHPAZIM_DEPLOY_TOKEN_FILE. The token is never
+# ~/.config/preppa-deploy/github-token (mode 600), or the file named by PREPPA_DEPLOY_TOKEN_FILE. The token is never
 # printed and never put on a command line (curl reads the header from a pipe).
 set -euo pipefail
 
 main() {
-  local repo="sokhibjaynarov/oshpazim"
+  local repo="sokhibjaynarov/preppa"
   local workflow="ci.yml"
-  local token_file="${OSHPAZIM_DEPLOY_TOKEN_FILE:-$HOME/.config/oshpazim-deploy/github-token}"
-  local state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/oshpazim-deploy"
-  local branch="${OSHPAZIM_DEPLOY_BRANCH:-staging}"
+  local token_file="${PREPPA_DEPLOY_TOKEN_FILE:-$HOME/.config/preppa-deploy/github-token}"
+  local state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/preppa-deploy"
+  local branch="${PREPPA_DEPLOY_BRANCH:-staging}"
   local retry=no
   [ "${1:-}" = "--retry" ] && retry=yes
 
@@ -27,7 +27,7 @@ main() {
     exit 1
   fi
   if ! [[ "$branch" =~ ^[A-Za-z0-9._-]{1,100}$ ]]; then
-    echo "OSHPAZIM_DEPLOY_BRANCH must be a plain branch name" >&2
+    echo "PREPPA_DEPLOY_BRANCH must be a plain branch name" >&2
     exit 2
   fi
   mkdir -p "$state_dir"

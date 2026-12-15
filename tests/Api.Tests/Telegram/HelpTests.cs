@@ -1,11 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Persistence;
-using static Oshpazim.Api.Tests.Telegram.TelegramUpdates;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Persistence;
+using static Preppa.Api.Tests.Telegram.TelegramUpdates;
 
-namespace Oshpazim.Api.Tests.Telegram;
+namespace Preppa.Api.Tests.Telegram;
 
 /// <summary>SPEC "Buyruqlar": <c>/help</c> on both bots — "Yordam va support kontakti".</summary>
 public sealed class HelpTests(ApiPostgresFixture fixture)
@@ -37,8 +37,8 @@ public sealed class HelpTests(ApiPostgresFixture fixture)
     {
         await using (var scope = fixture.Services.CreateAsyncScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
-            db.Settings.Add(new Setting { Key = "support_contact", Value = "\"@oshpazim_support\"" });
+            var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
+            db.Settings.Add(new Setting { Key = "support_contact", Value = "\"@preppa_support\"" });
             await db.SaveChangesAsync(Ct);
         }
 
@@ -51,12 +51,12 @@ public sealed class HelpTests(ApiPostgresFixture fixture)
             (await PostAsync(client, cook.BotId, cook.WebhookSecret, Text(user, "/help"), Ct)).EnsureSuccessStatusCode();
 
             var help = (await Outbox.MessagesAsync(fixture.Factory, cook.BotId, user["id"]!.GetValue<long>())).Single();
-            Assert.Contains("@oshpazim_support", help.Field("text"), StringComparison.Ordinal);
+            Assert.Contains("@preppa_support", help.Field("text"), StringComparison.Ordinal);
         }
         finally
         {
             await using var scope = fixture.Services.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<OshpazimDbContext>().Settings
+            await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().Settings
                 .Where(setting => setting.Key == "support_contact")
                 .ExecuteDeleteAsync(CancellationToken.None);
         }

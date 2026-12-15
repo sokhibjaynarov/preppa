@@ -1,6 +1,6 @@
-using Oshpazim.Domain.Users;
+using Preppa.Domain.Users;
 
-namespace Oshpazim.Domain.Cooks;
+namespace Preppa.Domain.Cooks;
 
 /// <summary>A user's customer profile with one cook. Balances are kept per cook.</summary>
 public sealed class CookCustomer : ICookOwned

@@ -1,14 +1,14 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Api.Customers;
-using Oshpazim.Api.Tests.Cooks;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Orders;
+using Preppa.Api.Cooks;
+using Preppa.Api.Customers;
+using Preppa.Api.Tests.Cooks;
+using Preppa.Api.Tests.Customers;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Orders;
 
-namespace Oshpazim.Api.Tests.Receipts;
+namespace Preppa.Api.Tests.Receipts;
 
 /// <summary>Step 16: the cook confirms or rejects a receipt; the ledger payment is written once, at the close or after it.</summary>
 public sealed class ReceiptDecisionTests(ApiPostgresFixture fixture)

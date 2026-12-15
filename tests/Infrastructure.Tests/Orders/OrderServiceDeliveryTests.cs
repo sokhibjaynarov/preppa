@@ -1,11 +1,11 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Delivery;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Orders;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Delivery;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Orders;
 
-namespace Oshpazim.Infrastructure.Tests.Orders;
+namespace Preppa.Infrastructure.Tests.Orders;
 
 /// <summary>
 /// 19-qadam "Yetkazish shartlari": the order's delivery fee comes from the cook's terms (the same for every address),
@@ -187,7 +187,7 @@ public sealed class OrderServiceDeliveryTests(PostgresFixture fixture)
 
         await using var db = fixture.CreateContext(seed.CookId);
         var day = new DateOnly(2026, 12, 3);
-        var rows = await new Oshpazim.Infrastructure.Reports.CookReports(db).AddressesAsync(new Oshpazim.Domain.Analytics.ReportRange(day, day), Ct);
+        var rows = await new Preppa.Infrastructure.Reports.CookReports(db).AddressesAsync(new Preppa.Domain.Analytics.ReportRange(day, day), Ct);
 
         Assert.Equal(
             [("IT Park", false, 1L, 35_000L), ((string?)null, true, 1L, 30_000L)],

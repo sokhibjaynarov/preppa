@@ -1,13 +1,13 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Telegram;
+namespace Preppa.Api.Telegram;
 
 /// <summary>
 /// Each (bot id, update id) runs once (SPEC "Texnik qoidalar"). The claim is made in the webhook's transaction, so it
 /// commits only with the handler's changes; a failed handler rolls it back and Telegram's redelivery runs again.
 /// </summary>
-public sealed class ReceivedUpdates(OshpazimDbContext db)
+public sealed class ReceivedUpdates(PreppaDbContext db)
 {
     public static readonly TimeSpan Retention = TimeSpan.FromDays(7);
 

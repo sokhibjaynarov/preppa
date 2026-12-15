@@ -39,8 +39,8 @@ jobs:
           context: .
           file: src/Api/Dockerfile
           load: true
-          tags: oshpazim-api:rollback-test
+          tags: preppa-api:rollback-test
           cache-from: type=gha,scope=api
 
       - name: update.sh end to end
-        run: deploy/tests/update-rollback.sh oshpazim-api:rollback-test
+        run: deploy/tests/update-rollback.sh preppa-api:rollback-test

@@ -1,4 +1,4 @@
-namespace Oshpazim.Infrastructure.Persistence.Views;
+namespace Preppa.Infrastructure.Persistence.Views;
 
 /// <summary>The <c>v_cook_daily_stats</c> materialized view (SPEC "Metrikalar ta'riflari").</summary>
 public static class CookDailyStatsView

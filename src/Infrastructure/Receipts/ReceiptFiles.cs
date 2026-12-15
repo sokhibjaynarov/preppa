@@ -1,6 +1,6 @@
-using Oshpazim.Infrastructure.Images;
+using Preppa.Infrastructure.Images;
 
-namespace Oshpazim.Infrastructure.Receipts;
+namespace Preppa.Infrastructure.Receipts;
 
 /// <summary>An encrypted receipt object: its key, the key id that encrypted it and its size.</summary>
 public sealed record StoredReceipt(string ObjectKey, string KeyId, int SizeBytes);

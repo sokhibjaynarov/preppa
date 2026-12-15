@@ -1,11 +1,11 @@
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Courier;
-using Oshpazim.Infrastructure.Orders;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Courier;
+using Preppa.Infrastructure.Orders;
 
-namespace Oshpazim.Infrastructure.Tests.Courier;
+namespace Preppa.Infrastructure.Tests.Courier;
 
 /// <summary>Step 13 (SPEC "Kuryer" 4–5, decisions 8, 9): "Yo'lga chiqdim" and "Yetkazildi" through a link.</summary>
 public sealed class CourierDeliveriesTests(PostgresFixture fixture)

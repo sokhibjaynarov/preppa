@@ -153,7 +153,7 @@ export function OnboardingScreen({ menuId }: { menuId: number }) {
   const client = useQueryClient()
   const [polling, setPolling] = useState(false)
   const me = useMe(polling ? timing.phonePollMs : false)
-  const writeKey = 'oshpazim.writeAccessAsked'
+  const writeKey = 'preppa.writeAccessAsked'
   const [writeAsked, setWriteAsked] = useState(() => readSession(writeKey) === '1')
   const [addressDone, setAddressDone] = useState(false)
   const [pickupOnly, setPickupOnly] = useState(false)

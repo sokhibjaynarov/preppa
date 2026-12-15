@@ -2,15 +2,15 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
-using Oshpazim.Api.Tests.Courier;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Delivery;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using static Oshpazim.Api.Tests.Owner.StatsSeed;
+using Preppa.Api.Tests.Courier;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Delivery;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using static Preppa.Api.Tests.Owner.StatsSeed;
 
-namespace Oshpazim.Api.Tests.Owner;
+namespace Preppa.Api.Tests.Owner;
 
 /// <summary>Step 14, Task 9: the audit log list for the cook card's "Audit" tab and the "Audit log" page.</summary>
 public sealed class AuditEndpointTests(ApiPostgresFixture fixture)

@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Cooks;
+namespace Preppa.Domain.Cooks;
 
 /// <summary>
 /// The token in a cook's <c>t.me/&lt;bot&gt;?startgroup=g_&lt;token&gt;</c> link (table <c>group_link_tokens</c>).

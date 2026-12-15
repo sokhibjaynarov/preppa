@@ -6,7 +6,7 @@
 #        update.sh --rollback [--force]                  start the previous release again (local images, no pull)
 #
 #   1. refuses 08:00–14:00 Tashkent (menus and orders; BOSHLASH-2 §2) unless --force
-#   2. pulls oshpazim-api:<sha> and oshpazim-caddy:<sha> (nothing changes if either is missing)
+#   2. pulls preppa-api:<sha> and preppa-caddy:<sha> (nothing changes if either is missing)
 #   3. extracts the release's compose file from the API image to releases/<sha>/
 #   4. backs the database up with the new image (`backup`); a failed backup stops here
 #   5. applies migrations with the new image (`migrate`) while the old API still runs (migrations are backward
@@ -15,15 +15,15 @@
 #   7. on a failed start or check: starts the previous release again (its own compose file, its local images)
 #   8. keeps only the current and the previous release's images and directories
 #
-# Layout (OSHPAZIM_HOME, default /opt/oshpazim): .env (mode 600), releases/<sha>/, state/{current,previous,lock},
-# logs/. Pulls use the default Docker config, or OSHPAZIM_PULL_DOCKER_CONFIG (ssh-deploy.sh: a throwaway login).
-# Tests only: OSHPAZIM_REGISTRY (a local registry), OSHPAZIM_PROJECT, OSHPAZIM_COMPOSE_OVERRIDE (an extra compose file),
-# OSHPAZIM_TASHKENT_HHMM (the clock).
+# Layout (PREPPA_HOME, default /opt/preppa): .env (mode 600), releases/<sha>/, state/{current,previous,lock},
+# logs/. Pulls use the default Docker config, or PREPPA_PULL_DOCKER_CONFIG (ssh-deploy.sh: a throwaway login).
+# Tests only: PREPPA_REGISTRY (a local registry), PREPPA_PROJECT, PREPPA_COMPOSE_OVERRIDE (an extra compose file),
+# PREPPA_TASHKENT_HHMM (the clock).
 set -euo pipefail
 
-home="${OSHPAZIM_HOME:-/opt/oshpazim}"
-registry="${OSHPAZIM_REGISTRY:-ghcr.io/sokhibjaynarov}"
-project="${OSHPAZIM_PROJECT:-oshpazim}"
+home="${PREPPA_HOME:-/opt/preppa}"
+registry="${PREPPA_REGISTRY:-ghcr.io/sokhibjaynarov}"
+project="${PREPPA_PROJECT:-preppa}"
 
 log() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
 fail() { log "error: $*" >&2; exit 1; }
@@ -51,7 +51,7 @@ else
 fi
 
 # 08:00–14:00 in Tashkent (a fixed +05:00) is when cooks publish menus and customers order.
-hhmm="${OSHPAZIM_TASHKENT_HHMM:-$(date -u -d '+5 hours' +%H%M)}"
+hhmm="${PREPPA_TASHKENT_HHMM:-$(date -u -d '+5 hours' +%H%M)}"
 if [ "$force" = no ] && [ "$((10#$hhmm))" -ge 800 ] && [ "$((10#$hhmm))" -lt 1400 ]; then
   echo "refused: no deploys 08:00-14:00 Tashkent (now ${hhmm:0:2}:${hhmm:2:2}); --force overrides" >&2
   exit 3
@@ -70,8 +70,8 @@ compose() {
   local tag="$1"
   shift
   local files=(-f "$home/releases/$tag/docker-compose.yml")
-  [ -n "${OSHPAZIM_COMPOSE_OVERRIDE:-}" ] && files+=(-f "$OSHPAZIM_COMPOSE_OVERRIDE")
-  IMAGE_TAG="$tag" OSHPAZIM_REGISTRY="$registry" docker compose -p "$project" --env-file "$home/.env" "${files[@]}" "$@"
+  [ -n "${PREPPA_COMPOSE_OVERRIDE:-}" ] && files+=(-f "$PREPPA_COMPOSE_OVERRIDE")
+  IMAGE_TAG="$tag" PREPPA_REGISTRY="$registry" docker compose -p "$project" --env-file "$home/.env" "${files[@]}" "$@"
 }
 
 # /health/ready through Caddy, inside its container (no published port): Caddy, the API and PostgreSQL answer.
@@ -105,7 +105,7 @@ clean_up() {
   docker image ls --format '{{.Repository}} {{.Tag}}' \
     | while read -r repository tag; do
         case "$repository" in
-          "$registry/oshpazim-api" | "$registry/oshpazim-caddy") ;;
+          "$registry/preppa-api" | "$registry/preppa-caddy") ;;
           *) continue ;;
         esac
         if [ "$tag" != "$keep_current" ] && [ "$tag" != "$keep_previous" ]; then
@@ -140,9 +140,9 @@ fi
 log "deploying $sha (current: ${current:-none})"
 
 # 2. Pull. Nothing has changed yet when an image is missing.
-for image in oshpazim-api oshpazim-caddy; do
-  if [ -n "${OSHPAZIM_PULL_DOCKER_CONFIG:-}" ]; then
-    docker --config "$OSHPAZIM_PULL_DOCKER_CONFIG" pull --quiet "$registry/$image:$sha" >/dev/null || fail "pull of $image:$sha failed; nothing changed"
+for image in preppa-api preppa-caddy; do
+  if [ -n "${PREPPA_PULL_DOCKER_CONFIG:-}" ]; then
+    docker --config "$PREPPA_PULL_DOCKER_CONFIG" pull --quiet "$registry/$image:$sha" >/dev/null || fail "pull of $image:$sha failed; nothing changed"
   else
     docker pull --quiet "$registry/$image:$sha" >/dev/null || fail "pull of $image:$sha failed; nothing changed"
   fi
@@ -152,7 +152,7 @@ done
 release="$home/releases/$sha"
 rm -rf "$release.tmp"
 mkdir -p "$release.tmp"
-container="$(docker create "$registry/oshpazim-api:$sha")"
+container="$(docker create "$registry/preppa-api:$sha")"
 docker cp --quiet "$container:/deploy/." "$release.tmp/" || { docker rm "$container" >/dev/null; fail "the image has no /deploy bundle"; }
 docker rm "$container" >/dev/null
 rm -rf "$release"
@@ -169,7 +169,7 @@ compose "$sha" run --rm -T --no-deps api migrate \
 # 6. Start and check.
 deployed=no
 if start "$sha"; then
-  if compose "$sha" exec -T api dotnet Oshpazim.Api.dll check-webhook --wait-seconds 30; then
+  if compose "$sha" exec -T api dotnet Preppa.Api.dll check-webhook --wait-seconds 30; then
     deployed=yes
   else
     log "the platform bot's webhook check failed"

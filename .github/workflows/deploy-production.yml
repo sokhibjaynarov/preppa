@@ -3,7 +3,7 @@ name: Deploy production
 # The owner's button (SPEC "Production deploy", docs/deploy/DEPLOY.md). Pressing it is the approval: GitHub Free has
 # no required reviewers or environment secrets for a private repository, so there is no environment here; the job
 # runs only from master and only for the owner. The server's deploy key may run nothing but
-# /opt/oshpazim/ssh-deploy.sh, which takes only the commit sha (update.sh refuses 08:00-14:00 Tashkent).
+# /opt/preppa/ssh-deploy.sh, which takes only the commit sha (update.sh refuses 08:00-14:00 Tashkent).
 on:
   workflow_dispatch:
     inputs:
@@ -48,7 +48,7 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin >/dev/null
-          for image in oshpazim-api oshpazim-caddy; do
+          for image in preppa-api preppa-caddy; do
             docker manifest inspect "ghcr.io/sokhibjaynarov/$image:$SHA" >/dev/null \
               || { echo "::error::ghcr.io/sokhibjaynarov/$image:$SHA not found (is CI green on master for this commit?)"; exit 1; }
           done

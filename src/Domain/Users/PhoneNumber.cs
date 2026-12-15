@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 
-namespace Oshpazim.Domain.Users;
+namespace Preppa.Domain.Users;
 
 /// <summary>
 /// Phone numbers in E.164 (<c>+998901234567</c>), the only form <c>users.phone</c> stores. Matching a person

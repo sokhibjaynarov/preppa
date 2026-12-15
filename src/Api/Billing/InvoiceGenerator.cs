@@ -1,19 +1,19 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Telegram.Outbox;
-using Oshpazim.Api.Telegram.Platform;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Telegram;
+using Preppa.Api.Telegram.Outbox;
+using Preppa.Api.Telegram.Platform;
+using Preppa.Domain;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Billing;
+namespace Preppa.Api.Billing;
 
 /// <summary>
 /// GenerateInvoices (SPEC "Background job'lar"; plan decisions 2–4, 9, 14): for the previous Tashkent month, one invoice
@@ -40,7 +40,7 @@ public sealed class InvoiceGenerator(IServiceScopeFactory scopes, ILogger<Invoic
         List<Candidate> cooks;
         await using (var scope = scopes.CreateAsyncScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+            var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
             cooks = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking()
                 .Where(cook => (ids == null || ids.Contains(cook.Id))
                     && cook.OwnerUserId != null // a cook not handed over yet is not billed (cook handover spec §4)
@@ -82,7 +82,7 @@ public sealed class InvoiceGenerator(IServiceScopeFactory scopes, ILogger<Invoic
         if (created.Count > 0)
         {
             await using var scope = scopes.CreateAsyncScope();
-            if (await BillingSettings.PaymentDetailsAsync(scope.ServiceProvider.GetRequiredService<OshpazimDbContext>(), cancellationToken) is null)
+            if (await BillingSettings.PaymentDetailsAsync(scope.ServiceProvider.GetRequiredService<PreppaDbContext>(), cancellationToken) is null)
             {
                 await NotifyOwnersOnceAsync($"payment-details-missing:{period.Key}{scopeKey}", "owner.payment_details_missing", cancellationToken);
             }
@@ -96,7 +96,7 @@ public sealed class InvoiceGenerator(IServiceScopeFactory scopes, ILogger<Invoic
     {
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
-        var db = services.GetRequiredService<OshpazimDbContext>();
+        var db = services.GetRequiredService<PreppaDbContext>();
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
         // The cook row first (FOR UPDATE), as the owner's edits and "to'landi" take it: fresh status and plan.
@@ -207,7 +207,7 @@ public sealed class InvoiceGenerator(IServiceScopeFactory scopes, ILogger<Invoic
     {
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
-        var db = services.GetRequiredService<OshpazimDbContext>();
+        var db = services.GetRequiredService<PreppaDbContext>();
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtext({eventKey}))", cancellationToken);
         if (await services.GetRequiredService<PlatformAlerts>().NotifyOwnersOnceAsync(eventKey, key, cancellationToken, values))

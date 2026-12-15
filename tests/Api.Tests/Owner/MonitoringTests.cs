@@ -1,12 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
-using Oshpazim.Api.Deadlines;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using static Oshpazim.Api.Tests.Owner.StatsSeed;
+using Preppa.Api.Deadlines;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using static Preppa.Api.Tests.Owner.StatsSeed;
 
-namespace Oshpazim.Api.Tests.Owner;
+namespace Preppa.Api.Tests.Owner;
 
 /// <summary>Step 14, Task 8: the bot error list and the "Texnik monitoring" page's data.</summary>
 [Collection(HangfireGlobalState.Name)]

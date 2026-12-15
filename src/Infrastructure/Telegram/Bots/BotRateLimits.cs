@@ -1,4 +1,4 @@
-namespace Oshpazim.Infrastructure.Telegram.Bots;
+namespace Preppa.Infrastructure.Telegram.Bots;
 
 /// <summary>
 /// Send limits per bot (SPEC "Texnik qoidalar"; Bot API FAQ): under 30 messages a second per bot, 20 a minute

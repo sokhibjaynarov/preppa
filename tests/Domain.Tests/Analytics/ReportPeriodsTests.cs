@@ -1,6 +1,6 @@
-using Oshpazim.Domain.Analytics;
+using Preppa.Domain.Analytics;
 
-namespace Oshpazim.Domain.Tests.Analytics;
+namespace Preppa.Domain.Tests.Analytics;
 
 /// <summary>
 /// Step 12 report periods (plan decisions 2, 3, 7): a day, a Monday–Sunday week or a calendar month, all Asia/Tashkent;

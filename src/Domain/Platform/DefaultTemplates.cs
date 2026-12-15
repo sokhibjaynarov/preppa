@@ -1,6 +1,6 @@
-using Oshpazim.Domain.Users;
+using Preppa.Domain.Users;
 
-namespace Oshpazim.Domain.Platform;
+namespace Preppa.Domain.Platform;
 
 /// <summary>
 /// The standard text of every shared bot template (<c>message_templates</c> with no cook), the base of "reset to default".
@@ -37,9 +37,9 @@ public static class DefaultTemplates
             "Панель повара",
             "Cook panel"),
         ["bot.cook_past_due"] = new(
-            """Oshpazim: {period} uchun {amount} so'm hali to'lanmagan, hisobingiz "to'lov kechikkan" holatiga o'tdi. Ishlashda davom etasiz.{card}""",
-            "Oshpazim: {amount} сум за {period} ещё не оплачены, ваш аккаунт переведён в статус «оплата просрочена». Вы продолжаете работать.{card}",
-            """Oshpazim: {amount} UZS for {period} is still unpaid, so your account is now "payment overdue". You can keep working.{card}"""),
+            """Preppa: {period} uchun {amount} so'm hali to'lanmagan, hisobingiz "to'lov kechikkan" holatiga o'tdi. Ishlashda davom etasiz.{card}""",
+            "Preppa: {amount} сум за {period} ещё не оплачены, ваш аккаунт переведён в статус «оплата просрочена». Вы продолжаете работать.{card}",
+            """Preppa: {amount} UZS for {period} is still unpaid, so your account is now "payment overdue". You can keep working.{card}"""),
         ["bot.cook_welcome"] = new(
             """
             Salom, {name}! Bu sizning botingiz. Endi deadline xulosasi, buyurtmalar va eslatmalar shu yerga keladi.
@@ -91,35 +91,35 @@ public static class DefaultTemplates
             "\n\nFor payment details: {support}"),
         ["bot.invoice_issued"] = new(
             """
-            Oshpazim: {period} uchun hisob-faktura.
+            Preppa: {period} uchun hisob-faktura.
             {breakdown}
             Jami: {amount} so'm.
             To'lov muddati: {due}.{card}
             """,
             """
-            Oshpazim: счёт за {period}.
+            Preppa: счёт за {period}.
             {breakdown}
             Итого: {amount} сум.
             Срок оплаты: {due}.{card}
             """,
             """
-            Oshpazim: invoice for {period}.
+            Preppa: invoice for {period}.
             {breakdown}
             Total: {amount} UZS.
             Due date: {due}.{card}
             """),
         ["bot.invoice_overdue"] = new(
-            "Oshpazim: {period} uchun {amount} so'm to'lov muddati ({due}) o'tdi. Iltimos, to'lovni amalga oshiring.{card}",
-            "Oshpazim: срок оплаты {amount} сум за {period} ({due}) прошёл. Пожалуйста, оплатите.{card}",
-            "Oshpazim: the payment of {amount} UZS for {period} was due on {due}. Please pay it.{card}"),
+            "Preppa: {period} uchun {amount} so'm to'lov muddati ({due}) o'tdi. Iltimos, to'lovni amalga oshiring.{card}",
+            "Preppa: срок оплаты {amount} сум за {period} ({due}) прошёл. Пожалуйста, оплатите.{card}",
+            "Preppa: the payment of {amount} UZS for {period} was due on {due}. Please pay it.{card}"),
         ["bot.invoice_paid"] = new(
-            "Oshpazim: {period} uchun {amount} so'm to'lovingiz qabul qilindi. Rahmat!",
-            "Oshpazim: ваша оплата {amount} сум за {period} получена. Спасибо!",
-            "Oshpazim: your payment of {amount} UZS for {period} has been received. Thank you!"),
+            "Preppa: {period} uchun {amount} so'm to'lovingiz qabul qilindi. Rahmat!",
+            "Preppa: ваша оплата {amount} сум за {period} получена. Спасибо!",
+            "Preppa: your payment of {amount} UZS for {period} has been received. Thank you!"),
         ["bot.invoice_reminder"] = new(
-            "Oshpazim: eslatma. {period} uchun {amount} so'm to'lov kutilmoqda. Muddat: {due}.{card}",
-            "Oshpazim: напоминание. Ожидается оплата {amount} сум за {period}. Срок: {due}.{card}",
-            "Oshpazim: reminder. A payment of {amount} UZS for {period} is pending. Due date: {due}.{card}"),
+            "Preppa: eslatma. {period} uchun {amount} so'm to'lov kutilmoqda. Muddat: {due}.{card}",
+            "Preppa: напоминание. Ожидается оплата {amount} сум за {period}. Срок: {due}.{card}",
+            "Preppa: reminder. A payment of {amount} UZS for {period} is pending. Due date: {due}.{card}"),
         ["bot.language_prompt"] = new(
             "Tilni tanlang / Выберите язык / Choose a language",
             "Tilni tanlang / Выберите язык / Choose a language",
@@ -217,9 +217,9 @@ public static class DefaultTemplates
             "Здравствуйте! Добро пожаловать в бот {name}. Нажмите кнопку, чтобы открыть меню на сегодня.",
             "Hello! Welcome to the {name} bot. Tap the button to open today's menu."),
         ["bot.trial_ending"] = new(
-            "Oshpazim: sinov davringiz {date} kuni tugaydi. Undan keyin oylik to'lov boshlanadi.",
-            "Oshpazim: ваш пробный период заканчивается {date}. После него начнётся ежемесячная оплата.",
-            "Oshpazim: your trial ends on {date}. After that the monthly fee starts."),
+            "Preppa: sinov davringiz {date} kuni tugaydi. Undan keyin oylik to'lov boshlanadi.",
+            "Preppa: ваш пробный период заканчивается {date}. После него начнётся ежемесячная оплата.",
+            "Preppa: your trial ends on {date}. After that the monthly fee starts."),
         ["cmd.help"] = new(
             "Yordam",
             "Помощь",
@@ -835,9 +835,9 @@ public static class DefaultTemplates
             "Здравствуйте! Для вас подготовлена кухня «{name}»: меню, блюда и настройки готовы. Чтобы стать её владельцем, отправьте свой номер телефона кнопкой ниже.",
             "Hello! “{name}” has been prepared for you: the menu, dishes and settings are ready. To become its owner, send your phone number with the button below."),
         ["platform.help"] = new(
-            "Oshpazim: uy oshpazlari uchun buyurtma platformasi. /start — ro'yxatdan o'tish va botingiz holati. Support: {support}",
-            "Oshpazim: платформа заказов для домашних поваров. /start — регистрация и статус вашего бота. Support: {support}",
-            "Oshpazim: an ordering platform for home cooks. /start — registration and your bot's status. Support: {support}"),
+            "Preppa: uy oshpazlari uchun buyurtma platformasi. /start — ro'yxatdan o'tish va botingiz holati. Support: {support}",
+            "Preppa: платформа заказов для домашних поваров. /start — регистрация и статус вашего бота. Support: {support}",
+            "Preppa: an ordering platform for home cooks. /start — registration and your bot's status. Support: {support}"),
         ["platform.invite_invalid"] = new(
             "Taklif havolasi yaroqsiz, ishlatilgan yoki muddati o'tgan.",
             "Ссылка-приглашение недействительна, уже использована или истекла.",
@@ -883,8 +883,8 @@ public static class DefaultTemplates
             "Это теперь в вашем боте: @{username}. Откройте его и отправьте {command}.",
             "This is now in your bot: @{username}. Open it and send {command}."),
         ["platform.welcome"] = new(
-            "Assalomu alaykum! Bu Oshpazim — uy oshpazlari uchun buyurtma platformasi. Ro'yxatdan o'tsangiz, o'z botingiz bo'ladi: menyu mijozlaringiz guruhiga chiqadi, buyurtmalar, yetkazish narxi va to'lovlar o'zi hisoblanadi.",
-            "Здравствуйте! Это Oshpazim — платформа заказов для домашних поваров. После регистрации у вас будет свой бот: меню выходит в группу ваших клиентов, заказы, доставка и оплаты считаются сами.",
-            "Hello! This is Oshpazim — an ordering platform for home cooks. Once you register, you get your own bot: the menu is posted to your customers' group, and orders, delivery fees and payments are counted automatically."),
+            "Assalomu alaykum! Bu Preppa — uy oshpazlari uchun buyurtma platformasi. Ro'yxatdan o'tsangiz, o'z botingiz bo'ladi: menyu mijozlaringiz guruhiga chiqadi, buyurtmalar, yetkazish narxi va to'lovlar o'zi hisoblanadi.",
+            "Здравствуйте! Это Preppa — платформа заказов для домашних поваров. После регистрации у вас будет свой бот: меню выходит в группу ваших клиентов, заказы, доставка и оплаты считаются сами.",
+            "Hello! This is Preppa — an ordering platform for home cooks. Once you register, you get your own bot: the menu is posted to your customers' group, and orders, delivery fees and payments are counted automatically."),
     };
 }

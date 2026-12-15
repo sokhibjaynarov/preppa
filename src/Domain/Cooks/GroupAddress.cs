@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Cooks;
+namespace Preppa.Domain.Cooks;
 
 /// <summary>
 /// An address linked to a Telegram group: customers who come from the group choose among its linked addresses only,

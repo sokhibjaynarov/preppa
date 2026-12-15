@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace Oshpazim.Domain.Cooks;
+namespace Preppa.Domain.Cooks;
 
 /// <summary>
 /// The cook's one card for transfers (SPEC "Karta cheki", step 16): <c>cooks.payment_details</c> =

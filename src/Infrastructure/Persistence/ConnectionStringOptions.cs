@@ -1,4 +1,4 @@
-namespace Oshpazim.Infrastructure.Persistence;
+namespace Preppa.Infrastructure.Persistence;
 
 public sealed class ConnectionStringOptions
 {

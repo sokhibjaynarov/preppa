@@ -1,4 +1,4 @@
-namespace Oshpazim.Api.Admin;
+namespace Preppa.Api.Admin;
 
 /// <summary>
 /// Admin list and owner-bot <c>/cook</c> search: name always, phone only when the query is phone-shaped

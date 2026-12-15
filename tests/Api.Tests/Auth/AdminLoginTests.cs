@@ -7,15 +7,15 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Npgsql;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Tests.Shared;
+using Preppa.Api.Auth;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Tests.Shared;
 
-namespace Oshpazim.Api.Tests.Auth;
+namespace Preppa.Api.Tests.Auth;
 
 public sealed class AdminLoginTests(ApiPostgresFixture fixture)
 {
@@ -131,7 +131,7 @@ public sealed class AdminLoginTests(ApiPostgresFixture fixture)
 
         await using (var scope = fixture.Services.CreateAsyncScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+            var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
             await db.AdminUsers.Where(a => a.UserId == admin.UserId).ExecuteDeleteAsync(Ct);
         }
 
@@ -152,7 +152,7 @@ public sealed class AdminLoginTests(ApiPostgresFixture fixture)
 
         await using (var scope = fixture.Services.CreateAsyncScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+            var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
             await db.AdminUsers.Where(a => a.UserId == admin.UserId)
                 .ExecuteUpdateAsync(s => s.SetProperty(a => a.Role, AdminRole.Support), Ct);
         }
@@ -183,7 +183,7 @@ public sealed class AdminLoginTests(ApiPostgresFixture fixture)
 
         Assert.Equal("owner", body.Role);
         await using var scope = factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var admin = await db.AdminUsers.SingleAsync(Ct);
         Assert.Equal(AdminRole.Owner, admin.Role);
         var adminUser = await db.Users.IgnoreQueryFilters([TenantFilter.Name]).SingleAsync(u => u.Id == admin.UserId, Ct);
@@ -216,7 +216,7 @@ public sealed class AdminLoginTests(ApiPostgresFixture fixture)
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         await using var scope = factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         Assert.Equal(1, await db.AdminUsers.CountAsync(Ct));
         Assert.Equal(0, await db.AuditLog.IgnoreQueryFilters([TenantFilter.Name]).CountAsync(Ct));
     }
@@ -239,7 +239,7 @@ public sealed class AdminLoginTests(ApiPostgresFixture fixture)
         }
 
         await using var scope = factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         Assert.Equal(1, await db.AdminUsers.CountAsync(Ct));
         Assert.Equal(1, await db.AuditLog.IgnoreQueryFilters([TenantFilter.Name]).CountAsync(Ct));
     }
@@ -254,7 +254,7 @@ public sealed class AdminLoginTests(ApiPostgresFixture fixture)
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         await using var scope = factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         Assert.Equal(0, await db.AdminUsers.CountAsync(Ct));
     }
 

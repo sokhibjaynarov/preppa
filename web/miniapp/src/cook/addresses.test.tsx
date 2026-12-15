@@ -156,7 +156,7 @@ describe('Manzillar (cook)', () => {
     expect(cookLaunchRoutes(null)).toEqual([{ name: 'today' }])
     expect(cookLaunchRoutes('orders')).toEqual([{ name: 'today' }])
     expect(cookLaunchRoutes('location')).toEqual([{ name: 'addresses' }, { name: 'address', id: undefined }])
-    window.localStorage.setItem('oshpazim.addressDraft.cook', JSON.stringify({ addressId: 4, values: {}, savedAt: Date.now() }))
+    window.localStorage.setItem('preppa.addressDraft.cook', JSON.stringify({ addressId: 4, values: {}, savedAt: Date.now() }))
     expect(cookLaunchRoutes('location')).toEqual([{ name: 'addresses' }, { name: 'address', id: 4 }])
   })
 })

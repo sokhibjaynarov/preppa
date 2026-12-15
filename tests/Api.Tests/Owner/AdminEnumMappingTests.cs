@@ -4,12 +4,12 @@ using System.Net.Http.Json;
 using System.Reflection;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Admin;
-using Oshpazim.Api.Tests.Courier;
-using Oshpazim.Domain.Users;
-using static Oshpazim.Api.Tests.Owner.StatsSeed;
+using Preppa.Api.Admin;
+using Preppa.Api.Tests.Courier;
+using Preppa.Domain.Users;
+using static Preppa.Api.Tests.Owner.StatsSeed;
 
-namespace Oshpazim.Api.Tests.Owner;
+namespace Preppa.Api.Tests.Owner;
 
 /// <summary>
 /// Admin API names for domain enums (step 14) against every later enum member (step 13 integration). A map that misses a
@@ -20,7 +20,7 @@ public sealed class AdminEnumMappingTests(ApiPostgresFixture fixture)
 {
     private IServiceProvider Services => fixture.Services;
 
-    /// <summary>Every static enum map in <c>Oshpazim.Api.Admin</c>, by "Type.Field".</summary>
+    /// <summary>Every static enum map in <c>Preppa.Api.Admin</c>, by "Type.Field".</summary>
     private static Dictionary<string, (Type Enum, IEnumerable Mapped)> EnumMaps()
     {
         var maps = new Dictionary<string, (Type, IEnumerable)>();

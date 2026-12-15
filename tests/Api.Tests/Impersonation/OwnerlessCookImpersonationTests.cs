@@ -2,12 +2,12 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json.Nodes;
 using Microsoft.IdentityModel.JsonWebTokens;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Tests.Courier;
-using Oshpazim.Domain.Users;
-using static Oshpazim.Api.Tests.Owner.OwnerlessSeed;
+using Preppa.Api.Auth;
+using Preppa.Api.Tests.Courier;
+using Preppa.Domain.Users;
+using static Preppa.Api.Tests.Owner.OwnerlessSeed;
 
-namespace Oshpazim.Api.Tests.Impersonation;
+namespace Preppa.Api.Tests.Impersonation;
 
 /// <summary>
 /// Cook handover PR1 (spec §5, §7, §9): the platform owner sets up an admin-made cook (no owner, no bot) through

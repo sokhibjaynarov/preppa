@@ -1,11 +1,11 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Auth;
+using Preppa.Api.Telegram;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Cooks;
+namespace Preppa.Api.Cooks;
 
 public sealed record GroupLinkResponse(string Link);
 
@@ -18,15 +18,15 @@ public static class CookGroupLinkEndpoints
     public static IEndpointRouteBuilder MapCookGroupLinkEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/api/cook/group-link").RequireCookTenant();
-        group.MapGet("", (ClaimsPrincipal user, OshpazimDbContext db, GroupLinks links, CancellationToken cancellationToken) =>
+        group.MapGet("", (ClaimsPrincipal user, PreppaDbContext db, GroupLinks links, CancellationToken cancellationToken) =>
             RespondAsync(user, db, links, rotate: false, cancellationToken));
-        group.MapPost("rotate", (ClaimsPrincipal user, OshpazimDbContext db, GroupLinks links, CancellationToken cancellationToken) =>
+        group.MapPost("rotate", (ClaimsPrincipal user, PreppaDbContext db, GroupLinks links, CancellationToken cancellationToken) =>
             RespondAsync(user, db, links, rotate: true, cancellationToken));
         return endpoints;
     }
 
     private static async Task<Results<Ok<GroupLinkResponse>, NotFound>> RespondAsync(
-        ClaimsPrincipal user, OshpazimDbContext db, GroupLinks links, bool rotate, CancellationToken cancellationToken)
+        ClaimsPrincipal user, PreppaDbContext db, GroupLinks links, bool rotate, CancellationToken cancellationToken)
     {
         var cookId = user.GetCookId();
 

@@ -2,9 +2,9 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Options;
-using Oshpazim.Api.Auth;
+using Preppa.Api.Auth;
 
-namespace Oshpazim.Api.Telegram;
+namespace Preppa.Api.Telegram;
 
 /// <summary>
 /// The group a customer came from, carried by the group post's button (<c>startapp=m_&lt;menuId&gt;_g_&lt;ref&gt;</c>)
@@ -18,7 +18,7 @@ public sealed class GroupRefs(IOptions<AuthOptions> options)
 {
     private const int SignatureHexLength = 16;
 
-    private static readonly byte[] KeyInfo = Encoding.ASCII.GetBytes("oshpazim/group-ref/v1");
+    private static readonly byte[] KeyInfo = Encoding.ASCII.GetBytes("preppa/group-ref/v1");
 
     private readonly Lazy<byte[]> _key = new(() =>
         HKDF.DeriveKey(HashAlgorithmName.SHA256, options.Value.CreateSigningKey().Key, 32, salt: [], info: KeyInfo));

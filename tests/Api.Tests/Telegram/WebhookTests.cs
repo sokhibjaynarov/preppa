@@ -1,12 +1,12 @@
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Tests.Shared;
-using static Oshpazim.Api.Tests.Telegram.TelegramUpdates;
+using Preppa.Api.Tests.Seed;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Tests.Shared;
+using static Preppa.Api.Tests.Telegram.TelegramUpdates;
 
-namespace Oshpazim.Api.Tests.Telegram;
+namespace Preppa.Api.Tests.Telegram;
 
 /// <summary>SPEC "Texnik qoidalar": per-bot secret, each (bot id, update id) handled once.</summary>
 public sealed class WebhookTests(ApiPostgresFixture fixture)
@@ -108,7 +108,7 @@ public sealed class WebhookTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.OK, redelivered.StatusCode);
 
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         Assert.True(await db.CookBots.IgnoreQueryFilters().AnyAsync(bot => bot.BotId == botId && bot.CookId == cook.CookId, Ct));
     }
 
@@ -153,7 +153,7 @@ public sealed class WebhookTests(ApiPostgresFixture fixture)
     private async Task<int> ReceivedAsync(long botId, long updateId)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         return await db.ReceivedUpdates.CountAsync(update => update.BotId == botId && update.UpdateId == updateId, Ct);
     }
 }

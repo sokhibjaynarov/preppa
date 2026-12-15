@@ -1,13 +1,13 @@
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Oshpazim.Api.Admin;
-using Oshpazim.Api.Tests.Owner;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Infrastructure.Reports;
-using static Oshpazim.Api.Tests.Deadlines.DeadlineWorld;
+using Preppa.Api.Admin;
+using Preppa.Api.Tests.Owner;
+using Preppa.Domain.Menus;
+using Preppa.Infrastructure.Reports;
+using static Preppa.Api.Tests.Deadlines.DeadlineWorld;
 
-namespace Oshpazim.Api.Tests.Cooks;
+namespace Preppa.Api.Tests.Cooks;
 
 /// <summary>
 /// Step 12 acceptance: the cook's report and the admin panel read the same numbers (one source, v_cook_daily_stats),

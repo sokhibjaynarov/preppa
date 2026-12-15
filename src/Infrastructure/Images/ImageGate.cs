@@ -1,4 +1,4 @@
-namespace Oshpazim.Infrastructure.Images;
+namespace Preppa.Infrastructure.Images;
 
 /// <summary>
 /// Limits how many image conversions run at once (one singleton per process), so a burst of large uploads

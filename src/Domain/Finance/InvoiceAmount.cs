@@ -1,4 +1,4 @@
-namespace Oshpazim.Domain.Finance;
+namespace Preppa.Domain.Finance;
 
 /// <summary>The one invoice formula (plan decision 3): monthly price + per-order price × billed orders, whole so'm.</summary>
 public static class InvoiceAmount

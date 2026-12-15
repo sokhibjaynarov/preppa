@@ -1,0 +1,34 @@
+---
+// "What Preppa never does": the three worries a cook has before handing orders to a platform.
+// Every line is a fact of the platform: no commission and no money through Preppa (payments go to the cook),
+// nothing to install (Mini App), customers isolated per cook and names/phones on the server in Uzbekistan.
+import { t } from '../i18n'
+import type { Lang } from '../i18n'
+interface Props { lang: Lang }
+const { lang } = Astro.props
+const items = ([1, 2, 3] as const).map((n) => ({ title: t(lang, `trust${n}Title`), text: t(lang, `trust${n}Text`) }))
+---
+<section class="trust-wrap" id="ishonch" aria-labelledby="trust-title">
+  <div class="container">
+    <div class="trust">
+      <h2 id="trust-title">{t(lang, 'trustTitle')}</h2>
+      <ul>
+        {items.map((i) => <li><h3>{i.title}</h3><p>{i.text}</p></li>)}
+      </ul>
+    </div>
+  </div>
+</section>
+<style>
+  .trust-wrap { padding-block: var(--section-y) 0; }
+  .trust { padding: 36px 22px; border-radius: var(--radius-lg); background: var(--color-dark); color: var(--color-dark-text); }
+  h2 { color: #fff; font-size: clamp(1.875rem, 1.3rem + 2.6vw, 3.25rem); font-weight: 800; letter-spacing: -0.02em; max-width: 18ch; }
+  ul { display: grid; gap: 24px; margin: 28px 0 0; padding: 0; list-style: none; }
+  li { padding-top: 18px; border-top: 1px solid rgb(255 255 255 / 0.16); }
+  h3 { color: #fff; font-size: 1.25rem; font-weight: 700; }
+  p { margin-top: 8px; line-height: 1.55; }
+  @media (min-width: 900px) {
+    .trust { padding: 64px 56px; }
+    ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px; margin-top: 44px; }
+    h3 { font-size: 1.375rem; }
+  }
+</style>

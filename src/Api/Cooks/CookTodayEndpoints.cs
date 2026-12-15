@@ -1,14 +1,14 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Images;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Auth;
+using Preppa.Domain;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Cooks;
+namespace Preppa.Api.Cooks;
 
 /// <summary>A shared address with today's live orders.</summary>
 public sealed record AddressProgress(long AddressId, string Name, int Orders);
@@ -64,7 +64,7 @@ public static class CookTodayEndpoints
     {
         var group = endpoints.MapGroup("/api/cook").RequireCookTenant();
         group.MapGet("today", TodayAsync);
-        group.MapGet("start", async (ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken) =>
+        group.MapGet("start", async (ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken) =>
         {
             var bot = await db.CookBots.AsNoTracking()
                 .Select(row => new { row.Username, row.Status, row.ProfileSyncedAt, row.HasMainWebApp })
@@ -87,7 +87,7 @@ public static class CookTodayEndpoints
     internal const int MaxUpcoming = 14;
 
     private static async Task<Microsoft.AspNetCore.Http.HttpResults.Ok<TodayResponse>> TodayAsync(
-        OshpazimDbContext db, ImageUrls urls, TimeProvider time, CancellationToken cancellationToken)
+        PreppaDbContext db, ImageUrls urls, TimeProvider time, CancellationToken cancellationToken)
     {
         var today = TashkentTime.Today(time.GetUtcNow());
         var (upcoming, stillOpen) = await OtherDaysAsync(db, today, cancellationToken);
@@ -137,7 +137,7 @@ public static class CookTodayEndpoints
     /// keeps one open until the deadline job closes it), each with its live orders and total: two queries in all.
     /// </summary>
     private static async Task<(List<UpcomingMenu> Upcoming, List<UpcomingMenu> StillOpen)> OtherDaysAsync(
-        OshpazimDbContext db, DateOnly today, CancellationToken cancellationToken)
+        PreppaDbContext db, DateOnly today, CancellationToken cancellationToken)
     {
         var menus = await db.DailyMenus
             .Where(menu => (menu.Date > today && menu.Status != MenuStatus.Cancelled) || (menu.Date < today && menu.Status == MenuStatus.Open))

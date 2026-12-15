@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 
-namespace Oshpazim.Infrastructure.Persistence.Conventions;
+namespace Preppa.Infrastructure.Persistence.Conventions;
 
 /// <summary>Rules every table follows, applied once after the entity configurations.</summary>
 internal static class ModelConventions

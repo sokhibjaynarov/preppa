@@ -1,9 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Domain.Menus;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Tests.Customers;
+namespace Preppa.Api.Tests.Customers;
 
 /// <param name="SetRowId">The menu row of "Tushlik set" (Plov + 2 Non).</param>
 /// <param name="BreadRowId">Non's hidden portion row.</param>
@@ -23,7 +23,7 @@ internal static class SetWorld
     {
         var ct = TestContext.Current.CancellationToken;
         await using var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var cookId = world.Cook.CookId;
 
         var bread = new Dish { CookId = cookId, Name = "Non", Category = DishCategory.Other, Price = 4_000 };

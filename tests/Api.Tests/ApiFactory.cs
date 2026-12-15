@@ -1,5 +1,5 @@
-using Oshpazim.Infrastructure.Images;
-using Oshpazim.Infrastructure.Receipts;
+using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Receipts;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -7,14 +7,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Hosting;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Telegram.Outbox;
-using Oshpazim.Api.Telegram.Platform;
-using Oshpazim.Api.Telegram.Provisioning;
-using Oshpazim.Infrastructure.Telegram.Bots;
-using Oshpazim.Tests.Shared;
+using Preppa.Api.Telegram;
+using Preppa.Api.Telegram.Outbox;
+using Preppa.Api.Telegram.Platform;
+using Preppa.Api.Telegram.Provisioning;
+using Preppa.Infrastructure.Telegram.Bots;
+using Preppa.Tests.Shared;
 
-namespace Oshpazim.Api.Tests;
+namespace Preppa.Api.Tests;
 
 /// <summary>
 /// Test host with the settings startup validation requires. <paramref name="overrides"/> are applied last,
@@ -34,18 +34,18 @@ public sealed class ApiFactory(
     private static readonly Type[] BotWorkerTypes =
     [
         typeof(BotProvisioningWorker), typeof(PlatformBotBootstrapper), typeof(ReceivedUpdateRetention), typeof(OutboxSender),
-        typeof(Oshpazim.Api.Telegram.MenuPosts.MenuPostPublisher), typeof(Oshpazim.Api.Telegram.MenuPosts.MenuPostUpdater),
+        typeof(Preppa.Api.Telegram.MenuPosts.MenuPostPublisher), typeof(Preppa.Api.Telegram.MenuPosts.MenuPostUpdater),
     ];
 
-    public const string WebhookBaseUrl = "https://api.oshpazim.test";
+    public const string WebhookBaseUrl = "https://api.preppa.test";
 
-    public const string MiniAppUrl = "https://app.oshpazim.test/";
+    public const string MiniAppUrl = "https://app.preppa.test/";
 
     /// <summary>The fake Bot API every bot client of this host talks to.</summary>
     public FakeTelegramApi Telegram { get; } = new();
 
     /// <summary>Public origin of stored images; objects live in <see cref="Images"/>, never in R2.</summary>
-    public const string ImageBaseUrl = "https://img.oshpazim.test";
+    public const string ImageBaseUrl = "https://img.preppa.test";
 
     /// <summary>The image store of this host (in memory).</summary>
     public InMemoryImageStore Images { get; } = new();
@@ -54,7 +54,7 @@ public sealed class ApiFactory(
     public InMemoryReceiptStore Receipts { get; } = new();
 
     /// <summary><c>Admin:PanelUrl</c>: owner-bot replies link cooks to it.</summary>
-    public const string AdminPanelUrl = "https://admin.oshpazim.test";
+    public const string AdminPanelUrl = "https://admin.preppa.test";
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -69,11 +69,11 @@ public sealed class ApiFactory(
         builder.UseSetting("R2:AccountId", "test-account");
         builder.UseSetting("R2:AccessKeyId", "test-key");
         builder.UseSetting("R2:SecretAccessKey", "test-secret");
-        builder.UseSetting("R2:Bucket", "oshpazim-test");
+        builder.UseSetting("R2:Bucket", "preppa-test");
         builder.UseSetting("R2:PublicBaseUrl", ImageBaseUrl);
 
         // Step 16: receipts in their own (in-memory) private bucket, encrypted with a test key.
-        builder.UseSetting("Receipts:Bucket", "oshpazim-receipts-test");
+        builder.UseSetting("Receipts:Bucket", "preppa-receipts-test");
         builder.UseSetting("Receipts:EncryptionKey", TestSettings.ReceiptsEncryptionKey);
 
         // No Hangfire: every host shares one database, and a job run would close or remind another test's menus.

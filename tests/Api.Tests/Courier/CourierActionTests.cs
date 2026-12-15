@@ -1,13 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Courier;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Orders;
-using static Oshpazim.Api.Tests.Deadlines.DeadlineWorld;
+using Preppa.Api.Courier;
+using Preppa.Api.Tests.Customers;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Orders;
+using static Preppa.Api.Tests.Deadlines.DeadlineWorld;
 
-namespace Oshpazim.Api.Tests.Courier;
+namespace Preppa.Api.Tests.Courier;
 
 /// <summary>
 /// Step 13 courier actions over HTTP (SPEC "Kuryer" 4–6): "Yo'lga chiqdim", "Yetkazildi" for an order or a whole stop,
@@ -99,14 +99,14 @@ public sealed class CourierActionTests(ApiPostgresFixture fixture)
         Assert.Equal((PaidStatus.Paid, 0L), await CustomerViewAsync(customer, world.DilnozaOrder));
 
         using var cook = CookClient(fixture, world.World.Cook);
-        var card = await CustomerApi.GetAsync<Oshpazim.Api.Cooks.CustomerDebtDetail>(Services, cook, $"/api/cook/customers/{world.Dilnoza.ProfileId}/debt");
+        var card = await CustomerApi.GetAsync<Preppa.Api.Cooks.CustomerDebtDetail>(Services, cook, $"/api/cook/customers/{world.Dilnoza.ProfileId}/debt");
         Assert.Equal(total, card.Debt);
     }
 
     private async Task<(PaidStatus Order, long Balance)> CustomerViewAsync(HttpClient customer, long orderId)
     {
-        var order = await CustomerApi.GetAsync<Oshpazim.Api.Customers.CustomerOrderResponse>(Services, customer, $"/api/customer/orders/{orderId}");
-        var balance = await CustomerApi.GetAsync<Oshpazim.Api.Customers.CustomerBalanceResponse>(Services, customer, "/api/customer/balance");
+        var order = await CustomerApi.GetAsync<Preppa.Api.Customers.CustomerOrderResponse>(Services, customer, $"/api/customer/orders/{orderId}");
+        var balance = await CustomerApi.GetAsync<Preppa.Api.Customers.CustomerBalanceResponse>(Services, customer, "/api/customer/balance");
         return (order.PaidStatus, balance.Debt);
     }
 

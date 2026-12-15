@@ -1,4 +1,4 @@
-namespace Oshpazim.Infrastructure.Telegram;
+namespace Preppa.Infrastructure.Telegram;
 
 public sealed class TelegramOptions
 {

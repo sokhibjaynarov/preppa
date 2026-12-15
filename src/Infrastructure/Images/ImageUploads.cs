@@ -1,4 +1,4 @@
-namespace Oshpazim.Infrastructure.Images;
+namespace Preppa.Infrastructure.Images;
 
 /// <summary>Reads an upload (at most <see cref="ImageProcessor.MaxBytes"/>), converts it and stores it under a new key.</summary>
 public sealed class ImageUploads(IImageStore store, ImageGate gate)

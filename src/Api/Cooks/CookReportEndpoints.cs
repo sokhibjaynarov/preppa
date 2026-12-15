@@ -2,14 +2,14 @@ using System.Globalization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Oshpazim.Api.Auth;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Analytics;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Views;
-using Oshpazim.Infrastructure.Reports;
+using Preppa.Api.Auth;
+using Preppa.Domain;
+using Preppa.Domain.Analytics;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Views;
+using Preppa.Infrastructure.Reports;
 
-namespace Oshpazim.Api.Cooks;
+namespace Preppa.Api.Cooks;
 
 /// <summary><c>Reports</c> settings.</summary>
 public sealed class ReportOptions
@@ -58,7 +58,7 @@ public sealed class ReportViewRefresher(IOptions<ReportOptions> options, TimePro
         }
     }
 
-    public Task<bool> RefreshIfStaleAsync(OshpazimDbContext db, CancellationToken cancellationToken) =>
+    public Task<bool> RefreshIfStaleAsync(PreppaDbContext db, CancellationToken cancellationToken) =>
         RefreshIfStaleAsync(token => db.Database.ExecuteSqlRawAsync(CookDailyStatsView.RefreshSql, token), cancellationToken);
 
     private bool Stale()
@@ -91,7 +91,7 @@ public static class CookReportEndpoints
     private static async Task<Results<Ok<CookReport>, ValidationProblem>> ReportAsync(
         string? granularity,
         string? anchor,
-        OshpazimDbContext db,
+        PreppaDbContext db,
         ReportViewRefresher refresher,
         TimeProvider time,
         CancellationToken cancellationToken)

@@ -3,14 +3,14 @@ using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Telegram.Outbox;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Infrastructure.Telegram.Bots;
+using Preppa.Api.Auth;
+using Preppa.Api.Telegram.Outbox;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Telegram.Bots;
 
-namespace Oshpazim.Api.Admin;
+namespace Preppa.Api.Admin;
 
 public sealed record BroadcastRequest(string? Text, string? Audience);
 
@@ -66,7 +66,7 @@ public static class BroadcastEndpoints
         return endpoints;
     }
 
-    private static async Task<IResult> ListAsync(OshpazimDbContext db, PlatformBot platformBot, CancellationToken cancellationToken)
+    private static async Task<IResult> ListAsync(PreppaDbContext db, PlatformBot platformBot, CancellationToken cancellationToken)
     {
         var rows = await db.Broadcasts.AsNoTracking().OrderByDescending(row => row.Id).Take(PageSize).ToListAsync(cancellationToken);
         var botId = platformBot.Id;
@@ -113,7 +113,7 @@ public static class BroadcastEndpoints
     }
 
     private static async Task<IResult> CreateAsync(
-        BroadcastRequest request, ClaimsPrincipal user, OshpazimDbContext db, Broadcasts broadcasts, TimeProvider time,
+        BroadcastRequest request, ClaimsPrincipal user, PreppaDbContext db, Broadcasts broadcasts, TimeProvider time,
         CancellationToken cancellationToken)
     {
         if (!TryValidate(request, out var text, out var audience, out var errors))
@@ -139,7 +139,7 @@ public static class BroadcastEndpoints
     }
 
     private static async Task<IResult> UpdateAsync(
-        long id, BroadcastRequest request, ClaimsPrincipal user, OshpazimDbContext db, Broadcasts broadcasts,
+        long id, BroadcastRequest request, ClaimsPrincipal user, PreppaDbContext db, Broadcasts broadcasts,
         CancellationToken cancellationToken)
     {
         if (!TryValidate(request, out var text, out var audience, out var errors))
@@ -193,7 +193,7 @@ public static class BroadcastEndpoints
     }
 
     private static async Task<IResult> TestAsync(
-        long id, ClaimsPrincipal user, OshpazimDbContext db, BotOutbox outbox, PlatformBot platformBot, TimeProvider time,
+        long id, ClaimsPrincipal user, PreppaDbContext db, BotOutbox outbox, PlatformBot platformBot, TimeProvider time,
         CancellationToken cancellationToken)
     {
         var broadcast = await db.Broadcasts.AsNoTracking().SingleOrDefaultAsync(row => row.Id == id, cancellationToken);
@@ -235,7 +235,7 @@ public static class BroadcastEndpoints
     }
 
     private static async Task<IResult> SendAsync(
-        long id, ClaimsPrincipal user, OshpazimDbContext db, Broadcasts broadcasts, BotOutbox outbox, PlatformBot platformBot,
+        long id, ClaimsPrincipal user, PreppaDbContext db, Broadcasts broadcasts, BotOutbox outbox, PlatformBot platformBot,
         TimeProvider time, CancellationToken cancellationToken)
     {
         var broadcast = await db.Broadcasts.AsNoTracking().SingleOrDefaultAsync(row => row.Id == id, cancellationToken);
@@ -318,7 +318,7 @@ public static class BroadcastEndpoints
     private static BroadcastAudience ReadAudience(string json) =>
         Audiences[JsonNode.Parse(json)!["audience"]!.GetValue<string>()];
 
-    private static async Task<long> AdminIdAsync(OshpazimDbContext db, ClaimsPrincipal user, CancellationToken cancellationToken)
+    private static async Task<long> AdminIdAsync(PreppaDbContext db, ClaimsPrincipal user, CancellationToken cancellationToken)
     {
         var userId = user.GetUserId();
         return await db.AdminUsers.AsNoTracking().Where(row => row.UserId == userId).Select(row => row.Id).SingleAsync(cancellationToken);

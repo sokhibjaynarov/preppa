@@ -1,6 +1,6 @@
-using Oshpazim.Infrastructure.Backups;
+using Preppa.Infrastructure.Backups;
 
-namespace Oshpazim.Api.Cli;
+namespace Preppa.Api.Cli;
 
 /// <summary>
 /// <c>backup [--label &lt;commit&gt;]</c>: the deploy's backup before anything changes (BOSHLASH-2 §2 "har bir

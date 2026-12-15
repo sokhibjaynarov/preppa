@@ -1,7 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 
-namespace Oshpazim.Api.Auth;
+namespace Preppa.Api.Auth;
 
 public sealed record ImpersonationExchangeRequest(string? Code);
 

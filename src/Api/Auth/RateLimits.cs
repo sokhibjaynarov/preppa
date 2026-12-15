@@ -3,7 +3,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 
-namespace Oshpazim.Api.Auth;
+namespace Preppa.Api.Auth;
 
 /// <summary>
 /// Per-user rate limits (SPEC "Boshqa qoidalar": the order API takes up to 30 requests a minute from one user).
@@ -26,7 +26,7 @@ public static class RateLimits
     /// </summary>
     public const string Courier = "courier";
 
-    public static IServiceCollection AddOshpazimRateLimits(this IServiceCollection services) =>
+    public static IServiceCollection AddPreppaRateLimits(this IServiceCollection services) =>
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;

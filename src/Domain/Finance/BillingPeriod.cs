@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace Oshpazim.Domain.Finance;
+namespace Preppa.Domain.Finance;
 
 /// <summary>A billed calendar month in Asia/Tashkent: <see cref="Start"/> inclusive, <see cref="End"/> exclusive.</summary>
 public readonly record struct BillingPeriod(DateOnly Start, DateOnly End)

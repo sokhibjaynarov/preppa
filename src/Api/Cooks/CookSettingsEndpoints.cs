@@ -1,15 +1,15 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Telegram.Provisioning;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Images;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Auth;
+using Preppa.Api.Telegram.Provisioning;
+using Preppa.Api.Telegram;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Cooks;
+namespace Preppa.Api.Cooks;
 
 /// <param name="WorkDays">ISO weekdays, 1 = Monday … 7 = Sunday.</param>
 /// <param name="CardNumber">Shown to customers for card transfers; 16 digits, spaces allowed.</param>
@@ -63,14 +63,14 @@ public static class CookSettingsEndpoints
         var group = endpoints.MapGroup("/api/cook").RequireCookTenant();
 
         // Only the read masks the card for a support admin acting as the cook: support sessions cannot write.
-        group.MapGet("settings", async (ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, CookViewer viewer, CancellationToken cancellationToken) =>
+        group.MapGet("settings", async (ClaimsPrincipal user, PreppaDbContext db, ImageUrls urls, CookViewer viewer, CancellationToken cancellationToken) =>
         {
             var settings = await LoadAsync(db, user.GetCookId(), urls, cancellationToken);
             return TypedResults.Ok(settings with { CardNumber = viewer.CardNumber(settings.CardNumber) });
         });
 
         group.MapPut("settings", async Task<Results<Ok<CookSettingsResponse>, ValidationProblem, ProblemHttpResult>> (
-            CookSettingsRequest request, ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
+            CookSettingsRequest request, ClaimsPrincipal user, PreppaDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
         {
             var errors = new Dictionary<string, string[]>();
             var workDays = request.WorkDays ?? [];
@@ -141,7 +141,7 @@ public static class CookSettingsEndpoints
         group.MapPut("photo", async Task<Results<Ok<CookSettingsResponse>, ProblemHttpResult>> (
             IFormFile? file,
             ClaimsPrincipal user,
-            OshpazimDbContext db,
+            PreppaDbContext db,
             ImageUploads uploads,
             IImageStore store,
             ImageUrls urls,
@@ -184,7 +184,7 @@ public static class CookSettingsEndpoints
         return endpoints;
     }
 
-    private static async Task<CookSettingsResponse> LoadAsync(OshpazimDbContext db, long cookId, ImageUrls urls, CancellationToken cancellationToken)
+    private static async Task<CookSettingsResponse> LoadAsync(PreppaDbContext db, long cookId, ImageUrls urls, CancellationToken cancellationToken)
     {
         var cook = await db.Cooks.AsNoTracking().Include(row => row.Owner).SingleAsync(row => row.Id == cookId, cancellationToken);
         var plan = cook.PlanId is long planId

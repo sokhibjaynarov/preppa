@@ -3,14 +3,14 @@ using System.Net.Http.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Tests.Seed;
-using Oshpazim.Domain.Users;
-using static Oshpazim.Api.Tests.Billing.BillingSeed;
-using static Oshpazim.Api.Tests.Owner.StatsSeed;
-using Ct2 = Oshpazim.Api.Tests.Billing.BillingSeed;
+using Preppa.Api.Auth;
+using Preppa.Api.Tests.Seed;
+using Preppa.Domain.Users;
+using static Preppa.Api.Tests.Billing.BillingSeed;
+using static Preppa.Api.Tests.Owner.StatsSeed;
+using Ct2 = Preppa.Api.Tests.Billing.BillingSeed;
 
-namespace Oshpazim.Api.Tests.Billing;
+namespace Preppa.Api.Tests.Billing;
 
 /// <summary>
 /// SPEC "Super-admin panel" permissions: "Billing, bloklash, xabarnoma — faqat owner" (plan decision 16, Task 9): every

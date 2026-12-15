@@ -3,18 +3,18 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Api.Customers;
-using Oshpazim.Api.Tests.Cooks;
-using Oshpazim.Api.Tests.Customers;
-using Oshpazim.Api.Tests.Deadlines;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Infrastructure.Receipts;
+using Preppa.Api.Cooks;
+using Preppa.Api.Customers;
+using Preppa.Api.Tests.Cooks;
+using Preppa.Api.Tests.Customers;
+using Preppa.Api.Tests.Deadlines;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Platform;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Receipts;
 
-namespace Oshpazim.Api.Tests.Receipts;
+namespace Preppa.Api.Tests.Receipts;
 
 /// <summary>One cook, one Telegram customer with a card order (Plov × 2 = 60 000 + 5 000 delivery), and both sessions.</summary>
 internal sealed class ReceiptWorld : IDisposable
@@ -102,7 +102,7 @@ internal sealed class ReceiptWorld : IDisposable
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(Ct));
     }
 
-    public Task<T> DbAsync<T>(Func<OshpazimDbContext, Task<T>> read) => DeadlineWorld.WithDbAsync(Services, read);
+    public Task<T> DbAsync<T>(Func<PreppaDbContext, Task<T>> read) => DeadlineWorld.WithDbAsync(Services, read);
 
     public Task<List<PaymentReceipt>> ReceiptRowsAsync() =>
         DbAsync(db => db.PaymentReceipts.IgnoreQueryFilters().AsNoTracking().Where(row => row.OrderId == OrderId).OrderBy(row => row.Id).ToListAsync(Ct));
@@ -149,7 +149,7 @@ internal sealed class ReceiptWorld : IDisposable
     }
 }
 
-internal readonly record struct InMemoryStoreView(Oshpazim.Tests.Shared.InMemoryReceiptStore Store)
+internal readonly record struct InMemoryStoreView(Preppa.Tests.Shared.InMemoryReceiptStore Store)
 {
     public byte[]? Object(string key) => Store.Objects.TryGetValue(key, out var bytes) ? bytes : null;
 }
@@ -162,7 +162,7 @@ internal static class ReceiptSeed
         var files = services.GetRequiredService<ReceiptFiles>();
         var stored = await files.SaveAsync(new MemoryStream(CookApi.Jpeg(600, 400)), cookId, TestContext.Current.CancellationToken);
         await using var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var total = await db.Orders.IgnoreQueryFilters([TenantFilter.Name]).Where(order => order.Id == orderId).Select(order => order.Total).SingleAsync(TestContext.Current.CancellationToken);
         var receipt = new PaymentReceipt
         {

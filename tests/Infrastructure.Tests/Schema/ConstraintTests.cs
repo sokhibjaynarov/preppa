@@ -1,16 +1,16 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Delivery;
-using Oshpazim.Domain.Finance;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Platform;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Tests.Tenancy;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Delivery;
+using Preppa.Domain.Finance;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Tests.Tenancy;
 
-namespace Oshpazim.Infrastructure.Tests.Schema;
+namespace Preppa.Infrastructure.Tests.Schema;
 
 /// <summary>Constraints the database itself enforces, whatever the application code does.</summary>
 public sealed class ConstraintTests(PostgresFixture fixture)
@@ -772,7 +772,7 @@ public sealed class ConstraintTests(PostgresFixture fixture)
     private static Order NewOrderFor(CookGraph graph) =>
         CookGraph.NewOrder(graph.CookId, graph.MenuId, graph.CookCustomerId, graph.AddressId, graph.CustomerUserId);
 
-    private static async Task<CookCustomer> AddCustomerAsync(OshpazimDbContext db, CookGraph graph)
+    private static async Task<CookCustomer> AddCustomerAsync(PreppaDbContext db, CookGraph graph)
     {
         var user = CookGraph.NewUser("Nodira");
         db.Users.Add(user);

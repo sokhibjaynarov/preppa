@@ -1,8 +1,8 @@
-using Oshpazim.Domain.Orders;
-using Oshpazim.Infrastructure.Audit;
-using Oshpazim.Infrastructure.Orders;
+using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Audit;
+using Preppa.Infrastructure.Orders;
 
-namespace Oshpazim.Infrastructure.Tests.Orders;
+namespace Preppa.Infrastructure.Tests.Orders;
 
 /// <summary>
 /// Step 10: the customer list and the report compute every customer's unpaid amount in one query; it must be exactly the

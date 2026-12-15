@@ -3,17 +3,17 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Admin;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Api.Customers;
-using Oshpazim.Api.Tests.Owner;
-using Oshpazim.Api.Tests.Telegram;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using static Oshpazim.Api.Tests.Deadlines.DeadlineWorld;
+using Preppa.Api.Admin;
+using Preppa.Api.Cooks;
+using Preppa.Api.Customers;
+using Preppa.Api.Tests.Owner;
+using Preppa.Api.Tests.Telegram;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using static Preppa.Api.Tests.Deadlines.DeadlineWorld;
 
-namespace Oshpazim.Api.Tests.Customers;
+namespace Preppa.Api.Tests.Customers;
 
 /// <summary>
 /// Step 17 contracts (SPEC "Setlar" → "API"): the customer menu with its sell mode, set rows (composition, separate sum,
@@ -193,9 +193,9 @@ public sealed class CustomerSetsTests(ApiPostgresFixture fixture)
         Assert.Equal([("Plov", 1), ("Non", 2)], components!.Select(component => (component.Name, component.Qty)));
     }
 
-    private async Task WithDbAsync(Func<OshpazimDbContext, Task> action)
+    private async Task WithDbAsync(Func<PreppaDbContext, Task> action)
     {
         await using var scope = Services.CreateAsyncScope();
-        await action(scope.ServiceProvider.GetRequiredService<OshpazimDbContext>());
+        await action(scope.ServiceProvider.GetRequiredService<PreppaDbContext>());
     }
 }

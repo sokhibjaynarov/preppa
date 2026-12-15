@@ -25,7 +25,7 @@
    - Yuklash 10 MB, dekodlash piksel bo'yicha cheklangan (sarlavhadan, dekodlashdan oldin); rasm bo'lmagan fayl → 400.
    - SPEC va CLAUDE.md'da ImageSharp → SkiaSharp, sababi bir qatorda.
    - GitHub repo ochilgach NuGet uchun Dependabot yoqiladi (kutubxona begona rasmlarni ochadi) — repo ochilganda, hozir remote yo'q.
-4. MinIO yo'q. API testlarida soxta saqlagich; dev va bitta Infrastructure integratsion testi uchun alohida R2 bucket `oshpazim-dev`, kalitlar `.env`dan; kalit bo'lmasa (CI) shu test skip. SPEC va CLAUDE.md'ga yoziladi.
+4. MinIO yo'q. API testlarida soxta saqlagich; dev va bitta Infrastructure integratsion testi uchun alohida R2 bucket `preppa-dev`, kalitlar `.env`dan; kalit bo'lmasa (CI) shu test skip. SPEC va CLAUDE.md'ga yoziladi.
 5. "Qabulni hozir yopish" deadline'ni hozirga suradi (server shu zahoti qabulni to'xtatadi); to'liq yopish (bonus, ledger, xulosa, post "Qabul yopildi") — 7-qadam.
 6. Post rasmi: rasmi bor birinchi taom, bo'lmasa oshpaz rasmi, bo'lmasa matnli xabar. Telegram'ga JPEG yuboriladi (R2'dagi WebP'dan o'giriladi). Tugma: `has_main_web_app` bo'lsa `t.me/<bot>?startapp=m_<id>`, aks holda `t.me/<bot>?start=m_<id>`.
 7. Jonli buyurtmalar: 10 soniyada bir so'rov (TanStack Query `refetchInterval`).

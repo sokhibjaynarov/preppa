@@ -2,7 +2,7 @@
 
 #nullable disable
 
-namespace Oshpazim.Infrastructure.Persistence.Migrations
+namespace Preppa.Infrastructure.Persistence.Migrations
 {
     /// <summary>
     /// Step 7 review: an owner alert about a lost message names its event (<c>summary:&lt;menuId&gt;</c>), unique per

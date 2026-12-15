@@ -1,17 +1,17 @@
 using System.Globalization;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Addresses;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Orders;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Telegram;
+using Preppa.Domain;
+using Preppa.Domain.Addresses;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Deadlines;
+namespace Preppa.Api.Deadlines;
 
 /// <summary>One live order as the summary lists it.</summary>
 /// <param name="AddressId">Null for pickup (19-qadam): packed under "Olib ketish", never a delivery stop.</param>
@@ -123,7 +123,7 @@ public sealed record SummaryData(
 /// Rendered as plain text in the cook's language, one message per list, each split to Telegram's 4096 characters.
 /// Platform code: reads with the cook id explicit, so it works in a job, a webhook and a cook or customer request.
 /// </summary>
-public sealed class DeadlineSummary(OshpazimDbContext db, BotTexts texts)
+public sealed class DeadlineSummary(PreppaDbContext db, BotTexts texts)
 {
     public const int MaxMessage = 4096;
 

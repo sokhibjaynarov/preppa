@@ -2,16 +2,16 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using Oshpazim.Api.Auth;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Api.Telegram;
-using Oshpazim.Api.Telegram.Platform;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Infrastructure.Images;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
+using Preppa.Api.Auth;
+using Preppa.Api.Cooks;
+using Preppa.Api.Telegram;
+using Preppa.Api.Telegram.Platform;
+using Preppa.Domain.Cooks;
+using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
-namespace Oshpazim.Api.Customers;
+namespace Preppa.Api.Customers;
 
 /// <summary>
 /// The customer's first entry and profile (SPEC "Mijoz Mini App'i" 2 and 6, "Mijoz profillari").
@@ -38,11 +38,11 @@ public static class CustomerProfileEndpoints
     }
 
     private static async Task<Ok<CustomerMeResponse>> MeAsync(
-        ClaimsPrincipal user, OshpazimDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
+        ClaimsPrincipal user, PreppaDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
         TypedResults.Ok(await LoadMeAsync(db, user, urls, cancellationToken));
 
     private static async Task<Results<Created<CustomerProfileResponse>, Ok<CustomerProfileResponse>, ProblemHttpResult>> CreateProfileAsync(
-        ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken)
+        ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken)
     {
         if (await CustomerSession.ProfileAsync(db, user, cancellationToken) is { } existing)
         {
@@ -72,7 +72,7 @@ public static class CustomerProfileEndpoints
     }
 
     private static async Task<Results<Ok<CustomerMeResponse>, ValidationProblem, ProblemHttpResult>> PatchProfileAsync(
-        CustomerProfilePatch request, ClaimsPrincipal user, OshpazimDbContext db, GroupRefs groupRefs, ImageUrls urls,
+        CustomerProfilePatch request, ClaimsPrincipal user, PreppaDbContext db, GroupRefs groupRefs, ImageUrls urls,
         CancellationToken cancellationToken)
     {
         var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
@@ -116,7 +116,7 @@ public static class CustomerProfileEndpoints
 
     /// <summary>The Mini App's <c>requestWriteAccess</c> came back "allowed". Unsigned, so it only sets the customer's own flag.</summary>
     private static async Task<Results<NoContent, ProblemHttpResult>> WriteAccessAsync(
-        ClaimsPrincipal user, OshpazimDbContext db, CancellationToken cancellationToken)
+        ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken)
     {
         var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
         if (profile is null)
@@ -133,7 +133,7 @@ public static class CustomerProfileEndpoints
         CookProblems.Conflict("profile_required", "Finish the first entry (phone) first.");
 
     internal static async Task<CustomerMeResponse> LoadMeAsync(
-        OshpazimDbContext db, ClaimsPrincipal user, ImageUrls urls, CancellationToken cancellationToken)
+        PreppaDbContext db, ClaimsPrincipal user, ImageUrls urls, CancellationToken cancellationToken)
     {
         var userId = user.GetUserId();
         var cook = await db.Cooks.AsNoTracking()
@@ -164,7 +164,7 @@ public static class CustomerProfileEndpoints
     }
 
     /// <summary>The profile's default address, while it is active; null otherwise (the customer picks again).</summary>
-    internal static async Task<CustomerAddressResponse?> AddressAsync(OshpazimDbContext db, long? addressId, CancellationToken cancellationToken)
+    internal static async Task<CustomerAddressResponse?> AddressAsync(PreppaDbContext db, long? addressId, CancellationToken cancellationToken)
     {
         if (addressId is not long id
             || await db.Addresses.AsNoTracking().FirstOrDefaultAsync(address => address.Id == id && address.Active, cancellationToken) is not { } address)
@@ -179,7 +179,7 @@ public static class CustomerProfileEndpoints
         PaymentCard.Parse(paymentDetails) is { } card ? new PaymentCardResponse(card.Number, card.Holder, card.Bank) : null;
 
     private static async Task<CustomerProfileResponse> ProfileResponseAsync(
-        OshpazimDbContext db, CookCustomer profile, CancellationToken cancellationToken) =>
+        PreppaDbContext db, CookCustomer profile, CancellationToken cancellationToken) =>
         new(
             profile.Id, await AddressAsync(db, profile.DefaultAddressId, cancellationToken), profile.CanMessage, profile.RemindersEnabled);
 
@@ -187,7 +187,7 @@ public static class CustomerProfileEndpoints
     /// The user's own contact reached this cook's bot (SPEC: the phone is verified at every cook, before the profile).
     /// <c>phone_verification_requests</c> is a platform table: no tenant clause.
     /// </summary>
-    private static Task<bool> PhoneVerifiedHereAsync(OshpazimDbContext db, ClaimsPrincipal user, CancellationToken cancellationToken)
+    private static Task<bool> PhoneVerifiedHereAsync(PreppaDbContext db, ClaimsPrincipal user, CancellationToken cancellationToken)
     {
         var userId = user.GetUserId();
         var botId = user.GetBotId();
@@ -197,7 +197,7 @@ public static class CustomerProfileEndpoints
 
     /// <summary>The customer's own active personal address, or an active shared one linked to the signed group.</summary>
     private static async Task<bool> MayBeDefaultAsync(
-        OshpazimDbContext db, GroupRefs groupRefs, CookCustomer profile, string? group, long addressId, CancellationToken cancellationToken)
+        PreppaDbContext db, GroupRefs groupRefs, CookCustomer profile, string? group, long addressId, CancellationToken cancellationToken)
     {
         if (await db.Addresses.AnyAsync(
                 address => address.Id == addressId && address.Active && address.Kind == AddressKind.Personal && address.CookCustomerId == profile.Id,

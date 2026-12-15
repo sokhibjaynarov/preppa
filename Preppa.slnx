@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Api/Preppa.Api.csproj" />
+    <Project Path="src/Domain/Preppa.Domain.csproj" />
+    <Project Path="src/Infrastructure/Preppa.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Api.Tests/Preppa.Api.Tests.csproj" />
+    <Project Path="tests/Domain.Tests/Preppa.Domain.Tests.csproj" />
+    <Project Path="tests/Infrastructure.Tests/Preppa.Infrastructure.Tests.csproj" />
+  </Folder>
+</Solution>

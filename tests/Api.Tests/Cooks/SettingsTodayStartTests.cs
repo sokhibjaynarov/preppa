@@ -2,14 +2,14 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Api.Cooks;
-using Oshpazim.Domain;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Menus;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure.Persistence;
+using Preppa.Api.Cooks;
+using Preppa.Domain;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Menus;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
 
-namespace Oshpazim.Api.Tests.Cooks;
+namespace Preppa.Api.Tests.Cooks;
 
 public sealed class SettingsTodayStartTests(ApiPostgresFixture fixture)
 {
@@ -207,7 +207,7 @@ public sealed class SettingsTodayStartTests(ApiPostgresFixture fixture)
     private async Task SetStatusAsync(long menuId, MenuStatus status)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         await db.DailyMenus.IgnoreQueryFilters().Where(menu => menu.Id == menuId)
             .ExecuteUpdateAsync(set => set.SetProperty(menu => menu.Status, status), Ct);
     }
@@ -225,7 +225,7 @@ public sealed class SettingsTodayStartTests(ApiPostgresFixture fixture)
 
         await using (var scope = fixture.Services.CreateAsyncScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+            var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
             await db.CookBots.IgnoreQueryFilters().Where(bot => bot.CookId == api.Cook.CookId)
                 .ExecuteUpdateAsync(set => set.SetProperty(bot => bot.HasMainWebApp, true), Ct);
         }
@@ -235,7 +235,7 @@ public sealed class SettingsTodayStartTests(ApiPostgresFixture fixture)
         await new MenuEndpointsTests(fixture).SeedGroupAsync(api, GroupBotStatus.Kicked);
         await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797 });
         var customer = await api.PostAsync<CookCustomerResponse>("/api/cook/customers", new { name = "Malika", phone = "90 555 77 88" });
-        await api.PostAsync<Oshpazim.Api.Addresses.PersonalAddressResponse>(
+        await api.PostAsync<Preppa.Api.Addresses.PersonalAddressResponse>(
             $"/api/cook/customers/{customer.Id}/addresses", new { name = "Uy", addressText = "Chilonzor" }); // not a shared address
         await MenuEndpointsTests.DraftAsync(api);
         await api.PutAsync<DeliveryTermsResponse>("/api/cook/delivery", new { mode = "fixed", fixedFee = 8_000 });

@@ -1,7 +1,7 @@
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Platform;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Platform;
 
-namespace Oshpazim.Domain.Tests.Platform;
+namespace Preppa.Domain.Tests.Platform;
 
 public sealed class BroadcastAudienceTests
 {

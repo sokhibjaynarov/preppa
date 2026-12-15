@@ -18,7 +18,7 @@ export interface LandingConfig {
   readonly phone: Contact | null
   readonly telegram: Contact | null
   readonly cfAnalyticsToken: string | null
-  /** Origin of the public site, e.g. https://oshpazim.uz: canonical, hreflang and og:image are absolute on it. */
+  /** Origin of the public site, e.g. https://preppa.uz: canonical, hreflang and og:image are absolute on it. */
   readonly siteUrl: string
 }
 
@@ -46,11 +46,11 @@ export function ctaUrlFor(botUsername: string): string {
  * Texts that mention the price come in pairs: the plain text, and the same text with the price in it.
  * Every place that shows the price goes through here, so without PUBLIC_PRICE_MONTHLY the price
  * phrase is simply not there: no empty placeholder, no dangling separator.
- * The test checks each pair (tests/unit/config.test.ts).
+ * The test checks each pair (tests/unit/config.test.ts). The sticky bar is not a pair: it always shows
+ * `stickyNote` and adds a second line, `stickyPrice`, only when there is a price (Sticky.astro).
  */
 export const PRICE_PHRASES = {
   hero: ['heroTrial', 'heroTrialPrice'],
-  sticky: ['stickyNote', 'stickyNotePrice'],
   faq: ['faqPriceFree', 'faqPriceMonthly'],
 } as const satisfies Record<string, readonly [MessageKey, MessageKey]>
 
@@ -86,7 +86,7 @@ export function parseLandingConfig(env: Env): LandingConfig {
   const botUsername = read(env, 'PUBLIC_PLATFORM_BOT_USERNAME').replace(/^@/, '')
   if (!botUsername) {
     throw new LandingConfigError(
-      'PUBLIC_PLATFORM_BOT_USERNAME is required: the platform bot username without "@" (e.g. oshpazim_bot). See web/landing/.env.example.',
+      'PUBLIC_PLATFORM_BOT_USERNAME is required: the platform bot username without "@" (e.g. preppa_bot). See web/landing/.env.example.',
     )
   }
   if (!TELEGRAM_USERNAME.test(botUsername)) {
@@ -118,17 +118,17 @@ export function parseLandingConfig(env: Env): LandingConfig {
   const siteRaw = read(env, 'PUBLIC_SITE_URL')
   if (!siteRaw) {
     throw new LandingConfigError(
-      'PUBLIC_SITE_URL is required: the public origin, an absolute https:// URL (e.g. https://oshpazim.uz). Canonical, hreflang and og:image are built on it. See web/landing/.env.example.',
+      'PUBLIC_SITE_URL is required: the public origin, an absolute https:// URL (e.g. https://preppa.uz). Canonical, hreflang and og:image are built on it. See web/landing/.env.example.',
     )
   }
   let parsed: URL
   try {
     parsed = new URL(siteRaw)
   } catch {
-    throw new LandingConfigError(`PUBLIC_SITE_URL "${siteRaw}" is not an absolute URL (e.g. https://oshpazim.uz).`)
+    throw new LandingConfigError(`PUBLIC_SITE_URL "${siteRaw}" is not an absolute URL (e.g. https://preppa.uz).`)
   }
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    throw new LandingConfigError(`PUBLIC_SITE_URL "${siteRaw}" must be an http(s) URL (e.g. https://oshpazim.uz).`)
+    throw new LandingConfigError(`PUBLIC_SITE_URL "${siteRaw}" must be an http(s) URL (e.g. https://preppa.uz).`)
   }
   const siteUrl = parsed.origin
 

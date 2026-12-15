@@ -1,4 +1,4 @@
-#:project ../../src/Infrastructure/Oshpazim.Infrastructure.csproj
+#:project ../../src/Infrastructure/Preppa.Infrastructure.csproj
 #:property PublishAot=false
 
 // Dev only. Registers a real BotFather test bot as a cook's bot in the LOCAL database, without the managed bot
@@ -20,12 +20,12 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Oshpazim.Domain.Cooks;
-using Oshpazim.Domain.Users;
-using Oshpazim.Infrastructure;
-using Oshpazim.Infrastructure.Persistence;
-using Oshpazim.Infrastructure.Persistence.Tenancy;
-using Oshpazim.Infrastructure.Telegram;
+using Preppa.Domain.Cooks;
+using Preppa.Domain.Users;
+using Preppa.Infrastructure;
+using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Telegram;
 
 var options = ParseArgs(args);
 if (options is null)
@@ -91,7 +91,7 @@ await using var services = new ServiceCollection()
 
 // No tenant is set in this scope: like other platform code it reads across cooks explicitly.
 await using var scope = services.CreateAsyncScope();
-var db = scope.ServiceProvider.GetRequiredService<OshpazimDbContext>();
+var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
 var protector = scope.ServiceProvider.GetRequiredService<IBotTokenProtector>();
 
 // A fake owner id keeps the tester a pure customer; pass your own id to also get the cook role.
