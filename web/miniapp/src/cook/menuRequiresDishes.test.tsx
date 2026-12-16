@@ -5,7 +5,7 @@ import { ApiError } from '../api/client.ts'
 import { en } from '../i18n/en.ts'
 import { ru } from '../i18n/ru.ts'
 import { uz } from '../i18n/uz.ts'
-import { doneChecklist, menu, plov, today } from '../test/fixtures.ts'
+import { dishRow, doneChecklist, menu, plov, today } from '../test/fixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCook } from '../test/renderCook.tsx'
 
@@ -150,6 +150,61 @@ describe('Menu requires dishes', () => {
     expect(await screen.findByText("Avval taom qo'shing")).toBeInTheDocument()
   })
 
+  it('a draft whose every dish is archived: rows stay listed with "Arxivda" under the warning with the archive hint', async () => {
+    const draft = menu({
+      id: 12,
+      date: '2026-12-17',
+      items: [dishRow({ id: 11, dishId: 1, name: 'Plov', category: 'second_course', price: 30000, archived: true })],
+    })
+    const { api } = fakeApi({ 'GET /api/cook/menus/12': draft, 'GET /api/cook/groups': [] })
+
+    renderCook(api, { name: 'menu', id: 12 })
+
+    const warning = (await screen.findByText("Menyuda taom yo'q")).closest('[role="alert"]')!
+    expect(warning).toHaveTextContent("Menyudagi taom va setlar arxivda. Ularni arxivdan tiklang yoki menyuga boshqa taom qo'shing.")
+    const row = screen.getByRole('listitem', { name: 'Plov' })
+    expect(within(row).getByText('Arxivda')).toBeInTheDocument()
+  })
+
+  it('a draft with one live and one archived dish: no warning, only the archived row is marked', async () => {
+    const draft = menu({
+      id: 12,
+      date: '2026-12-17',
+      items: [
+        dishRow({ id: 11, dishId: 1, name: 'Plov', category: 'second_course', price: 30000, archived: true }),
+        dishRow({ id: 12, dishId: 2, name: "Lag'mon", category: 'second_course', price: 28000 }),
+      ],
+    })
+    const { api } = fakeApi({ 'GET /api/cook/menus/12': draft, 'GET /api/cook/groups': [] })
+
+    renderCook(api, { name: 'menu', id: 12 })
+
+    expect(await screen.findByRole('heading', { name: 'Taomlar' })).toBeInTheDocument()
+    expect(screen.queryByText("Menyuda taom yo'q")).not.toBeInTheDocument()
+    expect(within(screen.getByRole('listitem', { name: 'Plov' })).getByText('Arxivda')).toBeInTheDocument()
+    expect(within(screen.getByRole('listitem', { name: "Lag'mon" })).queryByText('Arxivda')).not.toBeInTheDocument()
+  })
+
+  it('copy-last refused with no_dishes (a stale catalog): the dishes reload and the card replaces the buttons', async () => {
+    const user = userEvent.setup()
+    let dishes = [plov]
+    const { api } = fakeApi({
+      'GET /api/cook/menus': [],
+      'GET /api/cook/dishes': () => dishes,
+      'GET /api/cook/dishes?archived=true': [archivedPlov],
+      'POST /api/cook/menus/copy-last': () => {
+        dishes = []
+        throw new ApiError(400, { code: 'no_dishes' })
+      },
+    })
+
+    renderCook(api, { name: 'menus' })
+    await user.click(await screen.findByRole('button', { name: 'Oxirgi menyuni nusxalash' }))
+
+    expect(await screen.findByText("Barcha taomlaringiz arxivda. Arxivdan taomni tiklang yoki yangi taom qo'shing.")).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Oxirgi menyuni nusxalash' })).not.toBeInTheDocument()
+  })
+
   it('a draft with a dish has no warning', async () => {
     const { api } = fakeApi({ 'GET /api/cook/menus/5': menu(), 'GET /api/cook/groups': [] })
 
@@ -160,7 +215,7 @@ describe('Menu requires dishes', () => {
   })
 
   it('the new texts and the no_dishes code exist in uz, ru and en', () => {
-    const keys = ['menuNeedsDishesTitle', 'menuNeedsDishesHint', 'menuNeedsDishesArchivedHint', 'menuNoItems', 'draftNoItemsTitle', 'draftNoItemsHint', 'code_no_dishes']
+    const keys = ['menuNeedsDishesTitle', 'menuNeedsDishesHint', 'menuNeedsDishesArchivedHint', 'menuNoItems', 'draftNoItemsTitle', 'draftNoItemsHint', 'draftArchivedItemsHint', 'code_no_dishes']
     for (const dictionary of [uz, ru, en] as Record<string, string>[]) {
       for (const key of keys) expect(dictionary[key], key).toBeTruthy()
     }

@@ -175,6 +175,7 @@ export function TodayScreen() {
       {today.isPending && <Loading />}
       <ErrorText error={today.error} onRetry={() => void today.refetch()} />
       {today.data && !today.data.menu && today.data.next && <UpcomingToday next={today.data.next} today={today.data.date} />}
+      {noMenu && catalog.active.isPending && <Loading />}
       {noMenu && <ErrorText error={catalog.active.error} onRetry={() => void catalog.active.refetch()} />}
       {noMenu && catalog.none && <NoDishesState allArchived={catalog.allArchived} />}
       {noMenu && catalog.active.data && catalog.active.data.length > 0 && (

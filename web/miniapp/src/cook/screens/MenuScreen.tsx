@@ -100,6 +100,12 @@ function ItemRow({ menu, item }: { menu: Menu; item: MenuItem }) {
                 <StatusPill tone="accent">{t('setPill')}</StatusPill>
               </>
             )}
+            {item.archived && (
+              <>
+                {' '}
+                <StatusPill tone="warning">{t('archived')}</StatusPill>
+              </>
+            )}
           </strong>
           {!hidden && <span className="font-semibold tabular-nums">{t('sum', { sum: money(item.price) })}</span>}
         </div>
@@ -273,8 +279,10 @@ export function MenuScreen({ id, groupIds }: { id: number; groupIds?: number[] }
   const sets = data.items.filter((item) => item.kind === 'set')
   const listedDishes = data.items.filter((item) => item.kind === 'dish' && item.listed)
   const hiddenRows = data.items.filter((item) => item.kind === 'dish' && !item.listed)
-  // A draft that sells nothing (an old empty one, or its last item removed): a warning instead of empty sections.
-  const sellsNothing = draft && sets.length === 0 && listedDishes.length === 0
+  // A draft with no dish or set row (an old empty one, or its last item removed): a warning instead of empty sections.
+  const empty = draft && sets.length === 0 && listedDishes.length === 0
+  // The publish check counts only rows that can still be sold: archived ones stay listed with their mark, under the warning.
+  const sellsNothing = draft && !sets.some((item) => !item.archived) && !listedDishes.some((item) => !item.archived)
 
   return (
     <Screen
@@ -297,7 +305,7 @@ export function MenuScreen({ id, groupIds }: { id: number; groupIds?: number[] }
         {data.status === 'scheduled' && data.publishAt && <p>{t('scheduledFor', { time: time(data.publishAt) })}</p>}
       </Section>
       {data.status === 'open' && <AcceptanceSection menu={data} />}
-      {data.sellMode !== 'separate' && !sellsNothing && (
+      {data.sellMode !== 'separate' && !empty && (
         <Section title={t('menuSets')}>
           <ul className={listClass}>
             {sets.map((item) => (
@@ -307,7 +315,7 @@ export function MenuScreen({ id, groupIds }: { id: number; groupIds?: number[] }
           {changeable && !draft && <AddSet menu={data} />}
         </Section>
       )}
-      {data.sellMode !== 'sets' && !sellsNothing && (
+      {data.sellMode !== 'sets' && !empty && (
         <Section title={t('menuDishes')}>
           <ul className={listClass}>
             {listedDishes.map((item) => (
@@ -331,7 +339,7 @@ export function MenuScreen({ id, groupIds }: { id: number; groupIds?: number[] }
         <Section>
           <div role="alert" className="rounded-control bg-warning/15 px-4 py-3">
             <b className="block">{t('draftNoItemsTitle')}</b>
-            <p className="mt-1 text-sm text-tg-hint">{t('draftNoItemsHint')}</p>
+            <p className="mt-1 text-sm text-tg-hint">{t(empty ? 'draftNoItemsHint' : 'draftArchivedItemsHint')}</p>
           </div>
         </Section>
       )}

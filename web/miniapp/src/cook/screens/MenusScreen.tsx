@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '../../api/client.ts'
 import type { CopiedMenu } from '../../api/types.ts'
 import { addDays, date, tashkentToday, time } from '../../format.ts'
@@ -21,8 +22,14 @@ export function MenusScreen() {
   const navigation = useNavigation()
   const menus = useMenus()
   const catalog = useDishCatalog()
+  const client = useQueryClient()
   const copy = useSave(
-    () => api.post<CopiedMenu>('/api/cook/menus/copy-last', { date: addDays(tashkentToday(), 1) }),
+    () =>
+      api.post<CopiedMenu>('/api/cook/menus/copy-last', { date: addDays(tashkentToday(), 1) }).catch((error: unknown) => {
+        // The cached catalog was stale (the last dish archived elsewhere): reload it, so the card replaces the buttons.
+        if (error instanceof ApiError && error.code === 'no_dishes') void client.invalidateQueries({ queryKey: ['dishes'] })
+        throw error
+      }),
     [keys.menus, keys.start],
     (copied) => navigation.push({ name: 'menu', id: copied.menu.id, groupIds: copied.groupIds }),
   )

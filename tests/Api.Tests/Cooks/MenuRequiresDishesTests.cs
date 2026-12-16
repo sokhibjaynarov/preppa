@@ -203,6 +203,32 @@ public sealed class MenuRequiresDishesTests(ApiPostgresFixture fixture)
         Assert.Equal(MenuStatus.Open, (await api.PostAsync<MenuResponse>($"/api/cook/menus/{draft.Id}/publish", new { groupIds = Array.Empty<long>() })).Status);
     }
 
+    // ---- GET /api/cook/menus/{id}: the archived mark ----
+
+    [Fact]
+    public async Task Get_MarksTheRowsThePublishCheckSkips_AsArchived()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var c = await CatalogAsync(api);
+        var draft = await api.PostAsync<MenuResponse>(
+            "/api/cook/menus", Body(Tomorrow, "mixed", S(c.SetA, 40_000), S(c.SetB, 42_000), D(c.Salad, 8_000)));
+        await api.PostAsync<DishResponse>($"/api/cook/dishes/{c.Bread}/archive", new { }); // set A holds Non
+        await api.PostAsync<SetResponse>($"/api/cook/sets/{c.SetB}/archive", new { });
+        await api.PostAsync<DishResponse>($"/api/cook/dishes/{c.Salad}/archive", new { });
+
+        var menu = await api.GetAsync<MenuResponse>($"/api/cook/menus/{draft.Id}");
+
+        Assert.True(Assert.Single(menu.Items, item => item.SetId == c.SetA).Archived);
+        Assert.True(Assert.Single(menu.Items, item => item.SetId == c.SetB).Archived);
+        Assert.True(Assert.Single(menu.Items, item => item.DishId == c.Salad && item.Listed).Archived);
+        Assert.False(Assert.Single(menu.Items, item => item.DishId == c.Palov).Archived); // a hidden row of a live dish
+        Assert.Equal(NoItems, await PublishAsync(api, draft.Id));
+
+        await api.PostAsync<DishResponse>($"/api/cook/dishes/{c.Bread}/restore", new { });
+        var restored = await api.GetAsync<MenuResponse>($"/api/cook/menus/{draft.Id}");
+        Assert.False(Assert.Single(restored.Items, item => item.SetId == c.SetA).Archived);
+    }
+
     // ---- "Oshpaz nomidan kirish" ----
 
     [Fact]

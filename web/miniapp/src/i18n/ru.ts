@@ -117,6 +117,7 @@ export const ru: Record<MessageKey, string> = {
   menuNoItems: 'Добавьте в меню хотя бы одно блюдо или сет',
   draftNoItemsTitle: 'В меню нет блюд',
   draftNoItemsHint: 'Чтобы опубликовать, добавьте в меню хотя бы одно блюдо или сет.',
+  draftArchivedItemsHint: 'Блюда и сеты в меню в архиве. Восстановите их из архива или добавьте в меню другое блюдо.',
   copyLast: 'Скопировать последнее меню',
   newMenu: 'Новое меню',
   menuTitle: 'Меню на {date}',

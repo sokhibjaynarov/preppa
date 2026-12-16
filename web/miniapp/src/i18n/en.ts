@@ -117,6 +117,7 @@ export const en: Record<MessageKey, string> = {
   menuNoItems: 'Add at least one dish or set to the menu',
   draftNoItemsTitle: 'No dishes on the menu',
   draftNoItemsHint: 'To publish, add at least one dish or set to the menu.',
+  draftArchivedItemsHint: 'The dishes and sets on this menu are archived. Restore them from the archive or add another dish to the menu.',
   copyLast: 'Copy last menu',
   newMenu: 'New menu',
   menuTitle: 'Menu for {date}',

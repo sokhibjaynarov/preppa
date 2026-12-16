@@ -115,6 +115,7 @@ export const uz = {
   menuNoItems: "Menyuga kamida bitta taom yoki set qo'shing",
   draftNoItemsTitle: "Menyuda taom yo'q",
   draftNoItemsHint: "E'lon qilish uchun menyuga kamida bitta taom yoki set qo'shing.",
+  draftArchivedItemsHint: "Menyudagi taom va setlar arxivda. Ularni arxivdan tiklang yoki menyuga boshqa taom qo'shing.",
   copyLast: 'Oxirgi menyuni nusxalash',
   newMenu: 'Yangi menyu',
   menuTitle: '{date} menyusi',
