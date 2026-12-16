@@ -104,6 +104,9 @@ function ItemRow({ menu, item }: { menu: Menu; item: MenuItem }) {
           {!hidden && <span className="font-semibold tabular-nums">{t('sum', { sum: money(item.price) })}</span>}
         </div>
         {item.kind === 'set' && <small className="text-[13px] text-tg-hint">{componentsText(item.components)}</small>}
+        {!hidden && item.bonuses && item.bonuses.length > 0 && (
+          <small className="text-[13px] font-semibold text-success">+ {item.bonuses.map((bonus) => bonus.name).join(', ')}</small>
+        )}
         <small className="text-[13px] text-tg-hint">{sold}</small>
         {item.remaining !== null && item.remaining !== undefined && item.remaining > 0 && item.kind === 'set' && (
           <small className="text-[13px] text-tg-hint">{t('setRemaining', { count: String(item.remaining) })}</small>

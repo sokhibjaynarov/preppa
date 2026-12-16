@@ -13,8 +13,12 @@ namespace Preppa.Api.Cooks;
 /// </summary>
 internal static class CookMenuRows
 {
-    /// <summary>The planned rows; <see cref="Compositions"/> holds each set row's copied composition.</summary>
-    internal sealed record Plan(List<DailyMenuItem> Rows, Dictionary<DailyMenuItem, List<(long DishId, int Qty)>> Compositions);
+    /// <summary>
+    /// The planned rows; <see cref="Compositions"/> holds each set row's copied composition, <see cref="Bonuses"/> each
+    /// listed row's bonus ids in order (cook bonuses, 2026-12-16).
+    /// </summary>
+    internal sealed record Plan(
+        List<DailyMenuItem> Rows, Dictionary<DailyMenuItem, List<(long DishId, int Qty)>> Compositions, Dictionary<DailyMenuItem, List<long>> Bonuses);
 
     /// <summary>Either the plan, a field validation problem, or a coded problem.</summary>
     internal sealed record Outcome(Plan? Plan, Dictionary<string, string[]>? Errors, ProblemHttpResult? Problem);
@@ -39,9 +43,14 @@ internal static class CookMenuRows
             : null;
     }
 
-    /// <summary>Validates <paramref name="items"/> against <paramref name="mode"/> and the catalog and plans the rows.</summary>
+    /// <summary>
+    /// Validates <paramref name="items"/> against <paramref name="mode"/> and the catalog and plans the rows. A listed row
+    /// without <c>bonusIds</c> takes its dish's or set's bonuses from the last menu before <paramref name="date"/> (the
+    /// menu's date when null).
+    /// </summary>
     public static async Task<Outcome> PlanAsync(
-        PreppaDbContext db, DailyMenu menu, MenuSellMode mode, IReadOnlyList<MenuItemRequest> items, CancellationToken cancellationToken)
+        PreppaDbContext db, DailyMenu menu, MenuSellMode mode, IReadOnlyList<MenuItemRequest> items, CancellationToken cancellationToken,
+        DateOnly? date = null)
     {
         if (CheckKinds(mode, items) is { } kindProblem)
         {
@@ -94,9 +103,20 @@ internal static class CookMenuRows
             errors["items.portionLimit"] = [$"Empty (no limit) or 1–{CookDishEndpoints.MaxLimit}."];
         }
 
+        if (MenuBonuses.FieldError(items) is { } bonusError)
+        {
+            errors["items.bonusIds"] = [bonusError];
+        }
+
         if (errors.Count > 0)
         {
             return new Outcome(null, errors, null);
+        }
+
+        var keepArchived = await MenuBonuses.ArchivedOnMenuAsync(db, menu.Id, cancellationToken);
+        if (await MenuBonuses.CheckIdsAsync(db, items, keepArchived, cancellationToken) is { } bonusProblem)
+        {
+            return new Outcome(null, null, bonusProblem);
         }
 
         var compositions = await CatalogCompositionsAsync(db, setIds, cancellationToken);
@@ -109,15 +129,25 @@ internal static class CookMenuRows
         var listedById = listed.ToDictionary(item => item.DishId!.Value);
         var hiddenById = hidden.DistinctBy(item => item.DishId).ToDictionary(item => item.DishId!.Value);
 
-        var plan = new Plan([], []);
+        (Dictionary<long, List<long>> Dishes, Dictionary<long, List<long>> Sets) defaults = items.Any(item => item.BonusIds is null && (IsSet(item) || item.Listed != false))
+            ? await MenuBonuses.DefaultsAsync(db, date ?? menu.Date, cancellationToken)
+            : ([], []);
+        var plan = new Plan([], [], []);
         foreach (var item in setItems)
         {
             var row = NewRow(menu, setId: item.SetId, dishId: null, item.Price, item.PortionLimit, listedRow: true);
             plan.Rows.Add(row);
             plan.Compositions[row] = compositions[item.SetId!.Value].Select(component => (component.DishId, component.Qty)).ToList();
+            plan.Bonuses[row] = item.BonusIds ?? defaults.Sets.GetValueOrDefault(item.SetId!.Value) ?? [];
         }
 
-        plan.Rows.AddRange(listed.Select(item => NewRow(menu, null, item.DishId, item.Price, item.PortionLimit, listedRow: true)));
+        foreach (var item in listed)
+        {
+            var row = NewRow(menu, null, item.DishId, item.Price, item.PortionLimit, listedRow: true);
+            plan.Rows.Add(row);
+            plan.Bonuses[row] = item.BonusIds ?? defaults.Dishes.GetValueOrDefault(item.DishId!.Value) ?? [];
+        }
+
         foreach (var (dishId, price) in catalogPrices.Where(component => !listedById.ContainsKey(component.Key)))
         {
             plan.Rows.Add(NewRow(menu, null, dishId, price, hiddenById.GetValueOrDefault(dishId)?.PortionLimit, listedRow: false));
@@ -126,22 +156,24 @@ internal static class CookMenuRows
         return new Outcome(plan, null, null);
     }
 
-    /// <summary>Inserts the planned rows, then their composition copies (they need the set rows' ids).</summary>
+    /// <summary>Inserts the planned rows, then their composition copies and bonus links (they need the rows' ids).</summary>
     public static async Task SaveAsync(PreppaDbContext db, Plan plan, CancellationToken cancellationToken)
     {
         db.DailyMenuItems.AddRange(plan.Rows);
         await db.SaveChangesAsync(cancellationToken);
-        db.DailyMenuSetItems.AddRange(plan.Compositions.SelectMany(pair => pair.Value.Select(component => new DailyMenuSetItem
+        db.DailyMenuSetItems.AddRange(plan.Compositions.Where(pair => plan.Rows.Contains(pair.Key)).SelectMany(pair => pair.Value.Select(component => new DailyMenuSetItem
         {
             CookId = pair.Key.CookId, MenuItemId = pair.Key.Id, DishId = component.DishId, Qty = component.Qty,
         })));
+        db.MenuItemBonuses.AddRange(plan.Rows.SelectMany(row => MenuBonuses.NewLinks(row, plan.Bonuses.GetValueOrDefault(row) ?? [])));
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    /// <summary>Removes every row of a draft menu: composition copies first (foreign keys are Restrict).</summary>
+    /// <summary>Removes every row of a draft menu: composition copies and bonus links first (foreign keys are Restrict).</summary>
     public static async Task DeleteAllAsync(PreppaDbContext db, long menuId, CancellationToken cancellationToken)
     {
         var rowIds = db.DailyMenuItems.Where(item => item.MenuId == menuId).Select(item => item.Id);
+        await MenuBonuses.DeleteAsync(db, rowIds, cancellationToken);
         await db.DailyMenuSetItems.Where(component => rowIds.Contains(component.MenuItemId)).ExecuteDeleteAsync(cancellationToken);
         await db.DailyMenuItems.Where(item => item.MenuId == menuId).ExecuteDeleteAsync(cancellationToken);
     }

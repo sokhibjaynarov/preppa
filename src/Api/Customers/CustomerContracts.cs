@@ -160,7 +160,8 @@ public sealed record CustomerMenuItemResponse(
     List<CustomerSetComponent>? Components = null,
     long? SeparateSum = null,
     long? Saving = null,
-    string? SoldOutReason = null);
+    string? SoldOutReason = null,
+    List<string>? Bonuses = null);
 
 /// <summary>One day chip of the customer's menu screen: a published menu from today on (or an earlier one still open).</summary>
 /// <param name="AcceptingOrders">Open and before the deadline, by the server's clock.</param>
@@ -205,7 +206,7 @@ public sealed record CustomerChangeOrderRequest(
 /// <param name="Components">A set line's composition (the menu's copy); null on a dish line.</param>
 public sealed record CustomerOrderItemResponse(
     long MenuItemId, long? DishId, string Name, int Qty, long UnitPrice, long LineTotal,
-    MenuItemKind Kind = MenuItemKind.Dish, long? SetId = null, List<MenuSetComponentResponse>? Components = null);
+    MenuItemKind Kind = MenuItemKind.Dish, long? SetId = null, List<MenuSetComponentResponse>? Components = null, List<string>? Bonuses = null);
 
 /// <param name="Editable">Accepted, and the menu still takes orders: the customer may change or cancel it.</param>
 /// <param name="AddressId">Null on pickup: <paramref name="Address"/> is then the pickup place.</param>

@@ -28,7 +28,7 @@ describe('Bonuslar: the catalog', () => {
     await user.click(await screen.findByRole('radio', { name: 'Bonuslar' }))
 
     const row = await screen.findByRole('button', { name: /Non/ })
-    expect(within(row).getByRole('img')).toHaveAttribute('src', 'https://img.test/non.webp')
+    expect(row.querySelector('img')).toHaveAttribute('src', 'https://img.test/non.webp') // the thumb is decorative (alt="")
     expect(within(screen.getByRole('button', { name: /Salat/ })).getByText('S')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: "Bonus qo'shish" })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: "Arxivni ko'rsatish" }))
@@ -115,7 +115,7 @@ describe('Bonuslar: the menu form', () => {
     await user.click(within(chips).getByRole('button', { name: 'Qahva' }))
     await user.click(within(chips).getByRole('button', { name: 'Non' }))
     await user.click(screen.getByRole('checkbox', { name: /Salat/ }))
-    expect(within(screen.getByRole('group', { name: 'Salat: bonuslar' })).getAllByRole('button', { pressed: true })).toHaveLength(0)
+    expect(within(screen.getByRole('group', { name: 'Salat: bonuslar' })).queryAllByRole('button', { pressed: true })).toHaveLength(0)
     await user.click(screen.getByRole('button', { name: 'Saqlash' }))
 
     expect(calls.find((call) => call.method === 'POST' && call.path === '/api/cook/menus')?.body).toMatchObject({

@@ -95,6 +95,7 @@ app.MapCookGroupEndpoints();
 app.MapCookGroupLinkEndpoints();
 app.MapCookBotProfileEndpoints();
 app.MapCookDishEndpoints();
+app.MapCookBonusEndpoints();
 app.MapCookSetEndpoints();
 app.MapCookAddressEndpoints();
 app.MapCookMenuEndpoints();

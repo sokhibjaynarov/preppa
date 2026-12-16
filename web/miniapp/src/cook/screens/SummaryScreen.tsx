@@ -4,6 +4,7 @@ import { t } from '../../i18n/index.ts'
 import { MapView } from '../../map/MapView.tsx'
 import { addressDetails, placeName } from '../../ui/address.ts'
 import { componentsText } from '../../ui/sets.ts'
+import { CookBonusLine } from '../../ui/bonus.tsx'
 import { Hero, Stat, StatusPill } from '../../ui/display.tsx'
 import { Button, Empty, ErrorText, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { keys, useMenu, useMenuSummary, useSave } from '../queries.ts'
@@ -63,6 +64,7 @@ function PackingOrder({ order }: { order: SummaryOrder }) {
           </small>
         ))}
       {order.comment && <small className="text-[13px]">{t('summaryComment', { comment: order.comment })}</small>}
+      <CookBonusLine counts={order.bonuses} />
     </li>
   )
 }
@@ -114,6 +116,7 @@ export function SummaryScreen({ menuId }: { menuId: number }) {
                     </li>
                   ))}
                 </ul>
+                <CookBonusLine total counts={data.bonuses} />
               </Section>
               <Section title={t('summaryPacking')} labelled>
                 {data.addresses.map((address) => (

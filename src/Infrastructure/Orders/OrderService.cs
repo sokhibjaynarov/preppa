@@ -274,7 +274,7 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
 
             db.Orders.Add(order);
             await db.SaveChangesAsync(cancellationToken);
-            db.OrderItems.AddRange(NewItems(order, request.Lines, prices));
+            await AddLinesAsync(order, request.Lines, prices, kept: null, cancellationToken);
             if (late && order.Total > 0)
             {
                 // The menu's charges were written when it closed; a late order is charged now.
@@ -465,8 +465,8 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
             return await SoldOutAsync(menu.Id, soldOut, request.Lines, cancellationToken);
         }
 
-        db.OrderItems.RemoveRange(oldItems);
-        db.OrderItems.AddRange(NewItems(order, request.Lines, prices));
+        var kept = await RemoveLinesAsync(oldItems, cancellationToken);
+        await AddLinesAsync(order, request.Lines, prices, kept, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
 
         var result = new OrderResult { Order = order };
@@ -707,8 +707,8 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
             PaymentReceipts.RejectBySystem(receipt, clock.GetUtcNow());
         }
 
-        db.OrderItems.RemoveRange(oldItems);
-        db.OrderItems.AddRange(NewItems(order, request.Lines, prices));
+        var kept = await RemoveLinesAsync(oldItems, cancellationToken);
+        await AddLinesAsync(order, request.Lines, prices, kept, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
 
         var result = new OrderResult { Order = order, AfterClose = true, PreviousTotal = previous, Refunded = refunded };
@@ -991,6 +991,71 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
         order.Subtotal = lines.Sum(line => line.Qty * prices[line.MenuItemId]);
         order.Discount = Math.Min(order.Discount, order.Subtotal + order.DeliveryFee);
         order.Total = order.Subtotal + order.DeliveryFee - order.Discount;
+    }
+
+    /// <summary>
+    /// Writes the order's lines and (cook bonuses, SPEC 2026-12-16 §1.14) each line's copy of its menu row's bonuses, by
+    /// name, in the cook's order. A line whose menu row was on the order before keeps its earlier copy
+    /// (<paramref name="kept"/>); a new line takes the menu row's bonuses as they are now. The lines are saved (their
+    /// ids are needed); the copies are added for the caller's next save.
+    /// </summary>
+    private async Task AddLinesAsync(
+        Order order,
+        IReadOnlyList<OrderLine> lines,
+        Dictionary<long, long> prices,
+        IReadOnlyDictionary<long, List<OrderItemBonus>>? kept,
+        CancellationToken cancellationToken)
+    {
+        var items = NewItems(order, lines, prices).ToList();
+        db.OrderItems.AddRange(items);
+        await db.SaveChangesAsync(cancellationToken);
+
+        var fresh = items.Select(item => item.MenuItemId).Where(id => kept is null || !kept.ContainsKey(id)).Distinct().ToList();
+        var current = fresh.Count == 0
+            ? []
+            : (await db.MenuItemBonuses.AsNoTracking()
+                .Where(link => fresh.Contains(link.MenuItemId))
+                .Join(db.BonusItems.AsNoTracking(), link => link.BonusItemId, bonus => bonus.Id, (link, bonus) => new
+                {
+                    link.MenuItemId, link.BonusItemId, bonus.Name, link.Position,
+                })
+                .ToListAsync(cancellationToken))
+            .Select(row => (row.MenuItemId, Copy: new OrderItemBonus { Name = row.Name, BonusItemId = row.BonusItemId, Position = row.Position }))
+            .ToList();
+        foreach (var item in items)
+        {
+            var copies = kept is not null && kept.TryGetValue(item.MenuItemId, out var earlier)
+                ? earlier
+                : current.Where(row => row.MenuItemId == item.MenuItemId).Select(row => row.Copy).ToList();
+            db.OrderItemBonuses.AddRange(copies.OrderBy(copy => copy.Position).Select(copy => new OrderItemBonus
+            {
+                CookId = order.CookId,
+                OrderItemId = item.Id,
+                BonusItemId = copy.BonusItemId,
+                Name = copy.Name,
+                Position = copy.Position,
+            }));
+        }
+    }
+
+    /// <summary>
+    /// Removes an order's lines (a change rewrites them) and their bonus copies first (foreign keys are Restrict); returns
+    /// each removed line's copy by menu row, so a line that stays keeps it (an empty list: it had none).
+    /// </summary>
+    private async Task<Dictionary<long, List<OrderItemBonus>>> RemoveLinesAsync(List<OrderItem> oldItems, CancellationToken cancellationToken)
+    {
+        var ids = oldItems.Select(item => item.Id).ToList();
+        var copies = await db.OrderItemBonuses.AsNoTracking().Where(copy => ids.Contains(copy.OrderItemId)).ToListAsync(cancellationToken);
+        var kept = oldItems.GroupBy(item => item.MenuItemId).ToDictionary(
+            group => group.Key,
+            group => copies.Where(copy => group.Any(item => item.Id == copy.OrderItemId)).ToList());
+        if (copies.Count > 0)
+        {
+            await db.OrderItemBonuses.Where(copy => ids.Contains(copy.OrderItemId)).ExecuteDeleteAsync(cancellationToken);
+        }
+
+        db.OrderItems.RemoveRange(oldItems);
+        return kept;
     }
 
     private static IEnumerable<OrderItem> NewItems(Order order, IReadOnlyList<OrderLine> lines, Dictionary<long, long> prices) =>

@@ -23,7 +23,11 @@ namespace Preppa.Api.Cooks;
 /// Dishes only. False: the "Porsiya limitlari" row of a set component (its limit; the price is the catalog's). Null or
 /// true: sold on its own.
 /// </param>
-public sealed record MenuItemRequest(long? DishId, long Price, int? PortionLimit, long? SetId = null, bool? Listed = null);
+/// <param name="BonusIds">
+/// Cook bonuses (2026-12-16): the row's bonuses in order; null takes the dish's or set's last choice (auto-fill), [] none.
+/// Never on a hidden row.
+/// </param>
+public sealed record MenuItemRequest(long? DishId, long Price, int? PortionLimit, long? SetId = null, bool? Listed = null, List<long>? BonusIds = null);
 
 /// <param name="Deadline">Asia/Tashkent wall time on <paramref name="Date"/>; stored as a UTC instant.</param>
 public sealed record MenuRequest(
@@ -68,7 +72,8 @@ public sealed record MenuItemResponse(
     bool Listed,
     List<MenuSetComponentResponse> Components,
     int? Remaining = null,
-    string? SoldOutReason = null);
+    string? SoldOutReason = null,
+    List<MenuBonusResponse>? Bonuses = null);
 
 public sealed record MenuPostResponse(long GroupId, string Title, MenuPostStatus Status, string? Error);
 
@@ -205,7 +210,7 @@ public static class CookMenuEndpoints
                 }
 
                 var sellMode = request.SellMode ?? menu.SellMode;
-                var outcome = await CookMenuRows.PlanAsync(db, menu, sellMode, request.Items ?? [], cancellationToken);
+                var outcome = await CookMenuRows.PlanAsync(db, menu, sellMode, request.Items ?? [], cancellationToken, request.Date);
                 if (outcome.Errors is { } itemErrors)
                 {
                     return TypedResults.ValidationProblem(itemErrors);
@@ -311,14 +316,17 @@ public static class CookMenuEndpoints
     private static async Task<List<MenuItemRequest>> CopiedItemsAsync(PreppaDbContext db, long sourceMenuId, CancellationToken cancellationToken)
     {
         var rows = await ItemsQuery(db).Where(row => row.Item.MenuId == sourceMenuId).OrderBy(row => row.Item.Id).ToListAsync(cancellationToken);
+        var bonuses = await MenuBonuses.LinksAsync(db, [.. rows.Select(row => row.Item.Id)], activeOnly: true, cancellationToken);
         var setIds = rows.Where(row => row.Set is { Archived: false }).Select(row => row.Set!.Id).ToList();
         var compositions = await CookMenuRows.CatalogCompositionsAsync(db, setIds, cancellationToken);
         var usable = compositions.Where(pair => pair.Value.Count > 0 && pair.Value.All(component => !component.Archived)).Select(pair => pair.Key).ToHashSet();
         return rows
             .Where(row => row.Set is null ? row.Dish is { Archived: false } : usable.Contains(row.Set.Id))
             .Select(row => row.Set is not null
-                ? new MenuItemRequest(null, row.Item.Price, row.Item.PortionLimit, SetId: row.Set.Id)
-                : new MenuItemRequest(row.Item.DishId, row.Item.Price, row.Item.PortionLimit, Listed: row.Item.Listed ? null : false))
+                ? new MenuItemRequest(null, row.Item.Price, row.Item.PortionLimit, SetId: row.Set.Id, BonusIds: [.. bonuses[row.Item.Id].Select(bonus => bonus.Id)])
+                : new MenuItemRequest(
+                    row.Item.DishId, row.Item.Price, row.Item.PortionLimit, Listed: row.Item.Listed ? null : false,
+                    BonusIds: row.Item.Listed ? [.. bonuses[row.Item.Id].Select(bonus => bonus.Id)] : null))
             .ToList();
     }
 
@@ -363,6 +371,12 @@ public static class CookMenuEndpoints
         {
             return notPublishable;
         }
+
+        // Cook bonuses: an archived bonus still on the draft goes now; after publishing the bonuses are fixed, like prices.
+        var menuRowIds = db.DailyMenuItems.Where(item => item.MenuId == menu.Id).Select(item => item.Id);
+        await db.MenuItemBonuses
+            .Where(link => menuRowIds.Contains(link.MenuItemId) && db.BonusItems.Any(bonus => bonus.Id == link.BonusItemId && bonus.Archived))
+            .ExecuteDeleteAsync(cancellationToken);
 
         var groupIds = (request.GroupIds ?? []).Distinct().ToList();
         var postable = await db.TgGroups
@@ -529,16 +543,32 @@ public static class CookMenuEndpoints
             return new AddResult(0, errors);
         }
 
+        if (MenuBonuses.FieldError([request]) is { } bonusError)
+        {
+            return new AddResult(0, new Dictionary<string, string[]> { ["bonusIds"] = [bonusError] });
+        }
+
+        if (await MenuBonuses.CheckIdsAsync(db, [request], new HashSet<long>(), cancellationToken) is { } bonusProblem)
+        {
+            return new AddResult(0, Problem: bonusProblem);
+        }
+
         var existing = await db.DailyMenuItems.FirstOrDefaultAsync(item => item.MenuId == menu.Id && item.DishId == request.DishId, cancellationToken);
         if (existing is { Listed: true })
         {
             return new AddResult(0, Problem: CookProblems.Conflict("dish_on_menu", "This dish is already on the menu."));
         }
 
+        // Cook bonuses: the cook's choice, else the dish's last one (auto-fill), even after publishing (a new row).
+        var bonusIds = request.BonusIds
+            ?? (await MenuBonuses.DefaultsAsync(db, menu.Date, cancellationToken)).Dishes.GetValueOrDefault(request.DishId!.Value)
+            ?? [];
         if (existing is null)
         {
             var row = CookMenuRows.NewRow(menu, null, request.DishId, request.Price, request.PortionLimit, listedRow: true);
             db.DailyMenuItems.Add(row);
+            await db.SaveChangesAsync(cancellationToken);
+            db.MenuItemBonuses.AddRange(MenuBonuses.NewLinks(row, bonusIds));
             await db.SaveChangesAsync(cancellationToken);
             return new AddResult(row.Id);
         }
@@ -566,6 +596,7 @@ public static class CookMenuEndpoints
         }
 
         existing.Listed = true;
+        db.MenuItemBonuses.AddRange(MenuBonuses.NewLinks(existing, bonusIds));
         await db.SaveChangesAsync(cancellationToken);
         return new AddResult(existing.Id);
     }
@@ -712,6 +743,12 @@ public static class CookMenuEndpoints
     private static async Task<ProblemHttpResult?> DeleteDraftRowAsync(PreppaDbContext db, DailyMenu menu, DailyMenuItem item, CancellationToken cancellationToken)
     {
         var menuRowIds = db.DailyMenuItems.Where(row => row.MenuId == menu.Id).Select(row => row.Id);
+        if (item.Listed)
+        {
+            // Removed, or (a set's component) turned hidden: either way the row has no bonuses any more.
+            await MenuBonuses.DeleteAsync(db, db.DailyMenuItems.Where(row => row.Id == item.Id).Select(row => row.Id), cancellationToken);
+        }
+
         if (item.SetId is not null)
         {
             await db.DailyMenuSetItems.Where(component => component.MenuItemId == item.Id).ExecuteDeleteAsync(cancellationToken);
@@ -949,6 +986,7 @@ public static class CookMenuEndpoints
             .OrderBy(row => row.Item.SetId == null).ThenBy(row => row.Dish!.Category).ThenBy(row => row.Item.Id)
             .ToListAsync(cancellationToken);
         var components = await ComponentsAsync(db, items.Where(row => row.Set is not null).Select(row => row.Item.Id).ToList(), cancellationToken);
+        var bonuses = await MenuBonuses.LinksAsync(db, [.. items.Select(row => row.Item.Id)], activeOnly: false, cancellationToken);
         var pool = await MenuPool.LoadAsync(db, id, cancellationToken);
         var posts = await db.MenuPosts.AsNoTracking().Where(post => post.MenuId == id)
             .Join(db.TgGroups, post => post.GroupId, group => group.Id, (post, group) => new { post, group.Title })
@@ -958,15 +996,16 @@ public static class CookMenuEndpoints
 
         return new MenuResponse(
             menu.Id, menu.Date, menu.DeadlineAt, menu.DeliveryFrom, menu.DeliveryTo, menu.Status, menu.PublishAt,
-            items.Select(row => ToResponse(row, components, urls, pool.State(row.Item.Id))).ToList(), posts, menu.SellMode);
+            items.Select(row => ToResponse(row, components, bonuses, urls, pool.State(row.Item.Id))).ToList(), posts, menu.SellMode);
     }
 
     private static async Task<MenuItemResponse> LoadItemAsync(PreppaDbContext db, long itemId, ImageUrls urls, CancellationToken cancellationToken)
     {
         var row = await ItemsQuery(db).SingleAsync(row => row.Item.Id == itemId, cancellationToken);
         var components = await ComponentsAsync(db, row.Set is null ? [] : [row.Item.Id], cancellationToken);
+        var bonuses = await MenuBonuses.LinksAsync(db, [row.Item.Id], activeOnly: false, cancellationToken);
         var pool = await MenuPool.LoadAsync(db, row.Item.MenuId, cancellationToken);
-        return ToResponse(row, components, urls, pool.State(row.Item.Id));
+        return ToResponse(row, components, bonuses, urls, pool.State(row.Item.Id));
     }
 
     /// <summary>
@@ -998,7 +1037,8 @@ public static class CookMenuEndpoints
         return rows.ToLookup(row => row.MenuItemId, row => new MenuSetComponentResponse(row.DishId, row.Name, row.Qty));
     }
 
-    private static MenuItemResponse ToResponse(ItemRow row, ILookup<long, MenuSetComponentResponse> components, ImageUrls urls, PoolState state) => new(
+    private static MenuItemResponse ToResponse(
+        ItemRow row, ILookup<long, MenuSetComponentResponse> components, ILookup<long, MenuBonusResponse> bonuses, ImageUrls urls, PoolState state) => new(
         row.Item.Id,
         row.Item.DishId,
         row.Dish?.Name ?? row.Set!.Name,
@@ -1013,7 +1053,8 @@ public static class CookMenuEndpoints
         row.Item.Listed,
         components[row.Item.Id].ToList(),
         state.Remaining,
-        state.Reason);
+        state.Reason,
+        [.. bonuses[row.Item.Id]]);
 
     /// <summary>A member-init projection (not a positional record), so EF can still filter and order on it.</summary>
     private sealed class ItemRow

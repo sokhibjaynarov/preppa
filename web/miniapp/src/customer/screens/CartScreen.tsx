@@ -13,6 +13,8 @@ import { freeHint, km, quote } from '../../delivery/terms.ts'
 import { googleDirectionsUrl } from '../../courier/mapLinks.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { List, Row } from '../../ui/list.tsx'
+import { BonusNote, BonusTotals } from '../../ui/bonus.tsx'
+import { countBonuses } from '../../ui/bonusText.ts'
 import { CardDetails } from '../../ui/PaymentCard.tsx'
 import { Button, Loading, Screen, Section, Segmented, TextArea } from '../../ui/ui.tsx'
 import { cartLines, cartSubtotal, emptyCart } from '../cart.ts'
@@ -169,6 +171,7 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
                   <span className="text-[13px] text-tg-hint">
                     {t('sum', { sum: money(item.price) })} × {line.qty}
                   </span>
+                  <BonusNote names={item.bonuses} />
                   {soldOutIds.includes(item.id) && <strong className="block text-sm text-tg-danger">{soldOutLine(item.id)}</strong>}
                 </span>
                 <span className="shrink-0 font-bold">{t('sum', { sum: money(line.qty * item.price) })}</span>
@@ -267,6 +270,7 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
         )}
       </Section>
       <Section>
+        <BonusTotals counts={countBonuses(lines.map((line) => ({ qty: line.qty, bonuses: menu.items.find((item) => item.id === line.menuItemId)?.bonuses })))} />
         <p>{t('custSubtotal', { sum: money(subtotal) })}</p>
         {pickup ? (
           <p>{t('custCartPickupFree')}</p>

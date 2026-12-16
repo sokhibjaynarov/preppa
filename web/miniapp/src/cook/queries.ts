@@ -12,6 +12,9 @@ export const keys = {
   dish: (id: number) => ['dish', id] as const,
   sets: (archived: boolean) => ['sets', archived] as const,
   set: (id: number) => ['set', id] as const,
+  bonuses: (archived: boolean) => ['bonuses', archived] as const,
+  bonus: (id: number) => ['bonus', id] as const,
+  bonusDefaults: (date: string) => ['bonuses', 'defaults', date] as const,
   menus: ['menus'] as const,
   menu: (id: number) => ['menu', id] as const,
   orders: (menuId: number) => ['orders', menuId] as const,
@@ -80,6 +83,51 @@ export function useSet(id: number | undefined) {
     queryKey: keys.set(id ?? 0),
     queryFn: ({ signal }) => api.get<T.DishSet>(`/api/cook/sets/${id}`, signal),
     enabled: id !== undefined,
+  })
+}
+
+/**
+ * Cook bonuses (2026-12-16): the catalog (active, or the archive). `quiet`: a failure reads as no bonuses, so the menu
+ * form stays as it was before bonuses when the API has none (mid-deploy) or the call fails.
+ */
+export function useBonuses(archived = false, enabled = true, quiet = false) {
+  const api = useApi()
+  return useQuery({
+    queryKey: [...keys.bonuses(archived), quiet] as const,
+    queryFn: async ({ signal }) => {
+      try {
+        return await api.get<T.Bonus[]>(archived ? '/api/cook/bonuses?archived=true' : '/api/cook/bonuses', signal)
+      } catch (error) {
+        if (quiet) return []
+        throw error
+      }
+    },
+    enabled,
+  })
+}
+
+export function useBonus(id: number | undefined) {
+  const api = useApi()
+  return useQuery({
+    queryKey: keys.bonus(id ?? 0),
+    queryFn: ({ signal }) => api.get<T.Bonus>(`/api/cook/bonuses/${id}`, signal),
+    enabled: id !== undefined,
+  })
+}
+
+/** The last menu before `date`: each dish's and set's bonuses, for a newly ticked row. A failure reads as none. */
+export function useBonusDefaults(date: string, enabled: boolean) {
+  const api = useApi()
+  return useQuery({
+    queryKey: keys.bonusDefaults(date),
+    queryFn: async ({ signal }): Promise<T.BonusDefaults> => {
+      try {
+        return await api.get<T.BonusDefaults>(`/api/cook/bonus-defaults?date=${date}`, signal)
+      } catch {
+        return { dishes: {}, sets: {} }
+      }
+    },
+    enabled,
   })
 }
 

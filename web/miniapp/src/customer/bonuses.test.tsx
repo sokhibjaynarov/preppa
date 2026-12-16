@@ -18,7 +18,7 @@ describe('Bonuses on the customer menu', () => {
 
     const plovCard = (await screen.findByRole('heading', { name: 'Plov' })).closest('li')!
     expect(within(plovCard).getByText('+ Non, Salat')).toBeInTheDocument()
-    const saladCard = screen.getByRole('heading', { name: 'Salat' }).closest('li')!
+    const saladCard = screen.getByRole('heading', { name: 'Salat', level: 3 }).closest('li')!
     expect(within(saladCard).getByText('+ Qahva')).toBeInTheDocument()
     expect(screen.queryByText(/Har bir porsiyaga/)).not.toBeInTheDocument()
   })
@@ -70,7 +70,7 @@ describe('Bonuses in the cart and the order', () => {
     renderCustomer(api)
 
     await user.click(await screen.findByRole('button', { name: "Plov: qo'shish" }))
-    await user.click(screen.getByRole('button', { name: "Plov: qo'shish" }))
+    await user.click(screen.getByRole('button', { name: "Plov: bittaga ko'paytirish" }))
     await user.click(screen.getByRole('button', { name: "Salat: qo'shish" }))
     await user.click(screen.getByRole('button', { name: /Buyurtma berish/ }))
     await screen.findByRole('heading', { name: 'Savat' })

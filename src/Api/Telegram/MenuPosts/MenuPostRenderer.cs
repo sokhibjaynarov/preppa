@@ -81,11 +81,28 @@ public sealed class MenuPostRenderer(PreppaDbContext db, GroupRefs groupRefs, Ti
             .OrderBy(component => component.Id)
             .ToLookup(component => component.MenuItemId);
 
+        // Cook bonuses (2026-12-16): the same bonuses on every listed row go once under the title, else "  + ..." under each row.
+        var rowIds = items.Select(item => item.Id).ToList();
+        var bonusLinks = (await Rows(db.MenuItemBonuses).Where(link => rowIds.Contains(link.MenuItemId))
+                .Join(Rows(db.BonusItems), link => link.BonusItemId, bonus => bonus.Id, (link, bonus) => new { link.MenuItemId, link.Position, bonus.Name })
+                .ToListAsync(cancellationToken))
+            .OrderBy(link => link.Position)
+            .ToLookup(link => link.MenuItemId, link => link.Name);
+        var rowBonuses = items.ToDictionary(item => item.Id, item => string.Join(", ", bonusLinks[item.Id]));
+        var common = items.Count > 0 && rowBonuses.Values.Distinct().Count() == 1 && rowBonuses.Values.First().Length > 0
+            ? rowBonuses.Values.First()
+            : null;
+
         var closed = menu.Status != Domain.Menus.MenuStatus.Open || menu.DeadlineAt <= time.GetUtcNow();
         var title = Fill(texts, "menu_post.title", ("date", menu.Date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)));
         if (closed)
         {
             title += "\n" + Fill(texts, "menu_post.closed");
+        }
+
+        if (common is not null)
+        {
+            title += "\n" + Fill(texts, "menu_post.portion_bonus", ("bonuses", common));
         }
 
         var sections = menu.SellMode == MenuSellMode.Mixed && items.Any(item => item.IsSet) && items.Any(item => !item.IsSet);
@@ -129,6 +146,11 @@ public sealed class MenuPostRenderer(PreppaDbContext db, GroupRefs groupRefs, Ti
                     lines.Add(new PostLine(Fill(texts, "menu_post.set_items", ("items", names)), LineKind.Component));
                 }
             }
+
+            if (common is null && rowBonuses[item.Id].Length > 0)
+            {
+                lines.Add(new PostLine("  + " + rowBonuses[item.Id], LineKind.Component));
+            }
         }
 
         var times = new List<string> { Fill(texts, "menu_post.deadline", ("time", Time(menu.DeadlineAt))) };
@@ -161,7 +183,7 @@ public sealed class MenuPostRenderer(PreppaDbContext db, GroupRefs groupRefs, Ti
     {
         Item,
 
-        /// <summary>A set's "↳" composition line: dropped before any item line.</summary>
+        /// <summary>A set's "↳" composition line or a row's "  + bonuses" line: dropped before any item line.</summary>
         Component,
 
         /// <summary>"Setlar:" / "Alohida taomlar:" in a mixed menu.</summary>

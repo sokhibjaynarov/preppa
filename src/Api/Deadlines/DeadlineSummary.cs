@@ -28,11 +28,19 @@ public sealed record SummaryOrder(
     OrderFulfillment Fulfillment = OrderFulfillment.Delivery);
 
 /// <summary>An order line: a dish, or (step 17) a set with its composition copy (each dish's count in one set).</summary>
+/// <param name="Bonuses">Cook bonuses (2026-12-16): the line's copy, one per portion, in the cook's order.</param>
 public sealed record SummaryLine(
-    long MenuItemId, long? DishId, string Name, DishCategory? Category, int Qty, long? SetId, IReadOnlyList<SummaryComponent> Components)
+    long MenuItemId, long? DishId, string Name, DishCategory? Category, int Qty, long? SetId, IReadOnlyList<SummaryComponent> Components,
+    IReadOnlyList<SummaryBonus>? Bonuses = null)
 {
     public bool IsSet => SetId is not null;
 }
+
+/// <summary>A bonus of an order line's copy: its catalog id (to add up and order) and the name the order holds.</summary>
+public sealed record SummaryBonus(long BonusId, string Name);
+
+/// <summary>A bonus to pack: its name and how many (the portions that get it).</summary>
+public sealed record BonusCount(string Name, int Qty);
 
 public sealed record SummaryComponent(long DishId, string Name, DishCategory Category, int Qty);
 
@@ -88,6 +96,17 @@ public sealed record SummaryData(
                 .OrderBy(source => source.SetName is null).ThenBy(source => source.SetName, StringComparer.Ordinal)
                 .ToList()))
         .OrderBy(line => line.Category).ThenBy(line => line.Name, StringComparer.Ordinal)
+        .ToList();
+
+    /// <summary>Cook bonuses: every bonus × the portions that get it, over the live orders (from the copies), in catalog order.</summary>
+    public IReadOnlyList<BonusCount> Bonuses => CountBonuses(Orders.SelectMany(order => order.Lines));
+
+    /// <summary>The bonuses of some order lines: each bonus × the portions that get it, in catalog order, the latest name.</summary>
+    public static IReadOnlyList<BonusCount> CountBonuses(IEnumerable<SummaryLine> lines) => lines
+        .SelectMany(line => (line.Bonuses ?? []).Select(bonus => (bonus.BonusId, bonus.Name, line.Qty)))
+        .GroupBy(part => part.BonusId)
+        .OrderBy(group => group.Key)
+        .Select(group => new BonusCount(group.Last().Name, group.Sum(part => part.Qty)))
         .ToList();
 
     /// <summary>Sets sold over the live orders, by name (step 17).</summary>
@@ -162,6 +181,7 @@ public sealed class DeadlineSummary(PreppaDbContext db, BotTexts texts)
                 from set in setMatch.DefaultIfEmpty()
                 select new
                 {
+                    item.Id,
                     item.OrderId,
                     item.MenuItemId,
                     menuItem.DishId,
@@ -179,10 +199,17 @@ public sealed class DeadlineSummary(PreppaDbContext db, BotTexts texts)
                 .OrderBy(row => row.ComponentId)
                 .ToListAsync(cancellationToken))
             .ToLookup(row => row.MenuItemId, row => new SummaryComponent(row.DishId, row.Name, row.Category, row.Qty));
+        var lineIds = lineRows.Select(row => row.Id).ToList();
+        var bonuses = (await Rows(db.OrderItemBonuses)
+                .Where(copy => lineIds.Contains(copy.OrderItemId) && copy.CookId == cookId)
+                .OrderBy(copy => copy.OrderItemId).ThenBy(copy => copy.Position)
+                .Select(copy => new { copy.OrderItemId, copy.BonusItemId, copy.Name })
+                .ToListAsync(cancellationToken))
+            .ToLookup(copy => copy.OrderItemId, copy => new SummaryBonus(copy.BonusItemId, copy.Name));
         var lines = lineRows
             .OrderBy(row => row.SetId == null).ThenBy(row => row.MenuItemId)
             .ToLookup(row => row.OrderId, row => new SummaryLine(
-                row.MenuItemId, row.DishId, row.Name, row.Category, row.Qty, row.SetId, [.. components[row.MenuItemId]]));
+                row.MenuItemId, row.DishId, row.Name, row.Category, row.Qty, row.SetId, [.. components[row.MenuItemId]], [.. bonuses[row.Id]]));
         // Each stop from its first order's copy: an address edited later does not change placed orders (SPEC Q4).
         var addresses = orders.Where(row => row.order.AddressId is not null).GroupBy(row => row.order.AddressId!.Value).ToDictionary(
             group => group.Key,
@@ -240,6 +267,8 @@ public sealed class DeadlineSummary(PreppaDbContext db, BotTexts texts)
                 {
                     packing.Append(" (").Append(taxi).Append(')');
                 }
+
+                AppendOrderBonuses(packing, order);
             }
         }
 
@@ -253,6 +282,8 @@ public sealed class DeadlineSummary(PreppaDbContext db, BotTexts texts)
                 {
                     packing.Append("; ").Append(Text(t, "cook.summary.comment", ("comment", comment)));
                 }
+
+                AppendOrderBonuses(packing, order);
             }
         }
 
@@ -297,6 +328,27 @@ public sealed class DeadlineSummary(PreppaDbContext db, BotTexts texts)
     /// ("Plov × 9 (Tushlik set: 5 · alohida: 4)"). <paramref name="t"/> holds the <c>cook.summary.*</c> texts.
     /// </summary>
     public static string KitchenText(IReadOnlyDictionary<string, string> t, SummaryData data)
+    {
+        var text = DishesText(t, data);
+        var bonuses = data.Bonuses;
+        return bonuses.Count == 0 ? text : text + "\n\n" + Text(t, "cook.summary.bonuses", ("bonuses", BonusText(bonuses)));
+    }
+
+    /// <summary>"Non × 9, Salat × 9": bonuses to pack.</summary>
+    public static string BonusText(IEnumerable<BonusCount> bonuses) =>
+        string.Join(", ", bonuses.Select(bonus => string.Create(CultureInfo.InvariantCulture, $"{bonus.Name} × {bonus.Qty}")));
+
+    /// <summary>"  + Non × 2, Salat × 2" under an order on the packing list, when its lines carry bonuses.</summary>
+    private static void AppendOrderBonuses(StringBuilder packing, SummaryOrder order)
+    {
+        var bonuses = SummaryData.CountBonuses(order.Lines);
+        if (bonuses.Count > 0)
+        {
+            packing.AppendLine().Append("  + ").Append(BonusText(bonuses));
+        }
+    }
+
+    private static string DishesText(IReadOnlyDictionary<string, string> t, SummaryData data)
     {
         var dishes = data.Kitchen.Select(line => line.Sources.Any(source => source.SetName is not null)
             ? string.Create(CultureInfo.InvariantCulture, $"{line.Name} × {line.Qty} ({string.Join(" · ", line.Sources.Select(source => Source(t, source)))})")
