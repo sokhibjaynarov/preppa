@@ -1,6 +1,6 @@
 # "Har bir taomga bonus" — bonus katalogi va menyudagi taomga biriktirish (SPEC checklist, v2, 2026-12-16)
 
-Asos: `origin/master` `7e65b70` (#57 merge qilingan), kod bo'yicha tekshirilgan. Branch: `feat/cook-bonus` (worktree `/workspace/oshpazim-wt-bonus`).
+Asos: `origin/master` `7e65b70` (#57 merge qilingan), kod bo'yicha tekshirilgan. Branch: `feat/cook-bonus` (alohida worktree).
 **Holat:** v2 **tasdiqlangan** (Sokhib, 2026-12-16 14:15; rasm bo'yicha tuzatish 14:16). v1 (oshpaz sozlamalaridagi bitta "portion_bonus" matni, dizaynlar `/workspace/designs/cook-bonus/`) **bekor qilindi**; uning nusxasi `/workspace/designs/cook-bonus-v2/_spec-v1-superseded.md` da. v2 dizaynlari: `/workspace/designs/cook-bonus-v2/`.
 Til eslatmasi: kodda "bonus" so'zi ilgari manzil bonuslari (19-qadamda olib tashlangan, `legacy_bonus_*`) va backlog'dagi "Sodiqlik bonusi" uchun ishlatilgan. Yangi jadvallar `bonus_items`, `menu_item_bonuses`, `order_item_bonuses` — `legacy_*` bilan to'qnashmaydi.
 
@@ -118,6 +118,15 @@ Til eslatmasi: kodda "bonus" so'zi ilgari manzil bonuslari (19-qadamda olib tash
 - Entitylar: `BonusItem`, `MenuItemBonus`, `OrderItemBonus` — hammasi `ICookOwned`, global tenant filter; `TenantFilterCoverageTests` o'tadi.
 - Mavjud ma'lumot o'zgarmaydi. `Down`: uchala jadvalni o'chiradi.
 - `message_templates` yangi kalitlar (uz/ru/en): `menu_post.portion_bonus` ("Har bir porsiyaga: {bonuses}"), `menu_post.item_bonus` ("  + {bonuses}"), `cook.summary.bonuses` ("Bonuslar: {bonuses}"), `cook.summary.order_bonuses` ("+ {bonuses}"), `cook.order.bonuses` ("Bonuslar: {bonuses}."). `{bonuses}` = "Non × 9, Salat × 9" yoki postda nomsiz "Non, salat".
+
+### 4a. Amalga oshirishdagi farqlar (2026-12-16)
+
+- Bog'lovchi jadvallarda kompozit PK o'rniga surrogat `id` PK + unique index (`menu_item_id, bonus_item_id`), (`order_item_id, bonus_item_id`): loyihadagi tenant testlari (`CookGraph`) har bir qatorni `Id` orqali tekshiradi. Uchala jadvalda `created_at` bor (sxema konvensiyasi).
+- FK'lar CASCADE emas, RESTRICT (loyiha konvensiyasi, `ModelConventionTests`): qoralama qatorlari va buyurtma qatorlari o'chirilishidan oldin bog'lamalar kodda aniq o'chiriladi. Kompozit FK (`x_id, cook_id`), `order_items`ga `(id, cook_id)` alternate key qo'shildi.
+- Shablon kalitlari 5 ta emas, 3 ta: `menu_post.portion_bonus`, `cook.summary.bonuses`, `cook.order.bonuses`. Postdagi "  + …" va qadoqlashdagi "  + Non × 2" qatorlari kodda quriladi (uchala tilda bir xil matn).
+- Bonus nomlari oshpaz yozganicha chiqadi ("+ Non, Salat, Qahva"), dizayndagi kabi kichik harfga o'tkazilmaydi.
+- `GET /api/cook/bonus-defaults` `?date=yyyy-MM-dd` oladi (shu sanadan oldingi oxirgi menyu).
+- Yangi va kech buyurtma xabarida "Bonuslar: …." birinchi qatordan keyin yangi qatorda; oshxona matni oxiriga "\n\nBonuslar: …" qo'shiladi (kech buyurtmadagi "Oshxona jami endi" ham).
 
 ## 5. API o'zgarishlari
 
