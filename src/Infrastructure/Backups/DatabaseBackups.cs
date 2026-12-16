@@ -19,7 +19,8 @@ public sealed class DatabaseBackups(
     IOptions<ConnectionStringOptions> connection,
     IBackupTools tools,
     TimeProvider time,
-    ILogger<DatabaseBackups> logger)
+    ILogger<DatabaseBackups> logger,
+    IBackupOffsiteStore offsite)
 {
     /// <summary>Partial files a crashed run left behind are removed after this.</summary>
     public static readonly TimeSpan PartialFileAge = TimeSpan.FromHours(6);
@@ -85,6 +86,17 @@ public sealed class DatabaseBackups(
         options.Value.Mirror.IsEnabled
             ? tools.MirrorAsync(Path.Combine(options.Value.Directory, fileName), options.Value, cancellationToken)
             : Task.CompletedTask;
+
+    /// <summary>
+    /// Uploads a backup to the private R2 backups bucket (owner 2026-12-16); does nothing while
+    /// <c>Backup:Offsite:Bucket</c> is empty. The local file stays either way.
+    /// </summary>
+    public Task UploadAsync(string fileName, CancellationToken cancellationToken) =>
+        options.Value.Offsite.IsEnabled
+            ? offsite.UploadAsync(Path.Combine(options.Value.Directory, fileName), cancellationToken)
+            : Task.CompletedTask;
+
+    public bool UploadsOffsite => options.Value.Offsite.IsEnabled;
 
     /// <summary>The backups now in the directory, oldest first.</summary>
     public IReadOnlyList<BackupFile> List()

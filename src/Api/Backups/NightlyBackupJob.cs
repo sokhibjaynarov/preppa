@@ -8,10 +8,12 @@ namespace Preppa.Api.Backups;
 
 /// <summary>
 /// NightlyBackup (SPEC "Background job'lar"), 03:30 Tashkent: an age-encrypted <c>pg_dump</c> in the backup directory
-/// (7 days kept), then a copy to the second location when <c>Backup:Mirror:Target</c> is set. A failed backup alerts
-/// the owners once per Tashkent date (<c>owner.backup_failed</c>); a failed copy at most every 6 hours
-/// (<c>owner.backup_mirror_failed</c>); either fails the run, so the Monitoring page shows it. Off (does nothing) while
-/// <c>Backup:AgeRecipient</c> is empty: local and test stacks.
+/// (7 days kept), then a copy to the second location when <c>Backup:Mirror:Target</c> is set and an upload to the
+/// private R2 backups bucket when <c>Backup:Offsite:Bucket</c> is set (owner 2026-12-16). A failed backup alerts the
+/// owners once per Tashkent date (<c>owner.backup_failed</c>); a failed copy or upload at most every 6 hours each
+/// (<c>owner.backup_mirror_failed</c>, <c>owner.backup_offsite_failed</c>), and one does not stop the other; any failure
+/// fails the run, so the Monitoring page shows it. Off (does nothing) while <c>Backup:AgeRecipient</c> is empty: local
+/// and test stacks.
 /// </summary>
 public sealed class NightlyBackupJob(IServiceScopeFactory scopes, TimeProvider time, ILogger<NightlyBackupJob> logger)
 {
@@ -21,6 +23,8 @@ public sealed class NightlyBackupJob(IServiceScopeFactory scopes, TimeProvider t
     public const string Cron = "30 22 * * *";
 
     public const string MirrorThrottleKey = "backup:mirror";
+
+    public const string OffsiteThrottleKey = "backup:offsite";
 
     public static readonly TimeSpan MirrorAlertInterval = TimeSpan.FromHours(6);
 
@@ -38,7 +42,7 @@ public sealed class NightlyBackupJob(IServiceScopeFactory scopes, TimeProvider t
     }
 
     /// <param name="onlyOwnerTelegramIds">Only these owners hear about it (tests); null: every owner.</param>
-    /// <returns>The problem (safe to show), or null when the backup (and its copy) went well or backups are off.</returns>
+    /// <returns>The problem (safe to show), or null when the backup (and its copies) went well or backups are off.</returns>
     public async Task<string?> RunOnceAsync(IReadOnlyCollection<long>? onlyOwnerTelegramIds, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
@@ -65,6 +69,7 @@ public sealed class NightlyBackupJob(IServiceScopeFactory scopes, TimeProvider t
             return problem;
         }
 
+        var problems = new List<string>();
         try
         {
             await backups.MirrorAsync(result.FileName, cancellationToken);
@@ -75,9 +80,22 @@ public sealed class NightlyBackupJob(IServiceScopeFactory scopes, TimeProvider t
                 services, MirrorThrottleKey, MirrorAlertInterval, "owner.backup_mirror_failed", onlyOwnerTelegramIds, cancellationToken,
                 ("problem", exception.Problem));
             logger.LogError("Backup copy to the second location failed: {Problem}; owners alerted now: {Alerted}.", exception.Problem, alerted);
-            return "mirror: " + exception.Problem;
+            problems.Add("mirror: " + exception.Problem);
         }
 
-        return null;
+        try
+        {
+            await backups.UploadAsync(result.FileName, cancellationToken);
+        }
+        catch (BackupFailedException exception)
+        {
+            var alerted = await ThrottledOwnerAlert.SendAsync(
+                services, OffsiteThrottleKey, MirrorAlertInterval, "owner.backup_offsite_failed", onlyOwnerTelegramIds, cancellationToken,
+                ("problem", exception.Problem));
+            logger.LogError("Backup upload to R2 failed: {Problem}; owners alerted now: {Alerted}.", exception.Problem, alerted);
+            problems.Add("r2: " + exception.Problem);
+        }
+
+        return problems.Count == 0 ? null : string.Join("; ", problems);
     }
 }
