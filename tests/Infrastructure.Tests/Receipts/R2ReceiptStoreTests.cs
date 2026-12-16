@@ -1,6 +1,4 @@
 using System.Collections.Concurrent;
-using System.Net;
-using System.Net.Sockets;
 using Amazon.S3;
 using Microsoft.Extensions.Logging;
 using Preppa.Infrastructure.Images;
@@ -19,7 +17,7 @@ public sealed class R2ReceiptStoreTests
     [Fact]
     public async Task Put_GoesToTheReceiptsBucket_PrivateAndOpaque()
     {
-        using var endpoint = new RecordingEndpoint(200);
+        using var endpoint = new RecordingS3Endpoint(200);
         using var store = StoreFor(endpoint.Url);
 
         await store.PutAsync("7/abc", [1, 2, 3], Ct);
@@ -34,14 +32,14 @@ public sealed class R2ReceiptStoreTests
     [Fact]
     public async Task Get_Missing_IsNull_AndFailure_IsUnavailable()
     {
-        using (var missing = new RecordingEndpoint(404))
+        using (var missing = new RecordingS3Endpoint(404))
         using (var store = StoreFor(missing.Url))
         {
             Assert.Null(await store.GetAsync("7/abc", Ct));
             Assert.Equal("/preppa-receipts/7/abc", Assert.Single(missing.Requests).Path);
         }
 
-        using var failing = new RecordingEndpoint(500);
+        using var failing = new RecordingS3Endpoint(500);
         using var broken = StoreFor(failing.Url);
         await Assert.ThrowsAsync<ImageStoreUnavailableException>(() => broken.GetAsync("7/abc", Ct));
     }
@@ -49,7 +47,7 @@ public sealed class R2ReceiptStoreTests
     [Fact]
     public async Task Delete_GoesToTheReceiptsBucket()
     {
-        using var endpoint = new RecordingEndpoint(204);
+        using var endpoint = new RecordingS3Endpoint(204);
         using var store = StoreFor(endpoint.Url);
 
         await store.DeleteAsync("7/abc", Ct);
@@ -66,7 +64,7 @@ public sealed class R2ReceiptStoreTests
     public async Task Forbidden_IsUnavailable_AndTheLogNamesTheStoreOperationAndCode()
     {
         const string AccessDenied = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Error><Code>AccessDenied</Code><Message>Access Denied</Message></Error>";
-        using var endpoint = new RecordingEndpoint(403, AccessDenied);
+        using var endpoint = new RecordingS3Endpoint(403, AccessDenied);
         var log = new ListLogger();
         using var store = StoreFor(endpoint.Url, log);
 
@@ -109,61 +107,5 @@ public sealed class R2ReceiptStoreTests
 
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
             Lines.Enqueue(formatter(state, exception));
-    }
-
-    private sealed record Recorded(string Method, string Path, string? CacheControl, string? ContentType);
-
-    private sealed class RecordingEndpoint : IDisposable
-    {
-        private readonly HttpListener _listener = new();
-
-        public RecordingEndpoint(int status, string? body = null)
-        {
-            var probe = new TcpListener(IPAddress.Loopback, 0);
-            probe.Start();
-            var port = ((IPEndPoint)probe.LocalEndpoint).Port;
-            probe.Stop();
-            Url = $"http://127.0.0.1:{port}";
-            _listener.Prefixes.Add($"{Url}/");
-            _listener.Start();
-            _ = Task.Run(async () =>
-            {
-                while (_listener.IsListening)
-                {
-                    HttpListenerContext context;
-                    try
-                    {
-                        context = await _listener.GetContextAsync();
-                    }
-                    catch (Exception)
-                    {
-                        return;
-                    }
-
-                    var request = context.Request;
-                    using (var drain = new MemoryStream())
-                    {
-                        await request.InputStream.CopyToAsync(drain);
-                    }
-
-                    Requests.Enqueue(new Recorded(request.HttpMethod, request.Url!.AbsolutePath, request.Headers["Cache-Control"], request.ContentType));
-                    context.Response.StatusCode = status;
-                    if (body is not null)
-                    {
-                        context.Response.ContentType = "application/xml";
-                        var bytes = System.Text.Encoding.UTF8.GetBytes(body);
-                        await context.Response.OutputStream.WriteAsync(bytes);
-                    }
-
-                    context.Response.Close();
-                }
-            });
-        }
-
-        public string Url { get; }
-
-        public ConcurrentQueue<Recorded> Requests { get; } = new();
-
-        public void Dispose() => _listener.Close();
     }
 }

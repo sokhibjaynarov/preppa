@@ -28,7 +28,8 @@ public sealed class DatabaseBackupsTests : IDisposable
         Options.Create(new ConnectionStringOptions { Postgres = "Host=db;Database=d;Username=u;Password=secret" }),
         _tools,
         _time,
-        NullLogger<DatabaseBackups>.Instance);
+        NullLogger<DatabaseBackups>.Instance,
+        new NoBackupOffsiteStore());
 
     [Fact]
     public async Task Nightly_WritesOneFilePerDate_ReadableByTheGroupOnly()
@@ -105,7 +106,7 @@ public sealed class DatabaseBackupsTests : IDisposable
     {
         var backups = new DatabaseBackups(
             Options.Create(new BackupOptions { Directory = _directory }), Options.Create(new ConnectionStringOptions()),
-            _tools, _time, NullLogger<DatabaseBackups>.Instance);
+            _tools, _time, NullLogger<DatabaseBackups>.Instance, new NoBackupOffsiteStore());
         Assert.False(backups.IsConfigured);
         await Assert.ThrowsAsync<BackupFailedException>(() => backups.CreateAsync(BackupKind.PreDeploy, "x", CancellationToken.None));
     }

@@ -71,7 +71,8 @@ Serverda doimiy GHCR tokeni yo'q (qaror C1). Qo'lda deploy uchun qisqa muddatli 
 
 - **NightlyBackup** har kuni 03:30 (Toshkent): `pg_dump --format=custom | age -r <recipient>` → `/var/lib/preppa/backups/preppa-nightly-YYYY-MM-DD.dump.age`. Xato bo'lsa owner'larga `owner.backup_failed` (sana bo'yicha bir marta), job Monitoring'da "Failed".
 - **Deploy oldidan:** `update.sh` yangi image bilan xuddi shunday zaxira oladi: `preppa-predeploy-<vaqt>-<sha12>.dump.age`. Zaxira yiqilsa deploy to'xtaydi.
-- **Saqlash:** 7 kun (eng oxirgisi hech qachon o'chmaydi). R2'ga yuborilmaydi (yuridik masala hal bo'lmagan, egasi 2026-12-12).
+- **R2 nusxasi (egasi 2026-12-16):** `R2_BACKUP_BUCKET` berilgan bo'lsa har zaxira (kechki va deploy oldidagi) xuddi shu shifrlangan fayl bo'lib yopiq `preppa-backups` bucket'iga yuklanadi (3.4). Yuklanmasa serverdagi nusxa qoladi, owner'ga `owner.backup_offsite_failed` (6 soatda bir marta), kechki job "Failed"; deploy esa to'xtamaydi (`update.sh` logida `warning: … not uploaded to R2`).
+- **Saqlash:** serverda 7 kun (eng oxirgisi hech qachon o'chmaydi), R2'da 30 kun (bucket'ning lifecycle qoidasi).
 - **Kuzatuv:** oxirgi zaxira 26 soatdan eski bo'lsa `owner.backup_stale`; disk 80% dan oshsa `owner.disk_high` (6 soatda bir marta).
 - **Fayllar** `640`, egasi API foydalanuvchisi (UID 1654), guruhi `preppa`: server buzilsa ham faqat recipient bor, ochib bo'lmaydi.
 
@@ -93,7 +94,7 @@ age-keygen -pq=false -o preppa-backup.key
 
 ### 3.2. Zaxirani o'z kompyuteringizga yuklab olish
 
-Ikkinchi joy ulanmaguncha zaxiralarni haftada kamida bir marta o'z kompyuteringizga oling (oylik tiklash sinovi ham shundan boshlanadi):
+Eng oson yo'l: Cloudflare → R2 → `preppa-backups` → kerakli fayl → **Download**. Server ishlamay qolganda ham shu yo'l qoladi. Serverdan to'g'ridan-to'g'ri:
 
 ```bash
 scp -i ~/.ssh/preppa-prod "preppa@<server>:/var/lib/preppa/backups/preppa-nightly-$(date +%F).dump.age" ~/preppa-backups/
@@ -101,7 +102,7 @@ scp -i ~/.ssh/preppa-prod "preppa@<server>:/var/lib/preppa/backups/preppa-nightl
 
 (Bugungi zaxira 03:30 da olinadi; boshqa kun uchun sanani almashtiring. Ro'yxat: `ssh -i ~/.ssh/preppa-prod preppa@<server> ls -l /var/lib/preppa/backups`.)
 
-### 3.3. Ikkinchi joy (uy serveri, Tailscale) — keyinroq
+### 3.3. Ikkinchi joy (uy serveri, Tailscale) — ixtiyoriy
 
 Sozlama bilan yoqiladi, kod tayyor. Production server uydagi nusxalarni o'chira ham, o'qiy ham olmaydi.
 
@@ -117,11 +118,19 @@ Sozlama bilan yoqiladi, kod tayyor. Production server uydagi nusxalarni o'chira 
 4. `.env`: `BACKUP_MIRROR_TARGET=preppa-backup@100.x.y.z:` → `update.sh <joriy sha> --force`.
 5. Keyingi kechada nusxa uy serverida paydo bo'ladi. Xato bo'lsa `owner.backup_mirror_failed` (6 soatda bir marta); serverdagi nusxa baribir qoladi.
 
+### 3.4. R2 nusxasi (bir marta)
+
+1. Cloudflare → R2 → **Create bucket** `preppa-backups`: public access yo'q, custom domen yo'q.
+2. Bucket → Settings → **Object lifecycle rules** → Add rule: butun bucket, **Delete uploaded objects after 30 days**.
+3. Bucket → Settings → **Bucket lock rules** (bo'lsa) → butun bucket, 30 kun: token o'g'irlansa ham zaxirani o'chirib yoki ustidan yozib bo'lmaydi. Qulf muddati lifecycle'dan oshmasin.
+4. R2 → Manage API tokens: production token'iga `preppa-backups`ni qo'shing (Object Read & Write). Token tahrirlanmasa, uchala bucket (`preppa`, `preppa-receipts`, `preppa-backups`) uchun yangi token yarating va serverda `bash /root/preppa-r2.sh` bilan kalitlarni almashtiring.
+5. Serverda `/opt/preppa/.env`: `R2_BACKUP_BUCKET=preppa-backups` → `update.sh <joriy sha> --force`. Deploy oldidagi zaxira darhol R2'ga yuklanadi: `update.sh` logida `uploaded to R2` qatori, bucket'da `preppa-predeploy-…` fayli.
+
 ## 4. Bazani zaxiradan tiklash (qo'lda)
 
 Faqat haqiqiy kerak bo'lganda va egasining qarori bilan. Barcha joriy ma'lumot zaxira holatiga qaytadi.
 
-1. **Kerakli zaxirani tanlang** va o'z kompyuteringizga oling (3.2).
+1. **Kerakli zaxirani tanlang** va o'z kompyuteringizga oling (3.2: R2'dan yoki serverdan).
 2. **Kompyuteringizda oching:**
 
    ```bash
@@ -151,7 +160,7 @@ Telegram'ga yuborilmay qolgan xabarlar (outbox) zaxira vaqtidagi holatda qaytadi
 
 Har oy (SPEC "Texnik talablar" → "Zaxira"), egasining kompyuterida, Docker bilan:
 
-1. Oxirgi kechagi zaxirani yuklab oling (3.2 dagi `scp`).
+1. Oxirgi kechagi zaxirani R2'dan yuklab oling (3.2): shu bilan R2 nusxasi ham tekshiriladi.
 2. Oching (4-bo'lim, 2-qadam).
 3. Toza PostgreSQL 18 ga tiklang va sanang:
 
@@ -178,7 +187,7 @@ Rejada domen o'rniga sozlama qiymatlari turibdi. Domen tanlangach:
 1. **Cloudflare:** domen zonasi Cloudflare'da; tunnel `preppa-prod` → Public Hostnames: `<API_DOMAIN>`, `<APP_DOMAIN>`, `<ADMIN_DOMAIN>`, `<LANDING_DOMAIN>` → `http://caddy:80`.
 2. **Server `.env`:** `API_DOMAIN`, `APP_DOMAIN`, `ADMIN_DOMAIN`, `LANDING_DOMAIN`; `TELEGRAM_WEBHOOK_BASE_URL=https://<API_DOMAIN>`, `MINIAPP_URL=https://<APP_DOMAIN>/`, `ADMIN_URL=https://<ADMIN_DOMAIN>`.
 3. **GitHub variables:** `PROD_LANDING_DOMAIN`, `PROD_PLATFORM_BOT_USERNAME` (+ narx, kontaktlar, `PROD_LANDING_CF_ANALYTICS_TOKEN`) → yangi `master` build (Caddy image'iga yig'ish paytida kiradi).
-4. **R2 (prod):** rasmlar bucket'i va uning custom domeni (`R2_PUBLIC_BASE_URL`, masalan `https://img.<domen>`), cheklar bucket'i (ommaviy kirishsiz, 100 kunlik lifecycle), API token; `RECEIPTS_ENCRYPTION_KEY` (`openssl rand -base64 32`, oflayn nusxasi bilan).
+4. **R2 (prod):** rasmlar bucket'i va uning custom domeni (`R2_PUBLIC_BASE_URL`, masalan `https://img.<domen>`), cheklar bucket'i (ommaviy kirishsiz, 100 kunlik lifecycle), zaxira bucket'i (3.4), API token; `RECEIPTS_ENCRYPTION_KEY` (`openssl rand -base64 32`, oflayn nusxasi bilan).
 5. **Telegram:** prod platforma boti (BotFather, Bot Management yoqilgan), `/setdomain` → `<ADMIN_DOMAIN>` (admin login); har oshpaz botining Main Mini App URL'i (`https://<APP_DOMAIN>/?b=<botId>`) BotFather'da qo'lda.
 6. **Deploy:** `update.sh <joriy sha> --force` yoki tugma → `check-webhook` platforma botining webhook'ini tekshiradi.
 7. **Keyin, alohida PR:** xarita tile'larini o'z serverimiz orqali o'tkazish (OpenFreeMap style JSON'idagi absolyut URL'lar qayta yoziladi).

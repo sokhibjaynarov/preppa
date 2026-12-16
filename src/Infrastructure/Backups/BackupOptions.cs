@@ -23,6 +23,8 @@ public sealed class BackupOptions
 
     public BackupMirrorOptions Mirror { get; set; } = new();
 
+    public BackupOffsiteOptions Offsite { get; set; } = new();
+
     public string PgDumpPath { get; set; } = "pg_dump";
 
     public string AgePath { get; set; } = "age";
@@ -53,4 +55,17 @@ public sealed class BackupMirrorOptions
     public string KnownHostsFile { get; set; } = "/backup-mirror/known_hosts";
 
     public bool IsEnabled => !string.IsNullOrWhiteSpace(Target);
+}
+
+/// <summary>
+/// The off-site copy (owner 2026-12-16): each backup, nightly and pre-deploy, is uploaded to a private R2 bucket of
+/// its own, with the R2 credentials of the photos (the token must include this bucket). Off while
+/// <see cref="Bucket"/> is empty. The bucket's lifecycle rule (30 days) removes old copies.
+/// </summary>
+public sealed class BackupOffsiteOptions
+{
+    /// <summary>The private backups bucket, e.g. <c>preppa-backups</c> (compose <c>R2_BACKUP_BUCKET</c>).</summary>
+    public string Bucket { get; set; } = string.Empty;
+
+    public bool IsEnabled => !string.IsNullOrWhiteSpace(Bucket);
 }

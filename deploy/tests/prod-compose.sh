@@ -21,6 +21,7 @@ APP_DOMAIN=app.example.invalid
 ADMIN_DOMAIN=admin.example.invalid
 LANDING_DOMAIN=example.invalid
 CLOUDFLARE_TUNNEL_TOKEN=ci
+R2_BACKUP_BUCKET=preppa-backups
 ENV
 
 IMAGE_TAG=0123456789abcdef0123456789abcdef01234567 docker compose -p preppa --env-file "$work/.env" \
@@ -52,6 +53,7 @@ assert env["ConnectionStrings__Postgres"].endswith(";Maximum Pool Size=16"), "AP
 assert env["Jobs__MaxPoolSize"] == "8"
 assert env["Monitoring__Resources__Enabled"] == "true"
 assert env["Backup__AgeRecipient"].startswith("age1")
+assert env["Backup__Offsite__Bucket"] == "preppa-backups", "off-site backups bucket"
 assert s["caddy"]["environment"]["SITE_PREFIX"] == "http://"
 
 cmd = s["postgres"]["command"]
