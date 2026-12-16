@@ -193,7 +193,7 @@ describe('Menus (Menyu)', () => {
   })
 
   it('a form screen has no tab bar (it would stack on the save button); a list screen has', async () => {
-    const { api } = fakeApi({ 'GET /api/cook/menus': [], 'GET /api/cook/dishes': [], 'GET /api/cook/sets': [], 'GET /api/cook/settings': { defaultDeadline: '10:30:00', defaultDeliveryFrom: null, defaultDeliveryTo: null } })
+    const { api } = fakeApi({ 'GET /api/cook/menus': [], 'GET /api/cook/dishes': [plov], 'GET /api/cook/sets': [], 'GET /api/cook/settings': { defaultDeadline: '10:30:00', defaultDeliveryFrom: null, defaultDeliveryTo: null } })
 
     const form = renderCook(api, { name: 'menu-new' })
     const save = await screen.findByRole('button', { name: 'Saqlash' })
@@ -206,7 +206,7 @@ describe('Menus (Menyu)', () => {
   })
 
   it('the empty Menyu card: "Hali menyu yo\'q" inside it, the two actions stacked, both full width', async () => {
-    const { api } = fakeApi({ 'GET /api/cook/menus': [] })
+    const { api } = fakeApi({ 'GET /api/cook/menus': [], 'GET /api/cook/dishes': [plov] })
     renderCook(api, { name: 'menus' })
 
     const copy = await screen.findByRole('button', { name: 'Oxirgi menyuni nusxalash' })

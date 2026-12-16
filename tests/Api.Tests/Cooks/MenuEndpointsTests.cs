@@ -142,7 +142,13 @@ public sealed class MenuEndpointsTests(ApiPostgresFixture fixture)
         using var b = await CookApi.CreateAsync(fixture);
         var left = await SeedGroupAsync(a, GroupBotStatus.Left);
         var foreignGroup = await SeedGroupAsync(b);
-        var empty = await a.PostAsync<MenuResponse>("/api/cook/menus", MenuBody(Tomorrow));
+        // An empty draft can no longer be saved: one is left when its last item is removed.
+        var empty = await DraftAsync(a);
+        using (var removed = await a.Client.DeleteAsync($"/api/cook/menus/{empty.Id}/items/{empty.Items[0].Id}", Ct))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+        }
+
         var other = await DraftAsync(a, Tomorrow.AddDays(1));
 
         Assert.Equal(HttpStatusCode.BadRequest, await PublishStatusAsync(a, empty.Id, []));

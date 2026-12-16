@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Preppa.Domain.Menus;
@@ -166,13 +167,46 @@ internal static class CookMenuRows
         CookProblems.BadRequest("set_has_archived_dish", "A dish of this set is archived: change the set first.");
 
     /// <summary>
+    /// The plan sells something (spec "Taom yo'q bo'lsa menyu yaratilmaydi"): a set row or a dish sold on its own. Hidden
+    /// component rows alone sell nothing.
+    /// </summary>
+    public static bool Sells(Plan plan) => plan.Rows.Any(row => row.SetId is not null || row.Listed);
+
+    /// <summary>400 <c>no_items</c>: the menu sells no dish and no set.</summary>
+    public static ProblemHttpResult NoItems() =>
+        CookProblems.BadRequest("no_items", "Add at least one dish or set to the menu.");
+
+    /// <summary>
+    /// A new menu that sells nothing: 400 <c>no_dishes</c> when the cook has no active (not archived) dish, so the Mini App
+    /// sends them to the catalog first; else 400 <c>no_items</c>. A plain tenant query: another cook's dishes do not count.
+    /// </summary>
+    public static async Task<ProblemHttpResult> NothingSoldAsync(PreppaDbContext db, CancellationToken cancellationToken) =>
+        await db.Dishes.AnyAsync(dish => !dish.Archived, cancellationToken)
+            ? NoItems()
+            : CookProblems.BadRequest("no_dishes", "Add a dish to the catalog before making a menu.");
+
+    /// <summary>
+    /// A row that can still be sold: a dish row whose dish is not archived, a set row whose set is not archived and whose
+    /// composition copy holds no archived dish. The one rule of the publish check (<see cref="CheckPublishableAsync"/>) and
+    /// of the cook menu's <c>archived</c> mark (spec "Taom yo'q bo'lsa menyu yaratilmaydi"). Tenant queries: a cook scope.
+    /// </summary>
+    public static Expression<Func<DailyMenuItem, bool>> Sellable(PreppaDbContext db) => item =>
+        (item.SetId != null
+            && db.DishSets.Any(set => set.Id == item.SetId && !set.Archived)
+            && !db.DailyMenuSetItems.Any(component => component.MenuItemId == item.Id
+                && db.Dishes.Any(dish => dish.Id == component.DishId && dish.Archived)))
+        || (item.DishId != null && db.Dishes.Any(dish => dish.Id == item.DishId && !dish.Archived));
+
+    /// <summary>
     /// The publish check of the sell mode (SPEC "Sotuv usuli"): separate needs a dish, sets a set, mixed both a set and a
-    /// dish sold on its own (a hidden component row is not enough).
+    /// dish sold on its own (a hidden component row is not enough). Only what can still be sold counts: a dish row whose
+    /// dish is not archived, a set row whose set is not archived and whose composition copy holds no archived dish.
     /// </summary>
     public static async Task<ProblemHttpResult?> CheckPublishableAsync(PreppaDbContext db, DailyMenu menu, CancellationToken cancellationToken)
     {
-        var hasSet = await db.DailyMenuItems.AnyAsync(item => item.MenuId == menu.Id && item.SetId != null, cancellationToken);
-        var hasDish = await db.DailyMenuItems.AnyAsync(item => item.MenuId == menu.Id && item.DishId != null && item.Listed, cancellationToken);
+        var sellable = db.DailyMenuItems.Where(item => item.MenuId == menu.Id).Where(Sellable(db));
+        var hasSet = await sellable.AnyAsync(item => item.SetId != null, cancellationToken);
+        var hasDish = await sellable.AnyAsync(item => item.DishId != null && item.Listed, cancellationToken);
         var (enough, any) = menu.SellMode switch
         {
             MenuSellMode.Sets => (hasSet, hasSet),

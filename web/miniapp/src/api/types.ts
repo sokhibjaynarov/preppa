@@ -85,6 +85,8 @@ export type MenuItem = {
   remaining?: number | null
   /** A sold-out set: 'set' or the name of the dish that ran out. */
   soldOutReason?: string | null
+  /** The row can no longer be sold: its dish or set is archived, or its set holds an archived dish (the publish check's rule). */
+  archived?: boolean
 }
 
 export type MenuPost = { groupId: number; title: string; status: MenuPostStatus; error: string | null }

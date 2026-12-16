@@ -47,11 +47,12 @@ export function useStart() {
   return useQuery({ queryKey: keys.start, queryFn: ({ signal }) => api.get<T.StartChecklist>('/api/cook/start', signal) })
 }
 
-export function useDishes(archived = false) {
+export function useDishes(archived = false, enabled = true) {
   const api = useApi()
   return useQuery({
     queryKey: keys.dishes(archived),
     queryFn: ({ signal }) => api.get<T.Dish[]>(archived ? '/api/cook/dishes?archived=true' : '/api/cook/dishes', signal),
+    enabled,
   })
 }
 
