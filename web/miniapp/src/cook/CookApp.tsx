@@ -27,6 +27,7 @@ const ReceiptScreen = lazy(() => import('./screens/ReceiptScreen.tsx').then((mod
 const DishesScreen = lazy(() => import('./screens/DishesScreen.tsx').then((module) => ({ default: module.DishesScreen })))
 const DishScreen = lazy(() => import('./screens/DishScreen.tsx').then((module) => ({ default: module.DishScreen })))
 const SetScreen = lazy(() => import('./screens/SetScreen.tsx').then((module) => ({ default: module.SetScreen })))
+const BonusScreen = lazy(() => import('./screens/BonusScreen.tsx').then((module) => ({ default: module.BonusScreen })))
 const MoreScreen = lazy(() => import('./screens/MoreScreen.tsx').then((module) => ({ default: module.MoreScreen })))
 const AddressesScreen = lazy(() => import('./screens/AddressesScreen.tsx').then((module) => ({ default: module.AddressesScreen })))
 const AddressScreen = lazy(() => import('./screens/AddressScreen.tsx').then((module) => ({ default: module.AddressScreen })))
@@ -78,6 +79,8 @@ function screenFor(route: CookRoute) {
       return <DishScreen id={route.id} />
     case 'set':
       return <SetScreen id={route.id} />
+    case 'bonus':
+      return <BonusScreen id={route.id} />
     case 'more':
       return <MoreScreen />
     case 'addresses':

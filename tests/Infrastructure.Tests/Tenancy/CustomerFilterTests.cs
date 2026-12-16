@@ -14,7 +14,7 @@ namespace Preppa.Infrastructure.Tests.Tenancy;
 public sealed class CustomerFilterTests(IsolationFixture data) : IClassFixture<IsolationFixture>
 {
     /// <summary>Tables a customer session narrows to the customer's own rows.</summary>
-    private static readonly Type[] CustomerOwned = [typeof(Address), typeof(CookCustomer), typeof(Order), typeof(OrderItem), typeof(LedgerEntry), typeof(Payment), typeof(PaymentReceipt)];
+    private static readonly Type[] CustomerOwned = [typeof(Address), typeof(CookCustomer), typeof(Order), typeof(OrderItem), typeof(LedgerEntry), typeof(OrderItemBonus), typeof(Payment), typeof(PaymentReceipt)];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

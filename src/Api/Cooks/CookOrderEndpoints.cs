@@ -34,7 +34,7 @@ public sealed record CookChangeOrderRequest(
 /// <param name="Components">A set line's composition (the menu's copy); null on a dish line.</param>
 public sealed record OrderItemResponse(
     long MenuItemId, string Name, int Qty, long UnitPrice, long LineTotal,
-    MenuItemKind Kind = MenuItemKind.Dish, long? SetId = null, List<MenuSetComponentResponse>? Components = null);
+    MenuItemKind Kind = MenuItemKind.Dish, long? SetId = null, List<MenuSetComponentResponse>? Components = null, List<string>? Bonuses = null);
 
 /// <param name="CustomerPhone">Masked for a support admin acting as the cook (<see cref="CookViewer.Phone"/>).</param>
 /// <param name="AddressName">Null when <see cref="CookOrderAddress.Hidden"/> (an admin acting as the cook, a personal address).</param>
@@ -553,6 +553,6 @@ public static class CookOrderEndpoints
         return items.ToLookup(
             row => row.Item.OrderId,
             row => new OrderItemResponse(
-                row.Item.MenuItemId, row.Name, row.Item.Qty, row.Item.UnitPrice, row.Item.LineTotal, row.Kind, row.SetId, row.Components));
+                row.Item.MenuItemId, row.Name, row.Item.Qty, row.Item.UnitPrice, row.Item.LineTotal, row.Kind, row.SetId, row.Components, row.Bonuses));
     }
 }

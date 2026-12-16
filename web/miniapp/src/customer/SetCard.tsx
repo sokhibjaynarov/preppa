@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { CustomerMenuItem } from '../api/customerTypes.ts'
 import { money } from '../format.ts'
+import { BonusNote } from '../ui/bonus.tsx'
 import { t } from '../i18n/index.ts'
 import { StatusPill } from '../ui/display.tsx'
 import { Icon } from '../ui/Icon.tsx'
@@ -65,6 +66,7 @@ export function SetCard({ item, qty, max, readOnly, onChange, onOpen }: Props) {
                 </>
               )}
             </p>
+            <BonusNote names={item.bonuses} />
             {!soldOut && item.remaining !== null && <p className="text-[13px] text-tg-hint">{t('custLeftCount', { count: String(item.remaining) })}</p>}
             {soldOut && <p className="text-[13px] font-semibold text-tg-danger">{soldOutText(item)}</p>}
           </div>

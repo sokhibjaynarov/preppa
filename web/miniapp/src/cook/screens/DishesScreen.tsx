@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Dish, DishSet } from '../../api/types.ts'
+import type { Bonus, Dish, DishSet } from '../../api/types.ts'
 import { money } from '../../format.ts'
 import { DishThumb } from '../../ui/DishThumb.tsx'
 import { StatusPill } from '../../ui/display.tsx'
@@ -7,10 +7,28 @@ import { List, RowButton } from '../../ui/list.tsx'
 import { componentsText } from '../../ui/sets.ts'
 import { t } from '../../i18n/index.ts'
 import { Button, ErrorText, Loading, Screen, Section, Segmented } from '../../ui/ui.tsx'
-import { useDishes, useSets } from '../queries.ts'
+import { useBonuses, useDishes, useSets } from '../queries.ts'
 import { useNavigation } from '../routes.ts'
 
-type Part = 'dishes' | 'sets'
+type Part = 'dishes' | 'sets' | 'bonuses'
+
+/** Cook bonuses: the photo (or the letter tile) and the status; tapping opens the bonus. */
+function BonusRows({ bonuses }: { bonuses: Bonus[] }) {
+  const navigation = useNavigation()
+  return (
+    <List>
+      {bonuses.map((bonus) => (
+        <RowButton
+          key={bonus.id}
+          media={<DishThumb name={bonus.name} url={bonus.photoUrl} />}
+          title={bonus.name}
+          subtitle={<StatusPill tone={bonus.archived ? 'neutral' : 'success'}>{bonus.archived ? t('archived') : t('dishActive')}</StatusPill>}
+          onClick={() => navigation.push({ name: 'bonus', id: bonus.id })}
+        />
+      ))}
+    </List>
+  )
+}
 
 function DishRows({ dishes }: { dishes: Dish[] }) {
   const navigation = useNavigation()
@@ -71,9 +89,11 @@ export function DishesScreen() {
   const [archived, setArchived] = useState(false)
   const dishes = useDishes(archived)
   const sets = useSets(archived, part === 'sets')
-  const query = part === 'dishes' ? dishes : sets
-  const add = () => navigation.push(part === 'dishes' ? { name: 'dish' } : { name: 'set' })
-  const addLabel = part === 'dishes' ? t('addDish') : t('addSet')
+  const bonuses = useBonuses(archived, part === 'bonuses')
+  const query = part === 'dishes' ? dishes : part === 'sets' ? sets : bonuses
+  const add = () => navigation.push({ name: part === 'dishes' ? 'dish' : part === 'sets' ? 'set' : 'bonus' })
+  const addLabel = part === 'dishes' ? t('addDish') : part === 'sets' ? t('addSet') : t('addBonus')
+  const emptyText = archived ? t('empty') : part === 'dishes' ? t('dishesEmpty') : part === 'sets' ? t('setsEmpty') : t('bonusesEmpty')
 
   return (
     <Screen title={t('dishesTitle')} actions={<Button onClick={add}>{addLabel}</Button>}>
@@ -84,13 +104,15 @@ export function DishesScreen() {
         options={[
           { value: 'dishes', label: t('sectionDishes') },
           { value: 'sets', label: t('sectionSets') },
+          { value: 'bonuses', label: t('sectionBonuses') },
         ]}
       />
+      {part === 'bonuses' && !archived && <p className="mb-3 text-sm text-tg-hint">{t('bonusesIntro')}</p>}
       {query.isPending && <Loading />}
       <ErrorText error={query.error} onRetry={() => void query.refetch()} />
       {query.data && query.data.length === 0 && (
         <Section>
-          <p className="mb-3 text-center text-tg-hint">{archived ? t('empty') : part === 'dishes' ? t('dishesEmpty') : t('setsEmpty')}</p>
+          <p className="mb-3 text-center text-tg-hint">{emptyText}</p>
           {!archived && (
             <Button variant="primary" onClick={add}>
               {addLabel}
@@ -100,6 +122,7 @@ export function DishesScreen() {
       )}
       {part === 'dishes' && dishes.data && dishes.data.length > 0 && <DishRows dishes={dishes.data} />}
       {part === 'sets' && sets.data && sets.data.length > 0 && <SetRows sets={sets.data} />}
+      {part === 'bonuses' && bonuses.data && bonuses.data.length > 0 && <BonusRows bonuses={bonuses.data} />}
       <Button variant="link" onClick={() => setArchived(!archived)}>
         {archived ? t('showActive') : t('showArchived')}
       </Button>

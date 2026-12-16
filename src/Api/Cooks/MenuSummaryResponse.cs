@@ -21,9 +21,14 @@ public sealed record SummaryComponentResponse(long DishId, string Name, int Qty)
 public sealed record SummaryPackingLine(long MenuItemId, string Name, int Qty, bool IsSet, List<SummaryComponentResponse> Components);
 
 /// <param name="Fulfillment">Taxi marks the order (the cook sends a taxi); pickup orders are listed apart.</param>
+/// <param name="Bonuses">Cook bonuses (2026-12-16): this order's bonuses to pack, from its copy.</param>
 public sealed record SummaryPackingOrder(
     long OrderId, string CustomerName, List<SummaryPackingLine> Items, string? Comment, long Total,
-    OrderPaymentMethod PaymentMethod, PaidStatus PaidStatus, bool Late, OrderFulfillment Fulfillment = OrderFulfillment.Delivery);
+    OrderPaymentMethod PaymentMethod, PaidStatus PaidStatus, bool Late, OrderFulfillment Fulfillment = OrderFulfillment.Delivery,
+    List<SummaryBonusLine>? Bonuses = null);
+
+/// <summary>A bonus to pack and how many.</summary>
+public sealed record SummaryBonusLine(string Name, int Qty);
 
 /// <summary>One stop of the delivery list (<see cref="SummaryAddress"/>): from the orders' address copies.</summary>
 /// <param name="Name">Null when <paramref name="Hidden"/>.</param>
@@ -44,7 +49,8 @@ public sealed record SummaryAddressResponse(
 /// <param name="Pickup">19-qadam: the orders customers pick up, by customer (never a delivery stop).</param>
 public sealed record MenuSummaryResponse(
     long MenuId, DateOnly Date, MenuStatus Status, bool Final, int Orders, long Total,
-    List<SummaryKitchenLine> Kitchen, List<SummaryAddressResponse> Addresses, List<SummarySetLine> Sets, List<SummaryPackingOrder> Pickup)
+    List<SummaryKitchenLine> Kitchen, List<SummaryAddressResponse> Addresses, List<SummarySetLine> Sets, List<SummaryPackingOrder> Pickup,
+    List<SummaryBonusLine>? Bonuses = null)
 {
     /// <summary>
     /// The Mini App's "Xulosa" screen: the same data as the bot summary, as <paramref name="viewer"/> may see it
@@ -76,7 +82,8 @@ public sealed record MenuSummaryResponse(
                     place.Hidden);
             }).ToList(),
             data.SoldSets.Select(line => new SummarySetLine(line.MenuItemId, line.Name, line.Qty)).ToList(),
-            data.PickupOrders.Select(order => Packing(data, order)).ToList());
+            data.PickupOrders.Select(order => Packing(data, order)).ToList(),
+            [.. data.Bonuses.Select(bonus => new SummaryBonusLine(bonus.Name, bonus.Qty))]);
     }
 
     private static SummaryPackingOrder Packing(SummaryData data, SummaryOrder order) => new(
@@ -90,5 +97,6 @@ public sealed record MenuSummaryResponse(
         order.PaymentMethod,
         order.PaidStatus,
         Late: data.Menu.ClosedAt is { } closedAt && order.CreatedAt > closedAt,
-        order.Fulfillment);
+        order.Fulfillment,
+        [.. SummaryData.CountBonuses(order.Lines).Select(bonus => new SummaryBonusLine(bonus.Name, bonus.Qty))]);
 }

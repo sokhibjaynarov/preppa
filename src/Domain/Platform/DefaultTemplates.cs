@@ -332,6 +332,10 @@ public static class DefaultTemplates
             "olib ketadi",
             "самовывоз",
             "pickup"),
+        ["cook.order.bonuses"] = new(
+            "Bonuslar: {bonuses}.",
+            "Бонусы: {bonuses}.",
+            "Bonuses: {bonuses}."),
         ["cook.order.taxi"] = new(
             "taksi",
             "такси",
@@ -360,6 +364,10 @@ public static class DefaultTemplates
             "Naqd yig'iladi: {amount} so'm",
             "Собрать наличными: {amount} сум",
             "Cash to collect: {amount} UZS"),
+        ["cook.summary.bonuses"] = new(
+            "Bonuslar: {bonuses}",
+            "Бонусы: {bonuses}",
+            "Bonuses: {bonuses}"),
         ["cook.summary.comment"] = new(
             "izoh: {comment}",
             "комментарий: {comment}",
@@ -500,6 +508,10 @@ public static class DefaultTemplates
             "↳ {items}",
             "↳ {items}",
             "↳ {items}"),
+        ["menu_post.portion_bonus"] = new(
+            "Har bir porsiyaga: {bonuses}",
+            "К каждой порции: {bonuses}",
+            "With every portion: {bonuses}"),
         ["menu_post.sets_header"] = new(
             "Setlar:",
             "Сеты:",

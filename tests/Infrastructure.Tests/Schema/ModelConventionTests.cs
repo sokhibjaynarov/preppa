@@ -65,8 +65,15 @@ public sealed partial class ModelConventionTests(PostgresFixture fixture)
             .ToArray();
 
         // Removing an admin (step 14, Task 12) ends their impersonation sessions and keeps their broadcasts without an author.
+        // Bonus links go with their menu row or order line: the release before bonuses deletes those rows without knowing
+        // the links, and a rollback runs it on this schema.
         Assert.Equal(
-            ["Broadcast -> AdminUser: SetNull", "ImpersonationSession -> AdminUser: Cascade"],
+            [
+                "Broadcast -> AdminUser: SetNull",
+                "ImpersonationSession -> AdminUser: Cascade",
+                "MenuItemBonus -> DailyMenuItem: Cascade",
+                "OrderItemBonus -> OrderItem: Cascade",
+            ],
             notRestrict.Order(StringComparer.Ordinal));
     }
 

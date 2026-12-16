@@ -256,6 +256,17 @@ Set — bir nechta taom (masalan palov, salat, non va choy) bitta narxda. Oshpaz
 - Setlar va ularning tarkibi oshpaz doirasida (`cook_id`, global filtr), boshqa oshpaz ko'rmaydi. Oshpaz nomidan kirgan admin hammasini oshpaz kabi ko'radi. Mijoz faqat o'sha menyudagi setlarni ko'radi.
 - Admin buyurtmalar jadvalida set qatori set nomi bilan chiqadi.
 
+## Bonuslar (har bir taomga, 2026-12-16)
+
+Bonus — porsiya bilan tekin beriladigan narsa (non, salat, qahva). Alohida sotilmaydi, narx, summa, yetkazish narxi va porsiya limitiga ta'sir qilmaydi. Reja: `docs/superpowers/specs/2026-12-16-cook-bonus.md`; dizaynni egasi 2026-12-16 da tasdiqlagan.
+
+- **Katalog** (Taomlar → "Taomlar | Setlar | Bonuslar"): nom (1–30 belgi, oshpaz ichida harf registrisiz yagona, arxivdagilar ham), ixtiyoriy rasm (taom rasmi kabi: 800 px WebP, R2 `cooks/{cookId}/bonuses/…`), arxivlash/tiklash, o'chirish yo'q; oshpazda ko'pi bilan 30 ta (arxivdagilar ham sanaladi).
+- **Menyu formasi**: har bir belgilangan taom va set ostida bonus chiplari (ko'pi bilan 5 ta), "Hammasiga qo'llash". Yangi qatorga oxirgi oldingi menyudagi tanlov (`GET /api/cook/bonus-defaults?date=`) qo'yiladi, oshpaz o'zgartira oladi. Yashirin porsiya qatorida bonus yo'q. Qoralamadagi arxivlangan bonus "Arxivda" bilan ko'rinadi va e'lon qilishda olib tashlanadi. E'lon qilingandan keyin bonuslar narx kabi qotadi (`PATCH` ularni o'zgartirmaydi); ochiq menyuga qo'shilgan qator oxirgi tanlovni oladi.
+- **Buyurtma nusxasi**: buyurtma yozilganda har qator bonuslari nomi bilan `order_item_bonuses`ga ko'chiriladi. Keyingi qayta nomlash, arxivlash yoki menyu o'zgarishi eski buyurtmaga ta'sir qilmaydi; tahrirda qolgan qator nusxasini saqlaydi, yangi qator o'sha paytdagi bonusni oladi.
+- **Mijoz**: kartada narx ostida "+ Non, Salat"; hamma qatorlar (setlar ham) bir xil bo'sh bo'lmagan bonusli bo'lsa, tepada "Har bir porsiyaga: Non, Salat". Savat va buyurtma ekranida qator ostida "+ …" va "Bonuslar: Non × 2, Salat × 2". Mijozga faqat matn (rasm yo'q).
+- **Oshpaz**: menyu ekranida qator ostida "+ …"; "Buyurtmalar"da va buyurtma formasida "Non × 2"; "Xulosa"da oshxona ro'yxati oxirida "Bonuslar: Non × 9, …" va qadoqlashda har buyurtma ostida "+ Non × 2, …" (olib ketish ham). Bot xulosasi va `cook.new_order`/`cook.late_order` xabarlari ham shu qatorlarni oladi (shablonlar `cook.summary.bonuses`, `cook.order.bonuses`).
+- **Guruh posti**: hamma qatorlar bir xil bonusli bo'lsa, sarlavha ostida "Har bir porsiyaga: …" (`menu_post.portion_bonus`, kesilmaydi); aks holda har qator ostida "  + …". 1024 belgi chegarasida avval bonus qatorlari va set tarkibi tashlanadi.
+
 ## Kuryer
 
 Kuryerga akkaunt ham, ilova ham kerak emas: oshpaz unga shu kungi yetkazish ro'yxatining havolasini yuboradi (13-qadam). Kuryer oshpazning o'zi, oila a'zosi yoki yollangan odam bo'lishi mumkin.
@@ -768,6 +779,8 @@ Hech qayerda parol yo'q: kirish Telegram orqali tasdiqlanadi, server esa rollar 
 ## Ma'lumotlar modeli
 
 Model 41 ta jadvaldan iborat (nasiya olib tashlangach, 2026-12-07: `debt_notices` va nasiya/eslatma ustunlari o'chirildi; 16-qadamdan keyin: `payment_receipts` va `receipt_deletions` qo'shildi; 14-qadamdan keyin: `impersonation_sessions` va `webhook_checks` qo'shildi; 15-qadam jadval qo'shmadi, faqat `cook_customers.debt_reminders_enabled` ustunini; 13-qadam yangi jadval qo'shmadi — kuryer mavjud `courier_links`dan va `payments.order_id`dan foydalanadi; `debt_notices` 10-qadamda qo'shilgan; `offices` → `addresses` va unga bog'liq ustunlar 9-qadamda qayta nomlangan). Pul `bigint`da butun so'm bilan saqlanadi, vaqt `timestamptz`da (UTC), ekranda esa Asia/Tashkent vaqtida ko'rsatiladi.
+
+Bonuslar (2026-12-16) yana 3 ta jadval qo'shadi: `bonus_items`, `menu_item_bonuses`, `order_item_bonuses`.
 
 17-qadam modelga 3 ta jadval qo'shadi (`dish_sets`, `dish_set_items`, `daily_menu_set_items`) va `dishes.category`, `daily_menus.sell_mode`, `daily_menu_items.set_id` (`dish_id` NULL bo'la oladi), `daily_menu_items.listed` ustunlarini; u 16-qadamdan keyin quriladi, shuning uchun jami 16-qadamdagi sondan 3 ta ko'p.
 
