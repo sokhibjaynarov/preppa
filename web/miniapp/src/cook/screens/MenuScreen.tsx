@@ -273,6 +273,8 @@ export function MenuScreen({ id, groupIds }: { id: number; groupIds?: number[] }
   const sets = data.items.filter((item) => item.kind === 'set')
   const listedDishes = data.items.filter((item) => item.kind === 'dish' && item.listed)
   const hiddenRows = data.items.filter((item) => item.kind === 'dish' && !item.listed)
+  // A draft that sells nothing (an old empty one, or its last item removed): a warning instead of empty sections.
+  const sellsNothing = draft && sets.length === 0 && listedDishes.length === 0
 
   return (
     <Screen
@@ -295,7 +297,7 @@ export function MenuScreen({ id, groupIds }: { id: number; groupIds?: number[] }
         {data.status === 'scheduled' && data.publishAt && <p>{t('scheduledFor', { time: time(data.publishAt) })}</p>}
       </Section>
       {data.status === 'open' && <AcceptanceSection menu={data} />}
-      {data.sellMode !== 'separate' && (
+      {data.sellMode !== 'separate' && !sellsNothing && (
         <Section title={t('menuSets')}>
           <ul className={listClass}>
             {sets.map((item) => (
@@ -305,7 +307,7 @@ export function MenuScreen({ id, groupIds }: { id: number; groupIds?: number[] }
           {changeable && !draft && <AddSet menu={data} />}
         </Section>
       )}
-      {data.sellMode !== 'sets' && (
+      {data.sellMode !== 'sets' && !sellsNothing && (
         <Section title={t('menuDishes')}>
           <ul className={listClass}>
             {listedDishes.map((item) => (
@@ -323,6 +325,14 @@ export function MenuScreen({ id, groupIds }: { id: number; groupIds?: number[] }
               <ItemRow key={item.id} menu={data} item={item} />
             ))}
           </ul>
+        </Section>
+      )}
+      {sellsNothing && (
+        <Section>
+          <div role="alert" className="rounded-control bg-warning/15 px-4 py-3">
+            <b className="block">{t('draftNoItemsTitle')}</b>
+            <p className="mt-1 text-sm text-tg-hint">{t('draftNoItemsHint')}</p>
+          </div>
         </Section>
       )}
       {draft && <PublishSection menu={data} preselected={groupIds} />}

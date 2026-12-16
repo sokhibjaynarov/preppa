@@ -4,6 +4,8 @@ import { addDays, countdown, date, money, time } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { Hero, Stat, StatusPill, Tile, TileGrid } from '../../ui/display.tsx'
 import { Button, Confirm, ErrorText, Loading, Screen, Section } from '../../ui/ui.tsx'
+import { useDishCatalog } from '../dishCatalog.ts'
+import { NoDishesState } from '../NoDishesState.tsx'
 import { StartCard } from '../StartCard.tsx'
 import { useNow } from '../../ui/useNow.ts'
 import { keys, useSave, useStart, useToday } from '../queries.ts'
@@ -156,12 +158,15 @@ function upcoming(today: Today): UpcomingMenu[] {
 
 /**
  * Bugun (SPEC "Oshpaz paneli" 2): today's menu, orders and their total, deadline timer, orders per shared address, pickup and taxi counts; below
- * it the later menus, above it an earlier day's menu still open.
+ * it the later menus, above it an earlier day's menu still open. With no menu and no active dish the "Avval taom
+ * qo'shing" card stands in for "Menyu yo'q" and "Yangi menyu".
  */
 export function TodayScreen() {
   const today = useToday()
   const start = useStart()
   const navigation = useNavigation()
+  const noMenu = today.data !== undefined && !today.data.menu && !today.data.next
+  const catalog = useDishCatalog(noMenu)
 
   return (
     <Screen title={t('tabToday')}>
@@ -170,7 +175,9 @@ export function TodayScreen() {
       {today.isPending && <Loading />}
       <ErrorText error={today.error} onRetry={() => void today.refetch()} />
       {today.data && !today.data.menu && today.data.next && <UpcomingToday next={today.data.next} today={today.data.date} />}
-      {today.data && !today.data.menu && !today.data.next && (
+      {noMenu && <ErrorText error={catalog.active.error} onRetry={() => void catalog.active.refetch()} />}
+      {noMenu && catalog.none && <NoDishesState allArchived={catalog.allArchived} />}
+      {noMenu && catalog.active.data && catalog.active.data.length > 0 && (
         <Section>
           <p className="mb-3 text-center text-tg-hint">{t('noMenuYet')}</p>
           <Button variant="primary" block onClick={() => navigation.push({ name: 'menu-new' })}>{t('newMenu')}</Button>

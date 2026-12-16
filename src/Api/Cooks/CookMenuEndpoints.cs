@@ -138,6 +138,10 @@ public static class CookMenuEndpoints
         return TypedResults.Ok(menus);
     }
 
+    /// <summary>
+    /// A new draft. It must sell a dish or a set: with no active dish in the catalog 400 <c>no_dishes</c>, else 400
+    /// <c>no_items</c> (spec "Taom yo'q bo'lsa menyu yaratilmaydi"); no empty draft is written.
+    /// </summary>
     private static async Task<Results<Created<MenuResponse>, ValidationProblem, ProblemHttpResult>> CreateAsync(
         MenuRequest request, ClaimsPrincipal user, PreppaDbContext db, ImageUrls urls, TimeProvider time,
         CancellationToken cancellationToken)
@@ -165,6 +169,11 @@ public static class CookMenuEndpoints
             return problem;
         }
 
+        if (!CookMenuRows.Sells(outcome.Plan!))
+        {
+            return await CookMenuRows.NothingSoldAsync(db, cancellationToken);
+        }
+
         if (await SaveNewAsync(db, menu, outcome.Plan!, cancellationToken) is { } conflict)
         {
             return conflict;
@@ -174,7 +183,7 @@ public static class CookMenuEndpoints
     }
 
     /// <summary>
-    /// A draft or scheduled menu's times and items, replaced whole. Writes the menu's items, so it takes the menu lock
+    /// A draft or scheduled menu's times and items, replaced whole. It must still sell a dish or a set (400 <c>no_items</c>). Writes the menu's items, so it takes the menu lock
     /// first (<see cref="LockMenuAsync"/>) and checks the status of the locked row: a publish that opened the menu
     /// meanwhile makes it 409 <c>menu_published</c>.
     /// </summary>
@@ -219,6 +228,11 @@ public static class CookMenuEndpoints
                 if (await ExistingMenuAsync(db, request.Date, exceptId: menu.Id, cancellationToken) is { } existing)
                 {
                     return MenuExists(existing);
+                }
+
+                if (!CookMenuRows.Sells(outcome.Plan!))
+                {
+                    return CookMenuRows.NoItems();
                 }
 
                 ApplyTimes(menu, request.Date, request.Deadline, request.DeliveryFrom, request.DeliveryTo);
@@ -294,6 +308,11 @@ public static class CookMenuEndpoints
             return copyProblem;
         }
 
+        if (!CookMenuRows.Sells(outcome.Plan!))
+        {
+            return await CookMenuRows.NothingSoldAsync(db, cancellationToken);
+        }
+
         if (await SaveNewAsync(db, menu, outcome.Plan!, cancellationToken) is { } conflict)
         {
             return conflict;
@@ -305,8 +324,9 @@ public static class CookMenuEndpoints
     /// <summary>
     /// The copy's item requests (step 17): sets with their menu price and limit, dishes sold on their own, the hidden
     /// component rows with their limits. An archived dish, an archived set and a set with an archived dish drop out; the
-    /// copy takes each set's current catalog composition. The result may not suit the mode: it stays a draft and the
-    /// publish check stops it.
+    /// copy takes each set's current catalog composition. A copy left with nothing to sell is refused (400 <c>no_items</c>,
+    /// or <c>no_dishes</c> with no active dish); one that sells something but not what its mode needs stays a draft and
+    /// the publish check stops it.
     /// </summary>
     private static async Task<List<MenuItemRequest>> CopiedItemsAsync(PreppaDbContext db, long sourceMenuId, CancellationToken cancellationToken)
     {

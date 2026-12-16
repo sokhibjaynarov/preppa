@@ -3,7 +3,7 @@ import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ORDERS_REFETCH_MS } from './queries.ts'
-import { doneChecklist, menu, today } from '../test/fixtures.ts'
+import { doneChecklist, menu, plov, today } from '../test/fixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCook } from '../test/renderCook.tsx'
 
@@ -12,6 +12,7 @@ describe('Today (Bugun)', () => {
     const { api } = fakeApi({
       'GET /api/cook/today': today(),
       'GET /api/cook/start': { ...doneChecklist, groups: 0, mainMiniApp: false, menuCreated: false },
+      'GET /api/cook/dishes': [plov],
     })
 
     renderCook(api)
@@ -63,7 +64,7 @@ describe('Today (Bugun)', () => {
     expect(screen.queryByText(/Ertaga/)).not.toBeInTheDocument()
     unmount()
 
-    const empty = fakeApi({ 'GET /api/cook/today': today({ date: '2026-12-07' }), 'GET /api/cook/start': doneChecklist })
+    const empty = fakeApi({ 'GET /api/cook/today': today({ date: '2026-12-07' }), 'GET /api/cook/start': doneChecklist, 'GET /api/cook/dishes': [plov] })
     renderCook(empty.api)
     expect(await screen.findByText("Menyu yo'q")).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Yangi menyu' }))
