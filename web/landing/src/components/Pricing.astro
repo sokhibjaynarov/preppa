@@ -1,5 +1,8 @@
 ---
-// One plan. "No commission, the money goes straight to you" is the first point of the trust block (Trust.astro).
+// One plan, the price set as large as the page allows: it is the offer. "No commission, the money goes
+// straight to you" is the first point of the trust block (Trust.astro). Without PUBLIC_PRICE_MONTHLY the
+// free trial takes the price's place and no amount is shown.
+import TelegramIcon from './TelegramIcon.astro'
 import { config } from '../config'
 import { t } from '../i18n'
 import { formatPrice } from '../lib/landing-config'
@@ -9,30 +12,58 @@ const { lang } = Astro.props
 const price = config.priceMonthly ? formatPrice(config.priceMonthly, lang) : null
 const inc = (['priceInc1', 'priceInc2', 'priceInc3', 'priceInc4'] as const).map((k) => t(lang, k))
 ---
-<section class="section" id="narx" aria-labelledby="price-title">
+<section class="section pricing" id="narx" aria-labelledby="price-title">
   <div class="container">
     <h2 class="section-title" id="price-title">{t(lang, 'priceTitle')}</h2>
     <div class="card">
-      {price ? <p class="label">{t(lang, 'priceLabel')}</p> : null}
-      {price ? <p class="price"><span>{price}</span> {t(lang, 'pricePer')}</p> : null}
-      <p class="free">{t(lang, 'priceFree')}</p>
-      <ul>{inc.map((i) => <li>{i}</li>)}</ul>
-      <a class="btn btn--primary" href={config.ctaUrl} data-cta>{t(lang, 'heroCta')}</a>
+      <div class="card__offer">
+        {price ? <p class="label">{t(lang, 'priceLabel')}</p> : null}
+        {price ? <p class="price"><span>{price}</span> {t(lang, 'pricePer')}</p> : null}
+        <p class:list={['free', { 'free--lead': !price }]}>{t(lang, 'priceFree')}</p>
+      </div>
+      <div class="card__inc">
+        <ul>{inc.map((i) => <li>{i}</li>)}</ul>
+        <a class="btn btn--primary btn--cta" href={config.ctaUrl} data-cta><TelegramIcon />{t(lang, 'heroCta')}</a>
+      </div>
     </div>
   </div>
 </section>
 <style>
-  .card { padding: 24px 20px; border-radius: var(--radius-lg); background: #fff; box-shadow: 0 0 0 2px var(--color-primary) inset; }
-  .label { color: var(--color-muted); font-weight: 600; }
-  .price { margin-top: 4px; color: var(--color-ink); font-size: 1.125rem; font-weight: 600; }
-  .price span { font-size: 2.5rem; font-weight: 800; letter-spacing: -0.02em; }
-  .free { display: inline-block; margin-top: 8px; padding: 4px 12px; border-radius: var(--radius-pill); background: var(--color-amber-soft); color: var(--color-amber-ink); font-weight: 700; font-size: 0.9375rem; }
-  ul { display: grid; gap: 10px; margin: 18px 0 22px; padding: 0; list-style: none; }
-  li { position: relative; padding-left: 26px; }
-  li::before { content: '✓'; position: absolute; left: 0; color: var(--color-primary); font-weight: 800; }
-  .card .btn { width: 100%; min-height: 52px; }
-  @media (min-width: 900px) {
-    .section-title { text-align: center; }
-    .card { max-width: 520px; margin-inline: auto; padding: 40px; }
+  .pricing { background: var(--color-paper-2); }
+  .card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-xl);
+    padding: var(--space-lg);
+    border-radius: var(--radius-card);
+    background: var(--color-paper);
+    box-shadow: var(--shadow-card);
+  }
+  .label { color: var(--color-muted); }
+  .price {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--space-sm);
+    margin-top: var(--space-xs);
+    color: var(--color-ink);
+    font-size: var(--text-lg);
+    font-weight: 600;
+  }
+  .price span {
+    font: var(--display-weight) var(--text-price) / 0.95 var(--font-display);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: var(--tracking-display);
+    white-space: nowrap;
+  }
+  .free { margin-top: var(--space-md); color: var(--color-accent); font-weight: 600; font-size: var(--text-lg); }
+  .free--lead { margin-top: 0; color: var(--color-ink); font: var(--display-weight) var(--text-display-s) / 1.05 var(--font-display); letter-spacing: var(--tracking-display); }
+  ul { margin: 0 0 var(--space-lg); padding: 0; list-style: none; }
+  li { padding-block: var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); color: var(--color-ink); }
+  li:last-child { border-bottom: var(--rule-hair) solid var(--color-rule); }
+  .card .btn { width: 100%; }
+  @media (min-width: 60rem) {
+    .card { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--gap-columns); align-items: end; padding: var(--space-2xl); }
+    .card .btn { width: auto; }
   }
 </style>

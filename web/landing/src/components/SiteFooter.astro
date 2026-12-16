@@ -70,18 +70,34 @@ const contacts = [
 </footer>
 
 <style>
+  /* The footer continues the Anor close (Final.astro): one field, white type, the logo's white mark. */
   .footer {
-    border-top: 1px solid var(--color-line);
-    background: #fff;
-    color: var(--color-muted);
-    font-size: 0.9375rem;
+    --color-brand: var(--color-on-accent);
+    --color-brand-ink: var(--color-on-accent);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
   }
 
   .footer__grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 28px 20px;
-    padding-block: 40px 28px;
+    gap: var(--space-xl) var(--gap-columns);
+    padding-block: var(--space-xl);
+  }
+
+  /* Hairlines over the grid and the copyright line, inside the gutters. */
+  .footer__grid,
+  .footer__bottom {
+    position: relative;
+  }
+
+  .footer__grid::before,
+  .footer__bottom::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    inset-inline: var(--gutter);
+    border-top: var(--rule-hair) solid var(--color-on-accent-rule);
   }
 
   .brand {
@@ -92,25 +108,23 @@ const contacts = [
   .logo {
     display: inline-flex;
     align-items: center;
-    min-height: var(--tap);
+    min-height: 44px;
     text-decoration: none;
   }
 
   .brand p {
-    margin-top: 6px;
-    line-height: 1.5;
+    margin-top: var(--space-xs);
   }
 
   h2 {
-    margin-bottom: 4px;
-    color: var(--color-ink);
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    margin-bottom: var(--space-2xs);
+    color: var(--color-on-accent);
+    font: 600 var(--text-sm) / 1.4 var(--font-body);
+    letter-spacing: normal;
   }
 
   ul {
+    margin: 0;
     padding: 0;
     list-style: none;
   }
@@ -119,34 +133,40 @@ const contacts = [
   li span {
     display: inline-flex;
     align-items: center;
-    min-width: var(--tap);
-    min-height: var(--tap);
-    color: var(--color-text);
+    min-width: 44px;
+    min-height: 44px;
+    color: var(--color-on-accent);
     text-decoration: none;
   }
 
+  .logo:focus-visible,
+  li a:focus-visible {
+    outline-color: var(--color-on-accent);
+  }
+
   li a:hover {
-    color: var(--color-primary);
     text-decoration: underline;
-    text-underline-offset: 3px;
+  }
+
+  li a:active {
+    text-decoration-thickness: 2px;
   }
 
   li .is-on {
-    color: var(--color-ink);
-    font-weight: 700;
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
   }
 
   .footer__bottom {
-    padding-block: 16px calc(16px + env(safe-area-inset-bottom));
-    border-top: 1px solid var(--color-line);
-    font-size: 0.875rem;
+    padding-block: var(--space-md) calc(var(--space-md) + env(safe-area-inset-bottom));
+    font-size: var(--text-sm);
   }
 
-  @media (min-width: 900px) {
+  @media (min-width: 60rem) {
     .footer__grid {
       grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
-      gap: 40px;
-      padding-block: 56px 40px;
+      padding-block: var(--space-2xl) var(--space-xl);
     }
 
     .brand {

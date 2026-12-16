@@ -13,7 +13,8 @@ The page does not say they are placeholders: only this file does.
 | `food/shashlik.webp` | Shashlik | https://www.pexels.com/photo/a-close-up-shot-of-delicious-shashlik-8707683/ | mefodiy |
 
 Cropped to a square (`osh-thumb` 256 px, the others 640 px) and saved as WebP, so they are sharp at 2x.
-`somsa-bg.webp` is the uncropped portrait photo (667 px wide, lower quality), used only behind a dark overlay in the last block.
+`osh-thumb.webp` and `somsa-bg.webp` (the uncropped portrait photo, 667 px wide) are no longer on the page since the 2026-12-16 redesign
+(the hero's dish sticker and the last block's photo backdrop were dropped); they stay in `public/food` for now.
 
 ## Mini App screens (public/shots/uz, public/shots/ru, public/shots/en)
 
@@ -40,6 +41,16 @@ saved as 640×1385 WebP. Captured in headless Chrome against a local API with a 
   date is the day of the capture). Refresh, per language: `npm --prefix web/miniapp run build`, then in `web/miniapp`
   `LANDING_LANG=<lang> LANDING_SHOTS_DIR=<dir>/<lang> npx playwright test landingShots --project=webkit`, then
   `node web/landing/scripts/shots.mjs <dir>/<lang> <lang>`, then `npm --prefix web/landing run og`.
+
+## Fonts (src/assets/fonts)
+
+Self-hosted WOFF2, Latin and Cyrillic subsets (Google Fonts' own split), both under the SIL Open Font License 1.1.
+The licence texts are next to the files. Both faces carry ʻ (U+02BB), the Uzbek oʻ and gʻ.
+
+| Files | Face | Source | Licence |
+|---|---|---|---|
+| `commissioner-800-latin.woff2`, `commissioner-800-cyrillic.woff2` | Commissioner, weight 800 (headings) | https://github.com/google/fonts/tree/main/ofl/commissioner | `OFL-Commissioner.txt` |
+| `onest-latin.woff2`, `onest-cyrillic.woff2` | Onest, variable 100–900 (body) | https://github.com/google/fonts/tree/main/ofl/onest | `OFL-Onest.txt` |
 
 ## Cook photos and quotes
 

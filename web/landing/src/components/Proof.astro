@@ -10,7 +10,7 @@ const stories = visibleStories(cookStories, lang)
 ---
 {
   stories.length > 0 && (
-    <section class="proof-wrap" id="oshpazlar" aria-labelledby="proof-title">
+    <section class="section proof-wrap" id="oshpazlar" aria-labelledby="proof-title">
       <div class="container">
         <h2 class="section-title" id="proof-title">{t(lang, 'proofTitle')}</h2>
         <ul class="stories">
@@ -29,12 +29,11 @@ const stories = visibleStories(cookStories, lang)
   )
 }
 <style>
-  .proof-wrap { padding-bottom: var(--section-y); }
-  .stories { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
-  li { padding: 20px; border-radius: var(--radius-lg); background: #fff; box-shadow: 0 0 0 1px var(--color-line) inset; }
-  blockquote { margin: 0; font-size: 1.0625rem; line-height: 1.5; }
-  .who { display: flex; align-items: center; gap: 12px; margin-top: 14px; color: var(--color-muted); font-size: 0.9375rem; }
-  .who img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .stories { display: grid; gap: var(--gap-columns); margin: 0; padding: 0; list-style: none; }
+  li { padding-top: var(--space-lg); border-top: var(--rule-hair) solid var(--color-rule); }
+  blockquote { margin: 0; color: var(--color-ink); font-size: var(--text-lg); line-height: 1.5; }
+  .who { display: flex; align-items: center; gap: var(--space-sm); margin-top: var(--space-md); color: var(--color-muted); }
+  .who img { width: 48px; height: 48px; border-radius: var(--radius-pill); object-fit: cover; }
   .who strong { display: block; color: var(--color-ink); }
-  @media (min-width: 900px) { .stories { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; } }
+  @media (min-width: 60rem) { .stories { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 </style>

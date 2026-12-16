@@ -1,12 +1,12 @@
 ---
-// "What else you get": every card is a feature that is live in the platform today (SPEC "Landing page":
-// the landing never promises what the platform does not have).
+// "What else you get": every item is a feature that is live in the platform today (SPEC "Landing page":
+// the landing never promises what the platform does not have). A ruled grid, the icon beside its title.
 import { t } from '../i18n'
 import type { Lang } from '../i18n'
 interface Props { lang: Lang }
 const { lang } = Astro.props
 
-// 24×24 line icons, drawn with the text colour.
+// 24×24 line icons, drawn with the accent colour.
 const icons = {
   bot: '<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13.5h.01M15 13.5h.01M9.5 17h5"/>',
   truck: '<path d="M2 6.5h12v9.5H2zM14 10h4l3 3v3h-7"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/>',
@@ -28,8 +28,10 @@ const features = ([
     <ul class="grid">
       {features.map((f) => (
         <li>
-          <span class="icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" set:html={f.icon} /></span>
-          <h3>{f.title}</h3>
+          <div class="f__head">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" set:html={f.icon} />
+            <h3>{f.title}</h3>
+          </div>
           <p>{f.text}</p>
         </li>
       ))}
@@ -37,15 +39,14 @@ const features = ([
   </div>
 </section>
 <style>
-  .grid { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
-  li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; align-items: start; align-content: start; padding: 18px; border-radius: var(--radius-md); background: #fff; box-shadow: 0 0 0 1px var(--color-line) inset; }
-  .icon { grid-row: span 2; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--color-primary-soft); color: var(--color-primary); }
-  h3 { font-size: 1.0625rem; font-weight: 700; }
-  p { margin-top: 4px; color: var(--color-text); font-size: 0.9375rem; line-height: 1.5; }
-  @media (min-width: 600px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } }
-  @media (min-width: 1000px) {
-    .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
-    li { grid-template-columns: minmax(0, 1fr); padding: 24px; }
-    .icon { grid-row: auto; margin-bottom: 16px; }
-  }
+  /* More room before the dark band. */
+  #imkoniyatlar { padding-bottom: var(--section-gap-l); }
+  .grid { display: grid; column-gap: var(--gap-columns); margin: 0; padding: 0; list-style: none; }
+  li { padding-block: var(--space-lg) var(--space-xl); border-top: var(--rule-hair) solid var(--color-rule); }
+  .f__head { display: flex; align-items: center; gap: var(--space-sm); }
+  svg { flex: none; color: var(--color-accent); }
+  h3 { font-size: var(--text-lg); }
+  p { margin-top: var(--space-xs); }
+  @media (min-width: 40rem) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 72rem) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 </style>

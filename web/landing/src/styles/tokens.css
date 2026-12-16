@@ -1,0 +1,66 @@
+/* Preppa landing tokens. Brand colours from docs/brand/preppa/logo/README.md (Anor, Sharob, Och pushti, Och anor),
+   written in OKLCH; every colour and face on the page goes through a token here. */
+:root {
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.8125rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.25rem; --text-xl: 1.5625rem; --text-2xl: 1.953rem; --text-3xl: 2.441rem;
+  --text-display-s: clamp(2.25rem, 4vw + 0.5rem, 3.75rem); --text-display: clamp(2.5rem, 5.6vw + 1rem, 6rem);
+  /* A headline with a longer last line (Russian) beside the hero picture: sized to the 6/11 column so it keeps three lines. */
+  --text-display-long: clamp(2.5rem, 6.7vw - 0.95rem, 5.125rem);
+  --text-section: clamp(2rem, 2.5vw + 1rem, 3.5rem); --text-title: clamp(1.25rem, 0.75vw + 0.875rem, 1.625rem); --text-lead: clamp(1.125rem, 0.35vw + 1rem, 1.375rem);
+  --text-price: clamp(3.5rem, 7vw + 1rem, 7.5rem);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --color-error: oklch(52% 0.19 27); --color-success: oklch(50% 0.12 150);
+  --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+
+  /* Paper: Och pushti and two deeper steps for bands; surface is the raised chrome (header pill, menu, phone bar). */
+  --color-paper: oklch(96.8% 0.017 40.8);
+  --color-paper-2: oklch(93.6% 0.025 35);
+  --color-paper-3: oklch(90.5% 0.03 32);
+  --color-surface: oklch(99.2% 0.006 40);
+  /* Ink: Sharob, then the body and the muted steps toward it. */
+  --color-ink: oklch(21.5% 0.047 3.9);
+  --color-ink-2: oklch(33.2% 0.045 6.8);
+  --color-muted: oklch(46% 0.038 6.8);
+  --color-rule: oklch(87% 0.03 30);
+  --color-rule-strong: oklch(78% 0.04 25);
+  /* Accent: Anor, the action colour; its ink is Och pushti (5.3:1). */
+  --color-accent: oklch(53.1% 0.197 19.5);
+  --color-accent-hover: oklch(46.5% 0.18 19.5);
+  --color-accent-ink: var(--color-paper);
+  --color-focus: oklch(53.1% 0.197 19.5);
+  /* The wordmark: Sharob letters, Anor hat (logo README); a field overrides both for the one-colour mark. */
+  --color-brand: var(--color-accent);
+  --color-brand-ink: var(--color-ink);
+  /* On the Sharob band: Och pushti text, a softer second line, Och anor where the accent shows (5.2:1). */
+  --color-on-dark: var(--color-paper);
+  --color-on-dark-2: oklch(86% 0.035 25);
+  --color-on-dark-rule: oklch(38% 0.05 8);
+  --color-accent-on-dark: oklch(66% 0.197 14.7);
+  /* On the Anor close and footer: white, as the logo's white mark on a saturated field (5.8:1), and its hairline. */
+  --color-on-accent: oklch(100% 0 0);
+  --color-on-accent-rule: color-mix(in oklab, var(--color-on-accent) 32%, var(--color-accent));
+  /* The phone frame around the real screenshots (Phone.astro). */
+  --color-device: oklch(19.4% 0.009 169.3);
+  --color-device-edge: oklch(31% 0.01 164.3);
+  --color-device-island: oklch(15.2% 0.004 164.4);
+  --color-device-screen: oklch(97.9% 0 0);
+  --color-device-ink: oklch(17.8% 0 0);
+  --color-device-gloss: oklch(100% 0 0 / 0.08);
+  --color-shadow: oklch(21.5% 0.047 3.9 / 0.16);
+  --color-shadow-strong: oklch(21.5% 0.047 3.9 / 0.32);
+
+  --font-display: "Commissioner", "Commissioner Fallback", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Onest", "Onest Fallback", ui-sans-serif, system-ui, sans-serif;
+  --font-outlier: var(--font-body);
+  --font-device: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display-weight: 800;
+
+  --radius-card: 24px; --radius-inner: 12px; --radius-pill: 999px; --rule-hair: 1px;
+  --shadow-card: 0 1px 2px var(--color-shadow);
+  --shadow-raise: 0 12px 32px -16px var(--color-shadow-strong);
+  --tracking-display: -0.025em;
+  /* The sticky header's height: sticky panes sit under it and anchors land below it. */
+  --banner-height: 84px;
+}

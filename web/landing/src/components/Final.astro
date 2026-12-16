@@ -1,4 +1,6 @@
 ---
+// The close: one Anor field that the footer continues, the statement set large, the one action under it.
+import TelegramIcon from './TelegramIcon.astro'
 import { config } from '../config'
 import { t } from '../i18n'
 import type { Lang } from '../i18n'
@@ -6,21 +8,20 @@ interface Props { lang: Lang }
 const { lang } = Astro.props
 ---
 <section class="final-wrap" aria-labelledby="final-title" data-final>
-  <div class="container">
-    <div class="final">
-      <h2 id="final-title">{t(lang, 'finalTitle')}</h2>
-      <p>{t(lang, 'finalText')}</p>
-      <a class="btn btn--light" href={config.ctaUrl} data-cta>{t(lang, 'finalCta')}</a>
+  <div class="container final">
+    <h2 id="final-title">{t(lang, 'finalTitle')}</h2>
+    <p>{t(lang, 'finalText')}</p>
+    <div class="final__act">
+      <a class="btn btn--light btn--cta" href={config.ctaUrl} data-cta><TelegramIcon />{t(lang, 'finalCta')}</a>
       <p class="handle">@{config.botUsername}</p>
     </div>
   </div>
 </section>
 <style>
-  .final-wrap { padding-block: var(--section-y); }
-  .final { padding: 44px 22px; border-radius: var(--radius-lg); text-align: center; color: #fff; background: linear-gradient(180deg, rgb(43 15 23 / 0.74), rgb(43 15 23 / 0.92)), url('/food/somsa.webp') center/cover; }
-  h2 { color: #fff; font-size: clamp(1.625rem, 1.2rem + 2vw, 2.75rem); font-weight: 800; max-width: 24ch; margin-inline: auto; text-wrap: balance; }
-  p { margin-top: 10px; color: #f6e6e3; }
-  .btn { margin-top: 22px; min-height: 54px; padding-inline: 26px; }
-  .handle { font-size: 0.875rem; color: #eccfca; }
-  @media (min-width: 900px) { .final { padding: 72px 40px; } }
+  .final-wrap { padding-block: var(--section-gap-s) var(--space-2xl); background: var(--color-accent); color: var(--color-on-accent); }
+  h2 { max-width: 16ch; color: var(--color-on-accent); font-size: var(--text-display); line-height: 1; }
+  .final > p { margin-top: var(--space-lg); max-width: 40ch; font-size: var(--text-lead); }
+  .final__act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-lg); margin-top: var(--space-xl); }
+  .handle { font-weight: 600; }
+  @media (max-width: 40rem) { .btn { width: 100%; } }
 </style>

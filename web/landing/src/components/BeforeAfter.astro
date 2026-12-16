@@ -1,4 +1,5 @@
 ---
+// A ledger: each line of the notebook, struck through, beside what Preppa does instead (rows line up through subgrid).
 import { t } from '../i18n'
 import type { Lang } from '../i18n'
 interface Props { lang: Lang }
@@ -16,19 +17,29 @@ const after = (['after1', 'after2', 'after3', 'after4'] as const).map((k) => t(l
   </div>
 </section>
 <style>
-  .ba-wrap { background: #fff; }
-  .ba { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .col { padding: 16px 14px; border-radius: var(--radius-md); }
-  .col--before { background: #f7ede9; }
-  .col--after { background: var(--color-primary); color: #fff; }
-  h3 { margin-bottom: 10px; font-size: 1rem; }
-  .col--before h3 { color: var(--color-danger-ink); }
-  .col--after h3 { color: #fff; }
-  ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-  li { position: relative; padding-left: 22px; font-size: 0.9375rem; line-height: 1.35; }
-  li::before { position: absolute; left: 0; top: 0; font-weight: 800; }
-  .col--before li { color: var(--color-text); }
-  .col--before li::before { content: '✕'; color: var(--color-danger-ink); }
-  .col--after li::before { content: '✓'; color: var(--color-amber); }
-  @media (min-width: 768px) { .ba { gap: 20px; max-width: 880px; } .col { padding: 28px; } li { font-size: 1.0625rem; } }
+  /* Its own step: the lighter surface between two hairlines, like a page torn from the notebook. */
+  .ba-wrap { border-block: var(--rule-hair) solid var(--color-rule); background: var(--color-surface); }
+  .ba {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto repeat(4, auto);
+    column-gap: var(--gap-columns);
+  }
+  .col { display: grid; grid-row: span 5; grid-template-rows: subgrid; }
+  h3 { padding-bottom: var(--space-md); }
+  ul { display: grid; grid-row: span 4; grid-template-rows: subgrid; margin: 0; padding: 0; list-style: none; }
+  li { padding-block: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); }
+  li:last-child { border-bottom: var(--rule-hair) solid var(--color-rule); }
+  /* The notebook line, crossed out. */
+  .col--before li {
+    color: var(--color-muted);
+    text-decoration: line-through;
+    text-decoration-color: var(--color-rule-strong);
+    text-decoration-thickness: 1px;
+  }
+  .col--after li { border-top-color: var(--color-rule-strong); color: var(--color-ink); font-weight: 600; }
+  @media (min-width: 60rem) {
+    h3 { padding-bottom: var(--space-lg); }
+    li { padding-block: var(--space-lg); font-size: var(--text-xl); line-height: 1.35; }
+  }
 </style>

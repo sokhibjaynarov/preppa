@@ -1,5 +1,7 @@
 ---
 import '../styles/global.css'
+import displayLatin from '../assets/fonts/commissioner-800-latin.woff2?url'
+import displayCyrillic from '../assets/fonts/commissioner-800-cyrillic.woff2?url'
 import { config } from '../config'
 import { alternateLinks, ogImagePaths, ogLocales, otherLangs, pageUrl, siteUrlFor, t } from '../i18n'
 import type { Lang } from '../i18n'
@@ -15,6 +17,8 @@ const ogImage = siteUrlFor(ogImagePaths[lang], config.siteUrl)
 // Each page is its own canonical. PUBLIC_SITE_URL is required, so canonical, hreflang and og:image are absolute.
 const canonical = pageUrl(lang, config.siteUrl)
 const alternates = alternateLinks(config.siteUrl)
+// The h1 is the first paint: preload its face (and the Cyrillic subset on /ru/). The body face swaps in on its own.
+const fontPreloads = lang === 'ru' ? [displayLatin, displayCyrillic] : [displayLatin]
 const beacon = config.cfAnalyticsToken ? JSON.stringify({ token: config.cfAnalyticsToken }) : null
 ---
 
@@ -26,6 +30,8 @@ const beacon = config.cfAnalyticsToken ? JSON.stringify({ token: config.cfAnalyt
     <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#c41e3a" />
     <title>{title}</title>
+    <script is:inline>document.documentElement.classList.add('js')</script>
+    {fontPreloads.map((href) => <link rel="preload" href={href} as="font" type="font/woff2" crossorigin />)}
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     {alternates.map((link) => <link rel="alternate" hreflang={link.hreflang} href={link.href} />)}
@@ -57,3 +63,11 @@ const beacon = config.cfAnalyticsToken ? JSON.stringify({ token: config.cfAnalyt
     <slot />
   </body>
 </html>
+
+<style is:global>
+  /* Also in base.css; kept here so the page itself says it: clip keeps the sticky header working where hidden would not. */
+  html,
+  body {
+    overflow-x: clip;
+  }
+</style>

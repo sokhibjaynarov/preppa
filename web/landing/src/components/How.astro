@@ -1,4 +1,5 @@
 ---
+// The three steps of SPEC "Landing page", in order: a real ordered list, the numerals only for the eye.
 import { t } from '../i18n'
 import type { Lang } from '../i18n'
 interface Props { lang: Lang }
@@ -9,15 +10,24 @@ const steps = ([1, 2, 3] as const).map((n) => ({ n, title: t(lang, `step${n}Titl
   <div class="container">
     <h2 class="section-title" id="how-title">{t(lang, 'howTitle')}</h2>
     <ol class="steps">
-      {steps.map((s) => <li><span class="num" aria-hidden="true">{s.n}</span><div><h3>{s.title}</h3><p>{s.text}</p></div></li>)}
+      {steps.map((s) => <li><span class="num" aria-hidden="true">{s.n}</span><h3>{s.title}</h3><p>{s.text}</p></li>)}
     </ol>
   </div>
 </section>
 <style>
-  .steps { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; counter-reset: s; }
-  li { display: flex; gap: 14px; align-items: flex-start; padding: 18px; border-radius: var(--radius-md); background: #fff; box-shadow: 0 0 0 1px var(--color-line) inset; }
-  .num { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--color-amber); color: var(--color-ink); font-weight: 800; font-size: 1.125rem; }
-  h3 { font-size: 1.125rem; margin-bottom: 4px; }
-  p { color: var(--color-text); font-size: 0.9375rem; }
-  @media (min-width: 900px) { .steps { grid-template-columns: repeat(3, 1fr); gap: 20px; } li { flex-direction: column; padding: 26px; } }
+  #qanday-ishlaydi { padding-bottom: var(--section-gap); }
+  .steps { display: grid; margin: 0; padding: 0; list-style: none; }
+  li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-lg); padding-block: var(--space-lg); border-top: var(--rule-hair) solid var(--color-rule); }
+  .num {
+    grid-row: span 2;
+    color: var(--color-accent);
+    font: var(--display-weight) var(--text-display-s) / 0.9 var(--font-display);
+    letter-spacing: var(--tracking-display);
+  }
+  p { margin-top: var(--space-xs); }
+  @media (min-width: 60rem) {
+    .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--gap-columns); }
+    li { grid-template-columns: minmax(0, 1fr); align-content: start; padding: var(--space-lg) 0 0; }
+    .num { grid-row: auto; margin-bottom: var(--space-xl); font-size: var(--text-display); }
+  }
 </style>
