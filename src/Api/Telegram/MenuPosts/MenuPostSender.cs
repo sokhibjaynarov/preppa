@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using Preppa.Api.Cooks;
 using Preppa.Api.Telegram.Platform;
 using Preppa.Domain;
 using Preppa.Domain.Cooks;
@@ -279,6 +280,8 @@ public sealed class MenuPostSender(
         else if (menu.DeadlineAt > now)
         {
             menu.Status = MenuStatus.Open;
+            // A bonus archived while the menu waited goes now, as in a publish (SPEC "Har bir taomga bonus" §1.12).
+            await MenuBonuses.DropArchivedAsync(db, menuId, cookId, cancellationToken);
         }
         else
         {

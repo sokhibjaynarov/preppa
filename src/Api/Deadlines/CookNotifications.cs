@@ -73,6 +73,14 @@ public sealed class CookNotifications(
             ("items", DeadlineSummary.Items(placed.Lines)),
             ("total", DeadlineSummary.Format(order.Total, owner.Language)),
             ("kitchen", DeadlineSummary.KitchenText(await texts.GetAllAsync("cook.summary.", owner.Language, order.CookId, cancellationToken), data)));
+
+        // Cook bonuses: this order's own bonuses right under its first line (the kitchen total lists everyone's).
+        if (await BonusLineAsync(placed, owner.Language, order.CookId, cancellationToken) is { } bonuses)
+        {
+            var end = text.IndexOf('\n', StringComparison.Ordinal);
+            text = end < 0 ? text + "\n" + bonuses : text[..end] + "\n" + bonuses + text[end..];
+        }
+
         await messenger.SendAsync(owner, text, cancellationToken);
     }
 
@@ -89,6 +97,15 @@ public sealed class CookNotifications(
         return order.Fulfillment == OrderFulfillment.Taxi
             ? $"{title} ({await texts.GetAsync("cook.order.taxi", language, cookId, cancellationToken)})"
             : title;
+    }
+
+    /// <summary>"Bonuslar: Non × 2, Salat × 2." for an order whose lines carry bonuses (cook bonuses, 2026-12-16); else null.</summary>
+    private async Task<string?> BonusLineAsync(SummaryOrder order, Language language, long cookId, CancellationToken cancellationToken)
+    {
+        var bonuses = SummaryData.CountBonuses(order.Lines);
+        return bonuses.Count == 0
+            ? null
+            : await texts.GetAsync("cook.order.bonuses", language, cookId, cancellationToken, ("bonuses", DeadlineSummary.BonusText(bonuses)));
     }
 
     /// <summary>A new customer order, when the cook asked to hear about each one (<c>cooks.notify_each_order</c>).</summary>
@@ -117,6 +134,11 @@ public sealed class CookNotifications(
         if (data.Menu.Date != TashkentTime.Today(time.GetUtcNow()))
         {
             text += $" ({Date(data.Menu.Date)})";
+        }
+
+        if (await BonusLineAsync(placed, owner.Language, order.CookId, cancellationToken) is { } bonuses)
+        {
+            text += "\n" + bonuses;
         }
 
         await messenger.SendAsync(owner, text, cancellationToken);

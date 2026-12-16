@@ -148,13 +148,15 @@ Qoidalar:
 Oshpaz paneli ham Mini App ichida (oshpaz rejimi), chunki uy oshpazlari telefondan ishlaydi. Botdagi menyu tugmasi oshpazga panelni ochadi.
 
 1. **Ro'yxatdan o'tish**: /start → "Men oshpazman" → ism, telefon, tuman, rasm → sinov davri boshlanadi → "Botimni yaratish" (oshpazning o'z boti yaratiladi va sozlanadi) → "Botni guruhga qo'shish" tugmasi (`startgroup` deep link) → bot guruhni shu oshpazga bog'laydi.
-2. **Bugun** (bosh ekran): bugun uchun menyu bo'lmasa, eng yaqin keyingi menyu kartasi ("Ertaga, 08.12", holati, deadline, buyurtmalar soni va summasi; bekor qilinganlar hisobga olinmaydi; `GET /api/cook/today` javobidagi `next`), "Menyu yo'q" va "Yangi menyu" tugmasi faqat hech qaysi kun uchun menyu bo'lmaganda; bugungi menyu holati, buyurtmalar soni va summasi, deadline taymeri, umumiy manzillar bo'yicha buyurtmalar soni, olib ketish va taksi soni (19-qadam), "Qabulni hozir yopish" tugmasi. Ekran ochiq turganda buyurtmalar soni va summasi 10 soniyada o'zi yangilanadi ("Buyurtmalar" kabi); Mini App fonda, yig'ilgan yoki yopiq bo'lsa so'rov ketmaydi (15-qadam). Bugungi menyu ostida "Kelgusi menyular" (e'lon qilingan va qoralama kunlar, 14 tagacha: sana, holat, deadline yoki e'lon vaqti, buyurtmalar soni va summasi, "Menyu" va "Buyurtmalar"), tepada "Hali ochiq menyular" (deadline'i yarim tundan o'tib uzaytirilgan oldingi kun; egasi, 2026-12-09). Botdagi /today va /summary ham bugundan boshqa qabul ochiq kunlarni "Qabul ochiq boshqa kunlar:" ro'yxatida beradi.
+2. **Bugun** (bosh ekran): bugun uchun menyu bo'lmasa, eng yaqin keyingi menyu kartasi ("Ertaga, 08.12", holati, deadline, buyurtmalar soni va summasi; bekor qilinganlar hisobga olinmaydi; `GET /api/cook/today` javobidagi `next`), "Menyu yo'q" va "Yangi menyu" tugmasi faqat hech qaysi kun uchun menyu bo'lmaganda (katalogda faol taom bo'lmasa ular o'rniga "Avval taom qo'shing" kartasi, "4. Kunlik menyu"ga qarang); bugungi menyu holati, buyurtmalar soni va summasi, deadline taymeri, umumiy manzillar bo'yicha buyurtmalar soni, olib ketish va taksi soni (19-qadam), "Qabulni hozir yopish" tugmasi. Ekran ochiq turganda buyurtmalar soni va summasi 10 soniyada o'zi yangilanadi ("Buyurtmalar" kabi); Mini App fonda, yig'ilgan yoki yopiq bo'lsa so'rov ketmaydi (15-qadam). Bugungi menyu ostida "Kelgusi menyular" (e'lon qilingan va qoralama kunlar, 14 tagacha: sana, holat, deadline yoki e'lon vaqti, buyurtmalar soni va summasi, "Menyu" va "Buyurtmalar"), tepada "Hali ochiq menyular" (deadline'i yarim tundan o'tib uzaytirilgan oldingi kun; egasi, 2026-12-09). Botdagi /today va /summary ham bugundan boshqa qabul ochiq kunlarni "Qabul ochiq boshqa kunlar:" ro'yxatida beradi.
 3. **Taomlar katalogi**: nom, tarkib, narx, rasm, kategoriya, standart porsiya limiti, faol yoki arxivda. Taom bir marta kiritiladi va har kuni qayta ishlatiladi. Shu ekranda "Setlar" bo'limi (17-qadam): bir nechta taomdan bitta narxli set tuziladi ("Setlar" bo'limiga qarang).
 4. **Kunlik menyu**
    - Katalogdan taom tanlash, shu kun uchun narx va limitni o'zgartirish
    - Sotuv usuli (17-qadam): "Alohida" (standart), "Faqat set" yoki "Aralash"; usulga qarab katalogdan setlar ham tanlanadi (narx va limit shu kun uchun). Usul e'londan keyin o'zgarmaydi ("Setlar" bo'limiga qarang)
    - Deadline, yetkazish vaqti oralig'i, menyu chiqadigan guruhlar
    - "Kechagi menyuni nusxalash" va rejalashtirilgan e'lon (masalan, ertalab 08:00). Nusxa oshpazning shu sanadan oldingi oxirgi bekor qilinmagan menyusidan olinadi (dushanba juma menyusini oladi): taomlar, narx va limitlar, deadline va yetkazish soatlari; arxivdagi taomlar tushib qoladi
+   - Taomsiz menyu tuzilmaydi (egasi 2026-12-16; `docs/superpowers/specs/2026-12-16-menu-requires-dishes.md`). Katalogda faol (arxivda bo'lmagan) taom bo'lmasa "Menyu" tabida, "Bugun"da va "Yangi menyu"da nusxalash va yangi menyu o'rniga "Avval taom qo'shing" kartasi va "Taom qo'shish" tugmasi chiqadi (hammasi arxivda bo'lsa matnda shu aytiladi); eski menyular ro'yxati ochilaveradi. Bo'sh qoralama saqlanmaydi: menyu kamida bitta taom yoki set sotishi kerak (faqat yashirin tarkib qatori yetmaydi). API: yaratish va nusxalash `400 no_dishes` (faol taom yo'q) yoki `400 no_items`, qoralamani `PUT` bilan bo'shatish `400 no_items`; e'londa faqat sotsa bo'ladigani hisoblanadi (arxivdagi taom, arxivdagi set yoki tarkibida arxivdagi taom bor set hisobga olinmaydi). Oxirgi taomi o'chirilgan qoralamada "Menyuda taom yo'q" ogohlantirishi chiqadi; qoralamadagi arxivlangan taom yoki set qatori "Arxivda" belgisi bilan ko'rinadi (API: menyu qatorida `archived`, e'lon tekshiruvi bilan bitta qoida), hammasi arxivda bo'lsa ogohlantirish arxivni aytadi
+   - Doiradan tashqari (backlog): rejalashtirilgan menyuni fon ishi ochayotganda sotiladigan qatorni qayta tekshirish (rejalashtirilgandan keyin hamma taomi arxivlansa yoki oxirgi qatori o'chirilsa, menyu bo'sh ochilishi mumkin); yangi menyu formasida bugungi sana tanlanib deadline o'tgan bo'lsa saqlashda ogohlantirish (hozir xato faqat e'londa `409 deadline_passed`); arxivlangan taomni mavjud qoralamalardan o'zi olib tashlash va eski bo'sh qoralamalarni tozalash
    - Bir oshpazda bir kunda bitta menyu (bekor qilingan menyu hisobga olinmaydi). Bir kunda bir nechta menyu, masalan nonushta va tushlik (backlog: birinchi oshpazlar talabiga qarab)
    - Rejalashtirilgan e'lon vaqti deadline'dan oldin bo'lishi kerak (rejalashtirishda tekshiriladi)
    - E'londan keyin taom qo'shish yoki "tugadi" deb belgilash; limitni o'zgartirish mumkin, lekin sotilgan porsiyadan pastga emas; narx e'londan keyin o'zgarmaydi, e'lon bilan bir vaqtda kelgan o'zgarishda ham (taom yozuvlari menyuni qulflaydi; 15-qadam, "Texnik talablar" → "Menyu taomiga yozuv")
@@ -184,7 +186,7 @@ Set — bir nechta taom (masalan palov, salat, non va choy) bitta narxda. Oshpaz
 
 - Usul faqat menyu e'lon qilinishidan oldin (qoralama yoki rejalashtirilgan menyuning `PUT`i) tanlanadi va o'zgaradi: `PUT` taomlar ro'yxatini usulga qarshi tekshiradi. E'londan keyin usulni o'zgartirib bo'lmaydi (409 `mode_locked`).
 - E'londan keyin (taom bilan bir xil qoida, "Texnik talablar" → "Menyu taomiga yozuv"): set qo'shish, limitni o'zgartirish (sotilgandan pastga emas) va "tugadi" belgilash mumkin; set narxini o'zgartirib va setni o'chirib bo'lmaydi. `mixed` menyuga e'londan keyin ham taom va set qo'shish mumkin (yangi set tarkibidagi, hali qatori yo'q taom uchun yashirin qator o'zi yoziladi; allaqachon yashirin qatori bor taomni alohida sotishga qo'yish — o'sha qator `listed = true` bo'ladi, dublikat yo'q); `sets` menyuga faqat set (yashirin qatorlar o'zi yoziladi; limit va "tugadi" o'zgaradi, narx emas; alohida sotiladigan taom 400 `dishes_not_allowed`), `separate` menyuga faqat taom.
-- Nusxalash ("Kechagi menyuni nusxalash"): usul, setlar (narx va limit bilan) va taomlar ko'chadi, yashirin tarkib qatorlari ham (`listed = false`, limitlari bilan; sotilgan soni va "tugadi" ko'chmaydi). Tarkibida arxivdagi taom bor set yoki arxivdagi set tushib qoladi, arxivdagi taom ham (hozirgi qoida). Natija usulga mos kelmasa (masalan `sets`da setlar qolmadi), qoralama shunday saqlanadi va e'longa `no_items` yoki `mixed_needs_both` to'sadi.
+- Nusxalash ("Kechagi menyuni nusxalash"): usul, setlar (narx va limit bilan) va taomlar ko'chadi, yashirin tarkib qatorlari ham (`listed = false`, limitlari bilan; sotilgan soni va "tugadi" ko'chmaydi). Tarkibida arxivdagi taom bor set yoki arxivdagi set tushib qoladi, arxivdagi taom ham (hozirgi qoida). Nusxada sotiladigan hech narsa qolmasa nusxa yaratilmaydi (`400 no_items`, faol taom umuman yo'q bo'lsa `400 no_dishes`; 2026-12-16). Natija sotadi-yu usulga mos kelmasa (masalan `mixed`da faqat setlar qoldi), qoralama shunday saqlanadi va e'longa `mixed_needs_both` to'sadi.
 
 **Set katalogi** (Taomlar ekranida "Taomlar | Setlar" bo'limi)
 
@@ -253,6 +255,17 @@ Set — bir nechta taom (masalan palov, salat, non va choy) bitta narxda. Oshpaz
 
 - Setlar va ularning tarkibi oshpaz doirasida (`cook_id`, global filtr), boshqa oshpaz ko'rmaydi. Oshpaz nomidan kirgan admin hammasini oshpaz kabi ko'radi. Mijoz faqat o'sha menyudagi setlarni ko'radi.
 - Admin buyurtmalar jadvalida set qatori set nomi bilan chiqadi.
+
+## Bonuslar (har bir taomga, 2026-12-16)
+
+Bonus — porsiya bilan tekin beriladigan narsa (non, salat, qahva). Alohida sotilmaydi, narx, summa, yetkazish narxi va porsiya limitiga ta'sir qilmaydi. Reja: `docs/superpowers/specs/2026-12-16-cook-bonus.md`; dizaynni egasi 2026-12-16 da tasdiqlagan.
+
+- **Katalog** (Taomlar → "Taomlar | Setlar | Bonuslar"): nom (1–30 belgi, oshpaz ichida harf registrisiz yagona, arxivdagilar ham), ixtiyoriy rasm (taom rasmi kabi: 800 px WebP, R2 `cooks/{cookId}/bonuses/…`), arxivlash/tiklash, o'chirish yo'q; oshpazda ko'pi bilan 30 ta (arxivdagilar ham sanaladi).
+- **Menyu formasi**: har bir belgilangan taom va set ostida bonus chiplari (ko'pi bilan 5 ta), "Hammasiga qo'llash". Yangi qatorga oxirgi oldingi menyudagi tanlov (`GET /api/cook/bonus-defaults?date=`) qo'yiladi, oshpaz o'zgartira oladi. Yashirin porsiya qatorida bonus yo'q. Qoralamadagi arxivlangan bonus "Arxivda" bilan ko'rinadi va e'lon qilishda olib tashlanadi. E'lon qilingandan keyin bonuslar narx kabi qotadi (`PATCH` ularni o'zgartirmaydi); ochiq menyuga qo'shilgan qator oxirgi tanlovni oladi.
+- **Buyurtma nusxasi**: buyurtma yozilganda har qator bonuslari nomi bilan `order_item_bonuses`ga ko'chiriladi. Keyingi qayta nomlash, arxivlash yoki menyu o'zgarishi eski buyurtmaga ta'sir qilmaydi; tahrirda qolgan qator nusxasini saqlaydi, yangi qator o'sha paytdagi bonusni oladi.
+- **Mijoz**: kartada narx ostida "+ Non, Salat"; hamma qatorlar (setlar ham) bir xil bo'sh bo'lmagan bonusli bo'lsa, tepada "Har bir porsiyaga: Non, Salat". Savat va buyurtma ekranida qator ostida "+ …" va "Bonuslar: Non × 2, Salat × 2". Mijozga faqat matn (rasm yo'q).
+- **Oshpaz**: menyu ekranida qator ostida "+ …"; "Buyurtmalar"da va buyurtma formasida "Non × 2"; "Xulosa"da oshxona ro'yxati oxirida "Bonuslar: Non × 9, …" va qadoqlashda har buyurtma ostida "+ Non × 2, …" (olib ketish ham). Bot xulosasi va `cook.new_order`/`cook.late_order` xabarlari ham shu qatorlarni oladi (shablonlar `cook.summary.bonuses`, `cook.order.bonuses`).
+- **Guruh posti**: hamma qatorlar bir xil bonusli bo'lsa, sarlavha ostida "Har bir porsiyaga: …" (`menu_post.portion_bonus`, kesilmaydi); aks holda har qator ostida "  + …". 1024 belgi chegarasida avval bonus qatorlari va set tarkibi tashlanadi.
 
 ## Kuryer
 
@@ -767,6 +780,8 @@ Hech qayerda parol yo'q: kirish Telegram orqali tasdiqlanadi, server esa rollar 
 
 Model 41 ta jadvaldan iborat (nasiya olib tashlangach, 2026-12-07: `debt_notices` va nasiya/eslatma ustunlari o'chirildi; 16-qadamdan keyin: `payment_receipts` va `receipt_deletions` qo'shildi; 14-qadamdan keyin: `impersonation_sessions` va `webhook_checks` qo'shildi; 15-qadam jadval qo'shmadi, faqat `cook_customers.debt_reminders_enabled` ustunini; 13-qadam yangi jadval qo'shmadi — kuryer mavjud `courier_links`dan va `payments.order_id`dan foydalanadi; `debt_notices` 10-qadamda qo'shilgan; `offices` → `addresses` va unga bog'liq ustunlar 9-qadamda qayta nomlangan). Pul `bigint`da butun so'm bilan saqlanadi, vaqt `timestamptz`da (UTC), ekranda esa Asia/Tashkent vaqtida ko'rsatiladi.
 
+Bonuslar (2026-12-16) yana 3 ta jadval qo'shadi: `bonus_items`, `menu_item_bonuses`, `order_item_bonuses`.
+
 17-qadam modelga 3 ta jadval qo'shadi (`dish_sets`, `dish_set_items`, `daily_menu_set_items`) va `dishes.category`, `daily_menus.sell_mode`, `daily_menu_items.set_id` (`dish_id` NULL bo'la oladi), `daily_menu_items.listed` ustunlarini; u 16-qadamdan keyin quriladi, shuning uchun jami 16-qadamdagi sondan 3 ta ko'p.
 
 | Jadval | Asosiy maydonlar | Izoh |
@@ -1113,6 +1128,14 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Olib ketish yoqilgan oshpazda mijoz manzilsiz onboarding'dan o'tib buyurtma beradi; o'chiq bo'lsa manzil majburiy.
 - [ ] Yopilgandan keyin tur almashmaydi (`order_fulfillment_locked`), narx qayta hisoblanmaydi.
 - [ ] Bonus UI, API (`/api/cook/bonus-rules` 404), post qatorlari, admin ustunlari va landing'dagi jamoaviy bonus yo'q; eski buyurtmalarning summalari migratsiyada o'zgarmaydi.
+
+**Taomsiz menyu yo'q (2026-12-16)**
+
+- [ ] Faol taomi yo'q oshpaz "Menyu", "Bugun" va "Yangi menyu"da nusxalash va yangi menyu o'rniga "Avval taom qo'shing" kartasini ko'radi, tugmasi yangi taom formasini ochadi; hamma taom arxivda bo'lsa matn shuni aytadi, eski menyular ochiladi.
+- [ ] Yaratish va nusxalash faol taomsiz `400 no_dishes`, sotiladigan qatorsiz `400 no_items` qaytaradi va hech narsa yozmaydi; `PUT` bilan bo'shatish `400 no_items`; boshqa oshpazning taomlari hisobga olinmaydi; impersonatsiyada yozish sessiyasi shu qoidalarga bo'ysunadi, faqat o'qish sessiyasi 403.
+- [ ] E'londa arxivdagi taom, arxivdagi set va tarkibida arxivdagi taom bor set hisoblanmaydi (`no_items`).
+- [ ] Hech narsa belgilanmagan formada "Saqlash" so'rov yubormaydi, "Menyuga kamida bitta taom yoki set qo'shing" ko'rinadi; sotadigan narsasi yo'q qoralamada "Menyuda taom yo'q" ogohlantirishi.
+- [ ] Qoralamadagi arxivlangan taom yoki set (tarkibida arxivdagi taom bor set ham) "Arxivda" belgisi bilan ko'rinadi (`archived`, e'lon tekshiruvi bilan bitta qoida); hamma qatori arxivda bo'lsa "Menyuda taom yo'q" ogohlantirishi arxivni aytadi.
 
 ## Qurish tartibi va AI bilan ishlash
 

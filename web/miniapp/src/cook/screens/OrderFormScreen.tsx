@@ -8,6 +8,8 @@ import { useMainButton } from '../../telegram/sdk.ts'
 import { SaveBar, Button, Confirm, ErrorText, Field, FieldRow, Loading, Screen, Section, Segmented, Select, Status, TextArea } from '../../ui/ui.tsx'
 import { placeName } from '../../ui/address.ts'
 import { toNumber } from '../../ui/helpers.ts'
+import { CookBonusLine } from '../../ui/bonus.tsx'
+import { countBonuses } from '../../ui/bonusText.ts'
 import { rowGap } from '../../ui/tokens.ts'
 import { useImpersonation } from '../impersonation.ts'
 import { keys, useAddresses, useCustomerAddresses, useCustomers, useDeliveryTerms, useMenu, useMenuOrders, useSave } from '../queries.ts'
@@ -170,6 +172,12 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
   // After the close (step 10): the address is fixed (the route is planned), the difference changes what is unpaid.
   const afterClose = order !== undefined && (menu.status === 'closed' || menu.status === 'delivered')
   const total = items.reduce((sum, line) => sum + line.qty * (menu.items.find((item) => item.id === line.menuItemId)?.price ?? 0), 0)
+  // Cook bonuses: a line the order had keeps its copy; a new line takes the menu row's bonuses (as the server does).
+  const bonusCounts = countBonuses(items.map((line) => ({
+    qty: line.qty,
+    bonuses: order?.items.find((old) => old.menuItemId === line.menuItemId)?.bonuses
+      ?? menu.items.find((item) => item.id === line.menuItemId)?.bonuses?.map((bonus) => bonus.name),
+  })))
   // As the server sets it after the close: the delivery fee stays, the discount never grows.
   const newTotal = afterClose ? total + order.deliveryFee - Math.min(order.discount, total + order.deliveryFee) : 0
   const delta = afterClose ? newTotal - order.total : 0
@@ -258,6 +266,7 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
             onChange={(event) => setQty((current) => ({ ...current, [item.id]: event.target.value }))}
           />
         ))}
+        <CookBonusLine total counts={bonusCounts} />
         <p className="mt-1 border-t border-tg-line pt-3 text-xl font-extrabold">{t('totalSum', { sum: money(total) })}</p>
         {afterClose && delta !== 0 && (
           <p className="mt-1 font-semibold">{t('orderDebtDelta', { amount: `${delta > 0 ? '+' : '−'}${money(Math.abs(delta))}` })}</p>

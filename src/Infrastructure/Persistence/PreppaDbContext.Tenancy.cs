@@ -115,6 +115,14 @@ public sealed partial class PreppaDbContext
                 || Orders.Any(order => order.Id == item.OrderId
                     && CookCustomers.Any(profile => profile.Id == order.CookCustomerId && profile.UserId == CurrentCustomerUserId)));
 
+        // An order line's bonus copy: the session customer's own lines only, like the lines themselves.
+        modelBuilder.Entity<OrderItemBonus>().HasQueryFilter(
+            CustomerFilter.Name,
+            copy => CurrentCustomerUserId == null
+                || OrderItems.Any(item => item.Id == copy.OrderItemId
+                    && Orders.Any(order => order.Id == item.OrderId
+                        && CookCustomers.Any(profile => profile.Id == order.CookCustomerId && profile.UserId == CurrentCustomerUserId))));
+
         modelBuilder.Entity<LedgerEntry>().HasQueryFilter(
             CustomerFilter.Name,
             entry => CurrentCustomerUserId == null

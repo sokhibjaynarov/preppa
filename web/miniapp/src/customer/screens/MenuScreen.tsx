@@ -21,6 +21,8 @@ import { DishCard } from '../DishCard.tsx'
 import { SetCard } from '../SetCard.tsx'
 import { summaryLines } from '../../delivery/terms.ts'
 import { CustomerError } from '../ui.tsx'
+import { BonusBanner } from '../../ui/bonus.tsx'
+import { commonBonuses } from '../../ui/bonusText.ts'
 
 function MenuBody({ menu, me, editOrderId, notice }: { menu: CustomerMenu; me: CustomerMe | undefined; editOrderId?: number; notice?: 'already_ordered' }) {
   const { carts, preview } = useCustomerSession()
@@ -111,6 +113,7 @@ function MenuBody({ menu, me, editOrderId, notice }: { menu: CustomerMenu; me: C
           </div>
         </section>
       )}
+      <BonusBanner names={commonBonuses(menu.items)} />
       <Status text={notice === 'already_ordered' ? t('custCode_already_ordered') : null} />
       {!menu.acceptingOrders && (
         <p role="status" className="mb-3 font-semibold">

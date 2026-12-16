@@ -12,6 +12,8 @@ import { Button, Empty, ErrorText, Loading, Screen } from '../../ui/ui.tsx'
 import { keys, useMenu, useMenuOrders, useSave, useToday } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 import { menuTone, receiptTone, statusTone } from './orderTones.ts'
+import { CookBonusLine } from '../../ui/bonus.tsx'
+import { countBonuses } from '../../ui/bonusText.ts'
 
 type OrdersDay = MenuDayChip & { date: string }
 
@@ -206,6 +208,7 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
                           <span className="mt-0.5 block text-[13px] font-semibold">{t(order.customerPaysDriver ? 'orderTaxiCustomerPays' : 'orderTaxiCookPays')}</span>
                         )}
                         {order.comment && <span className="mt-0.5 block text-[13px]">{order.comment}</span>}
+                        {order.status !== 'cancelled' && <CookBonusLine counts={countBonuses(order.items)} />}
                         {order.status !== 'cancelled' && (
                           <span className="mt-1.5 flex flex-wrap gap-1.5">
                             <StatusPill tone={statusTone[order.status]}>{t(`order_${order.status}`)}</StatusPill>

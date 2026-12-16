@@ -25,6 +25,9 @@ public static class SchemaExpectations
 
         // Step 19: one delivery terms row per cook (the bonus tables stay one release as legacy_*).
         "delivery_terms",
+
+        // Cook bonuses (2026-12-16): the catalog, the bonuses of a menu row, and an order line's copy of them.
+        "bonus_items", "menu_item_bonuses", "order_item_bonuses",
     ];
 
     /// <summary>Money in whole so'm: every one of these is bigint.</summary>
@@ -141,6 +144,13 @@ public static class SchemaExpectations
         new("legacy_bonus_rules", "id, cook_id", null, false),
         new("payments", "id, cook_id", null, false),
         new("courier_links", "id, cook_id", null, false),
+        new("bonus_items", "id, cook_id", null, false),
+        new("order_items", "id, cook_id", null, false),
+
+        // Cook bonuses: one name per cook ignoring case (archived too); a bonus once per menu row and per order line.
+        new("bonus_items", "cook_id, lower(name)", null, false),
+        new("menu_item_bonuses", "menu_item_id, bonus_item_id", null, false),
+        new("order_item_bonuses", "order_item_id, bonus_item_id", null, false),
     ];
 
     /// <summary>SPEC "Indekslar": an index must start with these columns.</summary>

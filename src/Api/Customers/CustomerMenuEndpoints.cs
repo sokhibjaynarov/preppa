@@ -130,6 +130,7 @@ public static class CustomerMenuEndpoints
             .OrderBy(row => row.set is null ? 1 : 0).ThenBy(row => row.dish?.Category).ThenBy(row => row.item.Id)
             .ToList();
         var pool = await MenuPool.LoadAsync(db, id, cancellationToken);
+        var bonuses = await Cooks.MenuBonuses.LinksAsync(db, [.. items.Select(row => row.item.Id)], activeOnly: false, cancellationToken);
         var setRowIds = items.Where(row => row.set is not null).Select(row => row.item.Id).ToList();
         var components = (await db.DailyMenuSetItems.AsNoTracking().Where(component => setRowIds.Contains(component.MenuItemId))
                 .Join(db.Dishes.AsNoTracking(), component => component.DishId, dish => dish.Id, (component, dish) => new
@@ -166,7 +167,7 @@ public static class CustomerMenuEndpoints
                 {
                     return new CustomerMenuItemResponse(
                         row.item.Id, row.dish!.Id, row.dish.Name, row.dish.Description, row.dish.Category, urls.For(row.dish.PhotoKey),
-                        row.item.Price, state.Remaining, state.SoldOut);
+                        row.item.Price, state.Remaining, state.SoldOut, Bonuses: [.. bonuses[row.item.Id].Select(bonus => bonus.Name)]);
                 }
 
                 var parts = components[row.item.Id].ToList();
@@ -179,7 +180,8 @@ public static class CustomerMenuEndpoints
                     [.. parts.Select(part => new CustomerSetComponent(part.DishId, part.Name, part.Category, part.Qty, urls.For(part.PhotoKey)))],
                     separate,
                     separate > row.item.Price ? separate - row.item.Price : null,
-                    state.Reason);
+                    state.Reason,
+                    [.. bonuses[row.item.Id].Select(bonus => bonus.Name)]);
             }).ToList(),
             myOrderId,
             menu.SellMode);

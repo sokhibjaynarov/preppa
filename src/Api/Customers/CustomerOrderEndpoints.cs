@@ -284,7 +284,7 @@ public static class CustomerOrderEndpoints
                 itemsByOrder[entry.row.order.Id]
                     .Select(item => new CustomerOrderItemResponse(
                         item.Item.MenuItemId, item.DishId, item.Name, item.Item.Qty, item.Item.UnitPrice, item.Item.LineTotal,
-                        item.Kind, item.SetId, item.Components))
+                        item.Kind, item.SetId, item.Components, item.Bonuses))
                     .ToList(),
                 entry.row.order.Subtotal,
                 entry.row.order.DeliveryFee,

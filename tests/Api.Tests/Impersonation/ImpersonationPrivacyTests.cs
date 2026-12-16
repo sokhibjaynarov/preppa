@@ -49,7 +49,7 @@ public sealed class ImpersonationPrivacyTests(ApiPostgresFixture fixture)
     /// </summary>
     private sealed record World(
         CustomerWorld Base, long PhoneCustomerId, long PersonalAddressId, long PersonalOrderId, long SharedOrderId,
-        string TelegramCustomerPhone, long ReceiptId)
+        string TelegramCustomerPhone, long ReceiptId, long BonusId)
     {
         public long CookId => Base.Cook.CookId;
 
@@ -297,7 +297,8 @@ public sealed class ImpersonationPrivacyTests(ApiPostgresFixture fixture)
         var phoneUserId = await DeadlineWorld.WithDbAsync(services, db => db.CookCustomers.IgnoreQueryFilters([TenantFilter.Name])
             .Where(profile => profile.Id == customerId).Select(profile => profile.UserId).SingleAsync(Ct));
         var receiptId = await Receipts.ReceiptSeed.AddAsync(services, world.Cook.CookId, customerId, personalOrderId, phoneUserId);
-        return new World(world, customerId, homeId, personalOrderId, sharedOrderId, telegramPhone, receiptId);
+        var bonus = await ReadAsync(await cook.PostAsJsonAsync("/api/cook/bonuses", new { name = "Non" }, Ct));
+        return new World(world, customerId, homeId, personalOrderId, sharedOrderId, telegramPhone, receiptId, bonus["id"]!.GetValue<long>());
     }
 
     /// <summary>
@@ -353,6 +354,7 @@ public sealed class ImpersonationPrivacyTests(ApiPostgresFixture fixture)
             ["/api/cook/customers/{id:long}/addresses/{addressId:long}"] = world.PersonalAddressId,
             ["/api/cook/dishes/{id:long}"] = world.Base.PlovDishId,
             ["/api/cook/sets/{id:long}"] = world.Base.SetId,
+            ["/api/cook/bonuses/{id:long}"] = world.BonusId,
             ["/api/cook/groups/{id:long}"] = world.Base.GroupId,
             ["/api/cook/menus/{id:long}"] = world.Base.MenuId,
             ["/api/cook/menus/{id:long}/addresses/{addressId:long}"] = world.Base.AddressId,

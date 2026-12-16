@@ -12,6 +12,8 @@ import { Button, Confirm, Loading, Screen, Section, Status } from '../../ui/ui.t
 import { CardDetails } from '../../ui/PaymentCard.tsx'
 import { customerKeys, useCustomerOrder, useMe } from '../queries.ts'
 import { ReceiptSection } from '../ReceiptSection.tsx'
+import { BonusNote, BonusTotals } from '../../ui/bonus.tsx'
+import { countBonuses } from '../../ui/bonusText.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
 import { CustomerError } from '../ui.tsx'
 
@@ -68,11 +70,13 @@ function OrderBody({ order, notice }: { order: CustomerOrder; notice?: 'placed' 
                 {item.kind === 'set' && item.components && item.components.length > 0 && (
                   <small className="block text-[13px] text-tg-hint">{t('custSetLine', { items: componentsText(item.components) })}</small>
                 )}
+                <BonusNote names={item.bonuses} />
               </span>
               <span className="shrink-0 font-semibold">{t('sum', { sum: money(item.lineTotal) })}</span>
             </li>
           ))}
         </ul>
+        <BonusTotals counts={countBonuses(order.items)} />
         <p>{t('custSubtotal', { sum: money(order.subtotal) })}</p>
         {order.fulfillment === 'pickup' ? (
           <p>{t('custCartPickupFree')}</p>

@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Preppa.Domain.Menus;
@@ -13,8 +14,12 @@ namespace Preppa.Api.Cooks;
 /// </summary>
 internal static class CookMenuRows
 {
-    /// <summary>The planned rows; <see cref="Compositions"/> holds each set row's copied composition.</summary>
-    internal sealed record Plan(List<DailyMenuItem> Rows, Dictionary<DailyMenuItem, List<(long DishId, int Qty)>> Compositions);
+    /// <summary>
+    /// The planned rows; <see cref="Compositions"/> holds each set row's copied composition, <see cref="Bonuses"/> each
+    /// listed row's bonus ids in order (cook bonuses, 2026-12-16).
+    /// </summary>
+    internal sealed record Plan(
+        List<DailyMenuItem> Rows, Dictionary<DailyMenuItem, List<(long DishId, int Qty)>> Compositions, Dictionary<DailyMenuItem, List<long>> Bonuses);
 
     /// <summary>Either the plan, a field validation problem, or a coded problem.</summary>
     internal sealed record Outcome(Plan? Plan, Dictionary<string, string[]>? Errors, ProblemHttpResult? Problem);
@@ -39,9 +44,14 @@ internal static class CookMenuRows
             : null;
     }
 
-    /// <summary>Validates <paramref name="items"/> against <paramref name="mode"/> and the catalog and plans the rows.</summary>
+    /// <summary>
+    /// Validates <paramref name="items"/> against <paramref name="mode"/> and the catalog and plans the rows. A listed row
+    /// without <c>bonusIds</c> takes its dish's or set's bonuses from the last menu before <paramref name="date"/> (the
+    /// menu's date when null).
+    /// </summary>
     public static async Task<Outcome> PlanAsync(
-        PreppaDbContext db, DailyMenu menu, MenuSellMode mode, IReadOnlyList<MenuItemRequest> items, CancellationToken cancellationToken)
+        PreppaDbContext db, DailyMenu menu, MenuSellMode mode, IReadOnlyList<MenuItemRequest> items, CancellationToken cancellationToken,
+        DateOnly? date = null)
     {
         if (CheckKinds(mode, items) is { } kindProblem)
         {
@@ -94,9 +104,20 @@ internal static class CookMenuRows
             errors["items.portionLimit"] = [$"Empty (no limit) or 1–{CookDishEndpoints.MaxLimit}."];
         }
 
+        if (MenuBonuses.FieldError(items) is { } bonusError)
+        {
+            errors["items.bonusIds"] = [bonusError];
+        }
+
         if (errors.Count > 0)
         {
             return new Outcome(null, errors, null);
+        }
+
+        var keepArchived = await MenuBonuses.ArchivedOnMenuAsync(db, menu.Id, cancellationToken);
+        if (await MenuBonuses.CheckIdsAsync(db, items, keepArchived, cancellationToken) is { } bonusProblem)
+        {
+            return new Outcome(null, null, bonusProblem);
         }
 
         var compositions = await CatalogCompositionsAsync(db, setIds, cancellationToken);
@@ -109,15 +130,25 @@ internal static class CookMenuRows
         var listedById = listed.ToDictionary(item => item.DishId!.Value);
         var hiddenById = hidden.DistinctBy(item => item.DishId).ToDictionary(item => item.DishId!.Value);
 
-        var plan = new Plan([], []);
+        (Dictionary<long, List<long>> Dishes, Dictionary<long, List<long>> Sets) defaults = items.Any(item => item.BonusIds is null && (IsSet(item) || item.Listed != false))
+            ? await MenuBonuses.DefaultsAsync(db, date ?? menu.Date, cancellationToken)
+            : ([], []);
+        var plan = new Plan([], [], []);
         foreach (var item in setItems)
         {
             var row = NewRow(menu, setId: item.SetId, dishId: null, item.Price, item.PortionLimit, listedRow: true);
             plan.Rows.Add(row);
             plan.Compositions[row] = compositions[item.SetId!.Value].Select(component => (component.DishId, component.Qty)).ToList();
+            plan.Bonuses[row] = item.BonusIds ?? defaults.Sets.GetValueOrDefault(item.SetId!.Value) ?? [];
         }
 
-        plan.Rows.AddRange(listed.Select(item => NewRow(menu, null, item.DishId, item.Price, item.PortionLimit, listedRow: true)));
+        foreach (var item in listed)
+        {
+            var row = NewRow(menu, null, item.DishId, item.Price, item.PortionLimit, listedRow: true);
+            plan.Rows.Add(row);
+            plan.Bonuses[row] = item.BonusIds ?? defaults.Dishes.GetValueOrDefault(item.DishId!.Value) ?? [];
+        }
+
         foreach (var (dishId, price) in catalogPrices.Where(component => !listedById.ContainsKey(component.Key)))
         {
             plan.Rows.Add(NewRow(menu, null, dishId, price, hiddenById.GetValueOrDefault(dishId)?.PortionLimit, listedRow: false));
@@ -126,22 +157,24 @@ internal static class CookMenuRows
         return new Outcome(plan, null, null);
     }
 
-    /// <summary>Inserts the planned rows, then their composition copies (they need the set rows' ids).</summary>
+    /// <summary>Inserts the planned rows, then their composition copies and bonus links (they need the rows' ids).</summary>
     public static async Task SaveAsync(PreppaDbContext db, Plan plan, CancellationToken cancellationToken)
     {
         db.DailyMenuItems.AddRange(plan.Rows);
         await db.SaveChangesAsync(cancellationToken);
-        db.DailyMenuSetItems.AddRange(plan.Compositions.SelectMany(pair => pair.Value.Select(component => new DailyMenuSetItem
+        db.DailyMenuSetItems.AddRange(plan.Compositions.Where(pair => plan.Rows.Contains(pair.Key)).SelectMany(pair => pair.Value.Select(component => new DailyMenuSetItem
         {
             CookId = pair.Key.CookId, MenuItemId = pair.Key.Id, DishId = component.DishId, Qty = component.Qty,
         })));
+        db.MenuItemBonuses.AddRange(plan.Rows.SelectMany(row => MenuBonuses.NewLinks(row, plan.Bonuses.GetValueOrDefault(row) ?? [])));
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    /// <summary>Removes every row of a draft menu: composition copies first (foreign keys are Restrict).</summary>
+    /// <summary>Removes every row of a draft menu: composition copies and bonus links first (foreign keys are Restrict).</summary>
     public static async Task DeleteAllAsync(PreppaDbContext db, long menuId, CancellationToken cancellationToken)
     {
         var rowIds = db.DailyMenuItems.Where(item => item.MenuId == menuId).Select(item => item.Id);
+        await MenuBonuses.DeleteAsync(db, rowIds, cancellationToken);
         await db.DailyMenuSetItems.Where(component => rowIds.Contains(component.MenuItemId)).ExecuteDeleteAsync(cancellationToken);
         await db.DailyMenuItems.Where(item => item.MenuId == menuId).ExecuteDeleteAsync(cancellationToken);
     }
@@ -166,13 +199,46 @@ internal static class CookMenuRows
         CookProblems.BadRequest("set_has_archived_dish", "A dish of this set is archived: change the set first.");
 
     /// <summary>
+    /// The plan sells something (spec "Taom yo'q bo'lsa menyu yaratilmaydi"): a set row or a dish sold on its own. Hidden
+    /// component rows alone sell nothing.
+    /// </summary>
+    public static bool Sells(Plan plan) => plan.Rows.Any(row => row.SetId is not null || row.Listed);
+
+    /// <summary>400 <c>no_items</c>: the menu sells no dish and no set.</summary>
+    public static ProblemHttpResult NoItems() =>
+        CookProblems.BadRequest("no_items", "Add at least one dish or set to the menu.");
+
+    /// <summary>
+    /// A new menu that sells nothing: 400 <c>no_dishes</c> when the cook has no active (not archived) dish, so the Mini App
+    /// sends them to the catalog first; else 400 <c>no_items</c>. A plain tenant query: another cook's dishes do not count.
+    /// </summary>
+    public static async Task<ProblemHttpResult> NothingSoldAsync(PreppaDbContext db, CancellationToken cancellationToken) =>
+        await db.Dishes.AnyAsync(dish => !dish.Archived, cancellationToken)
+            ? NoItems()
+            : CookProblems.BadRequest("no_dishes", "Add a dish to the catalog before making a menu.");
+
+    /// <summary>
+    /// A row that can still be sold: a dish row whose dish is not archived, a set row whose set is not archived and whose
+    /// composition copy holds no archived dish. The one rule of the publish check (<see cref="CheckPublishableAsync"/>) and
+    /// of the cook menu's <c>archived</c> mark (spec "Taom yo'q bo'lsa menyu yaratilmaydi"). Tenant queries: a cook scope.
+    /// </summary>
+    public static Expression<Func<DailyMenuItem, bool>> Sellable(PreppaDbContext db) => item =>
+        (item.SetId != null
+            && db.DishSets.Any(set => set.Id == item.SetId && !set.Archived)
+            && !db.DailyMenuSetItems.Any(component => component.MenuItemId == item.Id
+                && db.Dishes.Any(dish => dish.Id == component.DishId && dish.Archived)))
+        || (item.DishId != null && db.Dishes.Any(dish => dish.Id == item.DishId && !dish.Archived));
+
+    /// <summary>
     /// The publish check of the sell mode (SPEC "Sotuv usuli"): separate needs a dish, sets a set, mixed both a set and a
-    /// dish sold on its own (a hidden component row is not enough).
+    /// dish sold on its own (a hidden component row is not enough). Only what can still be sold counts: a dish row whose
+    /// dish is not archived, a set row whose set is not archived and whose composition copy holds no archived dish.
     /// </summary>
     public static async Task<ProblemHttpResult?> CheckPublishableAsync(PreppaDbContext db, DailyMenu menu, CancellationToken cancellationToken)
     {
-        var hasSet = await db.DailyMenuItems.AnyAsync(item => item.MenuId == menu.Id && item.SetId != null, cancellationToken);
-        var hasDish = await db.DailyMenuItems.AnyAsync(item => item.MenuId == menu.Id && item.DishId != null && item.Listed, cancellationToken);
+        var sellable = db.DailyMenuItems.Where(item => item.MenuId == menu.Id).Where(Sellable(db));
+        var hasSet = await sellable.AnyAsync(item => item.SetId != null, cancellationToken);
+        var hasDish = await sellable.AnyAsync(item => item.DishId != null && item.Listed, cancellationToken);
         var (enough, any) = menu.SellMode switch
         {
             MenuSellMode.Sets => (hasSet, hasSet),

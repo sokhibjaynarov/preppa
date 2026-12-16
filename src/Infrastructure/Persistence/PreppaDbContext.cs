@@ -81,11 +81,17 @@ public sealed partial class PreppaDbContext(DbContextOptions<PreppaDbContext> op
 
     public DbSet<DailyMenuSetItem> DailyMenuSetItems => Set<DailyMenuSetItem>();
 
+    public DbSet<BonusItem> BonusItems => Set<BonusItem>();
+
+    public DbSet<MenuItemBonus> MenuItemBonuses => Set<MenuItemBonus>();
+
     public DbSet<MenuPost> MenuPosts => Set<MenuPost>();
 
     public DbSet<Order> Orders => Set<Order>();
 
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+
+    public DbSet<OrderItemBonus> OrderItemBonuses => Set<OrderItemBonus>();
 
     public DbSet<DeliveryTerms> DeliveryTerms => Set<DeliveryTerms>();
 

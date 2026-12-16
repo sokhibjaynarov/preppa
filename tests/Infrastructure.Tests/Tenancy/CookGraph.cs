@@ -227,6 +227,15 @@ public sealed class CookGraph
         db.AddRange(orderItem, terms, courierLink, invoice);
         await db.SaveChangesAsync(cancellationToken);
 
+        // Cook bonuses (2026-12-16): a catalog bonus on the dish row and its copy on the order line.
+        var bonus = new BonusItem { CookId = cook.Id, Name = "Non" };
+        db.Add(bonus);
+        await db.SaveChangesAsync(cancellationToken);
+        var menuItemBonus = new MenuItemBonus { CookId = cook.Id, MenuItemId = menuItem.Id, BonusItemId = bonus.Id, Position = 0 };
+        var orderItemBonus = new OrderItemBonus { CookId = cook.Id, OrderItemId = orderItem.Id, BonusItemId = bonus.Id, Name = "Non", Position = 0 };
+        db.AddRange(menuItemBonus, orderItemBonus);
+        await db.SaveChangesAsync(cancellationToken);
+
         var payment = new Payment
         {
             CookId = cook.Id,
@@ -322,6 +331,9 @@ public sealed class CookGraph
                 new(typeof(MenuPost), post.Id),
                 new(typeof(Order), order.Id),
                 new(typeof(OrderItem), orderItem.Id),
+                new(typeof(BonusItem), bonus.Id),
+                new(typeof(MenuItemBonus), menuItemBonus.Id),
+                new(typeof(OrderItemBonus), orderItemBonus.Id),
                 new(typeof(DeliveryTerms), terms.Id),
                 new(typeof(CourierLink), courierLink.Id),
                 new(typeof(Payment), payment.Id),

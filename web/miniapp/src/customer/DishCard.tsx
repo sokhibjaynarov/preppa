@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { Ref } from 'react'
 import type { CustomerMenuItem } from '../api/customerTypes.ts'
 import { money } from '../format.ts'
+import { BonusNote } from '../ui/bonus.tsx'
 import { t } from '../i18n/index.ts'
 import { StatusPill } from '../ui/display.tsx'
 import { Icon } from '../ui/Icon.tsx'
@@ -65,6 +66,7 @@ export function DishCard({ item, qty, max, readOnly, onChange }: Props) {
               </span>
             )}
           </p>
+          <BonusNote names={item.bonuses} />
         </div>
         {soldOut ? (
           <StatusPill tone="danger">{t('custSoldOut')}</StatusPill>

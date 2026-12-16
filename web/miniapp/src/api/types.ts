@@ -16,6 +16,18 @@ export type Dish = {
 
 export type DishInput = Pick<Dish, 'name' | 'description' | 'category' | 'price' | 'defaultLimit'>
 
+/** Cook bonuses (2026-12-16): something given free with a portion (non, salat, qahva); never sold alone. */
+export type Bonus = { id: number; name: string; archived: boolean; photoUrl: string | null }
+
+/** A bonus on a menu row: the catalog's current name; an archived one is dropped when the menu is published. */
+export type MenuBonus = { id: number; name: string; archived: boolean }
+
+/** The last earlier menu's bonuses per dish and set id, for a new row (archived ones left out). */
+export type BonusDefaults = { dishes: Record<string, number[]>; sets: Record<string, number[]> }
+
+/** A bonus to pack and how many (the portions that get it). */
+export type BonusCount = { name: string; qty: number }
+
 /** Step 17: a set of the cook's catalog (one price for several dishes). */
 export type DishSetItem = {
   dishId: number
@@ -85,6 +97,10 @@ export type MenuItem = {
   remaining?: number | null
   /** A sold-out set: 'set' or the name of the dish that ran out. */
   soldOutReason?: string | null
+  /** Cook bonuses on this row, in the cook's order (an older API sends none). */
+  bonuses?: MenuBonus[]
+  /** The row can no longer be sold: its dish or set is archived, or its set holds an archived dish (the publish check's rule). */
+  archived?: boolean
 }
 
 export type MenuPost = { groupId: number; title: string; status: MenuPostStatus; error: string | null }
@@ -106,7 +122,7 @@ export type Menu = {
 export type MenuListItem = Pick<Menu, 'id' | 'date' | 'deadlineAt' | 'status'>
 
 /** A dish (`dishId`) or a set (`setId`); `listed: false` saves a set dish's hidden portion row (its limit only). */
-export type MenuItemInput = { dishId?: number; setId?: number; price: number; portionLimit: number | null; listed?: boolean }
+export type MenuItemInput = { dishId?: number; setId?: number; price: number; portionLimit: number | null; listed?: boolean; bonusIds?: number[] }
 
 /** Times are Asia/Tashkent wall clock, "HH:mm". */
 export type MenuInput = {
@@ -274,6 +290,8 @@ export type OrderItem = {
   setId?: number | null
   /** A set line's composition; null on a dish line. */
   components?: SetComponent[] | null
+  /** Cook bonuses: the order's copy, one each per portion. */
+  bonuses?: string[]
 }
 
 export type Order = {
@@ -456,6 +474,8 @@ export type SummaryOrder = {
   late: boolean
   /** Step 19: a taxi order is marked on its stop; pickup orders are in `MenuSummary.pickup`. */
   fulfillment?: OrderFulfillment
+  /** Cook bonuses to pack with this order. */
+  bonuses?: BonusCount[]
 }
 
 /** One stop of the delivery list, from the orders' address copies: shared by name, then personal by customer. */
@@ -485,6 +505,8 @@ export type MenuSummary = {
   sets: SoldSet[]
   /** Step 19: pickup orders, packed apart (no delivery stop). */
   pickup?: SummaryOrder[]
+  /** Cook bonuses to pack over every live order. */
+  bonuses?: BonusCount[]
 }
 
 export type MarkedPaid = { paidOrderIds: number[] }
