@@ -1,9 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Preppa.Api.Cooks;
+using Preppa.Api.Telegram.MenuPosts;
 using Preppa.Api.Tests.Cooks;
 using Preppa.Domain;
+using Preppa.Infrastructure.Persistence;
 using static Preppa.Api.Tests.Bonuses.BonusTestKit;
 
 namespace Preppa.Api.Tests.Bonuses;
@@ -191,6 +195,32 @@ public sealed class MenuBonusTests(ApiPostgresFixture fixture)
         var published = await PublishAsync(api, IdOf(menu));
 
         Assert.Equal(["Non"], Names(Row(published, dishId: k.C.Palov)["bonuses"]));
+    }
+
+    [Fact]
+    public async Task ScheduledMenu_BonusArchivedWhileWaiting_DroppedWhenItOpens()
+    {
+        var k = await KitAsync();
+        using var api = k.Api;
+        var menu = await CreateMenuAsync(api, Body(Day(1), null, Dish(k.C.Palov, 35_000, [k.Non, k.Qahva])));
+        var publishAt = DateTimeOffset.UtcNow.AddHours(1);
+        await SendJsonAsync(api.Client, HttpMethod.Post, $"/api/cook/menus/{IdOf(menu)}/publish", new { groupIds = Array.Empty<long>(), publishAt });
+        await api.PostAsync<BonusDto>($"/api/cook/bonuses/{k.Qahva}/archive", new { });
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
+            await db.Database.ExecuteSqlAsync(
+                $"UPDATE daily_menus SET publish_at = now() - interval '1 minute' WHERE id = {IdOf(menu)} AND cook_id = {api.Cook.CookId}", Ct);
+        }
+
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<MenuPostSender>().OpenScheduledAsync(IdOf(menu), Ct);
+        }
+
+        var opened = await JsonAsync(api.Client, $"/api/cook/menus/{IdOf(menu)}");
+        Assert.Equal("open", opened["status"]!.GetValue<string>());
+        Assert.Equal(["Non"], Names(Row(opened, dishId: k.C.Palov)["bonuses"]));
     }
 
     [Fact]

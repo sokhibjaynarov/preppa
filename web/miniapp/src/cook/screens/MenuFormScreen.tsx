@@ -172,8 +172,9 @@ function MenuForm({
   const dishOf = (dishId: number) =>
     dishes.find((dish) => dish.id === dishId) ?? sets.flatMap((set) => set.items).find((item) => item.dishId === dishId)
 
-  // No catalog: the body is as before bonuses (the API then fills a row from the last menu, which has none either).
-  const withBonuses = (key: RowKey): Pick<MenuItemInput, 'bonusIds'> => ((offersBonuses && bonusDefaults.isFetched) || chosen[key] !== undefined ? { bonusIds: bonusOf(key) } : {})
+  // No catalog, or the last choice failed to load: an untouched row sends no bonusIds and the API fills it from the
+  // last menu itself (never an empty list that would wipe that choice).
+  const withBonuses = (key: RowKey): Pick<MenuItemInput, 'bonusIds'> => ((offersBonuses && bonusDefaults.isSuccess) || chosen[key] !== undefined ? { bonusIds: bonusOf(key) } : {})
   const tickedKeys: RowKey[] = [
     ...(sellsSets ? sets.filter((set) => setRows[set.id]?.on).map((set) => `s${set.id}` as RowKey) : []),
     ...(sellsDishes ? dishes.filter((dish) => lines[dish.id]?.on).map((dish) => `d${dish.id}` as RowKey) : []),
@@ -254,7 +255,7 @@ function MenuForm({
                   {set.separateSum > price && (
                     <p className="mt-1 text-[13px] text-tg-hint">{t('setOnMenuSaving', { sum: money(set.separateSum), saving: money(set.separateSum - price) })}</p>
                   )}
-                  {offersBonuses && (
+                  {(offersBonuses || bonusOf(`s${set.id}`).length > 0) && (
                     <RowBonuses name={set.name} kind="set" options={optionsFor(`s${set.id}`)} value={bonusOf(`s${set.id}`)} onChange={(value) => setBonuses(`s${set.id}`, value)} />
                   )}
                 </DishPick>
@@ -283,7 +284,7 @@ function MenuForm({
                     <Field label={t('itemPrice')} inputMode="numeric" value={line.price} onChange={(event) => update(dish.id, { price: event.target.value })} />
                     <Field label={t('itemLimit')} inputMode="numeric" value={line.limit} placeholder={t('limitHint')} onChange={(event) => update(dish.id, { limit: event.target.value })} />
                   </FieldRow>
-                  {offersBonuses && (
+                  {(offersBonuses || bonusOf(`d${dish.id}`).length > 0) && (
                     <RowBonuses name={dish.name} kind="dish" options={optionsFor(`d${dish.id}`)} value={bonusOf(`d${dish.id}`)} onChange={(value) => setBonuses(`d${dish.id}`, value)} />
                   )}
                 </DishPick>

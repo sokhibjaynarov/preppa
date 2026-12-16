@@ -72,7 +72,7 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         columns: x => new { x.menu_item_id, x.cook_id },
                         principalTable: "daily_menu_items",
                         principalColumns: new[] { "id", "cook_id" },
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -103,7 +103,7 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         columns: x => new { x.order_item_id, x.cook_id },
                         principalTable: "order_items",
                         principalColumns: new[] { "id", "cook_id" },
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             // One name per cook ignoring case, archived ones included: an expression index (SQL), like plans.

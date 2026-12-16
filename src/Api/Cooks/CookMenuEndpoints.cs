@@ -373,10 +373,7 @@ public static class CookMenuEndpoints
         }
 
         // Cook bonuses: an archived bonus still on the draft goes now; after publishing the bonuses are fixed, like prices.
-        var menuRowIds = db.DailyMenuItems.Where(item => item.MenuId == menu.Id).Select(item => item.Id);
-        await db.MenuItemBonuses
-            .Where(link => menuRowIds.Contains(link.MenuItemId) && db.BonusItems.Any(bonus => bonus.Id == link.BonusItemId && bonus.Archived))
-            .ExecuteDeleteAsync(cancellationToken);
+        await MenuBonuses.DropArchivedAsync(db, menu.Id, menu.CookId, cancellationToken);
 
         var groupIds = (request.GroupIds ?? []).Distinct().ToList();
         var postable = await db.TgGroups

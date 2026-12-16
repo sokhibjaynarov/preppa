@@ -3698,7 +3698,7 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("MenuItemId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_menu_item_bonuses_daily_menu_items_menu_item_id_cook_id");
                 });
@@ -3795,7 +3795,7 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("OrderItemId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_order_item_bonuses_order_items_order_item_id_cook_id");
                 });

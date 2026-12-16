@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Preppa.Domain.Menus;
 using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
 namespace Preppa.Api.Cooks;
 
@@ -142,7 +143,25 @@ internal static class MenuBonuses
             CookId = row.CookId, MenuItemId = row.Id, BonusItemId = bonusId, Position = (short)position,
         });
 
-    /// <summary>Removes the links of the given rows (before the rows go: foreign keys are Restrict).</summary>
+    /// <summary>
+    /// Drops the archived bonuses still linked to a menu's rows. Called when a draft is published and when a scheduled
+    /// menu opens: from then on its bonuses are fixed, like prices. Explicit cook scope, so it works without a tenant too
+    /// (the menu post worker has none).
+    /// </summary>
+    public static Task<int> DropArchivedAsync(PreppaDbContext db, long menuId, long cookId, CancellationToken cancellationToken)
+    {
+        var rowIds = db.DailyMenuItems.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(item => item.MenuId == menuId && item.CookId == cookId)
+            .Select(item => item.Id);
+        var archived = db.BonusItems.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(bonus => bonus.CookId == cookId && bonus.Archived)
+            .Select(bonus => bonus.Id);
+        return db.MenuItemBonuses.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(link => link.CookId == cookId && rowIds.Contains(link.MenuItemId) && archived.Contains(link.BonusItemId))
+            .ExecuteDeleteAsync(cancellationToken);
+    }
+
+    /// <summary>Removes the links of the given rows before the rows go (the database would cascade, but the code is explicit).</summary>
     public static Task<int> DeleteAsync(PreppaDbContext db, IQueryable<long> rowIds, CancellationToken cancellationToken) =>
         db.MenuItemBonuses.Where(link => rowIds.Contains(link.MenuItemId)).ExecuteDeleteAsync(cancellationToken);
 }

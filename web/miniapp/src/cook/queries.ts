@@ -115,18 +115,15 @@ export function useBonus(id: number | undefined) {
   })
 }
 
-/** The last menu before `date`: each dish's and set's bonuses, for a newly ticked row. A failure reads as none. */
+/**
+ * The last menu before `date`: each dish's and set's bonuses, for a newly ticked row. A failure stays a failure: the
+ * form then sends no `bonusIds` for rows the cook did not touch, and the API fills them from the last menu itself.
+ */
 export function useBonusDefaults(date: string, enabled: boolean) {
   const api = useApi()
   return useQuery({
     queryKey: keys.bonusDefaults(date),
-    queryFn: async ({ signal }): Promise<T.BonusDefaults> => {
-      try {
-        return await api.get<T.BonusDefaults>(`/api/cook/bonus-defaults?date=${date}`, signal)
-      } catch {
-        return { dishes: {}, sets: {} }
-      }
-    },
+    queryFn: ({ signal }) => api.get<T.BonusDefaults>(`/api/cook/bonus-defaults?date=${date}`, signal),
     enabled,
   })
 }

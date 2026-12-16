@@ -126,6 +126,23 @@ describe('Bonuslar: the menu form', () => {
     })
   })
 
+  it('when the last choice fails to load, untouched rows send no bonusIds (the API fills them), a touched row sends its own', async () => {
+    const user = userEvent.setup()
+    const { api, calls } = fakeApi(routes()) // no bonus-defaults answer: the request fails
+
+    renderCook(api, { name: 'menu-new' })
+    await user.click(await screen.findByRole('checkbox', { name: /Plov/ }))
+    await user.click(screen.getByRole('checkbox', { name: /Salat/ }))
+    await waitFor(() => expect(calls.some((call) => call.path.startsWith('/api/cook/bonus-defaults'))).toBe(true))
+    await user.click(within(screen.getByRole('group', { name: 'Salat: bonuslar' })).getByRole('button', { name: 'Qahva' }))
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+
+    const body = calls.find((call) => call.method === 'POST' && call.path === '/api/cook/menus')?.body as { items: Record<string, unknown>[] }
+    expect(body.items[0]).toMatchObject({ dishId: 1 })
+    expect(body.items[0]).not.toHaveProperty('bonusIds')
+    expect(body.items[1]).toMatchObject({ dishId: 2, bonusIds: [3] })
+  })
+
   it('"Hammasiga qo\'llash" puts the chosen bonuses on every ticked row', async () => {
     const user = userEvent.setup()
     const { api, calls } = fakeApi(routes())
