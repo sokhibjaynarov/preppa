@@ -101,12 +101,12 @@ public sealed record SummaryData(
     /// <summary>Cook bonuses: every bonus × the portions that get it, over the live orders (from the copies), in catalog order.</summary>
     public IReadOnlyList<BonusCount> Bonuses => CountBonuses(Orders.SelectMany(order => order.Lines));
 
-    /// <summary>The bonuses of some order lines: each bonus × the portions that get it, in catalog order, the latest name.</summary>
+    /// <summary>The bonuses of some order lines: each bonus × the portions that get it, by the copy's name (SPEC §7), in catalog order.</summary>
     public static IReadOnlyList<BonusCount> CountBonuses(IEnumerable<SummaryLine> lines) => lines
         .SelectMany(line => (line.Bonuses ?? []).Select(bonus => (bonus.BonusId, bonus.Name, line.Qty)))
-        .GroupBy(part => part.BonusId)
-        .OrderBy(group => group.Key)
-        .Select(group => new BonusCount(group.Last().Name, group.Sum(part => part.Qty)))
+        .GroupBy(part => part.Name, StringComparer.Ordinal)
+        .OrderBy(group => group.Min(part => part.BonusId))
+        .Select(group => new BonusCount(group.Key, group.Sum(part => part.Qty)))
         .ToList();
 
     /// <summary>Sets sold over the live orders, by name (step 17).</summary>

@@ -147,7 +147,8 @@ function MenuForm({
     ),
   )
   const offersBonuses = bonuses.length > 0
-  const lastChoice = useBonusDefaults(day, offersBonuses).data
+  const bonusDefaults = useBonusDefaults(day, offersBonuses)
+  const lastChoice = bonusDefaults.data
   const fallback = (key: RowKey, last: BonusDefaults | undefined) =>
     (key.startsWith('s') ? last?.sets[key.slice(1)] : last?.dishes[key.slice(1)]) ?? []
   const bonusOf = (key: RowKey) => chosen[key] ?? fallback(key, lastChoice)
@@ -172,7 +173,7 @@ function MenuForm({
     dishes.find((dish) => dish.id === dishId) ?? sets.flatMap((set) => set.items).find((item) => item.dishId === dishId)
 
   // No catalog: the body is as before bonuses (the API then fills a row from the last menu, which has none either).
-  const withBonuses = (key: RowKey): Pick<MenuItemInput, 'bonusIds'> => (offersBonuses || (chosen[key]?.length ?? 0) > 0 ? { bonusIds: bonusOf(key) } : {})
+  const withBonuses = (key: RowKey): Pick<MenuItemInput, 'bonusIds'> => ((offersBonuses && bonusDefaults.isFetched) || chosen[key] !== undefined ? { bonusIds: bonusOf(key) } : {})
   const tickedKeys: RowKey[] = [
     ...(sellsSets ? sets.filter((set) => setRows[set.id]?.on).map((set) => `s${set.id}` as RowKey) : []),
     ...(sellsDishes ? dishes.filter((dish) => lines[dish.id]?.on).map((dish) => `d${dish.id}` as RowKey) : []),
