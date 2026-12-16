@@ -520,6 +520,10 @@ public static class DefaultTemplates
             "Zaxira ikkinchi joyga ko'chirilmadi: {problem}. Serverdagi nusxa bor; Tailscale va SSH kalitini tekshiring.",
             "Резервная копия не скопирована во второе место: {problem}. Копия на сервере есть; проверьте Tailscale и SSH-ключ.",
             "The backup was not copied to the second location: {problem}. The copy on the server is there; check Tailscale and the SSH key."),
+        ["owner.backup_offsite_failed"] = new(
+            "Zaxira R2'ga yuklanmadi: {problem}. Serverdagi nusxa bor; R2 token'i zaxira bucket'iga yoza olishini tekshiring.",
+            "Резервная копия не загружена в R2: {problem}. Копия на сервере есть; проверьте, что токен R2 может писать в бакет резервных копий.",
+            "The backup was not uploaded to R2: {problem}. The copy on the server is there; check that the R2 token can write to the backups bucket."),
         ["owner.backup_stale"] = new(
             "Oxirgi zaxira {hours} soat oldin olingan: kechki zaxira ishlamayapti. Admin panel → Monitoring → nightly-backup.",
             "Последняя резервная копия создана {hours} ч назад: ночное копирование не работает. Админ-панель → Мониторинг → nightly-backup.",

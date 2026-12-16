@@ -88,6 +88,8 @@ services:
       Backup__AgeRecipient: ${BACKUP_AGE_RECIPIENT:?BACKUP_AGE_RECIPIENT (age1…) is required}
       # Second location (home server over Tailscale); empty: off.
       Backup__Mirror__Target: ${BACKUP_MIRROR_TARGET:-}
+      # Off-site copy: the private R2 backups bucket (owner 2026-12-16; the R2 token must include it); empty: off.
+      Backup__Offsite__Bucket: ${R2_BACKUP_BUCKET:-}
       # RAM and disk above 80% alert the owners; the disk is measured on the backup directory (the host's root fs).
       Monitoring__Resources__Enabled: "true"
       Monitoring__Resources__DiskPath: /backups
