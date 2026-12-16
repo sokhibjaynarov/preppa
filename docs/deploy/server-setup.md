@@ -52,6 +52,8 @@ Docker o'zi iptables qoidalarini yozadi: `ports:` bilan ochilgan port UFW'ni che
 
 ## 5. Qilinadigan ishlar (birinchi deploy'dan oldin)
 
+Holat (2026-12-15): 5.1, 5.2, 5.3 bajarilgan; 5.5 dan `.env` yaratilgan, uchta qiymat egasida (6-bo'lim). Qoldi: 5.4 (tunnel, `preppa.uz` Cloudflare'ga ko'chgach), `.env`dagi uchta qiymat, birinchi deploy.
+
 ### 5.1. `preppa` foydalanuvchisi (qaror A1)
 
 Konteynerlarni root emas, alohida foydalanuvchi boshqaradi. `docker` guruhi amalda root'ga teng, lekin kalitlar, loglar va fayl egaligi ajraladi; sudo yo'q.
@@ -133,3 +135,7 @@ Keyin PAT'ni GitHub'da o'chiring.
 | --- | --- | --- |
 | 2026-12 | Sokhib | Ubuntu 24.04, SSH faqat kalit, UFW (OpenSSH), fail2ban, unattended-upgrades, Docker CE + compose v5.8.1, log rotation 10m × 3 |
 | 2026-12 | Sokhib | Swap: provayderning 512 MB `/swapfile`i 2 GB'ga almashtirildi |
+| 2026-12-15 | Claude (egasining ruxsati bilan, root SSH orqali) | 5.1: `preppa` foydalanuvchisi (`docker` guruhida), `/opt/preppa`, `/var/lib/preppa/backups`, `/etc/preppa/backup-mirror`. Tekshirildi: `sshd -T` → `permitrootlogin without-password`, `passwordauthentication no`; UFW faqat 22/tcp |
+| 2026-12-15 | Claude | 5.2: `preppa`ning `authorized_keys`: egasining kaliti (root'niki bilan bir xil, alohida `preppa-prod` yaratilmadi) va `github-actions-deploy` (`command="/opt/preppa/ssh-deploy.sh",restrict`; boshqa buyruq bajarilmasligi sinab ko'rildi). Host kaliti `ssh-keyscan`, serverning o'z `.pub`i va lokal `known_hosts` bilan solishtirildi (ED25519 `SHA256:r7mH6QmI…`) |
+| 2026-12-15 | Claude | 5.3: secrets `PROD_SSH_KEY`, `PROD_SSH_KNOWN_HOSTS`, `PROD_SSH_HOST`, `PROD_SSH_USER`; variables `PROD_PLATFORM_BOT_USERNAME=preppauz_bot`, `PROD_LANDING_DOMAIN=preppa.uz`. Deploy kalitining lokal nusxasi o'chirildi |
+| 2026-12-15 | Claude | 5.5: `/opt/preppa/.env` (600, `preppa`) serverda yaratildi: Postgres paroli, `TELEGRAM_TOKEN_ENCRYPTION_KEY`, `JWT_SIGNING_KEY` serverning o'zida `openssl rand` bilan; domenlar `preppa.uz`; `OWNER_TELEGRAM_ID`. Egasi to'ldiradi: `TELEGRAM_PLATFORM_BOT_TOKEN`, `CLOUDFLARE_TUNNEL_TOKEN`, `BACKUP_AGE_RECIPIENT` (uchalasi majburiy); R2 keyinroq |
