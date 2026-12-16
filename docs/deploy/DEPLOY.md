@@ -81,9 +81,11 @@ Kalit jufti serverda yaratilmaydi.
 
 ```bash
 # Kompyuteringizda (age: https://github.com/FiloSottile/age; Ubuntu: apt install age, macOS: brew install age)
-age-keygen -o preppa-backup.key
+age-keygen -pq=false -o preppa-backup.key
 #   Public key: age1…        ← shu qatorni .env'dagi BACKUP_AGE_RECIPIENT ga qo'ying
 ```
+
+`-pq=false` majburiy: age 1.4 dan boshlab `age-keygen` standart holatda post-quantum kalit (`age1pq1…`, ~2000 belgi) yaratadi. API image'idagi `age` (Ubuntu paketi, post-quantum kalitlardan eski versiya) uni tanimasligi mumkin, API esa faqat X25519 recipient'ni (`age1` + 58 belgi) qabul qiladi va boshqasi bilan ishga tushmaydi (`BackupOptions.IsAgeRecipient`). To'g'ri kalit: maxfiy qator `AGE-SECRET-KEY-1…` (`-PQ-` emas).
 
 - `preppa-backup.key` (`AGE-SECRET-KEY-1…`) — maxfiy kalit. Uni parol menejeriga (fayl yoki maxfiy eslatma sifatida) saqlang, keyin diskdan o'chiring. Kalit yo'qolsa, birorta zaxira ochilmaydi.
 - Serverga faqat `age1…` (recipient) qo'yiladi: `BACKUP_AGE_RECIPIENT=age1…` `/opt/preppa/.env`da, keyin `update.sh <joriy sha> --force` (yoki keyingi deploy) API'ni yangi sozlama bilan qayta yaratadi.
