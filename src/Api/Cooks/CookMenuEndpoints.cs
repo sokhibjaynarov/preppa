@@ -57,6 +57,10 @@ public sealed record MenuSetComponentResponse(long DishId, string Name, int Qty)
 /// <param name="Listed">False on a hidden portion row of a set component (step 17); true on set rows.</param>
 /// <param name="Remaining">Portions left by the shared pool (a set: the least over itself and its dishes); null when unlimited.</param>
 /// <param name="SoldOutReason">A sold-out set: <c>set</c> or the name of the dish that ran out.</param>
+/// <param name="Archived">
+/// The row cannot be sold any more: its dish or set is archived, or its set holds an archived dish
+/// (<see cref="CookMenuRows.Sellable"/>, the rule of the publish check).
+/// </param>
 public sealed record MenuItemResponse(
     long Id,
     long? DishId,
@@ -73,7 +77,8 @@ public sealed record MenuItemResponse(
     List<MenuSetComponentResponse> Components,
     int? Remaining = null,
     string? SoldOutReason = null,
-    List<MenuBonusResponse>? Bonuses = null);
+    List<MenuBonusResponse>? Bonuses = null,
+    bool Archived = false);
 
 public sealed record MenuPostResponse(long GroupId, string Title, MenuPostStatus Status, string? Error);
 
@@ -143,6 +148,10 @@ public static class CookMenuEndpoints
         return TypedResults.Ok(menus);
     }
 
+    /// <summary>
+    /// A new draft. It must sell a dish or a set: with no active dish in the catalog 400 <c>no_dishes</c>, else 400
+    /// <c>no_items</c> (spec "Taom yo'q bo'lsa menyu yaratilmaydi"); no empty draft is written.
+    /// </summary>
     private static async Task<Results<Created<MenuResponse>, ValidationProblem, ProblemHttpResult>> CreateAsync(
         MenuRequest request, ClaimsPrincipal user, PreppaDbContext db, ImageUrls urls, TimeProvider time,
         CancellationToken cancellationToken)
@@ -170,6 +179,11 @@ public static class CookMenuEndpoints
             return problem;
         }
 
+        if (!CookMenuRows.Sells(outcome.Plan!))
+        {
+            return await CookMenuRows.NothingSoldAsync(db, cancellationToken);
+        }
+
         if (await SaveNewAsync(db, menu, outcome.Plan!, cancellationToken) is { } conflict)
         {
             return conflict;
@@ -179,7 +193,7 @@ public static class CookMenuEndpoints
     }
 
     /// <summary>
-    /// A draft or scheduled menu's times and items, replaced whole. Writes the menu's items, so it takes the menu lock
+    /// A draft or scheduled menu's times and items, replaced whole. It must still sell a dish or a set (400 <c>no_items</c>). Writes the menu's items, so it takes the menu lock
     /// first (<see cref="LockMenuAsync"/>) and checks the status of the locked row: a publish that opened the menu
     /// meanwhile makes it 409 <c>menu_published</c>.
     /// </summary>
@@ -224,6 +238,11 @@ public static class CookMenuEndpoints
                 if (await ExistingMenuAsync(db, request.Date, exceptId: menu.Id, cancellationToken) is { } existing)
                 {
                     return MenuExists(existing);
+                }
+
+                if (!CookMenuRows.Sells(outcome.Plan!))
+                {
+                    return CookMenuRows.NoItems();
                 }
 
                 ApplyTimes(menu, request.Date, request.Deadline, request.DeliveryFrom, request.DeliveryTo);
@@ -299,6 +318,11 @@ public static class CookMenuEndpoints
             return copyProblem;
         }
 
+        if (!CookMenuRows.Sells(outcome.Plan!))
+        {
+            return await CookMenuRows.NothingSoldAsync(db, cancellationToken);
+        }
+
         if (await SaveNewAsync(db, menu, outcome.Plan!, cancellationToken) is { } conflict)
         {
             return conflict;
@@ -310,8 +334,9 @@ public static class CookMenuEndpoints
     /// <summary>
     /// The copy's item requests (step 17): sets with their menu price and limit, dishes sold on their own, the hidden
     /// component rows with their limits. An archived dish, an archived set and a set with an archived dish drop out; the
-    /// copy takes each set's current catalog composition. The result may not suit the mode: it stays a draft and the
-    /// publish check stops it.
+    /// copy takes each set's current catalog composition. A copy left with nothing to sell is refused (400 <c>no_items</c>,
+    /// or <c>no_dishes</c> with no active dish); one that sells something but not what its mode needs stays a draft and
+    /// the publish check stops it.
     /// </summary>
     private static async Task<List<MenuItemRequest>> CopiedItemsAsync(PreppaDbContext db, long sourceMenuId, CancellationToken cancellationToken)
     {
@@ -985,6 +1010,7 @@ public static class CookMenuEndpoints
         var components = await ComponentsAsync(db, items.Where(row => row.Set is not null).Select(row => row.Item.Id).ToList(), cancellationToken);
         var bonuses = await MenuBonuses.LinksAsync(db, [.. items.Select(row => row.Item.Id)], activeOnly: false, cancellationToken);
         var pool = await MenuPool.LoadAsync(db, id, cancellationToken);
+        var sellable = await SellableRowIdsAsync(db, db.DailyMenuItems.Where(item => item.MenuId == id), cancellationToken);
         var posts = await db.MenuPosts.AsNoTracking().Where(post => post.MenuId == id)
             .Join(db.TgGroups, post => post.GroupId, group => group.Id, (post, group) => new { post, group.Title })
             .OrderBy(row => row.post.GroupId)
@@ -993,7 +1019,8 @@ public static class CookMenuEndpoints
 
         return new MenuResponse(
             menu.Id, menu.Date, menu.DeadlineAt, menu.DeliveryFrom, menu.DeliveryTo, menu.Status, menu.PublishAt,
-            items.Select(row => ToResponse(row, components, bonuses, urls, pool.State(row.Item.Id))).ToList(), posts, menu.SellMode);
+            items.Select(row => ToResponse(row, components, bonuses, urls, pool.State(row.Item.Id), !sellable.Contains(row.Item.Id))).ToList(),
+            posts, menu.SellMode);
     }
 
     private static async Task<MenuItemResponse> LoadItemAsync(PreppaDbContext db, long itemId, ImageUrls urls, CancellationToken cancellationToken)
@@ -1002,8 +1029,14 @@ public static class CookMenuEndpoints
         var components = await ComponentsAsync(db, row.Set is null ? [] : [row.Item.Id], cancellationToken);
         var bonuses = await MenuBonuses.LinksAsync(db, [row.Item.Id], activeOnly: false, cancellationToken);
         var pool = await MenuPool.LoadAsync(db, row.Item.MenuId, cancellationToken);
-        return ToResponse(row, components, bonuses, urls, pool.State(row.Item.Id));
+        var sellable = await SellableRowIdsAsync(db, db.DailyMenuItems.Where(item => item.Id == itemId), cancellationToken);
+        return ToResponse(row, components, bonuses, urls, pool.State(row.Item.Id), !sellable.Contains(itemId));
     }
+
+    /// <summary>The ids of the given rows that can still be sold (<see cref="CookMenuRows.Sellable"/>).</summary>
+    private static async Task<HashSet<long>> SellableRowIdsAsync(
+        PreppaDbContext db, IQueryable<DailyMenuItem> rows, CancellationToken cancellationToken) =>
+        (await rows.Where(CookMenuRows.Sellable(db)).Select(item => item.Id).ToListAsync(cancellationToken)).ToHashSet();
 
     /// <summary>
     /// Every row with its dish or (step 17) its set: two left joins, since <c>dish_id</c> is null on a set row and an
@@ -1035,7 +1068,12 @@ public static class CookMenuEndpoints
     }
 
     private static MenuItemResponse ToResponse(
-        ItemRow row, ILookup<long, MenuSetComponentResponse> components, ILookup<long, MenuBonusResponse> bonuses, ImageUrls urls, PoolState state) => new(
+        ItemRow row,
+        ILookup<long, MenuSetComponentResponse> components,
+        ILookup<long, MenuBonusResponse> bonuses,
+        ImageUrls urls,
+        PoolState state,
+        bool archived) => new(
         row.Item.Id,
         row.Item.DishId,
         row.Dish?.Name ?? row.Set!.Name,
@@ -1051,7 +1089,8 @@ public static class CookMenuEndpoints
         components[row.Item.Id].ToList(),
         state.Remaining,
         state.Reason,
-        [.. bonuses[row.Item.Id]]);
+        [.. bonuses[row.Item.Id]],
+        archived);
 
     /// <summary>A member-init projection (not a positional record), so EF can still filter and order on it.</summary>
     private sealed class ItemRow

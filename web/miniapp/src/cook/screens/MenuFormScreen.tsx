@@ -8,9 +8,11 @@ import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { DishPick } from '../../ui/DishPick.tsx'
 import { componentsText } from '../../ui/sets.ts'
-import { SaveBar, Button, ErrorText, Field, FieldRow, Loading, Screen, Section, Segmented, TimeRange } from '../../ui/ui.tsx'
+import { Alert, SaveBar, Button, ErrorText, Field, FieldRow, Loading, Screen, Section, Segmented, TimeRange } from '../../ui/ui.tsx'
 import { toNumber } from '../../ui/helpers.ts'
-import { keys, useBonusDefaults, useBonuses, useDishes, useMenu, useSave, useSets, useSettings } from '../queries.ts'
+import { keys, useBonusDefaults, useBonuses, useMenu, useSave, useSets, useSettings } from '../queries.ts'
+import { useDishCatalog } from '../dishCatalog.ts'
+import { NoDishesState } from '../NoDishesState.tsx'
 import { useApi, useNavigation } from '../routes.ts'
 
 type Line = { on: boolean; price: string; limit: string }
@@ -199,13 +201,20 @@ function MenuForm({
     return { date: day, deadline, deliveryFrom: from || null, deliveryTo: to || null, sellMode: mode, items }
   }
 
+  // A menu must sell a dish or a set (the API answers 400 no_items): nothing ticked sends nothing and says so.
+  const [tried, setTried] = useState(false)
+  const empty = !body().items.some((item) => item.listed !== false)
   const save = useSave(
     () => (menu ? api.put<Menu>(`/api/cook/menus/${menu.id}`, body()) : api.post<Menu>('/api/cook/menus', body())),
     [keys.menus, keys.today, keys.start],
     (saved) => (menu ? navigation.back() : navigation.replace({ name: 'menu', id: saved.id })),
     { done: 'menuSaved' },
   )
-  const native = useMainButton({ text: t('save'), onClick: () => save.mutate(undefined), loading: save.isPending })
+  const submit = () => {
+    if (empty) setTried(true)
+    else save.mutate(undefined)
+  }
+  const native = useMainButton({ text: t('save'), onClick: submit, loading: save.isPending })
   const update = (dishId: number, change: Partial<Line>) => setLines((current) => ({ ...current, [dishId]: { ...current[dishId]!, ...change } }))
   const updateSet = (setId: number, change: Partial<Line>) => setSetRows((current) => ({ ...current, [setId]: { ...current[setId]!, ...change } }))
 
@@ -213,7 +222,7 @@ function MenuForm({
     <form
       onSubmit={(event) => {
         event.preventDefault()
-        save.mutate(undefined)
+        submit()
       }}
     >
       <Section>
@@ -311,6 +320,7 @@ function MenuForm({
           })}
         </Section>
       )}
+      {tried && empty && <Alert text={t('menuNoItems')} />}
       <ErrorText error={save.error} />
       {!native && <SaveBar busy={save.isPending}>{t('save')}</SaveBar>}
     </form>
@@ -319,21 +329,25 @@ function MenuForm({
 
 /**
  * A new menu (defaults from settings) or a draft's edit: date, deadline, delivery window, the sell mode (step 17), sets
- * and dishes with today's price and limit, and the set dishes' shared portion limits.
+ * and dishes with today's price and limit, and the set dishes' shared portion limits. A new menu with no active dish
+ * shows the "Avval taom qo'shing" card instead of the form.
  */
 export function MenuFormScreen({ id }: { id?: number }) {
-  const dishes = useDishes()
+  const catalog = useDishCatalog()
+  const dishes = catalog.active
   const sets = useSets()
   const settings = useSettings()
   const menu = useMenu(id)
   const bonuses = useBonuses(false, true, true)
 
+  const noDishes = id === undefined && catalog.none
   const ready = dishes.data && sets.data && settings.data && bonuses.data && (id === undefined || menu.data)
   return (
     <Screen title={id === undefined ? t('newMenu') : t('editMenu')}>
-      {!ready && <Loading />}
-      <ErrorText error={dishes.error ?? sets.error ?? settings.error ?? menu.error} />
-      {ready && (
+      {noDishes && <NoDishesState allArchived={catalog.allArchived} />}
+      {!ready && !noDishes && <Loading />}
+      <ErrorText error={dishes.error ?? sets.error ?? settings.error ?? bonuses.error ?? menu.error} />
+      {ready && !noDishes && (
         <MenuForm
           dishes={dishes.data!}
           sets={sets.data!}

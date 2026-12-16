@@ -207,7 +207,10 @@ public sealed class MenuSetsTests(ApiPostgresFixture fixture)
 
         for (var i = 0; i < cases.Length; i++)
         {
-            var draft = await api.PostAsync<MenuResponse>("/api/cook/menus", Body(Tomorrow.AddDays(10 + i), cases[i].Mode, cases[i].Items));
+            // An empty draft can no longer be saved (400 no_items): one from before that rule is written directly.
+            var draft = cases[i].Items.Length == 0
+                ? await EmptyDraftAsync(api, Tomorrow.AddDays(10 + i), Enum.Parse<MenuSellMode>(cases[i].Mode, ignoreCase: true))
+                : await api.PostAsync<MenuResponse>("/api/cook/menus", Body(Tomorrow.AddDays(10 + i), cases[i].Mode, cases[i].Items));
             using var response = await api.Client.PostAsJsonAsync($"/api/cook/menus/{draft.Id}/publish", new { groupIds = Array.Empty<long>() }, CookApi.Json, Ct);
             Assert.Equal((HttpStatusCode.BadRequest, cases[i].Code), (response.StatusCode, await DishEndpointsTests.CodeAsync(response)));
         }
@@ -456,13 +459,48 @@ public sealed class MenuSetsTests(ApiPostgresFixture fixture)
     {
         using var api = await CookApi.CreateAsync(fixture);
         var c = await CatalogAsync(api);
-        await api.PostAsync<MenuResponse>("/api/cook/menus", Body(Tomorrow, "sets", S(c.SetA, 40_000)));
-        await api.PostAsync<SetResponse>($"/api/cook/sets/{c.SetA}/archive", new { });
+        var lagmon = await SetEndpointsTests.DishAsync(api, "Lag'mon", 30_000);
+        await api.PostAsync<MenuResponse>("/api/cook/menus", Body(Tomorrow, "mixed", S(c.SetA, 40_000), D(lagmon.Id, 30_000)));
+        await api.PostAsync<DishResponse>($"/api/cook/dishes/{lagmon.Id}/archive", new { });
 
         var copy = (await api.PostAsync<CopiedMenuResponse>("/api/cook/menus/copy-last", new { date = Tomorrow.AddDays(1) })).Menu;
 
-        Assert.Equal((MenuSellMode.Sets, 0), (copy.SellMode, copy.Items.Count));
+        Assert.Equal((MenuSellMode.Mixed, MenuStatus.Draft), (copy.SellMode, copy.Status));
+        Assert.DoesNotContain(copy.Items, item => item.DishId == lagmon.Id);
         using var publish = await api.Client.PostAsJsonAsync($"/api/cook/menus/{copy.Id}/publish", new { groupIds = Array.Empty<long>() }, CookApi.Json, Ct);
-        Assert.Equal(new ProblemCode(HttpStatusCode.BadRequest, "no_items"), await SendAsync(publish));
+        Assert.Equal(new ProblemCode(HttpStatusCode.BadRequest, "mixed_needs_both"), await SendAsync(publish));
+    }
+
+    [Fact]
+    public async Task CopyLast_NothingLeftToSell_Returns400NoItems_NoDraft()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var c = await CatalogAsync(api);
+        await api.PostAsync<MenuResponse>("/api/cook/menus", Body(Tomorrow, "sets", S(c.SetA, 40_000)));
+        await api.PostAsync<SetResponse>($"/api/cook/sets/{c.SetA}/archive", new { });
+
+        using var copy = await api.Client.PostAsJsonAsync("/api/cook/menus/copy-last", new { date = Tomorrow.AddDays(1) }, CookApi.Json, Ct);
+
+        Assert.Equal(new ProblemCode(HttpStatusCode.BadRequest, "no_items"), await SendAsync(copy));
+        Assert.Single(await api.GetAsync<List<MenuListItem>>("/api/cook/menus"));
+    }
+
+    /// <summary>A draft with no rows, as one saved before a menu had to sell something.</summary>
+    internal async Task<MenuResponse> EmptyDraftAsync(CookApi api, DateOnly date, MenuSellMode mode)
+    {
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
+            var menu = new DailyMenu
+            {
+                CookId = api.Cook.CookId,
+                Date = date,
+                DeadlineAt = new DateTimeOffset(date.ToDateTime(new TimeOnly(11, 0)), TimeSpan.FromHours(5)).ToUniversalTime(),
+                SellMode = mode,
+            };
+            db.DailyMenus.Add(menu);
+            await db.SaveChangesAsync(Ct);
+            return await api.GetAsync<MenuResponse>($"/api/cook/menus/{menu.Id}");
+        }
     }
 }

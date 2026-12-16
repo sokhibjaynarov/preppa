@@ -99,6 +99,8 @@ export type MenuItem = {
   soldOutReason?: string | null
   /** Cook bonuses on this row, in the cook's order (an older API sends none). */
   bonuses?: MenuBonus[]
+  /** The row can no longer be sold: its dish or set is archived, or its set holds an archived dish (the publish check's rule). */
+  archived?: boolean
 }
 
 export type MenuPost = { groupId: number; title: string; status: MenuPostStatus; error: string | null }
