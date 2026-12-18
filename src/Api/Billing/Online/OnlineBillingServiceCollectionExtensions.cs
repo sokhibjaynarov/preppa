@@ -21,6 +21,8 @@ public static class OnlineBillingServiceCollectionExtensions
         services.AddScoped<OnlinePayments>();
         services.AddScoped<InvoicePaymentOrders>();
         services.AddScoped<WlcmPaymentHandler>();
+        services.AddSingleton<WlcmWebhookBootstrapper>();
+        services.AddHostedService(provider => provider.GetRequiredService<WlcmWebhookBootstrapper>());
 
         if (!string.IsNullOrWhiteSpace(section[nameof(WlcmBillingOptions.ApiKey)]))
         {

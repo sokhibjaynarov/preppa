@@ -118,6 +118,15 @@ public sealed class FakeWlcmApi : HttpMessageHandler
         }
     }
 
+    /// <summary>Forgets every registered webhook (a test that counts them starts from none).</summary>
+    public void ClearWebhooks()
+    {
+        lock (_lock)
+        {
+            _webhooks.Clear();
+        }
+    }
+
     /// <summary>The payer pays the order through <paramref name="gateway"/>.</summary>
     public void Pay(long orderId, string gateway, long paymentId, long? amount = null)
     {
