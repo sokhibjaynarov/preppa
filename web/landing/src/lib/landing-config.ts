@@ -12,7 +12,7 @@ export interface Contact {
 }
 
 /** Payment apps a cook can pay the monthly invoice with (step 19c, through WLCM), in the order Preppa offers them. */
-export const PAYMENT_APPS = ['click', 'payme', 'uzum', 'alif', 'paylov'] as const
+export const PAYMENT_APPS = ['click', 'payme', 'uzum', 'alif'] as const
 
 export type PaymentAppId = (typeof PAYMENT_APPS)[number]
 
@@ -22,20 +22,19 @@ export interface PaymentApp {
   readonly label: string
 }
 
-const PAYMENT_APP_LABELS: Record<PaymentAppId, string> = { click: 'Click', payme: 'Payme', uzum: 'Uzum', alif: 'Alif', paylov: 'Paylov' }
+const PAYMENT_APP_LABELS: Record<PaymentAppId, string> = { click: 'Click', payme: 'Payme', uzum: 'Uzum', alif: 'Alif' }
 
 /**
  * Each logo's viewBox size (public/pay/<id>.svg): the <img> width and height attributes, so the row keeps its place
- * while the logos load. Click, Payme, Uzum (Uzum Bank) and Alif are the `full-light` files of fintechlogo.com/uz (owner
- * 2026-12-18); Paylov, which that catalog lacks, is the header logo of paylov.uz. WLCM's team allowed showing them
- * (2026-12-17). tests/unit/assets.test.ts compares the sizes.
+ * while the logos load. They are the `full-light` files of fintechlogo.com/uz (owner 2026-12-18); Paylov, which that
+ * catalog lacks, is not shown at all (owner 2026-12-18). WLCM's team allowed showing them (2026-12-17).
+ * tests/unit/assets.test.ts compares the sizes.
  */
 export const PAYMENT_APP_LOGOS: Record<PaymentAppId, { readonly width: number; readonly height: number }> = {
   click: { width: 1005, height: 256 },
   payme: { width: 761, height: 256 },
   uzum: { width: 662, height: 256 },
   alif: { width: 526, height: 256 },
-  paylov: { width: 99, height: 32 },
 }
 
 export interface LandingConfig {

@@ -60,7 +60,7 @@ describe('payment app logos', () => {
   const svg = (id: string) => readFileSync(join(publicDir, 'pay', `${id}.svg`), 'utf8')
 
   it('exist for every app and nothing else is in public/pay', () => {
-    assert.deepEqual(readdirSync(join(publicDir, 'pay')).sort(), ['alif.svg', 'click.svg', 'paylov.svg', 'payme.svg', 'uzum.svg'])
+    assert.deepEqual(readdirSync(join(publicDir, 'pay')).sort(), ['alif.svg', 'click.svg', 'payme.svg', 'uzum.svg'])
   })
 
   it('are self-contained SVGs with a viewBox, each at most 20 KB', () => {

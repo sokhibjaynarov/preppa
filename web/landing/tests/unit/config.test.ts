@@ -168,7 +168,7 @@ describe('PUBLIC_PAYMENT_APPS', () => {
       { id: 'click', label: 'Click' },
       { id: 'payme', label: 'Payme' },
     ])
-    assert.deepEqual(apps('Paylov,UZUM,alif').map((app) => app.id), ['paylov', 'uzum', 'alif'])
+    assert.deepEqual(apps('Alif,UZUM,payme').map((app) => app.id), ['alif', 'uzum', 'payme'])
   })
 
   it('keeps a repeated name once', () => {
@@ -179,10 +179,12 @@ describe('PUBLIC_PAYMENT_APPS', () => {
     assert.throws(() => apps('click,foo'), LandingConfigError)
     assert.throws(() => apps('click,foo'), /"foo"/)
     assert.throws(() => apps('click,,payme'), /PUBLIC_PAYMENT_APPS/)
+    // Paylov is not shown on the landing (owner 2026-12-18), even though WLCM pays through it.
+    assert.throws(() => apps('click,paylov'), /"paylov"/)
   })
 
   it('knows only the apps WLCM pays through and Preppa offers', () => {
-    assert.deepEqual([...PAYMENT_APPS], ['click', 'payme', 'uzum', 'alif', 'paylov'])
+    assert.deepEqual([...PAYMENT_APPS], ['click', 'payme', 'uzum', 'alif'])
   })
 
   it('lists the apps in the FAQ answer of every language', () => {

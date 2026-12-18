@@ -55,7 +55,7 @@ describe('PUBLIC_PAYMENT_APPS is set', () => {
       const card = html.slice(html.indexOf('id="narx"'), html.indexOf('</section>', html.indexOf('id="narx"')))
       assert.match(card, /<img[^>]*src="\/pay\/click\.svg"[^>]*alt="Click"|<img[^>]*alt="Click"[^>]*src="\/pay\/click\.svg"/, `${lang}: Click`)
       assert.match(card, /<img[^>]*src="\/pay\/payme\.svg"[^>]*alt="Payme"|<img[^>]*alt="Payme"[^>]*src="\/pay\/payme\.svg"/, `${lang}: Payme`)
-      assert.doesNotMatch(card, /\/pay\/(uzum|alif|paylov)\.svg/, `${lang}: only the listed apps`)
+      assert.doesNotMatch(card, /\/pay\/(uzum|alif)\.svg/, `${lang}: only the listed apps`)
       assert.ok(text(card).includes(titles[lang]), `${lang}: title`)
       assert.ok(text(html).includes(questions[lang]), `${lang}: FAQ question`)
     }

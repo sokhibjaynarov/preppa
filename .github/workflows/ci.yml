@@ -44,7 +44,7 @@ jobs:
       PUBLIC_PLATFORM_BOT_USERNAME: ${{ matrix.app == 'landing' && 'preppa_ci_bot' || '' }}
       PUBLIC_SITE_URL: ${{ matrix.app == 'landing' && 'https://preppa.example' || '' }}
       # Every payment app: the e2e test checks the widest logo row in the pricing card (step 19c).
-      PUBLIC_PAYMENT_APPS: ${{ matrix.app == 'landing' && 'click,payme,uzum,alif,paylov' || '' }}
+      PUBLIC_PAYMENT_APPS: ${{ matrix.app == 'landing' && 'click,payme,uzum,alif' || '' }}
     steps:
       - uses: actions/checkout@v7
 
