@@ -115,6 +115,7 @@ app.MapLocationRequestEndpoints();
 app.MapMapsEndpoints();
 app.MapCourierEndpoints();
 app.MapInvoicePayEndpoints();
+app.MapWlcmWebhookEndpoint();
 app.MapCustomerProfileEndpoints();
 app.MapCustomerAddressEndpoints();
 app.MapCustomerMenuEndpoints();

@@ -20,6 +20,7 @@ public static class OnlineBillingServiceCollectionExtensions
         services.AddScoped<OnlinePaymentAlerts>();
         services.AddScoped<OnlinePayments>();
         services.AddScoped<InvoicePaymentOrders>();
+        services.AddScoped<WlcmPaymentHandler>();
 
         if (!string.IsNullOrWhiteSpace(section[nameof(WlcmBillingOptions.ApiKey)]))
         {

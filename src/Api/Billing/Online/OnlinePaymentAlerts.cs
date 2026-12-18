@@ -4,6 +4,7 @@ using Preppa.Api.Telegram.Platform;
 using Preppa.Domain.Finance;
 using Preppa.Domain.Users;
 using Wlcm;
+using Wlcm.Orders;
 
 namespace Preppa.Api.Billing.Online;
 
@@ -25,7 +26,8 @@ public enum UnappliedReason
 /// <summary>
 /// The owners' alerts about WLCM money (step 19c), each once per event: money that did not go on its invoice (key
 /// <c>wlcm-unapplied:&lt;paymentId&gt;</c>), so the owner can return it from the WLCM dashboard, and a refund of a paid
-/// order (key <c>wlcm-refunded:&lt;orderId&gt;</c>). Queued in the caller's transaction.
+/// order (key <c>wlcm-refunded:&lt;orderId&gt;</c>), and a paid order of this environment the database does not have
+/// (key <c>wlcm-orphan:&lt;orderId&gt;:&lt;paymentId&gt;</c>). Queued on the caller's context: the caller saves.
 /// </summary>
 public sealed class OnlinePaymentAlerts(PlatformAlerts alerts, BotTexts texts)
 {
@@ -69,6 +71,18 @@ public sealed class OnlinePaymentAlerts(PlatformAlerts alerts, BotTexts texts)
             [
                 ("cook", cookName), ("period", BillingMessages.Period(invoice)), ("provider", OnlineProviders.Label(provider)),
                 ("amount", Money(amount, language)),
+            ],
+            cancellationToken);
+
+    /// <summary>A paid order with this environment's prefix but no row here; false when already reported.</summary>
+    public Task<bool> OrphanAsync(WlcmOrderInfo status, CancellationToken cancellationToken) =>
+        alerts.NotifyOwnersOnceAsync(
+            string.Create(CultureInfo.InvariantCulture, $"wlcm-orphan:{status.OrderId}:{status.PaymentId?.ToString(CultureInfo.InvariantCulture) ?? "none"}"),
+            "owner.wlcm_orphan",
+            language =>
+            [
+                ("amount", Money(status.Amount, language)),
+                ("order", string.Create(CultureInfo.InvariantCulture, $"{status.ExternalOrderId}, WLCM #{status.OrderId}")),
             ],
             cancellationToken);
 
