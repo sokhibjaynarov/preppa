@@ -15,6 +15,8 @@ public static class OnlineBillingServiceCollectionExtensions
         services.AddOptions<WlcmBillingOptions>().Bind(section).ValidateOnStart();
         services.AddSingleton<IValidateOptions<WlcmBillingOptions>, WlcmBillingOptionsValidator>();
         services.AddSingleton<OnlineBilling>();
+        services.AddSingleton<InvoicePayRefs>();
+        services.AddSingleton<InvoicePayLinks>();
 
         if (!string.IsNullOrWhiteSpace(section[nameof(WlcmBillingOptions.ApiKey)]))
         {

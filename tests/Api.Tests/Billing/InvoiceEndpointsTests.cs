@@ -179,7 +179,7 @@ public sealed class InvoiceEndpointsTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, ofPaid.StatusCode);
         Assert.Equal(
-            "Preppa: eslatma. 01.11.2026 – 30.11.2026 uchun 99 000 so'm to'lov kutilmoqda. Muddat: 08.12.2026.\n\nTo'lov uchun karta: " + Card + " (Preppa)",
+            "Preppa: eslatma. 01.11.2026 – 30.11.2026 uchun 99 000 so'm to'lov kutilmoqda. Muddat: 08.12.2026.\n\nTo'lov uchun karta: " + Card + " (Preppa)" + AppsLine,
             Assert.Single(await PlatformMessagesAsync(fixture, cook.OwnerTelegramId)));
         Assert.Equal(1, await Stats.WithDbAsync(Services, db => db.AuditLog.IgnoreQueryFilters([TenantFilter.Name])
             .CountAsync(entry => entry.EntityId == invoice.Id.ToString() && entry.Action == "invoice.remind", Ct)));

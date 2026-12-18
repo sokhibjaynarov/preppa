@@ -27,6 +27,9 @@ internal static class BillingSeed
 {
     public const string Card = "8600 0000 0000 0000";
 
+    /// <summary>The line under the card when invoices can be paid through apps (step 19c; on in every test host).</summary>
+    public const string AppsLine = "\n\nYoki pastdagi ilovalardan biri orqali to'lang: to'lov o'zi qabul qilinadi.";
+
     public static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>2026-12-01 03:00 Tashkent: GenerateInvoices' run for November 2026.</summary>

@@ -110,7 +110,7 @@ public sealed class TrialAndDueChecksTests(ApiPostgresFixture fixture)
         // The past_due message stands for this week's "muddati o'tdi": one message, not two.
         Assert.Equal(
             "Preppa: 01.11.2026 – 30.11.2026 uchun 153 000 so'm hali to'lanmagan, hisobingiz \"to'lov kechikkan\" holatiga o'tdi. "
-            + "Ishlashda davom etasiz.\n\nTo'lov uchun karta: " + Card + " (Preppa)",
+            + "Ishlashda davom etasiz.\n\nTo'lov uchun karta: " + Card + " (Preppa)" + AppsLine,
             Assert.Single(await PlatformMessagesAsync(fixture, cook.OwnerTelegramId)));
         Assert.Equal(
             $"{name} \"to'lov kechikkan\" holatiga o'tdi: 01.11.2026 – 30.11.2026 uchun 153 000 so'm.",
@@ -146,7 +146,7 @@ public sealed class TrialAndDueChecksTests(ApiPostgresFixture fixture)
         await RunTwiceAsync(Now, cook.CookId, paid.CookId);
         Assert.Equal(
             "Preppa: 01.11.2026 – 30.11.2026 uchun 153 000 so'm to'lov muddati (10.12.2026) o'tdi. Iltimos, to'lovni amalga oshiring."
-            + "\n\nTo'lov uchun karta: " + Card + " (Preppa)",
+            + "\n\nTo'lov uchun karta: " + Card + " (Preppa)" + AppsLine,
             Assert.Single(await PlatformMessagesAsync(fixture, cook.OwnerTelegramId)));
         Assert.Equal(
             $"{name}: 01.11.2026 – 30.11.2026 uchun 153 000 so'm to'lov muddati (10.12.2026) o'tdi.",

@@ -189,7 +189,9 @@ public sealed class InvoiceGenerator(IServiceScopeFactory scopes, ILogger<Invoic
         if (await alerts.CookOwnerAsync(cookId, cancellationToken) is { } owner)
         {
             var text = await services.GetRequiredService<BillingMessages>().IssuedAsync(invoice, owner.Language, cancellationToken);
-            alerts.SendText(owner.TelegramUserId, text, failureAlert: UndeliveredAlert(invoice, owner.CookName));
+            alerts.SendText(
+                owner.TelegramUserId, text, services.GetRequiredService<Online.InvoicePayLinks>().Markup(invoice.Id),
+                UndeliveredAlert(invoice, owner.CookName));
         }
 
         await db.SaveChangesAsync(cancellationToken);

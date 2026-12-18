@@ -31,7 +31,7 @@ public sealed record InvoiceActionResult(InvoiceActionOutcome Outcome, Invoice? 
 /// Suspended and churned stay as the owner set them. The cook hears through the platform bot.
 /// </summary>
 public sealed class InvoiceActions(
-    PreppaDbContext db, PlatformAlerts alerts, BillingMessages messages, AfterCommit afterCommit, TimeProvider time)
+    PreppaDbContext db, PlatformAlerts alerts, BillingMessages messages, Online.InvoicePayLinks payLinks, AfterCommit afterCommit, TimeProvider time)
 {
     public async Task<InvoiceActionResult> MarkPaidAsync(long id, InvoicePaymentMethod method, long actorUserId, CancellationToken cancellationToken)
     {
@@ -108,7 +108,7 @@ public sealed class InvoiceActions(
 
         alerts.SendKeyed(
             owner.TelegramUserId, await messages.ReminderAsync(invoice, owner.Language, cancellationToken), key,
-            InvoiceGenerator.UndeliveredAlert(invoice, owner.CookName));
+            InvoiceGenerator.UndeliveredAlert(invoice, owner.CookName), payLinks.Markup(invoice.Id));
         db.AuditLog.Add(Audit(actorUserId, invoice, "invoice.remind", null, JsonSerializer.Serialize(new { key })));
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
