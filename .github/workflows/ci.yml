@@ -92,11 +92,13 @@ jobs:
       - name: Build and start api, postgres, caddy (with the Mini App and admin builds)
         run: docker compose up --detach --build --wait --wait-timeout 180
 
+      # Caddy has no healthcheck, so --wait does not wait for its TLS listener; a request half a second after its start
+      # got "Send failure: Broken pipe" (2026-12-18). Retry like the tunnel check below.
       - name: Liveness through Caddy
-        run: curl --fail --silent --show-error --insecure https://localhost/health
+        run: curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-all-errors --insecure https://localhost/health
 
       - name: Readiness (PostgreSQL) through Caddy
-        run: curl --fail --silent --show-error --insecure https://localhost/health/ready
+        run: curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-all-errors --insecure https://localhost/health/ready
 
       - name: Mini App and admin on their own domains (SPA fallback, /api proxy, cache and frame headers)
         run: deploy/smoke/frontends.sh app.localhost admin.localhost
