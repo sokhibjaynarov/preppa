@@ -786,6 +786,14 @@ public static class DefaultTemplates
             "{bot} webhook'ida muammo: {pending} ta kutayotgan update, oxirgi xato: {error}",
             "Проблема с вебхуком {bot}: ожидающих обновлений {pending}, последняя ошибка: {error}",
             "Problem with the {bot} webhook: pending updates: {pending}, last error: {error}"),
+        ["owner.wlcm_method.card"] = new(
+            "karta",
+            "карта",
+            "card"),
+        ["owner.wlcm_method.cash"] = new(
+            "naqd",
+            "наличные",
+            "cash"),
         ["owner.wlcm_orphan"] = new(
             "WLCM'da Preppa buyurtmasiga {amount} so'm to'lov keldi, lekin u bazada topilmadi (buyurtma {order}). WLCM kabinetida tekshiring.",
             "В WLCM пришла оплата {amount} сум по заказу Preppa, но его нет в базе (заказ {order}). Проверьте в кабинете WLCM.",
@@ -803,9 +811,13 @@ public static class DefaultTemplates
             "счёт отменён",
             "the invoice is cancelled"),
         ["owner.wlcm_reason.invoice_paid"] = new(
-            "hisob-faktura {date} da allaqachon to'langan",
-            "счёт уже оплачен {date}",
-            "the invoice was already paid on {date}"),
+            "hisob-faktura {date} da qo'lda to'langan deb belgilangan ({method})",
+            "счёт {date} отмечен оплаченным вручную ({method})",
+            "the invoice was marked paid by hand on {date} ({method})"),
+        ["owner.wlcm_reason.invoice_paid_online"] = new(
+            "hisob-faktura {date} da {method} orqali allaqachon to'langan",
+            "счёт уже оплачен {date} через {method}",
+            "the invoice was already paid through {method} on {date}"),
         ["owner.wlcm_reason.second_payment"] = new(
             "bu buyurtma allaqachon to'langan, bu ikkinchi to'lov",
             "этот заказ уже оплачен, это второй платёж",

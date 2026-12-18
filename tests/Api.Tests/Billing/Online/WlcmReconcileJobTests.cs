@@ -159,6 +159,39 @@ public sealed class WlcmReconcileJobTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Reconcile_NoOpenOrders_WlcmRefuses_AlertsOwners()
+    {
+        // A production server whose IP WLCM has not whitelisted refuses every create: the rows end failed, none stays open,
+        // so the run asks WLCM who we are and still tells the owners.
+        var owner = await ApiSeed.SeedAdminAsync(Services, AdminRole.Owner);
+        try
+        {
+            var cook = await CookAsync(Services, CookStatus.Active, lastActiveAt: DateTimeOffset.UtcNow);
+            Wlcm.FailNext(FakeWlcmApi.PartnerPath, HttpStatusCode.Forbidden, """{"error":"ip_not_allowed"}""");
+
+            var problem = await Job.RunOnceAsync([cook.CookId], [owner.TelegramId], Ct);
+
+            Assert.NotNull(problem);
+            Assert.Contains("403", problem, StringComparison.Ordinal);
+            var alert = Assert.Single(await TextsAsync(owner.TelegramId), text => text.Contains("WLCM bilan ishlab bo'lmayapti", StringComparison.Ordinal));
+            Assert.Contains(problem, alert, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await WithDbAsync(Services, db => db.AdminUsers.Where(row => row.UserId == owner.UserId).ExecuteDeleteAsync(CancellationToken.None));
+        }
+    }
+
+    [Fact]
+    public async Task Reconcile_NoOpenOrders_WlcmAnswers_IsQuiet()
+    {
+        var cook = await CookAsync(Services, CookStatus.Active, lastActiveAt: DateTimeOffset.UtcNow);
+
+        Assert.Null(await Job.RunOnceAsync([cook.CookId], [], Ct));
+        Assert.Contains(Wlcm.Requests, request => request is { Method: "GET", Path: FakeWlcmApi.PartnerPath });
+    }
+
+    [Fact]
     public async Task Reconcile_Disabled_DoesNothing()
     {
         var (cook, _, _) = await OpenAsync();

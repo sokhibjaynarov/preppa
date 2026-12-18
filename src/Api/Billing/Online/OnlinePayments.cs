@@ -57,7 +57,8 @@ public sealed class OnlinePayments(
         var invoice = await db.Invoices.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking()
             .SingleAsync(entry => entry.Id == order.InvoiceId, cancellationToken);
 
-        var outcome = await DecideAsync(order, invoice, status.PaymentId ?? eventPaymentId, status, cancellationToken);
+        // The signed webhook's payment id first: after a second payment the status may still report the first one (design §13).
+        var outcome = await DecideAsync(order, invoice, eventPaymentId ?? status.PaymentId, status, cancellationToken);
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -122,7 +123,10 @@ public sealed class OnlinePayments(
             invoice = await db.Invoices.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking().SingleAsync(entry => entry.Id == invoice.Id, cancellationToken);
         }
 
+        var paidOnline = invoice.Status == InvoiceStatus.Paid && await Rows()
+            .AnyAsync(row => row.InvoiceId == invoice.Id && row.Status == InvoicePaymentOrderStatus.Paid, cancellationToken);
         var reason = settled ? UnappliedReason.SecondPayment
+            : paidOnline ? UnappliedReason.InvoicePaidOnline
             : invoice.Status == InvoiceStatus.Paid ? UnappliedReason.InvoicePaid
             : invoice.Status == InvoiceStatus.Cancelled ? UnappliedReason.InvoiceCancelled
             : UnappliedReason.AmountMismatch;

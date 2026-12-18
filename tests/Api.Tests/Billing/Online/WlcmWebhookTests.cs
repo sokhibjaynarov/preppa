@@ -117,6 +117,26 @@ public sealed class WlcmWebhookTests
     }
 
     [Fact]
+    public async Task Webhook_SecondPaymentId_StatusStillShowsFirst_AlertsOwners()
+    {
+        // Whether WLCM refuses a second payment, and what its status then shows, is unverified (design §13): the signed
+        // webhook's payment_id decides, even when the status endpoint still reports the first payment.
+        var owner = await ApiSeed.SeedAdminAsync(Services, AdminRole.Owner);
+        var (cook, invoice, order) = await OpenAsync();
+        var firstPayment = NextPaymentId();
+        Wlcm.Pay(order.OrderId, "click", firstPayment);
+        (await PostAsync(WlcmWebhookSigner.PaymentBody(order.OrderId, firstPayment, 2))).Dispose();
+
+        using var response = await PostAsync(WlcmWebhookSigner.PaymentBody(order.OrderId, NextPaymentId(), 2, provider: "payme"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(InvoiceStatus.Paid, (await InvoiceAsync(invoice.Id)).Status);
+        var name = (await LoadCookAsync(Services, cook.CookId)).DisplayName;
+        var alert = Assert.Single(await TextsAsync(owner.TelegramId), text => text.Contains(name, StringComparison.Ordinal));
+        Assert.Contains("ikkinchi to'lov", alert, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Webhook_StatusCallFails_500_NoChange()
     {
         var (_, invoice, order) = await OpenAsync();

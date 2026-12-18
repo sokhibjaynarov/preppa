@@ -82,13 +82,26 @@ public sealed partial class WlcmReconcileJob(IServiceScopeFactory scopes, TimePr
                 await ReconcileAsync(order, cancellationToken);
                 succeeded++;
             }
-            catch (Exception exception) when (exception is WlcmApiException or HttpRequestException
-                                              || (exception is TaskCanceledException && !cancellationToken.IsCancellationRequested))
+            catch (Exception exception) when (IsWlcmFailure(exception, cancellationToken))
             {
                 var problem = Describe(exception);
                 firstProblem ??= problem;
                 refused |= exception is WlcmApiException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden };
                 LogOrderFailed(logger, order.InvoiceId, order.WlcmOrderId, problem);
+            }
+        }
+
+        if (open.Count == 0)
+        {
+            // Nothing to reconcile, but one cheap read still tells a refusing WLCM from a working one: a server IP WLCM has
+            // not whitelisted (or a revoked key) fails every create, so no order ever stays open.
+            try
+            {
+                await services.GetRequiredService<IWlcmClient>().Partner.GetMeAsync(cancellationToken);
+            }
+            catch (Exception exception) when (IsWlcmFailure(exception, cancellationToken))
+            {
+                firstProblem = Describe(exception);
             }
         }
 
@@ -103,6 +116,11 @@ public sealed partial class WlcmReconcileJob(IServiceScopeFactory scopes, TimePr
     }
 
     private sealed record OpenOrder(long Id, long InvoiceId, long WlcmOrderId);
+
+    /// <summary>A failed WLCM call: its answer, the network, or its timeout (not this run being stopped).</summary>
+    private static bool IsWlcmFailure(Exception exception, CancellationToken cancellationToken) =>
+        exception is WlcmApiException or HttpRequestException
+        || (exception is TaskCanceledException && !cancellationToken.IsCancellationRequested);
 
     /// <summary>One order, in a scope of its own (a fresh context per order).</summary>
     private async Task ReconcileAsync(OpenOrder order, CancellationToken cancellationToken)

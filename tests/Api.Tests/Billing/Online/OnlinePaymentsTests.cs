@@ -143,7 +143,24 @@ public sealed class OnlinePaymentsTests(ApiPostgresFixture fixture)
         Assert.Equal((InvoiceStatus.Paid, InvoicePaymentMethod.Card), (stored.Status, stored.Method));
         Assert.Equal(InvoicePaymentOrderStatus.Unapplied, (await RowAsync(row.Id)).Status);
         var alert = Assert.Single(await OwnerTextsAsync(owner, cook));
-        Assert.Contains($"hisob-faktura {BillingMessages.Due(paidAt)} da allaqachon to'langan", alert, StringComparison.Ordinal);
+        // The owner must see that the invoice was closed by hand and how, before refunding what may be the only real payment.
+        Assert.Contains($"hisob-faktura {BillingMessages.Due(paidAt)} da qo'lda to'langan deb belgilangan (karta)", alert, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Apply_InvoicePaidThroughAnotherOrder_SaysWhichApp()
+    {
+        var owner = await ApiSeed.SeedAdminAsync(Services, AdminRole.Owner);
+        var (cook, invoice, first) = await SeedAsync();
+        Assert.Equal(OnlinePaymentOutcome.Paid, await ApplyAsync(first.Id, null, Status(first, gateway: "payme")));
+        var paidAt = (await InvoiceAsync(invoice.Id)).PaidAt!.Value;
+        var late = await RowAsync(invoice, attempt: 1, InvoicePaymentOrderStatus.Cancelled);
+
+        Assert.Equal(OnlinePaymentOutcome.Unapplied, await ApplyAsync(late.Id, null, Status(late, gateway: "click")));
+
+        Assert.Equal(InvoicePaymentMethod.Payme, (await InvoiceAsync(invoice.Id)).Method);
+        var alert = Assert.Single(await OwnerTextsAsync(owner, cook));
+        Assert.Contains($"hisob-faktura {BillingMessages.Due(paidAt)} da Payme orqali allaqachon to'langan", alert, StringComparison.Ordinal);
     }
 
     [Fact]

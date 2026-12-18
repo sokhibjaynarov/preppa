@@ -162,6 +162,9 @@ public sealed class FakeWlcmApi : HttpMessageHandler
 
     public const string WebhooksPath = "/api/v1/partners/me/webhooks";
 
+    /// <summary>The partner profile (<c>IWlcmPartner.GetMeAsync</c>).</summary>
+    public const string PartnerPath = "/api/v1/partners/me";
+
     /// <summary>
     /// The next request to <paramref name="pathPrefix"/> gets <paramref name="status"/>. A path matches exactly; one ending
     /// in <c>/</c> matches every path under it (<see cref="OrderPathPrefix"/>: status and cancel of any order).
@@ -298,6 +301,11 @@ public sealed class FakeWlcmApi : HttpMessageHandler
 
                     return Json(HttpStatusCode.OK, $$"""{"order_id":{{found.OrderId}},"canceled":{{Bool(canceled)}}}""");
                 }
+            }
+
+            if (path == PartnerPath && method == HttpMethod.Get)
+            {
+                return Json(HttpStatusCode.OK, """{"id":1,"name":"Preppa test","is_active":true,"cancel_payment_enabled":false,"show_phone_number":false}""");
             }
 
             if (path == "/api/v1/partners/me/webhooks")

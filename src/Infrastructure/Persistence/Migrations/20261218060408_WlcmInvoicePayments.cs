@@ -108,6 +108,12 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                     { "bot.invoice.apps", "uz", "\n\nYoki pastdagi ilovalardan biri orqali to'lang: to'lov o'zi qabul qilinadi." },
                     { "bot.invoice.apps", "ru", "\n\nИли оплатите через одно из приложений ниже: оплата зачтётся автоматически." },
                     { "bot.invoice.apps", "en", "\n\nOr pay with one of the apps below: the payment is recorded automatically." },
+                    { "owner.wlcm_method.card", "uz", "karta" },
+                    { "owner.wlcm_method.card", "ru", "карта" },
+                    { "owner.wlcm_method.card", "en", "card" },
+                    { "owner.wlcm_method.cash", "uz", "naqd" },
+                    { "owner.wlcm_method.cash", "ru", "наличные" },
+                    { "owner.wlcm_method.cash", "en", "cash" },
                     { "owner.wlcm_orphan", "uz", "WLCM'da Preppa buyurtmasiga {amount} so'm to'lov keldi, lekin u bazada topilmadi (buyurtma {order}). WLCM kabinetida tekshiring." },
                     { "owner.wlcm_orphan", "ru", "В WLCM пришла оплата {amount} сум по заказу Preppa, но его нет в базе (заказ {order}). Проверьте в кабинете WLCM." },
                     { "owner.wlcm_orphan", "en", "WLCM received a {amount} UZS payment for a Preppa order that is not in the database (order {order}). Check the WLCM dashboard." },
@@ -120,9 +126,12 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                     { "owner.wlcm_reason.invoice_cancelled", "uz", "hisob-faktura bekor qilingan" },
                     { "owner.wlcm_reason.invoice_cancelled", "ru", "счёт отменён" },
                     { "owner.wlcm_reason.invoice_cancelled", "en", "the invoice is cancelled" },
-                    { "owner.wlcm_reason.invoice_paid", "uz", "hisob-faktura {date} da allaqachon to'langan" },
-                    { "owner.wlcm_reason.invoice_paid", "ru", "счёт уже оплачен {date}" },
-                    { "owner.wlcm_reason.invoice_paid", "en", "the invoice was already paid on {date}" },
+                    { "owner.wlcm_reason.invoice_paid", "uz", "hisob-faktura {date} da qo'lda to'langan deb belgilangan ({method})" },
+                    { "owner.wlcm_reason.invoice_paid", "ru", "счёт {date} отмечен оплаченным вручную ({method})" },
+                    { "owner.wlcm_reason.invoice_paid", "en", "the invoice was marked paid by hand on {date} ({method})" },
+                    { "owner.wlcm_reason.invoice_paid_online", "uz", "hisob-faktura {date} da {method} orqali allaqachon to'langan" },
+                    { "owner.wlcm_reason.invoice_paid_online", "ru", "счёт уже оплачен {date} через {method}" },
+                    { "owner.wlcm_reason.invoice_paid_online", "en", "the invoice was already paid through {method} on {date}" },
                     { "owner.wlcm_reason.second_payment", "uz", "bu buyurtma allaqachon to'langan, bu ikkinchi to'lov" },
                     { "owner.wlcm_reason.second_payment", "ru", "этот заказ уже оплачен, это второй платёж" },
                     { "owner.wlcm_reason.second_payment", "en", "this order was already paid; this is a second payment" },
@@ -138,7 +147,7 @@ namespace Preppa.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.Sql("DELETE FROM message_templates WHERE cook_id IS NULL AND key IN ('bot.invoice.apps', 'owner.wlcm_orphan', 'owner.wlcm_payment_unapplied', 'owner.wlcm_reason.amount_mismatch', 'owner.wlcm_reason.invoice_cancelled', 'owner.wlcm_reason.invoice_paid', 'owner.wlcm_reason.second_payment', 'owner.wlcm_refunded', 'owner.wlcm_unavailable');");
+            migrationBuilder.Sql("DELETE FROM message_templates WHERE cook_id IS NULL AND key IN ('bot.invoice.apps', 'owner.wlcm_orphan', 'owner.wlcm_payment_unapplied', 'owner.wlcm_reason.amount_mismatch', 'owner.wlcm_reason.invoice_cancelled', 'owner.wlcm_reason.invoice_paid', 'owner.wlcm_reason.invoice_paid_online', 'owner.wlcm_method.cash', 'owner.wlcm_method.card', 'owner.wlcm_reason.second_payment', 'owner.wlcm_refunded', 'owner.wlcm_unavailable');");
 
             migrationBuilder.DropTable(
                 name: "invoice_payment_orders");

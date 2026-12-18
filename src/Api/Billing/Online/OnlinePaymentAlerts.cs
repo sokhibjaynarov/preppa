@@ -11,8 +11,11 @@ namespace Preppa.Api.Billing.Online;
 /// <summary>Why WLCM money did not go on its invoice (the <c>owner.wlcm_reason.*</c> texts).</summary>
 public enum UnappliedReason
 {
-    /// <summary>The invoice was already paid (by hand or by another payment).</summary>
+    /// <summary>The owner already marked the invoice paid by hand (the text names the date and the method).</summary>
     InvoicePaid,
+
+    /// <summary>The invoice was already paid through an app, by another WLCM order of it.</summary>
+    InvoicePaidOnline,
 
     InvoiceCancelled,
 
@@ -48,7 +51,9 @@ public sealed class OnlinePaymentAlerts(PlatformAlerts alerts, BotTexts texts)
         var reasons = new Dictionary<Language, string>();
         foreach (var language in Enum.GetValues<Language>())
         {
-            reasons[language] = await texts.GetAsync(ReasonKey(reason), language, null, cancellationToken, ReasonValues(reason, invoice, orderAmount, language));
+            var method = reason == UnappliedReason.InvoicePaid ? await MethodAsync(invoice.Method, language, cancellationToken) : null;
+            reasons[language] = await texts.GetAsync(
+                ReasonKey(reason), language, null, cancellationToken, ReasonValues(reason, invoice, orderAmount, method, language));
         }
 
         await alerts.NotifyOwnersOnceAsync(
@@ -92,17 +97,30 @@ public sealed class OnlinePaymentAlerts(PlatformAlerts alerts, BotTexts texts)
     private static string ReasonKey(UnappliedReason reason) => reason switch
     {
         UnappliedReason.InvoicePaid => "owner.wlcm_reason.invoice_paid",
+        UnappliedReason.InvoicePaidOnline => "owner.wlcm_reason.invoice_paid_online",
         UnappliedReason.InvoiceCancelled => "owner.wlcm_reason.invoice_cancelled",
         UnappliedReason.AmountMismatch => "owner.wlcm_reason.amount_mismatch",
         UnappliedReason.SecondPayment => "owner.wlcm_reason.second_payment",
         _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null),
     };
 
-    private static (string Name, string Value)[] ReasonValues(UnappliedReason reason, Invoice invoice, long orderAmount, Language language) => reason switch
+    /// <summary>How the owner marked the invoice paid: cash and card in the owner's language, an app by its name.</summary>
+    private async Task<string> MethodAsync(InvoicePaymentMethod? method, Language language, CancellationToken cancellationToken) => method switch
     {
-        UnappliedReason.InvoicePaid when invoice.PaidAt is { } paidAt => [("date", BillingMessages.Due(paidAt))],
-        UnappliedReason.InvoicePaid => [("date", "—")],
+        InvoicePaymentMethod.Cash => await texts.GetAsync("owner.wlcm_method.cash", language, null, cancellationToken),
+        InvoicePaymentMethod.Card => await texts.GetAsync("owner.wlcm_method.card", language, null, cancellationToken),
+        { } app => OnlineProviders.Label(app),
+        null => "—",
+    };
+
+    private static (string Name, string Value)[] ReasonValues(
+        UnappliedReason reason, Invoice invoice, long orderAmount, string? method, Language language) => reason switch
+    {
+        UnappliedReason.InvoicePaid => [("date", PaidDate(invoice)), ("method", method ?? "—")],
+        UnappliedReason.InvoicePaidOnline => [("date", PaidDate(invoice)), ("method", invoice.Method is { } paidWith ? OnlineProviders.Label(paidWith) : "—")],
         UnappliedReason.AmountMismatch => [("expected", BillingMessages.Money(orderAmount, language))],
         _ => [],
     };
+
+    private static string PaidDate(Invoice invoice) => invoice.PaidAt is { } paidAt ? BillingMessages.Due(paidAt) : "—";
 }

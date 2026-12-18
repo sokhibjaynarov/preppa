@@ -22,7 +22,9 @@
   **Sandbox sinovi (merge'dan keyin test serverda, egasi bilan):** egasi test server `deploy/.env`ga `WLCM_API_KEY`, `WLCM_API_SECRET`, `WLCM_WEBHOOK_SECRET` (`openssl rand -base64 32`), `WLCM_ORDER_PREFIX=stg` yozadi (`WLCM_ENVIRONMENT=Sandbox`, `WLCM_PROVIDERS=click,payme`), test serverda `pending` hisob-faktura bo'lsa admin "Eslatma yuborish".
   - [ ] Click va Payme tugmalari WLCM sahifasini ochadi.
   - [ ] Sandbox to'lovi oxiriga yetadi, webhook keladi va hisob-faktura o'zi `paid` bo'ladi (`bot.invoice_paid`).
-  - [ ] Bitta buyurtmaning ikkala havolasida ham to'lab ko'rish: WLCM ikkinchisini rad etadimi; etmasa owner'ga `owner.wlcm_payment_unapplied`.
+  - [ ] Bitta buyurtmaning ikkala havolasida ham to'lab ko'rish: WLCM ikkinchisini rad etadimi; etmasa owner'ga `owner.wlcm_payment_unapplied` (ikkinchi to'lov webhook'dagi imzolangan `payment_id` bo'yicha aniqlanadi). Shunda `GetStatusAsync` qaysi `payment_id`ni ko'rsatishi ham yoziladi.
+  - [ ] Muddati o'tgan (to'lanmagan) WLCM buyurtmasining holati qanday ko'rinadi (`state`, `is_cancelled`): Preppa faqat `-1`/`-2` va `is_cancelled`ni bekor qilingan deb taniydi.
+  - [ ] Qo'lda "to'landi" qilingan hisob-fakturaga keyin ilova to'lovi: owner xabarida "qo'lda to'langan deb belgilangan (usul)" bor.
   - [ ] Buyurtmani bekor qilish (qo'lda "to'landi" → reconcile WLCM'da bekor qiladi).
   - [ ] Webhook'siz to'lov (WLCM kabinetida webhook vaqtincha o'chirilgan): 10 daqiqada reconcile yozadi.
   - [ ] Hammasi o'xshasa, egasining so'zi bilan: `wlcm-client`da `v0.1.0` tag, Preppa `Wlcm.Client 0.1.0`ga o'tadi (alohida kichik PR). Prod kalitlari kelgach `DEPLOY.md` → "WLCM" bo'yicha.
