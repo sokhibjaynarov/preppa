@@ -17,10 +17,10 @@
     "test:build": "node --test --test-concurrency=1 \"tests/build/*.test.ts\""
   },
   "dependencies": {
-    "astro": "^7.4.14"
+    "astro": "^7.5.1"
   },
   "private": true,
   "devDependencies": {
-    "@playwright/test": "1.65.1"
+    "@playwright/test": "1.66.0"
   }
 }
