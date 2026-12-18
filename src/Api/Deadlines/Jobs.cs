@@ -54,6 +54,7 @@ public static class Jobs
         services.AddSingleton<Billing.GenerateInvoicesJob>();
         services.AddSingleton<Billing.TrialAndDueChecks>();
         services.AddSingleton<Billing.TrialAndDueChecksJob>();
+        services.AddSingleton<Billing.Online.WlcmReconcileJob>();
         services.AddPreppaBackups();
         services.AddSingleton<Backups.NightlyBackupJob>();
         services.AddOptions<Monitoring.ResourceCheckOptions>().BindConfiguration(Monitoring.ResourceCheckOptions.SectionName);
@@ -127,6 +128,8 @@ public sealed class RecurringJobsRegistrar(IRecurringJobManager jobs) : IHostedS
         jobs.AddOrUpdate<ReceiptDeletionsJob>(ReceiptDeletionsJob.Id, job => job.RunAsync(CancellationToken.None), ReceiptDeletionsJob.Cron, utc);
         jobs.AddOrUpdate<Receipts.ReceiptStoreCheckJob>(
             Receipts.ReceiptStoreCheckJob.Id, job => job.RunAsync(CancellationToken.None), Receipts.ReceiptStoreCheckJob.Cron, utc);
+        jobs.AddOrUpdate<Billing.Online.WlcmReconcileJob>(
+            Billing.Online.WlcmReconcileJob.Id, job => job.RunAsync(CancellationToken.None), Billing.Online.WlcmReconcileJob.Cron, utc);
         jobs.AddOrUpdate<Backups.NightlyBackupJob>(
             Backups.NightlyBackupJob.Id, job => job.RunAsync(CancellationToken.None), Backups.NightlyBackupJob.Cron, utc);
         jobs.AddOrUpdate<Monitoring.ResourceCheckJob>(
