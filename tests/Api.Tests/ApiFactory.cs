@@ -1,3 +1,4 @@
+using Preppa.Api.Tests.Billing.Online;
 using Preppa.Infrastructure.Images;
 using Preppa.Infrastructure.Receipts;
 using Microsoft.AspNetCore.Hosting;
@@ -53,6 +54,9 @@ public sealed class ApiFactory(
     /// <summary>The private receipts bucket of this host (in memory; objects are the encrypted bytes).</summary>
     public InMemoryReceiptStore Receipts { get; } = new();
 
+    /// <summary>The fake WLCM partner API this host talks to (step 19c): invoices paid through an app.</summary>
+    public FakeWlcmApi Wlcm { get; } = new();
+
     /// <summary><c>Admin:PanelUrl</c>: owner-bot replies link cooks to it.</summary>
     public const string AdminPanelUrl = "https://admin.preppa.test";
 
@@ -86,6 +90,15 @@ public sealed class ApiFactory(
         // Step 13: courier tests send many unknown tokens in parallel; CourierRateLimitTests sets small limits itself.
         builder.UseSetting("Courier:UnknownTokenPermitsPerMinute", "100000");
 
+        // Step 19c: invoices can be paid through an app; every WLCM call goes to Wlcm (in memory). The webhook is not
+        // registered on start (WlcmWebhookBootstrapperTests runs it); the prefix keeps test orders apart from others.
+        builder.UseSetting("Wlcm:ApiKey", "test-key");
+        builder.UseSetting("Wlcm:ApiSecret", "test-secret");
+        builder.UseSetting("Wlcm:WebhookSecret", TestSettings.WlcmWebhookSecret);
+        builder.UseSetting("Wlcm:Providers", "click,payme");
+        builder.UseSetting("Wlcm:OrderPrefix", "test");
+        builder.UseSetting("Wlcm:RegisterWebhook", "false");
+
         foreach (var (key, value) in overrides ?? new Dictionary<string, string?>())
         {
             builder.UseSetting(key, value);
@@ -103,6 +116,9 @@ public sealed class ApiFactory(
             services.AddSingleton<IImageStore>(Images);
             services.RemoveAll<IReceiptStore>();
             services.AddSingleton<IReceiptStore>(Receipts);
+
+            // "Wlcm" is the package's (internal) client name; its signing handler stays above this primary handler.
+            services.AddHttpClient("Wlcm").ConfigurePrimaryHttpMessageHandler(() => Wlcm);
 
             // Telegram's pace (25 a second per bot, one a second per private chat) is the gateway's (BotGatewayTests). Here every test owner
             // gets every test's owner alert through one shared outbox, 16 chats at a time: at the real pace the owner

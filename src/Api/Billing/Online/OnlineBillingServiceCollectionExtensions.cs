@@ -1,0 +1,26 @@
+using Microsoft.Extensions.Options;
+using Wlcm;
+
+namespace Preppa.Api.Billing.Online;
+
+public static class OnlineBillingServiceCollectionExtensions
+{
+    /// <summary>
+    /// Step 19c. The WLCM client is registered only with an API key, so a host without keys has no <see cref="IWlcmClient"/>
+    /// and makes no WLCM call. No hedging handler: the package sends a write once (its README).
+    /// </summary>
+    public static IServiceCollection AddOnlineBilling(this IServiceCollection services, IConfiguration configuration)
+    {
+        var section = configuration.GetSection(WlcmBillingOptions.SectionName);
+        services.AddOptions<WlcmBillingOptions>().Bind(section).ValidateOnStart();
+        services.AddSingleton<IValidateOptions<WlcmBillingOptions>, WlcmBillingOptionsValidator>();
+        services.AddSingleton<OnlineBilling>();
+
+        if (!string.IsNullOrWhiteSpace(section[nameof(WlcmBillingOptions.ApiKey)]))
+        {
+            services.AddWlcm(section);
+        }
+
+        return services;
+    }
+}
