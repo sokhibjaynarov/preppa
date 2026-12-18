@@ -73,7 +73,7 @@ internal static class BillingSeed
             DueAt = dueAt,
             Status = status,
             PaidAt = status == InvoiceStatus.Paid ? dueAt : null,
-            Method = status == InvoiceStatus.Paid ? PaymentMethod.Card : null,
+            Method = status == InvoiceStatus.Paid ? InvoicePaymentMethod.Card : null,
         };
         await Owner.StatsSeed.WithDbAsync(services, async db =>
         {

@@ -26,6 +26,9 @@ internal sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         builder.HasOne<Cook>().WithMany().HasForeignKey(invoice => invoice.CookId);
         builder.HasOne<Plan>().WithMany().HasForeignKey(invoice => invoice.PlanId);
 
+        // Step 19c: the cook's WLCM orders reference (id, cook_id), so an order never points at another cook's invoice.
+        builder.HasAlternateKey(invoice => new { invoice.Id, invoice.CookId });
+
         // Overdue invoices (dashboard, TrialAndDueChecks), by due time.
         builder.HasIndex(invoice => invoice.DueAt).HasFilter("status = 'pending'");
 

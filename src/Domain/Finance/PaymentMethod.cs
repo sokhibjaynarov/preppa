@@ -1,6 +1,6 @@
 namespace Preppa.Domain.Finance;
 
-/// <summary>How money actually arrived (customer payments and cook invoices).</summary>
+/// <summary>How a customer payment actually arrived. Cook invoices use <see cref="InvoicePaymentMethod"/>.</summary>
 public enum PaymentMethod
 {
     Cash,

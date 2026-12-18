@@ -1007,6 +1007,9 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_invoices");
 
+                    b.HasAlternateKey("Id", "CookId")
+                        .HasName("ak_invoices_id_cook_id");
+
                     b.HasIndex("DueAt")
                         .HasDatabaseName("ix_invoices_due_at")
                         .HasFilter("status = 'pending'");
@@ -1022,7 +1025,7 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_invoices_amount_non_negative", "amount >= 0");
 
-                            t.HasCheckConstraint("ck_invoices_method", "method IN ('cash', 'card', 'click', 'payme')");
+                            t.HasCheckConstraint("ck_invoices_method", "method IN ('cash', 'card', 'click', 'payme', 'uzum', 'alif', 'paylov', 'uzqr')");
 
                             t.HasCheckConstraint("ck_invoices_monthly_price_non_negative", "monthly_price >= 0");
 
@@ -1035,6 +1038,109 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_invoices_period_order", "period_end > period_start");
 
                             t.HasCheckConstraint("ck_invoices_status", "status IN ('pending', 'paid', 'cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("Preppa.Domain.Finance.InvoicePaymentOrder", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("Amount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("amount");
+
+                    b.Property<int>("Attempt")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempt");
+
+                    b.Property<long>("CookId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("cook_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("ExternalId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("external_id");
+
+                    b.Property<long>("InvoiceId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("invoice_id");
+
+                    b.Property<string>("LastProvider")
+                        .HasColumnType("text")
+                        .HasColumnName("last_provider");
+
+                    b.Property<DateTimeOffset?>("PaidAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paid_at");
+
+                    b.Property<long?>("PaymentId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("payment_id");
+
+                    b.Property<string>("Provider")
+                        .HasColumnType("text")
+                        .HasColumnName("provider");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long?>("WlcmOrderId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("wlcm_order_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_invoice_payment_orders");
+
+                    b.HasIndex("CookId")
+                        .HasDatabaseName("ix_invoice_payment_orders_cook_id");
+
+                    b.HasIndex("ExternalId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_invoice_payment_orders_external_id");
+
+                    b.HasIndex("WlcmOrderId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_invoice_payment_orders_wlcm_order_id");
+
+                    b.HasIndex("InvoiceId", "CookId")
+                        .HasDatabaseName("ix_invoice_payment_orders_invoice_id_cook_id");
+
+                    b.HasIndex(new[] { "InvoiceId" }, "ux_invoice_payment_orders_live")
+                        .IsUnique()
+                        .HasDatabaseName("ux_invoice_payment_orders_live")
+                        .HasFilter("status IN ('creating', 'open')");
+
+                    b.ToTable("invoice_payment_orders", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_invoice_payment_orders_amount_positive", "amount > 0");
+
+                            t.HasCheckConstraint("ck_invoice_payment_orders_attempt_non_negative", "attempt >= 0");
+
+                            t.HasCheckConstraint("ck_invoice_payment_orders_last_provider", "last_provider IN ('cash', 'card', 'click', 'payme', 'uzum', 'alif', 'paylov', 'uzqr')");
+
+                            t.HasCheckConstraint("ck_invoice_payment_orders_provider", "provider IN ('cash', 'card', 'click', 'payme', 'uzum', 'alif', 'paylov', 'uzqr')");
+
+                            t.HasCheckConstraint("ck_invoice_payment_orders_status", "status IN ('creating', 'open', 'paid', 'unapplied', 'cancelled', 'failed', 'unknown')");
                         });
                 });
 
@@ -3457,6 +3563,24 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         .HasForeignKey("PlanId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_invoices_plans_plan_id");
+                });
+
+            modelBuilder.Entity("Preppa.Domain.Finance.InvoicePaymentOrder", b =>
+                {
+                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
+                        .WithMany()
+                        .HasForeignKey("CookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_invoice_payment_orders_cooks_cook_id");
+
+                    b.HasOne("Preppa.Domain.Finance.Invoice", null)
+                        .WithMany()
+                        .HasForeignKey("InvoiceId", "CookId")
+                        .HasPrincipalKey("Id", "CookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_invoice_payment_orders_invoices_invoice_id_cook_id");
                 });
 
             modelBuilder.Entity("Preppa.Domain.Finance.LedgerEntry", b =>

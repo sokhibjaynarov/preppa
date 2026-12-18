@@ -68,6 +68,10 @@ public static class DefaultTemplates
             "Menyu va buyurtmalar tugma orqali ochiladi. /menu — bugungi menyu, /orders — buyurtmalarim. Support: {support}",
             "Меню и заказы открываются кнопкой. /menu — меню на сегодня, /orders — мои заказы. Support: {support}",
             "The menu and orders open with the button. /menu — today's menu, /orders — my orders. Support: {support}"),
+        ["bot.invoice.apps"] = new(
+            "\n\nYoki pastdagi ilovalardan biri orqali to'lang: to'lov o'zi qabul qilinadi.",
+            "\n\nИли оплатите через одно из приложений ниже: оплата зачтётся автоматически.",
+            "\n\nOr pay with one of the apps below: the payment is recorded automatically."),
         ["bot.invoice.breakdown"] = new(
             """
             Oylik to'lov: {monthly} so'm
@@ -782,6 +786,38 @@ public static class DefaultTemplates
             "{bot} webhook'ida muammo: {pending} ta kutayotgan update, oxirgi xato: {error}",
             "Проблема с вебхуком {bot}: ожидающих обновлений {pending}, последняя ошибка: {error}",
             "Problem with the {bot} webhook: pending updates: {pending}, last error: {error}"),
+        ["owner.wlcm_orphan"] = new(
+            "WLCM'da Preppa buyurtmasiga {amount} so'm to'lov keldi, lekin u bazada topilmadi (buyurtma {order}). WLCM kabinetida tekshiring.",
+            "В WLCM пришла оплата {amount} сум по заказу Preppa, но его нет в базе (заказ {order}). Проверьте в кабинете WLCM.",
+            "WLCM received a {amount} UZS payment for a Preppa order that is not in the database (order {order}). Check the WLCM dashboard."),
+        ["owner.wlcm_payment_unapplied"] = new(
+            "{cook}: {provider} orqali {amount} so'm keldi, lekin {period} hisob-fakturasiga yozilmadi: {reason}. Billing'da tekshiring; pul ortiqcha bo'lsa, WLCM kabinetidan qaytaring.",
+            "{cook}: через {provider} пришло {amount} сум, но оплата не зачтена в счёт за {period}: {reason}. Проверьте в разделе «Биллинг»; если оплата лишняя, верните её в кабинете WLCM.",
+            "{cook}: {amount} UZS arrived through {provider}, but it was not applied to the invoice for {period}: {reason}. Check Billing; if the payment is extra, refund it in the WLCM dashboard."),
+        ["owner.wlcm_reason.amount_mismatch"] = new(
+            "summa {expected} so'm bo'lishi kerak edi",
+            "сумма должна быть {expected} сум",
+            "the amount should be {expected} UZS"),
+        ["owner.wlcm_reason.invoice_cancelled"] = new(
+            "hisob-faktura bekor qilingan",
+            "счёт отменён",
+            "the invoice is cancelled"),
+        ["owner.wlcm_reason.invoice_paid"] = new(
+            "hisob-faktura {date} da allaqachon to'langan",
+            "счёт уже оплачен {date}",
+            "the invoice was already paid on {date}"),
+        ["owner.wlcm_reason.second_payment"] = new(
+            "bu buyurtma allaqachon to'langan, bu ikkinchi to'lov",
+            "этот заказ уже оплачен, это второй платёж",
+            "this order was already paid; this is a second payment"),
+        ["owner.wlcm_refunded"] = new(
+            "{cook}: {period} hisob-fakturasi uchun {provider} orqali kelgan {amount} so'm WLCM'da qaytarildi. Hisob-faktura to'langan holicha qoldi; kerak bo'lsa, Billing'da tekshiring.",
+            "{cook}: оплата {amount} сум через {provider} за {period} возвращена в WLCM. Счёт остался оплаченным; при необходимости проверьте в разделе «Биллинг».",
+            "{cook}: the {amount} UZS payment through {provider} for {period} was refunded in WLCM. The invoice is still marked paid; check Billing if needed."),
+        ["owner.wlcm_unavailable"] = new(
+            "WLCM bilan ishlab bo'lmayapti: {problem}. Ilova orqali to'lovlar yozilmayapti; kalitlarni va server IP'sini tekshiring.",
+            "Не удаётся работать с WLCM: {problem}. Оплаты через приложения не зачитываются; проверьте ключи и IP сервера.",
+            "WLCM is not reachable: {problem}. App payments are not being recorded; check the keys and the server IP."),
         ["platform.add_to_group_button"] = new(
             "Guruhga qo'shish",
             "Добавить в группу",

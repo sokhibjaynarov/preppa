@@ -33,7 +33,7 @@ public sealed record InvoiceActionResult(InvoiceActionOutcome Outcome, Invoice? 
 public sealed class InvoiceActions(
     PreppaDbContext db, PlatformAlerts alerts, BillingMessages messages, AfterCommit afterCommit, TimeProvider time)
 {
-    public async Task<InvoiceActionResult> MarkPaidAsync(long id, PaymentMethod method, long actorUserId, CancellationToken cancellationToken)
+    public async Task<InvoiceActionResult> MarkPaidAsync(long id, InvoicePaymentMethod method, long actorUserId, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         if (await LockAsync(id, cancellationToken) is not { } invoice)
@@ -155,7 +155,7 @@ public sealed class InvoiceActions(
         return await db.Invoices.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking().SingleAsync(invoice => invoice.Id == id, cancellationToken);
     }
 
-    private async Task<bool> MoveAsync(long id, InvoiceStatus status, DateTimeOffset? paidAt, PaymentMethod? method, CancellationToken cancellationToken) =>
+    private async Task<bool> MoveAsync(long id, InvoiceStatus status, DateTimeOffset? paidAt, InvoicePaymentMethod? method, CancellationToken cancellationToken) =>
         await db.Invoices.IgnoreQueryFilters([TenantFilter.Name])
             .Where(invoice => invoice.Id == id && invoice.Status == InvoiceStatus.Pending)
             .ExecuteUpdateAsync(

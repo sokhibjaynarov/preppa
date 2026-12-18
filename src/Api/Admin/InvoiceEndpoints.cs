@@ -12,7 +12,7 @@ using Preppa.Infrastructure.Persistence.Tenancy;
 namespace Preppa.Api.Admin;
 
 /// <summary>"To'landi": only how the money came; the amount is always the invoice's whole amount (no partial payment).</summary>
-public sealed record MarkInvoicePaidRequest(PaymentMethod? Method);
+public sealed record MarkInvoicePaidRequest(InvoicePaymentMethod? Method);
 
 public sealed record CancelInvoiceRequest(string? Reason);
 
@@ -23,7 +23,7 @@ public sealed record InvoiceResponse(
     long Amount,
     InvoiceStatus Status,
     DateTimeOffset? PaidAt,
-    PaymentMethod? Method,
+    InvoicePaymentMethod? Method,
     CookStatus CookStatus);
 
 /// <param name="Overdue">Pending and past its due time (the dashboard's "muddati o'tgan to'lov").</param>
@@ -42,7 +42,7 @@ public sealed record InvoiceListItem(
     bool Overdue,
     DateTimeOffset DueAt,
     DateTimeOffset? PaidAt,
-    PaymentMethod? Method,
+    InvoicePaymentMethod? Method,
     DateTimeOffset CreatedAt);
 
 public sealed record InvoiceListResponse(IReadOnlyList<InvoiceListItem> Items, int Total, int Page, int PageSize);

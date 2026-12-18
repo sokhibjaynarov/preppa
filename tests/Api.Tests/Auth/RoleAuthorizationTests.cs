@@ -74,7 +74,7 @@ public sealed class RoleAuthorizationTests(ApiPostgresFixture fixture)
 
         var (invoice, audit) = await LoadAsync(invoiceId);
         Assert.Equal(InvoiceStatus.Paid, invoice.Status);
-        Assert.Equal(PaymentMethod.Cash, invoice.Method);
+        Assert.Equal(InvoicePaymentMethod.Cash, invoice.Method);
         Assert.True(invoice.PaidAt >= started);
 
         var entry = Assert.Single(audit);

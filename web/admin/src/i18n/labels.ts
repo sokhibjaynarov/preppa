@@ -12,7 +12,7 @@ import type {
   OrderPaidStatus,
   OrderPaymentMethod,
   OrderStatus,
-  PaymentMethod,
+  InvoiceMethod,
 } from '../api/types.ts'
 import { t, type MessageKey } from './index.ts'
 import { uz } from './uz.ts'
@@ -68,7 +68,7 @@ export function invoiceStatusVariant(invoice: Pick<InvoiceListItem, 'status' | '
   }
 }
 
-export function paymentMethodLabel(method: PaymentMethod): string {
+export function paymentMethodLabel(method: InvoiceMethod): string {
   return t(`method.${method}`)
 }
 
