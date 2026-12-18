@@ -19,6 +19,7 @@ public static class OnlineBillingServiceCollectionExtensions
         services.AddSingleton<InvoicePayLinks>();
         services.AddScoped<OnlinePaymentAlerts>();
         services.AddScoped<OnlinePayments>();
+        services.AddScoped<InvoicePaymentOrders>();
 
         if (!string.IsNullOrWhiteSpace(section[nameof(WlcmBillingOptions.ApiKey)]))
         {

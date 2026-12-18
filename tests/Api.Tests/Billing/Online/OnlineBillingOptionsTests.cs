@@ -11,6 +11,8 @@ namespace Preppa.Api.Tests.Billing.Online;
 /// Step 19c: WLCM is on only with all its keys and a public API origin; a half-configured or misspelled setting stops
 /// the start (its value never in the message). Without keys nothing changes for the cook.
 /// </summary>
+/// <remarks>In the billing collection: the shared host's fake WLCM takes scripted failures from the other WLCM tests.</remarks>
+[Collection(BillingCollection.Name)]
 public sealed class OnlineBillingOptionsTests(ApiPostgresFixture fixture)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

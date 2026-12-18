@@ -21,8 +21,9 @@ public sealed class FakeWlcmApi : HttpMessageHandler
     private readonly Dictionary<long, FakeOrder> _orders = [];
     private readonly Dictionary<long, FakeWebhook> _webhooks = [];
     private readonly ConcurrentQueue<Scripted> _scripted = new();
-    private long _nextOrderId = 700_000;
-    private long _nextWebhookId = 10;
+    // Random starts: hosts share one database, and wlcm_order_id is unique there (one WLCM per environment).
+    private long _nextOrderId = Random.Shared.NextInt64(1_000_000, 1_000_000_000_000);
+    private long _nextWebhookId = Random.Shared.NextInt64(1_000, 1_000_000_000);
 
     public sealed record RecordedRequest(string Method, string Path, string Body);
 
@@ -144,9 +145,23 @@ public sealed class FakeWlcmApi : HttpMessageHandler
         }
     }
 
-    /// <summary>The next request whose path starts with <paramref name="pathPrefix"/> gets <paramref name="status"/>.</summary>
+    public const string CreatePath = "/api/v1/integrations/orders";
+
+    public const string LinkPath = "/api/v1/integrations/generate/link";
+
+    public const string OrderPathPrefix = "/api/v1/integrations/orders/";
+
+    public const string WebhooksPath = "/api/v1/partners/me/webhooks";
+
+    /// <summary>
+    /// The next request to <paramref name="pathPrefix"/> gets <paramref name="status"/>. A path matches exactly; one ending
+    /// in <c>/</c> matches every path under it (<see cref="OrderPathPrefix"/>: status and cancel of any order).
+    /// </summary>
     public void FailNext(string pathPrefix, HttpStatusCode status, string? body = null) =>
         _scripted.Enqueue(new Scripted(pathPrefix, status, false, TimeSpan.Zero, body));
+
+    /// <summary>Forgets scripted failures a previous test left unused (each WLCM test class calls it first).</summary>
+    public void ClearScripted() => _scripted.Clear();
 
     /// <summary>The next matching request's connection drops after it was sent (a write becomes "outcome unknown").</summary>
     public void DropNext(string pathPrefix) => _scripted.Enqueue(new Scripted(pathPrefix, null, true, TimeSpan.Zero, null));
@@ -193,7 +208,7 @@ public sealed class FakeWlcmApi : HttpMessageHandler
         Scripted? found = null;
         for (var i = 0; i < count && _scripted.TryDequeue(out var item); i++)
         {
-            if (found is null && path.StartsWith(item.PathPrefix, StringComparison.Ordinal))
+            if (found is null && Matches(path, item.PathPrefix))
             {
                 found = item;
             }
@@ -205,6 +220,9 @@ public sealed class FakeWlcmApi : HttpMessageHandler
 
         return found;
     }
+
+    private static bool Matches(string path, string pattern) =>
+        path == pattern || (pattern.EndsWith('/') && path.StartsWith(pattern, StringComparison.Ordinal));
 
     private HttpResponseMessage Handle(HttpMethod method, string path, string body)
     {

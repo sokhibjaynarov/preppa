@@ -71,6 +71,7 @@ if (app.Services.GetRequiredService<IOptions<DatabaseOptions>>().Value.ApplyMigr
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseCourierHeaders();
+app.UsePayHeaders();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
@@ -113,6 +114,7 @@ app.MapPhoneEndpoints();
 app.MapLocationRequestEndpoints();
 app.MapMapsEndpoints();
 app.MapCourierEndpoints();
+app.MapInvoicePayEndpoints();
 app.MapCustomerProfileEndpoints();
 app.MapCustomerAddressEndpoints();
 app.MapCustomerMenuEndpoints();
