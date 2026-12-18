@@ -52,12 +52,14 @@ public sealed class WlcmWebhookBootstrapperTests : IAsyncLifetime
     [Fact]
     public async Task Ensure_RegistersOnce()
     {
+        var before = Wlcm.Requests.Count;
         await Bootstrapper.EnsureAsync(Ct);
         await Bootstrapper.EnsureAsync(Ct);
 
         var webhook = Assert.Single(Wlcm.Webhooks);
         Assert.Equal((Url, TestSettings.WlcmWebhookSecret), (webhook.Url, webhook.SecretKey));
-        Assert.Single(Wlcm.Requests, request => request is { Method: "POST", Path: FakeWlcmApi.WebhooksPath });
+        // The shared fake keeps every request of the run: count only this test's.
+        Assert.Single(Wlcm.Requests.Skip(before), request => request is { Method: "POST", Path: FakeWlcmApi.WebhooksPath });
         Assert.Equal(new WlcmWebhookSetting(webhook.Id, Url, Hash(TestSettings.WlcmWebhookSecret)), await StoredAsync(fixture.Services));
     }
 

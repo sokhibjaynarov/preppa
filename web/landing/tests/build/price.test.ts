@@ -4,13 +4,14 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, describe, it } from 'node:test'
+import { fileURLToPath } from 'node:url'
 
 // Builds the site twice, with and without PUBLIC_PRICE_MONTHLY, and reads the HTML.
 // The price comes only from that variable: with it the hero, the pricing card, the sticky bar
 // and the FAQ show it; without it every price phrase is gone, with no placeholder left behind.
 const PRICE = '123 456'
 const EN_PRICE = '123,456'
-const root = new URL('../../', import.meta.url).pathname
+const root = fileURLToPath(new URL('../../', import.meta.url))
 const out = mkdtempSync(join(tmpdir(), 'landing-price-'))
 
 type Pages = Record<'uz' | 'ru' | 'en', string>
@@ -20,6 +21,7 @@ function build(name: string, price: string): Pages {
   execFileSync('npx', ['astro', 'build', '--outDir', outDir], {
     cwd: root,
     stdio: 'pipe',
+    shell: process.platform === 'win32',
     env: {
       ...process.env,
       PUBLIC_PLATFORM_BOT_USERNAME: 'preppa_price_bot',
