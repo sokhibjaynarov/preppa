@@ -31,9 +31,9 @@ public sealed record InvoiceActionResult(InvoiceActionOutcome Outcome, Invoice? 
 /// Suspended and churned stay as the owner set them. The cook hears through the platform bot.
 /// </summary>
 public sealed class InvoiceActions(
-    PreppaDbContext db, PlatformAlerts alerts, BillingMessages messages, AfterCommit afterCommit, TimeProvider time)
+    PreppaDbContext db, PlatformAlerts alerts, BillingMessages messages, Online.InvoicePayLinks payLinks, AfterCommit afterCommit, TimeProvider time)
 {
-    public async Task<InvoiceActionResult> MarkPaidAsync(long id, PaymentMethod method, long actorUserId, CancellationToken cancellationToken)
+    public async Task<InvoiceActionResult> MarkPaidAsync(long id, InvoicePaymentMethod method, long actorUserId, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         if (await LockAsync(id, cancellationToken) is not { } invoice)
@@ -41,28 +41,51 @@ public sealed class InvoiceActions(
             return new(InvoiceActionOutcome.NotFound);
         }
 
-        var now = time.GetUtcNow();
-        var before = Snapshot(invoice);
-        if (!await MoveAsync(id, InvoiceStatus.Paid, now, method, cancellationToken))
+        if (await ApplyPaidAsync(invoice, method, AuditActorType.Owner, actorUserId, "invoice.mark_paid", null, cancellationToken) is not { } status)
         {
             return new(InvoiceActionOutcome.Conflict);
-        }
-
-        invoice.Status = InvoiceStatus.Paid;
-        invoice.PaidAt = now;
-        invoice.Method = method;
-        db.AuditLog.Add(Audit(actorUserId, invoice, "invoice.mark_paid", before, Snapshot(invoice)));
-        var status = await RecoverAsync(invoice.CookId, actorUserId, now, firstPayment: true, cancellationToken);
-
-        if (await alerts.CookOwnerAsync(invoice.CookId, cancellationToken) is { } owner)
-        {
-            alerts.SendText(owner.TelegramUserId, await messages.PaidAsync(invoice, owner.Language, cancellationToken));
         }
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         afterCommit.Run();
         return new(InvoiceActionOutcome.Done, invoice, status);
+    }
+
+    /// <summary>
+    /// The one way an invoice becomes paid: "To'landi" (owner) and a verified WLCM payment (system, step 19c). Runs in
+    /// the caller's transaction, which holds the cook lock: compare-and-set from pending, audit <paramref name="action"/>
+    /// (with <paramref name="auditExtra"/> in its after), status recovery, "to'lov qabul qilindi" to the cook. Null when
+    /// the invoice is no longer pending (nothing written). The caller saves, commits and runs <see cref="AfterCommit"/>.
+    /// </summary>
+    public async Task<CookStatus?> ApplyPaidAsync(
+        Invoice invoice,
+        InvoicePaymentMethod method,
+        AuditActorType actor,
+        long? actorUserId,
+        string action,
+        IReadOnlyDictionary<string, object?>? auditExtra,
+        CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow();
+        var before = Snapshot(invoice);
+        if (!await MoveAsync(invoice.Id, InvoiceStatus.Paid, now, method, cancellationToken))
+        {
+            return null;
+        }
+
+        invoice.Status = InvoiceStatus.Paid;
+        invoice.PaidAt = now;
+        invoice.Method = method;
+        db.AuditLog.Add(Audit(actor, actorUserId, invoice, action, before, Snapshot(invoice, auditExtra)));
+        var status = await RecoverAsync(invoice.CookId, actor, actorUserId, now, firstPayment: true, cancellationToken);
+
+        if (await alerts.CookOwnerAsync(invoice.CookId, cancellationToken) is { } owner)
+        {
+            alerts.SendText(owner.TelegramUserId, await messages.PaidAsync(invoice, owner.Language, cancellationToken));
+        }
+
+        return status;
     }
 
     public async Task<InvoiceActionResult> CancelAsync(long id, string reason, long actorUserId, CancellationToken cancellationToken)
@@ -82,8 +105,8 @@ public sealed class InvoiceActions(
 
         invoice.Status = InvoiceStatus.Cancelled;
         var after = JsonSerializer.Serialize(new Dictionary<string, object?> { ["status"] = "cancelled", ["reason"] = reason });
-        db.AuditLog.Add(Audit(actorUserId, invoice, "invoice.cancel", before, after));
-        var status = await RecoverAsync(invoice.CookId, actorUserId, now, firstPayment: false, cancellationToken);
+        db.AuditLog.Add(Audit(AuditActorType.Owner, actorUserId, invoice, "invoice.cancel", before, after));
+        var status = await RecoverAsync(invoice.CookId, AuditActorType.Owner, actorUserId, now, firstPayment: false, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return new(InvoiceActionOutcome.Done, invoice, status);
@@ -108,8 +131,8 @@ public sealed class InvoiceActions(
 
         alerts.SendKeyed(
             owner.TelegramUserId, await messages.ReminderAsync(invoice, owner.Language, cancellationToken), key,
-            InvoiceGenerator.UndeliveredAlert(invoice, owner.CookName));
-        db.AuditLog.Add(Audit(actorUserId, invoice, "invoice.remind", null, JsonSerializer.Serialize(new { key })));
+            InvoiceGenerator.UndeliveredAlert(invoice, owner.CookName), payLinks.Markup(invoice.Id));
+        db.AuditLog.Add(Audit(AuditActorType.Owner, actorUserId, invoice, "invoice.remind", null, JsonSerializer.Serialize(new { key })));
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         afterCommit.Run();
@@ -122,14 +145,15 @@ public sealed class InvoiceActions(
     /// After a payment or a cancellation: <see cref="CookStatusRecovery.Next"/> (trial → active on payment only, past_due →
     /// active when no pending invoice is past its due time). Returns the cook's status. Caller holds the cook lock.
     /// </summary>
-    private async Task<CookStatus> RecoverAsync(long cookId, long actorUserId, DateTimeOffset now, bool firstPayment, CancellationToken cancellationToken)
+    private async Task<CookStatus> RecoverAsync(
+        long cookId, AuditActorType actor, long? actorUserId, DateTimeOffset now, bool firstPayment, CancellationToken cancellationToken)
     {
         var cook = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).SingleAsync(row => row.Id == cookId, cancellationToken);
         var overdue = await CookStatusRecovery.HasOverdueAsync(db, cookId, now, cancellationToken);
         var next = CookStatusRecovery.Next(cook.Status, paid: firstPayment, overdue);
         if (next != cook.Status)
         {
-            db.AuditLog.Add(StatusAudit(AuditActorType.Owner, actorUserId, cookId, cook.Status, next, firstPayment ? "invoice_paid" : "invoice_cancelled"));
+            db.AuditLog.Add(StatusAudit(actor, actorUserId, cookId, cook.Status, next, firstPayment ? "invoice_paid" : "invoice_cancelled"));
             cook.Status = next;
         }
 
@@ -155,7 +179,7 @@ public sealed class InvoiceActions(
         return await db.Invoices.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking().SingleAsync(invoice => invoice.Id == id, cancellationToken);
     }
 
-    private async Task<bool> MoveAsync(long id, InvoiceStatus status, DateTimeOffset? paidAt, PaymentMethod? method, CancellationToken cancellationToken) =>
+    private async Task<bool> MoveAsync(long id, InvoiceStatus status, DateTimeOffset? paidAt, InvoicePaymentMethod? method, CancellationToken cancellationToken) =>
         await db.Invoices.IgnoreQueryFilters([TenantFilter.Name])
             .Where(invoice => invoice.Id == id && invoice.Status == InvoiceStatus.Pending)
             .ExecuteUpdateAsync(
@@ -176,9 +200,9 @@ public sealed class InvoiceActions(
         After = JsonSerializer.Serialize(new { status = SnakeCaseEnum.ToSnakeCase(to.ToString()), reason }),
     };
 
-    private static AuditLogEntry Audit(long actorUserId, Invoice invoice, string action, string? before, string after) => new()
+    private static AuditLogEntry Audit(AuditActorType actor, long? actorUserId, Invoice invoice, string action, string? before, string after) => new()
     {
-        ActorType = AuditActorType.Owner,
+        ActorType = actor,
         ActorUserId = actorUserId,
         CookId = invoice.CookId,
         Action = action,
@@ -188,10 +212,19 @@ public sealed class InvoiceActions(
         After = after,
     };
 
-    public static string Snapshot(Invoice invoice) => JsonSerializer.Serialize(new Dictionary<string, object?>
+    public static string Snapshot(Invoice invoice, IReadOnlyDictionary<string, object?>? extra = null)
     {
-        ["status"] = SnakeCaseEnum.ToSnakeCase(invoice.Status.ToString()),
-        ["paid_at"] = invoice.PaidAt,
-        ["method"] = invoice.Method is { } method ? SnakeCaseEnum.ToSnakeCase(method.ToString()) : null,
-    });
+        var values = new Dictionary<string, object?>
+        {
+            ["status"] = SnakeCaseEnum.ToSnakeCase(invoice.Status.ToString()),
+            ["paid_at"] = invoice.PaidAt,
+            ["method"] = invoice.Method is { } method ? SnakeCaseEnum.ToSnakeCase(method.ToString()) : null,
+        };
+        foreach (var (key, value) in extra ?? new Dictionary<string, object?>())
+        {
+            values[key] = value;
+        }
+
+        return JsonSerializer.Serialize(values);
+    }
 }

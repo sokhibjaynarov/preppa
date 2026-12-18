@@ -71,6 +71,7 @@ public sealed class TrialAndDueChecks(IServiceScopeFactory scopes, ILogger<Trial
         var alerts = services.GetRequiredService<PlatformAlerts>();
         var texts = services.GetRequiredService<BotTexts>();
         var messages = services.GetRequiredService<BillingMessages>();
+        var payLinks = services.GetRequiredService<Online.InvoicePayLinks>();
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
         await db.Database.ExecuteSqlAsync($"SELECT id FROM cooks WHERE id = {cookId} FOR UPDATE", cancellationToken);
@@ -129,7 +130,7 @@ public sealed class TrialAndDueChecks(IServiceScopeFactory scopes, ILogger<Trial
             {
                 alerts.SendKeyed(
                     recipient.TelegramUserId, await messages.PastDueAsync(late, recipient.Language, cancellationToken), key,
-                    InvoiceGenerator.UndeliveredAlert(late, cook.DisplayName));
+                    InvoiceGenerator.UndeliveredAlert(late, cook.DisplayName), payLinks.Markup(late.Id));
             }
 
             await OwnersOnceAsync(OwnerKey(key), "owner.cook_past_due", language => OwnerValues(cook, late, language));
@@ -143,7 +144,7 @@ public sealed class TrialAndDueChecks(IServiceScopeFactory scopes, ILogger<Trial
             {
                 alerts.SendKeyed(
                     recipient.TelegramUserId, await messages.OverdueAsync(invoice, recipient.Language, cancellationToken), key,
-                    InvoiceGenerator.UndeliveredAlert(invoice, cook.DisplayName));
+                    InvoiceGenerator.UndeliveredAlert(invoice, cook.DisplayName), payLinks.Markup(invoice.Id));
             }
 
             await OwnersOnceAsync(OwnerKey(key), "owner.invoice_overdue", language => OwnerValues(cook, invoice, language));

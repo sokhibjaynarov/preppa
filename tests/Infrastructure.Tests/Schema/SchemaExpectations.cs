@@ -28,6 +28,9 @@ public static class SchemaExpectations
 
         // Cook bonuses (2026-12-16): the catalog, the bonuses of a menu row, and an order line's copy of them.
         "bonus_items", "menu_item_bonuses", "order_item_bonuses",
+
+        // Step 19c: the WLCM orders of a cook's invoice.
+        "invoice_payment_orders",
     ];
 
     /// <summary>Money in whole so'm: every one of these is bigint.</summary>
@@ -40,6 +43,7 @@ public static class SchemaExpectations
         "order_items.unit_price", "order_items.line_total",
         "legacy_bonus_applications.amount", "ledger_entries.amount", "payments.amount", "invoices.amount", "invoices.monthly_price", "invoices.per_order_price",
         "payment_receipts.amount_at_upload", "payment_receipts.confirmed_amount",
+        "invoice_payment_orders.amount",
         "v_cook_daily_stats.gmv",
     ];
 
@@ -128,6 +132,11 @@ public static class SchemaExpectations
         new("payment_receipts", "object_key", null, false),
         new("receipt_deletions", "object_key", null, false),
 
+        // Step 19c: one live WLCM order per invoice; external_id is unique within the WLCM partner; the webhook finds an order by WLCM's id.
+        new("invoice_payment_orders", "invoice_id", "status = ANY (ARRAY['creating'::text, 'open'::text])", false),
+        new("invoice_payment_orders", "external_id", null, false),
+        new("invoice_payment_orders", "wlcm_order_id", null, false),
+
         // Required by REFRESH MATERIALIZED VIEW CONCURRENTLY.
         new("v_cook_daily_stats", "cook_id, date", null, false),
 
@@ -137,6 +146,7 @@ public static class SchemaExpectations
         new("addresses", "id, cook_id", null, false),
         new("cook_customers", "id, cook_id", null, false),
         new("dishes", "id, cook_id", null, false),
+        new("invoices", "id, cook_id", null, false),
         new("dish_sets", "id, cook_id", null, false),
         new("daily_menus", "id, cook_id", null, false),
         new("daily_menu_items", "id, cook_id", null, false),

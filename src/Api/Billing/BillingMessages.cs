@@ -1,3 +1,4 @@
+using Preppa.Api.Billing.Online;
 using Preppa.Api.Deadlines;
 using Preppa.Api.Telegram;
 using Preppa.Domain;
@@ -11,9 +12,10 @@ namespace Preppa.Api.Billing;
 /// The billing texts of the platform bot (step 11; seeded in the <c>Billing</c> migration, uz and ru): the invoice with
 /// what its amount is made of and the platform card, the owner's reminder, "to'lov qabul qilindi", "muddati o'tdi",
 /// past_due. Money as "35 000" ("35,000" in English), dates <c>dd.MM.yyyy</c> in Tashkent, the period "01.11.2026 – 30.11.2026". Without a
-/// platform card the support contact stands in its place.
+/// platform card the support contact stands in its place. With payment apps on (step 19c) the "please pay" texts add
+/// <c>bot.invoice.apps</c> after the card: the message then carries the apps' buttons (<see cref="InvoicePayLinks"/>).
 /// </summary>
-public sealed class BillingMessages(BotTexts texts, SupportContact support, PreppaDbContext db)
+public sealed class BillingMessages(BotTexts texts, SupportContact support, PreppaDbContext db, OnlineBilling online)
 {
     public static string Period(DateOnly start, DateOnly end) =>
         $"{CookNotifications.Date(start)} – {CookNotifications.Date(end.AddDays(-1))}";
@@ -56,6 +58,11 @@ public sealed class BillingMessages(BotTexts texts, SupportContact support, Prep
         var card = BillingSettings.CardLine(await BillingSettings.PaymentDetailsJsonAsync(db, cancellationToken)) is { } line
             ? await texts.GetAsync("bot.invoice.card", language, null, cancellationToken, ("card", line))
             : await texts.GetAsync("bot.invoice.no_card", language, null, cancellationToken, ("support", await support.GetAsync(cancellationToken)));
+        if (online.IsEnabled)
+        {
+            card += await texts.GetAsync("bot.invoice.apps", language, null, cancellationToken);
+        }
+
         (string, string)[] values = [.. Values(invoice, language), ("card", card), .. more];
         return await texts.GetAsync(key, language, null, cancellationToken, values);
     }

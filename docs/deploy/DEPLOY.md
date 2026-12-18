@@ -211,3 +211,17 @@ Eng yomon holat (deploy paytida eski API ishlab turganda): 16 + 8 + 2 + pg_dump 
 | `master` push (+ images) | ~31 daqiqa |
 | Rollback testi (faqat `deploy/**` yoki `ci.yml` o'zgarsa, yoki qo'lda) | ~8 daqiqa |
 | Deploy production | ~2 daqiqa |
+
+## 9. WLCM: obunani ilova orqali to'lash (19c-qadam)
+
+Kalitlarsiz o'chiq: tugma, `/pay`, webhook va `wlcm-reconcile` yo'q, billing avvalgidek (karta va "To'landi"). Yoqish tartibi:
+
+1. **Release.** Prod kalitlari faqat 19c bor release ishlab turganda yoziladi. Yangi usul (`click`, `uzum`…) bilan to'langan hisob-faktura paydo bo'lgach, 19c'dan oldingi release'ga qaytib bo'lmaydi: eski admin panel ro'yxati bu qiymatni o'qiy olmaydi. Qaytish kerak bo'lsa, avval `WLCM_*` kalitlari bo'shatiladi va API qayta ishga tushiriladi (tugmalar yo'qoladi), keyin faqat 19c yoki undan keyingi release'ga qaytiladi.
+2. **IP.** Eskiz serverining statik IP'si WLCM kabinetida whitelist'ga qo'shiladi (aks holda har chaqiruv `403`, `wlcm-reconcile` fail bo'ladi va owner'larga `owner.wlcm_unavailable` keladi).
+3. **Kalitlar** `/opt/preppa/.env`ga (`deploy/prod/.env.example`): `WLCM_API_KEY`, `WLCM_API_SECRET` (WLCM kabineti, production), `WLCM_WEBHOOK_SECRET` (o'zimizniki: `openssl rand -hex 32`; uchalasi birga, aks holda API ishga tushmaydi). `WLCM_ENVIRONMENT=Production`, `WLCM_ORDER_PREFIX=preppa` (test server `stg`, dev `dev`: bir kalitni bo'lishgan muhitlar buyurtmalarini shu ajratadi), `WLCM_PROVIDERS=click,payme`. `.env` nusxasi parol menejeriga. Keyin `update.sh <joriy sha> --force` (yoki `docker compose … up -d api`).
+4. **Webhook** API start'ida o'zi ro'yxatdan o'tadi: `https://api.preppa.uz/wlcm/webhook`, id `settings.wlcm_webhook`da. WLCM'da partnerga ko'pi bilan 3 ta webhook (test server bilan umumiy bo'lsa ham), API faqat o'zi saqlagan id'ni almashtiradi. API log'ida `WLCM webhook … registered` yoki `not registered (…)` ogohlantirishi; xato bo'lsa to'lovlar baribir 10 daqiqada reconcile orqali yoziladi.
+5. **Birinchi to'lov.** Egasi o'z oshpaz hisobidagi kichik hisob-fakturani Click bilan to'laydi: hisob-faktura `paid`, `method` = `click`, oshpazga `bot.invoice_paid`, auditda `invoice.paid_online`.
+6. **Ilovalarni qo'shish.** Uzum, Alif, Paylov faqat production'da ishlaydi: har biri bittadan haqiqiy to'lovdan keyin `WLCM_PROVIDERS`ga qo'shiladi (tartib = tugmalar tartibi). UzQR qo'shilmaydi (QR kod o'sha telefonda foydasiz).
+7. **Landing.** Shu kuni GitHub variable `PROD_LANDING_PAYMENT_APPS` = `WLCM_PROVIDERS` bilan bir xil ro'yxat (UzQR'siz), keyin `master`ga yangi build (Caddy image'iga yig'ish paytida kiradi). Ikkalasi alohida: biri build, biri runtime sozlamasi; landing ishlamaydigan ilovani ko'rsatmasin.
+
+Qo'llab bo'lmaydigan to'lov (`owner.wlcm_payment_unapplied`: hisob-faktura allaqachon yopilgan, summa mos emas, ikkinchi to'lov) yoki qaytarish (`owner.wlcm_refunded`) kelsa, pulni owner WLCM kabinetidan qaytaradi yoki hisob-fakturani qo'lda yopadi: Preppa avtomatik qaytarmaydi.

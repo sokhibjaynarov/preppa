@@ -88,7 +88,7 @@ public sealed class InvoiceEndpointsTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(new Paid(invoice.Id, "paid", "active"), await ReadAsync<Paid>(response, Services));
         var saved = Assert.Single(await InvoicesAsync(Services, cook.CookId));
-        Assert.Equal((153_000L, InvoiceStatus.Paid, PaymentMethod.Card), (saved.Amount, saved.Status, saved.Method!.Value));
+        Assert.Equal((153_000L, InvoiceStatus.Paid, InvoicePaymentMethod.Card), (saved.Amount, saved.Status, saved.Method!.Value));
         Assert.Equal(CookStatus.Active, (await LoadCookAsync(Services, cook.CookId)).Status);
         Assert.Equal("Preppa: 01.11.2026 – 30.11.2026 uchun 153 000 so'm to'lovingiz qabul qilindi. Rahmat!", Assert.Single(await PlatformMessagesAsync(fixture, cook.OwnerTelegramId)));
         Assert.Equal(0, await Stats.WithDbAsync(Services, db => db.LedgerEntries.IgnoreQueryFilters([TenantFilter.Name]).CountAsync(entry => entry.CookId == cook.CookId, Ct)));
@@ -154,7 +154,7 @@ public sealed class InvoiceEndpointsTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.Conflict, payCancelled.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
         var saved = (await InvoicesAsync(Services, cook.CookId)).Single(invoice => invoice.Id == wrong.Id);
-        Assert.Equal((InvoiceStatus.Cancelled, (DateTimeOffset?)null, (PaymentMethod?)null), (saved.Status, saved.PaidAt, saved.Method));
+        Assert.Equal((InvoiceStatus.Cancelled, (DateTimeOffset?)null, (InvoicePaymentMethod?)null), (saved.Status, saved.PaidAt, saved.Method));
         Assert.Equal(CookStatus.Active, (await LoadCookAsync(Services, cook.CookId)).Status);
         var audit = await Stats.WithDbAsync(Services, db => db.AuditLog.IgnoreQueryFilters([TenantFilter.Name])
             .SingleAsync(entry => entry.Entity == "invoice" && entry.EntityId == wrong.Id.ToString() && entry.Action == "invoice.cancel", Ct));
@@ -179,7 +179,7 @@ public sealed class InvoiceEndpointsTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, ofPaid.StatusCode);
         Assert.Equal(
-            "Preppa: eslatma. 01.11.2026 – 30.11.2026 uchun 99 000 so'm to'lov kutilmoqda. Muddat: 08.12.2026.\n\nTo'lov uchun karta: " + Card + " (Preppa)",
+            "Preppa: eslatma. 01.11.2026 – 30.11.2026 uchun 99 000 so'm to'lov kutilmoqda. Muddat: 08.12.2026.\n\nTo'lov uchun karta: " + Card + " (Preppa)" + AppsLine,
             Assert.Single(await PlatformMessagesAsync(fixture, cook.OwnerTelegramId)));
         Assert.Equal(1, await Stats.WithDbAsync(Services, db => db.AuditLog.IgnoreQueryFilters([TenantFilter.Name])
             .CountAsync(entry => entry.EntityId == invoice.Id.ToString() && entry.Action == "invoice.remind", Ct)));

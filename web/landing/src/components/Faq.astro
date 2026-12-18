@@ -1,6 +1,6 @@
 ---
 import { config } from '../config'
-import { priceAnswer } from '../lib/landing-config'
+import { payAnswer, priceAnswer } from '../lib/landing-config'
 import { t } from '../i18n'
 import type { Lang } from '../i18n'
 interface Props { lang: Lang }
@@ -9,6 +9,8 @@ const { lang } = Astro.props
 const items = [
   { q: t(lang, 'faqPriceQ'), a: priceAnswer(config.priceMonthly, lang) },
   { q: t(lang, 'faqTrialQ'), a: t(lang, 'faqTrialA') },
+  // Step 19c: only when the subscription can be paid through apps (PUBLIC_PAYMENT_APPS).
+  ...(config.paymentApps.length > 0 ? [{ q: t(lang, 'faqPayQ'), a: payAnswer(config.paymentApps, lang) }] : []),
   { q: t(lang, 'faqAppQ'), a: t(lang, 'faqAppA') },
   { q: t(lang, 'faqMoneyQ'), a: t(lang, 'faqMoneyA') },
   { q: t(lang, 'faqBotQ'), a: t(lang, 'faqBotA') },

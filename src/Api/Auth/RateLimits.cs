@@ -26,10 +26,17 @@ public static class RateLimits
     /// </summary>
     public const string Courier = "courier";
 
+    /// <summary>
+    /// Step 19c: the anonymous pay links (<c>/pay/{ref}/{app}</c>), per invoice of a valid ref
+    /// (<see cref="Billing.Online.PayEndpoints.PartitionKey"/>), <c>Wlcm:PayPermitsPerMinute</c> (20) a minute.
+    /// </summary>
+    public const string InvoicePay = "invoice-pay";
+
     public static IServiceCollection AddPreppaRateLimits(this IServiceCollection services) =>
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.OnRejected = (context, cancellationToken) => Billing.Online.PayEndpoints.RejectedAsync(context.HttpContext, cancellationToken);
             options.AddPolicy(Orders, context => PerUser(context, 30, TimeSpan.FromMinutes(1)));
             options.AddPolicy(Receipts, context => PerUser(context, 10, TimeSpan.FromMinutes(1)));
             options.AddPolicy(LocationRequests, context => PerUser(context, 5, TimeSpan.FromMinutes(1)));
@@ -38,6 +45,14 @@ public static class RateLimits
                 _ => new FixedWindowRateLimiterOptions
                 {
                     PermitLimit = context.RequestServices.GetRequiredService<IOptions<Api.Courier.CourierOptions>>().Value.PermitsPerMinute,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                }));
+            options.AddPolicy(InvoicePay, context => RateLimitPartition.GetFixedWindowLimiter(
+                Billing.Online.PayEndpoints.PartitionKey(context),
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = context.RequestServices.GetRequiredService<IOptions<Billing.Online.WlcmBillingOptions>>().Value.PayPermitsPerMinute,
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0,
                 }));

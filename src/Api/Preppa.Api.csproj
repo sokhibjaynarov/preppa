@@ -9,6 +9,7 @@
     <PackageReference Include="Sentry.AspNetCore" />
     <PackageReference Include="Hangfire.AspNetCore" />
     <PackageReference Include="Hangfire.PostgreSql" />
+    <PackageReference Include="Wlcm.Client.AspNetCore" />
   </ItemGroup>
 
   <ItemGroup>

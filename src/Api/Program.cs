@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using Preppa.Api.Addresses;
 using Preppa.Api.Admin;
 using Preppa.Api.Auth;
+using Preppa.Api.Billing.Online;
 using Preppa.Api.Cooks;
 using Preppa.Api.Courier;
 using Preppa.Api.Customers;
@@ -55,6 +56,7 @@ builder.Services.AddPreppaJobs(builder.Configuration);
 builder.Services.AddMaps();
 builder.Services.AddCookReports();
 builder.Services.AddCourier();
+builder.Services.AddOnlineBilling(builder.Configuration);
 
 var app = builder.Build();
 
@@ -69,6 +71,7 @@ if (app.Services.GetRequiredService<IOptions<DatabaseOptions>>().Value.ApplyMigr
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseCourierHeaders();
+app.UsePayHeaders();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
@@ -111,6 +114,8 @@ app.MapPhoneEndpoints();
 app.MapLocationRequestEndpoints();
 app.MapMapsEndpoints();
 app.MapCourierEndpoints();
+app.MapInvoicePayEndpoints();
+app.MapWlcmWebhookEndpoint();
 app.MapCustomerProfileEndpoints();
 app.MapCustomerAddressEndpoints();
 app.MapCustomerMenuEndpoints();

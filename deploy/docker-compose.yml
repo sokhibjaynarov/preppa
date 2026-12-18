@@ -71,6 +71,14 @@ services:
       Receipts__PreviousEncryptionKeys: ${RECEIPTS_PREVIOUS_ENCRYPTION_KEYS:-}
       # Map style for the Mini App (MapLibre style JSON, https). Empty: the OpenFreeMap default in appsettings.json.
       Maps__StyleUrl: ${MAPS_STYLE_URL:-https://tiles.openfreemap.org/styles/liberty}
+      # Invoices paid through payment apps (step 19c, WLCM). ApiKey, ApiSecret and WebhookSecret all set, or all empty
+      # (off: the invoice shows the card only). Environment: Sandbox (test keys) or Production.
+      Wlcm__Environment: ${WLCM_ENVIRONMENT:-Sandbox}
+      Wlcm__ApiKey: ${WLCM_API_KEY:-}
+      Wlcm__ApiSecret: ${WLCM_API_SECRET:-}
+      Wlcm__WebhookSecret: ${WLCM_WEBHOOK_SECRET:-}
+      Wlcm__Providers: ${WLCM_PROVIDERS:-click,payme}
+      Wlcm__OrderPrefix: ${WLCM_ORDER_PREFIX:-dev}
     ports:
       # Loopback only: target for `cloudflared tunnel --url http://localhost:8080` in local dev.
       - "127.0.0.1:${API_PORT:-8080}:8080"
@@ -88,6 +96,7 @@ services:
         LANDING_CONTACT_PHONE: ${LANDING_CONTACT_PHONE:-}
         LANDING_CONTACT_TELEGRAM: ${LANDING_CONTACT_TELEGRAM:-}
         LANDING_CF_ANALYTICS_TOKEN: ${LANDING_CF_ANALYTICS_TOKEN:-}
+        LANDING_PAYMENT_APPS: ${LANDING_PAYMENT_APPS:-}
     image: preppa-caddy:local
     restart: unless-stopped
     depends_on:

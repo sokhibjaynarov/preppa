@@ -33,7 +33,7 @@ public sealed class Invoice : ICookOwned
 
     public DateTimeOffset? PaidAt { get; set; }
 
-    public PaymentMethod? Method { get; set; }
+    public InvoicePaymentMethod? Method { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
 }

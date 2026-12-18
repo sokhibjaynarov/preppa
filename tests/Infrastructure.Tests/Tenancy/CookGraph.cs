@@ -57,6 +57,8 @@ public sealed class CookGraph
 
     public required long PaymentId { get; init; }
 
+    public required long InvoiceId { get; init; }
+
     /// <summary>Every row this cook can see: its users, the cook itself and its cook-owned rows.</summary>
     public required IReadOnlyList<EntityRef> Rows { get; init; }
 
@@ -280,7 +282,17 @@ public sealed class CookGraph
             ClientRequestId = Guid.NewGuid(),
             UploadedBy = customer.Id,
         };
-        db.AddRange(paymentEntry, receipt);
+        // Step 19c: a finished WLCM order of the invoice (a finished one leaves room for a live one in tests).
+        var invoiceOrder = new InvoicePaymentOrder
+        {
+            CookId = cook.Id,
+            InvoiceId = invoice.Id,
+            ExternalId = $"graph-inv-{invoice.Id}",
+            Amount = invoice.Amount,
+            Status = InvoicePaymentOrderStatus.Cancelled,
+            UpdatedAt = new DateTimeOffset(2026, 12, 2, 5, 0, 0, TimeSpan.Zero),
+        };
+        db.AddRange(paymentEntry, receipt, invoiceOrder);
         await db.SaveChangesAsync(cancellationToken);
 
         return new CookGraph
@@ -303,6 +315,7 @@ public sealed class CookGraph
             DeliveryTermsId = terms.Id,
             CourierLinkId = courierLink.Id,
             PaymentId = payment.Id,
+            InvoiceId = invoice.Id,
             Rows =
             [
                 new(typeof(User), owner.Id),
@@ -341,6 +354,7 @@ public sealed class CookGraph
                 new(typeof(LedgerEntry), paymentEntry.Id),
                 new(typeof(Invoice), invoice.Id),
                 new(typeof(PaymentReceipt), receipt.Id),
+                new(typeof(InvoicePaymentOrder), invoiceOrder.Id),
             ],
         };
     }

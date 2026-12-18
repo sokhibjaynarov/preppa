@@ -13,4 +13,7 @@ internal static class TestSettings
 
     // Base64 of "test-receipts-key-32-bytes-long!" (32 bytes); not used outside tests.
     public const string ReceiptsEncryptionKey = "dGVzdC1yZWNlaXB0cy1rZXktMzItYnl0ZXMtbG9uZyE=";
+
+    // The WLCM webhook signing secret of every test host (step 19c); not used outside tests.
+    public const string WlcmWebhookSecret = "test-wlcm-webhook-secret-0123456789";
 }
