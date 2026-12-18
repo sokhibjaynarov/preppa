@@ -11,6 +11,32 @@ export interface Contact {
   readonly label: string
 }
 
+/** Payment apps a cook can pay the monthly invoice with (step 19c, through WLCM), in the order Preppa offers them. */
+export const PAYMENT_APPS = ['click', 'payme', 'uzum', 'alif', 'paylov'] as const
+
+export type PaymentAppId = (typeof PAYMENT_APPS)[number]
+
+export interface PaymentApp {
+  readonly id: PaymentAppId
+  /** The app's name: the logo's alt text and the FAQ answer's list (the same names as the bot's pay buttons). */
+  readonly label: string
+}
+
+const PAYMENT_APP_LABELS: Record<PaymentAppId, string> = { click: 'Click', payme: 'Payme', uzum: 'Uzum', alif: 'Alif', paylov: 'Paylov' }
+
+/**
+ * Each logo's viewBox size (public/pay/<id>.svg): the <img> width and height attributes, so the row keeps its place
+ * while the logos load. The files are the companies' own (Payme's developer resources page; Click, Uzum Bank, Alif and
+ * Paylov from their sites); WLCM's team allowed showing them (2026-12-17). tests/unit/assets.test.ts compares the sizes.
+ */
+export const PAYMENT_APP_LOGOS: Record<PaymentAppId, { readonly width: number; readonly height: number }> = {
+  click: { width: 157, height: 40 },
+  payme: { width: 58, height: 20 },
+  uzum: { width: 278, height: 50 },
+  alif: { width: 111, height: 55 },
+  paylov: { width: 99, height: 32 },
+}
+
 export interface LandingConfig {
   readonly botUsername: string
   readonly ctaUrl: string
@@ -20,6 +46,8 @@ export interface LandingConfig {
   readonly cfAnalyticsToken: string | null
   /** Origin of the public site, e.g. https://preppa.uz: canonical, hreflang and og:image are absolute on it. */
   readonly siteUrl: string
+  /** PUBLIC_PAYMENT_APPS: the apps shown in the pricing card and the FAQ; empty, neither shows them. */
+  readonly paymentApps: readonly PaymentApp[]
 }
 
 const TELEGRAM_USERNAME = /^[A-Za-z0-9_]{5,32}$/
@@ -82,6 +110,27 @@ export function priceAnswer(priceMonthly: string | null, lang: Lang): string {
   return priceText(priceMonthly, 'faq', lang)
 }
 
+/** FAQ "how do I pay for the subscription?" answer: the apps by name, then the card. */
+export function payAnswer(apps: readonly PaymentApp[], lang: Lang): string {
+  return t(lang, 'faqPayA', { apps: apps.map((app) => app.label).join(', ') })
+}
+
+function parsePaymentApps(raw: string): PaymentApp[] {
+  if (!raw) return []
+  const apps: PaymentApp[] = []
+  for (const part of raw.split(',')) {
+    const name = part.trim().toLowerCase()
+    if (!(PAYMENT_APPS as readonly string[]).includes(name)) {
+      throw new LandingConfigError(
+        `PUBLIC_PAYMENT_APPS has "${name}", which is not one of ${PAYMENT_APPS.join(', ')} (comma-separated, e.g. click,payme).`,
+      )
+    }
+    const id = name as PaymentAppId
+    if (!apps.some((app) => app.id === id)) apps.push({ id, label: PAYMENT_APP_LABELS[id] })
+  }
+  return apps
+}
+
 export function parseLandingConfig(env: Env): LandingConfig {
   const botUsername = read(env, 'PUBLIC_PLATFORM_BOT_USERNAME').replace(/^@/, '')
   if (!botUsername) {
@@ -140,5 +189,6 @@ export function parseLandingConfig(env: Env): LandingConfig {
     telegram,
     cfAnalyticsToken,
     siteUrl,
+    paymentApps: parsePaymentApps(read(env, 'PUBLIC_PAYMENT_APPS')),
   }
 }

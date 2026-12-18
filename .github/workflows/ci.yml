@@ -43,6 +43,8 @@ jobs:
       # Landing build fails without the platform bot username and the site URL; the other apps do not read them.
       PUBLIC_PLATFORM_BOT_USERNAME: ${{ matrix.app == 'landing' && 'preppa_ci_bot' || '' }}
       PUBLIC_SITE_URL: ${{ matrix.app == 'landing' && 'https://preppa.example' || '' }}
+      # Every payment app: the e2e test checks the widest logo row in the pricing card (step 19c).
+      PUBLIC_PAYMENT_APPS: ${{ matrix.app == 'landing' && 'click,payme,uzum,alif,paylov' || '' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -242,6 +244,7 @@ jobs:
             LANDING_CONTACT_PHONE=${{ vars.PROD_LANDING_CONTACT_PHONE }}
             LANDING_CONTACT_TELEGRAM=${{ vars.PROD_LANDING_CONTACT_TELEGRAM }}
             LANDING_CF_ANALYTICS_TOKEN=${{ vars.PROD_LANDING_CF_ANALYTICS_TOKEN }}
+            LANDING_PAYMENT_APPS=${{ vars.PROD_LANDING_PAYMENT_APPS }}
           cache-from: type=gha,scope=caddy
           cache-to: type=gha,scope=caddy,mode=max
 

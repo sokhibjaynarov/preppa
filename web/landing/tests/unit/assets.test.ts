@@ -2,9 +2,11 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { PAYMENT_APPS, PAYMENT_APP_LOGOS } from '../../src/lib/landing-config.ts'
 
 // Page weight guard: the pictures are webp, sized for 2x, and small (public/shots, public/food).
-const publicDir = new URL('../../public/', import.meta.url).pathname
+const publicDir = fileURLToPath(new URL('../../public/', import.meta.url))
 const langs = ['uz', 'ru', 'en']
 const folders = [...langs.map((lang) => `shots/${lang}`), 'food']
 const files = folders.flatMap((folder) => readdirSync(join(publicDir, folder)).map((name) => join(folder, name)))
@@ -48,6 +50,32 @@ describe('landing pictures', () => {
       else if (format === 'VP8L') width = (bytes.readUInt16LE(21) & 0x3fff) + 1
       else width = (bytes.readUIntLE(24, 3) + 1)
       assert.ok(width <= 800, `${file} is ${width} px wide`)
+    }
+  })
+})
+
+// Step 19c: every payment app has its logo at public/pay/<id>.svg, shown as an <img>: a plain, self-contained SVG
+// (no script, no event handler, nothing loaded from elsewhere), small.
+describe('payment app logos', () => {
+  const svg = (id: string) => readFileSync(join(publicDir, 'pay', `${id}.svg`), 'utf8')
+
+  it('exist for every app and nothing else is in public/pay', () => {
+    assert.deepEqual(readdirSync(join(publicDir, 'pay')).sort(), ['alif.svg', 'click.svg', 'paylov.svg', 'payme.svg', 'uzum.svg'])
+  })
+
+  it('are self-contained SVGs with a viewBox, each at most 20 KB', () => {
+    for (const id of PAYMENT_APPS) {
+      const text = svg(id)
+      assert.match(text, /<svg[^>]*\sviewBox="[^"]+"/, id)
+      assert.doesNotMatch(text, /<script|<foreignObject|\son[a-z]+\s*=|@import|url\(\s*['"]?(https?:|\/\/)|href="(https?:|\/\/)/i, id)
+      assert.ok(Buffer.byteLength(text) <= 20 * 1024, `${id}.svg is ${Math.round(Buffer.byteLength(text) / 1024)} KB`)
+    }
+  })
+
+  it('get width and height attributes with the viewBox ratio (no layout shift while they load)', () => {
+    for (const id of PAYMENT_APPS) {
+      const [, , width, height] = svg(id).match(/viewBox="([^"]+)"/)![1].trim().split(/[\s,]+/).map(Number)
+      assert.deepEqual(PAYMENT_APP_LOGOS[id], { width: Math.round(width), height: Math.round(height) }, id)
     }
   })
 })

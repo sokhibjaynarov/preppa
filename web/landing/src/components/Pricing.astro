@@ -2,7 +2,7 @@
 // One plan. "No commission, the money goes straight to you" is the first point of the trust block (Trust.astro).
 import { config } from '../config'
 import { t } from '../i18n'
-import { formatPrice } from '../lib/landing-config'
+import { PAYMENT_APP_LOGOS, formatPrice } from '../lib/landing-config'
 import type { Lang } from '../i18n'
 interface Props { lang: Lang }
 const { lang } = Astro.props
@@ -16,7 +16,15 @@ const inc = (['priceInc1', 'priceInc2', 'priceInc3', 'priceInc4'] as const).map(
       {price ? <p class="label">{t(lang, 'priceLabel')}</p> : null}
       {price ? <p class="price"><span>{price}</span> {t(lang, 'pricePer')}</p> : null}
       <p class="free">{t(lang, 'priceFree')}</p>
-      <ul>{inc.map((i) => <li>{i}</li>)}</ul>
+      <ul class="inc">{inc.map((i) => <li>{i}</li>)}</ul>
+      {config.paymentApps.length > 0 ? <p class="pay">{t(lang, 'payTitle')}</p> : null}
+      {config.paymentApps.length > 0 ? (
+        <ul class="pay-apps">
+          {config.paymentApps.map((app) => (
+            <li><img src={`/pay/${app.id}.svg`} alt={app.label} width={PAYMENT_APP_LOGOS[app.id].width} height={PAYMENT_APP_LOGOS[app.id].height} loading="lazy" decoding="async" /></li>
+          ))}
+        </ul>
+      ) : null}
       <a class="btn btn--primary" href={config.ctaUrl} data-cta>{t(lang, 'heroCta')}</a>
     </div>
   </div>
@@ -27,9 +35,14 @@ const inc = (['priceInc1', 'priceInc2', 'priceInc3', 'priceInc4'] as const).map(
   .price { margin-top: 4px; color: var(--color-ink); font-size: 1.125rem; font-weight: 600; }
   .price span { font-size: 2.5rem; font-weight: 800; letter-spacing: -0.02em; }
   .free { display: inline-block; margin-top: 8px; padding: 4px 12px; border-radius: var(--radius-pill); background: var(--color-amber-soft); color: var(--color-amber-ink); font-weight: 700; font-size: 0.9375rem; }
-  ul { display: grid; gap: 10px; margin: 18px 0 22px; padding: 0; list-style: none; }
-  li { position: relative; padding-left: 26px; }
-  li::before { content: '✓'; position: absolute; left: 0; color: var(--color-primary); font-weight: 800; }
+  .inc { display: grid; gap: 10px; margin: 18px 0 22px; padding: 0; list-style: none; }
+  .inc li { position: relative; padding-left: 26px; }
+  .inc li::before { content: '✓'; position: absolute; left: 0; color: var(--color-primary); font-weight: 800; }
+  /* Step 19c: the apps the subscription can be paid with (PUBLIC_PAYMENT_APPS), above the button. */
+  .pay { margin-bottom: 10px; color: var(--color-muted); font-weight: 600; font-size: 0.9375rem; }
+  .pay-apps { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 22px; padding: 0; list-style: none; }
+  .pay-apps li { display: grid; place-items: center; min-width: 0; max-width: 100%; height: 44px; padding: 0 12px; border-radius: var(--radius-md); background: var(--color-surface); box-shadow: 0 0 0 1px var(--color-line) inset; }
+  .pay-apps img { display: block; width: auto; max-width: 100%; height: 24px; }
   .card .btn { width: 100%; min-height: 52px; }
   @media (min-width: 900px) {
     .section-title { text-align: center; }

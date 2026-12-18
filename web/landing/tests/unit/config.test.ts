@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { LandingConfigError, PRICE_PHRASES, formatPrice, parseLandingConfig, priceAnswer, priceText } from '../../src/lib/landing-config.ts'
+import { LandingConfigError, PAYMENT_APPS, PRICE_PHRASES, formatPrice, parseLandingConfig, payAnswer, priceAnswer, priceText } from '../../src/lib/landing-config.ts'
 import { t } from '../../src/i18n/index.ts'
 
 const base = { PUBLIC_PLATFORM_BOT_USERNAME: 'preppa_test_bot', PUBLIC_SITE_URL: 'https://preppa.uz' }
@@ -150,5 +150,45 @@ describe('formatPrice', () => {
 
   it('leaves anything that is not a plain whole number as it is', () => {
     assert.equal(formatPrice('99 000 dan', 'en'), '99 000 dan')
+  })
+})
+
+// Step 19c: the apps a cook can pay the monthly invoice with (WLCM). Off unless PUBLIC_PAYMENT_APPS lists them.
+describe('PUBLIC_PAYMENT_APPS', () => {
+  const apps = (value: string | undefined) => parseLandingConfig({ ...base, PUBLIC_PAYMENT_APPS: value }).paymentApps
+
+  it('is an empty list when unset or empty', () => {
+    assert.deepEqual(parseLandingConfig(base).paymentApps, [])
+    assert.deepEqual(apps(''), [])
+    assert.deepEqual(apps('  '), [])
+  })
+
+  it('reads the names in the given order, trimmed and lower-cased, with their labels', () => {
+    assert.deepEqual(apps(' click , payme '), [
+      { id: 'click', label: 'Click' },
+      { id: 'payme', label: 'Payme' },
+    ])
+    assert.deepEqual(apps('Paylov,UZUM,alif').map((app) => app.id), ['paylov', 'uzum', 'alif'])
+  })
+
+  it('keeps a repeated name once', () => {
+    assert.deepEqual(apps('click,payme,click').map((app) => app.id), ['click', 'payme'])
+  })
+
+  it('fails on an unknown name and names it', () => {
+    assert.throws(() => apps('click,foo'), LandingConfigError)
+    assert.throws(() => apps('click,foo'), /"foo"/)
+    assert.throws(() => apps('click,,payme'), /PUBLIC_PAYMENT_APPS/)
+  })
+
+  it('knows only the apps WLCM pays through and Preppa offers', () => {
+    assert.deepEqual([...PAYMENT_APPS], ['click', 'payme', 'uzum', 'alif', 'paylov'])
+  })
+
+  it('lists the apps in the FAQ answer of every language', () => {
+    const list = apps('click,payme')
+    assert.equal(payAnswer(list, 'uz'), 'Hisob-faktura har oy botga keladi. Uni Click, Payme ilovasi yoki karta orqali toʻlaysiz.')
+    assert.equal(payAnswer(list, 'ru'), 'Счёт приходит в бот каждый месяц. Оплатить можно через Click, Payme или картой.')
+    assert.equal(payAnswer(list, 'en'), 'The invoice comes to the bot every month. Pay it with Click, Payme or by card.')
   })
 })

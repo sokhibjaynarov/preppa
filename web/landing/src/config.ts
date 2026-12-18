@@ -9,4 +9,5 @@ export const config = parseLandingConfig({
   PUBLIC_CONTACT_TELEGRAM: import.meta.env.PUBLIC_CONTACT_TELEGRAM,
   PUBLIC_CF_ANALYTICS_TOKEN: import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN,
   PUBLIC_SITE_URL: import.meta.env.PUBLIC_SITE_URL,
+  PUBLIC_PAYMENT_APPS: import.meta.env.PUBLIC_PAYMENT_APPS,
 })
