@@ -57,6 +57,11 @@ test.describe('payment apps', () => {
   for (const width of [360, 390]) {
     test(`show every logo inside the pricing card at ${width} px, with no sideways scroll`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 })
+      // The logos are lazy and load only once the card is near the screen: a slow network (CI) must not fail the test.
+      await page.route('**/pay/*.svg', async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 400))
+        await route.continue()
+      })
       await page.goto('/')
       const card = page.locator('#narx .card')
       const logos = card.locator('.pay-apps img')
@@ -67,7 +72,7 @@ test.describe('payment apps', () => {
         const logo = logos.nth(index)
         await expect(logo).toHaveAttribute('src', `/pay/${id}.svg`)
         await expect(logo).toBeVisible()
-        expect(await logo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), id).toBe(true)
+        await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), { message: id }).toBe(true)
         const box = (await logo.boundingBox())!
         expect(box.x, id).toBeGreaterThanOrEqual(cardBox.x)
         expect(box.x + box.width, id).toBeLessThanOrEqual(cardBox.x + cardBox.width)
