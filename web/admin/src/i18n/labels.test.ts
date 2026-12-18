@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { en } from './en.ts'
-import { AUDIT_ACTIONS, auditActionLabel } from './labels.ts'
+import { INVOICE_METHODS, PAYMENT_METHODS } from '../api/types.ts'
+import { AUDIT_ACTIONS, auditActionLabel, paymentMethodLabel } from './labels.ts'
 import { setLanguage } from './language.ts'
 import { uz } from './uz.ts'
 
@@ -45,5 +46,37 @@ describe('auditActionLabel in English', () => {
       expect(auditActionLabel(action), action).toBe(en[key])
       expect(auditActionLabel(action), action).not.toBe(uz[key])
     }
+  })
+})
+
+/** Step 19c: an invoice paid through a payment app shows the app; the online payment's audit row has a label. */
+describe('invoice payment methods', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('labels every invoice method in every language, the apps by their own names', () => {
+    const apps = { click: 'Click', payme: 'Payme', uzum: 'Uzum', alif: 'Alif', paylov: 'Paylov', uzqr: 'UzQR' } as const
+    expect(INVOICE_METHODS).toEqual(['cash', 'card', 'click', 'payme', 'uzum', 'alif', 'paylov', 'uzqr'])
+    for (const language of ['uz', 'ru', 'en'] as const) {
+      setLanguage(language)
+      for (const method of INVOICE_METHODS) {
+        const label = paymentMethodLabel(method)
+        expect(label, `${language} ${method}`).not.toBe(`method.${method}`)
+        if (method in apps) expect(label).toBe(apps[method as keyof typeof apps])
+      }
+    }
+  })
+
+  it('keeps the manual "paid" choices to cash, card, Click and Payme', () => {
+    expect(PAYMENT_METHODS).toEqual(['cash', 'card', 'click', 'payme'])
+  })
+
+  it('labels the online payment audit action', () => {
+    expect(AUDIT_ACTIONS).toContain('invoice.paid_online')
+    setLanguage('uz')
+    expect(auditActionLabel('invoice.paid_online')).toBe('To‘landi (ilova orqali)')
+    setLanguage('ru')
+    expect(auditActionLabel('invoice.paid_online')).toBe('Оплачено (через приложение)')
+    setLanguage('en')
+    expect(auditActionLabel('invoice.paid_online')).toBe('Paid (through an app)')
   })
 })

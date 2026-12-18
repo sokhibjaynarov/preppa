@@ -60,7 +60,7 @@ public sealed class GenerateInvoicesTests(ApiPostgresFixture fixture)
         var message = Assert.Single(await PlatformMessagesAsync(fixture, cook.OwnerTelegramId));
         Assert.Equal(
             "Preppa: 01.11.2026 – 30.11.2026 uchun hisob-faktura.\nOylik to'lov: 150 000 so'm\nBuyurtmalar: 3 × 1 000 so'm\n"
-            + "Jami: 153 000 so'm.\nTo'lov muddati: 08.12.2026.\n\nTo'lov uchun karta: " + Card + " (Preppa)",
+            + "Jami: 153 000 so'm.\nTo'lov muddati: 08.12.2026.\n\nTo'lov uchun karta: " + Card + " (Preppa)" + AppsLine,
             message);
 
         var audit = await WithDbAsync(Services, db => db.AuditLog.IgnoreQueryFilters([TenantFilter.Name])

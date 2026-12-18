@@ -103,6 +103,8 @@ public sealed partial class PreppaDbContext(DbContextOptions<PreppaDbContext> op
 
     public DbSet<Invoice> Invoices => Set<Invoice>();
 
+    public DbSet<InvoicePaymentOrder> InvoicePaymentOrders => Set<InvoicePaymentOrder>();
+
     public DbSet<PaymentReceipt> PaymentReceipts => Set<PaymentReceipt>();
 
     public DbSet<ReceiptDeletion> ReceiptDeletions => Set<ReceiptDeletion>();

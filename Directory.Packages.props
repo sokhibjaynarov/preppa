@@ -9,6 +9,9 @@
     <PackageVersion Include="Npgsql" Version="10.0.4" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
     <PackageVersion Include="Telegram.Bot" Version="22.10.5.1" />
+    <!-- Step 19c: WLCM payment links for cook invoices (the owner's own package, sokhibjaynarov/wlcm-client). -->
+    <PackageVersion Include="Wlcm.Client" Version="0.1.0-rc.1" />
+    <PackageVersion Include="Wlcm.Client.AspNetCore" Version="0.1.0-rc.1" />
     <!-- Images (SPEC "Rasmlar"): SkiaSharp, not ImageSharp (3.2+ needs a license key at build time).
          The Linux native assets must match the SkiaSharp version exactly. -->
     <PackageVersion Include="SkiaSharp" Version="4.159.0" />

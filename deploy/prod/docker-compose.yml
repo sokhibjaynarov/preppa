@@ -83,6 +83,13 @@ services:
       Receipts__EncryptionKeyId: ${RECEIPTS_ENCRYPTION_KEY_ID:-1}
       Receipts__PreviousEncryptionKeys: ${RECEIPTS_PREVIOUS_ENCRYPTION_KEYS:-}
       Maps__StyleUrl: ${MAPS_STYLE_URL:-https://tiles.openfreemap.org/styles/liberty}
+      # Invoices paid through payment apps (step 19c, WLCM; docs/deploy/DEPLOY.md "WLCM"). All three keys or none.
+      Wlcm__Environment: ${WLCM_ENVIRONMENT:-Production}
+      Wlcm__ApiKey: ${WLCM_API_KEY:-}
+      Wlcm__ApiSecret: ${WLCM_API_SECRET:-}
+      Wlcm__WebhookSecret: ${WLCM_WEBHOOK_SECRET:-}
+      Wlcm__Providers: ${WLCM_PROVIDERS:-click,payme}
+      Wlcm__OrderPrefix: ${WLCM_ORDER_PREFIX:-preppa}
       # NightlyBackup: only the owner's age public key is on the server (docs/deploy/DEPLOY.md, "age kaliti").
       Backup__Directory: /backups
       Backup__AgeRecipient: ${BACKUP_AGE_RECIPIENT:?BACKUP_AGE_RECIPIENT (age1…) is required}

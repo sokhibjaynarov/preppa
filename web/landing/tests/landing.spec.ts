@@ -40,6 +40,43 @@ async function targetsUnder44(page: Page): Promise<{ checked: number; tooSmall: 
   return { checked, tooSmall }
 }
 
+// Step 19c: the payment apps the site was built with (PUBLIC_PAYMENT_APPS; CI builds it with every app, so the widest
+// row is the one checked). Without the variable the pricing card has no logo row.
+const paymentApps = [...new Set((process.env.PUBLIC_PAYMENT_APPS ?? '').split(',').map((name) => name.trim().toLowerCase()).filter(Boolean))]
+
+test.describe('payment apps', () => {
+  if (paymentApps.length === 0) {
+    test('are not shown without PUBLIC_PAYMENT_APPS', async ({ page }) => {
+      await page.goto('/')
+      await expect(page.locator('#narx .pay-apps')).toHaveCount(0)
+      await expect(page.locator('img[src^="/pay/"]')).toHaveCount(0)
+    })
+    return
+  }
+
+  for (const width of [360, 390]) {
+    test(`show every logo inside the pricing card at ${width} px, with no sideways scroll`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto('/')
+      const card = page.locator('#narx .card')
+      const logos = card.locator('.pay-apps img')
+      await expect(logos).toHaveCount(paymentApps.length)
+      await card.scrollIntoViewIfNeeded()
+      const cardBox = (await card.boundingBox())!
+      for (const [index, id] of paymentApps.entries()) {
+        const logo = logos.nth(index)
+        await expect(logo).toHaveAttribute('src', `/pay/${id}.svg`)
+        await expect(logo).toBeVisible()
+        expect(await logo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), id).toBe(true)
+        const box = (await logo.boundingBox())!
+        expect(box.x, id).toBeGreaterThanOrEqual(cardBox.x)
+        expect(box.x + box.width, id).toBeLessThanOrEqual(cardBox.x + cardBox.width)
+      }
+      await hasNoHorizontalScroll(page)
+    })
+  }
+})
+
 // Phones from the small Androids to the iPhone Pro: no sideways scroll, 44 px controls (SPEC "Qabul mezonlari").
 for (const width of [360, 375, 390]) {
   test.describe(`${width} px (phone)`, () => {
@@ -265,12 +302,12 @@ for (const { path } of pages) {
   })
 }
 
-// FAQ: ten questions on every page, the price first; the first two are open.
+// FAQ: ten questions on every page (eleven with PUBLIC_PAYMENT_APPS, step 19c), the price first; the first two are open.
 for (const { path } of pages) {
-  test(`${path}: the FAQ has ten questions, the first two open`, async ({ page }) => {
+  test(`${path}: the FAQ has ten questions (eleven with payment apps), the first two open`, async ({ page }) => {
     await page.goto(path)
     const questions = page.locator('#savollar details')
-    await expect(questions).toHaveCount(10)
+    await expect(questions).toHaveCount(paymentApps.length > 0 ? 11 : 10)
     await expect(page.locator('#savollar details[open]')).toHaveCount(2)
   })
 }

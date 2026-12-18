@@ -227,6 +227,10 @@ export type CreateCookRequest = {
 export const PAYMENT_METHODS = ['cash', 'card', 'click', 'payme'] as const
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number]
 
+/** Step 19c: every way an invoice can be paid. The owner marks only PAYMENT_METHODS by hand; the apps also come from WLCM. */
+export const INVOICE_METHODS = ['cash', 'card', 'click', 'payme', 'uzum', 'alif', 'paylov', 'uzqr'] as const
+export type InvoiceMethod = (typeof INVOICE_METHODS)[number]
+
 export type InvoiceStatus = 'pending' | 'paid' | 'cancelled'
 
 /** The list filter: `overdue` is pending past its due time. */
@@ -250,7 +254,7 @@ export type InvoiceListItem = {
   overdue: boolean
   dueAt: string
   paidAt: string | null
-  method: PaymentMethod | null
+  method: InvoiceMethod | null
   createdAt: string
 }
 
@@ -275,7 +279,7 @@ export type InvoiceActionResponse = {
   amount: number
   status: InvoiceStatus
   paidAt: string | null
-  method: PaymentMethod | null
+  method: InvoiceMethod | null
   cookStatus: CookStatus
 }
 
