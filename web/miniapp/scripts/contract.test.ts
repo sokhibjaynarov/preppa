@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest'
+import { contractTypes, generate, notCompared, readGenerated } from '../../scripts/contract.mjs'
+
+/** Where the Mini App says what the API takes and answers. */
+const files = ['src/api/types.ts', 'src/api/customerTypes.ts', 'src/auth/authApi.ts', 'src/cook/courierTypes.ts', 'src/courier/types.ts']
+
+/** Types of these files that the API has no counterpart for. */
+const own = {
+  'src/api/types.ts: Hideable': 'a part of address types that are compared whole',
+  'src/auth/authApi.ts: Role': 'a text in the API; isMiniAppSession checks the words when the app signs in',
+}
+
+describe('the contract with the API', () => {
+  it('is in contract.generated.ts as web/contract/openapi.json has it', () => {
+    expect(readGenerated('miniapp'), 'contract.generated.ts is out of date: run npm run contract, then npm run build').toBe(generate('miniapp'))
+  })
+
+  it('is compared with every hand-written type of the API', () => {
+    expect(notCompared('miniapp', files), 'compare the type in src/api/contract.ts, or say here why the API has no counterpart').toEqual(Object.keys(own))
+  })
+})
+
+describe('the types written from a contract', () => {
+  const contract = {
+    paths: {
+      '/api/admin/cooks': { get: { responses: { 200: { content: { 'application/json': { schema: { $ref: '#/components/schemas/CookList' } } } } } } },
+      '/api/cook/menus/{id}': {
+        get: {
+          parameters: [
+            { name: 'id', in: 'path', required: true, schema: { type: 'integer', format: 'int64' } },
+            { name: 'from', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
+            { name: 'page', in: 'query', schema: { type: 'integer', format: 'int32' } },
+          ],
+          responses: { 200: { content: { 'application/json': { schema: { $ref: '#/components/schemas/Menu' } } } } },
+        },
+        put: {
+          requestBody: { content: { 'application/json': { schema: { $ref: '#/components/schemas/MenuInput' } } } },
+          responses: { 204: {} },
+        },
+      },
+    },
+    components: {
+      schemas: {
+        CookList: { type: 'object', required: ['total'], properties: { total: { type: 'integer', format: 'int32' } } },
+        Dish: { type: 'object', required: ['name'], properties: { name: { type: 'string' } } },
+        Menu: {
+          type: 'object',
+          required: ['before', 'closedAt', 'counts', 'days', 'dish', 'dishes', 'names', 'status'],
+          properties: {
+            before: {},
+            closedAt: { type: ['null', 'string'], format: 'date-time' },
+            counts: { type: 'object', additionalProperties: { type: 'integer', format: 'int64' } },
+            days: { type: ['array', 'null'], items: { type: 'integer', format: 'int32' } },
+            dish: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/Dish' }] },
+            dishes: { type: 'array', items: { $ref: '#/components/schemas/Dish' } },
+            names: { type: 'array', items: { type: ['null', 'string'] } },
+            status: { $ref: '#/components/schemas/MenuStatus' },
+          },
+        },
+        MenuInput: { type: 'object', properties: { note: { type: ['null', 'string'] } } },
+        MenuStatus: { type: 'string', enum: ['closed', 'open'] },
+      },
+    },
+  }
+
+  it('say what comes, what may be null or left out, and what a query takes', () => {
+    expect(contractTypes(contract, 'miniapp')).toBe(`// Written by \`npm run contract\` from web/contract/openapi.json: do not edit. If a type is wrong here, its C# record is.
+
+export type Dish = {
+  name: string
+}
+
+export type Menu = {
+  before: unknown
+  closedAt: string | null // date-time
+  counts: Record<string, number>
+  days: number[] | null
+  dish: Dish | null
+  dishes: Dish[]
+  names: (string | null)[]
+  status: MenuStatus
+}
+
+export type MenuInput = {
+  note?: string | null
+}
+
+export type MenuStatus = 'closed' | 'open'
+
+/** The query of GET /api/cook/menus/{id}. */
+export type GetCookMenusIdQuery = {
+  from: string // date
+  page?: number
+}
+`)
+  })
+
+  it('hold only what the app itself calls', () => {
+    expect(contractTypes(contract, 'admin')).toContain('export type CookList = {\n  total: number\n}')
+    expect(contractTypes(contract, 'admin')).not.toContain('Menu')
+  })
+
+  it('stop at a keyword or a type nobody taught them', () => {
+    const answering = (schema: object) => ({
+      paths: { '/api/cook/menus': { get: { responses: { 200: { content: { 'application/json': { schema: { $ref: '#/components/schemas/Menu' } } } } } } } },
+      components: { schemas: { Menu: schema } },
+    })
+    expect(() => contractTypes(answering({ type: 'string', pattern: '^a' }), 'miniapp')).toThrow('does not know pattern')
+    expect(() => contractTypes(answering({ type: 'text' }), 'miniapp')).toThrow('does not know the type "text"')
+  })
+})
