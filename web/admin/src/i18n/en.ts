@@ -26,6 +26,8 @@ export const en: Record<MessageKey, string> = {
   'common.money': '{amount} UZS',
   'common.yes': 'Yes',
   'common.no': 'No',
+  'common.pageError': 'The page could not be shown.',
+  'common.reload': 'Reload',
   'common.forbidden': 'Only the owner can do this.',
 
   'notFound.title': 'Page not found',

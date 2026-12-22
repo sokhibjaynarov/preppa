@@ -26,6 +26,8 @@ export const ru: Record<MessageKey, string> = {
   'common.money': '{amount} сум',
   'common.yes': 'Да',
   'common.no': 'Нет',
+  'common.pageError': 'Не удалось показать страницу.',
+  'common.reload': 'Перезагрузить',
   'common.forbidden': 'Это действие доступно только владельцу.',
 
   'notFound.title': 'Страница не найдена',

@@ -1024,6 +1024,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Placeholder'lari o'zgargan, taqiqlangan so'z (9-qadam qoidasi) bor yoki chegaradan uzun shablon saqlanmaydi; oxirgi owner o'chirilmaydi va support qilinmaydi. (14-qadam)
 - [ ] Sozlamalardagi sinov muddati, ish kunlari, to'lov muddati va kechki hisobot vaqti ishlaydi (yangi oshpaz, hisob-faktura, hisobot). (14-qadam)
 - [ ] Admin panel 390 va 360 px da sahifa bo'yicha gorizontal aylanmaydi. (14-qadam)
+- [ ] Admin panelda sahifa fayli yuklanmasa yoki chizishda xato bo'lsa oq ekran qolmaydi: "Qayta yuklash" tugmasi chiqadi (panel tilida), navigatsiya joyida turadi va boshqa sahifaga o'tish xatoni tozalaydi; yo'qolgan fayl uchun sahifa bir marta o'zi qayta yuklanadi; xato serverga shaxsiy ma'lumotsiz xabar qilinadi. (audit, 2026-12-22)
 
 **Botlar**
 

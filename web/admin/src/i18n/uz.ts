@@ -25,6 +25,8 @@ export const uz = {
   'common.money': '{amount} so‘m',
   'common.yes': 'Ha',
   'common.no': 'Yo‘q',
+  'common.pageError': "Sahifani ko'rsatib bo'lmadi.",
+  'common.reload': 'Qayta yuklash',
   'common.forbidden': 'Bu amal faqat owner uchun.',
 
   'notFound.title': 'Sahifa topilmadi',
