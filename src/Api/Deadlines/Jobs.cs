@@ -36,6 +36,9 @@ public sealed class JobsOptions
 /// </summary>
 public static class Jobs
 {
+    /// <summary>The schema of Hangfire's own tables.</summary>
+    public const string Schema = "hangfire";
+
     public static readonly TimeSpan SchedulePollingInterval = TimeSpan.FromSeconds(5);
 
     public static IServiceCollection AddPreppaJobs(this IServiceCollection services, IConfiguration configuration)
@@ -98,7 +101,7 @@ public static class Jobs
     /// </summary>
     public static PostgreSqlStorageOptions StorageOptions() => new()
     {
-        SchemaName = "hangfire",
+        SchemaName = Schema,
         PrepareSchemaIfNecessary = true,
         // A running job renews its invisibility (every fifth of it), so it may take as long as it needs. Five minutes is
         // how long a job of a process that died waits to be taken again; the minute jobs have run anew long before.

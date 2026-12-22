@@ -5,6 +5,8 @@
 # No service publishes a port: Docker's published ports bypass UFW, and the only way in is the Cloudflare Tunnel
 # (cloudflared → caddy:80, plain HTTP; Cloudflare terminates TLS). Health checks run inside the containers.
 #
+# Networks: `default` (the database; only the API is on it too), `web` (Caddy → API), `edge` (cloudflared → Caddy).
+#
 # Memory (2 GB RAM, 2 GB swap): api 700M, postgres 600M, caddy 128M, cloudflared 128M.
 # Connections (max_connections 40): API pool 16 + Hangfire 8 + a one-off deploy command 2 + its pg_dump 1
 # + superuser_reserved_connections 3 (CliTests.ConnectionBudget_StaysUnderPostgresMaxConnections).
@@ -14,11 +16,25 @@
 
 name: preppa
 
+# Every service: no Linux capabilities, no way to gain any, a read-only root. What a service writes is a volume or a
+# tmpfs (deploy/tests/compose-hardening.sh, deploy/smoke/isolation.sh).
+x-hardened: &hardened
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+
 services:
   postgres:
+    <<: *hardened
     # Debian (glibc), release pinned: a silent glibc/ICU upgrade would change collation versions under text indexes.
     image: postgres:18.7-trixie
+    # As root the entrypoint needs capabilities to hand the data directory over to this user, who owns it already.
+    user: postgres
     restart: unless-stopped
+    networks: [default]
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql
     command:
       - postgres
       - -c
@@ -31,6 +47,20 @@ services:
       - maintenance_work_mem=64MB
       - -c
       - max_connections=40
+      # A forgotten transaction would hold its locks for good. A bot's set-up keeps its own open across Telegram calls,
+      # up to 5 minutes each when Telegram answers 429.
+      - -c
+      - idle_in_transaction_session_timeout=10min
+      # Slow statements (docs/deploy/DEPLOY.md, "Sekin so'rovlar"): the text only. The values bound to it, and the DETAIL
+      # line of an error, carry names and phones, which must not reach a log.
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - log_min_duration_statement=500
+      - -c
+      - log_parameter_max_length=0
+      - -c
+      - log_error_verbosity=terse
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
@@ -49,18 +79,27 @@ services:
       retries: 10
       start_period: 20s
 
-  api:
+  api: &api
+    <<: *hardened
     image: ${PREPPA_REGISTRY:-ghcr.io/sokhibjaynarov}/preppa-api:${IMAGE_TAG:?IMAGE_TAG is set by update.sh}
     restart: unless-stopped
+    networks: [default, web]
+    tmpfs:
+      # Photos wait here while they are received, 10 MB each at most. It counts towards mem_limit, and may be swapped out.
+      - /tmp:size=256m
     depends_on:
       postgres:
         condition: service_healthy
     mem_limit: 700m
-    environment:
+    environment: &api-environment
       ASPNETCORE_ENVIRONMENT: Production
       # Workstation GC: Server GC keeps a heap per core and sizes itself for throughput, not for 700 MB.
       DOTNET_gcServer: "0"
-      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Maximum Pool Size=16
+      # The login: with POSTGRES_APP_PASSWORD the restricted role preppa_app (the last Username counts), which `migrate`
+      # creates; without it the database's owner (docs/deploy/DEPLOY.md, "Cheklangan baza roli").
+      # statement_timeout: the server's own end for a statement whose client is gone (the client gives up after 30 s).
+      # Not for `migrate`, the backup's pg_dump and the stats refresh, which set their own.
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER}${POSTGRES_APP_PASSWORD:+;Username=preppa_app};Password=${POSTGRES_APP_PASSWORD:-${POSTGRES_PASSWORD}};Options=-c statement_timeout=60s;Maximum Pool Size=16
       Jobs__MaxPoolSize: "8"
       # update.sh applies migrations with the `migrate` command before the new API starts, while the old one still runs.
       Database__ApplyMigrationsOnStartup: "false"
@@ -107,9 +146,26 @@ services:
       - ${BACKUP_DIR:-/var/lib/preppa/backups}:/backups
       - ${BACKUP_MIRROR_DIR:-/etc/preppa/backup-mirror}:/backup-mirror:ro
 
+  # What a deploy runs (`docker compose run … commands backup | migrate`, update.sh): the API's image and settings with
+  # the database owner's login, which the API itself need not have. The profile keeps `up` from starting it.
+  commands:
+    <<: *api
+    profiles: [commands]
+    networks: [default]
+    environment:
+      <<: *api-environment
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      Database__AppPassword: ${POSTGRES_APP_PASSWORD:-}
+
   caddy:
+    <<: *hardened
+    # Port 80, and the image's caddy binary does not even start without it.
+    cap_add: [NET_BIND_SERVICE]
     image: ${PREPPA_REGISTRY:-ghcr.io/sokhibjaynarov}/preppa-caddy:${IMAGE_TAG:?IMAGE_TAG is set by update.sh}
     restart: unless-stopped
+    networks: [web, edge]
+    tmpfs:
+      - /tmp
     depends_on:
       api:
         condition: service_healthy
@@ -117,10 +173,22 @@ services:
     environment:
       # Plain HTTP on :80 inside the compose network; the tunnel is the only client.
       SITE_PREFIX: "http://"
+      # cloudflared's word (CF-Connecting-IP) on who the visitor is: the API limits requests per address.
+      TRUSTED_PROXIES: private_ranges
       API_DOMAIN: ${API_DOMAIN:?API_DOMAIN is required}
       APP_DOMAIN: ${APP_DOMAIN:?APP_DOMAIN is required}
       ADMIN_DOMAIN: ${ADMIN_DOMAIN:?ADMIN_DOMAIN is required}
       LANDING_DOMAIN: ${LANDING_DOMAIN:?LANDING_DOMAIN is required}
+      # Leads to the landing page once the tunnel has this hostname too (docs/deploy/DEPLOY.md, "Domen olingach").
+      WWW_DOMAIN: www.${LANDING_DOMAIN}
+      # The production landing page is the only site search engines may index (Caddyfile, X-Robots-Tag).
+      LANDING_INDEXABLE: "true"
+      # Content-Security-Policy: "true" enforces the full policy, anything else only reports (docs/deploy/DEPLOY.md, "CSP").
+      CSP_ENFORCE: ${CSP_ENFORCE:-false}
+      # What the policy lets the apps load from outside: the map style's origin and further ones it names, dish photos.
+      MAPS_STYLE_URL: ${MAPS_STYLE_URL:-https://tiles.openfreemap.org/styles/liberty}
+      MAPS_EXTRA_ORIGINS: ${MAPS_EXTRA_ORIGINS:-}
+      R2_PUBLIC_BASE_URL: ${R2_PUBLIC_BASE_URL:-}
     volumes:
       - caddy-data:/data
       - caddy-config:/config
@@ -132,15 +200,24 @@ services:
       start_period: 10s
 
   cloudflared:
+    <<: *hardened
     image: cloudflare/cloudflared:2026.12.0
     restart: unless-stopped
+    networks: [edge]
     depends_on:
       - caddy
     mem_limit: 128m
-    # A remotely managed tunnel: its public hostnames (the four domains → http://caddy:80) are set in Cloudflare.
+    # A remotely managed tunnel: its public hostnames (the four domains and www → http://caddy:80) are set in Cloudflare.
     command: tunnel --no-autoupdate run
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?CLOUDFLARE_TUNNEL_TOKEN is required}
+
+networks:
+  # The database's. It keeps the name every release has used: a deploy recreates PostgreSQL while the previous release's
+  # API, which knows only this network, still serves.
+  default:
+  web:
+  edge:
 
 volumes:
   postgres-data:

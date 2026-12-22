@@ -59,7 +59,7 @@ public sealed class ReportViewRefresher(IOptions<ReportOptions> options, TimePro
     }
 
     public Task<bool> RefreshIfStaleAsync(PreppaDbContext db, CancellationToken cancellationToken) =>
-        RefreshIfStaleAsync(token => db.Database.ExecuteSqlRawAsync(CookDailyStatsView.RefreshSql, token), cancellationToken);
+        RefreshIfStaleAsync(token => CookDailyStatsView.RefreshAsync(db, token), cancellationToken);
 
     private bool Stale()
     {

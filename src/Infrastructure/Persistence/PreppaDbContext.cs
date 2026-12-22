@@ -109,7 +109,7 @@ public sealed partial class PreppaDbContext(DbContextOptions<PreppaDbContext> op
 
     public DbSet<ReceiptDeletion> ReceiptDeletions => Set<ReceiptDeletion>();
 
-    /// <summary>The v_cook_daily_stats materialized view; refresh it with <see cref="Views.CookDailyStatsView.RefreshSql"/>.</summary>
+    /// <summary>The v_cook_daily_stats materialized view; refresh it with <see cref="Views.CookDailyStatsView.RefreshAsync"/>.</summary>
     public DbSet<CookDailyStat> CookDailyStats => Set<CookDailyStat>();
 
     /// <summary>The cook this context is scoped to; null means no tenant.</summary>
