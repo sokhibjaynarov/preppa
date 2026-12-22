@@ -275,7 +275,7 @@ export type PaymentRequest = { clientRequestId: string; amount: number; method: 
 
 export type PaymentAllocation = { orderId: number; menuDate: string; amount: number; settles: boolean; remaining: number }
 
-export type PaymentRecorded = { paymentId: number; amount: number; method: 'cash' | 'card'; allocations: PaymentAllocation[]; debt: number }
+export type PaymentRecorded = { paymentId: number; amount: number; method: CustomerPayment['method']; allocations: PaymentAllocation[]; debt: number }
 
 export type PaymentMethod = 'cash' | 'card'
 export type OrderStatus = 'accepted' | 'preparing' | 'on_the_way' | 'delivered' | 'cancelled'
