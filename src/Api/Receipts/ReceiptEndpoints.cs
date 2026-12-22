@@ -181,9 +181,16 @@ public static class ReceiptEndpoints
         return await ImageAsync(stored, http, files, logger, cancellationToken);
     }
 
+    /// <param name="Amount">
+    /// What is left to pay on the order, as the cook saw it: another amount by now is 409 <c>amount_changed</c> with the
+    /// current one. Null: not checked.
+    /// </param>
+    public sealed record ConfirmReceiptRequest(long? Amount = null);
+
     private static async Task<Results<Ok<CookReceiptsResponse>, NotFound, ProblemHttpResult>> ConfirmAsync(
         long id,
         long receiptId,
+        ConfirmReceiptRequest? request,
         HttpContext http,
         PreppaDbContext db,
         PaymentReceipts receipts,
@@ -214,7 +221,8 @@ public static class ReceiptEndpoints
                         "bot.receipt_confirmed", chat.Language, order.CookId, ct, ("cook", chat.Cook), ("amount", DeadlineSummary.Format(receipt.ConfirmedAmount ?? order.Total, chat.Language))));
                 }
             },
-            cancellationToken);
+            cancellationToken,
+            request?.Amount);
         return await DecisionAsync(result, id, db, afterCommit, viewer, time, cancellationToken);
     }
 
@@ -263,7 +271,12 @@ public static class ReceiptEndpoints
     {
         if (result.Error is { } error)
         {
-            return error == ReceiptError.NotFound ? TypedResults.NotFound() : Problem(error);
+            return error switch
+            {
+                ReceiptError.NotFound => TypedResults.NotFound(),
+                ReceiptError.AmountChanged => CookProblems.AmountChanged(result.Amount),
+                _ => Problem(error),
+            };
         }
 
         afterCommit.Run();

@@ -30,7 +30,8 @@ export function useScreenHeading(): RefObject<HTMLHeadingElement | null> {
 
 /**
  * A button that opens something in its own place: the focus goes inside with it, and comes back to the button when that
- * closes. `open` must change only by the user's own action.
+ * closes. `open` must become true only by the user's own action; it may close by itself under a user who is somewhere else
+ * (an edit that settles the question), and the focus then stays where they are.
  */
 export function useSwapFocus<T extends HTMLElement>(open: boolean): { opener: RefObject<HTMLButtonElement | null>; inside: RefObject<T | null> } {
   const opener = useRef<HTMLButtonElement>(null)
@@ -39,7 +40,9 @@ export function useSwapFocus<T extends HTMLElement>(open: boolean): { opener: Re
   useLayoutEffect(() => {
     if (shown.current === open) return
     shown.current = open
-    ;(open ? inside : opener).current?.focus()
+    if (open) inside.current?.focus()
+    // What closed with the focus in it has dropped it to the page.
+    else if (document.activeElement === document.body) opener.current?.focus()
   }, [open])
   return { opener, inside }
 }

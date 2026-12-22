@@ -112,6 +112,7 @@ describe('Orders (Buyurtmalar)', () => {
       'GET /api/cook/customers': [{ id: 21, userId: 1, firstName: 'Dilnoza', phone: '+998901112233', addressId: 3, managedByCook: false }],
       'GET /api/cook/customers/21/addresses': [],
       'GET /api/cook/addresses': [itPark],
+      'GET /api/cook/delivery': cookTerms(),
       'POST /api/cook/menus/5/orders': { order },
       'GET /api/cook/menus/5/orders': orders,
     })
@@ -135,6 +136,7 @@ describe('Orders (Buyurtmalar)', () => {
       'GET /api/cook/menus/5': open,
       'GET /api/cook/customers': [{ id: 22, userId: 2, firstName: 'Jasur', phone: '+998902223344', addressId: null, managedByCook: true }],
       'GET /api/cook/addresses': [itPark],
+      'GET /api/cook/delivery': cookTerms(),
       'GET /api/cook/customers/22/addresses': () => personal,
       'POST /api/cook/customers/22/addresses': (body: unknown) => {
         const created = { ...(body as PersonalAddress), id: 40, cookCustomerId: 22, active: true }
@@ -168,6 +170,7 @@ describe('Orders (Buyurtmalar)', () => {
       'GET /api/cook/menus/5': open,
       'GET /api/cook/customers': [{ id: 21, userId: 1, firstName: 'Dilnoza', phone: null, addressId: 30, managedByCook: false }],
       'GET /api/cook/addresses': [itPark],
+      'GET /api/cook/delivery': cookTerms(),
       'GET /api/cook/customers/21/addresses': [home],
     })
 
@@ -185,6 +188,7 @@ describe('Orders (Buyurtmalar)', () => {
       'GET /api/cook/menus/5': open,
       'GET /api/cook/customers': [],
       'GET /api/cook/addresses': [],
+      'GET /api/cook/delivery': cookTerms(),
       'POST /api/cook/customers': { id: 22, userId: 2, firstName: 'Jasur', phone: '+998902223344', addressId: null, managedByCook: true },
       'GET /api/cook/customers/22/addresses': [],
     })
@@ -205,6 +209,7 @@ describe('Orders (Buyurtmalar)', () => {
       'GET /api/cook/menus/5': open,
       'GET /api/cook/customers': [{ id: 21, userId: 1, firstName: 'Dilnoza', phone: null, addressId: 3 }],
       'GET /api/cook/addresses': [],
+      'GET /api/cook/delivery': cookTerms(),
       'POST /api/cook/menus/5/orders': () => {
         throw new ApiError(409, { code: 'already_ordered', existingOrderId: 31 })
       },
@@ -329,6 +334,7 @@ describe('Orders (Buyurtmalar)', () => {
       'GET /api/cook/menus/5': open,
       'GET /api/cook/customers': [{ id: 21, userId: 1, firstName: 'Dilnoza', phone: null, addressId: 3 }],
       'GET /api/cook/addresses': [],
+      'GET /api/cook/delivery': cookTerms(),
     })
 
     renderCook(api, { name: 'order-new', menuId: 5 })
@@ -364,6 +370,7 @@ describe('Orders (Buyurtmalar)', () => {
       'GET /api/cook/menus/5/orders': orders,
       'GET /api/cook/customers': [],
       'GET /api/cook/addresses': [],
+      'GET /api/cook/delivery': cookTerms(),
       'POST /api/cook/orders/31/cancel': { order: { ...order, status: 'cancelled' }, refunded: 0 },
     })
 
@@ -384,6 +391,7 @@ describe('Orders (Buyurtmalar)', () => {
       'GET /api/cook/menus/5/orders': { ...orders, orders: [accepted] },
       'GET /api/cook/customers': [],
       'GET /api/cook/addresses': [],
+      'GET /api/cook/delivery': cookTerms(),
       'POST /api/cook/orders/31/cancel': { order: { ...accepted, status: 'cancelled', paidStatus: 'unpaid', receiptPaid: 0 }, refunded: 65000 },
     })
 
@@ -404,6 +412,7 @@ describe('Orders (Buyurtmalar)', () => {
       'GET /api/cook/menus/5/orders': { ...orders, orders: [paid] },
       'GET /api/cook/customers': [],
       'GET /api/cook/addresses': [itPark],
+      'GET /api/cook/delivery': cookTerms(),
       'GET /api/cook/customers/21/addresses': [],
       'POST /api/cook/orders/31/cancel': { order: { ...paid, status: 'cancelled', paid: 0 }, refunded: 65000 },
     })
@@ -425,6 +434,7 @@ describe('Orders (Buyurtmalar)', () => {
       'GET /api/cook/menus/5/orders': { ...orders, orders: [paid] },
       'GET /api/cook/customers': [],
       'GET /api/cook/addresses': [itPark],
+      'GET /api/cook/delivery': cookTerms(),
       'GET /api/cook/customers/21/addresses': [],
       'PUT /api/cook/orders/31': { order: { ...paid, total: 35000, paid: 35000 }, refunded: 30000 },
     })
@@ -453,6 +463,7 @@ describe('Orders (Buyurtmalar)', () => {
       'GET /api/cook/menus/5/orders': orders,
       'GET /api/cook/customers': [],
       'GET /api/cook/addresses': [itPark],
+      'GET /api/cook/delivery': cookTerms(),
       'GET /api/cook/customers/21/addresses': [],
       'PUT /api/cook/orders/31': { order: { ...order, total: 35000 }, refunded: 0 },
     })
@@ -475,6 +486,7 @@ describe('Orders (Buyurtmalar)', () => {
       'GET /api/cook/menus/5/orders': orders,
       'GET /api/cook/customers': [],
       'GET /api/cook/addresses': [itPark],
+      'GET /api/cook/delivery': cookTerms(),
       'GET /api/cook/customers/21/addresses': [],
       'PUT /api/cook/orders/31': { order: { ...order, total: 95000 } },
     })
@@ -519,6 +531,7 @@ describe('Orders (Buyurtmalar)', () => {
       'GET /api/cook/menus/5/orders': { ...orders, orders: [{ ...order, status: 'preparing', canChange: false }], canAddOrder: false },
       'GET /api/cook/customers': [],
       'GET /api/cook/addresses': [itPark],
+      'GET /api/cook/delivery': cookTerms(),
       'GET /api/cook/customers/21/addresses': [],
     })
 

@@ -269,6 +269,10 @@ export type CustomerDebtDetail = {
   unpaidOrders: UnpaidOrder[]
   payments: CustomerPayment[]
   addresses: PersonalAddress[]
+  /** Cash couriers took from them and the cook has not confirmed yet, still in `debt`. An older API sends neither of the two. */
+  pendingCourierCash?: number
+  /** The same by menu, the oldest first: the menu's courier screen confirms it. */
+  pendingCourierMenus?: { menuId: number; menuDate: string; amount: number }[]
 }
 
 export type PaymentRequest = { clientRequestId: string; amount: number; method: 'cash' | 'card'; note: string | null }

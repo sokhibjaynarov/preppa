@@ -11,10 +11,10 @@ import { Hero, Stat } from '../../ui/display.tsx'
 import { shortDate } from '../customerFormat.ts'
 import { errorText, toNumber } from '../../ui/helpers.ts'
 import { List, Row } from '../../ui/list.tsx'
-import { Alert, Button, Confirm, ErrorText, Field, InlineRow, Loading, Screen, Section, Segmented, Status } from '../../ui/ui.tsx'
+import { Alert, Button, Confirm, ErrorText, Field, InlineRow, LoadError, Loading, Screen, Section, Segmented, Status } from '../../ui/ui.tsx'
 import { useImpersonation } from '../impersonation.ts'
 import { keys, useCustomerDebt, useSave } from '../queries.ts'
-import { useApi } from '../routes.ts'
+import { useApi, useNavigation } from '../routes.ts'
 
 const som = (value: number) => t('sum', { sum: money(value) })
 
@@ -48,6 +48,27 @@ function paymentErrorText(error: Error): string {
     return `${errorText(error)}. ${t('paymentMax', { amount: money(error.body.maxAmount) })}`
   }
   return errorText(error)
+}
+
+/**
+ * What a courier took is confirmed on the courier screen of its menu. Recorded here as well, the same cash would pay for
+ * two orders, so the form says it before the cook types.
+ */
+function CourierCashNote({ detail }: { detail: CustomerDebtDetail }) {
+  const navigation = useNavigation()
+  if (!detail.pendingCourierCash) return null
+  return (
+    <div role="note" className="mb-3 rounded-control bg-warning/10 px-4 py-3">
+      <p>{t('paymentCourierCash', { amount: som(detail.pendingCourierCash) })}</p>
+      <div className="flex flex-wrap gap-x-4">
+        {(detail.pendingCourierMenus ?? []).map((menu) => (
+          <Button key={menu.menuId} variant="link" onClick={() => navigation.push({ name: 'courier', menuId: menu.menuId })}>
+            {t('paymentCourierOpen', { date: shortDate(menu.menuDate, { words: false }) })}
+          </Button>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 /**
@@ -91,7 +112,7 @@ function PaymentForm({ detail }: { detail: CustomerDebtDetail }) {
     },
     {
       done: 'paymentSaved',
-      staleOn: ['payment_already_recorded'],
+      staleOn: ['payment_already_recorded', 'payment_exceeds_debt'],
       failed: (error) => {
         if (!refusedWith(error, 'payment_already_recorded')) return
         // An earlier try was recorded although its answer was lost: what is typed next is another payment.
@@ -114,6 +135,7 @@ function PaymentForm({ detail }: { detail: CustomerDebtDetail }) {
 
   return (
     <Section title={t('paymentTitle')}>
+      <CourierCashNote detail={detail} />
       <form
         onSubmit={(event) => {
           event.preventDefault()
@@ -164,7 +186,7 @@ export function CustomerDebtScreen({ id }: { id: number }) {
   return (
     <Screen title={detail?.firstName ?? t('customersTitle')}>
       {card.isPending && <Loading />}
-      <ErrorText error={card.error} onRetry={() => void card.refetch()} />
+      <LoadError query={card} />
       {detail && (
         <>
           <Hero label={t('customerDebtTotal')} value={detail.debt > 0 ? som(detail.debt) : t('customerNoDebt')}>

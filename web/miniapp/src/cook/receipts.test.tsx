@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client.ts'
@@ -78,9 +78,57 @@ describe('Card receipts (cook)', () => {
     expect(screen.getByText(/bank ilovasida tekshirdingizmi/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Ha, pul tushdi' }))
 
-    expect(calls.filter((call) => call.method === 'POST')).toEqual([{ method: 'POST', path: '/api/cook/orders/31/receipts/9/confirm', body: undefined }])
+    expect(calls.filter((call) => call.method === 'POST')).toEqual([{ method: 'POST', path: '/api/cook/orders/31/receipts/9/confirm', body: { amount: 72000 } }])
     expect(await screen.findByText("To'langan")).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Rad etish' })).not.toBeInTheDocument()
+  })
+
+  it('an order paid in part: shows what is left and confirms that amount', async () => {
+    const user = userEvent.setup()
+    const { api, calls } = fakeApi({
+      'GET /api/cook/orders/31/receipts': view([pending], { paid: 20000 }),
+      [`BLOB ${image}`]: new Blob(['x']),
+      'POST /api/cook/orders/31/receipts/9/confirm': view([{ ...pending, status: 'confirmed', confirmedAmount: 72000 }], { paid: 72000, paidStatus: 'paid', receipt: 'confirmed' }),
+    })
+
+    renderCook(api, route)
+    expect(await screen.findByText("Shundan to'lanmagan: 52 000 so'm")).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: "To'lov qabul qilindi" }))
+    await user.click(screen.getByRole('button', { name: 'Ha, pul tushdi' }))
+
+    await waitFor(() => expect(calls.find((call) => call.method === 'POST')?.body).toEqual({ amount: 52000 }))
+    expect(await screen.findByText("To'langan")).toBeInTheDocument()
+    expect(screen.queryByText(/Shundan to'lanmagan/)).not.toBeInTheDocument()
+  })
+
+  it('the amount changed while the cook looked at the receipt: says so, shows the new one and asks from the start', async () => {
+    const user = userEvent.setup()
+    let total = 72000
+    const { api, calls } = fakeApi({
+      'GET /api/cook/orders/31/receipts': () => view([{ ...pending, amountChanged: total !== 72000 }], { total }),
+      [`BLOB ${image}`]: new Blob(['x']),
+      'POST /api/cook/orders/31/receipts/9/confirm': (body: unknown) => {
+        if ((body as { amount: number }).amount !== 95000) {
+          total = 95000
+          throw new ApiError(409, { code: 'amount_changed', amount: 95000 })
+        }
+        return view([{ ...pending, status: 'confirmed', confirmedAmount: 95000 }], { total, paidStatus: 'paid', receipt: 'confirmed' })
+      },
+    })
+
+    renderCook(api, route)
+    await user.click(await screen.findByRole('button', { name: "To'lov qabul qilindi" }))
+    await user.click(screen.getByRole('button', { name: 'Ha, pul tushdi' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("Summa o'zgardi: 72 000 → 95 000 so'm")
+    expect(screen.getByText("Jami: 95 000 so'm")).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ha, pul tushdi' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: "To'lov qabul qilindi" }))
+    await user.click(screen.getByRole('button', { name: 'Ha, pul tushdi' }))
+    expect(await screen.findByText("To'langan")).toBeInTheDocument()
+    expect(calls.filter((call) => call.method === 'POST').map((call) => call.body)).toEqual([{ amount: 72000 }, { amount: 95000 }])
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('turns a receipt down with the reason, at most 200 characters', async () => {
