@@ -16,13 +16,15 @@ import { List, Row } from '../../ui/list.tsx'
 import { BonusNote, BonusTotals } from '../../ui/bonus.tsx'
 import { countBonuses } from '../../ui/bonusText.ts'
 import { CardDetails } from '../../ui/PaymentCard.tsx'
-import { Button, Loading, Screen, Section, Segmented, TextArea } from '../../ui/ui.tsx'
+import { Alert, Button, Empty, Loading, Screen, Section, Segmented, TextArea } from '../../ui/ui.tsx'
 import { cartLines, cartSubtotal, emptyCart } from '../cart.ts'
 import { AddressPicker } from '../AddressPicker.tsx'
 import { customerKeys, useCustomerAddresses, useCustomerMenu, useCustomerOrder, useMe, useMenuDays } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
 import { addressDetails, addressTitle } from '../../ui/address.ts'
-import { CustomerError } from '../ui.tsx'
+import { useSwapFocus } from '../../ui/focus.ts'
+import { isGone } from '../../ui/helpers.ts'
+import { CustomerError, LoadError } from '../ui.tsx'
 
 /** "Ertaga, 6-dekabr uchun buyurtma · Qabul 11:00 gacha": with menus of several days the customer never orders for the wrong one. */
 function OrderDay({ menu }: { menu: CustomerMenu }) {
@@ -36,12 +38,12 @@ function OrderDay({ menu }: { menu: CustomerMenu }) {
         : t('custOrderForDay', { date: day })
   return (
     <div className="mb-3 flex items-start gap-3 rounded-card bg-tg-button/15 p-3.5">
-      <span className="mt-0.5 text-tg-link" aria-hidden="true">
+      <span className="mt-0.5 text-tg-link-ink" aria-hidden="true">
         <Icon name="calendar" size={22} />
       </span>
       <div className="min-w-0">
         <p className="font-bold">{title}</p>
-        <p className="text-[13px] text-tg-hint">
+        <p className="text-[13px]">
           {t('custOrderUntil', { time: time(menu.deadlineAt) })}
           {menu.deliveryFrom && menu.deliveryTo ? ` · ${t('custDelivery', { from: time(menu.deliveryFrom), to: time(menu.deliveryTo) })}` : ''}
         </p>
@@ -56,16 +58,20 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
   const client = useQueryClient()
   const cart = carts.get(menu.id)
   const [changingAddress, setChangingAddress] = useState(false)
+  const { opener, inside } = useSwapFocus<HTMLHeadingElement>(changingAddress)
   const lines = cartLines(cart, menu)
   const subtotal = cartSubtotal(cart, menu)
   const addresses = useCustomerAddresses(launch.groupRef)
   const editing = useCustomerOrder(cart.editingOrderId)
-  // The address of this order: the one chosen here, else the edited order's own copy, else the profile's default.
+  // The address of this order: the one chosen here, else the edited order's own copy, else the profile's default. A chosen
+  // one that the list does not hold (loading, failed, or deleted meanwhile) is never quietly replaced by another.
   const chosen = cart.addressId !== null ? (addresses.data?.find((candidate) => candidate.id === cart.addressId) ?? null) : null
+  const unknownAddress = cart.addressId !== null && chosen === null
+  const pickingAddress = changingAddress || (unknownAddress && addresses.data !== undefined)
   const kept = cart.editingOrderId !== null ? (editing.data ?? null) : null
   const fallback = me.profile?.address ?? null
   const keptAddress = kept && kept.fulfillment !== 'pickup' && kept.addressId !== null ? { ...kept.address, id: kept.addressId } : null
-  const address = chosen ?? (kept ? (keptAddress ?? fallback) : fallback)
+  const address = unknownAddress ? null : (chosen ?? keptAddress ?? fallback)
   // Step 19: the cook's terms (the same for every address) and how the customer gets the order.
   const terms = me.cook.delivery ?? null
   const pickupOffered = terms?.pickup != null || kept?.fulfillment === 'pickup'
@@ -73,9 +79,11 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
   // Km from the kitchen (the server's, 0.1 km): the chosen address's, else the kept order's, else the default's.
   const distanceKm = chosen ? (chosen.distanceKm ?? null) : keptAddress ? (kept?.deliveryKm ?? null) : (fallback?.distanceKm ?? null)
   const portions = lines.reduce((sum, line) => sum + line.qty, 0)
-  const delivery = terms ? quote(terms, { pickup, distanceKm, subtotal, portions }) : null
+  // No fee (and no total) for an address that is not known yet.
+  const priced = pickup || !unknownAddress
+  const delivery = terms && priced ? quote(terms, { pickup, distanceKm, subtotal, portions }) : null
   const deliveryFee = delivery?.fee ?? 0
-  const hint = terms && !pickup && delivery?.kind !== 'outside' && delivery?.kind !== 'free' ? freeHint(terms, subtotal, portions) : null
+  const hint = terms && delivery && !pickup && delivery.kind !== 'outside' && delivery.kind !== 'free' ? freeHint(terms, subtotal, portions) : null
   const blockedDelivery = !pickup && (delivery?.kind === 'outside' || delivery?.kind === 'needs_point')
   const choosePickup = () => carts.set(menu.id, { ...cart, pickup: true })
   // "Karta" only when the cook has a card to transfer to (an edited card order keeps it); a card left in a new cart
@@ -144,7 +152,8 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
   // What the sets in the cart save against their dishes one by one.
   const setSaving = lines.reduce((sum, line) => sum + line.qty * (menu.items.find((item) => item.id === line.menuItemId)?.saving ?? 0), 0)
 
-  const canSend = lines.length > 0 && (pickup || (address !== null && !blockedDelivery)) && menu.acceptingOrders
+  // A delivery waits for the address list: without it the customer could not see or change where the order goes.
+  const canSend = lines.length > 0 && (pickup || (addresses.data !== undefined && address !== null && !blockedDelivery)) && menu.acceptingOrders
   const label = t(cart.editingOrderId !== null ? 'custSaveChanges' : 'custConfirm', { sum: money(subtotal + deliveryFee) })
   const native = useMainButton(canSend ? { text: label, onClick: send, loading: submit.isPending } : null)
 
@@ -168,7 +177,7 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
                   {item.kind === 'set' && item.components && (
                     <span className="block text-[13px] text-tg-hint">{t('custSetLine', { items: componentsText(item.components) })}</span>
                   )}
-                  <span className="text-[13px] text-tg-hint">
+                  <span className="text-[13px]">
                     {t('sum', { sum: money(item.price) })} × {line.qty}
                   </span>
                   <BonusNote names={item.bonuses} />
@@ -223,7 +232,7 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
             )}
             {delivery?.kind === 'outside' && terms?.maxRadiusKm != null && distanceKm !== null && (
               <div role="alert" className="my-2 grid gap-1 rounded-control bg-tg-danger/10 p-3">
-                <b className="text-tg-danger">{t('custOutsideTitle')}</b>
+                <b className="text-tg-danger-ink">{t('custOutsideTitle')}</b>
                 <p className="text-sm">{t('custOutsideText', { km: km(distanceKm, true), radius: km(terms.maxRadiusKm) })}</p>
                 {pickupOffered && (
                   <Button variant="primary" onClick={choosePickup}>
@@ -237,19 +246,24 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
                 {t('custNeedsPoint')}
               </p>
             )}
-            {!changingAddress && (
-              <Button variant="link" onClick={() => setChangingAddress(true)}>
-                {t('custChangeAddress')}
-              </Button>
-            )}
-            {changingAddress && (
+            {unknownAddress && addresses.data && <Alert text={t('code_address_not_found')} />}
+            {pickingAddress ? (
               <AddressPicker
                 bare
-                current={chosen ?? (keptAddress ? null : fallback)}
+                headingRef={inside}
+                current={chosen ?? (keptAddress || unknownAddress ? null : fallback)}
                 onSelect={(picked) => carts.set(menu.id, { ...cart, addressId: picked.id })}
                 onChosen={() => setChangingAddress(false)}
-                onAddNew={() => navigation.push({ name: 'address-form' })}
+                onAddNew={() => navigation.push({ name: 'address-form', menuId: menu.id })}
               />
+            ) : addresses.isError && !addresses.data ? (
+              <LoadError query={addresses} />
+            ) : address || addresses.data ? (
+              <Button ref={opener} variant="link" onClick={() => setChangingAddress(true)}>
+                {t('custChangeAddress')}
+              </Button>
+            ) : (
+              <Loading />
             )}
           </>
         )}
@@ -282,19 +296,19 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
         ) : delivery?.kind === 'free' ? (
           <p className="font-semibold text-success">{t('custCartDeliveryFree')}</p>
         ) : delivery?.kind === 'fee' ? (
-          <p>{distanceKm !== null && terms?.mode === 'distance' ? t('custCartDeliveryKm', { km: km(distanceKm, true), sum: money(deliveryFee) }) : t('custDeliveryFee', { sum: money(deliveryFee) })}</p>
+          <p>{distanceKm !== null && terms?.mode === 'distance' ? t('custCartDeliveryKm', { km: km(distanceKm, true), sum: t('sum', { sum: money(deliveryFee) }) }) : t('custDeliveryFee', { sum: money(deliveryFee) })}</p>
         ) : null}
         {hint && (
           <div className="my-2">
             <Progress value={hint.progress} max={hint.target} label={t('custFreeProgress')}>
               {hint.portions !== null && hint.progress === portions && hint.target === terms?.freeFromPortions
                 ? t('custFreeLeftPortions', { portions: String(hint.portions) })
-                : t('custFreeLeftSum', { sum: money(hint.sum ?? 0) })}
+                : t('custFreeLeftSum', { sum: t('sum', { sum: money(hint.sum ?? 0) }) })}
             </Progress>
           </div>
         )}
         {setSaving > 0 && <p className="text-success">{t('custSetSaved', { sum: money(setSaving) })}</p>}
-        <p className="mt-3 border-t border-tg-line pt-3 text-xl font-extrabold">{t('totalSum', { sum: money(subtotal + deliveryFee) })}</p>
+        {priced && <p className="mt-3 border-t border-tg-line pt-3 text-xl font-extrabold">{t('totalSum', { sum: money(subtotal + deliveryFee) })}</p>}
       </Section>
       {code !== 'already_ordered' && <CustomerError error={error} onRetry={error && !(error instanceof ApiError) ? send : undefined} />}
       {blockedDelivery && lines.length > 0 && menu.acceptingOrders && (
@@ -323,12 +337,23 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
 
 /** "Savat va tasdiqlash" (SPEC "Mijoz Mini App'i" 3). */
 export function CartScreen({ menuId }: { menuId: number }) {
+  const navigation = useCustomerNavigation()
   const menu = useCustomerMenu(menuId)
   const me = useMe()
+  if (isGone(menu.error)) {
+    return (
+      <Screen title={t('custCartTitle')}>
+        <Empty text={t('custMenuGone')} />
+        <Button block onClick={() => navigation.tab('menu')}>
+          {t('custBackToMenu')}
+        </Button>
+      </Screen>
+    )
+  }
   return (
     <Screen title={t('custCartTitle')}>
       {(menu.isPending || me.isPending) && <Loading />}
-      <CustomerError error={menu.error ?? me.error} />
+      <LoadError query={menu.data ? me : menu} />
       {menu.data && me.data && <CartBody menu={menu.data} me={me.data} />}
     </Screen>
   )

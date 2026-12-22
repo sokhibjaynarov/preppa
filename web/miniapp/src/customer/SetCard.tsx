@@ -34,9 +34,9 @@ export function SetCard({ item, qty, max, readOnly, onChange, onOpen }: Props) {
   }
 
   return (
-    <li className="overflow-hidden rounded-card border-2 border-tg-button/25 bg-tg-section data-sold-out:opacity-60" data-sold-out={soldOut || undefined}>
+    <li className="group overflow-hidden rounded-card border-2 border-tg-button/25 bg-tg-section" data-sold-out={soldOut || undefined}>
       <div className="relative">
-        {photo && <img src={photo} alt="" width={800} height={450} loading="lazy" decoding="async" className="h-35 w-full object-cover" />}
+        {photo && <img src={photo} alt="" width={800} height={450} loading="lazy" decoding="async" className="h-35 w-full object-cover group-data-sold-out:opacity-50" />}
         {saving > 0 && !soldOut && (
           <span
             className={`${photo ? 'absolute top-2 left-2' : 'mx-3.5 mt-3'} inline-flex rounded-full bg-success px-2.5 py-0.5 text-xs font-bold text-tg-bg`}
@@ -62,12 +62,12 @@ export function SetCard({ item, qty, max, readOnly, onChange, onOpen }: Props) {
               {saving > 0 && item.separateSum && (
                 <>
                   {' '}
-                  <s className="text-[13px] text-tg-hint">{t('sum', { sum: money(item.separateSum) })}</s>
+                  <s className="text-[13px]">{t('sum', { sum: money(item.separateSum) })}</s>
                 </>
               )}
             </p>
             <BonusNote names={item.bonuses} />
-            {!soldOut && item.remaining !== null && <p className="text-[13px] text-tg-hint">{t('custLeftCount', { count: String(item.remaining) })}</p>}
+            {!soldOut && item.remaining !== null && <p className="text-[13px]">{t('custLeftCount', { count: String(item.remaining) })}</p>}
             {soldOut && <p className="text-[13px] font-semibold text-tg-danger">{soldOutText(item)}</p>}
           </div>
           {soldOut ? (

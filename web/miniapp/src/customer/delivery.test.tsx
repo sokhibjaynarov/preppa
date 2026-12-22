@@ -1,7 +1,9 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { CustomerAddress, CustomerDeliveryTerms } from '../api/customerTypes.ts'
+import { setLanguage } from '../i18n/index.ts'
+import type { Language } from '../i18n/index.ts'
 import { customerMenu, customerOrder, deliveryTerms, home, itPark, me } from '../test/customerFixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCustomer } from '../test/renderCustomer.tsx'
@@ -25,9 +27,13 @@ const pickedUp = customerOrder({
   total: 30000,
 })
 
-function world(terms: CustomerDeliveryTerms, address: CustomerAddress = near) {
+function world(terms: CustomerDeliveryTerms, address: CustomerAddress = near, language: Language = 'uz') {
   return fakeApi({
-    'GET /api/customer/me': me({ cook: { name: 'Malika opa', photoUrl: null, botUsername: 'malika_bot', delivery: terms }, profile: { id: 9, address, canMessage: true, remindersEnabled: false } }),
+    'GET /api/customer/me': me({
+      cook: { name: 'Malika opa', photoUrl: null, botUsername: 'malika_bot', delivery: terms },
+      user: { firstName: 'Aziz', phone: '+998901234567', language },
+      profile: { id: 9, address, canMessage: true, remindersEnabled: false },
+    }),
     'GET /api/customer/menus/5': plenty,
     'GET /api/customer/addresses': [address, itPark],
     'POST /api/customer/menus/5/orders': { order: pickedUp },
@@ -56,6 +62,8 @@ describe('menu: the delivery terms card (C1)', () => {
 })
 
 describe('cart (C2–C5)', () => {
+  afterEach(() => setLanguage(null))
+
   it('distance: km and fee, what is left to free delivery; the choice sits above the comment', async () => {
     const user = userEvent.setup()
     const { api } = world(distance)
@@ -70,6 +78,20 @@ describe('cart (C2–C5)', () => {
     const choice = screen.getByRole('radiogroup', { name: 'Qanday olasiz?' })
     const comment = screen.getByLabelText(/^Izoh/)
     expect(choice.compareDocumentPosition(comment) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('in English every amount is in UZS, the delivery and what is left to a free one too', async () => {
+    const user = userEvent.setup()
+    const { api } = world(deliveryTerms({ mode: 'distance', baseFee: 10000, perKmFee: 2000, freeFromSubtotal: 100000 }), near, 'en')
+    renderCustomer(api)
+    await user.click(await screen.findByRole('button', { name: 'Plov: add' }))
+    await user.click(screen.getByRole('button', { name: /^Order —/ }))
+    await screen.findByRole('heading', { name: 'Cart' })
+
+    expect(screen.getByText('Delivery: 3.2 km · 16,400 UZS')).toBeInTheDocument()
+    expect(screen.getByText('70,000 UZS more — free delivery')).toBeInTheDocument()
+    expect(screen.getByText('Total: 46,400 UZS')).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent("so'm")
   })
 
   it('a met condition makes it free', async () => {

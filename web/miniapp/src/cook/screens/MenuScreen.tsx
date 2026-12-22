@@ -342,7 +342,7 @@ export function MenuScreen({ id, groupIds }: { id: number; groupIds?: number[] }
         <Section>
           <div role="alert" className="rounded-control bg-warning/15 px-4 py-3">
             <b className="block">{t('draftNoItemsTitle')}</b>
-            <p className="mt-1 text-sm text-tg-hint">{t(empty ? 'draftNoItemsHint' : 'draftArchivedItemsHint')}</p>
+            <p className="mt-1 text-sm">{t(empty ? 'draftNoItemsHint' : 'draftArchivedItemsHint')}</p>
           </div>
         </Section>
       )}

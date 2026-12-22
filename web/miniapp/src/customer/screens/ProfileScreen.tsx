@@ -9,7 +9,7 @@ import { StatusPill } from '../../ui/display.tsx'
 import { Button, Check, Confirm, Field, Loading, Screen, Section, Select, Status } from '../../ui/ui.tsx'
 import { customerKeys, useCustomerAddresses, useMe } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
-import { CustomerError } from '../ui.tsx'
+import { CustomerError, LoadError } from '../ui.tsx'
 
 /**
  * "Manzillarim": the customer's own addresses (add, edit, deactivate) and the shared ones they may use (their default
@@ -34,7 +34,8 @@ function Addresses({ readOnly }: { readOnly: boolean }) {
   return (
     <Section title={t('custAddressesTitle')} labelled>
       {addresses.isPending && <Loading />}
-      <CustomerError error={addresses.error ?? makeDefault.error ?? deactivate.error} onRetry={addresses.error ? () => void addresses.refetch() : undefined} />
+      <LoadError query={addresses} />
+      <CustomerError error={makeDefault.error ?? deactivate.error} />
       <ul aria-label={t('custAddressesTitle')} className="divide-y divide-tg-line">
         {addresses.data?.map((address) => (
           <li key={address.id} className="grid gap-1 py-3">
@@ -109,7 +110,7 @@ function ProfileForm({ me }: { me: CustomerMe }) {
           )}
         </form>
         <p>
-          {t('phone')}: {me.user.phone ?? <span className="text-tg-hint">{t('custPhoneNotVerified')}</span>}
+          {t('phone')}: {me.user.phone ?? t('custPhoneNotVerified')}
         </p>
       </Section>
       <Addresses readOnly={readOnly} />
@@ -144,7 +145,7 @@ export function ProfileScreen() {
   return (
     <Screen title={t('custProfileTitle')}>
       {me.isPending && <Loading />}
-      <CustomerError error={me.error} onRetry={() => void me.refetch()} />
+      <LoadError query={me} />
       {me.data && <ProfileForm me={me.data} />}
     </Screen>
   )

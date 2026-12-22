@@ -14,6 +14,11 @@ export function errorText(error: unknown): string {
   return t('error')
 }
 
+/** The server's answer is that this is no longer there: a retry changes nothing, and old data must not stay on screen. */
+export function isGone(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404
+}
+
 function hasKey(key: string): key is MessageKey {
   return t(key as MessageKey) !== key
 }
@@ -29,11 +34,11 @@ export type ButtonVariant = 'primary' | 'secondary' | 'soft' | 'danger' | 'link'
 
 const buttonVariants: Record<ButtonVariant, string> = {
   primary: 'w-full bg-tg-button px-4 text-tg-button-text',
-  secondary: 'bg-tg-button/15 px-4 text-tg-link',
-  soft: 'bg-tg-section px-4 text-tg-link',
-  danger: 'bg-tg-danger/12 px-4 text-tg-danger',
-  link: '-mx-1 bg-transparent px-1 text-tg-link',
-  'danger-link': '-mx-1 bg-transparent px-1 text-tg-danger',
+  secondary: 'bg-tg-button/15 px-4 text-tg-link-ink',
+  soft: 'bg-tg-section px-4 text-tg-link-ink',
+  danger: 'bg-tg-danger/12 px-4 text-tg-danger-ink',
+  link: '-mx-1 bg-transparent px-1 text-tg-link-ink',
+  'danger-link': '-mx-1 bg-transparent px-1 text-tg-danger-ink',
 }
 
 /** The classes of `Button`, for a link styled as one. */

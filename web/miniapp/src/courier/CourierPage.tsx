@@ -11,6 +11,7 @@ import type { MapMarker } from '../map/MapView.tsx'
 import { addressDetails } from '../ui/address.ts'
 import { StatusPill } from '../ui/display.tsx'
 import { buttonClass, errorText, toNumber } from '../ui/helpers.ts'
+import { StaleNote } from '../ui/StaleNote.tsx'
 import { Alert, Button, Confirm, Field, InlineRow, Loading, Section, Segmented } from '../ui/ui.tsx'
 import { rowGap } from '../ui/tokens.ts'
 import { googleDirectionsUrl, googleSearchUrl, yandexNaviUrl, yandexSearchUrl } from './mapLinks.ts'
@@ -96,7 +97,9 @@ export function CourierPage({ api }: { api: ApiClient }) {
     )
   }
 
-  if (page.error) {
+  // The error screen only with nothing to show: a failed refresh keeps the stops, the phones and what was typed (`StaleNote`).
+  if (!page.data) {
+    if (!page.error) return <Loading />
     return (
       <main className="mx-auto max-w-160 p-4">
         <Alert text={errorText(page.error)} onRetry={() => void page.refetch()} />
@@ -104,7 +107,6 @@ export function CourierPage({ api }: { api: ApiClient }) {
     )
   }
 
-  if (!page.data) return <Loading />
   const data = page.data
   const run = (next: Action) => {
     if (!action.isPending) action.mutate(next)
@@ -118,7 +120,7 @@ export function CourierPage({ api }: { api: ApiClient }) {
   )
 
   return (
-    <main lang={choice ?? data.language} className="mx-auto max-w-160 p-4">
+    <main lang={choice ?? data.language} className="mx-auto max-w-160 px-4 pt-4 pb-[calc(72px+env(safe-area-inset-bottom))]">
       <header className="mb-3">
         <h1 className="text-[26px] leading-tight font-extrabold">{t('courierTitle')}</h1>
         <p className="text-tg-hint">
@@ -158,6 +160,7 @@ export function CourierPage({ api }: { api: ApiClient }) {
       {data.stops.map((stop, index) => (
         <Stop key={stop.addressId} stop={stop} number={index + 1} busy={action.isPending} run={run} error={errorAt(stop.addressId)} />
       ))}
+      <StaleNote />
     </main>
   )
 }
@@ -245,7 +248,9 @@ function Stop({ stop, number, busy, run, error }: { stop: CourierStop; number: n
 }
 
 function OrderRow({ order, addressId, busy, run }: { order: CourierOrder; addressId: number; busy: boolean; run: (action: Action) => void }) {
-  const [amount, setAmount] = useState(() => money(order.marked ?? order.remaining))
+  // What the courier typed stays through a refresh; the field follows the server again once another amount is marked.
+  const [typed, setTyped] = useState<{ text: string; marked: number | null } | null>(null)
+  const amount = typed && typed.marked === order.marked ? typed.text : money(order.marked ?? order.remaining)
   // One id per amount sent: a retry (lost answer) resends it, so the server keeps one payment.
   const request = useRef<{ amount: number; id: string } | null>(null)
   const takeCash = () => {
@@ -263,8 +268,8 @@ function OrderRow({ order, addressId, busy, run }: { order: CourierOrder; addres
         {order.status === 'delivered' && <StatusPill tone="success">{t('order_delivered')}</StatusPill>}
       </div>
       <p className="break-words">{order.lines.map((line) => `${line.name} × ${line.qty}`).join(', ')}</p>
-      {!order.cash && <p className="text-tg-hint">{t('courierNoCash')}</p>}
-      {order.marked !== null && <p className="text-tg-hint">{t('courierMarked', { sum: money(order.marked) })}</p>}
+      {!order.cash && <p>{t('courierNoCash')}</p>}
+      {order.marked !== null && <p>{t('courierMarked', { sum: money(order.marked) })}</p>}
       {order.cash && order.remaining > 0 && (
         <InlineRow
           action={
@@ -278,7 +283,7 @@ function OrderRow({ order, addressId, busy, run }: { order: CourierOrder; addres
             label={t('courierCashLabel', { name: order.customerName })}
             inputMode="numeric"
             value={amount}
-            onChange={(event) => setAmount(event.target.value)}
+            onChange={(event) => setTyped({ text: event.target.value, marked: order.marked })}
           />
         </InlineRow>
       )}

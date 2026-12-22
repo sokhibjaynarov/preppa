@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CustomerAddress, CustomerDeliveryTerms, CustomerMe } from '../api/customerTypes.ts'
@@ -147,6 +147,27 @@ describe('customer onboarding', () => {
 
     expect(await screen.findByRole('heading', { name: 'Savat' })).toBeInTheDocument()
     expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ addressId: 4, group: groupRef })
+  })
+
+  it('each step takes the focus to its heading: the button that led there is gone', async () => {
+    const user = userEvent.setup()
+    const { api } = server([itPark, bank])
+    renderCustomer(api, { menuId: 5, groupRef })
+
+    await user.click(await screen.findByRole('button', { name: "Plov: qo'shish" }))
+    await user.click(screen.getByRole('button', { name: /Buyurtma berish/ }))
+    const phone = await screen.findByRole('button', { name: 'Telefon raqamni yuborish' })
+    const title = () => screen.getByRole('heading', { name: 'Birinchi kirish', level: 1 })
+    expect(title()).toHaveFocus()
+
+    act(() => phone.focus())
+    await user.keyboard('{Enter}')
+    await screen.findByRole('button', { name: /Bank/ }, { timeout: 3000 })
+    expect(title()).toHaveFocus()
+
+    act(() => screen.getByRole('button', { name: "Yangi manzil qo'shish" }).focus())
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('heading', { name: 'Yangi manzil' })).toHaveFocus()
   })
 
   it("without a group: a point on the map and the customer's own address, then the cart", async () => {

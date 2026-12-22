@@ -4,6 +4,8 @@ import { ApiError, createApiClient } from './api/client.ts'
 import type { ApiClient } from './api/client.ts'
 import type { ImpersonationInfo, MiniAppSession } from './auth/authApi.ts'
 import { readBotId, readStartParam } from './auth/launchParams.ts'
+import { renewableToken, renewingClient } from './auth/renewal.ts'
+import type { Renewal } from './auth/renewal.ts'
 import { useAuth } from './auth/useAuth.ts'
 import type { AuthErrorReason } from './auth/useAuth.ts'
 import { ImpersonationContext, endsOnUnauthorized, readOnlyApi } from './cook/impersonation.ts'
@@ -29,35 +31,38 @@ const errorKeys: Record<AuthErrorReason, MessageKey> = {
 
 type PreviewSession = { token: string; expiresAt: string }
 
+const openPreview = (cookApi: ApiClient) => cookApi.post<PreviewSession>('/api/auth/miniapp/preview')
+
 /**
  * The cook's "Mijoz ko'rinishi": a separate, read-only customer session (`POST /api/auth/miniapp/preview`, asked with
  * the cook's token). The cook's own token is not a customer session; the server refuses every customer write of the
- * preview token (403 `cook_preview`). A fresh session each time the view opens.
+ * preview token (403 `cook_preview`). A fresh session each time the view opens. It runs out together with the cook's
+ * token: a 401 asks for another one, and that request renews the cook's own session first.
  */
 function CustomerPreview({
   cookApi,
   launch,
   botId,
   onExit,
-  onOwnerChanged,
+  onOver,
 }: {
   cookApi: ApiClient
   launch: CustomerLaunch
   botId: number | null
   onExit: () => void
-  onOwnerChanged: () => void
+  onOver: (error: ApiError) => void
 }) {
   const session = useQuery({
     queryKey: ['preview-session'],
-    queryFn: () => cookApi.post<PreviewSession>('/api/auth/miniapp/preview'),
+    queryFn: () => openPreview(cookApi),
     staleTime: Infinity,
     gcTime: 0,
     retry: false,
   })
   const token = session.data?.token
   const previewApi = useMemo(
-    () => (token ? endsOnUnauthorized(createApiClient(token), onOwnerChanged, OWNER_CHANGED) : null),
-    [token, onOwnerChanged],
+    () => (token ? renewingClient(renewableToken(token, async () => ({ token: (await openPreview(cookApi)).token })), onOver) : null),
+    [token, cookApi, onOver],
   )
 
   if (session.error) {
@@ -77,24 +82,28 @@ function CustomerPreview({
 /** 401 code of a cook token whose user no longer owns the cook ("Egasini bo'shatish" in the admin panel). */
 const OWNER_CHANGED = 'cook_owner_changed'
 
-function SignedIn({ token, isCook }: { token: string; isCook: boolean }) {
+const cannotRenew = (): Promise<Renewal> => Promise.resolve('refused')
+
+/**
+ * A signed-in person. A token that has run out is renewed under the screens; when it cannot be, the session is over and
+ * nothing loaded stays on screen. Someone who is no longer the cook's owner is signed in again as what they are now
+ * (`AuthProvider` then starts this over with the new session).
+ */
+function SignedIn({ session, renew = cannotRenew }: { session: MiniAppSession; renew?: () => Promise<Renewal> }) {
+  const isCook = session.roles.includes('cook')
   const [queryClient] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 5_000 } } }))
-  const [ownerChanged, setOwnerChanged] = useState(false)
-  const onOwnerChanged = useCallback(() => setOwnerChanged(true), [])
-  const api = useMemo(
-    () => (isCook ? endsOnUnauthorized(createApiClient(token), onOwnerChanged, OWNER_CHANGED) : createApiClient(token)),
-    [token, isCook, onOwnerChanged],
-  )
+  const [over, setOver] = useState<MessageKey | null>(null)
+  const onOver = useCallback((error: ApiError) => setOver(error.code === OWNER_CHANGED ? 'code_cook_owner_changed' : 'sessionExpired'), [])
+  const api = useMemo(() => renewingClient(renewableToken(session.token, renew), onOver), [session.token, renew, onOver])
   const [botId] = useState(() => readBotId(window.location.search))
   const [launch] = useState(() => parseLaunch(window.location.search, readStartParam(), botId))
   const [preview, setPreview] = useState(false)
 
   useEffect(() => {
-    if (ownerChanged) queryClient.clear()
-  }, [ownerChanged, queryClient])
+    if (over) queryClient.clear()
+  }, [over, queryClient])
 
-  // The panel's data is no longer theirs: nothing loaded stays on screen; reopening signs them in as what they are now.
-  if (ownerChanged) return <Notice text={t('code_cook_owner_changed')} />
+  if (over) return <Notice text={t(over)} />
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -102,7 +111,7 @@ function SignedIn({ token, isCook }: { token: string; isCook: boolean }) {
         {!isCook ? (
           <CustomerApp api={api} launch={launch} botId={botId} />
         ) : preview ? (
-          <CustomerPreview cookApi={api} launch={launch} botId={botId} onExit={() => setPreview(false)} onOwnerChanged={onOwnerChanged} />
+          <CustomerPreview cookApi={api} launch={launch} botId={botId} onExit={() => setPreview(false)} onOver={onOver} />
         ) : (
           <CookApp api={api} initialRoute={cookLaunchRoutes(launch.page)} onCustomerPreview={() => setPreview(true)} />
         )}
@@ -162,13 +171,18 @@ function Impersonating({ session, info }: { session: MiniAppSession; info: Imper
   )
 }
 
-function Notice({ text, status = 'alert' }: { text: string; status?: 'alert' | 'status' }) {
+function Notice({ text, status = 'alert', onRetry }: { text: string; status?: 'alert' | 'status'; onRetry?: () => void }) {
   return (
     <main className="mx-auto grid max-w-160 gap-3 p-4">
       <h1 className="text-[26px] font-extrabold">Preppa</h1>
       <p role={status} className={status === 'alert' ? 'text-tg-danger' : 'text-tg-hint'}>
         {text}
       </p>
+      {onRetry && (
+        <Button variant="primary" onClick={onRetry}>
+          {t('retryLoad')}
+        </Button>
+      )}
     </main>
   )
 }
@@ -181,9 +195,9 @@ export function App() {
     return impersonation ? (
       <Impersonating session={auth.session} info={impersonation} />
     ) : (
-      <SignedIn token={auth.session.token} isCook={auth.session.roles.includes('cook')} />
+      <SignedIn key={auth.session.token} session={auth.session} renew={auth.renew} />
     )
   }
 
-  return auth.status === 'loading' ? <Notice text={t('loading')} status="status" /> : <Notice text={t(errorKeys[auth.reason])} />
+  return auth.status === 'loading' ? <Notice text={t('loading')} status="status" /> : <Notice text={t(errorKeys[auth.reason])} onRetry={auth.retry} />
 }

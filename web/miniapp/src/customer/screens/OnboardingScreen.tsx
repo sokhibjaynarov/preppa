@@ -5,13 +5,14 @@ import { useSave } from '../../api/useSave.ts'
 import { readFirstName } from '../../auth/launchParams.ts'
 import { t } from '../../i18n/index.ts'
 import { askPhoneAccess, askWriteAccess } from '../../telegram/sdk.ts'
+import { focusHeading } from '../../ui/focus.ts'
 import { Button, Loading, Screen, Section, Status } from '../../ui/ui.tsx'
 import { AddressForm } from '../AddressForm.tsx'
 import { AddressPicker } from '../AddressPicker.tsx'
 import { customerKeys, timing, useMe } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
 import { readSession, writeSession } from '../storage.ts'
-import { CustomerError } from '../ui.tsx'
+import { CustomerError, LoadError } from '../ui.tsx'
 
 type PhoneState = 'idle' | 'waiting' | 'timeout' | 'cancelled' | 'unavailable'
 
@@ -130,7 +131,9 @@ function AddressStep({ onDone, onPickup }: { onDone: () => void; onPickup: (() =
     return (
       <>
         {pickup}
-        <h2 className="mb-2 text-lg font-extrabold">{t('custNewAddressTitle')}</h2>
+        <h2 ref={focusHeading} className="mb-2 text-lg font-extrabold">
+          {t('custNewAddressTitle')}
+        </h2>
         <AddressForm onSaved={onDone} />
       </>
     )
@@ -181,7 +184,7 @@ export function OnboardingScreen({ menuId }: { menuId: number }) {
 
   let step
   if (preview) step = <Status text={t('code_cook_preview')} />
-  else if (!data) step = me.error ? <CustomerError error={me.error} onRetry={() => void me.refetch()} /> : <Loading />
+  else if (!data) step = me.error ? <LoadError query={me} /> : <Loading />
   else if (!data.phoneVerified) step = <PhoneStep me={data} onPoll={setPolling} />
   else if (!data.profile) step = <ProfileStep />
   else if (!address && !addressDone && !pickupOnly) step = <AddressStep onDone={finishAddress} onPickup={pickupOffered ? choosePickup : null} />
@@ -189,5 +192,10 @@ export function OnboardingScreen({ menuId }: { menuId: number }) {
   else if (!writeAsked && !data.profile.canMessage) step = <WriteAccessStep onDone={finishWrite} />
   else step = <Loading />
 
-  return <Screen title={t('custOnboardingTitle')}>{step}</Screen>
+  // The phone and the address are two screens to the customer: with the key, the second one takes the focus as well.
+  return (
+    <Screen key={data?.phoneVerified ? 'address' : 'phone'} title={t('custOnboardingTitle')}>
+      {step}
+    </Screen>
+  )
 }

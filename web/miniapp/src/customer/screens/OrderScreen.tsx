@@ -15,7 +15,7 @@ import { ReceiptSection } from '../ReceiptSection.tsx'
 import { BonusNote, BonusTotals } from '../../ui/bonus.tsx'
 import { countBonuses } from '../../ui/bonusText.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
-import { CustomerError } from '../ui.tsx'
+import { CustomerError, LoadError } from '../ui.tsx'
 
 const steps: OrderStatus[] = ['accepted', 'preparing', 'on_the_way', 'delivered']
 
@@ -30,7 +30,7 @@ function StatusSteps({ status }: { status: OrderStatus }) {
           key={step}
           data-done={index <= reached}
           aria-current={index === reached ? 'step' : undefined}
-          className="flex items-center gap-3 text-tg-hint data-[done=true]:text-tg-text aria-[current=step]:font-bold"
+          className="flex items-center gap-3 aria-[current=step]:font-bold"
         >
           <span className="sr-only">{t(index <= reached ? 'stepDone' : 'stepNotDone')}: </span>
           <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-full ${index <= reached ? 'bg-success text-tg-bg' : 'bg-tg-line'}`}>
@@ -144,7 +144,7 @@ export function OrderScreen({ id, notice }: { id: number; notice?: 'placed' }) {
   return (
     <Screen title={t('orderTitle', { id: String(id) })}>
       {order.isPending && <Loading />}
-      <CustomerError error={order.error} onRetry={() => void order.refetch()} />
+      <LoadError query={order} />
       {order.data && <OrderBody order={order.data} notice={notice} />}
     </Screen>
   )

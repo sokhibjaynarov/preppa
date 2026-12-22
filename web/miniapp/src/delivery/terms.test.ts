@@ -71,6 +71,17 @@ describe('summaryLines: the plain-language terms (cook preview and customer menu
       'Pickup available — free.',
     ])
   })
+
+  it("an amount has the language's own currency", () => {
+    const fixed = terms({ mode: 'fixed', fixedFee: 8000, freeFromSubtotal: 100000, freeWithinKm: 2 })
+    const distance = terms({ mode: 'distance', baseFee: 10000, perKmFee: 2000 })
+    setLanguage('ru')
+    expect(summaryLines(fixed)).toEqual(['Доставка: 8 000 сум.', 'От 100 000 сум или в пределах 2 км — доставка бесплатно.'])
+    expect(summaryLines(distance)).toEqual(['Доставка: 10 000 сум + 2 000 сум за каждый км.'])
+    setLanguage('en')
+    expect(summaryLines(fixed)).toEqual(['Delivery: 8,000 UZS.', 'From 100,000 UZS or within 2 km — free delivery.'])
+    expect(summaryLines(distance)).toEqual(['Delivery: 10,000 UZS + 2,000 UZS per km.'])
+  })
 })
 
 describe('freeHint: what is left to free delivery', () => {

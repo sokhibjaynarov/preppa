@@ -1,18 +1,20 @@
 import { useId, useRef, useState } from 'react'
-import type { ChangeEvent, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
+import type { ChangeEvent, InputHTMLAttributes, ReactNode, Ref, SelectHTMLAttributes } from 'react'
 import { date as formatDate } from '../format.ts'
 import { currentLanguage, t } from '../i18n/index.ts'
+import { useHeadingFallback, useScreenHeading, useSwapFocus } from './focus.ts'
 import { buttonClass, errorText } from './helpers.ts'
 import type { ButtonVariant } from './helpers.ts'
 import { Icon } from './Icon.tsx'
 import { controlBox, fieldGap, rowGap } from './tokens.ts'
 
-/** One screen: a level-1 heading and its content. */
+/** One screen: a level-1 heading and its content. Opened from another screen, its heading takes the focus. */
 export function Screen({ title, children, actions }: { title: string; children: ReactNode; actions?: ReactNode }) {
+  const heading = useScreenHeading()
   return (
     <section aria-labelledby="screen-title">
       <header className="mb-4 flex flex-wrap items-end justify-between gap-2">
-        <h1 id="screen-title" className="text-[26px] leading-tight font-extrabold">
+        <h1 ref={heading} tabIndex={-1} id="screen-title" className="text-[26px] leading-tight font-extrabold">
           {title}
         </h1>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -70,11 +72,12 @@ type ButtonProps = {
   block?: boolean
   /** The accessible name when the visible text alone is ambiguous ("Tahrirlash" in a list). */
   label?: string
+  ref?: Ref<HTMLButtonElement>
 }
 
-export function Button({ children, onClick, variant = 'secondary', type = 'button', disabled, busy, block, label }: ButtonProps) {
+export function Button({ children, onClick, variant = 'secondary', type = 'button', disabled, busy, block, label, ref }: ButtonProps) {
   return (
-    <button type={type} className={buttonClass(variant, block)} onClick={onClick} disabled={disabled || busy} aria-busy={busy || undefined} aria-label={label}>
+    <button ref={ref} type={type} className={buttonClass(variant, block)} onClick={onClick} disabled={disabled || busy} aria-busy={busy || undefined} aria-label={label}>
       {children}
     </button>
   )
@@ -84,7 +87,7 @@ export function Button({ children, onClick, variant = 'secondary', type = 'butto
  * `min-w-0 max-w-full` with `w-full`: iOS WebKit gives selects and inputs an intrinsic width (the longest option, the
  * widest date) that a bare `w-full` does not override inside a grid or flex parent; the field then sticks out of its card.
  */
-export const control = `${controlBox} block w-full min-w-0 max-w-full border border-tg-line bg-tg-bg px-3 py-2 text-base text-tg-text`
+export const control = `${controlBox} block w-full min-w-0 max-w-full border border-tg-control bg-tg-bg px-3 py-2 text-base text-tg-text`
 
 function FieldShell({ id, label, hint, error, flush, children }: { id: string; label: string; hint?: string; error?: string; flush?: boolean; children: ReactNode }) {
   return (
@@ -253,7 +256,7 @@ export function ErrorText({ error, onRetry }: { error: unknown; onRetry?: () => 
 /** A failure in words, with an optional retry. */
 export function Alert({ text, onRetry }: { text: string; onRetry?: () => void }) {
   return (
-    <div role="alert" className="my-3 flex flex-wrap items-center gap-2 rounded-control bg-tg-danger/10 px-4 py-3 text-tg-danger">
+    <div role="alert" className="my-3 flex flex-wrap items-center gap-2 rounded-control bg-tg-danger/10 px-4 py-3 text-tg-danger-ink">
       <span className="min-w-0 flex-1 break-words">{text}</span>
       {onRetry && (
         <Button variant="link" onClick={onRetry}>
@@ -264,7 +267,11 @@ export function Alert({ text, onRetry }: { text: string; onRetry?: () => void })
   )
 }
 
-/** Two-step confirmation for a destructive or irreversible action (`tone="neutral"`: irreversible but not destructive, e.g. a message to the customer). */
+/**
+ * Two-step confirmation for a destructive or irreversible action (`tone="neutral"`: irreversible but not destructive, e.g. a
+ * message to the customer). The question opens in the button's place, on its safe answer, which comes first; closed without
+ * an answer (Escape too), the focus is back on the button.
+ */
 export function Confirm({
   label,
   confirmLabel,
@@ -287,27 +294,52 @@ export function Confirm({
   primary?: boolean
 }) {
   const [asking, setAsking] = useState(false)
+  const { opener, inside } = useSwapFocus<HTMLButtonElement>(asking)
+  const question = useHeadingFallback<HTMLDivElement>()
+  const hintId = useId()
   const danger = tone === 'danger'
   if (!asking) {
     return compactLabel ? (
-      <Button variant="danger-link" label={label} onClick={() => setAsking(true)}>
+      <Button ref={opener} variant="danger-link" label={label} onClick={() => setAsking(true)}>
         {compactLabel}
       </Button>
     ) : (
-      <Button variant={danger ? 'danger' : primary ? 'primary' : 'secondary'} block onClick={() => setAsking(true)}>
+      <Button ref={opener} variant={danger ? 'danger' : primary ? 'primary' : 'secondary'} block onClick={() => setAsking(true)}>
         {label}
       </Button>
     )
   }
 
+  const confirm = () => {
+    // The button is disabled while it works, and a disabled button loses the focus to the page start.
+    question.current?.focus()
+    onConfirm()
+  }
+
   return (
-    <div className={`grid gap-2 rounded-control p-3 ${danger ? 'bg-tg-danger/10' : 'bg-tg-button/10'}`} role="group" aria-label={label}>
-      {hint && <p className="text-sm">{hint}</p>}
+    <div
+      ref={question}
+      tabIndex={-1}
+      className={`grid gap-2 rounded-control p-3 ${danger ? 'bg-tg-danger/10' : 'bg-tg-button/10'}`}
+      role="group"
+      aria-label={label}
+      aria-describedby={hint ? hintId : undefined}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') setAsking(false)
+      }}
+    >
+      {hint && (
+        <p id={hintId} className="text-sm">
+          {hint}
+        </p>
+      )}
       <div className={`grid grid-cols-2 ${rowGap}`}>
-        <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} busy={busy}>
+        <Button ref={inside} onClick={() => setAsking(false)}>
+          {t('cancel')}
+        </Button>
+        <Button variant={danger ? 'danger' : 'primary'} onClick={confirm} busy={busy}>
           {confirmLabel}
         </Button>
-        <Button onClick={() => setAsking(false)}>{t('cancel')}</Button>
       </div>
     </div>
   )
@@ -332,7 +364,7 @@ export function PhotoPicker({ label, url, alt, onFile, busy }: { label: string; 
           {url ? (
             <img src={url} alt={alt} width={96} height={96} loading="lazy" decoding="async" className="size-24 rounded-card object-cover" />
           ) : (
-            <span className="grid size-24 place-items-center rounded-card border-2 border-dashed border-tg-line text-tg-hint">
+            <span className="grid size-24 place-items-center rounded-card border-2 border-dashed border-tg-control text-tg-hint">
               <Icon name="plus" size={28} />
             </span>
           )}
@@ -393,9 +425,10 @@ export function TimeRange({
   )
 }
 
-export function Status({ text }: { text: string | null }) {
+/** `inverse` sits on a `Hero`. */
+export function Status({ text, inverse = false }: { text: string | null; inverse?: boolean }) {
   return (
-    <p role="status" className="mb-3 rounded-control bg-tg-button/10 px-4 py-3 empty:hidden">
+    <p role="status" className={`mb-3 rounded-control px-4 py-3 empty:hidden ${inverse ? 'bg-tg-hero-tint' : 'bg-tg-button/10'}`}>
       {text}
     </p>
   )
@@ -403,7 +436,10 @@ export function Status({ text }: { text: string | null }) {
 
 type SegmentedProps<T extends string> = { label: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void }
 
-/** A short choice as big side-by-side buttons (native radios): one tap, no drop-down. */
+/**
+ * A short choice as big side-by-side buttons (native radios): one tap, no drop-down. The picked one has a thin outline in
+ * the color of its text: in some dark themes the button color alone hardly differs from the grey track.
+ */
 export function Segmented<T extends string>({ label, value, options, onChange }: SegmentedProps<T>) {
   const name = useId()
   return (
@@ -413,7 +449,7 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
         {options.map((option) => (
           <label
             key={option.value}
-            className={`grid cursor-pointer place-items-center px-1 text-sm font-semibold has-checked:bg-tg-button has-checked:text-tg-button-text has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-tg-link ${controlBox}`}
+            className={`grid cursor-pointer place-items-center px-1 text-sm font-semibold has-checked:bg-tg-button has-checked:text-tg-button-text has-checked:shadow-sm has-checked:ring-1 has-checked:ring-tg-button-text has-focus-visible:outline-2 has-focus-visible:outline-tg-link ${controlBox}`}
           >
             <input type="radio" className="sr-only" name={name} value={option.value} checked={option.value === value} onChange={() => onChange(option.value)} />
             {option.label}

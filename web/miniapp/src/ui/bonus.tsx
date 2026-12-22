@@ -20,7 +20,7 @@ export function BonusBanner({ names }: { names: string[] | null }) {
         <Icon name="plus" size={18} />
       </span>
       <p className="min-w-0 text-[15px] break-words">
-        <span className="text-tg-hint">{t('bonusPortion')} </span>
+        {t('bonusPortion')}{' '}
         <b>{names.join(', ')}</b>
       </p>
     </section>
@@ -71,11 +71,11 @@ export function BonusChips({ label, options, value, onChange, max }: { label: st
               if (on) onChange(value.filter((id) => id !== option.id))
               else if (max === undefined || value.length < max) onChange(options.filter((candidate) => candidate.id === option.id || value.includes(candidate.id)).map((candidate) => candidate.id))
             }}
-            className={'inline-flex min-h-9 items-center gap-1 rounded-full border px-3 text-sm font-semibold ' + (on ? 'border-tg-button bg-tg-button text-tg-button-text' : 'border-tg-line bg-tg-section text-tg-text')}
+            className={'inline-flex min-h-9 items-center gap-1 rounded-full border px-3 text-sm font-semibold ' + (on ? 'border-tg-button bg-tg-button text-tg-button-text' : 'border-tg-control bg-tg-section text-tg-text')}
           >
             {on && <Icon name="check" size={14} />}
             {option.name}
-            {option.archived && <span className="text-[12px] font-normal opacity-80"> · {t('bonusArchivedChip')}</span>}
+            {option.archived && <span className="text-[12px] font-normal"> · {t('bonusArchivedChip')}</span>}
           </button>
         )
       })}

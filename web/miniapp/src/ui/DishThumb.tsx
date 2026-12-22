@@ -11,7 +11,7 @@ export function DishThumb({ name, url, size = 'lg' }: { name: string; url: strin
   if (url) return <img src={url} alt="" width={size === 'lg' ? 56 : 48} height={size === 'lg' ? 56 : 48} loading="lazy" decoding="async" className={`${box} object-cover`} />
   const initial = Array.from(name.trim())[0]?.toUpperCase()
   return (
-    <span aria-hidden="true" className={`${box} grid place-items-center bg-tg-button/15 text-xl font-bold text-tg-link`}>
+    <span aria-hidden="true" className={`${box} grid place-items-center bg-tg-button/15 text-xl font-bold text-tg-link-ink`}>
       {initial ?? <Icon name="dish" />}
     </span>
   )
