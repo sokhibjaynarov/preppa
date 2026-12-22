@@ -184,7 +184,7 @@ test('customer: the orders with the balance, an order, the profile and all dishe
   await page.getByRole('button', { name: /Plov × 2/ }).first().click()
   await expect(page.getByText('Summa mos emas').first()).toBeVisible()
   await page.getByRole('button', { name: 'Buyurtmani bekor qilish' }).click()
-  await expect(page.getByRole('button', { name: 'Bekor', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: "Yo'q", exact: true })).toBeVisible()
   await expectReadable(page, 'an order')
 
   await page.getByRole('button', { name: 'Profil' }).click()
@@ -239,7 +239,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.goto('/c/AbCdEfGhIjKlMnOpQrStUvWxYz012-_9')
     await expect(page.getByText('Domofon 12')).toBeVisible()
     await page.getByRole('button', { name: 'Butun manzil yetkazildi' }).click()
-    await expect(page.getByRole('button', { name: 'Bekor', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: "Yo'q", exact: true })).toBeVisible()
     expect(await weakSpots(page)).toEqual([])
     // The app's own blue, not the browser's link color (violet in Chrome's dark mode).
     await expect(page.getByRole('link', { name: /Google/ })).toHaveCSS('color', colorScheme === 'dark' ? 'rgb(127, 190, 245)' : 'rgb(25, 90, 143)')

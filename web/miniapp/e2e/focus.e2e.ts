@@ -48,7 +48,7 @@ test('a question opens on its safe answer and gives the focus back', async ({ pa
   await expect(page.getByRole('heading', { level: 1, name: /40/ })).toBeFocused()
 
   await press(page, 'Buyurtmani bekor qilish')
-  await expect(page.getByRole('button', { name: 'Bekor', exact: true })).toBeFocused()
+  await expect(page.getByRole('button', { name: "Yo'q", exact: true })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Buyurtmani bekor qilish' })).toBeFocused()
 })

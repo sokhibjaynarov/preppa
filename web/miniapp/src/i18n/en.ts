@@ -24,6 +24,7 @@ export const en: Record<MessageKey, string> = {
   paymentSaved: 'Payment recorded',
   courierLinkCreated: 'Courier link created',
   cancel: 'Cancel',
+  no: 'No',
   error: 'Something went wrong. Please try again.',
   checkFields: 'Check the details',
   notUpdated: "Couldn't refresh",

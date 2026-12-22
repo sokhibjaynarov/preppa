@@ -24,6 +24,7 @@ export const ru: Record<MessageKey, string> = {
   paymentSaved: 'Оплата записана',
   courierLinkCreated: 'Ссылка для курьера создана',
   cancel: 'Отмена',
+  no: 'Нет',
   error: 'Произошла ошибка. Попробуйте ещё раз.',
   checkFields: 'Проверьте данные',
   notUpdated: 'Данные не обновились',

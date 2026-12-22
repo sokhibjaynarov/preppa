@@ -22,6 +22,7 @@ export const uz = {
   paymentSaved: "To'lov yozildi",
   courierLinkCreated: 'Kuryer havolasi yaratildi',
   cancel: 'Bekor',
+  no: "Yo'q",
   error: "Xatolik yuz berdi. Qaytadan urinib ko'ring.",
   checkFields: "Ma'lumotlarni tekshiring",
   notUpdated: "Ma'lumot yangilanmadi",

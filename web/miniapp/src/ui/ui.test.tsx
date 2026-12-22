@@ -111,8 +111,8 @@ describe('Confirm (keyboard)', () => {
     expect(button(names.label)).toHaveFocus()
     await user.keyboard('{Enter}')
 
-    expect(button('Bekor')).toHaveFocus()
-    expect(screen.getAllByRole('button').map((item) => item.textContent)).toEqual(['Bekor', 'Ha, bekor qilish'])
+    expect(button("Yo'q")).toHaveFocus()
+    expect(screen.getAllByRole('button').map((item) => item.textContent)).toEqual(["Yo'q", 'Ha, bekor qilish'])
     // A second Enter, out of habit, changes nothing.
     await user.keyboard('{Enter}')
     expect(button(names.label)).toHaveFocus()

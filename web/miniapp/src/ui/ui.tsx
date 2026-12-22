@@ -334,8 +334,9 @@ export function Confirm({
         </p>
       )}
       <div className={`grid grid-cols-2 ${rowGap}`}>
+        {/* "Yo'q", not "Bekor": next to "Ha, bekor qilish" that would read as the same answer. */}
         <Button ref={inside} onClick={() => setAsking(false)}>
-          {t('cancel')}
+          {t('no')}
         </Button>
         <Button variant={danger ? 'danger' : 'primary'} onClick={confirm} busy={busy}>
           {confirmLabel}
