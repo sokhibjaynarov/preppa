@@ -10,8 +10,10 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
     {
         builder.ToTable("users", table =>
         {
-            // A phone customer has no Telegram id, but then has a phone.
-            table.HasCheckConstraint("ck_users_telegram_or_phone", "telegram_user_id IS NOT NULL OR phone IS NOT NULL");
+            // A phone customer has no Telegram id, but then has a phone. A customer whose data was erased has neither
+            // (ForgottenCustomer).
+            table.HasCheckConstraint(
+                "ck_users_telegram_or_phone", "telegram_user_id IS NOT NULL OR phone IS NOT NULL OR deleted_at IS NOT NULL");
 
             // E.164 only (PhoneNumber.TryNormalize), so one person's number matches across cooks.
             table.HasCheckConstraint("ck_users_phone_e164", @"phone ~ '^\+[1-9][0-9]{7,14}$'");

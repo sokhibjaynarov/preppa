@@ -67,6 +67,38 @@ internal sealed class HeldTransaction : IAsyncDisposable
         Assert.Fail($"No request waited within {WaitLimit.TotalSeconds} s.");
     }
 
+    /// <summary>
+    /// Returns once every one of <paramref name="requests"/> waits, for this transaction or for one that waits for it: the
+    /// first of them stands still in the middle of its work, and the others have come to it.
+    /// </summary>
+    public async Task WaitUntilAllWaitAsync(params IReadOnlyCollection<Task> requests)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var probe = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
+        var waited = Stopwatch.StartNew();
+        long waiting = 0;
+        while (waited.Elapsed < WaitLimit)
+        {
+            Assert.DoesNotContain(requests, request => request.IsCompleted);
+            waiting = await probe.Database.SqlQuery<long>(
+                $"""
+                WITH RECURSIVE waiting AS (
+                    SELECT pid FROM pg_stat_activity WHERE {_pid} = ANY(pg_blocking_pids(pid))
+                    UNION
+                    SELECT other.pid FROM pg_stat_activity other JOIN waiting ON waiting.pid = ANY(pg_blocking_pids(other.pid)))
+                SELECT count(*) AS "Value" FROM waiting
+                """).SingleAsync(Ct);
+            if (waiting >= requests.Count)
+            {
+                return;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(20), Ct);
+        }
+
+        Assert.Fail($"{waiting} of {requests.Count} requests waited within {WaitLimit.TotalSeconds} s.");
+    }
+
     public Task CommitAsync() => _transaction.CommitAsync(Ct);
 
     public async ValueTask DisposeAsync()

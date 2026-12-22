@@ -218,6 +218,7 @@ export const uz = {
   code_cook_has_owner: "Oshpazning egasi allaqachon bor",
   code_cook_has_no_owner: "Oshpazning egasi yo'q",
   code_cook_owner_changed: 'Siz endi bu oshxonaning egasi emassiz. Ilovani yopib, qayta oching.',
+  code_session_ended: 'Sessiya tugadi. Ilovani yopib, qayta oching.',
   code_menu_busy: "Menyu hozir band, birozdan keyin qayta urinib ko'ring",
 
   ordersTitle: 'Buyurtmalar',
@@ -239,6 +240,8 @@ export const uz = {
   code_customer_exists: 'Bu telefon bilan mijoz bor — u tanlandi',
   code_customer_manages_addresses: "Bu mijoz Telegram'dan foydalanadi va manzillarini o'zi kiritadi",
   code_customer_not_found: 'Mijoz topilmadi',
+  code_customer_forgotten: "Bu mijozning ma'lumoti o'chirilgan: buyurtmasi faqat tarixda qoladi",
+  code_forget_blocked: "Ma'lumotni hozircha o'chirib bo'lmaydi: avval ochiq ishlar yakunlanishi kerak",
   addressLabel: 'Manzil',
   customerAddress: 'Mijozning manzili',
   qtyLabel: '{name} soni',

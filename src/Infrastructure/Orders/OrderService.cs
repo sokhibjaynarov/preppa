@@ -10,6 +10,7 @@ using Preppa.Domain.Platform;
 using Preppa.Infrastructure.Audit;
 using Preppa.Infrastructure.Menus;
 using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Users;
 
 namespace Preppa.Infrastructure.Orders;
 
@@ -87,6 +88,9 @@ public enum OrderError
     /// <summary>The menu closed too long ago for the cook to add, change or cancel its orders (<see cref="OrderChangeRules"/>).</summary>
     MenuFinished,
     CustomerNotFound,
+
+    /// <summary>The customer's data was erased (<see cref="CustomerEraser"/>): their orders are only history.</summary>
+    CustomerForgotten,
     AddressNotFound,
     ItemNotOnMenu,
 
@@ -181,8 +185,9 @@ public sealed record OrderResult
 /// the server checks the deadline; portions are taken with one atomic UPDATE per line; the order, its lines and
 /// <c>sold_count</c> change in one transaction; a repeated <c>client_request_id</c> returns the same order, and names it
 /// when the repeat asks for something else; a customer has at most one live order per menu.
-/// Locks are always taken menu first (FOR SHARE), then order (FOR UPDATE), then menu items in id order,
-/// so closing a menu (FOR UPDATE on the menu) waits for in-flight orders and nothing deadlocks.
+/// Locks are always taken customer first (<see cref="CustomerLock"/>), then menu (FOR SHARE), then order (FOR UPDATE), then
+/// menu items in id order, so closing a menu (FOR UPDATE on the menu) and erasing a customer wait for in-flight orders and
+/// nothing deadlocks.
 /// </summary>
 public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
 {
@@ -223,6 +228,7 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         try
         {
+            await CustomerLock.TakeAsync(db, request.CookCustomerId, cancellationToken);
             var menu = await LockMenuAsync(request.MenuId, cookId, cancellationToken);
             var late = request.AllowClosedMenu && menu?.Status == MenuStatus.Closed;
             if (!late && CheckMenu(menu) is { } menuError)
@@ -240,6 +246,11 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
             if (customer is null)
             {
                 return OrderResult.Fail(OrderError.CustomerNotFound);
+            }
+
+            if (await ForgottenCustomers.IsForgottenAsync(db, customer.Id, cancellationToken))
+            {
+                return OrderResult.Fail(OrderError.CustomerForgotten);
             }
 
             Address? address = null;
@@ -1042,6 +1053,10 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
         await db.Database.ExecuteSqlAsync(
             $"SELECT 1 FROM orders WHERE id = {orderId} AND cook_id = {cookId} FOR UPDATE", cancellationToken);
         var order = await db.Orders.FirstAsync(row => row.Id == orderId, cancellationToken);
+        if (await ForgottenCustomers.IsForgottenAsync(db, order.CookCustomerId, cancellationToken))
+        {
+            return (null, null, OrderError.CustomerForgotten);
+        }
 
         if (order.Status == OrderStatus.Cancelled && allowCancelled)
         {

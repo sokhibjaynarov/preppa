@@ -130,6 +130,7 @@ app.MapCustomerProfileEndpoints();
 app.MapCustomerAddressEndpoints();
 app.MapCustomerMenuEndpoints();
 app.MapCustomerOrderEndpoints();
+app.MapCustomerForgetEndpoints();
 app.MapReceiptEndpoints();
 app.MapBotWebhookEndpoints();
 app.MapInvoiceEndpoints();

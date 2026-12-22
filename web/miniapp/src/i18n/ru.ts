@@ -220,6 +220,7 @@ export const ru: Record<MessageKey, string> = {
   code_cook_has_owner: 'У повара уже есть владелец',
   code_cook_has_no_owner: 'У повара нет владельца',
   code_cook_owner_changed: 'Вы больше не владелец этой кухни. Закройте приложение и откройте снова.',
+  code_session_ended: 'Сеанс завершён. Закройте приложение и откройте снова.',
   code_menu_busy: 'Меню сейчас занято, попробуйте ещё раз через несколько секунд',
 
   ordersTitle: 'Заказы',
@@ -241,6 +242,8 @@ export const ru: Record<MessageKey, string> = {
   code_customer_exists: 'Клиент с этим телефоном уже есть — он выбран',
   code_customer_manages_addresses: 'Этот клиент пользуется Telegram и сам указывает адреса',
   code_customer_not_found: 'Клиент не найден',
+  code_customer_forgotten: 'Данные этого клиента удалены: его заказы остались только в истории',
+  code_forget_blocked: 'Пока удалить данные нельзя: сначала нужно завершить открытые дела',
   addressLabel: 'Адрес',
   customerAddress: 'Адрес клиента',
   qtyLabel: '{name}: количество',

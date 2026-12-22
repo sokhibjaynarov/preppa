@@ -14,7 +14,8 @@ namespace Preppa.Api.Auth;
 /// live with the admin's role unchanged (<see cref="ImpersonationSessions.FindLiveAsync"/>), or the request gets 401
 /// <c>impersonation_ended</c>; a live session is kept for the request (<see cref="AuditActorExtensions.GetLiveImpersonation"/>).
 /// A cook's own Mini App token and their "customer view" need the user to still own the cook (401
-/// <c>cook_owner_changed</c> after "Egasini bo'shatish"); customer tokens are not checked.
+/// <c>cook_owner_changed</c> after "Egasini bo'shatish"), and a customer's needs a person who has not had their data erased
+/// (401 <c>session_ended</c>).
 /// </summary>
 public static class AdminTokenRevalidation
 {
@@ -37,7 +38,9 @@ public static class AdminTokenRevalidation
 
         if (principal.HasClaim(AudienceClaim, Audiences.MiniApp))
         {
-            await ValidateCookOwnerAsync(context, principal);
+            await (principal.HasClaim(AuthClaims.Role, Roles.Cook) || principal.IsPreview()
+                ? ValidateCookOwnerAsync(context, principal)
+                : ValidateCustomerAsync(context, principal));
             return;
         }
 
@@ -73,6 +76,7 @@ public static class AdminTokenRevalidation
         {
             ImpersonationEndedException => ("impersonation_ended", "The impersonation session has ended."),
             CookOwnerChangedException => ("cook_owner_changed", "The user no longer owns this cook."),
+            CustomerForgottenException => ("session_ended", "The customer's data was erased; sign in again."),
             _ => (null, null),
         };
         if (code is null)
@@ -88,16 +92,10 @@ public static class AdminTokenRevalidation
     /// <summary>
     /// The cook's own Mini App token (<c>cook</c> role) and their "customer view" (<c>preview</c>) carry the cook they
     /// owned at login: every request checks they still own it (spec §13a.6), so "Egasini bo'shatish" ends them at once
-    /// (401 <c>cook_owner_changed</c>; the Mini App signs in again and gets what the person is now). Customer tokens
-    /// are not about ownership and are not checked.
+    /// (401 <c>cook_owner_changed</c>; the Mini App signs in again and gets what the person is now).
     /// </summary>
     private static async Task ValidateCookOwnerAsync(TokenValidatedContext context, System.Security.Claims.ClaimsPrincipal principal)
     {
-        if (!principal.HasClaim(AuthClaims.Role, Roles.Cook) && !principal.IsPreview())
-        {
-            return;
-        }
-
         if (!long.TryParse(principal.FindFirst(AuthClaims.Subject)?.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var userId)
             || !long.TryParse(principal.FindFirst(AuthClaims.CookId)?.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var cookId))
         {
@@ -111,6 +109,21 @@ public static class AdminTokenRevalidation
         if (!owns)
         {
             context.Fail(new CookOwnerChangedException());
+        }
+    }
+
+    /// <summary>
+    /// A customer's token outlives an erasure of their data by hours, on every phone the Mini App is open on. Nothing may be
+    /// read or made for the blanked row: here, before any endpoint. The Mini App signs in again, as somebody new.
+    /// </summary>
+    private static async Task ValidateCustomerAsync(TokenValidatedContext context, System.Security.Claims.ClaimsPrincipal principal)
+    {
+        var db = context.HttpContext.RequestServices.GetRequiredService<PreppaDbContext>();
+        if (!long.TryParse(principal.FindFirst(AuthClaims.Subject)?.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var userId)
+            || await db.Users.IgnoreQueryFilters([TenantFilter.Name])
+                .AnyAsync(user => user.Id == userId && user.DeletedAt != null, context.HttpContext.RequestAborted))
+        {
+            context.Fail(new CustomerForgottenException());
         }
     }
 
@@ -160,4 +173,7 @@ public static class AdminTokenRevalidation
 
     /// <summary>The authentication failure of a cook token whose user no longer owns the cook.</summary>
     private sealed class CookOwnerChangedException() : Exception("The user no longer owns this cook.");
+
+    /// <summary>The authentication failure of a customer token whose user had their data erased.</summary>
+    private sealed class CustomerForgottenException() : Exception("The customer's data was erased.");
 }

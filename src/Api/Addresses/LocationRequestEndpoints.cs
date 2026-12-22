@@ -8,6 +8,7 @@ using Preppa.Api.Telegram;
 using Preppa.Api.Telegram.Outbox;
 using Preppa.Domain.Users;
 using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Users;
 using Telegram.Bot.Types.ReplyMarkups;
 
 namespace Preppa.Api.Addresses;
@@ -54,7 +55,16 @@ public static class LocationRequestEndpoints
             return CookProblems.Conflict("write_access_required", "Allow the bot to message you first.");
         }
 
-        return TypedResults.Accepted((string?)null, await StartAsync(user, db, texts, outbox, time, cancellationToken));
+        // The question goes to their chat, so not while (or after) their data is being erased.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (!await ForgottenCustomers.HoldPersonAsync(db, userId, cancellationToken))
+        {
+            return CustomerSession.Ended();
+        }
+
+        var started = await StartAsync(user, db, texts, outbox, time, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.Accepted((string?)null, started);
     }
 
     private static async Task<Accepted<LocationRequestResponse>> StartForCookAsync(

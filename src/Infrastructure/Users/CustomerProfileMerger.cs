@@ -20,8 +20,8 @@ public sealed record ProfileMergeResult(int Merged, int Skipped, bool Created = 
 /// (SPEC "Mijoz profillari"). The phone is verified at every cook: a contact sent to one cook's bot never merges another
 /// cook's phone profile; that happens when the person verifies through the other cook's bot. It runs when the contact
 /// arrives and again at the customer's first entry, for a phone the cook added in between.
-/// This is the only process that changes <c>cook_customers.user_id</c>, so it is platform code: it runs in its own
-/// DI scope, whose context has no tenant, and reads across cooks with the tenant filter ignored.
+/// Only this and <see cref="CustomerEraser"/> change <c>cook_customers.user_id</c>, so it is platform code: it runs in its
+/// own DI scope, whose context has no tenant, and reads across cooks with the tenant filter ignored.
 /// </summary>
 public sealed class CustomerProfileMerger(
     IServiceScopeFactory scopeFactory,
@@ -46,7 +46,8 @@ public sealed class CustomerProfileMerger(
     /// The customer's first entry: a user who still has no profile at the cook gets a new one, under the same lock, so the
     /// cook adding this phone at that moment is told of it instead of making a second one.
     /// </param>
-    public async Task<ProfileMergeResult> MergeAsync(
+    /// <returns>Null: the person had their data erased meanwhile, and nothing is stored for them any more.</returns>
+    public async Task<ProfileMergeResult?> MergeAsync(
         long userId, string phoneE164, long cookId, CancellationToken cancellationToken, bool createProfile = false)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
@@ -63,7 +64,7 @@ public sealed class CustomerProfileMerger(
             """).ToListAsync(cancellationToken);
         if (locked.Count == 0)
         {
-            throw new InvalidOperationException($"User {userId} is not an active Telegram user.");
+            return null;
         }
 
         await db.Users

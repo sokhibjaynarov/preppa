@@ -46,15 +46,18 @@ public sealed class ReceiptRetention(PreppaDbContext db, ReceiptFiles files, Tim
     }
 
     /// <summary>
-    /// A customer's personal data is erased: every receipt of the user (at every cook) goes now, row and object. The
-    /// erasure flow itself does not exist yet (SPEC); it calls this when it is built.
+    /// A customer's personal data is erased (<c>CustomerEraser</c>): every receipt of their profiles goes now, row and
+    /// object, in the caller's transaction.
     /// </summary>
-    public async Task<int> ForgetCustomerAsync(long userId, CancellationToken cancellationToken)
+    public static async Task ForgetAsync(PreppaDbContext db, IReadOnlyCollection<long> cookCustomerIds, CancellationToken cancellationToken)
     {
-        var profiles = db.CookCustomers.IgnoreQueryFilters().Where(profile => profile.UserId == userId).Select(profile => profile.Id);
-        return await DeleteAsync(
-            db.PaymentReceipts.IgnoreQueryFilters().Where(receipt => receipt.UploadedBy == userId || profiles.Contains(receipt.CookCustomerId)),
-            cancellationToken);
+        var receipts = db.PaymentReceipts.IgnoreQueryFilters().Where(receipt => cookCustomerIds.Contains(receipt.CookCustomerId));
+        foreach (var objectKey in await receipts.Select(receipt => receipt.ObjectKey).ToListAsync(cancellationToken))
+        {
+            await EnqueueAsync(db, objectKey, cancellationToken);
+        }
+
+        await receipts.ExecuteDeleteAsync(cancellationToken);
     }
 
     /// <summary>Deletes the queued objects that are due; returns how many were deleted. Safe to run in parallel.</summary>

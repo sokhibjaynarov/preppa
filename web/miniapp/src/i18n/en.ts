@@ -220,6 +220,7 @@ export const en: Record<MessageKey, string> = {
   code_cook_has_owner: 'The cook already has an owner',
   code_cook_has_no_owner: 'The cook has no owner',
   code_cook_owner_changed: 'You are no longer the owner of this kitchen. Close the app and open it again.',
+  code_session_ended: 'The session has ended. Close the app and open it again.',
   code_menu_busy: 'The menu is busy right now, try again in a moment',
 
   ordersTitle: 'Orders',
@@ -241,6 +242,8 @@ export const en: Record<MessageKey, string> = {
   code_customer_exists: 'A customer with this phone exists — selected',
   code_customer_manages_addresses: 'This customer uses Telegram and enters their own addresses',
   code_customer_not_found: 'Customer not found',
+  code_customer_forgotten: "This customer's data was deleted: their orders are only history",
+  code_forget_blocked: "The data can't be deleted yet: something is still open",
   addressLabel: 'Address',
   customerAddress: "Customer's address",
   qtyLabel: '{name} quantity',

@@ -52,7 +52,7 @@ public sealed record OrderItemResponse(
 /// <param name="ReadyAt">Pickup: when the cook said "Tayyor".</param>
 /// <param name="CanChange">
 /// The cook may change or cancel it now (<see cref="OrderChangeRules.CookCanChange"/>): not a delivered or cancelled one, nor
-/// one of a menu that ended more than seven days ago. The panel hides the buttons.
+/// one of a menu that ended more than seven days ago, nor one of a customer whose data was erased. The panel hides the buttons.
 /// </param>
 /// <param name="Version">What an edit sends back as <c>expectedVersion</c> (<see cref="OrderVersion"/>).</param>
 public sealed record CookOrderDetail(
@@ -485,6 +485,7 @@ public static class CookOrderEndpoints
         OrderError.MenuNotFound or OrderError.OrderNotFound => CookProblems.Problem(StatusCodes.Status404NotFound, "not_found", "Not found."),
         OrderError.InvalidRequest => CookProblems.BadRequest("invalid_request", "Check the lines (1–99 each) and the comment."),
         OrderError.CustomerNotFound => CookProblems.BadRequest("unknown_customer", "Unknown customer."),
+        OrderError.CustomerForgotten => CookProblems.Conflict("customer_forgotten", "The customer's data was erased: their orders are only history."),
         OrderError.AddressNotFound => CookProblems.BadRequest("unknown_address", "Choose one of your active addresses."),
         OrderError.ItemNotOnMenu => CookProblems.BadRequest("item_not_on_menu", "A dish is not on this menu."),
         OrderError.MenuNotOpen => CookProblems.Conflict("menu_not_open", "The menu is not taking orders."),
@@ -519,8 +520,8 @@ public static class CookOrderEndpoints
     {
         var now = time.GetUtcNow();
         var orders = await db.Orders.AsNoTracking().Where(order => ids.Contains(order.Id))
-            .Join(db.CookCustomers, order => order.CookCustomerId, customer => customer.Id, (order, customer) => new { order, customer.User.FirstName, customer.User.Phone })
-            .Join(db.DailyMenus, row => row.order.MenuId, menu => menu.Id, (row, menu) => new { row.order, row.FirstName, row.Phone, menu })
+            .Join(db.CookCustomers, order => order.CookCustomerId, customer => customer.Id, (order, customer) => new { order, customer.User.FirstName, customer.User.Phone, IsForgotten = customer.User.DeletedAt != null })
+            .Join(db.DailyMenus, row => row.order.MenuId, menu => menu.Id, (row, menu) => new { row.order, row.FirstName, row.Phone, row.IsForgotten, menu })
             .ToListAsync(cancellationToken);
         var itemsByOrder = await ItemsAsync(db, ids, cancellationToken);
         var paid = await OrderLedger.PaidByOrderAsync(db.LedgerEntries, ids, cancellationToken);
@@ -554,7 +555,7 @@ public static class CookOrderEndpoints
                     row.order.DeliveryKm,
                     row.order.CustomerPaysDriver,
                     row.order.ReadyAt,
-                    OrderChangeRules.CookCanChange(row.order.Status, row.menu, now),
+                    !row.IsForgotten && OrderChangeRules.CookCanChange(row.order.Status, row.menu, now),
                     OrderVersion.Of(row.order, itemsByOrder[row.order.Id].Select(item => (item.MenuItemId, item.Qty))));
             })
             .ToList();

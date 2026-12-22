@@ -98,6 +98,7 @@ public static class DependencyInjection
 
         // Singleton on purpose: every merge opens its own scope, so its context never inherits a request's tenant.
         services.AddSingleton<Users.CustomerProfileMerger>();
+        services.AddSingleton<Users.CustomerEraser>();
 
         services.AddSingleton(serviceProvider =>
         {
