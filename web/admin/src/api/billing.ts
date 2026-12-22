@@ -4,12 +4,13 @@ import { queryKeys } from './queryKeys.ts'
 import type {
   BillingReportResponse,
   BillingSettings,
+  CreatePlanRequest,
   InvoiceActionResponse,
   InvoiceListQuery,
   InvoiceListResponse,
   PaymentMethod,
   Plan,
-  PlanRequest,
+  UpdatePlanRequest,
 } from './types.ts'
 
 export function invoiceListSearch(query: InvoiceListQuery): string {
@@ -83,7 +84,7 @@ export function useSavePlan() {
   const api = useApi()
   const onChanged = usePlansChanged()
   return useMutation({
-    mutationFn: ({ id, body }: { id: number | null; body: PlanRequest }) =>
+    mutationFn: ({ id, body }: { id: null; body: CreatePlanRequest } | { id: number; body: UpdatePlanRequest }) =>
       id === null
         ? api.request<Plan>('/api/admin/plans', { method: 'POST', body })
         : api.request<Plan>(`/api/admin/plans/${id}`, { method: 'PUT', body }),

@@ -286,13 +286,15 @@ export type InvoiceActionResponse = {
   cookStatus: CookStatus
 }
 
-export type PlanRequest = {
+export type CreatePlanRequest = {
   name: string
   monthlyPrice: number
   perOrderPrice: number
   trialDays: number
-  active?: boolean
 }
+
+/** A new plan is on; an edit says whether it stays on. */
+export type UpdatePlanRequest = CreatePlanRequest & { active: boolean }
 
 export type BillingSettings = {
   cardNumber: string | null
