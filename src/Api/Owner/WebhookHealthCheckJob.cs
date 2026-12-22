@@ -3,6 +3,7 @@ using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Preppa.Api.Telegram;
 using Preppa.Api.Telegram.Platform;
+using Preppa.Api.Telegram.Provisioning;
 using Preppa.Domain.Cooks;
 using Preppa.Infrastructure.Persistence;
 using Preppa.Infrastructure.Persistence.Tenancy;
@@ -12,18 +13,26 @@ using Telegram.Bot;
 namespace Preppa.Api.Owner;
 
 /// <summary>
-/// WebhookHealthCheck (SPEC "Background job'lar"; "Darhol yuboriladigan ogohlantirishlar": "Webhook'da 50+ kutayotgan
-/// update yoki 5 daqiqada xato"), every 5 minutes: <c>getWebhookInfo</c> of the platform bot and every active cook
-/// bot. 50 or more pending updates, or a delivery error in the last 5 minutes, alerts the owners — per bot at most
-/// once per 30 minutes (<c>alert_throttles</c>, <c>webhook:&lt;botId&gt;</c>). A bot whose call fails is skipped:
-/// the failure is already in <c>bot_errors</c>.
+/// WebhookHealthCheck (SPEC "Background job'lar"; "Darhol yuboriladigan ogohlantirishlar"), every 5 minutes, for the
+/// platform bot and every active cook bot:
+/// <list type="bullet">
+/// <item><c>getWebhookInfo</c>: 50 or more pending updates, or a delivery error in the last 5 minutes, alerts the owners,
+/// per bot at most once per 30 minutes (<c>alert_throttles</c>, <c>webhook:&lt;botId&gt;</c>);</item>
+/// <item>a webhook that points elsewhere (the bot would stay silent, and nothing else would tell) is set again and the
+/// owners hear about it, at most once per 6 hours (<c>webhook_moved:&lt;botId&gt;</c>);</item>
+/// <item>a refused token marks a cook bot <c>token_revoked</c> (<see cref="RevokedBots"/>);</item>
+/// <item><c>getMe</c>: whether the cook turned the Main Mini App on in BotFather (<c>cook_bots.has_main_web_app</c>).</item>
+/// </list>
+/// Any other failed call skips the bot: the failure is already in <c>bot_errors</c>, the next run asks again.
 /// </summary>
-public sealed class WebhookHealthCheckJob(IServiceScopeFactory scopes, TimeProvider time, ILogger<WebhookHealthCheckJob> logger)
+public sealed class WebhookHealthCheckJob(
+    IServiceScopeFactory scopes, RevokedBots revoked, TimeProvider time, ILogger<WebhookHealthCheckJob> logger)
 {
     public const string Id = "webhook-health-check";
     public const int PendingAlert = 50;
     public static readonly TimeSpan RecentError = TimeSpan.FromMinutes(5);
     public static readonly TimeSpan AlertInterval = TimeSpan.FromMinutes(30);
+    public static readonly TimeSpan MovedAlertInterval = TimeSpan.FromHours(6);
 
     [AutomaticRetry(Attempts = 0)]
     [DisableConcurrentExecution(timeoutInSeconds: 300)]
@@ -150,6 +159,8 @@ public sealed class WebhookHealthCheckJob(IServiceScopeFactory scopes, TimeProvi
             logger.LogError("Webhook check of bot {BotId} not stored: {ErrorType}.", target.BotId, exception.GetType().Name);
         }
     }
+
+    /// <returns>True when the owners were alerted now.</returns>
     private async Task<bool> CheckAsync(
         BotTarget target, string name, IReadOnlyCollection<long>? onlyOwnerTelegramIds, CancellationToken cancellationToken)
     {
@@ -167,50 +178,141 @@ public sealed class WebhookHealthCheckJob(IServiceScopeFactory scopes, TimeProvi
         catch (BotCallFailedException exception)
         {
             await TryStoreAsync(db, target, now, 0, null, null, false, CheckErrorOf(exception), cancellationToken);
+            if (exception.IsUnauthorized)
+            {
+                await revoked.ConfirmAsync(target, cancellationToken);
+            }
+
             throw;
         }
 
+        var urlMatches = string.Equals(info.Url, expectedUrl, StringComparison.Ordinal);
         DateTimeOffset? lastErrorAt = info.LastErrorDate is { } date ? new DateTimeOffset(date, TimeSpan.Zero) : null;
         await TryStoreAsync(
-            db, target, now, info.PendingUpdateCount, lastErrorAt, info.LastErrorMessage,
-            expectedUrl is not null && string.Equals(info.Url, expectedUrl, StringComparison.Ordinal), null, cancellationToken);
+            db, target, now, info.PendingUpdateCount, lastErrorAt, info.LastErrorMessage, expectedUrl is not null && urlMatches, null, cancellationToken);
 
+        var alerted = expectedUrl is not null && !urlMatches
+            ? await SetAgainAsync(services, target, name, expectedUrl, onlyOwnerTelegramIds, cancellationToken)
+            : await AlertUnhealthyAsync(services, target, name, info, now, onlyOwnerTelegramIds, cancellationToken);
+        if (target.CookId is not null)
+        {
+            await ReadMainWebAppAsync(services, target, cancellationToken);
+        }
+
+        return alerted;
+    }
+
+    /// <summary>
+    /// The webhook points elsewhere (or nowhere): a cook bot's set-up job sets it again, the platform bot's is set here. A
+    /// cook bot whose webhook step is still open has not got its webhook yet: nothing is wrong with it.
+    /// </summary>
+    private async Task<bool> SetAgainAsync(
+        IServiceProvider services,
+        BotTarget target,
+        string name,
+        string expectedUrl,
+        IReadOnlyCollection<long>? onlyOwnerTelegramIds,
+        CancellationToken cancellationToken)
+    {
+        if (target.CookId is not null && !await ReopenWebhookStepAsync(services, target, cancellationToken))
+        {
+            return false;
+        }
+
+        logger.LogWarning("Webhook of bot {BotId} points to another address; it is being set again.", target.BotId);
+        var alerted = await ThrottledOwnerAlert.SendAsync(
+            services,
+            $"webhook_moved:{target.BotId.ToString(CultureInfo.InvariantCulture)}",
+            MovedAlertInterval,
+            "owner.webhook_moved",
+            onlyOwnerTelegramIds,
+            cancellationToken,
+            ("bot", name));
+        if (target.CookId is null)
+        {
+            await PlatformBotBootstrapper.SetWebhookAsync(
+                services.GetRequiredService<BotGateway>(), services.GetRequiredService<PlatformBot>(), expectedUrl, cancellationToken);
+        }
+
+        return alerted;
+    }
+
+    private static async Task<bool> ReopenWebhookStepAsync(IServiceProvider services, BotTarget target, CancellationToken cancellationToken)
+    {
+        var db = services.GetRequiredService<PreppaDbContext>();
+        var setup = services.GetRequiredService<BotSetup>();
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await setup.LockAsync(target.BotId, cancellationToken);
+        var bot = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
+            .SingleOrDefaultAsync(row => row.BotId == target.BotId && row.Status == CookBotStatus.Active, cancellationToken);
+        if (bot is null || await db.CookBotSetupSteps.IgnoreQueryFilters([TenantFilter.Name]).AnyAsync(
+                step => step.CookBotId == bot.Id && step.Kind == BotSetupStepKind.Webhook && step.DoneAt == null, cancellationToken))
+        {
+            return false;
+        }
+
+        await setup.OpenAsync(bot, [BotSetupStepKind.Webhook], cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        services.GetRequiredService<ProvisioningSignal>().Notify();
+        return true;
+    }
+
+    private async Task<bool> AlertUnhealthyAsync(
+        IServiceProvider services,
+        BotTarget target,
+        string name,
+        global::Telegram.Bot.Types.WebhookInfo info,
+        DateTimeOffset now,
+        IReadOnlyCollection<long>? onlyOwnerTelegramIds,
+        CancellationToken cancellationToken)
+    {
         var recentError = info.LastErrorDate is { } errorAt && now - new DateTimeOffset(errorAt, TimeSpan.Zero) <= RecentError;
         if (info.PendingUpdateCount < PendingAlert && !recentError)
         {
             return false;
         }
 
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        if (!await AlertThrottles.TryTakeAsync(db, $"webhook:{target.BotId.ToString(CultureInfo.InvariantCulture)}", now, AlertInterval, cancellationToken))
+        var alerted = await ThrottledOwnerAlert.SendAsync(
+            services,
+            $"webhook:{target.BotId.ToString(CultureInfo.InvariantCulture)}",
+            AlertInterval,
+            "owner.webhook_unhealthy",
+            onlyOwnerTelegramIds,
+            cancellationToken,
+            ("bot", name),
+            ("pending", info.PendingUpdateCount.ToString(CultureInfo.InvariantCulture)),
+            ("error", recentError ? info.LastErrorMessage ?? "—" : "—"));
+        if (alerted)
         {
-            return false;
+            logger.LogWarning(
+                "Webhook of bot {BotId} unhealthy: {Pending} pending updates, recent error {RecentError}; owners alerted.",
+                target.BotId, info.PendingUpdateCount, recentError);
         }
 
-        var alerts = services.GetRequiredService<PlatformAlerts>();
-        foreach (var owner in await services.GetRequiredService<OwnerBot>().OwnersAsync(cancellationToken))
+        return alerted;
+    }
+
+    /// <summary>
+    /// Only the cook can turn the Main Mini App on, in BotFather, at any time after the set-up; no update tells about it.
+    /// With it a group post's button opens the Mini App in one tap (SPEC "Mini App").
+    /// </summary>
+    private static async Task ReadMainWebAppAsync(IServiceProvider services, BotTarget target, CancellationToken cancellationToken)
+    {
+        bool has;
+        try
         {
-            if (onlyOwnerTelegramIds is null || onlyOwnerTelegramIds.Contains(owner.TelegramUserId))
-            {
-                await alerts.SendAsync(
-                    owner.TelegramUserId,
-                    owner.Language,
-                    "owner.webhook_unhealthy",
-                    null,
-                    null,
-                    cancellationToken,
-                    ("bot", name),
-                    ("pending", info.PendingUpdateCount.ToString(CultureInfo.InvariantCulture)),
-                    ("error", recentError ? info.LastErrorMessage ?? "—" : "—"));
-            }
+            has = (await services.GetRequiredService<BotGateway>().CallAsync(
+                target, null, "getMe", (client, ct) => client.GetMe(ct), cancellationToken)).HasMainWebApp;
         }
-        await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        services.GetRequiredService<AfterCommit>().Run();
-        logger.LogWarning(
-            "Webhook of bot {BotId} unhealthy: {Pending} pending updates, recent error {RecentError}; owners alerted.",
-            target.BotId, info.PendingUpdateCount, recentError);
-        return true;
+        catch (BotCallFailedException)
+        {
+            // In bot_errors; what was read last stays.
+            return;
+        }
+
+        await services.GetRequiredService<PreppaDbContext>().CookBots.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(bot => bot.BotId == target.BotId && bot.CookId == target.CookId && bot.HasMainWebApp != has)
+            .ExecuteUpdateAsync(set => set.SetProperty(bot => bot.HasMainWebApp, has), cancellationToken);
     }
 }
 
