@@ -133,15 +133,13 @@ public sealed class BotGatewayTests : IDisposable
     {
         using var gateway = Gateway(new BotRateLimits { PerBotPerSecond = 1 });
 
-        await SendAsync(gateway, BotA, BotAToken, chatId: 1);
-        var queued = SendAsync(gateway, BotA, BotAToken, chatId: 2);
+        // Ten seconds of messages for bot A: its queue is still full when bot B's one message is out, however slow the
+        // machine is.
+        var queued = Enumerable.Range(1, 11).Select(chat => SendAsync(gateway, BotA, BotAToken, chatId: chat)).ToList();
+        await SendAsync(gateway, BotB, BotBToken, chatId: 100);
 
-        var watch = Stopwatch.StartNew();
-        await SendAsync(gateway, BotB, BotBToken, chatId: 3);
-
-        Assert.True(watch.Elapsed < TimeSpan.FromMilliseconds(500), $"Bot B waited {watch.Elapsed}.");
-        Assert.False(queued.IsCompleted);
-        await queued;
+        Assert.False(queued[^1].IsCompleted);
+        Assert.Single(_api.Calls, call => call.Field("chat_id") == "100");
     }
 
     [Fact]
