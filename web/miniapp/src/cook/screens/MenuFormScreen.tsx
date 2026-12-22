@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { BonusChips } from '../../ui/bonus.tsx'
 import type { ChipOption } from '../../ui/bonus.tsx'
@@ -114,6 +115,7 @@ function MenuForm({
 }) {
   const api = useApi()
   const navigation = useNavigation()
+  const client = useQueryClient()
   const [day, setDay] = useState(menu?.date ?? addDays(tashkentToday(), 1))
   const [deadline, setDeadline] = useState(menu ? time(menu.deadlineAt) : defaults.deadline)
   const [from, setFrom] = useState(menu?.deliveryFrom ? time(menu.deliveryFrom) : defaults.from)
@@ -218,7 +220,12 @@ function MenuForm({
   const save = useSave(
     () => (menu ? api.put<Menu>(`/api/cook/menus/${menu.id}`, body()) : api.post<Menu>('/api/cook/menus', body())),
     [keys.menus, keys.today, keys.start],
-    (saved) => (menu ? navigation.back() : navigation.replace({ name: 'menu', id: saved.id })),
+    (saved) => {
+      // The menu's screen and its next edit read it by its own key, which no list refresh touches.
+      client.setQueryData(keys.menu(saved.id), saved)
+      if (menu) navigation.back()
+      else navigation.replace({ name: 'menu', id: saved.id })
+    },
     { done: 'menuSaved' },
   )
   // Every ticked row has a price (a set's at least 1); a limit is empty (no limit) or 1 and more.

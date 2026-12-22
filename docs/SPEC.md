@@ -1012,6 +1012,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Guruhlar yuklanmaguncha menyuni e'lon qilib bo'lmaydi; e'lon qilingan menyuni posti yo'q guruhga menyu ekranidan chiqarish mumkin (audit, 2026-12-22)
 - [ ] Server maydonni rad etsa, oshpaz uni o'z tilida o'qiydi (server matni va bot holati kodi ekranga chiqmaydi); yangi maydon nomiga matn yozilmaguncha test yiqiladi (audit, 2026-12-22)
 - [ ] Oshpaz ekranlarida chizilgan tugma tepasiga keyinroq kelgan javob hech narsa qo'shmaydi (Menyu, Bugun, Guruhlar, Taomlar, Mijozlar, Sozlamalar): bosilgan joyga boshqa tugma siljib kelmaydi (audit, 2026-12-22)
+- [ ] Saqlangan manzil yoki menyu formasi darhol qayta ochilsa, saqlangan qiymatlar bilan ochiladi (audit, 2026-12-22)
 
 **Setlar (17-qadam)**
 

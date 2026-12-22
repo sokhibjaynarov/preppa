@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import type { Address, AddressInput } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
@@ -27,6 +27,7 @@ export function CookLocationFallback({ onPoint, beforeOpen }: { onPoint: (point:
 function AddressForm({ address }: { address?: Address }) {
   const api = useApi()
   const navigation = useNavigation()
+  const client = useQueryClient()
   // The bot fallback messages the cook's own chat, not the admin acting as the cook (403 impersonation_not_allowed).
   const impersonating = useImpersonation() !== null
   // Typing saved before the bot's chat opened (the map fallback) comes back, once.
@@ -66,7 +67,9 @@ function AddressForm({ address }: { address?: Address }) {
   const save = useSave(
     () => (address ? api.put<Address>(`/api/cook/addresses/${address.id}`, input()) : api.post<Address>('/api/cook/addresses', input())),
     [['addresses'], keys.start],
-    () => {
+    (saved) => {
+      // The form of this address reads it by its own key: opened again, it must show what was just saved.
+      client.setQueryData(['address', saved.id], saved)
       clearDraft('cook')
       navigation.back()
     },
