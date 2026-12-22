@@ -172,7 +172,7 @@ export function CustomerDebtScreen({ id }: { id: number }) {
             <Stat value={detail.lastOrderDate ? shortDate(detail.lastOrderDate) : '—'} label={t('customerStatLast')} />
           </Hero>
           <List label={t('customerContactTitle')}>
-            {detail.phone && <Line label={t('customerPhoneLabel')} value={detail.phone.includes('*') ? detail.phone : <a className="text-tg-link" href={`tel:${detail.phone}`}>{detail.phone}</a>} />}
+            {detail.phone && <Line label={t('customerPhoneLabel')} value={detail.phone.includes('*') ? detail.phone : <a className="inline-flex min-h-11 items-center text-tg-link" href={`tel:${detail.phone}`}>{detail.phone}</a>} />}
             {detail.addressName && <Line wrapValue label={t('customerAddressLabel')} value={detail.addressName} />}
             <Row>
               <span className="text-[13px] text-tg-hint">{detail.managedByCook ? t('customerKindPhone') : t('customerKindTelegram')}</span>

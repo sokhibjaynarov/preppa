@@ -23,6 +23,10 @@ public sealed class SchemaTests(PostgresFixture fixture)
         Assert.Equal(SchemaExpectations.Tables.Order(), tables.Order());
     }
 
+    /// <summary>"Nasiya" is gone (2026-12-07): so is the table of its reminders.</summary>
+    [Fact]
+    public async Task DebtNotices_AreNotInAMigratedDatabase() => Assert.DoesNotContain("debt_notices", await _catalog.TablesAsync(Ct));
+
     [Fact]
     public void Migrations_AreInSyncWithModel()
     {

@@ -170,6 +170,11 @@ for host in app.example.test admin.example.test; do
   reply="$(headers "$prod" "$host" /some/page)"
   check "$host/some/page is index.html, revalidated each time" "$(both "$(status_is "$reply" 200)" "$(all "$reply" 'cache-control: no-cache' 'content-type: text/html.*')")"
 done
+# Astro puts its hashed files under /_astro/ (today's page has everything inline and ships none), so one is planted.
+asset=/_astro/page.0a1b2c3d.css
+docker exec --user 0 "$name-prod" sh -c "mkdir -p /srv/landing/_astro && echo 'a{}' >/srv/landing$asset && chmod -R a+rX /srv/landing/_astro"
+reply="$(headers "$prod" example.test "$asset")"
+check "example.test$asset is kept for a year" "$(both "$(status_is "$reply" 200)" "$(all "$reply" 'cache-control: public, max-age=31536000, immutable')")"
 reply="$(headers "$prod" example.test /_astro/none.0a1b2c3d.css)"
 check "example.test/_astro/… missing is a 404 nobody keeps" "$(both "$(status_is "$reply" 404)" "$(all "$reply" 'cache-control: no-store')")"
 reply="$(headers "$prod" example.test /)"

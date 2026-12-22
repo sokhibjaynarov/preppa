@@ -341,6 +341,33 @@ public sealed class MenuCloserTests(PostgresFixture fixture)
         Assert.Equal(0, (await CustomerDebt.ComputeAsync(db, seed.Customers[0], Ct)).Total);
     }
 
+    // ---- The close takes the orders as they were placed ----
+
+    /// <summary>The fee and the discount froze when the order was placed: the close reads them, whatever the terms say by then.</summary>
+    [Fact]
+    public async Task Close_KeepsFeeDiscountAndTotal_AfterTheTermsChanged()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: 2);
+        var orders = await PlaceEachAsync(seed, 2);
+        // An order from before 19-qadam still carries its address bonus.
+        await using (var setup = fixture.CreateContext(seed.CookId))
+        {
+            await setup.Orders.Where(order => order.Id == orders[0]).ExecuteUpdateAsync(
+                set => set.SetProperty(order => order.Discount, 3_000).SetProperty(order => order.Total, Plov + Fee - 3_000), Ct);
+        }
+
+        await OrderSeed.SetTermsAsync(fixture, seed.CookId, terms => terms.FixedFee = 20_000, Ct);
+
+        await CloseDueAsync(seed);
+
+        await using var db = fixture.CreateContext(seed.CookId);
+        var closed = await db.Orders.OrderBy(order => order.Id).ToListAsync(Ct);
+        Assert.Equal(
+            [(Fee, 3_000L, Plov + Fee - 3_000), (Fee, 0L, Plov + Fee)],
+            closed.Select(order => (order.DeliveryFee, order.Discount, order.Total)));
+        Assert.Equal([-(Plov + Fee - 3_000), -(Plov + Fee)], (await ChargesAsync(seed)).OrderBy(entry => entry.OrderId).Select(entry => entry.Amount));
+    }
+
     // ---- Helpers ----
 
     private async Task<CloseAttempt?> CloseDueAsync(OrderSeed seed)
