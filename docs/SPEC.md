@@ -1077,6 +1077,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 
 - [ ] Image'lar faqat GitHub Actions'da yig'iladi (`master` push'ida, `:<sha>` tegi bilan GHCR'ga); serverda build yo'q.
 - [ ] `update.sh <sha>`: pull → zaxira (xato bo'lsa to'xtaydi) → migratsiya → ishga tushirish → `/health/ready` va platforma botining webhook'i; xato bo'lsa oldingi versiyaga qaytadi; faqat joriy va oldingi image qoladi. 08:00–14:00 (Toshkent) `--force`siz rad etiladi. (CI: lokal registry bilan yaxshi → buzilgan → qaytish)
+- [ ] `.env` o'zgargandan keyin joriy reliz qayta deploy qilinganda (`update.sh <joriy sha> --force`, registry login'isiz ham) oldingi reliz va uning image'lari joyida qoladi, `--rollback` unga qaytaradi. (audit, 2026-12-22; CI: rollback testi)
 - [ ] Deploy SSH kaliti faqat `update.sh`ni ishga tushiradi va faqat 40 belgili hex sha'ni qabul qiladi; boshqa buyruq rad etilib log'ga yoziladi. (test)
 - [ ] Production compose'da hech bir port tashqariga ochilmaydi; `mem_limit`: api 700M, postgres 600M, caddy 128M, cloudflared 128M; API'da `DOTNET_gcServer=0`; Postgres sozlamalari `shared_buffers=256MB`, `effective_cache_size=768MB`, `work_mem=4MB`, `maintenance_work_mem=64MB`, `max_connections=40`. (CI: `compose config` tekshiruvi)
 - [ ] Ulanishlar 40 dan oshmaydi: API pool 16, Hangfire 8, `migrate`/`backup`/`check-webhook` buyruqlari 2 tadan (Hangfire va hosted service'larsiz) + pg_dump 1, superuser zaxirasi 3. (test)

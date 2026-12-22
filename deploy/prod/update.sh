@@ -3,10 +3,12 @@
 # by GitHub Actions and pushed to GHCR as :<sha>.
 #
 # Usage: update.sh <40-character commit sha> [--force]   deploy that commit
+#        update.sh <running commit's sha> --force        apply a changed .env (the previous release stays the previous)
 #        update.sh --rollback [--force]                  start the previous release again (local images, no pull)
 #
 #   1. refuses 08:00–14:00 Tashkent (menus and orders; BOSHLASH-2 §2) unless --force
-#   2. pulls preppa-api:<sha> and preppa-caddy:<sha> (nothing changes if either is missing)
+#   2. pulls preppa-api:<sha> and preppa-caddy:<sha> (nothing changes if either is missing; the running release may
+#      use its local images, so a changed .env needs no registry login)
 #   3. extracts the release's compose file from the API image to releases/<sha>/
 #   4. backs the database up with the new image (`backup`); a failed backup stops here
 #   5. applies migrations with the new image (`migrate`) while the old API still runs (migrations are backward
@@ -125,6 +127,7 @@ clean_up() {
 
 if [ "$rollback" = yes ]; then
   [ -n "$previous" ] && [ -f "$home/releases/$previous/docker-compose.yml" ] || fail "no previous release to roll back to"
+  [ "$previous" != "$current" ] || fail "no older release here: state/previous names the running one; deploy the older commit by its sha"
   log "rolling back from ${current:-none} to $previous (local images, no migrations)"
   start "$previous" || fail "the previous release $previous did not come up healthy"
   record "$previous" "$current"
@@ -140,12 +143,17 @@ fi
 log "deploying $sha (current: ${current:-none})"
 
 # 2. Pull. Nothing has changed yet when an image is missing.
+pull() {
+  local config=()
+  [ -z "${PREPPA_PULL_DOCKER_CONFIG:-}" ] || config=(--config "$PREPPA_PULL_DOCKER_CONFIG")
+  docker "${config[@]}" pull --quiet "$1" >/dev/null
+}
 for image in preppa-api preppa-caddy; do
-  if [ -n "${PREPPA_PULL_DOCKER_CONFIG:-}" ]; then
-    docker --config "$PREPPA_PULL_DOCKER_CONFIG" pull --quiet "$registry/$image:$sha" >/dev/null || fail "pull of $image:$sha failed; nothing changed"
-  else
-    docker pull --quiet "$registry/$image:$sha" >/dev/null || fail "pull of $image:$sha failed; nothing changed"
-  fi
+  pull "$registry/$image:$sha" && continue
+  # The server keeps no registry login; the running release (deployed again for a changed .env) has its images here.
+  [ "$sha" = "$current" ] && docker image inspect "$registry/$image:$sha" >/dev/null 2>&1 \
+    || fail "pull of $image:$sha failed; nothing changed"
+  log "$image:$sha was not pulled: using the local image"
 done
 
 # 3. The release's own compose file (and scripts) from its API image.
@@ -180,7 +188,10 @@ fi
 
 if [ "$deployed" = no ]; then
   # 7. Back to the previous release: its compose file and its images are still here.
-  if [ -n "$current" ] && [ -f "$home/releases/$current/docker-compose.yml" ]; then
+  if [ "$sha" = "$current" ]; then
+    # The same release ran a minute ago: what changed is .env, and an older release would read the same file.
+    log "$sha was already running before this: undo the last change in $home/.env and run the same command again"
+  elif [ -n "$current" ] && [ -f "$home/releases/$current/docker-compose.yml" ]; then
     log "rolling back to $current"
     if start "$current"; then
       log "rolled back to $current; $sha is not deployed"
@@ -193,7 +204,8 @@ if [ "$deployed" = no ]; then
   exit 1
 fi
 
-record "$sha" "$current"
+# The running release deployed again: "previous" still names the older one, which --rollback starts and clean_up keeps.
+[ "$sha" = "$current" ] || record "$sha" "$current"
 
 # The next run uses this release's scripts (mv: the running script keeps its own file).
 for script in update.sh ssh-deploy.sh; do

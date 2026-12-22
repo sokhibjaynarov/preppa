@@ -64,8 +64,21 @@ Serverda doimiy GHCR tokeni yo'q (qaror C1). Qo'lda deploy uchun qisqa muddatli 
 ### 2.3. Qaytish (rollback)
 
 - **Avtomatik:** yangi reliz sog'lom ko'tarilmasa yoki platforma botining webhook'i tekshiruvdan o'tmasa, `update.sh` oldingi relizni o'z compose fayli va lokal image'lari bilan qayta ishga tushiradi va 1 bilan chiqadi (tugma qizil bo'ladi).
-- **Qo'lda:** `/opt/preppa/update.sh --rollback` oldingi relizni lokal image'lardan ishga tushiradi: pull yo'q, token kerak emas, migratsiya yo'q.
+- **Qo'lda:** `/opt/preppa/update.sh --rollback` oldingi relizni lokal image'lardan ishga tushiradi: pull yo'q, token kerak emas, migratsiya yo'q. `no older release here` desa, `state/previous` joriy relizning o'zini ko'rsatyapti (eski `update.sh` joriy relizni qayta deploy qilganda shunday yozgan): kerakli eski commit'ni sha'si bilan deploy qiling, keyingi yangi reliz bu holatni o'zi tuzatadi.
 - **Baza avtomatik qaytarilmaydi.** Migratsiyalar orqaga mos (CLAUDE.md): eski reliz yangi sxema bilan ishlay oladi. Migratsiyaning o'zi yiqilsa, eski API ishlashda davom etadi; har migratsiya o'z tranzaksiyasida, yiqilgani qaytariladi, oldingilari qoladi. Bazani zaxiradan qaytarish kerak bo'lsa: 4-bo'lim.
+
+### 2.4. `.env` o'zgarganda
+
+Konteynerlar `.env`ni faqat qayta yaratilganda o'qiydi, shuning uchun joriy reliz qayta deploy qilinadi (serverda, `preppa`):
+
+```bash
+/opt/preppa/update.sh "$(cat /opt/preppa/state/current)" --force
+```
+
+- GHCR login kerak emas: image'lar serverda bor. `was not pulled: using the local image` qatori shu haqda, xato emas.
+- Oldingi reliz va uning image'lari joyida qoladi: `--rollback` avvalgidek undan oldingi relizga qaytaradi.
+- "Deploy production" tugmasi buni qilmaydi: joriy sha uchun `is already deployed` deydi va hech narsani o'zgartirmaydi.
+- Yiqilsa, skript `undo the last change in /opt/preppa/.env` deydi: reliz o'sha-o'sha, xato `.env`da. O'zgarishni qaytaring va buyruqni takrorlang. Oldin `cp -p .env .env.old` qilib oling, sayt ishlagach `.env.old`ni o'chiring (unda ham kalitlar bor).
 
 ## 3. Zaxira
 
@@ -89,7 +102,7 @@ age-keygen -pq=false -o preppa-backup.key
 `-pq=false` majburiy: age 1.4 dan boshlab `age-keygen` standart holatda post-quantum kalit (`age1pq1…`, ~2000 belgi) yaratadi. API image'idagi `age` (Ubuntu paketi, post-quantum kalitlardan eski versiya) uni tanimasligi mumkin, API esa faqat X25519 recipient'ni (`age1` + 58 belgi) qabul qiladi va boshqasi bilan ishga tushmaydi (`BackupOptions.IsAgeRecipient`). To'g'ri kalit: maxfiy qator `AGE-SECRET-KEY-1…` (`-PQ-` emas).
 
 - `preppa-backup.key` (`AGE-SECRET-KEY-1…`) — maxfiy kalit. Uni parol menejeriga (fayl yoki maxfiy eslatma sifatida) saqlang, keyin diskdan o'chiring. Kalit yo'qolsa, birorta zaxira ochilmaydi.
-- Serverga faqat `age1…` (recipient) qo'yiladi: `BACKUP_AGE_RECIPIENT=age1…` `/opt/preppa/.env`da, keyin `update.sh <joriy sha> --force` (yoki keyingi deploy) API'ni yangi sozlama bilan qayta yaratadi.
+- Serverga faqat `age1…` (recipient) qo'yiladi: `BACKUP_AGE_RECIPIENT=age1…` `/opt/preppa/.env`da, keyin joriy reliz qayta deploy qilinadi (2.4; yoki keyingi reliz): API yangi sozlama bilan qayta yaratiladi.
 - Recipient'ni tekshirish: `age-keygen -y preppa-backup.key` xuddi shu `age1…`ni chiqaradi.
 
 ### 3.2. Zaxirani o'z kompyuteringizga yuklab olish
@@ -115,7 +128,7 @@ Sozlama bilan yoqiladi, kod tayyor. Production server uydagi nusxalarni o'chira 
 
    `-wo` — faqat yozish. Eski nusxalarni uy serveri o'zi tozalaydi (masalan cron: `find /srv/preppa-backups -name '*.dump.age' -mtime +60 -delete`).
 3. Production serverida (root): `ssh-keygen -t ed25519 -N "" -C preppa-prod-backup -f /etc/preppa/backup-mirror/id_ed25519`; `ssh-keyscan -t ed25519 100.x.y.z > /etc/preppa/backup-mirror/known_hosts` (barmoq izini uy serverida tekshiring); `chown -R 1654:1654 /etc/preppa/backup-mirror; chmod 600 /etc/preppa/backup-mirror/*`.
-4. `.env`: `BACKUP_MIRROR_TARGET=preppa-backup@100.x.y.z:` → `update.sh <joriy sha> --force`.
+4. `.env`: `BACKUP_MIRROR_TARGET=preppa-backup@100.x.y.z:` → joriy relizni qayta deploy qiling (2.4).
 5. Keyingi kechada nusxa uy serverida paydo bo'ladi. Xato bo'lsa `owner.backup_mirror_failed` (6 soatda bir marta); serverdagi nusxa baribir qoladi.
 
 ### 3.4. R2 nusxasi (bir marta)
@@ -124,7 +137,7 @@ Sozlama bilan yoqiladi, kod tayyor. Production server uydagi nusxalarni o'chira 
 2. Bucket → Settings → **Object lifecycle rules** → Add rule: butun bucket, **Delete uploaded objects after 30 days**.
 3. Bucket → Settings → **Bucket lock rules** (bo'lsa) → butun bucket, 30 kun: token o'g'irlansa ham zaxirani o'chirib yoki ustidan yozib bo'lmaydi. Qulf muddati lifecycle'dan oshmasin.
 4. R2 → Manage API tokens: production token'iga `preppa-backups`ni qo'shing (Object Read & Write). Token tahrirlanmasa, uchala bucket (`preppa`, `preppa-receipts`, `preppa-backups`) uchun yangi token yarating va serverda `bash /root/preppa-r2.sh` bilan kalitlarni almashtiring.
-5. Serverda `/opt/preppa/.env`: `R2_BACKUP_BUCKET=preppa-backups` → `update.sh <joriy sha> --force`. Deploy oldidagi zaxira darhol R2'ga yuklanadi: `update.sh` logida `uploaded to R2` qatori, bucket'da `preppa-predeploy-…` fayli.
+5. Serverda `/opt/preppa/.env`: `R2_BACKUP_BUCKET=preppa-backups` → joriy relizni qayta deploy qiling (2.4). Deploy oldidagi zaxira darhol R2'ga yuklanadi: `update.sh` logida `uploaded to R2` qatori, bucket'da `preppa-predeploy-…` fayli.
 
 ## 4. Bazani zaxiradan tiklash (qo'lda)
 
@@ -189,7 +202,7 @@ Rejada domen o'rniga sozlama qiymatlari turibdi. Domen tanlangach:
 3. **GitHub variables:** `PROD_LANDING_DOMAIN`, `PROD_PLATFORM_BOT_USERNAME` (+ narx, kontaktlar, `PROD_LANDING_CF_ANALYTICS_TOKEN`) → yangi `master` build (Caddy image'iga yig'ish paytida kiradi).
 4. **R2 (prod):** rasmlar bucket'i va uning custom domeni (`R2_PUBLIC_BASE_URL`, masalan `https://img.<domen>`), cheklar bucket'i (ommaviy kirishsiz, 100 kunlik lifecycle), zaxira bucket'i (3.4), API token; `RECEIPTS_ENCRYPTION_KEY` (`openssl rand -base64 32`, oflayn nusxasi bilan).
 5. **Telegram:** prod platforma boti (BotFather, Bot Management yoqilgan), `/setdomain` → `<ADMIN_DOMAIN>` (admin login); har oshpaz botining Main Mini App URL'i (`https://<APP_DOMAIN>/?b=<botId>`) BotFather'da qo'lda.
-6. **Deploy:** `update.sh <joriy sha> --force` yoki tugma → `check-webhook` platforma botining webhook'ini tekshiradi.
+6. **Deploy:** `.env` uchun joriy relizni qayta deploy qiling (2.4), 3-qadamdagi yangi `master` build'ini esa tugma bilan → `check-webhook` platforma botining webhook'ini tekshiradi.
 7. **Keyin, alohida PR:** xarita tile'larini o'z serverimiz orqali o'tkazish (OpenFreeMap style JSON'idagi absolyut URL'lar qayta yoziladi).
 
 ## 7. Ulanishlar va xotira
@@ -218,7 +231,7 @@ Kalitlarsiz o'chiq: tugma, `/pay`, webhook va `wlcm-reconcile` yo'q, billing avv
 
 1. **Release.** Prod kalitlari faqat 19c bor release ishlab turganda yoziladi. Yangi usul (`click`, `uzum`…) bilan to'langan hisob-faktura paydo bo'lgach, 19c'dan oldingi release'ga qaytib bo'lmaydi: eski admin panel ro'yxati bu qiymatni o'qiy olmaydi. Qaytish kerak bo'lsa, avval `WLCM_*` kalitlari bo'shatiladi va API qayta ishga tushiriladi (tugmalar yo'qoladi), keyin faqat 19c yoki undan keyingi release'ga qaytiladi.
 2. **IP.** Eskiz serverining statik IP'si WLCM kabinetida whitelist'ga qo'shiladi (aks holda har chaqiruv `403`, `wlcm-reconcile` fail bo'ladi va owner'larga `owner.wlcm_unavailable` keladi).
-3. **Kalitlar** `/opt/preppa/.env`ga (`deploy/prod/.env.example`): `WLCM_API_KEY`, `WLCM_API_SECRET` (WLCM kabineti, production), `WLCM_WEBHOOK_SECRET` (o'zimizniki: `openssl rand -hex 32`; uchalasi birga, aks holda API ishga tushmaydi). `WLCM_ENVIRONMENT=Production`, `WLCM_ORDER_PREFIX=preppa` (test server `stg`, dev `dev`: bir kalitni bo'lishgan muhitlar buyurtmalarini shu ajratadi), `WLCM_PROVIDERS=click,payme`. `.env` nusxasi parol menejeriga. Keyin `update.sh <joriy sha> --force` (yoki `docker compose … up -d api`).
+3. **Kalitlar** `/opt/preppa/.env`ga (`deploy/prod/.env.example`): `WLCM_API_KEY`, `WLCM_API_SECRET` (WLCM kabineti, production), `WLCM_WEBHOOK_SECRET` (o'zimizniki: `openssl rand -hex 32`; uchalasi birga, aks holda API ishga tushmaydi). `WLCM_ENVIRONMENT=Production`, `WLCM_ORDER_PREFIX=preppa` (test server `stg`, dev `dev`: bir kalitni bo'lishgan muhitlar buyurtmalarini shu ajratadi), `WLCM_PROVIDERS=click,payme`. `.env` nusxasi parol menejeriga. Keyin joriy reliz qayta deploy qilinadi (2.4).
 4. **Webhook** API start'ida o'zi ro'yxatdan o'tadi: `https://api.preppa.uz/wlcm/webhook`, id `settings.wlcm_webhook`da. WLCM'da partnerga ko'pi bilan 3 ta webhook (test server bilan umumiy bo'lsa ham), API faqat o'zi saqlagan id'ni almashtiradi. API log'ida `WLCM webhook … registered` yoki `not registered (…)` ogohlantirishi; xato bo'lsa to'lovlar baribir 10 daqiqada reconcile orqali yoziladi.
 5. **Birinchi to'lov.** Egasi o'z oshpaz hisobidagi kichik hisob-fakturani Click bilan to'laydi: hisob-faktura `paid`, `method` = `click`, oshpazga `bot.invoice_paid`, auditda `invoice.paid_online`.
 6. **Ilovalarni qo'shish.** Uzum, Alif, Paylov faqat production'da ishlaydi: har biri bittadan haqiqiy to'lovdan keyin `WLCM_PROVIDERS`ga qo'shiladi (tartib = tugmalar tartibi). UzQR qo'shilmaydi (QR kod o'sha telefonda foydasiz).

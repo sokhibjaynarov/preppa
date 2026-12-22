@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # deploy/prod/update.sh refuses before touching Docker: a malformed sha (exit 2) and the 08:00-14:00 Tashkent window
-# without --force (exit 3). No Docker needed. Usage: deploy/tests/update-args.sh
+# without --force (exit 3). A stub docker then walks the ways a deploy of the running release (after a change of .env)
+# and a rollback can go wrong. No Docker needed. Usage: deploy/tests/update-args.sh
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -33,6 +34,75 @@ expect 3 1359 --rollback
 expect 1 1400 "$sha"
 expect 1 0759 "$sha"
 expect 1 1000 "$sha" --force
+
+# A stub docker: it writes its arguments to $home/docker.log, hands out a release bundle, and fails a call whose
+# arguments match $STUB_FAIL.
+mkdir "$home/bin"
+cat >"$home/bin/docker" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$STUB_LOG"
+if [ -n "${STUB_FAIL:-}" ] && [[ "$*" =~ $STUB_FAIL ]]; then exit 1; fi
+case "$1" in
+  create) echo stub-container ;;
+  cp) echo 'services: {}' >"${!#}/docker-compose.yml" ;;
+esac
+STUB
+chmod 755 "$home/bin/docker"
+echo "POSTGRES_USER=preppa" >"$home/.env"
+
+old=1111111111111111111111111111111111111111
+calls() { grep -c -- "$1" "$home/docker.log" || true; }
+state() { printf '%s %s' "$(cat "$home/state/current")" "$(cat "$home/state/previous")"; }
+# deployed <current> <previous>: a server with these two releases.
+deployed() {
+  rm -rf "$home/releases" "$home/state"
+  mkdir -p "$home/releases/$1" "$home/releases/$2" "$home/state"
+  touch "$home/releases/$1/docker-compose.yml" "$home/releases/$2/docker-compose.yml"
+  echo "$1" >"$home/state/current"
+  echo "$2" >"$home/state/previous"
+  : >"$home/docker.log"
+}
+run() { # run <args…>: update.sh with the stub; its output in $output, its exit code in $status
+  status=0
+  output="$(PATH="$home/bin:$PATH" STUB_LOG="$home/docker.log" PREPPA_HOME="$home" PREPPA_TASHKENT_HHMM=2000 \
+    "$repo/deploy/prod/update.sh" "$@" 2>&1)" || status=$?
+}
+check() { # check <what> <test>
+  if eval "$2"; then
+    echo "ok   $1"
+  else
+    echo "FAIL $1 (exit $status, state $(state)): $output"
+    failures=$((failures + 1))
+  fi
+}
+
+deployed "$sha" "$old"
+run "$sha" --force
+check "the running release again: previous stays" '[ "$status" -eq 0 ] && [ "$(state)" = "$sha $old" ] && [ -d "$home/releases/$old" ]'
+
+deployed "$sha" "$old"
+STUB_FAIL='up -d --wait --wait-timeout 180' run "$sha" --force
+check "the running release again, not healthy: says what to undo, starts nothing twice" \
+  '[ "$status" -eq 1 ] && [ "$(state)" = "$sha $old" ] && [ "$(calls "--wait-timeout 180")" -eq 1 ] && [[ "$output" == *"undo the last change in $home/.env"* ]]'
+
+deployed "$sha" "$old"
+STUB_FAIL='pull' run "$sha" --force
+check "the running release again, no registry login: local images" '[ "$status" -eq 0 ] && [ "$(state)" = "$sha $old" ]'
+
+deployed "$old" "$sha"
+STUB_FAIL='pull' run 2222222222222222222222222222222222222222
+check "a new release without its images: nothing changes" \
+  '[ "$status" -eq 1 ] && [ "$(state)" = "$old $sha" ] && [ "$(calls compose)" -eq 0 ]'
+
+# Written by an update.sh that recorded a re-deploy as "previous": there is nothing older to start.
+deployed "$sha" "$sha"
+run --rollback
+check "--rollback to the running release is refused" \
+  '[ "$status" -eq 1 ] && [ "$(calls compose)" -eq 0 ] && [[ "$output" == *"no older release"* ]]'
+
+deployed "$sha" "$old"
+run --rollback
+check "--rollback swaps the two" '[ "$status" -eq 0 ] && [ "$(state)" = "$old $sha" ]'
 
 [ "$failures" -eq 0 ] || { echo "$failures failure(s)"; exit 1; }
 echo "update.sh argument checks ok"
