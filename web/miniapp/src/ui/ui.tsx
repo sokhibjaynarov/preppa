@@ -107,7 +107,7 @@ function FieldShell({ id, label, hint, error, flush, children }: { id: string; l
 }
 
 /** `flush`: no bottom margin, for a field that sits in a row with a button (`InlineRow`). */
-type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: string; flush?: boolean }
+type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: string; flush?: boolean; ref?: Ref<HTMLInputElement> }
 
 export function Field({ label, hint, error, flush, ...input }: FieldProps) {
   const id = useId()

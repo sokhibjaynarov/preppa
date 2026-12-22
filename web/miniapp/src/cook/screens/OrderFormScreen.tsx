@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { ApiError, refusedWith } from '../../api/client.ts'
 import type { Address, Customer, DeliveryTerms, Menu, Order, PaymentMethod, PersonalAddress, PlacedOrder } from '../../api/types.ts'
@@ -22,26 +23,59 @@ import { useApi, useNavigation } from '../routes.ts'
 
 const payments: PaymentMethod[] = ['cash', 'card']
 
-/** Adds a phone customer (name and phone) without leaving the order form. */
-function NewCustomer({ onAdded }: { onAdded: (customer: Customer) => void }) {
+/**
+ * Adds a phone customer (name and phone) without leaving the order form. A phone the cook already has belongs to one of
+ * their customers: the server names them, and the order is theirs (`existed`).
+ */
+function NewCustomer({ onOpen, onChosen }: { onOpen: () => void; onChosen: (customer: Customer, existed: boolean) => void }) {
   const api = useApi()
+  const client = useQueryClient()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
+  const { opener, inside } = useSwapFocus<HTMLInputElement>(open)
+  const choose = (customer: Customer, existed: boolean) => {
+    setOpen(false)
+    setName('')
+    setPhone('')
+    onChosen(customer, existed)
+  }
   const add = useSave(
     () => api.post<Customer>('/api/cook/customers', { name, phone, addressId: null }),
     [keys.customers],
-    (customer) => {
-      setOpen(false)
-      onAdded(customer)
+    (customer) => choose(customer, false),
+    {
+      done: 'customerAdded',
+      staleOn: ['customer_exists'],
+      failed: async (failure) => {
+        if (!refusedWith(failure, 'customer_exists')) return
+        // In the list by now, or past its end (the list is capped).
+        const id = failure.body.existingCustomerId
+        const existing = client.getQueryData<Customer[]>(keys.customers)?.find((customer) => customer.id === id)
+          ?? (await api.get<Customer>(`/api/cook/customers/${id}`).catch(() => null))
+        if (existing) choose(existing, true)
+      },
     },
-    { done: 'customerAdded' },
   )
 
-  if (!open) return <Button variant="link" onClick={() => setOpen(true)}>{t('newCustomer')}</Button>
+  if (!open) {
+    return (
+      <Button
+        ref={opener}
+        variant="link"
+        onClick={() => {
+          add.reset()
+          setOpen(true)
+          onOpen()
+        }}
+      >
+        {t('newCustomer')}
+      </Button>
+    )
+  }
   return (
     <Section>
-      <Field label={t('firstName')} value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" />
+      <Field ref={inside} label={t('firstName')} value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" />
       <Field label={t('phone')} type="tel" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
       <ErrorText error={add.error} />
       <Button onClick={() => add.mutate(undefined)} busy={add.isPending} disabled={!name.trim() || !phone.trim()}>
@@ -160,6 +194,8 @@ function OrderForm({ menu, customers, terms, addresses, order, notice, onOrderCh
   const [added, setAdded] = useState<Customer[]>([])
   const all = [...customers, ...added.filter((extra) => !customers.some((customer) => customer.id === extra.id))]
   const [customerId, setCustomerId] = useState(order ? String(order.customerId) : '')
+  /** Chosen because the phone of a "new" customer turned out to be theirs. */
+  const [byPhone, setByPhone] = useState(false)
   const [addressId, setAddressId] = useState(order?.addressId != null ? String(order.addressId) : '')
   // Step 19: the customer picks the order up (no address), when the cook offers pickup or the order is one already.
   const [pickup, setPickup] = useState(order?.fulfillment === 'pickup')
@@ -186,8 +222,9 @@ function OrderForm({ menu, customers, terms, addresses, order, notice, onOrderCh
     setManualFee(feeTo(id))
   }
   /** Another customer lives elsewhere: their usual address, or none, never the one of the customer before. */
-  const chooseCustomer = (chosen: Customer | undefined) => {
+  const chooseCustomer = (chosen: Customer | undefined, existed = false) => {
     setCustomerId(chosen ? String(chosen.id) : '')
+    setByPhone(existed)
     chooseAddress(chosen?.addressId != null ? String(chosen.addressId) : '')
   }
 
@@ -298,10 +335,13 @@ function OrderForm({ menu, customers, terms, addresses, order, notice, onOrderCh
               onChange={(event) => chooseCustomer(all.find((candidate) => String(candidate.id) === event.target.value))}
               options={[{ value: '', label: t('chooseCustomer') }, ...all.map((customer) => ({ value: String(customer.id), label: customer.phone ? `${customer.firstName} · ${customer.phone}` : customer.firstName }))]}
             />
+            <Status text={byPhone && customer ? t('customerExists', { name: customer.firstName }) : null} />
             <NewCustomer
-              onAdded={(created) => {
-                setAdded((current) => [...current, created])
-                chooseCustomer(created)
+              // Somebody else from here on: saved too early, the order must not go to the customer chosen before.
+              onOpen={() => chooseCustomer(undefined)}
+              onChosen={(chosen, existed) => {
+                setAdded((current) => [...current.filter((known) => known.id !== chosen.id), chosen])
+                chooseCustomer(chosen, existed)
               }}
             />
           </>

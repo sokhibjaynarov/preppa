@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { ApiError } from '../api/client.ts'
+import { ApiError, NetworkError } from '../api/client.ts'
 import type { Address, Customer, DeliveryTerms, Menu, Order, PersonalAddress } from '../api/types.ts'
 import { cookTerms, menu } from '../test/fixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
@@ -218,6 +218,103 @@ describe('the address goes with the customer', () => {
     await user.click(save())
     await waitFor(() => expect(sent()).toHaveLength(1))
     expect(sent()[0]).toMatchObject({ body: { addressId: 9 } })
+  })
+})
+
+describe('a new customer whose phone the cook already has', () => {
+  const customer = () => screen.getByLabelText('Mijoz')
+  const jasurs = () => {
+    throw new ApiError(409, { code: 'customer_exists', existingCustomerId: 22 })
+  }
+
+  async function addByPhone(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole('button', { name: 'Yangi mijoz' }))
+    await user.type(screen.getByLabelText('Ism'), 'Jasurbek')
+    await user.type(screen.getByLabelText('Telefon'), '90 222 33 44')
+    await user.click(screen.getByRole('button', { name: "Mijozni qo'shish" }))
+  }
+
+  it('is that customer: the form says who, takes them and their address, and the order is theirs', async () => {
+    const user = userEvent.setup()
+    const { sent } = openForm({ routes: { 'POST /api/cook/customers': jasurs } })
+    await user.selectOptions(await screen.findByLabelText('Mijoz'), '21')
+    await addByPhone(user)
+
+    expect(await screen.findByText('Bu telefon bilan mijoz bor: Jasur. U tanlandi.')).toHaveAttribute('role', 'status')
+    expect(customer()).toHaveValue('22')
+    await waitFor(() => expect(screen.getByLabelText('Manzil')).toHaveDisplayValue('Uy · Chilonzor 9, 14-uy'))
+    // Nothing went wrong: no error, and the block is closed.
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Telefon')).not.toBeInTheDocument()
+
+    await type(user, screen.getByLabelText('Plov soni'), '1')
+    await user.click(save())
+    expect(sent()[0]).toMatchObject({ method: 'POST', body: { cookCustomerId: 22, addressId: 40 } })
+
+    // The words are about the customer they name.
+    await user.selectOptions(customer(), '21')
+    expect(screen.queryByText(/^Bu telefon bilan mijoz bor/)).not.toBeInTheDocument()
+  })
+
+  it('also one who came after the list was read', async () => {
+    const user = userEvent.setup()
+    let list = [dilnoza]
+    openForm({
+      routes: {
+        'GET /api/cook/customers': () => list,
+        'POST /api/cook/customers': () => {
+          list = [dilnoza, jasur]
+          return jasurs()
+        },
+      },
+    })
+    await screen.findByLabelText('Mijoz')
+    await addByPhone(user)
+
+    expect(await screen.findByText('Bu telefon bilan mijoz bor: Jasur. U tanlandi.')).toBeInTheDocument()
+    expect(customer()).toHaveDisplayValue('Jasur · +998902223344')
+  })
+
+  it('also one the list is too short to hold', async () => {
+    const user = userEvent.setup()
+    openForm({ routes: { 'GET /api/cook/customers': [dilnoza], 'POST /api/cook/customers': jasurs, 'GET /api/cook/customers/22': jasur } })
+    await screen.findByLabelText('Mijoz')
+    await addByPhone(user)
+
+    await waitFor(() => expect(customer()).toHaveDisplayValue('Jasur · +998902223344'))
+    // Twice the same person is still one row of the list.
+    await addByPhone(user)
+    await waitFor(() => expect(screen.queryByLabelText('Telefon')).not.toBeInTheDocument())
+    expect(within(customer()).getAllByRole('option', { name: 'Jasur · +998902223344' })).toHaveLength(1)
+  })
+
+  it('cannot be read: the form says the phone is taken, and nobody else gets the order', async () => {
+    const user = userEvent.setup()
+    openForm({
+      routes: {
+        'GET /api/cook/customers': [dilnoza],
+        'POST /api/cook/customers': jasurs,
+        'GET /api/cook/customers/22': () => {
+          throw new NetworkError()
+        },
+      },
+    })
+    await user.selectOptions(await screen.findByLabelText('Mijoz'), '21')
+    await addByPhone(user)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Bu telefon bilan mijoz bor')
+    expect(customer()).toHaveDisplayValue('Mijozni tanlang')
+    expect(screen.getByLabelText('Telefon')).toHaveValue('90 222 33 44')
+  })
+
+  it('opening it takes the customer chosen before away: a save too early cannot go to them', async () => {
+    const user = userEvent.setup()
+    openForm()
+    await user.selectOptions(await screen.findByLabelText('Mijoz'), '21')
+    await user.click(screen.getByRole('button', { name: 'Yangi mijoz' }))
+
+    expect(customer()).toHaveDisplayValue('Mijozni tanlang')
+    expect(screen.getByLabelText('Ism')).toHaveFocus()
   })
 })
 
