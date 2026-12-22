@@ -418,7 +418,7 @@ A variantda oshpaz bilan oldindan kelishiladi: platformadan ketsa, bot unga tops
 - Server `initData`ni shu botning tokeni va Telegram'ning ochiq kaliti bilan tekshiradi. Boshqa botning tokeni bilan imzolangan `initData` rad etiladi.
 - `requestContact` natijasi Mini App'da tasdiq hisoblanmaydi: uning imzosi Telegram hujjatida yozilmagan. Mini App faqat "kontakt kutilmoqda" holatini boshlaydi (10 daqiqa), telefon esa `/tg/{botId}` webhook'iga kelgan contact xabari bilan tasdiqlanadi.
 - Sarlavhada oshpazning rasmi va nomi turadi.
-- Main Mini App'ni Bot API orqali yoqib bo'lmaydi (Bot API 10.5 holatiga, 4-qadamda tekshirilgan): faqat BotFather'da, botning egasi yoqadi. A variantda bu owner. Platforma botni sozlaganda `getMe` javobidagi `has_main_web_app`ni `cook_bots.has_main_web_app`ga yozadi. Yoqilmagan bo'lsa, guruhdagi tugma `t.me/<oshpaz_bot>?start=m_<menuId>`ni ochadi va bot shaxsiy chatda Mini App tugmasi bilan javob beradi (2 bosish).
+- Main Mini App'ni Bot API orqali yoqib bo'lmaydi (Bot API 10.5 holatiga, 4-qadamda tekshirilgan): faqat BotFather'da, botning egasi yoqadi: odatda oshpazning o'zi (bot uning akkauntida yaratilgan). «Boshlash» kartasi unga qisqa yo'riqnoma beradi: @BotFather'da `/mybots` → bot → Bot Settings → Configure Mini App → Enable Mini App, so'ng Mini App havolasi (nusxalash tugmasi bilan) yuboriladi; BotFather'ni ochish tugmasi bor. Yoqilgani 5 daqiqa ichida bilinadi (WebhookHealthCheck). Platforma botni sozlaganda `getMe` javobidagi `has_main_web_app`ni `cook_bots.has_main_web_app`ga yozadi. Yoqilmagan bo'lsa, guruhdagi tugma `t.me/<oshpaz_bot>?start=m_<menuId>`ni ochadi va bot shaxsiy chatda Mini App tugmasi bilan javob beradi (2 bosish).
 
 **Guruhga ulash**
 
@@ -1015,6 +1015,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Saqlangan manzil yoki menyu formasi darhol qayta ochilsa, saqlangan qiymatlar bilan ochiladi (audit, 2026-12-22)
 - [ ] Saqlash tugamasdan formadan chiqilsa, natija xabar qilinadi, ekran o'zi almashmaydi. Xaritada nuqtani bot orqali yuborishdan keyin yetkazish shartlarida yozilganlar qaytadi. Ro'yxatdan o'tishda ma'lumot qayta o'qilmasa, xato va «Qayta urinish» ko'rsatiladi (audit, 2026-12-22)
 - [ ] Rejalashtirilgan menyuda «Tahrirlash» bor: e'lon vaqti saqlanadi, qabul tugashi undan oldinga surilsa, sababi ko'rsatiladi (audit, 2026-12-22)
+- [ ] Main Mini App yoqilmaguncha «Boshlash» kartasi oshpazga BotFather'da uni yoqish qadamlarini, nusxalanadigan havolani va BotFather tugmasini ko'rsatadi (audit, 2026-12-22)
 
 **Setlar (17-qadam)**
 
