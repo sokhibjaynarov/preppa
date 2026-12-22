@@ -10,6 +10,7 @@ import { MapView } from '../map/MapView.tsx'
 import type { MapMarker } from '../map/MapView.tsx'
 import { addressDetails } from '../ui/address.ts'
 import { StatusPill } from '../ui/display.tsx'
+import { useFormCheck } from '../ui/formCheck.ts'
 import { buttonClass, errorText, toNumber } from '../ui/helpers.ts'
 import { StaleNote } from '../ui/StaleNote.tsx'
 import { Alert, Button, Confirm, Field, InlineRow, Loading, Section, Segmented } from '../ui/ui.tsx'
@@ -253,15 +254,16 @@ function OrderRow({ order, addressId, busy, run }: { order: CourierOrder; addres
   const amount = typed && typed.marked === order.marked ? typed.text : money(order.marked ?? order.remaining)
   // One id per amount sent: a retry (lost answer) resends it, so the server keeps one payment.
   const request = useRef<{ amount: number; id: string } | null>(null)
+  const sum = toNumber(amount.replace(/\u2212/g, '-')) ?? 0
+  // Only what is no sum at all: how much is left now is the server's to say.
+  const check = useFormCheck<HTMLLIElement>({ cash: sum > 0 ? null : t('code_invalid_amount') })
   const takeCash = () => {
-    const value = toNumber(amount.replace(/\u2212/g, '-'))
-    if (value === null) return
-    if (request.current?.amount !== value) request.current = { amount: value, id: crypto.randomUUID() }
-    run({ path: '/api/courier/cash', body: { orderId: order.id, amount: value, clientRequestId: request.current.id }, addressId })
+    if (request.current?.amount !== sum) request.current = { amount: sum, id: crypto.randomUUID() }
+    run({ path: '/api/courier/cash', body: { orderId: order.id, amount: sum, clientRequestId: request.current.id }, addressId })
   }
 
   return (
-    <li className="grid gap-2 border-t border-tg-line pt-3 first:border-t-0 first:pt-0">
+    <li ref={check.form} className="grid gap-2 border-t border-tg-line pt-3 first:border-t-0 first:pt-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold">{order.customerName}</span>
         {order.status === 'on_the_way' && <StatusPill tone="accent">{t('order_on_the_way')}</StatusPill>}
@@ -273,7 +275,7 @@ function OrderRow({ order, addressId, busy, run }: { order: CourierOrder; addres
       {order.cash && order.remaining > 0 && (
         <InlineRow
           action={
-            <Button busy={busy} onClick={takeCash} label={`${t('courierCashTake')}: ${order.customerName}`}>
+            <Button busy={busy} onClick={() => check.checked(takeCash)()} label={`${t('courierCashTake')}: ${order.customerName}`}>
               {t('courierCashTake')}
             </Button>
           }
@@ -283,6 +285,7 @@ function OrderRow({ order, addressId, busy, run }: { order: CourierOrder; addres
             label={t('courierCashLabel', { name: order.customerName })}
             inputMode="numeric"
             value={amount}
+            error={check.problem('cash')}
             onChange={(event) => setTyped({ text: event.target.value, marked: order.marked })}
           />
         </InlineRow>

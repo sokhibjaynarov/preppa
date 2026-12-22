@@ -169,6 +169,33 @@ describe('courier page', () => {
     expect(second!.body.clientRequestId).toBe(first!.body.clientRequestId)
   })
 
+  it.each(['', 'abc', '0', '-5'])('cash: an amount that is none (%j) is told under its field, and nothing is sent', async (typed) => {
+    const { api, calls } = fakeApi({ 'GET /api/courier/page': page(), 'GET /api/maps/config': { styleUrl: null } })
+    renderPage(api)
+    const amount = await screen.findByLabelText('Dilnoza: olingan summa')
+
+    await userEvent.clear(amount)
+    if (typed) await userEvent.type(amount, typed)
+    await userEvent.click(screen.getByRole('button', { name: 'Naqd oldim: Dilnoza' }))
+
+    expect(amount).toHaveAccessibleDescription("Summa 0 dan katta butun son bo'lsin")
+    expect(amount).toBeInvalid()
+    expect(amount).toHaveFocus()
+    expect(calls.filter((call) => call.method === 'POST')).toEqual([])
+  })
+
+  it('cash: an amount typed with a thousands separator', async () => {
+    const { api, calls } = fakeApi({ 'GET /api/courier/page': page(), 'GET /api/maps/config': { styleUrl: null }, 'POST /api/courier/cash': page() })
+    renderPage(api)
+    const amount = await screen.findByLabelText('Dilnoza: olingan summa')
+
+    await userEvent.clear(amount)
+    await userEvent.type(amount, '25.000')
+    await userEvent.click(screen.getByRole('button', { name: 'Naqd oldim: Dilnoza' }))
+
+    await waitFor(() => expect(calls.at(-1)).toMatchObject({ path: '/api/courier/cash', body: { orderId: 101, amount: 25_000 } }))
+  })
+
   it('a refusal is shown in words', async () => {
     const { api } = fakeApi({
       'GET /api/courier/page': page(),
