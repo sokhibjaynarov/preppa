@@ -468,6 +468,7 @@ export const uz = {
   custPhoneNotVerified: 'tasdiqlanmagan',
   custReminders: 'Qabul tugashidan 15 daqiqa oldin eslatish',
   custRemindersHint: 'Eslatma oshpazning botidan keladi.',
+  privacyPolicy: 'Maxfiylik siyosati',
   forgetMe: "Ma'lumotlarimni o'chirish",
   forgetMeCooks: "Quyidagi oshpazlardagi ma'lumotlaringiz o'chiriladi: {cooks}.",
   forgetMeHint: "Buyurtmalar tarixi oshpazda ismsiz, summalari bilan qoladi. Qaytarib bo'lmaydi.",

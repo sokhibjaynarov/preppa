@@ -12,7 +12,7 @@ import { AddressPicker } from '../AddressPicker.tsx'
 import { customerKeys, timing, useMe } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
 import { readSession, writeSession } from '../storage.ts'
-import { CustomerError, LoadError } from '../ui.tsx'
+import { CustomerError, LoadError, PrivacyPolicy } from '../ui.tsx'
 
 type PhoneState = 'idle' | 'waiting' | 'timeout' | 'cancelled' | 'unavailable'
 
@@ -72,6 +72,7 @@ function PhoneStep({ me, onPoll }: { me: CustomerMe; onPoll: (polling: boolean) 
           </Button>
         </>
       )}
+      <PrivacyPolicy />
     </Section>
   )
 }

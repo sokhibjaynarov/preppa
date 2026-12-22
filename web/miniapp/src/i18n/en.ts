@@ -470,6 +470,7 @@ export const en: Record<MessageKey, string> = {
   custPhoneNotVerified: 'not confirmed',
   custReminders: 'Remind me 15 minutes before orders close',
   custRemindersHint: "The reminder comes from the cook's bot.",
+  privacyPolicy: 'Privacy policy',
   forgetMe: 'Delete my data',
   forgetMeCooks: 'Your data at these cooks will be deleted: {cooks}.',
   forgetMeHint: 'The cook keeps the order history with its amounts, without your name. This cannot be undone.',

@@ -13,7 +13,7 @@ import { StillOpen } from '../../ui/StillOpen.tsx'
 import { Button, Check, Confirm, Field, Loading, Question, Screen, Section, Select, Status } from '../../ui/ui.tsx'
 import { customerKeys, useCustomerAddresses, useMe } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
-import { CustomerError, LoadError } from '../ui.tsx'
+import { CustomerError, LoadError, PrivacyPolicy } from '../ui.tsx'
 
 /**
  * "Manzillarim": the customer's own addresses (add, edit, deactivate) and the shared ones they may use (their default
@@ -188,6 +188,7 @@ function ProfileForm({ me }: { me: CustomerMe }) {
       </Section>
       <Status text={saved && !save.isPending ? t('saved') : null} />
       <CustomerError error={save.error} />
+      <PrivacyPolicy />
       {!preview && <ForgetMe />}
     </>
   )

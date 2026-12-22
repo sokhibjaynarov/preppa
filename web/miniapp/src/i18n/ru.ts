@@ -470,6 +470,7 @@ export const ru: Record<MessageKey, string> = {
   custPhoneNotVerified: 'не подтверждён',
   custReminders: 'Напоминать за 15 минут до конца приёма',
   custRemindersHint: 'Напоминание придёт от бота повара.',
+  privacyPolicy: 'Политика конфиденциальности',
   forgetMe: 'Удалить мои данные',
   forgetMeCooks: 'Будут удалены ваши данные у этих поваров: {cooks}.',
   forgetMeHint: 'История заказов останется у повара без имени, с суммами. Отменить это нельзя.',
