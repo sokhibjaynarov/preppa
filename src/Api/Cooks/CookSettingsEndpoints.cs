@@ -8,6 +8,7 @@ using Preppa.Domain.Cooks;
 using Preppa.Domain.Users;
 using Preppa.Infrastructure.Images;
 using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Telegram.Bots;
 
 namespace Preppa.Api.Cooks;
 
@@ -185,7 +186,7 @@ public static class CookSettingsEndpoints
         var plan = cook.PlanId is long planId
             ? await db.Plans.AsNoTracking().FirstOrDefaultAsync(row => row.Id == planId, cancellationToken)
             : null;
-        var bot = await db.CookBots.AsNoTracking()
+        var bot = await db.CookBots.AsNoTracking().Linked()
             .Select(row => new CookBotStatusResponse(row.Username, row.Status, row.HasMainWebApp == true))
             .FirstOrDefaultAsync(cancellationToken);
 

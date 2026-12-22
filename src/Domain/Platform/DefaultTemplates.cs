@@ -870,6 +870,10 @@ public static class DefaultTemplates
             "Botingiz tayyor: @{username}. Avval uni oching va Start bosing: xulosa, buyurtmalar va eslatmalar shu botga keladi. Keyin uni mijozlaringiz guruhiga qo'shing: menyu shu guruhga chiqadi.",
             "Ваш бот готов: @{username}. Сначала откройте его и нажмите «Запустить» (Start): итоги, заказы и напоминания будут приходить в этот бот. Затем добавьте его в группу ваших клиентов: меню будет выходить в эту группу.",
             "Your bot is ready: @{username}. First open it and tap Start: the summary, orders and reminders will come to this bot. Then add it to your customers' group: the menu will be posted there."),
+        ["platform.bot_unlinked"] = new(
+            "@{username} boti ishlamay qolgani uchun sizdan uzildi. Yangi bot yarating: tugmani bosing va Telegram'da tasdiqlang. Keyin uni guruhlaringizga qo'shing: manzillar saqlangan.",
+            "Бот @{username} перестал работать и отключён от вашей кухни. Создайте нового: нажмите кнопку и подтвердите в Telegram. Затем добавьте его в свои группы: адреса сохранены.",
+            "The bot @{username} stopped working and was disconnected. Create a new one: tap the button and confirm in Telegram. Then add it to your groups: their addresses are kept."),
         ["platform.create_bot_button"] = new(
             "Botimni yaratish",
             "Создать моего бота",

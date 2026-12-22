@@ -98,6 +98,26 @@ export function useRefreshBotToken(id: number) {
 }
 
 /**
+ * Owner only, "Botni uzish": a bot that is gone for good is taken off the cook, who gets a "create your bot" button
+ * (204, no body). Refused (409 `bot_active`) when the bot works again: the tab then refetches, too.
+ */
+export function useUnlinkBot(id: number) {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (reason: string) =>
+      api.request<void>(`/api/admin/cooks/${id}/bot/unlink`, { method: 'POST', body: { reason } }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cookBot(id) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cook(id) })
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 409) void queryClient.invalidateQueries({ queryKey: queryKeys.cookBot(id) })
+    },
+  })
+}
+
+/**
  * Owner only, "Oshpaz yaratish": a cook with no owner and no bot (multipart, the photo optional). The card gets the
  * answer; the list refetches (the dashboard does not count such a cook).
  */

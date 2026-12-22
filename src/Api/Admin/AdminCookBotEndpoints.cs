@@ -44,8 +44,8 @@ public sealed record CookBotResponse(CookBotDto? Bot, IReadOnlyList<CookGroupDto
 
 /// <summary>
 /// The cook card's "Bot va guruhlar" tab: the bot's set-up and last webhook check, the linked groups with their last
-/// menu post (support reads too), and the owner's "Tokenni yangilash". The token and the webhook secret never leave
-/// the database.
+/// menu post (support reads too), and the owner's "Tokenni yangilash" ("Botni uzish": <see cref="CookBotUnlinkEndpoints"/>).
+/// The token and the webhook secret never leave the database.
 /// </summary>
 public static class AdminCookBotEndpoints
 {
@@ -120,7 +120,7 @@ public static class AdminCookBotEndpoints
         AfterCommit afterCommit,
         CancellationToken cancellationToken)
     {
-        var botId = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking()
+        var botId = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking().Linked()
             .Where(row => row.CookId == id)
             .Select(row => (long?)row.BotId)
             .SingleOrDefaultAsync(cancellationToken);

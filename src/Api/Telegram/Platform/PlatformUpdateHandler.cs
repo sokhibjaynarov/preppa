@@ -28,7 +28,7 @@ namespace Preppa.Api.Telegram.Platform;
 public sealed partial class PlatformUpdateHandler(
     PreppaDbContext db,
     CookRegistration registration,
-    BotCreationRequests creationRequests,
+    CreateBotButton createBot,
     GroupLinks groupLinks,
     ManagedBotHandler managedBots,
     PlatformAlerts alerts,
@@ -366,7 +366,7 @@ public sealed partial class PlatformUpdateHandler(
     /// </summary>
     private async Task SendCookStatusAsync(TelegramUser from, long cookId, bool created, CancellationToken cancellationToken)
     {
-        var cookBots = db.CookBots.IgnoreQueryFilters([TenantFilter.Name]);
+        var cookBots = db.CookBots.IgnoreQueryFilters([TenantFilter.Name]).Linked();
         var cook = await db.Cooks
             .IgnoreQueryFilters([TenantFilter.Name])
             .Where(candidate => candidate.Id == cookId)
@@ -397,7 +397,7 @@ public sealed partial class PlatformUpdateHandler(
             return;
         }
 
-        var createBotButton = await CreateBotButtonAsync(from, cook.Id, cook.DisplayName, cancellationToken);
+        var createBotButton = await createBot.ForAsync(from.Id, cook.Id, cook.DisplayName, cancellationToken);
 
         if (!created)
         {
@@ -421,15 +421,6 @@ public sealed partial class PlatformUpdateHandler(
             cancellationToken,
             ("name", cook.DisplayName),
             ("source", cook.Source ?? "—"));
-    }
-
-    /// <summary>A fresh "Botimni yaratish" request for the person only, and the button that opens Telegram's bot creation.</summary>
-    private async Task<MarkupFactory> CreateBotButtonAsync(TelegramUser from, long cookId, string displayName, CancellationToken cancellationToken)
-    {
-        var suggested = creationRequests.Issue(cookId, displayName, [from.Id]);
-        var newBotLink = BotUsernames.NewBotLink(await platform.GetUsernameAsync(cancellationToken), suggested, displayName);
-        return async (lang, ct) => new InlineKeyboardMarkup(InlineKeyboardButton.WithUrl(
-            await texts.GetAsync("platform.create_bot_button", lang, null, ct), newBotLink));
     }
 
     /// <summary>"Oshpazni ochish": the cook's admin page, when <c>Admin:PanelUrl</c> is set; otherwise no button.</summary>
@@ -456,7 +447,7 @@ public sealed partial class PlatformUpdateHandler(
     {
         var displayName = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
             .Where(cook => cook.Id == cookId).Select(cook => cook.DisplayName).SingleAsync(cancellationToken);
-        var botUsername = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
+        var botUsername = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name]).Linked()
             .Where(bot => bot.CookId == cookId).Select(bot => bot.Username).SingleOrDefaultAsync(cancellationToken);
         var language = await LanguageAsync(from, cancellationToken);
 
@@ -481,7 +472,7 @@ public sealed partial class PlatformUpdateHandler(
                 from.Id,
                 language,
                 "platform.handover_done",
-                await CreateBotButtonAsync(from, cookId, displayName, cancellationToken),
+                await createBot.ForAsync(from.Id, cookId, displayName, cancellationToken),
                 cookId,
                 cancellationToken,
                 ("name", from.FirstName),
@@ -494,7 +485,7 @@ public sealed partial class PlatformUpdateHandler(
                 from.Id,
                 language,
                 "platform.handover_done_again",
-                await CreateBotButtonAsync(from, cookId, displayName, cancellationToken),
+                await createBot.ForAsync(from.Id, cookId, displayName, cancellationToken),
                 cookId,
                 cancellationToken,
                 ("name", from.FirstName),

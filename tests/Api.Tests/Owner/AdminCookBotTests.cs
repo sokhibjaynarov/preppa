@@ -179,9 +179,9 @@ public sealed class AdminCookBotTests(ApiPostgresFixture fixture)
     }
 
     [Theory]
-    [InlineData(CookBotStatus.TokenRevoked, CookBotStatus.Active)]
-    [InlineData(CookBotStatus.Disabled, CookBotStatus.Disabled)]
-    public async Task RefreshToken_ReactivatesOnlyARevokedBot(CookBotStatus before, CookBotStatus after)
+    [InlineData(CookBotStatus.TokenRevoked, HttpStatusCode.Accepted, CookBotStatus.Active)]
+    [InlineData(CookBotStatus.Disabled, HttpStatusCode.NotFound, CookBotStatus.Disabled)] // taken off the cook ("Botni uzish")
+    public async Task RefreshToken_ReactivatesOnlyARevokedBot(CookBotStatus before, HttpStatusCode answer, CookBotStatus after)
     {
         var cook = await ApiSeed.SeedCookAsync(Services, status: before);
         fixture.Factory.Telegram.SetManagedBotToken(cook.BotId, ApiSeed.NewBotToken(cook.BotId));
@@ -189,7 +189,7 @@ public sealed class AdminCookBotTests(ApiPostgresFixture fixture)
 
         using var response = await owner.PostAsync($"/api/admin/cooks/{cook.CookId}/bot/refresh-token", null, Ct);
 
-        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        Assert.Equal(answer, response.StatusCode);
         var status = await WithDbAsync(Services, db => db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
             .Where(bot => bot.BotId == cook.BotId).Select(bot => bot.Status).SingleAsync(Ct));
         Assert.Equal(after, status);

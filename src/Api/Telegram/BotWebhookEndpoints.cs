@@ -47,6 +47,7 @@ public static class BotWebhookEndpoints
         services.AddScoped<PlatformUpdateHandler>();
         services.AddScoped<CookRegistration>();
         services.AddScoped<BotCreationRequests>();
+        services.AddScoped<CreateBotButton>();
         services.AddScoped<GroupLinks>();
         services.AddScoped<SupportContact>();
         services.AddScoped<BotTokenRefresher>();

@@ -43,7 +43,7 @@ public sealed class CookMessenger(
             return null;
         }
 
-        var bot = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
+        var bot = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name]).Linked()
             .Where(row => row.CookId == cookId)
             .Select(row => new { row.BotId, row.Username, row.Status, row.CookChatAccess })
             .SingleOrDefaultAsync(cancellationToken);
@@ -161,7 +161,7 @@ public enum CookHint
     /// <summary>The bot works, but may not write to the cook yet: open it and press Start.</summary>
     Start,
 
-    /// <summary>The bot does not work (token revoked or disabled, or Telegram refused its token).</summary>
+    /// <summary>The bot does not work (its token was revoked, or Telegram refused it).</summary>
     Broken,
 }
 

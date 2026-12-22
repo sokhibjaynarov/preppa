@@ -53,7 +53,7 @@ public sealed class ManagedBotHandler(
         var botId = update.Bot.Id;
         var username = update.Bot.Username ?? "";
 
-        // One operation per bot at a time: a set-up run in progress finishes (and saves) before this one reads.
+        // One write per bot at a time: what is read from here on is the latest.
         await setup.LockAsync(botId, cancellationToken);
 
         var existing = await db.CookBots
@@ -95,18 +95,7 @@ public sealed class ManagedBotHandler(
         }
 
         await creationRequests.UseAsync(cookId, cancellationToken);
-        var bot = new CookBot
-        {
-            CookId = cookId,
-            BotId = botId,
-            Username = username,
-            TokenEncrypted = protector.Protect(botId, fetched.Token),
-            WebhookSecret = Base64UrlSecret(),
-            Status = CookBotStatus.Active,
-            CreatedAt = time.GetUtcNow(),
-        };
-        db.CookBots.Add(bot);
-        await db.SaveChangesAsync(cancellationToken);
+        var bot = await LinkAsync(cookId, botId, username, fetched.Token, cancellationToken);
         await setup.OpenAsync(bot, BotSetup.AllSteps, cancellationToken);
         afterCommit.Add(provisioning.Notify);
         logger.LogInformation("Managed bot {BotId} linked to cook {CookId}.", botId, cookId);
@@ -124,6 +113,42 @@ public sealed class ManagedBotHandler(
             }),
             cancellationToken,
             ("username", username));
+    }
+
+    /// <summary>
+    /// The cook's bot from now on: a new row, or the row of a dead bot the owner took off the cook
+    /// (<see cref="CookBotQueries.Linked"/>), so the cook's groups and their addresses stay with it.
+    /// </summary>
+    private async Task<CookBot> LinkAsync(long cookId, long botId, string username, string token, CancellationToken cancellationToken)
+    {
+        var encrypted = protector.Protect(botId, token);
+        var bot = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name]).SingleOrDefaultAsync(row => row.CookId == cookId, cancellationToken);
+        if (bot is null)
+        {
+            bot = new CookBot
+            {
+                CookId = cookId, BotId = botId, Username = username, TokenEncrypted = encrypted, WebhookSecret = Base64UrlSecret(),
+            };
+            db.CookBots.Add(bot);
+        }
+        else
+        {
+            bot.BotId = botId;
+            bot.Username = username;
+            bot.TokenEncrypted = encrypted;
+            bot.WebhookSecret = Base64UrlSecret();
+            bot.Status = CookBotStatus.Active;
+            bot.HasMainWebApp = null;
+
+            // Nobody has pressed Start in this bot yet.
+            bot.CookChatAccess = false;
+            bot.CookChatAccessAt = null;
+            bot.CookStartHintAt = null;
+        }
+
+        bot.CreatedAt = time.GetUtcNow();
+        await db.SaveChangesAsync(cancellationToken);
+        return bot;
     }
 
     /// <summary>The fetched token, or null when Telegram has none to give (final, logged by the fetch).</summary>

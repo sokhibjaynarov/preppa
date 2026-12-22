@@ -60,12 +60,10 @@ public sealed class CookMessengerTests(ApiPostgresFixture fixture)
         Assert.Empty(await TextsAsync(cook.BotId, cook.OwnerTelegramId));
     }
 
-    [Theory]
-    [InlineData(CookBotStatus.TokenRevoked)]
-    [InlineData(CookBotStatus.Disabled)]
-    public async Task BrokenBot_PlatformBotCarriesIt_WithTheBrokenHint(CookBotStatus status)
+    [Fact]
+    public async Task BrokenBot_PlatformBotCarriesIt_WithTheBrokenHint()
     {
-        var cook = await ApiSeed.SeedCookAsync(Services, status: status, cookChatAccess: true);
+        var cook = await ApiSeed.SeedCookAsync(Services, status: CookBotStatus.TokenRevoked, cookChatAccess: true);
 
         await NotifyAsync(cook, "Salom");
 

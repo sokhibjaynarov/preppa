@@ -11,6 +11,7 @@ using Preppa.Domain.Platform;
 using Preppa.Infrastructure.Images;
 using Preppa.Infrastructure.Persistence;
 using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Telegram.Bots;
 
 namespace Preppa.Api.Admin;
 
@@ -72,7 +73,7 @@ public static class CookReleaseOwnerEndpoints
             .Where(row => row.Id == id).Select(row => row.PaymentDetails != null).SingleAsync(cancellationToken);
         var oldOwnerTelegramId = await db.Users.IgnoreQueryFilters([TenantFilter.Name])
             .Where(row => row.Id == oldOwner).Select(row => row.TelegramUserId).SingleAsync(cancellationToken);
-        var botId = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
+        var botId = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name]).Linked()
             .Where(row => row.CookId == id).Select(row => (long?)row.BotId).SingleOrDefaultAsync(cancellationToken);
 
         await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).Where(row => row.Id == id)
