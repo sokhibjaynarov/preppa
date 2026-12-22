@@ -1018,6 +1018,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Uzoq (30 daqiqadan ortiq ham) ishlagan job o'zi bilan yonma-yon ikkinchi marta boshlanmaydi. (audit, 2026-12-22)
 - [ ] Topshirib olingan oshpaz shu paytdan faol hisoblanadi: 30 kundan oldin yaratilgan bo'lsa ham, topshirishdan keyingi ertalab `churned` bo'lmaydi. (audit, 2026-12-22)
 - [ ] Oshpazda to'lanmagan hisob-faktura (muddati o'tmagani ham) bo'lsa "Egasini bo'shatish" 409 `open_invoices` va ularning sonini qaytaradi, hech narsa o'zgarmaydi; panel avval "Billing" tabida yopish kerakligini aytadi. Shu paytda yaratilayotgan hisob-faktura ham hisobga olinadi. (audit, 2026-12-22)
+- [ ] Yangi tarif va xabarnoma (yaratish, tahrirlash) `audit_log` yozuvi bilan bitta tranzaksiyada saqlanadi: yozuv tushmasa o'zgarish ham qolmaydi. (audit, 2026-12-22)
 - [ ] Bitta buzilgan menyu boshqa menyularni yopishga xalaqit bermaydi; 3 marta ketma-ket yopilmagan menyu haqida owner ogohlantiriladi. (7-qadam)
 - [ ] Buyurtma o'z menyusining sanasi hisobiga tushadi; `created_at`ga asoslangan hisoblar (masalan, to'lovlar) Toshkent kuni bo'yicha.
 
