@@ -30,11 +30,11 @@ export function DishPick({
         <DishThumb name={name} url={photoUrl} />
         <span className="min-w-0 flex-1">
           <span className="block font-semibold break-words">{name}</span>
-          <span className="block text-sm text-tg-hint">{price}</span>
+          <span className="block text-sm">{price}</span>
         </span>
         <span
           aria-hidden="true"
-          className={`grid size-7 shrink-0 place-items-center rounded-full border-2 ${checked ? 'border-tg-button bg-tg-button text-tg-button-text' : 'border-tg-line text-transparent'}`}
+          className={`grid size-7 shrink-0 place-items-center rounded-full border-2 ${checked ? 'border-tg-button bg-tg-button text-tg-button-text' : 'border-tg-control text-transparent'}`}
         >
           <Icon name="check" size={18} />
         </span>

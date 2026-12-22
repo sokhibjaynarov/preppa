@@ -76,7 +76,7 @@ export function CustomersScreen() {
                 media={
                   <span
                     aria-hidden="true"
-                    className={`grid size-9 shrink-0 place-items-center rounded-full text-sm font-bold ${owes ? 'bg-tg-danger/15 text-tg-danger' : 'bg-tg-hint/15 text-tg-hint'}`}
+                    className={`grid size-9 shrink-0 place-items-center rounded-full text-sm font-bold ${owes ? 'bg-tg-danger/15 text-tg-danger-ink' : 'bg-tg-hint/15'}`}
                   >
                     {initials(customer.firstName)}
                   </span>

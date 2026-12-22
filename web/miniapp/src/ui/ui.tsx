@@ -87,7 +87,7 @@ export function Button({ children, onClick, variant = 'secondary', type = 'butto
  * `min-w-0 max-w-full` with `w-full`: iOS WebKit gives selects and inputs an intrinsic width (the longest option, the
  * widest date) that a bare `w-full` does not override inside a grid or flex parent; the field then sticks out of its card.
  */
-export const control = `${controlBox} block w-full min-w-0 max-w-full border border-tg-line bg-tg-bg px-3 py-2 text-base text-tg-text`
+export const control = `${controlBox} block w-full min-w-0 max-w-full border border-tg-control bg-tg-bg px-3 py-2 text-base text-tg-text`
 
 function FieldShell({ id, label, hint, error, flush, children }: { id: string; label: string; hint?: string; error?: string; flush?: boolean; children: ReactNode }) {
   return (
@@ -256,7 +256,7 @@ export function ErrorText({ error, onRetry }: { error: unknown; onRetry?: () => 
 /** A failure in words, with an optional retry. */
 export function Alert({ text, onRetry }: { text: string; onRetry?: () => void }) {
   return (
-    <div role="alert" className="my-3 flex flex-wrap items-center gap-2 rounded-control bg-tg-danger/10 px-4 py-3 text-tg-danger">
+    <div role="alert" className="my-3 flex flex-wrap items-center gap-2 rounded-control bg-tg-danger/10 px-4 py-3 text-tg-danger-ink">
       <span className="min-w-0 flex-1 break-words">{text}</span>
       {onRetry && (
         <Button variant="link" onClick={onRetry}>
@@ -364,7 +364,7 @@ export function PhotoPicker({ label, url, alt, onFile, busy }: { label: string; 
           {url ? (
             <img src={url} alt={alt} width={96} height={96} loading="lazy" decoding="async" className="size-24 rounded-card object-cover" />
           ) : (
-            <span className="grid size-24 place-items-center rounded-card border-2 border-dashed border-tg-line text-tg-hint">
+            <span className="grid size-24 place-items-center rounded-card border-2 border-dashed border-tg-control text-tg-hint">
               <Icon name="plus" size={28} />
             </span>
           )}
@@ -425,9 +425,10 @@ export function TimeRange({
   )
 }
 
-export function Status({ text }: { text: string | null }) {
+/** `inverse` sits on a `Hero`. */
+export function Status({ text, inverse = false }: { text: string | null; inverse?: boolean }) {
   return (
-    <p role="status" className="mb-3 rounded-control bg-tg-button/10 px-4 py-3 empty:hidden">
+    <p role="status" className={`mb-3 rounded-control px-4 py-3 empty:hidden ${inverse ? 'bg-tg-hero-tint' : 'bg-tg-button/10'}`}>
       {text}
     </p>
   )
@@ -435,7 +436,10 @@ export function Status({ text }: { text: string | null }) {
 
 type SegmentedProps<T extends string> = { label: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void }
 
-/** A short choice as big side-by-side buttons (native radios): one tap, no drop-down. */
+/**
+ * A short choice as big side-by-side buttons (native radios): one tap, no drop-down. The picked one has a thin outline in
+ * the color of its text: in some dark themes the button color alone hardly differs from the grey track.
+ */
 export function Segmented<T extends string>({ label, value, options, onChange }: SegmentedProps<T>) {
   const name = useId()
   return (
@@ -445,7 +449,7 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
         {options.map((option) => (
           <label
             key={option.value}
-            className={`grid cursor-pointer place-items-center px-1 text-sm font-semibold has-checked:bg-tg-button has-checked:text-tg-button-text has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-tg-link ${controlBox}`}
+            className={`grid cursor-pointer place-items-center px-1 text-sm font-semibold has-checked:bg-tg-button has-checked:text-tg-button-text has-checked:shadow-sm has-checked:ring-1 has-checked:ring-tg-button-text has-focus-visible:outline-2 has-focus-visible:outline-tg-link ${controlBox}`}
           >
             <input type="radio" className="sr-only" name={name} value={option.value} checked={option.value === value} onChange={() => onChange(option.value)} />
             {option.label}

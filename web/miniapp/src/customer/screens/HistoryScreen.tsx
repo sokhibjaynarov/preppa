@@ -33,12 +33,12 @@ function Balance() {
           </p>
           <button
             type="button"
-            className={`${controlBox} bg-tg-button-text px-4 font-semibold text-tg-hero-to`}
+            className={`${controlBox} bg-tg-button-text px-4 font-semibold text-tg-hero-to focus-visible:outline-tg-button-text!`}
             onClick={() => void copyText(card.number).then(setCopied)}
           >
             {t('custPayDebt')}
           </button>
-          <Status text={copied === null ? null : copied ? t('custCopied') : t('custCopyFailed', { card: card.number })} />
+          <Status inverse text={copied === null ? null : copied ? t('custCopied') : t('custCopyFailed', { card: card.number })} />
         </div>
       )}
     </section>
@@ -56,7 +56,7 @@ function OrderRow({ order, onRepeat, repeating, outcome }: { order: CustomerOrde
         <span className="min-w-0 flex-1 break-words">
           <b className="block">{date(order.menuDate)}</b>
           <span className="block text-[13px] leading-snug text-tg-hint">
-            {order.items.map((item) => `${item.name} × ${item.qty}`).join(', ')} · {order.address.name} · {t(`order_${order.status}`)}
+            {order.items.map((item) => `${item.name} × ${item.qty}`).join(', ')} · {order.address.name} · <span className="text-tg-text">{t(`order_${order.status}`)}</span>
           </span>
         </span>
         <span className="shrink-0 font-semibold">{t('sum', { sum: money(order.total) })}</span>

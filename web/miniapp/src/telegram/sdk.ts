@@ -13,6 +13,7 @@ import {
   viewport,
 } from '@tma.js/sdk-react'
 import { useEffect, useRef } from 'react'
+import { themeColors } from './theme.ts'
 
 /**
  * Thin wrapper over the Telegram Mini Apps SDK. Every call is guarded: outside Telegram (dev in a browser, tests) the
@@ -34,14 +35,21 @@ export function haptic(kind: 'success' | 'error'): void {
   attempt(() => hapticFeedback.notificationOccurred(kind))
 }
 
-/** Telegram's light or dark theme on <html>: `data-scheme` picks the success/warning colors, `color-scheme` the form controls. */
+/** Telegram's light or dark theme on <html>: `data-scheme` picks the plain colors of index.css, `color-scheme` the form controls. */
 export function applyColorScheme(isDark: boolean): void {
   const scheme = isDark ? 'dark' : 'light'
   document.documentElement.dataset.scheme = scheme
   document.documentElement.style.colorScheme = scheme
 }
 
-/** Initializes the SDK once: theme colors as `--tg-theme-*` CSS variables, back and main buttons mounted. */
+/** The color tokens of index.css from Telegram's theme, with the ones too weak to read corrected (theme.ts). */
+function applyThemeColors(): void {
+  for (const [name, color] of Object.entries(themeColors(themeParams.state()))) {
+    document.documentElement.style.setProperty(`--color-${name}`, color)
+  }
+}
+
+/** Initializes the SDK once: the theme's colors as CSS variables, back and main buttons mounted. */
 export function startTelegram(): void {
   if (started) return
   started = true
@@ -51,6 +59,10 @@ export function startTelegram(): void {
   attempt(() => {
     applyColorScheme(themeParams.isDark())
     themeParams.isDark.sub(applyColorScheme)
+  })
+  attempt(() => {
+    applyThemeColors()
+    themeParams.state.sub(applyThemeColors)
   })
   attempt(() => backButton.mount())
   attempt(() => mainButton.mount())

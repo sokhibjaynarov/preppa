@@ -19,10 +19,10 @@ export function Hero({ badge, label, value, aside, children }: { badge?: ReactNo
   )
 }
 
-/** A number with its label, inside a `Hero` or on a section background. */
+/** A number with its label, inside a `Hero`. */
 export function Stat({ value, label }: { value: ReactNode; label: string }) {
   return (
-    <div className="rounded-control bg-tg-button-text/15 px-3 py-2">
+    <div className="rounded-control bg-tg-hero-tint px-3 py-2">
       <b className="block text-xl leading-tight tabular-nums">{value}</b>
       <span className="text-sm font-semibold">{label}</span>
     </div>
@@ -64,11 +64,11 @@ export type PillTone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger' |
 
 const pillTones: Record<PillTone, string> = {
   neutral: 'bg-tg-hint/15 text-tg-text',
-  accent: 'bg-tg-button/15 text-tg-link',
+  accent: 'bg-tg-button/15 text-tg-link-ink',
   success: 'bg-success/15 text-success',
   warning: 'bg-warning/15 text-warning',
-  danger: 'bg-tg-danger/15 text-tg-danger',
-  inverse: 'bg-tg-button-text/20 text-tg-button-text',
+  danger: 'bg-tg-danger/15 text-tg-danger-ink',
+  inverse: 'bg-tg-hero-tint text-tg-button-text',
 }
 
 /** A small status label: a menu or an order state, "Tugadi". */

@@ -30,7 +30,7 @@ function StatusSteps({ status }: { status: OrderStatus }) {
           key={step}
           data-done={index <= reached}
           aria-current={index === reached ? 'step' : undefined}
-          className="flex items-center gap-3 text-tg-hint data-[done=true]:text-tg-text aria-[current=step]:font-bold"
+          className="flex items-center gap-3 aria-[current=step]:font-bold"
         >
           <span className="sr-only">{t(index <= reached ? 'stepDone' : 'stepNotDone')}: </span>
           <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-full ${index <= reached ? 'bg-success text-tg-bg' : 'bg-tg-line'}`}>

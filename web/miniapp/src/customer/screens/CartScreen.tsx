@@ -38,12 +38,12 @@ function OrderDay({ menu }: { menu: CustomerMenu }) {
         : t('custOrderForDay', { date: day })
   return (
     <div className="mb-3 flex items-start gap-3 rounded-card bg-tg-button/15 p-3.5">
-      <span className="mt-0.5 text-tg-link" aria-hidden="true">
+      <span className="mt-0.5 text-tg-link-ink" aria-hidden="true">
         <Icon name="calendar" size={22} />
       </span>
       <div className="min-w-0">
         <p className="font-bold">{title}</p>
-        <p className="text-[13px] text-tg-hint">
+        <p className="text-[13px]">
           {t('custOrderUntil', { time: time(menu.deadlineAt) })}
           {menu.deliveryFrom && menu.deliveryTo ? ` · ${t('custDelivery', { from: time(menu.deliveryFrom), to: time(menu.deliveryTo) })}` : ''}
         </p>
@@ -177,7 +177,7 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
                   {item.kind === 'set' && item.components && (
                     <span className="block text-[13px] text-tg-hint">{t('custSetLine', { items: componentsText(item.components) })}</span>
                   )}
-                  <span className="text-[13px] text-tg-hint">
+                  <span className="text-[13px]">
                     {t('sum', { sum: money(item.price) })} × {line.qty}
                   </span>
                   <BonusNote names={item.bonuses} />
@@ -232,7 +232,7 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
             )}
             {delivery?.kind === 'outside' && terms?.maxRadiusKm != null && distanceKm !== null && (
               <div role="alert" className="my-2 grid gap-1 rounded-control bg-tg-danger/10 p-3">
-                <b className="text-tg-danger">{t('custOutsideTitle')}</b>
+                <b className="text-tg-danger-ink">{t('custOutsideTitle')}</b>
                 <p className="text-sm">{t('custOutsideText', { km: km(distanceKm, true), radius: km(terms.maxRadiusKm) })}</p>
                 {pickupOffered && (
                   <Button variant="primary" onClick={choosePickup}>

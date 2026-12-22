@@ -28,12 +28,12 @@ export function MenuDayChips({ items, selected, onSelect }: { items: MenuDayChip
               className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-tg-section px-4 text-sm font-semibold whitespace-nowrap aria-[current=true]:bg-tg-text aria-[current=true]:text-tg-bg"
             >
               {item.state === 'ordered' && (
-                <span className="grid size-5 place-items-center rounded-full bg-success text-tg-button-text" aria-hidden="true">
+                <span className="grid size-5 place-items-center rounded-full bg-success text-tg-bg" aria-hidden="true">
                   <Icon name="check" size={13} />
                 </span>
               )}
               {item.label}
-              {item.state === 'closed' && <span className="font-normal opacity-70"> · {t('custDayClosed')}</span>}
+              {item.state === 'closed' && <span className="font-normal"> · {t('custDayClosed')}</span>}
               {item.badge !== undefined && <span className="rounded-full bg-tg-hint/20 px-1.5 text-xs font-bold tabular-nums">{item.badge}</span>}
             </button>
           </li>

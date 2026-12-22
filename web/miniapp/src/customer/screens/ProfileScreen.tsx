@@ -110,7 +110,7 @@ function ProfileForm({ me }: { me: CustomerMe }) {
           )}
         </form>
         <p>
-          {t('phone')}: {me.user.phone ?? <span className="text-tg-hint">{t('custPhoneNotVerified')}</span>}
+          {t('phone')}: {me.user.phone ?? t('custPhoneNotVerified')}
         </p>
       </Section>
       <Addresses readOnly={readOnly} />

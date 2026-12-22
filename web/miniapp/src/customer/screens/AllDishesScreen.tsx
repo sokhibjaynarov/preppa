@@ -15,7 +15,7 @@ function DishTile({ dish }: { dish: CustomerDish }) {
       {dish.photoUrl ? (
         <img src={dish.photoUrl} alt="" width={400} height={300} loading="lazy" decoding="async" className="aspect-4/3 w-full object-cover" />
       ) : (
-        <span aria-hidden="true" className="grid aspect-4/3 w-full place-items-center bg-tg-button/15 text-4xl font-bold text-tg-link">
+        <span aria-hidden="true" className="grid aspect-4/3 w-full place-items-center bg-tg-button/15 text-4xl font-bold text-tg-link-ink">
           {initial}
         </span>
       )}

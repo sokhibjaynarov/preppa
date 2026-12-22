@@ -1,25 +1,33 @@
 @import 'tailwindcss';
 
 /*
- * Colors follow the Telegram theme. The --tg-theme-* variables are bound by the Telegram SDK at runtime, and
- * `data-scheme` on <html> follows its dark flag (telegram/sdk.ts); outside Telegram the system colors are used.
+ * Colors follow the Telegram theme. telegram/theme.ts takes Telegram's colors, corrects the ones too weak to read and sets
+ * these tokens on <html>, again each time the theme changes. What is written here is the fallback: Telegram's own colors
+ * (--tg-theme-*, bound by its SDK), and outside Telegram the system background and text with the plain colors below.
  * Components use only these tokens: `noHardcodedColors.test.ts` refuses hex colors and fixed white/black.
  */
 @theme {
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
   --color-tg-bg: var(--tg-theme-bg-color, Canvas);
-  --color-tg-text: var(--tg-theme-text-color, CanvasText);
-  --color-tg-hint: var(--tg-theme-hint-color, GrayText);
-  --color-tg-link: var(--tg-theme-link-color, LinkText);
-  --color-tg-button: var(--tg-theme-button-color, #2481cc);
-  --color-tg-button-text: var(--tg-theme-button-text-color, #fff);
   --color-tg-section: var(--tg-theme-secondary-bg-color, color-mix(in srgb, CanvasText 6%, Canvas));
-  --color-tg-danger: var(--tg-theme-destructive-text-color, #d93025);
-  --color-tg-line: color-mix(in srgb, var(--tg-theme-hint-color, GrayText) 25%, transparent);
-  /* The hero banner: the button color darkened, so small white text keeps AA (default themes: 5.4:1 and 4.9:1). */
-  --color-tg-hero-from: color-mix(in srgb, var(--tg-theme-button-color, #2481cc) 85%, black);
-  --color-tg-hero-to: color-mix(in srgb, var(--tg-theme-button-color, #2481cc) 70%, black);
+  --color-tg-text: var(--tg-theme-text-color, CanvasText);
+  /* Gray text: on the page, a card or a picked row. On any other tint, and for a price, a total or a status, plain text. */
+  --color-tg-hint: var(--tg-theme-hint-color, var(--hint));
+  /* An `-ink` is the same color as text on a tint: the label of a button, a badge, an alert. */
+  --color-tg-link: var(--tg-theme-link-color, var(--link));
+  --color-tg-link-ink: var(--tg-theme-link-color, var(--link-ink));
+  --color-tg-danger: var(--tg-theme-destructive-text-color, var(--danger));
+  --color-tg-danger-ink: var(--tg-theme-destructive-text-color, var(--danger-ink));
+  --color-tg-button: var(--tg-theme-button-color, var(--button));
+  --color-tg-button-text: var(--tg-theme-button-text-color, #fff);
+  /* A hairline between rows is decoration; the border of a field or a tick circle has to be seen (3:1). */
+  --color-tg-line: color-mix(in srgb, var(--tg-theme-hint-color, var(--hint)) 25%, transparent);
+  --color-tg-control: var(--control);
+  /* The hero banner: the button color darkened, so small white text keeps AA. The tint is for boxes and badges on it. */
+  --color-tg-hero-from: color-mix(in srgb, var(--tg-theme-button-color, var(--button)) 85%, black);
+  --color-tg-hero-to: color-mix(in srgb, var(--tg-theme-button-color, var(--button)) 70%, black);
+  --color-tg-hero-tint: color-mix(in srgb, var(--tg-theme-button-color, var(--button)) 55%, black);
 
   /* Not in Telegram's theme: set per scheme below. */
   --color-success: var(--success);
@@ -30,22 +38,43 @@
 }
 
 /*
- * Success and warning by Telegram's light/dark theme, not the OS one (they often differ), so no light-dark function: the
- * build turns it into a prefers-color-scheme query. Contrast as text: success 5.1:1 on white, 8.4:1 on #17212b;
- * warning 5.1:1 and 8.9:1.
+ * The plain colors, by Telegram's light/dark theme, not the OS one (they often differ), so no light-dark function: the build
+ * turns it into a prefers-color-scheme query. They are what telegram/theme.ts makes of a white and of a dark page, so they
+ * read well too (`theme.test.ts` compares them).
  */
 :root {
-  --success: #1e7e3e;
-  --warning: #946500;
+  --hint: #606568;
+  --link: #1f70b1;
+  --link-ink: #195a8f;
+  --button: #2279c0;
+  --danger: #bf2a21;
+  --danger-ink: #a7251c;
+  --control: #7f8081;
+  --success: #1a6c35;
+  --warning: #7f5700;
 }
 
 :root[data-scheme='dark'] {
+  --hint: #9b9ba1;
+  --link: #6ab3f3;
+  --link-ink: #7fbef5;
+  --button: #2279c0;
+  --danger: #ff6a6a;
+  --danger-ink: #ff8d8d;
+  --control: #7d7d7e;
   --success: #4cd27a;
   --warning: #f5b400;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-scheme]) {
+    --hint: #9b9ba1;
+    --link: #6ab3f3;
+    --link-ink: #7fbef5;
+    --button: #2279c0;
+    --danger: #ff6a6a;
+    --danger-ink: #ff8d8d;
+    --control: #7d7d7e;
     --success: #4cd27a;
     --warning: #f5b400;
   }
@@ -75,6 +104,11 @@
   textarea {
     min-inline-size: 0;
     max-inline-size: 100%;
+  }
+
+  /* Tailwind's half-transparent text is too weak on a light theme. */
+  ::placeholder {
+    color: var(--color-tg-hint);
   }
 }
 

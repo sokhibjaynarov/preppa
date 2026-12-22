@@ -38,7 +38,7 @@ export function StartCard({ start }: { start: StartChecklist }) {
         </span>
         <span className="min-w-0 flex-1 break-words">
           <b className="block text-sm">{t('startCardTitle')}</b>
-          <span className="block text-[13px] text-tg-hint">{t('startNext', { step: t(next.todo) })}</span>
+          <span className="block text-[13px]">{t('startNext', { step: t(next.todo) })}</span>
         </span>
         <Icon name="chevron" size={20} className={`shrink-0 text-tg-hint transition-transform ${open ? 'rotate-90' : ''}`} />
       </button>

@@ -268,8 +268,8 @@ function OrderRow({ order, addressId, busy, run }: { order: CourierOrder; addres
         {order.status === 'delivered' && <StatusPill tone="success">{t('order_delivered')}</StatusPill>}
       </div>
       <p className="break-words">{order.lines.map((line) => `${line.name} × ${line.qty}`).join(', ')}</p>
-      {!order.cash && <p className="text-tg-hint">{t('courierNoCash')}</p>}
-      {order.marked !== null && <p className="text-tg-hint">{t('courierMarked', { sum: money(order.marked) })}</p>}
+      {!order.cash && <p>{t('courierNoCash')}</p>}
+      {order.marked !== null && <p>{t('courierMarked', { sum: money(order.marked) })}</p>}
       {order.cash && order.remaining > 0 && (
         <InlineRow
           action={

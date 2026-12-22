@@ -30,7 +30,7 @@ function SetBody({ menu, item }: { menu: CustomerMenu; item: CustomerMenuItem })
   return (
     <>
       {photo && <img src={photo} alt="" width={800} height={450} decoding="async" className="mb-3 h-50 w-full rounded-card object-cover" />}
-      <p className="mb-3 flex flex-wrap items-center gap-2 text-sm text-tg-hint">
+      <p className="mb-3 flex flex-wrap items-center gap-2 text-sm">
         {saving > 0 && <StatusPill tone="success">{t('custSavingPill', { sum: money(saving) })}</StatusPill>}
         {item.soldOut ? (
           <span className="font-semibold text-tg-danger">{soldOutText(item)}</span>
@@ -49,7 +49,7 @@ function SetBody({ menu, item }: { menu: CustomerMenu; item: CustomerMenuItem })
         </ul>
         <div className="mt-2 grid gap-1 border-t border-tg-line pt-2">
           {saving > 0 && item.separateSum && (
-            <p className="flex justify-between gap-2 text-tg-hint">
+            <p className="flex justify-between gap-2">
               <span>{t('custSetSeparate')}</span>
               <s className="tabular-nums">{t('sum', { sum: money(item.separateSum) })}</s>
             </p>

@@ -140,7 +140,7 @@ export function ReceiptSection({ order }: { order: CustomerOrder }) {
           {!latest && canSend && (
             <button
               type="button"
-              className="mb-3 grid min-h-36 w-full place-items-center rounded-card border-2 border-dashed border-tg-line text-tg-hint"
+              className="mb-3 grid min-h-36 w-full place-items-center rounded-card border-2 border-dashed border-tg-control text-tg-hint"
               onClick={() => gallery.current?.click()}
               aria-label={t('receiptAdd')}
             >
