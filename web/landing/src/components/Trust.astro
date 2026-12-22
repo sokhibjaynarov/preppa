@@ -20,7 +20,7 @@ const items = ([1, 2, 3] as const).map((n) => ({ title: t(lang, `trust${n}Title`
 </section>
 <style>
   .trust-wrap { padding-block: var(--section-y) 0; }
-  .trust { padding: 36px 22px; border-radius: var(--radius-lg); background: var(--color-dark); color: var(--color-dark-text); }
+  .trust { --color-focus: #fff; padding: 36px 22px; border-radius: var(--radius-lg); background: var(--color-dark); color: var(--color-dark-text); }
   h2 { color: #fff; font-size: clamp(1.875rem, 1.3rem + 2.6vw, 3.25rem); font-weight: 800; letter-spacing: -0.02em; max-width: 18ch; }
   ul { display: grid; gap: 24px; margin: 28px 0 0; padding: 0; list-style: none; }
   li { padding-top: 18px; border-top: 1px solid rgb(255 255 255 / 0.16); }

@@ -550,9 +550,10 @@ for (const { lang, path } of pages) {
       .getByRole('link')
       .evaluateAll((list) => list.map((link) => [link.getAttribute('href'), link.getAttribute('hreflang'), link.getAttribute('lang'), link.getAttribute('aria-label')]))
     const all = [
-      ['/', 'uz', 'uz', 'Oʻzbekcha'],
-      ['/ru/', 'ru', 'ru', 'Русский'],
-      ['/en/', 'en', 'en', 'English'],
+      // The accessible name starts with the visible "UZ", so voice control finds the link by what is on screen.
+      ['/', 'uz', 'uz', 'UZ, Oʻzbekcha'],
+      ['/ru/', 'ru', 'ru', 'RU, Русский'],
+      ['/en/', 'en', 'en', 'EN, English'],
     ]
     expect(links).toEqual(all.filter(([, code]) => code !== lang))
   })
@@ -560,18 +561,18 @@ for (const { lang, path } of pages) {
 
 test('the language switcher goes / → /ru/ → /en/ → /', async ({ page }) => {
   await page.goto('/')
-  const toRussian = page.getByRole('banner').getByRole('link', { name: 'Русский', exact: true })
+  const toRussian = page.getByRole('banner').getByRole('link', { name: 'RU, Русский', exact: true })
   await expect(toRussian).toHaveAttribute('hreflang', 'ru')
   await expect(toRussian).toHaveAttribute('lang', 'ru')
   await toRussian.click()
   await expect(page).toHaveURL((url) => url.pathname === '/ru/')
   await expect(page.locator('html')).toHaveAttribute('lang', 'ru')
 
-  await page.getByRole('banner').getByRole('link', { name: 'English', exact: true }).click()
+  await page.getByRole('banner').getByRole('link', { name: 'EN, English', exact: true }).click()
   await expect(page).toHaveURL((url) => url.pathname === '/en/')
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
 
-  const toUzbek = page.getByRole('banner').getByRole('link', { name: 'Oʻzbekcha', exact: true })
+  const toUzbek = page.getByRole('banner').getByRole('link', { name: 'UZ, Oʻzbekcha', exact: true })
   await expect(toUzbek).toHaveAttribute('hreflang', 'uz')
   await expect(toUzbek).toHaveAttribute('lang', 'uz')
   await toUzbek.click()
@@ -725,4 +726,45 @@ test('/en/: the FAQ price answer comes from the shared config, in UZS with en-US
   const shown = price && /^[\d\s\u00a0]+$/.test(price) ? Number(price.replace(/\D/g, '')).toLocaleString('en-US') : price
   const answer = page.locator('#savollar details').first().locator('p')
   await expect(answer).toHaveText(price ? `The trial is free. After that, ${shown} UZS a month.` : 'The trial is free.')
+})
+
+/** Every focusable element's focus ring against what is behind it, lightest case first (a translucent overlay over white). */
+async function weakFocusRings(page: Page): Promise<string[]> {
+  const targets = page.locator('a[href]:visible, button:visible, summary:visible')
+  const weak: string[] = []
+  for (let i = 0; i < (await targets.count()); i++) {
+    const target = targets.nth(i)
+    await target.focus()
+    const result = await target.evaluate((element) => {
+      const parse = (color: string) => (color.match(/[\d.]+/g) ?? []).map(Number)
+      const luminance = (rgb: number[]) =>
+        rgb.slice(0, 3).reduce((sum, value, index) => {
+          const c = value / 255
+          return sum + [0.2126, 0.7152, 0.0722][index]! * (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+        }, 0)
+      let behind = [255, 255, 255]
+      for (let node = element.parentElement; node; node = node.parentElement) {
+        const style = getComputedStyle(node)
+        // A gradient over a photo: its lightest stop, composed over white.
+        const stops = style.backgroundImage.startsWith('linear-gradient') ? (style.backgroundImage.match(/rgba?\([^)]*\)/g) ?? []) : []
+        const color = stops[0] ?? style.backgroundColor
+        const [r = 0, g = 0, b = 0, a = 1] = parse(color)
+        if (a < 0.5) continue
+        behind = [r, g, b].map((value) => value * a + 255 * (1 - a))
+        break
+      }
+      const ring = getComputedStyle(element)
+      const [one, two] = [luminance(parse(ring.outlineColor)), luminance(behind)].sort((x, y) => y - x) as [number, number]
+      return { ratio: (one + 0.05) / (two + 0.05), style: ring.outlineStyle, text: element.textContent?.trim().slice(0, 30) }
+    })
+    if (result.style === 'none' || result.ratio < 3.5) weak.push(`"${result.text}" ${result.ratio.toFixed(2)}:1 ${result.style}`)
+  }
+  return weak
+}
+
+// The brand red on the dark blocks is only about 3:1; there the ring is light. 3.5 leaves a margin above the 3:1 minimum.
+test('every focus ring stands out clearly from its block', async ({ page }) => {
+  await page.goto('/')
+  await page.keyboard.press('Tab') // keyboard focus from here on, so :focus-visible applies
+  expect(await weakFocusRings(page)).toEqual([])
 })

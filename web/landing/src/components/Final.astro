@@ -17,7 +17,8 @@ const { lang } = Astro.props
 </section>
 <style>
   .final-wrap { padding-block: var(--section-y); }
-  .final { padding: 44px 22px; border-radius: var(--radius-lg); text-align: center; color: #fff; background: linear-gradient(180deg, rgb(43 15 23 / 0.74), rgb(43 15 23 / 0.92)), url('/food/somsa.webp') center/cover; }
+  /* The brand red is hardly visible on the dark blocks: their focus ring is white. */
+  .final { --color-focus: #fff; padding: 44px 22px; border-radius: var(--radius-lg); text-align: center; color: #fff; background: linear-gradient(180deg, rgb(43 15 23 / 0.74), rgb(43 15 23 / 0.92)), url('/food/somsa.webp') center/cover; }
   h2 { color: #fff; font-size: clamp(1.625rem, 1.2rem + 2vw, 2.75rem); font-weight: 800; max-width: 24ch; margin-inline: auto; text-wrap: balance; }
   p { margin-top: 10px; color: #f6e6e3; }
   .btn { margin-top: 22px; min-height: 54px; padding-inline: 26px; }
