@@ -8,9 +8,10 @@
 	encode zstd gzip
 
 	header {
-		X-Content-Type-Options "nosniff"
-		Referrer-Policy "strict-origin-when-cross-origin"
 		-Server
+		# "?": only where the API has not sent its own (its payment and courier answers say no-referrer).
+		?Referrer-Policy "strict-origin-when-cross-origin"
+		?X-Content-Type-Options "nosniff"
 	}
 
 	# HSTS on everything that reached the visitor over HTTPS (Cloudflare says so, or Caddy's own TLS), for this name only:
@@ -40,6 +41,34 @@
 	header @http_page Cache-Control "no-store"
 	redir @http_page https://{host}{uri} permanent
 	respond @http_write "HTTPS only" 403
+}
+
+# Content-Security-Policy, part 1: small and always enforced. Argument: who may show the site in a frame.
+# "+" adds a header: the API's payment pages send a policy of their own, and a browser applies every policy it gets.
+(csp_base) {
+	header +Content-Security-Policy "frame-ancestors {args[0]}; base-uri 'self'; object-src 'none'; form-action 'self'"
+}
+
+# Part 2: everything the site may load. Argument: the policy. A source missing here breaks a screen, so it only reports
+# (to the API's log) until CSP_ENFORCE=true: docs/deploy/DEPLOY.md, "CSP". Read at run time; any other value only reports.
+(csp_full) {
+	@csp_enforced vars {env.CSP_ENFORCE} true
+	@csp_reported not vars {env.CSP_ENFORCE} true
+	header @csp_enforced +Content-Security-Policy "{args[0]}; report-uri /api/client-errors/csp"
+	header @csp_reported Content-Security-Policy-Report-Only "{args[0]}; report-uri /api/client-errors/csp"
+}
+
+# {photo_origin} and {map_origin} for those policies, out of the settings the API reads (scheme and host of each URL).
+# A map style whose tiles, fonts or sprites live on other hosts needs them in MAPS_EXTRA_ORIGINS, separated by spaces.
+(origins) {
+	map {env.R2_PUBLIC_BASE_URL} {photo_origin} {
+		~^(https?://[^/?#]+) "${1}"
+		default ""
+	}
+	map {env.MAPS_STYLE_URL} {map_origin} {
+		~^(https?://[^/?#]+) "${1}"
+		default ""
+	}
 }
 
 # Not for search engines: the API, the two apps and every site of a stack that is not production.
@@ -88,32 +117,64 @@
 {$SITE_PREFIX}{$API_DOMAIN} {
 	import common
 	import noindex
+	import csp_base "'none'"
+	header Permissions-Policy "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
 	route {
 		import https_only
-		reverse_proxy api:8080
+
+		# The payment pages send their own, stricter policy.
+		handle /pay/* {
+			reverse_proxy api:8080
+		}
+
+		# JSON, and one page: the Hangfire dashboard. Its chart library writes a <style> of its own, hence 'unsafe-inline'
+		# for styles (never for scripts).
+		handle {
+			import csp_full "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'"
+			reverse_proxy api:8080
+		}
 	}
 }
 
-# Telegram opens the Mini App in a frame (web.telegram.org): no X-Frame-Options here.
+# Telegram's web clients open the Mini App in a frame: they are its frame-ancestors, and there is no X-Frame-Options (it
+# cannot name them). blob: is MapLibre's worker, chosen photos and receipts. Geolocation: the map's "my location". The
+# hash is that of an empty <style>: tma.js adds one at every start for Telegram Web to fill with its scrollbar look, which
+# is refused; without the hash each start of the app would send a report.
 {$SITE_PREFIX}{$APP_DOMAIN} {
 	import common
 	import noindex
+	import csp_base "https://web.telegram.org https://*.telegram.org"
+	import origins
+	import csp_full "default-src 'none'; script-src 'self'; style-src 'self' 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU='; img-src 'self' data: blob: {photo_origin} {map_origin} {env.MAPS_EXTRA_ORIGINS}; font-src 'self'; connect-src 'self' {map_origin} {env.MAPS_EXTRA_ORIGINS}; worker-src 'self' blob:; child-src 'self' blob:"
+	header Permissions-Policy "camera=(), geolocation=(self), microphone=(), payment=(), usb=()"
 	root * /srv/app
 	import spa
 }
 
+# telegram.org and oauth.telegram.org are the Telegram Login Widget; it calls eval() to find the panel's callback, hence
+# 'unsafe-eval'. Astryx writes <style> elements while it runs (menus, date fields), other ones in each version, hence
+# 'unsafe-inline' for styles. The cook's photo comes from the photo domain; the Hangfire dashboard opens here too.
 {$SITE_PREFIX}{$ADMIN_DOMAIN} {
 	import common
 	import noindex
+	import csp_base "'none'"
+	import origins
+	import csp_full "default-src 'none'; script-src 'self' 'unsafe-eval' https://telegram.org/js/telegram-widget.js; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: {photo_origin}; font-src 'self'; connect-src 'self'; frame-src https://oauth.telegram.org"
+	header Permissions-Policy "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
 	header X-Frame-Options "DENY"
 	root * /srv/admin
 	import spa
 }
 
-# The landing page: static Astro pages (/ uz, /ru/ ru), no /api. Hashed /_astro/* never change; the pages are
-# revalidated on each load. An unknown path is a 404 (no fallback: there is one page per language).
+# The landing page: static Astro pages (/ uz, /ru/ ru, /en/ en). Hashed /_astro/* never change; the pages are revalidated
+# on each load. An unknown path is a 404 (no fallback: there is one page per language). Its inline scripts and styles are
+# allowed by the hashes the image build writes (csp-hashes.mjs); cloudflareinsights is the visitor counter.
 {$SITE_PREFIX}{$LANDING_DOMAIN} {
 	import common
+	import csp_base "'none'"
+	import landing-csp*.caddy
+	import csp_full "default-src 'none'; script-src 'self' {vars.landing_scripts} https://static.cloudflareinsights.com; style-src 'self' {vars.landing_styles}; img-src 'self' data:; font-src 'self'; connect-src 'self' https://cloudflareinsights.com"
+	header Permissions-Policy "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
 	header X-Frame-Options "DENY"
 	root * /srv/landing
 
@@ -124,6 +185,11 @@
 
 	route {
 		import https_only
+
+		# The only API route here: the browser's policy reports.
+		handle /api/client-errors/csp {
+			reverse_proxy api:8080
+		}
 
 		handle /_astro/* {
 			import hashed_files

@@ -5,6 +5,8 @@
 #   - only files that exist are cached for a year; a missing one is a 404 nobody may keep
 #   - search engines may index the production landing page and nothing else
 #   - www.<landing> leads to the landing page
+#   - the security headers of each site; the full Content-Security-Policy only reports until CSP_ENFORCE=true, names every
+#     inline script (outside the admin panel styles too) by hash, and lets through the map and photo origins of the settings
 # Two Caddys run side by side with the environment their compose files give them: "prod" (deploy/prod/docker-compose.yml)
 # with public names and "test" (deploy/docker-compose.yml + the tunnel file, the test server) with the *.localhost names
 # of a local stack. Both speak plain HTTP, as behind the tunnel, on free loopback ports.
@@ -44,8 +46,15 @@ API_DOMAIN=api.example.test
 APP_DOMAIN=app.example.test
 ADMIN_DOMAIN=admin.example.test
 LANDING_DOMAIN=example.test
+CSP_ENFORCE=yes
 ENV
-echo "API_DOMAIN=localhost" >"$work/test.names"
+cat >"$work/test.names" <<'ENV'
+API_DOMAIN=localhost
+CSP_ENFORCE=true
+MAPS_STYLE_URL=https://maps.example.test/styles/city.json?key=1
+MAPS_EXTRA_ORIGINS=https://tiles.example.test https://fonts.example.test
+R2_PUBLIC_BASE_URL=https://img.example.test/dishes
+ENV
 
 # caddy_env <prod|test> <compose files…>: the environment those files give the caddy service, one NAME=value a line.
 caddy_env() {
@@ -59,9 +68,11 @@ caddy_env() {
 caddy_env prod prod/docker-compose.yml
 caddy_env test docker-compose.yml docker-compose.tunnel.yml
 
-# The stub answers every path with its method and URI.
+# The stub answers every path with its method and URI; /pay/* sends headers of its own, like the API's payment pages.
 cat >"$work/stub.Caddyfile" <<'STUB'
 :8080 {
+	header /pay/* Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'"
+	header /pay/* Referrer-Policy no-referrer
 	respond "stub {method} {uri}"
 }
 STUB
@@ -172,6 +183,66 @@ done
 reply="$(headers "$test" www.landing.localhost /)"
 check "www.landing.localhost (local stack) leads to https://landing.localhost" \
   "$(both "$(status_is "$reply" 301)" "$(all "$reply" 'location: https://landing\.localhost/')")"
+
+# Security headers. The small policy is always enforced; "prod" has CSP_ENFORCE=yes, which is not "true": it only reports.
+report="report-uri /api/client-errors/csp"
+small() { printf "content-security-policy: frame-ancestors %s; base-uri 'self'; object-src 'none'; form-action 'self'" "$1"; }
+telegram='https://web\.telegram\.org https://\*\.telegram\.org'
+for site in "api.example.test|'none'|\(\)" "app.example.test|$telegram|\(self\)" "admin.example.test|'none'|\(\)" "example.test|'none'|\(\)"; do
+  IFS='|' read -r host framed_by location <<<"$site"
+  reply="$(headers "$prod" "$host" /)"
+  check "$host: who may frame it, base, objects and forms are enforced" "$(all "$reply" "$(small "$framed_by")")"
+  check "$host: the full policy only reports (CSP_ENFORCE is not true)" \
+    "$(both "$(all "$reply" "content-security-policy-report-only: default-src 'none'; .*; $report")" "$(none "$reply" "content-security-policy: default-src")")"
+  check "$host: nosniff, referrer policy, no camera, microphone or payment; geolocation=${location//\\/}" \
+    "$(all "$reply" 'x-content-type-options: nosniff' 'referrer-policy: strict-origin-when-cross-origin' \
+      "permissions-policy: camera=\(\), geolocation=$location, microphone=\(\), payment=\(\), usb=\(\)")"
+done
+for host in localhost app.localhost admin.localhost landing.localhost; do
+  reply="$(headers "$test" "$host" /)"
+  check "$host: CSP_ENFORCE=true enforces the full policy" \
+    "$(both "$(all "$reply" "content-security-policy: default-src 'none'; .*; $report")" "$(none "$reply" content-security-policy-report-only)")"
+done
+for site in "$prod api.example.test" "$test localhost"; do
+  read -r port host <<<"$site"
+  reply="$(headers "$port" "$host" /pay/ref/click)"
+  check "$host/pay: the API's own policy and referrer rule stay as they are, next to the small policy" \
+    "$(both "$(all "$reply" "content-security-policy: default-src 'none'; style-src 'unsafe-inline'" 'referrer-policy: no-referrer' "$(small "'none'")")" \
+      "$([ "$(grep -ci '^content-security-policy' <<<"$reply")" -eq 2 ] && [ "$(grep -ci '^referrer-policy' <<<"$reply")" -eq 1 ] && echo yes || echo no)")"
+done
+reply="$(headers "$test" app.localhost /)"
+maps='https://maps\.example\.test https://tiles\.example\.test https://fonts\.example\.test'
+check "Mini App: the map style, its extra origins and the photo domain come from the settings" \
+  "$(all "$reply" "content-security-policy: .*img-src [^;]*https://img\.example\.test $maps;.*" "content-security-policy: .*connect-src 'self' $maps;.*")"
+
+# Every inline script and style must be named by its hash, or the enforced policy would switch it off. Only the admin
+# panel's component library may write styles of its own; an inline script is never allowed in general.
+inline() { # inline <port> <host> <path>
+  headers "$1" "$2" "$3" >"$work/headers"
+  body "$1" "$2" "$3" >"$work/page.html"
+  python3 -I - "$work/headers" "$work/page.html" "$2" <<'PY'
+import base64, hashlib, re, sys
+policy = next((line.split(":", 1)[1] for line in open(sys.argv[1]) if re.match(r"content-security-policy: default-src", line, re.I)), "")
+sources = {d.split()[0]: d.split()[1:] for d in policy.strip().split(";") if d.split()}
+page = open(sys.argv[2], encoding="utf-8", newline="").read().replace("\r\n", "\n")
+blocks = [(tag.lower(), body) for tag, attributes, body in re.findall(r"(?is)<(script|style)\b([^>]*)>(.*?)</\1>", page)
+          if not re.search(r"\ssrc=|application/ld\+json", attributes)]
+missing = [tag for tag, body in blocks
+           if f"'sha256-{base64.b64encode(hashlib.sha256(body.encode()).digest()).decode()}'" not in sources.get(f"{tag}-src", [])]
+attributes = re.findall(r"(?i)<[a-z][^>]*\s(?:style|on[a-z]+)=[\"'][^>]*>", page)
+loose = [name for name, values in sources.items() if "'unsafe-inline'" in values]
+expected = ["style-src"] if sys.argv[3].startswith("admin.") else []
+print("yes" if sources and not missing and not attributes and loose == expected
+      else f"no: policy {bool(sources)}, missing {missing}, attributes {attributes[:2]}, unsafe-inline in {loose}")
+PY
+}
+for page in app.localhost/ admin.localhost/ landing.localhost/ landing.localhost/ru/ landing.localhost/en/; do
+  result="$(inline "$test" "${page%%/*}" "/${page#*/}")"
+  check "$page: every inline script and style is named by its hash ($result)" "${result%%:*}"
+done
+reply="$(curl --silent --header 'Host: example.test' --data '{}' "http://127.0.0.1:$prod/api/client-errors/csp")"
+check "the landing page's reports reach the API" "$([ "$reply" = 'stub POST /api/client-errors/csp' ] && echo yes || echo no)"
+check "nothing else of the API is on the landing domain" "$(status_is "$(headers "$prod" example.test /api/maps/config)" 404)"
 
 [ "$failures" -eq 0 ] || { echo "$failures check(s) failed"; exit 1; }
 echo "caddy checks ok"

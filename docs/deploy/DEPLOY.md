@@ -278,6 +278,40 @@ Qo'llab bo'lmaydigan to'lov (`owner.wlcm_payment_unapplied`: hisob-faktura allaq
 
 CI: `deploy/tests/caddy.sh` (production va test server sozlamalari bilan), `deploy/smoke/frontends.sh`.
 
+### 10.1. CSP va himoya sarlavhalari
+
+Har sayt ikkita Content-Security-Policy yuboradi:
+
+- **Kichik qism, doim majburiy:** saytni kim o'z sahifasi ichida (frame) ko'rsata oladi, `base-uri 'self'`, `object-src 'none'`, `form-action 'self'`. Mini App'ni faqat Telegram Web (`web.telegram.org`, `*.telegram.org`) ko'rsata oladi, admin, landing va API'ni hech kim. Kuryer havolasi oddiy brauzerda ochiladi, unga ta'siri yo'q.
+- **To'liq ro'yxat:** sahifa skript, uslub, rasm va shriftni qayerdan olishi, qayerga so'rov yuborishi mumkin. Hozircha faqat xabar beradi (`Content-Security-Policy-Report-Only`): ro'yxatda yo'q narsa ham ishlayveradi, brauzer esa `/api/client-errors/csp`ga hisobot yuboradi.
+
+Bulardan tashqari `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` (API'ning `/pay` va kuryer javoblarida o'ziniki: `no-referrer`), `Permissions-Policy` (geolokatsiya faqat Mini App'da: xaritadagi "Hozirgi joylashuvim").
+
+**Hisobotlarni o'qish** (serverda, 1-bo'limdagi `dc` bilan): har qatorda sayt, qoida (`img-src`, `connect-src`…) va rad etilgan manzil bor.
+
+```bash
+dc logs --since 168h api | grep -i csp
+```
+
+**Majburiy qilish.** Bir hafta odatdagi ishda (menyu, buyurtma, xarita, kuryer havolasi, admin panelning hamma sahifasi, landing) yangi qator chiqmasa:
+
+1. `/opt/preppa/.env`: `CSP_ENFORCE=true` (faqat shu qiymat; boshqasi hisobot rejimida qoldiradi) → joriy relizni qayta deploy qiling (2.4).
+2. `curl -sI https://<APP_DOMAIN>/ | grep -i '^content-security-policy'` ikki qator chiqarsin, `-report-only`siz.
+3. Mini App'ni telefonda oching (xarita bilan), admin panelga Telegram orqali kiring, Hangfire'ni oching. Biror narsa ishlamasa qatorni bo'shating va yana 2.4: reliz almashtirilmaydi.
+
+**Yangi tashqi manzil qo'shilsa** (majburiy rejimda ro'yxatda yo'q manzil ishlamaydi):
+
+- Rasm domeni `R2_PUBLIC_BASE_URL`dan, xarita uslubining domeni `MAPS_STYLE_URL`dan o'zi olinadi. Uslubning plitka, shrift yoki belgilari boshqa domenda bo'lsa: `MAPS_EXTRA_ORIGINS=https://… https://…`.
+- Boshqasi: `deploy/caddy/Caddyfile`da o'sha saytning `csp_full` qatori.
+
+**Nima yumshoq qoldi va nega:**
+
+- Skriptlar uchun `'unsafe-inline'` hech qayerda yo'q. Landing'ning ichki skript va uslublari image yig'ilganda hisoblangan xesh bilan ruxsat etiladi (`deploy/caddy/csp-hashes.mjs`); sahifaga `style="…"` yoki `onclick="…"` qo'shilsa yig'ish to'xtaydi.
+- Admin'da `'unsafe-eval'`: Telegram Login Widget'ning o'zi `eval()` chaqiradi.
+- Admin va API'da (Hangfire) uslublar uchun `'unsafe-inline'`: Astryx va Hangfire grafigi ish paytida o'z `<style>`ini yozadi.
+- Telegram Web Mini App'ga o'z scrollbar ko'rinishini qo'shadi; majburiy rejimda u qo'shilmaydi, boshqa ta'siri yo'q.
+- Cloudflare sahifaga o'zi qo'shadigan skriptlar rad etiladi: **Rocket Loader** va Scrape Shield'ning **Email Address Obfuscation**i yoqilmasin. **Bot Fight Mode** ishlaydi, faqat brauzer konsolida bitta xato (va hisobot) qoldiradi.
+
 ## 11. 2026-12-22 relizidan keyin bir marta
 
 Shu reliz production'ga chiqqandan keyin, tartib bilan:
@@ -291,3 +325,4 @@ Shu reliz production'ga chiqqandan keyin, tartib bilan:
    ```
 
 3. **`www` va DNS yozuvlari** (6.1): tunnel'ga `www.<LANDING_DOMAIN>` hostname'i, keyin SPF, DMARC, DKIM, null MX va CAA.
+4. **CSP** (10.1): bir haftadan keyin hisobotlarni o'qing, toza bo'lsa `CSP_ENFORCE=true`.

@@ -123,6 +123,12 @@ services:
       WWW_DOMAIN: www.${LANDING_DOMAIN}
       # The production landing page is the only site search engines may index (Caddyfile, X-Robots-Tag).
       LANDING_INDEXABLE: "true"
+      # Content-Security-Policy: "true" enforces the full policy, anything else only reports (docs/deploy/DEPLOY.md, "CSP").
+      CSP_ENFORCE: ${CSP_ENFORCE:-false}
+      # What the policy lets the apps load from outside: the map style's origin and further ones it names, dish photos.
+      MAPS_STYLE_URL: ${MAPS_STYLE_URL:-https://tiles.openfreemap.org/styles/liberty}
+      MAPS_EXTRA_ORIGINS: ${MAPS_EXTRA_ORIGINS:-}
+      R2_PUBLIC_BASE_URL: ${R2_PUBLIC_BASE_URL:-}
     volumes:
       - caddy-data:/data
       - caddy-config:/config

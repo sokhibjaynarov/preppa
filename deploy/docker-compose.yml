@@ -110,6 +110,12 @@ services:
       LANDING_DOMAIN: ${LANDING_DOMAIN:-landing.localhost}
       # Leads to the landing page. Set it only to a name that has a DNS record (see deploy/.env.example).
       WWW_DOMAIN: ${WWW_DOMAIN:-www.landing.localhost}
+      # Content-Security-Policy: "true" enforces the full policy, anything else only reports (docs/deploy/DEPLOY.md, "CSP").
+      CSP_ENFORCE: ${CSP_ENFORCE:-false}
+      # What the policy lets the apps load from outside: the map style's origin and further ones it names, dish photos.
+      MAPS_STYLE_URL: ${MAPS_STYLE_URL:-https://tiles.openfreemap.org/styles/liberty}
+      MAPS_EXTRA_ORIGINS: ${MAPS_EXTRA_ORIGINS:-}
+      R2_PUBLIC_BASE_URL: ${R2_PUBLIC_BASE_URL:-}
     ports:
       - "80:80"
       - "443:443"

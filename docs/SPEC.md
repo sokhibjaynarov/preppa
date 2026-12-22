@@ -782,6 +782,7 @@ Hech qayerda parol yo'q: kirish Telegram orqali tasdiqlanadi, server esa rollar 
 - Rate limit: buyurtma API'siga bir foydalanuvchidan daqiqasiga 30 tagacha so'rov.
 - CORS yo'q: har bir frontend domeni `/api`ni Caddy orqali backend'ga proxy qiladi. Maxfiy kalitlar environment o'zgaruvchilarida saqlanadi.
 - HTTPS (Caddy): HTTP bilan kelgan GET/HEAD shu sahifaning HTTPS manziliga doimiy yo'naltiriladi, boshqa so'rov 403; HTTPS javoblarda HSTS bir yil, faqat shu domen uchun (`localhost` nomlarida yo'q).
+- Himoya sarlavhalari (Caddy): Mini App'ni faqat Telegram Web frame ichida ko'rsata oladi, admin, landing va API'ni hech kim. To'liq Content-Security-Policy avval faqat hisobot yuboradi (`/api/client-errors/csp`), `CSP_ENFORCE=true` bilan majburiy bo'ladi. Geolokatsiya ruxsati faqat Mini App'da.
 - Qidiruv tizimlari faqat production landing'ini ko'radi: API, Mini App, admin va production bo'lmagan muhitning hamma saytlari `X-Robots-Tag: noindex, nofollow` yuboradi (Caddy).
 - `www.<landing domeni>` landing'ga doimiy yo'naltiradi (Caddy). Domen xat yubormaydi: SPF `-all`, DMARC `reject`, null MX va CAA yozuvlari (`docs/deploy/DEPLOY.md`, 6.1).
 - Kesh (Caddy): nomida xesh bor fayl (`/assets/*`, `/_astro/*`) bir yil saqlanadi, faqat fayl bor bo'lsa; yo'q fayl 404 `no-store`; HTML har ochilganda tekshiriladi (`no-cache`).
@@ -1089,6 +1090,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Rasm qayta ishlash bir vaqtda ko'pi bilan 2 ta (`ImageGate`, taom rasmlari va cheklar). (test)
 - [ ] `X-Forwarded-Proto: http` bilan kelgan GET/HEAD HTTPS'ga 301, POST 403 (API'ga yetmaydi); HTTPS javoblarda HSTS bor, `localhost` nomlarida yo'q; sarlavhasiz ichki tekshiruvlar yo'naltirilmaydi. (audit, 2026-12-22; CI: `deploy/tests/caddy.sh`)
 - [ ] `www.<landing domeni>` landing'ning HTTPS manziliga 301 bilan yo'naltiradi, yo'l va so'rov saqlanadi. (audit, 2026-12-22; CI: `deploy/tests/caddy.sh`; tunnel hostname'i va DNS — egasi)
+- [ ] Mini App faqat Telegram Web'ning frame'ida ochiladi, admin, landing va API birorta sahifaning ichida ochilmaydi; to'liq CSP `CSP_ENFORCE=true`siz faqat hisobot yuboradi, u bilan majburiy, sahifalarning hamma ichki skripti unda xesh bilan yozilgan. (audit, 2026-12-22; CI: `deploy/tests/caddy.sh`; majburiy rejimda hamma ekran brauzerda bir marta tekshirilgan)
 - [ ] API, Mini App va admin javoblarida, test serverida landing'da ham `X-Robots-Tag: noindex, nofollow` bor; production landing'ida yo'q. (audit, 2026-12-22; CI: `deploy/tests/caddy.sh`)
 - [ ] Mini App, admin va landing'da bor xeshli fayl bir yillik kesh bilan, yo'q fayl 404 `no-store` bilan qaytadi; HTML `no-cache`. (audit, 2026-12-22; CI: `deploy/tests/caddy.sh`)
 
