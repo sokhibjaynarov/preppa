@@ -174,7 +174,7 @@ public sealed record OrderResult
 }
 
 /// <summary>What a request may hold, the same for a new order and a change; anything else is <see cref="OrderError.InvalidRequest"/>.</summary>
-public static class OrderInput
+internal static class OrderInput
 {
     public const int MaxQtyPerLine = 99;
 
@@ -182,13 +182,13 @@ public static class OrderInput
 
     public const int MaxCommentLength = 500;
 
-    internal static bool IsValid(IReadOnlyList<OrderLine> lines, string? comment) =>
+    public static bool IsValid(IReadOnlyList<OrderLine> lines, string? comment) =>
         lines.Count is > 0 and <= MaxLines
         && lines.All(line => line.Qty is > 0 and <= MaxQtyPerLine)
         && lines.Select(line => line.MenuItemId).Distinct().Count() == lines.Count
         && (comment is null || comment.Length <= MaxCommentLength);
 
-    internal static string? NormalizeComment(string? comment) => SingleLine.Of(comment);
+    public static string? NormalizeComment(string? comment) => SingleLine.Of(comment);
 
-    internal static bool ValidManualFee(long? fee) => fee is null or >= 0 and <= DeliveryRules.MaxFee;
+    public static bool ValidManualFee(long? fee) => fee is null or >= 0 and <= DeliveryRules.MaxFee;
 }
