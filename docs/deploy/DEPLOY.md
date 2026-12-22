@@ -313,6 +313,25 @@ Mini App va admin panelni oching, bitta test buyurtma bering; ertasiga Monitorin
 | Rollback testi (faqat `deploy/**` yoki `ci.yml` o'zgarsa, yoki qo'lda) | ~8 daqiqa |
 | Deploy production | ~2 daqiqa |
 
+Dependabot haftada bir marta ko'pi bilan 7 ta guruhlangan PR ochadi (NuGet, 3 ta npm, Actions, Dockerfile'lar, compose fayllari), har biri bitta PR push'i (`deploy/**` o'zgarsa rollback testi ham). Daqiqa yetmay qolsa `.github/dependabot.yml`da `interval: monthly` qiling.
+
+### 8.1. "No secrets in the pushed commits" qizil bo'lsa
+
+CI har push va PR'ning commit'larida bot tokeni, kalit va parol qidiradi (gitleaks, `.github/scripts/secret-scan.sh`). Logda faqat joyi yoziladi: `"fayl":qator`, qoida, commit.
+
+**Test qiymati** bo'lsa: `test-` bilan boshlanadigan matn yoki uning base64'i o'tadi, boshqasi `.github/gitleaks.toml`ga qiymatning o'zi bilan yoziladi (fayl yoki papka nomi bilan emas).
+
+**Haqiqiy kalit** bo'lsa: GitHub'ga chiqqan kalit oshkor bo'lgan hisoblanadi, commit'dan o'chirish yetmaydi. Avval almashtiring, `.env`ga yozib joyiga qo'ying (2.4), keyin commit'ni branch'dan olib tashlang: u PR'da qolsa tekshiruv qizil turadi.
+
+| Kalit | Yangisi |
+| --- | --- |
+| Platforma botining tokeni | BotFather, `/revoke` |
+| R2, WLCM, Cloudflare tunnel | o'z kabinetida yangisi yaratiladi, eskisi o'chiriladi |
+| `JWT_SIGNING_KEY` | `openssl rand -base64 32`. Hamma qayta kiradi; oldin yuborilgan guruh postlari va to'lov xabarlaridagi havolalar imzosi yaroqsiz bo'ladi |
+| `POSTGRES_PASSWORD` | `.env`ning o'zi yetmaydi: avval bazada `dc exec postgres sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"'` ichida `\password`, keyin darhol `.env` va qayta deploy |
+| `RECEIPTS_ENCRYPTION_KEY` | yangi kalit yangi `RECEIPTS_ENCRYPTION_KEY_ID` bilan; eskisi `RECEIPTS_PREVIOUS_ENCRYPTION_KEYS`da qoladi (`id:kalit`), eski cheklar shu bilan ochiladi |
+| `TELEGRAM_TOKEN_ENCRYPTION_KEY` | shunchaki almashtirmang: bazadagi oshpaz botlarining tokenlari shu kalit bilan shifrlangan, botlar to'xtaydi. Avval reja kerak |
+
 ## 9. WLCM: obunani ilova orqali to'lash (19c-qadam)
 
 Kalitlarsiz o'chiq: tugma, `/pay`, webhook va `wlcm-reconcile` yo'q, billing avvalgidek (karta va "To'landi"). Yoqish tartibi:
