@@ -309,6 +309,122 @@ public sealed class ReceiptDecisionTests(ApiPostgresFixture fixture)
         Assert.Equal(ReceiptStatus.Confirmed, (await w.CookReceiptsAsync()).Order.Receipt);
     }
 
+    /// <summary>The cook checks one sum in the bank app: that sum is accepted, or nothing is.</summary>
+    [Fact]
+    public async Task Confirm_OfAnAmountThatChangedMeanwhile_IsRefusedWithTheCurrentOne_NothingWritten()
+    {
+        using var w = await ReceiptWorld.CreateAsync(fixture);
+        var receipt = await w.UploadOkAsync();
+        using (var change = await w.CustomerClient.PutAsJsonAsync($"/api/customer/orders/{w.OrderId}", Change(w, 3), CookApi.Json, Ct))
+        {
+            await HttpAssert.StatusAsync(change, HttpStatusCode.OK);
+        }
+
+        using (var stale = await w.ConfirmAsync(receipt.Id, amount: 65_000))
+        {
+            await AssertAmountChangedAsync(stale, 95_000);
+        }
+
+        var row = (await w.ReceiptRowsAsync()).Single();
+        Assert.Equal((ReceiptStatus.Pending, (long?)null, (DateTimeOffset?)null), (row.Status, row.ConfirmedAmount, row.DecidedAt));
+        Assert.Equal(PaidStatus.Unpaid, (await w.OrderRowAsync()).PaidStatus);
+        Assert.Empty(await w.CustomerMessagesAsync());
+
+        using var current = await w.ConfirmAsync(receipt.Id, amount: 95_000);
+        var body = await CustomerApi.ReadAsync<CookReceiptsResponse>(w.Services, current);
+        Assert.Equal((ReceiptStatus.Confirmed, 95_000L), (body.Receipts.Single().Status, body.Receipts.Single().ConfirmedAmount));
+        Assert.Single(await w.CustomerMessagesAsync(), text => text.Contains("95 000", StringComparison.Ordinal));
+    }
+
+    /// <summary>The customer's change is still being written when the cook confirms: the confirm waits and sees the new total.</summary>
+    [Fact]
+    public async Task Confirm_WhileTheOrderIsBeingChanged_IsComparedWithTheNewAmount()
+    {
+        using var w = await ReceiptWorld.CreateAsync(fixture);
+        var receipt = await w.UploadOkAsync();
+        await using var change = await HeldTransaction.BeginAsync(w.Services, db => db.Orders.IgnoreQueryFilters().Where(order => order.Id == w.OrderId)
+            .ExecuteUpdateAsync(set => set.SetProperty(order => order.Subtotal, 90_000).SetProperty(order => order.Total, 95_000), Ct));
+
+        var confirm = w.ConfirmAsync(receipt.Id, amount: 65_000);
+        await change.WaitUntilBlockingAsync(confirm);
+        await change.CommitAsync();
+
+        using var refused = await confirm;
+        await AssertAmountChangedAsync(refused, 95_000);
+        Assert.Equal(ReceiptStatus.Pending, (await w.ReceiptRowsAsync()).Single().Status);
+    }
+
+    /// <summary>After the close the amount is the payment to be written: what is left on the order, 0 when it is paid already.</summary>
+    [Fact]
+    public async Task ConfirmAfterClose_TakesTheAmountThatIsLeft()
+    {
+        using var w = await ReceiptWorld.CreateAsync(fixture);
+        var receipt = await w.UploadOkAsync();
+        await w.CloseNowAsync();
+        using (var cash = await w.CookClient.PostAsJsonAsync(
+            $"/api/cook/customers/{w.Customer.ProfileId}/payments", new { clientRequestId = Guid.NewGuid(), amount = 20_000, method = "cash" }, CookApi.Json, Ct))
+        {
+            Assert.True(cash.IsSuccessStatusCode, await cash.Content.ReadAsStringAsync(Ct));
+        }
+
+        using (var stale = await w.ConfirmAsync(receipt.Id, amount: 65_000))
+        {
+            await AssertAmountChangedAsync(stale, 45_000);
+        }
+
+        Assert.Equal(20_000, Assert.Single(await w.PaymentsAsync()).Amount);
+        using (var current = await w.ConfirmAsync(receipt.Id, amount: 45_000))
+        {
+            await HttpAssert.StatusAsync(current, HttpStatusCode.OK);
+        }
+
+        Assert.Equal([20_000L, 45_000L], (await w.PaymentsAsync()).Select(payment => payment.Amount));
+        Assert.Equal(0, await w.BalanceAsync());
+
+        // The answer was lost and the app asks again with the same amount: accepted already.
+        using (var again = await w.ConfirmAsync(receipt.Id, amount: 45_000))
+        {
+            await HttpAssert.StatusAsync(again, HttpStatusCode.OK);
+        }
+
+        Assert.Equal(2, (await w.PaymentsAsync()).Count);
+
+        // Another order, marked paid by hand meanwhile: nothing is left to write.
+        using var other = await ReceiptWorld.CreateAsync(fixture);
+        var second = await other.UploadOkAsync();
+        await other.CloseNowAsync();
+        (await other.CookClient.PostAsJsonAsync($"/api/cook/orders/{other.OrderId}/payment", new { method = "card" }, CookApi.Json, Ct)).Dispose();
+        using (var stale = await other.ConfirmAsync(second.Id, amount: 65_000))
+        {
+            await AssertAmountChangedAsync(stale, 0);
+        }
+
+        using (var current = await other.ConfirmAsync(second.Id, amount: 0))
+        {
+            await HttpAssert.StatusAsync(current, HttpStatusCode.OK);
+        }
+
+        Assert.Single(await other.PaymentsAsync());
+    }
+
+    [Fact]
+    public async Task Confirm_WithoutABody_WorksAsBefore()
+    {
+        using var w = await ReceiptWorld.CreateAsync(fixture);
+        var receipt = await w.UploadOkAsync();
+
+        using var confirm = await w.CookClient.PostAsync($"/api/cook/orders/{w.OrderId}/receipts/{receipt.Id}/confirm", null, Ct);
+
+        await HttpAssert.StatusAsync(confirm, HttpStatusCode.OK);
+        Assert.Equal(ReceiptStatus.Confirmed, (await w.ReceiptRowsAsync()).Single().Status);
+    }
+
+    private static async Task AssertAmountChangedAsync(HttpResponseMessage response, long amount)
+    {
+        await CustomerApi.AssertProblemAsync(response, HttpStatusCode.Conflict, "amount_changed");
+        Assert.Contains($"\"amount\":{amount}", await response.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task ForeignOrderOrReceipt_Is404_ForTheCook()
     {
