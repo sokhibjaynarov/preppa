@@ -14,6 +14,18 @@ public sealed class Address : ICookOwned
 
     public const int MaxField = 100;
 
+    /// <summary>Active shared addresses per cook at most.</summary>
+    public const int MaxActiveShared = 300;
+
+    /// <summary>Shared addresses per cook at most, archived ones included.</summary>
+    public const int MaxShared = 1500;
+
+    /// <summary>Active personal addresses of one customer at one cook at most.</summary>
+    public const int MaxActivePersonal = 20;
+
+    /// <summary>Personal addresses of one customer at one cook at most, deleted ones included.</summary>
+    public const int MaxPersonal = 200;
+
     public long Id { get; set; }
 
     public long CookId { get; set; }

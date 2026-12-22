@@ -10,7 +10,7 @@ public static class ImpersonationAuthEndpoints
 {
     public static IEndpointRouteBuilder MapImpersonationAuthEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/api/auth/impersonation/exchange", ExchangeAsync).AllowAnonymous();
+        endpoints.MapPost("/api/auth/impersonation/exchange", ExchangeAsync).AllowAnonymous().LimitByAddress(AddressLimit.ImpersonationExchange);
         endpoints.MapPost("/api/auth/impersonation/end", EndAsync).RequireAuthorization(Policies.Cook);
         return endpoints;
     }

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Preppa.Api.Auth;
@@ -23,12 +24,18 @@ public sealed class MiniAppLoginTests(ApiPostgresFixture fixture)
         RandomText,
         ChangedUser,
         SignedWithOtherToken,
+        WithoutTelegramSignature,
+        SignedByAnotherKey,
+        TelegramSignatureForAnotherBot,
     }
 
     [Theory]
     [InlineData(Forgery.RandomText)]
     [InlineData(Forgery.ChangedUser)]
     [InlineData(Forgery.SignedWithOtherToken)]
+    [InlineData(Forgery.WithoutTelegramSignature)]
+    [InlineData(Forgery.SignedByAnotherKey)]
+    [InlineData(Forgery.TelegramSignatureForAnotherBot)]
     public async Task ForgedInitData_Returns401(Forgery forgery)
     {
         var cook = await ApiSeed.SeedCookAsync(fixture.Services);
@@ -41,6 +48,10 @@ public sealed class MiniAppLoginTests(ApiPostgresFixture fixture)
                 Uri.EscapeDataString($"\"id\":{telegramId}"),
                 Uri.EscapeDataString($"\"id\":{telegramId + 1}"),
                 StringComparison.Ordinal),
+            Forgery.WithoutTelegramSignature => TelegramSigner.SignWebAppData(
+                cook.BotToken, InitDataFields(telegramId), withSignature: false),
+            Forgery.SignedByAnotherKey => WithSignature(cook, telegramId, cook.BotId, new byte[32]),
+            Forgery.TelegramSignatureForAnotherBot => WithSignature(cook, telegramId, cook.BotId + 1),
             _ => SignedInitData(ApiSeed.NewBotToken(cook.BotId), telegramId),
         };
 
@@ -52,6 +63,23 @@ public sealed class MiniAppLoginTests(ApiPostgresFixture fixture)
         var response = await PostAsync(cook.BotId, initData);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    /// <summary>The answer never says which of the two checks failed.</summary>
+    [Fact]
+    public async Task MissingOrWrongTelegramSignature_AnswersExactlyLikeAWrongHash()
+    {
+        var cook = await ApiSeed.SeedCookAsync(fixture.Services);
+        var telegramId = ApiSeed.NextTelegramId();
+
+        var wrongHash = await PostAsync(cook.BotId, SignedInitData(ApiSeed.NewBotToken(cook.BotId), telegramId));
+        var missing = await PostAsync(
+            cook.BotId, TelegramSigner.SignWebAppData(cook.BotToken, InitDataFields(telegramId), withSignature: false));
+        var wrong = await PostAsync(cook.BotId, WithSignature(cook, telegramId, cook.BotId, new byte[32]));
+
+        var expected = await ProblemAsync(wrongHash);
+        Assert.Equal(expected, await ProblemAsync(missing));
+        Assert.Equal(expected, await ProblemAsync(wrong));
     }
 
     [Fact]
@@ -244,6 +272,23 @@ public sealed class MiniAppLoginTests(ApiPostgresFixture fixture)
         DateTimeOffset? authDate = null,
         string firstName = "Test",
         string? username = "tester",
+        string? languageCode = "uz") =>
+        TelegramSigner.SignWebAppData(botToken, InitDataFields(telegramId, authDate, firstName, username, languageCode));
+
+    /// <summary><c>initData</c> with the bot's real <c>hash</c> over a <c>signature</c> Telegram did not make for it.</summary>
+    private static string WithSignature(SeededCook cook, long telegramId, long signedForBotId, byte[]? privateKey = null)
+    {
+        var fields = InitDataFields(telegramId);
+        fields["signature"] = TelegramSigner.TelegramSignature(
+            signedForBotId.ToString(CultureInfo.InvariantCulture), fields, privateKey);
+        return TelegramSigner.SignWebAppData(cook.BotToken, fields);
+    }
+
+    private static Dictionary<string, string> InitDataFields(
+        long telegramId,
+        DateTimeOffset? authDate = null,
+        string firstName = "Test",
+        string? username = "tester",
         string? languageCode = "uz")
     {
         var user = new Dictionary<string, object>
@@ -261,12 +306,20 @@ public sealed class MiniAppLoginTests(ApiPostgresFixture fixture)
             user["language_code"] = languageCode;
         }
 
-        return TelegramSigner.SignWebAppData(botToken, new Dictionary<string, string>
+        return new Dictionary<string, string>
         {
             ["auth_date"] = (authDate ?? DateTimeOffset.UtcNow).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture),
             ["query_id"] = Guid.NewGuid().ToString("N"),
             ["user"] = JsonSerializer.Serialize(user),
-        });
+        };
+    }
+
+    /// <summary>Status, content type and the problem body without its <c>traceId</c>, which differs per request.</summary>
+    private static async Task<string> ProblemAsync(HttpResponseMessage response)
+    {
+        var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!.AsObject();
+        body.Remove("traceId");
+        return $"{(int)response.StatusCode} {response.Content.Headers.ContentType} {body.ToJsonString()}";
     }
 
     private Task<HttpResponseMessage> PostAsync(long botId, string initData) =>

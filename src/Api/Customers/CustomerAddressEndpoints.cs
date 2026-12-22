@@ -128,6 +128,11 @@ public static class CustomerAddressEndpoints
             return problem;
         }
 
+        if (await RowLimits.NewPersonalAddressAsync(db, profile.Id, cancellationToken) is { } limit)
+        {
+            return limit;
+        }
+
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         db.Addresses.Add(address);
         try

@@ -42,6 +42,9 @@ public static class DependencyInjection
                 options => TelegramOptionsValidator.IsValidPlatformBotToken(options.PlatformBotToken),
                 "Telegram:PlatformBotToken must look like <digits>:<letters, digits, '_' or '-'>.")
             .Validate(
+                options => TelegramOptionsValidator.IsEd25519PublicKey(options.InitDataPublicKey),
+                "Telegram:InitDataPublicKey must be the hex of a 32-byte Ed25519 public key.")
+            .Validate(
                 options => TelegramOptionsValidator.IsEmptyOrHttpsUrl(options.WebhookBaseUrl),
                 "Telegram:WebhookBaseUrl must be empty or an https URL without query or fragment.")
             .Validate(
