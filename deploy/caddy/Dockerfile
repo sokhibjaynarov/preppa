@@ -37,20 +37,30 @@ ARG LANDING_CONTACT_PHONE=""
 ARG LANDING_CONTACT_TELEGRAM=""
 ARG LANDING_CF_ANALYTICS_TOKEN=""
 ARG LANDING_PAYMENT_APPS=""
+ARG LANDING_LEGAL_OPERATOR=""
+ARG LANDING_LEGAL_TIN=""
+ARG LANDING_LEGAL_ADDRESS=""
 ENV PUBLIC_PLATFORM_BOT_USERNAME=$PLATFORM_BOT_USERNAME \
     PUBLIC_SITE_URL=$LANDING_SITE_URL \
     PUBLIC_PRICE_MONTHLY=$LANDING_PRICE_MONTHLY \
     PUBLIC_CONTACT_PHONE=$LANDING_CONTACT_PHONE \
     PUBLIC_CONTACT_TELEGRAM=$LANDING_CONTACT_TELEGRAM \
     PUBLIC_CF_ANALYTICS_TOKEN=$LANDING_CF_ANALYTICS_TOKEN \
-    PUBLIC_PAYMENT_APPS=$LANDING_PAYMENT_APPS
+    PUBLIC_PAYMENT_APPS=$LANDING_PAYMENT_APPS \
+    PUBLIC_LEGAL_OPERATOR=$LANDING_LEGAL_OPERATOR \
+    PUBLIC_LEGAL_TIN=$LANDING_LEGAL_TIN \
+    PUBLIC_LEGAL_ADDRESS=$LANDING_LEGAL_ADDRESS
 # The landing build refuses to run without the bot username (every CTA links to the bot). A local stack without
 # PLATFORM_BOT_USERNAME still starts: the landing domain then shows a one-line notice instead of the page.
 RUN if [ -n "$PUBLIC_PLATFORM_BOT_USERNAME" ]; then npm run build; \
     else mkdir -p dist && printf '%s\n' '<!doctype html><meta charset="utf-8"><title>Preppa</title><p>Landing: PLATFORM_BOT_USERNAME is not set in deploy/.env.</p>' > dist/index.html; fi
+# The policy's hashes of the inline scripts and styles in exactly these pages (deploy/caddy/Caddyfile imports them).
+COPY deploy/caddy/csp-hashes.mjs /csp-hashes.mjs
+RUN node /csp-hashes.mjs dist > /landing-csp.caddy
 
 FROM caddy:2.11.9-alpine
 COPY --from=miniapp /web/miniapp/dist /srv/app
 COPY --from=admin /web/admin/dist /srv/admin
 COPY --from=landing /web/landing/dist /srv/landing
+COPY --from=landing /landing-csp.caddy /etc/caddy/landing-csp.caddy
 COPY deploy/caddy/Caddyfile /etc/caddy/Caddyfile

@@ -9,7 +9,8 @@ namespace Preppa.Api.Backups;
 /// <summary>
 /// NightlyBackup (SPEC "Background job'lar"), 03:30 Tashkent: an age-encrypted <c>pg_dump</c> in the backup directory
 /// (7 days kept), then a copy to the second location when <c>Backup:Mirror:Target</c> is set and an upload to the
-/// private R2 backups bucket when <c>Backup:Offsite:Bucket</c> is set (owner 2026-12-16). A failed backup alerts the
+/// private R2 backups bucket when <c>Backup:Offsite:Bucket</c> is set (owner 2026-12-16), together with the week's
+/// earlier backups the bucket does not have (a failed upload is tried again the next night). A failed backup alerts the
 /// owners once per Tashkent date (<c>owner.backup_failed</c>); a failed copy or upload at most every 6 hours each
 /// (<c>owner.backup_mirror_failed</c>, <c>owner.backup_offsite_failed</c>), and one does not stop the other; any failure
 /// fails the run, so the Monitoring page shows it. Off (does nothing) while <c>Backup:AgeRecipient</c> is empty: local
@@ -85,7 +86,7 @@ public sealed class NightlyBackupJob(IServiceScopeFactory scopes, TimeProvider t
 
         try
         {
-            await backups.UploadAsync(result.FileName, cancellationToken);
+            await backups.UploadWithEarlierAsync(result.FileName, cancellationToken);
         }
         catch (BackupFailedException exception)
         {

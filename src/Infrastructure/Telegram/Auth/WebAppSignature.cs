@@ -63,14 +63,14 @@ internal static class WebAppSignature
         }
 
         var expected = Convert.FromHexString(hashHex);
-        var actual = HMACSHA256.HashData(secret, Encoding.UTF8.GetBytes(DataCheckString(fields)));
+        var actual = HMACSHA256.HashData(secret, Encoding.UTF8.GetBytes(DataCheckString(fields, "hash")));
         return CryptographicOperations.FixedTimeEquals(actual, expected) ? null : TelegramAuthFailure.BadHash;
     }
 
-    /// <summary>Every field except <c>hash</c>, ordinal-sorted by key, <c>key=value</c> joined with newline.</summary>
-    internal static string DataCheckString(IReadOnlyDictionary<string, string> fields) =>
+    /// <summary>Every field except <paramref name="excluded"/>, ordinal-sorted by key, <c>key=value</c> joined with newline.</summary>
+    internal static string DataCheckString(IReadOnlyDictionary<string, string> fields, params string[] excluded) =>
         string.Join('\n', fields
-            .Where(f => f.Key != "hash")
+            .Where(f => !excluded.Contains(f.Key, StringComparer.Ordinal))
             .OrderBy(f => f.Key, StringComparer.Ordinal)
             .Select(f => $"{f.Key}={f.Value}"));
 

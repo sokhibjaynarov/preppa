@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -109,11 +110,100 @@ public sealed class AdminLoginTests(ApiPostgresFixture fixture)
     [InlineData("""{"id":1,"flag":true}""")]
     [InlineData("""{"id":1,"none":null}""")]
     [InlineData("""{"id":1,"first_name":"\uDC00"}""")]
+    [InlineData("""{"id":1,"\uDC00":"x"}""")]
+    [InlineData("null")]
+    [InlineData("{}")]
     public async Task NonObjectOrNonScalarBody_Returns400(string json)
     {
         using var content = new StringContent(json, Encoding.UTF8, "application/json");
 
         using var response = await fixture.CreateClient().PostAsync(Url, content, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    /// <summary>All seven documented fields, as the widget's callback gives them.</summary>
+    [Fact]
+    public async Task WidgetWithEveryDocumentedField_SignsIn()
+    {
+        var admin = await ApiSeed.SeedAdminAsync(fixture.Services, AdminRole.Owner);
+        var fields = WidgetFields(admin.TelegramId, username: "boss");
+        fields["last_name"] = "O'g'li \"Aka\"";
+        fields["photo_url"] = "https://t.me/i/userpic/320/a+b.jpg";
+
+        var body = await ReadAsync(await PostAsync(fixture.CreateClient(), AsTheBrowserPosts(fields)));
+
+        Assert.Equal(admin.UserId, body.UserId);
+    }
+
+    /// <summary>
+    /// Signed by the right bot for a real admin, but not what the widget sends: refused as malformed (400), so no
+    /// signature is computed for it (that would be 200 or 401).
+    /// </summary>
+    [Theory]
+    [InlineData("lang", "uz")]
+    [InlineData("auth_token", "1")]
+    [InlineData("ID", "1")]
+    [InlineData("", "x")]
+    public async Task WidgetWithAnUndocumentedField_Returns400(string field, string value)
+    {
+        var admin = await ApiSeed.SeedAdminAsync(fixture.Services, AdminRole.Owner);
+        var fields = WidgetFields(admin.TelegramId);
+        fields[field] = value;
+
+        using var response = await PostAsync(fixture.CreateClient(), AsTheBrowserPosts(fields));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    /// <summary>The JSON text of one field replaced; the signature stays right for the text Telegram signs.</summary>
+    [Theory]
+    [InlineData("id", "\"{0}\"")]
+    [InlineData("auth_date", "\"{0}\"")]
+    [InlineData("id", "{0}.0")]
+    [InlineData("id", "{0}e0")]
+    [InlineData("id", "-{0}")]
+    [InlineData("first_name", "{0}")]
+    [InlineData("first_name", "[{0}]")]
+    [InlineData("username", "null")]
+    [InlineData("username", "true")]
+    public async Task WidgetFieldOfTheWrongType_Returns400(string field, string json)
+    {
+        var admin = await ApiSeed.SeedAdminAsync(fixture.Services, AdminRole.Owner);
+        var fields = WidgetFields(admin.TelegramId, firstName: "77");
+        var value = json.Replace("{0}", fields.GetValueOrDefault(field, ""), StringComparison.Ordinal);
+        fields[field] = value.Trim('"');
+        var signed = AsTheBrowserPosts(fields);
+        signed.Remove(field);
+
+        using var response = await PostRawAsync(ToJson(signed, $"\"{field}\":{value}"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("id", "\"id\":{0}")]
+    [InlineData("id", "\"\\u0069d\":{0}")]
+    [InlineData("first_name", "\"first_name\":\"{0}\"")]
+    public async Task WidgetWithAFieldTwice_Returns400(string field, string again)
+    {
+        var admin = await ApiSeed.SeedAdminAsync(fixture.Services, AdminRole.Owner);
+        var fields = WidgetFields(admin.TelegramId);
+
+        using var response = await PostRawAsync(
+            ToJson(AsTheBrowserPosts(fields), again.Replace("{0}", fields[field], StringComparison.Ordinal)));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    /// <summary>A line feed separates the signed fields, so a value with one could be read as two fields.</summary>
+    [Fact]
+    public async Task WidgetFieldWithALineFeed_Returns400()
+    {
+        var admin = await ApiSeed.SeedAdminAsync(fixture.Services, AdminRole.Owner);
+        var fields = WidgetFields(admin.TelegramId, firstName: "A\nid=1");
+
+        using var response = await PostAsync(fixture.CreateClient(), AsTheBrowserPosts(fields));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -264,6 +354,13 @@ public sealed class AdminLoginTests(ApiPostgresFixture fixture)
         string? botToken = null,
         DateTimeOffset? authDate = null,
         string firstName = "Admin",
+        string? username = null) =>
+        AsTheBrowserPosts(WidgetFields(telegramId, authDate, firstName, username), botToken);
+
+    private static Dictionary<string, string> WidgetFields(
+        long telegramId,
+        DateTimeOffset? authDate = null,
+        string firstName = "Admin",
         string? username = null)
     {
         var fields = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -277,19 +374,32 @@ public sealed class AdminLoginTests(ApiPostgresFixture fixture)
             fields["username"] = username;
         }
 
-        var signed = TelegramSigner.SignLoginWidget(botToken ?? TestSettings.TelegramPlatformBotToken, fields);
+        return fields;
+    }
 
+    private static Dictionary<string, object> AsTheBrowserPosts(Dictionary<string, string> fields, string? botToken = null)
+    {
         var body = new Dictionary<string, object>();
-        foreach (var (key, value) in signed)
+        foreach (var (key, value) in TelegramSigner.SignLoginWidget(botToken ?? TestSettings.TelegramPlatformBotToken, fields))
         {
-            body[key] = key is "id" or "auth_date" ? long.Parse(value, CultureInfo.InvariantCulture) : value;
+            body[key] = key is "id" or "auth_date" && long.TryParse(value, CultureInfo.InvariantCulture, out var number) ? number : value;
         }
 
         return body;
     }
 
+    /// <summary>The widget's object with one more member written by hand (what a serializer would never produce).</summary>
+    private static string ToJson(Dictionary<string, object> widget, string member) =>
+        $"{JsonSerializer.Serialize(widget)[..^1]},{member}}}";
+
     private static Task<HttpResponseMessage> PostAsync(HttpClient client, Dictionary<string, object> widget) =>
         client.PostAsJsonAsync(Url, widget, Ct);
+
+    private async Task<HttpResponseMessage> PostRawAsync(string json)
+    {
+        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+        return await fixture.CreateClient().PostAsync(Url, content, Ct);
+    }
 
     private static async Task<AdminLoginResponse> ReadAsync(HttpResponseMessage response)
     {

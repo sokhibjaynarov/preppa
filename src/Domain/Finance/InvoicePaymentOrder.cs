@@ -20,7 +20,10 @@ public enum InvoicePaymentOrderStatus
     /// <summary>WLCM refused to create it.</summary>
     Failed,
 
-    /// <summary>The create call's outcome is unknown (timeout, dropped connection, 409): nobody has its link.</summary>
+    /// <summary>
+    /// The create call's outcome is unknown (timeout, dropped connection, 409; nobody has its link), or WLCM does not know
+    /// the order any more (404: made with other keys).
+    /// </summary>
     Unknown,
 }
 

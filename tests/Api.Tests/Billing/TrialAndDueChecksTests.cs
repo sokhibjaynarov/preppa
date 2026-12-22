@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -202,6 +203,32 @@ public sealed class TrialAndDueChecksTests(ApiPostgresFixture fixture)
         // Churned is left alone afterwards (the owner brings a returning cook back by hand).
         await RunTwiceAsync(Now.AddDays(40), gone.CookId);
         Assert.Single(await StatusAuditsAsync(gone.CookId));
+    }
+
+    [Fact]
+    public async Task OneCookFails_TheOthersAreChecked_TheRunFails_AndTheNextRunCatchesUp()
+    {
+        var name = "Xatoli " + Guid.NewGuid().ToString("N")[..8];
+        var broken = await CookAsync(Services, CookStatus.Active, createdAt: Now.AddDays(-90), lastActiveAt: Now.AddDays(-45), name: name);
+        var good = await CookAsync(Services, CookStatus.Active, createdAt: Now.AddDays(-90), lastActiveAt: Now.AddDays(-45));
+        long[] ids = [broken.CookId, good.CookId];
+
+        await using (await RefusedInserts.IntoAsync(Services, "audit_log", $"NEW.cook_id = {broken.CookId}"))
+        {
+            var failure = await Assert.ThrowsAsync<CookChecksFailedException>(() => Checks.RunOnceAsync(Now, ids, Ct));
+
+            Assert.Contains(broken.CookId.ToString(CultureInfo.InvariantCulture), failure.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(good.CookId.ToString(CultureInfo.InvariantCulture), failure.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(name, failure.Message, StringComparison.Ordinal); // Hangfire keeps this text and Sentry gets it
+        }
+
+        Assert.Equal(CookStatus.Active, (await LoadCookAsync(Services, broken.CookId)).Status);
+        Assert.Equal(CookStatus.Churned, (await LoadCookAsync(Services, good.CookId)).Status);
+
+        await Checks.RunOnceAsync(Now.AddDays(1), ids, Ct);
+
+        Assert.Equal(CookStatus.Churned, (await LoadCookAsync(Services, broken.CookId)).Status);
+        Assert.Single(await StatusAuditsAsync(good.CookId));
     }
 
     [Fact]

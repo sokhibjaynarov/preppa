@@ -5,7 +5,10 @@ import type { Bonus } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
 import type { MessageKey } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
-import { SaveBar, Button, ErrorText, Field, Loading, PhotoPicker, Screen, Section } from '../../ui/ui.tsx'
+import { textProblem } from '../../ui/checks.ts'
+import { fieldRefusal } from '../../ui/fieldRefusal.ts'
+import { useFormCheck } from '../../ui/formCheck.ts'
+import { SaveBar, Button, ErrorText, Field, LoadError, Loading, PhotoPicker, Screen, Section } from '../../ui/ui.tsx'
 import { keys, useBonus, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
@@ -15,7 +18,7 @@ const nameCodes = ['bonus_exists', 'bonus_archived_exists', 'bonus_limit'] as co
 function nameError(error: unknown): string | null {
   if (!(error instanceof ApiError)) return null
   if (error.code && (nameCodes as readonly string[]).includes(error.code)) return t(`code_${error.code}` as MessageKey)
-  return error.fieldErrors.name?.[0] ?? null
+  return fieldRefusal(error, { name: t('fieldLength', { max: '30' }) })('name') ?? null
 }
 
 function BonusForm({ bonus }: { bonus?: Bonus }) {
@@ -59,14 +62,18 @@ function BonusForm({ bonus }: { bonus?: Bonus }) {
     [['bonuses']],
     (saved) => client.setQueryData(keys.bonus(saved.id), saved),
   )
-  const native = useMainButton({ text: t('save'), onClick: () => save.mutate(undefined), loading: save.isPending })
+  const check = useFormCheck({ name: textProblem(name) }, save.error)
+  const submit = check.checked(() => save.mutate(undefined))
+  const native = useMainButton({ text: t('save'), onClick: submit, loading: save.isPending })
   const taken = nameError(save.error)
 
   return (
     <form
+      ref={check.form}
+      noValidate
       onSubmit={(event) => {
         event.preventDefault()
-        save.mutate(undefined)
+        submit()
       }}
     >
       <Section>
@@ -77,7 +84,7 @@ function BonusForm({ bonus }: { bonus?: Bonus }) {
           onChange={(event) => setName(event.target.value)}
           required
           maxLength={30}
-          error={taken ?? undefined}
+          error={check.problem('name') ?? taken ?? undefined}
         />
         <p className="-mt-1 text-[13px] text-tg-hint">{t('bonusHint')}</p>
       </Section>
@@ -114,7 +121,7 @@ export function BonusScreen({ id }: { id?: number }) {
   return (
     <Screen title={id === undefined ? t('newBonus') : (bonus.data?.name ?? t('sectionBonuses'))}>
       {id !== undefined && bonus.isPending && <Loading />}
-      <ErrorText error={bonus.error} onRetry={() => void bonus.refetch()} />
+      <LoadError query={bonus} />
       {(id === undefined || bonus.data) && <BonusForm key={bonus.data?.id ?? 'new'} bonus={bonus.data} />}
     </Screen>
   )

@@ -140,7 +140,7 @@ describe('customer profile', () => {
 
     await user.click(remove)
     const dialog = screen.getByRole('group', { name: "Uy: o'chirish" })
-    await user.click(within(dialog).getByRole('button', { name: 'Bekor' }))
+    await user.click(within(dialog).getByRole('button', { name: "Yo'q" }))
     expect(calls.some((call) => call.path.endsWith('/deactivate'))).toBe(false)
     await user.click(screen.getByRole('button', { name: "Uy: o'chirish" }))
     await user.click(screen.getByRole('button', { name: "Ha, o'chirish" }))

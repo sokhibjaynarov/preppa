@@ -103,11 +103,14 @@ export function customerView(terms: DeliveryTerms): CustomerDeliveryTerms {
   }
 }
 
+/** An amount for a text that does not name the currency itself: "8 000 so'm", "8,000 UZS". */
+const sum = (amount: number) => t('sum', { sum: money(amount) })
+
 /** The free conditions joined by "yoki" ("100 000 so'mdan yoki 2 km ichida"); null without one or in free mode. */
 function freeConditions(terms: CustomerDeliveryTerms): string | null {
   if (terms.mode === 'free') return null
   const parts = [
-    terms.freeFromSubtotal !== null ? t('deliveryFreeFromSum', { sum: money(terms.freeFromSubtotal) }) : null,
+    terms.freeFromSubtotal !== null ? t('deliveryFreeFromSum', { sum: sum(terms.freeFromSubtotal) }) : null,
     terms.freeFromPortions !== null ? t('deliveryFreeFromPortions', { portions: String(terms.freeFromPortions) }) : null,
     terms.freeWithinKm !== null ? t('deliveryFreeWithinKm', { km: km(terms.freeWithinKm) }) : null,
   ].filter((part): part is string => part !== null)
@@ -124,10 +127,10 @@ export function summaryLines(terms: CustomerDeliveryTerms): string[] {
       lines.push(t('deliveryLineFree'))
       break
     case 'fixed':
-      lines.push(t('deliveryLineFixed', { sum: money(terms.fixedFee) }))
+      lines.push(t('deliveryLineFixed', { sum: sum(terms.fixedFee) }))
       break
     case 'distance':
-      lines.push(t('deliveryLineDistance', { base: money(terms.baseFee), perKm: money(terms.perKmFee) }))
+      lines.push(t('deliveryLineDistance', { base: sum(terms.baseFee), perKm: sum(terms.perKmFee) }))
       if (terms.maxRadiusKm !== null) lines.push(t('deliveryLineRadius', { km: km(terms.maxRadiusKm) }))
       break
     case 'taxi':

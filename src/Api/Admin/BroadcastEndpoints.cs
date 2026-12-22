@@ -131,10 +131,14 @@ public static class BroadcastEndpoints
             RecipientCount = recipients.Count,
             CreatedAt = time.GetUtcNow(),
         };
+
+        // The audit row needs the draft's id, so there are two writes: one transaction keeps them together.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         db.Broadcasts.Add(broadcast);
         await db.SaveChangesAsync(cancellationToken);
         db.AuditLog.Add(Audit(user, "broadcast.create", broadcast, before: null));
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return TypedResults.Ok(new BroadcastSaved(broadcast.Id, recipients.Count));
     }
 
@@ -166,6 +170,7 @@ public static class BroadcastEndpoints
         // only the text-neutral parts are saved (a changed text no longer matches it); a changed audience clears the test,
         // because the test vouched for the text going to that audience.
         var audienceChanged = ReadAudience(broadcast.Audience) != audience;
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var changed = await db.Broadcasts.Where(row => row.Id == id && row.Status == BroadcastStatus.Draft && row.Audience == broadcast.Audience)
             .ExecuteUpdateAsync(set => set
                 .SetProperty(row => row.Text, text)
@@ -189,6 +194,7 @@ public static class BroadcastEndpoints
         broadcast.RecipientCount = recipients.Count;
         db.AuditLog.Add(Audit(user, "broadcast.update", broadcast, before));
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return TypedResults.Ok(new BroadcastSaved(id, recipients.Count));
     }
 

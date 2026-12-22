@@ -27,7 +27,7 @@ export function CardField({ label, value, onChange, error }: { label: string; va
         aria-describedby={`${id}-hint`}
         onChange={(event) => onChange(cardDigits(event.target.value))}
       />
-      <small id={`${id}-hint`} className={error ? 'text-sm text-tg-danger' : 'text-sm text-tg-hint'}>
+      <small id={`${id}-hint`} className={error ? 'text-sm text-tg-danger-ink' : 'text-sm text-tg-hint'}>
         {error ?? t('cardNumberHint')}
       </small>
     </div>

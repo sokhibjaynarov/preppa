@@ -552,6 +552,25 @@ public static class DefaultTemplates
             """{cook}: bot "{group}" guruhidan chiqarildi.""",
             """{cook}: бота удалили из группы "{group}".""",
             """{cook}: the bot was removed from the "{group}" group."""),
+        ["owner.client_error"] = new(
+            """
+            Ilovada xato: {app}, {kind}
+            {message}
+
+            render — ekran ochilmadi; chunk — ilovaning bir qismi yuklanmadi (yangi versiyadan keyin odatiy hol: sahifa o'zi qayta yuklanadi). Batafsil server logida: "Client error". Bu ilova haqida keyingi xabar kamida 6 soatdan keyin.
+            """,
+            """
+            Ошибка в приложении: {app}, {kind}
+            {message}
+
+            render — экран не открылся; chunk — часть приложения не загрузилась (после обновления это обычно: страница перезагрузится сама). Подробности в логе сервера: "Client error". Следующее сообщение об этом приложении не раньше чем через 6 часов.
+            """,
+            """
+            App error: {app}, {kind}
+            {message}
+
+            render: a screen did not open; chunk: a part of the app did not load (usual after a release: the page reloads itself). Details in the server log: "Client error". The next message about this app comes in 6 hours at the earliest.
+            """),
         ["owner.cook.card"] = new(
             """
             {cook} — {status}
@@ -598,6 +617,10 @@ public static class DefaultTemplates
             "Yozing: /cook <ism yoki telefon>",
             "Напишите: /cook <имя или телефон>",
             "Type: /cook <name or phone>"),
+        ["owner.churned_cook_active"] = new(
+            """{cook} "ketgan" holatida, lekin menyu e'lon qildi. Bu holatda unga hisob-faktura chiqmaydi: qaytgan bo'lsa, oshpaz kartasida holatini "Faol" qiling.""",
+            "{cook} в статусе «Ушёл», но опубликовал(а) меню. В этом статусе счета не выставляются: если повар вернулся, смените статус на «Активен» в карточке повара.",
+            """{cook} is "Churned" but published a menu. No invoice is issued in this status: if the cook is back, set the status to "Active" on the cook's page."""),
         ["owner.cook_churned"] = new(
             """{cook} 30 kundan beri faol emas: holati "yopilgan" (churned).""",
             "{cook} не активен(на) 30 дней: статус «ушёл» (churned).",
@@ -634,6 +657,10 @@ public static class DefaultTemplates
             "Oxirgi xatolar:",
             "Последние ошибки:",
             "Latest errors:"),
+        ["owner.invoice_failed"] = new(
+            "{month}: xato tufayli hisob-faktura yaratilmadi: {cooks}. Ertaga yana uriniladi. Admin panel → Monitoring → generate-invoices.",
+            "{month}: из-за ошибки счёт не создан: {cooks}. Завтра будет новая попытка. Админ-панель → Мониторинг → generate-invoices.",
+            "{month}: no invoice was created because of an error: {cooks}. The next attempt is tomorrow. Admin panel → Monitoring → generate-invoices."),
         ["owner.invoice_overdue"] = new(
             "{cook}: {period} uchun {amount} so'm to'lov muddati ({due}) o'tdi.",
             "{cook}: срок оплаты {amount} сум за {period} ({due}) прошёл.",
@@ -830,6 +857,10 @@ public static class DefaultTemplates
             "hisob-faktura {date} da {method} orqali allaqachon to'langan",
             "счёт уже оплачен {date} через {method}",
             "the invoice was already paid through {method} on {date}"),
+        ["owner.wlcm_reason.sandbox"] = new(
+            "bu sinov to'lovi (WLCM sandbox), haqiqiy pul emas",
+            "это тестовый платёж (WLCM sandbox), не настоящие деньги",
+            "this is a test payment (WLCM sandbox), not real money"),
         ["owner.wlcm_reason.second_payment"] = new(
             "bu buyurtma allaqachon to'langan, bu ikkinchi to'lov",
             "этот заказ уже оплачен, это второй платёж",

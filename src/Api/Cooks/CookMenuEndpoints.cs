@@ -4,9 +4,11 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Preppa.Api.Auth;
+using Preppa.Api.Billing;
 using Preppa.Api.Deadlines;
 using Preppa.Api.Telegram;
 using Preppa.Api.Telegram.MenuPosts;
+using Preppa.Api.Telegram.Platform;
 using Preppa.Domain;
 using Preppa.Domain.Analytics;
 using Preppa.Domain.Cooks;
@@ -377,7 +379,7 @@ public static class CookMenuEndpoints
 
     private static async Task<Results<Ok<MenuResponse>, NotFound, ProblemHttpResult>> PublishAsync(
         long id, PublishMenuRequest request, ClaimsPrincipal user, PreppaDbContext db, ImageUrls urls, TimeProvider time,
-        MenuPostSignal postSignal, CancellationToken cancellationToken)
+        MenuPostSignal postSignal, PlatformAlerts alerts, AfterCommit afterCommit, CancellationToken cancellationToken)
     {
         var cookId = user.GetCookId();
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -446,8 +448,10 @@ public static class CookMenuEndpoints
             Type = EventType.MenuPublished,
             Payload = new JsonObject { ["menu_id"] = menu.Id, ["groups"] = groupIds.Count }.ToJsonString(),
         });
+        await ChurnedCookAlert.QueueAsync(db, alerts, cookId, now, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        afterCommit.Run();
         postSignal.Notify(); // after the commit: the publisher finds the new pending posts at once
         return TypedResults.Ok((await LoadAsync(db, menu.Id, urls, cancellationToken))!);
     }

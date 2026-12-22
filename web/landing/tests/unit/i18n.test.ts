@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { alternateLinks, langs, ogImagePaths, ogLocales, otherLangs, pagePath, pageUrl, t } from '../../src/i18n/index.ts'
+import { alternateLinks, copyrightText, langs, ogImagePaths, ogLocales, otherLangs, pagePath, pageUrl, t } from '../../src/i18n/index.ts'
 import { en } from '../../src/i18n/en.ts'
 import { ru } from '../../src/i18n/ru.ts'
 import { uz } from '../../src/i18n/uz.ts'
@@ -74,6 +74,18 @@ describe('landing dictionaries', () => {
   })
 })
 
+// The hero shows these two on the page as labels on the phones; what a picture shows goes in its alt text.
+describe('labels on the hero phones', () => {
+  it('stay short, apart from the alt texts', () => {
+    for (const [name, dictionary] of Object.entries({ uz, ru, en })) {
+      for (const key of ['shotCustomer', 'shotCook'] as const) {
+        assert.ok(dictionary[key].length <= 40, `${name}.${key}`)
+        assert.ok(dictionary[`${key}Alt`].length > dictionary[key].length, `${name}.${key}Alt`)
+      }
+    }
+  })
+})
+
 // The redesigned sections' texts (hero, screens, pricing, proof, sticky bar) live in the same two dictionaries.
 describe('redesign texts', () => {
   const keys = [
@@ -141,5 +153,54 @@ describe('page URLs', () => {
     assert.deepEqual(otherLangs('uz'), ['ru', 'en'])
     assert.deepEqual(otherLangs('ru'), ['uz', 'en'])
     assert.deepEqual(otherLangs('en'), ['uz', 'ru'])
+  })
+})
+
+// Each claim is checked against what the platform does (SPEC): wording that was once wrong must not come back.
+describe('claims on the page', () => {
+  const all = Object.entries({ uz, ru, en })
+
+  it('speaks of customers ordering, never of staff', () => {
+    for (const [name, dictionary] of all) {
+      for (const [key, value] of Object.entries(dictionary)) {
+        assert.doesNotMatch(value, /xodim|сотрудник|\bstaff\b|employee/i, `${name}.${key}`)
+      }
+    }
+  })
+
+  // The cook creates the bot with one button in Telegram and owns it; Preppa sets it up by itself, at once.
+  it('does not say that Preppa creates the bot or that someone prepares it for a day', () => {
+    for (const [name, dictionary] of all) {
+      for (const [key, value] of Object.entries(dictionary)) {
+        assert.doesNotMatch(value, /biz yaratib|создадим|подготовим|we create|have your bot ready|bir kunda|бота за день|in a day/i, `${name}.${key}`)
+      }
+    }
+    assert.match(uz.faqBotA, /oʻzingiz yaratasiz/)
+    assert.match(ru.faqBotA, /создаёте бота сами/)
+    assert.match(en.faqBotA, /You create it/)
+  })
+
+  // Ordering takes three steps and confirming a card receipt asks twice.
+  it('does not promise an order or a receipt confirmation in fewer taps than the app needs', () => {
+    for (const [name, dictionary] of all) {
+      for (const key of ['metaDescription', 'm2Title', 'f7Text'] as const) {
+        assert.doesNotMatch(dictionary[key], /bir bosishda|ikki bosishda|одним нажатием|в два нажатия|one tap|two taps/i, `${name}.${key}`)
+      }
+    }
+  })
+
+  // The database is in Uzbekistan; its encrypted backups are also in Cloudflare R2.
+  it('says where the encrypted backups are kept', () => {
+    for (const [name, dictionary] of all) assert.match(dictionary.trust3Text, /Cloudflare.*R2/, name)
+  })
+})
+
+describe('copyright line', () => {
+  // Tashkent is UTC+5: 31 December 19:00 UTC is already the next year there.
+  it('takes the year in Tashkent from the build time', () => {
+    assert.equal(copyrightText('uz', new Date('2026-12-31T18:59:59Z')), '© 2026 Preppa · Toshkent')
+    assert.equal(copyrightText('uz', new Date('2026-12-31T19:00:00Z')), '© 2027 Preppa · Toshkent')
+    assert.equal(copyrightText('ru', new Date('2030-06-01T00:00:00Z')), '© 2030 Preppa · Ташкент')
+    assert.equal(copyrightText('en', new Date('2030-06-01T00:00:00Z')), '© 2030 Preppa · Tashkent')
   })
 })

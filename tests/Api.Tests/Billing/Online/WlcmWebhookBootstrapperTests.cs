@@ -13,7 +13,8 @@ namespace Preppa.Api.Tests.Billing.Online;
 /// <summary>
 /// Step 19c: on start the API registers its webhook at WLCM once and remembers it in <c>settings.wlcm_webhook</c>
 /// (id, URL, SHA-256 of the secret). A new URL (a dev tunnel) or a new secret replaces only the webhook stored there:
-/// a partner has at most 3, shared with the other environments. A failing WLCM never stops the start.
+/// a partner has at most 3, shared with the other environments. A webhook of ours whose id never got here (WLCM made it,
+/// its answer was lost) is found by its URL and does not stay as a second one. A failing WLCM never stops the start.
 /// </summary>
 [Collection(BillingCollection.Name)]
 public sealed class WlcmWebhookBootstrapperTests : IAsyncLifetime
@@ -99,6 +100,76 @@ public sealed class WlcmWebhookBootstrapperTests : IAsyncLifetime
         var webhook = Assert.Single(Wlcm.Webhooks);
         Assert.Equal(Url, webhook.Url);
         Assert.Equal(webhook.Id, (await StoredAsync(fixture.Services))!.Id);
+    }
+
+    [Fact]
+    public async Task Ensure_CreateAnswerLost_NextStartTakesItOver()
+    {
+        var foreign = Wlcm.AddWebhook("https://stg.preppa.test/wlcm/webhook", "someone-elses-secret");
+        Wlcm.DropNext(FakeWlcmApi.WebhooksPath, HttpMethod.Post);
+
+        await Bootstrapper.EnsureAsync(Ct);
+        var lost = Assert.Single(Wlcm.Webhooks, webhook => webhook.Url == Url);
+        await Bootstrapper.EnsureAsync(Ct);
+
+        Assert.Equal([foreign, lost], Wlcm.Webhooks);
+        Assert.Equal(new WlcmWebhookSetting(lost.Id, Url, Hash(TestSettings.WlcmWebhookSecret)), await StoredAsync(fixture.Services));
+    }
+
+    [Fact]
+    public async Task Ensure_OurUrlAtWlcm_NothingStored_TakesItOver()
+    {
+        // Made by a release that stored nothing before the call.
+        var lost = Wlcm.AddWebhook(Url, TestSettings.WlcmWebhookSecret);
+
+        await Bootstrapper.EnsureAsync(Ct);
+
+        Assert.Equal([lost], Wlcm.Webhooks);
+        Assert.Equal(lost.Id, (await StoredAsync(fixture.Services))!.Id);
+    }
+
+    [Fact]
+    public async Task Ensure_SecondOneAtOurUrl_RemovesOnlyThat()
+    {
+        var foreign = Wlcm.AddWebhook("https://stg.preppa.test/wlcm/webhook", "someone-elses-secret");
+        var second = Wlcm.AddWebhook(Url, TestSettings.WlcmWebhookSecret);
+        var known = Wlcm.AddWebhook(Url, TestSettings.WlcmWebhookSecret);
+        await StoreAsync(new WlcmWebhookSetting(known.Id, Url, Hash(TestSettings.WlcmWebhookSecret)));
+
+        await Bootstrapper.EnsureAsync(Ct);
+
+        Assert.Equal([foreign, known], Wlcm.Webhooks);
+        Assert.Single(Wlcm.Requests, request => request is { Method: "DELETE" } && request.Path == $"{FakeWlcmApi.WebhooksPath}/{second.Id}");
+        Assert.Equal(known.Id, (await StoredAsync(fixture.Services))!.Id);
+    }
+
+    [Theory]
+    [InlineData(Url, "the-old-secret")]
+    [InlineData("https://old-tunnel.trycloudflare.com/wlcm/webhook", TestSettings.WlcmWebhookSecret)]
+    public async Task Ensure_CreateAnswerLost_ThenSecretOrUrlChanged_ReplacesIt(string oldUrl, string oldSecret)
+    {
+        // The start that lost the answer stored what it asked for, without an id.
+        var foreign = Wlcm.AddWebhook("https://stg.preppa.test/wlcm/webhook", "someone-elses-secret");
+        var lost = Wlcm.AddWebhook(oldUrl, oldSecret);
+        await StoreAsync(new WlcmWebhookSetting(0, oldUrl, Hash(oldSecret)));
+
+        await Bootstrapper.EnsureAsync(Ct);
+
+        AssertReplaced(lost, foreign);
+    }
+
+    [Fact]
+    public async Task Ensure_StoredIdKnown_AnotherOneAtItsOldUrl_IsNotOurs()
+    {
+        // Settings copied from another environment name its URL: with an id stored, only that id is ours there.
+        const string othersUrl = "https://prod.preppa.test/wlcm/webhook";
+        var others = Wlcm.AddWebhook(othersUrl, "someone-elses-secret");
+        await StoreAsync(new WlcmWebhookSetting(others.Id + 1_000, othersUrl, Hash(TestSettings.WlcmWebhookSecret)));
+
+        await Bootstrapper.EnsureAsync(Ct);
+
+        Assert.Contains(others, Wlcm.Webhooks);
+        Assert.Equal(Url, Assert.Single(Wlcm.Webhooks, webhook => webhook != others).Url);
     }
 
     [Fact]

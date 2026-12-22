@@ -61,6 +61,13 @@ describe('Customer card', () => {
     expect(screen.getByText('03.12.2026 12:00 · naqd')).toBeInTheDocument()
   })
 
+  it("dates a payment made late in the evening (UTC) by Tashkent's day", async () => {
+    const late = { ...card, payments: [{ id: 7, amount: 15_000, method: 'cash', note: null, createdAt: '2026-12-03T20:30:00Z' }] }
+    renderCook(fakeApi({ 'GET /api/cook/customers/1/debt': late }).api, { name: 'customer', id: 1 })
+
+    expect(await screen.findByText('04.12.2026 01:30')).toBeInTheDocument()
+  })
+
   it('shows how many orders and the last one, then who they are: phone, address, how they order', async () => {
     const { api } = fakeApi({ 'GET /api/cook/customers/1/debt': card })
     renderCook(api, { name: 'customer', id: 1 })

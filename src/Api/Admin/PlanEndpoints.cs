@@ -68,12 +68,15 @@ public static class PlanEndpoints
             return NameTaken();
         }
 
+        // The audit row needs the plan's id, so there are two writes: one transaction keeps them together.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         db.Plans.Add(plan);
         try
         {
             await db.SaveChangesAsync(cancellationToken);
             db.AuditLog.Add(Audit(user, "plan.create", plan, before: null));
             await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateException exception) when (IsNameConflict(exception))
         {

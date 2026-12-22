@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { refusedWith } from '../../api/client.ts'
 import type { CustomerDebtDetail, PaymentRecorded } from '../../api/types.ts'
-import { date, money, time } from '../../format.ts'
+import { dateTime, money } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import type { MessageKey } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
@@ -11,7 +11,8 @@ import { Hero, Stat } from '../../ui/display.tsx'
 import { shortDate } from '../customerFormat.ts'
 import { errorText, toNumber } from '../../ui/helpers.ts'
 import { List, Row } from '../../ui/list.tsx'
-import { Alert, Button, ErrorText, Field, InlineRow, Loading, Screen, Section, Segmented, Status } from '../../ui/ui.tsx'
+import { Alert, Button, Confirm, ErrorText, Field, InlineRow, Loading, Screen, Section, Segmented, Status } from '../../ui/ui.tsx'
+import { useImpersonation } from '../impersonation.ts'
 import { keys, useCustomerDebt, useSave } from '../queries.ts'
 import { useApi } from '../routes.ts'
 
@@ -31,7 +32,7 @@ function Line({ label, value, sub, wrapValue = false }: { label: ReactNode; valu
     <li className={`flex min-h-11 gap-3 px-4 py-3 ${wrapValue ? 'items-start' : 'items-center'}`}>
       <span className={`${wrapValue ? 'shrink-0' : 'min-w-0 flex-1'} break-words`}>
         <span className="block">{label}</span>
-        {sub && <span className="mt-0.5 block text-[13px] leading-snug text-tg-hint">{sub}</span>}
+        {sub && <span className="mt-0.5 block text-[13px] leading-snug">{sub}</span>}
       </span>
       <span className={`${wrapValue ? 'min-w-0 flex-1 break-words text-right' : 'shrink-0'} font-semibold tabular-nums`}>{value}</span>
     </li>
@@ -200,10 +201,7 @@ export function CustomerDebtScreen({ id }: { id: number }) {
               <h2 className="mt-4 mb-2 text-lg font-bold">{t('customerAddresses')}</h2>
               <List label={t('customerAddresses')}>
                 {detail.addresses.map((address) => (
-                  <Row key={address.id}>
-                    <span className="block font-semibold">{addressTitle(placeName(address), address.floor)}</span>
-                    {addressDetails(address) && <span className="block text-[13px] text-tg-hint">{addressDetails(address)}</span>}
-                  </Row>
+                  <AddressRow key={address.id} address={address} customerId={detail.id} removable={detail.managedByCook} />
                 ))}
               </List>
             </>
@@ -219,7 +217,7 @@ export function CustomerDebtScreen({ id }: { id: number }) {
                   <Line
                     key={payment.id}
                     label={key ? t(key) : payment.method}
-                    sub={[`${date(payment.createdAt.slice(0, 10))} ${time(payment.createdAt)}`, payment.note].filter(Boolean).join(' · ')}
+                    sub={[dateTime(payment.createdAt), payment.note].filter(Boolean).join(' · ')}
                     value={som(payment.amount)}
                   />
                 )
@@ -229,5 +227,39 @@ export function CustomerDebtScreen({ id }: { id: number }) {
         </>
       )}
     </Screen>
+  )
+}
+
+/**
+ * One personal address. The cook can remove a phone customer's (a Telegram customer keeps their own); not an admin
+ * acting as the cook, whom the server refuses.
+ */
+function AddressRow({ address, customerId, removable }: { address: CustomerDebtDetail['addresses'][number]; customerId: number; removable: boolean }) {
+  const api = useApi()
+  const impersonating = useImpersonation() !== null
+  const remove = useSave(
+    () => api.post(`/api/cook/customers/${customerId}/addresses/${address.id}/deactivate`),
+    [keys.customerDebt(customerId), keys.customers, ['customer-addresses', customerId]],
+    undefined,
+    { done: 'saved' },
+  )
+  const title = addressTitle(placeName(address), address.floor)
+
+  return (
+    <Row>
+      <span className="block font-semibold">{title}</span>
+      {addressDetails(address) && <span className="block text-[13px] text-tg-hint">{addressDetails(address)}</span>}
+      {removable && !impersonating && (
+        <Confirm
+          label={t('removeAddressOf', { name: title })}
+          compactLabel={t('removeAddress')}
+          hint={t('removeAddressHint')}
+          confirmLabel={t('removeAddressConfirm')}
+          onConfirm={() => remove.mutate(undefined)}
+          busy={remove.isPending}
+        />
+      )}
+      <ErrorText error={remove.error} />
+    </Row>
   )
 }

@@ -76,6 +76,21 @@ public sealed class MalformedRequestTests(ApiPostgresFixture fixture)
             (customer, HttpMethod.Post, "/api/customer/addresses", CustomerApi.AddressBody(name: text)));
     }
 
+    /// <summary>The customer search is a text in the query: a NUL there is as bad as in a body, a typed "%00" is not one.</summary>
+    [Fact]
+    public async Task NulCharacterInTheQuery_Returns400()
+    {
+        var world = await CustomerApi.SeedWorldAsync(fixture.Services);
+        using var cook = fixture.CreateClient(CustomerApi.CookToken(fixture.Services, world.Cook));
+
+        using var refused = await cook.GetAsync("/api/cook/customers?query=Osh%00", Ct);
+        using var typed = await cook.GetAsync("/api/cook/customers?query=100%2500", Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Equal("application/problem+json", refused.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(HttpStatusCode.OK, typed.StatusCode);
+    }
+
     /// <summary>Every body of every endpoint, so a new request type is covered as it is written.</summary>
     [Fact]
     public void EveryRequestType_RefusesNullInItsLists_AndNulInItsTexts()

@@ -6,6 +6,9 @@ interface ImportMetaEnv {
   readonly PUBLIC_CF_ANALYTICS_TOKEN?: string
   readonly PUBLIC_SITE_URL?: string
   readonly PUBLIC_PAYMENT_APPS?: string
+  readonly PUBLIC_LEGAL_OPERATOR?: string
+  readonly PUBLIC_LEGAL_TIN?: string
+  readonly PUBLIC_LEGAL_ADDRESS?: string
 }
 
 interface ImportMeta {

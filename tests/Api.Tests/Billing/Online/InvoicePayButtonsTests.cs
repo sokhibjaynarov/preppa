@@ -101,6 +101,35 @@ public sealed class InvoicePayButtonsTests(ApiPostgresFixture fixture)
         });
     }
 
+    [Fact]
+    public async Task SandboxKeysInProduction_OnlyListedCooksHaveButtons()
+    {
+        await CardAsync(fixture.Services);
+        var plan = await PlanAsync(fixture.Services, monthlyPrice: 150_000, perOrderPrice: 1_000);
+        var tester = await CookAsync(fixture.Services, CookStatus.Active, plan, lastActiveAt: Now);
+        var (other, _, due) = await OverdueCookAsync(fixture.Services, plan);
+        await using var factory = SandboxHost.Create(fixture.ConnectionString, tester.CookId.ToString());
+
+        var firstOfJanuary = new DateTimeOffset(2026, 12, 31, 22, 0, 0, TimeSpan.Zero);
+        await factory.Services.GetRequiredService<InvoiceGenerator>().RunAsync(firstOfJanuary, [tester.CookId, other.CookId], Ct);
+        await factory.Services.GetRequiredService<TrialAndDueChecks>().RunOnceAsync(Now, [other.CookId], Ct);
+        await RemindAsync(factory.Services, due.Id);
+
+        var offered = Assert.Single(await SentAsync(fixture.Services, tester.OwnerTelegramId));
+        Assert.Contains(AppsLine, offered.Text, StringComparison.Ordinal);
+        Assert.Equal(Buttons(Assert.Single(await InvoicesAsync(fixture.Services, tester.CookId)).Id), offered.Buttons);
+
+        // Every other cook's invoice, past_due, "muddati o'tdi" and reminder are as with the apps off: the card only.
+        var plain = await SentAsync(fixture.Services, other.OwnerTelegramId);
+        Assert.Equal(4, plain.Count);
+        Assert.All(plain, message =>
+        {
+            Assert.Null(message.Buttons);
+            Assert.DoesNotContain(AppsLine, message.Text, StringComparison.Ordinal);
+            Assert.Contains("To'lov uchun karta: " + Card, message.Text, StringComparison.Ordinal);
+        });
+    }
+
     private IReadOnlyList<(string Text, string Url)> Buttons(long invoiceId)
     {
         var reference = fixture.Services.GetRequiredService<InvoicePayRefs>().Create(invoiceId);
@@ -120,10 +149,10 @@ public sealed class InvoicePayButtonsTests(ApiPostgresFixture fixture)
     }
 
     /// <summary>A cook with an invoice 7 days past due (past_due) and one due an hour ago ("muddati o'tdi").</summary>
-    private static async Task<(Seed.SeededCook Cook, Invoice Late, Invoice Due)> OverdueCookAsync(IServiceProvider services)
+    private static async Task<(Seed.SeededCook Cook, Invoice Late, Invoice Due)> OverdueCookAsync(IServiceProvider services, long? planId = null)
     {
         await CardAsync(services);
-        var cook = await CookAsync(services, lastActiveAt: Now);
+        var cook = await CookAsync(services, planId: planId, lastActiveAt: Now);
         var late = await InvoiceAsync(services, cook.CookId, new DateOnly(2026, 10, 1), Now.AddDays(-7));
         var due = await InvoiceAsync(services, cook.CookId, new DateOnly(2026, 11, 1), Now.AddHours(-1));
         return (cook, late, due);

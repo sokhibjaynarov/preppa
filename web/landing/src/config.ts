@@ -10,4 +10,7 @@ export const config = parseLandingConfig({
   PUBLIC_CF_ANALYTICS_TOKEN: import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN,
   PUBLIC_SITE_URL: import.meta.env.PUBLIC_SITE_URL,
   PUBLIC_PAYMENT_APPS: import.meta.env.PUBLIC_PAYMENT_APPS,
+  PUBLIC_LEGAL_OPERATOR: import.meta.env.PUBLIC_LEGAL_OPERATOR,
+  PUBLIC_LEGAL_TIN: import.meta.env.PUBLIC_LEGAL_TIN,
+  PUBLIC_LEGAL_ADDRESS: import.meta.env.PUBLIC_LEGAL_ADDRESS,
 })

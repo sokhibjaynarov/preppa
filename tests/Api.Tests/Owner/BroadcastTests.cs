@@ -118,6 +118,31 @@ public sealed class BroadcastTests(ApiPostgresFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CreateAndEdit_WithoutTheirAuditRow_ChangeNothing()
+    {
+        Scope.OnlyCookIds = [(await CookAsync()).CookId];
+        var (client, admin) = await OwnerAsync();
+        var id = await CreateAsync(client, "Birinchi matn");
+        var edit = new { text = "Ikkinchi matn " + Guid.NewGuid().ToString("N")[..8], audience = "trial" };
+        var before = await ItemAsync(client, id);
+
+        await using (await RefusedInserts.IntoAsync(
+            Services, "audit_log", $"NEW.action IN ('broadcast.create', 'broadcast.update') AND NEW.actor_user_id = {admin.UserId}"))
+        {
+            await Assert.ThrowsAnyAsync<Exception>(() => CreateAsync(client, edit.text));
+            await Assert.ThrowsAnyAsync<Exception>(async () =>
+                (await client.PutAsJsonAsync($"/api/admin/broadcasts/{id}", edit, Ct)).EnsureSuccessStatusCode());
+        }
+
+        Assert.False(await WithDbAsync(Services, db => db.Broadcasts.AnyAsync(row => row.Text == edit.text, Ct)));
+        Assert.Equal(before.ToJsonString(), (await ItemAsync(client, id)).ToJsonString());
+
+        using var again = await client.PutAsJsonAsync($"/api/admin/broadcasts/{id}", edit, Ct);
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.Equal(edit.text, (await ItemAsync(client, id))["text"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task Create_ValidatesTextAndAudience()
     {
         var (client, _) = await OwnerAsync();

@@ -61,6 +61,19 @@ public sealed class AdminCreateCookTests(ApiPostgresFixture fixture)
         return (response.StatusCode, text.Length == 0 ? null : JsonNode.Parse(text), response);
     }
 
+    /// <summary>The name stands in one line of bot messages and becomes the bot's name; PostgreSQL stores no NUL.</summary>
+    [Fact]
+    public async Task Create_NameAndDistrictAreOneLine()
+    {
+        var owner = await SilentAdminAsync(Services, AdminRole.Owner);
+        var name = UniqueName("Ixlos food");
+
+        var (status, body, _) = await CreateAsync(AdminToken(Services, owner, AdminRole.Owner), Form($" {name}\r\nosh\0xona ", "Yunus\0obod"));
+
+        Assert.Equal(HttpStatusCode.Created, status);
+        Assert.Equal(($"{name} osh xona", "Yunus obod"), (body!["name"]!.GetValue<string>(), body["district"]!.GetValue<string>()));
+    }
+
     [Fact]
     public async Task Create_AsOwner_MakesAnOwnerlessBotlessTrialCook_FromAdmin_Audited()
     {

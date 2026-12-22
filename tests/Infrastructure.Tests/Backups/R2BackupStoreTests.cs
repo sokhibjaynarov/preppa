@@ -71,6 +71,18 @@ public sealed class R2BackupStoreTests : IDisposable
         Assert.DoesNotContain(Secret, error.Problem, StringComparison.Ordinal);
     }
 
+    /// <summary>A file the API's user may not read (one copied into the directory by hand). A directory is refused alike.</summary>
+    [Fact]
+    public async Task AFileThatCannotBeRead_IsABackupFailure()
+    {
+        using var endpoint = new RecordingS3Endpoint(200, headStatus: 404);
+        using var store = StoreFor(endpoint.Url);
+        var path = Directory.CreateDirectory(Path.Combine(_directory, "preppa-nightly-2026-12-16.dump.age")).FullName;
+
+        var error = await Assert.ThrowsAsync<BackupFailedException>(() => store.UploadAsync(path, Ct));
+        Assert.Equal("R2 upload failed: UnauthorizedAccessException", error.Problem);
+    }
+
     [Fact]
     public async Task Unreachable_IsABackupFailure()
     {

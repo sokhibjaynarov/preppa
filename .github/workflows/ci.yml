@@ -100,6 +100,9 @@ jobs:
       - name: Readiness (PostgreSQL) through Caddy
         run: curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-all-errors --insecure https://localhost/health/ready
 
+      - name: Containers have no capabilities, a read-only root, and Caddy no road to the database
+        run: deploy/smoke/isolation.sh docker compose
+
       - name: Mini App and admin on their own domains (SPA fallback, /api proxy, cache and frame headers)
         run: deploy/smoke/frontends.sh app.localhost admin.localhost
 
@@ -138,6 +141,9 @@ jobs:
             http://landing.tunnel.test:8081/ | grep -q 't.me/preppa_ci_bot?start=src_landing'
           echo "ok   landing over plain HTTP"
           docker rm --force caddy-tunnel
+
+      - name: Caddy's own rules with the production and test server settings (deploy/tests/caddy.sh)
+        run: deploy/tests/caddy.sh preppa-caddy:local
 
       - name: Deploy health check reads a quoted, CRLF deploy/.env (deploy/health.sh)
         run: |
@@ -179,6 +185,12 @@ jobs:
 
       - name: Production compose file (no ports, memory limits, PostgreSQL settings, pools)
         run: deploy/tests/prod-compose.sh
+
+      - name: Every compose combination drops capabilities and keeps the database apart
+        run: deploy/tests/compose-hardening.sh
+
+      - name: Production PostgreSQL logs slow statements without their values (deploy/prod/docker-compose.yml)
+        run: deploy/tests/prod-postgres.sh
 
       - name: Deploy key's forced command takes only a 40-character sha (deploy/prod/ssh-deploy.sh)
         run: deploy/tests/ssh-deploy.sh
@@ -247,6 +259,9 @@ jobs:
             LANDING_CONTACT_TELEGRAM=${{ vars.PROD_LANDING_CONTACT_TELEGRAM }}
             LANDING_CF_ANALYTICS_TOKEN=${{ vars.PROD_LANDING_CF_ANALYTICS_TOKEN }}
             LANDING_PAYMENT_APPS=${{ vars.PROD_LANDING_PAYMENT_APPS }}
+            LANDING_LEGAL_OPERATOR=${{ vars.PROD_LANDING_LEGAL_OPERATOR }}
+            LANDING_LEGAL_TIN=${{ vars.PROD_LANDING_LEGAL_TIN }}
+            LANDING_LEGAL_ADDRESS=${{ vars.PROD_LANDING_LEGAL_ADDRESS }}
           cache-from: type=gha,scope=caddy
           cache-to: type=gha,scope=caddy,mode=max
 

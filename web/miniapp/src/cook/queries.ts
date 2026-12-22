@@ -211,9 +211,9 @@ export function useDeliveryTerms() {
   return useQuery({ queryKey: keys.delivery, queryFn: ({ signal }) => api.get<T.DeliveryTerms>('/api/cook/delivery', signal) })
 }
 
-export function useGroups() {
+export function useGroups(enabled = true) {
   const api = useApi()
-  return useQuery({ queryKey: keys.groups, queryFn: ({ signal }) => api.get<T.Group[]>('/api/cook/groups', signal) })
+  return useQuery({ queryKey: keys.groups, queryFn: ({ signal }) => api.get<T.Group[]>('/api/cook/groups', signal), enabled })
 }
 
 /** `enabled` false: not even asked for (an admin acting as the cook may not have it). */

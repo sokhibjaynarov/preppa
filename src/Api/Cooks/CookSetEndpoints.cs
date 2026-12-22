@@ -73,6 +73,11 @@ public static class CookSetEndpoints
                 return problem;
             }
 
+            if (await RowLimits.NewSetAsync(db, cancellationToken) is { } limit)
+            {
+                return limit;
+            }
+
             var cookId = user.GetCookId();
             var set = new DishSet { CookId = cookId, Name = request.Name!.Trim() };
             Apply(set, request);
@@ -176,13 +181,18 @@ public static class CookSetEndpoints
         return endpoints;
     }
 
-    private static async Task<Results<Ok<SetResponse>, NotFound>> SetArchivedAsync(
+    private static async Task<Results<Ok<SetResponse>, NotFound, ProblemHttpResult>> SetArchivedAsync(
         long id, bool archived, PreppaDbContext db, ImageUrls urls, CancellationToken cancellationToken)
     {
         var set = await db.DishSets.FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
         if (set is null)
         {
             return TypedResults.NotFound();
+        }
+
+        if (set.Archived && !archived && await RowLimits.RestoredSetAsync(db, cancellationToken) is { } limit)
+        {
+            return limit;
         }
 
         set.Archived = archived;

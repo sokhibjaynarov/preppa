@@ -111,15 +111,32 @@ public sealed class BotTokenProtectorTests
         Assert.Throws<OptionsValidationException>(() => options.Value);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("not hex")]
+    [InlineData("e7bf03a2fa4602af4580703d88dda5bb59f32ed8b02a56c187fe7d34caed24")] // 31 bytes
+    [InlineData("e7bf03a2fa4602af4580703d88dda5bb59f32ed8b02a56c187fe7d34caed242d00")] // 33 bytes
+    [InlineData("0000000000000000000000000000000000000000000000000000000000000000")] // a point of small order
+    public void Options_RejectAnInitDataKeyThatIsNotAnEd25519PublicKey(string publicKey)
+    {
+        var options = BuildOptions(NewKey(), Token, publicKey);
+
+        var error = Assert.Throws<OptionsValidationException>(() => options.Value);
+        Assert.Contains("Telegram:InitDataPublicKey", error.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Options_AcceptValidSettings()
     {
         var options = BuildOptions(NewKey(), Token);
 
         Assert.Equal(Token, options.Value.PlatformBotToken);
+
+        // Not set: Telegram's production key (InitDataSignatureTests checks it against data Telegram signed).
+        Assert.Equal(new TelegramOptions().InitDataPublicKey, options.Value.InitDataPublicKey);
     }
 
-    private static IOptions<TelegramOptions> BuildOptions(string key, string platformToken)
+    private static IOptions<TelegramOptions> BuildOptions(string key, string platformToken, string? initDataPublicKey = null)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
@@ -127,6 +144,7 @@ public sealed class BotTokenProtectorTests
                 ["ConnectionStrings:Postgres"] = "Host=localhost",
                 ["Telegram:TokenEncryptionKey"] = key,
                 ["Telegram:PlatformBotToken"] = platformToken,
+                ["Telegram:InitDataPublicKey"] = initDataPublicKey ?? new TelegramOptions().InitDataPublicKey,
             })
             .Build();
         var services = new ServiceCollection();

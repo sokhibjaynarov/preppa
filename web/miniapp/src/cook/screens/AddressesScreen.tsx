@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { listClass, rowButtonClass } from '../../ui/helpers.ts'
 import { t } from '../../i18n/index.ts'
 import { MapView } from '../../map/MapView.tsx'
-import { Button, Empty, ErrorText, Loading, Screen } from '../../ui/ui.tsx'
+import { Button, Empty, LoadError, Loading, Screen } from '../../ui/ui.tsx'
 import { useAddresses } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
@@ -19,7 +19,7 @@ export function AddressesScreen() {
         {active ? t('showArchived') : t('showActive')}
       </Button>
       {addresses.isPending && <Loading />}
-      <ErrorText error={addresses.error} onRetry={() => void addresses.refetch()} />
+      <LoadError query={addresses} />
       {addresses.data && addresses.data.length === 0 && <Empty text={t('empty')} />}
       {addresses.data && (
         <MapView

@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Preppa.Domain.Analytics;
 using Preppa.Domain.Cooks;
 using Preppa.Domain.Menus;
 using Preppa.Domain.Orders;
 using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 using Preppa.Infrastructure.Persistence.Views;
 using Preppa.Infrastructure.Tests.Tenancy;
 
@@ -121,6 +123,28 @@ public sealed class CookDailyStatsViewTests(PostgresFixture fixture)
         var stats = await StatsAsync(graph);
 
         Assert.DoesNotContain(stats, s => days.Contains(s.Date));
+    }
+
+    /// <summary>The API's connections cancel a statement after a minute (deploy/prod/docker-compose.yml), here after 200 ms.</summary>
+    [Fact]
+    public async Task Refresh_HasATimeLimitOfItsOwn_NotTheConnections()
+    {
+        var limited = new NpgsqlConnectionStringBuilder(fixture.ConnectionString) { Options = "-c statement_timeout=200", MaxPoolSize = 2 };
+        var options = new DbContextOptionsBuilder<PreppaDbContext>().UseNpgsql(limited.ConnectionString).UseSnakeCaseNamingConvention().Options;
+        await using var db = new PreppaDbContext(options, new CookTenant());
+        await using var other = fixture.CreateContext(cookId: null);
+        await using var running = await other.Database.BeginTransactionAsync(Ct);
+        await other.Database.ExecuteSqlRawAsync(CookDailyStatsView.RefreshSql, Ct);
+
+        // It waits for the refresh that is already running, longer than the connection allows a statement.
+        var refresh = CookDailyStatsView.RefreshAsync(db, Ct);
+        await Task.Delay(600, Ct);
+        await running.CommitAsync(Ct);
+        await refresh;
+
+        // The connection goes back to the pool with its own limit.
+        var cancelled = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync("SELECT pg_sleep(1)", Ct));
+        Assert.Equal(PostgresErrorCodes.QueryCanceled, cancelled.SqlState);
     }
 
     /// <summary>Refreshes the view, then reads it as the cook (through the tenant filter).</summary>

@@ -19,6 +19,7 @@ public static class PayEndpoints
     {
         endpoints.MapGet(Prefix + "/{reference}/{provider}", PayAsync)
             .AllowAnonymous()
+            .LimitByAddress(AddressLimit.InvoicePay)
             .RequireRateLimiting(RateLimits.InvoicePay)
             .ExcludeFromDescription();
         return endpoints;
@@ -40,22 +41,17 @@ public static class PayEndpoints
         });
 
     /// <summary>
-    /// The <see cref="RateLimits.InvoicePay"/> partition: the invoice of a validly signed ref (IP addresses are not reliable
-    /// behind the proxy); every invalid ref shares one bucket.
+    /// The <see cref="RateLimits.InvoicePay"/> partition: the invoice of a validly signed ref; every invalid ref shares one
+    /// bucket.
     /// </summary>
     public static string PartitionKey(HttpContext context) =>
         context.RequestServices.GetRequiredService<InvoicePayRefs>().TryRead(context.Request.RouteValues["reference"] as string, out var invoiceId)
             ? "pay:" + invoiceId.ToString(CultureInfo.InvariantCulture)
             : "pay:invalid";
 
-    /// <summary>The 429 page for a refused /pay request (other routes keep the empty 429).</summary>
+    /// <summary>The 429 page for a refused /pay request.</summary>
     public static async ValueTask RejectedAsync(HttpContext context, CancellationToken cancellationToken)
     {
-        if (!context.Request.Path.StartsWithSegments(Prefix, StringComparison.Ordinal))
-        {
-            return;
-        }
-
         var language = Language.Uz;
         if (context.RequestServices.GetRequiredService<InvoicePayRefs>().TryRead(context.Request.RouteValues["reference"] as string, out var invoiceId))
         {

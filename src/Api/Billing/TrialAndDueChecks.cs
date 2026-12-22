@@ -25,13 +25,15 @@ namespace Preppa.Api.Billing;
 /// (<see cref="BillingRules.OverdueAlertKey"/>), to the cook and the owners; the past_due message stands for its week;</item>
 /// <item>30 days without activity (<see cref="BillingRules.LastActivity"/>): → churned, the owners hear.</item>
 /// </list>
-/// Each message carries an <c>alert_key</c>, so a second run (or a parallel one) sends nothing new.
+/// Each message carries an <c>alert_key</c>, so a second run (or a parallel one) sends nothing new. A cook whose check
+/// fails does not stop the others: the run ends as failed (Monitoring page) and the next day's run is the retry.
 /// </summary>
 public sealed class TrialAndDueChecks(IServiceScopeFactory scopes, ILogger<TrialAndDueChecks> logger)
 {
     private static readonly CookStatus[] Working = [CookStatus.Trial, CookStatus.Active, CookStatus.PastDue];
 
     /// <param name="onlyCookIds">Only these cooks (tests); null: every working cook.</param>
+    /// <exception cref="CookChecksFailedException">Some cook's check failed; every other cook is checked.</exception>
     public async Task RunOnceAsync(DateTimeOffset now, IReadOnlyCollection<long>? onlyCookIds, CancellationToken cancellationToken)
     {
         var ids = onlyCookIds?.ToList();
@@ -46,7 +48,7 @@ public sealed class TrialAndDueChecks(IServiceScopeFactory scopes, ILogger<Trial
                 .ToListAsync(cancellationToken);
         }
 
-        var failed = 0;
+        var failed = new List<long>();
         foreach (var cookId in cooks)
         {
             try
@@ -55,12 +57,16 @@ public sealed class TrialAndDueChecks(IServiceScopeFactory scopes, ILogger<Trial
             }
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
-                failed++;
+                failed.Add(cookId);
                 logger.LogError(exception, "TrialAndDueChecks for cook {CookId} failed.", cookId);
             }
         }
 
-        logger.LogInformation("TrialAndDueChecks: {Cooks} working cooks checked, {Failed} failed.", cooks.Count, failed);
+        logger.LogInformation("TrialAndDueChecks: {Cooks} working cooks checked, {Failed} failed.", cooks.Count, failed.Count);
+        if (failed.Count > 0)
+        {
+            throw new CookChecksFailedException(failed);
+        }
     }
 
     private async Task CheckAsync(long cookId, DateTimeOffset now, CancellationToken cancellationToken)
@@ -130,7 +136,7 @@ public sealed class TrialAndDueChecks(IServiceScopeFactory scopes, ILogger<Trial
             {
                 alerts.SendKeyed(
                     recipient.TelegramUserId, await messages.PastDueAsync(late, recipient.Language, cancellationToken), key,
-                    InvoiceGenerator.UndeliveredAlert(late, cook.DisplayName), payLinks.Markup(late.Id));
+                    InvoiceGenerator.UndeliveredAlert(late, cook.DisplayName), payLinks.Markup(late));
             }
 
             await OwnersOnceAsync(OwnerKey(key), "owner.cook_past_due", language => OwnerValues(cook, late, language));
@@ -144,7 +150,7 @@ public sealed class TrialAndDueChecks(IServiceScopeFactory scopes, ILogger<Trial
             {
                 alerts.SendKeyed(
                     recipient.TelegramUserId, await messages.OverdueAsync(invoice, recipient.Language, cancellationToken), key,
-                    InvoiceGenerator.UndeliveredAlert(invoice, cook.DisplayName), payLinks.Markup(invoice.Id));
+                    InvoiceGenerator.UndeliveredAlert(invoice, cook.DisplayName), payLinks.Markup(invoice));
             }
 
             await OwnersOnceAsync(OwnerKey(key), "owner.invoice_overdue", language => OwnerValues(cook, invoice, language));
@@ -177,6 +183,13 @@ public sealed class TrialAndDueChecks(IServiceScopeFactory scopes, ILogger<Trial
     private static (string Name, string Value)[] OwnerValues(Cook cook, Invoice invoice, Language language) =>
         [("cook", cook.DisplayName), .. BillingMessages.Values(invoice, language)];
 }
+
+/// <summary>
+/// Fails the Hangfire run after every other cook was checked. Names the cooks by id only: Hangfire keeps this text and
+/// Sentry gets it.
+/// </summary>
+public sealed class CookChecksFailedException(IEnumerable<long> cookIds)
+    : Exception($"TrialAndDueChecks: the check failed for cooks {string.Join(", ", cookIds)}.");
 
 /// <summary>The recurring TrialAndDueChecks: daily at 09:00 Tashkent (04:00 UTC).</summary>
 public sealed class TrialAndDueChecksJob(TrialAndDueChecks checks, TimeProvider time)
