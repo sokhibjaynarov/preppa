@@ -8,6 +8,7 @@ using Preppa.Api.Cooks;
 using Preppa.Api.Courier;
 using Preppa.Api.Customers;
 using Preppa.Api.Deadlines;
+using Preppa.Api.Http;
 using Preppa.Api.Maps;
 using Preppa.Api.Owner;
 using Preppa.Api.Receipts;
@@ -65,6 +66,9 @@ if (app.Services.GetRequiredService<IOptions<DatabaseOptions>>().Value.ApplyMigr
 {
     await app.Services.ApplyMigrationsAsync(app.Lifetime.ApplicationStopping);
 }
+
+// First, so that every answer below gets it.
+app.UseNoStoreForApi();
 
 // Unhandled exceptions become a ProblemDetails 500 without details (Sentry still captures them).
 // Empty 4xx responses (401, 403, 404) get a generic ProblemDetails body: no failure reason.

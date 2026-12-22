@@ -20,7 +20,7 @@ public sealed class UnhandledExceptionTests
                 services.AddSingleton<IStartupFilter, ThrowingStartupFilter>()));
         using var client = factory.CreateClient();
 
-        using var response = await client.GetAsync("/__throw", TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync("/api/__throw", TestContext.Current.CancellationToken);
         var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
@@ -28,6 +28,7 @@ public sealed class UnhandledExceptionTests
         Assert.Contains("\"status\":500", body);
         Assert.DoesNotContain(Secret, body);
         Assert.DoesNotContain("InvalidOperationException", body);
+        Assert.True(response.Headers.CacheControl?.NoStore, response.Headers.CacheControl?.ToString());
     }
 
     private static string Throw() => throw new InvalidOperationException(Secret);
@@ -39,7 +40,7 @@ public sealed class UnhandledExceptionTests
         {
             next(app);
             app.UseEndpoints(endpoints => endpoints
-                .MapGet("/__throw", () => Throw())
+                .MapGet("/api/__throw", () => Throw())
                 .AllowAnonymous());
         };
     }
