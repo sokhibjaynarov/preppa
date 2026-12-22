@@ -4,11 +4,14 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Mvc.ApiExplorer;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.OpenApi;
+using Preppa.Api.ClientErrors;
 using HttpJsonOptions = Microsoft.AspNetCore.Http.Json.JsonOptions;
 
 namespace Preppa.Api.Tests.Contract;
@@ -25,6 +28,15 @@ internal sealed partial record ApiDescription(
 {
     private const string DocumentName = "contract";
 
+    /// <summary>
+    /// Bodies an endpoint reads itself, so ASP.NET Core does not know them. Said here and not with <c>Accepts</c> in the API:
+    /// there it would also refuse other content types, before the endpoint and its rate limit.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, Type> BodiesReadByHand = new Dictionary<string, Type>
+    {
+        ["POST /api/client-errors"] = typeof(ClientErrorRequest),
+    };
+
     public static async Task<ApiDescription> ReadAsync(CancellationToken cancellationToken)
     {
         var types = new ConcurrentDictionary<string, JsonTypeInfo>(StringComparer.Ordinal);
@@ -32,6 +44,7 @@ internal sealed partial record ApiDescription(
         {
             services.AddOpenApi(DocumentName, options => options.CreateSchemaReferenceId = type => NameOf(type, types));
             services.PostConfigure<HttpJsonOptions>(options => MakeReadable(options.SerializerOptions));
+            services.AddSingleton<IApiDescriptionProvider, HandReadBodies>();
         }));
         var document = await factory.Services.GetRequiredKeyedService<IOpenApiDocumentProvider>(DocumentName)
             .GetOpenApiDocumentAsync(cancellationToken);
@@ -78,4 +91,24 @@ internal sealed partial record ApiDescription(
 
     [GeneratedRegex(@"\{(\w+)[^}]*\}")]
     private static partial Regex RouteConstraint();
+
+    private sealed class HandReadBodies : IApiDescriptionProvider
+    {
+        public int Order => 0;
+
+        public void OnProvidersExecuting(ApiDescriptionProviderContext context)
+        {
+        }
+
+        public void OnProvidersExecuted(ApiDescriptionProviderContext context)
+        {
+            foreach (var (route, record) in BodiesReadByHand)
+            {
+                var endpoint = context.Results.SingleOrDefault(endpoint => $"{endpoint.HttpMethod} /{endpoint.RelativePath}" == route)
+                    ?? throw new InvalidOperationException($"There is no {route} any more: change {nameof(BodiesReadByHand)}.");
+                endpoint.ParameterDescriptions.Add(
+                    new ApiParameterDescription { Name = "body", Source = BindingSource.Body, Type = record, IsRequired = true });
+            }
+        }
+    }
 }

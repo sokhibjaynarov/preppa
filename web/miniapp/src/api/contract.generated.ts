@@ -90,6 +90,14 @@ export type BotProfileRequest = {
   shortDescription?: string | null
 }
 
+export type ClientErrorRequest = {
+  app?: string | null
+  kind?: string | null
+  message?: string | null
+  route?: string | null
+  stack?: string | null
+}
+
 export type CookBotStatus = 'active' | 'disabled' | 'token_revoked'
 
 export type CookBotStatusResponse = {

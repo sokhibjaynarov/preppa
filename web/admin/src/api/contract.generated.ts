@@ -202,6 +202,14 @@ export type CancelInvoiceRequest = {
   reason?: string | null
 }
 
+export type ClientErrorRequest = {
+  app?: string | null
+  kind?: string | null
+  message?: string | null
+  route?: string | null
+  stack?: string | null
+}
+
 export type CookActivityResponse = {
   averageCheck: number
   days: ActivityDay[]

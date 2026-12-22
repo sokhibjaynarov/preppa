@@ -24,6 +24,12 @@ describe('the types written from a contract', () => {
   const contract = {
     paths: {
       '/api/admin/cooks': { get: { responses: { 200: { content: { 'application/json': { schema: { $ref: '#/components/schemas/CookList' } } } } } } },
+      '/api/client-errors': {
+        post: {
+          requestBody: { content: { 'application/json': { schema: { $ref: '#/components/schemas/ClientError' } } } },
+          responses: { 204: {} },
+        },
+      },
       '/api/cook/menus/{id}': {
         get: {
           parameters: [
@@ -41,6 +47,7 @@ describe('the types written from a contract', () => {
     },
     components: {
       schemas: {
+        ClientError: { type: 'object', properties: { message: { type: 'string' } } },
         CookList: { type: 'object', required: ['total'], properties: { total: { type: 'integer', format: 'int32' } } },
         Dish: { type: 'object', required: ['name'], properties: { name: { type: 'string' } } },
         Menu: {
@@ -65,6 +72,10 @@ describe('the types written from a contract', () => {
 
   it('say what comes, what may be null or left out, and what a query takes', () => {
     expect(contractTypes(contract, 'miniapp')).toBe(`// Written by \`npm run contract\` from web/contract/openapi.json: do not edit. If a type is wrong here, its C# record is.
+
+export type ClientError = {
+  message?: string
+}
 
 export type Dish = {
   name: string
@@ -96,8 +107,10 @@ export type GetCookMenusIdQuery = {
   })
 
   it('hold only what the app itself calls', () => {
-    expect(contractTypes(contract, 'admin')).toContain('export type CookList = {\n  total: number\n}')
-    expect(contractTypes(contract, 'admin')).not.toContain('Menu')
+    const panel = contractTypes(contract, 'admin')
+    expect(panel).toContain('export type CookList = {\n  total: number\n}')
+    expect(panel).toContain('export type ClientError =') // both apps report their errors
+    expect(panel).not.toContain('Menu')
   })
 
   it('stop at a keyword or a type nobody taught them', () => {

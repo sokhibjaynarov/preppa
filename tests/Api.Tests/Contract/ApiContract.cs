@@ -27,6 +27,7 @@ internal sealed class ApiContract
         ["ANY /health"] = "for the container's health check",
         ["ANY /health/ready"] = "for the container's health check",
         ["GET /api/admin/cooks.csv"] = "a CSV file",
+        ["POST /api/client-errors/csp"] = "browsers send it by themselves",
         ["GET /api/cook/orders/{id}/receipts/{receiptId}/image"] = "a picture",
         ["GET /api/customer/orders/{id}/receipts/{receiptId}/image"] = "a picture",
         ["GET /pay/{reference}/{provider}"] = "a page or a redirect to the payment app",

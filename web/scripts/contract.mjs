@@ -14,8 +14,14 @@ const web = join(import.meta.dirname, '..')
 
 const generatedFile = 'src/api/contract.generated.ts'
 
-/** The panel calls its own part of the API and its own sign-in; the rest is the Mini App's. */
+/** The panel calls its own part of the API and its own sign-in, the Mini App all the rest. Both report their errors. */
 const isAdminPath = (/** @type {string} */ path) => path.startsWith('/api/admin/') || path === '/api/auth/admin'
+
+/** @type {Record<App, (path: string) => boolean>} */
+const calls = {
+  admin: (path) => isAdminPath(path) || path === '/api/client-errors',
+  miniapp: (path) => !isAdminPath(path),
+}
 
 /** @param {App} app */
 export const readGenerated = (app) => readFileSync(join(web, app, generatedFile), 'utf8')
@@ -30,7 +36,7 @@ export const generate = (app) => contractTypes(JSON.parse(readFileSync(join(web,
 export function contractTypes(contract, app) {
   const schemas = contract.components.schemas
   const operations = Object.entries(contract.paths)
-    .filter(([path]) => isAdminPath(path) === (app === 'admin'))
+    .filter(([path]) => calls[app](path))
     .flatMap(([path, methods]) => Object.entries(methods).map(([method, operation]) => ({ path, method, operation })))
 
   // The records these operations take and answer, and those inside them.
