@@ -646,6 +646,7 @@ export const en: Record<MessageKey, string> = {
   'broadcasts.invalid': 'The text must be 1–4096 characters.',
   'broadcasts.locked': 'The message has already been sent or is being sent.',
   'broadcasts.failed': 'The action failed. Try again.',
+  'broadcasts.resume': 'Continue',
   'broadcasts.history': 'Sent messages',
   'broadcasts.table': 'Broadcast history',
   'broadcasts.empty': 'No broadcasts',

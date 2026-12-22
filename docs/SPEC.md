@@ -1031,6 +1031,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Admin paneldagi sana maydonlari va taqvim o'zbekcha panelda o'zbekcha oy va kun nomlarini ko'rsatadi (Chrome'da o'zbek lokali bo'lmasa ham); hafta uchala tilda dushanbadan boshlanadi. (audit, 2026-12-22)
 - [ ] Fondagi yangilash xato bersa, admin paneldagi sahifa va formalar o'chib ketmaydi: ma'lumot bor bo'lsa "yangilanmadi" yozuvi va qayta urinish tugmasi chiqadi, yozilgan matn saqlanadi; xato ekrani faqat ma'lumot umuman bo'lmaganda. (audit, 2026-12-22)
 - [ ] Admin panelda Buyurtmalar, Audit va oshpazlar ro'yxati filtrlari URL'da: orqaga qaytish, qayta yuklash va nusxalangan havola ularni saqlaydi, noma'lum qiymat e'tiborga olinmaydi; olib ketish buyurtmasi "Olib ketish" deb ko'rinadi va manzil turi filtrida alohida qiymat; sahifa sarlavhasi sahifaga mos; til almashganda ustun nomlari darhol o'zgaradi; tarifdagi oshpazlar soni eskirmaydi; job nomi va holati hamda server rad javobi panel tilida (texnik tafsilot yonida qolishi mumkin). (audit, 2026-12-22)
+- [ ] Admin panelda: "Oshpazga topshirish" tugmasi har qaysi tabdan "Umumiy"ni ochib telefon maydoniga o'tadi; xabarnoma qoralamasi "Davom ettirish" bilan matni va auditoriyasi bilan qayta ochiladi (o'zgarsa yana sinov kerak); "N daqiqa oldin tekshirilgan" sahifa ochiq turganda yangilanadi; oshpaz qidiruvida yozilgan bo'sh joy yo'qolmaydi; 390 px da xabarnoma tugmalari kesilmaydi. (audit, 2026-12-22)
 
 **Botlar**
 

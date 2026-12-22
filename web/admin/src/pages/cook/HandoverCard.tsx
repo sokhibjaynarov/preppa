@@ -11,7 +11,7 @@ import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { useToast } from '@astryxdesign/core/Toast'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useAudit } from '../../api/audit.ts'
 import { ApiError } from '../../api/client.ts'
 import { useCookHandover, useCreateHandover, useRevokeHandover } from '../../api/cooks.ts'
@@ -23,16 +23,31 @@ import { auditActionLabel } from '../../i18n/labels.ts'
 import { OwnerlessBadge } from '../cooks/OwnerlessBadge.tsx'
 import { errorStatus, fieldErrors } from './mutationErrors.ts'
 
-/** The header's "Oshpazga topshirish" button scrolls here and focuses the phone field. */
-export const HANDOVER_CARD_ID = 'handover-card'
-export const HANDOVER_PHONE_ID = 'handover-phone'
+const HANDOVER_CARD_ID = 'handover-card'
+const HANDOVER_PHONE_ID = 'handover-phone'
+
+type Props = {
+  cook: CookDetail
+  focusRequested: boolean
+  onFocused: () => void
+}
 
 /**
  * "Topshirish" (cook handover PR2, designs 03a, 03, 06): an ownerless cook gets a one-time link; the link is shown
  * once, from the creating answer, and kept in memory only. A handed-over cook shows who took it, when and from whom.
  */
-export function HandoverCard({ cook }: { cook: CookDetail }) {
+export function HandoverCard({ cook, focusRequested, onFocused }: Props) {
   const handover = useCookHandover(cook.id)
+  const isLoaded = handover.data !== undefined
+
+  // The header's button: bring the card into view and start at its phone field, once the card is there.
+  useEffect(() => {
+    if (!focusRequested || !isLoaded) return
+    document.getElementById(HANDOVER_CARD_ID)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    document.getElementById(HANDOVER_PHONE_ID)?.focus()
+    onFocused()
+  }, [focusRequested, isLoaded, onFocused])
+
   if (handover.data === undefined) return null
   if (cook.hasOwner) {
     return handover.data.state === 'used' ? <HandedOver cook={cook} state={handover.data} /> : null

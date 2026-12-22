@@ -646,6 +646,7 @@ export const ru: Record<MessageKey, string> = {
   'broadcasts.invalid': 'Текст должен быть от 1 до 4096 символов.',
   'broadcasts.locked': 'Сообщение уже отправлено или отправляется.',
   'broadcasts.failed': 'Не удалось выполнить действие. Попробуйте ещё раз.',
+  'broadcasts.resume': 'Продолжить',
   'broadcasts.history': 'Отправленные сообщения',
   'broadcasts.table': 'История рассылок',
   'broadcasts.empty': 'Рассылок нет',

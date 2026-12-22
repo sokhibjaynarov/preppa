@@ -1,4 +1,5 @@
 import { Badge } from '@astryxdesign/core/Badge'
+import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Heading } from '@astryxdesign/core/Heading'
 import { VStack } from '@astryxdesign/core/Layout'
@@ -14,7 +15,7 @@ import { broadcastAudienceLabel, broadcastStatusLabel, broadcastStatusVariant } 
 
 type Row = Broadcast & Record<string, unknown>
 
-function columns(): TableColumn<Row>[] {
+function columns(onResume: (draft: Broadcast) => void): TableColumn<Row>[] {
   return [
     { key: 'createdAt', header: t('broadcasts.col.date'), width: pixel(150), renderCell: (item) => formatDateTime(item.createdAt) },
     { key: 'text', header: t('broadcasts.col.text'), width: proportional(3, { minWidth: 200 }) },
@@ -34,11 +35,20 @@ function columns(): TableColumn<Row>[] {
     { key: 'sent', header: t('broadcasts.col.sent'), width: pixel(90), align: 'end', renderCell: (item) => <Text hasTabularNumbers>{item.sent}</Text> },
     { key: 'failed', header: t('broadcasts.col.failed'), width: pixel(90), align: 'end', renderCell: (item) => <Text hasTabularNumbers>{item.failed}</Text> },
     { key: 'pending', header: t('broadcasts.col.pending'), width: pixel(100), align: 'end', renderCell: (item) => <Text hasTabularNumbers>{item.pending}</Text> },
+    {
+      key: 'resume',
+      header: '',
+      width: pixel(180),
+      renderCell: (item) =>
+        item.status === 'draft' ? (
+          <Button label={t('broadcasts.resume')} size="sm" variant="secondary" onClick={() => onResume(item)} />
+        ) : null,
+    },
   ]
 }
 
 /** The last 50 broadcasts with what Telegram took (sent), refused for good (failed) and still holds (pending). */
-export function BroadcastHistory() {
+export function BroadcastHistory({ onResume }: { onResume: (draft: Broadcast) => void }) {
   const query = useBroadcasts()
   const rows = useMemo<Row[]>(() => (query.data ?? []).map((item) => ({ ...item })), [query.data])
 
@@ -50,7 +60,7 @@ export function BroadcastHistory() {
           rows.length === 0 ? (
             <EmptyState title={t('broadcasts.empty')} description={t('broadcasts.emptyDescription')} />
           ) : (
-            <Table<Row> data={rows} columns={columns()} idKey="id" hasHover aria-label={t('broadcasts.table')} />
+            <Table<Row> data={rows} columns={columns(onResume)} idKey="id" hasHover aria-label={t('broadcasts.table')} />
           )
         }
       </QueryView>

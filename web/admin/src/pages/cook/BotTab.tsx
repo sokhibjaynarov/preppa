@@ -17,6 +17,7 @@ import { useIsOwner } from '../../auth/adminSessionContext.ts'
 import { QueryView } from '../../components/QueryView.tsx'
 import { formatDateTime, formatInstantDate, formatNumber, orDash } from '../../format/format.ts'
 import { withColumnFloor } from '../../components/tableColumns.ts'
+import { useNow } from '../../components/useNow.ts'
 import { t } from '../../i18n/index.ts'
 import {
   botStatusLabel,
@@ -109,8 +110,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
 }
 
 function WebhookStatus({ webhook }: { webhook: WebhookCheck | null }) {
-  // Read once per mount: the age is a display hint, the tab refetches on focus.
-  const [now] = useState(() => Date.now())
+  const now = useNow()
   if (webhook === null) return <Text color="secondary">{t('bot.webhook.none')}</Text>
   const minutes = Math.max(0, Math.floor((now - new Date(webhook.checkedAt).getTime()) / 60_000))
   return (

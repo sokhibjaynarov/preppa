@@ -645,6 +645,7 @@ export const uz = {
   'broadcasts.invalid': 'Matn 1–4096 belgi bo‘lishi kerak.',
   'broadcasts.locked': 'Xabar allaqachon yuborilgan yoki yuborilmoqda.',
   'broadcasts.failed': 'Amal bajarilmadi. Qayta urinib ko‘ring.',
+  'broadcasts.resume': 'Davom ettirish',
   'broadcasts.history': 'Yuborilgan xabarlar',
   'broadcasts.table': 'Xabarnomalar tarixi',
   'broadcasts.empty': 'Xabarnoma yo‘q',

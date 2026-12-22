@@ -15,6 +15,7 @@ import { useIsOwner } from '../../auth/adminSessionContext.ts'
 import { Page } from '../../components/Page.tsx'
 import { QueryView } from '../../components/QueryView.tsx'
 import { formatDateTime, formatNumber, orDash } from '../../format/format.ts'
+import { useNow } from '../../components/useNow.ts'
 import { withColumnFloor } from '../../components/tableColumns.ts'
 import { t } from '../../i18n/index.ts'
 import { jobLabel, jobStateLabel, type StatusBadgeVariant } from '../../i18n/labels.ts'
@@ -54,8 +55,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
 }
 
 function WebhooksTable({ webhooks }: { webhooks: WebhookMonitor[] }) {
-  // Read once per mount: the age is a display hint, the query refetches every minute.
-  const [now] = useState(() => Date.now())
+  const now = useNow()
   const rows = useMemo<WebhookRow[]>(() => webhooks.map((hook) => ({ ...hook })), [webhooks])
   const columns: TableColumn<WebhookRow>[] = [
     {
