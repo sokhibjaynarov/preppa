@@ -38,6 +38,12 @@ export function t(lang: Lang, key: MessageKey, params?: Readonly<Record<string, 
   return template.replace(/\{(\w+)\}/g, (match, name: string) => params[name] ?? match)
 }
 
+/** The footer's copyright line, with the year it is in Tashkent at `now` (the build time: the site is static). */
+export function copyrightText(lang: Lang, now: Date): string {
+  const year = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Tashkent', year: 'numeric' }).format(now)
+  return t(lang, 'footerCopyright', { year })
+}
+
 /** The page's path, for links between the pages. */
 export function pagePath(lang: Lang): string {
   return paths[lang]

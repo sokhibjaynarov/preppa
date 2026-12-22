@@ -127,7 +127,7 @@ export const uz = {
   stickyCta: 'Bepul boshlash',
   stickyNote: 'Sinov davri bepul',
   stickyPrice: 'keyin oyiga {price} soʻm',
-  footerCopyright: '© 2026 Preppa · Toshkent',
+  footerCopyright: '© {year} Preppa · Toshkent',
   footerContacts: 'Aloqa',
   footerTagline: 'Uy oshpazlari va kichik oshxonalar uchun: buyurtmalar, roʻyxatlar va toʻlovlar hisobi Telegram’da.',
   footerSections: 'Boʻlimlar',

@@ -128,7 +128,7 @@ export const en: Record<MessageKey, string> = {
   stickyCta: 'Start free',
   stickyNote: 'Free trial',
   stickyPrice: 'then {price} UZS a month',
-  footerCopyright: '© 2026 Preppa · Tashkent',
+  footerCopyright: '© {year} Preppa · Tashkent',
   footerContacts: 'Contact',
   footerTagline: 'For home cooks and small kitchens: orders, lists and payment records in Telegram.',
   footerSections: 'Sections',

@@ -127,7 +127,7 @@ export const ru: Record<MessageKey, string> = {
   stickyCta: 'Начать бесплатно',
   stickyNote: 'Пробный период бесплатный',
   stickyPrice: 'затем {price} сум/мес',
-  footerCopyright: '© 2026 Preppa · Ташкент',
+  footerCopyright: '© {year} Preppa · Ташкент',
   footerContacts: 'Контакты',
   footerTagline: 'Для домашних поваров и небольших кухонь: заказы, списки и учёт оплат в Telegram.',
   footerSections: 'Разделы',

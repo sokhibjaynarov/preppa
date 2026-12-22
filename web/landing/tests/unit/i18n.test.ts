@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { alternateLinks, langs, ogImagePaths, ogLocales, otherLangs, pagePath, pageUrl, t } from '../../src/i18n/index.ts'
+import { alternateLinks, copyrightText, langs, ogImagePaths, ogLocales, otherLangs, pagePath, pageUrl, t } from '../../src/i18n/index.ts'
 import { en } from '../../src/i18n/en.ts'
 import { ru } from '../../src/i18n/ru.ts'
 import { uz } from '../../src/i18n/uz.ts'
@@ -180,5 +180,15 @@ describe('claims on the page', () => {
   // The database is in Uzbekistan; its encrypted backups are also in Cloudflare R2.
   it('says where the encrypted backups are kept', () => {
     for (const [name, dictionary] of all) assert.match(dictionary.trust3Text, /Cloudflare.*R2/, name)
+  })
+})
+
+describe('copyright line', () => {
+  // Tashkent is UTC+5: 31 December 19:00 UTC is already the next year there.
+  it('takes the year in Tashkent from the build time', () => {
+    assert.equal(copyrightText('uz', new Date('2026-12-31T18:59:59Z')), '© 2026 Preppa · Toshkent')
+    assert.equal(copyrightText('uz', new Date('2026-12-31T19:00:00Z')), '© 2027 Preppa · Toshkent')
+    assert.equal(copyrightText('ru', new Date('2030-06-01T00:00:00Z')), '© 2030 Preppa · Ташкент')
+    assert.equal(copyrightText('en', new Date('2030-06-01T00:00:00Z')), '© 2030 Preppa · Tashkent')
   })
 })

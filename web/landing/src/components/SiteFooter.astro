@@ -2,7 +2,7 @@
 // Footer: what Preppa is, the page's sections, the three languages and the contacts (each contact only when set).
 import Wordmark from './Wordmark.astro'
 import { config } from '../config'
-import { languageNames, langs as pageLangs, pagePath, t } from '../i18n'
+import { copyrightText, languageNames, langs as pageLangs, pagePath, t } from '../i18n'
 import type { Lang } from '../i18n'
 
 interface Props {
@@ -65,7 +65,7 @@ const contacts = [
     }
   </div>
   <div class="container footer__bottom">
-    <p>{t(lang, 'footerCopyright')}</p>
+    <p>{copyrightText(lang, new Date())}</p>
   </div>
 </footer>
 

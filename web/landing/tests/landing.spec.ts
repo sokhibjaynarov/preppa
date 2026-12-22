@@ -161,7 +161,7 @@ test.describe('sticky CTA', () => {
 
     // Past the final block, in the footer, it stays away: it would cover the footer's last lines.
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
-    await expect(page.getByRole('contentinfo').getByText('© 2026 Preppa · Toshkent')).toBeInViewport()
+    await expect(page.getByRole('contentinfo').getByText(/^© \d{4} Preppa · Toshkent$/)).toBeInViewport()
     await expect(bar).not.toHaveClass(/is-on/)
 
     await page.evaluate(() => window.scrollTo(0, 0))
