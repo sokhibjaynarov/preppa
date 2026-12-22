@@ -53,24 +53,13 @@ export function PlanDialog({ plan, onClose }: Props) {
     check('perOrderPrice', perOrderPrice, MAX_PER_ORDER_PRICE)
     setLocal(problems)
     if (monthlyPrice === undefined || perOrderPrice === undefined || Object.keys(problems).length > 0) return
-    save.mutate(
-      {
-        id: plan?.id ?? null,
-        body: {
-          name: name.trim(),
-          monthlyPrice,
-          perOrderPrice,
-          trialDays,
-          ...(plan === null ? {} : { active }),
-        },
+    const body = { name: name.trim(), monthlyPrice, perOrderPrice, trialDays }
+    save.mutate(plan === null ? { id: null, body } : { id: plan.id, body: { ...body, active } }, {
+      onSuccess: () => {
+        showToast({ body: t('plan.saved'), uniqueID: 'plan-saved' })
+        onClose()
       },
-      {
-        onSuccess: () => {
-          showToast({ body: t('plan.saved'), uniqueID: 'plan-saved' })
-          onClose()
-        },
-      },
-    )
+    })
   }
 
   return (

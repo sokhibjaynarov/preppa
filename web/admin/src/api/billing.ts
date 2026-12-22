@@ -1,15 +1,17 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi } from './apiContext.ts'
+import type * as Api from './contract.generated.ts'
 import { queryKeys } from './queryKeys.ts'
 import type {
   BillingReportResponse,
   BillingSettings,
+  CreatePlanRequest,
   InvoiceActionResponse,
   InvoiceListQuery,
   InvoiceListResponse,
   PaymentMethod,
   Plan,
-  PlanRequest,
+  UpdatePlanRequest,
 } from './types.ts'
 
 export function invoiceListSearch(query: InvoiceListQuery): string {
@@ -47,7 +49,7 @@ export function useMarkInvoicePaid() {
   const onChanged = useBillingChanged()
   return useMutation({
     mutationFn: ({ id, method }: { id: number; method: PaymentMethod }) =>
-      api.request<InvoiceActionResponse>(`/api/admin/invoices/${id}/mark-paid`, { method: 'POST', body: { method } }),
+      api.request<InvoiceActionResponse>(`/api/admin/invoices/${id}/mark-paid`, { method: 'POST', body: { method } satisfies Api.MarkInvoicePaidRequest }),
     onSettled: onChanged,
   })
 }
@@ -57,7 +59,7 @@ export function useCancelInvoice() {
   const onChanged = useBillingChanged()
   return useMutation({
     mutationFn: ({ id, reason }: { id: number; reason: string }) =>
-      api.request<InvoiceActionResponse>(`/api/admin/invoices/${id}/cancel`, { method: 'POST', body: { reason } }),
+      api.request<InvoiceActionResponse>(`/api/admin/invoices/${id}/cancel`, { method: 'POST', body: { reason } satisfies Api.CancelInvoiceRequest }),
     onSettled: onChanged,
   })
 }
@@ -83,7 +85,7 @@ export function useSavePlan() {
   const api = useApi()
   const onChanged = usePlansChanged()
   return useMutation({
-    mutationFn: ({ id, body }: { id: number | null; body: PlanRequest }) =>
+    mutationFn: ({ id, body }: { id: null; body: CreatePlanRequest } | { id: number; body: UpdatePlanRequest }) =>
       id === null
         ? api.request<Plan>('/api/admin/plans', { method: 'POST', body })
         : api.request<Plan>(`/api/admin/plans/${id}`, { method: 'PUT', body }),

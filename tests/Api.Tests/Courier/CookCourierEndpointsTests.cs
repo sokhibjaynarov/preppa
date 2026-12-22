@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Preppa.Api.Cooks;
 using Preppa.Api.Tests.Customers;
+using Preppa.Domain.Delivery;
 using Preppa.Domain.Finance;
 using Preppa.Domain.Menus;
 using Preppa.Domain.Orders;
@@ -46,7 +47,7 @@ public sealed class CookCourierEndpointsTests(ApiPostgresFixture fixture)
 
         var link = await CreateAsync(cook, world, " Jasur ", world.ItParkId, world.BoburHomeId);
 
-        Assert.Equal(("Jasur", "active"), (link.CourierName, link.State));
+        Assert.Equal(("Jasur", CourierLinkState.Active), (link.CourierName, link.State));
         Assert.Equal(new[] { world.ItParkId, world.BoburHomeId }.Order(), link.AddressIds);
         Assert.StartsWith(ApiFactory.MiniAppUrl + "c/", link.Url);
         var token = link.Url![(ApiFactory.MiniAppUrl.Length + 2)..];
@@ -232,7 +233,7 @@ public sealed class CookCourierEndpointsTests(ApiPostgresFixture fixture)
         using var revoked = await cook.PostAsJsonAsync($"/api/cook/courier-links/{link.Id}/revoke", new { }, Ct);
         var after = await ReadAsync<CookCourierLinkResponse>(revoked, Services);
 
-        Assert.Equal(("revoked", (string?)null), (after.State, after.Url));
+        Assert.Equal((CourierLinkState.Revoked, (string?)null), (after.State, after.Url));
         using var courier = CourierWorld.Client(fixture, token);
         Assert.Equal(HttpStatusCode.NotFound, (await courier.GetAsync("/api/courier/page", Ct)).StatusCode);
         await CreateAsync(cook, world, null, world.ItParkId);

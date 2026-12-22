@@ -14,7 +14,6 @@ using Preppa.Infrastructure.Telegram;
 
 namespace Preppa.Api.Cooks;
 
-/// <param name="State"><c>active</c>, <c>expired</c> or <c>revoked</c>.</param>
 /// <param name="Url">
 /// The page to send the courier (<c>{MiniAppUrl}c/&lt;token&gt;</c>), only while the link works; only the cook gets it,
 /// never an admin acting as the cook (step 14: the token opens the personal stops and phones).
@@ -25,7 +24,7 @@ namespace Preppa.Api.Cooks;
 public sealed record CookCourierLinkResponse(
     long Id,
     string? CourierName,
-    string State,
+    CourierLinkState State,
     string? Url,
     long[] AddressIds,
     DateTimeOffset CreatedAt,
@@ -308,7 +307,7 @@ public static class CookCourierEndpoints
             var state = CourierLinkRules.State(link, now);
             var total = totals.GetValueOrDefault(link.Id) ?? new CourierLinkTotals(link.Id, 0, 0, 0, 0, 0);
             return new CookCourierLinkResponse(
-                link.Id, link.CourierName, state.ToString().ToLowerInvariant(),
+                link.Id, link.CourierName, state,
                 state == CourierLinkState.Active && !viewer.HidesPersonalAddresses ? PageUrl(telegram, link.Token) : null,
                 link.AddressIds ?? [], link.CreatedAt, link.ExpiresAt, link.StartedAt,
                 total.Expected, total.Marked, total.Pending, total.Confirmed, total.Difference, total.CookMarked,

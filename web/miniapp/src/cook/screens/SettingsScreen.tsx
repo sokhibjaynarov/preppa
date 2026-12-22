@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import type * as Api from '../../api/contract.generated.ts'
 import type { CookSettings, CookSettingsInput, DeliveryTerms, Language } from '../../api/types.ts'
 import { date, tashkentToday } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
@@ -33,7 +34,7 @@ function BotProfile({ settings }: { settings: CookSettings }) {
   const [done, setDone] = useState(false)
   const save = useSave(
     async () => {
-      await api.patch('/api/cook/bot-profile', { name: name.trim(), description: description.trim() || null })
+      await api.patch('/api/cook/bot-profile', { name: name.trim(), description: description.trim() || null } satisfies Api.BotProfileRequest)
       // The answer is empty: the name that was sent is what the settings now read.
       client.setQueryData<CookSettings>(keys.settings, (current) => current && { ...current, displayName: name.trim() })
     },

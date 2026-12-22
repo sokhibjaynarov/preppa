@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type * as Api from '../../api/contract.generated.ts'
 import type { Group, Menu, MenuItem } from '../../api/types.ts'
 import { date, money, tashkentInstant, time } from '../../format.ts'
 import { listClass } from '../../ui/helpers.ts'
@@ -31,7 +32,7 @@ function PublishSection({ menu, preselected }: { menu: Menu; preselected?: numbe
       api.post<Menu>(`/api/cook/menus/${menu.id}/publish`, {
         groupIds: available.map((group) => group.id).filter((id) => selected.includes(id)),
         publishAt: later ? tashkentInstant(menu.date, at) : null,
-      }),
+      } satisfies Api.PublishMenuRequest),
     [keys.menu(menu.id), keys.menus, keys.today, keys.start],
   )
   const check = useFormCheck<HTMLDivElement>({ at: later ? textProblem(at) : null })
@@ -82,12 +83,12 @@ function ItemRow({ menu, item }: { menu: Menu; item: MenuItem }) {
   const api = useApi()
   const dishes = useDishes()
   const [limit, setLimit] = useState(item.portionLimit?.toString() ?? '')
-  const patch = useSave((body: Record<string, unknown>) => api.patch(`/api/cook/menus/${menu.id}/items/${item.id}`, body), [keys.menu(menu.id), keys.today])
+  const patch = useSave((body: Api.MenuItemPatch) => api.patch(`/api/cook/menus/${menu.id}/items/${item.id}`, body), [keys.menu(menu.id), keys.today])
   // "Aralash": a hidden pool row goes on sale alone; the API turns the same row listed, keeping its pool.
   const sellAlone = useSave(
     () => {
       const dish = (dishes.data ?? []).find((candidate) => candidate.id === item.dishId)
-      return api.post(`/api/cook/menus/${menu.id}/items`, { dishId: item.dishId, price: dish?.price ?? item.price, portionLimit: item.portionLimit })
+      return api.post(`/api/cook/menus/${menu.id}/items`, { dishId: item.dishId, price: dish?.price ?? item.price, portionLimit: item.portionLimit } satisfies Api.MenuItemRequest)
     },
     [keys.menu(menu.id), keys.today],
   )
@@ -166,7 +167,7 @@ function AddItem({ menu }: { menu: Menu }) {
   const add = useSave(
     () => {
       const dish = options.find((candidate) => candidate.id === Number(dishId))!
-      return api.post(`/api/cook/menus/${menu.id}/items`, { dishId: dish.id, price: dish.price, portionLimit: dish.defaultLimit })
+      return api.post(`/api/cook/menus/${menu.id}/items`, { dishId: dish.id, price: dish.price, portionLimit: dish.defaultLimit } satisfies Api.MenuItemRequest)
     },
     [keys.menu(menu.id), keys.today],
     () => setDishId(''),
@@ -204,7 +205,7 @@ function AddSet({ menu }: { menu: Menu }) {
   const add = useSave(
     () => {
       const set = options.find((candidate) => candidate.id === Number(setId))!
-      return api.post(`/api/cook/menus/${menu.id}/items`, { setId: set.id, price: set.price, portionLimit: set.defaultLimit })
+      return api.post(`/api/cook/menus/${menu.id}/items`, { setId: set.id, price: set.price, portionLimit: set.defaultLimit } satisfies Api.MenuItemRequest)
     },
     [keys.menu(menu.id), keys.today],
     () => setSetId(''),
@@ -243,7 +244,7 @@ function MoreGroups({ menu }: { menu: Menu }) {
   const missing = (groups.data ?? []).filter((group) => postable(group) && !menu.posts.some((post) => post.groupId === group.id))
   const [chosen, setChosen] = useState<number[]>([])
   const groupIds = missing.map((group) => group.id).filter((id) => chosen.includes(id))
-  const send = useSave(() => api.post<Menu>(`/api/cook/menus/${menu.id}/groups`, { groupIds }), [keys.menu(menu.id)], () => setChosen([]))
+  const send = useSave(() => api.post<Menu>(`/api/cook/menus/${menu.id}/groups`, { groupIds } satisfies Api.MenuGroupsRequest), [keys.menu(menu.id)], () => setChosen([]))
 
   if (!groups.data) return <ErrorText error={groups.error} onRetry={() => void groups.refetch()} />
   if (missing.length === 0) return <ErrorText error={send.error} />

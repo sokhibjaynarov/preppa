@@ -1,7 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi } from './apiContext.ts'
+import type * as Api from './contract.generated.ts'
 import { queryKeys } from './queryKeys.ts'
-import type { ActiveInvite, AdminUser, InviteResponse, MessageTemplate, PlatformSettings, TemplateLang } from './types.ts'
+import type {
+  ActiveInvitesResponse,
+  AdminUser,
+  AdminUsersResponse,
+  InviteResponse,
+  MessageTemplate,
+  MessageTemplateRequest,
+  MessageTemplatesResponse,
+  PlatformSettings,
+  TemplateLang,
+} from './types.ts'
 
 export function usePlatformSettings() {
   const api = useApi()
@@ -24,7 +35,7 @@ export function useAdminUsers() {
   const api = useApi()
   return useQuery({
     queryKey: queryKeys.admins,
-    queryFn: ({ signal }) => api.request<{ items: AdminUser[] }>('/api/admin/admins', { signal }).then((list) => list.items),
+    queryFn: ({ signal }) => api.request<AdminUsersResponse>('/api/admin/admins', { signal }).then((list) => list.items),
   })
 }
 
@@ -33,7 +44,7 @@ export function useChangeAdminRole() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, role }: { id: number; role: AdminUser['role'] }) =>
-      api.request<void>(`/api/admin/admins/${id}`, { method: 'PUT', body: { role } }),
+      api.request<void>(`/api/admin/admins/${id}`, { method: 'PUT', body: { role } satisfies Api.AdminRoleRequest }),
     onSettled: () => void queryClient.invalidateQueries({ queryKey: queryKeys.admins }),
   })
 }
@@ -52,7 +63,7 @@ export function useCreateAdminInvite() {
   const api = useApi()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: () => api.request<InviteResponse>('/api/admin/invites', { method: 'POST', body: { type: 'admin' } }),
+    mutationFn: () => api.request<InviteResponse>('/api/admin/invites', { method: 'POST', body: { type: 'admin' } satisfies Api.CreateInviteRequest }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.invites }),
   })
 }
@@ -62,7 +73,7 @@ export function useActiveInvites() {
   const api = useApi()
   return useQuery({
     queryKey: queryKeys.invites,
-    queryFn: ({ signal }) => api.request<{ items: ActiveInvite[] }>('/api/admin/invites', { signal }).then((list) => list.items),
+    queryFn: ({ signal }) => api.request<ActiveInvitesResponse>('/api/admin/invites', { signal }).then((list) => list.items),
   })
 }
 
@@ -82,7 +93,7 @@ export function useTemplates(prefix: string, lang: TemplateLang) {
   return useQuery({
     queryKey: queryKeys.templateList(prefix, lang),
     queryFn: ({ signal }) =>
-      api.request<{ items: MessageTemplate[] }>(`/api/admin/templates?${params.toString()}`, { signal }).then((list) => list.items),
+      api.request<MessageTemplatesResponse>(`/api/admin/templates?${params.toString()}`, { signal }).then((list) => list.items),
   })
 }
 
@@ -90,7 +101,7 @@ export function useSaveTemplate() {
   const api = useApi()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: Pick<MessageTemplate, 'key' | 'lang' | 'text'>) => api.request<MessageTemplate>('/api/admin/templates', { method: 'PUT', body }),
+    mutationFn: (body: MessageTemplateRequest) => api.request<MessageTemplate>('/api/admin/templates', { method: 'PUT', body }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.templates }),
   })
 }
@@ -99,7 +110,7 @@ export function useResetTemplate() {
   const api = useApi()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: Pick<MessageTemplate, 'key' | 'lang'>) =>
+    mutationFn: (body: Pick<MessageTemplateRequest, 'key' | 'lang'>) =>
       api.request<MessageTemplate>('/api/admin/templates/reset', { method: 'POST', body }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.templates }),
   })

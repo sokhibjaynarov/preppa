@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
+import type * as Api from '../../api/contract.generated.ts'
 import { ApiError, refusedWith } from '../../api/client.ts'
 import type { CustomerMenu, CustomerMe, CustomerPlacedOrder } from '../../api/customerTypes.ts'
 import type { PaymentMethod } from '../../api/types.ts'
@@ -95,7 +96,7 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
 
   const submit = useSave(
     (requestId: string | null) => {
-      const body = { items: lines, paymentMethod, comment: cart.comment.trim() || null, fulfillment: pickup ? 'pickup' : 'delivery' }
+      const body = { items: lines, paymentMethod, comment: cart.comment.trim() || null, fulfillment: pickup ? ('pickup' as const) : ('delivery' as const) }
       // A shared address of the group the customer came from is allowed only with its signed ref.
       return cart.editingOrderId !== null
         ? api.put<CustomerPlacedOrder>(`/api/customer/orders/${cart.editingOrderId}`, {
@@ -103,13 +104,13 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
             addressId: pickup ? null : cart.addressId,
             group: launch.groupRef,
             expectedVersion: cart.orderVersion,
-          })
+          } satisfies Api.CustomerChangeOrderRequest)
         : api.post<CustomerPlacedOrder>(`/api/customer/menus/${menu.id}/orders`, {
-            clientRequestId: requestId,
+            clientRequestId: requestId!,
             ...body,
             addressId: pickup ? null : (address?.id ?? null),
             group: launch.groupRef,
-          })
+          } satisfies Api.CustomerPlaceOrderRequest)
     },
     [customerKeys.menus, customerKeys.orders, customerKeys.balance],
     (placed) => {

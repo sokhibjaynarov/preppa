@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Preppa.Api.Auth;
 using Preppa.Api.Telegram.Outbox;
@@ -21,8 +22,8 @@ public sealed record BroadcastSaved(long Id, int RecipientCount);
 public sealed record BroadcastDto(
     long Id,
     string Text,
-    string Audience,
-    string Status,
+    BroadcastAudience Audience,
+    BroadcastStatus Status,
     int RecipientCount,
     bool Tested,
     DateTimeOffset? TestedAt,
@@ -66,7 +67,7 @@ public static class BroadcastEndpoints
         return endpoints;
     }
 
-    private static async Task<IResult> ListAsync(PreppaDbContext db, PlatformBot platformBot, CancellationToken cancellationToken)
+    private static async Task<Ok<List<BroadcastDto>>> ListAsync(PreppaDbContext db, PlatformBot platformBot, CancellationToken cancellationToken)
     {
         var rows = await db.Broadcasts.AsNoTracking().OrderByDescending(row => row.Id).Take(PageSize).ToListAsync(cancellationToken);
         var botId = platformBot.Id;
@@ -112,7 +113,7 @@ public static class BroadcastEndpoints
         return TypedResults.Ok(items);
     }
 
-    private static async Task<IResult> CreateAsync(
+    private static async Task<Results<Ok<BroadcastSaved>, ValidationProblem>> CreateAsync(
         BroadcastRequest request, ClaimsPrincipal user, PreppaDbContext db, Broadcasts broadcasts, TimeProvider time,
         CancellationToken cancellationToken)
     {
@@ -142,7 +143,7 @@ public static class BroadcastEndpoints
         return TypedResults.Ok(new BroadcastSaved(broadcast.Id, recipients.Count));
     }
 
-    private static async Task<IResult> UpdateAsync(
+    private static async Task<Results<Ok<BroadcastSaved>, ValidationProblem, NotFound, Conflict>> UpdateAsync(
         long id, BroadcastRequest request, ClaimsPrincipal user, PreppaDbContext db, Broadcasts broadcasts,
         CancellationToken cancellationToken)
     {
@@ -198,7 +199,7 @@ public static class BroadcastEndpoints
         return TypedResults.Ok(new BroadcastSaved(id, recipients.Count));
     }
 
-    private static async Task<IResult> TestAsync(
+    private static async Task<Results<NoContent, ValidationProblem, NotFound, Conflict>> TestAsync(
         long id, ClaimsPrincipal user, PreppaDbContext db, BotOutbox outbox, PlatformBot platformBot, TimeProvider time,
         CancellationToken cancellationToken)
     {
@@ -240,7 +241,7 @@ public static class BroadcastEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<IResult> SendAsync(
+    private static async Task<Results<Ok<BroadcastSaved>, NotFound, Conflict>> SendAsync(
         long id, ClaimsPrincipal user, PreppaDbContext db, Broadcasts broadcasts, BotOutbox outbox, PlatformBot platformBot,
         TimeProvider time, CancellationToken cancellationToken)
     {
@@ -297,7 +298,7 @@ public static class BroadcastEndpoints
 
     private static string Key(long id) => "broadcast:" + id.ToString(CultureInfo.InvariantCulture);
 
-    private static IResult NotDraft() => TypedResults.Conflict();
+    private static Conflict NotDraft() => TypedResults.Conflict();
 
     private static bool TryValidate(
         BroadcastRequest request, out string text, out BroadcastAudience audience, out Dictionary<string, string[]> errors)
@@ -333,8 +334,8 @@ public static class BroadcastEndpoints
     private static BroadcastDto ToDto(Broadcast row, BroadcastStatus status, int sent, int failed, int pending) => new(
         row.Id,
         row.Text,
-        JsonNode.Parse(row.Audience)!["audience"]!.GetValue<string>(),
-        StatusNames[status],
+        ReadAudience(row.Audience),
+        status,
         row.RecipientCount,
         row.TestedTextHash == Broadcasts.HashText(row.Text),
         row.TestedAt,

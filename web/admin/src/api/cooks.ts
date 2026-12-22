@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi } from './apiContext.ts'
 import { ApiError } from './client.ts'
+import type * as Api from './contract.generated.ts'
 import { queryKeys } from './queryKeys.ts'
 import type {
   CookActivityResponse,
@@ -10,6 +11,7 @@ import type {
   CookListQuery,
   CookListResponse,
   CreateCookRequest,
+  ExtendTrialRequest,
   HandoverLinkResponse,
   HandoverState,
   InviteResponse,
@@ -106,7 +108,7 @@ export function useUnlinkBot(id: number) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (reason: string) =>
-      api.request<void>(`/api/admin/cooks/${id}/bot/unlink`, { method: 'POST', body: { reason } }),
+      api.request<void>(`/api/admin/cooks/${id}/bot/unlink`, { method: 'POST', body: { reason } satisfies Api.CookBlockRequest }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.cookBot(id) })
       void queryClient.invalidateQueries({ queryKey: queryKeys.cook(id) })
@@ -157,7 +159,7 @@ export function useCreateHandover(id: number) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (expectedPhone: string | null) =>
-      api.request<HandoverLinkResponse>(`/api/admin/cooks/${id}/handover`, { method: 'POST', body: { expectedPhone } }),
+      api.request<HandoverLinkResponse>(`/api/admin/cooks/${id}/handover`, { method: 'POST', body: { expectedPhone } satisfies Api.CreateHandoverRequest }),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.cookHandover(id) })
       void queryClient.invalidateQueries({ queryKey: queryKeys.invites })
@@ -216,7 +218,7 @@ export function useExtendTrial(id: number) {
   const onSaved = useCookSaved(id)
   const onError = useRefreshOnConflict(id)
   return useMutation({
-    mutationFn: (body: { days: number; expectedTrialEndsAt?: string }) =>
+    mutationFn: (body: ExtendTrialRequest) =>
       api.request<CookDetail>(`/api/admin/cooks/${id}/extend-trial`, { method: 'POST', body }),
     onSuccess: onSaved,
     onError,
@@ -229,7 +231,7 @@ export function useBlockCook(id: number) {
   const onSaved = useCookSaved(id)
   return useMutation({
     mutationFn: (reason: string) =>
-      api.request<CookDetail>(`/api/admin/cooks/${id}/block`, { method: 'POST', body: { reason } }),
+      api.request<CookDetail>(`/api/admin/cooks/${id}/block`, { method: 'POST', body: { reason } satisfies Api.CookBlockRequest }),
     onSuccess: onSaved,
   })
 }
@@ -243,7 +245,7 @@ export function useReleaseOwner(id: number) {
   const onSaved = useCookSaved(id)
   return useMutation({
     mutationFn: (reason: string) =>
-      api.request<CookDetail>(`/api/admin/cooks/${id}/release-owner`, { method: 'POST', body: { reason } }),
+      api.request<CookDetail>(`/api/admin/cooks/${id}/release-owner`, { method: 'POST', body: { reason } satisfies Api.CookBlockRequest }),
     onSuccess: (detail: CookDetail) => {
       onSaved(detail)
       void queryClient.invalidateQueries({ queryKey: queryKeys.cookHandover(id) })
@@ -257,7 +259,7 @@ export function useUnblockCook(id: number) {
   const onSaved = useCookSaved(id)
   return useMutation({
     mutationFn: (reason: string) =>
-      api.request<CookDetail>(`/api/admin/cooks/${id}/unblock`, { method: 'POST', body: { reason } }),
+      api.request<CookDetail>(`/api/admin/cooks/${id}/unblock`, { method: 'POST', body: { reason } satisfies Api.CookBlockRequest }),
     onSuccess: onSaved,
   })
 }
@@ -267,7 +269,7 @@ export function useCreateCookInvite() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () =>
-      api.request<InviteResponse>('/api/admin/invites', { method: 'POST', body: { type: 'cook' } }),
+      api.request<InviteResponse>('/api/admin/invites', { method: 'POST', body: { type: 'cook' } satisfies Api.CreateInviteRequest }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.invites }),
   })
 }

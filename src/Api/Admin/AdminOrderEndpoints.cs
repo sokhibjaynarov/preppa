@@ -12,6 +12,14 @@ namespace Preppa.Api.Admin;
 
 public sealed record AdminOrderQuery(string? From, string? To, long? CookId, string? Status, string? Paid, string? AddressKind, int? Page);
 
+/// <summary>Where an order goes, as the list shows it: the kind of its address, or <c>pickup</c> for an order that has none.</summary>
+public enum OrderAddressKind
+{
+    Shared,
+    Personal,
+    Pickup,
+}
+
 /// <summary>
 /// One order row of the platform list. The address comes from the order's snapshot; only a shared address has a name here,
 /// a personal one is just "personal" (SPEC: personal addresses never reach support or the owner). No phone, no address text.
@@ -21,13 +29,13 @@ public sealed record AdminOrderDto(
     string MenuDate,
     long CookId,
     string CookName,
-    string AddressKind,
+    OrderAddressKind AddressKind,
     string? AddressName,
     string CustomerName,
     long Total,
-    string Status,
-    string PaidStatus,
-    string PaymentMethod);
+    OrderStatus Status,
+    PaidStatus PaidStatus,
+    OrderPaymentMethod PaymentMethod);
 
 /// <summary><c>Total</c> counts the matched orders, <c>Sum</c> is their GMV (cancelled orders excluded).</summary>
 public sealed record AdminOrderPage(IReadOnlyList<AdminOrderDto> Items, int Total, long Sum);
@@ -61,12 +69,6 @@ public static class AdminOrderEndpoints
     {
         ["shared"] = AddressKind.Shared,
         ["personal"] = AddressKind.Personal,
-    };
-
-    private static readonly Dictionary<OrderPaymentMethod, string> Methods = new()
-    {
-        [OrderPaymentMethod.Cash] = "cash",
-        [OrderPaymentMethod.Card] = "card",
     };
 
     public static IEndpointRouteBuilder MapAdminOrderEndpoints(this IEndpointRouteBuilder endpoints)
@@ -184,13 +186,13 @@ public static class AdminOrderEndpoints
                 row.MenuDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 row.CookId,
                 row.CookName,
-                pickup ? PickupKind : shared ? "shared" : "personal",
+                pickup ? OrderAddressKind.Pickup : shared ? OrderAddressKind.Shared : OrderAddressKind.Personal,
                 shared ? snapshot.Name : null,
                 row.CustomerName,
                 row.Total,
-                Statuses.First(pair => pair.Value == row.Status).Key,
-                PaidStatuses.First(pair => pair.Value == row.PaidStatus).Key,
-                Methods[row.PaymentMethod]);
+                row.Status,
+                row.PaidStatus,
+                row.PaymentMethod);
         }).ToList();
         return TypedResults.Ok(new AdminOrderPage(items, total, sum));
     }

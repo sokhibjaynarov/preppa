@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import type { KeyboardEvent, ReactNode, Ref } from 'react'
 import { ApiError, refusedWith } from '../../api/client.ts'
+import type * as Api from '../../api/contract.generated.ts'
 import type { Address, Customer, DeliveryTerms, Menu, MenuOrders, Order, PaymentMethod, PersonalAddress, PlacedOrder } from '../../api/types.ts'
 import { isPriced, km as kmText } from '../../delivery/terms.ts'
 import type { DeliveryQuote } from '../../delivery/terms.ts'
@@ -66,7 +67,7 @@ function NewCustomer({ first, onChosen }: { first: Ref<HTMLInputElement>; onChos
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const add = useSave(
-    () => api.post<Customer>('/api/cook/customers', { name, phone, addressId: null }),
+    () => api.post<Customer>('/api/cook/customers', { name, phone, addressId: null } satisfies Api.PhoneCustomerRequest),
     [keys.customers],
     (customer) => onChosen(customer, false),
     {
@@ -121,7 +122,7 @@ function NewCustomerAddress({ first, customerId, onAdded }: { first: Ref<HTMLInp
       apartment: optional(values.apartment),
       landmark: optional(values.landmark),
       note: optional(values.note),
-    })
+    } satisfies Api.AddressFields)
     // In the list at once, not after the reload: the order's address is chosen from it.
     client.setQueryData<PersonalAddress[]>(['customer-addresses', customerId], (known) => known && [...known, added])
     return added
@@ -296,8 +297,8 @@ function OrderForm({ menu, customers, terms, addresses, order, notice, onOrderCh
   const save = useSave(
     async () =>
       order
-        ? keep(await api.put<PlacedOrder>(`/api/cook/orders/${order.id}`, { ...fields, expectedVersion: version }))
-        : api.post<PlacedOrder>(`/api/cook/menus/${menu.id}/orders`, { clientRequestId: requestId, cookCustomerId: Number(customerId), ...fields }),
+        ? keep(await api.put<PlacedOrder>(`/api/cook/orders/${order.id}`, { ...fields, expectedVersion: version } satisfies Api.CookChangeOrderRequest))
+        : api.post<PlacedOrder>(`/api/cook/menus/${menu.id}/orders`, { clientRequestId: requestId, cookCustomerId: Number(customerId), ...fields } satisfies Api.CookPlaceOrderRequest),
     [keys.orders(menu.id), keys.today, keys.menu(menu.id), keys.customerDebts],
     () => navigation.back(),
     {

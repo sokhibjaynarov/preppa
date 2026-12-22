@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ApiError, refusedWith } from '../../api/client.ts'
+import type * as Api from '../../api/contract.generated.ts'
 import { money, time } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import type { MessageKey } from '../../i18n/index.ts'
@@ -85,7 +86,7 @@ function NewLink({ menuId, addresses }: { menuId: number; addresses: CookCourier
 
   const create = useSave(
     (input: { courierName: string | null; addressIds: number[]; open: boolean }) =>
-      api.post<CookCourierLink>(`/api/cook/menus/${menuId}/courier-links`, { courierName: input.courierName, addressIds: input.addressIds }),
+      api.post<CookCourierLink>(`/api/cook/menus/${menuId}/courier-links`, { courierName: input.courierName, addressIds: input.addressIds } satisfies Api.CreateCourierLinkRequest),
     [courierKey(menuId)],
     (link, input) => {
       setChosen([])
@@ -165,7 +166,7 @@ function LinkCard({ menuId, link, addresses, handsOut }: { menuId: number; link:
   // Exactly what the cook sees, all or none: cash the courier enters meanwhile waits for its own confirm.
   const confirmAll = useSave(
     (seen: CookCourierPayment[]) =>
-      api.post<CourierConfirmAll>(`/api/cook/courier-links/${link.id}/payments/confirm-all`, { payments: seen.map(({ id, amount }) => ({ id, amount })) }),
+      api.post<CourierConfirmAll>(`/api/cook/courier-links/${link.id}/payments/confirm-all`, { payments: seen.map(({ id, amount }) => ({ id, amount })) } satisfies Api.ConfirmCourierPaymentsRequest),
     invalidate,
     undefined,
     { staleOn: ['amount_changed', 'courier_payment_exceeds_debt'] },
@@ -254,7 +255,7 @@ function PendingPayment({ menuId, payment, onGone }: { menuId: number; payment: 
       if (refusedWith(error, 'not_found')) onGone()
     },
   }
-  const confirm = useSave((amount: number) => api.post<CookCourierLinks>(`/api/cook/courier-payments/${payment.id}/confirm`, { amount }), invalidate, undefined, stale)
+  const confirm = useSave((amount: number) => api.post<CookCourierLinks>(`/api/cook/courier-payments/${payment.id}/confirm`, { amount } satisfies Api.ConfirmCourierPaymentRequest), invalidate, undefined, stale)
   const reject = useSave(() => api.post<CookCourierLinks>(`/api/cook/courier-payments/${payment.id}/reject`), invalidate, undefined, stale)
   const amountChanged = amountChangedText(confirm.error, confirm.variables ?? 0)
 

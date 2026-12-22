@@ -12,9 +12,17 @@ using Telegram.Bot.Types.ReplyMarkups;
 
 namespace Preppa.Api.Addresses;
 
-/// <param name="Status"><c>none</c>, <c>pending</c>, <c>received</c> or <c>expired</c>.</param>
-/// <param name="Lat">Only when <c>received</c>.</param>
-public sealed record LocationRequestResponse(string Status, DateTimeOffset? ExpiresAt, double? Lat, double? Lng);
+/// <summary>How far a user's location request has come.</summary>
+public enum LocationRequestStatus
+{
+    None,
+    Pending,
+    Received,
+    Expired,
+}
+
+/// <param name="Lat">Only when received.</param>
+public sealed record LocationRequestResponse(LocationRequestStatus Status, DateTimeOffset? ExpiresAt, double? Lat, double? Lng);
 
 /// <summary>
 /// The map fallback (SPEC "Manzillar va xarita" → "Zaxira yo'l"): <c>POST</c> opens a 10-minute request for (user,
@@ -87,7 +95,7 @@ public static class LocationRequestEndpoints
             expiresAt: expiresAt);
         await db.SaveChangesAsync(cancellationToken);
 
-        return new LocationRequestResponse("pending", expiresAt, null, null);
+        return new LocationRequestResponse(LocationRequestStatus.Pending, expiresAt, null, null);
     }
 
     private static async Task<Ok<LocationRequestResponse>> StatusAsync(
@@ -100,10 +108,10 @@ public static class LocationRequestEndpoints
 
         return TypedResults.Ok(request switch
         {
-            null => new LocationRequestResponse("none", null, null, null),
-            { ReceivedAt: not null } => new LocationRequestResponse("received", request.ExpiresAt, request.Lat, request.Lng),
-            _ when request.ExpiresAt <= time.GetUtcNow() => new LocationRequestResponse("expired", request.ExpiresAt, null, null),
-            _ => new LocationRequestResponse("pending", request.ExpiresAt, null, null),
+            null => new LocationRequestResponse(LocationRequestStatus.None, null, null, null),
+            { ReceivedAt: not null } => new LocationRequestResponse(LocationRequestStatus.Received, request.ExpiresAt, request.Lat, request.Lng),
+            _ when request.ExpiresAt <= time.GetUtcNow() => new LocationRequestResponse(LocationRequestStatus.Expired, request.ExpiresAt, null, null),
+            _ => new LocationRequestResponse(LocationRequestStatus.Pending, request.ExpiresAt, null, null),
         });
     }
 }

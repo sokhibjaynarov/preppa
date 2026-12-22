@@ -1,5 +1,6 @@
 using Preppa.Domain.Cooks;
 using Preppa.Domain.Orders;
+using Preppa.Domain.Users;
 
 namespace Preppa.Api.Courier;
 
@@ -8,10 +9,10 @@ namespace Preppa.Api.Courier;
 /// cook DTO. No comment, gift, price, fee, balance, payment method or card; a customer's phone only at their own
 /// personal address. <c>CourierPageTests.ResponseFields_AreTheWhitelist</c> fails when a field is added.
 /// </summary>
-/// <param name="Language">The cook's language ("uz", "ru" or "en"): the page speaks it (decision 15).</param>
+/// <param name="Language">The cook's language: the page speaks it (decision 15).</param>
 /// <param name="Started">"Yo'lga chiqdim" was pressed on this link.</param>
 public sealed record CourierPageResponse(
-    string Language,
+    Language Language,
     string CookName,
     string? CourierName,
     DateOnly MenuDate,

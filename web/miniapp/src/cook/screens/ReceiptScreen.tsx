@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { refusedWith } from '../../api/client.ts'
+import type * as Api from '../../api/contract.generated.ts'
 import type { CookReceipt, CookReceipts } from '../../api/types.ts'
 import { dateTime, money } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
@@ -35,7 +36,7 @@ export function ReceiptScreen({ orderId, menuId }: { orderId: number; menuId: nu
   const show = (result: CookReceipts) => client.setQueryData(keys.receipts(orderId), result)
   const confirm = useSave(
     ({ receiptId, amount }: { receiptId: number; amount: number }) =>
-      api.post<CookReceipts>(`/api/cook/orders/${orderId}/receipts/${receiptId}/confirm`, { amount }),
+      api.post<CookReceipts>(`/api/cook/orders/${orderId}/receipts/${receiptId}/confirm`, { amount } satisfies Api.ConfirmReceiptRequest),
     refresh,
     show,
     {
@@ -46,7 +47,7 @@ export function ReceiptScreen({ orderId, menuId }: { orderId: number; menuId: nu
     },
   )
   const reject = useSave(
-    (receiptId: number) => api.post<CookReceipts>(`/api/cook/orders/${orderId}/receipts/${receiptId}/reject`, { reason: reason.trim() || null }),
+    (receiptId: number) => api.post<CookReceipts>(`/api/cook/orders/${orderId}/receipts/${receiptId}/reject`, { reason: reason.trim() || null } satisfies Api.RejectReceiptRequest),
     refresh,
     (result) => {
       show(result)

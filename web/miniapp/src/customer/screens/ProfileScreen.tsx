@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import type * as Api from '../../api/contract.generated.ts'
 import type { CustomerAddress, CustomerMe, CustomerProfilePatch } from '../../api/customerTypes.ts'
 import type { Language } from '../../api/types.ts'
 import { useSave } from '../../api/useSave.ts'
@@ -21,7 +22,7 @@ function Addresses({ readOnly }: { readOnly: boolean }) {
   const client = useQueryClient()
   const addresses = useCustomerAddresses(launch.groupRef, !readOnly)
   const makeDefault = useSave(
-    (address: CustomerAddress) => api.patch<CustomerMe>('/api/customer/profile', { addressId: address.id, group: launch.groupRef }),
+    (address: CustomerAddress) => api.patch<CustomerMe>('/api/customer/profile', { addressId: address.id, group: launch.groupRef } satisfies Api.CustomerProfilePatch),
     [customerKeys.menus, ['customer', 'addresses']],
     (me) => client.setQueryData(customerKeys.me, me),
   )

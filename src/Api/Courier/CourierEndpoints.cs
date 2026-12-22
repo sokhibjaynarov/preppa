@@ -164,7 +164,7 @@ public sealed class CourierPage(PreppaDbContext db, DeadlineSummary summary)
         }).ToList();
 
         return new CourierPageResponse(
-            cook.Language.ToString().ToLowerInvariant(), cook.DisplayName, scope.CourierName, data.Menu.Date, scope.ExpiresAt,
+            cook.Language, cook.DisplayName, scope.CourierName, data.Menu.Date, scope.ExpiresAt,
             link.StartedAt is not null, stops);
     }
 

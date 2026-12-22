@@ -1,3 +1,4 @@
+import type * as Api from '../../api/contract.generated.ts'
 import type { Order, Today } from '../../api/types.ts'
 import { addDays, date, money, time } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
@@ -43,7 +44,7 @@ function defaultDay(today: Today, days: OrdersDay[]): number | undefined {
 function MarkPaid({ order }: { order: Order }) {
   const api = useApi()
   const pay = useSave(
-    (method: 'cash' | 'card') => api.post<Order>(`/api/cook/orders/${order.id}/payment`, { method }),
+    (method: 'cash' | 'card') => api.post<Order>(`/api/cook/orders/${order.id}/payment`, { method } satisfies Api.MarkPaidRequest),
     [keys.orders(order.menuId), keys.summary(order.menuId)],
     undefined,
     { done: 'paymentSaved' },

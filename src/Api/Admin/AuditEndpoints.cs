@@ -18,7 +18,7 @@ public sealed record AuditQuery(long? CookId, long? ActorUserId, string? ActorTy
 public sealed record AuditItemDto(
     long Id,
     DateTimeOffset CreatedAt,
-    string ActorType,
+    AuditActorType ActorType,
     string? ActorName,
     string? CourierName,
     long? CookId,
@@ -160,7 +160,7 @@ public static partial class AuditEndpoints
         var items = raw.Select(row => new AuditItemDto(
             row.Id,
             row.CreatedAt,
-            row.ActorType.ToString().ToLowerInvariant(),
+            row.ActorType,
             row.ActorName,
             row.CourierName,
             row.CookId,

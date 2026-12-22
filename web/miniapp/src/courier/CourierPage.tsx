@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import type * as Api from '../api/contract.generated.ts'
 import { ApiError } from '../api/client.ts'
 import type { ApiClient } from '../api/client.ts'
 import { date, money } from '../format.ts'
@@ -191,7 +192,7 @@ function Stop({ stop, number, busy, run, error }: { stop: CourierStop; number: n
     const [first, ...rest] = owed.map((order) => {
       const key = `${order.id}:${order.remaining}`
       if (!ids.current.has(key)) ids.current.set(key, crypto.randomUUID())
-      return { path: '/api/courier/cash', body: { orderId: order.id, amount: order.remaining, clientRequestId: ids.current.get(key)! } }
+      return { path: '/api/courier/cash', body: { orderId: order.id, amount: order.remaining, clientRequestId: ids.current.get(key)! } satisfies Api.CourierCashRequest }
     })
     if (first) run({ ...first, addressId: stop.addressId, then: rest })
   }
@@ -241,7 +242,7 @@ function Stop({ stop, number, busy, run, error }: { stop: CourierStop; number: n
           confirmLabel={t('courierDeliverStopConfirm')}
           hint={t('courierDeliverStopHint', { count: String(open.length) })}
           busy={busy}
-          onConfirm={() => run({ path: '/api/courier/deliver', body: { addressId: stop.addressId }, addressId: stop.addressId })}
+          onConfirm={() => run({ path: '/api/courier/deliver', body: { addressId: stop.addressId } satisfies Api.CourierDeliverRequest, addressId: stop.addressId })}
         />
       )}
     </Section>
@@ -259,7 +260,7 @@ function OrderRow({ order, addressId, busy, run }: { order: CourierOrder; addres
   const check = useFormCheck<HTMLLIElement>({ cash: sum > 0 ? null : t('code_invalid_amount') })
   const takeCash = () => {
     if (request.current?.amount !== sum) request.current = { amount: sum, id: crypto.randomUUID() }
-    run({ path: '/api/courier/cash', body: { orderId: order.id, amount: sum, clientRequestId: request.current.id }, addressId })
+    run({ path: '/api/courier/cash', body: { orderId: order.id, amount: sum, clientRequestId: request.current.id } satisfies Api.CourierCashRequest, addressId })
   }
 
   return (
@@ -294,7 +295,7 @@ function OrderRow({ order, addressId, busy, run }: { order: CourierOrder; addres
         <Button
           busy={busy}
           label={`${t('courierDeliver')}: ${order.customerName}`}
-          onClick={() => run({ path: '/api/courier/deliver', body: { orderIds: [order.id] }, addressId })}
+          onClick={() => run({ path: '/api/courier/deliver', body: { orderIds: [order.id] } satisfies Api.CourierDeliverRequest, addressId })}
         >
           {t('courierDeliver')}
         </Button>

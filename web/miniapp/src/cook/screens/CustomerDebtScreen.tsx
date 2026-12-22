@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { refusedWith } from '../../api/client.ts'
-import type { CustomerDebtDetail, PaymentRecorded } from '../../api/types.ts'
+import type { CustomerDebtDetail, PaymentRecorded, PaymentRequest } from '../../api/types.ts'
 import { dateTime, money } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import type { MessageKey } from '../../i18n/index.ts'
@@ -93,7 +93,7 @@ function PaymentForm({ detail }: { detail: CustomerDebtDetail }) {
         amount: value,
         method,
         note: note.trim() || null,
-      })
+      } satisfies PaymentRequest)
     },
     [keys.customerDebt(detail.id), keys.customerDebts],
     (paid) => {
