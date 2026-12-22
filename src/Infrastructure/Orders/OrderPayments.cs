@@ -38,7 +38,7 @@ public sealed record PaymentResult(IReadOnlyList<long> PaidOrderIds, PaymentErro
 /// paid, an <c>audit_log</c> row (the <see cref="AuditActor"/>: the cook, or an owner acting as the cook) and a
 /// <c>payment_marked</c> event. Only orders of a closed or delivered menu: before the close there is no charge yet. A
 /// paid order is skipped, so pressing twice creates no second payment (the order row is locked FOR UPDATE). Step 10: a
-/// partly paid order is paid only what is left (from the ledger). Lock order as in <see cref="OrderService"/>: the customers (<see cref="CustomerLock"/>), menu FOR SHARE,
+/// partly paid order is paid only what is left (from the ledger). Lock order as in <see cref="OrderLocks"/>: the customers (<see cref="CustomerLock"/>), menu FOR SHARE,
 /// then orders FOR UPDATE in id order.
 /// </summary>
 public sealed class OrderPayments(PreppaDbContext db, TimeProvider clock)

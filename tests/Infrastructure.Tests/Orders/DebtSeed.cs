@@ -45,7 +45,7 @@ internal static class DebtSeed
         long? addressId = null)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        var result = await new OrderService(db, clock).PlaceAsync(
+        var result = await new OrderPlacement(db, clock).PlaceAsync(
             new PlaceOrderRequest(Guid.NewGuid(), menuId, customer, addressId ?? seed.AddressId, lines, method, Comment: null, CreatedBy: seed.OwnerUserId),
             cancellationToken);
         Assert.Null(result.Error);

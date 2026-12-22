@@ -348,7 +348,7 @@ public sealed class PaymentReceipts(PreppaDbContext db, TimeProvider clock)
 
     /// <summary>
     /// The order's live (pending or confirmed) receipt, locked FOR UPDATE in the caller's transaction (after the order),
-    /// or null. Used by <see cref="OrderService"/> when an order changes.
+    /// or null. Used by <see cref="OrderChanges"/> and <see cref="OrderCancellation"/>.
     /// </summary>
     internal static async Task<PaymentReceipt?> LockLiveAsync(PreppaDbContext db, long cookId, long orderId, CancellationToken cancellationToken)
     {

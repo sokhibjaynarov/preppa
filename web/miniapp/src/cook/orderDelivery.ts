@@ -30,7 +30,7 @@ export function orderKm(terms: DeliveryTerms, draft: OrderDraft, order?: Order):
 export const typesFee = (terms: DeliveryTerms, km: number | null | undefined) => terms.mode === 'distance' && km === null
 
 /**
- * The delivery the server will write on the order, by its own rules (`OrderChangeRules`, `OrderService`): an order keeps
+ * The delivery the server will write on the order, by its own rules (`OrderChangeRules`, `OrderDelivery`): an order keeps
  * its fee after the close, and before it until it goes elsewhere, its lines change or another fee is typed; then, like a new
  * order, today's terms price it. Null: not known here (`orderKm`). Display only, the server decides.
  */

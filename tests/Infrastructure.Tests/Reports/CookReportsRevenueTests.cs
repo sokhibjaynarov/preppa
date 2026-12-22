@@ -88,7 +88,7 @@ public sealed class CookReportsRevenueTests(PostgresFixture fixture)
         await ReportMoney.AtAsync(fixture, seed.CookId, Tashkent(Monday.AddDays(1), 10), async () =>
         {
             await using var db = fixture.CreateContext(seed.CookId);
-            Assert.Null((await new OrderService(db, clock).CancelAsync(orders[0].Id, Ct, allowClosedMenu: true, actorUserId: seed.OwnerUserId)).Error);
+            Assert.Null((await new OrderCancellation(db, clock).CancelAsync(orders[0].Id, Ct, allowClosedMenu: true, actorUserId: seed.OwnerUserId)).Error);
         }, Ct);
 
         var days = await ReportSeed.ReportAsync(fixture, seed.CookId, ReportGranularity.Day, Monday.AddDays(1), Ct);
@@ -116,7 +116,7 @@ public sealed class CookReportsRevenueTests(PostgresFixture fixture)
         await ReportMoney.AtAsync(fixture, seed.CookId, Tashkent(Monday, 18), async () =>
         {
             await using var db = fixture.CreateContext(seed.CookId);
-            var service = new OrderService(db, clock);
+            var service = new OrderChanges(db, clock);
             var down = await service.ChangeAsync(orders[0].Id, new ChangeOrderRequest(seed.AddressId, [new OrderLine(menu.PlovItemId, 1)], OrderPaymentMethod.Cash, null), Ct,
                 allowClosedMenu: true, actorUserId: seed.OwnerUserId);
             Assert.Null(down.Error);

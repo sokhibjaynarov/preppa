@@ -27,7 +27,7 @@ const draft = (overrides: Partial<OrderDraft> = {}): OrderDraft => ({
 })
 const three = { lines: [{ menuItemId: 11, qty: 3 }], subtotal: 90_000 }
 
-describe('orderDelivery: the fee the server will write (OrderChangeRules, OrderService)', () => {
+describe('orderDelivery: the fee the server will write (OrderChangeRules, OrderDelivery)', () => {
   it("a new order is priced by today's terms", () => {
     expect(orderDelivery(cookTerms(), draft())).toMatchObject({ kind: 'fee', fee: 5_000 })
     expect(orderDelivery(byKm, draft())).toMatchObject({ kind: 'fee', fee: 21_000, distanceKm: 5.5 })

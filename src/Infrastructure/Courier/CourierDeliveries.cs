@@ -23,7 +23,7 @@ public sealed record CourierDeliveryResult(IReadOnlyList<CourierOrderChange> Cha
 /// The courier's "Yo'lga chiqdim" and "Yetkazildi" (SPEC "Kuryer" 4–5, step 13 decision 8): orders of the link go
 /// preparing → on the way → delivered (straight to delivered is fine); cancelled and delivered orders are left alone, so
 /// a second tap changes nothing and tells nobody twice. The menu stays closed; the ledger is not touched (the charge was
-/// written at the close). Menu FOR SHARE, then the orders FOR UPDATE in id order (as <c>OrderService</c>).
+/// written at the close). Menu FOR SHARE, then the orders FOR UPDATE in id order (as <c>OrderLocks</c>).
 /// <c>beforeCommit</c> gets the orders that changed (the customers' bot messages are queued there).
 /// </summary>
 public sealed class CourierDeliveries(PreppaDbContext db, TimeProvider clock)

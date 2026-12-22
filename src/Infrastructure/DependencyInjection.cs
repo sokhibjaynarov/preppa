@@ -86,7 +86,10 @@ public static class DependencyInjection
         services.AddSingleton<BotGateway>();
         services.AddSingleton<PlatformBot>();
         services.AddScoped<Users.TelegramUserStore>();
-        services.AddScoped<Orders.OrderService>();
+        services.AddScoped<Orders.OrderPlacement>();
+        services.AddScoped<Orders.OrderChanges>();
+        services.AddScoped<Orders.OrderCancellation>();
+        services.AddScoped<Orders.OrderHandOver>();
         services.AddScoped<Orders.OrderPayments>();
         services.AddScoped<Orders.PaymentReceipts>();
         services.AddScoped<ReceiptRetention>();

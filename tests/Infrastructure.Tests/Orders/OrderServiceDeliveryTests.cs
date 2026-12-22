@@ -276,7 +276,7 @@ public sealed class OrderServiceDeliveryTests(PostgresFixture fixture)
         OrderSeed seed, int customer, long? addressId, bool pickup = false, (long Item, int Qty)[]? lines = null)
     {
         await using var db = fixture.CreateCustomerContext(seed.CookId, seed.CustomerUserIds[customer]);
-        return await new OrderService(db, _clock).PlaceAsync(
+        return await new OrderPlacement(db, _clock).PlaceAsync(
             new PlaceOrderRequest(
                 Guid.NewGuid(), seed.MenuId, seed.Customers[customer], addressId,
                 [.. (lines ?? [(seed.PlovItemId, 1)]).Select(line => new OrderLine(line.Item, line.Qty))],
@@ -291,7 +291,7 @@ public sealed class OrderServiceDeliveryTests(PostgresFixture fixture)
     private async Task<OrderResult> CookPlaceAsync(OrderSeed seed, long addressId, long? manualFee)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        return await new OrderService(db, _clock).PlaceAsync(
+        return await new OrderPlacement(db, _clock).PlaceAsync(
             new PlaceOrderRequest(
                 Guid.NewGuid(), seed.MenuId, seed.Customers[0], addressId, [new OrderLine(seed.PlovItemId, 1)],
                 OrderPaymentMethod.Cash, Comment: null, CreatedBy: seed.OwnerUserId)
@@ -305,7 +305,7 @@ public sealed class OrderServiceDeliveryTests(PostgresFixture fixture)
         OrderSeed seed, long orderId, long? addressId, (long Item, int Qty)[] lines, bool pickup = false, string? comment = null)
     {
         await using var db = fixture.CreateCustomerContext(seed.CookId, seed.CustomerUserIds[0]);
-        return await new OrderService(db, _clock).ChangeAsync(
+        return await new OrderChanges(db, _clock).ChangeAsync(
             orderId,
             new ChangeOrderRequest(addressId, [.. lines.Select(line => new OrderLine(line.Item, line.Qty))], OrderPaymentMethod.Cash, comment)
             {
@@ -319,7 +319,7 @@ public sealed class OrderServiceDeliveryTests(PostgresFixture fixture)
         OrderSeed seed, long orderId, long? addressId, (long Item, int Qty)[] lines, bool pickup = false, long? manualFee = null)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        return await new OrderService(db, _clock).ChangeAsync(
+        return await new OrderChanges(db, _clock).ChangeAsync(
             orderId,
             new ChangeOrderRequest(addressId, [.. lines.Select(line => new OrderLine(line.Item, line.Qty))], OrderPaymentMethod.Cash, Comment: null)
             {
