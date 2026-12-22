@@ -1,5 +1,6 @@
 # Dependency updates (step 5 decision 3: the image library opens untrusted photos, so NuGet must stay current).
 # Into staging: an update reaches the test server first, then production with the next staging → master PR.
+# Packages weekly, build tools and images monthly: every pull request costs a CI run of the 2000 minutes a month.
 version: 2
 updates:
   - package-ecosystem: nuget
@@ -40,4 +41,46 @@ updates:
     target-branch: staging
     groups:
       landing-minor-and-patch:
+        update-types: [minor, patch]
+
+  # The Actions of .github/workflows: each is pinned to a commit, and Dependabot moves the commit and the version in the
+  # comment beside it together.
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+    target-branch: staging
+    groups:
+      actions-minor-and-patch:
+        update-types: [minor, patch]
+
+  # What the API and Caddy images are built from. Another major of .NET or Node is a step of its own, together with
+  # global.json or .nvmrc.
+  - package-ecosystem: docker
+    directories: ["/src/Api", "/deploy/caddy"]
+    schedule:
+      interval: monthly
+    target-branch: staging
+    ignore:
+      - dependency-name: "dotnet/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+    groups:
+      docker-minor-and-patch:
+        update-types: [minor, patch]
+
+  # PostgreSQL and cloudflared run straight from the compose files. Another major of PostgreSQL needs a dump and a
+  # restore, and the same major of postgresql-client in the API image: by hand. A patch pull request: give the test
+  # fixtures, deploy/tests/backup-restore.sh and docs/deploy/DEPLOY.md the same version.
+  - package-ecosystem: docker-compose
+    directories: ["/deploy", "/deploy/prod"]
+    schedule:
+      interval: monthly
+    target-branch: staging
+    ignore:
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
+    groups:
+      compose-minor-and-patch:
         update-types: [minor, patch]
