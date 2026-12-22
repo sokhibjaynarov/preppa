@@ -206,7 +206,7 @@ export type HandoverLinkResponse = {
 
 export type InviteResponse = {
   id: number
-  type: 'cook' | 'admin'
+  type: ActiveInvite['type']
   link: string
   expiresAt: string
 }
