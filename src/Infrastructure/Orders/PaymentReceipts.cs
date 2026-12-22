@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Npgsql;
 using Preppa.Domain.Analytics;
 using Preppa.Domain.Cooks;
@@ -10,6 +11,7 @@ using Preppa.Domain.Orders;
 using Preppa.Domain.Platform;
 using Preppa.Infrastructure.Audit;
 using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 using Preppa.Infrastructure.Receipts;
 
 namespace Preppa.Infrastructure.Orders;
@@ -120,8 +122,7 @@ public sealed class PaymentReceipts(PreppaDbContext db, TimeProvider clock)
         }
         catch
         {
-            db.ChangeTracker.Clear();
-            await ReceiptRetention.EnqueueAsync(db, stored.ObjectKey, none);
+            await QueueOrphanAsync(stored.ObjectKey, none);
             throw;
         }
 
@@ -131,6 +132,21 @@ public sealed class PaymentReceipts(PreppaDbContext db, TimeProvider clock)
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// The save failed, so its object has no row and must go, unless the row is there after all: the server can finish a
+    /// commit whose answer never comes (a dropped connection, a timeout), and the receipt would then lose its image. Asked
+    /// and queued in a context of its own, because the failed one may hold a broken connection.
+    /// </summary>
+    private async Task QueueOrphanAsync(string objectKey, CancellationToken cancellationToken)
+    {
+        var options = (DbContextOptions<PreppaDbContext>)db.GetService<IDbContextOptions>();
+        await using var fresh = new PreppaDbContext(options, new CookTenant());
+        if (!await ReceiptRetention.IsHeldAsync(fresh, objectKey, cancellationToken))
+        {
+            await ReceiptRetention.EnqueueAsync(fresh, objectKey, cancellationToken);
+        }
     }
 
     private async Task<ReceiptResult> InsertAsync(

@@ -54,6 +54,25 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
         Assert.NotNull(row.MessageId);
     }
 
+    /// <summary>A group added to an open menu gets the same post at once; the first group's post is not sent again.</summary>
+    [Fact]
+    public async Task MoreGroups_OfAnOpenMenu_GetItsPost_TheOthersNothingNew()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var (first, second) = (await GroupAsync(api), await GroupAsync(api));
+        var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
+        var menu = await PublishAsync(api, [first.Id], (plov.Id, 30_000, 5));
+        await WaitForRowAsync(menu.Id, first.Id, row => row.Status == MenuPostStatus.Posted);
+
+        await api.PostAsync<MenuResponse>($"/api/cook/menus/{menu.Id}/groups", new { groupIds = new[] { first.Id, second.Id } });
+
+        var post = await PostCallAsync(api, second, "sendMessage");
+        Assert.Contains("Plov — 30 000 so'm (qoldi 5)", post.Field("text"));
+        Assert.EndsWith($"m_{menu.Id}_g_{GroupRef(second)}", ButtonUrl(post), StringComparison.Ordinal);
+        await WaitForRowAsync(menu.Id, second.Id, row => row.Status == MenuPostStatus.Posted);
+        Assert.Equal(1, Telegram.Calls.Count(call => call.BotId == api.Cook.BotId && call.Method == "sendMessage" && call.Field("chat_id") == Chat(first)));
+    }
+
     /// <summary>One photo per post: two photographed dishes used to show only the first. Now one sendPhoto carries a collage of both.</summary>
     [Fact]
     public async Task TwoPhotographedDishes_PostOneCollagePhoto()
@@ -233,13 +252,15 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
             await api.PostAsync<MenuItemResponse>($"/api/cook/menus/{menu.Id}/items", new { dishId = dish.Id, price = 20_000 + i, portionLimit = (int?)null });
         }
 
+        // The updater may edit in between, with only some of the dishes: once the text is cut ("…"), more dishes do not change it.
         var edit = await Telegram.WaitForAsync(
             call => call.BotId == api.Cook.BotId && call.Method == "editMessageCaption" && call.Field("chat_id") == Chat(group)
-                && call.Field("caption")!.Contains("Juda uzun nomli taom 0", StringComparison.Ordinal),
+                && call.Field("caption")!.Contains("\n…", StringComparison.Ordinal),
             Wait);
 
         var caption = edit.Field("caption")!;
         Assert.InRange(caption.Length, 1, 1024);
+        Assert.Contains("Juda uzun nomli taom 0", caption, StringComparison.Ordinal);
         Assert.StartsWith("🍽", caption);
         Assert.Contains("Plov — 30 000 so'm (qoldi 5)", caption);
         await WaitForRowAsync(menu.Id, group.Id, row => row.LastText == caption);

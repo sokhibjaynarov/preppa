@@ -6,6 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Preppa.Api.Auth;
 using Preppa.Api.Tests.Seed;
 using Preppa.Domain.Cooks;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
 using Preppa.Infrastructure.Images;
 using Preppa.Infrastructure.Persistence;
 using Preppa.Tests.Shared;
@@ -293,6 +295,35 @@ public sealed class BotSetupTests(ApiPostgresFixture fixture)
         await using var scope = fixture.Services.CreateAsyncScope();
         Assert.False(await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().MessageTemplates.IgnoreQueryFilters()
             .AnyAsync(row => row.CookId == cook.CookId && row.Lang == Domain.Users.Language.En, Ct));
+    }
+
+    /// <summary>
+    /// A cook without a bot has no bot lock: the first text sent twice at once (a double tap) is one row, and the later
+    /// one stays in it.
+    /// </summary>
+    [Fact]
+    public async Task BotProfileEndpoint_FirstTextTwiceAtOnce_BeforeTheBot_BothSucceed()
+    {
+        var cook = await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId()));
+        using var client = CookClient(new SeededCook(cook.CookId, cook.OwnerUserId, cook.OwnerTelegramId, BotId: 0, "", ""));
+        await using var other = await HeldTransaction.BeginAsync(fixture.Services, db =>
+        {
+            db.MessageTemplates.Add(new MessageTemplate { Key = "bot.description", Lang = Language.Uz, Text = "Birinchi", CookId = cook.CookId });
+            return Task.CompletedTask;
+        });
+
+        var save = client.PatchAsJsonAsync("/api/cook/bot-profile", new { description = "Ikkinchi", shortDescription = "Qisqa" }, Ct);
+        await other.WaitUntilBlockingAsync(save);
+        await other.CommitAsync();
+        using var response = await save;
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var texts = await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().MessageTemplates.IgnoreQueryFilters()
+            .Where(row => row.CookId == cook.CookId).OrderBy(row => row.Key).Select(row => new { row.Key, row.Lang, row.Text }).ToListAsync(Ct);
+        Assert.Equal(
+            [("bot.description", Language.Uz, "Ikkinchi"), ("bot.short_description", Language.Uz, "Qisqa")],
+            texts.Select(row => (row.Key, row.Lang, row.Text)));
     }
 
     [Fact]

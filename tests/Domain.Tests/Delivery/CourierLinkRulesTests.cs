@@ -70,6 +70,15 @@ public sealed class CourierLinkRulesTests
     }
 
     [Theory]
+    [InlineData(OrderFulfillment.Delivery, OrderStatus.Preparing, 7L, true)]
+    [InlineData(OrderFulfillment.Delivery, OrderStatus.Delivered, 7L, true)]
+    [InlineData(OrderFulfillment.Delivery, OrderStatus.Cancelled, 7L, false)]
+    [InlineData(OrderFulfillment.Taxi, OrderStatus.Preparing, 7L, false)]
+    [InlineData(OrderFulfillment.Pickup, OrderStatus.Preparing, null, false)]
+    public void GoesByCourier_OnlyALiveDeliveryToAnAddress(OrderFulfillment fulfillment, OrderStatus status, long? addressId, bool expected) =>
+        Assert.Equal(expected, CourierLinkRules.GoesByCourier(new Order { Fulfillment = fulfillment, Status = status, AddressId = addressId }));
+
+    [Theory]
     [InlineData(OrderStatus.Preparing, true)]
     [InlineData(OrderStatus.Accepted, false)]
     [InlineData(OrderStatus.OnTheWay, false)]

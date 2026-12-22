@@ -8,9 +8,9 @@ namespace Preppa.Infrastructure.Receipts;
 /// <summary>
 /// Receipt retention (SPEC "Karta cheki" → "Maxfiylik va saqlash muddati"). A receipt row is deleted 90 days after the
 /// upload; its R2 object is deleted through <c>receipt_deletions</c>, an outbox queued in the same transaction as the row
-/// delete: <see cref="ProcessDeletionsAsync"/> deletes each object, retries with a growing wait on an R2 error, and
-/// counts a missing object as done. The payment and the ledger stay. Platform code across cooks (the tenant filter is
-/// ignored); <c>cookIds</c> narrows a run to some cooks (tests).
+/// delete: <see cref="ProcessDeletionsAsync"/> deletes each object that no receipt row holds, retries with a growing wait
+/// on an R2 error, and counts a missing object as done. The payment and the ledger stay. Platform code across cooks (the
+/// tenant filter is ignored); <c>cookIds</c> narrows a run to some cooks (tests).
 /// </summary>
 public sealed class ReceiptRetention(PreppaDbContext db, ReceiptFiles files, TimeProvider clock, ILogger<ReceiptRetention> logger)
 {
@@ -30,6 +30,10 @@ public sealed class ReceiptRetention(PreppaDbContext db, ReceiptFiles files, Tim
             VALUES ({objectKey}, 0, now(), now())
             ON CONFLICT (object_key) DO NOTHING
             """, cancellationToken);
+
+    /// <summary>Whether a receipt row (of any cook) holds the object: such an object is never deleted on its own.</summary>
+    public static Task<bool> IsHeldAsync(PreppaDbContext db, string objectKey, CancellationToken cancellationToken) =>
+        db.PaymentReceipts.IgnoreQueryFilters().AnyAsync(receipt => receipt.ObjectKey == objectKey, cancellationToken);
 
     /// <summary>Deletes every receipt uploaded more than 90 days ago, in batches; returns how many. Idempotent.</summary>
     public async Task<int> PurgeExpiredAsync(CancellationToken cancellationToken, IReadOnlyCollection<long>? cookIds = null)
@@ -73,9 +77,15 @@ public sealed class ReceiptRetention(PreppaDbContext db, ReceiptFiles files, Tim
         {
             try
             {
-                await files.DeleteAsync(row.ObjectKey, cancellationToken);
+                // Held: queued after a failed upload whose commit was still running then, and went through.
+                var held = await IsHeldAsync(db, row.ObjectKey, cancellationToken);
+                if (!held)
+                {
+                    await files.DeleteAsync(row.ObjectKey, cancellationToken);
+                }
+
                 await db.ReceiptDeletions.Where(item => item.Id == row.Id).ExecuteDeleteAsync(cancellationToken);
-                deleted++;
+                deleted += held ? 0 : 1;
             }
             catch (Exception error) when (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {

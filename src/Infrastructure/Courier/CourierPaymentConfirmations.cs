@@ -73,7 +73,7 @@ public sealed class CourierPaymentConfirmations(PreppaDbContext db, TimeProvider
 
         var order = await db.Orders.FirstAsync(row => row.Id == orderId, cancellationToken);
         var debt = await CustomerDebt.ComputeAsync(db, payment.CookCustomerId, cancellationToken);
-        var remaining = order.Status == OrderStatus.Cancelled ? 0 : order.Total - await OrderLedger.PaidAsync(db, orderId, cancellationToken);
+        var remaining = OrderDue.Remaining(order, await OrderLedger.PaidAsync(db, orderId, cancellationToken));
         var max = Math.Max(0, Math.Min(remaining, -debt.LedgerBalance));
         if (payment.Amount > max)
         {

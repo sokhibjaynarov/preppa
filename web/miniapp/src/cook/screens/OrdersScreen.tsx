@@ -123,10 +123,12 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
       actions={
         shownMenuId !== undefined ? (
           <>
-            <Button onClick={() => navigation.push({ name: 'order-new', menuId: shownMenuId })}>
-              <Icon name="plus" size={18} />
-              {closed ? t('addLateOrder') : t('addOrder')}
-            </Button>
+            {orders.data?.canAddOrder !== false && (
+              <Button onClick={() => navigation.push({ name: 'order-new', menuId: shownMenuId })}>
+                <Icon name="plus" size={18} />
+                {closed ? t('addLateOrder') : t('addOrder')}
+              </Button>
+            )}
             <Button onClick={() => navigation.push({ name: 'summary', menuId: shownMenuId })}>{t('summaryTitle')}</Button>
           </>
         ) : undefined

@@ -36,6 +36,9 @@ public sealed record MenuRequest(
 /// <param name="PublishAt">Null or past: publish now (status open). Later: scheduled until then.</param>
 public sealed record PublishMenuRequest(List<long>? GroupIds, DateTimeOffset? PublishAt);
 
+/// <param name="GroupIds">More groups for a published menu; one that has its post already is skipped.</param>
+public sealed record MenuGroupsRequest(List<long>? GroupIds);
+
 public sealed record CopyMenuRequest(DateOnly Date);
 
 /// <param name="Price">Draft or scheduled menus only: after publishing the price is fixed.</param>
@@ -103,7 +106,8 @@ public sealed record CopiedMenuResponse(MenuResponse Menu, List<long> GroupIds);
 /// <summary>
 /// Daily menus (SPEC "Oshpaz paneli" 4, "Menyu e'loni"). One menu per day. A draft is edited freely; publishing
 /// opens it (or schedules it) and queues one <c>pending</c> <c>menu_posts</c> row per chosen group. After publishing,
-/// dishes can still be added and marked "tugadi", limits changed (never below what is sold); prices are fixed.
+/// more groups and dishes can still be added, dishes marked "tugadi", limits changed (never below what is sold); prices
+/// are fixed.
 /// "Close now" closes the menu at once, as the deadline job would (ledger, summary); before the deadline the
 /// cook can also move it 15 minutes later ("+15 daqiqa", step 7).
 /// </summary>
@@ -126,6 +130,7 @@ public static class CookMenuEndpoints
         group.MapPut("{id:long}", UpdateAsync);
         group.MapPost("copy-last", CopyLastAsync);
         group.MapPost("{id:long}/publish", PublishAsync);
+        group.MapPost("{id:long}/groups", AddGroupsAsync);
         group.MapPost("{id:long}/items", AddItemAsync);
         group.MapPatch("{id:long}/items/{itemId:long}", PatchItemAsync);
         group.MapDelete("{id:long}/items/{itemId:long}", DeleteItemAsync);
@@ -193,9 +198,12 @@ public static class CookMenuEndpoints
     }
 
     /// <summary>
-    /// A draft or scheduled menu's times and items, replaced whole. It must still sell a dish or a set (400 <c>no_items</c>). Writes the menu's items, so it takes the menu lock
-    /// first (<see cref="LockMenuAsync"/>) and checks the status of the locked row: a publish that opened the menu
-    /// meanwhile makes it 409 <c>menu_published</c>.
+    /// A draft or scheduled menu's times and items, replaced whole. It must still sell a dish or a set (400
+    /// <c>no_items</c>). A scheduled one opens by itself, so it must stay what it had to be when it was scheduled: a
+    /// deadline after its publish time (400 <c>publish_after_deadline</c>) and what its sell mode needs (400
+    /// <c>mixed_needs_both</c>). Writes the menu's items, so it takes the menu lock first (<see cref="LockMenuAsync"/>)
+    /// and checks the status of the locked row: a publish that opened the menu meanwhile makes it 409
+    /// <c>menu_published</c>.
     /// </summary>
     private static async Task<Results<Ok<MenuResponse>, NotFound, ValidationProblem, ProblemHttpResult>> UpdateAsync(
         long id, MenuRequest request, ClaimsPrincipal user, PreppaDbContext db, ImageUrls urls, TimeProvider time,
@@ -246,10 +254,22 @@ public static class CookMenuEndpoints
                 }
 
                 ApplyTimes(menu, request.Date, request.Deadline, request.DeliveryFrom, request.DeliveryTo);
+                if (menu is { Status: MenuStatus.Scheduled, PublishAt: { } publishAt }
+                    && CheckPublishTime(publishAt, menu.DeadlineAt) is { } tooLate)
+                {
+                    return tooLate; // nothing saved yet
+                }
+
                 menu.SellMode = sellMode;
-                await CookMenuRows.DeleteAllAsync(db, menu.Id, cancellationToken);
+                await CookMenuRows.DeleteAllAsync(db, menu, cancellationToken);
                 await db.SaveChangesAsync(cancellationToken);
                 await CookMenuRows.SaveAsync(db, outcome.Plan!, cancellationToken);
+                if (menu.Status == MenuStatus.Scheduled
+                    && await CookMenuRows.CheckPublishableAsync(db, menu, cancellationToken) is { } notPublishable)
+                {
+                    return notPublishable;
+                }
+
                 await transaction.CommitAsync(cancellationToken);
             }
             catch (DbUpdateException error) when (IsMenuPerDayViolation(error))
@@ -379,11 +399,9 @@ public static class CookMenuEndpoints
             return CookProblems.Conflict("menu_already_published", "The menu is already published.");
         }
 
-        // A suspended cook keeps the data but publishes no new menu (SPEC "Oshpaz holatlari").
-        if (await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).AnyAsync(
-            cook => cook.Id == cookId && cook.Status == CookStatus.Suspended, cancellationToken))
+        if (await CheckSuspendedAsync(db, cookId, cancellationToken) is { } suspended)
         {
-            return CookProblems.Conflict("cook_suspended", "The account is suspended: new menus cannot be published.");
+            return suspended;
         }
 
         var now = time.GetUtcNow();
@@ -392,27 +410,23 @@ public static class CookMenuEndpoints
             return CookProblems.Conflict("deadline_passed", "The order deadline has already passed.");
         }
 
-        if (await CookMenuRows.CheckPublishableAsync(db, menu, cancellationToken) is { } notPublishable)
+        // Archived dishes, sets and bonuses still on the draft go now; a refusal below takes nothing off (no commit).
+        if (await CookMenuRows.PrepareToPublishAsync(db, menu, cancellationToken) is { } notPublishable)
         {
             return notPublishable;
         }
 
-        // Cook bonuses: an archived bonus still on the draft goes now; after publishing the bonuses are fixed, like prices.
-        await MenuBonuses.DropArchivedAsync(db, menu.Id, menu.CookId, cancellationToken);
-
         var groupIds = (request.GroupIds ?? []).Distinct().ToList();
-        var postable = await db.TgGroups
-            .CountAsync(group => groupIds.Contains(group.Id) && PostableGroups.Contains(group.BotStatus), cancellationToken);
-        if (postable != groupIds.Count)
+        if (!await ArePostableAsync(db, groupIds, cancellationToken))
         {
-            return CookProblems.BadRequest("invalid_groups", "Every group must be linked and still have the bot.");
+            return InvalidGroups();
         }
 
         if (request.PublishAt is { } publishAt && publishAt > now)
         {
-            if (publishAt >= menu.DeadlineAt)
+            if (CheckPublishTime(publishAt, menu.DeadlineAt) is { } tooLate)
             {
-                return CookProblems.BadRequest("publish_after_deadline", "Publish before the order deadline.");
+                return tooLate;
             }
 
             menu.Status = MenuStatus.Scheduled;
@@ -437,6 +451,71 @@ public static class CookMenuEndpoints
         postSignal.Notify(); // after the commit: the publisher finds the new pending posts at once
         return TypedResults.Ok((await LoadAsync(db, menu.Id, urls, cancellationToken))!);
     }
+
+    /// <summary>
+    /// A published menu goes to more groups: a <c>pending</c> post for each chosen group that has none for this menu yet, so
+    /// a repeat adds nothing. An open menu's post is sent at once, a scheduled one's when the menu opens. The same locks as
+    /// a publish: the cook FOR SHARE (a suspend in progress, which drops a scheduled menu's posts, ends first), then the
+    /// menu FOR UPDATE (a close, a scheduled opening and another request like this run wholly before or after).
+    /// </summary>
+    private static async Task<Results<Ok<MenuResponse>, NotFound, ProblemHttpResult>> AddGroupsAsync(
+        long id, MenuGroupsRequest request, ClaimsPrincipal user, PreppaDbContext db, ImageUrls urls, TimeProvider time,
+        MenuPostSignal postSignal, CancellationToken cancellationToken)
+    {
+        var cookId = user.GetCookId();
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            await db.Database.ExecuteSqlAsync($"SELECT 1 FROM cooks WHERE id = {cookId} FOR SHARE", cancellationToken);
+            var menu = await LockMenuAsync(db, id, cookId, cancellationToken);
+            if (menu is null)
+            {
+                return TypedResults.NotFound();
+            }
+
+            if (await CheckSuspendedAsync(db, cookId, cancellationToken) is { } suspended)
+            {
+                return suspended;
+            }
+
+            if (menu.Status is not (MenuStatus.Open or MenuStatus.Scheduled) || menu.DeadlineAt <= time.GetUtcNow())
+            {
+                return CookProblems.Conflict("menu_closed", "Orders for this menu are closed.");
+            }
+
+            var groupIds = (request.GroupIds ?? []).Distinct().ToList();
+            if (groupIds.Count == 0 || !await ArePostableAsync(db, groupIds, cancellationToken))
+            {
+                return InvalidGroups();
+            }
+
+            var posted = await db.MenuPosts.Where(post => post.MenuId == id).Select(post => post.GroupId).ToListAsync(cancellationToken);
+            db.MenuPosts.AddRange(groupIds.Except(posted).Select(groupId => new MenuPost { CookId = cookId, MenuId = id, GroupId = groupId }));
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch (Exception error) when (IsLockTimeout(error))
+        {
+            return MenuBusy();
+        }
+
+        postSignal.Notify(); // after the commit, as a publish
+        return TypedResults.Ok((await LoadAsync(db, id, urls, cancellationToken))!);
+    }
+
+    /// <summary>A suspended cook keeps the data but sends no menu to groups (SPEC "Oshpaz holatlari").</summary>
+    private static async Task<ProblemHttpResult?> CheckSuspendedAsync(PreppaDbContext db, long cookId, CancellationToken cancellationToken) =>
+        await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).AnyAsync(
+            cook => cook.Id == cookId && cook.Status == CookStatus.Suspended, cancellationToken)
+            ? CookProblems.Conflict("cook_suspended", "The account is suspended: new menus cannot be published.")
+            : null;
+
+    /// <summary>Every one of the groups is the cook's and still has the bot.</summary>
+    private static async Task<bool> ArePostableAsync(PreppaDbContext db, List<long> groupIds, CancellationToken cancellationToken) =>
+        await db.TgGroups.CountAsync(group => groupIds.Contains(group.Id) && PostableGroups.Contains(group.BotStatus), cancellationToken) == groupIds.Count;
+
+    private static ProblemHttpResult InvalidGroups() =>
+        CookProblems.BadRequest("invalid_groups", "Every group must be linked and still have the bot.");
 
     /// <summary>
     /// "Qayta yuborish": a failed post of a menu still taking orders goes back to pending, its attempts reset
@@ -742,7 +821,7 @@ public static class CookMenuEndpoints
                 return CookProblems.Conflict("menu_published", "After publishing, mark the dish \"tugadi\" instead.");
             }
 
-            if (await DeleteDraftRowAsync(db, menu, item, cancellationToken) is { } problem)
+            if (await CookMenuRows.RemoveRowAsync(db, menu, item, cancellationToken) is { } problem)
             {
                 return problem;
             }
@@ -758,54 +837,11 @@ public static class CookMenuEndpoints
     }
 
     /// <summary>
-    /// A draft row removed (step 17). A set takes its composition copy and every hidden row no other set on the menu
-    /// still holds. A dish sold on its own that a set on the menu holds turns hidden (catalog price); a hidden component
-    /// row stays (409 <c>set_component</c>): its set is removed instead.
-    /// </summary>
-    private static async Task<ProblemHttpResult?> DeleteDraftRowAsync(PreppaDbContext db, DailyMenu menu, DailyMenuItem item, CancellationToken cancellationToken)
-    {
-        var menuRowIds = db.DailyMenuItems.Where(row => row.MenuId == menu.Id).Select(row => row.Id);
-        if (item.Listed)
-        {
-            // Removed, or (a set's component) turned hidden: either way the row has no bonuses any more.
-            await MenuBonuses.DeleteAsync(db, db.DailyMenuItems.Where(row => row.Id == item.Id).Select(row => row.Id), cancellationToken);
-        }
-
-        if (item.SetId is not null)
-        {
-            await db.DailyMenuSetItems.Where(component => component.MenuItemId == item.Id).ExecuteDeleteAsync(cancellationToken);
-            var held = db.DailyMenuSetItems.Where(component => menuRowIds.Contains(component.MenuItemId)).Select(component => component.DishId);
-            await db.DailyMenuItems
-                .Where(row => row.MenuId == menu.Id && row.DishId != null && !row.Listed && !held.Contains(row.DishId!.Value))
-                .ExecuteDeleteAsync(cancellationToken);
-            db.DailyMenuItems.Remove(item);
-            return null;
-        }
-
-        var isComponent = await db.DailyMenuSetItems.AnyAsync(
-            component => menuRowIds.Contains(component.MenuItemId) && component.DishId == item.DishId, cancellationToken);
-        if (!isComponent)
-        {
-            db.DailyMenuItems.Remove(item);
-            return null;
-        }
-
-        if (!item.Listed)
-        {
-            return CookProblems.Conflict("set_component", "This dish is in a set on the menu: remove the set instead.");
-        }
-
-        item.Listed = false;
-        item.Price = await db.Dishes.Where(dish => dish.Id == item.DishId).Select(dish => dish.Price).SingleAsync(cancellationToken);
-        return null;
-    }
-
-
-    /// <summary>
     /// The first step of every write to a menu's items (add, change, delete, the draft's PUT), inside the write's
     /// transaction: the menu row FOR UPDATE, then the menu read under that lock. A publish (cook FOR SHARE, menu FOR
     /// UPDATE), a close, or an order (menu FOR SHARE, then items) runs wholly before or after the write, and the status
-    /// the write checks is current. No item or order row is locked before the menu. The wait is bounded by
+    /// the write checks is current. No item or order row is locked before the menu. Adding groups takes it too, after the
+    /// cook. The wait is bounded by
     /// <c>lock_timeout</c>: a lock held longer ends the write with <see cref="PostgresErrorCodes.LockNotAvailable"/>,
     /// answered as 409 <c>menu_busy</c> (<see cref="IsLockTimeout"/>). Raw SQL bypasses the tenant filter, so it
     /// carries cook_id itself. The menu comes back tracked and is read only here, so a caller that changes it (the PUT)
@@ -901,6 +937,10 @@ public static class CookMenuEndpoints
     private static bool IsChangeable(DailyMenu menu, DateTimeOffset now) =>
         menu.Status is MenuStatus.Draft or MenuStatus.Scheduled
         || (menu.Status == MenuStatus.Open && menu.DeadlineAt > now);
+
+    /// <summary>A scheduled menu opens while it still takes orders: checked when it is scheduled and when its times are edited.</summary>
+    private static ProblemHttpResult? CheckPublishTime(DateTimeOffset publishAt, DateTimeOffset deadlineAt) =>
+        publishAt >= deadlineAt ? CookProblems.BadRequest("publish_after_deadline", "Publish before the order deadline.") : null;
 
     /// <summary>The menu's own fields; its items are checked by <see cref="CookMenuRows.PlanAsync"/>.</summary>
     private static Dictionary<string, string[]>? Validate(MenuRequest request, TimeProvider time)

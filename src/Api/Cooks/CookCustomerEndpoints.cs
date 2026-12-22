@@ -17,7 +17,7 @@ public sealed record PhoneCustomerRequest(string? Name, string? Phone, long? Add
 /// The cook's customers (SPEC "Mijoz profillari"). A phone customer — someone who does not use Telegram — is added
 /// with a name and phone: a new user with no Telegram id plus the profile at this cook, in one save. The profile is
 /// merged into the person's Telegram profile later, by the platform, once they verify that phone in the Mini App.
-/// The same phone twice at one cook is a 409 naming the existing profile.
+/// The same phone twice at one cook, also at the same moment, is a 409 naming the existing profile.
 /// </summary>
 public static class CookCustomerEndpoints
 {
@@ -75,6 +75,12 @@ public static class CookCustomerEndpoints
                 return TypedResults.ValidationProblem(errors);
             }
 
+            // Find, else create, one request at a time for this phone at this cook: the phone is on the user and the profile
+            // is the cook's, so no unique index can keep them to one profile.
+            var cookId = user.GetCookId();
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            await db.Database.ExecuteSqlAsync(
+                $"SELECT pg_advisory_xact_lock(hashtextextended('phone_customer:' || {cookId}::text || ':' || {phone}, 0))", cancellationToken);
             var existing = await db.CookCustomers.Where(customer => customer.User.Phone == phone)
                 .Select(customer => (long?)customer.Id).FirstOrDefaultAsync(cancellationToken);
             if (existing is long existingId)
@@ -84,12 +90,13 @@ public static class CookCustomerEndpoints
 
             var profile = new CookCustomer
             {
-                CookId = user.GetCookId(),
+                CookId = cookId,
                 User = new User { FirstName = name!, Phone = phone },
                 DefaultAddressId = request.AddressId,
             };
             db.CookCustomers.Add(profile);
             await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return TypedResults.Created(
                 $"/api/cook/customers/{profile.Id}",
                 new CookCustomerResponse(

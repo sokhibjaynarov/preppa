@@ -1,7 +1,11 @@
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using Preppa.Domain.Finance;
+using Preppa.Domain.Orders;
 using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Orders;
 using Preppa.Infrastructure.Persistence;
 using Preppa.Infrastructure.Receipts;
 using Preppa.Infrastructure.Tests.Tenancy;
@@ -150,6 +154,51 @@ public sealed class ReceiptRetentionTests(PostgresFixture fixture)
         Assert.Equal(theirs, await ReceiptKeysAsync(other.CookId));
     }
 
+    /// <summary>
+    /// The upload's commit fails here in both cases. The server did it and its answer was lost (a dropped connection, a
+    /// timeout): the receipt is saved and keeps its image. It was never done: the object is an orphan and goes.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Upload_WhoseCommitFails_QueuesItsObject_OnlyWhenNoReceiptHoldsIt(bool committed)
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        await using (var db = fixture.CreateContext(cookId: null))
+        {
+            await db.PaymentReceipts.IgnoreQueryFilters().Where(row => row.CookId == graph.CookId).ExecuteDeleteAsync(Ct);
+            await db.Orders.IgnoreQueryFilters().Where(row => row.Id == graph.OrderId)
+                .ExecuteUpdateAsync(set => set.SetProperty(row => row.PaymentMethod, OrderPaymentMethod.Card), Ct);
+        }
+
+        var stored = new StoredReceipt($"{graph.CookId}/{Guid.CreateVersion7():N}", "1", 3);
+        await using (var db = fixture.CreateContext(graph.CookId, new FailingCommit(committed)))
+        {
+            await Assert.ThrowsAsync<TimeoutException>(() => new PaymentReceipts(db, TimeProvider.System)
+                .AddAsync(graph.OrderId, graph.CookCustomerId, graph.CustomerUserId, Guid.NewGuid(), stored, beforeCommit: null));
+        }
+
+        Assert.Equal(committed ? [stored.ObjectKey] : [], await ReceiptKeysAsync(graph.CookId));
+        Assert.Equal(committed ? [] : [stored.ObjectKey], (await QueueAsync(graph.CookId)).Select(row => row.ObjectKey));
+    }
+
+    /// <summary>Queued while the upload's commit was still running: by the time the job comes the receipt is there, so its image stays.</summary>
+    [Fact]
+    public async Task Deletions_AnObjectAReceiptHolds_LeavesTheQueue_AndStaysInTheBucket()
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+        var key = await AddReceiptAsync(graph, TimeSpan.FromMinutes(1));
+        await using (var db = fixture.CreateContext(cookId: null))
+        {
+            await ReceiptRetention.EnqueueAsync(db, key, Ct);
+
+            Assert.Equal(0, await Retention(db).ProcessDeletionsAsync(Ct, [graph.CookId]));
+        }
+
+        Assert.Empty(await QueueAsync(graph.CookId));
+        Assert.True(_store.Objects.ContainsKey(key));
+    }
+
     [Fact]
     public async Task Enqueue_TakesAKeyOnce()
     {
@@ -169,5 +218,17 @@ public sealed class ReceiptRetentionTests(PostgresFixture fixture)
     {
         await using var db = fixture.CreateContext(cookId: null);
         return await db.LedgerEntries.IgnoreQueryFilters().CountAsync(row => row.CookId == cookId, Ct);
+    }
+
+    /// <summary>The commit fails for the caller: after the server did it, or before it was sent.</summary>
+    private sealed class FailingCommit(bool committed) : DbTransactionInterceptor
+    {
+        public override ValueTask<InterceptionResult> TransactionCommittingAsync(
+            DbTransaction transaction, TransactionEventData eventData, InterceptionResult result, CancellationToken cancellationToken = default) =>
+            committed ? ValueTask.FromResult(result) : throw new TimeoutException("Injected: the commit was not sent.");
+
+        public override Task TransactionCommittedAsync(
+            DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default) =>
+            throw new TimeoutException("Injected: the answer to the commit was lost.");
     }
 }

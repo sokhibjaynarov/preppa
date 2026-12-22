@@ -73,7 +73,7 @@ public sealed class CourierCash(PreppaDbContext db, TimeProvider clock)
         var order = await db.Orders.AsNoTracking().FirstAsync(row => row.Id == orderId, cancellationToken);
 
         var repeat = await db.Payments.FirstOrDefaultAsync(payment => payment.ClientRequestId == clientRequestId, cancellationToken);
-        var remaining = order.Total - await OrderLedger.PaidAsync(db, orderId, cancellationToken);
+        var remaining = OrderDue.CashToCollect(order, await OrderLedger.PaidAsync(db, orderId, cancellationToken));
         if (repeat is not null)
         {
             return repeat.OrderId == orderId && repeat.CourierLinkId == scope.LinkId
@@ -81,9 +81,9 @@ public sealed class CourierCash(PreppaDbContext db, TimeProvider clock)
                 : new CourierCashResult(null, remaining, CourierCashError.RequestIdInUse);
         }
 
-        if (order.Status == OrderStatus.Cancelled || remaining <= 0)
+        if (remaining == 0)
         {
-            return new CourierCashResult(null, Math.Max(0, remaining), CourierCashError.NothingOwed);
+            return new CourierCashResult(null, 0, CourierCashError.NothingOwed);
         }
 
         if (!CourierLinkRules.CashWithinRemaining(remaining, amount))

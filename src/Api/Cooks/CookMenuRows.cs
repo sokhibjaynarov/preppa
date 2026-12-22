@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Preppa.Domain.Menus;
 using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
 namespace Preppa.Api.Cooks;
 
@@ -171,13 +172,68 @@ internal static class CookMenuRows
     }
 
     /// <summary>Removes every row of a draft menu: composition copies and bonus links first (foreign keys are Restrict).</summary>
-    public static async Task DeleteAllAsync(PreppaDbContext db, long menuId, CancellationToken cancellationToken)
+    public static async Task DeleteAllAsync(PreppaDbContext db, DailyMenu menu, CancellationToken cancellationToken)
     {
-        var rowIds = db.DailyMenuItems.Where(item => item.MenuId == menuId).Select(item => item.Id);
-        await MenuBonuses.DeleteAsync(db, rowIds, cancellationToken);
-        await db.DailyMenuSetItems.Where(component => rowIds.Contains(component.MenuItemId)).ExecuteDeleteAsync(cancellationToken);
-        await db.DailyMenuItems.Where(item => item.MenuId == menuId).ExecuteDeleteAsync(cancellationToken);
+        var rowIds = RowsOf(db, menu).Select(row => row.Id);
+        await MenuBonuses.DeleteAsync(db, menu.CookId, rowIds, cancellationToken);
+        await ComponentsOf(db, menu).Where(component => rowIds.Contains(component.MenuItemId)).ExecuteDeleteAsync(cancellationToken);
+        await RowsOf(db, menu).ExecuteDeleteAsync(cancellationToken);
     }
+
+    /// <summary>
+    /// A row removed from a menu nobody has ordered from (step 17); the caller saves. A set takes its composition copy and
+    /// every hidden row no other set on the menu still holds. A dish sold on its own that a set on the menu holds turns
+    /// hidden (catalog price); a hidden component row stays (409 <c>set_component</c>): its set is removed instead.
+    /// </summary>
+    public static async Task<ProblemHttpResult?> RemoveRowAsync(
+        PreppaDbContext db, DailyMenu menu, DailyMenuItem item, CancellationToken cancellationToken)
+    {
+        if (item.Listed)
+        {
+            // Removed, or (a set's component) turned hidden: either way the row has no bonuses any more.
+            await MenuBonuses.DeleteAsync(db, menu.CookId, RowsOf(db, menu).Where(row => row.Id == item.Id).Select(row => row.Id), cancellationToken);
+        }
+
+        var menuRowIds = RowsOf(db, menu).Select(row => row.Id);
+        if (item.SetId is not null)
+        {
+            await ComponentsOf(db, menu).Where(component => component.MenuItemId == item.Id).ExecuteDeleteAsync(cancellationToken);
+            var held = ComponentsOf(db, menu).Where(component => menuRowIds.Contains(component.MenuItemId)).Select(component => component.DishId);
+            await RowsOf(db, menu)
+                .Where(row => row.DishId != null && !row.Listed && !held.Contains(row.DishId!.Value))
+                .ExecuteDeleteAsync(cancellationToken);
+            db.DailyMenuItems.Remove(item);
+            return null;
+        }
+
+        var isComponent = await ComponentsOf(db, menu).AnyAsync(
+            component => menuRowIds.Contains(component.MenuItemId) && component.DishId == item.DishId, cancellationToken);
+        if (!isComponent)
+        {
+            db.DailyMenuItems.Remove(item);
+            return null;
+        }
+
+        if (!item.Listed)
+        {
+            return CookProblems.Conflict("set_component", "This dish is in a set on the menu: remove the set instead.");
+        }
+
+        item.Listed = false;
+        item.Price = await db.Dishes.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(dish => dish.Id == item.DishId && dish.CookId == menu.CookId).Select(dish => dish.Price).SingleAsync(cancellationToken);
+        return null;
+    }
+
+    /// <summary>
+    /// The menu's rows, and every composition copy of its cook, by an explicit cook scope: what a publish does to the rows
+    /// also runs when a scheduled menu opens, and the menu post worker has no tenant.
+    /// </summary>
+    private static IQueryable<DailyMenuItem> RowsOf(PreppaDbContext db, DailyMenu menu) =>
+        db.DailyMenuItems.IgnoreQueryFilters([TenantFilter.Name]).Where(row => row.MenuId == menu.Id && row.CookId == menu.CookId);
+
+    private static IQueryable<DailyMenuSetItem> ComponentsOf(PreppaDbContext db, DailyMenu menu) =>
+        db.DailyMenuSetItems.IgnoreQueryFilters([TenantFilter.Name]).Where(component => component.CookId == menu.CookId);
 
     /// <summary>A catalog set's current composition with each dish's catalog price and archive mark, in composition order.</summary>
     internal sealed record CatalogComponent(long DishId, int Qty, long Price, bool Archived);
@@ -220,7 +276,8 @@ internal static class CookMenuRows
     /// <summary>
     /// A row that can still be sold: a dish row whose dish is not archived, a set row whose set is not archived and whose
     /// composition copy holds no archived dish. The one rule of the publish check (<see cref="CheckPublishableAsync"/>) and
-    /// of the cook menu's <c>archived</c> mark (spec "Taom yo'q bo'lsa menyu yaratilmaydi"). Tenant queries: a cook scope.
+    /// of the cook menu's <c>archived</c> mark (spec "Taom yo'q bo'lsa menyu yaratilmaydi"). The rows it filters bring the
+    /// cook scope: a row's dish, set and composition are always the row's own cook's (composite foreign keys).
     /// </summary>
     public static Expression<Func<DailyMenuItem, bool>> Sellable(PreppaDbContext db) => item =>
         (item.SetId != null
@@ -236,7 +293,7 @@ internal static class CookMenuRows
     /// </summary>
     public static async Task<ProblemHttpResult?> CheckPublishableAsync(PreppaDbContext db, DailyMenu menu, CancellationToken cancellationToken)
     {
-        var sellable = db.DailyMenuItems.Where(item => item.MenuId == menu.Id).Where(Sellable(db));
+        var sellable = RowsOf(db, menu).Where(Sellable(db));
         var hasSet = await sellable.AnyAsync(item => item.SetId != null, cancellationToken);
         var hasDish = await sellable.AnyAsync(item => item.DishId != null && item.Listed, cancellationToken);
         var (enough, any) = menu.SellMode switch
@@ -251,6 +308,35 @@ internal static class CookMenuRows
         }
 
         return enough ? null : CookProblems.BadRequest("mixed_needs_both", "A mixed menu needs at least one set and one dish sold on its own.");
+    }
+
+    /// <summary>
+    /// What publishing does to the menu's rows: the one rule of "publish now", of scheduling and of a scheduled menu's
+    /// opening (SPEC "Oshpaz paneli" 4). Too little left to sell comes back as the problem and changes nothing. Else every
+    /// row whose own dish or set is archived leaves the menu with all that hangs on it, and the archived bonuses leave the
+    /// rows that stay: from here on the menu is fixed. A set that is active but holds an archived dish keeps it, as it was
+    /// written. The caller holds the menu FOR UPDATE and saves.
+    /// </summary>
+    public static async Task<ProblemHttpResult?> PrepareToPublishAsync(PreppaDbContext db, DailyMenu menu, CancellationToken cancellationToken)
+    {
+        if (await CheckPublishableAsync(db, menu, cancellationToken) is { } problem)
+        {
+            return problem;
+        }
+
+        // Sets first: an archived dish then goes too, unless a set that stays holds it (RemoveRowAsync).
+        var archived = await RowsOf(db, menu)
+            .Where(row => row.Listed
+                && (db.DishSets.Any(set => set.Id == row.SetId && set.Archived) || db.Dishes.Any(dish => dish.Id == row.DishId && dish.Archived)))
+            .OrderBy(row => row.SetId == null).ThenBy(row => row.Id)
+            .ToListAsync(cancellationToken);
+        foreach (var row in archived)
+        {
+            await RemoveRowAsync(db, menu, row, cancellationToken);
+        }
+
+        await MenuBonuses.DropArchivedAsync(db, menu.Id, menu.CookId, cancellationToken);
+        return null;
     }
 
     public static DailyMenuItem NewRow(DailyMenu menu, long? setId, long? dishId, long price, int? limit, bool listedRow) => new()

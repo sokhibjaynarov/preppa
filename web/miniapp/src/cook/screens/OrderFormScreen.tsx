@@ -122,7 +122,10 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
   )
   const [payment, setPayment] = useState<PaymentMethod>(order?.paymentMethod ?? 'cash')
   const [comment, setComment] = useState(order?.comment ?? '')
-  const warning = notice === 'already_ordered' ? t('alreadyOrdered') : null
+  // Nothing to save or cancel: a cancelled order, or one the server no longer changes (delivered, or its menu ended long ago).
+  const cancelled = order?.status === 'cancelled'
+  const locked = cancelled || order?.canChange === false
+  const warning = locked && !cancelled ? t('code_order_not_editable') : notice === 'already_ordered' ? t('alreadyOrdered') : null
 
   const customer = all.find((candidate) => String(candidate.id) === customerId) ?? null
   const personal = useCustomerAddresses(order ? order.customerId : (customer?.id ?? null))
@@ -188,13 +191,13 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
   const [askRefund, setAskRefund] = useState(false)
   const asking = askRefund && refundOnSave > 0
   const submit = () => (refundOnSave > 0 && !asking ? setAskRefund(true) : save.mutate(undefined))
-  const native = useMainButton(order?.status === 'cancelled' || asking ? null : { text: t('saveOrder'), onClick: submit, loading: save.isPending })
+  const native = useMainButton(locked || asking ? null : { text: t('saveOrder'), onClick: submit, loading: save.isPending })
 
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault()
-        submit()
+        if (!locked) submit()
       }}
     >
       <Status text={warning} />
@@ -251,7 +254,7 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
         {needsFee && !afterClose && (
           <Field label={t('orderFormManualFee')} inputMode="numeric" hint={t('orderFormManualFeeHint')} value={manualFee} onChange={(event) => setManualFee(event.target.value)} />
         )}
-        {afterClose && <p className="mb-2 text-[13px] text-tg-hint">{t('orderClosedEditHint')}</p>}
+        {afterClose && !locked && <p className="mb-2 text-[13px] text-tg-hint">{t('orderClosedEditHint')}</p>}
         <ErrorText error={personal.error} />
         {!afterClose && !pickup && !impersonating && customer?.managedByCook && <NewCustomerAddress customerId={customer.id} onAdded={(address) => setAddressId(String(address.id))} />}
       </Section>
@@ -293,10 +296,10 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
           </div>
         </div>
       )}
-      {!native && !asking && order?.status !== 'cancelled' && (
+      {!native && !asking && !locked && (
         <SaveBar busy={save.isPending}>{t('saveOrder')}</SaveBar>
       )}
-      {order && order.status !== 'cancelled' && (
+      {order && !locked && (
         <Section>
           <Confirm
             label={t('cancelOrder')}

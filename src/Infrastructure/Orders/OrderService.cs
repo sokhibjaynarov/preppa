@@ -33,8 +33,8 @@ public sealed record PlaceOrderRequest(
     long CreatedBy)
 {
     /// <summary>
-    /// The cook's late phone order (SPEC "Qoidalar", step 7): also accepted on a closed (not yet delivered) menu; its
-    /// ledger charge is written at once.
+    /// The cook's late phone order (SPEC "Qoidalar", step 7): also accepted on a closed (not yet delivered) menu, until the
+    /// end of the next day (<see cref="OrderChangeRules.MayStillAdd"/>); its ledger charge is written at once.
     /// </summary>
     public bool AllowClosedMenu { get; init; }
 
@@ -77,6 +77,9 @@ public enum OrderError
     MenuNotFound,
     MenuNotOpen,
     DeadlinePassed,
+
+    /// <summary>The menu closed too long ago for the cook to add, change or cancel its orders (<see cref="OrderChangeRules"/>).</summary>
+    MenuFinished,
     CustomerNotFound,
     AddressNotFound,
     ItemNotOnMenu,
@@ -212,6 +215,11 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
                 return OrderResult.Fail(menuError);
             }
 
+            if (late && !OrderChangeRules.MayStillAdd(menu!.Date, clock.GetUtcNow()))
+            {
+                return OrderResult.Fail(OrderError.MenuFinished);
+            }
+
             var customer = await db.CookCustomers.AsNoTracking()
                 .FirstOrDefaultAsync(row => row.Id == request.CookCustomerId, cancellationToken);
             if (customer is null)
@@ -256,7 +264,8 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
                 ClientRequestId = request.ClientRequestId,
                 Status = late ? OrderStatus.Preparing : OrderStatus.Accepted,
             };
-            var delivery = await QuoteAsync(request.Pickup, address?.Lat, address?.Lng, request.Lines, prices, request.ManualDeliveryFee, cancellationToken);
+            var delivery = Quote(
+                await TermsAsync(cancellationToken), request.Pickup, address?.Lat, address?.Lng, request.Lines, prices, request.ManualDeliveryFee);
             if (Refusal(delivery.Quote) is { } refused)
             {
                 return OrderResult.Fail(refused);
@@ -270,7 +279,11 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
             if (soldOut.Count > 0)
             {
                 await transaction.RollbackAsync(cancellationToken);
-                return await SoldOutAsync(menu.Id, soldOut, request.Lines, cancellationToken);
+
+                // The portions may have gone to this very order: a repeat sent while the first request was still being
+                // saved waited here for its portions. It gets the answer it would get a moment later.
+                return await PlacedMeanwhileAsync(request, cancellationToken)
+                    ?? await SoldOutAsync(menu.Id, soldOut, request.Lines, cancellationToken);
             }
 
             db.Orders.Add(order);
@@ -338,6 +351,22 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
     }
 
     /// <summary>
+    /// What a parallel request placed while this one waited for portions, answered as the checks before the portions do:
+    /// the order of this client_request_id (a repeat), or the customer's other live order (a conflict). Null: neither.
+    /// </summary>
+    private async Task<OrderResult?> PlacedMeanwhileAsync(PlaceOrderRequest request, CancellationToken cancellationToken)
+    {
+        if (await FindByRequestIdAsync(request.ClientRequestId, cancellationToken) is { } repeated)
+        {
+            return new OrderResult { Order = repeated };
+        }
+
+        return await LiveOrderIdAsync(request.MenuId, request.CookCustomerId, cancellationToken) is long existingId
+            ? new OrderResult { Error = OrderError.AlreadyOrdered, ExistingOrderId = existingId }
+            : null;
+    }
+
+    /// <summary>
     /// Replaces the order's lines, address, payment method and comment until the deadline. Portions move by the
     /// difference: decreases are released, increases are taken with the limit check; if any increase does not fit,
     /// the whole change is rejected and nothing changes.
@@ -347,9 +376,10 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
     /// it changes or adds to the context commits with the change or not at all.
     /// </param>
     /// <param name="allowClosedMenu">
-    /// The cook (step 10): an order of a closed, not yet delivered menu may change too. The address stays; the delivery
-    /// fee and discount stay (the fee is not recomputed after the close; the discount never exceeds the new amount);
-    /// the ledger gets an <c>adjustment</c> of old − new; a paid order that grows is unpaid again.
+    /// The cook (step 10): an order of a closed, not yet delivered menu may change too, for seven days
+    /// (<see cref="OrderChangeRules.MayStillChange"/>). The address stays; the delivery fee and discount stay (the fee is
+    /// not recomputed after the close; the discount never exceeds the new amount); the ledger gets an <c>adjustment</c> of
+    /// old − new; a paid order that grows is unpaid again.
     /// </param>
     public async Task<OrderResult> ChangeAsync(
         long orderId,
@@ -386,13 +416,15 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
             return await ChangeAfterCloseAsync(order!, menu, request, actorUserId, receipt, transaction, beforeCommit, cancellationToken);
         }
 
-        var customer = await db.CookCustomers.AsNoTracking()
-            .SingleAsync(row => row.Id == order!.CookCustomerId, cancellationToken);
+        var customerId = order!.CookCustomerId;
+        var customer = await db.CookCustomers.AsNoTracking().SingleAsync(row => row.Id == customerId, cancellationToken);
+
+        var oldItems = await db.OrderItems.Where(item => item.OrderId == orderId).ToListAsync(cancellationToken);
+        var change = ChangeOf(request, oldItems);
+        var moves = OrderChangeRules.Moves(order, change);
 
         // The same address keeps the order's copy (even if the address was edited or archived since); another one is
-        // checked like a new order's and replaces it. The fee is frozen at order time and computed again from today's
-        // terms only when the address, pickup/delivery or the lines change (19-qadam, savol 1).
-        var typeChanged = request.Pickup != (order!.Fulfillment == OrderFulfillment.Pickup);
+        // checked like a new order's and replaces it.
         Address? address = null;
         if (!request.Pickup)
         {
@@ -401,7 +433,7 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
                 return OrderResult.Fail(OrderError.AddressRequired);
             }
 
-            if (addressId != order.AddressId)
+            if (moves)
             {
                 address = await FindAllowedAddressAsync(addressId, customer, request.AllowedSharedAddressIds, cancellationToken);
                 if (address is null)
@@ -418,16 +450,15 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
             return OrderResult.Fail(OrderError.ItemNotOnMenu);
         }
 
-        var oldItems = await db.OrderItems.Where(item => item.OrderId == order.Id).ToListAsync(cancellationToken);
-        var linesChanged = !oldItems.Select(item => (item.MenuItemId, item.Qty)).OrderBy(line => line.MenuItemId)
-            .SequenceEqual(request.Lines.Select(line => (line.MenuItemId, line.Qty)).OrderBy(line => line.MenuItemId));
-        if (typeChanged || address is not null || linesChanged)
+        // The same address: its point as copied on the order.
+        var point = address is null && !request.Pickup ? AddressSnapshot.Parse(order.AddressSnapshot) : null;
+        var (lat, lng) = (address?.Lat ?? point?.Lat, address?.Lng ?? point?.Lng);
+        var terms = await TermsAsync(cancellationToken);
+        if (OrderChangeRules.NeedsNewFee(order, change, DeliveryRules.TakesTypedFee(terms, DeliveryRules.DistanceKm(terms, lat, lng))))
         {
-            // The same address: its point as copied on the order. A fee the cook typed stays unless a new one is typed.
-            var point = address is null && !request.Pickup ? AddressSnapshot.Parse(order.AddressSnapshot) : null;
-            var manualFee = request.ManualDeliveryFee ?? (typeChanged || address is not null ? null : order.DeliveryFee);
-            var delivery = await QuoteAsync(
-                request.Pickup, address?.Lat ?? point?.Lat, address?.Lng ?? point?.Lng, request.Lines, prices, manualFee, cancellationToken);
+            // A fee the cook typed stays unless a new one is typed or the order goes elsewhere.
+            var typedFee = request.ManualDeliveryFee ?? (moves ? null : order.DeliveryFee);
+            var delivery = Quote(terms, request.Pickup, lat, lng, request.Lines, prices, typedFee);
             if (Refusal(delivery.Quote) is { } refused)
             {
                 db.ChangeTracker.Clear();
@@ -484,7 +515,7 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
     /// <summary>
     /// Cancels until the deadline and releases every portion; cancelling a cancelled order changes nothing.
     /// With <paramref name="allowClosedMenu"/> (the cook, step 7) an order of a closed, not yet delivered menu can be
-    /// cancelled too: its ledger charge is reversed with an <c>adjustment</c> (+total).
+    /// cancelled too, for seven days: its ledger charge is reversed with an <c>adjustment</c> (+total).
     /// <paramref name="beforeCommit"/> runs in the transaction once the order is cancelled (never for a
     /// repeat or a refusal).
     /// </summary>
@@ -625,14 +656,10 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
         Func<Order, OrderResult, CancellationToken, Task>? beforeCommit,
         CancellationToken cancellationToken)
     {
-        if (request.Pickup != (order.Fulfillment == OrderFulfillment.Pickup))
+        var oldItems = await db.OrderItems.Where(item => item.OrderId == order.Id).ToListAsync(cancellationToken);
+        if (OrderChangeRules.LockedAfterClose(order, ChangeOf(request, oldItems)) is { } locked)
         {
-            return OrderResult.Fail(OrderError.OrderFulfillmentLocked);
-        }
-
-        if (!request.Pickup && request.AddressId != order.AddressId)
-        {
-            return OrderResult.Fail(OrderError.OrderAddressLocked);
+            return OrderResult.Fail(locked == OrderChangeLock.Fulfillment ? OrderError.OrderFulfillmentLocked : OrderError.OrderAddressLocked);
         }
 
         var prices = await MenuPricesAsync(menu.Id, request.Lines, cancellationToken);
@@ -648,7 +675,6 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
         SetAmountsAfterClose(order, request.Lines, prices);
         var delta = order.Total - previous;
 
-        var oldItems = await db.OrderItems.Where(item => item.OrderId == order.Id).ToListAsync(cancellationToken);
         var deltas = oldItems.Select(item => (item.MenuItemId, Qty: -item.Qty))
             .Concat(request.Lines.Select(line => (line.MenuItemId, line.Qty)))
             .GroupBy(change => change.MenuItemId)
@@ -858,19 +884,29 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
     private sealed record Delivery(DeliveryQuote Quote, DeliveryTerms Terms);
 
     /// <summary>
-    /// The fee from the cook's terms (<see cref="DeliveryRules.Quote"/>, 19-qadam): a missing terms row is fixed 0. The
-    /// distance is from the kitchen to the address point, rounded to 0.1 km; kept on the order only when the terms use it.
+    /// The fee from the cook's terms (<see cref="DeliveryRules.Quote"/>, 19-qadam). The distance is from the kitchen to the
+    /// address point, rounded to 0.1 km; kept on the order only when the terms use it.
     /// </summary>
-    private async Task<Delivery> QuoteAsync(
-        bool pickup, double? lat, double? lng, IReadOnlyList<OrderLine> lines, Dictionary<long, long> prices, long? manualFee,
-        CancellationToken cancellationToken)
+    private static Delivery Quote(
+        DeliveryTerms terms, bool pickup, double? lat, double? lng, IReadOnlyList<OrderLine> lines, Dictionary<long, long> prices, long? manualFee)
     {
-        var terms = await db.DeliveryTerms.AsNoTracking().FirstOrDefaultAsync(cancellationToken) ?? DeliveryTerms.Default(CookId);
         var km = DeliveryRules.UsesDistance(terms) ? DeliveryRules.DistanceKm(terms, lat, lng) : null;
         var subtotal = lines.Sum(line => line.Qty * prices[line.MenuItemId]);
         var request = new DeliveryRequest(pickup, km, subtotal, DeliveryRules.Portions(lines.Select(line => line.Qty)), manualFee);
         return new Delivery(DeliveryRules.Quote(terms, request), terms);
     }
+
+    /// <summary>The cook's terms as they are now; a missing row is fixed 0.</summary>
+    private async Task<DeliveryTerms> TermsAsync(CancellationToken cancellationToken) =>
+        await db.DeliveryTerms.AsNoTracking().FirstOrDefaultAsync(cancellationToken) ?? DeliveryTerms.Default(CookId);
+
+    /// <summary>The request next to the order's lines as they are: what <see cref="OrderChangeRules"/> decides on.</summary>
+    private static OrderChange ChangeOf(ChangeOrderRequest request, IReadOnlyList<OrderItem> oldItems) => new(
+        request.Pickup,
+        request.AddressId,
+        LinesChanged: !oldItems.Select(item => (item.MenuItemId, item.Qty)).OrderBy(line => line.MenuItemId)
+            .SequenceEqual(request.Lines.Select(line => (line.MenuItemId, line.Qty)).OrderBy(line => line.MenuItemId)),
+        request.ManualDeliveryFee);
 
     private static OrderError? Refusal(DeliveryQuote quote) => quote.Kind switch
     {
@@ -943,21 +979,18 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
             return (order, menu, null);
         }
 
-        if (allowClosedMenu && menu?.Status == MenuStatus.Closed)
+        var afterClose = allowClosedMenu && menu?.Status == MenuStatus.Closed;
+        if (afterClose && !OrderChangeRules.MayStillChange(menu!.Date, clock.GetUtcNow()))
         {
-            // Step 13 decision 9: an order on the way may still be cancelled or changed by the cook (the customer was
-            // not in, refused it); a delivered one is final.
-            return order.Status is OrderStatus.Accepted or OrderStatus.Preparing or OrderStatus.OnTheWay
-                ? (order, menu, null)
-                : (null, null, OrderError.OrderNotEditable);
+            return (null, null, OrderError.MenuFinished);
         }
 
-        if (order.Status != OrderStatus.Accepted)
+        if (!OrderChangeRules.Editable(order.Status, afterClose))
         {
             return (null, null, OrderError.OrderNotEditable);
         }
 
-        return CheckMenu(menu) is { } menuError ? (null, null, menuError) : (order, menu, null);
+        return !afterClose && CheckMenu(menu) is { } menuError ? (null, null, menuError) : (order, menu, null);
     }
 
     /// <summary>

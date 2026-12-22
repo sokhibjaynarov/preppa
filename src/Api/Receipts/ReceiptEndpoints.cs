@@ -162,7 +162,7 @@ public static class ReceiptEndpoints
     // ---- The cook ----
 
     private static async Task<Results<Ok<CookReceiptsResponse>, NotFound>> CookListAsync(
-        long id, PreppaDbContext db, CookViewer viewer, DueMenus dueMenus, CancellationToken cancellationToken)
+        long id, PreppaDbContext db, CookViewer viewer, DueMenus dueMenus, TimeProvider time, CancellationToken cancellationToken)
     {
         if (await MenuOfAsync(db, id, cancellationToken) is not long menuId)
         {
@@ -170,7 +170,7 @@ public static class ReceiptEndpoints
         }
 
         await dueMenus.CloseIfDueAsync(menuId, cancellationToken);
-        return TypedResults.Ok(await CookViewAsync(db, id, viewer, cancellationToken));
+        return TypedResults.Ok(await CookViewAsync(db, id, viewer, time, cancellationToken));
     }
 
     private static async Task<Results<FileContentHttpResult, NotFound, ProblemHttpResult>> CookImageAsync(
@@ -192,6 +192,7 @@ public static class ReceiptEndpoints
         DueMenus dueMenus,
         AfterCommit afterCommit,
         CookViewer viewer,
+        TimeProvider time,
         CancellationToken cancellationToken)
     {
         if (await MenuOfAsync(db, id, cancellationToken) is not long menuId)
@@ -214,7 +215,7 @@ public static class ReceiptEndpoints
                 }
             },
             cancellationToken);
-        return await DecisionAsync(result, id, db, afterCommit, viewer, cancellationToken);
+        return await DecisionAsync(result, id, db, afterCommit, viewer, time, cancellationToken);
     }
 
     public sealed record RejectReceiptRequest(string? Reason);
@@ -230,6 +231,7 @@ public static class ReceiptEndpoints
         BotOutbox outbox,
         AfterCommit afterCommit,
         CookViewer viewer,
+        TimeProvider time,
         CancellationToken cancellationToken)
     {
         var result = await receipts.RejectAsync(
@@ -252,11 +254,12 @@ public static class ReceiptEndpoints
                 }
             },
             cancellationToken);
-        return await DecisionAsync(result, id, db, afterCommit, viewer, cancellationToken);
+        return await DecisionAsync(result, id, db, afterCommit, viewer, time, cancellationToken);
     }
 
     private static async Task<Results<Ok<CookReceiptsResponse>, NotFound, ProblemHttpResult>> DecisionAsync(
-        ReceiptResult result, long orderId, PreppaDbContext db, AfterCommit afterCommit, CookViewer viewer, CancellationToken cancellationToken)
+        ReceiptResult result, long orderId, PreppaDbContext db, AfterCommit afterCommit, CookViewer viewer, TimeProvider time,
+        CancellationToken cancellationToken)
     {
         if (result.Error is { } error)
         {
@@ -264,13 +267,14 @@ public static class ReceiptEndpoints
         }
 
         afterCommit.Run();
-        return TypedResults.Ok(await CookViewAsync(db, orderId, viewer, cancellationToken));
+        return TypedResults.Ok(await CookViewAsync(db, orderId, viewer, time, cancellationToken));
     }
 
     /// <summary>The order as the panel shows it, its receipts newest first, and the card they are checked against.</summary>
-    private static async Task<CookReceiptsResponse> CookViewAsync(PreppaDbContext db, long orderId, CookViewer viewer, CancellationToken cancellationToken)
+    private static async Task<CookReceiptsResponse> CookViewAsync(
+        PreppaDbContext db, long orderId, CookViewer viewer, TimeProvider time, CancellationToken cancellationToken)
     {
-        var order = (await CookOrderEndpoints.LoadAsync(db, [orderId], viewer, cancellationToken)).Single();
+        var order = (await CookOrderEndpoints.LoadAsync(db, [orderId], viewer, time, cancellationToken)).Single();
         var card = PaymentCard.Parse(await db.Cooks.AsNoTracking().Select(cook => cook.PaymentDetails).SingleAsync(cancellationToken));
         var rows = await db.PaymentReceipts.AsNoTracking().Where(receipt => receipt.OrderId == orderId)
             .OrderByDescending(receipt => receipt.Id).ToListAsync(cancellationToken);

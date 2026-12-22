@@ -105,19 +105,20 @@ public static class CookBotProfileEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>The cook's own text for <paramref name="key"/>, which <see cref="BotTexts"/> prefers to the shared one.</summary>
-    private static async Task SetTextAsync(
+    /// <summary>
+    /// The cook's own text for <paramref name="key"/>, which <see cref="BotTexts"/> prefers to the shared one. One atomic
+    /// statement: a cook without a bot has no bot lock, and two first saves at once are one row (raw SQL carries cook_id).
+    /// </summary>
+    private static Task SetTextAsync(
         PreppaDbContext db, long cookId, string key, Language language, string text, TimeProvider time, CancellationToken cancellationToken)
     {
-        var own = await db.MessageTemplates.SingleOrDefaultAsync(
-            template => template.Key == key && template.Lang == language && template.CookId == cookId, cancellationToken);
-        if (own is null)
-        {
-            db.MessageTemplates.Add(new MessageTemplate { Key = key, Lang = language, Text = text, CookId = cookId, CreatedAt = time.GetUtcNow() });
-        }
-        else
-        {
-            own.Text = text;
-        }
+        var code = language switch { Language.Ru => "ru", Language.En => "en", _ => "uz" };
+        return db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO message_templates (key, lang, text, cook_id, created_at)
+            VALUES ({key}, {code}, {text}, {cookId}, {time.GetUtcNow()})
+            ON CONFLICT (key, lang, cook_id) DO UPDATE SET text = EXCLUDED.text
+            """,
+            cancellationToken);
     }
 }

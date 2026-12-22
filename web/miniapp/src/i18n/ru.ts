@@ -235,6 +235,7 @@ export const ru: Record<MessageKey, string> = {
   code_sold_out: 'Не хватает порций',
   code_menu_not_open: 'Меню не принимает заказы',
   code_order_not_editable: 'Заказ уже нельзя изменить',
+  code_menu_finished: 'Это меню завершено, это действие уже недоступно',
   code_order_address_locked: 'После закрытия приёма адрес изменить нельзя',
   code_card_invalid: 'Неверный номер карты: проверьте 16 цифр',
   code_reason_too_long: 'Причина — не длиннее 200 символов',

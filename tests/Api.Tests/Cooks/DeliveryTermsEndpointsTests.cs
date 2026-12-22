@@ -61,6 +61,30 @@ public sealed class DeliveryTermsEndpointsTests(ApiPostgresFixture fixture)
         }
     }
 
+    /// <summary>The first save sent twice at once (a double tap): one row per cook, and the later save's values stay in it.</summary>
+    [Fact]
+    public async Task FirstSave_TwiceAtOnce_BothSucceed()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        await using var other = await HeldTransaction.BeginAsync(fixture.Services, db =>
+        {
+            var terms = DeliveryTerms.Default(api.Cook.CookId);
+            terms.FixedFee = 7_000;
+            db.DeliveryTerms.Add(terms);
+            return Task.CompletedTask;
+        });
+
+        var save = api.Client.PutAsJsonAsync("/api/cook/delivery", Distance(), CookApi.Json, Ct);
+        await other.WaitUntilBlockingAsync(save);
+        await other.CommitAsync();
+        using var response = await save;
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var saved = await response.Content.ReadFromJsonAsync<DeliveryTermsResponse>(CookApi.Json, Ct);
+        Assert.Equal((DeliveryMode.Distance, 0L, 10_000L, true), (saved!.Mode, saved.FixedFee, saved.BaseFee, saved.Configured));
+        Assert.Equal(saved, await api.GetAsync<DeliveryTermsResponse>("/api/cook/delivery"));
+    }
+
     [Fact]
     public async Task EachCookSeesOnlyTheirOwnTerms()
     {

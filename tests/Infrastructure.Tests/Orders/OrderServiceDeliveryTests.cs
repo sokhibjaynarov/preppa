@@ -165,6 +165,73 @@ public sealed class OrderServiceDeliveryTests(PostgresFixture fixture)
         Assert.Equal((12_000L, (decimal?)null), (result.Order!.DeliveryFee, result.Order.DeliveryKm));
     }
 
+    /// <summary>The cook corrects only the typed fee: it is saved, and the total with it.</summary>
+    [Fact]
+    public async Task TypedFee_CorrectedAlone_IsSaved()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct);
+        await SetTermsAsync(seed, Distance);
+        var typed = await OrderSeed.AddPersonalAddressAsync(fixture, seed.CookId, seed.Customers[0], Ct, withPoint: false);
+        var placed = await CookPlaceAsync(seed, typed, manualFee: 1_500);
+        Assert.Equal((1_500L, 31_500L), (placed.Order!.DeliveryFee, placed.Order.Total));
+
+        var corrected = await CookChangeAsync(seed, placed.Order.Id, typed, lines: [(seed.PlovItemId, 1)], manualFee: 15_000);
+
+        Assert.Null(corrected.Error);
+        Assert.Equal((15_000L, 45_000L), (corrected.Order!.DeliveryFee, corrected.Order.Total));
+        Assert.Equal((OrderFulfillment.Delivery, (long?)typed), (corrected.Order.Fulfillment, corrected.Order.AddressId));
+    }
+
+    /// <summary>
+    /// A typed fee counts only where the fee is typed at all (distance terms, no map point). Everywhere else, and when the
+    /// typed fee is the one the order has, the frozen fee stays whatever the terms say today.
+    /// </summary>
+    [Fact]
+    public async Task TypedFee_ThatDoesNotCount_OrDidNotChange_LeavesTheFrozenFee()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct);
+        var shared = await CookPlaceAsync(seed, seed.AddressId, manualFee: null);
+        Assert.Equal(5_000, shared.Order!.DeliveryFee);
+
+        // Fixed terms: the fee is the cook's fixed one, a typed fee is ignored and today's terms are not taken either.
+        await SetTermsAsync(seed, terms => terms.FixedFee = 9_000);
+        var fixedTerms = await CookChangeAsync(seed, shared.Order.Id, seed.AddressId, lines: [(seed.PlovItemId, 1)], manualFee: 1_000);
+        Assert.Equal((5_000L, 35_000L), (fixedTerms.Order!.DeliveryFee, fixedTerms.Order.Total));
+
+        // Distance terms and an address with a point: the fee comes from the distance, not from the keyboard.
+        await SetTermsAsync(seed, Distance);
+        var withPoint = await CookChangeAsync(seed, shared.Order.Id, seed.AddressId, lines: [(seed.PlovItemId, 1)], manualFee: 1_000);
+        Assert.Equal((5_000L, 35_000L), (withPoint.Order!.DeliveryFee, withPoint.Order.Total));
+
+        // No point: the form sends the order's own fee back when nobody touched it.
+        var typed = await OrderSeed.AddPersonalAddressAsync(fixture, seed.CookId, seed.Customers[0], Ct, withPoint: false);
+        var moved = await CookChangeAsync(seed, shared.Order.Id, typed, lines: [(seed.PlovItemId, 1)], manualFee: 1_500);
+        Assert.Equal((1_500L, 31_500L), (moved.Order!.DeliveryFee, moved.Order.Total));
+        var untouched = await CookChangeAsync(seed, shared.Order.Id, typed, lines: [(seed.PlovItemId, 1)], manualFee: 1_500);
+        Assert.Equal((1_500L, 31_500L), (untouched.Order!.DeliveryFee, untouched.Order.Total));
+        var noFeeSent = await CookChangeAsync(seed, shared.Order.Id, typed, lines: [(seed.PlovItemId, 2)]);
+        Assert.Equal((1_500L, 61_500L), (noFeeSent.Order!.DeliveryFee, noFeeSent.Order.Total));
+    }
+
+    /// <summary>After the close the fee is final: a typed one changes nothing.</summary>
+    [Fact]
+    public async Task TypedFee_AfterTheClose_IsIgnored()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct);
+        await SetTermsAsync(seed, Distance);
+        var typed = await OrderSeed.AddPersonalAddressAsync(fixture, seed.CookId, seed.Customers[0], Ct, withPoint: false);
+        var placed = await CookPlaceAsync(seed, typed, manualFee: 1_500);
+        await using (var db = fixture.CreateContext(seed.CookId))
+        {
+            await db.DailyMenus.Where(menu => menu.Id == seed.MenuId).ExecuteUpdateAsync(set => set.SetProperty(menu => menu.Status, MenuStatus.Closed), Ct);
+        }
+
+        var changed = await CookChangeAsync(seed, placed.Order!.Id, typed, lines: [(seed.PlovItemId, 1)], manualFee: 15_000);
+
+        Assert.Null(changed.Error);
+        Assert.Equal((1_500L, 31_500L), (changed.Order!.DeliveryFee, changed.Order.Total));
+    }
+
     [Fact]
     public async Task NoTermsRow_IsAFixedZeroFee()
     {
@@ -248,7 +315,8 @@ public sealed class OrderServiceDeliveryTests(PostgresFixture fixture)
             Ct);
     }
 
-    private async Task<OrderResult> CookChangeAsync(OrderSeed seed, long orderId, long? addressId, (long Item, int Qty)[] lines, bool pickup = false)
+    private async Task<OrderResult> CookChangeAsync(
+        OrderSeed seed, long orderId, long? addressId, (long Item, int Qty)[] lines, bool pickup = false, long? manualFee = null)
     {
         await using var db = fixture.CreateContext(seed.CookId);
         return await new OrderService(db, _clock).ChangeAsync(
@@ -256,6 +324,7 @@ public sealed class OrderServiceDeliveryTests(PostgresFixture fixture)
             new ChangeOrderRequest(addressId, [.. lines.Select(line => new OrderLine(line.Item, line.Qty))], OrderPaymentMethod.Cash, Comment: null)
             {
                 Pickup = pickup,
+                ManualDeliveryFee = manualFee,
             },
             Ct,
             allowClosedMenu: true,

@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Preppa.Api.Auth;
 using Preppa.Domain;
 using Preppa.Domain.Delivery;
@@ -62,8 +63,9 @@ public static class CookDeliveryEndpoints
         group.MapPut("delivery", async Task<Results<Ok<DeliveryTermsResponse>, ValidationProblem>> (
             DeliveryTermsRequest request, ClaimsPrincipal user, PreppaDbContext db, TimeProvider time, CancellationToken cancellationToken) =>
         {
-            var terms = await db.DeliveryTerms.FirstOrDefaultAsync(cancellationToken);
-            var candidate = terms ?? DeliveryTerms.Default(user.GetCookId());
+            // The request carries the whole terms, so they are checked before any row is read.
+            var cookId = user.GetCookId();
+            var candidate = DeliveryTerms.Default(cookId);
             Apply(candidate, request);
             var errors = DeliveryRules.Check(candidate);
             if (!Enum.IsDefined(request.Mode))
@@ -73,23 +75,40 @@ public static class CookDeliveryEndpoints
 
             if (errors.Count > 0)
             {
-                db.ChangeTracker.Clear();
                 return TypedResults.ValidationProblem(errors.ToDictionary(error => error.Key, error => new[] { error.Value }));
             }
 
-            var now = time.GetUtcNow();
-            candidate.ConfiguredAt ??= now;
-            candidate.UpdatedAt = now;
-            if (terms is null)
+            try
             {
-                db.DeliveryTerms.Add(candidate);
+                return TypedResults.Ok(ToResponse(await SaveAsync(db, cookId, request, time.GetUtcNow(), cancellationToken)));
             }
-
-            await db.SaveChangesAsync(cancellationToken);
-            return TypedResults.Ok(ToResponse(candidate));
+            catch (DbUpdateException error) when (error.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            {
+                // Two first saves at once (a double tap, two devices): the other one's row is there now, this save goes into it.
+                db.ChangeTracker.Clear();
+                return TypedResults.Ok(ToResponse(await SaveAsync(db, cookId, request, time.GetUtcNow(), cancellationToken)));
+            }
         });
 
         return endpoints;
+    }
+
+    /// <summary>Writes the request into the cook's one row, creating it on the first save.</summary>
+    private static async Task<DeliveryTerms> SaveAsync(
+        PreppaDbContext db, long cookId, DeliveryTermsRequest request, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var terms = await db.DeliveryTerms.FirstOrDefaultAsync(cancellationToken);
+        if (terms is null)
+        {
+            terms = DeliveryTerms.Default(cookId);
+            db.DeliveryTerms.Add(terms);
+        }
+
+        Apply(terms, request);
+        terms.ConfiguredAt ??= now;
+        terms.UpdatedAt = now;
+        await db.SaveChangesAsync(cancellationToken);
+        return terms;
     }
 
     internal static DeliveryTermsResponse ToResponse(DeliveryTerms terms) => new(
