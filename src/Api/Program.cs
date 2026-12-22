@@ -78,6 +78,7 @@ app.UseNoStoreForApi();
 // Empty 4xx responses (401, 403, 404) get a generic ProblemDetails body: no failure reason.
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseStrictQuery();
 app.UseCourierHeaders();
 app.UsePayHeaders();
 app.UseAuthentication();

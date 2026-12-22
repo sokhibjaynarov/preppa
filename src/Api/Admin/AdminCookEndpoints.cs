@@ -291,8 +291,8 @@ public static partial class AdminCookEndpoints
         TimeProvider time,
         CancellationToken cancellationToken)
     {
-        name = name?.Trim() ?? "";
-        district = district?.Trim() ?? "";
+        name = SingleLine.Of(name) ?? "";
+        district = SingleLine.Of(district) ?? "";
         var errors = new Dictionary<string, string[]>();
         if (name.Length is 0 or > BotProfileLimits.Name)
         {

@@ -930,7 +930,7 @@ Hangfire'da eng qisqa takrorlanish 1 daqiqa, shuning uchun UpdateMenuPosts va Pu
 - **Pul**: butun so'm, `bigint`; kasr sonlar ishlatilmaydi.
 - **Takroriy so'rov**: buyurtma `client_request_id` (UUID) bilan yuboriladi, takroriy so'rov o'sha buyurtmani qaytaradi (parallel kelgan takroriy so'rov ham; oxirgi porsiyani birinchi so'rov olgan bo'lsa ham "tugadi" emas, o'sha buyurtma). Shu mijozning shu menyudagi boshqa `client_request_id` bilan kelgan ikkinchi buyurtmasi 409 oladi ("Mijoz Mini App'i" → "Qoidalar").
 - **Bir vaqtda ikki saqlash** (qo'sh bosish, ikki qurilma): yetkazish shartlari, guruh sozlamasi va bot matni birinchi marta parallel saqlansa ham ikkala so'rov o'tadi; qator bitta, keyingisining qiymatlari qoladi.
-- **Buzuq so'rov**: JSON ro'yxatidagi `null` element va matndagi NUL belgisi (`\u0000`) hamma endpoint'da 400 oladi, 500 emas: qoida bitta joyda, JSON o'qilganda.
+- **Buzuq so'rov**: JSON ro'yxatidagi `null` element va matndagi NUL belgisi (`\u0000`) hamma endpoint'da 400 oladi, 500 emas: qoida bitta joyda, JSON o'qilganda (`StrictJson`). Query'dagi NUL (`%00`, masalan mijoz qidiruvida) ham shunday (`StrictQuery`).
 - **Porsiya limiti** bitta atomik so'rov bilan: `UPDATE daily_menu_items SET sold_count = sold_count + @qty WHERE id = @id AND (portion_limit IS NULL OR sold_count + @qty <= portion_limit)`. 0 qator o'zgarsa, taom "tugadi". Set sotilganda bitta buyurtma o'zgarishining hamma qatorlari (set, uning taomlari, alohida taomlar) `menu_item_id` bo'yicha qo'shilib, id tartibida shu so'rov bilan olinadi ("Setlar" → "Porsiya hisobi").
 - **Deadline** serverda tekshiriladi; Mini App'dagi taymer faqat ko'rsatish uchun.
 - **Tranzaksiyalar**: buyurtma, uning qatorlari va `sold_count` bitta tranzaksiyada; deadline yopish va ledger ham bitta tranzaksiyada (har bir menyu uchun alohida).
@@ -1047,7 +1047,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Kechki hisobot 21:00 da keladi, 0 buyurtmali oshpazlar alohida belgilangan. (8-qadam)
 - [ ] GenerateInvoices ikki marta ishga tushsa, dublikat hisob-faktura yaratilmaydi. (11-qadam)
 - [ ] Bitta buzilgan menyu boshqa menyularni yopishga xalaqit bermaydi; 3 marta ketma-ket yopilmagan menyu haqida owner ogohlantiriladi. (7-qadam)
-- [ ] Ro'yxatida `null` yoki matnida NUL belgisi bor so'rov (oshpaz va mijoz API'si) 400 oladi, 500 emas; yangi so'rov turi ham testga avtomatik tushadi. (audit, 2026-12-22)
+- [ ] Ro'yxatida `null` yoki matnida (query'da ham) NUL belgisi bor so'rov (oshpaz va mijoz API'si) 400 oladi, 500 emas; yangi so'rov turi ham testga avtomatik tushadi. (audit, 2026-12-22)
 - [ ] Buyurtma o'z menyusining sanasi hisobiga tushadi; `created_at`ga asoslangan hisoblar (masalan, to'lovlar) Toshkent kuni bo'yicha.
 
 **Super-admin panel** (14-qadam)
