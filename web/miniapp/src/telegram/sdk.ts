@@ -152,6 +152,12 @@ function isMainButtonAvailable(): boolean {
   }
 }
 
+/** A broken screen can leave Telegram's buttons on the phone with nobody listening: `main` only, or `all` with the back one. */
+export function hideNativeButtons(which: 'main' | 'all'): void {
+  attempt(() => mainButton.setParams({ isVisible: false }))
+  if (which === 'all') attempt(() => backButton.hide())
+}
+
 /**
  * Asks Telegram to share the user's phone with the bot (`requestPhoneAccess`): Telegram then sends the user's own
  * contact to the bot's chat, and the bot webhook verifies it. The result here proves nothing; 'unavailable' outside

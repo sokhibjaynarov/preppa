@@ -1,5 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import type { ApiClient } from '../api/client.ts'
+import { ErrorBoundary } from '../errors/ErrorBoundary.tsx'
 import { currentLanguage, setLanguage, t } from '../i18n/index.ts'
 import type { Language, MessageKey } from '../i18n/index.ts'
 import { useBackButton } from '../telegram/sdk.ts'
@@ -178,7 +179,9 @@ export function CookApp({
                 </Button>
               </div>
             )}
-            <Suspense fallback={<Loading />}>{screenFor(route)}</Suspense>
+            <ErrorBoundary level="screen" resetKey={route} route={`/cook/${route.name}`}>
+              <Suspense fallback={<Loading />}>{screenFor(route)}</Suspense>
+            </ErrorBoundary>
           </main>
           {!isFormRoute(route) && (
             <TabBar

@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import type { ApiClient } from '../api/client.ts'
+import { ErrorBoundary } from '../errors/ErrorBoundary.tsx'
 import { currentLanguage, setLanguage, t } from '../i18n/index.ts'
 import type { Language, MessageKey } from '../i18n/index.ts'
 import { useBackButton } from '../telegram/sdk.ts'
@@ -152,7 +153,9 @@ export function CustomerApp({ api, launch, botId, preview = false, onExitPreview
           )}
           <CookHeader />
           <main className="mx-auto max-w-160 px-4 pt-[calc(1rem+var(--app-top))] pb-[calc(88px+env(safe-area-inset-bottom))]">
-            <Suspense fallback={<Loading />}>{screenFor(route)}</Suspense>
+            <ErrorBoundary level="screen" resetKey={route} route={`/customer/${route.name}`}>
+              <Suspense fallback={<Loading />}>{screenFor(route)}</Suspense>
+            </ErrorBoundary>
           </main>
           {route.name !== 'address-form' && (
             <TabBar

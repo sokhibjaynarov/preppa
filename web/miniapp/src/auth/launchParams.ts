@@ -1,4 +1,5 @@
 import { retrieveLaunchParams, retrieveRawInitData } from '@tma.js/sdk-react'
+import { keepOneTimePage } from '../errors/chunks.ts'
 
 /** `?b=<botId>` as a positive integer, otherwise null. */
 export function readBotId(search: string): number | null {
@@ -19,6 +20,7 @@ export function readImpersonationCode(): string | null {
   const params = new URLSearchParams(hash.slice(1))
   const code = params.get('imp')
   if (code === null) return null
+  keepOneTimePage()
   params.delete('imp')
   const rest = params.toString()
   window.history.replaceState(window.history.state, '', `${pathname}${search}${rest ? `#${rest}` : ''}`)
