@@ -211,7 +211,7 @@ export type InviteResponse = {
   expiresAt: string
 }
 
-/** Notes are capped on the server (`AdminCookEndpoints.MaxNotesLength`). */
+/** Notes are capped on the server (`AdminCookEdits.MaxNotesLength`). */
 export const MAX_NOTES_LENGTH = 2000
 export const MAX_TRIAL_EXTENSION_DAYS = 90
 

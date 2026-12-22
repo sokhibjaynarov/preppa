@@ -64,7 +64,7 @@ public static class CookBlockEndpoints
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await AdminCookEndpoints.LockCookAsync(db, id, cancellationToken);
+        await AdminCookEdits.LockCookAsync(db, id, cancellationToken);
         var cook = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).SingleOrDefaultAsync(row => row.Id == id, cancellationToken);
         if (cook is null)
         {
@@ -96,11 +96,11 @@ public static class CookBlockEndpoints
         await db.SaveChangesAsync(cancellationToken);
         if (block)
         {
-            await AdminCookEndpoints.UnscheduleMenusAsync(db, id, cancellationToken);
+            await AdminCookEdits.UnscheduleMenusAsync(db, id, cancellationToken);
         }
 
         await transaction.CommitAsync(cancellationToken);
-        return (await AdminCookEndpoints.GetAsync(id, user, stats, db, urls, cancellationToken)).Result switch
+        return (await AdminCookCard.GetAsync(id, user, stats, db, urls, cancellationToken)).Result switch
         {
             Ok<CookDetailResponse> ok => ok,
             _ => TypedResults.NotFound(),

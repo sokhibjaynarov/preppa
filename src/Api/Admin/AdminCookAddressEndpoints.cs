@@ -48,7 +48,7 @@ public static class AdminCookAddressEndpoints
         }
 
         var to = TashkentTime.Today(stats.Now);
-        var from = to.AddDays(-(AdminCookEndpoints.ActivityDays - 1));
+        var from = to.AddDays(-(AdminCookCard.ActivityDays - 1));
         var isOwner = PhoneMask.IsOwner(user);
 
         var addresses = db.Addresses.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking().Where(address => address.CookId == id);
@@ -82,7 +82,7 @@ public static class AdminCookAddressEndpoints
             .LongCountAsync(cancellationToken);
 
         return TypedResults.Ok(new CookAddressesResponse(
-            AdminCookEndpoints.ActivityDays,
+            AdminCookCard.ActivityDays,
             shared.Select(address =>
             {
                 var counts = orderCounts.GetValueOrDefault(address.Id);
