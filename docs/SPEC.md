@@ -909,7 +909,7 @@ Platformaning yuragi — deadline'ni yopadigan job. U har daqiqada ishlaydi va h
 | UpdateMenuPosts | Har 30 soniya (BackgroundService; menyu yopilganda darhol) | O'zgargan menyular postidagi hisoblagichni yangilaydi; yopilgan menyu postini "Qabul yopildi" qiladi; har aylanish davomiyligi o'lchanadi (15-qadam, pastda) | Faqat o'zgarish bo'lsa; yopilish bir marta (`closed_shown_at`) |
 | NightlyOwnerReport | Har kuni 21:00 (`settings.nightly_report_time`; Hangfire har daqiqa tekshiradi) | Owner-botga hisobot | Sana bo'yicha bir marta (`alert_key`) |
 | GenerateInvoices (11-qadam) | Har kuni 03:00 (o'tgan oy uchun; amalda 1-sanada yaratadi, tushib qolsa keyingi kuni) | Oshpazlarga hisob-faktura. Bittasida xato bo'lsa qolganlari davom etadi, keyin job "Failed" bo'lib tugaydi va owner'larga xabar boradi | unique (cook\_id, period\_start) |
-| TrialAndDueChecks (11-qadam) | Har kuni 09:00 | Sinov va to'lov muddatlari, holat o'tishlari | Har bir o'tish bir marta |
+| TrialAndDueChecks (11-qadam) | Har kuni 09:00 | Sinov va to'lov muddatlari, holat o'tishlari. Bitta oshpazda xato bo'lsa qolganlari tekshiriladi, keyin job "Failed" bo'lib tugaydi (Monitoring ko'rsatadi) va keyingi yurish qolganini bajaradi | Har bir o'tish bir marta |
 | WebhookHealthCheck | Har 5 daqiqa | `getWebhookInfo`, platforma boti va har bir faol oshpaz boti bo'yicha, natijani `webhook_checks`ga yozadi (14-qadam), muammo bo'lsa ogohlantirish. Topganini tuzatadi: boshqa manzilga qaragan webhook qayta o'rnatiladi, rad etilgan token bilan bot `token_revoked` bo'ladi, `has_main_web_app` qayta o'qiladi (oshpaz Main Mini App'ni BotFather'da keyin yoqqan bo'lishi mumkin) | Bot bo'yicha 30 daqiqada, boshqa manzilga qaragan webhook uchun 6 soatda bir marta (`alert_throttles`) |
 | RefreshStatsView | Har 5 daqiqa | `REFRESH MATERIALIZED VIEW CONCURRENTLY` | — |
 | CleanupExpiredLinks | Har kuni 04:00 | Eskirgan taklif havolalarini o'chiradi; eskirgan kuryer havolasini o'chirmaydi, tokenini bekor qiladi (`token` = NULL, `revoked_at`) | — |
@@ -1064,6 +1064,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Kechki hisobot 21:00 da keladi, 0 buyurtmali oshpazlar alohida belgilangan. (8-qadam)
 - [ ] GenerateInvoices ikki marta ishga tushsa, dublikat hisob-faktura yaratilmaydi. (11-qadam)
 - [ ] Bitta oshpazning hisob-fakturasi xato bersa qolganlarniki yaratiladi, job "Failed" bo'ladi (sababida faqat oshpaz id'lari), owner'lar 6 soatda ko'pi bilan bir marta xabar oladi; qayta ishga tushirish faqat yetishmaganini yaratadi. (audit, 2026-12-22)
+- [ ] TrialAndDueChecks'da bitta oshpaz xato bersa qolganlari tekshiriladi, job "Failed" bo'ladi (sababida faqat oshpaz id'lari), keyingi yurish xato bergan oshpazni ham bajaradi va hech kim ikkinchi xabar olmaydi. (audit, 2026-12-22)
 - [ ] `churned` oshpazning menyusi e'lon qilinsa (oldindan rejalashtirilgani ochilganda ham) owner'lar 7 kunda ko'pi bilan bir marta xabar oladi, holat o'zi o'zgarmaydi. (audit, 2026-12-22)
 - [ ] Uzoq (30 daqiqadan ortiq ham) ishlagan job o'zi bilan yonma-yon ikkinchi marta boshlanmaydi. (audit, 2026-12-22)
 - [ ] Topshirib olingan oshpaz shu paytdan faol hisoblanadi: 30 kundan oldin yaratilgan bo'lsa ham, topshirishdan keyingi ertalab `churned` bo'lmaydi. (audit, 2026-12-22)
