@@ -72,12 +72,7 @@ public static class CookBotProfileEndpoints
         var steps = new List<BotSetupStepKind>();
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var bot = await db.CookBots.FirstOrDefaultAsync(cancellationToken);
-        if (bot is not null)
-        {
-            await setup.LockAsync(bot.BotId, cancellationToken);
-        }
-
+        var bot = await setup.LockedBotAsync(cookId, cancellationToken);
         if (name is not null)
         {
             var cook = await db.Cooks.SingleAsync(candidate => candidate.Id == cookId, cancellationToken);
