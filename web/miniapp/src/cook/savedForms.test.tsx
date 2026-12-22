@@ -42,6 +42,32 @@ describe('a form opened again shows what was saved', () => {
     expect(await screen.findByLabelText("Mas'ul telefoni")).toHaveValue('+998901234567')
   })
 
+  it('settings, also when the cook leaves before the reload answers', async () => {
+    const user = userEvent.setup()
+    const settings = {
+      displayName: 'Malika opa', photoUrl: null, district: 'Chilonzor', workDays: [1], defaultDeadline: '11:00:00',
+      defaultDeliveryFrom: null, defaultDeliveryTo: null, cardNumber: null, cardHolder: null, language: 'uz', notifyEachOrder: false,
+      subscription: { status: 'active', trialEndsAt: null, planName: null, monthlyPrice: null, perOrderPrice: null }, bot: null,
+    }
+    let saved = false
+    const { api } = fakeApi({
+      // After the save the reload never answers.
+      'GET /api/cook/settings': () => (saved ? new Promise(() => {}) : settings),
+      'GET /api/cook/delivery': { configured: false },
+      'PUT /api/cook/settings': (body: unknown) => {
+        saved = true
+        return { ...settings, ...(body as object) }
+      },
+    })
+    renderCached(api, [{ name: 'more' }, { name: 'settings' }])
+    await user.type(await screen.findByLabelText('Karta egasi'), 'Malika Karimova')
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+    await user.click(screen.getByRole('button', { name: 'Orqaga' }))
+    await user.click(await screen.findByRole('button', { name: 'Sozlamalar' }))
+
+    expect(await screen.findByLabelText('Karta egasi')).toHaveValue('Malika Karimova')
+  })
+
   it("a draft menu's edit", async () => {
     const user = userEvent.setup()
     const draft = menu()

@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { Group, Language } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
@@ -9,12 +10,20 @@ import { useApi, useNavigation } from '../routes.ts'
 
 function GroupForm({ group }: { group: Group }) {
   const api = useApi()
+  const client = useQueryClient()
   const navigation = useNavigation()
   const addresses = useAddresses()
   const [language, setLanguage] = useState<Language>(group.language)
   const [addressIds, setAddressIds] = useState<number[]>(group.addressIds)
+  // The answer goes into the cache at once, not after the reload: a form opened again meanwhile must not show (and
+  // then save back) the old values.
+  const put = async () => {
+    const saved = await api.put<Group>(`/api/cook/groups/${group.id}`, { language, addressIds })
+    client.setQueryData<Group[]>(keys.groups, (groups) => groups?.map((other) => (other.id === saved.id ? saved : other)))
+    return saved
+  }
   const save = useSave(
-    () => api.put<Group>(`/api/cook/groups/${group.id}`, { language, addressIds }),
+    put,
     [keys.groups],
     () => navigation.back(),
     { done: 'saved' },

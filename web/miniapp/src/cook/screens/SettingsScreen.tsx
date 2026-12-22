@@ -27,11 +27,16 @@ function botLine(bot: NonNullable<CookSettings['bot']>): string {
 
 function BotProfile({ settings }: { settings: CookSettings }) {
   const api = useApi()
+  const client = useQueryClient()
   const [name, setName] = useState(settings.displayName)
   const [description, setDescription] = useState('')
   const [done, setDone] = useState(false)
   const save = useSave(
-    () => api.patch('/api/cook/bot-profile', { name: name.trim(), description: description.trim() || null }),
+    async () => {
+      await api.patch('/api/cook/bot-profile', { name: name.trim(), description: description.trim() || null })
+      // The answer is empty: the name that was sent is what the settings now read.
+      client.setQueryData<CookSettings>(keys.settings, (current) => current && { ...current, displayName: name.trim() })
+    },
     [keys.settings],
     () => setDone(true),
     { done: 'saved' },
@@ -104,7 +109,14 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
     notifyEachOrder,
   })
 
-  const save = useSave(() => api.put<CookSettings>('/api/cook/settings', input()), [keys.settings], undefined, { done: 'saved' })
+  // The answer goes into the cache at once, not after the reload: a form opened again meanwhile must not show (and
+  // then save back) the old values.
+  const put = async () => {
+    const saved = await api.put<CookSettings>('/api/cook/settings', input())
+    client.setQueryData(keys.settings, saved)
+    return saved
+  }
+  const save = useSave(put, [keys.settings], undefined, { done: 'saved' })
   // The stored number (perhaps saved before the Luhn check) is not judged again, like on the server.
   const problem = card === storedCard ? null : cardProblem(card)
   const check = useFormCheck({

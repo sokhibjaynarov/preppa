@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { DeliveryMode, DeliveryPoint, DeliveryTerms, DeliveryTermsInput } from '../../api/types.ts'
 import { customerView, summaryLines } from '../../delivery/terms.ts'
@@ -45,6 +46,20 @@ type Typed = {
   pointOn: boolean
   pickupPoint: DeliveryPoint | null
   asked?: Point
+}
+
+/** The typing kept while the bot's chat was open; null without one. One that cannot be read is dropped. */
+function readDraft(): Partial<Typed> | null {
+  const stored = peekDraft('delivery')
+  if (!stored) return null
+  try {
+    const typed: unknown = JSON.parse(stored.values.form ?? '')
+    if (typeof typed === 'object' && typed !== null) return typed as Partial<Typed>
+  } catch {
+    // Dropped below.
+  }
+  clearDraft('delivery')
+  return null
 }
 
 /** The form as the saved terms fill it. */
@@ -98,11 +113,12 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
   // The bot fallback messages the cook's own chat, not the admin acting as the cook.
   const impersonating = useImpersonation() !== null
   // Typing saved before the bot's chat opened (the map fallback) comes back, once.
-  const [draft] = useState(() => peekDraft('delivery'))
+  const [draft] = useState(readDraft)
   useEffect(() => {
     if (draft) clearDraft('delivery')
   }, [draft])
-  const [start] = useState<Typed>(() => (draft ? (JSON.parse(draft.values.form!) as Typed) : typedFrom(initial)))
+  // Over the saved terms: a draft written by the previous release may lack a newer field.
+  const [start] = useState<Typed>(() => ({ ...typedFrom(initial), ...draft }))
   const [mode, setMode] = useState(start.mode)
   const [fixedFee, setFixedFee] = useState(start.fixedFee)
   const [baseFee, setBaseFee] = useState(start.baseFee)
@@ -137,17 +153,19 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
   })
 
   const conditions = mode !== 'free' && freeOn
-  // The fee of a way that is not chosen is not on the screen: it keeps what was saved unless a good one was typed.
-  const feeToSend = (typed: string, saved: number) => {
+  // A field of a way that is not chosen is not on the screen: what was typed there goes only when it passes its own
+  // check, or the server would refuse a field the cook cannot see.
+  const feeToSend = (typed: string, saved: number, shown: boolean, max: number) => {
     const value = toNumber(typed)
-    return value === null || Number.isNaN(value) ? saved : value
+    return shown || (value !== null && numberProblem(value, { max }) === null) ? (value ?? saved) : saved
   }
+  const typedRadius = toKm(radius)
   const input: DeliveryTermsInput = {
     mode,
-    fixedFee: feeToSend(fixedFee, initial.fixedFee),
-    baseFee: feeToSend(baseFee, initial.baseFee),
-    perKmFee: feeToSend(perKm, initial.perKmFee),
-    maxRadiusKm: toKm(radius),
+    fixedFee: feeToSend(fixedFee, initial.fixedFee, mode === 'fixed', limits.fee),
+    baseFee: feeToSend(baseFee, initial.baseFee, mode === 'distance', limits.fee),
+    perKmFee: feeToSend(perKm, initial.perKmFee, mode === 'distance', limits.perKmFee),
+    maxRadiusKm: mode === 'distance' || kmProblem(typedRadius, limits.km) === null ? typedRadius : initial.maxRadiusKm,
     kitchen,
     freeFromSubtotal: conditions ? toNumber(freeSum) : null,
     freeFromPortions: conditions ? toNumber(freePortions) : null,
@@ -155,7 +173,15 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
     pickup: { enabled: pickupOn, text: text(pickupText), landmark: text(landmark), note: text(note), point: pickupOn && pointOn ? pickupPoint : null },
   }
 
-  const save = useSave(() => api.put<DeliveryTerms>('/api/cook/delivery', input), [keys.delivery, keys.start], () => clearDraft('delivery'))
+  const client = useQueryClient()
+  // The answer goes into the cache at once, not after the reload: a form opened again meanwhile must not show (and
+  // then save back) the old values.
+  const put = async () => {
+    const saved = await api.put<DeliveryTerms>('/api/cook/delivery', input)
+    client.setQueryData(keys.delivery, saved)
+    return saved
+  }
+  const save = useSave(put, [keys.delivery, keys.start], () => clearDraft('delivery'))
   const feeProblem = (shown: boolean, typed: string, max: number) =>
     shown ? numberProblem(toNumber(typed), { max, required: t('priceRequired') }) : null
   const noCondition = input.freeFromSubtotal === null && input.freeFromPortions === null && input.freeWithinKm === null
