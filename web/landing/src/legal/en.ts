@@ -1,7 +1,7 @@
 import type { LegalTexts } from './types.ts'
 
 export const en: LegalTexts = {
-  updated: 'Date of this text: 22 December 2026',
+  updated: 'Date of this text: 23 December 2026',
   operatorHeading: 'Who runs Preppa',
   operator: 'Operator',
   stir: 'TIN (STIR)',
@@ -98,7 +98,10 @@ export const en: LegalTexts = {
         heading: 'Seeing, correcting and deleting',
         paragraphs: [
           'You see your orders and addresses in the Mini App, and change your name, language, addresses and reminder there. A deleted address is no longer shown to you but stays in the history of earlier orders.',
-          'To change your phone number, get a copy of your data or ask for it to be deleted, write to the contact below. On request the profile is anonymised, the order history stays with its amounts and receipt photos are deleted at once. Data leaves the backups when they expire.',
+          'You delete your data yourself: in the Mini App of any cook you order from, with the “Delete my data” button at the very bottom of the “Profile” page. The name, phone number, Telegram ID, username, personal addresses, comments and receipt photos are deleted at all cooks at once.',
+          'Before that there must be no order still to be handed over, no unpaid amount, no cash that a courier took and the cook has not confirmed, and no receipt the cook has not looked at. If you are a cook yourself, your cook’s account stays. The data of a customer who does not use Telegram is deleted by the cook who added them: ask that cook.',
+          'The cook keeps the order history with its amounts, without your name. Messages delivered in Telegram stay in the cook’s chat; their copies on the server are deleted after 30 days. Each encrypted backup is kept for up to 30 days, and after that the data is gone from it too.',
+          'To change your phone number or get a copy of your data, write to the contact below.',
         ],
       },
     ],

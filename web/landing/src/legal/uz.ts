@@ -1,7 +1,7 @@
 import type { LegalTexts } from './types.ts'
 
 export const uz: LegalTexts = {
-  updated: 'Matn sanasi: 2026-yil 22-dekabr',
+  updated: 'Matn sanasi: 2026-yil 23-dekabr',
   operatorHeading: 'Preppa’ni kim yuritadi',
   operator: 'Operator',
   stir: 'STIR',
@@ -102,7 +102,10 @@ export const uz: LegalTexts = {
         heading: 'Koʻrish, tuzatish va oʻchirish',
         paragraphs: [
           'Buyurtmalaringiz va manzillaringizni Mini App’da koʻrasiz; ism, til, manzillar va eslatmani oʻsha yerda oʻzgartirasiz. Oʻchirilgan manzil sizga koʻrinmaydi, lekin eski buyurtmalar tarixida qoladi.',
-          'Telefonni oʻzgartirish, maʼlumotlaringiz nusxasini olish yoki ularni oʻchirishni soʻrash uchun quyidagi aloqa orqali yozing. Soʻrov boʻyicha profil anonimlashtiriladi, buyurtmalar tarixi summalari bilan qoladi, chek rasmlari darhol oʻchiriladi. Zaxira nusxalaridan maʼlumot nusxalar muddati tugashi bilan yoʻqoladi.',
+          'Maʼlumotlaringizni oʻzingiz oʻchirasiz: oʻzingiz buyurtma beradigan istalgan oshpazning Mini App’ida, “Profil” sahifasining eng pastidagi “Maʼlumotlarimni oʻchirish” tugmasi bilan. Ism, telefon, Telegram identifikatori, foydalanuvchi nomi, shaxsiy manzillar, izohlar va chek rasmlari hamma oshpazda birdaniga oʻchadi.',
+          'Bundan oldin topshirilmagan buyurtma, toʻlanmagan summa, kuryer olgan, lekin oshpaz tasdiqlamagan naqd pul va oshpaz koʻrmagan chek qolmasligi kerak. Oʻzingiz ham oshpaz boʻlsangiz, oshpazlik hisobingiz qoladi. Telegram’dan foydalanmaydigan mijozning maʼlumotini uni qoʻshgan oshpaz oʻchiradi: undan soʻrang.',
+          'Buyurtmalar tarixi oshpazda ismsiz, summalari bilan qoladi. Telegram’da yetkazilgan xabarlar oshpazning chatida qoladi, ularning serverdagi nusxalari 30 kundan keyin oʻchadi. Har bir shifrlangan zaxira nusxasi 30 kungacha saqlanadi, shundan keyin maʼlumot undan ham yoʻqoladi.',
+          'Telefonni oʻzgartirish yoki maʼlumotlaringiz nusxasini olish uchun quyidagi aloqa orqali yozing.',
         ],
       },
     ],
