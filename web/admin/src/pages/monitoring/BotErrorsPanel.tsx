@@ -20,14 +20,16 @@ type IsoDate = `${number}${number}${number}${number}-${number}${number}-${number
 
 type ErrorRow = BotError & { key: string } & Record<string, unknown>
 
-const columns = withColumnFloor<ErrorRow>([
-  { key: 'createdAt', header: t('errors.col.time'), renderCell: (row) => formatDateTime(row.createdAt) },
-  { key: 'cookName', header: t('errors.col.cook'), renderCell: (row) => row.cookName ?? t('errors.platform') },
-  { key: 'botId', header: t('errors.col.bot') },
-  { key: 'method', header: t('errors.col.method') },
-  { key: 'errorCode', header: t('errors.col.code'), renderCell: (row) => (row.errorCode === null ? '—' : String(row.errorCode)) },
-  { key: 'description', header: t('errors.col.description'), width: proportional(3, { minWidth: 260 }), renderCell: (row) => orDash(row.description) },
-])
+function columns() {
+  return withColumnFloor<ErrorRow>([
+    { key: 'createdAt', header: t('errors.col.time'), renderCell: (row) => formatDateTime(row.createdAt) },
+    { key: 'cookName', header: t('errors.col.cook'), renderCell: (row) => row.cookName ?? t('errors.platform') },
+    { key: 'botId', header: t('errors.col.bot') },
+    { key: 'method', header: t('errors.col.method') },
+    { key: 'errorCode', header: t('errors.col.code'), renderCell: (row) => (row.errorCode === null ? '—' : String(row.errorCode)) },
+    { key: 'description', header: t('errors.col.description'), width: proportional(3, { minWidth: 260 }), renderCell: (row) => orDash(row.description) },
+  ])
+}
 
 type Props = {
   /** Limits the list to one cook (the cook card's tab). */
@@ -102,7 +104,7 @@ export function BotErrorsPanel({ cookId, hasFilters = false, tableLabel = t('err
               <Text type="supporting" color="secondary" aria-live="polite">
                 {t('errors.count', { count: data.total })}
               </Text>
-              <Table<ErrorRow> data={rows} columns={columns} idKey="key" hasHover aria-label={tableLabel} />
+              <Table<ErrorRow> data={rows} columns={columns()} idKey="key" hasHover aria-label={tableLabel} />
               {data.total > PAGE_SIZE && (
                 <Pagination page={page} totalItems={data.total} pageSize={PAGE_SIZE} onChange={setPage} />
               )}

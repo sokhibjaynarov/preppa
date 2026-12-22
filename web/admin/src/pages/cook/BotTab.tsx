@@ -32,66 +32,70 @@ import { mutationErrorTitle } from './mutationErrors.ts'
 type StepRow = BotSetupStep & Record<string, unknown>
 type GroupRow = CookGroup & Record<string, unknown>
 
-const stepColumns = withColumnFloor<StepRow>([
-  { key: 'kind', header: t('bot.setup.col.step'), renderCell: (step) => setupStepLabel(step.kind) },
-  {
-    key: 'done',
-    header: t('bot.setup.col.state'),
-    renderCell: (step) => (
-      <Badge variant={step.done ? 'success' : 'warning'} label={t(step.done ? 'bot.setup.done' : 'bot.setup.open')} />
-    ),
-  },
-  { key: 'lastError', header: t('bot.setup.col.error'), renderCell: (step) => orDash(step.lastError) },
-])
+function stepColumns() {
+  return withColumnFloor<StepRow>([
+    { key: 'kind', header: t('bot.setup.col.step'), renderCell: (step) => setupStepLabel(step.kind) },
+    {
+      key: 'done',
+      header: t('bot.setup.col.state'),
+      renderCell: (step) => (
+        <Badge variant={step.done ? 'success' : 'warning'} label={t(step.done ? 'bot.setup.done' : 'bot.setup.open')} />
+      ),
+    },
+    { key: 'lastError', header: t('bot.setup.col.error'), renderCell: (step) => orDash(step.lastError) },
+  ])
+}
 
-const groupColumns = withColumnFloor<GroupRow>([
-  { key: 'title', header: t('bot.groups.col.title') },
-  {
-    key: 'memberCount',
-    header: t('bot.groups.col.members'),
-    align: 'end',
-    renderCell: (group) => <Text hasTabularNumbers>{group.memberCount === null ? '—' : formatNumber(group.memberCount)}</Text>,
-  },
-  {
-    key: 'botStatus',
-    header: t('bot.groups.col.bot'),
-    renderCell: (group) => (
-      <VStack gap={1}>
-        <Badge variant={groupBotStatusVariant(group.botStatus)} label={groupBotStatusLabel(group.botStatus)} />
-        {group.botRemovedAt && (
-          <Text type="supporting" color="secondary">
-            {t('bot.groups.removedAt', { date: formatDateTime(group.botRemovedAt) })}
-          </Text>
-        )}
-      </VStack>
-    ),
-  },
-  { key: 'linkedAt', header: t('bot.groups.col.linkedAt'), renderCell: (group) => formatInstantDate(group.linkedAt) },
-  {
-    key: 'addressCount',
-    header: t('bot.groups.col.addresses'),
-    align: 'end',
-    renderCell: (group) => <Text hasTabularNumbers>{formatNumber(group.addressCount)}</Text>,
-  },
-  {
-    key: 'lastPost',
-    header: t('bot.groups.col.lastPost'),
-    renderCell: (group) =>
-      group.lastPost === null ? (
-        '—'
-      ) : (
+function groupColumns() {
+  return withColumnFloor<GroupRow>([
+    { key: 'title', header: t('bot.groups.col.title') },
+    {
+      key: 'memberCount',
+      header: t('bot.groups.col.members'),
+      align: 'end',
+      renderCell: (group) => <Text hasTabularNumbers>{group.memberCount === null ? '—' : formatNumber(group.memberCount)}</Text>,
+    },
+    {
+      key: 'botStatus',
+      header: t('bot.groups.col.bot'),
+      renderCell: (group) => (
         <VStack gap={1}>
-          <Badge variant={menuPostStatusVariant(group.lastPost.status)} label={menuPostStatusLabel(group.lastPost.status)} />
-          {group.lastPost.postedAt && <Text type="supporting">{formatDateTime(group.lastPost.postedAt)}</Text>}
-          {group.lastPost.error && (
+          <Badge variant={groupBotStatusVariant(group.botStatus)} label={groupBotStatusLabel(group.botStatus)} />
+          {group.botRemovedAt && (
             <Text type="supporting" color="secondary">
-              {group.lastPost.error}
+              {t('bot.groups.removedAt', { date: formatDateTime(group.botRemovedAt) })}
             </Text>
           )}
         </VStack>
       ),
-  },
-])
+    },
+    { key: 'linkedAt', header: t('bot.groups.col.linkedAt'), renderCell: (group) => formatInstantDate(group.linkedAt) },
+    {
+      key: 'addressCount',
+      header: t('bot.groups.col.addresses'),
+      align: 'end',
+      renderCell: (group) => <Text hasTabularNumbers>{formatNumber(group.addressCount)}</Text>,
+    },
+    {
+      key: 'lastPost',
+      header: t('bot.groups.col.lastPost'),
+      renderCell: (group) =>
+        group.lastPost === null ? (
+          '—'
+        ) : (
+          <VStack gap={1}>
+            <Badge variant={menuPostStatusVariant(group.lastPost.status)} label={menuPostStatusLabel(group.lastPost.status)} />
+            {group.lastPost.postedAt && <Text type="supporting">{formatDateTime(group.lastPost.postedAt)}</Text>}
+            {group.lastPost.error && (
+              <Text type="supporting" color="secondary">
+                {group.lastPost.error}
+              </Text>
+            )}
+          </VStack>
+        ),
+    },
+  ])
+}
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -206,7 +210,7 @@ function BotSection({ bot, cookId }: { bot: CookBot; cookId: number }) {
       </Section>
 
       <Section id="cook-bot-setup" title={t('bot.setup')}>
-        <Table<StepRow> data={steps} columns={stepColumns} idKey="kind" hasHover aria-label={t('bot.setup.table')} />
+        <Table<StepRow> data={steps} columns={stepColumns()} idKey="kind" hasHover aria-label={t('bot.setup.table')} />
       </Section>
     </VStack>
   )
@@ -228,7 +232,7 @@ export function BotTab({ cookId }: { cookId: number }) {
             <Section id="cook-bot-groups" title={t('bot.groups')}>
               <Table<GroupRow>
                 data={groups}
-                columns={groupColumns}
+                columns={groupColumns()}
                 idKey="id"
                 hasHover
                 aria-label={t('bot.groups.table')}

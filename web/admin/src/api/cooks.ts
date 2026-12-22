@@ -51,7 +51,6 @@ export function usePlans() {
   return useQuery({
     queryKey: queryKeys.plans,
     queryFn: ({ signal }) => api.request<Plan[]>('/api/admin/plans', { signal }),
-    staleTime: 5 * 60_000,
   })
 }
 
@@ -116,6 +115,7 @@ export function useCreateCook() {
     onSuccess: (detail) => {
       queryClient.setQueryData(queryKeys.cook(detail.id), detail)
       void queryClient.invalidateQueries({ queryKey: queryKeys.cooks })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.plans })
     },
   })
 }
@@ -165,6 +165,8 @@ function useCookSaved(id: number) {
   return (detail: CookDetail) => {
     queryClient.setQueryData(queryKeys.cook(id), detail)
     void queryClient.invalidateQueries({ queryKey: queryKeys.cooks })
+    // A plan's cook count changes with a cook's plan.
+    void queryClient.invalidateQueries({ queryKey: queryKeys.plans })
     void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard })
   }
 }

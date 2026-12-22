@@ -144,7 +144,7 @@ describe('CookPage', () => {
     fireEvent.click(within(form).getByRole('button', { name: t('cook.edit.save') }))
 
     expect(await within(form).findByText(t('cook.edit.invalid'))).toBeInTheDocument()
-    expect(within(form).getByText('Lowercase letters, digits and _ only, up to 32.')).toBeInTheDocument()
+    expect(within(form).getByText(t('common.serverRejected', { detail: 'Lowercase letters, digits and _ only, up to 32.' }))).toBeInTheDocument()
   })
 
   it('extends the trial for the owner', async () => {

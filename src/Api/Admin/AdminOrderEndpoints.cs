@@ -38,6 +38,8 @@ public static class AdminOrderEndpoints
     public const int PageSize = 50;
     public const int MaxDays = 92;
 
+    private const string PickupKind = "pickup";
+
     private static readonly string[] Filters = [TenantFilter.Name];
 
     private static readonly Dictionary<string, OrderStatus> Statuses = new()
@@ -102,7 +104,9 @@ public static class AdminOrderEndpoints
 
         var status = ParseChoice(query.Status, "status", Statuses, errors);
         var paid = ParseChoice(query.Paid, "paid", PaidStatuses, errors);
-        var kind = ParseChoice(query.AddressKind, "addressKind", Kinds, errors);
+        // "pickup" is not a kind of address: such an order has none (its snapshot holds the cook's pickup place).
+        var pickupOnly = query.AddressKind == PickupKind;
+        var kind = pickupOnly ? null : ParseChoice(query.AddressKind, "addressKind", Kinds, errors);
         if (query.Page is < 1)
         {
             errors["page"] = ["page must be 1 or more."];
@@ -133,6 +137,11 @@ public static class AdminOrderEndpoints
             rows = rows.Where(order => order.PaidStatus == wantedPaid);
         }
 
+        if (pickupOnly)
+        {
+            rows = rows.Where(order => order.Fulfillment == OrderFulfillment.Pickup);
+        }
+
         if (kind is { } wantedKind)
         {
             // The kind of an address never changes, so the live row answers the filter; what is shown comes from the snapshot.
@@ -154,6 +163,7 @@ public static class AdminOrderEndpoints
                 order.CookId,
                 CookName = cooks.Where(cook => cook.Id == order.CookId).Select(cook => cook.DisplayName).First(),
                 order.AddressSnapshot,
+                order.Fulfillment,
                 CustomerName = profiles.Where(profile => profile.Id == order.CookCustomerId).Select(profile => profile.User.FirstName).First(),
                 order.Total,
                 order.Status,
@@ -167,13 +177,14 @@ public static class AdminOrderEndpoints
         var items = raw.Select(row =>
         {
             var snapshot = AddressSnapshot.Parse(row.AddressSnapshot);
-            var shared = snapshot.Kind == AddressKind.Shared;
+            var pickup = row.Fulfillment == OrderFulfillment.Pickup;
+            var shared = !pickup && snapshot.Kind == AddressKind.Shared;
             return new AdminOrderDto(
                 row.Id,
                 row.MenuDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 row.CookId,
                 row.CookName,
-                shared ? "shared" : "personal",
+                pickup ? PickupKind : shared ? "shared" : "personal",
                 shared ? snapshot.Name : null,
                 row.CustomerName,
                 row.Total,

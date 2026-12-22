@@ -183,7 +183,7 @@ describe('Billing page', () => {
     })
     expect(within(dialog).getByText(normalized(formatMoney(99_000)))).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: t('plan.save') }))
-    expect(await within(dialog).findByText('A plan with this name exists.')).toBeInTheDocument()
+    expect(await within(dialog).findByText(t('common.serverRejected', { detail: 'A plan with this name exists.' }))).toBeInTheDocument()
 
     fireEvent.click(within(dialog).getByRole('button', { name: t('plan.save') }))
     await waitFor(() => expect(screen.queryByRole('form', { name: t('plan.dialog.create') })).not.toBeInTheDocument())

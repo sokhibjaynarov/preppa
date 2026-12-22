@@ -7,12 +7,14 @@ import { t } from '../../i18n/index.ts'
 
 type Row = PlatformDay & Record<string, unknown>
 
-const columns: TableColumn<Row>[] = [
-  { key: 'date', header: t('chart.date'), renderCell: (day) => formatDate(day.date) },
-  { key: 'orders', header: t('chart.orders'), renderCell: (day) => formatNumber(day.orders) },
-  { key: 'activeCooks', header: t('chart.activeCooks'), renderCell: (day) => formatNumber(day.activeCooks) },
-  { key: 'gmv', header: t('chart.gmv'), renderCell: (day) => formatMoney(day.gmv) },
-]
+function columns(): TableColumn<Row>[] {
+  return [
+    { key: 'date', header: t('chart.date'), renderCell: (day) => formatDate(day.date) },
+    { key: 'orders', header: t('chart.orders'), renderCell: (day) => formatNumber(day.orders) },
+    { key: 'activeCooks', header: t('chart.activeCooks'), renderCell: (day) => formatNumber(day.activeCooks) },
+    { key: 'gmv', header: t('chart.gmv'), renderCell: (day) => formatMoney(day.gmv) },
+  ]
+}
 
 function summarize(days: PlatformDay[]): string {
   const orders = days.reduce((sum, day) => sum + day.orders, 0)
@@ -40,7 +42,7 @@ export function PlatformChart({ days }: { days: PlatformDay[] }) {
       summary={summarize(days)}
       chart={{ data: points, barName: t('chart.orders'), lineName: t('chart.activeCooks') }}
       rows={rows}
-      columns={columns}
+      columns={columns()}
       rowKey={(row) => row.date}
     />
   )

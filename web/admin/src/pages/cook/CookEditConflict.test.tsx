@@ -75,7 +75,7 @@ describe('cook edit after the cook changed elsewhere', () => {
     })
   })
 
-  it('sends the plan with the plan it replaced', async () => {
+  it('sends the plan with the plan it replaced, and counts the plans’ cooks again', async () => {
     const { calls } = setup(cookDetail({ planId: 1 }), (server) => [
       { method: 'PUT', path: '/api/admin/cooks/5', respond: () => json(server.cook) },
     ])
@@ -84,6 +84,7 @@ describe('cook edit after the cook changed elsewhere', () => {
     fireEvent.click(within(await form()).getByRole('button', { name: t('cook.edit.save') }))
 
     await waitFor(() => expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ planId: 2, expectedPlanId: 1 }))
+    await waitFor(() => expect(calls.filter((call) => call.url === '/api/admin/plans')).toHaveLength(2))
   })
 
   it('extends the trial only from the end it shows, and says when it moved', async () => {

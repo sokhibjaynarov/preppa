@@ -88,7 +88,9 @@ describe('Texnik monitoring page', () => {
     expect(within(webhooks).getByText(t('bot.webhook.checkError', { error: 'getWebhookInfo failed' }))).toBeInTheDocument()
 
     const jobs = await screen.findByRole('table', { name: t('monitoring.jobs.table') })
+    expect(within(jobs).getByText(t('job.close-deadlines'))).toBeInTheDocument()
     expect(within(jobs).getByText('close-deadlines')).toBeInTheDocument()
+    expect(within(jobs).getAllByText(t('jobState.Failed')).length).toBeGreaterThan(1)
     expect(within(jobs).getByText('boom happened')).toBeInTheDocument()
 
     const errors = await screen.findByRole('table', { name: t('monitoring.errors.table') })

@@ -467,7 +467,7 @@ export const ORDER_STATUSES = ['accepted', 'preparing', 'on_the_way', 'delivered
 export type OrderStatus = (typeof ORDER_STATUSES)[number]
 export const ORDER_PAID_FILTERS = ['paid', 'unpaid'] as const
 export type OrderPaidStatus = (typeof ORDER_PAID_FILTERS)[number]
-export const ORDER_ADDRESS_KINDS = ['shared', 'personal'] as const
+export const ORDER_ADDRESS_KINDS = ['shared', 'personal', 'pickup'] as const
 export type OrderAddressKind = (typeof ORDER_ADDRESS_KINDS)[number]
 export type OrderPaymentMethod = 'cash' | 'card'
 

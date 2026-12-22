@@ -6,15 +6,17 @@ import { Link } from '@astryxdesign/core/Link'
 import { Pagination } from '@astryxdesign/core/Pagination'
 import { Table, pixel, proportional, type TableColumn } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useAdminOrders } from '../../api/orders.ts'
-import type { AdminOrder } from '../../api/types.ts'
+import { ORDER_ADDRESS_KINDS, ORDER_PAID_FILTERS, ORDER_STATUSES, type AdminOrder } from '../../api/types.ts'
 import { Page } from '../../components/Page.tsx'
 import { QueryView } from '../../components/QueryView.tsx'
 import { formatDate, formatMoney } from '../../format/format.ts'
 import { t } from '../../i18n/index.ts'
 import { orderMethodLabel, orderPaidLabel, orderStatusLabel, orderStatusVariant } from '../../i18n/labels.ts'
-import { OrderFilters, type IsoDate, type OrderFilterValues } from './OrderFilters.tsx'
+import { useUrlUpdate } from '../../routing/useUrlUpdate.ts'
+import { urlChoice, urlDate, urlNumber, type IsoDate } from '../../routing/urlValues.ts'
+import { OrderFilters, type OrderFilterValues } from './OrderFilters.tsx'
 
 const PAGE_SIZE = 50
 const DAY = 86_400_000
@@ -31,42 +33,67 @@ function defaultRange(now: Date = new Date()): Pick<OrderFilterValues, 'from' | 
   return { from: isoDay(new Date(today.getTime() - 6 * DAY)), to: isoDay(today) }
 }
 
-const columns: TableColumn<Row>[] = [
-  { key: 'menuDate', header: t('orders.col.date'), width: pixel(130), renderCell: (order) => formatDate(order.menuDate) },
-  {
-    key: 'cookName',
-    header: t('orders.col.cook'),
-    width: proportional(2, { minWidth: 140 }),
-    renderCell: (order) => <Link href={`/cooks/${order.cookId}`}>{order.cookName}</Link>,
-  },
-  {
-    key: 'addressName',
-    header: t('orders.col.address'),
-    width: proportional(2, { minWidth: 140 }),
-    renderCell: (order) => (order.addressKind === 'personal' ? t('orders.personal') : (order.addressName ?? '—')),
-  },
-  { key: 'customerName', header: t('orders.col.customer'), width: proportional(2, { minWidth: 120 }) },
-  {
-    key: 'total',
-    header: t('orders.col.total'),
-    width: pixel(130),
-    align: 'end',
-    renderCell: (order) => <Text hasTabularNumbers>{formatMoney(order.total)}</Text>,
-  },
-  {
-    key: 'status',
-    header: t('orders.col.status'),
-    width: pixel(160),
-    renderCell: (order) => <Badge variant={orderStatusVariant(order.status)} label={orderStatusLabel(order.status)} />,
-  },
-  { key: 'paidStatus', header: t('orders.col.paid'), width: pixel(120), renderCell: (order) => orderPaidLabel(order.paidStatus) },
-  { key: 'paymentMethod', header: t('orders.col.method'), width: pixel(100), renderCell: (order) => orderMethodLabel(order.paymentMethod) },
-]
+/** The filters and page from the URL; unknown values are ignored. */
+function useOrderParams() {
+  const [params, update] = useUrlUpdate()
+  const range = defaultRange()
+  const filters: OrderFilterValues = {
+    from: urlDate(params.get('from')) ?? range.from,
+    to: urlDate(params.get('to')) ?? range.to,
+    cookId: urlNumber(params.get('cookId')),
+    status: urlChoice(ORDER_STATUSES, params.get('status')),
+    paid: urlChoice(ORDER_PAID_FILTERS, params.get('paid')),
+    addressKind: urlChoice(ORDER_ADDRESS_KINDS, params.get('addressKind')),
+  }
+  return {
+    filters,
+    page: urlNumber(params.get('page')) ?? 1,
+    setFilters: (changes: Partial<OrderFilterValues>, options?: { replace?: boolean }) =>
+      update({ ...changes, page: null }, options),
+    setPage: (page: number) => update({ page: page === 1 ? null : page }),
+  }
+}
+
+function columns(): TableColumn<Row>[] {
+  return [
+    { key: 'menuDate', header: t('orders.col.date'), width: pixel(130), renderCell: (order) => formatDate(order.menuDate) },
+    {
+      key: 'cookName',
+      header: t('orders.col.cook'),
+      width: proportional(2, { minWidth: 140 }),
+      renderCell: (order) => <Link href={`/cooks/${order.cookId}`}>{order.cookName}</Link>,
+    },
+    {
+      key: 'addressName',
+      header: t('orders.col.address'),
+      width: proportional(2, { minWidth: 140 }),
+      renderCell: (order) => {
+        if (order.addressKind === 'pickup') return t('orders.kind.pickup')
+        return order.addressKind === 'personal' ? t('orders.personal') : (order.addressName ?? '—')
+      },
+    },
+    { key: 'customerName', header: t('orders.col.customer'), width: proportional(2, { minWidth: 120 }) },
+    {
+      key: 'total',
+      header: t('orders.col.total'),
+      width: pixel(130),
+      align: 'end',
+      renderCell: (order) => <Text hasTabularNumbers>{formatMoney(order.total)}</Text>,
+    },
+    {
+      key: 'status',
+      header: t('orders.col.status'),
+      width: pixel(160),
+      renderCell: (order) => <Badge variant={orderStatusVariant(order.status)} label={orderStatusLabel(order.status)} />,
+    },
+    { key: 'paidStatus', header: t('orders.col.paid'), width: pixel(120), renderCell: (order) => orderPaidLabel(order.paidStatus) },
+    { key: 'paymentMethod', header: t('orders.col.method'), width: pixel(100), renderCell: (order) => orderMethodLabel(order.paymentMethod) },
+  ]
+}
 
 /** "Buyurtmalar": every cook's orders by menu date. Support reads it too: no phone, no personal address. */
 export function OrdersPage() {
-  const [filters, setFilters] = useState<OrderFilterValues>(() => defaultRange())
-  const [page, setPage] = useState(1)
+  const { filters, page, setFilters, setPage } = useOrderParams()
   const query = useAdminOrders({ ...filters, page })
   const rows = useMemo<Row[]>(() => (query.data?.items ?? []).map((item) => ({ ...item })), [query.data])
   const isFiltered =
@@ -78,10 +105,7 @@ export function OrdersPage() {
       <VStack gap={4}>
         <OrderFilters
           values={filters}
-          onChange={(changes) => {
-            setFilters((previous) => ({ ...previous, ...changes }))
-            setPage(1)
-          }}
+          onChange={setFilters}
         />
         <QueryView query={query}>
           {(data) =>
@@ -102,7 +126,7 @@ export function OrdersPage() {
                     {t('orders.sum', { amount: formatMoney(data.sum) })}
                   </Text>
                 </HStack>
-                <Table<Row> data={rows} columns={columns} idKey="id" hasHover aria-label={t('orders.table')} />
+                <Table<Row> data={rows} columns={columns()} idKey="id" hasHover aria-label={t('orders.table')} />
                 {data.total > PAGE_SIZE && (
                   <Pagination page={page} totalItems={data.total} pageSize={PAGE_SIZE} onChange={setPage} />
                 )}

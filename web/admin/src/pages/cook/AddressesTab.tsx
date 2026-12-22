@@ -17,34 +17,36 @@ function numberCell(value: number) {
   return <Text hasTabularNumbers>{formatNumber(value)}</Text>
 }
 
-const columns = withColumnFloor<Row>([
-  {
-    key: 'name',
-    header: t('addresses.col.name'),
-    renderCell: (row) => (
-      <VStack gap={1}>
-        <Text>{row.name}</Text>
-        {!row.active && <Badge variant="neutral" label={t('addresses.inactive')} />}
-      </VStack>
-    ),
-  },
-  { key: 'addressText', header: t('addresses.col.address'), renderCell: (row) => orDash(row.addressText) },
-  {
-    key: 'contact',
-    header: t('addresses.col.contact'),
-    renderCell: (row) =>
-      row.contactName === null && row.contactPhone === null ? (
-        '—'
-      ) : (
+function columns() {
+  return withColumnFloor<Row>([
+    {
+      key: 'name',
+      header: t('addresses.col.name'),
+      renderCell: (row) => (
         <VStack gap={1}>
-          {row.contactName && <Text>{row.contactName}</Text>}
-          {row.contactPhone && <Text type="supporting">{row.contactPhone}</Text>}
+          <Text>{row.name}</Text>
+          {!row.active && <Badge variant="neutral" label={t('addresses.inactive')} />}
         </VStack>
       ),
-  },
-  { key: 'orders', header: t('addresses.col.orders'), align: 'end', renderCell: (row) => numberCell(row.orders) },
-  { key: 'menus', header: t('addresses.col.menus'), align: 'end', renderCell: (row) => numberCell(row.menus) },
-])
+    },
+    { key: 'addressText', header: t('addresses.col.address'), renderCell: (row) => orDash(row.addressText) },
+    {
+      key: 'contact',
+      header: t('addresses.col.contact'),
+      renderCell: (row) =>
+        row.contactName === null && row.contactPhone === null ? (
+          '—'
+        ) : (
+          <VStack gap={1}>
+            {row.contactName && <Text>{row.contactName}</Text>}
+            {row.contactPhone && <Text type="supporting">{row.contactPhone}</Text>}
+          </VStack>
+        ),
+    },
+    { key: 'orders', header: t('addresses.col.orders'), align: 'end', renderCell: (row) => numberCell(row.orders) },
+    { key: 'menus', header: t('addresses.col.menus'), align: 'end', renderCell: (row) => numberCell(row.menus) },
+  ])
+}
 
 /** "Manzillar": the cook's shared addresses over the last 30 days; personal addresses only as two numbers. */
 export function AddressesTab({ cookId }: { cookId: number }) {
@@ -58,7 +60,7 @@ export function AddressesTab({ cookId }: { cookId: number }) {
           <Text color="secondary">{t('addresses.note')}</Text>
           <Table<Row>
             data={rows}
-            columns={columns}
+            columns={columns()}
             idKey="id"
             hasHover
             aria-label={t('addresses.table')}

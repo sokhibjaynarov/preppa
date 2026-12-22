@@ -11,9 +11,8 @@ import {
   type OrderStatus,
 } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
+import type { IsoDate } from '../../routing/urlValues.ts'
 import { orderPaidLabel, orderStatusLabel } from '../../i18n/labels.ts'
-
-export type IsoDate = `${number}${number}${number}${number}-${number}${number}-${number}${number}`
 
 export type OrderFilterValues = {
   from: IsoDate
@@ -27,7 +26,7 @@ export type OrderFilterValues = {
 type Props = {
   values: OrderFilterValues
   /** Every change; the page goes back to page 1. */
-  onChange: (changes: Partial<OrderFilterValues>) => void
+  onChange: (changes: Partial<OrderFilterValues>, options?: { replace?: boolean }) => void
 }
 
 /** Date range (menu dates, at most 92 days), cook id, status, payment and address kind. */
@@ -56,7 +55,7 @@ export function OrderFilters({ values, onChange }: Props) {
         onChange={(value) => {
           const digits = value.replace(/\D/g, '')
           const id = Number(digits)
-          onChange({ cookId: digits === '' || !Number.isSafeInteger(id) || id < 1 ? undefined : id })
+          onChange({ cookId: digits === '' || !Number.isSafeInteger(id) || id < 1 ? undefined : id }, { replace: true })
         }}
         autoComplete="off"
         width="100%"

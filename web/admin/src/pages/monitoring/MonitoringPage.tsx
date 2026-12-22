@@ -17,7 +17,7 @@ import { QueryView } from '../../components/QueryView.tsx'
 import { formatDateTime, formatNumber, orDash } from '../../format/format.ts'
 import { withColumnFloor } from '../../components/tableColumns.ts'
 import { t } from '../../i18n/index.ts'
-import type { StatusBadgeVariant } from '../../i18n/labels.ts'
+import { jobLabel, jobStateLabel, type StatusBadgeVariant } from '../../i18n/labels.ts'
 import { BotErrorsPanel } from './BotErrorsPanel.tsx'
 
 type WebhookRow = WebhookMonitor & Record<string, unknown>
@@ -109,25 +109,40 @@ function WebhooksTable({ webhooks }: { webhooks: WebhookMonitor[] }) {
   )
 }
 
-const jobColumns = withColumnFloor<JobRow>([
-  { key: 'id', header: t('monitoring.jobs.col.id') },
-  { key: 'cron', header: t('monitoring.jobs.col.cron'), renderCell: (row) => orDash(row.cron) },
-  { key: 'lastRunAt', header: t('monitoring.jobs.col.last'), renderCell: (row) => formatDateTime(row.lastRunAt) },
-  {
-    key: 'lastState',
-    header: t('monitoring.jobs.col.state'),
-    renderCell: (row) => (row.lastState === null ? '—' : <Badge variant={jobStateVariant(row.lastState)} label={row.lastState} />),
-  },
-  { key: 'nextRunAt', header: t('monitoring.jobs.col.next'), renderCell: (row) => formatDateTime(row.nextRunAt) },
-  { key: 'lastError', header: t('monitoring.jobs.col.error'), width: proportional(3, { minWidth: 240 }), renderCell: (row) => orDash(row.lastError) },
-])
+function jobColumns() {
+  return withColumnFloor<JobRow>([
+    {
+      key: 'id',
+      header: t('monitoring.jobs.col.id'),
+      renderCell: (row) => (
+        <VStack gap={1}>
+          <Text>{jobLabel(row.id)}</Text>
+          {jobLabel(row.id) !== row.id && (
+            <Text type="supporting" color="secondary">
+              {row.id}
+            </Text>
+          )}
+        </VStack>
+      ),
+    },
+    { key: 'cron', header: t('monitoring.jobs.col.cron'), renderCell: (row) => orDash(row.cron) },
+    { key: 'lastRunAt', header: t('monitoring.jobs.col.last'), renderCell: (row) => formatDateTime(row.lastRunAt) },
+    {
+      key: 'lastState',
+      header: t('monitoring.jobs.col.state'),
+      renderCell: (row) => (row.lastState === null ? '—' : <Badge variant={jobStateVariant(row.lastState)} label={jobStateLabel(row.lastState)} />),
+    },
+    { key: 'nextRunAt', header: t('monitoring.jobs.col.next'), renderCell: (row) => formatDateTime(row.nextRunAt) },
+    { key: 'lastError', header: t('monitoring.jobs.col.error'), width: proportional(3, { minWidth: 240 }), renderCell: (row) => orDash(row.lastError) },
+  ])
+}
 
 function JobsTable({ jobs }: { jobs: RecurringJob[] }) {
   const rows = useMemo<JobRow[]>(() => jobs.map((job) => ({ ...job })), [jobs])
   return (
     <Table<JobRow>
       data={rows}
-      columns={jobColumns}
+      columns={jobColumns()}
       idKey="id"
       hasHover
       aria-label={t('monitoring.jobs.table')}
