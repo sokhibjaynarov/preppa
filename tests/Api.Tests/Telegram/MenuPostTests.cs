@@ -54,6 +54,25 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
         Assert.NotNull(row.MessageId);
     }
 
+    /// <summary>A group added to an open menu gets the same post at once; the first group's post is not sent again.</summary>
+    [Fact]
+    public async Task MoreGroups_OfAnOpenMenu_GetItsPost_TheOthersNothingNew()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var (first, second) = (await GroupAsync(api), await GroupAsync(api));
+        var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
+        var menu = await PublishAsync(api, [first.Id], (plov.Id, 30_000, 5));
+        await WaitForRowAsync(menu.Id, first.Id, row => row.Status == MenuPostStatus.Posted);
+
+        await api.PostAsync<MenuResponse>($"/api/cook/menus/{menu.Id}/groups", new { groupIds = new[] { first.Id, second.Id } });
+
+        var post = await PostCallAsync(api, second, "sendMessage");
+        Assert.Contains("Plov — 30 000 so'm (qoldi 5)", post.Field("text"));
+        Assert.EndsWith($"m_{menu.Id}_g_{GroupRef(second)}", ButtonUrl(post), StringComparison.Ordinal);
+        await WaitForRowAsync(menu.Id, second.Id, row => row.Status == MenuPostStatus.Posted);
+        Assert.Equal(1, Telegram.Calls.Count(call => call.BotId == api.Cook.BotId && call.Method == "sendMessage" && call.Field("chat_id") == Chat(first)));
+    }
+
     /// <summary>One photo per post: two photographed dishes used to show only the first. Now one sendPhoto carries a collage of both.</summary>
     [Fact]
     public async Task TwoPhotographedDishes_PostOneCollagePhoto()

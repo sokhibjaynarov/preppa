@@ -168,6 +168,8 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
             "/api/cook/menus/copy-last", Body(new { date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(32)) }), Ct)),
         ["POST /api/cook/menus/{id:long}/publish"] = new(Expect.NotFound, (c, v) => c.PostAsync(
             $"/api/cook/menus/{v.World.MenuId}/publish", Body(new { groupIds = Array.Empty<long>() }), Ct)),
+        ["POST /api/cook/menus/{id:long}/groups"] = new(Expect.NotFound, (c, v) => c.PostAsync(
+            $"/api/cook/menus/{v.World.MenuId}/groups", Body(new { groupIds = new[] { v.World.GroupId } }), Ct)),
         ["POST /api/cook/menus/{id:long}/items"] = new(Expect.NotFound, (c, v) => c.PostAsync(
             $"/api/cook/menus/{v.World.MenuId}/items", Body(new { dishId = v.World.PlovDishId, price = 1_000 }), Ct)),
         ["PATCH /api/cook/menus/{id:long}/items/{itemId:long}"] = new(Expect.NotFound, (c, v) => c.PatchAsync(

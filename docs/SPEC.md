@@ -161,6 +161,7 @@ Oshpaz paneli ham Mini App ichida (oshpaz rejimi), chunki uy oshpazlari telefond
    - Bir oshpazda bir kunda bitta menyu (bekor qilingan menyu hisobga olinmaydi). Bir kunda bir nechta menyu, masalan nonushta va tushlik (backlog: birinchi oshpazlar talabiga qarab)
    - Rejalashtirilgan e'lon vaqti deadline'dan oldin bo'lishi kerak (rejalashtirishda ham, rejalashtirilgan menyuni tahrirlashda ham tekshiriladi: `400 publish_after_deadline`)
    - E'londan keyin taom qo'shish yoki "tugadi" deb belgilash; limitni o'zgartirish mumkin, lekin sotilgan porsiyadan pastga emas; narx e'londan keyin o'zgarmaydi, e'lon bilan bir vaqtda kelgan o'zgarishda ham (taom yozuvlari menyuni qulflaydi; 15-qadam, "Texnik talablar" → "Menyu taomiga yozuv")
+   - E'lon qilingan (ochiq yoki rejalashtirilgan) menyuni yana guruhlarga chiqarish mumkin (`POST /api/cook/menus/{id}/groups`): posti yo'q har bir guruhga bitta post, posti borlari o'tkazib yuboriladi; qabul yopilgan yoki deadline o'tgan bo'lsa 409 `menu_closed`
 5. **Buyurtmalar** (jonli): tepada kun almashtirgich (bugun, hali ochiq oldingi kun va e'lon qilingan keyingi kunlar — qabul ochiq, yopilgan yoki yetkazilgan; qoralama va rejalashtirilganlar yo'q; har birida buyurtmalar soni; egasi, 2026-12-09), bugun menyu bo'lmasa birinchi qabul ochiq kun ochiladi; ro'yxat, taom bo'yicha jami, manzil bo'yicha guruhlash. Telefon orqali kelgan buyurtmani mijoz nomidan qo'lda qo'shish, tahrirlash va bekor qilish. Telegram'dan foydalanmaydigan mijozni oshpaz ism va telefon bilan qo'shadi ("Rollar, kirish va xavfsizlik" → "Mijoz profillari"). Qabul yopilgach (7-qadam): har bir buyurtmani "To'landi" (naqd yoki karta) deb belgilash, "Xulosa" ekranida manzil bo'yicha "Hammasi to'landi" (to'lanmagan naqd buyurtmalar; kuryer naqdni olib kelgach). Karta cheki (16-qadam): ro'yxatdagi buyurtma qatorida chek holati belgisi ("Chek yuborildi", "To'langan", "Chek rad etildi"), "Chekni ko'rish" tugmasi chek ekranini ochadi: rasm, urinishlar tarixi, "To'lov qabul qilindi" (ikki bosqichli tasdiq) va "Rad etish" (ixtiyoriy sabab). Qo'lda "To'landi: karta" tugmasi qoladi (chek bo'lmasa).
 6. **Deadline xulosasi** (avtomatik, oshpazning o'z botiga ham keladi; Mini App'da "Xulosa" ekrani `GET /api/cook/menus/{id}/summary`; 7-qadam). Qabul yopilguncha xuddi shu ro'yxatlar "joriy holat" sifatida ko'rinadi
    - Oshxona ro'yxati: taom × soni; setlar bo'lsa, "Sotilgan setlar" va setlar ichidagi taomlar qo'shilgan "Pishirish uchun jami" (17-qadam)
@@ -636,7 +637,7 @@ Panel kompyuter uchun alohida veb-ilova (`/web/admin`). U uchta savolga javob be
 | trial | Ro'yxatdan o'tganda | Hamma funksiya ochiq, sinov tugashiga 3 kun qolganda eslatma |
 | active | Birinchi to'lovdan keyin | Odatdagi ish |
 | past\_due | Hisob-faktura muddatidan 7 kun o'tsa | Ishlayveradi, oshpazga va owner'ga eslatma |
-| suspended | Faqat owner qo'lda qo'yadi | Yangi menyu chiqarib bo'lmaydi, ma'lumotlar saqlanadi |
+| suspended | Faqat owner qo'lda qo'yadi | Yangi menyu chiqarib bo'lmaydi (ochiq menyu yangi guruhga ham chiqmaydi), ma'lumotlar saqlanadi |
 | churned | Owner belgilaydi yoki 30 kun faolliksiz | Statistikada alohida |
 
 8-qadamda holatni owner paneldan qo'lda o'zgartiradi (`suspended` 8-qadamda ishlaydi). Avtomatik o'tishlar (sinov eslatmasi, `past_due`, 30 kun faolliksiz `churned`) TrialAndDueChecks bilan 11-qadamda.
@@ -900,7 +901,7 @@ Platformaning yuragi — deadline'ni yopadigan job. U har daqiqada ishlaydi va h
 
 Hangfire'da eng qisqa takrorlanish 1 daqiqa, shuning uchun UpdateMenuPosts va PublishScheduledMenus oddiy `BackgroundService` bo'ladi. Hangfire jadvallari PostgreSQL'ning `hangfire` sxemasida; cron UTC'da (Toshkent doimiy +05:00), scheduler 5 soniyada bir tekshiradi. "Qabulni hozir yopish" menyuni shu so'rovning o'zida, job bilan bir xil yo'l bilan yopadi.
 
-**Menyu e'loni.** Menyu e'lon qilinganda (darhol yoki `publish_at` bo'yicha) tanlangan har bir guruh uchun `menu_posts`da `pending` qator yaratiladi. PublishScheduledMenus shu qatorlarni yuboradi: muvaffaqiyatli bo'lsa `posted` (`message_id`, `posted_at`), xato bo'lsa `failed` va `error`.
+**Menyu e'loni.** Menyu e'lon qilinganda (darhol yoki `publish_at` bo'yicha) tanlangan har bir guruh uchun `menu_posts`da `pending` qator yaratiladi. PublishScheduledMenus shu qatorlarni yuboradi: muvaffaqiyatli bo'lsa `posted` (`message_id`, `posted_at`), xato bo'lsa `failed` va `error`. E'londan keyin qo'shilgan guruhga ham shu yo'l bilan: qulflar e'londagidek (oshpaz `FOR SHARE` → menyu `FOR UPDATE`), menyu ochiq bo'lsa post darhol, rejalashtirilgan bo'lsa ochilganda ketadi.
 
 **UpdateMenuPosts kuzatuvi (15-qadam; postlarni parallel yangilash o'rniga).** Har aylanish davomiyligi log'ga yoziladi: postli aylanish Information (postlar soni va millisekund), bo'sh yoki xato bergan aylanish Debug (aks holda kuniga 2880 ta bo'sh qator), 20 soniyadan (`MenuPosts:SlowCycleWarning`) uzun aylanish Warning. Ketma-ket 3 ta sekin aylanishdan keyin Sentry'ga bitta ogohlantirish ketadi (Warning, doimiy matn, faqat raqamlar: postlar soni, davomiylik, chegara, ketma-ket aylanishlar; post, chat yoki menyu id'si yo'q) va oddiy aylanish bo'lmaguncha boshqasi ketmaydi (jarayon xotirasida). DSN bo'lmasa faqat log qoladi. Maqsad: postlarni parallel yangilash (backlog: birinchi oshpazlar talabiga qarab) qachon kerakligini raqam bilan bilish.
 
@@ -973,6 +974,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Hisobotda boshqa oshpazning taomi, manzili yoki mijozi ko'rinmaydi; shaxsiy manzillar faqat bitta nomsiz qatorda. (12-qadam)
 - [ ] "Hisobotlar" 390 va 360 px da gorizontal aylanishsiz; davr qatorlari va Kun/Hafta/Oy 44 px. (12-qadam)
 - [ ] Menyu e'lon qilinganda tanlangan har bir guruh uchun `menu_posts`da `pending` qator yaratiladi. (4–5-qadam)
+- [ ] E'lon qilingan menyuga guruh qo'shilsa, post faqat posti yo'q guruhga chiqadi: takroriy va parallel so'rov ikkinchi post yozmaydi; qabul yopilgan menyuda 409 `menu_closed`, bot yo'q yoki begona guruhda (bo'sh ro'yxatda ham) 400 `invalid_groups`, bloklangan oshpazda 409 `cook_suspended`. (audit, 2026-12-22)
 
 **Setlar (17-qadam)**
 
