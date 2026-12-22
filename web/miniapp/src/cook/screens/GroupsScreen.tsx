@@ -31,11 +31,10 @@ export function GroupsScreen() {
               {t('groupLink')}
             </a>
           )}
-          <LoadError query={link} />
         </Section>
       )}
       {groups.isPending && <Loading />}
-      <LoadError query={groups} />
+      <LoadError query={[link, groups]} />
       {groups.data && groups.data.length === 0 && <Empty text={t('noGroups')} />}
       <ul className={listClass}>
         {groups.data?.map((group) => (

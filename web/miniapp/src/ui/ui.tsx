@@ -269,13 +269,21 @@ export function ErrorText({ error, onRetry }: { error: unknown; onRetry?: () => 
   return <Alert text={errorText(error)} onRetry={onRetry} />
 }
 
+type Read = { data: unknown; error: unknown; refetch: () => unknown }
+
+/** A read with nothing to show: it failed before any answer came, or the thing is gone. */
+export function readFailed(query: Read): boolean {
+  return query.error != null && (query.data === undefined || isGone(query.error))
+}
+
 /**
- * A read's failure: shown only while there is nothing to show (or the thing is gone). With data the screen stays, and
- * `StaleNote` says it is not fresh.
+ * The failure of a screen's reads, shown only while one of them has nothing to show: one alert however many failed, and
+ * its retry asks for all of them again. With data the screen stays, and `StaleNote` says it is not fresh.
  */
-export function LoadError({ query }: { query: { data: unknown; error: unknown; refetch: () => unknown } }) {
-  if (query.data !== undefined && !isGone(query.error)) return null
-  return <ErrorText error={query.error} onRetry={() => void query.refetch()} />
+export function LoadError({ query }: { query: Read | Read[] }) {
+  const failed = [query].flat().filter(readFailed)
+  if (!failed[0]) return null
+  return <ErrorText error={failed[0].error} onRetry={() => failed.forEach((read) => void read.refetch())} />
 }
 
 /** A failure in words, with an optional retry. */

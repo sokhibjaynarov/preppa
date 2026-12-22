@@ -39,7 +39,7 @@ export function MenusScreen() {
   return (
     <Screen title={t('menusTitle')}>
       {catalog.active.isPending && <Loading />}
-      <LoadError query={catalog.active} />
+      <LoadError query={[catalog.active, menus]} />
       {catalog.none && <NoDishesState allArchived={catalog.allArchived} />}
       {catalog.active.data && catalog.active.data.length > 0 && (
         <Section>
@@ -66,7 +66,6 @@ export function MenusScreen() {
         </Section>
       )}
       {menus.isPending && <Loading />}
-      <LoadError query={menus} />
       {/* After the card above has its place, or its arrival would push the rows down. */}
       {!catalog.active.isPending && menus.data && menus.data.length > 0 && (
         <List>

@@ -9,7 +9,7 @@ import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { DishPick } from '../../ui/DishPick.tsx'
 import { componentsText } from '../../ui/sets.ts'
-import { Alert, SaveBar, Button, ErrorText, Field, FieldProblem, FieldRow, LoadError, Loading, Screen, Section, Segmented, TimeRange } from '../../ui/ui.tsx'
+import { Alert, SaveBar, Button, ErrorText, Field, FieldProblem, FieldRow, LoadError, Loading, readFailed, Screen, Section, Segmented, TimeRange } from '../../ui/ui.tsx'
 import { numberProblem, textProblem } from '../../ui/checks.ts'
 import { fieldRefusal } from '../../ui/fieldRefusal.ts'
 import { useFormCheck } from '../../ui/formCheck.ts'
@@ -389,13 +389,12 @@ export function MenuFormScreen({ id }: { id?: number }) {
 
   const noDishes = id === undefined && catalog.none
   const ready = dishes.data && sets.data && settings.data && bonuses.data && (id === undefined || menu.data)
+  const reads = [dishes, sets, settings, bonuses, menu]
   return (
     <Screen title={id === undefined ? t('newMenu') : t('editMenu')}>
       {noDishes && <NoDishesState allArchived={catalog.allArchived} />}
-      {!ready && !noDishes && <Loading />}
-      {[dishes, sets, settings, bonuses, menu].map((query, index) => (
-        <LoadError key={index} query={query} />
-      ))}
+      {!ready && !noDishes && !reads.some(readFailed) && <Loading />}
+      <LoadError query={reads} />
       {ready && !noDishes && (
         <MenuForm
           dishes={dishes.data!}
