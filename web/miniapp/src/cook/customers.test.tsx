@@ -61,7 +61,7 @@ describe('Mijozlar', () => {
     expect(rows[2]).toHaveTextContent("To'langan")
     expect(rows[2]).not.toHaveTextContent("To'lanmagan")
     expect(rows[3]).toHaveTextContent('Hali buyurtma bermagan')
-    expect(rows[3]).toHaveTextContent("Buyurtma yo'q")
+    expect(rows[3]).not.toHaveTextContent("To'langan")
     // The phone is on the customer card; the row has no phone and no bare "—".
     expect(rows[0]).not.toHaveTextContent('+998')
     expect(rows[3]).not.toHaveTextContent('—')

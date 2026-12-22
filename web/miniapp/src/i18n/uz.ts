@@ -559,7 +559,6 @@ export const uz = {
   customerOrdersCount: '{count} ta buyurtma',
   customerLastOrder: 'oxirgi: {date}',
   customerNoOrders: 'Hali buyurtma bermagan',
-  customerNoOrderYet: "Buyurtma yo'q",
   dateToday: 'bugun',
   dateYesterday: 'kecha',
   customerContactTitle: "Aloqa",

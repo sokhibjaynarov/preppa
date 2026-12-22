@@ -18,7 +18,7 @@ describe('a customer who never ordered', () => {
     renderCook(api, { name: 'customers' })
 
     const newcomer = await screen.findByRole('button', { name: /Sardor/ })
-    expect(newcomer).toHaveTextContent("Buyurtma yo'q")
+    expect(newcomer).toHaveTextContent('Hali buyurtma bermagan')
     expect(within(newcomer).queryByText("To'langan")).not.toBeInTheDocument()
 
     const paid = screen.getByRole('button', { name: /^To'langan/ })

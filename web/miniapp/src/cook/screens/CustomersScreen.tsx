@@ -108,9 +108,7 @@ export function CustomersScreen() {
                       <span className="block text-xs font-semibold text-tg-hint">{t('customerDebtTotal')}</span>
                       <span className="block text-tg-danger tabular-nums">{som(customer.debt)}</span>
                     </span>
-                  ) : customer.orderCount === 0 ? (
-                    <span className="text-sm">{t('customerNoOrderYet')}</span>
-                  ) : (
+                  ) : customer.orderCount === 0 ? null : (
                     <span className="flex items-center gap-1 text-sm text-success">
                       <Icon name="check" size={16} />
                       {t('customersFilterPaid')}
