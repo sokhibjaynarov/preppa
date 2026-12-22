@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -20,7 +21,21 @@ public static class AdminAuthEndpoints
     /// <summary>Any fixed key: serializes the first-owner bootstrap across API instances.</summary>
     private const long BootstrapLockKey = 7_301_001;
 
-    private const int MaxFields = 32;
+    /// <summary>
+    /// The fields of the Login Widget and their JSON types in its callback, which the panel posts unchanged
+    /// (https://core.telegram.org/widgets/login-legacy, "Receiving authorization data"). A user without a last name, a
+    /// username or a photo has no such field.
+    /// </summary>
+    private static readonly FrozenDictionary<string, JsonValueKind> WidgetFields = new Dictionary<string, JsonValueKind>
+    {
+        ["id"] = JsonValueKind.Number,
+        ["first_name"] = JsonValueKind.String,
+        ["last_name"] = JsonValueKind.String,
+        ["username"] = JsonValueKind.String,
+        ["photo_url"] = JsonValueKind.String,
+        ["auth_date"] = JsonValueKind.Number,
+        ["hash"] = JsonValueKind.String,
+    }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary><c>POST /api/auth/admin</c>: anonymous; the platform bot's Login Widget signature is the credential.</summary>
     public static IEndpointRouteBuilder MapAdminAuthEndpoints(this IEndpointRouteBuilder endpoints)
@@ -30,7 +45,7 @@ public static class AdminAuthEndpoints
     }
 
     private static async Task<Results<Ok<AdminLoginResponse>, UnauthorizedHttpResult, ForbidHttpResult, BadRequest>> LoginAsync(
-        Dictionary<string, JsonElement>? body,
+        JsonElement body,
         PreppaDbContext db,
         TelegramUserStore users,
         JwtIssuer jwt,
@@ -75,41 +90,54 @@ public static class AdminAuthEndpoints
         return TypedResults.Ok(new AdminLoginResponse(token.Token, token.ExpiresAt, admin.UserId, role));
     }
 
-    /// <summary>Strings as they are, numbers as their JSON text (Telegram signs <c>id</c> and <c>auth_date</c> as text). Nothing else.</summary>
-    private static bool TryReadFields(Dictionary<string, JsonElement>? body, out Dictionary<string, string> fields)
+    /// <summary>
+    /// Only the widget's own fields, each once and of its own type, as the text Telegram signs (a number as its digits).
+    /// Anything else is refused here, before a signature is computed over it.
+    /// </summary>
+    private static bool TryReadFields(JsonElement body, out Dictionary<string, string> fields)
     {
         fields = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (body is null || body.Count == 0 || body.Count > MaxFields)
+        if (body.ValueKind != JsonValueKind.Object)
         {
             return false;
         }
 
-        foreach (var (key, value) in body)
+        try
         {
-            string? text;
-            try
+            foreach (var property in body.EnumerateObject())
             {
-                text = value.ValueKind switch
+                if (!WidgetFields.TryGetValue(property.Name, out var type)
+                    || property.Value.ValueKind != type
+                    || TextOf(property.Value) is not { } text
+                    || !fields.TryAdd(property.Name, text))
                 {
-                    JsonValueKind.String => value.GetString(),
-                    JsonValueKind.Number => value.GetRawText(),
-                    _ => null,
-                };
+                    return false;
+                }
             }
-            catch (InvalidOperationException)
-            {
-                // Invalid UTF-16 in a JSON string (a lone surrogate): malformed input, not a server error.
-                return false;
-            }
-            if (text is null)
-            {
-                return false;
-            }
-
-            fields[key] = text;
+        }
+        catch (InvalidOperationException)
+        {
+            // Invalid UTF-16 in a JSON string (a lone surrogate): malformed input, not a server error.
+            return false;
         }
 
-        return true;
+        return fields.Count > 0;
+    }
+
+    /// <summary>
+    /// Null for a number that is not plain digits, and for text with a line feed: it separates the signed fields, so one
+    /// inside a value would let the same signed text be read as other fields.
+    /// </summary>
+    private static string? TextOf(JsonElement value)
+    {
+        if (value.ValueKind == JsonValueKind.Number)
+        {
+            var digits = value.GetRawText();
+            return digits.All(char.IsAsciiDigit) ? digits : null;
+        }
+
+        var text = value.GetString()!;
+        return text.Contains('\n') ? null : text;
     }
 
     private static Task<AdminRef?> FindAdminAsync(PreppaDbContext db, long telegramUserId, CancellationToken cancellationToken) =>

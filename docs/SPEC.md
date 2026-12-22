@@ -725,7 +725,7 @@ Hech qayerda parol yo'q: kirish Telegram orqali tasdiqlanadi, server esa rollar 
 **Kirish**
 
 - Mini App: frontend `initData`ni API'ga yuboradi. Server uni Mini App havolasidagi bot ID bo'yicha ikki marta tekshiradi: `hash`ni o'sha botning tokeni bilan (HMAC-SHA256) va `signature`ni Telegram'ning ochiq kaliti bilan (Ed25519, `Telegram:InitDataPublicKey`, standart qiymati Telegram hujjatidagi production kaliti); ikkalasi ham shart. `auth_date` 24 soatdan eski bo'lsa rad etadi, keyin rollari yozilgan 12 soatlik JWT beradi: oshpaz o'z botining Mini App'ida faqat `cook` roli bilan kiradi (o'z oshxonasida mijoz emas), boshqa oshpazning Mini App'ida va har qanday boshqa foydalanuvchi `customer` roli bilan. Oshpazning "Mijoz ko'rinishi" alohida, faqat o'qish uchun sessiya ("Mijoz Mini App'i" 7).
-- Admin panel: Telegram Login Widget. Server hash'ni tekshiradi, `auth_date` 10 daqiqadan eski bo'lsa rad etadi va Telegram ID `admin_users`da bo'lsa, 8 soatlik JWT beradi.
+- Admin panel: Telegram Login Widget. Server faqat vidjet hujjatidagi maydonlarni qabul qiladi (`id`, `first_name`, `last_name`, `username`, `photo_url`, `auth_date`, `hash`; har biri bir marta va o'z turida), hash'ni tekshiradi, `auth_date` 10 daqiqadan eski bo'lsa rad etadi va Telegram ID `admin_users`da bo'lsa, 8 soatlik JWT beradi.
 - Kuryer havolasi: tasodifiy 32 belgili token, faqat bitta menyu va uning tanlangan manzillari uchun, 24 soatda eskiradi. Ruxsat: ko'rish, "Yo'lga chiqdim", "Yetkazildi" va tasdiqlanmagan naqd summa kiritish; boshqa hech narsa. Token API'ga `X-Courier-Token` sarlavhasida boradi; kuryer tokeni `/api/cook/*`, `/api/customer/*`, `/api/admin/*`ni ochmaydi, JWT esa `/api/courier/*`ni ochmaydi (13-qadam).
 
 **Ruxsatlar**
@@ -1001,6 +1001,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Mijoz onboarding'da va profilda faqat Mini App ochilgan guruhga bog'langan umumiy manzillarni ko'radi; boshqa guruhning manzili, mas'ul shaxs va telefon ko'rinmaydi; imzosi soxta guruh havolasi ro'yxat bermaydi. (6-qadam)
 - [ ] Soxta `initData` bilan kelgan so'rov 401 qaytaradi.
 - [ ] Telegram'ning o'z imzosi (`signature`) yo'q yoki noto'g'ri bo'lgan `initData` ham aynan shunday 401 oladi; tekshiruv Telegram haqiqatan imzolagan, ochiq nashr qilingan namunadan o'tadi. (audit, 2026-12-22)
+- [ ] Admin kirishida vidjet hujjatida yo'q maydon, ikki marta kelgan maydon yoki boshqa turdagi qiymat 400 oladi, imzo hisoblanmaydi. (audit, 2026-12-22)
 - [ ] Support roli hisob-fakturani o'zgartira olmaydi (403).
 - [ ] Oshpaz nomidan kirish 30 daqiqadan keyin tugaydi (keyingi so'rov 401 `impersonation_ended`), `audit_log`da sababi bilan yozuv qoladi; admin o'chirilsa, roli o'zgarsa yoki "Chiqish" bosilsa ham sessiya darhol tugaydi. (14-qadam)
 - [ ] Bir martalik kod ikkinchi marta yoki 60 soniyadan keyin ishlatilsa 400 `invalid_code`, token berilmaydi; ikki parallel almashtirishdan bittasi token oladi. (14-qadam)
