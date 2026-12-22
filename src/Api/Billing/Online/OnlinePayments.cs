@@ -44,6 +44,7 @@ public sealed class OnlinePayments(
     AfterCommit afterCommit,
     TimeProvider time)
 {
+    /// <param name="eventPaymentId">The payment a paid webhook event names; null for every other event, the job and /pay.</param>
     public async Task<OnlinePaymentOutcome> ApplyAsync(long orderRowId, long? eventPaymentId, WlcmOrderInfo status, CancellationToken cancellationToken)
     {
         var cookId = await Rows().Where(row => row.Id == orderRowId).Select(row => (long?)row.CookId).SingleOrDefaultAsync(cancellationToken)
@@ -57,7 +58,7 @@ public sealed class OnlinePayments(
         var invoice = await db.Invoices.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking()
             .SingleAsync(entry => entry.Id == order.InvoiceId, cancellationToken);
 
-        // The signed webhook's payment id first: after a second payment the status may still report the first one (design §13).
+        // A paid event's signed payment id first: after a second payment the status may still report the first one (design §13).
         var outcome = await DecideAsync(order, invoice, eventPaymentId ?? status.PaymentId, status, cancellationToken);
 
         await db.SaveChangesAsync(cancellationToken);
