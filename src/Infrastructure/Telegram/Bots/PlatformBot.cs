@@ -12,6 +12,8 @@ namespace Preppa.Infrastructure.Telegram.Bots;
 /// </summary>
 public sealed class PlatformBot
 {
+    private static readonly TimeSpan UsernameWait = TimeSpan.FromSeconds(5);
+
     private readonly BotClients _clients;
     private readonly BotGateway _gateway;
     private readonly SemaphoreSlim _usernameLock = new(1, 1);
@@ -47,7 +49,11 @@ public sealed class PlatformBot
         }
     }
 
-    /// <summary>The platform bot's username (without <c>@</c>), read once with <c>getMe</c>.</summary>
+    /// <summary>
+    /// The platform bot's username (without <c>@</c>), read once with <c>getMe</c>. Who asks for it has somebody waiting (a
+    /// button in the panel, a message's text), so a silent Telegram is given up after seconds, not after the client's minute.
+    /// </summary>
+    /// <exception cref="BotCallFailedException">It is not known yet, and Telegram refused or did not answer.</exception>
     public async ValueTask<string> GetUsernameAsync(CancellationToken cancellationToken)
     {
         if (_username is { } known)
@@ -55,22 +61,31 @@ public sealed class PlatformBot
             return known;
         }
 
-        await _usernameLock.WaitAsync(cancellationToken);
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        wait.CancelAfter(UsernameWait);
         try
         {
-            if (_username is null)
+            await _usernameLock.WaitAsync(wait.Token);
+            try
             {
-                var me = await _gateway.CallAsync(
-                    Target, chatId: null, "getMe", (client, token) => client.GetMe(token), cancellationToken);
-                _username = me.Username
-                    ?? throw new InvalidOperationException("The platform bot has no username.");
-            }
+                if (_username is null)
+                {
+                    var me = await _gateway.CallAsync(
+                        Target, chatId: null, "getMe", (client, token) => client.GetMe(token), wait.Token);
+                    _username = me.Username
+                        ?? throw new InvalidOperationException("The platform bot has no username.");
+                }
 
-            return _username;
+                return _username;
+            }
+            finally
+            {
+                _usernameLock.Release();
+            }
         }
-        finally
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            _usernameLock.Release();
+            throw new BotCallFailedException("getMe", null, "no answer in time");
         }
     }
 
