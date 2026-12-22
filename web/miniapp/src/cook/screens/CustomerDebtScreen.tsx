@@ -11,7 +11,7 @@ import { Hero, Stat } from '../../ui/display.tsx'
 import { shortDate } from '../customerFormat.ts'
 import { errorText, toNumber } from '../../ui/helpers.ts'
 import { List, Row } from '../../ui/list.tsx'
-import { Alert, Button, Confirm, ErrorText, Field, InlineRow, Loading, Screen, Section, Segmented, Status } from '../../ui/ui.tsx'
+import { Alert, Button, Confirm, ErrorText, Field, InlineRow, LoadError, Loading, Screen, Section, Segmented, Status } from '../../ui/ui.tsx'
 import { useImpersonation } from '../impersonation.ts'
 import { keys, useCustomerDebt, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
@@ -112,7 +112,7 @@ function PaymentForm({ detail }: { detail: CustomerDebtDetail }) {
     },
     {
       done: 'paymentSaved',
-      staleOn: ['payment_already_recorded'],
+      staleOn: ['payment_already_recorded', 'payment_exceeds_debt'],
       failed: (error) => {
         if (!refusedWith(error, 'payment_already_recorded')) return
         // An earlier try was recorded although its answer was lost: what is typed next is another payment.
@@ -186,7 +186,7 @@ export function CustomerDebtScreen({ id }: { id: number }) {
   return (
     <Screen title={detail?.firstName ?? t('customersTitle')}>
       {card.isPending && <Loading />}
-      <ErrorText error={card.error} onRetry={() => void card.refetch()} />
+      <LoadError query={card} />
       {detail && (
         <>
           <Hero label={t('customerDebtTotal')} value={detail.debt > 0 ? som(detail.debt) : t('customerNoDebt')}>

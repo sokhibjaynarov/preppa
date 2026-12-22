@@ -7,7 +7,7 @@ import { t } from '../../i18n/index.ts'
 import { placeName } from '../../ui/address.ts'
 import { StatusPill } from '../../ui/display.tsx'
 import { ReceiptImage } from '../../ui/ReceiptImage.tsx'
-import { Alert, Button, Confirm, ErrorText, Loading, Screen, Section, TextArea } from '../../ui/ui.tsx'
+import { Alert, Button, Confirm, ErrorText, LoadError, Loading, Screen, Section, TextArea } from '../../ui/ui.tsx'
 import { amountChangedText } from '../amountChanged.ts'
 import { useImpersonation, useReadOnly } from '../impersonation.ts'
 import { keys, useReceipts, useSave } from '../queries.ts'
@@ -66,11 +66,11 @@ export function ReceiptScreen({ orderId, menuId }: { orderId: number; menuId: nu
   return (
     <Screen title={t('orderTitle', { id: String(orderId) })}>
       {receipts.isPending && <Loading />}
-      <ErrorText error={receipts.error} onRetry={() => void receipts.refetch()} />
+      <LoadError query={receipts} />
       {order && (
         <>
           <Section>
-            <p className="mb-1 text-sm break-words text-tg-hint">
+            <p className="mb-1 break-words">
               {order.customerName} · {placeName({ name: order.addressName, hidden: order.address?.hidden })}
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -95,10 +95,10 @@ export function ReceiptScreen({ orderId, menuId }: { orderId: number; menuId: nu
           </Section>
           <Section title={t('receiptTitle')}>
             {!latest ? (
-              <p className="text-tg-hint">{t('receiptNone')}</p>
+              <p>{t('receiptNone')}</p>
             ) : (
               <>
-                <p className="mb-2 text-sm text-tg-hint">{t('receiptSentAt', { time: dateTime(latest.createdAt) })}</p>
+                <p className="mb-2 text-sm">{t('receiptSentAt', { time: dateTime(latest.createdAt) })}</p>
                 <Facts receipt={latest} total={order.total} />
                 {impersonating ? (
                   <p className="mb-3 rounded-card bg-tg-bg px-4 py-6 text-center text-sm text-tg-hint">{t('receiptImageHidden')}</p>
@@ -141,7 +141,7 @@ export function ReceiptScreen({ orderId, menuId }: { orderId: number; menuId: nu
                   <li key={receipt.id} className="py-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusPill tone={receiptTone[receipt.status]}>{t(`receiptStatus_${receipt.status}`)}</StatusPill>
-                      <span className="text-sm text-tg-hint">{dateTime(receipt.createdAt)}</span>
+                      <span className="text-sm">{dateTime(receipt.createdAt)}</span>
                     </div>
                     {receipt.rejectReason && <p className="mt-1 text-sm break-words">{t('receiptRejectedReason', { reason: receipt.rejectReason })}</p>}
                     {receipt.rejectedBySystem && <p className="mt-1 text-sm text-tg-hint">{t('receiptRejectedBySystem')}</p>}
@@ -167,7 +167,7 @@ function Facts({ receipt, total }: { receipt: CookReceipt; total: number }) {
       {notes.map((note, index) => (
         <li
           key={note}
-          className={index === 0 && !receipt.amountChanged ? 'text-sm text-tg-hint' : 'rounded-control bg-warning/15 px-3 py-2 text-sm font-semibold break-words text-warning'}
+          className={index === 0 && !receipt.amountChanged ? 'text-sm' : 'rounded-control bg-warning/15 px-3 py-2 text-sm font-semibold break-words text-warning'}
         >
           {note}
         </li>

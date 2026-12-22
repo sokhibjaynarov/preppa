@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import type { CookReport, CustomerDebtDetail } from '../api/types.ts'
+import { ApiError } from '../api/client.ts'
+import type { CookReceipts, CookReport, CustomerDebtDetail } from '../api/types.ts'
 import { menu, today } from '../test/fixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCook } from '../test/renderCook.tsx'
@@ -23,6 +24,23 @@ const report: CookReport = {
   addresses: [{ addressId: 3, name: 'IT Park', personal: false, orders: 3, total: 110_000 }],
   unpaid: { total: 0, ledgerDebt: 0, customers: 0 },
 }
+
+const courierLink = (startedAt: string | null) => ({
+  id: startedAt ? 8 : 7, courierName: 'Jasur', state: 'active', url: null, addressIds: [3], createdAt: '2026-12-05T07:00:00Z', expiresAt: '2026-12-06T07:00:00Z',
+  startedAt, expected: 35_000, marked: 0, pending: 0, confirmed: 0, difference: 35_000, cookMarked: 0, payments: [],
+})
+
+const receipts = {
+  order: {
+    id: 31, menuId: 5, customerId: 21, customerName: 'Aziz', addressId: 3, addressName: 'IT Park', address: { kind: 'shared', name: 'IT Park' },
+    status: 'preparing', items: [], total: 72_000, paid: 0, paymentMethod: 'card',
+  },
+  receipts: [{
+    id: 9, status: 'rejected', amountAtUpload: 72_000, confirmedAmount: null, cardLast4: null, cardHolder: null, cardChanged: false, amountChanged: false,
+    rejectReason: null, createdAt: '2026-12-08T06:26:00Z', decidedAt: null,
+  }],
+  attemptsLeft: 4, card: null,
+} as unknown as CookReceipts
 
 describe('no sum, count or status in gray', () => {
   it('today: the orders at an address', async () => {
@@ -48,6 +66,30 @@ describe('no sum, count or status in gray', () => {
     renderCook(fakeApi({ 'GET /api/cook/menus/5': menu({ status: 'open' }), 'GET /api/cook/dishes': [], 'GET /api/cook/sets': [], 'GET /api/cook/groups': [] }).api, { name: 'menu', id: 5 })
 
     expect(gray((await screen.findAllByText(/2 \/ 5|2\/5/))[0]!)).toBeNull()
+  })
+
+  it("a courier's link: whether they are on the way, and until when it works", async () => {
+    const { api } = fakeApi({
+      'GET /api/cook/menus/5/courier-links': {
+        addresses: [{ id: 3, kind: 'shared', title: 'IT Park', orders: 1, cash: 35_000, linkId: 7, hidden: false }],
+        links: [courierLink(null), courierLink('2026-12-05T07:30:00Z')],
+      },
+      'GET /api/cook/settings': {},
+    })
+    renderCook(api, { name: 'courier', menuId: 5 })
+
+    expect(gray(await screen.findByText("Hali yo'lga chiqmagan"))).toBeNull()
+    expect(gray(screen.getByText("Yo'lga chiqdi: 12:30"))).toBeNull()
+    for (const until of screen.getAllByText(/gacha amal qiladi/)) expect(gray(until)).toBeNull()
+  })
+
+  it('a card receipt: whose it is, for what sum and when it came', async () => {
+    const { api } = fakeApi({ 'GET /api/cook/orders/31/receipts': receipts, 'BLOB /api/cook/orders/31/receipts/9/image': () => { throw new ApiError(404, {}) } })
+    renderCook(api, { name: 'order-receipt', menuId: 5, orderId: 31 })
+
+    expect(gray(await screen.findByText(/Chekdagi buyurtma summasi: 72 000/))).toBeNull()
+    expect(gray(screen.getByText('Yuborilgan: 08.12.2026 11:26'))).toBeNull()
+    expect(gray(screen.getByText('Aziz · IT Park'))).toBeNull()
   })
 
   it('the reports', async () => {

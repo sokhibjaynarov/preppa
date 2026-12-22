@@ -9,7 +9,7 @@ import { StatusPill } from '../../ui/display.tsx'
 import type { PillTone } from '../../ui/display.tsx'
 import { errorText } from '../../ui/helpers.ts'
 import { rowGap } from '../../ui/tokens.ts'
-import { Alert, Button, Check, Confirm, Empty, ErrorText, Field, Loading, Screen, Section, Status } from '../../ui/ui.tsx'
+import { Alert, Button, Check, Confirm, Empty, ErrorText, Field, LoadError, Loading, Screen, Section, Status } from '../../ui/ui.tsx'
 import { useSave } from '../../api/useSave.ts'
 import { amountChangedText } from '../amountChanged.ts'
 import { useImpersonation } from '../impersonation.ts'
@@ -50,7 +50,7 @@ export function CourierScreen({ menuId }: { menuId: number }) {
   return (
     <Screen title={t('courierScreenTitle')}>
       {links.isPending && <Loading />}
-      <ErrorText error={links.error} onRetry={() => void links.refetch()} />
+      <LoadError query={links} />
       {data && data.addresses.length === 0 && <Empty text={t('courierNoAddresses')} />}
       {data && data.addresses.length > 0 && (
         <>
@@ -191,10 +191,10 @@ function LinkCard({ menuId, link, addresses, handsOut }: { menuId: number; link:
     <Section title={link.courierName ?? t('courierLinkTitle', { id: String(link.id) })} labelled>
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <StatusPill tone={state.tone}>{t(state.key)}</StatusPill>
-        <span className="text-sm text-tg-hint">{link.startedAt ? t('courierStartedAt', { time: time(link.startedAt) }) : t('courierNotStarted')}</span>
+        <span className="text-sm">{link.startedAt ? t('courierStartedAt', { time: time(link.startedAt) }) : t('courierNotStarted')}</span>
       </div>
       {stops.length > 0 && <p className="mb-2 text-sm break-words">{stops.join(', ')}</p>}
-      {link.state === 'active' && <p className="mb-2 text-sm text-tg-hint">{t('courierExpiresAt', { time: time(link.expiresAt) })}</p>}
+      {link.state === 'active' && <p className="mb-2 text-sm">{t('courierExpiresAt', { time: time(link.expiresAt) })}</p>}
 
       <dl className="mb-3 grid gap-1">
         <Amount strong text={t('courierExpected', { sum: money(link.expected) })} />

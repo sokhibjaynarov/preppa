@@ -262,6 +262,47 @@ describe('Customer card', () => {
     })
   })
 
+  it.each(['', 'abc'])('an amount that is none (%j) cannot be sent', async (typed) => {
+    const user = userEvent.setup()
+    const { api, calls } = fakeApi({ 'GET /api/cook/customers/1/debt': card })
+    renderCook(api, { name: 'customer', id: 1 })
+
+    await user.type(await screen.findByLabelText("Summa (so'm)"), `${typed}{Enter}`)
+    expect(screen.getByLabelText("Summa (so'm)")).toHaveValue('')
+    expect(screen.getByRole('button', { name: "To'lovni belgilash" })).toBeDisabled()
+    expect(document.body).not.toHaveTextContent('NaN')
+    expect(calls.filter((call) => call.method === 'POST')).toEqual([])
+  })
+
+  it('reads an amount typed with a thousands separator', async () => {
+    const user = userEvent.setup()
+    const { api, calls } = fakeApi({ 'GET /api/cook/customers/1/debt': card, 'POST /api/cook/customers/1/payments': recorded })
+    renderCook(api, { name: 'customer', id: 1 })
+
+    await user.type(await screen.findByLabelText("Summa (so'm)"), '25.000')
+    await user.click(screen.getByRole('button', { name: "To'lovni belgilash — 25 000 so'm" }))
+    await waitFor(() => expect(calls.find((call) => call.method === 'POST')?.body).toMatchObject({ amount: 25_000 }))
+  })
+
+  it('refused because part of it was paid meanwhile: the card shows what is left now', async () => {
+    const user = userEvent.setup()
+    let stored = card
+    const { api } = fakeApi({
+      'GET /api/cook/customers/1/debt': () => stored,
+      'POST /api/cook/customers/1/payments': () => {
+        stored = { ...card, debt: 15_000, ledgerBalance: -15_000, unpaidOrders: [card.unpaidOrders[1]!] }
+        throw new ApiError(409, { code: 'payment_exceeds_debt', maxAmount: 15_000 })
+      },
+    })
+    renderCook(api, { name: 'customer', id: 1 })
+
+    await user.click(await screen.findByRole('button', { name: "Hammasi: 50 000 so'm" }))
+    await user.click(screen.getByRole('button', { name: "To'lovni belgilash — 50 000 so'm" }))
+
+    expect(await screen.findByText(/Ko'pi bilan 15 000 so'm/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: "Hammasi: 15 000 so'm" })).toBeInTheDocument()
+  })
+
   it('explains a payment over the unpaid sum', async () => {
     const user = userEvent.setup()
     const { api } = fakeApi({
