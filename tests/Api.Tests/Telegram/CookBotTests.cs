@@ -157,6 +157,55 @@ public sealed class CookBotTests(ApiPostgresFixture fixture)
         Assert.Empty(await GroupsAsync(other));
     }
 
+    // Audit 2026-12-22: anyone in a group can write this, or press an old link. A bot that belongs there stays.
+    [Fact]
+    public async Task WrongOrOldToken_InALinkedGroup_ChangesNothing_AndTheBotStays()
+    {
+        var cook = await ApiSeed.SeedCookAsync(fixture.Services);
+        var chatId = NextChatId();
+        await LinkGroupAsync(cook, chatId, "IT Park");
+        var old = await ActiveGroupTokenAsync(fixture.Services, cook.CookId);
+        await RotateGroupLinkAsync(cook);
+
+        foreach (var payload in new[] { "g_x", $"g_{old}" })
+        {
+            await DeliverAsync(cook, GroupText(chatId, ApiSeed.NextTelegramId(), $"/start@cook_{cook.BotId}_bot {payload}", "IT Park"));
+        }
+
+        await Outbox.DrainedAsync(fixture.Services, chatId);
+        Assert.True(Assert.Single(await GroupsAsync(cook))!["linked"]!.GetValue<bool>());
+        Assert.DoesNotContain(Api.CallsTo(cook.BotId, "leaveChat"), call => call.Field("chat_id") == Text(chatId));
+    }
+
+    [Fact]
+    public async Task CommandForAnotherBot_IsNotThisBotsBusiness_ItStays()
+    {
+        var cook = await ApiSeed.SeedCookAsync(fixture.Services);
+        var other = await ApiSeed.SeedCookAsync(fixture.Services);
+        await GroupLinkAsync(other);
+        var chatId = NextChatId();
+
+        // An administrator bot sees every message of the group, the other cook's link too.
+        await DeliverAsync(cook, GroupText(chatId, other.OwnerTelegramId, $"/start@Cook_{other.BotId}_bot g_{await ActiveGroupTokenAsync(fixture.Services, other.CookId)}"));
+
+        await Outbox.DrainedAsync(fixture.Services, chatId);
+        Assert.DoesNotContain(Api.CallsTo(cook.BotId, "leaveChat"), call => call.Field("chat_id") == Text(chatId));
+        Assert.Empty(await GroupsAsync(cook));
+    }
+
+    [Fact]
+    public async Task CooksOwnToken_LinksTheGroup_WhateverTheBotIsCalledNow()
+    {
+        // The name after the @ is only a hint: the stored username may be older than the bot's.
+        var cook = await ApiSeed.SeedCookAsync(fixture.Services);
+        await GroupLinkAsync(cook);
+        var token = await ActiveGroupTokenAsync(fixture.Services, cook.CookId);
+
+        await DeliverAsync(cook, GroupText(NextChatId(), cook.OwnerTelegramId, $"/start@yangi_nom_bot g_{token}"));
+
+        Assert.True(Assert.Single(await GroupsAsync(cook))!["linked"]!.GetValue<bool>());
+    }
+
     [Fact]
     public async Task BotAddedWithoutTheLink_IsNotLinked()
     {

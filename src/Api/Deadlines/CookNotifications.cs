@@ -162,7 +162,7 @@ public sealed class CookNotifications(
             ("orders", data.Orders.Count.ToString(CultureInfo.InvariantCulture)),
             ("total", DeadlineSummary.Format(data.Total, owner.Language))));
         await AppendAddressesAsync(text, data, owner.Language, cookId, cancellationToken);
-        await messenger.SendAsync(owner, text.ToString(), cancellationToken);
+        await messenger.SendAsync(owner, text.ToString(), cancellationToken, expiresAt: data.Menu.DeadlineAt);
     }
 
     /// <summary>

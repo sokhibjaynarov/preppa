@@ -117,26 +117,36 @@ public sealed class GroupMembershipHandler(
 
     /// <summary>
     /// <c>/start@bot g_&lt;token&gt;</c> in a group (what <c>startgroup</c> sends): the group is linked to the token's cook,
-    /// whoever added the bot. An unknown or revoked token, or another cook's, links nothing and the bot leaves.
+    /// whoever added the bot. An unknown or revoked token, or another cook's, links nothing, and the bot leaves a group it
+    /// was only just added to. Anyone in a group can write this, so in a linked group it changes nothing, and what is
+    /// written to another bot is that bot's business.
     /// </summary>
     public async Task LinkAsync(WebhookBot bot, Message message, string payload, CancellationToken cancellationToken)
     {
         var chat = message.Chat;
+        var self = await db.CookBots
+            .IgnoreQueryFilters([TenantFilter.Name])
+            .Where(row => row.BotId == bot.BotId)
+            .Select(row => new { row.Id, row.Username })
+            .SingleAsync(cancellationToken);
+        var group = await db.TgGroups
+            .IgnoreQueryFilters([TenantFilter.Name])
+            .SingleOrDefaultAsync(row => row.CookBotId == self.Id && row.ChatId == chat.Id, cancellationToken);
         if (await groupLinks.CookOfAsync(payload, cancellationToken) != bot.CookId)
         {
+            var isForAnotherBot = PlatformUpdateHandler.AddressedBot(message.Text) is { } name
+                && !name.Equals(self.Username, StringComparison.OrdinalIgnoreCase);
+            if (isForAnotherBot || group is { BotRemovedAt: null })
+            {
+                logger.LogInformation("Bot {BotId}: a group link token in chat {ChatId} ignored: not this cook's.", bot.BotId, chat.Id);
+                return;
+            }
+
             logger.LogWarning("Bot {BotId}: chat {ChatId} sent an unknown, revoked or foreign group link token: leaving.", bot.BotId, chat.Id);
             outbox.Leave(bot.BotId, chat.Id);
             return;
         }
 
-        var cookBotId = await db.CookBots
-            .IgnoreQueryFilters([TenantFilter.Name])
-            .Where(row => row.BotId == bot.BotId)
-            .Select(row => row.Id)
-            .SingleAsync(cancellationToken);
-        var group = await db.TgGroups
-            .IgnoreQueryFilters([TenantFilter.Name])
-            .SingleOrDefaultAsync(row => row.CookBotId == cookBotId && row.ChatId == chat.Id, cancellationToken);
         var title = chat.Title ?? "";
         if (group is { BotRemovedAt: null })
         {
@@ -161,7 +171,7 @@ public sealed class GroupMembershipHandler(
             {
                 Language = language,
                 CookId = bot.CookId,
-                CookBotId = cookBotId,
+                CookBotId = self.Id,
                 ChatId = chat.Id,
                 Title = title,
                 BotStatus = GroupBotStatus.Member,

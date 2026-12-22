@@ -534,6 +534,14 @@ public sealed partial class PlatformUpdateHandler(
         return ((at < 0 ? command : command[..at]).ToLowerInvariant(), payload);
     }
 
+    /// <summary>The bot a command names (<c>/start@bot payload</c> → <c>bot</c>); null for a plain <c>/start</c>.</summary>
+    internal static string? AddressedBot(string? text)
+    {
+        var command = text?.Trim().Split(' ', 2)[0] ?? "";
+        var at = command.IndexOf('@', StringComparison.Ordinal);
+        return at < 0 ? null : command[(at + 1)..];
+    }
+
     private static string? Source(string value)
     {
         var lower = value.ToLowerInvariant();

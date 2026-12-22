@@ -83,7 +83,8 @@ public static class LocationRequestEndpoints
             botId,
             user.GetTelegramUserId(),
             await texts.GetAsync("bot.location_request", language, cookId, cancellationToken),
-            new ReplyKeyboardMarkup(button) { ResizeKeyboard = true, OneTimeKeyboard = true });
+            new ReplyKeyboardMarkup(button) { ResizeKeyboard = true, OneTimeKeyboard = true },
+            expiresAt: expiresAt);
         await db.SaveChangesAsync(cancellationToken);
 
         return new LocationRequestResponse("pending", expiresAt, null, null);

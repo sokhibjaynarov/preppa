@@ -6,6 +6,7 @@ using Preppa.Api.Auth;
 using Preppa.Api.Cooks;
 using Preppa.Api.Telegram;
 using Preppa.Api.Telegram.Platform;
+using Preppa.Domain;
 using Preppa.Domain.Cooks;
 using Preppa.Infrastructure.Images;
 using Preppa.Infrastructure.Persistence;
@@ -81,7 +82,7 @@ public static class CustomerProfileEndpoints
             return ProfileRequired();
         }
 
-        var firstName = request.FirstName?.Trim();
+        var firstName = SingleLine.Of(request.FirstName);
         if (request.FirstName is not null && firstName is not { Length: > 0 and <= MaxFirstName })
         {
             return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["firstName"] = [$"1–{MaxFirstName} characters."] });

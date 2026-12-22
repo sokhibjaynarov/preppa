@@ -386,8 +386,12 @@ export type RecurringJob = {
   lastError: string | null
 }
 
+/** The bots' message queue: what waits, since when, and what was given up in the last 24 hours. */
+export type OutboxState = { pending: number; oldestPendingAt: string | null; failedLastDay: number }
+
 export type MonitoringResponse = {
   webhooks: WebhookMonitor[]
+  outbox: OutboxState
   jobs: { available: boolean; items: RecurringJob[] }
 }
 

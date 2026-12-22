@@ -6,6 +6,8 @@ import { json, mockApi, renderApp, type ApiRoute } from '../../test/renderApp.ts
 
 const checkedAt = new Date(Date.now() - 4 * 60_000).toISOString()
 
+const emptyOutbox = { pending: 0, oldestPendingAt: null, failedLastDay: 0 }
+
 const monitoring = {
   webhooks: [
     {
@@ -33,6 +35,7 @@ const monitoring = {
       cookName: null,
     },
   ],
+  outbox: { pending: 12, oldestPendingAt: new Date(Date.now() - 40 * 60_000).toISOString(), failedLastDay: 3 },
   jobs: {
     available: true,
     items: [
@@ -98,9 +101,26 @@ describe('Texnik monitoring page', () => {
     expect(screen.queryByRole('button', { name: t('monitoring.openHangfire') })).not.toBeInTheDocument()
   })
 
+  it('shows the message queue, with a warning once a message waits too long', async () => {
+    mockApi(routes())
+    const page = renderApp('/monitoring', 'support')
+
+    const queue = within(await screen.findByRole('region', { name: t('monitoring.outbox') }))
+    expect(queue.getByText('12')).toBeInTheDocument()
+    expect(queue.getByText('3')).toBeInTheDocument()
+    expect(queue.getByText(t('monitoring.outbox.stuck', { minutes: '40' }))).toBeInTheDocument()
+    page.unmount()
+
+    mockApi(routes([{ path: '/api/admin/monitoring', respond: () => json({ ...monitoring, outbox: emptyOutbox }) }]))
+    renderApp('/monitoring', 'support')
+    const empty = within(await screen.findByRole('region', { name: t('monitoring.outbox') }))
+    expect(empty.getByText('—')).toBeInTheDocument()
+    expect(empty.queryByRole('status')).not.toBeInTheDocument()
+  })
+
   it('shows that Hangfire is not running when jobs are unavailable', async () => {
     mockApi(
-      routes([{ path: '/api/admin/monitoring', respond: () => json({ webhooks: [], jobs: { available: false, items: [] } }) }]),
+      routes([{ path: '/api/admin/monitoring', respond: () => json({ webhooks: [], outbox: emptyOutbox, jobs: { available: false, items: [] } }) }]),
     )
     renderApp('/monitoring', 'owner')
 

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Preppa.Api.Deadlines;
 using Preppa.Api.Telegram.Outbox;
 using Preppa.Api.Telegram.Platform;
 using Preppa.Domain.Cooks;
@@ -51,34 +52,41 @@ public sealed class CookMessenger(
             cookId, owner.TelegramUserId, owner.Language, owner.DisplayName, bot?.BotId, bot?.Username, bot?.Status, bot?.CookChatAccess ?? false);
     }
 
-    /// <summary>Rendered texts, in order, then (through the platform bot only) the daily hint.</summary>
+    /// <summary>
+    /// Rendered texts, in order, then (through the platform bot only) the daily hint. A text longer than Telegram takes
+    /// goes in parts; the buttons are under the last one.
+    /// </summary>
+    /// <param name="expiresAt">After this moment the texts mean nothing and are not sent (<see cref="BotOutbox.Send"/>).</param>
     public async Task SendAsync(
         CookChat chat,
         IReadOnlyList<string> messages,
         CancellationToken cancellationToken,
         ReplyMarkup? markup = null,
-        OutboxFailureAlert? failureAlert = null)
+        OutboxFailureAlert? failureAlert = null,
+        DateTimeOffset? expiresAt = null)
     {
-        if (chat.Direct)
+        var parts = messages.SelectMany(DeadlineSummary.Split).ToList();
+        for (var i = 0; i < parts.Count; i++)
         {
-            foreach (var text in messages)
-            {
-                outbox.Send(chat.BotId!.Value, chat.TelegramUserId, text, markup, failureAlert, fallbackBotId: platform.Id);
-            }
-
-            return;
+            outbox.Send(
+                chat.Direct ? chat.BotId!.Value : platform.Id,
+                chat.TelegramUserId,
+                parts[i],
+                i == parts.Count - 1 ? markup : null,
+                failureAlert,
+                fallbackBotId: chat.Direct ? platform.Id : null,
+                expiresAt: expiresAt);
         }
 
-        foreach (var text in messages)
+        if (!chat.Direct)
         {
-            outbox.Send(platform.Id, chat.TelegramUserId, text, markup, failureAlert);
+            await HintAsync(chat, chat.Status is CookBotStatus.Active ? CookHint.Start : CookHint.Broken, cancellationToken);
         }
-
-        await HintAsync(chat, chat.Status is CookBotStatus.Active ? CookHint.Start : CookHint.Broken, cancellationToken);
     }
 
-    public Task SendAsync(CookChat chat, string text, CancellationToken cancellationToken, ReplyMarkup? markup = null) =>
-        SendAsync(chat, [text], cancellationToken, markup);
+    public Task SendAsync(
+        CookChat chat, string text, CancellationToken cancellationToken, ReplyMarkup? markup = null, DateTimeOffset? expiresAt = null) =>
+        SendAsync(chat, [text], cancellationToken, markup, expiresAt: expiresAt);
 
     /// <summary>A template in the cook's language, with optional buttons; nothing when the cook has no Telegram id.</summary>
     public Task NotifyAsync(

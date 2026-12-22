@@ -75,7 +75,7 @@ it('the age of a webhook check grows while the page stays open', async () => {
               lastErrorMessage: null, checkError: null, botUsername: 'b_bot', cookId: 1, cookName: 'A',
             },
           ],
-          jobs: { available: false, items: [] },
+          outbox: { pending: 0, oldestPendingAt: null, failedLastDay: 0 }, jobs: { available: false, items: [] },
         }),
     },
   ])

@@ -2,6 +2,7 @@ using Hangfire;
 using Hangfire.Storage;
 using Microsoft.EntityFrameworkCore;
 using Preppa.Api.Auth;
+using Preppa.Api.Telegram.Outbox;
 using Preppa.Infrastructure.Persistence;
 using Preppa.Infrastructure.Persistence.Tenancy;
 
@@ -31,11 +32,11 @@ public sealed record RecurringJobDto(
 /// <param name="Available">False when Hangfire does not run in this process (tests, Jobs:Enabled=false).</param>
 public sealed record JobsDto(bool Available, IReadOnlyList<RecurringJobDto> Items);
 
-public sealed record MonitoringResponse(IReadOnlyList<WebhookMonitorDto> Webhooks, JobsDto Jobs);
+public sealed record MonitoringResponse(IReadOnlyList<WebhookMonitorDto> Webhooks, OutboxState Outbox, JobsDto Jobs);
 
 /// <summary>
-/// The "Texnik monitoring" page (SPEC: support may see it): the latest webhook check of every bot and the recurring
-/// jobs with their last state. The Hangfire dashboard itself stays owner only.
+/// The "Texnik monitoring" page (SPEC: support may see it): the latest webhook check of every bot, the queue of bot
+/// messages and the recurring jobs with their last state. The Hangfire dashboard itself stays owner only.
 /// </summary>
 public static class MonitoringEndpoints
 {
@@ -50,7 +51,7 @@ public static class MonitoringEndpoints
     }
 
     private static async Task<MonitoringResponse> GetAsync(
-        PreppaDbContext db, IServiceProvider services, CancellationToken cancellationToken)
+        PreppaDbContext db, IServiceProvider services, TimeProvider time, CancellationToken cancellationToken)
     {
         var rows = await db.WebhookChecks.AsNoTracking()
             .OrderBy(check => check.CookId != null).ThenBy(check => check.BotId)
@@ -68,7 +69,7 @@ public static class MonitoringEndpoints
                 dto.BotId, dto.CheckedAt, dto.PendingUpdateCount, dto.LastErrorAt, dto.LastErrorMessage, dto.UrlMatches, dto.CheckError,
                 row.BotUsername, row.Check.CookId, row.CookName);
         }).ToList();
-        return new MonitoringResponse(webhooks, ReadJobs(services));
+        return new MonitoringResponse(webhooks, await OutboxQueue.StateAsync(db, time.GetUtcNow(), cancellationToken), ReadJobs(services));
     }
 
     private static JobsDto ReadJobs(IServiceProvider services)
