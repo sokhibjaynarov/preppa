@@ -35,6 +35,7 @@ public static class BotWebhookEndpoints
         services.AddScoped<BotTexts>();
         services.AddScoped<AfterCommit>();
         services.AddScoped<BotOutbox>();
+        services.AddScoped<OutboxOutcomes>();
         services.AddSingleton<MiniAppLinks>();
         services.AddSingleton<GroupRefs>();
 

@@ -22,11 +22,25 @@ public sealed class OutboxMessage
 
     public int Attempts { get; set; }
 
+    /// <summary>
+    /// When it is due. While the sender calls Telegram it is the end of the sender's lease: the row is still pending, so
+    /// it keeps its place at the head of its chat's line, but nobody else picks it up; a sender that died with it is
+    /// followed by another one once the lease ends.
+    /// </summary>
     public DateTimeOffset NextAttemptAt { get; set; }
+
+    /// <summary>
+    /// A message that is worthless later (a reminder of a deadline): not sent after this moment. Null: it goes out
+    /// whenever Telegram takes it.
+    /// </summary>
+    public DateTimeOffset? ExpiresAt { get; set; }
 
     public DateTimeOffset? SentAt { get; set; }
 
-    /// <summary>Set when Telegram refused the call for good (4xx other than 429) or the attempts ran out.</summary>
+    /// <summary>
+    /// Set when it will never be sent: Telegram refused the call for good (4xx other than 429), Telegram did not take it
+    /// within the sender's age limit, or <see cref="ExpiresAt"/> passed.
+    /// </summary>
     public DateTimeOffset? FailedAt { get; set; }
 
     /// <summary>Telegram's error code and description of the last failure; never a token.</summary>

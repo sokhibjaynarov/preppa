@@ -247,7 +247,7 @@ public sealed class CookMessengerTests(ApiPostgresFixture fixture)
                 Method = BotOutbox.SendMessage,
                 Payload = "{\"text\":\"Xulosa\"}",
                 FallbackBotId = PlatformId,
-                Attempts = OutboxSender.MaxAttempts - 1,
+                Attempts = OutboxOutcomes.AttemptsBeforeFallback - 1,
                 NextAttemptAt = now,
                 CreatedAt = now,
             });

@@ -20,4 +20,10 @@ public sealed class BotCallFailedException(string method, int? errorCode, string
 
     /// <summary>Telegram rejected the token: revoked, replaced or deleted.</summary>
     public bool IsUnauthorized => ErrorCode == 401;
+
+    /// <summary>
+    /// The bot's stored token cannot be decrypted (a damaged row, or another encryption key), so Telegram was not asked.
+    /// Not <see cref="IsUnauthorized"/>: with a wrong key every bot fails like this, and none of them is revoked.
+    /// </summary>
+    public bool IsTokenUnreadable { get; init; }
 }

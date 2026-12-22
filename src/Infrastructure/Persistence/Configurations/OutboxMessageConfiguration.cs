@@ -21,5 +21,9 @@ internal sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outb
         builder.HasIndex(message => message.NextAttemptAt)
             .HasFilter("sent_at IS NULL AND failed_at IS NULL")
             .HasDatabaseName("ix_outbox_messages_pending");
+
+        // The monitoring page's "failed in the last 24 hours".
+        builder.HasIndex(message => message.FailedAt)
+            .HasFilter("failed_at IS NOT NULL");
     }
 }
