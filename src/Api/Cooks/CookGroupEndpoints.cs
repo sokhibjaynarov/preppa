@@ -40,6 +40,11 @@ public static class CookGroupEndpoints
         group.MapPut("{id:long}", async Task<Results<Ok<CookGroupResponse>, NotFound, ValidationProblem>> (
             long id, GroupSettingsRequest request, ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken) =>
         {
+            // The group row first (FOR UPDATE, raw SQL carries cook_id): two saves of one group (a double tap, two devices)
+            // run one after the other, each reading the links it changes.
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            await db.Database.ExecuteSqlAsync(
+                $"SELECT 1 FROM tg_groups WHERE id = {id} AND cook_id = {user.GetCookId()} FOR UPDATE", cancellationToken);
             var tgGroup = await db.TgGroups.FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
             if (tgGroup is null)
             {
@@ -56,7 +61,6 @@ public static class CookGroupEndpoints
                 });
             }
 
-            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
             tgGroup.Language = request.Language;
             var links = await db.GroupAddresses.Where(link => link.GroupId == id).ToListAsync(cancellationToken);
             db.GroupAddresses.RemoveRange(links.Where(link => !addressIds.Contains(link.AddressId)));
