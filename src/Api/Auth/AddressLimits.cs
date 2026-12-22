@@ -27,8 +27,18 @@ public sealed class AddressLimitOptions
     /// <summary>Everybody who opens a map asks for it once in 5 minutes.</summary>
     public int MapsConfig { get; set; } = 1200;
 
+    /// <summary>
+    /// Errors of the apps, at most 5 from one page load. All addresses together have a limit of their own
+    /// (<see cref="Api.ClientErrors.ClientErrorBudget"/>).
+    /// </summary>
+    public int ClientErrors { get; set; } = 30;
+
+    /// <summary>What browsers report about a site's Content-Security-Policy; the same common limit.</summary>
+    public int CspReports { get; set; } = 30;
+
     public bool AreValid =>
-        MiniAppSignIn > 0 && AdminSignIn > 0 && ImpersonationExchange > 0 && Courier > 0 && InvoicePay > 0 && MapsConfig > 0;
+        MiniAppSignIn > 0 && AdminSignIn > 0 && ImpersonationExchange > 0 && Courier > 0 && InvoicePay > 0 && MapsConfig > 0
+        && ClientErrors > 0 && CspReports > 0;
 }
 
 /// <summary>Endpoint metadata: the limit per visitor address of an anonymous endpoint. Endpoints with the same one share it.</summary>
@@ -40,6 +50,8 @@ public sealed class AddressLimit
     public static readonly AddressLimit Courier = new("courier", options => options.Courier);
     public static readonly AddressLimit InvoicePay = new("invoice-pay", options => options.InvoicePay);
     public static readonly AddressLimit MapsConfig = new("maps-config", options => options.MapsConfig);
+    public static readonly AddressLimit ClientErrors = new("client-errors", options => options.ClientErrors);
+    public static readonly AddressLimit CspReports = new("csp-reports", options => options.CspReports);
 
     private AddressLimit(string name, Func<AddressLimitOptions, int> permitsPerMinute)
     {

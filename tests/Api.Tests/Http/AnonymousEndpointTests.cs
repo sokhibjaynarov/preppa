@@ -26,6 +26,8 @@ public sealed class AnonymousEndpointTests(ApiPostgresFixture fixture)
         ["POST /api/courier/cash"] = AddressLimit.Courier,
         ["GET /pay/{reference}/{provider}"] = AddressLimit.InvoicePay,
         ["GET /api/maps/config"] = AddressLimit.MapsConfig,
+        ["POST /api/client-errors"] = AddressLimit.ClientErrors,
+        ["POST /api/client-errors/csp"] = AddressLimit.CspReports,
     };
 
     private static readonly Dictionary<string, string> NeverLimited = new(StringComparer.Ordinal)

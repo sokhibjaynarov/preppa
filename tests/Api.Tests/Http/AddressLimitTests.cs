@@ -104,6 +104,8 @@ public sealed class AddressLimitTests
     [InlineData("Courier", "POST", "/api/courier/deliver", "{\"orderIds\":[1]}")]
     [InlineData("Courier", "POST", "/api/courier/cash", "{\"orderId\":1,\"amount\":1,\"clientRequestId\":\"6f0a3c57-0c62-4b0b-9d3a-3f0e6a0c9f11\"}")]
     [InlineData("MapsConfig", "GET", "/api/maps/config", null)]
+    [InlineData("ClientErrors", "POST", "/api/client-errors", "{}")]
+    [InlineData("CspReports", "POST", "/api/client-errors/csp", "{}")]
     public async Task OverTheLimit_Answers429_AndOnlyThatEndpointIsClosed(string setting, string method, string path, string? json)
     {
         await using var factory = Host(($"AddressLimits:{setting}", "2"));

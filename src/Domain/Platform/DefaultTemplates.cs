@@ -548,6 +548,25 @@ public static class DefaultTemplates
             """{cook}: bot "{group}" guruhidan chiqarildi.""",
             """{cook}: бота удалили из группы "{group}".""",
             """{cook}: the bot was removed from the "{group}" group."""),
+        ["owner.client_error"] = new(
+            """
+            Ilovada xato: {app}, {kind}
+            {message}
+
+            render — ekran ochilmadi; chunk — ilovaning bir qismi yuklanmadi (yangi versiyadan keyin odatiy hol: sahifa o'zi qayta yuklanadi). Batafsil server logida: "Client error". Bu ilova haqida keyingi xabar kamida 6 soatdan keyin.
+            """,
+            """
+            Ошибка в приложении: {app}, {kind}
+            {message}
+
+            render — экран не открылся; chunk — часть приложения не загрузилась (после обновления это обычно: страница перезагрузится сама). Подробности в логе сервера: "Client error". Следующее сообщение об этом приложении не раньше чем через 6 часов.
+            """,
+            """
+            App error: {app}, {kind}
+            {message}
+
+            render: a screen did not open; chunk: a part of the app did not load (usual after a release: the page reloads itself). Details in the server log: "Client error". The next message about this app comes in 6 hours at the earliest.
+            """),
         ["owner.cook.card"] = new(
             """
             {cook} — {status}

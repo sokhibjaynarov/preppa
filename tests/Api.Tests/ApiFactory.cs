@@ -99,6 +99,9 @@ public sealed class ApiFactory(
             builder.UseSetting($"{AddressLimitOptions.SectionName}:{limit.Name}", "100000");
         }
 
+        // All tests together are "everybody" for the limit of the reports from browsers; ClientErrorEndpointTests sets a small one.
+        builder.UseSetting("ClientErrors:Burst", "100000");
+
         // Step 19c: invoices can be paid through an app; every WLCM call goes to Wlcm (in memory). The webhook is not
         // registered on start (WlcmWebhookBootstrapperTests runs it); the prefix keeps test orders apart from others.
         builder.UseSetting("Wlcm:ApiKey", "test-key");

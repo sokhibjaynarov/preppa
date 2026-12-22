@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 
@@ -81,8 +82,12 @@ public static class RateLimits
             return;
         }
 
-        await Cooks.CookProblems.Problem(StatusCodes.Status429TooManyRequests, "too_many_requests", "Too many requests.").ExecuteAsync(context);
+        await TooManyRequests().ExecuteAsync(context);
     }
+
+    /// <summary>For an endpoint that counts by itself, too.</summary>
+    internal static ProblemHttpResult TooManyRequests() =>
+        Cooks.CookProblems.Problem(StatusCodes.Status429TooManyRequests, "too_many_requests", "Too many requests.");
 
     private static RateLimitPartition<string> PerUser(HttpContext context, int permits, TimeSpan window) =>
         RateLimitPartition.GetFixedWindowLimiter(

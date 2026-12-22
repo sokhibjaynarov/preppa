@@ -40,17 +40,7 @@ public sealed class SentryPrivacyTests
     {
         var ct = TestContext.Current.CancellationToken;
         var sentry = new RecordingTransport();
-        await using var factory = new ApiFactory(
-            UnreachablePostgres.ConnectionString(),
-            new Dictionary<string, string?> { ["Sentry:Dsn"] = "https://public@sentry.preppa.test/1" },
-            builder => builder.ConfigureServices(services =>
-            {
-                services.Configure<SentryAspNetCoreOptions>(options => options.Transport = sentry);
-                services.AddSingleton<IStartupFilter, ThrowingStartupFilter>();
-                // ApiFactory clears every logger; in production the SDK's own one turns log lines into the report's breadcrumbs.
-                services.AddSingleton(provider => (ILoggerProvider)ActivatorUtilities.CreateInstance(
-                    provider, typeof(SentryAspNetCoreOptions).Assembly.GetType("Sentry.AspNetCore.SentryAspNetCoreLoggerProvider", throwOnError: true)!));
-            }));
+        await using var factory = Host(sentry);
         using var client = factory.CreateClient();
         using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/__throw?search={Phone}");
         request.Headers.Add("X-Forwarded-For", $"{VisitorIpv6}, {Visitor}");
@@ -74,6 +64,41 @@ public sealed class SentryPrivacyTests
             [Visitor, VisitorIpv6, CourierToken, BearerToken, Phone],
             personal => Assert.DoesNotContain(personal, report, StringComparison.Ordinal));
     }
+
+    /// <summary>A screen that did not open on somebody's phone is a report too, as clean as its line in the log.</summary>
+    [Fact]
+    public async Task AnErrorOfABrowser_IsReported_Cleaned()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var sentry = new RecordingTransport();
+        await using var factory = Host(sentry);
+        using var client = factory.CreateClient();
+        using var content = new StringContent(
+            $$"""{"app":"miniapp","kind":"render","message":"TypeError: {{Failure}} +998{{Phone}}","stack":"at https://app.preppa.test/c/{{CourierToken}}:1:22"}""",
+            Encoding.UTF8,
+            "application/json");
+
+        using var response = await client.PostAsync("/api/client-errors", content, ct);
+        await SentrySdk.FlushAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        // Told by its template: the host has no database, so the alert to the owners fails, and that is reported too.
+        var report = Assert.Single(sentry.Sent, envelope => envelope.Contains("Client error in {App}", StringComparison.Ordinal));
+        Assert.Contains($"Client error in miniapp (render) at unknown route: TypeError: {Failure} # | at /c/:token:1:22", report, StringComparison.Ordinal);
+        Assert.All([CourierToken, Phone], personal => Assert.DoesNotContain(personal, report, StringComparison.Ordinal));
+    }
+
+    private static ApiFactory Host(RecordingTransport sentry) => new(
+        UnreachablePostgres.ConnectionString(),
+        new Dictionary<string, string?> { ["Sentry:Dsn"] = "https://public@sentry.preppa.test/1" },
+        builder => builder.ConfigureServices(services =>
+        {
+            services.Configure<SentryAspNetCoreOptions>(options => options.Transport = sentry);
+            services.AddSingleton<IStartupFilter, ThrowingStartupFilter>();
+            // ApiFactory clears every logger; in production the SDK's own one reports error lines and keeps the others as breadcrumbs.
+            services.AddSingleton(provider => (ILoggerProvider)ActivatorUtilities.CreateInstance(
+                provider, typeof(SentryAspNetCoreOptions).Assembly.GetType("Sentry.AspNetCore.SentryAspNetCoreLoggerProvider", throwOnError: true)!));
+        }));
 
     private static string Throw() => throw new InvalidOperationException(Failure);
 
