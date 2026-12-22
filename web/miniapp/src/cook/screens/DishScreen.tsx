@@ -1,12 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
-import { ApiError } from '../../api/client.ts'
 import { dishCategories } from '../../api/types.ts'
 import type { Dish, DishCategory, DishInput } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { SaveBar, Button, ErrorText, Field, Loading, PhotoPicker, Screen, Section, Select, TextArea } from '../../ui/ui.tsx'
 import { numberProblem, textProblem } from '../../ui/checks.ts'
+import { fieldRefusal } from '../../ui/fieldRefusal.ts'
 import { useFormCheck } from '../../ui/formCheck.ts'
 import { toNumber } from '../../ui/helpers.ts'
 import { limits } from '../limits.ts'
@@ -71,10 +71,10 @@ function DishForm({ dish }: { dish?: Dish }) {
     name: textProblem(name),
     price: numberProblem(toNumber(price), { max: limits.price, required: t('priceRequired') }),
     limit: numberProblem(toNumber(limit), { min: 1, max: limits.portions }),
-  })
+  }, save.error)
   const submit = check.checked(() => save.mutate(undefined))
   const native = useMainButton({ text: t('save'), onClick: submit, loading: save.isPending })
-  const fieldErrors = save.error instanceof ApiError ? save.error.fieldErrors : {}
+  const refused = fieldRefusal(save.error, { name: t('fieldLength', { max: '100' }), description: t('fieldTooLong', { max: '500' }) })
 
   return (
     <form
@@ -86,16 +86,16 @@ function DishForm({ dish }: { dish?: Dish }) {
       }}
     >
       <Section>
-        <Field label={t('name')} value={name} onChange={(event) => setName(event.target.value)} required maxLength={100} error={check.problem('name') ?? fieldErrors.name?.[0]} />
-        <TextArea label={t('description')} value={description} onChange={setDescription} />
+        <Field label={t('name')} value={name} onChange={(event) => setName(event.target.value)} required maxLength={100} error={check.problem('name') ?? refused('name')} />
+        <TextArea label={t('description')} value={description} onChange={setDescription} error={refused('description')} />
         <Select
           label={t('category')}
           value={category}
           onChange={(event) => setCategory(event.target.value as DishCategory)}
           options={dishCategories.map((value) => ({ value, label: t(`cat_${value}`) }))}
         />
-        <Field label={t('price')} inputMode="numeric" value={price} onChange={(event) => setPrice(event.target.value)} required error={check.problem('price') ?? fieldErrors.price?.[0]} />
-        <Field label={t('defaultLimit')} inputMode="numeric" value={limit} hint={t('limitHint')} onChange={(event) => setLimit(event.target.value)} error={check.problem('limit')} />
+        <Field label={t('price')} inputMode="numeric" value={price} onChange={(event) => setPrice(event.target.value)} required error={check.problem('price') ?? refused('price')} />
+        <Field label={t('defaultLimit')} inputMode="numeric" value={limit} hint={t('limitHint')} onChange={(event) => setLimit(event.target.value)} error={check.problem('limit') ?? refused('defaultLimit')} />
       </Section>
       <Section>
         {dish ? (

@@ -8,6 +8,7 @@ import { useMainButton } from '../../telegram/sdk.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Check, ErrorText, Field, FieldProblem, FieldRow, Loading, SaveBar, Screen, Section, Status } from '../../ui/ui.tsx'
 import { kmProblem, numberProblem, toKm } from '../../ui/checks.ts'
+import { fieldRefusal } from '../../ui/fieldRefusal.ts'
 import { useFormCheck } from '../../ui/formCheck.ts'
 import { toNumber } from '../../ui/helpers.ts'
 import { useImpersonation } from '../impersonation.ts'
@@ -99,7 +100,8 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
     freeSum: conditions ? numberProblem(input.freeFromSubtotal, { min: 1, max: limits.freeSubtotal }) : null,
     freeKm: conditions ? (noCondition ? t('deliveryFreeRequired') : kmProblem(input.freeWithinKm, limits.km)) : null,
     pickupText: pickupOn && !input.pickup.text ? t('deliveryPickupTextRequired') : null,
-  })
+  }, save.error)
+  const refused = fieldRefusal(save.error)
   const submit = check.checked(() => save.mutate(undefined))
   const native = useMainButton({ text: t('save'), onClick: submit, loading: save.isPending })
   const example = (km: number) => t('sum', { sum: money(Math.round((input.baseFee + input.perKmFee * km) / 100) * 100) })
@@ -121,7 +123,7 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
 
       {mode === 'fixed' && (
         <Section>
-          <Field label={t('deliveryFee')} inputMode="numeric" value={fixedFee} onChange={(event) => setFixedFee(event.target.value)} error={check.problem('fixedFee')} />
+          <Field label={t('deliveryFee')} inputMode="numeric" value={fixedFee} onChange={(event) => setFixedFee(event.target.value)} error={check.problem('fixedFee') ?? refused('fixedFee')} />
         </Section>
       )}
 
@@ -129,16 +131,16 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
         <Section title={t('deliveryMode_distance')}>
           <p className="mb-2 text-sm text-tg-hint">{t('deliveryKitchenHint')}</p>
           <MapPicker api={api} value={kitchen} onChange={setKitchen} fallback={fallback ?? <CookLocationFallback onPoint={setKitchen} beforeOpen={() => undefined} />} />
-          <FieldProblem text={check.problem('kitchen')} />
+          <FieldProblem text={check.problem('kitchen') ?? refused('kitchen')} />
           <p className="mb-3 flex items-center gap-1.5 text-[13px] text-tg-hint">
             <Icon name="location" size={16} />
             {t('deliveryKitchenPrivate')}
           </p>
           <FieldRow columns={2}>
-            <Field label={t('deliveryBaseFee')} inputMode="numeric" value={baseFee} onChange={(event) => setBaseFee(event.target.value)} error={check.problem('baseFee')} />
-            <Field label={t('deliveryPerKm')} inputMode="numeric" value={perKm} onChange={(event) => setPerKm(event.target.value)} error={check.problem('perKm')} />
+            <Field label={t('deliveryBaseFee')} inputMode="numeric" value={baseFee} onChange={(event) => setBaseFee(event.target.value)} error={check.problem('baseFee') ?? refused('baseFee')} />
+            <Field label={t('deliveryPerKm')} inputMode="numeric" value={perKm} onChange={(event) => setPerKm(event.target.value)} error={check.problem('perKm') ?? refused('perKmFee')} />
           </FieldRow>
-          <Field label={t('deliveryRadius')} inputMode="decimal" value={radius} onChange={(event) => setRadius(event.target.value)} hint={t('deliveryRadiusHint')} error={check.problem('radius')} />
+          <Field label={t('deliveryRadius')} inputMode="decimal" value={radius} onChange={(event) => setRadius(event.target.value)} hint={t('deliveryRadiusHint')} error={check.problem('radius') ?? refused('maxRadiusKm')} />
           <p className="rounded-control bg-tg-bg px-3 py-2 text-sm">{t('deliveryExample', { one: example(1), three: example(3), five: example(5) })}</p>
         </Section>
       )}
@@ -156,10 +158,10 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
           {freeOn && (
             <div className="mt-2">
               <FieldRow columns={2}>
-                <Field label={t('deliveryFreePortions')} inputMode="numeric" value={freePortions} onChange={(event) => setFreePortions(event.target.value)} error={check.problem('freePortions')} />
-                <Field label={t('deliveryFreeSum')} inputMode="numeric" value={freeSum} onChange={(event) => setFreeSum(event.target.value)} error={check.problem('freeSum')} />
+                <Field label={t('deliveryFreePortions')} inputMode="numeric" value={freePortions} onChange={(event) => setFreePortions(event.target.value)} error={check.problem('freePortions') ?? refused('freeFromPortions')} />
+                <Field label={t('deliveryFreeSum')} inputMode="numeric" value={freeSum} onChange={(event) => setFreeSum(event.target.value)} error={check.problem('freeSum') ?? refused('freeFromSubtotal')} />
               </FieldRow>
-              <Field label={t('deliveryFreeKm')} inputMode="decimal" value={freeKm} onChange={(event) => setFreeKm(event.target.value)} error={check.problem('freeKm')} />
+              <Field label={t('deliveryFreeKm')} inputMode="decimal" value={freeKm} onChange={(event) => setFreeKm(event.target.value)} error={check.problem('freeKm') ?? refused('freeWithinKm')} />
               <p className="text-[13px] text-tg-hint">{t('deliveryFreeAny')}</p>
             </div>
           )}
@@ -170,9 +172,9 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
         <Check label={t('deliveryPickupToggle')} checked={pickupOn} onChange={setPickupOn} />
         {pickupOn && (
           <div className="mt-2">
-            <Field label={t('deliveryPickupText')} maxLength={200} value={pickupText} onChange={(event) => setPickupText(event.target.value)} error={check.problem('pickupText')} />
-            <Field label={t('deliveryPickupLandmark')} maxLength={200} value={landmark} onChange={(event) => setLandmark(event.target.value)} />
-            <Field label={t('deliveryPickupNote')} maxLength={200} hint={t('deliveryPickupNoteHint')} value={note} onChange={(event) => setNote(event.target.value)} />
+            <Field label={t('deliveryPickupText')} maxLength={200} value={pickupText} onChange={(event) => setPickupText(event.target.value)} error={check.problem('pickupText') ?? refused('pickupText')} />
+            <Field label={t('deliveryPickupLandmark')} maxLength={200} value={landmark} onChange={(event) => setLandmark(event.target.value)} error={refused('pickupLandmark')} />
+            <Field label={t('deliveryPickupNote')} maxLength={200} hint={t('deliveryPickupNoteHint')} value={note} onChange={(event) => setNote(event.target.value)} error={refused('pickupNote')} />
             <Check
               label={t('deliveryPickupPointToggle')}
               checked={pointOn}

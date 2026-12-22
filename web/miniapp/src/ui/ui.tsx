@@ -188,7 +188,9 @@ export function TextArea({
   onChange,
   maxLength,
   placeholder,
+  error,
 }: {
+  error?: string
   label: string
   value: string
   onChange: (value: string) => void
@@ -197,8 +199,10 @@ export function TextArea({
 }) {
   const id = useId()
   return (
-    <FieldShell id={id} label={label}>
+    <FieldShell id={id} label={label} error={error}>
       <textarea
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-hint` : undefined}
         id={id}
         className={control}
         value={value}

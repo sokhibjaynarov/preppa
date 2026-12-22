@@ -1,6 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
-import { ApiError } from '../../api/client.ts'
 import type { Dish, DishSet, DishSetInput } from '../../api/types.ts'
 import { money } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
@@ -9,6 +8,7 @@ import { DishPick } from '../../ui/DishPick.tsx'
 import { StatusPill } from '../../ui/display.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { numberProblem, textProblem } from '../../ui/checks.ts'
+import { fieldRefusal } from '../../ui/fieldRefusal.ts'
 import { useFormCheck } from '../../ui/formCheck.ts'
 import { toNumber } from '../../ui/helpers.ts'
 import { Button, ErrorText, Field, FieldProblem, Loading, PhotoPicker, SaveBar, Screen, Section, TextArea } from '../../ui/ui.tsx'
@@ -116,10 +116,14 @@ function SetForm({ dishes, set }: { dishes: Dish[]; set?: DishSet }) {
           : null,
     price: numberProblem(typedPrice, { min: 1, max: limits.price, required: t('priceRequired') }),
     limit: numberProblem(toNumber(limit), { min: 1, max: limits.portions }),
-  })
+  }, save.error)
   const submit = check.checked(() => save.mutate(undefined))
   const native = useMainButton({ text: t('save'), onClick: submit, loading: save.isPending })
-  const fieldErrors = save.error instanceof ApiError ? save.error.fieldErrors : {}
+  const refused = fieldRefusal(save.error, {
+    name: t('fieldLength', { max: '80' }),
+    description: t('fieldTooLong', { max: '200' }),
+    price: t('fieldRange', { min: '1', max: money(limits.price) }),
+  })
   const toggle = (id: number, on: boolean) =>
     setCounts((current) => {
       const next = { ...current }
@@ -138,8 +142,8 @@ function SetForm({ dishes, set }: { dishes: Dish[]; set?: DishSet }) {
       }}
     >
       <Section>
-        <Field label={t('setName')} value={name} onChange={(event) => setName(event.target.value)} required maxLength={80} error={check.problem('name') ?? fieldErrors.name?.[0]} />
-        <TextArea label={t('setDescription')} value={description} onChange={setDescription} />
+        <Field label={t('setName')} value={name} onChange={(event) => setName(event.target.value)} required maxLength={80} error={check.problem('name') ?? refused('name')} />
+        <TextArea label={t('setDescription')} value={description} onChange={setDescription} error={refused('description')} />
         {set ? (
           <>
             <PhotoPicker label={t('setPhoto')} url={set.photoUrl} alt={set.name} onFile={(file) => photo.mutate(file)} busy={photo.isPending} />
@@ -155,7 +159,7 @@ function SetForm({ dishes, set }: { dishes: Dish[]; set?: DishSet }) {
       </Section>
       <Section title={t('setComposition')}>
         <p className="mb-2 text-sm text-tg-hint">{t('setCompositionHint')}</p>
-        <FieldProblem text={check.problem('items') ?? fieldErrors.items?.[0]} />
+        <FieldProblem text={check.problem('items') ?? refused('items') ?? refused('items.qty') ?? refused('items.dishId')} />
         <ul>
           {candidates.map((dish) => {
             const qty = counts[dish.id]
@@ -179,7 +183,7 @@ function SetForm({ dishes, set }: { dishes: Dish[]; set?: DishSet }) {
         </ul>
       </Section>
       <Section title={t('setPriceSection')}>
-        <Field label={t('setPrice')} inputMode="numeric" value={price} onChange={(event) => setPrice(event.target.value)} required error={check.problem('price') ?? fieldErrors.price?.[0]} />
+        <Field label={t('setPrice')} inputMode="numeric" value={price} onChange={(event) => setPrice(event.target.value)} required error={check.problem('price') ?? refused('price')} />
         <div role="group" aria-label={t('setPriceSection')} className="mb-3 grid gap-1 rounded-control bg-tg-bg p-3 text-sm">
           <p className="flex justify-between gap-2">
             <span>{t('setSeparateSum')}</span>
@@ -199,7 +203,7 @@ function SetForm({ dishes, set }: { dishes: Dish[]; set?: DishSet }) {
           )}
           {saving !== null && saving < 0 && <p className="text-warning">{t('setPriceHigher')}</p>}
         </div>
-        <Field label={t('setDefaultLimit')} inputMode="numeric" value={limit} hint={t('setDefaultLimitHint')} onChange={(event) => setLimit(event.target.value)} error={check.problem('limit')} />
+        <Field label={t('setDefaultLimit')} inputMode="numeric" value={limit} hint={t('setDefaultLimitHint')} onChange={(event) => setLimit(event.target.value)} error={check.problem('limit') ?? refused('defaultLimit')} />
       </Section>
       <ErrorText error={save.error} />
       {!native && <SaveBar busy={save.isPending}>{t('save')}</SaveBar>}

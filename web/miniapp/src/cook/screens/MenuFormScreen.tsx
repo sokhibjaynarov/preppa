@@ -10,6 +10,7 @@ import { DishPick } from '../../ui/DishPick.tsx'
 import { componentsText } from '../../ui/sets.ts'
 import { Alert, SaveBar, Button, ErrorText, Field, FieldProblem, FieldRow, Loading, Screen, Section, Segmented, TimeRange } from '../../ui/ui.tsx'
 import { numberProblem, textProblem } from '../../ui/checks.ts'
+import { fieldRefusal } from '../../ui/fieldRefusal.ts'
 import { useFormCheck } from '../../ui/formCheck.ts'
 import { toNumber } from '../../ui/helpers.ts'
 import { limits } from '../limits.ts'
@@ -236,7 +237,11 @@ function MenuForm({
     problems[`limit:${key}`] = limitProblem(line.limit)
   }
   for (const dishId of hidden) problems[`limit:h${dishId}`] = limitProblem(hiddenLimit(dishId))
-  const check = useFormCheck(problems)
+  const check = useFormCheck(problems, save.error)
+  const refused = fieldRefusal(save.error)
+  // A refused row is not named by the server: the message stands by the save button, in the row's words.
+  const rowRefusal =
+    refused('items') ?? refused('items.price') ?? refused('items.portionLimit') ?? refused('items.dishId') ?? refused('items.setId') ?? refused('items.bonusIds')
   const submit = check.checked(() => save.mutate(undefined))
   const native = useMainButton({ text: t('save'), onClick: submit, loading: save.isPending })
   const update = (dishId: number, change: Partial<Line>) => setLines((current) => ({ ...current, [dishId]: { ...current[dishId]!, ...change } }))
@@ -252,10 +257,10 @@ function MenuForm({
       }}
     >
       <Section>
-        <Field label={t('date')} type="date" value={day} onChange={(event) => setDay(event.target.value)} required error={check.problem('day')} />
+        <Field label={t('date')} type="date" value={day} onChange={(event) => setDay(event.target.value)} required error={check.problem('day') ?? refused('date')} />
         <Field label={t('deadline')} type="time" value={deadline} onChange={(event) => setDeadline(event.target.value)} required error={check.problem('deadline')} />
         <TimeRange legend={t('deliveryTime')} from={from} to={to} onFrom={setFrom} onTo={setTo} fromName={t('deliveryFrom')} toName={t('deliveryTo')} />
-        <FieldProblem text={check.problem('delivery')} />
+        <FieldProblem text={check.problem('delivery') ?? refused('deliveryFrom')} />
       </Section>
       <Section title={t('sellMode')}>
         <Segmented<MenuSellMode> label={t('sellModeHint')} value={mode} onChange={setMode} options={sellModes.map((value) => ({ value, label: t(`mode_${value}`) }))} />
@@ -353,6 +358,7 @@ function MenuForm({
           <Alert text={t('menuNoItems')} />
         </div>
       )}
+      <FieldProblem text={rowRefusal} />
       <ErrorText error={save.error} />
       {!native && <SaveBar busy={save.isPending}>{t('save')}</SaveBar>}
     </form>

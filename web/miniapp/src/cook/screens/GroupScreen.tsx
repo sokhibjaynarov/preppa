@@ -2,7 +2,8 @@ import { useState } from 'react'
 import type { Group, Language } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
-import { SaveBar, Check, ErrorText, Loading, Screen, Section, Select } from '../../ui/ui.tsx'
+import { fieldRefusal } from '../../ui/fieldRefusal.ts'
+import { SaveBar, Check, ErrorText, FieldProblem, Loading, Screen, Section, Select } from '../../ui/ui.tsx'
 import { keys, useGroups, useAddresses, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
@@ -19,6 +20,8 @@ function GroupForm({ group }: { group: Group }) {
     { done: 'saved' },
   )
   const native = useMainButton({ text: t('save'), onClick: () => save.mutate(undefined), loading: save.isPending })
+
+  const refused = fieldRefusal(save.error)
 
   return (
     <>
@@ -46,6 +49,7 @@ function GroupForm({ group }: { group: Group }) {
           />
         ))}
       </Section>
+      <FieldProblem text={refused('addressIds') ?? refused('language')} />
       <ErrorText error={save.error} />
       {!native && (
         <SaveBar onClick={() => save.mutate(undefined)} busy={save.isPending}>

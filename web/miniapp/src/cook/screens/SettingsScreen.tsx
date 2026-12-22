@@ -8,6 +8,7 @@ import { useMainButton } from '../../telegram/sdk.ts'
 import { cardDigits, cardProblem } from '../../ui/card.ts'
 import { DayChips } from '../../ui/DayChips.tsx'
 import { textProblem } from '../../ui/checks.ts'
+import { fieldRefusal } from '../../ui/fieldRefusal.ts'
 import { useFormCheck } from '../../ui/formCheck.ts'
 import { CardField } from '../../ui/PaymentCard.tsx'
 import { SaveBar, Button, Check, ErrorText, Field, FieldProblem, Loading, PhotoPicker, Screen, Section, Select, Status, TextArea, TimeRange } from '../../ui/ui.tsx'
@@ -17,6 +18,12 @@ import { useApi, useNavigation } from '../routes.ts'
 
 const days = [1, 2, 3, 4, 5, 6, 7] as const
 const hhmm = (value: string | null) => (value ? value.slice(0, 5) : '')
+
+/** "@name · Ishlayapti": the server's status in words; one this app does not know is left out. */
+function botLine(bot: NonNullable<CookSettings['bot']>): string {
+  const key = `botStatusLine_${bot.status}` as MessageKey
+  return t(key) === key ? `@${bot.username}` : `@${bot.username} · ${t(key)}`
+}
 
 function BotProfile({ settings }: { settings: CookSettings }) {
   const api = useApi()
@@ -30,20 +37,17 @@ function BotProfile({ settings }: { settings: CookSettings }) {
     { done: 'saved' },
   )
 
-  const check = useFormCheck<HTMLDivElement>({ name: textProblem(name) })
+  const check = useFormCheck<HTMLDivElement>({ name: textProblem(name) }, save.error)
   const submit = check.checked(() => save.mutate(undefined))
+  const refused = fieldRefusal(save.error, { name: t('fieldLength', { max: '64' }), description: t('fieldTooLong', { max: '512' }) })
 
   return (
     <Section title={t('botTitle')}>
-      {settings.bot && (
-        <p className="mb-2 text-sm text-tg-hint">
-          @{settings.bot.username} · {settings.bot.status}
-        </p>
-      )}
+      <p className="mb-2 text-sm">{settings.bot ? botLine(settings.bot) : t('botNone')}</p>
       <div ref={check.form}>
-        <Field label={t('botName')} value={name} maxLength={64} onChange={(event) => setName(event.target.value)} error={check.problem('name')} />
+        <Field label={t('botName')} value={name} maxLength={64} onChange={(event) => setName(event.target.value)} error={check.problem('name') ?? refused('name')} />
       </div>
-      <TextArea label={t('botDescription')} value={description} onChange={setDescription} />
+      <TextArea label={t('botDescription')} value={description} onChange={setDescription} error={refused('description') ?? refused('shortDescription')} />
       <ErrorText error={save.error} />
       <Status text={done ? t('saved') : null} />
       <Button onClick={submit} busy={save.isPending}>
@@ -109,7 +113,8 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
     workDays: workDays.length === 0 ? t('workDaysRequired') : null,
     delivery: from && to && from > to ? t('deliveryOrder') : null,
     card: problem ? t(problem) : null,
-  })
+  }, save.error)
+  const refusedSetting = fieldRefusal(save.error)
   const submit = check.checked(() => save.mutate(undefined))
   const photo = useSave(
     (file: File) => api.upload<CookSettings>('/api/cook/photo', file),
@@ -135,7 +140,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
       >
         <Section title={t('workDays')}>
           <DayChips label={t('workDays')} days={days} name={(day) => t(`day${day as (typeof days)[number]}`)} value={workDays} onChange={setWorkDays} />
-          <FieldProblem text={check.problem('workDays')} />
+          <FieldProblem text={check.problem('workDays') ?? refusedSetting('workDays')} />
           <Field label={t('defaultDeadline')} type="time" value={deadline} onChange={(event) => setDeadline(event.target.value)} />
           <TimeRange
             legend={t('defaultDeliveryTime')}
@@ -146,7 +151,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
             fromName={t('defaultDeliveryFrom')}
             toName={t('defaultDeliveryTo')}
           />
-          <FieldProblem text={check.problem('delivery')} />
+          <FieldProblem text={check.problem('delivery') ?? refusedSetting('defaultDeliveryFrom')} />
         </Section>
         <DeliveryRow />
         <Section title={t('payment')}>
@@ -156,10 +161,10 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
             value={card}
             onChange={setCard}
             // A typo shows once all 16 digits are in; a short number only when saving.
-            error={problem === 'cardLuhn' ? t(problem) : check.problem('card')}
+            error={problem === 'cardLuhn' ? t(problem) : (check.problem('card') ?? refusedSetting('cardNumber'))}
           />
-          <Field label={t('cardHolder')} maxLength={100} autoComplete="off" value={holder} onChange={(event) => setHolder(event.target.value)} />
-          <Field label={t('cardBank')} maxLength={32} autoComplete="off" hint={t('cardBankHint')} value={bank} onChange={(event) => setBank(event.target.value)} />
+          <Field label={t('cardHolder')} maxLength={100} autoComplete="off" value={holder} onChange={(event) => setHolder(event.target.value)} error={refusedSetting('cardHolder')} />
+          <Field label={t('cardBank')} maxLength={32} autoComplete="off" hint={t('cardBankHint')} value={bank} onChange={(event) => setBank(event.target.value)} error={refusedSetting('cardBank')} />
           {/* An ownerless cook (cook handover): the language is its future owner's choice, the API keeps Uzbek. */}
           {settings.hasOwner !== false && (
             <Select

@@ -8,6 +8,7 @@ import { StatusPill } from '../../ui/display.tsx'
 import { componentsText } from '../../ui/sets.ts'
 import { Button, Check, Confirm, Empty, ErrorText, Field, InlineRow, Loading, Screen, Section, Select } from '../../ui/ui.tsx'
 import { numberProblem, textProblem } from '../../ui/checks.ts'
+import { fieldRefusal } from '../../ui/fieldRefusal.ts'
 import { useFormCheck } from '../../ui/formCheck.ts'
 import { toNumber } from '../../ui/helpers.ts'
 import { limits } from '../limits.ts'
@@ -91,7 +92,8 @@ function ItemRow({ menu, item }: { menu: Menu; item: MenuItem }) {
     [keys.menu(menu.id), keys.today],
   )
   const live = menu.status !== 'draft'
-  const check = useFormCheck<HTMLLIElement>({ limit: numberProblem(toNumber(limit), { min: 1, max: limits.portions }) })
+  const check = useFormCheck<HTMLLIElement>({ limit: numberProblem(toNumber(limit), { min: 1, max: limits.portions }) }, patch.error)
+  const refused = fieldRefusal(patch.error)
   const saveLimit = check.checked(() => patch.mutate(toNumber(limit) === null ? { unlimited: true } : { portionLimit: toNumber(limit) }))
   const hidden = item.kind === 'dish' && !item.listed
   const sold =
@@ -140,7 +142,7 @@ function ItemRow({ menu, item }: { menu: Menu; item: MenuItem }) {
                 </Button>
               }
             >
-              <Field flush label={t('itemLimit')} placeholder={t('limitHint')} inputMode="numeric" value={limit} onChange={(event) => setLimit(event.target.value)} error={check.problem('limit')} />
+              <Field flush label={t('itemLimit')} placeholder={t('limitHint')} inputMode="numeric" value={limit} onChange={(event) => setLimit(event.target.value)} error={check.problem('limit') ?? refused('portionLimit')} />
             </InlineRow>
             <Check label={t('soldOutShort')} ariaLabel={t('soldOutLabel', { name: item.name })} checked={item.soldOut} onChange={(soldOut) => patch.mutate({ soldOut })} />
             {hidden && menu.sellMode === 'mixed' && (
