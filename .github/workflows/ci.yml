@@ -34,7 +34,12 @@ jobs:
         with:
           global-json-file: global.json
 
-      - run: dotnet restore
+      - name: Restore exactly the packages of the committed lock files (.github/scripts/restore-locked.sh)
+        run: .github/scripts/restore-locked.sh
+
+      - name: A package changed without its lock file stops the restore and says what to run
+        run: deploy/tests/restore-locked.sh
+
       - run: dotnet build --configuration Release --no-restore
       - run: dotnet test --configuration Release --no-build
 

@@ -4,12 +4,13 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /repo
 
-# Restore first so the layer is cached until a project file or package version changes.
-COPY global.json Directory.Build.props Directory.Packages.props ./
-COPY src/Domain/Preppa.Domain.csproj src/Domain/
-COPY src/Infrastructure/Preppa.Infrastructure.csproj src/Infrastructure/
-COPY src/Api/Preppa.Api.csproj src/Api/
-RUN dotnet restore src/Api/Preppa.Api.csproj
+# Restore first so the layer is cached until a project file or package version changes. Locked: the image gets exactly the
+# packages of the committed packages.lock.json files, or it is not built (how to change one: Directory.Packages.props).
+COPY global.json Directory.Build.props Directory.Build.targets Directory.Packages.props ./
+COPY src/Domain/Preppa.Domain.csproj src/Domain/packages.lock.json src/Domain/
+COPY src/Infrastructure/Preppa.Infrastructure.csproj src/Infrastructure/packages.lock.json src/Infrastructure/
+COPY src/Api/Preppa.Api.csproj src/Api/packages.lock.json src/Api/
+RUN dotnet restore src/Api/Preppa.Api.csproj --locked-mode
 
 COPY src/ src/
 RUN dotnet publish src/Api/Preppa.Api.csproj \
