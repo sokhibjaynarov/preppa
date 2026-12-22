@@ -1,4 +1,7 @@
 <Project>
+  <!-- After any change here or in a project's PackageReference: run `dotnet restore` with the force-evaluate option in
+       the repository root and commit the packages.lock.json files with the change (docs/deploy/DEPLOY.md, 8.2). CI and
+       the API image take only the packages of those files. -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>

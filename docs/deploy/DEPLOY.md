@@ -334,6 +334,18 @@ CI har push va PR'ning commit'larida bot tokeni, kalit va parol qidiradi (gitlea
 | `RECEIPTS_ENCRYPTION_KEY` | yangi kalit yangi `RECEIPTS_ENCRYPTION_KEY_ID` bilan; eskisi `RECEIPTS_PREVIOUS_ENCRYPTION_KEYS`da qoladi (`id:kalit`), eski cheklar shu bilan ochiladi |
 | `TELEGRAM_TOKEN_ENCRYPTION_KEY` | shunchaki almashtirmang: bazadagi oshpaz botlarining tokenlari shu kalit bilan shifrlangan, botlar to'xtaydi. Avval reja kerak |
 
+### 8.2. "The NuGet packages and their lock files do not match" qizil bo'lsa
+
+CI va API image'i faqat `packages.lock.json` fayllarida yozilgan paketlarni oladi: versiyasi ham, tarkibi ham o'sha bo'lishi shart. Paket qo'shilgan, yangilangan yoki o'chirilgan bo'lsa (`Directory.Packages.props` yoki `.csproj`), shu branch'da repo ildizida:
+
+```bash
+dotnet restore --force-evaluate
+```
+
+O'zgargan `packages.lock.json` fayllarini ham commit qiling (Windows'da `git status` hammasini o'zgargan deb ko'rsatadi, `git add`dan keyin faqat chindan o'zgarganlari qoladi). Branch'lar qo'shilganda shu fayllar to'qnashsa: istalgan tomonini oling va shu buyruqni ishlating. Dependabot o'z PR'ida bu fayllarni o'zi yangilaydi.
+
+Xato `NU1403` bo'lsa bu buyruqni **ishlatmang**, u o'zgargan paketni qabul qilib yuboradi: yuklangan paketning tarkibi lock fayldagidan boshqa. Avval nega o'zgarganini aniqlang.
+
 ## 9. WLCM: obunani ilova orqali to'lash (19c-qadam)
 
 Kalitlarsiz o'chiq: tugma, `/pay`, webhook va `wlcm-reconcile` yo'q, billing avvalgidek (karta va "To'landi"). Yoqish tartibi:

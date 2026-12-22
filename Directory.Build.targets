@@ -1,0 +1,8 @@
+<Project>
+  <!-- Dependabot restores only the project whose package it updates, but the package is also in the lock files of the
+       projects that reference that one, and CI refuses a pull request without them. So in its runs (its image sets
+       DEPENDABOT) the restore of a project is followed by the restore of the solution. -->
+  <Target Name="RestoreSolutionForDependabot" AfterTargets="Restore" Condition="'$(DEPENDABOT)' == 'true'">
+    <MSBuild Projects="$(MSBuildThisFileDirectory)Preppa.slnx" Targets="Restore" />
+  </Target>
+</Project>
