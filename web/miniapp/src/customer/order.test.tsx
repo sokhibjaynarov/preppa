@@ -2,10 +2,11 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { ApiError, NetworkError } from '../api/client.ts'
-import type { CustomerPlacedOrder } from '../api/customerTypes.ts'
+import type { CustomerMenu, CustomerOrder, CustomerPlacedOrder } from '../api/customerTypes.ts'
 import { customerMenu, customerOrder, itPark, me } from '../test/customerFixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCustomer } from '../test/renderCustomer.tsx'
+import { customerKeys } from './queries.ts'
 
 type Body = { clientRequestId: string; items: { menuItemId: number; qty: number }[]; paymentMethod: string; comment: string | null }
 
@@ -161,6 +162,49 @@ describe('customer order', () => {
     expect(await screen.findByText('Buyurtmangiz qabul qilindi')).toBeInTheDocument()
     expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1) // no second order
     expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ items: [{ menuItemId: 12, qty: 2 }], paymentMethod: 'cash', comment: null, addressId: null, group: null, fulfillment: 'delivery' })
+  })
+
+  describe('the order that is there already can be changed no more: nothing says it can', () => {
+    const notice = "Bu menyuga buyurtmangiz bor — uni o'zgartirishingiz mumkin"
+
+    /** The customer sends a second order, and the menu opens with the first one. */
+    const orderAgain = async (state: { menu: CustomerMenu; order: CustomerOrder }) => {
+      const user = userEvent.setup()
+      const { api } = fakeApi({
+        'GET /api/customer/me': me(),
+        'GET /api/customer/menus/5': () => state.menu,
+        'GET /api/customer/addresses': [itPark],
+        'POST /api/customer/menus/5/orders': () => {
+          throw new ApiError(409, { code: 'already_ordered', existingOrderId: 77 })
+        },
+        'GET /api/customer/orders/77': () => state.order,
+      })
+      const { client } = renderCustomer(api)
+      await toCart(user)
+      await user.click(await screen.findByRole('button', { name: /Tasdiqlash/ }))
+      return client
+    }
+
+    it('the deadline passes while the menu is open', async () => {
+      const state = { menu: customerMenu(), order: customerOrder({ id: 77 }) }
+      const client = await orderAgain(state)
+      expect(await screen.findByText(notice)).toBeInTheDocument()
+
+      state.menu = customerMenu({ acceptingOrders: false, status: 'closed' })
+      await client.refetchQueries({ queryKey: customerKeys.menu(5) })
+
+      expect(await screen.findByText('Qabul yopildi')).toBeInTheDocument()
+      expect(screen.queryByText(notice)).not.toBeInTheDocument()
+      // The order was last read while it could still be changed.
+      expect(screen.getByText("Bu menyuga buyurtmangiz bor, uni endi o'zgartirib bo'lmaydi.")).toBeInTheDocument()
+    })
+
+    it('its receipt was accepted', async () => {
+      await orderAgain({ menu: customerMenu(), order: customerOrder({ id: 77, editable: false }) })
+
+      expect(await screen.findByText("Bu menyuga buyurtmangiz bor, uni endi o'zgartirib bo'lmaydi.")).toBeInTheDocument()
+      expect(screen.queryByText(notice)).not.toBeInTheDocument()
+    })
   })
 
   describe('the order was changed elsewhere since the cart was filled from it (409 order_changed)', () => {

@@ -30,13 +30,15 @@ type MenuBodyProps = {
   menu: CustomerMenu
   me: CustomerMe | undefined
   editOrderId?: number
-  /** Why this menu opened, or what "Takrorlash" could not put in the cart. */
-  notice: string | null
+  /** This menu opened because the customer has an order for it already. */
+  alreadyOrdered: boolean
+  /** What "Takrorlash" could not put in the cart. */
+  notRepeated?: string
   /** The way out of a closed menu: the button to a day still taking orders. */
   wayOut?: ReactNode
 }
 
-function MenuBody({ menu, me, editOrderId, notice, wayOut }: MenuBodyProps) {
+function MenuBody({ menu, me, editOrderId, alreadyOrdered, notRepeated, wayOut }: MenuBodyProps) {
   const { carts, preview } = useCustomerSession()
   const navigation = useCustomerNavigation()
   const now = useNow()
@@ -55,6 +57,9 @@ function MenuBody({ menu, me, editOrderId, notice, wayOut }: MenuBodyProps) {
 
   const orderLocked = order.data !== undefined && !order.data.editable
   const readOnly = preview || !menu.acceptingOrders || orderLocked
+  // "You can change it" goes away with the deadline, and is never said about an order whose receipt was accepted.
+  const changeable = menu.acceptingOrders && order.data?.editable === true
+  const notice = alreadyOrdered ? (changeable ? t('custCode_already_ordered') : null) : notRepeated ? t('custRepeatPartial', { items: notRepeated }) : null
   const editing = cart.editingOrderId !== null
   const subtotal = cartSubtotal(cart, menu)
   const hasLines = cartLines(cart, menu).length > 0
@@ -135,7 +140,7 @@ function MenuBody({ menu, me, editOrderId, notice, wayOut }: MenuBodyProps) {
       {wayOut && <div className="mb-3">{wayOut}</div>}
       {orderId && order.data && (
         <Section>
-          <p className="mb-1">{orderLocked ? t('custHaveOrderLocked') : t('custHaveOrder')}</p>
+          <p className="mb-1">{changeable ? t('custHaveOrder') : t('custHaveOrderLocked')}</p>
           <Button variant="link" onClick={() => navigation.push({ name: 'order', id: orderId })}>
             {t('custOpenOrder')}
           </Button>
@@ -313,7 +318,8 @@ export function MenuScreen({ menuId, editOrderId, notice, notRepeated }: MenuScr
           menu={shown}
           me={me.data}
           editOrderId={editOrderId}
-          notice={notice === 'already_ordered' ? t('custCode_already_ordered') : notRepeated ? t('custRepeatPartial', { items: notRepeated }) : null}
+          alreadyOrdered={notice === 'already_ordered'}
+          notRepeated={notRepeated}
           wayOut={wayOut}
         />
       )}
