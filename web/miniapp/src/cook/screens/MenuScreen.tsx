@@ -34,12 +34,15 @@ function PublishSection({ menu, preselected }: { menu: Menu; preselected?: numbe
     [keys.menu(menu.id), keys.menus, keys.today, keys.start],
   )
   const check = useFormCheck<HTMLDivElement>({ at: later ? textProblem(at) : null })
+  // Posts are made at the publish: without the groups it would go to nobody, so it waits for them.
+  const loaded = groups.data !== undefined
   const submit = check.checked(() => publish.mutate(undefined))
-  const native = useMainButton({ text: t('publish'), onClick: submit, loading: publish.isPending })
+  const native = useMainButton({ text: t('publish'), onClick: () => loaded && submit(), enabled: loaded, loading: publish.isPending })
 
   return (
     <Section title={t('groupsTitle')}>
       {groups.isPending && <Loading />}
+      {!loaded && <ErrorText error={groups.error} onRetry={() => void groups.refetch()} />}
       {groups.data && available.length === 0 && <Empty text={t('noGroups')} />}
       {available.map((group) => (
         <Check
@@ -49,6 +52,7 @@ function PublishSection({ menu, preselected }: { menu: Menu; preselected?: numbe
           onChange={(checked) => setChosen(checked ? [...selected, group.id] : selected.filter((id) => id !== group.id))}
         />
       ))}
+      {available.length > 0 && !available.some((group) => selected.includes(group.id)) && <p className="mb-3 text-sm font-semibold text-warning">{t('noGroupChosen')}</p>}
       <fieldset className="mb-3 grid gap-1">
         <legend className="mb-1 text-sm text-tg-hint">{t('publish')}</legend>
         <label className="flex min-h-11 items-center gap-3">
@@ -65,7 +69,7 @@ function PublishSection({ menu, preselected }: { menu: Menu; preselected?: numbe
       </div>
       <ErrorText error={publish.error} />
       {!native && (
-        <Button variant="primary" onClick={submit} busy={publish.isPending}>
+        <Button variant="primary" onClick={submit} disabled={!loaded} busy={publish.isPending}>
           {t('publish')}
         </Button>
       )}
@@ -227,29 +231,67 @@ function AddSet({ menu }: { menu: Menu }) {
   )
 }
 
+/**
+ * A published menu's groups that have no post yet: the cook ticks them and sends the menu there too (a group added since,
+ * or left out at the publish). None ticked by default: a group without a post was usually left out on purpose.
+ */
+function MoreGroups({ menu }: { menu: Menu }) {
+  const api = useApi()
+  const groups = useGroups()
+  const missing = (groups.data ?? []).filter((group) => postable(group) && !menu.posts.some((post) => post.groupId === group.id))
+  const [chosen, setChosen] = useState<number[]>([])
+  const groupIds = missing.map((group) => group.id).filter((id) => chosen.includes(id))
+  const send = useSave(() => api.post<Menu>(`/api/cook/menus/${menu.id}/groups`, { groupIds }), [keys.menu(menu.id)], () => setChosen([]))
+
+  if (!groups.data) return <ErrorText error={groups.error} onRetry={() => void groups.refetch()} />
+  if (missing.length === 0) return <ErrorText error={send.error} />
+  return (
+    <div className="mt-2">
+      <p className="text-sm text-tg-hint">{t('moreGroups')}</p>
+      {missing.map((group) => (
+        <Check
+          key={group.id}
+          label={group.title}
+          checked={chosen.includes(group.id)}
+          onChange={(checked) => setChosen(checked ? [...chosen, group.id] : chosen.filter((id) => id !== group.id))}
+        />
+      ))}
+      <ErrorText error={send.error} />
+      <Button onClick={() => send.mutate(undefined)} disabled={groupIds.length === 0} busy={send.isPending}>
+        {t('postToGroups')}
+      </Button>
+    </div>
+  )
+}
+
 function Posts({ menu }: { menu: Menu }) {
   const api = useApi()
   const retry = useSave((groupId: number) => api.post(`/api/cook/menus/${menu.id}/posts/${groupId}/retry`), [keys.menu(menu.id)])
-  if (menu.posts.length === 0) return null
+  // Only a menu that is, or will be, taking orders goes to another group (the server says `menu_closed` otherwise).
+  const takesGroups = menu.status === 'open' || menu.status === 'scheduled'
+  if (menu.posts.length === 0 && !takesGroups) return null
 
   return (
     <Section title={t('postsTitle')}>
-      <ul className={listClass}>
-        {menu.posts.map((post) => (
-          <li key={post.groupId}>
-            <span>
-              {post.title} · {t(`post_${post.status}`)}
-              {post.error && <small className="text-[13px] text-tg-hint"> ({post.error})</small>}
-            </span>
-            {post.status === 'failed' && (
-              <Button onClick={() => retry.mutate(post.groupId)} busy={retry.isPending}>
-                {t('retryPost')}
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
+      {menu.posts.length > 0 && (
+        <ul className={listClass}>
+          {menu.posts.map((post) => (
+            <li key={post.groupId}>
+              <span>
+                {post.title} · {t(`post_${post.status}`)}
+                {post.error && <small className="text-[13px] text-tg-hint"> ({post.error})</small>}
+              </span>
+              {post.status === 'failed' && (
+                <Button onClick={() => retry.mutate(post.groupId)} busy={retry.isPending}>
+                  {t('retryPost')}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       <ErrorText error={retry.error} />
+      {takesGroups && <MoreGroups menu={menu} />}
     </Section>
   )
 }
