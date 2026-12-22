@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ApiError } from '../../api/client.ts'
 import type { CustomerDebtDetail, PaymentRecorded } from '../../api/types.ts'
-import { date, money, time } from '../../format.ts'
+import { dateTime, money } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import type { MessageKey } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
@@ -197,7 +197,7 @@ export function CustomerDebtScreen({ id }: { id: number }) {
                   <Line
                     key={payment.id}
                     label={key ? t(key) : payment.method}
-                    sub={[`${date(payment.createdAt.slice(0, 10))} ${time(payment.createdAt)}`, payment.note].filter(Boolean).join(' · ')}
+                    sub={[dateTime(payment.createdAt), payment.note].filter(Boolean).join(' · ')}
                     value={som(payment.amount)}
                   />
                 )

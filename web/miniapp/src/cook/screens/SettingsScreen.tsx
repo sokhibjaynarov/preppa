@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { CookSettings, CookSettingsInput, DeliveryTerms, Language } from '../../api/types.ts'
-import { date } from '../../format.ts'
+import { date, tashkentToday } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import type { MessageKey } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
@@ -189,7 +189,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
       <Section title={t('subscription')}>
         <p>{t(subscription)}</p>
         {settings.subscription.trialEndsAt && settings.subscription.status === 'trial' && (
-          <p className="mb-2 text-sm text-tg-hint">{t('trialEnds', { date: date(settings.subscription.trialEndsAt.slice(0, 10)) })}</p>
+          <p className="mb-2 text-sm text-tg-hint">{t('trialEnds', { date: date(tashkentToday(new Date(settings.subscription.trialEndsAt))) })}</p>
         )}
         {settings.subscription.planName && <p>{settings.subscription.planName}</p>}
       </Section>
