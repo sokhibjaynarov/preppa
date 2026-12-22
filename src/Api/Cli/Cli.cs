@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using Preppa.Infrastructure;
 using Preppa.Infrastructure.Backups;
@@ -104,7 +105,8 @@ public sealed record MigrationRetry(int Attempts, TimeSpan Pause);
 /// <c>migrate</c>: applies pending EF Core migrations (the same path as the API's start-up option) while the previous
 /// release still serves. A migration waiting for a table in use (a backup, a slow report) holds every later query on
 /// that table behind itself, so each attempt waits <see cref="LockTimeout"/>, rolls back and lets them through before the
-/// next: the deploy is delayed, not the site. Then it creates <c>pg_stat_statements</c> where the role may.
+/// next: the deploy is delayed, not the site. With <c>Database:AppPassword</c> it brings the API's restricted role up to
+/// date too (<see cref="AppDatabaseRole"/>). Then it creates <c>pg_stat_statements</c> where the role may.
 /// </summary>
 public static class MigrateCommand
 {
@@ -120,11 +122,24 @@ public static class MigrateCommand
 
     public static async Task<int> RunAsync(IServiceProvider services, MigrationRetry retry, CancellationToken cancellationToken)
     {
+        var appPassword = services.GetRequiredService<IOptions<DatabaseOptions>>().Value.AppPassword;
+        if (!string.IsNullOrEmpty(appPassword) && !AppDatabaseRole.IsPassword(appPassword))
+        {
+            Console.Error.WriteLine("migrate failed: POSTGRES_APP_PASSWORD must be 16 or more letters and digits (openssl rand -hex 32); nothing changed");
+            return 1;
+        }
+
         for (var attempt = 1; ; attempt++)
         {
             try
             {
                 await services.ApplyMigrationsAsync(cancellationToken);
+                if (!string.IsNullOrEmpty(appPassword))
+                {
+                    await AppDatabaseRole.CreateOrUpdateAsync(services.GetRequiredService<NpgsqlDataSource>(), appPassword, cancellationToken);
+                    Console.WriteLine($"database role {AppDatabaseRole.Name} is up to date");
+                }
+
                 break;
             }
             catch (Exception exception) when (IsLockTimeout(exception))

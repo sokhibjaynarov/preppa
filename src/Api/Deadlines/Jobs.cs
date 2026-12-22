@@ -35,6 +35,9 @@ public sealed class JobsOptions
 /// </summary>
 public static class Jobs
 {
+    /// <summary>The schema of Hangfire's own tables.</summary>
+    public const string Schema = "hangfire";
+
     public static readonly TimeSpan SchedulePollingInterval = TimeSpan.FromSeconds(5);
 
     public static IServiceCollection AddPreppaJobs(this IServiceCollection services, IConfiguration configuration)
@@ -75,7 +78,7 @@ public static class Jobs
             .UsePostgreSqlStorage(
                 bootstrap => bootstrap.UseNpgsqlConnection(HangfireConnectionString(
                     serviceProvider.GetRequiredService<IOptions<ConnectionStringOptions>>().Value.Postgres, options.MaxPoolSize)),
-                new PostgreSqlStorageOptions { SchemaName = "hangfire", PrepareSchemaIfNecessary = true }));
+                new PostgreSqlStorageOptions { SchemaName = Schema, PrepareSchemaIfNecessary = true }));
         if (options.RunServer)
         {
             services.AddHangfireServer(server =>

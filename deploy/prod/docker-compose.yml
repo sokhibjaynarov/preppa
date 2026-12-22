@@ -79,7 +79,7 @@ services:
       retries: 10
       start_period: 20s
 
-  api:
+  api: &api
     <<: *hardened
     image: ${PREPPA_REGISTRY:-ghcr.io/sokhibjaynarov}/preppa-api:${IMAGE_TAG:?IMAGE_TAG is set by update.sh}
     restart: unless-stopped
@@ -91,13 +91,15 @@ services:
       postgres:
         condition: service_healthy
     mem_limit: 700m
-    environment:
+    environment: &api-environment
       ASPNETCORE_ENVIRONMENT: Production
       # Workstation GC: Server GC keeps a heap per core and sizes itself for throughput, not for 700 MB.
       DOTNET_gcServer: "0"
+      # The login: with POSTGRES_APP_PASSWORD the restricted role preppa_app (the last Username counts), which `migrate`
+      # creates; without it the database's owner (docs/deploy/DEPLOY.md, "Cheklangan baza roli").
       # statement_timeout: the server's own end for a statement whose client is gone (the client gives up after 30 s).
       # Not for `migrate`, the backup's pg_dump and the stats refresh, which set their own.
-      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Options=-c statement_timeout=60s;Maximum Pool Size=16
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER}${POSTGRES_APP_PASSWORD:+;Username=preppa_app};Password=${POSTGRES_APP_PASSWORD:-${POSTGRES_PASSWORD}};Options=-c statement_timeout=60s;Maximum Pool Size=16
       Jobs__MaxPoolSize: "8"
       # update.sh applies migrations with the `migrate` command before the new API starts, while the old one still runs.
       Database__ApplyMigrationsOnStartup: "false"
@@ -141,6 +143,17 @@ services:
       # Owned by the API's user (UID 1654) on the host: docs/deploy/server-setup.md.
       - ${BACKUP_DIR:-/var/lib/preppa/backups}:/backups
       - ${BACKUP_MIRROR_DIR:-/etc/preppa/backup-mirror}:/backup-mirror:ro
+
+  # What a deploy runs (`docker compose run … commands backup | migrate`, update.sh): the API's image and settings with
+  # the database owner's login, which the API itself need not have. The profile keeps `up` from starting it.
+  commands:
+    <<: *api
+    profiles: [commands]
+    networks: [default]
+    environment:
+      <<: *api-environment
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      Database__AppPassword: ${POSTGRES_APP_PASSWORD:-}
 
   caddy:
     <<: *hardened

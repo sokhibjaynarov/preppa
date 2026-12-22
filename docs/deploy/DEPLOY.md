@@ -153,14 +153,14 @@ Faqat haqiqiy kerak bo'lganda va egasining qarori bilan. Barcha joriy ma'lumot z
 
    (`preppa-backup.key` parol menejeridan vaqtincha; ishdan keyin o'chiring.)
 3. **Serverga yuboring:** `scp -i ~/.ssh/preppa-prod preppa.dump preppa@<server>:/tmp/preppa.dump`.
-4. **Serverda** (`preppa`, 1-bo'limdagi `dc` alias bilan):
+4. **Serverda** (`preppa`, 1-bo'limdagi `dc` alias bilan; `no such service: commands` desa reliz eski, `commands` o'rniga `api` yozing):
 
    ```bash
    dc stop cloudflared caddy api                              # mijozlar va webhook'lar to'xtaydi
-   dc run --rm -T --no-deps api backup --label before-restore # hozirgi holatning zaxirasi
+   dc run --rm -T --no-deps commands backup --label before-restore # hozirgi holatning zaxirasi
    dc exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
    dc exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-privileges --exit-on-error' < /tmp/preppa.dump
-   dc run --rm -T --no-deps api migrate                       # zaxira eski relizdan bo'lsa
+   dc run --rm -T --no-deps commands migrate                  # doim: yangi migratsiyalar va API rolining huquqlari (7.2)
    dc up -d --wait
    dc exec -T caddy sh -c 'wget -q -O - --header "Host: $API_DOMAIN" http://127.0.0.1/health/ready'
    rm /tmp/preppa.dump
@@ -259,6 +259,31 @@ db 'select round(total_exec_time) as jami_ms, calls as soni, round(mean_exec_tim
 db 'select pid, now() - xact_start as davomi, state, left(query, 80) as sorov from pg_stat_activity where xact_start is not null order by xact_start'   # hozir ochiq tranzaksiyalar
 ```
 
+### 7.2. Cheklangan baza roli
+
+Sozlamasiz API bazaga uning egasi bo'lib kiradi (`POSTGRES_USER`, PostgreSQL superuser'i). `.env`da `POSTGRES_APP_PASSWORD` bo'lsa, u `preppa_app` rolida ishlaydi: qatorlarni o'qiydi va yozadi, hisobot ko'rinishini yangilaydi, boshqa hech narsa. Jadval yoki rol yarata olmaydi, o'chira olmaydi, server fayllari va dasturlariga yeta olmaydi; egasining paroli API konteynerida umuman yo'q. Rolni `migrate` yaratadi va har deploy'da yangilaydi. Deploy oldidagi zaxira va migratsiyalar egasi nomidan ishlaydi (compose'dagi `commands`), kechki zaxira `preppa_app` nomidan, u ham hamma jadvalni oladi.
+
+**Yoqish.** Faqat shu imkoniyat bor reliz ishlab turganda (eski `update.sh` bilan deploy zaxira qadamida to'xtaydi, sayt ishlayveradi), kechqurun:
+
+```bash
+cd /opt/preppa && cp -p .env .env.old
+sed -i '/^POSTGRES_APP_PASSWORD=/d' .env && echo "POSTGRES_APP_PASSWORD=$(openssl rand -hex 32)" >> .env
+./update.sh "$(cat state/current)" --force
+```
+
+Logda `database role preppa_app is up to date` qatori bo'lsin. Keyin (`db`: 7.1) API kim bo'lib kirganini tekshiring, faqat `preppa_app` chiqadi:
+
+```bash
+db "select usename, count(*) from pg_stat_activity where backend_type = 'client backend' and pid <> pg_backend_pid() group by 1"
+```
+
+Mini App va admin panelni oching, bitta test buyurtma bering; ertasiga Monitoring'da `nightly-backup` yashil ekanini ko'ring. Keyin `.env.old`ni o'chiring va `.env`ning parol menejeridagi nusxasini yangilang.
+
+- **O'chirish:** qatorni bo'shating (`POSTGRES_APP_PASSWORD=`) va 2.4. Rol bazada qoladi, undan hech kim foydalanmaydi.
+- **Oldingi relizga qaytish** sozlamaga bog'liq emas: eski compose fayli bu qatorni o'qimaydi, API yana egasi bo'lib kiradi.
+- **Parolni almashtirish:** yangi qiymat va 2.4, kechqurun: `migrate` parolni almashtirgandan API qayta yaratilguncha (bir necha soniya) eski API yangi ulanish ocha olmaydi.
+- **Zaxiradan tiklagandan keyin** `migrate` shart (4-bo'limda bor): tiklangan jadvallarda rolning huquqlari yo'q.
+
 ## 8. GitHub Actions daqiqalari (Free: oyiga 2000)
 
 | | Taxminan |
@@ -345,3 +370,4 @@ Shu reliz production'ga chiqqandan keyin, tartib bilan:
 
 3. **`www` va DNS yozuvlari** (6.1): tunnel'ga `www.<LANDING_DOMAIN>` hostname'i, keyin SPF, DMARC, DKIM, null MX va CAA.
 4. **CSP** (10.1): bir haftadan keyin hisobotlarni o'qing, toza bo'lsa `CSP_ENFORCE=true`.
+5. **Cheklangan baza roli** (7.2): reliz bir necha kun tinch ishlagach yoqing.

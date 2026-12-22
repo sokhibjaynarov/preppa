@@ -24,13 +24,22 @@ CLOUDFLARE_TUNNEL_TOKEN=ci
 R2_BACKUP_BUCKET=preppa-backups
 ENV
 
-IMAGE_TAG=0123456789abcdef0123456789abcdef01234567 docker compose -p preppa --env-file "$work/.env" \
-  -f "$repo/deploy/prod/docker-compose.yml" config --format json >"$work/config.json"
+config() { # <file> <compose options…>
+  local file="$1"
+  shift
+  IMAGE_TAG=0123456789abcdef0123456789abcdef01234567 docker compose -p preppa --env-file "$work/.env" \
+    -f "$repo/deploy/prod/docker-compose.yml" "$@" config --format json >"$work/$file"
+}
+config config.json
+config commands.json --profile commands
+echo "POSTGRES_APP_PASSWORD=ci-restricted" >>"$work/.env"
+config restricted.json --profile commands
 
-python3 -I - "$work/config.json" <<'PY'
+python3 -I - "$work/config.json" "$work/commands.json" "$work/restricted.json" <<'PY'
 import json, sys
 c = json.load(open(sys.argv[1]))
 s = c["services"]
+# `commands` (the deploy's backup and migrate) is there on request only: `up` does not start it.
 assert set(s) == {"postgres", "api", "caddy", "cloudflared"}, sorted(s)
 
 opened = {name: svc["ports"] for name, svc in s.items() if svc.get("ports")}
@@ -75,5 +84,25 @@ assert settings == {
 
 # API 16 + Hangfire 8 + a one-off command 2 + its pg_dump 1 + superuser_reserved_connections 3 + a psql 1.
 assert 16 + 8 + 2 + 1 + 3 + 1 <= int(settings["max_connections"])
+
+
+def login(service):
+    # As Npgsql reads it: of a key given twice the last one counts.
+    parts = dict(part.split("=", 1) for part in service["environment"]["ConnectionStrings__Postgres"].split(";"))
+    return parts["Username"], parts["Password"]
+
+
+# Who logs in to the database: the owner everywhere, until POSTGRES_APP_PASSWORD is set; then the API has the restricted
+# role's login and nothing of the owner's, and only the deploy's commands stay the owner.
+owner = ("preppa", "ci-password")
+before, after = (json.load(open(path))["services"] for path in sys.argv[2:4])
+assert login(before["api"]) == login(before["commands"]) == owner, "without POSTGRES_APP_PASSWORD"
+assert before["commands"]["environment"]["Database__AppPassword"] == ""
+assert login(after["api"]) == ("preppa_app", "ci-restricted"), "the API's restricted login"
+assert "ci-password" not in json.dumps(after["api"]), "the API still has the owner's password"
+assert login(after["commands"]) == owner and after["commands"]["environment"]["Database__AppPassword"] == "ci-restricted"
+assert after["commands"]["image"] == after["api"]["image"]
+different = {key for key in after["commands"]["environment"] if after["commands"]["environment"][key] != after["api"]["environment"].get(key)}
+assert different == {"ConnectionStrings__Postgres", "Database__AppPassword"}, different
 print("production compose file ok")
 PY

@@ -93,6 +93,16 @@ start() {
   compose "$tag" up -d --wait --wait-timeout 180 --remove-orphans && healthy "$tag"
 }
 
+# A deploy command of the release (`backup`, `migrate`), logged in as the database's owner: the `commands` service, or
+# `api` in a release from before it.
+command_of() {
+  local tag="$1" service=api services
+  shift
+  services="$(compose "$tag" --profile commands config --services)"
+  if grep -qx commands <<<"$services"; then service=commands; fi
+  compose "$tag" run --rm -T --no-deps "$service" "$@"
+}
+
 record() {
   local new="$1" old="$2"
   printf '%s\n' "$old" >"$home/state/previous"
@@ -176,10 +186,10 @@ if ! compose "$sha" up -d --wait --wait-timeout 120 postgres; then
   fi
   fail "PostgreSQL did not come up as $sha describes it; the old release ${current:-none} still runs"
 fi
-compose "$sha" run --rm -T --no-deps api backup --label "${sha:0:12}" || fail "backup failed; nothing changed"
+command_of "$sha" backup --label "${sha:0:12}" || fail "backup failed; nothing changed"
 
-# 5. Migrations, while the old API (if any) still serves.
-compose "$sha" run --rm -T --no-deps api migrate \
+# 5. Migrations (and the API's restricted database role, when .env has its password), while the old API still serves.
+command_of "$sha" migrate \
   || fail "migration failed; the old release ${current:-none} still runs (a failed migration rolled back its own transaction; see docs/deploy/DEPLOY.md)"
 
 # 6. Start and check.

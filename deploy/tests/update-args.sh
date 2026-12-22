@@ -45,6 +45,7 @@ if [ -n "${STUB_FAIL:-}" ] && [[ "$*" =~ $STUB_FAIL ]]; then exit 1; fi
 case "$1" in
   create) echo stub-container ;;
   cp) echo 'services: {}' >"${!#}/docker-compose.yml" ;;
+  compose) [[ "$*" != *"config --services" ]] || printf '%s\n' api ${STUB_SERVICES:-} ;;
 esac
 STUB
 chmod 755 "$home/bin/docker"
@@ -100,6 +101,16 @@ new=2222222222222222222222222222222222222222
 STUB_FAIL="releases/$new/.*up -d --wait --wait-timeout 120 postgres" run "$new"
 check "PostgreSQL does not start as the new release describes it: started again as the running one does" \
   '[ "$status" -eq 1 ] && [ "$(state)" = "$old $sha" ] && [ "$(calls "releases/$old/docker-compose.yml up -d --wait --wait-timeout 120 postgres")" -eq 1 ] && [ "$(calls migrate)" -eq 0 ]'
+
+# Backup and migrations log in as the database's owner: the release's `commands` service, `api` in a release without one.
+deployed "$old" "$sha"
+STUB_SERVICES="caddy commands postgres" run "$new"
+check "backup and migrate run in the release's commands service" \
+  '[ "$status" -eq 0 ] && [ "$(calls "--no-deps commands backup")" -eq 1 ] && [ "$(calls "--no-deps commands migrate")" -eq 1 ]'
+deployed "$old" "$sha"
+STUB_SERVICES="caddy postgres" run "$new"
+check "in the api service of a release without one" \
+  '[ "$status" -eq 0 ] && [ "$(calls "--no-deps api backup")" -eq 1 ] && [ "$(calls "--no-deps api migrate")" -eq 1 ]'
 
 # Written by an update.sh that recorded a re-deploy as "previous": there is nothing older to start.
 deployed "$sha" "$sha"
