@@ -1,0 +1,11 @@
+# One outside check of production (deploy/monitor/uptime-check.sh), started by preppa-uptime.timer. A systemd user unit on
+# a machine other than the production server (docs/deploy/server-setup.md, "Tashqi kuzatuv"). It needs no Docker and no
+# root. Logs: journalctl --user -u preppa-uptime
+[Unit]
+Description=Preppa production: outside check
+
+[Service]
+Type=oneshot
+ExecStart=%h/preppa-server/deploy/monitor/uptime-check.sh
+# Five addresses and Telegram, 20 seconds each at most (twice for a name the resolver does not know).
+TimeoutStartSec=4min

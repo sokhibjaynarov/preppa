@@ -198,6 +198,9 @@ jobs:
       - name: update.sh refuses a bad sha and the 08:00-14:00 window before touching Docker
         run: deploy/tests/update-args.sh
 
+      - name: The outside check reports an outage once and never shows its token (deploy/monitor/uptime-check.sh)
+        run: deploy/tests/uptime-check.sh
+
       - name: Container logs
         if: failure()
         run: docker compose logs

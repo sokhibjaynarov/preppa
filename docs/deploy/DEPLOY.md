@@ -391,3 +391,4 @@ Shu reliz production'ga chiqqandan keyin, tartib bilan:
 3. **`www` va DNS yozuvlari** (6.1): tunnel'ga `www.<LANDING_DOMAIN>` hostname'i, keyin SPF, DMARC, DKIM, null MX va CAA.
 4. **CSP** (10.1): bir haftadan keyin hisobotlarni o'qing, toza bo'lsa `CSP_ENFORCE=true`.
 5. **Cheklangan baza roli** (7.2): reliz bir necha kun tinch ishlagach yoqing.
+6. **Tashqi kuzatuv** (`docs/deploy/server-setup.md`, 6-bo'lim): uy serverida skript yoki UptimeRobot. Usiz server yiqilganini hech kim xabar qilmaydi.

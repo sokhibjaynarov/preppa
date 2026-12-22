@@ -1,0 +1,11 @@
+# Runs preppa-uptime.service every 5 minutes, also after a reboot (needs `loginctl enable-linger` for the account).
+[Unit]
+Description=Preppa production: outside check every 5 minutes
+
+[Timer]
+OnCalendar=*:0/5
+AccuracySec=10s
+Unit=preppa-uptime.service
+
+[Install]
+WantedBy=timers.target

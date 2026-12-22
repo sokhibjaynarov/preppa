@@ -52,7 +52,7 @@ Docker o'zi iptables qoidalarini yozadi: `ports:` bilan ochilgan port UFW'ni che
 
 ## 5. Qilinadigan ishlar (birinchi deploy'dan oldin)
 
-Holat (2026-12-15): 5.1, 5.2, 5.3 bajarilgan; 5.5 dan `.env` yaratilgan, uchta qiymat egasida (6-bo'lim). Qoldi: 5.4 (tunnel, `preppa.uz` Cloudflare'ga ko'chgach), `.env`dagi uchta qiymat, birinchi deploy.
+Holat (2026-12-15): 5.1, 5.2, 5.3 bajarilgan; 5.5 dan `.env` yaratilgan, uchta qiymat egasida (7-bo'lim). Qoldi: 5.4 (tunnel, `preppa.uz` Cloudflare'ga ko'chgach), `.env`dagi uchta qiymat, birinchi deploy.
 
 ### 5.1. `preppa` foydalanuvchisi (qaror A1)
 
@@ -129,7 +129,54 @@ docker logout ghcr.io
 
 Keyin PAT'ni GitHub'da o'chiring.
 
-## 6. O'zgarishlar jurnali
+## 6. Tashqi kuzatuv (boshqa mashinada)
+
+Hamma ogohlantirish API'ning o'zidan chiqadi: server, tunnel yoki API to'xtasa, xabar ham bo'lmaydi. Shuning uchun boshqa mashina, uydagi test server (`docs/DEPLOY-TEST.md`, 11-bo'lim), har 5 daqiqada production'ni tashqaridan, oddiy tashrif buyuruvchidek so'raydi (`deploy/monitor/uptime-check.sh`): `https://<API_DOMAIN>/health/ready` (Caddy, API, PostgreSQL), `/health` va uchta sayt. Ketma-ket ikki marta javob bermagan manzil uchun bitta Telegram xabari keladi (birga yiqilganlari bitta xabarda), tiklanganda yana bitta. Telegram qabul qilmagan xabar keyingi tekshiruvda yuboriladi; uydagi internetning o'zi uzilib qolsa xabar kelmaydi.
+
+O'rnatish (uy serverida, `~/preppa-server` egasi nomidan; `enable-linger` u yerda allaqachon yoqilgan):
+
+1. **Bot.** BotFather'da faqat shu ish uchun yangi bot yarating va unda **Start** bosing. Platforma botining tokenini bu yerga ko'chirmang: u faqat production serverida turadi.
+2. **Sozlama fayli.** `CHAT_ID` — sizning Telegram id'ingiz (production `.env`dagi `OWNER_TELEGRAM_ID`), domenlar production `.env`dagidek:
+
+   ```bash
+   install -d -m 700 ~/.config/preppa-uptime
+   ( umask 077; cat > ~/.config/preppa-uptime/env ) <<'ENV'
+   BOT_TOKEN=
+   CHAT_ID=
+   API_DOMAIN=api.preppa.uz
+   APP_DOMAIN=app.preppa.uz
+   ADMIN_DOMAIN=admin.preppa.uz
+   LANDING_DOMAIN=preppa.uz
+   ENV
+   nano ~/.config/preppa-uptime/env
+   ```
+
+   Token faqat shu faylda: repoda, logda va jarayonlar ro'yxatida ko'rinmaydi. Faylni boshqa foydalanuvchi o'qiy olsa skript ishlamaydi (`chmod 600`).
+3. **Sinov:** `~/preppa-server/deploy/monitor/uptime-check.sh --test` beshta `ok` chiqarsin va Telegram'ga sinov xabari kelsin. `Telegram answered 401`: token xato; `400` yoki `403`: `CHAT_ID` xato yoki Start bosilmagan. Manzilning o'zi `403` bersa, Cloudflare'ning Bot Fight Mode'i tekshiruvni robot deb to'sgan: pastdagi muqobilni ishlating.
+4. **Timer:**
+
+   ```bash
+   mkdir -p ~/.config/systemd/user
+   cp ~/preppa-server/deploy/systemd/preppa-uptime.{service,timer} ~/.config/systemd/user/
+   systemctl --user daemon-reload
+   systemctl --user enable --now preppa-uptime.timer
+   systemctl --user list-timers preppa-uptime*       # keyingi tekshiruv
+   journalctl --user -u preppa-uptime --since today  # nima javob bermagani
+   ```
+
+Xabardagi javob nimani bildiradi:
+
+| Javob | Qayerdan qidirish |
+| --- | --- |
+| hamma manzil `530` | tunnel uzilgan: server o'chgan (Eskiz paneli) yoki `cloudflared` to'xtagan (`dc ps`) |
+| hamma manzil `502` | tunnel bor, Caddy javob bermayapti (`dc logs --tail 200 caddy`) |
+| `/health` va `/health/ready`, saytlar ochiq | API to'xtagan (`dc logs --tail 200 api`) |
+| faqat `/health/ready` | API ishlayapti, PostgreSQL javob bermayapti (`dc logs --tail 200 postgres`) |
+| `javob yo'q (curl …)` | 6: domen topilmadi, 7: ulanib bo'lmadi, 28: 20 soniyada javob kelmadi, 35 yoki 60: sertifikat |
+
+**Skriptsiz muqobil: [UptimeRobot](https://uptimerobot.com).** Uy kompyuteriga bog'liq emas: uyda svet yoki internet bo'lmasa ham ishlaydi. Bepul tarifda 50 ta monitor, 5 daqiqalik oraliq, xabar e-mail'ga keladi, Telegram faqat pullik tarifda (2026-12-22 holati). To'rtta monitor yetadi: `https://<API_DOMAIN>/health/ready` uchun **Keyword** turi, kalit so'z `Healthy`; uchta sayt uchun **HTTP(s)**. Ikkalasini birga yoqsa ham bo'ladi.
+
+## 7. O'zgarishlar jurnali
 
 | Sana | Kim | Nima |
 | --- | --- | --- |
