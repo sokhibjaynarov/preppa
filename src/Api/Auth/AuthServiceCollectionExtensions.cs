@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using Preppa.Api.Json;
 using Preppa.Infrastructure.Persistence.Conventions;
 
 namespace Preppa.Api.Auth;
@@ -14,8 +15,8 @@ public static class AuthServiceCollectionExtensions
 
     /// <summary>
     /// Who may call the API and how it answers them: JWT bearer authentication, the authorization policies,
-    /// ProblemDetails errors and snake_case enum values in JSON. No CORS: every frontend reaches the API on its
-    /// own origin, through a reverse proxy of <c>/api</c>.
+    /// ProblemDetails errors, snake_case enum values in JSON and no malformed bodies (<see cref="StrictJson"/>). No CORS:
+    /// every frontend reaches the API on its own origin, through a reverse proxy of <c>/api</c>.
     /// </summary>
     public static IServiceCollection AddPreppaAuth(this IServiceCollection services)
     {
@@ -38,8 +39,11 @@ public static class AuthServiceCollectionExtensions
 
         // Error responses with no body (401, 403, 404) get a generic ProblemDetails body (UseStatusCodePages).
         services.AddProblemDetails();
-        services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(
-            new JsonStringEnumConverter(new DatabaseEnumNamingPolicy(), allowIntegerValues: false)));
+        services.ConfigureHttpJsonOptions(options =>
+        {
+            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(new DatabaseEnumNamingPolicy(), allowIntegerValues: false));
+            StrictJson.Apply(options.SerializerOptions);
+        });
 
         return services;
     }
