@@ -119,6 +119,8 @@ services:
       APP_DOMAIN: ${APP_DOMAIN:?APP_DOMAIN is required}
       ADMIN_DOMAIN: ${ADMIN_DOMAIN:?ADMIN_DOMAIN is required}
       LANDING_DOMAIN: ${LANDING_DOMAIN:?LANDING_DOMAIN is required}
+      # Leads to the landing page once the tunnel has this hostname too (docs/deploy/DEPLOY.md, "Domen olingach").
+      WWW_DOMAIN: www.${LANDING_DOMAIN}
       # The production landing page is the only site search engines may index (Caddyfile, X-Robots-Tag).
       LANDING_INDEXABLE: "true"
     volumes:
@@ -137,7 +139,7 @@ services:
     depends_on:
       - caddy
     mem_limit: 128m
-    # A remotely managed tunnel: its public hostnames (the four domains → http://caddy:80) are set in Cloudflare.
+    # A remotely managed tunnel: its public hostnames (the four domains and www → http://caddy:80) are set in Cloudflare.
     command: tunnel --no-autoupdate run
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?CLOUDFLARE_TUNNEL_TOKEN is required}

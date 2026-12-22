@@ -108,6 +108,8 @@ services:
       APP_DOMAIN: ${APP_DOMAIN:-app.localhost}
       ADMIN_DOMAIN: ${ADMIN_DOMAIN:-admin.localhost}
       LANDING_DOMAIN: ${LANDING_DOMAIN:-landing.localhost}
+      # Leads to the landing page. Set it only to a name that has a DNS record (see deploy/.env.example).
+      WWW_DOMAIN: ${WWW_DOMAIN:-www.landing.localhost}
     ports:
       - "80:80"
       - "443:443"

@@ -4,6 +4,7 @@
 #     stack (no X-Forwarded-Proto) are left alone
 #   - only files that exist are cached for a year; a missing one is a 404 nobody may keep
 #   - search engines may index the production landing page and nothing else
+#   - www.<landing> leads to the landing page
 # Two Caddys run side by side with the environment their compose files give them: "prod" (deploy/prod/docker-compose.yml)
 # with public names and "test" (deploy/docker-compose.yml + the tunnel file, the test server) with the *.localhost names
 # of a local stack. Both speak plain HTTP, as behind the tunnel, on free loopback ports.
@@ -161,6 +162,16 @@ check "the production landing page may be indexed" "$(none "$(headers "$prod" ex
 for host in localhost app.localhost admin.localhost landing.localhost; do
   check "$host (test server) is not for search engines" "$(all "$(headers "$test" "$host" /)" "$noindex")"
 done
+
+# www.<landing>: one permanent step to the landing page, whatever the visitor's protocol.
+for header in 'X-Forwarded-Proto: https' 'X-Forwarded-Proto: http' ''; do
+  reply="$(headers "$prod" www.example.test '/ru/?utm=x' ${header:+--header "$header"})"
+  check "www.example.test (${header:-no X-Forwarded-Proto}) leads to https://example.test, path and query kept" \
+    "$(both "$(status_is "$reply" 301)" "$(all "$reply" 'location: https://example\.test/ru/\?utm=x')")"
+done
+reply="$(headers "$test" www.landing.localhost /)"
+check "www.landing.localhost (local stack) leads to https://landing.localhost" \
+  "$(both "$(status_is "$reply" 301)" "$(all "$reply" 'location: https://landing\.localhost/')")"
 
 [ "$failures" -eq 0 ] || { echo "$failures check(s) failed"; exit 1; }
 echo "caddy checks ok"

@@ -1,4 +1,4 @@
-# Four sites (deploy/.env): the API, the Mini App, the admin panel and the landing page.
+# Four sites (deploy/.env): the API, the Mini App, the admin panel and the landing page; www.<landing> leads to the last.
 # "localhost" and "*.localhost" get certificates from Caddy's local CA; a public domain gets one from Let's Encrypt.
 # The frontends call relative /api (SPEC: no CORS, same origin), proxied here to the API.
 # SITE_PREFIX: empty (Caddy terminates TLS) or "http://" behind a Cloudflare Tunnel (deploy/docker-compose.tunnel.yml),
@@ -17,7 +17,7 @@
 	# whether every subdomain speaks HTTPS is not this file's to promise. Never for localhost: a browser applies it to
 	# all ports there and every http://localhost dev server would stop opening.
 	@over_https {
-		not host localhost *.localhost
+		not host localhost *.localhost *.*.localhost
 		expression `protocol('https') || header({'X-Forwarded-Proto': 'https'})`
 	}
 	header @over_https Strict-Transport-Security "max-age=31536000"
@@ -134,4 +134,11 @@
 			file_server
 		}
 	}
+}
+
+# www.<landing>. The default keeps a compose file that does not name it valid; a public name here asks Let's Encrypt for
+# a certificate when Caddy terminates TLS, so only set one that has a DNS record.
+{$SITE_PREFIX}{$WWW_DOMAIN:www.landing.localhost} {
+	import common
+	redir https://{$LANDING_DOMAIN}{uri} permanent
 }

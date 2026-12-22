@@ -197,13 +197,40 @@ CI har PR'da xuddi shu yo'lni test kaliti bilan tekshiradi (`deploy/tests/backup
 
 Rejada domen o'rniga sozlama qiymatlari turibdi. Domen tanlangach:
 
-1. **Cloudflare:** domen zonasi Cloudflare'da; tunnel `preppa-prod` → Public Hostnames: `<API_DOMAIN>`, `<APP_DOMAIN>`, `<ADMIN_DOMAIN>`, `<LANDING_DOMAIN>` → `http://caddy:80`.
+1. **Cloudflare:** domen zonasi Cloudflare'da; tunnel `preppa-prod` → Public Hostnames: `<API_DOMAIN>`, `<APP_DOMAIN>`, `<ADMIN_DOMAIN>`, `<LANDING_DOMAIN>`, `www.<LANDING_DOMAIN>` → `http://caddy:80` (hostname qo'shilganda Cloudflare uning CNAME yozuvini o'zi yaratadi). Qolgan DNS yozuvlari: 6.1.
 2. **Server `.env`:** `API_DOMAIN`, `APP_DOMAIN`, `ADMIN_DOMAIN`, `LANDING_DOMAIN`; `TELEGRAM_WEBHOOK_BASE_URL=https://<API_DOMAIN>`, `MINIAPP_URL=https://<APP_DOMAIN>/`, `ADMIN_URL=https://<ADMIN_DOMAIN>`.
 3. **GitHub variables:** `PROD_LANDING_DOMAIN`, `PROD_PLATFORM_BOT_USERNAME` (+ narx, kontaktlar, `PROD_LANDING_CF_ANALYTICS_TOKEN`) → yangi `master` build (Caddy image'iga yig'ish paytida kiradi).
 4. **R2 (prod):** rasmlar bucket'i va uning custom domeni (`R2_PUBLIC_BASE_URL`, masalan `https://img.<domen>`), cheklar bucket'i (ommaviy kirishsiz, 100 kunlik lifecycle), zaxira bucket'i (3.4), API token; `RECEIPTS_ENCRYPTION_KEY` (`openssl rand -base64 32`, oflayn nusxasi bilan).
 5. **Telegram:** prod platforma boti (BotFather, Bot Management yoqilgan), `/setdomain` → `<ADMIN_DOMAIN>` (admin login); har oshpaz botining Main Mini App URL'i (`https://<APP_DOMAIN>/?b=<botId>`) BotFather'da qo'lda.
 6. **Deploy:** `.env` uchun joriy relizni qayta deploy qiling (2.4), 3-qadamdagi yangi `master` build'ini esa tugma bilan → `check-webhook` platforma botining webhook'ini tekshiradi.
 7. **Keyin, alohida PR:** xarita tile'larini o'z serverimiz orqali o'tkazish (OpenFreeMap style JSON'idagi absolyut URL'lar qayta yoziladi).
+
+### 6.1. DNS: `www` va xat yubormaydigan domen
+
+`www.<LANDING_DOMAIN>`ni Caddy landing'ga doimiy yo'naltiradi (301, yo'l va so'rov saqlanadi). Sizdan faqat tunnel hostname'i kerak (1-qadam). Test: `curl -sI https://www.<LANDING_DOMAIN>/ru/ | grep -i ^location` → `https://<LANDING_DOMAIN>/ru/`.
+
+Domen xat yubormaydi va qabul qilmaydi. Quyidagi yozuvlarsiz istalgan kishi `…@<domen>` nomidan xat yubora oladi, sertifikatni esa istalgan markaz bera oladi. Cloudflare → domen → **DNS → Records → Add record**, hammasi "DNS only":
+
+| Type | Name | Qiymat | Nima uchun |
+| --- | --- | --- | --- |
+| TXT | `@` | `v=spf1 -all` | hech bir server bu domendan xat yubormaydi |
+| TXT | `_dmarc` | `v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s` | soxta xat rad etilsin, subdomenlarda ham |
+| TXT | `*._domainkey` | `v=DKIM1; p=` | birorta imzo kaliti yaroqli emas |
+| MX | `@` | Mail server `.` (nuqta), Priority `0` | xat qabul qilinmaydi (RFC 7505, "null MX"); domenda boshqa MX bo'lmasin |
+| CAA | `@` | Tag `issue` (panelda "Only allow specific hostnames"), `letsencrypt.org` | Universal SSL markazi; `issue` wildcard sertifikatga ham tegishli |
+| CAA | `@` | shu tag, `pki.goog; cansignhttpexchanges=yes` | Universal SSL markazi (Google Trust Services) |
+| CAA | `@` | shu tag, `ssl.com` | Universal SSL markazi |
+| CAA | `@` | shu tag, `sectigo.com` | zaxira sertifikat markazi |
+
+CAA ro'yxati Cloudflare hujjatidan (2026-12-22: [Certificate authorities](https://developers.cloudflare.com/ssl/reference/certificate-authorities/), [CAA records](https://developers.cloudflare.com/ssl/edge-certificates/caa-records/)). Universal SSL yoqilgan zonada Cloudflare o'z markazlarining yozuvini o'zi ham qo'shadi (panelda ko'rinmaydi, `dig`da ko'rinadi): ro'yxat eskirsa ham sayt sertifikatsiz qolmaydi. Sertifikatni Cloudflare'dan tashqarida olsangiz (masalan, Caddy'ning o'zi), uning markazi ham ro'yxatda turishi shart. Panel MX uchun nuqtani qabul qilmasa, MX yozuvini qo'shmang: SPF va DMARC o'zi yetarli.
+
+Tekshirish (yozuvlardan 5 daqiqa keyin):
+
+```bash
+dig +short TXT <domen>; dig +short TXT _dmarc.<domen>; dig +short MX <domen>; dig +short CAA <domen>
+```
+
+**Keyin pochta ulansa** (Google Workspace, Yandex 360, xabarnoma xizmati): null MX o'rniga provayderning MX yozuvlari; SPF `v=spf1 include:<provayder> -all` (bitta SPF yozuvi, ikkinchisi qo'shilmaydi); provayder bergan `<selector>._domainkey` yozuvi (aniq nom `*`dan ustun turadi); DMARC avval `p=none; rua=mailto:<pochta>`, bir-ikki hafta hisobotlar toza bo'lsa yana `p=reject`. Tartib shu: avval SPF va DKIM, keyin birinchi xat. Aks holda hozirgi `p=reject` haqiqiy xatlarni ham rad ettiradi.
 
 ## 7. Ulanishlar va xotira
 
@@ -262,3 +289,5 @@ Shu reliz production'ga chiqqandan keyin, tartib bilan:
    curl -sI http://<APP_DOMAIN>/ | grep -i '^HTTP\|^location'          # 301, https://…
    curl -sI https://<APP_DOMAIN>/ | grep -i strict-transport-security   # max-age=31536000
    ```
+
+3. **`www` va DNS yozuvlari** (6.1): tunnel'ga `www.<LANDING_DOMAIN>` hostname'i, keyin SPF, DMARC, DKIM, null MX va CAA.
