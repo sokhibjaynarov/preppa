@@ -331,6 +331,8 @@ export type Order = {
   readyAt: string | null
   /** False: the server takes no change or cancel any more (delivered, or the menu ended over a week ago). */
   canChange?: boolean
+  /** Changes with everything an edit can change; an edit sends back the one its form was opened with (409 `order_changed`). */
+  version?: string
 }
 
 export type ReceiptStatus = 'pending' | 'confirmed' | 'rejected'

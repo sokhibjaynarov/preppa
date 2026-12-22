@@ -154,6 +154,7 @@ public static class CustomerOrderEndpoints
             {
                 AllowedSharedAddressIds = await CustomerAddressView.GroupSharedIdsAsync(db, groupRefs, request.Group, cancellationToken),
                 Pickup = pickup,
+                ExpectedVersion = request.ExpectedVersion,
             },
             cancellationToken,
             byCustomer: true);
@@ -299,7 +300,8 @@ public static class CustomerOrderEndpoints
                 entry.row.order.Fulfillment,
                 entry.row.order.DeliveryKm,
                 entry.row.order.CustomerPaysDriver,
-                entry.row.order.ReadyAt))
+                entry.row.order.ReadyAt,
+                OrderVersion.Of(entry.row.order, itemsByOrder[entry.row.order.Id].Select(item => (item.Item.MenuItemId, item.Item.Qty)))))
             .ToList();
     }
 

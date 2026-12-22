@@ -17,7 +17,7 @@ import { BonusNote, BonusTotals } from '../../ui/bonus.tsx'
 import { countBonuses } from '../../ui/bonusText.ts'
 import { CardDetails } from '../../ui/PaymentCard.tsx'
 import { Button, Loading, Screen, Section, Segmented, TextArea } from '../../ui/ui.tsx'
-import { cartLines, cartSubtotal, emptyCart } from '../cart.ts'
+import { cartFromOrder, cartLines, cartSubtotal, emptyCart } from '../cart.ts'
 import { AddressPicker } from '../AddressPicker.tsx'
 import { customerKeys, useCustomerAddresses, useCustomerMenu, useCustomerOrder, useMe, useMenuDays } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
@@ -90,7 +90,12 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
       const body = { items: lines, paymentMethod, comment: cart.comment.trim() || null, fulfillment: pickup ? 'pickup' : 'delivery' }
       // A shared address of the group the customer came from is allowed only with its signed ref.
       return cart.editingOrderId !== null
-        ? api.put<CustomerPlacedOrder>(`/api/customer/orders/${cart.editingOrderId}`, { ...body, addressId: pickup ? null : cart.addressId, group: launch.groupRef })
+        ? api.put<CustomerPlacedOrder>(`/api/customer/orders/${cart.editingOrderId}`, {
+            ...body,
+            addressId: pickup ? null : cart.addressId,
+            group: launch.groupRef,
+            expectedVersion: cart.orderVersion,
+          })
         : api.post<CustomerPlacedOrder>(`/api/customer/menus/${menu.id}/orders`, {
             clientRequestId: requestId,
             ...body,
@@ -105,9 +110,15 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
       navigation.replace({ name: 'order', id: placed.order.id, notice: 'placed' })
     },
     {
-      failed: (failure) => {
+      failed: async (failure) => {
         // This cart's key belongs to an order cancelled since: the next try is a new request.
         if (refusedWith(failure, 'request_id_in_use')) carts.set(menu.id, { ...carts.get(menu.id), clientRequestId: null })
+        if (refusedWith(failure, 'order_changed')) {
+          // Changed by the cook or on another device since the cart was filled: the cart starts again from the order as it is.
+          void client.invalidateQueries({ queryKey: customerKeys.menus })
+          const now = await editing.refetch()
+          if (now.isSuccess) carts.set(menu.id, cartFromOrder(now.data))
+        }
       },
     },
   )

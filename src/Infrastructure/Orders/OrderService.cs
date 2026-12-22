@@ -68,6 +68,12 @@ public sealed record ChangeOrderRequest(
     /// The cook's phone order only: the fee typed for an address without a map point in distance mode (0 – 1 000 000).
     /// </summary>
     public long? ManualDeliveryFee { get; init; }
+
+    /// <summary>
+    /// The <see cref="OrderVersion"/> the form was opened with: another one now is <see cref="OrderError.OrderChanged"/>.
+    /// Null (an app opened before the release): not checked.
+    /// </summary>
+    public string? ExpectedVersion { get; init; }
 }
 
 public enum OrderError
@@ -99,6 +105,12 @@ public enum OrderError
 
     /// <summary>The order is cancelled or already past "accepted".</summary>
     OrderNotEditable,
+
+    /// <summary>
+    /// The order is not what the form showed any more (<see cref="ChangeOrderRequest.ExpectedVersion"/>): somebody else
+    /// changed it, or its menu closed.
+    /// </summary>
+    OrderChanged,
 
     /// <summary>After the close the address (and so the delivery fee) cannot change (step 10, decision 6).</summary>
     OrderAddressLocked,
@@ -463,15 +475,20 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
             return OrderResult.Fail(OrderError.ReceiptConfirmed);
         }
 
+        var oldItems = await db.OrderItems.Where(item => item.OrderId == orderId).ToListAsync(cancellationToken);
+        if (request.ExpectedVersion is { } expected
+            && expected != OrderVersion.Of(order!, oldItems.Select(item => (item.MenuItemId, item.Qty))))
+        {
+            return OrderResult.Fail(OrderError.OrderChanged);
+        }
+
         if (menu!.Status == MenuStatus.Closed)
         {
-            return await ChangeAfterCloseAsync(order!, menu, request, actorUserId, receipt, transaction, beforeCommit, cancellationToken);
+            return await ChangeAfterCloseAsync(order!, menu, oldItems, request, actorUserId, receipt, transaction, beforeCommit, cancellationToken);
         }
 
         var customerId = order!.CookCustomerId;
         var customer = await db.CookCustomers.AsNoTracking().SingleAsync(row => row.Id == customerId, cancellationToken);
-
-        var oldItems = await db.OrderItems.Where(item => item.OrderId == orderId).ToListAsync(cancellationToken);
         var change = ChangeOf(request, oldItems);
         var moves = OrderChangeRules.Moves(order, change);
 
@@ -701,6 +718,7 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
     private async Task<OrderResult> ChangeAfterCloseAsync(
         Order order,
         DailyMenu menu,
+        List<OrderItem> oldItems,
         ChangeOrderRequest request,
         long? actorUserId,
         PaymentReceipt? receipt,
@@ -708,7 +726,6 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
         Func<Order, OrderResult, CancellationToken, Task>? beforeCommit,
         CancellationToken cancellationToken)
     {
-        var oldItems = await db.OrderItems.Where(item => item.OrderId == order.Id).ToListAsync(cancellationToken);
         if (OrderChangeRules.LockedAfterClose(order, ChangeOf(request, oldItems)) is { } locked)
         {
             return OrderResult.Fail(locked == OrderChangeLock.Fulfillment ? OrderError.OrderFulfillmentLocked : OrderError.OrderAddressLocked);

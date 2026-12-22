@@ -559,6 +559,43 @@ public sealed class OrderServiceTests(PostgresFixture fixture)
         Assert.Equal(0, await SoldAsync(seed, seed.PlovItemId));
     }
 
+    /// <summary>A form opened before somebody else's change: saving it would silently write over that change.</summary>
+    [Fact]
+    public async Task Change_WithTheVersionOfAnOlderOrder_IsOrderChanged_AndChangesNothing()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: 5);
+        var placed = await PlaceAsync(seed, seed.Customers[0], (seed.PlovItemId, 1));
+        var opened = await VersionAsync(seed, placed.Order!.Id);
+        Assert.Null((await ChangeAsync(seed, placed.Order.Id, (seed.PlovItemId, 1), (seed.SaladItemId, 2))).Error); // the other one
+        var stored = await VersionAsync(seed, placed.Order.Id);
+
+        var late = await ChangeAsync(seed, placed.Order.Id, Change(seed, (seed.PlovItemId, 3)) with { ExpectedVersion = opened });
+
+        Assert.Equal(OrderError.OrderChanged, late.Error);
+        Assert.Equal((1, 2), (await SoldAsync(seed, seed.PlovItemId), await SoldAsync(seed, seed.SaladItemId)));
+        Assert.Equal(stored, await VersionAsync(seed, placed.Order.Id));
+
+        // Opened again: the version it has now is accepted, and the change moves it on.
+        var again = await ChangeAsync(seed, placed.Order.Id, Change(seed, (seed.PlovItemId, 3)) with { ExpectedVersion = stored });
+        Assert.Null(again.Error);
+        Assert.NotEqual(stored, await VersionAsync(seed, placed.Order.Id));
+    }
+
+    [Fact]
+    public async Task Change_TwoAtOnceFromTheSameVersion_OnePasses_TheOtherIsOrderChanged()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct);
+        var placed = await PlaceAsync(seed, seed.Customers[0], (seed.PlovItemId, 1));
+        var opened = await VersionAsync(seed, placed.Order!.Id);
+
+        var results = await Task.WhenAll(Enumerable.Range(2, 4).Select(qty => Task.Run(
+            () => ChangeAsync(seed, placed.Order.Id, Change(seed, (seed.PlovItemId, qty)) with { ExpectedVersion = opened }), Ct)));
+
+        var passed = Assert.Single(results, result => result.Error is null);
+        Assert.Equal(3, results.Count(result => result.Error == OrderError.OrderChanged));
+        Assert.Equal(passed.Order!.Subtotal / 30_000, await SoldAsync(seed, seed.PlovItemId));
+    }
+
     // ---- Cancel ----
 
     [Fact]
@@ -706,10 +743,13 @@ public sealed class OrderServiceTests(PostgresFixture fixture)
         return (await holding, await waiting);
     }
 
-    private async Task<OrderResult> ChangeAsync(OrderSeed seed, long orderId, params (long Item, int Qty)[] lines)
+    private Task<OrderResult> ChangeAsync(OrderSeed seed, long orderId, params (long Item, int Qty)[] lines) =>
+        ChangeAsync(seed, orderId, Change(seed, lines));
+
+    private async Task<OrderResult> ChangeAsync(OrderSeed seed, long orderId, ChangeOrderRequest request)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        return await new OrderService(db, _clock).ChangeAsync(orderId, Change(seed, lines), Ct);
+        return await new OrderService(db, _clock).ChangeAsync(orderId, request, Ct);
     }
 
     private async Task<OrderResult> ChangeAsync(OrderSeed seed, long orderId, OrderPaymentMethod payment, params (long Item, int Qty)[] lines)
@@ -739,6 +779,13 @@ public sealed class OrderServiceTests(PostgresFixture fixture)
 
     private static List<OrderLine> Lines((long Item, int Qty)[] lines) =>
         [.. lines.Select(line => new OrderLine(line.Item, line.Qty))];
+
+    private async Task<string> VersionAsync(OrderSeed seed, long orderId)
+    {
+        await using var db = fixture.CreateContext(seed.CookId);
+        var items = await db.OrderItems.Where(item => item.OrderId == orderId).ToListAsync(Ct);
+        return OrderVersion.Of(await db.Orders.SingleAsync(order => order.Id == orderId, Ct), items.Select(item => (item.MenuItemId, item.Qty)));
+    }
 
     private async Task<int> SoldAsync(OrderSeed seed, long menuItemId)
     {

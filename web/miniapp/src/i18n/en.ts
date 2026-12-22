@@ -235,6 +235,7 @@ export const en: Record<MessageKey, string> = {
   code_sold_out: 'Not enough portions',
   code_menu_not_open: 'The menu is not taking orders',
   code_order_not_editable: 'The order can no longer be changed',
+  code_order_changed: 'The order changed after you opened it. Check how it is now and save again',
   code_menu_finished: 'This menu has ended, so this can no longer be done',
   code_order_address_locked: "The address can't change after orders close",
   code_card_invalid: 'Invalid card number: check the 16 digits',

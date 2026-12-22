@@ -158,6 +158,65 @@ describe('customer order', () => {
     expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ items: [{ menuItemId: 12, qty: 2 }], paymentMethod: 'cash', comment: null, addressId: null, group: null, fulfillment: 'delivery' })
   })
 
+  describe('the order was changed elsewhere since the cart was filled from it (409 order_changed)', () => {
+    const opened = customerOrder({ version: 'v1' })
+    // The cook took one plov off and added a salad.
+    const changed = customerOrder({
+      version: 'v2',
+      items: [
+        { menuItemId: 11, dishId: 1, name: 'Plov', qty: 1, unitPrice: 30000, lineTotal: 30000 },
+        { menuItemId: 12, dishId: 2, name: 'Salat', qty: 1, unitPrice: 12000, lineTotal: 12000 },
+      ],
+      subtotal: 42000,
+      total: 47000,
+    })
+
+    /** The customer makes it three plovs, the order changes, they save. */
+    const editMeanwhile = async (user: ReturnType<typeof userEvent.setup>, reload: 'loads' | 'fails') => {
+      let stored = opened
+      let refused = false
+      const { api, calls } = fakeApi({
+        'GET /api/customer/me': me(),
+        'GET /api/customer/menus/5': customerMenu({ myOrderId: 40 }),
+        'GET /api/customer/orders/40': () => {
+          if (refused && reload === 'fails') throw new NetworkError()
+          return stored
+        },
+        'PUT /api/customer/orders/40': (body: unknown) => {
+          if ((body as { expectedVersion?: string }).expectedVersion === stored.version) return { order: stored }
+          refused = true
+          throw new ApiError(409, { code: 'order_changed' })
+        },
+      })
+      renderCustomer(api)
+      await user.click(await screen.findByRole('button', { name: "Plov: bittaga ko'paytirish" }))
+      await user.click(screen.getByRole('button', { name: /Buyurtmani o'zgartirish/ }))
+      const save = await screen.findByRole('button', { name: "O'zgarishlarni saqlash — 95 000 so'm" })
+      stored = changed
+      await user.click(save)
+      expect(await screen.findByRole('alert')).toHaveTextContent("Buyurtma siz ochganingizdan keyin o'zgargan")
+      return calls
+    }
+
+    it('shows the order as it is now, and the next save is an edit of that one', async () => {
+      const user = userEvent.setup()
+      const calls = await editMeanwhile(user, 'loads')
+
+      await user.click(await screen.findByRole('button', { name: "O'zgarishlarni saqlash — 47 000 so'm" }))
+
+      expect(await screen.findByText('Buyurtmangiz qabul qilindi')).toBeInTheDocument()
+      const edits = calls.filter((call) => call.method === 'PUT').map((call) => call.body as Body & { expectedVersion: string })
+      expect(edits.map((edit) => edit.expectedVersion)).toEqual(['v1', 'v2'])
+      expect(edits[1]!.items).toEqual([{ menuItemId: 11, qty: 1 }, { menuItemId: 12, qty: 1 }])
+    })
+
+    it('keeps the cart as typed when the order could not be loaded again', async () => {
+      await editMeanwhile(userEvent.setup(), 'fails')
+
+      expect(screen.getByRole('button', { name: "O'zgarishlarni saqlash — 95 000 so'm" })).toBeEnabled()
+    })
+  })
+
   it('marks the dish whose portions ran out (409 sold_out)', async () => {
     const user = userEvent.setup()
     const { api } = fakeApi({

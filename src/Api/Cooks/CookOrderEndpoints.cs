@@ -26,9 +26,10 @@ public sealed record CookPlaceOrderRequest(
     OrderPaymentMethod PaymentMethod, string? Comment, OrderFulfillment? Fulfillment = null, long? DeliveryFee = null);
 
 /// <param name="AddressId">Null with pickup.</param>
+/// <param name="ExpectedVersion">The <see cref="CookOrderDetail.Version"/> the form was opened with; another one now is 409 <c>order_changed</c>. Null: not checked.</param>
 public sealed record CookChangeOrderRequest(
     long? AddressId, List<OrderLineRequest>? Items, OrderPaymentMethod PaymentMethod, string? Comment,
-    OrderFulfillment? Fulfillment = null, long? DeliveryFee = null);
+    OrderFulfillment? Fulfillment = null, long? DeliveryFee = null, string? ExpectedVersion = null);
 
 /// <param name="Name">The dish's or (step 17) the set's name.</param>
 /// <param name="Components">A set line's composition (the menu's copy); null on a dish line.</param>
@@ -53,6 +54,7 @@ public sealed record OrderItemResponse(
 /// The cook may change or cancel it now (<see cref="OrderChangeRules.CookCanChange"/>): not a delivered or cancelled one, nor
 /// one of a menu that ended more than seven days ago. The panel hides the buttons.
 /// </param>
+/// <param name="Version">What an edit sends back as <c>expectedVersion</c> (<see cref="OrderVersion"/>).</param>
 public sealed record CookOrderDetail(
     long Id,
     long MenuId,
@@ -79,7 +81,8 @@ public sealed record CookOrderDetail(
     decimal? DeliveryKm = null,
     bool CustomerPaysDriver = false,
     DateTimeOffset? ReadyAt = null,
-    bool CanChange = false);
+    bool CanChange = false,
+    string? Version = null);
 
 /// <summary>A card receipt as the cook reviews it (step 16).</summary>
 /// <param name="CardChanged">The cook's card changed since the receipt was sent (it shows the card it was sent to).</param>
@@ -257,6 +260,7 @@ public static class CookOrderEndpoints
             {
                 Pickup = request.Fulfillment == OrderFulfillment.Pickup,
                 ManualDeliveryFee = request.DeliveryFee,
+                ExpectedVersion = request.ExpectedVersion,
             },
             cancellationToken,
             beforeCommit: async (order, changed, ct) =>
@@ -492,6 +496,7 @@ public static class CookOrderEndpoints
             "already_ordered", "The customer already has an order for this menu.", ("existingOrderId", result.ExistingOrderId)),
         OrderError.RequestIdInUse => CookProblems.Conflict("request_id_in_use", "This request id belongs to another order."),
         OrderError.OrderNotEditable => CookProblems.Conflict("order_not_editable", "The order can no longer be changed."),
+        OrderError.OrderChanged => CookProblems.Conflict("order_changed", "The order changed since it was opened: load it again."),
         OrderError.OrderAddressLocked => CookProblems.Conflict("order_address_locked", "After the close the address cannot change."),
         OrderError.ReceiptConfirmed => CookProblems.Conflict("receipt_confirmed", "The cook confirmed the card receipt: ask the cook to change the order."),
         OrderError.OutsideRadius => CookProblems.Conflict("outside_radius", "The address is farther than the cook delivers."),
@@ -549,7 +554,8 @@ public static class CookOrderEndpoints
                     row.order.DeliveryKm,
                     row.order.CustomerPaysDriver,
                     row.order.ReadyAt,
-                    OrderChangeRules.CookCanChange(row.order.Status, row.menu, now));
+                    OrderChangeRules.CookCanChange(row.order.Status, row.menu, now),
+                    OrderVersion.Of(row.order, itemsByOrder[row.order.Id].Select(item => (item.MenuItemId, item.Qty))));
             })
             .ToList();
     }
