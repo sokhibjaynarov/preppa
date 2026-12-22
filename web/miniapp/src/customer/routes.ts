@@ -6,6 +6,7 @@ import type { CustomerLaunch } from './launch.ts'
 
 /** Screens of the customer app. Tabs are the roots; the rest is pushed on top. */
 export type CustomerRoute =
+  /** Without `menuId`: the standard day (see `MenuScreen`). */
   | { name: 'menu'; menuId?: number | null; editOrderId?: number; notice?: 'already_ordered' }
   | { name: 'onboarding'; menuId: number }
   | { name: 'cart'; menuId: number }

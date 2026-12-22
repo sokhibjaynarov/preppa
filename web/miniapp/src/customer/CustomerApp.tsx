@@ -33,7 +33,7 @@ const tabIcons: Record<CustomerTab, IconName> = { menu: 'dish', orders: 'receipt
 function screenFor(route: CustomerRoute) {
   switch (route.name) {
     case 'menu':
-      return <MenuScreen key={`${route.menuId ?? 'today'}-${route.editOrderId ?? ''}`} menuId={route.menuId ?? null} editOrderId={route.editOrderId} notice={route.notice} />
+      return <MenuScreen menuId={route.menuId ?? null} editOrderId={route.editOrderId} notice={route.notice} />
     case 'onboarding':
       return <OnboardingScreen menuId={route.menuId} />
     case 'dishes':
@@ -112,9 +112,10 @@ export function CustomerApp({ api, launch, botId, preview = false, onExitPreview
       push: (next) => setStack((current) => [...current, next]),
       replace: (next) => setStack((current) => [...current.slice(0, -1), next]),
       back: () => setStack((current) => (current.length > 1 ? current.slice(0, -1) : current)),
-      tab: (tab) => setStack([tab === 'menu' ? { name: 'menu', menuId: launch.menuId } : { name: tab }]),
+      // "Menyu" without a menu id: the current menus, never back to a closed one an old button opened.
+      tab: (tab) => setStack([{ name: tab }]),
     }),
-    [route, launch.menuId],
+    [route],
   )
 
   const session = useMemo<CustomerSession>(

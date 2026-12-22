@@ -5,6 +5,7 @@ import { ApiError } from '../api/client.ts'
 import { catalogDishes, customerMenu, customerOrder, groupRef, itPark, me, menuDay, menuDays } from '../test/customerFixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCustomer } from '../test/renderCustomer.tsx'
+import { customerKeys } from './queries.ts'
 
 const tomorrowMenu = customerMenu({ id: 6, date: '2026-12-06', deadlineAt: '2099-12-06T06:00:00Z' })
 
@@ -205,5 +206,200 @@ describe('menu days (future menus for the customer)', () => {
 
     expect(await screen.findByRole('heading', { name: 'Plov' })).toBeInTheDocument()
     await vi.waitFor(() => expect(screen.queryByRole('navigation', { name: 'Menyu kuni' })).not.toBeInTheDocument())
+  })
+})
+
+/** Yesterday's menu, opened from its old group post. */
+const yesterdayMenu = customerMenu({ id: 4, date: '2026-12-04', status: 'closed', acceptingOrders: false, deadlineAt: '2026-12-04T06:00:00Z' })
+
+describe('a menu opened from an old button', () => {
+  it("shows yesterday's closed menu with the day chips and leads to today's", async () => {
+    const user = userEvent.setup()
+    const { api } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/available': menuDays([menuDay({ id: 5, date: '2026-12-05' })]),
+      'GET /api/customer/menus/4': yesterdayMenu,
+      'GET /api/customer/menus/5': customerMenu(),
+    })
+
+    renderCustomer(api, { menuId: 4 })
+
+    expect(await screen.findByRole('heading', { name: '4-dekabr menyusi' })).toBeInTheDocument()
+    expect(await screen.findByText("Qabul yopildi: menyuni faqat ko'rish mumkin")).toBeInTheDocument()
+    const chips = await screen.findByRole('navigation', { name: 'Menyu kuni' })
+    expect(within(chips).getAllByRole('button').map((chip) => chip.textContent)).toEqual(['Kecha · yopildi', 'Bugun'])
+    expect(within(chips).getByRole('button', { name: /Kecha/ })).toHaveAttribute('aria-current', 'true')
+
+    await user.click(screen.getByRole('button', { name: "Bugungi menyuga o'tish" }))
+
+    expect(await screen.findByRole('heading', { name: 'Bugungi menyu' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: "Plov: qo'shish" })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /o'tish/ })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['2026-12-06', "Ertangi menyuga o'tish"],
+    ['2026-12-08', "8-dekabr menyusiga o'tish"],
+  ])('names the open day it leads to (%s)', async (date, name) => {
+    const { api } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/available': menuDays([
+        menuDay({ id: 5, date: '2026-12-05', status: 'closed', acceptingOrders: false }),
+        menuDay({ id: 6, date }),
+      ]),
+      'GET /api/customer/menus/5': customerMenu({ status: 'closed', acceptingOrders: false }),
+    })
+
+    renderCustomer(api, { menuId: 5 })
+
+    expect(await screen.findByRole('button', { name })).toBeInTheDocument()
+  })
+
+  it('offers no other day when none takes orders', async () => {
+    const { api } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/available': menuDays([menuDay({ id: 5, date: '2026-12-05', status: 'closed', acceptingOrders: false })]),
+      'GET /api/customer/menus/4': yesterdayMenu,
+    })
+
+    renderCustomer(api, { menuId: 4 })
+
+    const chips = await screen.findByRole('navigation', { name: 'Menyu kuni' })
+    expect(within(chips).getAllByRole('button').map((chip) => chip.textContent)).toEqual(['Kecha · yopildi', 'Bugun · yopildi'])
+    expect(screen.queryByRole('button', { name: /o'tish/ })).not.toBeInTheDocument()
+  })
+
+  it('leads to the open day from a menu that is gone', async () => {
+    const user = userEvent.setup()
+    const { api } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/available': menuDays([menuDay({ id: 5, date: '2026-12-05' })]),
+      'GET /api/customer/menus/4': () => {
+        throw new ApiError(404, {})
+      },
+      'GET /api/customer/menus/5': customerMenu(),
+    })
+
+    renderCustomer(api, { menuId: 4 })
+
+    await user.click(await screen.findByRole('button', { name: "Bugungi menyuga o'tish" }))
+    expect(await screen.findByRole('heading', { name: 'Plov' })).toBeInTheDocument()
+  })
+
+  it("does not say today's menu is missing when the missing one is an old button's", async () => {
+    const { api } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/available': menuDays([menuDay({ id: 5, date: '2026-12-05', status: 'closed', acceptingOrders: false })]),
+      'GET /api/customer/menus/4': () => {
+        throw new ApiError(404, {})
+      },
+    })
+
+    renderCustomer(api, { menuId: 4 })
+
+    expect(await screen.findByText("Bu menyu endi yo'q")).toBeInTheDocument()
+    expect(screen.queryByText("Bugungi menyu yo'q")).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Bugun · yopildi' })).toBeInTheDocument()
+  })
+
+  it('a menu cancelled while it is open leaves the screen: no dishes to order from, the open day is offered', async () => {
+    let cancelled = false
+    const { api } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/available': () => menuDays(cancelled ? [menuDay({ id: 6, date: '2026-12-06' })] : [menuDay({ id: 5, date: '2026-12-05' }), menuDay({ id: 6, date: '2026-12-06' })]),
+      'GET /api/customer/menus/5': () => {
+        if (cancelled) throw new ApiError(404, {})
+        return customerMenu()
+      },
+    })
+    const { client } = renderCustomer(api, { menuId: 5 })
+    await screen.findByRole('button', { name: "Plov: qo'shish" })
+
+    cancelled = true
+    await client.refetchQueries({ queryKey: customerKeys.menus })
+
+    expect(await screen.findByText("Bu menyu endi yo'q")).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: "Plov: qo'shish" })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: "Ertangi menyuga o'tish" })).toBeInTheDocument()
+    expect(within(screen.getByRole('navigation', { name: 'Menyu kuni' })).getAllByRole('button').map((chip) => chip.textContent)).toEqual(['Ertaga'])
+  })
+
+  it('keeps the focus on the picked day chip', async () => {
+    const user = userEvent.setup()
+    const { api } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/available': menuDays(),
+      'GET /api/customer/menus/5': customerMenu(),
+      'GET /api/customer/menus/6': tomorrowMenu,
+    })
+    renderCustomer(api, { menuId: 5 })
+
+    await user.click(await screen.findByRole('button', { name: 'Ertaga' }))
+
+    expect(await screen.findByRole('heading', { name: 'Ertangi menyu' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ertaga' })).toHaveFocus()
+  })
+
+  it('the "Menyu" tab goes to the current menus, not back to the closed one', async () => {
+    const user = userEvent.setup()
+    const { api, calls } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/available': menuDays([menuDay({ id: 5, date: '2026-12-05' }), menuDay({ id: 6, date: '2026-12-06' })]),
+      'GET /api/customer/menus/4': yesterdayMenu,
+      'GET /api/customer/menus/5': customerMenu(),
+      'GET /api/customer/orders?limit=20': { orders: [], nextBefore: null },
+      'GET /api/customer/balance': { debt: 0, card: null },
+    })
+
+    renderCustomer(api, { menuId: 4 })
+    await screen.findByRole('heading', { name: '4-dekabr menyusi' })
+    await user.click(screen.getByRole('button', { name: 'Buyurtmalarim' }))
+    await screen.findByRole('heading', { name: 'Buyurtmalarim' })
+    await user.click(screen.getByRole('button', { name: 'Menyu' }))
+
+    expect(await screen.findByRole('heading', { name: 'Bugungi menyu' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: "Plov: qo'shish" })).toBeInTheDocument()
+    expect(calls.at(-1)?.path).not.toBe('/api/customer/menus/4')
+  })
+
+  it("the \"Menyu\" tab comes back to the post's menu while it takes orders, with the post's group", async () => {
+    const user = userEvent.setup()
+    const { api } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/available': menuDays(),
+      'GET /api/customer/menus/6': tomorrowMenu,
+      'GET /api/customer/orders?limit=20': { orders: [], nextBefore: null },
+      'GET /api/customer/balance': { debt: 0, card: null },
+      [`GET /api/customer/addresses?group=${groupRef}`]: [itPark],
+    })
+
+    renderCustomer(api, { menuId: 6, groupRef })
+    await screen.findByRole('heading', { name: 'Ertangi menyu' })
+    await user.click(screen.getByRole('button', { name: 'Buyurtmalarim' }))
+    await screen.findByRole('heading', { name: 'Buyurtmalarim' })
+    await user.click(screen.getByRole('button', { name: 'Menyu' }))
+
+    expect(await screen.findByRole('heading', { name: 'Ertangi menyu' })).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: "Plov: qo'shish" }))
+    await user.click(screen.getByRole('button', { name: /Buyurtma berish/ }))
+    expect(await screen.findByText(/IT Park/)).toBeInTheDocument()
+  })
+
+  it('stays on its day when the deadline passes: the next day is one tap away, not a jump', async () => {
+    const days = { value: menuDays([menuDay({ id: 5, date: '2026-12-05' }), menuDay({ id: 6, date: '2026-12-06' })]) }
+    const { api } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/available': () => days.value,
+      'GET /api/customer/menus/5': customerMenu(),
+      'GET /api/customer/menus/6': tomorrowMenu,
+    })
+    const { client } = renderCustomer(api, { menuId: null })
+    await screen.findByRole('button', { name: "Plov: qo'shish" })
+
+    days.value = menuDays([menuDay({ id: 5, date: '2026-12-05', status: 'closed', acceptingOrders: false }), menuDay({ id: 6, date: '2026-12-06' })])
+    await client.refetchQueries({ queryKey: customerKeys.menuDays })
+
+    expect(await screen.findByRole('button', { name: /Bugun · yopildi/ })).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByRole('heading', { name: 'Bugungi menyu' })).toBeInTheDocument()
   })
 })

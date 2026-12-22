@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
+import type { ReactNode } from 'react'
 import { ApiError } from '../../api/client.ts'
-import type { CustomerMe, CustomerMenu, CustomerMenuItem } from '../../api/customerTypes.ts'
+import type { CustomerMe, CustomerMenu, CustomerMenuDay, CustomerMenuItem } from '../../api/customerTypes.ts'
 import type { DishCategory } from '../../api/types.ts'
 import { dishCategories } from '../../api/types.ts'
 import { addDays, countdown, date, formatPeriod, money, tashkentToday, time } from '../../format.ts'
@@ -24,7 +25,16 @@ import { CustomerError } from '../ui.tsx'
 import { BonusBanner } from '../../ui/bonus.tsx'
 import { commonBonuses } from '../../ui/bonusText.ts'
 
-function MenuBody({ menu, me, editOrderId, notice }: { menu: CustomerMenu; me: CustomerMe | undefined; editOrderId?: number; notice?: 'already_ordered' }) {
+type MenuBodyProps = {
+  menu: CustomerMenu
+  me: CustomerMe | undefined
+  editOrderId?: number
+  notice?: 'already_ordered'
+  /** The way out of a closed menu: the button to a day still taking orders. */
+  wayOut?: ReactNode
+}
+
+function MenuBody({ menu, me, editOrderId, notice, wayOut }: MenuBodyProps) {
   const { carts, preview } = useCustomerSession()
   const navigation = useCustomerNavigation()
   const now = useNow()
@@ -120,6 +130,7 @@ function MenuBody({ menu, me, editOrderId, notice }: { menu: CustomerMenu; me: C
           {t('custClosedNote')}
         </p>
       )}
+      {wayOut}
       {orderId && order.data && (
         <Section>
           <p className="mb-1">{orderLocked ? t('custHaveOrderLocked') : t('custHaveOrder')}</p>
@@ -190,35 +201,77 @@ function menuTitle(day: string, today: string): string {
   return t('custMenuOtherDay', { date: formatPeriod('day', day, day) })
 }
 
+/** "Ertangi menyuga o'tish": out of a closed or missing menu, to a day still taking orders. */
+function OpenDayButton({ day, today }: { day: CustomerMenuDay; today: string }) {
+  const navigation = useCustomerNavigation()
+  const label =
+    day.date === today
+      ? t('custGoToday')
+      : day.date === addDays(today, 1)
+        ? t('custGoTomorrow')
+        : t('custGoDay', { date: formatPeriod('day', day.date, day.date) })
+  return (
+    <div className="mb-3">
+      <Button variant="primary" onClick={() => navigation.replace({ name: 'menu', menuId: day.id })}>
+        {label}
+      </Button>
+    </div>
+  )
+}
+
 /**
  * The menu screen (SPEC "Mijoz Mini App'i" 1): a chip per day with a published menu (today, later days as soon as the
  * cook publishes them, an earlier one still taking orders) and the picked day's menu. It opens the route's menu (the
- * group post's, or the picked chip's), else the first day still taking orders, else today's. Without the day list it
- * falls back to today's menu.
+ * group post's, or the picked chip's). Without one it picks the standard day: the menu the app was opened with while it
+ * takes orders, else the first day that does, else today's; without the day list, today's menu. An old button's menu is
+ * shown too, closed, with its own chip and the way to an open day.
  */
 export function MenuScreen({ menuId, editOrderId, notice }: { menuId: number | null; editOrderId?: number; notice?: 'already_ordered' }) {
+  const { launch } = useCustomerSession()
   const navigation = useCustomerNavigation()
   const days = useMenuDays()
   const list = days.data?.menus ?? []
-  const selectedId = menuId ?? list.find((day) => day.acceptingOrders)?.id ?? list.find((day) => day.date === days.data?.today)?.id ?? list[0]?.id ?? null
+  const today = days.data?.today ?? tashkentToday()
+  const accepting = list.filter((day) => day.acceptingOrders)
+  const standard = accepting.find((day) => day.id === launch.menuId) ?? accepting[0] ?? list.find((day) => day.date === today) ?? list[0]
+  const standardId = standard?.id ?? null
+  const selectedId = menuId ?? standardId
+
+  // The standard day goes into the route like a picked one, once the list is fresh: at its deadline the screen says so and
+  // offers the next day instead of turning into another day's menu under the customer's hands.
+  const settled = menuId === null && !days.isFetching
+  useEffect(() => {
+    if (settled && standardId !== null) navigation.replace({ name: 'menu', menuId: standardId })
+  }, [settled, standardId, navigation])
+
   // No day yet: wait for the list (a launch menu id needs none, and may be an older day's post); no list: today's menu.
   const waiting = selectedId === null && days.isPending
   const noDays = selectedId === null && days.data !== undefined
   const menu = useCustomerMenu(selectedId, !waiting && !noDays)
   const me = useMe()
-  const noMenu = noDays || (menu.error instanceof ApiError && menu.error.status === 404)
-  const today = days.data?.today ?? tashkentToday()
+  const missing = menu.error instanceof ApiError && menu.error.status === 404
+  /** The route's own menu is no longer there (cancelled): it says nothing about today's. */
+  const gone = missing && menuId !== null
+
+  const shown = missing ? undefined : menu.data
+  const shownId = shown?.id ?? selectedId
+  const shownDay = shown?.date ?? list.find((day) => day.id === selectedId)?.date ?? today
+  // An old menu is not in the list: its own chip shows which day this is.
+  const chips: CustomerMenuDay[] =
+    shown && !list.some((day) => day.id === shown.id) ? [shown, ...list].sort((a, b) => a.date.localeCompare(b.date)) : list
+  const openDay = missing || shown?.acceptingOrders === false ? accepting.find((day) => day.id !== shownId) : undefined
+  const wayOut = openDay && <OpenDayButton day={openDay} today={today} />
 
   return (
-    <Screen title={menuTitle(menu.data?.date ?? list.find((day) => day.id === selectedId)?.date ?? today, today)}>
-      {list.length > 1 && (
+    <Screen title={gone ? t('custTabMenu') : menuTitle(shownDay, today)}>
+      {chips.some((day) => day.id !== shownId) && (
         <MenuDayChips
-          selected={menu.data?.id ?? selectedId}
+          selected={shownId}
           // The picked day goes into the route: "Barcha taomlar", the cart and back come back to it.
           onSelect={(id) => {
-            if (id !== selectedId) navigation.replace({ name: 'menu', menuId: id })
+            if (id !== shownId) navigation.replace({ name: 'menu', menuId: id })
           }}
-          items={list.map((day) => ({
+          items={chips.map((day) => ({
             id: day.id,
             label: menuDayLabel(day.date, today),
             state: day.myOrderId ? 'ordered' : !day.acceptingOrders ? 'closed' : undefined,
@@ -226,8 +279,15 @@ export function MenuScreen({ menuId, editOrderId, notice }: { menuId: number | n
         />
       )}
       {(waiting || (menu.isPending && !noDays)) && <Loading />}
-      {noMenu ? <Empty text={t('noMenuToday')} /> : <CustomerError error={menu.error} onRetry={() => void menu.refetch()} />}
-      {menu.data && <MenuBody key={menu.data.id} menu={menu.data} me={me.data} editOrderId={editOrderId} notice={notice} />}
+      {noDays || missing ? (
+        <>
+          <Empty text={t(gone ? 'custMenuGone' : 'noMenuToday')} />
+          {wayOut}
+        </>
+      ) : (
+        <CustomerError error={menu.error} onRetry={() => void menu.refetch()} />
+      )}
+      {shown && <MenuBody key={shown.id} menu={shown} me={me.data} editOrderId={editOrderId} notice={notice} wayOut={wayOut} />}
     </Screen>
   )
 }
