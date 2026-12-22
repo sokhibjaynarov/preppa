@@ -2,10 +2,15 @@ using System.Diagnostics;
 
 namespace Preppa.Domain.Tests;
 
-/// <summary>The checkout the tests run from, for the guards that ask git which files are tracked.</summary>
+/// <summary>The checkout the tests run from, for the guards that read its files or ask git which are tracked.</summary>
 internal static class Repository
 {
     public static string Root { get; } = FindRoot();
+
+    /// <param name="relative">With forward slashes, as git writes it.</param>
+    public static string PathTo(string relative) => Path.Combine(Root, relative.Replace('/', Path.DirectorySeparatorChar));
+
+    public static string Read(string relative) => File.ReadAllText(PathTo(relative));
 
     /// <summary>Runs git in the checkout; a guard decides for itself which exit codes are fine.</summary>
     public static async Task<(int ExitCode, string Output)> GitAsync(IEnumerable<string> arguments)

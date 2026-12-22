@@ -3,7 +3,7 @@ namespace Preppa.Domain.Tests;
 /// <summary>
 /// The platform was renamed from Oshpazim to Preppa (owner 2026-12-15). The former name must not come back in any tracked
 /// file or path: bot texts, UI, code, deploy scripts and docs. Allowed: this guard, the landing test that checks the built
-/// pages for it, and the rename note in <c>docs/HANDOFF.md</c>.
+/// pages for it, and the history of December 2026 in <c>docs/handoff</c>, which tells the rename.
 /// </summary>
 public sealed class FormerBrandNameTests
 {
@@ -11,7 +11,7 @@ public sealed class FormerBrandNameTests
 
     private static readonly string[] Allowed =
     [
-        "docs/HANDOFF.md",
+        "docs/handoff/2026-12.md",
         "web/landing/tests/landing.spec.ts",
         "tests/Domain.Tests/FormerBrandNameTests.cs",
     ];
