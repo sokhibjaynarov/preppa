@@ -108,6 +108,9 @@ async function expectReadable(page: Page, where: string): Promise<void> {
 /** Telegram's own button at the bottom ("Buyurtma berish"). */
 const pressMainButton = (page: Page) => page.evaluate(() => window.postMessage(JSON.stringify({ eventType: 'main_button_pressed', eventData: {} }), '*'))
 
+/** Telegram's own back arrow: a form has no tab bar. */
+const pressBack = (page: Page) => page.evaluate(() => window.postMessage(JSON.stringify({ eventType: 'back_button_pressed', eventData: {} }), '*'))
+
 const heading = (page: Page, name: string | RegExp) => page.getByRole('heading', { name }).first()
 
 // --- Customer ---
@@ -326,4 +329,58 @@ test('cook: the customers, the reports and the settings', async ({ page }) => {
   await page.getByRole('button', { name: /Yetkazish shartlari/ }).click()
   await expect(page.getByRole('region', { name: "Mijoz shunday ko'radi" })).toBeVisible()
   await expectReadable(page, 'the delivery terms')
+})
+
+test("cook: a phone order's problems and its refund question, and money that waits: a courier's cash, a receipt", async ({ page }) => {
+  const paid = { ...order, id: 33, customerName: 'Nodira', paymentMethod: 'card', receipt: 'confirmed', receiptPaid: 65000 }
+  const sent = { ...order, id: 34, customerName: 'Bobur', paymentMethod: 'card', receipt: 'pending' }
+  const debt = {
+    id: 1, firstName: 'Jasur', phone: '+998901234567', managedByCook: false, canMessage: true, debt: 70_000, ledgerBalance: -70_000, addressName: 'IT Park', orderCount: 8,
+    lastOrderDate: '2026-12-04', unpaidOrders: [{ orderId: 91, menuId: 5, menuDate: '2026-12-04', total: 70_000, paid: 0, remaining: 70_000 }], payments: [], addresses: [],
+    pendingCourierCash: 35_000, pendingCourierMenus: [{ menuId: 5, menuDate: '2026-12-04', amount: 35_000 }],
+  }
+  const link = {
+    id: 7, courierName: 'Sardor', state: 'active', url: 'https://app.preppa.uz/c/x', addressIds: [3], createdAt: '2026-12-05T07:00:00Z', expiresAt: '2026-12-06T07:00:00Z', startedAt: null,
+    expected: 70_000, marked: 35_000, pending: 35_000, confirmed: 0, difference: 35_000, cookMarked: 0,
+    payments: [{ id: 51, orderId: 91, addressId: 3, customerName: 'Jasur', amount: 35_000, status: 'pending', createdAt: '2026-12-05T08:00:00Z' }],
+  }
+  const receipt = {
+    id: 9, status: 'pending', amountAtUpload: 60_000, confirmedAmount: null, cardLast4: '0007', cardHolder: 'Malika', cardChanged: true, amountChanged: true, rejectReason: null,
+    createdAt: '2026-12-05T06:26:00Z', decidedAt: null,
+  }
+  await openApp(page, 390, {
+    ...cook,
+    '/api/cook/menus/5/orders': { orders: [paid, sent], dishes: [], addresses: [] },
+    '/api/cook/customers/1/debt': debt,
+    '/api/cook/menus/5/courier-links': { addresses: [{ id: 3, kind: 'shared', title: 'IT Park', orders: 2, cash: 70_000, linkId: 7, hidden: false }, { id: 4, kind: 'shared', title: 'Kapitalbank', orders: 1, cash: 0, linkId: null, hidden: false }], links: [link] },
+    '/api/cook/orders/34/receipts': { order: sent, receipts: [receipt, { ...receipt, id: 8, status: 'rejected', rejectReason: 'Xira rasm' }], attemptsLeft: 3, card: null },
+  })
+  await tab(page, 'Buyurtmalar')
+  await page.getByRole('button', { name: "Buyurtma qo'shish" }).click()
+  await expect(page.getByLabel('Mijoz', { exact: true })).toBeVisible()
+  await pressMainButton(page)
+  await expect(page.getByText('Kamida bitta taom sonini kiriting')).toBeVisible()
+  await expectReadable(page, 'a phone order with its problems')
+
+  await pressBack(page)
+  await page.getByRole('button', { name: /Nodira/ }).click()
+  await page.getByLabel('Plov soni').fill('1')
+  await pressMainButton(page)
+  await expect(page.getByRole('button', { name: 'Ha, saqlash' })).toBeVisible()
+  await expectReadable(page, 'the refund question')
+
+  await pressBack(page)
+  await page.getByRole('button', { name: "Chekni ko'rish" }).last().click()
+  await expect(page.getByText(/Summa o'zgargan/)).toBeVisible()
+  await expectReadable(page, 'a receipt')
+
+  await pressBack(page)
+  await tab(page, "Ko'proq")
+  await page.getByText('Mijozlar', { exact: true }).click()
+  await page.getByRole('button', { name: /Jasur/ }).click()
+  await expect(page.getByRole('note')).toBeVisible()
+  await expectReadable(page, "the payment form with a courier's cash")
+  await page.getByRole('button', { name: /^Kuryer ekrani/ }).click()
+  await expect(page.getByRole('heading', { name: 'Sardor' })).toBeVisible()
+  await expectReadable(page, "the couriers' cash")
 })
