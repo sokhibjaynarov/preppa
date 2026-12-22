@@ -57,7 +57,7 @@ public sealed class FakeWlcmApi : HttpMessageHandler
 
     public sealed record FakeWebhook(long Id, string Url, string SecretKey);
 
-    private sealed record Scripted(string PathPrefix, HttpStatusCode? Status, bool Drop, TimeSpan Delay, string? Body);
+    private sealed record Scripted(string PathPrefix, HttpStatusCode? Status, bool Drop, TimeSpan Delay, string? Body, HttpMethod? Method = null);
 
     public IReadOnlyList<RecordedRequest> Requests
     {
@@ -184,8 +184,12 @@ public sealed class FakeWlcmApi : HttpMessageHandler
     /// <summary>Forgets scripted failures a previous test left unused (each WLCM test class calls it first).</summary>
     public void ClearScripted() => _scripted.Clear();
 
-    /// <summary>The next matching request's connection drops after it was sent (a write becomes "outcome unknown").</summary>
-    public void DropNext(string pathPrefix) => _scripted.Enqueue(new Scripted(pathPrefix, null, true, TimeSpan.Zero, null));
+    /// <summary>
+    /// The next matching request's connection drops after it was sent (a write becomes "outcome unknown"); with
+    /// <paramref name="method"/> only a request of that method matches.
+    /// </summary>
+    public void DropNext(string pathPrefix, HttpMethod? method = null) =>
+        _scripted.Enqueue(new Scripted(pathPrefix, null, true, TimeSpan.Zero, null, method));
 
     /// <summary>The next matching request is handled after <paramref name="delay"/>.</summary>
     public void DelayNext(string pathPrefix, TimeSpan delay) => _scripted.Enqueue(new Scripted(pathPrefix, null, false, delay, null));
@@ -199,7 +203,7 @@ public sealed class FakeWlcmApi : HttpMessageHandler
             _requests.Add(new RecordedRequest(request.Method.Method, path, body));
         }
 
-        if (TakeScripted(path) is { } scripted)
+        if (TakeScripted(request.Method, path) is { } scripted)
         {
             if (scripted.Delay > TimeSpan.Zero)
             {
@@ -222,14 +226,14 @@ public sealed class FakeWlcmApi : HttpMessageHandler
         return Handle(request.Method, path, body);
     }
 
-    private Scripted? TakeScripted(string path)
+    private Scripted? TakeScripted(HttpMethod method, string path)
     {
         // A tiny queue: re-enqueue what does not match (order among the rest is kept well enough for tests).
         var count = _scripted.Count;
         Scripted? found = null;
         for (var i = 0; i < count && _scripted.TryDequeue(out var item); i++)
         {
-            if (found is null && Matches(path, item.PathPrefix))
+            if (found is null && (item.Method is null || item.Method == method) && Matches(path, item.PathPrefix))
             {
                 found = item;
             }
