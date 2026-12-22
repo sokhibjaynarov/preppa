@@ -79,6 +79,7 @@ describe('customer order', () => {
     const { api, calls } = fakeApi({
       'GET /api/customer/me': me(),
       'GET /api/customer/menus/5': customerMenu(),
+      'GET /api/customer/addresses': [itPark],
       'POST /api/customer/menus/5/orders': () => {
         attempt += 1
         if (attempt === 1) throw new NetworkError()
@@ -89,7 +90,7 @@ describe('customer order', () => {
     renderCustomer(api)
 
     await toCart(user)
-    await user.click(screen.getByRole('button', { name: /Tasdiqlash/ }))
+    await user.click(await screen.findByRole('button', { name: /Tasdiqlash/ }))
     await screen.findByRole('button', { name: 'Qaytadan urinish' })
     await user.click(screen.getByRole('button', { name: "Taomlarni o'zgartirish" }))
     await user.click(await screen.findByRole('button', { name: "Salat: qo'shish" }))
@@ -110,6 +111,7 @@ describe('customer order', () => {
     const { api, calls } = fakeApi({
       'GET /api/customer/me': me(),
       'GET /api/customer/menus/5': customerMenu(),
+      'GET /api/customer/addresses': [itPark],
       'POST /api/customer/menus/5/orders': () => {
         attempt += 1
         if (attempt === 1) throw new ApiError(409, { code: 'request_id_in_use' })
@@ -120,7 +122,7 @@ describe('customer order', () => {
     renderCustomer(api)
 
     await toCart(user)
-    await user.click(screen.getByRole('button', { name: /Tasdiqlash/ }))
+    await user.click(await screen.findByRole('button', { name: /Tasdiqlash/ }))
     expect(await screen.findByRole('alert')).toHaveTextContent("So'rov takrorlandi")
     await user.click(screen.getByRole('button', { name: /Tasdiqlash/ }))
 
@@ -181,6 +183,7 @@ describe('customer order', () => {
       const { api, calls } = fakeApi({
         'GET /api/customer/me': me(),
         'GET /api/customer/menus/5': customerMenu({ myOrderId: 40 }),
+        'GET /api/customer/addresses': [itPark],
         'GET /api/customer/orders/40': () => {
           if (refused && reload === 'fails') throw new NetworkError()
           return stored
