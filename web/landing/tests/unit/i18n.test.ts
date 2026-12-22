@@ -74,6 +74,18 @@ describe('landing dictionaries', () => {
   })
 })
 
+// The hero shows these two on the page as labels on the phones; what a picture shows goes in its alt text.
+describe('labels on the hero phones', () => {
+  it('stay short, apart from the alt texts', () => {
+    for (const [name, dictionary] of Object.entries({ uz, ru, en })) {
+      for (const key of ['shotCustomer', 'shotCook'] as const) {
+        assert.ok(dictionary[key].length <= 40, `${name}.${key}`)
+        assert.ok(dictionary[`${key}Alt`].length > dictionary[key].length, `${name}.${key}Alt`)
+      }
+    }
+  })
+})
+
 // The redesigned sections' texts (hero, screens, pricing, proof, sticky bar) live in the same two dictionaries.
 describe('redesign texts', () => {
   const keys = [

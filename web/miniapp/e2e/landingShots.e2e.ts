@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { openApp } from './kit.ts'
-import { customerMenu, deliveryTerms, me } from '../src/test/customerFixtures.ts'
+import { customerMenu, deliveryTerms, itPark, me } from '../src/test/customerFixtures.ts'
 import { doneChecklist, dishRow, menu, today } from '../src/test/fixtures.ts'
 import { en } from '../src/i18n/en.ts'
 import { ru } from '../src/i18n/ru.ts'
@@ -32,6 +32,9 @@ const [LAGMAN, MASTAVA, PLOV, ACHICHUK, COMPOTE] = demo.dishes as [string, strin
 const KITCHEN = demo.kitchen
 /** Today in Tashkent, so the customer sees "today's menu" whenever the screens are taken. */
 const DAY = new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10)
+/** The page's clock stands at 05:30 Tashkent: orders close at 10:30, before the delivery, at whatever hour the pictures are taken. */
+const NOW = new Date(`${DAY}T00:30:44Z`)
+const DEADLINE = `${DAY}T05:30:00Z`
 /** "53 000" / "53,000": the sum as the app writes it, whatever the group separator. */
 const sum = (thousands: number) => new RegExp(`${thousands}\\D?000`)
 const TOP_BAR = 44
@@ -68,6 +71,8 @@ async function save(page: Page, name: string, top: 'close' | 'back', withButton:
   await page.setViewportSize({ width: 390, height: appHeight })
   await page.evaluate(() => window.scrollTo(0, 0))
   await page.waitForTimeout(300)
+  // A Russian or English picture shows no Uzbek word: the mock data is written in the page's language too.
+  if (lang !== 'uz') await expect(page.locator('body'), name).not.toContainText(/so['’ʻ]m|qavat|buyurtma|taom/i)
   const app = (await page.screenshot()).toString('base64')
 
   const left = top === 'close' ? `<span class="x">✕</span>${escape(demo.close)}` : `<span class="lt">‹</span>${escape(demo.back)}`
@@ -110,10 +115,12 @@ const compote = { id: 15, dishId: 5, name: COMPOTE, description: null, category:
 const customer = me({
   cook: { name: KITCHEN, photoUrl: null, botUsername: 'malika_bot', card: { number: '8600000000000007', holder: 'Malika Karimova', bank: 'Uzcard' }, delivery: deliveryTerms() },
   user: { firstName: 'Aziz', phone: null, language: lang },
+  // A floor of digits only: the app writes the word for it in the page's language.
+  profile: { id: 9, address: { ...itPark, floor: '3' }, canMessage: true, remindersEnabled: false },
 })
 const customerMenuBody = customerMenu({
   date: DAY,
-  deadlineAt: new Date(Date.now() + 5 * 3600_000 - 43_000).toISOString(),
+  deadlineAt: DEADLINE,
   deliveryFrom: `${DAY}T07:30:00Z`,
   deliveryTo: `${DAY}T08:30:00Z`,
   items: [lagman, mastava, plov, achichuk, compote],
@@ -122,6 +129,7 @@ const customerMenuBody = customerMenu({
 
 test(`landing: customer menu and cart (${lang})`, async ({ page, browserName }) => {
   test.skip(browserName !== 'webkit', 'the landing screens come from WebKit')
+  await page.clock.setFixedTime(NOW)
   await recordMainButton(page)
   await openApp(page, 390, { '/api/customer/me': customer, '/api/customer/menus/5': customerMenuBody, '/api/customer/addresses': [] }, { roles: [], query: '&m=5' })
   await expect(page.getByRole('heading', { name: texts.custMenuTitle })).toBeVisible()
@@ -142,7 +150,7 @@ const open = menu({
   id: 5,
   date: DAY,
   status: 'open',
-  deadlineAt: new Date(Date.now() + 5 * 3600_000 + 51_000).toISOString(),
+  deadlineAt: DEADLINE,
   deliveryFrom: `${DAY}T07:30:00Z`,
   deliveryTo: `${DAY}T08:30:00Z`,
   items: [
@@ -232,6 +240,7 @@ const cook: Record<string, unknown> = {
 
 test(`landing: cook Today, Summary and Customers (${lang})`, async ({ page, browserName }) => {
   test.skip(browserName !== 'webkit', 'the landing screens come from WebKit')
+  await page.clock.setFixedTime(NOW)
   await recordMainButton(page)
   await openApp(page, 390, cook)
   await expect(page.getByRole('heading', { name: texts.tabToday })).toBeVisible()
