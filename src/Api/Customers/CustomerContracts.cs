@@ -198,9 +198,10 @@ public sealed record CustomerPlaceOrderRequest(
 
 /// <param name="AddressId">Null: the order keeps its address (and its copy); from pickup back to delivery, the profile's default.</param>
 /// <param name="Fulfillment">Null: unchanged; <c>pickup</c> or <c>delivery</c> to switch.</param>
+/// <param name="ExpectedVersion">The <see cref="CustomerOrderResponse.Version"/> the cart was filled from; another one now is 409 <c>order_changed</c>. Null: not checked.</param>
 public sealed record CustomerChangeOrderRequest(
     List<OrderLineRequest>? Items, OrderPaymentMethod PaymentMethod, string? Comment, long? AddressId = null, string? Group = null,
-    OrderFulfillment? Fulfillment = null);
+    OrderFulfillment? Fulfillment = null, string? ExpectedVersion = null);
 
 /// <param name="DishId">Null on a set line (step 17).</param>
 /// <param name="Components">A set line's composition (the menu's copy); null on a dish line.</param>
@@ -212,6 +213,7 @@ public sealed record CustomerOrderItemResponse(
 /// <param name="AddressId">Null on pickup: <paramref name="Address"/> is then the pickup place.</param>
 /// <param name="CustomerPaysDriver">Taxi: the customer pays the driver on top of <paramref name="Total"/>.</param>
 /// <param name="ReadyAt">Pickup: the cook said "Tayyor".</param>
+/// <param name="Version">What an edit sends back as <c>expectedVersion</c> (<see cref="OrderVersion"/>).</param>
 public sealed record CustomerOrderResponse(
     long Id,
     long MenuId,
@@ -236,7 +238,8 @@ public sealed record CustomerOrderResponse(
     OrderFulfillment Fulfillment = OrderFulfillment.Delivery,
     decimal? DeliveryKm = null,
     bool CustomerPaysDriver = false,
-    DateTimeOffset? ReadyAt = null);
+    DateTimeOffset? ReadyAt = null,
+    string? Version = null);
 
 /// <summary>A card receipt the customer sent (step 16), as the customer sees it; newest first on the order.</summary>
 /// <param name="CardLast4">The cook's card when it was sent (the card may have changed since).</param>

@@ -111,6 +111,22 @@ public sealed class OrderEndpointsTests(ApiPostgresFixture fixture)
         Assert.Equal(first.Body!.Order.Id, second.Body!.Order.Id);
     }
 
+    /// <summary>A lost answer, then another quantity under the same id: the stored order is named, not confirmed.</summary>
+    [Fact]
+    public async Task Place_SameRequestIdWithOtherLines_Returns409WithExistingId()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var (menu, customer, _) = await SetupAsync(api);
+        var requestId = Guid.NewGuid();
+        var first = await PlaceAsync(api, menu, customer, requestId, (menu.Items[0].Id, 1));
+
+        using var response = await PostOrderAsync(api, menu.Id, customer, requestId, (menu.Items[0].Id, 3));
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("already_ordered", await DishEndpointsTests.CodeAsync(response));
+        Assert.Equal(first.Body!.Order.Id, await MenuEndpointsTests.ExistingIdAsync(response, "existingOrderId"));
+    }
+
     [Fact]
     public async Task Place_SecondOrderOtherRequestId_Returns409WithExistingId()
     {

@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { ApiError } from '../../api/client.ts'
+import { ApiError, refusedWith } from '../../api/client.ts'
 import type { Customer, Menu, Order, PaymentMethod, PersonalAddress, PlacedOrder } from '../../api/types.ts'
 import { money } from '../../format.ts'
 import { componentsText } from '../../ui/sets.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
-import { SaveBar, Button, Confirm, ErrorText, Field, FieldRow, Loading, Screen, Section, Segmented, Select, Status, TextArea } from '../../ui/ui.tsx'
+import { Alert, SaveBar, Button, Confirm, ErrorText, Field, FieldRow, Loading, Screen, Section, Segmented, Select, Status, TextArea } from '../../ui/ui.tsx'
 import { placeName } from '../../ui/address.ts'
 import { toNumber } from '../../ui/helpers.ts'
 import { CookBonusLine } from '../../ui/bonus.tsx'
@@ -100,13 +100,24 @@ function NewCustomerAddress({ customerId, onAdded }: { customerId: number; onAdd
   )
 }
 
-function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: Customer[]; order?: Order; notice?: 'already_ordered' }) {
+type OrderFormProps = {
+  menu: Menu
+  customers: Customer[]
+  order?: Order
+  notice?: 'already_ordered' | 'order_changed'
+  /** The server refused the edit because the order is another one by now (409 `order_changed`). */
+  onOrderChanged: () => Promise<void>
+}
+
+function OrderForm({ menu, customers, order, notice, onOrderChanged }: OrderFormProps) {
   const api = useApi()
   const navigation = useNavigation()
   const addresses = useAddresses()
   // An admin acting as the cook never sees a personal address, so does not write one either (403 impersonation_not_allowed).
   const impersonating = useImpersonation() !== null
-  const [requestId] = useState(() => globalThis.crypto.randomUUID())
+  const [requestId, setRequestId] = useState(() => globalThis.crypto.randomUUID())
+  // What the form was filled from: the order is polled while the cook types, and a newer version is not what they edit.
+  const [version] = useState(order?.version)
   const [added, setAdded] = useState<Customer[]>([])
   const all = [...customers, ...added.filter((extra) => !customers.some((customer) => customer.id === extra.id))]
   const [customerId, setCustomerId] = useState(order ? String(order.customerId) : '')
@@ -155,11 +166,18 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
   const save = useSave(
     () =>
       order
-        ? api.put<PlacedOrder>(`/api/cook/orders/${order.id}`, fields)
+        ? api.put<PlacedOrder>(`/api/cook/orders/${order.id}`, { ...fields, expectedVersion: version })
         : api.post<PlacedOrder>(`/api/cook/menus/${menu.id}/orders`, { clientRequestId: requestId, cookCustomerId: Number(customerId), ...fields }),
     [keys.orders(menu.id), keys.today, keys.menu(menu.id), keys.customerDebts],
     () => navigation.back(),
-    { done: 'saved' },
+    {
+      done: 'saved',
+      failed: async (failure) => {
+        // The id belongs to an order cancelled since: the next try is a new request.
+        if (refusedWith(failure, 'request_id_in_use')) setRequestId(globalThis.crypto.randomUUID())
+        if (refusedWith(failure, 'order_changed')) await onOrderChanged()
+      },
+    },
   )
   const cancel = useSave(() => api.post<PlacedOrder>(`/api/cook/orders/${order!.id}/cancel`), [keys.orders(menu.id), keys.today, keys.menu(menu.id)], () => navigation.back())
 
@@ -285,6 +303,7 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
         <TextArea label={t('comment')} value={comment} onChange={setComment} />
       </Section>
       {!(error instanceof ApiError && error.code === 'already_ordered') && <ErrorText error={error} />}
+      {notice === 'order_changed' && !error && <Alert text={t('code_order_changed')} />}
       {asking && (
         <div className="mb-3 grid gap-2 rounded-control bg-tg-button/10 p-3" role="group" aria-label={t('saveOrder')}>
           <p className="text-sm">{t('refundNotice', { amount: money(refundOnSave) })}</p>
@@ -322,12 +341,27 @@ export function OrderFormScreen({ menuId, orderId, notice }: { menuId: number; o
   const orders = useMenuOrders(orderId === undefined ? undefined : menuId)
   const order = orders.data?.orders.find((candidate) => candidate.id === orderId)
   const ready = menu.data && customers.data && (orderId === undefined || order)
+  // An edit of an order somebody else changed meanwhile (or whose menu closed): the form starts again from what it is now.
+  const [restarts, setRestarts] = useState(0)
+  const restart = async () => {
+    const loaded = await Promise.all([menu.refetch(), orders.refetch()])
+    if (loaded.every((query) => query.isSuccess)) setRestarts((count) => count + 1)
+  }
 
   return (
     <Screen title={orderId === undefined ? t('newOrderTitle') : t('orderTitle', { id: String(orderId) })}>
       {!ready && <Loading />}
       <ErrorText error={menu.error ?? customers.error ?? orders.error} />
-      {ready && <OrderForm key={orderId ?? 'new'} menu={menu.data!} customers={customers.data!} order={order} notice={notice} />}
+      {ready && (
+        <OrderForm
+          key={`${orderId ?? 'new'}-${restarts}`}
+          menu={menu.data!}
+          customers={customers.data!}
+          order={order}
+          notice={restarts > 0 ? 'order_changed' : notice}
+          onOrderChanged={restart}
+        />
+      )}
     </Screen>
   )
 }

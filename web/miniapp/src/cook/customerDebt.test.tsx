@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError } from '../api/client.ts'
+import { ApiError, NetworkError } from '../api/client.ts'
 import type { CookCustomerRow, CustomerDebtDetail, PaymentRecorded } from '../api/types.ts'
 import { setLanguage } from '../i18n/index.ts'
 import { fakeApi } from '../test/fakeApi.ts'
@@ -131,6 +131,69 @@ describe('Customer card', () => {
     expect(posts[0]!.body).toMatchObject({ amount: 40_000, method: 'card', note: null })
     expect((posts[1]!.body as { clientRequestId: string }).clientRequestId).toBe((posts[0]!.body as { clientRequestId: string }).clientRequestId)
     await waitFor(() => expect(calls.filter((call) => call.path === '/api/cook/customers/1/debt').length).toBeGreaterThan(1))
+  })
+
+  describe('the first try was recorded, its answer was lost and the cook typed another amount (409 payment_already_recorded)', () => {
+    const pay = async (user: ReturnType<typeof userEvent.setup>, sum: string) => {
+      const amount = await screen.findByLabelText("Summa (so'm)")
+      await user.clear(amount)
+      await user.type(amount, sum)
+      await user.click(screen.getByRole('button', { name: /To'lovni belgilash/ }))
+    }
+    /** The server after the lost answer: the payment is there, `left` is still unpaid. */
+    const lostAnswer = (amount: number, left: CustomerDebtDetail) => {
+      let stored = card
+      let attempt = 0
+      return fakeApi({
+        'GET /api/cook/customers/1/debt': () => stored,
+        'POST /api/cook/customers/1/payments': () => {
+          attempt += 1
+          stored = left
+          if (attempt === 1) throw new NetworkError()
+          if (attempt === 2) throw new ApiError(409, { code: 'payment_already_recorded', amount })
+          return recorded
+        },
+      })
+    }
+
+    it('says what is recorded, reloads, empties the amount, and the next payment is a new request', async () => {
+      const user = userEvent.setup()
+      const { api, calls } = lostAnswer(40_000, {
+        ...card, debt: 10_000, ledgerBalance: -10_000,
+        unpaidOrders: [{ orderId: 12, menuId: 4, menuDate: '2026-12-02', total: 30_000, paid: 20_000, remaining: 10_000 }],
+      })
+      renderCook(api, { name: 'customer', id: 1 })
+
+      await pay(user, '40000')
+      expect(await screen.findByRole('alert')).toHaveTextContent('Xatolik')
+      await pay(user, '45000')
+
+      const alert = await screen.findByText(/allaqachon yozilgan/)
+      expect(alert).toHaveTextContent("To'lov allaqachon yozilgan: 40 000 so'm. Mijoz yana to'lagan bo'lsa, yangi summani kiriting")
+      // What is left now, not what the screen showed before; and nothing that one more tap would send again.
+      expect(screen.getByRole('button', { name: "Hammasi: 10 000 so'm" })).toBeInTheDocument()
+      expect(screen.getByLabelText("Summa (so'm)")).toHaveValue('')
+
+      await pay(user, '10000')
+      await waitFor(() => expect(screen.queryByText(/allaqachon yozilgan/)).not.toBeInTheDocument())
+      const ids = calls.filter((call) => call.method === 'POST').map((call) => (call.body as { clientRequestId: string }).clientRequestId)
+      expect(ids).toHaveLength(3)
+      expect(ids[1]).toBe(ids[0])
+      expect(ids[2]).not.toBe(ids[0])
+    })
+
+    it('says so also when that payment left nothing unpaid', async () => {
+      const user = userEvent.setup()
+      const { api } = lostAnswer(50_000, { ...card, debt: 0, ledgerBalance: 0, unpaidOrders: [] })
+      renderCook(api, { name: 'customer', id: 1 })
+
+      await pay(user, '50000')
+      await screen.findByRole('alert')
+      await pay(user, '45000')
+
+      expect(await screen.findByText(/To'lov allaqachon yozilgan: 50 000 so'm/)).toBeInTheDocument()
+      expect(screen.queryByLabelText("Summa (so'm)")).not.toBeInTheDocument()
+    })
   })
 
   it('explains a payment over the unpaid sum', async () => {

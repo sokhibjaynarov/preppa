@@ -201,6 +201,9 @@ public static class CookCustomerDebtEndpoints
                 return CookProblems.Conflict("payment_exceeds_debt", "More than the customer owes.", ("maxAmount", result.MaxAmount));
             case CustomerPaymentError.RequestIdInUse:
                 return CookProblems.Conflict("request_id_in_use", "This request id belongs to another payment.");
+            case CustomerPaymentError.AlreadyRecorded:
+                return CookProblems.Conflict(
+                    "payment_already_recorded", "This request already recorded a payment of another amount or method.", ("amount", result.Payment!.Amount));
         }
 
         var debt = await CustomerDebt.ComputeAsync(db, id, cancellationToken);

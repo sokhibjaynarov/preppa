@@ -86,6 +86,18 @@ public sealed class CustomerDebtEndpointsTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.OK, repeat.StatusCode);
         Assert.Equal(paid.PaymentId, (await CustomerApi.ReadAsync<PaymentRecordedResponse>(Services, repeat)).PaymentId);
 
+        // Another amount or method under the same id (the first answer was lost): what is recorded is named, nothing is added.
+        foreach (var body in new object[]
+                 {
+                     new { clientRequestId = id, amount = 12_000, method = "cash" },
+                     new { clientRequestId = id, amount = 10_000, method = "card" },
+                 })
+        {
+            using var other = await PostAsync(cook, path, body);
+            await CustomerApi.AssertProblemAsync(other, HttpStatusCode.Conflict, "payment_already_recorded");
+            Assert.Equal(10_000, JsonNode.Parse(await other.Content.ReadAsStringAsync(Ct))!["amount"]!.GetValue<long>());
+        }
+
         using (var over = await PostAsync(cook, path, new { clientRequestId = Guid.NewGuid(), amount = 25_001, method = "cash" }))
         {
             await CustomerApi.AssertProblemAsync(over, HttpStatusCode.Conflict, "payment_exceeds_debt");

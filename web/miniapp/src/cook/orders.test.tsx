@@ -1,9 +1,9 @@
 import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError } from '../api/client.ts'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError, NetworkError } from '../api/client.ts'
 import type { Address, MenuOrders, Order, PersonalAddress } from '../api/types.ts'
-import { menu, today } from '../test/fixtures.ts'
+import { cookTerms, menu, today } from '../test/fixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCook } from '../test/renderCook.tsx'
 
@@ -219,6 +219,109 @@ describe('Orders (Buyurtmalar)', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Buyurtma #31' })).toBeInTheDocument()
     expect(await screen.findByText('Bu mijozning buyurtmasi bor — uni tahrirlang')).toHaveAttribute('role', 'status')
+  })
+
+  describe('somebody else changed the order while its form was open (409 order_changed)', () => {
+    const opened: Order = { ...order, version: 'v1' }
+    // The customer made it four plovs and changed the comment.
+    const changed: Order = {
+      ...order,
+      version: 'v2',
+      items: [{ menuItemId: 11, name: 'Plov', qty: 4, unitPrice: 30000, lineTotal: 120000 }],
+      subtotal: 120000,
+      total: 125000,
+      comment: 'Achchiqsiz',
+    }
+
+    /** The cook types three plovs, the order changes (the open screen has already polled it), the cook saves. */
+    const editMeanwhile = async (user: ReturnType<typeof userEvent.setup>, reload: 'loads' | 'fails') => {
+      let stored = opened
+      let refused = false
+      const { api, calls } = fakeApi({
+        'GET /api/cook/menus/5': open,
+        'GET /api/cook/customers': [],
+        'GET /api/cook/customers/21/addresses': [],
+        'GET /api/cook/addresses': [itPark],
+        'GET /api/cook/delivery': cookTerms(),
+        'GET /api/cook/menus/5/orders': () => {
+          if (refused && reload === 'fails') throw new NetworkError()
+          return { ...orders, orders: [stored] }
+        },
+        'PUT /api/cook/orders/31': (body: unknown) => {
+          if ((body as { expectedVersion?: string }).expectedVersion === stored.version) return { order: stored }
+          refused = true
+          throw new ApiError(409, { code: 'order_changed' })
+        },
+      })
+      renderCook(api, { name: 'order-edit', menuId: 5, orderId: 31 })
+      const plov = await screen.findByLabelText('Plov soni')
+      await user.clear(plov)
+      await user.type(plov, '3')
+      stored = changed
+      const polls = () => calls.filter((call) => call.path === '/api/cook/menus/5/orders').length
+      const before = polls()
+      await act(() => vi.advanceTimersByTimeAsync(10_000))
+      expect(polls()).toBeGreaterThan(before)
+      expect(screen.getByLabelText('Plov soni')).toHaveValue('3') // a poll never takes away what is being typed
+      await user.click(screen.getByRole('button', { name: 'Buyurtmani saqlash' }))
+      expect((await screen.findByText(/Buyurtma siz ochganingizdan keyin o'zgargan/)).closest('[role="alert"]')).not.toBeNull()
+      return calls
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+    })
+
+    it('starts again from the order as it is, says why, and the next save is an edit of that one', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      const calls = await editMeanwhile(user, 'loads')
+
+      expect(screen.getByLabelText('Plov soni')).toHaveValue('4')
+      expect(screen.getByLabelText('Izoh')).toHaveValue('Achchiqsiz')
+      await user.click(screen.getByRole('button', { name: 'Buyurtmani saqlash' }))
+
+      const edits = () => calls.filter((call) => call.method === 'PUT').map((call) => call.body as { expectedVersion: string; items: unknown })
+      await vi.waitFor(() => expect(edits()).toHaveLength(2))
+      expect(edits().map((edit) => edit.expectedVersion)).toEqual(['v1', 'v2'])
+      expect(edits()[1]!.items).toEqual([{ menuItemId: 11, qty: 4 }])
+    })
+
+    it('keeps what was typed when the order could not be loaded again', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      await editMeanwhile(user, 'fails')
+
+      expect(screen.getByLabelText('Plov soni')).toHaveValue('3')
+      expect(screen.getByRole('button', { name: 'Buyurtmani saqlash' })).toBeEnabled()
+    })
+  })
+
+  it('takes a new request id when the old one belongs to an order cancelled since (409 request_id_in_use)', async () => {
+    const user = userEvent.setup()
+    let attempt = 0
+    const { api, calls } = fakeApi({
+      'GET /api/cook/menus/5': open,
+      'GET /api/cook/customers': [{ id: 21, userId: 1, firstName: 'Dilnoza', phone: null, addressId: 3 }],
+      'GET /api/cook/customers/21/addresses': [],
+      'GET /api/cook/addresses': [itPark],
+      'GET /api/cook/delivery': cookTerms(),
+      'POST /api/cook/menus/5/orders': () => {
+        attempt += 1
+        if (attempt === 1) throw new ApiError(409, { code: 'request_id_in_use' })
+        return { order }
+      },
+    })
+
+    renderCook(api, { name: 'order-new', menuId: 5 })
+    await user.selectOptions(await screen.findByLabelText('Mijoz'), '21')
+    await user.clear(screen.getByLabelText('Plov soni'))
+    await user.type(screen.getByLabelText('Plov soni'), '1')
+    await user.click(screen.getByRole('button', { name: 'Buyurtmani saqlash' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent("So'rov takrorlandi")
+    await user.click(screen.getByRole('button', { name: 'Buyurtmani saqlash' }))
+
+    const posts = () => calls.filter((call) => call.method === 'POST').map((call) => (call.body as { clientRequestId: string }).clientRequestId)
+    await vi.waitFor(() => expect(posts()).toHaveLength(2))
+    expect(posts()[1]).not.toBe(posts()[0])
   })
 
   it('offers only cash and card (owner, 2026-12-07: no credit)', async () => {

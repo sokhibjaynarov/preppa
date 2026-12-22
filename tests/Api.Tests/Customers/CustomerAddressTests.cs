@@ -63,6 +63,61 @@ public sealed class CustomerAddressTests(ApiPostgresFixture fixture)
         Assert.Equal(1, await PersonalCountAsync(customer.ProfileId!.Value));
     }
 
+    /// <summary>
+    /// The answer was lost, the customer moved the pin or corrected the entrance and saved again: the courier must get
+    /// what the form shows, so the repeat writes it to the address the first try created.
+    /// </summary>
+    [Fact]
+    public async Task Create_SameClientRequestIdWithOtherFields_UpdatesTheAddressItCreated()
+    {
+        var world = await WorldAsync();
+        var customer = await CustomerApi.CustomerAsync(Services, world, withAddress: false);
+        using var client = fixture.CreateClient(customer.Token);
+        var requestId = Guid.NewGuid();
+        using var first = await client.PostAsJsonAsync("/api/customer/addresses", CustomerApi.AddressBody(requestId: requestId), Ct);
+        var created = await CustomerApi.ReadAsync<CustomerAddressResponse>(Services, first);
+
+        using var second = await client.PostAsJsonAsync(
+            "/api/customer/addresses", CustomerApi.AddressBody(name: "Ish", lat: 41.31, lng: 69.28, requestId: requestId), Ct);
+        using var noPoint = await client.PostAsJsonAsync(
+            "/api/customer/addresses", CustomerApi.AddressBody(name: "Bozor", lat: null, lng: null, requestId: requestId), Ct);
+
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+        var updated = await CustomerApi.ReadAsync<CustomerAddressResponse>(Services, second);
+        Assert.Equal(created with { Name = "Ish", Lat = 41.31, Lng = 69.28 }, updated);
+        await CustomerApi.AssertProblemAsync(noPoint, HttpStatusCode.BadRequest, "address_point_required");
+        Assert.Equal([updated], await CustomerApi.GetAsync<List<CustomerAddressResponse>>(Services, client, "/api/customer/addresses"));
+        Assert.Equal(1, await PersonalCountAsync(customer.ProfileId!.Value));
+    }
+
+    /// <summary>The second "Saqlash" met the first one while it was still being saved (the insert waits, then conflicts).</summary>
+    [Fact]
+    public async Task Create_SameClientRequestIdWithOtherFields_WhileTheFirstIsBeingSaved_UpdatesItToo()
+    {
+        var world = await WorldAsync();
+        var customer = await CustomerApi.CustomerAsync(Services, world, withAddress: false);
+        using var client = fixture.CreateClient(customer.Token);
+        var requestId = Guid.NewGuid();
+        await using var saving = await HeldTransaction.BeginAsync(Services, db =>
+        {
+            db.Addresses.Add(new Address
+            {
+                CookId = world.Cook.CookId, Kind = AddressKind.Personal, CookCustomerId = customer.ProfileId!.Value, Name = "Uy",
+                Lat = 41.2995, Lng = 69.2401, ClientRequestId = requestId,
+            });
+            return Task.CompletedTask;
+        });
+
+        var second = client.PostAsJsonAsync("/api/customer/addresses", CustomerApi.AddressBody(name: "Ish", requestId: requestId), Ct);
+        await saving.WaitUntilBlockingAsync(second);
+        await saving.CommitAsync();
+
+        using var response = await second;
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("Ish", (await CustomerApi.ReadAsync<CustomerAddressResponse>(Services, response)).Name);
+        Assert.Equal(1, await PersonalCountAsync(customer.ProfileId!.Value));
+    }
+
     [Fact]
     public async Task List_OwnPersonalDefaultSharedAndTheSignedGroups_NeverAnotherCustomersOrTheWholeList()
     {

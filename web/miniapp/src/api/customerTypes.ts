@@ -208,6 +208,8 @@ export type CustomerOrder = {
   customerPaysDriver: boolean
   /** Pickup: when the cook said it is ready. */
   readyAt: string | null
+  /** Changes with everything an edit can change; an edit sends back the one its cart was filled from (409 `order_changed`). */
+  version?: string
 }
 
 export type CustomerPlacedOrder = { order: CustomerOrder }
