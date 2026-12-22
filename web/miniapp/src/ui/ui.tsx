@@ -97,7 +97,7 @@ function FieldShell({ id, label, hint, error, flush, children }: { id: string; l
       </label>
       {children}
       {(error || hint) && (
-        <small id={`${id}-hint`} className={error ? 'text-sm text-tg-danger' : 'text-sm text-tg-hint'}>
+        <small id={`${id}-hint`} className={error ? 'text-sm text-tg-danger-ink' : 'text-sm text-tg-hint'}>
           {error ?? hint}
         </small>
       )}
@@ -167,13 +167,15 @@ function PickerInput({
 
 /** Equal-width fields side by side; 2 or 3 columns. Inputs sit on one line even when a label wraps (`items-end`), so a field here has no hint under it (use `placeholder`). */
 export function FieldRow({ columns, children }: { columns: 2 | 3; children: ReactNode }) {
-  return <div className={`grid items-end ${rowGap} ${columns === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>{children}</div>
+  // With a problem under one field the row aligns at the top, or its neighbour would sink beside the message.
+  return <div className={`grid items-end has-aria-invalid:items-start ${rowGap} ${columns === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>{children}</div>
 }
 
 /** A field or select (with `flush`) and its button on one line: the button is as tall as the input and sits level with it. */
 export function InlineRow({ action, children }: { action: ReactNode; children: ReactNode }) {
   return (
-    <div className={`flex items-end ${rowGap}`}>
+    // A problem under the field must not drop the button below the input.
+    <div className={`flex items-end has-aria-invalid:items-center ${rowGap}`}>
       <div className="min-w-0 flex-1">{children}</div>
       <div className="shrink-0">{action}</div>
     </div>
@@ -233,6 +235,16 @@ export function Check({ label, ariaLabel, checked, onChange, disabled }: { label
       <input type="checkbox" className="size-5 shrink-0 accent-tg-button" aria-label={ariaLabel} checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
       <span>{label}</span>
     </label>
+  )
+}
+
+/** A problem of a form that belongs to no single input (days, a composition, the map point); nothing without `text`. */
+export function FieldProblem({ text }: { text: string | undefined }) {
+  if (!text) return null
+  return (
+    <p role="alert" data-problem tabIndex={-1} className="mb-2 text-sm font-semibold text-tg-danger-ink">
+      {text}
+    </p>
   )
 }
 

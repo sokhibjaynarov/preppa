@@ -8,8 +8,11 @@ import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { DishPick } from '../../ui/DishPick.tsx'
 import { componentsText } from '../../ui/sets.ts'
-import { Alert, SaveBar, Button, ErrorText, Field, FieldRow, Loading, Screen, Section, Segmented, TimeRange } from '../../ui/ui.tsx'
+import { Alert, SaveBar, Button, ErrorText, Field, FieldProblem, FieldRow, Loading, Screen, Section, Segmented, TimeRange } from '../../ui/ui.tsx'
+import { numberProblem, textProblem } from '../../ui/checks.ts'
+import { useFormCheck } from '../../ui/formCheck.ts'
 import { toNumber } from '../../ui/helpers.ts'
+import { limits } from '../limits.ts'
 import { keys, useBonusDefaults, useBonuses, useMenu, useSave, useSets, useSettings } from '../queries.ts'
 import { useDishCatalog } from '../dishCatalog.ts'
 import { NoDishesState } from '../NoDishesState.tsx'
@@ -77,6 +80,14 @@ function ApplyAll({ count, options, onApply }: { count: number; options: ChipOpt
     </div>
   )
 }
+
+/** The price a row would be saved with, or null when it would not be saved: never the catalog price in its place. */
+function shownPrice(typed: string, min: number): number | null {
+  const value = toNumber(typed)
+  return value !== null && Number.isInteger(value) && value >= min ? value : null
+}
+
+const priceText = (price: number | null) => (price === null ? t('priceMissing') : t('sum', { sum: money(price) }))
 
 /** The dishes of the ticked sets, once each, in set then composition order. */
 function setDishIds(sets: DishSet[], lines: Record<number, Line>): number[] {
@@ -202,7 +213,6 @@ function MenuForm({
   }
 
   // A menu must sell a dish or a set (the API answers 400 no_items): nothing ticked sends nothing and says so.
-  const [tried, setTried] = useState(false)
   const empty = !body().items.some((item) => item.listed !== false)
   const save = useSave(
     () => (menu ? api.put<Menu>(`/api/cook/menus/${menu.id}`, body()) : api.post<Menu>('/api/cook/menus', body())),
@@ -210,25 +220,42 @@ function MenuForm({
     (saved) => (menu ? navigation.back() : navigation.replace({ name: 'menu', id: saved.id })),
     { done: 'menuSaved' },
   )
-  const submit = () => {
-    if (empty) setTried(true)
-    else save.mutate(undefined)
+  // Every ticked row has a price (a set's at least 1); a limit is empty (no limit) or 1 and more.
+  const problems: Record<string, string | null> = {
+    day: textProblem(day),
+    deadline: textProblem(deadline),
+    delivery: from && to && from > to ? t('deliveryOrder') : null,
+    empty: empty ? t('menuNoItems') : null,
   }
+  const priceProblem = (price: string, min: number) => numberProblem(toNumber(price), { min, max: limits.price, required: t('priceRequired') })
+  const limitProblem = (limit: string) => numberProblem(toNumber(limit), { min: 1, max: limits.portions })
+  for (const key of tickedKeys) {
+    const id = Number(key.slice(1))
+    const line = key.startsWith('s') ? setRows[id]! : lines[id]!
+    problems[`price:${key}`] = priceProblem(line.price, key.startsWith('s') ? 1 : 0)
+    problems[`limit:${key}`] = limitProblem(line.limit)
+  }
+  for (const dishId of hidden) problems[`limit:h${dishId}`] = limitProblem(hiddenLimit(dishId))
+  const check = useFormCheck(problems)
+  const submit = check.checked(() => save.mutate(undefined))
   const native = useMainButton({ text: t('save'), onClick: submit, loading: save.isPending })
   const update = (dishId: number, change: Partial<Line>) => setLines((current) => ({ ...current, [dishId]: { ...current[dishId]!, ...change } }))
   const updateSet = (setId: number, change: Partial<Line>) => setSetRows((current) => ({ ...current, [setId]: { ...current[setId]!, ...change } }))
 
   return (
     <form
+      ref={check.form}
+      noValidate
       onSubmit={(event) => {
         event.preventDefault()
         submit()
       }}
     >
       <Section>
-        <Field label={t('date')} type="date" value={day} onChange={(event) => setDay(event.target.value)} required />
-        <Field label={t('deadline')} type="time" value={deadline} onChange={(event) => setDeadline(event.target.value)} required />
+        <Field label={t('date')} type="date" value={day} onChange={(event) => setDay(event.target.value)} required error={check.problem('day')} />
+        <Field label={t('deadline')} type="time" value={deadline} onChange={(event) => setDeadline(event.target.value)} required error={check.problem('deadline')} />
         <TimeRange legend={t('deliveryTime')} from={from} to={to} onFrom={setFrom} onTo={setTo} fromName={t('deliveryFrom')} toName={t('deliveryTo')} />
+        <FieldProblem text={check.problem('delivery')} />
       </Section>
       <Section title={t('sellMode')}>
         <Segmented<MenuSellMode> label={t('sellModeHint')} value={mode} onChange={setMode} options={sellModes.map((value) => ({ value, label: t(`mode_${value}`) }))} />
@@ -247,21 +274,21 @@ function MenuForm({
           <ul>
             {sets.map((set) => {
               const line = setRows[set.id]!
-              const price = toNumber(line.price) ?? set.price
+              const price = shownPrice(line.price, 1)
               return (
                 <DishPick
                   key={set.id}
                   name={set.name}
                   photoUrl={set.photoUrl}
-                  price={`${componentsText(set.items)} · ${t('sum', { sum: money(price) })}`}
+                  price={`${componentsText(set.items)} · ${priceText(price)}`}
                   checked={line.on}
                   onChange={(on) => updateSet(set.id, { on })}
                 >
                   <FieldRow columns={2}>
-                    <Field label={t('itemPrice')} inputMode="numeric" value={line.price} onChange={(event) => updateSet(set.id, { price: event.target.value })} />
-                    <Field label={t('itemLimit')} inputMode="numeric" value={line.limit} placeholder={t('limitHint')} onChange={(event) => updateSet(set.id, { limit: event.target.value })} />
+                    <Field label={t('itemPrice')} inputMode="numeric" value={line.price} onChange={(event) => updateSet(set.id, { price: event.target.value })} error={check.problem(`price:s${set.id}`)} />
+                    <Field label={t('itemLimit')} inputMode="numeric" value={line.limit} placeholder={t('limitHint')} onChange={(event) => updateSet(set.id, { limit: event.target.value })} error={check.problem(`limit:s${set.id}`)} />
                   </FieldRow>
-                  {set.separateSum > price && (
+                  {price !== null && set.separateSum > price && (
                     <p className="mt-1 text-[13px] text-tg-hint">{t('setOnMenuSaving', { sum: money(set.separateSum), saving: money(set.separateSum - price) })}</p>
                   )}
                   {(offersBonuses || bonusOf(`s${set.id}`).length > 0) && (
@@ -285,13 +312,13 @@ function MenuForm({
                   key={dish.id}
                   name={dish.name}
                   photoUrl={dish.photoUrl}
-                  price={t('sum', { sum: money(toNumber(line.price) ?? dish.price) })}
+                  price={priceText(shownPrice(line.price, 0))}
                   checked={line.on}
                   onChange={(on) => update(dish.id, { on })}
                 >
                   <FieldRow columns={2}>
-                    <Field label={t('itemPrice')} inputMode="numeric" value={line.price} onChange={(event) => update(dish.id, { price: event.target.value })} />
-                    <Field label={t('itemLimit')} inputMode="numeric" value={line.limit} placeholder={t('limitHint')} onChange={(event) => update(dish.id, { limit: event.target.value })} />
+                    <Field label={t('itemPrice')} inputMode="numeric" value={line.price} onChange={(event) => update(dish.id, { price: event.target.value })} error={check.problem(`price:d${dish.id}`)} />
+                    <Field label={t('itemLimit')} inputMode="numeric" value={line.limit} placeholder={t('limitHint')} onChange={(event) => update(dish.id, { limit: event.target.value })} error={check.problem(`limit:d${dish.id}`)} />
                   </FieldRow>
                   {(offersBonuses || bonusOf(`d${dish.id}`).length > 0) && (
                     <RowBonuses name={dish.name} kind="dish" options={optionsFor(`d${dish.id}`)} value={bonusOf(`d${dish.id}`)} onChange={(value) => setBonuses(`d${dish.id}`, value)} />
@@ -315,12 +342,17 @@ function MenuForm({
                 placeholder={t('limitHint')}
                 value={hiddenLimit(dishId)}
                 onChange={(event) => setHiddenLimits((current) => ({ ...current, [dishId]: event.target.value }))}
+                error={check.problem(`limit:h${dishId}`)}
               />
             )
           })}
         </Section>
       )}
-      {tried && empty && <Alert text={t('menuNoItems')} />}
+      {check.problem('empty') && (
+        <div data-problem tabIndex={-1}>
+          <Alert text={t('menuNoItems')} />
+        </div>
+      )}
       <ErrorText error={save.error} />
       {!native && <SaveBar busy={save.isPending}>{t('save')}</SaveBar>}
     </form>

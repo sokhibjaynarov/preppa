@@ -6,22 +6,18 @@ import { t } from '../../i18n/index.ts'
 import { MapPicker } from '../../map/MapPicker.tsx'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { Check, ErrorText, Field, FieldRow, Loading, SaveBar, Screen, Section, Status } from '../../ui/ui.tsx'
+import { Check, ErrorText, Field, FieldProblem, FieldRow, Loading, SaveBar, Screen, Section, Status } from '../../ui/ui.tsx'
+import { kmProblem, numberProblem, toKm } from '../../ui/checks.ts'
+import { useFormCheck } from '../../ui/formCheck.ts'
 import { toNumber } from '../../ui/helpers.ts'
 import { useImpersonation } from '../impersonation.ts'
+import { limits } from '../limits.ts'
 import { keys, useDeliveryTerms, useSave } from '../queries.ts'
 import { useApi } from '../routes.ts'
 import { CookLocationFallback } from './AddressScreen.tsx'
 
 const modes: DeliveryMode[] = ['free', 'fixed', 'distance', 'taxi']
 
-/** Whole so'm as typed ("8 000" too); empty is null. */
-const sum = (value: string) => toNumber(value)
-/** Km as typed, to 0.1 ("7", "2,5", "2.5"); empty is null. */
-const kmValue = (value: string) => {
-  const text = value.trim().replace(',', '.')
-  return text === '' ? null : Number(text)
-}
 const digits = (value: number | null) => (value === null ? '' : String(value))
 const kmText = (value: number | null) => (value === null ? '' : String(value))
 const text = (value: string) => value.trim() || null
@@ -52,12 +48,12 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
   const api = useApi()
   // The bot fallback messages the cook's own chat, not the admin acting as the cook.
   const impersonating = useImpersonation() !== null
-  // A fee never saved on purpose shows as an empty field (0 would read as "free").
-  const fee = (value: number) => (initial.configured || value !== 0 ? String(value) : '')
+  // A fee never saved on purpose shows as an empty field (0 would read as "free"): also the fee of a way never chosen.
+  const fee = (value: number, of: DeliveryMode) => (value !== 0 || (initial.configured && initial.mode === of) ? String(value) : '')
   const [mode, setMode] = useState(initial.mode)
-  const [fixedFee, setFixedFee] = useState(fee(initial.fixedFee))
-  const [baseFee, setBaseFee] = useState(fee(initial.baseFee))
-  const [perKm, setPerKm] = useState(fee(initial.perKmFee))
+  const [fixedFee, setFixedFee] = useState(fee(initial.fixedFee, 'fixed'))
+  const [baseFee, setBaseFee] = useState(fee(initial.baseFee, 'distance'))
+  const [perKm, setPerKm] = useState(fee(initial.perKmFee, 'distance'))
   const [radius, setRadius] = useState(kmText(initial.maxRadiusKm))
   const [kitchen, setKitchen] = useState<DeliveryPoint | null>(initial.kitchen)
   const [freeOn, setFreeOn] = useState(initial.freeFromSubtotal !== null || initial.freeFromPortions !== null || initial.freeWithinKm !== null)
@@ -70,42 +66,49 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
   const [note, setNote] = useState(initial.pickup.note ?? '')
   const [pointOn, setPointOn] = useState(initial.pickup.point !== null)
   const [pickupPoint, setPickupPoint] = useState<DeliveryPoint | null>(initial.pickup.point)
-  const [checked, setChecked] = useState(false)
-
   const conditions = mode !== 'free' && freeOn
+  // The fee of a way that is not chosen is not on the screen: it keeps what was saved unless a good one was typed.
+  const feeToSend = (typed: string, saved: number) => {
+    const value = toNumber(typed)
+    return value === null || Number.isNaN(value) ? saved : value
+  }
   const input: DeliveryTermsInput = {
     mode,
-    fixedFee: sum(fixedFee) ?? 0,
-    baseFee: sum(baseFee) ?? 0,
-    perKmFee: sum(perKm) ?? 0,
-    maxRadiusKm: kmValue(radius),
+    fixedFee: feeToSend(fixedFee, initial.fixedFee),
+    baseFee: feeToSend(baseFee, initial.baseFee),
+    perKmFee: feeToSend(perKm, initial.perKmFee),
+    maxRadiusKm: toKm(radius),
     kitchen,
-    freeFromSubtotal: conditions ? sum(freeSum) : null,
-    freeFromPortions: conditions ? sum(freePortions) : null,
-    freeWithinKm: conditions ? kmValue(freeKm) : null,
+    freeFromSubtotal: conditions ? toNumber(freeSum) : null,
+    freeFromPortions: conditions ? toNumber(freePortions) : null,
+    freeWithinKm: conditions ? toKm(freeKm) : null,
     pickup: { enabled: pickupOn, text: text(pickupText), landmark: text(landmark), note: text(note), point: pickupOn && pointOn ? pickupPoint : null },
   }
 
-  // What stops a save, shown under its field once the cook tried to save.
-  const problems = {
-    pickupText: pickupOn && !input.pickup.text ? t('deliveryPickupTextRequired') : null,
-    kitchen: mode === 'distance' && kitchen === null ? t('deliveryKitchenRequired') : null,
-    free: conditions && input.freeFromSubtotal === null && input.freeFromPortions === null && input.freeWithinKm === null ? t('deliveryFreeRequired') : null,
-  }
-  const blocked = Object.values(problems).some((problem) => problem !== null)
-
   const save = useSave(() => api.put<DeliveryTerms>('/api/cook/delivery', input), [keys.delivery, keys.start])
-  const submit = () => {
-    setChecked(true)
-    if (!blocked) save.mutate(undefined)
-  }
+  const feeProblem = (shown: boolean, typed: string, max: number) =>
+    shown ? numberProblem(toNumber(typed), { max, required: t('priceRequired') }) : null
+  const noCondition = input.freeFromSubtotal === null && input.freeFromPortions === null && input.freeWithinKm === null
+  const check = useFormCheck({
+    fixedFee: feeProblem(mode === 'fixed', fixedFee, limits.fee),
+    kitchen: mode === 'distance' && kitchen === null ? t('deliveryKitchenRequired') : null,
+    baseFee: feeProblem(mode === 'distance', baseFee, limits.fee),
+    perKm: feeProblem(mode === 'distance', perKm, limits.perKmFee),
+    radius: mode === 'distance' ? kmProblem(toKm(radius), limits.km) : null,
+    freePortions: conditions ? numberProblem(input.freeFromPortions, { min: 1, max: limits.portions }) : null,
+    freeSum: conditions ? numberProblem(input.freeFromSubtotal, { min: 1, max: limits.freeSubtotal }) : null,
+    freeKm: conditions ? (noCondition ? t('deliveryFreeRequired') : kmProblem(input.freeWithinKm, limits.km)) : null,
+    pickupText: pickupOn && !input.pickup.text ? t('deliveryPickupTextRequired') : null,
+  })
+  const submit = check.checked(() => save.mutate(undefined))
   const native = useMainButton({ text: t('save'), onClick: submit, loading: save.isPending })
   const example = (km: number) => t('sum', { sum: money(Math.round((input.baseFee + input.perKmFee * km) / 100) * 100) })
-  const show = (problem: string | null) => (checked ? (problem ?? undefined) : undefined)
   const fallback = impersonating ? <p className="text-sm text-tg-hint">{t('code_impersonation_not_allowed')}</p> : null
 
   return (
     <form
+      ref={check.form}
+      noValidate
       onSubmit={(event) => {
         event.preventDefault()
         submit()
@@ -118,7 +121,7 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
 
       {mode === 'fixed' && (
         <Section>
-          <Field label={t('deliveryFee')} inputMode="numeric" value={fixedFee} onChange={(event) => setFixedFee(event.target.value)} />
+          <Field label={t('deliveryFee')} inputMode="numeric" value={fixedFee} onChange={(event) => setFixedFee(event.target.value)} error={check.problem('fixedFee')} />
         </Section>
       )}
 
@@ -126,20 +129,16 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
         <Section title={t('deliveryMode_distance')}>
           <p className="mb-2 text-sm text-tg-hint">{t('deliveryKitchenHint')}</p>
           <MapPicker api={api} value={kitchen} onChange={setKitchen} fallback={fallback ?? <CookLocationFallback onPoint={setKitchen} beforeOpen={() => undefined} />} />
-          {show(problems.kitchen) && (
-            <p role="alert" className="mb-2 text-sm font-semibold text-tg-danger">
-              {problems.kitchen}
-            </p>
-          )}
+          <FieldProblem text={check.problem('kitchen')} />
           <p className="mb-3 flex items-center gap-1.5 text-[13px] text-tg-hint">
             <Icon name="location" size={16} />
             {t('deliveryKitchenPrivate')}
           </p>
           <FieldRow columns={2}>
-            <Field label={t('deliveryBaseFee')} inputMode="numeric" value={baseFee} onChange={(event) => setBaseFee(event.target.value)} />
-            <Field label={t('deliveryPerKm')} inputMode="numeric" value={perKm} onChange={(event) => setPerKm(event.target.value)} />
+            <Field label={t('deliveryBaseFee')} inputMode="numeric" value={baseFee} onChange={(event) => setBaseFee(event.target.value)} error={check.problem('baseFee')} />
+            <Field label={t('deliveryPerKm')} inputMode="numeric" value={perKm} onChange={(event) => setPerKm(event.target.value)} error={check.problem('perKm')} />
           </FieldRow>
-          <Field label={t('deliveryRadius')} inputMode="decimal" value={radius} onChange={(event) => setRadius(event.target.value)} hint={t('deliveryRadiusHint')} />
+          <Field label={t('deliveryRadius')} inputMode="decimal" value={radius} onChange={(event) => setRadius(event.target.value)} hint={t('deliveryRadiusHint')} error={check.problem('radius')} />
           <p className="rounded-control bg-tg-bg px-3 py-2 text-sm">{t('deliveryExample', { one: example(1), three: example(3), five: example(5) })}</p>
         </Section>
       )}
@@ -157,10 +156,10 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
           {freeOn && (
             <div className="mt-2">
               <FieldRow columns={2}>
-                <Field label={t('deliveryFreePortions')} inputMode="numeric" value={freePortions} onChange={(event) => setFreePortions(event.target.value)} />
-                <Field label={t('deliveryFreeSum')} inputMode="numeric" value={freeSum} onChange={(event) => setFreeSum(event.target.value)} />
+                <Field label={t('deliveryFreePortions')} inputMode="numeric" value={freePortions} onChange={(event) => setFreePortions(event.target.value)} error={check.problem('freePortions')} />
+                <Field label={t('deliveryFreeSum')} inputMode="numeric" value={freeSum} onChange={(event) => setFreeSum(event.target.value)} error={check.problem('freeSum')} />
               </FieldRow>
-              <Field label={t('deliveryFreeKm')} inputMode="decimal" value={freeKm} onChange={(event) => setFreeKm(event.target.value)} error={show(problems.free)} />
+              <Field label={t('deliveryFreeKm')} inputMode="decimal" value={freeKm} onChange={(event) => setFreeKm(event.target.value)} error={check.problem('freeKm')} />
               <p className="text-[13px] text-tg-hint">{t('deliveryFreeAny')}</p>
             </div>
           )}
@@ -171,7 +170,7 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
         <Check label={t('deliveryPickupToggle')} checked={pickupOn} onChange={setPickupOn} />
         {pickupOn && (
           <div className="mt-2">
-            <Field label={t('deliveryPickupText')} maxLength={200} value={pickupText} onChange={(event) => setPickupText(event.target.value)} error={show(problems.pickupText)} />
+            <Field label={t('deliveryPickupText')} maxLength={200} value={pickupText} onChange={(event) => setPickupText(event.target.value)} error={check.problem('pickupText')} />
             <Field label={t('deliveryPickupLandmark')} maxLength={200} value={landmark} onChange={(event) => setLandmark(event.target.value)} />
             <Field label={t('deliveryPickupNote')} maxLength={200} hint={t('deliveryPickupNoteHint')} value={note} onChange={(event) => setNote(event.target.value)} />
             <Check

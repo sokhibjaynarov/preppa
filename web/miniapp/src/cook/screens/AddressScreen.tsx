@@ -5,6 +5,8 @@ import { t } from '../../i18n/index.ts'
 import { LocationFallback } from '../../map/LocationFallback.tsx'
 import { MapPicker } from '../../map/MapPicker.tsx'
 import { useMainButton } from '../../telegram/sdk.ts'
+import { textProblem } from '../../ui/checks.ts'
+import { useFormCheck } from '../../ui/formCheck.ts'
 import { clearDraft, peekDraft, saveDraft } from '../../ui/formDraft.ts'
 import { SaveBar, Button, ErrorText, Field, FieldRow, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { useImpersonation } from '../impersonation.ts'
@@ -74,17 +76,21 @@ function AddressForm({ address }: { address?: Address }) {
     [['addresses'], ['address', address?.id]],
     () => navigation.back(),
   )
-  const native = useMainButton({ text: t('save'), onClick: () => save.mutate(undefined), loading: save.isPending })
+  const check = useFormCheck({ name: textProblem(values.name) })
+  const submit = check.checked(() => save.mutate(undefined))
+  const native = useMainButton({ text: t('save'), onClick: submit, loading: save.isPending })
 
   return (
     <form
+      ref={check.form}
+      noValidate
       onSubmit={(event) => {
         event.preventDefault()
-        save.mutate(undefined)
+        submit()
       }}
     >
       <Section>
-        <Field label={t('name')} value={values.name} onChange={set('name')} required maxLength={100} />
+        <Field label={t('name')} value={values.name} onChange={set('name')} required maxLength={100} error={check.problem('name')} />
         <Field label={t('addressText')} value={values.addressText} onChange={set('addressText')} />
         <MapPicker
           api={api}

@@ -149,6 +149,8 @@ Qoidalar:
 
 Oshpaz paneli ham Mini App ichida (oshpaz rejimi), chunki uy oshpazlari telefondan ishlaydi. Botdagi menyu tugmasi oshpazga panelni ochadi.
 
+Oshpaz formalari bitta yo'l bilan saqlanadi (Saqlash tugmasi ham, Telegram'ning asosiy tugmasi ham): avval tekshiriladi, har bir xato o'z maydoni ostida chiqadi, fokus birinchisiga o'tadi va xato bor ekan so'rov ketmaydi. Pul va butun sonlarda bo'sh joy, nuqta, vergul va apostrof minglik ajratgich ("25.000" = 25 000); bo'sh narx hech qachon 0 emas (yozilgan 0 server ruxsat bergan joyda o'tadi); kilometrda vergul yoki nuqta kasr belgisi.
+
 1. **Ro'yxatdan o'tish**: /start → "Men oshpazman" → ism, telefon, tuman, rasm → sinov davri boshlanadi → "Botimni yaratish" (oshpazning o'z boti yaratiladi va sozlanadi) → "Botni guruhga qo'shish" tugmasi (`startgroup` deep link) → bot guruhni shu oshpazga bog'laydi.
 2. **Bugun** (bosh ekran): bugun uchun menyu bo'lmasa, eng yaqin keyingi menyu kartasi ("Ertaga, 08.12", holati, deadline, buyurtmalar soni va summasi; bekor qilinganlar hisobga olinmaydi; `GET /api/cook/today` javobidagi `next`), "Menyu yo'q" va "Yangi menyu" tugmasi faqat hech qaysi kun uchun menyu bo'lmaganda (katalogda faol taom bo'lmasa ular o'rniga "Avval taom qo'shing" kartasi, "4. Kunlik menyu"ga qarang); bugungi menyu holati, buyurtmalar soni va summasi, deadline taymeri, umumiy manzillar bo'yicha buyurtmalar soni, olib ketish va taksi soni (19-qadam), "Qabulni hozir yopish" tugmasi. Ekran ochiq turganda buyurtmalar soni va summasi 10 soniyada o'zi yangilanadi ("Buyurtmalar" kabi); Mini App fonda, yig'ilgan yoki yopiq bo'lsa so'rov ketmaydi (15-qadam). Bugungi menyu ostida "Kelgusi menyular" (e'lon qilingan va qoralama kunlar, 14 tagacha: sana, holat, deadline yoki e'lon vaqti, buyurtmalar soni va summasi, "Menyu" va "Buyurtmalar"), tepada "Hali ochiq menyular" (deadline'i yarim tundan o'tib uzaytirilgan oldingi kun; egasi, 2026-12-09). Botdagi /today va /summary ham bugundan boshqa qabul ochiq kunlarni "Qabul ochiq boshqa kunlar:" ro'yxatida beradi.
 3. **Taomlar katalogi**: nom, tarkib, narx, rasm, kategoriya, standart porsiya limiti, faol yoki arxivda. Taom bir marta kiritiladi va har kuni qayta ishlatiladi. Shu ekranda "Setlar" bo'limi (17-qadam): bir nechta taomdan bitta narxli set tuziladi ("Setlar" bo'limiga qarang).
@@ -1006,6 +1008,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] "Hisobotlar" 390 va 360 px da gorizontal aylanishsiz; davr qatorlari va Kun/Hafta/Oy 44 px. (12-qadam)
 - [ ] Menyu e'lon qilinganda tanlangan har bir guruh uchun `menu_posts`da `pending` qator yaratiladi. (4–5-qadam)
 - [ ] E'lon qilingan menyuga guruh qo'shilsa, post faqat posti yo'q guruhga chiqadi: takroriy va parallel so'rov ikkinchi post yozmaydi; qabul yopilgan menyuda 409 `menu_closed`, bot yo'q yoki begona guruhda (bo'sh ro'yxatda ham) 400 `invalid_groups`, bloklangan oshpazda 409 `cook_suspended`. (audit, 2026-12-22)
+- [ ] Narxi o'chirilgan menyu qatori, taom yoki yetkazish haqi saqlanmaydi (Telegram'ning asosiy tugmasi bilan ham): maydon ostida xato chiqadi, qatorda katalog narxi ko'rsatilmaydi; "25.000" 25 000 so'm bo'lib saqlanadi (audit, 2026-12-22)
 
 **Setlar (17-qadam)**
 

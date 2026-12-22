@@ -6,7 +6,10 @@ import type { Dish, DishCategory, DishInput } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { SaveBar, Button, ErrorText, Field, Loading, PhotoPicker, Screen, Section, Select, TextArea } from '../../ui/ui.tsx'
+import { numberProblem, textProblem } from '../../ui/checks.ts'
+import { useFormCheck } from '../../ui/formCheck.ts'
 import { toNumber } from '../../ui/helpers.ts'
+import { limits } from '../limits.ts'
 import { keys, useDish, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
@@ -64,18 +67,26 @@ function DishForm({ dish }: { dish?: Dish }) {
     [['dishes'], ['sets'], ['set']],
     (saved) => client.setQueryData(keys.dish(saved.id), saved),
   )
-  const native = useMainButton({ text: t('save'), onClick: () => save.mutate(undefined), loading: save.isPending })
+  const check = useFormCheck({
+    name: textProblem(name),
+    price: numberProblem(toNumber(price), { max: limits.price, required: t('priceRequired') }),
+    limit: numberProblem(toNumber(limit), { min: 1, max: limits.portions }),
+  })
+  const submit = check.checked(() => save.mutate(undefined))
+  const native = useMainButton({ text: t('save'), onClick: submit, loading: save.isPending })
   const fieldErrors = save.error instanceof ApiError ? save.error.fieldErrors : {}
 
   return (
     <form
+      ref={check.form}
+      noValidate
       onSubmit={(event) => {
         event.preventDefault()
-        save.mutate(undefined)
+        submit()
       }}
     >
       <Section>
-        <Field label={t('name')} value={name} onChange={(event) => setName(event.target.value)} required maxLength={100} error={fieldErrors.name?.[0]} />
+        <Field label={t('name')} value={name} onChange={(event) => setName(event.target.value)} required maxLength={100} error={check.problem('name') ?? fieldErrors.name?.[0]} />
         <TextArea label={t('description')} value={description} onChange={setDescription} />
         <Select
           label={t('category')}
@@ -83,8 +94,8 @@ function DishForm({ dish }: { dish?: Dish }) {
           onChange={(event) => setCategory(event.target.value as DishCategory)}
           options={dishCategories.map((value) => ({ value, label: t(`cat_${value}`) }))}
         />
-        <Field label={t('price')} inputMode="numeric" value={price} onChange={(event) => setPrice(event.target.value)} required error={fieldErrors.price?.[0]} />
-        <Field label={t('defaultLimit')} inputMode="numeric" value={limit} hint={t('limitHint')} onChange={(event) => setLimit(event.target.value)} />
+        <Field label={t('price')} inputMode="numeric" value={price} onChange={(event) => setPrice(event.target.value)} required error={check.problem('price') ?? fieldErrors.price?.[0]} />
+        <Field label={t('defaultLimit')} inputMode="numeric" value={limit} hint={t('limitHint')} onChange={(event) => setLimit(event.target.value)} error={check.problem('limit')} />
       </Section>
       <Section>
         {dish ? (

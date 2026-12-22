@@ -5,6 +5,8 @@ import type { Bonus } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
 import type { MessageKey } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
+import { textProblem } from '../../ui/checks.ts'
+import { useFormCheck } from '../../ui/formCheck.ts'
 import { SaveBar, Button, ErrorText, Field, Loading, PhotoPicker, Screen, Section } from '../../ui/ui.tsx'
 import { keys, useBonus, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
@@ -59,14 +61,18 @@ function BonusForm({ bonus }: { bonus?: Bonus }) {
     [['bonuses']],
     (saved) => client.setQueryData(keys.bonus(saved.id), saved),
   )
-  const native = useMainButton({ text: t('save'), onClick: () => save.mutate(undefined), loading: save.isPending })
+  const check = useFormCheck({ name: textProblem(name) })
+  const submit = check.checked(() => save.mutate(undefined))
+  const native = useMainButton({ text: t('save'), onClick: submit, loading: save.isPending })
   const taken = nameError(save.error)
 
   return (
     <form
+      ref={check.form}
+      noValidate
       onSubmit={(event) => {
         event.preventDefault()
-        save.mutate(undefined)
+        submit()
       }}
     >
       <Section>
@@ -77,7 +83,7 @@ function BonusForm({ bonus }: { bonus?: Bonus }) {
           onChange={(event) => setName(event.target.value)}
           required
           maxLength={30}
-          error={taken ?? undefined}
+          error={check.problem('name') ?? taken ?? undefined}
         />
         <p className="-mt-1 text-[13px] text-tg-hint">{t('bonusHint')}</p>
       </Section>

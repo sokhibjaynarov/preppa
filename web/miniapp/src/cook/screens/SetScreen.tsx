@@ -8,8 +8,11 @@ import { useMainButton } from '../../telegram/sdk.ts'
 import { DishPick } from '../../ui/DishPick.tsx'
 import { StatusPill } from '../../ui/display.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { numberProblem, textProblem } from '../../ui/checks.ts'
+import { useFormCheck } from '../../ui/formCheck.ts'
 import { toNumber } from '../../ui/helpers.ts'
-import { Button, ErrorText, Field, Loading, PhotoPicker, SaveBar, Screen, Section, TextArea } from '../../ui/ui.tsx'
+import { Button, ErrorText, Field, FieldProblem, Loading, PhotoPicker, SaveBar, Screen, Section, TextArea } from '../../ui/ui.tsx'
+import { limits } from '../limits.ts'
 import { keys, useDishes, useSave, useSet } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
@@ -57,13 +60,15 @@ function SetForm({ dishes, set }: { dishes: Dish[]; set?: DishSet }) {
   ]
   const chosen = candidates.filter((dish) => counts[dish.id] !== undefined)
   const separate = chosen.reduce((sum, dish) => sum + dish.price * counts[dish.id]!, 0)
-  const setPrice_ = toNumber(price)
+  const typedPrice = toNumber(price)
+  const setPrice_ = typedPrice !== null && Number.isInteger(typedPrice) && typedPrice > 0 ? typedPrice : null
+  const portions = chosen.reduce((sum, dish) => sum + counts[dish.id]!, 0)
   const saving = setPrice_ === null ? null : separate - setPrice_
 
   const input = (): DishSetInput => ({
     name: name.trim(),
     description: description.trim() || null,
-    price: setPrice_ ?? 0,
+    price: typedPrice ?? 0,
     defaultLimit: toNumber(limit),
     items: chosen.map((dish) => ({ dishId: dish.id, qty: counts[dish.id]! })),
   })
@@ -101,7 +106,19 @@ function SetForm({ dishes, set }: { dishes: Dish[]; set?: DishSet }) {
     [['sets']],
     (saved) => client.setQueryData(keys.set(saved.id), saved),
   )
-  const native = useMainButton({ text: t('save'), onClick: () => save.mutate(undefined), loading: save.isPending })
+  const check = useFormCheck({
+    name: textProblem(name),
+    items:
+      chosen.length > limits.setKinds
+        ? t('setTooMany', { max: String(limits.setKinds) })
+        : portions < limits.setPortions
+          ? t('setTooFew', { min: String(limits.setPortions) })
+          : null,
+    price: numberProblem(typedPrice, { min: 1, max: limits.price, required: t('priceRequired') }),
+    limit: numberProblem(toNumber(limit), { min: 1, max: limits.portions }),
+  })
+  const submit = check.checked(() => save.mutate(undefined))
+  const native = useMainButton({ text: t('save'), onClick: submit, loading: save.isPending })
   const fieldErrors = save.error instanceof ApiError ? save.error.fieldErrors : {}
   const toggle = (id: number, on: boolean) =>
     setCounts((current) => {
@@ -113,13 +130,15 @@ function SetForm({ dishes, set }: { dishes: Dish[]; set?: DishSet }) {
 
   return (
     <form
+      ref={check.form}
+      noValidate
       onSubmit={(event) => {
         event.preventDefault()
-        save.mutate(undefined)
+        submit()
       }}
     >
       <Section>
-        <Field label={t('setName')} value={name} onChange={(event) => setName(event.target.value)} required maxLength={80} error={fieldErrors.name?.[0]} />
+        <Field label={t('setName')} value={name} onChange={(event) => setName(event.target.value)} required maxLength={80} error={check.problem('name') ?? fieldErrors.name?.[0]} />
         <TextArea label={t('setDescription')} value={description} onChange={setDescription} />
         {set ? (
           <>
@@ -136,7 +155,7 @@ function SetForm({ dishes, set }: { dishes: Dish[]; set?: DishSet }) {
       </Section>
       <Section title={t('setComposition')}>
         <p className="mb-2 text-sm text-tg-hint">{t('setCompositionHint')}</p>
-        {fieldErrors.items?.[0] && <p className="mb-2 text-sm text-tg-danger">{fieldErrors.items[0]}</p>}
+        <FieldProblem text={check.problem('items') ?? fieldErrors.items?.[0]} />
         <ul>
           {candidates.map((dish) => {
             const qty = counts[dish.id]
@@ -160,7 +179,7 @@ function SetForm({ dishes, set }: { dishes: Dish[]; set?: DishSet }) {
         </ul>
       </Section>
       <Section title={t('setPriceSection')}>
-        <Field label={t('setPrice')} inputMode="numeric" value={price} onChange={(event) => setPrice(event.target.value)} required error={fieldErrors.price?.[0]} />
+        <Field label={t('setPrice')} inputMode="numeric" value={price} onChange={(event) => setPrice(event.target.value)} required error={check.problem('price') ?? fieldErrors.price?.[0]} />
         <div role="group" aria-label={t('setPriceSection')} className="mb-3 grid gap-1 rounded-control bg-tg-bg p-3 text-sm">
           <p className="flex justify-between gap-2">
             <span>{t('setSeparateSum')}</span>
@@ -180,7 +199,7 @@ function SetForm({ dishes, set }: { dishes: Dish[]; set?: DishSet }) {
           )}
           {saving !== null && saving < 0 && <p className="text-warning">{t('setPriceHigher')}</p>}
         </div>
-        <Field label={t('setDefaultLimit')} inputMode="numeric" value={limit} hint={t('setDefaultLimitHint')} onChange={(event) => setLimit(event.target.value)} />
+        <Field label={t('setDefaultLimit')} inputMode="numeric" value={limit} hint={t('setDefaultLimitHint')} onChange={(event) => setLimit(event.target.value)} error={check.problem('limit')} />
       </Section>
       <ErrorText error={save.error} />
       {!native && <SaveBar busy={save.isPending}>{t('save')}</SaveBar>}

@@ -7,8 +7,10 @@ import type { MessageKey } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { cardDigits, cardProblem } from '../../ui/card.ts'
 import { DayChips } from '../../ui/DayChips.tsx'
+import { textProblem } from '../../ui/checks.ts'
+import { useFormCheck } from '../../ui/formCheck.ts'
 import { CardField } from '../../ui/PaymentCard.tsx'
-import { SaveBar, Button, Check, ErrorText, Field, Loading, PhotoPicker, Screen, Section, Select, Status, TextArea, TimeRange } from '../../ui/ui.tsx'
+import { SaveBar, Button, Check, ErrorText, Field, FieldProblem, Loading, PhotoPicker, Screen, Section, Select, Status, TextArea, TimeRange } from '../../ui/ui.tsx'
 import { List, RowButton } from '../../ui/list.tsx'
 import { keys, useDeliveryTerms, useSave, useSettings } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
@@ -28,6 +30,9 @@ function BotProfile({ settings }: { settings: CookSettings }) {
     { done: 'saved' },
   )
 
+  const check = useFormCheck<HTMLDivElement>({ name: textProblem(name) })
+  const submit = check.checked(() => save.mutate(undefined))
+
   return (
     <Section title={t('botTitle')}>
       {settings.bot && (
@@ -35,11 +40,13 @@ function BotProfile({ settings }: { settings: CookSettings }) {
           @{settings.bot.username} · {settings.bot.status}
         </p>
       )}
-      <Field label={t('botName')} value={name} maxLength={64} onChange={(event) => setName(event.target.value)} />
+      <div ref={check.form}>
+        <Field label={t('botName')} value={name} maxLength={64} onChange={(event) => setName(event.target.value)} error={check.problem('name')} />
+      </div>
       <TextArea label={t('botDescription')} value={description} onChange={setDescription} />
       <ErrorText error={save.error} />
       <Status text={done ? t('saved') : null} />
-      <Button onClick={() => save.mutate(undefined)} busy={save.isPending}>
+      <Button onClick={submit} busy={save.isPending}>
         {t('saveBot')}
       </Button>
     </Section>
@@ -80,7 +87,6 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
   const [card, setCard] = useState(storedCard)
   const [holder, setHolder] = useState(settings.cardHolder ?? '')
   const [bank, setBank] = useState(settings.cardBank ?? '')
-  const [showCardProblem, setShowCardProblem] = useState(false)
   const [language, setLanguage] = useState<Language>(settings.language)
   const [notifyEachOrder, setNotifyEachOrder] = useState(settings.notifyEachOrder)
 
@@ -99,13 +105,12 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
   const save = useSave(() => api.put<CookSettings>('/api/cook/settings', input()), [keys.settings], undefined, { done: 'saved' })
   // The stored number (perhaps saved before the Luhn check) is not judged again, like on the server.
   const problem = card === storedCard ? null : cardProblem(card)
-  const submit = () => {
-    if (problem) {
-      setShowCardProblem(true)
-      return
-    }
-    save.mutate(undefined)
-  }
+  const check = useFormCheck({
+    workDays: workDays.length === 0 ? t('workDaysRequired') : null,
+    delivery: from && to && from > to ? t('deliveryOrder') : null,
+    card: problem ? t(problem) : null,
+  })
+  const submit = check.checked(() => save.mutate(undefined))
   const photo = useSave(
     (file: File) => api.upload<CookSettings>('/api/cook/photo', file),
     [],
@@ -121,6 +126,8 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
         <ErrorText error={photo.error} />
       </Section>
       <form
+        ref={check.form}
+        noValidate
         onSubmit={(event) => {
           event.preventDefault()
           submit()
@@ -128,6 +135,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
       >
         <Section title={t('workDays')}>
           <DayChips label={t('workDays')} days={days} name={(day) => t(`day${day as (typeof days)[number]}`)} value={workDays} onChange={setWorkDays} />
+          <FieldProblem text={check.problem('workDays')} />
           <Field label={t('defaultDeadline')} type="time" value={deadline} onChange={(event) => setDeadline(event.target.value)} />
           <TimeRange
             legend={t('defaultDeliveryTime')}
@@ -138,6 +146,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
             fromName={t('defaultDeliveryFrom')}
             toName={t('defaultDeliveryTo')}
           />
+          <FieldProblem text={check.problem('delivery')} />
         </Section>
         <DeliveryRow />
         <Section title={t('payment')}>
@@ -147,7 +156,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
             value={card}
             onChange={setCard}
             // A typo shows once all 16 digits are in; a short number only when saving.
-            error={problem && (showCardProblem || problem === 'cardLuhn') ? t(problem) : undefined}
+            error={problem === 'cardLuhn' ? t(problem) : check.problem('card')}
           />
           <Field label={t('cardHolder')} maxLength={100} autoComplete="off" value={holder} onChange={(event) => setHolder(event.target.value)} />
           <Field label={t('cardBank')} maxLength={32} autoComplete="off" hint={t('cardBankHint')} value={bank} onChange={(event) => setBank(event.target.value)} />

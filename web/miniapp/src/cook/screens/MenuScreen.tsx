@@ -7,7 +7,10 @@ import { useMainButton } from '../../telegram/sdk.ts'
 import { StatusPill } from '../../ui/display.tsx'
 import { componentsText } from '../../ui/sets.ts'
 import { Button, Check, Confirm, Empty, ErrorText, Field, InlineRow, Loading, Screen, Section, Select } from '../../ui/ui.tsx'
+import { numberProblem, textProblem } from '../../ui/checks.ts'
+import { useFormCheck } from '../../ui/formCheck.ts'
 import { toNumber } from '../../ui/helpers.ts'
+import { limits } from '../limits.ts'
 import { keys, useDishes, useGroups, useMenu, useSave, useSets } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
@@ -30,7 +33,9 @@ function PublishSection({ menu, preselected }: { menu: Menu; preselected?: numbe
       }),
     [keys.menu(menu.id), keys.menus, keys.today, keys.start],
   )
-  const native = useMainButton({ text: t('publish'), onClick: () => publish.mutate(undefined), loading: publish.isPending })
+  const check = useFormCheck<HTMLDivElement>({ at: later ? textProblem(at) : null })
+  const submit = check.checked(() => publish.mutate(undefined))
+  const native = useMainButton({ text: t('publish'), onClick: submit, loading: publish.isPending })
 
   return (
     <Section title={t('groupsTitle')}>
@@ -55,10 +60,12 @@ function PublishSection({ menu, preselected }: { menu: Menu; preselected?: numbe
           <span>{t('publishLater')}</span>
         </label>
       </fieldset>
-      {later && <Field label={t('publishAt')} type="time" value={at} onChange={(event) => setAt(event.target.value)} />}
+      <div ref={check.form}>
+        {later && <Field label={t('publishAt')} type="time" value={at} onChange={(event) => setAt(event.target.value)} error={check.problem('at')} />}
+      </div>
       <ErrorText error={publish.error} />
       {!native && (
-        <Button variant="primary" onClick={() => publish.mutate(undefined)} busy={publish.isPending}>
+        <Button variant="primary" onClick={submit} busy={publish.isPending}>
           {t('publish')}
         </Button>
       )}
@@ -80,6 +87,8 @@ function ItemRow({ menu, item }: { menu: Menu; item: MenuItem }) {
     [keys.menu(menu.id), keys.today],
   )
   const live = menu.status !== 'draft'
+  const check = useFormCheck<HTMLLIElement>({ limit: numberProblem(toNumber(limit), { min: 1, max: limits.portions }) })
+  const saveLimit = check.checked(() => patch.mutate(toNumber(limit) === null ? { unlimited: true } : { portionLimit: toNumber(limit) }))
   const hidden = item.kind === 'dish' && !item.listed
   const sold =
     item.portionLimit === null
@@ -89,7 +98,7 @@ function ItemRow({ menu, item }: { menu: Menu; item: MenuItem }) {
     item.soldOutReason && item.soldOutReason !== 'set' && item.soldOutReason !== item.name ? t('soldOutBecause', { name: item.soldOutReason }) : null
 
   return (
-    <li aria-label={item.name}>
+    <li ref={check.form} aria-label={item.name}>
       <div className="grid min-w-0 flex-1 gap-1">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
           <strong className="min-w-0 break-words">
@@ -122,15 +131,12 @@ function ItemRow({ menu, item }: { menu: Menu; item: MenuItem }) {
           <>
             <InlineRow
               action={
-                <Button
-                  onClick={() => patch.mutate(toNumber(limit) === null ? { unlimited: true } : { portionLimit: toNumber(limit) })}
-                  busy={patch.isPending}
-                >
+                <Button onClick={saveLimit} busy={patch.isPending}>
                   {t('save')}
                 </Button>
               }
             >
-              <Field flush label={t('itemLimit')} placeholder={t('limitHint')} inputMode="numeric" value={limit} onChange={(event) => setLimit(event.target.value)} />
+              <Field flush label={t('itemLimit')} placeholder={t('limitHint')} inputMode="numeric" value={limit} onChange={(event) => setLimit(event.target.value)} error={check.problem('limit')} />
             </InlineRow>
             <Check label={t('soldOutShort')} ariaLabel={t('soldOutLabel', { name: item.name })} checked={item.soldOut} onChange={(soldOut) => patch.mutate({ soldOut })} />
             {hidden && menu.sellMode === 'mixed' && (
