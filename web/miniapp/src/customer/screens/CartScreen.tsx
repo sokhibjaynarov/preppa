@@ -16,7 +16,7 @@ import { List, Row } from '../../ui/list.tsx'
 import { BonusNote, BonusTotals } from '../../ui/bonus.tsx'
 import { countBonuses } from '../../ui/bonusText.ts'
 import { CardDetails } from '../../ui/PaymentCard.tsx'
-import { Button, Loading, Screen, Section, Segmented, TextArea } from '../../ui/ui.tsx'
+import { Alert, Button, Loading, Screen, Section, Segmented, TextArea } from '../../ui/ui.tsx'
 import { cartLines, cartSubtotal, emptyCart } from '../cart.ts'
 import { AddressPicker } from '../AddressPicker.tsx'
 import { customerKeys, useCustomerAddresses, useCustomerMenu, useCustomerOrder, useMe, useMenuDays } from '../queries.ts'
@@ -60,12 +60,15 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
   const subtotal = cartSubtotal(cart, menu)
   const addresses = useCustomerAddresses(launch.groupRef)
   const editing = useCustomerOrder(cart.editingOrderId)
-  // The address of this order: the one chosen here, else the edited order's own copy, else the profile's default.
+  // The address of this order: the one chosen here, else the edited order's own copy, else the profile's default. A chosen
+  // one that the list does not hold (loading, failed, or deleted meanwhile) is never quietly replaced by another.
   const chosen = cart.addressId !== null ? (addresses.data?.find((candidate) => candidate.id === cart.addressId) ?? null) : null
+  const unknownAddress = cart.addressId !== null && chosen === null
+  const pickingAddress = changingAddress || (unknownAddress && addresses.data !== undefined)
   const kept = cart.editingOrderId !== null ? (editing.data ?? null) : null
   const fallback = me.profile?.address ?? null
   const keptAddress = kept && kept.fulfillment !== 'pickup' && kept.addressId !== null ? { ...kept.address, id: kept.addressId } : null
-  const address = chosen ?? (kept ? (keptAddress ?? fallback) : fallback)
+  const address = unknownAddress ? null : (chosen ?? keptAddress ?? fallback)
   // Step 19: the cook's terms (the same for every address) and how the customer gets the order.
   const terms = me.cook.delivery ?? null
   const pickupOffered = terms?.pickup != null || kept?.fulfillment === 'pickup'
@@ -73,9 +76,11 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
   // Km from the kitchen (the server's, 0.1 km): the chosen address's, else the kept order's, else the default's.
   const distanceKm = chosen ? (chosen.distanceKm ?? null) : keptAddress ? (kept?.deliveryKm ?? null) : (fallback?.distanceKm ?? null)
   const portions = lines.reduce((sum, line) => sum + line.qty, 0)
-  const delivery = terms ? quote(terms, { pickup, distanceKm, subtotal, portions }) : null
+  // No fee (and no total) for an address that is not known yet.
+  const priced = pickup || !unknownAddress
+  const delivery = terms && priced ? quote(terms, { pickup, distanceKm, subtotal, portions }) : null
   const deliveryFee = delivery?.fee ?? 0
-  const hint = terms && !pickup && delivery?.kind !== 'outside' && delivery?.kind !== 'free' ? freeHint(terms, subtotal, portions) : null
+  const hint = terms && delivery && !pickup && delivery.kind !== 'outside' && delivery.kind !== 'free' ? freeHint(terms, subtotal, portions) : null
   const blockedDelivery = !pickup && (delivery?.kind === 'outside' || delivery?.kind === 'needs_point')
   const choosePickup = () => carts.set(menu.id, { ...cart, pickup: true })
   // "Karta" only when the cook has a card to transfer to (an edited card order keeps it); a card left in a new cart
@@ -144,7 +149,8 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
   // What the sets in the cart save against their dishes one by one.
   const setSaving = lines.reduce((sum, line) => sum + line.qty * (menu.items.find((item) => item.id === line.menuItemId)?.saving ?? 0), 0)
 
-  const canSend = lines.length > 0 && (pickup || (address !== null && !blockedDelivery)) && menu.acceptingOrders
+  // A delivery waits for the address list: without it the customer could not see or change where the order goes.
+  const canSend = lines.length > 0 && (pickup || (addresses.data !== undefined && address !== null && !blockedDelivery)) && menu.acceptingOrders
   const label = t(cart.editingOrderId !== null ? 'custSaveChanges' : 'custConfirm', { sum: money(subtotal + deliveryFee) })
   const native = useMainButton(canSend ? { text: label, onClick: send, loading: submit.isPending } : null)
 
@@ -237,19 +243,23 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
                 {t('custNeedsPoint')}
               </p>
             )}
-            {!changingAddress && (
+            {unknownAddress && addresses.data && <Alert text={t('code_address_not_found')} />}
+            {pickingAddress ? (
+              <AddressPicker
+                bare
+                current={chosen ?? (keptAddress || unknownAddress ? null : fallback)}
+                onSelect={(picked) => carts.set(menu.id, { ...cart, addressId: picked.id })}
+                onChosen={() => setChangingAddress(false)}
+                onAddNew={() => navigation.push({ name: 'address-form', menuId: menu.id })}
+              />
+            ) : addresses.isError && !addresses.data ? (
+              <CustomerError error={addresses.error} onRetry={() => void addresses.refetch()} />
+            ) : address || addresses.data ? (
               <Button variant="link" onClick={() => setChangingAddress(true)}>
                 {t('custChangeAddress')}
               </Button>
-            )}
-            {changingAddress && (
-              <AddressPicker
-                bare
-                current={chosen ?? (keptAddress ? null : fallback)}
-                onSelect={(picked) => carts.set(menu.id, { ...cart, addressId: picked.id })}
-                onChosen={() => setChangingAddress(false)}
-                onAddNew={() => navigation.push({ name: 'address-form' })}
-              />
+            ) : (
+              <Loading />
             )}
           </>
         )}
@@ -294,7 +304,7 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
           </div>
         )}
         {setSaving > 0 && <p className="text-success">{t('custSetSaved', { sum: money(setSaving) })}</p>}
-        <p className="mt-3 border-t border-tg-line pt-3 text-xl font-extrabold">{t('totalSum', { sum: money(subtotal + deliveryFee) })}</p>
+        {priced && <p className="mt-3 border-t border-tg-line pt-3 text-xl font-extrabold">{t('totalSum', { sum: money(subtotal + deliveryFee) })}</p>}
       </Section>
       {code !== 'already_ordered' && <CustomerError error={error} onRetry={error && !(error instanceof ApiError) ? send : undefined} />}
       {blockedDelivery && lines.length > 0 && menu.acceptingOrders && (

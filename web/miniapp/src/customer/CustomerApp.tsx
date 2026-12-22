@@ -49,7 +49,7 @@ function screenFor(route: CustomerRoute) {
     case 'profile':
       return <ProfileScreen />
     case 'address-form':
-      return <AddressFormScreen key={route.id ?? 'new'} id={route.id} />
+      return <AddressFormScreen key={route.id ?? 'new'} id={route.id} menuId={route.menuId} />
   }
 }
 

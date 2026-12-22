@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { ApiError, NetworkError } from '../api/client.ts'
 import type { CustomerPlacedOrder } from '../api/customerTypes.ts'
-import { customerMenu, customerOrder, me } from '../test/customerFixtures.ts'
+import { customerMenu, customerOrder, itPark, me } from '../test/customerFixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCustomer } from '../test/renderCustomer.tsx'
 
@@ -23,6 +23,7 @@ describe('customer order', () => {
     const { api, calls } = fakeApi({
       'GET /api/customer/me': me({ cook: { ...me().cook, card: { number: '8600000000000007', holder: 'Malika Karimova', bank: 'Uzcard' } } }),
       'GET /api/customer/menus/5': customerMenu(),
+      'GET /api/customer/addresses': [itPark],
       'POST /api/customer/menus/5/orders': placed,
       'GET /api/customer/orders/40': placed.order,
     })
@@ -34,7 +35,7 @@ describe('customer order', () => {
     await user.click(screen.getByRole('radio', { name: 'Karta' }))
     // Owner, 2026-12-07: no credit, only cash and card.
     expect(within(screen.getByRole('radiogroup', { name: "To'lov" })).getAllByRole('radio').map((radio) => (radio as HTMLInputElement).value)).toEqual(['cash', 'card'])
-    await user.click(screen.getByRole('button', { name: "Tasdiqlash — 65 000 so'm" }))
+    await user.click(await screen.findByRole('button', { name: "Tasdiqlash — 65 000 so'm" }))
 
     expect(await screen.findByText('Buyurtmangiz qabul qilindi')).toBeInTheDocument()
     const body = calls.find((call) => call.method === 'POST')!.body as Body
@@ -51,6 +52,7 @@ describe('customer order', () => {
     const { api, calls } = fakeApi({
       'GET /api/customer/me': me(),
       'GET /api/customer/menus/5': customerMenu(),
+      'GET /api/customer/addresses': [itPark],
       'POST /api/customer/menus/5/orders': () => {
         attempt += 1
         if (attempt === 1) throw new NetworkError()
@@ -61,7 +63,7 @@ describe('customer order', () => {
     renderCustomer(api)
 
     await toCart(user)
-    await user.click(screen.getByRole('button', { name: /Tasdiqlash/ }))
+    await user.click(await screen.findByRole('button', { name: /Tasdiqlash/ }))
     await user.click(await screen.findByRole('button', { name: 'Qaytadan urinish' }))
 
     expect(await screen.findByText('Buyurtmangiz qabul qilindi')).toBeInTheDocument()
@@ -76,6 +78,7 @@ describe('customer order', () => {
     const { api, calls } = fakeApi({
       'GET /api/customer/me': me(),
       'GET /api/customer/menus/5': customerMenu(),
+      'GET /api/customer/addresses': [itPark],
       'POST /api/customer/menus/5/orders': () => {
         throw new ApiError(409, { code: 'already_ordered', existingOrderId: 77 })
       },
@@ -85,7 +88,7 @@ describe('customer order', () => {
     renderCustomer(api)
 
     await toCart(user)
-    await user.click(screen.getByRole('button', { name: /Tasdiqlash/ }))
+    await user.click(await screen.findByRole('button', { name: /Tasdiqlash/ }))
 
     expect(await screen.findByText("Bu menyuga buyurtmangiz bor — uni o'zgartirishingiz mumkin")).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: "Buyurtmani o'zgartirish — 12 000 so'm" })).toBeInTheDocument()
@@ -105,6 +108,7 @@ describe('customer order', () => {
     const { api } = fakeApi({
       'GET /api/customer/me': me(),
       'GET /api/customer/menus/5': customerMenu(),
+      'GET /api/customer/addresses': [itPark],
       'POST /api/customer/menus/5/orders': () => {
         throw new ApiError(409, { code: 'sold_out', menuItemIds: [11] })
       },
@@ -112,7 +116,7 @@ describe('customer order', () => {
     renderCustomer(api)
 
     await toCart(user)
-    await user.click(screen.getByRole('button', { name: /Tasdiqlash/ }))
+    await user.click(await screen.findByRole('button', { name: /Tasdiqlash/ }))
 
     expect(await screen.findByText(/porsiya yetmadi/)).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('Porsiya yetmadi')

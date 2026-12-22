@@ -17,8 +17,8 @@ export type CustomerRoute =
   | { name: 'order'; id: number; notice?: 'placed' }
   | { name: 'orders' }
   | { name: 'profile' }
-  /** A personal address: new, or `id` to edit. */
-  | { name: 'address-form'; id?: number }
+  /** A personal address: new, or `id` to edit; `menuId`: from that menu's cart, which then orders to it. */
+  | { name: 'address-form'; id?: number; menuId?: number }
 
 export type CustomerTab = 'menu' | 'orders' | 'profile'
 
