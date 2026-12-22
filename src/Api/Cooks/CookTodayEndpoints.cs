@@ -7,6 +7,7 @@ using Preppa.Domain.Menus;
 using Preppa.Domain.Orders;
 using Preppa.Infrastructure.Images;
 using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Telegram.Bots;
 
 namespace Preppa.Api.Cooks;
 
@@ -66,7 +67,7 @@ public static class CookTodayEndpoints
         group.MapGet("today", TodayAsync);
         group.MapGet("start", async (ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken) =>
         {
-            var bot = await db.CookBots.AsNoTracking()
+            var bot = await db.CookBots.AsNoTracking().Linked()
                 .Select(row => new { row.Username, row.Status, row.ProfileSyncedAt, row.HasMainWebApp })
                 .FirstOrDefaultAsync(cancellationToken);
             return TypedResults.Ok(new StartChecklistResponse(

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Preppa.Domain;
 using Preppa.Domain.Cooks;
 using Preppa.Domain.Delivery;
 using Preppa.Domain.Finance;
@@ -806,8 +807,7 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
         && lines.Select(line => line.MenuItemId).Distinct().Count() == lines.Count
         && (comment is null || comment.Length <= MaxCommentLength);
 
-    private static string? NormalizeComment(string? comment) =>
-        string.IsNullOrWhiteSpace(comment) ? null : comment.Trim();
+    private static string? NormalizeComment(string? comment) => SingleLine.Of(comment);
 
     private OrderError? CheckMenu(DailyMenu? menu)
     {

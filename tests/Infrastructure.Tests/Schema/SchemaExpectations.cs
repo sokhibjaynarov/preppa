@@ -190,6 +190,12 @@ public static class SchemaExpectations
         // Outbox sender: what is still to be sent, by due time.
         new("outbox_messages", "next_attempt_at", "sent_at IS NULL AND failed_at IS NULL"),
 
+        // Monitoring: messages given up in the last 24 hours.
+        new("outbox_messages", "failed_at", "failed_at IS NOT NULL"),
+
+        // The statistics view and the customer list: a menu's live orders, with what they add up in the index itself.
+        new("orders", "menu_id, cook_id", "status <> 'cancelled'::text"),
+
         // Step 11: overdue invoices (dashboard, TrialAndDueChecks), by due time.
         new("invoices", "due_at", "status = 'pending'::text"),
 

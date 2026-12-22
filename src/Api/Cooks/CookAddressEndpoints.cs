@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Preppa.Api.Addresses;
 using Preppa.Api.Auth;
+using Preppa.Domain;
 using Preppa.Domain.Cooks;
 using Preppa.Domain.Users;
 using Preppa.Infrastructure.Persistence;
@@ -149,5 +150,5 @@ public static class CookAddressEndpoints
         address.Id, address.Name, address.Lat, address.Lng, address.AddressText, address.Entrance, address.Floor, address.Apartment,
         address.Landmark, address.Note, address.ContactName, viewer.Phone(address.ContactPhone), address.Active);
 
-    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    private static string? Clean(string? value) => SingleLine.Of(value);
 }

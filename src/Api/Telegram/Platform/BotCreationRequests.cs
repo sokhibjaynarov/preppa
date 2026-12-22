@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Preppa.Domain.Cooks;
 using Preppa.Infrastructure.Persistence;
 using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Telegram.Bots;
 
 namespace Preppa.Api.Telegram.Platform;
 
@@ -42,7 +43,7 @@ public sealed class BotCreationRequests(PreppaDbContext db, TimeProvider time)
     public async Task<long?> FindAsync(long creatorTelegramId, string botUsername, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
-        var cookBots = db.CookBots.IgnoreQueryFilters([TenantFilter.Name]);
+        var cookBots = db.CookBots.IgnoreQueryFilters([TenantFilter.Name]).Linked();
         var open = await db.BotCreationRequests
             .IgnoreQueryFilters([TenantFilter.Name])
             .Where(request => request.CreatorTelegramId == creatorTelegramId

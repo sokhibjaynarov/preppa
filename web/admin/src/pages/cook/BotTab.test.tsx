@@ -13,6 +13,11 @@ function routes(extra: ApiRoute[] = []): ApiRoute[] {
   ]
 }
 
+const deadBot = (): ApiRoute => ({
+  path: '/api/admin/cooks/5/bot',
+  respond: () => json({ ...cookBot, bot: { ...cookBot.bot!, status: 'token_revoked' } }),
+})
+
 describe('cook card "Bot va guruhlar"', () => {
   afterEach(() => vi.unstubAllGlobals())
 
@@ -44,6 +49,70 @@ describe('cook card "Bot va guruhlar"', () => {
 
     await waitFor(() => expect(calls.some((call) => call.url === '/api/admin/cooks/5/bot/refresh-token')).toBe(true))
     expect(await screen.findByText(t('bot.refresh.done'))).toBeInTheDocument()
+  })
+
+  it('a working bot has no "Botni uzish"; one with a dead token has, for the owner only', async () => {
+    mockApi(routes())
+    const working = renderApp('/cooks/5?tab=bot', 'owner')
+    await screen.findByRole('button', { name: t('bot.refresh') })
+    expect(screen.queryByRole('button', { name: t('bot.unlink') })).not.toBeInTheDocument()
+    working.unmount()
+
+    mockApi(routes([deadBot()]))
+    const support = renderApp('/cooks/5?tab=bot', 'support')
+    await screen.findByText(t('botStatus.token_revoked'))
+    expect(screen.queryByRole('button', { name: t('bot.unlink') })).not.toBeInTheDocument()
+    support.unmount()
+
+    renderApp('/cooks/5?tab=bot', 'owner')
+    expect(await screen.findByRole('button', { name: t('bot.unlink') })).toBeInTheDocument()
+  })
+
+  it('owner takes a dead bot off with a reason; the tab then says a new one is awaited', async () => {
+    let status: 'token_revoked' | 'disabled' = 'token_revoked'
+    const { calls } = mockApi(
+      routes([
+        {
+          method: 'POST',
+          path: '/api/admin/cooks/5/bot/unlink',
+          respond: () => {
+            status = 'disabled'
+            return new Response(null, { status: 204 })
+          },
+        },
+        { path: '/api/admin/cooks/5/bot', respond: () => json({ ...cookBot, bot: { ...cookBot.bot!, status } }) },
+      ]),
+    )
+    renderApp('/cooks/5?tab=bot', 'owner')
+    fireEvent.click(await screen.findByRole('button', { name: t('bot.unlink') }))
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(dialog.getByText(t('bot.unlink.description', { username: 'dilnoza_bot' }))).toBeInTheDocument()
+    expect(dialog.getByRole('button', { name: t('bot.unlink.submit') })).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.change(dialog.getByLabelText(new RegExp(t('cook.reason'))), { target: { value: ' Bot o‘chirilgan ' } })
+    fireEvent.click(dialog.getByRole('button', { name: t('bot.unlink.submit') }))
+
+    expect(await screen.findByText(t('bot.unlinked'))).toBeInTheDocument()
+    expect(calls.find((call) => call.method === 'POST')?.body).toEqual({ reason: 'Bot o‘chirilgan' })
+    expect(screen.getAllByText(t('bot.unlink.done')).length).toBeGreaterThan(0)
+    expect(screen.getByText(t('botStatus.disabled'))).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t('bot.refresh') })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t('bot.unlink') })).not.toBeInTheDocument()
+  })
+
+  it('a bot that works again is not taken off, and the dialog says so', async () => {
+    mockApi(
+      routes([
+        { method: 'POST', path: '/api/admin/cooks/5/bot/unlink', respond: () => json({ title: 'bot_active' }, 409) },
+        deadBot(),
+      ]),
+    )
+    renderApp('/cooks/5?tab=bot', 'owner')
+    fireEvent.click(await screen.findByRole('button', { name: t('bot.unlink') }))
+    const dialog = within(await screen.findByRole('dialog'))
+    fireEvent.change(dialog.getByLabelText(new RegExp(t('cook.reason'))), { target: { value: 'Bot o‘chirilgan' } })
+    fireEvent.click(dialog.getByRole('button', { name: t('bot.unlink.submit') }))
+
+    expect(await dialog.findByText(t('bot.unlink.active'))).toBeInTheDocument()
   })
 
   it('a cook without a bot shows the empty state', async () => {

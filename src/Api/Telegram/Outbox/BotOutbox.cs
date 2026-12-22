@@ -30,6 +30,10 @@ public sealed class BotOutbox(PreppaDbContext db, TimeProvider time, AfterCommit
     /// On a cook message through the cook's own bot: the platform bot it moves to on a refusal (403, 400 "chat not found", 401) or when its attempts run out
     /// (<see cref="OutboxMessage.FallbackBotId"/>).
     /// </param>
+    /// <param name="expiresAt">
+    /// On a message that means nothing later (a reminder of a deadline): not sent after this moment
+    /// (<see cref="OutboxMessage.ExpiresAt"/>).
+    /// </param>
     public void Send(
         long botId,
         long chatId,
@@ -37,7 +41,8 @@ public sealed class BotOutbox(PreppaDbContext db, TimeProvider time, AfterCommit
         ReplyMarkup? markup = null,
         OutboxFailureAlert? failureAlert = null,
         string? alertKey = null,
-        long? fallbackBotId = null)
+        long? fallbackBotId = null,
+        DateTimeOffset? expiresAt = null)
     {
         var payload = new JsonObject { ["text"] = text };
         if (markup is not null)
@@ -52,7 +57,7 @@ public sealed class BotOutbox(PreppaDbContext db, TimeProvider time, AfterCommit
             payload["reply_markup"] = JsonSerializer.SerializeToNode(markup, markup.GetType(), JsonBotAPI.Options);
         }
 
-        Add(botId, chatId, SendMessage, payload.ToJsonString(), failureAlert?.ToJson(), alertKey, fallbackBotId);
+        Add(botId, chatId, SendMessage, payload.ToJsonString(), failureAlert?.ToJson(), alertKey, fallbackBotId, expiresAt);
     }
 
     public void Leave(long botId, long chatId) => Add(botId, chatId, LeaveChat, payload: null, failureAlert: null, alertKey: null);
@@ -75,7 +80,14 @@ public sealed class BotOutbox(PreppaDbContext db, TimeProvider time, AfterCommit
             command!["command"]!.GetValue<string>(), command["description"]!.GetValue<string>()))];
 
     private void Add(
-        long botId, long chatId, string method, string? payload, string? failureAlert, string? alertKey, long? fallbackBotId = null)
+        long botId,
+        long chatId,
+        string method,
+        string? payload,
+        string? failureAlert,
+        string? alertKey,
+        long? fallbackBotId = null,
+        DateTimeOffset? expiresAt = null)
     {
         var now = time.GetUtcNow();
         db.OutboxMessages.Add(new OutboxMessage
@@ -88,6 +100,7 @@ public sealed class BotOutbox(PreppaDbContext db, TimeProvider time, AfterCommit
             AlertKey = alertKey,
             FallbackBotId = fallbackBotId,
             NextAttemptAt = now,
+            ExpiresAt = expiresAt,
             CreatedAt = now,
         });
         afterCommit.Add(signal.Notify);

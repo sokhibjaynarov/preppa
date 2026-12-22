@@ -15,6 +15,7 @@ public sealed class BotGatewayTests : IDisposable
     private const string PlatformToken = "123456789:platform-secret-token";
     private const string BotAToken = "1001:bot-a-secret-token";
     private const string BotBToken = "1002:bot-b-secret-token";
+    private const long PlatformId = 123456789;
     private const long ChatId = 555;
 
     private static readonly BotTarget BotA = new(1001, CookId: 1);
@@ -80,6 +81,34 @@ public sealed class BotGatewayTests : IDisposable
         Assert.Equal(429, failure.ErrorCode);
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5));
         Assert.Single(_api.CallsTo(BotA.BotId, "sendMessage"));
+    }
+
+    [Fact]
+    public async Task CallOnce_TooManyRequests_ThrowsAtOnceWithRetryAfter_AndIsNotAnError()
+    {
+        // The outbox puts the message off itself: waiting here would keep one of its places busy.
+        using var gateway = Gateway();
+        _api.Enqueue(PlatformId, "sendMessage", FakeTelegramResponse.TooManyRequests(retryAfter: 30));
+
+        var watch = Stopwatch.StartNew();
+        var failure = await Assert.ThrowsAsync<BotCallFailedException>(() => SendOnceAsync(gateway));
+
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"Waited {watch.Elapsed}.");
+        Assert.Equal((429, TimeSpan.FromSeconds(30)), (failure.ErrorCode, failure.RetryAfter));
+        Assert.Single(_api.CallsTo(PlatformId, "sendMessage"));
+        Assert.Empty(_errors.Recorded);
+    }
+
+    [Fact]
+    public async Task CallOnce_RetryAfterBeyondTheLimit_IsRecorded()
+    {
+        using var gateway = Gateway(new BotRateLimits { MaxRetryAfter = TimeSpan.FromSeconds(5) });
+        _api.Enqueue(PlatformId, "sendMessage", FakeTelegramResponse.TooManyRequests(retryAfter: 600));
+
+        var failure = await Assert.ThrowsAsync<BotCallFailedException>(() => SendOnceAsync(gateway));
+
+        Assert.Equal(TimeSpan.FromSeconds(600), failure.RetryAfter);
+        Assert.Equal(429, Assert.Single(_errors.Recorded).ErrorCode);
     }
 
     [Fact]
@@ -205,6 +234,14 @@ public sealed class BotGatewayTests : IDisposable
             chatId,
             "sendMessage",
             (client, cancellationToken) => client.SendMessage(chatId, "hi", cancellationToken: cancellationToken),
+            TestContext.Current.CancellationToken);
+
+    private Task SendOnceAsync(BotGateway gateway) =>
+        gateway.CallOnceAsync(
+            _clients.PlatformTarget,
+            ChatId,
+            "sendMessage",
+            (client, cancellationToken) => client.SendMessage(ChatId, "hi", cancellationToken: cancellationToken),
             TestContext.Current.CancellationToken);
 
     private static void AssertNoToken(params string?[] texts)

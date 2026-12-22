@@ -3,6 +3,7 @@ using Hangfire.PostgreSql;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Preppa.Api.Owner;
+using Preppa.Api.Telegram.Outbox;
 using Preppa.Infrastructure.Backups;
 using Preppa.Infrastructure.Persistence;
 
@@ -29,7 +30,7 @@ public sealed class JobsOptions
 /// Hangfire (SPEC "Texnologiyalar": recurring jobs, retries, own dashboard, no Redis) with its tables in PostgreSQL
 /// (schema <c>hangfire</c>). Recurring jobs, in UTC (Tashkent is a fixed +05:00): CloseDeadlines, DeadlineReminders
 /// and NightlyOwnerReport (sends once its configured time has come) every minute, RefreshStatsView and
-/// WebhookHealthCheck every 5 minutes, CleanupExpiredLinks at 04:00 Tashkent, GenerateInvoices daily at 03:00 and TrialAndDueChecks daily at 09:00 Tashkent (step 11), NightlyBackup daily at 03:30 Tashkent and ResourceCheck every 5 minutes (Production deploy). The scheduler polls every 5 s, so a
+/// WebhookHealthCheck every 5 minutes, CleanupExpiredLinks at 04:00 and CleanupBotHistory at 04:15 Tashkent, GenerateInvoices daily at 03:00 and TrialAndDueChecks daily at 09:00 Tashkent (step 11), NightlyBackup daily at 03:30 Tashkent and ResourceCheck every 5 minutes (Production deploy). The scheduler polls every 5 s, so a
 /// minute job starts within seconds of its minute. The dashboard is at <c>/api/admin/hangfire</c>, owner only
 /// (<see cref="Admin.HangfireDashboard"/>).
 /// </summary>
@@ -45,6 +46,7 @@ public static class Jobs
         services.AddSingleton<CloseDeadlinesJob>();
         services.AddSingleton<DeadlineRemindersJob>();
         services.AddScoped<CleanupExpiredLinksJob>();
+        services.AddScoped<CleanupBotHistoryJob>();
         services.AddScoped<PurgeExpiredReceiptsJob>();
         services.AddScoped<ReceiptDeletionsJob>();
         services.AddSingleton<Receipts.ReceiptStoreCheckJob>();
@@ -117,6 +119,7 @@ public sealed class RecurringJobsRegistrar(IRecurringJobManager jobs) : IHostedS
         jobs.AddOrUpdate<CloseDeadlinesJob>(CloseDeadlinesJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Minutely(), utc);
         jobs.AddOrUpdate<DeadlineRemindersJob>(DeadlineRemindersJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Minutely(), utc);
         jobs.AddOrUpdate<CleanupExpiredLinksJob>(CleanupExpiredLinksJob.Id, job => job.RunAsync(CancellationToken.None), CleanupCron, utc);
+        jobs.AddOrUpdate<CleanupBotHistoryJob>(CleanupBotHistoryJob.Id, job => job.RunAsync(CancellationToken.None), CleanupBotHistoryJob.Cron, utc);
         jobs.AddOrUpdate<NightlyOwnerReportJob>(NightlyOwnerReportJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Minutely(), utc);
         jobs.AddOrUpdate<RefreshStatsViewJob>(RefreshStatsViewJob.Id, job => job.RunAsync(CancellationToken.None), EveryFiveMinutes, utc);
         jobs.AddOrUpdate<Billing.GenerateInvoicesJob>(

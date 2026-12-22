@@ -37,6 +37,7 @@ public sealed class LocationRequestTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.Accepted, started.StatusCode);
         var request = Assert.Single(await Outbox.MessagesAsync(fixture.Factory, world.Cook.BotId, customer.TelegramId));
         Assert.Contains("request_location", request.Field("reply_markup"));
+        Assert.Equal(1, await ExpiringWithTheRequestAsync(customer)); // a button that comes after its 10 minutes does nothing
         Assert.Equal("pending", (await StatusAsync(await client.GetAsync("/api/customer/location-request", Ct)))["status"]!.GetValue<string>());
 
         using var webhook = fixture.CreateClient();
@@ -50,6 +51,16 @@ public sealed class LocationRequestTests(ApiPostgresFixture fixture)
         Assert.Contains(replies, reply => reply.Field("reply_markup")?.Contains("remove_keyboard", StringComparison.Ordinal) == true);
         Assert.Contains(replies, reply => reply.Field("reply_markup")?.Contains("web_app", StringComparison.Ordinal) == true);
         Assert.DoesNotContain(fixture.Logs.Entries, entry => entry.Contains("41.2995", StringComparison.Ordinal) || entry.Contains("69.2401", StringComparison.Ordinal));
+    }
+
+    /// <summary>The messages to the customer that are not sent after the moment their location request ends.</summary>
+    private async Task<int> ExpiringWithTheRequestAsync(SeededCustomer customer)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
+        return await db.OutboxMessages.CountAsync(
+            message => message.ChatId == customer.TelegramId
+                && db.LocationRequests.Any(request => request.UserId == customer.UserId && request.ExpiresAt == message.ExpiresAt), Ct);
     }
 
     [Fact]

@@ -658,6 +658,10 @@ public static class DefaultTemplates
             "Oshpazni ochish",
             "Открыть повара",
             "Open the cook"),
+        ["owner.outbox_expired"] = new(
+            "Telegram bot xabarlarini {hours} soatdan beri qabul qilmayapti, eskirganlari bekor qilindi (xato: {error}). Admin panel → Monitoring → Xabarlar navbati.",
+            "Telegram уже {hours} ч не принимает сообщения ботов, устаревшие отменены (ошибка: {error}). Админ-панель → Мониторинг → Очередь сообщений.",
+            "Telegram has not accepted bot messages for {hours} hours; the old ones were dropped (error: {error}). Admin panel → Monitoring → Message queue."),
         ["owner.payment_details_missing"] = new(
             "To'lov rekvizitlari kiritilmagan: hisob-fakturalar kartasiz yuborildi (Billing → To'lov rekvizitlari).",
             "Реквизиты для оплаты не заданы: счета отправлены без карты (Billing → Реквизиты).",
@@ -782,6 +786,10 @@ public static class DefaultTemplates
             "@{username} boti yaratildi (yaratuvchi Telegram ID: {creator}), lekin uni kutayotgan so'rov topilmadi: bog'lanmadi.",
             "Бот @{username} создан (Telegram ID создателя: {creator}), но ожидающего запроса нет: не привязан.",
             "The bot @{username} was created (creator's Telegram ID: {creator}), but no request was waiting for it: not linked."),
+        ["owner.webhook_moved"] = new(
+            "{bot} webhook'i boshqa manzilga qaragan ekan, qayta o'rnatilyapti. Bu takrorlansa, bot tokeni boshqa joyda ham ishlatilyapti: tokenni yangilang.",
+            "Вебхук {bot} указывал на другой адрес, он устанавливается заново. Если это повторится, токен бота используется ещё где-то: обновите токен.",
+            "The webhook of {bot} pointed to another address and is being set again. If this happens again, the bot's token is in use somewhere else: refresh the token."),
         ["owner.webhook_unhealthy"] = new(
             "{bot} webhook'ida muammo: {pending} ta kutayotgan update, oxirgi xato: {error}",
             "Проблема с вебхуком {bot}: ожидающих обновлений {pending}, последняя ошибка: {error}",
@@ -862,6 +870,10 @@ public static class DefaultTemplates
             "Botingiz tayyor: @{username}. Avval uni oching va Start bosing: xulosa, buyurtmalar va eslatmalar shu botga keladi. Keyin uni mijozlaringiz guruhiga qo'shing: menyu shu guruhga chiqadi.",
             "Ваш бот готов: @{username}. Сначала откройте его и нажмите «Запустить» (Start): итоги, заказы и напоминания будут приходить в этот бот. Затем добавьте его в группу ваших клиентов: меню будет выходить в эту группу.",
             "Your bot is ready: @{username}. First open it and tap Start: the summary, orders and reminders will come to this bot. Then add it to your customers' group: the menu will be posted there."),
+        ["platform.bot_unlinked"] = new(
+            "@{username} boti ishlamay qolgani uchun sizdan uzildi. Yangi bot yarating: tugmani bosing va Telegram'da tasdiqlang. Keyin uni guruhlaringizga qo'shing: manzillar saqlangan.",
+            "Бот @{username} перестал работать и отключён от вашей кухни. Создайте нового: нажмите кнопку и подтвердите в Telegram. Затем добавьте его в свои группы: адреса сохранены.",
+            "The bot @{username} stopped working and was disconnected. Create a new one: tap the button and confirm in Telegram. Then add it to your groups: their addresses are kept."),
         ["platform.create_bot_button"] = new(
             "Botimni yaratish",
             "Создать моего бота",

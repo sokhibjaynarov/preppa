@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Preppa.Api.Addresses;
 using Preppa.Api.Auth;
+using Preppa.Domain;
 using Preppa.Domain.Cooks;
 using Preppa.Domain.Users;
 using Preppa.Infrastructure.Persistence;
@@ -52,7 +53,7 @@ public static class CookCustomerEndpoints
             PhoneCustomerRequest request, ClaimsPrincipal user, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
         {
             var errors = new Dictionary<string, string[]>();
-            var name = request.Name?.Trim();
+            var name = SingleLine.Of(request.Name);
             if (name is not { Length: > 0 and <= MaxName })
             {
                 errors["name"] = [$"1–{MaxName} characters."];

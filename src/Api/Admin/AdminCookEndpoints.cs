@@ -20,6 +20,7 @@ using Preppa.Infrastructure.Images;
 using Preppa.Infrastructure.Persistence;
 using Preppa.Infrastructure.Persistence.Conventions;
 using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Telegram.Bots;
 
 namespace Preppa.Api.Admin;
 
@@ -245,7 +246,7 @@ public static partial class AdminCookEndpoints
                 select new { row.Notes, row.PhotoKey, Username = owner == null ? null : owner.Username })
             .AsNoTracking()
             .SingleAsync(cancellationToken);
-        var botUsername = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
+        var botUsername = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name]).Linked()
             .Where(bot => bot.CookId == id).Select(bot => bot.Username).FirstOrDefaultAsync(cancellationToken);
 
         return TypedResults.Ok(new CookDetailResponse(

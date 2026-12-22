@@ -11,7 +11,8 @@ import { Table } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
 import { useToast } from '@astryxdesign/core/Toast'
 import { useMemo, useState, type ReactNode } from 'react'
-import { useCookBot, useRefreshBotToken } from '../../api/cooks.ts'
+import { ApiError } from '../../api/client.ts'
+import { useCookBot, useRefreshBotToken, useUnlinkBot } from '../../api/cooks.ts'
 import type { BotSetupStep, CookBot, CookGroup, WebhookCheck } from '../../api/types.ts'
 import { useIsOwner } from '../../auth/adminSessionContext.ts'
 import { QueryView } from '../../components/QueryView.tsx'
@@ -29,6 +30,7 @@ import {
   setupStepLabel,
 } from '../../i18n/labels.ts'
 import { mutationErrorTitle } from './mutationErrors.ts'
+import { ReasonDialog } from './ReasonDialog.tsx'
 
 type StepRow = BotSetupStep & Record<string, unknown>
 type GroupRow = CookGroup & Record<string, unknown>
@@ -179,6 +181,36 @@ function RefreshTokenButton({ cookId }: { cookId: number }) {
   )
 }
 
+/** Owner only, for a bot whose token is dead: takes it off the cook, who then creates another one. */
+function UnlinkBotButton({ cookId, username }: { cookId: number; username: string }) {
+  const unlink = useUnlinkBot(cookId)
+  const showToast = useToast()
+  const [isOpen, setIsOpen] = useState(false)
+
+  function close() {
+    setIsOpen(false)
+    unlink.reset()
+  }
+
+  return (
+    <>
+      <Button label={t('bot.unlink')} variant="destructive" onClick={() => setIsOpen(true)} />
+      {isOpen && (
+        <ReasonDialog
+          title={t('bot.unlink.title')}
+          description={t('bot.unlink.description', { username })}
+          note={t('bot.unlink.note')}
+          submitLabel={t('bot.unlink.submit')}
+          mutation={unlink}
+          refusal={(error) => (error instanceof ApiError && error.title === 'bot_active' ? t('bot.unlink.active') : undefined)}
+          onDone={() => showToast({ body: t('bot.unlink.done'), uniqueID: `bot-unlinked-${cookId}` })}
+          onClose={close}
+        />
+      )}
+    </>
+  )
+}
+
 function BotSection({ bot, cookId }: { bot: CookBot; cookId: number }) {
   const isOwner = useIsOwner()
   const steps = useMemo<StepRow[]>(() => bot.setupSteps.map((step) => ({ ...step })), [bot.setupSteps])
@@ -198,9 +230,11 @@ function BotSection({ bot, cookId }: { bot: CookBot; cookId: number }) {
             {bot.hasMainWebApp === null ? t('bot.mainWebApp.unknown') : t(bot.hasMainWebApp ? 'common.yes' : 'common.no')}
           </MetadataListItem>
         </MetadataList>
-        {isOwner && (
-          <HStack>
+        {bot.status === 'disabled' && <Banner status="info" title={t('bot.unlinked')} />}
+        {isOwner && bot.status !== 'disabled' && (
+          <HStack gap={2} wrap="wrap">
             <RefreshTokenButton cookId={cookId} />
+            {bot.status === 'token_revoked' && <UnlinkBotButton cookId={cookId} username={bot.username} />}
           </HStack>
         )}
       </Section>

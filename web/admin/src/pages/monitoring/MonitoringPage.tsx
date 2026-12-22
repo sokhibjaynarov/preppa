@@ -20,6 +20,7 @@ import { withColumnFloor } from '../../components/tableColumns.ts'
 import { t } from '../../i18n/index.ts'
 import { jobLabel, jobStateLabel, type StatusBadgeVariant } from '../../i18n/labels.ts'
 import { BotErrorsPanel } from './BotErrorsPanel.tsx'
+import { OutboxPanel } from './OutboxPanel.tsx'
 
 type WebhookRow = WebhookMonitor & Record<string, unknown>
 type JobRow = RecurringJob & Record<string, unknown>
@@ -176,7 +177,7 @@ function OpenHangfireButton() {
   )
 }
 
-/** "Texnik monitoring" (SPEC): webhooks, recurring jobs and bot errors; support may read it. */
+/** "Texnik monitoring" (SPEC): webhooks, the message queue, recurring jobs and bot errors; support may read it. */
 export function MonitoringPage() {
   const monitoring = useMonitoring()
   const isOwner = useIsOwner()
@@ -189,6 +190,9 @@ export function MonitoringPage() {
           <VStack gap={8}>
             <Section id="monitoring-webhooks" title={t('monitoring.webhooks')}>
               <WebhooksTable webhooks={data.webhooks} />
+            </Section>
+            <Section id="monitoring-outbox" title={t('monitoring.outbox')}>
+              <OutboxPanel outbox={data.outbox} />
             </Section>
             <Section id="monitoring-jobs" title={t('monitoring.jobs')}>
               {data.jobs.available ? (

@@ -8,6 +8,7 @@ using Preppa.Domain.Platform;
 using Preppa.Domain.Users;
 using Preppa.Infrastructure.Persistence;
 using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Telegram.Bots;
 
 namespace Preppa.Api.Auth;
 
@@ -130,7 +131,7 @@ public sealed class ImpersonationSessions(PreppaDbContext db, JwtIssuer jwt, Tim
         }
 
         // Platform code with no tenant: the admin's user, the cook and their bot are read across cooks.
-        var bots = db.CookBots.IgnoreQueryFilters([TenantFilter.Name]);
+        var bots = db.CookBots.IgnoreQueryFilters([TenantFilter.Name]).Linked();
         var row = await (
                 from session in db.ImpersonationSessions
                 join admin in db.AdminUsers on session.AdminUserId equals admin.Id

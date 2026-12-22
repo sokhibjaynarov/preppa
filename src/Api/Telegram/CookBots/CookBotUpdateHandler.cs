@@ -38,7 +38,7 @@ public sealed class CookBotUpdateHandler(
     GroupRefs groupRefs,
     SupportContact support,
     BotLanguage botLanguage,
-    BotGateway gateway,
+    FollowUpCalls followUps,
     CookMessenger messenger,
     Deadlines.CookNotifications cookNotifications,
     TimeProvider time,
@@ -78,7 +78,7 @@ public sealed class CookBotUpdateHandler(
                 break;
 
             case { CallbackQuery: { Data: { } data, From: { IsBot: false } from } query }:
-                await AnswerAsync(bot, query.Id, cancellationToken);
+                followUps.AnswerCallback(bot.Target, query.Id);
                 if (BotLanguage.TryParse(data, out var picked, out _))
                 {
                     await botLanguage.SaveAsync(from, picked, cancellationToken);
@@ -297,18 +297,4 @@ public sealed class CookBotUpdateHandler(
             .Select(user => (Language?)user.Language)
             .SingleOrDefaultAsync(cancellationToken)
         ?? BotTexts.LanguageOf(from.LanguageCode);
-
-    /// <summary>Stops the button's spinner. Not part of the update's outcome, so it is sent directly, best effort.</summary>
-    private async Task AnswerAsync(WebhookBot bot, string callbackQueryId, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await gateway.CallAsync(
-                bot.Target, null, "answerCallbackQuery", (client, ct) => client.AnswerCallbackQuery(callbackQueryId, cancellationToken: ct), cancellationToken);
-        }
-        catch (BotCallFailedException)
-        {
-            // Already in bot_errors.
-        }
-    }
 }

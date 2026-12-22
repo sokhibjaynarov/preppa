@@ -2265,6 +2265,12 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                     b.HasIndex("MenuId", "CookId")
                         .HasDatabaseName("ix_orders_menu_id_cook_id");
 
+                    b.HasIndex(new[] { "MenuId", "CookId" }, "LiveMenuTotals")
+                        .HasDatabaseName("ix_orders_live_menu_totals")
+                        .HasFilter("status <> 'cancelled'");
+
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex(new[] { "MenuId", "CookId" }, "LiveMenuTotals"), new[] { "CookCustomerId", "Total" });
+
                     b.ToTable("orders", null, t =>
                         {
                             t.HasCheckConstraint("ck_orders_delivery_fee_non_negative", "delivery_fee >= 0");
@@ -2906,6 +2912,10 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
                     b.Property<DateTimeOffset?>("FailedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("failed_at");
@@ -2941,6 +2951,10 @@ namespace Preppa.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_outbox_messages");
+
+                    b.HasIndex("FailedAt")
+                        .HasDatabaseName("ix_outbox_messages_failed_at")
+                        .HasFilter("failed_at IS NOT NULL");
 
                     b.HasIndex("NextAttemptAt")
                         .HasDatabaseName("ix_outbox_messages_pending")

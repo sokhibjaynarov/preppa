@@ -44,6 +44,7 @@ public sealed class FakeTelegramApi : HttpMessageHandler
     private readonly ConcurrentDictionary<long, string> _managedTokens = new();
     private readonly List<(long BotId, string Method, Func<TelegramCall, bool> Match, TaskCompletionSource<FakeTelegramResponse?> Release)> _holds = [];
     private readonly ConcurrentDictionary<long, bool> _profilePhotos = new();
+    private readonly ConcurrentDictionary<string, bool> _revokedTokens = new(StringComparer.Ordinal);
     private long _nextMessageId = 100;
 
     /// <summary>
@@ -108,6 +109,12 @@ public sealed class FakeTelegramApi : HttpMessageHandler
     /// <summary>Every call of <paramref name="method"/> by <paramref name="botId"/> without a scripted answer goes to the handler.</summary>
     public void On(long botId, string method, Func<TelegramCall, FakeTelegramResponse> handler) => _handlers[(botId, method)] = handler;
 
+    /// <summary>
+    /// From now on every call with this token is refused with 401, as Telegram does once a token was revoked or its bot
+    /// deleted (a script for one method alone would leave <c>getMe</c> working, which never happens).
+    /// </summary>
+    public void Revoke(string token) => _revokedTokens[token] = true;
+
     /// <summary>The token <c>getManagedBotToken</c> returns for a managed bot.</summary>
     public void SetManagedBotToken(long botId, string token) => _managedTokens[botId] = token;
 
@@ -163,6 +170,11 @@ public sealed class FakeTelegramApi : HttpMessageHandler
         if (held is not null && await held.Task.WaitAsync(cancellationToken) is { } heldResponse)
         {
             return ToHttp(heldResponse);
+        }
+
+        if (_revokedTokens.ContainsKey(token))
+        {
+            return ToHttp(FakeTelegramResponse.Error(401, "Unauthorized"));
         }
 
         var response = TakeScripted(call)

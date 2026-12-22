@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Preppa.Api.Cooks;
 using Preppa.Api.Telegram.Platform;
+using Preppa.Api.Telegram.Provisioning;
 using Preppa.Domain;
 using Preppa.Domain.Cooks;
 using Preppa.Domain.Menus;
@@ -18,7 +19,8 @@ namespace Preppa.Api.Telegram.MenuPosts;
 /// Sends one pending menu post (SPEC "Menyu posti"). The post is claimed first (a lease on <c>next_attempt_at</c>), so
 /// it is never sent twice at once; <c>message_id</c> is saved the moment Telegram answers. A transient failure (429
 /// after the gateway's own retries, 5xx, no answer) leaves it pending with a growing delay; the fifth one, or a
-/// permanent refusal (the bot is not in the group, the chat is gone), fails it and tells the cook through the outbox.
+/// permanent refusal (the bot is not in the group, the chat is gone, the bot's token is dead: <see cref="RevokedBots"/>),
+/// fails it and tells the cook through the outbox.
 /// Platform code: no tenant, every query and raw statement names the cook itself.
 /// </summary>
 public sealed class MenuPostSender(
@@ -29,6 +31,7 @@ public sealed class MenuPostSender(
     ImageGate imageGate,
     PlatformAlerts alerts,
     CookMessenger cookMessenger,
+    RevokedBots revoked,
     AfterCommit afterCommit,
     TimeProvider time,
     ILogger<MenuPostSender> logger)
@@ -81,8 +84,15 @@ public sealed class MenuPostSender(
             return;
         }
 
-        var botId = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
-            .Where(bot => bot.Id == group.CookBotId).Select(bot => bot.BotId).SingleAsync(cancellationToken);
+        var bot = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(row => row.Id == group.CookBotId).Select(row => new { row.BotId, row.Status }).SingleAsync(cancellationToken);
+        if (bot.Status != CookBotStatus.Active)
+        {
+            await FailAsync(post, group, "technical", "the bot's token no longer works", code: null, cancellationToken, technical: true);
+            return;
+        }
+
+        var target = new BotTarget(bot.BotId, post.CookId);
         var rendered = await renderer.RenderAsync(post.MenuId, post.GroupId, cancellationToken);
         var photo = rendered.PhotoKeys.Count > 0 && rendered.Text.Length <= MenuPostRenderer.MaxCaption
             ? await JpegAsync(rendered.PhotoKeys, cancellationToken)
@@ -90,7 +100,6 @@ public sealed class MenuPostSender(
 
         try
         {
-            var target = new BotTarget(botId, post.CookId);
             Message message;
             try
             {
@@ -118,7 +127,7 @@ public sealed class MenuPostSender(
                 .SetProperty(row => row.Error, (string?)null)
                 .SetProperty(row => row.NextAttemptAt, (DateTimeOffset?)null), CancellationToken.None);
         }
-        catch (BotCallFailedException error) when (error.ErrorCode is 400 or 401 or 403 or 404)
+        catch (BotCallFailedException error) when (error.ErrorCode is 400 or 403 or 404)
         {
             var kind = PostFailures.Classify(error);
             if (kind == PostFailureKind.Technical)
@@ -133,6 +142,12 @@ public sealed class MenuPostSender(
         }
         catch (BotCallFailedException error)
         {
+            if (error.IsUnauthorized && await revoked.ConfirmAsync(target, cancellationToken))
+            {
+                await FailAsync(post, group, "technical", Describe(error), error.ErrorCode, cancellationToken, technical: true);
+                return;
+            }
+
             var attempts = post.Attempts + 1;
             if (attempts >= MaxAttempts)
             {

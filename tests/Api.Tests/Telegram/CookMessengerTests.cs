@@ -8,6 +8,7 @@ using Preppa.Domain.Cooks;
 using Preppa.Domain.Platform;
 using Preppa.Infrastructure.Persistence;
 using Preppa.Tests.Shared;
+using Telegram.Bot.Types.ReplyMarkups;
 
 namespace Preppa.Api.Tests.Telegram;
 
@@ -60,12 +61,10 @@ public sealed class CookMessengerTests(ApiPostgresFixture fixture)
         Assert.Empty(await TextsAsync(cook.BotId, cook.OwnerTelegramId));
     }
 
-    [Theory]
-    [InlineData(CookBotStatus.TokenRevoked)]
-    [InlineData(CookBotStatus.Disabled)]
-    public async Task BrokenBot_PlatformBotCarriesIt_WithTheBrokenHint(CookBotStatus status)
+    [Fact]
+    public async Task BrokenBot_PlatformBotCarriesIt_WithTheBrokenHint()
     {
-        var cook = await ApiSeed.SeedCookAsync(Services, status: status, cookChatAccess: true);
+        var cook = await ApiSeed.SeedCookAsync(Services, status: CookBotStatus.TokenRevoked, cookChatAccess: true);
 
         await NotifyAsync(cook, "Salom");
 
@@ -247,7 +246,7 @@ public sealed class CookMessengerTests(ApiPostgresFixture fixture)
                 Method = BotOutbox.SendMessage,
                 Payload = "{\"text\":\"Xulosa\"}",
                 FallbackBotId = PlatformId,
-                Attempts = OutboxSender.MaxAttempts - 1,
+                Attempts = OutboxOutcomes.AttemptsBeforeFallback - 1,
                 NextAttemptAt = now,
                 CreatedAt = now,
             });
@@ -263,6 +262,30 @@ public sealed class CookMessengerTests(ApiPostgresFixture fixture)
         Assert.NotNull(row.SentAt);
         Assert.Null(row.FailedAt);
         Assert.True(await AccessAsync(cook)); // a 5xx says nothing about whether the cook pressed Start
+    }
+
+    [Fact]
+    public async Task LongText_GoesInParts_WithTheButtonsUnderTheLast()
+    {
+        // Telegram takes at most 4096 characters: a long "/today" used to be refused as a whole.
+        var cook = await ApiSeed.SeedCookAsync(Services, cookChatAccess: true);
+        var lines = Enumerable.Range(1, 300).Select(i => $"{i}-manzil, Amir Temur ko'chasi: {i} ta buyurtma").ToList();
+        await using (var scope = Services.CreateAsyncScope())
+        {
+            var messenger = scope.ServiceProvider.GetRequiredService<CookMessenger>();
+            await messenger.SendAsync(
+                (await messenger.ChatAsync(cook.CookId, Ct))!, string.Join('\n', lines), Ct, new InlineKeyboardMarkup(InlineKeyboardButton.WithCallbackData("OK", "ok")));
+            await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().SaveChangesAsync(Ct);
+            scope.ServiceProvider.GetRequiredService<AfterCommit>().Run();
+        }
+
+        var calls = await Outbox.MessagesAsync(fixture.Factory, cook.BotId, cook.OwnerTelegramId);
+
+        Assert.True(calls.Count > 1);
+        Assert.All(calls, call => Assert.True(call.Field("text")!.Length <= 4096));
+        Assert.Equal(lines, calls.SelectMany(call => call.Field("text")!.Split('\n')));
+        Assert.All(calls.SkipLast(1), call => Assert.Null(call.Field("reply_markup")));
+        Assert.Contains("OK", calls[^1].Field("reply_markup"), StringComparison.Ordinal);
     }
 
     private async Task NotifyAsync(SeededCook cook, string text, OutboxFailureAlert? alert = null)

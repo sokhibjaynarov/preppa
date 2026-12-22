@@ -34,7 +34,9 @@ public static class BotWebhookEndpoints
         services.AddScoped<ReceivedUpdates>();
         services.AddScoped<BotTexts>();
         services.AddScoped<AfterCommit>();
+        services.AddScoped<FollowUpCalls>();
         services.AddScoped<BotOutbox>();
+        services.AddScoped<OutboxOutcomes>();
         services.AddSingleton<MiniAppLinks>();
         services.AddSingleton<GroupRefs>();
 
@@ -45,12 +47,14 @@ public static class BotWebhookEndpoints
         services.AddScoped<PlatformUpdateHandler>();
         services.AddScoped<CookRegistration>();
         services.AddScoped<BotCreationRequests>();
+        services.AddScoped<CreateBotButton>();
         services.AddScoped<GroupLinks>();
         services.AddScoped<SupportContact>();
         services.AddScoped<BotTokenRefresher>();
         services.AddScoped<ManagedBotHandler>();
         services.AddScoped<BotProvisioner>();
         services.AddScoped<BotSetup>();
+        services.AddSingleton<RevokedBots>();
         services.AddScoped<BotLinksReconciler>();
         services.AddScoped<PlatformAlerts>();
         services.AddScoped<CookMessenger>();
@@ -80,7 +84,9 @@ public static class BotWebhookEndpoints
     /// bot's own <c>secret_token</c>. Handled, ignored, duplicate and unparseable updates get 200, so Telegram does
     /// not redeliver them; a handler failure gets 500, so it does. The update's claim, the handler's changes and the
     /// Bot API calls it queues (<see cref="BotOutbox"/>) commit in one transaction: a failure or a crash mid-handler
-    /// leaves nothing behind, and the redelivery runs the handler again.
+    /// leaves nothing behind, and the redelivery runs the handler again. Telegram is never called inside that
+    /// transaction (it may take a minute to answer, and the connection pool is small): what a handler must know is asked
+    /// before it (<see cref="PlatformUpdateHandler.PrepareAsync"/>), the rest after it (<see cref="FollowUpCalls"/>).
     /// </summary>
     public static IEndpointRouteBuilder MapBotWebhookEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -97,6 +103,7 @@ public static class BotWebhookEndpoints
         PlatformBot platformBot,
         ReceivedUpdates receivedUpdates,
         AfterCommit afterCommit,
+        FollowUpCalls followUps,
         IServiceProvider services,
         ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
@@ -155,6 +162,9 @@ public static class BotWebhookEndpoints
         var kind = JsonNamingPolicy.SnakeCaseLower.ConvertName(update.Type.ToString());
         try
         {
+            var platformUpdates = cookBot is null ? services.GetRequiredService<PlatformUpdateHandler>() : null;
+            var prepared = platformUpdates is null ? null : await platformUpdates.PrepareAsync(update, cancellationToken);
+
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
             // A concurrent delivery of the same update waits here until this transaction ends.
@@ -165,13 +175,13 @@ public static class BotWebhookEndpoints
                 return TypedResults.Ok();
             }
 
-            if (cookBot is null)
+            if (platformUpdates is not null)
             {
-                await services.GetRequiredService<PlatformUpdateHandler>().HandleAsync(update, cancellationToken);
+                await platformUpdates.HandleAsync(update, prepared, cancellationToken);
             }
             else
             {
-                await services.GetRequiredService<CookBotUpdateHandler>().HandleAsync(cookBot, update, cancellationToken);
+                await services.GetRequiredService<CookBotUpdateHandler>().HandleAsync(cookBot!, update, cancellationToken);
             }
 
             await db.SaveChangesAsync(cancellationToken);
@@ -190,6 +200,7 @@ public static class BotWebhookEndpoints
         }
 
         afterCommit.Run();
+        await followUps.RunAsync(cancellationToken);
         return TypedResults.Ok();
     }
 

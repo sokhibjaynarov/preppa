@@ -160,7 +160,7 @@ public sealed class DeadlineRemindersJob(IServiceScopeFactory scopes, TimeProvid
                     await texts.GetAsync("bot.open_menu_button", customer.Language, cookId, cancellationToken),
                     new WebAppInfo(links.For(cookBotId, menuId))))
                 : null;
-            outbox.Send(cookBotId, customer.TelegramUserId, text, markup);
+            outbox.Send(cookBotId, customer.TelegramUserId, text, markup, expiresAt: deadline);
         }
 
         return true;

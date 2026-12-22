@@ -28,7 +28,7 @@ namespace Preppa.Api.Telegram.Platform;
 public sealed partial class PlatformUpdateHandler(
     PreppaDbContext db,
     CookRegistration registration,
-    BotCreationRequests creationRequests,
+    CreateBotButton createBot,
     GroupLinks groupLinks,
     ManagedBotHandler managedBots,
     PlatformAlerts alerts,
@@ -38,7 +38,7 @@ public sealed partial class PlatformUpdateHandler(
     BotTexts texts,
     BotLanguage botLanguage,
     SupportContact support,
-    BotGateway gateway,
+    FollowUpCalls followUps,
     PlatformBot platform,
     IOptions<Owner.AdminPanelOptions> panel,
     ILogger<PlatformUpdateHandler> logger)
@@ -48,12 +48,17 @@ public sealed partial class PlatformUpdateHandler(
     [GeneratedRegex("^[a-z0-9_]{1,32}$")]
     private static partial Regex SourcePattern();
 
-    public async Task HandleAsync(Update update, CancellationToken cancellationToken)
+    /// <summary>What an update needs from Telegram before its transaction (only a <c>managed_bot</c> update does).</summary>
+    public async Task<PreparedManagedBot?> PrepareAsync(Update update, CancellationToken cancellationToken) =>
+        update.ManagedBot is { } managed ? await managedBots.PrepareAsync(managed, cancellationToken) : null;
+
+    /// <param name="prepared">The answer of <see cref="PrepareAsync"/>.</param>
+    public async Task HandleAsync(Update update, PreparedManagedBot? prepared, CancellationToken cancellationToken)
     {
         switch (update)
         {
             case { ManagedBot: { } managed }:
-                await managedBots.HandleAsync(managed, cancellationToken);
+                await managedBots.HandleAsync(managed, prepared, cancellationToken);
                 break;
 
             case { Message: { From: { IsBot: false } from, Chat.Type: ChatType.Private } message }:
@@ -61,7 +66,7 @@ public sealed partial class PlatformUpdateHandler(
                 break;
 
             case { CallbackQuery: { Data: { } data, From: { IsBot: false } from } query }:
-                await AnswerAsync(query.Id, cancellationToken);
+                followUps.AnswerCallback(platform.Target, query.Id);
                 if (BotLanguage.TryParse(data, out var picked, out var pickedSource))
                 {
                     await PickLanguageAsync(from, picked, pickedSource is null ? null : Source(pickedSource), cancellationToken);
@@ -361,7 +366,7 @@ public sealed partial class PlatformUpdateHandler(
     /// </summary>
     private async Task SendCookStatusAsync(TelegramUser from, long cookId, bool created, CancellationToken cancellationToken)
     {
-        var cookBots = db.CookBots.IgnoreQueryFilters([TenantFilter.Name]);
+        var cookBots = db.CookBots.IgnoreQueryFilters([TenantFilter.Name]).Linked();
         var cook = await db.Cooks
             .IgnoreQueryFilters([TenantFilter.Name])
             .Where(candidate => candidate.Id == cookId)
@@ -392,7 +397,7 @@ public sealed partial class PlatformUpdateHandler(
             return;
         }
 
-        var createBotButton = await CreateBotButtonAsync(from, cook.Id, cook.DisplayName, cancellationToken);
+        var createBotButton = await createBot.ForAsync(from.Id, cook.Id, cook.DisplayName, cancellationToken);
 
         if (!created)
         {
@@ -416,15 +421,6 @@ public sealed partial class PlatformUpdateHandler(
             cancellationToken,
             ("name", cook.DisplayName),
             ("source", cook.Source ?? "—"));
-    }
-
-    /// <summary>A fresh "Botimni yaratish" request for the person only, and the button that opens Telegram's bot creation.</summary>
-    private async Task<MarkupFactory> CreateBotButtonAsync(TelegramUser from, long cookId, string displayName, CancellationToken cancellationToken)
-    {
-        var suggested = creationRequests.Issue(cookId, displayName, [from.Id]);
-        var newBotLink = BotUsernames.NewBotLink(await platform.GetUsernameAsync(cancellationToken), suggested, displayName);
-        return async (lang, ct) => new InlineKeyboardMarkup(InlineKeyboardButton.WithUrl(
-            await texts.GetAsync("platform.create_bot_button", lang, null, ct), newBotLink));
     }
 
     /// <summary>"Oshpazni ochish": the cook's admin page, when <c>Admin:PanelUrl</c> is set; otherwise no button.</summary>
@@ -451,7 +447,7 @@ public sealed partial class PlatformUpdateHandler(
     {
         var displayName = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
             .Where(cook => cook.Id == cookId).Select(cook => cook.DisplayName).SingleAsync(cancellationToken);
-        var botUsername = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
+        var botUsername = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name]).Linked()
             .Where(bot => bot.CookId == cookId).Select(bot => bot.Username).SingleOrDefaultAsync(cancellationToken);
         var language = await LanguageAsync(from, cancellationToken);
 
@@ -476,7 +472,7 @@ public sealed partial class PlatformUpdateHandler(
                 from.Id,
                 language,
                 "platform.handover_done",
-                await CreateBotButtonAsync(from, cookId, displayName, cancellationToken),
+                await createBot.ForAsync(from.Id, cookId, displayName, cancellationToken),
                 cookId,
                 cancellationToken,
                 ("name", from.FirstName),
@@ -489,7 +485,7 @@ public sealed partial class PlatformUpdateHandler(
                 from.Id,
                 language,
                 "platform.handover_done_again",
-                await CreateBotButtonAsync(from, cookId, displayName, cancellationToken),
+                await createBot.ForAsync(from.Id, cookId, displayName, cancellationToken),
                 cookId,
                 cancellationToken,
                 ("name", from.FirstName),
@@ -527,20 +523,6 @@ public sealed partial class PlatformUpdateHandler(
             .SingleOrDefaultAsync(cancellationToken)
         ?? BotTexts.LanguageOf(from.LanguageCode);
 
-    /// <summary>Stops the button's spinner. Not part of the update's outcome, so it is sent directly, best effort.</summary>
-    private async Task AnswerAsync(string callbackQueryId, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await gateway.CallAsync(
-                platform.Target, null, "answerCallbackQuery", (client, ct) => client.AnswerCallbackQuery(callbackQueryId, cancellationToken: ct), cancellationToken);
-        }
-        catch (BotCallFailedException)
-        {
-            // Already in bot_errors.
-        }
-    }
-
     /// <summary><c>/start payload</c> or <c>/start@bot payload</c> → (<c>/start</c>, <c>payload</c>).</summary>
     internal static (string Command, string Payload) ParseCommand(string text)
     {
@@ -550,6 +532,14 @@ public sealed partial class PlatformUpdateHandler(
         var payload = space < 0 ? "" : trimmed[(space + 1)..].Trim();
         var at = command.IndexOf('@', StringComparison.Ordinal);
         return ((at < 0 ? command : command[..at]).ToLowerInvariant(), payload);
+    }
+
+    /// <summary>The bot a command names (<c>/start@bot payload</c> → <c>bot</c>); null for a plain <c>/start</c>.</summary>
+    internal static string? AddressedBot(string? text)
+    {
+        var command = text?.Trim().Split(' ', 2)[0] ?? "";
+        var at = command.IndexOf('@', StringComparison.Ordinal);
+        return at < 0 ? null : command[(at + 1)..];
     }
 
     private static string? Source(string value)

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Preppa.Api.Auth;
+using Preppa.Domain;
 using Preppa.Domain.Delivery;
 using Preppa.Infrastructure.Persistence;
 
@@ -108,7 +109,7 @@ public static class CookDeliveryEndpoints
 
     private static void Apply(DeliveryTerms terms, DeliveryTermsRequest request)
     {
-        static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        static string? Clean(string? value) => SingleLine.Of(value);
         terms.Mode = request.Mode;
         terms.FixedFee = request.FixedFee;
         terms.BaseFee = request.BaseFee;
