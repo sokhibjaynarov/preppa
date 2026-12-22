@@ -640,7 +640,7 @@ Panel kompyuter uchun alohida veb-ilova (`/web/admin`). U uchta savolga javob be
 
 8-qadamda holatni owner paneldan qo'lda o'zgartiradi (`suspended` 8-qadamda ishlaydi). Avtomatik o'tishlar (sinov eslatmasi, `past_due`, 30 kun faolliksiz `churned`) TrialAndDueChecks bilan 11-qadamda.
 
-11-qadam qarorlari: `trial` → `active` birinchi to'lovda; `past_due` → `active` muddati o'tgan hamma hisob-faktura to'langanda yoki bekor qilinganda, avtomatik; sinov tugaganda holat o'zgarmaydi va bloklanmaydi, owner'ga bir marta xabar; "30 kun faolliksiz" = `max(last_active_at, oxirgi menyu e'loni, ro'yxatdan o'tgan payt)` 30 kundan oldin, `trial/active/past_due` uchun, `churned`dan avtomatik qaytish yo'q (owner qo'lda); bir kunda ikkala shart bo'lsa avval `past_due`, keyin `churned`. `suspended` va `churned`ga job tegmaydi. Har o'tish `audit_log`ga (`cook.status_auto`, `actor_type = system`). Eslatmalar: sinov tugashiga ≤ 3 kun — bir sana uchun bir marta (uzaytirilsa yangi sanaga yana bir marta); muddati o'tdi — muddat kuni, keyin haftada bir, oshpazga va owner'ga.
+11-qadam qarorlari: `trial` → `active` birinchi to'lovda; `past_due` → `active` muddati o'tgan hamma hisob-faktura to'langanda yoki bekor qilinganda, avtomatik; sinov tugaganda holat o'zgarmaydi va bloklanmaydi, owner'ga bir marta xabar; "30 kun faolliksiz" = `max(last_active_at, oxirgi menyu e'loni, ro'yxatdan o'tgan payt)` 30 kundan oldin (oshpazni topshirib olish ham faollik: `last_active_at` yoziladi), `trial/active/past_due` uchun, `churned`dan avtomatik qaytish yo'q (owner qo'lda); bir kunda ikkala shart bo'lsa avval `past_due`, keyin `churned`. `suspended` va `churned`ga job tegmaydi. Har o'tish `audit_log`ga (`cook.status_auto`, `actor_type = system`). Eslatmalar: sinov tugashiga ≤ 3 kun — bir sana uchun bir marta (uzaytirilsa yangi sanaga yana bir marta); muddati o'tdi — muddat kuni, keyin haftada bir, oshpazga va owner'ga.
 
 ## Owner-bot va bildirishnomalar
 
@@ -1010,6 +1010,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Bot guruhdan chiqarilsa, 1 daqiqa ichida owner va oshpaz xabar oladi, xabar yuborilmasa qayta uriniladi (4-qadam); dashboard'da ko'rinadi (8-qadam).
 - [ ] Kechki hisobot 21:00 da keladi, 0 buyurtmali oshpazlar alohida belgilangan. (8-qadam)
 - [ ] GenerateInvoices ikki marta ishga tushsa, dublikat hisob-faktura yaratilmaydi. (11-qadam)
+- [ ] Topshirib olingan oshpaz shu paytdan faol hisoblanadi: 30 kundan oldin yaratilgan bo'lsa ham, topshirishdan keyingi ertalab `churned` bo'lmaydi. (audit, 2026-12-22)
 - [ ] Bitta buzilgan menyu boshqa menyularni yopishga xalaqit bermaydi; 3 marta ketma-ket yopilmagan menyu haqida owner ogohlantiriladi. (7-qadam)
 - [ ] Buyurtma o'z menyusining sanasi hisobiga tushadi; `created_at`ga asoslangan hisoblar (masalan, to'lovlar) Toshkent kuni bo'yicha.
 
