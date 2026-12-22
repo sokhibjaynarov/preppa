@@ -5,11 +5,13 @@
 #   - only files that exist are cached for a year; a missing one is a 404 nobody may keep
 #   - search engines may index the production landing page and nothing else
 #   - www.<landing> leads to the landing page
+#   - the API is told the visitor's address: Cloudflare's word behind the tunnel, the connection's own address elsewhere
 #   - the security headers of each site; the full Content-Security-Policy only reports until CSP_ENFORCE=true, names every
 #     inline script (outside the admin panel styles too) by hash, and lets through the map and photo origins of the settings
 # Two Caddys run side by side with the environment their compose files give them: "prod" (deploy/prod/docker-compose.yml)
 # with public names and "test" (deploy/docker-compose.yml + the tunnel file, the test server) with the *.localhost names
-# of a local stack. Both speak plain HTTP, as behind the tunnel, on free loopback ports.
+# of a local stack. Both speak plain HTTP, as behind the tunnel, on free loopback ports. A third, "open", has the
+# environment of deploy/docker-compose.yml alone: visitors connect to Caddy itself (plain HTTP here too).
 # Usage: deploy/tests/caddy.sh <caddy image built from deploy/caddy/Dockerfile>
 set -euo pipefail
 
@@ -22,9 +24,9 @@ failures=0
 cleanup() {
   status=$?
   if [ "$status" -ne 0 ]; then
-    for container in "$name-prod" "$name-test"; do docker logs "$container" 2>&1 | tail -n 20 || true; done
+    for container in "$name-prod" "$name-test" "$name-open"; do docker logs "$container" 2>&1 | tail -n 20 || true; done
   fi
-  docker rm --force "$name-api" "$name-prod" "$name-test" >/dev/null 2>&1 || true
+  docker rm --force "$name-api" "$name-prod" "$name-test" "$name-open" >/dev/null 2>&1 || true
   docker network rm "$name" >/dev/null 2>&1 || true
   rm -rf "$work"
   exit "$status"
@@ -56,7 +58,9 @@ MAPS_EXTRA_ORIGINS=https://tiles.example.test https://fonts.example.test
 R2_PUBLIC_BASE_URL=https://img.example.test/dishes
 ENV
 
-# caddy_env <prod|test> <compose files…>: the environment those files give the caddy service, one NAME=value a line.
+echo 'API_DOMAIN=localhost' >"$work/open.names"
+
+# caddy_env <prod|test|open> <compose files…>: the environment those files give the caddy service, one NAME=value a line.
 caddy_env() {
   local which="$1" files=() file
   shift
@@ -67,10 +71,15 @@ caddy_env() {
 }
 caddy_env prod prod/docker-compose.yml
 caddy_env test docker-compose.yml docker-compose.tunnel.yml
+caddy_env open docker-compose.yml
+sed -i '/^SITE_PREFIX=/d' "$work/open.env"
+echo 'SITE_PREFIX=http://' >>"$work/open.env"
 
-# The stub answers every path with its method and URI; /pay/* sends headers of its own, like the API's payment pages.
+# The stub answers every path with its method and URI and, in X-Seen, the visitor's address it was told; /pay/* sends
+# headers of its own, like the API's payment pages.
 cat >"$work/stub.Caddyfile" <<'STUB'
 :8080 {
+	header X-Seen "[{header.X-Forwarded-For}]"
 	header /pay/* Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'"
 	header /pay/* Referrer-Policy no-referrer
 	respond "stub {method} {uri}"
@@ -82,7 +91,7 @@ docker network create "$name" >/dev/null
 docker run --detach --name "$name-api" --network "$name" --network-alias api \
   --volume "$work/stub.Caddyfile:/etc/stub/Caddyfile:ro" "$image" caddy run --config /etc/stub/Caddyfile >/dev/null
 
-# start_caddy <prod|test>: its loopback port in $port
+# start_caddy <prod|test|open>: its loopback port in $port
 start_caddy() {
   port="$(python3 -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
   docker run --detach --name "$name-$1" --network "$name" --publish "127.0.0.1:$port:80" --env-file "$work/$1.env" "$image" >/dev/null
@@ -93,6 +102,8 @@ start_caddy prod
 prod="$port"
 start_caddy test
 test="$port"
+start_caddy open
+open="$port"
 
 check() {
   local what="$1" ok="$2"
@@ -183,6 +194,18 @@ done
 reply="$(headers "$test" www.landing.localhost /)"
 check "www.landing.localhost (local stack) leads to https://landing.localhost" \
   "$(both "$(status_is "$reply" 301)" "$(all "$reply" 'location: https://landing\.localhost/')")"
+
+# The visitor's address. A visitor can send both headers; Cloudflare overwrites CF-Connecting-IP, nobody overwrites
+# X-Forwarded-For. Where visitors connect to Caddy itself (no tunnel) neither is believed.
+claims=(--header 'CF-Connecting-IP: 203.0.113.9' --header 'X-Forwarded-For: 192.0.2.1')
+for route in api.example.test/api/x api.example.test/pay/ref/click app.example.test/api/x admin.example.test/api/x example.test/api/client-errors/csp; do
+  reply="$(headers "$prod" "${route%%/*}" "/${route#*/}" "${claims[@]}")"
+  check "$route behind the tunnel: the API gets the address Cloudflare names, and only that" "$(all "$reply" 'x-seen: \[203\.0\.113\.9\]')"
+done
+check "behind the tunnel without Cloudflare's header (checks inside the stack) the API gets the connection's address" \
+  "$(all "$(headers "$prod" api.example.test /health --header 'X-Forwarded-For: 192.0.2.1')" 'x-seen: \[(10|172|192\.168)\.[0-9.]+\]')"
+check "without a tunnel a visitor cannot choose their address" \
+  "$(all "$(headers "$open" localhost /health "${claims[@]}")" 'x-seen: \[(10|172|192\.168)\.[0-9.]+\]')"
 
 # Security headers. The small policy is always enforced; "prod" has CSP_ENFORCE=yes, which is not "true": it only reports.
 report="report-uri /api/client-errors/csp"

@@ -21,6 +21,9 @@ services:
     environment:
       # Plain HTTP on :80 inside the compose network; the tunnel is the only client.
       SITE_PREFIX: "http://"
+      # cloudflared's word (CF-Connecting-IP) on who the visitor is. Never in docker-compose.yml alone: visitors connect
+      # to Caddy there, some through Docker's own private gateway address, and could name any address they like.
+      TRUSTED_PROXIES: private_ranges
     ports: !reset []
 
   cloudflared:

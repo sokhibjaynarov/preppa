@@ -115,6 +115,8 @@ services:
     environment:
       # Plain HTTP on :80 inside the compose network; the tunnel is the only client.
       SITE_PREFIX: "http://"
+      # cloudflared's word (CF-Connecting-IP) on who the visitor is: the API limits requests per address.
+      TRUSTED_PROXIES: private_ranges
       API_DOMAIN: ${API_DOMAIN:?API_DOMAIN is required}
       APP_DOMAIN: ${APP_DOMAIN:?APP_DOMAIN is required}
       ADMIN_DOMAIN: ${ADMIN_DOMAIN:?ADMIN_DOMAIN is required}

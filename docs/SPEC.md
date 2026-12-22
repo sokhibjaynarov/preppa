@@ -1089,6 +1089,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Server RAM'i yoki diski 80% dan oshsa owner'ga xabar, 6 soatda ko'pi bilan bir marta; oxirgi zaxira 26 soatdan eski bo'lsa ham. (test)
 - [ ] Rasm qayta ishlash bir vaqtda ko'pi bilan 2 ta (`ImageGate`, taom rasmlari va cheklar). (test)
 - [ ] `X-Forwarded-Proto: http` bilan kelgan GET/HEAD HTTPS'ga 301, POST 403 (API'ga yetmaydi); HTTPS javoblarda HSTS bor, `localhost` nomlarida yo'q; sarlavhasiz ichki tekshiruvlar yo'naltirilmaydi. (audit, 2026-12-22; CI: `deploy/tests/caddy.sh`)
+- [ ] Tunnel ortida API'ga Cloudflare aytgan IP manzil yetadi, mijoz o'zi yuborgan `X-Forwarded-For` esa yetmaydi; portlari ochiq stack'da API ulanishning o'z manzilini oladi. (audit, 2026-12-22; CI: `deploy/tests/caddy.sh`)
 - [ ] `www.<landing domeni>` landing'ning HTTPS manziliga 301 bilan yo'naltiradi, yo'l va so'rov saqlanadi. (audit, 2026-12-22; CI: `deploy/tests/caddy.sh`; tunnel hostname'i va DNS — egasi)
 - [ ] Mini App faqat Telegram Web'ning frame'ida ochiladi, admin, landing va API birorta sahifaning ichida ochilmaydi; to'liq CSP `CSP_ENFORCE=true`siz faqat hisobot yuboradi, u bilan majburiy, sahifalarning hamma ichki skripti unda xesh bilan yozilgan. (audit, 2026-12-22; CI: `deploy/tests/caddy.sh`; majburiy rejimda hamma ekran brauzerda bir marta tekshirilgan)
 - [ ] API, Mini App va admin javoblarida, test serverida landing'da ham `X-Robots-Tag: noindex, nofollow` bor; production landing'ida yo'q. (audit, 2026-12-22; CI: `deploy/tests/caddy.sh`)

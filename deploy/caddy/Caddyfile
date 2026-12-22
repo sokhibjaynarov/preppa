@@ -3,6 +3,21 @@
 # The frontends call relative /api (SPEC: no CORS, same origin), proxied here to the API.
 # SITE_PREFIX: empty (Caddy terminates TLS) or "http://" behind a Cloudflare Tunnel (deploy/docker-compose.tunnel.yml),
 # where Cloudflare terminates TLS and Caddy serves plain HTTP on port 80 without asking for certificates.
+{
+	servers {
+		# Behind the Cloudflare Tunnel (TRUSTED_PROXIES=private_ranges) cloudflared is the only client, and Cloudflare names
+		# the visitor in CF-Connecting-IP (it overwrites one sent by the visitor). Empty: the client is the visitor.
+		trusted_proxies static {$TRUSTED_PROXIES}
+		client_ip_headers CF-Connecting-IP
+	}
+}
+
+# The API, told who the visitor is: it limits requests per address. Replaces whatever the visitor sent in this header.
+(api) {
+	reverse_proxy api:8080 {
+		header_up X-Forwarded-For {client_ip}
+	}
+}
 
 (common) {
 	encode zstd gzip
@@ -98,7 +113,7 @@
 		import https_only
 
 		handle /api/* {
-			reverse_proxy api:8080
+			import api
 		}
 
 		# No index.html fallback here: a missing chunk is a 404, never HTML.
@@ -124,14 +139,14 @@
 
 		# The payment pages send their own, stricter policy.
 		handle /pay/* {
-			reverse_proxy api:8080
+			import api
 		}
 
 		# JSON, and one page: the Hangfire dashboard. Its chart library writes a <style> of its own, hence 'unsafe-inline'
 		# for styles (never for scripts).
 		handle {
 			import csp_full "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'"
-			reverse_proxy api:8080
+			import api
 		}
 	}
 }
@@ -188,7 +203,7 @@
 
 		# The only API route here: the browser's policy reports.
 		handle /api/client-errors/csp {
-			reverse_proxy api:8080
+			import api
 		}
 
 		handle /_astro/* {
