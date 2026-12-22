@@ -66,6 +66,12 @@ public static class DeliveryRules
     /// <summary>Whether the distance matters for these terms (a radius, a per-km fee or a km condition).</summary>
     public static bool UsesDistance(DeliveryTerms terms) => terms.Mode == DeliveryMode.Distance || terms.FreeWithinKm is not null;
 
+    /// <summary>
+    /// Whether the fee is the one the cook types: distance terms and no distance to compute it from (an address without a map
+    /// point). Everywhere else a typed fee is ignored.
+    /// </summary>
+    public static bool TakesTypedFee(DeliveryTerms terms, decimal? distanceKm) => terms.Mode == DeliveryMode.Distance && distanceKm is null;
+
     /// <summary>To the nearest 100 so'm, half up (16 450 → 16 500).</summary>
     public static long Round100(decimal amount) => (long)(decimal.Round(amount / 100m, 0, MidpointRounding.AwayFromZero) * 100m);
 
@@ -83,19 +89,16 @@ public static class DeliveryRules
         }
 
         var fulfillment = terms.Mode == DeliveryMode.Taxi ? OrderFulfillment.Taxi : OrderFulfillment.Delivery;
-        if (terms.Mode == DeliveryMode.Distance)
+        if (TakesTypedFee(terms, km))
         {
-            if (km is null)
-            {
-                return request.ManualFee is { } manual
-                    ? new DeliveryQuote(DeliveryQuoteKind.Fee, manual, null, false, null, fulfillment)
-                    : new DeliveryQuote(DeliveryQuoteKind.NeedsPoint, 0, null, false, null, fulfillment);
-            }
+            return request.ManualFee is { } manual
+                ? new DeliveryQuote(DeliveryQuoteKind.Fee, manual, null, false, null, fulfillment)
+                : new DeliveryQuote(DeliveryQuoteKind.NeedsPoint, 0, null, false, null, fulfillment);
+        }
 
-            if (terms.MaxRadiusKm is { } radius && km > radius)
-            {
-                return new DeliveryQuote(DeliveryQuoteKind.Outside, 0, null, false, km, fulfillment);
-            }
+        if (terms.Mode == DeliveryMode.Distance && terms.MaxRadiusKm is { } radius && km > radius)
+        {
+            return new DeliveryQuote(DeliveryQuoteKind.Outside, 0, null, false, km, fulfillment);
         }
 
         if (terms.Mode == DeliveryMode.Free)
