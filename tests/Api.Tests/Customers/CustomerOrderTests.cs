@@ -164,6 +164,29 @@ public sealed class CustomerOrderTests(ApiPostgresFixture fixture)
         Assert.Equal(2, await CustomerApi.SoldAsync(Services, world.PlovItemId));
     }
 
+    /// <summary>
+    /// The answer to the first try was lost, the cart changed, and it was sent again under the same id: the customer is
+    /// shown the order that exists instead of hearing that this cart was ordered.
+    /// </summary>
+    [Fact]
+    public async Task SameClientRequestIdWithAnotherCart_Returns409WithTheStoredOrder()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        var customer = await CustomerApi.CustomerAsync(Services, world);
+        using var client = fixture.CreateClient(customer.Token);
+        var requestId = Guid.NewGuid();
+        using var first = await CustomerApi.PlaceAsync(client, world.MenuId, CustomerApi.OrderBody(requestId, lines: [(world.PlovItemId, 2)]));
+        var existing = (await CustomerApi.ReadAsync<CustomerPlacedOrderResponse>(Services, first)).Order.Id;
+
+        using var second = await CustomerApi.PlaceAsync(
+            client, world.MenuId, CustomerApi.OrderBody(requestId, lines: [(world.PlovItemId, 2), (world.SaladItemId, 1)]));
+
+        await CustomerApi.AssertProblemAsync(second, HttpStatusCode.Conflict, "already_ordered");
+        Assert.Equal(existing, System.Text.Json.Nodes.JsonNode.Parse(await second.Content.ReadAsStringAsync(Ct))!["existingOrderId"]!.GetValue<long>());
+        Assert.Equal(1, await LiveOrdersAsync(world.MenuId));
+        Assert.Equal((2, 0), (await CustomerApi.SoldAsync(Services, world.PlovItemId), await CustomerApi.SoldAsync(Services, world.SaladItemId)));
+    }
+
     /// <summary>A double tap that sends the same request in parallel still creates one order and takes portions once.</summary>
     [Fact]
     public async Task SameClientRequestIdInParallel_CreatesOneOrder()

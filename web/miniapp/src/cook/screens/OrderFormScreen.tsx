@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ApiError } from '../../api/client.ts'
+import { ApiError, refusedWith } from '../../api/client.ts'
 import type { Customer, Menu, Order, PaymentMethod, PersonalAddress, PlacedOrder } from '../../api/types.ts'
 import { money } from '../../format.ts'
 import { componentsText } from '../../ui/sets.ts'
@@ -106,7 +106,7 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
   const addresses = useAddresses()
   // An admin acting as the cook never sees a personal address, so does not write one either (403 impersonation_not_allowed).
   const impersonating = useImpersonation() !== null
-  const [requestId] = useState(() => globalThis.crypto.randomUUID())
+  const [requestId, setRequestId] = useState(() => globalThis.crypto.randomUUID())
   const [added, setAdded] = useState<Customer[]>([])
   const all = [...customers, ...added.filter((extra) => !customers.some((customer) => customer.id === extra.id))]
   const [customerId, setCustomerId] = useState(order ? String(order.customerId) : '')
@@ -159,7 +159,13 @@ function OrderForm({ menu, customers, order, notice }: { menu: Menu; customers: 
         : api.post<PlacedOrder>(`/api/cook/menus/${menu.id}/orders`, { clientRequestId: requestId, cookCustomerId: Number(customerId), ...fields }),
     [keys.orders(menu.id), keys.today, keys.menu(menu.id), keys.customerDebts],
     () => navigation.back(),
-    { done: 'saved' },
+    {
+      done: 'saved',
+      failed: (failure) => {
+        // The id belongs to an order cancelled since: the next try is a new request.
+        if (refusedWith(failure, 'request_id_in_use')) setRequestId(globalThis.crypto.randomUUID())
+      },
+    },
   )
   const cancel = useSave(() => api.post<PlacedOrder>(`/api/cook/orders/${order!.id}/cancel`), [keys.orders(menu.id), keys.today, keys.menu(menu.id)], () => navigation.back())
 

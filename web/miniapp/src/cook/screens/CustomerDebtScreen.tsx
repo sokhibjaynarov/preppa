@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { ApiError } from '../../api/client.ts'
+import { refusedWith } from '../../api/client.ts'
 import type { CustomerDebtDetail, PaymentRecorded } from '../../api/types.ts'
 import { date, money, time } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
@@ -38,7 +38,21 @@ function Line({ label, value, sub, wrapValue = false }: { label: ReactNode; valu
   )
 }
 
-/** Payment by total amount: the server spreads it over the oldest orders; the request id is kept until it succeeds. */
+/** A refused payment in words, with the amount the server names: what is recorded already, or the most that can be paid. */
+function paymentErrorText(error: Error): string {
+  if (refusedWith(error, 'payment_already_recorded') && typeof error.body.amount === 'number') {
+    return `${errorText(error)}: ${som(error.body.amount)}. ${t('paymentRecordedNext')}`
+  }
+  if (refusedWith(error, 'payment_exceeds_debt') && typeof error.body.maxAmount === 'number') {
+    return `${errorText(error)}. ${t('paymentMax', { amount: money(error.body.maxAmount) })}`
+  }
+  return errorText(error)
+}
+
+/**
+ * Payment by total amount: the server spreads it over the oldest orders. The request id is kept until a payment is
+ * recorded under it, also by a try whose answer was lost.
+ */
 function PaymentForm({ detail }: { detail: CustomerDebtDetail }) {
   const api = useApi()
   const [amount, setAmount] = useState('')
@@ -74,7 +88,17 @@ function PaymentForm({ detail }: { detail: CustomerDebtDetail }) {
             : t('paymentResultPartial'),
       )
     },
-    { done: 'paymentSaved' },
+    {
+      done: 'paymentSaved',
+      staleOn: ['payment_already_recorded'],
+      failed: (error) => {
+        if (!refusedWith(error, 'payment_already_recorded')) return
+        // An earlier try was recorded although its answer was lost: what is typed next is another payment.
+        requestId.current = null
+        setAmount('')
+        setNote('')
+      },
+    },
   )
   const submit = () => {
     if (value <= 0) return
@@ -84,10 +108,8 @@ function PaymentForm({ detail }: { detail: CustomerDebtDetail }) {
   const label = value > 0 ? t('paymentSubmit', { amount: money(value) }) : t('paymentSubmitEmpty')
   const native = useMainButton(payable > 0 ? { text: label, onClick: submit, enabled: value > 0, loading: pay.isPending } : null)
 
-  if (payable <= 0) return result ? <Status text={result} /> : null
-
-  const failure = pay.error
-  const max = failure instanceof ApiError && failure.code === 'payment_exceeds_debt' && typeof failure.body.maxAmount === 'number' ? failure.body.maxAmount : null
+  const failure = pay.error && <Alert text={paymentErrorText(pay.error)} />
+  if (payable <= 0) return failure || (result ? <Status text={result} /> : null)
 
   return (
     <Section title={t('paymentTitle')}>
@@ -117,7 +139,7 @@ function PaymentForm({ detail }: { detail: CustomerDebtDetail }) {
           onChange={setMethod}
         />
         <Field label={t('paymentNote')} value={note} maxLength={200} onChange={(event) => setNote(event.target.value)} />
-        {failure && <Alert text={max !== null ? `${errorText(failure)}. ${t('paymentMax', { amount: money(max) })}` : errorText(failure)} />}
+        {failure}
         <Status text={result} />
         {!native && (
           <Button variant="primary" type="submit" block disabled={value <= 0} busy={pay.isPending}>

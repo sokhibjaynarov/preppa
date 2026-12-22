@@ -5,6 +5,7 @@ import { t } from '../i18n/index.ts'
 import type { MessageKey } from '../i18n/index.ts'
 import { haptic } from '../telegram/sdk.ts'
 import { useToast } from '../ui/useToast.ts'
+import { ApiError } from './client.ts'
 
 /**
  * A mutation that refreshes the given cached queries when it succeeds. `mutate` is ignored while this save is in
@@ -13,26 +14,38 @@ import { useToast } from '../ui/useToast.ts'
  * once with the server's own refusal (`impersonation_read_only`), which the screen shows like any other.
  * `options.done`: the toast that confirms the save ("Taom saqlandi"). A form that stays on screen after its save, or
  * leaves it, must say that it worked: without it the cook sees nothing change. The phone also taps (success or failure).
+ * `options.staleOn`: the refusals (`code`) that mean the screen showed something old. The same queries are refreshed
+ * before the error shows, so the words and the numbers next to them match. `options.failed`: what the form changes for
+ * the next try (a new request id, an emptied field), once per failed save.
  */
 export function useSave<TInput, TResult>(
   send: (input: TInput) => Promise<TResult>,
   invalidate: readonly (readonly unknown[])[],
   onSuccess?: (result: TResult, input: TInput) => void,
-  options: { done?: MessageKey | ((result: TResult) => MessageKey) } = {},
+  options: {
+    done?: MessageKey | ((result: TResult) => MessageKey)
+    staleOn?: readonly string[]
+    failed?: (error: Error) => void
+  } = {},
 ) {
   const client = useQueryClient()
   const readOnly = useReadOnly()
   const toast = useToast()
   const inFlight = useRef(false)
+  const refresh = () => Promise.all(invalidate.map((queryKey) => client.invalidateQueries({ queryKey })))
   const mutation = useMutation({
     mutationFn: (input: TInput) => (readOnly ? Promise.reject(readOnlyRefusal()) : send(input)),
     onSuccess: async (result, input) => {
-      await Promise.all(invalidate.map((queryKey) => client.invalidateQueries({ queryKey })))
+      await refresh()
       onSuccess?.(result, input)
       haptic('success')
       if (options.done) toast(t(typeof options.done === 'function' ? options.done(result) : options.done))
     },
-    onError: () => haptic('error'),
+    onError: async (error) => {
+      haptic('error')
+      if (error instanceof ApiError && error.code !== null && options.staleOn?.includes(error.code)) await refresh()
+      options.failed?.(error)
+    },
   })
 
   const mutate = (input: TInput) => {

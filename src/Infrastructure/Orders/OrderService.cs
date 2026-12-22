@@ -90,7 +90,10 @@ public enum OrderError
     /// <summary>The customer already has a live order for this menu (<see cref="OrderResult.ExistingOrderId"/>).</summary>
     AlreadyOrdered,
 
-    /// <summary>The client_request_id belongs to an order this tenant cannot see.</summary>
+    /// <summary>
+    /// The client_request_id belongs to an order this tenant cannot see, or to one that was cancelled since and is not what
+    /// this request asks for: the next try needs a new id.
+    /// </summary>
     RequestIdInUse,
     OrderNotFound,
 
@@ -164,8 +167,8 @@ public sealed record OrderResult
 /// The one place orders are placed, changed and cancelled, for the cook panel and (step 6) the customer's Mini App.
 /// Rules (SPEC "Kunlik buyurtma jarayoni", "Texnik talablar"):
 /// the server checks the deadline; portions are taken with one atomic UPDATE per line; the order, its lines and
-/// <c>sold_count</c> change in one transaction; a repeated <c>client_request_id</c> returns the same order;
-/// a customer has at most one live order per menu.
+/// <c>sold_count</c> change in one transaction; a repeated <c>client_request_id</c> returns the same order, and names it
+/// when the repeat asks for something else; a customer has at most one live order per menu.
 /// Locks are always taken menu first (FOR SHARE), then order (FOR UPDATE), then menu items in id order,
 /// so closing a menu (FOR UPDATE on the menu) waits for in-flight orders and nothing deadlocks.
 /// </summary>
@@ -202,7 +205,7 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
         var cookId = CookId;
         if (await FindByRequestIdAsync(request.ClientRequestId, cancellationToken) is { } repeated)
         {
-            return new OrderResult { Order = repeated };
+            return await RepeatAsync(request, repeated, cancellationToken);
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -330,21 +333,70 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
                     await LiveOrderIdAsync(request.MenuId, request.CookCustomerId, cancellationToken),
                     cancellationToken)
                 : await FindByRequestIdAsync(request.ClientRequestId, cancellationToken) is { } winner
-                    ? new OrderResult { Order = winner }
+                    ? await RepeatAsync(request, winner, cancellationToken)
                     : OrderResult.Fail(OrderError.RequestIdInUse);
         }
     }
 
     /// <summary>
+    /// The answer to a client_request_id that has an order already, on every path that finds one: that order again when it
+    /// is what this request asks for. Anything else is a cart changed after an answer that was lost, so the order is named
+    /// instead, and the person sees what was really sent and changes it there.
+    /// </summary>
+    private async Task<OrderResult> RepeatAsync(PlaceOrderRequest request, Order placed, CancellationToken cancellationToken)
+    {
+        if (await AsksForAsync(request, placed, cancellationToken))
+        {
+            return new OrderResult { Order = placed };
+        }
+
+        // An order cancelled since cannot be changed, and its id places no other one.
+        var existingId = placed.Status == OrderStatus.Cancelled
+            ? await LiveOrderIdAsync(request.MenuId, request.CookCustomerId, cancellationToken)
+            : placed.Id;
+        return existingId is null
+            ? OrderResult.Fail(OrderError.RequestIdInUse)
+            : new OrderResult { Error = OrderError.AlreadyOrdered, ExistingOrderId = existingId };
+    }
+
+    /// <summary>Whether the request asks for the order as it is stored, i.e. sent as a change it would change nothing.</summary>
+    private async Task<bool> AsksForAsync(PlaceOrderRequest request, Order placed, CancellationToken cancellationToken)
+    {
+        if (placed.MenuId != request.MenuId
+            || placed.CookCustomerId != request.CookCustomerId
+            || placed.PaymentMethod != request.PaymentMethod
+            || placed.Comment != NormalizeComment(request.Comment))
+        {
+            return false;
+        }
+
+        var takesTypedFee = false;
+        if (request is { Pickup: false, ManualDeliveryFee: not null })
+        {
+            var terms = await TermsAsync(cancellationToken);
+            var point = AddressSnapshot.Parse(placed.AddressSnapshot);
+            takesTypedFee = DeliveryRules.TakesTypedFee(terms, DeliveryRules.DistanceKm(terms, point?.Lat, point?.Lng));
+        }
+
+        var asChange = new ChangeOrderRequest(request.AddressId, request.Lines, request.PaymentMethod, request.Comment)
+        {
+            Pickup = request.Pickup,
+            ManualDeliveryFee = request.ManualDeliveryFee,
+        };
+        var items = await db.OrderItems.AsNoTracking().Where(item => item.OrderId == placed.Id).ToListAsync(cancellationToken);
+        return !OrderChangeRules.NeedsNewFee(placed, ChangeOf(asChange, items), takesTypedFee);
+    }
+
+    /// <summary>
     /// The customer already has a live order: if a parallel request with this client_request_id created it,
-    /// this is a repeat (the same order); otherwise it is a conflict naming the existing order.
+    /// this is a repeat (<see cref="RepeatAsync"/>); otherwise it is a conflict naming the existing order.
     /// </summary>
     private async Task<OrderResult> RepeatOrConflictAsync(
         PlaceOrderRequest request, long? existingOrderId, CancellationToken cancellationToken)
     {
         if (await FindByRequestIdAsync(request.ClientRequestId, cancellationToken) is { } repeated)
         {
-            return new OrderResult { Order = repeated };
+            return await RepeatAsync(request, repeated, cancellationToken);
         }
 
         return new OrderResult { Error = OrderError.AlreadyOrdered, ExistingOrderId = existingOrderId };
@@ -358,7 +410,7 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
     {
         if (await FindByRequestIdAsync(request.ClientRequestId, cancellationToken) is { } repeated)
         {
-            return new OrderResult { Order = repeated };
+            return await RepeatAsync(request, repeated, cancellationToken);
         }
 
         return await LiveOrderIdAsync(request.MenuId, request.CookCustomerId, cancellationToken) is long existingId

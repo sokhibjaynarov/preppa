@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client.ts'
 import type { Address, MenuOrders, Order, PersonalAddress } from '../api/types.ts'
-import { menu, today } from '../test/fixtures.ts'
+import { cookTerms, menu, today } from '../test/fixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCook } from '../test/renderCook.tsx'
 
@@ -219,6 +219,35 @@ describe('Orders (Buyurtmalar)', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Buyurtma #31' })).toBeInTheDocument()
     expect(await screen.findByText('Bu mijozning buyurtmasi bor — uni tahrirlang')).toHaveAttribute('role', 'status')
+  })
+
+  it('takes a new request id when the old one belongs to an order cancelled since (409 request_id_in_use)', async () => {
+    const user = userEvent.setup()
+    let attempt = 0
+    const { api, calls } = fakeApi({
+      'GET /api/cook/menus/5': open,
+      'GET /api/cook/customers': [{ id: 21, userId: 1, firstName: 'Dilnoza', phone: null, addressId: 3 }],
+      'GET /api/cook/customers/21/addresses': [],
+      'GET /api/cook/addresses': [itPark],
+      'GET /api/cook/delivery': cookTerms(),
+      'POST /api/cook/menus/5/orders': () => {
+        attempt += 1
+        if (attempt === 1) throw new ApiError(409, { code: 'request_id_in_use' })
+        return { order }
+      },
+    })
+
+    renderCook(api, { name: 'order-new', menuId: 5 })
+    await user.selectOptions(await screen.findByLabelText('Mijoz'), '21')
+    await user.clear(screen.getByLabelText('Plov soni'))
+    await user.type(screen.getByLabelText('Plov soni'), '1')
+    await user.click(screen.getByRole('button', { name: 'Buyurtmani saqlash' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent("So'rov takrorlandi")
+    await user.click(screen.getByRole('button', { name: 'Buyurtmani saqlash' }))
+
+    const posts = () => calls.filter((call) => call.method === 'POST').map((call) => (call.body as { clientRequestId: string }).clientRequestId)
+    await vi.waitFor(() => expect(posts()).toHaveLength(2))
+    expect(posts()[1]).not.toBe(posts()[0])
   })
 
   it('offers only cash and card (owner, 2026-12-07: no credit)', async () => {

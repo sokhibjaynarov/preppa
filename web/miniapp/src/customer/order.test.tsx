@@ -70,6 +70,64 @@ describe('customer order', () => {
     expect(ids[0]).toBe(ids[1])
   })
 
+  it('a cart changed after a lost answer is sent under the same client_request_id: the server names the order that exists', async () => {
+    const user = userEvent.setup()
+    const existing = customerOrder({ id: 77 })
+    let attempt = 0
+    const { api, calls } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/5': customerMenu(),
+      'POST /api/customer/menus/5/orders': () => {
+        attempt += 1
+        if (attempt === 1) throw new NetworkError()
+        throw new ApiError(409, { code: 'already_ordered', existingOrderId: 77 })
+      },
+      'GET /api/customer/orders/77': existing,
+    })
+    renderCustomer(api)
+
+    await toCart(user)
+    await user.click(screen.getByRole('button', { name: /Tasdiqlash/ }))
+    await screen.findByRole('button', { name: 'Qaytadan urinish' })
+    await user.click(screen.getByRole('button', { name: "Taomlarni o'zgartirish" }))
+    await user.click(await screen.findByRole('button', { name: "Salat: qo'shish" }))
+    await user.click(screen.getByRole('button', { name: /Buyurtma berish/ }))
+    await user.click(await screen.findByRole('button', { name: /Tasdiqlash/ }))
+
+    // Not "accepted": the order that was really made, without the salad, to be changed there.
+    expect(await screen.findByText("Bu menyuga buyurtmangiz bor — uni o'zgartirishingiz mumkin")).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: "Buyurtmani o'zgartirish — 60 000 so'm" })).toBeInTheDocument()
+    const bodies = calls.filter((call) => call.method === 'POST').map((call) => call.body as Body)
+    expect(bodies.map((body) => body.items.length)).toEqual([1, 2])
+    expect(bodies[1]!.clientRequestId).toBe(bodies[0]!.clientRequestId)
+  })
+
+  it('takes a new client_request_id when the old one belongs to an order cancelled since (409 request_id_in_use)', async () => {
+    const user = userEvent.setup()
+    let attempt = 0
+    const { api, calls } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/5': customerMenu(),
+      'POST /api/customer/menus/5/orders': () => {
+        attempt += 1
+        if (attempt === 1) throw new ApiError(409, { code: 'request_id_in_use' })
+        return { order: customerOrder() }
+      },
+      'GET /api/customer/orders/40': customerOrder(),
+    })
+    renderCustomer(api)
+
+    await toCart(user)
+    await user.click(screen.getByRole('button', { name: /Tasdiqlash/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent("So'rov takrorlandi")
+    await user.click(screen.getByRole('button', { name: /Tasdiqlash/ }))
+
+    expect(await screen.findByText('Buyurtmangiz qabul qilindi')).toBeInTheDocument()
+    const ids = calls.filter((call) => call.method === 'POST').map((call) => (call.body as Body).clientRequestId)
+    expect(ids).toHaveLength(2)
+    expect(ids[1]).not.toBe(ids[0])
+  })
+
   it('a second order for the menu opens the existing order for editing instead (409 already_ordered)', async () => {
     const user = userEvent.setup()
     const existing = customerOrder({ id: 77, items: [{ menuItemId: 12, dishId: 2, name: 'Salat', qty: 1, unitPrice: 12000, lineTotal: 12000 }] })

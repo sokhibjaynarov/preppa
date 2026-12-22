@@ -19,6 +19,11 @@ export class ApiError extends Error {
   }
 }
 
+/** The server refused with this `code`. */
+export function refusedWith(error: unknown, code: string): error is ApiError {
+  return error instanceof ApiError && error.code === code
+}
+
 /** No answer from the server (offline, aborted by the network). */
 export class NetworkError extends Error {
   constructor() {

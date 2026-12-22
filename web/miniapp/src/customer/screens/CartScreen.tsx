@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { ApiError } from '../../api/client.ts'
+import { ApiError, refusedWith } from '../../api/client.ts'
 import type { CustomerMenu, CustomerMe, CustomerPlacedOrder } from '../../api/customerTypes.ts'
 import type { PaymentMethod } from '../../api/types.ts'
 import { useSave } from '../../api/useSave.ts'
@@ -103,6 +103,12 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
       carts.set(menu.id, null)
       client.setQueryData(customerKeys.order(placed.order.id), placed.order)
       navigation.replace({ name: 'order', id: placed.order.id, notice: 'placed' })
+    },
+    {
+      failed: (failure) => {
+        // This cart's key belongs to an order cancelled since: the next try is a new request.
+        if (refusedWith(failure, 'request_id_in_use')) carts.set(menu.id, { ...carts.get(menu.id), clientRequestId: null })
+      },
     },
   )
 
