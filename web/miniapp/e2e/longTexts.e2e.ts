@@ -13,7 +13,7 @@ const longWord = 'm'.repeat(100)
 /** The fields of the API's answers that hold what somebody typed. */
 const typed = new Set([
   'name', 'displayName', 'firstName', 'customerName', 'cookName', 'courierName', 'contactName', 'addressName', 'title', 'text', 'description', 'addressText', 'entrance', 'floor',
-  'apartment', 'landmark', 'note', 'comment', 'district', 'rejectReason', 'soldOutReason', 'bonuses', 'holder', 'cardHolder', 'bank', 'cardBank',
+  'apartment', 'landmark', 'note', 'comment', 'district', 'rejectReason', 'soldOutReason', 'bonuses', 'holder', 'cardHolder', 'bank', 'cardBank', 'cook', 'cooks',
 ])
 
 function typedIn(value: unknown, isTyped = false): string[] {

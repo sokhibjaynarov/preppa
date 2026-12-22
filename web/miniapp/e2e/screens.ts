@@ -61,6 +61,13 @@ const customer: Record<string, unknown> = {
   '/api/customer/orders': { orders: [customerOrder(), customerOrder({ id: 41, status: 'cancelled' })], nextBefore: null },
   '/api/customer/orders/40': cardOrder,
   '/api/customer/balance': { debt: 65000, card },
+  '/api/customer/forget': {
+    cooks: ['Malika opa'],
+    blockers: [
+      { cook: 'Malika opa', kind: 'unpaid', amount: 65000, date: null },
+      { cook: 'Malika opa', kind: 'receipt', amount: null, date: '2026-12-05' },
+    ],
+  },
 }
 
 const customerOrdering: Walk = async (page, width, look) => {
@@ -100,6 +107,9 @@ const customerOwnPages: Walk = async (page, width, look) => {
   await page.getByRole('button', { name: 'Profil' }).click()
   await expect(page.getByText(/tasdiqlanmagan/)).toBeVisible()
   await look(page, 'the profile')
+  await page.getByRole('button', { name: "Ma'lumotlarimni o'chirish" }).click()
+  await expect(page.getByRole('alert').getByRole('listitem')).toHaveCount(2)
+  await look(page, 'what keeps the data')
 
   await page.getByRole('button', { name: 'Menyu', exact: true }).click()
   await page.getByRole('button', { name: 'Barcha taomlar' }).click()
