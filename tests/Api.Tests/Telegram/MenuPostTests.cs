@@ -389,6 +389,73 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
         Assert.NotNull((await PostRowAsync(menu.Id, group.Id)).EditsStoppedAt);
     }
 
+    /// <summary>A bot whose token died is edited no more: it used to fail every 30 seconds for each of its posts.</summary>
+    [Fact]
+    public async Task Updater_DeadBot_StopsEditingEveryPostOfIt_AndTheBotIsMarked()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var address = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797 });
+        var first = await GroupAsync(api);
+        var second = await GroupAsync(api);
+        var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
+        var menu = await PublishAsync(api, [first.Id, second.Id], (plov.Id, 30_000, 5));
+        await PostCallAsync(api, first, "sendMessage");
+        await PostCallAsync(api, second, "sendMessage");
+        Telegram.Revoke(api.Cook.BotToken);
+
+        await OrderAsync(api, menu, address.Id, "90 600 00 04");
+        await WaitForBotStatusAsync(api, CookBotStatus.TokenRevoked);
+        await Task.Delay(fixture.UpdateInterval * 4, Ct);
+
+        // One refused edit, whatever the number of posts; both keep their old text for when the bot is back.
+        Assert.Single(Telegram.CallsTo(api.Cook.BotId, "editMessageText"));
+        Assert.Null((await PostRowAsync(menu.Id, first.Id)).EditsStoppedAt);
+        Assert.Null((await PostRowAsync(menu.Id, second.Id)).EditsStoppedAt);
+    }
+
+    [Fact]
+    public async Task DeadBot_PostFailsAtOnce_TheBotIsMarked_AndTheNextPostAsksTelegramNoMore()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var group = await GroupAsync(api);
+        var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
+        Telegram.Revoke(api.Cook.BotToken);
+
+        var menu = await PublishAsync(api, [group.Id], (plov.Id, 30_000, null));
+        var post = await WaitForRowAsync(menu.Id, group.Id, row => row.Status == MenuPostStatus.Failed);
+
+        Assert.StartsWith("401", post.Error, StringComparison.Ordinal);
+        await WaitForBotStatusAsync(api, CookBotStatus.TokenRevoked);
+        var alert = await Telegram.WaitForAsync( // the cook's own bot is dead: the platform bot tells the cook
+            call => call.BotId == TelegramUpdates.PlatformBotId(fixture.Services) && call.Method == "sendMessage"
+                && call.Field("chat_id") == api.Cook.OwnerTelegramId.ToString(CultureInfo.InvariantCulture)
+                && call.Field("text")!.Contains(group.Title, StringComparison.Ordinal),
+            Wait);
+        Assert.Contains("texnik xato, tekshiryapmiz", alert.Field("text"));
+
+        var calls = Telegram.Calls.Count(call => call.BotId == api.Cook.BotId);
+        var other = await GroupAsync(api);
+        await RetargetAsync(menu.Id, other.Id);
+        Assert.Contains("token", (await WaitForRowAsync(menu.Id, other.Id, row => row.Status == MenuPostStatus.Failed)).Error, StringComparison.Ordinal);
+        Assert.Equal(calls, Telegram.Calls.Count(call => call.BotId == api.Cook.BotId));
+    }
+
+    /// <summary>One 401 while the stored token is good (an old cached one was used): the post waits for its next attempt.</summary>
+    [Fact]
+    public async Task RefusedOldToken_LeavesThePostPending_AndTheBotRunning()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var group = await GroupAsync(api);
+        Telegram.Enqueue(api.Cook.BotId, "sendMessage", call => call.Field("chat_id") == Chat(group), FakeTelegramResponse.Error(401, "Unauthorized"));
+        var plov = await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
+
+        var menu = await PublishAsync(api, [group.Id], (plov.Id, 30_000, null));
+        var post = await WaitForRowAsync(menu.Id, group.Id, row => row.Attempts == 1);
+
+        Assert.Equal(MenuPostStatus.Pending, post.Status);
+        await WaitForBotStatusAsync(api, CookBotStatus.Active);
+    }
+
     [Fact]
     public async Task Retry_OnlyForFailedPostsOfOpenMenus()
     {
@@ -544,6 +611,16 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
         db.CookCustomers.Add(new CookCustomer { CookId = api.Cook.CookId, UserId = user.Id, DefaultAddressId = addressId });
         await db.SaveChangesAsync(Ct);
         return Customers.CustomerApi.Token(fixture.Services, api.Cook, user.Id, telegramId);
+    }
+
+    private async Task WaitForBotStatusAsync(CookApi api, CookBotStatus status)
+    {
+        var until = DateTime.UtcNow + Wait;
+        while ((await ManagedBotTests.FindBotAsync(fixture.Services, api.Cook.BotId))!.Status != status)
+        {
+            Assert.True(DateTime.UtcNow < until, $"The bot did not become {status}.");
+            await Task.Delay(50, Ct);
+        }
     }
 
     private async Task SetMainMiniAppAsync(CookApi api, bool enabled)

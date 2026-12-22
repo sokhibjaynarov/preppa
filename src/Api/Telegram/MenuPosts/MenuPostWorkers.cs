@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Preppa.Api.Telegram.Provisioning;
 using Preppa.Domain.Cooks;
 using Preppa.Domain.Menus;
 using Preppa.Infrastructure.Persistence;
@@ -117,6 +118,7 @@ public sealed class MenuPostPublisher(
 /// each posted post of an open menu and edits it only when the text changed (<c>menu_posts.last_text</c>):
 /// <c>editMessageCaption</c> for a photo post, <c>editMessageText</c> for a text post. A closed menu's post is edited
 /// once more, at once on <see cref="MenuPostUpdateSignal"/>: "Qabul yopildi" and no button (<c>closed_shown_at</c>).
+/// Posts of a bot that is not active (its token died) are left alone; once it has a new token they are edited again.
 /// </summary>
 public sealed class MenuPostUpdater(
     IServiceScopeFactory scopes,
@@ -177,7 +179,9 @@ public sealed class MenuPostUpdater(
                 .Select(row => row.post)
                 .Join(db.TgGroups.IgnoreQueryFilters([TenantFilter.Name])
                         .Where(group => group.BotRemovedAt == null
-                            && (group.BotStatus == GroupBotStatus.Member || group.BotStatus == GroupBotStatus.Administrator)),
+                            && (group.BotStatus == GroupBotStatus.Member || group.BotStatus == GroupBotStatus.Administrator)
+                            && db.CookBots.IgnoreQueryFilters(new[] { TenantFilter.Name })
+                                .Any(bot => bot.Id == group.CookBotId && bot.Status == CookBotStatus.Active)),
                     post => post.GroupId, group => group.Id, (post, _) => post.Id)
                 .ToListAsync(cancellationToken);
         }
@@ -226,10 +230,16 @@ public sealed class MenuPostUpdater(
             return;
         }
 
-        var botId = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
-            .Where(bot => bot.Id == group.CookBotId).Select(bot => bot.BotId).SingleAsync(cancellationToken);
+        var bot = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(row => row.Id == group.CookBotId).Select(row => new { row.BotId, row.Status }).SingleAsync(cancellationToken);
+        if (bot.Status != CookBotStatus.Active)
+        {
+            // Its token was refused on an earlier post of this same round.
+            return;
+        }
+
         var gateway = services.GetRequiredService<BotGateway>();
-        var target = new BotTarget(botId, post.CookId);
+        var target = new BotTarget(bot.BotId, post.CookId);
         try
         {
             if (post.HasPhoto)
@@ -256,6 +266,12 @@ public sealed class MenuPostUpdater(
                     .SetProperty(row => row.EditsStoppedAt, time.GetUtcNow())
                     .SetProperty(row => row.Error, $"edit {error.ErrorCode}: {error.Description}"), cancellationToken);
             logger.LogWarning("Menu post {PostId}: edits stopped after {ErrorCode}.", post.Id, error.ErrorCode);
+            return;
+        }
+        catch (BotCallFailedException error) when (error.IsUnauthorized)
+        {
+            // Not this post's fault: with a dead token no post of the bot is listed again, with a good one the next round edits it.
+            await services.GetRequiredService<RevokedBots>().ConfirmAsync(target, cancellationToken);
             return;
         }
 
