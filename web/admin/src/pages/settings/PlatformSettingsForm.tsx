@@ -10,8 +10,7 @@ import { useToast } from '@astryxdesign/core/Toast'
 import { useState, type FormEvent } from 'react'
 import { usePlatformSettings, useSavePlatformSettings } from '../../api/settings.ts'
 import { MAX_DUE_DAYS, MAX_TRIAL_DAYS, type PlatformSettings } from '../../api/types.ts'
-import { PageLoading } from '../../components/PageLoading.tsx'
-import { QueryError } from '../../components/QueryError.tsx'
+import { QueryView } from '../../components/QueryView.tsx'
 import { t, type MessageKey } from '../../i18n/index.ts'
 import { errorStatus, fieldErrors, mutationErrorTitle } from '../cook/mutationErrors.ts'
 
@@ -21,9 +20,7 @@ const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
 /** Trial length, invoice term, nightly report time and the work days a new cook starts with. */
 export function PlatformSettingsForm() {
   const settings = usePlatformSettings()
-  if (settings.isPending) return <PageLoading />
-  if (settings.isError) return <QueryError onRetry={() => void settings.refetch()} />
-  return <PlatformSettingsFields initial={settings.data} />
+  return <QueryView query={settings}>{(data) => <PlatformSettingsFields initial={data} />}</QueryView>
 }
 
 function inRange(value: number | undefined, max: number): value is number {

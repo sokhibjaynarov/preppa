@@ -129,11 +129,14 @@ export type CookDetail = {
   hasOwner: boolean
 }
 
+/** Only what changed is sent; the `expected…` fields make the server refuse (409) when the cook moved meanwhile. */
 export type UpdateCookRequest = {
-  status: CookStatus
-  planId: number | null
-  source: string | null
-  notes: string | null
+  status?: CookStatus
+  expectedStatus?: CookStatus
+  planId?: number | null
+  expectedPlanId?: number | null
+  source?: string | null
+  notes?: string | null
 }
 
 export type ActivityDay = {
@@ -464,7 +467,7 @@ export const ORDER_STATUSES = ['accepted', 'preparing', 'on_the_way', 'delivered
 export type OrderStatus = (typeof ORDER_STATUSES)[number]
 export const ORDER_PAID_FILTERS = ['paid', 'unpaid'] as const
 export type OrderPaidStatus = (typeof ORDER_PAID_FILTERS)[number]
-export const ORDER_ADDRESS_KINDS = ['shared', 'personal'] as const
+export const ORDER_ADDRESS_KINDS = ['shared', 'personal', 'pickup'] as const
 export type OrderAddressKind = (typeof ORDER_ADDRESS_KINDS)[number]
 export type OrderPaymentMethod = 'cash' | 'card'
 

@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import type { Broadcast } from '../../api/types.ts'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Heading } from '@astryxdesign/core/Heading'
 import { Link } from '@astryxdesign/core/Link'
@@ -10,6 +12,7 @@ import { BroadcastHistory } from './BroadcastHistory.tsx'
 /** "Xabarnoma" (SPEC "Super-admin panel": owner only, support gets a 403 screen). */
 export function BroadcastsPage() {
   const isOwner = useIsOwner()
+  const [opened, setOpened] = useState<{ draft: Broadcast | null; nonce: number }>({ draft: null, nonce: 0 })
 
   if (!isOwner) {
     return (
@@ -27,8 +30,9 @@ export function BroadcastsPage() {
   return (
     <Page label={t('broadcasts.title')}>
       <Heading level={1}>{t('broadcasts.title')}</Heading>
-      <BroadcastComposer />
-      <BroadcastHistory />
+      {/* Keyed: opening a draft starts the composer over with it. */}
+      <BroadcastComposer key={opened.nonce} draft={opened.draft} />
+      <BroadcastHistory onResume={(draft) => setOpened((previous) => ({ draft, nonce: previous.nonce + 1 }))} />
     </Page>
   )
 }

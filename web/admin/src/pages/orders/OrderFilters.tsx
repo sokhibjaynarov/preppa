@@ -1,7 +1,7 @@
-import { DateInput } from '@astryxdesign/core/DateInput'
 import { Grid } from '@astryxdesign/core/Grid'
 import { Selector } from '@astryxdesign/core/Selector'
 import { TextInput } from '@astryxdesign/core/TextInput'
+import { DateField } from '../../components/DateField.tsx'
 import {
   ORDER_ADDRESS_KINDS,
   ORDER_PAID_FILTERS,
@@ -11,9 +11,8 @@ import {
   type OrderStatus,
 } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
+import type { IsoDate } from '../../routing/urlValues.ts'
 import { orderPaidLabel, orderStatusLabel } from '../../i18n/labels.ts'
-
-export type IsoDate = `${number}${number}${number}${number}-${number}${number}-${number}${number}`
 
 export type OrderFilterValues = {
   from: IsoDate
@@ -27,14 +26,14 @@ export type OrderFilterValues = {
 type Props = {
   values: OrderFilterValues
   /** Every change; the page goes back to page 1. */
-  onChange: (changes: Partial<OrderFilterValues>) => void
+  onChange: (changes: Partial<OrderFilterValues>, options?: { replace?: boolean }) => void
 }
 
 /** Date range (menu dates, at most 92 days), cook id, status, payment and address kind. */
 export function OrderFilters({ values, onChange }: Props) {
   return (
     <Grid columns={{ minWidth: 180, repeat: 'fit' }} gap={3} role="search" aria-label={t('orders.filters')}>
-      <DateInput
+      <DateField
         label={t('orders.filter.from')}
         value={values.from}
         onChange={(value) => {
@@ -42,7 +41,7 @@ export function OrderFilters({ values, onChange }: Props) {
         }}
         width="100%"
       />
-      <DateInput
+      <DateField
         label={t('orders.filter.to')}
         value={values.to}
         onChange={(value) => {
@@ -56,7 +55,7 @@ export function OrderFilters({ values, onChange }: Props) {
         onChange={(value) => {
           const digits = value.replace(/\D/g, '')
           const id = Number(digits)
-          onChange({ cookId: digits === '' || !Number.isSafeInteger(id) || id < 1 ? undefined : id })
+          onChange({ cookId: digits === '' || !Number.isSafeInteger(id) || id < 1 ? undefined : id }, { replace: true })
         }}
         autoComplete="off"
         width="100%"

@@ -78,7 +78,7 @@ describe('Create cook (owner)', () => {
     fireEvent.change(within(dialog).getByLabelText(new RegExp(t('createCook.district'))), { target: { value: 'Yunusobod' } })
     fireEvent.click(within(dialog).getByRole('button', { name: t('createCook.submit') }))
 
-    expect(await within(dialog).findByText('64 belgidan oshmasin.')).toBeInTheDocument()
+    expect(await within(dialog).findByText(t('common.serverRejected', { detail: '64 belgidan oshmasin.' }))).toBeInTheDocument()
     expect(window.location.pathname).toBe('/cooks')
   })
 

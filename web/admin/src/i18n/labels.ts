@@ -152,6 +152,17 @@ export function auditActionLabel(action: string): string {
   return Object.hasOwn(uz, key) ? t(key as MessageKey) : action
 }
 
+/** A recurring job by its Hangfire id; a job this panel does not know yet shows the id. */
+export function jobLabel(id: string): string {
+  const key = `job.${id}`
+  return Object.hasOwn(uz, key) ? t(key as MessageKey) : id
+}
+
+export function jobStateLabel(state: string): string {
+  const key = `jobState.${state}`
+  return Object.hasOwn(uz, key) ? t(key as MessageKey) : state
+}
+
 export function orderStatusLabel(status: OrderStatus): string {
   return t(`orderStatus.${status}`)
 }

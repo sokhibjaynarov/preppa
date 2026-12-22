@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -73,10 +74,44 @@ public sealed record CookDetailResponse(
     string? TelegramLink,
     bool HasOwner);
 
-/// <summary>The owner's edit of a cook's "Umumiy" tab: every field is sent (null clears plan, source and notes).</summary>
-public sealed record UpdateCookRequest(CookStatus? Status, long? PlanId, string? Source, string? Notes);
+/// <summary>
+/// The owner's edit of a cook's "Umumiy" tab. Only what the request mentions changes, so a save never puts back a value
+/// that a block, a payment or a job changed meanwhile; a null sent on purpose clears plan, source or notes. The
+/// <c>expected…</c> fields are what the admin was looking at: if the cook no longer has that value, nothing is saved.
+/// </summary>
+public sealed class UpdateCookRequest
+{
+    public CookStatus? Status { get; init { field = value; HasStatus = true; } }
 
-public sealed record ExtendTrialRequest(int Days);
+    public long? PlanId { get; init { field = value; HasPlanId = true; } }
+
+    public string? Source { get; init { field = value; HasSource = true; } }
+
+    public string? Notes { get; init { field = value; HasNotes = true; } }
+
+    public CookStatus? ExpectedStatus { get; init; }
+
+    /// <summary>Null means "no plan", so whether it was sent is tracked apart.</summary>
+    public long? ExpectedPlanId { get; init { field = value; HasExpectedPlanId = true; } }
+
+    [JsonIgnore]
+    public bool HasStatus { get; private init; }
+
+    [JsonIgnore]
+    public bool HasPlanId { get; private init; }
+
+    [JsonIgnore]
+    public bool HasSource { get; private init; }
+
+    [JsonIgnore]
+    public bool HasNotes { get; private init; }
+
+    [JsonIgnore]
+    public bool HasExpectedPlanId { get; private init; }
+}
+
+/// <param name="ExpectedTrialEndsAt">The trial end the admin was looking at; when it has moved, nothing is added.</param>
+public sealed record ExtendTrialRequest(int Days, DateTimeOffset? ExpectedTrialEndsAt = null);
 
 
 public sealed record ActivityDay(DateOnly Date, long Orders, long Gmv, bool MenuPublished, bool Active);
@@ -427,7 +462,7 @@ public static partial class AdminCookEndpoints
     internal static async Task LockCookAsync(PreppaDbContext db, long id, CancellationToken cancellationToken) =>
         await db.Database.ExecuteSqlAsync($"SELECT id FROM cooks WHERE id = {id} FOR UPDATE", cancellationToken);
 
-    private static async Task<Results<Ok<CookDetailResponse>, NotFound, ValidationProblem>> UpdateAsync(
+    private static async Task<Results<Ok<CookDetailResponse>, NotFound, ValidationProblem, ProblemHttpResult>> UpdateAsync(
         long id,
         UpdateCookRequest request,
         ClaimsPrincipal user,
@@ -439,7 +474,7 @@ public static partial class AdminCookEndpoints
         var source = string.IsNullOrWhiteSpace(request.Source) ? null : request.Source.Trim();
         var notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
         var errors = new Dictionary<string, string[]>();
-        if (request.Status is null)
+        if (request.HasStatus && request.Status is null)
         {
             errors["status"] = ["Status is required."];
         }
@@ -483,10 +518,20 @@ public static partial class AdminCookEndpoints
 
         var before = Snapshot(cook);
         var wasSuspended = cook.Status == CookStatus.Suspended;
-        cook.Status = request.Status!.Value;
-        cook.PlanId = request.PlanId;
-        cook.Source = source;
-        cook.Notes = notes;
+        if (request.ExpectedStatus is { } expected && expected != cook.Status)
+        {
+            return Changed("status_changed");
+        }
+
+        if (request.HasExpectedPlanId && request.ExpectedPlanId != cook.PlanId)
+        {
+            return Changed("plan_changed");
+        }
+
+        cook.Status = request.Status ?? cook.Status;
+        cook.PlanId = request.HasPlanId ? request.PlanId : cook.PlanId;
+        cook.Source = request.HasSource ? source : cook.Source;
+        cook.Notes = request.HasNotes ? notes : cook.Notes;
         var after = Snapshot(cook);
         if (before != after)
         {
@@ -521,6 +566,9 @@ public static partial class AdminCookEndpoints
         };
     }
 
+    /// <summary>409: the cook changed since the admin's page read it; the title names what changed.</summary>
+    private static ProblemHttpResult Changed(string title) => TypedResults.Problem(title: title, statusCode: StatusCodes.Status409Conflict);
+
     /// <summary>Scheduled menus of a cook that just became suspended go back to draft; their posts are dropped.</summary>
     internal static async Task UnscheduleMenusAsync(PreppaDbContext db, long id, CancellationToken cancellationToken)
     {
@@ -537,7 +585,7 @@ public static partial class AdminCookEndpoints
                 cancellationToken);
     }
 
-    private static async Task<Results<Ok<CookDetailResponse>, NotFound, ValidationProblem>> ExtendTrialAsync(
+    private static async Task<Results<Ok<CookDetailResponse>, NotFound, ValidationProblem, ProblemHttpResult>> ExtendTrialAsync(
         long id,
         ExtendTrialRequest request,
         ClaimsPrincipal user,
@@ -567,6 +615,11 @@ public static partial class AdminCookEndpoints
         if (cook.OwnerUserId is null)
         {
             return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["status"] = ["A cook with no owner has no trial yet; it starts when the cook is handed over."] });
+        }
+
+        if (request.ExpectedTrialEndsAt is { } expectedEnd && expectedEnd != cook.TrialEndsAt)
+        {
+            return Changed("trial_changed");
         }
 
         var before = Snapshot(cook);

@@ -9,8 +9,7 @@ import { useToast } from '@astryxdesign/core/Toast'
 import { useMemo, useState } from 'react'
 import { useActiveInvites, useRevokeInvite } from '../../api/settings.ts'
 import type { ActiveInvite } from '../../api/types.ts'
-import { PageLoading } from '../../components/PageLoading.tsx'
-import { QueryError } from '../../components/QueryError.tsx'
+import { QueryView } from '../../components/QueryView.tsx'
 import { formatDateTime } from '../../format/format.ts'
 import { t } from '../../i18n/index.ts'
 
@@ -59,15 +58,15 @@ export function InvitesCard() {
     <VStack gap={4}>
       <Heading level={2}>{t('invites.title')}</Heading>
       {revoke.isError && <Banner status="error" title={t('invites.revokeFailed')} />}
-      {invites.isPending ? (
-        <PageLoading />
-      ) : invites.isError ? (
-        <QueryError onRetry={() => void invites.refetch()} />
-      ) : rows.length === 0 ? (
-        <EmptyState title={t('invites.empty')} />
-      ) : (
-        <Table<Row> data={rows} columns={columns} idKey="id" hasHover aria-label={t('invites.table')} />
-      )}
+      <QueryView query={invites}>
+        {() =>
+          rows.length === 0 ? (
+            <EmptyState title={t('invites.empty')} />
+          ) : (
+            <Table<Row> data={rows} columns={columns} idKey="id" hasHover aria-label={t('invites.table')} />
+          )
+        }
+      </QueryView>
       {revoking !== null && (
         <AlertDialog
           isOpen

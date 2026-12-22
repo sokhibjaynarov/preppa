@@ -8,8 +8,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { useSearchParams } from 'react-router'
 import { useInvoices } from '../../api/billing.ts'
 import { INVOICE_FILTERS, type InvoiceListQuery } from '../../api/types.ts'
-import { PageLoading } from '../../components/PageLoading.tsx'
-import { QueryError } from '../../components/QueryError.tsx'
+import { QueryView } from '../../components/QueryView.tsx'
 import { formatMonth } from '../../format/format.ts'
 import { t } from '../../i18n/index.ts'
 import { InvoicesTable } from './InvoicesTable.tsx'
@@ -59,36 +58,36 @@ export function InvoicesTab() {
           width="100%"
         />
       </Grid>
-      {invoices.isPending ? (
-        <PageLoading />
-      ) : invoices.isError ? (
-        <QueryError onRetry={() => void invoices.refetch()} />
-      ) : invoices.data.items.length === 0 ? (
-        <EmptyState
-          title={t('invoices.empty')}
-          description={t(hasFilters ? 'invoices.emptyFiltered' : 'invoices.emptyDescription')}
-          actions={
-            hasFilters ? (
-              <Button label={t('cooks.clearFilters')} variant="secondary" onClick={() => update({ status: null, period: null })} />
-            ) : undefined
-          }
-        />
-      ) : (
-        <VStack gap={3}>
-          <Text type="supporting" color="secondary" aria-live="polite">
-            {t('invoices.count', { count: invoices.data.total })}
-          </Text>
-          <InvoicesTable items={invoices.data.items} />
-          {invoices.data.total > invoices.data.pageSize && (
-            <Pagination
-              page={invoices.data.page}
-              totalItems={invoices.data.total}
-              pageSize={invoices.data.pageSize}
-              onChange={(next) => update({ page: next > 1 ? String(next) : null })}
+      <QueryView query={invoices}>
+        {(data) =>
+          data.items.length === 0 ? (
+            <EmptyState
+              title={t('invoices.empty')}
+              description={t(hasFilters ? 'invoices.emptyFiltered' : 'invoices.emptyDescription')}
+              actions={
+                hasFilters ? (
+                  <Button label={t('cooks.clearFilters')} variant="secondary" onClick={() => update({ status: null, period: null })} />
+                ) : undefined
+              }
             />
-          )}
-        </VStack>
-      )}
+          ) : (
+            <VStack gap={3}>
+              <Text type="supporting" color="secondary" aria-live="polite">
+                {t('invoices.count', { count: data.total })}
+              </Text>
+              <InvoicesTable items={data.items} />
+              {data.total > data.pageSize && (
+                <Pagination
+                  page={data.page}
+                  totalItems={data.total}
+                  pageSize={data.pageSize}
+                  onChange={(next) => update({ page: next > 1 ? String(next) : null })}
+                />
+              )}
+            </VStack>
+          )
+        }
+      </QueryView>
     </VStack>
   )
 }

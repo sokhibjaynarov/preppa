@@ -9,8 +9,7 @@ import { useToast } from '@astryxdesign/core/Toast'
 import { useMemo, useState } from 'react'
 import { useAdminUsers, useChangeAdminRole, useCreateAdminInvite, useRemoveAdmin } from '../../api/settings.ts'
 import type { AdminUser } from '../../api/types.ts'
-import { PageLoading } from '../../components/PageLoading.tsx'
-import { QueryError } from '../../components/QueryError.tsx'
+import { QueryView } from '../../components/QueryView.tsx'
 import { formatDateTime } from '../../format/format.ts'
 import { t } from '../../i18n/index.ts'
 import { InviteLinkCard } from '../cooks/InviteLinkCard.tsx'
@@ -25,6 +24,7 @@ export function AdminUsersCard() {
   const invite = useCreateAdminInvite()
   const showToast = useToast()
   const [removing, setRemoving] = useState<AdminUser | null>(null)
+  const [changing, setChanging] = useState<AdminUser | null>(null)
   const rows = useMemo<Row[]>(() => (admins.data ?? []).map((admin) => ({ ...admin })), [admins.data])
 
   const columns = useMemo<TableColumn<Row>[]>(
@@ -62,12 +62,7 @@ export function AdminUsersCard() {
                 tooltip={t('adminUsers.roleFor', { name: admin.name })}
                 size="sm"
                 variant="secondary"
-                onClick={() =>
-                  changeRole.mutate(
-                    { id: admin.id, role: admin.role === 'owner' ? 'support' : 'owner' },
-                    { onSuccess: () => showToast({ body: t('adminUsers.roleDone'), uniqueID: 'admin-role-done' }) },
-                  )
-                }
+                onClick={() => setChanging(admin)}
               />
               <Button
                 label={t('adminUsers.remove')}
@@ -80,7 +75,7 @@ export function AdminUsersCard() {
           ),
       },
     ],
-    [changeRole, showToast],
+    [],
   )
 
   return (
@@ -100,12 +95,32 @@ export function AdminUsersCard() {
       {invite.isError && <Banner status="error" title={t('adminUsers.inviteError')} />}
       {invite.data && <InviteLinkCard invite={invite.data} onClose={invite.reset} />}
       {(changeRole.isError || remove.isError) && <Banner status="error" title={t('adminUsers.failed')} />}
-      {admins.isPending ? (
-        <PageLoading />
-      ) : admins.isError ? (
-        <QueryError onRetry={() => void admins.refetch()} />
-      ) : (
-        <Table<Row> data={rows} columns={columns} idKey="id" hasHover aria-label={t('adminUsers.table')} />
+      <QueryView query={admins}>
+        {() => (
+          <Table<Row> data={rows} columns={columns} idKey="id" hasHover aria-label={t('adminUsers.table')} />
+        )}
+      </QueryView>
+      {changing !== null && (
+        <AlertDialog
+          isOpen
+          onOpenChange={(open) => !open && setChanging(null)}
+          title={t(changing.role === 'owner' ? 'adminUsers.makeSupportTitle' : 'adminUsers.makeOwnerTitle')}
+          description={t(changing.role === 'owner' ? 'adminUsers.makeSupportConfirm' : 'adminUsers.makeOwnerConfirm', {
+            name: changing.name,
+          })}
+          actionLabel={t(changing.role === 'owner' ? 'adminUsers.makeSupport' : 'adminUsers.makeOwner')}
+          cancelLabel={t('common.cancel')}
+          isActionLoading={changeRole.isPending}
+          onAction={() =>
+            changeRole.mutate(
+              { id: changing.id, role: changing.role === 'owner' ? 'support' : 'owner' },
+              {
+                onSuccess: () => showToast({ body: t('adminUsers.roleDone'), uniqueID: 'admin-role-done' }),
+                onSettled: () => setChanging(null),
+              },
+            )
+          }
+        />
       )}
       {removing !== null && (
         <AlertDialog

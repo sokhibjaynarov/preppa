@@ -3,6 +3,8 @@ import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdes
 import type { ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { useAdminSession, useSignOut } from '../auth/adminSessionContext.ts'
+import { ErrorBoundary } from '../errors/ErrorBoundary.tsx'
+import { PageFallback } from '../errors/PageFallback.tsx'
 import { t } from '../i18n/index.ts'
 import { HangfireNavItem } from './HangfireNavItem.tsx'
 import { LanguageSwitcher } from './LanguageSwitcher.tsx'
@@ -56,7 +58,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </SideNav>
       }
     >
-      {children}
+      {/* Keyed by path: moving to another page clears a page's error. */}
+      <ErrorBoundary key={pathname} fallback={<PageFallback />}>
+        {children}
+      </ErrorBoundary>
     </AppShell>
   )
 }

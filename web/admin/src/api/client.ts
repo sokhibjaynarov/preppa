@@ -3,12 +3,15 @@ export type FieldErrors = Record<string, string[]>
 
 export class ApiError extends Error {
   readonly status: number
+  /** The ProblemDetails title: a machine code such as `status_changed` where the server gives one. */
+  readonly title: string | null
   readonly fieldErrors: FieldErrors
 
   constructor(status: number, title: string | null, fieldErrors: FieldErrors) {
     super(title ?? `Request failed with status ${status}`)
     this.name = 'ApiError'
     this.status = status
+    this.title = title
     this.fieldErrors = fieldErrors
   }
 }

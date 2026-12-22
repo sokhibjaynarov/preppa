@@ -5,8 +5,7 @@ import { VStack } from '@astryxdesign/core/Layout'
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
 import { useInvoices } from '../../api/billing.ts'
 import type { CookDetail } from '../../api/types.ts'
-import { PageLoading } from '../../components/PageLoading.tsx'
-import { QueryError } from '../../components/QueryError.tsx'
+import { QueryView } from '../../components/QueryView.tsx'
 import { formatInstantDate, formatMoney } from '../../format/format.ts'
 import { t } from '../../i18n/index.ts'
 import { cookStatusLabel, cookStatusVariant } from '../../i18n/labels.ts'
@@ -39,15 +38,15 @@ export function BillingTab({ cook }: { cook: CookDetail }) {
         <Heading level={3} accessibilityLevel={2} id="cook-billing-invoices">
           {t('cookBilling.invoices')}
         </Heading>
-        {invoices.isPending ? (
-          <PageLoading />
-        ) : invoices.isError ? (
-          <QueryError onRetry={() => void invoices.refetch()} />
-        ) : invoices.data.items.length === 0 ? (
-          <EmptyState title={t('invoices.empty')} description={t('invoices.emptyDescription')} headingLevel={4} isCompact />
-        ) : (
-          <InvoicesTable items={invoices.data.items} hasCookColumn={false} />
-        )}
+        <QueryView query={invoices}>
+          {(data) =>
+            data.items.length === 0 ? (
+              <EmptyState title={t('invoices.empty')} description={t('invoices.emptyDescription')} headingLevel={4} isCompact />
+            ) : (
+              <InvoicesTable items={data.items} hasCookColumn={false} />
+            )
+          }
+        </QueryView>
       </VStack>
     </VStack>
   )

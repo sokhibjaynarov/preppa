@@ -1,5 +1,6 @@
 import { Layout, LayoutContent, VStack } from '@astryxdesign/core/Layout'
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
+import { t } from '../i18n/index.ts'
 
 type Props = {
   /** Names the content region. */
@@ -9,6 +10,11 @@ type Props = {
 
 /** One page inside the shell: a centered, scrolling column (AppShell already renders <main>). */
 export function Page({ label, children }: Props) {
+  // The tab and the history entry say which page this is.
+  useEffect(() => {
+    document.title = label === t('app.title') ? label : `${label} · ${t('app.title')}`
+  }, [label])
+
   return (
     <Layout
       height="fill"

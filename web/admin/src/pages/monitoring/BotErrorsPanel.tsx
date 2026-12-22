@@ -1,5 +1,4 @@
 import { EmptyState } from '@astryxdesign/core/EmptyState'
-import { DateInput } from '@astryxdesign/core/DateInput'
 import { Grid } from '@astryxdesign/core/Grid'
 import { VStack } from '@astryxdesign/core/Layout'
 import { Pagination } from '@astryxdesign/core/Pagination'
@@ -9,8 +8,8 @@ import { TextInput } from '@astryxdesign/core/TextInput'
 import { useMemo, useState } from 'react'
 import { useBotErrors } from '../../api/monitoring.ts'
 import type { BotError } from '../../api/types.ts'
-import { PageLoading } from '../../components/PageLoading.tsx'
-import { QueryError } from '../../components/QueryError.tsx'
+import { DateField } from '../../components/DateField.tsx'
+import { QueryView } from '../../components/QueryView.tsx'
 import { formatDateTime, orDash } from '../../format/format.ts'
 import { withColumnFloor } from '../../components/tableColumns.ts'
 import { t } from '../../i18n/index.ts'
@@ -21,14 +20,16 @@ type IsoDate = `${number}${number}${number}${number}-${number}${number}-${number
 
 type ErrorRow = BotError & { key: string } & Record<string, unknown>
 
-const columns = withColumnFloor<ErrorRow>([
-  { key: 'createdAt', header: t('errors.col.time'), renderCell: (row) => formatDateTime(row.createdAt) },
-  { key: 'cookName', header: t('errors.col.cook'), renderCell: (row) => row.cookName ?? t('errors.platform') },
-  { key: 'botId', header: t('errors.col.bot') },
-  { key: 'method', header: t('errors.col.method') },
-  { key: 'errorCode', header: t('errors.col.code'), renderCell: (row) => (row.errorCode === null ? '—' : String(row.errorCode)) },
-  { key: 'description', header: t('errors.col.description'), width: proportional(3, { minWidth: 260 }), renderCell: (row) => orDash(row.description) },
-])
+function columns() {
+  return withColumnFloor<ErrorRow>([
+    { key: 'createdAt', header: t('errors.col.time'), renderCell: (row) => formatDateTime(row.createdAt) },
+    { key: 'cookName', header: t('errors.col.cook'), renderCell: (row) => row.cookName ?? t('errors.platform') },
+    { key: 'botId', header: t('errors.col.bot') },
+    { key: 'method', header: t('errors.col.method') },
+    { key: 'errorCode', header: t('errors.col.code'), renderCell: (row) => (row.errorCode === null ? '—' : String(row.errorCode)) },
+    { key: 'description', header: t('errors.col.description'), width: proportional(3, { minWidth: 260 }), renderCell: (row) => orDash(row.description) },
+  ])
+}
 
 type Props = {
   /** Limits the list to one cook (the cook card's tab). */
@@ -67,7 +68,7 @@ export function BotErrorsPanel({ cookId, hasFilters = false, tableLabel = t('err
             autoComplete="off"
             width="100%"
           />
-          <DateInput
+          <DateField
             label={t('errors.filter.from')}
             value={from}
             onChange={(value) => {
@@ -77,7 +78,7 @@ export function BotErrorsPanel({ cookId, hasFilters = false, tableLabel = t('err
             hasClear
             width="100%"
           />
-          <DateInput
+          <DateField
             label={t('errors.filter.to')}
             value={to}
             onChange={(value) => {
@@ -89,28 +90,28 @@ export function BotErrorsPanel({ cookId, hasFilters = false, tableLabel = t('err
           />
         </Grid>
       )}
-      {query.isPending ? (
-        <PageLoading />
-      ) : query.isError ? (
-        <QueryError onRetry={() => void query.refetch()} />
-      ) : query.data.items.length === 0 ? (
-        <EmptyState
-          title={t('errors.empty')}
-          description={t(isFiltered ? 'errors.emptyFiltered' : 'errors.emptyDescription')}
-          headingLevel={4}
-          isCompact
-        />
-      ) : (
-        <VStack gap={3}>
-          <Text type="supporting" color="secondary" aria-live="polite">
-            {t('errors.count', { count: query.data.total })}
-          </Text>
-          <Table<ErrorRow> data={rows} columns={columns} idKey="key" hasHover aria-label={tableLabel} />
-          {query.data.total > PAGE_SIZE && (
-            <Pagination page={page} totalItems={query.data.total} pageSize={PAGE_SIZE} onChange={setPage} />
-          )}
-        </VStack>
-      )}
+      <QueryView query={query}>
+        {(data) =>
+          data.items.length === 0 ? (
+            <EmptyState
+              title={t('errors.empty')}
+              description={t(isFiltered ? 'errors.emptyFiltered' : 'errors.emptyDescription')}
+              headingLevel={4}
+              isCompact
+            />
+          ) : (
+            <VStack gap={3}>
+              <Text type="supporting" color="secondary" aria-live="polite">
+                {t('errors.count', { count: data.total })}
+              </Text>
+              <Table<ErrorRow> data={rows} columns={columns()} idKey="key" hasHover aria-label={tableLabel} />
+              {data.total > PAGE_SIZE && (
+                <Pagination page={page} totalItems={data.total} pageSize={PAGE_SIZE} onChange={setPage} />
+              )}
+            </VStack>
+          )
+        }
+      </QueryView>
     </VStack>
   )
 }

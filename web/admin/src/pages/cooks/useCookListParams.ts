@@ -1,5 +1,4 @@
 import { useCallback, useMemo } from 'react'
-import { useSearchParams } from 'react-router'
 import {
   ACTIVITIES,
   COOK_SORTS,
@@ -9,51 +8,30 @@ import {
   type CookSort,
   type CookStatus,
 } from '../../api/types.ts'
+import { useUrlUpdate } from '../../routing/useUrlUpdate.ts'
+import { urlChoice, urlNumber } from '../../routing/urlValues.ts'
 
 export type CookListParam = 'status' | 'planId' | 'activity' | 'source' | 'q' | 'sort' | 'dir'
-
-function oneOf<T extends string>(values: readonly T[], value: string | null): T | undefined {
-  return values.find((candidate) => candidate === value)
-}
 
 /**
  * The list's filters, search and sort live in the URL, so they survive a reload and the back
  * button. Unknown values are ignored instead of being sent to the server.
  */
 export function useCookListParams() {
-  const [params, setParams] = useSearchParams()
+  const [params, update] = useUrlUpdate()
 
   const query = useMemo<CookListQuery>(() => {
-    const planId = Number(params.get('planId'))
-    const sort = oneOf<CookSort>(COOK_SORTS, params.get('sort'))
+    const sort = urlChoice<CookSort>(COOK_SORTS, params.get('sort'))
     return {
-      status: oneOf<CookStatus>(COOK_STATUSES, params.get('status')),
-      planId: Number.isSafeInteger(planId) && planId > 0 ? planId : undefined,
-      activity: oneOf<Activity>(ACTIVITIES, params.get('activity')),
+      status: urlChoice<CookStatus>(COOK_STATUSES, params.get('status')),
+      planId: urlNumber(params.get('planId')),
+      activity: urlChoice<Activity>(ACTIVITIES, params.get('activity')),
       source: params.get('source') || undefined,
       q: params.get('q')?.trim() || undefined,
       sort,
       dir: sort ? (params.get('dir') === 'desc' ? 'desc' : 'asc') : undefined,
     }
   }, [params])
-
-  /** Sets (or with null/empty removes) params; a search keystroke replaces the history entry. */
-  const update = useCallback(
-    (changes: Partial<Record<CookListParam, string | null>>, options?: { replace?: boolean }) => {
-      setParams(
-        (previous) => {
-          const next = new URLSearchParams(previous)
-          for (const [key, value] of Object.entries(changes)) {
-            if (value === null || value === undefined || value === '') next.delete(key)
-            else next.set(key, value)
-          }
-          return next
-        },
-        { replace: options?.replace ?? false },
-      )
-    },
-    [setParams],
-  )
 
   const clear = useCallback(() => {
     update({ status: null, planId: null, activity: null, source: null, q: null })
