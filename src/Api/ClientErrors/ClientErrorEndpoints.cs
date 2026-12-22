@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Net.Http.Headers;
 using Preppa.Api.Auth;
 using Preppa.Api.Owner;
@@ -33,7 +34,7 @@ public static class ClientErrorEndpoints
         return endpoints;
     }
 
-    private static async Task<IResult> ReportAsync(
+    private static async Task<Results<NoContent, StatusCodeHttpResult, ProblemHttpResult>> ReportAsync(
         HttpContext context, ClientErrorBudget budget, ILogger<ClientErrorReport> logger, CancellationToken cancellationToken)
     {
         var (request, refusal) = await ReadAsync<ClientErrorRequest>(context.Request, ["application/json"], cancellationToken);
@@ -59,7 +60,7 @@ public static class ClientErrorEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<IResult> ReportCspAsync(
+    private static async Task<Results<NoContent, StatusCodeHttpResult, ProblemHttpResult>> ReportCspAsync(
         HttpContext context, ClientErrorBudget budget, ILogger<CspViolation> logger, CancellationToken cancellationToken)
     {
         var (body, refusal) = await ReadAsync<JsonElement>(
