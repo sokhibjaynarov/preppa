@@ -193,9 +193,11 @@ public static class CookMenuEndpoints
     }
 
     /// <summary>
-    /// A draft or scheduled menu's times and items, replaced whole. It must still sell a dish or a set (400 <c>no_items</c>). Writes the menu's items, so it takes the menu lock
-    /// first (<see cref="LockMenuAsync"/>) and checks the status of the locked row: a publish that opened the menu
-    /// meanwhile makes it 409 <c>menu_published</c>.
+    /// A draft or scheduled menu's times and items, replaced whole. It must still sell a dish or a set (400
+    /// <c>no_items</c>); a scheduled one, which opens by itself, still what its sell mode needs, as when it was scheduled
+    /// (400 <c>mixed_needs_both</c>). Writes the menu's items, so it takes the menu lock first
+    /// (<see cref="LockMenuAsync"/>) and checks the status of the locked row: a publish that opened the menu meanwhile
+    /// makes it 409 <c>menu_published</c>.
     /// </summary>
     private static async Task<Results<Ok<MenuResponse>, NotFound, ValidationProblem, ProblemHttpResult>> UpdateAsync(
         long id, MenuRequest request, ClaimsPrincipal user, PreppaDbContext db, ImageUrls urls, TimeProvider time,
@@ -247,9 +249,15 @@ public static class CookMenuEndpoints
 
                 ApplyTimes(menu, request.Date, request.Deadline, request.DeliveryFrom, request.DeliveryTo);
                 menu.SellMode = sellMode;
-                await CookMenuRows.DeleteAllAsync(db, menu.Id, cancellationToken);
+                await CookMenuRows.DeleteAllAsync(db, menu, cancellationToken);
                 await db.SaveChangesAsync(cancellationToken);
                 await CookMenuRows.SaveAsync(db, outcome.Plan!, cancellationToken);
+                if (menu.Status == MenuStatus.Scheduled
+                    && await CookMenuRows.CheckPublishableAsync(db, menu, cancellationToken) is { } notPublishable)
+                {
+                    return notPublishable;
+                }
+
                 await transaction.CommitAsync(cancellationToken);
             }
             catch (DbUpdateException error) when (IsMenuPerDayViolation(error))
@@ -392,13 +400,11 @@ public static class CookMenuEndpoints
             return CookProblems.Conflict("deadline_passed", "The order deadline has already passed.");
         }
 
-        if (await CookMenuRows.CheckPublishableAsync(db, menu, cancellationToken) is { } notPublishable)
+        // Archived dishes, sets and bonuses still on the draft go now; a refusal below takes nothing off (no commit).
+        if (await CookMenuRows.PrepareToPublishAsync(db, menu, cancellationToken) is { } notPublishable)
         {
             return notPublishable;
         }
-
-        // Cook bonuses: an archived bonus still on the draft goes now; after publishing the bonuses are fixed, like prices.
-        await MenuBonuses.DropArchivedAsync(db, menu.Id, menu.CookId, cancellationToken);
 
         var groupIds = (request.GroupIds ?? []).Distinct().ToList();
         var postable = await db.TgGroups
@@ -742,7 +748,7 @@ public static class CookMenuEndpoints
                 return CookProblems.Conflict("menu_published", "After publishing, mark the dish \"tugadi\" instead.");
             }
 
-            if (await DeleteDraftRowAsync(db, menu, item, cancellationToken) is { } problem)
+            if (await CookMenuRows.RemoveRowAsync(db, menu, item, cancellationToken) is { } problem)
             {
                 return problem;
             }
@@ -756,50 +762,6 @@ public static class CookMenuEndpoints
             return MenuBusy();
         }
     }
-
-    /// <summary>
-    /// A draft row removed (step 17). A set takes its composition copy and every hidden row no other set on the menu
-    /// still holds. A dish sold on its own that a set on the menu holds turns hidden (catalog price); a hidden component
-    /// row stays (409 <c>set_component</c>): its set is removed instead.
-    /// </summary>
-    private static async Task<ProblemHttpResult?> DeleteDraftRowAsync(PreppaDbContext db, DailyMenu menu, DailyMenuItem item, CancellationToken cancellationToken)
-    {
-        var menuRowIds = db.DailyMenuItems.Where(row => row.MenuId == menu.Id).Select(row => row.Id);
-        if (item.Listed)
-        {
-            // Removed, or (a set's component) turned hidden: either way the row has no bonuses any more.
-            await MenuBonuses.DeleteAsync(db, db.DailyMenuItems.Where(row => row.Id == item.Id).Select(row => row.Id), cancellationToken);
-        }
-
-        if (item.SetId is not null)
-        {
-            await db.DailyMenuSetItems.Where(component => component.MenuItemId == item.Id).ExecuteDeleteAsync(cancellationToken);
-            var held = db.DailyMenuSetItems.Where(component => menuRowIds.Contains(component.MenuItemId)).Select(component => component.DishId);
-            await db.DailyMenuItems
-                .Where(row => row.MenuId == menu.Id && row.DishId != null && !row.Listed && !held.Contains(row.DishId!.Value))
-                .ExecuteDeleteAsync(cancellationToken);
-            db.DailyMenuItems.Remove(item);
-            return null;
-        }
-
-        var isComponent = await db.DailyMenuSetItems.AnyAsync(
-            component => menuRowIds.Contains(component.MenuItemId) && component.DishId == item.DishId, cancellationToken);
-        if (!isComponent)
-        {
-            db.DailyMenuItems.Remove(item);
-            return null;
-        }
-
-        if (!item.Listed)
-        {
-            return CookProblems.Conflict("set_component", "This dish is in a set on the menu: remove the set instead.");
-        }
-
-        item.Listed = false;
-        item.Price = await db.Dishes.Where(dish => dish.Id == item.DishId).Select(dish => dish.Price).SingleAsync(cancellationToken);
-        return null;
-    }
-
 
     /// <summary>
     /// The first step of every write to a menu's items (add, change, delete, the draft's PUT), inside the write's

@@ -296,6 +296,10 @@ public static class DefaultTemplates
             "{date} menyusi e'lon qilinmadi: e'lon vaqti kelganda qabul vaqti ({deadline}) o'tib ketgan edi. Menyu qoralamaga qaytdi.",
             "Меню на {date} не опубликовано: когда пришло время публикации, приём заказов ({deadline}) уже закончился. Меню вернулось в черновики.",
             "The menu for {date} was not published: when its publishing time came, the order deadline ({deadline}) had already passed. The menu went back to drafts."),
+        ["cook.menu_not_published_no_items"] = new(
+            "{date} menyusi e'lon qilinmadi: unda sotish uchun taom yoki set yetarli emas (arxivlangan yoki o'chirilgan). Menyu qoralamaga qaytdi: uni to'ldirib, qayta e'lon qiling.",
+            "Меню на {date} не опубликовано: в нём не осталось нужных блюд или сетов (они в архиве или удалены). Меню вернулось в черновики: дополните его и опубликуйте снова.",
+            "The menu for {date} was not published: it no longer has the dishes or sets it needs (archived or removed). The menu went back to drafts: add to it and publish again."),
         ["cook.menu_not_published_suspended"] = new(
             "{date} menyusi e'lon qilinmadi: hisobingiz to'xtatilgan. Savollar uchun /help",
             "Меню на {date} не опубликовано: аккаунт приостановлен. Вопросы: /help",

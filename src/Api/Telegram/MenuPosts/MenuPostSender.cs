@@ -242,7 +242,10 @@ public sealed class MenuPostSender(
     private IQueryable<MenuPost> Posts(MenuPost post) =>
         db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name]).Where(row => row.Id == post.Id && row.CookId == post.CookId);
 
-    /// <summary>Publish time of a scheduled menu: open it, or — when its deadline already passed — return it to draft.</summary>
+    /// <summary>
+    /// Publish time of a scheduled menu: open it as a publish would (what was archived meanwhile leaves it), or return it to
+    /// draft and tell the cook why: the account is suspended, its deadline already passed, or too little is left to sell.
+    /// </summary>
     public async Task OpenScheduledAsync(long menuId, CancellationToken cancellationToken)
     {
         var cookId = await db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
@@ -259,49 +262,51 @@ public sealed class MenuPostSender(
             return;
         }
 
+        var date = menu.Date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
         var suspended = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
             .AnyAsync(cook => cook.Id == cookId && cook.Status == CookStatus.Suspended, cancellationToken);
         if (suspended)
         {
             // Suspended after scheduling: no new menu goes out (SPEC "Oshpaz holatlari"). An account notice: from the
             // platform bot, as billing is (SPEC "Oshpazga xabarlar qaysi botdan").
-            menu.Status = MenuStatus.Draft;
-            menu.PublishAt = null;
-            await db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name])
-                .Where(post => post.MenuId == menuId && post.CookId == cookId)
-                .ExecuteDeleteAsync(cancellationToken);
-            await alerts.NotifyCookAsync(
-                cookId,
-                "cook.menu_not_published_suspended",
-                null,
-                cancellationToken,
-                ("date", menu.Date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)));
+            await BackToDraftAsync(menu, cancellationToken);
+            await alerts.NotifyCookAsync(cookId, "cook.menu_not_published_suspended", null, cancellationToken, ("date", date));
         }
-        else if (menu.DeadlineAt > now)
-        {
-            menu.Status = MenuStatus.Open;
-            // A bonus archived while the menu waited goes now, as in a publish (SPEC "Har bir taomga bonus" §1.12).
-            await MenuBonuses.DropArchivedAsync(db, menuId, cookId, cancellationToken);
-        }
-        else
+        else if (menu.DeadlineAt <= now)
         {
             // The server was down past the deadline: never open a menu nobody can order from.
-            menu.Status = MenuStatus.Draft;
-            menu.PublishAt = null;
-            await db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name])
-                .Where(post => post.MenuId == menuId && post.CookId == cookId)
-                .ExecuteDeleteAsync(cancellationToken);
+            await BackToDraftAsync(menu, cancellationToken);
             await cookMessenger.NotifyAsync(
                 cookId,
                 "cook.menu_not_published",
                 null,
                 cancellationToken,
-                ("date", menu.Date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)),
+                ("date", date),
                 ("deadline", TashkentTime.TimeOfDay(menu.DeadlineAt).ToString("HH:mm", CultureInfo.InvariantCulture)));
+        }
+        else if (await CookMenuRows.PrepareToPublishAsync(db, menu, cancellationToken) is not null)
+        {
+            // Its dishes or sets were archived or taken off while it waited: a publish would refuse this menu now.
+            await BackToDraftAsync(menu, cancellationToken);
+            await cookMessenger.NotifyAsync(cookId, "cook.menu_not_published_no_items", null, cancellationToken, ("date", date));
+        }
+        else
+        {
+            menu.Status = MenuStatus.Open;
         }
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         afterCommit.Run();
+    }
+
+    /// <summary>A scheduled menu that cannot open: a draft again, with nothing left to post.</summary>
+    private async Task BackToDraftAsync(DailyMenu menu, CancellationToken cancellationToken)
+    {
+        menu.Status = MenuStatus.Draft;
+        menu.PublishAt = null;
+        await db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(post => post.MenuId == menu.Id && post.CookId == menu.CookId)
+            .ExecuteDeleteAsync(cancellationToken);
     }
 }
