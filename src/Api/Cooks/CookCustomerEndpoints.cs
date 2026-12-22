@@ -141,6 +141,11 @@ public static class CookCustomerEndpoints
             return invalid;
         }
 
+        if (await RowLimits.NewPhoneCustomerAddressAsync(db, id, cancellationToken) is { } limit)
+        {
+            return limit;
+        }
+
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         db.Addresses.Add(address);
         await db.SaveChangesAsync(cancellationToken);
@@ -203,7 +208,7 @@ public static class CookCustomerEndpoints
         return TypedResults.NoContent();
     }
 
-    private static IQueryable<Address> Personal(PreppaDbContext db, long customerId) =>
+    internal static IQueryable<Address> Personal(PreppaDbContext db, long customerId) =>
         db.Addresses.Where(address => address.Kind == AddressKind.Personal && address.CookCustomerId == customerId);
 
     /// <summary>404 for no such customer (another cook's too); 409 for a Telegram customer.</summary>

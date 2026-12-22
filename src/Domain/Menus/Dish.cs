@@ -3,6 +3,12 @@ namespace Preppa.Domain.Menus;
 /// <summary>A catalog dish, entered once and reused in daily menus. Price is whole so'm.</summary>
 public sealed class Dish : ICookOwned
 {
+    /// <summary>Dishes per cook at most, archived ones aside.</summary>
+    public const int MaxActivePerCook = 500;
+
+    /// <summary>Dishes per cook at most, archived ones included (they are never deleted).</summary>
+    public const int MaxPerCook = 2500;
+
     public long Id { get; set; }
 
     public long CookId { get; set; }

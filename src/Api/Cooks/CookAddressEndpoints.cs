@@ -64,6 +64,11 @@ public static class CookAddressEndpoints
                 return problem;
             }
 
+            if (await RowLimits.NewSharedAddressAsync(db, cancellationToken) is { } limit)
+            {
+                return limit;
+            }
+
             db.Addresses.Add(address);
             await db.SaveChangesAsync(cancellationToken);
             return TypedResults.Created($"/api/cook/addresses/{address.Id}", ToResponse(address, viewer));
@@ -103,13 +108,18 @@ public static class CookAddressEndpoints
         return endpoints;
     }
 
-    private static async Task<Results<Ok<AddressResponse>, NotFound>> SetActiveAsync(
+    private static async Task<Results<Ok<AddressResponse>, NotFound, ProblemHttpResult>> SetActiveAsync(
         long id, bool active, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken)
     {
         var address = await Shared(db).FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
         if (address is null)
         {
             return TypedResults.NotFound();
+        }
+
+        if (!address.Active && active && await RowLimits.RestoredSharedAddressAsync(db, cancellationToken) is { } limit)
+        {
+            return limit;
         }
 
         address.Active = active;

@@ -44,12 +44,17 @@ public static class CookDishEndpoints
                 ? TypedResults.Ok(ToResponse(dish, urls))
                 : TypedResults.NotFound());
 
-        group.MapPost("", async Task<Results<Created<DishResponse>, ValidationProblem>> (
+        group.MapPost("", async Task<Results<Created<DishResponse>, ValidationProblem, ProblemHttpResult>> (
             DishRequest request, ClaimsPrincipal user, PreppaDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
         {
             if (Validate(request) is { } errors)
             {
                 return TypedResults.ValidationProblem(errors);
+            }
+
+            if (await RowLimits.NewDishAsync(db, cancellationToken) is { } limit)
+            {
+                return limit;
             }
 
             var dish = new Dish { CookId = user.GetCookId(), Name = request.Name!.Trim() };
@@ -133,13 +138,18 @@ public static class CookDishEndpoints
         return endpoints;
     }
 
-    private static async Task<Results<Ok<DishResponse>, NotFound>> SetArchivedAsync(
+    private static async Task<Results<Ok<DishResponse>, NotFound, ProblemHttpResult>> SetArchivedAsync(
         long id, bool archived, PreppaDbContext db, ImageUrls urls, CancellationToken cancellationToken)
     {
         var dish = await db.Dishes.FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
         if (dish is null)
         {
             return TypedResults.NotFound();
+        }
+
+        if (dish.Archived && !archived && await RowLimits.RestoredDishAsync(db, cancellationToken) is { } limit)
+        {
+            return limit;
         }
 
         dish.Archived = archived;

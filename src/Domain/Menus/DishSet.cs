@@ -11,6 +11,12 @@ public sealed class DishSet : ICookOwned
     public const int MaxKinds = 10;
     public const int MaxQty = 9;
 
+    /// <summary>Sets per cook at most, archived ones aside.</summary>
+    public const int MaxActivePerCook = 200;
+
+    /// <summary>Sets per cook at most, archived ones included (they are never deleted).</summary>
+    public const int MaxPerCook = 1000;
+
     public long Id { get; set; }
 
     public long CookId { get; set; }
