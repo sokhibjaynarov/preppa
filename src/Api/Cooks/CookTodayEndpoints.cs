@@ -105,7 +105,7 @@ public static class CookTodayEndpoints
             });
         }
 
-        var menu = await CookMenuEndpoints.LoadAsync(db, id, urls, cancellationToken);
+        var menu = await CookMenuView.LoadAsync(db, id, urls, cancellationToken);
         var byAddress = await db.Orders
             .Where(order => order.MenuId == id && order.Status != OrderStatus.Cancelled)
             .GroupBy(order => new { order.AddressId, order.Fulfillment })

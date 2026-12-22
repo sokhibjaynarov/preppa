@@ -5,7 +5,7 @@ import { AUDIT_ACTIONS, auditActionLabel, paymentMethodLabel } from './labels.ts
 import { setLanguage } from './language.ts'
 import { uz } from './uz.ts'
 
-/** Every action step 13 (courier) writes to `audit_log` (`src/Infrastructure/Courier`, `OrderService.CancelAsync`). */
+/** Every action step 13 (courier) writes to `audit_log` (`src/Infrastructure/Courier`, `OrderCancellation`). */
 const courierActions = {
   courier_link_created: ['Kuryer havolasi yaratildi', 'Создана ссылка для курьера', 'Courier link created'],
   courier_link_revoked: ['Kuryer havolasi bekor qilindi', 'Ссылка курьера отозвана', 'Courier link revoked'],

@@ -31,7 +31,7 @@ public sealed class BonusRollbackTests(ApiPostgresFixture fixture)
         await using (var scope = Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
-            // OrderService.ChangeAsync of the previous release removes the old lines; CookMenuRows deletes menu rows.
+            // The previous release's change of an order removes the old lines; CookMenuRows deletes menu rows.
             await db.Database.ExecuteSqlAsync($"DELETE FROM order_items WHERE cook_id = {cookId}", Ct);
             await db.Database.ExecuteSqlAsync($"DELETE FROM daily_menu_items WHERE id = {world.PlovItemId} AND cook_id = {cookId}", Ct);
         }

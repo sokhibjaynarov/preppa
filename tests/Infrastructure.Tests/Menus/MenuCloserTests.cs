@@ -325,7 +325,7 @@ public sealed class MenuCloserTests(PostgresFixture fixture)
         await using (var customerDb = fixture.CreateContext(seed.CookId))
         {
             // Without the cook's permission (the customer's own cancel) a closed order stays: it is "preparing" now.
-            Assert.Equal(OrderError.OrderNotEditable, (await new OrderService(customerDb, _clock).CancelAsync(orders[0], Ct)).Error);
+            Assert.Equal(OrderError.OrderNotEditable, (await new OrderCancellation(customerDb, _clock).CancelAsync(orders[0], Ct)).Error);
         }
 
         var cancelled = await CancelAsync(seed, orders[0], allowClosedMenu: true);
@@ -401,7 +401,7 @@ public sealed class MenuCloserTests(PostgresFixture fixture)
     private async Task<OrderResult> PlaceAsync(OrderSeed seed, long customer, bool allowClosedMenu = false)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        return await new OrderService(db, _clock).PlaceAsync(
+        return await new OrderPlacement(db, _clock).PlaceAsync(
             new PlaceOrderRequest(Guid.NewGuid(), seed.MenuId, customer, seed.AddressId, [new OrderLine(seed.PlovItemId, 1)],
                 OrderPaymentMethod.Cash, Comment: null, CreatedBy: seed.OwnerUserId) { AllowClosedMenu = allowClosedMenu },
             Ct);
@@ -410,7 +410,7 @@ public sealed class MenuCloserTests(PostgresFixture fixture)
     private async Task<OrderResult> CancelAsync(OrderSeed seed, long orderId, bool allowClosedMenu = false)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        return await new OrderService(db, _clock).CancelAsync(orderId, Ct, allowClosedMenu, seed.OwnerUserId);
+        return await new OrderCancellation(db, _clock).CancelAsync(orderId, Ct, allowClosedMenu, seed.OwnerUserId);
     }
 
     private async Task<MenuStatus> MenuStatusAsync(OrderSeed seed)

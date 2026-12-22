@@ -648,10 +648,9 @@ public sealed class OrderServiceTests(PostgresFixture fixture)
         var placed = await PlaceAsync(a, a.Customers[0], (a.PlovItemId, 1));
 
         await using var db = fixture.CreateContext(b.CookId);
-        var service = new OrderService(db, _clock);
-        var onMenu = await service.PlaceAsync(Request(a, a.Customers[0], Guid.NewGuid(), OrderPaymentMethod.Cash, [(a.PlovItemId, 1)]), Ct);
-        var change = await service.ChangeAsync(placed.Order!.Id, Change(a, (a.PlovItemId, 2)), Ct);
-        var cancel = await service.CancelAsync(placed.Order.Id, Ct);
+        var onMenu = await new OrderPlacement(db, _clock).PlaceAsync(Request(a, a.Customers[0], Guid.NewGuid(), OrderPaymentMethod.Cash, [(a.PlovItemId, 1)]), Ct);
+        var change = await new OrderChanges(db, _clock).ChangeAsync(placed.Order!.Id, Change(a, (a.PlovItemId, 2)), Ct);
+        var cancel = await new OrderCancellation(db, _clock).CancelAsync(placed.Order.Id, Ct);
 
         Assert.Equal(OrderError.MenuNotFound, onMenu.Error);
         Assert.Equal(OrderError.OrderNotFound, change.Error);
@@ -686,13 +685,13 @@ public sealed class OrderServiceTests(PostgresFixture fixture)
         OrderSeed seed, long customer, Guid requestId, OrderPaymentMethod payment, (long Item, int Qty)[] lines)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        return await new OrderService(db, _clock).PlaceAsync(Request(seed, customer, requestId, payment, lines), Ct);
+        return await new OrderPlacement(db, _clock).PlaceAsync(Request(seed, customer, requestId, payment, lines), Ct);
     }
 
     private async Task<OrderResult> PlaceAsync(OrderSeed seed, PlaceOrderRequest request)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        return await new OrderService(db, _clock).PlaceAsync(request, Ct);
+        return await new OrderPlacement(db, _clock).PlaceAsync(request, Ct);
     }
 
     /// <summary>
@@ -716,7 +715,7 @@ public sealed class OrderServiceTests(PostgresFixture fixture)
         var taken = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         var commit = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var db = fixture.CreateContext(seed.CookId);
-        var holding = new OrderService(db, _clock).PlaceAsync(
+        var holding = new OrderPlacement(db, _clock).PlaceAsync(
             first,
             Ct,
             async (_, _, ct) =>
@@ -749,13 +748,13 @@ public sealed class OrderServiceTests(PostgresFixture fixture)
     private async Task<OrderResult> ChangeAsync(OrderSeed seed, long orderId, ChangeOrderRequest request)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        return await new OrderService(db, _clock).ChangeAsync(orderId, request, Ct);
+        return await new OrderChanges(db, _clock).ChangeAsync(orderId, request, Ct);
     }
 
     private async Task<OrderResult> ChangeAsync(OrderSeed seed, long orderId, OrderPaymentMethod payment, params (long Item, int Qty)[] lines)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        return await new OrderService(db, _clock).ChangeAsync(
+        return await new OrderChanges(db, _clock).ChangeAsync(
             orderId, new ChangeOrderRequest(seed.AddressId, Lines(lines), payment, Comment: null), Ct);
     }
 
@@ -763,7 +762,7 @@ public sealed class OrderServiceTests(PostgresFixture fixture)
     private async Task<OrderResult> CancelAsync(OrderSeed seed, long orderId)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        return await new OrderService(db, _clock).CancelAsync(orderId, Ct);
+        return await new OrderCancellation(db, _clock).CancelAsync(orderId, Ct);
     }
 
     private static PlaceOrderRequest Request(

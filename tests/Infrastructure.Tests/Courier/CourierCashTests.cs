@@ -222,7 +222,7 @@ public sealed class CourierCashTests(PostgresFixture fixture)
         await EnterAsync(world, scope, 0, 5_000);
 
         await using var db = fixture.CreateContext(world.CookId);
-        Assert.Null((await new OrderService(db, world.Clock).CancelAsync(world.Orders[0], Ct, allowClosedMenu: true, actorUserId: world.Seed.OwnerUserId)).Error);
+        Assert.Null((await new OrderCancellation(db, world.Clock).CancelAsync(world.Orders[0], Ct, allowClosedMenu: true, actorUserId: world.Seed.OwnerUserId)).Error);
         Assert.Equal(0, await db.Payments.CountAsync(Ct));
         Assert.Equal(0, await world.DebtAsync(fixture, 0, Ct));
     }

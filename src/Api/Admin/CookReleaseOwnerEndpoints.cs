@@ -138,7 +138,7 @@ public static class CookReleaseOwnerEndpoints
         await transaction.CommitAsync(cancellationToken);
         afterCommit.Run();
 
-        return (await AdminCookEndpoints.GetAsync(id, user, stats, db, urls, cancellationToken)).Result switch
+        return (await AdminCookCard.GetAsync(id, user, stats, db, urls, cancellationToken)).Result switch
         {
             Ok<CookDetailResponse> ok => ok,
             _ => TypedResults.NotFound(),

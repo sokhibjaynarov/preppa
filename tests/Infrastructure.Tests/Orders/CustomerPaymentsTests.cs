@@ -288,7 +288,7 @@ public sealed class CustomerPaymentsTests(PostgresFixture fixture)
         Assert.Null((await PayAsync(seed, 17_000)).Error); // Dec1 paid
         await using (var db = fixture.CreateContext(seed.CookId))
         {
-            var cancelled = await new OrderService(db, _clock).CancelAsync(orders.Dec1, Ct, allowClosedMenu: true, actorUserId: seed.OwnerUserId);
+            var cancelled = await new OrderCancellation(db, _clock).CancelAsync(orders.Dec1, Ct, allowClosedMenu: true, actorUserId: seed.OwnerUserId);
             Assert.Equal((null, 17_000L), (cancelled.Error, cancelled.Refunded));
         }
 

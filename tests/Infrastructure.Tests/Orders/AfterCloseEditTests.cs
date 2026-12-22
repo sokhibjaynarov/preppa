@@ -117,7 +117,7 @@ public sealed class AfterCloseEditTests(PostgresFixture fixture)
         var (seed, order) = await ClosedOrderAsync();
 
         await using var db = fixture.CreateContext(seed.CookId);
-        var result = await new OrderService(db, _clock).ChangeAsync(
+        var result = await new OrderChanges(db, _clock).ChangeAsync(
             order, new ChangeOrderRequest(seed.AddressId, [new(seed.SaladItemId, 2)], OrderPaymentMethod.Cash, null), Ct);
 
         Assert.Equal(OrderError.OrderNotEditable, result.Error);
@@ -129,7 +129,7 @@ public sealed class AfterCloseEditTests(PostgresFixture fixture)
         var (seed, order) = await ClosedOrderAsync();
         await using (var db = fixture.CreateContext(seed.CookId))
         {
-            Assert.Null((await new OrderService(db, _clock).CancelAsync(order, Ct, allowClosedMenu: true)).Error);
+            Assert.Null((await new OrderCancellation(db, _clock).CancelAsync(order, Ct, allowClosedMenu: true)).Error);
         }
 
         Assert.Equal(OrderError.OrderNotEditable, (await EditAsync(seed, order, [new(seed.SaladItemId, 2)])).Error);
@@ -216,7 +216,7 @@ public sealed class AfterCloseEditTests(PostgresFixture fixture)
         OrderResult cancelled;
         await using (var db = fixture.CreateContext(seed.CookId))
         {
-            cancelled = await new OrderService(db, _clock).CancelAsync(order, Ct, allowClosedMenu: true, actorUserId: seed.OwnerUserId);
+            cancelled = await new OrderCancellation(db, _clock).CancelAsync(order, Ct, allowClosedMenu: true, actorUserId: seed.OwnerUserId);
         }
 
         Assert.Null(cancelled.Error);
@@ -233,7 +233,7 @@ public sealed class AfterCloseEditTests(PostgresFixture fixture)
         // A repeated cancel refunds nothing more.
         await using (var again = fixture.CreateContext(seed.CookId))
         {
-            Assert.Equal(0, (await new OrderService(again, _clock).CancelAsync(order, Ct, allowClosedMenu: true)).Refunded);
+            Assert.Equal(0, (await new OrderCancellation(again, _clock).CancelAsync(order, Ct, allowClosedMenu: true)).Refunded);
         }
 
         await using var final = fixture.CreateContext(seed.CookId);
@@ -246,7 +246,7 @@ public sealed class AfterCloseEditTests(PostgresFixture fixture)
         var (seed, order) = await ClosedOrderAsync();
 
         await using var db = fixture.CreateContext(seed.CookId);
-        var result = await new OrderService(db, _clock).CancelAsync(order, Ct, allowClosedMenu: true);
+        var result = await new OrderCancellation(db, _clock).CancelAsync(order, Ct, allowClosedMenu: true);
 
         Assert.Equal(0, result.Refunded);
         Assert.False(await db.LedgerEntries.AnyAsync(entry => entry.Type == LedgerEntryType.Refund, Ct));
@@ -311,7 +311,7 @@ public sealed class AfterCloseEditTests(PostgresFixture fixture)
         OrderPaymentMethod method = OrderPaymentMethod.Cash, string? expectedVersion = null)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        return await new OrderService(db, _clock).ChangeAsync(
+        return await new OrderChanges(db, _clock).ChangeAsync(
             order, new ChangeOrderRequest(addressId ?? seed.AddressId, lines, method, comment) { ExpectedVersion = expectedVersion }, Ct,
             allowClosedMenu: true, actorUserId: seed.OwnerUserId);
     }

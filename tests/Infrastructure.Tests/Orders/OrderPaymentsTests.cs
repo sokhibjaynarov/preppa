@@ -147,7 +147,7 @@ public sealed class OrderPaymentsTests(PostgresFixture fixture)
     private async Task<long> PlaceAsync(OrderSeed seed, long customer, OrderPaymentMethod method)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        var result = await new OrderService(db, _clock).PlaceAsync(
+        var result = await new OrderPlacement(db, _clock).PlaceAsync(
             new PlaceOrderRequest(Guid.NewGuid(), seed.MenuId, customer, seed.AddressId, [new OrderLine(seed.SaladItemId, 1)],
                 method, Comment: null, CreatedBy: seed.OwnerUserId),
             Ct);
@@ -158,7 +158,7 @@ public sealed class OrderPaymentsTests(PostgresFixture fixture)
     private async Task CancelAsync(OrderSeed seed, long orderId)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        Assert.Null((await new OrderService(db, _clock).CancelAsync(orderId, Ct, allowClosedMenu: true)).Error);
+        Assert.Null((await new OrderCancellation(db, _clock).CancelAsync(orderId, Ct, allowClosedMenu: true)).Error);
     }
 
     private async Task<PaymentResult> PayAsync(OrderSeed seed, long orderId, PaymentMethod method)

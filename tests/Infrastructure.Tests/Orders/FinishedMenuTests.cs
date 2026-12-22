@@ -103,7 +103,7 @@ public sealed class FinishedMenuTests(PostgresFixture fixture)
     private async Task<OrderResult> AddAsync(OrderSeed seed, long customer, Guid? requestId = null)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        return await new OrderService(db, _clock).PlaceAsync(
+        return await new OrderPlacement(db, _clock).PlaceAsync(
             new PlaceOrderRequest(
                 requestId ?? Guid.NewGuid(), seed.MenuId, customer, seed.AddressId, [new OrderLine(seed.SaladItemId, 1)],
                 OrderPaymentMethod.Cash, null, seed.OwnerUserId)
@@ -116,7 +116,7 @@ public sealed class FinishedMenuTests(PostgresFixture fixture)
     private async Task<OrderResult> ChangeAsync(OrderSeed seed, long order, int qty)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        return await new OrderService(db, _clock).ChangeAsync(
+        return await new OrderChanges(db, _clock).ChangeAsync(
             order, new ChangeOrderRequest(seed.AddressId, [new OrderLine(seed.SaladItemId, qty)], OrderPaymentMethod.Cash, null), Ct,
             allowClosedMenu: true, actorUserId: seed.OwnerUserId);
     }
@@ -124,6 +124,6 @@ public sealed class FinishedMenuTests(PostgresFixture fixture)
     private async Task<OrderResult> CancelAsync(OrderSeed seed, long order)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        return await new OrderService(db, _clock).CancelAsync(order, Ct, allowClosedMenu: true, actorUserId: seed.OwnerUserId);
+        return await new OrderCancellation(db, _clock).CancelAsync(order, Ct, allowClosedMenu: true, actorUserId: seed.OwnerUserId);
     }
 }

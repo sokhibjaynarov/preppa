@@ -80,7 +80,7 @@ public sealed class CourierCashInvariantTests(PostgresFixture fixture)
                 else
                 {
                     op = "cancel";
-                    var result = await new OrderService(db, world.Clock).CancelAsync(orderId, Ct, allowClosedMenu: true, actorUserId: world.Seed.OwnerUserId);
+                    var result = await new OrderCancellation(db, world.Clock).CancelAsync(orderId, Ct, allowClosedMenu: true, actorUserId: world.Seed.OwnerUserId);
                     Assert.Null(result.Error);
                 }
             }

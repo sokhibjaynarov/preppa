@@ -34,7 +34,7 @@ public sealed class CustomerDebtTests(PostgresFixture fixture)
         var dropped = await DebtSeed.PlaceAsync(fixture, seed, _clock, later, seed.Customers[4], [new(laterSalad, 1)], OrderPaymentMethod.Card, Ct);
         await using (var db = fixture.CreateContext(seed.CookId))
         {
-            Assert.Null((await new OrderService(db, _clock).CancelAsync(dropped.Id, Ct)).Error);
+            Assert.Null((await new OrderCancellation(db, _clock).CancelAsync(dropped.Id, Ct)).Error);
         }
 
         _clock.Now = seed.DeadlineAt.AddSeconds(1);
@@ -47,7 +47,7 @@ public sealed class CustomerDebtTests(PostgresFixture fixture)
 
         await using (var db = fixture.CreateContext(seed.CookId))
         {
-            Assert.Null((await new OrderService(db, _clock).CancelAsync(cancelled.Id, Ct, allowClosedMenu: true)).Error);
+            Assert.Null((await new OrderCancellation(db, _clock).CancelAsync(cancelled.Id, Ct, allowClosedMenu: true)).Error);
         }
 
         // Another cook's customer with a debt must not show up.

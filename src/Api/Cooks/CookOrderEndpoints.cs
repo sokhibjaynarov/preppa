@@ -135,7 +135,8 @@ public sealed record MenuOrdersResponse(List<CookOrderDetail> Orders, List<DishT
 
 /// <summary>
 /// Live orders of a menu (SPEC "Oshpaz paneli" 5) and phone orders the cook adds, changes or cancels on a customer's
-/// behalf. Every change goes through <see cref="OrderService"/>, under the same rules as the customer's own orders
+/// behalf. Every change goes through <see cref="OrderPlacement"/>, <see cref="OrderChanges"/>,
+/// <see cref="OrderCancellation"/> or <see cref="OrderHandOver"/>, under the same rules as the customer's own orders
 /// (deadline, portion limits, one live order per customer and menu, idempotent client_request_id).
 /// Step 7: a menu past its deadline that the job has not closed yet is closed first (<see cref="DueMenus"/>).
 /// After the close the cook may still add a late phone order (charged at once, the cook gets a
@@ -202,7 +203,7 @@ public static class CookOrderEndpoints
     }
 
     private static async Task<Results<Created<PlacedOrderResponse>, Ok<PlacedOrderResponse>, NotFound, ProblemHttpResult>> PlaceAsync(
-        long id, CookPlaceOrderRequest request, ClaimsPrincipal user, PreppaDbContext db, OrderService orders,
+        long id, CookPlaceOrderRequest request, ClaimsPrincipal user, PreppaDbContext db, OrderPlacement orders,
         CookNotifications notifications, DueMenus dueMenus, AfterCommit afterCommit, CookViewer viewer, TimeProvider time,
         CancellationToken cancellationToken)
     {
@@ -248,7 +249,7 @@ public static class CookOrderEndpoints
     /// paid by a confirmed receipt: with what comes back to them, if the new total is lower.
     /// </summary>
     private static async Task<Results<Ok<PlacedOrderResponse>, NotFound, ProblemHttpResult>> ChangeAsync(
-        long id, CookChangeOrderRequest request, ClaimsPrincipal user, PreppaDbContext db, OrderService orders, BotTexts texts,
+        long id, CookChangeOrderRequest request, ClaimsPrincipal user, PreppaDbContext db, OrderChanges orders, BotTexts texts,
         BotOutbox outbox, DueMenus dueMenus, AfterCommit afterCommit, CookViewer viewer, TimeProvider time, CancellationToken cancellationToken)
     {
         if (await db.Orders.Where(order => order.Id == id).Select(order => (long?)order.MenuId).FirstOrDefaultAsync(cancellationToken) is long menuId)
@@ -286,7 +287,7 @@ public static class CookOrderEndpoints
     }
 
     private static async Task<Results<Ok<PlacedOrderResponse>, NotFound, ProblemHttpResult>> CancelAsync(
-        long id, ClaimsPrincipal user, HttpContext http, PreppaDbContext db, OrderService orders, BotTexts texts, BotOutbox outbox,
+        long id, ClaimsPrincipal user, HttpContext http, PreppaDbContext db, OrderCancellation orders, BotTexts texts, BotOutbox outbox,
         DueMenus dueMenus, AfterCommit afterCommit, CookViewer viewer, TimeProvider time, CancellationToken cancellationToken)
     {
         if (await db.Orders.Where(order => order.Id == id).Select(order => (long?)order.MenuId).FirstOrDefaultAsync(cancellationToken) is long menuId)
@@ -336,7 +337,7 @@ public static class CookOrderEndpoints
     /// nothing). 409 <c>order_not_pickup</c> / <c>order_not_preparing</c> (before the close).
     /// </summary>
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> ReadyAsync(
-        long id, PreppaDbContext db, OrderService orders, BotTexts texts, BotOutbox outbox, AfterCommit afterCommit, CancellationToken cancellationToken)
+        long id, PreppaDbContext db, OrderHandOver orders, BotTexts texts, BotOutbox outbox, AfterCommit afterCommit, CancellationToken cancellationToken)
     {
         var result = await orders.MarkReadyAsync(id, cancellationToken, (order, _, ct) => TellCustomerReadyAsync(db, texts, outbox, order, ct));
         if (result.Error is not null)
@@ -350,7 +351,7 @@ public static class CookOrderEndpoints
 
     /// <summary>"Berildi": a pickup or taxi order is handed over. A delivery is marked by the courier's list (409 <c>order_needs_courier</c>).</summary>
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> CompleteAsync(
-        long id, OrderService orders, CancellationToken cancellationToken)
+        long id, OrderHandOver orders, CancellationToken cancellationToken)
     {
         var result = await orders.CompleteAsync(id, cancellationToken);
         return result.Error is not null ? Problem(result) : TypedResults.NoContent();
@@ -549,7 +550,7 @@ public static class CookOrderEndpoints
                     row.order.Subtotal, row.order.DeliveryFee, row.order.Discount, row.order.Total, row.order.PaymentMethod,
                     row.order.PaidStatus, row.order.Comment, row.order.CreatedAt, paid.GetValueOrDefault(row.order.Id),
                     receipts.TryGetValue(row.order.Id, out var receipt) ? receipt.Status : null,
-                    // As OrderService.CancelAsync refunds it before the close: confirmed, never written as a payment.
+                    // As OrderCancellation refunds it before the close: confirmed, never written as a payment.
                     receipt is { Status: ReceiptStatus.Confirmed, PaymentId: null, ConfirmedAmount: > 0 } && paid.GetValueOrDefault(row.order.Id) == 0
                         && row.order.Status != OrderStatus.Cancelled
                         ? receipt.ConfirmedAmount.Value

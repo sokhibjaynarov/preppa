@@ -31,7 +31,7 @@ internal static class OrderLineRows
                 from set in sets.DefaultIfEmpty()
                 select new { item, menuItem.DishId, menuItem.SetId, Name = dish != null ? dish.Name : set!.Name })
             .ToListAsync(cancellationToken);
-        var components = await CookMenuEndpoints.ComponentsAsync(
+        var components = await CookMenuView.ComponentsAsync(
             db, [.. rows.Where(row => row.SetId is not null).Select(row => row.item.MenuItemId).Distinct()], cancellationToken);
         var lineIds = rows.Select(row => row.item.Id).ToList();
         var bonuses = (await db.OrderItemBonuses.AsNoTracking().Where(copy => lineIds.Contains(copy.OrderItemId))

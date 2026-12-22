@@ -25,7 +25,7 @@ public sealed class CookReportsSalesTests(PostgresFixture fixture)
         var cancelled = await ReportSeed.OrderAsync(fixture, seed, clock, monday.MenuId, seed.Customers[2], Ct, plov: 3, itemPlov: monday.PlovItemId);
         await using (var db = fixture.CreateContext(seed.CookId))
         {
-            Assert.Null((await new OrderService(db, clock).CancelAsync(cancelled.Id, Ct)).Error);
+            Assert.Null((await new OrderCancellation(db, clock).CancelAsync(cancelled.Id, Ct)).Error);
         }
 
         var wednesday = await ReportSeed.MenuAsync(fixture, seed, clock, Monday.AddDays(2), Ct);
