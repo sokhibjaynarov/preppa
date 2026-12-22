@@ -883,6 +883,7 @@ export const en: Record<MessageKey, string> = {
   orderFormFulfillment: "How do they get it?",
   orderFormManualFee: "Delivery fee (UZS)",
   orderFormManualFeeHint: "The address has no map point: enter the fee yourself.",
+  orderFeeUnknown: "Delivery: the fee can't be counted",
   custDistanceKm: "{km} km away",
   sectionBonuses: "Bonuses",
   addBonus: "Add bonus",

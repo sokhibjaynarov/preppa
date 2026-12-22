@@ -50,11 +50,11 @@ export function Section({ title, children, labelled = false, id }: { title?: str
  * at the bottom, above the home indicator, over a hairline. The screen has no tab bar then, and `main`'s bottom padding
  * keeps the last field clear of the bar. With `onClick` it is a plain button, else the form's submit.
  */
-export function SaveBar({ children, busy, onClick }: { children: ReactNode; busy?: boolean; onClick?: () => void }) {
+export function SaveBar({ children, busy, onClick, ref }: { children: ReactNode; busy?: boolean; onClick?: () => void; ref?: Ref<HTMLButtonElement> }) {
   return (
     <div className="fixed inset-x-0 bottom-0 z-20 border-t border-tg-line bg-tg-bg px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
       <div className="mx-auto max-w-160">
-        <Button variant="primary" type={onClick ? 'button' : 'submit'} onClick={onClick} busy={busy}>
+        <Button ref={ref} variant="primary" type={onClick ? 'button' : 'submit'} onClick={onClick} busy={busy}>
           {children}
         </Button>
       </div>
@@ -295,6 +295,67 @@ export function Alert({ text, onRetry }: { text: string; onRetry?: () => void })
 }
 
 /**
+ * The question of `Confirm`, for a screen that asks before its own save button does the work: `useSwapFocus(asking)` gives
+ * `safe` (the first answer, which takes the focus) and the ref of that button. Escape is "no".
+ */
+export function Question({
+  label,
+  confirmLabel,
+  hint,
+  onConfirm,
+  onCancel,
+  busy,
+  danger = false,
+  safe,
+}: {
+  label: string
+  confirmLabel: string
+  hint?: string
+  onConfirm: () => void
+  onCancel: () => void
+  busy?: boolean
+  danger?: boolean
+  safe: Ref<HTMLButtonElement>
+}) {
+  const question = useHeadingFallback<HTMLDivElement>()
+  const hintId = useId()
+  const confirm = () => {
+    // The button is disabled while it works, and a disabled button loses the focus to the page start.
+    question.current?.focus()
+    onConfirm()
+  }
+
+  return (
+    <div
+      ref={question}
+      tabIndex={-1}
+      className={`grid gap-2 rounded-control p-3 ${danger ? 'bg-tg-danger/10' : 'bg-tg-button/10'}`}
+      role="group"
+      aria-label={label}
+      aria-describedby={hint ? hintId : undefined}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') onCancel()
+      }}
+    >
+      {hint && (
+        <p id={hintId} className="text-sm">
+          {hint}
+        </p>
+      )}
+      <div className={`grid grid-cols-2 ${rowGap}`}>
+        {/* "Yo'q", not "Bekor": next to "Ha, bekor qilish" that would read as the same answer. */}
+        <Button ref={safe} onClick={onCancel}>
+          {t('no')}
+        </Button>
+        <Button variant={danger ? 'danger' : 'primary'} onClick={confirm} busy={busy}>
+          {confirmLabel}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/**
  * Two-step confirmation for a destructive or irreversible action (`tone="neutral"`: irreversible but not destructive, e.g. a
  * message to the customer). The question opens in the button's place, on its safe answer, which comes first; closed without
  * an answer (Escape too), the focus is back on the button.
@@ -322,8 +383,6 @@ export function Confirm({
 }) {
   const [asking, setAsking] = useState(false)
   const { opener, inside } = useSwapFocus<HTMLButtonElement>(asking)
-  const question = useHeadingFallback<HTMLDivElement>()
-  const hintId = useId()
   const danger = tone === 'danger'
   if (!asking) {
     return compactLabel ? (
@@ -337,39 +396,17 @@ export function Confirm({
     )
   }
 
-  const confirm = () => {
-    // The button is disabled while it works, and a disabled button loses the focus to the page start.
-    question.current?.focus()
-    onConfirm()
-  }
-
   return (
-    <div
-      ref={question}
-      tabIndex={-1}
-      className={`grid gap-2 rounded-control p-3 ${danger ? 'bg-tg-danger/10' : 'bg-tg-button/10'}`}
-      role="group"
-      aria-label={label}
-      aria-describedby={hint ? hintId : undefined}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') setAsking(false)
-      }}
-    >
-      {hint && (
-        <p id={hintId} className="text-sm">
-          {hint}
-        </p>
-      )}
-      <div className={`grid grid-cols-2 ${rowGap}`}>
-        {/* "Yo'q", not "Bekor": next to "Ha, bekor qilish" that would read as the same answer. */}
-        <Button ref={inside} onClick={() => setAsking(false)}>
-          {t('no')}
-        </Button>
-        <Button variant={danger ? 'danger' : 'primary'} onClick={confirm} busy={busy}>
-          {confirmLabel}
-        </Button>
-      </div>
-    </div>
+    <Question
+      label={label}
+      confirmLabel={confirmLabel}
+      hint={hint}
+      onConfirm={onConfirm}
+      onCancel={() => setAsking(false)}
+      busy={busy}
+      danger={danger}
+      safe={inside}
+    />
   )
 }
 

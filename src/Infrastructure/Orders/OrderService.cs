@@ -163,10 +163,17 @@ public sealed record OrderResult
     /// <summary>Placed or cancelled on a closed menu (after the deadline summary): the cook gets a separate note.</summary>
     public bool AfterClose { get; init; }
 
-    /// <summary>A change after the close (step 10): the order's total before it (the customer is told old → new).</summary>
+    /// <summary>
+    /// The order's total before a change the customer is told about (old → new) when it moves it: one after the close
+    /// (step 10), and one before it of an order whose card receipt the cook confirmed. Null: nobody is told.
+    /// </summary>
     public long? PreviousTotal { get; init; }
 
-    /// <summary>Given back to the customer by this cancel or edit (a <c>refund</c> ledger entry); 0 when nothing was paid over the total.</summary>
+    /// <summary>
+    /// Goes back to the customer with this cancel or edit; 0 when nothing was paid over the total. After the close it is
+    /// this one's <c>refund</c> ledger entry; before it, all that a confirmed receipt covers over the new total (the close
+    /// writes the payment and the refund).
+    /// </summary>
     public long Refunded { get; init; }
 
     /// <summary>"Tayyor"/"Berildi": false when the order already was (a repeated tap sends nothing).</summary>
@@ -537,19 +544,26 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
             SetDelivery(order, delivery, address);
         }
 
+        var previousTotal = order.Total;
         order.PaymentMethod = request.PaymentMethod;
         order.Comment = NormalizeComment(request.Comment);
         SetAmounts(order, request.Lines, prices, order.DeliveryFee);
 
         // Step 16: a pending receipt stays pending (the cook sees the amount changed) unless the order is no longer paid by
-        // card; a confirmed one keeps the order paid only while its new total is covered (the close writes the payment).
+        // card; a confirmed one keeps the order paid only while its new total is covered. The close writes the payment and
+        // gives back what is over the total: both sides hear that now, with the change that causes it.
+        var result = new OrderResult { Order = order };
         if (receipt?.Status == ReceiptStatus.Pending && order.PaymentMethod != OrderPaymentMethod.Card)
         {
             PaymentReceipts.RejectBySystem(receipt, clock.GetUtcNow());
         }
-        else if (receipt?.Status == ReceiptStatus.Confirmed)
+        else if (receipt is { Status: ReceiptStatus.Confirmed, ConfirmedAmount: { } covered })
         {
-            order.PaidStatus = order.Total > receipt.ConfirmedAmount ? PaidStatus.Unpaid : PaidStatus.Paid;
+            order.PaidStatus = order.Total > covered ? PaidStatus.Unpaid : PaidStatus.Paid;
+            if (order.Total != previousTotal)
+            {
+                result = result with { PreviousTotal = previousTotal, Refunded = Math.Max(0, covered - order.Total) };
+            }
         }
 
         var deltas = oldItems.Select(item => (item.MenuItemId, Qty: -item.Qty))
@@ -570,7 +584,6 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
         await AddLinesAsync(order, request.Lines, prices, kept, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
 
-        var result = new OrderResult { Order = order };
         if (beforeCommit is not null)
         {
             await beforeCommit(order, result, cancellationToken);

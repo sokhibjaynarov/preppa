@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Preppa.Api.Cooks;
 using Preppa.Api.Customers;
@@ -21,11 +22,12 @@ public sealed class ReceiptDecisionTests(ApiPostgresFixture fixture)
         paymentMethod = payment,
     };
 
-    private static object CookChange(ReceiptWorld w, int plov) => new
+    private static object CookChange(ReceiptWorld w, int plov, string? comment = null) => new
     {
         addressId = w.World.AddressId,
         items = new[] { new { menuItemId = w.World.PlovItemId, qty = plov } },
         paymentMethod = "card",
+        comment,
     };
 
     [Fact]
@@ -106,6 +108,51 @@ public sealed class ReceiptDecisionTests(ApiPostgresFixture fixture)
         Assert.Equal(0, await w.BalanceAsync());
         Assert.Equal(PaidStatus.Paid, (await w.OrderRowAsync()).PaidStatus);
     }
+
+    [Fact]
+    public async Task CookChangesAConfirmedOrderBeforeTheClose_TheCustomerHearsTheNewSum_AndWhatComesBack()
+    {
+        using var w = await ReceiptWorld.CreateAsync(fixture);
+        var receipt = await w.UploadOkAsync();
+        (await w.ConfirmAsync(receipt.Id)).Dispose();
+        var seen = (await w.CustomerMessagesAsync()).Count;
+
+        Assert.Equal((35_000L, 30_000L), await ChangeByCookAsync(w, CookChange(w, 1)));
+        Assert.EndsWith("o'zgartirdi: Plov × 1. Summa: 65 000 so'm → 35 000 so'm.\n30 000 so'm sizga qaytariladi.", Assert.Single(await TextsAfterAsync(w, seen)), StringComparison.Ordinal);
+        Assert.Empty(await w.LedgerAsync()); // the close writes the payment and the refund
+
+        // The same sum: nothing more comes back, and there is nothing to tell.
+        Assert.Equal((35_000L, 0L), await ChangeByCookAsync(w, CookChange(w, 1, "Piyozsiz")));
+        Assert.Single(await TextsAfterAsync(w, seen));
+
+        // The last thing the customer read must not stay "30 000 so'm comes back" once it does not.
+        Assert.Equal((95_000L, 0L), await ChangeByCookAsync(w, CookChange(w, 3)));
+        var texts = await TextsAfterAsync(w, seen);
+        Assert.Equal(2, texts.Count);
+        Assert.EndsWith("Plov × 3. Summa: 35 000 so'm → 95 000 so'm.", texts[1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CookChangesAnOrderBeforeTheClose_WithNoConfirmedReceipt_TellsNobody()
+    {
+        using var w = await ReceiptWorld.CreateAsync(fixture);
+        Assert.Equal((95_000L, 0L), await ChangeByCookAsync(w, CookChange(w, 3)));
+        await w.UploadOkAsync();
+        Assert.Equal((35_000L, 0L), await ChangeByCookAsync(w, CookChange(w, 1)));
+
+        Assert.Empty(await w.CustomerMessagesAsync());
+    }
+
+    private static async Task<(long Total, long Refunded)> ChangeByCookAsync(ReceiptWorld w, object change)
+    {
+        using var response = await w.CookClient.PutAsJsonAsync($"/api/cook/orders/{w.OrderId}", change, CookApi.Json, Ct);
+        var body = await CustomerApi.ReadAsync<PlacedOrderResponse>(w.Services, response);
+        return (body.Order.Total, body.Refunded);
+    }
+
+    /// <summary>The bot messages the customer got after the first <paramref name="seen"/> ones, as they read them.</summary>
+    private static async Task<List<string>> TextsAfterAsync(ReceiptWorld w, int seen) =>
+        [.. (await w.CustomerMessagesAsync()).Skip(seen).Select(payload => JsonNode.Parse(payload)!["text"]!.GetValue<string>())];
 
     [Fact]
     public async Task CookGrowsAConfirmedOrder_TheDifferenceStaysOwed()

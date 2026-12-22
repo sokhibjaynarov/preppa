@@ -1,0 +1,224 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import { ApiError } from '../api/client.ts'
+import type { Address, Customer, DeliveryTerms, Menu, Order, PersonalAddress } from '../api/types.ts'
+import { cookTerms, menu } from '../test/fixtures.ts'
+import { fakeApi } from '../test/fakeApi.ts'
+import { renderCook } from '../test/renderCook.tsx'
+
+const blank = { addressText: null, entrance: null, floor: null, apartment: null, landmark: null, note: null }
+const itPark: Address = { id: 3, name: 'IT Park', lat: 41.3385, lng: 69.3342, ...blank, contactName: null, contactPhone: null, active: true }
+const dilnoza: Customer = { id: 21, userId: 1, firstName: 'Dilnoza', phone: '+998901112233', addressId: 3, managedByCook: false }
+const jasur: Customer = { id: 22, userId: 2, firstName: 'Jasur', phone: '+998902223344', addressId: 40, managedByCook: true }
+/** Jasur's home, typed by the cook: no map point. */
+const jasurHome: PersonalAddress = { id: 40, cookCustomerId: 22, name: 'Uy', lat: null, lng: null, ...blank, addressText: 'Chilonzor 9, 14-uy', active: true }
+
+const open = menu({ status: 'open', deadlineAt: '2099-01-01T06:00:00Z' })
+const closed = menu({ status: 'closed', deadlineAt: '2026-12-05T06:00:00Z' })
+const byKm = cookTerms({ mode: 'distance', baseFee: 10_000, perKmFee: 2_000, kitchen: { lat: 41.3111, lng: 69.2797 } })
+
+const order: Order = {
+  id: 31, menuId: 5, customerId: 21, customerName: 'Dilnoza', customerPhone: '+998901112233', addressId: 3, addressName: 'IT Park',
+  address: { kind: 'shared', name: 'IT Park', lat: 41.3385, lng: 69.3342, ...blank },
+  status: 'accepted', items: [{ menuItemId: 11, name: 'Plov', qty: 2, unitPrice: 30_000, lineTotal: 60_000 }],
+  subtotal: 60_000, deliveryFee: 5_000, discount: 0, total: 65_000, paymentMethod: 'cash', paidStatus: 'unpaid', comment: null,
+  createdAt: '2026-12-05T04:00:00Z', paid: 0, fulfillment: 'delivery', deliveryKm: null, customerPaysDriver: false, readyAt: null,
+}
+
+/** The form of a new order, or of `edit`; the two customers above and what they need. */
+function openForm({ terms = cookTerms(), on = open, edit, routes = {} }: { terms?: DeliveryTerms; on?: Menu; edit?: Order; routes?: Record<string, unknown> } = {}) {
+  const { api, calls } = fakeApi({
+    'GET /api/cook/menus/5': on,
+    'GET /api/cook/customers': [dilnoza, jasur],
+    'GET /api/cook/addresses': [itPark],
+    'GET /api/cook/delivery': terms,
+    'GET /api/cook/customers/21/addresses': [],
+    'GET /api/cook/customers/22/addresses': [jasurHome],
+    'GET /api/cook/menus/5/orders': { orders: [edit ?? order], dishes: [], addresses: [] },
+    'POST /api/cook/menus/5/orders': { order },
+    'PUT /api/cook/orders/31': { order },
+    ...routes,
+  })
+  renderCook(api, edit ? { name: 'order-edit', menuId: 5, orderId: edit.id } : { name: 'order-new', menuId: 5 })
+  const sent = () => calls.filter((call) => call.path.startsWith('/api/cook/menus/5/orders') || call.path.startsWith('/api/cook/orders/')).filter((call) => call.method !== 'GET')
+  return { calls, sent }
+}
+
+async function type(user: ReturnType<typeof userEvent.setup>, field: HTMLElement, text: string) {
+  await user.clear(field)
+  if (text) await user.type(field, text)
+}
+
+const save = () => screen.getByRole('button', { name: 'Buyurtmani saqlash' })
+
+describe('what the order costs', () => {
+  it('the delivery fee has its own line and is in the total', async () => {
+    const user = userEvent.setup()
+    openForm()
+    await user.selectOptions(await screen.findByLabelText('Mijoz'), '21')
+    await type(user, screen.getByLabelText('Plov soni'), '2')
+
+    expect(screen.getByText("Taomlar: 60 000 so'm")).toBeInTheDocument()
+    expect(screen.getByText("Yetkazish: 5 000 so'm")).toBeInTheDocument()
+    expect(screen.getByText("Jami: 65 000 so'm")).toBeInTheDocument()
+  })
+
+  it("by distance: the km from the kitchen to the address, and free once the cook's condition is met", async () => {
+    const user = userEvent.setup()
+    openForm({ terms: { ...byKm, freeFromPortions: 3 } })
+    await user.selectOptions(await screen.findByLabelText('Mijoz'), '21')
+    await type(user, screen.getByLabelText('Plov soni'), '2')
+
+    expect(screen.getByText("Yetkazish: 5,5 km · 21 000 so'm")).toBeInTheDocument()
+    expect(screen.getByText("Jami: 81 000 so'm")).toBeInTheDocument()
+
+    await type(user, screen.getByLabelText('Plov soni'), '3')
+    expect(screen.getByText('Yetkazish: bepul')).toBeInTheDocument()
+    expect(screen.getByText("Jami: 90 000 so'm")).toBeInTheDocument()
+  })
+
+  it('an address without a map point: the line says it cannot be counted until the cook types the fee', async () => {
+    const user = userEvent.setup()
+    const { sent } = openForm({ terms: byKm })
+    await user.selectOptions(await screen.findByLabelText('Mijoz'), '22')
+    await type(user, screen.getByLabelText('Plov soni'), '1')
+
+    expect(await screen.findByText("Yetkazish: narxini hisoblab bo'lmaydi")).toBeInTheDocument()
+    expect(screen.queryByText(/^Jami:/)).not.toBeInTheDocument()
+
+    await type(user, screen.getByLabelText("Yetkazish narxi (so'm)"), '12000')
+    expect(screen.getByText("Yetkazish: 12 000 so'm")).toBeInTheDocument()
+    expect(screen.getByText("Jami: 42 000 so'm")).toBeInTheDocument()
+    await user.click(save())
+    expect(sent()[0]).toMatchObject({ method: 'POST', body: { cookCustomerId: 22, addressId: 40, deliveryFee: 12_000 } })
+  })
+
+  it('says that the address is too far, and shows no total for an order the server refuses', async () => {
+    const user = userEvent.setup()
+    openForm({ terms: { ...byKm, maxRadiusKm: 5 } })
+    await user.selectOptions(await screen.findByLabelText('Mijoz'), '21')
+
+    expect(screen.getByText('Bu manzil yetkazish hududidan tashqarida')).toBeInTheDocument()
+    expect(screen.queryByText(/^Jami:/)).not.toBeInTheDocument()
+  })
+
+  it("an edited order keeps its fee until its lines change; then today's terms price it", async () => {
+    const user = userEvent.setup()
+    openForm({ terms: cookTerms({ fixedFee: 8_000 }), edit: order })
+
+    expect(await screen.findByText("Yetkazish: 5 000 so'm")).toBeInTheDocument()
+    expect(screen.getByText("Jami: 65 000 so'm")).toBeInTheDocument()
+    await type(user, screen.getByLabelText('Plov soni'), '3')
+    expect(screen.getByText("Yetkazish: 8 000 so'm")).toBeInTheDocument()
+    expect(screen.getByText("Jami: 98 000 so'm")).toBeInTheDocument()
+  })
+
+  it('after the close the fee and an old discount stay in the total', async () => {
+    const user = userEvent.setup()
+    openForm({ terms: cookTerms({ fixedFee: 8_000 }), on: closed, edit: { ...order, status: 'preparing', discount: 2_000, total: 63_000 } })
+
+    expect(await screen.findByText("Chegirma: 2 000 so'm")).toBeInTheDocument()
+    await type(user, screen.getByLabelText('Plov soni'), '3')
+    expect(screen.getByText("Yetkazish: 5 000 so'm")).toBeInTheDocument()
+    expect(screen.getByText("Jami: 93 000 so'm")).toBeInTheDocument()
+    expect(screen.getByText("Farq: +30 000 so'm")).toBeInTheDocument()
+  })
+
+  it('a taxi: the cook reads who pays the driver', async () => {
+    const user = userEvent.setup()
+    openForm({ terms: cookTerms({ mode: 'taxi', freeFromPortions: 2 }) })
+    await user.selectOptions(await screen.findByLabelText('Mijoz'), '21')
+    await type(user, screen.getByLabelText('Plov soni'), '1')
+    expect(screen.getByText("Mijoz haydovchiga to'laydi")).toBeInTheDocument()
+    expect(screen.getByText("Jami: 30 000 so'm")).toBeInTheDocument()
+
+    await type(user, screen.getByLabelText('Plov soni'), '2')
+    expect(screen.getByText("Bepul — taksini siz to'laysiz")).toBeInTheDocument()
+  })
+})
+
+describe('an order made smaller after its card receipt was confirmed, before the close', () => {
+  const paid: Order = { ...order, paymentMethod: 'card', paidStatus: 'paid', receipt: 'confirmed', receiptPaid: 65_000 }
+
+  it('asks first: the cook reads what goes back to the customer', async () => {
+    const user = userEvent.setup()
+    const { sent } = openForm({ edit: paid })
+    await type(user, await screen.findByLabelText('Plov soni'), '1')
+    await user.click(save())
+
+    expect(sent()).toHaveLength(0)
+    const question = screen.getByRole('group', { name: 'Buyurtmani saqlash' })
+    expect(question).toHaveTextContent("30 000 so'm mijozga qaytariladi.")
+    // The safe answer comes first and has the focus.
+    expect(within(question).getAllByRole('button').map((button) => button.textContent)).toEqual(["Yo'q", 'Ha, saqlash'])
+    expect(within(question).getByRole('button', { name: "Yo'q" })).toHaveFocus()
+
+    await user.click(within(question).getByRole('button', { name: 'Ha, saqlash' }))
+    await waitFor(() => expect(sent()).toHaveLength(1))
+    expect(sent()[0]).toMatchObject({ method: 'PUT', body: { items: [{ menuItemId: 11, qty: 1 }] } })
+  })
+
+  it("«Yo'q» saves nothing and gives the save button back", async () => {
+    const user = userEvent.setup()
+    const { sent } = openForm({ edit: paid })
+    await type(user, await screen.findByLabelText('Plov soni'), '1')
+    await user.click(save())
+    await user.click(screen.getByRole('button', { name: "Yo'q" }))
+
+    expect(screen.queryByRole('group', { name: 'Buyurtmani saqlash' })).not.toBeInTheDocument()
+    expect(save()).toHaveFocus()
+    expect(sent()).toHaveLength(0)
+  })
+
+  it('an edit that changes the sum takes the question away and leaves the field its focus', async () => {
+    const user = userEvent.setup()
+    openForm({ edit: paid })
+    const plov = await screen.findByLabelText('Plov soni')
+    await type(user, plov, '1')
+    await user.click(save())
+    expect(screen.getByText("30 000 so'm mijozga qaytariladi.")).toBeInTheDocument()
+
+    await type(user, plov, '2')
+    expect(screen.queryByText(/mijozga qaytariladi/)).not.toBeInTheDocument()
+    expect(plov).toHaveFocus()
+
+    // The same sum again is a new question: it opens when the cook saves, not while they type.
+    await type(user, plov, '1')
+    expect(screen.queryByText(/mijozga qaytariladi/)).not.toBeInTheDocument()
+  })
+
+  it('a save that leaves the sum as it was asks nothing', async () => {
+    const user = userEvent.setup()
+    // Made smaller once already: 35 000 of the 65 000 the receipt covers.
+    const smaller: Order = { ...paid, items: [{ ...paid.items[0]!, qty: 1, lineTotal: 30_000 }], subtotal: 30_000, total: 35_000 }
+    const { sent } = openForm({ edit: smaller })
+    await user.type(await screen.findByLabelText('Izoh'), 'Piyozsiz')
+    await user.click(save())
+
+    await waitFor(() => expect(sent()).toHaveLength(1))
+  })
+})
+
+describe('the reads the form stands on', () => {
+  it("without the cook's terms there is no form that could name a wrong sum: one alert with a retry", async () => {
+    const user = userEvent.setup()
+    let up = false
+    openForm({
+      routes: {
+        'GET /api/cook/delivery': () => {
+          if (!up) throw new ApiError(500, {})
+          return cookTerms()
+        },
+      },
+    })
+
+    const retry = await screen.findByRole('button', { name: 'Qaytadan urinish' })
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(screen.queryByText('Yuklanmoqda…')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Mijoz')).not.toBeInTheDocument()
+    up = true
+    await user.click(retry)
+    expect(await screen.findByLabelText('Mijoz')).toBeInTheDocument()
+  })
+})

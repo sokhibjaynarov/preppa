@@ -881,6 +881,7 @@ export const uz = {
   orderFormFulfillment: "Qanday oladi?",
   orderFormManualFee: "Yetkazish narxi (so'm)",
   orderFormManualFeeHint: "Manzil xaritada belgilanmagan: narxni o'zingiz kiriting.",
+  orderFeeUnknown: "Yetkazish: narxini hisoblab bo'lmaydi",
   custDistanceKm: "{km} km",
   sectionBonuses: "Bonuslar",
   addBonus: "Bonus qo'shish",

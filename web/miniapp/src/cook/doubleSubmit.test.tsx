@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { menu, plov } from '../test/fixtures.ts'
+import { cookTerms, menu, plov } from '../test/fixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCook } from '../test/renderCook.tsx'
 
@@ -60,6 +60,7 @@ describe('A second tap while saving creates nothing twice', () => {
       'GET /api/cook/menus/5': open,
       'GET /api/cook/customers': [{ id: 21, userId: 1, firstName: 'Dilnoza', phone: null, addressId: 3 }],
       'GET /api/cook/addresses': [address],
+      'GET /api/cook/delivery': cookTerms(),
       'POST /api/cook/menus/5/orders': () => answer.promise,
     })
 

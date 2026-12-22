@@ -883,6 +883,7 @@ export const ru: Record<MessageKey, string> = {
   orderFormFulfillment: "Как получит?",
   orderFormManualFee: "Стоимость доставки (сум)",
   orderFormManualFeeHint: "Адрес не отмечен на карте: укажите цену сами.",
+  orderFeeUnknown: "Доставка: стоимость не посчитать",
   custDistanceKm: "{km} км",
   sectionBonuses: "Бонусы",
   addBonus: "Добавить бонус",

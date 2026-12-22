@@ -1,17 +1,22 @@
 import { useEffect, useState } from 'react'
 import { ApiError, refusedWith } from '../../api/client.ts'
-import type { Customer, Menu, Order, PaymentMethod, PersonalAddress, PlacedOrder } from '../../api/types.ts'
+import type { Address, Customer, DeliveryTerms, Menu, Order, PaymentMethod, PersonalAddress, PlacedOrder } from '../../api/types.ts'
+import { isPriced, km as kmText } from '../../delivery/terms.ts'
+import type { DeliveryQuote } from '../../delivery/terms.ts'
 import { money } from '../../format.ts'
 import { componentsText } from '../../ui/sets.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
-import { Alert, SaveBar, Button, Confirm, ErrorText, Field, FieldRow, Loading, Screen, Section, Segmented, Select, Status, TextArea } from '../../ui/ui.tsx'
+import { Alert, SaveBar, Button, Confirm, ErrorText, Field, FieldRow, LoadError, Loading, Question, Screen, Section, Segmented, Select, Status, TextArea } from '../../ui/ui.tsx'
 import { placeName } from '../../ui/address.ts'
-import { toNumber } from '../../ui/helpers.ts'
+import { numberProblem } from '../../ui/checks.ts'
+import { useSwapFocus } from '../../ui/focus.ts'
+import { readFailed, toNumber } from '../../ui/helpers.ts'
 import { CookBonusLine } from '../../ui/bonus.tsx'
 import { countBonuses } from '../../ui/bonusText.ts'
-import { rowGap } from '../../ui/tokens.ts'
 import { useImpersonation } from '../impersonation.ts'
+import { limits } from '../limits.ts'
+import { orderDelivery, orderKm, typesFee } from '../orderDelivery.ts'
 import { keys, useAddresses, useCustomerAddresses, useCustomers, useDeliveryTerms, useMenu, useMenuOrders, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
@@ -100,19 +105,53 @@ function NewCustomerAddress({ customerId, onAdded }: { customerId: number; onAdd
   )
 }
 
+/** The delivery on its own line, as in the customer's cart; one that cannot be counted (yet) says so, and has no total. */
+function DeliveryLine({ delivery, byDistance }: { delivery: DeliveryQuote | null; byDistance: boolean }) {
+  if (delivery?.taxi) {
+    return (
+      <>
+        <p>{t('orderTaxi')}</p>
+        <p className="text-[13px]">{t(delivery.customerPaysDriver ? 'orderTaxiCustomerPays' : 'orderTaxiCookPays')}</p>
+      </>
+    )
+  }
+  switch (delivery?.kind) {
+    case 'pickup':
+      return <p>{t('custCartPickupFree')}</p>
+    case 'free':
+      return <p className="font-semibold text-success">{t('custCartDeliveryFree')}</p>
+    case 'fee':
+      return (
+        <p>
+          {byDistance && delivery.distanceKm !== null
+            ? t('custCartDeliveryKm', { km: kmText(delivery.distanceKm, true), sum: t('sum', { sum: money(delivery.fee) }) })
+            : t('custDeliveryFee', { sum: money(delivery.fee) })}
+        </p>
+      )
+    case 'outside':
+      return <p className="font-semibold text-tg-danger-ink">{t('code_outside_radius')}</p>
+    case 'pickup_unavailable':
+      return <p className="font-semibold text-tg-danger-ink">{t('code_pickup_unavailable')}</p>
+    default:
+      return <p>{t('orderFeeUnknown')}</p>
+  }
+}
+
 type OrderFormProps = {
   menu: Menu
   customers: Customer[]
+  terms: DeliveryTerms
+  /** The cook's active shared addresses. */
+  addresses: Address[]
   order?: Order
   notice?: 'already_ordered' | 'order_changed'
   /** The server refused the edit because the order is another one by now (409 `order_changed`). */
   onOrderChanged: () => Promise<void>
 }
 
-function OrderForm({ menu, customers, order, notice, onOrderChanged }: OrderFormProps) {
+function OrderForm({ menu, customers, terms, addresses, order, notice, onOrderChanged }: OrderFormProps) {
   const api = useApi()
   const navigation = useNavigation()
-  const addresses = useAddresses()
   // An admin acting as the cook never sees a personal address, so does not write one either (403 impersonation_not_allowed).
   const impersonating = useImpersonation() !== null
   const [requestId, setRequestId] = useState(() => globalThis.crypto.randomUUID())
@@ -122,7 +161,6 @@ function OrderForm({ menu, customers, order, notice, onOrderChanged }: OrderForm
   const all = [...customers, ...added.filter((extra) => !customers.some((customer) => customer.id === extra.id))]
   const [customerId, setCustomerId] = useState(order ? String(order.customerId) : '')
   const [addressId, setAddressId] = useState(order?.addressId != null ? String(order.addressId) : '')
-  const terms = useDeliveryTerms()
   // Step 19: the customer picks the order up (no address), when the cook offers pickup or the order is one already.
   const [pickup, setPickup] = useState(order?.fulfillment === 'pickup')
   const [manualFee, setManualFee] = useState(order && order.fulfillment !== 'pickup' ? String(order.deliveryFee) : '')
@@ -150,17 +188,35 @@ function OrderForm({ menu, customers, order, notice, onOrderChanged }: OrderForm
   const items = sellable
     .map((item) => ({ menuItemId: item.id, qty: toNumber(qty[item.id] ?? '0') ?? 0 }))
     .filter((line) => line.qty > 0)
+  const pickupOffered = terms.pickup.enabled || order?.fulfillment === 'pickup'
+
+  // After the close (step 10): the address is fixed (the route is planned), the difference changes what is unpaid.
+  const afterClose = order !== undefined && (menu.status === 'closed' || menu.status === 'delivered')
+  const subtotal = items.reduce((sum, line) => sum + line.qty * (menu.items.find((item) => item.id === line.menuItemId)?.price ?? 0), 0)
+  // Where the order goes. Nothing chosen on a new one is the customer's own default (the server fills it in); an edited
+  // order goes by its own copy of the address, which may have been changed or removed since.
+  const target = pickup ? null : addressId ? Number(addressId) : order ? null : (customer?.addressId ?? null)
+  const place = target === null ? null : target === order?.addressId ? order.address : ([...(personal.data ?? []), ...addresses].find((address) => address.id === target) ?? null)
+  const typed = toNumber(manualFee)
+  const draft = { pickup, addressId: target, place, lines: items, subtotal, typedFee: numberProblem(typed, { max: limits.fee }) === null ? typed : null }
   // Distance terms and an address without a map point (a phone customer's, typed by the cook): the cook types the fee.
-  const chosenPoint = [...(personal.data ?? []), ...(addresses.data ?? [])].find((address) => String(address.id) === addressId)
-  const needsFee = !pickup && terms.data?.mode === 'distance' && chosenPoint !== undefined && (chosenPoint.lat == null || chosenPoint.lng == null)
-  const pickupOffered = terms.data?.pickup.enabled === true || order?.fulfillment === 'pickup'
+  // One hidden from an admin may be such an address too: the server then asks for the fee, else it counts its own.
+  const kitchenKm = orderKm(terms, draft, order)
+  const needsFee = place !== null && (typesFee(terms, kitchenKm) || (terms.mode === 'distance' && kitchenKm === undefined))
+  // Nothing about the delivery is said before the chosen customer's addresses are here.
+  const delivery = target !== null && place === null && personal.isLoading ? undefined : orderDelivery(terms, draft, order, afterClose)
+  const gross = delivery && isPriced(delivery) ? subtotal + delivery.fee : null
+  // An order from before step 19 may still have a discount: after the close it stays, but never grows.
+  const discount = afterClose && gross !== null ? Math.min(order.discount, gross) : 0
+  const total = gross === null ? null : gross - discount
+
   const fields = {
     addressId: !pickup && addressId ? Number(addressId) : null,
     items,
     paymentMethod: payment,
     comment: comment.trim() || null,
     fulfillment: pickup ? ('pickup' as const) : ('delivery' as const),
-    deliveryFee: needsFee ? toNumber(manualFee) : null,
+    deliveryFee: needsFee ? draft.typedFee : null,
   }
 
   const save = useSave(
@@ -190,25 +246,23 @@ function OrderForm({ menu, customers, order, notice, onOrderChanged }: OrderForm
     if (existing !== null) navigation.replace({ name: 'order-edit', menuId: menu.id, orderId: existing, notice: 'already_ordered' })
   }, [existing, menu.id, navigation])
 
-  // After the close (step 10): the address is fixed (the route is planned), the difference changes what is unpaid.
-  const afterClose = order !== undefined && (menu.status === 'closed' || menu.status === 'delivered')
-  const total = items.reduce((sum, line) => sum + line.qty * (menu.items.find((item) => item.id === line.menuItemId)?.price ?? 0), 0)
   // Cook bonuses: a line the order had keeps its copy; a new line takes the menu row's bonuses (as the server does).
   const bonusCounts = countBonuses(items.map((line) => ({
     qty: line.qty,
     bonuses: order?.items.find((old) => old.menuItemId === line.menuItemId)?.bonuses
       ?? menu.items.find((item) => item.id === line.menuItemId)?.bonuses?.map((bonus) => bonus.name),
   })))
-  // As the server sets it after the close: the delivery fee stays, the discount never grows.
-  const newTotal = afterClose ? total + order.deliveryFee - Math.min(order.discount, total + order.deliveryFee) : 0
-  const delta = afterClose ? newTotal - order.total : 0
-  // No customer credit (owner, 2026-12-05): what was paid over the new total, or all of it on a cancel, goes back.
-  const refundOnSave = afterClose ? Math.max(0, order.paid - newTotal) : 0
-  // Before the close a card receipt the cook confirmed is not in the ledger yet, but a cancel gives it back too (step 16).
-  const refundOnCancel = afterClose ? order.paid : (order?.receiptPaid ?? 0)
-  const [askRefund, setAskRefund] = useState(false)
-  const asking = askRefund && refundOnSave > 0
-  const submit = () => (refundOnSave > 0 && !asking ? setAskRefund(true) : save.mutate(undefined))
+  const delta = afterClose && total !== null ? total - order.total : 0
+  // No customer credit (owner, 2026-12-05): what was paid over the new total, or all of it on a cancel, goes back. Before
+  // the close that is what the card receipt the cook confirmed covers: it is not in the ledger yet (step 16).
+  const covered = afterClose ? order.paid : (order?.receiptPaid ?? 0)
+  const refundOnSave = total !== null && total !== order?.total ? Math.max(0, covered - total) : 0
+  // The question is about one sum: an edit that changes it takes the question away, and the next save asks anew.
+  const [asked, setAsked] = useState<number | null>(null)
+  if (asked !== null && asked !== refundOnSave) setAsked(null)
+  const asking = asked === refundOnSave
+  const { opener, inside } = useSwapFocus<HTMLButtonElement>(asking)
+  const submit = () => (refundOnSave > 0 ? setAsked(refundOnSave) : save.mutate(undefined))
   const native = useMainButton(locked || asking ? null : { text: t('saveOrder'), onClick: submit, loading: save.isPending })
 
   return (
@@ -252,7 +306,7 @@ function OrderForm({ menu, customers, order, notice, onOrderChanged }: OrderForm
           />
         )}
         {pickup ? (
-          <p className="mb-2 font-semibold">{t('orderPickup')}{terms.data?.pickup.text ? ` · ${terms.data.pickup.text}` : ''}</p>
+          <p className="mb-2 font-semibold">{t('orderPickup')}{terms.pickup.text ? ` · ${terms.pickup.text}` : ''}</p>
         ) : (
           <Select
             label={t('addressLabel')}
@@ -265,7 +319,7 @@ function OrderForm({ menu, customers, order, notice, onOrderChanged }: OrderForm
                 value: String(address.id),
                 label: address.addressText ? `${placeName(address)} · ${address.addressText}` : placeName(address),
               })),
-              ...(addresses.data ?? []).map((address) => ({ value: String(address.id), label: address.name })),
+              ...addresses.map((address) => ({ value: String(address.id), label: address.name })),
             ]}
           />
         )}
@@ -273,7 +327,7 @@ function OrderForm({ menu, customers, order, notice, onOrderChanged }: OrderForm
           <Field label={t('orderFormManualFee')} inputMode="numeric" hint={t('orderFormManualFeeHint')} value={manualFee} onChange={(event) => setManualFee(event.target.value)} />
         )}
         {afterClose && !locked && <p className="mb-2 text-[13px] text-tg-hint">{t('orderClosedEditHint')}</p>}
-        <ErrorText error={personal.error} />
+        <LoadError query={personal} />
         {!afterClose && !pickup && !impersonating && customer?.managedByCook && <NewCustomerAddress customerId={customer.id} onAdded={(address) => setAddressId(String(address.id))} />}
       </Section>
       <Section title={t('menuDishes')}>
@@ -288,8 +342,11 @@ function OrderForm({ menu, customers, order, notice, onOrderChanged }: OrderForm
           />
         ))}
         <CookBonusLine total counts={bonusCounts} />
-        <p className="mt-1 border-t border-tg-line pt-3 text-xl font-extrabold">{t('totalSum', { sum: money(total) })}</p>
-        {afterClose && delta !== 0 && (
+        <p>{t('custSubtotal', { sum: money(subtotal) })}</p>
+        {delivery !== undefined && <DeliveryLine delivery={delivery} byDistance={terms.mode === 'distance'} />}
+        {discount > 0 && <p>{t('custDiscount', { sum: money(discount) })}</p>}
+        {total !== null && <p className="mt-3 border-t border-tg-line pt-3 text-xl font-extrabold">{t('totalSum', { sum: money(total) })}</p>}
+        {delta !== 0 && (
           <p className="mt-1 font-semibold">{t('orderDebtDelta', { amount: `${delta > 0 ? '+' : '−'}${money(Math.abs(delta))}` })}</p>
         )}
       </Section>
@@ -305,25 +362,27 @@ function OrderForm({ menu, customers, order, notice, onOrderChanged }: OrderForm
       {!(error instanceof ApiError && error.code === 'already_ordered') && <ErrorText error={error} />}
       {notice === 'order_changed' && !error && <Alert text={t('code_order_changed')} />}
       {asking && (
-        <div className="mb-3 grid gap-2 rounded-control bg-tg-button/10 p-3" role="group" aria-label={t('saveOrder')}>
-          <p className="text-sm">{t('refundNotice', { amount: money(refundOnSave) })}</p>
-          <div className={`grid grid-cols-2 ${rowGap}`}>
-            <Button variant="primary" onClick={() => save.mutate(undefined)} busy={save.isPending}>
-              {t('saveRefundConfirm')}
-            </Button>
-            <Button onClick={() => setAskRefund(false)}>{t('cancel')}</Button>
-          </div>
+        <div className="mb-3">
+          <Question
+            label={t('saveOrder')}
+            hint={t('refundNotice', { amount: money(refundOnSave) })}
+            confirmLabel={t('saveRefundConfirm')}
+            onConfirm={() => save.mutate(undefined)}
+            onCancel={() => setAsked(null)}
+            busy={save.isPending}
+            safe={inside}
+          />
         </div>
       )}
       {!native && !asking && !locked && (
-        <SaveBar busy={save.isPending}>{t('saveOrder')}</SaveBar>
+        <SaveBar ref={opener} busy={save.isPending}>{t('saveOrder')}</SaveBar>
       )}
       {order && !locked && (
         <Section>
           <Confirm
             label={t('cancelOrder')}
             confirmLabel={t('cancelOrderConfirm')}
-            hint={refundOnCancel > 0 ? t('refundNotice', { amount: money(refundOnCancel) }) : undefined}
+            hint={covered > 0 ? t('refundNotice', { amount: money(covered) }) : undefined}
             onConfirm={() => cancel.mutate(undefined)}
             busy={cancel.isPending}
           />
@@ -338,9 +397,13 @@ function OrderForm({ menu, customers, order, notice, onOrderChanged }: OrderForm
 export function OrderFormScreen({ menuId, orderId, notice }: { menuId: number; orderId?: number; notice?: 'already_ordered' }) {
   const menu = useMenu(menuId)
   const customers = useCustomers()
+  const terms = useDeliveryTerms()
+  const addresses = useAddresses()
   const orders = useMenuOrders(orderId === undefined ? undefined : menuId)
   const order = orders.data?.orders.find((candidate) => candidate.id === orderId)
-  const ready = menu.data && customers.data && (orderId === undefined || order)
+  // The terms and the addresses too: without them the form could not say what the order costs.
+  const ready = menu.data && customers.data && terms.data && addresses.data && (orderId === undefined || order)
+  const reads = [menu, customers, terms, addresses, orders]
   // An edit of an order somebody else changed meanwhile (or whose menu closed): the form starts again from what it is now.
   const [restarts, setRestarts] = useState(0)
   const restart = async () => {
@@ -350,13 +413,15 @@ export function OrderFormScreen({ menuId, orderId, notice }: { menuId: number; o
 
   return (
     <Screen title={orderId === undefined ? t('newOrderTitle') : t('orderTitle', { id: String(orderId) })}>
-      {!ready && <Loading />}
-      <ErrorText error={menu.error ?? customers.error ?? orders.error} />
+      {!ready && !reads.some(readFailed) && <Loading />}
+      <LoadError query={reads} />
       {ready && (
         <OrderForm
           key={`${orderId ?? 'new'}-${restarts}`}
           menu={menu.data!}
           customers={customers.data!}
+          terms={terms.data!}
+          addresses={addresses.data!}
           order={order}
           notice={restarts > 0 ? 'order_changed' : notice}
           onOrderChanged={restart}

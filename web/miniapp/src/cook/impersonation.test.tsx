@@ -7,7 +7,7 @@ import { ApiError } from '../api/client.ts'
 import type { CookSettings, CustomerDebtDetail, Group, MenuOrders, Order, PersonalAddress } from '../api/types.ts'
 import { AuthProvider } from '../auth/AuthProvider.tsx'
 import { setLanguage } from '../i18n/index.ts'
-import { doneChecklist, menu, today } from '../test/fixtures.ts'
+import { cookTerms, doneChecklist, menu, today } from '../test/fixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCook } from '../test/renderCook.tsx'
 import { endsOnUnauthorized, readOnlyApi } from './impersonation.ts'
@@ -270,6 +270,7 @@ describe('Oshpaz nomidan kirish: the cook panel', () => {
       'GET /api/cook/menus/5': menu({ status: 'open', deadlineAt: '2099-01-01T06:00:00Z' }),
       'GET /api/cook/customers': [{ id: 22, userId: 2, firstName: 'Jasur', phone: '+998 90 *** ** 44', addressId: null, managedByCook: true }],
       'GET /api/cook/addresses': [],
+      'GET /api/cook/delivery': cookTerms(),
       'GET /api/cook/customers/22/addresses': [hidden],
     })
 
