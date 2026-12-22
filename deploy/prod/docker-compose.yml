@@ -47,10 +47,10 @@ services:
       - maintenance_work_mem=64MB
       - -c
       - max_connections=40
-      # A forgotten transaction would hold its locks for good. A bot's set-up keeps its own open across Telegram calls,
-      # up to 5 minutes each when Telegram answers 429.
+      # A forgotten transaction would hold its locks for good. None of ours waits for anything outside the database
+      # (Telegram, R2 and WLCM are called between transactions), so two minutes without a statement is a forgotten one.
       - -c
-      - idle_in_transaction_session_timeout=10min
+      - idle_in_transaction_session_timeout=2min
       # Slow statements (docs/deploy/DEPLOY.md, "Sekin so'rovlar"): the text only. The values bound to it, and the DETAIL
       # line of an error, carry names and phones, which must not reach a log.
       - -c

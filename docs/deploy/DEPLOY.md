@@ -259,7 +259,7 @@ dig +short TXT <domen>; dig +short TXT _dmarc.<domen>; dig +short MX <domen>; di
 | | Chegara |
 | --- | --- |
 | api | 700M, `DOTNET_gcServer=0`, pool 16, Hangfire 8, so'rov ko'pi bilan 60 soniya (`statement_timeout`) |
-| postgres | 600M, `shared_buffers=256MB`, `effective_cache_size=768MB`, `work_mem=4MB`, `maintenance_work_mem=64MB`, `max_connections=40`, unutilgan tranzaksiya 10 daqiqada uziladi (`idle_in_transaction_session_timeout`) |
+| postgres | 600M, `shared_buffers=256MB`, `effective_cache_size=768MB`, `work_mem=4MB`, `maintenance_work_mem=64MB`, `max_connections=40`, unutilgan tranzaksiya 2 daqiqada uziladi (`idle_in_transaction_session_timeout`) |
 | caddy, cloudflared | 128M dan |
 | `migrate`/`backup`/`check-webhook` | pool 2, Hangfire va hosted service'larsiz |
 

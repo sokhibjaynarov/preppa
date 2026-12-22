@@ -75,7 +75,7 @@ assert settings == {
     "work_mem": "4MB",
     "maintenance_work_mem": "64MB",
     "max_connections": "40",
-    "idle_in_transaction_session_timeout": "10min",
+    "idle_in_transaction_session_timeout": "2min",
     "shared_preload_libraries": "pg_stat_statements",
     "log_min_duration_statement": "500",
     # Values and error details carry names and phones: neither may reach the log (deploy/tests/prod-postgres.sh).
