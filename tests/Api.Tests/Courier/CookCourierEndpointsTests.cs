@@ -5,7 +5,9 @@ using Microsoft.EntityFrameworkCore;
 using Preppa.Api.Cooks;
 using Preppa.Api.Tests.Customers;
 using Preppa.Domain.Finance;
+using Preppa.Domain.Menus;
 using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Persistence;
 using static Preppa.Api.Tests.Deadlines.DeadlineWorld;
 
 namespace Preppa.Api.Tests.Courier;
@@ -113,6 +115,84 @@ public sealed class CookCourierEndpointsTests(ApiPostgresFixture fixture)
         using var after = await cook.GetAsync($"/api/cook/customers/{profileId}/debt", Ct);
         var payment = Assert.Single((await ReadAsync<CustomerDebtDetail>(after, Services)).Payments);
         Assert.Equal((paymentId, 10_000L), (payment.Id, payment.Amount));
+    }
+
+    /// <summary>
+    /// The same cash must not be recorded twice: until the cook decides, the card says how much couriers took from this
+    /// customer and on which menus it is confirmed. A payment by hand is still taken next to it (SPEC "Kuryer" → "Naqd").
+    /// </summary>
+    [Fact]
+    public async Task CustomerCard_TellsTheCourierCashThatWaits_AndOnWhichMenus()
+    {
+        var world = await CourierWorld.CreateAsync(fixture);
+        using var cook = CookClient(fixture, world.World.Cook);
+        var link = await CreateAsync(cook, world, "Jasur", world.ItParkId, world.BankId);
+        using var courier = CourierWorld.Client(fixture, TokenOf(link));
+        var (today, yesterday) = await CourierWorld.WithDbAsync(Services, world.CookId, async db =>
+        {
+            var menu = await db.DailyMenus.SingleAsync(row => row.Id == world.World.MenuId, Ct);
+            return ((menu.Id, menu.Date), await YesterdayWithCashAsync(db, world, link.Id, menu.Date.AddDays(-1), 7_000));
+        });
+        var older = new PendingCourierMenuView(yesterday.Id, yesterday.Date, 7_000);
+        var newer = new PendingCourierMenuView(today.Id, today.Date, 10_000);
+        await AssertWaitingAsync(cook, world, older);
+
+        var paymentId = await EnterCashAsync(cook, courier, world, world.DilnozaOrder, 10_000);
+        await EnterCashAsync(cook, courier, world, world.KamolaOrder, 5_000); // another customer's
+        await AssertWaitingAsync(cook, world, older, newer);
+
+        // Told, never refused; what the cook records by hand is another payment.
+        using (var byHand = await cook.PostAsJsonAsync(
+            $"/api/cook/customers/{world.Dilnoza.ProfileId}/payments", new { clientRequestId = Guid.NewGuid(), amount = 1_000, method = "cash" }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Created, byHand.StatusCode);
+        }
+
+        await AssertWaitingAsync(cook, world, older, newer);
+        using (var confirmed = await ConfirmAsync(cook, paymentId, 10_000))
+        {
+            Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
+        }
+
+        await AssertWaitingAsync(cook, world, older);
+        var rejected = await CourierWorld.WithDbAsync(Services, world.CookId, db =>
+            db.Payments.Where(payment => payment.CookCustomerId == world.Dilnoza.ProfileId && payment.Status == PaymentStatus.Pending).Select(payment => payment.Id).SingleAsync(Ct));
+        using (var response = await cook.PostAsJsonAsync($"/api/cook/courier-payments/{rejected}/reject", new { }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
+        await AssertWaitingAsync(cook, world);
+    }
+
+    private async Task AssertWaitingAsync(HttpClient cook, CourierWorld world, params PendingCourierMenuView[] expected)
+    {
+        using var response = await cook.GetAsync($"/api/cook/customers/{world.Dilnoza.ProfileId}/debt", Ct);
+        var card = await ReadAsync<CustomerDebtDetail>(response, Services);
+        Assert.Equal(expected, card.PendingCourierMenus);
+        Assert.Equal(expected.Sum(menu => menu.Amount), card.PendingCourierCash);
+    }
+
+    /// <summary>The day before, closed too: an order of Dilnoza's with cash the courier entered and nobody decided on.</summary>
+    private static async Task<(long Id, DateOnly Date)> YesterdayWithCashAsync(PreppaDbContext db, CourierWorld world, long linkId, DateOnly date, long cash)
+    {
+        var menu = new DailyMenu { CookId = world.CookId, Date = date, DeadlineAt = DateTimeOffset.UtcNow.AddDays(-1), Status = MenuStatus.Closed };
+        db.DailyMenus.Add(menu);
+        await db.SaveChangesAsync(Ct);
+        var order = new Order
+        {
+            CookId = world.CookId, MenuId = menu.Id, CookCustomerId = world.Dilnoza.ProfileId!.Value, CreatedBy = world.Dilnoza.UserId, AddressId = world.ItParkId,
+            Subtotal = 30_000, Total = 30_000, PaymentMethod = OrderPaymentMethod.Cash, Status = OrderStatus.Preparing, ClientRequestId = Guid.NewGuid(),
+        };
+        db.Orders.Add(order);
+        await db.SaveChangesAsync(Ct);
+        db.Payments.Add(new Payment
+        {
+            CookId = world.CookId, CookCustomerId = order.CookCustomerId, Amount = cash, Method = PaymentMethod.Cash,
+            Status = PaymentStatus.Pending, CourierLinkId = linkId, OrderId = order.Id,
+        });
+        await db.SaveChangesAsync(Ct);
+        return (menu.Id, menu.Date);
     }
 
     /// <summary>

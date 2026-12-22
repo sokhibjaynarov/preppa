@@ -20,6 +20,9 @@ import { useQuery } from '@tanstack/react-query'
 
 const courierKey = (menuId: number) => ['courier-links', menuId] as const
 
+/** What the cash of a menu's couriers changes: also what its customers have not paid, on their cards and in their list. */
+const cashKeys = (menuId: number) => [courierKey(menuId), keys.summary(menuId), keys.orders(menuId), ['customer-debt'], keys.customerDebts]
+
 /** A stop by name; a personal one hidden from an admin acting as the cook (step 14) is "Aziz (Shaxsiy manzil)". */
 const stopTitle = (address: CookCourierAddress) => (address.hidden ? `${address.title} (${t('personalAddressHidden')})` : address.title)
 
@@ -157,7 +160,7 @@ function LinkCard({ menuId, link, addresses, handsOut }: { menuId: number; link:
   const api = useApi()
   const [status, setStatus] = useState<string | null>(null)
   const [gone, setGone] = useState<string | null>(null)
-  const invalidate = [courierKey(menuId), keys.summary(menuId), keys.orders(menuId)]
+  const invalidate = cashKeys(menuId)
   const revoke = useSave(() => api.post<CookCourierLink>(`/api/cook/courier-links/${link.id}/revoke`), invalidate)
   // Exactly what the cook sees, all or none: cash the courier enters meanwhile waits for its own confirm.
   const confirmAll = useSave(
@@ -244,7 +247,7 @@ function Amount({ text, strong, tone }: { text: string; strong?: boolean; tone?:
 /** `onGone`: the payment was rejected elsewhere or dropped with its order; the refreshed list no longer has this row. */
 function PendingPayment({ menuId, payment, onGone }: { menuId: number; payment: CookCourierPayment; onGone: () => void }) {
   const api = useApi()
-  const invalidate = [courierKey(menuId), keys.summary(menuId), keys.orders(menuId)]
+  const invalidate = cashKeys(menuId)
   const stale = {
     staleOn: ['amount_changed', 'not_found'],
     failed: (error: Error) => {

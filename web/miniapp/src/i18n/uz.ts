@@ -556,6 +556,8 @@ export const uz = {
   paymentResultPartial: "Buyurtma qisman to'landi",
   paymentMax: "Ko'pi bilan {amount} so'm",
   paymentRecordedNext: "Mijoz yana to'lagan bo'lsa, yangi summani kiriting",
+  paymentCourierCash: "Kuryer bu mijozdan {amount} naqd olgan, siz hali tasdiqlamagansiz. Shu pulni bu yerda yozmang, kuryer ekranida tasdiqlang",
+  paymentCourierOpen: 'Kuryer ekrani · {date}',
   customersTotalDue: "Jami to'lanmagan",
   customersStatDebtors: "To'lamaganlar",
   customersStatAll: "Mijozlar",

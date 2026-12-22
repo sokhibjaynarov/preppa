@@ -558,6 +558,8 @@ export const ru: Record<MessageKey, string> = {
   paymentResultPartial: 'Заказ оплачен частично',
   paymentMax: 'Не больше {amount} сум',
   paymentRecordedNext: 'Если клиент заплатил ещё раз, введите новую сумму',
+  paymentCourierCash: 'Курьер взял у этого клиента {amount} наличными, вы это ещё не подтвердили. Не записывайте эти деньги здесь, подтвердите их на экране курьера',
+  paymentCourierOpen: 'Экран курьера · {date}',
   customersTotalDue: 'Всего не оплачено',
   customersStatDebtors: "Не оплатили",
   customersStatAll: "Клиентов",

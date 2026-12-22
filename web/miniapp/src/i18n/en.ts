@@ -558,6 +558,8 @@ export const en: Record<MessageKey, string> = {
   paymentResultPartial: 'Order partly paid',
   paymentMax: 'At most {amount} UZS',
   paymentRecordedNext: 'If the customer paid again, enter the new amount',
+  paymentCourierCash: 'A courier took {amount} in cash from this customer and you have not confirmed it yet. Do not record that money here, confirm it on the courier screen',
+  paymentCourierOpen: 'Courier screen · {date}',
   customersTotalDue: 'Total unpaid',
   customersStatDebtors: "Haven’t paid",
   customersStatAll: "Customers",
