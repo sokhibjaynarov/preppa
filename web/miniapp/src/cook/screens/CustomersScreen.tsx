@@ -27,11 +27,13 @@ export function CustomersScreen() {
   const all = customers.data ?? []
   const owing = all.filter((customer) => customer.debt > 0)
   const totalDue = owing.reduce((sum, customer) => sum + customer.debt, 0)
-  const shown = filter === 'unpaid' ? owing : filter === 'paid' ? all.filter((customer) => customer.debt === 0) : all
+  // Who never ordered owes nothing, but has paid nothing either.
+  const settled = all.filter((customer) => customer.debt === 0 && customer.orderCount > 0)
+  const shown = filter === 'unpaid' ? owing : filter === 'paid' ? settled : all
   const chips: { value: Filter; label: string; count: number }[] = [
     { value: 'all', label: t('customersFilterAll'), count: all.length },
     { value: 'unpaid', label: t('customersFilterUnpaid'), count: owing.length },
-    { value: 'paid', label: t('customersFilterPaid'), count: all.length - owing.length },
+    { value: 'paid', label: t('customersFilterPaid'), count: settled.length },
   ]
 
   return (
@@ -106,6 +108,8 @@ export function CustomersScreen() {
                       <span className="block text-xs font-semibold text-tg-hint">{t('customerDebtTotal')}</span>
                       <span className="block text-tg-danger tabular-nums">{som(customer.debt)}</span>
                     </span>
+                  ) : customer.orderCount === 0 ? (
+                    <span className="text-sm">{t('customerNoOrderYet')}</span>
                   ) : (
                     <span className="flex items-center gap-1 text-sm text-success">
                       <Icon name="check" size={16} />

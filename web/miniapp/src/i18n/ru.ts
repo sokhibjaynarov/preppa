@@ -561,6 +561,7 @@ export const ru: Record<MessageKey, string> = {
   customerOrdersCount: 'Заказов: {count}',
   customerLastOrder: 'последний: {date}',
   customerNoOrders: 'Заказов ещё не было',
+  customerNoOrderYet: 'Нет заказов',
   dateToday: 'сегодня',
   dateYesterday: 'вчера',
   customerContactTitle: "Контакты",

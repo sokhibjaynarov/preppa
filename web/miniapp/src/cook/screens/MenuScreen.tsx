@@ -353,7 +353,7 @@ export function MenuScreen({ id, groupIds }: { id: number; groupIds?: number[] }
         <p>{t(`status_${data.status}`)}</p>
         <p>
           {t('deadline')}: {time(data.deadlineAt)}
-          {data.deliveryFrom && data.deliveryTo && ` · ${t('deliveryFrom')}: ${time(data.deliveryFrom)}–${time(data.deliveryTo)}`}
+          {data.deliveryFrom && data.deliveryTo && ` · ${t('custDelivery', { from: time(data.deliveryFrom), to: time(data.deliveryTo) })}`}
         </p>
         {data.sellMode !== 'separate' && <p>{t('modeLine', { mode: t(`mode_${data.sellMode}`) })}</p>}
         {data.status === 'scheduled' && data.publishAt && <p>{t('scheduledFor', { time: time(data.publishAt) })}</p>}
