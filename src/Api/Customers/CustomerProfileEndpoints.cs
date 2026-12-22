@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using Preppa.Api.Auth;
 using Preppa.Api.Cooks;
 using Preppa.Api.Telegram;
@@ -11,6 +10,7 @@ using Preppa.Domain.Cooks;
 using Preppa.Infrastructure.Images;
 using Preppa.Infrastructure.Persistence;
 using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Users;
 
 namespace Preppa.Api.Customers;
 
@@ -26,8 +26,6 @@ public static class CustomerProfileEndpoints
 {
     public const int MaxFirstName = 64;
 
-    private const string UniqueViolation = "23505";
-
     public static IEndpointRouteBuilder MapCustomerProfileEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/api/customer").RequireCustomerTenant();
@@ -42,34 +40,28 @@ public static class CustomerProfileEndpoints
         ClaimsPrincipal user, PreppaDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
         TypedResults.Ok(await LoadMeAsync(db, user, urls, cancellationToken));
 
+    /// <summary>
+    /// The first entry. The cook may have added this phone by hand after the contact reached the bot: that profile, with its
+    /// orders, address and balance, is this customer's, so it is taken over as the contact itself does; only without one is
+    /// a new profile created.
+    /// </summary>
     private static async Task<Results<Created<CustomerProfileResponse>, Ok<CustomerProfileResponse>, ProblemHttpResult>> CreateProfileAsync(
-        ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken)
+        ClaimsPrincipal user, PreppaDbContext db, CustomerProfileMerger merger, CancellationToken cancellationToken)
     {
         if (await CustomerSession.ProfileAsync(db, user, cancellationToken) is { } existing)
         {
             return TypedResults.Ok(await ProfileResponseAsync(db, existing, cancellationToken));
         }
 
-        if (!await PhoneVerifiedHereAsync(db, user, cancellationToken))
+        if (await PhoneVerifiedHereAsync(db, user, cancellationToken) is not { } phone)
         {
             return CookProblems.Conflict("phone_not_verified", "Share your phone with the cook's bot first.");
         }
 
-        var profile = new CookCustomer { CookId = user.GetCookId(), UserId = user.GetUserId() };
-        db.CookCustomers.Add(profile);
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException error) when (error.InnerException is PostgresException { SqlState: UniqueViolation })
-        {
-            // A parallel request created it first.
-            db.ChangeTracker.Clear();
-            var winner = await CustomerSession.ProfileAsync(db, user, cancellationToken);
-            return TypedResults.Ok(await ProfileResponseAsync(db, winner!, cancellationToken));
-        }
-
-        return TypedResults.Created("/api/customer/me", await ProfileResponseAsync(db, profile, cancellationToken));
+        var merge = await merger.MergeAsync(user.GetUserId(), phone, user.GetCookId(), cancellationToken, createProfile: true);
+        var profile = (await CustomerSession.ProfileAsync(db, user, cancellationToken))!;
+        var body = await ProfileResponseAsync(db, profile, cancellationToken);
+        return merge.Created ? TypedResults.Created("/api/customer/me", body) : TypedResults.Ok(body);
     }
 
     private static async Task<Results<Ok<CustomerMeResponse>, ValidationProblem, ProblemHttpResult>> PatchProfileAsync(
@@ -152,7 +144,7 @@ public static class CustomerProfileEndpoints
 
         var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
         var profileResponse = profile is null ? null : await ProfileResponseAsync(db, profile, cancellationToken);
-        var phoneVerified = profile is not null || await PhoneVerifiedHereAsync(db, user, cancellationToken);
+        var phoneVerified = profile is not null || await PhoneVerifiedHereAsync(db, user, cancellationToken) is not null;
 
         return new CustomerMeResponse(
             new CustomerCookHeader(
@@ -185,15 +177,19 @@ public static class CustomerProfileEndpoints
             profile.Id, await AddressAsync(db, profile.DefaultAddressId, cancellationToken), profile.CanMessage, profile.RemindersEnabled);
 
     /// <summary>
-    /// The user's own contact reached this cook's bot (SPEC: the phone is verified at every cook, before the profile).
-    /// <c>phone_verification_requests</c> is a platform table: no tenant clause.
+    /// The user's phone once their own contact reached this cook's bot (SPEC: the phone is verified at every cook, before the
+    /// profile), else null. <c>phone_verification_requests</c> is a platform table: no tenant clause; the user row is the
+    /// session's own, not visible to the tenant filter before the profile exists.
     /// </summary>
-    private static Task<bool> PhoneVerifiedHereAsync(PreppaDbContext db, ClaimsPrincipal user, CancellationToken cancellationToken)
+    private static Task<string?> PhoneVerifiedHereAsync(PreppaDbContext db, ClaimsPrincipal user, CancellationToken cancellationToken)
     {
         var userId = user.GetUserId();
         var botId = user.GetBotId();
-        return db.PhoneVerificationRequests.AnyAsync(
-            request => request.UserId == userId && request.BotId == botId && request.VerifiedAt != null, cancellationToken);
+        return db.Users.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(row => row.Id == userId && db.PhoneVerificationRequests.Any(
+                request => request.UserId == userId && request.BotId == botId && request.VerifiedAt != null))
+            .Select(row => row.Phone)
+            .FirstOrDefaultAsync(cancellationToken);
     }
 
     /// <summary>The customer's own active personal address, or an active shared one linked to the signed group.</summary>

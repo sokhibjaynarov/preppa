@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Preppa.Domain.Cooks;
 using Preppa.Domain.Platform;
 using Preppa.Infrastructure.Persistence;
 using Preppa.Infrastructure.Persistence.Tenancy;
@@ -11,12 +12,14 @@ namespace Preppa.Infrastructure.Users;
 
 /// <param name="Merged">Phone profiles that now belong to the Telegram user.</param>
 /// <param name="Skipped">Phone profiles left alone: the Telegram user already has a profile at that cook.</param>
-public sealed record ProfileMergeResult(int Merged, int Skipped);
+/// <param name="Created">A new profile, asked for with <c>createProfile</c>: there was none to keep or take over.</param>
+public sealed record ProfileMergeResult(int Merged, int Skipped, bool Created = false);
 
 /// <summary>
 /// Merges the profiles a cook added by phone into the Telegram user who verified that phone through that cook's bot
 /// (SPEC "Mijoz profillari"). The phone is verified at every cook: a contact sent to one cook's bot never merges another
-/// cook's phone profile; that happens when the person verifies through the other cook's bot.
+/// cook's phone profile; that happens when the person verifies through the other cook's bot. It runs when the contact
+/// arrives and again at the customer's first entry, for a phone the cook added in between.
 /// This is the only process that changes <c>cook_customers.user_id</c>, so it is platform code: it runs in its own
 /// DI scope, whose context has no tenant, and reads across cooks with the tenant filter ignored.
 /// </summary>
@@ -30,21 +33,27 @@ public sealed class CustomerProfileMerger(
     private const string AuditEntity = "cook_customer";
 
     /// <summary>
-    /// In one transaction: locks the Telegram user's row, stores the verified phone on it, moves the profile(s) at
-    /// <paramref name="cookId"/> of the active phone customers with that phone to it (one audit row each), and
-    /// soft-deletes a phone customer once all its profiles have moved. If the Telegram user already has a profile at
-    /// that cook, the phone profile is skipped: two profiles of one cook are joined by hand. A repeated call finds
-    /// nothing left to move.
+    /// In one transaction: locks the phone at the cook (<see cref="PhoneCustomerLock"/>) and the Telegram user's row, stores
+    /// the verified phone on it, moves the profile(s) at <paramref name="cookId"/> of the active phone customers with that
+    /// phone to it (one audit row each), and soft-deletes a phone customer once all its profiles have moved. If the Telegram
+    /// user already has a profile at that cook, the phone profile is skipped: two profiles of one cook are joined by hand. A
+    /// repeated call finds nothing left to move.
     /// </summary>
     /// <param name="userId">The Telegram user's <c>users.id</c> (the JWT <c>sub</c>), not the Telegram id.</param>
     /// <param name="phoneE164">A verified phone already in E.164 (<c>PhoneNumber.TryNormalizeInternational</c>).</param>
     /// <param name="cookId">The cook whose bot received the contact: only that cook's phone profiles merge.</param>
-    public async Task<ProfileMergeResult> MergeAsync(long userId, string phoneE164, long cookId, CancellationToken cancellationToken)
+    /// <param name="createProfile">
+    /// The customer's first entry: a user who still has no profile at the cook gets a new one, under the same lock, so the
+    /// cook adding this phone at that moment is told of it instead of making a second one.
+    /// </param>
+    public async Task<ProfileMergeResult> MergeAsync(
+        long userId, string phoneE164, long cookId, CancellationToken cancellationToken, bool createProfile = false)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await PhoneCustomerLock.TakeAsync(db, cookId, phoneE164, cancellationToken);
 
         // Serializes merges for one person. users has no cook_id, so there is no tenant clause to add.
         var locked = await db.Database.SqlQuery<long>($"""
@@ -116,6 +125,12 @@ public sealed class CustomerProfileMerger(
             });
         }
 
+        var created = createProfile && cooksWithProfile.Add(cookId);
+        if (created)
+        {
+            db.CookCustomers.Add(new CookCustomer { CookId = cookId, UserId = userId });
+        }
+
         await db.SaveChangesAsync(cancellationToken);
 
         // A phone customer with no profile left has become the Telegram user.
@@ -132,7 +147,7 @@ public sealed class CustomerProfileMerger(
 
         logger.LogInformation(
             "Phone profiles of user {UserId}: {Merged} merged, {Skipped} skipped.", userId, merged, skipped);
-        return new ProfileMergeResult(merged, skipped);
+        return new ProfileMergeResult(merged, skipped, created);
     }
 
     private static string UserIdJson(long userId) =>

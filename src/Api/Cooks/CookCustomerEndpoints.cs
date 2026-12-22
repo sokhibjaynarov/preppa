@@ -7,6 +7,7 @@ using Preppa.Domain;
 using Preppa.Domain.Cooks;
 using Preppa.Domain.Users;
 using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Users;
 
 namespace Preppa.Api.Cooks;
 
@@ -75,12 +76,10 @@ public static class CookCustomerEndpoints
                 return TypedResults.ValidationProblem(errors);
             }
 
-            // Find, else create, one request at a time for this phone at this cook: the phone is on the user and the profile
-            // is the cook's, so no unique index can keep them to one profile.
+            // Find, else create, one request at a time for this phone at this cook.
             var cookId = user.GetCookId();
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-            await db.Database.ExecuteSqlAsync(
-                $"SELECT pg_advisory_xact_lock(hashtextextended('phone_customer:' || {cookId}::text || ':' || {phone}, 0))", cancellationToken);
+            await PhoneCustomerLock.TakeAsync(db, cookId, phone!, cancellationToken);
             var existing = await db.CookCustomers.Where(customer => customer.User.Phone == phone)
                 .Select(customer => (long?)customer.Id).FirstOrDefaultAsync(cancellationToken);
             if (existing is long existingId)
