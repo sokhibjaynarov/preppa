@@ -19,6 +19,13 @@ export function isGone(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404
 }
 
+export type Read = { data: unknown; error: unknown; refetch: () => unknown }
+
+/** A read with nothing to show: it failed before any answer came, or the thing is gone. */
+export function readFailed(query: Read): boolean {
+  return query.error != null && (query.data === undefined || isGone(query.error))
+}
+
 function hasKey(key: string): key is MessageKey {
   return t(key as MessageKey) !== key
 }

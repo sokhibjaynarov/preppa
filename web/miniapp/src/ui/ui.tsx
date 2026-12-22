@@ -3,7 +3,8 @@ import type { ChangeEvent, InputHTMLAttributes, ReactNode, Ref, SelectHTMLAttrib
 import { date as formatDate } from '../format.ts'
 import { currentLanguage, t } from '../i18n/index.ts'
 import { useHeadingFallback, useScreenHeading, useSwapFocus } from './focus.ts'
-import { buttonClass, errorText, isGone } from './helpers.ts'
+import { buttonClass, errorText, readFailed } from './helpers.ts'
+import type { Read } from './helpers.ts'
 import type { ButtonVariant } from './helpers.ts'
 import { Icon } from './Icon.tsx'
 import { controlBox, fieldGap, rowGap } from './tokens.ts'
@@ -267,13 +268,6 @@ export function Empty({ text }: { text: string }) {
 export function ErrorText({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   if (!error) return null
   return <Alert text={errorText(error)} onRetry={onRetry} />
-}
-
-type Read = { data: unknown; error: unknown; refetch: () => unknown }
-
-/** A read with nothing to show: it failed before any answer came, or the thing is gone. */
-export function readFailed(query: Read): boolean {
-  return query.error != null && (query.data === undefined || isGone(query.error))
 }
 
 /**
