@@ -44,8 +44,8 @@ builder.WebHost.UseSentry(options =>
     // Sentry 7 throws on a missing DSN and treats "" as disabled; no setting means disabled.
     options.Dsn ??= string.Empty;
 
-    // Names and phones stay on the server in Uzbekistan: no request bodies, cookies or user data.
-    options.SendDefaultPii = false;
+    // Names and phones stay on the server in Uzbekistan: no request bodies, cookies, user data, visitor addresses or query strings.
+    options.KeepPersonalDataHere();
 });
 
 builder.Services.AddInfrastructure();
