@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contractTypes, generate, notCompared, readGenerated } from '../../scripts/contract.mjs'
+import { contractTypes, generate, linesWithoutRecord, notCompared, readGenerated } from '../../scripts/contract.mjs'
 
 /** Where the Mini App says what the API takes and answers. */
 const files = ['src/api/types.ts', 'src/api/customerTypes.ts', 'src/auth/authApi.ts', 'src/cook/courierTypes.ts', 'src/courier/types.ts']
@@ -120,5 +120,36 @@ export type GetCookMenusIdQuery = {
     })
     expect(() => contractTypes(answering({ type: 'string', pattern: '^a' }), 'miniapp')).toThrow('does not know pattern')
     expect(() => contractTypes(answering({ type: 'text' }), 'miniapp')).toThrow('does not know the type "text"')
+  })
+})
+
+describe('a body written out at its request', () => {
+  it('is found when it does not say which record it is', () => {
+    expect(
+      linesWithoutRecord(`
+        api.post<Menu>(\`/api/cook/menus/\${menu.id}/publish\`, { groupIds })
+        api.put(
+          '/api/cook/settings',
+          { days: [1, 2], pickup: { enabled: true } },
+        )
+        api.request('/api/admin/plans', { method: 'POST', body: { name } })
+        run({ path: '/api/courier/deliver', body: { orderIds: [order.id] }, addressId })
+        fetch('/api/client-errors', { body: JSON.stringify({ message }) })
+      `),
+    ).toEqual([2, 5, 7, 8, 9])
+  })
+
+  it('is let be when it does, and so is what is no body', () => {
+    expect(
+      linesWithoutRecord(`
+        api.post<Menu>(\`/api/cook/menus/\${menu.id}/publish\`, { groupIds: [...ids], note: { text } } satisfies Api.PublishMenuRequest)
+        api.request('/api/admin/plans', { method: 'POST', body: { name } satisfies Api.CreatePlanRequest })
+        api.put('/api/cook/settings', input())
+        api.post('/api/cook/orders/1/ready')
+        run({ path: '/api/courier/depart', body: {} })
+        save.mutate({ id: plan.id, body: { ...body, active } })
+        showToast({ body: t('saved'), uniqueID: 'saved' })
+      `),
+    ).toEqual([])
   })
 })

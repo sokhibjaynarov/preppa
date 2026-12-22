@@ -4,7 +4,7 @@
 //
 // Not openapi-typescript: it needs the compiler API of TypeScript 5, which TypeScript 7 does not have, and it is no longer
 // maintained. The contract uses few keywords (ApiContract.cs copies only those); one that is new here is an error.
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -142,6 +142,37 @@ export function notCompared(app, files) {
   return files
     .flatMap((file) => [...read(file).matchAll(/^(?:export )?(?:type|interface) (\w+)/gm)].map(([, type]) => `${file}: ${type}`))
     .filter((type) => !compared.has(type))
+}
+
+/**
+ * The places where an app writes a body out at the request and does not say which record it is: `src/api/cooks.ts:41`. With
+ * `{ … } satisfies Api.<Record>` the compiler compares it like the named types; without it nobody notices that the API reads
+ * another field now.
+ * @param {App} app
+ */
+export function bodiesWithoutRecord(app) {
+  const source = join(web, app, 'src')
+  return readdirSync(source, { encoding: 'utf8', recursive: true })
+    .map((file) => file.replaceAll('\\', '/'))
+    .filter((file) => /\.tsx?$/.test(file) && !file.includes('.test.') && !file.startsWith('test/'))
+    .sort()
+    .flatMap((file) => linesWithoutRecord(readFileSync(join(source, file), 'utf8')).map((line) => `src/${file}:${line}`))
+}
+
+/** What stands before a body: `api.post<Menu>(path, `, `method: 'POST', body: `, `path: '/api/…', body: ` or `JSON.stringify(`. */
+const beforeBody = /(?:\.(?:post|put|patch)(?:<[^()]*>)?\([^(){}]*,|\b(?:method|path): [^{},]+,\s*body:|\bJSON\.stringify\()\s*(?=\{)/g
+
+/** @param {string} source */
+export function linesWithoutRecord(source) {
+  // The braces of a path, `/api/cook/menus/${menu.id}`, are not those of the body.
+  const code = source.replace(/`[^`]*`/g, (text) => text.replace(/[^\n]/g, '_'))
+  return [...code.matchAll(beforeBody)].flatMap((match) => {
+    const start = match.index + match[0].length
+    let end = start + 1
+    for (let open = 1; open > 0 && end < code.length; end++) open += code[end] === '{' ? 1 : code[end] === '}' ? -1 : 0
+    const isEmpty = code.slice(start + 1, end - 1).trim() === ''
+    return isEmpty || /^\s*satisfies\s/.test(code.slice(end)) ? [] : [code.slice(0, start).split('\n').length]
+  })
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

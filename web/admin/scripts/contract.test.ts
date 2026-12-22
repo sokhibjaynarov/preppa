@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { generate, notCompared, readGenerated } from '../../scripts/contract.mjs'
+import { bodiesWithoutRecord, generate, notCompared, readGenerated } from '../../scripts/contract.mjs'
 
 /** Where the panel says what the API takes and answers. How the types are written is tested in web/miniapp. */
 const files = [
@@ -30,5 +30,9 @@ describe('the contract with the API', () => {
 
   it('is compared with every hand-written type of the API', () => {
     expect(notCompared('admin', files), 'compare the type in src/api/contract.ts, or say here why the API has no counterpart').toEqual(Object.keys(own))
+  })
+
+  it('is compared with every body written out at its request', () => {
+    expect(bodiesWithoutRecord('admin'), 'say which record the body is: { … } satisfies Api.<Record>').toEqual([])
   })
 })
