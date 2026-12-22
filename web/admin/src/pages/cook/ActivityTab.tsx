@@ -9,8 +9,7 @@ import { useMemo, type ReactNode } from 'react'
 import { useCookActivity } from '../../api/cooks.ts'
 import type { ActivityDay, ActivityMenu, CookActivityResponse, TopDish } from '../../api/types.ts'
 import { ChartFigure } from '../../charts/ChartFigure.tsx'
-import { PageLoading } from '../../components/PageLoading.tsx'
-import { QueryError } from '../../components/QueryError.tsx'
+import { QueryView } from '../../components/QueryView.tsx'
 import { formatDate, formatMoney, formatNumber } from '../../format/format.ts'
 import { withColumnFloor } from '../../components/tableColumns.ts'
 import { t } from '../../i18n/index.ts'
@@ -160,7 +159,5 @@ function ActivityContent({ activity }: { activity: CookActivityResponse }) {
 export function ActivityTab({ cookId }: { cookId: number }) {
   const activity = useCookActivity(cookId)
 
-  if (activity.isPending) return <PageLoading />
-  if (activity.isError) return <QueryError onRetry={() => void activity.refetch()} />
-  return <ActivityContent activity={activity.data} />
+  return <QueryView query={activity}>{(data) => <ActivityContent activity={data} />}</QueryView>
 }

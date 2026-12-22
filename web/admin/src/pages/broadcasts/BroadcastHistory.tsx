@@ -7,8 +7,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { useMemo } from 'react'
 import { useBroadcasts } from '../../api/broadcasts.ts'
 import type { Broadcast } from '../../api/types.ts'
-import { PageLoading } from '../../components/PageLoading.tsx'
-import { QueryError } from '../../components/QueryError.tsx'
+import { QueryView } from '../../components/QueryView.tsx'
 import { formatDateTime } from '../../format/format.ts'
 import { t } from '../../i18n/index.ts'
 import { broadcastAudienceLabel, broadcastStatusLabel, broadcastStatusVariant } from '../../i18n/labels.ts'
@@ -44,15 +43,15 @@ export function BroadcastHistory() {
   return (
     <VStack gap={4}>
       <Heading level={2}>{t('broadcasts.history')}</Heading>
-      {query.isPending ? (
-        <PageLoading />
-      ) : query.isError ? (
-        <QueryError onRetry={() => void query.refetch()} />
-      ) : rows.length === 0 ? (
-        <EmptyState title={t('broadcasts.empty')} description={t('broadcasts.emptyDescription')} />
-      ) : (
-        <Table<Row> data={rows} columns={columns} idKey="id" hasHover aria-label={t('broadcasts.table')} />
-      )}
+      <QueryView query={query}>
+        {() =>
+          rows.length === 0 ? (
+            <EmptyState title={t('broadcasts.empty')} description={t('broadcasts.emptyDescription')} />
+          ) : (
+            <Table<Row> data={rows} columns={columns} idKey="id" hasHover aria-label={t('broadcasts.table')} />
+          )
+        }
+      </QueryView>
     </VStack>
   )
 }

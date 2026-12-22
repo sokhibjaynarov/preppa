@@ -1029,6 +1029,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Admin rolini o'zgartirish (owner qilish ham, support qilish ham) avval odamning ismi va natijasi yozilgan tasdiq oynasini ko'rsatadi; bekor qilinsa hech narsa o'zgarmaydi. (audit, 2026-12-22)
 - [ ] Admin paneldagi pul maydonlari faqat raqam oladi (bo'sh joy, nuqta, vergul, apostrof ajratgich sifatida tashlanadi: "99.000" = 99000), maydon ostida formatlangan summa ko'rinadi, bo'sh narx saqlanmaydi. (audit, 2026-12-22)
 - [ ] Admin paneldagi sana maydonlari va taqvim o'zbekcha panelda o'zbekcha oy va kun nomlarini ko'rsatadi (Chrome'da o'zbek lokali bo'lmasa ham); hafta uchala tilda dushanbadan boshlanadi. (audit, 2026-12-22)
+- [ ] Fondagi yangilash xato bersa, admin paneldagi sahifa va formalar o'chib ketmaydi: ma'lumot bor bo'lsa "yangilanmadi" yozuvi va qayta urinish tugmasi chiqadi, yozilgan matn saqlanadi; xato ekrani faqat ma'lumot umuman bo'lmaganda. (audit, 2026-12-22)
 
 **Botlar**
 

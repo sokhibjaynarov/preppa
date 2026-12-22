@@ -6,8 +6,7 @@ import { useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../../api/client.ts'
 import { useCook } from '../../api/cooks.ts'
 import { Page } from '../../components/Page.tsx'
-import { PageLoading } from '../../components/PageLoading.tsx'
-import { QueryError } from '../../components/QueryError.tsx'
+import { QueryView } from '../../components/QueryView.tsx'
 import { t } from '../../i18n/index.ts'
 import { useIsOwner } from '../../auth/adminSessionContext.ts'
 import { ActivityTab } from './ActivityTab.tsx'
@@ -58,11 +57,7 @@ function CookCard({ id }: { id: number }) {
   const tabs = TABS.filter((value) => value !== 'billing' || isOwner)
   const tab: CookTab = tabs.find((value) => value === searchParams.get('tab')) ?? 'umumiy'
 
-  if (cook.isPending) return <PageLoading />
-  if (cook.isError) {
-    if (cook.error instanceof ApiError && cook.error.status === 404) return <CookNotFound />
-    return <QueryError onRetry={() => void cook.refetch()} />
-  }
+  if (cook.error instanceof ApiError && cook.error.status === 404) return <CookNotFound />
 
   function selectTab(value: string) {
     const next = tabs.find((candidate) => candidate === value) ?? 'umumiy'
@@ -78,22 +73,26 @@ function CookCard({ id }: { id: number }) {
   }
 
   return (
-    <VStack gap={6}>
-      <CookHeader cook={cook.data} />
-      <TabList value={tab} onChange={selectTab} role="tablist" hasDivider>
-        {tabs.map((value) => (
-          <Tab key={value} value={value} label={t(`cook.tab.${value}`)} panelId={panelId(value)} />
-        ))}
-      </TabList>
-      <VStack gap={6} role="tabpanel" id={panelId(tab)} aria-label={t(`cook.tab.${tab}`)}>
-        {tab === 'umumiy' && <GeneralTab cook={cook.data} />}
-        {tab === 'faollik' && <ActivityTab cookId={id} />}
-        {tab === 'bot' && <BotTab cookId={id} />}
-        {tab === 'manzillar' && <AddressesTab cookId={id} />}
-        {tab === 'billing' && <BillingTab cook={cook.data} />}
-        {tab === 'xatolar' && <ErrorsTab cookId={id} />}
-        {tab === 'audit' && <AuditTab cookId={id} />}
-      </VStack>
-    </VStack>
+    <QueryView query={cook}>
+      {(data) => (
+        <VStack gap={6}>
+          <CookHeader cook={data} />
+          <TabList value={tab} onChange={selectTab} role="tablist" hasDivider>
+            {tabs.map((value) => (
+              <Tab key={value} value={value} label={t(`cook.tab.${value}`)} panelId={panelId(value)} />
+            ))}
+          </TabList>
+          <VStack gap={6} role="tabpanel" id={panelId(tab)} aria-label={t(`cook.tab.${tab}`)}>
+            {tab === 'umumiy' && <GeneralTab cook={data} />}
+            {tab === 'faollik' && <ActivityTab cookId={id} />}
+            {tab === 'bot' && <BotTab cookId={id} />}
+            {tab === 'manzillar' && <AddressesTab cookId={id} />}
+            {tab === 'billing' && <BillingTab cook={data} />}
+            {tab === 'xatolar' && <ErrorsTab cookId={id} />}
+            {tab === 'audit' && <AuditTab cookId={id} />}
+          </VStack>
+        </VStack>
+      )}
+    </QueryView>
   )
 }

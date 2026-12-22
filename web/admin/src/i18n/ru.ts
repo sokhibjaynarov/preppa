@@ -22,6 +22,7 @@ export const ru: Record<MessageKey, string> = {
 
   'common.loading': 'Загрузка…',
   'common.loadError': 'Не удалось загрузить данные.',
+  'common.stale': 'Не обновлено: показаны последние полученные данные.',
   'common.retry': 'Повторить',
   'common.money': '{amount} сум',
   'common.yes': 'Да',

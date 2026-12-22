@@ -6,9 +6,9 @@ import { Link } from '@astryxdesign/core/Link'
 import { Table, pixel, proportional, type TableColumn } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
 import { useBillingReport } from '../../api/billing.ts'
+import type { BillingReportResponse } from '../../api/types.ts'
 import type { BillingDebtor, BillingReportMonth } from '../../api/types.ts'
-import { PageLoading } from '../../components/PageLoading.tsx'
-import { QueryError } from '../../components/QueryError.tsx'
+import { QueryView } from '../../components/QueryView.tsx'
 import { formatInstantDate, formatMoney, formatMonth, formatNumber } from '../../format/format.ts'
 import { t } from '../../i18n/index.ts'
 import { cookStatusLabel } from '../../i18n/labels.ts'
@@ -90,9 +90,11 @@ function Figure({ label, value, hint }: { label: string; value: string; hint?: s
 /** Receipts by the Tashkent month paid, what is expected, the arrears (the dashboard's overdue figure) and debtors. */
 export function ReportTab() {
   const report = useBillingReport(MONTHS)
-  if (report.isPending) return <PageLoading />
-  if (report.isError) return <QueryError onRetry={() => void report.refetch()} />
-  const { months, expected, arrears, debtors } = report.data
+  return <QueryView query={report}>{(data) => <Report data={data} />}</QueryView>
+}
+
+function Report({ data }: { data: BillingReportResponse }) {
+  const { months, expected, arrears, debtors } = data
 
   return (
     <VStack gap={6}>

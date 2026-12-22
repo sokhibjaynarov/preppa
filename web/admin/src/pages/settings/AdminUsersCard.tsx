@@ -9,8 +9,7 @@ import { useToast } from '@astryxdesign/core/Toast'
 import { useMemo, useState } from 'react'
 import { useAdminUsers, useChangeAdminRole, useCreateAdminInvite, useRemoveAdmin } from '../../api/settings.ts'
 import type { AdminUser } from '../../api/types.ts'
-import { PageLoading } from '../../components/PageLoading.tsx'
-import { QueryError } from '../../components/QueryError.tsx'
+import { QueryView } from '../../components/QueryView.tsx'
 import { formatDateTime } from '../../format/format.ts'
 import { t } from '../../i18n/index.ts'
 import { InviteLinkCard } from '../cooks/InviteLinkCard.tsx'
@@ -96,13 +95,11 @@ export function AdminUsersCard() {
       {invite.isError && <Banner status="error" title={t('adminUsers.inviteError')} />}
       {invite.data && <InviteLinkCard invite={invite.data} onClose={invite.reset} />}
       {(changeRole.isError || remove.isError) && <Banner status="error" title={t('adminUsers.failed')} />}
-      {admins.isPending ? (
-        <PageLoading />
-      ) : admins.isError ? (
-        <QueryError onRetry={() => void admins.refetch()} />
-      ) : (
-        <Table<Row> data={rows} columns={columns} idKey="id" hasHover aria-label={t('adminUsers.table')} />
-      )}
+      <QueryView query={admins}>
+        {() => (
+          <Table<Row> data={rows} columns={columns} idKey="id" hasHover aria-label={t('adminUsers.table')} />
+        )}
+      </QueryView>
       {changing !== null && (
         <AlertDialog
           isOpen

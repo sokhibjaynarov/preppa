@@ -10,8 +10,7 @@ import { useMemo, useState } from 'react'
 import { useAdminOrders } from '../../api/orders.ts'
 import type { AdminOrder } from '../../api/types.ts'
 import { Page } from '../../components/Page.tsx'
-import { PageLoading } from '../../components/PageLoading.tsx'
-import { QueryError } from '../../components/QueryError.tsx'
+import { QueryView } from '../../components/QueryView.tsx'
 import { formatDate, formatMoney } from '../../format/format.ts'
 import { t } from '../../i18n/index.ts'
 import { orderMethodLabel, orderPaidLabel, orderStatusLabel, orderStatusVariant } from '../../i18n/labels.ts'
@@ -84,33 +83,33 @@ export function OrdersPage() {
             setPage(1)
           }}
         />
-        {query.isPending ? (
-          <PageLoading />
-        ) : query.isError ? (
-          <QueryError onRetry={() => void query.refetch()} />
-        ) : query.data.items.length === 0 ? (
-          <EmptyState
-            title={t('orders.empty')}
-            description={t(isFiltered ? 'orders.emptyFiltered' : 'orders.emptyDescription')}
-            headingLevel={4}
-            isCompact
-          />
-        ) : (
-          <VStack gap={3}>
-            <HStack gap={4} wrap="wrap" aria-live="polite">
-              <Text type="supporting" color="secondary">
-                {t('orders.count', { count: query.data.total })}
-              </Text>
-              <Text type="supporting" color="secondary" hasTabularNumbers>
-                {t('orders.sum', { amount: formatMoney(query.data.sum) })}
-              </Text>
-            </HStack>
-            <Table<Row> data={rows} columns={columns} idKey="id" hasHover aria-label={t('orders.table')} />
-            {query.data.total > PAGE_SIZE && (
-              <Pagination page={page} totalItems={query.data.total} pageSize={PAGE_SIZE} onChange={setPage} />
-            )}
-          </VStack>
-        )}
+        <QueryView query={query}>
+          {(data) =>
+            data.items.length === 0 ? (
+              <EmptyState
+                title={t('orders.empty')}
+                description={t(isFiltered ? 'orders.emptyFiltered' : 'orders.emptyDescription')}
+                headingLevel={4}
+                isCompact
+              />
+            ) : (
+              <VStack gap={3}>
+                <HStack gap={4} wrap="wrap" aria-live="polite">
+                  <Text type="supporting" color="secondary">
+                    {t('orders.count', { count: data.total })}
+                  </Text>
+                  <Text type="supporting" color="secondary" hasTabularNumbers>
+                    {t('orders.sum', { amount: formatMoney(data.sum) })}
+                  </Text>
+                </HStack>
+                <Table<Row> data={rows} columns={columns} idKey="id" hasHover aria-label={t('orders.table')} />
+                {data.total > PAGE_SIZE && (
+                  <Pagination page={page} totalItems={data.total} pageSize={PAGE_SIZE} onChange={setPage} />
+                )}
+              </VStack>
+            )
+          }
+        </QueryView>
       </VStack>
     </Page>
   )

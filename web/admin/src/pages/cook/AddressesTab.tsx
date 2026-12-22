@@ -6,8 +6,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { useMemo } from 'react'
 import { useCookAddresses } from '../../api/cooks.ts'
 import type { CookSharedAddress } from '../../api/types.ts'
-import { PageLoading } from '../../components/PageLoading.tsx'
-import { QueryError } from '../../components/QueryError.tsx'
+import { QueryView } from '../../components/QueryView.tsx'
 import { formatNumber, orDash } from '../../format/format.ts'
 import { withColumnFloor } from '../../components/tableColumns.ts'
 import { t } from '../../i18n/index.ts'
@@ -52,26 +51,27 @@ export function AddressesTab({ cookId }: { cookId: number }) {
   const query = useCookAddresses(cookId)
   const rows = useMemo<Row[]>(() => (query.data?.shared ?? []).map((row) => ({ ...row })), [query.data])
 
-  if (query.isPending) return <PageLoading />
-  if (query.isError) return <QueryError onRetry={() => void query.refetch()} />
-
   return (
-    <VStack gap={4}>
-      <Text color="secondary">{t('addresses.note')}</Text>
-      <Table<Row>
-        data={rows}
-        columns={columns}
-        idKey="id"
-        hasHover
-        aria-label={t('addresses.table')}
-        emptyState={<EmptyState title={t('addresses.empty')} isCompact headingLevel={4} />}
-      />
-      <Text>
-        {t('addresses.personal', {
-          count: formatNumber(query.data.personalCount),
-          orders: formatNumber(query.data.personalOrders),
-        })}
-      </Text>
-    </VStack>
+    <QueryView query={query}>
+      {(data) => (
+        <VStack gap={4}>
+          <Text color="secondary">{t('addresses.note')}</Text>
+          <Table<Row>
+            data={rows}
+            columns={columns}
+            idKey="id"
+            hasHover
+            aria-label={t('addresses.table')}
+            emptyState={<EmptyState title={t('addresses.empty')} isCompact headingLevel={4} />}
+          />
+          <Text>
+            {t('addresses.personal', {
+              count: formatNumber(data.personalCount),
+              orders: formatNumber(data.personalOrders),
+            })}
+          </Text>
+        </VStack>
+      )}
+    </QueryView>
   )
 }

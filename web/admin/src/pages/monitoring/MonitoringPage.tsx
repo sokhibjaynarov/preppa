@@ -13,8 +13,7 @@ import { useMonitoring } from '../../api/monitoring.ts'
 import type { RecurringJob, WebhookMonitor } from '../../api/types.ts'
 import { useIsOwner } from '../../auth/adminSessionContext.ts'
 import { Page } from '../../components/Page.tsx'
-import { PageLoading } from '../../components/PageLoading.tsx'
-import { QueryError } from '../../components/QueryError.tsx'
+import { QueryView } from '../../components/QueryView.tsx'
 import { formatDateTime, formatNumber, orDash } from '../../format/format.ts'
 import { withColumnFloor } from '../../components/tableColumns.ts'
 import { t } from '../../i18n/index.ts'
@@ -170,25 +169,23 @@ export function MonitoringPage() {
   return (
     <Page label={t('monitoring.title')}>
       <Heading level={1}>{t('monitoring.title')}</Heading>
-      {monitoring.isPending ? (
-        <PageLoading />
-      ) : monitoring.isError ? (
-        <QueryError onRetry={() => void monitoring.refetch()} />
-      ) : (
-        <VStack gap={8}>
-          <Section id="monitoring-webhooks" title={t('monitoring.webhooks')}>
-            <WebhooksTable webhooks={monitoring.data.webhooks} />
-          </Section>
-          <Section id="monitoring-jobs" title={t('monitoring.jobs')}>
-            {monitoring.data.jobs.available ? (
-              <JobsTable jobs={monitoring.data.jobs.items} />
-            ) : (
-              <Banner status="warning" title={t('monitoring.jobs.unavailable')} />
-            )}
-            {isOwner && <OpenHangfireButton />}
-          </Section>
-        </VStack>
-      )}
+      <QueryView query={monitoring}>
+        {(data) => (
+          <VStack gap={8}>
+            <Section id="monitoring-webhooks" title={t('monitoring.webhooks')}>
+              <WebhooksTable webhooks={data.webhooks} />
+            </Section>
+            <Section id="monitoring-jobs" title={t('monitoring.jobs')}>
+              {data.jobs.available ? (
+                <JobsTable jobs={data.jobs.items} />
+              ) : (
+                <Banner status="warning" title={t('monitoring.jobs.unavailable')} />
+              )}
+              {isOwner && <OpenHangfireButton />}
+            </Section>
+          </VStack>
+        )}
+      </QueryView>
       <Section id="monitoring-errors" title={t('monitoring.errors')}>
         <BotErrorsPanel hasFilters tableLabel={t('monitoring.errors.table')} />
       </Section>

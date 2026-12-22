@@ -21,6 +21,7 @@ export const uz = {
 
   'common.loading': 'Yuklanmoqda…',
   'common.loadError': 'Ma’lumotni yuklab bo‘lmadi.',
+  'common.stale': "Yangilanmadi: oxirgi olingan ma'lumot ko'rsatilyapti.",
   'common.retry': 'Qayta urinish',
   'common.money': '{amount} so‘m',
   'common.yes': 'Ha',

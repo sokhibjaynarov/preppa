@@ -11,8 +11,7 @@ import { useMemo, useState } from 'react'
 import { useAudit } from '../../api/audit.ts'
 import type { AuditEntry } from '../../api/types.ts'
 import { DateField } from '../../components/DateField.tsx'
-import { PageLoading } from '../../components/PageLoading.tsx'
-import { QueryError } from '../../components/QueryError.tsx'
+import { QueryView } from '../../components/QueryView.tsx'
 import { formatDateTime, orDash } from '../../format/format.ts'
 import { t } from '../../i18n/index.ts'
 import { AUDIT_ACTIONS, auditActionLabel } from '../../i18n/labels.ts'
@@ -154,28 +153,28 @@ export function AuditTable({ cookId, hasFilters = false }: Props) {
           />
         </Grid>
       )}
-      {query.isPending ? (
-        <PageLoading />
-      ) : query.isError ? (
-        <QueryError onRetry={() => void query.refetch()} />
-      ) : query.data.items.length === 0 ? (
-        <EmptyState
-          title={t('audit.empty')}
-          description={t(isFiltered ? 'audit.emptyFiltered' : 'audit.emptyDescription')}
-          headingLevel={4}
-          isCompact
-        />
-      ) : (
-        <VStack gap={3}>
-          <Text type="supporting" color="secondary" aria-live="polite">
-            {t('audit.count', { count: query.data.total })}
-          </Text>
-          <Table<AuditRow> data={rows} columns={columns} idKey="key" hasHover aria-label={t('audit.table')} />
-          {query.data.total > PAGE_SIZE && (
-            <Pagination page={page} totalItems={query.data.total} pageSize={PAGE_SIZE} onChange={setPage} />
-          )}
-        </VStack>
-      )}
+      <QueryView query={query}>
+        {(data) =>
+          data.items.length === 0 ? (
+            <EmptyState
+              title={t('audit.empty')}
+              description={t(isFiltered ? 'audit.emptyFiltered' : 'audit.emptyDescription')}
+              headingLevel={4}
+              isCompact
+            />
+          ) : (
+            <VStack gap={3}>
+              <Text type="supporting" color="secondary" aria-live="polite">
+                {t('audit.count', { count: data.total })}
+              </Text>
+              <Table<AuditRow> data={rows} columns={columns} idKey="key" hasHover aria-label={t('audit.table')} />
+              {data.total > PAGE_SIZE && (
+                <Pagination page={page} totalItems={data.total} pageSize={PAGE_SIZE} onChange={setPage} />
+              )}
+            </VStack>
+          )
+        }
+      </QueryView>
     </VStack>
   )
 }

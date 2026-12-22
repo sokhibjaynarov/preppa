@@ -22,6 +22,7 @@ export const en: Record<MessageKey, string> = {
 
   'common.loading': 'Loading…',
   'common.loadError': 'Could not load the data.',
+  'common.stale': 'Not refreshed: showing the last data received.',
   'common.retry': 'Retry',
   'common.money': '{amount} UZS',
   'common.yes': 'Yes',

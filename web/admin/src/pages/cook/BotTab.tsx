@@ -14,8 +14,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { useCookBot, useRefreshBotToken } from '../../api/cooks.ts'
 import type { BotSetupStep, CookBot, CookGroup, WebhookCheck } from '../../api/types.ts'
 import { useIsOwner } from '../../auth/adminSessionContext.ts'
-import { PageLoading } from '../../components/PageLoading.tsx'
-import { QueryError } from '../../components/QueryError.tsx'
+import { QueryView } from '../../components/QueryView.tsx'
 import { formatDateTime, formatInstantDate, formatNumber, orDash } from '../../format/format.ts'
 import { withColumnFloor } from '../../components/tableColumns.ts'
 import { t } from '../../i18n/index.ts'
@@ -218,25 +217,27 @@ export function BotTab({ cookId }: { cookId: number }) {
   const query = useCookBot(cookId)
   const groups = useMemo<GroupRow[]>(() => (query.data?.groups ?? []).map((group) => ({ ...group })), [query.data])
 
-  if (query.isPending) return <PageLoading />
-  if (query.isError) return <QueryError onRetry={() => void query.refetch()} />
-  if (query.data.bot === null) {
-    return <EmptyState title={t('bot.empty')} description={t('bot.emptyDescription')} headingLevel={4} isCompact />
-  }
-
   return (
-    <VStack gap={8}>
-      <BotSection bot={query.data.bot} cookId={cookId} />
-      <Section id="cook-bot-groups" title={t('bot.groups')}>
-        <Table<GroupRow>
-          data={groups}
-          columns={groupColumns}
-          idKey="id"
-          hasHover
-          aria-label={t('bot.groups.table')}
-          emptyState={<EmptyState title={t('bot.groups.empty')} isCompact headingLevel={4} />}
-        />
-      </Section>
-    </VStack>
+    <QueryView query={query}>
+      {(data) =>
+        data.bot === null ? (
+          <EmptyState title={t('bot.empty')} description={t('bot.emptyDescription')} headingLevel={4} isCompact />
+        ) : (
+          <VStack gap={8}>
+            <BotSection bot={data.bot} cookId={cookId} />
+            <Section id="cook-bot-groups" title={t('bot.groups')}>
+              <Table<GroupRow>
+                data={groups}
+                columns={groupColumns}
+                idKey="id"
+                hasHover
+                aria-label={t('bot.groups.table')}
+                emptyState={<EmptyState title={t('bot.groups.empty')} isCompact headingLevel={4} />}
+              />
+            </Section>
+          </VStack>
+        )
+      }
+    </QueryView>
   )
 }
