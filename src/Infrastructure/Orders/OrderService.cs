@@ -278,7 +278,11 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
             if (soldOut.Count > 0)
             {
                 await transaction.RollbackAsync(cancellationToken);
-                return await SoldOutAsync(menu.Id, soldOut, request.Lines, cancellationToken);
+
+                // The portions may have gone to this very order: a repeat sent while the first request was still being
+                // saved waited here for its portions. It gets the answer it would get a moment later.
+                return await PlacedMeanwhileAsync(request, cancellationToken)
+                    ?? await SoldOutAsync(menu.Id, soldOut, request.Lines, cancellationToken);
             }
 
             db.Orders.Add(order);
@@ -343,6 +347,22 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
         }
 
         return new OrderResult { Error = OrderError.AlreadyOrdered, ExistingOrderId = existingOrderId };
+    }
+
+    /// <summary>
+    /// What a parallel request placed while this one waited for portions, answered as the checks before the portions do:
+    /// the order of this client_request_id (a repeat), or the customer's other live order (a conflict). Null: neither.
+    /// </summary>
+    private async Task<OrderResult?> PlacedMeanwhileAsync(PlaceOrderRequest request, CancellationToken cancellationToken)
+    {
+        if (await FindByRequestIdAsync(request.ClientRequestId, cancellationToken) is { } repeated)
+        {
+            return new OrderResult { Order = repeated };
+        }
+
+        return await LiveOrderIdAsync(request.MenuId, request.CookCustomerId, cancellationToken) is long existingId
+            ? new OrderResult { Error = OrderError.AlreadyOrdered, ExistingOrderId = existingId }
+            : null;
     }
 
     /// <summary>

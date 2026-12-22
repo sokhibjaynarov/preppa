@@ -111,6 +111,48 @@ public sealed class OrderServiceTests(PostgresFixture fixture)
         Assert.Equal(1, await SoldAsync(seed, seed.PlovItemId));
     }
 
+    /// <summary>A double tap on the last portion: the repeat waited for the portion its own order had just taken.</summary>
+    [Fact]
+    public async Task Place_RepeatWaitingForThePortionItsOwnOrderTook_ReturnsThatOrder_NotSoldOut()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: 1);
+        var requestId = Guid.NewGuid();
+
+        var (first, repeat) = await RaceForTheLastPortionAsync(seed, (seed.Customers[0], requestId), (seed.Customers[0], requestId));
+
+        Assert.True(first.Created);
+        Assert.Null(repeat.Error);
+        Assert.False(repeat.Created);
+        Assert.Equal(first.Order!.Id, repeat.Order!.Id);
+        Assert.Equal((1, 1), (await OrderCountAsync(seed), await SoldAsync(seed, seed.PlovItemId)));
+    }
+
+    /// <summary>The same customer from two devices: the second learns of their own order, as it would a moment later.</summary>
+    [Fact]
+    public async Task Place_TheCustomersOtherOrderTookTheLastPortion_IsAlreadyOrdered_NotSoldOut()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: 1);
+
+        var (first, other) = await RaceForTheLastPortionAsync(seed, (seed.Customers[0], Guid.NewGuid()), (seed.Customers[0], Guid.NewGuid()));
+
+        Assert.Equal(OrderError.AlreadyOrdered, other.Error);
+        Assert.Equal(first.Order!.Id, other.ExistingOrderId);
+        Assert.Equal((1, 1), (await OrderCountAsync(seed), await SoldAsync(seed, seed.PlovItemId)));
+    }
+
+    [Fact]
+    public async Task Place_AnotherCustomerTookTheLastPortion_IsSoldOut()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: 1, customers: 2);
+
+        var (first, other) = await RaceForTheLastPortionAsync(seed, (seed.Customers[0], Guid.NewGuid()), (seed.Customers[1], Guid.NewGuid()));
+
+        Assert.True(first.Created);
+        Assert.Equal(OrderError.SoldOut, other.Error);
+        Assert.Equal([seed.PlovItemId], other.SoldOutMenuItemIds);
+        Assert.Equal((1, 1), (await OrderCountAsync(seed), await SoldAsync(seed, seed.PlovItemId)));
+    }
+
     // ---- One live order per (menu, customer) ----
 
     [Fact]
@@ -456,6 +498,44 @@ public sealed class OrderServiceTests(PostgresFixture fixture)
     {
         await using var db = fixture.CreateContext(seed.CookId);
         return await new OrderService(db, _clock).PlaceAsync(Request(seed, customer, requestId, payment, lines), Ct);
+    }
+
+    /// <summary>
+    /// Two orders for the last plov: the first has taken it but not committed when the second asks, so the second's portion
+    /// UPDATE waits for the first's transaction, then sees the portion gone.
+    /// </summary>
+    private async Task<(OrderResult First, OrderResult Second)> RaceForTheLastPortionAsync(
+        OrderSeed seed, (long Customer, Guid RequestId) first, (long Customer, Guid RequestId) second)
+    {
+        var limit = TimeSpan.FromSeconds(20);
+        var taken = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var commit = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var db = fixture.CreateContext(seed.CookId);
+        var holding = new OrderService(db, _clock).PlaceAsync(
+            Request(seed, first.Customer, first.RequestId, OrderPaymentMethod.Cash, [(seed.PlovItemId, 1)]),
+            Ct,
+            async (_, _, ct) =>
+            {
+                taken.SetResult(await db.Database.SqlQuery<int>($"SELECT pg_backend_pid() AS \"Value\"").SingleAsync(ct));
+                await commit.Task.WaitAsync(limit, ct);
+            });
+        var holder = await taken.Task.WaitAsync(limit, Ct);
+
+        var waiting = PlaceAsync(seed, second.Customer, second.RequestId, (seed.PlovItemId, 1));
+        await using (var probe = fixture.CreateContext(cookId: null))
+        {
+            var until = DateTime.UtcNow + limit;
+            while (await probe.Database.SqlQuery<long>(
+                $"SELECT count(*) AS \"Value\" FROM pg_stat_activity WHERE {holder} = ANY(pg_blocking_pids(pid))").SingleAsync(Ct) == 0)
+            {
+                Assert.False(waiting.IsCompleted, "The second order did not wait for the portion.");
+                Assert.True(DateTime.UtcNow < until, "The second order never asked for the portion.");
+                await Task.Delay(20, Ct);
+            }
+        }
+
+        commit.SetResult();
+        return (await holding, await waiting);
     }
 
     private async Task<OrderResult> ChangeAsync(OrderSeed seed, long orderId, params (long Item, int Qty)[] lines)

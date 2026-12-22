@@ -912,7 +912,7 @@ Hangfire'da eng qisqa takrorlanish 1 daqiqa, shuning uchun UpdateMenuPosts va Pu
 
 - **Vaqt**: hamma hisob Asia/Tashkent (UTC+5) bo'yicha.
 - **Pul**: butun so'm, `bigint`; kasr sonlar ishlatilmaydi.
-- **Takroriy so'rov**: buyurtma `client_request_id` (UUID) bilan yuboriladi, takroriy so'rov o'sha buyurtmani qaytaradi (parallel kelgan takroriy so'rov ham). Shu mijozning shu menyudagi boshqa `client_request_id` bilan kelgan ikkinchi buyurtmasi 409 oladi ("Mijoz Mini App'i" → "Qoidalar").
+- **Takroriy so'rov**: buyurtma `client_request_id` (UUID) bilan yuboriladi, takroriy so'rov o'sha buyurtmani qaytaradi (parallel kelgan takroriy so'rov ham; oxirgi porsiyani birinchi so'rov olgan bo'lsa ham "tugadi" emas, o'sha buyurtma). Shu mijozning shu menyudagi boshqa `client_request_id` bilan kelgan ikkinchi buyurtmasi 409 oladi ("Mijoz Mini App'i" → "Qoidalar").
 - **Porsiya limiti** bitta atomik so'rov bilan: `UPDATE daily_menu_items SET sold_count = sold_count + @qty WHERE id = @id AND (portion_limit IS NULL OR sold_count + @qty <= portion_limit)`. 0 qator o'zgarsa, taom "tugadi". Set sotilganda bitta buyurtma o'zgarishining hamma qatorlari (set, uning taomlari, alohida taomlar) `menu_item_id` bo'yicha qo'shilib, id tartibida shu so'rov bilan olinadi ("Setlar" → "Porsiya hisobi").
 - **Deadline** serverda tekshiriladi; Mini App'dagi taymer faqat ko'rsatish uchun.
 - **Tranzaksiyalar**: buyurtma, uning qatorlari va `sold_count` bitta tranzaksiyada; deadline yopish va ledger ham bitta tranzaksiyada (har bir menyu uchun alohida).
@@ -937,6 +937,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Deadline'dan 1 soniya keyin yuborilgan buyurtma rad etiladi. (buyurtma servisi 5-qadam; mijoz API'si 6-qadam)
 - [ ] Limit 5 porsiya bo'lib, 6 kishi bir vaqtda buyurtma bersa: 5 tasi o'tadi, 1 tasiga "tugadi" deyiladi. (buyurtma servisi 5-qadam; mijoz API'si 6-qadam)
 - [ ] Bir xil `client_request_id` bilan ikki marta yuborilgan so'rov bitta buyurtma yaratadi. (buyurtma servisi 5-qadam; mijoz API'si 6-qadam)
+- [ ] Oxirgi porsiyaga parallel kelgan takroriy so'rov "tugadi" emas, o'sha buyurtmani oladi; shu mijozning boshqa `client_request_id`li so'rovi 409 va mavjud buyurtma id'sini, boshqa mijoz "tugadi"ni oladi. (audit, 2026-12-22)
 - [ ] Buyurtmadan keyin 30 soniya ichida guruh postidagi qolgan porsiyalar yangilanadi (bonus progressi 19-qadamda olib tashlandi). (oshpaz qo'shgan buyurtma bilan 5-qadam; mijoz buyurtmasi bilan 6-qadam)
 - [ ] Oshpaz telefon orqali qo'shgan profil, shu odam shu oshpazning Mini App'ini ochib telefonini tasdiqlagach, uning Mini App'dagi profili bilan birlashtiriladi. Tasdiq faqat shu oshpaz botining webhook'iga kelgan contact xabaridan (`contact.user_id` = `from.id`); soxta Mini App callback'i birlashtirmaydi. Boshqa oshpazning botida tasdiqlash bu profilni birlashtirmaydi: A'da tasdiqlansa faqat A'dagi profil birlashadi, B'dagisi B'da tasdiqlangandagina. (3-qadam; oshpaz doirasi 6-qadamda)
 - [ ] Yangi mijoz onboarding'ida telefon shu oshpazdagi profil yaratilishidan oldin tasdiqlanadi: oshpaz telefon orqali qo'shgan odam Mini App'ni birinchi marta ochganda uning buyurtmalari va balansi shu profilda qoladi, ikkinchi profil yaratilmaydi. (6-qadam)
