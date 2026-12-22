@@ -1,17 +1,20 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
+import type { KeyboardEvent, ReactNode, Ref } from 'react'
 import { ApiError, refusedWith } from '../../api/client.ts'
-import type { Address, Customer, DeliveryTerms, Menu, Order, PaymentMethod, PersonalAddress, PlacedOrder } from '../../api/types.ts'
+import type { Address, Customer, DeliveryTerms, Menu, MenuOrders, Order, PaymentMethod, PersonalAddress, PlacedOrder } from '../../api/types.ts'
 import { isPriced, km as kmText } from '../../delivery/terms.ts'
 import type { DeliveryQuote } from '../../delivery/terms.ts'
 import { money } from '../../format.ts'
 import { componentsText } from '../../ui/sets.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
-import { Alert, SaveBar, Button, Confirm, ErrorText, Field, FieldRow, LoadError, Loading, Question, Screen, Section, Segmented, Select, Status, TextArea } from '../../ui/ui.tsx'
+import { Alert, SaveBar, Button, Confirm, ErrorText, Field, FieldProblem, FieldRow, LoadError, Loading, Question, Screen, Section, Segmented, Select, Status, TextArea } from '../../ui/ui.tsx'
 import { placeName } from '../../ui/address.ts'
-import { numberProblem } from '../../ui/checks.ts'
+import { numberProblem, textProblem } from '../../ui/checks.ts'
+import { fieldRefusal } from '../../ui/fieldRefusal.ts'
 import { useSwapFocus } from '../../ui/focus.ts'
+import { useFormCheck } from '../../ui/formCheck.ts'
 import { readFailed, toNumber } from '../../ui/helpers.ts'
 import { CookBonusLine } from '../../ui/bonus.tsx'
 import { countBonuses } from '../../ui/bonusText.ts'
@@ -23,27 +26,49 @@ import { useApi, useNavigation } from '../routes.ts'
 
 const payments: PaymentMethod[] = ['cash', 'card']
 
+/** A link that opens a small form in its own place, with the focus in its first field; done, the link is back. */
+function OpensForm({ label, onOpen, children }: {
+  label: string
+  onOpen?: () => void
+  children: (first: Ref<HTMLInputElement>, close: () => void) => ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  const { opener, inside } = useSwapFocus<HTMLInputElement>(open)
+  if (open) return children(inside, () => setOpen(false))
+  return (
+    <Button
+      ref={opener}
+      variant="link"
+      onClick={() => {
+        setOpen(true)
+        onOpen?.()
+      }}
+    >
+      {label}
+    </Button>
+  )
+}
+
+/** The small forms sit inside the order's form: Enter in their fields is their own button, not "save the order". */
+const enterIs = (submit: () => void) => (event: KeyboardEvent<HTMLElement>) => {
+  if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return
+  event.preventDefault()
+  submit()
+}
+
 /**
  * Adds a phone customer (name and phone) without leaving the order form. A phone the cook already has belongs to one of
  * their customers: the server names them, and the order is theirs (`existed`).
  */
-function NewCustomer({ onOpen, onChosen }: { onOpen: () => void; onChosen: (customer: Customer, existed: boolean) => void }) {
+function NewCustomer({ first, onChosen }: { first: Ref<HTMLInputElement>; onChosen: (customer: Customer, existed: boolean) => void }) {
   const api = useApi()
   const client = useQueryClient()
-  const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
-  const { opener, inside } = useSwapFocus<HTMLInputElement>(open)
-  const choose = (customer: Customer, existed: boolean) => {
-    setOpen(false)
-    setName('')
-    setPhone('')
-    onChosen(customer, existed)
-  }
   const add = useSave(
     () => api.post<Customer>('/api/cook/customers', { name, phone, addressId: null }),
     [keys.customers],
-    (customer) => choose(customer, false),
+    (customer) => onChosen(customer, false),
     {
       done: 'customerAdded',
       staleOn: ['customer_exists'],
@@ -53,35 +78,25 @@ function NewCustomer({ onOpen, onChosen }: { onOpen: () => void; onChosen: (cust
         const id = failure.body.existingCustomerId
         const existing = client.getQueryData<Customer[]>(keys.customers)?.find((customer) => customer.id === id)
           ?? (await api.get<Customer>(`/api/cook/customers/${id}`).catch(() => null))
-        if (existing) choose(existing, true)
+        if (existing) onChosen(existing, true)
       },
     },
   )
+  const check = useFormCheck<HTMLDivElement>({ name: textProblem(name), phone: textProblem(phone) }, add.error)
+  const refused = fieldRefusal(add.error, { name: t('fieldLength', { max: '100' }) })
+  const submit = check.checked(() => add.mutate(undefined))
 
-  if (!open) {
-    return (
-      <Button
-        ref={opener}
-        variant="link"
-        onClick={() => {
-          add.reset()
-          setOpen(true)
-          onOpen()
-        }}
-      >
-        {t('newCustomer')}
-      </Button>
-    )
-  }
   return (
-    <Section>
-      <Field ref={inside} label={t('firstName')} value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" />
-      <Field label={t('phone')} type="tel" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
-      <ErrorText error={add.error} />
-      <Button onClick={() => add.mutate(undefined)} busy={add.isPending} disabled={!name.trim() || !phone.trim()}>
-        {t('addCustomer')}
-      </Button>
-    </Section>
+    <div ref={check.form} onKeyDown={enterIs(submit)}>
+      <Section>
+        <Field ref={first} label={t('firstName')} value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" error={check.problem('name') ?? refused('name')} />
+        <Field label={t('phone')} type="tel" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} error={check.problem('phone') ?? refused('phone')} />
+        <ErrorText error={add.error} />
+        <Button onClick={submit} busy={add.isPending}>
+          {t('addCustomer')}
+        </Button>
+      </Section>
+    </div>
   )
 }
 
@@ -91,48 +106,50 @@ const optional = (value: string) => value.trim() || null
  * A phone customer's personal address, typed by the cook (Q3): the text is required, the map point is not — such an
  * address is only listed, never on a map. A Telegram customer adds their own (plan decision 6).
  */
-function NewCustomerAddress({ customerId, onAdded }: { customerId: number; onAdded: (address: PersonalAddress) => void }) {
+function NewCustomerAddress({ first, customerId, onAdded }: { first: Ref<HTMLInputElement>; customerId: number; onAdded: (address: PersonalAddress) => void }) {
   const api = useApi()
-  const [open, setOpen] = useState(false)
+  const client = useQueryClient()
   const [values, setValues] = useState({ name: '', addressText: '', entrance: '', floor: '', apartment: '', landmark: '', note: '' })
-  const set = (field: keyof typeof values) => (event: { target: { value: string } }) => setValues({ ...values, [field]: event.target.value })
-  const add = useSave(
-    () =>
-      api.post<PersonalAddress>(`/api/cook/customers/${customerId}/addresses`, {
-        name: values.name.trim(),
-        lat: null,
-        lng: null,
-        addressText: optional(values.addressText),
-        entrance: optional(values.entrance),
-        floor: optional(values.floor),
-        apartment: optional(values.apartment),
-        landmark: optional(values.landmark),
-        note: optional(values.note),
-      }),
-    [['customer-addresses', customerId], keys.customers],
-    (address) => {
-      setOpen(false)
-      setValues({ name: '', addressText: '', entrance: '', floor: '', apartment: '', landmark: '', note: '' })
-      onAdded(address)
-    },
-    { done: 'addressSaved' },
-  )
+  const post = async () => {
+    const added = await api.post<PersonalAddress>(`/api/cook/customers/${customerId}/addresses`, {
+      name: values.name.trim(),
+      lat: null,
+      lng: null,
+      addressText: optional(values.addressText),
+      entrance: optional(values.entrance),
+      floor: optional(values.floor),
+      apartment: optional(values.apartment),
+      landmark: optional(values.landmark),
+      note: optional(values.note),
+    })
+    // In the list at once, not after the reload: the order's address is chosen from it.
+    client.setQueryData<PersonalAddress[]>(['customer-addresses', customerId], (known) => known && [...known, added])
+    return added
+  }
+  const add = useSave(post, [['customer-addresses', customerId], keys.customers], onAdded, { done: 'addressSaved' })
+  const check = useFormCheck<HTMLDivElement>({ name: textProblem(values.name), addressText: textProblem(values.addressText) }, add.error)
+  const refused = fieldRefusal(add.error, { name: t('fieldLength', { max: '100' }) })
+  const submit = check.checked(() => add.mutate(undefined))
+  const field = (name: keyof typeof values) => ({
+    value: values[name],
+    onChange: (event: { target: { value: string } }) => setValues({ ...values, [name]: event.target.value }),
+    error: check.problem(name) ?? refused(name),
+  })
 
-  if (!open) return <Button variant="link" onClick={() => setOpen(true)}>{t('cookAddCustomerAddress')}</Button>
   return (
-    <div className="mt-2 rounded-control border border-tg-line p-3">
+    <div ref={check.form} className="mt-2 rounded-control border border-tg-line p-3" onKeyDown={enterIs(submit)}>
       <p className="mb-2 text-[13px] text-tg-hint">{t('cookCustomerAddressHint')}</p>
-      <Field label={t('name')} value={values.name} onChange={set('name')} maxLength={100} autoComplete="off" />
-      <Field label={t('addressText')} value={values.addressText} onChange={set('addressText')} autoComplete="off" />
+      <Field ref={first} label={t('name')} {...field('name')} maxLength={100} autoComplete="off" />
+      <Field label={t('addressText')} {...field('addressText')} autoComplete="off" />
       <FieldRow columns={3}>
-        <Field label={t('entrance')} value={values.entrance} onChange={set('entrance')} />
-        <Field label={t('floor')} value={values.floor} onChange={set('floor')} />
-        <Field label={t('apartment')} value={values.apartment} onChange={set('apartment')} />
+        <Field label={t('entrance')} {...field('entrance')} />
+        <Field label={t('floor')} {...field('floor')} />
+        <Field label={t('apartment')} {...field('apartment')} />
       </FieldRow>
-      <Field label={t('landmark')} value={values.landmark} onChange={set('landmark')} />
-      <Field label={t('addressNote')} value={values.note} onChange={set('note')} />
+      <Field label={t('landmark')} {...field('landmark')} />
+      <Field label={t('addressNote')} {...field('note')} />
       <ErrorText error={add.error} />
-      <Button onClick={() => add.mutate(undefined)} busy={add.isPending} disabled={!values.name.trim() || !values.addressText.trim()}>
+      <Button onClick={submit} busy={add.isPending}>
         {t('custSaveAddress')}
       </Button>
     </div>
@@ -185,6 +202,7 @@ type OrderFormProps = {
 
 function OrderForm({ menu, customers, terms, addresses, order, notice, onOrderChanged }: OrderFormProps) {
   const api = useApi()
+  const client = useQueryClient()
   const navigation = useNavigation()
   // An admin acting as the cook never sees a personal address, so does not write one either (403 impersonation_not_allowed).
   const impersonating = useImpersonation() !== null
@@ -251,7 +269,7 @@ function OrderForm({ menu, customers, terms, addresses, order, notice, onOrderCh
   // Distance terms and an address without a map point (a phone customer's, typed by the cook): the cook types the fee.
   // One hidden from an admin may be such an address too: the server then asks for the fee, else it counts its own.
   const kitchenKm = orderKm(terms, draft, order)
-  const needsFee = place !== null && (typesFee(terms, kitchenKm) || (terms.mode === 'distance' && kitchenKm === undefined))
+  const needsFee = !afterClose && place !== null && (typesFee(terms, kitchenKm) || (terms.mode === 'distance' && kitchenKm === undefined))
   // Nothing about the delivery is said before the chosen customer's addresses are here.
   const delivery = target !== null && place === null && personal.isLoading ? undefined : orderDelivery(terms, draft, order, afterClose)
   const gross = delivery && isPriced(delivery) ? subtotal + delivery.fee : null
@@ -268,10 +286,17 @@ function OrderForm({ menu, customers, terms, addresses, order, notice, onOrderCh
     deliveryFee: needsFee ? draft.typedFee : null,
   }
 
+  // The answer goes into the cache at once, not after the reload: the same order opened again meanwhile must not show (and
+  // be refused for) what it was before.
+  const keep = (placed: PlacedOrder) => {
+    client.setQueryData<MenuOrders>(keys.orders(menu.id), (known) =>
+      known && { ...known, orders: known.orders.map((other) => (other.id === placed.order.id ? placed.order : other)) })
+    return placed
+  }
   const save = useSave(
-    () =>
+    async () =>
       order
-        ? api.put<PlacedOrder>(`/api/cook/orders/${order.id}`, { ...fields, expectedVersion: version })
+        ? keep(await api.put<PlacedOrder>(`/api/cook/orders/${order.id}`, { ...fields, expectedVersion: version }))
         : api.post<PlacedOrder>(`/api/cook/menus/${menu.id}/orders`, { clientRequestId: requestId, cookCustomerId: Number(customerId), ...fields }),
     [keys.orders(menu.id), keys.today, keys.menu(menu.id), keys.customerDebts],
     () => navigation.back(),
@@ -284,7 +309,11 @@ function OrderForm({ menu, customers, terms, addresses, order, notice, onOrderCh
       },
     },
   )
-  const cancel = useSave(() => api.post<PlacedOrder>(`/api/cook/orders/${order!.id}/cancel`), [keys.orders(menu.id), keys.today, keys.menu(menu.id)], () => navigation.back())
+  const cancel = useSave(
+    async () => keep(await api.post<PlacedOrder>(`/api/cook/orders/${order!.id}/cancel`)),
+    [keys.orders(menu.id), keys.today, keys.menu(menu.id)],
+    () => navigation.back(),
+  )
 
   // A second order for the same customer: open the existing one instead (SPEC "Mijoz Mini App'i" → "Qoidalar").
   const error = save.error
@@ -311,11 +340,23 @@ function OrderForm({ menu, customers, terms, addresses, order, notice, onOrderCh
   if (asked !== null && asked !== refundOnSave) setAsked(null)
   const asking = asked === refundOnSave
   const { opener, inside } = useSwapFocus<HTMLButtonElement>(asking)
-  const submit = () => (refundOnSave > 0 ? setAsked(refundOnSave) : save.mutate(undefined))
+
+  const wrongQty = Object.fromEntries(sellable.map((item) => [`qty${item.id}`, numberProblem(toNumber(qty[item.id] ?? ''), { max: limits.orderPortions })]))
+  const check = useFormCheck({
+    customer: order || customer ? null : t('chooseCustomer'),
+    // It comes with the customer: until there is one, one thing to do, not two.
+    address: pickup || target !== null || !(order || customer) ? null : t('code_unknown_address'),
+    fee: needsFee ? numberProblem(typed, { max: limits.fee, required: kitchenKm === undefined ? undefined : t('priceRequired') }) : null,
+    ...wrongQty,
+    items: items.length > 0 || Object.values(wrongQty).some(Boolean) ? null : t('orderNoItems'),
+  })
+  const submit = check.checked(() => (refundOnSave > 0 ? setAsked(refundOnSave) : save.mutate(undefined)))
   const native = useMainButton(locked || asking ? null : { text: t('saveOrder'), onClick: submit, loading: save.isPending })
 
   return (
     <form
+      ref={check.form}
+      noValidate
       onSubmit={(event) => {
         event.preventDefault()
         if (!locked) submit()
@@ -333,17 +374,23 @@ function OrderForm({ menu, customers, terms, addresses, order, notice, onOrderCh
               label={t('customer')}
               value={customerId}
               onChange={(event) => chooseCustomer(all.find((candidate) => String(candidate.id) === event.target.value))}
+              error={check.problem('customer')}
               options={[{ value: '', label: t('chooseCustomer') }, ...all.map((customer) => ({ value: String(customer.id), label: customer.phone ? `${customer.firstName} · ${customer.phone}` : customer.firstName }))]}
             />
             <Status text={byPhone && customer ? t('customerExists', { name: customer.firstName }) : null} />
-            <NewCustomer
-              // Somebody else from here on: saved too early, the order must not go to the customer chosen before.
-              onOpen={() => chooseCustomer(undefined)}
-              onChosen={(chosen, existed) => {
-                setAdded((current) => [...current.filter((known) => known.id !== chosen.id), chosen])
-                chooseCustomer(chosen, existed)
-              }}
-            />
+            {/* Somebody else from here on: saved too early, the order must not go to the customer chosen before. */}
+            <OpensForm label={t('newCustomer')} onOpen={() => chooseCustomer(undefined)}>
+              {(first, close) => (
+                <NewCustomer
+                  first={first}
+                  onChosen={(chosen, existed) => {
+                    setAdded((current) => [...current.filter((known) => known.id !== chosen.id), chosen])
+                    chooseCustomer(chosen, existed)
+                    close()
+                  }}
+                />
+              )}
+            </OpensForm>
           </>
         )}
         {pickupOffered && !afterClose && (
@@ -364,6 +411,7 @@ function OrderForm({ menu, customers, terms, addresses, order, notice, onOrderCh
             label={t('addressLabel')}
             value={target === null ? '' : addressId}
             onChange={(event) => chooseAddress(event.target.value)}
+            error={check.problem('address')}
             disabled={afterClose}
             options={[
               { value: '', label: t(usual !== null || !(order || customer) ? 'customerAddress' : 'code_unknown_address') },
@@ -376,12 +424,33 @@ function OrderForm({ menu, customers, terms, addresses, order, notice, onOrderCh
             ]}
           />
         )}
-        {needsFee && !afterClose && (
-          <Field label={t('orderFormManualFee')} inputMode="numeric" hint={t('orderFormManualFeeHint')} value={manualFee} onChange={(event) => setManualFee(event.target.value)} />
+        {needsFee && (
+          <Field
+            label={t('orderFormManualFee')}
+            inputMode="numeric"
+            hint={t('orderFormManualFeeHint')}
+            value={manualFee}
+            onChange={(event) => setManualFee(event.target.value)}
+            error={check.problem('fee')}
+          />
         )}
         {afterClose && !locked && <p className="mb-2 text-[13px] text-tg-hint">{t('orderClosedEditHint')}</p>}
         <LoadError query={personal} />
-        {!afterClose && !pickup && !impersonating && customer?.managedByCook && <NewCustomerAddress customerId={customer.id} onAdded={(address) => chooseAddress(String(address.id))} />}
+        {!afterClose && !pickup && !impersonating && customer?.managedByCook && (
+          // Another customer closes it: what was typed there is not their address.
+          <OpensForm key={customer.id} label={t('cookAddCustomerAddress')}>
+            {(first, close) => (
+              <NewCustomerAddress
+                first={first}
+                customerId={customer.id}
+                onAdded={(address) => {
+                  chooseAddress(String(address.id))
+                  close()
+                }}
+              />
+            )}
+          </OpensForm>
+        )}
       </Section>
       <Section title={t('menuDishes')}>
         {sellable.map((item) => (
@@ -389,11 +458,19 @@ function OrderForm({ menu, customers, terms, addresses, order, notice, onOrderCh
             key={item.id}
             label={t('qtyLabel', { name: item.name })}
             inputMode="numeric"
-            hint={`${item.kind === 'set' ? `${componentsText(item.components)} · ` : ''}${money(item.price)}${item.soldOut ? ` · ${t('status_closed')}` : ''}`}
+            plainHint
+            hint={[
+              item.kind === 'set' && componentsText(item.components),
+              t('sum', { sum: money(item.price) }),
+              // Marked by the cook, or no portions left.
+              (item.soldOut || item.remaining === 0) && t('soldOutShort'),
+            ].filter(Boolean).join(' · ')}
             value={qty[item.id] ?? '0'}
             onChange={(event) => setQty((current) => ({ ...current, [item.id]: event.target.value }))}
+            error={check.problem(`qty${item.id}`)}
           />
         ))}
+        <FieldProblem text={check.problem('items')} />
         <CookBonusLine total counts={bonusCounts} />
         <p>{t('custSubtotal', { sum: money(subtotal) })}</p>
         {delivery !== undefined && <DeliveryLine delivery={delivery} byDistance={terms.mode === 'distance'} />}
@@ -410,7 +487,7 @@ function OrderForm({ menu, customers, terms, addresses, order, notice, onOrderCh
           onChange={(event) => setPayment(event.target.value as PaymentMethod)}
           options={payments.map((value) => ({ value, label: t(`pay_${value}`) }))}
         />
-        <TextArea label={t('comment')} value={comment} onChange={setComment} />
+        <TextArea label={t('comment')} value={comment} onChange={setComment} maxLength={limits.orderComment} />
       </Section>
       {!(error instanceof ApiError && error.code === 'already_ordered') && <ErrorText error={error} />}
       {notice === 'order_changed' && !error && <Alert text={t('code_order_changed')} />}
@@ -420,7 +497,7 @@ function OrderForm({ menu, customers, terms, addresses, order, notice, onOrderCh
             label={t('saveOrder')}
             hint={t('refundNotice', { amount: money(refundOnSave) })}
             confirmLabel={t('saveRefundConfirm')}
-            onConfirm={() => save.mutate(undefined)}
+            onConfirm={check.checked(() => save.mutate(undefined))}
             onCancel={() => setAsked(null)}
             busy={save.isPending}
             safe={inside}

@@ -245,6 +245,7 @@ export const en: Record<MessageKey, string> = {
   addressLabel: 'Address',
   customerAddress: "Customer's address",
   qtyLabel: '{name} quantity',
+  orderNoItems: 'Enter the quantity of at least one dish',
   payment: 'Payment',
   pay_cash: 'Cash',
   pay_card: 'Card',

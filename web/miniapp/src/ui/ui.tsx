@@ -90,7 +90,7 @@ export function Button({ children, onClick, variant = 'secondary', type = 'butto
  */
 export const control = `${controlBox} block w-full min-w-0 max-w-full border border-tg-control bg-tg-bg px-3 py-2 text-base text-tg-text`
 
-function FieldShell({ id, label, hint, error, flush, children }: { id: string; label: string; hint?: string; error?: string; flush?: boolean; children: ReactNode }) {
+function FieldShell({ id, label, hint, plainHint, error, flush, children }: { id: string; label: string; hint?: string; plainHint?: boolean; error?: string; flush?: boolean; children: ReactNode }) {
   return (
     <div className={`${flush ? '' : fieldGap} grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1`}>
       <label htmlFor={id} className="text-sm text-tg-hint">
@@ -98,7 +98,7 @@ function FieldShell({ id, label, hint, error, flush, children }: { id: string; l
       </label>
       {children}
       {(error || hint) && (
-        <small id={`${id}-hint`} className={error ? 'text-sm text-tg-danger-ink' : 'text-sm text-tg-hint'}>
+        <small id={`${id}-hint`} className={error ? 'text-sm text-tg-danger-ink' : plainHint ? 'text-sm' : 'text-sm text-tg-hint'}>
           {error ?? hint}
         </small>
       )}
@@ -106,15 +106,18 @@ function FieldShell({ id, label, hint, error, flush, children }: { id: string; l
   )
 }
 
-/** `flush`: no bottom margin, for a field that sits in a row with a button (`InlineRow`). */
-type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: string; flush?: boolean; ref?: Ref<HTMLInputElement> }
+/**
+ * `flush`: no bottom margin, for a field that sits in a row with a button (`InlineRow`). `plainHint`: what stands under the
+ * field is a price or a status, not an explanation, so it is not gray.
+ */
+type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; plainHint?: boolean; error?: string; flush?: boolean; ref?: Ref<HTMLInputElement> }
 
-export function Field({ label, hint, error, flush, ...input }: FieldProps) {
+export function Field({ label, hint, plainHint, error, flush, ...input }: FieldProps) {
   const id = useId()
   const described = hint || error ? `${id}-hint` : undefined
   const picker: 'date' | 'time' | null = input.type === 'date' ? 'date' : input.type === 'time' ? 'time' : null
   return (
-    <FieldShell id={id} label={label} hint={hint} error={error} flush={flush}>
+    <FieldShell id={id} label={label} hint={hint} plainHint={plainHint} error={error} flush={flush}>
       {picker ? (
         <PickerInput id={id} kind={picker} invalid={Boolean(error)} describedBy={described} {...input} />
       ) : (
@@ -216,13 +219,13 @@ export function TextArea({
   )
 }
 
-type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & { label: string; options: { value: string; label: string }[]; flush?: boolean }
+type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & { label: string; options: { value: string; label: string }[]; error?: string; flush?: boolean }
 
-export function Select({ label, options, flush, ...select }: SelectProps) {
+export function Select({ label, options, error, flush, ...select }: SelectProps) {
   const id = useId()
   return (
-    <FieldShell id={id} label={label} flush={flush}>
-      <select id={id} className={control} {...select}>
+    <FieldShell id={id} label={label} error={error} flush={flush}>
+      <select id={id} className={control} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-hint` : undefined} {...select}>
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}

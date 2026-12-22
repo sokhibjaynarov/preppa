@@ -243,6 +243,7 @@ export const uz = {
   addressLabel: 'Manzil',
   customerAddress: 'Mijozning manzili',
   qtyLabel: '{name} soni',
+  orderNoItems: 'Kamida bitta taom sonini kiriting',
   payment: "To'lov",
   pay_cash: 'Naqd',
   pay_card: 'Karta',

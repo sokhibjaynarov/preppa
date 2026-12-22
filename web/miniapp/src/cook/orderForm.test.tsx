@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { ApiError, NetworkError } from '../api/client.ts'
 import type { Address, Customer, DeliveryTerms, Menu, Order, PersonalAddress } from '../api/types.ts'
+import type { Impersonation } from './impersonation.ts'
 import { cookTerms, menu } from '../test/fixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCook } from '../test/renderCook.tsx'
@@ -29,7 +30,13 @@ const order: Order = {
 }
 
 /** The form of a new order, or of `edit`; the two customers above and what they need. */
-function openForm({ terms = cookTerms(), on = open, edit, routes = {} }: { terms?: DeliveryTerms; on?: Menu; edit?: Order; routes?: Record<string, unknown> } = {}) {
+function openForm({ terms = cookTerms(), on = open, edit, routes = {}, impersonation }: {
+  terms?: DeliveryTerms
+  on?: Menu
+  edit?: Order
+  routes?: Record<string, unknown>
+  impersonation?: Impersonation
+} = {}) {
   const { api, calls } = fakeApi({
     'GET /api/cook/menus/5': on,
     'GET /api/cook/customers': [dilnoza, jasur],
@@ -42,7 +49,7 @@ function openForm({ terms = cookTerms(), on = open, edit, routes = {} }: { terms
     'PUT /api/cook/orders/31': { order },
     ...routes,
   })
-  renderCook(api, edit ? { name: 'order-edit', menuId: 5, orderId: edit.id } : { name: 'order-new', menuId: 5 })
+  renderCook(api, edit ? { name: 'order-edit', menuId: 5, orderId: edit.id } : { name: 'order-new', menuId: 5 }, { impersonation })
   const sent = () => calls.filter((call) => call.path.startsWith('/api/cook/menus/5/orders') || call.path.startsWith('/api/cook/orders/')).filter((call) => call.method !== 'GET')
   return { calls, sent }
 }
@@ -377,6 +384,210 @@ describe('an order made smaller after its card receipt was confirmed, before the
     await user.click(save())
 
     await waitFor(() => expect(sent()).toHaveLength(1))
+  })
+})
+
+describe('what stops the order is told under its field, and nothing is sent', () => {
+  it('nobody and nothing chosen', async () => {
+    const user = userEvent.setup()
+    const { sent } = openForm()
+    await screen.findByLabelText('Mijoz')
+    await user.click(save())
+
+    expect(screen.getByLabelText('Mijoz')).toHaveAccessibleDescription('Mijozni tanlang')
+    expect(screen.getByLabelText('Mijoz')).toHaveFocus()
+    expect(screen.getByText('Kamida bitta taom sonini kiriting')).toHaveAttribute('role', 'alert')
+    // The address comes with the customer: one thing to do, not two.
+    expect(screen.getByLabelText('Manzil')).not.toBeInvalid()
+    expect(sent()).toHaveLength(0)
+  })
+
+  it('a customer without an address', async () => {
+    const user = userEvent.setup()
+    const { sent } = openForm({ routes: { 'GET /api/cook/customers': [karim], 'GET /api/cook/customers/23/addresses': [] } })
+    await user.selectOptions(await screen.findByLabelText('Mijoz'), '23')
+    await type(user, screen.getByLabelText('Plov soni'), '1')
+    await waitFor(() => expect(screen.getByLabelText('Manzil')).toHaveDisplayValue('Manzilni tanlang'))
+    await user.click(save())
+
+    expect(screen.getByLabelText('Manzil')).toBeInvalid()
+    expect(screen.getByLabelText('Manzil')).toHaveAccessibleDescription('Manzilni tanlang')
+    expect(sent()).toHaveLength(0)
+  })
+
+  it.each([
+    ['abc', 'Raqam kiriting'],
+    ['-1', "0 dan 99 gacha bo'lsin"],
+    ['100', "0 dan 99 gacha bo'lsin"],
+    ['25.000', "0 dan 99 gacha bo'lsin"],
+  ])('%s portions', async (typed, problem) => {
+    const user = userEvent.setup()
+    const { sent } = openForm()
+    await user.selectOptions(await screen.findByLabelText('Mijoz'), '21')
+    await type(user, screen.getByLabelText('Plov soni'), typed)
+    expect(document.body).not.toHaveTextContent('NaN')
+    await user.click(save())
+
+    expect(screen.getByLabelText('Plov soni')).toHaveAccessibleDescription(problem)
+    // The field says what is wrong: "at least one dish" next to it would only confuse.
+    expect(screen.queryByText('Kamida bitta taom sonini kiriting')).not.toBeInTheDocument()
+    expect(sent()).toHaveLength(0)
+  })
+
+  it.each([
+    ['', 'Narxni kiriting'],
+    ['abc', 'Raqam kiriting'],
+    ['2 000 000', "0 dan 1 000 000 gacha bo'lsin"],
+  ])('the delivery fee typed as "%s"', async (typed, problem) => {
+    const user = userEvent.setup()
+    const { sent } = openForm({ terms: byKm })
+    await user.selectOptions(await screen.findByLabelText('Mijoz'), '22')
+    await type(user, screen.getByLabelText('Plov soni'), '1')
+    const fee = await screen.findByLabelText("Yetkazish narxi (so'm)")
+    await type(user, fee, typed)
+    expect(screen.getByText("Yetkazish: narxini hisoblab bo'lmaydi")).toBeInTheDocument()
+    await user.click(save())
+    expect(fee).toHaveAccessibleDescription(problem)
+    expect(sent()).toHaveLength(0)
+
+    await type(user, fee, '25.000')
+    await user.click(save())
+    expect(sent()[0]).toMatchObject({ body: { deliveryFee: 25_000 } })
+  })
+
+  it("an address hidden from an admin: only the server knows whether a fee is needed, so none is asked for", async () => {
+    const user = userEvent.setup()
+    const hidden: PersonalAddress = { ...jasurHome, name: null, addressText: null, hidden: true }
+    const { sent } = openForm({
+      terms: byKm, impersonation: { cookName: 'Dilshod', canWrite: true, expiresAt: '2099-01-01T00:00:00Z', end: () => Promise.resolve() },
+      routes: { 'GET /api/cook/customers/22/addresses': [hidden] },
+    })
+    await user.selectOptions(await screen.findByLabelText('Mijoz'), '22')
+    await type(user, screen.getByLabelText('Plov soni'), '1')
+    await screen.findByLabelText("Yetkazish narxi (so'm)")
+    await user.click(save())
+
+    await waitFor(() => expect(sent()).toHaveLength(1))
+    expect(sent()[0]).toMatchObject({ body: { addressId: 40, deliveryFee: null } })
+  })
+
+  it('a field gone wrong while the refund question is open', async () => {
+    const user = userEvent.setup()
+    const twoDishes = { ...open, items: [...open.items, { ...open.items[0]!, id: 12, name: 'Somsa' }] }
+    const { sent } = openForm({ on: twoDishes, edit: { ...order, paymentMethod: 'card', paidStatus: 'paid', receipt: 'confirmed', receiptPaid: 65_000 } })
+    await type(user, await screen.findByLabelText('Plov soni'), '1')
+    await user.click(save())
+    await type(user, screen.getByLabelText('Somsa soni'), 'abc')
+    await user.click(screen.getByRole('button', { name: 'Ha, saqlash' }))
+
+    expect(screen.getByLabelText('Somsa soni')).toHaveAccessibleDescription('Raqam kiriting')
+    expect(sent()).toHaveLength(0)
+  })
+
+  it('a new customer: name and phone, also when the server does not take the number', async () => {
+    const user = userEvent.setup()
+    const { calls } = openForm({
+      routes: {
+        'POST /api/cook/customers': () => {
+          throw new ApiError(400, { errors: { phone: ['Not a phone number.'] } })
+        },
+      },
+    })
+    await user.click(await screen.findByRole('button', { name: 'Yangi mijoz' }))
+    await user.click(screen.getByRole('button', { name: "Mijozni qo'shish" }))
+    expect(screen.getByLabelText('Ism')).toHaveAccessibleDescription("To'ldiring")
+    expect(screen.getByLabelText('Telefon')).toHaveAccessibleDescription("To'ldiring")
+    expect(calls.some((call) => call.method === 'POST')).toBe(false)
+
+    await user.type(screen.getByLabelText('Ism'), 'Karim')
+    // Enter in the block is its own button, never the order's.
+    await user.type(screen.getByLabelText('Telefon'), '12{Enter}')
+    expect(await screen.findByText("Telefon raqami noto'g'ri")).toBeInTheDocument()
+    expect(screen.getByLabelText('Telefon')).toHaveFocus()
+    expect(screen.getByLabelText('Mijoz')).not.toBeInvalid()
+  })
+
+  it("a new address of a phone customer: its name and text", async () => {
+    const user = userEvent.setup()
+    const { calls } = openForm({ routes: { 'POST /api/cook/customers/22/addresses': { ...jasurHome, id: 43, name: 'Ish', addressText: 'Navoiy 12' } } })
+    await user.selectOptions(await screen.findByLabelText('Mijoz'), '22')
+    await user.click(screen.getByRole('button', { name: "Mijozga manzil qo'shish" }))
+    expect(screen.getByLabelText('Nomi')).toHaveFocus()
+    await user.type(screen.getByLabelText('Nomi'), 'Ish{Enter}')
+    expect(screen.getByLabelText("Manzil (ko'cha, uy)")).toHaveAccessibleDescription("To'ldiring")
+
+    await user.type(screen.getByLabelText("Manzil (ko'cha, uy)"), 'Navoiy 12{Enter}')
+    await waitFor(() => expect(calls.find((call) => call.method === 'POST')).toMatchObject({ body: { name: 'Ish', addressText: 'Navoiy 12' } }))
+    expect(calls.filter((call) => call.path.includes('/orders') && call.method === 'POST')).toHaveLength(0)
+  })
+})
+
+describe('a dish that has run out', () => {
+  it.each([
+    ['marked by the cook', { soldOut: true, remaining: 0 }],
+    ['no portions left', { portionLimit: 10, soldCount: 10, remaining: 0 }],
+  ])('is sold out, not closed: %s', async (_, state) => {
+    openForm({ on: { ...open, items: [{ ...open.items[0]!, ...state }] } })
+    expect(await screen.findByLabelText('Plov soni')).toHaveAccessibleDescription("30 000 so'm · Tugadi")
+    expect(screen.queryByText(/Yopilgan/)).not.toBeInTheDocument()
+  })
+
+  it('one that is left only names its price', async () => {
+    openForm({ on: { ...open, items: [{ ...open.items[0]!, portionLimit: 10, soldCount: 4, remaining: 6 }] } })
+    const plov = await screen.findByLabelText('Plov soni')
+    expect(plov).toHaveAccessibleDescription("30 000 so'm")
+    // A price is never gray.
+    expect(document.getElementById(plov.getAttribute('aria-describedby')!)).not.toHaveClass('text-tg-hint')
+  })
+})
+
+describe('what was just saved, when the reload after it fails', () => {
+  const offline = () => {
+    throw new NetworkError()
+  }
+
+  it('the same order opened again shows it', async () => {
+    const user = userEvent.setup()
+    const { api, routes } = fakeApi({
+      'GET /api/cook/menus/5': open,
+      'GET /api/cook/customers': [dilnoza],
+      'GET /api/cook/addresses': [itPark],
+      'GET /api/cook/delivery': cookTerms(),
+      'GET /api/cook/customers/21/addresses': [],
+      'GET /api/cook/menus/5/orders': { orders: [order], dishes: [], addresses: [] },
+      'PUT /api/cook/orders/31': () => {
+        routes['GET /api/cook/menus/5/orders'] = offline
+        return { order: { ...order, items: [{ ...order.items[0]!, qty: 4, lineTotal: 120_000 }], subtotal: 120_000, total: 125_000, version: 'v2' }, refunded: 0 }
+      },
+    })
+    renderCook(api, [{ name: 'orders', menuId: 5 }, { name: 'order-edit', menuId: 5, orderId: 31 }])
+    await type(user, await screen.findByLabelText('Plov soni'), '4')
+    await user.click(save())
+
+    await user.click(await screen.findByRole('button', { name: /Dilnoza/ }))
+    expect(await screen.findByLabelText('Plov soni')).toHaveValue('4')
+    expect(screen.getByText("Jami: 125 000 so'm")).toBeInTheDocument()
+  })
+
+  it('a new address is chosen', async () => {
+    const user = userEvent.setup()
+    const work: PersonalAddress = { ...jasurHome, id: 43, name: 'Ish', addressText: 'Navoiy 12' }
+    let saved = false
+    openForm({
+      routes: {
+        'GET /api/cook/customers/22/addresses': () => (saved ? offline() : [jasurHome]),
+        'POST /api/cook/customers/22/addresses': () => {
+          saved = true
+          return work
+        },
+      },
+    })
+    await user.selectOptions(await screen.findByLabelText('Mijoz'), '22')
+    await user.click(screen.getByRole('button', { name: "Mijozga manzil qo'shish" }))
+    await user.type(screen.getByLabelText('Nomi'), 'Ish')
+    await user.type(screen.getByLabelText("Manzil (ko'cha, uy)"), 'Navoiy 12{Enter}')
+
+    await waitFor(() => expect(screen.getByLabelText('Manzil')).toHaveDisplayValue('Ish · Navoiy 12'))
   })
 })
 

@@ -245,6 +245,7 @@ export const ru: Record<MessageKey, string> = {
   addressLabel: 'Адрес',
   customerAddress: 'Адрес клиента',
   qtyLabel: '{name}: количество',
+  orderNoItems: 'Укажите количество хотя бы одного блюда',
   payment: 'Оплата',
   pay_cash: 'Наличные',
   pay_card: 'Карта',
