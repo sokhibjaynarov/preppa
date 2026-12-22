@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using Preppa.Api.Billing;
 using Preppa.Api.Cooks;
 using Preppa.Api.Telegram.Platform;
 using Preppa.Domain;
@@ -298,6 +299,11 @@ public sealed class MenuPostSender(
                 cancellationToken,
                 ("date", menu.Date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)),
                 ("deadline", TashkentTime.TimeOfDay(menu.DeadlineAt).ToString("HH:mm", CultureInfo.InvariantCulture)));
+        }
+
+        if (menu.Status == MenuStatus.Open)
+        {
+            await ChurnedCookAlert.QueueAsync(db, alerts, cookId, now, cancellationToken); // churned after it was scheduled
         }
 
         await db.SaveChangesAsync(cancellationToken);

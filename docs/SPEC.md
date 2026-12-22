@@ -637,11 +637,11 @@ Panel kompyuter uchun alohida veb-ilova (`/web/admin`). U uchta savolga javob be
 | active | Birinchi to'lovdan keyin | Odatdagi ish |
 | past\_due | Hisob-faktura muddatidan 7 kun o'tsa | Ishlayveradi, oshpazga va owner'ga eslatma |
 | suspended | Faqat owner qo'lda qo'yadi | Yangi menyu chiqarib bo'lmaydi, ma'lumotlar saqlanadi |
-| churned | Owner belgilaydi yoki 30 kun faolliksiz | Statistikada alohida |
+| churned | Owner belgilaydi yoki 30 kun faolliksiz | Statistikada alohida, hisob-faktura chiqmaydi; menyusi e'lon qilinsa owner'ga xabar |
 
 8-qadamda holatni owner paneldan qo'lda o'zgartiradi (`suspended` 8-qadamda ishlaydi). Avtomatik o'tishlar (sinov eslatmasi, `past_due`, 30 kun faolliksiz `churned`) TrialAndDueChecks bilan 11-qadamda.
 
-11-qadam qarorlari: `trial` → `active` birinchi to'lovda; `past_due` → `active` muddati o'tgan hamma hisob-faktura to'langanda yoki bekor qilinganda, avtomatik; sinov tugaganda holat o'zgarmaydi va bloklanmaydi, owner'ga bir marta xabar; "30 kun faolliksiz" = `max(last_active_at, oxirgi menyu e'loni, ro'yxatdan o'tgan payt)` 30 kundan oldin (oshpazni topshirib olish ham faollik: `last_active_at` yoziladi), `trial/active/past_due` uchun, `churned`dan avtomatik qaytish yo'q (owner qo'lda); bir kunda ikkala shart bo'lsa avval `past_due`, keyin `churned`. `suspended` va `churned`ga job tegmaydi. Har o'tish `audit_log`ga (`cook.status_auto`, `actor_type = system`). Eslatmalar: sinov tugashiga ≤ 3 kun — bir sana uchun bir marta (uzaytirilsa yangi sanaga yana bir marta); muddati o'tdi — muddat kuni, keyin haftada bir, oshpazga va owner'ga.
+11-qadam qarorlari: `trial` → `active` birinchi to'lovda; `past_due` → `active` muddati o'tgan hamma hisob-faktura to'langanda yoki bekor qilinganda, avtomatik; sinov tugaganda holat o'zgarmaydi va bloklanmaydi, owner'ga bir marta xabar; "30 kun faolliksiz" = `max(last_active_at, oxirgi menyu e'loni, ro'yxatdan o'tgan payt)` 30 kundan oldin (oshpazni topshirib olish ham faollik: `last_active_at` yoziladi), `trial/active/past_due` uchun, `churned`dan avtomatik qaytish yo'q (owner qo'lda), shuning uchun bunday oshpazning menyusi e'lon qilinsa owner'larga xabar boradi (`owner.churned_cook_active`); bir kunda ikkala shart bo'lsa avval `past_due`, keyin `churned`. `suspended` va `churned`ga job tegmaydi. Har o'tish `audit_log`ga (`cook.status_auto`, `actor_type = system`). Eslatmalar: sinov tugashiga ≤ 3 kun — bir sana uchun bir marta (uzaytirilsa yangi sanaga yana bir marta); muddati o'tdi — muddat kuni, keyin haftada bir, oshpazga va owner'ga.
 
 ## Owner-bot va bildirishnomalar
 
@@ -684,6 +684,7 @@ Buyruqlar owner va support uchun ishlaydi (support telefonni qisman ko'radi va t
 | Sinov 3 kundan keyin tugaydi (11-qadam) | Oshpaz | Kuniga bir marta |
 | Hisob-faktura muddati o'tdi (11-qadam) | Oshpaz va owner | Bir marta, keyin haftada bir |
 | Hisob-faktura xato tufayli yaratilmadi (`owner.invoice_failed`) | Owner | 6 soatda ko'pi bilan bir marta (`invoices:failed`) |
+| "Ketgan" (`churned`) oshpazning menyusi e'lon qilindi (`owner.churned_cook_active`) | Owner | Oshpaz bo'yicha 7 kunda ko'pi bilan bir marta (`churned-cook-active:<cookId>`) |
 
 **Oshpazga bildirishnomalar**: yangi buyurtma (har biri yoki faqat xulosa, `cooks.notify_each_order`; 7-qadam, xulosa bilan birga; bugundan boshqa kun menyusiga buyurtma bo'lsa xabar oxirida kun yoziladi: "(10.12.2026)"), deadline'dan 30 daqiqa oldin joriy holat (7-qadam), qo'shimcha (kech) buyurtma (7-qadam), "Mening ofisim yo'q" so'rovi (6-qadam; 9-qadamda olib tashlanadi). Nasiya limiti xabari yo'q (nasiya olib tashlandi, egasi 2026-12-07). Hammasi oshpazning o'z botidan (outbox; "Oshpazga xabarlar qaysi botdan"); bot hali ochilmagan yoki ishlamasa platforma botidan, maslahat bilan.
 
@@ -1013,6 +1014,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Kechki hisobot 21:00 da keladi, 0 buyurtmali oshpazlar alohida belgilangan. (8-qadam)
 - [ ] GenerateInvoices ikki marta ishga tushsa, dublikat hisob-faktura yaratilmaydi. (11-qadam)
 - [ ] Bitta oshpazning hisob-fakturasi xato bersa qolganlarniki yaratiladi, job "Failed" bo'ladi (sababida faqat oshpaz id'lari), owner'lar 6 soatda ko'pi bilan bir marta xabar oladi; qayta ishga tushirish faqat yetishmaganini yaratadi. (audit, 2026-12-22)
+- [ ] `churned` oshpazning menyusi e'lon qilinsa (oldindan rejalashtirilgani ochilganda ham) owner'lar 7 kunda ko'pi bilan bir marta xabar oladi, holat o'zi o'zgarmaydi. (audit, 2026-12-22)
 - [ ] Topshirib olingan oshpaz shu paytdan faol hisoblanadi: 30 kundan oldin yaratilgan bo'lsa ham, topshirishdan keyingi ertalab `churned` bo'lmaydi. (audit, 2026-12-22)
 - [ ] Oshpazda to'lanmagan hisob-faktura (muddati o'tmagani ham) bo'lsa "Egasini bo'shatish" 409 `open_invoices` va ularning sonini qaytaradi, hech narsa o'zgarmaydi; panel avval "Billing" tabida yopish kerakligini aytadi. Shu paytda yaratilayotgan hisob-faktura ham hisobga olinadi. (audit, 2026-12-22)
 - [ ] Bitta buzilgan menyu boshqa menyularni yopishga xalaqit bermaydi; 3 marta ketma-ket yopilmagan menyu haqida owner ogohlantiriladi. (7-qadam)
