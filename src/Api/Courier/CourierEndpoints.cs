@@ -59,7 +59,8 @@ public static class CourierEndpoints
 
     public static IEndpointRouteBuilder MapCourierEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var group = endpoints.MapGroup(Prefix).AllowAnonymous().RequireRateLimiting(RateLimits.Courier).AddEndpointFilter<CourierScopeFilter>();
+        var group = endpoints.MapGroup(Prefix).AllowAnonymous().LimitByAddress(AddressLimit.Courier).RequireRateLimiting(RateLimits.Courier)
+            .AddEndpointFilter<CourierScopeFilter>();
         group.MapGet("page", PageAsync);
         group.MapPost("depart", DepartAsync);
         group.MapPost("deliver", DeliverAsync);

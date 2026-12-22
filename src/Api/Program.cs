@@ -50,6 +50,7 @@ builder.WebHost.UseSentry(options =>
 
 builder.Services.AddInfrastructure();
 builder.Services.AddPreppaAuth();
+builder.Services.AddVisitorAddress();
 builder.Services.AddPreppaRateLimits();
 builder.Services.AddBotWebhooks();
 builder.Services.AddOwnerAndAdmin();
@@ -67,7 +68,8 @@ if (app.Services.GetRequiredService<IOptions<DatabaseOptions>>().Value.ApplyMigr
     await app.Services.ApplyMigrationsAsync(app.Lifetime.ApplicationStopping);
 }
 
-// First, so that every answer below gets it.
+// First: everything below sees the visitor's address, and every answer gets its caching header.
+app.UseForwardedHeaders();
 app.UseNoStoreForApi();
 
 // Unhandled exceptions become a ProblemDetails 500 without details (Sentry still captures them).

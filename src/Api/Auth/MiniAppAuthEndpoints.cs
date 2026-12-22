@@ -25,7 +25,7 @@ public static class MiniAppAuthEndpoints
     /// <summary><c>POST /api/auth/miniapp</c>: anonymous; the bot's own token and Telegram's public key validate the <c>initData</c>.</summary>
     public static IEndpointRouteBuilder MapMiniAppAuthEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/api/auth/miniapp", LoginAsync).AllowAnonymous();
+        endpoints.MapPost("/api/auth/miniapp", LoginAsync).AllowAnonymous().LimitByAddress(AddressLimit.MiniAppSignIn);
         endpoints.MapPost("/api/auth/miniapp/preview", Preview).RequireAuthorization(Policies.Cook);
         return endpoints;
     }

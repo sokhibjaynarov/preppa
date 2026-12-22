@@ -40,7 +40,7 @@ public static class AdminAuthEndpoints
     /// <summary><c>POST /api/auth/admin</c>: anonymous; the platform bot's Login Widget signature is the credential.</summary>
     public static IEndpointRouteBuilder MapAdminAuthEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/api/auth/admin", LoginAsync).AllowAnonymous();
+        endpoints.MapPost("/api/auth/admin", LoginAsync).AllowAnonymous().LimitByAddress(AddressLimit.AdminSignIn);
         return endpoints;
     }
 

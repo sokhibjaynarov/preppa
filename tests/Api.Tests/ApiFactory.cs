@@ -1,3 +1,4 @@
+using Preppa.Api.Auth;
 using Preppa.Api.Tests.Billing.Online;
 using Preppa.Infrastructure.Images;
 using Preppa.Infrastructure.Receipts;
@@ -90,6 +91,13 @@ public sealed class ApiFactory(
 
         // Step 13: courier tests send many unknown tokens in parallel; CourierRateLimitTests sets small limits itself.
         builder.UseSetting("Courier:UnknownTokenPermitsPerMinute", "100000");
+
+        // The test server's requests have no address, so all tests together are one visitor; AddressLimitTests sets
+        // small limits itself.
+        foreach (var limit in typeof(AddressLimitOptions).GetProperties().Where(property => property.CanWrite))
+        {
+            builder.UseSetting($"{AddressLimitOptions.SectionName}:{limit.Name}", "100000");
+        }
 
         // Step 19c: invoices can be paid through an app; every WLCM call goes to Wlcm (in memory). The webhook is not
         // registered on start (WlcmWebhookBootstrapperTests runs it); the prefix keeps test orders apart from others.

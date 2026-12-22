@@ -779,7 +779,8 @@ Hech qayerda parol yo'q: kirish Telegram orqali tasdiqlanadi, server esa rollar 
 **Boshqa qoidalar**
 
 - `audit_log`ga admin harakatlari va pulga oid har bir o'zgarish (to'lov, balans tuzatish) oldingi va keyingi qiymati bilan yoziladi. Har yozuvda kim qilgani turadi: `actor_type` (owner, support, cook, courier, system); owner, support va oshpaz uchun `actor_user_id`, kuryer uchun `courier_link_id`. Oshpaz ma'lumotiga oid yozuvda `cook_id` bor va `audit_log` shu `cook_id` bo'yicha filtrlanadi. Oshpaz uchun audit endpoint yo'q.
-- Rate limit: buyurtma API'siga bir foydalanuvchidan daqiqasiga 30 tagacha so'rov.
+- Rate limit (server xotirasida, oshsa 429 `too_many_requests`). Bir foydalanuvchidan daqiqasiga: buyurtma API'siga 30 ta so'rov, rasm yuklashga 30 ta (chekka 10 ta). Anonim endpoint'larga bitta tashrifchi manzilidan (IP; IPv6'da /64 tarmoq) daqiqasiga: Mini App kirishi 1200 ta (tushlik paytida butun bino bitta mobil manzildan chiqishi mumkin), admin kirishi 10 ta, oshpaz nomidan kirish kodi 30 ta, kuryer sahifasi 600 ta, `/pay` 60 ta, xarita sozlamasi 1200 ta (`AddressLimits`). Webhook'lar (`/tg/{botId}`, `/wlcm/webhook`) va `/health` hech qachon cheklanmaydi.
+- Tashrifchi manzilini API faqat oldidagi proxy'dan (xususiy tarmoqdagi Caddy) oladi: `X-Forwarded-For`ning oxirgi qiymati. Cloudflare tunnel ortida Caddy uni `CF-Connecting-IP`dan yozadi. Tashrifchining o'zi yuborgan sarlavha hisobga olinmaydi. Manzil faqat shu cheklovlar uchun: bazaga, logga va Sentry'ga yozilmaydi.
 - `/api` javoblari hech qayerda keshlanmaydi: har biriga (xato, CSV va problem details ham) `Cache-Control: no-store` qo'yiladi, endpoint o'zi boshqa sarlavha qo'ymagan bo'lsa. Ataylab keshlanadigan yagona javob — `GET /api/maps/config` (anonim, hamma uchun bir xil).
 - CORS yo'q: har bir frontend domeni `/api`ni Caddy orqali backend'ga proxy qiladi. Maxfiy kalitlar environment o'zgaruvchilarida saqlanadi.
 - Support telefon raqamlarni qisman ko'radi (+998 90 \*\*\* \*\* 12), owner to'liq ko'radi. CSV eksport audit'ga yoziladi.
@@ -1004,6 +1005,9 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Telegram'ning o'z imzosi (`signature`) yo'q yoki noto'g'ri bo'lgan `initData` ham aynan shunday 401 oladi; tekshiruv Telegram haqiqatan imzolagan, ochiq nashr qilingan namunadan o'tadi. (audit, 2026-12-22)
 - [ ] Admin kirishida vidjet hujjatida yo'q maydon, ikki marta kelgan maydon yoki boshqa turdagi qiymat 400 oladi, imzo hisoblanmaydi. (audit, 2026-12-22)
 - [ ] `/api`ning har bir javobi `Cache-Control: no-store` bilan keladi (xato va CSV ham), faqat `GET /api/maps/config` keshlanadi; yangi endpoint ham testga avtomatik tushadi. (audit, 2026-12-22)
+- [ ] Har bir anonim endpoint'da tashrifchi manzili bo'yicha chegara bor (yoki testda sababi yozilgan): admin kirishida bir daqiqadagi 11-urinish 429 oladi, Mini App'da bitta manzildan daqiqasiga 600 ta kirish o'tadi, webhook'lar cheklanmaydi. (audit, 2026-12-22)
+- [ ] Tashrifchi o'z manzilini tanlay olmaydi: `X-Forwarded-For` faqat xususiy tarmoqdagi proxy'dan olinadi va faqat oxirgi qiymati hisoblanadi. (audit, 2026-12-22)
+- [ ] Bir foydalanuvchining bir daqiqadagi 31-rasm yuklashi 429 oladi, boshqa foydalanuvchilarga ta'sir qilmaydi. (audit, 2026-12-22)
 - [ ] Support roli hisob-fakturani o'zgartira olmaydi (403).
 - [ ] Oshpaz nomidan kirish 30 daqiqadan keyin tugaydi (keyingi so'rov 401 `impersonation_ended`), `audit_log`da sababi bilan yozuv qoladi; admin o'chirilsa, roli o'zgarsa yoki "Chiqish" bosilsa ham sessiya darhol tugaydi. (14-qadam)
 - [ ] Bir martalik kod ikkinchi marta yoki 60 soniyadan keyin ishlatilsa 400 `invalid_code`, token berilmaydi; ikki parallel almashtirishdan bittasi token oladi. (14-qadam)
