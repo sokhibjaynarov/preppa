@@ -4,6 +4,7 @@
 - The legal pages' texts are in `src/legal/{uz,ru,en}.ts`, the Uzbek one is binding, and every sentence is a checked fact: a change of retention, of who gets data, of access or of billing changes them too.
 - The pictures of the app are taken from the real Mini App: `web/miniapp/e2e/landingShots.e2e.ts`, commands in `web/landing/CREDITS.md`. No test can tell that a picture is old: take them again after a screen in them changed.
 - A page may not have a `style="…"` or `on…="…"` attribute (the image build fails: a hash cannot allow it); inline `<script>` and `<style>` are fine. A new outside origin goes into the landing's policy in `deploy/caddy/Caddyfile`.
+- `overrides` in `package.json` gives `svgo` (Astro's SVG optimizer, which our build does not call) newer `css-select` and `css-what` than it asks for: those have open advisories. Remove the block once `npm audit` is clean without it.
 
 ## Development
 
