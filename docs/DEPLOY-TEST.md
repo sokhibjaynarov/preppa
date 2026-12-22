@@ -228,6 +228,7 @@ A variantdagi 6-band jadvali, qo'shimcha va farqlari bilan:
 | `WLCM_API_KEY`, `WLCM_API_SECRET` | WLCM **sandbox** kalitlari (ixtiyoriy, 19c-qadam; bo'sh bo'lsa ilova orqali to'lash o'chiq) |
 | `WLCM_WEBHOOK_SECRET` | `openssl rand -hex 32` (o'zimizniki; uchala kalit birga yoki hech biri) |
 | `WLCM_ENVIRONMENT`, `WLCM_PROVIDERS`, `WLCM_ORDER_PREFIX` | `Sandbox`, `click,payme` (sandbox faqat shularni qamraydi), `stg` (dev `dev`, prod `preppa`: bir kalitdagi muhitlarni ajratadi) |
+| `WLCM_SANDBOX_COOK_IDS` | bo'sh yoki `all`: sinov kalitlari bilan ilovalar hamma oshpazga ochiq (production'da bo'sh bo'lsa hech kimga) |
 | `LANDING_PAYMENT_APPS` | ixtiyoriy, `click,payme` (landing narx kartasidagi logolar) |
 
 ### 11.6. Birinchi ishga tushirish

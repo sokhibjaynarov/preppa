@@ -52,6 +52,7 @@ assert env["Database__ApplyMigrationsOnStartup"] == "false"
 assert env["ConnectionStrings__Postgres"].endswith(";Maximum Pool Size=16"), "API pool"
 assert env["Jobs__MaxPoolSize"] == "8"
 assert env["Monitoring__Resources__Enabled"] == "true"
+assert (env["Wlcm__Environment"], env["Wlcm__SandboxCookIds"]) == ("Production", ""), "test payment keys are for nobody by default"
 assert env["Backup__AgeRecipient"].startswith("age1")
 assert env["Backup__Offsite__Bucket"] == "preppa-backups", "off-site backups bucket"
 assert s["caddy"]["environment"]["SITE_PREFIX"] == "http://"

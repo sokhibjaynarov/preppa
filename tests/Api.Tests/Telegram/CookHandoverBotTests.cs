@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Preppa.Api.Auth;
 using Preppa.Api.Tests.Admin;
 using Preppa.Api.Tests.Auth;
@@ -245,6 +246,26 @@ public sealed class CookHandoverBotTests(ApiPostgresFixture fixture)
                 }
             });
         }
+    }
+
+    /// <summary>
+    /// "30 kun faolliksiz" counts from the latest sign of life. A cook the owner made more than 30 days ago has none of its
+    /// own yet: taking it over is one, or the next morning's check would close the account a day old.
+    /// </summary>
+    [Fact]
+    public async Task HandoverAccept_CookMadeLongAgo_IsActivity_NotChurnedTheNextMorning()
+    {
+        var (cookId, _, link) = await OpenLinkAsync();
+        await WithDbAsync(Services, db => db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).Where(cook => cook.Id == cookId)
+            .ExecuteUpdateAsync(set => set.SetProperty(cook => cook.CreatedAt, DateTimeOffset.UtcNow.AddDays(-40)), Ct));
+        var before = DateTimeOffset.UtcNow;
+
+        await AcceptAsync(Person(), link, Phone());
+
+        await Services.GetRequiredService<Preppa.Api.Billing.TrialAndDueChecks>().RunOnceAsync(DateTimeOffset.UtcNow.AddDays(1), [cookId], Ct);
+        var cook = await CookAsync(Services, cookId);
+        Assert.Equal(CookStatus.Trial, cook.Status);
+        Assert.InRange(cook.LastActiveAt!.Value, before.AddSeconds(-1), DateTimeOffset.UtcNow.AddSeconds(1));
     }
 
     [Theory]

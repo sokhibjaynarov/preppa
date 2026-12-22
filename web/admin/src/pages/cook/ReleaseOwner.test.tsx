@@ -56,6 +56,31 @@ describe('Egasini bo‘shatish', () => {
     expect(screen.getByRole('button', { name: t('cook.handover.button') })).toBeInTheDocument()
   })
 
+  it('an unpaid invoice refuses the release: the dialog says how many and what to do, and keeps the reason', async () => {
+    mockApi(
+      routes(() => owned, [
+        {
+          method: 'POST',
+          path: '/api/admin/cooks/9/release-owner',
+          respond: () => json({ title: 'open_invoices', status: 409, code: 'open_invoices', count: 2 }, 409),
+        },
+      ]),
+    )
+    renderApp('/cooks/9', 'owner')
+
+    fireEvent.click(await screen.findByRole('button', { name: t('cook.release.button') }))
+    const dialog = within(await screen.findByRole('dialog'))
+    const reason = dialog.getByLabelText(new RegExp(t('cook.reason')))
+    fireEvent.change(reason, { target: { value: 'Ixlos boshqa oshpazga o‘tadi' } })
+    fireEvent.click(dialog.getByRole('button', { name: t('cook.release.submit') }))
+
+    expect(await dialog.findByText(t('cook.release.openInvoices', { count: 2 }))).toBeInTheDocument()
+    expect(dialog.queryByText(t('cook.action.failed'))).not.toBeInTheDocument()
+    expect(reason).toHaveValue('Ixlos boshqa oshpazga o‘tadi')
+    // Nothing is locked: after the invoices are closed the same click works.
+    expect(dialog.getByRole('button', { name: t('cook.release.submit') })).not.toHaveAttribute('aria-disabled', 'true')
+  })
+
   it('support does not get the button, and an ownerless cook has none either', async () => {
     mockApi(routes(() => owned))
     const support = renderApp('/cooks/9', 'support')

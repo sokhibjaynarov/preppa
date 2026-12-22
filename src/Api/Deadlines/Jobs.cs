@@ -77,7 +77,7 @@ public static class Jobs
             .UsePostgreSqlStorage(
                 bootstrap => bootstrap.UseNpgsqlConnection(HangfireConnectionString(
                     serviceProvider.GetRequiredService<IOptions<ConnectionStringOptions>>().Value.Postgres, options.MaxPoolSize)),
-                new PostgreSqlStorageOptions { SchemaName = "hangfire", PrepareSchemaIfNecessary = true }));
+                StorageOptions()));
         if (options.RunServer)
         {
             services.AddHangfireServer(server =>
@@ -90,6 +90,26 @@ public static class Jobs
         services.AddHostedService<RecurringJobsRegistrar>();
         return services;
     }
+
+    /// <summary>
+    /// Hangfire's tables and two limits that keep a long job from being started again beside itself. By default a job is
+    /// hidden from the other workers for 30 minutes after it was taken and its <c>DisableConcurrentExecution</c> lock is
+    /// good for 10; a run longer than that gets a twin.
+    /// </summary>
+    public static PostgreSqlStorageOptions StorageOptions() => new()
+    {
+        SchemaName = "hangfire",
+        PrepareSchemaIfNecessary = true,
+        // A running job renews its invisibility (every fifth of it), so it may take as long as it needs. Five minutes is
+        // how long a job of a process that died waits to be taken again; the minute jobs have run anew long before.
+        UseSlidingInvisibilityTimeout = true,
+        InvisibilityTimeout = TimeSpan.FromMinutes(5),
+        // Nothing renews the lock: a run that waits for it deletes it once it is this old. So it is longer than the longest
+        // job, the nightly backup (a dump, a copy, an R2 upload of up to three attempts of 10 minutes). Not longer than
+        // that needs: a process killed while it holds a lock leaves it behind, and until it expires the same job (or, for
+        // the scheduler's own lock, every recurring job) does not run.
+        DistributedLockTimeout = TimeSpan.FromHours(1),
+    };
 
     /// <summary>The connection string for Hangfire's storage: its pool capped at <paramref name="maxPoolSize"/>.</summary>
     public static string HangfireConnectionString(string connectionString, int maxPoolSize) =>

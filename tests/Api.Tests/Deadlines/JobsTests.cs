@@ -1,3 +1,4 @@
+using System.Reflection;
 using Hangfire;
 using Hangfire.Storage;
 using Microsoft.EntityFrameworkCore;
@@ -49,6 +50,27 @@ public sealed class JobsTests(ApiPostgresFixture fixture)
         Assert.Equal("30 22 * * *", jobs[Preppa.Api.Backups.NightlyBackupJob.Id]); // Production deploy: daily 03:30 Tashkent
         Assert.Equal("*/5 * * * *", jobs[Preppa.Api.Monitoring.ResourceCheckJob.Id]); // Production deploy: RAM, disk, stale backup
         Assert.Equal(TimeSpan.FromSeconds(5), Jobs.SchedulePollingInterval);
+    }
+
+    /// <summary>
+    /// A job that runs long stays one run: it keeps itself hidden from the other workers while it works, and its
+    /// <c>DisableConcurrentExecution</c> lock outlives the longest wait for one (a waiter deletes an expired lock).
+    /// </summary>
+    [Fact]
+    public void StorageOptions_AJobThatRunsLong_IsNotStartedBesideItself()
+    {
+        var options = Jobs.StorageOptions();
+        var lockWaits = typeof(Jobs).Assembly.GetTypes()
+            .SelectMany(type => type.GetMethods())
+            .Select(method => method.GetCustomAttribute<DisableConcurrentExecutionAttribute>())
+            .OfType<DisableConcurrentExecutionAttribute>()
+            .Select(attribute => TimeSpan.FromSeconds(attribute.TimeoutSec))
+            .ToList();
+
+        Assert.True(options.UseSlidingInvisibilityTimeout);
+        Assert.Equal(TimeSpan.FromMinutes(5), options.InvisibilityTimeout);
+        Assert.Contains(TimeSpan.FromMinutes(30), lockWaits); // the scan works: the nightly backup is found
+        Assert.All(lockWaits, wait => Assert.True(wait < options.DistributedLockTimeout, $"{wait} is not below {options.DistributedLockTimeout}"));
     }
 
     // ---- Acceptance: CleanupExpiredLinks revokes a courier link's token and never deletes the link ----

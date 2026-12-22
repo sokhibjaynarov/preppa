@@ -32,18 +32,21 @@ public enum OnlinePaymentOutcome
 /// <summary>
 /// Writes a WLCM order status onto its invoice (step 19c): the one place for the webhook, the reconcile job and /pay.
 /// The status must come from <c>GetStatusAsync</c> (never from the webhook body alone). A payment is state 2 and not
-/// cancelled; it goes on the invoice only with the exact amount, on a pending invoice, as the order's first payment,
-/// through <see cref="InvoiceActions.ApplyPaidAsync"/>. Every other payment leaves the invoice alone and alerts the owners
-/// once (<see cref="OnlinePaymentAlerts"/>). One short transaction: cook <c>FOR UPDATE</c> (as every billing writer),
-/// then the order row <c>FOR UPDATE</c>; no network call inside.
+/// cancelled; it goes on the invoice only with the exact amount, on a pending invoice, as the order's first payment, of a
+/// cook the apps are on for (<see cref="OnlineBilling.IsEnabledFor"/>), through <see cref="InvoiceActions.ApplyPaidAsync"/>.
+/// Every other payment leaves the invoice alone and alerts the owners once (<see cref="OnlinePaymentAlerts"/>). One short
+/// transaction: cook <c>FOR UPDATE</c> (as every billing writer), then the order row <c>FOR UPDATE</c>; no network call inside.
 /// </summary>
-public sealed class OnlinePayments(
+public sealed partial class OnlinePayments(
     PreppaDbContext db,
+    OnlineBilling billing,
     InvoiceActions actions,
     OnlinePaymentAlerts alerts,
     AfterCommit afterCommit,
-    TimeProvider time)
+    TimeProvider time,
+    ILogger<OnlinePayments> logger)
 {
+    /// <param name="eventPaymentId">The payment a paid webhook event names; null for every other event, the job and /pay.</param>
     public async Task<OnlinePaymentOutcome> ApplyAsync(long orderRowId, long? eventPaymentId, WlcmOrderInfo status, CancellationToken cancellationToken)
     {
         var cookId = await Rows().Where(row => row.Id == orderRowId).Select(row => (long?)row.CookId).SingleOrDefaultAsync(cancellationToken)
@@ -57,13 +60,31 @@ public sealed class OnlinePayments(
         var invoice = await db.Invoices.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking()
             .SingleAsync(entry => entry.Id == order.InvoiceId, cancellationToken);
 
-        // The signed webhook's payment id first: after a second payment the status may still report the first one (design §13).
+        // A paid event's signed payment id first: after a second payment the status may still report the first one (design §13).
         var outcome = await DecideAsync(order, invoice, eventPaymentId ?? status.PaymentId, status, cancellationToken);
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         afterCommit.Run();
         return outcome;
+    }
+
+    /// <summary>
+    /// WLCM answered 404 for the status of an open order (/pay and the reconcile job): it was made with other keys and
+    /// nobody can pay it here. The row becomes <c>unknown</c>, so the next tap makes a new order; it keeps WLCM's id, so a
+    /// payment that still comes for it finds its invoice.
+    /// </summary>
+    public async Task NotKnownToWlcmAsync(long orderRowId, CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow();
+        var moved = await Rows().Where(row => row.Id == orderRowId && row.Status == InvoicePaymentOrderStatus.Open)
+            .ExecuteUpdateAsync(
+                set => set.SetProperty(row => row.Status, InvoicePaymentOrderStatus.Unknown).SetProperty(row => row.UpdatedAt, now),
+                cancellationToken);
+        if (moved == 1)
+        {
+            LogNotKnownToWlcm(logger, orderRowId);
+        }
     }
 
     private async Task<OnlinePaymentOutcome> DecideAsync(
@@ -101,8 +122,9 @@ public sealed class OnlinePayments(
             return OnlinePaymentOutcome.Duplicate;
         }
 
+        var appsOn = billing.IsEnabledFor(order.CookId);
         var exactAmount = status.Amount == UzsAmount.FromSom(order.Amount);
-        if (!settled && exactAmount && invoice.Status == InvoiceStatus.Pending)
+        if (appsOn && !settled && exactAmount && invoice.Status == InvoiceStatus.Pending)
         {
             var paid = await actions.ApplyPaidAsync(
                 invoice, provider, Domain.Platform.AuditActorType.System, null, "invoice.paid_online",
@@ -125,7 +147,8 @@ public sealed class OnlinePayments(
 
         var paidOnline = invoice.Status == InvoiceStatus.Paid && await Rows()
             .AnyAsync(row => row.InvoiceId == invoice.Id && row.Status == InvoicePaymentOrderStatus.Paid, cancellationToken);
-        var reason = settled ? UnappliedReason.SecondPayment
+        var reason = !appsOn ? UnappliedReason.Sandbox
+            : settled ? UnappliedReason.SecondPayment
             : paidOnline ? UnappliedReason.InvoicePaidOnline
             : invoice.Status == InvoiceStatus.Paid ? UnappliedReason.InvoicePaid
             : invoice.Status == InvoiceStatus.Cancelled ? UnappliedReason.InvoiceCancelled
@@ -164,4 +187,7 @@ public sealed class OnlinePayments(
 
     private Task<string> CookNameAsync(long cookId, CancellationToken cancellationToken) =>
         db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).Where(cook => cook.Id == cookId).Select(cook => cook.DisplayName).SingleAsync(cancellationToken);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "WLCM does not know the order of row {OrderRowId} (404): the next tap makes a new one")]
+    private static partial void LogNotKnownToWlcm(ILogger logger, long orderRowId);
 }

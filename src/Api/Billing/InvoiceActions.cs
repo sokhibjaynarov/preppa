@@ -131,7 +131,7 @@ public sealed class InvoiceActions(
 
         alerts.SendKeyed(
             owner.TelegramUserId, await messages.ReminderAsync(invoice, owner.Language, cancellationToken), key,
-            InvoiceGenerator.UndeliveredAlert(invoice, owner.CookName), payLinks.Markup(invoice.Id));
+            InvoiceGenerator.UndeliveredAlert(invoice, owner.CookName), payLinks.Markup(invoice));
         db.AuditLog.Add(Audit(AuditActorType.Owner, actorUserId, invoice, "invoice.remind", null, JsonSerializer.Serialize(new { key })));
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

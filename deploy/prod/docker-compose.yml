@@ -85,6 +85,8 @@ services:
       Maps__StyleUrl: ${MAPS_STYLE_URL:-https://tiles.openfreemap.org/styles/liberty}
       # Invoices paid through payment apps (step 19c, WLCM; docs/deploy/DEPLOY.md "WLCM"). All three keys or none.
       Wlcm__Environment: ${WLCM_ENVIRONMENT:-Production}
+      # Sandbox keys: only these cooks (ids, comma separated) see the apps. Empty: nobody; a test payment is not money.
+      Wlcm__SandboxCookIds: ${WLCM_SANDBOX_COOK_IDS:-}
       Wlcm__ApiKey: ${WLCM_API_KEY:-}
       Wlcm__ApiSecret: ${WLCM_API_SECRET:-}
       Wlcm__WebhookSecret: ${WLCM_WEBHOOK_SECRET:-}

@@ -51,6 +51,11 @@ public sealed partial class InvoicePaymentOrders(
     /// <summary>A <c>creating</c> row older than this lost its process: it becomes <c>unknown</c> (client timeout is 30 s).</summary>
     public static readonly TimeSpan StaleCreating = TimeSpan.FromMinutes(2);
 
+    private const string TelegramUrl = "https://t.me/";
+
+    /// <summary>How long a tap waits for Telegram to tell the platform bot's username (known after the first answer).</summary>
+    private static readonly TimeSpan UsernameWait = TimeSpan.FromSeconds(3);
+
     private const int CreatingPolls = 5;
 
     private static readonly TimeSpan CreatingPollInterval = TimeSpan.FromSeconds(1);
@@ -67,13 +72,13 @@ public sealed partial class InvoicePaymentOrders(
 
     public async Task<PayLinkResult> LinkAsync(long invoiceId, InvoicePaymentMethod provider, CancellationToken requestAborted)
     {
-        if (wlcm is null || !billing.IsEnabled)
+        if (wlcm is null)
         {
             return new PayLinkResult.NotFound();
         }
 
         var invoice = await InvoiceAsync(invoiceId, requestAborted);
-        if (invoice is null)
+        if (invoice is null || !billing.IsEnabledFor(invoice.CookId))
         {
             return new PayLinkResult.NotFound();
         }
@@ -88,7 +93,9 @@ public sealed partial class InvoicePaymentOrders(
             return new PayLinkResult.Unavailable();
         }
 
-        var obtained = await ObtainAsync(invoice, provider, requestAborted);
+        // Before anything is written: it may have to ask Telegram.
+        var returnUrl = await ReturnUrlAsync(requestAborted);
+        var obtained = await ObtainAsync(invoice, provider, returnUrl, requestAborted);
         if (obtained.Result is { } result)
         {
             return result;
@@ -106,7 +113,6 @@ public sealed partial class InvoicePaymentOrders(
         await Rows().Where(row => row.Id == order.Id)
             .ExecuteUpdateAsync(set => set.SetProperty(row => row.LastProvider, provider), CancellationToken.None);
 
-        var returnUrl = await ReturnUrlAsync(requestAborted);
         try
         {
             var link = await wlcm.Orders.GenerateLinkAsync(order.WlcmOrderId!.Value, OnlineProviders.ToWlcm(provider), returnUrl, requestAborted);
@@ -121,7 +127,7 @@ public sealed partial class InvoicePaymentOrders(
         return await AfterLinkFailedAsync(invoiceId, order);
     }
 
-    /// <summary>A link WLCM refused: the order may be paid (write it) or cancelled (the next tap makes a new one).</summary>
+    /// <summary>A link WLCM refused: the order may be paid (write it), cancelled or unknown to WLCM (the next tap makes a new one).</summary>
     private async Task<PayLinkResult> AfterLinkFailedAsync(long invoiceId, InvoicePaymentOrder order)
     {
         WlcmOrderInfo status;
@@ -132,6 +138,11 @@ public sealed partial class InvoicePaymentOrders(
         catch (Exception exception) when (exception is WlcmApiException or HttpRequestException or TaskCanceledException)
         {
             LogStatusFailed(logger, invoiceId, exception.GetType().Name, StatusOf(exception));
+            if (exception is WlcmApiException { StatusCode: HttpStatusCode.NotFound })
+            {
+                await payments.NotKnownToWlcmAsync(order.Id, CancellationToken.None);
+            }
+
             return new PayLinkResult.Unavailable();
         }
 
@@ -143,7 +154,7 @@ public sealed partial class InvoicePaymentOrders(
     private sealed record Obtained(InvoicePaymentOrder? Order, PayLinkResult? Result);
 
     /// <summary>The live open order, created here when there is none.</summary>
-    private async Task<Obtained> ObtainAsync(Invoice invoice, InvoicePaymentMethod provider, CancellationToken requestAborted)
+    private async Task<Obtained> ObtainAsync(Invoice invoice, InvoicePaymentMethod provider, Uri returnUrl, CancellationToken requestAborted)
     {
         var conflicts = 0;
         while (true)
@@ -199,7 +210,7 @@ public sealed partial class InvoicePaymentOrders(
                 continue;
             }
 
-            var created = await CreateAsync(invoice, rowId.Value);
+            var created = await CreateAsync(invoice, rowId.Value, returnUrl);
             switch (created)
             {
                 case CreateOutcome.Open:
@@ -223,7 +234,7 @@ public sealed partial class InvoicePaymentOrders(
     }
 
     /// <summary>Creates the WLCM order of a row this tap inserted (<c>creating</c>) and records the outcome.</summary>
-    private async Task<CreateOutcome> CreateAsync(Invoice invoice, long rowId)
+    private async Task<CreateOutcome> CreateAsync(Invoice invoice, long rowId, Uri returnUrl)
     {
         var row = await Rows().AsNoTracking().SingleAsync(entry => entry.Id == rowId, CancellationToken.None);
         WlcmOrder order;
@@ -231,8 +242,7 @@ public sealed partial class InvoicePaymentOrders(
         {
             order = await wlcm!.Orders.CreateAsync(
                 new CreateOrderRequest(
-                    row.ExternalId, UzsAmount.FromSom(row.Amount), await ReturnUrlAsync(CancellationToken.None),
-                    "Preppa obunasi " + BillingMessages.Period(invoice)),
+                    row.ExternalId, UzsAmount.FromSom(row.Amount), returnUrl, "Preppa obunasi " + BillingMessages.Period(invoice)),
                 CancellationToken.None);
         }
         catch (WlcmApiException exception) when (exception.StatusCode == HttpStatusCode.Conflict && !exception.OutcomeUnknown)
@@ -320,8 +330,26 @@ public sealed partial class InvoicePaymentOrders(
 
     private IQueryable<InvoicePaymentOrder> Rows() => db.InvoicePaymentOrders.IgnoreQueryFilters([TenantFilter.Name]);
 
-    private async Task<Uri> ReturnUrlAsync(CancellationToken cancellationToken) =>
-        new("https://t.me/" + await platform.GetUsernameAsync(cancellationToken));
+    /// <summary>
+    /// Where the app sends the payer back to: the platform bot. WLCM wants an address in every call, but a payment does not
+    /// need the bot: when its username is not known yet (the API has just started) and Telegram does not answer, it is
+    /// Telegram without the bot.
+    /// </summary>
+    private async Task<Uri> ReturnUrlAsync(CancellationToken requestAborted)
+    {
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(requestAborted);
+        wait.CancelAfter(UsernameWait);
+        try
+        {
+            return new(TelegramUrl + await platform.GetUsernameAsync(wait.Token));
+        }
+        catch (Exception exception) when (exception is BotCallFailedException or OperationCanceledException
+                                          && !requestAborted.IsCancellationRequested)
+        {
+            LogUsernameUnknown(logger, exception.GetType().Name);
+            return new(TelegramUrl);
+        }
+    }
 
     private static PayLinkResult? Closed(Invoice invoice) => invoice.Status switch
     {
@@ -334,6 +362,9 @@ public sealed partial class InvoicePaymentOrders(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "WLCM order create failed for invoice {InvoiceId} attempt {Attempt}: {ErrorType} {StatusCode}")]
     private static partial void LogCreateFailed(ILogger logger, long invoiceId, int attempt, string errorType, int? statusCode);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Platform bot username not known ({ErrorType}): the payment's return link is without the bot")]
+    private static partial void LogUsernameUnknown(ILogger logger, string errorType);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "WLCM payment link failed for invoice {InvoiceId} via {Provider}: {ErrorType} {StatusCode}")]
     private static partial void LogLinkFailed(ILogger logger, long invoiceId, string provider, string errorType, int? statusCode);

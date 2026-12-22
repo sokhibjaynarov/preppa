@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
 
@@ -10,6 +11,12 @@ namespace Preppa.Api.Billing.Online;
 public sealed class WlcmBillingOptions
 {
     public const string SectionName = "Wlcm";
+
+    /// <summary><see cref="SandboxCookIds"/>: every cook.</summary>
+    public const string AllCooks = "all";
+
+    /// <summary>The package's setting (<c>Sandbox</c>, its default, or <c>Production</c>); the package checks it.</summary>
+    public string Environment { get; set; } = "";
 
     /// <summary>Empty: online payment is off (no buttons, no /pay, no webhook, no reconcile).</summary>
     public string ApiKey { get; set; } = "";
@@ -28,11 +35,41 @@ public sealed class WlcmBillingOptions
     /// </summary>
     public string OrderPrefix { get; set; } = "preppa";
 
+    /// <summary>
+    /// Who sees the apps while production runs on sandbox keys (<see cref="OnlineBilling.IsEnabledFor"/>): cook ids, comma
+    /// separated, or <see cref="AllCooks"/>; empty: nobody. Without effect with production keys or outside production.
+    /// </summary>
+    public string SandboxCookIds { get; set; } = "";
+
     /// <summary>Register the webhook URL with WLCM on start (tests turn it off).</summary>
     public bool RegisterWebhook { get; set; } = true;
 
     /// <summary>Taps on one invoice's pay links per minute (each one calls WLCM).</summary>
     public int PayPermitsPerMinute { get; set; } = 20;
+
+    /// <summary>Reads <see cref="SandboxCookIds"/>: null for every cook, else the listed ones; false when unreadable.</summary>
+    public static bool TryParseSandboxCookIds(string value, out IReadOnlySet<long>? cookIds)
+    {
+        cookIds = null;
+        if (string.Equals(value.Trim(), AllCooks, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var ids = new HashSet<long>();
+        foreach (var item in string.IsNullOrWhiteSpace(value) ? [] : value.Split(','))
+        {
+            if (!long.TryParse(item.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id == 0)
+            {
+                return false;
+            }
+
+            ids.Add(id);
+        }
+
+        cookIds = ids;
+        return true;
+    }
 }
 
 internal sealed partial class WlcmBillingOptionsValidator : IValidateOptions<WlcmBillingOptions>
@@ -54,6 +91,11 @@ internal sealed partial class WlcmBillingOptionsValidator : IValidateOptions<Wlc
         if (!OrderPrefixPattern().IsMatch(options.OrderPrefix))
         {
             failures.Add("Wlcm:OrderPrefix must be 1–16 lowercase letters or digits.");
+        }
+
+        if (!WlcmBillingOptions.TryParseSandboxCookIds(options.SandboxCookIds, out _))
+        {
+            failures.Add($"Wlcm:SandboxCookIds must be cook ids, comma separated, or \"{WlcmBillingOptions.AllCooks}\", or empty.");
         }
 
         if (options.PayPermitsPerMinute is < 1 or > 1000)

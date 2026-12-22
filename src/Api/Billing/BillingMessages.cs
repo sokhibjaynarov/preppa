@@ -58,7 +58,7 @@ public sealed class BillingMessages(BotTexts texts, SupportContact support, Prep
         var card = BillingSettings.CardLine(await BillingSettings.PaymentDetailsJsonAsync(db, cancellationToken)) is { } line
             ? await texts.GetAsync("bot.invoice.card", language, null, cancellationToken, ("card", line))
             : await texts.GetAsync("bot.invoice.no_card", language, null, cancellationToken, ("support", await support.GetAsync(cancellationToken)));
-        if (online.IsEnabled)
+        if (online.IsEnabledFor(invoice.CookId))
         {
             card += await texts.GetAsync("bot.invoice.apps", language, null, cancellationToken);
         }

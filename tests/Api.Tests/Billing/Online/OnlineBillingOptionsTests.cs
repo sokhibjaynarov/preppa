@@ -1,7 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting.Internal;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Preppa.Api.Billing.Online;
 using Preppa.Domain.Finance;
+using Preppa.Infrastructure.Telegram;
 using Wlcm;
 using Wlcm.Orders;
 
@@ -92,6 +95,78 @@ public sealed class OnlineBillingOptionsTests(ApiPostgresFixture fixture)
         var exception = Assert.Throws<OptionsValidationException>(() => factory.CreateClient());
 
         Assert.Contains(exception.Failures, failure => failure.Contains("Wlcm:Providers", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Sandbox keys in the Production environment serve only the listed cooks; production keys, and any other environment
+    /// (local runs, tests), serve every cook.
+    /// </summary>
+    [Theory]
+    [InlineData("Production", "Sandbox", "2, 5", 5, true)]
+    [InlineData("Production", "Sandbox", "2, 5", 3, false)]
+    [InlineData("Production", "Sandbox", "", 2, false)]
+    [InlineData("Production", "", "", 2, false)] // the package's default is the sandbox
+    [InlineData("Production", "sandbox", "ALL", 3, true)]
+    [InlineData("Production", " production ", "", 3, true)]
+    [InlineData("Production", "Production", "2", 3, true)]
+    [InlineData("Testing", "Sandbox", "", 3, true)]
+    [InlineData("Development", "Sandbox", "2", 3, true)]
+    public void SandboxKeys_ServeOnlyListedCooksInProduction(string host, string wlcm, string cooks, long cookId, bool expected)
+    {
+        var billing = new OnlineBilling(
+            Options.Create(new WlcmBillingOptions { ApiKey = "key", Environment = wlcm, SandboxCookIds = cooks }),
+            Options.Create(new TelegramOptions { WebhookBaseUrl = "https://api.preppa.test" }),
+            new HostingEnvironment { EnvironmentName = host },
+            NullLogger<OnlineBilling>.Instance);
+
+        Assert.True(billing.IsEnabled);
+        Assert.Equal(expected, billing.IsEnabledFor(cookId));
+    }
+
+    [Fact]
+    public async Task NoKeys_IsDisabledForEveryCook()
+    {
+        await using var factory = new ApiFactory(
+            UnreachablePostgres.ConnectionString(),
+            new Dictionary<string, string?>
+            {
+                ["Wlcm:ApiKey"] = "", ["Wlcm:ApiSecret"] = "", ["Wlcm:WebhookSecret"] = "", ["Wlcm:SandboxCookIds"] = "2",
+            });
+
+        Assert.False(factory.Services.GetRequiredService<OnlineBilling>().IsEnabledFor(2));
+    }
+
+    [Theory]
+    [InlineData("7, 3", "only the cooks 3, 7")]
+    [InlineData("", "no cook")]
+    public async Task SandboxKeysInProduction_StartLogsWhoHasTheApps_Once(string cooks, string expected)
+    {
+        using var logs = new CapturingLoggerProvider();
+        await using var factory = SandboxHost.Create(UnreachablePostgres.ConnectionString(), cooks, logs);
+        using var client = factory.CreateClient();
+        using var response = await client.GetAsync("/health", Ct);
+
+        var line = Assert.Single(logs.Entries, entry => entry.Contains("sandbox keys in production", StringComparison.Ordinal));
+        Assert.StartsWith("[Warning]", line, StringComparison.Ordinal);
+        Assert.Contains($"payment apps are on for {expected} (", line, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("2,x")]
+    [InlineData("2,,5")]
+    [InlineData("0")]
+    [InlineData("-2")]
+    [InlineData("2,all")]
+    [InlineData("99999999999999999999")]
+    public async Task BadSandboxCookIds_FailStartup(string cooks)
+    {
+        await using var factory = new ApiFactory(
+            UnreachablePostgres.ConnectionString(),
+            new Dictionary<string, string?> { ["Wlcm:SandboxCookIds"] = cooks });
+
+        var exception = Assert.Throws<OptionsValidationException>(() => factory.CreateClient());
+
+        Assert.Contains(exception.Failures, failure => failure.Contains("Wlcm:SandboxCookIds", StringComparison.Ordinal));
     }
 
     [Theory]

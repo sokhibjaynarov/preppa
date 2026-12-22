@@ -11,15 +11,19 @@ using Wlcm;
 
 namespace Preppa.Api.Billing.Online;
 
-/// <summary>The webhook this environment registered at WLCM (<c>settings.wlcm_webhook</c>); the secret only as its SHA-256.</summary>
+/// <summary>
+/// The webhook this environment registered at WLCM (<c>settings.wlcm_webhook</c>); the secret only as its SHA-256. Id 0: it
+/// was asked for, and WLCM's answer has not come.
+/// </summary>
 public sealed record WlcmWebhookSetting(long Id, string Url, string SecretHash);
 
 /// <summary>
 /// Step 19c: registers <c>{WebhookBaseUrl}/wlcm/webhook</c> at WLCM on start (only in the process that runs the job server,
 /// with WLCM on and <c>Wlcm:RegisterWebhook</c>). A partner has at most 3 webhooks, shared with the other environments,
-/// and a dev tunnel URL changes on every start: a new URL or secret deletes only the webhook stored in
-/// <c>settings.wlcm_webhook</c> and creates the new one. A failure is a warning: the start goes on, the next start tries
-/// again, and <see cref="WlcmReconcileJob"/> writes the payments meanwhile.
+/// and a dev tunnel URL changes on every start, so none of ours may be left behind and nobody else's is touched. Ours are
+/// the one stored in <c>settings.wlcm_webhook</c> and any at exactly our URL: WLCM can make a webhook whose answer never
+/// comes, and the next start takes that one over. A new URL or secret deletes ours and creates a new one. A failure is a
+/// warning: the start goes on, the next start tries again, and <see cref="WlcmReconcileJob"/> writes the payments meanwhile.
 /// </summary>
 public sealed partial class WlcmWebhookBootstrapper(
     IServiceScopeFactory scopes,
@@ -52,33 +56,53 @@ public sealed partial class WlcmWebhookBootstrapper(
 
             var row = await db.Settings.SingleOrDefaultAsync(setting => setting.Key == SettingKey, cancellationToken);
             var stored = row is null ? null : JsonSerializer.Deserialize<WlcmWebhookSetting>(row.Value);
-            if (stored is not null)
+
+            // The one whose id never came is known only by the URL it was asked for (a dev tunnel's old one).
+            var own = (await webhooks.ListAsync(cancellationToken))
+                .Where(webhook => webhook.Id == stored?.Id || webhook.Url.OriginalString == current.Url
+                    || (stored is { Id: 0 } && webhook.Url.OriginalString == stored.Url))
+                .ToList();
+
+            // WLCM's list need not show a secret, and no call changes one: the stored hash says which secret ours have.
+            // Nothing stored: an earlier release made it and stored only answers. It is taken as it is; were its secret
+            // another one, only the webhook would fail and the reconcile job would still write the payments.
+            var kept = stored is null || stored.SecretHash == current.SecretHash
+                ? own.Where(webhook => webhook.Url.OriginalString == current.Url).OrderByDescending(webhook => webhook.Id == stored?.Id).FirstOrDefault()
+                : null;
+            foreach (var webhook in own.Where(webhook => webhook.Id != kept?.Id))
             {
-                if (stored with { Id = 0 } == current)
+                await DeleteAsync(webhooks, webhook.Id, cancellationToken);
+            }
+
+            if (kept is null)
+            {
+                // Before the call: when its answer is lost, the next start knows what the webhook it finds was made with.
+                await StoreAsync(current);
+                var created = await webhooks.CreateAsync(new Uri(current.Url), online.Options.WebhookSecret, cancellationToken);
+                await StoreAsync(current with { Id = created.Id });
+                LogRegistered(logger, created.Id);
+            }
+            else if (kept.Id != stored?.Id)
+            {
+                await StoreAsync(current with { Id = kept.Id });
+                LogTakenOver(logger, kept.Id);
+            }
+
+            async Task StoreAsync(WlcmWebhookSetting setting)
+            {
+                var value = JsonSerializer.Serialize(setting);
+                if (row is null)
                 {
-                    var registered = await webhooks.ListAsync(cancellationToken);
-                    if (registered.Any(webhook => webhook.Id == stored.Id && webhook.Url.OriginalString == current.Url))
-                    {
-                        return;
-                    }
+                    row = new Setting { Key = SettingKey, Value = value, CreatedAt = time.GetUtcNow() };
+                    db.Settings.Add(row);
+                }
+                else
+                {
+                    row.Value = value;
                 }
 
-                await DeleteAsync(webhooks, stored.Id, cancellationToken);
+                await db.SaveChangesAsync(cancellationToken);
             }
-
-            var created = await webhooks.CreateAsync(new Uri(current.Url), online.Options.WebhookSecret, cancellationToken);
-            var value = JsonSerializer.Serialize(current with { Id = created.Id });
-            if (row is null)
-            {
-                db.Settings.Add(new Setting { Key = SettingKey, Value = value, CreatedAt = time.GetUtcNow() });
-            }
-            else
-            {
-                row.Value = value;
-            }
-
-            await db.SaveChangesAsync(cancellationToken);
-            LogRegistered(logger, created.Id);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
@@ -88,12 +112,13 @@ public sealed partial class WlcmWebhookBootstrapper(
         }
     }
 
-    /// <summary>Deletes the stored webhook; one already gone (404) is fine.</summary>
-    private static async Task DeleteAsync(Wlcm.Webhooks.IWlcmWebhooks webhooks, long id, CancellationToken cancellationToken)
+    /// <summary>Deletes a webhook of ours; one already gone (404) is fine.</summary>
+    private async Task DeleteAsync(Wlcm.Webhooks.IWlcmWebhooks webhooks, long id, CancellationToken cancellationToken)
     {
         try
         {
             await webhooks.DeleteAsync(id, cancellationToken);
+            LogDeleted(logger, id);
         }
         catch (WlcmApiException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
         {
@@ -104,6 +129,12 @@ public sealed partial class WlcmWebhookBootstrapper(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "WLCM webhook {WebhookId} registered.")]
     private static partial void LogRegistered(ILogger logger, long webhookId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "WLCM webhook {WebhookId} was already at our URL: taken over.")]
+    private static partial void LogTakenOver(ILogger logger, long webhookId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "WLCM webhook {WebhookId} of an earlier start deleted.")]
+    private static partial void LogDeleted(ILogger logger, long webhookId);
 
     [LoggerMessage(Level = LogLevel.Warning,
         Message = "WLCM webhook not registered ({ErrorType}, {Method} {Path}, HTTP {StatusCode} {ErrorCode}); the next start tries again.")]

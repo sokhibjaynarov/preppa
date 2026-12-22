@@ -5,10 +5,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Preppa.Api.Billing.Online;
 using Preppa.Api.Tests.Seed;
+using Preppa.Api.Tests.Telegram;
 using Preppa.Domain.Cooks;
 using Preppa.Domain.Finance;
 using Preppa.Domain.Users;
 using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Tests.Shared;
 using static Preppa.Api.Tests.Billing.BillingSeed;
 using static Preppa.Api.Tests.Owner.StatsSeed;
 
@@ -193,6 +195,64 @@ public sealed class PayEndpointTests
     }
 
     [Fact]
+    public async Task Pay_OrderUnknownToWlcm_NextTapCreatesNew()
+    {
+        // The keys changed (sandbox → production) while the order was open: WLCM answers 404 for it from now on.
+        var invoice = await SeedAsync();
+        (await TapAsync(invoice, "click")).Dispose();
+        Wlcm.Forget(Assert.Single(OrdersOf(invoice)).OrderId);
+
+        using var failed = await TapAsync(invoice, "click");
+        Assert.Equal(HttpStatusCode.BadGateway, failed.StatusCode);
+        Assert.Equal(InvoicePaymentOrderStatus.Unknown, Assert.Single(await RowsAsync(invoice)).Status);
+
+        using var again = await TapAsync(invoice, "click");
+
+        Assert.Equal(HttpStatusCode.Redirect, again.StatusCode);
+        var second = Assert.Single(OrdersOf(invoice));
+        Assert.Equal($"test-inv-{invoice.Id}-r1", second.ExternalId);
+        Assert.Equal($"{FakeWlcmApi.CheckoutBase}/click/{second.OrderId}", again.Headers.Location!.ToString());
+    }
+
+    [Theory]
+    [InlineData("refuses")]
+    [InlineData("silent")]
+    public async Task Pay_BotNameUnknown_TelegramDown_StillOpensTheApp(string telegram)
+    {
+        // A host that has just started does not know the platform bot's username. It is only where the app sends the payer
+        // back to, so a Telegram that fails (or never answers) must not stop the payment.
+        var invoice = await SeedAsync();
+        await using var factory = new ApiFactory(fixture.ConnectionString);
+        var bot = TelegramUpdates.PlatformBotId(factory.Services);
+        if (telegram == "silent")
+        {
+            factory.Telegram.Hold(bot, "getMe", _ => true);
+        }
+        else
+        {
+            factory.Telegram.Enqueue(bot, "getMe", FakeTelegramResponse.Error(502, "Bad Gateway"));
+        }
+
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.Timeout = TimeSpan.FromSeconds(20);
+
+        using var first = await client.GetAsync(PayUrl(invoice, "click"), Ct);
+
+        Assert.Equal(HttpStatusCode.Redirect, first.StatusCode);
+        Assert.Equal(InvoicePaymentOrderStatus.Open, Assert.Single(await RowsAsync(invoice)).Status);
+        Assert.Equal("https://t.me/", LastReturnUrl());
+
+        // Telegram is back: the next link brings the payer to the bot again.
+        using var second = await client.GetAsync(PayUrl(invoice, "click"), Ct);
+
+        Assert.Equal(HttpStatusCode.Redirect, second.StatusCode);
+        Assert.Equal("https://t.me/" + factory.Telegram.UsernameOf(bot), LastReturnUrl());
+
+        string LastReturnUrl() =>
+            JsonNode.Parse(factory.Wlcm.Requests.Last(request => request.Path == FakeWlcmApi.LinkPath).Body)!["return_url"]!.GetValue<string>();
+    }
+
+    [Fact]
     public async Task Pay_LinkFailsButOrderPaid_AppliesPayment()
     {
         var invoice = await SeedAsync();
@@ -240,6 +300,24 @@ public sealed class PayEndpointTests
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Empty(await RowsAsync(invoice));
+    }
+
+    [Fact]
+    public async Task Pay_SandboxKeysInProduction_OpensOnlyForListedCooks()
+    {
+        var (tester, other) = (await SeedAsync(), await SeedAsync());
+        await using var factory = SandboxHost.Create(fixture.ConnectionString, tester.CookId.ToString());
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        using var refused = await client.GetAsync(PayUrl(other, "click"), Ct);
+        Assert.Equal(HttpStatusCode.NotFound, refused.StatusCode);
+        Assert.Contains("Havola ishlamaydi", await refused.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        Assert.Empty(factory.Wlcm.Requests);
+        Assert.Empty(await RowsAsync(other));
+
+        using var opened = await client.GetAsync(PayUrl(tester, "click"), Ct);
+        Assert.Equal(HttpStatusCode.Redirect, opened.StatusCode);
+        Assert.Equal(InvoicePaymentOrderStatus.Open, Assert.Single(await RowsAsync(tester)).Status);
     }
 
     [Fact]

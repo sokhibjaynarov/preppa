@@ -205,6 +205,7 @@ export const uz = {
   'cook.release.description': '{cook} hozirgi egasidan ajratiladi. Bot, guruhlar, mijozlar, buyurtmalar, menyular, holat va sinov joyida qoladi. Eski egasi oshpaz panelidan darhol chiqadi va bot unga oshpaz xabarlarini yubormaydi. Uning telefoni va to‘lov kartasi o‘chiriladi, ochiq kuryer havolalari bekor qilinadi.',
   'cook.release.next': 'Keyin “Oshpazga topshirish” kartasidan yangi egaga havola bering: u havolani ochib, o‘z botida Start bosadi.',
   'cook.release.submit': 'Bo‘shatish',
+  'cook.release.openInvoices': "Oshpazda to'lanmagan hisob-faktura bor ({count} ta), u hozirgi egasiniki. Avval “Billing” tabida to'langan deb belgilang yoki bekor qiling, keyin egasini bo'shating.",
   'cook.unblock': 'Blokdan chiqarish',
   'cook.unblock.title': 'Oshpazni blokdan chiqarish',
   'cook.unblock.description': '{cook} bloklashdan oldingi holatiga qaytariladi.',
