@@ -1,6 +1,5 @@
 import { Card } from '@astryxdesign/core/Card'
 import { useMediaQuery } from '@astryxdesign/core/hooks'
-import { Icon } from '@astryxdesign/core/Icon'
 import { HStack, VStack } from '@astryxdesign/core/Layout'
 import { Text } from '@astryxdesign/core/Text'
 import {
@@ -110,15 +109,20 @@ export function ComboChart(props: ComboChartProps) {
           />
         </ComposedChart>
       </ResponsiveContainer>
+      {/* Each name with a piece of its series, in the chart's own colors. */}
       <HStack gap={6} vAlign="center" wrap="wrap">
         <HStack gap={2} vAlign="center">
-          <Icon icon="stop" size="xsm" color="blue" />
+          <svg width={12} height={12}>
+            <rect width={12} height={12} rx={2} fill={BAR_COLOR} />
+          </svg>
           <Text type="supporting" color="secondary">
             {barName}
           </Text>
         </HStack>
         <HStack gap={2} vAlign="center">
-          <Icon icon="stop" size="xsm" color="orange" />
+          <svg width={16} height={12}>
+            <line x1={0} x2={16} y1={6} y2={6} stroke={LINE_COLOR} strokeWidth={2} />
+          </svg>
           <Text type="supporting" color="secondary">
             {lineName}
           </Text>

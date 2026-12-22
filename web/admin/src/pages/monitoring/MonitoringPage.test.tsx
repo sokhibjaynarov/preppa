@@ -87,8 +87,11 @@ describe('Texnik monitoring page', () => {
     const webhooks = await screen.findByRole('table', { name: t('monitoring.webhooks.table') })
     expect(within(webhooks).getByText('@dilnoza_bot')).toBeInTheDocument()
     expect(within(webhooks).getByText('Dilnoza')).toBeInTheDocument()
+    // A badge cuts a long text off, so it holds two words and the sentence stands under it.
+    expect(within(webhooks).getByText(t('monitoring.webhooks.mismatch'))).toBeInTheDocument()
     expect(within(webhooks).getByText(t('bot.webhook.urlMismatch'))).toBeInTheDocument()
-    expect(within(webhooks).getByText(t('bot.webhook.checkError', { error: 'getWebhookInfo failed' }))).toBeInTheDocument()
+    expect(within(webhooks).getByText(t('monitoring.webhooks.failed'))).toBeInTheDocument()
+    expect(within(webhooks).getByText('getWebhookInfo failed')).toBeInTheDocument()
 
     const jobs = await screen.findByRole('table', { name: t('monitoring.jobs.table') })
     expect(within(jobs).getByText(t('job.close-deadlines'))).toBeInTheDocument()

@@ -55,6 +55,18 @@ function Section({ id, title, children }: { id: string; title: string; children:
   )
 }
 
+/** What is wrong, in two words, and under it the whole sentence: a badge cuts a text that is longer than its column. */
+function Problem({ variant, label, text }: { variant: StatusBadgeVariant; label: string; text: string }) {
+  return (
+    <VStack gap={1} hAlign="start">
+      <Badge variant={variant} label={label} />
+      <Text type="supporting" color="secondary">
+        {text}
+      </Text>
+    </VStack>
+  )
+}
+
 function WebhooksTable({ webhooks }: { webhooks: WebhookMonitor[] }) {
   const now = useNow()
   const rows = useMemo<WebhookRow[]>(() => webhooks.map((hook) => ({ ...hook })), [webhooks])
@@ -82,18 +94,17 @@ function WebhooksTable({ webhooks }: { webhooks: WebhookMonitor[] }) {
     {
       key: 'lastErrorMessage',
       header: t('bot.webhook.lastError'),
-      width: proportional(3, { minWidth: 260 }),
+      width: proportional(2, { minWidth: 240 }),
       renderCell: (row) =>
         row.lastErrorAt === null ? '—' : `${formatDateTime(row.lastErrorAt)}: ${orDash(row.lastErrorMessage)}`,
     },
     {
       key: 'urlMatches',
       header: t('monitoring.webhooks.col.problem'),
+      width: proportional(2, { minWidth: 200 }),
       renderCell: (row) => {
-        if (row.checkError !== null) {
-          return <Badge variant="error" label={t('bot.webhook.checkError', { error: row.checkError })} />
-        }
-        if (!row.urlMatches) return <Badge variant="warning" label={t('bot.webhook.urlMismatch')} />
+        if (row.checkError !== null) return <Problem variant="error" label={t('monitoring.webhooks.failed')} text={row.checkError} />
+        if (!row.urlMatches) return <Problem variant="warning" label={t('monitoring.webhooks.mismatch')} text={t('bot.webhook.urlMismatch')} />
         return <Badge variant="success" label={t('monitoring.webhooks.ok')} />
       },
     },

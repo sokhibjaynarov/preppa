@@ -42,7 +42,7 @@ function columns(): TableColumn<Row>[] {
     {
       key: 'status',
       header: t('cooks.col.status'),
-      width: pixel(150),
+      width: pixel(180),
       sortable: { sortKey: 'status' },
       renderCell: (cook) => <Badge variant={cookStatusVariant(cook.status)} label={cookStatusLabel(cook.status)} />,
     },

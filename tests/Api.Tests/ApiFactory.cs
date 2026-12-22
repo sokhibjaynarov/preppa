@@ -1,6 +1,8 @@
+using Microsoft.EntityFrameworkCore;
 using Preppa.Api.Auth;
 using Preppa.Api.Tests.Billing.Online;
 using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Persistence;
 using Preppa.Infrastructure.Receipts;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -128,6 +130,7 @@ public sealed class ApiFactory(
             services.AddSingleton<IImageStore>(Images);
             services.RemoveAll<IReceiptStore>();
             services.AddSingleton<IReceiptStore>(Receipts);
+            services.ConfigureDbContext<PreppaDbContext>(options => options.AddInterceptors(NamedAuditActions.Instance));
 
             // "Wlcm" is the package's (internal) client name; its signing handler stays above this primary handler.
             services.AddHttpClient("Wlcm").ConfigurePrimaryHttpMessageHandler(() => Wlcm);
