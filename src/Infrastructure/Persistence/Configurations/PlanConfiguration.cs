@@ -15,7 +15,7 @@ internal sealed class PlanConfiguration : IEntityTypeConfiguration<Plan>
             table.HasCheckConstraint("ck_plans_trial_days_non_negative", "trial_days >= 0");
             table.HasCheckConstraint("ck_plans_name_not_blank", "btrim(name) <> ''");
 
-            // The unique lower(name) index is an expression index: created in the Billing migration (SQL).
+            // The unique lower(name) index is an expression index: created in the Baseline migration (SQL).
         });
     }
 }

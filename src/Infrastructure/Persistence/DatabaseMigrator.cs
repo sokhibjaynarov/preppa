@@ -12,7 +12,13 @@ namespace Preppa.Infrastructure.Persistence;
 public static class DatabaseMigrator
 {
     /// <param name="target">Tests only: stop at this migration (its id); null applies every pending one.</param>
-    public static async Task ApplyMigrationsAsync(this IServiceProvider services, CancellationToken cancellationToken, string? target = null)
+    public static Task ApplyMigrationsAsync(this IServiceProvider services, CancellationToken cancellationToken, string? target = null) =>
+        services.ApplyMigrationsAsync(cancellationToken, target, TemplateTextChanges.ByMigration);
+
+    /// <param name="textChanges">The text changes to report kept owner edits of; another list than the product's only in tests.</param>
+    internal static async Task ApplyMigrationsAsync(
+        this IServiceProvider services, CancellationToken cancellationToken, string? target,
+        IReadOnlyDictionary<Type, IReadOnlyList<TemplateTextChange>> textChanges)
     {
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
@@ -29,7 +35,7 @@ public static class DatabaseMigrator
         }
 
         var logger = (services.GetService<ILoggerFactory>() ?? NullLoggerFactory.Instance).CreateLogger(typeof(DatabaseMigrator).FullName!);
-        await LogKeptTemplateTextsAsync(db, pending, logger, cancellationToken);
+        await LogKeptTemplateTextsAsync(db, pending, textChanges, logger, cancellationToken);
     }
 
     /// <summary>
@@ -37,10 +43,11 @@ public static class DatabaseMigrator
     /// because the owner had edited it. Key, language and migration only: the text itself is not logged.
     /// </summary>
     private static async Task LogKeptTemplateTextsAsync(
-        PreppaDbContext db, IReadOnlyList<string> applied, ILogger logger, CancellationToken cancellationToken)
+        PreppaDbContext db, IReadOnlyList<string> applied, IReadOnlyDictionary<Type, IReadOnlyList<TemplateTextChange>> textChanges,
+        ILogger logger, CancellationToken cancellationToken)
     {
         var migrations = db.GetService<IMigrationsAssembly>().Migrations;
-        var changes = LastChanges(applied.Select(id => (id, migrations[id].AsType())), TemplateTextChanges.ByMigration);
+        var changes = LastChanges(applied.Select(id => (id, migrations[id].AsType())), textChanges);
         if (changes.Count == 0)
         {
             return;

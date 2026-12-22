@@ -12,8 +12,8 @@ using Preppa.Infrastructure.Persistence;
 namespace Preppa.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(PreppaDbContext))]
-    [Migration("20261209111626_OtherOpenDaysText")]
-    partial class OtherOpenDaysText
+    [Migration("20261218060408_WlcmInvoicePayments")]
+    partial class Baseline
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -104,132 +104,6 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                     b.ToView("v_cook_daily_stats", (string)null);
                 });
 
-            modelBuilder.Entity("Preppa.Domain.Bonuses.BonusApplication", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<long>("AddressId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("address_id");
-
-                    b.Property<long>("Amount")
-                        .HasColumnType("bigint")
-                        .HasColumnName("amount");
-
-                    b.Property<long>("CookId")
-                        .IsConcurrencyToken()
-                        .HasColumnType("bigint")
-                        .HasColumnName("cook_id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at")
-                        .HasDefaultValueSql("now()");
-
-                    b.Property<long>("MenuId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("menu_id");
-
-                    b.Property<long?>("OrderId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("order_id");
-
-                    b.Property<long>("RuleId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("rule_id");
-
-                    b.HasKey("Id")
-                        .HasName("pk_bonus_applications");
-
-                    b.HasIndex("AddressId", "CookId")
-                        .HasDatabaseName("ix_bonus_applications_address_id_cook_id");
-
-                    b.HasIndex("MenuId", "CookId")
-                        .HasDatabaseName("ix_bonus_applications_menu_id_cook_id");
-
-                    b.HasIndex("OrderId", "CookId")
-                        .HasDatabaseName("ix_bonus_applications_order_id_cook_id");
-
-                    b.HasIndex("RuleId", "CookId")
-                        .HasDatabaseName("ix_bonus_applications_rule_id_cook_id");
-
-                    b.HasIndex("RuleId", "OrderId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_bonus_applications_rule_id_order_id");
-
-                    b.ToTable("bonus_applications", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_bonus_applications_amount_non_negative", "amount >= 0");
-                        });
-                });
-
-            modelBuilder.Entity("Preppa.Domain.Bonuses.BonusRule", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<bool>("Active")
-                        .HasColumnType("boolean")
-                        .HasColumnName("active");
-
-                    b.Property<long?>("AddressId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("address_id");
-
-                    b.Property<long>("CookId")
-                        .IsConcurrencyToken()
-                        .HasColumnType("bigint")
-                        .HasColumnName("cook_id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at")
-                        .HasDefaultValueSql("now()");
-
-                    b.Property<int>("Threshold")
-                        .HasColumnType("integer")
-                        .HasColumnName("threshold");
-
-                    b.Property<string>("Type")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("type");
-
-                    b.Property<string>("Value")
-                        .HasColumnType("jsonb")
-                        .HasColumnName("value");
-
-                    b.HasKey("Id")
-                        .HasName("pk_bonus_rules");
-
-                    b.HasAlternateKey("Id", "CookId")
-                        .HasName("ak_bonus_rules_id_cook_id");
-
-                    b.HasIndex("CookId")
-                        .HasDatabaseName("ix_bonus_rules_cook_id");
-
-                    b.HasIndex("AddressId", "CookId")
-                        .HasDatabaseName("ix_bonus_rules_address_id_cook_id");
-
-                    b.ToTable("bonus_rules", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_bonus_rules_threshold_positive", "threshold > 0");
-
-                            t.HasCheckConstraint("ck_bonus_rules_type", "type IN ('free_delivery', 'gift', 'discount')");
-                        });
-                });
-
             modelBuilder.Entity("Preppa.Domain.Cooks.Address", b =>
                 {
                     b.Property<long>("Id")
@@ -277,10 +151,6 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
-
-                    b.Property<long?>("DeliveryFee")
-                        .HasColumnType("bigint")
-                        .HasColumnName("delivery_fee");
 
                     b.Property<string>("Entrance")
                         .HasColumnType("text")
@@ -332,11 +202,9 @@ namespace Preppa.Infrastructure.Persistence.Migrations
 
                     b.ToTable("addresses", null, t =>
                         {
-                            t.HasCheckConstraint("ck_addresses_delivery_fee_non_negative", "delivery_fee >= 0");
-
                             t.HasCheckConstraint("ck_addresses_kind", "kind IN ('shared', 'personal')");
 
-                            t.HasCheckConstraint("ck_addresses_kind_owner", "(kind = 'shared' AND cook_customer_id IS NULL AND delivery_fee IS NOT NULL) OR (kind = 'personal' AND cook_customer_id IS NOT NULL AND delivery_fee IS NULL AND contact_name IS NULL AND contact_phone IS NULL)");
+                            t.HasCheckConstraint("ck_addresses_kind_owner", "(kind = 'shared' AND cook_customer_id IS NULL) OR (kind = 'personal' AND cook_customer_id IS NOT NULL AND contact_name IS NULL AND contact_phone IS NULL)");
 
                             t.HasCheckConstraint("ck_addresses_point_or_text", "lat IS NOT NULL OR btrim(coalesce(address_text, '')) <> ''");
 
@@ -416,14 +284,6 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         .HasColumnType("time without time zone")
                         .HasColumnName("default_deadline");
 
-                    b.Property<long>("DefaultDeliveryFee")
-                        .HasColumnType("bigint")
-                        .HasColumnName("default_delivery_fee");
-
-                    b.Property<DateTimeOffset?>("DefaultDeliveryFeeSetAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("default_delivery_fee_set_at");
-
                     b.Property<TimeOnly?>("DefaultDeliveryFrom")
                         .HasColumnType("time without time zone")
                         .HasColumnName("default_delivery_from");
@@ -453,7 +313,7 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("notify_each_order");
 
-                    b.Property<long>("OwnerUserId")
+                    b.Property<long?>("OwnerUserId")
                         .HasColumnType("bigint")
                         .HasColumnName("owner_user_id");
 
@@ -953,6 +813,135 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Preppa.Domain.Delivery.DeliveryTerms", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BaseFee")
+                        .HasColumnType("bigint")
+                        .HasColumnName("base_fee");
+
+                    b.Property<DateTimeOffset?>("ConfiguredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("configured_at");
+
+                    b.Property<long>("CookId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("cook_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<long>("FixedFee")
+                        .HasColumnType("bigint")
+                        .HasColumnName("fixed_fee");
+
+                    b.Property<int?>("FreeFromPortions")
+                        .HasColumnType("integer")
+                        .HasColumnName("free_from_portions");
+
+                    b.Property<long?>("FreeFromSubtotal")
+                        .HasColumnType("bigint")
+                        .HasColumnName("free_from_subtotal");
+
+                    b.Property<decimal?>("FreeWithinKm")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)")
+                        .HasColumnName("free_within_km");
+
+                    b.Property<double?>("KitchenLat")
+                        .HasColumnType("double precision")
+                        .HasColumnName("kitchen_lat");
+
+                    b.Property<double?>("KitchenLng")
+                        .HasColumnType("double precision")
+                        .HasColumnName("kitchen_lng");
+
+                    b.Property<decimal?>("MaxRadiusKm")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)")
+                        .HasColumnName("max_radius_km");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("mode");
+
+                    b.Property<long>("PerKmFee")
+                        .HasColumnType("bigint")
+                        .HasColumnName("per_km_fee");
+
+                    b.Property<bool>("PickupEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("pickup_enabled");
+
+                    b.Property<string>("PickupLandmark")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("pickup_landmark");
+
+                    b.Property<double?>("PickupLat")
+                        .HasColumnType("double precision")
+                        .HasColumnName("pickup_lat");
+
+                    b.Property<double?>("PickupLng")
+                        .HasColumnType("double precision")
+                        .HasColumnName("pickup_lng");
+
+                    b.Property<string>("PickupNote")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("pickup_note");
+
+                    b.Property<string>("PickupText")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("pickup_text");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_delivery_terms");
+
+                    b.HasIndex("CookId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_delivery_terms_cook_id");
+
+                    b.ToTable("delivery_terms", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_delivery_terms_fees", "fixed_fee BETWEEN 0 AND 1000000 AND base_fee BETWEEN 0 AND 1000000 AND per_km_fee BETWEEN 0 AND 100000");
+
+                            t.HasCheckConstraint("ck_delivery_terms_free_from", "(free_from_subtotal IS NULL OR free_from_subtotal >= 1) AND (free_from_portions IS NULL OR free_from_portions BETWEEN 1 AND 1000)");
+
+                            t.HasCheckConstraint("ck_delivery_terms_kitchen_pair", "(kitchen_lat IS NULL) = (kitchen_lng IS NULL)");
+
+                            t.HasCheckConstraint("ck_delivery_terms_kitchen_range", "kitchen_lat BETWEEN -90 AND 90 AND kitchen_lng BETWEEN -180 AND 180");
+
+                            t.HasCheckConstraint("ck_delivery_terms_kitchen_required", "(mode <> 'distance' AND free_within_km IS NULL) OR kitchen_lat IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_delivery_terms_km", "(max_radius_km IS NULL OR max_radius_km BETWEEN 0.5 AND 100) AND (free_within_km IS NULL OR free_within_km BETWEEN 0.5 AND 100)");
+
+                            t.HasCheckConstraint("ck_delivery_terms_mode", "mode IN ('free', 'fixed', 'distance', 'taxi')");
+
+                            t.HasCheckConstraint("ck_delivery_terms_pickup_pair", "(pickup_lat IS NULL) = (pickup_lng IS NULL)");
+
+                            t.HasCheckConstraint("ck_delivery_terms_pickup_range", "pickup_lat BETWEEN -90 AND 90 AND pickup_lng BETWEEN -180 AND 180");
+
+                            t.HasCheckConstraint("ck_delivery_terms_pickup_text", "NOT pickup_enabled OR btrim(coalesce(pickup_text, '')) <> ''");
+                        });
+                });
+
             modelBuilder.Entity("Preppa.Domain.Finance.Invoice", b =>
                 {
                     b.Property<long>("Id")
@@ -1021,6 +1010,9 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_invoices");
 
+                    b.HasAlternateKey("Id", "CookId")
+                        .HasName("ak_invoices_id_cook_id");
+
                     b.HasIndex("DueAt")
                         .HasDatabaseName("ix_invoices_due_at")
                         .HasFilter("status = 'pending'");
@@ -1036,7 +1028,7 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_invoices_amount_non_negative", "amount >= 0");
 
-                            t.HasCheckConstraint("ck_invoices_method", "method IN ('cash', 'card', 'click', 'payme')");
+                            t.HasCheckConstraint("ck_invoices_method", "method IN ('cash', 'card', 'click', 'payme', 'uzum', 'alif', 'paylov', 'uzqr')");
 
                             t.HasCheckConstraint("ck_invoices_monthly_price_non_negative", "monthly_price >= 0");
 
@@ -1049,6 +1041,109 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_invoices_period_order", "period_end > period_start");
 
                             t.HasCheckConstraint("ck_invoices_status", "status IN ('pending', 'paid', 'cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("Preppa.Domain.Finance.InvoicePaymentOrder", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("Amount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("amount");
+
+                    b.Property<int>("Attempt")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempt");
+
+                    b.Property<long>("CookId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("cook_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("ExternalId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("external_id");
+
+                    b.Property<long>("InvoiceId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("invoice_id");
+
+                    b.Property<string>("LastProvider")
+                        .HasColumnType("text")
+                        .HasColumnName("last_provider");
+
+                    b.Property<DateTimeOffset?>("PaidAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paid_at");
+
+                    b.Property<long?>("PaymentId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("payment_id");
+
+                    b.Property<string>("Provider")
+                        .HasColumnType("text")
+                        .HasColumnName("provider");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long?>("WlcmOrderId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("wlcm_order_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_invoice_payment_orders");
+
+                    b.HasIndex("CookId")
+                        .HasDatabaseName("ix_invoice_payment_orders_cook_id");
+
+                    b.HasIndex("ExternalId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_invoice_payment_orders_external_id");
+
+                    b.HasIndex("WlcmOrderId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_invoice_payment_orders_wlcm_order_id");
+
+                    b.HasIndex("InvoiceId", "CookId")
+                        .HasDatabaseName("ix_invoice_payment_orders_invoice_id_cook_id");
+
+                    b.HasIndex(new[] { "InvoiceId" }, "ux_invoice_payment_orders_live")
+                        .IsUnique()
+                        .HasDatabaseName("ux_invoice_payment_orders_live")
+                        .HasFilter("status IN ('creating', 'open')");
+
+                    b.ToTable("invoice_payment_orders", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_invoice_payment_orders_amount_positive", "amount > 0");
+
+                            t.HasCheckConstraint("ck_invoice_payment_orders_attempt_non_negative", "attempt >= 0");
+
+                            t.HasCheckConstraint("ck_invoice_payment_orders_last_provider", "last_provider IN ('cash', 'card', 'click', 'payme', 'uzum', 'alif', 'paylov', 'uzqr')");
+
+                            t.HasCheckConstraint("ck_invoice_payment_orders_provider", "provider IN ('cash', 'card', 'click', 'payme', 'uzum', 'alif', 'paylov', 'uzqr')");
+
+                            t.HasCheckConstraint("ck_invoice_payment_orders_status", "status IN ('creating', 'open', 'paid', 'unapplied', 'cancelled', 'failed', 'unknown')");
                         });
                 });
 
@@ -1426,6 +1521,54 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_receipt_deletions_object_key");
 
                     b.ToTable("receipt_deletions", (string)null);
+                });
+
+            modelBuilder.Entity("Preppa.Domain.Menus.BonusItem", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("Archived")
+                        .HasColumnType("boolean")
+                        .HasColumnName("archived");
+
+                    b.Property<long>("CookId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("cook_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<string>("PhotoKey")
+                        .HasColumnType("text")
+                        .HasColumnName("photo_key");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bonus_items");
+
+                    b.HasAlternateKey("Id", "CookId")
+                        .HasName("ak_bonus_items_id_cook_id");
+
+                    b.HasIndex("CookId")
+                        .HasDatabaseName("ix_bonus_items_cook_id");
+
+                    b.ToTable("bonus_items", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_bonus_items_name_length", "char_length(name) BETWEEN 1 AND 30");
+                        });
                 });
 
             modelBuilder.Entity("Preppa.Domain.Menus.DailyMenu", b =>
@@ -1848,6 +1991,57 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Preppa.Domain.Menus.MenuItemBonus", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BonusItemId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("bonus_item_id");
+
+                    b.Property<long>("CookId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("cook_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<long>("MenuItemId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("menu_item_id");
+
+                    b.Property<short>("Position")
+                        .HasColumnType("smallint")
+                        .HasColumnName("position");
+
+                    b.HasKey("Id")
+                        .HasName("pk_menu_item_bonuses");
+
+                    b.HasIndex("BonusItemId", "CookId")
+                        .HasDatabaseName("ix_menu_item_bonuses_bonus_item_id_cook_id");
+
+                    b.HasIndex("MenuItemId", "BonusItemId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_menu_item_bonuses_menu_item_id_bonus_item_id");
+
+                    b.HasIndex("MenuItemId", "CookId")
+                        .HasDatabaseName("ix_menu_item_bonuses_menu_item_id_cook_id");
+
+                    b.ToTable("menu_item_bonuses", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_menu_item_bonuses_position_range", "position BETWEEN 0 AND 4");
+                        });
+                });
+
             modelBuilder.Entity("Preppa.Domain.Menus.MenuPost", b =>
                 {
                     b.Property<long>("Id")
@@ -1951,7 +2145,7 @@ namespace Preppa.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
-                    b.Property<long>("AddressId")
+                    b.Property<long?>("AddressId")
                         .HasColumnType("bigint")
                         .HasColumnName("address_id");
 
@@ -1987,6 +2181,10 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("created_by");
 
+                    b.Property<bool>("CustomerPaysDriver")
+                        .HasColumnType("boolean")
+                        .HasColumnName("customer_pays_driver");
+
                     b.Property<DateTimeOffset?>("DeliveredAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("delivered_at");
@@ -1995,9 +2193,19 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("delivery_fee");
 
+                    b.Property<decimal?>("DeliveryKm")
+                        .HasPrecision(5, 1)
+                        .HasColumnType("numeric(5,1)")
+                        .HasColumnName("delivery_km");
+
                     b.Property<long>("Discount")
                         .HasColumnType("bigint")
                         .HasColumnName("discount");
+
+                    b.Property<string>("Fulfillment")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("fulfillment");
 
                     b.Property<long>("MenuId")
                         .HasColumnType("bigint")
@@ -2012,6 +2220,10 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("payment_method");
+
+                    b.Property<DateTimeOffset?>("ReadyAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ready_at");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -2060,11 +2272,23 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_orders_delivery_fee_non_negative", "delivery_fee >= 0");
 
+                            t.HasCheckConstraint("ck_orders_delivery_km_range", "delivery_km IS NULL OR delivery_km >= 0");
+
                             t.HasCheckConstraint("ck_orders_discount_non_negative", "discount >= 0");
+
+                            t.HasCheckConstraint("ck_orders_driver_taxi_only", "NOT customer_pays_driver OR (fulfillment = 'taxi' AND delivery_fee = 0)");
+
+                            t.HasCheckConstraint("ck_orders_fulfillment", "fulfillment IN ('delivery', 'taxi', 'pickup')");
 
                             t.HasCheckConstraint("ck_orders_paid_status", "paid_status IN ('unpaid', 'paid')");
 
                             t.HasCheckConstraint("ck_orders_payment_method", "payment_method IN ('cash', 'card')");
+
+                            t.HasCheckConstraint("ck_orders_pickup_no_address", "(fulfillment = 'pickup') = (address_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_orders_pickup_no_fee", "fulfillment <> 'pickup' OR delivery_fee = 0");
+
+                            t.HasCheckConstraint("ck_orders_ready_pickup_only", "ready_at IS NULL OR fulfillment = 'pickup'");
 
                             t.HasCheckConstraint("ck_orders_status", "status IN ('accepted', 'preparing', 'on_the_way', 'delivered', 'cancelled')");
 
@@ -2119,6 +2343,9 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_order_items");
 
+                    b.HasAlternateKey("Id", "CookId")
+                        .HasName("ak_order_items_id_cook_id");
+
                     b.HasIndex("MenuItemId", "CookId")
                         .HasDatabaseName("ix_order_items_menu_item_id_cook_id");
 
@@ -2132,6 +2359,62 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_order_items_qty_positive", "qty > 0");
 
                             t.HasCheckConstraint("ck_order_items_unit_price_non_negative", "unit_price >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Preppa.Domain.Orders.OrderItemBonus", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BonusItemId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("bonus_item_id");
+
+                    b.Property<long>("CookId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("cook_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<long>("OrderItemId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("order_item_id");
+
+                    b.Property<short>("Position")
+                        .HasColumnType("smallint")
+                        .HasColumnName("position");
+
+                    b.HasKey("Id")
+                        .HasName("pk_order_item_bonuses");
+
+                    b.HasIndex("BonusItemId", "CookId")
+                        .HasDatabaseName("ix_order_item_bonuses_bonus_item_id_cook_id");
+
+                    b.HasIndex("OrderItemId", "BonusItemId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_order_item_bonuses_order_item_id_bonus_item_id");
+
+                    b.HasIndex("OrderItemId", "CookId")
+                        .HasDatabaseName("ix_order_item_bonuses_order_item_id_cook_id");
+
+                    b.ToTable("order_item_bonuses", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_order_item_bonuses_name_length", "char_length(name) BETWEEN 1 AND 30");
                         });
                 });
 
@@ -2474,6 +2757,10 @@ namespace Preppa.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<long?>("CookId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cook_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -2483,6 +2770,10 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                     b.Property<long>("CreatedBy")
                         .HasColumnType("bigint")
                         .HasColumnName("created_by");
+
+                    b.Property<string>("ExpectedPhone")
+                        .HasColumnType("text")
+                        .HasColumnName("expected_phone");
 
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("timestamp with time zone")
@@ -2509,6 +2800,11 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_invites");
 
+                    b.HasIndex("CookId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_invites_open_handover")
+                        .HasFilter("type = 'cook_handover' AND used_at IS NULL");
+
                     b.HasIndex("CreatedBy")
                         .HasDatabaseName("ix_invites_created_by");
 
@@ -2521,7 +2817,11 @@ namespace Preppa.Infrastructure.Persistence.Migrations
 
                     b.ToTable("invites", null, t =>
                         {
-                            t.HasCheckConstraint("ck_invites_type", "type IN ('cook', 'admin')");
+                            t.HasCheckConstraint("ck_invites_cook_id", "(type = 'cook_handover') = (cook_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_invites_expected_phone", "expected_phone IS NULL OR (type = 'cook_handover' AND expected_phone ~ '^\\+[1-9][0-9]{7,14}$')");
+
+                            t.HasCheckConstraint("ck_invites_type", "type IN ('cook', 'admin', 'cook_handover')");
                         });
                 });
 
@@ -2968,6 +3268,10 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("district");
 
+                    b.Property<long?>("HandoverInviteId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("handover_invite_id");
+
                     b.Property<string>("InviteToken")
                         .HasColumnType("text")
                         .HasColumnName("invite_token");
@@ -3000,7 +3304,7 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_cook_registrations_phone_e164", "phone IS NULL OR phone ~ '^\\+[1-9][0-9]{7,14}$'");
 
-                            t.HasCheckConstraint("ck_cook_registrations_step", "step IN ('name', 'phone', 'district', 'photo')");
+                            t.HasCheckConstraint("ck_cook_registrations_step", "step IN ('name', 'phone', 'district', 'photo', 'handover_phone')");
                         });
                 });
 
@@ -3082,57 +3386,6 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_events_users_user_id");
                 });
 
-            modelBuilder.Entity("Preppa.Domain.Bonuses.BonusApplication", b =>
-                {
-                    b.HasOne("Preppa.Domain.Cooks.Address", null)
-                        .WithMany()
-                        .HasForeignKey("AddressId", "CookId")
-                        .HasPrincipalKey("Id", "CookId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_bonus_applications_addresses_address_id_cook_id");
-
-                    b.HasOne("Preppa.Domain.Menus.DailyMenu", null)
-                        .WithMany()
-                        .HasForeignKey("MenuId", "CookId")
-                        .HasPrincipalKey("Id", "CookId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_bonus_applications_daily_menus_menu_id_cook_id");
-
-                    b.HasOne("Preppa.Domain.Orders.Order", null)
-                        .WithMany()
-                        .HasForeignKey("OrderId", "CookId")
-                        .HasPrincipalKey("Id", "CookId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_bonus_applications_orders_order_id_cook_id");
-
-                    b.HasOne("Preppa.Domain.Bonuses.BonusRule", null)
-                        .WithMany()
-                        .HasForeignKey("RuleId", "CookId")
-                        .HasPrincipalKey("Id", "CookId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_bonus_applications_bonus_rules_rule_id_cook_id");
-                });
-
-            modelBuilder.Entity("Preppa.Domain.Bonuses.BonusRule", b =>
-                {
-                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
-                        .WithMany()
-                        .HasForeignKey("CookId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_bonus_rules_cooks_cook_id");
-
-                    b.HasOne("Preppa.Domain.Cooks.Address", null)
-                        .WithMany()
-                        .HasForeignKey("AddressId", "CookId")
-                        .HasPrincipalKey("Id", "CookId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_bonus_rules_addresses_address_id_cook_id");
-                });
-
             modelBuilder.Entity("Preppa.Domain.Cooks.Address", b =>
                 {
                     b.HasOne("Preppa.Domain.Cooks.Cook", null)
@@ -3166,7 +3419,6 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         .WithMany("OwnedCooks")
                         .HasForeignKey("OwnerUserId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_cooks_users_owner_user_id");
 
                     b.HasOne("Preppa.Domain.Platform.Plan", null)
@@ -3290,6 +3542,16 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_courier_links_daily_menus_menu_id_cook_id");
                 });
 
+            modelBuilder.Entity("Preppa.Domain.Delivery.DeliveryTerms", b =>
+                {
+                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
+                        .WithOne()
+                        .HasForeignKey("Preppa.Domain.Delivery.DeliveryTerms", "CookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_delivery_terms_cooks_cook_id");
+                });
+
             modelBuilder.Entity("Preppa.Domain.Finance.Invoice", b =>
                 {
                     b.HasOne("Preppa.Domain.Cooks.Cook", null)
@@ -3304,6 +3566,24 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         .HasForeignKey("PlanId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_invoices_plans_plan_id");
+                });
+
+            modelBuilder.Entity("Preppa.Domain.Finance.InvoicePaymentOrder", b =>
+                {
+                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
+                        .WithMany()
+                        .HasForeignKey("CookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_invoice_payment_orders_cooks_cook_id");
+
+                    b.HasOne("Preppa.Domain.Finance.Invoice", null)
+                        .WithMany()
+                        .HasForeignKey("InvoiceId", "CookId")
+                        .HasPrincipalKey("Id", "CookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_invoice_payment_orders_invoices_invoice_id_cook_id");
                 });
 
             modelBuilder.Entity("Preppa.Domain.Finance.LedgerEntry", b =>
@@ -3428,6 +3708,16 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_payment_receipts_payments_payment_id_cook_id");
                 });
 
+            modelBuilder.Entity("Preppa.Domain.Menus.BonusItem", b =>
+                {
+                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
+                        .WithMany()
+                        .HasForeignKey("CookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bonus_items_cooks_cook_id");
+                });
+
             modelBuilder.Entity("Preppa.Domain.Menus.DailyMenu", b =>
                 {
                     b.HasOne("Preppa.Domain.Cooks.Cook", null)
@@ -3521,6 +3811,25 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_dish_set_items_dish_sets_set_id_cook_id");
                 });
 
+            modelBuilder.Entity("Preppa.Domain.Menus.MenuItemBonus", b =>
+                {
+                    b.HasOne("Preppa.Domain.Menus.BonusItem", null)
+                        .WithMany()
+                        .HasForeignKey("BonusItemId", "CookId")
+                        .HasPrincipalKey("Id", "CookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_menu_item_bonuses_bonus_items_bonus_item_id_cook_id");
+
+                    b.HasOne("Preppa.Domain.Menus.DailyMenuItem", null)
+                        .WithMany()
+                        .HasForeignKey("MenuItemId", "CookId")
+                        .HasPrincipalKey("Id", "CookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_menu_item_bonuses_daily_menu_items_menu_item_id_cook_id");
+                });
+
             modelBuilder.Entity("Preppa.Domain.Menus.MenuPost", b =>
                 {
                     b.HasOne("Preppa.Domain.Cooks.TgGroup", null)
@@ -3561,7 +3870,6 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         .HasForeignKey("AddressId", "CookId")
                         .HasPrincipalKey("Id", "CookId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_orders_addresses_address_id_cook_id");
 
                     b.HasOne("Preppa.Domain.Cooks.CookCustomer", null)
@@ -3598,6 +3906,25 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_order_items_orders_order_id_cook_id");
+                });
+
+            modelBuilder.Entity("Preppa.Domain.Orders.OrderItemBonus", b =>
+                {
+                    b.HasOne("Preppa.Domain.Menus.BonusItem", null)
+                        .WithMany()
+                        .HasForeignKey("BonusItemId", "CookId")
+                        .HasPrincipalKey("Id", "CookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_item_bonuses_bonus_items_bonus_item_id_cook_id");
+
+                    b.HasOne("Preppa.Domain.Orders.OrderItem", null)
+                        .WithMany()
+                        .HasForeignKey("OrderItemId", "CookId")
+                        .HasPrincipalKey("Id", "CookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_item_bonuses_order_items_order_item_id_cook_id");
                 });
 
             modelBuilder.Entity("Preppa.Domain.Platform.AuditLogEntry", b =>
@@ -3665,6 +3992,12 @@ namespace Preppa.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Preppa.Domain.Platform.Invite", b =>
                 {
+                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
+                        .WithMany()
+                        .HasForeignKey("CookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_invites_cooks_cook_id");
+
                     b.HasOne("Preppa.Domain.Users.User", null)
                         .WithMany()
                         .HasForeignKey("CreatedBy")
