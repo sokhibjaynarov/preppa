@@ -5,7 +5,7 @@ import { addDays, date, tashkentToday, time } from '../../format.ts'
 import { StatusPill } from '../../ui/display.tsx'
 import { List, RowButton } from '../../ui/list.tsx'
 import { t } from '../../i18n/index.ts'
-import { Button, ErrorText, Loading, Screen, Section } from '../../ui/ui.tsx'
+import { Button, ErrorText, LoadError, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { keys, useMenus, useSave } from '../queries.ts'
 import { useDishCatalog } from '../dishCatalog.ts'
 import { NoDishesState } from '../NoDishesState.tsx'
@@ -39,7 +39,7 @@ export function MenusScreen() {
   return (
     <Screen title={t('menusTitle')}>
       {catalog.active.isPending && <Loading />}
-      <ErrorText error={catalog.active.error} onRetry={() => void catalog.active.refetch()} />
+      <LoadError query={catalog.active} />
       {catalog.none && <NoDishesState allArchived={catalog.allArchived} />}
       {catalog.active.data && catalog.active.data.length > 0 && (
         <Section>
@@ -66,7 +66,7 @@ export function MenusScreen() {
         </Section>
       )}
       {menus.isPending && <Loading />}
-      <ErrorText error={menus.error} onRetry={() => void menus.refetch()} />
+      <LoadError query={menus} />
       {/* After the card above has its place, or its arrival would push the rows down. */}
       {!catalog.active.isPending && menus.data && menus.data.length > 0 && (
         <List>

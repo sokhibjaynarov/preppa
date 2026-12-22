@@ -1016,6 +1016,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Saqlash tugamasdan formadan chiqilsa, natija xabar qilinadi, ekran o'zi almashmaydi. Xaritada nuqtani bot orqali yuborishdan keyin yetkazish shartlarida yozilganlar qaytadi. Ro'yxatdan o'tishda ma'lumot qayta o'qilmasa, xato va «Qayta urinish» ko'rsatiladi (audit, 2026-12-22)
 - [ ] Rejalashtirilgan menyuda «Tahrirlash» bor: e'lon vaqti saqlanadi, qabul tugashi undan oldinga surilsa, sababi ko'rsatiladi (audit, 2026-12-22)
 - [ ] Main Mini App yoqilmaguncha «Boshlash» kartasi oshpazga BotFather'da uni yoqish qadamlarini, nusxalanadigan havolani va BotFather tugmasini ko'rsatadi (audit, 2026-12-22)
+- [ ] Fonda yangilash bajarilmasa, oshpaz ekrani borini va yozilganini saqlaydi, «Ma'lumot yangilanmadi» yozuvi «Qaytadan urinish» bilan chiqadi (audit, 2026-12-22)
 
 **Setlar (17-qadam)**
 

@@ -8,7 +8,7 @@ import { useMainButton } from '../../telegram/sdk.ts'
 import { textProblem } from '../../ui/checks.ts'
 import { fieldRefusal } from '../../ui/fieldRefusal.ts'
 import { useFormCheck } from '../../ui/formCheck.ts'
-import { SaveBar, Button, ErrorText, Field, Loading, PhotoPicker, Screen, Section } from '../../ui/ui.tsx'
+import { SaveBar, Button, ErrorText, Field, LoadError, Loading, PhotoPicker, Screen, Section } from '../../ui/ui.tsx'
 import { keys, useBonus, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
@@ -121,7 +121,7 @@ export function BonusScreen({ id }: { id?: number }) {
   return (
     <Screen title={id === undefined ? t('newBonus') : (bonus.data?.name ?? t('sectionBonuses'))}>
       {id !== undefined && bonus.isPending && <Loading />}
-      <ErrorText error={bonus.error} onRetry={() => void bonus.refetch()} />
+      <LoadError query={bonus} />
       {(id === undefined || bonus.data) && <BonusForm key={bonus.data?.id ?? 'new'} bonus={bonus.data} />}
     </Screen>
   )

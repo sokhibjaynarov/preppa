@@ -11,7 +11,7 @@ import { textProblem } from '../../ui/checks.ts'
 import { fieldRefusal } from '../../ui/fieldRefusal.ts'
 import { useFormCheck } from '../../ui/formCheck.ts'
 import { CardField } from '../../ui/PaymentCard.tsx'
-import { SaveBar, Button, Check, ErrorText, Field, FieldProblem, Loading, PhotoPicker, Screen, Section, Select, Status, TextArea, TimeRange } from '../../ui/ui.tsx'
+import { SaveBar, Button, Check, ErrorText, Field, FieldProblem, LoadError, Loading, PhotoPicker, Screen, Section, Select, Status, TextArea, TimeRange } from '../../ui/ui.tsx'
 import { List, RowButton } from '../../ui/list.tsx'
 import { keys, useDeliveryTerms, useSave, useSettings } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
@@ -207,7 +207,7 @@ export function SettingsScreen() {
   return (
     <Screen title={t('settingsTitle')}>
       {waiting && <Loading />}
-      <ErrorText error={settings.error} onRetry={() => void settings.refetch()} />
+      <LoadError query={settings} />
       {!waiting && settings.data && <SettingsForm settings={settings.data} />}
     </Screen>
   )

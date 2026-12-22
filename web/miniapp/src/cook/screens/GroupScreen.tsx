@@ -3,7 +3,7 @@ import type { Group, Language } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { fieldRefusal } from '../../ui/fieldRefusal.ts'
-import { SaveBar, Check, ErrorText, FieldProblem, Loading, Screen, Section, Select } from '../../ui/ui.tsx'
+import { SaveBar, Check, ErrorText, FieldProblem, LoadError, Loading, Screen, Section, Select } from '../../ui/ui.tsx'
 import { keys, useGroups, useAddresses, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
@@ -67,7 +67,7 @@ export function GroupScreen({ id }: { id: number }) {
   return (
     <Screen title={group?.title ?? t('groupsNav')}>
       {groups.isPending && <Loading />}
-      <ErrorText error={groups.error} />
+      <LoadError query={groups} />
       {group && <GroupForm group={group} />}
     </Screen>
   )

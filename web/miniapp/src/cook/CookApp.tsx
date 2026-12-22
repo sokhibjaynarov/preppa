@@ -6,6 +6,7 @@ import type { Language, MessageKey } from '../i18n/index.ts'
 import { useBackButton } from '../telegram/sdk.ts'
 import { Icon } from '../ui/Icon.tsx'
 import type { IconName } from '../ui/Icon.tsx'
+import { StaleNote } from '../ui/StaleNote.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
 import { ToastProvider } from '../ui/toast.tsx'
 import { Button, Loading } from '../ui/ui.tsx'
@@ -185,6 +186,8 @@ export function CookApp({
               <Suspense fallback={<Loading />}>{screenFor(route)}</Suspense>
             </ErrorBoundary>
           </main>
+          {/* A failed background refresh: the screen keeps what it has, and this says so. */}
+          <StaleNote overTabBar={!isFormRoute(route)} />
           {!isFormRoute(route) && (
             <TabBar
               label={t('navLabel')}

@@ -6,7 +6,7 @@ import { StatusPill } from '../../ui/display.tsx'
 import { List, RowButton } from '../../ui/list.tsx'
 import { componentsText } from '../../ui/sets.ts'
 import { t } from '../../i18n/index.ts'
-import { Button, ErrorText, Loading, Screen, Section, Segmented } from '../../ui/ui.tsx'
+import { Button, LoadError, Loading, Screen, Section, Segmented } from '../../ui/ui.tsx'
 import { useBonuses, useDishes, useSets } from '../queries.ts'
 import { useNavigation } from '../routes.ts'
 
@@ -109,7 +109,7 @@ export function DishesScreen() {
       />
       {part === 'bonuses' && !archived && <p className="mb-3 text-sm text-tg-hint">{t('bonusesIntro')}</p>}
       {query.isPending && <Loading />}
-      <ErrorText error={query.error} onRetry={() => void query.refetch()} />
+      <LoadError query={query} />
       {query.data && query.data.length === 0 && (
         <Section>
           <p className="mb-3 text-center text-tg-hint">{emptyText}</p>

@@ -9,7 +9,7 @@ import { textProblem } from '../../ui/checks.ts'
 import { fieldRefusal } from '../../ui/fieldRefusal.ts'
 import { useFormCheck } from '../../ui/formCheck.ts'
 import { clearDraft, peekDraft, saveDraft } from '../../ui/formDraft.ts'
-import { SaveBar, Button, ErrorText, Field, FieldRow, Loading, Screen, Section } from '../../ui/ui.tsx'
+import { SaveBar, Button, ErrorText, Field, FieldRow, LoadError, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { useImpersonation } from '../impersonation.ts'
 import { keys, useSave, useSettings } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
@@ -150,7 +150,7 @@ export function AddressScreen({ id }: { id?: number }) {
   return (
     <Screen title={id === undefined ? t('addAddress') : (address.data?.name ?? t('addressesTitle'))}>
       {id !== undefined && address.isPending && <Loading />}
-      <ErrorText error={address.error} />
+      <LoadError query={address} />
       {(id === undefined || address.data) && <AddressForm key={address.data?.id ?? 'new'} address={address.data} />}
     </Screen>
   )

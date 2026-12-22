@@ -1,6 +1,6 @@
 import { buttonClass, listClass, rowButtonClass } from '../../ui/helpers.ts'
 import { t } from '../../i18n/index.ts'
-import { Button, Empty, ErrorText, Loading, Screen, Section } from '../../ui/ui.tsx'
+import { Button, Empty, LoadError, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { useImpersonation } from '../impersonation.ts'
 import { useGroupLink, useGroups } from '../queries.ts'
 import { useNavigation } from '../routes.ts'
@@ -31,11 +31,11 @@ export function GroupsScreen() {
               {t('groupLink')}
             </a>
           )}
-          <ErrorText error={link.error} />
+          <LoadError query={link} />
         </Section>
       )}
       {groups.isPending && <Loading />}
-      <ErrorText error={groups.error} onRetry={() => void groups.refetch()} />
+      <LoadError query={groups} />
       {groups.data && groups.data.length === 0 && <Empty text={t('noGroups')} />}
       <ul className={listClass}>
         {groups.data?.map((group) => (

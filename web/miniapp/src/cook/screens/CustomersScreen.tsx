@@ -4,7 +4,7 @@ import { t } from '../../i18n/index.ts'
 import { Hero, Stat } from '../../ui/display.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { List, RowButton } from '../../ui/list.tsx'
-import { Empty, ErrorText, Field, Loading, Screen } from '../../ui/ui.tsx'
+import { Empty, Field, LoadError, Loading, Screen } from '../../ui/ui.tsx'
 import { initials, shortDate } from '../customerFormat.ts'
 import { useCustomerDebts } from '../queries.ts'
 import { useNavigation } from '../routes.ts'
@@ -62,7 +62,7 @@ export function CustomersScreen() {
         </>
       )}
       {customers.isPending && <Loading />}
-      <ErrorText error={customers.error} onRetry={() => void customers.refetch()} />
+      <LoadError query={customers} />
       {customers.data && shown.length === 0 && (
         <Empty text={t(query.trim() ? 'customersNotFound' : filter === 'unpaid' ? 'customersNoDebtors' : filter === 'paid' && all.length > 0 ? 'customersAllUnpaid' : 'customersEmpty')} />
       )}

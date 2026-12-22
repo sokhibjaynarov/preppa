@@ -5,7 +5,7 @@ import { formatPeriod, money } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { StatusPill } from '../../ui/display.tsx'
 import { List, Row, RowButton } from '../../ui/list.tsx'
-import { Empty, ErrorText, Loading, Screen, Section, Segmented } from '../../ui/ui.tsx'
+import { Empty, LoadError, Loading, Screen, Section, Segmented } from '../../ui/ui.tsx'
 import { useReports } from '../queries.ts'
 import { useNavigation } from '../routes.ts'
 
@@ -80,7 +80,7 @@ export function ReportsScreen() {
           { value: 'month', label: t('reportsMonth') },
         ]}
       />
-      <ErrorText error={query.error} onRetry={() => void query.refetch()} />
+      <LoadError query={query} />
       {!report && query.isPending && <Loading />}
       {report && (
         <>

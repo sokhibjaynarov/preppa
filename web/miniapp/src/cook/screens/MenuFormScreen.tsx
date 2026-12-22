@@ -9,7 +9,7 @@ import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { DishPick } from '../../ui/DishPick.tsx'
 import { componentsText } from '../../ui/sets.ts'
-import { Alert, SaveBar, Button, ErrorText, Field, FieldProblem, FieldRow, Loading, Screen, Section, Segmented, TimeRange } from '../../ui/ui.tsx'
+import { Alert, SaveBar, Button, ErrorText, Field, FieldProblem, FieldRow, LoadError, Loading, Screen, Section, Segmented, TimeRange } from '../../ui/ui.tsx'
 import { numberProblem, textProblem } from '../../ui/checks.ts'
 import { fieldRefusal } from '../../ui/fieldRefusal.ts'
 import { useFormCheck } from '../../ui/formCheck.ts'
@@ -393,7 +393,9 @@ export function MenuFormScreen({ id }: { id?: number }) {
     <Screen title={id === undefined ? t('newMenu') : t('editMenu')}>
       {noDishes && <NoDishesState allArchived={catalog.allArchived} />}
       {!ready && !noDishes && <Loading />}
-      <ErrorText error={dishes.error ?? sets.error ?? settings.error ?? bonuses.error ?? menu.error} />
+      {[dishes, sets, settings, bonuses, menu].map((query, index) => (
+        <LoadError key={index} query={query} />
+      ))}
       {ready && !noDishes && (
         <MenuForm
           dishes={dishes.data!}

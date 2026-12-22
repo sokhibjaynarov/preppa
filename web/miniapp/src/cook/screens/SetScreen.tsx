@@ -11,7 +11,7 @@ import { numberProblem, textProblem } from '../../ui/checks.ts'
 import { fieldRefusal } from '../../ui/fieldRefusal.ts'
 import { useFormCheck } from '../../ui/formCheck.ts'
 import { toNumber } from '../../ui/helpers.ts'
-import { Button, ErrorText, Field, FieldProblem, Loading, PhotoPicker, SaveBar, Screen, Section, TextArea } from '../../ui/ui.tsx'
+import { Button, ErrorText, Field, FieldProblem, LoadError, Loading, PhotoPicker, SaveBar, Screen, Section, TextArea } from '../../ui/ui.tsx'
 import { limits } from '../limits.ts'
 import { keys, useDishes, useSave, useSet } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
@@ -227,7 +227,7 @@ export function SetScreen({ id }: { id?: number }) {
   return (
     <Screen title={id === undefined ? t('newSet') : (set.data?.name ?? t('setsTitle'))}>
       {!ready && <Loading />}
-      <ErrorText error={set.error ?? dishes.error} onRetry={() => void (set.error ? set.refetch() : dishes.refetch())} />
+      {set.error ? <LoadError query={set} /> : <LoadError query={dishes} />}
       {ready && <SetForm key={set.data?.id ?? 'new'} dishes={dishes.data!} set={set.data} />}
     </Screen>
   )

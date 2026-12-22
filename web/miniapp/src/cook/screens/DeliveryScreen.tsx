@@ -6,7 +6,7 @@ import { t } from '../../i18n/index.ts'
 import { MapPicker } from '../../map/MapPicker.tsx'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { Check, ErrorText, Field, FieldProblem, FieldRow, Loading, SaveBar, Screen, Section, Status } from '../../ui/ui.tsx'
+import { Check, ErrorText, Field, FieldProblem, FieldRow, LoadError, Loading, SaveBar, Screen, Section, Status } from '../../ui/ui.tsx'
 import { kmProblem, numberProblem, toKm } from '../../ui/checks.ts'
 import { fieldRefusal } from '../../ui/fieldRefusal.ts'
 import { useFormCheck } from '../../ui/formCheck.ts'
@@ -291,7 +291,7 @@ export function DeliveryScreen() {
   return (
     <Screen title={t('deliveryTermsTitle')}>
       {terms.isPending && <Loading />}
-      <ErrorText error={terms.error} onRetry={() => void terms.refetch()} />
+      <LoadError query={terms} />
       {terms.data && <DeliveryForm initial={terms.data} />}
     </Screen>
   )

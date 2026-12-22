@@ -8,7 +8,7 @@ import { List, Row } from '../../ui/list.tsx'
 import { MenuDayChips } from '../../ui/MenuDayChips.tsx'
 import { menuDayLabel } from '../../ui/menuDay.ts'
 import type { MenuDayChip } from '../../ui/MenuDayChips.tsx'
-import { Button, Empty, ErrorText, Loading, Screen } from '../../ui/ui.tsx'
+import { Button, Empty, ErrorText, LoadError, Loading, Screen } from '../../ui/ui.tsx'
 import { keys, useMenu, useMenuOrders, useSave, useToday } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 import { menuTone, receiptTone, statusTone } from './orderTones.ts'
@@ -145,7 +145,7 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
         </div>
       )}
       {menuId === undefined && today.isPending && <Loading />}
-      <ErrorText error={todayError ?? orders.error} onRetry={() => void (todayError ? today.refetch() : orders.refetch())} />
+      {todayError ? <LoadError query={today} /> : <LoadError query={orders} />}
       {menuId === undefined && today.data && shownMenuId === undefined && <Empty text={t('noOpenMenu')} />}
       {orders.data && (
         <>

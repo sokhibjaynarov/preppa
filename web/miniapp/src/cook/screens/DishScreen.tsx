@@ -4,7 +4,7 @@ import { dishCategories } from '../../api/types.ts'
 import type { Dish, DishCategory, DishInput } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
-import { SaveBar, Button, ErrorText, Field, Loading, PhotoPicker, Screen, Section, Select, TextArea } from '../../ui/ui.tsx'
+import { SaveBar, Button, ErrorText, Field, LoadError, Loading, PhotoPicker, Screen, Section, Select, TextArea } from '../../ui/ui.tsx'
 import { numberProblem, textProblem } from '../../ui/checks.ts'
 import { fieldRefusal } from '../../ui/fieldRefusal.ts'
 import { useFormCheck } from '../../ui/formCheck.ts'
@@ -130,7 +130,7 @@ export function DishScreen({ id }: { id?: number }) {
   return (
     <Screen title={id === undefined ? t('newDish') : (dish.data?.name ?? t('dishesTitle'))}>
       {id !== undefined && dish.isPending && <Loading />}
-      <ErrorText error={dish.error} onRetry={() => void dish.refetch()} />
+      <LoadError query={dish} />
       {(id === undefined || dish.data) && <DishForm key={dish.data?.id ?? 'new'} dish={dish.data} />}
     </Screen>
   )

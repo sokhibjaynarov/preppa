@@ -3,7 +3,7 @@ import type { Today, UpcomingMenu } from '../../api/types.ts'
 import { addDays, countdown, date, money, time } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { Hero, Stat, StatusPill, Tile, TileGrid } from '../../ui/display.tsx'
-import { Button, Confirm, ErrorText, Loading, Screen, Section } from '../../ui/ui.tsx'
+import { Button, Confirm, ErrorText, LoadError, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { useDishCatalog } from '../dishCatalog.ts'
 import { NoDishesState } from '../NoDishesState.tsx'
 import { StartCard } from '../StartCard.tsx'
@@ -177,9 +177,9 @@ export function TodayScreen() {
       {data?.date && <p className="-mt-3 mb-3 text-sm text-tg-hint">{date(data.date)}</p>}
       {!waiting && start.data && <StartCard start={start.data} />}
       {waiting && <Loading />}
-      <ErrorText error={today.error} onRetry={() => void today.refetch()} />
+      <LoadError query={today} />
       {data && !data.menu && data.next && <UpcomingToday next={data.next} today={data.date} />}
-      {!waiting && noMenu && <ErrorText error={catalog.active.error} onRetry={() => void catalog.active.refetch()} />}
+      {!waiting && noMenu && <LoadError query={catalog.active} />}
       {!waiting && noMenu && catalog.none && <NoDishesState allArchived={catalog.allArchived} />}
       {!waiting && noMenu && catalog.active.data && catalog.active.data.length > 0 && (
         <Section>

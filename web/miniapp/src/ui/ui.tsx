@@ -3,7 +3,7 @@ import type { ChangeEvent, InputHTMLAttributes, ReactNode, Ref, SelectHTMLAttrib
 import { date as formatDate } from '../format.ts'
 import { currentLanguage, t } from '../i18n/index.ts'
 import { useHeadingFallback, useScreenHeading, useSwapFocus } from './focus.ts'
-import { buttonClass, errorText } from './helpers.ts'
+import { buttonClass, errorText, isGone } from './helpers.ts'
 import type { ButtonVariant } from './helpers.ts'
 import { Icon } from './Icon.tsx'
 import { controlBox, fieldGap, rowGap } from './tokens.ts'
@@ -267,6 +267,15 @@ export function Empty({ text }: { text: string }) {
 export function ErrorText({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   if (!error) return null
   return <Alert text={errorText(error)} onRetry={onRetry} />
+}
+
+/**
+ * A read's failure: shown only while there is nothing to show (or the thing is gone). With data the screen stays, and
+ * `StaleNote` says it is not fresh.
+ */
+export function LoadError({ query }: { query: { data: unknown; error: unknown; refetch: () => unknown } }) {
+  if (query.data !== undefined && !isGone(query.error)) return null
+  return <ErrorText error={query.error} onRetry={() => void query.refetch()} />
 }
 
 /** A failure in words, with an optional retry. */
