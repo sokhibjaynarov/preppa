@@ -295,6 +295,7 @@ export const en: Record<MessageKey, string> = {
   'plan.field.perOrder': 'Price per order, UZS',
   'plan.field.trialDays': 'Trial days (0–90)',
   'plan.field.active': 'Active (can be assigned to cooks)',
+  'plan.priceRange': 'Enter an amount from 0 to {max}.',
   'plan.priceHint': 'A price change does not affect invoices already issued.',
   'plan.save': 'Save',
   'plan.saved': 'Plan saved',

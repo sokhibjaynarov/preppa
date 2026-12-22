@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { MAX_MONTHLY_PRICE } from '../../api/types.ts'
 import { formatMoney } from '../../format/format.ts'
 import { t } from '../../i18n/index.ts'
 import { billingReport, dashboard, invoice, invoices, plans } from '../../test/fixtures.ts'
@@ -173,6 +174,14 @@ describe('Billing page', () => {
     fireEvent.change(within(dialog).getByRole('textbox', { name: new RegExp(t('plan.field.name')) }), {
       target: { value: 'Biznes' },
     })
+    // An empty price is refused here, never saved as 0; "99.000" is ninety-nine thousand.
+    fireEvent.click(within(dialog).getByRole('button', { name: t('plan.save') }))
+    expect(within(dialog).getByText(normalized(t('plan.priceRange', { max: formatMoney(MAX_MONTHLY_PRICE) })))).toBeInTheDocument()
+    expect(calls.some((call) => call.method === 'POST')).toBe(false)
+    fireEvent.change(within(dialog).getByRole('textbox', { name: new RegExp(t('plan.field.monthly')) }), {
+      target: { value: '99.000' },
+    })
+    expect(within(dialog).getByText(normalized(formatMoney(99_000)))).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: t('plan.save') }))
     expect(await within(dialog).findByText('A plan with this name exists.')).toBeInTheDocument()
 
@@ -180,7 +189,7 @@ describe('Billing page', () => {
     await waitFor(() => expect(screen.queryByRole('form', { name: t('plan.dialog.create') })).not.toBeInTheDocument())
     expect(calls.filter((call) => call.method === 'POST')[1]?.body).toEqual({
       name: 'Biznes',
-      monthlyPrice: 0,
+      monthlyPrice: 99_000,
       perOrderPrice: 0,
       trialDays: 14,
     })

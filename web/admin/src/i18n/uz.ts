@@ -294,6 +294,7 @@ export const uz = {
   'plan.field.perOrder': 'Bitta buyurtma narxi, so‘m',
   'plan.field.trialDays': 'Sinov kunlari (0–90)',
   'plan.field.active': 'Faol (oshpazga biriktirsa bo‘ladi)',
+  'plan.priceRange': '0 dan {max} gacha summa kiriting.',
   'plan.priceHint': 'Narx o‘zgarsa, yaratilgan hisob-fakturalar o‘zgarmaydi.',
   'plan.save': 'Saqlash',
   'plan.saved': 'Tarif saqlandi',

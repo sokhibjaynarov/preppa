@@ -1027,6 +1027,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Admin panelda sahifa fayli yuklanmasa yoki chizishda xato bo'lsa oq ekran qolmaydi: "Qayta yuklash" tugmasi chiqadi (panel tilida), navigatsiya joyida turadi va boshqa sahifaga o'tish xatoni tozalaydi; yo'qolgan fayl uchun sahifa bir marta o'zi qayta yuklanadi; xato serverga shaxsiy ma'lumotsiz xabar qilinadi. (audit, 2026-12-22)
 - [ ] Oshpaz kartasini saqlash faqat o'zgartirilgan maydonlarni yuboradi: ochiq turgan forma blok, to'lov yoki fon ishi o'zgartirgan holat, tarif yoki sinov muddatini ustidan yozmaydi; qiymat shu orada o'zgargan bo'lsa server 409 qaytaradi, forma yangisini ko'rsatadi va yozilgan matn saqlanadi. (audit, 2026-12-22)
 - [ ] Admin rolini o'zgartirish (owner qilish ham, support qilish ham) avval odamning ismi va natijasi yozilgan tasdiq oynasini ko'rsatadi; bekor qilinsa hech narsa o'zgarmaydi. (audit, 2026-12-22)
+- [ ] Admin paneldagi pul maydonlari faqat raqam oladi (bo'sh joy, nuqta, vergul, apostrof ajratgich sifatida tashlanadi: "99.000" = 99000), maydon ostida formatlangan summa ko'rinadi, bo'sh narx saqlanmaydi. (audit, 2026-12-22)
 
 **Botlar**
 

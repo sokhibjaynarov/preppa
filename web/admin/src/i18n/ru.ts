@@ -295,6 +295,7 @@ export const ru: Record<MessageKey, string> = {
   'plan.field.perOrder': 'Цена за заказ, сум',
   'plan.field.trialDays': 'Дней пробного периода (0–90)',
   'plan.field.active': 'Активен (можно назначать поварам)',
+  'plan.priceRange': 'Введите сумму от 0 до {max}.',
   'plan.priceHint': 'Изменение цены не меняет уже выставленные счета.',
   'plan.save': 'Сохранить',
   'plan.saved': 'Тариф сохранён',
