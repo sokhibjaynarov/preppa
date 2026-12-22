@@ -20,7 +20,7 @@ function DishTile({ dish }: { dish: CustomerDish }) {
         </span>
       )}
       <div className="p-3">
-        <h3 className="leading-snug font-bold break-words">{dish.name}</h3>
+        <h3 className="leading-snug font-bold">{dish.name}</h3>
         {dish.description && <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-tg-hint">{dish.description}</p>}
         <p className="mt-1.5 font-semibold">{t('sum', { sum: money(dish.price) })}</p>
       </div>

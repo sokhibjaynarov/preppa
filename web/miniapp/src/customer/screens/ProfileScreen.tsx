@@ -41,7 +41,7 @@ function Addresses({ readOnly }: { readOnly: boolean }) {
         {addresses.data?.map((address) => (
           <li key={address.id} className="grid gap-1 py-3">
             <span className="flex flex-wrap items-center gap-2">
-              <b className="min-w-0 break-words">{addressTitle(address.name, address.floor)}</b>
+              <b className="min-w-0">{addressTitle(address.name, address.floor)}</b>
               {address.isDefault && <StatusPill tone="success">{t('custDefaultBadge')}</StatusPill>}
             </span>
             {addressDetails({ ...address, floor: null }) && <span className="text-sm text-tg-hint">{addressDetails({ ...address, floor: null })}</span>}

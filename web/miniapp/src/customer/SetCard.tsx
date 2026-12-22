@@ -46,7 +46,7 @@ export function SetCard({ item, qty, max, readOnly, onChange, onOpen }: Props) {
         )}
       </div>
       <div className="p-3.5">
-        <h3 className="text-base leading-snug font-bold break-words">{item.name}</h3>
+        <h3 className="text-base leading-snug font-bold">{item.name}</h3>
         {item.description && <p className="mt-0.5 text-[13px] leading-snug text-tg-hint">{item.description}</p>}
         <ul className="mt-1.5 flex flex-wrap gap-1.5" aria-label={t('custSetComposition')}>
           {(item.components ?? []).map((component) => (
@@ -56,7 +56,7 @@ export function SetCard({ item, qty, max, readOnly, onChange, onOpen }: Props) {
           ))}
         </ul>
         <div className="mt-2 flex items-end gap-3">
-          <div className="min-w-0 flex-1 break-words">
+          <div className="min-w-0 flex-1">
             <p>
               <strong>{t('sum', { sum: money(item.price) })}</strong>
               {saving > 0 && item.separateSum && (

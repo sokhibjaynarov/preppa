@@ -10,7 +10,7 @@ export function Hero({ badge, label, value, aside, children }: { badge?: ReactNo
       <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
         <div className="min-w-0">
           {label && <p className="text-sm font-semibold">{label}</p>}
-          {value !== undefined && <p className="text-[30px] leading-tight font-extrabold tabular-nums break-words">{value}</p>}
+          {value !== undefined && <p className="text-[30px] leading-tight font-extrabold tabular-nums">{value}</p>}
         </div>
         {aside && <div className="shrink-0 text-right text-sm font-semibold">{aside}</div>}
       </div>
@@ -53,7 +53,7 @@ export function Tile({ icon, label, onClick }: { icon: IconName; label: string; 
     <li>
       <button type="button" onClick={onClick} className="grid min-h-11 w-full justify-items-center gap-1 rounded-card bg-tg-section px-2 py-3 text-sm font-semibold">
         <Icon name={icon} className="text-tg-link" />
-        <span className="break-words">{label}</span>
+        <span>{label}</span>
       </button>
     </li>
   )

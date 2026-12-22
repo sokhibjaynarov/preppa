@@ -194,7 +194,7 @@ function LinkCard({ menuId, link, addresses, handsOut }: { menuId: number; link:
         <StatusPill tone={state.tone}>{t(state.key)}</StatusPill>
         <span className="text-sm">{link.startedAt ? t('courierStartedAt', { time: time(link.startedAt) }) : t('courierNotStarted')}</span>
       </div>
-      {stops.length > 0 && <p className="mb-2 text-sm break-words">{stops.join(', ')}</p>}
+      {stops.length > 0 && <p className="mb-2 text-sm">{stops.join(', ')}</p>}
       {link.state === 'active' && <p className="mb-2 text-sm">{t('courierExpiresAt', { time: time(link.expiresAt) })}</p>}
 
       <dl className="mb-3 grid gap-1">
@@ -261,7 +261,7 @@ function PendingPayment({ menuId, payment, onGone }: { menuId: number; payment: 
 
   return (
     <li className="grid gap-2 rounded-control bg-tg-bg p-3">
-      <span className="font-semibold break-words">{t('courierPayment', { name: payment.customerName, sum: money(payment.amount) })}</span>
+      <span className="font-semibold">{t('courierPayment', { name: payment.customerName, sum: money(payment.amount) })}</span>
       <div className={`grid grid-cols-2 items-start ${rowGap}`}>
         <Button variant="primary" label={t('courierPaymentConfirmFor', { name: payment.customerName })} busy={confirm.isPending} onClick={() => confirm.mutate(payment.amount)}>
           {t('courierPaymentConfirm')}

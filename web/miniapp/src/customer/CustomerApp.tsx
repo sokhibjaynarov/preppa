@@ -69,7 +69,7 @@ function CookHeader() {
           {cook.name.slice(0, 1)}
         </span>
       )}
-      <strong className="min-w-0 flex-1 text-lg leading-tight font-bold break-words">{cook.name}</strong>
+      <strong className="min-w-0 flex-1 text-lg leading-tight font-bold">{cook.name}</strong>
       {preview && <StatusPill tone="warning">{t('custPreviewBadge')}</StatusPill>}
     </header>
   )

@@ -16,7 +16,7 @@ function Figure({ label, value, negative }: { label: string; value: ReactNode; n
   return (
     <div className="min-w-0 rounded-control bg-tg-bg px-3 py-2">
       <span className="block text-sm text-tg-hint">{label}</span>
-      <b className={`block text-lg leading-tight tabular-nums break-words ${negative ? 'text-tg-danger' : ''}`}>{value}</b>
+      <b className={`block text-lg leading-tight tabular-nums ${negative ? 'text-tg-danger' : ''}`}>{value}</b>
     </div>
   )
 }
@@ -86,7 +86,7 @@ export function ReportsScreen() {
         <>
           <Section title={formatPeriod(report.granularity, report.selected.start, report.selected.end)} labelled>
             <p className="text-sm text-tg-hint">{t('reportsSales')}</p>
-            <p className="mb-3 text-[30px] leading-tight font-extrabold tabular-nums break-words">{sum(report.selected.sales)}</p>
+            <p className="mb-3 text-[30px] leading-tight font-extrabold tabular-nums">{sum(report.selected.sales)}</p>
             <div className="grid grid-cols-2 gap-2">
               <Figure label={t('reportsNet')} value={sum(report.selected.net)} negative={report.selected.net < 0} />
               <Figure label={t('reportsOrders')} value={report.selected.orders} />
@@ -114,7 +114,7 @@ export function ReportsScreen() {
                     onClick={() => setAnchor(bucket.start)}
                     className={`flex min-h-11 w-full items-center gap-3 px-4 py-3 text-left ${picked ? 'bg-tg-button/10' : ''}`}
                   >
-                    <span className="min-w-0 flex-1 break-words">
+                    <span className="min-w-0 flex-1">
                       <span className="block font-semibold">{formatPeriod(report.granularity, bucket.start, bucket.end)}</span>
                       <span className={`mt-0.5 block text-[13px] leading-snug ${bucket.net < 0 ? 'text-tg-danger-ink' : ''}`}>
                         {t('reportsPeriodRow', { sum: money(bucket.net) })}

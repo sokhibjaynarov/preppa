@@ -65,7 +65,7 @@ function OrderBody({ order, notice }: { order: CustomerOrder; notice?: 'placed' 
         <ul className="mb-3 divide-y divide-tg-line">
           {order.items.map((item) => (
             <li key={item.menuItemId} className="flex justify-between gap-3 py-2">
-              <span className="min-w-0 break-words">
+              <span className="min-w-0">
                 {t('dishQty', { name: item.name, qty: String(item.qty) })}
                 {item.kind === 'set' && item.components && item.components.length > 0 && (
                   <small className="block text-[13px] text-tg-hint">{t('custSetLine', { items: componentsText(item.components) })}</small>
@@ -96,7 +96,7 @@ function OrderBody({ order, notice }: { order: CustomerOrder; notice?: 'placed' 
           // Step 19: no address; the copy is the pickup place the cook named.
           <>
             <p className="text-sm text-tg-hint">{t('custPickupPlace')}</p>
-            <p className="font-semibold break-words">{order.address.name}</p>
+            <p className="font-semibold">{order.address.name}</p>
             {order.readyAt && order.status !== 'delivered' && order.status !== 'cancelled' && (
               <p className="my-1">
                 <StatusPill tone="success">{t('custPickupReady')}</StatusPill>
@@ -108,9 +108,9 @@ function OrderBody({ order, notice }: { order: CustomerOrder; notice?: 'placed' 
           <p>{t('custAddressLine', { address: order.address.name })}</p>
         )}
         {addressDetails(order.address) && <p className="text-sm text-tg-hint">{addressDetails(order.address)}</p>}
-        {order.address.note && <p className="text-sm text-tg-hint break-words">{order.address.note}</p>}
+        {order.address.note && <p className="text-sm text-tg-hint">{order.address.note}</p>}
         <p>{t('custPaymentLine', { payment: t(`pay_${order.paymentMethod}`) })}</p>
-        {order.comment && <p className="break-words">{t('custCommentLine', { comment: order.comment })}</p>}
+        {order.comment && <p>{t('custCommentLine', { comment: order.comment })}</p>}
         {order.paidStatus === 'paid' && (
           <p className="mt-2">
             <StatusPill tone="success">{t('custPaid')}</StatusPill>

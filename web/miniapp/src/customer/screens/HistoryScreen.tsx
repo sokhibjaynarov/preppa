@@ -25,7 +25,7 @@ function Balance({ allPaid }: { allPaid: boolean | null }) {
   if (!balance.data) return <LoadError query={balance} />
   const { debt, card } = balance.data
   if (debt === 0 && !allPaid) return null
-  const large = 'text-2xl leading-tight font-extrabold break-words'
+  const large = 'text-2xl leading-tight font-extrabold'
   return (
     <section role="region" aria-labelledby="balance-title" className="mb-3 rounded-card bg-linear-135 from-tg-hero-from to-tg-hero-to p-4 text-tg-button-text">
       <h2 id="balance-title" className={debt > 0 ? 'text-sm font-semibold' : large}>
@@ -34,7 +34,7 @@ function Balance({ allPaid }: { allPaid: boolean | null }) {
       {debt > 0 && <p className={large}>{t('sum', { sum: money(debt) })}</p>}
       {debt > 0 && card && (
         <div className="mt-3 grid gap-2">
-          <p className="text-sm font-semibold break-words">
+          <p className="text-sm font-semibold">
             <span className="whitespace-nowrap tabular-nums">{t('custPayToCard', { card: formatCard(card.number) })}</span>
             {card.holder && <span> · {card.holder}</span>}
           </p>
@@ -60,7 +60,7 @@ function OrderRow({ order, onRepeat, repeating, outcome }: { order: CustomerOrde
   return (
     <li className="py-1">
       <button type="button" className="flex min-h-11 w-full items-center gap-3 py-2 text-left" onClick={() => navigation.push({ name: 'order', id: order.id })}>
-        <span className="min-w-0 flex-1 break-words">
+        <span className="min-w-0 flex-1">
           <b className="block">{date(order.menuDate)}</b>
           <span className="block text-[13px] leading-snug text-tg-hint">
             {order.items.map((item) => `${item.name} × ${item.qty}`).join(', ')} · {order.address.name} · <span className="text-tg-text">{t(`order_${order.status}`)}</span>

@@ -42,7 +42,7 @@ function SetBody({ menu, item }: { menu: CustomerMenu; item: CustomerMenuItem })
       <Section title={t('custSetComposition')} labelled>
         <ul className="divide-y divide-tg-line">
           {(item.components ?? []).map((component) => (
-            <li key={component.dishId} className="py-2 font-semibold break-words">
+            <li key={component.dishId} className="py-2 font-semibold">
               {t('dishQty', { name: component.name, qty: String(component.qty) })}
             </li>
           ))}

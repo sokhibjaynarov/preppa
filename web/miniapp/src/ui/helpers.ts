@@ -59,7 +59,7 @@ export function buttonClass(variant: ButtonVariant, block = false): string {
 }
 
 /** A rounded card list whose direct `li` children are rows (for lists that lay out their own row content). */
-export const listClass = 'mb-3 divide-y divide-tg-line overflow-hidden rounded-card bg-tg-section *:flex *:min-h-11 *:items-center *:justify-between *:gap-3 *:px-4 *:py-3 *:break-words'
+export const listClass = 'mb-3 divide-y divide-tg-line overflow-hidden rounded-card bg-tg-section *:flex *:min-h-11 *:items-center *:justify-between *:gap-3 *:px-4 *:py-3'
 
 /** A row that is one button over its whole line, inside a `listClass` row. */
 export const rowButtonClass = 'flex min-h-11 w-full min-w-0 items-center justify-between gap-3 text-left'

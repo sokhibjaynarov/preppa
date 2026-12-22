@@ -108,7 +108,7 @@ function ItemRow({ menu, item }: { menu: Menu; item: MenuItem }) {
     <li ref={check.form} aria-label={item.name}>
       <div className="grid min-w-0 flex-1 gap-1">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <strong className="min-w-0 break-words">
+          <strong className="min-w-0">
             {item.name}
             {item.kind === 'set' && (
               <>

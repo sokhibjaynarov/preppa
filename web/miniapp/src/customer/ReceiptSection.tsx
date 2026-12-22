@@ -110,7 +110,7 @@ export function ReceiptSection({ order }: { order: CustomerOrder }) {
           {latest?.status === 'pending' && <Status text={t('receiptSentWaiting')} />}
           {/* The card this receipt was sent for: the cook may have changed it since (SPEC "Karta cheki"). */}
           {latest?.status === 'pending' && latest.cardLast4 && (
-            <p className="mb-3 text-sm text-tg-hint break-words">
+            <p className="mb-3 text-sm text-tg-hint">
               {t('receiptSentToCard', { last4: latest.cardLast4 })}
               {latest.cardHolder && ` · ${latest.cardHolder}`}
             </p>
@@ -180,7 +180,7 @@ export function ReceiptSection({ order }: { order: CustomerOrder }) {
                   </StatusPill>
                   <span className="text-sm text-tg-hint">{dateTime(receipt.createdAt)}</span>
                 </span>
-                {receipt.rejectReason && <span className="mt-1 block text-sm break-words">{t('receiptRejectedReason', { reason: receipt.rejectReason })}</span>}
+                {receipt.rejectReason && <span className="mt-1 block text-sm">{t('receiptRejectedReason', { reason: receipt.rejectReason })}</span>}
                 {receipt.rejectedBySystem && <span className="mt-1 block text-sm text-tg-hint">{t('receiptRejectedBySystem')}</span>}
               </li>
             ))}

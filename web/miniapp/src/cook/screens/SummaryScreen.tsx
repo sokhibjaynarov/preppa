@@ -49,7 +49,7 @@ function AddressCashPaid({ summary, address }: { summary: MenuSummary; address: 
 /** One order to pack: the customer, the lines (a set with its composition), the comment; a taxi order is marked. */
 function PackingOrder({ order }: { order: SummaryOrder }) {
   return (
-    <li className="grid py-2 break-words">
+    <li className="grid py-2">
       <span>
         <strong>{order.customerName}</strong>
         {order.late && <small className="text-[13px] text-tg-hint"> · {t('lateOrder')}</small>}
@@ -161,7 +161,7 @@ export function SummaryScreen({ menuId }: { menuId: number }) {
                 />
                 <ol className="divide-y divide-tg-line">
                   {data.addresses.map((address, index) => (
-                    <li key={address.addressId} className="grid gap-0.5 py-3 break-words">
+                    <li key={address.addressId} className="grid gap-0.5 py-3">
                       <strong>
                         {data.addresses.length > 1 && `${index + 1}. `}
                         {t('addressOrders', { address: stopName(address), orders: String(address.orders) })}

@@ -29,7 +29,7 @@ export function DishPick({
         <input type="checkbox" aria-label={name} className="peer sr-only" checked={checked} onChange={(event) => onChange(event.target.checked)} />
         <DishThumb name={name} url={photoUrl} />
         <span className="min-w-0 flex-1">
-          <span className="block font-semibold break-words">{name}</span>
+          <span className="block font-semibold">{name}</span>
           <span className="block text-sm">{price}</span>
         </span>
         <span

@@ -20,7 +20,7 @@ export function Row({ children, done }: { children: ReactNode; done?: boolean })
           <Icon name={done ? 'check' : 'minus'} size={20} />
         </span>
       )}
-      <div className="min-w-0 flex-1 break-words">
+      <div className="min-w-0 flex-1">
         {done !== undefined && <span className="sr-only">{t(done ? 'stepDone' : 'stepNotDone')}: </span>}
         {children}
       </div>
@@ -43,7 +43,7 @@ export function RowButton({ title, subtitle, end, media, onClick, chevron = true
     <li>
       <button type="button" onClick={onClick} className="flex min-h-11 w-full items-center gap-3 px-4 py-3 text-left">
         {media}
-        <span className="min-w-0 flex-1 break-words">
+        <span className="min-w-0 flex-1">
           <span className="block font-semibold">{title}</span>
           {subtitle && <span className="mt-0.5 block text-[13px] leading-snug text-tg-hint">{subtitle}</span>}
         </span>

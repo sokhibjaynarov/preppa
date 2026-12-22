@@ -67,7 +67,7 @@ export function StartCard({ start }: { start: StartChecklist }) {
             {done}/{steps.length}
           </span>
         </span>
-        <span className="min-w-0 flex-1 break-words">
+        <span className="min-w-0 flex-1">
           <b className="block text-sm">{t('startCardTitle')}</b>
           <span className="block text-[13px]">{t('startNext', { step: t(next.todo) })}</span>
         </span>

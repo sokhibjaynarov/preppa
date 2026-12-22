@@ -71,7 +71,7 @@ export function ReceiptScreen({ orderId, menuId }: { orderId: number; menuId: nu
       {order && (
         <>
           <Section>
-            <p className="mb-1 break-words">
+            <p className="mb-1">
               {order.customerName} · {placeName({ name: order.addressName, hidden: order.address?.hidden })}
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -83,7 +83,7 @@ export function ReceiptScreen({ orderId, menuId }: { orderId: number; menuId: nu
             <ul className="mb-3 divide-y divide-tg-line">
               {order.items.map((item) => (
                 <li key={item.menuItemId} className="flex justify-between gap-3 py-2">
-                  <span className="min-w-0 break-words">
+                  <span className="min-w-0">
                     {item.name} × {item.qty}
                   </span>
                   <span className="shrink-0 font-semibold">{t('sum', { sum: money(item.lineTotal) })}</span>
@@ -144,7 +144,7 @@ export function ReceiptScreen({ orderId, menuId }: { orderId: number; menuId: nu
                       <StatusPill tone={receiptTone[receipt.status]}>{t(`receiptStatus_${receipt.status}`)}</StatusPill>
                       <span className="text-sm">{dateTime(receipt.createdAt)}</span>
                     </div>
-                    {receipt.rejectReason && <p className="mt-1 text-sm break-words">{t('receiptRejectedReason', { reason: receipt.rejectReason })}</p>}
+                    {receipt.rejectReason && <p className="mt-1 text-sm">{t('receiptRejectedReason', { reason: receipt.rejectReason })}</p>}
                     {receipt.rejectedBySystem && <p className="mt-1 text-sm text-tg-hint">{t('receiptRejectedBySystem')}</p>}
                   </li>
                 ))}
@@ -168,7 +168,7 @@ function Facts({ receipt, total }: { receipt: CookReceipt; total: number }) {
       {notes.map((note, index) => (
         <li
           key={note}
-          className={index === 0 && !receipt.amountChanged ? 'text-sm' : 'rounded-control bg-warning/15 px-3 py-2 text-sm font-semibold break-words text-warning'}
+          className={index === 0 && !receipt.amountChanged ? 'text-sm' : 'rounded-control bg-warning/15 px-3 py-2 text-sm font-semibold text-warning'}
         >
           {note}
         </li>

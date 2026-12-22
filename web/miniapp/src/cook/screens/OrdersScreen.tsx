@@ -202,7 +202,7 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
                       className="flex min-h-11 w-full items-start gap-3 px-4 py-3 text-left"
                       onClick={() => navigation.push({ name: 'order-edit', menuId: order.menuId, orderId: order.id })}
                     >
-                      <span className="min-w-0 flex-1 break-words">
+                      <span className="min-w-0 flex-1">
                         <b className={order.status === 'cancelled' ? 'block text-tg-hint line-through' : 'block'}>{order.customerName}</b>
                         <span className="block text-[13px] leading-snug text-tg-hint">
                           {placeName({ name: order.addressName, hidden: order.address?.hidden })} · {order.items.map((item) => `${item.name} × ${item.qty}`).join(', ')} · {time(order.createdAt)}

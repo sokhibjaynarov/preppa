@@ -116,6 +116,14 @@ body {
   min-height: 100dvh;
   background: var(--color-tg-bg);
   color: var(--color-tg-text);
+  /* People type links and rows of letters as names, addresses and comments: such a word breaks inside its box. */
+  overflow-wrap: anywhere;
+}
+
+/* The map is a light picture in both themes, so what MapLibre writes on it (its sources, which have to be readable) is dark. */
+.maplibregl-map {
+  color-scheme: light;
+  color: CanvasText;
 }
 
 :focus-visible {

@@ -86,11 +86,11 @@ export function AddressPicker({ current, autoSelectSingle = false, onSelect, onC
               disabled={choose.isPending}
               onClick={() => pick(address)}
             >
-              <b className="break-words">{addressTitle(address.name, address.floor)}</b>
+              <b>{addressTitle(address.name, address.floor)}</b>
               <small className="row-span-2 self-center whitespace-nowrap text-right text-[13px] text-tg-hint">
                 {address.distanceKm != null ? t('custDistanceKm', { km: km(address.distanceKm, true) }) : null}
               </small>
-              {address.addressText && <span className="break-words text-sm text-tg-hint">{address.addressText}</span>}
+              {address.addressText && <span className="text-sm text-tg-hint">{address.addressText}</span>}
             </button>
           </li>
         ))}

@@ -119,7 +119,7 @@ function MenuBody({ menu, me, editOrderId, alreadyOrdered, notRepeated, wayOut }
           <span className="mt-0.5 shrink-0 text-tg-link" aria-hidden="true">
             <Icon name="truck" size={20} />
           </span>
-          <div className="grid min-w-0 gap-0.5 break-words">
+          <div className="grid min-w-0 gap-0.5">
             <h2 id="delivery-terms" className="text-sm font-bold text-tg-hint">
               {t('custDeliveryTermsTitle')}
             </h2>

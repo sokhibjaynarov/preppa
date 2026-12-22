@@ -14,7 +14,7 @@ function Bar({ retrying, onRetry }: { retrying: boolean; onRetry: () => void }) 
   const bar = useHeadingFallback<HTMLDivElement>()
   return (
     <div ref={bar} className="pointer-events-auto flex max-w-full items-center gap-1 rounded-control bg-tg-text pr-2 pl-4 text-sm text-tg-bg shadow-lg">
-      <span className="min-w-0 break-words">{t('notUpdated')}</span>
+      <span className="min-w-0">{t('notUpdated')}</span>
       {/* `aria-disabled`, not `disabled`, which would drop the focus. `!`: over the page-wide ring, whose color is for the page's own background. */}
       <button
         type="button"

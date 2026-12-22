@@ -199,8 +199,8 @@ function Stop({ stop, number, busy, run, error }: { stop: CourierStop; number: n
 
   return (
     <Section title={title(stop, number)} labelled>
-      {details && <p className="mb-1 break-words">{details}</p>}
-      {stop.note && <p className="mb-2 break-words text-tg-hint">{stop.note}</p>}
+      {details && <p className="mb-1">{details}</p>}
+      {stop.note && <p className="mb-2 text-tg-hint">{stop.note}</p>}
       <div className={`mb-3 grid ${rowGap}`}>
         {navi && google ? (
           <>
@@ -270,7 +270,7 @@ function OrderRow({ order, addressId, busy, run }: { order: CourierOrder; addres
         {order.status === 'on_the_way' && <StatusPill tone="accent">{t('order_on_the_way')}</StatusPill>}
         {order.status === 'delivered' && <StatusPill tone="success">{t('order_delivered')}</StatusPill>}
       </div>
-      <p className="break-words">{order.lines.map((line) => `${line.name} × ${line.qty}`).join(', ')}</p>
+      <p>{order.lines.map((line) => `${line.name} × ${line.qty}`).join(', ')}</p>
       {!order.cash && <p>{t('courierNoCash')}</p>}
       {order.marked !== null && <p>{t('courierMarked', { sum: money(order.marked) })}</p>}
       {order.cash && order.remaining > 0 && (

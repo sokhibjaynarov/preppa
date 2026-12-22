@@ -55,7 +55,7 @@ export function DishCard({ item, qty, max, readOnly, onChange }: Props) {
     <li className="group overflow-hidden rounded-card bg-tg-section" data-sold-out={soldOut || undefined}>
       {item.photoUrl && <img src={item.photoUrl} alt="" width={800} height={450} loading="lazy" decoding="async" className="h-35 w-full object-cover group-data-sold-out:opacity-50" />}
       <div className="flex items-end gap-3 p-3.5">
-        <div className="min-w-0 flex-1 break-words">
+        <div className="min-w-0 flex-1">
           <h3 className="text-base leading-snug font-bold">{item.name}</h3>
           {item.description && <p className="mt-0.5 text-[13px] leading-snug text-tg-hint">{item.description}</p>}
           <p className="mt-1.5">

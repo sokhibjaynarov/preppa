@@ -226,7 +226,7 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
           />
         )}
         {pickup && terms?.pickup ? (
-          <div className="grid gap-0.5 break-words">
+          <div className="grid gap-0.5">
             <p className="text-sm text-tg-hint">{t('custPickupPlace')}</p>
             <p className="font-semibold">{terms.pickup.text}</p>
             {terms.pickup.landmark && <p className="text-sm text-tg-hint">{terms.pickup.landmark}</p>}

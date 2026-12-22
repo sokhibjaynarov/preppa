@@ -8,7 +8,7 @@ import { countsText } from './bonusText.ts'
 /** Small green "+ Non, Salat" under a price or a line. */
 export function BonusNote({ names }: { names?: string[] | null }) {
   if (!names || names.length === 0) return null
-  return <span className="mt-0.5 block text-[13px] leading-snug break-words text-success">+ {names.join(', ')}</span>
+  return <span className="mt-0.5 block text-[13px] leading-snug text-success">+ {names.join(', ')}</span>
 }
 
 /** The customer menu's top line, only when every row has the same bonuses. */
@@ -19,7 +19,7 @@ export function BonusBanner({ names }: { names: string[] | null }) {
       <span className="grid size-8 shrink-0 place-items-center rounded-full bg-success text-tg-bg" aria-hidden="true">
         <Icon name="plus" size={18} />
       </span>
-      <p className="min-w-0 text-[15px] break-words">
+      <p className="min-w-0 text-[15px]">
         {t('bonusPortion')}{' '}
         <b>{names.join(', ')}</b>
       </p>
@@ -31,7 +31,7 @@ export function BonusBanner({ names }: { names: string[] | null }) {
 export function BonusTotals({ counts }: { counts: BonusCount[] }) {
   if (counts.length === 0) return null
   return (
-    <p className="mb-2 flex items-start gap-1.5 text-[15px] break-words">
+    <p className="mb-2 flex items-start gap-1.5 text-[15px]">
       <span className="mt-0.5 shrink-0 text-success" aria-hidden="true">
         <Icon name="plus" size={16} />
       </span>
@@ -48,7 +48,7 @@ export function CookBonusLine({ counts, total = false }: { counts?: BonusCount[]
   if (!counts || counts.length === 0) return null
   const text = countsText(counts)
   return (
-    <small className={'block text-[13px] break-words ' + (total ? 'mt-2 border-t border-tg-line pt-2 font-semibold' : 'font-semibold text-success')}>
+    <small className={'block text-[13px] ' + (total ? 'mt-2 border-t border-tg-line pt-2 font-semibold' : 'font-semibold text-success')}>
       {total ? t('bonusTotals', { list: text }) : `+ ${text}`}
     </small>
   )

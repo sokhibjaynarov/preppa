@@ -98,7 +98,7 @@ function ModeCards({ value, onChange }: { value: DeliveryMode; onChange: (mode: 
           className="flex min-h-11 cursor-pointer items-start gap-3 rounded-control border border-tg-line bg-tg-bg p-3 has-checked:border-tg-button has-checked:bg-tg-button/10 has-focus-visible:outline-2 has-focus-visible:outline-tg-link"
         >
           <input type="radio" name={name} className="mt-1 size-5 shrink-0 accent-tg-button" checked={value === mode} onChange={() => onChange(mode)} />
-          <span className="min-w-0 break-words">
+          <span className="min-w-0">
             <b className="block">{t(`deliveryMode_${mode}`)}</b>
             <span className="block text-[13px] leading-snug text-tg-hint">{t(`deliveryModeHint_${mode}`)}</span>
           </span>
@@ -297,7 +297,7 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
           <span className="mt-0.5 shrink-0 text-tg-link" aria-hidden="true">
             <Icon name="truck" size={20} />
           </span>
-          <span aria-live="polite" className="grid min-w-0 gap-0.5 break-words">
+          <span aria-live="polite" className="grid min-w-0 gap-0.5">
             {summaryLines(customerView({ ...input, configured: true })).map((line) => (
               <span key={line}>{line}</span>
             ))}
