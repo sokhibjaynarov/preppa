@@ -88,7 +88,7 @@ public sealed class ApiContractTests(ApiContractTests.Api api) : IClassFixture<A
     }
 
     [Fact]
-    public void Differences_NameTheRecordAndTheProperty()
+    public void Differences_NameTheRecordAndThePropertyOrTheEndpoint()
     {
         var before = Contract("""
             {
@@ -97,7 +97,14 @@ public sealed class ApiContractTests(ApiContractTests.Api api) : IClassFixture<A
               "DishRequest": { "required": ["name"], "properties": { "name": { "type": "string" } } },
               "MenuStatus": { "type": "string", "enum": ["draft", "open"] }
             }
-            """, "DishResponse");
+            """, """
+            {
+              "get": {
+                "parameters": [{ "name": "day", "in": "query", "schema": { "type": "string", "format": "date" } }],
+                "responses": { "200": { "content": { "application/json": {
+                  "schema": { "type": "array", "items": { "$ref": "#/components/schemas/DishResponse" } } } } } } }
+            }
+            """);
         var after = Contract("""
             {
               "DishResponse": { "required": ["imageUrl", "name", "price"], "properties": {
@@ -105,7 +112,15 @@ public sealed class ApiContractTests(ApiContractTests.Api api) : IClassFixture<A
               "DishRequest": { "required": [], "properties": { "name": { "type": "string" } } },
               "MenuStatus": { "type": "string", "enum": ["closed", "draft", "open"] }
             }
-            """, "MenuStatus");
+            """, """
+            {
+              "get": { "responses": { "200": { "content": { "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/MenuStatus" } } } } } } },
+              "post": {
+                "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DishRequest" } } } },
+                "responses": { "204": {} } }
+            }
+            """);
 
         Assert.Equal(
             [
@@ -113,17 +128,17 @@ public sealed class ApiContractTests(ApiContractTests.Api api) : IClassFixture<A
                 "DishResponse.imageUrl is new: null or string",
                 "DishResponse.name: it was string, now it is null or string",
                 "DishResponse.photoUrl is gone (it was: null or string)",
-                "GET /api/dishes answers 200: it was list of DishResponse, now it is list of MenuStatus",
                 "MenuStatus \"closed\" is new",
+                "The answer 200 of GET /api/dishes: it was list of DishResponse, now it is list of MenuStatus",
+                "The answer 204 of POST /api/dishes is new: nothing",
+                "The body of POST /api/dishes is new: DishRequest",
+                "The query value \"day\" of GET /api/dishes is gone (it was: string (date), may be left out)",
             ],
             ContractDifferences.Between(before, after));
 
-        static JsonObject Contract(string schemas, string answer) => new()
+        static JsonObject Contract(string schemas, string dishes) => new()
         {
-            ["paths"] = JsonNode.Parse($$$"""
-                { "/api/dishes": { "get": { "responses": { "200": { "content": { "application/json": {
-                  "schema": { "type": "array", "items": { "$ref": "#/components/schemas/{{{answer}}}" } } } } } } } } }
-                """),
+            ["paths"] = new JsonObject { ["/api/dishes"] = JsonNode.Parse(dishes) },
             ["components"] = new JsonObject { ["schemas"] = JsonNode.Parse(schemas) },
         };
     }

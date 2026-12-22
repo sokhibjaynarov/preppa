@@ -30,18 +30,18 @@ internal static class ContractDifferences
                 var name = $"{method.ToUpperInvariant()} {path}";
                 foreach (var parameter in operation!["parameters"]?.AsArray() ?? [])
                 {
-                    var place = parameter!["in"]!.GetValue<string>() == "query" ? "?" : "the path's ";
-                    lines[$"{name} {place}{parameter["name"]}"] = Optional(Text(parameter["schema"]), parameter["required"]?.GetValue<bool>() == true);
+                    lines[$"The {parameter!["in"]} value \"{parameter["name"]}\" of {name}"] =
+                        Optional(Text(parameter["schema"]), parameter["required"]?.GetValue<bool>() == true);
                 }
 
                 if (operation["requestBody"] is { } body)
                 {
-                    lines[$"{name} takes"] = Optional(Content(body), body["required"]?.GetValue<bool>() == true);
+                    lines[$"The body of {name}"] = Optional(Content(body), body["required"]?.GetValue<bool>() == true);
                 }
 
                 foreach (var (status, answer) in operation["responses"]!.AsObject())
                 {
-                    lines[$"{name} answers {status}"] = Content(answer!);
+                    lines[$"The answer {status} of {name}"] = Content(answer!);
                 }
             }
         }
