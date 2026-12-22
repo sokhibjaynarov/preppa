@@ -163,7 +163,9 @@ function OrderForm({ menu, customers, terms, addresses, order, notice, onOrderCh
   const [addressId, setAddressId] = useState(order?.addressId != null ? String(order.addressId) : '')
   // Step 19: the customer picks the order up (no address), when the cook offers pickup or the order is one already.
   const [pickup, setPickup] = useState(order?.fulfillment === 'pickup')
-  const [manualFee, setManualFee] = useState(order && order.fulfillment !== 'pickup' ? String(order.deliveryFee) : '')
+  // A typed fee is the fee to one address: the edited order's own has the order's, with any other it is typed anew.
+  const feeTo = (address: string) => (order?.addressId != null && address === String(order.addressId) ? String(order.deliveryFee) : '')
+  const [manualFee, setManualFee] = useState(feeTo(addressId))
   // Sets and dishes on sale (step 17): a hidden pool row is never sold alone, unless an old order already has it.
   const sellable = menu.items.filter((item) => item.kind === 'set' || item.listed || order?.items.some((line) => line.menuItemId === item.id))
   const [qty, setQty] = useState<Record<number, string>>(() =>
@@ -179,10 +181,14 @@ function OrderForm({ menu, customers, terms, addresses, order, notice, onOrderCh
   const customer = all.find((candidate) => String(candidate.id) === customerId) ?? null
   const personal = useCustomerAddresses(order ? order.customerId : (customer?.id ?? null))
 
-  const chooseCustomer = (id: string) => {
-    setCustomerId(id)
-    const address = all.find((customer) => String(customer.id) === id)?.addressId
-    if (address) setAddressId(String(address))
+  const chooseAddress = (id: string) => {
+    setAddressId(id)
+    setManualFee(feeTo(id))
+  }
+  /** Another customer lives elsewhere: their usual address, or none, never the one of the customer before. */
+  const chooseCustomer = (chosen: Customer | undefined) => {
+    setCustomerId(chosen ? String(chosen.id) : '')
+    chooseAddress(chosen?.addressId != null ? String(chosen.addressId) : '')
   }
 
   const items = sellable
@@ -193,10 +199,16 @@ function OrderForm({ menu, customers, terms, addresses, order, notice, onOrderCh
   // After the close (step 10): the address is fixed (the route is planned), the difference changes what is unpaid.
   const afterClose = order !== undefined && (menu.status === 'closed' || menu.status === 'delivered')
   const subtotal = items.reduce((sum, line) => sum + line.qty * (menu.items.find((item) => item.id === line.menuItemId)?.price ?? 0), 0)
-  // Where the order goes. Nothing chosen on a new one is the customer's own default (the server fills it in); an edited
-  // order goes by its own copy of the address, which may have been changed or removed since.
-  const target = pickup ? null : addressId ? Number(addressId) : order ? null : (customer?.addressId ?? null)
-  const place = target === null ? null : target === order?.addressId ? order.address : ([...(personal.data ?? []), ...addresses].find((address) => address.id === target) ?? null)
+  // Where the order goes. Nothing chosen on a new one is the customer's usual address; an edited order goes by its own copy
+  // of the address, which may have been changed or put away since.
+  const places = [...(personal.data ?? []), ...addresses]
+  const own = order?.addressId ?? null
+  // A shared address the cook has put away stays the customer's usual one on the server: found in no list, it is none.
+  const inUse = (id: number | null) => id !== null && (id === own || personal.data === undefined || places.some((address) => address.id === id))
+  const usual = !order && customer && inUse(customer.addressId) ? customer.addressId : null
+  const wanted = addressId ? Number(addressId) : usual
+  const target = !pickup && inUse(wanted) ? wanted : null
+  const place = target === null ? null : target === own ? order!.address : (places.find((address) => address.id === target) ?? null)
   const typed = toNumber(manualFee)
   const draft = { pickup, addressId: target, place, lines: items, subtotal, typedFee: numberProblem(typed, { max: limits.fee }) === null ? typed : null }
   // Distance terms and an address without a map point (a phone customer's, typed by the cook): the cook types the fee.
@@ -211,7 +223,7 @@ function OrderForm({ menu, customers, terms, addresses, order, notice, onOrderCh
   const total = gross === null ? null : gross - discount
 
   const fields = {
-    addressId: !pickup && addressId ? Number(addressId) : null,
+    addressId: target,
     items,
     paymentMethod: payment,
     comment: comment.trim() || null,
@@ -283,13 +295,13 @@ function OrderForm({ menu, customers, terms, addresses, order, notice, onOrderCh
             <Select
               label={t('customer')}
               value={customerId}
-              onChange={(event) => chooseCustomer(event.target.value)}
+              onChange={(event) => chooseCustomer(all.find((candidate) => String(candidate.id) === event.target.value))}
               options={[{ value: '', label: t('chooseCustomer') }, ...all.map((customer) => ({ value: String(customer.id), label: customer.phone ? `${customer.firstName} · ${customer.phone}` : customer.firstName }))]}
             />
             <NewCustomer
-              onAdded={(customer) => {
-                setAdded((current) => [...current, customer])
-                setCustomerId(String(customer.id))
+              onAdded={(created) => {
+                setAdded((current) => [...current, created])
+                chooseCustomer(created)
               }}
             />
           </>
@@ -310,11 +322,12 @@ function OrderForm({ menu, customers, terms, addresses, order, notice, onOrderCh
         ) : (
           <Select
             label={t('addressLabel')}
-            value={addressId}
-            onChange={(event) => setAddressId(event.target.value)}
+            value={target === null ? '' : addressId}
+            onChange={(event) => chooseAddress(event.target.value)}
             disabled={afterClose}
             options={[
-              { value: '', label: t('customerAddress') },
+              { value: '', label: t(usual !== null || !(order || customer) ? 'customerAddress' : 'code_unknown_address') },
+              ...(order && own !== null && !places.some((address) => address.id === own) ? [{ value: String(own), label: placeName(order.address) }] : []),
               ...(personal.data ?? []).map((address) => ({
                 value: String(address.id),
                 label: address.addressText ? `${placeName(address)} · ${address.addressText}` : placeName(address),
@@ -328,7 +341,7 @@ function OrderForm({ menu, customers, terms, addresses, order, notice, onOrderCh
         )}
         {afterClose && !locked && <p className="mb-2 text-[13px] text-tg-hint">{t('orderClosedEditHint')}</p>}
         <LoadError query={personal} />
-        {!afterClose && !pickup && !impersonating && customer?.managedByCook && <NewCustomerAddress customerId={customer.id} onAdded={(address) => setAddressId(String(address.id))} />}
+        {!afterClose && !pickup && !impersonating && customer?.managedByCook && <NewCustomerAddress customerId={customer.id} onAdded={(address) => chooseAddress(String(address.id))} />}
       </Section>
       <Section title={t('menuDishes')}>
         {sellable.map((item) => (

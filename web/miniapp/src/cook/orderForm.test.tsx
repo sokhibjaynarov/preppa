@@ -13,6 +13,8 @@ const dilnoza: Customer = { id: 21, userId: 1, firstName: 'Dilnoza', phone: '+99
 const jasur: Customer = { id: 22, userId: 2, firstName: 'Jasur', phone: '+998902223344', addressId: 40, managedByCook: true }
 /** Jasur's home, typed by the cook: no map point. */
 const jasurHome: PersonalAddress = { id: 40, cookCustomerId: 22, name: 'Uy', lat: null, lng: null, ...blank, addressText: 'Chilonzor 9, 14-uy', active: true }
+/** Added by phone, with no address yet. */
+const karim: Customer = { id: 23, userId: 3, firstName: 'Karim', phone: '+998903334455', addressId: null, managedByCook: true }
 
 const open = menu({ status: 'open', deadlineAt: '2099-01-01T06:00:00Z' })
 const closed = menu({ status: 'closed', deadlineAt: '2026-12-05T06:00:00Z' })
@@ -135,6 +137,87 @@ describe('what the order costs', () => {
 
     await type(user, screen.getByLabelText('Plov soni'), '2')
     expect(screen.getByText("Bepul — taksini siz to'laysiz")).toBeInTheDocument()
+  })
+})
+
+describe('the address goes with the customer', () => {
+  const address = () => screen.getByLabelText('Manzil')
+  const fee = () => screen.queryByLabelText("Yetkazish narxi (so'm)")
+
+  it('a customer without an address takes the previous one away', async () => {
+    const user = userEvent.setup()
+    const { sent } = openForm({ routes: { 'GET /api/cook/customers': [dilnoza, jasur, karim], 'GET /api/cook/customers/23/addresses': [] } })
+    await user.selectOptions(await screen.findByLabelText('Mijoz'), '21')
+    expect(address()).toHaveDisplayValue('IT Park')
+
+    await user.selectOptions(screen.getByLabelText('Mijoz'), '23')
+    expect(address()).toHaveDisplayValue('Manzilni tanlang')
+
+    await user.selectOptions(address(), 'IT Park')
+    await type(user, screen.getByLabelText('Plov soni'), '1')
+    await user.click(save())
+    expect(sent()[0]).toMatchObject({ body: { cookCustomerId: 23, addressId: 3 } })
+  })
+
+  it('so does a customer added in the form', async () => {
+    const user = userEvent.setup()
+    openForm({ routes: { 'POST /api/cook/customers': karim, 'GET /api/cook/customers/23/addresses': [] } })
+    await user.selectOptions(await screen.findByLabelText('Mijoz'), '21')
+    await user.click(screen.getByRole('button', { name: 'Yangi mijoz' }))
+    await user.type(screen.getByLabelText('Ism'), 'Karim')
+    await user.type(screen.getByLabelText('Telefon'), '90 333 44 55')
+    await user.click(screen.getByRole('button', { name: "Mijozni qo'shish" }))
+
+    await waitFor(() => expect(screen.getByLabelText('Mijoz')).toHaveValue('23'))
+    expect(address()).toHaveDisplayValue('Manzilni tanlang')
+  })
+
+  it("another customer's address, and no typed fee of the one before", async () => {
+    const user = userEvent.setup()
+    const karimHome: PersonalAddress = { ...jasurHome, id: 41, cookCustomerId: 23, name: 'Uy', addressText: 'Yunusobod 4' }
+    openForm({
+      terms: byKm,
+      routes: { 'GET /api/cook/customers': [dilnoza, jasur, { ...karim, addressId: 41 }], 'GET /api/cook/customers/23/addresses': [karimHome] },
+    })
+    await user.selectOptions(await screen.findByLabelText('Mijoz'), '22')
+    await waitFor(() => expect(address()).toHaveDisplayValue('Uy · Chilonzor 9, 14-uy'))
+    await type(user, fee()!, '12000')
+
+    await user.selectOptions(screen.getByLabelText('Mijoz'), '23')
+    await waitFor(() => expect(address()).toHaveDisplayValue('Uy · Yunusobod 4'))
+    expect(fee()).toHaveValue('')
+    expect(screen.getByText("Yetkazish: narxini hisoblab bo'lmaydi")).toBeInTheDocument()
+  })
+
+  it('a typed fee is the fee to its address: another address of the same customer asks for its own', async () => {
+    const user = userEvent.setup()
+    const work: PersonalAddress = { ...jasurHome, id: 42, name: 'Ish', addressText: 'Navoiy 12' }
+    openForm({ terms: byKm, routes: { 'GET /api/cook/customers/22/addresses': [jasurHome, work] } })
+    await user.selectOptions(await screen.findByLabelText('Mijoz'), '22')
+    await waitFor(() => expect(address()).toHaveDisplayValue('Uy · Chilonzor 9, 14-uy'))
+    await type(user, fee()!, '12000')
+
+    await user.selectOptions(address(), '42')
+    expect(fee()).toHaveValue('')
+  })
+
+  it('a usual address the cook has put away since is none', async () => {
+    const user = userEvent.setup()
+    openForm({ routes: { 'GET /api/cook/customers': [dilnoza, { ...jasur, addressId: 9 }] } })
+    await user.selectOptions(await screen.findByLabelText('Mijoz'), '22')
+
+    await waitFor(() => expect(address()).toHaveDisplayValue('Manzilni tanlang'))
+    expect(within(address()).queryByRole('option', { name: 'Mijozning manzili' })).not.toBeInTheDocument()
+  })
+
+  it('an edited order shows its own address, also one that is no longer in use', async () => {
+    const user = userEvent.setup()
+    const { sent } = openForm({ edit: { ...order, addressId: 9, addressName: 'Eski bino', address: { ...order.address, name: 'Eski bino' } } })
+    await waitFor(() => expect(address()).toHaveDisplayValue('Eski bino'))
+
+    await user.click(save())
+    await waitFor(() => expect(sent()).toHaveLength(1))
+    expect(sent()[0]).toMatchObject({ body: { addressId: 9 } })
   })
 })
 
