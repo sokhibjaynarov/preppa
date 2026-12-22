@@ -5,6 +5,7 @@ import { HStack, VStack } from '@astryxdesign/core/Layout'
 import { Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { useState, type FormEvent } from 'react'
+import { ApiError } from '../../api/client.ts'
 import { useBlockCook, useReleaseOwner, useUnblockCook } from '../../api/cooks.ts'
 import { MAX_REASON_LENGTH, MIN_REASON_LENGTH } from '../../api/impersonation.ts'
 import type { CookDetail } from '../../api/types.ts'
@@ -15,6 +16,14 @@ type Props = {
   cook: CookDetail
   mode: 'block' | 'unblock' | 'release'
   onClose: () => void
+}
+
+/** Releasing waits until the cook's unpaid invoices are closed (409 `open_invoices`): the owner is told where. */
+function errorTitle(error: unknown): string {
+  if (error instanceof ApiError && error.title === 'open_invoices') {
+    return t('cook.release.openInvoices', { count: error.count ?? 1 })
+  }
+  return mutationErrorTitle(error, t('cook.reason.invalid'), t('cook.action.failed'))
 }
 
 /**
@@ -44,12 +53,7 @@ export function BlockDialog({ cook, mode, onClose }: Props) {
         <DialogHeader title={title} onOpenChange={(open) => !open && onClose()} />
         <Text textWrap="pretty">{t(`cook.${mode}.description`, { cook: cook.name })}</Text>
         {mode === 'release' && <Banner status="info" title={t('cook.release.next')} />}
-        {mutation.isError && (
-          <Banner
-            status="error"
-            title={mutationErrorTitle(mutation.error, t('cook.reason.invalid'), t('cook.action.failed'))}
-          />
-        )}
+        {mutation.isError && <Banner status="error" title={errorTitle(mutation.error)} />}
         <TextArea
           label={t('cook.reason')}
           value={reason}

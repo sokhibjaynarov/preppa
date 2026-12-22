@@ -206,6 +206,7 @@ export const en: Record<MessageKey, string> = {
   'cook.release.description': '{cook} will be detached from its current owner. The bot, groups, customers, orders, menus, status and trial stay. The previous owner leaves the cook panel at once, and the bot stops sending them the cook’s messages. Their phone and payment card are removed, and open courier links are revoked.',
   'cook.release.next': 'Then give the new owner a link from the “Hand over to the cook” card: they open it and press Start in their bot.',
   'cook.release.submit': 'Release',
+  'cook.release.openInvoices': 'The cook has unpaid invoices ({count}) that belong to the current owner. First mark them paid or cancel them in the “Billing” tab, then release the owner.',
   'cook.unblock': 'Unblock',
   'cook.unblock.title': 'Unblock the cook',
   'cook.unblock.description': '{cook} returns to the status they had before the block.',

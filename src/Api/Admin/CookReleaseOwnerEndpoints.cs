@@ -7,6 +7,7 @@ using Preppa.Api.Auth;
 using Preppa.Api.Cooks;
 using Preppa.Api.Telegram;
 using Preppa.Api.Telegram.Outbox;
+using Preppa.Domain.Finance;
 using Preppa.Domain.Platform;
 using Preppa.Infrastructure.Images;
 using Preppa.Infrastructure.Persistence;
@@ -19,7 +20,8 @@ namespace Preppa.Api.Admin;
 /// the owner takes a cook away from its Telegram user. The ownership and the owner's own phone and card change: the bot, its groups, the customers,
 /// orders, menus, status and trial stay. The cook's bot stops writing to the old owner (<c>cook_chat_access</c> off, their
 /// <c>/today</c> menu cleared), unused create-bot requests go, and the old owner's open tokens fail at their next request
-/// (<see cref="AdminTokenRevalidation"/>). The cook is then handed over with an ordinary <c>h_</c> link.
+/// (<see cref="AdminTokenRevalidation"/>). The cook is then handed over with an ordinary <c>h_</c> link. Refused with 409
+/// <c>open_invoices</c> while the cook has an unpaid invoice.
 /// </summary>
 public static class CookReleaseOwnerEndpoints
 {
@@ -65,6 +67,19 @@ public static class CookReleaseOwnerEndpoints
         if (ownerUserId is not long oldOwner)
         {
             return CookProblems.Conflict("cook_has_no_owner", "The cook has no owner.");
+        }
+
+        // An unpaid invoice is this owner's: left open, its reminders, pay buttons and past_due would reach the next one.
+        // No invoice appears behind this count: whoever writes one takes the cook row FOR UPDATE first, so it either
+        // committed before the lock above was ours, or waits for us and finds a cook without an owner.
+        var openInvoices = await db.Invoices.IgnoreQueryFilters([TenantFilter.Name])
+            .CountAsync(row => row.CookId == id && row.Status == InvoiceStatus.Pending, cancellationToken);
+        if (openInvoices > 0)
+        {
+            return TypedResults.Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: "open_invoices",
+                extensions: new Dictionary<string, object?> { ["code"] = "open_invoices", ["count"] = openInvoices });
         }
 
         var now = time.GetUtcNow();
