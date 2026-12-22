@@ -32,8 +32,8 @@ public sealed record PlaceOrderRequest(
     long CreatedBy)
 {
     /// <summary>
-    /// The cook's late phone order (SPEC "Qoidalar", step 7): also accepted on a closed (not yet delivered) menu; its
-    /// ledger charge is written at once.
+    /// The cook's late phone order (SPEC "Qoidalar", step 7): also accepted on a closed (not yet delivered) menu, until the
+    /// end of the next day (<see cref="OrderChangeRules.MayStillAdd"/>); its ledger charge is written at once.
     /// </summary>
     public bool AllowClosedMenu { get; init; }
 
@@ -76,6 +76,9 @@ public enum OrderError
     MenuNotFound,
     MenuNotOpen,
     DeadlinePassed,
+
+    /// <summary>The menu closed too long ago for the cook to add, change or cancel its orders (<see cref="OrderChangeRules"/>).</summary>
+    MenuFinished,
     CustomerNotFound,
     AddressNotFound,
     ItemNotOnMenu,
@@ -209,6 +212,11 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
             if (!late && CheckMenu(menu) is { } menuError)
             {
                 return OrderResult.Fail(menuError);
+            }
+
+            if (late && !OrderChangeRules.MayStillAdd(menu!.Date, clock.GetUtcNow()))
+            {
+                return OrderResult.Fail(OrderError.MenuFinished);
             }
 
             var customer = await db.CookCustomers.AsNoTracking()
@@ -347,9 +355,10 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
     /// it changes or adds to the context commits with the change or not at all.
     /// </param>
     /// <param name="allowClosedMenu">
-    /// The cook (step 10): an order of a closed, not yet delivered menu may change too. The address stays; the delivery
-    /// fee and discount stay (the fee is not recomputed after the close; the discount never exceeds the new amount);
-    /// the ledger gets an <c>adjustment</c> of old − new; a paid order that grows is unpaid again.
+    /// The cook (step 10): an order of a closed, not yet delivered menu may change too, for seven days
+    /// (<see cref="OrderChangeRules.MayStillChange"/>). The address stays; the delivery fee and discount stay (the fee is
+    /// not recomputed after the close; the discount never exceeds the new amount); the ledger gets an <c>adjustment</c> of
+    /// old − new; a paid order that grows is unpaid again.
     /// </param>
     public async Task<OrderResult> ChangeAsync(
         long orderId,
@@ -485,7 +494,7 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
     /// <summary>
     /// Cancels until the deadline and releases every portion; cancelling a cancelled order changes nothing.
     /// With <paramref name="allowClosedMenu"/> (the cook, step 7) an order of a closed, not yet delivered menu can be
-    /// cancelled too: its ledger charge is reversed with an <c>adjustment</c> (+total).
+    /// cancelled too, for seven days: its ledger charge is reversed with an <c>adjustment</c> (+total).
     /// <paramref name="beforeCommit"/> runs in the transaction once the order is cancelled (never for a
     /// repeat or a refusal).
     /// </summary>
@@ -951,6 +960,11 @@ public sealed class OrderService(PreppaDbContext db, TimeProvider clock)
         }
 
         var afterClose = allowClosedMenu && menu?.Status == MenuStatus.Closed;
+        if (afterClose && !OrderChangeRules.MayStillChange(menu!.Date, clock.GetUtcNow()))
+        {
+            return (null, null, OrderError.MenuFinished);
+        }
+
         if (!OrderChangeRules.Editable(order.Status, afterClose))
         {
             return (null, null, OrderError.OrderNotEditable);

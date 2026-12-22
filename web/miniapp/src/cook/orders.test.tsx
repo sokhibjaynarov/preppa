@@ -388,4 +388,43 @@ describe('Orders (Buyurtmalar)', () => {
 
     expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({ addressId: 3, items: [{ menuItemId: 11, qty: 3 }] })
   })
+
+  it('offers a late order after the close only while the server takes one', async () => {
+    const closed = menu({ status: 'closed', deadlineAt: '2026-12-05T06:00:00Z' })
+    const show = (canAddOrder: boolean) => {
+      const { api } = fakeApi({ 'GET /api/cook/today': today({ menu: closed }), 'GET /api/cook/menus/5': closed, 'GET /api/cook/menus/5/orders': { ...orders, canAddOrder } })
+      return renderCook(api, { name: 'orders', menuId: 5 })
+    }
+
+    const dayAfter = show(true)
+    await screen.findByText('Dilnoza')
+    expect(await screen.findByRole('button', { name: "Qo'shimcha buyurtma" })).toBeInTheDocument()
+    dayAfter.unmount()
+
+    show(false)
+    await screen.findByText('Dilnoza')
+    expect(screen.queryByRole('button', { name: "Qo'shimcha buyurtma" })).not.toBeInTheDocument()
+    // The lists of the day stay reachable.
+    expect(screen.getByRole('button', { name: 'Xulosa' })).toBeInTheDocument()
+  })
+
+  it('an order that can no longer be changed has neither save nor cancel, and says so', async () => {
+    const user = userEvent.setup()
+    const closed = menu({ status: 'closed', deadlineAt: '2026-12-05T06:00:00Z' })
+    const { api, calls } = fakeApi({
+      'GET /api/cook/menus/5': closed,
+      'GET /api/cook/menus/5/orders': { ...orders, orders: [{ ...order, status: 'preparing', canChange: false }], canAddOrder: false },
+      'GET /api/cook/customers': [],
+      'GET /api/cook/addresses': [itPark],
+      'GET /api/cook/customers/21/addresses': [],
+    })
+
+    renderCook(api, { name: 'order-edit', menuId: 5, orderId: 31 })
+
+    expect(await screen.findByText("Buyurtmani endi o'zgartirib bo'lmaydi")).toHaveAttribute('role', 'status')
+    expect(screen.queryByRole('button', { name: 'Buyurtmani saqlash' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Buyurtmani bekor qilish' })).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText(/Plov/), '{Enter}')
+    expect(calls.some((call) => call.method === 'PUT')).toBe(false)
+  })
 })

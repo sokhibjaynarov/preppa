@@ -1,3 +1,4 @@
+using Preppa.Domain.Menus;
 using Preppa.Domain.Orders;
 
 namespace Preppa.Domain.Tests.Orders;
@@ -47,4 +48,63 @@ public sealed class OrderChangeRulesTests
         // A taxi order is a delivery here: the terms chose the taxi, not the cook's form.
         Assert.Null(OrderChangeRules.LockedAfterClose(new Order { Fulfillment = OrderFulfillment.Taxi, AddressId = 7 }, Same()));
     }
+
+    private static readonly DateOnly MenuDay = new(2026, 12, 3);
+
+    private static DateTimeOffset Tashkent(int day, int hour, int minute) => TashkentTime.At(new DateOnly(2026, 12, day), new TimeOnly(hour, minute));
+
+    private static DailyMenu Menu(MenuStatus status) => new() { Date = MenuDay, DeadlineAt = Tashkent(3, 11, 0), Status = status };
+
+    [Fact]
+    public void AfterTheClose_TheCookAdds_UntilTheEndOfTheNextTashkentDay()
+    {
+        Assert.True(OrderChangeRules.MayStillAdd(MenuDay, Tashkent(3, 11, 1)));
+        Assert.True(OrderChangeRules.MayStillAdd(MenuDay, Tashkent(4, 23, 59)));
+        Assert.False(OrderChangeRules.MayStillAdd(MenuDay, Tashkent(5, 0, 0)));
+    }
+
+    [Fact]
+    public void AfterTheClose_TheCookChangesAndCancels_ForSevenDays()
+    {
+        Assert.True(OrderChangeRules.MayStillChange(MenuDay, Tashkent(5, 0, 0)));
+        Assert.True(OrderChangeRules.MayStillChange(MenuDay, Tashkent(10, 23, 59)));
+        Assert.False(OrderChangeRules.MayStillChange(MenuDay, Tashkent(11, 0, 0)));
+    }
+
+    [Theory]
+    [InlineData(MenuStatus.Draft, false, false)]
+    [InlineData(MenuStatus.Scheduled, false, false)]
+    [InlineData(MenuStatus.Open, true, true)] // past its deadline: the cook's action closes it first
+    [InlineData(MenuStatus.Closed, true, true)]
+    [InlineData(MenuStatus.Delivered, false, false)]
+    [InlineData(MenuStatus.Cancelled, false, false)]
+    public void WhatTheCookMayDo_ByTheMenusStatus(MenuStatus status, bool add, bool change) => Assert.Equal(
+        (add, change),
+        (OrderChangeRules.CookCanAdd(Menu(status), Tashkent(3, 12, 0)),
+            OrderChangeRules.CookCanChange(OrderStatus.Accepted, Menu(status), Tashkent(3, 12, 0))));
+
+    [Fact]
+    public void WhatTheCookMayDo_EndsWithTheMenusDays()
+    {
+        var menu = Menu(MenuStatus.Closed);
+
+        Assert.Equal((false, true), May(menu, Tashkent(5, 0, 0)));
+        Assert.Equal((false, false), May(menu, Tashkent(11, 0, 0)));
+
+        // Still open: its deadline decides, even one moved past those days.
+        var open = Menu(MenuStatus.Open);
+        open.DeadlineAt = Tashkent(12, 11, 0);
+        Assert.Equal((true, true), May(open, Tashkent(11, 0, 0)));
+
+        static (bool Add, bool Change) May(DailyMenu menu, DateTimeOffset now) =>
+            (OrderChangeRules.CookCanAdd(menu, now), OrderChangeRules.CookCanChange(OrderStatus.Accepted, menu, now));
+    }
+
+    [Theory]
+    [InlineData(OrderStatus.Preparing, true)]
+    [InlineData(OrderStatus.OnTheWay, true)]
+    [InlineData(OrderStatus.Delivered, false)]
+    [InlineData(OrderStatus.Cancelled, false)]
+    public void CookCanChange_ByTheOrdersOwnState(OrderStatus status, bool expected) =>
+        Assert.Equal(expected, OrderChangeRules.CookCanChange(status, Menu(MenuStatus.Closed), Tashkent(3, 12, 0)));
 }

@@ -329,6 +329,8 @@ export type Order = {
   customerPaysDriver: boolean
   /** When the cook said a pickup order is ready (the bot told the customer). */
   readyAt: string | null
+  /** False: the server takes no change or cancel any more (delivered, or the menu ended over a week ago). */
+  canChange?: boolean
 }
 
 export type ReceiptStatus = 'pending' | 'confirmed' | 'rejected'
@@ -365,6 +367,8 @@ export type MenuOrders = {
   dishes: { menuItemId: number; name: string; qty: number }[]
   /** Shared addresses by name, then personal ones ("Aziza (Uy)"); a hidden personal one is the customer's name only. */
   addresses: { addressId: number; name: string; orders: number; total: number; hidden?: boolean; pickup?: boolean }[]
+  /** False: the server takes no new order for this menu, not even a late phone order. */
+  canAddOrder?: boolean
 }
 
 export type Today = {

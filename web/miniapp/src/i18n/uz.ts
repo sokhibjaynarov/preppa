@@ -233,6 +233,7 @@ export const uz = {
   code_sold_out: 'Porsiya yetmadi',
   code_menu_not_open: 'Menyu buyurtma qabul qilmayapti',
   code_order_not_editable: "Buyurtmani endi o'zgartirib bo'lmaydi",
+  code_menu_finished: "Bu menyu yakunlangan, endi bu amalni bajarib bo'lmaydi",
   code_order_address_locked: "Qabul yopilgach manzilni o'zgartirib bo'lmaydi",
   code_card_invalid: "Karta raqami noto'g'ri: 16 ta raqamni tekshiring",
   code_reason_too_long: 'Sabab 200 belgidan oshmasin',
