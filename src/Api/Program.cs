@@ -114,6 +114,7 @@ app.MapCookMenuEndpoints();
 app.MapCookOrderEndpoints();
 app.MapCookCustomerEndpoints();
 app.MapCookCustomerDebtEndpoints();
+app.MapCookCustomerForgetEndpoints();
 app.MapCookSettingsEndpoints();
 app.MapCookTodayEndpoints();
 app.MapCookDeliveryEndpoints();

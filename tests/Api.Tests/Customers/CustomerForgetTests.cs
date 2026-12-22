@@ -18,7 +18,6 @@ using Preppa.Domain.Users;
 using Preppa.Infrastructure.Orders;
 using Preppa.Infrastructure.Persistence;
 using Preppa.Infrastructure.Persistence.Tenancy;
-using Preppa.Infrastructure.Persistence.Views;
 using Preppa.Infrastructure.Users;
 using Preppa.Tests.Shared;
 using static Preppa.Api.Tests.Customers.ForgetApi;
@@ -82,14 +81,14 @@ public sealed class CustomerForgetTests(ApiPostgresFixture fixture)
                 "cook_registrations.display_name", "cook_registrations.phone",
             },
             (await PersonalDataScan.FindAsync(Services, values)).Select(place => place.Split(':')[0]).ToHashSet());
-        var before = await SumsAsync(malika, malikaPanel, byPhone.MenuId) + await SumsAsync(dilnoza, dilnozaPanel);
+        var before = await SumsAsync(Services, malika, malikaPanel, byPhone.MenuId) + await SumsAsync(Services, dilnoza, dilnozaPanel);
 
         var asked = await StateAsync(Services, client);
         Assert.Equal(await NamesAsync(malika, dilnoza), asked.Cooks);
         Assert.Empty(asked.Blockers);
         await EraseAsync(client);
 
-        Assert.Equal(before, await SumsAsync(malika, malikaPanel, byPhone.MenuId) + await SumsAsync(dilnoza, dilnozaPanel));
+        Assert.Equal(before, await SumsAsync(Services, malika, malikaPanel, byPhone.MenuId) + await SumsAsync(Services, dilnoza, dilnozaPanel));
 
         // The cooks were told of the orders by name: those messages are theirs and go with the 30-day clean-up, which
         // keeps only rows with an alert key.
@@ -350,41 +349,6 @@ public sealed class CustomerForgetTests(ApiPostgresFixture fixture)
         });
         return await db.SaveChangesAsync(Ct);
     });
-
-    /// <summary>Everything that is counted at the cook's: their reports, the orders' money, the ledger and the platform's statistics.</summary>
-    private async Task<string> SumsAsync(CustomerWorld world, HttpClient panel, params long[] otherMenus)
-    {
-        var parts = new List<string>();
-        foreach (var granularity in new[] { "day", "week", "month" })
-        {
-            using var report = await panel.GetAsync($"/api/cook/reports?granularity={granularity}", Ct);
-            await ForgetPerson.OkAsync(report);
-            parts.Add(await report.Content.ReadAsStringAsync(Ct));
-        }
-
-        foreach (var menuId in otherMenus.Append(world.MenuId))
-        {
-            var menu = await CustomerApi.GetAsync<MenuOrdersResponse>(Services, panel, $"/api/cook/menus/{menuId}/orders");
-            parts.AddRange(menu.Orders.Select(order => string.Create(CultureInfo.InvariantCulture,
-                $"{order.Id} {order.Status} {order.Subtotal} {order.DeliveryFee} {order.Discount} {order.Total} {order.Paid} {order.PaidStatus} {order.PaymentMethod} {order.Fulfillment} {string.Join(',', order.Items.Select(item => $"{item.Name}×{item.Qty}={item.LineTotal}"))}")));
-            parts.AddRange(menu.Dishes.Select(dish => $"{dish.Name} {dish.Qty}"));
-        }
-
-        parts.Add(await WithDbAsync(Services, async db =>
-        {
-            await CookDailyStatsView.RefreshAsync(db, Ct);
-            var days = await db.CookDailyStats.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking()
-                .Where(day => day.CookId == world.Cook.CookId).OrderBy(day => day.Date).ToListAsync(Ct);
-            var ledger = await db.LedgerEntries.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking()
-                .Where(entry => entry.CookId == world.Cook.CookId).OrderBy(entry => entry.Id)
-                .Select(entry => new { entry.Id, entry.CookCustomerId, entry.Type, entry.Amount, entry.OrderId, entry.PaymentId, entry.CreatedAt }).ToListAsync(Ct);
-            var payments = await db.Payments.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking()
-                .Where(payment => payment.CookId == world.Cook.CookId).OrderBy(payment => payment.Id)
-                .Select(payment => new { payment.Id, payment.CookCustomerId, payment.Amount, payment.Method, payment.Status, payment.OrderId, payment.CreatedAt }).ToListAsync(Ct);
-            return JsonSerializer.Serialize(new { days, ledger, payments });
-        }));
-        return string.Join('\n', parts);
-    }
 
     private Task<List<string>> NamesAsync(params CustomerWorld[] worlds) => WithDbAsync(Services, async db =>
     {

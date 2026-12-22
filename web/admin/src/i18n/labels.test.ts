@@ -38,6 +38,17 @@ describe('auditActionLabel: step 13 courier actions', () => {
   })
 })
 
+describe('auditActionLabel: an erased customer', () => {
+  it.each([
+    ['uz', "Mijoz ma'lumoti o'chirildi"],
+    ['ru', 'Данные клиента удалены'],
+    ['en', 'Customer data deleted'],
+  ] as const)('has its label in %s', (language, label) => {
+    setLanguage(language)
+    expect(auditActionLabel('customer.forgotten')).toBe(label)
+  })
+})
+
 describe('auditActionLabel in English', () => {
   it('labels every audited action in English, never with the Uzbek text', () => {
     setLanguage('en')

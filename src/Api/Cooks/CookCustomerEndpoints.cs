@@ -35,7 +35,7 @@ public static class CookCustomerEndpoints
         group.MapGet("", async (
             string? query, string? sort, bool? debtOnly, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
         {
-            var customers = db.CookCustomers.AsNoTracking();
+            var customers = db.CookCustomers.AsNoTracking().Kept();
             if (!string.IsNullOrWhiteSpace(query))
             {
                 var pattern = $"%{EscapeLike(query.Trim())}%";
@@ -154,6 +154,11 @@ public static class CookCustomerEndpoints
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (!await ForgottenCustomers.HoldProfileAsync(db, address.CookId, id, cancellationToken))
+        {
+            return CustomerNotFound();
+        }
+
         db.Addresses.Add(address);
         await db.SaveChangesAsync(cancellationToken);
         await db.CookCustomers.Where(customer => customer.Id == id && customer.DefaultAddressId == null)
@@ -188,7 +193,14 @@ public static class CookCustomerEndpoints
             return invalid;
         }
 
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (!await ForgottenCustomers.HoldProfileAsync(db, address.CookId, id, cancellationToken))
+        {
+            return CustomerNotFound();
+        }
+
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return TypedResults.Ok(AddressView.ForCook(address, viewer));
     }
 
@@ -218,16 +230,18 @@ public static class CookCustomerEndpoints
     internal static IQueryable<Address> Personal(PreppaDbContext db, long customerId) =>
         db.Addresses.Where(address => address.Kind == AddressKind.Personal && address.CookCustomerId == customerId);
 
-    /// <summary>404 for no such customer (another cook's too); 409 for a Telegram customer.</summary>
+    private static ProblemHttpResult CustomerNotFound() => CookProblems.NotFound("customer_not_found", "No such customer.");
+
+    /// <summary>404 for no such customer (another cook's or an erased one too); 409 for a Telegram customer.</summary>
     private static async Task<(bool Found, ProblemHttpResult? Problem)> ManagedProfileAsync(
         PreppaDbContext db, long id, CancellationToken cancellationToken)
     {
-        var telegram = await db.CookCustomers.Where(customer => customer.Id == id)
+        var telegram = await db.CookCustomers.Kept().Where(customer => customer.Id == id)
             .Select(customer => new { customer.User.TelegramUserId })
             .SingleOrDefaultAsync(cancellationToken);
         return telegram switch
         {
-            null => (false, CookProblems.NotFound("customer_not_found", "No such customer.")),
+            null => (false, CustomerNotFound()),
             { TelegramUserId: not null } => (true, CookProblems.Conflict(
                 "customer_manages_addresses", "This customer uses Telegram and keeps their own addresses.")),
             _ => (true, null),

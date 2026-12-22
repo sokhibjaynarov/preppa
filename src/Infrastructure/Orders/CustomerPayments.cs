@@ -8,6 +8,7 @@ using Preppa.Domain.Orders;
 using Preppa.Domain.Platform;
 using Preppa.Infrastructure.Audit;
 using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Users;
 
 namespace Preppa.Infrastructure.Orders;
 
@@ -107,7 +108,7 @@ public sealed class CustomerPayments(PreppaDbContext db, TimeProvider clock)
             return CustomerPaymentResult.Fail(CustomerPaymentError.InvalidNote);
         }
 
-        if (!await db.CookCustomers.AnyAsync(customer => customer.Id == cookCustomerId, cancellationToken))
+        if (!await db.CookCustomers.Kept().AnyAsync(customer => customer.Id == cookCustomerId, cancellationToken))
         {
             return CustomerPaymentResult.Fail(CustomerPaymentError.NotFound);
         }

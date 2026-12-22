@@ -442,12 +442,14 @@ public sealed class ImpersonationTests(ApiPostgresFixture fixture)
         var personal = await PersonalAddressesAsync(cookId);
 
         // Plan decision 3 (with step 13's courier link, made or revoked: ImpersonationCourierTests), the g_ group-attach
-        // link (review ruling), a personal address the admin cannot see (review ruling on Task 3) and step 16's receipt image.
+        // link (review ruling), a personal address the admin cannot see (review ruling on Task 3), step 16's receipt image and
+        // the erasure of a phone customer's data, which cannot be undone.
         Assert.Equal(
             [
                 "GET /api/cook/group-link/", "GET /api/cook/location-request", "GET /api/cook/orders/{id:long}/receipts/{receiptId:long}/image",
                 "POST /api/cook/courier-links/{id:long}/revoke",
                 "POST /api/cook/customers/{id:long}/addresses", "POST /api/cook/customers/{id:long}/addresses/{addressId:long}/deactivate",
+                "POST /api/cook/customers/{id:long}/forget",
                 "POST /api/cook/group-link/rotate", "POST /api/cook/location-request",
                 "POST /api/cook/menus/{id:long}/courier-links", "PUT /api/cook/customers/{id:long}/addresses/{addressId:long}",
             ],
@@ -459,8 +461,9 @@ public sealed class ImpersonationTests(ApiPostgresFixture fixture)
                 Assert.Contains(route, mapped); // a renamed route must not drop out of the list unnoticed
                 var method = route[..route.IndexOf(' ', StringComparison.Ordinal)];
                 var addressRoute = route.Contains("/addresses", StringComparison.Ordinal);
+                var phoneCustomerRoute = addressRoute || route.EndsWith("/forget", StringComparison.Ordinal);
                 var path = route[(method.Length + 1)..]
-                    .Replace("{id:long}", (addressRoute ? phoneCustomerId : customer.ProfileId!.Value).ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
+                    .Replace("{id:long}", (phoneCustomerRoute ? phoneCustomerId : customer.ProfileId!.Value).ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
                     .Replace("{addressId:long}", homeId.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
                     .Replace("{receiptId:long}", "1", StringComparison.Ordinal); // the gate refuses before any lookup
                 object? body = method == "GET" ? null
@@ -478,6 +481,8 @@ public sealed class ImpersonationTests(ApiPostgresFixture fixture)
             request => request.UserId == owner.UserId || request.UserId == support.UserId, Ct)));
         Assert.Equal(linkTokens, await GroupLinkTokensAsync(cookId));
         Assert.Equal(personal, await PersonalAddressesAsync(cookId));
+        Assert.Equal("Aziza", await WithDbAsync(Services, db => db.CookCustomers.IgnoreQueryFilters()
+            .Where(row => row.Id == phoneCustomerId).Select(row => row.User.FirstName).SingleAsync(Ct)));
 
         // The cook's own request does create the link token, so the check above is not empty.
         Assert.Equal(HttpStatusCode.OK, (await Api.GetAsync(CustomerApi.CookToken(Services, world.Cook), "/api/cook/group-link")).Status);

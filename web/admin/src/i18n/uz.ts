@@ -587,6 +587,7 @@ export const uz = {
   'audit.action.courier_payment_rejected': 'Kuryer naqdi rad etildi',
   'audit.action.courier_payment_dropped': 'Kuryer naqdi o‘chirildi (buyurtma bekor qilindi)',
   'audit.action.credit_limit_changed': 'Kredit limiti o‘zgardi',
+  'audit.action.customer.forgotten': "Mijoz ma'lumoti o'chirildi",
   'audit.action.customer.profile_merged': 'Mijoz profillari birlashtirildi',
   'audit.action.impersonation.start': 'Oshpaz nomidan kirish boshlandi',
   'audit.action.impersonation.end': 'Oshpaz nomidan kirish tugadi',

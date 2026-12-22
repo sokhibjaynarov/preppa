@@ -13,6 +13,7 @@ using Preppa.Domain.Orders;
 using Preppa.Domain.Platform;
 using Preppa.Infrastructure.Orders;
 using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Users;
 
 namespace Preppa.Api.Cooks;
 
@@ -93,7 +94,7 @@ public static class CookCustomerDebtEndpoints
             .Select(customer => new
             {
                 customer.Id, customer.UserId, customer.User.FirstName, customer.User.Phone, customer.DefaultAddressId,
-                customer.User.TelegramUserId, customer.CanMessage, Deleted = customer.User.DeletedAt != null,
+                customer.User.TelegramUserId, customer.CanMessage,
             })
             .ToListAsync(cancellationToken);
         var addressNames = await AddressNamesAsync(db, rows.Select(row => row.DefaultAddressId), viewer, cancellationToken);
@@ -104,7 +105,7 @@ public static class CookCustomerDebtEndpoints
             return new CookCustomerListItem(
                 row.Id, row.UserId, row.FirstName, viewer.Phone(row.Phone), row.DefaultAddressId, row.TelegramUserId == null,
                 debt.Total, debt.LedgerBalance,
-                hasBot && row.CanMessage && row.TelegramUserId != null && !row.Deleted,
+                hasBot && row.CanMessage && row.TelegramUserId != null,
                 row.DefaultAddressId is long addressId ? addressNames.GetValueOrDefault(addressId) : null,
                 orders.OrderCount, orders.LastOrderDate);
         });
@@ -142,11 +143,10 @@ public static class CookCustomerDebtEndpoints
 
     internal static async Task<CustomerDebtDetail?> LoadAsync(PreppaDbContext db, long id, CookViewer viewer, CancellationToken cancellationToken)
     {
-        var customer = await db.CookCustomers.AsNoTracking().Where(row => row.Id == id)
+        var customer = await db.CookCustomers.AsNoTracking().Kept().Where(row => row.Id == id)
             .Select(row => new
             {
                 row.Id, row.User.FirstName, row.User.Phone, row.User.TelegramUserId, row.CanMessage, row.DefaultAddressId,
-                Deleted = row.User.DeletedAt != null,
             })
             .SingleOrDefaultAsync(cancellationToken);
         if (customer is null)
@@ -168,7 +168,7 @@ public static class CookCustomerDebtEndpoints
             .Where(address => address.Kind == AddressKind.Personal && address.CookCustomerId == id && address.Active)
             .OrderBy(address => address.Name).ThenBy(address => address.Id)
             .ToListAsync(cancellationToken);
-        var canMessage = customer.CanMessage && customer.TelegramUserId != null && !customer.Deleted && await HasActiveBotAsync(db, cancellationToken);
+        var canMessage = customer.CanMessage && customer.TelegramUserId != null && await HasActiveBotAsync(db, cancellationToken);
 
         return new CustomerDebtDetail(
             customer.Id, customer.FirstName, viewer.Phone(customer.Phone), customer.TelegramUserId == null, canMessage,

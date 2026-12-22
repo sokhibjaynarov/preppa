@@ -244,6 +244,7 @@ export const en: Record<MessageKey, string> = {
   code_customer_not_found: 'Customer not found',
   code_customer_forgotten: "This customer's data was deleted: their orders are only history",
   code_forget_blocked: "The data can't be deleted yet: something is still open",
+  code_customer_has_telegram: 'This customer uses Telegram: they delete their data themselves (Profile → Delete my data)',
   addressLabel: 'Address',
   customerAddress: "Customer's address",
   qtyLabel: '{name} quantity',

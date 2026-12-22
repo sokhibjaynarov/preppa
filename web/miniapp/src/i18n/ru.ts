@@ -244,6 +244,7 @@ export const ru: Record<MessageKey, string> = {
   code_customer_not_found: 'Клиент не найден',
   code_customer_forgotten: 'Данные этого клиента удалены: его заказы остались только в истории',
   code_forget_blocked: 'Пока удалить данные нельзя: сначала нужно завершить открытые дела',
+  code_customer_has_telegram: 'Этот клиент пользуется Telegram: свои данные он удаляет сам (Профиль → Удалить мои данные)',
   addressLabel: 'Адрес',
   customerAddress: 'Адрес клиента',
   qtyLabel: '{name}: количество',

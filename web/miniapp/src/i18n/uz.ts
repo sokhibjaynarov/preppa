@@ -242,6 +242,7 @@ export const uz = {
   code_customer_not_found: 'Mijoz topilmadi',
   code_customer_forgotten: "Bu mijozning ma'lumoti o'chirilgan: buyurtmasi faqat tarixda qoladi",
   code_forget_blocked: "Ma'lumotni hozircha o'chirib bo'lmaydi: avval ochiq ishlar yakunlanishi kerak",
+  code_customer_has_telegram: "Bu mijoz Telegram'dan foydalanadi: ma'lumotini o'zi o'chiradi (Profil → Ma'lumotlarimni o'chirish)",
   addressLabel: 'Manzil',
   customerAddress: 'Mijozning manzili',
   qtyLabel: '{name} soni',
