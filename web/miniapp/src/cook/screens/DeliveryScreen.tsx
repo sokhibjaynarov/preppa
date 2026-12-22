@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { DeliveryMode, DeliveryPoint, DeliveryTerms, DeliveryTermsInput } from '../../api/types.ts'
 import { customerView, summaryLines } from '../../delivery/terms.ts'
 import { money } from '../../format.ts'
@@ -10,6 +10,7 @@ import { Check, ErrorText, Field, FieldProblem, FieldRow, Loading, SaveBar, Scre
 import { kmProblem, numberProblem, toKm } from '../../ui/checks.ts'
 import { fieldRefusal } from '../../ui/fieldRefusal.ts'
 import { useFormCheck } from '../../ui/formCheck.ts'
+import { clearDraft, peekDraft, saveDraft } from '../../ui/formDraft.ts'
 import { toNumber } from '../../ui/helpers.ts'
 import { useImpersonation } from '../impersonation.ts'
 import { limits } from '../limits.ts'
@@ -22,6 +23,53 @@ const modes: DeliveryMode[] = ['free', 'fixed', 'distance', 'taxi']
 const digits = (value: number | null) => (value === null ? '' : String(value))
 const kmText = (value: number | null) => (value === null ? '' : String(value))
 const text = (value: string) => value.trim() || null
+
+type Point = 'kitchen' | 'pickup'
+
+/** Everything typed into the form, as it is kept while the bot's chat is open. */
+type Typed = {
+  mode: DeliveryMode
+  fixedFee: string
+  baseFee: string
+  perKm: string
+  radius: string
+  kitchen: DeliveryPoint | null
+  freeOn: boolean
+  freeSum: string
+  freePortions: string
+  freeKm: string
+  pickupOn: boolean
+  pickupText: string
+  landmark: string
+  note: string
+  pointOn: boolean
+  pickupPoint: DeliveryPoint | null
+  asked?: Point
+}
+
+/** The form as the saved terms fill it. */
+function typedFrom(terms: DeliveryTerms): Typed {
+  // A fee never saved on purpose shows as an empty field (0 would read as "free"): also the fee of a way never chosen.
+  const fee = (value: number, of: DeliveryMode) => (value !== 0 || (terms.configured && terms.mode === of) ? String(value) : '')
+  return {
+    mode: terms.mode,
+    fixedFee: fee(terms.fixedFee, 'fixed'),
+    baseFee: fee(terms.baseFee, 'distance'),
+    perKm: fee(terms.perKmFee, 'distance'),
+    radius: kmText(terms.maxRadiusKm),
+    kitchen: terms.kitchen,
+    freeOn: terms.freeFromSubtotal !== null || terms.freeFromPortions !== null || terms.freeWithinKm !== null,
+    freeSum: digits(terms.freeFromSubtotal),
+    freePortions: digits(terms.freeFromPortions),
+    freeKm: kmText(terms.freeWithinKm),
+    pickupOn: terms.pickup.enabled,
+    pickupText: terms.pickup.text ?? '',
+    landmark: terms.pickup.landmark ?? '',
+    note: terms.pickup.note ?? '',
+    pointOn: terms.pickup.point !== null,
+    pickupPoint: terms.pickup.point,
+  }
+}
 
 /** The four ways as cards (K1/K2): a radio with its title and a one-line hint. */
 function ModeCards({ value, onChange }: { value: DeliveryMode; onChange: (mode: DeliveryMode) => void }) {
@@ -49,24 +97,45 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
   const api = useApi()
   // The bot fallback messages the cook's own chat, not the admin acting as the cook.
   const impersonating = useImpersonation() !== null
-  // A fee never saved on purpose shows as an empty field (0 would read as "free"): also the fee of a way never chosen.
-  const fee = (value: number, of: DeliveryMode) => (value !== 0 || (initial.configured && initial.mode === of) ? String(value) : '')
-  const [mode, setMode] = useState(initial.mode)
-  const [fixedFee, setFixedFee] = useState(fee(initial.fixedFee, 'fixed'))
-  const [baseFee, setBaseFee] = useState(fee(initial.baseFee, 'distance'))
-  const [perKm, setPerKm] = useState(fee(initial.perKmFee, 'distance'))
-  const [radius, setRadius] = useState(kmText(initial.maxRadiusKm))
-  const [kitchen, setKitchen] = useState<DeliveryPoint | null>(initial.kitchen)
-  const [freeOn, setFreeOn] = useState(initial.freeFromSubtotal !== null || initial.freeFromPortions !== null || initial.freeWithinKm !== null)
-  const [freeSum, setFreeSum] = useState(digits(initial.freeFromSubtotal))
-  const [freePortions, setFreePortions] = useState(digits(initial.freeFromPortions))
-  const [freeKm, setFreeKm] = useState(kmText(initial.freeWithinKm))
-  const [pickupOn, setPickupOn] = useState(initial.pickup.enabled)
-  const [pickupText, setPickupText] = useState(initial.pickup.text ?? '')
-  const [landmark, setLandmark] = useState(initial.pickup.landmark ?? '')
-  const [note, setNote] = useState(initial.pickup.note ?? '')
-  const [pointOn, setPointOn] = useState(initial.pickup.point !== null)
-  const [pickupPoint, setPickupPoint] = useState<DeliveryPoint | null>(initial.pickup.point)
+  // Typing saved before the bot's chat opened (the map fallback) comes back, once.
+  const [draft] = useState(() => peekDraft('delivery'))
+  useEffect(() => {
+    if (draft) clearDraft('delivery')
+  }, [draft])
+  const [start] = useState<Typed>(() => (draft ? (JSON.parse(draft.values.form!) as Typed) : typedFrom(initial)))
+  const [mode, setMode] = useState(start.mode)
+  const [fixedFee, setFixedFee] = useState(start.fixedFee)
+  const [baseFee, setBaseFee] = useState(start.baseFee)
+  const [perKm, setPerKm] = useState(start.perKm)
+  const [radius, setRadius] = useState(start.radius)
+  const [kitchen, setKitchen] = useState(start.kitchen)
+  const [freeOn, setFreeOn] = useState(start.freeOn)
+  const [freeSum, setFreeSum] = useState(start.freeSum)
+  const [freePortions, setFreePortions] = useState(start.freePortions)
+  const [freeKm, setFreeKm] = useState(start.freeKm)
+  const [pickupOn, setPickupOn] = useState(start.pickupOn)
+  const [pickupText, setPickupText] = useState(start.pickupText)
+  const [landmark, setLandmark] = useState(start.landmark)
+  const [note, setNote] = useState(start.note)
+  const [pointOn, setPointOn] = useState(start.pointOn)
+  const [pickupPoint, setPickupPoint] = useState(start.pickupPoint)
+
+  // Which of the two points was asked for through the bot: the other map's fallback must not take it too.
+  const asked = useRef(start.asked)
+  const fromBot = (which: Point, set: (point: DeliveryPoint) => void) => ({
+    beforeOpen: () => {
+      asked.current = which
+      const typed: Typed = {
+        mode, fixedFee, baseFee, perKm, radius, kitchen, freeOn, freeSum, freePortions, freeKm, pickupOn, pickupText, landmark, note, pointOn, pickupPoint, asked: which,
+      }
+      clearDraft('cook')
+      saveDraft('delivery', null, { form: JSON.stringify(typed) })
+    },
+    onPoint: (point: DeliveryPoint) => {
+      if (asked.current === undefined || asked.current === which) set(point)
+    },
+  })
+
   const conditions = mode !== 'free' && freeOn
   // The fee of a way that is not chosen is not on the screen: it keeps what was saved unless a good one was typed.
   const feeToSend = (typed: string, saved: number) => {
@@ -86,7 +155,7 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
     pickup: { enabled: pickupOn, text: text(pickupText), landmark: text(landmark), note: text(note), point: pickupOn && pointOn ? pickupPoint : null },
   }
 
-  const save = useSave(() => api.put<DeliveryTerms>('/api/cook/delivery', input), [keys.delivery, keys.start])
+  const save = useSave(() => api.put<DeliveryTerms>('/api/cook/delivery', input), [keys.delivery, keys.start], () => clearDraft('delivery'))
   const feeProblem = (shown: boolean, typed: string, max: number) =>
     shown ? numberProblem(toNumber(typed), { max, required: t('priceRequired') }) : null
   const noCondition = input.freeFromSubtotal === null && input.freeFromPortions === null && input.freeWithinKm === null
@@ -130,7 +199,7 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
       {mode === 'distance' && (
         <Section title={t('deliveryMode_distance')}>
           <p className="mb-2 text-sm text-tg-hint">{t('deliveryKitchenHint')}</p>
-          <MapPicker api={api} value={kitchen} onChange={setKitchen} fallback={fallback ?? <CookLocationFallback onPoint={setKitchen} beforeOpen={() => undefined} />} />
+          <MapPicker api={api} value={kitchen} onChange={setKitchen} fallback={fallback ?? <CookLocationFallback {...fromBot('kitchen', setKitchen)} />} />
           <FieldProblem text={check.problem('kitchen') ?? refused('kitchen')} />
           <p className="mb-3 flex items-center gap-1.5 text-[13px] text-tg-hint">
             <Icon name="location" size={16} />
@@ -185,7 +254,7 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
             />
             {pointOn ? (
               <div className="mt-2">
-                <MapPicker api={api} value={pickupPoint} onChange={setPickupPoint} fallback={fallback ?? <CookLocationFallback onPoint={setPickupPoint} beforeOpen={() => undefined} />} />
+                <MapPicker api={api} value={pickupPoint} onChange={setPickupPoint} fallback={fallback ?? <CookLocationFallback {...fromBot('pickup', setPickupPoint)} />} />
               </div>
             ) : (
               <p className="mt-1 text-[13px] text-tg-hint">{t('deliveryPickupNoPoint')}</p>

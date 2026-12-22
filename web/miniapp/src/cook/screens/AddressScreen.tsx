@@ -106,7 +106,11 @@ function AddressForm({ address }: { address?: Address }) {
               <p className="text-sm text-tg-hint">{t('code_impersonation_not_allowed')}</p>
             ) : (
               // Plan decision 7: an old phone without a map still saves a shared address, through the cook's own bot.
-              <CookLocationFallback onPoint={setPoint} beforeOpen={() => saveDraft('cook', address?.id ?? null, values)} />
+              <CookLocationFallback onPoint={setPoint} beforeOpen={() => {
+                  // One form is left at a time: the app comes back to this one.
+                  clearDraft('delivery')
+                  saveDraft('cook', address?.id ?? null, values)
+                }} />
             )
           }
         />

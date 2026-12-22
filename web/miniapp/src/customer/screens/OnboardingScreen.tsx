@@ -76,6 +76,12 @@ function PhoneStep({ me, onPoll }: { me: CustomerMe; onPoll: (polling: boolean) 
   )
 }
 
+/** Waiting for `/me` to show the next step; when it failed, the error with a retry instead of a loader for ever. */
+function Waiting() {
+  const me = useMe()
+  return me.error ? <CustomerError error={me.error} onRetry={() => void me.refetch()} /> : <Loading />
+}
+
 /** Creates the customer's profile at this cook, once the phone is verified (never before: SPEC "Mijoz profillari"). */
 function ProfileStep() {
   const { api } = useCustomerSession()
@@ -88,7 +94,7 @@ function ProfileStep() {
   }, [create])
 
   if (create.error) return <CustomerError error={create.error} onRetry={() => create.mutate(undefined)} />
-  return <Loading />
+  return create.isSuccess ? <Waiting /> : <Loading />
 }
 
 /** `requestWriteAccess`, so the bot can tell the customer about their order; asked once per session, may be skipped. */
@@ -188,9 +194,9 @@ export function OnboardingScreen({ menuId }: { menuId: number }) {
   else if (!data.phoneVerified) step = <PhoneStep me={data} onPoll={setPolling} />
   else if (!data.profile) step = <ProfileStep />
   else if (!address && !addressDone && !pickupOnly) step = <AddressStep onDone={finishAddress} onPickup={pickupOffered ? choosePickup : null} />
-  else if (!address && !pickupOnly) step = <Loading />
+  else if (!address && !pickupOnly) step = <Waiting />
   else if (!writeAsked && !data.profile.canMessage) step = <WriteAccessStep onDone={finishWrite} />
-  else step = <Loading />
+  else step = <Waiting />
 
   // The phone and the address are two screens to the customer: with the key, the second one takes the focus as well.
   return (
