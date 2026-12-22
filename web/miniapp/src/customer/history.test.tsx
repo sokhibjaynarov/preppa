@@ -1,7 +1,8 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import type { CustomerBalance } from '../api/customerTypes.ts'
+import { ApiError, NetworkError } from '../api/client.ts'
+import type { CustomerBalance, CustomerMenuDays } from '../api/customerTypes.ts'
 import { customerMenu, customerOrder, deliveryTerms, me, menuDay, menuDays } from '../test/customerFixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCustomer } from '../test/renderCustomer.tsx'
@@ -72,5 +73,100 @@ describe('customer history and balance', () => {
     await user.click(await screen.findByRole('button', { name: /Buyurtma berish/ }))
     await screen.findByRole('heading', { name: 'Savat' })
     expect(screen.getByText('Olib ketish: bepul')).toBeInTheDocument()
+  })
+})
+
+describe('"Takrorlash" says what happened', () => {
+  const older = customerOrder({ ...yesterday, id: 29, menuDate: '2026-12-03' })
+  function history(overrides: Record<string, unknown> = {}) {
+    return fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/orders?limit=20': { orders: [yesterday, older], nextBefore: null },
+      'GET /api/customer/balance': { debt: 0, card: null },
+      'GET /api/customer/menus/available': menuDays([menuDay({ id: 5, date: '2026-12-05' })]),
+      'GET /api/customer/menus/5': customerMenu(),
+      ...overrides,
+    })
+  }
+  const repeat = async (user: ReturnType<typeof userEvent.setup>, row = 0) => {
+    await user.click((await screen.findAllByRole('button', { name: 'Takrorlash' }))[row]!)
+  }
+  const row = (date: string) => screen.getByRole('button', { name: new RegExp(`^${date}`) }).closest('li')!
+
+  it('names the dishes and portions that did not fit, on the menu screen it opens', async () => {
+    const user = userEvent.setup()
+    const { api } = history({
+      'GET /api/customer/orders?limit=20': {
+        orders: [{ ...yesterday, items: [{ ...yesterday.items[0]!, qty: 5 }, yesterday.items[1]!] }],
+        nextBefore: null,
+      },
+    })
+    renderCustomer(api, { page: 'orders', menuId: null })
+
+    await repeat(user)
+
+    // Three portions of Plov are left, Manti is not on the menu.
+    expect(await screen.findByRole('button', { name: "Buyurtma berish — 90 000 so'm" })).toBeInTheDocument()
+    expect(screen.getByText("Savatga qo'shilmadi: Plov × 2, Manti × 1. Menyuda yo'q yoki porsiyasi yetmadi.")).toBeInTheDocument()
+
+    // It belongs to this visit: the tab opens a clean menu.
+    await user.click(screen.getByRole('button', { name: 'Menyu' }))
+    expect(screen.queryByText(/Savatga qo'shilmadi/)).not.toBeInTheDocument()
+  })
+
+  it('says nothing when everything fits', async () => {
+    const user = userEvent.setup()
+    const { api } = history({ 'GET /api/customer/orders?limit=20': { orders: [{ ...yesterday, items: [yesterday.items[0]!] }], nextBefore: null } })
+    renderCustomer(api, { page: 'orders', menuId: null })
+
+    await repeat(user)
+
+    expect(await screen.findByRole('button', { name: "Buyurtma berish — 60 000 so'm" })).toBeInTheDocument()
+    expect(screen.queryByText(/Savatga qo'shilmadi/)).not.toBeInTheDocument()
+  })
+
+  it('a lost connection is said as such, under that order, with a retry', async () => {
+    const user = userEvent.setup()
+    let online = false
+    const { api } = history({
+      'GET /api/customer/menus/available': (): CustomerMenuDays => {
+        if (!online) throw new NetworkError()
+        return menuDays([menuDay({ id: 5, date: '2026-12-05' })])
+      },
+    })
+    renderCustomer(api, { page: 'orders', menuId: null })
+
+    await repeat(user, 1)
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent("Server bilan aloqa yo'q")
+    expect(row('03.12.2026')).toContainElement(alert)
+    expect(screen.queryByText("Bugungi menyu yo'q")).not.toBeInTheDocument()
+
+    online = true
+    await user.click(within(alert).getByRole('button', { name: 'Qaytadan urinish' }))
+    expect(await screen.findByRole('button', { name: "Buyurtma berish — 60 000 so'm" })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['no day has a menu', { 'GET /api/customer/menus/available': menuDays([]) }],
+    [
+      'the menu is gone by then',
+      {
+        'GET /api/customer/menus/5': () => {
+          throw new ApiError(404, {})
+        },
+      },
+    ],
+  ])('"Bugungi menyu yo\'q" only when the server says so: %s', async (_, overrides) => {
+    const user = userEvent.setup()
+    const { api } = history(overrides)
+    renderCustomer(api, { page: 'orders', menuId: null })
+
+    await repeat(user)
+
+    const note = await screen.findByText("Bugungi menyu yo'q")
+    expect(row('04.12.2026')).toContainElement(note)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

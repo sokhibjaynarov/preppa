@@ -34,7 +34,7 @@ const tabIcons: Record<CustomerTab, IconName> = { menu: 'dish', orders: 'receipt
 function screenFor(route: CustomerRoute) {
   switch (route.name) {
     case 'menu':
-      return <MenuScreen menuId={route.menuId ?? null} editOrderId={route.editOrderId} notice={route.notice} />
+      return <MenuScreen menuId={route.menuId ?? null} editOrderId={route.editOrderId} notice={route.notice} notRepeated={route.notRepeated} />
     case 'onboarding':
       return <OnboardingScreen menuId={route.menuId} />
     case 'dishes':

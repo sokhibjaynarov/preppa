@@ -4,12 +4,13 @@ import type { CustomerMenu, CustomerMenuDays, CustomerOrder } from '../../api/cu
 import { date, money } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { copyText } from '../../ui/copy.ts'
+import { isGone } from '../../ui/helpers.ts'
 import { controlBox } from '../../ui/tokens.ts'
 import { Button, Empty, Loading, Screen, Section, Status } from '../../ui/ui.tsx'
 import { emptyCart, maxQty } from '../cart.ts'
 import { customerKeys, useBalance, useCustomerOrders } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
-import { LoadError } from '../ui.tsx'
+import { CustomerError, LoadError } from '../ui.tsx'
 
 /** "To'lanmagan" and "To'lash": what is still to pay; cash a courier already took counts as paid (owner, 2026-12-08). */
 function Balance() {
@@ -44,7 +45,10 @@ function Balance() {
   )
 }
 
-function OrderRow({ order, onRepeat, repeating }: { order: CustomerOrder; onRepeat: () => void; repeating: boolean }) {
+/** What "Takrorlash" came to when it opened no menu: an answer, or a failed call. Shown under that order. */
+type Outcome = { orderId: number } & ({ note: string } | { error: unknown })
+
+function OrderRow({ order, onRepeat, repeating, outcome }: { order: CustomerOrder; onRepeat: () => void; repeating: boolean; outcome: Outcome | null }) {
   const navigation = useCustomerNavigation()
   return (
     <li className="py-1">
@@ -62,6 +66,8 @@ function OrderRow({ order, onRepeat, repeating }: { order: CustomerOrder; onRepe
           {t('custRepeat')}
         </Button>
       )}
+      <Status text={outcome && 'note' in outcome ? outcome.note : null} />
+      {outcome && 'error' in outcome && <CustomerError error={outcome.error} onRetry={onRepeat} />}
     </li>
   )
 }
@@ -71,7 +77,7 @@ export function HistoryScreen() {
   const { api, carts, preview } = useCustomerSession()
   const navigation = useCustomerNavigation()
   const orders = useCustomerOrders(!preview)
-  const [repeatNote, setRepeatNote] = useState<string | null>(null)
+  const [outcome, setOutcome] = useState<Outcome | null>(null)
   const [repeating, setRepeating] = useState<number | null>(null)
 
   const client = useQueryClient()
@@ -79,8 +85,9 @@ export function HistoryScreen() {
   // "Takrorlash": the same dishes from the first day still taking orders (today, else tomorrow's...) without an order of
   // the customer's yet, else the first one taking orders; where they are still available.
   const repeat = async (order: CustomerOrder) => {
+    const say = (note: string) => setOutcome({ orderId: order.id, note })
     setRepeating(order.id)
-    setRepeatNote(null)
+    setOutcome(null)
     try {
       const days = await client.fetchQuery({
         queryKey: customerKeys.menuDays,
@@ -90,18 +97,18 @@ export function HistoryScreen() {
       const open = days.menus.filter((day) => day.acceptingOrders)
       const target = open.find((day) => day.myOrderId === null) ?? open[0]
       if (!target) {
-        setRepeatNote(days.menus.length > 0 ? t('acceptClosed') : t('noMenuToday'))
+        say(days.menus.length > 0 ? t('acceptClosed') : t('noMenuToday'))
         return
       }
 
       const menu = await api.get<CustomerMenu>(`/api/customer/menus/${target.id}`)
       if (!menu.acceptingOrders) {
-        setRepeatNote(t('acceptClosed'))
+        say(t('acceptClosed'))
         return
       }
 
       const lines: Record<string, number> = {}
-      let skipped = false
+      const skipped: string[] = []
       for (const line of order.items) {
         // A set by its set id, a dish by its dish id among dishes on sale alone (a set row has no dish id).
         const item = menu.items.find((candidate) =>
@@ -109,11 +116,11 @@ export function HistoryScreen() {
         )
         const qty = item ? Math.min(line.qty, maxQty(emptyCart, item)) : 0
         if (item && qty > 0) lines[String(item.id)] = qty
-        if (qty < line.qty) skipped = true
+        if (qty < line.qty) skipped.push(t('dishQty', { name: line.name, qty: String(line.qty - qty) }))
       }
 
       if (Object.keys(lines).length === 0) {
-        setRepeatNote(t('custRepeatNothing'))
+        say(t('custRepeatNothing'))
         return
       }
 
@@ -121,10 +128,11 @@ export function HistoryScreen() {
       // The way the last order came (step 19): pickup again if it was picked up, else delivery.
       carts.set(menu.id, { ...emptyCart, paymentMethod: current.paymentMethod, lines, pickup: order.fulfillment === 'pickup' ? true : null })
       navigation.tab('menu')
-      navigation.replace({ name: 'menu', menuId: menu.id })
-      if (skipped) setRepeatNote(t('custRepeatPartial'))
-    } catch {
-      setRepeatNote(t('noMenuToday'))
+      // The menu screen says what is missing: this one is gone by then.
+      navigation.replace({ name: 'menu', menuId: menu.id, notRepeated: skipped.length > 0 ? skipped.join(', ') : undefined })
+    } catch (error) {
+      if (isGone(error)) say(t('noMenuToday'))
+      else setOutcome({ orderId: order.id, error })
     } finally {
       setRepeating(null)
     }
@@ -142,14 +150,19 @@ export function HistoryScreen() {
   return (
     <Screen title={t('custOrdersTitle')}>
       <Balance />
-      <Status text={repeatNote} />
       <Section title={t('custHistoryTitle')} labelled>
         {orders.isPending && <Loading />}
         <LoadError query={orders} />
         {orders.data && list.length === 0 && <Empty text={t('custNoOrders')} />}
         <ul className="divide-y divide-tg-line">
           {list.map((order) => (
-            <OrderRow key={order.id} order={order} repeating={repeating === order.id} onRepeat={() => void repeat(order)} />
+            <OrderRow
+              key={order.id}
+              order={order}
+              repeating={repeating === order.id}
+              onRepeat={() => void repeat(order)}
+              outcome={outcome?.orderId === order.id ? outcome : null}
+            />
           ))}
         </ul>
         {orders.hasNextPage && (

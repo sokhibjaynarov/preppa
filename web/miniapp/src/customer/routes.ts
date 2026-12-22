@@ -6,8 +6,8 @@ import type { CustomerLaunch } from './launch.ts'
 
 /** Screens of the customer app. Tabs are the roots; the rest is pushed on top. */
 export type CustomerRoute =
-  /** Without `menuId`: the standard day (see `MenuScreen`). */
-  | { name: 'menu'; menuId?: number | null; editOrderId?: number; notice?: 'already_ordered' }
+  /** Without `menuId`: the standard day (see `MenuScreen`). `notRepeated`: what "Takrorlash" could not put in the cart. */
+  | { name: 'menu'; menuId?: number | null; editOrderId?: number; notice?: 'already_ordered'; notRepeated?: string }
   | { name: 'onboarding'; menuId: number }
   | { name: 'cart'; menuId: number }
   /** "Barcha taomlar": the cook's catalog, read-only. */

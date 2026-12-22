@@ -30,7 +30,8 @@ type MenuBodyProps = {
   menu: CustomerMenu
   me: CustomerMe | undefined
   editOrderId?: number
-  notice?: 'already_ordered'
+  /** Why this menu opened, or what "Takrorlash" could not put in the cart. */
+  notice: string | null
   /** The way out of a closed menu: the button to a day still taking orders. */
   wayOut?: ReactNode
 }
@@ -94,6 +95,7 @@ function MenuBody({ menu, me, editOrderId, notice, wayOut }: MenuBodyProps) {
           <Icon name="chevron" size={16} />
         </Button>
       </div>
+      <Status text={notice} />
       <Hero
         label={menu.acceptingOrders && left ? t('deadlineLeftLabel') : undefined}
         value={<span aria-live="off">{menu.acceptingOrders && left ? left : t('acceptClosed')}</span>}
@@ -125,7 +127,6 @@ function MenuBody({ menu, me, editOrderId, notice, wayOut }: MenuBodyProps) {
         </section>
       )}
       <BonusBanner names={commonBonuses(menu.items)} />
-      <Status text={notice === 'already_ordered' ? t('custCode_already_ordered') : null} />
       {!menu.acceptingOrders && (
         <p role="status" className="mb-3 font-semibold">
           {t('custClosedNote')}
@@ -202,6 +203,8 @@ function menuTitle(day: string, today: string): string {
   return t('custMenuOtherDay', { date: formatPeriod('day', day, day) })
 }
 
+type MenuScreenProps = { menuId: number | null; editOrderId?: number; notice?: 'already_ordered'; notRepeated?: string }
+
 /** "Ertangi menyuga o'tish": out of a closed or missing menu, to a day still taking orders. */
 function OpenDayButton({ day, today }: { day: CustomerMenuDay; today: string }) {
   const navigation = useCustomerNavigation()
@@ -227,7 +230,7 @@ function OpenDayButton({ day, today }: { day: CustomerMenuDay; today: string }) 
  * takes orders, else the first day that does, else today's (also without the day list). An old button's menu is shown
  * too, closed, with its own chip and the way to an open day.
  */
-export function MenuScreen({ menuId, editOrderId, notice }: { menuId: number | null; editOrderId?: number; notice?: 'already_ordered' }) {
+export function MenuScreen({ menuId, editOrderId, notice, notRepeated }: MenuScreenProps) {
   const { launch } = useCustomerSession()
   const navigation = useCustomerNavigation()
   const days = useMenuDays()
@@ -291,7 +294,16 @@ export function MenuScreen({ menuId, editOrderId, notice }: { menuId: number | n
       ) : (
         <LoadError query={menu} />
       )}
-      {shown && <MenuBody key={shown.id} menu={shown} me={me.data} editOrderId={editOrderId} notice={notice} wayOut={wayOut} />}
+      {shown && (
+        <MenuBody
+          key={shown.id}
+          menu={shown}
+          me={me.data}
+          editOrderId={editOrderId}
+          notice={notice === 'already_ordered' ? t('custCode_already_ordered') : notRepeated ? t('custRepeatPartial', { items: notRepeated }) : null}
+          wayOut={wayOut}
+        />
+      )}
     </Screen>
   )
 }
