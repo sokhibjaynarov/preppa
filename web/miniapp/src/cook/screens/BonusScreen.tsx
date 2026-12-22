@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
+import type * as Api from '../../api/contract.generated.ts'
 import { ApiError } from '../../api/client.ts'
 import type { Bonus } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
@@ -36,7 +37,7 @@ function BonusForm({ bonus }: { bonus?: Bonus }) {
 
   const save = useSave(
     async () => {
-      const input = { name: name.trim() }
+      const input = { name: name.trim() } satisfies Api.BonusRequest
       const saved = bonus ? await api.put<Bonus>(`/api/cook/bonuses/${bonus.id}`, input) : await api.post<Bonus>('/api/cook/bonuses', input)
       if (bonus || !pending) return { saved, photoFailed: false }
       try {

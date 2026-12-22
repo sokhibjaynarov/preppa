@@ -51,4 +51,22 @@ describe('DateField', () => {
     const headers = screen.getAllByRole('columnheader').map((cell) => cell.textContent)
     expect(headers).toEqual(['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'])
   })
+
+  // Both locales start their week on Sunday or Monday by their own rules: the panel always starts on Monday.
+  it.each([
+    ['ru-RU', /^пн/i],
+    ['en-US', /^mo/i],
+  ])('starts the week on Monday in the %s panel too', async (locale, monday) => {
+    render(
+      <InternationalizationProvider locale={locale}>
+        <DateField label="Date" value="2026-12-16" onChange={() => undefined} />
+      </InternationalizationProvider>,
+    )
+
+    fireEvent.click(screen.getAllByRole('button', { name: /calendar|календар/i })[0]!)
+
+    const headers = await screen.findAllByRole('columnheader')
+    expect(headers).toHaveLength(7)
+    expect(headers[0]!.textContent).toMatch(monday)
+  })
 })

@@ -22,6 +22,13 @@ internal static class CookProblems
     public static ProblemHttpResult Conflict(string code, string title, params (string Key, object? Value)[] extra) =>
         Problem(StatusCodes.Status409Conflict, code, title, extra);
 
+    /// <summary>
+    /// The cook confirms the amount on the screen, and it is no longer the one to be written. <paramref name="amount"/>:
+    /// the current one, null when there is nothing left to confirm (the payment is gone).
+    /// </summary>
+    public static ProblemHttpResult AmountChanged(long? amount, params (string Key, object? Value)[] extra) =>
+        Conflict("amount_changed", "The amount changed: check it and confirm again.", [("amount", amount), .. extra]);
+
     public static ProblemHttpResult NotFound(string code, string title) =>
         Problem(StatusCodes.Status404NotFound, code, title);
 }

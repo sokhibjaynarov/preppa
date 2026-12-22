@@ -30,9 +30,17 @@ public sealed record UnpaidOrderView(long OrderId, long MenuId, DateOnly MenuDat
 
 public sealed record PaymentView(long Id, long Amount, PaymentMethod Method, string? Note, DateTimeOffset CreatedAt);
 
+/// <summary>Cash couriers took from the customer for orders of one menu, not confirmed yet: that menu's "Kuryer" screen confirms it.</summary>
+public sealed record PendingCourierMenuView(long MenuId, DateOnly MenuDate, long Amount);
+
 /// <summary>The customer card (SPEC "Oshpaz paneli" 8, step 10).</summary>
 /// <param name="Phone">Masked for a support admin acting as the cook (<see cref="CookViewer.Phone"/>).</param>
 /// <param name="Addresses">The customer's active personal addresses (<see cref="AddressView.ForCook"/>: hidden from an admin).</param>
+/// <param name="PendingCourierCash">
+/// Cash couriers took that the cook has not confirmed yet, still part of <paramref name="Debt"/>: the payment form warns
+/// about it, so that the same cash is not recorded twice.
+/// </param>
+/// <param name="PendingCourierMenus">The same sum by menu, the oldest first.</param>
 public sealed record CustomerDebtDetail(
     long Id,
     string FirstName,
@@ -46,7 +54,9 @@ public sealed record CustomerDebtDetail(
     DateOnly? LastOrderDate,
     List<UnpaidOrderView> UnpaidOrders,
     List<PaymentView> Payments,
-    List<PersonalAddressResponse> Addresses);
+    List<PersonalAddressResponse> Addresses,
+    long PendingCourierCash,
+    List<PendingCourierMenuView> PendingCourierMenus);
 
 /// <param name="Amount">Whole so'm; a fraction, exponent or string is refused by the JSON reader (400).</param>
 public sealed record RecordPaymentRequest(
@@ -164,6 +174,13 @@ public static class CookCustomerDebtEndpoints
             .Take(PaymentHistory)
             .Select(payment => new PaymentView(payment.Id, payment.Amount, payment.Method, payment.Note, payment.CreatedAt))
             .ToListAsync(cancellationToken);
+        var pending = await CustomerDebt.PendingCourierCash(db, id)
+            .Join(db.Orders, payment => payment.OrderId, order => order.Id, (payment, order) => new { order.MenuId, payment.Amount })
+            .Join(db.DailyMenus, row => row.MenuId, menu => menu.Id, (row, menu) => new { row.MenuId, menu.Date, row.Amount })
+            .GroupBy(row => new { row.Date, row.MenuId })
+            .OrderBy(menu => menu.Key.Date)
+            .Select(menu => new PendingCourierMenuView(menu.Key.MenuId, menu.Key.Date, menu.Sum(row => row.Amount)))
+            .ToListAsync(cancellationToken);
         var addresses = await db.Addresses.AsNoTracking()
             .Where(address => address.Kind == AddressKind.Personal && address.CookCustomerId == id && address.Active)
             .OrderBy(address => address.Name).ThenBy(address => address.Id)
@@ -175,7 +192,8 @@ public static class CookCustomerDebtEndpoints
             debt.Total, debt.LedgerBalance,
             customer.DefaultAddressId is long addressId ? addressNames.GetValueOrDefault(addressId) : null, orders.OrderCount, orders.LastOrderDate,
             unpaid.Select(order => new UnpaidOrderView(order.OrderId, order.MenuId, order.MenuDate, order.Total, order.Paid, order.Remaining)).ToList(),
-            payments, addresses.Select(address => AddressView.ForCook(address, viewer)).ToList());
+            payments, addresses.Select(address => AddressView.ForCook(address, viewer)).ToList(),
+            pending.Sum(menu => menu.Amount), pending);
     }
 
     internal static Task<bool> HasActiveBotAsync(PreppaDbContext db, CancellationToken cancellationToken) =>

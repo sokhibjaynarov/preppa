@@ -141,7 +141,16 @@ public static class CookHandoverEndpoints
             return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["expectedPhone"] = ["A phone number, e.g. +998901234567."] });
         }
 
-        var username = await platform.GetUsernameAsync(cancellationToken);
+        string username;
+        try
+        {
+            username = await platform.GetUsernameAsync(cancellationToken);
+        }
+        catch (BotCallFailedException)
+        {
+            return InviteEndpoints.TelegramDidNotAnswer();
+        }
+
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var hasOwner = await db.Database
             .SqlQuery<bool>($"SELECT owner_user_id IS NOT NULL AS \"Value\" FROM cooks WHERE id = {id} FOR NO KEY UPDATE")

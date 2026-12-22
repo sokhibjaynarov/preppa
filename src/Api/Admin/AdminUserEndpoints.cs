@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Preppa.Api.Auth;
 using Preppa.Domain.Platform;
@@ -140,7 +141,7 @@ public static class AdminUserEndpoints
         return new AdminUserList([.. rows.Select(row => new AdminUserDto(row.Id, row.FirstName, row.Username, row.Role, row.CreatedAt, row.UserId == self))]);
     }
 
-    private static async Task<IResult> ChangeRoleAsync(
+    private static async Task<Results<NoContent, NotFound, ValidationProblem>> ChangeRoleAsync(
         long id, AdminRoleRequest request, ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken)
     {
         if (!Enum.TryParse<AdminRole>(request.Role, ignoreCase: true, out var role) || !Enum.IsDefined(role) || request.Role!.All(char.IsAsciiDigit))
@@ -154,7 +155,8 @@ public static class AdminUserEndpoints
         return Respond(result, "role");
     }
 
-    private static async Task<IResult> RemoveAsync(long id, ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken)
+    private static async Task<Results<NoContent, NotFound, ValidationProblem>> RemoveAsync(
+        long id, ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var result = await AdminRoster.RemoveAsync(db, user.GetUserId(), id, cancellationToken);
@@ -162,7 +164,7 @@ public static class AdminUserEndpoints
         return Respond(result, "id");
     }
 
-    private static IResult Respond(AdminChange result, string field) => result switch
+    private static Results<NoContent, NotFound, ValidationProblem> Respond(AdminChange result, string field) => result switch
     {
         AdminChange.Done => TypedResults.NoContent(),
         AdminChange.NotFound => TypedResults.NotFound(),

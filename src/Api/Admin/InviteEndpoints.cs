@@ -103,7 +103,7 @@ public static class InviteEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<Results<Ok<InviteResponse>, BadRequest>> CreateAsync(
+    private static async Task<Results<Ok<InviteResponse>, BadRequest, ProblemHttpResult>> CreateAsync(
         CreateInviteRequest request,
         ClaimsPrincipal user,
         PreppaDbContext db,
@@ -117,11 +117,21 @@ public static class InviteEndpoints
             return TypedResults.BadRequest();
         }
 
+        // First of all: an invite whose link nobody got to see would stay open for a week.
+        string username;
+        try
+        {
+            username = await platform.GetUsernameAsync(cancellationToken);
+        }
+        catch (BotCallFailedException)
+        {
+            return TelegramDidNotAnswer();
+        }
+
         var now = time.GetUtcNow();
         var invite = new Invite
         {
             Type = type,
-
             Token = NewToken(),
             CreatedBy = user.GetUserId(),
             ExpiresAt = now + Lifetime,
@@ -139,9 +149,12 @@ public static class InviteEndpoints
         });
         await db.SaveChangesAsync(cancellationToken);
 
-        var link = Link(await platform.GetUsernameAsync(cancellationToken), type, invite.Token);
-        return TypedResults.Ok(new InviteResponse(invite.Id, type, link, invite.ExpiresAt));
+        return TypedResults.Ok(new InviteResponse(invite.Id, type, Link(username, type, invite.Token), invite.ExpiresAt));
     }
+
+    /// <summary>The platform bot's username is not known yet and Telegram does not tell it: nothing was written.</summary>
+    internal static ProblemHttpResult TelegramDidNotAnswer() =>
+        TypedResults.Problem(title: "Telegram did not answer.", statusCode: StatusCodes.Status502BadGateway);
 
     /// <summary>22 characters of base64url: with its prefix well inside Telegram's 64-character start parameter.</summary>
     internal static string NewToken() => Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(TokenBytes));

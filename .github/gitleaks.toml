@@ -1,0 +1,44 @@
+# What .github/scripts/secret-scan.sh (CI) takes for a secret: gitleaks' own rules and the two below, which cover what
+# those miss of deploy/.env. Tested by deploy/tests/secret-scan.sh.
+title = "Preppa"
+
+[extend]
+useDefault = true
+
+# gitleaks' own rule needs the word "telegram" closer than TELEGRAM_PLATFORM_BOT_TOKEN has it, and its general rule for
+# names like *_TOKEN takes no value with a colon.
+[[rules]]
+id = "preppa-telegram-bot-token"
+description = "Telegram bot token"
+regex = '''([0-9]{8,12}:A[A-Za-z0-9_-]{34})(?:[^A-Za-z0-9_-]|$)'''
+
+# Every key of the platform is made with "openssl rand -base64 32". gitleaks' general rule needs a name beside it, and
+# misses about one in twenty even then. Not "sha256-<hash>" of a Content-Security-Policy or a lock file.
+[[rules]]
+id = "preppa-32-byte-key"
+description = "32 random bytes in base64"
+regex = '''(?:^|[^A-Za-z0-9+/-])([A-Za-z0-9+/]{43}=)(?:[^A-Za-z0-9+/=]|$)'''
+entropy = 4
+
+# Values that are here on purpose and that production never uses. Values, never files or folders: a real key pasted
+# beside them must be found. A new test key needs no line when it says that it is one (its text starts with "test-").
+[[allowlists]]
+description = "Example, development and test values"
+regexes = [
+  # A text that starts with "test-" or "other-", as it is and in base64: the test projects' keys.
+  '''^(?:test|other)-[a-z0-9-]+$''',
+  '''^(?:dGVzdC1|b3RoZXIt)[A-Za-z0-9+/]+=*$''',
+  # src/Api/appsettings.Development.json (deploy/.env.example had the same two until 2026-12-03).
+  '''^tmOMTiGOpUcKGiRI5MdEI3A3dKyxMl9mWxCj89zo4XA=$''',
+  '''^XgQAyJfB0NnXJUnIlcEr4HL8YAIBuKKmenpmR2Rlp7s=$''',
+  # The tests' sample bot. Telegram gave this id away long ago, so no bot of the platform can have it.
+  '''^123456789:''',
+  # A database password in tests/Api.Tests/Cli/AppDatabaseRoleTests.cs.
+  '''^0123456789abcdef0123456789abcdef$''',
+  # The tests of the error reports (a session token whose signature says "this is a signature").
+  '''^eyJhbGciOiJIUzI1NiJ9\.eyJzdWIiOiI3MDAwMDAwMDAxIiwicm9sZSI6ImN1c3RvbWVyIn0\.dGhpcyBpcyBhIHNpZ25hdHVyZQ$''',
+  # tests/Infrastructure.Tests/Telegram/InitDataSignatureTests.cs: published in the tests of tma.js.
+  '''^c0881d6d547967540dcb06d7378a2c2b2c79a8f915ae70a4a37a8a04de0da32b$''',
+  # The landing page's analytics token in web/landing/tests/build/legal.test.ts.
+  '''^abcdefgh12345678$''',
+]

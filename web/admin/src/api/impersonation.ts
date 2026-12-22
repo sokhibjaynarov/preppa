@@ -5,7 +5,7 @@ export const MAX_REASON_LENGTH = 500
 
 export type ImpersonationRequest = { reason: string; write: boolean }
 
-type ImpersonationResponse = { url: string; expiresAt: string }
+export type ImpersonationResponse = { url: string; expiresAt: string }
 
 /**
  * "Oshpaz nomidan kirish": the session is started on the server (one-time code, audited), then the Mini App opens in

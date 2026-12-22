@@ -14,7 +14,6 @@ using Preppa.Infrastructure.Telegram;
 
 namespace Preppa.Api.Cooks;
 
-/// <param name="State"><c>active</c>, <c>expired</c> or <c>revoked</c>.</param>
 /// <param name="Url">
 /// The page to send the courier (<c>{MiniAppUrl}c/&lt;token&gt;</c>), only while the link works; only the cook gets it,
 /// never an admin acting as the cook (step 14: the token opens the personal stops and phones).
@@ -25,7 +24,7 @@ namespace Preppa.Api.Cooks;
 public sealed record CookCourierLinkResponse(
     long Id,
     string? CourierName,
-    string State,
+    CourierLinkState State,
     string? Url,
     long[] AddressIds,
     DateTimeOffset CreatedAt,
@@ -53,6 +52,18 @@ public sealed record CookCourierAddressResponse(long Id, AddressKind Kind, strin
 public sealed record CookCourierLinksResponse(IReadOnlyList<CookCourierAddressResponse> Addresses, IReadOnlyList<CookCourierLinkResponse> Links);
 
 public sealed record CreateCourierLinkRequest(string? CourierName, long[]? AddressIds);
+
+/// <param name="Amount">What the cook saw: another amount by now is 409 <c>amount_changed</c> with the current one. Null: not checked.</param>
+public sealed record ConfirmCourierPaymentRequest(long? Amount = null);
+
+/// <param name="Payments">
+/// The payments the cook saw: exactly these are confirmed, all or none (409 with the <c>paymentId</c> that changed, is gone
+/// or is over the debt). Null: whatever is pending on the link now, each on its own.
+/// </param>
+public sealed record ConfirmCourierPaymentsRequest(IReadOnlyList<CourierPaymentRequest>? Payments = null);
+
+/// <summary>A courier's payment as the cook saw it.</summary>
+public sealed record CourierPaymentRequest(long Id, long Amount);
 
 /// <param name="Code">Null: confirmed; otherwise why not (<c>courier_payment_exceeds_debt</c> with <see cref="MaxAmount"/>).</param>
 public sealed record CourierConfirmItem(long PaymentId, string? Code, long? MaxAmount);
@@ -159,6 +170,7 @@ public static class CookCourierEndpoints
 
     private static async Task<Results<Ok<CookCourierLinksResponse>, ProblemHttpResult>> ConfirmAsync(
         long id,
+        ConfirmCourierPaymentRequest? request,
         HttpContext http,
         PreppaDbContext db,
         CourierPaymentConfirmations confirmations,
@@ -168,13 +180,10 @@ public static class CookCourierEndpoints
         CookViewer viewer,
         CancellationToken cancellationToken)
     {
-        var result = await confirmations.ConfirmAsync(id, http.GetAuditActor(), cancellationToken);
-        return result.Error switch
-        {
-            CourierConfirmError.NotFound => NotFound(),
-            CourierConfirmError.ExceedsDebt => ExceedsDebt(result.MaxAmount),
-            _ => TypedResults.Ok(await AfterPaymentAsync(db, summary, telegram.Value, clock, viewer, id, cancellationToken)),
-        };
+        var result = await confirmations.ConfirmAsync(id, http.GetAuditActor(), cancellationToken, request?.Amount);
+        return result.Error is null
+            ? TypedResults.Ok(await AfterPaymentAsync(db, summary, telegram.Value, clock, viewer, id, cancellationToken))
+            : Refusal(result);
     }
 
     private static async Task<Results<Ok<CookCourierLinksResponse>, ProblemHttpResult>> RejectAsync(
@@ -200,11 +209,24 @@ public static class CookCourierEndpoints
     }
 
     private static async Task<Results<Ok<CourierConfirmAllResponse>, ProblemHttpResult>> ConfirmAllAsync(
-        long id, HttpContext http, PreppaDbContext db, CourierPaymentConfirmations confirmations, CancellationToken cancellationToken)
+        long id,
+        ConfirmCourierPaymentsRequest? request,
+        HttpContext http,
+        PreppaDbContext db,
+        CourierPaymentConfirmations confirmations,
+        CancellationToken cancellationToken)
     {
         if (!await db.CourierLinks.AnyAsync(link => link.Id == id, cancellationToken))
         {
             return NotFound();
+        }
+
+        if (request?.Payments is { } seen)
+        {
+            var payments = seen.Select(payment => new SeenCourierPayment(payment.Id, payment.Amount)).ToList();
+            return await confirmations.ConfirmListedAsync(id, payments, http.GetAuditActor(), cancellationToken) is { } refused
+                ? Refusal(refused)
+                : TypedResults.Ok(new CourierConfirmAllResponse([.. seen.Select(payment => new CourierConfirmItem(payment.Id, null, null))]));
         }
 
         var results = await confirmations.ConfirmAllAsync(id, http.GetAuditActor(), cancellationToken);
@@ -220,8 +242,15 @@ public static class CookCourierEndpoints
             result.MaxAmount))]));
     }
 
-    private static ProblemHttpResult ExceedsDebt(long? maxAmount) =>
-        CookProblems.Conflict("courier_payment_exceeds_debt", "The order now owes less than the courier entered.", ("maxAmount", maxAmount));
+    /// <summary>Why a payment was not confirmed; <c>paymentId</c> names it (one of a list).</summary>
+    private static ProblemHttpResult Refusal(CourierConfirmResult result) => result.Error switch
+    {
+        CourierConfirmError.NotFound => NotFound(),
+        CourierConfirmError.AmountChanged => CookProblems.AmountChanged(result.Amount, ("paymentId", result.PaymentId)),
+        CourierConfirmError.ExceedsDebt => CookProblems.Conflict(
+            "courier_payment_exceeds_debt", "The order now owes less than the courier entered.", ("maxAmount", result.MaxAmount), ("paymentId", result.PaymentId)),
+        _ => throw new ArgumentOutOfRangeException(nameof(result), result.Error, null),
+    };
 
     private static ProblemHttpResult NotFound() => CookProblems.Problem(StatusCodes.Status404NotFound, "not_found", "Not found.");
 
@@ -278,7 +307,7 @@ public static class CookCourierEndpoints
             var state = CourierLinkRules.State(link, now);
             var total = totals.GetValueOrDefault(link.Id) ?? new CourierLinkTotals(link.Id, 0, 0, 0, 0, 0);
             return new CookCourierLinkResponse(
-                link.Id, link.CourierName, state.ToString().ToLowerInvariant(),
+                link.Id, link.CourierName, state,
                 state == CourierLinkState.Active && !viewer.HidesPersonalAddresses ? PageUrl(telegram, link.Token) : null,
                 link.AddressIds ?? [], link.CreatedAt, link.ExpiresAt, link.StartedAt,
                 total.Expected, total.Marked, total.Pending, total.Confirmed, total.Difference, total.CookMarked,

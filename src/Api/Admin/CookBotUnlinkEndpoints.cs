@@ -58,7 +58,7 @@ public static class CookBotUnlinkEndpoints
         }
         catch (BotCallFailedException)
         {
-            return TypedResults.Problem(title: "Telegram did not answer.", statusCode: StatusCodes.Status502BadGateway);
+            return InviteEndpoints.TelegramDidNotAnswer();
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);

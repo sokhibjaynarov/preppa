@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import type * as Api from '../api/contract.generated.ts'
 import { ApiError } from '../api/client.ts'
 import type { ApiClient } from '../api/client.ts'
 import { date, money } from '../format.ts'
@@ -10,6 +11,7 @@ import { MapView } from '../map/MapView.tsx'
 import type { MapMarker } from '../map/MapView.tsx'
 import { addressDetails } from '../ui/address.ts'
 import { StatusPill } from '../ui/display.tsx'
+import { useFormCheck } from '../ui/formCheck.ts'
 import { buttonClass, errorText, toNumber } from '../ui/helpers.ts'
 import { StaleNote } from '../ui/StaleNote.tsx'
 import { Alert, Button, Confirm, Field, InlineRow, Loading, Section, Segmented } from '../ui/ui.tsx'
@@ -190,7 +192,7 @@ function Stop({ stop, number, busy, run, error }: { stop: CourierStop; number: n
     const [first, ...rest] = owed.map((order) => {
       const key = `${order.id}:${order.remaining}`
       if (!ids.current.has(key)) ids.current.set(key, crypto.randomUUID())
-      return { path: '/api/courier/cash', body: { orderId: order.id, amount: order.remaining, clientRequestId: ids.current.get(key)! } }
+      return { path: '/api/courier/cash', body: { orderId: order.id, amount: order.remaining, clientRequestId: ids.current.get(key)! } satisfies Api.CourierCashRequest }
     })
     if (first) run({ ...first, addressId: stop.addressId, then: rest })
   }
@@ -240,7 +242,7 @@ function Stop({ stop, number, busy, run, error }: { stop: CourierStop; number: n
           confirmLabel={t('courierDeliverStopConfirm')}
           hint={t('courierDeliverStopHint', { count: String(open.length) })}
           busy={busy}
-          onConfirm={() => run({ path: '/api/courier/deliver', body: { addressId: stop.addressId }, addressId: stop.addressId })}
+          onConfirm={() => run({ path: '/api/courier/deliver', body: { addressId: stop.addressId } satisfies Api.CourierDeliverRequest, addressId: stop.addressId })}
         />
       )}
     </Section>
@@ -253,15 +255,16 @@ function OrderRow({ order, addressId, busy, run }: { order: CourierOrder; addres
   const amount = typed && typed.marked === order.marked ? typed.text : money(order.marked ?? order.remaining)
   // One id per amount sent: a retry (lost answer) resends it, so the server keeps one payment.
   const request = useRef<{ amount: number; id: string } | null>(null)
+  const sum = toNumber(amount.replace(/\u2212/g, '-')) ?? 0
+  // Only what is no sum at all: how much is left now is the server's to say.
+  const check = useFormCheck<HTMLLIElement>({ cash: sum > 0 ? null : t('code_invalid_amount') })
   const takeCash = () => {
-    const value = toNumber(amount.replace(/\u2212/g, '-'))
-    if (value === null) return
-    if (request.current?.amount !== value) request.current = { amount: value, id: crypto.randomUUID() }
-    run({ path: '/api/courier/cash', body: { orderId: order.id, amount: value, clientRequestId: request.current.id }, addressId })
+    if (request.current?.amount !== sum) request.current = { amount: sum, id: crypto.randomUUID() }
+    run({ path: '/api/courier/cash', body: { orderId: order.id, amount: sum, clientRequestId: request.current.id } satisfies Api.CourierCashRequest, addressId })
   }
 
   return (
-    <li className="grid gap-2 border-t border-tg-line pt-3 first:border-t-0 first:pt-0">
+    <li ref={check.form} className="grid gap-2 border-t border-tg-line pt-3 first:border-t-0 first:pt-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold">{order.customerName}</span>
         {order.status === 'on_the_way' && <StatusPill tone="accent">{t('order_on_the_way')}</StatusPill>}
@@ -273,7 +276,7 @@ function OrderRow({ order, addressId, busy, run }: { order: CourierOrder; addres
       {order.cash && order.remaining > 0 && (
         <InlineRow
           action={
-            <Button busy={busy} onClick={takeCash} label={`${t('courierCashTake')}: ${order.customerName}`}>
+            <Button busy={busy} onClick={() => check.checked(takeCash)()} label={`${t('courierCashTake')}: ${order.customerName}`}>
               {t('courierCashTake')}
             </Button>
           }
@@ -283,6 +286,7 @@ function OrderRow({ order, addressId, busy, run }: { order: CourierOrder; addres
             label={t('courierCashLabel', { name: order.customerName })}
             inputMode="numeric"
             value={amount}
+            error={check.problem('cash')}
             onChange={(event) => setTyped({ text: event.target.value, marked: order.marked })}
           />
         </InlineRow>
@@ -291,7 +295,7 @@ function OrderRow({ order, addressId, busy, run }: { order: CourierOrder; addres
         <Button
           busy={busy}
           label={`${t('courierDeliver')}: ${order.customerName}`}
-          onClick={() => run({ path: '/api/courier/deliver', body: { orderIds: [order.id] }, addressId })}
+          onClick={() => run({ path: '/api/courier/deliver', body: { orderIds: [order.id] } satisfies Api.CourierDeliverRequest, addressId })}
         >
           {t('courierDeliver')}
         </Button>

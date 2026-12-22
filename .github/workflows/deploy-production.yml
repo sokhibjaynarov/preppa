@@ -14,7 +14,6 @@ on:
 
 permissions:
   contents: read
-  packages: read
 
 concurrency:
   group: deploy-production
@@ -26,6 +25,9 @@ jobs:
     if: github.ref == 'refs/heads/master' && github.actor == 'sokhibjaynarov' && github.triggering_actor == 'sokhibjaynarov'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
     steps:
       - name: Commit
         id: commit

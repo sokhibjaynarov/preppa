@@ -107,7 +107,10 @@ public sealed record CookReceiptResponse(
 /// <param name="Card">The cook's card now; null: none set.</param>
 public sealed record CookReceiptsResponse(CookOrderDetail Order, List<CookReceiptResponse> Receipts, int AttemptsLeft, Customers.PaymentCardResponse? Card);
 
-/// <param name="Refunded">Given back to the customer by this cancel or edit (what was paid over the new total); 0 otherwise.</param>
+/// <param name="Refunded">
+/// Goes back to the customer with this cancel or edit: what was paid over the new total, by a receipt confirmed before the
+/// close too; 0 otherwise.
+/// </param>
 public sealed record PlacedOrderResponse(CookOrderDetail Order, long Refunded = 0);
 
 /// <param name="Method">How the money came: <c>cash</c> or <c>card</c> (transfer).</param>
@@ -241,7 +244,8 @@ public static class CookOrderEndpoints
 
     /// <summary>
     /// Changes an order; step 10: also on a closed menu (ledger adjustment of the difference, the delivery fee kept, the
-    /// address locked), and the customer hears old → new from the cook's bot.
+    /// address locked). The customer hears old → new from the cook's bot after the close, and before it when the order was
+    /// paid by a confirmed receipt: with what comes back to them, if the new total is lower.
     /// </summary>
     private static async Task<Results<Ok<PlacedOrderResponse>, NotFound, ProblemHttpResult>> ChangeAsync(
         long id, CookChangeOrderRequest request, ClaimsPrincipal user, PreppaDbContext db, OrderService orders, BotTexts texts,
@@ -265,9 +269,9 @@ public static class CookOrderEndpoints
             cancellationToken,
             beforeCommit: async (order, changed, ct) =>
             {
-                if (changed.AfterClose && changed.PreviousTotal != order.Total)
+                if (changed.PreviousTotal is { } previousTotal && previousTotal != order.Total)
                 {
-                    await TellCustomerEditedAsync(db, texts, outbox, order, changed.PreviousTotal!.Value, changed.Refunded, ct);
+                    await TellCustomerEditedAsync(db, texts, outbox, order, previousTotal, changed.Refunded, ct);
                 }
             },
             allowClosedMenu: true,
@@ -405,8 +409,8 @@ public static class CookOrderEndpoints
     };
 
     /// <summary>
-    /// The cook changed an order after the close (step 10, decision 9): the customer hears old → new from the cook's bot,
-    /// if it may message them. Runs in the change transaction.
+    /// The cook changed an order after the close (step 10, decision 9), or one paid by a confirmed receipt before it: the
+    /// customer hears old → new from the cook's bot, if it may message them. Runs in the change transaction.
     /// </summary>
     private static async Task TellCustomerEditedAsync(
         PreppaDbContext db, BotTexts texts, BotOutbox outbox, Order order, long previousTotal, long refunded, CancellationToken cancellationToken)

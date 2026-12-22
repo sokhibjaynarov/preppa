@@ -81,8 +81,10 @@ internal sealed class ReceiptWorld : IDisposable
         return await CustomerApi.ReadAsync<CustomerReceiptResponse>(Services, response);
     }
 
-    public Task<HttpResponseMessage> ConfirmAsync(long receiptId, HttpClient? client = null) =>
-        (client ?? CookClient).PostAsJsonAsync($"/api/cook/orders/{OrderId}/receipts/{receiptId}/confirm", new { }, CookApi.Json, Ct);
+    /// <param name="amount">The amount the cook saw; null: an app opened before the amount was sent.</param>
+    public Task<HttpResponseMessage> ConfirmAsync(long receiptId, HttpClient? client = null, long? amount = null) =>
+        (client ?? CookClient).PostAsJsonAsync(
+            $"/api/cook/orders/{OrderId}/receipts/{receiptId}/confirm", amount is { } seen ? (object)new { amount = seen } : new { }, CookApi.Json, Ct);
 
     public Task<HttpResponseMessage> RejectAsync(long receiptId, string? reason = null) =>
         CookClient.PostAsJsonAsync($"/api/cook/orders/{OrderId}/receipts/{receiptId}/reject", new { reason }, CookApi.Json, Ct);

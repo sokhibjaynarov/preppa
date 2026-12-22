@@ -19,9 +19,18 @@ jobs:
     name: Backend build and test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      # The whole history: the next step reads every pushed commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
-      - uses: actions/setup-dotnet@v6
+      - name: No secrets in the pushed commits (.github/scripts/secret-scan.sh, gitleaks)
+        env:
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          AFTER: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: .github/scripts/secret-scan.sh "$BEFORE" "$AFTER"
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
@@ -46,9 +55,9 @@ jobs:
       # Every payment app: the e2e test checks the widest logo row in the pricing card (step 19c).
       PUBLIC_PAYMENT_APPS: ${{ matrix.app == 'landing' && 'click,payme,uzum,alif' || '' }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -79,7 +88,7 @@ jobs:
     env:
       COMPOSE_FILE: deploy/docker-compose.yml
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Create deploy/.env from the example
         run: |
@@ -198,6 +207,18 @@ jobs:
       - name: update.sh refuses a bad sha and the 08:00-14:00 window before touching Docker
         run: deploy/tests/update-args.sh
 
+      - name: update.sh stops at a failed backup and rolls back a failed webhook check
+        run: deploy/tests/update-failures.sh
+
+      - name: The outside check reports an outage once and never shows its token (deploy/monitor/uptime-check.sh)
+        run: deploy/tests/uptime-check.sh
+
+      - name: The secret scan finds the project's kinds of secrets and never prints one
+        run: deploy/tests/secret-scan.sh
+
+      - name: Actions are pinned to commits, workflows start with read access only
+        run: deploy/tests/workflows.sh
+
       - name: Container logs
         if: failure()
         run: docker compose logs
@@ -216,18 +237,18 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - uses: docker/login-action@v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: API image (with the production deploy bundle in /deploy)
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: src/Api/Dockerfile
@@ -240,7 +261,7 @@ jobs:
           cache-to: type=gha,scope=api,mode=max
 
       - name: Caddy image (Mini App, admin and landing production builds)
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: deploy/caddy/Dockerfile
@@ -285,7 +306,7 @@ jobs:
       # Keeps GHCR small; the server keeps its own current and previous images. Clean-up only.
       - name: Keep the newest 20 versions of each image
         continue-on-error: true
-        uses: actions/delete-package-versions@v5
+        uses: actions/delete-package-versions@e5bc658cc4c965c472efe991f8beea3981499c55 # v5.0.0
         with:
           package-name: preppa-api
           package-type: container
@@ -293,7 +314,7 @@ jobs:
 
       - name: Keep the newest 20 Caddy image versions
         continue-on-error: true
-        uses: actions/delete-package-versions@v5
+        uses: actions/delete-package-versions@e5bc658cc4c965c472efe991f8beea3981499c55 # v5.0.0
         with:
           package-name: preppa-caddy
           package-type: container

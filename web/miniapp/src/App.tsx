@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-quer
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { ApiError, createApiClient } from './api/client.ts'
 import type { ApiClient } from './api/client.ts'
+import type * as Api from './api/contract.generated.ts'
 import type { ImpersonationInfo, MiniAppSession } from './auth/authApi.ts'
 import { readBotId, readStartParam } from './auth/launchParams.ts'
 import { renewableToken, renewingClient } from './auth/renewal.ts'
@@ -29,9 +30,7 @@ const errorKeys: Record<AuthErrorReason, MessageKey> = {
   network: 'network',
 }
 
-type PreviewSession = { token: string; expiresAt: string }
-
-const openPreview = (cookApi: ApiClient) => cookApi.post<PreviewSession>('/api/auth/miniapp/preview')
+const openPreview = (cookApi: ApiClient) => cookApi.post<Api.MiniAppPreviewResponse>('/api/auth/miniapp/preview')
 
 /**
  * The cook's "Mijoz ko'rinishi": a separate, read-only customer session (`POST /api/auth/miniapp/preview`, asked with

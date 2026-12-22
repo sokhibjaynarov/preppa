@@ -1,3 +1,4 @@
+import type * as Api from '../api/contract.generated.ts'
 import { limits, scrub } from './scrub.ts'
 
 /**
@@ -37,7 +38,7 @@ export function reportError(kind: ErrorKind, error: unknown): void {
     void fetch('/api/client-errors', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ app, kind, message, stack: stack ? scrub(stack, limits.stack) : undefined, route }),
+      body: JSON.stringify({ app, kind, message, stack: stack ? scrub(stack, limits.stack) : undefined, route } satisfies Api.ClientErrorRequest),
       // Sent even when the page reloads right after; the courier's page address (its token) is no referrer.
       keepalive: true,
       credentials: 'omit',

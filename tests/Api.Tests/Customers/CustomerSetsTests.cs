@@ -89,6 +89,86 @@ public sealed class CustomerSetsTests(ApiPostgresFixture fixture)
         Assert.Equal((true, (int?)0, "Non"), (set.SoldOut, set.Remaining, set.SoldOutReason));
     }
 
+    [Theory]
+    [InlineData(MenuSellMode.Mixed)]
+    [InlineData(MenuSellMode.Sets)]
+    public async Task ComponentBack_TheSetComesBack(MenuSellMode mode)
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services, plovLimit: null);
+        var sets = await SetWorld.AddLunchSetAsync(Services, world, mode);
+        using var cook = CookClient(fixture, world.Cook);
+        var row = $"/api/cook/menus/{world.MenuId}/items/{sets.BreadRowId}";
+
+        using (var out_ = await cook.PatchAsJsonAsync(row, new { soldOut = true }, CustomerApi.Json(Services), Ct))
+        {
+            Assert.True(out_.IsSuccessStatusCode, await out_.Content.ReadAsStringAsync(Ct));
+        }
+
+        var gone = (await MenuAsync(world)).Items.Single(item => item.Id == sets.SetRowId);
+        Assert.Equal((true, "Non"), (gone.SoldOut, gone.SoldOutReason));
+
+        using (var back = await cook.PatchAsJsonAsync(row, new { soldOut = false }, CustomerApi.Json(Services), Ct))
+        {
+            Assert.True(back.IsSuccessStatusCode, await back.Content.ReadAsStringAsync(Ct));
+        }
+
+        var set = (await MenuAsync(world)).Items.Single(item => item.Id == sets.SetRowId);
+        Assert.Equal((false, (string?)null), (set.SoldOut, set.SoldOutReason));
+    }
+
+    [Fact]
+    public async Task PromotingTheHiddenDish_ShowsItToTheCustomerOnItsOwn()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services, plovLimit: 5);
+        var sets = await SetWorld.AddLunchSetAsync(Services, world);
+        await WithDbAsync(db => db.DailyMenuItems.IgnoreQueryFilters().Where(item => item.Id == world.PlovItemId)
+            .ExecuteUpdateAsync(set => set.SetProperty(item => item.Listed, false), Ct));
+        Assert.DoesNotContain((await MenuAsync(world)).Items, item => item.Id == world.PlovItemId);
+        using var cook = CookClient(fixture, world.Cook);
+
+        using var promoted = await PostAsync(cook, $"/api/cook/menus/{world.MenuId}/items", new { dishId = world.PlovDishId, price = 99_000 });
+        Assert.True(promoted.IsSuccessStatusCode, await promoted.Content.ReadAsStringAsync(Ct));
+
+        var menu = await MenuAsync(world);
+        var plov = Assert.Single(menu.Items, item => item.DishId == world.PlovDishId);
+        Assert.Equal((world.PlovItemId, MenuItemKind.Dish, 30_000L, (int?)5), (plov.Id, plov.Kind, plov.Price, plov.Remaining));
+        Assert.Contains(menu.Items, item => item.Id == sets.SetRowId);
+    }
+
+    /// <summary>The menu keeps its own copy of a set: a later catalog change reaches neither it nor the orders on it.</summary>
+    [Fact]
+    public async Task PublishedSet_CatalogEditedAndDishArchived_MenuAndOrdersStayAsTheyWere()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services, plovLimit: null);
+        var sets = await SetWorld.AddLunchSetAsync(Services, world);
+        var customer = await CustomerApi.CustomerAsync(Services, world);
+        using var client = fixture.CreateClient(customer.Token);
+        using var placed = await CustomerApi.PlaceAsync(client, world.MenuId, CustomerApi.OrderBody(lines: [(sets.SetRowId, 1)]));
+        var order = (await CustomerApi.ReadAsync<CustomerPlacedOrderResponse>(Services, placed)).Order.Id;
+        using var cook = CookClient(fixture, world.Cook);
+        // The set's description is words and follows the catalog, as a dish's does; "archived" only marks the catalog dish.
+        static string Sold(string body) => System.Text.RegularExpressions.Regex.Replace(body, "\"(description\":(null|\"[^\"]*\")|archived\":(true|false)),?", "");
+        async Task<string[]> SnapshotAsync() =>
+        [
+            Sold(await client.GetStringAsync($"/api/customer/menus/{world.MenuId}", Ct)),
+            Sold(await client.GetStringAsync("/api/customer/orders", Ct)),
+            Sold(await cook.GetStringAsync($"/api/cook/menus/{world.MenuId}", Ct)),
+            Sold(await cook.GetStringAsync($"/api/cook/menus/{world.MenuId}/orders", Ct)),
+        ];
+        var before = await SnapshotAsync();
+
+        using var edited = await cook.PutAsJsonAsync(
+            $"/api/cook/sets/{sets.SetId}", Cooks.SetEndpointsTests.SetBody("Tushlik set", 50_000, (world.PlovDishId, 2)), CustomerApi.Json(Services), Ct);
+        Assert.True(edited.IsSuccessStatusCode, await edited.Content.ReadAsStringAsync(Ct));
+        using var archived = await PostAsync(cook, $"/api/cook/dishes/{sets.BreadDishId}/archive", new { });
+        Assert.True(archived.IsSuccessStatusCode, await archived.Content.ReadAsStringAsync(Ct));
+
+        Assert.Equal(before, await SnapshotAsync());
+        Assert.Contains("Tushlik set", before[0], StringComparison.Ordinal);
+        Assert.Contains("\"Non\"", before[1], StringComparison.Ordinal);
+        Assert.Contains($"\"id\":{order},", before[1], StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task HiddenRow_OrderRefused_ItemNotOnMenu()
     {

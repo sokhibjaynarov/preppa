@@ -178,6 +178,8 @@ Faqat haqiqiy kerak bo'lganda va egasining qarori bilan. Barcha joriy ma'lumot z
 
 Telegram'ga yuborilmay qolgan xabarlar (outbox) zaxira vaqtidagi holatda qaytadi; zaxiradan keyingi buyurtmalar yo'qoladi — oshpazlarni ogohlantiring.
 
+**Zaxira 2026-12-18 17:21 dan oldin olingan bo'lsa** (R2'da 2027-yil 17-yanvargacha bor), `migrate` uni rad etadi va hech narsani o'zgartirmaydi: `The migration history of this database stops at …`. Unga yetishmaydigan migratsiya oxirgi marta `4b06e76` relizida bor. 4-qadamdagi `migrate` qatorini avval boshiga `IMAGE_TAG=4b06e76bd7190272f8308cc61c1d0e781874c2b1` qo'yib, keyin o'zini bajaring (bu image serverda bo'lmasa, oldin 2.2 dagidek `docker login`).
+
 ## 5. Oylik tiklash sinovi
 
 Har oy (SPEC "Texnik talablar" → "Zaxira"), egasining kompyuterida, Docker bilan. Kalit faqat sizda, shuning uchun buni boshqa hech kim qila olmaydi; birinchi sinovgacha haqiqiy zaxiraning ochilishi isbotlanmagan hisoblanadi.
@@ -313,6 +315,25 @@ Mini App va admin panelni oching, bitta test buyurtma bering; ertasiga Monitorin
 | Rollback testi (faqat `deploy/**` yoki `ci.yml` o'zgarsa, yoki qo'lda) | ~8 daqiqa |
 | Deploy production | ~2 daqiqa |
 
+Dependabot guruhlangan PR'lar ochadi: haftada bir marta ko'pi bilan 4 ta (NuGet va 3 ta npm), oyda bir marta yana 3 ta (Actions, Dockerfile'lar, compose fayllari). Har biri bitta PR push'i (`deploy/**` o'zgarsa rollback testi ham). Daqiqa yetmay qolsa `.github/dependabot.yml`da qolganlarini ham `interval: monthly` qiling.
+
+### 8.1. "No secrets in the pushed commits" qizil bo'lsa
+
+CI har push va PR'ning commit'larida bot tokeni, kalit va parol qidiradi (gitleaks, `.github/scripts/secret-scan.sh`). Logda faqat joyi yoziladi: `"fayl":qator`, qoida, commit.
+
+**Test qiymati** bo'lsa: `test-` bilan boshlanadigan matn yoki uning base64'i o'tadi, boshqasi `.github/gitleaks.toml`ga qiymatning o'zi bilan yoziladi (fayl yoki papka nomi bilan emas).
+
+**Haqiqiy kalit** bo'lsa: GitHub'ga chiqqan kalit oshkor bo'lgan hisoblanadi, commit'dan o'chirish yetmaydi. Avval almashtiring, `.env`ga yozib joyiga qo'ying (2.4), keyin commit'ni branch'dan olib tashlang: u PR'da qolsa tekshiruv qizil turadi.
+
+| Kalit | Yangisi |
+| --- | --- |
+| Platforma botining tokeni | BotFather, `/revoke` |
+| R2, WLCM, Cloudflare tunnel | o'z kabinetida yangisi yaratiladi, eskisi o'chiriladi |
+| `JWT_SIGNING_KEY` | `openssl rand -base64 32`. Hamma qayta kiradi; oldin yuborilgan guruh postlari va to'lov xabarlaridagi havolalar imzosi yaroqsiz bo'ladi |
+| `POSTGRES_PASSWORD` | `.env`ning o'zi yetmaydi: avval bazada `dc exec postgres sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"'` ichida `\password`, keyin darhol `.env` va qayta deploy |
+| `RECEIPTS_ENCRYPTION_KEY` | yangi kalit yangi `RECEIPTS_ENCRYPTION_KEY_ID` bilan; eskisi `RECEIPTS_PREVIOUS_ENCRYPTION_KEYS`da qoladi (`id:kalit`), eski cheklar shu bilan ochiladi |
+| `TELEGRAM_TOKEN_ENCRYPTION_KEY` | shunchaki almashtirmang: bazadagi oshpaz botlarining tokenlari shu kalit bilan shifrlangan, botlar to'xtaydi. Avval reja kerak |
+
 ## 9. WLCM: obunani ilova orqali to'lash (19c-qadam)
 
 Kalitlarsiz o'chiq: tugma, `/pay`, webhook va `wlcm-reconcile` yo'q, billing avvalgidek (karta va "To'landi"). Yoqish tartibi:
@@ -393,3 +414,4 @@ Shu reliz production'ga chiqqandan keyin, tartib bilan:
 3. **`www` va DNS yozuvlari** (6.1): tunnel'ga `www.<LANDING_DOMAIN>` hostname'i, keyin SPF, DMARC, DKIM, null MX va CAA.
 4. **CSP** (10.1): bir haftadan keyin hisobotlarni o'qing, toza bo'lsa `CSP_ENFORCE=true`.
 5. **Cheklangan baza roli** (7.2): reliz bir necha kun tinch ishlagach yoqing.
+6. **Tashqi kuzatuv** (`docs/deploy/server-setup.md`, 6-bo'lim): uy serverida skript yoki UptimeRobot. Usiz server yiqilganini hech kim xabar qilmaydi.

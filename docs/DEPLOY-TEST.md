@@ -265,3 +265,5 @@ journalctl --user -u preppa-deploy -f        # deploy log'i
 systemctl --user list-timers preppa-deploy*  # keyingi tekshiruv
 systemctl --user stop preppa-deploy.timer    # vaqtincha to'xtatish
 ```
+
+Shu kompyuter production'ni ham tashqaridan kuzatadi (`preppa-uptime.timer`, alohida bot): `docs/deploy/server-setup.md`, 6-bo'lim.

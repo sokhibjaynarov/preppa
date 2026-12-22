@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
+import type * as Api from '../api/contract.generated.ts'
 import type { CustomerAddress, CustomerAddressInput } from '../api/customerTypes.ts'
 import { useSave } from '../api/useSave.ts'
 import { t } from '../i18n/index.ts'
@@ -54,7 +55,7 @@ export function AddressForm({ address, onSaved }: Props) {
     (input: CustomerAddressInput) =>
       address
         ? api.put<CustomerAddress>(`/api/customer/addresses/${address.id}`, input)
-        : api.post<CustomerAddress>('/api/customer/addresses', { clientRequestId: requestId, ...input }),
+        : api.post<CustomerAddress>('/api/customer/addresses', { clientRequestId: requestId, ...input } satisfies Api.CustomerAddressRequest),
     [customerKeys.me, customerKeys.menus, ['customer', 'addresses']],
     (saved) => {
       clearDraft('customer')

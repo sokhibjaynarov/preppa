@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { refusedWith } from '../../api/client.ts'
-import type { CustomerDebtDetail, PaymentRecorded } from '../../api/types.ts'
+import type { CustomerDebtDetail, PaymentRecorded, PaymentRequest } from '../../api/types.ts'
 import { dateTime, money } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import type { MessageKey } from '../../i18n/index.ts'
@@ -11,10 +11,10 @@ import { Hero, Stat } from '../../ui/display.tsx'
 import { shortDate } from '../customerFormat.ts'
 import { errorText, toNumber } from '../../ui/helpers.ts'
 import { List, Row } from '../../ui/list.tsx'
-import { Alert, Button, Confirm, ErrorText, Field, InlineRow, Loading, Screen, Section, Segmented, Status } from '../../ui/ui.tsx'
+import { Alert, Button, Confirm, ErrorText, Field, InlineRow, LoadError, Loading, Screen, Section, Segmented, Status } from '../../ui/ui.tsx'
 import { useImpersonation } from '../impersonation.ts'
 import { keys, useCustomerDebt, useSave } from '../queries.ts'
-import { useApi } from '../routes.ts'
+import { useApi, useNavigation } from '../routes.ts'
 
 const som = (value: number) => t('sum', { sum: money(value) })
 
@@ -51,6 +51,27 @@ function paymentErrorText(error: Error): string {
 }
 
 /**
+ * What a courier took is confirmed on the courier screen of its menu. Recorded here as well, the same cash would pay for
+ * two orders, so the form says it before the cook types.
+ */
+function CourierCashNote({ detail }: { detail: CustomerDebtDetail }) {
+  const navigation = useNavigation()
+  if (!detail.pendingCourierCash) return null
+  return (
+    <div role="note" className="mb-3 rounded-control bg-warning/10 px-4 py-3">
+      <p>{t('paymentCourierCash', { amount: som(detail.pendingCourierCash) })}</p>
+      <div className="flex flex-wrap gap-x-4">
+        {(detail.pendingCourierMenus ?? []).map((menu) => (
+          <Button key={menu.menuId} variant="link" onClick={() => navigation.push({ name: 'courier', menuId: menu.menuId })}>
+            {t('paymentCourierOpen', { date: shortDate(menu.menuDate, { words: false }) })}
+          </Button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/**
  * Payment by total amount: the server spreads it over the oldest orders. The request id is kept until a payment is
  * recorded under it, also by a try whose answer was lost.
  */
@@ -72,7 +93,7 @@ function PaymentForm({ detail }: { detail: CustomerDebtDetail }) {
         amount: value,
         method,
         note: note.trim() || null,
-      })
+      } satisfies PaymentRequest)
     },
     [keys.customerDebt(detail.id), keys.customerDebts],
     (paid) => {
@@ -91,7 +112,7 @@ function PaymentForm({ detail }: { detail: CustomerDebtDetail }) {
     },
     {
       done: 'paymentSaved',
-      staleOn: ['payment_already_recorded'],
+      staleOn: ['payment_already_recorded', 'payment_exceeds_debt'],
       failed: (error) => {
         if (!refusedWith(error, 'payment_already_recorded')) return
         // An earlier try was recorded although its answer was lost: what is typed next is another payment.
@@ -114,6 +135,7 @@ function PaymentForm({ detail }: { detail: CustomerDebtDetail }) {
 
   return (
     <Section title={t('paymentTitle')}>
+      <CourierCashNote detail={detail} />
       <form
         onSubmit={(event) => {
           event.preventDefault()
@@ -164,7 +186,7 @@ export function CustomerDebtScreen({ id }: { id: number }) {
   return (
     <Screen title={detail?.firstName ?? t('customersTitle')}>
       {card.isPending && <Loading />}
-      <ErrorText error={card.error} onRetry={() => void card.refetch()} />
+      <LoadError query={card} />
       {detail && (
         <>
           <Hero label={t('customerDebtTotal')} value={detail.debt > 0 ? som(detail.debt) : t('customerNoDebt')}>
@@ -172,7 +194,7 @@ export function CustomerDebtScreen({ id }: { id: number }) {
             <Stat value={detail.lastOrderDate ? shortDate(detail.lastOrderDate) : '—'} label={t('customerStatLast')} />
           </Hero>
           <List label={t('customerContactTitle')}>
-            {detail.phone && <Line label={t('customerPhoneLabel')} value={detail.phone.includes('*') ? detail.phone : <a className="text-tg-link" href={`tel:${detail.phone}`}>{detail.phone}</a>} />}
+            {detail.phone && <Line label={t('customerPhoneLabel')} value={detail.phone.includes('*') ? detail.phone : <a className="inline-flex min-h-11 items-center text-tg-link" href={`tel:${detail.phone}`}>{detail.phone}</a>} />}
             {detail.addressName && <Line wrapValue label={t('customerAddressLabel')} value={detail.addressName} />}
             <Row>
               <span className="text-[13px] text-tg-hint">{detail.managedByCook ? t('customerKindPhone') : t('customerKindTelegram')}</span>

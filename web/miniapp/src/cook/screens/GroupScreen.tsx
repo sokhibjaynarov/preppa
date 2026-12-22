@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import type * as Api from '../../api/contract.generated.ts'
 import type { Group, Language } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
@@ -18,7 +19,7 @@ function GroupForm({ group }: { group: Group }) {
   // The answer goes into the cache at once, not after the reload: a form opened again meanwhile must not show (and
   // then save back) the old values.
   const put = async () => {
-    const saved = await api.put<Group>(`/api/cook/groups/${group.id}`, { language, addressIds })
+    const saved = await api.put<Group>(`/api/cook/groups/${group.id}`, { language, addressIds } satisfies Api.GroupSettingsRequest)
     client.setQueryData<Group[]>(keys.groups, (groups) => groups?.map((other) => (other.id === saved.id ? saved : other)))
     return saved
   }

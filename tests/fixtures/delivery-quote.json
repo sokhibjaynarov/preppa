@@ -1,5 +1,15 @@
 {
-  "comment": "Shared by Domain.Tests (DeliveryRulesTests) and the Mini App (delivery/terms.test.ts): one set of cases for DeliveryRules.Quote and quote(). distanceKm is already rounded to 0.1 km by the server.",
+  "comment": "Shared by Domain.Tests (DeliveryRulesTests) and the Mini App (delivery/terms.test.ts): one set of cases for DeliveryRules.Quote and quote(), and one of straight-line distances for DeliveryRules.DistanceKm and kmBetween(). distanceKm is already rounded to 0.1 km.",
+  "distances": [
+    { "name": "Amir Temur square to Chorsu", "from": { "lat": 41.3111, "lng": 69.2797 }, "to": { "lat": 41.3262, "lng": 69.2385 }, "km": 3.8 },
+    { "name": "the same point", "from": { "lat": 41.3, "lng": 69.2 }, "to": { "lat": 41.3, "lng": 69.2 }, "km": 0 },
+    { "name": "44 m is 0", "from": { "lat": 41.3111, "lng": 69.2797 }, "to": { "lat": 41.3115, "lng": 69.2797 }, "km": 0 },
+    { "name": "56 m is a tenth", "from": { "lat": 41.3111, "lng": 69.2797 }, "to": { "lat": 41.3116, "lng": 69.2797 }, "km": 0.1 },
+    { "name": "3.5504 rounds up", "from": { "lat": 41.2995, "lng": 69.2401 }, "to": { "lat": 41.3111, "lng": 69.2797 }, "km": 3.6 },
+    { "name": "4.948 rounds down", "from": { "lat": 41.3111, "lng": 69.2797 }, "to": { "lat": 41.3556, "lng": 69.2797 }, "km": 4.9 },
+    { "name": "across the city", "from": { "lat": 41.3385, "lng": 69.3342 }, "to": { "lat": 41.2875, "lng": 69.2041 }, "km": 12.3 },
+    { "name": "to Samarkand", "from": { "lat": 41.3111, "lng": 69.2797 }, "to": { "lat": 39.6542, "lng": 66.9597 }, "km": 269.1 }
+  ],
   "cases": [
     { "name": "free mode", "terms": { "mode": "free" }, "request": { "distanceKm": 3.2, "subtotal": 30000, "portions": 1 }, "expect": { "kind": "free", "fee": 0, "freeBy": "cook" } },
     { "name": "fixed fee", "terms": { "mode": "fixed", "fixedFee": 8000 }, "request": { "distanceKm": null, "subtotal": 30000, "portions": 1 }, "expect": { "kind": "fee", "fee": 8000 } },

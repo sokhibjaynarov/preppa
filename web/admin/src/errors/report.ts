@@ -1,3 +1,4 @@
+import type * as Api from '../api/contract.generated.ts'
 import { routePattern } from './routePattern.ts'
 import { MAX_MESSAGE, MAX_STACK, scrub } from './scrub.ts'
 
@@ -24,7 +25,7 @@ export function reportError(kind: ErrorKind, error: unknown): void {
   if (sent.size >= MAX_REPORTS || sent.has(message)) return
   sent.add(message)
   const stack = error instanceof Error && error.stack ? scrub(error.stack, MAX_STACK) : undefined
-  const body = JSON.stringify({ app: 'admin', kind, message, stack, route: routePattern(window.location.pathname) })
+  const body = JSON.stringify({ app: 'admin', kind, message, stack, route: routePattern(window.location.pathname) } satisfies Api.ClientErrorRequest)
   try {
     void fetch('/api/client-errors', {
       method: 'POST',

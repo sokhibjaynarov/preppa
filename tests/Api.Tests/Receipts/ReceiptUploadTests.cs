@@ -2,6 +2,7 @@ using System.Net;
 using Preppa.Api.Customers;
 using Preppa.Api.Tests.Customers;
 using Preppa.Domain.Finance;
+using Preppa.Infrastructure.Images;
 using Preppa.Infrastructure.Receipts;
 using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp;
@@ -128,6 +129,54 @@ public sealed class ReceiptUploadTests(ApiPostgresFixture fixture)
         {
             await CustomerApi.AssertProblemAsync(response, HttpStatusCode.Forbidden, "cook_preview");
         }
+    }
+
+    /// <summary>One gate for dish photos and receipts (SPEC: at most 2 conversions at once): a busy gate makes a receipt wait.</summary>
+    [Fact]
+    public async Task ReceiptConversion_WaitsForTheImageGateOfDishPhotos()
+    {
+        var gate = fixture.Services.GetRequiredService<ImageGate>();
+        var files = fixture.Services.GetRequiredService<ReceiptFiles>();
+        using var release = new ManualResetEventSlim();
+        using var bothHeld = new CountdownEvent(2);
+        var holders = Enumerable.Range(0, 2).Select(_ => Task.Run(() => gate.RunAsync(
+            () =>
+            {
+                bothHeld.Signal();
+                release.Wait(TimeSpan.FromSeconds(30));
+            },
+            Ct), Ct)).ToList();
+        Task<StoredReceipt> save;
+        try
+        {
+            Assert.True(bothHeld.Wait(TimeSpan.FromSeconds(30), Ct), "the two slots of the gate were not both taken");
+            save = files.SaveAsync(new MemoryStream(ReceiptWorld.Jpeg(600, 400)), cookId: 1, Ct);
+            await Task.Delay(300, Ct); // a conversion this small is done long before, if nothing holds it
+            Assert.False(save.IsCompleted);
+        }
+        finally
+        {
+            release.Set();
+        }
+
+        await Task.WhenAll(holders);
+        await files.DeleteAsync((await save).ObjectKey, Ct);
+    }
+
+    [Fact]
+    public async Task ConfirmedReceipt_NoSecondUpload()
+    {
+        using var w = await ReceiptWorld.CreateAsync(fixture);
+        var receipt = await w.UploadOkAsync();
+        using (var confirm = await w.ConfirmAsync(receipt.Id))
+        {
+            await HttpAssert.StatusAsync(confirm, HttpStatusCode.OK);
+        }
+
+        using var response = await w.UploadAsync();
+
+        await CustomerApi.AssertProblemAsync(response, HttpStatusCode.Conflict, "receipt_exists");
+        Assert.Single(await w.ReceiptRowsAsync());
     }
 
     [Fact]

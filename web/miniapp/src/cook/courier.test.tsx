@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { ApiError } from '../api/client.ts'
+import { ApiError, NetworkError } from '../api/client.ts'
 import type { MenuSummary } from '../api/types.ts'
 import { menu } from '../test/fixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
@@ -119,7 +119,7 @@ describe('cook: Kuryer screen', () => {
     expect(opened.shared).toEqual([url])
 
     await userEvent.click(within(card).getByRole('button', { name: 'Tasdiqlash: Dilnoza' }))
-    await waitFor(() => expect(calls.some((call) => call.path === '/api/cook/courier-payments/51/confirm')).toBe(true))
+    await waitFor(() => expect(calls.find((call) => call.path === '/api/cook/courier-payments/51/confirm')?.body).toEqual({ amount: 35_000 }))
     await userEvent.click(within(card).getByRole('button', { name: 'Rad etish: Dilnoza' }))
     await userEvent.click(within(card).getByRole('button', { name: 'Ha, rad etish' }))
     await waitFor(() => expect(calls.some((call) => call.path === '/api/cook/courier-payments/51/reject')).toBe(true))
@@ -181,25 +181,110 @@ describe('cook: Kuryer screen', () => {
     expect(await within(card).findByText(/Buyurtmaning qoldig'i kuryer kiritganidan kam/)).toBeInTheDocument()
   })
 
-  it('"Hammasini tasdiqlash" for a link with more than one pending payment', async () => {
-    const two = link({
-      payments: [
-        { id: 51, orderId: 101, addressId: 3, customerName: 'Dilnoza', amount: 35_000, status: 'pending', createdAt: '2026-12-05T08:00:00Z' },
-        { id: 53, orderId: 103, addressId: 3, customerName: 'Kamola', amount: 12_000, status: 'pending', createdAt: '2026-12-05T08:02:00Z' },
+  describe('what the cook confirms is what the screen shows', () => {
+    const dilnoza = { id: 51, orderId: 101, addressId: 3, customerName: 'Dilnoza', amount: 35_000, status: 'pending', createdAt: '2026-12-05T08:00:00Z' } as const
+    const kamola = { id: 53, orderId: 103, addressId: 3, customerName: 'Kamola', amount: 12_000, status: 'pending', createdAt: '2026-12-05T08:02:00Z' } as const
+    const confirmAll = '/api/cook/courier-links/7/payments/confirm-all'
+
+    /** The screen of link 7, whose payments the "server" may change (`rows.now`) between two reads. */
+    async function open(payments: CookCourierLink['payments'], routes: Record<string, unknown>) {
+      const rows = { now: payments }
+      const { api, calls } = fakeApi({
+        'GET /api/cook/menus/5/courier-links': () => links({ links: [link({ payments: rows.now })] }),
+        'GET /api/cook/settings': { displayName: 'Malika opa' },
+        ...routes,
+      })
+      renderCook(api, { name: 'courier', menuId: 5 })
+      return { rows, calls, card: await screen.findByRole('region', { name: 'Jasur' }) }
+    }
+
+    it('the courier corrected the sum meanwhile: the row shows the new one and says what changed', async () => {
+      const { rows, calls, card } = await open([dilnoza], {
+        'POST /api/cook/courier-payments/51/confirm': (body: unknown) => {
+          if ((body as { amount: number }).amount !== 95_000) {
+            rows.now = [{ ...dilnoza, amount: 95_000 }]
+            throw new ApiError(409, { code: 'amount_changed', amount: 95_000, paymentId: 51 })
+          }
+          rows.now = [{ ...dilnoza, amount: 95_000, status: 'confirmed' }]
+          return links()
+        },
+      })
+
+      await userEvent.click(within(card).getByRole('button', { name: 'Tasdiqlash: Dilnoza' }))
+      expect(await within(card).findByRole('alert')).toHaveTextContent("Summa o'zgardi: 35 000 → 95 000 so'm")
+      expect(within(card).getByText("Dilnoza: 95 000 so'm")).toBeInTheDocument()
+
+      await userEvent.click(within(card).getByRole('button', { name: 'Tasdiqlash: Dilnoza' }))
+      await waitFor(() => expect(within(card).queryByRole('button', { name: 'Tasdiqlash: Dilnoza' })).not.toBeInTheDocument())
+      expect(calls.filter((call) => call.method === 'POST').map((call) => call.body)).toEqual([{ amount: 35_000 }, { amount: 95_000 }])
+      expect(within(card).queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it.each([
+      ['confirming', 'Tasdiqlash: Dilnoza', null, '/confirm'],
+      ['rejecting', 'Rad etish: Dilnoza', 'Ha, rad etish', '/reject'],
+    ])('%s a payment that is gone takes it off the list and says so', async (_, first, second, action) => {
+      const { rows, card } = await open([dilnoza, kamola], {
+        [`POST /api/cook/courier-payments/51${action}`]: () => {
+          rows.now = [kamola]
+          throw new ApiError(404, { code: 'not_found' })
+        },
+      })
+
+      await userEvent.click(within(card).getByRole('button', { name: first }))
+      if (second) await userEvent.click(within(card).getByRole('button', { name: second }))
+
+      expect(await within(card).findByRole('alert')).toHaveTextContent("Dilnoza. Bu to'lov endi yo'q")
+      expect(within(card).queryByText(/^Dilnoza: /)).not.toBeInTheDocument()
+      expect(within(card).getByText("Kamola: 12 000 so'm")).toBeInTheDocument()
+    })
+
+    it('"Hammasini tasdiqlash" sends every payment with its sum', async () => {
+      const { rows, calls, card } = await open([dilnoza, kamola], {
+        [`POST ${confirmAll}`]: () => {
+          rows.now = [{ ...dilnoza, status: 'confirmed' }, { ...kamola, status: 'confirmed' }]
+          return { results: [{ paymentId: 51, code: null, maxAmount: null }, { paymentId: 53, code: null, maxAmount: null }] }
+        },
+      })
+
+      await userEvent.click(within(card).getByRole('button', { name: 'Hammasini tasdiqlash' }))
+
+      await waitFor(() => expect(within(card).queryByRole('button', { name: 'Hammasini tasdiqlash' })).not.toBeInTheDocument())
+      expect(calls.find((call) => call.path === confirmAll)?.body).toEqual({ payments: [{ id: 51, amount: 35_000 }, { id: 53, amount: 12_000 }] })
+      expect(within(card).queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it.each([
+      ['a sum changed', [dilnoza, { ...kamola, amount: 15_000 }], { code: 'amount_changed', amount: 15_000, paymentId: 53 }, "Kamola. Summa o'zgardi: 12 000 → 15 000 so'm. Hech biri tasdiqlanmadi"],
+      ['a payment is gone', [dilnoza], { code: 'amount_changed', amount: null, paymentId: 53 }, "Kamola. Bu to'lov endi yo'q. Hech biri tasdiqlanmadi"],
+      [
+        'an order owes less now', [dilnoza, kamola], { code: 'courier_payment_exceeds_debt', maxAmount: 5000, paymentId: 53 },
+        "Kamola. Buyurtmaning qoldig'i kuryer kiritganidan kam: rad eting va qo'lda kiriting. Hech biri tasdiqlanmadi",
       ],
-    })
-    const { api, calls } = fakeApi({
-      'GET /api/cook/menus/5/courier-links': links({ links: [two] }),
-      'GET /api/cook/settings': { displayName: 'Malika opa' },
-      'POST /api/cook/courier-links/7/payments/confirm-all': { results: [{ paymentId: 51, code: null, maxAmount: null }, { paymentId: 53, code: 'courier_payment_exceeds_debt', maxAmount: 0 }] },
-    })
-    renderCook(api, { name: 'courier', menuId: 5 })
-    const card = await screen.findByRole('region', { name: 'Jasur' })
+    ])('"Hammasini tasdiqlash" when %s: names whose it is, none is confirmed', async (_, after, problem, words) => {
+      const { rows, card } = await open([dilnoza, kamola], {
+        [`POST ${confirmAll}`]: () => {
+          rows.now = [...after]
+          throw new ApiError(409, problem)
+        },
+      })
 
-    await userEvent.click(within(card).getByRole('button', { name: 'Hammasini tasdiqlash' }))
+      await userEvent.click(within(card).getByRole('button', { name: 'Hammasini tasdiqlash' }))
 
-    await waitFor(() => expect(calls.some((call) => call.path === '/api/cook/courier-links/7/payments/confirm-all')).toBe(true))
-    expect(await within(card).findByText('1 ta to\'lov tasdiqlanmadi: qoldiq kam, rad eting')).toBeInTheDocument()
+      expect(await within(card).findByRole('alert')).toHaveTextContent(words)
+      for (const payment of after) {
+        expect(within(card).getByRole('button', { name: `Tasdiqlash: ${payment.customerName}` })).toBeEnabled()
+        expect(within(card).getByText(`${payment.customerName}: ${payment.amount / 1000} 000 so'm`)).toBeInTheDocument()
+      }
+    })
+
+    it('"Hammasini tasdiqlash" without an answer says so in the usual words', async () => {
+      const { card } = await open([dilnoza, kamola], { [`POST ${confirmAll}`]: () => { throw new NetworkError() } })
+
+      await userEvent.click(within(card).getByRole('button', { name: 'Hammasini tasdiqlash' }))
+
+      expect(await within(card).findByRole('alert')).toHaveTextContent("Xatolik yuz berdi. Qaytadan urinib ko'ring.")
+    })
   })
 
   it('an admin acting as the cook gets no courier link: no new link, share, copy or revoke; the cash and the reconciliation stay', async () => {

@@ -195,6 +195,30 @@ describe('Billing page', () => {
     })
   })
 
+  it('edits a plan and says whether it stays on', async () => {
+    const { calls } = mockApi([
+      { method: 'PUT', path: '/api/admin/plans/2', respond: () => json({ ...plans[1]!, active: false }) },
+      ...routes,
+    ])
+    renderApp('/billing?tab=tariflar', 'owner')
+
+    await screen.findByRole('table', { name: t('plans.table') })
+    fireEvent.click(screen.getAllByRole('button', { name: t('plans.edit') })[1]!)
+    const dialog = await screen.findByRole('form', { name: t('plan.dialog.edit') })
+    fireEvent.click(within(dialog).getByRole('switch', { name: t('plan.field.active') }))
+    fireEvent.click(within(dialog).getByRole('button', { name: t('plan.save') }))
+
+    await waitFor(() =>
+      expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
+        name: 'Pro',
+        monthlyPrice: 199_000,
+        perOrderPrice: 500,
+        trialDays: 14,
+        active: false,
+      }),
+    )
+  })
+
   it('shows the receipts report: received, expected, arrears and debtors', async () => {
     mockApi(routes)
     renderApp('/billing?tab=tushum', 'owner')

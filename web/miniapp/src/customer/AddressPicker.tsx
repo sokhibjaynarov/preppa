@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import type { Ref } from 'react'
+import type * as Api from '../api/contract.generated.ts'
 import type { CustomerAddress, CustomerMe } from '../api/customerTypes.ts'
 import { useSave } from '../api/useSave.ts'
 import { km } from '../delivery/terms.ts'
@@ -38,7 +39,7 @@ export function AddressPicker({ current, autoSelectSingle = false, onSelect, onC
   const client = useQueryClient()
   const addresses = useCustomerAddresses(launch.groupRef)
   const choose = useSave(
-    (address: CustomerAddress) => api.patch<CustomerMe>('/api/customer/profile', { addressId: address.id, group: launch.groupRef }),
+    (address: CustomerAddress) => api.patch<CustomerMe>('/api/customer/profile', { addressId: address.id, group: launch.groupRef } satisfies Api.CustomerProfilePatch),
     [],
     (me) => {
       client.setQueryData(customerKeys.me, me)

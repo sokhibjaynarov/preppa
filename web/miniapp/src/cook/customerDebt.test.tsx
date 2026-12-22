@@ -6,6 +6,7 @@ import type { CookCustomerRow, CustomerDebtDetail, PaymentRecorded } from '../ap
 import { setLanguage } from '../i18n/index.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCook } from '../test/renderCook.tsx'
+import type { CookCourierLinks, CookCourierPayment } from './courierTypes.ts'
 
 const card: CustomerDebtDetail = {
   id: 1, firstName: 'Dilnoza', phone: '+998901112233', managedByCook: false, canMessage: true,
@@ -201,6 +202,105 @@ describe('Customer card', () => {
       expect(await screen.findByText(/To'lov allaqachon yozilgan: 50 000 so'm/)).toBeInTheDocument()
       expect(screen.queryByLabelText("Summa (so'm)")).not.toBeInTheDocument()
     })
+  })
+
+  describe('cash a courier took and the cook has not confirmed yet', () => {
+    const waiting: CustomerDebtDetail = { ...card, pendingCourierCash: 35_000, pendingCourierMenus: [{ menuId: 3, menuDate: '2026-12-01', amount: 35_000 }] }
+    const payment = { id: 51, orderId: 11, addressId: 3, customerName: 'Dilnoza', amount: 35_000, status: 'pending' as const, createdAt: '2026-12-01T08:00:00Z' }
+    const courierLinks = (payments: CookCourierPayment[]): CookCourierLinks => ({
+      addresses: [{ id: 3, kind: 'shared', title: 'IT Park', orders: 1, cash: 35_000, linkId: 7, hidden: false }],
+      links: [{
+        id: 7, courierName: 'Jasur', state: 'expired', url: null, addressIds: [3], createdAt: '2026-12-01T07:00:00Z', expiresAt: '2026-12-02T07:00:00Z',
+        startedAt: null, expected: 35_000, marked: 35_000, pending: 35_000, confirmed: 0, difference: 0, cookMarked: 0, payments,
+      }],
+    })
+
+    it('is told in the payment form, with the way to where it is confirmed; then the card is up to date', async () => {
+      const user = userEvent.setup()
+      let stored = waiting
+      const { api } = fakeApi({
+        'GET /api/cook/customers/1/debt': () => stored,
+        'GET /api/cook/menus/3/courier-links': () => courierLinks(stored === waiting ? [payment] : []),
+        'GET /api/cook/settings': {},
+        'POST /api/cook/courier-payments/51/confirm': () => {
+          stored = { ...card, debt: 15_000, ledgerBalance: -15_000, unpaidOrders: [card.unpaidOrders[1]!], pendingCourierCash: 0, pendingCourierMenus: [] }
+          return courierLinks([])
+        },
+      })
+      renderCook(api, { name: 'customer', id: 1 }, { staleTime: 5_000 })
+
+      const note = await screen.findByRole('note')
+      expect(note).toHaveTextContent("Kuryer bu mijozdan 35 000 so'm naqd olgan, siz hali tasdiqlamagansiz. Shu pulni bu yerda yozmang, kuryer ekranida tasdiqlang")
+      // Told, not refused: the form stays as it was.
+      expect(screen.getByRole('button', { name: "Hammasi: 50 000 so'm" })).toBeEnabled()
+
+      await user.click(within(note).getByRole('button', { name: 'Kuryer ekrani · 1-dek' }))
+      await user.click(await screen.findByRole('button', { name: 'Tasdiqlash: Dilnoza' }))
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Tasdiqlash: Dilnoza' })).not.toBeInTheDocument())
+      await user.click(screen.getByRole('button', { name: 'Orqaga' }))
+
+      expect(await screen.findByRole('button', { name: "Hammasi: 15 000 so'm" })).toBeInTheDocument()
+      expect(screen.queryByRole('note')).not.toBeInTheDocument()
+    })
+
+    it('of two days has a way to each', async () => {
+      const both = { ...waiting, pendingCourierCash: 42_000, pendingCourierMenus: [...waiting.pendingCourierMenus!, { menuId: 4, menuDate: '2026-12-02', amount: 7_000 }] }
+      renderCook(fakeApi({ 'GET /api/cook/customers/1/debt': both }).api, { name: 'customer', id: 1 })
+
+      const note = await screen.findByRole('note')
+      expect(note).toHaveTextContent("42 000 so'm")
+      expect(within(note).getAllByRole('button').map((button) => button.textContent)).toEqual(['Kuryer ekrani · 1-dek', 'Kuryer ekrani · 2-dek'])
+    })
+
+    it.each([
+      ['none', { ...card, pendingCourierCash: 0, pendingCourierMenus: [] }],
+      ['an API older than this app', card],
+    ])('says nothing without it: %s', async (_, detail) => {
+      renderCook(fakeApi({ 'GET /api/cook/customers/1/debt': detail }).api, { name: 'customer', id: 1 })
+      expect(await screen.findByLabelText("Summa (so'm)")).toBeInTheDocument()
+      expect(screen.queryByRole('note')).not.toBeInTheDocument()
+    })
+  })
+
+  it.each(['', 'abc'])('an amount that is none (%j) cannot be sent', async (typed) => {
+    const user = userEvent.setup()
+    const { api, calls } = fakeApi({ 'GET /api/cook/customers/1/debt': card })
+    renderCook(api, { name: 'customer', id: 1 })
+
+    await user.type(await screen.findByLabelText("Summa (so'm)"), `${typed}{Enter}`)
+    expect(screen.getByLabelText("Summa (so'm)")).toHaveValue('')
+    expect(screen.getByRole('button', { name: "To'lovni belgilash" })).toBeDisabled()
+    expect(document.body).not.toHaveTextContent('NaN')
+    expect(calls.filter((call) => call.method === 'POST')).toEqual([])
+  })
+
+  it('reads an amount typed with a thousands separator', async () => {
+    const user = userEvent.setup()
+    const { api, calls } = fakeApi({ 'GET /api/cook/customers/1/debt': card, 'POST /api/cook/customers/1/payments': recorded })
+    renderCook(api, { name: 'customer', id: 1 })
+
+    await user.type(await screen.findByLabelText("Summa (so'm)"), '25.000')
+    await user.click(screen.getByRole('button', { name: "To'lovni belgilash — 25 000 so'm" }))
+    await waitFor(() => expect(calls.find((call) => call.method === 'POST')?.body).toMatchObject({ amount: 25_000 }))
+  })
+
+  it('refused because part of it was paid meanwhile: the card shows what is left now', async () => {
+    const user = userEvent.setup()
+    let stored = card
+    const { api } = fakeApi({
+      'GET /api/cook/customers/1/debt': () => stored,
+      'POST /api/cook/customers/1/payments': () => {
+        stored = { ...card, debt: 15_000, ledgerBalance: -15_000, unpaidOrders: [card.unpaidOrders[1]!] }
+        throw new ApiError(409, { code: 'payment_exceeds_debt', maxAmount: 15_000 })
+      },
+    })
+    renderCook(api, { name: 'customer', id: 1 })
+
+    await user.click(await screen.findByRole('button', { name: "Hammasi: 50 000 so'm" }))
+    await user.click(screen.getByRole('button', { name: "To'lovni belgilash — 50 000 so'm" }))
+
+    expect(await screen.findByText(/Ko'pi bilan 15 000 so'm/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: "Hammasi: 15 000 so'm" })).toBeInTheDocument()
   })
 
   it('explains a payment over the unpaid sum', async () => {
