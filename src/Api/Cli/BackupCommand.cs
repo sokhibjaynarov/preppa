@@ -6,8 +6,8 @@ namespace Preppa.Api.Cli;
 /// <c>backup [--label &lt;commit&gt;]</c>: the deploy's backup before anything changes (BOSHLASH-2 §2 "har bir
 /// deploy'dan oldin baza zaxiralanadi"); the same pg_dump + age and directory as NightlyBackup, a
 /// <c>predeploy</c> file name, uploaded to the R2 backups bucket when one is set. Exit 1 when the backup fails:
-/// <c>update.sh</c> then stops. A failed upload only warns (exit 0): the local copy is there, and an R2 outage must not
-/// block a deploy.
+/// <c>update.sh</c> then stops. A failed upload only warns (exit 0): the local copy is there, the next nightly run
+/// uploads it, and an R2 outage must not block a deploy.
 /// </summary>
 public static class BackupCommand
 {
@@ -54,7 +54,7 @@ public static class BackupCommand
         }
         catch (BackupFailedException exception)
         {
-            Console.Error.WriteLine($"warning: backup {result.FileName} was not uploaded to R2: {exception.Problem} (the local copy is kept)");
+            Console.Error.WriteLine($"warning: backup {result.FileName} was not uploaded to R2: {exception.Problem} (the local copy is kept; the nightly backup tries again)");
         }
 
         return 0;

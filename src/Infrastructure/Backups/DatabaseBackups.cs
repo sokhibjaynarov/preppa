@@ -25,6 +25,12 @@ public sealed class DatabaseBackups(
     /// <summary>Partial files a crashed run left behind are removed after this.</summary>
     public static readonly TimeSpan PartialFileAge = TimeSpan.FromHours(6);
 
+    /// <summary>
+    /// How far back <see cref="UploadWithEarlierAsync"/> looks. Not the retention: a server that kept its files for longer
+    /// than the bucket's lifecycle rule (30 days) would upload again what the rule has just removed.
+    /// </summary>
+    public static readonly TimeSpan UploadWindow = TimeSpan.FromDays(7);
+
     public BackupOptions Options => options.Value;
 
     public bool IsConfigured => options.Value.IsConfigured;
@@ -95,6 +101,26 @@ public sealed class DatabaseBackups(
         options.Value.Offsite.IsEnabled
             ? offsite.UploadAsync(Path.Combine(options.Value.Directory, fileName), cancellationToken)
             : Task.CompletedTask;
+
+    /// <summary>
+    /// <see cref="UploadAsync"/> for this backup, then for the earlier ones of the last week, newest first: a night R2 was
+    /// down or a deploy's failed upload is made up for (one already in the bucket stays as it is). The first failure ends
+    /// it, the rest waits for the next run: an R2 that does not answer takes half an hour to give up on one file.
+    /// </summary>
+    public async Task UploadWithEarlierAsync(string fileName, CancellationToken cancellationToken)
+    {
+        if (!UploadsOffsite)
+        {
+            return;
+        }
+
+        await UploadAsync(fileName, cancellationToken);
+        var since = time.GetUtcNow() - UploadWindow;
+        foreach (var earlier in List().Where(file => file.Name != fileName && file.TakenAt >= since).Reverse())
+        {
+            await UploadAsync(earlier.Name, cancellationToken);
+        }
+    }
 
     public bool UploadsOffsite => options.Value.Offsite.IsEnabled;
 

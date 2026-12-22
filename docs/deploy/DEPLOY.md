@@ -34,6 +34,7 @@ alias dc='docker compose -p preppa --env-file .env -f releases/$IMAGE_TAG/docker
 dc ps
 dc logs --tail 200 api
 dc exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+db() { dc exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"' db "$1"; }   # bitta so'rov: db 'select count(*) from orders'
 ```
 
 ## 2. Deploy
@@ -85,7 +86,7 @@ Konteynerlar `.env`ni faqat qayta yaratilganda o'qiydi, shuning uchun joriy reli
 
 - **NightlyBackup** har kuni 03:30 (Toshkent): `pg_dump --format=custom | age -r <recipient>` → `/var/lib/preppa/backups/preppa-nightly-YYYY-MM-DD.dump.age`. Xato bo'lsa owner'larga `owner.backup_failed` (sana bo'yicha bir marta), job Monitoring'da "Failed".
 - **Deploy oldidan:** `update.sh` yangi image bilan xuddi shunday zaxira oladi: `preppa-predeploy-<vaqt>-<sha12>.dump.age`. Zaxira yiqilsa deploy to'xtaydi.
-- **R2 nusxasi (egasi 2026-12-16):** `R2_BACKUP_BUCKET` berilgan bo'lsa har zaxira (kechki va deploy oldidagi) xuddi shu shifrlangan fayl bo'lib yopiq `preppa-backups` bucket'iga yuklanadi (3.4). Yuklanmasa serverdagi nusxa qoladi, owner'ga `owner.backup_offsite_failed` (6 soatda bir marta), kechki job "Failed"; deploy esa to'xtamaydi (`update.sh` logida `warning: … not uploaded to R2`).
+- **R2 nusxasi (egasi 2026-12-16):** `R2_BACKUP_BUCKET` berilgan bo'lsa har zaxira (kechki va deploy oldidagi) xuddi shu shifrlangan fayl bo'lib yopiq `preppa-backups` bucket'iga yuklanadi (3.4). Yuklanmasa serverdagi nusxa qoladi, owner'ga `owner.backup_offsite_failed` (6 soatda bir marta), kechki job "Failed"; deploy esa to'xtamaydi (`update.sh` logida `warning: … not uploaded to R2`). Keyingi kechki job oxirgi 7 kunning bucket'da yo'q fayllarini ham yuklaydi, qo'lda yuklash kerak emas; bucket'da bor fayl ustidan yozilmaydi.
 - **Saqlash:** serverda 7 kun (eng oxirgisi hech qachon o'chmaydi), R2'da 30 kun (bucket'ning lifecycle qoidasi).
 - **Kuzatuv:** oxirgi zaxira 26 soatdan eski bo'lsa `owner.backup_stale`; disk 80% dan oshsa `owner.disk_high` (6 soatda bir marta).
 - **Fayllar** `640`, egasi API foydalanuvchisi (UID 1654), guruhi `preppa`: server buzilsa ham faqat recipient bor, ochib bo'lmaydi.
@@ -153,11 +154,13 @@ Faqat haqiqiy kerak bo'lganda va egasining qarori bilan. Barcha joriy ma'lumot z
 
    (`preppa-backup.key` parol menejeridan vaqtincha; ishdan keyin o'chiring.)
 3. **Serverga yuboring:** `scp -i ~/.ssh/preppa-prod preppa.dump preppa@<server>:/tmp/preppa.dump`.
-4. **Serverda** (`preppa`, 1-bo'limdagi `dc` alias bilan; `no such service: commands` desa reliz eski, `commands` o'rniga `api` yozing):
+4. **Serverda** (`preppa`, 1-bo'limdagi `dc` va `db` bilan; `no such service: commands` desa reliz eski, `commands` o'rniga `api` yozing):
 
    ```bash
    dc stop cloudflared caddy api                              # mijozlar va webhook'lar to'xtaydi
    dc run --rm -T --no-deps commands backup --label before-restore # hozirgi holatning zaxirasi
+   # Zaxiradan keyin to'langan hisob-fakturalar, 6-qadam uchun (vaqt o'rniga zaxira olingan vaqtni yozing; kechkisi 03:30):
+   db "select i.id, c.display_name as oshpaz, i.period_start as davr, i.amount as summa, i.method as usul, i.paid_at as tolangan from invoices i join cooks c on c.id = i.cook_id where i.paid_at > '2026-12-22 03:30+05' order by i.paid_at" | tee ~/paid-after-backup.txt
    dc exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
    dc exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-privileges --exit-on-error' < /tmp/preppa.dump
    dc run --rm -T --no-deps commands migrate                  # doim: yangi migratsiyalar va API rolining huquqlari (7.2)
@@ -167,12 +170,17 @@ Faqat haqiqiy kerak bo'lganda va egasining qarori bilan. Barcha joriy ma'lumot z
    ```
 
 5. Kompyuteringizdagi ochilgan `preppa.dump`ni o'chiring. Admin panelda Monitoring va `/stats` ni tekshiring.
+6. **Zaxiradan keyingi to'lovlarni solishtiring (WLCM va qo'lda belgilanganlar).** Tiklangan bazada bu hisob-fakturalar yana to'lanmagan, oshpaz esa pulni bergan: unga eslatma boradi va u ikkinchi marta to'lashi mumkin. Shu kuni, ertalabki eslatmalardan (09:00) oldin:
+   1. 10 daqiqa kuting. Zaxira olinganda WLCM'da ochiq turgan buyurtmalarni `wlcm-reconcile` o'zi so'raydi va to'langanini yozadi (Monitoring'da u yashil bo'lsin).
+   2. `~/paid-after-backup.txt`dagi har qatorni admin panelda oching: Billing → **Hisob-fakturalar** → shu oshpaz va davr. To'lanmagan bo'lsa **To'landi**, usul ro'yxatdagidek (Click va Payme'dan boshqa ilovaga Karta); oshpazga to'lov xabari yana bir marta boradi. Hisob-faktura ko'rinmasa, u zaxiradan keyin yaratilgan: `generate-invoices` 03:00 da qayta yaratadi (kutmaslik uchun Hangfire → Recurring jobs → `generate-invoices` → Trigger now), keyin belgilang.
+   3. WLCM kabinetidagi to'langan buyurtmalarni zaxira vaqtidan hozirgacha ko'rib chiqing. Bizniki `preppa-inv-` bilan boshlanadi, keyin hisob-faktura raqami (`preppa-inv-123`, takroriy urinishda `preppa-inv-123-r1`). Yuqoridagi ro'yxatda yo'g'i — server to'xtab turganda kelgan to'lov; ro'yxatni olib bo'lmagan bo'lsa (baza o'qilmagan), shu yerdagi hammasi. Kimniki ekani: `db "select i.id, c.display_name, i.period_start, i.amount, i.status from invoices i join cooks c on c.id = i.cook_id where i.id in (123, 124)"`. Summa va davr ham mos kelsin: zaxiradan keyin yaratilgan hisob-fakturaning raqami endi boshqa oshpazniki bo'lishi mumkin, mos kelmasa belgilamang, oshpazdan so'rang.
+   4. Keyinroq `owner.wlcm_orphan` xabari kelsa ("lekin u bazada topilmadi"), bu ham shunday to'lov: 3-qadamdagidek toping va belgilang.
 
 Telegram'ga yuborilmay qolgan xabarlar (outbox) zaxira vaqtidagi holatda qaytadi; zaxiradan keyingi buyurtmalar yo'qoladi — oshpazlarni ogohlantiring.
 
 ## 5. Oylik tiklash sinovi
 
-Har oy (SPEC "Texnik talablar" → "Zaxira"), egasining kompyuterida, Docker bilan:
+Har oy (SPEC "Texnik talablar" → "Zaxira"), egasining kompyuterida, Docker bilan. Kalit faqat sizda, shuning uchun buni boshqa hech kim qila olmaydi; birinchi sinovgacha haqiqiy zaxiraning ochilishi isbotlanmagan hisoblanadi.
 
 1. Oxirgi kechagi zaxirani R2'dan yuklab oling (3.2): shu bilan R2 nusxasi ham tekshiriladi.
 2. Oching (4-bo'lim, 2-qadam).
@@ -190,7 +198,20 @@ Har oy (SPEC "Texnik talablar" → "Zaxira"), egasining kompyuterida, Docker bil
    rm preppa.dump
    ```
 
-4. Natija: migratsiya oxirgi relizniki, oshpaz va buyurtmalar soni admin paneldagidek, oxirgi buyurtma zaxira kunidan. Sinov sanasi va natijasini `docs/HANDOFF.md`ga yozing.
+4. Belgilang:
+
+   - [ ] Fayl R2'dan yuklandi (serverdan emas) va hajmi oldingi kunlarnikiga yaqin.
+   - [ ] `age --decrypt` parol menejeridagi kalit bilan ochdi.
+   - [ ] `pg_restore` xatosiz tugadi.
+   - [ ] `migration` oxirgi relizniki, oshpazlar va buyurtmalar soni admin paneldagidek.
+   - [ ] `last_order` zaxira kunidan yoki undan bir kun oldin (dam olish kunlarini hisobga oling).
+   - [ ] `restore-check` konteyneri, `preppa.dump` va kalit fayli kompyuterdan o'chirildi.
+
+5. Natijani shu jadvalga yozing (PR bilan). Bitta band ham o'tmasa natija "o'tmadi": sababini yozing, tuzating va shu haftaning o'zida qaytadan sinang.
+
+   | Sana | Zaxira fayli | Oshpaz / buyurtma soni | Natija |
+   | --- | --- | --- | --- |
+   | (birinchi sinov kutilmoqda) | | | |
 
 CI har PR'da xuddi shu yo'lni test kaliti bilan tekshiradi (`deploy/tests/backup-restore.sh`), lekin haqiqiy kalit va haqiqiy zaxira bilan sinovni faqat siz qila olasiz.
 
@@ -250,11 +271,10 @@ Eng yomon holat (deploy paytida eski API ishlab turganda): 16 + 8 + 2 + pg_dump 
 
 ### 7.1. Sekin so'rovlar
 
-PostgreSQL yarim soniyadan uzun so'rovni logga yozadi, faqat matnini: qiymatlar o'rnida `$1`, `$2` turadi, xato qatorlarida ham ism yoki telefon yo'q (CI: `deploy/tests/prod-postgres.sh`). `pg_stat_statements` hamma so'rovning soni va vaqtini yig'adi; uni `migrate` yaratadi. Serverda, 1-bo'limdagi `dc` bilan:
+PostgreSQL yarim soniyadan uzun so'rovni logga yozadi, faqat matnini: qiymatlar o'rnida `$1`, `$2` turadi, xato qatorlarida ham ism yoki telefon yo'q (CI: `deploy/tests/prod-postgres.sh`). `pg_stat_statements` hamma so'rovning soni va vaqtini yig'adi; uni `migrate` yaratadi. Serverda, 1-bo'limdagi `dc` va `db` bilan:
 
 ```bash
 dc logs --since 24h postgres | grep duration      # oxirgi sutkaning sekin so'rovlari
-db() { dc exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"' db "$1"; }
 db 'select round(total_exec_time) as jami_ms, calls as soni, round(mean_exec_time) as ortacha_ms, left(query, 100) as sorov from pg_stat_statements order by total_exec_time desc limit 15'
 db 'select pid, now() - xact_start as davomi, state, left(query, 80) as sorov from pg_stat_activity where xact_start is not null order by xact_start'   # hozir ochiq tranzaksiyalar
 ```
@@ -271,7 +291,7 @@ sed -i '/^POSTGRES_APP_PASSWORD=/d' .env && echo "POSTGRES_APP_PASSWORD=$(openss
 ./update.sh "$(cat state/current)" --force
 ```
 
-Logda `database role preppa_app is up to date` qatori bo'lsin. Keyin (`db`: 7.1) API kim bo'lib kirganini tekshiring, faqat `preppa_app` chiqadi:
+Logda `database role preppa_app is up to date` qatori bo'lsin. Keyin (`db`: 1-bo'lim) API kim bo'lib kirganini tekshiring, faqat `preppa_app` chiqadi:
 
 ```bash
 db "select usename, count(*) from pg_stat_activity where backend_type = 'client backend' and pid <> pg_backend_pid() group by 1"
