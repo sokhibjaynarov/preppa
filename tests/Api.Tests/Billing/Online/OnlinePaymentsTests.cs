@@ -246,9 +246,31 @@ public sealed class OnlinePaymentsTests(ApiPostgresFixture fixture)
         Assert.Equal(InvoicePaymentMethod.Payme, (await RowAsync(row.Id)).Provider);
     }
 
-    private async Task<OnlinePaymentOutcome> ApplyAsync(long rowId, long? eventPaymentId, WlcmOrderInfo status)
+    [Fact]
+    public async Task Apply_SandboxKeysInProduction_PaysOnlyListedCooks()
     {
-        await using var scope = Services.CreateAsyncScope();
+        // An order opened before the cook left the list, or made some other way: a test payment never closes an invoice.
+        var owner = await ApiSeed.SeedAdminAsync(Services, AdminRole.Owner);
+        var (_, testInvoice, testRow) = await SeedAsync();
+        var (cook, invoice, row) = await SeedAsync();
+        await using var factory = SandboxHost.Create(fixture.ConnectionString, testInvoice.CookId.ToString());
+        var status = Status(row);
+
+        Assert.Equal(OnlinePaymentOutcome.Paid, await ApplyAsync(testRow.Id, null, Status(testRow), factory.Services));
+        Assert.Equal(OnlinePaymentOutcome.Unapplied, await ApplyAsync(row.Id, null, status, factory.Services));
+        Assert.Equal(OnlinePaymentOutcome.Duplicate, await ApplyAsync(row.Id, null, status, factory.Services));
+
+        Assert.Equal(InvoiceStatus.Paid, (await InvoiceAsync(testInvoice.Id)).Status);
+        Assert.Equal(InvoiceStatus.Pending, (await InvoiceAsync(invoice.Id)).Status);
+        var stored = await RowAsync(row.Id);
+        Assert.Equal((InvoicePaymentOrderStatus.Unapplied, status.PaymentId), (stored.Status, stored.PaymentId));
+        Assert.Empty(await TextsAsync(cook.OwnerTelegramId));
+        Assert.Contains("bu sinov to'lovi (WLCM sandbox), haqiqiy pul emas", Assert.Single(await OwnerTextsAsync(owner, cook)), StringComparison.Ordinal);
+    }
+
+    private async Task<OnlinePaymentOutcome> ApplyAsync(long rowId, long? eventPaymentId, WlcmOrderInfo status, IServiceProvider? host = null)
+    {
+        await using var scope = (host ?? Services).CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<OnlinePayments>().ApplyAsync(rowId, eventPaymentId, status, Ct);
     }
 

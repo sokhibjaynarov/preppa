@@ -15,16 +15,16 @@ public sealed class InvoicePayLinks(OnlineBilling billing, InvoicePayRefs refs)
     public string Url(long invoiceId, InvoicePaymentMethod provider) =>
         $"{billing.PayBaseUrl}/{refs.Create(invoiceId)}/{OnlineProviders.Name(provider)}";
 
-    /// <summary>The buttons of an invoice's message; null when apps are off (no WLCM keys).</summary>
-    public InlineKeyboardMarkup? Markup(long invoiceId)
+    /// <summary>The buttons of an invoice's message; null when apps are off for its cook (<see cref="OnlineBilling.IsEnabledFor"/>).</summary>
+    public InlineKeyboardMarkup? Markup(Invoice invoice)
     {
-        if (!billing.IsEnabled || billing.Providers.Count == 0)
+        if (!billing.IsEnabledFor(invoice.CookId) || billing.Providers.Count == 0)
         {
             return null;
         }
 
         return new InlineKeyboardMarkup(billing.Providers
-            .Select(provider => InlineKeyboardButton.WithUrl(OnlineProviders.Label(provider), Url(invoiceId, provider)))
+            .Select(provider => InlineKeyboardButton.WithUrl(OnlineProviders.Label(provider), Url(invoice.Id, provider)))
             .Chunk(ButtonsPerRow));
     }
 }

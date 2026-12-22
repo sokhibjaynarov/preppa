@@ -190,7 +190,7 @@ public sealed class InvoiceGenerator(IServiceScopeFactory scopes, ILogger<Invoic
         {
             var text = await services.GetRequiredService<BillingMessages>().IssuedAsync(invoice, owner.Language, cancellationToken);
             alerts.SendText(
-                owner.TelegramUserId, text, services.GetRequiredService<Online.InvoicePayLinks>().Markup(invoice.Id),
+                owner.TelegramUserId, text, services.GetRequiredService<Online.InvoicePayLinks>().Markup(invoice),
                 UndeliveredAlert(invoice, owner.CookName));
         }
 

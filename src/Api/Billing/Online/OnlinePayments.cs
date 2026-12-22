@@ -32,13 +32,14 @@ public enum OnlinePaymentOutcome
 /// <summary>
 /// Writes a WLCM order status onto its invoice (step 19c): the one place for the webhook, the reconcile job and /pay.
 /// The status must come from <c>GetStatusAsync</c> (never from the webhook body alone). A payment is state 2 and not
-/// cancelled; it goes on the invoice only with the exact amount, on a pending invoice, as the order's first payment,
-/// through <see cref="InvoiceActions.ApplyPaidAsync"/>. Every other payment leaves the invoice alone and alerts the owners
-/// once (<see cref="OnlinePaymentAlerts"/>). One short transaction: cook <c>FOR UPDATE</c> (as every billing writer),
-/// then the order row <c>FOR UPDATE</c>; no network call inside.
+/// cancelled; it goes on the invoice only with the exact amount, on a pending invoice, as the order's first payment, of a
+/// cook the apps are on for (<see cref="OnlineBilling.IsEnabledFor"/>), through <see cref="InvoiceActions.ApplyPaidAsync"/>.
+/// Every other payment leaves the invoice alone and alerts the owners once (<see cref="OnlinePaymentAlerts"/>). One short
+/// transaction: cook <c>FOR UPDATE</c> (as every billing writer), then the order row <c>FOR UPDATE</c>; no network call inside.
 /// </summary>
 public sealed partial class OnlinePayments(
     PreppaDbContext db,
+    OnlineBilling billing,
     InvoiceActions actions,
     OnlinePaymentAlerts alerts,
     AfterCommit afterCommit,
@@ -121,8 +122,9 @@ public sealed partial class OnlinePayments(
             return OnlinePaymentOutcome.Duplicate;
         }
 
+        var appsOn = billing.IsEnabledFor(order.CookId);
         var exactAmount = status.Amount == UzsAmount.FromSom(order.Amount);
-        if (!settled && exactAmount && invoice.Status == InvoiceStatus.Pending)
+        if (appsOn && !settled && exactAmount && invoice.Status == InvoiceStatus.Pending)
         {
             var paid = await actions.ApplyPaidAsync(
                 invoice, provider, Domain.Platform.AuditActorType.System, null, "invoice.paid_online",
@@ -145,7 +147,8 @@ public sealed partial class OnlinePayments(
 
         var paidOnline = invoice.Status == InvoiceStatus.Paid && await Rows()
             .AnyAsync(row => row.InvoiceId == invoice.Id && row.Status == InvoicePaymentOrderStatus.Paid, cancellationToken);
-        var reason = settled ? UnappliedReason.SecondPayment
+        var reason = !appsOn ? UnappliedReason.Sandbox
+            : settled ? UnappliedReason.SecondPayment
             : paidOnline ? UnappliedReason.InvoicePaidOnline
             : invoice.Status == InvoiceStatus.Paid ? UnappliedReason.InvoicePaid
             : invoice.Status == InvoiceStatus.Cancelled ? UnappliedReason.InvoiceCancelled

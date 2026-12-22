@@ -67,13 +67,13 @@ public sealed partial class InvoicePaymentOrders(
 
     public async Task<PayLinkResult> LinkAsync(long invoiceId, InvoicePaymentMethod provider, CancellationToken requestAborted)
     {
-        if (wlcm is null || !billing.IsEnabled)
+        if (wlcm is null)
         {
             return new PayLinkResult.NotFound();
         }
 
         var invoice = await InvoiceAsync(invoiceId, requestAborted);
-        if (invoice is null)
+        if (invoice is null || !billing.IsEnabledFor(invoice.CookId))
         {
             return new PayLinkResult.NotFound();
         }

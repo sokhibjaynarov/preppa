@@ -74,6 +74,8 @@ services:
       # Invoices paid through payment apps (step 19c, WLCM). ApiKey, ApiSecret and WebhookSecret all set, or all empty
       # (off: the invoice shows the card only). Environment: Sandbox (test keys) or Production.
       Wlcm__Environment: ${WLCM_ENVIRONMENT:-Sandbox}
+      # Who sees the apps while the keys are sandbox ones: every cook, this stack and the test server hold test data only.
+      Wlcm__SandboxCookIds: ${WLCM_SANDBOX_COOK_IDS:-all}
       Wlcm__ApiKey: ${WLCM_API_KEY:-}
       Wlcm__ApiSecret: ${WLCM_API_SECRET:-}
       Wlcm__WebhookSecret: ${WLCM_WEBHOOK_SECRET:-}

@@ -24,6 +24,9 @@ public enum UnappliedReason
 
     /// <summary>The order already took another payment.</summary>
     SecondPayment,
+
+    /// <summary>A sandbox payment of a cook the test keys are not for: not real money.</summary>
+    Sandbox,
 }
 
 /// <summary>
@@ -101,6 +104,7 @@ public sealed class OnlinePaymentAlerts(PlatformAlerts alerts, BotTexts texts)
         UnappliedReason.InvoiceCancelled => "owner.wlcm_reason.invoice_cancelled",
         UnappliedReason.AmountMismatch => "owner.wlcm_reason.amount_mismatch",
         UnappliedReason.SecondPayment => "owner.wlcm_reason.second_payment",
+        UnappliedReason.Sandbox => "owner.wlcm_reason.sandbox",
         _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null),
     };
 

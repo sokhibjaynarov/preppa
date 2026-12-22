@@ -263,6 +263,24 @@ public sealed class PayEndpointTests
     }
 
     [Fact]
+    public async Task Pay_SandboxKeysInProduction_OpensOnlyForListedCooks()
+    {
+        var (tester, other) = (await SeedAsync(), await SeedAsync());
+        await using var factory = SandboxHost.Create(fixture.ConnectionString, tester.CookId.ToString());
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        using var refused = await client.GetAsync(PayUrl(other, "click"), Ct);
+        Assert.Equal(HttpStatusCode.NotFound, refused.StatusCode);
+        Assert.Contains("Havola ishlamaydi", await refused.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        Assert.Empty(factory.Wlcm.Requests);
+        Assert.Empty(await RowsAsync(other));
+
+        using var opened = await client.GetAsync(PayUrl(tester, "click"), Ct);
+        Assert.Equal(HttpStatusCode.Redirect, opened.StatusCode);
+        Assert.Equal(InvoicePaymentOrderStatus.Open, Assert.Single(await RowsAsync(tester)).Status);
+    }
+
+    [Fact]
     public async Task Pay_RateLimit_429()
     {
         var invoice = await SeedAsync();
