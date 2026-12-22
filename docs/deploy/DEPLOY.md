@@ -239,8 +239,11 @@ Kalitlarsiz o'chiq: tugma, `/pay`, webhook va `wlcm-reconcile` yo'q, billing avv
 
 Qo'llab bo'lmaydigan to'lov (`owner.wlcm_payment_unapplied`: hisob-faktura allaqachon yopilgan, summa mos emas, ikkinchi to'lov) yoki qaytarish (`owner.wlcm_refunded`) kelsa, pulni owner WLCM kabinetidan qaytaradi yoki hisob-fakturani qo'lda yopadi: Preppa avtomatik qaytarmaydi.
 
-## 10. Caddy: kesh
+## 10. Caddy: HTTPS va kesh
 
+- **HTTPS.** Tunnel ortida Caddy hamma bilan oddiy HTTP'da gaplashadi; tashrif buyuruvchi qanday kelganini Cloudflare `X-Forwarded-Proto`da aytadi (mijoz o'zi yuborgan qiymatni ustidan yozadi). `http` bo'lsa sahifa (GET, HEAD) shu manzilning HTTPS'iga doimiy yo'naltiriladi (301), qolgan so'rovlar 403 oladi: tanasi va tokeni tarmoqdan ochiq o'tib bo'lgan, yo'naltirish xato manzilni yashirib qo'yardi. HTTPS javoblarda `Strict-Transport-Security` bir yil, faqat shu domen uchun (subdomenlarsiz, preload'siz). Sarlavhasiz so'rovlar (stack ichidagi tekshiruvlar) o'zgarishsiz o'tadi.
+- **Cloudflare sozlamalari** (domen zonasida, bir marta; Caddy qoidasi ikkinchi himoya): SSL/TLS → **Edge Certificates** → **Always Use HTTPS**: On (yo'naltirish Cloudflare'ning o'zida, serverga yetmasdan); **Minimum TLS Version**: TLS 1.2. Shu sahifadagi **HSTS** yoqilmaydi: sarlavhani Caddy yuboradi, ikki joyda turmasin.
+- **HSTS nimani anglatadi:** sahifani bir marta ochgan brauzer bir yil davomida shu domenni faqat HTTPS'da ochadi. Domen Cloudflare'dan olinsa ham, unda HTTPS ishlab turishi shart.
 - **Nomida xesh bor fayllar** (`/assets/*`, landing'da `/_astro/*`): fayl bor bo'lsa bir yillik kesh. Fayl yo'q bo'lsa 404 va `no-store`: brauzer ham, Cloudflare ham uni saqlamaydi, aks holda fayl paydo bo'lgandan keyin ham 404 qaytaverardi.
 - **HTML va qolgan fayllar:** `no-cache`, har ochilganda serverdan tekshiriladi, yangi reliz darhol ko'rinadi.
 - **Keshni tozalash:** Cloudflare → domen → Caching → Configuration → **Purge Everything**. Oddiy deploy'da kerak emas; sahifa eski yoki buzuq ko'rinsa birinchi qadam shu.
@@ -252,3 +255,9 @@ CI: `deploy/tests/caddy.sh` (production va test server sozlamalari bilan), `depl
 Shu reliz production'ga chiqqandan keyin, tartib bilan:
 
 1. **Cloudflare keshini tozalang** (10-bo'lim, Purge Everything): oldingi reliz yo'q fayllarga bir yillik kesh bilan javob bergan, ular Cloudflare'da qolgan bo'lishi mumkin.
+2. **Cloudflare HTTPS sozlamalari** (10-bo'lim): Always Use HTTPS va Minimum TLS 1.2. Tekshirish:
+
+   ```bash
+   curl -sI http://<APP_DOMAIN>/ | grep -i '^HTTP\|^location'          # 301, https://…
+   curl -sI https://<APP_DOMAIN>/ | grep -i strict-transport-security   # max-age=31536000
+   ```

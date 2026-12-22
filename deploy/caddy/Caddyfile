@@ -12,6 +12,34 @@
 		Referrer-Policy "strict-origin-when-cross-origin"
 		-Server
 	}
+
+	# HSTS on everything that reached the visitor over HTTPS (Cloudflare says so, or Caddy's own TLS), for this name only:
+	# whether every subdomain speaks HTTPS is not this file's to promise. Never for localhost: a browser applies it to
+	# all ports there and every http://localhost dev server would stop opening.
+	@over_https {
+		not host localhost *.localhost
+		expression `protocol('https') || header({'X-Forwarded-Proto': 'https'})`
+	}
+	header @over_https Strict-Transport-Security "max-age=31536000"
+}
+
+# HTTPS only. Behind the tunnel Caddy speaks plain HTTP with everyone; how the visitor came is in X-Forwarded-Proto,
+# which Cloudflare sets and overwrites if the visitor sent one. A page is sent to HTTPS. Anything that writes is refused
+# instead of redirected: its body and token have already crossed the network in clear, and a redirect would repeat it
+# quietly each time and hide the wrong address. Requests without the header come from inside the stack (health checks,
+# update.sh, smoke tests) and pass. Imported first in a route, so it runs before every handle.
+(https_only) {
+	@http_page {
+		header X-Forwarded-Proto http
+		method GET HEAD
+	}
+	@http_write {
+		header X-Forwarded-Proto http
+		not method GET HEAD
+	}
+	header @http_page Cache-Control "no-store"
+	redir @http_page https://{host}{uri} permanent
+	respond @http_write "HTTPS only" 403
 }
 
 # Files with a content hash in their name never change: a year in every cache. Only a file that exists: a missing one (an
@@ -32,25 +60,32 @@
 # A Vite single-page app: hashed files under /assets; every other path is index.html, revalidated on each load so a
 # deploy is picked up at once.
 (spa) {
-	handle /api/* {
-		reverse_proxy api:8080
-	}
+	route {
+		import https_only
 
-	# No index.html fallback here: a missing chunk is a 404, never HTML.
-	handle /assets/* {
-		import hashed_files
-	}
+		handle /api/* {
+			reverse_proxy api:8080
+		}
 
-	handle {
-		header Cache-Control "no-cache"
-		try_files {path} /index.html
-		file_server
+		# No index.html fallback here: a missing chunk is a 404, never HTML.
+		handle /assets/* {
+			import hashed_files
+		}
+
+		handle {
+			header Cache-Control "no-cache"
+			try_files {path} /index.html
+			file_server
+		}
 	}
 }
 
 {$SITE_PREFIX}{$API_DOMAIN} {
 	import common
-	reverse_proxy api:8080
+	route {
+		import https_only
+		reverse_proxy api:8080
+	}
 }
 
 # Telegram opens the Mini App in a frame (web.telegram.org): no X-Frame-Options here.
@@ -73,13 +108,16 @@
 	import common
 	header X-Frame-Options "DENY"
 	root * /srv/landing
+	route {
+		import https_only
 
-	handle /_astro/* {
-		import hashed_files
-	}
+		handle /_astro/* {
+			import hashed_files
+		}
 
-	handle {
-		header Cache-Control "no-cache"
-		file_server
+		handle {
+			header Cache-Control "no-cache"
+			file_server
+		}
 	}
 }

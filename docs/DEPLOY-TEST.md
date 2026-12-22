@@ -244,6 +244,8 @@ Domen Cloudflare'ga yangi o'tgan bo'lsa, uydagi router (va kompyuter) eski "bund
 
 `deploy/compose.sh` — `docker compose`ning o'zi, faqat `deploy/.env`dagi `DEPLOY_TARGET`ga qarab tunnel faylini qo'shadi. Server stack'ini doim u orqali boshqaring (`ps`, `logs`, `restart api`, `down`).
 
+HTTP → HTTPS yo'naltirish va HSTS'ni Caddy qiladi (`docs/deploy/DEPLOY.md`, 10-bo'lim): zonadagi boshqa saytlarga tegadigan Cloudflare sozlamasi kerak emas.
+
 BotFather: 8-banddagidek (`/setdomain` → `preppa-admin.neutron.uz`, oshpaz botlarining Main Mini App manzili `https://preppa-app.neutron.uz?b=<botId>`).
 
 ### 11.7. Avtomatik deploy

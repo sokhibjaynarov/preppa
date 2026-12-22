@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Caddy's own rules on the built image, with a stub in place of the API (CI compose job):
+#   - a visitor on plain HTTP is sent to HTTPS (a write is refused), an HTTPS visitor gets HSTS, checks inside the
+#     stack (no X-Forwarded-Proto) are left alone
 #   - only files that exist are cached for a year; a missing one is a 404 nobody may keep
 # Two Caddys run side by side with the environment their compose files give them: "prod" (deploy/prod/docker-compose.yml)
-# and "test" (deploy/docker-compose.yml + the tunnel file, the test server). Both speak plain HTTP, as behind the tunnel,
-# on free loopback ports.
+# with public names and "test" (deploy/docker-compose.yml + the tunnel file, the test server) with the *.localhost names
+# of a local stack. Both speak plain HTTP, as behind the tunnel, on free loopback ports.
 # Usage: deploy/tests/caddy.sh <caddy image built from deploy/caddy/Dockerfile>
 set -euo pipefail
 
@@ -33,22 +35,27 @@ TELEGRAM_TOKEN_ENCRYPTION_KEY=ci
 TELEGRAM_PLATFORM_BOT_TOKEN=123:ci
 JWT_SIGNING_KEY=ci
 BACKUP_AGE_RECIPIENT=age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p
+CLOUDFLARE_TUNNEL_TOKEN=ci
+ENV
+cat >"$work/prod.names" <<'ENV'
 API_DOMAIN=api.example.test
 APP_DOMAIN=app.example.test
 ADMIN_DOMAIN=admin.example.test
 LANDING_DOMAIN=example.test
-CLOUDFLARE_TUNNEL_TOKEN=ci
 ENV
+echo "API_DOMAIN=localhost" >"$work/test.names"
 
-# The environment of the caddy service in the given compose files, one NAME=value a line.
+# caddy_env <prod|test> <compose files…>: the environment those files give the caddy service, one NAME=value a line.
 caddy_env() {
-  local files=() file
+  local which="$1" files=() file
+  shift
   for file in "$@"; do files+=(-f "$repo/deploy/$file"); done
-  IMAGE_TAG=ci docker compose -p "$name" --env-file "$work/.env" "${files[@]}" config --format json \
-    | python3 -I -c 'import json, sys; [print(f"{k}={v}") for k, v in json.load(sys.stdin)["services"]["caddy"]["environment"].items()]'
+  IMAGE_TAG=ci docker compose -p "$name" --env-file "$work/.env" --env-file "$work/$which.names" "${files[@]}" config --format json \
+    | python3 -I -c 'import json, sys; [print(f"{k}={v}") for k, v in json.load(sys.stdin)["services"]["caddy"]["environment"].items()]' \
+    >"$work/$which.env"
 }
-caddy_env prod/docker-compose.yml >"$work/prod.env"
-caddy_env docker-compose.yml docker-compose.tunnel.yml >"$work/test.env"
+caddy_env prod prod/docker-compose.yml
+caddy_env test docker-compose.yml docker-compose.tunnel.yml
 
 # The stub answers every path with its method and URI.
 cat >"$work/stub.Caddyfile" <<'STUB'
@@ -67,7 +74,7 @@ start_caddy() {
   port="$(python3 -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
   docker run --detach --name "$name-$1" --network "$name" --publish "127.0.0.1:$port:80" --env-file "$work/$1.env" "$image" >/dev/null
   curl --silent --fail --output /dev/null --retry 20 --retry-delay 1 --retry-all-errors \
-    --header "Host: api.example.test" "http://127.0.0.1:$port/health"
+    --header "Host: $(sed -n 's/^API_DOMAIN=//p' "$work/$1.env")" "http://127.0.0.1:$port/health"
 }
 start_caddy prod
 prod="$port"
@@ -98,7 +105,34 @@ all() {
   for regex in "$@"; do grep -qiE "^$regex\$" <<<"$text" || { echo no; return; }; done
   echo yes
 }
+none() { if grep -qiE "^$2" <<<"$1"; then echo no; else echo yes; fi; }
 both() { if [ "$1" = yes ] && [ "$2" = yes ]; then echo yes; else echo no; fi; }
+
+# HTTPS. Behind the tunnel only Cloudflare knows how the visitor came: X-Forwarded-Proto, which it always overwrites.
+plain=(--header 'X-Forwarded-Proto: http')
+secure=(--header 'X-Forwarded-Proto: https')
+for host in api.example.test app.example.test admin.example.test example.test; do
+  for method in GET HEAD; do
+    args=("${plain[@]}")
+    [ "$method" = GET ] || args+=(--head)
+    reply="$(headers "$prod" "$host" '/a/b?c=1' "${args[@]}")"
+    check "$method http://$host is sent to the same page on HTTPS" \
+      "$(both "$(status_is "$reply" 301)" "$(all "$reply" "location: https://$host/a/b\\?c=1" 'cache-control: no-store')")"
+  done
+  reply="$(curl --silent --include --header "Host: $host" "${plain[@]}" --data 'secret' "http://127.0.0.1:$prod/api/x" | tr -d '\r')"
+  check "POST http://$host is refused and never reaches the API" "$(both "$(status_is "$reply" 403)" "$(none "$reply" stub)")"
+  reply="$(headers "$prod" "$host" / "${secure[@]}")"
+  check "https://$host answers with HSTS, one year, this name only" \
+    "$(both "$(status_is "$reply" 200)" "$(all "$reply" 'strict-transport-security: max-age=31536000')")"
+  reply="$(headers "$prod" "$host" /)"
+  check "$host inside the stack (no X-Forwarded-Proto): no redirect, no HSTS" \
+    "$(both "$(status_is "$reply" 200)" "$(none "$reply" strict-transport-security)")"
+done
+for host in localhost app.localhost admin.localhost landing.localhost; do
+  reply="$(headers "$test" "$host" / "${secure[@]}")"
+  check "https://$host never gets HSTS (it would cover every port of localhost)" \
+    "$(both "$(status_is "$reply" 200)" "$(none "$reply" strict-transport-security)")"
+done
 
 # Caching: a year only for files that exist.
 for host in app.example.test admin.example.test; do
