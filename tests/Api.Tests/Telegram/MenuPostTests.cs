@@ -49,7 +49,7 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
         Assert.Equal($"https://t.me/cook_{api.Cook.BotId}_bot?startapp=m_{menu.Id}_g_{GroupRef(group)}", ButtonUrl(post));
         Assert.Single(post.FileContents);
         Assert.Equal([0xFF, 0xD8], post.FileContents[0][..2]); // JPEG for Telegram, converted from the stored WebP
-        var row = await PostRowAsync(menu.Id, group.Id);
+        var row = await WaitForRowAsync(menu.Id, group.Id, saved => saved.Status == MenuPostStatus.Posted);
         Assert.Equal((MenuPostStatus.Posted, true, caption), (row.Status, row.HasPhoto, row.LastText));
         Assert.NotNull(row.MessageId);
     }
@@ -144,7 +144,7 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
         Assert.Contains("Plov — 30 000 so'm", post.Field("text"));
         Assert.DoesNotContain("qoldi", post.Field("text"));
         Assert.Equal($"https://t.me/cook_{api.Cook.BotId}_bot?start=m_{menu.Id}_g_{GroupRef(group)}", ButtonUrl(post));
-        Assert.False((await PostRowAsync(menu.Id, group.Id)).HasPhoto);
+        Assert.False((await WaitForRowAsync(menu.Id, group.Id, row => row.Status == MenuPostStatus.Posted)).HasPhoto);
     }
 
     [Fact]
@@ -242,7 +242,7 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
         Assert.InRange(caption.Length, 1, 1024);
         Assert.StartsWith("🍽", caption);
         Assert.Contains("Plov — 30 000 so'm (qoldi 5)", caption);
-        Assert.Equal(caption, (await PostRowAsync(menu.Id, group.Id)).LastText);
+        await WaitForRowAsync(menu.Id, group.Id, row => row.LastText == caption);
     }
 
     [Fact]
@@ -537,7 +537,7 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
 
         Assert.InRange(watch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(30));
         Assert.Contains("Plov — 30 000 so'm (qoldi 4)", edit.Field("text"));
-        Assert.Equal(edit.Field("text"), (await PostRowAsync(menu.Id, group.Id)).LastText);
+        await WaitForRowAsync(menu.Id, group.Id, row => row.LastText == edit.Field("text"));
 
         await Task.Delay(fixture.UpdateInterval * 3, Ct);
         Assert.Single(Telegram.CallsTo(api.Cook.BotId, "editMessageText"), call => call.Field("chat_id") == Chat(group));
@@ -684,6 +684,7 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
             .SingleAsync(post => post.MenuId == menuId && post.GroupId == groupId, Ct);
     }
 
+    /// <summary>For what is saved after Telegram answered: the call is seen here a moment before its row is.</summary>
     private async Task<MenuPost> WaitForRowAsync(long menuId, long groupId, Func<MenuPost, bool> done)
     {
         var deadline = DateTimeOffset.UtcNow + Wait;
