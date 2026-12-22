@@ -22,6 +22,7 @@ import { AddressPicker } from '../AddressPicker.tsx'
 import { customerKeys, useCustomerAddresses, useCustomerMenu, useCustomerOrder, useMe, useMenuDays } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
 import { addressDetails, addressTitle } from '../../ui/address.ts'
+import { useSwapFocus } from '../../ui/focus.ts'
 import { isGone } from '../../ui/helpers.ts'
 import { CustomerError, LoadError } from '../ui.tsx'
 
@@ -57,6 +58,7 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
   const client = useQueryClient()
   const cart = carts.get(menu.id)
   const [changingAddress, setChangingAddress] = useState(false)
+  const { opener, inside } = useSwapFocus<HTMLHeadingElement>(changingAddress)
   const lines = cartLines(cart, menu)
   const subtotal = cartSubtotal(cart, menu)
   const addresses = useCustomerAddresses(launch.groupRef)
@@ -248,6 +250,7 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
             {pickingAddress ? (
               <AddressPicker
                 bare
+                headingRef={inside}
                 current={chosen ?? (keptAddress || unknownAddress ? null : fallback)}
                 onSelect={(picked) => carts.set(menu.id, { ...cart, addressId: picked.id })}
                 onChosen={() => setChangingAddress(false)}
@@ -256,7 +259,7 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
             ) : addresses.isError && !addresses.data ? (
               <LoadError query={addresses} />
             ) : address || addresses.data ? (
-              <Button variant="link" onClick={() => setChangingAddress(true)}>
+              <Button ref={opener} variant="link" onClick={() => setChangingAddress(true)}>
                 {t('custChangeAddress')}
               </Button>
             ) : (

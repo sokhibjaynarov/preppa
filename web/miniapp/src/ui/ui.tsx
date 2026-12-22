@@ -1,18 +1,20 @@
 import { useId, useRef, useState } from 'react'
-import type { ChangeEvent, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
+import type { ChangeEvent, InputHTMLAttributes, ReactNode, Ref, SelectHTMLAttributes } from 'react'
 import { date as formatDate } from '../format.ts'
 import { currentLanguage, t } from '../i18n/index.ts'
+import { useHeadingFallback, useScreenHeading, useSwapFocus } from './focus.ts'
 import { buttonClass, errorText } from './helpers.ts'
 import type { ButtonVariant } from './helpers.ts'
 import { Icon } from './Icon.tsx'
 import { controlBox, fieldGap, rowGap } from './tokens.ts'
 
-/** One screen: a level-1 heading and its content. */
+/** One screen: a level-1 heading and its content. Opened from another screen, its heading takes the focus. */
 export function Screen({ title, children, actions }: { title: string; children: ReactNode; actions?: ReactNode }) {
+  const heading = useScreenHeading()
   return (
     <section aria-labelledby="screen-title">
       <header className="mb-4 flex flex-wrap items-end justify-between gap-2">
-        <h1 id="screen-title" className="text-[26px] leading-tight font-extrabold">
+        <h1 ref={heading} tabIndex={-1} id="screen-title" className="text-[26px] leading-tight font-extrabold">
           {title}
         </h1>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -70,11 +72,12 @@ type ButtonProps = {
   block?: boolean
   /** The accessible name when the visible text alone is ambiguous ("Tahrirlash" in a list). */
   label?: string
+  ref?: Ref<HTMLButtonElement>
 }
 
-export function Button({ children, onClick, variant = 'secondary', type = 'button', disabled, busy, block, label }: ButtonProps) {
+export function Button({ children, onClick, variant = 'secondary', type = 'button', disabled, busy, block, label, ref }: ButtonProps) {
   return (
-    <button type={type} className={buttonClass(variant, block)} onClick={onClick} disabled={disabled || busy} aria-busy={busy || undefined} aria-label={label}>
+    <button ref={ref} type={type} className={buttonClass(variant, block)} onClick={onClick} disabled={disabled || busy} aria-busy={busy || undefined} aria-label={label}>
       {children}
     </button>
   )
@@ -264,7 +267,11 @@ export function Alert({ text, onRetry }: { text: string; onRetry?: () => void })
   )
 }
 
-/** Two-step confirmation for a destructive or irreversible action (`tone="neutral"`: irreversible but not destructive, e.g. a message to the customer). */
+/**
+ * Two-step confirmation for a destructive or irreversible action (`tone="neutral"`: irreversible but not destructive, e.g. a
+ * message to the customer). The question opens in the button's place, on its safe answer, which comes first; closed without
+ * an answer (Escape too), the focus is back on the button.
+ */
 export function Confirm({
   label,
   confirmLabel,
@@ -287,27 +294,52 @@ export function Confirm({
   primary?: boolean
 }) {
   const [asking, setAsking] = useState(false)
+  const { opener, inside } = useSwapFocus<HTMLButtonElement>(asking)
+  const question = useHeadingFallback<HTMLDivElement>()
+  const hintId = useId()
   const danger = tone === 'danger'
   if (!asking) {
     return compactLabel ? (
-      <Button variant="danger-link" label={label} onClick={() => setAsking(true)}>
+      <Button ref={opener} variant="danger-link" label={label} onClick={() => setAsking(true)}>
         {compactLabel}
       </Button>
     ) : (
-      <Button variant={danger ? 'danger' : primary ? 'primary' : 'secondary'} block onClick={() => setAsking(true)}>
+      <Button ref={opener} variant={danger ? 'danger' : primary ? 'primary' : 'secondary'} block onClick={() => setAsking(true)}>
         {label}
       </Button>
     )
   }
 
+  const confirm = () => {
+    // The button is disabled while it works, and a disabled button loses the focus to the page start.
+    question.current?.focus()
+    onConfirm()
+  }
+
   return (
-    <div className={`grid gap-2 rounded-control p-3 ${danger ? 'bg-tg-danger/10' : 'bg-tg-button/10'}`} role="group" aria-label={label}>
-      {hint && <p className="text-sm">{hint}</p>}
+    <div
+      ref={question}
+      tabIndex={-1}
+      className={`grid gap-2 rounded-control p-3 ${danger ? 'bg-tg-danger/10' : 'bg-tg-button/10'}`}
+      role="group"
+      aria-label={label}
+      aria-describedby={hint ? hintId : undefined}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') setAsking(false)
+      }}
+    >
+      {hint && (
+        <p id={hintId} className="text-sm">
+          {hint}
+        </p>
+      )}
       <div className={`grid grid-cols-2 ${rowGap}`}>
-        <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} busy={busy}>
+        <Button ref={inside} onClick={() => setAsking(false)}>
+          {t('cancel')}
+        </Button>
+        <Button variant={danger ? 'danger' : 'primary'} onClick={confirm} busy={busy}>
           {confirmLabel}
         </Button>
-        <Button onClick={() => setAsking(false)}>{t('cancel')}</Button>
       </div>
     </div>
   )

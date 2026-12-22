@@ -89,6 +89,11 @@ body {
   outline-offset: 2px;
 }
 
+/* A heading or a block that takes the focus from code (ui/focus.ts) is no control: nothing to press, so no ring. */
+[tabindex='-1']:focus-visible {
+  outline: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

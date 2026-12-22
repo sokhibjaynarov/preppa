@@ -58,6 +58,26 @@ describe('a background refresh that fails (customer)', () => {
     await waitFor(() => expect(screen.queryByText(note)).not.toBeInTheDocument())
   })
 
+  it('keeps the focus on the retry while it works, then on the heading of the screen (keyboard)', async () => {
+    const user = userEvent.setup()
+    const { api, state } = server()
+    const { client } = renderCustomer(api)
+    await screen.findByRole('heading', { name: 'Plov' })
+    state.down = true
+    await refreshAll(client)
+
+    const retry = await screen.findByRole('button', { name: 'Qaytadan urinish' })
+    act(() => retry.focus())
+    await user.keyboard('{Enter}')
+    await screen.findByText(note)
+    expect(retry).toHaveFocus()
+
+    state.down = false
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.queryByText(note)).not.toBeInTheDocument())
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
+  })
+
   it('keeps the balance and the orders, with one note for both', async () => {
     const { api, state } = server()
     const { client } = renderCustomer(api, { page: 'orders' })
