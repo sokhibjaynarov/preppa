@@ -135,6 +135,44 @@ public sealed class MenuEndpointsTests(ApiPostgresFixture fixture)
         Assert.Equal(MenuPostStatus.Pending, Assert.Single(published.Posts).Status); // scheduled: not sent before its time
     }
 
+    /// <summary>A scheduled menu always opens before its deadline: scheduling and editing it refuse the same times.</summary>
+    [Fact]
+    public async Task Scheduled_DeadlineNotAfterThePublishTime_Returns400_ByPublishAndByEdit()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var plov = await DishAsync(api, "Plov", 30_000);
+        var menu = await api.PostAsync<MenuResponse>("/api/cook/menus", MenuBodyAt(Tomorrow, "11:00", "12:30", "13:30", (plov.Id, 30_000, 5)));
+        var eight = new DateTimeOffset(Tomorrow.ToDateTime(new TimeOnly(8, 0)), TimeSpan.FromHours(5));
+
+        Assert.Equal("publish_after_deadline", await PublishAtAsync(eight.AddHours(3)));
+        Assert.Equal("publish_after_deadline", await PublishAtAsync(eight.AddHours(4)));
+        await api.PostAsync<MenuResponse>($"/api/cook/menus/{menu.Id}/publish", new { groupIds = Array.Empty<long>(), publishAt = eight });
+        Assert.Equal("publish_after_deadline", await EditAsync("08:00")); // the menu would open already closed
+        Assert.Equal("publish_after_deadline", await EditAsync("07:30"));
+
+        var kept = await api.GetAsync<MenuResponse>($"/api/cook/menus/{menu.Id}");
+        Assert.Equal((MenuStatus.Scheduled, eight, eight.AddHours(3)), (kept.Status, kept.PublishAt!.Value, kept.DeadlineAt));
+        Assert.Equal(30_000, Assert.Single(kept.Items).Price); // nothing of the refused edit was written
+
+        Assert.Null(await EditAsync("08:01"));
+        Assert.Equal(eight.AddMinutes(1), (await api.GetAsync<MenuResponse>($"/api/cook/menus/{menu.Id}")).DeadlineAt);
+
+        async Task<string?> PublishAtAsync(DateTimeOffset publishAt)
+        {
+            using var response = await api.Client.PostAsJsonAsync(
+                $"/api/cook/menus/{menu.Id}/publish", new { groupIds = Array.Empty<long>(), publishAt }, CookApi.Json, Ct);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            return await DishEndpointsTests.CodeAsync(response);
+        }
+
+        async Task<string?> EditAsync(string deadline)
+        {
+            using var response = await api.Client.PutAsJsonAsync(
+                $"/api/cook/menus/{menu.Id}", MenuBodyAt(Tomorrow, deadline, "12:30", "13:30", (plov.Id, 32_000, 5)), CookApi.Json, Ct);
+            return response.IsSuccessStatusCode ? null : await DishEndpointsTests.CodeAsync(response);
+        }
+    }
+
     [Fact]
     public async Task Publish_Rejections()
     {

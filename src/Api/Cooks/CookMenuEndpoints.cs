@@ -194,10 +194,11 @@ public static class CookMenuEndpoints
 
     /// <summary>
     /// A draft or scheduled menu's times and items, replaced whole. It must still sell a dish or a set (400
-    /// <c>no_items</c>); a scheduled one, which opens by itself, still what its sell mode needs, as when it was scheduled
-    /// (400 <c>mixed_needs_both</c>). Writes the menu's items, so it takes the menu lock first
-    /// (<see cref="LockMenuAsync"/>) and checks the status of the locked row: a publish that opened the menu meanwhile
-    /// makes it 409 <c>menu_published</c>.
+    /// <c>no_items</c>). A scheduled one opens by itself, so it must stay what it had to be when it was scheduled: a
+    /// deadline after its publish time (400 <c>publish_after_deadline</c>) and what its sell mode needs (400
+    /// <c>mixed_needs_both</c>). Writes the menu's items, so it takes the menu lock first (<see cref="LockMenuAsync"/>)
+    /// and checks the status of the locked row: a publish that opened the menu meanwhile makes it 409
+    /// <c>menu_published</c>.
     /// </summary>
     private static async Task<Results<Ok<MenuResponse>, NotFound, ValidationProblem, ProblemHttpResult>> UpdateAsync(
         long id, MenuRequest request, ClaimsPrincipal user, PreppaDbContext db, ImageUrls urls, TimeProvider time,
@@ -248,6 +249,12 @@ public static class CookMenuEndpoints
                 }
 
                 ApplyTimes(menu, request.Date, request.Deadline, request.DeliveryFrom, request.DeliveryTo);
+                if (menu is { Status: MenuStatus.Scheduled, PublishAt: { } publishAt }
+                    && CheckPublishTime(publishAt, menu.DeadlineAt) is { } tooLate)
+                {
+                    return tooLate; // nothing saved yet
+                }
+
                 menu.SellMode = sellMode;
                 await CookMenuRows.DeleteAllAsync(db, menu, cancellationToken);
                 await db.SaveChangesAsync(cancellationToken);
@@ -416,9 +423,9 @@ public static class CookMenuEndpoints
 
         if (request.PublishAt is { } publishAt && publishAt > now)
         {
-            if (publishAt >= menu.DeadlineAt)
+            if (CheckPublishTime(publishAt, menu.DeadlineAt) is { } tooLate)
             {
-                return CookProblems.BadRequest("publish_after_deadline", "Publish before the order deadline.");
+                return tooLate;
             }
 
             menu.Status = MenuStatus.Scheduled;
@@ -863,6 +870,10 @@ public static class CookMenuEndpoints
     private static bool IsChangeable(DailyMenu menu, DateTimeOffset now) =>
         menu.Status is MenuStatus.Draft or MenuStatus.Scheduled
         || (menu.Status == MenuStatus.Open && menu.DeadlineAt > now);
+
+    /// <summary>A scheduled menu opens while it still takes orders: checked when it is scheduled and when its times are edited.</summary>
+    private static ProblemHttpResult? CheckPublishTime(DateTimeOffset publishAt, DateTimeOffset deadlineAt) =>
+        publishAt >= deadlineAt ? CookProblems.BadRequest("publish_after_deadline", "Publish before the order deadline.") : null;
 
     /// <summary>The menu's own fields; its items are checked by <see cref="CookMenuRows.PlanAsync"/>.</summary>
     private static Dictionary<string, string[]>? Validate(MenuRequest request, TimeProvider time)
