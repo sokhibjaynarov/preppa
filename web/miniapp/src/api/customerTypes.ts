@@ -101,7 +101,7 @@ export type CustomerMenuItem = {
   saving?: number | null
   soldOutReason?: string | null
   /** Cook bonuses given free with each portion (names, in the cook's order). */
-  bonuses?: string[]
+  bonuses?: string[] | null
 }
 
 export type CustomerMenu = {
@@ -155,7 +155,7 @@ export type CustomerOrderItem = {
   setId?: number | null
   components?: SetComponent[] | null
   /** Cook bonuses: the order's copy, one each per portion. */
-  bonuses?: string[]
+  bonuses?: string[] | null
 }
 
 /** The cook's card (step 16): 16 digits, the holder's name and the bank as the cook wrote them. */

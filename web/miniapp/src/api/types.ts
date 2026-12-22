@@ -98,7 +98,7 @@ export type MenuItem = {
   /** A sold-out set: 'set' or the name of the dish that ran out. */
   soldOutReason?: string | null
   /** Cook bonuses on this row, in the cook's order (an older API sends none). */
-  bonuses?: MenuBonus[]
+  bonuses?: MenuBonus[] | null
   /** The row can no longer be sold: its dish or set is archived, or its set holds an archived dish (the publish check's rule). */
   archived?: boolean
 }
@@ -291,7 +291,7 @@ export type OrderItem = {
   /** A set line's composition; null on a dish line. */
   components?: SetComponent[] | null
   /** Cook bonuses: the order's copy, one each per portion. */
-  bonuses?: string[]
+  bonuses?: string[] | null
 }
 
 export type Order = {
@@ -479,7 +479,7 @@ export type SummaryOrder = {
   /** Step 19: a taxi order is marked on its stop; pickup orders are in `MenuSummary.pickup`. */
   fulfillment?: OrderFulfillment
   /** Cook bonuses to pack with this order. */
-  bonuses?: BonusCount[]
+  bonuses?: BonusCount[] | null
 }
 
 /** One stop of the delivery list, from the orders' address copies: shared by name, then personal by customer. */
@@ -510,7 +510,7 @@ export type MenuSummary = {
   /** Step 19: pickup orders, packed apart (no delivery stop). */
   pickup?: SummaryOrder[]
   /** Cook bonuses to pack over every live order. */
-  bonuses?: BonusCount[]
+  bonuses?: BonusCount[] | null
 }
 
 export type MarkedPaid = { paidOrderIds: number[] }
