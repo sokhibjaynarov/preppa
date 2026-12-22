@@ -190,6 +190,71 @@ public sealed class ReceiptDecisionTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
+    public async Task ConfirmedReceiptOnAnOrderOfNothingAtTheClose_WritesNothing()
+    {
+        using var w = await ReceiptWorld.CreateAsync(fixture);
+        var receipt = await w.UploadOkAsync();
+        (await w.ConfirmAsync(receipt.Id)).Dispose();
+        // No price or fee can be 0 today; an order from before 19-qadam could be covered whole by its bonus.
+        await w.DbAsync(db => db.Orders.IgnoreQueryFilters().Where(order => order.Id == w.OrderId).ExecuteUpdateAsync(
+            set => set.SetProperty(order => order.Discount, 65_000L).SetProperty(order => order.Total, 0L), Ct));
+
+        await w.CloseNowAsync();
+
+        Assert.Empty(await w.PaymentsAsync());
+        Assert.Empty(await w.LedgerAsync());
+        Assert.Equal(0, await w.BalanceAsync());
+    }
+
+    [Fact]
+    public async Task ConfirmAfterAPartPayment_WritesOnlyTheRest()
+    {
+        using var w = await ReceiptWorld.CreateAsync(fixture);
+        var receipt = await w.UploadOkAsync();
+        await w.CloseNowAsync();
+        using (var part = await w.CookClient.PostAsJsonAsync(
+            $"/api/cook/customers/{w.Customer.ProfileId}/payments", new { clientRequestId = Guid.NewGuid(), amount = 20_000, method = "cash" }, CookApi.Json, Ct))
+        {
+            Assert.True(part.IsSuccessStatusCode, await part.Content.ReadAsStringAsync(Ct));
+        }
+
+        using (var confirm = await w.ConfirmAsync(receipt.Id))
+        {
+            await HttpAssert.StatusAsync(confirm, HttpStatusCode.OK);
+        }
+
+        Assert.Equal([(20_000L, PaymentMethod.Cash), (45_000L, PaymentMethod.Card)], (await w.PaymentsAsync()).Select(payment => (payment.Amount, payment.Method)));
+        Assert.Equal(45_000, (await w.LedgerAsync()).Last(entry => entry.Type == LedgerEntryType.Payment).Amount);
+        Assert.Equal(0, await w.BalanceAsync());
+        Assert.Equal(PaidStatus.Paid, (await w.OrderRowAsync()).PaidStatus);
+    }
+
+    [Fact]
+    public async Task SetOrder_TotalChangedSinceUpload_IsFlaggedForTheCook()
+    {
+        using var w = await ReceiptWorld.CreateAsync(fixture);
+        var sets = await SetWorld.AddLunchSetAsync(w.Services, w.World);
+        object Sets(int qty) => new { items = new[] { new { menuItemId = sets.SetRowId, qty } }, paymentMethod = "card" };
+        using (var toSet = await w.CustomerClient.PutAsJsonAsync($"/api/customer/orders/{w.OrderId}", Sets(1), CookApi.Json, Ct))
+        {
+            await HttpAssert.StatusAsync(toSet, HttpStatusCode.OK);
+        }
+
+        await w.UploadOkAsync();
+        Assert.False(Assert.Single((await w.CookReceiptsAsync()).Receipts).AmountChanged);
+        using (var more = await w.CustomerClient.PutAsJsonAsync($"/api/customer/orders/{w.OrderId}", Sets(2), CookApi.Json, Ct))
+        {
+            await HttpAssert.StatusAsync(more, HttpStatusCode.OK);
+        }
+
+        var view = await w.CookReceiptsAsync();
+        var item = Assert.Single(view.Receipts);
+        Assert.True(item.AmountChanged);
+        Assert.Equal((SetWorld.SetPrice + 5_000, 2 * SetWorld.SetPrice + 5_000), (item.AmountAtUpload, view.Order.Total));
+    }
+
+
+    [Fact]
     public async Task ParallelConfirmAndManualMark_CreateOnePayment()
     {
         using var w = await ReceiptWorld.CreateAsync(fixture);
