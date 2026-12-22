@@ -143,3 +143,42 @@ describe('page URLs', () => {
     assert.deepEqual(otherLangs('en'), ['uz', 'ru'])
   })
 })
+
+// Each claim is checked against what the platform does (SPEC): wording that was once wrong must not come back.
+describe('claims on the page', () => {
+  const all = Object.entries({ uz, ru, en })
+
+  it('speaks of customers ordering, never of staff', () => {
+    for (const [name, dictionary] of all) {
+      for (const [key, value] of Object.entries(dictionary)) {
+        assert.doesNotMatch(value, /xodim|сотрудник|\bstaff\b|employee/i, `${name}.${key}`)
+      }
+    }
+  })
+
+  // The cook creates the bot with one button in Telegram and owns it; Preppa sets it up by itself, at once.
+  it('does not say that Preppa creates the bot or that someone prepares it for a day', () => {
+    for (const [name, dictionary] of all) {
+      for (const [key, value] of Object.entries(dictionary)) {
+        assert.doesNotMatch(value, /biz yaratib|создадим|подготовим|we create|have your bot ready|bir kunda|бота за день|in a day/i, `${name}.${key}`)
+      }
+    }
+    assert.match(uz.faqBotA, /oʻzingiz yaratasiz/)
+    assert.match(ru.faqBotA, /создаёте бота сами/)
+    assert.match(en.faqBotA, /You create it/)
+  })
+
+  // Ordering takes three steps and confirming a card receipt asks twice.
+  it('does not promise an order or a receipt confirmation in fewer taps than the app needs', () => {
+    for (const [name, dictionary] of all) {
+      for (const key of ['metaDescription', 'm2Title', 'f7Text'] as const) {
+        assert.doesNotMatch(dictionary[key], /bir bosishda|ikki bosishda|одним нажатием|в два нажатия|one tap|two taps/i, `${name}.${key}`)
+      }
+    }
+  })
+
+  // The database is in Uzbekistan; its encrypted backups are also in Cloudflare R2.
+  it('says where the encrypted backups are kept', () => {
+    for (const [name, dictionary] of all) assert.match(dictionary.trust3Text, /Cloudflare.*R2/, name)
+  })
+})
