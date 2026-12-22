@@ -9,6 +9,9 @@
     <PackageVersion Include="Npgsql" Version="10.0.4" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
     <PackageVersion Include="Telegram.Bot" Version="22.10.5.1" />
+    <!-- Ed25519 for Telegram's own signature on initData (SPEC "Kirish"): .NET 10 has no public Ed25519 API. Fully managed,
+         no native library. Testcontainers pulls the same package into the tests. -->
+    <PackageVersion Include="BouncyCastle.Cryptography" Version="2.7.0" />
     <!-- Step 19c: WLCM payment links for cook invoices (the owner's own package, sokhibjaynarov/wlcm-client). -->
     <PackageVersion Include="Wlcm.Client" Version="0.1.0" />
     <PackageVersion Include="Wlcm.Client.AspNetCore" Version="0.1.0" />

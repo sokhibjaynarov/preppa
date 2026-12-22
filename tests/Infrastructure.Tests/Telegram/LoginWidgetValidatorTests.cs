@@ -42,7 +42,7 @@ public sealed class LoginWidgetValidatorTests
     public void LoginWidget_SignedWithWebAppScheme_IsBadHash()
     {
         var fields = Fields(Now);
-        fields["hash"] = TelegramSigner.SignWebAppData(Token, fields).Split("hash=")[1];
+        fields["hash"] = TelegramSigner.SignWebAppData(Token, fields, withSignature: false).Split("hash=")[1];
 
         Assert.Equal(TelegramAuthFailure.BadHash, Run(fields).Failure);
     }

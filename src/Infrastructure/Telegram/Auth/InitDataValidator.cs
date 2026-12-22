@@ -2,10 +2,15 @@ using System.Text.Json;
 
 namespace Preppa.Infrastructure.Telegram.Auth;
 
+/// <summary>
+/// Mini App <c>initData</c> is signed twice, and both must be right: the <c>hash</c> with the token of the bot whose Mini App
+/// sent it, and the <c>signature</c> with Telegram's own key for that bot.
+/// </summary>
 public static class InitDataValidator
 {
+    /// <param name="telegramPublicKey"><c>Telegram:InitDataPublicKey</c>, 32 bytes.</param>
     public static TelegramAuthResult<TelegramWebAppUser> Validate(
-        string initData, string botToken, DateTimeOffset now, TimeSpan maxAge)
+        string initData, long botId, string botToken, byte[] telegramPublicKey, DateTimeOffset now, TimeSpan maxAge)
     {
         var fields = WebAppSignature.Parse(initData);
         if (fields is null)
@@ -14,6 +19,7 @@ public static class InitDataValidator
         }
 
         var failure = WebAppSignature.Verify(fields, WebAppSignature.WebAppSecret(botToken))
+            ?? InitDataSignature.Verify(fields, botId, telegramPublicKey)
             ?? WebAppSignature.CheckAuthDate(fields, now, maxAge);
         if (failure is not null)
         {

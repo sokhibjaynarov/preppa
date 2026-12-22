@@ -62,7 +62,7 @@ Backend bitta .NET ilova: API, bot webhook'i va background job'lar bitta jarayon
 | Frontend ma'lumotlari | TanStack Query | Kesh, qayta so'rov, optimistik yangilash |
 | Xarita (9-qadam) | MapLibre GL JS 5.24.1 (aniq qotirilgan; 6.x asosiy fayli va alohida worker'i bilan 300 KB chegarasiga sig'maydi — 15-qadamda qayta ko'rildi, qoladi; alohida lazy chunk), OpenFreeMap vektor tile'lari (style URL sozlamada); joylashuv Telegram LocationManager'dan; geokoder va Yandex Maps API yo'q | Bepul, API kalitisiz, provayderni almashtirish oson |
 | Super-admin panel | React 19 + Vite, Astryx (Meta; beta, versiya aniq qotiriladi), Recharts; jadval yetmasa TanStack Table | Tayyor komponentlar va mavzu; CLI komponentlar ro'yxatini CLAUDE.md'ga yozadi, AI bilan qurish oson |
-| Kirish | Mini App: Telegram initData HMAC tekshiruvi → JWT. Panel: Telegram Login Widget + ruxsat ro'yxati → JWT | Parolsiz |
+| Kirish | Mini App: Telegram initData tekshiruvi (bot tokeni bilan HMAC va Telegram'ning Ed25519 imzosi; .NET 10'da ochiq Ed25519 API yo'q, shuning uchun BouncyCastle.Cryptography) → JWT. Panel: Telegram Login Widget + ruxsat ro'yxati → JWT | Parolsiz |
 | Rasmlar | Cloudflare R2 (S3 bilan mos API, .NET'da AWSSDK.S3), o'z domeni orqali o'qiladi; yuklashdan oldin SkiaSharp (MIT) bilan 800 px va WebP (ImageSharp emas: 3.2+ build'da litsenziya kaliti talab qiladi) | Chiqish trafigi uchun to'lov yo'q, 10 GB gacha bepul; rasmlar shaxsiy ma'lumot emas |
 | To'lov cheklari (16-qadam) | Cloudflare R2, alohida yopiq bucket (`R2_RECEIPTS_BUCKET`, ommaviy havolasiz); serverda qayta kodlanadi (1600 px WebP, EXIF o'chiriladi), keyin AES-256-GCM bilan shifrlanib yuklanadi; 90 kundan keyin o'chiriladi | Chek rasmi shaxsiy moliyaviy ma'lumot: R2'ga faqat shifrlangan holda tushadi (kalit faqat serverdagi `.env`da), faqat API orqali, faqat shu oshpaz va shu mijozga ochiladi |
 | Loglar va xatolar | Serilog (fayl + konsol), Sentry | Xatoni tez topish |
@@ -408,7 +408,7 @@ A variantda oshpaz bilan oldindan kelishiladi: platformadan ketsa, bot unga tops
 **Mini App**
 
 - Bitta React ilova hamma botlar uchun ishlaydi, URL'da bot ID bo'ladi: `https://app.<domen>/?b=<botId>`. Qo'shimcha parametrlar: `m` (menyu), `g` (imzolangan guruh havolasi, "Mijoz Mini App'i" 2), `p=orders` (`/orders`). Main Mini App'da ular `start_param` orqali keladi: `m_<menuId>_g_<groupId>_<imzo>`.
-- Server `initData`ni shu botning tokeni bilan tekshiradi. Boshqa botning tokeni bilan imzolangan `initData` rad etiladi.
+- Server `initData`ni shu botning tokeni va Telegram'ning ochiq kaliti bilan tekshiradi. Boshqa botning tokeni bilan imzolangan `initData` rad etiladi.
 - `requestContact` natijasi Mini App'da tasdiq hisoblanmaydi: uning imzosi Telegram hujjatida yozilmagan. Mini App faqat "kontakt kutilmoqda" holatini boshlaydi (10 daqiqa), telefon esa `/tg/{botId}` webhook'iga kelgan contact xabari bilan tasdiqlanadi.
 - Sarlavhada oshpazning rasmi va nomi turadi.
 - Main Mini App'ni Bot API orqali yoqib bo'lmaydi (Bot API 10.5 holatiga, 4-qadamda tekshirilgan): faqat BotFather'da, botning egasi yoqadi. A variantda bu owner. Platforma botni sozlaganda `getMe` javobidagi `has_main_web_app`ni `cook_bots.has_main_web_app`ga yozadi. Yoqilmagan bo'lsa, guruhdagi tugma `t.me/<oshpaz_bot>?start=m_<menuId>`ni ochadi va bot shaxsiy chatda Mini App tugmasi bilan javob beradi (2 bosish).
@@ -724,7 +724,7 @@ Hech qayerda parol yo'q: kirish Telegram orqali tasdiqlanadi, server esa rollar 
 
 **Kirish**
 
-- Mini App: frontend `initData`ni API'ga yuboradi. Server uni Mini App havolasidagi bot ID bo'yicha o'sha botning tokeni bilan HMAC-SHA256 orqali tekshiradi, `auth_date` 24 soatdan eski bo'lsa rad etadi, keyin rollari yozilgan 12 soatlik JWT beradi: oshpaz o'z botining Mini App'ida faqat `cook` roli bilan kiradi (o'z oshxonasida mijoz emas), boshqa oshpazning Mini App'ida va har qanday boshqa foydalanuvchi `customer` roli bilan. Oshpazning "Mijoz ko'rinishi" alohida, faqat o'qish uchun sessiya ("Mijoz Mini App'i" 7).
+- Mini App: frontend `initData`ni API'ga yuboradi. Server uni Mini App havolasidagi bot ID bo'yicha ikki marta tekshiradi: `hash`ni o'sha botning tokeni bilan (HMAC-SHA256) va `signature`ni Telegram'ning ochiq kaliti bilan (Ed25519, `Telegram:InitDataPublicKey`, standart qiymati Telegram hujjatidagi production kaliti); ikkalasi ham shart. `auth_date` 24 soatdan eski bo'lsa rad etadi, keyin rollari yozilgan 12 soatlik JWT beradi: oshpaz o'z botining Mini App'ida faqat `cook` roli bilan kiradi (o'z oshxonasida mijoz emas), boshqa oshpazning Mini App'ida va har qanday boshqa foydalanuvchi `customer` roli bilan. Oshpazning "Mijoz ko'rinishi" alohida, faqat o'qish uchun sessiya ("Mijoz Mini App'i" 7).
 - Admin panel: Telegram Login Widget. Server hash'ni tekshiradi, `auth_date` 10 daqiqadan eski bo'lsa rad etadi va Telegram ID `admin_users`da bo'lsa, 8 soatlik JWT beradi.
 - Kuryer havolasi: tasodifiy 32 belgili token, faqat bitta menyu va uning tanlangan manzillari uchun, 24 soatda eskiradi. Ruxsat: ko'rish, "Yo'lga chiqdim", "Yetkazildi" va tasdiqlanmagan naqd summa kiritish; boshqa hech narsa. Token API'ga `X-Courier-Token` sarlavhasida boradi; kuryer tokeni `/api/cook/*`, `/api/customer/*`, `/api/admin/*`ni ochmaydi, JWT esa `/api/courier/*`ni ochmaydi (13-qadam).
 
@@ -1000,6 +1000,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Mijoz boshqa mijozning (shu yoki boshqa oshpazdagi) buyurtmasini, to'lanmagan summasini va profilini hech bir `/api/customer` endpoint'i orqali ko'ra ham, o'zgartira ham olmaydi: id bilan so'ralsa 404. Yangi endpoint ham shu testga avtomatik tushadi. (6-qadam)
 - [ ] Mijoz onboarding'da va profilda faqat Mini App ochilgan guruhga bog'langan umumiy manzillarni ko'radi; boshqa guruhning manzili, mas'ul shaxs va telefon ko'rinmaydi; imzosi soxta guruh havolasi ro'yxat bermaydi. (6-qadam)
 - [ ] Soxta `initData` bilan kelgan so'rov 401 qaytaradi.
+- [ ] Telegram'ning o'z imzosi (`signature`) yo'q yoki noto'g'ri bo'lgan `initData` ham aynan shunday 401 oladi; tekshiruv Telegram haqiqatan imzolagan, ochiq nashr qilingan namunadan o'tadi. (audit, 2026-12-22)
 - [ ] Support roli hisob-fakturani o'zgartira olmaydi (403).
 - [ ] Oshpaz nomidan kirish 30 daqiqadan keyin tugaydi (keyingi so'rov 401 `impersonation_ended`), `audit_log`da sababi bilan yozuv qoladi; admin o'chirilsa, roli o'zgarsa yoki "Chiqish" bosilsa ham sessiya darhol tugaydi. (14-qadam)
 - [ ] Bir martalik kod ikkinchi marta yoki 60 soniyadan keyin ishlatilsa 400 `invalid_code`, token berilmaydi; ikki parallel almashtirishdan bittasi token oladi. (14-qadam)

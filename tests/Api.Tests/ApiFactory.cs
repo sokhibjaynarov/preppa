@@ -66,6 +66,7 @@ public sealed class ApiFactory(
         builder.UseSetting("ConnectionStrings:Postgres", postgresConnectionString);
         builder.UseSetting("Telegram:TokenEncryptionKey", TestSettings.TelegramTokenEncryptionKey);
         builder.UseSetting("Telegram:PlatformBotToken", TestSettings.TelegramPlatformBotToken);
+        builder.UseSetting("Telegram:InitDataPublicKey", TelegramSigner.InitDataPublicKey);
         builder.UseSetting("Telegram:WebhookBaseUrl", WebhookBaseUrl);
         builder.UseSetting("Telegram:MiniAppUrl", MiniAppUrl);
         builder.UseSetting("Auth:JwtSigningKey", TestSettings.JwtSigningKey);

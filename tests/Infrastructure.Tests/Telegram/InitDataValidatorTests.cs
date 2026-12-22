@@ -5,6 +5,7 @@ namespace Preppa.Infrastructure.Tests.Telegram;
 
 public sealed class InitDataValidatorTests
 {
+    private const long BotId = 123456;
     private const string Token = "123456:AAAA-test_token";
     private const string OtherToken = "654321:BBBB-other_token";
     private static readonly DateTimeOffset Now = new(2026, 12, 3, 10, 0, 0, TimeSpan.Zero);
@@ -20,7 +21,8 @@ public sealed class InitDataValidatorTests
     };
 
     private static TelegramAuthResult<TelegramWebAppUser> Run(string initData) =>
-        InitDataValidator.Validate(initData, Token, Now, MaxAge);
+        InitDataValidator.Validate(
+            initData, BotId, Token, Convert.FromHexString(TelegramSigner.InitDataPublicKey), Now, MaxAge);
 
     private static string WithHash(string signed, string hash) =>
         signed[..signed.LastIndexOf("hash=", StringComparison.Ordinal)] + "hash=" + hash;
@@ -131,15 +133,46 @@ public sealed class InitDataValidatorTests
     }
 
     [Fact]
-    public void InitData_WithSignatureField_IsHashedWithIt()
+    public void InitData_HashThatLeavesTheSignatureOut_IsBadHash() =>
+        Assert.Equal(TelegramAuthFailure.BadHash,
+            Run(TelegramSigner.SignWebAppData(Token, Fields(Now), hashedFields: Fields(Now))).Failure);
+
+    [Fact]
+    public void InitData_WithoutTelegramSignature_IsMissingSignature() =>
+        Assert.Equal(TelegramAuthFailure.MissingSignature,
+            Run(TelegramSigner.SignWebAppData(Token, Fields(Now), withSignature: false)).Failure);
+
+    [Fact]
+    public void InitData_SignedWithAKeyThatIsNotTelegrams_IsBadSignature() =>
+        Assert.Equal(TelegramAuthFailure.BadSignature,
+            RunWithSignature(TelegramSigner.TelegramSignature("123456", Fields(Now), privateKey: new byte[32])).Failure);
+
+    [Fact]
+    public void InitData_TelegramSignatureForAnotherBot_IsBadSignature() =>
+        Assert.Equal(TelegramAuthFailure.BadSignature,
+            RunWithSignature(TelegramSigner.TelegramSignature("654321", Fields(Now))).Failure);
+
+    [Fact]
+    public void InitData_TelegramSignatureOfOtherFields_IsBadSignature() =>
+        Assert.Equal(TelegramAuthFailure.BadSignature,
+            RunWithSignature(TelegramSigner.TelegramSignature("123456", Fields(Now, """{"id":43,"first_name":"Shoira"}"""))).Failure);
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("abc")]
+    [InlineData("not base64url!")]
+    [InlineData("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")] // 63 bytes
+    [InlineData("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")] // 64 zero bytes
+    [InlineData("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")] // 65 bytes
+    public void InitData_UnreadableSignature_IsBadSignatureNotException(string signature) =>
+        Assert.Equal(TelegramAuthFailure.BadSignature, RunWithSignature(signature).Failure);
+
+    /// <summary>The bot's own <c>hash</c> is right over whatever <paramref name="signature"/> says.</summary>
+    private static TelegramAuthResult<TelegramWebAppUser> RunWithSignature(string signature)
     {
         var fields = Fields(Now);
-        fields["signature"] = "c2lnbmF0dXJl";
-        Assert.True(Run(TelegramSigner.SignWebAppData(Token, fields)).IsValid);
-
-        var withoutSignature = Fields(Now);
-        Assert.Equal(TelegramAuthFailure.BadHash,
-            Run(TelegramSigner.SignWebAppData(Token, fields, hashedFields: withoutSignature)).Failure);
+        fields["signature"] = signature;
+        return Run(TelegramSigner.SignWebAppData(Token, fields));
     }
 
     [Fact]

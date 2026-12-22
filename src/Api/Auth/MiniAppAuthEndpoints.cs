@@ -22,7 +22,7 @@ public sealed record MiniAppLoginResponse(
 
 public static class MiniAppAuthEndpoints
 {
-    /// <summary><c>POST /api/auth/miniapp</c>: anonymous; the bot's own token validates the <c>initData</c>.</summary>
+    /// <summary><c>POST /api/auth/miniapp</c>: anonymous; the bot's own token and Telegram's public key validate the <c>initData</c>.</summary>
     public static IEndpointRouteBuilder MapMiniAppAuthEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/api/auth/miniapp", LoginAsync).AllowAnonymous();
@@ -57,6 +57,7 @@ public static class MiniAppAuthEndpoints
         TelegramUserStore users,
         JwtIssuer jwt,
         IOptions<AuthOptions> authOptions,
+        IOptions<TelegramOptions> telegramOptions,
         TimeProvider time,
         ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
@@ -78,7 +79,13 @@ public static class MiniAppAuthEndpoints
             return TypedResults.Unauthorized();
         }
 
-        var result = InitDataValidator.Validate(request.InitData, bot.Token, time.GetUtcNow(), authOptions.Value.InitDataMaxAge);
+        var result = InitDataValidator.Validate(
+            request.InitData,
+            request.BotId,
+            bot.Token,
+            Convert.FromHexString(telegramOptions.Value.InitDataPublicKey),
+            time.GetUtcNow(),
+            authOptions.Value.InitDataMaxAge);
         if (!result.IsValid)
         {
             logger.LogWarning(

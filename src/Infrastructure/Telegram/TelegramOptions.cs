@@ -11,6 +11,12 @@ public sealed class TelegramOptions
     public string TokenEncryptionKey { get; set; } = "";
 
     /// <summary>
+    /// Hex of the Ed25519 public key that checks Telegram's own <c>signature</c> on <c>initData</c>. The default is Telegram's
+    /// production key (https://core.telegram.org/bots/webapps#validating-data-for-third-party-use); tests set their own.
+    /// </summary>
+    public string InitDataPublicKey { get; set; } = "e7bf03a2fa4602af4580703d88dda5bb59f32ed8b02a56c187fe7d34caed242d";
+
+    /// <summary>
     /// Public HTTPS origin Telegram posts updates to (webhooks go to <c>{WebhookBaseUrl}/tg/{botId}</c>).
     /// Empty: no webhook is registered (tests, or a developer without a tunnel).
     /// </summary>
