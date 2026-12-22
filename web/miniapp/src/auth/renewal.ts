@@ -13,6 +13,9 @@ export type RenewableToken = {
   renew(refused: string): Promise<Renewal>
 }
 
+/** 401 code of a customer whose data is erased (`POST /api/customer/forget`, here or in another cook's bot). */
+export const ERASED = 'session_ended'
+
 /** The session's token (12 hours). Requests refused at the same time wait for one renewal. */
 export function renewableToken(first: string, again: () => Promise<Renewal>): RenewableToken {
   let token = first
@@ -37,7 +40,8 @@ export function renewableToken(first: string, again: () => Promise<Renewal>): Re
 
 /**
  * The API with a token that renews itself: a 401 asks for a new token and the request is repeated once (a 401 means the
- * server did nothing yet). `onOver`: there is none, with the 401 that said so.
+ * server did nothing yet). `onOver`: there is none, with the 401 that said so. After `ERASED` none is asked for: signing in
+ * would store the person anew, without their asking for it.
  */
 export function renewingClient(session: RenewableToken, onOver: (error: ApiError) => void, fetchImpl?: typeof fetch): ApiClient {
   async function call<T>(request: (api: ApiClient) => Promise<T>): Promise<T> {
@@ -46,11 +50,14 @@ export function renewingClient(session: RenewableToken, onOver: (error: ApiError
       return await request(createApiClient(token, fetchImpl))
     } catch (error) {
       if (!(error instanceof ApiError) || error.status !== 401) throw error
-      const next = await session.renew(token).catch((failure: unknown) => {
-        // Without a connection nothing is over, unless the server has already said so: only such a 401 carries a code.
-        if (error.code === null) throw failure
-        return 'refused' as const
-      })
+      const next =
+        error.code === ERASED
+          ? 'refused'
+          : await session.renew(token).catch((failure: unknown) => {
+              // Without a connection nothing is over, unless the server has already said so: only such a 401 carries a code.
+              if (error.code === null) throw failure
+              return 'refused' as const
+            })
       if (typeof next === 'object') return request(createApiClient(next.token, fetchImpl))
       if (next === 'refused') onOver(error)
       throw error

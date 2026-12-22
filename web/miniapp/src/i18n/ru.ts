@@ -220,7 +220,7 @@ export const ru: Record<MessageKey, string> = {
   code_cook_has_owner: 'У повара уже есть владелец',
   code_cook_has_no_owner: 'У повара нет владельца',
   code_cook_owner_changed: 'Вы больше не владелец этой кухни. Закройте приложение и откройте снова.',
-  code_session_ended: 'Сеанс завершён. Закройте приложение и откройте снова.',
+  code_session_ended: 'Ваши данные удалены',
   code_menu_busy: 'Меню сейчас занято, попробуйте ещё раз через несколько секунд',
 
   ordersTitle: 'Заказы',
@@ -470,6 +470,14 @@ export const ru: Record<MessageKey, string> = {
   custPhoneNotVerified: 'не подтверждён',
   custReminders: 'Напоминать за 15 минут до конца приёма',
   custRemindersHint: 'Напоминание придёт от бота повара.',
+  forgetMe: 'Удалить мои данные',
+  forgetMeCooks: 'Будут удалены ваши данные у этих поваров: {cooks}.',
+  forgetMeHint: 'История заказов останется у повара без имени, с суммами. Отменить это нельзя.',
+  forget_order: 'заказ на {date} ещё не выдан',
+  forget_unpaid: 'не оплачено {sum}',
+  forget_courier_cash: 'курьер получил {sum}, это ещё не подтверждено',
+  forget_receipt: 'чек за заказ на {date} ещё не проверен',
+  closeApp: 'Закрыть',
 
   // Step 7: deadline summary, "+15 daqiqa", "To'landi", notifications
   summaryTitle: 'Итоги',
@@ -588,6 +596,9 @@ export const ru: Record<MessageKey, string> = {
   removeAddressOf: 'Удалить адрес {name}',
   removeAddressHint: 'Адрес пропадёт из списка. В старых заказах он останется.',
   removeAddressConfirm: 'Да, удалить',
+  forgetCustomer: 'Удалить данные клиента',
+  forgetCustomerHint: 'Имя, телефон, адреса и комментарии будут удалены. История заказов останется без имени, с суммами. Отменить это нельзя.',
+  forgetCustomerDone: 'Данные клиента удалены',
   paymentsHistory: 'История оплат',
   paymentsEmpty: 'Оплат пока нет',
   orderClosedEditHint: 'Приём закрыт: адрес не меняется, разница в сумме учитывается в неоплаченной сумме клиента.',

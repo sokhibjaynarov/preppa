@@ -220,7 +220,7 @@ export const en: Record<MessageKey, string> = {
   code_cook_has_owner: 'The cook already has an owner',
   code_cook_has_no_owner: 'The cook has no owner',
   code_cook_owner_changed: 'You are no longer the owner of this kitchen. Close the app and open it again.',
-  code_session_ended: 'The session has ended. Close the app and open it again.',
+  code_session_ended: 'Your data is deleted',
   code_menu_busy: 'The menu is busy right now, try again in a moment',
 
   ordersTitle: 'Orders',
@@ -470,6 +470,14 @@ export const en: Record<MessageKey, string> = {
   custPhoneNotVerified: 'not confirmed',
   custReminders: 'Remind me 15 minutes before orders close',
   custRemindersHint: "The reminder comes from the cook's bot.",
+  forgetMe: 'Delete my data',
+  forgetMeCooks: 'Your data at these cooks will be deleted: {cooks}.',
+  forgetMeHint: 'The cook keeps the order history with its amounts, without your name. This cannot be undone.',
+  forget_order: 'the order for {date} is not handed over yet',
+  forget_unpaid: '{sum} not paid',
+  forget_courier_cash: 'the courier took {sum}, not confirmed yet',
+  forget_receipt: 'the receipt for the order of {date} is not checked yet',
+  closeApp: 'Close',
 
   // Step 7: deadline summary, "+15 min", "Paid", notifications
   summaryTitle: 'Summary',
@@ -588,6 +596,9 @@ export const en: Record<MessageKey, string> = {
   removeAddressOf: 'Remove the address {name}',
   removeAddressHint: 'The address leaves the list. Old orders keep it.',
   removeAddressConfirm: 'Yes, remove',
+  forgetCustomer: "Delete the customer's data",
+  forgetCustomerHint: 'The name, phone, addresses and comments will be deleted. The order history stays without a name, with its amounts. This cannot be undone.',
+  forgetCustomerDone: "The customer's data is deleted",
   paymentsHistory: 'Payment history',
   paymentsEmpty: 'No payments yet',
   orderClosedEditHint: "Orders are closed: the address can't change, the difference is added to the unpaid amount.",

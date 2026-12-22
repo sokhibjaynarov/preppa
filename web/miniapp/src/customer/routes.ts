@@ -54,6 +54,8 @@ export type CustomerSession = {
   carts: CartStore
   /** Switches the display language at once (the profile saves it on the server). */
   changeLanguage: (language: Language) => void
+  /** Their data is erased: the whole app ends, and nothing asks the server any more. */
+  onForgotten?: () => void
 }
 
 export const CustomerNavigationContext = createContext<CustomerNavigation | null>(null)

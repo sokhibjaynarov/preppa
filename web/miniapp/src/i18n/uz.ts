@@ -218,7 +218,7 @@ export const uz = {
   code_cook_has_owner: "Oshpazning egasi allaqachon bor",
   code_cook_has_no_owner: "Oshpazning egasi yo'q",
   code_cook_owner_changed: 'Siz endi bu oshxonaning egasi emassiz. Ilovani yopib, qayta oching.',
-  code_session_ended: 'Sessiya tugadi. Ilovani yopib, qayta oching.',
+  code_session_ended: "Ma'lumotlaringiz o'chirildi",
   code_menu_busy: "Menyu hozir band, birozdan keyin qayta urinib ko'ring",
 
   ordersTitle: 'Buyurtmalar',
@@ -468,6 +468,14 @@ export const uz = {
   custPhoneNotVerified: 'tasdiqlanmagan',
   custReminders: 'Qabul tugashidan 15 daqiqa oldin eslatish',
   custRemindersHint: 'Eslatma oshpazning botidan keladi.',
+  forgetMe: "Ma'lumotlarimni o'chirish",
+  forgetMeCooks: "Quyidagi oshpazlardagi ma'lumotlaringiz o'chiriladi: {cooks}.",
+  forgetMeHint: "Buyurtmalar tarixi oshpazda ismsiz, summalari bilan qoladi. Qaytarib bo'lmaydi.",
+  forget_order: '{date} kungi buyurtma hali topshirilmagan',
+  forget_unpaid: "{sum} to'lanmagan",
+  forget_courier_cash: 'kuryer olgan {sum} hali tasdiqlanmagan',
+  forget_receipt: '{date} kungi buyurtma cheki hali tekshirilmagan',
+  closeApp: 'Yopish',
 
   // Step 7: deadline summary, "+15 daqiqa", "To'landi", notifications
   summaryTitle: 'Xulosa',
@@ -586,6 +594,9 @@ export const uz = {
   removeAddressOf: "{name} manzilini o'chirish",
   removeAddressHint: "Manzil ro'yxatdan olinadi. Eski buyurtmalarda u qoladi.",
   removeAddressConfirm: "Ha, o'chirish",
+  forgetCustomer: "Mijoz ma'lumotini o'chirish",
+  forgetCustomerHint: "Ismi, telefoni, manzillari va izohlari o'chiriladi. Buyurtmalar tarixi ismsiz, summalari bilan qoladi. Qaytarib bo'lmaydi.",
+  forgetCustomerDone: "Mijoz ma'lumoti o'chirildi",
   paymentsHistory: "To'lovlar tarixi",
   paymentsEmpty: "To'lov hali yo'q",
   orderClosedEditHint: "Qabul yopilgan: manzil o'zgarmaydi, summa farqi to'lanmagan summaga qo'shiladi.",

@@ -5,7 +5,7 @@ import type { ApiClient } from './api/client.ts'
 import type * as Api from './api/contract.generated.ts'
 import type { ImpersonationInfo, MiniAppSession } from './auth/authApi.ts'
 import { readBotId, readStartParam } from './auth/launchParams.ts'
-import { renewableToken, renewingClient } from './auth/renewal.ts'
+import { ERASED, renewableToken, renewingClient } from './auth/renewal.ts'
 import type { Renewal } from './auth/renewal.ts'
 import { useAuth } from './auth/useAuth.ts'
 import type { AuthErrorReason } from './auth/useAuth.ts'
@@ -14,9 +14,11 @@ import type { Impersonation } from './cook/impersonation.ts'
 import { cookLaunchRoutes } from './cook/launch.ts'
 import { parseLaunch } from './customer/launch.ts'
 import type { CustomerLaunch } from './customer/launch.ts'
+import { clearStored } from './customer/storage.ts'
 import { t } from './i18n/index.ts'
 import type { MessageKey } from './i18n/index.ts'
-import { Button, Loading } from './ui/ui.tsx'
+import { closeMiniApp } from './telegram/sdk.ts'
+import { Button, Loading, Screen } from './ui/ui.tsx'
 
 // Each mode is its own chunk: customers never download the cook panel, and the other way round.
 const CookApp = lazy(() => import('./cook/CookApp.tsx').then((module) => ({ default: module.CookApp })))
@@ -78,37 +80,47 @@ function CustomerPreview({
   return <CustomerApp api={previewApi} launch={launch} botId={botId} preview onExitPreview={onExit} />
 }
 
-/** 401 code of a cook token whose user no longer owns the cook ("Egasini bo'shatish" in the admin panel). */
-const OWNER_CHANGED = 'cook_owner_changed'
+/** The 401 codes that say why a session is over; any other has run out. */
+const endings: Partial<Record<string, MessageKey>> = {
+  /** The user no longer owns the cook ("Egasini bo'shatish" in the admin panel). */
+  cook_owner_changed: 'code_cook_owner_changed',
+  [ERASED]: 'code_session_ended',
+}
 
 const cannotRenew = (): Promise<Renewal> => Promise.resolve('refused')
 
 /**
  * A signed-in person. A token that has run out is renewed under the screens; when it cannot be, the session is over and
  * nothing loaded stays on screen. Someone who is no longer the cook's owner is signed in again as what they are now
- * (`AuthProvider` then starts this over with the new session).
+ * (`AuthProvider` then starts this over with the new session). A customer who had their data erased is not: with the screens
+ * gone nothing asks the server any more, and the phone forgets what the app kept on it.
  */
 function SignedIn({ session, renew = cannotRenew }: { session: MiniAppSession; renew?: () => Promise<Renewal> }) {
   const isCook = session.roles.includes('cook')
   const [queryClient] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 5_000 } } }))
   const [over, setOver] = useState<MessageKey | null>(null)
-  const onOver = useCallback((error: ApiError) => setOver(error.code === OWNER_CHANGED ? 'code_cook_owner_changed' : 'sessionExpired'), [])
+  const onOver = useCallback((error: ApiError) => setOver(endings[error.code ?? ''] ?? 'sessionExpired'), [])
+  const onForgotten = useCallback(() => setOver('code_session_ended'), [])
   const api = useMemo(() => renewingClient(renewableToken(session.token, renew), onOver), [session.token, renew, onOver])
   const [botId] = useState(() => readBotId(window.location.search))
   const [launch] = useState(() => parseLaunch(window.location.search, readStartParam(), botId))
   const [preview, setPreview] = useState(false)
 
+  const erased = over === 'code_session_ended'
+
   useEffect(() => {
     if (over) queryClient.clear()
-  }, [over, queryClient])
+    if (erased) clearStored()
+  }, [over, erased, queryClient])
 
+  if (erased) return <Farewell />
   if (over) return <Notice text={t(over)} />
 
   return (
     <QueryClientProvider client={queryClient}>
       <Suspense fallback={<Loading />}>
         {!isCook ? (
-          <CustomerApp api={api} launch={launch} botId={botId} />
+          <CustomerApp api={api} launch={launch} botId={botId} onForgotten={onForgotten} />
         ) : preview ? (
           <CustomerPreview cookApi={api} launch={launch} botId={botId} onExit={() => setPreview(false)} onOver={onOver} />
         ) : (
@@ -167,6 +179,19 @@ function Impersonating({ session, info }: { session: MiniAppSession; info: Imper
         </Suspense>
       </ImpersonationContext>
     </QueryClientProvider>
+  )
+}
+
+/** After "Ma'lumotlarimni o'chirish": all that is left is to close the app. */
+function Farewell() {
+  return (
+    <main className="mx-auto max-w-160 px-4 pt-[calc(1rem+var(--app-top))]">
+      <Screen title={t('code_session_ended')}>
+        <Button variant="primary" onClick={closeMiniApp}>
+          {t('closeApp')}
+        </Button>
+      </Screen>
+    </main>
   )
 }
 
