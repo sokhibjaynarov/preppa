@@ -76,7 +76,7 @@ describe('CookPage', () => {
     expect(await within(panel).findByText('Palov')).toBeInTheDocument()
   })
 
-  it('saves the owner’s edit with every field in the PUT body', async () => {
+  it('saves only the fields the owner changed', async () => {
     const saved = cookDetail({ status: 'active', planId: 2, planName: 'Pro', source: 'tanish', notes: 'Yangi izoh' })
     const { calls } = mockApi(
       cookRoutes(cookDetail(), [{ method: 'PUT', path: '/api/admin/cooks/5', respond: () => json(saved) }]),
@@ -94,8 +94,6 @@ describe('CookPage', () => {
 
     await waitFor(() => expect(calls.some((call) => call.method === 'PUT')).toBe(true))
     expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
-      status: 'trial',
-      planId: 1,
       source: 'tanish',
       notes: 'Yangi izoh',
     })
@@ -121,8 +119,6 @@ describe('CookPage', () => {
 
     await waitFor(() =>
       expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
-        status: 'trial',
-        planId: 1,
         source: null,
         notes: null,
       }),
@@ -167,7 +163,7 @@ describe('CookPage', () => {
     fireEvent.click(within(form).getByRole('button', { name: t('cook.trial.submit') }))
 
     await waitFor(() =>
-      expect(calls.find((call) => call.url === '/api/admin/cooks/5/extend-trial')?.body).toEqual({ days: 7 }),
+      expect(calls.find((call) => call.url === '/api/admin/cooks/5/extend-trial')?.body).toEqual({ days: 7, expectedTrialEndsAt: '2026-12-10T19:00:00Z' }),
     )
   })
 

@@ -1025,6 +1025,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Sozlamalardagi sinov muddati, ish kunlari, to'lov muddati va kechki hisobot vaqti ishlaydi (yangi oshpaz, hisob-faktura, hisobot). (14-qadam)
 - [ ] Admin panel 390 va 360 px da sahifa bo'yicha gorizontal aylanmaydi. (14-qadam)
 - [ ] Admin panelda sahifa fayli yuklanmasa yoki chizishda xato bo'lsa oq ekran qolmaydi: "Qayta yuklash" tugmasi chiqadi (panel tilida), navigatsiya joyida turadi va boshqa sahifaga o'tish xatoni tozalaydi; yo'qolgan fayl uchun sahifa bir marta o'zi qayta yuklanadi; xato serverga shaxsiy ma'lumotsiz xabar qilinadi. (audit, 2026-12-22)
+- [ ] Oshpaz kartasini saqlash faqat o'zgartirilgan maydonlarni yuboradi: ochiq turgan forma blok, to'lov yoki fon ishi o'zgartirgan holat, tarif yoki sinov muddatini ustidan yozmaydi; qiymat shu orada o'zgargan bo'lsa server 409 qaytaradi, forma yangisini ko'rsatadi va yozilgan matn saqlanadi. (audit, 2026-12-22)
 
 **Botlar**
 

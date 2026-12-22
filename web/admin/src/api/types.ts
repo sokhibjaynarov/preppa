@@ -129,11 +129,14 @@ export type CookDetail = {
   hasOwner: boolean
 }
 
+/** Only what changed is sent; the `expected…` fields make the server refuse (409) when the cook moved meanwhile. */
 export type UpdateCookRequest = {
-  status: CookStatus
-  planId: number | null
-  source: string | null
-  notes: string | null
+  status?: CookStatus
+  expectedStatus?: CookStatus
+  planId?: number | null
+  expectedPlanId?: number | null
+  source?: string | null
+  notes?: string | null
 }
 
 export type ActivityDay = {

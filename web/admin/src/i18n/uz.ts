@@ -235,6 +235,8 @@ export const uz = {
   'cook.edit.notesHint': 'Faqat adminlar ko‘radi, 2000 belgigacha.',
   'cook.edit.save': 'Saqlash',
   'cook.edit.saved': 'O‘zgarishlar saqlandi',
+  'cook.edit.statusMoved': "Holat shu orada o'zgardi: hozir «{status}». Yozganlaringiz saqlanib qoldi.",
+  'cook.edit.planMoved': "Tarif shu orada o'zgardi: hozir «{plan}». Yozganlaringiz saqlanib qoldi.",
   'cook.edit.invalid': 'Saqlab bo‘lmadi: maydonlarni tekshiring.',
   'cook.edit.failed': 'Saqlab bo‘lmadi. Keyinroq qayta urinib ko‘ring.',
 
@@ -242,6 +244,7 @@ export const uz = {
   'cook.trial.days': 'Kunlar soni (1–90)',
   'cook.trial.submit': 'Uzaytirish',
   'cook.trial.done': 'Sinov uzaytirildi',
+  'cook.trial.moved': "Sinov muddati shu orada o'zgardi. Yangi muddatni tekshirib, qayta urinib ko'ring.",
   'cook.trial.failed': 'Sinovni uzaytirib bo‘lmadi.',
 
   'activity.period': 'Oxirgi 30 kun',

@@ -236,6 +236,8 @@ export const ru: Record<MessageKey, string> = {
   'cook.edit.notesHint': 'Видят только администраторы, до 2000 символов.',
   'cook.edit.save': 'Сохранить',
   'cook.edit.saved': 'Изменения сохранены',
+  'cook.edit.statusMoved': 'Статус тем временем изменился: сейчас «{status}». Введённый текст сохранён.',
+  'cook.edit.planMoved': 'Тариф тем временем изменился: сейчас «{plan}». Введённый текст сохранён.',
   'cook.edit.invalid': 'Не удалось сохранить: проверьте поля.',
   'cook.edit.failed': 'Не удалось сохранить. Попробуйте позже.',
 
@@ -243,6 +245,7 @@ export const ru: Record<MessageKey, string> = {
   'cook.trial.days': 'Количество дней (1–90)',
   'cook.trial.submit': 'Продлить',
   'cook.trial.done': 'Пробный период продлён',
+  'cook.trial.moved': 'Срок пробного периода тем временем изменился. Проверьте новый срок и повторите.',
   'cook.trial.failed': 'Не удалось продлить пробный период.',
 
   'activity.period': 'Последние 30 дней',

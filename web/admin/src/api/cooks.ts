@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi } from './apiContext.ts'
+import { ApiError } from './client.ts'
 import { queryKeys } from './queryKeys.ts'
 import type {
   CookActivityResponse,
@@ -168,23 +169,35 @@ function useCookSaved(id: number) {
   }
 }
 
+/** A refused save: the card refetches, so it shows what the cook is now. */
+function useRefreshOnConflict(id: number) {
+  const queryClient = useQueryClient()
+  return (error: unknown) => {
+    if (error instanceof ApiError && error.status === 409) void queryClient.invalidateQueries({ queryKey: queryKeys.cook(id) })
+  }
+}
+
 export function useUpdateCook(id: number) {
   const api = useApi()
   const onSaved = useCookSaved(id)
+  const onError = useRefreshOnConflict(id)
   return useMutation({
     mutationFn: (body: UpdateCookRequest) =>
       api.request<CookDetail>(`/api/admin/cooks/${id}`, { method: 'PUT', body }),
     onSuccess: onSaved,
+    onError,
   })
 }
 
 export function useExtendTrial(id: number) {
   const api = useApi()
   const onSaved = useCookSaved(id)
+  const onError = useRefreshOnConflict(id)
   return useMutation({
-    mutationFn: (days: number) =>
-      api.request<CookDetail>(`/api/admin/cooks/${id}/extend-trial`, { method: 'POST', body: { days } }),
+    mutationFn: (body: { days: number; expectedTrialEndsAt?: string }) =>
+      api.request<CookDetail>(`/api/admin/cooks/${id}/extend-trial`, { method: 'POST', body }),
     onSuccess: onSaved,
+    onError,
   })
 }
 

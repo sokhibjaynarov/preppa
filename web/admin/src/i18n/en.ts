@@ -236,6 +236,8 @@ export const en: Record<MessageKey, string> = {
   'cook.edit.notesHint': 'Visible to admins only, up to 2000 characters.',
   'cook.edit.save': 'Save',
   'cook.edit.saved': 'Changes saved',
+  'cook.edit.statusMoved': 'The status changed meanwhile: it is now “{status}”. What you typed is kept.',
+  'cook.edit.planMoved': 'The plan changed meanwhile: it is now “{plan}”. What you typed is kept.',
   'cook.edit.invalid': 'Could not save: check the fields.',
   'cook.edit.failed': 'Could not save. Try again later.',
 
@@ -243,6 +245,7 @@ export const en: Record<MessageKey, string> = {
   'cook.trial.days': 'Number of days (1–90)',
   'cook.trial.submit': 'Extend',
   'cook.trial.done': 'Trial extended',
+  'cook.trial.moved': 'The trial end changed meanwhile. Check the new date and try again.',
   'cook.trial.failed': 'Could not extend the trial.',
 
   'activity.period': 'Last 30 days',
