@@ -139,6 +139,9 @@ export type UpdateCookRequest = {
   notes?: string | null
 }
 
+/** `expectedTrialEndsAt`: refused (409) when the trial's end moved meanwhile. */
+export type ExtendTrialRequest = { days: number; expectedTrialEndsAt?: string }
+
 export type ActivityDay = {
   date: string
   orders: number
@@ -182,6 +185,8 @@ export type ActiveInvite = {
   cookId?: number | null
   cookName?: string | null
 }
+
+export type ActiveInvitesResponse = { items: ActiveInvite[] }
 
 /** "Oshpazga topshirish" (cook handover PR2): the last handover link of a cook, never its token or link. */
 export type HandoverState = {
@@ -553,6 +558,10 @@ export type AdminUser = {
   isSelf: boolean
 }
 
+export type AdminUsersResponse = { items: AdminUser[] }
+
 export type TemplateLang = 'uz' | 'ru' | 'en'
 
 export type MessageTemplate = { key: string; lang: TemplateLang; text: string; defaultText?: string | null; isDefault?: boolean }
+export type MessageTemplatesResponse = { items: MessageTemplate[] }
+export type MessageTemplateRequest = Pick<MessageTemplate, 'key' | 'lang' | 'text'>

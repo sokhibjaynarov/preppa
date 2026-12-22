@@ -28,6 +28,7 @@ export type Cooks = [
   Check<Body<'CookListQuery', T.CookListQuery, Api.GetAdminCooksQuery>>,
   Check<Answer<'CookDetail', T.CookDetail, Api.CookDetailResponse>>,
   Check<Body<'UpdateCookRequest', T.UpdateCookRequest, Api.UpdateCookRequest>>,
+  Check<Body<'ExtendTrialRequest', T.ExtendTrialRequest, Api.ExtendTrialRequest>>,
 ]
 
 export type CookActivity = [
@@ -57,6 +58,7 @@ export type CookAddresses = [
 export type Invites = [
   Check<Answer<'InviteResponse', T.InviteResponse, Api.InviteResponse>>,
   Check<Answer<'ActiveInvite', T.ActiveInvite, Api.ActiveInviteDto>>,
+  Check<Answer<'ActiveInvitesResponse', T.ActiveInvitesResponse, Api.ActiveInviteList>>,
   Check<Answer<'HandoverState', T.HandoverState, Api.HandoverStateResponse>>,
   Check<Answer<'HandoverLinkResponse', T.HandoverLinkResponse, Api.HandoverLinkResponse>>,
 ]
@@ -127,6 +129,9 @@ export type Settings = [
   Check<Answer<'PlatformSettings', T.PlatformSettings, Api.PlatformSettingsDto>>,
   Check<Body<'PlatformSettings', T.PlatformSettings, Api.PlatformSettingsRequest>>,
   Check<Answer<'AdminUser', T.AdminUser, Api.AdminUserDto>>,
+  Check<Answer<'AdminUsersResponse', T.AdminUsersResponse, Api.AdminUserList>>,
   Check<Answer<'TemplateLang', T.TemplateLang, Api.Language>>,
   Check<Answer<'MessageTemplate', T.MessageTemplate, Api.MessageTemplateDto>>,
+  Check<Answer<'MessageTemplatesResponse', T.MessageTemplatesResponse, Api.MessageTemplateList>>,
+  Check<Body<'MessageTemplateRequest', T.MessageTemplateRequest, Api.MessageTemplateRequest>>,
 ]
