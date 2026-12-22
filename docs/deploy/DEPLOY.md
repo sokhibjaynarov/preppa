@@ -156,6 +156,8 @@ Faqat haqiqiy kerak bo'lganda va egasining qarori bilan. Barcha joriy ma'lumot z
 
 Telegram'ga yuborilmay qolgan xabarlar (outbox) zaxira vaqtidagi holatda qaytadi; zaxiradan keyingi buyurtmalar yo'qoladi — oshpazlarni ogohlantiring.
 
+**Zaxira 2026-12-18 17:21 dan oldin olingan bo'lsa** (R2'da 2027-yil 17-yanvargacha bor), `migrate` uni rad etadi va hech narsani o'zgartirmaydi: `The migration history of this database stops at …`. Unga yetishmaydigan migratsiya oxirgi marta `4b06e76` relizida bor. 4-qadamdagi `migrate` qatorini avval boshiga `IMAGE_TAG=4b06e76bd7190272f8308cc61c1d0e781874c2b1` qo'yib, keyin o'zini bajaring (bu image serverda bo'lmasa, oldin 2.2 dagidek `docker login`).
+
 ## 5. Oylik tiklash sinovi
 
 Har oy (SPEC "Texnik talablar" → "Zaxira"), egasining kompyuterida, Docker bilan:

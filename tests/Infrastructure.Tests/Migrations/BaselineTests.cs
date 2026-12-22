@@ -72,4 +72,82 @@ public sealed class BaselineTests(PostgresFixture fixture)
 
     [Fact]
     public void Down_IsRefused() => Assert.Throws<NotSupportedException>(() => new Baseline().DownOperations);
+
+    /// <summary>
+    /// A local or a forgotten database that ran only some of the fifty: the ones it still needs are not in this version, and
+    /// the baseline is not for a database with tables. The error says what to do.
+    /// </summary>
+    [Fact]
+    public async Task ADatabaseThatStoppedBetweenTheOldMigrations_IsRefused_AndNothingIsWritten()
+    {
+        await using var database = await MigrationDatabase.CreateAsync(fixture);
+        await database.Services.ApplyMigrationsAsync(Ct, target: Baseline.Id);
+        await database.ExecuteAsync($"""
+            DELETE FROM "__EFMigrationsHistory";
+            INSERT INTO "__EFMigrationsHistory" (migration_id, product_version) VALUES {string.Join(", ", OldHistory[..^1].Select(id => $"('{id}', '10.0.15')"))};
+            """);
+        var tables = await TablesAsync(database);
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => database.Services.ApplyMigrationsAsync(Ct));
+
+        Assert.Contains("stops at 20261216093424_BonusItems", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("4b06e76", refused.Message, StringComparison.Ordinal); // the last commit with the fifty
+        Assert.Contains("dotnet ef database drop --force --project src/Infrastructure", refused.Message, StringComparison.Ordinal);
+        Assert.Equal(OldHistory[..^1], await database.HistoryAsync());
+        Assert.Equal(tables, await TablesAsync(database));
+    }
+
+    /// <summary>Tables without a history (a backup restored without it, tables made by hand): nobody knows what they have had.</summary>
+    [Theory]
+    [InlineData("""DROP TABLE "__EFMigrationsHistory";""")]
+    [InlineData("""DELETE FROM "__EFMigrationsHistory";""")]
+    public async Task TablesWithoutAHistory_AreRefused_AndNothingIsWritten(string loseTheHistory)
+    {
+        await using var database = await MigrationDatabase.CreateAsync(fixture);
+        await database.Services.ApplyMigrationsAsync(Ct, target: Baseline.Id);
+        await database.ExecuteAsync(loseTheHistory);
+        var tables = await TablesAsync(database);
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => database.Services.ApplyMigrationsAsync(Ct));
+
+        Assert.Contains("has tables but no migration history", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("dotnet ef database drop --force --project src/Infrastructure", refused.Message, StringComparison.Ordinal);
+        Assert.Equal(tables, await TablesAsync(database));
+    }
+
+    /// <summary>
+    /// Still a new database: a start that failed before its first migration leaves the history table empty, and Hangfire
+    /// keeps its tables in a schema of its own.
+    /// </summary>
+    [Fact]
+    public async Task AnEmptyHistoryAndTablesOfAnotherSchema_AreStillANewDatabase()
+    {
+        await using var database = await MigrationDatabase.CreateAsync(fixture);
+        await database.ExecuteAsync("""
+            CREATE TABLE "__EFMigrationsHistory" (migration_id character varying(150) PRIMARY KEY, product_version character varying(32) NOT NULL);
+            CREATE SCHEMA hangfire;
+            CREATE TABLE hangfire.job (id bigint PRIMARY KEY);
+            """);
+
+        await database.Services.ApplyMigrationsAsync(Ct);
+
+        using var db = fixture.CreateContext(cookId: null);
+        Assert.Equal(db.Database.GetMigrations(), await database.HistoryAsync());
+    }
+
+    /// <summary>After <c>dotnet ef database drop</c> the API's own start makes the database again, as it always did.</summary>
+    [Fact]
+    public async Task ADatabaseThatDoesNotExist_IsCreated()
+    {
+        await using var database = await MigrationDatabase.CreateAsync(fixture);
+        await database.DropAsync();
+
+        await database.Services.ApplyMigrationsAsync(Ct);
+
+        using var db = fixture.CreateContext(cookId: null);
+        Assert.Equal(db.Database.GetMigrations(), await database.HistoryAsync());
+    }
+
+    private static Task<List<string>> TablesAsync(MigrationDatabase database) =>
+        database.ListAsync("SELECT tablename::text FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename");
 }

@@ -26,10 +26,11 @@ public static class Cli
 
     public static bool Handles(string[] args) => args.Length > 0 && Commands.Contains(args[0]);
 
+    /// <param name="configure">Extra configuration of the command host; only tests pass it.</param>
     /// <returns>The process exit code: 0 success, 1 failure, 2 usage.</returns>
-    public static async Task<int> RunAsync(string[] args)
+    public static async Task<int> RunAsync(string[] args, Action<IConfigurationBuilder>? configure = null)
     {
-        using var host = BuildHost(args[0], configure: null);
+        using var host = BuildHost(args[0], configure);
         var cancellation = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) =>
         {

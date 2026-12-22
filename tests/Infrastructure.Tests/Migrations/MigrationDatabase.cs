@@ -85,8 +85,10 @@ internal sealed class MigrationDatabase : IAsyncDisposable
             await services.DisposeAsync();
         }
 
-        await ExecuteAsync(_serverConnectionString, $"DROP DATABASE IF EXISTS {_name} WITH (FORCE)");
+        await DropAsync();
     }
+
+    public Task DropAsync() => ExecuteAsync(_serverConnectionString, $"DROP DATABASE IF EXISTS {_name} WITH (FORCE)");
 
     private static async Task ExecuteAsync(string connectionString, string sql)
     {
