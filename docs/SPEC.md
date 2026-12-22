@@ -1014,6 +1014,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Oshpaz ekranlarida chizilgan tugma tepasiga keyinroq kelgan javob hech narsa qo'shmaydi (Menyu, Bugun, Guruhlar, Taomlar, Mijozlar, Sozlamalar): bosilgan joyga boshqa tugma siljib kelmaydi (audit, 2026-12-22)
 - [ ] Saqlangan manzil yoki menyu formasi darhol qayta ochilsa, saqlangan qiymatlar bilan ochiladi (audit, 2026-12-22)
 - [ ] Saqlash tugamasdan formadan chiqilsa, natija xabar qilinadi, ekran o'zi almashmaydi. Xaritada nuqtani bot orqali yuborishdan keyin yetkazish shartlarida yozilganlar qaytadi. Ro'yxatdan o'tishda ma'lumot qayta o'qilmasa, xato va «Qayta urinish» ko'rsatiladi (audit, 2026-12-22)
+- [ ] Rejalashtirilgan menyuda «Tahrirlash» bor: e'lon vaqti saqlanadi, qabul tugashi undan oldinga surilsa, sababi ko'rsatiladi (audit, 2026-12-22)
 
 **Setlar (17-qadam)**
 

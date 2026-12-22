@@ -264,6 +264,8 @@ function MenuForm({
       }}
     >
       <Section>
+        {/* A scheduled menu keeps its opening time, which the deadline must stay after. */}
+        {menu?.status === 'scheduled' && menu.publishAt && <p className="text-sm">{t('scheduledFor', { time: time(menu.publishAt) })}</p>}
         <Field label={t('date')} type="date" value={day} onChange={(event) => setDay(event.target.value)} required error={check.problem('day') ?? refused('date')} />
         <Field label={t('deadline')} type="time" value={deadline} onChange={(event) => setDeadline(event.target.value)} required error={check.problem('deadline')} />
         <TimeRange legend={t('deliveryTime')} from={from} to={to} onFrom={setFrom} onTo={setTo} fromName={t('deliveryFrom')} toName={t('deliveryTo')} />
@@ -373,7 +375,7 @@ function MenuForm({
 }
 
 /**
- * A new menu (defaults from settings) or a draft's edit: date, deadline, delivery window, the sell mode (step 17), sets
+ * A new menu (defaults from settings) or the edit of a draft or scheduled one: date, deadline, delivery window, the sell mode (step 17), sets
  * and dishes with today's price and limit, and the set dishes' shared portion limits. A new menu with no active dish
  * shows the "Avval taom qo'shing" card instead of the form.
  */

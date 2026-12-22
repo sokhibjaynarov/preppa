@@ -341,7 +341,8 @@ export function MenuScreen({ id, groupIds }: { id: number; groupIds?: number[] }
     <Screen
       title={t('menuTitle', { date: date(data.date) })}
       actions={
-        draft ? (
+        // A scheduled menu has no orders yet: what the cook needs there is the edit (its opening time stays).
+        draft || data.status === 'scheduled' ? (
           <Button onClick={() => navigation.push({ name: 'menu-edit', id: data.id })}>{t('editMenu')}</Button>
         ) : (
           <Button onClick={() => navigation.push({ name: 'orders', menuId: data.id })}>{t('menuOrders')}</Button>
