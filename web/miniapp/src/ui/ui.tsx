@@ -3,7 +3,8 @@ import type { ChangeEvent, InputHTMLAttributes, ReactNode, Ref, SelectHTMLAttrib
 import { date as formatDate } from '../format.ts'
 import { currentLanguage, t } from '../i18n/index.ts'
 import { useHeadingFallback, useScreenHeading, useSwapFocus } from './focus.ts'
-import { buttonClass, errorText } from './helpers.ts'
+import { buttonClass, errorText, readFailed } from './helpers.ts'
+import type { Read } from './helpers.ts'
 import type { ButtonVariant } from './helpers.ts'
 import { Icon } from './Icon.tsx'
 import { controlBox, fieldGap, rowGap } from './tokens.ts'
@@ -97,7 +98,7 @@ function FieldShell({ id, label, hint, error, flush, children }: { id: string; l
       </label>
       {children}
       {(error || hint) && (
-        <small id={`${id}-hint`} className={error ? 'text-sm text-tg-danger' : 'text-sm text-tg-hint'}>
+        <small id={`${id}-hint`} className={error ? 'text-sm text-tg-danger-ink' : 'text-sm text-tg-hint'}>
           {error ?? hint}
         </small>
       )}
@@ -167,13 +168,15 @@ function PickerInput({
 
 /** Equal-width fields side by side; 2 or 3 columns. Inputs sit on one line even when a label wraps (`items-end`), so a field here has no hint under it (use `placeholder`). */
 export function FieldRow({ columns, children }: { columns: 2 | 3; children: ReactNode }) {
-  return <div className={`grid items-end ${rowGap} ${columns === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>{children}</div>
+  // With a problem under one field the row aligns at the top, or its neighbour would sink beside the message.
+  return <div className={`grid items-end has-aria-invalid:items-start ${rowGap} ${columns === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>{children}</div>
 }
 
 /** A field or select (with `flush`) and its button on one line: the button is as tall as the input and sits level with it. */
 export function InlineRow({ action, children }: { action: ReactNode; children: ReactNode }) {
   return (
-    <div className={`flex items-end ${rowGap}`}>
+    // A problem under the field must not drop the button below the input.
+    <div className={`flex items-end has-aria-invalid:items-center ${rowGap}`}>
       <div className="min-w-0 flex-1">{children}</div>
       <div className="shrink-0">{action}</div>
     </div>
@@ -186,7 +189,9 @@ export function TextArea({
   onChange,
   maxLength,
   placeholder,
+  error,
 }: {
+  error?: string
   label: string
   value: string
   onChange: (value: string) => void
@@ -195,8 +200,10 @@ export function TextArea({
 }) {
   const id = useId()
   return (
-    <FieldShell id={id} label={label}>
+    <FieldShell id={id} label={label} error={error}>
       <textarea
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-hint` : undefined}
         id={id}
         className={control}
         value={value}
@@ -236,6 +243,16 @@ export function Check({ label, ariaLabel, checked, onChange, disabled }: { label
   )
 }
 
+/** A problem of a form that belongs to no single input (days, a composition, the map point); nothing without `text`. */
+export function FieldProblem({ text }: { text: string | undefined }) {
+  if (!text) return null
+  return (
+    <p role="alert" data-problem tabIndex={-1} className="mb-2 text-sm font-semibold text-tg-danger-ink">
+      {text}
+    </p>
+  )
+}
+
 export function Loading() {
   return (
     <p role="status" className="py-8 text-center text-tg-hint">
@@ -251,6 +268,16 @@ export function Empty({ text }: { text: string }) {
 export function ErrorText({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   if (!error) return null
   return <Alert text={errorText(error)} onRetry={onRetry} />
+}
+
+/**
+ * The failure of a screen's reads, shown only while one of them has nothing to show: one alert however many failed, and
+ * its retry asks for all of them again. With data the screen stays, and `StaleNote` says it is not fresh.
+ */
+export function LoadError({ query }: { query: Read | Read[] }) {
+  const failed = [query].flat().filter(readFailed)
+  if (!failed[0]) return null
+  return <ErrorText error={failed[0].error} onRetry={() => failed.forEach((read) => void read.refetch())} />
 }
 
 /** A failure in words, with an optional retry. */

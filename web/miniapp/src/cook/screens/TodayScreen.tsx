@@ -3,7 +3,7 @@ import type { Today, UpcomingMenu } from '../../api/types.ts'
 import { addDays, countdown, date, money, time } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { Hero, Stat, StatusPill, Tile, TileGrid } from '../../ui/display.tsx'
-import { Button, Confirm, ErrorText, Loading, Screen, Section } from '../../ui/ui.tsx'
+import { Button, Confirm, ErrorText, LoadError, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { useDishCatalog } from '../dishCatalog.ts'
 import { NoDishesState } from '../NoDishesState.tsx'
 import { StartCard } from '../StartCard.tsx'
@@ -68,7 +68,7 @@ function MenuToday({ today }: { today: Today }) {
             {today.addresses.map((address) => (
               <li key={address.addressId} className="flex items-baseline justify-between gap-3 rounded-card border border-tg-line p-3.5">
                 <b className="min-w-0 break-words">{address.name}</b>
-                <span className="shrink-0 text-sm font-semibold text-tg-hint">{t('addressCount', { count: String(address.orders) })}</span>
+                <span className="shrink-0 text-sm font-semibold">{t('addressCount', { count: String(address.orders) })}</span>
               </li>
             ))}
           </ul>
@@ -167,27 +167,30 @@ export function TodayScreen() {
   const navigation = useNavigation()
   const noMenu = today.data !== undefined && !today.data.menu && !today.data.next
   const catalog = useDishCatalog(noMenu)
+  // Everything at once: an answer that came later would push a button away from under a finger (the start card above
+  // them all, the "Yangi menyu" card above the other days' menus).
+  const waiting = today.isPending || !start.isFetched || (noMenu && !catalog.active.isFetched)
+  const data = waiting ? undefined : today.data
 
   return (
     <Screen title={t('tabToday')}>
-      {today.data?.date && <p className="-mt-3 mb-3 text-sm text-tg-hint">{date(today.data.date)}</p>}
-      {start.data && <StartCard start={start.data} />}
-      {today.isPending && <Loading />}
-      <ErrorText error={today.error} onRetry={() => void today.refetch()} />
-      {today.data && !today.data.menu && today.data.next && <UpcomingToday next={today.data.next} today={today.data.date} />}
-      {noMenu && catalog.active.isPending && <Loading />}
-      {noMenu && <ErrorText error={catalog.active.error} onRetry={() => void catalog.active.refetch()} />}
-      {noMenu && catalog.none && <NoDishesState allArchived={catalog.allArchived} />}
-      {noMenu && catalog.active.data && catalog.active.data.length > 0 && (
+      {data?.date && <p className="-mt-3 mb-3 text-sm text-tg-hint">{date(data.date)}</p>}
+      {!waiting && start.data && <StartCard start={start.data} />}
+      {waiting && <Loading />}
+      <LoadError query={today} />
+      {data && !data.menu && data.next && <UpcomingToday next={data.next} today={data.date} />}
+      {!waiting && noMenu && <LoadError query={catalog.active} />}
+      {!waiting && noMenu && catalog.none && <NoDishesState allArchived={catalog.allArchived} />}
+      {!waiting && noMenu && catalog.active.data && catalog.active.data.length > 0 && (
         <Section>
           <p className="mb-3 text-center text-tg-hint">{t('noMenuYet')}</p>
           <Button variant="primary" block onClick={() => navigation.push({ name: 'menu-new' })}>{t('newMenu')}</Button>
         </Section>
       )}
-      {today.data && today.data.stillOpen.length > 0 && <MenuCards title={t('stillOpenMenus')} menus={today.data.stillOpen} today={today.data.date} />}
-      {today.data?.menu && <MenuToday today={today.data} />}
+      {data && data.stillOpen.length > 0 && <MenuCards title={t('stillOpenMenus')} menus={data.stillOpen} today={data.date} />}
+      {data?.menu && <MenuToday today={data} />}
       {/* Without a menu today the nearest later one is the card above: the list holds the rest. */}
-      {today.data && upcoming(today.data).length > 0 && <MenuCards title={t('upcomingMenus')} menus={upcoming(today.data)} today={today.data.date} />}
+      {data && upcoming(data).length > 0 && <MenuCards title={t('upcomingMenus')} menus={upcoming(data)} today={data.date} />}
     </Screen>
   )
 }

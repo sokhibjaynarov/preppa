@@ -1,6 +1,7 @@
-import { act, screen } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../api/client.ts'
 import type { CustomerAddress, CustomerDeliveryTerms, CustomerMe } from '../api/customerTypes.ts'
 import { customerMenu, customerOrder, deliveryTerms, groupRef, home, itPark, me } from '../test/customerFixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
@@ -135,6 +136,34 @@ describe('customer onboarding', () => {
     expect(screen.queryByRole('heading', { name: 'Manzilingizni tanlang' })).not.toBeInTheDocument() // single address: no question
     expect(state.address).toEqual(itPark)
     expect(screen.getByText('IT Park, 3-qavat')).toBeInTheDocument()
+  })
+
+  it.each(['profile', 'address'])('a failed /me after the %s was saved shows the error with a retry, not a loader for ever', async (step) => {
+    const user = userEvent.setup()
+    // The own address is saved by a POST that answers with the address only, so `/me` is read again.
+    const own = step === 'address'
+    const { api, routes, state } = server(own ? null : [itPark])
+    const me = routes['GET /api/customer/me'] as () => unknown
+    let down = true
+    routes['GET /api/customer/me'] = () => {
+      if (down && (own ? state.address !== null : state.created)) throw new ApiError(500, {})
+      return me()
+    }
+    renderCustomer(api, { menuId: 5, groupRef: own ? null : groupRef })
+
+    await startOrder(user)
+    if (own) {
+      await user.type(await screen.findByLabelText('Nomi (masalan, Uy yoki Ish)', {}, { timeout: 3000 }), 'Uy')
+      await user.click(screen.getByRole('button', { name: 'Hozirgi joylashuvim' }))
+      await user.type(screen.getByLabelText("Manzil (ko'cha, uy)"), "Navoiy ko'chasi 12")
+      await user.click(screen.getByRole('button', { name: 'Manzilni saqlash' }))
+    }
+    const alert = await screen.findByRole('alert', {}, { timeout: 3000 })
+    expect(screen.queryByText('Yuklanmoqda…')).not.toBeInTheDocument()
+    down = false
+    await user.click(within(alert).getByRole('button', { name: 'Qaytadan urinish' }))
+
+    expect(await screen.findByRole('heading', { name: 'Savat' }, { timeout: 3000 })).toBeInTheDocument()
   })
 
   it('lists only the group addresses when there are several', async () => {

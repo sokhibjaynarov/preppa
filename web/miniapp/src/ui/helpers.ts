@@ -19,14 +19,26 @@ export function isGone(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404
 }
 
+export type Read = { data: unknown; error: unknown; refetch: () => unknown }
+
+/** A read with nothing to show: it failed before any answer came, or the thing is gone. */
+export function readFailed(query: Read): boolean {
+  return query.error != null && (query.data === undefined || isGone(query.error))
+}
+
 function hasKey(key: string): key is MessageKey {
   return t(key as MessageKey) !== key
 }
 
-/** Digits of a number field ("30 000", or "30,000" in English); empty → null. */
+/**
+ * A whole number as people type it, for money and counts: spaces, dots, commas and apostrophes separate thousands, in
+ * every language ("25.000" is 25 000, never 25). An empty field is null, never 0; anything else that is not digits is
+ * NaN, which the form refuses (`numberProblem`). A leading minus stays, so that a negative amount is refused, not flipped.
+ */
 export function toNumber(value: string): number | null {
-  const digits = value.replace(/[\s,]/g, '')
-  return digits === '' ? null : Number(digits)
+  const text = value.replace(/[\s.,'’‘ʼʻ`]/g, '')
+  if (text === '') return value.trim() === '' ? null : Number.NaN
+  return /^-?\d+$/.test(text) ? Number(text) : Number.NaN
 }
 
 

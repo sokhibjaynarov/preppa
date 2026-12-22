@@ -4,7 +4,7 @@ import { t } from '../../i18n/index.ts'
 import { Hero, Stat } from '../../ui/display.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { List, RowButton } from '../../ui/list.tsx'
-import { Empty, ErrorText, Field, Loading, Screen } from '../../ui/ui.tsx'
+import { Empty, Field, LoadError, Loading, Screen } from '../../ui/ui.tsx'
 import { initials, shortDate } from '../customerFormat.ts'
 import { useCustomerDebts } from '../queries.ts'
 import { useNavigation } from '../routes.ts'
@@ -27,11 +27,13 @@ export function CustomersScreen() {
   const all = customers.data ?? []
   const owing = all.filter((customer) => customer.debt > 0)
   const totalDue = owing.reduce((sum, customer) => sum + customer.debt, 0)
-  const shown = filter === 'unpaid' ? owing : filter === 'paid' ? all.filter((customer) => customer.debt === 0) : all
+  // Who never ordered owes nothing, but has paid nothing either.
+  const settled = all.filter((customer) => customer.debt === 0 && customer.orderCount > 0)
+  const shown = filter === 'unpaid' ? owing : filter === 'paid' ? settled : all
   const chips: { value: Filter; label: string; count: number }[] = [
     { value: 'all', label: t('customersFilterAll'), count: all.length },
     { value: 'unpaid', label: t('customersFilterUnpaid'), count: owing.length },
-    { value: 'paid', label: t('customersFilterPaid'), count: all.length - owing.length },
+    { value: 'paid', label: t('customersFilterPaid'), count: settled.length },
   ]
 
   return (
@@ -42,22 +44,27 @@ export function CustomersScreen() {
           <Stat value={all.length} label={t('customersStatAll')} />
         </Hero>
       )}
-      <Field label={t('customersSearch')} type="search" value={query} onChange={(event) => setQuery(event.target.value)} autoComplete="off" />
-      <div role="group" aria-label={t('customersFilters')} className="mb-3 grid grid-cols-3 gap-2">
-        {chips.map((chip) => (
-          <button
-            key={chip.value}
-            type="button"
-            aria-pressed={filter === chip.value}
-            onClick={() => setFilter(chip.value)}
-            className="min-h-11 min-w-0 rounded-full bg-tg-section px-2 text-sm font-semibold whitespace-nowrap aria-pressed:bg-tg-text aria-pressed:text-tg-bg"
-          >
-            {chip.label} <span className="tabular-nums opacity-70">{chip.count}</span>
-          </button>
-        ))}
-      </div>
+      {/* With the sum above them, not before it: a chip must not move away from under a finger. */}
+      {!customers.isPending && (
+        <>
+          <Field label={t('customersSearch')} type="search" value={query} onChange={(event) => setQuery(event.target.value)} autoComplete="off" />
+          <div role="group" aria-label={t('customersFilters')} className="mb-3 grid grid-cols-3 gap-2">
+            {chips.map((chip) => (
+              <button
+                key={chip.value}
+                type="button"
+                aria-pressed={filter === chip.value}
+                onClick={() => setFilter(chip.value)}
+                className="min-h-11 min-w-0 rounded-full bg-tg-section px-2 text-sm font-semibold whitespace-nowrap aria-pressed:bg-tg-text aria-pressed:text-tg-bg"
+              >
+                {chip.label} <span className="tabular-nums opacity-70">{chip.count}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       {customers.isPending && <Loading />}
-      <ErrorText error={customers.error} onRetry={() => void customers.refetch()} />
+      <LoadError query={customers} />
       {customers.data && shown.length === 0 && (
         <Empty text={t(query.trim() ? 'customersNotFound' : filter === 'unpaid' ? 'customersNoDebtors' : filter === 'paid' && all.length > 0 ? 'customersAllUnpaid' : 'customersEmpty')} />
       )}
@@ -101,7 +108,7 @@ export function CustomersScreen() {
                       <span className="block text-xs font-semibold text-tg-hint">{t('customerDebtTotal')}</span>
                       <span className="block text-tg-danger tabular-nums">{som(customer.debt)}</span>
                     </span>
-                  ) : (
+                  ) : customer.orderCount === 0 ? null : (
                     <span className="flex items-center gap-1 text-sm text-success">
                       <Icon name="check" size={16} />
                       {t('customersFilterPaid')}

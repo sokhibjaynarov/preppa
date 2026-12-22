@@ -1,14 +1,17 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { CookSettings, CookSettingsInput, DeliveryTerms, Language } from '../../api/types.ts'
-import { date } from '../../format.ts'
+import { date, tashkentToday } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import type { MessageKey } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { cardDigits, cardProblem } from '../../ui/card.ts'
 import { DayChips } from '../../ui/DayChips.tsx'
+import { textProblem } from '../../ui/checks.ts'
+import { fieldRefusal } from '../../ui/fieldRefusal.ts'
+import { useFormCheck } from '../../ui/formCheck.ts'
 import { CardField } from '../../ui/PaymentCard.tsx'
-import { SaveBar, Button, Check, ErrorText, Field, Loading, PhotoPicker, Screen, Section, Select, Status, TextArea, TimeRange } from '../../ui/ui.tsx'
+import { SaveBar, Button, Check, ErrorText, Field, FieldProblem, LoadError, Loading, PhotoPicker, Screen, Section, Select, Status, TextArea, TimeRange } from '../../ui/ui.tsx'
 import { List, RowButton } from '../../ui/list.tsx'
 import { keys, useDeliveryTerms, useSave, useSettings } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
@@ -16,30 +19,43 @@ import { useApi, useNavigation } from '../routes.ts'
 const days = [1, 2, 3, 4, 5, 6, 7] as const
 const hhmm = (value: string | null) => (value ? value.slice(0, 5) : '')
 
+/** "@name · Ishlayapti": the server's status in words; one this app does not know is left out. */
+function botLine(bot: NonNullable<CookSettings['bot']>): string {
+  const key = `botStatusLine_${bot.status}` as MessageKey
+  return t(key) === key ? `@${bot.username}` : `@${bot.username} · ${t(key)}`
+}
+
 function BotProfile({ settings }: { settings: CookSettings }) {
   const api = useApi()
+  const client = useQueryClient()
   const [name, setName] = useState(settings.displayName)
   const [description, setDescription] = useState('')
   const [done, setDone] = useState(false)
   const save = useSave(
-    () => api.patch('/api/cook/bot-profile', { name: name.trim(), description: description.trim() || null }),
+    async () => {
+      await api.patch('/api/cook/bot-profile', { name: name.trim(), description: description.trim() || null })
+      // The answer is empty: the name that was sent is what the settings now read.
+      client.setQueryData<CookSettings>(keys.settings, (current) => current && { ...current, displayName: name.trim() })
+    },
     [keys.settings],
     () => setDone(true),
     { done: 'saved' },
   )
 
+  const check = useFormCheck<HTMLDivElement>({ name: textProblem(name) }, save.error)
+  const submit = check.checked(() => save.mutate(undefined))
+  const refused = fieldRefusal(save.error, { name: t('fieldLength', { max: '64' }), description: t('fieldTooLong', { max: '512' }) })
+
   return (
     <Section title={t('botTitle')}>
-      {settings.bot && (
-        <p className="mb-2 text-sm text-tg-hint">
-          @{settings.bot.username} · {settings.bot.status}
-        </p>
-      )}
-      <Field label={t('botName')} value={name} maxLength={64} onChange={(event) => setName(event.target.value)} />
-      <TextArea label={t('botDescription')} value={description} onChange={setDescription} />
+      <p className="mb-2 text-sm">{settings.bot ? botLine(settings.bot) : t('botNone')}</p>
+      <div ref={check.form}>
+        <Field label={t('botName')} value={name} maxLength={64} onChange={(event) => setName(event.target.value)} error={check.problem('name') ?? refused('name')} />
+      </div>
+      <TextArea label={t('botDescription')} value={description} onChange={setDescription} error={refused('description') ?? refused('shortDescription')} />
       <ErrorText error={save.error} />
       <Status text={done ? t('saved') : null} />
-      <Button onClick={() => save.mutate(undefined)} busy={save.isPending}>
+      <Button onClick={submit} busy={save.isPending}>
         {t('saveBot')}
       </Button>
     </Section>
@@ -56,8 +72,6 @@ function deliverySummary(terms: DeliveryTerms): string {
 function DeliveryRow() {
   const navigation = useNavigation()
   const terms = useDeliveryTerms()
-  // Shown once the terms answered (or failed): the row names the current way from the start.
-  if (terms.isPending) return null
   return (
     <List>
       <RowButton
@@ -80,7 +94,6 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
   const [card, setCard] = useState(storedCard)
   const [holder, setHolder] = useState(settings.cardHolder ?? '')
   const [bank, setBank] = useState(settings.cardBank ?? '')
-  const [showCardProblem, setShowCardProblem] = useState(false)
   const [language, setLanguage] = useState<Language>(settings.language)
   const [notifyEachOrder, setNotifyEachOrder] = useState(settings.notifyEachOrder)
 
@@ -96,16 +109,23 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
     notifyEachOrder,
   })
 
-  const save = useSave(() => api.put<CookSettings>('/api/cook/settings', input()), [keys.settings], undefined, { done: 'saved' })
+  // The answer goes into the cache at once, not after the reload: a form opened again meanwhile must not show (and
+  // then save back) the old values.
+  const put = async () => {
+    const saved = await api.put<CookSettings>('/api/cook/settings', input())
+    client.setQueryData(keys.settings, saved)
+    return saved
+  }
+  const save = useSave(put, [keys.settings], undefined, { done: 'saved' })
   // The stored number (perhaps saved before the Luhn check) is not judged again, like on the server.
   const problem = card === storedCard ? null : cardProblem(card)
-  const submit = () => {
-    if (problem) {
-      setShowCardProblem(true)
-      return
-    }
-    save.mutate(undefined)
-  }
+  const check = useFormCheck({
+    workDays: workDays.length === 0 ? t('workDaysRequired') : null,
+    delivery: from && to && from > to ? t('deliveryOrder') : null,
+    card: problem ? t(problem) : null,
+  }, save.error)
+  const refusedSetting = fieldRefusal(save.error)
+  const submit = check.checked(() => save.mutate(undefined))
   const photo = useSave(
     (file: File) => api.upload<CookSettings>('/api/cook/photo', file),
     [],
@@ -121,6 +141,8 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
         <ErrorText error={photo.error} />
       </Section>
       <form
+        ref={check.form}
+        noValidate
         onSubmit={(event) => {
           event.preventDefault()
           submit()
@@ -128,6 +150,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
       >
         <Section title={t('workDays')}>
           <DayChips label={t('workDays')} days={days} name={(day) => t(`day${day as (typeof days)[number]}`)} value={workDays} onChange={setWorkDays} />
+          <FieldProblem text={check.problem('workDays') ?? refusedSetting('workDays')} />
           <Field label={t('defaultDeadline')} type="time" value={deadline} onChange={(event) => setDeadline(event.target.value)} />
           <TimeRange
             legend={t('defaultDeliveryTime')}
@@ -138,6 +161,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
             fromName={t('defaultDeliveryFrom')}
             toName={t('defaultDeliveryTo')}
           />
+          <FieldProblem text={check.problem('delivery') ?? refusedSetting('defaultDeliveryFrom')} />
         </Section>
         <DeliveryRow />
         <Section title={t('payment')}>
@@ -147,10 +171,10 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
             value={card}
             onChange={setCard}
             // A typo shows once all 16 digits are in; a short number only when saving.
-            error={problem && (showCardProblem || problem === 'cardLuhn') ? t(problem) : undefined}
+            error={problem === 'cardLuhn' ? t(problem) : (check.problem('card') ?? refusedSetting('cardNumber'))}
           />
-          <Field label={t('cardHolder')} maxLength={100} autoComplete="off" value={holder} onChange={(event) => setHolder(event.target.value)} />
-          <Field label={t('cardBank')} maxLength={32} autoComplete="off" hint={t('cardBankHint')} value={bank} onChange={(event) => setBank(event.target.value)} />
+          <Field label={t('cardHolder')} maxLength={100} autoComplete="off" value={holder} onChange={(event) => setHolder(event.target.value)} error={refusedSetting('cardHolder')} />
+          <Field label={t('cardBank')} maxLength={32} autoComplete="off" hint={t('cardBankHint')} value={bank} onChange={(event) => setBank(event.target.value)} error={refusedSetting('cardBank')} />
           {/* An ownerless cook (cook handover): the language is its future owner's choice, the API keeps Uzbek. */}
           {settings.hasOwner !== false && (
             <Select
@@ -177,7 +201,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
       <Section title={t('subscription')}>
         <p>{t(subscription)}</p>
         {settings.subscription.trialEndsAt && settings.subscription.status === 'trial' && (
-          <p className="mb-2 text-sm text-tg-hint">{t('trialEnds', { date: date(settings.subscription.trialEndsAt.slice(0, 10)) })}</p>
+          <p className="mb-2 text-sm">{t('trialEnds', { date: date(tashkentToday(new Date(settings.subscription.trialEndsAt))) })}</p>
         )}
         {settings.subscription.planName && <p>{settings.subscription.planName}</p>}
       </Section>
@@ -188,11 +212,15 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
 /** Sozlamalar (SPEC "Oshpaz paneli" 10). */
 export function SettingsScreen() {
   const settings = useSettings()
+  // The delivery row is part of the form: arriving later, it would push the fields below it away from under a finger.
+  const terms = useDeliveryTerms()
+  // `isFetched`, not `isPending`: the row's own mount asks a failed question again, which must not take the form away.
+  const waiting = settings.isPending || !terms.isFetched
   return (
     <Screen title={t('settingsTitle')}>
-      {settings.isPending && <Loading />}
-      <ErrorText error={settings.error} onRetry={() => void settings.refetch()} />
-      {settings.data && <SettingsForm settings={settings.data} />}
+      {waiting && <Loading />}
+      <LoadError query={settings} />
+      {!waiting && settings.data && <SettingsForm settings={settings.data} />}
     </Screen>
   )
 }

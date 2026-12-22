@@ -36,6 +36,13 @@ describe("More (Ko'proq)", () => {
     expect(await screen.findByText('IT Park')).toBeInTheDocument()
   })
 
+  it("shows the trial's end as Tashkent's day", async () => {
+    const late = { ...settings, subscription: { ...settings.subscription, trialEndsAt: '2026-12-30T20:00:00Z' } }
+    renderCook(fakeApi({ 'GET /api/cook/settings': late, 'GET /api/cook/groups': [] }).api, { name: 'settings' })
+
+    expect(await screen.findByText(/31\.12\.2026/)).toBeInTheDocument()
+  })
+
   it('lists no "Bonus qoidalari"', async () => {
     renderCook(fakeApi({}).api, { name: 'more' })
     expect(await screen.findByRole('button', { name: 'Manzillar' })).toBeInTheDocument()

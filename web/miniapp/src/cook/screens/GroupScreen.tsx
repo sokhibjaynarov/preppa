@@ -1,24 +1,36 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { Group, Language } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
-import { SaveBar, Check, ErrorText, Loading, Screen, Section, Select } from '../../ui/ui.tsx'
+import { fieldRefusal } from '../../ui/fieldRefusal.ts'
+import { SaveBar, Check, ErrorText, FieldProblem, LoadError, Loading, Screen, Section, Select } from '../../ui/ui.tsx'
 import { keys, useGroups, useAddresses, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
 function GroupForm({ group }: { group: Group }) {
   const api = useApi()
+  const client = useQueryClient()
   const navigation = useNavigation()
   const addresses = useAddresses()
   const [language, setLanguage] = useState<Language>(group.language)
   const [addressIds, setAddressIds] = useState<number[]>(group.addressIds)
+  // The answer goes into the cache at once, not after the reload: a form opened again meanwhile must not show (and
+  // then save back) the old values.
+  const put = async () => {
+    const saved = await api.put<Group>(`/api/cook/groups/${group.id}`, { language, addressIds })
+    client.setQueryData<Group[]>(keys.groups, (groups) => groups?.map((other) => (other.id === saved.id ? saved : other)))
+    return saved
+  }
   const save = useSave(
-    () => api.put<Group>(`/api/cook/groups/${group.id}`, { language, addressIds }),
+    put,
     [keys.groups],
     () => navigation.back(),
     { done: 'saved' },
   )
   const native = useMainButton({ text: t('save'), onClick: () => save.mutate(undefined), loading: save.isPending })
+
+  const refused = fieldRefusal(save.error)
 
   return (
     <>
@@ -46,6 +58,7 @@ function GroupForm({ group }: { group: Group }) {
           />
         ))}
       </Section>
+      <FieldProblem text={refused('addressIds') ?? refused('language')} />
       <ErrorText error={save.error} />
       {!native && (
         <SaveBar onClick={() => save.mutate(undefined)} busy={save.isPending}>
@@ -63,7 +76,7 @@ export function GroupScreen({ id }: { id: number }) {
   return (
     <Screen title={group?.title ?? t('groupsNav')}>
       {groups.isPending && <Loading />}
-      <ErrorText error={groups.error} />
+      <LoadError query={groups} />
       {group && <GroupForm group={group} />}
     </Screen>
   )

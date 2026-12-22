@@ -23,13 +23,13 @@ describe('StartCard', () => {
     expect(screen.queryByText('Guruh ulangan')).not.toBeInTheDocument()
   })
 
-  it('words every open step as an instruction, and says the Main Mini App is not the cook\'s job', async () => {
+  it('words every open step as an instruction, and says who enables the Main Mini App', async () => {
     render(<StartCard start={{ botReady: false, botUsername: null, mainMiniApp: false, groupLinkCreated: false, groups: 0, addresses: 0, dishes: 0, menuCreated: false, deliveryConfigured: false }} />)
     await userEvent.setup().click(screen.getByRole('button', { name: /Sozlashni tugating/ }))
     const rows = screen.getAllByRole('listitem').map((row) => row.textContent)
     expect(rows).toHaveLength(8)
     for (const row of rows) expect(row).not.toMatch(/tayyor$|yoqilgan$|olingan$|ulangan$|qo'shilgan$|tuzilgan$/)
-    expect(screen.getByText('Botda Mini App yoqilishini kuting').closest('li')).toHaveTextContent("platforma BotFather'da yoqadi")
+    expect(screen.getByText("Botda Mini App'ni yoqing").closest('li')).toHaveTextContent('guruhdagi tugma menyuni darhol ochadi')
   })
 
   it('asks for the delivery terms (step 19)', () => {

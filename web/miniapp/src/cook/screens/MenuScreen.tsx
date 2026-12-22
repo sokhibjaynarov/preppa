@@ -7,7 +7,11 @@ import { useMainButton } from '../../telegram/sdk.ts'
 import { StatusPill } from '../../ui/display.tsx'
 import { componentsText } from '../../ui/sets.ts'
 import { Button, Check, Confirm, Empty, ErrorText, Field, InlineRow, Loading, Screen, Section, Select } from '../../ui/ui.tsx'
+import { numberProblem, textProblem } from '../../ui/checks.ts'
+import { fieldRefusal } from '../../ui/fieldRefusal.ts'
+import { useFormCheck } from '../../ui/formCheck.ts'
 import { toNumber } from '../../ui/helpers.ts'
+import { limits } from '../limits.ts'
 import { keys, useDishes, useGroups, useMenu, useSave, useSets } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
@@ -30,11 +34,16 @@ function PublishSection({ menu, preselected }: { menu: Menu; preselected?: numbe
       }),
     [keys.menu(menu.id), keys.menus, keys.today, keys.start],
   )
-  const native = useMainButton({ text: t('publish'), onClick: () => publish.mutate(undefined), loading: publish.isPending })
+  const check = useFormCheck<HTMLDivElement>({ at: later ? textProblem(at) : null })
+  // Posts are made at the publish: without the groups it would go to nobody, so it waits for them.
+  const loaded = groups.data !== undefined
+  const submit = check.checked(() => publish.mutate(undefined))
+  const native = useMainButton({ text: t('publish'), onClick: () => loaded && submit(), enabled: loaded, loading: publish.isPending })
 
   return (
     <Section title={t('groupsTitle')}>
       {groups.isPending && <Loading />}
+      {!loaded && <ErrorText error={groups.error} onRetry={() => void groups.refetch()} />}
       {groups.data && available.length === 0 && <Empty text={t('noGroups')} />}
       {available.map((group) => (
         <Check
@@ -44,6 +53,7 @@ function PublishSection({ menu, preselected }: { menu: Menu; preselected?: numbe
           onChange={(checked) => setChosen(checked ? [...selected, group.id] : selected.filter((id) => id !== group.id))}
         />
       ))}
+      {available.length > 0 && !available.some((group) => selected.includes(group.id)) && <p className="mb-3 text-sm font-semibold text-warning">{t('noGroupChosen')}</p>}
       <fieldset className="mb-3 grid gap-1">
         <legend className="mb-1 text-sm text-tg-hint">{t('publish')}</legend>
         <label className="flex min-h-11 items-center gap-3">
@@ -55,10 +65,12 @@ function PublishSection({ menu, preselected }: { menu: Menu; preselected?: numbe
           <span>{t('publishLater')}</span>
         </label>
       </fieldset>
-      {later && <Field label={t('publishAt')} type="time" value={at} onChange={(event) => setAt(event.target.value)} />}
+      <div ref={check.form}>
+        {later && <Field label={t('publishAt')} type="time" value={at} onChange={(event) => setAt(event.target.value)} error={check.problem('at')} />}
+      </div>
       <ErrorText error={publish.error} />
       {!native && (
-        <Button variant="primary" onClick={() => publish.mutate(undefined)} busy={publish.isPending}>
+        <Button variant="primary" onClick={submit} disabled={!loaded} busy={publish.isPending}>
           {t('publish')}
         </Button>
       )}
@@ -80,6 +92,9 @@ function ItemRow({ menu, item }: { menu: Menu; item: MenuItem }) {
     [keys.menu(menu.id), keys.today],
   )
   const live = menu.status !== 'draft'
+  const check = useFormCheck<HTMLLIElement>({ limit: numberProblem(toNumber(limit), { min: 1, max: limits.portions }) }, patch.error)
+  const refused = fieldRefusal(patch.error)
+  const saveLimit = check.checked(() => patch.mutate(toNumber(limit) === null ? { unlimited: true } : { portionLimit: toNumber(limit) }))
   const hidden = item.kind === 'dish' && !item.listed
   const sold =
     item.portionLimit === null
@@ -89,7 +104,7 @@ function ItemRow({ menu, item }: { menu: Menu; item: MenuItem }) {
     item.soldOutReason && item.soldOutReason !== 'set' && item.soldOutReason !== item.name ? t('soldOutBecause', { name: item.soldOutReason }) : null
 
   return (
-    <li aria-label={item.name}>
+    <li ref={check.form} aria-label={item.name}>
       <div className="grid min-w-0 flex-1 gap-1">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
           <strong className="min-w-0 break-words">
@@ -113,24 +128,21 @@ function ItemRow({ menu, item }: { menu: Menu; item: MenuItem }) {
         {!hidden && item.bonuses && item.bonuses.length > 0 && (
           <small className="text-[13px] font-semibold text-success">+ {item.bonuses.map((bonus) => bonus.name).join(', ')}</small>
         )}
-        <small className="text-[13px] text-tg-hint">{sold}</small>
+        <small className="text-[13px]">{sold}</small>
         {item.remaining !== null && item.remaining !== undefined && item.remaining > 0 && item.kind === 'set' && (
-          <small className="text-[13px] text-tg-hint">{t('setRemaining', { count: String(item.remaining) })}</small>
+          <small className="text-[13px]">{t('setRemaining', { count: String(item.remaining) })}</small>
         )}
         {reason && <small className="text-[13px] font-semibold text-warning">{reason}</small>}
         {live && (
           <>
             <InlineRow
               action={
-                <Button
-                  onClick={() => patch.mutate(toNumber(limit) === null ? { unlimited: true } : { portionLimit: toNumber(limit) })}
-                  busy={patch.isPending}
-                >
+                <Button onClick={saveLimit} busy={patch.isPending}>
                   {t('save')}
                 </Button>
               }
             >
-              <Field flush label={t('itemLimit')} placeholder={t('limitHint')} inputMode="numeric" value={limit} onChange={(event) => setLimit(event.target.value)} />
+              <Field flush label={t('itemLimit')} placeholder={t('limitHint')} inputMode="numeric" value={limit} onChange={(event) => setLimit(event.target.value)} error={check.problem('limit') ?? refused('portionLimit')} />
             </InlineRow>
             <Check label={t('soldOutShort')} ariaLabel={t('soldOutLabel', { name: item.name })} checked={item.soldOut} onChange={(soldOut) => patch.mutate({ soldOut })} />
             {hidden && menu.sellMode === 'mixed' && (
@@ -221,29 +233,67 @@ function AddSet({ menu }: { menu: Menu }) {
   )
 }
 
+/**
+ * A published menu's groups that have no post yet: the cook ticks them and sends the menu there too (a group added since,
+ * or left out at the publish). None ticked by default: a group without a post was usually left out on purpose.
+ */
+function MoreGroups({ menu }: { menu: Menu }) {
+  const api = useApi()
+  const groups = useGroups()
+  const missing = (groups.data ?? []).filter((group) => postable(group) && !menu.posts.some((post) => post.groupId === group.id))
+  const [chosen, setChosen] = useState<number[]>([])
+  const groupIds = missing.map((group) => group.id).filter((id) => chosen.includes(id))
+  const send = useSave(() => api.post<Menu>(`/api/cook/menus/${menu.id}/groups`, { groupIds }), [keys.menu(menu.id)], () => setChosen([]))
+
+  if (!groups.data) return <ErrorText error={groups.error} onRetry={() => void groups.refetch()} />
+  if (missing.length === 0) return <ErrorText error={send.error} />
+  return (
+    <div className="mt-2">
+      <p className="text-sm text-tg-hint">{t('moreGroups')}</p>
+      {missing.map((group) => (
+        <Check
+          key={group.id}
+          label={group.title}
+          checked={chosen.includes(group.id)}
+          onChange={(checked) => setChosen(checked ? [...chosen, group.id] : chosen.filter((id) => id !== group.id))}
+        />
+      ))}
+      <ErrorText error={send.error} />
+      <Button onClick={() => send.mutate(undefined)} disabled={groupIds.length === 0} busy={send.isPending}>
+        {t('postToGroups')}
+      </Button>
+    </div>
+  )
+}
+
 function Posts({ menu }: { menu: Menu }) {
   const api = useApi()
   const retry = useSave((groupId: number) => api.post(`/api/cook/menus/${menu.id}/posts/${groupId}/retry`), [keys.menu(menu.id)])
-  if (menu.posts.length === 0) return null
+  // Only a menu that is, or will be, taking orders goes to another group (the server says `menu_closed` otherwise).
+  const takesGroups = menu.status === 'open' || menu.status === 'scheduled'
+  if (menu.posts.length === 0 && !takesGroups) return null
 
   return (
     <Section title={t('postsTitle')}>
-      <ul className={listClass}>
-        {menu.posts.map((post) => (
-          <li key={post.groupId}>
-            <span>
-              {post.title} · {t(`post_${post.status}`)}
-              {post.error && <small className="text-[13px] text-tg-hint"> ({post.error})</small>}
-            </span>
-            {post.status === 'failed' && (
-              <Button onClick={() => retry.mutate(post.groupId)} busy={retry.isPending}>
-                {t('retryPost')}
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
+      {menu.posts.length > 0 && (
+        <ul className={listClass}>
+          {menu.posts.map((post) => (
+            <li key={post.groupId}>
+              <span>
+                {post.title} · {t(`post_${post.status}`)}
+                {post.error && <small className="text-[13px] text-tg-hint"> ({post.error})</small>}
+              </span>
+              {post.status === 'failed' && (
+                <Button onClick={() => retry.mutate(post.groupId)} busy={retry.isPending}>
+                  {t('retryPost')}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       <ErrorText error={retry.error} />
+      {takesGroups && <MoreGroups menu={menu} />}
     </Section>
   )
 }
@@ -291,7 +341,8 @@ export function MenuScreen({ id, groupIds }: { id: number; groupIds?: number[] }
     <Screen
       title={t('menuTitle', { date: date(data.date) })}
       actions={
-        draft ? (
+        // A scheduled menu has no orders yet: what the cook needs there is the edit (its opening time stays).
+        draft || data.status === 'scheduled' ? (
           <Button onClick={() => navigation.push({ name: 'menu-edit', id: data.id })}>{t('editMenu')}</Button>
         ) : (
           <Button onClick={() => navigation.push({ name: 'orders', menuId: data.id })}>{t('menuOrders')}</Button>
@@ -302,7 +353,7 @@ export function MenuScreen({ id, groupIds }: { id: number; groupIds?: number[] }
         <p>{t(`status_${data.status}`)}</p>
         <p>
           {t('deadline')}: {time(data.deadlineAt)}
-          {data.deliveryFrom && data.deliveryTo && ` · ${t('deliveryFrom')}: ${time(data.deliveryFrom)}–${time(data.deliveryTo)}`}
+          {data.deliveryFrom && data.deliveryTo && ` · ${t('custDelivery', { from: time(data.deliveryFrom), to: time(data.deliveryTo) })}`}
         </p>
         {data.sellMode !== 'separate' && <p>{t('modeLine', { mode: t(`mode_${data.sellMode}`) })}</p>}
         {data.status === 'scheduled' && data.publishAt && <p>{t('scheduledFor', { time: time(data.publishAt) })}</p>}

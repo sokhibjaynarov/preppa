@@ -6,6 +6,7 @@ import type { Language, MessageKey } from '../i18n/index.ts'
 import { useBackButton } from '../telegram/sdk.ts'
 import { Icon } from '../ui/Icon.tsx'
 import type { IconName } from '../ui/Icon.tsx'
+import { StaleNote } from '../ui/StaleNote.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
 import { ToastProvider } from '../ui/toast.tsx'
 import { Button, Loading } from '../ui/ui.tsx'
@@ -136,16 +137,18 @@ export function CookApp({
   const [stack, setStack] = useState<CookRoute[]>(() => (Array.isArray(initialRoute) ? initialRoute : [initialRoute]))
   const route = stack[stack.length - 1]!
 
-  const navigation = useMemo<Navigation>(
-    () => ({
+  const navigation = useMemo<Navigation>(() => {
+    // `push`, `replace` and `back` work only while the screen they were taken from is still on top: a save that ends
+    // after the cook has left its form says so (the toast) and moves no screen.
+    const fromHere = (change: (current: CookRoute[]) => CookRoute[]) => setStack((current) => (current[current.length - 1] === route ? change(current) : current))
+    return {
       route,
-      push: (next) => setStack((current) => [...current, next]),
-      replace: (next) => setStack((current) => [...current.slice(0, -1), next]),
-      back: () => setStack((current) => (current.length > 1 ? current.slice(0, -1) : current)),
+      push: (next) => fromHere((current) => [...current, next]),
+      replace: (next) => fromHere((current) => [...current.slice(0, -1), next]),
+      back: () => fromHere((current) => (current.length > 1 ? current.slice(0, -1) : current)),
       tab: (tab) => setStack([{ name: tab }]),
-    }),
-    [route],
-  )
+    }
+  }, [route])
 
   // A new screen opens at its top: carrying over the scroll of the screen below put the title under Telegram's header.
   useEffect(() => {
@@ -183,6 +186,8 @@ export function CookApp({
               <Suspense fallback={<Loading />}>{screenFor(route)}</Suspense>
             </ErrorBoundary>
           </main>
+          {/* A failed background refresh: the screen keeps what it has, and this says so. */}
+          <StaleNote overTabBar={!isFormRoute(route)} />
           {!isFormRoute(route) && (
             <TabBar
               label={t('navLabel')}

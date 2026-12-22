@@ -220,3 +220,40 @@ describe('order card: pickup and taxi', () => {
     expect(screen.queryByRole('button', { name: /Bonus/ })).not.toBeInTheDocument()
   })
 })
+
+describe('Yetkazish: what is not on the screen, and a draft', () => {
+  afterEach(() => {
+    sessionStorage.clear()
+    localStorage.clear()
+  })
+
+  const server = (terms: DeliveryTerms) =>
+    fakeApi({ 'GET /api/cook/delivery': terms, 'PUT /api/cook/delivery': (body: unknown) => ({ ...terms, ...(body as object) }) })
+
+  it.each([
+    ['Eng uzoq masofa (km)', '999', { maxRadiusKm: 7 }],
+    ["Har km uchun (so'm)", '5000000', { perKmFee: 2000 }],
+  ])('a refused value of a hidden field (%s) is not sent: the saved one is', async (label, typed, kept) => {
+    const user = userEvent.setup()
+    const { api, calls } = server(distance)
+    renderCook(api, { name: 'delivery' })
+    const field = await screen.findByLabelText(label)
+    await user.clear(field)
+    await user.type(field, typed)
+    await user.click(screen.getByRole('radio', { name: /Qat'iy narx/ }))
+    await user.type(screen.getByLabelText("Yetkazish narxi (so'm)"), '8000')
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+
+    expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({ mode: 'fixed', fixedFee: 8000, ...kept })
+  })
+
+  it.each([
+    ['unreadable', 'not json'],
+    ['from a release without some of its fields', '{"mode":"fixed","fixedFee":"9000"}'],
+  ])('a draft %s does not break the screen', async (_, form) => {
+    sessionStorage.setItem('preppa.addressDraft.delivery', JSON.stringify({ addressId: null, values: { form }, savedAt: Date.now() }))
+    renderCook(server(distance).api, { name: 'delivery' })
+
+    expect(await screen.findByRole('button', { name: 'Saqlash' })).toBeInTheDocument()
+  })
+})

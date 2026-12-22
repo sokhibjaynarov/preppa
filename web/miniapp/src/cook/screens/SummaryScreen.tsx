@@ -6,7 +6,7 @@ import { addressDetails, placeName } from '../../ui/address.ts'
 import { componentsText } from '../../ui/sets.ts'
 import { CookBonusLine } from '../../ui/bonus.tsx'
 import { Hero, Stat, StatusPill } from '../../ui/display.tsx'
-import { Button, Empty, ErrorText, Loading, Screen, Section } from '../../ui/ui.tsx'
+import { Button, Empty, ErrorText, LoadError, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { keys, useMenu, useMenuSummary, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
@@ -85,7 +85,7 @@ export function SummaryScreen({ menuId }: { menuId: number }) {
   return (
     <Screen title={t('summaryTitle')}>
       {summary.isPending && <Loading />}
-      <ErrorText error={summary.error} onRetry={() => void summary.refetch()} />
+      <LoadError query={summary} />
       {data && (
         <>
           <Hero badge={<StatusPill tone="inverse">{data.final ? t('summaryFinal') : t('summaryCurrent')}</StatusPill>} label={date(data.date)}>

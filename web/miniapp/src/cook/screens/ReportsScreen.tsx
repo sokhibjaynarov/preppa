@@ -5,7 +5,7 @@ import { formatPeriod, money } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { StatusPill } from '../../ui/display.tsx'
 import { List, Row, RowButton } from '../../ui/list.tsx'
-import { Empty, ErrorText, Loading, Screen, Section, Segmented } from '../../ui/ui.tsx'
+import { Empty, LoadError, Loading, Screen, Section, Segmented } from '../../ui/ui.tsx'
 import { useReports } from '../queries.ts'
 import { useNavigation } from '../routes.ts'
 
@@ -80,7 +80,7 @@ export function ReportsScreen() {
           { value: 'month', label: t('reportsMonth') },
         ]}
       />
-      <ErrorText error={query.error} onRetry={() => void query.refetch()} />
+      <LoadError query={query} />
       {!report && query.isPending && <Loading />}
       {report && (
         <>
@@ -116,7 +116,7 @@ export function ReportsScreen() {
                   >
                     <span className="min-w-0 flex-1 break-words">
                       <span className="block font-semibold">{formatPeriod(report.granularity, bucket.start, bucket.end)}</span>
-                      <span className={`mt-0.5 block text-[13px] leading-snug ${bucket.net < 0 ? 'text-tg-danger' : 'text-tg-hint'}`}>
+                      <span className={`mt-0.5 block text-[13px] leading-snug ${bucket.net < 0 ? 'text-tg-danger-ink' : ''}`}>
                         {t('reportsPeriodRow', { sum: money(bucket.net) })}
                       </span>
                     </span>
@@ -138,7 +138,7 @@ export function ReportsScreen() {
                     <span className="font-semibold">{dish.name}</span>
                     {dish.isSet && <StatusPill tone="accent">{t('setPill')}</StatusPill>}
                   </span>
-                  <span className="block text-[13px] text-tg-hint">{t('reportsDishRow', { qty: String(dish.qty), sum: money(dish.total) })}</span>
+                  <span className="block text-[13px]">{t('reportsDishRow', { qty: String(dish.qty), sum: money(dish.total) })}</span>
                 </Row>
               ))}
             </List>
@@ -152,7 +152,7 @@ export function ReportsScreen() {
               {report.addresses.map((address) => (
                 <Row key={address.addressId ?? (address.pickup ? 'pickup' : 'personal')}>
                   <span className="block font-semibold">{address.pickup ? t('orderPickup') : address.personal ? t('reportsPersonal') : address.name}</span>
-                  <span className="block text-[13px] text-tg-hint">
+                  <span className="block text-[13px]">
                     {t('reportsAddressRow', { orders: String(address.orders), sum: money(address.total) })}
                   </span>
                 </Row>

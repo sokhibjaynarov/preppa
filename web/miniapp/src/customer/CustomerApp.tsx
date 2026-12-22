@@ -112,7 +112,8 @@ export function CustomerApp({ api, launch, botId, preview = false, onExitPreview
       route,
       push: (next) => setStack((current) => [...current, next]),
       replace: (next) => setStack((current) => [...current.slice(0, -1), next]),
-      back: () => setStack((current) => (current.length > 1 ? current.slice(0, -1) : current)),
+      // Only while this screen is still on top: a save that ends after its form was left must not close another one.
+      back: () => setStack((current) => (current.length > 1 && current[current.length - 1] === route ? current.slice(0, -1) : current)),
       // "Menyu" without a menu id: the current menus, never back to a closed one an old button opened.
       tab: (tab) => setStack([{ name: tab }]),
     }),
