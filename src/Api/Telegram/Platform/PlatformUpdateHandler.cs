@@ -38,7 +38,7 @@ public sealed partial class PlatformUpdateHandler(
     BotTexts texts,
     BotLanguage botLanguage,
     SupportContact support,
-    BotGateway gateway,
+    FollowUpCalls followUps,
     PlatformBot platform,
     IOptions<Owner.AdminPanelOptions> panel,
     ILogger<PlatformUpdateHandler> logger)
@@ -48,12 +48,17 @@ public sealed partial class PlatformUpdateHandler(
     [GeneratedRegex("^[a-z0-9_]{1,32}$")]
     private static partial Regex SourcePattern();
 
-    public async Task HandleAsync(Update update, CancellationToken cancellationToken)
+    /// <summary>What an update needs from Telegram before its transaction (only a <c>managed_bot</c> update does).</summary>
+    public async Task<PreparedManagedBot?> PrepareAsync(Update update, CancellationToken cancellationToken) =>
+        update.ManagedBot is { } managed ? await managedBots.PrepareAsync(managed, cancellationToken) : null;
+
+    /// <param name="prepared">The answer of <see cref="PrepareAsync"/>.</param>
+    public async Task HandleAsync(Update update, PreparedManagedBot? prepared, CancellationToken cancellationToken)
     {
         switch (update)
         {
             case { ManagedBot: { } managed }:
-                await managedBots.HandleAsync(managed, cancellationToken);
+                await managedBots.HandleAsync(managed, prepared, cancellationToken);
                 break;
 
             case { Message: { From: { IsBot: false } from, Chat.Type: ChatType.Private } message }:
@@ -61,7 +66,7 @@ public sealed partial class PlatformUpdateHandler(
                 break;
 
             case { CallbackQuery: { Data: { } data, From: { IsBot: false } from } query }:
-                await AnswerAsync(query.Id, cancellationToken);
+                followUps.AnswerCallback(platform.Target, query.Id);
                 if (BotLanguage.TryParse(data, out var picked, out var pickedSource))
                 {
                     await PickLanguageAsync(from, picked, pickedSource is null ? null : Source(pickedSource), cancellationToken);
@@ -526,20 +531,6 @@ public sealed partial class PlatformUpdateHandler(
             .Select(user => (Language?)user.Language)
             .SingleOrDefaultAsync(cancellationToken)
         ?? BotTexts.LanguageOf(from.LanguageCode);
-
-    /// <summary>Stops the button's spinner. Not part of the update's outcome, so it is sent directly, best effort.</summary>
-    private async Task AnswerAsync(string callbackQueryId, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await gateway.CallAsync(
-                platform.Target, null, "answerCallbackQuery", (client, ct) => client.AnswerCallbackQuery(callbackQueryId, cancellationToken: ct), cancellationToken);
-        }
-        catch (BotCallFailedException)
-        {
-            // Already in bot_errors.
-        }
-    }
 
     /// <summary><c>/start payload</c> or <c>/start@bot payload</c> → (<c>/start</c>, <c>payload</c>).</summary>
     internal static (string Command, string Payload) ParseCommand(string text)

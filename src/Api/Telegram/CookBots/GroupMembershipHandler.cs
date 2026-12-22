@@ -22,7 +22,7 @@ namespace Preppa.Api.Telegram.CookBots;
 /// </summary>
 public sealed class GroupMembershipHandler(
     PreppaDbContext db,
-    BotGateway gateway,
+    FollowUpCalls followUps,
     BotOutbox outbox,
     GroupLinks groupLinks,
     PlatformAlerts alerts,
@@ -176,25 +176,12 @@ public sealed class GroupMembershipHandler(
         group.Title = title;
         group.BotRemovedAt = null;
         group.LinkedAt = now;
-        group.MemberCount = await MemberCountAsync(bot, chat.Id, cancellationToken) ?? group.MemberCount;
         AddEvent(bot.CookId, EventType.GroupLinked, chat.Id, now);
         await db.SaveChangesAsync(cancellationToken);
 
+        followUps.CountMembers(bot.Target, group.Id, chat.Id);
         logger.LogInformation("Bot {BotId} linked to chat {ChatId}.", bot.BotId, chat.Id);
         await cookMessenger.NotifyAsync(bot.CookId, "cook.group_linked", null, cancellationToken, ("group", title));
-    }
-
-    private async Task<int?> MemberCountAsync(WebhookBot bot, long chatId, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await gateway.CallAsync(
-                bot.Target, chatId, "getChatMemberCount", (client, ct) => client.GetChatMemberCount(chatId, ct), cancellationToken);
-        }
-        catch (BotCallFailedException)
-        {
-            return null;
-        }
     }
 
     private void AddEvent(long cookId, EventType type, long chatId, DateTimeOffset now) =>

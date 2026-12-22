@@ -35,6 +35,18 @@ public sealed class PlatformBot
     /// </summary>
     public string WebhookSecret { get; }
 
+    /// <summary>
+    /// Keeps the username another <c>getMe</c> told (the set-up on start), so nothing asks again: least of all a webhook
+    /// handler inside its transaction.
+    /// </summary>
+    public void Remember(string? username)
+    {
+        if (!string.IsNullOrEmpty(username))
+        {
+            _username = username;
+        }
+    }
+
     /// <summary>The platform bot's username (without <c>@</c>), read once with <c>getMe</c>.</summary>
     public async ValueTask<string> GetUsernameAsync(CancellationToken cancellationToken)
     {

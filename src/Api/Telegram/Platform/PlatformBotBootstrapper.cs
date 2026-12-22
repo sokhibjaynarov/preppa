@@ -34,6 +34,7 @@ public sealed class PlatformBotBootstrapper(
         try
         {
             var me = await gateway.CallAsync(platform.Target, null, "getMe", (client, ct) => client.GetMe(ct), stoppingToken);
+            platform.Remember(me.Username);
             if (!me.CanManageBots)
             {
                 await gateway.CallAsync(

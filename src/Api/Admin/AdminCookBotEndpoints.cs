@@ -129,6 +129,22 @@ public static class AdminCookBotEndpoints
             return TypedResults.NotFound();
         }
 
+        // Telegram first, with no transaction open: it may take a minute to answer.
+        FetchedToken? fetched;
+        try
+        {
+            fetched = await refresher.FetchAsync(telegramBotId, cancellationToken);
+        }
+        catch (BotCallFailedException)
+        {
+            return TelegramFailure();
+        }
+
+        if (fetched is null)
+        {
+            return TelegramFailure();
+        }
+
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await setup.LockAsync(telegramBotId, cancellationToken);
         var bot = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
@@ -138,16 +154,10 @@ public static class AdminCookBotEndpoints
             return TypedResults.NotFound();
         }
 
-        try
+        if (!await refresher.StoreAsync(bot, fetched, null, cancellationToken))
         {
-            if (!await refresher.RefreshAsync(bot, null, cancellationToken))
-            {
-                return TelegramFailure();
-            }
-        }
-        catch (BotCallFailedException)
-        {
-            return TelegramFailure();
+            // Telegram's own managed_bot update (or another press) stored a token while this one was on its way.
+            return TypedResults.Accepted((string?)null);
         }
 
         db.AuditLog.Add(new AuditLogEntry
