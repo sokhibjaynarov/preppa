@@ -18,7 +18,8 @@ namespace Preppa.Api.Tests.Billing.Online;
 /// <summary>
 /// Step 19c: <c>wlcm-reconcile</c> (every 10 minutes) looks at every open WLCM order: a payment whose webhook never came
 /// is written, an order whose invoice was closed by hand is cancelled at WLCM, one WLCM cancelled is closed here, and a
-/// <c>creating</c> row a crash left behind becomes <c>unknown</c>. WLCM refusing every call (403, a revoked key) fails
+/// <c>creating</c> row a crash left behind becomes <c>unknown</c>. A cancelled (or <c>unknown</c>) order is read again for
+/// three days, seldom: it may have been paid with a second attempt. WLCM refusing every call (403, a revoked key) fails
 /// the run and tells the owners at most every 6 hours.
 /// </summary>
 [Collection(BillingCollection.Name)]
@@ -113,6 +114,71 @@ public sealed class WlcmReconcileJobTests : IAsyncLifetime
         var row = await RowAsync(invoice);
         Assert.Equal((InvoicePaymentOrderStatus.Unknown, order.OrderId), (row.Status, row.WlcmOrderId));
         Assert.Equal(InvoiceStatus.Pending, (await InvoiceAsync(invoice.Id)).Status);
+    }
+
+    [Theory]
+    [InlineData(InvoicePaymentOrderStatus.Cancelled, 25)]
+    [InlineData(InvoicePaymentOrderStatus.Cancelled, (2 * 24 * 60) + 5)]
+    [InlineData(InvoicePaymentOrderStatus.Unknown, 65)]
+    public async Task Reconcile_ClosedOrderPaidWithASecondAttempt_PaysInvoice(InvoicePaymentOrderStatus status, int minutesAgo)
+    {
+        // The first attempt was cancelled (or WLCM answered 404 for a while), the cook tried again on the same page and
+        // paid, and the webhook of that payment was lost.
+        var (cook, invoice, order) = await OpenAsync();
+        await CloseRowAsync(invoice, status, TimeSpan.FromMinutes(minutesAgo));
+        Wlcm.Pay(order.OrderId, "click", Random.Shared.NextInt64(1_000_000_000, 9_000_000_000));
+
+        Assert.Null(await Job.RunOnceAsync([cook.CookId], [], Ct));
+
+        var stored = await InvoiceAsync(invoice.Id);
+        Assert.Equal((InvoiceStatus.Paid, InvoicePaymentMethod.Click), (stored.Status, stored.Method));
+        Assert.Equal(InvoicePaymentOrderStatus.Paid, (await RowAsync(invoice)).Status);
+    }
+
+    [Theory]
+    [InlineData(InvoicePaymentOrderStatus.Cancelled, 90)]
+    [InlineData(InvoicePaymentOrderStatus.Cancelled, (3 * 24 * 60) + 1)]
+    [InlineData(InvoicePaymentOrderStatus.Unknown, (3 * 24 * 60) + 1)]
+    public async Task Reconcile_ClosedOrder_BetweenReadsOrTooOld_IsNotRead(InvoicePaymentOrderStatus status, int minutesAgo)
+    {
+        var (cook, invoice, order) = await OpenAsync();
+        await CloseRowAsync(invoice, status, TimeSpan.FromMinutes(minutesAgo));
+
+        Assert.Null(await Job.RunOnceAsync([cook.CookId], [], Ct));
+
+        Assert.DoesNotContain(Wlcm.Requests, request => request.Path == $"{FakeWlcmApi.OrderPathPrefix}{order.OrderId}/status");
+        Assert.Equal(status, (await RowAsync(invoice)).Status);
+    }
+
+    [Fact]
+    public async Task Reconcile_CancelledOrder_StillCancelled_StaysAsItIs()
+    {
+        var (cook, invoice, order) = await OpenAsync();
+        Wlcm.CancelInWlcm(order.OrderId);
+        await CloseRowAsync(invoice, InvoicePaymentOrderStatus.Cancelled, TimeSpan.FromMinutes(65));
+        var before = await RowAsync(invoice);
+
+        Assert.Null(await Job.RunOnceAsync([cook.CookId], [], Ct));
+
+        Assert.Single(Wlcm.Requests, request => request.Path == $"{FakeWlcmApi.OrderPathPrefix}{order.OrderId}/status");
+        var after = await RowAsync(invoice);
+
+        // The time of the cancel stays: the three days are counted from it.
+        Assert.Equal((InvoicePaymentOrderStatus.Cancelled, before.UpdatedAt), (after.Status, after.UpdatedAt));
+        Assert.Equal(InvoiceStatus.Pending, (await InvoiceAsync(invoice.Id)).Status);
+    }
+
+    [Fact]
+    public void Reread_InThreeDays_CostsFewCalls()
+    {
+        // A run every ten minutes, the first one three minutes after the cancel: each in the first hour, then one an hour.
+        var reads = Enumerable.Range(0, 5 * 24 * 6)
+            .Select(run => TimeSpan.FromMinutes((run * 10) + 3))
+            .Where(WlcmReconcileJob.IsRereadDue)
+            .ToList();
+
+        Assert.Equal(6 + 71, reads.Count);
+        Assert.True(reads[^1] < TimeSpan.FromDays(3));
     }
 
     [Fact]
@@ -235,6 +301,15 @@ public sealed class WlcmReconcileJobTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Redirect, tap.StatusCode);
         var order = Assert.Single(Wlcm.OrdersWithExternalPrefix($"test-inv-{invoice.Id}"), entry => entry.ExternalId == $"test-inv-{invoice.Id}");
         return (cook, invoice, order);
+    }
+
+    /// <summary>The invoice's order row left the live ones (cancelled, or 404 at WLCM) <paramref name="ago"/>.</summary>
+    private Task CloseRowAsync(Invoice invoice, InvoicePaymentOrderStatus status, TimeSpan ago)
+    {
+        var at = DateTimeOffset.UtcNow - ago;
+        return WithDbAsync(Services, db => db.InvoicePaymentOrders.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(row => row.InvoiceId == invoice.Id)
+            .ExecuteUpdateAsync(set => set.SetProperty(row => row.Status, status).SetProperty(row => row.UpdatedAt, at), Ct));
     }
 
     private Task<Invoice> InvoiceAsync(long id) =>

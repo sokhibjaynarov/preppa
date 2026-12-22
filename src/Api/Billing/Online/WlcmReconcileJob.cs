@@ -17,7 +17,8 @@ namespace Preppa.Api.Billing.Online;
 /// <c>wlcm-reconcile</c>, every 10 minutes (step 19c): the webhook is not required. Every open WLCM order's status is
 /// read: paid → written (<see cref="OnlinePayments"/>), cancelled at WLCM → closed here, still unpaid while its invoice
 /// was closed by hand or cancelled → cancelled at WLCM (then read again: it may have been paid meanwhile), not known to
-/// WLCM (404) → <c>unknown</c>, which is an answer, not a problem. A <c>creating</c> row older than
+/// WLCM (404) → <c>unknown</c>, which is an answer, not a problem. A cancelled or <c>unknown</c> order is still read for
+/// <see cref="RereadFor"/>, seldom (<see cref="IsRereadDue"/>), and goes the same way. A <c>creating</c> row older than
 /// <see cref="StaleCreating"/> lost its process and becomes <c>unknown</c>. When WLCM refuses every call, or answers
 /// 401/403 (a revoked key, a server IP not on WLCM's list), the run fails with the cause (Monitoring page) and the owners
 /// hear at most every <see cref="AlertInterval"/> (<c>owner.wlcm_unavailable</c>). Nothing runs without WLCM keys.
@@ -33,6 +34,14 @@ public sealed partial class WlcmReconcileJob(IServiceScopeFactory scopes, TimePr
     public static readonly TimeSpan AlertInterval = TimeSpan.FromHours(6);
 
     public static readonly TimeSpan StaleCreating = InvoicePaymentOrders.StaleCreating;
+
+    /// <summary>How long an order is still read after it was cancelled or became unknown.</summary>
+    public static readonly TimeSpan RereadFor = TimeSpan.FromDays(3);
+
+    private static readonly TimeSpan RereadEvery = TimeSpan.FromHours(1);
+
+    /// <summary>The time between two runs (<see cref="Cron"/>).</summary>
+    private static readonly TimeSpan RunInterval = TimeSpan.FromMinutes(10);
 
     [AutomaticRetry(Attempts = 0)]
     [DisableConcurrentExecution(timeoutInSeconds: 120)]
@@ -66,16 +75,21 @@ public sealed partial class WlcmReconcileJob(IServiceScopeFactory scopes, TimePr
                 set => set.SetProperty(row => row.Status, InvoicePaymentOrderStatus.Unknown).SetProperty(row => row.UpdatedAt, now),
                 cancellationToken);
 
-        var open = await Rows(db, onlyCookIds).AsNoTracking()
-            .Where(row => row.Status == InvoicePaymentOrderStatus.Open && row.WlcmOrderId != null)
+        var rereadFrom = now - RereadFor;
+        var known = await Rows(db, onlyCookIds).AsNoTracking()
+            .Where(row => row.WlcmOrderId != null
+                && (row.Status == InvoicePaymentOrderStatus.Open
+                    || ((row.Status == InvoicePaymentOrderStatus.Cancelled || row.Status == InvoicePaymentOrderStatus.Unknown)
+                        && row.UpdatedAt > rereadFrom)))
             .OrderBy(row => row.Id)
-            .Select(row => new OpenOrder(row.Id, row.InvoiceId, row.WlcmOrderId!.Value))
+            .Select(row => new KnownOrder(row.Id, row.InvoiceId, row.WlcmOrderId!.Value, row.Status, row.UpdatedAt))
             .ToListAsync(cancellationToken);
+        var orders = known.Where(order => order.Status == InvoicePaymentOrderStatus.Open || IsRereadDue(now - order.UpdatedAt)).ToList();
 
         var succeeded = 0;
         string? firstProblem = null;
         var refused = false;
-        foreach (var order in open)
+        foreach (var order in orders)
         {
             try
             {
@@ -91,7 +105,7 @@ public sealed partial class WlcmReconcileJob(IServiceScopeFactory scopes, TimePr
             }
         }
 
-        if (open.Count == 0)
+        if (orders.Count == 0)
         {
             // Nothing to reconcile, but one cheap read still tells a refusing WLCM from a working one: a server IP WLCM has
             // not whitelisted (or a revoked key) fails every create, so no order ever stays open.
@@ -111,11 +125,21 @@ public sealed partial class WlcmReconcileJob(IServiceScopeFactory scopes, TimePr
         }
 
         var alerted = await AlertAsync(firstProblem, onlyOwnerTelegramIds, cancellationToken);
-        LogUnavailable(logger, firstProblem, succeeded, open.Count, alerted);
+        LogUnavailable(logger, firstProblem, succeeded, orders.Count, alerted);
         return firstProblem;
     }
 
-    private sealed record OpenOrder(long Id, long InvoiceId, long WlcmOrderId);
+    /// <summary>
+    /// Whether this run reads an order again that was cancelled (or became unknown) <paramref name="sinceClosed"/> ago. A
+    /// cancel can be only the payer's first attempt: they try again on the same page, and WLCM repeats the webhook of that
+    /// payment for half an hour only. People try again at once, so every run of the first hour reads the order, then one
+    /// run an hour: under eighty calls in the whole <see cref="RereadFor"/>.
+    /// </summary>
+    public static bool IsRereadDue(TimeSpan sinceClosed) =>
+        sinceClosed < RereadFor
+        && (sinceClosed < RereadEvery || sinceClosed.Ticks % RereadEvery.Ticks < RunInterval.Ticks);
+
+    private sealed record KnownOrder(long Id, long InvoiceId, long WlcmOrderId, InvoicePaymentOrderStatus Status, DateTimeOffset UpdatedAt);
 
     /// <summary>A failed WLCM call: its answer, the network, or its timeout (not this run being stopped).</summary>
     private static bool IsWlcmFailure(Exception exception, CancellationToken cancellationToken) =>
@@ -123,7 +147,7 @@ public sealed partial class WlcmReconcileJob(IServiceScopeFactory scopes, TimePr
         || (exception is TaskCanceledException && !cancellationToken.IsCancellationRequested);
 
     /// <summary>One order, in a scope of its own (a fresh context per order).</summary>
-    private async Task ReconcileAsync(OpenOrder order, CancellationToken cancellationToken)
+    private async Task ReconcileAsync(KnownOrder order, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
