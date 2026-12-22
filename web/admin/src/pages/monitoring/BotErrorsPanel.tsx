@@ -1,5 +1,4 @@
 import { EmptyState } from '@astryxdesign/core/EmptyState'
-import { DateInput } from '@astryxdesign/core/DateInput'
 import { Grid } from '@astryxdesign/core/Grid'
 import { VStack } from '@astryxdesign/core/Layout'
 import { Pagination } from '@astryxdesign/core/Pagination'
@@ -9,6 +8,7 @@ import { TextInput } from '@astryxdesign/core/TextInput'
 import { useMemo, useState } from 'react'
 import { useBotErrors } from '../../api/monitoring.ts'
 import type { BotError } from '../../api/types.ts'
+import { DateField } from '../../components/DateField.tsx'
 import { PageLoading } from '../../components/PageLoading.tsx'
 import { QueryError } from '../../components/QueryError.tsx'
 import { formatDateTime, orDash } from '../../format/format.ts'
@@ -67,7 +67,7 @@ export function BotErrorsPanel({ cookId, hasFilters = false, tableLabel = t('err
             autoComplete="off"
             width="100%"
           />
-          <DateInput
+          <DateField
             label={t('errors.filter.from')}
             value={from}
             onChange={(value) => {
@@ -77,7 +77,7 @@ export function BotErrorsPanel({ cookId, hasFilters = false, tableLabel = t('err
             hasClear
             width="100%"
           />
-          <DateInput
+          <DateField
             label={t('errors.filter.to')}
             value={to}
             onChange={(value) => {

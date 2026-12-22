@@ -1,6 +1,5 @@
 import { Badge } from '@astryxdesign/core/Badge'
 import { Collapsible } from '@astryxdesign/core/Collapsible'
-import { DateInput } from '@astryxdesign/core/DateInput'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Grid } from '@astryxdesign/core/Grid'
 import { VStack } from '@astryxdesign/core/Layout'
@@ -11,6 +10,7 @@ import { Selector } from '@astryxdesign/core/Selector'
 import { useMemo, useState } from 'react'
 import { useAudit } from '../../api/audit.ts'
 import type { AuditEntry } from '../../api/types.ts'
+import { DateField } from '../../components/DateField.tsx'
 import { PageLoading } from '../../components/PageLoading.tsx'
 import { QueryError } from '../../components/QueryError.tsx'
 import { formatDateTime, orDash } from '../../format/format.ts'
@@ -132,7 +132,7 @@ export function AuditTable({ cookId, hasFilters = false }: Props) {
             hasClear
             width="100%"
           />
-          <DateInput
+          <DateField
             label={t('audit.filter.from')}
             value={from}
             onChange={(value) => {
@@ -142,7 +142,7 @@ export function AuditTable({ cookId, hasFilters = false }: Props) {
             hasClear
             width="100%"
           />
-          <DateInput
+          <DateField
             label={t('audit.filter.to')}
             value={to}
             onChange={(value) => {

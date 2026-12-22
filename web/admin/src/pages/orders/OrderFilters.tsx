@@ -1,7 +1,7 @@
-import { DateInput } from '@astryxdesign/core/DateInput'
 import { Grid } from '@astryxdesign/core/Grid'
 import { Selector } from '@astryxdesign/core/Selector'
 import { TextInput } from '@astryxdesign/core/TextInput'
+import { DateField } from '../../components/DateField.tsx'
 import {
   ORDER_ADDRESS_KINDS,
   ORDER_PAID_FILTERS,
@@ -34,7 +34,7 @@ type Props = {
 export function OrderFilters({ values, onChange }: Props) {
   return (
     <Grid columns={{ minWidth: 180, repeat: 'fit' }} gap={3} role="search" aria-label={t('orders.filters')}>
-      <DateInput
+      <DateField
         label={t('orders.filter.from')}
         value={values.from}
         onChange={(value) => {
@@ -42,7 +42,7 @@ export function OrderFilters({ values, onChange }: Props) {
         }}
         width="100%"
       />
-      <DateInput
+      <DateField
         label={t('orders.filter.to')}
         value={values.to}
         onChange={(value) => {

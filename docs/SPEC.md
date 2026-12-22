@@ -1028,6 +1028,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Oshpaz kartasini saqlash faqat o'zgartirilgan maydonlarni yuboradi: ochiq turgan forma blok, to'lov yoki fon ishi o'zgartirgan holat, tarif yoki sinov muddatini ustidan yozmaydi; qiymat shu orada o'zgargan bo'lsa server 409 qaytaradi, forma yangisini ko'rsatadi va yozilgan matn saqlanadi. (audit, 2026-12-22)
 - [ ] Admin rolini o'zgartirish (owner qilish ham, support qilish ham) avval odamning ismi va natijasi yozilgan tasdiq oynasini ko'rsatadi; bekor qilinsa hech narsa o'zgarmaydi. (audit, 2026-12-22)
 - [ ] Admin paneldagi pul maydonlari faqat raqam oladi (bo'sh joy, nuqta, vergul, apostrof ajratgich sifatida tashlanadi: "99.000" = 99000), maydon ostida formatlangan summa ko'rinadi, bo'sh narx saqlanmaydi. (audit, 2026-12-22)
+- [ ] Admin paneldagi sana maydonlari va taqvim o'zbekcha panelda o'zbekcha oy va kun nomlarini ko'rsatadi (Chrome'da o'zbek lokali bo'lmasa ham); hafta uchala tilda dushanbadan boshlanadi. (audit, 2026-12-22)
 
 **Botlar**
 
