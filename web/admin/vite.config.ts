@@ -4,6 +4,8 @@ import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [react()],
+  // scripts/bundle-size.mjs reads which chunks load with the first screen.
+  build: { manifest: true },
   server: {
     // Dev access through `cloudflared tunnel` (the Telegram widget needs a real domain).
     allowedHosts: ['.trycloudflare.com'],
