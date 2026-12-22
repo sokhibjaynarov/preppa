@@ -13,8 +13,7 @@ namespace Preppa.Api.Tests.Owner;
 
 /// <summary>
 /// Admin API names for domain enums (step 14) against every later enum member (step 13 integration). A map that misses a
-/// member turns a whole admin list into a 500: <c>Statuses.First(pair =&gt; pair.Value == row.Status)</c> throws, and so
-/// does <c>Methods[row.PaymentMethod]</c>.
+/// member makes a list refuse it as a filter, and <c>StatusNames[broadcast.Status]</c> throws.
 /// </summary>
 public sealed class AdminEnumMappingTests(ApiPostgresFixture fixture)
 {
@@ -57,7 +56,7 @@ public sealed class AdminEnumMappingTests(ApiPostgresFixture fixture)
         Assert.Superset(
             new HashSet<string>
             {
-                "AdminOrderEndpoints.Statuses", "AdminOrderEndpoints.PaidStatuses", "AdminOrderEndpoints.Kinds", "AdminOrderEndpoints.Methods",
+                "AdminOrderEndpoints.Statuses", "AdminOrderEndpoints.PaidStatuses", "AdminOrderEndpoints.Kinds",
                 "AuditEndpoints.ActorTypes", "BroadcastEndpoints.Audiences", "BroadcastEndpoints.StatusNames",
             },
             maps.Keys.ToHashSet());

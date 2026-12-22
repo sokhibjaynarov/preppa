@@ -22,8 +22,8 @@ public sealed record BroadcastSaved(long Id, int RecipientCount);
 public sealed record BroadcastDto(
     long Id,
     string Text,
-    string Audience,
-    string Status,
+    BroadcastAudience Audience,
+    BroadcastStatus Status,
     int RecipientCount,
     bool Tested,
     DateTimeOffset? TestedAt,
@@ -334,8 +334,8 @@ public static class BroadcastEndpoints
     private static BroadcastDto ToDto(Broadcast row, BroadcastStatus status, int sent, int failed, int pending) => new(
         row.Id,
         row.Text,
-        JsonNode.Parse(row.Audience)!["audience"]!.GetValue<string>(),
-        StatusNames[status],
+        ReadAudience(row.Audience),
+        status,
         row.RecipientCount,
         row.TestedTextHash == Broadcasts.HashText(row.Text),
         row.TestedAt,
