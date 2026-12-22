@@ -781,6 +781,7 @@ Hech qayerda parol yo'q: kirish Telegram orqali tasdiqlanadi, server esa rollar 
 - `audit_log`ga admin harakatlari va pulga oid har bir o'zgarish (to'lov, balans tuzatish) oldingi va keyingi qiymati bilan yoziladi. Har yozuvda kim qilgani turadi: `actor_type` (owner, support, cook, courier, system); owner, support va oshpaz uchun `actor_user_id`, kuryer uchun `courier_link_id`. Oshpaz ma'lumotiga oid yozuvda `cook_id` bor va `audit_log` shu `cook_id` bo'yicha filtrlanadi. Oshpaz uchun audit endpoint yo'q.
 - Rate limit: buyurtma API'siga bir foydalanuvchidan daqiqasiga 30 tagacha so'rov.
 - CORS yo'q: har bir frontend domeni `/api`ni Caddy orqali backend'ga proxy qiladi. Maxfiy kalitlar environment o'zgaruvchilarida saqlanadi.
+- Kesh (Caddy): nomida xesh bor fayl (`/assets/*`, `/_astro/*`) bir yil saqlanadi, faqat fayl bor bo'lsa; yo'q fayl 404 `no-store`; HTML har ochilganda tekshiriladi (`no-cache`).
 - Support telefon raqamlarni qisman ko'radi (+998 90 \*\*\* \*\* 12), owner to'liq ko'radi. CSV eksport audit'ga yoziladi.
 - Mijoz ma'lumotini o'chirishni so'rasa, profil anonimlashtiriladi, buyurtmalar tarixi summalar bilan qoladi; chek rasmlari darhol o'chiriladi (16-qadam).
 
@@ -1083,6 +1084,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Ulanishlar 40 dan oshmaydi: API pool 16, Hangfire 8, `migrate`/`backup`/`check-webhook` buyruqlari 2 tadan (Hangfire va hosted service'larsiz) + pg_dump 1, superuser zaxirasi 3. (test)
 - [ ] Server RAM'i yoki diski 80% dan oshsa owner'ga xabar, 6 soatda ko'pi bilan bir marta; oxirgi zaxira 26 soatdan eski bo'lsa ham. (test)
 - [ ] Rasm qayta ishlash bir vaqtda ko'pi bilan 2 ta (`ImageGate`, taom rasmlari va cheklar). (test)
+- [ ] Mini App, admin va landing'da bor xeshli fayl bir yillik kesh bilan, yo'q fayl 404 `no-store` bilan qaytadi; HTML `no-cache`. (audit, 2026-12-22; CI: `deploy/tests/caddy.sh`)
 
 **Ingliz tili** (18-qadam)
 

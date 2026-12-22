@@ -238,3 +238,17 @@ Kalitlarsiz o'chiq: tugma, `/pay`, webhook va `wlcm-reconcile` yo'q, billing avv
 7. **Landing.** Shu kuni GitHub variable `PROD_LANDING_PAYMENT_APPS` = `WLCM_PROVIDERS` bilan bir xil ro'yxat (UzQR'siz), keyin `master`ga yangi build (Caddy image'iga yig'ish paytida kiradi). Ikkalasi alohida: biri build, biri runtime sozlamasi; landing ishlamaydigan ilovani ko'rsatmasin.
 
 Qo'llab bo'lmaydigan to'lov (`owner.wlcm_payment_unapplied`: hisob-faktura allaqachon yopilgan, summa mos emas, ikkinchi to'lov) yoki qaytarish (`owner.wlcm_refunded`) kelsa, pulni owner WLCM kabinetidan qaytaradi yoki hisob-fakturani qo'lda yopadi: Preppa avtomatik qaytarmaydi.
+
+## 10. Caddy: kesh
+
+- **Nomida xesh bor fayllar** (`/assets/*`, landing'da `/_astro/*`): fayl bor bo'lsa bir yillik kesh. Fayl yo'q bo'lsa 404 va `no-store`: brauzer ham, Cloudflare ham uni saqlamaydi, aks holda fayl paydo bo'lgandan keyin ham 404 qaytaverardi.
+- **HTML va qolgan fayllar:** `no-cache`, har ochilganda serverdan tekshiriladi, yangi reliz darhol ko'rinadi.
+- **Keshni tozalash:** Cloudflare → domen → Caching → Configuration → **Purge Everything**. Oddiy deploy'da kerak emas; sahifa eski yoki buzuq ko'rinsa birinchi qadam shu.
+
+CI: `deploy/tests/caddy.sh` (production va test server sozlamalari bilan), `deploy/smoke/frontends.sh`.
+
+## 11. 2026-12-22 relizidan keyin bir marta
+
+Shu reliz production'ga chiqqandan keyin, tartib bilan:
+
+1. **Cloudflare keshini tozalang** (10-bo'lim, Purge Everything): oldingi reliz yo'q fayllarga bir yillik kesh bilan javob bergan, ular Cloudflare'da qolgan bo'lishi mumkin.

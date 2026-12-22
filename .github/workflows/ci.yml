@@ -139,6 +139,9 @@ jobs:
           echo "ok   landing over plain HTTP"
           docker rm --force caddy-tunnel
 
+      - name: Caddy's own rules with the production and test server settings (deploy/tests/caddy.sh)
+        run: deploy/tests/caddy.sh preppa-caddy:local
+
       - name: Deploy health check reads a quoted, CRLF deploy/.env (deploy/health.sh)
         run: |
           printf 'API_DOMAIN="localhost"\r\n' > "$RUNNER_TEMP/quoted.env"
