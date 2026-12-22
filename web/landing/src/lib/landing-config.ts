@@ -37,6 +37,15 @@ export const PAYMENT_APP_LOGOS: Record<PaymentAppId, { readonly width: number; r
   alif: { width: 526, height: 256 },
 }
 
+/** Who runs Preppa, as the privacy policy and the terms name them. */
+export interface LegalOperator {
+  /** Legal form and name. */
+  readonly operator: string
+  /** STIR (9 digits) or, for a person, PINFL (14 digits). */
+  readonly tin: string
+  readonly address: string
+}
+
 export interface LandingConfig {
   readonly botUsername: string
   readonly ctaUrl: string
@@ -48,11 +57,14 @@ export interface LandingConfig {
   readonly siteUrl: string
   /** PUBLIC_PAYMENT_APPS: the apps shown in the pricing card and the FAQ; empty, neither shows them. */
   readonly paymentApps: readonly PaymentApp[]
+  /** Set by PUBLIC_LEGAL_OPERATOR; null: the privacy policy and the terms are not built at all. */
+  readonly legal: LegalOperator | null
 }
 
 const TELEGRAM_USERNAME = /^[A-Za-z0-9_]{5,32}$/
 const CF_TOKEN = /^[A-Za-z0-9_-]{8,128}$/
 const PHONE = /^\+?[0-9][0-9 ()-]{6,24}$/
+const TIN = /^(\d{9}|\d{14})$/
 
 export class LandingConfigError extends Error {
   constructor(message: string) {
@@ -131,6 +143,25 @@ function parsePaymentApps(raw: string): PaymentApp[] {
   return apps
 }
 
+function parseLegal(env: Env, hasContact: boolean): LegalOperator | null {
+  const operator = read(env, 'PUBLIC_LEGAL_OPERATOR')
+  if (!operator) return null
+  const tin = read(env, 'PUBLIC_LEGAL_TIN')
+  if (!TIN.test(tin)) {
+    throw new LandingConfigError('PUBLIC_LEGAL_TIN is required with PUBLIC_LEGAL_OPERATOR: a STIR (9 digits) or a PINFL (14 digits).')
+  }
+  const address = read(env, 'PUBLIC_LEGAL_ADDRESS')
+  if (!address) {
+    throw new LandingConfigError('PUBLIC_LEGAL_ADDRESS is required with PUBLIC_LEGAL_OPERATOR: the operator’s address.')
+  }
+  if (!hasContact) {
+    throw new LandingConfigError(
+      'PUBLIC_CONTACT_PHONE or PUBLIC_CONTACT_TELEGRAM is required with PUBLIC_LEGAL_OPERATOR: the documents say whom to write to.',
+    )
+  }
+  return { operator, tin, address }
+}
+
 export function parseLandingConfig(env: Env): LandingConfig {
   const botUsername = read(env, 'PUBLIC_PLATFORM_BOT_USERNAME').replace(/^@/, '')
   if (!botUsername) {
@@ -190,5 +221,6 @@ export function parseLandingConfig(env: Env): LandingConfig {
     cfAnalyticsToken,
     siteUrl,
     paymentApps: parsePaymentApps(read(env, 'PUBLIC_PAYMENT_APPS')),
+    legal: parseLegal(env, phone !== null || telegram !== null),
   }
 }

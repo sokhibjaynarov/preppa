@@ -6,14 +6,16 @@
 import Wordmark from './Wordmark.astro'
 import { config } from '../config'
 import { languageNames, langs as pageLangs, pagePath, t } from '../i18n'
-import type { Lang } from '../i18n'
-interface Props { lang: Lang }
-const { lang } = Astro.props
+import type { Lang, PageName } from '../i18n'
+interface Props { lang: Lang; page?: PageName }
+const { lang, page = '' } = Astro.props
+// The sections are on the main page: from a document the links lead back to it.
+const home = page ? pagePath(lang) : ''
 const links = [
-  { href: '#qanday-ishlaydi', label: t(lang, 'howItWorks') },
-  { href: '#ekranlar', label: t(lang, 'navMoments') },
-  { href: '#narx', label: t(lang, 'navPrice') },
-  { href: '#savollar', label: t(lang, 'navFaq') },
+  { href: `${home}#qanday-ishlaydi`, label: t(lang, 'howItWorks') },
+  { href: `${home}#ekranlar`, label: t(lang, 'navMoments') },
+  { href: `${home}#narx`, label: t(lang, 'navPrice') },
+  { href: `${home}#savollar`, label: t(lang, 'navFaq') },
 ]
 // The accessible name starts with the visible code ("RU, Русский"), so voice control finds the link by what is on screen.
 const langs = pageLangs.map((code) => ({ code, label: code.toUpperCase(), name: languageNames[code] }))
@@ -29,7 +31,7 @@ const langs = pageLangs.map((code) => ({ code, label: code.toUpperCase(), name: 
     <div class="langs" role="group" aria-label={t(lang, 'langLabel')}>
       {langs.map((l) => l.code === lang
         ? <span class="langs__item is-on" aria-current="page" lang={l.code} title={l.name}>{l.label}</span>
-        : <a class="langs__item" href={pagePath(l.code)} hreflang={l.code} lang={l.code} aria-label={`${l.label}, ${l.name}`} title={l.name}>{l.label}</a>)}
+        : <a class="langs__item" href={pagePath(l.code, page)} hreflang={l.code} lang={l.code} aria-label={`${l.label}, ${l.name}`} title={l.name}>{l.label}</a>)}
     </div>
     <a class="btn btn--primary hdr__cta" href={config.ctaUrl} data-cta>{t(lang, 'headerCta')}</a>
     <details class="menu">

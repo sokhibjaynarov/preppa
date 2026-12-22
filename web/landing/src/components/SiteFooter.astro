@@ -3,20 +3,32 @@
 import Wordmark from './Wordmark.astro'
 import { config } from '../config'
 import { copyrightText, languageNames, langs as pageLangs, pagePath, t } from '../i18n'
-import type { Lang } from '../i18n'
+import { legalTexts } from '../legal'
+import type { Lang, PageName } from '../i18n'
 
 interface Props {
   lang: Lang
+  page?: PageName
 }
 
-const { lang } = Astro.props
+const { lang, page = '' } = Astro.props
 
+const home = page ? pagePath(lang) : ''
 const sections = [
-  { href: '#qanday-ishlaydi', label: t(lang, 'howItWorks') },
-  { href: '#ekranlar', label: t(lang, 'navMoments') },
-  { href: '#narx', label: t(lang, 'navPrice') },
-  { href: '#savollar', label: t(lang, 'navFaq') },
+  { href: `${home}#qanday-ishlaydi`, label: t(lang, 'howItWorks') },
+  { href: `${home}#ekranlar`, label: t(lang, 'navMoments') },
+  { href: `${home}#narx`, label: t(lang, 'navPrice') },
+  { href: `${home}#savollar`, label: t(lang, 'navFaq') },
 ]
+
+// The documents exist only once the operator's details are set (PUBLIC_LEGAL_OPERATOR).
+const documents = config.legal
+  ? (['privacy', 'terms'] as const).map((name) => ({
+      name,
+      href: pagePath(lang, name),
+      label: name === 'privacy' ? legalTexts[lang].privacy({ analytics: false }).title : legalTexts[lang].terms.title,
+    }))
+  : []
 
 const contacts = [
   config.phone && { ...config.phone, kind: t(lang, 'contactPhone') },
@@ -41,7 +53,7 @@ const contacts = [
           <li>
             {code === lang
               ? <span class="is-on" aria-current="page" lang={code}>{languageNames[code]}</span>
-              : <a href={pagePath(code)} hreflang={code} lang={code}>{languageNames[code]}</a>}
+              : <a href={pagePath(code, page)} hreflang={code} lang={code}>{languageNames[code]}</a>}
           </li>
         ))}
       </ul>
@@ -66,6 +78,11 @@ const contacts = [
   </div>
   <div class="container footer__bottom">
     <p>{copyrightText(lang, new Date())}</p>
+    {documents.length > 0 && (
+      <ul class="documents">
+        {documents.map((doc) => <li><a href={doc.href} aria-current={doc.name === page ? 'page' : undefined}>{doc.label}</a></li>)}
+      </ul>
+    )}
   </div>
 </footer>
 
@@ -137,9 +154,20 @@ const contacts = [
   }
 
   .footer__bottom {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 24px;
     padding-block: 16px calc(16px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--color-line);
     font-size: 0.875rem;
+  }
+
+  .documents {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 20px;
   }
 
   @media (min-width: 900px) {

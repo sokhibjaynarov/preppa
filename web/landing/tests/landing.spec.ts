@@ -768,3 +768,55 @@ test('every focus ring stands out clearly from its block', async ({ page }) => {
   await page.keyboard.press('Tab') // keyboard focus from here on, so :focus-visible applies
   expect(await weakFocusRings(page)).toEqual([])
 })
+
+// The documents are built only with PUBLIC_LEGAL_OPERATOR (export it for the build and for this run).
+const published = Boolean(process.env.PUBLIC_LEGAL_OPERATOR?.trim())
+const documentPaths = ['', '/ru', '/en'].flatMap((folder) => [`${folder}/privacy/`, `${folder}/terms/`])
+const sitePaths = [...pages.map(({ path }) => path), ...(published ? documentPaths : [])]
+
+for (const path of sitePaths) {
+  test(`${path}: no sideways scroll from 360 to 1280 px, and a clean console`, async ({ page }) => {
+    const problems: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'error' || message.type() === 'warning') problems.push(message.text())
+    })
+    page.on('pageerror', (error) => problems.push(String(error)))
+    for (const width of [360, 390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 800 })
+      const response = await page.goto(path)
+      expect(response?.status()).toBe(200)
+      await page.waitForLoadState('load')
+      await hasNoHorizontalScroll(page)
+    }
+    expect(problems).toEqual([])
+  })
+}
+
+if (published) {
+  for (const path of documentPaths) {
+    test(`${path}: one h1, the operator, 44 px targets and clear focus rings`, async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 800 })
+      await page.goto(path)
+      await expect(page.locator('h1')).toHaveCount(1)
+      await expect(page.getByRole('main')).toContainText(process.env.PUBLIC_LEGAL_OPERATOR!.trim())
+      const { tooSmall } = await targetsUnder44(page)
+      expect(tooSmall, `targets under 44×44: ${tooSmall.join(', ')}`).toEqual([])
+      await page.keyboard.press('Tab')
+      expect(await weakFocusRings(page)).toEqual([])
+    })
+  }
+
+  test('a document leads back to the sections and to the same document in another language', async ({ page }) => {
+    await page.goto('/privacy/')
+    await page.getByRole('banner').getByRole('link', { name: 'RU, Русский', exact: true }).click()
+    await expect(page).toHaveURL((url) => url.pathname === '/ru/privacy/')
+    await page.getByRole('contentinfo').getByRole('link', { name: 'Условия для поваров' }).click()
+    await expect(page).toHaveURL((url) => url.pathname === '/ru/terms/')
+    await page.getByRole('contentinfo').getByRole('link', { name: 'Цена', exact: true }).click()
+    await expect(page).toHaveURL((url) => url.pathname === '/ru/' && url.hash === '#narx')
+  })
+} else {
+  test('the documents are not there until the operator is set', async ({ page }) => {
+    for (const path of documentPaths) expect((await page.request.get(path)).status(), path).toBe(404)
+  })
+}

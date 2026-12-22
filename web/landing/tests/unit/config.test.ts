@@ -194,3 +194,38 @@ describe('PUBLIC_PAYMENT_APPS', () => {
     assert.equal(payAnswer(list, 'en'), 'The invoice comes to the bot every month. Pay it with Click, Payme or by card.')
   })
 })
+
+// The privacy policy and the terms are drafts until the owner publishes them: no operator, no documents.
+describe('PUBLIC_LEGAL_OPERATOR', () => {
+  const legal = {
+    ...base,
+    PUBLIC_LEGAL_OPERATOR: ' "Preppa" MChJ ',
+    PUBLIC_LEGAL_TIN: '123456789',
+    PUBLIC_LEGAL_ADDRESS: 'Toshkent sh., Namuna koʻchasi, 1',
+    PUBLIC_CONTACT_TELEGRAM: 'preppa_support',
+  }
+
+  it('publishes nothing when unset, whatever else is set', () => {
+    assert.equal(parseLandingConfig(base).legal, null)
+    assert.equal(parseLandingConfig({ ...legal, PUBLIC_LEGAL_OPERATOR: '  ' }).legal, null)
+  })
+
+  it('reads the operator with a STIR or a PINFL and the address', () => {
+    assert.deepEqual(parseLandingConfig(legal).legal, {
+      operator: '"Preppa" MChJ',
+      tin: '123456789',
+      address: 'Toshkent sh., Namuna koʻchasi, 1',
+    })
+    assert.equal(parseLandingConfig({ ...legal, PUBLIC_LEGAL_TIN: '12345678901234' }).legal?.tin, '12345678901234')
+    assert.ok(parseLandingConfig({ ...legal, PUBLIC_CONTACT_TELEGRAM: '', PUBLIC_CONTACT_PHONE: '+998 90 123 45 67' }).legal)
+  })
+
+  it('fails without the number, the address or a contact, naming what is missing', () => {
+    const fails = (change: Record<string, string>, message: RegExp) =>
+      assert.throws(() => parseLandingConfig({ ...legal, ...change }), message, JSON.stringify(change))
+    fails({ PUBLIC_LEGAL_TIN: '' }, /PUBLIC_LEGAL_TIN/)
+    for (const bad of ['12345678', '1234567890', '1234567890123', '12345678a']) fails({ PUBLIC_LEGAL_TIN: bad }, /PUBLIC_LEGAL_TIN/)
+    fails({ PUBLIC_LEGAL_ADDRESS: '  ' }, /PUBLIC_LEGAL_ADDRESS/)
+    fails({ PUBLIC_CONTACT_TELEGRAM: '' }, /PUBLIC_CONTACT_PHONE or PUBLIC_CONTACT_TELEGRAM/)
+  })
+})

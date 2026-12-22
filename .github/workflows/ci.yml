@@ -247,6 +247,9 @@ jobs:
             LANDING_CONTACT_TELEGRAM=${{ vars.PROD_LANDING_CONTACT_TELEGRAM }}
             LANDING_CF_ANALYTICS_TOKEN=${{ vars.PROD_LANDING_CF_ANALYTICS_TOKEN }}
             LANDING_PAYMENT_APPS=${{ vars.PROD_LANDING_PAYMENT_APPS }}
+            LANDING_LEGAL_OPERATOR=${{ vars.PROD_LANDING_LEGAL_OPERATOR }}
+            LANDING_LEGAL_TIN=${{ vars.PROD_LANDING_LEGAL_TIN }}
+            LANDING_LEGAL_ADDRESS=${{ vars.PROD_LANDING_LEGAL_ADDRESS }}
           cache-from: type=gha,scope=caddy
           cache-to: type=gha,scope=caddy,mode=max
 
