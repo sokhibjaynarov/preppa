@@ -102,6 +102,20 @@ public sealed class WlcmReconcileJobTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Reconcile_OrderUnknownToWlcm_BecomesUnknown_IsNoProblem()
+    {
+        // 404 is an answer, not an outage: the row stops blocking the invoice's next order and no owner is alerted.
+        var (cook, invoice, order) = await OpenAsync();
+        Wlcm.Forget(order.OrderId);
+
+        Assert.Null(await Job.RunOnceAsync([cook.CookId], [], Ct));
+
+        var row = await RowAsync(invoice);
+        Assert.Equal((InvoicePaymentOrderStatus.Unknown, order.OrderId), (row.Status, row.WlcmOrderId));
+        Assert.Equal(InvoiceStatus.Pending, (await InvoiceAsync(invoice.Id)).Status);
+    }
+
+    [Fact]
     public async Task Reconcile_StaleCreating_BecomesUnknown()
     {
         var (cook, invoice) = await SeedAsync();

@@ -121,7 +121,7 @@ public sealed partial class InvoicePaymentOrders(
         return await AfterLinkFailedAsync(invoiceId, order);
     }
 
-    /// <summary>A link WLCM refused: the order may be paid (write it) or cancelled (the next tap makes a new one).</summary>
+    /// <summary>A link WLCM refused: the order may be paid (write it), cancelled or unknown to WLCM (the next tap makes a new one).</summary>
     private async Task<PayLinkResult> AfterLinkFailedAsync(long invoiceId, InvoicePaymentOrder order)
     {
         WlcmOrderInfo status;
@@ -132,6 +132,11 @@ public sealed partial class InvoicePaymentOrders(
         catch (Exception exception) when (exception is WlcmApiException or HttpRequestException or TaskCanceledException)
         {
             LogStatusFailed(logger, invoiceId, exception.GetType().Name, StatusOf(exception));
+            if (exception is WlcmApiException { StatusCode: HttpStatusCode.NotFound })
+            {
+                await payments.NotKnownToWlcmAsync(order.Id, CancellationToken.None);
+            }
+
             return new PayLinkResult.Unavailable();
         }
 

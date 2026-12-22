@@ -37,12 +37,13 @@ public enum OnlinePaymentOutcome
 /// once (<see cref="OnlinePaymentAlerts"/>). One short transaction: cook <c>FOR UPDATE</c> (as every billing writer),
 /// then the order row <c>FOR UPDATE</c>; no network call inside.
 /// </summary>
-public sealed class OnlinePayments(
+public sealed partial class OnlinePayments(
     PreppaDbContext db,
     InvoiceActions actions,
     OnlinePaymentAlerts alerts,
     AfterCommit afterCommit,
-    TimeProvider time)
+    TimeProvider time,
+    ILogger<OnlinePayments> logger)
 {
     /// <param name="eventPaymentId">The payment a paid webhook event names; null for every other event, the job and /pay.</param>
     public async Task<OnlinePaymentOutcome> ApplyAsync(long orderRowId, long? eventPaymentId, WlcmOrderInfo status, CancellationToken cancellationToken)
@@ -65,6 +66,24 @@ public sealed class OnlinePayments(
         await transaction.CommitAsync(cancellationToken);
         afterCommit.Run();
         return outcome;
+    }
+
+    /// <summary>
+    /// WLCM answered 404 for the status of an open order (/pay and the reconcile job): it was made with other keys and
+    /// nobody can pay it here. The row becomes <c>unknown</c>, so the next tap makes a new order; it keeps WLCM's id, so a
+    /// payment that still comes for it finds its invoice.
+    /// </summary>
+    public async Task NotKnownToWlcmAsync(long orderRowId, CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow();
+        var moved = await Rows().Where(row => row.Id == orderRowId && row.Status == InvoicePaymentOrderStatus.Open)
+            .ExecuteUpdateAsync(
+                set => set.SetProperty(row => row.Status, InvoicePaymentOrderStatus.Unknown).SetProperty(row => row.UpdatedAt, now),
+                cancellationToken);
+        if (moved == 1)
+        {
+            LogNotKnownToWlcm(logger, orderRowId);
+        }
     }
 
     private async Task<OnlinePaymentOutcome> DecideAsync(
@@ -165,4 +184,7 @@ public sealed class OnlinePayments(
 
     private Task<string> CookNameAsync(long cookId, CancellationToken cancellationToken) =>
         db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).Where(cook => cook.Id == cookId).Select(cook => cook.DisplayName).SingleAsync(cancellationToken);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "WLCM does not know the order of row {OrderRowId} (404): the next tap makes a new one")]
+    private static partial void LogNotKnownToWlcm(ILogger logger, long orderRowId);
 }

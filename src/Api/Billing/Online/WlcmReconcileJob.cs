@@ -16,11 +16,11 @@ namespace Preppa.Api.Billing.Online;
 /// <summary>
 /// <c>wlcm-reconcile</c>, every 10 minutes (step 19c): the webhook is not required. Every open WLCM order's status is
 /// read: paid → written (<see cref="OnlinePayments"/>), cancelled at WLCM → closed here, still unpaid while its invoice
-/// was closed by hand or cancelled → cancelled at WLCM (then read again: it may have been paid meanwhile). A
-/// <c>creating</c> row older than <see cref="StaleCreating"/> lost its process and becomes <c>unknown</c>. When WLCM
-/// refuses every call, or answers 401/403 (a revoked key, a server IP not on WLCM's list), the run fails with the cause
-/// (Monitoring page) and the owners hear at most every <see cref="AlertInterval"/> (<c>owner.wlcm_unavailable</c>).
-/// Nothing runs without WLCM keys.
+/// was closed by hand or cancelled → cancelled at WLCM (then read again: it may have been paid meanwhile), not known to
+/// WLCM (404) → <c>unknown</c>, which is an answer, not a problem. A <c>creating</c> row older than
+/// <see cref="StaleCreating"/> lost its process and becomes <c>unknown</c>. When WLCM refuses every call, or answers
+/// 401/403 (a revoked key, a server IP not on WLCM's list), the run fails with the cause (Monitoring page) and the owners
+/// hear at most every <see cref="AlertInterval"/> (<c>owner.wlcm_unavailable</c>). Nothing runs without WLCM keys.
 /// </summary>
 public sealed partial class WlcmReconcileJob(IServiceScopeFactory scopes, TimeProvider time, ILogger<WlcmReconcileJob> logger)
 {
@@ -130,7 +130,17 @@ public sealed partial class WlcmReconcileJob(IServiceScopeFactory scopes, TimePr
         var wlcm = services.GetRequiredService<IWlcmClient>();
         var payments = services.GetRequiredService<OnlinePayments>();
 
-        var status = await wlcm.Orders.GetStatusAsync(order.WlcmOrderId, cancellationToken);
+        WlcmOrderInfo status;
+        try
+        {
+            status = await wlcm.Orders.GetStatusAsync(order.WlcmOrderId, cancellationToken);
+        }
+        catch (WlcmApiException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
+        {
+            await payments.NotKnownToWlcmAsync(order.Id, CancellationToken.None);
+            return;
+        }
+
         if (Settled(status))
         {
             await payments.ApplyAsync(order.Id, null, status, CancellationToken.None);

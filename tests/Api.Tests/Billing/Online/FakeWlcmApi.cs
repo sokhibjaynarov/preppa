@@ -154,6 +154,15 @@ public sealed class FakeWlcmApi : HttpMessageHandler
         }
     }
 
+    /// <summary>WLCM stops knowing the order (404 for every call): another key or environment made it.</summary>
+    public void Forget(long orderId)
+    {
+        lock (_lock)
+        {
+            _orders.Remove(orderId);
+        }
+    }
+
     public const string CreatePath = "/api/v1/integrations/orders";
 
     public const string LinkPath = "/api/v1/integrations/generate/link";

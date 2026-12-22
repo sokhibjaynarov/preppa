@@ -178,10 +178,12 @@ public sealed class OnlinePaymentsTests(ApiPostgresFixture fixture)
         Assert.Contains("hisob-faktura bekor qilingan", Assert.Single(await OwnerTextsAsync(owner, cook)), StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task Apply_LatePaymentOnCancelledRow_NoIndexError()
+    [Theory]
+    [InlineData(InvoicePaymentOrderStatus.Cancelled)]
+    [InlineData(InvoicePaymentOrderStatus.Unknown)]
+    public async Task Apply_LatePaymentOnFinishedRow_NoIndexError(InvoicePaymentOrderStatus finished)
     {
-        var (_, invoice, old) = await SeedAsync(rowStatus: InvoicePaymentOrderStatus.Cancelled);
+        var (_, invoice, old) = await SeedAsync(rowStatus: finished);
         var live = await RowAsync(invoice, attempt: 1, InvoicePaymentOrderStatus.Open);
 
         Assert.Equal(OnlinePaymentOutcome.Paid, await ApplyAsync(old.Id, null, Status(old)));

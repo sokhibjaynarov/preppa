@@ -193,6 +193,26 @@ public sealed class PayEndpointTests
     }
 
     [Fact]
+    public async Task Pay_OrderUnknownToWlcm_NextTapCreatesNew()
+    {
+        // The keys changed (sandbox → production) while the order was open: WLCM answers 404 for it from now on.
+        var invoice = await SeedAsync();
+        (await TapAsync(invoice, "click")).Dispose();
+        Wlcm.Forget(Assert.Single(OrdersOf(invoice)).OrderId);
+
+        using var failed = await TapAsync(invoice, "click");
+        Assert.Equal(HttpStatusCode.BadGateway, failed.StatusCode);
+        Assert.Equal(InvoicePaymentOrderStatus.Unknown, Assert.Single(await RowsAsync(invoice)).Status);
+
+        using var again = await TapAsync(invoice, "click");
+
+        Assert.Equal(HttpStatusCode.Redirect, again.StatusCode);
+        var second = Assert.Single(OrdersOf(invoice));
+        Assert.Equal($"test-inv-{invoice.Id}-r1", second.ExternalId);
+        Assert.Equal($"{FakeWlcmApi.CheckoutBase}/click/{second.OrderId}", again.Headers.Location!.ToString());
+    }
+
+    [Fact]
     public async Task Pay_LinkFailsButOrderPaid_AppliesPayment()
     {
         var invoice = await SeedAsync();
