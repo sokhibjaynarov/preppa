@@ -41,6 +41,27 @@ public sealed class DeliveryTermsEndpointsTests(ApiPostgresFixture fixture)
         Assert.True((await api.GetAsync<JsonObject>("/api/cook/start"))["deliveryConfigured"]!.GetValue<bool>());
     }
 
+    [Theory]
+    [InlineData("free", DeliveryMode.Free, 0)]
+    [InlineData("fixed", DeliveryMode.Fixed, 12_000)]
+    [InlineData("taxi", DeliveryMode.Taxi, 0)]
+    public async Task Put_EachWayWithoutAPoint_RoundTrips_AndTheStartStepIsDone(string mode, DeliveryMode expected, long fixedFee)
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+
+        var saved = await api.PutAsync<DeliveryTermsResponse>("/api/cook/delivery", new
+        {
+            mode, fixedFee, baseFee = 0, perKmFee = 0, maxRadiusKm = (decimal?)null, kitchen = (object?)null,
+            freeFromSubtotal = (long?)null, freeFromPortions = (int?)null, freeWithinKm = (decimal?)null,
+            pickup = new { enabled = false, text = (string?)null, landmark = (string?)null, note = (string?)null, point = (object?)null },
+        });
+
+        Assert.Equal((expected, fixedFee, true), (saved.Mode, saved.FixedFee, saved.Configured));
+        Assert.Equal(saved, await api.GetAsync<DeliveryTermsResponse>("/api/cook/delivery"));
+        Assert.True((await api.GetAsync<JsonObject>("/api/cook/start"))["deliveryConfigured"]!.GetValue<bool>());
+    }
+
+
     [Fact]
     public async Task Put_Invalid_IsAValidationProblem_NamingTheFields()
     {

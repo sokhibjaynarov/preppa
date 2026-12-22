@@ -86,6 +86,34 @@ public sealed class CustomerDeliveryTests(ApiPostgresFixture fixture)
         Assert.Equal((OrderFulfillment.Delivery, 5.7m, 21_400L, 51_400L, false), (order.Fulfillment, order.DeliveryKm, order.DeliveryFee, order.Total, order.CustomerPaysDriver));
     }
 
+    /// <summary>A price in the request is not read: the server computes it, on a new order and on a change.</summary>
+    [Fact]
+    public async Task APriceSentByTheCustomer_ChangesNothing()
+    {
+        var world = await SeedWorldAsync(Services);
+        await SetTermsAsync(Services, world.Cook.CookId, Distance);
+        var customer = await CustomerAsync(Services, world);
+        using var client = fixture.CreateClient(customer.Token);
+        var home = await AddAddressAsync(Services, client);
+
+        using var placed = await PlaceAsync(client, world.MenuId, new
+        {
+            clientRequestId = Guid.NewGuid(), addressId = home.Id, paymentMethod = "cash", items = new[] { new { menuItemId = world.PlovItemId, qty = 1 } },
+            deliveryFee = 1, deliveryKm = 0.1, discount = 30_000, total = 1,
+        });
+        var order = (await ReadAsync<CustomerPlacedOrderResponse>(Services, placed)).Order;
+        Assert.Equal((5.7m, 21_400L, 0L, 51_400L), (order.DeliveryKm, order.DeliveryFee, order.Discount, order.Total));
+
+        using var changed = await client.PutAsJsonAsync($"/api/customer/orders/{order.Id}", new
+        {
+            paymentMethod = "cash", items = new[] { new { menuItemId = world.PlovItemId, qty = 2 } }, deliveryFee = 0, total = 0,
+        }, CustomerApi.Json(Services), Ct);
+        Assert.True(changed.IsSuccessStatusCode, await changed.Content.ReadAsStringAsync(Ct));
+        var after = (await ReadAsync<CustomerPlacedOrderResponse>(Services, changed)).Order;
+        Assert.Equal((21_400L, 81_400L), (after.DeliveryFee, after.Total));
+    }
+
+
     [Fact]
     public async Task Pickup_ACustomerWithNoAddressAtAll_Orders_WithNoFee()
     {
