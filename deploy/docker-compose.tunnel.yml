@@ -25,10 +25,15 @@ services:
       # to Caddy there, some through Docker's own private gateway address, and could name any address they like.
       TRUSTED_PROXIES: private_ranges
     ports: !reset []
+    networks: [web, edge]
 
   cloudflared:
     image: cloudflare/cloudflared:2026.12.0
     restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    networks: [edge]
     depends_on:
       - caddy
     # A remotely managed tunnel: its public hostnames (API_DOMAIN, APP_DOMAIN, ADMIN_DOMAIN, LANDING_DOMAIN →
@@ -37,3 +42,6 @@ services:
     command: tunnel --no-autoupdate run
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?CLOUDFLARE_TUNNEL_TOKEN is required with DEPLOY_TARGET=tunnel (see deploy/.env.example)}
+
+networks:
+  edge:

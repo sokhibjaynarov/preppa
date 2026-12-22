@@ -94,6 +94,13 @@ STUB_FAIL='pull' run 2222222222222222222222222222222222222222
 check "a new release without its images: nothing changes" \
   '[ "$status" -eq 1 ] && [ "$(state)" = "$old $sha" ] && [ "$(calls compose)" -eq 0 ]'
 
+# A release may describe PostgreSQL's container in a new way, so step 4 replaces the one the running API uses.
+deployed "$old" "$sha"
+new=2222222222222222222222222222222222222222
+STUB_FAIL="releases/$new/.*up -d --wait --wait-timeout 120 postgres" run "$new"
+check "PostgreSQL does not start as the new release describes it: started again as the running one does" \
+  '[ "$status" -eq 1 ] && [ "$(state)" = "$old $sha" ] && [ "$(calls "releases/$old/docker-compose.yml up -d --wait --wait-timeout 120 postgres")" -eq 1 ] && [ "$(calls migrate)" -eq 0 ]'
+
 # Written by an update.sh that recorded a re-deploy as "previous": there is nothing older to start.
 deployed "$sha" "$sha"
 run --rollback

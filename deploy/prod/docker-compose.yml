@@ -5,6 +5,8 @@
 # No service publishes a port: Docker's published ports bypass UFW, and the only way in is the Cloudflare Tunnel
 # (cloudflared → caddy:80, plain HTTP; Cloudflare terminates TLS). Health checks run inside the containers.
 #
+# Networks: `default` (the database; only the API is on it too), `web` (Caddy → API), `edge` (cloudflared → Caddy).
+#
 # Memory (2 GB RAM, 2 GB swap): api 700M, postgres 600M, caddy 128M, cloudflared 128M.
 # Connections (max_connections 40): API pool 16 + Hangfire 8 + a one-off deploy command 2 + its pg_dump 1
 # + superuser_reserved_connections 3 (CliTests.ConnectionBudget_StaysUnderPostgresMaxConnections).
@@ -14,11 +16,25 @@
 
 name: preppa
 
+# Every service: no Linux capabilities, no way to gain any, a read-only root. What a service writes is a volume or a
+# tmpfs (deploy/tests/compose-hardening.sh, deploy/smoke/isolation.sh).
+x-hardened: &hardened
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+
 services:
   postgres:
+    <<: *hardened
     # Debian (glibc), release pinned: a silent glibc/ICU upgrade would change collation versions under text indexes.
     image: postgres:18.7-trixie
+    # As root the entrypoint needs capabilities to hand the data directory over to this user, who owns it already.
+    user: postgres
     restart: unless-stopped
+    networks: [default]
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql
     command:
       - postgres
       - -c
@@ -64,8 +80,13 @@ services:
       start_period: 20s
 
   api:
+    <<: *hardened
     image: ${PREPPA_REGISTRY:-ghcr.io/sokhibjaynarov}/preppa-api:${IMAGE_TAG:?IMAGE_TAG is set by update.sh}
     restart: unless-stopped
+    networks: [default, web]
+    tmpfs:
+      # Photos wait here while they are received, 10 MB each at most. It counts towards mem_limit, and may be swapped out.
+      - /tmp:size=256m
     depends_on:
       postgres:
         condition: service_healthy
@@ -122,8 +143,14 @@ services:
       - ${BACKUP_MIRROR_DIR:-/etc/preppa/backup-mirror}:/backup-mirror:ro
 
   caddy:
+    <<: *hardened
+    # Port 80, and the image's caddy binary does not even start without it.
+    cap_add: [NET_BIND_SERVICE]
     image: ${PREPPA_REGISTRY:-ghcr.io/sokhibjaynarov}/preppa-caddy:${IMAGE_TAG:?IMAGE_TAG is set by update.sh}
     restart: unless-stopped
+    networks: [web, edge]
+    tmpfs:
+      - /tmp
     depends_on:
       api:
         condition: service_healthy
@@ -158,8 +185,10 @@ services:
       start_period: 10s
 
   cloudflared:
+    <<: *hardened
     image: cloudflare/cloudflared:2026.12.0
     restart: unless-stopped
+    networks: [edge]
     depends_on:
       - caddy
     mem_limit: 128m
@@ -167,6 +196,13 @@ services:
     command: tunnel --no-autoupdate run
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?CLOUDFLARE_TUNNEL_TOKEN is required}
+
+networks:
+  # The database's. It keeps the name every release has used: a deploy recreates PostgreSQL while the previous release's
+  # API, which knows only this network, still serves.
+  default:
+  web:
+  edge:
 
 volumes:
   postgres-data:

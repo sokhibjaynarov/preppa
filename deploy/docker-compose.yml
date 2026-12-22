@@ -1,11 +1,25 @@
 name: preppa
 
+# As in production (deploy/prod/docker-compose.yml), so that CI and the test server run it first: no Linux
+# capabilities, no way to gain any, a read-only root, and only the API on the database's network.
+x-hardened: &hardened
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+
 services:
   postgres:
+    <<: *hardened
     # Debian (glibc), with the Debian release pinned: a silent glibc/ICU upgrade
     # would change collation versions under existing text indexes.
     image: postgres:18.7-trixie
+    # As root the entrypoint needs capabilities to hand the data directory over to this user, who owns it already.
+    user: postgres
     restart: unless-stopped
+    networks: [default]
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required (see deploy/.env.example)}
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required (see deploy/.env.example)}
@@ -31,11 +45,16 @@ services:
       start_period: 10s
 
   api:
+    <<: *hardened
     build:
       context: ..
       dockerfile: src/Api/Dockerfile
     image: preppa-api:local
     restart: unless-stopped
+    networks: [default, web]
+    tmpfs:
+      # Photos wait here while they are received, 10 MB each at most.
+      - /tmp:size=256m
     depends_on:
       postgres:
         condition: service_healthy
@@ -84,6 +103,9 @@ services:
       - "127.0.0.1:${API_PORT:-8080}:8080"
 
   caddy:
+    <<: *hardened
+    # Ports 80 and 443, and the image's caddy binary does not even start without it.
+    cap_add: [NET_BIND_SERVICE]
     # Caddy 2.11.9 with the Mini App, admin and landing production builds and deploy/caddy/Caddyfile inside.
     build:
       context: ..
@@ -99,6 +121,9 @@ services:
         LANDING_PAYMENT_APPS: ${LANDING_PAYMENT_APPS:-}
     image: preppa-caddy:local
     restart: unless-stopped
+    networks: [web]
+    tmpfs:
+      - /tmp
     depends_on:
       api:
         condition: service_healthy
@@ -123,6 +148,10 @@ services:
     volumes:
       - caddy-data:/data
       - caddy-config:/config
+
+networks:
+  default: # the database's
+  web:
 
 volumes:
   postgres-data:

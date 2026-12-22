@@ -166,8 +166,16 @@ docker rm "$container" >/dev/null
 rm -rf "$release"
 mv "$release.tmp" "$release"
 
-# 4. Backup with the new image's tools (and PostgreSQL up first: the very first deploy starts it here).
-compose "$sha" up -d --wait --wait-timeout 120 postgres || fail "PostgreSQL did not come up; nothing changed"
+# 4. Backup with the new image's tools (and PostgreSQL up first: the very first deploy starts it here, and a release
+# that describes its container in a new way replaces it here).
+if ! compose "$sha" up -d --wait --wait-timeout 120 postgres; then
+  if [ -n "$current" ] && [ "$sha" != "$current" ] && [ -f "$home/releases/$current/docker-compose.yml" ]; then
+    # The running API needs its database back.
+    compose "$current" up -d --wait --wait-timeout 120 postgres \
+      || fail "PostgreSQL came up neither as $sha nor as $current describes it: see docs/deploy/DEPLOY.md"
+  fi
+  fail "PostgreSQL did not come up as $sha describes it; the old release ${current:-none} still runs"
+fi
 compose "$sha" run --rm -T --no-deps api backup --label "${sha:0:12}" || fail "backup failed; nothing changed"
 
 # 5. Migrations, while the old API (if any) still serves.

@@ -48,6 +48,10 @@ trap cleanup EXIT
 step() { printf '\n== %s\n' "$*"; }
 check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; exit 1; fi; }
 running_api() { docker inspect --format '{{.Config.Image}}' "$project-api-1"; }
+isolated() { # <sha>: what the running release's containers can do
+  "$repo/deploy/smoke/isolation.sh" env IMAGE_TAG="$1" PREPPA_REGISTRY="$registry" \
+    docker compose -p "$project" --env-file "$home/.env" -f "$home/releases/$1/docker-compose.yml"
+}
 update() {
   PREPPA_HOME="$home" PREPPA_REGISTRY="$registry" PREPPA_PROJECT="$project" PREPPA_TASHKENT_HHMM=2000 \
     PREPPA_COMPOSE_OVERRIDE="$home/override.yml" "$repo/deploy/prod/update.sh" "$@"
@@ -109,6 +113,7 @@ step "A: first deploy"
 update "$a"
 check "A runs" '[ "$(running_api)" = "$registry/preppa-api:$a" ]'
 check "current A" '[ "$(cat "$home/state/current")" = "$a" ]'
+check "its containers can do no more than they need" 'isolated "$a"'
 
 step "B: broken release"
 status=0

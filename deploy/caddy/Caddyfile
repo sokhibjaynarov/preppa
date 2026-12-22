@@ -4,6 +4,8 @@
 # SITE_PREFIX: empty (Caddy terminates TLS) or "http://" behind a Cloudflare Tunnel (deploy/docker-compose.tunnel.yml),
 # where Cloudflare terminates TLS and Caddy serves plain HTTP on port 80 without asking for certificates.
 {
+	# The local CA (localhost names only) is for browsers on the host: this container's own trust store is read-only.
+	skip_install_trust
 	servers {
 		# Behind the Cloudflare Tunnel (TRUSTED_PROXIES=private_ranges) cloudflared is the only client, and Cloudflare names
 		# the visitor in CF-Connecting-IP (it overwrites one sent by the visitor). Empty: the client is the visitor.
