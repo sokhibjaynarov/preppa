@@ -11,22 +11,15 @@ import { t } from '../../i18n/index.ts'
 import { cookStatusLabel, cookStatusVariant } from '../../i18n/labels.ts'
 import { OwnerlessBadge } from '../cooks/OwnerlessBadge.tsx'
 import { BlockDialog } from './BlockDialog.tsx'
-import { HANDOVER_CARD_ID, HANDOVER_PHONE_ID } from './HandoverCard.tsx'
 import { ImpersonateDialog } from './ImpersonateDialog.tsx'
 import { TelegramLinkButton } from './TelegramLinkButton.tsx'
 
 type OpenDialog = 'impersonate' | 'block' | 'unblock' | 'release' | null
 
-export function CookHeader({ cook }: { cook: CookDetail }) {
+export function CookHeader({ cook, onHandover }: { cook: CookDetail; onHandover: () => void }) {
   const isOwner = useIsOwner()
   const [dialog, setDialog] = useState<OpenDialog>(null)
   const isBlocked = cook.status === 'suspended'
-
-  /** The "Topshirish" card is on the Umumiy tab: bring it into view and start at its phone field. */
-  function showHandover() {
-    document.getElementById(HANDOVER_CARD_ID)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    document.getElementById(HANDOVER_PHONE_ID)?.focus()
-  }
 
   return (
     <HStack gap={4} vAlign="center" wrap="wrap">
@@ -52,7 +45,7 @@ export function CookHeader({ cook }: { cook: CookDetail }) {
         <HStack gap={2} vAlign="center" wrap="wrap" role="group" aria-label={t('cook.actions')}>
           <Button label={t('cook.impersonate')} onClick={() => setDialog('impersonate')} />
           {isOwner && !cook.hasOwner && (
-            <Button label={t('cook.handover.button')} variant="primary" onClick={showHandover} />
+            <Button label={t('cook.handover.button')} variant="primary" onClick={onHandover} />
           )}
           <TelegramLinkButton link={cook.telegramLink} />
           {isOwner && cook.hasOwner && (

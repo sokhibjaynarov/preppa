@@ -6,23 +6,61 @@ import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { useToast } from '@astryxdesign/core/Toast'
 import { useState, type FormEvent } from 'react'
+import { ApiError } from '../../api/client.ts'
 import { usePlans, useUpdateCook } from '../../api/cooks.ts'
-import { COOK_STATUSES, MAX_NOTES_LENGTH, type CookDetail, type CookStatus } from '../../api/types.ts'
+import { COOK_STATUSES, MAX_NOTES_LENGTH, type CookDetail, type CookStatus, type UpdateCookRequest } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
 import { cookStatusLabel } from '../../i18n/labels.ts'
 import { errorStatus, fieldErrors, mutationErrorTitle } from './mutationErrors.ts'
 
 const NO_PLAN = 'none'
 
-/** Owner only: status, plan, source and notes, all sent together (PUT replaces them). */
+/** What the admin changed, each with the value it replaced; an untouched field follows the cook. */
+type Draft = {
+  status?: { value: CookStatus; base: CookStatus }
+  planId?: { value: string; base: string }
+  source?: { value: string; base: string }
+  notes?: { value: string; base: string }
+}
+
+function planValue(planId: number | null): string {
+  return planId === null ? NO_PLAN : String(planId)
+}
+
+/** Owner only: status, plan, source and notes. A save sends only what changed, so it never undoes a block or a payment. */
 export function CookEditForm({ cook }: { cook: CookDetail }) {
   const plans = usePlans()
   const update = useUpdateCook(cook.id)
   const showToast = useToast()
-  const [status, setStatus] = useState<CookStatus>(cook.status)
-  const [planId, setPlanId] = useState(cook.planId === null ? NO_PLAN : String(cook.planId))
-  const [source, setSource] = useState(cook.source ?? '')
-  const [notes, setNotes] = useState(cook.notes ?? '')
+  const [draft, setDraft] = useState<Draft>({})
+  const [moved, setMoved] = useState<{ status?: boolean; plan?: boolean }>({})
+  const current = {
+    status: cook.status,
+    planId: planValue(cook.planId),
+    source: cook.source ?? '',
+    notes: cook.notes ?? '',
+  }
+
+  // A block, a payment or a job changed a field the admin had picked a value for: show the new one.
+  const statusMoved = draft.status !== undefined && draft.status.base !== current.status && draft.status.value !== current.status
+  const planMoved = draft.planId !== undefined && draft.planId.base !== current.planId && draft.planId.value !== current.planId
+  if (statusMoved || planMoved) {
+    setDraft((previous) => ({
+      ...previous,
+      status: statusMoved ? undefined : previous.status,
+      planId: planMoved ? undefined : previous.planId,
+    }))
+    setMoved({ status: statusMoved, plan: planMoved })
+  }
+
+  const status = draft.status?.value ?? current.status
+  const planId = draft.planId?.value ?? current.planId
+  const source = draft.source?.value ?? current.source
+  const notes = draft.notes?.value ?? current.notes
+
+  function edit<K extends keyof Draft>(field: K, value: NonNullable<Draft[K]>['value']) {
+    setDraft((previous) => ({ ...previous, [field]: { value, base: previous[field]?.base ?? current[field] } }))
+  }
 
   const errors = fieldErrors(update.error)
   const planOptions = [
@@ -36,20 +74,41 @@ export function CookEditForm({ cook }: { cook: CookDetail }) {
   function handleSubmit(event: FormEvent<HTMLElement>) {
     event.preventDefault()
     if (update.isPending) return
-    update.mutate(
-      {
-        status,
-        planId: planId === NO_PLAN ? null : Number(planId),
-        source: source.trim() === '' ? null : source.trim(),
-        notes: notes.trim() === '' ? null : notes.trim(),
+    setMoved({})
+    const body: UpdateCookRequest = {}
+    if (draft.status && draft.status.value !== draft.status.base) {
+      body.status = draft.status.value
+      body.expectedStatus = draft.status.base
+    }
+    if (draft.planId && draft.planId.value !== draft.planId.base) {
+      const toId = (value: string) => (value === NO_PLAN ? null : Number(value))
+      body.planId = toId(draft.planId.value)
+      body.expectedPlanId = toId(draft.planId.base)
+    }
+    if (draft.source && draft.source.value.trim() !== draft.source.base.trim()) body.source = draft.source.value.trim() || null
+    if (draft.notes && draft.notes.value.trim() !== draft.notes.base.trim()) body.notes = draft.notes.value.trim() || null
+    const submitted = draft
+    update.mutate(body, {
+      onSuccess: () => {
+        // What was typed while the save was on its way stays.
+        setDraft((previous) => ({
+          status: previous.status === submitted.status ? undefined : previous.status,
+          planId: previous.planId === submitted.planId ? undefined : previous.planId,
+          source: previous.source === submitted.source ? undefined : previous.source,
+          notes: previous.notes === submitted.notes ? undefined : previous.notes,
+        }))
+        showToast({ body: t('cook.edit.saved'), uniqueID: 'cook-saved' })
       },
-      { onSuccess: () => showToast({ body: t('cook.edit.saved'), uniqueID: 'cook-saved' }) },
-    )
+    })
   }
+
+  const isConflict = update.error instanceof ApiError && update.error.status === 409
 
   return (
     <VStack as="form" gap={4} onSubmit={handleSubmit} aria-label={t('cook.edit.title')}>
-      {update.isError && (
+      {moved.status && <Banner status="warning" title={t('cook.edit.statusMoved', { status: cookStatusLabel(cook.status) })} />}
+      {moved.plan && <Banner status="warning" title={t('cook.edit.planMoved', { plan: cook.planName ?? t('cooks.noPlan') })} />}
+      {update.isError && !isConflict && (
         <Banner
           status="error"
           title={mutationErrorTitle(update.error, t('cook.edit.invalid'), t('cook.edit.failed'))}
@@ -61,7 +120,7 @@ export function CookEditForm({ cook }: { cook: CookDetail }) {
         value={status}
         onChange={(value) => {
           const next = COOK_STATUSES.find((candidate) => candidate === value)
-          if (next) setStatus(next)
+          if (next) edit('status', next)
         }}
         status={errorStatus(errors.status)}
         isRequired
@@ -71,7 +130,7 @@ export function CookEditForm({ cook }: { cook: CookDetail }) {
         label={t('cook.edit.plan')}
         options={planOptions}
         value={planId}
-        onChange={(value) => setPlanId(value ?? NO_PLAN)}
+        onChange={(value) => edit('planId', value ?? NO_PLAN)}
         isLoading={plans.isPending}
         status={errorStatus(errors.planId)}
         width="100%"
@@ -80,7 +139,7 @@ export function CookEditForm({ cook }: { cook: CookDetail }) {
         label={t('cook.edit.source')}
         description={t('cook.edit.sourceHint')}
         value={source}
-        onChange={setSource}
+        onChange={(value) => edit('source', value)}
         status={errorStatus(errors.source)}
         isOptional
         autoComplete="off"
@@ -90,7 +149,7 @@ export function CookEditForm({ cook }: { cook: CookDetail }) {
         label={t('cook.edit.notes')}
         description={t('cook.edit.notesHint')}
         value={notes}
-        onChange={setNotes}
+        onChange={(value) => edit('notes', value)}
         maxLength={MAX_NOTES_LENGTH}
         htmlMaxLength={MAX_NOTES_LENGTH}
         rows={5}

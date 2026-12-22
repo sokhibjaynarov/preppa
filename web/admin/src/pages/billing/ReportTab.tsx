@@ -6,9 +6,9 @@ import { Link } from '@astryxdesign/core/Link'
 import { Table, pixel, proportional, type TableColumn } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
 import { useBillingReport } from '../../api/billing.ts'
+import type { BillingReportResponse } from '../../api/types.ts'
 import type { BillingDebtor, BillingReportMonth } from '../../api/types.ts'
-import { PageLoading } from '../../components/PageLoading.tsx'
-import { QueryError } from '../../components/QueryError.tsx'
+import { QueryView } from '../../components/QueryView.tsx'
 import { formatInstantDate, formatMoney, formatMonth, formatNumber } from '../../format/format.ts'
 import { t } from '../../i18n/index.ts'
 import { cookStatusLabel } from '../../i18n/labels.ts'
@@ -18,54 +18,58 @@ const MONTHS = 12
 type MonthRow = BillingReportMonth & Record<string, unknown>
 type DebtorRow = BillingDebtor & Record<string, unknown>
 
-const monthColumns: TableColumn<MonthRow>[] = [
-  { key: 'month', header: t('report.col.month'), width: proportional(1, { minWidth: 140 }), renderCell: (row) => formatMonth(row.month) },
-  {
-    key: 'received',
-    header: t('report.col.received'),
-    width: pixel(180),
-    align: 'end',
-    renderCell: (row) => <Text hasTabularNumbers>{formatMoney(row.received)}</Text>,
-  },
-  {
-    key: 'billed',
-    header: t('report.col.billed'),
-    width: pixel(180),
-    align: 'end',
-    renderCell: (row) => <Text hasTabularNumbers>{formatMoney(row.billed)}</Text>,
-  },
-]
+function monthColumns(): TableColumn<MonthRow>[] {
+  return [
+    { key: 'month', header: t('report.col.month'), width: proportional(1, { minWidth: 140 }), renderCell: (row) => formatMonth(row.month) },
+    {
+      key: 'received',
+      header: t('report.col.received'),
+      width: pixel(180),
+      align: 'end',
+      renderCell: (row) => <Text hasTabularNumbers>{formatMoney(row.received)}</Text>,
+    },
+    {
+      key: 'billed',
+      header: t('report.col.billed'),
+      width: pixel(180),
+      align: 'end',
+      renderCell: (row) => <Text hasTabularNumbers>{formatMoney(row.billed)}</Text>,
+    },
+  ]
+}
 
-const debtorColumns: TableColumn<DebtorRow>[] = [
-  {
-    key: 'cookName',
-    header: t('report.col.cook'),
-    width: proportional(2, { minWidth: 160 }),
-    renderCell: (row) => (
-      <VStack gap={0}>
-        <Link href={`/cooks/${row.cookId}?tab=billing`}>{row.cookName}</Link>
-        <Text type="supporting" color="secondary">
-          {cookStatusLabel(row.cookStatus)}
-        </Text>
-      </VStack>
-    ),
-  },
-  {
-    key: 'amount',
-    header: t('report.col.amount'),
-    width: pixel(170),
-    align: 'end',
-    renderCell: (row) => <Text hasTabularNumbers>{formatMoney(row.amount)}</Text>,
-  },
-  {
-    key: 'invoices',
-    header: t('report.col.invoices'),
-    width: pixel(150),
-    align: 'end',
-    renderCell: (row) => <Text hasTabularNumbers>{formatNumber(row.invoices)}</Text>,
-  },
-  { key: 'oldestDueAt', header: t('report.col.oldestDue'), width: pixel(170), renderCell: (row) => formatInstantDate(row.oldestDueAt) },
-]
+function debtorColumns(): TableColumn<DebtorRow>[] {
+  return [
+    {
+      key: 'cookName',
+      header: t('report.col.cook'),
+      width: proportional(2, { minWidth: 160 }),
+      renderCell: (row) => (
+        <VStack gap={0}>
+          <Link href={`/cooks/${row.cookId}?tab=billing`}>{row.cookName}</Link>
+          <Text type="supporting" color="secondary">
+            {cookStatusLabel(row.cookStatus)}
+          </Text>
+        </VStack>
+      ),
+    },
+    {
+      key: 'amount',
+      header: t('report.col.amount'),
+      width: pixel(170),
+      align: 'end',
+      renderCell: (row) => <Text hasTabularNumbers>{formatMoney(row.amount)}</Text>,
+    },
+    {
+      key: 'invoices',
+      header: t('report.col.invoices'),
+      width: pixel(150),
+      align: 'end',
+      renderCell: (row) => <Text hasTabularNumbers>{formatNumber(row.invoices)}</Text>,
+    },
+    { key: 'oldestDueAt', header: t('report.col.oldestDue'), width: pixel(170), renderCell: (row) => formatInstantDate(row.oldestDueAt) },
+  ]
+}
 
 function Figure({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -90,9 +94,11 @@ function Figure({ label, value, hint }: { label: string; value: string; hint?: s
 /** Receipts by the Tashkent month paid, what is expected, the arrears (the dashboard's overdue figure) and debtors. */
 export function ReportTab() {
   const report = useBillingReport(MONTHS)
-  if (report.isPending) return <PageLoading />
-  if (report.isError) return <QueryError onRetry={() => void report.refetch()} />
-  const { months, expected, arrears, debtors } = report.data
+  return <QueryView query={report}>{(data) => <Report data={data} />}</QueryView>
+}
+
+function Report({ data }: { data: BillingReportResponse }) {
+  const { months, expected, arrears, debtors } = data
 
   return (
     <VStack gap={6}>
@@ -112,7 +118,7 @@ export function ReportTab() {
         ) : (
           <Table<DebtorRow>
             data={debtors.map((row) => ({ ...row }))}
-            columns={debtorColumns}
+            columns={debtorColumns()}
             idKey="cookId"
             density="balanced"
             aria-label={t('report.debtors')}
@@ -125,7 +131,7 @@ export function ReportTab() {
         </Heading>
         <Table<MonthRow>
           data={months.map((row) => ({ ...row }))}
-          columns={monthColumns}
+          columns={monthColumns()}
           idKey="month"
           density="balanced"
           aria-label={t('report.months')}

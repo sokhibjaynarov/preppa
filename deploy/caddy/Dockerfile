@@ -9,6 +9,7 @@ WORKDIR /web/miniapp
 COPY web/miniapp/package.json web/miniapp/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY web/miniapp/ ./
+COPY web/scripts/ ../scripts/
 # Also checks the bundle size budget (scripts/bundle-size.mjs).
 RUN npm run build
 
@@ -17,6 +18,7 @@ WORKDIR /web/admin
 COPY web/admin/package.json web/admin/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY web/admin/ ./
+COPY web/scripts/ ../scripts/
 # Platform bot username (without @) for the Telegram Login Widget; empty shows a configuration warning on sign-in.
 ARG PLATFORM_BOT_USERNAME=""
 ENV VITE_PLATFORM_BOT_USERNAME=$PLATFORM_BOT_USERNAME

@@ -1,5 +1,6 @@
 import { locale, t } from '../i18n/index.ts'
 import { currentLanguage } from '../i18n/language.ts'
+import { UZ_MONTHS, UZ_MONTHS_SHORT } from './uzNames.ts'
 
 const TASHKENT = 'Asia/Tashkent'
 /** Thin (narrow no-break) space between digit groups: "3 480 000". */
@@ -20,11 +21,6 @@ export function formatNumber(value: number): string {
 export function formatMoney(value: number): string {
   return t('common.money', { amount: formatNumber(value) })
 }
-
-const UZ_MONTHS = [
-  'yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr',
-] as const
-const UZ_MONTHS_SHORT = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt', 'noy', 'dek'] as const
 
 type DateParts = { year: number; month: number; day: number; hour: number; minute: number }
 

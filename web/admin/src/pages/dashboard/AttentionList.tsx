@@ -16,20 +16,22 @@ type Row = {
   reason: string
 }
 
-const columns: TableColumn<Row>[] = [
-  {
-    key: 'cook',
-    header: t('attention.cook'),
-    width: proportional(1),
-    renderCell: (row) =>
-      row.cookId === null ? (
-        <Text>{t('attention.platformBot')}</Text>
-      ) : (
-        <Link href={`/cooks/${row.cookId}`}>{row.cookName ?? `#${row.cookId}`}</Link>
-      ),
-  },
-  { key: 'reason', header: t('attention.reason'), width: proportional(2) },
-]
+function columns(): TableColumn<Row>[] {
+  return [
+    {
+      key: 'cook',
+      header: t('attention.cook'),
+      width: proportional(1),
+      renderCell: (row) =>
+        row.cookId === null ? (
+          <Text>{t('attention.platformBot')}</Text>
+        ) : (
+          <Link href={`/cooks/${row.cookId}`}>{row.cookName ?? `#${row.cookId}`}</Link>
+        ),
+    },
+    { key: 'reason', header: t('attention.reason'), width: proportional(2) },
+  ]
+}
 
 export function AttentionList({ items }: { items: AttentionItem[] }) {
   const rows = useMemo<Row[]>(
@@ -56,7 +58,7 @@ export function AttentionList({ items }: { items: AttentionItem[] }) {
           isCompact
         />
       ) : (
-        <Table<Row> data={rows} columns={columns} idKey="key" hasHover aria-label={t('attention.title')} />
+        <Table<Row> data={rows} columns={columns()} idKey="key" hasHover aria-label={t('attention.title')} />
       )}
     </VStack>
   )

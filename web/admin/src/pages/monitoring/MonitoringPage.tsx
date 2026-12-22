@@ -13,12 +13,12 @@ import { useMonitoring } from '../../api/monitoring.ts'
 import type { RecurringJob, WebhookMonitor } from '../../api/types.ts'
 import { useIsOwner } from '../../auth/adminSessionContext.ts'
 import { Page } from '../../components/Page.tsx'
-import { PageLoading } from '../../components/PageLoading.tsx'
-import { QueryError } from '../../components/QueryError.tsx'
+import { QueryView } from '../../components/QueryView.tsx'
 import { formatDateTime, formatNumber, orDash } from '../../format/format.ts'
+import { useNow } from '../../components/useNow.ts'
 import { withColumnFloor } from '../../components/tableColumns.ts'
 import { t } from '../../i18n/index.ts'
-import type { StatusBadgeVariant } from '../../i18n/labels.ts'
+import { jobLabel, jobStateLabel, type StatusBadgeVariant } from '../../i18n/labels.ts'
 import { BotErrorsPanel } from './BotErrorsPanel.tsx'
 
 type WebhookRow = WebhookMonitor & Record<string, unknown>
@@ -55,8 +55,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
 }
 
 function WebhooksTable({ webhooks }: { webhooks: WebhookMonitor[] }) {
-  // Read once per mount: the age is a display hint, the query refetches every minute.
-  const [now] = useState(() => Date.now())
+  const now = useNow()
   const rows = useMemo<WebhookRow[]>(() => webhooks.map((hook) => ({ ...hook })), [webhooks])
   const columns: TableColumn<WebhookRow>[] = [
     {
@@ -110,25 +109,40 @@ function WebhooksTable({ webhooks }: { webhooks: WebhookMonitor[] }) {
   )
 }
 
-const jobColumns = withColumnFloor<JobRow>([
-  { key: 'id', header: t('monitoring.jobs.col.id') },
-  { key: 'cron', header: t('monitoring.jobs.col.cron'), renderCell: (row) => orDash(row.cron) },
-  { key: 'lastRunAt', header: t('monitoring.jobs.col.last'), renderCell: (row) => formatDateTime(row.lastRunAt) },
-  {
-    key: 'lastState',
-    header: t('monitoring.jobs.col.state'),
-    renderCell: (row) => (row.lastState === null ? '—' : <Badge variant={jobStateVariant(row.lastState)} label={row.lastState} />),
-  },
-  { key: 'nextRunAt', header: t('monitoring.jobs.col.next'), renderCell: (row) => formatDateTime(row.nextRunAt) },
-  { key: 'lastError', header: t('monitoring.jobs.col.error'), width: proportional(3, { minWidth: 240 }), renderCell: (row) => orDash(row.lastError) },
-])
+function jobColumns() {
+  return withColumnFloor<JobRow>([
+    {
+      key: 'id',
+      header: t('monitoring.jobs.col.id'),
+      renderCell: (row) => (
+        <VStack gap={1}>
+          <Text>{jobLabel(row.id)}</Text>
+          {jobLabel(row.id) !== row.id && (
+            <Text type="supporting" color="secondary">
+              {row.id}
+            </Text>
+          )}
+        </VStack>
+      ),
+    },
+    { key: 'cron', header: t('monitoring.jobs.col.cron'), renderCell: (row) => orDash(row.cron) },
+    { key: 'lastRunAt', header: t('monitoring.jobs.col.last'), renderCell: (row) => formatDateTime(row.lastRunAt) },
+    {
+      key: 'lastState',
+      header: t('monitoring.jobs.col.state'),
+      renderCell: (row) => (row.lastState === null ? '—' : <Badge variant={jobStateVariant(row.lastState)} label={jobStateLabel(row.lastState)} />),
+    },
+    { key: 'nextRunAt', header: t('monitoring.jobs.col.next'), renderCell: (row) => formatDateTime(row.nextRunAt) },
+    { key: 'lastError', header: t('monitoring.jobs.col.error'), width: proportional(3, { minWidth: 240 }), renderCell: (row) => orDash(row.lastError) },
+  ])
+}
 
 function JobsTable({ jobs }: { jobs: RecurringJob[] }) {
   const rows = useMemo<JobRow[]>(() => jobs.map((job) => ({ ...job })), [jobs])
   return (
     <Table<JobRow>
       data={rows}
-      columns={jobColumns}
+      columns={jobColumns()}
       idKey="id"
       hasHover
       aria-label={t('monitoring.jobs.table')}
@@ -170,25 +184,23 @@ export function MonitoringPage() {
   return (
     <Page label={t('monitoring.title')}>
       <Heading level={1}>{t('monitoring.title')}</Heading>
-      {monitoring.isPending ? (
-        <PageLoading />
-      ) : monitoring.isError ? (
-        <QueryError onRetry={() => void monitoring.refetch()} />
-      ) : (
-        <VStack gap={8}>
-          <Section id="monitoring-webhooks" title={t('monitoring.webhooks')}>
-            <WebhooksTable webhooks={monitoring.data.webhooks} />
-          </Section>
-          <Section id="monitoring-jobs" title={t('monitoring.jobs')}>
-            {monitoring.data.jobs.available ? (
-              <JobsTable jobs={monitoring.data.jobs.items} />
-            ) : (
-              <Banner status="warning" title={t('monitoring.jobs.unavailable')} />
-            )}
-            {isOwner && <OpenHangfireButton />}
-          </Section>
-        </VStack>
-      )}
+      <QueryView query={monitoring}>
+        {(data) => (
+          <VStack gap={8}>
+            <Section id="monitoring-webhooks" title={t('monitoring.webhooks')}>
+              <WebhooksTable webhooks={data.webhooks} />
+            </Section>
+            <Section id="monitoring-jobs" title={t('monitoring.jobs')}>
+              {data.jobs.available ? (
+                <JobsTable jobs={data.jobs.items} />
+              ) : (
+                <Banner status="warning" title={t('monitoring.jobs.unavailable')} />
+              )}
+              {isOwner && <OpenHangfireButton />}
+            </Section>
+          </VStack>
+        )}
+      </QueryView>
       <Section id="monitoring-errors" title={t('monitoring.errors')}>
         <BotErrorsPanel hasFilters tableLabel={t('monitoring.errors.table')} />
       </Section>

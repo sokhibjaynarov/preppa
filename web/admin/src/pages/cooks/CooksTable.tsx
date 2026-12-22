@@ -23,73 +23,75 @@ function Figure({ children }: { children: string }) {
   return <Text hasTabularNumbers>{children}</Text>
 }
 
-const columns: TableColumn<Row>[] = [
-  {
-    key: 'name',
-    header: t('cooks.col.name'),
-    width: proportional(2, { minWidth: 160 }),
-    sortable: { sortKey: 'name' },
-    renderCell: (cook) => (
-      <HStack gap={2} vAlign="center" wrap="wrap">
-        <Link href={`/cooks/${cook.id}`}>{cook.name}</Link>
-        {!cook.hasOwner && <OwnerlessBadge />}
-      </HStack>
-    ),
-  },
-  { key: 'phone', header: t('cooks.col.phone'), width: pixel(160), renderCell: (cook) => orDash(cook.phone) },
-  { key: 'district', header: t('cooks.col.district'), width: pixel(140), renderCell: (cook) => orDash(cook.district) },
-  {
-    key: 'status',
-    header: t('cooks.col.status'),
-    width: pixel(150),
-    sortable: { sortKey: 'status' },
-    renderCell: (cook) => <Badge variant={cookStatusVariant(cook.status)} label={cookStatusLabel(cook.status)} />,
-  },
-  {
-    key: 'plan',
-    header: t('cooks.col.plan'),
-    width: pixel(130),
-    renderCell: (cook) => cook.planName ?? t('cooks.noPlan'),
-  },
-  {
-    key: 'trialEndsAt',
-    header: t('cooks.col.trialEndsAt'),
-    width: pixel(150),
-    sortable: { sortKey: 'trial_ends_at' },
-    renderCell: (cook) => formatInstantDate(cook.trialEndsAt),
-  },
-  {
-    key: 'orders7Days',
-    header: t('cooks.col.orders7Days'),
-    width: pixel(130),
-    align: 'end',
-    sortable: { sortKey: 'orders_7_days' },
-    renderCell: (cook) => <Figure>{formatNumber(cook.orders7Days)}</Figure>,
-  },
-  {
-    key: 'lastActivity',
-    header: t('cooks.col.lastActivity'),
-    width: pixel(190),
-    sortable: { sortKey: 'last_activity' },
-    renderCell: (cook) => formatDateTime(cook.lastActivity),
-  },
-  {
-    key: 'activeStreak',
-    header: t('cooks.col.streak'),
-    width: pixel(130),
-    align: 'end',
-    sortable: { sortKey: 'streak' },
-    renderCell: (cook) => <Figure>{formatNumber(cook.activeStreak)}</Figure>,
-  },
-  {
-    key: 'platformDebt',
-    header: t('cooks.col.debt'),
-    width: pixel(150),
-    align: 'end',
-    sortable: { sortKey: 'debt' },
-    renderCell: (cook) => <Figure>{formatMoney(cook.platformDebt)}</Figure>,
-  },
-]
+function columns(): TableColumn<Row>[] {
+  return [
+    {
+      key: 'name',
+      header: t('cooks.col.name'),
+      width: proportional(2, { minWidth: 160 }),
+      sortable: { sortKey: 'name' },
+      renderCell: (cook) => (
+        <HStack gap={2} vAlign="center" wrap="wrap">
+          <Link href={`/cooks/${cook.id}`}>{cook.name}</Link>
+          {!cook.hasOwner && <OwnerlessBadge />}
+        </HStack>
+      ),
+    },
+    { key: 'phone', header: t('cooks.col.phone'), width: pixel(160), renderCell: (cook) => orDash(cook.phone) },
+    { key: 'district', header: t('cooks.col.district'), width: pixel(140), renderCell: (cook) => orDash(cook.district) },
+    {
+      key: 'status',
+      header: t('cooks.col.status'),
+      width: pixel(150),
+      sortable: { sortKey: 'status' },
+      renderCell: (cook) => <Badge variant={cookStatusVariant(cook.status)} label={cookStatusLabel(cook.status)} />,
+    },
+    {
+      key: 'plan',
+      header: t('cooks.col.plan'),
+      width: pixel(130),
+      renderCell: (cook) => cook.planName ?? t('cooks.noPlan'),
+    },
+    {
+      key: 'trialEndsAt',
+      header: t('cooks.col.trialEndsAt'),
+      width: pixel(150),
+      sortable: { sortKey: 'trial_ends_at' },
+      renderCell: (cook) => formatInstantDate(cook.trialEndsAt),
+    },
+    {
+      key: 'orders7Days',
+      header: t('cooks.col.orders7Days'),
+      width: pixel(130),
+      align: 'end',
+      sortable: { sortKey: 'orders_7_days' },
+      renderCell: (cook) => <Figure>{formatNumber(cook.orders7Days)}</Figure>,
+    },
+    {
+      key: 'lastActivity',
+      header: t('cooks.col.lastActivity'),
+      width: pixel(190),
+      sortable: { sortKey: 'last_activity' },
+      renderCell: (cook) => formatDateTime(cook.lastActivity),
+    },
+    {
+      key: 'activeStreak',
+      header: t('cooks.col.streak'),
+      width: pixel(130),
+      align: 'end',
+      sortable: { sortKey: 'streak' },
+      renderCell: (cook) => <Figure>{formatNumber(cook.activeStreak)}</Figure>,
+    },
+    {
+      key: 'platformDebt',
+      header: t('cooks.col.debt'),
+      width: pixel(150),
+      align: 'end',
+      sortable: { sortKey: 'debt' },
+      renderCell: (cook) => <Figure>{formatMoney(cook.platformDebt)}</Figure>,
+    },
+  ]
+}
 
 type Props = {
   items: CookListItem[]
@@ -118,7 +120,7 @@ export function CooksTable({ items, sort, dir, onSortChange }: Props) {
   return (
     <Table<Row>
       data={rows}
-      columns={columns}
+      columns={columns()}
       idKey="id"
       hasHover
       density="balanced"

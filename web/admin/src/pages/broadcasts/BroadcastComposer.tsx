@@ -7,10 +7,10 @@ import { Selector } from '@astryxdesign/core/Selector'
 import { Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { useToast } from '@astryxdesign/core/Toast'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useSaveBroadcast, useSendBroadcast, useTestBroadcast } from '../../api/broadcasts.ts'
 import { ApiError } from '../../api/client.ts'
-import { BROADCAST_AUDIENCES, MAX_BROADCAST_LENGTH, type BroadcastAudience } from '../../api/types.ts'
+import { BROADCAST_AUDIENCES, MAX_BROADCAST_LENGTH, type Broadcast, type BroadcastAudience } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
 import { broadcastAudienceLabel } from '../../i18n/labels.ts'
 
@@ -26,15 +26,25 @@ function errorText(error: unknown): string {
  * Draft → "Menga sinov" → send. "Send" opens only for the saved text that was tested: any edit of the text or the
  * audience after the test closes it again (the server checks the text's hash, and an audience change clears the test).
  */
-export function BroadcastComposer() {
+export function BroadcastComposer({ draft }: { draft: Broadcast | null }) {
   const save = useSaveBroadcast()
   const test = useTestBroadcast()
   const send = useSendBroadcast()
   const showToast = useToast()
-  const [text, setText] = useState('')
-  const [audience, setAudience] = useState<BroadcastAudience>('all')
-  const [saved, setSaved] = useState<Saved | null>(null)
-  const [tested, setTested] = useState<{ text: string; audience: BroadcastAudience } | null>(null)
+  const [text, setText] = useState(draft?.text ?? '')
+  const [audience, setAudience] = useState<BroadcastAudience>(draft?.audience ?? 'all')
+  const [saved, setSaved] = useState<Saved | null>(
+    draft === null ? null : { id: draft.id, recipientCount: draft.recipientCount, text: draft.text, audience: draft.audience },
+  )
+  // `tested` is the server's word that the saved text and audience were sent to the owner.
+  const [tested, setTested] = useState<{ text: string; audience: BroadcastAudience } | null>(
+    draft?.tested ? { text: draft.text, audience: draft.audience } : null,
+  )
+  const form = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (draft !== null) form.current?.scrollIntoView({ block: 'start' })
+  }, [draft])
   const [isConfirming, setIsConfirming] = useState(false)
 
   const trimmed = text.trim()
@@ -83,7 +93,7 @@ export function BroadcastComposer() {
   }
 
   return (
-    <VStack as="form" gap={4} onSubmit={handleSave} aria-label={t('broadcasts.compose')} maxWidth={720}>
+    <VStack as="form" ref={form} gap={4} onSubmit={handleSave} aria-label={t('broadcasts.compose')} maxWidth={720}>
       <Heading level={2}>{t('broadcasts.compose')}</Heading>
       {failure && <Banner status="error" title={errorText(failure.error)} />}
       <TextArea
@@ -105,7 +115,7 @@ export function BroadcastComposer() {
       />
       {saved !== null && <Text color="secondary">{t('broadcasts.recipients', { count: saved.recipientCount })}</Text>}
       {!isTested && <Text color="secondary">{t('broadcasts.needsTest')}</Text>}
-      <HStack gap={2} hAlign="end">
+      <HStack gap={2} hAlign="end" wrap="wrap">
         <Button
           type="submit"
           label={t('broadcasts.save')}

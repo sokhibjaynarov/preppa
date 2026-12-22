@@ -1,0 +1,106 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import type { CookDetail } from '../../api/types.ts'
+import { t } from '../../i18n/index.ts'
+import { cookDetail, plans } from '../../test/fixtures.ts'
+import { json, mockApi, renderApp, type ApiRoute } from '../../test/renderApp.tsx'
+
+/** A card whose cook the test can change behind the panel's back. */
+function setup(initial: CookDetail, extra: (server: { cook: CookDetail }) => ApiRoute[]) {
+  const server = { cook: initial }
+  const api = mockApi([
+    ...extra(server),
+    { path: '/api/admin/cooks/5', respond: () => json(server.cook) },
+    { path: '/api/admin/plans', respond: () => json(plans) },
+  ])
+  renderApp('/cooks/5', 'owner')
+  return api
+}
+
+const form = () => screen.findByRole('form', { name: t('cook.edit.title') })
+const notes = (within_: HTMLElement) => within(within_).getByRole('textbox', { name: new RegExp(t('cook.edit.notes')) })
+const statusField = (within_: HTMLElement) => within(within_).getByRole('combobox', { name: new RegExp(t('cook.edit.status')) })
+
+async function pickStatus(label: string) {
+  fireEvent.click(statusField(await form()))
+  fireEvent.click(await screen.findByRole('option', { name: label }))
+}
+
+describe('cook edit after the cook changed elsewhere', () => {
+  it('shows the block in the open form and saves notes without touching the status', async () => {
+    const { calls } = setup(cookDetail({ status: 'active' }), (server) => [
+      {
+        method: 'POST',
+        path: '/api/admin/cooks/5/block',
+        respond: () => json((server.cook = cookDetail({ status: 'suspended' }))),
+      },
+      { method: 'PUT', path: '/api/admin/cooks/5', respond: () => json(server.cook) },
+    ])
+    fireEvent.change(notes(await form()), { target: { value: 'Yozilgan izoh' } })
+
+    fireEvent.click(screen.getByRole('button', { name: t('cook.block') }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByRole('textbox', { name: new RegExp(t('cook.reason')) }), { target: { value: 'sabab' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: t('cook.block.submit') }))
+
+    await waitFor(async () => expect(statusField(await form())).toHaveTextContent(t('status.suspended')))
+    expect(notes(await form())).toHaveValue('Yozilgan izoh')
+    fireEvent.click(within(await form()).getByRole('button', { name: t('cook.edit.save') }))
+
+    await waitFor(() => expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ notes: 'Yozilgan izoh' }))
+  })
+
+  it('on 409 shows the new status, keeps the typed text and saves nothing twice', async () => {
+    const { calls } = setup(cookDetail({ status: 'active' }), (server) => [
+      {
+        method: 'PUT',
+        path: '/api/admin/cooks/5',
+        respond: () => {
+          server.cook = cookDetail({ status: 'suspended' })
+          return json({ title: 'status_changed', status: 409 }, 409)
+        },
+      },
+    ])
+    fireEvent.change(notes(await form()), { target: { value: 'Yozilgan izoh' } })
+    await pickStatus(t('status.past_due'))
+    fireEvent.click(within(await form()).getByRole('button', { name: t('cook.edit.save') }))
+
+    expect(await screen.findByText(t('cook.edit.statusMoved', { status: t('status.suspended') }))).toBeInTheDocument()
+    expect(statusField(await form())).toHaveTextContent(t('status.suspended'))
+    expect(notes(await form())).toHaveValue('Yozilgan izoh')
+    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
+      status: 'past_due',
+      expectedStatus: 'active',
+      notes: 'Yozilgan izoh',
+    })
+  })
+
+  it('sends the plan with the plan it replaced, and counts the plans’ cooks again', async () => {
+    const { calls } = setup(cookDetail({ planId: 1 }), (server) => [
+      { method: 'PUT', path: '/api/admin/cooks/5', respond: () => json(server.cook) },
+    ])
+    fireEvent.click(within(await form()).getByRole('combobox', { name: new RegExp(t('cook.edit.plan')) }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Pro' }))
+    fireEvent.click(within(await form()).getByRole('button', { name: t('cook.edit.save') }))
+
+    await waitFor(() => expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ planId: 2, expectedPlanId: 1 }))
+    await waitFor(() => expect(calls.filter((call) => call.url === '/api/admin/plans')).toHaveLength(2))
+  })
+
+  it('extends the trial only from the end it shows, and says when it moved', async () => {
+    const { calls } = setup(cookDetail({ status: 'trial', trialEndsAt: '2026-12-10T19:00:00Z' }), (server) => [
+      {
+        method: 'POST',
+        path: '/api/admin/cooks/5/extend-trial',
+        respond: () => {
+          server.cook = cookDetail({ status: 'trial', trialEndsAt: '2026-12-17T19:00:00Z' })
+          return json({ title: 'trial_changed', status: 409 }, 409)
+        },
+      },
+    ])
+    fireEvent.click(await screen.findByRole('button', { name: t('cook.trial.submit') }))
+
+    expect(await screen.findByText(t('cook.trial.moved'))).toBeInTheDocument()
+    expect(calls.find((call) => call.method === 'POST')?.body).toEqual({ days: 7, expectedTrialEndsAt: '2026-12-10T19:00:00Z' })
+  })
+})

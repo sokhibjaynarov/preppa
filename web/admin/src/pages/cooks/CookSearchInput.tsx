@@ -14,11 +14,16 @@ type Props = {
 export function CookSearchInput({ value, onCommit }: Props) {
   const [text, setText] = useState(value)
   const [committed, setCommitted] = useState(value)
+  const [seen, setSeen] = useState(value)
 
-  // The URL changed under us (back button, "clear filters"): show its value.
-  if (value !== committed) {
-    setCommitted(value)
-    setText(value)
+  // The URL changed under us (back button, "clear filters"): show its value. Our own commit arriving in the URL is
+  // not such a change, and must not take back what was typed since, a trailing space included.
+  if (value !== seen) {
+    setSeen(value)
+    if (value !== committed) {
+      setCommitted(value)
+      setText(value)
+    }
   }
 
   useEffect(() => {
