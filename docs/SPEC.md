@@ -683,6 +683,7 @@ Buyruqlar owner va support uchun ishlaydi (support telefonni qisman ko'radi va t
 | Webhook'da 50+ kutayotgan update yoki 5 daqiqada xato | Owner | 30 daqiqada ko'pi bilan bir marta, bot bo'yicha (`alert_throttles`, `webhook:<botId>`) |
 | Sinov 3 kundan keyin tugaydi (11-qadam) | Oshpaz | Kuniga bir marta |
 | Hisob-faktura muddati o'tdi (11-qadam) | Oshpaz va owner | Bir marta, keyin haftada bir |
+| Hisob-faktura xato tufayli yaratilmadi (`owner.invoice_failed`) | Owner | 6 soatda ko'pi bilan bir marta (`invoices:failed`) |
 
 **Oshpazga bildirishnomalar**: yangi buyurtma (har biri yoki faqat xulosa, `cooks.notify_each_order`; 7-qadam, xulosa bilan birga; bugundan boshqa kun menyusiga buyurtma bo'lsa xabar oxirida kun yoziladi: "(10.12.2026)"), deadline'dan 30 daqiqa oldin joriy holat (7-qadam), qo'shimcha (kech) buyurtma (7-qadam), "Mening ofisim yo'q" so'rovi (6-qadam; 9-qadamda olib tashlanadi). Nasiya limiti xabari yo'q (nasiya olib tashlandi, egasi 2026-12-07). Hammasi oshpazning o'z botidan (outbox; "Oshpazga xabarlar qaysi botdan"); bot hali ochilmagan yoki ishlamasa platforma botidan, maslahat bilan.
 
@@ -886,7 +887,7 @@ Platformaning yuragi — deadline'ni yopadigan job. U har daqiqada ishlaydi va h
 | CloseDeadlines | Har daqiqa (Hangfire) | Deadline o'tgan menyuni yopadi, ledger yozadi, xulosani oshpazga yuboradi (oshpaz boti, zaxira: platforma boti), postni yangilaydi | `FOR UPDATE SKIP LOCKED`, holat open → closed bir marta; ledger uchun unique indekslar |
 | UpdateMenuPosts | Har 30 soniya (BackgroundService; menyu yopilganda darhol) | O'zgargan menyular postidagi hisoblagichni yangilaydi; yopilgan menyu postini "Qabul yopildi" qiladi; har aylanish davomiyligi o'lchanadi (15-qadam, pastda) | Faqat o'zgarish bo'lsa; yopilish bir marta (`closed_shown_at`) |
 | NightlyOwnerReport | Har kuni 21:00 (`settings.nightly_report_time`; Hangfire har daqiqa tekshiradi) | Owner-botga hisobot | Sana bo'yicha bir marta (`alert_key`) |
-| GenerateInvoices (11-qadam) | Har kuni 03:00 (o'tgan oy uchun; amalda 1-sanada yaratadi, tushib qolsa keyingi kuni) | Oshpazlarga hisob-faktura | unique (cook\_id, period\_start) |
+| GenerateInvoices (11-qadam) | Har kuni 03:00 (o'tgan oy uchun; amalda 1-sanada yaratadi, tushib qolsa keyingi kuni) | Oshpazlarga hisob-faktura. Bittasida xato bo'lsa qolganlari davom etadi, keyin job "Failed" bo'lib tugaydi va owner'larga xabar boradi | unique (cook\_id, period\_start) |
 | TrialAndDueChecks (11-qadam) | Har kuni 09:00 | Sinov va to'lov muddatlari, holat o'tishlari | Har bir o'tish bir marta |
 | WebhookHealthCheck | Har 5 daqiqa | `getWebhookInfo`, platforma boti va har bir faol oshpaz boti bo'yicha, natijani `webhook_checks`ga yozadi (14-qadam), muammo bo'lsa ogohlantirish | Bot bo'yicha 30 daqiqada bir marta (`alert_throttles`) |
 | RefreshStatsView | Har 5 daqiqa | `REFRESH MATERIALIZED VIEW CONCURRENTLY` | — |
@@ -1011,6 +1012,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Bot guruhdan chiqarilsa, 1 daqiqa ichida owner va oshpaz xabar oladi, xabar yuborilmasa qayta uriniladi (4-qadam); dashboard'da ko'rinadi (8-qadam).
 - [ ] Kechki hisobot 21:00 da keladi, 0 buyurtmali oshpazlar alohida belgilangan. (8-qadam)
 - [ ] GenerateInvoices ikki marta ishga tushsa, dublikat hisob-faktura yaratilmaydi. (11-qadam)
+- [ ] Bitta oshpazning hisob-fakturasi xato bersa qolganlarniki yaratiladi, job "Failed" bo'ladi (sababida faqat oshpaz id'lari), owner'lar 6 soatda ko'pi bilan bir marta xabar oladi; qayta ishga tushirish faqat yetishmaganini yaratadi. (audit, 2026-12-22)
 - [ ] Topshirib olingan oshpaz shu paytdan faol hisoblanadi: 30 kundan oldin yaratilgan bo'lsa ham, topshirishdan keyingi ertalab `churned` bo'lmaydi. (audit, 2026-12-22)
 - [ ] Oshpazda to'lanmagan hisob-faktura (muddati o'tmagani ham) bo'lsa "Egasini bo'shatish" 409 `open_invoices` va ularning sonini qaytaradi, hech narsa o'zgarmaydi; panel avval "Billing" tabida yopish kerakligini aytadi. Shu paytda yaratilayotgan hisob-faktura ham hisobga olinadi. (audit, 2026-12-22)
 - [ ] Bitta buzilgan menyu boshqa menyularni yopishga xalaqit bermaydi; 3 marta ketma-ket yopilmagan menyu haqida owner ogohlantiriladi. (7-qadam)

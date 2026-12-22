@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Preppa.Api.Owner;
 using Preppa.Api.Telegram;
 using Preppa.Api.Telegram.Outbox;
 using Preppa.Api.Telegram.Platform;
@@ -21,7 +22,8 @@ namespace Preppa.Api.Billing;
 /// cancelled, menu open/closed/delivered, by menu date — the stats view's rule), kept with what it was made of. The
 /// insert is <c>ON CONFLICT (cook_id, period_start) DO NOTHING</c>, and the cook's message (platform bot, with the
 /// platform card) is queued in the same transaction only when the row was really created: running twice, late or on
-/// two instances at once creates one invoice and one message. A 0 so'm invoice is not created.
+/// two instances at once creates one invoice and one message. A 0 so'm invoice is not created. A cook whose invoice
+/// fails does not stop the others: the owners hear of it and the run ends as failed.
 /// </summary>
 public sealed class InvoiceGenerator(IServiceScopeFactory scopes, ILogger<InvoiceGenerator> logger)
 {
@@ -30,8 +32,12 @@ public sealed class InvoiceGenerator(IServiceScopeFactory scopes, ILogger<Invoic
     /// <summary>The audit action of a handover's acceptance (<c>CookRegistration.AcceptHandoverAsync</c>).</summary>
     private const string HandoverAccepted = "cook.handover_accepted";
 
+    /// <summary>The job runs once a day; this is for runs started by hand while the cause is looked for.</summary>
+    private static readonly TimeSpan FailureAlertInterval = TimeSpan.FromHours(6);
+
     /// <param name="onlyCookIds">Only these cooks, owner alerts under keys of their own (tests); null: every cook.</param>
     /// <returns>The ids of the invoices created now.</returns>
+    /// <exception cref="InvoicesFailedException">Some cook's invoice failed; everything else of the run is done.</exception>
     public async Task<IReadOnlyList<long>> RunAsync(DateTimeOffset now, IReadOnlyCollection<long>? onlyCookIds, CancellationToken cancellationToken)
     {
         var period = BillingPeriod.Previous(now);
@@ -51,6 +57,7 @@ public sealed class InvoiceGenerator(IServiceScopeFactory scopes, ILogger<Invoic
         }
 
         var created = new List<long>();
+        var failed = new List<Candidate>();
         foreach (var cook in cooks.Where(cook => BillingRules.IsBillable(cook.Status, cook.PlanId, cook.TrialEndsAt, cook.CreatedAt, period)))
         {
             try
@@ -63,6 +70,7 @@ public sealed class InvoiceGenerator(IServiceScopeFactory scopes, ILogger<Invoic
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
                 logger.LogError(exception, "GenerateInvoices for cook {CookId} failed.", cook.Id);
+                failed.Add(cook);
             }
         }
 
@@ -88,7 +96,19 @@ public sealed class InvoiceGenerator(IServiceScopeFactory scopes, ILogger<Invoic
             }
         }
 
-        logger.LogInformation("GenerateInvoices {Period}: {Created} invoices created of {Cooks} working cooks.", period.Key, created.Count, cooks.Count);
+        logger.LogInformation(
+            "GenerateInvoices {Period}: {Created} invoices created of {Cooks} working cooks, {Failed} failed.",
+            period.Key, created.Count, cooks.Count, failed.Count);
+        if (failed.Count > 0)
+        {
+            // Never quietly: a cook that fails every day until the month is over would not be billed for it at all.
+            await using var scope = scopes.CreateAsyncScope();
+            await ThrottledOwnerAlert.SendAsync(
+                scope.ServiceProvider, "invoices:failed" + scopeKey, FailureAlertInterval, "owner.invoice_failed", null, cancellationToken,
+                ("cooks", FailedNames([.. failed.Select(cook => cook.Name)])), ("month", periodText));
+            throw new InvoicesFailedException(period.Key, failed.Select(cook => cook.Id));
+        }
+
         return created;
     }
 
@@ -200,6 +220,10 @@ public sealed class InvoiceGenerator(IServiceScopeFactory scopes, ILogger<Invoic
         return invoice.Id;
     }
 
+    /// <summary>Twenty names and the number of the rest: an error that hits every cook must still fit one message.</summary>
+    public static string FailedNames(IReadOnlyList<string> cooks) =>
+        string.Join(", ", cooks.Take(20)) + (cooks.Count > 20 ? $" +{cooks.Count - 20}" : "");
+
     /// <summary>If Telegram never takes a billing message (bot blocked), the owners hear of it once per invoice.</summary>
     public static OutboxFailureAlert UndeliveredAlert(Invoice invoice, string cookName) =>
         new("owner.invoice_undelivered", $"invoice-undelivered:{invoice.Id}",
@@ -223,6 +247,13 @@ public sealed class InvoiceGenerator(IServiceScopeFactory scopes, ILogger<Invoic
 
     private sealed record Candidate(long Id, string Name, CookStatus Status, long? PlanId, DateTimeOffset? TrialEndsAt, DateTimeOffset CreatedAt);
 }
+
+/// <summary>
+/// Fails the Hangfire run after every other cook was billed. Names the cooks by id only: Hangfire keeps this text and
+/// Sentry gets it.
+/// </summary>
+public sealed class InvoicesFailedException(string period, IEnumerable<long> cookIds)
+    : Exception($"GenerateInvoices {period}: no invoice because of an error for cooks {string.Join(", ", cookIds)}.");
 
 /// <summary>The recurring GenerateInvoices: daily at 03:00 Tashkent (22:00 UTC), so a missed 1st is caught up.</summary>
 public sealed class GenerateInvoicesJob(InvoiceGenerator generator, TimeProvider time)
