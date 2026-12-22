@@ -197,6 +197,26 @@ test('customer: the orders with the balance, an order, the profile and all dishe
   await expectReadable(page, 'all dishes')
 })
 
+test('customer: no menu to order from, and nothing left to pay', async ({ page }) => {
+  await openApp(
+    page,
+    390,
+    {
+      ...customer,
+      '/api/customer/menus/available': menuDays([]),
+      '/api/customer/orders': { orders: [customerOrder({ status: 'delivered', paidStatus: 'paid', editable: false })], nextBefore: null },
+      '/api/customer/balance': { debt: 0, card },
+    },
+    { roles: [] },
+  )
+  await expect(page.getByRole('button', { name: 'Botni ochish' })).toBeVisible()
+  await expectReadable(page, 'no menu')
+
+  await page.getByRole('button', { name: 'Buyurtmalarim' }).click()
+  await expect(page.getByRole('region', { name: "Hammasi to'langan" })).toBeVisible()
+  await expectReadable(page, 'the orders, all paid')
+})
+
 // --- Courier: a page of its own, outside Telegram, in the plain colors of the phone's light or dark mode ---
 
 const stop = {
@@ -221,6 +241,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Butun manzil yetkazildi' }).click()
     await expect(page.getByRole('button', { name: 'Bekor', exact: true })).toBeVisible()
     expect(await weakSpots(page)).toEqual([])
+    // The app's own blue, not the browser's link color (violet in Chrome's dark mode).
+    await expect(page.getByRole('link', { name: /Google/ })).toHaveCSS('color', colorScheme === 'dark' ? 'rgb(127, 190, 245)' : 'rgb(25, 90, 143)')
   })
 }
 

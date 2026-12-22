@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { CustomerMenu, CustomerMenuDays, CustomerOrder } from '../../api/customerTypes.ts'
 import { date, money } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
+import { formatCard } from '../../ui/card.ts'
 import { copyText } from '../../ui/copy.ts'
 import { isGone } from '../../ui/helpers.ts'
 import { controlBox } from '../../ui/tokens.ts'
@@ -12,23 +13,29 @@ import { customerKeys, useBalance, useCustomerOrders } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
 import { CustomerError, LoadError } from '../ui.tsx'
 
-/** "To'lanmagan" and "To'lash": what is still to pay; cash a courier already took counts as paid (owner, 2026-12-08). */
-function Balance() {
+/**
+ * "To'lanmagan" and "To'lash": what is still to pay; cash a courier already took counts as paid (owner, 2026-12-08).
+ * With nothing to pay it says so only when there are orders and all of them are paid (`allPaid`, null while they load):
+ * a new order is not in the unpaid sum before its menu closes, and it is not paid either.
+ */
+function Balance({ allPaid }: { allPaid: boolean | null }) {
   const balance = useBalance(true)
   const [copied, setCopied] = useState<boolean | null>(null)
-  if (balance.isPending) return <Loading />
+  if (balance.isPending || (balance.data?.debt === 0 && allPaid === null)) return <Loading />
   if (!balance.data) return <LoadError query={balance} />
   const { debt, card } = balance.data
+  if (debt === 0 && !allPaid) return null
+  const large = 'text-2xl leading-tight font-extrabold break-words'
   return (
     <section role="region" aria-labelledby="balance-title" className="mb-3 rounded-card bg-linear-135 from-tg-hero-from to-tg-hero-to p-4 text-tg-button-text">
-      <h2 id="balance-title" className="text-sm font-semibold">
-        {t('custBalanceTitle')}
+      <h2 id="balance-title" className={debt > 0 ? 'text-sm font-semibold' : large}>
+        {t(debt > 0 ? 'custBalanceTitle' : 'custNoDebt')}
       </h2>
-      <p className="text-2xl leading-tight font-extrabold break-words">{debt > 0 ? t('custDebt', { sum: money(debt) }) : t('custNoDebt')}</p>
+      {debt > 0 && <p className={large}>{t('sum', { sum: money(debt) })}</p>}
       {debt > 0 && card && (
         <div className="mt-3 grid gap-2">
           <p className="text-sm font-semibold break-words">
-            {t('custPayToCard', { card: card.number })}
+            <span className="whitespace-nowrap tabular-nums">{t('custPayToCard', { card: formatCard(card.number) })}</span>
             {card.holder && <span> · {card.holder}</span>}
           </p>
           <button
@@ -38,7 +45,7 @@ function Balance() {
           >
             {t('custPayDebt')}
           </button>
-          <Status inverse text={copied === null ? null : copied ? t('custCopied') : t('custCopyFailed', { card: card.number })} />
+          <Status inverse text={copied === null ? null : copied ? t('custCopied') : t('custCopyFailed', { card: formatCard(card.number) })} />
         </div>
       )}
     </section>
@@ -147,9 +154,11 @@ export function HistoryScreen() {
   }
 
   const list = orders.data?.pages.flatMap((page) => page.orders) ?? []
+  const live = list.filter((order) => order.status !== 'cancelled')
+  const allPaid = live.length > 0 && live.every((order) => order.paidStatus === 'paid')
   return (
     <Screen title={t('custOrdersTitle')}>
-      <Balance />
+      <Balance allPaid={orders.isPending ? null : allPaid} />
       <Section title={t('custHistoryTitle')} labelled>
         {orders.isPending && <Loading />}
         <LoadError query={orders} />

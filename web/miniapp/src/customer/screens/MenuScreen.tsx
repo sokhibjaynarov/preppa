@@ -6,13 +6,13 @@ import type { DishCategory } from '../../api/types.ts'
 import { dishCategories } from '../../api/types.ts'
 import { addDays, countdown, date, formatPeriod, money, tashkentToday, time } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
-import { useMainButton } from '../../telegram/sdk.ts'
+import { openBotChat, useMainButton } from '../../telegram/sdk.ts'
 import { Chips } from '../../ui/Chips.tsx'
 import { Hero } from '../../ui/display.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { MenuDayChips } from '../../ui/MenuDayChips.tsx'
 import { menuDayLabel } from '../../ui/menuDay.ts'
-import { Button, Empty, Loading, Screen, Section, Status } from '../../ui/ui.tsx'
+import { Button, Loading, Screen, Section, Status } from '../../ui/ui.tsx'
 import { isGone } from '../../ui/helpers.ts'
 import { useNow } from '../../ui/useNow.ts'
 import { cartFromOrder, cartLines, cartSubtotal, maxQty } from '../cart.ts'
@@ -132,7 +132,7 @@ function MenuBody({ menu, me, editOrderId, notice, wayOut }: MenuBodyProps) {
           {t('custClosedNote')}
         </p>
       )}
-      {wayOut}
+      {wayOut && <div className="mb-3">{wayOut}</div>}
       {orderId && order.data && (
         <Section>
           <p className="mb-1">{orderLocked ? t('custHaveOrderLocked') : t('custHaveOrder')}</p>
@@ -215,11 +215,31 @@ function OpenDayButton({ day, today }: { day: CustomerMenuDay; today: string }) 
         ? t('custGoTomorrow')
         : t('custGoDay', { date: formatPeriod('day', day.date, day.date) })
   return (
-    <div className="mb-3">
-      <Button variant="primary" onClick={() => navigation.replace({ name: 'menu', menuId: day.id })}>
-        {label}
-      </Button>
-    </div>
+    <Button variant="primary" onClick={() => navigation.replace({ name: 'menu', menuId: day.id })}>
+      {label}
+    </Button>
+  )
+}
+
+/** No menu to order from: the way to an open day, else when the next menu shows up and where to look meanwhile. */
+function NoMenu({ title, wayOut }: { title: string; wayOut?: ReactNode }) {
+  const navigation = useCustomerNavigation()
+  const bot = useMe().data?.cook.botUsername
+  return (
+    <Section>
+      <div className="flex flex-col items-center text-center">
+        <span className="mb-3 grid size-14 place-items-center rounded-full bg-tg-button/15 text-tg-link-ink" aria-hidden="true">
+          <Icon name="dish" size={30} />
+        </span>
+        <p className="text-lg font-bold">{title}</p>
+        {!wayOut && <p className="mt-1 text-sm text-tg-hint">{t('custMenuSoon')}</p>}
+      </div>
+      <div className="mt-4 grid gap-2">
+        {wayOut}
+        <Button onClick={() => navigation.push({ name: 'dishes' })}>{t('custAllDishes')}</Button>
+        {!wayOut && bot && <Button onClick={() => openBotChat(bot)}>{t('locOpenChat')}</Button>}
+      </div>
+    </Section>
   )
 }
 
@@ -286,14 +306,7 @@ export function MenuScreen({ menuId, editOrderId, notice, notRepeated }: MenuScr
         />
       )}
       {(waiting || (menu.isPending && !noDays)) && <Loading />}
-      {noDays || missing ? (
-        <>
-          <Empty text={t(gone ? 'custMenuGone' : 'noMenuToday')} />
-          {wayOut}
-        </>
-      ) : (
-        <LoadError query={menu} />
-      )}
+      {noDays || missing ? <NoMenu title={t(gone ? 'custMenuGone' : 'noMenuToday')} wayOut={wayOut} /> : <LoadError query={menu} />}
       {shown && (
         <MenuBody
           key={shown.id}
