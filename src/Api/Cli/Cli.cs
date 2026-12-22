@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Preppa.Infrastructure;
@@ -69,7 +70,14 @@ public static class Cli
         builder.Logging.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.Warning);
 
         builder.Services.AddInfrastructure();
-        builder.Services.PostConfigure<ConnectionStringOptions>(options => options.Postgres = WithPoolSize(options.Postgres, PoolSize));
+        builder.Services.PostConfigure<ConnectionStringOptions>(options =>
+        {
+            options.Postgres = WithPoolSize(options.Postgres, PoolSize);
+            if (command == MigrateCommand.Name)
+            {
+                options.Postgres = MigrateCommand.Connection(options.Postgres);
+            }
+        });
         if (command == CheckWebhookCommand.Name)
         {
             builder.Services.AddSingleton<Telegram.MiniAppLinks>();
@@ -89,15 +97,84 @@ public static class Cli
             : new NpgsqlConnectionStringBuilder(connectionString) { MaxPoolSize = size, MinPoolSize = 0 }.ConnectionString;
 }
 
-/// <summary><c>migrate</c>: applies pending EF Core migrations (the same path as the API's start-up option).</summary>
+/// <summary>How often <c>migrate</c> tries to get the tables it needs.</summary>
+public sealed record MigrationRetry(int Attempts, TimeSpan Pause);
+
+/// <summary>
+/// <c>migrate</c>: applies pending EF Core migrations (the same path as the API's start-up option) while the previous
+/// release still serves. A migration waiting for a table in use (a backup, a slow report) holds every later query on
+/// that table behind itself, so each attempt waits <see cref="LockTimeout"/>, rolls back and lets them through before the
+/// next: the deploy is delayed, not the site. Then it creates <c>pg_stat_statements</c> where the role may.
+/// </summary>
 public static class MigrateCommand
 {
     public const string Name = "migrate";
 
-    public static async Task<int> RunAsync(IServiceProvider services, CancellationToken cancellationToken)
+    public static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(3);
+
+    /// <summary>About four minutes in all.</summary>
+    public static readonly MigrationRetry Retry = new(20, TimeSpan.FromSeconds(10));
+
+    public static Task<int> RunAsync(IServiceProvider services, CancellationToken cancellationToken) =>
+        RunAsync(services, Retry, cancellationToken);
+
+    public static async Task<int> RunAsync(IServiceProvider services, MigrationRetry retry, CancellationToken cancellationToken)
     {
-        await services.ApplyMigrationsAsync(cancellationToken);
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await services.ApplyMigrationsAsync(cancellationToken);
+                break;
+            }
+            catch (Exception exception) when (IsLockTimeout(exception))
+            {
+                if (attempt == retry.Attempts)
+                {
+                    Console.Error.WriteLine($"migrate failed: a table it needs was in use at every one of {Text(attempt)} attempts; the last migration was rolled back");
+                    return 1;
+                }
+
+                Console.WriteLine($"a table the migration needs is in use: attempt {Text(attempt)} of {Text(retry.Attempts)} gave way");
+                await Task.Delay(retry.Pause, cancellationToken);
+            }
+        }
+
         Console.WriteLine("migrations applied");
+        await CreateQueryStatisticsAsync(services, cancellationToken);
         return 0;
     }
+
+    /// <summary>
+    /// The command's connection: a lock timeout, and no time limit for its statements, whatever limit the API's connection
+    /// string sets (building an index takes as long as it takes).
+    /// </summary>
+    public static string Connection(string connectionString) =>
+        string.IsNullOrWhiteSpace(connectionString)
+            ? connectionString
+            : new NpgsqlConnectionStringBuilder(connectionString)
+            {
+                Options = $"-c lock_timeout={Text((int)LockTimeout.TotalMilliseconds)} -c statement_timeout=0",
+                CommandTimeout = 0,
+            }.ConnectionString;
+
+    /// <summary>Which queries take the time (docs/deploy/DEPLOY.md, "Sekin so'rovlar"). A deploy never depends on it.</summary>
+    private static async Task CreateQueryStatisticsAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var command = services.GetRequiredService<NpgsqlDataSource>().CreateCommand("CREATE EXTENSION IF NOT EXISTS pg_stat_statements");
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+        catch (PostgresException exception)
+        {
+            Console.WriteLine($"pg_stat_statements was not created ({exception.SqlState}); the deploy goes on without it");
+        }
+    }
+
+    private static bool IsLockTimeout(Exception exception) =>
+        exception is PostgresException { SqlState: PostgresErrorCodes.LockNotAvailable }
+        || (exception.InnerException is { } inner && IsLockTimeout(inner));
+
+    private static string Text(int number) => number.ToString(CultureInfo.InvariantCulture);
 }

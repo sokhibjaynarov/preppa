@@ -183,6 +183,9 @@ jobs:
       - name: Production compose file (no ports, memory limits, PostgreSQL settings, pools)
         run: deploy/tests/prod-compose.sh
 
+      - name: Production PostgreSQL logs slow statements without their values (deploy/prod/docker-compose.yml)
+        run: deploy/tests/prod-postgres.sh
+
       - name: Deploy key's forced command takes only a 40-character sha (deploy/prod/ssh-deploy.sh)
         run: deploy/tests/ssh-deploy.sh
 

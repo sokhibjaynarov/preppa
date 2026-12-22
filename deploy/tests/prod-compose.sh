@@ -49,7 +49,7 @@ assert s["caddy"]["image"] == f"ghcr.io/sokhibjaynarov/preppa-caddy:{sha}", s["c
 env = s["api"]["environment"]
 assert env["DOTNET_gcServer"] == "0"
 assert env["Database__ApplyMigrationsOnStartup"] == "false"
-assert env["ConnectionStrings__Postgres"].endswith(";Maximum Pool Size=16"), "API pool"
+assert env["ConnectionStrings__Postgres"].endswith(";Options=-c statement_timeout=60s;Maximum Pool Size=16"), "API connections"
 assert env["Jobs__MaxPoolSize"] == "8"
 assert env["Monitoring__Resources__Enabled"] == "true"
 assert env["Backup__AgeRecipient"].startswith("age1")
@@ -65,6 +65,12 @@ assert settings == {
     "work_mem": "4MB",
     "maintenance_work_mem": "64MB",
     "max_connections": "40",
+    "idle_in_transaction_session_timeout": "10min",
+    "shared_preload_libraries": "pg_stat_statements",
+    "log_min_duration_statement": "500",
+    # Values and error details carry names and phones: neither may reach the log (deploy/tests/prod-postgres.sh).
+    "log_parameter_max_length": "0",
+    "log_error_verbosity": "terse",
 }, settings
 
 # API 16 + Hangfire 8 + a one-off command 2 + its pg_dump 1 + superuser_reserved_connections 3 + a psql 1.

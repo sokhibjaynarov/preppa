@@ -31,6 +31,20 @@ services:
       - maintenance_work_mem=64MB
       - -c
       - max_connections=40
+      # A forgotten transaction would hold its locks for good. A bot's set-up keeps its own open across Telegram calls,
+      # up to 5 minutes each when Telegram answers 429.
+      - -c
+      - idle_in_transaction_session_timeout=10min
+      # Slow statements (docs/deploy/DEPLOY.md, "Sekin so'rovlar"): the text only. The values bound to it, and the DETAIL
+      # line of an error, carry names and phones, which must not reach a log.
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - log_min_duration_statement=500
+      - -c
+      - log_parameter_max_length=0
+      - -c
+      - log_error_verbosity=terse
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
@@ -60,7 +74,9 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       # Workstation GC: Server GC keeps a heap per core and sizes itself for throughput, not for 700 MB.
       DOTNET_gcServer: "0"
-      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Maximum Pool Size=16
+      # statement_timeout: the server's own end for a statement whose client is gone (the client gives up after 30 s).
+      # Not for `migrate`, the backup's pg_dump and the stats refresh, which set their own.
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Options=-c statement_timeout=60s;Maximum Pool Size=16
       Jobs__MaxPoolSize: "8"
       # update.sh applies migrations with the `migrate` command before the new API starts, while the old one still runs.
       Database__ApplyMigrationsOnStartup: "false"

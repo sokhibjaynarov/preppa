@@ -66,6 +66,7 @@ Serverda doimiy GHCR tokeni yo'q (qaror C1). Qo'lda deploy uchun qisqa muddatli 
 - **Avtomatik:** yangi reliz sog'lom ko'tarilmasa yoki platforma botining webhook'i tekshiruvdan o'tmasa, `update.sh` oldingi relizni o'z compose fayli va lokal image'lari bilan qayta ishga tushiradi va 1 bilan chiqadi (tugma qizil bo'ladi).
 - **Qo'lda:** `/opt/preppa/update.sh --rollback` oldingi relizni lokal image'lardan ishga tushiradi: pull yo'q, token kerak emas, migratsiya yo'q. `no older release here` desa, `state/previous` joriy relizning o'zini ko'rsatyapti (eski `update.sh` joriy relizni qayta deploy qilganda shunday yozgan): kerakli eski commit'ni sha'si bilan deploy qiling, keyingi yangi reliz bu holatni o'zi tuzatadi.
 - **Baza avtomatik qaytarilmaydi.** Migratsiyalar orqaga mos (CLAUDE.md): eski reliz yangi sxema bilan ishlay oladi. Migratsiyaning o'zi yiqilsa, eski API ishlashda davom etadi; har migratsiya o'z tranzaksiyasida, yiqilgani qaytariladi, oldingilari qoladi. Bazani zaxiradan qaytarish kerak bo'lsa: 4-bo'lim.
+- **Migratsiyaga kerak jadval band bo'lsa** `migrate` uni 3 soniya kutadi, chekinadi va 10 soniyadan keyin qayta urinadi (20 marta, ~4 daqiqa): sayt kutib qolmaydi, faqat deploy cho'ziladi. Logda `a table the migration needs is in use` qatori shu haqda. Oxirigacha bo'shamasa deploy xato bilan to'xtaydi va eski reliz ishlayveradi: jadvalni ushlab turgan so'rovni toping (7.1), keyin qayta deploy qiling.
 
 ### 2.4. `.env` o'zgarganda
 
@@ -236,12 +237,25 @@ dig +short TXT <domen>; dig +short TXT _dmarc.<domen>; dig +short MX <domen>; di
 
 | | Chegara |
 | --- | --- |
-| api | 700M, `DOTNET_gcServer=0`, pool 16, Hangfire 8 |
-| postgres | 600M, `shared_buffers=256MB`, `effective_cache_size=768MB`, `work_mem=4MB`, `maintenance_work_mem=64MB`, `max_connections=40` |
+| api | 700M, `DOTNET_gcServer=0`, pool 16, Hangfire 8, so'rov ko'pi bilan 60 soniya (`statement_timeout`) |
+| postgres | 600M, `shared_buffers=256MB`, `effective_cache_size=768MB`, `work_mem=4MB`, `maintenance_work_mem=64MB`, `max_connections=40`, unutilgan tranzaksiya 10 daqiqada uziladi (`idle_in_transaction_session_timeout`) |
 | caddy, cloudflared | 128M dan |
 | `migrate`/`backup`/`check-webhook` | pool 2, Hangfire va hosted service'larsiz |
 
 Eng yomon holat (deploy paytida eski API ishlab turganda): 16 + 8 + 2 + pg_dump 1 + superuser zaxirasi 3 + qo'lda psql 1 = 31 < 40 (`CliTests.ConnectionBudget_StaysUnderPostgresMaxConnections`, `deploy/tests/prod-compose.sh`). RAM yoki disk 80% dan oshsa owner'larga xabar (6 soatda bir marta).
+
+60 soniyalik chegara `migrate`ga (chegarasiz), zaxiraga (`pg_dump` o'zi o'chiradi) va hisobot ko'rinishini (`v_cook_daily_stats`) yangilashga (o'ziniki: 5 daqiqa) tegmaydi.
+
+### 7.1. Sekin so'rovlar
+
+PostgreSQL yarim soniyadan uzun so'rovni logga yozadi, faqat matnini: qiymatlar o'rnida `$1`, `$2` turadi, xato qatorlarida ham ism yoki telefon yo'q (CI: `deploy/tests/prod-postgres.sh`). `pg_stat_statements` hamma so'rovning soni va vaqtini yig'adi; uni `migrate` yaratadi. Serverda, 1-bo'limdagi `dc` bilan:
+
+```bash
+dc logs --since 24h postgres | grep duration      # oxirgi sutkaning sekin so'rovlari
+db() { dc exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"' db "$1"; }
+db 'select round(total_exec_time) as jami_ms, calls as soni, round(mean_exec_time) as ortacha_ms, left(query, 100) as sorov from pg_stat_statements order by total_exec_time desc limit 15'
+db 'select pid, now() - xact_start as davomi, state, left(query, 80) as sorov from pg_stat_activity where xact_start is not null order by xact_start'   # hozir ochiq tranzaksiyalar
+```
 
 ## 8. GitHub Actions daqiqalari (Free: oyiga 2000)
 
