@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { en } from './en.ts'
+import { ru } from './ru.ts'
+import { uz } from './uz.ts'
 
 // The currency name comes from the i18n files: a literal in a component stays Uzbek in the Russian UI.
 const currencyWord = /so'm|soʻm|so‘m|so’m|сум|\bUZS\b/i
@@ -19,6 +22,21 @@ describe('currency name', () => {
     const offenders = Object.entries(sources)
       .filter(([, code]) => currencyWord.test(withoutComments(code)))
       .map(([file]) => file)
+    expect(offenders).toEqual([])
+  })
+
+  // In a dictionary another language's word is a piece left untranslated ("Delivery: 5,000 so'm").
+  it.each([
+    ['Uzbek', uz, "so'm"],
+    ['Russian', ru, 'сум'],
+    ['English', en, 'UZS'],
+  ])('is the same one word in every %s text', (_, dictionary, own) => {
+    expect(dictionary.sum).toBe(`{sum} ${own}`)
+    // "сумма" is another word.
+    const words = (text: string) => text.match(/so['ʻ‘’`]m|сум(?![а-яё])|\bUZS\b/gi) ?? []
+    const offenders = Object.entries(dictionary)
+      .filter(([, text]) => words(text).some((word) => word !== own))
+      .map(([key]) => key)
     expect(offenders).toEqual([])
   })
 })

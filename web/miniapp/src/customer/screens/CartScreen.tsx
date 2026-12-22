@@ -296,14 +296,14 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
         ) : delivery?.kind === 'free' ? (
           <p className="font-semibold text-success">{t('custCartDeliveryFree')}</p>
         ) : delivery?.kind === 'fee' ? (
-          <p>{distanceKm !== null && terms?.mode === 'distance' ? t('custCartDeliveryKm', { km: km(distanceKm, true), sum: money(deliveryFee) }) : t('custDeliveryFee', { sum: money(deliveryFee) })}</p>
+          <p>{distanceKm !== null && terms?.mode === 'distance' ? t('custCartDeliveryKm', { km: km(distanceKm, true), sum: t('sum', { sum: money(deliveryFee) }) }) : t('custDeliveryFee', { sum: money(deliveryFee) })}</p>
         ) : null}
         {hint && (
           <div className="my-2">
             <Progress value={hint.progress} max={hint.target} label={t('custFreeProgress')}>
               {hint.portions !== null && hint.progress === portions && hint.target === terms?.freeFromPortions
                 ? t('custFreeLeftPortions', { portions: String(hint.portions) })
-                : t('custFreeLeftSum', { sum: money(hint.sum ?? 0) })}
+                : t('custFreeLeftSum', { sum: t('sum', { sum: money(hint.sum ?? 0) }) })}
             </Progress>
           </div>
         )}

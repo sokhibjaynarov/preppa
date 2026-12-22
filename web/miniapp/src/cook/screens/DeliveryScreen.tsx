@@ -100,7 +100,7 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
     if (!blocked) save.mutate(undefined)
   }
   const native = useMainButton({ text: t('save'), onClick: submit, loading: save.isPending })
-  const example = (km: number) => money(Math.round((input.baseFee + input.perKmFee * km) / 100) * 100)
+  const example = (km: number) => t('sum', { sum: money(Math.round((input.baseFee + input.perKmFee * km) / 100) * 100) })
   const show = (problem: string | null) => (checked ? (problem ?? undefined) : undefined)
   const fallback = impersonating ? <p className="text-sm text-tg-hint">{t('code_impersonation_not_allowed')}</p> : null
 
