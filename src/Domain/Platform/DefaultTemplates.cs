@@ -594,6 +594,10 @@ public static class DefaultTemplates
             "Yozing: /cook <ism yoki telefon>",
             "Напишите: /cook <имя или телефон>",
             "Type: /cook <name or phone>"),
+        ["owner.churned_cook_active"] = new(
+            """{cook} "ketgan" holatida, lekin menyu e'lon qildi. Bu holatda unga hisob-faktura chiqmaydi: qaytgan bo'lsa, oshpaz kartasida holatini "Faol" qiling.""",
+            "{cook} в статусе «Ушёл», но опубликовал(а) меню. В этом статусе счета не выставляются: если повар вернулся, смените статус на «Активен» в карточке повара.",
+            """{cook} is "Churned" but published a menu. No invoice is issued in this status: if the cook is back, set the status to "Active" on the cook's page."""),
         ["owner.cook_churned"] = new(
             """{cook} 30 kundan beri faol emas: holati "yopilgan" (churned).""",
             "{cook} не активен(на) 30 дней: статус «ушёл» (churned).",
@@ -630,6 +634,10 @@ public static class DefaultTemplates
             "Oxirgi xatolar:",
             "Последние ошибки:",
             "Latest errors:"),
+        ["owner.invoice_failed"] = new(
+            "{month}: xato tufayli hisob-faktura yaratilmadi: {cooks}. Ertaga yana uriniladi. Admin panel → Monitoring → generate-invoices.",
+            "{month}: из-за ошибки счёт не создан: {cooks}. Завтра будет новая попытка. Админ-панель → Мониторинг → generate-invoices.",
+            "{month}: no invoice was created because of an error: {cooks}. The next attempt is tomorrow. Admin panel → Monitoring → generate-invoices."),
         ["owner.invoice_overdue"] = new(
             "{cook}: {period} uchun {amount} so'm to'lov muddati ({due}) o'tdi.",
             "{cook}: срок оплаты {amount} сум за {period} ({due}) прошёл.",
@@ -818,6 +826,10 @@ public static class DefaultTemplates
             "hisob-faktura {date} da {method} orqali allaqachon to'langan",
             "счёт уже оплачен {date} через {method}",
             "the invoice was already paid through {method} on {date}"),
+        ["owner.wlcm_reason.sandbox"] = new(
+            "bu sinov to'lovi (WLCM sandbox), haqiqiy pul emas",
+            "это тестовый платёж (WLCM sandbox), не настоящие деньги",
+            "this is a test payment (WLCM sandbox), not real money"),
         ["owner.wlcm_reason.second_payment"] = new(
             "bu buyurtma allaqachon to'langan, bu ikkinchi to'lov",
             "этот заказ уже оплачен, это второй платёж",
