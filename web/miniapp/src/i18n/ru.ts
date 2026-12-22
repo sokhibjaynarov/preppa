@@ -6,6 +6,7 @@ export const ru: Record<MessageKey, string> = {
   outsideTelegram: 'Это приложение работает только внутри Telegram. Откройте его через своего бота.',
   rejected: 'Вход отклонён. Откройте приложение в Telegram заново.',
   network: 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.',
+  sessionExpired: 'Сессия истекла. Закройте приложение и снова откройте его из бота.',
   ready: 'Добро пожаловать! Роли: {roles}',
   roleCustomer: 'клиент',
   roleCook: 'повар',

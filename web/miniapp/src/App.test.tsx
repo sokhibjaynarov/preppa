@@ -73,7 +73,7 @@ describe('App after "Egasini bo\'shatish"', () => {
     expect(screen.queryByRole('navigation', { name: 'Oshpaz paneli' })).not.toBeInTheDocument()
   })
 
-  it('another 401 of a cook token does not end the panel', async () => {
+  it('any other 401 with no way to sign in again: one screen says to open the app from the bot', async () => {
     const { t } = await import('./i18n/index.ts')
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ code: 'other' }), { status: 401 }))))
     const { AuthContext } = await import('./auth/useAuth.ts')
@@ -85,7 +85,8 @@ describe('App after "Egasini bo\'shatish"', () => {
       </AuthContext>,
     )
 
-    expect(await screen.findByRole('navigation', { name: 'Oshpaz paneli' })).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('sessionExpired'))
     expect(screen.queryByText(t('code_cook_owner_changed'))).not.toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Oshpaz paneli' })).not.toBeInTheDocument()
   })
 })

@@ -4,6 +4,7 @@ export const uz = {
   outsideTelegram: 'Bu ilova faqat Telegram ichida ishlaydi. Uni Telegram botingiz orqali oching.',
   rejected: "Kirish rad etildi. Ilovani Telegram'dan qaytadan oching.",
   network: "Server bilan aloqa yo'q. Internetni tekshirib, qaytadan urinib ko'ring.",
+  sessionExpired: "Sessiya muddati tugadi. Ilovani yopib, botdan qaytadan oching.",
   ready: 'Xush kelibsiz! Rollar: {roles}',
   roleCustomer: 'mijoz',
   roleCook: 'oshpaz',

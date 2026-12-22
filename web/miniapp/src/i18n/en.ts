@@ -6,6 +6,7 @@ export const en: Record<MessageKey, string> = {
   outsideTelegram: 'This app works only inside Telegram. Open it through your Telegram bot.',
   rejected: 'Sign-in was rejected. Open the app from Telegram again.',
   network: 'No connection to the server. Check your internet and try again.',
+  sessionExpired: 'Your session has expired. Close the app and open it again from the bot.',
   ready: 'Welcome! Roles: {roles}',
   roleCustomer: 'customer',
   roleCook: 'cook',
