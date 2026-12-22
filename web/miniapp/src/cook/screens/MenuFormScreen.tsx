@@ -303,7 +303,7 @@ function MenuForm({
                     <Field label={t('itemLimit')} inputMode="numeric" value={line.limit} placeholder={t('limitHint')} onChange={(event) => updateSet(set.id, { limit: event.target.value })} error={check.problem(`limit:s${set.id}`)} />
                   </FieldRow>
                   {price !== null && set.separateSum > price && (
-                    <p className="mt-1 text-[13px] text-tg-hint">{t('setOnMenuSaving', { sum: money(set.separateSum), saving: money(set.separateSum - price) })}</p>
+                    <p className="mt-1 text-[13px]">{t('setOnMenuSaving', { sum: money(set.separateSum), saving: money(set.separateSum - price) })}</p>
                   )}
                   {(offersBonuses || bonusOf(`s${set.id}`).length > 0) && (
                     <RowBonuses name={set.name} kind="set" options={optionsFor(`s${set.id}`)} value={bonusOf(`s${set.id}`)} onChange={(value) => setBonuses(`s${set.id}`, value)} />

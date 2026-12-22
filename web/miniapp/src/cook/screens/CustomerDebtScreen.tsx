@@ -32,7 +32,7 @@ function Line({ label, value, sub, wrapValue = false }: { label: ReactNode; valu
     <li className={`flex min-h-11 gap-3 px-4 py-3 ${wrapValue ? 'items-start' : 'items-center'}`}>
       <span className={`${wrapValue ? 'shrink-0' : 'min-w-0 flex-1'} break-words`}>
         <span className="block">{label}</span>
-        {sub && <span className="mt-0.5 block text-[13px] leading-snug text-tg-hint">{sub}</span>}
+        {sub && <span className="mt-0.5 block text-[13px] leading-snug">{sub}</span>}
       </span>
       <span className={`${wrapValue ? 'min-w-0 flex-1 break-words text-right' : 'shrink-0'} font-semibold tabular-nums`}>{value}</span>
     </li>

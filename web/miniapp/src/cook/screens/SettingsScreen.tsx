@@ -201,7 +201,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
       <Section title={t('subscription')}>
         <p>{t(subscription)}</p>
         {settings.subscription.trialEndsAt && settings.subscription.status === 'trial' && (
-          <p className="mb-2 text-sm text-tg-hint">{t('trialEnds', { date: date(tashkentToday(new Date(settings.subscription.trialEndsAt))) })}</p>
+          <p className="mb-2 text-sm">{t('trialEnds', { date: date(tashkentToday(new Date(settings.subscription.trialEndsAt))) })}</p>
         )}
         {settings.subscription.planName && <p>{settings.subscription.planName}</p>}
       </Section>

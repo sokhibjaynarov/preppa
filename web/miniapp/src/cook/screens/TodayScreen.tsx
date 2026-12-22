@@ -68,7 +68,7 @@ function MenuToday({ today }: { today: Today }) {
             {today.addresses.map((address) => (
               <li key={address.addressId} className="flex items-baseline justify-between gap-3 rounded-card border border-tg-line p-3.5">
                 <b className="min-w-0 break-words">{address.name}</b>
-                <span className="shrink-0 text-sm font-semibold text-tg-hint">{t('addressCount', { count: String(address.orders) })}</span>
+                <span className="shrink-0 text-sm font-semibold">{t('addressCount', { count: String(address.orders) })}</span>
               </li>
             ))}
           </ul>

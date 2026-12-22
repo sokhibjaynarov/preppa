@@ -128,9 +128,9 @@ function ItemRow({ menu, item }: { menu: Menu; item: MenuItem }) {
         {!hidden && item.bonuses && item.bonuses.length > 0 && (
           <small className="text-[13px] font-semibold text-success">+ {item.bonuses.map((bonus) => bonus.name).join(', ')}</small>
         )}
-        <small className="text-[13px] text-tg-hint">{sold}</small>
+        <small className="text-[13px]">{sold}</small>
         {item.remaining !== null && item.remaining !== undefined && item.remaining > 0 && item.kind === 'set' && (
-          <small className="text-[13px] text-tg-hint">{t('setRemaining', { count: String(item.remaining) })}</small>
+          <small className="text-[13px]">{t('setRemaining', { count: String(item.remaining) })}</small>
         )}
         {reason && <small className="text-[13px] font-semibold text-warning">{reason}</small>}
         {live && (
