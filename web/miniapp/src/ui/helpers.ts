@@ -14,6 +14,11 @@ export function errorText(error: unknown): string {
   return t('error')
 }
 
+/** The server's answer is that this is no longer there: a retry changes nothing, and old data must not stay on screen. */
+export function isGone(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404
+}
+
 function hasKey(key: string): key is MessageKey {
   return t(key as MessageKey) !== key
 }

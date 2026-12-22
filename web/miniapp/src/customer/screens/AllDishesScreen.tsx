@@ -6,7 +6,7 @@ import { Chips } from '../../ui/Chips.tsx'
 import { Button, Empty, Loading, Screen } from '../../ui/ui.tsx'
 import { useCatalogDishes } from '../queries.ts'
 import { useCustomerNavigation } from '../routes.ts'
-import { CustomerError } from '../ui.tsx'
+import { LoadError } from '../ui.tsx'
 
 function DishTile({ dish }: { dish: CustomerDish }) {
   const initial = Array.from(dish.name.trim())[0]?.toUpperCase()
@@ -40,7 +40,7 @@ export function AllDishesScreen() {
     <Screen title={t('custAllDishes')}>
       <p className="-mt-2 mb-3 text-[15px] text-tg-hint">{t('custAllDishesHint')}</p>
       {dishes.isPending && <Loading />}
-      <CustomerError error={dishes.error} onRetry={() => void dishes.refetch()} />
+      <LoadError query={dishes} />
       {dishes.data && dishes.data.length === 0 && <Empty text={t('empty')} />}
       {groups.length > 1 && <Chips label={t('custCategories')} items={groups.map((group) => ({ target: `all-${group.category}`, label: t(`cat_${group.category}`) }))} />}
       {groups.map((group) => (

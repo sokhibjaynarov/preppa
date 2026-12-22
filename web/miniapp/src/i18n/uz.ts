@@ -24,6 +24,7 @@ export const uz = {
   cancel: 'Bekor',
   error: "Xatolik yuz berdi. Qaytadan urinib ko'ring.",
   checkFields: "Ma'lumotlarni tekshiring",
+  notUpdated: "Ma'lumot yangilanmadi",
   retryLoad: 'Qaytadan urinish',
   sum: "{sum} so'm",
   empty: "Hali hech narsa yo'q",

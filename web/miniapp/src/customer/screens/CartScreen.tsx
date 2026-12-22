@@ -16,13 +16,14 @@ import { List, Row } from '../../ui/list.tsx'
 import { BonusNote, BonusTotals } from '../../ui/bonus.tsx'
 import { countBonuses } from '../../ui/bonusText.ts'
 import { CardDetails } from '../../ui/PaymentCard.tsx'
-import { Alert, Button, Loading, Screen, Section, Segmented, TextArea } from '../../ui/ui.tsx'
+import { Alert, Button, Empty, Loading, Screen, Section, Segmented, TextArea } from '../../ui/ui.tsx'
 import { cartLines, cartSubtotal, emptyCart } from '../cart.ts'
 import { AddressPicker } from '../AddressPicker.tsx'
 import { customerKeys, useCustomerAddresses, useCustomerMenu, useCustomerOrder, useMe, useMenuDays } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
 import { addressDetails, addressTitle } from '../../ui/address.ts'
-import { CustomerError } from '../ui.tsx'
+import { isGone } from '../../ui/helpers.ts'
+import { CustomerError, LoadError } from '../ui.tsx'
 
 /** "Ertaga, 6-dekabr uchun buyurtma · Qabul 11:00 gacha": with menus of several days the customer never orders for the wrong one. */
 function OrderDay({ menu }: { menu: CustomerMenu }) {
@@ -253,7 +254,7 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
                 onAddNew={() => navigation.push({ name: 'address-form', menuId: menu.id })}
               />
             ) : addresses.isError && !addresses.data ? (
-              <CustomerError error={addresses.error} onRetry={() => void addresses.refetch()} />
+              <LoadError query={addresses} />
             ) : address || addresses.data ? (
               <Button variant="link" onClick={() => setChangingAddress(true)}>
                 {t('custChangeAddress')}
@@ -333,12 +334,23 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
 
 /** "Savat va tasdiqlash" (SPEC "Mijoz Mini App'i" 3). */
 export function CartScreen({ menuId }: { menuId: number }) {
+  const navigation = useCustomerNavigation()
   const menu = useCustomerMenu(menuId)
   const me = useMe()
+  if (isGone(menu.error)) {
+    return (
+      <Screen title={t('custCartTitle')}>
+        <Empty text={t('custMenuGone')} />
+        <Button block onClick={() => navigation.tab('menu')}>
+          {t('custBackToMenu')}
+        </Button>
+      </Screen>
+    )
+  }
   return (
     <Screen title={t('custCartTitle')}>
       {(menu.isPending || me.isPending) && <Loading />}
-      <CustomerError error={menu.error ?? me.error} />
+      <LoadError query={menu.data ? me : menu} />
       {menu.data && me.data && <CartBody menu={menu.data} me={me.data} />}
     </Screen>
   )

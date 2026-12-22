@@ -15,7 +15,7 @@ import { ReceiptSection } from '../ReceiptSection.tsx'
 import { BonusNote, BonusTotals } from '../../ui/bonus.tsx'
 import { countBonuses } from '../../ui/bonusText.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
-import { CustomerError } from '../ui.tsx'
+import { CustomerError, LoadError } from '../ui.tsx'
 
 const steps: OrderStatus[] = ['accepted', 'preparing', 'on_the_way', 'delivered']
 
@@ -144,7 +144,7 @@ export function OrderScreen({ id, notice }: { id: number; notice?: 'placed' }) {
   return (
     <Screen title={t('orderTitle', { id: String(id) })}>
       {order.isPending && <Loading />}
-      <CustomerError error={order.error} onRetry={() => void order.refetch()} />
+      <LoadError query={order} />
       {order.data && <OrderBody order={order.data} notice={notice} />}
     </Screen>
   )

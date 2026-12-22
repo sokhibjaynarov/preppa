@@ -385,6 +385,28 @@ describe('a menu opened from an old button', () => {
     expect(await screen.findByText(/IT Park/)).toBeInTheDocument()
   })
 
+  it("without the day list the tab still comes back to the post's open menu, not to today's", async () => {
+    const user = userEvent.setup()
+    const { api, calls } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/available': () => {
+        throw new ApiError(500, {})
+      },
+      'GET /api/customer/menus/6': tomorrowMenu,
+      'GET /api/customer/orders?limit=20': { orders: [], nextBefore: null },
+      'GET /api/customer/balance': { debt: 0, card: null },
+    })
+
+    renderCustomer(api, { menuId: 6 })
+    await screen.findByRole('button', { name: "Plov: qo'shish" })
+    await user.click(screen.getByRole('button', { name: 'Buyurtmalarim' }))
+    await screen.findByRole('heading', { name: 'Buyurtmalarim' })
+    await user.click(screen.getByRole('button', { name: 'Menyu' }))
+
+    expect(await screen.findByRole('button', { name: "Plov: qo'shish" })).toBeInTheDocument()
+    expect(calls.some((call) => call.path === '/api/customer/menus/today')).toBe(false)
+  })
+
   it('stays on its day when the deadline passes: the next day is one tap away, not a jump', async () => {
     const days = { value: menuDays([menuDay({ id: 5, date: '2026-12-05' }), menuDay({ id: 6, date: '2026-12-06' })]) }
     const { api } = fakeApi({

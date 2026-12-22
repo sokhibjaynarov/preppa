@@ -26,6 +26,7 @@ export const ru: Record<MessageKey, string> = {
   cancel: 'Отмена',
   error: 'Произошла ошибка. Попробуйте ещё раз.',
   checkFields: 'Проверьте данные',
+  notUpdated: 'Данные не обновились',
   retryLoad: 'Повторить',
   sum: '{sum} сум',
   empty: 'Пока пусто',

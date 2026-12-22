@@ -26,6 +26,7 @@ export const en: Record<MessageKey, string> = {
   cancel: 'Cancel',
   error: 'Something went wrong. Please try again.',
   checkFields: 'Check the details',
+  notUpdated: "Couldn't refresh",
   retryLoad: 'Try again',
   sum: '{sum} UZS',
   empty: 'Nothing here yet',

@@ -3,12 +3,13 @@ import { money } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { StatusPill } from '../../ui/display.tsx'
+import { isGone } from '../../ui/helpers.ts'
 import { Button, Empty, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { maxQty } from '../cart.ts'
 import { useCustomerMenu } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
 import { setPhoto, soldOutText } from '../setText.ts'
-import { CustomerError } from '../ui.tsx'
+import { LoadError } from '../ui.tsx'
 
 function SetBody({ menu, item }: { menu: CustomerMenu; item: CustomerMenuItem }) {
   const { carts, preview } = useCustomerSession()
@@ -83,14 +84,15 @@ function SetBody({ menu, item }: { menu: CustomerMenu; item: CustomerMenuItem })
 /** A set's own screen (step 17): photo, composition, separate price against the set price, and "Savatga qo'shish". */
 export function SetDetailScreen({ menuId, id }: { menuId: number; id: number }) {
   const menu = useCustomerMenu(menuId)
+  const gone = isGone(menu.error)
   const item = menu.data?.items.find((candidate) => candidate.id === id && candidate.kind === 'set')
 
   return (
     <Screen title={item?.name ?? t('custSetsTitle')}>
       {menu.isPending && <Loading />}
-      <CustomerError error={menu.error} onRetry={() => void menu.refetch()} />
-      {menu.data && !item && <Empty text={t('custRepeatNothing')} />}
-      {menu.data && item && <SetBody menu={menu.data} item={item} />}
+      {gone ? <Empty text={t('custMenuGone')} /> : <LoadError query={menu} />}
+      {menu.data && !gone && !item && <Empty text={t('custRepeatNothing')} />}
+      {menu.data && !gone && item && <SetBody menu={menu.data} item={item} />}
     </Screen>
   )
 }

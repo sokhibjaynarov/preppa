@@ -1,6 +1,6 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import type { ReactNode } from 'react'
-import { ApiError } from '../../api/client.ts'
 import type { CustomerMe, CustomerMenu, CustomerMenuDay, CustomerMenuItem } from '../../api/customerTypes.ts'
 import type { DishCategory } from '../../api/types.ts'
 import { dishCategories } from '../../api/types.ts'
@@ -13,15 +13,16 @@ import { Icon } from '../../ui/Icon.tsx'
 import { MenuDayChips } from '../../ui/MenuDayChips.tsx'
 import { menuDayLabel } from '../../ui/menuDay.ts'
 import { Button, Empty, Loading, Screen, Section, Status } from '../../ui/ui.tsx'
+import { isGone } from '../../ui/helpers.ts'
 import { useNow } from '../../ui/useNow.ts'
 import { cartFromOrder, cartLines, cartSubtotal, maxQty } from '../cart.ts'
 import type { Cart } from '../cart.ts'
-import { useCustomerMenu, useCustomerOrder, useMe, useMenuDays } from '../queries.ts'
+import { customerKeys, useCustomerMenu, useCustomerOrder, useMe, useMenuDays } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
 import { DishCard } from '../DishCard.tsx'
 import { SetCard } from '../SetCard.tsx'
 import { summaryLines } from '../../delivery/terms.ts'
-import { CustomerError } from '../ui.tsx'
+import { LoadError } from '../ui.tsx'
 import { BonusBanner } from '../../ui/bonus.tsx'
 import { commonBonuses } from '../../ui/bonusText.ts'
 
@@ -223,8 +224,8 @@ function OpenDayButton({ day, today }: { day: CustomerMenuDay; today: string }) 
  * The menu screen (SPEC "Mijoz Mini App'i" 1): a chip per day with a published menu (today, later days as soon as the
  * cook publishes them, an earlier one still taking orders) and the picked day's menu. It opens the route's menu (the
  * group post's, or the picked chip's). Without one it picks the standard day: the menu the app was opened with while it
- * takes orders, else the first day that does, else today's; without the day list, today's menu. An old button's menu is
- * shown too, closed, with its own chip and the way to an open day.
+ * takes orders, else the first day that does, else today's (also without the day list). An old button's menu is shown
+ * too, closed, with its own chip and the way to an open day.
  */
 export function MenuScreen({ menuId, editOrderId, notice }: { menuId: number | null; editOrderId?: number; notice?: 'already_ordered' }) {
   const { launch } = useCustomerSession()
@@ -234,7 +235,10 @@ export function MenuScreen({ menuId, editOrderId, notice }: { menuId: number | n
   const today = days.data?.today ?? tashkentToday()
   const accepting = list.filter((day) => day.acceptingOrders)
   const standard = accepting.find((day) => day.id === launch.menuId) ?? accepting[0] ?? list.find((day) => day.date === today) ?? list[0]
-  const standardId = standard?.id ?? null
+  // The day list failed: the launch menu, if it took orders when it was last read.
+  const client = useQueryClient()
+  const launched = days.isError && launch.menuId !== null ? client.getQueryData<CustomerMenu>(customerKeys.menu(launch.menuId)) : undefined
+  const standardId = standard?.id ?? (launched?.acceptingOrders ? launched.id : null)
   const selectedId = menuId ?? standardId
 
   // The standard day goes into the route like a picked one, once the list is fresh: at its deadline the screen says so and
@@ -249,7 +253,7 @@ export function MenuScreen({ menuId, editOrderId, notice }: { menuId: number | n
   const noDays = selectedId === null && days.data !== undefined
   const menu = useCustomerMenu(selectedId, !waiting && !noDays)
   const me = useMe()
-  const missing = menu.error instanceof ApiError && menu.error.status === 404
+  const missing = isGone(menu.error)
   /** The route's own menu is no longer there (cancelled): it says nothing about today's. */
   const gone = missing && menuId !== null
 
@@ -285,7 +289,7 @@ export function MenuScreen({ menuId, editOrderId, notice }: { menuId: number | n
           {wayOut}
         </>
       ) : (
-        <CustomerError error={menu.error} onRetry={() => void menu.refetch()} />
+        <LoadError query={menu} />
       )}
       {shown && <MenuBody key={shown.id} menu={shown} me={me.data} editOrderId={editOrderId} notice={notice} wayOut={wayOut} />}
     </Screen>

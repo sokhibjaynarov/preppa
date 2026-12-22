@@ -11,7 +11,7 @@ import { AddressPicker } from '../AddressPicker.tsx'
 import { customerKeys, timing, useMe } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
 import { readSession, writeSession } from '../storage.ts'
-import { CustomerError } from '../ui.tsx'
+import { CustomerError, LoadError } from '../ui.tsx'
 
 type PhoneState = 'idle' | 'waiting' | 'timeout' | 'cancelled' | 'unavailable'
 
@@ -181,7 +181,7 @@ export function OnboardingScreen({ menuId }: { menuId: number }) {
 
   let step
   if (preview) step = <Status text={t('code_cook_preview')} />
-  else if (!data) step = me.error ? <CustomerError error={me.error} onRetry={() => void me.refetch()} /> : <Loading />
+  else if (!data) step = me.error ? <LoadError query={me} /> : <Loading />
   else if (!data.phoneVerified) step = <PhoneStep me={data} onPoll={setPolling} />
   else if (!data.profile) step = <ProfileStep />
   else if (!address && !addressDone && !pickupOnly) step = <AddressStep onDone={finishAddress} onPickup={pickupOffered ? choosePickup : null} />

@@ -8,7 +8,7 @@ import { addressTitle } from '../ui/address.ts'
 import { Button, Loading, Section } from '../ui/ui.tsx'
 import { customerKeys, useCustomerAddresses } from './queries.ts'
 import { useCustomerSession } from './routes.ts'
-import { CustomerError } from './ui.tsx'
+import { CustomerError, LoadError } from './ui.tsx'
 
 type Props = {
   /** The selected address (highlighted). */
@@ -67,13 +67,13 @@ export function AddressPicker({ current, autoSelectSingle = false, onSelect, onC
   }, [empty, onEmpty])
 
   if (addresses.isPending) return <Loading />
-  if (addresses.error) return <CustomerError error={addresses.error} onRetry={() => void addresses.refetch()} />
+  if (!list) return <LoadError query={addresses} />
   if (single) return choose.error ? <CustomerError error={choose.error} onRetry={() => choose.mutate(single)} /> : <Loading />
 
   const body = (
     <>
       <ul className="divide-y divide-tg-line">
-        {list!.map((address) => (
+        {list.map((address) => (
           <li key={address.id}>
             <button
               type="button"

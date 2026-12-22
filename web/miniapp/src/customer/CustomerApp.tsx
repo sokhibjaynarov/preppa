@@ -6,6 +6,7 @@ import type { Language, MessageKey } from '../i18n/index.ts'
 import { useBackButton } from '../telegram/sdk.ts'
 import { StatusPill } from '../ui/display.tsx'
 import type { IconName } from '../ui/Icon.tsx'
+import { StaleNote } from '../ui/StaleNote.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
 import { ToastProvider } from '../ui/toast.tsx'
 import { Button, Loading } from '../ui/ui.tsx'
@@ -166,6 +167,7 @@ export function CustomerApp({ api, launch, botId, preview = false, onExitPreview
               onSelect={navigation.tab}
             />
           )}
+          <StaleNote overTabBar />
         </div>
         </ToastProvider>
       </CustomerNavigationContext>

@@ -5,7 +5,7 @@ import { Loading, Screen } from '../../ui/ui.tsx'
 import { AddressForm } from '../AddressForm.tsx'
 import { customerKeys, useCustomerAddresses } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
-import { CustomerError } from '../ui.tsx'
+import { LoadError } from '../ui.tsx'
 
 /** A new personal address, or one to edit. `menuId`: opened from that menu's cart, whose order the new address is for. */
 export function AddressFormScreen({ id, menuId }: { id?: number; menuId?: number }) {
@@ -27,7 +27,7 @@ export function AddressFormScreen({ id, menuId }: { id?: number; menuId?: number
   return (
     <Screen title={t(id === undefined ? 'custNewAddressTitle' : 'custEditAddressTitle')}>
       {id !== undefined && addresses.isPending && <Loading />}
-      <CustomerError error={addresses.error} onRetry={() => void addresses.refetch()} />
+      {id !== undefined && <LoadError query={addresses} />}
       {(id === undefined || address) && <AddressForm address={address} onSaved={saved} />}
     </Screen>
   )

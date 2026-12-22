@@ -9,14 +9,14 @@ import { Button, Empty, Loading, Screen, Section, Status } from '../../ui/ui.tsx
 import { emptyCart, maxQty } from '../cart.ts'
 import { customerKeys, useBalance, useCustomerOrders } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
-import { CustomerError } from '../ui.tsx'
+import { LoadError } from '../ui.tsx'
 
 /** "To'lanmagan" and "To'lash": what is still to pay; cash a courier already took counts as paid (owner, 2026-12-08). */
 function Balance() {
   const balance = useBalance(true)
   const [copied, setCopied] = useState<boolean | null>(null)
   if (balance.isPending) return <Loading />
-  if (balance.error) return <CustomerError error={balance.error} onRetry={() => void balance.refetch()} />
+  if (!balance.data) return <LoadError query={balance} />
   const { debt, card } = balance.data
   return (
     <section role="region" aria-labelledby="balance-title" className="mb-3 rounded-card bg-linear-135 from-tg-hero-from to-tg-hero-to p-4 text-tg-button-text">
@@ -145,7 +145,7 @@ export function HistoryScreen() {
       <Status text={repeatNote} />
       <Section title={t('custHistoryTitle')} labelled>
         {orders.isPending && <Loading />}
-        <CustomerError error={orders.error} onRetry={() => void orders.refetch()} />
+        <LoadError query={orders} />
         {orders.data && list.length === 0 && <Empty text={t('custNoOrders')} />}
         <ul className="divide-y divide-tg-line">
           {list.map((order) => (
