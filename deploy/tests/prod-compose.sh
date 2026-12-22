@@ -55,6 +55,7 @@ assert env["Monitoring__Resources__Enabled"] == "true"
 assert env["Backup__AgeRecipient"].startswith("age1")
 assert env["Backup__Offsite__Bucket"] == "preppa-backups", "off-site backups bucket"
 assert s["caddy"]["environment"]["SITE_PREFIX"] == "http://"
+assert s["caddy"]["environment"]["LANDING_INDEXABLE"] == "true", "the production landing page must stay in search engines"
 
 cmd = s["postgres"]["command"]
 settings = dict(cmd[i + 1].split("=", 1) for i in range(1, len(cmd), 2) if cmd[i] == "-c")

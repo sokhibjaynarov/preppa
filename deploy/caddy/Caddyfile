@@ -42,6 +42,11 @@
 	respond @http_write "HTTPS only" 403
 }
 
+# Not for search engines: the API, the two apps and every site of a stack that is not production.
+(noindex) {
+	header X-Robots-Tag "noindex, nofollow"
+}
+
 # Files with a content hash in their name never change: a year in every cache. Only a file that exists: a missing one (an
 # old tab after a deploy, a page newer than the server during one) is a 404 that no cache may keep, or the browser and
 # Cloudflare would go on answering 404 once the file is there.
@@ -82,6 +87,7 @@
 
 {$SITE_PREFIX}{$API_DOMAIN} {
 	import common
+	import noindex
 	route {
 		import https_only
 		reverse_proxy api:8080
@@ -91,12 +97,14 @@
 # Telegram opens the Mini App in a frame (web.telegram.org): no X-Frame-Options here.
 {$SITE_PREFIX}{$APP_DOMAIN} {
 	import common
+	import noindex
 	root * /srv/app
 	import spa
 }
 
 {$SITE_PREFIX}{$ADMIN_DOMAIN} {
 	import common
+	import noindex
 	header X-Frame-Options "DENY"
 	root * /srv/admin
 	import spa
@@ -108,6 +116,12 @@
 	import common
 	header X-Frame-Options "DENY"
 	root * /srv/landing
+
+	# Only deploy/prod/docker-compose.yml sets LANDING_INDEXABLE=true: a test server's copy must not compete with the
+	# real page in search results. Read at run time; anything else than "true" means no.
+	@not_production not vars {env.LANDING_INDEXABLE} true
+	header @not_production X-Robots-Tag "noindex, nofollow"
+
 	route {
 		import https_only
 

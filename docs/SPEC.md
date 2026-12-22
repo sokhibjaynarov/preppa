@@ -782,6 +782,7 @@ Hech qayerda parol yo'q: kirish Telegram orqali tasdiqlanadi, server esa rollar 
 - Rate limit: buyurtma API'siga bir foydalanuvchidan daqiqasiga 30 tagacha so'rov.
 - CORS yo'q: har bir frontend domeni `/api`ni Caddy orqali backend'ga proxy qiladi. Maxfiy kalitlar environment o'zgaruvchilarida saqlanadi.
 - HTTPS (Caddy): HTTP bilan kelgan GET/HEAD shu sahifaning HTTPS manziliga doimiy yo'naltiriladi, boshqa so'rov 403; HTTPS javoblarda HSTS bir yil, faqat shu domen uchun (`localhost` nomlarida yo'q).
+- Qidiruv tizimlari faqat production landing'ini ko'radi: API, Mini App, admin va production bo'lmagan muhitning hamma saytlari `X-Robots-Tag: noindex, nofollow` yuboradi (Caddy).
 - Kesh (Caddy): nomida xesh bor fayl (`/assets/*`, `/_astro/*`) bir yil saqlanadi, faqat fayl bor bo'lsa; yo'q fayl 404 `no-store`; HTML har ochilganda tekshiriladi (`no-cache`).
 - Support telefon raqamlarni qisman ko'radi (+998 90 \*\*\* \*\* 12), owner to'liq ko'radi. CSV eksport audit'ga yoziladi.
 - Mijoz ma'lumotini o'chirishni so'rasa, profil anonimlashtiriladi, buyurtmalar tarixi summalar bilan qoladi; chek rasmlari darhol o'chiriladi (16-qadam).
@@ -1086,6 +1087,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [ ] Server RAM'i yoki diski 80% dan oshsa owner'ga xabar, 6 soatda ko'pi bilan bir marta; oxirgi zaxira 26 soatdan eski bo'lsa ham. (test)
 - [ ] Rasm qayta ishlash bir vaqtda ko'pi bilan 2 ta (`ImageGate`, taom rasmlari va cheklar). (test)
 - [ ] `X-Forwarded-Proto: http` bilan kelgan GET/HEAD HTTPS'ga 301, POST 403 (API'ga yetmaydi); HTTPS javoblarda HSTS bor, `localhost` nomlarida yo'q; sarlavhasiz ichki tekshiruvlar yo'naltirilmaydi. (audit, 2026-12-22; CI: `deploy/tests/caddy.sh`)
+- [ ] API, Mini App va admin javoblarida, test serverida landing'da ham `X-Robots-Tag: noindex, nofollow` bor; production landing'ida yo'q. (audit, 2026-12-22; CI: `deploy/tests/caddy.sh`)
 - [ ] Mini App, admin va landing'da bor xeshli fayl bir yillik kesh bilan, yo'q fayl 404 `no-store` bilan qaytadi; HTML `no-cache`. (audit, 2026-12-22; CI: `deploy/tests/caddy.sh`)
 
 **Ingliz tili** (18-qadam)

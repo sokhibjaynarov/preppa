@@ -119,6 +119,8 @@ services:
       APP_DOMAIN: ${APP_DOMAIN:?APP_DOMAIN is required}
       ADMIN_DOMAIN: ${ADMIN_DOMAIN:?ADMIN_DOMAIN is required}
       LANDING_DOMAIN: ${LANDING_DOMAIN:?LANDING_DOMAIN is required}
+      # The production landing page is the only site search engines may index (Caddyfile, X-Robots-Tag).
+      LANDING_INDEXABLE: "true"
     volumes:
       - caddy-data:/data
       - caddy-config:/config

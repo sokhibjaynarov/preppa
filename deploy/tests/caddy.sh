@@ -3,6 +3,7 @@
 #   - a visitor on plain HTTP is sent to HTTPS (a write is refused), an HTTPS visitor gets HSTS, checks inside the
 #     stack (no X-Forwarded-Proto) are left alone
 #   - only files that exist are cached for a year; a missing one is a 404 nobody may keep
+#   - search engines may index the production landing page and nothing else
 # Two Caddys run side by side with the environment their compose files give them: "prod" (deploy/prod/docker-compose.yml)
 # with public names and "test" (deploy/docker-compose.yml + the tunnel file, the test server) with the *.localhost names
 # of a local stack. Both speak plain HTTP, as behind the tunnel, on free loopback ports.
@@ -150,6 +151,16 @@ reply="$(headers "$prod" example.test /_astro/none.0a1b2c3d.css)"
 check "example.test/_astro/… missing is a 404 nobody keeps" "$(both "$(status_is "$reply" 404)" "$(all "$reply" 'cache-control: no-store')")"
 reply="$(headers "$prod" example.test /)"
 check "example.test/ is revalidated each time" "$(both "$(status_is "$reply" 200)" "$(all "$reply" 'cache-control: no-cache')")"
+
+# Search engines: only the production landing page is for them.
+noindex='x-robots-tag: noindex, nofollow'
+for host in api.example.test app.example.test admin.example.test; do
+  check "$host is not for search engines" "$(all "$(headers "$prod" "$host" /)" "$noindex")"
+done
+check "the production landing page may be indexed" "$(none "$(headers "$prod" example.test /)" x-robots-tag)"
+for host in localhost app.localhost admin.localhost landing.localhost; do
+  check "$host (test server) is not for search engines" "$(all "$(headers "$test" "$host" /)" "$noindex")"
+done
 
 [ "$failures" -eq 0 ] || { echo "$failures check(s) failed"; exit 1; }
 echo "caddy checks ok"
