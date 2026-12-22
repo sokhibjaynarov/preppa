@@ -67,8 +67,6 @@ function deliverySummary(terms: DeliveryTerms): string {
 function DeliveryRow() {
   const navigation = useNavigation()
   const terms = useDeliveryTerms()
-  // Shown once the terms answered (or failed): the row names the current way from the start.
-  if (terms.isPending) return null
   return (
     <List>
       <RowButton
@@ -202,11 +200,15 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
 /** Sozlamalar (SPEC "Oshpaz paneli" 10). */
 export function SettingsScreen() {
   const settings = useSettings()
+  // The delivery row is part of the form: arriving later, it would push the fields below it away from under a finger.
+  const terms = useDeliveryTerms()
+  // `isFetched`, not `isPending`: the row's own mount asks a failed question again, which must not take the form away.
+  const waiting = settings.isPending || !terms.isFetched
   return (
     <Screen title={t('settingsTitle')}>
-      {settings.isPending && <Loading />}
+      {waiting && <Loading />}
       <ErrorText error={settings.error} onRetry={() => void settings.refetch()} />
-      {settings.data && <SettingsForm settings={settings.data} />}
+      {!waiting && settings.data && <SettingsForm settings={settings.data} />}
     </Screen>
   )
 }

@@ -1,6 +1,6 @@
 import { buttonClass, listClass, rowButtonClass } from '../../ui/helpers.ts'
 import { t } from '../../i18n/index.ts'
-import { Empty, ErrorText, Loading, Screen, Section } from '../../ui/ui.tsx'
+import { Button, Empty, ErrorText, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { useImpersonation } from '../impersonation.ts'
 import { useGroupLink, useGroups } from '../queries.ts'
 import { useNavigation } from '../routes.ts'
@@ -20,6 +20,12 @@ export function GroupsScreen() {
     <Screen title={t('groupsNav')}>
       {!impersonating && (
         <Section>
+          {/* The button's place is kept until the link arrives, or the groups below would move. */}
+          {link.isPending && (
+            <Button variant="primary" block disabled>
+              {t('groupLink')}
+            </Button>
+          )}
           {link.data && (
             <a className={buttonClass('primary', true)} href={link.data.link} target="_blank" rel="noreferrer">
               {t('groupLink')}

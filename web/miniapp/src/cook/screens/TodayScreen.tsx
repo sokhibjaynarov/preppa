@@ -167,27 +167,30 @@ export function TodayScreen() {
   const navigation = useNavigation()
   const noMenu = today.data !== undefined && !today.data.menu && !today.data.next
   const catalog = useDishCatalog(noMenu)
+  // Everything at once: an answer that came later would push a button away from under a finger (the start card above
+  // them all, the "Yangi menyu" card above the other days' menus).
+  const waiting = today.isPending || !start.isFetched || (noMenu && !catalog.active.isFetched)
+  const data = waiting ? undefined : today.data
 
   return (
     <Screen title={t('tabToday')}>
-      {today.data?.date && <p className="-mt-3 mb-3 text-sm text-tg-hint">{date(today.data.date)}</p>}
-      {start.data && <StartCard start={start.data} />}
-      {today.isPending && <Loading />}
+      {data?.date && <p className="-mt-3 mb-3 text-sm text-tg-hint">{date(data.date)}</p>}
+      {!waiting && start.data && <StartCard start={start.data} />}
+      {waiting && <Loading />}
       <ErrorText error={today.error} onRetry={() => void today.refetch()} />
-      {today.data && !today.data.menu && today.data.next && <UpcomingToday next={today.data.next} today={today.data.date} />}
-      {noMenu && catalog.active.isPending && <Loading />}
-      {noMenu && <ErrorText error={catalog.active.error} onRetry={() => void catalog.active.refetch()} />}
-      {noMenu && catalog.none && <NoDishesState allArchived={catalog.allArchived} />}
-      {noMenu && catalog.active.data && catalog.active.data.length > 0 && (
+      {data && !data.menu && data.next && <UpcomingToday next={data.next} today={data.date} />}
+      {!waiting && noMenu && <ErrorText error={catalog.active.error} onRetry={() => void catalog.active.refetch()} />}
+      {!waiting && noMenu && catalog.none && <NoDishesState allArchived={catalog.allArchived} />}
+      {!waiting && noMenu && catalog.active.data && catalog.active.data.length > 0 && (
         <Section>
           <p className="mb-3 text-center text-tg-hint">{t('noMenuYet')}</p>
           <Button variant="primary" block onClick={() => navigation.push({ name: 'menu-new' })}>{t('newMenu')}</Button>
         </Section>
       )}
-      {today.data && today.data.stillOpen.length > 0 && <MenuCards title={t('stillOpenMenus')} menus={today.data.stillOpen} today={today.data.date} />}
-      {today.data?.menu && <MenuToday today={today.data} />}
+      {data && data.stillOpen.length > 0 && <MenuCards title={t('stillOpenMenus')} menus={data.stillOpen} today={data.date} />}
+      {data?.menu && <MenuToday today={data} />}
       {/* Without a menu today the nearest later one is the card above: the list holds the rest. */}
-      {today.data && upcoming(today.data).length > 0 && <MenuCards title={t('upcomingMenus')} menus={upcoming(today.data)} today={today.data.date} />}
+      {data && upcoming(data).length > 0 && <MenuCards title={t('upcomingMenus')} menus={upcoming(data)} today={data.date} />}
     </Screen>
   )
 }

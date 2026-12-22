@@ -123,9 +123,12 @@ export function DishesScreen() {
       {part === 'dishes' && dishes.data && dishes.data.length > 0 && <DishRows dishes={dishes.data} />}
       {part === 'sets' && sets.data && sets.data.length > 0 && <SetRows sets={sets.data} />}
       {part === 'bonuses' && bonuses.data && bonuses.data.length > 0 && <BonusRows bonuses={bonuses.data} />}
-      <Button variant="link" onClick={() => setArchived(!archived)}>
-        {archived ? t('showActive') : t('showArchived')}
-      </Button>
+      {/* Only once the list above has its size: the link would move away from under a finger. */}
+      {!query.isPending && (
+        <Button variant="link" onClick={() => setArchived(!archived)}>
+          {archived ? t('showActive') : t('showArchived')}
+        </Button>
+      )}
     </Screen>
   )
 }

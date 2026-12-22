@@ -42,20 +42,25 @@ export function CustomersScreen() {
           <Stat value={all.length} label={t('customersStatAll')} />
         </Hero>
       )}
-      <Field label={t('customersSearch')} type="search" value={query} onChange={(event) => setQuery(event.target.value)} autoComplete="off" />
-      <div role="group" aria-label={t('customersFilters')} className="mb-3 grid grid-cols-3 gap-2">
-        {chips.map((chip) => (
-          <button
-            key={chip.value}
-            type="button"
-            aria-pressed={filter === chip.value}
-            onClick={() => setFilter(chip.value)}
-            className="min-h-11 min-w-0 rounded-full bg-tg-section px-2 text-sm font-semibold whitespace-nowrap aria-pressed:bg-tg-text aria-pressed:text-tg-bg"
-          >
-            {chip.label} <span className="tabular-nums opacity-70">{chip.count}</span>
-          </button>
-        ))}
-      </div>
+      {/* With the sum above them, not before it: a chip must not move away from under a finger. */}
+      {!customers.isPending && (
+        <>
+          <Field label={t('customersSearch')} type="search" value={query} onChange={(event) => setQuery(event.target.value)} autoComplete="off" />
+          <div role="group" aria-label={t('customersFilters')} className="mb-3 grid grid-cols-3 gap-2">
+            {chips.map((chip) => (
+              <button
+                key={chip.value}
+                type="button"
+                aria-pressed={filter === chip.value}
+                onClick={() => setFilter(chip.value)}
+                className="min-h-11 min-w-0 rounded-full bg-tg-section px-2 text-sm font-semibold whitespace-nowrap aria-pressed:bg-tg-text aria-pressed:text-tg-bg"
+              >
+                {chip.label} <span className="tabular-nums opacity-70">{chip.count}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       {customers.isPending && <Loading />}
       <ErrorText error={customers.error} onRetry={() => void customers.refetch()} />
       {customers.data && shown.length === 0 && (

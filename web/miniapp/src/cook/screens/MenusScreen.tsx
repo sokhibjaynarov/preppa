@@ -43,7 +43,6 @@ export function MenusScreen() {
       {catalog.none && <NoDishesState allArchived={catalog.allArchived} />}
       {catalog.active.data && catalog.active.data.length > 0 && (
         <Section>
-          {menus.data && menus.data.length === 0 && <p className="mb-3 text-center text-tg-hint">{t('menusEmpty')}</p>}
           {/* Stacked, both the full width of the card, the same height and radius: a content-wide second button looked off. */}
           <div className="mb-3 grid gap-2">
             <Button variant="primary" block onClick={() => copy.mutate(undefined)} busy={copy.isPending}>
@@ -53,6 +52,8 @@ export function MenusScreen() {
               {t('newMenu')}
             </Button>
           </div>
+          {/* Below the buttons: the list may answer later, and nothing above them may move under a finger. */}
+          {menus.data && menus.data.length === 0 && <p className="mb-3 text-center text-tg-hint">{t('menusEmpty')}</p>}
           {copy.error instanceof ApiError && copy.error.code === 'no_previous_menu' ? (
             <p role="alert">{t('code_no_previous_menu')}</p>
           ) : existing ? (
@@ -66,7 +67,8 @@ export function MenusScreen() {
       )}
       {menus.isPending && <Loading />}
       <ErrorText error={menus.error} onRetry={() => void menus.refetch()} />
-      {menus.data && menus.data.length > 0 && (
+      {/* After the card above has its place, or its arrival would push the rows down. */}
+      {!catalog.active.isPending && menus.data && menus.data.length > 0 && (
         <List>
           {menus.data.map((menu) => (
             <RowButton
