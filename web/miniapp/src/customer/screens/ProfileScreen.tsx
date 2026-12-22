@@ -1,5 +1,6 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { refusedWith } from '../../api/client.ts'
 import type * as Api from '../../api/contract.generated.ts'
 import type { CustomerAddress, CustomerMe, CustomerProfilePatch } from '../../api/customerTypes.ts'
 import type { Language } from '../../api/types.ts'
@@ -7,10 +8,12 @@ import { useSave } from '../../api/useSave.ts'
 import { languages, t } from '../../i18n/index.ts'
 import { addressDetails, addressTitle } from '../../ui/address.ts'
 import { StatusPill } from '../../ui/display.tsx'
-import { Button, Check, Confirm, Field, Loading, Screen, Section, Select, Status } from '../../ui/ui.tsx'
+import { useSwapFocus } from '../../ui/focus.ts'
+import { StillOpen } from '../../ui/StillOpen.tsx'
+import { Button, Check, Confirm, Field, Loading, Question, Screen, Section, Select, Status } from '../../ui/ui.tsx'
 import { customerKeys, useCustomerAddresses, useMe } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
-import { CustomerError, LoadError } from '../ui.tsx'
+import { CustomerError, LoadError, PrivacyPolicy } from '../ui.tsx'
 
 /**
  * "Manzillarim": the customer's own addresses (add, edit, deactivate) and the shared ones they may use (their default
@@ -76,6 +79,58 @@ function DeactivateAddress({ address, onConfirm, busy }: { address: CustomerAddr
   )
 }
 
+/**
+ * "Ma'lumotlarimni o'chirish" is for every cook at once, so the question names them. The server is asked at each press:
+ * while something is open with a cook, that stands under the button instead of the question.
+ */
+function ForgetMe() {
+  const { api, onForgotten } = useCustomerSession()
+  const asked = useMutation({ mutationFn: () => api.get<Api.ForgetState>('/api/customer/forget') })
+  const forget = useSave(() => api.post('/api/customer/forget'), [], onForgotten)
+  // Something opened after the question was asked: the refusal brings the same list.
+  const refusal = refusedWith(forget.error, 'forget_blocked') ? (forget.error.body as Api.ForgetState) : null
+  const state = refusal ?? asked.data
+  const asking = state?.blockers.length === 0
+  const { opener, inside } = useSwapFocus<HTMLButtonElement>(asking)
+  const close = () => {
+    // "Yo'q" after "Ha" is too late: the request is on its way.
+    if (forget.isPending) return
+    asked.reset()
+    forget.reset()
+  }
+
+  return (
+    <>
+      {asking ? (
+        <Question
+          label={t('forgetMe')}
+          hint={`${state.cooks.length ? t('forgetMeCooks', { cooks: state.cooks.join(', ') }) : `${t('forgetMe')}?`} ${t('forgetMeHint')}`}
+          confirmLabel={t('custDeactivateConfirm')}
+          onConfirm={() => forget.mutate(undefined)}
+          onCancel={close}
+          busy={forget.isPending}
+          danger
+          safe={inside}
+        />
+      ) : (
+        <Button
+          ref={opener}
+          variant="danger-link"
+          onClick={() => {
+            close()
+            asked.mutate()
+          }}
+          busy={asked.isPending}
+        >
+          {t('forgetMe')}
+        </Button>
+      )}
+      {state && !asking && <StillOpen blockers={state.blockers} />}
+      <CustomerError error={asked.error ?? (refusal ? null : forget.error)} />
+    </>
+  )
+}
+
 function ProfileForm({ me }: { me: CustomerMe }) {
   const { api, preview, changeLanguage } = useCustomerSession()
   const client = useQueryClient()
@@ -133,13 +188,14 @@ function ProfileForm({ me }: { me: CustomerMe }) {
       </Section>
       <Status text={saved && !save.isPending ? t('saved') : null} />
       <CustomerError error={save.error} />
+      <PrivacyPolicy />
+      {!preview && <ForgetMe />}
     </>
   )
 }
 
 /**
- * "Profil" (SPEC "Mijoz Mini App'i" 6): name, phone, address, language, deadline reminder, and the weekly debt reminder
- * when the cook sends it (step 15; the reminder text tells the customer to turn it off here).
+ * "Profil" (SPEC "Mijoz Mini App'i" 6): name, phone, address, language, deadline reminder, and at the end erasing their data.
  */
 export function ProfileScreen() {
   const me = useMe()

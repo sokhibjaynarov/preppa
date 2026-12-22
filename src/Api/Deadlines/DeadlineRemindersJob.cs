@@ -7,6 +7,7 @@ using Preppa.Domain.Menus;
 using Preppa.Domain.Orders;
 using Preppa.Infrastructure.Persistence;
 using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Users;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.ReplyMarkups;
 
@@ -139,6 +140,7 @@ public sealed class DeadlineRemindersJob(IServiceScopeFactory scopes, TimeProvid
 
         var deadline = await db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
             .Where(menu => menu.Id == menuId).Select(menu => menu.DeadlineAt).SingleAsync(cancellationToken);
+        await ForgottenCustomers.HoldRemindedAsync(db, cookId, cancellationToken);
         var orders = db.Orders.IgnoreQueryFilters([TenantFilter.Name]);
         var customers = await db.CookCustomers.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking()
             .Where(profile => profile.CookId == cookId && profile.RemindersEnabled && profile.CanMessage

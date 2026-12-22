@@ -507,6 +507,18 @@ public sealed class ConstraintTests(PostgresFixture fixture)
             "ck_users_telegram_or_phone");
     }
 
+    /// <summary>Somebody whose data was erased has neither, and several of them do not collide.</summary>
+    [Fact]
+    public async Task Users_DeletedWithNeitherTelegramIdNorPhone_AreAccepted()
+    {
+        await using var db = fixture.CreateContext(cookId: null);
+        db.Users.AddRange(
+            new User { FirstName = ForgottenCustomer.Blank, DeletedAt = DateTimeOffset.UtcNow },
+            new User { FirstName = ForgottenCustomer.Name(Language.Uz), DeletedAt = DateTimeOffset.UtcNow });
+
+        await db.SaveChangesAsync(Ct);
+    }
+
     [Fact]
     public async Task Users_PhoneNotE164_IsRejected()
     {

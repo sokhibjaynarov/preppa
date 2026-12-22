@@ -1,6 +1,8 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Preppa.Api.Auth;
+using Preppa.Api.Cooks;
 using Preppa.Domain.Cooks;
 using Preppa.Infrastructure.Persistence;
 
@@ -22,4 +24,11 @@ internal static class CustomerSession
 
     /// <summary>The cook's read-only "customer view" session (writes are refused by <see cref="TenantEndpointExtensions.RequireCustomerTenant"/>).</summary>
     public static bool IsPreview(ClaimsPrincipal user) => user.IsPreview();
+
+    /// <summary>
+    /// The person had their data erased while this request was on its way: the same answer as their next request gets
+    /// (<see cref="AdminTokenRevalidation"/>).
+    /// </summary>
+    public static ProblemHttpResult Ended() =>
+        CookProblems.Problem(StatusCodes.Status401Unauthorized, "session_ended", "The customer's data was erased; sign in again.");
 }

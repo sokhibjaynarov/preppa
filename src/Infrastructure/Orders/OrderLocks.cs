@@ -2,14 +2,16 @@ using Microsoft.EntityFrameworkCore;
 using Preppa.Domain.Menus;
 using Preppa.Domain.Orders;
 using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Users;
 
 namespace Preppa.Infrastructure.Orders;
 
 /// <summary>
 /// The locks of everything that writes an order (<see cref="OrderPlacement"/>, <see cref="OrderChanges"/>,
 /// <see cref="OrderCancellation"/>, <see cref="OrderHandOver"/>), with the checks made under them.
-/// Locks are always taken menu first (FOR SHARE), then order (FOR UPDATE), then menu items in id order,
-/// so closing a menu (FOR UPDATE on the menu) waits for in-flight orders and nothing deadlocks.
+/// Locks are always taken customer first (<see cref="CustomerLock"/>), then menu (FOR SHARE), then order (FOR UPDATE), then
+/// menu items in id order, so closing a menu (FOR UPDATE on the menu) and erasing a customer wait for in-flight orders and
+/// nothing deadlocks.
 /// </summary>
 internal static class OrderLocks
 {
@@ -68,6 +70,10 @@ internal static class OrderLocks
         await db.Database.ExecuteSqlAsync(
             $"SELECT 1 FROM orders WHERE id = {orderId} AND cook_id = {cookId} FOR UPDATE", cancellationToken);
         var order = await db.Orders.FirstAsync(row => row.Id == orderId, cancellationToken);
+        if (await ForgottenCustomers.IsForgottenAsync(db, order.CookCustomerId, cancellationToken))
+        {
+            return (null, null, OrderError.CustomerForgotten);
+        }
 
         if (order.Status == OrderStatus.Cancelled && allowCancelled)
         {

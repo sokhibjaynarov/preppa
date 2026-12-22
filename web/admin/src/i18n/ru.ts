@@ -590,6 +590,7 @@ export const ru: Record<MessageKey, string> = {
   'audit.action.courier_payment_rejected': 'Наличные курьера отклонены',
   'audit.action.courier_payment_dropped': 'Наличные курьера сняты (заказ отменён)',
   'audit.action.credit_limit_changed': 'Изменён кредитный лимит',
+  'audit.action.customer.forgotten': 'Данные клиента удалены',
   'audit.action.customer.profile_merged': 'Профили клиента объединены',
   'audit.action.impersonation.start': 'Вход от имени повара начат',
   'audit.action.impersonation.end': 'Вход от имени повара завершён',

@@ -1,7 +1,9 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Preppa.Domain.Platform;
 using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
 namespace Preppa.Infrastructure.Telegram.Bots;
 
@@ -27,11 +29,16 @@ public sealed class BotErrorRecorder(IServiceScopeFactory scopes, TimeProvider t
         {
             await using var scope = scopes.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
+
+            // A private chat is named only while its person is somebody we know: the call may have been on its way when they
+            // had their data erased.
+            var isNobodys = chatId > 0
+                && !await db.Users.IgnoreQueryFilters([TenantFilter.Name]).AnyAsync(user => user.TelegramUserId == chatId, CancellationToken.None);
             db.BotErrors.Add(new BotError
             {
                 CookId = bot.CookId,
                 BotId = bot.BotId,
-                ChatId = chatId,
+                ChatId = isNobodys ? null : chatId,
                 Method = method,
                 ErrorCode = errorCode,
                 Description = description is { Length: > MaxDescriptionLength } ? description[..MaxDescriptionLength] : description,

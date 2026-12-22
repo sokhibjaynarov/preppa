@@ -6,6 +6,7 @@ using Preppa.Domain.Finance;
 using Preppa.Domain.Menus;
 using Preppa.Domain.Orders;
 using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Users;
 
 namespace Preppa.Infrastructure.Orders;
 
@@ -47,6 +48,7 @@ public sealed class OrderPlacement(PreppaDbContext db, TimeProvider clock)
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         try
         {
+            await CustomerLock.TakeAsync(db, request.CookCustomerId, cancellationToken);
             var menu = await OrderLocks.LockMenuAsync(db, request.MenuId, cookId, cancellationToken);
             var late = request.AllowClosedMenu && menu?.Status == MenuStatus.Closed;
             if (!late && OrderLocks.CheckMenu(menu, clock) is { } menuError)
@@ -64,6 +66,11 @@ public sealed class OrderPlacement(PreppaDbContext db, TimeProvider clock)
             if (customer is null)
             {
                 return OrderResult.Fail(OrderError.CustomerNotFound);
+            }
+
+            if (await ForgottenCustomers.IsForgottenAsync(db, customer.Id, cancellationToken))
+            {
+                return OrderResult.Fail(OrderError.CustomerForgotten);
             }
 
             Address? address = null;

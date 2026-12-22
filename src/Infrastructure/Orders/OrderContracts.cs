@@ -1,6 +1,7 @@
 using Preppa.Domain;
 using Preppa.Domain.Delivery;
 using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Users;
 
 namespace Preppa.Infrastructure.Orders;
 
@@ -78,6 +79,9 @@ public enum OrderError
     /// <summary>The menu closed too long ago for the cook to add, change or cancel its orders (<see cref="OrderChangeRules"/>).</summary>
     MenuFinished,
     CustomerNotFound,
+
+    /// <summary>The customer's data was erased (<see cref="CustomerEraser"/>): their orders are only history.</summary>
+    CustomerForgotten,
     AddressNotFound,
     ItemNotOnMenu,
 

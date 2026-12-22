@@ -100,6 +100,8 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
             $"/api/cook/customers/{v.PhoneCustomerId}/addresses/{v.PersonalAddressId}", Body(new { name = "Uy", addressText = "Hijacked" }), Ct)),
         ["POST /api/cook/customers/{id:long}/addresses/{addressId:long}/deactivate"] = new(Expect.NotFound, (c, v) => c.PostAsync(
             $"/api/cook/customers/{v.PhoneCustomerId}/addresses/{v.PersonalAddressId}/deactivate", Body(new { }), Ct)),
+        ["POST /api/cook/customers/{id:long}/forget"] = new(Expect.NotFound, (c, v) => c.PostAsync(
+            $"/api/cook/customers/{v.PhoneCustomerId}/forget", Body(new { }), Ct)),
 
         // Dishes.
         ["GET /api/cook/dishes/"] = new(Expect.NoVictimData, (c, _) => c.GetAsync("/api/cook/dishes?archived=true", Ct)),

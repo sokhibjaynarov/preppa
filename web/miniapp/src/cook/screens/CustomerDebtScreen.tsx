@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { refusedWith } from '../../api/client.ts'
+import type * as Api from '../../api/contract.generated.ts'
 import type { CustomerDebtDetail, PaymentRecorded, PaymentRequest } from '../../api/types.ts'
 import { dateTime, money } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
@@ -11,6 +12,7 @@ import { Hero, Stat } from '../../ui/display.tsx'
 import { shortDate } from '../customerFormat.ts'
 import { errorText, toNumber } from '../../ui/helpers.ts'
 import { List, Row } from '../../ui/list.tsx'
+import { StillOpen } from '../../ui/StillOpen.tsx'
 import { Alert, Button, Confirm, ErrorText, Field, InlineRow, LoadError, Loading, Screen, Section, Segmented, Status } from '../../ui/ui.tsx'
 import { useImpersonation } from '../impersonation.ts'
 import { keys, useCustomerDebt, useSave } from '../queries.ts'
@@ -177,7 +179,8 @@ function PaymentForm({ detail }: { detail: CustomerDebtDetail }) {
 const methodKey = (method: string): MessageKey | null => (method === 'cash' ? 'pay_cash' : method === 'card' ? 'pay_card' : null)
 
 /**
- * The customer card (SPEC "Oshpaz paneli" 8): the unpaid sum, unpaid orders, payment, personal addresses, payments.
+ * The customer card (SPEC "Oshpaz paneli" 8): the unpaid sum, unpaid orders, payment, personal addresses, payments, and at
+ * the end erasing a phone customer's data.
  */
 export function CustomerDebtScreen({ id }: { id: number }) {
   const card = useCustomerDebt(id)
@@ -246,9 +249,42 @@ export function CustomerDebtScreen({ id }: { id: number }) {
               })}
             </List>
           )}
+          <ForgetCustomer detail={detail} />
         </>
       )}
     </Screen>
+  )
+}
+
+/**
+ * The cook erases the data of a phone customer; a Telegram customer does it themselves, at every cook at once. Not offered
+ * to an admin acting as the cook, whom the server refuses.
+ */
+function ForgetCustomer({ detail }: { detail: CustomerDebtDetail }) {
+  const api = useApi()
+  const navigation = useNavigation()
+  const impersonating = useImpersonation() !== null
+  // Without the card's own key: it would be read once more, and is gone.
+  const forget = useSave(() => api.post(`/api/cook/customers/${detail.id}/forget`), [keys.customers], navigation.back, { done: 'forgetCustomerDone' })
+
+  if (impersonating) return null
+  if (!detail.managedByCook) return <p className="text-sm text-tg-hint">{t('code_customer_has_telegram')}</p>
+  return (
+    <>
+      <Confirm
+        label={t('forgetCustomer')}
+        compactLabel={t('forgetCustomer')}
+        hint={t('forgetCustomerHint')}
+        confirmLabel={t('removeAddressConfirm')}
+        onConfirm={() => forget.mutate(undefined)}
+        busy={forget.isPending}
+      />
+      {refusedWith(forget.error, 'forget_blocked') ? (
+        <StillOpen ofCook blockers={(forget.error.body as Api.ForgetState).blockers} />
+      ) : (
+        <ErrorText error={forget.error} />
+      )}
+    </>
   )
 }
 

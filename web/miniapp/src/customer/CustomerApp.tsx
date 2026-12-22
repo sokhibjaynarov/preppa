@@ -92,10 +92,11 @@ type Props = {
   /** The cook's read-only view of their own Mini App. */
   preview?: boolean
   onExitPreview?: () => void
+  onForgotten?: () => void
 }
 
 /** The customer's Mini App (SPEC "Mijoz Mini App'i"): today's menu, cart and order, my orders and balance, profile. */
-export function CustomerApp({ api, launch, botId, preview = false, onExitPreview }: Props) {
+export function CustomerApp({ api, launch, botId, preview = false, onExitPreview, onForgotten }: Props) {
   const [stack, setStack] = useState<CustomerRoute[]>(() =>
     launch.page === 'orders'
       ? [{ name: 'orders' }]
@@ -130,8 +131,9 @@ export function CustomerApp({ api, launch, botId, preview = false, onExitPreview
         setLanguage(next)
         setLanguageState(next)
       },
+      onForgotten,
     }),
-    [api, launch, preview, carts],
+    [api, launch, preview, carts, onForgotten],
   )
 
   useEffect(() => {

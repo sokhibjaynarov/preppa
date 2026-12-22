@@ -58,7 +58,11 @@ public static class CustomerProfileEndpoints
             return CookProblems.Conflict("phone_not_verified", "Share your phone with the cook's bot first.");
         }
 
-        var merge = await merger.MergeAsync(user.GetUserId(), phone, user.GetCookId(), cancellationToken, createProfile: true);
+        if (await merger.MergeAsync(user.GetUserId(), phone, user.GetCookId(), cancellationToken, createProfile: true) is not { } merge)
+        {
+            return CustomerSession.Ended();
+        }
+
         var profile = (await CustomerSession.ProfileAsync(db, user, cancellationToken))!;
         var body = await ProfileResponseAsync(db, profile, cancellationToken);
         return merge.Created ? TypedResults.Created("/api/customer/me", body) : TypedResults.Ok(body);
@@ -68,6 +72,13 @@ public static class CustomerProfileEndpoints
         CustomerProfilePatch request, ClaimsPrincipal user, PreppaDbContext db, GroupRefs groupRefs, ImageUrls urls,
         CancellationToken cancellationToken)
     {
+        // A name sent while its owner's data is being erased must not come back after it.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (!await ForgottenCustomers.HoldPersonAsync(db, user.GetUserId(), cancellationToken))
+        {
+            return CustomerSession.Ended();
+        }
+
         var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
         if (profile is null)
         {
@@ -104,6 +115,7 @@ public static class CustomerProfileEndpoints
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return TypedResults.Ok(await LoadMeAsync(db, user, urls, cancellationToken));
     }
 
@@ -111,15 +123,11 @@ public static class CustomerProfileEndpoints
     private static async Task<Results<NoContent, ProblemHttpResult>> WriteAccessAsync(
         ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken)
     {
-        var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
-        if (profile is null)
-        {
-            return ProfileRequired();
-        }
-
-        profile.CanMessage = true;
-        await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.NoContent();
+        // Only while the profile is still this person's: an erasure moves it to nobody, who is never written to.
+        var userId = user.GetUserId();
+        var updated = await db.CookCustomers.Where(profile => profile.UserId == userId)
+            .ExecuteUpdateAsync(set => set.SetProperty(profile => profile.CanMessage, true), cancellationToken);
+        return updated == 0 ? ProfileRequired() : TypedResults.NoContent();
     }
 
     internal static ProblemHttpResult ProfileRequired() =>

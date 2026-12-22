@@ -10,6 +10,10 @@ COPY web/miniapp/package.json web/miniapp/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY web/miniapp/ ./
 COPY web/scripts/ ../scripts/
+# The customer's link to the privacy policy: only when the landing below publishes it, that is with an operator.
+ARG LANDING_SITE_URL=""
+ARG LANDING_LEGAL_OPERATOR=""
+ENV VITE_PRIVACY_URL=${LANDING_LEGAL_OPERATOR:+$LANDING_SITE_URL/privacy/}
 # Also checks the bundle size budget (scripts/bundle-size.mjs).
 RUN npm run build
 

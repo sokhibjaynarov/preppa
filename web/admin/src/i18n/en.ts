@@ -590,6 +590,7 @@ export const en: Record<MessageKey, string> = {
   'audit.action.courier_payment_rejected': 'Courier cash rejected',
   'audit.action.courier_payment_dropped': 'Courier cash dropped (order cancelled)',
   'audit.action.credit_limit_changed': 'Credit limit changed',
+  'audit.action.customer.forgotten': 'Customer data deleted',
   'audit.action.customer.profile_merged': 'Customer profiles merged',
   'audit.action.impersonation.start': 'Acting as cook started',
   'audit.action.impersonation.end': 'Acting as cook ended',

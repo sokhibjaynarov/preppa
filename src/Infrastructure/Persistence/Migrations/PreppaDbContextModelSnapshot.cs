@@ -3377,7 +3377,7 @@ namespace Preppa.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_users_phone_e164", "phone ~ '^\\+[1-9][0-9]{7,14}$'");
 
-                            t.HasCheckConstraint("ck_users_telegram_or_phone", "telegram_user_id IS NOT NULL OR phone IS NOT NULL");
+                            t.HasCheckConstraint("ck_users_telegram_or_phone", "telegram_user_id IS NOT NULL OR phone IS NOT NULL OR deleted_at IS NOT NULL");
                         });
                 });
 

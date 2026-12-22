@@ -225,6 +225,11 @@ export function shareTelegramLink(url: string): boolean {
   return attempt(() => openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(url)}`))
 }
 
+/** Closes the Mini App; outside Telegram nothing happens. */
+export function closeMiniApp(): void {
+  attempt(() => miniApp.close())
+}
+
 /** Opens a web page outside the Mini App (Telegram's in-app browser); a new tab outside Telegram. */
 export function openExternalLink(url: string): boolean {
   if (attempt(() => openLink(url))) return true

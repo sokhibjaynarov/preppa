@@ -766,6 +766,20 @@ export type DishTotal = {
   qty: number
 }
 
+export type ForgetBlocker = {
+  amount: number | null
+  cook: string
+  date: string | null // date
+  kind: ForgetBlockerKind
+}
+
+export type ForgetBlockerKind = 'courier_cash' | 'order' | 'receipt' | 'unpaid'
+
+export type ForgetState = {
+  blockers: ForgetBlocker[]
+  cooks: string[]
+}
+
 export type GroupBotStatus = 'administrator' | 'kicked' | 'left' | 'member' | 'restricted'
 
 export type GroupLinkResponse = {

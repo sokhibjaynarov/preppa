@@ -105,6 +105,15 @@ describe('a session that renews itself after a 401', () => {
     expect(onOver).toHaveBeenCalledTimes(1)
   })
 
+  it('does not sign in again somebody whose data is erased: that would store them anew', async () => {
+    const { api, renewals, onOver } = setUp(() => Promise.resolve({ token: 'new' }), server(() => 'new', 'session_ended'))
+
+    await expect(api.get('/a')).rejects.toMatchObject({ status: 401, code: 'session_ended' })
+    expect(renewals).not.toHaveBeenCalled()
+    expect(onOver).toHaveBeenCalledTimes(1)
+    expect(onOver.mock.calls[0]![0].code).toBe('session_ended')
+  })
+
   it.each([403, 404, 409, 429, 500])('leaves a %s alone', async (status) => {
     const { api, renewals } = setUp(() => Promise.resolve({ token: 'new' }), vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status }))))
     await expect(api.get('/a')).rejects.toMatchObject({ status })

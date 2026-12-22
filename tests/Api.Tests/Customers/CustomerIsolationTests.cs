@@ -92,6 +92,10 @@ public sealed partial class CustomerIsolationTests(ApiPostgresFixture fixture)
         ["GET /api/customer/orders/{id:long}/receipts/{receiptId:long}/image"] = new(Expect.NotFound, (client, victim, _) => client.GetAsync(
             $"/api/customer/orders/{victim.OrderId}/receipts/{victim.ReceiptId}/image", Ct)),
         ["GET /api/customer/balance"] = new(Expect.NoVictimData, (client, _, _) => client.GetAsync("/api/customer/balance", Ct)),
+        ["GET /api/customer/forget"] = new(Expect.NoVictimData, (client, _, _) => client.GetAsync("/api/customer/forget", Ct)),
+
+        // Last: it could end the attacker's own session.
+        ["POST /api/customer/forget"] = new(Expect.NoVictimData, (client, _, _) => client.PostAsJsonAsync("/api/customer/forget", new { }, Ct)),
     };
 
     [Fact]

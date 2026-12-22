@@ -2480,6 +2480,26 @@
         }
       }
     },
+    "/api/cook/customers/{id}/forget": {
+      "post": {
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/cook/customers/{id}/payments": {
       "post": {
         "parameters": [
@@ -4436,6 +4456,29 @@
               }
             },
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/customer/forget": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForgetState"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "responses": {
+          "204": {
+            "description": "No Content"
           }
         }
       }
@@ -10157,6 +10200,67 @@
               "string"
             ],
             "format": "date-time"
+          }
+        }
+      },
+      "ForgetBlocker": {
+        "type": "object",
+        "required": [
+          "amount",
+          "cook",
+          "date",
+          "kind"
+        ],
+        "properties": {
+          "amount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "cook": {
+            "type": "string"
+          },
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ForgetBlockerKind"
+          }
+        }
+      },
+      "ForgetBlockerKind": {
+        "type": "string",
+        "enum": [
+          "courier_cash",
+          "order",
+          "receipt",
+          "unpaid"
+        ]
+      },
+      "ForgetState": {
+        "type": "object",
+        "required": [
+          "blockers",
+          "cooks"
+        ],
+        "properties": {
+          "blockers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ForgetBlocker"
+            }
+          },
+          "cooks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

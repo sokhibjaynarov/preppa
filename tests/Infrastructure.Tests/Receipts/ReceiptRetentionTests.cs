@@ -135,22 +135,34 @@ public sealed class ReceiptRetentionTests(PostgresFixture fixture)
         Assert.False(_store.Objects.ContainsKey(key));
     }
 
+    /// <summary>An erasure that is rolled back keeps the receipts and queues none of their images.</summary>
     [Fact]
-    public async Task ForgetCustomer_DeletesEveryReceiptOfTheUser_Now()
+    public async Task Forget_DeletesEveryReceiptOfTheProfiles_InTheCallersTransaction()
     {
         var graph = await CookGraph.SeedAsync(fixture, Ct);
         var other = await CookGraph.SeedAsync(fixture, Ct);
-        var mine = await AddReceiptAsync(graph, TimeSpan.FromDays(1));
+        await AddReceiptAsync(graph, TimeSpan.FromDays(1));
+        var mine = await ReceiptKeysAsync(graph.CookId); // the graph's pending one and this
         var theirs = await ReceiptKeysAsync(other.CookId);
 
-        await using (var db = fixture.CreateContext(cookId: null))
+        await using var db = fixture.CreateContext(cookId: null);
+        await using (await db.Database.BeginTransactionAsync(Ct))
         {
-            Assert.Equal(2, await Retention(db).ForgetCustomerAsync(graph.CustomerUserId, Ct)); // the graph's pending one and mine
+            await ReceiptRetention.ForgetAsync(db, [graph.CookCustomerId], Ct);
+        }
+
+        Assert.Equal(2, mine.Count);
+        Assert.Equal(mine, await ReceiptKeysAsync(graph.CookId));
+        Assert.Empty(await QueueAsync(graph.CookId));
+
+        await using (var transaction = await db.Database.BeginTransactionAsync(Ct))
+        {
+            await ReceiptRetention.ForgetAsync(db, [graph.CookCustomerId], Ct);
+            await transaction.CommitAsync(Ct);
         }
 
         Assert.Empty(await ReceiptKeysAsync(graph.CookId));
-        Assert.Contains(mine, (await QueueAsync(graph.CookId)).Select(row => row.ObjectKey));
-        Assert.Equal(2, (await QueueAsync(graph.CookId)).Count);
+        Assert.Equal(mine.Order(), (await QueueAsync(graph.CookId)).Select(row => row.ObjectKey).Order());
         Assert.Equal(theirs, await ReceiptKeysAsync(other.CookId));
     }
 
