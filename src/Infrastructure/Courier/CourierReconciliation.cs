@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using Preppa.Domain.Delivery;
 using Preppa.Domain.Finance;
 using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Orders;
 using Preppa.Infrastructure.Persistence;
 
 namespace Preppa.Infrastructure.Courier;
@@ -23,22 +25,12 @@ public sealed class CourierReconciliation(PreppaDbContext db)
     {
         var links = await db.CourierLinks.AsNoTracking().Where(link => link.MenuId == menuId)
             .Select(link => new { link.Id, link.AddressIds }).ToListAsync(cancellationToken);
-        var ledger = db.LedgerEntries;
         var orders = await db.Orders.AsNoTracking()
-            // Pickup and taxi orders never ride with a courier (19-qadam).
-            .Where(order => order.MenuId == menuId && order.Status != OrderStatus.Cancelled && order.PaymentMethod == OrderPaymentMethod.Cash
-                && order.Fulfillment == OrderFulfillment.Delivery && order.AddressId != null)
-            .Select(order => new
-            {
-                order.Id,
-                AddressId = order.AddressId!.Value,
-                order.Total,
-                Paid = ledger.Where(entry => entry.OrderId == order.Id
-                        && (entry.Type == LedgerEntryType.Payment || entry.Type == LedgerEntryType.Refund))
-                    .Sum(entry => (long?)entry.Amount) ?? 0,
-            })
+            .Where(order => order.MenuId == menuId && order.PaymentMethod == OrderPaymentMethod.Cash)
+            .Where(CourierLinkRules.ByCourier)
             .ToListAsync(cancellationToken);
         var orderIds = orders.Select(order => order.Id).ToList();
+        var paid = await OrderLedger.PaidByOrderAsync(db.LedgerEntries, orderIds, cancellationToken);
         var payments = await db.Payments.AsNoTracking()
             .Where(payment => payment.OrderId != null && orderIds.Contains(payment.OrderId.Value) && payment.CourierLinkId != null)
             .Select(payment => new { payment.CourierLinkId, payment.OrderId, payment.Amount, payment.Status })
@@ -52,7 +44,7 @@ public sealed class CourierReconciliation(PreppaDbContext db)
             .ToDictionary(payment => payment.OrderId!.Value, payment => payment.CourierLinkId!.Value);
         var owner = orders.ToDictionary(order => order.Id, order => pendingLink.TryGetValue(order.Id, out var linkId)
             ? linkId
-            : links.Where(link => link.AddressIds is null || link.AddressIds.Contains(order.AddressId)).Select(link => (long?)link.Id).Max());
+            : links.Where(link => link.AddressIds is null || link.AddressIds.Contains(order.AddressId!.Value)).Select(link => (long?)link.Id).Max());
 
         var result = new Dictionary<long, CourierLinkTotals>();
         foreach (var link in links)
@@ -61,8 +53,8 @@ public sealed class CourierReconciliation(PreppaDbContext db)
             var linkPayments = payments.Where(payment => payment.CourierLinkId == link.Id).ToList();
             var pending = linkPayments.Where(payment => payment.Status == PaymentStatus.Pending).Sum(payment => payment.Amount);
             var confirmed = linkPayments.Where(payment => payment.Status == PaymentStatus.Confirmed).Sum(payment => payment.Amount);
-            var remaining = mine.Sum(order => Math.Max(0, order.Total - order.Paid));
-            var cookMarked = mine.Sum(order => Math.Max(0, order.Paid - courierConfirmed.GetValueOrDefault(order.Id)));
+            var remaining = mine.Sum(order => OrderDue.CashToCollect(order, paid.GetValueOrDefault(order.Id)));
+            var cookMarked = mine.Sum(order => Math.Max(0, paid.GetValueOrDefault(order.Id) - courierConfirmed.GetValueOrDefault(order.Id)));
             result[link.Id] = new CourierLinkTotals(link.Id, remaining + confirmed, pending + confirmed, pending, confirmed, cookMarked);
         }
 

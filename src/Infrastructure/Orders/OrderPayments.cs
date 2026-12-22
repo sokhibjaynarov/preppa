@@ -123,12 +123,7 @@ public sealed class OrderPayments(PreppaDbContext db, TimeProvider clock)
         }
 
         // Step 10: an order may already be paid in part (a payment by total amount); "To'landi" pays what is left.
-        var paidSoFar = await db.LedgerEntries
-            .Where(entry => entry.OrderId != null && ids.Contains(entry.OrderId.Value)
-                && (entry.Type == LedgerEntryType.Payment || entry.Type == LedgerEntryType.Refund))
-            .GroupBy(entry => entry.OrderId!.Value)
-            .Select(group => new { OrderId = group.Key, Sum = group.Sum(entry => entry.Amount) })
-            .ToDictionaryAsync(row => row.OrderId, row => row.Sum, cancellationToken);
+        var paidSoFar = await OrderLedger.PaidByOrderAsync(db.LedgerEntries, ids, cancellationToken);
 
         var paid = new List<long>();
         foreach (var order in orders)

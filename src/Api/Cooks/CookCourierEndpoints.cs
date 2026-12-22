@@ -43,9 +43,10 @@ public sealed record CookCourierLinkResponse(
 public sealed record CookCourierPaymentResponse(
     long Id, long OrderId, long AddressId, string CustomerName, long Amount, PaymentStatus Status, DateTimeOffset CreatedAt);
 
+/// <summary>A stop a link can take, with the orders a courier brings there (no taxi, no pickup).</summary>
 /// <param name="Title">A shared address's name; a personal one as "Aziza (Uy)", or only "Aziza" when <paramref name="Hidden"/>.</param>
 /// <param name="LinkId">The active link this stop is on; null: on none (a warning: no courier knows it).</param>
-/// <param name="Cash">Unpaid cash orders' total here.</param>
+/// <param name="Cash">What is still to be collected in cash on these orders.</param>
 /// <param name="Hidden">A personal address an admin acting as the cook may not see (step 14 plan decision 4).</param>
 public sealed record CookCourierAddressResponse(long Id, AddressKind Kind, string Title, int Orders, long Cash, long? LinkId, bool Hidden);
 
@@ -291,12 +292,13 @@ public static class CookCourierEndpoints
         }
 
         var active = links.Where(link => CourierLinkRules.State(link, now) == CourierLinkState.Active).ToList();
-        var addresses = data.AddressesInOrder.Select(address =>
+        var addresses = data.CourierStops.Select(address =>
         {
             var hidden = CookAddressView.Hides(address.Kind, viewer);
+            var here = data.CourierOrdersAt(address.Id).ToList();
             return new CookCourierAddressResponse(
                 address.Id, address.Kind, hidden ? address.ContactName ?? string.Empty : address.Title,
-                data.Orders.Count(order => order.AddressId == address.Id), data.CashFor(address.Id),
+                here.Count, here.Sum(order => order.CashToCollect),
                 active.FirstOrDefault(link => CourierLinkRules.CoversAddress(link, address.Id))?.Id, hidden);
         }).ToList();
         return new CookCourierLinksResponse(addresses, [.. links.Select(Link)]);

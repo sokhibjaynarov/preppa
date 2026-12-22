@@ -46,10 +46,9 @@ public sealed class CourierLinks(PreppaDbContext db, TimeProvider clock)
 {
     private long CookId => db.CurrentCookId ?? throw new InvalidOperationException("Courier links need the cook's tenant.");
 
-    /// <summary>The menu's addresses that have a live (not cancelled) order: what a link can cover.</summary>
+    /// <summary>The menu's addresses with an order that rides with a courier (<see cref="CourierLinkRules.ByCourier"/>): what a link can cover.</summary>
     public Task<List<long>> MenuAddressIdsAsync(long menuId, CancellationToken cancellationToken) =>
-        db.Orders.Where(order => order.MenuId == menuId && order.Status != OrderStatus.Cancelled
-                && order.Fulfillment == OrderFulfillment.Delivery && order.AddressId != null)
+        db.Orders.Where(order => order.MenuId == menuId).Where(CourierLinkRules.ByCourier)
             .Select(order => order.AddressId!.Value).Distinct().OrderBy(id => id).ToListAsync(cancellationToken);
 
     public async Task<CourierLinkResult> CreateAsync(

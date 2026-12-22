@@ -506,12 +506,7 @@ public static class CookOrderEndpoints
             .Join(db.CookCustomers, order => order.CookCustomerId, customer => customer.Id, (order, customer) => new { order, customer.User.FirstName, customer.User.Phone })
             .ToListAsync(cancellationToken);
         var itemsByOrder = await ItemsAsync(db, ids, cancellationToken);
-        var paid = await db.LedgerEntries.AsNoTracking()
-            .Where(entry => entry.OrderId != null && ids.Contains(entry.OrderId.Value)
-                && (entry.Type == LedgerEntryType.Payment || entry.Type == LedgerEntryType.Refund))
-            .GroupBy(entry => entry.OrderId!.Value)
-            .Select(group => new { OrderId = group.Key, Sum = group.Sum(entry => entry.Amount) })
-            .ToDictionaryAsync(row => row.OrderId, row => row.Sum, cancellationToken);
+        var paid = await OrderLedger.PaidByOrderAsync(db.LedgerEntries, ids, cancellationToken);
         var receipts = await db.PaymentReceipts.AsNoTracking().Where(receipt => ids.Contains(receipt.OrderId))
             .GroupBy(receipt => receipt.OrderId)
             .Select(group => group.OrderByDescending(receipt => receipt.Id)

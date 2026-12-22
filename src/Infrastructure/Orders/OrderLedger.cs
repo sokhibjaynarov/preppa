@@ -16,6 +16,17 @@ public static class OrderLedger
             .Where(entry => entry.OrderId == orderId && (entry.Type == LedgerEntryType.Payment || entry.Type == LedgerEntryType.Refund))
             .SumAsync(entry => entry.Amount, cancellationToken);
 
+    /// <summary><see cref="PaidAsync"/> for many orders at once: by order id, without the orders nothing was paid on.</summary>
+    /// <param name="entries">The ledger the caller may read: the tenant's, or a platform query with its cook id.</param>
+    public static Task<Dictionary<long, long>> PaidByOrderAsync(
+        IQueryable<LedgerEntry> entries, IReadOnlyCollection<long> orderIds, CancellationToken cancellationToken) =>
+        entries.AsNoTracking()
+            .Where(entry => entry.OrderId != null && orderIds.Contains(entry.OrderId.Value)
+                && (entry.Type == LedgerEntryType.Payment || entry.Type == LedgerEntryType.Refund))
+            .GroupBy(entry => entry.OrderId!.Value)
+            .Select(group => new { OrderId = group.Key, Paid = group.Sum(entry => entry.Amount) })
+            .ToDictionaryAsync(row => row.OrderId, row => row.Paid, cancellationToken);
+
     /// <summary>Charged for the order: its charge and post-close adjustments (negative: owed).</summary>
     public static Task<long> ChargedAsync(PreppaDbContext db, long orderId, CancellationToken cancellationToken) =>
         db.LedgerEntries
