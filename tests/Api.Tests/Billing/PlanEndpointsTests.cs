@@ -77,6 +77,24 @@ public sealed class PlanEndpointsTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
+    public async Task Edit_WithoutItsAuditRow_LeavesThePlanAsItWas()
+    {
+        var planId = await PlanAsync(Services, 100_000, 0);
+        using var owner = await AdminAsync(AdminRole.Owner);
+        var edit = new { name = NewName(), monthlyPrice = 170_000, perOrderPrice = 500, trialDays = 7, active = false };
+        var before = await WithDbAsync(Services, db => db.Plans.AsNoTracking().SingleAsync(row => row.Id == planId, Ct));
+
+        await using (await RefusedInserts.IntoAsync(Services, "audit_log", $"NEW.action = 'plan.update' AND NEW.entity_id = '{planId}'"))
+        {
+            await Assert.ThrowsAnyAsync<Exception>(async () => (await owner.PutAsJsonAsync($"/api/admin/plans/{planId}", edit, Ct)).EnsureSuccessStatusCode());
+        }
+
+        var after = await WithDbAsync(Services, db => db.Plans.AsNoTracking().SingleAsync(row => row.Id == planId, Ct));
+        Assert.Equal((before.Name, before.MonthlyPrice, before.PerOrderPrice, before.TrialDays, before.Active),
+            (after.Name, after.MonthlyPrice, after.PerOrderPrice, after.TrialDays, after.Active));
+    }
+
+    [Fact]
     public async Task Support_CannotCreateOrEdit_ButSeesTheList()
     {
         var planId = await PlanAsync(Services, 100_000, 0);

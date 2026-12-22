@@ -52,6 +52,28 @@ public sealed class JobsTests(ApiPostgresFixture fixture)
         Assert.Equal(TimeSpan.FromSeconds(5), Jobs.SchedulePollingInterval);
     }
 
+    /// <summary>A job an older release registered stays in Hangfire's storage: the start removes it (credit is gone).</summary>
+    [Fact]
+    public async Task Start_RemovesTheDebtReminderAnOlderReleaseRegistered()
+    {
+        var settings = new Dictionary<string, string?> { ["Jobs:Enabled"] = "true", ["Jobs:RunServer"] = "false" };
+        await using (var older = new ApiFactory(fixture.ConnectionString, settings))
+        {
+            older.Services.GetRequiredService<IRecurringJobManager>()
+                .AddOrUpdate<CleanupExpiredLinksJob>("debt-reminders", job => job.RunAsync(CancellationToken.None), Cron.Weekly());
+            using var storage = older.Services.GetRequiredService<JobStorage>().GetConnection();
+            Assert.Contains(storage.GetRecurringJobs(), job => job.Id == "debt-reminders");
+        }
+
+        await using var factory = new ApiFactory(fixture.ConnectionString, settings);
+        using var connection = factory.Services.GetRequiredService<JobStorage>().GetConnection();
+
+        var ids = connection.GetRecurringJobs().Select(job => job.Id).ToList();
+        Assert.DoesNotContain("debt-reminders", ids);
+        Assert.Contains(CloseDeadlinesJob.Id, ids);
+    }
+
+
     /// <summary>
     /// A job that runs long stays one run: it keeps itself hidden from the other workers while it works, and its
     /// <c>DisableConcurrentExecution</c> lock outlives the longest wait for one (a waiter deletes an expired lock).

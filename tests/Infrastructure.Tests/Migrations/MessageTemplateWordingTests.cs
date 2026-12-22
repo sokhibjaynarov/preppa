@@ -46,6 +46,22 @@ public sealed class MessageTemplateWordingTests(PostgresFixture fixture)
         Assert.Empty(offending);
     }
 
+    /// <summary>The platform bot's welcome since 19-qadam: delivery fees are counted, there are no bonuses.</summary>
+    [Fact]
+    public async Task PlatformWelcome_SpeaksOfOrdersDeliveryFeesAndPayments()
+    {
+        await using var db = fixture.CreateContext(cookId: null);
+
+        var welcome = await db.MessageTemplates.IgnoreQueryFilters()
+            .Where(template => template.Key == "platform.welcome" && template.CookId == null && template.Lang == Language.Uz)
+            .Select(template => template.Text)
+            .SingleAsync(Ct);
+
+        Assert.Contains("buyurtmalar, yetkazish narxi va to'lovlar", welcome, StringComparison.Ordinal);
+        Assert.DoesNotContain("bonus", welcome, StringComparison.OrdinalIgnoreCase);
+    }
+
+
     /// <summary>
     /// Step 18: the English texts follow the same rules in English words: no "office", and no "debt", "credit", "loan" or
     /// "owe" (the unpaid amount is "unpaid"). Whole words, case ignored.
