@@ -4,6 +4,7 @@ import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { StatusPill } from '../../ui/display.tsx'
 import { isGone } from '../../ui/helpers.ts'
+import { Photo } from '../../ui/Photo.tsx'
 import { Button, Empty, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { maxQty } from '../cart.ts'
 import { useCustomerMenu } from '../queries.ts'
@@ -29,7 +30,7 @@ function SetBody({ menu, item }: { menu: CustomerMenu; item: CustomerMenuItem })
 
   return (
     <>
-      {photo && <img src={photo} alt="" width={800} height={450} decoding="async" className="mb-3 h-50 w-full rounded-card object-cover" />}
+      {photo && <Photo name={item.name} url={photo} width={800} height={450} className="mb-3 h-50 w-full rounded-card text-4xl" lazy={false} />}
       <p className="mb-3 flex flex-wrap items-center gap-2 text-sm">
         {saving > 0 && <StatusPill tone="success">{t('custSavingPill', { sum: money(saving) })}</StatusPill>}
         {item.soldOut ? (

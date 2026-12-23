@@ -6,6 +6,7 @@ import { BonusNote } from '../ui/bonus.tsx'
 import { t } from '../i18n/index.ts'
 import { StatusPill } from '../ui/display.tsx'
 import { Icon } from '../ui/Icon.tsx'
+import { Photo } from '../ui/Photo.tsx'
 
 type StepperProps = { name: string; qty: number; max: number; onChange: (qty: number) => void; plusRef?: Ref<HTMLButtonElement> }
 
@@ -53,7 +54,7 @@ export function DishCard({ item, qty, max, readOnly, onChange }: Props) {
 
   return (
     <li className="group overflow-hidden rounded-card bg-tg-section" data-sold-out={soldOut || undefined}>
-      {item.photoUrl && <img src={item.photoUrl} alt="" width={800} height={450} loading="lazy" decoding="async" className="h-35 w-full object-cover group-data-sold-out:opacity-50" />}
+      {item.photoUrl && <Photo name={item.name} url={item.photoUrl} width={800} height={450} className="h-35 w-full text-4xl" photo="group-data-sold-out:opacity-50" />}
       <div className="flex items-end gap-3 p-3.5">
         <div className="min-w-0 flex-1">
           <h3 className="text-base leading-snug font-bold">{item.name}</h3>

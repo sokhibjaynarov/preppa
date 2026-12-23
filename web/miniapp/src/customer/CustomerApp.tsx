@@ -6,6 +6,7 @@ import type { Language, MessageKey } from '../i18n/index.ts'
 import { useBackButton } from '../telegram/sdk.ts'
 import { StatusPill } from '../ui/display.tsx'
 import type { IconName } from '../ui/Icon.tsx'
+import { Photo } from '../ui/Photo.tsx'
 import { StaleNote } from '../ui/StaleNote.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
 import { ToastProvider } from '../ui/toast.tsx'
@@ -62,13 +63,7 @@ function CookHeader() {
   const { cook } = me.data
   return (
     <header className="mx-auto flex max-w-160 items-center gap-3 px-4 pt-4">
-      {cook.photoUrl ? (
-        <img src={cook.photoUrl} alt="" width={48} height={48} decoding="async" className="size-12 shrink-0 rounded-full object-cover" />
-      ) : (
-        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-tg-button text-xl font-bold text-tg-button-text" aria-hidden="true">
-          {cook.name.slice(0, 1)}
-        </span>
-      )}
+      <Photo name={cook.name} url={cook.photoUrl} width={48} height={48} className="size-12 shrink-0 rounded-full text-xl" tile="bg-tg-button text-tg-button-text" lazy={false} />
       <strong className="min-w-0 flex-1 text-lg leading-tight font-bold">{cook.name}</strong>
       {preview && <StatusPill tone="warning">{t('custPreviewBadge')}</StatusPill>}
     </header>
