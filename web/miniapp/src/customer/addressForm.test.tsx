@@ -1,7 +1,8 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError } from '../api/client.ts'
+import { ApiError, NetworkError } from '../api/client.ts'
+import type { CustomerAddress } from '../api/customerTypes.ts'
 import { customerMenu, home, itPark, me } from '../test/customerFixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCustomer } from '../test/renderCustomer.tsx'
@@ -78,5 +79,58 @@ describe("the customer's address form says which field is wrong", () => {
     for (const [label, limit] of Object.entries(limits)) {
       expect(await screen.findByLabelText(label), label).toHaveAttribute('maxlength', String(limit))
     }
+  })
+})
+
+describe('a saved address is what every screen shows, also when nothing can be read after the save', () => {
+  beforeEach(() => {
+    window.sessionStorage.clear()
+    window.localStorage.clear()
+  })
+
+  /** After the save the connection is gone: no list and no profile is read again. */
+  function savedThenOffline(address: CustomerAddress) {
+    let saved = false
+    const online = <T,>(answer: T) => () => {
+      if (saved) throw new NetworkError()
+      return answer
+    }
+    return server({
+      'GET /api/customer/me': online(me({ profile: { id: 9, address, canMessage: true, remindersEnabled: false } })),
+      'GET /api/customer/addresses': online([itPark, address]),
+      'PUT /api/customer/addresses/30': (body: unknown) => {
+        saved = true
+        return { ...address, ...(body as object) }
+      },
+    })
+  }
+
+  async function changeLandmark(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('button', { name: 'Profil' }))
+    await user.click(await screen.findByRole('button', { name: 'Uy: tahrirlash' }))
+    const landmark = await screen.findByLabelText("Mo'ljal")
+    await user.clear(landmark)
+    await user.type(landmark, 'Korzinka yonida')
+    await user.click(save())
+  }
+
+  it('the form opened again: the next save does not bring the old landmark back', async () => {
+    const user = userEvent.setup()
+    renderCustomer(savedThenOffline(home).api)
+    await changeLandmark(user)
+
+    await user.click(await screen.findByRole('button', { name: 'Uy: tahrirlash' }))
+    expect(await screen.findByLabelText("Mo'ljal")).toHaveValue('Korzinka yonida')
+  })
+
+  it('the cart, when it is the usual address', async () => {
+    const user = userEvent.setup()
+    renderCustomer(savedThenOffline({ ...home, isDefault: true }).api)
+    await changeLandmark(user)
+
+    await user.click(await screen.findByRole('button', { name: 'Menyu' }))
+    await user.click(await screen.findByRole('button', { name: "Plov: qo'shish" }))
+    await user.click(screen.getByRole('button', { name: /Buyurtma berish/ }))
+    expect(await screen.findByText(/Korzinka yonida/)).toBeInTheDocument()
   })
 })

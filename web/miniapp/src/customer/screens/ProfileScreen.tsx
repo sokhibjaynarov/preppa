@@ -29,12 +29,12 @@ function Addresses({ readOnly }: { readOnly: boolean }) {
   const addresses = useCustomerAddresses(launch.groupRef, !readOnly)
   const makeDefault = useSave(
     (address: CustomerAddress) => api.patch<CustomerMe>('/api/customer/profile', { addressId: address.id, group: launch.groupRef } satisfies Api.CustomerProfilePatch),
-    [customerKeys.menus, ['customer', 'addresses']],
+    [customerKeys.menus, customerKeys.allAddresses],
     (me) => client.setQueryData(customerKeys.me, me),
   )
   const deactivate = useSave(
     (address: CustomerAddress) => api.post(`/api/customer/addresses/${address.id}/deactivate`),
-    [customerKeys.me, customerKeys.menus, ['customer', 'addresses']],
+    [customerKeys.me, customerKeys.menus, customerKeys.allAddresses],
   )
 
   if (readOnly) return null

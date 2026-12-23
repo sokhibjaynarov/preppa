@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import type * as Api from '../api/contract.generated.ts'
-import type { CustomerAddress, CustomerAddressInput } from '../api/customerTypes.ts'
+import type { CustomerAddress, CustomerAddressInput, CustomerMe } from '../api/customerTypes.ts'
 import { useSave } from '../api/useSave.ts'
 import { t } from '../i18n/index.ts'
 import { LocationFallback } from '../map/LocationFallback.tsx'
@@ -53,12 +53,24 @@ export function AddressForm({ address, onSaved }: Props) {
   })
   const set = (field: keyof typeof values) => (event: { target: { value: string } }) => setValues({ ...values, [field]: event.target.value })
 
+  // Into the lists and the profile at once, not after they are read again: this form opened once more, and the cart, must
+  // not show what the address was before.
+  const keep = (saved: CustomerAddress) => {
+    client.setQueriesData<CustomerAddress[]>({ queryKey: customerKeys.allAddresses }, (list) =>
+      list && (list.some((other) => other.id === saved.id) ? list.map((other) => (other.id === saved.id ? saved : other)) : [...list, saved]))
+    client.setQueryData<CustomerMe>(customerKeys.me, (known) =>
+      known?.profile?.address?.id === saved.id ? { ...known, profile: { ...known.profile, address: saved } } : known)
+    return saved
+  }
+
   const save = useSave(
-    (input: CustomerAddressInput) =>
-      address
-        ? api.put<CustomerAddress>(`/api/customer/addresses/${address.id}`, input)
-        : api.post<CustomerAddress>('/api/customer/addresses', { clientRequestId: requestId, ...input } satisfies Api.CustomerAddressRequest),
-    [customerKeys.me, customerKeys.menus, ['customer', 'addresses']],
+    async (input: CustomerAddressInput) =>
+      keep(
+        address
+          ? await api.put<CustomerAddress>(`/api/customer/addresses/${address.id}`, input)
+          : await api.post<CustomerAddress>('/api/customer/addresses', { clientRequestId: requestId, ...input } satisfies Api.CustomerAddressRequest),
+      ),
+    [customerKeys.me, customerKeys.menus, customerKeys.allAddresses],
     (saved) => {
       clearDraft('customer')
       void client.invalidateQueries({ queryKey: customerKeys.me })
