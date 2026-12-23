@@ -24,10 +24,15 @@ export function useSaveBroadcast() {
   const api = useApi()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, ...body }: BroadcastRequest & { id: number | null }) =>
-      id === null
-        ? api.request<BroadcastSaved>('/api/admin/broadcasts', { method: 'POST', body })
-        : api.request<BroadcastSaved>(`/api/admin/broadcasts/${id}`, { method: 'PUT', body }),
+    mutationFn: async ({ id, ...body }: BroadcastRequest & { id: number | null }) => {
+      if (id === null) return api.request<BroadcastSaved>('/api/admin/broadcasts', { method: 'POST', body })
+      const saved = await api.request<BroadcastSaved>(`/api/admin/broadcasts/${id}`, { method: 'PUT', body })
+      // At once, not after the list is read again: "Davom ettirish" opens the row, and the old text would be saved back.
+      queryClient.setQueryData<Broadcast[]>(queryKeys.broadcasts, (items) =>
+        items?.map((item) => (item.id === id ? { ...item, ...body, recipientCount: saved.recipientCount, tested: false } : item)),
+      )
+      return saved
+    },
     onSettled: () => void queryClient.invalidateQueries({ queryKey: queryKeys.broadcasts }),
   })
 }
