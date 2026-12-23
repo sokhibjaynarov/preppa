@@ -49,7 +49,7 @@ Reliz bilan bog'liq hammasi tartib bilan `docs/deploy/DEPLOY.md` 11-bo'limda. Qi
 ### Audit relizi: test serverda, production'dan oldin
 
 1. [ ] **Kirish.** Mini App'ni iPhone, Android, Telegram Desktop va Telegram Web'da to'rt yo'l bilan ochish: menyu tugmasi, shaxsiy chatdagi tugma, guruh postidagi tugma, bot profili. Kirmasa API logida sababi bor: "Mini App login rejected". Admin panelga kirish.
-2. [ ] Mini App ranglari yorug', qorong'i va o'zgartirilgan mavzuda; mavzuni ilova ochiq turganda almashtirish.
+2. [ ] Mini App ranglari yorug', qorong'i va o'zgartirilgan mavzuda; mavzuni ilova ochiq turganda almashtirish. Telefon sozlamasida yozuvni kattalashtirib yoki shriftni almashtirib (Samsung, Xiaomi) ham ko'rish: tugma va pastki qator yozuvlari sig'adi.
 3. [ ] Ekran o'qigich (VoiceOver, TalkBack): yangi ekranning sarlavhasi o'qiladi, tasdiqlash savoli xavfsiz tugmasida turadi, klaviatura o'zi ochilmaydi.
 4. [ ] Internetsiz: ilova "Qaytadan urinish"ni ko'rsatadi; kuryer sahifasida manzillar va yozilgan summa qoladi.
 5. [ ] Ilova 12 soatdan ortiq ochiq turgandan keyin ham ishlaydi, qayta kirish so'ramaydi.

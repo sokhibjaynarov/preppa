@@ -134,7 +134,7 @@ function MenuCards({ title, menus, today }: { title: string; menus: UpcomingMenu
               </div>
               <StatusPill tone={menuTone[next.status]}>{t(`status_${next.status}`)}</StatusPill>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className={`${sideBySide} wrap-normal`}>
               <div className="rounded-control bg-tg-bg px-3 py-2">
                 <b className="block text-xl leading-tight tabular-nums">{next.orders}</b>
                 <span className="text-sm text-tg-hint">{t('statOrders')}</span>

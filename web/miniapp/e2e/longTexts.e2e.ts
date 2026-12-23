@@ -18,7 +18,8 @@ const longWord = 'm'.repeat(100)
 
 /**
  * The phone chooses the font: an iPhone's is wider than that of Windows, and on Samsung's and Xiaomi's phones people pick
- * their own. So the screens are looked at in a wide one: Verdana (Windows, macOS), DejaVu Sans (Linux, the CI).
+ * their own. Android also makes every text larger as its settings say. So the screens are looked at in a wide font: Verdana
+ * (Windows, macOS), DejaVu Sans (Linux, the CI). At 320 px that is as tight as a text 1.4 times as large at 360 px.
  */
 const wideFont = ":root { --font-sans: Verdana, 'DejaVu Sans', sans-serif }"
 

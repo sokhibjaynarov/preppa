@@ -10,7 +10,7 @@ import { MenuDayChips } from '../../ui/MenuDayChips.tsx'
 import { menuDayLabel } from '../../ui/menuDay.ts'
 import type { MenuDayChip } from '../../ui/MenuDayChips.tsx'
 import { Button, Empty, ErrorText, LoadError, Loading, Screen } from '../../ui/ui.tsx'
-import { sideBySide } from '../../ui/tokens.ts'
+import { sideBySide, twoColumns } from '../../ui/tokens.ts'
 import { keys, lastError, useMenu, useMenuOrders, useSave, useToday } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 import { menuTone, receiptTone, statusTone } from './orderTones.ts'
@@ -88,7 +88,7 @@ function FulfillmentActions({ order }: { order: Order }) {
   const canReady = order.fulfillment === 'pickup' && order.status === 'preparing' && !isReady
   return (
     <div className="px-4 pb-3">
-      <div className="grid grid-cols-[repeat(2,minmax(min-content,1fr))] items-center gap-2">
+      <div className={`${twoColumns} items-center`}>
         {isReady && (
           <span>
             <StatusPill tone="success">{t('orderReadyDone')}</StatusPill>
@@ -157,7 +157,7 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
       {menuId === undefined && today.data && shownMenuId === undefined && <Empty text={t('noOpenMenu')} />}
       {orders.data && (
         <>
-          <div className="mb-5 grid grid-cols-2 gap-2">
+          <div className={`mb-5 ${sideBySide} wrap-normal`}>
             <div className="rounded-control bg-tg-section px-3 py-2">
               <b className="block text-xl tabular-nums">{orders.data.orders.filter((order) => order.status !== 'cancelled').length}</b>
               <span className="text-sm text-tg-hint">{t('statOrders')}</span>

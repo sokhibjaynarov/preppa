@@ -5,6 +5,7 @@ import { formatPeriod, money } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { StatusPill } from '../../ui/display.tsx'
 import { List, Row, RowButton } from '../../ui/list.tsx'
+import { twoColumns } from '../../ui/tokens.ts'
 import { Empty, LoadError, Loading, Screen, Section, Segmented } from '../../ui/ui.tsx'
 import { useReports } from '../queries.ts'
 import { useNavigation } from '../routes.ts'
@@ -87,7 +88,7 @@ export function ReportsScreen() {
           <Section title={formatPeriod(report.granularity, report.selected.start, report.selected.end)} labelled>
             <p className="text-sm text-tg-hint">{t('reportsSales')}</p>
             <p className="mb-3 text-[30px] leading-tight font-extrabold tabular-nums">{sum(report.selected.sales)}</p>
-            <div className="grid grid-cols-2 gap-2">
+            <div className={`${twoColumns} wrap-normal`}>
               <Figure label={t('reportsNet')} value={sum(report.selected.net)} negative={report.selected.net < 0} />
               <Figure label={t('reportsOrders')} value={report.selected.orders} />
               <Figure label={t('reportsAverage')} value={sum(report.averageCheck)} />
