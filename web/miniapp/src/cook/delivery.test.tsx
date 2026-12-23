@@ -85,6 +85,8 @@ describe('Yetkazish screen (K1/K2)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Saqlash' }))
     expect(await screen.findByText('Saqlandi')).toBeInTheDocument()
+    // Said once, not left in the form, which may be changed again.
+    expect(within(screen.getByRole('main')).queryByText('Saqlandi')).not.toBeInTheDocument()
     expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({
       mode: 'fixed',
       fixedFee: 8000,

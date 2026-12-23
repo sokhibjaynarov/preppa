@@ -7,7 +7,7 @@ import { t } from '../../i18n/index.ts'
 import { MapPicker } from '../../map/MapPicker.tsx'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { Check, ErrorText, Field, FieldProblem, FieldRow, LoadError, Loading, SaveBar, Screen, Section, Status } from '../../ui/ui.tsx'
+import { Check, ErrorText, Field, FieldProblem, FieldRow, LoadError, Loading, SaveBar, Screen, Section } from '../../ui/ui.tsx'
 import { kmProblem, numberProblem, toKm } from '../../ui/checks.ts'
 import { fieldRefusal } from '../../ui/fieldRefusal.ts'
 import { useFormCheck } from '../../ui/formCheck.ts'
@@ -179,7 +179,7 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
     client.setQueryData(keys.delivery, saved)
     return saved
   }
-  const save = useSave(put, [keys.delivery, keys.start], () => clearDraft('delivery'))
+  const save = useSave(put, [keys.delivery, keys.start], () => clearDraft('delivery'), { done: 'saved' })
   const feeProblem = (shown: boolean, typed: string, max: number) =>
     shown ? numberProblem(toNumber(typed), { max, required: t('priceRequired') }) : null
   const noCondition = input.freeFromSubtotal === null && input.freeFromPortions === null && input.freeWithinKm === null
@@ -313,7 +313,6 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
         </p>
       </section>
       <ErrorText error={save.error} />
-      <Status text={save.isSuccess ? t('saved') : null} />
       {!native && <SaveBar busy={save.isPending}>{t('save')}</SaveBar>}
     </form>
   )

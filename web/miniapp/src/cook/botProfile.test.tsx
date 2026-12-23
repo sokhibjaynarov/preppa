@@ -1,8 +1,9 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { ApiError } from '../api/client.ts'
 import type { CookSettings } from '../api/types.ts'
+import { setLanguage } from '../i18n/index.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCook } from '../test/renderCook.tsx'
 
@@ -33,6 +34,8 @@ function open(answers: Record<string, unknown> = {}) {
 const save = () => screen.getByRole('button', { name: 'Saqlash' })
 
 describe("the bot's name and description in Sozlamalar", () => {
+  afterEach(() => setLanguage(null))
+
   it('go with the one save button of the screen, and stay in their fields', async () => {
     const user = userEvent.setup()
     const { sent } = open()
@@ -95,6 +98,64 @@ describe("the bot's name and description in Sozlamalar", () => {
     await waitFor(() => expect(screen.getByLabelText('Bot tavsifi')).toHaveAccessibleDescription('512 belgidan oshmasin'))
     expect(screen.getByLabelText('Bot tavsifi')).toHaveFocus()
     expect(screen.queryByText('Saqlandi')).toBeNull()
+  })
+
+  it('a new language draws the panel anew only once all is saved: until then what was typed stays, and so do the words', async () => {
+    const user = userEvent.setup()
+    const { sent, routes } = open()
+    const taken = routes['PATCH /api/cook/bot-profile']
+    routes['PATCH /api/cook/bot-profile'] = () => {
+      throw new ApiError(400, { errors: { description: ['At most 512 characters.'] } })
+    }
+    await user.selectOptions(await screen.findByLabelText('Til'), 'ru')
+    await user.clear(screen.getByLabelText('Bot nomi'))
+    await user.type(screen.getByLabelText('Bot nomi'), 'Malika oshxonasi')
+    await user.type(screen.getByLabelText('Bot tavsifi'), 'Juda uzun')
+    await user.click(save())
+
+    await waitFor(() => expect(screen.getByLabelText('Bot tavsifi')).toHaveAccessibleDescription('512 belgidan oshmasin'))
+    expect(screen.getByLabelText('Bot nomi')).toHaveValue('Malika oshxonasi')
+    expect(screen.getByLabelText('Bot tavsifi')).toHaveValue('Juda uzun')
+
+    routes['PATCH /api/cook/bot-profile'] = taken
+    await user.click(save())
+    expect(await screen.findByLabelText('Имя бота')).toHaveValue('Malika oshxonasi')
+    expect(sent('PATCH')).toHaveLength(2)
+    expect(sent('PUT')).toMatchObject([{ language: 'ru' }])
+  })
+
+  it('a name the bot has got is not sent again when the settings were refused after it, and can be given back', async () => {
+    const user = userEvent.setup()
+    const { sent, routes } = open()
+    const taken = routes['PUT /api/cook/settings']
+    routes['PUT /api/cook/settings'] = () => {
+      throw new ApiError(400, { code: 'card_invalid' })
+    }
+    await user.clear(await screen.findByLabelText('Bot nomi'))
+    await user.type(screen.getByLabelText('Bot nomi'), 'Malika oshxonasi')
+    await user.click(save())
+    await screen.findByRole('alert')
+    await user.click(save())
+    await waitFor(() => expect(sent('PUT')).toHaveLength(2))
+    expect(sent('PATCH')).toEqual([{ name: 'Malika oshxonasi', description: null }])
+
+    routes['PUT /api/cook/settings'] = taken
+    await user.clear(screen.getByLabelText('Bot nomi'))
+    await user.type(screen.getByLabelText('Bot nomi'), 'Malika opa')
+    await user.click(save())
+    await screen.findByText('Saqlandi')
+    expect(sent('PATCH')).toHaveLength(2)
+    expect(sent('PATCH')[1]).toEqual({ name: 'Malika opa', description: null })
+  })
+
+  it('"Saqlandi" does not stay in the form: it may be changed again', async () => {
+    const user = userEvent.setup()
+    open()
+    await user.click(await screen.findByRole('checkbox', { name: 'Se' }))
+    await user.click(save())
+
+    expect(await screen.findByText('Saqlandi')).toBeInTheDocument()
+    expect(within(screen.getByRole('main')).queryByText('Saqlandi')).not.toBeInTheDocument()
   })
 
   it('an empty description field says that the bot keeps its own one', async () => {

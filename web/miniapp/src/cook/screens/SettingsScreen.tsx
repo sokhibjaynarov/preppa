@@ -12,7 +12,7 @@ import { textProblem } from '../../ui/checks.ts'
 import { fieldRefusal } from '../../ui/fieldRefusal.ts'
 import { useFormCheck } from '../../ui/formCheck.ts'
 import { CardField } from '../../ui/PaymentCard.tsx'
-import { SaveBar, Check, ErrorText, Field, FieldProblem, LoadError, Loading, PhotoPicker, Screen, Section, Select, Status, TextArea, TimeRange } from '../../ui/ui.tsx'
+import { SaveBar, Check, ErrorText, Field, FieldProblem, LoadError, Loading, PhotoPicker, Screen, Section, Select, TextArea, TimeRange } from '../../ui/ui.tsx'
 import { List, RowButton } from '../../ui/list.tsx'
 import { keys, useDeliveryTerms, useSave, useSettings } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
@@ -87,17 +87,18 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
     return name === null && text === null ? null : { name, description: text }
   }
 
-  // The answer goes into the cache at once, not after the reload: a form opened again meanwhile must not show (and
-  // then save back) the old values.
+  // The settings last: a new language draws the panel anew, this form too, and a refusal of the bot's texts would go
+  // with it. The answer goes into the cache at once, not after the reload: a form opened again meanwhile must not show
+  // (and then save back) the old values.
   const put = async () => {
     const profile = botProfile()
-    const saved = await api.put<CookSettings>('/api/cook/settings', input())
-    client.setQueryData(keys.settings, saved)
-    if (profile === null) return
-    await api.patch('/api/cook/bot-profile', profile)
-    // The answer is empty: the name that was sent is what the settings now read.
-    client.setQueryData<CookSettings>(keys.settings, { ...saved, displayName: profile.name ?? saved.displayName })
-    setSent({ name: profile.name ?? sent.name, description: profile.description ?? sent.description })
+    if (profile !== null) {
+      await api.patch('/api/cook/bot-profile', profile)
+      // The answer is empty: the name that was sent is what the settings now read.
+      client.setQueryData<CookSettings>(keys.settings, (known) => known && { ...known, displayName: profile.name ?? known.displayName })
+      setSent({ name: profile.name ?? sent.name, description: profile.description ?? sent.description })
+    }
+    client.setQueryData(keys.settings, await api.put<CookSettings>('/api/cook/settings', input()))
   }
   const save = useSave(put, [keys.settings], undefined, { done: 'saved' })
   // The stored number (perhaps saved before the Luhn check) is not judged again, like on the server.
@@ -189,7 +190,6 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
           />
         </Section>
         <ErrorText error={save.error} />
-        <Status text={save.isSuccess ? t('saved') : null} />
         {!native && <SaveBar busy={save.isPending}>{t('save')}</SaveBar>}
       </form>
       <Section title={t('subscription')}>
