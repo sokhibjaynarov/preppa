@@ -29,6 +29,14 @@ async function openOrder(user: ReturnType<typeof userEvent.setup>) {
   return screen.findByRole('region', { name: 'Chek rasmi' })
 }
 
+/** A cancelled order is opened from the history: no menu names it. */
+async function openCancelled(user: ReturnType<typeof userEvent.setup>, order: CustomerOrder, extra: Record<string, unknown> = {}) {
+  const history = { 'GET /api/customer/orders?limit=20': { orders: [order], nextBefore: null }, 'GET /api/customer/balance': { debt: 0, card } }
+  renderCustomer(fakeApi(routes(order, { ...history, ...extra })).api, { page: 'orders' })
+  await user.click(await screen.findByRole('button', { name: /^05\.12\.2026/ }))
+  return screen.findByRole('region', { name: 'Chek rasmi' })
+}
+
 describe('card receipt (customer)', () => {
   let made = 0
   beforeEach(() => {
@@ -148,13 +156,8 @@ describe('card receipt (customer)', () => {
 
   it('turned down by the system (order cancelled, or no longer card): says so, not "the cook rejected"', async () => {
     const user = userEvent.setup()
-    const { api } = fakeApi(
-      routes(cardOrder({ status: 'cancelled', editable: false, receipts: [receipt({ status: 'rejected', rejectedBySystem: true })], receiptAttemptsLeft: 4 }), {
-        'BLOB /api/customer/orders/40/receipts/3/image': new Blob(['x']),
-      }),
-    )
-    renderCustomer(api)
-    const section = await openOrder(user)
+    const turnedDown = cardOrder({ status: 'cancelled', editable: false, receipts: [receipt({ status: 'rejected', rejectedBySystem: true })], receiptAttemptsLeft: 4 })
+    const section = await openCancelled(user, turnedDown, { 'BLOB /api/customer/orders/40/receipts/3/image': new Blob(['x']) })
     expect(within(section).getByRole('alert')).toHaveTextContent("chek ko'rib chiqilmadi")
     expect(within(section).queryByText(/To'g'ri chekni qayta yuboring/)).not.toBeInTheDocument()
   })
@@ -218,8 +221,7 @@ describe('card receipt (customer)', () => {
 
   it('no card to transfer to and no upload on a cancelled order', async () => {
     const user = userEvent.setup()
-    renderCustomer(fakeApi(routes(cardOrder({ status: 'cancelled', editable: false }))).api)
-    const section = await openOrder(user)
+    const section = await openCancelled(user, cardOrder({ status: 'cancelled', editable: false }))
     expect(screen.queryByText('8600 0000 0000 0007')).not.toBeInTheDocument()
     expect(within(section).queryByRole('button', { name: 'Galereyadan' })).not.toBeInTheDocument()
   })

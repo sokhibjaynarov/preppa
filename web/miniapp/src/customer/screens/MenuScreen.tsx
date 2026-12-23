@@ -39,27 +39,37 @@ type MenuBodyProps = {
   wayOut?: ReactNode
 }
 
+/**
+ * The customer's order for this menu: the one it was opened to change, else the one the menu names. A cancelled order is
+ * none, whoever still names it (the route, a menu read before the cancel): the menu takes a new one.
+ */
+function useMenuOrder(menu: CustomerMenu, editOrderId?: number) {
+  const asked = useCustomerOrder(editOrderId).data
+  const id = asked?.status === 'cancelled' ? menu.myOrderId : (editOrderId ?? menu.myOrderId)
+  const order = useCustomerOrder(id).data
+  return order?.status === 'cancelled' ? { orderId: null, order: undefined } : { orderId: id ?? null, order }
+}
+
 function MenuBody({ menu, me, editOrderId, alreadyOrdered, notRepeated, wayOut }: MenuBodyProps) {
   const { carts, preview } = useCustomerSession()
   const navigation = useCustomerNavigation()
   const now = useNow()
   const cart = carts.get(menu.id)
-  const orderId = editOrderId ?? menu.myOrderId ?? null
-  const order = useCustomerOrder(orderId)
+  const { orderId, order } = useMenuOrder(menu, editOrderId)
 
   // Editing: the cart starts from the existing order (SPEC: a second order opens the existing one instead).
   useEffect(() => {
-    if (order.data && order.data.editable && cart.editingOrderId !== order.data.id) carts.set(menu.id, cartFromOrder(order.data))
-  }, [order.data, cart.editingOrderId, carts, menu.id])
+    if (order?.editable && cart.editingOrderId !== order.id) carts.set(menu.id, cartFromOrder(order))
+  }, [order, cart.editingOrderId, carts, menu.id])
   useEffect(() => {
     // The edited order is gone (cancelled): the cart becomes a new order again.
     if (orderId === null && cart.editingOrderId !== null) carts.set(menu.id, { ...cart, editingOrderId: null, original: {}, clientRequestId: null })
   }, [orderId, cart, carts, menu.id])
 
-  const orderLocked = order.data !== undefined && !order.data.editable
+  const orderLocked = order !== undefined && !order.editable
   const readOnly = preview || !menu.acceptingOrders || orderLocked
   // "You can change it" goes away with the deadline, and is never said about an order whose receipt was accepted.
-  const changeable = menu.acceptingOrders && order.data?.editable === true
+  const changeable = menu.acceptingOrders && order?.editable === true
   const notice = alreadyOrdered ? (changeable ? t('custCode_already_ordered') : null) : notRepeated ? t('custRepeatPartial', { items: notRepeated }) : null
   const editing = cart.editingOrderId !== null
   const subtotal = cartSubtotal(cart, menu)
@@ -139,7 +149,7 @@ function MenuBody({ menu, me, editOrderId, alreadyOrdered, notRepeated, wayOut }
         </p>
       )}
       {wayOut && <div className="mb-3">{wayOut}</div>}
-      {orderId && order.data && (
+      {orderId && order && (
         <Section>
           <p className="mb-1">{changeable ? t('custHaveOrder') : t('custHaveOrderLocked')}</p>
           <Button variant="link" onClick={() => navigation.push({ name: 'order', id: orderId })}>

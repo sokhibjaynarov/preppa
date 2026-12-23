@@ -189,6 +189,13 @@
     ]
   },
   {
+    "beginning": "Mijoz buyurtmasini bekor qilib menyuga qaytsa, menyu qanday ochilgan bo'lmasin (",
+    "tests": [
+      "web/miniapp/src/customer/cancelledOrder.test.tsx: opened by %s",
+      "web/miniapp/src/customer/cancelledOrder.test.tsx: also while the menu could not be read again and still names that order"
+    ]
+  },
+  {
     "beginning": "Menyu yo'q kunda mijoz ekranida keyingi qadam bor: qabul ochiq kun, aks holda \"B",
     "tests": [
       "web/miniapp/src/customer/noMenu.test.tsx: no day has a menu: when one shows up, the cook's dishes and the bot's chat",
