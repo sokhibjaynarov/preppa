@@ -148,7 +148,8 @@ describe("the cart's address is the one the order goes to", () => {
 
   it("an address saved from the cart becomes this order's; the default stays", async () => {
     const user = userEvent.setup()
-    let list: CustomerAddress[] = [itPark]
+    let list: CustomerAddress[] | Promise<CustomerAddress[]> = [itPark]
+    const readAgain = held<CustomerAddress[]>()
     const work: CustomerAddress = { ...home, id: 31, name: 'Ish', floor: null }
     const { api, calls } = fakeApi({
       'GET /api/customer/me': me(),
@@ -156,7 +157,7 @@ describe("the cart's address is the one the order goes to", () => {
       'GET /api/customer/addresses': () => list,
       'GET /api/customer/location-request': { status: 'received', expiresAt: '2099-01-01T00:00:00Z', lat: 41.2875, lng: 69.2041 },
       'POST /api/customer/addresses': () => {
-        list = [itPark, work]
+        list = readAgain.promise
         return work
       },
       'POST /api/customer/menus/5/orders': { order: customerOrder({ addressId: 31, addressName: 'Ish' }) },
@@ -171,7 +172,7 @@ describe("the cart's address is the one the order goes to", () => {
     await screen.findByText('Joylashuv olindi ✓')
     await user.click(screen.getByRole('button', { name: 'Manzilni saqlash' }))
 
-    // At once, before the list is read again: never the old default in between.
+    // At once, before the list is read again: never the old default in between, and the order need not wait.
     expect(await screen.findByRole('heading', { name: 'Savat' })).toBeInTheDocument()
     expect(screen.getByText('Ish')).toBeInTheDocument()
     expect(screen.queryByText('IT Park, 3-qavat')).not.toBeInTheDocument()

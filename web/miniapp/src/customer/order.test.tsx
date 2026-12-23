@@ -273,23 +273,29 @@ describe('customer order', () => {
     })
   })
 
-  it('marks the dish whose portions ran out (409 sold_out)', async () => {
+  it('marks the dish whose portions ran out (409 sold_out); the menu says how many are left now', async () => {
     const user = userEvent.setup()
+    let remaining = 3
     const { api } = fakeApi({
       'GET /api/customer/me': me(),
-      'GET /api/customer/menus/5': customerMenu(),
+      'GET /api/customer/menus/5': () => customerMenu({ items: customerMenu().items.map((item) => (item.id === 11 ? { ...item, remaining } : item)) }),
       'GET /api/customer/addresses': [itPark],
       'POST /api/customer/menus/5/orders': () => {
+        remaining = 1
         throw new ApiError(409, { code: 'sold_out', menuItemIds: [11] })
       },
     })
-    renderCustomer(api)
+    const { client } = renderCustomer(api)
+    // As in the app: the menu's screen does not read again by itself when the customer goes back to it.
+    client.setDefaultOptions({ queries: { ...client.getDefaultOptions().queries, staleTime: 5_000 } })
 
     await toCart(user)
     await user.click(await screen.findByRole('button', { name: /Tasdiqlash/ }))
 
     expect(await screen.findByText(/porsiya yetmadi/)).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('Porsiya yetmadi')
+    await user.click(screen.getByRole('button', { name: "Taomlarni o'zgartirish" }))
+    expect(await screen.findByText('1 ta qoldi')).toBeInTheDocument()
   })
 
   it('shows the order and lets the customer cancel it before the deadline', async () => {

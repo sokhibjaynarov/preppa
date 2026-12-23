@@ -216,10 +216,11 @@ describe('card receipt (customer)', () => {
     expect(await within(section).findByText("Rasm o'chirilgan")).toBeInTheDocument()
   })
 
-  it('no upload on a cancelled order', async () => {
+  it('no card to transfer to and no upload on a cancelled order', async () => {
     const user = userEvent.setup()
     renderCustomer(fakeApi(routes(cardOrder({ status: 'cancelled', editable: false }))).api)
     const section = await openOrder(user)
+    expect(screen.queryByText('8600 0000 0000 0007')).not.toBeInTheDocument()
     expect(within(section).queryByRole('button', { name: 'Galereyadan' })).not.toBeInTheDocument()
   })
 
