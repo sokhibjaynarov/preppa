@@ -52,7 +52,7 @@ Docker o'zi iptables qoidalarini yozadi: `ports:` bilan ochilgan port UFW'ni che
 
 ## 5. Qilinadigan ishlar (birinchi deploy'dan oldin)
 
-Holat (2026-12-15): 5.1, 5.2, 5.3 bajarilgan; 5.5 dan `.env` yaratilgan, uchta qiymat egasida (7-bo'lim). Qoldi: 5.4 (tunnel, `preppa.uz` Cloudflare'ga ko'chgach), `.env`dagi uchta qiymat, birinchi deploy.
+Holat (2026-12-15): 5.1, 5.2, 5.3 bajarilgan; 5.5 dan `.env` yaratilgan, uchta qiymat egasida (7-bo'lim). Qoldi: 5.4 (tunnel, `preppa.uz` Cloudflare'ga ko'chgach), `.env`dagi uchta qiymat, birinchi deploy. 5.6 2026-12-23 da yozilgan, hali qilinmagan.
 
 ### 5.1. `preppa` foydalanuvchisi (qaror A1)
 
@@ -128,6 +128,67 @@ docker logout ghcr.io
 ```
 
 Keyin PAT'ni GitHub'da o'chiring. `.env`ning to'liq nusxasini parol menejeriga saqlang: zaxirada u yo'q (`DEPLOY.md` 3-bo'lim).
+
+### 5.6. GitHub: `master` va `staging` himoyasi (egasi, bir marta)
+
+Nima qayerda bor (GitHub hujjatlari, 2026-12-23):
+
+| | Ochiq repo | Yopiq repo, GitHub Free | Yopiq repo, GitHub Pro |
+| --- | --- | --- | --- |
+| Branch qoidalari ([rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)) | bor | yo'q | bor |
+| [Secret scanning](https://docs.github.com/en/code-security/secret-scanning/introduction/about-secret-scanning) va push protection | bor, bepul | yo'q | yo'q: yopiq repo'da faqat tashkilot hisobiga beriladi (GitHub Team va pullik Secret Protection) |
+
+Ya'ni repo yopilgach branch'lar faqat GitHub Pro bilan himoyalangan qoladi, kalitlarni esa CI o'zi qidiradi (`DEPLOY.md` 8.1). Buyruqlar Git Bash uchun (`gh auth login` qilingan, repo egasining hisobi).
+
+**1. Branch qoidalari.** `master` va `staging`ga faqat PR orqali, CI yashil bo'lgach, merge commit bilan kiriladi; ularni o'chirib ham, force push qilib ham bo'lmaydi. Istisno yo'q, egasi uchun ham:
+
+```bash
+gh api --method POST repos/sokhibjaynarov/preppa/rulesets --input - --jq ._links.html.href <<'JSON'   # qoidalar sahifasini chiqaradi
+{
+  "name": "master va staging",
+  "target": "branch",
+  "enforcement": "active",
+  "bypass_actors": [],
+  "conditions": { "ref_name": { "include": ["refs/heads/master", "refs/heads/staging"], "exclude": [] } },
+  "rules": [
+    { "type": "deletion" },
+    { "type": "non_fast_forward" },
+    { "type": "pull_request", "parameters": {
+      "allowed_merge_methods": ["merge"],
+      "required_approving_review_count": 0,
+      "dismiss_stale_reviews_on_push": false,
+      "require_code_owner_review": false,
+      "require_last_push_approval": false,
+      "required_review_thread_resolution": false } },
+    { "type": "required_status_checks", "parameters": {
+      "strict_required_status_checks_policy": false,
+      "required_status_checks": [
+        { "context": "Backend build and test", "integration_id": 15368 },
+        { "context": "Web miniapp", "integration_id": 15368 },
+        { "context": "Web admin", "integration_id": 15368 },
+        { "context": "Web landing", "integration_id": 15368 },
+        { "context": "Docker Compose smoke test", "integration_id": 15368 } ] } }
+  ]
+}
+JSON
+gh api repos/sokhibjaynarov/preppa/rules/branches/staging --jq '.[].type'   # to'rt qator: deletion, non_fast_forward, pull_request, required_status_checks
+```
+
+- Tasdiq (review) soni 0: GitHub'da o'z PR'ingizni o'zingiz tasdiqlay olmaysiz.
+- `strict…` (PR branch'i eng yangi bo'lsin) `false`: aks holda har relizdan keyin `master`dagi merge commit avval `staging`ga qaytarilishi kerak bo'lardi.
+- "Deploy rollback test" bu ro'yxatga qo'shilmaydi: u faqat `deploy/**` yoki `ci.yml` o'zgarganda ishlaydi, qolgan PR'larni esa GitHub uni kutib to'sib qo'yardi. `15368` — GitHub Actions: tekshiruvni boshqa ilova "yashil" deb yoza olmaydi.
+- CI ishlay olmay qolsa (daqiqalar tugagan) hech bir PR merge bo'lmaydi. Kutib bo'lmasa: Settings → **Rulesets** → "master va staging" → Enforcement status: **Disabled**, merge'dan keyin yana **Active**.
+- Repo yopilgandan yoki tarif almashgandan keyin ikkinchi buyruqni takrorlang: to'rt qator chiqmasa, qoidalar ishlamayapti.
+
+**2. Secret scanning va push protection.** Repo ochiq paytida yoqing: GitHub butun tarixni ham tekshiradi. Topilgani repo'ning **Security and quality** bo'limida chiqadi, keyin nima qilish: `DEPLOY.md` 8.1. Push test qiymati uchun to'silsa, xabardagi havolada "It's used in tests"ni tanlang.
+
+```bash
+gh api --method PATCH repos/sokhibjaynarov/preppa --input - --jq .security_and_analysis <<'JSON'
+{ "security_and_analysis": { "secret_scanning": { "status": "enabled" }, "secret_scanning_push_protection": { "status": "enabled" } } }
+JSON
+```
+
+**3. "Automatically delete head branches" o'chiq turadi** (Settings → General → Pull Requests): reliz PR'ining branch'i `staging`ning o'zi, merge'dan keyin GitHub uni ham o'chirardi, yopiq repo'da Free bilan esa 1-qadamdagi qoida ham to'xtatmaydi. Reliz PR'i `--delete-branch`siz merge qilinadi. Tekshirish: `gh api repos/sokhibjaynarov/preppa --jq .delete_branch_on_merge` → `false`.
 
 ## 6. Tashqi kuzatuv (boshqa mashinada)
 
