@@ -200,7 +200,7 @@ public sealed class BroadcastTests(ApiPostgresFixture fixture) : IAsyncLifetime
 
         using var response = await client.PostAsync($"/api/admin/broadcasts/{id}/send", null, Ct);
 
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        await AssertNotTestedAsync(response);
         Assert.Equal("draft", (await ItemAsync(client, id))["status"]!.GetValue<string>());
         Assert.Empty(await Messages(cook));
     }
@@ -218,7 +218,7 @@ public sealed class BroadcastTests(ApiPostgresFixture fixture) : IAsyncLifetime
         update.EnsureSuccessStatusCode();
         using var refused = await client.PostAsync($"/api/admin/broadcasts/{id}/send", null, Ct);
 
-        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        await AssertNotTestedAsync(refused);
         Assert.False((await ItemAsync(client, id))["tested"]!.GetValue<bool>());
 
         (await client.PostAsync($"/api/admin/broadcasts/{id}/test", null, Ct)).EnsureSuccessStatusCode();
@@ -241,7 +241,7 @@ public sealed class BroadcastTests(ApiPostgresFixture fixture) : IAsyncLifetime
         Assert.False((await ItemAsync(client, id))["tested"]!.GetValue<bool>());
         using var refused = await client.PostAsync($"/api/admin/broadcasts/{id}/send", null, Ct);
 
-        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        await AssertNotTestedAsync(refused);
         Assert.Empty(await Messages(cook));
     }
 
@@ -266,6 +266,14 @@ public sealed class BroadcastTests(ApiPostgresFixture fixture) : IAsyncLifetime
         Assert.Equal("Ikki marta emas", Assert.Single(await Messages(second)).Field("text"));
         using var third = await client.PostAsync($"/api/admin/broadcasts/{id}/send", null, Ct);
         Assert.Equal(HttpStatusCode.Conflict, third.StatusCode);
+        Assert.DoesNotContain("broadcast_not_tested", await third.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+    }
+
+    /// <summary>The panel says "test it first", not "already sent": nobody got anything.</summary>
+    private static async Task AssertNotTestedAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("broadcast_not_tested", (await response.Content.ReadFromJsonAsync<JsonObject>(Ct))!["title"]!.GetValue<string>());
     }
 
     [Fact]

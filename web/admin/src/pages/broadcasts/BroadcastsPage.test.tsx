@@ -113,6 +113,46 @@ describe('Broadcasts page', () => {
     expect(screen.getByRole('button', { name: t('broadcasts.send') })).toHaveAttribute('aria-disabled', 'true')
   })
 
+  it('needs a new test when the audience was changed and changed back: the server dropped the test at the first change', async () => {
+    mockApi(routes())
+    renderApp('/broadcasts', 'owner')
+    await writeAndSave('Salom')
+    fireEvent.click(screen.getByRole('button', { name: t('broadcasts.test') }))
+    await waitFor(() => expect(screen.getByRole('button', { name: t('broadcasts.send') })).not.toHaveAttribute('aria-disabled', 'true'))
+
+    for (const audience of ['trial', 'all'] as const) {
+      fireEvent.click(screen.getByRole('combobox', { name: new RegExp(t('broadcasts.audience')) }))
+      fireEvent.click(await screen.findByRole('option', { name: t(`broadcastAudience.${audience}`) }))
+      fireEvent.click(screen.getByRole('button', { name: t('broadcasts.save') }))
+      await waitFor(() => expect(screen.getByRole('button', { name: t('broadcasts.save') })).toHaveAttribute('aria-disabled', 'true'))
+    }
+
+    expect(screen.getByRole('button', { name: t('broadcasts.send') })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByText(t('broadcasts.needsTest'))).toBeInTheDocument()
+  })
+
+  it('a draft that lost its test elsewhere is not "already sent": it says to test it first and closes "send"', async () => {
+    const notTested = () =>
+      new Response(JSON.stringify({ title: 'broadcast_not_tested', status: 409 }), {
+        status: 409,
+        headers: { 'Content-Type': 'application/problem+json' },
+      })
+    mockApi([{ method: 'POST', path: '/api/admin/broadcasts/8/send', respond: notTested }, ...routes()])
+    renderApp('/broadcasts', 'owner')
+    await writeAndSave('Salom')
+    fireEvent.click(screen.getByRole('button', { name: t('broadcasts.test') }))
+    await waitFor(() => expect(screen.getByRole('button', { name: t('broadcasts.send') })).not.toHaveAttribute('aria-disabled', 'true'))
+    fireEvent.click(screen.getByRole('button', { name: t('broadcasts.send') }))
+    const dialog = await screen.findByRole('dialog')
+    await within(dialog).findByText(t('broadcasts.confirm', { count: 5 }))
+    fireEvent.click(within(dialog).getByRole('button', { name: t('broadcasts.confirmSend') }))
+
+    expect(await screen.findByText('Matn yoki auditoriya sinovdan keyin o‘zgargan. Hech kimga yuborilmadi: avval qayta sinang.')).toBeInTheDocument()
+    expect(screen.queryByText(t('broadcasts.locked'))).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t('broadcasts.send') })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('textbox', { name: new RegExp(t('broadcasts.text')) })).toHaveValue('Salom')
+  })
+
   it('confirms with the recipient count before sending', async () => {
     const { calls } = mockApi(routes())
     renderApp('/broadcasts', 'owner')

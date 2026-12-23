@@ -678,6 +678,7 @@ export const uz = {
   'broadcasts.sendDone': 'Xabar yuborilmoqda',
   'broadcasts.invalid': 'Matn 1–4096 belgi bo‘lishi kerak.',
   'broadcasts.locked': 'Xabar allaqachon yuborilgan yoki yuborilmoqda.',
+  'broadcasts.notTested': 'Matn yoki auditoriya sinovdan keyin o‘zgargan. Hech kimga yuborilmadi: avval qayta sinang.',
   'broadcasts.failed': 'Amal bajarilmadi. Qayta urinib ko‘ring.',
   'broadcasts.resume': 'Davom ettirish',
   'broadcasts.replaceTitle': 'Yozilgan matn saqlanmagan',

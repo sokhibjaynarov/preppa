@@ -17,7 +17,11 @@ import { broadcastAudienceLabel } from '../../i18n/labels.ts'
 
 type Saved = { id: number; recipientCount: number; text: string; audience: BroadcastAudience }
 
+/** The server has no test of exactly this text and audience: they were changed since, perhaps in another tab. */
+const isNotTested = (error: unknown) => error instanceof ApiError && error.title === 'broadcast_not_tested'
+
 function errorText(error: unknown): string {
+  if (isNotTested(error)) return t('broadcasts.notTested')
   if (error instanceof ApiError && error.status === 409) return t('broadcasts.locked')
   if (error instanceof ApiError && error.status === 400) return t('broadcasts.invalid')
   return t('broadcasts.failed')
@@ -110,6 +114,8 @@ export function BroadcastComposer({ draft, onUnsavedText }: Props) {
       {
         onSuccess: (result) => {
           setSaved({ id: result.id, recipientCount: result.recipientCount, text: trimmed, audience })
+          // The server's test vouched for the other audience, and it does not come back with a second change.
+          if (audience !== saved?.audience) setTested(null)
           showToast({ body: t('broadcasts.saved'), uniqueID: 'broadcast-saved' })
         },
       },
@@ -138,7 +144,10 @@ export function BroadcastComposer({ draft, onUnsavedText }: Props) {
         setSaved(null)
         setTested(null)
       },
-      onError: () => setIsConfirming(false),
+      onError: (error) => {
+        setIsConfirming(false)
+        if (isNotTested(error)) setTested(null)
+      },
     })
   }
 

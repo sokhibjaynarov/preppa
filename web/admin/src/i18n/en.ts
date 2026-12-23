@@ -679,6 +679,7 @@ export const en: Record<MessageKey, string> = {
   'broadcasts.sendDone': 'Sending the message',
   'broadcasts.invalid': 'The text must be 1–4096 characters.',
   'broadcasts.locked': 'The message has already been sent or is being sent.',
+  'broadcasts.notTested': 'The text or the audience changed after the test. Nobody got it: test it again first.',
   'broadcasts.failed': 'The action failed. Try again.',
   'broadcasts.resume': 'Continue',
   'broadcasts.replaceTitle': 'The typed text is not saved',

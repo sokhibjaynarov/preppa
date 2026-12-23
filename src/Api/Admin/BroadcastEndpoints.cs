@@ -251,7 +251,7 @@ public static class BroadcastEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<Results<Ok<BroadcastSaved>, NotFound, Conflict>> SendAsync(
+    private static async Task<Results<Ok<BroadcastSaved>, NotFound, Conflict, ProblemHttpResult>> SendAsync(
         long id, ClaimsPrincipal user, PreppaDbContext db, Broadcasts broadcasts, BotOutbox outbox, PlatformBot platformBot,
         TimeProvider time, CancellationToken cancellationToken)
     {
@@ -281,9 +281,13 @@ public static class BroadcastEndpoints
                 .SetProperty(row => row.RecipientCount, recipients.Count), cancellationToken);
         if (claimed == 0)
         {
-            // Not a draft any more, or not tested with this exact text and audience: the panel keeps "send" shut in both cases.
             await transaction.RollbackAsync(cancellationToken);
-            return TypedResults.Conflict();
+
+            // Still a draft: not tested with this exact text and audience (another tab changed them). Nobody got anything, and
+            // the panel must not say "already sent".
+            return await db.Broadcasts.AnyAsync(row => row.Id == id && row.Status == BroadcastStatus.Draft, cancellationToken)
+                ? TypedResults.Problem(title: "broadcast_not_tested", statusCode: StatusCodes.Status409Conflict)
+                : NotDraft();
         }
 
         foreach (var recipient in recipients)

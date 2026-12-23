@@ -679,6 +679,7 @@ export const ru: Record<MessageKey, string> = {
   'broadcasts.sendDone': 'Сообщение отправляется',
   'broadcasts.invalid': 'Текст должен быть от 1 до 4096 символов.',
   'broadcasts.locked': 'Сообщение уже отправлено или отправляется.',
+  'broadcasts.notTested': 'Текст или аудитория изменились после теста. Никому не отправлено: сначала протестируйте ещё раз.',
   'broadcasts.failed': 'Не удалось выполнить действие. Попробуйте ещё раз.',
   'broadcasts.resume': 'Продолжить',
   'broadcasts.replaceTitle': 'Введённый текст не сохранён',
