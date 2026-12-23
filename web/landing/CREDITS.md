@@ -24,7 +24,7 @@ Real screens of the Mini App in Uzbek (`uz/`, for `/`), Russian (`ru/`, for `/ru
 the Open Graph images embed the customer menu.
 
 - **Phone numbers.** No screen shows one; the customers list has sample customers without phones.
-- **Re-captured 2026-12-22** (all screens, all languages). The clock stands at 05:30 Tashkent, so the countdown does
+- **Re-captured 2026-12-23** (all screens, all languages). The clock stands at 05:30 Tashkent, so the countdown does
   not depend on when the pictures are taken.
 - The Telegram top bar ("Yopish", the kitchen name) and the blue bottom button are drawn by the capture harness, because Telegram's own controls do not exist outside Telegram.
   The page's phone frame (status bar with 9:41, island) is HTML and CSS (`src/components/Phone.astro`).
