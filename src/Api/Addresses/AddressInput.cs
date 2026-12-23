@@ -67,5 +67,9 @@ internal static class AddressInput
     public static ProblemHttpResult NotFound() =>
         CookProblems.NotFound("address_not_found", "No such address.");
 
+    /// <summary>The id of a creation that made another place's address: somebody else's, or shared where a personal one was sent.</summary>
+    public static ProblemHttpResult RequestIdInUse() =>
+        CookProblems.Conflict("request_id_in_use", "This request id belongs to another request.");
+
     public static string? Clean(string? value) => SingleLine.Of(value);
 }

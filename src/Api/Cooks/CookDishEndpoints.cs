@@ -2,13 +2,16 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Preppa.Api.Auth;
+using Preppa.Api.Http;
 using Preppa.Domain.Menus;
 using Preppa.Infrastructure.Images;
 using Preppa.Infrastructure.Persistence;
 
 namespace Preppa.Api.Cooks;
 
-public sealed record DishRequest(string? Name, string? Description, DishCategory Category, long Price, int? DefaultLimit);
+/// <param name="ClientRequestId">Read only by the creation: sent again, it changes the dish it made (<see cref="CreationRequests"/>).</param>
+public sealed record DishRequest(
+    string? Name, string? Description, DishCategory Category, long Price, int? DefaultLimit, Guid? ClientRequestId = null);
 
 public sealed record DishResponse(
     long Id, string Name, string? Description, DishCategory Category, long Price, int? DefaultLimit, bool Archived, string? PhotoUrl);
@@ -44,7 +47,7 @@ public static class CookDishEndpoints
                 ? TypedResults.Ok(ToResponse(dish, urls))
                 : TypedResults.NotFound());
 
-        group.MapPost("", async Task<Results<Created<DishResponse>, ValidationProblem, ProblemHttpResult>> (
+        group.MapPost("", async Task<Results<Created<DishResponse>, Ok<DishResponse>, ValidationProblem, ProblemHttpResult>> (
             DishRequest request, ClaimsPrincipal user, PreppaDbContext db, ImageUrls urls, CancellationToken cancellationToken) =>
         {
             if (Validate(request) is { } errors)
@@ -52,16 +55,22 @@ public static class CookDishEndpoints
                 return TypedResults.ValidationProblem(errors);
             }
 
+            if (await RepeatAsync(request, db, cancellationToken) is { } repeated)
+            {
+                return TypedResults.Ok(ToResponse(repeated, urls));
+            }
+
             if (await RowLimits.NewDishAsync(db, cancellationToken) is { } limit)
             {
                 return limit;
             }
 
-            var dish = new Dish { CookId = user.GetCookId(), Name = request.Name!.Trim() };
+            var dish = new Dish { CookId = user.GetCookId(), Name = request.Name!.Trim(), ClientRequestId = request.ClientRequestId };
             Apply(dish, request);
             db.Dishes.Add(dish);
-            await db.SaveChangesAsync(cancellationToken);
-            return TypedResults.Created($"/api/cook/dishes/{dish.Id}", ToResponse(dish, urls));
+            return await CreationRequests.SaveNewAsync(db, cancellationToken)
+                ? TypedResults.Created($"/api/cook/dishes/{dish.Id}", ToResponse(dish, urls))
+                : TypedResults.Ok(ToResponse((await RepeatAsync(request, db, cancellationToken))!, urls));
         });
 
         group.MapPut("{id:long}", async Task<Results<Ok<DishResponse>, NotFound, ValidationProblem>> (
@@ -138,6 +147,20 @@ public static class CookDishEndpoints
         return endpoints;
     }
 
+    /// <summary>The dish an earlier try of this request made, with what the form says now; null when there is none.</summary>
+    private static async Task<Dish?> RepeatAsync(DishRequest request, PreppaDbContext db, CancellationToken cancellationToken)
+    {
+        if (request.ClientRequestId is not { } requestId
+            || await db.Dishes.FirstOrDefaultAsync(row => row.ClientRequestId == requestId, cancellationToken) is not { } dish)
+        {
+            return null;
+        }
+
+        Apply(dish, request);
+        await db.SaveChangesAsync(cancellationToken);
+        return dish;
+    }
+
     private static async Task<Results<Ok<DishResponse>, NotFound, ProblemHttpResult>> SetArchivedAsync(
         long id, bool archived, PreppaDbContext db, ImageUrls urls, CancellationToken cancellationToken)
     {
@@ -185,6 +208,7 @@ public static class CookDishEndpoints
             errors["category"] = ["Unknown category."];
         }
 
+        CreationRequests.Check(request.ClientRequestId, errors);
         return errors.Count > 0 ? errors : null;
     }
 

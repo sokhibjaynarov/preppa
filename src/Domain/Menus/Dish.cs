@@ -29,5 +29,8 @@ public sealed class Dish : ICookOwned
 
     public bool Archived { get; set; }
 
+    /// <summary>The creating request's id: a repeated "save" changes the first dish instead of making a second one.</summary>
+    public Guid? ClientRequestId { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }

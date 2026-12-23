@@ -54,6 +54,7 @@ describe('Setlar (step 17): catalog', () => {
     await user.click(screen.getByRole('button', { name: 'Saqlash' }))
 
     expect(calls.find((call) => call.method === 'POST' && call.path === '/api/cook/sets')?.body).toEqual({
+      clientRequestId: expect.any(String),
       name: 'Tushlik set',
       description: null,
       price: 36000,

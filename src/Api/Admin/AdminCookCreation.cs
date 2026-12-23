@@ -3,8 +3,10 @@ using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Preppa.Api.Auth;
 using Preppa.Api.Cooks;
+using Preppa.Api.Http;
 using Preppa.Api.Telegram.Platform;
 using Preppa.Domain;
 using Preppa.Domain.Cooks;
@@ -12,6 +14,7 @@ using Preppa.Domain.Platform;
 using Preppa.Infrastructure.Images;
 using Preppa.Infrastructure.Persistence;
 using Preppa.Infrastructure.Persistence.Conventions;
+using Preppa.Infrastructure.Persistence.Tenancy;
 
 namespace Preppa.Api.Admin;
 
@@ -25,12 +28,15 @@ internal static class AdminCookCreation
     /// <c>POST /api/admin/cooks</c> (owner only): a trial cook with no owner, no bot, no trial end and no plan (its
     /// trial starts when it is handed over), the platform's default work days, source <c>admin</c>. With a photo it is
     /// stored as the cook's (later the bot's) photo; a rejected photo makes no cook. Multipart, so a photo can come along.
+    /// The same request again (its answer was lost) answers the cook it made, unchanged: a second one could not be deleted.
     /// </summary>
     /// <param name="name">The cook's or the kitchen's name, 1–64 characters (it becomes the bot's name).</param>
     /// <param name="district">1–64 characters.</param>
-    public static async Task<Results<Created<CookDetailResponse>, ValidationProblem, ProblemHttpResult, NotFound>> CreateAsync(
+    /// <param name="clientRequestId">The dialog's own id (<see cref="CreationRequests"/>).</param>
+    public static async Task<Results<Created<CookDetailResponse>, Ok<CookDetailResponse>, ValidationProblem, ProblemHttpResult, NotFound>> CreateAsync(
         [FromForm] string? name,
         [FromForm] string? district,
+        [FromForm] Guid? clientRequestId,
         IFormFile? file,
         ClaimsPrincipal user,
         PlatformStats stats,
@@ -53,9 +59,15 @@ internal static class AdminCookCreation
             errors["district"] = [$"1–{CookRegistration.MaxDistrictLength} characters."];
         }
 
+        CreationRequests.Check(clientRequestId, errors);
         if (errors.Count > 0)
         {
             return TypedResults.ValidationProblem(errors);
+        }
+
+        if (await MadeByAsync(clientRequestId, db, cancellationToken) is { } madeId)
+        {
+            return await CardAsync(madeId) is { } made ? TypedResults.Ok(made) : TypedResults.NotFound();
         }
 
         var now = time.GetUtcNow();
@@ -71,10 +83,16 @@ internal static class AdminCookCreation
                 PlanId = null,
                 WorkDays = await PlatformSettings.DefaultWorkDaysAsync(db, cancellationToken),
                 Source = AdminMadeSource,
+                ClientRequestId = clientRequestId,
                 CreatedAt = now,
             };
             db.Cooks.Add(cook);
-            await db.SaveChangesAsync(cancellationToken);
+            if (!await CreationRequests.SaveNewAsync(db, cancellationToken))
+            {
+                return await CardAsync((await MadeByAsync(clientRequestId, db, cancellationToken))!.Value) is { } made
+                    ? TypedResults.Ok(made)
+                    : TypedResults.NotFound();
+            }
 
             // The photo needs the cook's id for its folder; a rejected one rolls the cook back (the transaction is not
             // committed). A photo stored but then not committed is only an orphan in R2.
@@ -111,9 +129,19 @@ internal static class AdminCookCreation
             await transaction.CommitAsync(cancellationToken);
             db.ChangeTracker.Clear();
 
-            return await AdminCookCard.GetAsync(cook.Id, user, stats, db, urls, cancellationToken) is { Result: Ok<CookDetailResponse> { Value: { } detail } }
-                ? TypedResults.Created($"/api/admin/cooks/{cook.Id.ToString(CultureInfo.InvariantCulture)}", detail)
+            return await CardAsync(cook.Id) is { } created
+                ? TypedResults.Created($"/api/admin/cooks/{cook.Id.ToString(CultureInfo.InvariantCulture)}", created)
                 : TypedResults.NotFound();
         }
+
+        async Task<CookDetailResponse?> CardAsync(long id) =>
+            (await AdminCookCard.GetAsync(id, user, stats, db, urls, cancellationToken)).Result is Ok<CookDetailResponse> { Value: { } card } ? card : null;
     }
+
+    /// <summary>The cook an earlier try of this request made.</summary>
+    private static async Task<long?> MadeByAsync(Guid? requestId, PreppaDbContext db, CancellationToken cancellationToken) =>
+        requestId is null
+            ? null
+            : await db.Cooks.IgnoreQueryFilters([TenantFilter.Name]).Where(cook => cook.ClientRequestId == requestId)
+                .Select(cook => (long?)cook.Id).SingleOrDefaultAsync(cancellationToken);
 }

@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
+import type * as Api from '../../api/contract.generated.ts'
 import { dishCategories } from '../../api/types.ts'
 import type { Dish, DishCategory, DishInput } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
@@ -17,6 +18,8 @@ function DishForm({ dish }: { dish?: Dish }) {
   const api = useApi()
   const navigation = useNavigation()
   const client = useQueryClient()
+  // Made once per form: "Saqlash" pressed again after a lost answer changes the dish it made, not a second one.
+  const [requestId] = useState(() => globalThis.crypto.randomUUID())
   const [name, setName] = useState(dish?.name ?? '')
   const [description, setDescription] = useState(dish?.description ?? '')
   const [category, setCategory] = useState<DishCategory>(dish?.category ?? 'first_course')
@@ -40,7 +43,9 @@ function DishForm({ dish }: { dish?: Dish }) {
 
   const save = useSave(
     async () => {
-      const saved = dish ? await api.put<Dish>(`/api/cook/dishes/${dish.id}`, input()) : await api.post<Dish>('/api/cook/dishes', input())
+      const saved = dish
+        ? await api.put<Dish>(`/api/cook/dishes/${dish.id}`, input())
+        : await api.post<Dish>('/api/cook/dishes', { clientRequestId: requestId, ...input() } satisfies Api.DishRequest)
       if (dish || !pending) return { saved, photoFailed: false }
       try {
         return { saved: await api.upload<Dish>(`/api/cook/dishes/${saved.id}/photo`, pending), photoFailed: false }

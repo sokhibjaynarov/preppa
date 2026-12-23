@@ -68,6 +68,29 @@
     ]
   },
   {
+    "beginning": "Oshpaz yangi taom, set yoki manzilni (umumiy yoki telefon mijoziniki), owner yan",
+    "tests": [
+      "RepeatedCreationTests.SentAgain_ChangesTheRowOfTheFirstTry",
+      "RepeatedCreationTests.SentAgain_WhileTheFirstIsBeingSaved_ChangesItToo",
+      "RepeatedCreationTests.ASetSentAgain_HasTheDishesOfTheLastTry",
+      "RowLimitTests.Catalog_OneMoreThanTheLimit_Is409_UntilOneIsArchived",
+      "RowLimitTests.PhoneCustomersAddresses_HaveTheSameLimits_WithATextForTheCook",
+      "AdminCreateCookTests.Create_SentAgain_AnswersTheFirstCook",
+      "AdminCreateCookTests.Create_SentAgain_WhileTheFirstIsBeingMade_AnswersItToo",
+      "web/miniapp/src/cook/lostAnswers.test.tsx: $what, saved again: one, with what the form says now",
+      "web/miniapp/src/cook/lostAnswers.test.tsx: a phone customer's address saved again is in the order's choice once, and chosen",
+      "web/admin/src/pages/cooks/CreateCook.test.tsx: after a lost answer sends the same request again, and reads the list behind it: the cook may be there"
+    ]
+  },
+  {
+    "beginning": "Telegram xabarni yoki guruh postini qabul qilib, javobi yo'lda yo'qolsa (ulanish",
+    "tests": [
+      "OutboxSenderTests.TakenButTheAnswerIsLost_CountsAsSent_AndTheChatsLineGoesOn",
+      "MenuPostTests.TakenButTheAnswerIsLost_IsPostedOnce_AndNotEdited",
+      "BotGatewayTests.AnswerLostAfterThe200_SaysThatTelegramTookTheCall"
+    ]
+  },
+  {
     "beginning": "Buyurtmadan keyin 30 soniya ichida guruh postidagi qolgan porsiyalar yangilanadi",
     "tests": [
       "MenuPostTests.OrderByCustomer_UpdatesThePostWithin30Seconds",

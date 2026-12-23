@@ -472,6 +472,10 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "clientRequestId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
                   "district": {
                     "type": "string"
                   },
@@ -489,6 +493,16 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CookDetailResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "201": {
             "content": {
               "application/json": {
@@ -1670,6 +1684,16 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddressResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "201": {
             "content": {
               "application/json": {
@@ -2358,13 +2382,23 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AddressFields"
+                "$ref": "#/components/schemas/PhoneCustomerAddressRequest"
               }
             }
           },
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalAddressResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "201": {
             "content": {
               "application/json": {
@@ -2626,6 +2660,16 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DishResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "201": {
             "content": {
               "application/json": {
@@ -3953,6 +3997,16 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "201": {
             "content": {
               "application/json": {
@@ -5150,6 +5204,13 @@
               "null",
               "string"
             ]
+          },
+          "clientRequestId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           },
           "contactName": {
             "type": [
@@ -10124,6 +10185,13 @@
           "category": {
             "$ref": "#/components/schemas/DishCategory"
           },
+          "clientRequestId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
           "defaultLimit": {
             "type": [
               "null",
@@ -12094,6 +12162,75 @@
           }
         }
       },
+      "PhoneCustomerAddressRequest": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "addressText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "apartment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "clientRequestId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "entrance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "floor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "landmark": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lat": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "lng": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "PhoneCustomerRequest": {
         "type": "object",
         "required": [],
@@ -12618,6 +12755,13 @@
           "price"
         ],
         "properties": {
+          "clientRequestId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
           "defaultLimit": {
             "type": [
               "null",

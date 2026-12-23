@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
+import type * as Api from '../../api/contract.generated.ts'
 import type { Dish, DishSet, DishSetInput } from '../../api/types.ts'
 import { money } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
@@ -45,6 +46,8 @@ function SetForm({ dishes, set }: { dishes: Dish[]; set?: DishSet }) {
   const api = useApi()
   const navigation = useNavigation()
   const client = useQueryClient()
+  // Made once per form: "Saqlash" pressed again after a lost answer changes the set it made, not a second one.
+  const [requestId] = useState(() => globalThis.crypto.randomUUID())
   const [name, setName] = useState(set?.name ?? '')
   const [description, setDescription] = useState(set?.description ?? '')
   const [price, setPrice] = useState(set ? String(set.price) : '')
@@ -81,7 +84,9 @@ function SetForm({ dishes, set }: { dishes: Dish[]; set?: DishSet }) {
 
   const save = useSave(
     async () => {
-      const saved = set ? await api.put<DishSet>(`/api/cook/sets/${set.id}`, input()) : await api.post<DishSet>('/api/cook/sets', input())
+      const saved = set
+        ? await api.put<DishSet>(`/api/cook/sets/${set.id}`, input())
+        : await api.post<DishSet>('/api/cook/sets', { clientRequestId: requestId, ...input() } satisfies Api.SetRequest)
       if (set || !pending) return { saved, photoFailed: false }
       try {
         return { saved: await api.upload<DishSet>(`/api/cook/sets/${saved.id}/photo`, pending), photoFailed: false }

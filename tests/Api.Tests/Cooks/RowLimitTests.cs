@@ -32,12 +32,15 @@ public sealed class RowLimitTests(ApiPostgresFixture fixture)
         await SeedAsync(api.Cook.CookId, catalog, limit - 1, archived: false);
         var archivedId = (await SeedAsync(api.Cook.CookId, catalog, 3, archived: true))[0];
 
-        using var last = await CreateAsync(api, catalog, dishId);
+        var requestId = Guid.NewGuid();
+        using var last = await CreateAsync(api, catalog, dishId, requestId);
+        using var repeated = await CreateAsync(api, catalog, dishId, requestId);
         using var over = await CreateAsync(api, catalog, dishId);
         using var restore = await api.Client.PostAsJsonAsync($"/api/cook/{catalog}/{archivedId}/restore", new { }, Ct);
         using var others = await CreateAsync(neighbour, catalog, await SeedDishForSetsAsync(neighbour, catalog));
 
-        Assert.Equal(HttpStatusCode.Created, last.StatusCode);
+        // Its answer lost, the last one there is room for is not refused as one too many when it is sent again.
+        Assert.Equal((HttpStatusCode.Created, HttpStatusCode.OK), (last.StatusCode, repeated.StatusCode));
         await CustomerApi.AssertProblemAsync(over, HttpStatusCode.Conflict, code);
         await CustomerApi.AssertProblemAsync(restore, HttpStatusCode.Conflict, code);
         Assert.Equal(HttpStatusCode.Created, others.StatusCode);
@@ -125,11 +128,13 @@ public sealed class RowLimitTests(ApiPostgresFixture fixture)
         await SeedPersonalAsync(api.Cook.CookId, customer.Id, active, active: true);
         await SeedPersonalAsync(api.Cook.CookId, customer.Id, deleted, active: false);
         var path = $"/api/cook/customers/{customer.Id}/addresses";
+        var clientRequestId = Guid.NewGuid();
 
-        using var last = await api.Client.PostAsJsonAsync(path, new { name = "Uy", addressText = "Chilonzor 5" }, Ct);
+        using var last = await api.Client.PostAsJsonAsync(path, new { name = "Uy", addressText = "Chilonzor 5", clientRequestId }, Ct);
+        using var repeated = await api.Client.PostAsJsonAsync(path, new { name = "Uy", addressText = "Chilonzor 5", clientRequestId }, Ct);
         using var over = await api.Client.PostAsJsonAsync(path, new { name = "Ish", addressText = "Chilonzor 6" }, Ct);
 
-        Assert.Equal(HttpStatusCode.Created, last.StatusCode);
+        Assert.Equal((HttpStatusCode.Created, HttpStatusCode.OK), (last.StatusCode, repeated.StatusCode));
         await CustomerApi.AssertProblemAsync(over, HttpStatusCode.Conflict, "customer_address_limit");
     }
 
@@ -147,15 +152,15 @@ public sealed class RowLimitTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.Created, last.StatusCode);
     }
 
-    private static object Body(string catalog, long dishId) => catalog switch
+    private static object Body(string catalog, long dishId, Guid? clientRequestId = null) => catalog switch
     {
-        "dishes" => new { name = "Plov", category = "second_course", price = 30_000 },
-        "sets" => new { name = "Tushlik", price = 40_000, items = new[] { new { dishId, qty = 2 } } },
-        _ => new { name = "IT Park", lat = 41.34, lng = 69.33 },
+        "dishes" => new { name = "Plov", category = "second_course", price = 30_000, clientRequestId },
+        "sets" => new { name = "Tushlik", price = 40_000, items = new[] { new { dishId, qty = 2 } }, clientRequestId },
+        _ => new { name = "IT Park", lat = 41.34, lng = 69.33, clientRequestId },
     };
 
-    private static Task<HttpResponseMessage> CreateAsync(CookApi api, string catalog, long dishId) =>
-        api.Client.PostAsJsonAsync($"/api/cook/{catalog}", Body(catalog, dishId), CookApi.Json, Ct);
+    private static Task<HttpResponseMessage> CreateAsync(CookApi api, string catalog, long dishId, Guid? clientRequestId = null) =>
+        api.Client.PostAsJsonAsync($"/api/cook/{catalog}", Body(catalog, dishId, clientRequestId), CookApi.Json, Ct);
 
     /// <summary>A set needs a dish; the other catalogs' tests count rows of their own, so they get none.</summary>
     private async Task<long> SeedDishForSetsAsync(CookApi api, string catalog) =>

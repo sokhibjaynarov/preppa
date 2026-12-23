@@ -16,5 +16,10 @@ internal sealed class DishConfiguration : IEntityTypeConfiguration<Dish>
         });
         builder.HasAlternateKey(dish => new { dish.Id, dish.CookId });
         builder.HasOne<Cook>().WithMany().HasForeignKey(dish => dish.CookId);
+        // Named here, or EF takes it away: the unique index starts with cook_id too, but holds only a part of the rows.
+        builder.HasIndex(dish => dish.CookId);
+        builder.HasIndex(dish => new { dish.CookId, dish.ClientRequestId })
+            .IsUnique()
+            .HasFilter("client_request_id IS NOT NULL");
     }
 }

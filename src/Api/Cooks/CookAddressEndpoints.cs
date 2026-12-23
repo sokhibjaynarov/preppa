@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Preppa.Api.Addresses;
 using Preppa.Api.Auth;
+using Preppa.Api.Http;
 using Preppa.Domain;
 using Preppa.Domain.Cooks;
 using Preppa.Domain.Users;
@@ -11,9 +12,10 @@ using Preppa.Infrastructure.Persistence;
 namespace Preppa.Api.Cooks;
 
 /// <summary>A shared address (SPEC "Manzillar va xarita"): the point is required; the contact is the cook's. No fee of its own (19-qadam).</summary>
+/// <param name="ClientRequestId">Read only by the creation: sent again, it changes the address it made (<see cref="CreationRequests"/>).</param>
 public sealed record AddressRequest(
     string? Name, double? Lat, double? Lng, string? AddressText, string? Entrance, string? Floor, string? Apartment,
-    string? Landmark, string? Note, string? ContactName, string? ContactPhone)
+    string? Landmark, string? Note, string? ContactName, string? ContactPhone, Guid? ClientRequestId = null)
 {
     public AddressFields Fields => new(Name, Lat, Lng, AddressText, Entrance, Floor, Apartment, Landmark, Note);
 }
@@ -49,31 +51,7 @@ public static class CookAddressEndpoints
                 ? TypedResults.Ok(ToResponse(address, viewer))
                 : TypedResults.NotFound());
 
-        addresses.MapPost("", async Task<Results<Created<AddressResponse>, ValidationProblem, ProblemHttpResult>> (
-            AddressRequest request, ClaimsPrincipal user, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
-        {
-            var (errors, phone) = Validate(request);
-            if (errors is not null)
-            {
-                return TypedResults.ValidationProblem(errors);
-            }
-
-            var address = new Address { CookId = user.GetCookId(), Kind = AddressKind.Shared, Name = string.Empty };
-            Apply(address, request, phone);
-            if (AddressInput.Problem(address, AddressAuthor.Cook) is { } problem)
-            {
-                return problem;
-            }
-
-            if (await RowLimits.NewSharedAddressAsync(db, cancellationToken) is { } limit)
-            {
-                return limit;
-            }
-
-            db.Addresses.Add(address);
-            await db.SaveChangesAsync(cancellationToken);
-            return TypedResults.Created($"/api/cook/addresses/{address.Id}", ToResponse(address, viewer));
-        });
+        addresses.MapPost("", CreateAsync);
 
         addresses.MapPut("{id:long}", async Task<Results<Ok<AddressResponse>, NotFound, ValidationProblem, ProblemHttpResult>> (
             long id, AddressRequest request, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
@@ -90,15 +68,9 @@ public static class CookAddressEndpoints
                 return TypedResults.NotFound();
             }
 
-            // Orders keep their own address_snapshot: editing changes only new orders (SPEC acceptance Q4).
-            Apply(address, request, phone);
-            if (AddressInput.Problem(address, AddressAuthor.Cook) is { } problem)
-            {
-                return problem;
-            }
-
-            await db.SaveChangesAsync(cancellationToken);
-            return TypedResults.Ok(ToResponse(address, viewer));
+            return await SaveAsync(address, request, phone, db, cancellationToken) is { } problem
+                ? problem
+                : TypedResults.Ok(ToResponse(address, viewer));
         });
 
         addresses.MapPost("{id:long}/archive", (long id, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
@@ -107,6 +79,78 @@ public static class CookAddressEndpoints
             SetActiveAsync(id, active: true, db, viewer, cancellationToken));
 
         return endpoints;
+    }
+
+    private static async Task<Results<Created<AddressResponse>, Ok<AddressResponse>, ValidationProblem, ProblemHttpResult>> CreateAsync(
+        AddressRequest request, ClaimsPrincipal user, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken)
+    {
+        var (errors, phone) = Validate(request);
+        if (errors is not null)
+        {
+            return TypedResults.ValidationProblem(errors);
+        }
+
+        if (await RepeatAsync(request, phone, db, viewer, cancellationToken) is { } repeat)
+        {
+            return repeat;
+        }
+
+        var address = new Address
+        {
+            CookId = user.GetCookId(), Kind = AddressKind.Shared, Name = string.Empty, ClientRequestId = request.ClientRequestId,
+        };
+        Apply(address, request, phone);
+        if (AddressInput.Problem(address, AddressAuthor.Cook) is { } problem)
+        {
+            return problem;
+        }
+
+        if (await RowLimits.NewSharedAddressAsync(db, cancellationToken) is { } limit)
+        {
+            return limit;
+        }
+
+        db.Addresses.Add(address);
+        return await CreationRequests.SaveNewAsync(db, cancellationToken)
+            ? TypedResults.Created($"/api/cook/addresses/{address.Id}", ToResponse(address, viewer))
+            : (await RepeatAsync(request, phone, db, viewer, cancellationToken))!;
+    }
+
+    /// <summary>The address an earlier try of this request made, with what the form says now; null when there is none.</summary>
+    private static async Task<Results<Created<AddressResponse>, Ok<AddressResponse>, ValidationProblem, ProblemHttpResult>?> RepeatAsync(
+        AddressRequest request, string? phone, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken)
+    {
+        if (request.ClientRequestId is not { } requestId
+            || await db.Addresses.FirstOrDefaultAsync(row => row.ClientRequestId == requestId, cancellationToken) is not { } address)
+        {
+            return null;
+        }
+
+        if (address.Kind != AddressKind.Shared)
+        {
+            return AddressInput.RequestIdInUse();
+        }
+
+        return await SaveAsync(address, request, phone, db, cancellationToken) is { } problem
+            ? problem
+            : TypedResults.Ok(ToResponse(address, viewer));
+    }
+
+    /// <summary>
+    /// Writes the form to a tracked address; a problem saves nothing. Orders keep their own address_snapshot: this changes
+    /// only new orders (SPEC acceptance Q4).
+    /// </summary>
+    private static async Task<ProblemHttpResult?> SaveAsync(
+        Address address, AddressRequest request, string? phone, PreppaDbContext db, CancellationToken cancellationToken)
+    {
+        Apply(address, request, phone);
+        if (AddressInput.Problem(address, AddressAuthor.Cook) is { } problem)
+        {
+            return problem;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return null;
     }
 
     private static async Task<Results<Ok<AddressResponse>, NotFound, ProblemHttpResult>> SetActiveAsync(
@@ -145,6 +189,7 @@ public static class CookAddressEndpoints
             errors["contactPhone"] = ["Not a phone number."];
         }
 
+        CreationRequests.Check(request.ClientRequestId, errors);
         return (errors.Count > 0 ? errors : null, phone);
     }
 

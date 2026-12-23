@@ -110,9 +110,12 @@ const optional = (value: string) => value.trim() || null
 function NewCustomerAddress({ first, customerId, onAdded }: { first: Ref<HTMLInputElement>; customerId: number; onAdded: (address: PersonalAddress) => void }) {
   const api = useApi()
   const client = useQueryClient()
+  // Made once per form: "Saqlash" pressed again after a lost answer changes the address it made, not a second one.
+  const [requestId] = useState(() => globalThis.crypto.randomUUID())
   const [values, setValues] = useState({ name: '', addressText: '', entrance: '', floor: '', apartment: '', landmark: '', note: '' })
   const post = async () => {
     const added = await api.post<PersonalAddress>(`/api/cook/customers/${customerId}/addresses`, {
+      clientRequestId: requestId,
       name: values.name.trim(),
       lat: null,
       lng: null,
@@ -122,9 +125,9 @@ function NewCustomerAddress({ first, customerId, onAdded }: { first: Ref<HTMLInp
       apartment: optional(values.apartment),
       landmark: optional(values.landmark),
       note: optional(values.note),
-    } satisfies Api.AddressFields)
-    // In the list at once, not after the reload: the order's address is chosen from it.
-    client.setQueryData<PersonalAddress[]>(['customer-addresses', customerId], (known) => known && [...known, added])
+    } satisfies Api.PhoneCustomerAddressRequest)
+    // In the list at once, not after the reload: the order's address is chosen from it. A first try's may be there already.
+    client.setQueryData<PersonalAddress[]>(['customer-addresses', customerId], (known) => known && [...known.filter((other) => other.id !== added.id), added])
     return added
   }
   const add = useSave(post, [['customer-addresses', customerId], keys.customers], onAdded, { done: 'addressSaved' })

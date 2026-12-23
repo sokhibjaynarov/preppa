@@ -30,7 +30,8 @@ public sealed class AdminCreateCookTests(ApiPostgresFixture fixture)
 
     private IServiceProvider Services => fixture.Services;
 
-    private static MultipartFormDataContent Form(string? name, string? district, byte[]? photo = null, string contentType = "image/jpeg")
+    private static MultipartFormDataContent Form(
+        string? name, string? district, byte[]? photo = null, string contentType = "image/jpeg", Guid? requestId = null)
     {
         var form = new MultipartFormDataContent();
         if (name is not null)
@@ -48,6 +49,11 @@ public sealed class AdminCreateCookTests(ApiPostgresFixture fixture)
             var file = new ByteArrayContent(photo);
             file.Headers.ContentType = new MediaTypeHeaderValue(contentType);
             form.Add(file, "file", "photo.jpg");
+        }
+
+        if (requestId is { } id)
+        {
+            form.Add(new StringContent(id.ToString()), "clientRequestId");
         }
 
         return form;
@@ -109,6 +115,50 @@ public sealed class AdminCreateCookTests(ApiPostgresFixture fixture)
         Assert.Equal(name, after.RootElement.GetProperty("display_name").GetString());
     }
 
+    /// <summary>
+    /// The answer was lost and the owner pressed "Yaratish" again. A second cook could not be deleted, only blocked: the
+    /// first one is answered as it was made, and its card shows what is still to be corrected.
+    /// </summary>
+    [Fact]
+    public async Task Create_SentAgain_AnswersTheFirstCook()
+    {
+        var token = await AdminTokenAsync(Services, AdminRole.Owner);
+        var (name, requestId) = (UniqueName("Ixlos food"), Guid.NewGuid());
+
+        var (first, made, _) = await CreateAsync(token, Form(name, "Yunusobod", requestId: requestId));
+        var (again, same, _) = await CreateAsync(token, Form(name, "Chilonzor", CookApi.Jpeg(600, 400), requestId: requestId));
+        var (another, _, _) = await CreateAsync(token, Form($"{name} 2", "Yunusobod", requestId: Guid.NewGuid()));
+
+        Assert.Equal((HttpStatusCode.Created, HttpStatusCode.OK, HttpStatusCode.Created), (first, again, another));
+        var id = made!["id"]!.GetValue<long>();
+        Assert.Equal((id, "Yunusobod", null), (same!["id"]!.GetValue<long>(), same["district"]!.GetValue<string>(), same["photoUrl"]));
+        Assert.Equal(1, await CountByNameAsync(Services, name));
+        Assert.Equal(1, await WithDbAsync(Services, db => db.AuditLog.IgnoreQueryFilters([TenantFilter.Name])
+            .CountAsync(entry => entry.CookId == id && entry.Action == "cook.created_by_admin", Ct)));
+    }
+
+    /// <summary>The photo of the first try is still on its way to R2 when the second one comes.</summary>
+    [Fact]
+    public async Task Create_SentAgain_WhileTheFirstIsBeingMade_AnswersItToo()
+    {
+        var token = await AdminTokenAsync(Services, AdminRole.Owner);
+        var (name, requestId) = (UniqueName("Ixlos food"), Guid.NewGuid());
+        await using var first = await HeldTransaction.BeginAsync(Services, db =>
+        {
+            db.Cooks.Add(new Cook { DisplayName = name, District = "Yunusobod", Source = "admin", ClientRequestId = requestId });
+            return Task.CompletedTask;
+        });
+        using var client = fixture.CreateClient(token);
+
+        var second = client.PostAsync(Url, Form(name, "Yunusobod", requestId: requestId), Ct);
+        await first.WaitUntilBlockingAsync(second);
+        await first.CommitAsync();
+
+        using var response = await second;
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(1, await CountByNameAsync(Services, name));
+    }
+
     [Fact]
     public async Task Create_AsSupport_Is403_Anonymous401_NothingMade()
     {
@@ -131,6 +181,18 @@ public sealed class AdminCreateCookTests(ApiPostgresFixture fixture)
         { "Ixlos", "  ", "district" },
         { "Ixlos", new string('d', 65), "district" },
     };
+
+    [Fact]
+    public async Task Create_WithAnEmptyRequestId_Is400_NothingMade()
+    {
+        var name = UniqueName("Ixlos food");
+
+        var (status, body, _) = await CreateAsync(await AdminTokenAsync(Services, AdminRole.Owner), Form(name, "Yunusobod", requestId: Guid.Empty));
+
+        Assert.Equal(HttpStatusCode.BadRequest, status);
+        Assert.NotNull(body!["errors"]!["clientRequestId"]);
+        Assert.Equal(0, await CountByNameAsync(Services, name));
+    }
 
     [Theory]
     [MemberData(nameof(Invalid))]

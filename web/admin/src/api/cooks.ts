@@ -126,8 +126,9 @@ export function useCreateCook() {
   const api = useApi()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ name, district, photo }: CreateCookRequest) => {
+    mutationFn: ({ clientRequestId, name, district, photo }: CreateCookRequest) => {
       const form = new FormData()
+      form.append('clientRequestId', clientRequestId)
       form.append('name', name)
       form.append('district', district)
       if (photo) form.append('file', photo)
@@ -135,9 +136,10 @@ export function useCreateCook() {
     },
     onSuccess: (detail) => {
       queryClient.setQueryData(queryKeys.cook(detail.id), detail)
-      void queryClient.invalidateQueries({ queryKey: queryKeys.cooks })
       void queryClient.invalidateQueries({ queryKey: queryKeys.plans })
     },
+    // After a failure too: the cook may be there, only the answer was lost.
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: queryKeys.cooks }),
   })
 }
 

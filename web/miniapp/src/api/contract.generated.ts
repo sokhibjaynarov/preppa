@@ -23,6 +23,7 @@ export type AddressProgress = {
 export type AddressRequest = {
   addressText?: string | null
   apartment?: string | null
+  clientRequestId?: string | null // uuid
   contactName?: string | null
   contactPhone?: string | null
   entrance?: string | null
@@ -748,6 +749,7 @@ export type DishCategory = 'dessert' | 'drink' | 'first_course' | 'other' | 'sal
 
 export type DishRequest = {
   category: DishCategory
+  clientRequestId?: string | null // uuid
   defaultLimit?: number | null
   description?: string | null
   name?: string | null
@@ -1064,6 +1066,19 @@ export type PersonalAddressResponse = {
   note: string | null
 }
 
+export type PhoneCustomerAddressRequest = {
+  addressText?: string | null
+  apartment?: string | null
+  clientRequestId?: string | null // uuid
+  entrance?: string | null
+  floor?: string | null
+  landmark?: string | null
+  lat?: number | null
+  lng?: number | null
+  name?: string | null
+  note?: string | null
+}
+
 export type PhoneCustomerRequest = {
   addressId?: number | null
   name?: string | null
@@ -1150,6 +1165,7 @@ export type SetItemResponse = {
 }
 
 export type SetRequest = {
+  clientRequestId?: string | null // uuid
   defaultLimit?: number | null
   description?: string | null
   items?: SetItemRequest[] | null

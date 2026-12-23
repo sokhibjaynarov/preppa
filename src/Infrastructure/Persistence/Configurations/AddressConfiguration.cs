@@ -27,6 +27,8 @@ internal sealed class AddressConfiguration : IEntityTypeConfiguration<Address>
         builder.HasOne<CookCustomer>().WithMany()
             .HasForeignKey(address => new { address.CookCustomerId, address.CookId })
             .HasPrincipalKey(customer => new { customer.Id, customer.CookId });
+        // Named here, or EF takes it away: the unique index starts with cook_id too, but holds only a part of the rows.
+        builder.HasIndex(address => address.CookId);
         builder.HasIndex(address => new { address.CookId, address.ClientRequestId })
             .IsUnique()
             .HasFilter("client_request_id IS NOT NULL");

@@ -225,6 +225,8 @@ export const MAX_COOK_NAME_LENGTH = 64
 export const MAX_COOK_DISTRICT_LENGTH = 64
 
 export type CreateCookRequest = {
+  /** The dialog's own: sent again after a lost answer, it gets the cook it made, not a second one. */
+  clientRequestId: string
   name: string
   district: string
   photo: File | null

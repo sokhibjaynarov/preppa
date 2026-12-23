@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import type * as Api from '../../api/contract.generated.ts'
 import type { Address, AddressInput } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
 import { LocationFallback } from '../../map/LocationFallback.tsx'
@@ -30,6 +31,8 @@ function AddressForm({ address }: { address?: Address }) {
   const client = useQueryClient()
   // The bot fallback messages the cook's own chat, not the admin acting as the cook (403 impersonation_not_allowed).
   const impersonating = useImpersonation() !== null
+  // Made once per form: "Saqlash" pressed again after a lost answer changes the address it made, not a second one.
+  const [requestId] = useState(() => globalThis.crypto.randomUUID())
   // Typing saved before the bot's chat opened (the map fallback) comes back, once.
   const [draft] = useState(() => peekDraft('cook', address?.id ?? null))
   useDraftUntilLeft('cook', draft)
@@ -63,7 +66,10 @@ function AddressForm({ address }: { address?: Address }) {
   })
 
   const save = useSave(
-    () => (address ? api.put<Address>(`/api/cook/addresses/${address.id}`, input()) : api.post<Address>('/api/cook/addresses', input())),
+    () =>
+      address
+        ? api.put<Address>(`/api/cook/addresses/${address.id}`, input())
+        : api.post<Address>('/api/cook/addresses', { clientRequestId: requestId, ...input() } satisfies Api.AddressRequest),
     [['addresses'], keys.start],
     (saved) => {
       // The form of this address reads it by its own key: opened again, it must show what was just saved.

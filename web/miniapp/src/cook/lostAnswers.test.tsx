@@ -3,9 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { ApiError, NetworkError } from '../api/client.ts'
 import type { Menu } from '../api/types.ts'
-import { bread, dishRow, doneChecklist, menu, plov, salad, today } from '../test/fixtures.ts'
+import { bread, cookTerms, dishRow, doneChecklist, menu, plov, salad, today } from '../test/fixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCook } from '../test/renderCook.tsx'
+import type { CookRoute } from './routes.ts'
 
 const itPark = { id: 7, chatId: -7, title: 'IT Park tushlik', memberCount: 10, botStatus: 'member', linked: true, linkedAt: '2026-12-01T00:00:00Z', botRemovedAt: null, language: 'uz', addressIds: [] }
 /** Its deadline is 11:00. */
@@ -147,5 +148,135 @@ describe("the cook's menu: refused, because the screen showed an old state", () 
 
     expect(await screen.findByText('Yopilgan')).toBeInTheDocument()
     await waitFor(() => expect(calls.filter((call) => call.path === '/api/cook/menus/5')).toHaveLength(2))
+  })
+})
+
+describe('something new: the server saved it, its answer never came', () => {
+  type Person = ReturnType<typeof userEvent.setup>
+  type Row = Record<string, unknown> & { id: number }
+
+  /** The server's table: a row for every request id (`CreationRequests`). The first answer is lost. */
+  const table = () => {
+    const rows = new Map<unknown, Row>()
+    let lost = false
+    return {
+      rows: () => [...rows.values()],
+      save: (body: unknown) => {
+        const { clientRequestId = `none ${rows.size}`, ...fields } = body as Record<string, unknown>
+        const row = { id: rows.get(clientRequestId)?.id ?? rows.size + 1, ...fields }
+        rows.set(clientRequestId, row)
+        if (lost) return row
+        lost = true
+        throw new NetworkError()
+      },
+    }
+  }
+
+  const malika = { id: 22, userId: 2, firstName: 'Malika', phone: '+998901112233', addressId: null, managedByCook: true }
+  const reads = {
+    'GET /api/cook/dishes': [plov],
+    'GET /api/cook/sets': [],
+    'GET /api/cook/addresses': [],
+    'GET /api/cook/menus/5': open,
+    'GET /api/cook/menus/5/orders': { orders: [], dishes: [], addresses: [] },
+    'GET /api/cook/delivery': cookTerms(),
+    'GET /api/cook/customers': [malika],
+    'GET /api/cook/customers/22/addresses': [],
+  }
+  type Form = { what: string; route: CookRoute; post: string; name: string; save: string; fill: (user: Person) => Promise<void> }
+  const customersAddress: Form = {
+    what: "a phone customer's address", route: { name: 'order-new', menuId: 5 }, post: 'POST /api/cook/customers/22/addresses', name: 'Nomi',
+    save: 'Manzilni saqlash',
+    fill: async (user) => {
+      await user.selectOptions(await screen.findByLabelText('Mijoz'), '22')
+      await user.click(await screen.findByRole('button', { name: "Mijozga manzil qo'shish" }))
+      await user.type(screen.getByLabelText("Manzil (ko'cha, uy)"), 'Chilonzor 5')
+    },
+  }
+  const forms: Form[] = [
+    customersAddress,
+    {
+      what: 'a dish', route: { name: 'dish' }, post: 'POST /api/cook/dishes', name: 'Nomi', save: 'Saqlash',
+      fill: async (user) => user.type(await screen.findByLabelText("Narxi (so'm)"), '28000'),
+    },
+    {
+      what: 'a set', route: { name: 'set' }, post: 'POST /api/cook/sets', name: 'Set nomi', save: 'Saqlash',
+      fill: async (user) => {
+        await user.click(await screen.findByRole('checkbox', { name: 'Plov' }))
+        await user.click(screen.getByRole('button', { name: "Plov: ko'paytirish" }))
+        await user.type(screen.getByLabelText("Set narxi (so'm)"), '55000')
+      },
+    },
+    {
+      what: 'a shared address', route: { name: 'address' }, post: 'POST /api/cook/addresses', name: 'Nomi', save: 'Saqlash',
+      fill: async (user) => user.type(await screen.findByLabelText("Manzil (ko'cha, uy)"), "Mirzo Ulug'bek 1"),
+    },
+  ]
+
+  it.each(forms)('$what, saved again: one, with what the form says now', async ({ route, post, name, save, fill }) => {
+    const user = userEvent.setup()
+    const saved = table()
+    const { api, calls } = fakeApi({ ...reads, [post]: saved.save })
+    renderCook(api, route)
+    await fill(user)
+    await user.type(screen.getByLabelText(name), 'Birinchi')
+    await user.click(screen.getByRole('button', { name: save }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(failed)
+
+    await user.clear(screen.getByLabelText(name))
+    await user.type(screen.getByLabelText(name), 'Tuzatilgan')
+    await user.click(screen.getByRole('button', { name: save }))
+
+    await waitFor(() => expect(calls.filter((call) => `${call.method} ${call.path}` === post)).toHaveLength(2))
+    expect(saved.rows()).toEqual([expect.objectContaining({ id: 1, name: 'Tuzatilgan' })])
+  })
+
+  it("a phone customer's address saved again is in the order's choice once, and chosen", async () => {
+    const user = userEvent.setup()
+    const saved = table()
+    const { route, post, save, fill } = customersAddress
+    let readings = 0
+    let answer = () => {}
+    const { api, calls } = fakeApi({
+      ...reads,
+      // The third reading (after the second save) is slow: what is chosen from meanwhile is what the form put there itself.
+      'GET /api/cook/customers/22/addresses': () =>
+        ++readings < 3 ? saved.rows() : new Promise((resolve) => { answer = () => resolve(saved.rows()) }),
+      [post]: saved.save,
+    })
+    renderCook(api, route)
+    await fill(user)
+    await user.type(screen.getByLabelText('Nomi'), 'Uy')
+    await user.click(screen.getByRole('button', { name: save }))
+    await screen.findByRole('alert')
+    const homes = () => within(screen.getByLabelText('Manzil')).getAllByRole('option', { name: /Uy/ })
+    await waitFor(() => expect(homes()).toHaveLength(1))
+    await user.click(screen.getByRole('button', { name: save }))
+
+    await waitFor(() => expect(readings).toBe(3))
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(2)
+    expect(homes()).toHaveLength(1)
+    answer()
+    await waitFor(() => expect(screen.getByLabelText('Manzil')).toHaveValue('1'))
+    expect(screen.queryByRole('button', { name: save })).not.toBeInTheDocument()
+  })
+
+  it('the next new dish is a dish of its own', async () => {
+    const user = userEvent.setup()
+    const saved = table()
+    const { api } = fakeApi({ ...reads, 'GET /api/cook/dishes': saved.rows, 'POST /api/cook/dishes': saved.save })
+    renderCook(api, [{ name: 'dishes' }, { name: 'dish' }])
+    const fill = async (name: string) => {
+      await user.type(await screen.findByLabelText('Nomi'), name)
+      await user.type(screen.getByLabelText("Narxi (so'm)"), '28000')
+      await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+    }
+    await fill('Lagmon')
+    await screen.findByRole('alert')
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+    await user.click(await screen.findByRole('button', { name: "Taom qo'shish" }))
+    await fill('Manti')
+
+    await waitFor(() => expect(saved.rows().map((row) => row.name)).toEqual(['Lagmon', 'Manti']))
   })
 })

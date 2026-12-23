@@ -74,8 +74,11 @@ public static class SchemaExpectations
         new("phone_verification_requests", "user_id, bot_id", null, false),
         new("location_requests", "user_id, bot_id", null, false),
 
-        // Step 9: a repeated "save" of a new address creates one row.
+        // Step 9: a repeated "save" of a new address creates one row. A dish, a set and a cook made in the panel: the same.
         new("addresses", "cook_id, client_request_id", "client_request_id IS NOT NULL", false),
+        new("dishes", "cook_id, client_request_id", "client_request_id IS NOT NULL", false),
+        new("dish_sets", "cook_id, client_request_id", "client_request_id IS NOT NULL", false),
+        new("cooks", "client_request_id", "client_request_id IS NOT NULL", false),
         new("invites", "token", null, false),
 
         // Cook handover PR2: one open handover link per cook.
@@ -174,6 +177,11 @@ public static class SchemaExpectations
 
         // Step 10: a customer's payment history, newest first.
         new("payments", ["cook_customer_id", "created_at"]),
+
+        // A cook's lists. The unique index of the request id starts with cook_id too, but a partial one does not serve them.
+        new("dishes", ["cook_id"]),
+        new("dish_sets", ["cook_id"]),
+        new("addresses", ["cook_id"]),
 
         // Step 16: an order's receipts; PurgeExpiredReceipts by age; the deletion queue by due time.
         new("payment_receipts", ["order_id"]),

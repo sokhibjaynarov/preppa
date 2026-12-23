@@ -151,7 +151,7 @@ public static class CustomerAddressEndpoints
             await transaction.RollbackAsync(CancellationToken.None);
             db.ChangeTracker.Clear();
             return await RepeatAsync(db, profile, requestId, request.Fields, cancellationToken)
-                ?? CookProblems.Conflict("request_id_in_use", "This request id belongs to another request.");
+                ?? AddressInput.RequestIdInUse();
         }
 
         // The first address becomes the default: the cart pre-selects it.
@@ -251,7 +251,7 @@ public static class CustomerAddressEndpoints
 
         if (existing.CookCustomerId != profile.Id)
         {
-            return CookProblems.Conflict("request_id_in_use", "This request id belongs to another request.");
+            return AddressInput.RequestIdInUse();
         }
 
         if (await SaveFieldsAsync(db, profile, existing, fields, cancellationToken) is { } problem)
