@@ -1,7 +1,7 @@
 import { Grid } from '@astryxdesign/core/Grid'
 import { Selector } from '@astryxdesign/core/Selector'
-import { TextInput } from '@astryxdesign/core/TextInput'
 import { DateField } from '../../components/DateField.tsx'
+import { NumberFilterInput } from '../../components/NumberFilterInput.tsx'
 import {
   ORDER_ADDRESS_KINDS,
   ORDER_PAID_FILTERS,
@@ -11,7 +11,7 @@ import {
   type OrderStatus,
 } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
-import type { IsoDate } from '../../routing/urlValues.ts'
+import { urlNumber, type IsoDate } from '../../routing/urlValues.ts'
 import { orderPaidLabel, orderStatusLabel } from '../../i18n/labels.ts'
 import { errorStatus } from '../cook/mutationErrors.ts'
 
@@ -53,16 +53,12 @@ export function OrderFilters({ values, rangeError, onChange }: Props) {
         status={errorStatus(rangeError)}
         width="100%"
       />
-      <TextInput
+      <NumberFilterInput
         label={t('orders.filter.cook')}
-        value={values.cookId === undefined ? '' : String(values.cookId)}
-        onChange={(value) => {
-          const digits = value.replace(/\D/g, '')
-          const id = Number(digits)
-          onChange({ cookId: digits === '' || !Number.isSafeInteger(id) || id < 1 ? undefined : id }, { replace: true })
-        }}
-        autoComplete="off"
-        width="100%"
+        value={values.cookId}
+        toNumber={urlNumber}
+        maxDigits={15}
+        onCommit={(cookId) => onChange({ cookId }, { replace: true })}
       />
       <Selector
         label={t('orders.filter.status')}

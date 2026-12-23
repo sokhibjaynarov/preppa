@@ -12,7 +12,7 @@ Paths below are from `web/admin/` or its `src/`, unless they start with `web/`. 
 
 - Admin uses Astryx pinned to an exact version (no `^` or `~`). Mini App and landing do not use Astryx.
 - Admin needs React 19 (Astryx peer dependency).
-- Dates only through `components/DateField`, money inputs through `MoneyInput`/`parseMoney`, screens with a query through `QueryView`, a list with pages through `PagedList` (pager, empty state, and the last page that has rows when the open one lost its own), two dates that make a range through `dateRangeError`, a question that needs a reason through `ReasonDialog`.
+- Dates only through `components/DateField`, money inputs through `MoneyInput`/`parseMoney`, screens with a query through `QueryView`, a list with pages through `PagedList` (pager, empty state, and the last page that has rows when the open one lost its own), two dates that make a range through `dateRangeError`, a filter that is typed through `useUrlText` (digits: `NumberFilterInput`; a field that shows the URL's own value loses keys on a slow phone), a question that needs a reason through `ReasonDialog`.
 - A refused action reads its data again. Its dialog therefore stands next to what that data draws, not inside the button, row or table that may be gone a moment later: the words of the refusal would go with it (`BotTab`, `InvoiceDialog`).
 - A save puts the server's answer into the query cache at once, not only invalidates: forms open from the cached list (`pages/savedForms.test.tsx`).
 - Astryx's own rules are below, in the block its CLI writes (keep the two marks). One of them does not hold here: the panel shows a status with `Badge` too, not only counts.

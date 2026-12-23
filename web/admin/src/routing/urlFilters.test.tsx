@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { t } from '../i18n/index.ts'
 import { setLanguage } from '../i18n/language.ts'
 import { cookDetail, invoices, plans } from '../test/fixtures.ts'
@@ -68,6 +68,17 @@ const routes: ApiRoute[] = [
 const lastBotErrors = (calls: ApiCall[]) =>
   calls.filter((call) => call.url.startsWith('/api/admin/bot-errors')).at(-1)?.url.replace('/api/admin/bot-errors', '')
 
+/** Keys as they come on a slow phone: the next one before the page has been drawn again. */
+function typeFast(field: HTMLInputElement, keys: string) {
+  // Without it React draws everything between two events, as it does for `fireEvent`.
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false)
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+  for (const key of keys) {
+    setValue.call(field, field.value + key)
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+}
+
 describe('list filters in the URL', () => {
   it('reads the orders filters from a copied link and ignores unknown values', async () => {
     const { calls } = mockApi(routes)
@@ -90,6 +101,32 @@ describe('list filters in the URL', () => {
 
     act(() => window.history.back())
     await waitFor(() => expect(window.location.search).toBe('?from=2026-12-01'))
+  })
+
+  it('keeps every digit of a cook id typed faster than the orders are drawn, and asks once', async () => {
+    const { calls } = mockApi(routes)
+    renderApp('/orders?from=2026-12-01&to=2026-12-10', 'owner')
+    const cook = await screen.findByRole<HTMLInputElement>('textbox', { name: t('orders.filter.cook') })
+
+    typeFast(cook, '12345')
+
+    expect(cook).toHaveValue('12345')
+    await waitFor(() => expect(window.location.search).toBe('?from=2026-12-01&to=2026-12-10&cookId=12345'))
+    expect(cook).toHaveValue('12345')
+    await waitFor(() => expect(calls.at(-1)?.url).toContain('cookId=12345'))
+    expect(calls.filter((call) => call.url.includes('cookId='))).toHaveLength(1)
+  })
+
+  it('does not call the admin back from the next page for a filter typed just before leaving', async () => {
+    mockApi(routes)
+    renderApp('/orders', 'owner')
+    fireEvent.change(await screen.findByRole('textbox', { name: t('orders.filter.cook') }), { target: { value: '5' } })
+
+    // The next page still loads: the address is its own already, the orders are on screen until it is there.
+    window.history.pushState({}, '', '/audit?action=cook.block')
+    await new Promise((resolve) => setTimeout(resolve, 500))
+
+    expect(window.location.pathname + window.location.search).toBe('/audit?action=cook.block')
   })
 
   async function pick(filter: string, option: string) {

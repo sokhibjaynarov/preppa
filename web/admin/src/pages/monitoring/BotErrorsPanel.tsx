@@ -3,11 +3,11 @@ import { Grid } from '@astryxdesign/core/Grid'
 import { VStack } from '@astryxdesign/core/Layout'
 import { Table, proportional } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
-import { TextInput } from '@astryxdesign/core/TextInput'
 import { useMemo, useState } from 'react'
 import { useBotErrors } from '../../api/monitoring.ts'
 import type { BotError } from '../../api/types.ts'
 import { DateField } from '../../components/DateField.tsx'
+import { NumberFilterInput } from '../../components/NumberFilterInput.tsx'
 import { dateRangeError } from '../../components/dateRange.ts'
 import { PagedList } from '../../components/PagedList.tsx'
 import { formatDateTime, orDash } from '../../format/format.ts'
@@ -33,32 +33,6 @@ function columns() {
 /** Telegram's error codes have three digits; anything else is not a filter. */
 function toErrorCode(text: string | null): number | undefined {
   return text !== null && /^[1-9]\d{2}$/.test(text) ? Number(text) : undefined
-}
-
-/** Only a whole code goes to the address; what is typed on the way to it stays in the field. */
-function ErrorCodeInput({ code, onChange }: { code: number | undefined; onChange: (code: number | undefined) => void }) {
-  const [text, setText] = useState(code === undefined ? '' : String(code))
-  const [seen, setSeen] = useState(code)
-  // The address changed under the field (the back button).
-  if (code !== seen) {
-    setSeen(code)
-    if (code !== toErrorCode(text)) setText(code === undefined ? '' : String(code))
-  }
-
-  return (
-    <TextInput
-      label={t('errors.filter.code')}
-      value={text}
-      onChange={(value) => {
-        const digits = value.replace(/\D/g, '').slice(0, 3)
-        setText(digits)
-        if (toErrorCode(digits) !== code) onChange(toErrorCode(digits))
-      }}
-      inputMode="numeric"
-      autoComplete="off"
-      width="100%"
-    />
-  )
 }
 
 type Props = {
@@ -94,7 +68,13 @@ export function BotErrorsPanel({ cookId, hasFilters = false, tableLabel = t('err
     <VStack gap={4}>
       {hasFilters && (
         <Grid columns={{ minWidth: 200, repeat: 'fit' }} gap={3} role="search" aria-label={t('errors.filters')}>
-          <ErrorCodeInput code={errorCode} onChange={(value) => filter({ errorCode: value }, { replace: true })} />
+          <NumberFilterInput
+            label={t('errors.filter.code')}
+            value={errorCode}
+            toNumber={toErrorCode}
+            maxDigits={3}
+            onCommit={(value) => filter({ errorCode: value }, { replace: true })}
+          />
           <DateField
             label={t('errors.filter.from')}
             value={from}
