@@ -148,12 +148,17 @@ describe('Customer card', () => {
       await user.type(amount, sum)
       await user.click(screen.getByRole('button', { name: /To'lovni belgilash/ }))
     }
-    /** The server after the lost answer: the payment is there, `left` is still unpaid. */
-    const lostAnswer = (amount: number, left: CustomerDebtDetail) => {
+    /** The server after the lost answer: the payment is there, `left` is still unpaid. `unread`: the phone is still offline when the card is read again. */
+    const lostAnswer = (amount: number, left: CustomerDebtDetail, { unread = false } = {}) => {
       let stored = card
       let attempt = 0
+      let reads = 0
       return fakeApi({
-        'GET /api/cook/customers/1/debt': () => stored,
+        'GET /api/cook/customers/1/debt': () => {
+          reads += 1
+          if (unread && reads === 2) throw new NetworkError()
+          return stored
+        },
         'POST /api/cook/customers/1/payments': () => {
           attempt += 1
           stored = left
@@ -190,9 +195,25 @@ describe('Customer card', () => {
       expect(ids[2]).not.toBe(ids[0])
     })
 
-    it('says so also when that payment left nothing unpaid', async () => {
+    it('that payment left nothing unpaid: the card read again shows it, and nothing says that it failed', async () => {
       const user = userEvent.setup()
-      const { api } = lostAnswer(50_000, { ...card, debt: 0, ledgerBalance: 0, unpaidOrders: [] })
+      const { api } = lostAnswer(50_000, {
+        ...card, debt: 0, ledgerBalance: 0, unpaidOrders: [],
+        payments: [{ id: 8, amount: 50_000, method: 'cash', note: null, createdAt: '2026-12-09T05:30:00Z' }, ...card.payments],
+      })
+      renderCook(api, { name: 'customer', id: 1 })
+
+      await pay(user, '50000')
+
+      expect(await screen.findByText("Hammasi to'langan")).toBeInTheDocument()
+      expect(within(screen.getByRole('list', { name: "To'lovlar tarixi" })).getByText("50 000 so'm")).toBeInTheDocument()
+      expect(screen.queryByLabelText("Summa (so'm)")).not.toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('says so also when that payment left nothing unpaid and the card could not be read again before the next try', async () => {
+      const user = userEvent.setup()
+      const { api } = lostAnswer(50_000, { ...card, debt: 0, ledgerBalance: 0, unpaidOrders: [] }, { unread: true })
       renderCook(api, { name: 'customer', id: 1 })
 
       await pay(user, '50000')

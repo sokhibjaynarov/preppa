@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { refusedWith } from '../../api/client.ts'
+import { NetworkError, refusedWith } from '../../api/client.ts'
 import type * as Api from '../../api/contract.generated.ts'
 import type { CustomerDebtDetail, PaymentRecorded, PaymentRequest } from '../../api/types.ts'
 import { dateTime, money } from '../../format.ts'
@@ -133,7 +133,11 @@ function PaymentForm({ detail }: { detail: CustomerDebtDetail }) {
   const native = useMainButton(payable > 0 ? { text: label, onClick: submit, enabled: value > 0, loading: pay.isPending } : null)
 
   const failure = pay.error && <Alert text={paymentErrorText(pay.error)} />
-  if (payable <= 0) return failure || (result ? <Status text={result} /> : null)
+  if (payable <= 0) {
+    // Only the answer was lost: the payment is on the card by now, and "try again" would be untrue.
+    if (pay.error instanceof NetworkError) return null
+    return failure || (result ? <Status text={result} /> : null)
+  }
 
   return (
     <Section title={t('paymentTitle')}>

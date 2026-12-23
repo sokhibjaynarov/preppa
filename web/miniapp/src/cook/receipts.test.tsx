@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError } from '../api/client.ts'
+import { ApiError, NetworkError } from '../api/client.ts'
 import type { CookReceipt, CookReceipts, MenuOrders, Order } from '../api/types.ts'
 import type { Impersonation } from './impersonation.ts'
 import { menu, today } from '../test/fixtures.ts'
@@ -190,6 +190,31 @@ describe('Card receipts (cook)', () => {
     renderCook(api, route)
     await user.click(await screen.findByRole('button', { name: 'Rad etish' }))
     expect(await screen.findByRole('alert')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['accepted, and the answer was lost', 'confirm', () => { throw new NetworkError() }],
+    ['turned down here, accepted on another phone before', 'reject', () => { throw new ApiError(409, { code: 'receipt_confirmed' }) }],
+  ])('a receipt %s: the screen shows that it is accepted', async (_, decision, fail) => {
+    const user = userEvent.setup()
+    let shown = view([pending])
+    const { api } = fakeApi({
+      'GET /api/cook/orders/31/receipts': () => shown,
+      [`BLOB ${image}`]: new Blob(['x']),
+      [`POST /api/cook/orders/31/receipts/9/${decision}`]: () => {
+        shown = view([{ ...pending, status: 'confirmed', confirmedAmount: 72000 }], { paidStatus: 'paid', receipt: 'confirmed' })
+        fail()
+      },
+    })
+
+    renderCook(api, route)
+    if (decision === 'confirm') {
+      await user.click(await screen.findByRole('button', { name: "To'lov qabul qilindi" }))
+      await user.click(screen.getByRole('button', { name: 'Ha, pul tushdi' }))
+    } else await user.click(await screen.findByRole('button', { name: 'Rad etish' }))
+
+    expect(await screen.findByText("To'langan")).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Rad etish' })).not.toBeInTheDocument()
   })
 
   it('an admin acting as the cook never loads the image, and a read-only one cannot decide', async () => {

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type * as Api from '../../api/contract.generated.ts'
-import type { Group, Menu, MenuItem } from '../../api/types.ts'
+import type { Dish, DishSet, Group, Menu, MenuItem } from '../../api/types.ts'
 import { date, money, tashkentInstant, time } from '../../format.ts'
 import { listClass } from '../../ui/helpers.ts'
 import { t } from '../../i18n/index.ts'
@@ -18,6 +18,9 @@ import { useApi, useNavigation } from '../routes.ts'
 
 const postable = (group: Group) => group.linked && (group.botStatus === 'member' || group.botStatus === 'administrator')
 
+/** The refusals that say the menu is not what this screen shows any more: it is read again. */
+const oldMenu = { staleOn: ['menu_already_published', 'not_open', 'menu_closed', 'limit_below_sold', 'dish_on_menu', 'set_on_menu', 'post_not_failed'] }
+
 /** Publishing a draft: groups (copied ones pre-ticked), now or at a time on the menu's day. */
 function PublishSection({ menu, preselected }: { menu: Menu; preselected?: number[] }) {
   const api = useApi()
@@ -34,6 +37,8 @@ function PublishSection({ menu, preselected }: { menu: Menu; preselected?: numbe
         publishAt: later ? tashkentInstant(menu.date, at) : null,
       } satisfies Api.PublishMenuRequest),
     [keys.menu(menu.id), keys.menus, keys.today, keys.start],
+    undefined,
+    oldMenu,
   )
   const check = useFormCheck<HTMLDivElement>({ at: later ? textProblem(at) : null })
   // Posts are made at the publish: without the groups it would go to nobody, so it waits for them.
@@ -83,7 +88,7 @@ function ItemRow({ menu, item }: { menu: Menu; item: MenuItem }) {
   const api = useApi()
   const dishes = useDishes()
   const [limit, setLimit] = useState(item.portionLimit?.toString() ?? '')
-  const patch = useSave((body: Api.MenuItemPatch) => api.patch(`/api/cook/menus/${menu.id}/items/${item.id}`, body), [keys.menu(menu.id), keys.today])
+  const patch = useSave((body: Api.MenuItemPatch) => api.patch(`/api/cook/menus/${menu.id}/items/${item.id}`, body), [keys.menu(menu.id), keys.today], undefined, oldMenu)
   // "Aralash": a hidden pool row goes on sale alone; the API turns the same row listed, keeping its pool.
   const sellAlone = useSave(
     () => {
@@ -91,6 +96,8 @@ function ItemRow({ menu, item }: { menu: Menu; item: MenuItem }) {
       return api.post(`/api/cook/menus/${menu.id}/items`, { dishId: item.dishId, price: dish?.price ?? item.price, portionLimit: item.portionLimit } satisfies Api.MenuItemRequest)
     },
     [keys.menu(menu.id), keys.today],
+    undefined,
+    oldMenu,
   )
   const live = menu.status !== 'draft'
   const check = useFormCheck<HTMLLIElement>({ limit: numberProblem(toNumber(limit), { min: 1, max: limits.portions }) }, patch.error)
@@ -164,13 +171,13 @@ function AddItem({ menu }: { menu: Menu }) {
   const dishes = useDishes()
   const options = (dishes.data ?? []).filter((dish) => !menu.items.some((item) => item.kind === 'dish' && item.dishId === dish.id))
   const [dishId, setDishId] = useState('')
+  // None once it is on the menu, also by a try whose answer was lost or from another phone.
+  const dish = options.find((candidate) => candidate.id === Number(dishId))
   const add = useSave(
-    () => {
-      const dish = options.find((candidate) => candidate.id === Number(dishId))!
-      return api.post(`/api/cook/menus/${menu.id}/items`, { dishId: dish.id, price: dish.price, portionLimit: dish.defaultLimit } satisfies Api.MenuItemRequest)
-    },
+    (chosen: Dish) => api.post(`/api/cook/menus/${menu.id}/items`, { dishId: chosen.id, price: chosen.price, portionLimit: chosen.defaultLimit } satisfies Api.MenuItemRequest),
     [keys.menu(menu.id), keys.today],
     () => setDishId(''),
+    oldMenu,
   )
 
   if (options.length === 0) return null
@@ -178,7 +185,7 @@ function AddItem({ menu }: { menu: Menu }) {
     <>
       <InlineRow
         action={
-          <Button onClick={() => add.mutate(undefined)} disabled={!dishId} busy={add.isPending}>
+          <Button onClick={() => dish && add.mutate(dish)} disabled={!dish} busy={add.isPending}>
             {t('addItemButton')}
           </Button>
         }
@@ -186,9 +193,9 @@ function AddItem({ menu }: { menu: Menu }) {
         <Select
           flush
           label={t('addItemLabel')}
-          value={dishId}
+          value={dish ? dishId : ''}
           onChange={(event) => setDishId(event.target.value)}
-          options={[{ value: '', label: '—' }, ...options.map((dish) => ({ value: String(dish.id), label: `${dish.name} · ${money(dish.price)}` }))]}
+          options={[{ value: '', label: '—' }, ...options.map((option) => ({ value: String(option.id), label: `${option.name} · ${money(option.price)}` }))]}
         />
       </InlineRow>
       <ErrorText error={add.error} />
@@ -202,13 +209,12 @@ function AddSet({ menu }: { menu: Menu }) {
   const sets = useSets()
   const options = (sets.data ?? []).filter((set) => !set.archived && !set.hasArchivedDish && !menu.items.some((item) => item.setId === set.id))
   const [setId, setSetId] = useState('')
+  const set = options.find((candidate) => candidate.id === Number(setId))
   const add = useSave(
-    () => {
-      const set = options.find((candidate) => candidate.id === Number(setId))!
-      return api.post(`/api/cook/menus/${menu.id}/items`, { setId: set.id, price: set.price, portionLimit: set.defaultLimit } satisfies Api.MenuItemRequest)
-    },
+    (chosen: DishSet) => api.post(`/api/cook/menus/${menu.id}/items`, { setId: chosen.id, price: chosen.price, portionLimit: chosen.defaultLimit } satisfies Api.MenuItemRequest),
     [keys.menu(menu.id), keys.today],
     () => setSetId(''),
+    oldMenu,
   )
 
   if (options.length === 0) return null
@@ -216,7 +222,7 @@ function AddSet({ menu }: { menu: Menu }) {
     <>
       <InlineRow
         action={
-          <Button onClick={() => add.mutate(undefined)} disabled={!setId} busy={add.isPending}>
+          <Button onClick={() => set && add.mutate(set)} disabled={!set} busy={add.isPending}>
             {t('addItemButton')}
           </Button>
         }
@@ -224,9 +230,9 @@ function AddSet({ menu }: { menu: Menu }) {
         <Select
           flush
           label={t('addSet')}
-          value={setId}
+          value={set ? setId : ''}
           onChange={(event) => setSetId(event.target.value)}
-          options={[{ value: '', label: '—' }, ...options.map((set) => ({ value: String(set.id), label: `${set.name} · ${money(set.price)}` }))]}
+          options={[{ value: '', label: '—' }, ...options.map((option) => ({ value: String(option.id), label: `${option.name} · ${money(option.price)}` }))]}
         />
       </InlineRow>
       <ErrorText error={add.error} />
@@ -244,7 +250,7 @@ function MoreGroups({ menu }: { menu: Menu }) {
   const missing = (groups.data ?? []).filter((group) => postable(group) && !menu.posts.some((post) => post.groupId === group.id))
   const [chosen, setChosen] = useState<number[]>([])
   const groupIds = missing.map((group) => group.id).filter((id) => chosen.includes(id))
-  const send = useSave(() => api.post<Menu>(`/api/cook/menus/${menu.id}/groups`, { groupIds } satisfies Api.MenuGroupsRequest), [keys.menu(menu.id)], () => setChosen([]))
+  const send = useSave(() => api.post<Menu>(`/api/cook/menus/${menu.id}/groups`, { groupIds } satisfies Api.MenuGroupsRequest), [keys.menu(menu.id)], () => setChosen([]), oldMenu)
 
   if (!groups.data) return <ErrorText error={groups.error} onRetry={() => void groups.refetch()} />
   if (missing.length === 0) return <ErrorText error={send.error} />
@@ -269,7 +275,7 @@ function MoreGroups({ menu }: { menu: Menu }) {
 
 function Posts({ menu }: { menu: Menu }) {
   const api = useApi()
-  const retry = useSave((groupId: number) => api.post(`/api/cook/menus/${menu.id}/posts/${groupId}/retry`), [keys.menu(menu.id)])
+  const retry = useSave((groupId: number) => api.post(`/api/cook/menus/${menu.id}/posts/${groupId}/retry`), [keys.menu(menu.id)], undefined, oldMenu)
   // Only a menu that is, or will be, taking orders goes to another group (the server says `menu_closed` otherwise).
   const takesGroups = menu.status === 'open' || menu.status === 'scheduled'
   if (menu.posts.length === 0 && !takesGroups) return null
@@ -304,17 +310,19 @@ function AcceptanceSection({ menu }: { menu: Menu }) {
   const api = useApi()
   // The menus list shows the state and deadline too.
   const invalidates = [keys.today, keys.menus, keys.menu(menu.id), keys.summary(menu.id)]
-  const extend = useSave(() => api.post(`/api/cook/menus/${menu.id}/extend-deadline`), invalidates)
-  const closeNow = useSave(() => api.post(`/api/cook/menus/${menu.id}/close-now`), invalidates)
+  const extend = useSave<string, unknown>(() => api.post(`/api/cook/menus/${menu.id}/extend-deadline`), invalidates, undefined, oldMenu)
+  const closeNow = useSave(() => api.post(`/api/cook/menus/${menu.id}/close-now`), invalidates, undefined, oldMenu)
+  // Every call adds 15 minutes: "try again" goes once the deadline has moved (only the answer was lost).
+  const notExtended = extend.variables === menu.deadlineAt ? extend.error : null
   return (
     <Section title={t('acceptanceTitle')} labelled>
       <div className="grid gap-2">
-        <Button variant="soft" block onClick={() => extend.mutate(undefined)} busy={extend.isPending}>
+        <Button variant="soft" block onClick={() => extend.mutate(menu.deadlineAt)} busy={extend.isPending}>
           {t('extendDeadlineLong')}
         </Button>
         <Confirm label={t('closeNow')} confirmLabel={t('closeNowConfirm')} hint={t('closeNowHint')} onConfirm={() => closeNow.mutate(undefined)} busy={closeNow.isPending} />
       </div>
-      <ErrorText error={extend.error ?? closeNow.error} />
+      <ErrorText error={notExtended ?? closeNow.error} />
     </Section>
   )
 }
