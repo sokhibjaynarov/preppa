@@ -21,8 +21,9 @@ public sealed record MenuSetComponentResponse(long DishId, string Name, int Qty)
 /// <param name="Remaining">Portions left by the shared pool (a set: the least over itself and its dishes); null when unlimited.</param>
 /// <param name="SoldOutReason">A sold-out set: <c>set</c> or the name of the dish that ran out.</param>
 /// <param name="Archived">
-/// The publish will leave the row out: its dish or set is archived, or its set holds an archived dish
-/// (<see cref="CookMenuRows.Sellable"/>). Never on a published menu, which keeps selling its rows whatever is archived.
+/// Its dish or set is archived, so the publish will leave the row out; or its set holds an archived dish: that row stays,
+/// but does not count as something to sell (<see cref="CookMenuRows.Sellable"/>). Never on a published menu, which keeps
+/// selling its rows whatever is archived.
 /// </param>
 public sealed record MenuItemResponse(
     long Id,

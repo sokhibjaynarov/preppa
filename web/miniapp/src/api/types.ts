@@ -99,7 +99,7 @@ export type MenuItem = {
   soldOutReason?: string | null
   /** Cook bonuses on this row, in the cook's order (an older API sends none). */
   bonuses?: MenuBonus[] | null
-  /** The publish will leave the row out: its dish or set is archived, or its set holds an archived dish. Never on a published menu. */
+  /** Its dish or set is archived (the publish will leave the row out), or its set holds an archived dish. Never on a published menu. */
   archived?: boolean
 }
 
