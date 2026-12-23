@@ -21,7 +21,12 @@ export async function openApp(
 ) {
   await page.setViewportSize({ width, height: 844 })
   await page.addInitScript(() => {
-    ;(window as unknown as { TelegramWebviewProxy: unknown }).TelegramWebviewProxy = { postEvent() {} }
+    const native = window as unknown as { TelegramWebviewProxy: unknown; mainButton: unknown }
+    native.TelegramWebviewProxy = {
+      postEvent(type: string, data: string) {
+        if (type === 'web_app_setup_main_button') native.mainButton = JSON.parse(data)
+      },
+    }
   })
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url())
@@ -40,6 +45,18 @@ export async function openApp(
   const initData = `user=${user}&chat_instance=1&chat_type=private&auth_date=${Math.floor(Date.now() / 1000)}&signature=abc&hash=${'a'.repeat(64)}`
   const hash = `#tgWebAppData=${encodeURIComponent(initData)}&tgWebAppVersion=8.0&tgWebAppPlatform=ios&tgWebAppThemeParams=${encodeURIComponent(JSON.stringify(theme))}`
   await page.goto(`/?b=${BOT}${options.query ?? ''}${hash}`)
+}
+
+/**
+ * Telegram's own button at the bottom, pressed the way Telegram does it, once it says `label`: before that nobody can
+ * press it and nobody listens (the cart has no button until the address list is there).
+ */
+export async function pressMainButton(page: Page, label: string) {
+  await page.waitForFunction((text) => {
+    const { mainButton } = window as unknown as { mainButton?: { text?: string; is_visible?: boolean; is_active?: boolean } }
+    return mainButton?.is_visible && mainButton.is_active && mainButton.text?.startsWith(text)
+  }, label)
+  await page.evaluate(() => window.postMessage(JSON.stringify({ eventType: 'main_button_pressed', eventData: {} }), '*'))
 }
 
 type Box = { name: string; left: number; right: number; top: number; bottom: number }
