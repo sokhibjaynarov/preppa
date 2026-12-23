@@ -14,9 +14,10 @@ internal static class TestTokens
     // Base64 of "other-jwt-signing-key-not-ours!!" (32 bytes): a valid key that is not the API's.
     public const string OtherSigningKey = "b3RoZXItand0LXNpZ25pbmcta2V5LW5vdC1vdXJzISE=";
 
-    public const long UserId = 101;
+    // Nobody in the shared database has these ids, and no cook has that owner.
+    public const long UserId = 900_000_101;
     public const long TelegramUserId = 5001;
-    public const long CookId = 7;
+    public const long CookId = 900_000_007;
     public const long BotId = 9;
 
     /// <summary>Mini App claims shaped like the API's own tokens.</summary>
