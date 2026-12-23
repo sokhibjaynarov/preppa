@@ -3,7 +3,6 @@ import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Heading } from '@astryxdesign/core/Heading'
 import { HStack, VStack } from '@astryxdesign/core/Layout'
 import { Link } from '@astryxdesign/core/Link'
-import { Pagination } from '@astryxdesign/core/Pagination'
 import { Table, pixel, proportional, type TableColumn } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
 import { useMemo } from 'react'
@@ -11,7 +10,7 @@ import { useAdminOrders } from '../../api/orders.ts'
 import { MAX_ORDER_DAYS, ORDER_ADDRESS_KINDS, ORDER_PAID_FILTERS, ORDER_STATUSES, type AdminOrder } from '../../api/types.ts'
 import { dateRangeError } from '../../components/dateRange.ts'
 import { Page } from '../../components/Page.tsx'
-import { QueryView } from '../../components/QueryView.tsx'
+import { PagedList } from '../../components/PagedList.tsx'
 import { formatDate, formatMoney } from '../../format/format.ts'
 import { t } from '../../i18n/index.ts'
 import { orderMethodLabel, orderPaidLabel, orderStatusLabel, orderStatusVariant } from '../../i18n/labels.ts'
@@ -19,7 +18,6 @@ import { useUrlUpdate } from '../../routing/useUrlUpdate.ts'
 import { urlChoice, urlDate, urlNumber, type IsoDate } from '../../routing/urlValues.ts'
 import { OrderFilters, type OrderFilterValues } from './OrderFilters.tsx'
 
-const PAGE_SIZE = 50
 const DAY = 86_400_000
 
 type Row = AdminOrder & Record<string, unknown>
@@ -51,7 +49,7 @@ function useOrderParams() {
     page: urlNumber(params.get('page')) ?? 1,
     setFilters: (changes: Partial<OrderFilterValues>, options?: { replace?: boolean }) =>
       update({ ...changes, page: null }, options),
-    setPage: (page: number) => update({ page: page === 1 ? null : page }),
+    setPage: (page: number, options?: { replace?: boolean }) => update({ page: page === 1 ? null : page }, options),
   }
 }
 
@@ -107,33 +105,33 @@ export function OrdersPage() {
       <VStack gap={4}>
         <OrderFilters values={filters} rangeError={rangeError} onChange={setFilters} />
         {rangeError === undefined && (
-          <QueryView query={query}>
-            {(data) =>
-              data.items.length === 0 ? (
-                <EmptyState
-                  title={t('orders.empty')}
-                  description={t(isFiltered ? 'orders.emptyFiltered' : 'orders.emptyDescription')}
-                  headingLevel={4}
-                  isCompact
-                />
-              ) : (
-                <VStack gap={3}>
-                  <HStack gap={4} wrap="wrap" aria-live="polite">
-                    <Text type="supporting" color="secondary">
-                      {t('orders.count', { count: data.total })}
-                    </Text>
-                    <Text type="supporting" color="secondary" hasTabularNumbers>
-                      {t('orders.sum', { amount: formatMoney(data.sum) })}
-                    </Text>
-                  </HStack>
-                  <Table<Row> data={rows} columns={columns()} idKey="id" hasHover aria-label={t('orders.table')} />
-                  {data.total > PAGE_SIZE && (
-                    <Pagination page={page} totalItems={data.total} pageSize={PAGE_SIZE} onChange={setPage} />
-                  )}
-                </VStack>
-              )
+          <PagedList
+            query={query}
+            page={page}
+            onPageChange={setPage}
+            empty={
+              <EmptyState
+                title={t('orders.empty')}
+                description={t(isFiltered ? 'orders.emptyFiltered' : 'orders.emptyDescription')}
+                headingLevel={4}
+                isCompact
+              />
             }
-          </QueryView>
+          >
+            {(data) => (
+              <>
+                <HStack gap={4} wrap="wrap" aria-live="polite">
+                  <Text type="supporting" color="secondary">
+                    {t('orders.count', { count: data.total })}
+                  </Text>
+                  <Text type="supporting" color="secondary" hasTabularNumbers>
+                    {t('orders.sum', { amount: formatMoney(data.sum) })}
+                  </Text>
+                </HStack>
+                <Table<Row> data={rows} columns={columns()} idKey="id" hasHover aria-label={t('orders.table')} />
+              </>
+            )}
+          </PagedList>
         )}
       </VStack>
     </Page>

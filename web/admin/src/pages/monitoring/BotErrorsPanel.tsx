@@ -1,7 +1,6 @@
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Grid } from '@astryxdesign/core/Grid'
 import { VStack } from '@astryxdesign/core/Layout'
-import { Pagination } from '@astryxdesign/core/Pagination'
 import { Table, proportional } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
@@ -10,15 +9,13 @@ import { useBotErrors } from '../../api/monitoring.ts'
 import type { BotError } from '../../api/types.ts'
 import { DateField } from '../../components/DateField.tsx'
 import { dateRangeError } from '../../components/dateRange.ts'
-import { QueryView } from '../../components/QueryView.tsx'
+import { PagedList } from '../../components/PagedList.tsx'
 import { formatDateTime, orDash } from '../../format/format.ts'
 import { withColumnFloor } from '../../components/tableColumns.ts'
 import { t } from '../../i18n/index.ts'
 import { useUrlUpdate, type UrlChanges } from '../../routing/useUrlUpdate.ts'
 import { urlDate, urlNumber } from '../../routing/urlValues.ts'
 import { errorStatus } from '../cook/mutationErrors.ts'
-
-const PAGE_SIZE = 50
 
 type ErrorRow = BotError & { key: string } & Record<string, unknown>
 
@@ -83,7 +80,8 @@ export function BotErrorsPanel({ cookId, hasFilters = false, tableLabel = t('err
   const to = hasFilters ? urlDate(params.get('errorTo')) : undefined
   const page = hasFilters ? (urlNumber(params.get('errorPage')) ?? 1) : tabPage
   const filter = (changes: UrlChanges, options?: { replace?: boolean }) => updateUrl({ ...changes, errorPage: null }, options)
-  const setPage = (next: number) => (hasFilters ? updateUrl({ errorPage: next === 1 ? null : next }) : setTabPage(next))
+  const setPage = (next: number, options?: { replace?: boolean }) =>
+    hasFilters ? updateUrl({ errorPage: next === 1 ? null : next }, options) : setTabPage(next)
   const rangeError = dateRangeError(from, to)
   const query = useBotErrors({ cookId, errorCode, from, to, page }, { enabled: rangeError === undefined })
   const rows = useMemo<ErrorRow[]>(
@@ -115,28 +113,28 @@ export function BotErrorsPanel({ cookId, hasFilters = false, tableLabel = t('err
         </Grid>
       )}
       {rangeError === undefined && (
-        <QueryView query={query}>
-          {(data) =>
-            data.items.length === 0 ? (
-              <EmptyState
-                title={t('errors.empty')}
-                description={t(isFiltered ? 'errors.emptyFiltered' : 'errors.emptyDescription')}
-                headingLevel={4}
-                isCompact
-              />
-            ) : (
-              <VStack gap={3}>
-                <Text type="supporting" color="secondary" aria-live="polite">
-                  {t('errors.count', { count: data.total })}
-                </Text>
-                <Table<ErrorRow> data={rows} columns={columns()} idKey="key" hasHover aria-label={tableLabel} />
-                {data.total > PAGE_SIZE && (
-                  <Pagination page={page} totalItems={data.total} pageSize={PAGE_SIZE} onChange={setPage} />
-                )}
-              </VStack>
-            )
+        <PagedList
+          query={query}
+          page={page}
+          onPageChange={setPage}
+          empty={
+            <EmptyState
+              title={t('errors.empty')}
+              description={t(isFiltered ? 'errors.emptyFiltered' : 'errors.emptyDescription')}
+              headingLevel={4}
+              isCompact
+            />
           }
-        </QueryView>
+        >
+          {(data) => (
+            <>
+              <Text type="supporting" color="secondary" aria-live="polite">
+                {t('errors.count', { count: data.total })}
+              </Text>
+              <Table<ErrorRow> data={rows} columns={columns()} idKey="key" hasHover aria-label={tableLabel} />
+            </>
+          )}
+        </PagedList>
       )}
     </VStack>
   )
