@@ -96,7 +96,7 @@ Host kaliti (GitHub'ga `PROD_SSH_KNOWN_HOSTS` uchun): serverda `ssh-keygen -lf /
 GitHub Free'da private repo uchun environment secret va required reviewers yo'q, shuning uchun hammasi repository darajasida:
 
 - Secrets → Actions: `PROD_SSH_KEY` (`prod-deploy` faylining ichi), `PROD_SSH_KNOWN_HOSTS` (`ssh-keyscan` qatori), `PROD_SSH_HOST` (IP), `PROD_SSH_USER` = `preppa`. Keyin `prod-deploy` faylini kompyuterdan o'chiring.
-- Variables → Actions: `PROD_PLATFORM_BOT_USERNAME` (prod platforma boti, `@`siz), `PROD_LANDING_DOMAIN` (domen olingach), ixtiyoriy `PROD_LANDING_PRICE_MONTHLY`, `PROD_LANDING_CONTACT_PHONE`, `PROD_LANDING_CONTACT_TELEGRAM`, `PROD_LANDING_CF_ANALYTICS_TOKEN`, `PROD_LANDING_PAYMENT_APPS` (WLCM prod to'lovi ishlagan kuni, `DEPLOY.md` 9-bo'lim). Ular Caddy image'iga yig'ish paytida kiradi: o'zgartirgandan keyin `master`ga yangi commit (yoki ci.yml'ni qayta ishga tushirish) kerak.
+- Variables → Actions: `PROD_PLATFORM_BOT_USERNAME` (prod platforma boti, `@`siz), `PROD_LANDING_DOMAIN` (domen olingach), ixtiyoriy `PROD_LANDING_PRICE_MONTHLY`, `PROD_LANDING_CONTACT_PHONE`, `PROD_LANDING_CONTACT_TELEGRAM`, `PROD_LANDING_CF_ANALYTICS_TOKEN`, `PROD_LANDING_PAYMENT_APPS` (WLCM prod to'lovi ishlagan kuni, `DEPLOY.md` 9-bo'lim), `PROD_LANDING_LEGAL_OPERATOR`, `PROD_LANDING_LEGAL_TIN`, `PROD_LANDING_LEGAL_ADDRESS` (yurist matnni tasdiqlagach, `DEPLOY.md` 6.2: ularsiz saytda maxfiylik siyosati va shartlar sahifalari yo'q). Ular Caddy image'iga yig'ish paytida kiradi: o'zgartirgandan keyin `master`ga yangi commit (yoki ci.yml'ni qayta ishga tushirish) kerak.
 - "Deploy production" workflow'i faqat `master`dan va faqat `sokhibjaynarov` bosganda ishlaydi (tugmaning o'zi tasdiq).
 
 ### 5.4. Cloudflare Tunnel
@@ -127,7 +127,7 @@ chmod 755 /opt/preppa/update.sh /opt/preppa/ssh-deploy.sh
 docker logout ghcr.io
 ```
 
-Keyin PAT'ni GitHub'da o'chiring.
+Keyin PAT'ni GitHub'da o'chiring. `.env`ning to'liq nusxasini parol menejeriga saqlang: zaxirada u yo'q (`DEPLOY.md` 3-bo'lim).
 
 ## 6. Tashqi kuzatuv (boshqa mashinada)
 

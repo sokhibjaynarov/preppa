@@ -82,7 +82,7 @@ Konteynerlar `.env`ni faqat qayta yaratilganda o'qiydi, shuning uchun joriy reli
 - GHCR login kerak emas: image'lar serverda bor. `was not pulled: using the local image` qatori shu haqda, xato emas.
 - Oldingi reliz va uning image'lari joyida qoladi: `--rollback` avvalgidek undan oldingi relizga qaytaradi.
 - "Deploy production" tugmasi buni qilmaydi: joriy sha uchun `is already deployed` deydi va hech narsani o'zgartirmaydi.
-- Yiqilsa, skript `undo the last change in /opt/preppa/.env` deydi: reliz o'sha-o'sha, xato `.env`da. O'zgarishni qaytaring va buyruqni takrorlang. Oldin `cp -p .env .env.old` qilib oling, sayt ishlagach `.env.old`ni o'chiring (unda ham kalitlar bor).
+- Yiqilsa, skript `undo the last change in /opt/preppa/.env` deydi: reliz o'sha-o'sha, xato `.env`da. O'zgarishni qaytaring va buyruqni takrorlang. Oldin `cp -p .env .env.old` qilib oling, sayt ishlagach `.env.old`ni o'chiring (unda ham kalitlar bor) va `.env`ning parol menejeridagi nusxasini yangilang (3-bo'lim).
 
 ## 3. Zaxira
 
@@ -92,6 +92,7 @@ Konteynerlar `.env`ni faqat qayta yaratilganda o'qiydi, shuning uchun joriy reli
 - **Saqlash:** serverda 7 kun (eng oxirgisi hech qachon o'chmaydi), R2'da 30 kun (bucket'ning lifecycle qoidasi).
 - **Kuzatuv:** oxirgi zaxira 26 soatdan eski bo'lsa `owner.backup_stale`; disk 80% dan oshsa `owner.disk_high` (6 soatda bir marta).
 - **Fayllar** `640`, egasi API foydalanuvchisi (UID 1654), guruhi `preppa`: server buzilsa ham faqat recipient bor, ochib bo'lmaydi.
+- **`.env` zaxirada yo'q:** har o'zgarishdan keyin `/opt/preppa/.env`ning to'liq nusxasini parol menejeriga saqlang. Undagi `TELEGRAM_TOKEN_ENCRYPTION_KEY`siz tiklangan bazadagi oshpaz botlarining tokenlari, `RECEIPTS_ENCRYPTION_KEY`siz R2'dagi cheklar ochilmaydi.
 
 ### 3.1. age kaliti (egasining kompyuterida, bir marta)
 
@@ -99,11 +100,12 @@ Kalit jufti serverda yaratilmaydi.
 
 ```bash
 # Kompyuteringizda (age: https://github.com/FiloSottile/age; Ubuntu: apt install age, macOS: brew install age)
-age-keygen -pq=false -o preppa-backup.key
+age --version
+age-keygen -pq=false -o preppa-backup.key     # 1.3 dan eski age'da: age-keygen -o preppa-backup.key
 #   Public key: age1…        ← shu qatorni .env'dagi BACKUP_AGE_RECIPIENT ga qo'ying
 ```
 
-`-pq=false` majburiy: age 1.4 dan boshlab `age-keygen` standart holatda post-quantum kalit (`age1pq1…`, ~2000 belgi) yaratadi. API image'idagi `age` (Ubuntu paketi, post-quantum kalitlardan eski versiya) uni tanimasligi mumkin, API esa faqat X25519 recipient'ni (`age1` + 58 belgi) qabul qiladi va boshqasi bilan ishga tushmaydi (`BackupOptions.IsAgeRecipient`). To'g'ri kalit: maxfiy qator `AGE-SECRET-KEY-1…` (`-PQ-` emas).
+`-pq=false` age 1.4 va undan yangisida majburiy: usiz `age-keygen` post-quantum kalit (`age1pq1…`, ~2000 belgi) yaratadi. 1.3 dan eski age (Ubuntu 24.04 paketi: 1.1.1) bu bayroqni tanimaydi (`flag provided but not defined: -pq`), usiz ham kerakli kalitni yaratadi. API image'idagi `age` ham shu paket va post-quantum kalitni bilmaydi, API esa faqat X25519 recipient'ni (`age1` + 58 belgi) qabul qiladi va boshqasi bilan ishga tushmaydi (`BackupOptions.IsAgeRecipient`). To'g'ri kalit: maxfiy qator `AGE-SECRET-KEY-1…` (`-PQ-` emas).
 
 - `preppa-backup.key` (`AGE-SECRET-KEY-1…`) — maxfiy kalit. Uni parol menejeriga (fayl yoki maxfiy eslatma sifatida) saqlang, keyin diskdan o'chiring. Kalit yo'qolsa, birorta zaxira ochilmaydi.
 - Serverga faqat `age1…` (recipient) qo'yiladi: `BACKUP_AGE_RECIPIENT=age1…` `/opt/preppa/.env`da, keyin joriy reliz qayta deploy qilinadi (2.4; yoki keyingi reliz): API yangi sozlama bilan qayta yaratiladi.
@@ -147,6 +149,8 @@ Sozlama bilan yoqiladi, kod tayyor. Production server uydagi nusxalarni o'chira 
 
 Faqat haqiqiy kerak bo'lganda va egasining qarori bilan. Barcha joriy ma'lumot zaxira holatiga qaytadi.
 
+**Serverning o'zi yo'qolgan bo'lsa**, avval yangisini `docs/deploy/server-setup.md` bo'yicha tayyorlang (2–5-bo'limlar): `.env` parol menejeridagi nusxadan, keyin birinchi deploy (5.5). So'ng shu bo'lim, zaxira R2'dan (3.2). Yangi serverning IP'si boshqa: GitHub'dagi `PROD_SSH_HOST` va `PROD_SSH_KNOWN_HOSTS` (`server-setup.md` 5.3), WLCM whitelist'i (9-bo'lim) ham almashadi.
+
 1. **Kerakli zaxirani tanlang** va o'z kompyuteringizga oling (3.2: R2'dan yoki serverdan).
 2. **Kompyuteringizda oching:**
 
@@ -154,7 +158,7 @@ Faqat haqiqiy kerak bo'lganda va egasining qarori bilan. Barcha joriy ma'lumot z
    age --decrypt --identity preppa-backup.key --output preppa.dump preppa-nightly-YYYY-MM-DD.dump.age
    ```
 
-   (`preppa-backup.key` parol menejeridan vaqtincha; ishdan keyin o'chiring.)
+   (`preppa-backup.key` parol menejeridan vaqtincha; ishdan keyin o'chiring. age 1.4 va undan yangisining `warning: … quantum computer` qatori xato emas.)
 3. **Serverga yuboring:** `scp -i ~/.ssh/preppa-prod preppa.dump preppa@<server>:/tmp/preppa.dump`.
 4. **Serverda** (`preppa`, 1-bo'limdagi `dc` va `db` bilan; `no such service: commands` desa reliz eski, `commands` o'rniga `api` yozing):
 
@@ -184,7 +188,7 @@ Telegram'ga yuborilmay qolgan xabarlar (outbox) zaxira vaqtidagi holatda qaytadi
 
 ## 5. Oylik tiklash sinovi
 
-Har oy (SPEC "Texnik talablar" → "Zaxira"), egasining kompyuterida, Docker bilan. Kalit faqat sizda, shuning uchun buni boshqa hech kim qila olmaydi; birinchi sinovgacha haqiqiy zaxiraning ochilishi isbotlanmagan hisoblanadi.
+Har oy (SPEC "Texnik talablar" → "Zaxira"), egasining kompyuterida, Docker bilan. Buyruqlar Linux, macOS, WSL va Windows'dagi Git Bash uchun, PowerShell'da ishlamaydi. Kalit faqat sizda, shuning uchun buni boshqa hech kim qila olmaydi; birinchi sinovgacha haqiqiy zaxiraning ochilishi isbotlanmagan hisoblanadi.
 
 1. Oxirgi kechagi zaxirani R2'dan yuklab oling (3.2): shu bilan R2 nusxasi ham tekshiriladi.
 2. Oching (4-bo'lim, 2-qadam).
@@ -192,10 +196,9 @@ Har oy (SPEC "Texnik talablar" → "Zaxira"), egasining kompyuterida, Docker bil
 
    ```bash
    docker run -d --name restore-check -e POSTGRES_PASSWORD=check -e POSTGRES_DB=restored \
-     -e POSTGRES_INITDB_ARGS="--encoding=UTF8 --locale-provider=icu --icu-locale=und" \
-     -v "$PWD:/work:ro" postgres:18.7-trixie
-   sleep 5
-   docker exec restore-check pg_restore -U postgres -d restored --no-owner --no-privileges --exit-on-error /work/preppa.dump
+     -e POSTGRES_INITDB_ARGS="--encoding=UTF8 --locale-provider=icu --icu-locale=und" postgres:18.7-trixie
+   until docker exec restore-check pg_isready -q -h 127.0.0.1; do sleep 1; done
+   docker exec -i restore-check pg_restore -U postgres -d restored --no-owner --no-privileges --exit-on-error < preppa.dump
    docker exec restore-check psql -U postgres -d restored -c \
      'select (select max(migration_id) from "__EFMigrationsHistory") as migration, (select count(*) from cooks) as cooks, (select count(*) from orders) as orders, (select max(created_at) from orders) as last_order'
    docker rm -f restore-check
@@ -225,7 +228,7 @@ Rejada domen o'rniga sozlama qiymatlari turibdi. Domen tanlangach:
 
 1. **Cloudflare:** domen zonasi Cloudflare'da; tunnel `preppa-prod` → Public Hostnames: `<API_DOMAIN>`, `<APP_DOMAIN>`, `<ADMIN_DOMAIN>`, `<LANDING_DOMAIN>`, `www.<LANDING_DOMAIN>` → `http://caddy:80` (hostname qo'shilganda Cloudflare uning CNAME yozuvini o'zi yaratadi). Qolgan DNS yozuvlari: 6.1.
 2. **Server `.env`:** `API_DOMAIN`, `APP_DOMAIN`, `ADMIN_DOMAIN`, `LANDING_DOMAIN`; `TELEGRAM_WEBHOOK_BASE_URL=https://<API_DOMAIN>`, `MINIAPP_URL=https://<APP_DOMAIN>/`, `ADMIN_URL=https://<ADMIN_DOMAIN>`.
-3. **GitHub variables:** `PROD_LANDING_DOMAIN`, `PROD_PLATFORM_BOT_USERNAME` (+ narx, kontaktlar, `PROD_LANDING_CF_ANALYTICS_TOKEN`) → yangi `master` build (Caddy image'iga yig'ish paytida kiradi).
+3. **GitHub variables:** `PROD_LANDING_DOMAIN`, `PROD_PLATFORM_BOT_USERNAME` (+ narx, kontaktlar, `PROD_LANDING_CF_ANALYTICS_TOKEN`; maxfiylik siyosati va shartlar sahifalari uchun `PROD_LANDING_LEGAL_OPERATOR`, `PROD_LANDING_LEGAL_TIN`, `PROD_LANDING_LEGAL_ADDRESS`: 6.2) → yangi `master` build (Caddy image'iga yig'ish paytida kiradi).
 4. **R2 (prod):** rasmlar bucket'i va uning custom domeni (`R2_PUBLIC_BASE_URL`, masalan `https://img.<domen>`), cheklar bucket'i (ommaviy kirishsiz, 100 kunlik lifecycle), zaxira bucket'i (3.4), API token; `RECEIPTS_ENCRYPTION_KEY` (`openssl rand -base64 32`, oflayn nusxasi bilan).
 5. **Telegram:** prod platforma boti (BotFather, Bot Management yoqilgan), `/setdomain` → `<ADMIN_DOMAIN>` (admin login); har oshpaz botining Main Mini App URL'i (`https://<APP_DOMAIN>/?b=<botId>`) BotFather'da qo'lda.
 6. **Deploy:** `.env` uchun joriy relizni qayta deploy qiling (2.4), 3-qadamdagi yangi `master` build'ini esa tugma bilan → `check-webhook` platforma botining webhook'ini tekshiradi.
@@ -402,7 +405,10 @@ Bulardan tashqari `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-or
 
 ```bash
 dc logs --since 168h api | grep -i csp
+dc logs -t api | head -1        # log qachondan beri bor
 ```
+
+Log konteynerniki: har deploy va `.env` o'zgarishi (2.4) uni yangidan boshlaydi. Shuning uchun tekshiruv haftasida har deploy'dan oldin ham o'qing yoki haftani oxirgi deploy'dan sanang: log bir haftalik bo'lmasa, bo'sh javob hech narsani isbotlamaydi.
 
 **Majburiy qilish.** Bir hafta odatdagi ishda (menyu, buyurtma, xarita, kuryer havolasi, admin panelning hamma sahifasi, landing) yangi qator chiqmasa:
 
