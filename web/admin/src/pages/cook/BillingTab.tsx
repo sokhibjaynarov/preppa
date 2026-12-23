@@ -3,17 +3,19 @@ import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Heading } from '@astryxdesign/core/Heading'
 import { VStack } from '@astryxdesign/core/Layout'
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
+import { useState } from 'react'
 import { useInvoices } from '../../api/billing.ts'
 import type { CookDetail } from '../../api/types.ts'
 import { QueryView } from '../../components/QueryView.tsx'
 import { formatInstantDate, formatMoney } from '../../format/format.ts'
 import { t } from '../../i18n/index.ts'
 import { cookStatusLabel, cookStatusVariant } from '../../i18n/labels.ts'
-import { InvoicesTable } from '../billing/InvoicesTable.tsx'
+import { InvoiceDialog, InvoicesTable, type InvoiceAction } from '../billing/InvoicesTable.tsx'
 
 /** Owner only: the cook's plan, status, debt to the platform and invoices (`GET /api/admin/invoices?cookId=`). */
 export function BillingTab({ cook }: { cook: CookDetail }) {
   const invoices = useInvoices({ cookId: cook.id })
+  const [action, setAction] = useState<InvoiceAction | null>(null)
   const overdue = (invoices.data?.items ?? [])
     .filter((invoice) => invoice.status === 'pending' && invoice.overdue)
     .reduce((sum, invoice) => sum + invoice.amount, 0)
@@ -43,10 +45,11 @@ export function BillingTab({ cook }: { cook: CookDetail }) {
             data.items.length === 0 ? (
               <EmptyState title={t('invoices.empty')} description={t('invoices.emptyDescription')} headingLevel={4} isCompact />
             ) : (
-              <InvoicesTable items={data.items} hasCookColumn={false} />
+              <InvoicesTable items={data.items} onAction={setAction} hasCookColumn={false} />
             )
           }
         </QueryView>
+        <InvoiceDialog action={action} onClose={() => setAction(null)} />
       </VStack>
     </VStack>
   )

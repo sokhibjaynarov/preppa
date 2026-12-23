@@ -4,6 +4,7 @@ import { Grid } from '@astryxdesign/core/Grid'
 import { VStack } from '@astryxdesign/core/Layout'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Text } from '@astryxdesign/core/Text'
+import { useState } from 'react'
 import { useInvoices } from '../../api/billing.ts'
 import { INVOICE_FILTERS, type InvoiceListQuery } from '../../api/types.ts'
 import { PagedList } from '../../components/PagedList.tsx'
@@ -11,7 +12,7 @@ import { formatMonth } from '../../format/format.ts'
 import { t } from '../../i18n/index.ts'
 import { useUrlUpdate, type UrlChanges } from '../../routing/useUrlUpdate.ts'
 import { urlNumber } from '../../routing/urlValues.ts'
-import { InvoicesTable } from './InvoicesTable.tsx'
+import { InvoiceDialog, InvoicesTable, type InvoiceAction } from './InvoicesTable.tsx'
 import { recentPeriods } from './periods.ts'
 
 /** Filters live in the URL (`?tab=fakturalar&status=overdue&period=2026-11&page=2`). */
@@ -24,6 +25,7 @@ export function InvoicesTab() {
   const invoices = useInvoices(query)
   const hasFilters = status !== undefined || period !== undefined
   const filter = (changes: UrlChanges) => update({ ...changes, page: null })
+  const [action, setAction] = useState<InvoiceAction | null>(null)
 
   return (
     <VStack gap={4}>
@@ -68,10 +70,11 @@ export function InvoicesTab() {
             <Text type="supporting" color="secondary" aria-live="polite">
               {t('invoices.count', { count: data.total })}
             </Text>
-            <InvoicesTable items={data.items} />
+            <InvoicesTable items={data.items} onAction={setAction} />
           </>
         )}
       </PagedList>
+      <InvoiceDialog action={action} onClose={() => setAction(null)} />
     </VStack>
   )
 }

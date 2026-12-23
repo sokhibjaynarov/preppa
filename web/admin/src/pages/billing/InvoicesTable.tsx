@@ -5,7 +5,7 @@ import { Link } from '@astryxdesign/core/Link'
 import { Table, pixel, proportional, type TableColumn } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
 import { useToast } from '@astryxdesign/core/Toast'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useRemindInvoice } from '../../api/billing.ts'
 import type { InvoiceListItem } from '../../api/types.ts'
 import { formatInstantDate, formatMoney, formatMonth, formatNumber } from '../../format/format.ts'
@@ -17,15 +17,17 @@ import { MarkPaidDialog } from './MarkPaidDialog.tsx'
 
 type Row = InvoiceListItem & Record<string, unknown>
 
-type Dialog = { kind: 'paid' | 'cancel'; invoice: InvoiceListItem } | null
+export type InvoiceAction = { kind: 'paid' | 'cancel'; invoice: InvoiceListItem }
 
 type Props = {
   items: InvoiceListItem[]
+  /** "To‘landi" or "Bekor qilish" was tapped: `InvoiceDialog` asks. */
+  onAction: (action: InvoiceAction) => void
   /** The cook card hides the cook column. */
   hasCookColumn?: boolean
 }
 
-function Actions({ invoice, onOpen }: { invoice: InvoiceListItem; onOpen: (dialog: Dialog) => void }) {
+function Actions({ invoice, onAction }: { invoice: InvoiceListItem; onAction: Props['onAction'] }) {
   const remind = useRemindInvoice()
   const showToast = useToast()
   if (invoice.status !== 'pending') return null
@@ -46,16 +48,15 @@ function Actions({ invoice, onOpen }: { invoice: InvoiceListItem; onOpen: (dialo
       role="group"
       aria-label={t('invoice.actionsFor', { cook: invoice.cookName, period: formatMonth(invoice.periodStart) })}
     >
-      <Button label={t('invoice.markPaid')} size="sm" variant="primary" onClick={() => onOpen({ kind: 'paid', invoice })} />
+      <Button label={t('invoice.markPaid')} size="sm" variant="primary" onClick={() => onAction({ kind: 'paid', invoice })} />
       <Button label={t('invoice.remind')} size="sm" variant="secondary" isLoading={remind.isPending} onClick={handleRemind} />
-      <Button label={t('invoice.cancel')} size="sm" variant="ghost" onClick={() => onOpen({ kind: 'cancel', invoice })} />
+      <Button label={t('invoice.cancel')} size="sm" variant="ghost" onClick={() => onAction({ kind: 'cancel', invoice })} />
     </HStack>
   )
 }
 
 /** Invoices with what each amount is made of, the "muddati o‘tgan" mark and the owner's actions on pending ones. */
-export function InvoicesTable({ items, hasCookColumn = true }: Props) {
-  const [dialog, setDialog] = useState<Dialog>(null)
+export function InvoicesTable({ items, onAction, hasCookColumn = true }: Props) {
   const rows = useMemo<Row[]>(() => items.map((item) => ({ ...item })), [items])
 
   const columns = useMemo<TableColumn<Row>[]>(
@@ -121,17 +122,21 @@ export function InvoicesTable({ items, hasCookColumn = true }: Props) {
         key: 'actions',
         header: t('invoices.col.actions'),
         width: proportional(2, { minWidth: 160 }),
-        renderCell: (invoice) => <Actions invoice={invoice} onOpen={setDialog} />,
+        renderCell: (invoice) => <Actions invoice={invoice} onAction={onAction} />,
       },
     ],
-    [hasCookColumn],
+    [hasCookColumn, onAction],
   )
 
-  return (
-    <>
-      <Table<Row> data={rows} columns={columns} idKey="id" hasHover density="balanced" aria-label={t('invoices.table')} />
-      {dialog?.kind === 'paid' && <MarkPaidDialog invoice={dialog.invoice} onClose={() => setDialog(null)} />}
-      {dialog?.kind === 'cancel' && <CancelInvoiceDialog invoice={dialog.invoice} onClose={() => setDialog(null)} />}
-    </>
-  )
+  return <Table<Row> data={rows} columns={columns} idKey="id" hasHover density="balanced" aria-label={t('invoices.table')} />
+}
+
+/**
+ * The question of an invoice action. The page keeps it, not the table: a refusal reads the list again, and when that
+ * leaves the list without rows the table goes, but the words must stay.
+ */
+export function InvoiceDialog({ action, onClose }: { action: InvoiceAction | null; onClose: () => void }) {
+  if (action === null) return null
+  if (action.kind === 'paid') return <MarkPaidDialog invoice={action.invoice} onClose={onClose} />
+  return <CancelInvoiceDialog invoice={action.invoice} onClose={onClose} />
 }

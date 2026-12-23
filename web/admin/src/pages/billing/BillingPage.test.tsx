@@ -104,6 +104,39 @@ describe('Billing page', () => {
     expect(await within(dialog).findByText(t('invoice.error.conflict'))).toBeInTheDocument()
   })
 
+  it.each([
+    { action: 'mark-paid', open: t('invoice.markPaid'), title: t('invoice.paid.title'), submit: t('invoice.paid.submit') },
+    { action: 'cancel', open: t('invoice.cancel'), title: t('invoice.cancel.title'), submit: t('invoice.cancel.submit') },
+  ])('a refused $action stays explained when the invoice has left the list', async ({ action, open, title, submit }) => {
+    // Paid through an app a moment ago: the refusal reads the overdue list again, and it has nothing left.
+    let isPaid = false
+    mockApi([
+      {
+        method: 'POST',
+        path: `/api/admin/invoices/40/${action}`,
+        respond: () => {
+          isPaid = true
+          return problem(409)
+        },
+      },
+      {
+        path: '/api/admin/invoices',
+        respond: () => json({ items: isPaid ? [] : [invoices.items[0]], total: isPaid ? 0 : 1, page: 1, pageSize: 50 }),
+      },
+      ...routes,
+    ])
+    renderApp('/billing?status=overdue', 'owner')
+    await screen.findByRole('table', { name: t('invoices.table') })
+    fireEvent.click(within(actionsOf('Malika', 'oktabr 2026')).getByRole('button', { name: open }))
+    const dialog = within(await screen.findByRole('form', { name: title }))
+    const reason = dialog.queryByRole('textbox', { name: new RegExp(t('invoice.cancel.reason')) })
+    if (reason) fireEvent.change(reason, { target: { value: 'Xato tarif' } })
+    fireEvent.click(dialog.getByRole('button', { name: submit }))
+
+    expect(await screen.findByRole('heading', { name: t('invoices.empty') })).toBeInTheDocument()
+    expect(within(screen.getByRole('form', { name: title })).getByText(t('invoice.error.conflict'))).toBeInTheDocument()
+  })
+
   it('cancels with a required reason', async () => {
     const { calls } = mockApi([
       {
