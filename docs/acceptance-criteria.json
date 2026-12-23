@@ -1170,7 +1170,8 @@
       "web/admin/src/pages/smallFixes.test.tsx: \"Oshpazga topshirish\" opens the Umumiy tab and its phone field from any tab",
       "web/admin/src/pages/smallFixes.test.tsx: opens it in the composer with its text and audience; a change needs a new test",
       "web/admin/src/pages/smallFixes.test.tsx: the age of a webhook check grows while the page stays open",
-      "web/admin/src/pages/smallFixes.test.tsx: the cook search keeps a space typed between two words"
+      "web/admin/src/pages/smallFixes.test.tsx: the cook search keeps a space typed between two words",
+      "web/admin/src/pages/broadcasts/BroadcastsPage.test.tsx: asks before a draft takes the place of a typed text that is not saved"
     ]
   },
   {

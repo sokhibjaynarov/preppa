@@ -47,6 +47,7 @@ describe('continuing a broadcast draft', () => {
 
     const text = screen.getByRole('textbox', { name: new RegExp(t('broadcasts.text')) })
     expect(text).toHaveValue('Qoralama matni')
+    expect(text).toHaveFocus()
     expect(screen.getByRole('combobox', { name: new RegExp(t('broadcasts.audience')) })).toHaveTextContent(
       t('broadcastAudience.trial'),
     )

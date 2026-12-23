@@ -5,10 +5,14 @@ import type { Broadcast, BroadcastRequest, BroadcastSaved } from './types.ts'
 
 const POLL_MS = 5_000
 
-/** The last 50 broadcasts with results; refetched while one is still sending. */
-export function useBroadcasts() {
+/**
+ * The last 50 broadcasts with results; refetched while one is still sending. A draft's `recipientCount` is counted when
+ * the list is read: a question that names it asks for the list again (`refetchOnMount: 'always'`).
+ */
+export function useBroadcasts({ refetchOnMount = true }: { refetchOnMount?: true | 'always' } = {}) {
   const api = useApi()
   return useQuery({
+    refetchOnMount,
     queryKey: queryKeys.broadcasts,
     queryFn: ({ signal }) => api.request<Broadcast[]>('/api/admin/broadcasts', { signal }),
     refetchInterval: (query) => (query.state.data?.some((item) => item.status === 'sending') ? POLL_MS : false),

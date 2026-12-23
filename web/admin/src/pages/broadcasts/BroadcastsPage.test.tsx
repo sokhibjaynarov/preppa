@@ -33,6 +33,33 @@ function routes(): ApiRoute[] {
   ]
 }
 
+const draft: Broadcast = {
+  id: 9,
+  text: 'Qoralama matni',
+  audience: 'trial',
+  status: 'draft',
+  recipientCount: 3,
+  tested: true,
+  testedAt: '2026-12-04T08:00:00Z',
+  createdAt: '2026-12-04T07:00:00Z',
+  startedAt: null,
+  sent: 0,
+  failed: 0,
+  pending: 0,
+}
+
+/** The broadcast routes with a list that answers in turn (the last answer repeats). */
+function routesWithList(...answers: (() => Response | Promise<Response>)[]): ApiRoute[] {
+  let reads = 0
+  return [
+    { path: '/api/admin/broadcasts', respond: () => answers[Math.min(reads++, answers.length - 1)]() },
+    { method: 'POST', path: '/api/admin/broadcasts/9/send', respond: () => json({ id: 9, recipientCount: 12 }) },
+    ...routes(),
+  ]
+}
+
+const textField = () => screen.findByRole('textbox', { name: new RegExp(t('broadcasts.text')) })
+
 async function writeAndSave(text: string) {
   fireEvent.change(await screen.findByRole('textbox', { name: new RegExp(t('broadcasts.text')) }), { target: { value: text } })
   fireEvent.click(screen.getByRole('button', { name: t('broadcasts.save') }))
@@ -95,11 +122,83 @@ describe('Broadcasts page', () => {
 
     fireEvent.click(screen.getByRole('button', { name: t('broadcasts.send') }))
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText(t('broadcasts.confirm', { count: 5 }))).toBeInTheDocument()
+    expect(await within(dialog).findByText(t('broadcasts.confirm', { count: 5 }))).toBeInTheDocument()
     expect(calls.some((call) => call.url.endsWith('/send'))).toBe(false)
     fireEvent.click(within(dialog).getByRole('button', { name: t('broadcasts.confirmSend') }))
 
     await waitFor(() => expect(calls.some((call) => call.method === 'POST' && call.url === '/api/admin/broadcasts/8/send')).toBe(true))
+  })
+
+  it('asks before a draft takes the place of a typed text that is not saved', async () => {
+    mockApi(routesWithList(() => json([draft])))
+    renderApp('/broadcasts', 'owner')
+    fireEvent.change(await textField(), { target: { value: 'Uzoq yozilgan matn' } })
+
+    fireEvent.click(await screen.findByRole('button', { name: t('broadcasts.resume') }))
+    let question = await screen.findByRole('alertdialog', { name: t('broadcasts.replaceTitle') })
+    expect(await textField()).toHaveValue('Uzoq yozilgan matn')
+    fireEvent.click(within(question).getByRole('button', { name: t('common.cancel') }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(await textField()).toHaveValue('Uzoq yozilgan matn')
+
+    fireEvent.click(screen.getByRole('button', { name: t('broadcasts.resume') }))
+    question = await screen.findByRole('alertdialog', { name: t('broadcasts.replaceTitle') })
+    fireEvent.click(within(question).getByRole('button', { name: t('broadcasts.replace') }))
+
+    expect(await textField()).toHaveValue('Qoralama matni')
+    expect(await textField()).toHaveFocus()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  it('opens a draft without a question when the typed text is saved', async () => {
+    mockApi(routesWithList(() => json([draft])))
+    renderApp('/broadcasts', 'owner')
+    await writeAndSave('Salom')
+
+    fireEvent.click(await screen.findByRole('button', { name: t('broadcasts.resume') }))
+
+    expect(await textField()).toHaveValue('Qoralama matni')
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  it('names in the last question the cooks the send reaches now, not those of the day the draft was saved', async () => {
+    let answer: (response: Response) => void = () => {}
+    const slow = new Promise<Response>((resolve) => { answer = resolve })
+    const today = { ...draft, recipientCount: 12 }
+    const { calls } = mockApi(routesWithList(() => json([draft]), () => slow, () => json([today])))
+    renderApp('/broadcasts', 'owner')
+    fireEvent.click(await screen.findByRole('button', { name: t('broadcasts.resume') }))
+
+    fireEvent.click(screen.getByRole('button', { name: t('broadcasts.send') }))
+
+    const question = await screen.findByRole('dialog')
+    const send = within(question).getByRole('button', { name: t('broadcasts.confirmSend') })
+    expect(within(question).queryByText(t('broadcasts.confirm', { count: 3 }))).not.toBeInTheDocument()
+    expect(send).toHaveAttribute('aria-disabled', 'true')
+
+    answer(json([today]))
+    expect(await within(question).findByText(t('broadcasts.confirm', { count: 12 }))).toBeInTheDocument()
+    expect(screen.getByText(t('broadcasts.recipients', { count: 12 }))).toBeInTheDocument()
+    fireEvent.click(send)
+    await waitFor(() => expect(calls.some((call) => call.method === 'POST' && call.url === '/api/admin/broadcasts/9/send')).toBe(true))
+  })
+
+  it('does not send while the number of cooks could not be read, and reads it again on request', async () => {
+    const { calls } = mockApi(
+      routesWithList(() => json([draft]), () => json(null, 500), () => json([{ ...draft, recipientCount: 4 }])),
+    )
+    renderApp('/broadcasts', 'owner')
+    fireEvent.click(await screen.findByRole('button', { name: t('broadcasts.resume') }))
+
+    fireEvent.click(screen.getByRole('button', { name: t('broadcasts.send') }))
+
+    const question = await screen.findByRole('dialog')
+    expect(await within(question).findByText(t('common.loadError'))).toBeInTheDocument()
+    fireEvent.click(within(question).getByRole('button', { name: t('broadcasts.confirmSend') }))
+    fireEvent.click(within(question).getByRole('button', { name: t('common.retry') }))
+    expect(await within(question).findByText(t('broadcasts.confirm', { count: 4 }))).toBeInTheDocument()
+    expect(calls.some((call) => call.url.endsWith('/send'))).toBe(false)
+    expect(within(question).getByRole('button', { name: t('broadcasts.confirmSend') })).not.toHaveAttribute('aria-disabled', 'true')
   })
 
   it('shows the history with sent, failed and pending counts', async () => {
