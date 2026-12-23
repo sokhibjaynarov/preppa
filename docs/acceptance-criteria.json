@@ -477,7 +477,9 @@
     "tests": [
       "web/miniapp/src/cook/leftForms.test.tsx: says it was saved and moves no screen",
       "web/miniapp/src/cook/leftForms.test.tsx: comes back with the typed values when the Mini App opens again",
-      "web/miniapp/src/customer/onboarding.test.tsx: a failed /me after the %s was saved shows the error with a retry, not a loader for ever"
+      "web/miniapp/src/customer/onboarding.test.tsx: a failed /me after the %s was saved shows the error with a retry, not a loader for ever",
+      "web/miniapp/src/cook/leftForms.test.tsx: what was typed ($role) is still there once the cook's own language is known, and goes when the form is left",
+      "web/miniapp/src/customer/addressDraft.test.tsx: is still there once the customer's own language is known, and goes when the form is left"
     ]
   },
   {
@@ -2233,6 +2235,13 @@
     "tests": [
       "CustomerDeliveryTests.Me_CarriesThePublicTerms_TheKitchenPointNeverLeaves",
       "CustomerDeliveryTests.Addresses_CarryTheirDistance_AndNoFeeOfTheirOwn"
+    ]
+  },
+  {
+    "beginning": "\"Km ichida\" bepul shartini qo'ygan oshpazdan qat'iy narxda va taksida ham oshxon",
+    "tests": [
+      "web/miniapp/src/cook/delivery.test.tsx: a free distance asks for the kitchen on the map under its field: %s",
+      "DeliveryRulesTests.Check_FreeWithinKmNeedsTheKitchenPoint"
     ]
   },
   {

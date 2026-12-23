@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { Address, AddressInput } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
 import { LocationFallback } from '../../map/LocationFallback.tsx'
@@ -8,7 +8,7 @@ import { useMainButton } from '../../telegram/sdk.ts'
 import { textProblem } from '../../ui/checks.ts'
 import { fieldRefusal } from '../../ui/fieldRefusal.ts'
 import { useFormCheck } from '../../ui/formCheck.ts'
-import { clearDraft, peekDraft, saveDraft } from '../../ui/formDraft.ts'
+import { clearDraft, peekDraft, saveDraft, useDraftUntilLeft } from '../../ui/formDraft.ts'
 import { SaveBar, Button, ErrorText, Field, FieldRow, LoadError, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { useImpersonation } from '../impersonation.ts'
 import { keys, useSave, useSettings } from '../queries.ts'
@@ -32,9 +32,7 @@ function AddressForm({ address }: { address?: Address }) {
   const impersonating = useImpersonation() !== null
   // Typing saved before the bot's chat opened (the map fallback) comes back, once.
   const [draft] = useState(() => peekDraft('cook', address?.id ?? null))
-  useEffect(() => {
-    if (draft) clearDraft('cook')
-  }, [draft])
+  useDraftUntilLeft('cook', draft)
   const [values, setValues] = useState({
     name: address?.name ?? '',
     addressText: address?.addressText ?? '',

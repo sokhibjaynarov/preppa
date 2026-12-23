@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CookSettings, DeliveryTerms, MenuOrders, Order } from '../api/types.ts'
@@ -8,9 +8,11 @@ import { fakeApi } from '../test/fakeApi.ts'
 import { renderCook } from '../test/renderCook.tsx'
 
 // 19-qadam: the cook's "Yetkazish" screen (K1/K2), the order card's pickup/taxi buttons, "Bugun" counts.
+const maplibre = vi.hoisted(() => ({ fake: null as unknown as ReturnType<typeof import('../map/fakeMaplibre.ts').createFakeMaplibre> }))
 vi.mock('maplibre-gl', async () => {
   const { createFakeMaplibre } = await import('../map/fakeMaplibre.ts')
-  return createFakeMaplibre().module
+  maplibre.fake = createFakeMaplibre()
+  return maplibre.fake.module
 })
 vi.mock('../map/webgl.ts', () => ({ hasWebGL: () => true }))
 
@@ -123,6 +125,33 @@ describe('Yetkazish screen (K1/K2)', () => {
     await user.click(screen.getByRole('button', { name: 'Saqlash' }))
     expect(await screen.findByText('Oshxona joyini xaritada belgilang')).toBeInTheDocument()
     expect(calls.some((call) => call.method === 'PUT')).toBe(false)
+  })
+
+  // The server measures "Km ichida" from the kitchen in every way of delivering, and refuses the terms without that point.
+  it.each([/Qat'iy narx/, /Taksi narxida/])('a free distance asks for the kitchen on the map under its field: %s', async (way) => {
+    const user = userEvent.setup()
+    const { api, calls } = fakeApi({
+      'GET /api/cook/delivery': { ...unset, fixedFee: 10000, configured: true },
+      'GET /api/maps/config': { styleUrl: 'https://tiles.example.test/styles/liberty' },
+      'PUT /api/cook/delivery': (body: unknown) => ({ ...unset, ...(body as object), configured: true }),
+    })
+    renderCook(api, { name: 'delivery' })
+    await user.click(await screen.findByRole('radio', { name: way }))
+    await user.click(screen.getByRole('checkbox', { name: "Ma'lum shartda yetkazish bepul bo'lsin" }))
+    await user.type(screen.getByLabelText('Porsiyadan'), '5')
+    expect(screen.queryByText("Oshxona nuqtasini mijozlar ko'rmaydi.")).not.toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Km ichida'), '2')
+    expect(screen.getByText("Oshxona nuqtasini mijozlar ko'rmaydi.")).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+    expect(await screen.findByText('Oshxona joyini xaritada belgilang')).toHaveFocus()
+    expect(calls.some((call) => call.method === 'PUT')).toBe(false)
+
+    await vi.waitFor(() => expect(maplibre.fake.maps.length).toBeGreaterThan(0))
+    act(() => maplibre.fake.maps.at(-1)!.events.fire('click', { lngLat: { lat: 41.35, lng: 69.28 } }))
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+    expect(await screen.findByText('Saqlandi')).toBeInTheDocument()
+    expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({ freeFromPortions: 5, freeWithinKm: 2, kitchen: { lat: 41.35, lng: 69.28 } })
   })
 
   it('does not save a pickup point that customers are to see and that is not on the map', async () => {

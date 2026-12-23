@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type * as Api from '../api/contract.generated.ts'
 import type { CustomerAddress, CustomerAddressInput, CustomerMe } from '../api/customerTypes.ts'
 import { useSave } from '../api/useSave.ts'
@@ -11,7 +11,7 @@ import { useMainButton } from '../telegram/sdk.ts'
 import { textProblem } from '../ui/checks.ts'
 import { fieldRefusal } from '../ui/fieldRefusal.ts'
 import { useFormCheck } from '../ui/formCheck.ts'
-import { clearDraft, peekDraft, saveDraft } from '../ui/formDraft.ts'
+import { clearDraft, peekDraft, saveDraft, useDraftUntilLeft } from '../ui/formDraft.ts'
 import { SaveBar, Field, FieldProblem, FieldRow, Section } from '../ui/ui.tsx'
 import { customerKeys, useMe } from './queries.ts'
 import { useCustomerSession } from './routes.ts'
@@ -38,9 +38,7 @@ export function AddressForm({ address, onSaved }: Props) {
   const [point, setPoint] = useState<MapPoint | null>(address?.lat != null && address.lng != null ? { lat: address.lat, lng: address.lng } : null)
   // Typing saved before the bot's chat opened (the map fallback) comes back, once.
   const [draft] = useState(() => peekDraft('customer', address?.id ?? null))
-  useEffect(() => {
-    if (draft) clearDraft('customer')
-  }, [draft])
+  useDraftUntilLeft('customer', draft)
   const [values, setValues] = useState({
     name: address?.name ?? '',
     addressText: address?.addressText ?? '',

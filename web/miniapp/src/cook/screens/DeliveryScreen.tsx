@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { DeliveryMode, DeliveryPoint, DeliveryTerms, DeliveryTermsInput } from '../../api/types.ts'
 import { customerView, summaryLines } from '../../delivery/terms.ts'
 import { money } from '../../format.ts'
@@ -11,7 +11,7 @@ import { Check, ErrorText, Field, FieldProblem, FieldRow, LoadError, Loading, Sa
 import { kmProblem, numberProblem, toKm } from '../../ui/checks.ts'
 import { fieldRefusal } from '../../ui/fieldRefusal.ts'
 import { useFormCheck } from '../../ui/formCheck.ts'
-import { clearDraft, peekDraft, saveDraft } from '../../ui/formDraft.ts'
+import { clearDraft, peekDraft, saveDraft, useDraftUntilLeft } from '../../ui/formDraft.ts'
 import { toNumber } from '../../ui/helpers.ts'
 import { useImpersonation } from '../impersonation.ts'
 import { limits } from '../limits.ts'
@@ -114,9 +114,7 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
   const impersonating = useImpersonation() !== null
   // Typing saved before the bot's chat opened (the map fallback) comes back, once.
   const [draft] = useState(readDraft)
-  useEffect(() => {
-    if (draft) clearDraft('delivery')
-  }, [draft])
+  useDraftUntilLeft('delivery', draft)
   // Over the saved terms: a draft written by the previous release may lack a newer field.
   const [start] = useState<Typed>(() => ({ ...typedFrom(initial), ...draft }))
   const [mode, setMode] = useState(start.mode)
@@ -185,9 +183,11 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
   const feeProblem = (shown: boolean, typed: string, max: number) =>
     shown ? numberProblem(toNumber(typed), { max, required: t('priceRequired') }) : null
   const noCondition = input.freeFromSubtotal === null && input.freeFromPortions === null && input.freeWithinKm === null
+  // Both the fee per km and "Km ichida", which is there in every way but the free one, are measured from it.
+  const needsKitchen = mode === 'distance' || input.freeWithinKm !== null
   const check = useFormCheck({
     fixedFee: feeProblem(mode === 'fixed', fixedFee, limits.fee),
-    kitchen: mode === 'distance' && kitchen === null ? t('deliveryKitchenRequired') : null,
+    kitchen: needsKitchen && kitchen === null ? t('deliveryKitchenRequired') : null,
     baseFee: feeProblem(mode === 'distance', baseFee, limits.fee),
     perKm: feeProblem(mode === 'distance', perKm, limits.perKmFee),
     radius: mode === 'distance' ? kmProblem(toKm(radius), limits.km) : null,
@@ -202,6 +202,17 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
   const native = useMainButton({ text: t('save'), onClick: submit, loading: save.isPending })
   const example = (km: number) => t('sum', { sum: money(Math.round((input.baseFee + input.perKmFee * km) / 100) * 100) })
   const fallback = impersonating ? <p className="text-sm text-tg-hint">{t('code_impersonation_not_allowed')}</p> : null
+  const kitchenPoint = (
+    <>
+      <p className="mb-2 text-sm text-tg-hint">{t('deliveryKitchenHint')}</p>
+      <MapPicker api={api} value={kitchen} onChange={setKitchen} fallback={fallback ?? <CookLocationFallback {...fromBot('kitchen', setKitchen)} />} />
+      <FieldProblem text={check.problem('kitchen') ?? refused('kitchen')} />
+      <p className="mb-3 flex items-center gap-1.5 text-[13px] text-tg-hint">
+        <Icon name="location" size={16} />
+        {t('deliveryKitchenPrivate')}
+      </p>
+    </>
+  )
 
   return (
     <form
@@ -225,13 +236,7 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
 
       {mode === 'distance' && (
         <Section title={t('deliveryMode_distance')}>
-          <p className="mb-2 text-sm text-tg-hint">{t('deliveryKitchenHint')}</p>
-          <MapPicker api={api} value={kitchen} onChange={setKitchen} fallback={fallback ?? <CookLocationFallback {...fromBot('kitchen', setKitchen)} />} />
-          <FieldProblem text={check.problem('kitchen') ?? refused('kitchen')} />
-          <p className="mb-3 flex items-center gap-1.5 text-[13px] text-tg-hint">
-            <Icon name="location" size={16} />
-            {t('deliveryKitchenPrivate')}
-          </p>
+          {kitchenPoint}
           <FieldRow columns={2}>
             <Field label={t('deliveryBaseFee')} inputMode="numeric" value={baseFee} onChange={(event) => setBaseFee(event.target.value)} error={check.problem('baseFee') ?? refused('baseFee')} />
             <Field label={t('deliveryPerKm')} inputMode="numeric" value={perKm} onChange={(event) => setPerKm(event.target.value)} error={check.problem('perKm') ?? refused('perKmFee')} />
@@ -259,6 +264,7 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
               </FieldRow>
               <Field label={t('deliveryFreeKm')} inputMode="decimal" value={freeKm} onChange={(event) => setFreeKm(event.target.value)} error={check.problem('freeKm') ?? refused('freeWithinKm')} />
               <p className="text-[13px] text-tg-hint">{t('deliveryFreeAny')}</p>
+              {mode !== 'distance' && needsKitchen && <div className="mt-3">{kitchenPoint}</div>}
             </div>
           )}
         </Section>

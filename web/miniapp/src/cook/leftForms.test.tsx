@@ -2,8 +2,10 @@ import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Address, DeliveryTerms } from '../api/types.ts'
+import { setLanguage } from '../i18n/index.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCook } from '../test/renderCook.tsx'
+import { peekDraft, saveDraft } from '../ui/formDraft.ts'
 import { cookLaunchRoutes } from './launch.ts'
 
 // Without a map the point goes through the bot's chat, and Telegram may close the Mini App when it opens.
@@ -24,6 +26,7 @@ vi.mock('@tma.js/sdk-react', () => {
 afterEach(() => {
   window.sessionStorage.clear()
   window.localStorage.clear()
+  setLanguage(null)
 })
 
 const address = { id: 3, name: 'IT Park', lat: 41.3, lng: 69.2, addressText: null, entrance: null, floor: null, apartment: null, landmark: null, note: null, contactName: null, contactPhone: null, active: true } as Address
@@ -92,4 +95,38 @@ describe('the delivery form keeps what was typed while the bot chat is open', ()
     // Once saved it is not brought back again.
     expect(cookLaunchRoutes('location')).not.toContainEqual({ name: 'delivery' })
   })
+})
+
+// The app starts in Telegram's language and draws every screen a second time when the settings bring the cook's own one.
+it.each<{ role: 'delivery' | 'cook'; typed: Record<string, string>; before: string; after: Record<string, string> }>([
+  {
+    role: 'delivery',
+    typed: { form: JSON.stringify({ baseFee: '12 000', pickupOn: true, pickupText: 'Amir Temur 12' }) },
+    before: "Boshlang'ich narx (so'm)",
+    after: { 'Базовая цена (сум)': '12 000', 'Адрес самовывоза': 'Amir Temur 12' },
+  },
+  {
+    role: 'cook',
+    typed: { name: 'Bank', addressText: 'Navoiy 30' },
+    before: 'Nomi',
+    after: { 'Название': 'Bank', 'Адрес (улица, дом)': 'Navoiy 30' },
+  },
+])('what was typed ($role) is still there once the cook\'s own language is known, and goes when the form is left', async ({ role, typed, before, after }) => {
+  const user = userEvent.setup()
+  saveDraft(role, null, typed)
+  let answer: (settings: object) => void = () => {}
+  const { api } = fakeApi({
+    'GET /api/cook/addresses': [],
+    'GET /api/cook/delivery': terms,
+    'GET /api/cook/settings': () => new Promise((resolve) => (answer = resolve)),
+    'GET /api/cook/location-request': { status: 'none', expiresAt: null, lat: null, lng: null },
+  })
+  renderCook(api, cookLaunchRoutes('location'))
+  await screen.findByLabelText(before)
+
+  await act(async () => answer({ bot: { username: 'malika_bot' }, language: 'ru' }))
+
+  for (const [label, value] of Object.entries(after)) expect(await screen.findByLabelText(label)).toHaveValue(value)
+  await user.click(screen.getByRole('button', { name: 'Назад' }))
+  expect(peekDraft(role)).toBeNull()
 })

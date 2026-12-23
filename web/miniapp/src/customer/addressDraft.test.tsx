@@ -1,9 +1,12 @@
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { CustomerMe } from '../api/customerTypes.ts'
+import { setLanguage } from '../i18n/index.ts'
 import { customerMenu, me } from '../test/customerFixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCustomer } from '../test/renderCustomer.tsx'
+import { peekDraft, saveDraft } from '../ui/formDraft.ts'
 
 const telegram = vi.hoisted(() => ({ links: [] as string[] }))
 vi.mock('@tma.js/sdk-react', () => {
@@ -34,6 +37,7 @@ describe('the customer address form keeps its typing across the bot chat (map fa
     window.localStorage.clear()
     telegram.links.length = 0
   })
+  afterEach(() => setLanguage(null))
 
   it('restores name, text, entrance, floor, apartment, landmark and note when the app opens again (p=location)', async () => {
     const user = userEvent.setup()
@@ -63,5 +67,24 @@ describe('the customer address form keeps its typing across the bot chat (map fa
     expect(screen.getByLabelText('Qavat')).toHaveValue('7')
     expect(screen.getByLabelText('Xonadon')).toHaveValue('704')
     expect(screen.getByLabelText("Mo'ljal")).toHaveValue('Bank yonida')
+  })
+
+  it("is still there once the customer's own language is known, and goes when the form is left", async () => {
+    saveDraft('customer', null, { name: 'Ish', addressText: 'Navoiy 30', landmark: 'Bank yonida' })
+    let answer: (known: CustomerMe) => void = () => {}
+    const { api } = fakeApi({
+      'GET /api/customer/me': () => new Promise<CustomerMe>((resolve) => (answer = resolve)),
+      'GET /api/customer/addresses': [],
+      'GET /api/customer/location-request': none,
+    })
+    const view = renderCustomer(api, { page: 'location' })
+    expect(await screen.findByLabelText('Nomi (masalan, Uy yoki Ish)')).toHaveValue('Ish')
+
+    await act(async () => answer(me({ user: { firstName: 'Aziz', phone: '+998901234567', language: 'ru' } })))
+
+    expect(await screen.findByLabelText('Название (например, Дом или Работа)')).toHaveValue('Ish')
+    expect(screen.getByLabelText('Ориентир')).toHaveValue('Bank yonida')
+    view.unmount()
+    expect(peekDraft('customer')).toBeNull()
   })
 })
