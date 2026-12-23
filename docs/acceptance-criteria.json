@@ -989,6 +989,13 @@
     ]
   },
   {
+    "beginning": "Owner qo'lda qaytargan oshpaz (`churned`dan yoki blokdan) ertasi kuni yana `chur",
+    "tests": [
+      "TrialAndDueChecksTests.Churned_BroughtBackByAnOwner_HasThirtyDaysFromThen",
+      "TrialAndDueChecksTests.Churned_AnotherEditOfTheOwner_DoesNotBeginTheThirtyDaysAnew"
+    ]
+  },
+  {
     "beginning": "Oshpazda to'lanmagan hisob-faktura (muddati o'tmagani ham) bo'lsa \"Egasini bo'sh",
     "tests": [
       "ReleaseOwnerTests.ReleaseOwner_WithUnpaidInvoices_Gets409WithTheirCount_AndChangesNothing",

@@ -79,7 +79,12 @@ public static class BillingRules
         return latest;
     }
 
-    public static bool IsChurned(DateTimeOffset lastActivity, DateTimeOffset now) => now >= lastActivity.AddDays(ChurnDays);
+    /// <param name="broughtBackAt">
+    /// When an owner last made a churned or suspended cook work again: they get their 30 days from then. Not an activity of
+    /// the cook's, so <see cref="LastActivity"/> does not know it.
+    /// </param>
+    public static bool IsChurned(DateTimeOffset lastActivity, DateTimeOffset? broughtBackAt, DateTimeOffset now) =>
+        now >= (broughtBackAt > lastActivity ? broughtBackAt.Value : lastActivity).AddDays(ChurnDays);
 
     /// <summary>The trial ends within <see cref="TrialReminderDays"/> Tashkent days (today included).</summary>
     public static bool TrialEndingSoon(DateTimeOffset trialEndsAt, DateTimeOffset now) =>
