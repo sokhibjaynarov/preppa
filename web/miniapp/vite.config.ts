@@ -2,9 +2,10 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { shareTextKeys } from './scripts/shareTextKeys.ts'
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), shareTextKeys()],
   build: {
     // scripts/bundle-size.mjs reads it: the entry chunk and its static imports must not contain MapLibre.
     manifest: true,

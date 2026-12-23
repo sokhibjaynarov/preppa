@@ -30,6 +30,23 @@ public sealed partial class ErrorCodeTranslationsTests
         }
     }
 
+    /// <summary>The way back: a text for a code that nothing answers any more is only downloaded, never shown.</summary>
+    [Fact]
+    public void EveryErrorText_IsForACodeTheServerKnows()
+    {
+        var root = RepositoryRoot();
+        var known = ApiCodes(root);
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(root, "src"), "*.cs", SearchOption.AllDirectories))
+        {
+            known.UnionWith(QuotedWord().Matches(File.ReadAllText(file)).Select(match => match.Groups["word"].Value));
+        }
+
+        var dictionary = File.ReadAllText(Path.Combine(root, "web", "miniapp", "src", "i18n", "uz.ts"));
+        var texts = Regex.Matches(dictionary, @"^\s*code_(?<code>\w+)\s*:", RegexOptions.Multiline).Select(match => match.Groups["code"].Value).ToList();
+        Assert.Contains("sold_out", texts);
+        Assert.Equal([], texts.Where(code => !known.Contains(code)));
+    }
+
     /// <summary>A text that names a limit names the one the API enforces.</summary>
     [Theory]
     [InlineData("bonus_limit", BonusItem.MaxPerCook)]
@@ -85,4 +102,7 @@ public sealed partial class ErrorCodeTranslationsTests
     /// </summary>
     [GeneratedRegex(@"\b(?:Problem|BadRequest|Conflict|NotFound)\(\s*(?:StatusCodes\.\w+\s*,\s*)?""(?<code>[a-z][a-z_]*)""")]
     private static partial Regex ProblemCode();
+
+    [GeneratedRegex(@"""(?<word>[a-z][a-z_]*)""")]
+    private static partial Regex QuotedWord();
 }
