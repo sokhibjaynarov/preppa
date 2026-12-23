@@ -580,6 +580,8 @@ export const en: Record<MessageKey, string> = {
   paymentRecordedNext: 'If the customer paid again, enter the new amount',
   paymentCourierCash: 'A courier took {amount} in cash from this customer and you have not confirmed it yet. Do not record that money here, confirm it on the courier screen',
   paymentCourierOpen: 'Courier screen · {date}',
+  paymentReceipt: 'The customer sent a receipt you have not checked yet. Do not record that money here, confirm it on the receipt screen',
+  paymentReceiptOpen: 'Receipt · {date}',
   customersTotalDue: 'Total unpaid',
   customersStatDebtors: "Haven’t paid",
   customersStatAll: "Customers",

@@ -5,7 +5,8 @@ import { cookTerms, dishRow, doneChecklist, menu, setRow, today } from '../src/t
 
 // The cook's phone order and the payment form at 390 and 360 px, with long names and addresses: every problem under its
 // field, the small forms for a new customer and a new address, what the order costs, the question before a refund, and
-// what a courier's cash says over the payment. Nothing sticks out of its card or overlaps, no screen scrolls sideways.
+// what a courier's cash and a waiting receipt say over the payment. Nothing sticks out of its card or overlaps, no screen
+// scrolls sideways.
 
 const blank = { addressText: null, entrance: null, floor: null, apartment: null, landmark: null, note: null }
 const open = menu({
@@ -48,6 +49,7 @@ const card = {
   unpaidOrders: [{ orderId: 91, menuId: 8, menuDate: '2026-11-25', total: 1_175_000, paid: 0, remaining: 1_175_000 }],
   pendingCourierCash: 1_105_000,
   pendingCourierMenus: [{ menuId: 7, menuDate: '2026-11-24', amount: 70_000 }, { menuId: 8, menuDate: '2026-11-25', amount: 1_035_000 }],
+  pendingReceipts: [{ orderId: 90, menuId: 8, menuDate: '2026-11-25', remaining: 1_175_000 }, { orderId: 95, menuId: 9, menuDate: '2026-12-09', remaining: 95_000 }],
 }
 
 /** "Buyurtmani saqlash" is Telegram's own button here: press it the way Telegram does. */
@@ -98,15 +100,17 @@ for (const width of WIDTHS) {
       await expectLayout(page, "Mijozga qaytariladigan pul: savol")
     })
 
-    test("a courier's cash not confirmed yet, over the payment form", async ({ page }) => {
+    test("a courier's cash and card receipts that wait, over the payment form", async ({ page }) => {
       await openApp(page, width, { ...cook, '/api/cook/customers?sort=debt': [{ ...card, userId: 1, addressId: 3 }], '/api/cook/customers/1/debt': card })
       await page.getByRole('navigation').getByRole('button', { name: "Ko'proq", exact: true }).click()
       await page.getByText('Mijozlar', { exact: true }).click()
       await page.getByRole('button', { name: /Dilnoza/ }).click()
 
-      await expect(page.getByRole('note')).toContainText("1 105 000 so'm naqd olgan")
-      await expect(page.getByRole('note').getByRole('button')).toHaveCount(2)
-      await expectLayout(page, "To'lov: kuryer olgan naqd")
+      const [cash, receipts] = [page.getByRole('note').first(), page.getByRole('note').last()]
+      await expect(cash).toContainText("1 105 000 so'm naqd olgan")
+      await expect(cash.getByRole('button')).toHaveCount(2)
+      await expect(receipts.getByRole('button')).toHaveText(["Chek · 25-noy · 1 175 000 so'm", "Chek · 9-dek · 95 000 so'm"])
+      await expectLayout(page, "To'lov: kuryer olgan naqd va cheklar")
     })
   })
 }

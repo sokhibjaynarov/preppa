@@ -8674,6 +8674,7 @@
           "payments",
           "pendingCourierCash",
           "pendingCourierMenus",
+          "pendingReceipts",
           "phone",
           "unpaidOrders"
         ],
@@ -8736,6 +8737,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PendingCourierMenuView"
+            }
+          },
+          "pendingReceipts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PendingReceiptView"
             }
           },
           "phone": {
@@ -11919,6 +11926,33 @@
             "format": "date"
           },
           "menuId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PendingReceiptView": {
+        "type": "object",
+        "required": [
+          "menuDate",
+          "menuId",
+          "orderId",
+          "remaining"
+        ],
+        "properties": {
+          "menuDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "menuId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "orderId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "remaining": {
             "type": "integer",
             "format": "int64"
           }

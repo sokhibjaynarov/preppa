@@ -17,6 +17,7 @@ import { Alert, Button, Confirm, ErrorText, Field, InlineRow, LoadError, Loading
 import { useImpersonation } from '../impersonation.ts'
 import { keys, useCustomerDebt, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
+import type { CookRoute } from '../routes.ts'
 
 const som = (value: number) => t('sum', { sum: money(value) })
 
@@ -52,24 +53,48 @@ function paymentErrorText(error: Error): string {
   return errorText(error)
 }
 
-/**
- * What a courier took is confirmed on the courier screen of its menu. Recorded here as well, the same cash would pay for
- * two orders, so the form says it before the cook types.
- */
-function CourierCashNote({ detail }: { detail: CustomerDebtDetail }) {
+/** One kind of money that waits on another screen, with the way to each place where the cook decides. */
+function WaitingNote({ text, ways }: { text: string; ways: { label: string; to: CookRoute }[] }) {
   const navigation = useNavigation()
-  if (!detail.pendingCourierCash) return null
   return (
     <div role="note" className="mb-3 rounded-control bg-warning/10 px-4 py-3">
-      <p>{t('paymentCourierCash', { amount: som(detail.pendingCourierCash) })}</p>
+      <p>{text}</p>
       <div className="flex flex-wrap gap-x-4">
-        {(detail.pendingCourierMenus ?? []).map((menu) => (
-          <Button key={menu.menuId} variant="link" onClick={() => navigation.push({ name: 'courier', menuId: menu.menuId })}>
-            {t('paymentCourierOpen', { date: shortDate(menu.menuDate, { words: false }) })}
+        {ways.map(({ label, to }, index) => (
+          <Button key={index} variant="link" onClick={() => navigation.push(to)}>
+            {label}
           </Button>
         ))}
       </div>
     </div>
+  )
+}
+
+/**
+ * What a courier took is confirmed on the courier screen of its menu, a transfer by accepting its receipt. Recorded here
+ * as well, the same money would pay for two orders, so the form says it before the cook types.
+ */
+function WaitingMoney({ detail }: { detail: CustomerDebtDetail }) {
+  const day = (iso: string) => shortDate(iso, { words: false })
+  const receipts = detail.pendingReceipts ?? []
+  return (
+    <>
+      {!!detail.pendingCourierCash && (
+        <WaitingNote
+          text={t('paymentCourierCash', { amount: som(detail.pendingCourierCash) })}
+          ways={(detail.pendingCourierMenus ?? []).map(({ menuId, menuDate }) => ({ label: t('paymentCourierOpen', { date: day(menuDate) }), to: { name: 'courier', menuId } }))}
+        />
+      )}
+      {receipts.length > 0 && (
+        <WaitingNote
+          text={t('paymentReceipt')}
+          ways={receipts.map(({ orderId, menuId, menuDate, remaining }) => ({
+            label: [t('paymentReceiptOpen', { date: day(menuDate) }), remaining > 0 && som(remaining)].filter(Boolean).join(' · '),
+            to: { name: 'order-receipt', menuId, orderId },
+          }))}
+        />
+      )}
+    </>
   )
 }
 
@@ -141,7 +166,7 @@ function PaymentForm({ detail }: { detail: CustomerDebtDetail }) {
 
   return (
     <Section title={t('paymentTitle')}>
-      <CourierCashNote detail={detail} />
+      <WaitingMoney detail={detail} />
       <form
         onSubmit={(event) => {
           event.preventDefault()

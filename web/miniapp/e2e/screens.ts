@@ -250,6 +250,7 @@ const cookMoney: Walk = async (page, width, look) => {
     id: 1, firstName: 'Jasur', phone: '+998901234567', managedByCook: false, canMessage: true, debt: 70_000, ledgerBalance: -70_000, addressName: 'IT Park', orderCount: 8,
     lastOrderDate: '2026-12-04', unpaidOrders: [{ orderId: 91, menuId: 5, menuDate: '2026-12-04', total: 70_000, paid: 0, remaining: 70_000 }], payments: [], addresses: [],
     pendingCourierCash: 35_000, pendingCourierMenus: [{ menuId: 5, menuDate: '2026-12-04', amount: 35_000 }],
+    pendingReceipts: [{ orderId: 34, menuId: 5, menuDate: '2026-12-05', remaining: 65_000 }],
   }
   const link = {
     id: 7, courierName: 'Sardor', state: 'active', url: 'https://app.preppa.uz/c/x', addressIds: [3], createdAt: '2026-12-05T07:00:00Z', expiresAt: '2026-12-06T07:00:00Z', startedAt: null,
@@ -290,8 +291,8 @@ const cookMoney: Walk = async (page, width, look) => {
   await tab(page, "Ko'proq")
   await page.getByText('Mijozlar', { exact: true }).click()
   await page.getByRole('button', { name: /Jasur/ }).click()
-  await expect(page.getByRole('note')).toBeVisible()
-  await look(page, "the payment form with a courier's cash")
+  await expect(page.getByRole('note')).toHaveCount(2)
+  await look(page, "the payment form with a courier's cash and a receipt that wait")
   await page.getByRole('button', { name: /^Kuryer ekrani/ }).click()
   await expect(page.getByRole('heading', { name: 'Sardor' })).toBeVisible()
   await look(page, "the couriers' cash")

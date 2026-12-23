@@ -578,6 +578,8 @@ export const uz = {
   paymentRecordedNext: "Mijoz yana to'lagan bo'lsa, yangi summani kiriting",
   paymentCourierCash: "Kuryer bu mijozdan {amount} naqd olgan, siz hali tasdiqlamagansiz. Shu pulni bu yerda yozmang, kuryer ekranida tasdiqlang",
   paymentCourierOpen: 'Kuryer ekrani · {date}',
+  paymentReceipt: 'Mijoz chek yuborgan, siz hali tekshirmagansiz. Shu pulni bu yerda yozmang, chek ekranida tasdiqlang',
+  paymentReceiptOpen: 'Chek · {date}',
   customersTotalDue: "Jami to'lanmagan",
   customersStatDebtors: "To'lamaganlar",
   customersStatAll: "Mijozlar",

@@ -31,7 +31,7 @@ export function ReceiptScreen({ orderId, menuId }: { orderId: number; menuId: nu
   const impersonating = useImpersonation() !== null
   const receipts = useReceipts(orderId)
   const [reason, setReason] = useState('')
-  const refresh = [keys.receipts(orderId), keys.orders(menuId), keys.summary(menuId), keys.today, keys.customers]
+  const refresh = [keys.receipts(orderId), keys.orders(menuId), keys.summary(menuId), keys.today, keys.customers, ['customer-debt']]
   /** The refusals that say the receipt or its order is not what this screen shows any more. */
   const staleOn = ['amount_changed', 'receipt_confirmed', 'receipt_rejected', 'order_cancelled']
   const show = (result: CookReceipts) => client.setQueryData(keys.receipts(orderId), result)

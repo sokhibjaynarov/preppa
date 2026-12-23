@@ -489,6 +489,7 @@ export type CustomerDebtDetail = {
   payments: PaymentView[]
   pendingCourierCash: number
   pendingCourierMenus: PendingCourierMenuView[]
+  pendingReceipts: PendingReceiptView[]
   phone: string | null
   unpaidOrders: UnpaidOrderView[]
 }
@@ -1029,6 +1030,13 @@ export type PendingCourierMenuView = {
   amount: number
   menuDate: string // date
   menuId: number
+}
+
+export type PendingReceiptView = {
+  menuDate: string // date
+  menuId: number
+  orderId: number
+  remaining: number
 }
 
 export type PersonalAddressResponse = {

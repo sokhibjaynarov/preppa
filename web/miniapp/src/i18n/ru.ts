@@ -580,6 +580,8 @@ export const ru: Record<MessageKey, string> = {
   paymentRecordedNext: 'Если клиент заплатил ещё раз, введите новую сумму',
   paymentCourierCash: 'Курьер взял у этого клиента {amount} наличными, вы это ещё не подтвердили. Не записывайте эти деньги здесь, подтвердите их на экране курьера',
   paymentCourierOpen: 'Экран курьера · {date}',
+  paymentReceipt: 'Клиент отправил чек, вы его ещё не проверили. Не записывайте эти деньги здесь, подтвердите их на экране чека',
+  paymentReceiptOpen: 'Чек · {date}',
   customersTotalDue: 'Всего не оплачено',
   customersStatDebtors: "Не оплатили",
   customersStatAll: "Клиентов",

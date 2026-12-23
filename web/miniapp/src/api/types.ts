@@ -276,6 +276,11 @@ export type CustomerDebtDetail = {
   pendingCourierCash?: number
   /** The same by menu, the oldest first: the menu's courier screen confirms it. */
   pendingCourierMenus?: { menuId: number; menuDate: string; amount: number }[]
+  /**
+   * Card receipts the cook has not decided on, the oldest first, also of a menu still open: the order's receipt screen
+   * decides. `remaining` is what is left on the order, 0 when it was paid another way. An older API does not send them.
+   */
+  pendingReceipts?: { orderId: number; menuId: number; menuDate: string; remaining: number }[]
 }
 
 export type PaymentRequest = { clientRequestId: string; amount: number; method: 'cash' | 'card'; note: string | null }

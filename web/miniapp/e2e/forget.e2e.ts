@@ -87,7 +87,7 @@ for (const width of WIDTHS) {
     test("the cook: a phone customer's card", async ({ page, browserName }) => {
       const card = {
         id: 1, firstName: 'Dilnoza', phone: '+998901112233', managedByCook: true, canMessage: false, debt: 0, ledgerBalance: 0, addressName: null,
-        orderCount: 3, lastOrderDate: '2026-12-08', unpaidOrders: [], payments: [], addresses: [], pendingCourierCash: 0, pendingCourierMenus: [],
+        orderCount: 3, lastOrderDate: '2026-12-08', unpaidOrders: [], payments: [], addresses: [], pendingCourierCash: 0, pendingCourierMenus: [], pendingReceipts: [],
       } satisfies Api.CustomerDebtDetail
       const today = { now: '2026-12-09T05:00:00Z', menu: null, orders: [], customerCount: 1, upcoming: [], stillOpen: [] }
       await openApp(page, width, { '/api/cook/today': today, '/api/cook/customers?sort=debt': [{ ...card, userId: 1, addressId: null }], '/api/cook/customers/1/debt': card })

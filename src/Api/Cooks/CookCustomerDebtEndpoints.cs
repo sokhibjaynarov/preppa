@@ -33,6 +33,10 @@ public sealed record PaymentView(long Id, long Amount, PaymentMethod Method, str
 /// <summary>Cash couriers took from the customer for orders of one menu, not confirmed yet: that menu's "Kuryer" screen confirms it.</summary>
 public sealed record PendingCourierMenuView(long MenuId, DateOnly MenuDate, long Amount);
 
+/// <summary>A card receipt the cook has neither accepted nor rejected yet; its order's receipt screen decides.</summary>
+/// <param name="Remaining">What is left on the order, so what accepting pays; 0 when it was paid another way meanwhile.</param>
+public sealed record PendingReceiptView(long OrderId, long MenuId, DateOnly MenuDate, long Remaining);
+
 /// <summary>The customer card (SPEC "Oshpaz paneli" 8, step 10).</summary>
 /// <param name="Phone">Masked for a support admin acting as the cook (<see cref="CookViewer.Phone"/>).</param>
 /// <param name="Addresses">The customer's active personal addresses (<see cref="AddressView.ForCook"/>: hidden from an admin).</param>
@@ -41,6 +45,10 @@ public sealed record PendingCourierMenuView(long MenuId, DateOnly MenuDate, long
 /// about it, so that the same cash is not recorded twice.
 /// </param>
 /// <param name="PendingCourierMenus">The same sum by menu, the oldest first.</param>
+/// <param name="PendingReceipts">
+/// Every receipt that waits, the oldest menu first, also one for a menu still open: accepting it records its money, so the
+/// payment form warns about it too.
+/// </param>
 public sealed record CustomerDebtDetail(
     long Id,
     string FirstName,
@@ -56,7 +64,8 @@ public sealed record CustomerDebtDetail(
     List<PaymentView> Payments,
     List<PersonalAddressResponse> Addresses,
     long PendingCourierCash,
-    List<PendingCourierMenuView> PendingCourierMenus);
+    List<PendingCourierMenuView> PendingCourierMenus,
+    List<PendingReceiptView> PendingReceipts);
 
 /// <param name="Amount">Whole so'm; a fraction, exponent or string is refused by the JSON reader (400).</param>
 public sealed record RecordPaymentRequest(
@@ -181,6 +190,13 @@ public static class CookCustomerDebtEndpoints
             .OrderBy(menu => menu.Key.Date)
             .Select(menu => new PendingCourierMenuView(menu.Key.MenuId, menu.Key.Date, menu.Sum(row => row.Amount)))
             .ToListAsync(cancellationToken);
+        var receipts = await db.PaymentReceipts.AsNoTracking()
+            .Where(receipt => receipt.CookCustomerId == id && receipt.Status == ReceiptStatus.Pending)
+            .Join(db.Orders, receipt => receipt.OrderId, order => order.Id, (_, order) => order)
+            .Join(db.DailyMenus, order => order.MenuId, menu => menu.Id, (order, menu) => new { Order = order, menu.Date })
+            .OrderBy(row => row.Date).ThenBy(row => row.Order.Id)
+            .ToListAsync(cancellationToken);
+        var paid = await OrderLedger.PaidByOrderAsync(db.LedgerEntries, receipts.Select(row => row.Order.Id).ToList(), cancellationToken);
         var addresses = await db.Addresses.AsNoTracking()
             .Where(address => address.Kind == AddressKind.Personal && address.CookCustomerId == id && address.Active)
             .OrderBy(address => address.Name).ThenBy(address => address.Id)
@@ -193,7 +209,9 @@ public static class CookCustomerDebtEndpoints
             customer.DefaultAddressId is long addressId ? addressNames.GetValueOrDefault(addressId) : null, orders.OrderCount, orders.LastOrderDate,
             unpaid.Select(order => new UnpaidOrderView(order.OrderId, order.MenuId, order.MenuDate, order.Total, order.Paid, order.Remaining)).ToList(),
             payments, addresses.Select(address => AddressView.ForCook(address, viewer)).ToList(),
-            pending.Sum(menu => menu.Amount), pending);
+            pending.Sum(menu => menu.Amount), pending,
+            receipts.Select(row => new PendingReceiptView(
+                row.Order.Id, row.Order.MenuId, row.Date, OrderDue.Remaining(row.Order, paid.GetValueOrDefault(row.Order.Id)))).ToList());
     }
 
     internal static Task<bool> HasActiveBotAsync(PreppaDbContext db, CancellationToken cancellationToken) =>

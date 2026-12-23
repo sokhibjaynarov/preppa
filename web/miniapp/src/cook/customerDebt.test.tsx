@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, NetworkError } from '../api/client.ts'
-import type { CookCustomerRow, CustomerDebtDetail, PaymentRecorded } from '../api/types.ts'
+import type { CookCustomerRow, CookReceipts, CustomerDebtDetail, PaymentRecorded } from '../api/types.ts'
 import { setLanguage } from '../i18n/index.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCook } from '../test/renderCook.tsx'
@@ -274,12 +274,88 @@ describe('Customer card', () => {
     })
 
     it.each([
-      ['none', { ...card, pendingCourierCash: 0, pendingCourierMenus: [] }],
+      ['none', { ...card, pendingCourierCash: 0, pendingCourierMenus: [], pendingReceipts: [] }],
       ['an API older than this app', card],
     ])('says nothing without it: %s', async (_, detail) => {
       renderCook(fakeApi({ 'GET /api/cook/customers/1/debt': detail }).api, { name: 'customer', id: 1 })
       expect(await screen.findByLabelText("Summa (so'm)")).toBeInTheDocument()
       expect(screen.queryByRole('note')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('a card receipt the cook has not decided on yet', () => {
+    const waiting: CustomerDebtDetail = { ...card, pendingReceipts: [{ orderId: 11, menuId: 3, menuDate: '2026-12-01', remaining: 35_000 }] }
+    const receipts = (status: 'pending' | 'confirmed'): CookReceipts => ({
+      order: {
+        id: 11, menuId: 3, customerId: 1, customerName: 'Dilnoza', customerPhone: null, addressId: 3, addressName: 'IT Park',
+        address: { kind: 'shared', name: 'IT Park', lat: 41.3385, lng: 69.3342, addressText: null, entrance: null, floor: null, apartment: null, landmark: null, note: null },
+        status: 'delivered',
+        items: [{ menuItemId: 5, name: 'Plov', qty: 1, unitPrice: 35_000, lineTotal: 35_000 }], subtotal: 35_000, deliveryFee: 0, discount: 0, total: 35_000,
+        paymentMethod: 'card', paidStatus: status === 'pending' ? 'unpaid' : 'paid', comment: null, createdAt: '2026-12-01T05:00:00Z', paid: status === 'pending' ? 0 : 35_000,
+        receipt: status, fulfillment: 'delivery', deliveryKm: null, customerPaysDriver: false, readyAt: null,
+      },
+      receipts: [{
+        id: 9, status, amountAtUpload: 35_000, confirmedAmount: status === 'pending' ? null : 35_000, cardLast4: '0007', cardHolder: 'Malika', cardChanged: false,
+        amountChanged: false, rejectReason: null, createdAt: '2026-12-01T06:26:00Z', decidedAt: null,
+      }],
+      attemptsLeft: 4,
+      card: null,
+    })
+
+    it('is told in the payment form, with the way to where it is decided; then the card is up to date', async () => {
+      const user = userEvent.setup()
+      let stored = waiting
+      const { api } = fakeApi({
+        'GET /api/cook/customers/1/debt': () => stored,
+        'GET /api/cook/orders/11/receipts': () => receipts('pending'),
+        'BLOB /api/cook/orders/11/receipts/9/image': new Blob(['x'], { type: 'image/webp' }),
+        'POST /api/cook/orders/11/receipts/9/confirm': () => {
+          stored = { ...card, debt: 15_000, ledgerBalance: -15_000, unpaidOrders: [card.unpaidOrders[1]!], pendingReceipts: [] }
+          return receipts('confirmed')
+        },
+      })
+      renderCook(api, { name: 'customer', id: 1 }, { staleTime: 5_000 })
+
+      const note = await screen.findByRole('note')
+      expect(note).toHaveTextContent('Mijoz chek yuborgan, siz hali tekshirmagansiz. Shu pulni bu yerda yozmang, chek ekranida tasdiqlang')
+      // Told, not refused: the form stays as it was.
+      expect(screen.getByRole('button', { name: "Hammasi: 50 000 so'm" })).toBeEnabled()
+
+      await user.click(within(note).getByRole('button', { name: "Chek · 1-dek · 35 000 so'm" }))
+      await user.click(await screen.findByRole('button', { name: "To'lov qabul qilindi" }))
+      await user.click(screen.getByRole('button', { name: 'Ha, pul tushdi' }))
+      expect(await screen.findByText("To'langan")).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Orqaga' }))
+
+      expect(await screen.findByRole('button', { name: "Hammasi: 15 000 so'm" })).toBeInTheDocument()
+      expect(screen.queryByRole('note')).not.toBeInTheDocument()
+    })
+
+    it('of several orders has a way to each, without a sum where nothing is left to pay', async () => {
+      const both = {
+        ...waiting,
+        pendingReceipts: [
+          { orderId: 12, menuId: 4, menuDate: '2026-12-02', remaining: 15_000 },
+          { orderId: 13, menuId: 5, menuDate: '2026-12-03', remaining: 0 },
+          { orderId: 31, menuId: 9, menuDate: '2026-12-09', remaining: 65_000 },
+        ],
+      }
+      renderCook(fakeApi({ 'GET /api/cook/customers/1/debt': both }).api, { name: 'customer', id: 1 })
+
+      const note = await screen.findByRole('note')
+      expect(within(note).getAllByRole('button').map((button) => button.textContent)).toEqual([
+        "Chek · 2-dek · 15 000 so'm", 'Chek · 3-dek', "Chek · 9-dek · 65 000 so'm",
+      ])
+    })
+
+    it("next to a courier's cash: both are told", async () => {
+      const both = { ...waiting, pendingCourierCash: 15_000, pendingCourierMenus: [{ menuId: 4, menuDate: '2026-12-02', amount: 15_000 }] }
+      renderCook(fakeApi({ 'GET /api/cook/customers/1/debt': both }).api, { name: 'customer', id: 1 })
+
+      const notes = await screen.findAllByRole('note')
+      expect(notes).toHaveLength(2)
+      expect(notes[0]).toHaveTextContent(/Kuryer bu mijozdan 15 000 so'm naqd olgan/)
+      expect(notes[1]).toHaveTextContent(/Mijoz chek yuborgan/)
     })
   })
 
