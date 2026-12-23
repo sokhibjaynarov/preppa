@@ -1749,7 +1749,8 @@
     "tests": [
       "web/miniapp/src/courier/courier.test.tsx: the next part of the same sum is a new request once the cook confirmed the first one",
       "web/miniapp/src/courier/courier.test.tsx: a part whose answer was lost, confirmed meanwhile: the next part of the same sum is a new request",
-      "web/miniapp/src/courier/courier.test.tsx: the field shows what is left, not the part typed before the cook confirmed it"
+      "web/miniapp/src/courier/courier.test.tsx: the field shows what is left, not the part typed before the cook confirmed it",
+      "web/miniapp/src/courier/courier.test.tsx: pressed again after a lost answer it is still the same request, not a second payment"
     ]
   },
   {

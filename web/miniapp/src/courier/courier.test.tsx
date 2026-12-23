@@ -342,6 +342,29 @@ describe('courier page', () => {
       expect(new Set(idsOf(calls)).size).toBe(3)
     })
 
+    it('pressed again after a lost answer it is still the same request, not a second payment', async () => {
+      let lost = false
+      const { api, calls } = fakeApi({
+        'GET /api/courier/page': withOrder({}),
+        'GET /api/maps/config': { styleUrl: null },
+        'POST /api/courier/cash': () => {
+          if (lost) return withOrder({ marked: 30_000 })
+          lost = true
+          throw new NetworkError()
+        },
+      })
+      renderPage(api)
+      await screen.findByRole('region', { name: /1\. IT Park/ })
+
+      await take('30000')
+      await screen.findByRole('button', { name: 'Qaytadan urinish' })
+      await take()
+
+      await screen.findByText("Siz belgilagan: 30 000 so'm (tasdiqlanmagan)")
+      expect(idsOf(calls)).toHaveLength(2)
+      expect(new Set(idsOf(calls)).size).toBe(1)
+    })
+
     it('a part whose answer was lost, confirmed meanwhile: the next part of the same sum is a new request', async () => {
       let shown = withOrder({})
       const { api, calls } = fakeApi({
