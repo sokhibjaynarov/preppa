@@ -532,6 +532,7 @@ export const uz = {
   custNewAddress: "Yangi manzil qo'shish",
   custNewAddressTitle: 'Yangi manzil',
   custEditAddressTitle: 'Manzilni tahrirlash',
+  custAddressGone: "Bu manzil o'chirilgan. Saqlasangiz, yangi manzil bo'lib qo'shiladi.",
   custAddressName: 'Nomi (masalan, Uy yoki Ish)',
   custAddressHint: "Kuryer topishi uchun nuqtani xaritada belgilang, qolganini o'zingiz yozing.",
   custSaveAddress: 'Manzilni saqlash',

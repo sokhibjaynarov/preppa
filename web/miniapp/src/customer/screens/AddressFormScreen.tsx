@@ -12,6 +12,8 @@ export function AddressFormScreen({ id, menuId }: { id?: number; menuId?: number
   const navigation = useCustomerNavigation()
   const addresses = useCustomerAddresses(launch.groupRef, id !== undefined)
   const address = id === undefined ? undefined : addresses.data?.find((candidate) => candidate.id === id && candidate.kind === 'personal')
+  // Not there: taken off on another device. The form stays with its typing, for a new address.
+  const isNew = id === undefined || (addresses.data !== undefined && !address)
 
   const saved = (created: CustomerAddress) => {
     if (menuId !== undefined) carts.set(menuId, { ...carts.get(menuId), addressId: created.id })
@@ -19,10 +21,10 @@ export function AddressFormScreen({ id, menuId }: { id?: number; menuId?: number
   }
 
   return (
-    <Screen title={t(id === undefined ? 'custNewAddressTitle' : 'custEditAddressTitle')}>
+    <Screen title={t(isNew ? 'custNewAddressTitle' : 'custEditAddressTitle')}>
       {id !== undefined && addresses.isPending && <Loading />}
       {id !== undefined && <LoadError query={addresses} />}
-      {(id === undefined || address) && <AddressForm address={address} onSaved={saved} />}
+      {(isNew || address) && <AddressForm id={id} address={address} onSaved={saved} />}
     </Screen>
   )
 }

@@ -9,6 +9,7 @@ import { languages, t } from '../../i18n/index.ts'
 import { addressDetails, addressTitle } from '../../ui/address.ts'
 import { StatusPill } from '../../ui/display.tsx'
 import { useSwapFocus } from '../../ui/focus.ts'
+import { isGone } from '../../ui/helpers.ts'
 import { textProblem } from '../../ui/checks.ts'
 import { fieldRefusal } from '../../ui/fieldRefusal.ts'
 import { useFormCheck } from '../../ui/formCheck.ts'
@@ -32,10 +33,17 @@ function Addresses({ readOnly }: { readOnly: boolean }) {
     (address: CustomerAddress) => api.patch<CustomerMe>('/api/customer/profile', { addressId: address.id, group: launch.groupRef } satisfies Api.CustomerProfilePatch),
     [customerKeys.me, customerKeys.menus, customerKeys.allAddresses],
     (me) => client.setQueryData(customerKeys.me, me),
-    { isDone: ({ id }) => addresses.data?.some((address) => address.id === id && address.isDefault) === true },
+    { staleOn: ['address_not_found'], isDone: ({ id }) => addresses.data?.some((address) => address.id === id && address.isDefault) === true },
   )
   const deactivate = useSave(
-    (address: CustomerAddress) => api.post(`/api/customer/addresses/${address.id}/deactivate`),
+    async (address: CustomerAddress) => {
+      try {
+        await api.post(`/api/customer/addresses/${address.id}/deactivate`)
+      } catch (error) {
+        // Taken off on another device already: what was asked is done.
+        if (!isGone(error)) throw error
+      }
+    },
     [customerKeys.me, customerKeys.menus, customerKeys.allAddresses],
     undefined,
     { isDone: ({ id }) => addresses.data?.every((address) => address.id !== id) === true },

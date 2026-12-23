@@ -534,6 +534,7 @@ export const en: Record<MessageKey, string> = {
   custNewAddress: 'Add new address',
   custNewAddressTitle: 'New address',
   custEditAddressTitle: 'Edit address',
+  custAddressGone: 'This address was removed. Saving adds it as a new one.',
   custAddressName: 'Name (e.g. Home or Work)',
   custAddressHint: 'Mark the point on the map so the courier can find you, and type the rest.',
   custSaveAddress: 'Save address',

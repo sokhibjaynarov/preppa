@@ -12,7 +12,8 @@ import { textProblem } from '../ui/checks.ts'
 import { fieldRefusal } from '../ui/fieldRefusal.ts'
 import { useFormCheck } from '../ui/formCheck.ts'
 import { clearDraft, peekDraft, saveDraft, useDraftUntilLeft } from '../ui/formDraft.ts'
-import { SaveBar, Field, FieldProblem, FieldRow, Section } from '../ui/ui.tsx'
+import { isGone } from '../ui/helpers.ts'
+import { Alert, SaveBar, Field, FieldProblem, FieldRow, Section } from '../ui/ui.tsx'
 import { customerKeys, useMe } from './queries.ts'
 import { useCustomerSession } from './routes.ts'
 import { CustomerError } from './ui.tsx'
@@ -21,6 +22,8 @@ const text = (value: string) => value.trim() || null
 
 type Props = {
   /** The personal address to edit; none for a new one. */
+  id?: number
+  /** That address; none when it was taken off on another device: what is typed can still be saved, as a new address. */
   address?: CustomerAddress
   onSaved: (address: CustomerAddress) => void
 }
@@ -29,7 +32,7 @@ type Props = {
  * A personal address (SPEC "Manzillar va xarita"): the point is required (map, "Hozirgi joylashuvim" or the bot
  * fallback); name, text, entrance, floor, apartment, landmark and note are the customer's own words (no geocoder).
  */
-export function AddressForm({ address, onSaved }: Props) {
+export function AddressForm({ id, address, onSaved }: Props) {
   const { api } = useCustomerSession()
   const client = useQueryClient()
   const me = useMe()
@@ -37,7 +40,7 @@ export function AddressForm({ address, onSaved }: Props) {
   const [requestId] = useState(() => globalThis.crypto.randomUUID())
   const [point, setPoint] = useState<MapPoint | null>(address?.lat != null && address.lng != null ? { lat: address.lat, lng: address.lng } : null)
   // Typing saved before the bot's chat opened (the map fallback) comes back, once.
-  const [draft] = useState(() => peekDraft('customer', address?.id ?? null))
+  const [draft] = useState(() => peekDraft('customer', id ?? null))
   useDraftUntilLeft('customer', draft)
   const [values, setValues] = useState({
     name: address?.name ?? '',
@@ -74,8 +77,14 @@ export function AddressForm({ address, onSaved }: Props) {
       void client.invalidateQueries({ queryKey: customerKeys.me })
       onSaved(saved)
     },
-    { done: 'saved' },
+    {
+      done: 'saved',
+      failed: async (error) => {
+        if (isGone(error)) await client.invalidateQueries({ queryKey: customerKeys.allAddresses })
+      },
+    },
   )
+  const gone = id !== undefined && !address
 
   const check = useFormCheck({ name: textProblem(values.name), point: point ? null : t('code_address_point_required') }, save.error)
   const refused = fieldRefusal(save.error, { name: t('fieldLength', { max: '100' }) })
@@ -134,7 +143,8 @@ export function AddressForm({ address, onSaved }: Props) {
         <Field label={t('landmark')} value={values.landmark} onChange={set('landmark')} maxLength={100} error={refused('landmark')} />
         <Field label={t('addressNote')} value={values.note} onChange={set('note')} maxLength={100} error={refused('note')} />
       </Section>
-      <CustomerError error={save.error} />
+      {gone && <Alert text={t('custAddressGone')} />}
+      <CustomerError error={gone && isGone(save.error) ? null : save.error} />
       {!native && <SaveBar busy={save.isPending}>{t('custSaveAddress')}</SaveBar>}
     </form>
   )

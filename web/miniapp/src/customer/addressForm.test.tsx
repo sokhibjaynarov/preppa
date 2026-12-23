@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, NetworkError } from '../api/client.ts'
@@ -6,6 +6,7 @@ import type { CustomerAddress } from '../api/customerTypes.ts'
 import { customerMenu, home, itPark, me } from '../test/customerFixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCustomer } from '../test/renderCustomer.tsx'
+import { customerKeys } from './queries.ts'
 
 vi.mock('../map/webgl.ts', () => ({ hasWebGL: () => false }))
 
@@ -132,5 +133,58 @@ describe('a saved address is what every screen shows, also when nothing can be r
     await user.click(await screen.findByRole('button', { name: "Plov: qo'shish" }))
     await user.click(screen.getByRole('button', { name: /Buyurtma berish/ }))
     expect(await screen.findByText(/Korzinka yonida/)).toBeInTheDocument()
+  })
+})
+
+describe('the address was taken off on another device while its form is open', () => {
+  /** The form of "Uy" with something typed; `takeOff`: the address is no longer the customer's. */
+  async function typing(user: ReturnType<typeof userEvent.setup>) {
+    let list: CustomerAddress[] = [itPark, home]
+    const { api, calls } = server({
+      'GET /api/customer/addresses': () => list,
+      'PUT /api/customer/addresses/30': () => {
+        throw new ApiError(404, {})
+      },
+      'POST /api/customer/addresses': (body: unknown) => ({ ...home, id: 31, ...(body as object) }),
+    })
+    const { client } = renderCustomer(api)
+    await user.click(await screen.findByRole('button', { name: 'Profil' }))
+    await user.click(await screen.findByRole('button', { name: 'Uy: tahrirlash' }))
+    await user.type(await screen.findByLabelText("Mo'ljal"), ', 2-eshik')
+    return { client, calls, takeOff: () => (list = [itPark]) }
+  }
+
+  const words = "Bu manzil o'chirilgan. Saqlasangiz, yangi manzil bo'lib qo'shiladi."
+
+  const savedAsNew = async (user: ReturnType<typeof userEvent.setup>, calls: { method: string; body?: unknown }[]) => {
+    expect(screen.getByRole('alert')).toHaveTextContent(words)
+    expect(screen.getByLabelText("Mo'ljal")).toHaveValue('Makro yonida, 2-eshik')
+    await user.click(save())
+    expect(await screen.findByRole('heading', { name: 'Profil' })).toBeInTheDocument()
+    expect(calls.filter((call) => call.method === 'POST').map((call) => call.body)).toMatchObject([
+      { name: 'Uy', landmark: 'Makro yonida, 2-eshik', lat: home.lat, lng: home.lng, clientRequestId: expect.any(String) },
+    ])
+  }
+
+  it('the list says so: the typing stays, and the save makes a new address of it', async () => {
+    const user = userEvent.setup()
+    const { client, calls, takeOff } = await typing(user)
+    takeOff()
+    await act(() => client.refetchQueries({ queryKey: customerKeys.allAddresses }))
+
+    expect(await screen.findByRole('heading', { name: 'Yangi manzil' })).toBeInTheDocument()
+    await savedAsNew(user, calls)
+    expect(calls.some((call) => call.method === 'PUT')).toBe(false)
+  })
+
+  it('the save says so: the same words, and the next try is not refused again', async () => {
+    const user = userEvent.setup()
+    const { calls, takeOff } = await typing(user)
+    takeOff()
+    await user.click(save())
+
+    expect(await screen.findByRole('heading', { name: 'Yangi manzil' })).toBeInTheDocument()
+    await savedAsNew(user, calls)
+    expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(1)
   })
 })

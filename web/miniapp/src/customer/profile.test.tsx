@@ -194,6 +194,35 @@ describe('customer profile', () => {
     expect(calls.some((call) => call.method === 'POST' && call.path === '/api/customer/addresses/30/deactivate')).toBe(true)
   })
 
+  it.each([
+    ['"O\'chirish": it is gone, as was asked', "Uy: o'chirish", null],
+    ['"Standart qilish": the words say why, and the list is the new one', "Uy: standart qilish", 'Bu manzil topilmadi. Manzilni qaytadan tanlang'],
+  ])('an address taken off on another device, %s', async (_, button, words) => {
+    const user = userEvent.setup()
+    let list = [itPark, home]
+    const { api } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/5': customerMenu(),
+      'GET /api/customer/addresses': () => list,
+      'POST /api/customer/addresses/30/deactivate': () => {
+        throw new ApiError(404, {})
+      },
+      'PATCH /api/customer/profile': () => {
+        throw new ApiError(404, { code: 'address_not_found' })
+      },
+    })
+    renderCustomer(api)
+    await user.click(await screen.findByRole('button', { name: 'Profil' }))
+    const press = await screen.findByRole('button', { name: button })
+    list = [itPark]
+    await user.click(press)
+    if (!words) await user.click(screen.getByRole('button', { name: "Ha, o'chirish" }))
+
+    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Manzillarim' })).queryByText(/^Uy/)).not.toBeInTheDocument())
+    if (words) expect(await screen.findByRole('alert')).toHaveTextContent(words)
+    else expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('a save that fails does not stand next to the "Saqlandi" of the one before it', async () => {
     const user = userEvent.setup()
     let down = false

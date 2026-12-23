@@ -534,6 +534,7 @@ export const ru: Record<MessageKey, string> = {
   custNewAddress: 'Добавить адрес',
   custNewAddressTitle: 'Новый адрес',
   custEditAddressTitle: 'Изменить адрес',
+  custAddressGone: 'Этот адрес удалён. Если сохранить, он добавится как новый.',
   custAddressName: 'Название (например, Дом или Работа)',
   custAddressHint: 'Чтобы курьер нашёл, отметьте точку на карте, остальное напишите сами.',
   custSaveAddress: 'Сохранить адрес',
