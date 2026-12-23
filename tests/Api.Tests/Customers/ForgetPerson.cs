@@ -53,9 +53,9 @@ internal sealed record ForgetPerson(string Tag, long TelegramId, string Phone, d
         Point(41.2),
         Point(69.2));
 
-    public object Address(string label = "Uy") => new
+    public object Address(string label = "Uy", Guid? requestId = null) => new
     {
-        clientRequestId = Guid.NewGuid(),
+        clientRequestId = requestId ?? Guid.NewGuid(),
         name = label + Tag,
         lat = Lat,
         lng = Lng,

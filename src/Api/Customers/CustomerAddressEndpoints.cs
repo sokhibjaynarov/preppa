@@ -135,7 +135,7 @@ public static class CustomerAddressEndpoints
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        if (!await ForgottenCustomers.HoldPersonAsync(db, profile.UserId, cancellationToken))
+        if (!await ForgottenCustomers.HoldProfileAsync(db, profile.CookId, profile.Id, cancellationToken))
         {
             return CustomerSession.Ended();
         }
@@ -170,7 +170,7 @@ public static class CustomerAddressEndpoints
     {
         var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
         var address = profile is null ? null : await OwnAsync(db, profile.Id, id, cancellationToken);
-        if (address is null)
+        if (profile is null || address is null)
         {
             return TypedResults.NotFound();
         }
@@ -180,7 +180,7 @@ public static class CustomerAddressEndpoints
             return TypedResults.ValidationProblem(errors);
         }
 
-        if (await SaveFieldsAsync(db, profile!.UserId, address, request.Fields, cancellationToken) is { } problem)
+        if (await SaveFieldsAsync(db, profile, address, request.Fields, cancellationToken) is { } problem)
         {
             return problem;
         }
@@ -217,7 +217,7 @@ public static class CustomerAddressEndpoints
 
     /// <summary>Writes the form's fields to a tracked address of the customer's; a problem saves nothing.</summary>
     private static async Task<ProblemHttpResult?> SaveFieldsAsync(
-        PreppaDbContext db, long userId, Address address, AddressFields fields, CancellationToken cancellationToken)
+        PreppaDbContext db, CookCustomer profile, Address address, AddressFields fields, CancellationToken cancellationToken)
     {
         AddressInput.Apply(address, fields);
         if (AddressInput.Problem(address, AddressAuthor.Customer) is { } problem)
@@ -226,7 +226,7 @@ public static class CustomerAddressEndpoints
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        if (!await ForgottenCustomers.HoldPersonAsync(db, userId, cancellationToken))
+        if (!await ForgottenCustomers.HoldProfileAsync(db, profile.CookId, profile.Id, cancellationToken))
         {
             return CustomerSession.Ended();
         }
@@ -254,7 +254,7 @@ public static class CustomerAddressEndpoints
             return CookProblems.Conflict("request_id_in_use", "This request id belongs to another request.");
         }
 
-        if (await SaveFieldsAsync(db, profile.UserId, existing, fields, cancellationToken) is { } problem)
+        if (await SaveFieldsAsync(db, profile, existing, fields, cancellationToken) is { } problem)
         {
             return problem;
         }

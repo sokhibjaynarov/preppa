@@ -750,7 +750,9 @@
     "tests": [
       "CustomerForgetRaceTests.WhatIsSentWhileTheDataIsErased_LandsOnNobody",
       "CustomerForgetRaceTests.AnOrderBeingPlaced_IsSeen",
-      "CustomerForgetRaceTests.AProfileBeingMerged_IsErasedToo"
+      "CustomerForgetRaceTests.AProfileBeingMerged_IsErasedToo",
+      "CustomerForgetRaceTests.WhatSomebodyWithAnotherRoleSendsMeanwhile_LandsOnNobodyEither",
+      "CustomerForgetRaceTests.AnAddressBeingSaved_IsErasedToo"
     ]
   },
   {

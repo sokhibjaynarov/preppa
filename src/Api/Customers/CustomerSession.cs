@@ -27,7 +27,8 @@ internal static class CustomerSession
 
     /// <summary>
     /// The person had their data erased while this request was on its way: the same answer as their next request gets
-    /// (<see cref="AdminTokenRevalidation"/>).
+    /// (<see cref="AdminTokenRevalidation"/>). Somebody whose own row stays gets it only here, and it says the same to them:
+    /// what they were writing about is gone, and they begin again.
     /// </summary>
     public static ProblemHttpResult Ended() =>
         CookProblems.Problem(StatusCodes.Status401Unauthorized, "session_ended", "The customer's data was erased; sign in again.");

@@ -114,7 +114,7 @@ public static class AdminTokenRevalidation
 
     /// <summary>
     /// A customer's token outlives an erasure of their data by hours, on every phone the Mini App is open on. Nothing may be
-    /// read or made for the blanked row: here, before any endpoint. The Mini App signs in again, as somebody new.
+    /// read or made for the blanked row: here, before any endpoint. Opened again, the Mini App signs in as somebody new.
     /// </summary>
     private static async Task ValidateCustomerAsync(TokenValidatedContext context, System.Security.Claims.ClaimsPrincipal principal)
     {

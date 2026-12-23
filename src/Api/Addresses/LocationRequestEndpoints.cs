@@ -51,7 +51,7 @@ public static class LocationRequestEndpoints
         var userId = user.GetUserId();
         var profile = await db.CookCustomers.AsNoTracking()
             .Where(row => row.UserId == userId)
-            .Select(row => new { row.CanMessage })
+            .Select(row => new { row.Id, row.CookId, row.CanMessage })
             .SingleOrDefaultAsync(cancellationToken);
         if (profile is null)
         {
@@ -63,9 +63,11 @@ public static class LocationRequestEndpoints
             return CookProblems.Conflict("write_access_required", "Allow the bot to message you first.");
         }
 
-        // The question goes to their chat, so not while (or after) their data is being erased.
+        // The question goes to their chat, so not while (or after) their data is being erased. The person first, in the
+        // erasure's order: the request's row points at theirs.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        if (!await ForgottenCustomers.HoldPersonAsync(db, userId, cancellationToken))
+        if (!await ForgottenCustomers.HoldPersonAsync(db, userId, cancellationToken)
+            || !await ForgottenCustomers.HoldProfileAsync(db, profile.CookId, profile.Id, cancellationToken))
         {
             return CustomerSession.Ended();
         }

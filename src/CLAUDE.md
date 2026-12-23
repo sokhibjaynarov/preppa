@@ -23,8 +23,8 @@ More rules, by area: `src/Infrastructure/Orders/CLAUDE.md` (orders and money: re
 
 - SPEC "Boshqa qoidalar", `src/Infrastructure/Users/{CustomerEraser,ForgetBlockers,ForgottenCustomers}.cs`: a Telegram customer does it at every cook at once (`GET`/`POST /api/customer/forget`), a cook for a phone customer (`POST /api/cook/customers/{id}/forget`). Each profile moves to a new nameless `users` row with `deleted_at`, so every sum stays; the person's own row is blanked unless they own a cook, are an admin or are taking a cook over.
 - A new column that can hold something about a customer must be erased there: `PersonalDataScan` (used by `CustomerForgetTests`) searches every text, jsonb and numeric column, so give the test's person a value in it.
-- A write for a customer that takes no `CustomerLock` first calls `ForgottenCustomers.HoldPersonAsync`/`HoldProfileAsync` and writes nothing on `false`; `OrderPlacement.PlaceAsync` takes `CustomerLock` first. Lists and pickers of a cook's customers read `CookCustomers.Kept()`.
-- The token of an erased person is 401 `session_ended` on every customer route (`AdminTokenRevalidation`), and the Mini App never signs in again after it (`ERASED` in `web/miniapp/src/auth/renewal.ts`, the last screen in `App.tsx`): signing in would store the person anew.
+- A write for a customer that takes no `CustomerLock` first calls `ForgottenCustomers.HoldPersonAsync`/`HoldProfileAsync` and writes nothing on `false`; `OrderPlacement.PlaceAsync` takes `CustomerLock` first. The person's own row may stay, an erased profile is never held: what was read before `HoldPersonAsync` is read again after it, or the profile is held too (person first, then profile). Lists and pickers of a cook's customers read `CookCustomers.Kept()`.
+- The token of a person whose own row was blanked is 401 `session_ended` on every customer route (`AdminTokenRevalidation`); whoever keeps their row keeps the token and starts over as a customer from the phone. The Mini App never signs in again after that 401 (`ERASED` in `web/miniapp/src/auth/renewal.ts`, the last screen in `App.tsx`): signing in would store the person anew.
 
 # Background jobs
 

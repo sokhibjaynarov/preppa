@@ -10,6 +10,8 @@ namespace Preppa.Api.Customers;
 /// "Ma'lumotlarimni o'chirish" (SPEC "Boshqa qoidalar"): the customer's data at every cook, not only at the session's one
 /// (<see cref="CustomerEraser"/>). <c>GET</c> is what the question shows: whose cooks, and what has to be settled first.
 /// After the 204 the token is nobody's: every request answers 401 <c>session_ended</c> (<see cref="AdminTokenRevalidation"/>).
+/// The token of somebody whose own row stays (a cook's owner, an admin, whoever is taking a cook over) lives on: as a
+/// customer they begin again from the phone.
 /// </summary>
 public static class CustomerForgetEndpoints
 {
