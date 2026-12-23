@@ -154,6 +154,31 @@ describe('Customer card', () => {
     await waitFor(() => expect(calls.filter((call) => call.path === '/api/cook/customers/1/debt').length).toBeGreaterThan(1))
   })
 
+  it('the next payment on the same card is a new request, also of the same sum: under the first id the server would answer with the first payment', async () => {
+    const user = userEvent.setup()
+    const [oldest, newest] = card.unpaidOrders
+    let stored = card
+    const { api, calls } = fakeApi({
+      'GET /api/cook/customers/1/debt': () => stored,
+      'POST /api/cook/customers/1/payments': () => {
+        stored = { ...card, debt: 40_000, ledgerBalance: -40_000, unpaidOrders: [{ ...oldest!, paid: 10_000, remaining: 25_000 }, newest!] }
+        return { paymentId: 8, amount: 10_000, method: 'cash', debt: 40_000, allocations: [{ orderId: 11, menuDate: '2026-12-01', amount: 10_000, settles: false, remaining: 25_000 }] } satisfies PaymentRecorded
+      },
+    })
+    renderCook(api, { name: 'customer', id: 1 })
+    const ids = () => calls.filter((call) => call.method === 'POST').map((call) => (call.body as { clientRequestId: string }).clientRequestId)
+
+    const amount = await screen.findByLabelText("Summa (so'm)")
+    await user.type(amount, '10000')
+    await user.click(screen.getByRole('button', { name: "To'lovni belgilash — 10 000 so'm" }))
+    await waitFor(() => expect(amount).toHaveValue(''))
+    await user.type(amount, '10000')
+    await user.click(screen.getByRole('button', { name: "To'lovni belgilash — 10 000 so'm" }))
+
+    await waitFor(() => expect(ids()).toHaveLength(2))
+    expect(ids()[1]).not.toBe(ids()[0])
+  })
+
   describe('the first try was recorded, its answer was lost and the cook typed another amount (409 payment_already_recorded)', () => {
     const pay = async (user: ReturnType<typeof userEvent.setup>, sum: string) => {
       const amount = await screen.findByLabelText("Summa (so'm)")
@@ -392,6 +417,16 @@ describe('Customer card', () => {
     await user.type(await screen.findByLabelText("Summa (so'm)"), '25.000')
     await user.click(screen.getByRole('button', { name: "To'lovni belgilash — 25 000 so'm" }))
     await waitFor(() => expect(calls.find((call) => call.method === 'POST')?.body).toMatchObject({ amount: 25_000 }))
+  })
+
+  // The server reads the unpaid sum first and the orders after it: what is written in between is only in the orders.
+  it.each([
+    ['a payment recorded on another phone', [card.unpaidOrders[1]!], "Hammasi: 15 000 so'm"],
+    ['a menu that closed', [...card.unpaidOrders, { orderId: 31, menuId: 9, menuDate: '2026-12-09', total: 65_000, paid: 0, remaining: 65_000 }], "Hammasi: 50 000 so'm"],
+  ])('offers no more than the orders owe, and no more than the unpaid sum, when the two differ: %s', async (_, unpaidOrders, all) => {
+    renderCook(fakeApi({ 'GET /api/cook/customers/1/debt': { ...card, unpaidOrders } }).api, { name: 'customer', id: 1 })
+
+    expect(await screen.findByRole('button', { name: all })).toBeInTheDocument()
   })
 
   it('refused because part of it was paid meanwhile: the card shows what is left now', async () => {
