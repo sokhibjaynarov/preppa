@@ -528,6 +528,7 @@ export const en: Record<MessageKey, string> = {
   mapCurrentLocation: 'My current location',
   mapLocationRefused: "Couldn't get your location. Mark the point on the map.",
   mapHint: 'Tap the map or drag the pin: the order comes to this point.',
+  mapPointHint: 'Tap the map or drag the pin.',
   mapUnavailable: "The map didn't open.",
   custAddressesTitle: 'My addresses',
   custNewAddress: 'Add new address',

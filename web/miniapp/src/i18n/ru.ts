@@ -528,6 +528,7 @@ export const ru: Record<MessageKey, string> = {
   mapCurrentLocation: 'Моё местоположение',
   mapLocationRefused: 'Не удалось определить местоположение. Отметьте точку на карте.',
   mapHint: 'Нажмите на карту или перетащите метку: заказ привезут в эту точку.',
+  mapPointHint: 'Нажмите на карту или перетащите метку.',
   mapUnavailable: 'Карта не открылась.',
   custAddressesTitle: 'Мои адреса',
   custNewAddress: 'Добавить адрес',

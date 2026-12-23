@@ -526,6 +526,7 @@ export const uz = {
   mapCurrentLocation: 'Hozirgi joylashuvim',
   mapLocationRefused: "Joylashuvni aniqlab bo'lmadi. Nuqtani xaritada belgilang.",
   mapHint: 'Xaritani bosing yoki pinni suring: buyurtma shu nuqtaga keladi.',
+  mapPointHint: 'Xaritani bosing yoki pinni suring.',
   mapUnavailable: 'Xarita ochilmadi.',
   custAddressesTitle: 'Manzillarim',
   custNewAddress: "Yangi manzil qo'shish",

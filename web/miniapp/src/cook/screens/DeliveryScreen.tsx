@@ -205,7 +205,7 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
   const kitchenPoint = (
     <>
       <p className="mb-2 text-sm text-tg-hint">{t('deliveryKitchenHint')}</p>
-      <MapPicker api={api} value={kitchen} onChange={setKitchen} fallback={fallback ?? <CookLocationFallback {...fromBot('kitchen', setKitchen)} />} />
+      <MapPicker api={api} value={kitchen} onChange={setKitchen} hint={t('mapPointHint')} fallback={fallback ?? <CookLocationFallback {...fromBot('kitchen', setKitchen)} />} />
       <FieldProblem text={check.problem('kitchen') ?? refused('kitchen')} />
       <p className="mb-3 flex items-center gap-1.5 text-[13px] text-tg-hint">
         <Icon name="location" size={16} />
@@ -287,7 +287,7 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
             />
             {pointOn ? (
               <div className="mt-2">
-                <MapPicker api={api} value={pickupPoint} onChange={setPickupPoint} fallback={fallback ?? <CookLocationFallback {...fromBot('pickup', setPickupPoint)} />} />
+                <MapPicker api={api} value={pickupPoint} onChange={setPickupPoint} hint={t('mapPointHint')} fallback={fallback ?? <CookLocationFallback {...fromBot('pickup', setPickupPoint)} />} />
                 <FieldProblem text={check.problem('pickupPoint') ?? refused('pickupPoint')} />
               </div>
             ) : (

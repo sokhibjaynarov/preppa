@@ -105,6 +105,8 @@ describe('Yetkazish screen (K1/K2)', () => {
     expect(screen.getByLabelText('Eng uzoq masofa (km)')).toHaveValue('7')
     expect(screen.getByText("Misol: 1 km — 12 000 so'm, 3 km — 16 000 so'm, 5 km — 20 000 so'm")).toBeInTheDocument()
     expect(screen.getByText(/to'g'ri chiziq/)).toBeInTheDocument()
+    // The kitchen and the pickup place are not where an order goes to, as the map of an address says.
+    expect(screen.getByText('Xaritani bosing yoki pinni suring.')).toBeInTheDocument()
 
     await user.click(screen.getByRole('radio', { name: /Taksi narxida/ }))
     expect(screen.queryByLabelText("Boshlang'ich narx (so'm)")).not.toBeInTheDocument()
