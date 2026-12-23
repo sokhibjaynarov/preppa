@@ -1,8 +1,9 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../api/client.ts'
-import { plov } from '../test/fixtures.ts'
+import type { Menu } from '../api/types.ts'
+import { lunchSet, plov } from '../test/fixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCook } from '../test/renderCook.tsx'
 import type { CookRoute } from './routes.ts'
@@ -52,6 +53,36 @@ describe('a screen with several reads, all of them failing', () => {
     await user.click(retry)
 
     expect(await opened()).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
+describe('a menu taking orders, what can be added to it not loaded', () => {
+  it.each([
+    ['dishes', 'separate', "Taom qo'shish", /Plov/],
+    ['sets', 'sets', "Set qo'shish", /Tushlik/],
+  ] as const)('%s: says so and offers a retry: nothing there would mean that all of them are on the menu', async (kind, sellMode, label, option) => {
+    const user = userEvent.setup()
+    const menu: Menu = {
+      id: 5, date: '2026-12-05', status: 'open', deadlineAt: '2026-12-05T06:00:00Z', deliveryFrom: null, deliveryTo: null, publishAt: null, sellMode, items: [], posts: [],
+    }
+    let up = false
+    const { api } = fakeApi({
+      ...answers,
+      'GET /api/cook/menus/5': menu,
+      [`GET /api/cook/${kind}`]: () => {
+        if (!up) throw new ApiError(500, {})
+        return kind === 'dishes' ? [plov] : [lunchSet]
+      },
+    })
+    renderCook(api, { name: 'menu', id: 5 })
+
+    const retry = await screen.findByRole('button', { name: 'Qaytadan urinish' })
+    expect(screen.queryByLabelText(label)).not.toBeInTheDocument()
+    up = true
+    await user.click(retry)
+
+    expect(await within(await screen.findByLabelText(label)).findByRole('option', { name: option })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

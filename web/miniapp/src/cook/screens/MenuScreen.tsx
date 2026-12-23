@@ -7,7 +7,7 @@ import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { StatusPill } from '../../ui/display.tsx'
 import { componentsText } from '../../ui/sets.ts'
-import { Button, Check, Confirm, Empty, ErrorText, Field, InlineRow, Loading, Screen, Section, Select } from '../../ui/ui.tsx'
+import { Button, Check, Confirm, Empty, ErrorText, Field, InlineRow, LoadError, Loading, Screen, Section, Select } from '../../ui/ui.tsx'
 import { numberProblem, textProblem } from '../../ui/checks.ts'
 import { fieldRefusal } from '../../ui/fieldRefusal.ts'
 import { useFormCheck } from '../../ui/formCheck.ts'
@@ -188,6 +188,7 @@ function AddItem({ menu }: { menu: Menu }) {
     { ...oldMenu, isDone: (chosen) => menu.items.some((item) => item.kind === 'dish' && item.dishId === chosen.id) },
   )
 
+  if (!dishes.data) return <LoadError query={dishes} />
   if (options.length === 0) return null
   return (
     <>
@@ -225,6 +226,7 @@ function AddSet({ menu }: { menu: Menu }) {
     { ...oldMenu, isDone: (chosen) => menu.items.some((item) => item.setId === chosen.id) },
   )
 
+  if (!sets.data) return <LoadError query={sets} />
   if (options.length === 0) return null
   return (
     <>
