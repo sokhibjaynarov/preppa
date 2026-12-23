@@ -203,6 +203,22 @@ describe('Menus (Menyu)', () => {
     expect(screen.queryByRole('button', { name: "E'lon qilish" })).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['draft', false], ['scheduled', true], ['open', true], ['closed', false], ['delivered', false], ['cancelled', false],
+  ] as const)('a dish of a menu that is %s: its limit and "Tugadi" can be changed: %s', async (status, changeable) => {
+    const { api } = fakeApi({
+      'GET /api/cook/menus/5': menu({ status, deadlineAt: '2099-01-01T06:00:00Z' }),
+      'GET /api/cook/groups': [], 'GET /api/cook/dishes': [plov], 'GET /api/cook/sets': [],
+    })
+    renderCook(api, { name: 'menu', id: 5 })
+
+    const row = within(await screen.findByRole('listitem', { name: 'Plov' }))
+    expect(row.getByText('Sotildi: 2 / 5')).toBeInTheDocument()
+    expect(row.queryAllByLabelText('Limit')).toHaveLength(changeable ? 1 : 0)
+    expect(row.queryAllByRole('checkbox', { name: 'Plov: tugadi' })).toHaveLength(changeable ? 1 : 0)
+    expect(row.queryAllByRole('button')).toHaveLength(changeable ? 1 : 0)
+  })
+
   describe('the dish picker of the menu form', () => {
     const open = async () => {
       const user = userEvent.setup()

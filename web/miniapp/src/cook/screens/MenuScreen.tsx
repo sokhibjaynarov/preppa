@@ -103,7 +103,8 @@ function ItemRow({ menu, item }: { menu: Menu; item: MenuItem }) {
     undefined,
     oldMenu,
   )
-  const live = menu.status !== 'draft'
+  // A draft is changed in its form, a menu that takes no more orders not at all (`menu_closed`).
+  const live = menu.status === 'scheduled' || menu.status === 'open'
   const check = useFormCheck<HTMLLIElement>({ limit: numberProblem(toNumber(limit), { min: 1, max: limits.portions }) }, patch.error)
   const refused = fieldRefusal(patch.error)
   const saveLimit = check.checked(() => patch.mutate(toNumber(limit) === null ? { unlimited: true } : { portionLimit: toNumber(limit) }))
