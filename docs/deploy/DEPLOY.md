@@ -306,7 +306,7 @@ Sozlamasiz API bazaga uning egasi bo'lib kiradi (`POSTGRES_USER`, PostgreSQL sup
 
 ```bash
 cd /opt/preppa && cp -p .env .env.old
-sed -i '/^POSTGRES_APP_PASSWORD=/d' .env && echo "POSTGRES_APP_PASSWORD=$(openssl rand -hex 32)" >> .env
+sed -i -e '/^POSTGRES_APP_PASSWORD=/d' -e '$a\' .env && echo "POSTGRES_APP_PASSWORD=$(openssl rand -hex 32)" >> .env
 ./update.sh "$(cat state/current)" --force
 ```
 

@@ -40,6 +40,10 @@ Portlar ikki joyda ochiladi:
 
 ```bash
 curl -fsSL https://get.docker.com | sudo sh
+# Loglar aylansin: bo'lmasa bitta konteynerning logi diskni to'ldirguncha o'sadi. Keyin yaratilgan konteynerlarga ta'sir qiladi.
+# Fayl bor bo'lsa, unga tegilmaydi: shu ikki kalitni o'zingiz qo'shing.
+[ -e /etc/docker/daemon.json ] || echo '{ "log-driver": "json-file", "log-opts": { "max-size": "10m", "max-file": "3" } }' | sudo tee /etc/docker/daemon.json
+sudo systemctl restart docker
 sudo adduser --disabled-password --gecos "" deploy
 sudo usermod -aG docker deploy
 sudo -iu deploy
@@ -165,6 +169,10 @@ Hamma buyruqlar `docker` guruhidagi oddiy foydalanuvchi nomidan (sudo faqat ko'r
 # Docker Engine (Docker Desktop emas: u VM ichida va faqat tizimga kirganda ishlaydi)
 curl -fsSL https://get.docker.com | sudo sh
 sudo systemctl enable --now docker containerd
+# Loglar aylansin: bo'lmasa bitta konteynerning logi diskni to'ldirguncha o'sadi. Keyin yaratilgan konteynerlarga ta'sir qiladi.
+# Fayl bor bo'lsa, unga tegilmaydi: shu ikki kalitni o'zingiz qo'shing.
+[ -e /etc/docker/daemon.json ] || echo '{ "log-driver": "json-file", "log-opts": { "max-size": "10m", "max-file": "3" } }' | sudo tee /etc/docker/daemon.json
+sudo systemctl restart docker
 sudo usermod -aG docker "$USER"      # keyin tizimdan chiqib qayta kiring
 docker run --rm hello-world
 

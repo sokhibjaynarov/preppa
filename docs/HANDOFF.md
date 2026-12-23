@@ -27,8 +27,9 @@ Reliz bilan bog'liq hammasi tartib bilan `docs/deploy/DEPLOY.md` 11-bo'limda. Qi
 - [ ] Zaxirani o'z kaliti bilan tiklab sinash va natijani DEPLOY.md 5-bo'limdagi jadvalga yozish (hali biror marta qilinmagan).
 - [ ] Tashqi kuzatuv: alohida bot va uy kompyuterida timer (`docs/deploy/server-setup.md` 6).
 - [ ] WLCM production kalitlari va server IP'sining whitelist'i **2027-01-01 03:00 (Toshkent)**gacha: shu kechada birinchi oylik hisob-fakturalar chiqadi.
-- [ ] Maxfiylik siyosati va shartlar loyihasini yurist bilan o'qish, keyin `PROD_LANDING_LEGAL_OPERATOR`, `_TIN`, `_ADDRESS` (shusiz sahifalar chiqmaydi).
-- [ ] GitHub: `master` va `staging`ni himoyalash (private repo'da GitHub Pro kerak), "secret scanning" va "push protection".
+- [ ] Maxfiylik siyosati va shartlar loyihasini yurist bilan o'qish, keyin `PROD_LANDING_LEGAL_OPERATOR`, `_TIN`, `_ADDRESS` (shusiz sahifalar chiqmaydi). Sahifalar chiqqach serverdagi `.env`ga `PRIVACY_URL` (DEPLOY.md 6.2): platforma boti telefon so'raganda havola beradi.
+- [ ] GitHub: `master` va `staging`ni himoyalash va secret scanning (qanday: `docs/deploy/server-setup.md` 5.6). Repo yopilsa branch qoidalari faqat GitHub Pro bilan qoladi, secret scanning esa yopiq repo'da Pro bilan ham yo'q (CI o'zi qidiradi).
+- [ ] Serverdagi `.env`ning to'liq nusxasi parol menejerida, har o'zgarishdan keyin yangilanadi: zaxirada u yo'q (DEPLOY.md 3).
 - [ ] Production serverda tekshirish: `SENTRY_DSN` (qanday: DEPLOY.md 11, 7-band), `BACKUP_MIRROR_TARGET`, `MAPS_STYLE_URL`, Docker log rotatsiyasi, R2 bucket'larining lifecycle qoidalari.
 - [ ] Landing uchun haqiqiy taom rasmlari (`web/landing/CREDITS.md`).
 - [ ] Eski nomdagi qoldiqlar: R2 dev bucket'lari, lokal Docker volume va image'lari, GHCR'dagi eski package'lar, uy kompyuteridagi eski server papkasi (ro'yxati arxivda, "Preppa nomiga o'tish").
@@ -61,6 +62,12 @@ Reliz bilan bog'liq hammasi tartib bilan `docs/deploy/DEPLOY.md` 11-bo'limda. Qi
 12. [ ] Mijoz: Profil → "Ma'lumotlarimni o'chirish" to'lanmagan buyurtma turganda (sabablari chiqadi) va hammasi yopilgach ("Ma'lumotlaringiz o'chirildi", qayta ochsa yangi mijoz). Oshpaz: telefon mijozining kartasida shu ish; eski buyurtmasi summasi bilan "O'chirilgan mijoz" nomida qoladi.
 13. [ ] Admin: rol oynasi, telefonda sana maydonlari, oshpaz kartasi ochiq turganda bloklash, to'lanmagan hisob-fakturasi bor oshpazda "Egasini bo'shatish" (rad etiladi).
 14. [ ] Ilova ochiq turganda deploy: keyingi ekran sahifani bir marta o'zi yangilaydi.
+15. [ ] Oshpaz: bugungi menyuga "Belgilangan vaqtda" deb o'tib ketgan vaqtni yozish (rad etiladi, guruhga hech narsa chiqmaydi), ertaga 08:00 (rejalashtiriladi). "Buyurtmalar" va "Xulosa" ekranini muddat tugashigacha ochiq qoldirish: 10 soniyacha ichida yopilgan holat, "To'landi" tugmalari va yakuniy ro'yxat o'zi chiqadi.
+16. [ ] Kuryer sahifasi ochiq turganda oshpaz naqd to'lanadigan buyurtmani bekor qiladi, kuryer "Naqd oldim"ni bosadi: sababi tepada, manzil ro'yxatdan ketadi.
+17. [ ] Oshpaz: eski to'lanmagan buyurtmasi va hali ko'rilmagan cheki bor mijozning kartasi: to'lov formasi chekni aytadi va o'sha chekni ochadi. "Mijozlar"da menyusi hali ochiq mijoz "Menyu hali ochiq" bilan turadi, "To'langan"da emas (ruscha ham sig'adi).
+18. [ ] Yomon aloqada (bosishi bilan parvoz rejimi): "+15 daqiqa", mijoz kartasida to'lov, yangi taom, admin panelda "Oshpaz yaratish". Aloqa qaytgach ekran serverdagini ko'rsatadi, qayta bosish ikkinchisini yaratmaydi.
+19. [ ] Oshpaz: Sozlamalarda botning nomi ham pastdagi bitta "Saqlash" bilan saqlanadi. iPhone'da ilova to'liq ekranda ochilsa, menyu toifalari va qisqa xabarlar Telegram tugmalari ostida qolmaydi.
+20. [ ] Admin, telefonda: Sozlamalar → bot matni oynasining uchta tugmasi kesilmagan (o'zbekcha, ruscha); Buyurtmalar → "Oshpaz ID"ga tez yozilgan raqam to'liq qoladi va ro'yxat o'sha oshpazniki; Xabarnoma → matn yozib turib qoralamada "Davom ettirish" (avval so'raydi), "Menga sinov", "Yuborish" (oxirgi savoldagi son hozirgi oshpazlar soni; sinovda "Yopish"); egasi yo'q oshpaz kartasini aloqasiz ochish ("Qayta urinish", keyin telefon maydoni); Audit log → "Sabab" so'z bilan. iPhone'dan "Oshpaz yaratish"ga galereyadagi rasm bilan.
 
 Production relizidan keyin: `dc logs api | grep "without a public visitor address"` hech narsa chiqarmasligi, birinchi start logida WLCM sandbox kalitlari haqida ogohlantirish bo'lishi kerak. Avval egasidan bo'shatilgan oshpazlarning "Billing" tabida eski egasining to'lanmagan hisob-fakturasi qolmaganini ko'ring.
 
@@ -137,4 +144,6 @@ Bir qatordan; to'liq matni havolada. SPEC'da yozilgani SPEC'da o'qiladi.
 - API kontrakti: C# so'rov va javob recordlari `web/contract/openapi.json`da, ikkala ilovaning TypeScript turlari build'da shu fayl bilan solishtiriladi. Eski ilova bilan moslik uchun yangi so'rov maydonlari (`expectedVersion`, `amount`, `payments`) ixtiyoriy.
 - NuGet paketlari `packages.lock.json` bilan mahkamlangan; paket o'zgarsa `dotnet restore --force-evaluate` (DEPLOY.md 8.2). Dependabot'ning GitHub'dagi birinchi haftalik PR'ida lock fayllar borligiga qarang.
 - `src` ostidagi fayl 600 qatordan oshmaydi: `OrderService`, `CookMenuEndpoints`, `PlatformUpdateHandler`, `AdminCookEndpoints` vazifa bo'yicha bo'lindi (xatti-harakat o'zgarmagan).
-- Mini App'ning JS hajmi 248,5 KB, chegara 250 KB: keyingi yangi ekrandan oldin joy ochish yoki chegarani egasi bilan kelishib ko'tarish kerak.
+- Javobi yo'qolgan so'rov: yangi taom, set, manzil va paneldagi oshpaz formaning o'z raqami (`client_request_id`) bilan saqlanadi, qayta bosish birinchisini yangilaydi (oshpazni o'zgartirmay ochadi). Telegram qabul qilib, javobi yetib kelmagan xabar yuborilgan hisoblanadi.
+- Egasi qo'lda qaytargan oshpaz (`churned`, `suspended` → ishlayotgan) o'sha kundan 30 kun davomida faolligi yo'qligi uchun yana "ketgan" deb belgilanmaydi.
+- Mini App'ning JS hajmi 242 KB, chegara 250 KB: keyingi yangi ekrandan oldin shuni hisobga oling.
