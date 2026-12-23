@@ -138,14 +138,18 @@ export function useMenus() {
   return useQuery({ queryKey: keys.menus, queryFn: ({ signal }) => api.get<T.MenuListItem[]>('/api/cook/menus', signal) })
 }
 
-/** Read again while an open menu's post waits: the publish answers before the bot has sent anything to the groups. */
+/**
+ * Read again while the menu is open: the deadline closes it under the cook's eyes. More often while a post waits: the
+ * publish answers before the bot has sent anything to the groups.
+ */
 export function useMenu(id: number | undefined) {
   const api = useApi()
   return useQuery({
     queryKey: keys.menu(id ?? 0),
     queryFn: ({ signal }) => api.get<T.Menu>(`/api/cook/menus/${id}`, signal),
     enabled: id !== undefined,
-    refetchInterval: ({ state: { data } }) => (data?.status === 'open' && data.posts.some((post) => post.status === 'pending') ? POSTS_REFETCH_MS : false),
+    refetchInterval: ({ state: { data } }) =>
+      data?.status === 'open' && (data.posts.some((post) => post.status === 'pending') ? POSTS_REFETCH_MS : ORDERS_REFETCH_MS),
   })
 }
 
@@ -160,11 +164,13 @@ export function useMenuOrders(menuId: number | undefined) {
   })
 }
 
+/** Read again while the menu is open: an old list must not be taken for the final one. */
 export function useMenuSummary(menuId: number) {
   const api = useApi()
   return useQuery({
     queryKey: keys.summary(menuId),
     queryFn: ({ signal }) => api.get<T.MenuSummary>(`/api/cook/menus/${menuId}/summary`, signal),
+    refetchInterval: ({ state: { data } }) => data?.status === 'open' && ORDERS_REFETCH_MS,
   })
 }
 

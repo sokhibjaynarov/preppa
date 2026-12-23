@@ -1,7 +1,8 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
-import type { MenuOrders, MenuSummary, Order } from '../api/types.ts'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../api/client.ts'
+import type { Menu, MenuOrders, MenuSummary, Order } from '../api/types.ts'
 import { doneChecklist, menu, today } from '../test/fixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCook } from '../test/renderCook.tsx'
@@ -190,5 +191,86 @@ describe('Deadline summary and after the close (step 7)', () => {
     expect(await screen.findByText('Yopilgan')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '+15 daqiqa' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Xulosa' })).toBeInTheDocument()
+  })
+})
+
+describe('a screen left open while the menu closes', () => {
+  beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }))
+  afterEach(() => vi.useRealTimers())
+
+  const open = menu({ status: 'open', deadlineAt: '2026-12-05T06:00:00Z' })
+  const pass = (seconds: number) => act(() => vi.advanceTimersByTimeAsync(seconds * 1000))
+  /** The server; its menu closes when the test says so. */
+  const server = () => {
+    const state: { menu: Menu } = { menu: open }
+    const isOpen = () => state.menu.status === 'open'
+    const fake = fakeApi({
+      'GET /api/cook/today': () => today({ menu: state.menu }),
+      'GET /api/cook/menus/5': () => state.menu,
+      'GET /api/cook/menus/5/orders': () => ({ ...orders(), orders: [{ ...order, status: isOpen() ? 'accepted' : 'preparing' }] }),
+      'GET /api/cook/menus/5/summary': () =>
+        isOpen() ? { ...summary, status: 'open', final: false, kitchen: [{ dishId: 1, name: 'Plov', qty: 2, sources: [] }] } : { ...summary, kitchen: [{ dishId: 1, name: 'Plov', qty: 9, sources: [] }] },
+    })
+    const reads = (path: string) => fake.calls.filter((call) => call.path === path).length
+    return { ...fake, reads, close: () => { state.menu = closed } }
+  }
+
+  it('"Buyurtmalar": within 10 seconds the menu is closed there too, with what the cook does after the close', async () => {
+    const { api, reads, close } = server()
+    renderCook(api, { name: 'orders' })
+    expect(await screen.findByText('Qabul ochiq')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: "Buyurtma qo'shish" })).toBeInTheDocument()
+
+    close()
+    await pass(10)
+
+    expect(screen.getByText('Yopilgan')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: "To'landi: naqd" })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: "Qo'shimcha buyurtma" })).toBeInTheDocument()
+
+    const before = reads('/api/cook/menus/5')
+    await pass(60)
+    expect(reads('/api/cook/menus/5')).toBe(before)
+  })
+
+  it('"Xulosa": within 10 seconds the lists are the final ones', async () => {
+    const { api, reads, close } = server()
+    renderCook(api, { name: 'summary', menuId: 5 })
+    expect(await screen.findByText(/joriy holat/)).toBeInTheDocument()
+    expect(screen.getByText('Plov × 2')).toBeInTheDocument()
+
+    close()
+    await pass(10)
+
+    expect(screen.getByText(/yakuniy/)).toBeInTheDocument()
+    expect(screen.getByText('Plov × 9')).toBeInTheDocument()
+
+    const before = reads('/api/cook/menus/5/summary')
+    await pass(60)
+    expect(reads('/api/cook/menus/5/summary')).toBe(before)
+  })
+})
+
+describe('"Buyurtmalar" whose menu did not load', () => {
+  it('shows the orders and says so, for "To\'landi" cannot be there; the retry brings it', async () => {
+    const user = userEvent.setup()
+    let up = false
+    const { api } = fakeApi({
+      'GET /api/cook/today': today({ menu: closed }),
+      'GET /api/cook/menus/5': () => {
+        if (!up) throw new ApiError(500, {})
+        return closed
+      },
+      'GET /api/cook/menus/5/orders': orders(),
+    })
+    renderCook(api, { name: 'orders' })
+
+    expect(await screen.findByText('Dilnoza')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: "To'landi: naqd" })).not.toBeInTheDocument()
+    up = true
+    await user.click(within(await screen.findByRole('alert')).getByRole('button', { name: 'Qaytadan urinish' }))
+
+    expect(await screen.findByRole('button', { name: "To'landi: naqd" })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

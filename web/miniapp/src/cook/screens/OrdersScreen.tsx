@@ -115,8 +115,6 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
   const menu = useMenu(shownMenuId)
   const closed = menu.data?.status === 'closed' || menu.data?.status === 'delivered'
   const shownDate = menu.data?.date ?? days.find((day) => day.id === shownMenuId)?.date
-  // Opened on a day (a "Bugun" card, a summary link) the day's own orders still show when "Bugun" fails to load.
-  const todayError = menuId === undefined ? today.error : null
 
   return (
     <Screen
@@ -146,7 +144,8 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
         </div>
       )}
       {menuId === undefined && today.isPending && <Loading />}
-      {todayError ? <LoadError query={today} /> : <LoadError query={orders} />}
+      {/* Opened on a day (a "Bugun" card, a summary link) the day's own orders still show when "Bugun" fails to load. */}
+      <LoadError query={menuId === undefined ? [today, orders, menu] : [orders, menu]} />
       {menuId === undefined && today.data && shownMenuId === undefined && <Empty text={t('noOpenMenu')} />}
       {orders.data && (
         <>
