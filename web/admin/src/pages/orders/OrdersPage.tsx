@@ -8,7 +8,8 @@ import { Table, pixel, proportional, type TableColumn } from '@astryxdesign/core
 import { Text } from '@astryxdesign/core/Text'
 import { useMemo } from 'react'
 import { useAdminOrders } from '../../api/orders.ts'
-import { ORDER_ADDRESS_KINDS, ORDER_PAID_FILTERS, ORDER_STATUSES, type AdminOrder } from '../../api/types.ts'
+import { MAX_ORDER_DAYS, ORDER_ADDRESS_KINDS, ORDER_PAID_FILTERS, ORDER_STATUSES, type AdminOrder } from '../../api/types.ts'
+import { dateRangeError } from '../../components/dateRange.ts'
 import { Page } from '../../components/Page.tsx'
 import { QueryView } from '../../components/QueryView.tsx'
 import { formatDate, formatMoney } from '../../format/format.ts'
@@ -94,7 +95,8 @@ function columns(): TableColumn<Row>[] {
 /** "Buyurtmalar": every cook's orders by menu date. Support reads it too: no phone, no personal address. */
 export function OrdersPage() {
   const { filters, page, setFilters, setPage } = useOrderParams()
-  const query = useAdminOrders({ ...filters, page })
+  const rangeError = dateRangeError(filters.from, filters.to, MAX_ORDER_DAYS)
+  const query = useAdminOrders({ ...filters, page }, { enabled: rangeError === undefined })
   const rows = useMemo<Row[]>(() => (query.data?.items ?? []).map((item) => ({ ...item })), [query.data])
   const isFiltered =
     filters.cookId !== undefined || filters.status !== undefined || filters.paid !== undefined || filters.addressKind !== undefined
@@ -103,37 +105,36 @@ export function OrdersPage() {
     <Page label={t('orders.title')}>
       <Heading level={1}>{t('orders.title')}</Heading>
       <VStack gap={4}>
-        <OrderFilters
-          values={filters}
-          onChange={setFilters}
-        />
-        <QueryView query={query}>
-          {(data) =>
-            data.items.length === 0 ? (
-              <EmptyState
-                title={t('orders.empty')}
-                description={t(isFiltered ? 'orders.emptyFiltered' : 'orders.emptyDescription')}
-                headingLevel={4}
-                isCompact
-              />
-            ) : (
-              <VStack gap={3}>
-                <HStack gap={4} wrap="wrap" aria-live="polite">
-                  <Text type="supporting" color="secondary">
-                    {t('orders.count', { count: data.total })}
-                  </Text>
-                  <Text type="supporting" color="secondary" hasTabularNumbers>
-                    {t('orders.sum', { amount: formatMoney(data.sum) })}
-                  </Text>
-                </HStack>
-                <Table<Row> data={rows} columns={columns()} idKey="id" hasHover aria-label={t('orders.table')} />
-                {data.total > PAGE_SIZE && (
-                  <Pagination page={page} totalItems={data.total} pageSize={PAGE_SIZE} onChange={setPage} />
-                )}
-              </VStack>
-            )
-          }
-        </QueryView>
+        <OrderFilters values={filters} rangeError={rangeError} onChange={setFilters} />
+        {rangeError === undefined && (
+          <QueryView query={query}>
+            {(data) =>
+              data.items.length === 0 ? (
+                <EmptyState
+                  title={t('orders.empty')}
+                  description={t(isFiltered ? 'orders.emptyFiltered' : 'orders.emptyDescription')}
+                  headingLevel={4}
+                  isCompact
+                />
+              ) : (
+                <VStack gap={3}>
+                  <HStack gap={4} wrap="wrap" aria-live="polite">
+                    <Text type="supporting" color="secondary">
+                      {t('orders.count', { count: data.total })}
+                    </Text>
+                    <Text type="supporting" color="secondary" hasTabularNumbers>
+                      {t('orders.sum', { amount: formatMoney(data.sum) })}
+                    </Text>
+                  </HStack>
+                  <Table<Row> data={rows} columns={columns()} idKey="id" hasHover aria-label={t('orders.table')} />
+                  {data.total > PAGE_SIZE && (
+                    <Pagination page={page} totalItems={data.total} pageSize={PAGE_SIZE} onChange={setPage} />
+                  )}
+                </VStack>
+              )
+            }
+          </QueryView>
+        )}
       </VStack>
     </Page>
   )

@@ -24,6 +24,8 @@ export const uz = {
   'common.stale': "Yangilanmadi: oxirgi olingan ma'lumot ko'rsatilyapti.",
   'common.serverRejected': 'Server qabul qilmadi: {detail}',
   'common.retry': 'Qayta urinish',
+  'common.range.order': "Boshlanish sanasidan oldin bo'lmasin.",
+  'common.range.tooLong': "Eng ko'pi bilan {days} kun. Sanalardan birini o'zgartiring.",
   'common.money': '{amount} so‘m',
   'common.yes': 'Ha',
   'common.no': 'Yo‘q',

@@ -11,12 +11,14 @@ import { useMemo, useState } from 'react'
 import { useAudit } from '../../api/audit.ts'
 import type { AuditEntry } from '../../api/types.ts'
 import { DateField } from '../../components/DateField.tsx'
+import { dateRangeError } from '../../components/dateRange.ts'
 import { QueryView } from '../../components/QueryView.tsx'
 import { formatDateTime, orDash } from '../../format/format.ts'
 import { t } from '../../i18n/index.ts'
 import { AUDIT_ACTIONS, auditActionLabel } from '../../i18n/labels.ts'
 import { useUrlUpdate, type UrlChanges } from '../../routing/useUrlUpdate.ts'
 import { urlChoice, urlDate, urlNumber } from '../../routing/urlValues.ts'
+import { errorStatus } from '../cook/mutationErrors.ts'
 
 const PAGE_SIZE = 50
 
@@ -117,7 +119,11 @@ export function AuditTable({ cookId, hasFilters = false }: Props) {
   const page = hasFilters ? (urlNumber(params.get('page')) ?? 1) : tabPage
   const filter = (changes: UrlChanges) => updateUrl({ ...changes, page: null })
   const setPage = (next: number) => (hasFilters ? updateUrl({ page: next === 1 ? null : next }) : setTabPage(next))
-  const query = useAudit({ cookId, action: action === '' ? undefined : action, from, to, page })
+  const rangeError = dateRangeError(from, to)
+  const query = useAudit(
+    { cookId, action: action === '' ? undefined : action, from, to, page },
+    { enabled: rangeError === undefined },
+  )
   const rows = useMemo<AuditRow[]>(
     () => (query.data?.items ?? []).map((item) => ({ ...item, key: String(item.id) })),
     [query.data],
@@ -148,33 +154,36 @@ export function AuditTable({ cookId, hasFilters = false }: Props) {
             label={t('audit.filter.to')}
             value={to}
             onChange={(value) => filter({ to: value })}
+            status={errorStatus(rangeError)}
             hasClear
             width="100%"
           />
         </Grid>
       )}
-      <QueryView query={query}>
-        {(data) =>
-          data.items.length === 0 ? (
-            <EmptyState
-              title={t('audit.empty')}
-              description={t(isFiltered ? 'audit.emptyFiltered' : 'audit.emptyDescription')}
-              headingLevel={4}
-              isCompact
-            />
-          ) : (
-            <VStack gap={3}>
-              <Text type="supporting" color="secondary" aria-live="polite">
-                {t('audit.count', { count: data.total })}
-              </Text>
-              <Table<AuditRow> data={rows} columns={columns()} idKey="key" hasHover aria-label={t('audit.table')} />
-              {data.total > PAGE_SIZE && (
-                <Pagination page={page} totalItems={data.total} pageSize={PAGE_SIZE} onChange={setPage} />
-              )}
-            </VStack>
-          )
-        }
-      </QueryView>
+      {rangeError === undefined && (
+        <QueryView query={query}>
+          {(data) =>
+            data.items.length === 0 ? (
+              <EmptyState
+                title={t('audit.empty')}
+                description={t(isFiltered ? 'audit.emptyFiltered' : 'audit.emptyDescription')}
+                headingLevel={4}
+                isCompact
+              />
+            ) : (
+              <VStack gap={3}>
+                <Text type="supporting" color="secondary" aria-live="polite">
+                  {t('audit.count', { count: data.total })}
+                </Text>
+                <Table<AuditRow> data={rows} columns={columns()} idKey="key" hasHover aria-label={t('audit.table')} />
+                {data.total > PAGE_SIZE && (
+                  <Pagination page={page} totalItems={data.total} pageSize={PAGE_SIZE} onChange={setPage} />
+                )}
+              </VStack>
+            )
+          }
+        </QueryView>
+      )}
     </VStack>
   )
 }

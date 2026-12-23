@@ -25,6 +25,8 @@ export const ru: Record<MessageKey, string> = {
   'common.stale': 'Не обновлено: показаны последние полученные данные.',
   'common.serverRejected': 'Сервер отклонил: {detail}',
   'common.retry': 'Повторить',
+  'common.range.order': 'Не может быть раньше начальной даты.',
+  'common.range.tooLong': 'Не больше {days} дн. Измените одну из дат.',
   'common.money': '{amount} сум',
   'common.yes': 'Да',
   'common.no': 'Нет',

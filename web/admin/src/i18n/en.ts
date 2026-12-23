@@ -25,6 +25,8 @@ export const en: Record<MessageKey, string> = {
   'common.stale': 'Not refreshed: showing the last data received.',
   'common.serverRejected': 'The server refused: {detail}',
   'common.retry': 'Retry',
+  'common.range.order': 'Cannot be before the start date.',
+  'common.range.tooLong': 'At most {days} days. Change one of the dates.',
   'common.money': '{amount} UZS',
   'common.yes': 'Yes',
   'common.no': 'No',

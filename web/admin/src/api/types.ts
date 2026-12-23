@@ -499,6 +499,9 @@ export type AdminOrder = {
 
 export type AdminOrdersResponse = { items: AdminOrder[]; total: number; sum: number }
 
+/** `AdminOrderEndpoints.MaxDays`: the longest range of menu dates, both ends counted. */
+export const MAX_ORDER_DAYS = 92
+
 export type AdminOrdersQuery = {
   from: string
   to: string

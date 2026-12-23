@@ -9,10 +9,12 @@ import { useMemo, useState } from 'react'
 import { useBotErrors } from '../../api/monitoring.ts'
 import type { BotError } from '../../api/types.ts'
 import { DateField } from '../../components/DateField.tsx'
+import { dateRangeError } from '../../components/dateRange.ts'
 import { QueryView } from '../../components/QueryView.tsx'
 import { formatDateTime, orDash } from '../../format/format.ts'
 import { withColumnFloor } from '../../components/tableColumns.ts'
 import { t } from '../../i18n/index.ts'
+import { errorStatus } from '../cook/mutationErrors.ts'
 
 const PAGE_SIZE = 50
 
@@ -46,7 +48,8 @@ export function BotErrorsPanel({ cookId, hasFilters = false, tableLabel = t('err
   const [to, setTo] = useState<IsoDate | undefined>()
   const [page, setPage] = useState(1)
   const errorCode = /^\d{3}$/.test(code) ? Number(code) : undefined
-  const query = useBotErrors({ cookId, errorCode, from, to, page })
+  const rangeError = dateRangeError(from, to)
+  const query = useBotErrors({ cookId, errorCode, from, to, page }, { enabled: rangeError === undefined })
   const rows = useMemo<ErrorRow[]>(
     () => (query.data?.items ?? []).map((item, index) => ({ ...item, key: `${item.createdAt}-${item.botId}-${index}` })),
     [query.data],
@@ -85,33 +88,36 @@ export function BotErrorsPanel({ cookId, hasFilters = false, tableLabel = t('err
               setTo(value)
               setPage(1)
             }}
+            status={errorStatus(rangeError)}
             hasClear
             width="100%"
           />
         </Grid>
       )}
-      <QueryView query={query}>
-        {(data) =>
-          data.items.length === 0 ? (
-            <EmptyState
-              title={t('errors.empty')}
-              description={t(isFiltered ? 'errors.emptyFiltered' : 'errors.emptyDescription')}
-              headingLevel={4}
-              isCompact
-            />
-          ) : (
-            <VStack gap={3}>
-              <Text type="supporting" color="secondary" aria-live="polite">
-                {t('errors.count', { count: data.total })}
-              </Text>
-              <Table<ErrorRow> data={rows} columns={columns()} idKey="key" hasHover aria-label={tableLabel} />
-              {data.total > PAGE_SIZE && (
-                <Pagination page={page} totalItems={data.total} pageSize={PAGE_SIZE} onChange={setPage} />
-              )}
-            </VStack>
-          )
-        }
-      </QueryView>
+      {rangeError === undefined && (
+        <QueryView query={query}>
+          {(data) =>
+            data.items.length === 0 ? (
+              <EmptyState
+                title={t('errors.empty')}
+                description={t(isFiltered ? 'errors.emptyFiltered' : 'errors.emptyDescription')}
+                headingLevel={4}
+                isCompact
+              />
+            ) : (
+              <VStack gap={3}>
+                <Text type="supporting" color="secondary" aria-live="polite">
+                  {t('errors.count', { count: data.total })}
+                </Text>
+                <Table<ErrorRow> data={rows} columns={columns()} idKey="key" hasHover aria-label={tableLabel} />
+                {data.total > PAGE_SIZE && (
+                  <Pagination page={page} totalItems={data.total} pageSize={PAGE_SIZE} onChange={setPage} />
+                )}
+              </VStack>
+            )
+          }
+        </QueryView>
+      )}
     </VStack>
   )
 }

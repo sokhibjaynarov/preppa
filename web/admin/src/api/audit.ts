@@ -13,13 +13,15 @@ export function auditSearch(query: AuditQuery): string {
   return params.toString()
 }
 
-export function useAudit(query: AuditQuery) {
+/** `enabled` is false while the dates are a range the server would refuse. */
+export function useAudit(query: AuditQuery, { enabled = true }: { enabled?: boolean } = {}) {
   const api = useApi()
   const search = auditSearch(query)
   return useQuery({
     queryKey: queryKeys.auditList(search),
     queryFn: ({ signal }) =>
       api.request<AuditResponse>(search === '' ? '/api/admin/audit' : `/api/admin/audit?${search}`, { signal }),
+    enabled,
     placeholderData: keepPreviousData,
   })
 }

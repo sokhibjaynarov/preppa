@@ -13,13 +13,15 @@ export function botErrorsSearch(query: BotErrorsQuery): string {
   return params.toString()
 }
 
-export function useBotErrors(query: BotErrorsQuery) {
+/** `enabled` is false while the dates are a range the server would refuse. */
+export function useBotErrors(query: BotErrorsQuery, { enabled = true }: { enabled?: boolean } = {}) {
   const api = useApi()
   const search = botErrorsSearch(query)
   return useQuery({
     queryKey: queryKeys.botErrorList(search),
     queryFn: ({ signal }) =>
       api.request<BotErrorsResponse>(search === '' ? '/api/admin/bot-errors' : `/api/admin/bot-errors?${search}`, { signal }),
+    enabled,
     placeholderData: keepPreviousData,
   })
 }

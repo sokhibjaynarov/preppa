@@ -13,6 +13,7 @@ import {
 import { t } from '../../i18n/index.ts'
 import type { IsoDate } from '../../routing/urlValues.ts'
 import { orderPaidLabel, orderStatusLabel } from '../../i18n/labels.ts'
+import { errorStatus } from '../cook/mutationErrors.ts'
 
 export type OrderFilterValues = {
   from: IsoDate
@@ -25,12 +26,14 @@ export type OrderFilterValues = {
 
 type Props = {
   values: OrderFilterValues
+  /** Why the dates cannot be asked for (`dateRangeError`). */
+  rangeError?: string
   /** Every change; the page goes back to page 1. */
   onChange: (changes: Partial<OrderFilterValues>, options?: { replace?: boolean }) => void
 }
 
 /** Date range (menu dates, at most 92 days), cook id, status, payment and address kind. */
-export function OrderFilters({ values, onChange }: Props) {
+export function OrderFilters({ values, rangeError, onChange }: Props) {
   return (
     <Grid columns={{ minWidth: 180, repeat: 'fit' }} gap={3} role="search" aria-label={t('orders.filters')}>
       <DateField
@@ -47,6 +50,7 @@ export function OrderFilters({ values, onChange }: Props) {
         onChange={(value) => {
           if (value) onChange({ to: value })
         }}
+        status={errorStatus(rangeError)}
         width="100%"
       />
       <TextInput

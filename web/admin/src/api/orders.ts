@@ -15,12 +15,14 @@ export function ordersSearch(query: AdminOrdersQuery): string {
   return params.toString()
 }
 
-export function useAdminOrders(query: AdminOrdersQuery) {
+/** `enabled` is false while the dates are a range the server would refuse. */
+export function useAdminOrders(query: AdminOrdersQuery, { enabled = true }: { enabled?: boolean } = {}) {
   const api = useApi()
   const search = ordersSearch(query)
   return useQuery({
     queryKey: queryKeys.orderList(search),
     queryFn: ({ signal }) => api.request<AdminOrdersResponse>(`/api/admin/orders?${search}`, { signal }),
+    enabled,
     placeholderData: keepPreviousData,
   })
 }
