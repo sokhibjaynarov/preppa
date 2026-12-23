@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { WIDTHS, expectLayout, openApp } from './kit.ts'
-import { customerOrder, me, menuDays } from '../src/test/customerFixtures.ts'
+import { customerMenu, customerOrder, me, menuDay, menuDays } from '../src/test/customerFixtures.ts'
 
 // The customer's screens around the menu: what to do without one, and what is left to pay. The layout contract at 390 and
 // 360 px, 44 px buttons, and the card number on one line.
@@ -37,3 +37,48 @@ for (const width of WIDTHS) {
     expect(await small()).toEqual([])
   })
 }
+
+// A cook may have set the Mini App to full screen in BotFather. Telegram then covers the top of the page: the phone's status
+// bar and its own buttons (59 + 46 px on an iPhone).
+test('customer, full screen: the categories, the heading they lead to and a toast stay below what Telegram covers', async ({ page }) => {
+  const covered = 105
+  const categories = ['first_course', 'second_course', 'salad', 'drink'] as const
+  const items = categories.flatMap((category, row) =>
+    [1, 2, 3, 4].map((n) => {
+      const id = row * 10 + n
+      return { id, dishId: id, name: `Taom ${id}`, description: null, category, photoUrl: null, price: 30000, remaining: null, soldOut: false }
+    }))
+  await openApp(
+    page,
+    390,
+    {
+      '/api/customer/me': me(),
+      '/api/customer/menus/available': menuDays([menuDay({ id: 5, date: '2099-12-05' })]),
+      '/api/customer/menus/5': customerMenu({ date: '2099-12-05', items }),
+      '/api/customer/orders': { orders: [], nextBefore: null },
+    },
+    { roles: [], writes: { 'PATCH /api/customer/profile': me() } },
+  )
+  const chips = page.getByRole('navigation', { name: 'Kategoriyalar' })
+  await expect(chips).toBeVisible()
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty('--tg-viewport-safe-area-inset-top', '59px')
+    document.documentElement.style.setProperty('--tg-viewport-content-safe-area-inset-top', '46px')
+  })
+
+  await chips.getByRole('button', { name: 'Salat' }).click()
+  const heading = page.getByRole('heading', { name: 'Salat' })
+  await expect(heading).toBeInViewport()
+  const below = async () => {
+    const bar = (await chips.boundingBox())!
+    return { bar: bar.y >= covered, heading: (await heading.boundingBox())!.y >= bar.y + bar.height }
+  }
+  await expect.poll(below).toEqual({ bar: true, heading: true })
+
+  await page.getByRole('button', { name: 'Profil' }).click()
+  await page.getByLabel('Ism').fill('Azizbek')
+  await page.getByRole('button', { name: 'Saqlash' }).click()
+  const toast = page.getByRole('status').filter({ hasText: 'Saqlandi' }).locator('p').first()
+  await expect(toast).toBeVisible()
+  expect((await toast.boundingBox())!.y).toBeGreaterThanOrEqual(covered)
+})

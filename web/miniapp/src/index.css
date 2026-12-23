@@ -81,7 +81,10 @@
 }
 
 :root {
-  /* The top inset of the screen: the notch plus Telegram's header when the Mini App runs fullscreen; 0 elsewhere. */
+  /*
+   * The top inset of the screen: the notch plus Telegram's header when the Mini App runs fullscreen; 0 elsewhere. What
+   * sticks to the top (sticky, fixed, a scroll target) counts from it.
+   */
   --app-top: calc(var(--tg-viewport-safe-area-inset-top, 0px) + var(--tg-viewport-content-safe-area-inset-top, 0px));
   color-scheme: light dark;
   font-family: var(--font-sans);

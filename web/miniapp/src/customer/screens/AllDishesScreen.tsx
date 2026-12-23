@@ -44,7 +44,7 @@ export function AllDishesScreen() {
       {dishes.data && dishes.data.length === 0 && <Empty text={t('empty')} />}
       {groups.length > 1 && <Chips label={t('custCategories')} items={groups.map((group) => ({ target: `all-${group.category}`, label: t(`cat_${group.category}`) }))} />}
       {groups.map((group) => (
-        <section key={group.category} id={`all-${group.category}`} role="region" aria-labelledby={`all-${group.category}-title`} className="mb-5 scroll-mt-16">
+        <section key={group.category} id={`all-${group.category}`} role="region" aria-labelledby={`all-${group.category}-title`} className="mb-5 scroll-mt-[calc(4rem+var(--app-top))]">
           <h2 id={`all-${group.category}-title`} className="mb-2 text-lg font-extrabold">
             {t(`cat_${group.category}`)}
           </h2>

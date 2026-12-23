@@ -23,7 +23,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext value={show}>
       {children}
-      <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 top-3 z-50 flex justify-center px-4 empty:hidden">
+      <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[calc(0.75rem+var(--app-top))] z-50 flex justify-center px-4 empty:hidden">
         {text && <p className="max-w-full rounded-control bg-tg-text px-4 py-3 text-center font-semibold text-tg-bg shadow-lg">{text}</p>}
       </div>
     </ToastContext>

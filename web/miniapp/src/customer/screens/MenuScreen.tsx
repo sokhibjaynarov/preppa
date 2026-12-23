@@ -150,7 +150,7 @@ function MenuBody({ menu, me, editOrderId, alreadyOrdered, notRepeated, wayOut }
       {chips.length > 1 && <Chips label={t('custCategories')} items={chips} />}
       {menu.sellMode === 'sets' && <p className="mb-3 text-sm text-tg-hint">{t('custSetsOnly')}</p>}
       {sets.length > 0 && (
-        <section id="cat-sets" role="region" aria-labelledby="cat-sets-title" className="mb-5 scroll-mt-16">
+        <section id="cat-sets" role="region" aria-labelledby="cat-sets-title" className="mb-5 scroll-mt-[calc(4rem+var(--app-top))]">
           <h2 id="cat-sets-title" className="text-lg font-extrabold">
             {t('custSetsTitle')}
           </h2>
@@ -172,7 +172,7 @@ function MenuBody({ menu, me, editOrderId, alreadyOrdered, notRepeated, wayOut }
       )}
       {sets.length > 0 && byCategory.length > 0 && <h2 className="mb-2 text-xl font-extrabold">{t('custDishesAlone')}</h2>}
       {byCategory.map((group) => (
-        <section key={group.category} id={`cat-${group.category}`} role="region" aria-labelledby={`cat-${group.category}-title`} className="mb-5 scroll-mt-16">
+        <section key={group.category} id={`cat-${group.category}`} role="region" aria-labelledby={`cat-${group.category}-title`} className="mb-5 scroll-mt-[calc(4rem+var(--app-top))]">
           <h2 id={`cat-${group.category}-title`} className="mb-2 text-lg font-extrabold">
             {t(`cat_${group.category}`)}
           </h2>

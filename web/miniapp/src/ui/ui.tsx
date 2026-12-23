@@ -31,7 +31,7 @@ export function Section({ title, children, labelled = false, id }: { title?: str
   return (
     <section
       id={id}
-      className="mb-3 scroll-mt-16 rounded-card bg-tg-section p-4"
+      className="mb-3 scroll-mt-[calc(4rem+var(--app-top))] rounded-card bg-tg-section p-4"
       aria-labelledby={labelled && title ? headingId : undefined}
       role={labelled ? 'region' : undefined}
     >
