@@ -1555,7 +1555,8 @@
       "NightlyBackupJobTests.FailedUpload_KeepsTheLocalBackup_AlertsAtMostEverySixHours_AndFailsTheRun",
       "BackupCommandTests.FailedUpload_KeepsTheLocalBackup_AndTheDeployGoesOn",
       "BackupOffsiteOptionsTests.ThePublicPhotosBucket_IsRefused",
-      "BackupOffsiteOptionsTests.ABucketWithoutR2_IsRefused"
+      "BackupOffsiteOptionsTests.ABucketWithoutR2_IsRefused",
+      "BackupCommandTests.AnUploadThatDoesNotEnd_HoldsTheDeployForMinutesOnly"
     ]
   },
   {
