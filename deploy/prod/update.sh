@@ -17,10 +17,13 @@
 #   7. on a failed start or check: starts the previous release again (its own compose file, its local images)
 #   8. keeps only the current and the previous release's images and directories
 #
+# Once started it goes on to its end, also when the connection it was started over is lost; everything it says is in
+# logs/deploy.log too.
+#
 # Layout (PREPPA_HOME, default /opt/preppa): .env (mode 600), releases/<sha>/, state/{current,previous,lock},
 # logs/. Pulls use the default Docker config, or PREPPA_PULL_DOCKER_CONFIG (ssh-deploy.sh: a throwaway login).
 # Tests only: PREPPA_REGISTRY (a local registry), PREPPA_PROJECT, PREPPA_COMPOSE_OVERRIDE (an extra compose file),
-# PREPPA_TASHKENT_HHMM (the clock).
+# PREPPA_TASHKENT_HHMM (the clock). PREPPA_UPDATE_LOGGED is the script's own (below).
 set -euo pipefail
 
 home="${PREPPA_HOME:-/opt/preppa}"
@@ -50,6 +53,17 @@ if [ "$rollback" = yes ]; then
   [ -z "$sha" ] || usage
 else
   [ -n "$sha" ] || usage
+fi
+
+# Whoever watches may be gone half-way: a cancelled workflow, a lost connection, a closed terminal. Stopping there
+# would leave the containers recreated and nothing started or rolled back. So a second run of this script does the
+# work, no hang-up reaches it, and it writes to `tee -p`, which goes on without its reader.
+if [ "${PREPPA_UPDATE_LOGGED:-}" != yes ]; then
+  mkdir -p "$home/logs"
+  trap '' HUP
+  status=0
+  PREPPA_UPDATE_LOGGED=yes bash "$0" "$@" 2>&1 | tee -p -a "$home/logs/deploy.log" || status="${PIPESTATUS[0]}"
+  exit "$status"
 fi
 
 # 08:00–14:00 in Tashkent (a fixed +05:00) is when cooks publish menus and customers order.

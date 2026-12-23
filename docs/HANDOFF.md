@@ -22,7 +22,7 @@
 Reliz bilan bog'liq hammasi tartib bilan `docs/deploy/DEPLOY.md` 11-bo'limda. Qisqasi:
 
 - [ ] Repo'ni private qilish, GHCR package'lari ko'rinishini hal qilish.
-- [ ] Relizdan **oldin**: `/opt/preppa/.env`ga `WLCM_SANDBOX_COOK_IDS=2` (demo oshpaz bilan sinashda davom etish uchun; bo'sh bo'lsa sandbox tugmalarini hech kim ko'rmaydi). `POSTGRES_APP_PASSWORD` relizgacha bo'sh turadi.
+- [ ] Relizdan **oldin**: `/opt/preppa/.env`ga `WLCM_SANDBOX_COOK_IDS=2` (demo oshpaz bilan sinashda davom etish uchun; bo'sh bo'lsa sandbox tugmalarini hech kim ko'rmaydi). `POSTGRES_APP_PASSWORD` relizgacha bo'sh turadi. Serverdagi eski `ssh-deploy.sh`da bitta qator tuzatiladi (DEPLOY.md 11, "Deploy'dan oldin").
 - [ ] Relizdan keyin: Cloudflare "Purge Everything", "Always Use HTTPS", TLS 1.2, `www.` hostname, DNS yozuvlari (SPF, DMARC, DKIM, CAA). Bir haftadan keyin CSP hisobotlari va `CSP_ENFORCE=true`, keyin cheklangan baza roli.
 - [ ] Zaxirani o'z kaliti bilan tiklab sinash va natijani DEPLOY.md 5-bo'limdagi jadvalga yozish (hali biror marta qilinmagan).
 - [ ] Tashqi kuzatuv: alohida bot va uy kompyuterida timer (`docs/deploy/server-setup.md` 6).

@@ -1582,6 +1582,12 @@
     ]
   },
   {
+    "beginning": "Boshlangan deploy uni kuzatayotgan ulanish uzilsa ham (workflow bekor qilindi, S",
+    "tests": [
+      "deploy/tests/update-failures.sh"
+    ]
+  },
+  {
     "beginning": "Eski ellikta migratsiya bilan yaratilgan bazada (production, test serveri)",
     "tests": [
       "BaselineTests.ADatabaseOfTheOldMigrations_GetsOnlyTheLaterOnes_AndKeepsItsHistory",

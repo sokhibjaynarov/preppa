@@ -46,8 +46,7 @@ if [ -n "$token" ]; then
   token=""
 fi
 
-set +e
-PREPPA_PULL_DOCKER_CONFIG="$pull_config" "$home/update.sh" "$sha" 2>&1 | tee -a "$home/logs/deploy.log"
-status="${PIPESTATUS[0]}"
-set -e
+# update.sh writes logs/deploy.log itself and goes on when this connection is lost.
+status=0
+PREPPA_PULL_DOCKER_CONFIG="$pull_config" "$home/update.sh" "$sha" || status=$?
 exit "$status"

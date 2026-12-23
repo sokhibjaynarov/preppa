@@ -47,6 +47,8 @@ GitHub → Actions → "Deploy production" → Run workflow (branch `master`). Y
 
 Job faqat `master`dan va faqat `sokhibjaynarov` bosganda ishlaydi. U serverga faqat sha'ni yuboradi; GHCR uchun shu job'ning `GITHUB_TOKEN`i (`packages: read`, job tugagach yaroqsiz) stdin orqali boradi, `ssh-deploy.sh` u bilan vaqtinchalik Docker config'da login qiladi va pull'dan keyin o'chiradi.
 
+Boshlangan deploy serverda oxirigacha boradi: workflow bekor qilinsa, vaqti tugasa yoki SSH uzilsa ham yangi reliz ishga tushadi yoki oldingisi qaytadi. Unda natija GitHub'da emas, serverda: `tail -n 40 /opt/preppa/logs/deploy.log` (oxirgi qator `deployed …` yoki `rolled back to …`). Tugaguncha qayta bosilgan tugma `another update.sh is running` deydi. Qo'lda ishga tushirilgan `update.sh` ham terminal yopilganda to'xtamaydi.
+
 ### 2.2. Qo'lda (zaxira yo'l)
 
 Serverda doimiy GHCR tokeni yo'q (qaror C1). Qo'lda deploy uchun qisqa muddatli token:
@@ -410,6 +412,12 @@ dc logs --since 168h api | grep -i csp
 - Cloudflare sahifaga o'zi qo'shadigan skriptlar rad etiladi: **Rocket Loader** va Scrape Shield'ning **Email Address Obfuscation**i yoqilmasin. **Bot Fight Mode** ishlaydi, faqat brauzer konsolida bitta xato (va hisobot) qoldiradi.
 
 ## 11. 2026-12-22 relizidan keyin bir marta
+
+**Deploy'dan oldin** (serverda, `preppa`): bu deploy hali serverdagi eski skriptlar bilan boradi, eskisi esa SSH uzilsa yarim yo'lda to'xtab, saytni o'chiq qoldiradi. Bitta qatorni tuzating:
+
+```bash
+sed -i 's/ | tee -a / | tee -p -a /' /opt/preppa/ssh-deploy.sh && grep -c 'tee -p -a' /opt/preppa/ssh-deploy.sh   # 1
+```
 
 **Deploy paytida:** PostgreSQL konteyneri yangi sozlamalar bilan qayta yaratiladi, sayt bir necha soniya javob bermasligi mumkin (ma'lumot volume'da, joyida qoladi). Serverdagi `update.sh` bu deploy'da hali eskisi: logda `PostgreSQL did not come up` chiqsa, bazani joriy reliz fayli bilan qo'lda qaytaring (1-bo'limdagi `dc` bilan): `dc up -d --wait postgres`. Keyingi relizlardan boshlab skript buni o'zi qiladi.
 
