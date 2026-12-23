@@ -1,5 +1,5 @@
 import { Text } from '@astryxdesign/core/Text'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { t } from '../i18n/index.ts'
@@ -94,6 +94,22 @@ describe('AuthGate', () => {
 
     expect((window as unknown as Record<string, unknown>)[CALLBACK]).toBeUndefined()
     expect(widgetScripts()).toHaveLength(0)
+  })
+
+  it("says so when Telegram's script does not load, and puts it in again on request", async () => {
+    renderGate()
+    await widgetReady()
+    expect(screen.queryByRole('button', { name: t('common.retry') })).not.toBeInTheDocument()
+
+    act(() => void widgetScripts()[0]!.dispatchEvent(new Event('error')))
+
+    expect(screen.getByText(t('login.error.generic'))).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: t('common.retry') }))
+    await widgetReady()
+    expect(screen.queryByText(t('login.error.generic'))).not.toBeInTheDocument()
+
+    // The new script signs in like the first one.
+    expect((window as unknown as Record<string, unknown>)[CALLBACK]).toBeTypeOf('function')
   })
 
   it('shows a configuration message when the bot username is missing', () => {

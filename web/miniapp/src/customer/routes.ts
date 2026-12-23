@@ -6,7 +6,8 @@ import type { CustomerLaunch } from './launch.ts'
 
 /** Screens of the customer app. Tabs are the roots; the rest is pushed on top. */
 export type CustomerRoute =
-  | { name: 'menu'; menuId?: number | null; editOrderId?: number; notice?: 'already_ordered' }
+  /** Without `menuId`: the standard day (see `MenuScreen`). `notRepeated`: what "Takrorlash" could not put in the cart. */
+  | { name: 'menu'; menuId?: number | null; editOrderId?: number; notice?: 'already_ordered'; notRepeated?: string }
   | { name: 'onboarding'; menuId: number }
   | { name: 'cart'; menuId: number }
   /** "Barcha taomlar": the cook's catalog, read-only. */
@@ -15,9 +16,10 @@ export type CustomerRoute =
   | { name: 'set'; menuId: number; id: number }
   | { name: 'order'; id: number; notice?: 'placed' }
   | { name: 'orders' }
-  | { name: 'profile' }
-  /** A personal address: new, or `id` to edit. */
-  | { name: 'address-form'; id?: number }
+  /** `typed`: the name field when the language was changed, which draws every screen anew, and the saved name it was typed over. */
+  | { name: 'profile'; typed?: { name: string; over: string } }
+  /** A personal address: new, or `id` to edit; `menuId`: from that menu's cart, which then orders to it. */
+  | { name: 'address-form'; id?: number; menuId?: number }
 
 export type CustomerTab = 'menu' | 'orders' | 'profile'
 
@@ -53,6 +55,8 @@ export type CustomerSession = {
   carts: CartStore
   /** Switches the display language at once (the profile saves it on the server). */
   changeLanguage: (language: Language) => void
+  /** Their data is erased: the whole app ends, and nothing asks the server any more. */
+  onForgotten?: () => void
 }
 
 export const CustomerNavigationContext = createContext<CustomerNavigation | null>(null)

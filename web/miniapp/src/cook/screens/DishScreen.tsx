@@ -1,12 +1,16 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
-import { ApiError } from '../../api/client.ts'
+import type * as Api from '../../api/contract.generated.ts'
 import { dishCategories } from '../../api/types.ts'
 import type { Dish, DishCategory, DishInput } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
-import { SaveBar, Button, ErrorText, Field, Loading, PhotoPicker, Screen, Section, Select, TextArea } from '../../ui/ui.tsx'
+import { SaveBar, Button, ErrorText, Field, LoadError, Loading, PhotoPicker, Screen, Section, Select, TextArea } from '../../ui/ui.tsx'
+import { numberProblem, textProblem } from '../../ui/checks.ts'
+import { fieldRefusal } from '../../ui/fieldRefusal.ts'
+import { useFormCheck } from '../../ui/formCheck.ts'
 import { toNumber } from '../../ui/helpers.ts'
+import { limits } from '../limits.ts'
 import { keys, useDish, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
@@ -14,6 +18,8 @@ function DishForm({ dish }: { dish?: Dish }) {
   const api = useApi()
   const navigation = useNavigation()
   const client = useQueryClient()
+  // Made once per form: "Saqlash" pressed again after a lost answer changes the dish it made, not a second one.
+  const [requestId] = useState(() => globalThis.crypto.randomUUID())
   const [name, setName] = useState(dish?.name ?? '')
   const [description, setDescription] = useState(dish?.description ?? '')
   const [category, setCategory] = useState<DishCategory>(dish?.category ?? 'first_course')
@@ -37,7 +43,9 @@ function DishForm({ dish }: { dish?: Dish }) {
 
   const save = useSave(
     async () => {
-      const saved = dish ? await api.put<Dish>(`/api/cook/dishes/${dish.id}`, input()) : await api.post<Dish>('/api/cook/dishes', input())
+      const saved = dish
+        ? await api.put<Dish>(`/api/cook/dishes/${dish.id}`, input())
+        : await api.post<Dish>('/api/cook/dishes', { clientRequestId: requestId, ...input() } satisfies Api.DishRequest)
       if (dish || !pending) return { saved, photoFailed: false }
       try {
         return { saved: await api.upload<Dish>(`/api/cook/dishes/${saved.id}/photo`, pending), photoFailed: false }
@@ -58,33 +66,42 @@ function DishForm({ dish }: { dish?: Dish }) {
     (archived: boolean) => api.post<Dish>(`/api/cook/dishes/${dish!.id}/${archived ? 'archive' : 'restore'}`),
     [['dishes'], ['sets'], ['set'], keys.start],
     (saved) => client.setQueryData(keys.dish(saved.id), saved),
+    { isDone: (archived) => dish?.archived === archived },
   )
   const photo = useSave(
     (file: File) => api.upload<Dish>(`/api/cook/dishes/${dish!.id}/photo`, file),
     [['dishes'], ['sets'], ['set']],
     (saved) => client.setQueryData(keys.dish(saved.id), saved),
   )
-  const native = useMainButton({ text: t('save'), onClick: () => save.mutate(undefined), loading: save.isPending })
-  const fieldErrors = save.error instanceof ApiError ? save.error.fieldErrors : {}
+  const check = useFormCheck({
+    name: textProblem(name),
+    price: numberProblem(toNumber(price), { max: limits.price, required: t('priceRequired') }),
+    limit: numberProblem(toNumber(limit), { min: 1, max: limits.portions }),
+  }, save.error)
+  const submit = check.checked(() => save.mutate(undefined))
+  const native = useMainButton({ text: t('save'), onClick: submit, loading: save.isPending })
+  const refused = fieldRefusal(save.error, { name: t('fieldLength', { max: '100' }), description: t('fieldTooLong', { max: '500' }) })
 
   return (
     <form
+      ref={check.form}
+      noValidate
       onSubmit={(event) => {
         event.preventDefault()
-        save.mutate(undefined)
+        submit()
       }}
     >
       <Section>
-        <Field label={t('name')} value={name} onChange={(event) => setName(event.target.value)} required maxLength={100} error={fieldErrors.name?.[0]} />
-        <TextArea label={t('description')} value={description} onChange={setDescription} />
+        <Field label={t('name')} value={name} onChange={(event) => setName(event.target.value)} required maxLength={100} error={check.problem('name') ?? refused('name')} />
+        <TextArea label={t('description')} value={description} onChange={setDescription} error={refused('description')} />
         <Select
           label={t('category')}
           value={category}
           onChange={(event) => setCategory(event.target.value as DishCategory)}
           options={dishCategories.map((value) => ({ value, label: t(`cat_${value}`) }))}
         />
-        <Field label={t('price')} inputMode="numeric" value={price} onChange={(event) => setPrice(event.target.value)} required error={fieldErrors.price?.[0]} />
-        <Field label={t('defaultLimit')} inputMode="numeric" value={limit} hint={t('limitHint')} onChange={(event) => setLimit(event.target.value)} />
+        <Field label={t('price')} inputMode="numeric" value={price} onChange={(event) => setPrice(event.target.value)} required error={check.problem('price') ?? refused('price')} />
+        <Field label={t('defaultLimit')} inputMode="numeric" value={limit} hint={t('limitHint')} onChange={(event) => setLimit(event.target.value)} error={check.problem('limit') ?? refused('defaultLimit')} />
       </Section>
       <Section>
         {dish ? (
@@ -119,7 +136,7 @@ export function DishScreen({ id }: { id?: number }) {
   return (
     <Screen title={id === undefined ? t('newDish') : (dish.data?.name ?? t('dishesTitle'))}>
       {id !== undefined && dish.isPending && <Loading />}
-      <ErrorText error={dish.error} onRetry={() => void dish.refetch()} />
+      <LoadError query={dish} />
       {(id === undefined || dish.data) && <DishForm key={dish.data?.id ?? 'new'} dish={dish.data} />}
     </Screen>
   )

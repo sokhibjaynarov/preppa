@@ -3,24 +3,18 @@ import { dishCategories } from '../../api/types.ts'
 import { money } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { Chips } from '../../ui/Chips.tsx'
+import { Photo } from '../../ui/Photo.tsx'
 import { Button, Empty, Loading, Screen } from '../../ui/ui.tsx'
 import { useCatalogDishes } from '../queries.ts'
 import { useCustomerNavigation } from '../routes.ts'
-import { CustomerError } from '../ui.tsx'
+import { LoadError } from '../ui.tsx'
 
 function DishTile({ dish }: { dish: CustomerDish }) {
-  const initial = Array.from(dish.name.trim())[0]?.toUpperCase()
   return (
     <li className="overflow-hidden rounded-card bg-tg-section">
-      {dish.photoUrl ? (
-        <img src={dish.photoUrl} alt="" width={400} height={300} loading="lazy" decoding="async" className="aspect-4/3 w-full object-cover" />
-      ) : (
-        <span aria-hidden="true" className="grid aspect-4/3 w-full place-items-center bg-tg-button/15 text-4xl font-bold text-tg-link">
-          {initial}
-        </span>
-      )}
+      <Photo name={dish.name} url={dish.photoUrl} width={400} height={300} className="aspect-4/3 w-full text-4xl" />
       <div className="p-3">
-        <h3 className="leading-snug font-bold break-words">{dish.name}</h3>
+        <h3 className="leading-snug font-bold">{dish.name}</h3>
         {dish.description && <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-tg-hint">{dish.description}</p>}
         <p className="mt-1.5 font-semibold">{t('sum', { sum: money(dish.price) })}</p>
       </div>
@@ -40,11 +34,11 @@ export function AllDishesScreen() {
     <Screen title={t('custAllDishes')}>
       <p className="-mt-2 mb-3 text-[15px] text-tg-hint">{t('custAllDishesHint')}</p>
       {dishes.isPending && <Loading />}
-      <CustomerError error={dishes.error} onRetry={() => void dishes.refetch()} />
+      <LoadError query={dishes} />
       {dishes.data && dishes.data.length === 0 && <Empty text={t('empty')} />}
       {groups.length > 1 && <Chips label={t('custCategories')} items={groups.map((group) => ({ target: `all-${group.category}`, label: t(`cat_${group.category}`) }))} />}
       {groups.map((group) => (
-        <section key={group.category} id={`all-${group.category}`} role="region" aria-labelledby={`all-${group.category}-title`} className="mb-5 scroll-mt-16">
+        <section key={group.category} id={`all-${group.category}`} role="region" aria-labelledby={`all-${group.category}-title`} className="mb-5 scroll-mt-[calc(4rem+var(--app-top))]">
           <h2 id={`all-${group.category}-title`} className="mb-2 text-lg font-extrabold">
             {t(`cat_${group.category}`)}
           </h2>

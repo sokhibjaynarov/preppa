@@ -26,9 +26,10 @@ public sealed record CookPlaceOrderRequest(
     OrderPaymentMethod PaymentMethod, string? Comment, OrderFulfillment? Fulfillment = null, long? DeliveryFee = null);
 
 /// <param name="AddressId">Null with pickup.</param>
+/// <param name="ExpectedVersion">The <see cref="CookOrderDetail.Version"/> the form was opened with; another one now is 409 <c>order_changed</c>. Null: not checked.</param>
 public sealed record CookChangeOrderRequest(
     long? AddressId, List<OrderLineRequest>? Items, OrderPaymentMethod PaymentMethod, string? Comment,
-    OrderFulfillment? Fulfillment = null, long? DeliveryFee = null);
+    OrderFulfillment? Fulfillment = null, long? DeliveryFee = null, string? ExpectedVersion = null);
 
 /// <param name="Name">The dish's or (step 17) the set's name.</param>
 /// <param name="Components">A set line's composition (the menu's copy); null on a dish line.</param>
@@ -49,6 +50,11 @@ public sealed record OrderItemResponse(
 /// <param name="DeliveryKm">Straight-line km from the kitchen at order time, when the terms used it.</param>
 /// <param name="CustomerPaysDriver">Taxi: the customer pays the driver; false on a free taxi (the cook pays).</param>
 /// <param name="ReadyAt">Pickup: when the cook said "Tayyor".</param>
+/// <param name="CanChange">
+/// The cook may change or cancel it now (<see cref="OrderChangeRules.CookCanChange"/>): not a delivered or cancelled one, nor
+/// one of a menu that ended more than seven days ago, nor one of a customer whose data was erased. The panel hides the buttons.
+/// </param>
+/// <param name="Version">What an edit sends back as <c>expectedVersion</c> (<see cref="OrderVersion"/>).</param>
 public sealed record CookOrderDetail(
     long Id,
     long MenuId,
@@ -74,7 +80,9 @@ public sealed record CookOrderDetail(
     OrderFulfillment Fulfillment = OrderFulfillment.Delivery,
     decimal? DeliveryKm = null,
     bool CustomerPaysDriver = false,
-    DateTimeOffset? ReadyAt = null);
+    DateTimeOffset? ReadyAt = null,
+    bool CanChange = false,
+    string? Version = null);
 
 /// <summary>A card receipt as the cook reviews it (step 16).</summary>
 /// <param name="CardChanged">The cook's card changed since the receipt was sent (it shows the card it was sent to).</param>
@@ -99,7 +107,10 @@ public sealed record CookReceiptResponse(
 /// <param name="Card">The cook's card now; null: none set.</param>
 public sealed record CookReceiptsResponse(CookOrderDetail Order, List<CookReceiptResponse> Receipts, int AttemptsLeft, Customers.PaymentCardResponse? Card);
 
-/// <param name="Refunded">Given back to the customer by this cancel or edit (what was paid over the new total); 0 otherwise.</param>
+/// <param name="Refunded">
+/// Goes back to the customer with this cancel or edit: what was paid over the new total, by a receipt confirmed before the
+/// close too; 0 otherwise.
+/// </param>
 public sealed record PlacedOrderResponse(CookOrderDetail Order, long Refunded = 0);
 
 /// <param name="Method">How the money came: <c>cash</c> or <c>card</c> (transfer).</param>
@@ -119,16 +130,19 @@ public sealed record AddressTotal(long AddressId, string Name, int Orders, long 
 /// <param name="Orders">Every order of the menu, cancelled ones included (shown struck through).</param>
 /// <param name="Dishes">Portions per dish over live (not cancelled) orders: the kitchen count.</param>
 /// <param name="Addresses">Live orders and their total per address.</param>
-public sealed record MenuOrdersResponse(List<CookOrderDetail> Orders, List<DishTotal> Dishes, List<AddressTotal> Addresses);
+/// <param name="CanAddOrder">The cook may add a phone order now (<see cref="OrderChangeRules.CookCanAdd"/>): the panel shows the button.</param>
+public sealed record MenuOrdersResponse(List<CookOrderDetail> Orders, List<DishTotal> Dishes, List<AddressTotal> Addresses, bool CanAddOrder = false);
 
 /// <summary>
 /// Live orders of a menu (SPEC "Oshpaz paneli" 5) and phone orders the cook adds, changes or cancels on a customer's
-/// behalf. Every change goes through <see cref="OrderService"/>, under the same rules as the customer's own orders
+/// behalf. Every change goes through <see cref="OrderPlacement"/>, <see cref="OrderChanges"/>,
+/// <see cref="OrderCancellation"/> or <see cref="OrderHandOver"/>, under the same rules as the customer's own orders
 /// (deadline, portion limits, one live order per customer and menu, idempotent client_request_id).
 /// Step 7: a menu past its deadline that the job has not closed yet is closed first (<see cref="DueMenus"/>).
 /// After the close the cook may still add a late phone order (charged at once, the cook gets a
-/// "Qo'shimcha buyurtma" note) or cancel an order (its charge is reversed, the customer is told), and marks orders
-/// paid ("To'landi", one order or every unpaid cash order of an address).
+/// "Qo'shimcha buyurtma" note) or cancel an order (its charge is reversed, the customer is told), for as long as
+/// <see cref="OrderChangeRules"/> allows (then 409 <c>menu_finished</c>), and marks orders paid at any time ("To'landi",
+/// one order or every unpaid cash order of an address).
 /// </summary>
 public static class CookOrderEndpoints
 {
@@ -149,16 +163,17 @@ public static class CookOrderEndpoints
     }
 
     private static async Task<Results<Ok<MenuOrdersResponse>, NotFound>> ListAsync(
-        long id, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken)
+        long id, PreppaDbContext db, CookViewer viewer, TimeProvider time, CancellationToken cancellationToken)
     {
-        if (!await db.DailyMenus.AnyAsync(menu => menu.Id == id, cancellationToken))
+        var menu = await db.DailyMenus.AsNoTracking().FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
+        if (menu is null)
         {
             return TypedResults.NotFound();
         }
 
         var ids = await db.Orders.Where(order => order.MenuId == id).OrderBy(order => order.CreatedAt).ThenBy(order => order.Id)
             .Select(order => order.Id).ToListAsync(cancellationToken);
-        var details = await LoadAsync(db, ids, viewer, cancellationToken);
+        var details = await LoadAsync(db, ids, viewer, time, cancellationToken);
         var live = details.Where(order => order.Status != OrderStatus.Cancelled).ToList();
 
         var dishes = live.SelectMany(order => order.Items)
@@ -184,12 +199,13 @@ public static class CookOrderEndpoints
             addresses.Add(new AddressTotal(0, pickups[0].AddressName ?? "", pickups.Count, pickups.Sum(order => order.Total), Hidden: false, Pickup: true));
         }
 
-        return TypedResults.Ok(new MenuOrdersResponse(details, dishes, addresses));
+        return TypedResults.Ok(new MenuOrdersResponse(details, dishes, addresses, OrderChangeRules.CookCanAdd(menu, time.GetUtcNow())));
     }
 
     private static async Task<Results<Created<PlacedOrderResponse>, Ok<PlacedOrderResponse>, NotFound, ProblemHttpResult>> PlaceAsync(
-        long id, CookPlaceOrderRequest request, ClaimsPrincipal user, PreppaDbContext db, OrderService orders,
-        CookNotifications notifications, DueMenus dueMenus, AfterCommit afterCommit, CookViewer viewer, CancellationToken cancellationToken)
+        long id, CookPlaceOrderRequest request, ClaimsPrincipal user, PreppaDbContext db, OrderPlacement orders,
+        CookNotifications notifications, DueMenus dueMenus, AfterCommit afterCommit, CookViewer viewer, TimeProvider time,
+        CancellationToken cancellationToken)
     {
         // Past the deadline but not closed yet: close it now, so this becomes a late order.
         await dueMenus.CloseIfDueAsync(id, cancellationToken);
@@ -221,7 +237,7 @@ public static class CookOrderEndpoints
         }
 
         afterCommit.Run();
-        var body = new PlacedOrderResponse((await LoadAsync(db, [result.Order!.Id], viewer, cancellationToken)).Single());
+        var body = new PlacedOrderResponse((await LoadAsync(db, [result.Order!.Id], viewer, time, cancellationToken)).Single());
         return result.Created
             ? TypedResults.Created($"/api/cook/orders/{result.Order.Id}", body)
             : TypedResults.Ok(body);
@@ -229,11 +245,12 @@ public static class CookOrderEndpoints
 
     /// <summary>
     /// Changes an order; step 10: also on a closed menu (ledger adjustment of the difference, the delivery fee kept, the
-    /// address locked), and the customer hears old → new from the cook's bot.
+    /// address locked). The customer hears old → new from the cook's bot after the close, and before it when the order was
+    /// paid by a confirmed receipt: with what comes back to them, if the new total is lower.
     /// </summary>
     private static async Task<Results<Ok<PlacedOrderResponse>, NotFound, ProblemHttpResult>> ChangeAsync(
-        long id, CookChangeOrderRequest request, ClaimsPrincipal user, PreppaDbContext db, OrderService orders, BotTexts texts,
-        BotOutbox outbox, DueMenus dueMenus, AfterCommit afterCommit, CookViewer viewer, CancellationToken cancellationToken)
+        long id, CookChangeOrderRequest request, ClaimsPrincipal user, PreppaDbContext db, OrderChanges orders, BotTexts texts,
+        BotOutbox outbox, DueMenus dueMenus, AfterCommit afterCommit, CookViewer viewer, TimeProvider time, CancellationToken cancellationToken)
     {
         if (await db.Orders.Where(order => order.Id == id).Select(order => (long?)order.MenuId).FirstOrDefaultAsync(cancellationToken) is long menuId)
         {
@@ -248,13 +265,14 @@ public static class CookOrderEndpoints
             {
                 Pickup = request.Fulfillment == OrderFulfillment.Pickup,
                 ManualDeliveryFee = request.DeliveryFee,
+                ExpectedVersion = request.ExpectedVersion,
             },
             cancellationToken,
             beforeCommit: async (order, changed, ct) =>
             {
-                if (changed.AfterClose && changed.PreviousTotal != order.Total)
+                if (changed.PreviousTotal is { } previousTotal && previousTotal != order.Total)
                 {
-                    await TellCustomerEditedAsync(db, texts, outbox, order, changed.PreviousTotal!.Value, changed.Refunded, ct);
+                    await TellCustomerEditedAsync(db, texts, outbox, order, previousTotal, changed.Refunded, ct);
                 }
             },
             allowClosedMenu: true,
@@ -265,12 +283,12 @@ public static class CookOrderEndpoints
         }
 
         afterCommit.Run();
-        return TypedResults.Ok(new PlacedOrderResponse((await LoadAsync(db, [id], viewer, cancellationToken)).Single(), result.Refunded));
+        return TypedResults.Ok(new PlacedOrderResponse((await LoadAsync(db, [id], viewer, time, cancellationToken)).Single(), result.Refunded));
     }
 
     private static async Task<Results<Ok<PlacedOrderResponse>, NotFound, ProblemHttpResult>> CancelAsync(
-        long id, ClaimsPrincipal user, HttpContext http, PreppaDbContext db, OrderService orders, BotTexts texts, BotOutbox outbox,
-        DueMenus dueMenus, AfterCommit afterCommit, CookViewer viewer, CancellationToken cancellationToken)
+        long id, ClaimsPrincipal user, HttpContext http, PreppaDbContext db, OrderCancellation orders, BotTexts texts, BotOutbox outbox,
+        DueMenus dueMenus, AfterCommit afterCommit, CookViewer viewer, TimeProvider time, CancellationToken cancellationToken)
     {
         if (await db.Orders.Where(order => order.Id == id).Select(order => (long?)order.MenuId).FirstOrDefaultAsync(cancellationToken) is long menuId)
         {
@@ -297,12 +315,12 @@ public static class CookOrderEndpoints
         }
 
         afterCommit.Run();
-        return TypedResults.Ok(new PlacedOrderResponse((await LoadAsync(db, [id], viewer, cancellationToken)).Single(), result.Refunded));
+        return TypedResults.Ok(new PlacedOrderResponse((await LoadAsync(db, [id], viewer, time, cancellationToken)).Single(), result.Refunded));
     }
 
     /// <summary>"To'landi" for one order: cash or card transfer.</summary>
     private static async Task<Results<Ok<CookOrderDetail>, NotFound, ProblemHttpResult>> MarkPaidAsync(
-        long id, MarkPaidRequest request, HttpContext http, PreppaDbContext db, OrderPayments payments, CookViewer viewer,
+        long id, MarkPaidRequest request, HttpContext http, PreppaDbContext db, OrderPayments payments, CookViewer viewer, TimeProvider time,
         CancellationToken cancellationToken)
     {
         var result = await payments.MarkOrderPaidAsync(id, request.Method, http.GetAuditActor(), cancellationToken);
@@ -311,7 +329,7 @@ public static class CookOrderEndpoints
             return PaymentProblem(error);
         }
 
-        return TypedResults.Ok((await LoadAsync(db, [id], viewer, cancellationToken)).Single());
+        return TypedResults.Ok((await LoadAsync(db, [id], viewer, time, cancellationToken)).Single());
     }
 
     /// <summary>
@@ -319,7 +337,7 @@ public static class CookOrderEndpoints
     /// nothing). 409 <c>order_not_pickup</c> / <c>order_not_preparing</c> (before the close).
     /// </summary>
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> ReadyAsync(
-        long id, PreppaDbContext db, OrderService orders, BotTexts texts, BotOutbox outbox, AfterCommit afterCommit, CancellationToken cancellationToken)
+        long id, PreppaDbContext db, OrderHandOver orders, BotTexts texts, BotOutbox outbox, AfterCommit afterCommit, CancellationToken cancellationToken)
     {
         var result = await orders.MarkReadyAsync(id, cancellationToken, (order, _, ct) => TellCustomerReadyAsync(db, texts, outbox, order, ct));
         if (result.Error is not null)
@@ -333,7 +351,7 @@ public static class CookOrderEndpoints
 
     /// <summary>"Berildi": a pickup or taxi order is handed over. A delivery is marked by the courier's list (409 <c>order_needs_courier</c>).</summary>
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> CompleteAsync(
-        long id, OrderService orders, CancellationToken cancellationToken)
+        long id, OrderHandOver orders, CancellationToken cancellationToken)
     {
         var result = await orders.CompleteAsync(id, cancellationToken);
         return result.Error is not null ? Problem(result) : TypedResults.NoContent();
@@ -392,8 +410,8 @@ public static class CookOrderEndpoints
     };
 
     /// <summary>
-    /// The cook changed an order after the close (step 10, decision 9): the customer hears old → new from the cook's bot,
-    /// if it may message them. Runs in the change transaction.
+    /// The cook changed an order after the close (step 10, decision 9), or one paid by a confirmed receipt before it: the
+    /// customer hears old → new from the cook's bot, if it may message them. Runs in the change transaction.
     /// </summary>
     private static async Task TellCustomerEditedAsync(
         PreppaDbContext db, BotTexts texts, BotOutbox outbox, Order order, long previousTotal, long refunded, CancellationToken cancellationToken)
@@ -472,16 +490,20 @@ public static class CookOrderEndpoints
         OrderError.MenuNotFound or OrderError.OrderNotFound => CookProblems.Problem(StatusCodes.Status404NotFound, "not_found", "Not found."),
         OrderError.InvalidRequest => CookProblems.BadRequest("invalid_request", "Check the lines (1–99 each) and the comment."),
         OrderError.CustomerNotFound => CookProblems.BadRequest("unknown_customer", "Unknown customer."),
+        OrderError.CustomerForgotten => CookProblems.Conflict("customer_forgotten", "The customer's data was erased: their orders are only history."),
         OrderError.AddressNotFound => CookProblems.BadRequest("unknown_address", "Choose one of your active addresses."),
         OrderError.ItemNotOnMenu => CookProblems.BadRequest("item_not_on_menu", "A dish is not on this menu."),
         OrderError.MenuNotOpen => CookProblems.Conflict("menu_not_open", "The menu is not taking orders."),
         OrderError.DeadlinePassed => CookProblems.Conflict("deadline_passed", "The order deadline has passed."),
+        OrderError.MenuFinished => CookProblems.Conflict("menu_finished", "The menu ended too long ago to add or change its orders."),
         OrderError.SoldOut => CookProblems.Conflict(
             "sold_out", "Not enough portions left.", ("menuItemIds", result.SoldOutMenuItemIds), ("soldOutLines", result.SoldOutLines)),
         OrderError.AlreadyOrdered => CookProblems.Conflict(
             "already_ordered", "The customer already has an order for this menu.", ("existingOrderId", result.ExistingOrderId)),
         OrderError.RequestIdInUse => CookProblems.Conflict("request_id_in_use", "This request id belongs to another order."),
         OrderError.OrderNotEditable => CookProblems.Conflict("order_not_editable", "The order can no longer be changed."),
+        OrderError.OrderChanged => CookProblems.Conflict("order_changed", "The order changed since it was opened: load it again."),
+        OrderError.CostChanged => CookProblems.Conflict("cost_changed", "The order costs something else by now: show it and ask again.", ("cost", result.Cost)),
         OrderError.OrderAddressLocked => CookProblems.Conflict("order_address_locked", "After the close the address cannot change."),
         OrderError.ReceiptConfirmed => CookProblems.Conflict("receipt_confirmed", "The cook confirmed the card receipt: ask the cook to change the order."),
         OrderError.OutsideRadius => CookProblems.Conflict("outside_radius", "The address is farther than the cook delivers."),
@@ -500,18 +522,15 @@ public static class CookOrderEndpoints
     /// address (<see cref="CookAddressView"/>) and, as support, masked phones.
     /// </summary>
     internal static async Task<List<CookOrderDetail>> LoadAsync(
-        PreppaDbContext db, List<long> ids, CookViewer viewer, CancellationToken cancellationToken)
+        PreppaDbContext db, List<long> ids, CookViewer viewer, TimeProvider time, CancellationToken cancellationToken)
     {
+        var now = time.GetUtcNow();
         var orders = await db.Orders.AsNoTracking().Where(order => ids.Contains(order.Id))
-            .Join(db.CookCustomers, order => order.CookCustomerId, customer => customer.Id, (order, customer) => new { order, customer.User.FirstName, customer.User.Phone })
+            .Join(db.CookCustomers, order => order.CookCustomerId, customer => customer.Id, (order, customer) => new { order, customer.User.FirstName, customer.User.Phone, IsForgotten = customer.User.DeletedAt != null })
+            .Join(db.DailyMenus, row => row.order.MenuId, menu => menu.Id, (row, menu) => new { row.order, row.FirstName, row.Phone, row.IsForgotten, menu })
             .ToListAsync(cancellationToken);
         var itemsByOrder = await ItemsAsync(db, ids, cancellationToken);
-        var paid = await db.LedgerEntries.AsNoTracking()
-            .Where(entry => entry.OrderId != null && ids.Contains(entry.OrderId.Value)
-                && (entry.Type == LedgerEntryType.Payment || entry.Type == LedgerEntryType.Refund))
-            .GroupBy(entry => entry.OrderId!.Value)
-            .Select(group => new { OrderId = group.Key, Sum = group.Sum(entry => entry.Amount) })
-            .ToDictionaryAsync(row => row.OrderId, row => row.Sum, cancellationToken);
+        var paid = await OrderLedger.PaidByOrderAsync(db.LedgerEntries, ids, cancellationToken);
         var receipts = await db.PaymentReceipts.AsNoTracking().Where(receipt => ids.Contains(receipt.OrderId))
             .GroupBy(receipt => receipt.OrderId)
             .Select(group => group.OrderByDescending(receipt => receipt.Id)
@@ -533,7 +552,7 @@ public static class CookOrderEndpoints
                     row.order.Subtotal, row.order.DeliveryFee, row.order.Discount, row.order.Total, row.order.PaymentMethod,
                     row.order.PaidStatus, row.order.Comment, row.order.CreatedAt, paid.GetValueOrDefault(row.order.Id),
                     receipts.TryGetValue(row.order.Id, out var receipt) ? receipt.Status : null,
-                    // As OrderService.CancelAsync refunds it before the close: confirmed, never written as a payment.
+                    // As OrderCancellation refunds it before the close: confirmed, never written as a payment.
                     receipt is { Status: ReceiptStatus.Confirmed, PaymentId: null, ConfirmedAmount: > 0 } && paid.GetValueOrDefault(row.order.Id) == 0
                         && row.order.Status != OrderStatus.Cancelled
                         ? receipt.ConfirmedAmount.Value
@@ -541,7 +560,9 @@ public static class CookOrderEndpoints
                     row.order.Fulfillment,
                     row.order.DeliveryKm,
                     row.order.CustomerPaysDriver,
-                    row.order.ReadyAt);
+                    row.order.ReadyAt,
+                    !row.IsForgotten && OrderChangeRules.CookCanChange(row.order.Status, row.menu, now),
+                    OrderVersion.Of(row.order, itemsByOrder[row.order.Id].Select(item => (item.MenuItemId, item.Qty))));
             })
             .ToList();
     }

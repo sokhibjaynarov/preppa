@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { CustomerDeliveryTerms } from '../api/customerTypes.ts'
+import type { DeliveryPoint } from '../api/types.ts'
 import { setLanguage } from '../i18n/index.ts'
-import { freeHint, quote, summaryLines } from './terms.ts'
+import { freeHint, kmBetween, quote, summaryLines } from './terms.ts'
 
 type Vector = {
   name: string
@@ -12,8 +13,13 @@ type Vector = {
   expect: { kind: string; fee: number; freeBy?: string; customerPaysDriver?: boolean; taxi?: boolean }
 }
 
-// The same cases as the server's DeliveryRulesTests: the cart shows what the order will cost.
-const vectors = (JSON.parse(readFileSync(join(import.meta.dirname, '../../../../tests/fixtures/delivery-quote.json'), 'utf8')) as { cases: Vector[] }).cases
+type Distance = { name: string; from: DeliveryPoint; to: DeliveryPoint; km: number }
+
+// The same cases as the server's DeliveryRulesTests: the cart and the cook's order form show what the order will cost.
+const { cases: vectors, distances } = JSON.parse(readFileSync(join(import.meta.dirname, '../../../../tests/fixtures/delivery-quote.json'), 'utf8')) as {
+  cases: Vector[]
+  distances: Distance[]
+}
 
 function terms(overrides: Partial<CustomerDeliveryTerms> = {}): CustomerDeliveryTerms {
   return {
@@ -44,6 +50,12 @@ describe('quote (shared vectors with DeliveryRules.Quote)', () => {
   })
 })
 
+describe('kmBetween (shared distances with DeliveryRules.DistanceKm)', () => {
+  it.each(distances.map((distance) => [distance.name, distance] as const))('%s', (_, distance) => {
+    expect(kmBetween(distance.from, distance.to)).toBe(distance.km)
+  })
+})
+
 describe('summaryLines: the plain-language terms (cook preview and customer menu)', () => {
   it('distance with a radius, a portions condition and pickup', () => {
     expect(
@@ -70,6 +82,17 @@ describe('summaryLines: the plain-language terms (cook preview and customer menu
       'Delivery at the taxi fare: you pay the driver.',
       'Pickup available — free.',
     ])
+  })
+
+  it("an amount has the language's own currency", () => {
+    const fixed = terms({ mode: 'fixed', fixedFee: 8000, freeFromSubtotal: 100000, freeWithinKm: 2 })
+    const distance = terms({ mode: 'distance', baseFee: 10000, perKmFee: 2000 })
+    setLanguage('ru')
+    expect(summaryLines(fixed)).toEqual(['Доставка: 8 000 сум.', 'От 100 000 сум или в пределах 2 км — доставка бесплатно.'])
+    expect(summaryLines(distance)).toEqual(['Доставка: 10 000 сум + 2 000 сум за каждый км.'])
+    setLanguage('en')
+    expect(summaryLines(fixed)).toEqual(['Delivery: 8,000 UZS.', 'From 100,000 UZS or within 2 km — free delivery.'])
+    expect(summaryLines(distance)).toEqual(['Delivery: 10,000 UZS + 2,000 UZS per km.'])
   })
 })
 

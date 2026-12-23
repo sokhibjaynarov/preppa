@@ -12,6 +12,14 @@ namespace Preppa.Api.Admin;
 
 public sealed record AdminOrderQuery(string? From, string? To, long? CookId, string? Status, string? Paid, string? AddressKind, int? Page);
 
+/// <summary>Where an order goes, as the list shows it: the kind of its address, or <c>pickup</c> for an order that has none.</summary>
+public enum OrderAddressKind
+{
+    Shared,
+    Personal,
+    Pickup,
+}
+
 /// <summary>
 /// One order row of the platform list. The address comes from the order's snapshot; only a shared address has a name here,
 /// a personal one is just "personal" (SPEC: personal addresses never reach support or the owner). No phone, no address text.
@@ -21,13 +29,13 @@ public sealed record AdminOrderDto(
     string MenuDate,
     long CookId,
     string CookName,
-    string AddressKind,
+    OrderAddressKind AddressKind,
     string? AddressName,
     string CustomerName,
     long Total,
-    string Status,
-    string PaidStatus,
-    string PaymentMethod);
+    OrderStatus Status,
+    PaidStatus PaidStatus,
+    OrderPaymentMethod PaymentMethod);
 
 /// <summary><c>Total</c> counts the matched orders, <c>Sum</c> is their GMV (cancelled orders excluded).</summary>
 public sealed record AdminOrderPage(IReadOnlyList<AdminOrderDto> Items, int Total, long Sum);
@@ -37,6 +45,8 @@ public static class AdminOrderEndpoints
 {
     public const int PageSize = 50;
     public const int MaxDays = 92;
+
+    private const string PickupKind = "pickup";
 
     private static readonly string[] Filters = [TenantFilter.Name];
 
@@ -59,12 +69,6 @@ public static class AdminOrderEndpoints
     {
         ["shared"] = AddressKind.Shared,
         ["personal"] = AddressKind.Personal,
-    };
-
-    private static readonly Dictionary<OrderPaymentMethod, string> Methods = new()
-    {
-        [OrderPaymentMethod.Cash] = "cash",
-        [OrderPaymentMethod.Card] = "card",
     };
 
     public static IEndpointRouteBuilder MapAdminOrderEndpoints(this IEndpointRouteBuilder endpoints)
@@ -102,7 +106,9 @@ public static class AdminOrderEndpoints
 
         var status = ParseChoice(query.Status, "status", Statuses, errors);
         var paid = ParseChoice(query.Paid, "paid", PaidStatuses, errors);
-        var kind = ParseChoice(query.AddressKind, "addressKind", Kinds, errors);
+        // "pickup" is not a kind of address: such an order has none (its snapshot holds the cook's pickup place).
+        var pickupOnly = query.AddressKind == PickupKind;
+        var kind = pickupOnly ? null : ParseChoice(query.AddressKind, "addressKind", Kinds, errors);
         if (query.Page is < 1)
         {
             errors["page"] = ["page must be 1 or more."];
@@ -133,6 +139,11 @@ public static class AdminOrderEndpoints
             rows = rows.Where(order => order.PaidStatus == wantedPaid);
         }
 
+        if (pickupOnly)
+        {
+            rows = rows.Where(order => order.Fulfillment == OrderFulfillment.Pickup);
+        }
+
         if (kind is { } wantedKind)
         {
             // The kind of an address never changes, so the live row answers the filter; what is shown comes from the snapshot.
@@ -154,6 +165,7 @@ public static class AdminOrderEndpoints
                 order.CookId,
                 CookName = cooks.Where(cook => cook.Id == order.CookId).Select(cook => cook.DisplayName).First(),
                 order.AddressSnapshot,
+                order.Fulfillment,
                 CustomerName = profiles.Where(profile => profile.Id == order.CookCustomerId).Select(profile => profile.User.FirstName).First(),
                 order.Total,
                 order.Status,
@@ -167,19 +179,20 @@ public static class AdminOrderEndpoints
         var items = raw.Select(row =>
         {
             var snapshot = AddressSnapshot.Parse(row.AddressSnapshot);
-            var shared = snapshot.Kind == AddressKind.Shared;
+            var pickup = row.Fulfillment == OrderFulfillment.Pickup;
+            var shared = !pickup && snapshot.Kind == AddressKind.Shared;
             return new AdminOrderDto(
                 row.Id,
                 row.MenuDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 row.CookId,
                 row.CookName,
-                shared ? "shared" : "personal",
+                pickup ? OrderAddressKind.Pickup : shared ? OrderAddressKind.Shared : OrderAddressKind.Personal,
                 shared ? snapshot.Name : null,
                 row.CustomerName,
                 row.Total,
-                Statuses.First(pair => pair.Value == row.Status).Key,
-                PaidStatuses.First(pair => pair.Value == row.PaidStatus).Key,
-                Methods[row.PaymentMethod]);
+                row.Status,
+                row.PaidStatus,
+                row.PaymentMethod);
         }).ToList();
         return TypedResults.Ok(new AdminOrderPage(items, total, sum));
     }

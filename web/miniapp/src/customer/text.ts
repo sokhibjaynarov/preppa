@@ -7,6 +7,7 @@ import { errorText } from '../ui/helpers.ts'
 const customerCodes: Partial<Record<string, MessageKey>> = {
   already_ordered: 'custCode_already_ordered',
   unknown_address: 'code_address_required',
+  delivery_point_required: 'custNeedsPoint',
 }
 
 export function customerErrorText(error: unknown): string {

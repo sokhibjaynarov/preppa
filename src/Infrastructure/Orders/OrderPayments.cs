@@ -38,7 +38,7 @@ public sealed record PaymentResult(IReadOnlyList<long> PaidOrderIds, PaymentErro
 /// paid, an <c>audit_log</c> row (the <see cref="AuditActor"/>: the cook, or an owner acting as the cook) and a
 /// <c>payment_marked</c> event. Only orders of a closed or delivered menu: before the close there is no charge yet. A
 /// paid order is skipped, so pressing twice creates no second payment (the order row is locked FOR UPDATE). Step 10: a
-/// partly paid order is paid only what is left (from the ledger). Lock order as in <see cref="OrderService"/>: the customers (<see cref="CustomerLock"/>), menu FOR SHARE,
+/// partly paid order is paid only what is left (from the ledger). Lock order as in <see cref="OrderLocks"/>: the customers (<see cref="CustomerLock"/>), menu FOR SHARE,
 /// then orders FOR UPDATE in id order.
 /// </summary>
 public sealed class OrderPayments(PreppaDbContext db, TimeProvider clock)
@@ -123,12 +123,7 @@ public sealed class OrderPayments(PreppaDbContext db, TimeProvider clock)
         }
 
         // Step 10: an order may already be paid in part (a payment by total amount); "To'landi" pays what is left.
-        var paidSoFar = await db.LedgerEntries
-            .Where(entry => entry.OrderId != null && ids.Contains(entry.OrderId.Value)
-                && (entry.Type == LedgerEntryType.Payment || entry.Type == LedgerEntryType.Refund))
-            .GroupBy(entry => entry.OrderId!.Value)
-            .Select(group => new { OrderId = group.Key, Sum = group.Sum(entry => entry.Amount) })
-            .ToDictionaryAsync(row => row.OrderId, row => row.Sum, cancellationToken);
+        var paidSoFar = await OrderLedger.PaidByOrderAsync(db.LedgerEntries, ids, cancellationToken);
 
         var paid = new List<long>();
         foreach (var order in orders)

@@ -47,7 +47,8 @@ public static class MessageTemplateEndpoints
         return endpoints;
     }
 
-    private static async Task<IResult> ListAsync(string? prefix, string? lang, PreppaDbContext db, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<MessageTemplateList>, ValidationProblem>> ListAsync(
+        string? prefix, string? lang, PreppaDbContext db, CancellationToken cancellationToken)
     {
         Language? language = null;
         if (!string.IsNullOrEmpty(lang))
@@ -77,7 +78,7 @@ public static class MessageTemplateEndpoints
         return TypedResults.Ok(new MessageTemplateList(rows.Select(row => MessageTemplateDto.Of(row.Key, row.Lang, row.Text)).ToList()));
     }
 
-    private static async Task<IResult> UpdateAsync(
+    private static async Task<Results<Ok<MessageTemplateDto>, NotFound, ValidationProblem>> UpdateAsync(
         MessageTemplateRequest request, ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
@@ -135,7 +136,7 @@ public static class MessageTemplateEndpoints
     }
 
     /// <summary>"Standartga qaytarish": the shared text goes back to the code catalog's text (no catalog entry: 404).</summary>
-    private static async Task<IResult> ResetAsync(
+    private static async Task<Results<Ok<MessageTemplateDto>, NotFound, ValidationProblem>> ResetAsync(
         MessageTemplateRequest request, ClaimsPrincipal user, PreppaDbContext db, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();

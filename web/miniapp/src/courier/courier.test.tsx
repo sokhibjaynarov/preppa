@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, NetworkError } from '../api/client.ts'
@@ -46,11 +46,14 @@ function page(overrides: Partial<CourierPageData> = {}): CourierPageData {
 
 function renderPage(api: ApiClient) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-  return render(
+  const view = render(
     <QueryClientProvider client={client}>
       <CourierPage api={api} />
     </QueryClientProvider>,
   )
+  /** A background refresh, as when the courier comes back from the navigator. */
+  const refresh = () => act(() => client.refetchQueries({ queryKey: ['courier', 'page'] }))
+  return { ...view, refresh }
 }
 
 const stop = (name: RegExp) => screen.getByRole('region', { name })
@@ -166,6 +169,33 @@ describe('courier page', () => {
     expect(second!.body.clientRequestId).toBe(first!.body.clientRequestId)
   })
 
+  it.each(['', 'abc', '0', '-5'])('cash: an amount that is none (%j) is told under its field, and nothing is sent', async (typed) => {
+    const { api, calls } = fakeApi({ 'GET /api/courier/page': page(), 'GET /api/maps/config': { styleUrl: null } })
+    renderPage(api)
+    const amount = await screen.findByLabelText('Dilnoza: olingan summa')
+
+    await userEvent.clear(amount)
+    if (typed) await userEvent.type(amount, typed)
+    await userEvent.click(screen.getByRole('button', { name: 'Naqd oldim: Dilnoza' }))
+
+    expect(amount).toHaveAccessibleDescription("Summa 0 dan katta butun son bo'lsin")
+    expect(amount).toBeInvalid()
+    expect(amount).toHaveFocus()
+    expect(calls.filter((call) => call.method === 'POST')).toEqual([])
+  })
+
+  it('cash: an amount typed with a thousands separator', async () => {
+    const { api, calls } = fakeApi({ 'GET /api/courier/page': page(), 'GET /api/maps/config': { styleUrl: null }, 'POST /api/courier/cash': page() })
+    renderPage(api)
+    const amount = await screen.findByLabelText('Dilnoza: olingan summa')
+
+    await userEvent.clear(amount)
+    await userEvent.type(amount, '25.000')
+    await userEvent.click(screen.getByRole('button', { name: 'Naqd oldim: Dilnoza' }))
+
+    await waitFor(() => expect(calls.at(-1)).toMatchObject({ path: '/api/courier/cash', body: { orderId: 101, amount: 25_000 } }))
+  })
+
   it('a refusal is shown in words', async () => {
     const { api } = fakeApi({
       'GET /api/courier/page': page(),
@@ -178,6 +208,57 @@ describe('courier page', () => {
     await userEvent.click(within(itPark).getByRole('button', { name: 'Naqd oldim: Dilnoza' }))
 
     expect(await within(itPark).findByText("Summa qoldiqdan ko'p")).toBeInTheDocument()
+  })
+
+  describe('an action the server did not do', () => {
+    /** `now`: the page as it is by the time the courier presses "Naqd oldim"; the first press gets `failure`. */
+    const press = async (now: CourierPageData, failure: Error) => {
+      let pressed = false
+      const { api, calls } = fakeApi({
+        'GET /api/courier/page': () => (pressed ? now : page()),
+        'GET /api/maps/config': { styleUrl: null },
+        'POST /api/courier/cash': () => {
+          if (pressed) return now
+          pressed = true
+          throw failure
+        },
+      })
+      renderPage(api)
+      await screen.findByRole('region', { name: /1\. IT Park/ })
+      const take = () => userEvent.click(screen.getByRole('button', { name: 'Naqd oldim: Dilnoza' }))
+      await take()
+      const pageReads = () => calls.filter((call) => call.path === '/api/courier/page').length
+      const sums = () => calls.filter((call) => call.path === '/api/courier/cash').map((call) => (call.body as { amount: number }).amount)
+      return { take, pageReads, sums }
+    }
+    const [itPark, bobur] = page().stops as [CourierPageData['stops'][number], CourierPageData['stops'][number]]
+    const lowered = page({ stops: [{ ...itPark, cash: 20_000, orders: [{ ...itPark.orders[0]!, remaining: 20_000 }] }, bobur] })
+
+    it('because the cook changed the order meanwhile: what is left now is on the page, and the refused sum is not offered again', async () => {
+      const { take, sums } = await press(lowered, new ApiError(409, { code: 'courier_cash_exceeds_remaining', remaining: 20_000 }))
+
+      expect(await screen.findByText("Olinadigan naqd: 20 000 so'm")).toBeInTheDocument()
+      expect(within(stop(/1\. IT Park/)).getByRole('alert')).toHaveTextContent("Summa qoldiqdan ko'p")
+      expect(screen.getByLabelText('Dilnoza: olingan summa')).toHaveValue('20 000')
+      expect(screen.queryByRole('button', { name: 'Qaytadan urinish' })).not.toBeInTheDocument()
+
+      await take()
+      expect(sums()).toEqual([35_000, 20_000])
+    })
+
+    it('because the order is cancelled, and its stop is gone with it: the reason stays on the page', async () => {
+      await press(page({ stops: [bobur] }), new ApiError(409, { code: 'courier_nothing_owed' }))
+
+      await waitFor(() => expect(screen.queryByRole('region', { name: /IT Park/ })).not.toBeInTheDocument())
+      expect(screen.getByRole('alert')).toHaveTextContent("Bu buyurtma uchun olinadigan pul qolmagan")
+    })
+
+    it.each([['no answer', new NetworkError()], ['a server error', new ApiError(500, {})]])('%s: the same request can be sent again', async (_, failure) => {
+      const { pageReads } = await press(page(), failure)
+
+      expect(await screen.findByRole('button', { name: 'Qaytadan urinish' })).toBeInTheDocument()
+      expect(pageReads()).toBe(1)
+    })
   })
 
   it('"Manzildagi hammasini oldim": the full amount left on every cash order of the stop, one request id each, kept on a retry', async () => {
@@ -216,6 +297,203 @@ describe('courier page', () => {
     expect(sent[2]!.clientRequestId).toBe(sent[0]!.clientRequestId)
     expect(sent[3]!.clientRequestId).toBe(sent[1]!.clientRequestId)
     expect(sent[0]!.clientRequestId).not.toBe(sent[1]!.clientRequestId)
+  })
+
+  describe('cash taken in parts', () => {
+    const withOrder = (change: Partial<CourierPageData['stops'][number]['orders'][number]>) => {
+      const next = page()
+      Object.assign(next.stops[0]!.orders[0]!, { remaining: 60_000 }, change)
+      return next
+    }
+    const amountOf = () => within(stop(/1\. IT Park/)).getByLabelText('Dilnoza: olingan summa')
+    const take = async (sum?: string) => {
+      if (sum) {
+        await userEvent.clear(amountOf())
+        await userEvent.type(amountOf(), sum)
+      }
+      await userEvent.click(screen.getByRole('button', { name: 'Naqd oldim: Dilnoza' }))
+    }
+    const idsOf = (calls: { path: string; body?: unknown }[]) =>
+      calls.filter((call) => call.path === '/api/courier/cash').map((call) => (call.body as { clientRequestId: string }).clientRequestId)
+
+    it('the next part of the same sum is a new request once the cook confirmed the first one', async () => {
+      let shown = withOrder({})
+      const { api, calls } = fakeApi({
+        'GET /api/courier/page': () => shown,
+        'GET /api/maps/config': { styleUrl: null },
+        'POST /api/courier/cash': () => (shown = withOrder({ remaining: shown.stops[0]!.orders[0]!.remaining, marked: 30_000 })),
+      })
+      const { refresh } = renderPage(api)
+      await screen.findByRole('region', { name: /1\. IT Park/ })
+
+      await take('30000')
+      await screen.findByText("Siz belgilagan: 30 000 so'm (tasdiqlanmagan)")
+      shown = withOrder({ remaining: 30_000 })
+      await refresh()
+      await take()
+      await waitFor(() => expect(idsOf(calls)).toHaveLength(2))
+
+      // The order grew by the same sum after both parts were confirmed.
+      shown = withOrder({ remaining: 30_000 })
+      await refresh()
+      await take()
+      await waitFor(() => expect(idsOf(calls)).toHaveLength(3))
+
+      expect(new Set(idsOf(calls)).size).toBe(3)
+    })
+
+    it('pressed again after a lost answer it is still the same request, not a second payment', async () => {
+      let lost = false
+      const { api, calls } = fakeApi({
+        'GET /api/courier/page': withOrder({}),
+        'GET /api/maps/config': { styleUrl: null },
+        'POST /api/courier/cash': () => {
+          if (lost) return withOrder({ marked: 30_000 })
+          lost = true
+          throw new NetworkError()
+        },
+      })
+      renderPage(api)
+      await screen.findByRole('region', { name: /1\. IT Park/ })
+
+      await take('30000')
+      await screen.findByRole('button', { name: 'Qaytadan urinish' })
+      await take()
+
+      await screen.findByText("Siz belgilagan: 30 000 so'm (tasdiqlanmagan)")
+      expect(idsOf(calls)).toHaveLength(2)
+      expect(new Set(idsOf(calls)).size).toBe(1)
+    })
+
+    it('a part whose answer was lost, confirmed meanwhile: the next part of the same sum is a new request', async () => {
+      let shown = withOrder({})
+      const { api, calls } = fakeApi({
+        'GET /api/courier/page': () => shown,
+        'GET /api/maps/config': { styleUrl: null },
+        'POST /api/courier/cash': () => {
+          throw new NetworkError()
+        },
+      })
+      const { refresh } = renderPage(api)
+      await screen.findByRole('region', { name: /1\. IT Park/ })
+
+      await take('30000')
+      await screen.findByRole('button', { name: 'Qaytadan urinish' })
+      shown = withOrder({ remaining: 30_000 })
+      await refresh()
+      await take()
+
+      await waitFor(() => expect(idsOf(calls)).toHaveLength(2))
+      expect(new Set(idsOf(calls)).size).toBe(2)
+    })
+
+    it('the field shows what is left, not the part typed before the cook confirmed it', async () => {
+      let shown = withOrder({})
+      const { api } = fakeApi({
+        'GET /api/courier/page': () => shown,
+        'GET /api/maps/config': { styleUrl: null },
+        'POST /api/courier/cash': () => (shown = withOrder({ marked: 20_000 })),
+      })
+      const { refresh } = renderPage(api)
+      await screen.findByRole('region', { name: /1\. IT Park/ })
+
+      await take('20000')
+      await waitFor(() => expect(amountOf()).toHaveValue('20 000'))
+      shown = withOrder({ remaining: 40_000 })
+      await refresh()
+
+      await waitFor(() => expect(amountOf()).toHaveValue('40 000'))
+    })
+  })
+
+  describe('a background refresh', () => {
+    const offline = () => {
+      throw new NetworkError()
+    }
+    const withOrder = (change: Partial<CourierPageData['stops'][number]['orders'][number]>) => {
+      const next = page()
+      Object.assign(next.stops[0]!.orders[0]!, change)
+      return next
+    }
+    const amountOf = () => within(stop(/1\. IT Park/)).getByLabelText('Dilnoza: olingan summa')
+
+    it('that fails keeps the stops, the phone and the typed amount, and says so with a retry', async () => {
+      let answer: () => CourierPageData = page
+      const { api } = fakeApi({ 'GET /api/courier/page': () => answer(), 'GET /api/maps/config': { styleUrl: null } })
+      const { refresh } = renderPage(api)
+      await screen.findByRole('region', { name: /1\. IT Park/ })
+      await userEvent.clear(amountOf())
+      await userEvent.type(amountOf(), '20000')
+
+      answer = offline
+      await refresh()
+
+      expect(await screen.findByText("Ma'lumot yangilanmadi")).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(within(stop(/1\. IT Park/)).getByRole('link', { name: /Kotiba Zuhra/ })).toBeInTheDocument()
+      expect(amountOf()).toHaveValue('20000')
+
+      // The cook changed the order meanwhile: the money already counted stays as typed.
+      answer = () => withOrder({ remaining: 40_000 })
+      await userEvent.click(screen.getByRole('button', { name: 'Qaytadan urinish' }))
+      await waitFor(() => expect(screen.queryByText("Ma'lumot yangilanmadi")).not.toBeInTheDocument())
+      expect(amountOf()).toHaveValue('20000')
+    })
+
+    it('updates an amount nobody typed', async () => {
+      let answer: () => CourierPageData = page
+      const { api } = fakeApi({ 'GET /api/courier/page': () => answer(), 'GET /api/maps/config': { styleUrl: null } })
+      const { refresh } = renderPage(api)
+      await screen.findByRole('region', { name: /1\. IT Park/ })
+      expect(amountOf()).toHaveValue('35 000')
+
+      answer = () => withOrder({ remaining: 40_000 })
+      await refresh()
+
+      await waitFor(() => expect(amountOf()).toHaveValue('40 000'))
+    })
+
+    it('shows the amount the server marked once it did', async () => {
+      const { api } = fakeApi({
+        'GET /api/courier/page': page(),
+        'GET /api/maps/config': { styleUrl: null },
+        'POST /api/courier/cash': withOrder({ marked: 20_000 }),
+      })
+      renderPage(api)
+      await screen.findByRole('region', { name: /1\. IT Park/ })
+      await userEvent.clear(amountOf())
+      await userEvent.type(amountOf(), '20000')
+      await userEvent.click(screen.getByRole('button', { name: 'Naqd oldim: Dilnoza' }))
+
+      await waitFor(() => expect(amountOf()).toHaveValue('20 000'))
+    })
+
+    it('that fails before anything was loaded: the error screen with a retry', async () => {
+      let answer: () => CourierPageData = offline
+      const { api } = fakeApi({ 'GET /api/courier/page': () => answer(), 'GET /api/maps/config': { styleUrl: null } })
+      renderPage(api)
+
+      await screen.findByRole('alert', {}, { timeout: 5000 })
+      answer = page
+      await userEvent.click(screen.getByRole('button', { name: 'Qaytadan urinish' }))
+      expect(await screen.findByRole('region', { name: /1\. IT Park/ })).toBeInTheDocument()
+    }, 10_000)
+
+    it('that finds the link closed takes the page away', async () => {
+      let answer: () => CourierPageData = page
+      const { api } = fakeApi({ 'GET /api/courier/page': () => answer(), 'GET /api/maps/config': { styleUrl: null } })
+      const { refresh } = renderPage(api)
+      await screen.findByRole('region', { name: /1\. IT Park/ })
+
+      answer = () => {
+        throw new ApiError(404, { code: 'courier_link_unavailable' })
+      }
+      await refresh()
+
+      expect(await screen.findByText("Havola amal qilmaydi, oshpazdan yangisini so'rang")).toBeInTheDocument()
+      expect(screen.queryByRole('link')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    })
   })
 
   describe('language switcher', () => {

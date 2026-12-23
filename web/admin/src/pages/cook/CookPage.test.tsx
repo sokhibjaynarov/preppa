@@ -76,7 +76,7 @@ describe('CookPage', () => {
     expect(await within(panel).findByText('Palov')).toBeInTheDocument()
   })
 
-  it('saves the owner’s edit with every field in the PUT body', async () => {
+  it('saves only the fields the owner changed', async () => {
     const saved = cookDetail({ status: 'active', planId: 2, planName: 'Pro', source: 'tanish', notes: 'Yangi izoh' })
     const { calls } = mockApi(
       cookRoutes(cookDetail(), [{ method: 'PUT', path: '/api/admin/cooks/5', respond: () => json(saved) }]),
@@ -94,12 +94,40 @@ describe('CookPage', () => {
 
     await waitFor(() => expect(calls.some((call) => call.method === 'PUT')).toBe(true))
     expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
-      status: 'trial',
-      planId: 1,
       source: 'tanish',
       notes: 'Yangi izoh',
     })
     expect(await screen.findByText(t('status.active'))).toBeInTheDocument()
+  })
+
+  it('keeps what is typed while the save is on its way, and the next save sends it', async () => {
+    let cook = cookDetail()
+    let answer: (response: Response) => void = () => {}
+    const { calls } = mockApi(
+      cookRoutes(cook, [
+        { path: '/api/admin/cooks/5', respond: () => json(cook) },
+        { method: 'PUT', path: '/api/admin/cooks/5', respond: () => new Promise<Response>((resolve) => (answer = resolve)) },
+      ]),
+    )
+    renderApp('/cooks/5', 'owner')
+    const form = within(await screen.findByRole('form', { name: t('cook.edit.title') }))
+    const source = form.getByRole('textbox', { name: new RegExp(t('cook.edit.source')) })
+    const notes = form.getByRole('textbox', { name: new RegExp(t('cook.edit.notes')) })
+    const puts = () => calls.filter((call) => call.method === 'PUT').map((call) => call.body)
+
+    fireEvent.change(source, { target: { value: 'tanish' } })
+    fireEvent.change(notes, { target: { value: 'Tushlik 12:30 da' } })
+    fireEvent.click(form.getByRole('button', { name: t('cook.edit.save') }))
+    await waitFor(() => expect(puts()).toEqual([{ source: 'tanish', notes: 'Tushlik 12:30 da' }]))
+    fireEvent.change(notes, { target: { value: 'Tushlik 12:30 da, juma kuni yo‘q' } })
+    cook = cookDetail({ source: 'tanish', notes: 'Tushlik 12:30 da' })
+    answer(json(cook))
+    await screen.findByText(t('cook.edit.saved'))
+
+    expect(source).toHaveValue('tanish')
+    expect(notes).toHaveValue('Tushlik 12:30 da, juma kuni yo‘q')
+    fireEvent.click(form.getByRole('button', { name: t('cook.edit.save') }))
+    await waitFor(() => expect(puts().at(1)).toEqual({ notes: 'Tushlik 12:30 da, juma kuni yo‘q' }))
   })
 
   it('sends null for an emptied source and notes', async () => {
@@ -121,8 +149,6 @@ describe('CookPage', () => {
 
     await waitFor(() =>
       expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
-        status: 'trial',
-        planId: 1,
         source: null,
         notes: null,
       }),
@@ -148,7 +174,7 @@ describe('CookPage', () => {
     fireEvent.click(within(form).getByRole('button', { name: t('cook.edit.save') }))
 
     expect(await within(form).findByText(t('cook.edit.invalid'))).toBeInTheDocument()
-    expect(within(form).getByText('Lowercase letters, digits and _ only, up to 32.')).toBeInTheDocument()
+    expect(within(form).getByText(t('common.serverRejected', { detail: 'Lowercase letters, digits and _ only, up to 32.' }))).toBeInTheDocument()
   })
 
   it('extends the trial for the owner', async () => {
@@ -167,7 +193,7 @@ describe('CookPage', () => {
     fireEvent.click(within(form).getByRole('button', { name: t('cook.trial.submit') }))
 
     await waitFor(() =>
-      expect(calls.find((call) => call.url === '/api/admin/cooks/5/extend-trial')?.body).toEqual({ days: 7 }),
+      expect(calls.find((call) => call.url === '/api/admin/cooks/5/extend-trial')?.body).toEqual({ days: 7, expectedTrialEndsAt: '2026-12-10T19:00:00Z' }),
     )
   })
 

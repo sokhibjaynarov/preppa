@@ -98,12 +98,15 @@ export type MenuItem = {
   /** A sold-out set: 'set' or the name of the dish that ran out. */
   soldOutReason?: string | null
   /** Cook bonuses on this row, in the cook's order (an older API sends none). */
-  bonuses?: MenuBonus[]
-  /** The row can no longer be sold: its dish or set is archived, or its set holds an archived dish (the publish check's rule). */
+  bonuses?: MenuBonus[] | null
+  /** Its dish or set is archived (the publish will leave the row out), or its set holds an archived dish. Never on a published menu. */
   archived?: boolean
 }
 
-export type MenuPost = { groupId: number; title: string; status: MenuPostStatus; error: string | null }
+export type MenuPostReason = 'deadline' | 'forbidden' | 'not_found' | 'upgraded' | 'no_answer' | 'technical'
+
+/** `error` is Telegram's own English: the screen says `reason` (an older API sends none). */
+export type MenuPost = { groupId: number; title: string; status: MenuPostStatus; error: string | null; reason?: MenuPostReason | null }
 
 export type Menu = {
   id: number
@@ -247,6 +250,8 @@ export type CookCustomerRow = Customer & {
   /** Orders that were not cancelled, and the menu date (`yyyy-MM-dd`) of the latest one. */
   orderCount: number
   lastOrderDate: string | null
+  /** Of them on a menu that is still open: charged only when it closes. An older API does not send it. */
+  waitingOrders?: number
 }
 
 export type UnpaidOrder = { orderId: number; menuId: number; menuDate: string; total: number; paid: number; remaining: number }
@@ -266,16 +271,27 @@ export type CustomerDebtDetail = {
   addressName: string | null
   orderCount: number
   lastOrderDate: string | null
+  /** As in `CookCustomerRow`. */
+  waitingOrders?: number
   unpaidOrders: UnpaidOrder[]
   payments: CustomerPayment[]
   addresses: PersonalAddress[]
+  /** Cash couriers took from them and the cook has not confirmed yet, still in `debt`. An older API sends neither of the two. */
+  pendingCourierCash?: number
+  /** The same by menu, the oldest first: the menu's courier screen confirms it. */
+  pendingCourierMenus?: { menuId: number; menuDate: string; amount: number }[]
+  /**
+   * Card receipts the cook has not decided on, the oldest first, also of a menu still open: the order's receipt screen
+   * decides. `remaining` is what is left on the order, 0 when it was paid another way. An older API does not send them.
+   */
+  pendingReceipts?: { orderId: number; menuId: number; menuDate: string; remaining: number }[]
 }
 
 export type PaymentRequest = { clientRequestId: string; amount: number; method: 'cash' | 'card'; note: string | null }
 
 export type PaymentAllocation = { orderId: number; menuDate: string; amount: number; settles: boolean; remaining: number }
 
-export type PaymentRecorded = { paymentId: number; amount: number; method: 'cash' | 'card'; allocations: PaymentAllocation[]; debt: number }
+export type PaymentRecorded = { paymentId: number; amount: number; method: CustomerPayment['method']; allocations: PaymentAllocation[]; debt: number }
 
 export type PaymentMethod = 'cash' | 'card'
 export type OrderStatus = 'accepted' | 'preparing' | 'on_the_way' | 'delivered' | 'cancelled'
@@ -291,7 +307,7 @@ export type OrderItem = {
   /** A set line's composition; null on a dish line. */
   components?: SetComponent[] | null
   /** Cook bonuses: the order's copy, one each per portion. */
-  bonuses?: string[]
+  bonuses?: string[] | null
 }
 
 export type Order = {
@@ -329,6 +345,10 @@ export type Order = {
   customerPaysDriver: boolean
   /** When the cook said a pickup order is ready (the bot told the customer). */
   readyAt: string | null
+  /** False: the server takes no change or cancel any more (delivered, or the menu ended over a week ago). */
+  canChange?: boolean
+  /** Changes with everything an edit can change; an edit sends back the one its form was opened with (409 `order_changed`). */
+  version?: string | null
 }
 
 export type ReceiptStatus = 'pending' | 'confirmed' | 'rejected'
@@ -365,6 +385,8 @@ export type MenuOrders = {
   dishes: { menuItemId: number; name: string; qty: number }[]
   /** Shared addresses by name, then personal ones ("Aziza (Uy)"); a hidden personal one is the customer's name only. */
   addresses: { addressId: number; name: string; orders: number; total: number; hidden?: boolean; pickup?: boolean }[]
+  /** False: the server takes no new order for this menu, not even a late phone order. */
+  canAddOrder?: boolean
 }
 
 export type Today = {
@@ -475,7 +497,7 @@ export type SummaryOrder = {
   /** Step 19: a taxi order is marked on its stop; pickup orders are in `MenuSummary.pickup`. */
   fulfillment?: OrderFulfillment
   /** Cook bonuses to pack with this order. */
-  bonuses?: BonusCount[]
+  bonuses?: BonusCount[] | null
 }
 
 /** One stop of the delivery list, from the orders' address copies: shared by name, then personal by customer. */
@@ -506,7 +528,7 @@ export type MenuSummary = {
   /** Step 19: pickup orders, packed apart (no delivery stop). */
   pickup?: SummaryOrder[]
   /** Cook bonuses to pack over every live order. */
-  bonuses?: BonusCount[]
+  bonuses?: BonusCount[] | null
 }
 
 export type MarkedPaid = { paidOrderIds: number[] }

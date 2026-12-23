@@ -5,6 +5,7 @@ import { BonusNote } from '../ui/bonus.tsx'
 import { t } from '../i18n/index.ts'
 import { StatusPill } from '../ui/display.tsx'
 import { Icon } from '../ui/Icon.tsx'
+import { Photo } from '../ui/Photo.tsx'
 import { Stepper } from './DishCard.tsx'
 import { componentChip, setPhoto, soldOutText } from './setText.ts'
 
@@ -34,9 +35,9 @@ export function SetCard({ item, qty, max, readOnly, onChange, onOpen }: Props) {
   }
 
   return (
-    <li className="overflow-hidden rounded-card border-2 border-tg-button/25 bg-tg-section data-sold-out:opacity-60" data-sold-out={soldOut || undefined}>
+    <li className="group overflow-hidden rounded-card border-2 border-tg-button/25 bg-tg-section" data-sold-out={soldOut || undefined}>
       <div className="relative">
-        {photo && <img src={photo} alt="" width={800} height={450} loading="lazy" decoding="async" className="h-35 w-full object-cover" />}
+        {photo && <Photo name={item.name} url={photo} width={800} height={450} className="h-35 w-full text-4xl" photo="group-data-sold-out:opacity-50" />}
         {saving > 0 && !soldOut && (
           <span
             className={`${photo ? 'absolute top-2 left-2' : 'mx-3.5 mt-3'} inline-flex rounded-full bg-success px-2.5 py-0.5 text-xs font-bold text-tg-bg`}
@@ -46,7 +47,7 @@ export function SetCard({ item, qty, max, readOnly, onChange, onOpen }: Props) {
         )}
       </div>
       <div className="p-3.5">
-        <h3 className="text-base leading-snug font-bold break-words">{item.name}</h3>
+        <h3 className="text-base leading-snug font-bold">{item.name}</h3>
         {item.description && <p className="mt-0.5 text-[13px] leading-snug text-tg-hint">{item.description}</p>}
         <ul className="mt-1.5 flex flex-wrap gap-1.5" aria-label={t('custSetComposition')}>
           {(item.components ?? []).map((component) => (
@@ -56,18 +57,18 @@ export function SetCard({ item, qty, max, readOnly, onChange, onOpen }: Props) {
           ))}
         </ul>
         <div className="mt-2 flex items-end gap-3">
-          <div className="min-w-0 flex-1 break-words">
+          <div className="min-w-0 flex-1">
             <p>
               <strong>{t('sum', { sum: money(item.price) })}</strong>
               {saving > 0 && item.separateSum && (
                 <>
                   {' '}
-                  <s className="text-[13px] text-tg-hint">{t('sum', { sum: money(item.separateSum) })}</s>
+                  <s className="text-[13px] whitespace-nowrap">{t('sum', { sum: money(item.separateSum) })}</s>
                 </>
               )}
             </p>
             <BonusNote names={item.bonuses} />
-            {!soldOut && item.remaining !== null && <p className="text-[13px] text-tg-hint">{t('custLeftCount', { count: String(item.remaining) })}</p>}
+            {!soldOut && item.remaining !== null && <p className="text-[13px]">{t('custLeftCount', { count: String(item.remaining) })}</p>}
             {soldOut && <p className="text-[13px] font-semibold text-tg-danger">{soldOutText(item)}</p>}
           </div>
           {soldOut ? (

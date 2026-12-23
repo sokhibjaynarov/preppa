@@ -41,6 +41,26 @@ public sealed class DeliveryTermsEndpointsTests(ApiPostgresFixture fixture)
         Assert.True((await api.GetAsync<JsonObject>("/api/cook/start"))["deliveryConfigured"]!.GetValue<bool>());
     }
 
+    [Theory]
+    [InlineData("free", DeliveryMode.Free, 0)]
+    [InlineData("fixed", DeliveryMode.Fixed, 12_000)]
+    [InlineData("taxi", DeliveryMode.Taxi, 0)]
+    public async Task Put_EachWayWithoutAPoint_RoundTrips_AndTheStartStepIsDone(string mode, DeliveryMode expected, long fixedFee)
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+
+        var saved = await api.PutAsync<DeliveryTermsResponse>("/api/cook/delivery", new
+        {
+            mode, fixedFee, baseFee = 0, perKmFee = 0, maxRadiusKm = (decimal?)null, kitchen = (object?)null,
+            freeFromSubtotal = (long?)null, freeFromPortions = (int?)null, freeWithinKm = (decimal?)null,
+            pickup = new { enabled = false, text = (string?)null, landmark = (string?)null, note = (string?)null, point = (object?)null },
+        });
+
+        Assert.Equal((expected, fixedFee, true), (saved.Mode, saved.FixedFee, saved.Configured));
+        Assert.Equal(saved, await api.GetAsync<DeliveryTermsResponse>("/api/cook/delivery"));
+        Assert.True((await api.GetAsync<JsonObject>("/api/cook/start"))["deliveryConfigured"]!.GetValue<bool>());
+    }
+
     [Fact]
     public async Task Put_Invalid_IsAValidationProblem_NamingTheFields()
     {
@@ -59,6 +79,30 @@ public sealed class DeliveryTermsEndpointsTests(ApiPostgresFixture fixture)
         {
             Assert.True(errors.ContainsKey(field), field);
         }
+    }
+
+    /// <summary>The first save sent twice at once (a double tap): one row per cook, and the later save's values stay in it.</summary>
+    [Fact]
+    public async Task FirstSave_TwiceAtOnce_BothSucceed()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        await using var other = await HeldTransaction.BeginAsync(fixture.Services, db =>
+        {
+            var terms = DeliveryTerms.Default(api.Cook.CookId);
+            terms.FixedFee = 7_000;
+            db.DeliveryTerms.Add(terms);
+            return Task.CompletedTask;
+        });
+
+        var save = api.Client.PutAsJsonAsync("/api/cook/delivery", Distance(), CookApi.Json, Ct);
+        await other.WaitUntilBlockingAsync(save);
+        await other.CommitAsync();
+        using var response = await save;
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var saved = await response.Content.ReadFromJsonAsync<DeliveryTermsResponse>(CookApi.Json, Ct);
+        Assert.Equal((DeliveryMode.Distance, 0L, 10_000L, true), (saved!.Mode, saved.FixedFee, saved.BaseFee, saved.Configured));
+        Assert.Equal(saved, await api.GetAsync<DeliveryTermsResponse>("/api/cook/delivery"));
     }
 
     [Fact]

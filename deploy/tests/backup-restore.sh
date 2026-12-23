@@ -4,7 +4,7 @@
 #   2. `backup` (the deploy command, the same code as NightlyBackup) with only the recipient
 #   3. the file is age-encrypted (header, no plaintext table name)
 #   4. decrypt with the identity, pg_restore into a fresh PostgreSQL 18 container
-#   5. the restored database has the same migrations and the same row counts in a few tables
+#   5. the restored database has the same tables, the same migrations and the same row counts in a few tables
 # Usage: deploy/tests/backup-restore.sh <api image> <compose command…>
 #   e.g. deploy/tests/backup-restore.sh preppa-api:local docker compose -f deploy/docker-compose.yml
 set -euo pipefail
@@ -15,7 +15,7 @@ compose=("$@")
 work="$(mktemp -d)"
 restore="preppa-restore-check-$$"
 cleanup() {
-  docker rm --force "$restore" >/dev/null 2>&1 || true
+  docker rm --force --volumes "$restore" >/dev/null 2>&1 || true
   docker run --rm -v "$work:/work" --entrypoint sh "$image" -c 'rm -rf /work/*' >/dev/null 2>&1 || true
   rm -rf "$work"
 }
@@ -54,12 +54,19 @@ for _ in $(seq 1 30); do
 done
 docker exec "$restore" pg_restore --username=postgres --dbname=restored --no-owner --no-privileges --exit-on-error /work/restore.dump
 
-# 5. Same migrations, same rows.
-counts='select (select count(*) from "__EFMigrationsHistory") || '"'"' '"'"' || (select max(migration_id) from "__EFMigrationsHistory")
-  || '"'"' '"'"' || (select count(*) from message_templates) || '"'"' '"'"' || (select count(*) from settings)'
-source_counts="$("${compose[@]}" exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At' <<<"$counts")"
-restored_counts="$(docker exec -i "$restore" psql -U postgres -d restored -At <<<"$counts")"
-echo "source:   $source_counts"
-echo "restored: $restored_counts"
-test -n "$source_counts" && test "$source_counts" = "$restored_counts"
+# 5. Same tables, same migrations, same rows.
+in_source() { "${compose[@]}" exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At' <<<"$1"; }
+in_restored() { docker exec -i "$restore" psql -U postgres -d restored -At <<<"$1"; }
+same() { # <what> <query>
+  local source restored
+  source="$(in_source "$2")"
+  restored="$(in_restored "$2")"
+  echo "source:   $1: $source"
+  echo "restored: $1: $restored"
+  test -n "$source" && test "$source" = "$restored"
+}
+same "tables" "select count(*) || ' ' || md5(string_agg(oid::regclass::text, ' ' order by oid::regclass::text collate \"C\"))
+  from pg_class where relkind in ('r', 'm') and relnamespace::regnamespace::text in ('public', 'hangfire')"
+same "migrations" 'select count(*) || '"'"' '"'"' || max(migration_id) from "__EFMigrationsHistory"'
+same "texts, settings" "select (select count(*) from message_templates) || ' ' || (select count(*) from settings)"
 echo "backup restores ok"

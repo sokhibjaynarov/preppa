@@ -30,6 +30,43 @@ public sealed record FakeTelegramResponse(JsonNode? Result, int? ErrorCode = nul
 
     public static FakeTelegramResponse TooManyRequests(int retryAfter) =>
         Error(429, $"Too Many Requests: retry after {retryAfter}", retryAfter);
+
+    /// <summary>The answer's first bytes come and then the connection breaks, or, <paramref name="stalled"/>, nothing more comes.</summary>
+    public FakeTelegramResponse CutOff(bool stalled = false) => this with { Rest = new LostRest(stalled) };
+
+    /// <summary>What is left of a body that never comes whole; null for a whole answer.</summary>
+    internal Stream? Rest { get; private init; }
+
+    private sealed class LostRest(bool stalled) : MemoryStream("{\"ok\":true,"u8.ToArray(), writable: false)
+    {
+        public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            await ReadAsync(buffer.AsMemory(offset, count), cancellationToken);
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (Position < Length)
+            {
+                return await base.ReadAsync(buffer, cancellationToken);
+            }
+
+            if (stalled)
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            throw new IOException("The response ended prematurely.");
+        }
+
+        public override async Task CopyToAsync(Stream destination, int bufferSize, CancellationToken cancellationToken)
+        {
+            var buffer = new byte[bufferSize];
+            while (true)
+            {
+                var read = await ReadAsync(buffer.AsMemory(), cancellationToken);
+                await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+            }
+        }
+    }
 }
 
 /// <summary>
@@ -44,6 +81,7 @@ public sealed class FakeTelegramApi : HttpMessageHandler
     private readonly ConcurrentDictionary<long, string> _managedTokens = new();
     private readonly List<(long BotId, string Method, Func<TelegramCall, bool> Match, TaskCompletionSource<FakeTelegramResponse?> Release)> _holds = [];
     private readonly ConcurrentDictionary<long, bool> _profilePhotos = new();
+    private readonly ConcurrentDictionary<string, bool> _revokedTokens = new(StringComparer.Ordinal);
     private long _nextMessageId = 100;
 
     /// <summary>
@@ -108,6 +146,12 @@ public sealed class FakeTelegramApi : HttpMessageHandler
     /// <summary>Every call of <paramref name="method"/> by <paramref name="botId"/> without a scripted answer goes to the handler.</summary>
     public void On(long botId, string method, Func<TelegramCall, FakeTelegramResponse> handler) => _handlers[(botId, method)] = handler;
 
+    /// <summary>
+    /// From now on every call with this token is refused with 401, as Telegram does once a token was revoked or its bot
+    /// deleted (a script for one method alone would leave <c>getMe</c> working, which never happens).
+    /// </summary>
+    public void Revoke(string token) => _revokedTokens[token] = true;
+
     /// <summary>The token <c>getManagedBotToken</c> returns for a managed bot.</summary>
     public void SetManagedBotToken(long botId, string token) => _managedTokens[botId] = token;
 
@@ -163,6 +207,11 @@ public sealed class FakeTelegramApi : HttpMessageHandler
         if (held is not null && await held.Task.WaitAsync(cancellationToken) is { } heldResponse)
         {
             return ToHttp(heldResponse);
+        }
+
+        if (_revokedTokens.ContainsKey(token))
+        {
+            return ToHttp(FakeTelegramResponse.Error(401, "Unauthorized"));
         }
 
         var response = TakeScripted(call)
@@ -295,7 +344,7 @@ public sealed class FakeTelegramApi : HttpMessageHandler
 
         return new HttpResponseMessage(response.ErrorCode is int status ? (HttpStatusCode)status : HttpStatusCode.OK)
         {
-            Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"),
+            Content = response.Rest is { } rest ? new StreamContent(rest) : new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"),
         };
     }
 

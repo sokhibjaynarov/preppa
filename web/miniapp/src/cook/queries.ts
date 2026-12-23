@@ -1,9 +1,13 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import type * as Api from '../api/contract.generated.ts'
 import type * as T from '../api/types.ts'
 import { useApi } from './routes.ts'
 
 /** Live orders refresh every 10 seconds (step 5 decision 7). */
 export const ORDERS_REFETCH_MS = 10_000
+
+/** Until every group post of an open menu is out or refused. */
+const POSTS_REFETCH_MS = 5_000
 
 export const keys = {
   today: ['today'] as const,
@@ -134,12 +138,18 @@ export function useMenus() {
   return useQuery({ queryKey: keys.menus, queryFn: ({ signal }) => api.get<T.MenuListItem[]>('/api/cook/menus', signal) })
 }
 
+/**
+ * Read again while the menu is open: the deadline closes it under the cook's eyes. More often while a post waits: the
+ * publish answers before the bot has sent anything to the groups.
+ */
 export function useMenu(id: number | undefined) {
   const api = useApi()
   return useQuery({
     queryKey: keys.menu(id ?? 0),
     queryFn: ({ signal }) => api.get<T.Menu>(`/api/cook/menus/${id}`, signal),
     enabled: id !== undefined,
+    refetchInterval: ({ state: { data } }) =>
+      data?.status === 'open' && (data.posts.some((post) => post.status === 'pending') ? POSTS_REFETCH_MS : ORDERS_REFETCH_MS),
   })
 }
 
@@ -154,11 +164,13 @@ export function useMenuOrders(menuId: number | undefined) {
   })
 }
 
+/** Read again while the menu is open: an old list must not be taken for the final one. */
 export function useMenuSummary(menuId: number) {
   const api = useApi()
   return useQuery({
     queryKey: keys.summary(menuId),
     queryFn: ({ signal }) => api.get<T.MenuSummary>(`/api/cook/menus/${menuId}/summary`, signal),
+    refetchInterval: ({ state: { data } }) => data?.status === 'open' && ORDERS_REFETCH_MS,
   })
 }
 
@@ -211,15 +223,15 @@ export function useDeliveryTerms() {
   return useQuery({ queryKey: keys.delivery, queryFn: ({ signal }) => api.get<T.DeliveryTerms>('/api/cook/delivery', signal) })
 }
 
-export function useGroups() {
+export function useGroups(enabled = true) {
   const api = useApi()
-  return useQuery({ queryKey: keys.groups, queryFn: ({ signal }) => api.get<T.Group[]>('/api/cook/groups', signal) })
+  return useQuery({ queryKey: keys.groups, queryFn: ({ signal }) => api.get<T.Group[]>('/api/cook/groups', signal), enabled })
 }
 
 /** `enabled` false: not even asked for (an admin acting as the cook may not have it). */
 export function useGroupLink(enabled = true) {
   const api = useApi()
-  return useQuery({ queryKey: keys.groupLink, queryFn: ({ signal }) => api.get<{ link: string }>('/api/cook/group-link', signal), enabled })
+  return useQuery({ queryKey: keys.groupLink, queryFn: ({ signal }) => api.get<Api.GroupLinkResponse>('/api/cook/group-link', signal), enabled })
 }
 
 export function useSettings() {
@@ -227,7 +239,7 @@ export function useSettings() {
   return useQuery({ queryKey: keys.settings, queryFn: ({ signal }) => api.get<T.CookSettings>('/api/cook/settings', signal) })
 }
 
-export { useSave } from '../api/useSave.ts'
+export { lastError, useSave } from '../api/useSave.ts'
 
 /** The cook's report: `anchor` (a date in the picked period) null is today's period. */
 export function reportsPath(granularity: T.ReportGranularity, anchor: string | null): string {

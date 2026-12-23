@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CookSettings, DeliveryTerms, MenuOrders, Order } from '../api/types.ts'
@@ -8,9 +8,11 @@ import { fakeApi } from '../test/fakeApi.ts'
 import { renderCook } from '../test/renderCook.tsx'
 
 // 19-qadam: the cook's "Yetkazish" screen (K1/K2), the order card's pickup/taxi buttons, "Bugun" counts.
+const maplibre = vi.hoisted(() => ({ fake: null as unknown as ReturnType<typeof import('../map/fakeMaplibre.ts').createFakeMaplibre> }))
 vi.mock('maplibre-gl', async () => {
   const { createFakeMaplibre } = await import('../map/fakeMaplibre.ts')
-  return createFakeMaplibre().module
+  maplibre.fake = createFakeMaplibre()
+  return maplibre.fake.module
 })
 vi.mock('../map/webgl.ts', () => ({ hasWebGL: () => true }))
 
@@ -83,6 +85,8 @@ describe('Yetkazish screen (K1/K2)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Saqlash' }))
     expect(await screen.findByText('Saqlandi')).toBeInTheDocument()
+    // Said once, not left in the form, which may be changed again.
+    expect(within(screen.getByRole('main')).queryByText('Saqlandi')).not.toBeInTheDocument()
     expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({
       mode: 'fixed',
       fixedFee: 8000,
@@ -103,6 +107,8 @@ describe('Yetkazish screen (K1/K2)', () => {
     expect(screen.getByLabelText('Eng uzoq masofa (km)')).toHaveValue('7')
     expect(screen.getByText("Misol: 1 km — 12 000 so'm, 3 km — 16 000 so'm, 5 km — 20 000 so'm")).toBeInTheDocument()
     expect(screen.getByText(/to'g'ri chiziq/)).toBeInTheDocument()
+    // The kitchen and the pickup place are not where an order goes to, as the map of an address says.
+    expect(screen.getByText('Xaritani bosing yoki pinni suring.')).toBeInTheDocument()
 
     await user.click(screen.getByRole('radio', { name: /Taksi narxida/ }))
     expect(screen.queryByLabelText("Boshlang'ich narx (so'm)")).not.toBeInTheDocument()
@@ -123,6 +129,55 @@ describe('Yetkazish screen (K1/K2)', () => {
     await user.click(screen.getByRole('button', { name: 'Saqlash' }))
     expect(await screen.findByText('Oshxona joyini xaritada belgilang')).toBeInTheDocument()
     expect(calls.some((call) => call.method === 'PUT')).toBe(false)
+  })
+
+  // The server measures "Km ichida" from the kitchen in every way of delivering, and refuses the terms without that point.
+  it.each([/Qat'iy narx/, /Taksi narxida/])('a free distance asks for the kitchen on the map under its field: %s', async (way) => {
+    const user = userEvent.setup()
+    const { api, calls } = fakeApi({
+      'GET /api/cook/delivery': { ...unset, fixedFee: 10000, configured: true },
+      'GET /api/maps/config': { styleUrl: 'https://tiles.example.test/styles/liberty' },
+      'PUT /api/cook/delivery': (body: unknown) => ({ ...unset, ...(body as object), configured: true }),
+    })
+    renderCook(api, { name: 'delivery' })
+    await user.click(await screen.findByRole('radio', { name: way }))
+    await user.click(screen.getByRole('checkbox', { name: "Ma'lum shartda yetkazish bepul bo'lsin" }))
+    await user.type(screen.getByLabelText('Porsiyadan'), '5')
+    expect(screen.queryByText("Oshxona nuqtasini mijozlar ko'rmaydi.")).not.toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Km ichida'), '2')
+    expect(screen.getByText("Oshxona nuqtasini mijozlar ko'rmaydi.")).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+    expect(await screen.findByText('Oshxona joyini xaritada belgilang')).toHaveFocus()
+    expect(calls.some((call) => call.method === 'PUT')).toBe(false)
+
+    await vi.waitFor(() => expect(maplibre.fake.maps.length).toBeGreaterThan(0))
+    act(() => maplibre.fake.maps.at(-1)!.events.fire('click', { lngLat: { lat: 41.35, lng: 69.28 } }))
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+    expect(await screen.findByText('Saqlandi')).toBeInTheDocument()
+    expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({ freeFromPortions: 5, freeWithinKm: 2, kitchen: { lat: 41.35, lng: 69.28 } })
+  })
+
+  it('does not save a pickup point that customers are to see and that is not on the map', async () => {
+    const user = userEvent.setup()
+    const { api, calls } = fakeApi({
+      'GET /api/cook/delivery': { ...unset, configured: true },
+      'PUT /api/cook/delivery': (body: unknown) => ({ ...unset, ...(body as object), configured: true }),
+    })
+    renderCook(api, { name: 'delivery' })
+    await user.click(await screen.findByRole('checkbox', { name: "Mijoz o'zi kelib olib ketishi mumkin" }))
+    await user.type(screen.getByLabelText('Olib ketish manzili'), 'Chilonzor 5')
+    const shown = screen.getByRole('checkbox', { name: "Mijozga xaritadagi nuqtani ko'rsatish" })
+    await user.click(shown)
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+
+    expect(await screen.findByText('Manzilni xaritada belgilang')).toHaveFocus()
+    expect(calls.some((call) => call.method === 'PUT')).toBe(false)
+
+    await user.click(shown)
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+    expect(await screen.findByText('Saqlandi')).toBeInTheDocument()
+    expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({ pickup: { enabled: true, text: 'Chilonzor 5', point: null } })
   })
 
   it('the start checklist asks for the delivery terms', async () => {
@@ -218,5 +273,42 @@ describe('order card: pickup and taxi', () => {
     expect(screen.getByText('Taksi: 2')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: "Ko'proq" }))
     expect(screen.queryByRole('button', { name: /Bonus/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('Yetkazish: what is not on the screen, and a draft', () => {
+  afterEach(() => {
+    sessionStorage.clear()
+    localStorage.clear()
+  })
+
+  const server = (terms: DeliveryTerms) =>
+    fakeApi({ 'GET /api/cook/delivery': terms, 'PUT /api/cook/delivery': (body: unknown) => ({ ...terms, ...(body as object) }) })
+
+  it.each([
+    ['Eng uzoq masofa (km)', '999', { maxRadiusKm: 7 }],
+    ["Har km uchun (so'm)", '5000000', { perKmFee: 2000 }],
+  ])('a refused value of a hidden field (%s) is not sent: the saved one is', async (label, typed, kept) => {
+    const user = userEvent.setup()
+    const { api, calls } = server(distance)
+    renderCook(api, { name: 'delivery' })
+    const field = await screen.findByLabelText(label)
+    await user.clear(field)
+    await user.type(field, typed)
+    await user.click(screen.getByRole('radio', { name: /Qat'iy narx/ }))
+    await user.type(screen.getByLabelText("Yetkazish narxi (so'm)"), '8000')
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+
+    expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({ mode: 'fixed', fixedFee: 8000, ...kept })
+  })
+
+  it.each([
+    ['unreadable', 'not json'],
+    ['from a release without some of its fields', '{"mode":"fixed","fixedFee":"9000"}'],
+  ])('a draft %s does not break the screen', async (_, form) => {
+    sessionStorage.setItem('preppa.addressDraft.delivery', JSON.stringify({ addressId: null, values: { form }, savedAt: Date.now() }))
+    renderCook(server(distance).api, { name: 'delivery' })
+
+    expect(await screen.findByRole('button', { name: 'Saqlash' })).toBeInTheDocument()
   })
 })

@@ -128,7 +128,7 @@ public sealed class OrderServiceAddressTests(PostgresFixture fixture)
     private async Task<OrderResult> CustomerPlaceAsync(OrderSeed seed, int customer, long addressId, IReadOnlySet<long> groupAddresses)
     {
         await using var db = fixture.CreateCustomerContext(seed.CookId, seed.CustomerUserIds[customer]);
-        return await new OrderService(db, _clock).PlaceAsync(
+        return await new OrderPlacement(db, _clock).PlaceAsync(
             new PlaceOrderRequest(
                 Guid.NewGuid(), seed.MenuId, seed.Customers[customer], addressId, [new OrderLine(seed.PlovItemId, 1)],
                 OrderPaymentMethod.Cash, Comment: null, CreatedBy: seed.CustomerUserIds[customer])
@@ -141,7 +141,7 @@ public sealed class OrderServiceAddressTests(PostgresFixture fixture)
     private async Task<OrderResult> CookPlaceAsync(OrderSeed seed, int customer, long addressId)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        return await new OrderService(db, _clock).PlaceAsync(
+        return await new OrderPlacement(db, _clock).PlaceAsync(
             new PlaceOrderRequest(
                 Guid.NewGuid(), seed.MenuId, seed.Customers[customer], addressId, [new OrderLine(seed.PlovItemId, 1)],
                 OrderPaymentMethod.Cash, Comment: null, CreatedBy: seed.OwnerUserId),
@@ -152,7 +152,7 @@ public sealed class OrderServiceAddressTests(PostgresFixture fixture)
         OrderSeed seed, int customer, long orderId, long addressId, IReadOnlySet<long> groupAddresses, params (long Item, int Qty)[] lines)
     {
         await using var db = fixture.CreateCustomerContext(seed.CookId, seed.CustomerUserIds[customer]);
-        return await new OrderService(db, _clock).ChangeAsync(
+        return await new OrderChanges(db, _clock).ChangeAsync(
             orderId,
             new ChangeOrderRequest(addressId, [.. lines.Select(line => new OrderLine(line.Item, line.Qty))], OrderPaymentMethod.Cash, Comment: null)
             {
@@ -164,7 +164,7 @@ public sealed class OrderServiceAddressTests(PostgresFixture fixture)
     private async Task CancelAsync(OrderSeed seed, long orderId)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        Assert.Null((await new OrderService(db, _clock).CancelAsync(orderId, Ct)).Error);
+        Assert.Null((await new OrderCancellation(db, _clock).CancelAsync(orderId, Ct)).Error);
     }
 
     private async Task<string> SnapshotAsync(OrderSeed seed, long orderId)

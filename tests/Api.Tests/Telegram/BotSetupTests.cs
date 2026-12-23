@@ -6,6 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Preppa.Api.Auth;
 using Preppa.Api.Tests.Seed;
 using Preppa.Domain.Cooks;
+using Preppa.Domain.Platform;
+using Preppa.Domain.Users;
 using Preppa.Infrastructure.Images;
 using Preppa.Infrastructure.Persistence;
 using Preppa.Tests.Shared;
@@ -15,8 +17,8 @@ namespace Preppa.Api.Tests.Telegram;
 
 /// <summary>
 /// SPEC "Oshpaz botini yaratish" steps 5–7: each set-up step has its own state and is retried until it succeeds;
-/// the webhook comes first; profile text is checked against Telegram's limits when it is entered; operations on one
-/// bot run one at a time.
+/// the webhook comes first; profile text is checked against Telegram's limits when it is entered; writes on one bot run
+/// one at a time. A slow Telegram: <see cref="BotProvisioningTests"/>.
 /// </summary>
 public sealed class BotSetupTests(ApiPostgresFixture fixture)
 {
@@ -192,13 +194,13 @@ public sealed class BotSetupTests(ApiPostgresFixture fixture)
         var (_, botId) = await CreateBotAsync("independent_bot", script: id =>
             Api.On(id, "setMyName", _ => FakeTelegramResponse.Error(400, "Bad Request: name is invalid")));
 
-        // The round that first fails the name has already done every other step: they did not wait for it.
-        var name = await WaitForStepAsync(botId, BotSetupStepKind.Name, step => step.Attempts >= 1);
+        // The name comes second and keeps failing; the six steps after it are done all the same.
+        await WaitForAsync(async () => await ManagedBotTests.FindBotAsync(fixture.Services, botId) is { } row
+            && (await StepsAsync(row.Id)).Count(step => step.Kind != BotSetupStepKind.Name && step.DoneAt != null) == 7);
 
         var bot = (await ManagedBotTests.FindBotAsync(fixture.Services, botId))!;
-        var others = (await StepsAsync(bot.Id)).Where(step => step.Kind != BotSetupStepKind.Name).ToList();
-        Assert.Equal(7, others.Count);
-        Assert.All(others, step => Assert.NotNull(step.DoneAt));
+        var name = (await StepsAsync(bot.Id)).Single(step => step.Kind == BotSetupStepKind.Name);
+        Assert.True(name.Attempts >= 1);
         Assert.Null(name.DoneAt);
         Assert.StartsWith("400", name.LastError, StringComparison.Ordinal);
         Assert.Null(bot.ProfileSyncedAt);
@@ -206,27 +208,31 @@ public sealed class BotSetupTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
-    public async Task TokenRefreshDuringSetUp_WaitsForTheRunningSetUp_AndTheNewTokenWins()
+    public async Task TokenRefreshDuringSetUp_DoesNotWaitForIt_AndTheNewTokenWins()
     {
-        // C6: one bot's operations take its advisory lock. Here the set-up's first call is refused with 401 (the old
-        // token died) while the new token arrives; without the lock the set-up would mark the fresh bot revoked.
+        // C6: the set-up's first call is on its way with the old token when the new one arrives. The refresh is done at
+        // once, and the old token's 401 that comes after it must not mark the fresh bot revoked.
         var cook = await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId()));
         var botId = ManagedBotTests.NextBotId();
         var oldToken = ManagedBotTests.NewToken(botId);
         var newToken = ManagedBotTests.NewToken(botId);
         Api.SetManagedBotToken(botId, oldToken);
         var held = Api.Hold(botId, "setWebhook", call => call.Token == oldToken);
+        try
+        {
+            await ManagedBotTests.DeliverToPlatformAsync(fixture.Factory, ManagedBot(cook.OwnerTelegramId, botId, "race_bot"));
+            await Api.WaitForAsync(call => call.BotId == botId && call.Method == "setWebhook");
 
-        await ManagedBotTests.DeliverToPlatformAsync(fixture.Factory, ManagedBot(cook.OwnerTelegramId, botId, "race_bot"));
-        await Api.WaitForAsync(call => call.BotId == botId && call.Method == "setWebhook");
-
-        Api.SetManagedBotToken(botId, newToken);
-        var refresh = ManagedBotTests.DeliverToPlatformAsync(fixture.Factory, ManagedBot(cook.OwnerTelegramId, botId, "race_bot"));
-        await Task.Delay(TimeSpan.FromSeconds(1), Ct);
-        Assert.False(refresh.IsCompleted, "The token refresh did not wait for the running set-up.");
-
-        held.SetResult(FakeTelegramResponse.Error(401, "Unauthorized"));
-        await refresh;
+            Api.SetManagedBotToken(botId, newToken);
+            Api.Revoke(oldToken);
+            await ManagedBotTests.DeliverToPlatformAsync(fixture.Factory, ManagedBot(cook.OwnerTelegramId, botId, "race_bot"))
+                .WaitAsync(TimeSpan.FromSeconds(20), Ct);
+        }
+        finally
+        {
+            // Whatever happened: the one set-up worker of the shared host waits for this answer.
+            held.SetResult(FakeTelegramResponse.Error(401, "Unauthorized"));
+        }
 
         var bot = await ManagedBotTests.WaitForBotAsync(
             fixture.Services, botId, row => row.Status == CookBotStatus.Active && row.ProfileSyncedAt != null);
@@ -289,6 +295,35 @@ public sealed class BotSetupTests(ApiPostgresFixture fixture)
         await using var scope = fixture.Services.CreateAsyncScope();
         Assert.False(await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().MessageTemplates.IgnoreQueryFilters()
             .AnyAsync(row => row.CookId == cook.CookId && row.Lang == Domain.Users.Language.En, Ct));
+    }
+
+    /// <summary>
+    /// A cook without a bot has no bot lock: the first text sent twice at once (a double tap) is one row, and the later
+    /// one stays in it.
+    /// </summary>
+    [Fact]
+    public async Task BotProfileEndpoint_FirstTextTwiceAtOnce_BeforeTheBot_BothSucceed()
+    {
+        var cook = await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId()));
+        using var client = CookClient(new SeededCook(cook.CookId, cook.OwnerUserId, cook.OwnerTelegramId, BotId: 0, "", ""));
+        await using var other = await HeldTransaction.BeginAsync(fixture.Services, db =>
+        {
+            db.MessageTemplates.Add(new MessageTemplate { Key = "bot.description", Lang = Language.Uz, Text = "Birinchi", CookId = cook.CookId });
+            return Task.CompletedTask;
+        });
+
+        var save = client.PatchAsJsonAsync("/api/cook/bot-profile", new { description = "Ikkinchi", shortDescription = "Qisqa" }, Ct);
+        await other.WaitUntilBlockingAsync(save);
+        await other.CommitAsync();
+        using var response = await save;
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var texts = await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().MessageTemplates.IgnoreQueryFilters()
+            .Where(row => row.CookId == cook.CookId).OrderBy(row => row.Key).Select(row => new { row.Key, row.Lang, row.Text }).ToListAsync(Ct);
+        Assert.Equal(
+            [("bot.description", Language.Uz, "Ikkinchi"), ("bot.short_description", Language.Uz, "Qisqa")],
+            texts.Select(row => (row.Key, row.Lang, row.Text)));
     }
 
     [Fact]

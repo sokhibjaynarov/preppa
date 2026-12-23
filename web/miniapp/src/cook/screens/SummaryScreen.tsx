@@ -6,7 +6,7 @@ import { addressDetails, placeName } from '../../ui/address.ts'
 import { componentsText } from '../../ui/sets.ts'
 import { CookBonusLine } from '../../ui/bonus.tsx'
 import { Hero, Stat, StatusPill } from '../../ui/display.tsx'
-import { Button, Empty, ErrorText, Loading, Screen, Section } from '../../ui/ui.tsx'
+import { Button, Empty, ErrorText, LoadError, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { keys, useMenu, useMenuSummary, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
@@ -39,7 +39,7 @@ function AddressCashPaid({ summary, address }: { summary: MenuSummary; address: 
   return (
     <>
       <Button onClick={() => paid.mutate(undefined)} busy={paid.isPending}>
-        {t('addressCashPaid', { address: placeName(address) })}
+        <span className="wrap-anywhere">{t('addressCashPaid', { address: placeName(address) })}</span>
       </Button>
       <ErrorText error={paid.error} />
     </>
@@ -49,7 +49,7 @@ function AddressCashPaid({ summary, address }: { summary: MenuSummary; address: 
 /** One order to pack: the customer, the lines (a set with its composition), the comment; a taxi order is marked. */
 function PackingOrder({ order }: { order: SummaryOrder }) {
   return (
-    <li className="grid py-2 break-words">
+    <li className="grid py-2">
       <span>
         <strong>{order.customerName}</strong>
         {order.late && <small className="text-[13px] text-tg-hint"> · {t('lateOrder')}</small>}
@@ -85,7 +85,7 @@ export function SummaryScreen({ menuId }: { menuId: number }) {
   return (
     <Screen title={t('summaryTitle')}>
       {summary.isPending && <Loading />}
-      <ErrorText error={summary.error} onRetry={() => void summary.refetch()} />
+      <LoadError query={summary} />
       {data && (
         <>
           <Hero badge={<StatusPill tone="inverse">{data.final ? t('summaryFinal') : t('summaryCurrent')}</StatusPill>} label={date(data.date)}>
@@ -161,7 +161,7 @@ export function SummaryScreen({ menuId }: { menuId: number }) {
                 />
                 <ol className="divide-y divide-tg-line">
                   {data.addresses.map((address, index) => (
-                    <li key={address.addressId} className="grid gap-0.5 py-3 break-words">
+                    <li key={address.addressId} className="grid gap-0.5 py-3">
                       <strong>
                         {data.addresses.length > 1 && `${index + 1}. `}
                         {t('addressOrders', { address: stopName(address), orders: String(address.orders) })}

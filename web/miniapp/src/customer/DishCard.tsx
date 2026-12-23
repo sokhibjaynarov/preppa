@@ -6,6 +6,7 @@ import { BonusNote } from '../ui/bonus.tsx'
 import { t } from '../i18n/index.ts'
 import { StatusPill } from '../ui/display.tsx'
 import { Icon } from '../ui/Icon.tsx'
+import { Photo } from '../ui/Photo.tsx'
 
 type StepperProps = { name: string; qty: number; max: number; onChange: (qty: number) => void; plusRef?: Ref<HTMLButtonElement> }
 
@@ -31,7 +32,8 @@ type Props = { item: CustomerMenuItem; qty: number; max: number; readOnly: boole
 
 /**
  * A dish on the customer's menu (SPEC "Mijoz Mini App'i" 1): photo, name, contents, price, portions left. "Qo'shish"
- * becomes a stepper once the dish is in the cart; a sold-out dish is dimmed with "Tugadi". Focus follows the swap.
+ * becomes a stepper once the dish is in the cart; a sold-out dish has "Tugadi" and a dimmed photo (its text stays readable).
+ * Focus follows the swap.
  */
 export function DishCard({ item, qty, max, readOnly, onChange }: Props) {
   const soldOut = item.soldOut && qty === 0
@@ -51,16 +53,16 @@ export function DishCard({ item, qty, max, readOnly, onChange }: Props) {
   }
 
   return (
-    <li className="overflow-hidden rounded-card bg-tg-section data-sold-out:opacity-50" data-sold-out={soldOut || undefined}>
-      {item.photoUrl && <img src={item.photoUrl} alt="" width={800} height={450} loading="lazy" decoding="async" className="h-35 w-full object-cover" />}
+    <li className="group overflow-hidden rounded-card bg-tg-section" data-sold-out={soldOut || undefined}>
+      {item.photoUrl && <Photo name={item.name} url={item.photoUrl} width={800} height={450} className="h-35 w-full text-4xl" photo="group-data-sold-out:opacity-50" />}
       <div className="flex items-end gap-3 p-3.5">
-        <div className="min-w-0 flex-1 break-words">
+        <div className="min-w-0 flex-1">
           <h3 className="text-base leading-snug font-bold">{item.name}</h3>
           {item.description && <p className="mt-0.5 text-[13px] leading-snug text-tg-hint">{item.description}</p>}
           <p className="mt-1.5">
             <strong>{t('sum', { sum: money(item.price) })}</strong>
             {!soldOut && item.remaining !== null && (
-              <span className="text-[13px] text-tg-hint">
+              <span className="text-[13px]">
                 <span aria-hidden="true"> · </span>
                 <span>{t('custLeftCount', { count: String(item.remaining) })}</span>
               </span>

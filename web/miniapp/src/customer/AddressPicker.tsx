@@ -1,5 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
+import type { Ref } from 'react'
+import type * as Api from '../api/contract.generated.ts'
 import type { CustomerAddress, CustomerMe } from '../api/customerTypes.ts'
 import { useSave } from '../api/useSave.ts'
 import { km } from '../delivery/terms.ts'
@@ -8,7 +10,7 @@ import { addressTitle } from '../ui/address.ts'
 import { Button, Loading, Section } from '../ui/ui.tsx'
 import { customerKeys, useCustomerAddresses } from './queries.ts'
 import { useCustomerSession } from './routes.ts'
-import { CustomerError } from './ui.tsx'
+import { CustomerError, LoadError } from './ui.tsx'
 
 type Props = {
   /** The selected address (highlighted). */
@@ -24,18 +26,20 @@ type Props = {
   onEmpty?: () => void
   /** Inside a card already (the cart): no card of its own, only a small heading. */
   bare?: boolean
+  /** The small heading of `bare`: takes the focus when the list opens in place of a button. */
+  headingRef?: Ref<HTMLHeadingElement>
 }
 
 /**
  * The customer's addresses to order to: their own personal ones, their default, and the shared addresses linked to
  * the group they came from (signed group ref). The cook's other shared addresses are never listed.
  */
-export function AddressPicker({ current, autoSelectSingle = false, onSelect, onChosen, onAddNew, onEmpty, bare = false }: Props) {
+export function AddressPicker({ current, autoSelectSingle = false, onSelect, onChosen, onAddNew, onEmpty, bare = false, headingRef }: Props) {
   const { api, launch } = useCustomerSession()
   const client = useQueryClient()
   const addresses = useCustomerAddresses(launch.groupRef)
   const choose = useSave(
-    (address: CustomerAddress) => api.patch<CustomerMe>('/api/customer/profile', { addressId: address.id, group: launch.groupRef }),
+    (address: CustomerAddress) => api.patch<CustomerMe>('/api/customer/profile', { addressId: address.id, group: launch.groupRef } satisfies Api.CustomerProfilePatch),
     [],
     (me) => {
       client.setQueryData(customerKeys.me, me)
@@ -67,13 +71,13 @@ export function AddressPicker({ current, autoSelectSingle = false, onSelect, onC
   }, [empty, onEmpty])
 
   if (addresses.isPending) return <Loading />
-  if (addresses.error) return <CustomerError error={addresses.error} onRetry={() => void addresses.refetch()} />
+  if (!list) return <LoadError query={addresses} />
   if (single) return choose.error ? <CustomerError error={choose.error} onRetry={() => choose.mutate(single)} /> : <Loading />
 
   const body = (
     <>
       <ul className="divide-y divide-tg-line">
-        {list!.map((address) => (
+        {list.map((address) => (
           <li key={address.id}>
             <button
               type="button"
@@ -82,11 +86,11 @@ export function AddressPicker({ current, autoSelectSingle = false, onSelect, onC
               disabled={choose.isPending}
               onClick={() => pick(address)}
             >
-              <b className="break-words">{addressTitle(address.name, address.floor)}</b>
+              <b>{addressTitle(address.name, address.floor)}</b>
               <small className="row-span-2 self-center whitespace-nowrap text-right text-[13px] text-tg-hint">
                 {address.distanceKm != null ? t('custDistanceKm', { km: km(address.distanceKm, true) }) : null}
               </small>
-              {address.addressText && <span className="break-words text-sm text-tg-hint">{address.addressText}</span>}
+              {address.addressText && <span className="text-sm text-tg-hint">{address.addressText}</span>}
             </button>
           </li>
         ))}
@@ -101,7 +105,9 @@ export function AddressPicker({ current, autoSelectSingle = false, onSelect, onC
   if (bare) {
     return (
       <div className="mt-2 border-t border-tg-line pt-3">
-        <h3 className="mb-1 font-bold">{t('custChooseAddress')}</h3>
+        <h3 ref={headingRef} tabIndex={-1} className="mb-1 font-bold">
+          {t('custChooseAddress')}
+        </h3>
         {body}
       </div>
     )

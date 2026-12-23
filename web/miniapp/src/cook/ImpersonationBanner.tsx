@@ -29,7 +29,7 @@ export function ImpersonationBanner({ impersonation }: { impersonation: Imperson
     <div className="sticky top-0 z-10 bg-tg-bg">
       <div role="note" className="bg-warning/20 text-sm">
         <div className="mx-auto flex max-w-160 items-center gap-3 px-4 py-2">
-          <span className="min-w-0 flex-1 break-words">
+          <span className="min-w-0 flex-1">
             <b className="block">{t('impersonationAs', { name: impersonation.cookName })}</b>
             <span className="block">
               {t(impersonation.canWrite ? 'impersonationWrite' : 'impersonationReadOnly')}

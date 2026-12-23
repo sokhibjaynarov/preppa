@@ -325,7 +325,7 @@ public sealed class MenuCloserTests(PostgresFixture fixture)
         await using (var customerDb = fixture.CreateContext(seed.CookId))
         {
             // Without the cook's permission (the customer's own cancel) a closed order stays: it is "preparing" now.
-            Assert.Equal(OrderError.OrderNotEditable, (await new OrderService(customerDb, _clock).CancelAsync(orders[0], Ct)).Error);
+            Assert.Equal(OrderError.OrderNotEditable, (await new OrderCancellation(customerDb, _clock).CancelAsync(orders[0], Ct)).Error);
         }
 
         var cancelled = await CancelAsync(seed, orders[0], allowClosedMenu: true);
@@ -339,6 +339,33 @@ public sealed class MenuCloserTests(PostgresFixture fixture)
         Assert.Equal(Fee, (await db.Orders.SingleAsync(order => order.Id == orders[1], Ct)).DeliveryFee); // not recomputed
         Assert.Equal(1, (await db.DailyMenuItems.SingleAsync(item => item.Id == seed.PlovItemId, Ct)).SoldCount);
         Assert.Equal(0, (await CustomerDebt.ComputeAsync(db, seed.Customers[0], Ct)).Total);
+    }
+
+    // ---- The close takes the orders as they were placed ----
+
+    /// <summary>The fee and the discount froze when the order was placed: the close reads them, whatever the terms say by then.</summary>
+    [Fact]
+    public async Task Close_KeepsFeeDiscountAndTotal_AfterTheTermsChanged()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct, plovLimit: null, customers: 2);
+        var orders = await PlaceEachAsync(seed, 2);
+        // An order from before 19-qadam still carries its address bonus.
+        await using (var setup = fixture.CreateContext(seed.CookId))
+        {
+            await setup.Orders.Where(order => order.Id == orders[0]).ExecuteUpdateAsync(
+                set => set.SetProperty(order => order.Discount, 3_000).SetProperty(order => order.Total, Plov + Fee - 3_000), Ct);
+        }
+
+        await OrderSeed.SetTermsAsync(fixture, seed.CookId, terms => terms.FixedFee = 20_000, Ct);
+
+        await CloseDueAsync(seed);
+
+        await using var db = fixture.CreateContext(seed.CookId);
+        var closed = await db.Orders.OrderBy(order => order.Id).ToListAsync(Ct);
+        Assert.Equal(
+            [(Fee, 3_000L, Plov + Fee - 3_000), (Fee, 0L, Plov + Fee)],
+            closed.Select(order => (order.DeliveryFee, order.Discount, order.Total)));
+        Assert.Equal([-(Plov + Fee - 3_000), -(Plov + Fee)], (await ChargesAsync(seed)).OrderBy(entry => entry.OrderId).Select(entry => entry.Amount));
     }
 
     // ---- Helpers ----
@@ -374,7 +401,7 @@ public sealed class MenuCloserTests(PostgresFixture fixture)
     private async Task<OrderResult> PlaceAsync(OrderSeed seed, long customer, bool allowClosedMenu = false)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        return await new OrderService(db, _clock).PlaceAsync(
+        return await new OrderPlacement(db, _clock).PlaceAsync(
             new PlaceOrderRequest(Guid.NewGuid(), seed.MenuId, customer, seed.AddressId, [new OrderLine(seed.PlovItemId, 1)],
                 OrderPaymentMethod.Cash, Comment: null, CreatedBy: seed.OwnerUserId) { AllowClosedMenu = allowClosedMenu },
             Ct);
@@ -383,7 +410,7 @@ public sealed class MenuCloserTests(PostgresFixture fixture)
     private async Task<OrderResult> CancelAsync(OrderSeed seed, long orderId, bool allowClosedMenu = false)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        return await new OrderService(db, _clock).CancelAsync(orderId, Ct, allowClosedMenu, seed.OwnerUserId);
+        return await new OrderCancellation(db, _clock).CancelAsync(orderId, Ct, allowClosedMenu, seed.OwnerUserId);
     }
 
     private async Task<MenuStatus> MenuStatusAsync(OrderSeed seed)

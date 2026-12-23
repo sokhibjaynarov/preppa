@@ -35,7 +35,7 @@ public sealed record SummaryBonusLine(string Name, int Qty);
 /// <param name="Lat">Null for a text-only address: listed, not on the map.</param>
 /// <param name="ContactName">The contact person (shared) or the customer (personal).</param>
 /// <param name="ContactPhone">Masked for a support admin acting as the cook (<see cref="CookViewer.Phone"/>).</param>
-/// <param name="Cash">Unpaid cash orders' total: what the courier collects here.</param>
+/// <param name="Cash">What is still to be collected here: cash orders less what was paid on them.</param>
 /// <param name="Hidden">
 /// A personal address and an admin acting as the cook (step 14 plan decision 4): no place field, the point neither; the
 /// customer's name stays.

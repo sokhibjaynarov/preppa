@@ -48,7 +48,7 @@ public sealed class CourierDeliveriesTests(PostgresFixture fixture)
         var scope = await world.LinkAsync(fixture, Ct, world.ItParkId, world.BankId);
         await using (var db = fixture.CreateContext(world.CookId))
         {
-            Assert.Null((await new OrderService(db, world.Clock).CancelAsync(world.Orders[1], Ct, allowClosedMenu: true, actorUserId: world.Seed.OwnerUserId)).Error);
+            Assert.Null((await new OrderCancellation(db, world.Clock).CancelAsync(world.Orders[1], Ct, allowClosedMenu: true, actorUserId: world.Seed.OwnerUserId)).Error);
         }
 
         int ledgerBefore;
@@ -124,7 +124,7 @@ public sealed class CourierDeliveriesTests(PostgresFixture fixture)
         }
 
         await using var cook = fixture.CreateContext(world.CookId);
-        var service = new OrderService(cook, world.Clock);
+        var service = new OrderCancellation(cook, world.Clock);
         Assert.Null((await service.CancelAsync(world.Orders[0], Ct, allowClosedMenu: true, actorUserId: world.Seed.OwnerUserId)).Error);
         Assert.Equal(OrderError.OrderNotEditable, (await service.CancelAsync(world.Orders[2], Ct, allowClosedMenu: true, actorUserId: world.Seed.OwnerUserId)).Error);
         Assert.Equal(0, (await CustomerDebt.ComputeAsync(cook, world.Seed.Customers[0], Ct)).Total);

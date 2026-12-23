@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
@@ -10,8 +11,10 @@ using Preppa.Api.Tests.Impersonation;
 using Preppa.Api.Tests.Seed;
 using Preppa.Api.Tests.Telegram;
 using Preppa.Domain.Analytics;
+using Preppa.Domain.Finance;
 using Preppa.Domain.Platform;
 using Preppa.Domain.Users;
+using Preppa.Infrastructure.Persistence;
 using Preppa.Infrastructure.Persistence.Tenancy;
 using Preppa.Tests.Shared;
 using static Preppa.Api.Tests.Admin.HandoverSeed;
@@ -141,6 +144,102 @@ public sealed class ReleaseOwnerTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
         Assert.Equal("cook_has_no_owner", await CodeAsync(conflict));
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+    }
+
+    /// <summary>
+    /// An unpaid invoice is the leaving owner's: it is closed (paid or cancelled) before the cook goes to somebody else,
+    /// or its reminders and "past_due" would reach the new owner.
+    /// </summary>
+    [Theory]
+    [InlineData(5, 1)]
+    [InlineData(-5, 2)]
+    public async Task ReleaseOwner_WithUnpaidInvoices_Gets409WithTheirCount_AndChangesNothing(int dueInDays, int invoices)
+    {
+        var cook = await ApiSeed.SeedCookAsync(Services, cookChatAccess: true);
+        for (var month = 1; month <= invoices; month++)
+        {
+            await Billing.BillingSeed.InvoiceAsync(Services, cook.CookId, new DateOnly(2026, month, 1), DateTimeOffset.UtcNow.AddDays(dueInDays));
+        }
+
+        using var response = await ReleaseAsync(cook.CookId);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var problem = JsonNode.Parse(await response.Content.ReadAsStringAsync(Ct))!;
+        Assert.Equal("open_invoices", problem["title"]!.GetValue<string>()); // the admin panel reads the code from the title
+        Assert.Equal("open_invoices", problem["code"]!.GetValue<string>());
+        Assert.Equal(invoices, problem["count"]!.GetValue<int>());
+        Assert.Equal(cook.OwnerUserId, (await CookAsync(Services, cook.CookId)).OwnerUserId);
+        Assert.True(await ChatAccessAsync(cook.BotId));
+        Assert.Empty(await AuditAsync(Services, cook.CookId, "cook.owner_changed"));
+    }
+
+    [Fact]
+    public async Task ReleaseOwner_WithOnlyClosedInvoices_ReleasesTheCook()
+    {
+        var cook = await ApiSeed.SeedCookAsync(Services);
+        var due = DateTimeOffset.UtcNow.AddDays(-5);
+        await Billing.BillingSeed.InvoiceAsync(Services, cook.CookId, new DateOnly(2026, 1, 1), due, status: InvoiceStatus.Paid);
+        await Billing.BillingSeed.InvoiceAsync(Services, cook.CookId, new DateOnly(2026, 2, 1), due, status: InvoiceStatus.Cancelled);
+        // Another cook's open invoice says nothing about this one.
+        var other = await ApiSeed.SeedCookAsync(Services);
+        await Billing.BillingSeed.InvoiceAsync(Services, other.CookId, new DateOnly(2026, 1, 1), due);
+
+        using var response = await ReleaseAsync(cook.CookId);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Null((await CookAsync(Services, cook.CookId)).OwnerUserId);
+    }
+
+    /// <summary>The invoice generator holds the cook row <c>FOR UPDATE</c> while it writes: a release in that moment waits for it.</summary>
+    [Fact]
+    public async Task ReleaseOwner_WhileAnInvoiceIsBeingWritten_WaitsAndIsRefused()
+    {
+        var cook = await ApiSeed.SeedCookAsync(Services);
+        await using var scope = Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
+        await using var writing = await db.Database.BeginTransactionAsync(Ct);
+        var pid = await db.Database.SqlQuery<int>($"SELECT pg_backend_pid() AS \"Value\"").SingleAsync(Ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM cooks WHERE id = {cook.CookId} FOR UPDATE", Ct);
+        db.Invoices.Add(new Invoice
+        {
+            CookId = cook.CookId,
+            PeriodStart = new DateOnly(2026, 11, 1),
+            PeriodEnd = new DateOnly(2026, 12, 1),
+            Amount = 150_000,
+            MonthlyPrice = 150_000,
+            DueAt = DateTimeOffset.UtcNow.AddDays(7),
+            Status = InvoiceStatus.Pending,
+        });
+        await db.SaveChangesAsync(Ct);
+
+        var release = ReleaseAsync(cook.CookId);
+        await WaitUntilBlockedByAsync(pid, release);
+        await writing.CommitAsync(Ct);
+
+        using var response = await release;
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("open_invoices", await CodeAsync(response));
+        Assert.Equal(cook.OwnerUserId, (await CookAsync(Services, cook.CookId)).OwnerUserId);
+    }
+
+    /// <summary>Returns once a session waits for the locks of <paramref name="pid"/>; fails when the request answers first.</summary>
+    private async Task WaitUntilBlockedByAsync(int pid, Task<HttpResponseMessage> request)
+    {
+        var waited = Stopwatch.StartNew();
+        while (waited.Elapsed < TimeSpan.FromSeconds(10))
+        {
+            Assert.False(request.IsCompleted, "The release did not wait for the invoice being written.");
+            var blocked = await WithDbAsync(Services, db => db.Database
+                .SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE {pid} = ANY(pg_blocking_pids(pid))").SingleAsync(Ct));
+            if (blocked > 0)
+            {
+                return;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(20), Ct);
+        }
+
+        Assert.Fail("The release did not reach the cook row within 10 s.");
     }
 
     [Fact]

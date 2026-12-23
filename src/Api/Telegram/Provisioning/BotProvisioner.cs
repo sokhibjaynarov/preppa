@@ -1,6 +1,6 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
-using Preppa.Api.Telegram.Platform;
+using Microsoft.EntityFrameworkCore.Storage;
 using Preppa.Domain.Cooks;
 using Preppa.Domain.Users;
 using Preppa.Infrastructure.Images;
@@ -18,8 +18,11 @@ namespace Preppa.Api.Telegram.Provisioning;
 /// descriptions, profile photo (the photo sent at registration), commands, Mini App menu button and privacy mode.
 /// Each step succeeds or fails on its own and a failed one waits longer before each retry; when all are done,
 /// <c>has_main_web_app</c> is read and <c>profile_synced_at</c> set. A rejected token marks the bot
-/// <c>token_revoked</c> until a <c>managed_bot</c> update brings a new one. Runs under the bot's lock, in one
-/// transaction per bot.
+/// <c>token_revoked</c> (<see cref="RevokedBots"/>) until a <c>managed_bot</c> update brings a new one.
+/// Telegram and R2 are asked with no transaction open and no lock held, because an answer may take a minute and the
+/// cook must not wait for it: a step is claimed and its outcome written in two short transactions under the bot's lock.
+/// A step reopened in between (<see cref="BotSetup.OpenAsync"/>: the cook changed the name, a new token came) stays
+/// open, so what changed meanwhile is sent too.
 /// </summary>
 public sealed class BotProvisioner(
     PreppaDbContext db,
@@ -28,8 +31,7 @@ public sealed class BotProvisioner(
     BotClients clients,
     BotTexts texts,
     MiniAppLinks links,
-    PlatformAlerts alerts,
-    AfterCommit afterCommit,
+    RevokedBots revoked,
     ImageUploads uploads,
     IImageStore images,
     ImageGate imageGate,
@@ -45,114 +47,206 @@ public sealed class BotProvisioner(
     /// </summary>
     public static readonly string[] CookBotCommands = ["start", "menu", "orders", "language", "help"];
 
+    /// <summary>
+    /// How long a started step is left alone when nothing more is heard of it (the API stopped in the middle); then it is
+    /// tried again.
+    /// </summary>
+    public static readonly TimeSpan StepLease = TimeSpan.FromMinutes(2);
+
     private const string RussianCode = "ru";
 
     private static readonly TimeSpan FirstRetry = TimeSpan.FromSeconds(2);
 
     private static readonly TimeSpan MaxRetry = TimeSpan.FromMinutes(10);
 
+    /// <summary>One round: every due step once, then, when none is open any more, the final <c>getMe</c>.</summary>
     /// <returns>True when the bot is fully set up.</returns>
     public async Task<bool> ProvisionAsync(long botId, CancellationToken cancellationToken)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await setup.LockAsync(botId, cancellationToken);
-
-        var row = await db.CookBots
-            .IgnoreQueryFilters([TenantFilter.Name])
-            .SingleOrDefaultAsync(bot => bot.BotId == botId, cancellationToken);
-        if (row is not { Status: CookBotStatus.Active } || row.ProfileSyncedAt is not null)
+        var tried = new HashSet<BotSetupStepKind>();
+        while (await StartStepAsync(botId, tried, cancellationToken) is { } step)
         {
-            return row?.ProfileSyncedAt is not null;
+            tried.Add(step.Kind);
+            string? error = null;
+            try
+            {
+                await ApplyAsync(step, cancellationToken);
+            }
+            catch (Exception exception) when (exception is BotCallFailedException or ProfileTextTooLongException
+                or Amazon.S3.AmazonS3Exception or HttpRequestException or ImageStoreUnavailableException)
+            {
+                if (exception is BotCallFailedException { IsUnauthorized: true } && await revoked.ConfirmAsync(step.Bot, cancellationToken))
+                {
+                    return false;
+                }
+
+                error = Describe(exception);
+            }
+
+            await EndStepAsync(step, error, cancellationToken);
         }
 
-        var steps = await StepsAsync(row, cancellationToken);
+        return await CompleteAsync(botId, cancellationToken);
+    }
+
+    /// <summary>
+    /// The first due step not <paramref name="tried"/> in this round, taken for <see cref="StepLease"/>, with what it needs
+    /// as it is now. Null when there is none, or the bot is not to be set up.
+    /// </summary>
+    private async Task<StartedStep?> StartStepAsync(long botId, HashSet<BotSetupStepKind> tried, CancellationToken cancellationToken)
+    {
+        await using var transaction = await LockedAsync(botId, cancellationToken);
+        var bot = await BotAsync(botId, cancellationToken);
+        if (bot is not { Status: CookBotStatus.Active, ProfileSyncedAt: null })
+        {
+            return null;
+        }
+
+        var steps = await StepsAsync(bot, cancellationToken);
         if (steps.Count == 0)
         {
-            await setup.OpenAsync(row, BotSetup.AllSteps, cancellationToken);
-            steps = await StepsAsync(row, cancellationToken);
+            await setup.OpenAsync(bot, BotSetup.AllSteps, cancellationToken);
+            steps = await StepsAsync(bot, cancellationToken);
         }
 
-        var cook = await (
-                from candidate in db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
-                where candidate.Id == row.CookId
-                select new CookProfile(candidate.Id, candidate.DisplayName, candidate.PhotoFileId, candidate.PhotoKey))
-            .SingleAsync(cancellationToken);
-        var target = new BotTarget(botId, row.CookId);
         var now = time.GetUtcNow();
-
-        try
+        var step = steps
+            .Where(step => step.DoneAt is null && step.NextAttemptAt <= now && !tried.Contains(step.Kind))
+            .MinBy(step => step.Kind);
+        if (step is null)
         {
-            foreach (var step in steps.Where(step => step.DoneAt is null && step.NextAttemptAt <= now).OrderBy(step => step.Kind))
-            {
-                try
-                {
-                    await ApplyAsync(target, row, step.Kind, cook, cancellationToken);
-                    step.DoneAt = time.GetUtcNow();
-                    step.LastError = null;
-                }
-                catch (Exception exception) when (exception is BotCallFailedException { IsUnauthorized: false } or ProfileTextTooLongException
-                    or Amazon.S3.AmazonS3Exception or HttpRequestException or ImageStoreUnavailableException)
-                {
-                    step.Attempts++;
-                    step.LastError = Describe(exception);
-                    step.NextAttemptAt = time.GetUtcNow() + RetryDelay(step.Attempts);
-                    logger.LogWarning(
-                        "Bot {BotId} of cook {CookId}: set-up step {Step} failed ({Error}); retrying later.",
-                        botId,
-                        row.CookId,
-                        step.Kind,
-                        step.LastError);
-                }
-            }
-
-            if (steps.All(step => step.DoneAt is not null))
-            {
-                var me = await gateway.CallAsync(target, null, "getMe", (client, ct) => client.GetMe(ct), cancellationToken);
-                row.HasMainWebApp = me.HasMainWebApp;
-                row.ProfileSyncedAt = time.GetUtcNow();
-                logger.LogInformation("Bot {BotId} of cook {CookId} set up.", botId, row.CookId);
-            }
+            return null;
         }
-        catch (BotCallFailedException exception) when (exception.IsUnauthorized)
+
+        // Microseconds, as PostgreSQL keeps them: EndStepAsync compares the value it reads back with this one.
+        var lease = now + StepLease;
+        step.NextAttemptAt = lease.AddTicks(-(lease.Ticks % TimeSpan.TicksPerMicrosecond));
+        var cook = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(candidate => candidate.Id == bot.CookId)
+            .Select(candidate => new CookProfile(candidate.Id, candidate.DisplayName, candidate.PhotoFileId, candidate.PhotoKey))
+            .SingleAsync(cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new StartedStep(step.Id, step.Kind, step.NextAttemptAt, new BotTarget(botId, bot.CookId), bot.WebhookSecret, cook);
+    }
+
+    /// <summary>Records how a step ended, unless it was reopened while its call was on its way: then it stays open and due.</summary>
+    private async Task EndStepAsync(StartedStep started, string? error, CancellationToken cancellationToken)
+    {
+        await using var transaction = await LockedAsync(started.Bot.BotId, cancellationToken);
+        var step = await db.CookBotSetupSteps.IgnoreQueryFilters([TenantFilter.Name])
+            .SingleOrDefaultAsync(row => row.Id == started.StepId, cancellationToken);
+        if (step is not { DoneAt: null } || step.NextAttemptAt != started.Lease)
         {
-            row.Status = CookBotStatus.TokenRevoked;
-            afterCommit.Add(() => clients.Invalidate(botId));
-            logger.LogWarning("Bot {BotId} of cook {CookId}: token rejected, bot marked token_revoked.", botId, row.CookId);
-            await alerts.NotifyOwnersAsync(
-                "owner.token_revoked", null, cancellationToken, ("cook", cook.DisplayName), ("username", row.Username));
+            return;
         }
-        catch (BotCallFailedException)
+
+        var now = time.GetUtcNow();
+        step.LastError = error;
+        if (error is null)
         {
-            // getMe failed: the steps stay done, the next round reads it again.
+            step.DoneAt = now;
+        }
+        else
+        {
+            step.Attempts++;
+            step.NextAttemptAt = now + RetryDelay(step.Attempts);
+            logger.LogWarning(
+                "Bot {BotId} of cook {CookId}: set-up step {Step} failed ({Error}); retrying later.",
+                started.Bot.BotId,
+                started.Bot.CookId,
+                started.Kind,
+                error);
         }
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        afterCommit.Run();
-        return row.ProfileSyncedAt is not null;
     }
 
-    private Task<List<CookBotSetupStep>> StepsAsync(CookBot row, CancellationToken cancellationToken) =>
+    /// <summary>
+    /// Once every step is done: reads <c>has_main_web_app</c> and marks the bot synced, unless a step was reopened while
+    /// Telegram answered. A failed <c>getMe</c> leaves the steps done; the next round asks again.
+    /// </summary>
+    private async Task<bool> CompleteAsync(long botId, CancellationToken cancellationToken)
+    {
+        db.ChangeTracker.Clear();
+        var bot = await BotAsync(botId, cancellationToken);
+        if (bot is not { Status: CookBotStatus.Active, ProfileSyncedAt: null } || !await EveryStepDoneAsync(bot, cancellationToken))
+        {
+            return bot?.ProfileSyncedAt is not null;
+        }
+
+        var target = new BotTarget(botId, bot.CookId);
+        bool? hasMainWebApp;
+        try
+        {
+            hasMainWebApp = (await gateway.CallAsync(target, null, "getMe", (client, ct) => client.GetMe(ct), cancellationToken)).HasMainWebApp;
+        }
+        catch (BotCallFailedException exception)
+        {
+            if (exception.IsUnauthorized)
+            {
+                await revoked.ConfirmAsync(target, cancellationToken);
+            }
+
+            return false;
+        }
+
+        await using var transaction = await LockedAsync(botId, cancellationToken);
+        bot = await BotAsync(botId, cancellationToken);
+        if (bot is not { Status: CookBotStatus.Active, ProfileSyncedAt: null } || !await EveryStepDoneAsync(bot, cancellationToken))
+        {
+            return bot?.ProfileSyncedAt is not null;
+        }
+
+        bot.HasMainWebApp = hasMainWebApp;
+        bot.ProfileSyncedAt = time.GetUtcNow();
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        logger.LogInformation("Bot {BotId} of cook {CookId} set up.", botId, bot.CookId);
+        return true;
+    }
+
+    /// <summary>A short transaction under the bot's lock, over a context that remembers nothing read before the lock.</summary>
+    private async Task<IDbContextTransaction> LockedAsync(long botId, CancellationToken cancellationToken)
+    {
+        db.ChangeTracker.Clear();
+        var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await setup.LockAsync(botId, cancellationToken);
+        return transaction;
+    }
+
+    private Task<CookBot?> BotAsync(long botId, CancellationToken cancellationToken) =>
+        db.CookBots.IgnoreQueryFilters([TenantFilter.Name]).SingleOrDefaultAsync(bot => bot.BotId == botId, cancellationToken);
+
+    private Task<List<CookBotSetupStep>> StepsAsync(CookBot bot, CancellationToken cancellationToken) =>
         db.CookBotSetupSteps
             .IgnoreQueryFilters([TenantFilter.Name])
-            .Where(step => step.CookBotId == row.Id)
+            .Where(step => step.CookBotId == bot.Id)
             .ToListAsync(cancellationToken);
 
-    private Task ApplyAsync(BotTarget target, CookBot row, BotSetupStepKind kind, CookProfile cook, CancellationToken cancellationToken) =>
-        kind switch
+    private Task<bool> EveryStepDoneAsync(CookBot bot, CancellationToken cancellationToken) =>
+        db.CookBotSetupSteps.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(step => step.CookBotId == bot.Id)
+            .GroupBy(step => step.CookBotId)
+            .Select(steps => steps.All(step => step.DoneAt != null))
+            .SingleOrDefaultAsync(cancellationToken);
+
+    private Task ApplyAsync(StartedStep step, CancellationToken cancellationToken) =>
+        step.Kind switch
         {
-            BotSetupStepKind.Webhook => ApplyWebhookAsync(target, row, cancellationToken),
-            BotSetupStepKind.Name => CallAsync(target, "setMyName", (client, ct) => client.SetMyName(Limit(cook.DisplayName, BotProfileLimits.Name, "name"), cancellationToken: ct), cancellationToken),
-            BotSetupStepKind.Description => ApplyTextAsync(target, cook, "bot.description", BotProfileLimits.Description, "setMyDescription", (client, text, code, ct) => client.SetMyDescription(text, code, ct), cancellationToken),
-            BotSetupStepKind.ShortDescription => ApplyTextAsync(target, cook, "bot.short_description", BotProfileLimits.ShortDescription, "setMyShortDescription", (client, text, code, ct) => client.SetMyShortDescription(text, code, ct), cancellationToken),
-            BotSetupStepKind.Photo => ApplyPhotoAsync(target, cook, cancellationToken),
-            BotSetupStepKind.Commands => ApplyCommandsAsync(target, cancellationToken),
-            BotSetupStepKind.MenuButton => ApplyMenuButtonAsync(target, cancellationToken),
-            BotSetupStepKind.Settings => CallAsync(target, "setMySettings", (client, ct) => client.SetMySettings(canJoinGroups: true, canReadAllGroupMessages: false, cancellationToken: ct), cancellationToken),
-            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+            BotSetupStepKind.Webhook => ApplyWebhookAsync(step.Bot, step.WebhookSecret, cancellationToken),
+            BotSetupStepKind.Name => CallAsync(step.Bot, "setMyName", (client, ct) => client.SetMyName(Limit(step.Cook.DisplayName, BotProfileLimits.Name, "name"), cancellationToken: ct), cancellationToken),
+            BotSetupStepKind.Description => ApplyTextAsync(step.Bot, step.Cook, "bot.description", BotProfileLimits.Description, "setMyDescription", (client, text, code, ct) => client.SetMyDescription(text, code, ct), cancellationToken),
+            BotSetupStepKind.ShortDescription => ApplyTextAsync(step.Bot, step.Cook, "bot.short_description", BotProfileLimits.ShortDescription, "setMyShortDescription", (client, text, code, ct) => client.SetMyShortDescription(text, code, ct), cancellationToken),
+            BotSetupStepKind.Photo => ApplyPhotoAsync(step.Bot, step.Cook, cancellationToken),
+            BotSetupStepKind.Commands => ApplyCommandsAsync(step.Bot, cancellationToken),
+            BotSetupStepKind.MenuButton => ApplyMenuButtonAsync(step.Bot, cancellationToken),
+            BotSetupStepKind.Settings => CallAsync(step.Bot, "setMySettings", (client, ct) => client.SetMySettings(canJoinGroups: true, canReadAllGroupMessages: false, cancellationToken: ct), cancellationToken),
+            _ => throw new ArgumentOutOfRangeException(nameof(step), step.Kind, null),
         };
 
-    private Task ApplyWebhookAsync(BotTarget target, CookBot row, CancellationToken cancellationToken)
+    private Task ApplyWebhookAsync(BotTarget target, string secret, CancellationToken cancellationToken)
     {
         if (links.WebhookFor(target.BotId) is not { } url)
         {
@@ -160,7 +254,6 @@ public sealed class BotProvisioner(
             return Task.CompletedTask;
         }
 
-        var secret = row.WebhookSecret;
         return CallAsync(
             target,
             "setWebhook",
@@ -334,6 +427,10 @@ public sealed class BotProvisioner(
         TimeSpan.FromTicks(Math.Min(FirstRetry.Ticks << Math.Min(attempts - 1, 20), MaxRetry.Ticks));
 
     private sealed record CookProfile(long Id, string DisplayName, string? PhotoFileId, string? PhotoKey);
+
+    /// <param name="Lease">The step's <c>next_attempt_at</c> as this claim wrote it: another value means it was reopened.</param>
+    private sealed record StartedStep(
+        long StepId, BotSetupStepKind Kind, DateTimeOffset Lease, BotTarget Bot, string WebhookSecret, CookProfile Cook);
 }
 
 /// <summary>A profile text longer than Telegram allows; the step waits for the cook to shorten it.</summary>

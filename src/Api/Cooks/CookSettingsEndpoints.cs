@@ -8,6 +8,7 @@ using Preppa.Domain.Cooks;
 using Preppa.Domain.Users;
 using Preppa.Infrastructure.Images;
 using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Telegram.Bots;
 
 namespace Preppa.Api.Cooks;
 
@@ -160,12 +161,7 @@ public static class CookSettingsEndpoints
             // The bot's photo follows the cook's (SPEC "Oshpaz botini yaratish" step 6): its photo step is reopened
             // under the bot's lock, and the set-up job sets it from R2.
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-            var bot = await db.CookBots.FirstOrDefaultAsync(cancellationToken);
-            if (bot is not null)
-            {
-                await setup.LockAsync(bot.BotId, cancellationToken);
-            }
-
+            var bot = await setup.LockedBotAsync(cookId, cancellationToken);
             var cook = await db.Cooks.SingleAsync(row => row.Id == cookId, cancellationToken);
             var previous = cook.PhotoKey;
             cook.PhotoKey = key;
@@ -190,7 +186,7 @@ public static class CookSettingsEndpoints
         var plan = cook.PlanId is long planId
             ? await db.Plans.AsNoTracking().FirstOrDefaultAsync(row => row.Id == planId, cancellationToken)
             : null;
-        var bot = await db.CookBots.AsNoTracking()
+        var bot = await db.CookBots.AsNoTracking().Linked()
             .Select(row => new CookBotStatusResponse(row.Username, row.Status, row.HasMainWebApp == true))
             .FirstOrDefaultAsync(cancellationToken);
 

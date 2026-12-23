@@ -1,3 +1,4 @@
+import type * as Api from '../../api/contract.generated.ts'
 import type { Order, Today } from '../../api/types.ts'
 import { addDays, date, money, time } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
@@ -8,8 +9,9 @@ import { List, Row } from '../../ui/list.tsx'
 import { MenuDayChips } from '../../ui/MenuDayChips.tsx'
 import { menuDayLabel } from '../../ui/menuDay.ts'
 import type { MenuDayChip } from '../../ui/MenuDayChips.tsx'
-import { Button, Empty, ErrorText, Loading, Screen } from '../../ui/ui.tsx'
-import { keys, useMenu, useMenuOrders, useSave, useToday } from '../queries.ts'
+import { Button, Empty, ErrorText, LoadError, Loading, Screen } from '../../ui/ui.tsx'
+import { sideBySide, twoColumns } from '../../ui/tokens.ts'
+import { keys, lastError, useMenu, useMenuOrders, useSave, useToday } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 import { menuTone, receiptTone, statusTone } from './orderTones.ts'
 import { CookBonusLine } from '../../ui/bonus.tsx'
@@ -43,7 +45,7 @@ function defaultDay(today: Today, days: OrdersDay[]): number | undefined {
 function MarkPaid({ order }: { order: Order }) {
   const api = useApi()
   const pay = useSave(
-    (method: 'cash' | 'card') => api.post<Order>(`/api/cook/orders/${order.id}/payment`, { method }),
+    (method: 'cash' | 'card') => api.post<Order>(`/api/cook/orders/${order.id}/payment`, { method } satisfies Api.MarkPaidRequest),
     [keys.orders(order.menuId), keys.summary(order.menuId)],
     undefined,
     { done: 'paymentSaved' },
@@ -58,7 +60,7 @@ function MarkPaid({ order }: { order: Order }) {
   }
   return (
     <div className="px-4 pb-3">
-      <div className="grid grid-cols-2 gap-2">
+      <div className={sideBySide}>
         <Button onClick={() => pay.mutate('cash')} busy={pay.isPending}>
           {t('paidCash')}
         </Button>
@@ -73,18 +75,25 @@ function MarkPaid({ order }: { order: Order }) {
 
 /**
  * Step 19: a pickup order gets "Tayyor" (the bot tells the customer) and "Berildi"; a taxi order only "Berildi" (no
- * courier takes it). Shown once the order is being prepared (after the close).
+ * courier takes it). Shown once the order is being prepared (after the close). "Tayyor ✓" stands where its button was:
+ * a second tap there must not meet "Berildi", which nothing takes back.
  */
 function FulfillmentActions({ order }: { order: Order }) {
   const api = useApi()
   const invalidate = [keys.orders(order.menuId), keys.summary(order.menuId), keys.today]
-  const ready = useSave(() => api.post(`/api/cook/orders/${order.id}/ready`), invalidate)
+  const ready = useSave(() => api.post(`/api/cook/orders/${order.id}/ready`), invalidate, undefined, { isDone: () => order.readyAt !== null })
   const handed = useSave(() => api.post(`/api/cook/orders/${order.id}/complete`), invalidate)
   if (order.fulfillment === 'delivery' || (order.status !== 'preparing' && order.status !== 'on_the_way')) return null
-  const canReady = order.fulfillment === 'pickup' && order.status === 'preparing' && order.readyAt === null
+  const isReady = order.fulfillment === 'pickup' && order.readyAt !== null
+  const canReady = order.fulfillment === 'pickup' && order.status === 'preparing' && !isReady
   return (
     <div className="px-4 pb-3">
-      <div className="grid grid-cols-2 gap-2">
+      <div className={`${twoColumns} items-center`}>
+        {isReady && (
+          <span>
+            <StatusPill tone="success">{t('orderReadyDone')}</StatusPill>
+          </span>
+        )}
         {canReady && (
           <Button variant="primary" onClick={() => ready.mutate(undefined)} busy={ready.isPending}>
             {t('orderReady')}
@@ -95,7 +104,7 @@ function FulfillmentActions({ order }: { order: Order }) {
         </Button>
       </div>
       {canReady && <p className="mt-1 text-[13px] text-tg-hint">{t('orderReadyHint')}</p>}
-      <ErrorText error={ready.error ?? handed.error} />
+      <ErrorText error={lastError(ready, handed)} />
     </div>
   )
 }
@@ -114,8 +123,6 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
   const menu = useMenu(shownMenuId)
   const closed = menu.data?.status === 'closed' || menu.data?.status === 'delivered'
   const shownDate = menu.data?.date ?? days.find((day) => day.id === shownMenuId)?.date
-  // Opened on a day (a "Bugun" card, a summary link) the day's own orders still show when "Bugun" fails to load.
-  const todayError = menuId === undefined ? today.error : null
 
   return (
     <Screen
@@ -123,10 +130,12 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
       actions={
         shownMenuId !== undefined ? (
           <>
-            <Button onClick={() => navigation.push({ name: 'order-new', menuId: shownMenuId })}>
-              <Icon name="plus" size={18} />
-              {closed ? t('addLateOrder') : t('addOrder')}
-            </Button>
+            {orders.data?.canAddOrder !== false && (
+              <Button onClick={() => navigation.push({ name: 'order-new', menuId: shownMenuId })}>
+                <Icon name="plus" size={18} />
+                {closed ? t('addLateOrder') : t('addOrder')}
+              </Button>
+            )}
             <Button onClick={() => navigation.push({ name: 'summary', menuId: shownMenuId })}>{t('summaryTitle')}</Button>
           </>
         ) : undefined
@@ -142,12 +151,13 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
           {menu.data && <StatusPill tone={menuTone[menu.data.status]}>{t(`status_${menu.data.status}`)}</StatusPill>}
         </div>
       )}
-      {menuId === undefined && today.isPending && <Loading />}
-      <ErrorText error={todayError ?? orders.error} onRetry={() => void (todayError ? today.refetch() : orders.refetch())} />
+      {(shownMenuId === undefined ? today : orders).isPending && <Loading />}
+      {/* Opened on a day (a "Bugun" card, a summary link) the day's own orders still show when "Bugun" fails to load. */}
+      <LoadError query={menuId === undefined ? [today, orders, menu] : [orders, menu]} />
       {menuId === undefined && today.data && shownMenuId === undefined && <Empty text={t('noOpenMenu')} />}
       {orders.data && (
         <>
-          <div className="mb-5 grid grid-cols-2 gap-2">
+          <div className={`mb-5 ${sideBySide} wrap-normal`}>
             <div className="rounded-control bg-tg-section px-3 py-2">
               <b className="block text-xl tabular-nums">{orders.data.orders.filter((order) => order.status !== 'cancelled').length}</b>
               <span className="text-sm text-tg-hint">{t('statOrders')}</span>
@@ -199,7 +209,7 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
                       className="flex min-h-11 w-full items-start gap-3 px-4 py-3 text-left"
                       onClick={() => navigation.push({ name: 'order-edit', menuId: order.menuId, orderId: order.id })}
                     >
-                      <span className="min-w-0 flex-1 break-words">
+                      <span className="min-w-0 flex-1">
                         <b className={order.status === 'cancelled' ? 'block text-tg-hint line-through' : 'block'}>{order.customerName}</b>
                         <span className="block text-[13px] leading-snug text-tg-hint">
                           {placeName({ name: order.addressName, hidden: order.address?.hidden })} · {order.items.map((item) => `${item.name} × ${item.qty}`).join(', ')} · {time(order.createdAt)}
@@ -213,7 +223,6 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
                           <span className="mt-1.5 flex flex-wrap gap-1.5">
                             <StatusPill tone={statusTone[order.status]}>{t(`order_${order.status}`)}</StatusPill>
                             {order.fulfillment === 'pickup' && <StatusPill tone="accent">{t('orderPickup')}</StatusPill>}
-                            {order.fulfillment === 'pickup' && order.readyAt && order.status !== 'delivered' && <StatusPill tone="success">{t('orderReadyDone')}</StatusPill>}
                             {order.fulfillment === 'taxi' && <StatusPill tone="warning">{t('orderTaxi')}</StatusPill>}
                             {/* After the close a paid order already says "To'langan" below. */}
                             {order.receipt && !(closed && order.receipt === 'confirmed') && <StatusPill tone={receiptTone[order.receipt]}>{t(`receiptStatus_${order.receipt}`)}</StatusPill>}

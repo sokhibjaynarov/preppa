@@ -15,6 +15,9 @@ import {
   MAX_PLAN_TRIAL_DAYS,
   type Plan,
 } from '../../api/types.ts'
+import { MoneyInput } from '../../components/MoneyInput.tsx'
+import { formatMoney } from '../../format/format.ts'
+import { parseMoney } from '../../format/money.ts'
 import { t } from '../../i18n/index.ts'
 import { errorStatus, fieldErrors, mutationErrorTitle } from '../cook/mutationErrors.ts'
 
@@ -29,34 +32,34 @@ export function PlanDialog({ plan, onClose }: Props) {
   const save = useSavePlan()
   const showToast = useToast()
   const [name, setName] = useState(plan?.name ?? '')
-  const [monthlyPrice, setMonthlyPrice] = useState<number>(plan?.monthlyPrice ?? 0)
-  const [perOrderPrice, setPerOrderPrice] = useState<number>(plan?.perOrderPrice ?? 0)
+  const [monthly, setMonthly] = useState(plan === null ? '' : String(plan.monthlyPrice))
+  const [perOrder, setPerOrder] = useState(plan === null ? '0' : String(plan.perOrderPrice))
+  const [local, setLocal] = useState<Record<string, string>>({})
   const [trialDays, setTrialDays] = useState<number>(plan?.trialDays ?? 14)
   const [active, setActive] = useState(plan?.active ?? true)
-  const errors = fieldErrors(save.error)
+  const errors = { ...fieldErrors(save.error), ...local }
   const title = t(plan === null ? 'plan.dialog.create' : 'plan.dialog.edit')
 
   function handleSubmit(event: FormEvent<HTMLElement>) {
     event.preventDefault()
     if (save.isPending) return
-    save.mutate(
-      {
-        id: plan?.id ?? null,
-        body: {
-          name: name.trim(),
-          monthlyPrice,
-          perOrderPrice,
-          trialDays,
-          ...(plan === null ? {} : { active }),
-        },
+    const monthlyPrice = parseMoney(monthly)
+    const perOrderPrice = parseMoney(perOrder)
+    const problems: Record<string, string> = {}
+    const check = (field: string, value: number | undefined, max: number) => {
+      if (value === undefined || value > max) problems[field] = t('plan.priceRange', { max: formatMoney(max) })
+    }
+    check('monthlyPrice', monthlyPrice, MAX_MONTHLY_PRICE)
+    check('perOrderPrice', perOrderPrice, MAX_PER_ORDER_PRICE)
+    setLocal(problems)
+    if (monthlyPrice === undefined || perOrderPrice === undefined || Object.keys(problems).length > 0) return
+    const body = { name: name.trim(), monthlyPrice, perOrderPrice, trialDays }
+    save.mutate(plan === null ? { id: null, body } : { id: plan.id, body: { ...body, active } }, {
+      onSuccess: () => {
+        showToast({ body: t('plan.saved'), uniqueID: 'plan-saved' })
+        onClose()
       },
-      {
-        onSuccess: () => {
-          showToast({ body: t('plan.saved'), uniqueID: 'plan-saved' })
-          onClose()
-        },
-      },
-    )
+    })
   }
 
   return (
@@ -73,26 +76,8 @@ export function PlanDialog({ plan, onClose }: Props) {
           autoComplete="off"
           width="100%"
         />
-        <NumberInput
-          label={t('plan.field.monthly')}
-          value={monthlyPrice}
-          onChange={setMonthlyPrice}
-          min={0}
-          max={MAX_MONTHLY_PRICE}
-          isIntegerOnly
-          status={errorStatus(errors.monthlyPrice)}
-          width="100%"
-        />
-        <NumberInput
-          label={t('plan.field.perOrder')}
-          value={perOrderPrice}
-          onChange={setPerOrderPrice}
-          min={0}
-          max={MAX_PER_ORDER_PRICE}
-          isIntegerOnly
-          status={errorStatus(errors.perOrderPrice)}
-          width="100%"
-        />
+        <MoneyInput label={t('plan.field.monthly')} value={monthly} onChange={setMonthly} errorMessage={errors.monthlyPrice} />
+        <MoneyInput label={t('plan.field.perOrder')} value={perOrder} onChange={setPerOrder} errorMessage={errors.perOrderPrice} />
         <NumberInput
           label={t('plan.field.trialDays')}
           value={trialDays}

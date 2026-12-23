@@ -8,13 +8,22 @@ using Preppa.Api.Telegram;
 using Preppa.Api.Telegram.Outbox;
 using Preppa.Domain.Users;
 using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Users;
 using Telegram.Bot.Types.ReplyMarkups;
 
 namespace Preppa.Api.Addresses;
 
-/// <param name="Status"><c>none</c>, <c>pending</c>, <c>received</c> or <c>expired</c>.</param>
-/// <param name="Lat">Only when <c>received</c>.</param>
-public sealed record LocationRequestResponse(string Status, DateTimeOffset? ExpiresAt, double? Lat, double? Lng);
+/// <summary>How far a user's location request has come.</summary>
+public enum LocationRequestStatus
+{
+    None,
+    Pending,
+    Received,
+    Expired,
+}
+
+/// <param name="Lat">Only when received.</param>
+public sealed record LocationRequestResponse(LocationRequestStatus Status, DateTimeOffset? ExpiresAt, double? Lat, double? Lng);
 
 /// <summary>
 /// The map fallback (SPEC "Manzillar va xarita" → "Zaxira yo'l"): <c>POST</c> opens a 10-minute request for (user,
@@ -42,7 +51,7 @@ public static class LocationRequestEndpoints
         var userId = user.GetUserId();
         var profile = await db.CookCustomers.AsNoTracking()
             .Where(row => row.UserId == userId)
-            .Select(row => new { row.CanMessage })
+            .Select(row => new { row.Id, row.CookId, row.CanMessage })
             .SingleOrDefaultAsync(cancellationToken);
         if (profile is null)
         {
@@ -54,7 +63,18 @@ public static class LocationRequestEndpoints
             return CookProblems.Conflict("write_access_required", "Allow the bot to message you first.");
         }
 
-        return TypedResults.Accepted((string?)null, await StartAsync(user, db, texts, outbox, time, cancellationToken));
+        // The question goes to their chat, so not while (or after) their data is being erased. The person first, in the
+        // erasure's order: the request's row points at theirs.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (!await ForgottenCustomers.HoldPersonAsync(db, userId, cancellationToken)
+            || !await ForgottenCustomers.HoldProfileAsync(db, profile.CookId, profile.Id, cancellationToken))
+        {
+            return CustomerSession.Ended();
+        }
+
+        var started = await StartAsync(user, db, texts, outbox, time, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.Accepted((string?)null, started);
     }
 
     private static async Task<Accepted<LocationRequestResponse>> StartForCookAsync(
@@ -83,10 +103,11 @@ public static class LocationRequestEndpoints
             botId,
             user.GetTelegramUserId(),
             await texts.GetAsync("bot.location_request", language, cookId, cancellationToken),
-            new ReplyKeyboardMarkup(button) { ResizeKeyboard = true, OneTimeKeyboard = true });
+            new ReplyKeyboardMarkup(button) { ResizeKeyboard = true, OneTimeKeyboard = true },
+            expiresAt: expiresAt);
         await db.SaveChangesAsync(cancellationToken);
 
-        return new LocationRequestResponse("pending", expiresAt, null, null);
+        return new LocationRequestResponse(LocationRequestStatus.Pending, expiresAt, null, null);
     }
 
     private static async Task<Ok<LocationRequestResponse>> StatusAsync(
@@ -99,10 +120,10 @@ public static class LocationRequestEndpoints
 
         return TypedResults.Ok(request switch
         {
-            null => new LocationRequestResponse("none", null, null, null),
-            { ReceivedAt: not null } => new LocationRequestResponse("received", request.ExpiresAt, request.Lat, request.Lng),
-            _ when request.ExpiresAt <= time.GetUtcNow() => new LocationRequestResponse("expired", request.ExpiresAt, null, null),
-            _ => new LocationRequestResponse("pending", request.ExpiresAt, null, null),
+            null => new LocationRequestResponse(LocationRequestStatus.None, null, null, null),
+            { ReceivedAt: not null } => new LocationRequestResponse(LocationRequestStatus.Received, request.ExpiresAt, request.Lat, request.Lng),
+            _ when request.ExpiresAt <= time.GetUtcNow() => new LocationRequestResponse(LocationRequestStatus.Expired, request.ExpiresAt, null, null),
+            _ => new LocationRequestResponse(LocationRequestStatus.Pending, request.ExpiresAt, null, null),
         });
     }
 }

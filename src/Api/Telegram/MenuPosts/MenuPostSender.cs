@@ -1,7 +1,9 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using Preppa.Api.Billing;
 using Preppa.Api.Cooks;
 using Preppa.Api.Telegram.Platform;
+using Preppa.Api.Telegram.Provisioning;
 using Preppa.Domain;
 using Preppa.Domain.Cooks;
 using Preppa.Domain.Menus;
@@ -18,7 +20,9 @@ namespace Preppa.Api.Telegram.MenuPosts;
 /// Sends one pending menu post (SPEC "Menyu posti"). The post is claimed first (a lease on <c>next_attempt_at</c>), so
 /// it is never sent twice at once; <c>message_id</c> is saved the moment Telegram answers. A transient failure (429
 /// after the gateway's own retries, 5xx, no answer) leaves it pending with a growing delay; the fifth one, or a
-/// permanent refusal (the bot is not in the group, the chat is gone), fails it and tells the cook through the outbox.
+/// permanent refusal (the bot is not in the group, the chat is gone, the bot's token is dead: <see cref="RevokedBots"/>),
+/// fails it and tells the cook through the outbox.
+/// An answer lost after Telegram took the post is no failure: it is posted, without a message id, and never edited.
 /// Platform code: no tenant, every query and raw statement names the cook itself.
 /// </summary>
 public sealed class MenuPostSender(
@@ -29,6 +33,7 @@ public sealed class MenuPostSender(
     ImageGate imageGate,
     PlatformAlerts alerts,
     CookMessenger cookMessenger,
+    RevokedBots revoked,
     AfterCommit afterCommit,
     TimeProvider time,
     ILogger<MenuPostSender> logger)
@@ -71,18 +76,25 @@ public sealed class MenuPostSender(
             .SingleAsync(row => row.Id == post.GroupId, cancellationToken);
         if (menu.DeadlineAt <= now)
         {
-            await FailAsync(post, group, "deadline", "deadline passed before sending", code: null, cancellationToken);
+            await FailAsync(post, group, "deadline", PostFailures.DeadlinePassed, code: null, cancellationToken);
             return;
         }
 
         if (!Postable.Contains(group.BotStatus))
         {
-            await FailAsync(post, group, "forbidden", "the bot is not in the group", code: null, cancellationToken);
+            await FailAsync(post, group, "forbidden", PostFailures.NotInGroup, code: null, cancellationToken);
             return;
         }
 
-        var botId = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
-            .Where(bot => bot.Id == group.CookBotId).Select(bot => bot.BotId).SingleAsync(cancellationToken);
+        var bot = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(row => row.Id == group.CookBotId).Select(row => new { row.BotId, row.Status }).SingleAsync(cancellationToken);
+        if (bot.Status != CookBotStatus.Active)
+        {
+            await FailAsync(post, group, "technical", PostFailures.DeadToken, code: null, cancellationToken, technical: true);
+            return;
+        }
+
+        var target = new BotTarget(bot.BotId, post.CookId);
         var rendered = await renderer.RenderAsync(post.MenuId, post.GroupId, cancellationToken);
         var photo = rendered.PhotoKeys.Count > 0 && rendered.Text.Length <= MenuPostRenderer.MaxCaption
             ? await JpegAsync(rendered.PhotoKeys, cancellationToken)
@@ -90,7 +102,6 @@ public sealed class MenuPostSender(
 
         try
         {
-            var target = new BotTarget(botId, post.CookId);
             Message message;
             try
             {
@@ -103,22 +114,21 @@ public sealed class MenuPostSender(
             catch (BotCallFailedException refused) when (photo is not null && refused.ErrorCode == 400)
             {
                 // Many address groups let members send text but not media: the menu still goes out, as text.
-                logger.LogWarning("Menu post {PostId}: photo refused ({Error}); posting text.", post.Id, Describe(refused));
+                logger.LogWarning("Menu post {PostId}: photo refused ({Error}); posting text.", post.Id, PostFailures.Describe(refused));
                 photo = null;
                 message = await SendTextAsync(target, group.ChatId, rendered, cancellationToken);
             }
 
-            // At once: a later failure must never send this post again.
-            await Posts(post).ExecuteUpdateAsync(set => set
-                .SetProperty(row => row.Status, MenuPostStatus.Posted)
-                .SetProperty(row => row.MessageId, (long?)message.MessageId)
-                .SetProperty(row => row.PostedAt, time.GetUtcNow())
-                .SetProperty(row => row.LastText, rendered.Text)
-                .SetProperty(row => row.HasPhoto, photo is not null)
-                .SetProperty(row => row.Error, (string?)null)
-                .SetProperty(row => row.NextAttemptAt, (DateTimeOffset?)null), CancellationToken.None);
+            await PostedAsync(message.MessageId, editsStoppedAt: null, error: null);
         }
-        catch (BotCallFailedException error) when (error.ErrorCode is 400 or 401 or 403 or 404)
+        catch (BotCallFailedException lost) when (lost.WasTaken)
+        {
+            // The menu is in the group and its message id is gone with the answer. A post that keeps its first text is better
+            // than the same menu twice, and "failed" would have the cook send it again.
+            await PostedAsync(MenuPost.LostMessageId, time.GetUtcNow(), PostFailures.Describe(lost));
+            logger.LogWarning("Menu post {PostId}: Telegram's answer was lost; the post is never edited.", post.Id);
+        }
+        catch (BotCallFailedException error) when (error.ErrorCode is 400 or 403 or 404)
         {
             var kind = PostFailures.Classify(error);
             if (kind == PostFailureKind.Technical)
@@ -126,29 +136,46 @@ public sealed class MenuPostSender(
                 // Our request was wrong: an Error (Sentry) and the owners, not the cook's fault.
                 logger.LogError(
                     "Menu post {PostId} (menu {MenuId}, group {GroupId}) was refused: {Error}.",
-                    post.Id, post.MenuId, post.GroupId, Describe(error));
+                    post.Id, post.MenuId, post.GroupId, PostFailures.Describe(error));
             }
 
-            await FailAsync(post, group, KindKey(kind), Describe(error), error.ErrorCode, cancellationToken, technical: kind == PostFailureKind.Technical);
+            await FailAsync(post, group, KindKey(kind), PostFailures.Describe(error), error.ErrorCode, cancellationToken, technical: kind == PostFailureKind.Technical);
         }
         catch (BotCallFailedException error)
         {
+            if (error.IsUnauthorized && await revoked.ConfirmAsync(target, cancellationToken))
+            {
+                await FailAsync(post, group, "technical", PostFailures.Describe(error), error.ErrorCode, cancellationToken, technical: true);
+                return;
+            }
+
             var attempts = post.Attempts + 1;
             if (attempts >= MaxAttempts)
             {
-                await FailAsync(post, group, "attempts", Describe(error), error.ErrorCode, cancellationToken, attempts);
+                await FailAsync(post, group, "attempts", PostFailures.Describe(error), error.ErrorCode, cancellationToken, attempts);
                 return;
             }
 
             await Posts(post).ExecuteUpdateAsync(set => set
                 .SetProperty(row => row.Attempts, attempts)
                 .SetProperty(row => row.NextAttemptAt, time.GetUtcNow() + Backoff(attempts))
-                .SetProperty(row => row.Error, Describe(error)), CancellationToken.None);
+                .SetProperty(row => row.Error, PostFailures.Describe(error)), CancellationToken.None);
         }
         catch (BotNotFoundException)
         {
-            await FailAsync(post, group, "forbidden", "the cook's bot is gone", code: null, cancellationToken);
+            await FailAsync(post, group, "forbidden", PostFailures.BotGone, code: null, cancellationToken);
         }
+
+        // At once: a later failure must never send this post again.
+        Task PostedAsync(long messageId, DateTimeOffset? editsStoppedAt, string? error) => Posts(post).ExecuteUpdateAsync(set => set
+            .SetProperty(row => row.Status, MenuPostStatus.Posted)
+            .SetProperty(row => row.MessageId, (long?)messageId)
+            .SetProperty(row => row.PostedAt, time.GetUtcNow())
+            .SetProperty(row => row.LastText, rendered.Text)
+            .SetProperty(row => row.HasPhoto, photo is not null)
+            .SetProperty(row => row.EditsStoppedAt, editsStoppedAt)
+            .SetProperty(row => row.Error, error)
+            .SetProperty(row => row.NextAttemptAt, (DateTimeOffset?)null), CancellationToken.None);
     }
 
     private Task<Message> SendTextAsync(BotTarget target, long chatId, RenderedMenuPost rendered, CancellationToken cancellationToken) =>
@@ -235,14 +262,13 @@ public sealed class MenuPostSender(
         logger.LogWarning("Menu post {PostId} (menu {MenuId}, group {GroupId}) failed: {Kind}.", post.Id, post.MenuId, post.GroupId, kind);
     }
 
-    /// <summary>Only Telegram's own error code and description: never anything that could carry the token.</summary>
-    private static string Describe(BotCallFailedException error) =>
-        $"{error.ErrorCode?.ToString(CultureInfo.InvariantCulture) ?? "no answer"}: {error.Description}";
-
     private IQueryable<MenuPost> Posts(MenuPost post) =>
         db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name]).Where(row => row.Id == post.Id && row.CookId == post.CookId);
 
-    /// <summary>Publish time of a scheduled menu: open it, or — when its deadline already passed — return it to draft.</summary>
+    /// <summary>
+    /// Publish time of a scheduled menu: open it as a publish would (what was archived meanwhile leaves it), or return it to
+    /// draft and tell the cook why: the account is suspended, its deadline already passed, or too little is left to sell.
+    /// </summary>
     public async Task OpenScheduledAsync(long menuId, CancellationToken cancellationToken)
     {
         var cookId = await db.DailyMenus.IgnoreQueryFilters([TenantFilter.Name])
@@ -259,49 +285,56 @@ public sealed class MenuPostSender(
             return;
         }
 
+        var date = menu.Date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
         var suspended = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
             .AnyAsync(cook => cook.Id == cookId && cook.Status == CookStatus.Suspended, cancellationToken);
         if (suspended)
         {
             // Suspended after scheduling: no new menu goes out (SPEC "Oshpaz holatlari"). An account notice: from the
             // platform bot, as billing is (SPEC "Oshpazga xabarlar qaysi botdan").
-            menu.Status = MenuStatus.Draft;
-            menu.PublishAt = null;
-            await db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name])
-                .Where(post => post.MenuId == menuId && post.CookId == cookId)
-                .ExecuteDeleteAsync(cancellationToken);
-            await alerts.NotifyCookAsync(
-                cookId,
-                "cook.menu_not_published_suspended",
-                null,
-                cancellationToken,
-                ("date", menu.Date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)));
+            await BackToDraftAsync(menu, cancellationToken);
+            await alerts.NotifyCookAsync(cookId, "cook.menu_not_published_suspended", null, cancellationToken, ("date", date));
         }
-        else if (menu.DeadlineAt > now)
-        {
-            menu.Status = MenuStatus.Open;
-            // A bonus archived while the menu waited goes now, as in a publish (SPEC "Har bir taomga bonus" §1.12).
-            await MenuBonuses.DropArchivedAsync(db, menuId, cookId, cancellationToken);
-        }
-        else
+        else if (menu.DeadlineAt <= now)
         {
             // The server was down past the deadline: never open a menu nobody can order from.
-            menu.Status = MenuStatus.Draft;
-            menu.PublishAt = null;
-            await db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name])
-                .Where(post => post.MenuId == menuId && post.CookId == cookId)
-                .ExecuteDeleteAsync(cancellationToken);
+            await BackToDraftAsync(menu, cancellationToken);
             await cookMessenger.NotifyAsync(
                 cookId,
                 "cook.menu_not_published",
                 null,
                 cancellationToken,
-                ("date", menu.Date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)),
+                ("date", date),
                 ("deadline", TashkentTime.TimeOfDay(menu.DeadlineAt).ToString("HH:mm", CultureInfo.InvariantCulture)));
+        }
+        else if (await CookMenuRows.PrepareToPublishAsync(db, menu, cancellationToken) is not null)
+        {
+            // Its dishes or sets were archived or taken off while it waited: a publish would refuse this menu now.
+            await BackToDraftAsync(menu, cancellationToken);
+            await cookMessenger.NotifyAsync(cookId, "cook.menu_not_published_no_items", null, cancellationToken, ("date", date));
+        }
+        else
+        {
+            menu.Status = MenuStatus.Open;
+        }
+
+        if (menu.Status == MenuStatus.Open)
+        {
+            await ChurnedCookAlert.QueueAsync(db, alerts, cookId, now, cancellationToken); // churned after it was scheduled
         }
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         afterCommit.Run();
+    }
+
+    /// <summary>A scheduled menu that cannot open: a draft again, with nothing left to post.</summary>
+    private async Task BackToDraftAsync(DailyMenu menu, CancellationToken cancellationToken)
+    {
+        menu.Status = MenuStatus.Draft;
+        menu.PublishAt = null;
+        await db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(post => post.MenuId == menu.Id && post.CookId == menu.CookId)
+            .ExecuteDeleteAsync(cancellationToken);
     }
 }

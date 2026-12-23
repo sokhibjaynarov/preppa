@@ -144,9 +144,9 @@ internal static class MenuBonuses
         });
 
     /// <summary>
-    /// Drops the archived bonuses still linked to a menu's rows. Called when a draft is published and when a scheduled
-    /// menu opens: from then on its bonuses are fixed, like prices. Explicit cook scope, so it works without a tenant too
-    /// (the menu post worker has none).
+    /// Drops the archived bonuses still linked to a menu's rows. Part of publishing (<see cref="CookMenuRows.PrepareToPublishAsync"/>):
+    /// from then on its bonuses are fixed, like prices. Explicit cook scope, so it works without a tenant too (the menu
+    /// post worker has none).
     /// </summary>
     public static Task<int> DropArchivedAsync(PreppaDbContext db, long menuId, long cookId, CancellationToken cancellationToken)
     {
@@ -161,7 +161,12 @@ internal static class MenuBonuses
             .ExecuteDeleteAsync(cancellationToken);
     }
 
-    /// <summary>Removes the links of the given rows before the rows go (the database would cascade, but the code is explicit).</summary>
-    public static Task<int> DeleteAsync(PreppaDbContext db, IQueryable<long> rowIds, CancellationToken cancellationToken) =>
-        db.MenuItemBonuses.Where(link => rowIds.Contains(link.MenuItemId)).ExecuteDeleteAsync(cancellationToken);
+    /// <summary>
+    /// Removes the links of the given rows before the rows go (the database would cascade, but the code is explicit).
+    /// Explicit cook scope, like <see cref="DropArchivedAsync"/>.
+    /// </summary>
+    public static Task<int> DeleteAsync(PreppaDbContext db, long cookId, IQueryable<long> rowIds, CancellationToken cancellationToken) =>
+        db.MenuItemBonuses.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(link => link.CookId == cookId && rowIds.Contains(link.MenuItemId))
+            .ExecuteDeleteAsync(cancellationToken);
 }

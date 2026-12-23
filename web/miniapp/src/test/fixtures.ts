@@ -1,4 +1,4 @@
-import type { Dish, DishSet, Menu, MenuItem, StartChecklist, Today } from '../api/types.ts'
+import type { DeliveryTerms, Dish, DishSet, Menu, MenuItem, StartChecklist, Today } from '../api/types.ts'
 
 /** A dish row of a menu (listed, not a set). */
 export function dishRow(overrides: Partial<MenuItem> & Pick<MenuItem, 'id' | 'dishId' | 'name'>): MenuItem {
@@ -44,6 +44,24 @@ export function menu(overrides: Partial<Menu> = {}): Menu {
     ],
     posts: [],
     sellMode: 'separate',
+    ...overrides,
+  }
+}
+
+/** The cook's own delivery terms: by default one fixed 5 000 so'm fee, no pickup. */
+export function cookTerms(overrides: Partial<DeliveryTerms> = {}): DeliveryTerms {
+  return {
+    mode: 'fixed',
+    fixedFee: 5000,
+    baseFee: 0,
+    perKmFee: 0,
+    maxRadiusKm: null,
+    kitchen: null,
+    freeFromSubtotal: null,
+    freeFromPortions: null,
+    freeWithinKm: null,
+    pickup: { enabled: false, text: null, landmark: null, note: null, point: null },
+    configured: true,
     ...overrides,
   }
 }

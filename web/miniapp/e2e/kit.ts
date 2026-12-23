@@ -21,7 +21,12 @@ export async function openApp(
 ) {
   await page.setViewportSize({ width, height: 844 })
   await page.addInitScript(() => {
-    ;(window as unknown as { TelegramWebviewProxy: unknown }).TelegramWebviewProxy = { postEvent() {} }
+    const native = window as unknown as { TelegramWebviewProxy: unknown; mainButton: unknown }
+    native.TelegramWebviewProxy = {
+      postEvent(type: string, data: string) {
+        if (type === 'web_app_setup_main_button') native.mainButton = JSON.parse(data)
+      },
+    }
   })
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url())
@@ -40,6 +45,29 @@ export async function openApp(
   const initData = `user=${user}&chat_instance=1&chat_type=private&auth_date=${Math.floor(Date.now() / 1000)}&signature=abc&hash=${'a'.repeat(64)}`
   const hash = `#tgWebAppData=${encodeURIComponent(initData)}&tgWebAppVersion=8.0&tgWebAppPlatform=ios&tgWebAppThemeParams=${encodeURIComponent(JSON.stringify(theme))}`
   await page.goto(`/?b=${BOT}${options.query ?? ''}${hash}`)
+}
+
+/**
+ * Telegram's own button at the bottom, pressed the way Telegram does it, once it says `label`: before that nobody can
+ * press it and nobody listens (the cart has no button until the address list is there).
+ */
+export async function pressMainButton(page: Page, label: string) {
+  await page.waitForFunction((text) => {
+    const { mainButton } = window as unknown as { mainButton?: { text?: string; is_visible?: boolean; is_active?: boolean } }
+    return mainButton?.is_visible && mainButton.is_active && mainButton.text?.startsWith(text)
+  }, label)
+  await page.evaluate(() => window.postMessage(JSON.stringify({ eventType: 'main_button_pressed', eventData: {} }), '*'))
+}
+
+/**
+ * The customer's profile with its addresses there. A press takes a moment between down and up: a list that comes in
+ * between moves the buttons under it away, and none is pressed.
+ */
+export async function openProfile(page: Page) {
+  await page.getByRole('button', { name: 'Profil' }).click()
+  const addresses = page.getByRole('region', { name: 'Manzillarim' })
+  await expect(addresses).toBeVisible()
+  await expect(addresses.getByText('Yuklanmoqda…')).toHaveCount(0)
 }
 
 type Box = { name: string; left: number; right: number; top: number; bottom: number }
@@ -62,7 +90,7 @@ async function measure(page: Page) {
     const fields = [...document.querySelectorAll('main input:not(.sr-only), main select, main textarea, main button')].filter(visible)
     const items = fields.map((e) => {
       const card = e.closest('section, form, li, fieldset')
-      return { name: name(e), ...box(drawn(e)), card: card ? box(card) : null, link: /(^|\s)-mx-1(\s|$)/.test(e.className) }
+      return { name: name(e), ...box(drawn(e)), card: card ? box(card) : null, link: /(^|\s)-mx-1(\s|$)/.test(e.className), scrolls: e.closest('.overflow-x-auto') !== null }
     })
     return { items, scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }
   })
@@ -74,7 +102,8 @@ export async function expectLayout(page: Page, where: string) {
   expect(scrollWidth, `${where}: page scrolls sideways`).toBeLessThanOrEqual(innerWidth)
   const problems: string[] = []
   for (const item of items) {
-    if (item.right > innerWidth + 0.5 || item.left < -0.5) problems.push(`${item.name} is outside the screen [${Math.round(item.left)}..${Math.round(item.right)}]`)
+    // A row of days or categories scrolls sideways on purpose.
+    if (!item.scrolls && (item.right > innerWidth + 0.5 || item.left < -0.5)) problems.push(`${item.name} is outside the screen [${Math.round(item.left)}..${Math.round(item.right)}]`)
     // A text link keeps its 44 px tap area 4 px wider than its text on purpose (`-mx-1`).
     if (item.card && !item.link && (item.right > item.card.right + 0.5 || item.left < item.card.left - 0.5)) {
       problems.push(`${item.name} sticks out of its card [${Math.round(item.left)}..${Math.round(item.right)}] vs [${Math.round(item.card.left)}..${Math.round(item.card.right)}]`)

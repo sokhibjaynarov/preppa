@@ -100,6 +100,8 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
             $"/api/cook/customers/{v.PhoneCustomerId}/addresses/{v.PersonalAddressId}", Body(new { name = "Uy", addressText = "Hijacked" }), Ct)),
         ["POST /api/cook/customers/{id:long}/addresses/{addressId:long}/deactivate"] = new(Expect.NotFound, (c, v) => c.PostAsync(
             $"/api/cook/customers/{v.PhoneCustomerId}/addresses/{v.PersonalAddressId}/deactivate", Body(new { }), Ct)),
+        ["POST /api/cook/customers/{id:long}/forget"] = new(Expect.NotFound, (c, v) => c.PostAsync(
+            $"/api/cook/customers/{v.PhoneCustomerId}/forget", Body(new { }), Ct)),
 
         // Dishes.
         ["GET /api/cook/dishes/"] = new(Expect.NoVictimData, (c, _) => c.GetAsync("/api/cook/dishes?archived=true", Ct)),
@@ -168,6 +170,8 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
             "/api/cook/menus/copy-last", Body(new { date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(32)) }), Ct)),
         ["POST /api/cook/menus/{id:long}/publish"] = new(Expect.NotFound, (c, v) => c.PostAsync(
             $"/api/cook/menus/{v.World.MenuId}/publish", Body(new { groupIds = Array.Empty<long>() }), Ct)),
+        ["POST /api/cook/menus/{id:long}/groups"] = new(Expect.NotFound, (c, v) => c.PostAsync(
+            $"/api/cook/menus/{v.World.MenuId}/groups", Body(new { groupIds = new[] { v.World.GroupId } }), Ct)),
         ["POST /api/cook/menus/{id:long}/items"] = new(Expect.NotFound, (c, v) => c.PostAsync(
             $"/api/cook/menus/{v.World.MenuId}/items", Body(new { dishId = v.World.PlovDishId, price = 1_000 }), Ct)),
         ["PATCH /api/cook/menus/{id:long}/items/{itemId:long}"] = new(Expect.NotFound, (c, v) => c.PatchAsync(

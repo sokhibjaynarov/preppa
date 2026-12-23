@@ -1,5 +1,8 @@
+using Microsoft.EntityFrameworkCore;
+using Preppa.Api.Auth;
 using Preppa.Api.Tests.Billing.Online;
 using Preppa.Infrastructure.Images;
+using Preppa.Infrastructure.Persistence;
 using Preppa.Infrastructure.Receipts;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -66,6 +69,7 @@ public sealed class ApiFactory(
         builder.UseSetting("ConnectionStrings:Postgres", postgresConnectionString);
         builder.UseSetting("Telegram:TokenEncryptionKey", TestSettings.TelegramTokenEncryptionKey);
         builder.UseSetting("Telegram:PlatformBotToken", TestSettings.TelegramPlatformBotToken);
+        builder.UseSetting("Telegram:InitDataPublicKey", TelegramSigner.InitDataPublicKey);
         builder.UseSetting("Telegram:WebhookBaseUrl", WebhookBaseUrl);
         builder.UseSetting("Telegram:MiniAppUrl", MiniAppUrl);
         builder.UseSetting("Auth:JwtSigningKey", TestSettings.JwtSigningKey);
@@ -89,6 +93,16 @@ public sealed class ApiFactory(
 
         // Step 13: courier tests send many unknown tokens in parallel; CourierRateLimitTests sets small limits itself.
         builder.UseSetting("Courier:UnknownTokenPermitsPerMinute", "100000");
+
+        // The test server's requests have no address, so all tests together are one visitor; AddressLimitTests sets
+        // small limits itself.
+        foreach (var limit in typeof(AddressLimitOptions).GetProperties().Where(property => property.CanWrite))
+        {
+            builder.UseSetting($"{AddressLimitOptions.SectionName}:{limit.Name}", "100000");
+        }
+
+        // All tests together are "everybody" for the limit of the reports from browsers; ClientErrorEndpointTests sets a small one.
+        builder.UseSetting("ClientErrors:Burst", "100000");
 
         // Step 19c: invoices can be paid through an app; every WLCM call goes to Wlcm (in memory). The webhook is not
         // registered on start (WlcmWebhookBootstrapperTests runs it); the prefix keeps test orders apart from others.
@@ -116,6 +130,7 @@ public sealed class ApiFactory(
             services.AddSingleton<IImageStore>(Images);
             services.RemoveAll<IReceiptStore>();
             services.AddSingleton<IReceiptStore>(Receipts);
+            services.ConfigureDbContext<PreppaDbContext>(options => options.AddInterceptors(NamedAuditActions.Instance));
 
             // "Wlcm" is the package's (internal) client name; its signing handler stays above this primary handler.
             services.AddHttpClient("Wlcm").ConfigurePrimaryHttpMessageHandler(() => Wlcm);

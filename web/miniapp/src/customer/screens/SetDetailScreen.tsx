@@ -3,12 +3,14 @@ import { money } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { StatusPill } from '../../ui/display.tsx'
+import { isGone } from '../../ui/helpers.ts'
+import { Photo } from '../../ui/Photo.tsx'
 import { Button, Empty, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { maxQty } from '../cart.ts'
 import { useCustomerMenu } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
 import { setPhoto, soldOutText } from '../setText.ts'
-import { CustomerError } from '../ui.tsx'
+import { LoadError } from '../ui.tsx'
 
 function SetBody({ menu, item }: { menu: CustomerMenu; item: CustomerMenuItem }) {
   const { carts, preview } = useCustomerSession()
@@ -28,8 +30,8 @@ function SetBody({ menu, item }: { menu: CustomerMenu; item: CustomerMenuItem })
 
   return (
     <>
-      {photo && <img src={photo} alt="" width={800} height={450} decoding="async" className="mb-3 h-50 w-full rounded-card object-cover" />}
-      <p className="mb-3 flex flex-wrap items-center gap-2 text-sm text-tg-hint">
+      {photo && <Photo name={item.name} url={photo} width={800} height={450} className="mb-3 h-50 w-full rounded-card text-4xl" lazy={false} />}
+      <p className="mb-3 flex flex-wrap items-center gap-2 text-sm">
         {saving > 0 && <StatusPill tone="success">{t('custSavingPill', { sum: money(saving) })}</StatusPill>}
         {item.soldOut ? (
           <span className="font-semibold text-tg-danger">{soldOutText(item)}</span>
@@ -41,14 +43,14 @@ function SetBody({ menu, item }: { menu: CustomerMenu; item: CustomerMenuItem })
       <Section title={t('custSetComposition')} labelled>
         <ul className="divide-y divide-tg-line">
           {(item.components ?? []).map((component) => (
-            <li key={component.dishId} className="py-2 font-semibold break-words">
+            <li key={component.dishId} className="py-2 font-semibold">
               {t('dishQty', { name: component.name, qty: String(component.qty) })}
             </li>
           ))}
         </ul>
         <div className="mt-2 grid gap-1 border-t border-tg-line pt-2">
           {saving > 0 && item.separateSum && (
-            <p className="flex justify-between gap-2 text-tg-hint">
+            <p className="flex justify-between gap-2">
               <span>{t('custSetSeparate')}</span>
               <s className="tabular-nums">{t('sum', { sum: money(item.separateSum) })}</s>
             </p>
@@ -83,14 +85,15 @@ function SetBody({ menu, item }: { menu: CustomerMenu; item: CustomerMenuItem })
 /** A set's own screen (step 17): photo, composition, separate price against the set price, and "Savatga qo'shish". */
 export function SetDetailScreen({ menuId, id }: { menuId: number; id: number }) {
   const menu = useCustomerMenu(menuId)
+  const gone = isGone(menu.error)
   const item = menu.data?.items.find((candidate) => candidate.id === id && candidate.kind === 'set')
 
   return (
     <Screen title={item?.name ?? t('custSetsTitle')}>
       {menu.isPending && <Loading />}
-      <CustomerError error={menu.error} onRetry={() => void menu.refetch()} />
-      {menu.data && !item && <Empty text={t('custRepeatNothing')} />}
-      {menu.data && item && <SetBody menu={menu.data} item={item} />}
+      {gone ? <Empty text={t('custMenuGone')} /> : <LoadError query={menu} />}
+      {menu.data && !gone && !item && <Empty text={t('custRepeatNothing')} />}
+      {menu.data && !gone && item && <SetBody menu={menu.data} item={item} />}
     </Screen>
   )
 }

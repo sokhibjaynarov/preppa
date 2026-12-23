@@ -3,20 +3,32 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Preppa.Api.Addresses;
 using Preppa.Api.Auth;
+using Preppa.Api.Http;
+using Preppa.Domain;
 using Preppa.Domain.Cooks;
 using Preppa.Domain.Users;
 using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Users;
 
 namespace Preppa.Api.Cooks;
 
 /// <param name="AddressId">Optional: one of the cook's active shared addresses.</param>
 public sealed record PhoneCustomerRequest(string? Name, string? Phone, long? AddressId);
 
+/// <summary>A new address of a phone customer, as the cook types it.</summary>
+/// <param name="ClientRequestId">Sent again, it changes the address it made (<see cref="CreationRequests"/>).</param>
+public sealed record PhoneCustomerAddressRequest(
+    string? Name, double? Lat, double? Lng, string? AddressText, string? Entrance, string? Floor, string? Apartment,
+    string? Landmark, string? Note, Guid? ClientRequestId = null)
+{
+    public AddressFields Fields => new(Name, Lat, Lng, AddressText, Entrance, Floor, Apartment, Landmark, Note);
+}
+
 /// <summary>
 /// The cook's customers (SPEC "Mijoz profillari"). A phone customer — someone who does not use Telegram — is added
 /// with a name and phone: a new user with no Telegram id plus the profile at this cook, in one save. The profile is
 /// merged into the person's Telegram profile later, by the platform, once they verify that phone in the Mini App.
-/// The same phone twice at one cook is a 409 naming the existing profile.
+/// The same phone twice at one cook, also at the same moment, is a 409 naming the existing profile.
 /// </summary>
 public static class CookCustomerEndpoints
 {
@@ -33,7 +45,7 @@ public static class CookCustomerEndpoints
         group.MapGet("", async (
             string? query, string? sort, bool? debtOnly, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
         {
-            var customers = db.CookCustomers.AsNoTracking();
+            var customers = db.CookCustomers.AsNoTracking().Kept();
             if (!string.IsNullOrWhiteSpace(query))
             {
                 var pattern = $"%{EscapeLike(query.Trim())}%";
@@ -52,7 +64,7 @@ public static class CookCustomerEndpoints
             PhoneCustomerRequest request, ClaimsPrincipal user, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
         {
             var errors = new Dictionary<string, string[]>();
-            var name = request.Name?.Trim();
+            var name = SingleLine.Of(request.Name);
             if (name is not { Length: > 0 and <= MaxName })
             {
                 errors["name"] = [$"1–{MaxName} characters."];
@@ -74,6 +86,10 @@ public static class CookCustomerEndpoints
                 return TypedResults.ValidationProblem(errors);
             }
 
+            // Find, else create, one request at a time for this phone at this cook.
+            var cookId = user.GetCookId();
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            await PhoneCustomerLock.TakeAsync(db, cookId, phone!, cancellationToken);
             var existing = await db.CookCustomers.Where(customer => customer.User.Phone == phone)
                 .Select(customer => (long?)customer.Id).FirstOrDefaultAsync(cancellationToken);
             if (existing is long existingId)
@@ -83,12 +99,13 @@ public static class CookCustomerEndpoints
 
             var profile = new CookCustomer
             {
-                CookId = user.GetCookId(),
+                CookId = cookId,
                 User = new User { FirstName = name!, Phone = phone },
                 DefaultAddressId = request.AddressId,
             };
             db.CookCustomers.Add(profile);
             await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return TypedResults.Created(
                 $"/api/cook/customers/{profile.Id}",
                 new CookCustomerResponse(
@@ -121,33 +138,77 @@ public static class CookCustomerEndpoints
     /// Only for a phone customer (no Telegram): a Telegram customer keeps their own addresses (plan decision 6). The point
     /// is optional, the text then required. The first address becomes the customer's default.
     /// </summary>
-    private static async Task<Results<Created<PersonalAddressResponse>, ValidationProblem, ProblemHttpResult>> CreateAddressAsync(
-        long id, AddressFields request, ClaimsPrincipal user, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken)
+    private static async Task<Results<Created<PersonalAddressResponse>, Ok<PersonalAddressResponse>, ValidationProblem, ProblemHttpResult>> CreateAddressAsync(
+        long id, PhoneCustomerAddressRequest request, ClaimsPrincipal user, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken)
     {
         if (await ManagedProfileAsync(db, id, cancellationToken) is { Problem: { } problem })
         {
             return problem;
         }
 
-        if (AddressInput.Validate(request) is { } errors)
+        var errors = AddressInput.Validate(request.Fields) ?? [];
+        CreationRequests.Check(request.ClientRequestId, errors);
+        if (errors.Count > 0)
         {
             return TypedResults.ValidationProblem(errors);
         }
 
-        var address = new Address { CookId = user.GetCookId(), Kind = AddressKind.Personal, CookCustomerId = id, Name = string.Empty };
-        AddressInput.Apply(address, request);
+        if (await RepeatAddressAsync(id, request, db, viewer, cancellationToken) is { } repeat)
+        {
+            return repeat;
+        }
+
+        var address = new Address
+        {
+            CookId = user.GetCookId(), Kind = AddressKind.Personal, CookCustomerId = id, Name = string.Empty, ClientRequestId = request.ClientRequestId,
+        };
+        AddressInput.Apply(address, request.Fields);
         if (AddressInput.Problem(address, AddressAuthor.Cook) is { } invalid)
         {
             return invalid;
         }
 
+        if (await RowLimits.NewPhoneCustomerAddressAsync(db, id, cancellationToken) is { } limit)
+        {
+            return limit;
+        }
+
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (!await ForgottenCustomers.HoldProfileAsync(db, address.CookId, id, cancellationToken))
+        {
+            return CustomerNotFound();
+        }
+
         db.Addresses.Add(address);
-        await db.SaveChangesAsync(cancellationToken);
+        if (!await CreationRequests.SaveNewAsync(db, cancellationToken))
+        {
+            return (await RepeatAddressAsync(id, request, db, viewer, cancellationToken))!;
+        }
+
         await db.CookCustomers.Where(customer => customer.Id == id && customer.DefaultAddressId == null)
             .ExecuteUpdateAsync(set => set.SetProperty(customer => customer.DefaultAddressId, address.Id), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return TypedResults.Created($"/api/cook/customers/{id}/addresses/{address.Id}", AddressView.ForCook(address, viewer));
+    }
+
+    /// <summary>The address an earlier try of this request made, with what the form says now; null when there is none.</summary>
+    private static async Task<Results<Created<PersonalAddressResponse>, Ok<PersonalAddressResponse>, ValidationProblem, ProblemHttpResult>?> RepeatAddressAsync(
+        long id, PhoneCustomerAddressRequest request, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken)
+    {
+        if (request.ClientRequestId is not { } requestId
+            || await db.Addresses.FirstOrDefaultAsync(row => row.ClientRequestId == requestId, cancellationToken) is not { } address)
+        {
+            return null;
+        }
+
+        if (address.CookCustomerId != id)
+        {
+            return AddressInput.RequestIdInUse();
+        }
+
+        return await SaveAddressAsync(db, id, address, request.Fields, cancellationToken) is { } problem
+            ? problem
+            : TypedResults.Ok(AddressView.ForCook(address, viewer));
     }
 
     private static async Task<Results<Ok<PersonalAddressResponse>, ValidationProblem, ProblemHttpResult>> UpdateAddressAsync(
@@ -169,15 +230,33 @@ public static class CookCustomerEndpoints
             return AddressInput.NotFound();
         }
 
-        // Orders keep their own address_snapshot: editing changes only new orders.
-        AddressInput.Apply(address, request);
+        return await SaveAddressAsync(db, id, address, request, cancellationToken) is { } refused
+            ? refused
+            : TypedResults.Ok(AddressView.ForCook(address, viewer));
+    }
+
+    /// <summary>
+    /// Writes the form's fields to a tracked address of the customer's; a problem saves nothing. Orders keep their own
+    /// address_snapshot: this changes only new orders.
+    /// </summary>
+    private static async Task<ProblemHttpResult?> SaveAddressAsync(
+        PreppaDbContext db, long customerId, Address address, AddressFields fields, CancellationToken cancellationToken)
+    {
+        AddressInput.Apply(address, fields);
         if (AddressInput.Problem(address, AddressAuthor.Cook) is { } invalid)
         {
             return invalid;
         }
 
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (!await ForgottenCustomers.HoldProfileAsync(db, address.CookId, customerId, cancellationToken))
+        {
+            return CustomerNotFound();
+        }
+
         await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.Ok(AddressView.ForCook(address, viewer));
+        await transaction.CommitAsync(cancellationToken);
+        return null;
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeactivateAddressAsync(
@@ -203,19 +282,21 @@ public static class CookCustomerEndpoints
         return TypedResults.NoContent();
     }
 
-    private static IQueryable<Address> Personal(PreppaDbContext db, long customerId) =>
+    internal static IQueryable<Address> Personal(PreppaDbContext db, long customerId) =>
         db.Addresses.Where(address => address.Kind == AddressKind.Personal && address.CookCustomerId == customerId);
 
-    /// <summary>404 for no such customer (another cook's too); 409 for a Telegram customer.</summary>
+    private static ProblemHttpResult CustomerNotFound() => CookProblems.NotFound("customer_not_found", "No such customer.");
+
+    /// <summary>404 for no such customer (another cook's or an erased one too); 409 for a Telegram customer.</summary>
     private static async Task<(bool Found, ProblemHttpResult? Problem)> ManagedProfileAsync(
         PreppaDbContext db, long id, CancellationToken cancellationToken)
     {
-        var telegram = await db.CookCustomers.Where(customer => customer.Id == id)
+        var telegram = await db.CookCustomers.Kept().Where(customer => customer.Id == id)
             .Select(customer => new { customer.User.TelegramUserId })
             .SingleOrDefaultAsync(cancellationToken);
         return telegram switch
         {
-            null => (false, CookProblems.NotFound("customer_not_found", "No such customer.")),
+            null => (false, CustomerNotFound()),
             { TelegramUserId: not null } => (true, CookProblems.Conflict(
                 "customer_manages_addresses", "This customer uses Telegram and keeps their own addresses.")),
             _ => (true, null),

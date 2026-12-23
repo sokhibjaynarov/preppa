@@ -1,34 +1,39 @@
 import { EmptyState } from '@astryxdesign/core/EmptyState'
-import { DateInput } from '@astryxdesign/core/DateInput'
 import { Grid } from '@astryxdesign/core/Grid'
 import { VStack } from '@astryxdesign/core/Layout'
-import { Pagination } from '@astryxdesign/core/Pagination'
 import { Table, proportional } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
-import { TextInput } from '@astryxdesign/core/TextInput'
 import { useMemo, useState } from 'react'
 import { useBotErrors } from '../../api/monitoring.ts'
 import type { BotError } from '../../api/types.ts'
-import { PageLoading } from '../../components/PageLoading.tsx'
-import { QueryError } from '../../components/QueryError.tsx'
+import { DateField } from '../../components/DateField.tsx'
+import { NumberFilterInput } from '../../components/NumberFilterInput.tsx'
+import { dateRangeError } from '../../components/dateRange.ts'
+import { PagedList } from '../../components/PagedList.tsx'
 import { formatDateTime, orDash } from '../../format/format.ts'
 import { withColumnFloor } from '../../components/tableColumns.ts'
 import { t } from '../../i18n/index.ts'
-
-const PAGE_SIZE = 50
-
-type IsoDate = `${number}${number}${number}${number}-${number}${number}-${number}${number}`
+import { useUrlUpdate, type UrlChanges } from '../../routing/useUrlUpdate.ts'
+import { urlDate, urlNumber } from '../../routing/urlValues.ts'
+import { errorStatus } from '../cook/mutationErrors.ts'
 
 type ErrorRow = BotError & { key: string } & Record<string, unknown>
 
-const columns = withColumnFloor<ErrorRow>([
-  { key: 'createdAt', header: t('errors.col.time'), renderCell: (row) => formatDateTime(row.createdAt) },
-  { key: 'cookName', header: t('errors.col.cook'), renderCell: (row) => row.cookName ?? t('errors.platform') },
-  { key: 'botId', header: t('errors.col.bot') },
-  { key: 'method', header: t('errors.col.method') },
-  { key: 'errorCode', header: t('errors.col.code'), renderCell: (row) => (row.errorCode === null ? '—' : String(row.errorCode)) },
-  { key: 'description', header: t('errors.col.description'), width: proportional(3, { minWidth: 260 }), renderCell: (row) => orDash(row.description) },
-])
+function columns() {
+  return withColumnFloor<ErrorRow>([
+    { key: 'createdAt', header: t('errors.col.time'), renderCell: (row) => formatDateTime(row.createdAt) },
+    { key: 'cookName', header: t('errors.col.cook'), renderCell: (row) => row.cookName ?? t('errors.platform') },
+    { key: 'botId', header: t('errors.col.bot') },
+    { key: 'method', header: t('errors.col.method') },
+    { key: 'errorCode', header: t('errors.col.code'), renderCell: (row) => (row.errorCode === null ? '—' : String(row.errorCode)) },
+    { key: 'description', header: t('errors.col.description'), width: proportional(3, { minWidth: 260 }), renderCell: (row) => orDash(row.description) },
+  ])
+}
+
+/** Telegram's error codes have three digits; anything else is not a filter. */
+function toErrorCode(text: string | null): number | undefined {
+  return text !== null && /^[1-9]\d{2}$/.test(text) ? Number(text) : undefined
+}
 
 type Props = {
   /** Limits the list to one cook (the cook card's tab). */
@@ -40,12 +45,19 @@ type Props = {
 
 /** `bot_errors`, newest first, 50 per page. */
 export function BotErrorsPanel({ cookId, hasFilters = false, tableLabel = t('errors.table') }: Props) {
-  const [code, setCode] = useState('')
-  const [from, setFrom] = useState<IsoDate | undefined>()
-  const [to, setTo] = useState<IsoDate | undefined>()
-  const [page, setPage] = useState(1)
-  const errorCode = /^\d{3}$/.test(code) ? Number(code) : undefined
-  const query = useBotErrors({ cookId, errorCode, from, to, page })
+  const [params, updateUrl] = useUrlUpdate()
+  // The cook card's tab has no filters, and its page number stays out of the card's URL.
+  const [tabPage, setTabPage] = useState(1)
+  // Monitoring shows other lists next to this one: its names in the address say whose they are.
+  const errorCode = hasFilters ? toErrorCode(params.get('errorCode')) : undefined
+  const from = hasFilters ? urlDate(params.get('errorFrom')) : undefined
+  const to = hasFilters ? urlDate(params.get('errorTo')) : undefined
+  const page = hasFilters ? (urlNumber(params.get('errorPage')) ?? 1) : tabPage
+  const filter = (changes: UrlChanges, options?: { replace?: boolean }) => updateUrl({ ...changes, errorPage: null }, options)
+  const setPage = (next: number, options?: { replace?: boolean }) =>
+    hasFilters ? updateUrl({ errorPage: next === 1 ? null : next }, options) : setTabPage(next)
+  const rangeError = dateRangeError(from, to)
+  const query = useBotErrors({ cookId, errorCode, from, to, page }, { enabled: rangeError === undefined })
   const rows = useMemo<ErrorRow[]>(
     () => (query.data?.items ?? []).map((item, index) => ({ ...item, key: `${item.createdAt}-${item.botId}-${index}` })),
     [query.data],
@@ -56,60 +68,53 @@ export function BotErrorsPanel({ cookId, hasFilters = false, tableLabel = t('err
     <VStack gap={4}>
       {hasFilters && (
         <Grid columns={{ minWidth: 200, repeat: 'fit' }} gap={3} role="search" aria-label={t('errors.filters')}>
-          <TextInput
+          <NumberFilterInput
             label={t('errors.filter.code')}
-            value={code}
-            onChange={(value) => {
-              setCode(value.trim())
-              setPage(1)
-            }}
-            inputMode="numeric"
-            autoComplete="off"
-            width="100%"
+            value={errorCode}
+            toNumber={toErrorCode}
+            maxDigits={3}
+            onCommit={(value) => filter({ errorCode: value }, { replace: true })}
           />
-          <DateInput
+          <DateField
             label={t('errors.filter.from')}
             value={from}
-            onChange={(value) => {
-              setFrom(value)
-              setPage(1)
-            }}
+            onChange={(value) => filter({ errorFrom: value })}
             hasClear
             width="100%"
           />
-          <DateInput
+          <DateField
             label={t('errors.filter.to')}
             value={to}
-            onChange={(value) => {
-              setTo(value)
-              setPage(1)
-            }}
+            onChange={(value) => filter({ errorTo: value })}
+            status={errorStatus(rangeError)}
             hasClear
             width="100%"
           />
         </Grid>
       )}
-      {query.isPending ? (
-        <PageLoading />
-      ) : query.isError ? (
-        <QueryError onRetry={() => void query.refetch()} />
-      ) : query.data.items.length === 0 ? (
-        <EmptyState
-          title={t('errors.empty')}
-          description={t(isFiltered ? 'errors.emptyFiltered' : 'errors.emptyDescription')}
-          headingLevel={4}
-          isCompact
-        />
-      ) : (
-        <VStack gap={3}>
-          <Text type="supporting" color="secondary" aria-live="polite">
-            {t('errors.count', { count: query.data.total })}
-          </Text>
-          <Table<ErrorRow> data={rows} columns={columns} idKey="key" hasHover aria-label={tableLabel} />
-          {query.data.total > PAGE_SIZE && (
-            <Pagination page={page} totalItems={query.data.total} pageSize={PAGE_SIZE} onChange={setPage} />
+      {rangeError === undefined && (
+        <PagedList
+          query={query}
+          page={page}
+          onPageChange={setPage}
+          empty={
+            <EmptyState
+              title={t('errors.empty')}
+              description={t(isFiltered ? 'errors.emptyFiltered' : 'errors.emptyDescription')}
+              headingLevel={4}
+              isCompact
+            />
+          }
+        >
+          {(data) => (
+            <>
+              <Text type="supporting" color="secondary" aria-live="polite">
+                {t('errors.count', { count: data.total })}
+              </Text>
+              <Table<ErrorRow> data={rows} columns={columns()} idKey="key" hasHover aria-label={tableLabel} />
+            </>
           )}
-        </VStack>
+        </PagedList>
       )}
     </VStack>
   )

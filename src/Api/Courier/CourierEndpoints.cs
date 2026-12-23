@@ -59,7 +59,8 @@ public static class CourierEndpoints
 
     public static IEndpointRouteBuilder MapCourierEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var group = endpoints.MapGroup(Prefix).AllowAnonymous().RequireRateLimiting(RateLimits.Courier).AddEndpointFilter<CourierScopeFilter>();
+        var group = endpoints.MapGroup(Prefix).AllowAnonymous().LimitByAddress(AddressLimit.Courier).RequireRateLimiting(RateLimits.Courier)
+            .AddEndpointFilter<CourierScopeFilter>();
         group.MapGet("page", PageAsync);
         group.MapPost("depart", DepartAsync);
         group.MapPost("deliver", DeliverAsync);
@@ -134,20 +135,10 @@ public sealed class CourierPage(PreppaDbContext db, DeadlineSummary summary)
     public async Task<CourierPageResponse> LoadAsync(CourierScope scope, CancellationToken cancellationToken)
     {
         var data = await summary.LoadAsync(scope.MenuId, scope.CookId, cancellationToken);
-        // Taxi and pickup orders never reach the courier (step 19); a stop left with only taxi orders is not a stop.
-        var orders = data.Orders.Where(order => order.Fulfillment == OrderFulfillment.Delivery
-            && order.AddressId is long addressId && scope.Covers(addressId)).ToList();
-        var taxiOnly = data.Orders.Where(order => order.AddressId is not null).GroupBy(order => order.AddressId!.Value)
-            .Where(group => group.All(order => order.Fulfillment == OrderFulfillment.Taxi)).Select(group => group.Key).ToHashSet();
-        var ids = orders.Select(order => order.Id).ToList();
+        var covered = data.CourierStops.Where(address => scope.Covers(address.Id)).ToList();
+        var ids = covered.SelectMany(address => data.CourierOrdersAt(address.Id)).Select(order => order.Id).ToList();
         var statuses = await db.Orders.Where(order => ids.Contains(order.Id))
             .ToDictionaryAsync(order => order.Id, order => order.Status, cancellationToken);
-        var paid = await db.LedgerEntries
-            .Where(entry => entry.OrderId != null && ids.Contains(entry.OrderId.Value)
-                && (entry.Type == LedgerEntryType.Payment || entry.Type == LedgerEntryType.Refund))
-            .GroupBy(entry => entry.OrderId!.Value)
-            .Select(group => new { OrderId = group.Key, Paid = group.Sum(entry => entry.Amount) })
-            .ToDictionaryAsync(row => row.OrderId, row => row.Paid, cancellationToken);
         var pending = await db.Payments
             .Where(payment => payment.OrderId != null && ids.Contains(payment.OrderId.Value) && payment.Status == PaymentStatus.Pending)
             .ToDictionaryAsync(payment => payment.OrderId!.Value, payment => payment.Amount, cancellationToken);
@@ -156,18 +147,14 @@ public sealed class CourierPage(PreppaDbContext db, DeadlineSummary summary)
             .Select(row => new { row.DisplayName, Language = row.Owner == null ? Cook.LanguageWithoutOwner : row.Owner.Language })
             .SingleAsync(cancellationToken);
 
-        CourierOrderResponse Order(SummaryOrder order)
-        {
-            var cash = order.PaymentMethod == OrderPaymentMethod.Cash;
-            var remaining = cash ? Math.Max(0, order.Total - paid.GetValueOrDefault(order.Id)) : 0;
-            return new CourierOrderResponse(
-                order.Id, order.CustomerName, [.. order.Lines.Select(line => new CourierLineResponse(line.Name, line.Qty))],
-                statuses[order.Id], cash, remaining, pending.TryGetValue(order.Id, out var marked) ? marked : null);
-        }
+        CourierOrderResponse Order(SummaryOrder order) => new(
+            order.Id, order.CustomerName, [.. order.Lines.Select(line => new CourierLineResponse(line.Name, line.Qty))],
+            statuses[order.Id], order.PaymentMethod == OrderPaymentMethod.Cash, order.CashToCollect,
+            pending.TryGetValue(order.Id, out var marked) ? marked : null);
 
-        var stops = data.AddressesInOrder.Where(address => scope.Covers(address.Id) && !taxiOnly.Contains(address.Id)).Select(address =>
+        var stops = covered.Select(address =>
         {
-            var here = orders.Where(order => order.AddressId == address.Id)
+            var here = data.CourierOrdersAt(address.Id)
                 .OrderBy(order => order.CustomerName, StringComparer.Ordinal).ThenBy(order => order.Id)
                 .Select(Order).ToList();
             return new CourierStopResponse(
@@ -177,7 +164,7 @@ public sealed class CourierPage(PreppaDbContext db, DeadlineSummary summary)
         }).ToList();
 
         return new CourierPageResponse(
-            cook.Language.ToString().ToLowerInvariant(), cook.DisplayName, scope.CourierName, data.Menu.Date, scope.ExpiresAt,
+            cook.Language, cook.DisplayName, scope.CourierName, data.Menu.Date, scope.ExpiresAt,
             link.StartedAt is not null, stops);
     }
 

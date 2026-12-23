@@ -40,7 +40,10 @@ public sealed partial class WlcmPaymentHandler(
             return;
         }
 
-        var outcome = await payments.ApplyAsync(rowId.Value, e.PaymentId, status, CancellationToken.None);
+        // Only a paid event names the payment that came in. A cancel names the attempt that was dropped (WLCM sends one for
+        // every dropped attempt, also after another one paid), so for it the payment is the one the status shows.
+        var eventPaymentId = e.State == WlcmPaymentState.Success ? e.PaymentId : null;
+        var outcome = await payments.ApplyAsync(rowId.Value, eventPaymentId, status, CancellationToken.None);
         LogApplied(logger, e.OrderId, (int)status.State, outcome.ToString());
     }
 

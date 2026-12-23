@@ -9,12 +9,16 @@ namespace Preppa.Infrastructure.Tests.Courier;
 
 /// <summary>
 /// Step 13 money invariant (plan "Moslik testlari" 1–3): over random courier and cook steps — courier cash entered and
-/// corrected, confirmed, rejected, the cook's own "To'landi" and payments, cancels — pending cash never moves a
-/// balance, the ledger never goes above zero, no order is paid beyond its total, and the debt is always −ledger.
+/// corrected, confirmed one by one or as the list the cook saw, rejected, the cook's own "To'landi" and payments,
+/// cancels — pending cash never moves a balance, the ledger never goes above zero, no order is paid beyond its total, and
+/// the debt is always −ledger.
 /// </summary>
 public sealed class CourierCashInvariantTests(PostgresFixture fixture)
 {
-    private const int Steps = 250;
+    // After some thirty steps everything is paid and nothing can happen any more: many short runs, each with new orders.
+    private const int Runs = 10;
+
+    private const int Steps = 30;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -24,6 +28,18 @@ public sealed class CourierCashInvariantTests(PostgresFixture fixture)
     public async Task RandomRun_PendingNeverMovesTheBalance(int randomSeed)
     {
         var random = new Random(randomSeed);
+        var lists = new Dictionary<string, int>();
+        for (var run = 0; run < Runs; run++)
+        {
+            await RunAsync(random, lists);
+        }
+
+        // The runs saw a list of several payments go through and one that was refused.
+        Assert.True(lists.GetValueOrDefault("confirmed several") > 0 && lists.GetValueOrDefault("refused several") > 0, string.Join(", ", lists));
+    }
+
+    private async Task RunAsync(Random random, Dictionary<string, int> lists)
+    {
         var world = await CourierSeed.CreateAsync(fixture, Ct);
         var scope = await world.LinkAsync(fixture, Ct, world.ItParkId, world.BankId, world.HomeId);
         int[] cash = [0, 2, 3];
@@ -42,6 +58,30 @@ public sealed class CourierCashInvariantTests(PostgresFixture fixture)
                     op = "enter";
                     var result = await new CourierCash(db, world.Clock).EnterAsync(scope, orderId, random.Next(1, 40) * 1_000, Guid.NewGuid(), Ct);
                     Assert.True(result.Error is null or CourierCashError.ExceedsRemaining or CourierCashError.NothingOwed, $"step {step}: {result.Error}");
+                }
+                else if (roll < 53)
+                {
+                    op = "confirm-listed";
+                    var seen = await db.Payments.Where(payment => payment.CourierLinkId == scope.LinkId && payment.Status == PaymentStatus.Pending)
+                        .OrderBy(payment => payment.Id).Select(payment => new SeenCourierPayment(payment.Id, payment.Amount)).ToListAsync(Ct);
+                    if (seen.Count > 0)
+                    {
+                        // Now and then the courier corrected one of them after the cook's screen was read.
+                        var old = random.Next(4) == 0 ? random.Next(seen.Count) : -1;
+                        var sent = seen.Select((payment, index) => index == old ? payment with { Amount = payment.Amount + 1_000 } : payment).ToList();
+                        var refused = await new CourierPaymentConfirmations(db, world.Clock).ConfirmListedAsync(scope.LinkId, sent, AuditActor.Cook(world.Seed.OwnerUserId), Ct);
+                        Assert.True(refused?.Error is null or CourierConfirmError.AmountChanged or CourierConfirmError.ExceedsDebt, $"step {step}: {refused?.Error}");
+                        Assert.True(old < 0 || refused is not null, $"step {step}: a list with an old amount was confirmed");
+
+                        // All of them or none.
+                        await using var after = fixture.CreateContext(world.CookId);
+                        var ids = seen.Select(payment => payment.Id).ToList();
+                        var pending = await after.Payments.CountAsync(payment => ids.Contains(payment.Id) && payment.Status == PaymentStatus.Pending, Ct);
+                        Assert.Equal(refused is null ? 0 : seen.Count, pending);
+                        Assert.Equal(debtsBefore.Values.Sum() - (refused is null ? seen.Sum(payment => payment.Amount) : 0), (await DebtsAsync(world)).Values.Sum());
+                        var outcome = (refused is null ? "confirmed" : "refused") + (seen.Count > 1 ? " several" : " one");
+                        lists[outcome] = lists.GetValueOrDefault(outcome) + 1;
+                    }
                 }
                 else if (roll < 65)
                 {
@@ -80,7 +120,7 @@ public sealed class CourierCashInvariantTests(PostgresFixture fixture)
                 else
                 {
                     op = "cancel";
-                    var result = await new OrderService(db, world.Clock).CancelAsync(orderId, Ct, allowClosedMenu: true, actorUserId: world.Seed.OwnerUserId);
+                    var result = await new OrderCancellation(db, world.Clock).CancelAsync(orderId, Ct, allowClosedMenu: true, actorUserId: world.Seed.OwnerUserId);
                     Assert.Null(result.Error);
                 }
             }

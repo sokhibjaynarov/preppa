@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -148,15 +149,69 @@ public sealed class GenerateInvoicesTests(ApiPostgresFixture fixture)
         }
     }
 
+    /// <summary>
+    /// One cook's invoice cannot be written: the others get theirs, the run ends as failed (Hangfire, the Monitoring
+    /// page), the owners hear which cook, at most every 6 hours, and running again makes only the missing invoice.
+    /// </summary>
     [Fact]
-    public async Task OneCookFailing_DoesNotStopTheOthers()
+    public async Task OneCookFails_TheOthersAreBilled_TheRunFails_TheOwnersHearIt_AndTheNextRunFillsIn()
+    {
+        await CardAsync(Services);
+        var owner = await ApiSeed.SeedAdminAsync(Services, AdminRole.Owner);
+        var plan = await PlanAsync(Services, 100_000, 0);
+        var broken = await CookAsync(Services, CookStatus.Active, plan, name: "Xatoli Zuhra " + Guid.NewGuid().ToString("N")[..4]);
+        var good = await CookAsync(Services, CookStatus.Active, plan);
+        long[] ids = [broken.CookId, good.CookId];
+        var name = (await LoadCookAsync(Services, broken.CookId)).DisplayName;
+
+        await using (await RefusedInserts.IntoAsync(Services, "invoices", $"NEW.cook_id = {broken.CookId}"))
+        {
+            var failure = await Assert.ThrowsAsync<InvoicesFailedException>(() => Generator.RunAsync(FirstOfDecember, ids, Ct));
+
+            Assert.Contains(broken.CookId.ToString(CultureInfo.InvariantCulture), failure.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(good.CookId.ToString(CultureInfo.InvariantCulture), failure.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(name, failure.Message, StringComparison.Ordinal); // Hangfire keeps this text and Sentry gets it
+            Assert.Single(await InvoicesAsync(Services, good.CookId));
+            Assert.Empty(await InvoicesAsync(Services, broken.CookId));
+
+            // Started again by hand: still failed, no second message.
+            await Assert.ThrowsAsync<InvoicesFailedException>(() => Generator.RunAsync(FirstOfDecember.AddHours(1), ids, Ct));
+        }
+
+        var alerts = (await PlatformMessagesAsync(fixture, owner.TelegramId)).Where(text => text.Contains(name, StringComparison.Ordinal)).ToList();
+        Assert.Equal(
+            $"01.11.2026 – 30.11.2026: xato tufayli hisob-faktura yaratilmadi: {name}. Ertaga yana uriniladi. Admin panel → Monitoring → generate-invoices.",
+            Assert.Single(alerts));
+
+        var created = await Generator.RunAsync(FirstOfDecember.AddDays(1), ids, Ct);
+
+        Assert.Equal([Assert.Single(await InvoicesAsync(Services, broken.CookId)).Id], created);
+        Assert.Single(await InvoicesAsync(Services, good.CookId));
+        Assert.Single(await PlatformMessagesAsync(fixture, good.OwnerTelegramId));
+    }
+
+    [Theory]
+    [InlineData(1, "Oshpaz 1")]
+    [InlineData(2, "Oshpaz 1, Oshpaz 2")]
+    [InlineData(20, "Oshpaz 20")]
+    [InlineData(21, "Oshpaz 20 +1")]
+    public void FailedNames_NamesTwentyAndCountsTheRest(int cooks, string end)
+    {
+        var names = InvoiceGenerator.FailedNames([.. Enumerable.Range(1, cooks).Select(number => $"Oshpaz {number}")]);
+
+        Assert.StartsWith("Oshpaz 1", names, StringComparison.Ordinal);
+        Assert.EndsWith(end, names, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ACancelledInvoiceOfTheMonth_IsNotMadeAgain()
     {
         await CardAsync(Services);
         var plan = await PlanAsync(Services, 100_000, 0);
         var good = await CookAsync(Services, CookStatus.Active, plan);
 
-        // A cook id that does not exist is not a candidate; a cook whose invoice insert fails (period taken by a
-        // cancelled one) only gets no new invoice.
+        // A cook id that does not exist is not a candidate; a cook whose period is taken by a cancelled invoice gets no
+        // new one, and that is not a failure.
         var taken = await CookAsync(Services, CookStatus.Active, plan);
         await InvoiceAsync(Services, taken.CookId, new DateOnly(2026, 11, 1), FirstOfDecember, status: InvoiceStatus.Cancelled);
 

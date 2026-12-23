@@ -3,7 +3,8 @@ import type { Today, UpcomingMenu } from '../../api/types.ts'
 import { addDays, countdown, date, money, time } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { Hero, Stat, StatusPill, Tile, TileGrid } from '../../ui/display.tsx'
-import { Button, Confirm, ErrorText, Loading, Screen, Section } from '../../ui/ui.tsx'
+import { Button, Confirm, ErrorText, LoadError, Loading, Screen, Section } from '../../ui/ui.tsx'
+import { sideBySide } from '../../ui/tokens.ts'
 import { useDishCatalog } from '../dishCatalog.ts'
 import { NoDishesState } from '../NoDishesState.tsx'
 import { StartCard } from '../StartCard.tsx'
@@ -18,8 +19,12 @@ function MenuToday({ today }: { today: Today }) {
   const now = useNow()
   const menu = today.menu!
   const left = countdown(menu.deadlineAt, now)
-  const closeNow = useSave(() => api.post(`/api/cook/menus/${menu.id}/close-now`), [keys.today, keys.menu(menu.id), keys.summary(menu.id)])
-  const extend = useSave(() => api.post(`/api/cook/menus/${menu.id}/extend-deadline`), [keys.today, keys.menu(menu.id)])
+  const closeNow = useSave(() => api.post(`/api/cook/menus/${menu.id}/close-now`), [keys.today, keys.menu(menu.id), keys.summary(menu.id)], undefined, { staleOn: ['not_open'] })
+  // Every call adds 15 minutes: done once the deadline is not the one the button was pressed at.
+  const extend = useSave<string, unknown>(() => api.post(`/api/cook/menus/${menu.id}/extend-deadline`), [keys.today, keys.menu(menu.id)], undefined, {
+    staleOn: ['not_open'],
+    isDone: (deadlineAt) => menu.deadlineAt !== deadlineAt,
+  })
 
   const open = menu.status === 'open' && left !== null
   return (
@@ -34,7 +39,7 @@ function MenuToday({ today }: { today: Today }) {
       </Hero>
       {open && (
         <div className="mb-5 grid gap-2">
-          <Button variant="soft" block onClick={() => extend.mutate(undefined)} busy={extend.isPending}>
+          <Button variant="soft" block onClick={() => extend.mutate(menu.deadlineAt)} busy={extend.isPending}>
             {t('extendDeadline')}
           </Button>
           <ErrorText error={extend.error} />
@@ -67,8 +72,8 @@ function MenuToday({ today }: { today: Today }) {
           <ul className="grid gap-2">
             {today.addresses.map((address) => (
               <li key={address.addressId} className="flex items-baseline justify-between gap-3 rounded-card border border-tg-line p-3.5">
-                <b className="min-w-0 break-words">{address.name}</b>
-                <span className="shrink-0 text-sm font-semibold text-tg-hint">{t('addressCount', { count: String(address.orders) })}</span>
+                <b className="min-w-0">{address.name}</b>
+                <span className="shrink-0 text-sm font-semibold">{t('addressCount', { count: String(address.orders) })}</span>
               </li>
             ))}
           </ul>
@@ -129,7 +134,7 @@ function MenuCards({ title, menus, today }: { title: string; menus: UpcomingMenu
               </div>
               <StatusPill tone={menuTone[next.status]}>{t(`status_${next.status}`)}</StatusPill>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className={`${sideBySide} wrap-normal`}>
               <div className="rounded-control bg-tg-bg px-3 py-2">
                 <b className="block text-xl leading-tight tabular-nums">{next.orders}</b>
                 <span className="text-sm text-tg-hint">{t('statOrders')}</span>
@@ -139,7 +144,7 @@ function MenuCards({ title, menus, today }: { title: string; menus: UpcomingMenu
                 <span className="text-sm text-tg-hint">{t('statTotal')}</span>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className={sideBySide}>
               <Button onClick={() => navigation.push({ name: 'menu', id: next.id })}>{t('tabMenus')}</Button>
               <Button variant="primary" onClick={() => navigation.push({ name: 'orders', menuId: next.id })}>
                 {t('tabOrders')}
@@ -167,27 +172,30 @@ export function TodayScreen() {
   const navigation = useNavigation()
   const noMenu = today.data !== undefined && !today.data.menu && !today.data.next
   const catalog = useDishCatalog(noMenu)
+  // Everything at once: an answer that came later would push a button away from under a finger (the start card above
+  // them all, the "Yangi menyu" card above the other days' menus).
+  const waiting = today.isPending || !start.isFetched || (noMenu && !catalog.active.isFetched)
+  const data = waiting ? undefined : today.data
 
   return (
     <Screen title={t('tabToday')}>
-      {today.data?.date && <p className="-mt-3 mb-3 text-sm text-tg-hint">{date(today.data.date)}</p>}
-      {start.data && <StartCard start={start.data} />}
-      {today.isPending && <Loading />}
-      <ErrorText error={today.error} onRetry={() => void today.refetch()} />
-      {today.data && !today.data.menu && today.data.next && <UpcomingToday next={today.data.next} today={today.data.date} />}
-      {noMenu && catalog.active.isPending && <Loading />}
-      {noMenu && <ErrorText error={catalog.active.error} onRetry={() => void catalog.active.refetch()} />}
-      {noMenu && catalog.none && <NoDishesState allArchived={catalog.allArchived} />}
-      {noMenu && catalog.active.data && catalog.active.data.length > 0 && (
+      {data?.date && <p className="-mt-3 mb-3 text-sm text-tg-hint">{date(data.date)}</p>}
+      {!waiting && start.data && <StartCard start={start.data} />}
+      {waiting && <Loading />}
+      <LoadError query={today} />
+      {data && !data.menu && data.next && <UpcomingToday next={data.next} today={data.date} />}
+      {!waiting && noMenu && <LoadError query={catalog.active} />}
+      {!waiting && noMenu && catalog.none && <NoDishesState allArchived={catalog.allArchived} />}
+      {!waiting && noMenu && catalog.active.data && catalog.active.data.length > 0 && (
         <Section>
           <p className="mb-3 text-center text-tg-hint">{t('noMenuYet')}</p>
           <Button variant="primary" block onClick={() => navigation.push({ name: 'menu-new' })}>{t('newMenu')}</Button>
         </Section>
       )}
-      {today.data && today.data.stillOpen.length > 0 && <MenuCards title={t('stillOpenMenus')} menus={today.data.stillOpen} today={today.data.date} />}
-      {today.data?.menu && <MenuToday today={today.data} />}
+      {data && data.stillOpen.length > 0 && <MenuCards title={t('stillOpenMenus')} menus={data.stillOpen} today={data.date} />}
+      {data?.menu && <MenuToday today={data} />}
       {/* Without a menu today the nearest later one is the card above: the list holds the rest. */}
-      {today.data && upcoming(today.data).length > 0 && <MenuCards title={t('upcomingMenus')} menus={upcoming(today.data)} today={today.data.date} />}
+      {data && upcoming(data).length > 0 && <MenuCards title={t('upcomingMenus')} menus={upcoming(data)} today={data.date} />}
     </Screen>
   )
 }

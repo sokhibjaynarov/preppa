@@ -6,6 +6,7 @@ using Preppa.Api.Courier;
 using Preppa.Api.Tests.Customers;
 using Preppa.Domain.Cooks;
 using Preppa.Domain.Orders;
+using Preppa.Domain.Users;
 using static Preppa.Api.Tests.Deadlines.DeadlineWorld;
 
 namespace Preppa.Api.Tests.Courier;
@@ -29,7 +30,7 @@ public sealed class CourierPageTests(ApiPostgresFixture fixture)
         var page = (await client.GetFromJsonAsync<CourierPageResponse>("/api/courier/page", CourierWorld.Json(Services), Ct))!;
 
         Assert.Equal("Jasur", page.CourierName);
-        Assert.Equal("uz", page.Language);
+        Assert.Equal(Language.Uz, page.Language);
         Assert.False(page.Started);
         Assert.Equal([world.ItParkId, world.BoburHomeId], page.Stops.Select(stop => stop.AddressId));
 

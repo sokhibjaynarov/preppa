@@ -122,7 +122,7 @@ describe('i18n', () => {
   })
 
   it('fills placeholders', () => {
-    expect(t('ordersCount', { count: '3' })).toBe('Buyurtmalar: 3')
+    expect(t('setRemaining', { count: '3' })).toBe('Qoldi: 3')
   })
 
   it('shows the text of a server error code', () => {

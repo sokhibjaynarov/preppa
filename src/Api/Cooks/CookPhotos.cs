@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Preppa.Api.Auth;
 using Preppa.Infrastructure.Images;
 using Preppa.Infrastructure.Persistence.Conventions;
 
@@ -14,9 +15,11 @@ internal static class CookPhotos
     /// <summary>Request limit: the 10 MB image plus multipart overhead. Larger requests are cut off by the server.</summary>
     public const long MaxRequestBytes = ImageProcessor.MaxBytes + (1024 * 1024);
 
+    /// <summary>A route with a limit of its own (receipts) sets it after this call: the last policy is the one in force.</summary>
     public static RouteHandlerBuilder AsPhotoUpload(this RouteHandlerBuilder endpoint) => endpoint
         .DisableAntiforgery() // bearer-token API, no cookies: nothing for a cross-site form to ride on
-        .WithMetadata(new RequestSizeLimitAttribute(MaxRequestBytes));
+        .WithMetadata(new RequestSizeLimitAttribute(MaxRequestBytes))
+        .RequireRateLimiting(RateLimits.ImageUploads);
 
     /// <summary>Uploads <paramref name="file"/> into <paramref name="folder"/>: the new key, or the problem to answer.</summary>
     public static async Task<(string? Key, ProblemHttpResult? Problem)> UploadAsync(

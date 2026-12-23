@@ -30,6 +30,7 @@ function localError(value: string, max: number, submitted: boolean): string | un
 export function CreateCookDialog({ onClose }: { onClose: () => void }) {
   const create = useCreateCook()
   const navigate = useNavigate()
+  const [clientRequestId] = useState(() => crypto.randomUUID())
   const [name, setName] = useState('')
   const [district, setDistrict] = useState('')
   const [photo, setPhoto] = useState<File | null>(null)
@@ -44,7 +45,7 @@ export function CreateCookDialog({ onClose }: { onClose: () => void }) {
     setSubmitted(true)
     if (create.isPending || localError(name, MAX_COOK_NAME_LENGTH, true) || localError(district, MAX_COOK_DISTRICT_LENGTH, true)) return
     create.mutate(
-      { name: name.trim(), district: district.trim(), photo },
+      { clientRequestId, name: name.trim(), district: district.trim(), photo },
       { onSuccess: (cook) => void navigate(`/cooks/${cook.id}`) },
     )
   }

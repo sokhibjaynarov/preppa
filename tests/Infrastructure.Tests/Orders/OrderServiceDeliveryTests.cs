@@ -165,6 +165,73 @@ public sealed class OrderServiceDeliveryTests(PostgresFixture fixture)
         Assert.Equal((12_000L, (decimal?)null), (result.Order!.DeliveryFee, result.Order.DeliveryKm));
     }
 
+    /// <summary>The cook corrects only the typed fee: it is saved, and the total with it.</summary>
+    [Fact]
+    public async Task TypedFee_CorrectedAlone_IsSaved()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct);
+        await SetTermsAsync(seed, Distance);
+        var typed = await OrderSeed.AddPersonalAddressAsync(fixture, seed.CookId, seed.Customers[0], Ct, withPoint: false);
+        var placed = await CookPlaceAsync(seed, typed, manualFee: 1_500);
+        Assert.Equal((1_500L, 31_500L), (placed.Order!.DeliveryFee, placed.Order.Total));
+
+        var corrected = await CookChangeAsync(seed, placed.Order.Id, typed, lines: [(seed.PlovItemId, 1)], manualFee: 15_000);
+
+        Assert.Null(corrected.Error);
+        Assert.Equal((15_000L, 45_000L), (corrected.Order!.DeliveryFee, corrected.Order.Total));
+        Assert.Equal((OrderFulfillment.Delivery, (long?)typed), (corrected.Order.Fulfillment, corrected.Order.AddressId));
+    }
+
+    /// <summary>
+    /// A typed fee counts only where the fee is typed at all (distance terms, no map point). Everywhere else, and when the
+    /// typed fee is the one the order has, the frozen fee stays whatever the terms say today.
+    /// </summary>
+    [Fact]
+    public async Task TypedFee_ThatDoesNotCount_OrDidNotChange_LeavesTheFrozenFee()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct);
+        var shared = await CookPlaceAsync(seed, seed.AddressId, manualFee: null);
+        Assert.Equal(5_000, shared.Order!.DeliveryFee);
+
+        // Fixed terms: the fee is the cook's fixed one, a typed fee is ignored and today's terms are not taken either.
+        await SetTermsAsync(seed, terms => terms.FixedFee = 9_000);
+        var fixedTerms = await CookChangeAsync(seed, shared.Order.Id, seed.AddressId, lines: [(seed.PlovItemId, 1)], manualFee: 1_000);
+        Assert.Equal((5_000L, 35_000L), (fixedTerms.Order!.DeliveryFee, fixedTerms.Order.Total));
+
+        // Distance terms and an address with a point: the fee comes from the distance, not from the keyboard.
+        await SetTermsAsync(seed, Distance);
+        var withPoint = await CookChangeAsync(seed, shared.Order.Id, seed.AddressId, lines: [(seed.PlovItemId, 1)], manualFee: 1_000);
+        Assert.Equal((5_000L, 35_000L), (withPoint.Order!.DeliveryFee, withPoint.Order.Total));
+
+        // No point: the form sends the order's own fee back when nobody touched it.
+        var typed = await OrderSeed.AddPersonalAddressAsync(fixture, seed.CookId, seed.Customers[0], Ct, withPoint: false);
+        var moved = await CookChangeAsync(seed, shared.Order.Id, typed, lines: [(seed.PlovItemId, 1)], manualFee: 1_500);
+        Assert.Equal((1_500L, 31_500L), (moved.Order!.DeliveryFee, moved.Order.Total));
+        var untouched = await CookChangeAsync(seed, shared.Order.Id, typed, lines: [(seed.PlovItemId, 1)], manualFee: 1_500);
+        Assert.Equal((1_500L, 31_500L), (untouched.Order!.DeliveryFee, untouched.Order.Total));
+        var noFeeSent = await CookChangeAsync(seed, shared.Order.Id, typed, lines: [(seed.PlovItemId, 2)]);
+        Assert.Equal((1_500L, 61_500L), (noFeeSent.Order!.DeliveryFee, noFeeSent.Order.Total));
+    }
+
+    /// <summary>After the close the fee is final: a typed one changes nothing.</summary>
+    [Fact]
+    public async Task TypedFee_AfterTheClose_IsIgnored()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct);
+        await SetTermsAsync(seed, Distance);
+        var typed = await OrderSeed.AddPersonalAddressAsync(fixture, seed.CookId, seed.Customers[0], Ct, withPoint: false);
+        var placed = await CookPlaceAsync(seed, typed, manualFee: 1_500);
+        await using (var db = fixture.CreateContext(seed.CookId))
+        {
+            await db.DailyMenus.Where(menu => menu.Id == seed.MenuId).ExecuteUpdateAsync(set => set.SetProperty(menu => menu.Status, MenuStatus.Closed), Ct);
+        }
+
+        var changed = await CookChangeAsync(seed, placed.Order!.Id, typed, lines: [(seed.PlovItemId, 1)], manualFee: 15_000);
+
+        Assert.Null(changed.Error);
+        Assert.Equal((1_500L, 31_500L), (changed.Order!.DeliveryFee, changed.Order.Total));
+    }
+
     [Fact]
     public async Task NoTermsRow_IsAFixedZeroFee()
     {
@@ -194,6 +261,78 @@ public sealed class OrderServiceDeliveryTests(PostgresFixture fixture)
             rows.Select(row => (row.Name, row.Pickup, row.Orders, row.Total)).ToArray());
     }
 
+    /// <summary>The cook changed the terms after the customer's cart was drawn: the customer agrees to the new cost first.</summary>
+    [Fact]
+    public async Task Place_AtAnotherCostThanTheCustomerSaw_IsRefused_NamesTheCost_AndTakesNothing()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct);
+        await SetTermsAsync(seed, terms => terms.FixedFee = 8_000);
+
+        var refused = await CustomerPlaceAsync(seed, 0, seed.AddressId, expected: new OrderCost(35_000, CustomerPaysDriver: false));
+
+        Assert.Equal((OrderError.CostChanged, new OrderCost(38_000, false)), (refused.Error, refused.Cost));
+        await using (var db = fixture.CreateContext(seed.CookId))
+        {
+            Assert.False(await db.Orders.AnyAsync(Ct));
+            Assert.Equal(0, await db.DailyMenuItems.Where(item => item.Id == seed.PlovItemId).Select(item => item.SoldCount).SingleAsync(Ct));
+        }
+
+        var agreed = await CustomerPlaceAsync(seed, 0, seed.AddressId, expected: refused.Cost);
+        Assert.Equal((null, 38_000L), (agreed.Error, agreed.Order!.Total));
+    }
+
+    /// <summary>Free before, by taxi now: the total is the same, but the customer would pay the driver.</summary>
+    [Fact]
+    public async Task Place_ThatWouldMakeTheCustomerPayTheDriver_IsRefused_ThoughTheTotalIsTheSame()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct);
+        await SetTermsAsync(seed, terms => terms.Mode = DeliveryMode.Taxi);
+
+        var refused = await CustomerPlaceAsync(seed, 0, seed.AddressId, expected: new OrderCost(30_000, CustomerPaysDriver: false));
+
+        Assert.Equal((OrderError.CostChanged, new OrderCost(30_000, true)), (refused.Error, refused.Cost));
+    }
+
+    /// <summary>The answer to a repeated request is the order it placed, whatever the terms are by now.</summary>
+    [Fact]
+    public async Task Place_Repeated_AfterTheTermsChanged_ReturnsItsOrder()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct);
+        var (id, expected) = (Guid.NewGuid(), new OrderCost(35_000, CustomerPaysDriver: false));
+        var first = await CustomerPlaceAsync(seed, 0, seed.AddressId, expected: expected, clientRequestId: id);
+        await SetTermsAsync(seed, terms => terms.FixedFee = 8_000);
+
+        var repeat = await CustomerPlaceAsync(seed, 0, seed.AddressId, expected: expected, clientRequestId: id);
+
+        Assert.Equal((null, first.Order!.Id, 35_000L), (repeat.Error, repeat.Order!.Id, repeat.Order.Total));
+    }
+
+    /// <summary>An edit that keeps the lines and the address keeps the fee, so it costs what it did; one that does not is priced anew.</summary>
+    [Fact]
+    public async Task Change_AtAnotherCostThanTheCustomerSaw_IsRefused_AndChangesNothing()
+    {
+        var seed = await OrderSeed.CreateAsync(fixture, Ct);
+        var placed = await CustomerPlaceAsync(seed, 0, seed.AddressId);
+        await SetTermsAsync(seed, terms => terms.FixedFee = 8_000);
+
+        var comment = await CustomerChangeAsync(
+            seed, placed.Order!.Id, seed.AddressId, [(seed.PlovItemId, 1)], comment: "Tezroq", expected: new OrderCost(35_000, false));
+        var refused = await CustomerChangeAsync(
+            seed, placed.Order.Id, seed.AddressId, [(seed.PlovItemId, 2)], expected: new OrderCost(65_000, false));
+
+        Assert.Equal((null, 35_000L), (comment.Error, comment.Order!.Total));
+        Assert.Equal((OrderError.CostChanged, new OrderCost(68_000, false)), (refused.Error, refused.Cost));
+        await using (var db = fixture.CreateContext(seed.CookId))
+        {
+            var kept = await db.Orders.AsNoTracking().SingleAsync(Ct);
+            Assert.Equal((35_000L, 5_000L, "Tezroq"), (kept.Total, kept.DeliveryFee, kept.Comment));
+            Assert.Equal(1, await db.DailyMenuItems.Where(item => item.Id == seed.PlovItemId).Select(item => item.SoldCount).SingleAsync(Ct));
+        }
+
+        var agreed = await CustomerChangeAsync(seed, placed.Order.Id, seed.AddressId, [(seed.PlovItemId, 2)], expected: refused.Cost);
+        Assert.Equal((null, 68_000L), (agreed.Error, agreed.Order!.Total));
+    }
+
     private static void Distance(DeliveryTerms terms)
     {
         terms.Mode = DeliveryMode.Distance;
@@ -206,17 +345,19 @@ public sealed class OrderServiceDeliveryTests(PostgresFixture fixture)
     private Task SetTermsAsync(OrderSeed seed, Action<DeliveryTerms> change) => OrderSeed.SetTermsAsync(fixture, seed.CookId, change, Ct);
 
     private async Task<OrderResult> CustomerPlaceAsync(
-        OrderSeed seed, int customer, long? addressId, bool pickup = false, (long Item, int Qty)[]? lines = null)
+        OrderSeed seed, int customer, long? addressId, bool pickup = false, (long Item, int Qty)[]? lines = null,
+        OrderCost? expected = null, Guid? clientRequestId = null)
     {
         await using var db = fixture.CreateCustomerContext(seed.CookId, seed.CustomerUserIds[customer]);
-        return await new OrderService(db, _clock).PlaceAsync(
+        return await new OrderPlacement(db, _clock).PlaceAsync(
             new PlaceOrderRequest(
-                Guid.NewGuid(), seed.MenuId, seed.Customers[customer], addressId,
+                clientRequestId ?? Guid.NewGuid(), seed.MenuId, seed.Customers[customer], addressId,
                 [.. (lines ?? [(seed.PlovItemId, 1)]).Select(line => new OrderLine(line.Item, line.Qty))],
                 OrderPaymentMethod.Cash, Comment: null, CreatedBy: seed.CustomerUserIds[customer])
             {
                 AllowedSharedAddressIds = NoGroup,
                 Pickup = pickup,
+                Expected = expected,
             },
             Ct);
     }
@@ -224,7 +365,7 @@ public sealed class OrderServiceDeliveryTests(PostgresFixture fixture)
     private async Task<OrderResult> CookPlaceAsync(OrderSeed seed, long addressId, long? manualFee)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        return await new OrderService(db, _clock).PlaceAsync(
+        return await new OrderPlacement(db, _clock).PlaceAsync(
             new PlaceOrderRequest(
                 Guid.NewGuid(), seed.MenuId, seed.Customers[0], addressId, [new OrderLine(seed.PlovItemId, 1)],
                 OrderPaymentMethod.Cash, Comment: null, CreatedBy: seed.OwnerUserId)
@@ -235,27 +376,30 @@ public sealed class OrderServiceDeliveryTests(PostgresFixture fixture)
     }
 
     private async Task<OrderResult> CustomerChangeAsync(
-        OrderSeed seed, long orderId, long? addressId, (long Item, int Qty)[] lines, bool pickup = false, string? comment = null)
+        OrderSeed seed, long orderId, long? addressId, (long Item, int Qty)[] lines, bool pickup = false, string? comment = null, OrderCost? expected = null)
     {
         await using var db = fixture.CreateCustomerContext(seed.CookId, seed.CustomerUserIds[0]);
-        return await new OrderService(db, _clock).ChangeAsync(
+        return await new OrderChanges(db, _clock).ChangeAsync(
             orderId,
             new ChangeOrderRequest(addressId, [.. lines.Select(line => new OrderLine(line.Item, line.Qty))], OrderPaymentMethod.Cash, comment)
             {
                 AllowedSharedAddressIds = NoGroup,
                 Pickup = pickup,
+                Expected = expected,
             },
             Ct);
     }
 
-    private async Task<OrderResult> CookChangeAsync(OrderSeed seed, long orderId, long? addressId, (long Item, int Qty)[] lines, bool pickup = false)
+    private async Task<OrderResult> CookChangeAsync(
+        OrderSeed seed, long orderId, long? addressId, (long Item, int Qty)[] lines, bool pickup = false, long? manualFee = null)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        return await new OrderService(db, _clock).ChangeAsync(
+        return await new OrderChanges(db, _clock).ChangeAsync(
             orderId,
             new ChangeOrderRequest(addressId, [.. lines.Select(line => new OrderLine(line.Item, line.Qty))], OrderPaymentMethod.Cash, Comment: null)
             {
                 Pickup = pickup,
+                ManualDeliveryFee = manualFee,
             },
             Ct,
             allowClosedMenu: true,

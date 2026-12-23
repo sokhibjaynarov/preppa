@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Preppa.Api.Tests.Customers;
+using Preppa.Api.Tests.Seed;
 using Preppa.Domain.Cooks;
 using Preppa.Domain.Finance;
 using Preppa.Domain.Platform;
@@ -54,6 +55,43 @@ public sealed class PlanEndpointsTests(ApiPostgresFixture fixture)
         Assert.All(audit, entry => Assert.Equal(AuditActorType.Owner, entry.ActorType));
         Assert.Contains("160000", audit[1].After);
         Assert.Contains("150000", audit[1].Before);
+    }
+
+    [Fact]
+    public async Task Create_WithoutItsAuditRow_SavesNoPlan()
+    {
+        var admin = await SilentAdminAsync(Services, AdminRole.Owner);
+        using var owner = fixture.CreateClient(AdminToken(Services, admin, AdminRole.Owner));
+        var plan = new { name = NewName(), monthlyPrice = 150_000, perOrderPrice = 0, trialDays = 14 };
+
+        await using (await RefusedInserts.IntoAsync(Services, "audit_log", $"NEW.action = 'plan.create' AND NEW.actor_user_id = {admin.UserId}"))
+        {
+            await Assert.ThrowsAnyAsync<Exception>(async () => (await owner.PostAsJsonAsync("/api/admin/plans", plan, Ct)).EnsureSuccessStatusCode());
+        }
+
+        Assert.False(await WithDbAsync(Services, db => db.Plans.AnyAsync(row => row.Name == plan.name, Ct)));
+
+        // Nothing is left behind: the same plan can be saved now.
+        using var again = await owner.PostAsJsonAsync("/api/admin/plans", plan, Ct);
+        Assert.Equal(HttpStatusCode.Created, again.StatusCode);
+    }
+
+    [Fact]
+    public async Task Edit_WithoutItsAuditRow_LeavesThePlanAsItWas()
+    {
+        var planId = await PlanAsync(Services, 100_000, 0);
+        using var owner = await AdminAsync(AdminRole.Owner);
+        var edit = new { name = NewName(), monthlyPrice = 170_000, perOrderPrice = 500, trialDays = 7, active = false };
+        var before = await WithDbAsync(Services, db => db.Plans.AsNoTracking().SingleAsync(row => row.Id == planId, Ct));
+
+        await using (await RefusedInserts.IntoAsync(Services, "audit_log", $"NEW.action = 'plan.update' AND NEW.entity_id = '{planId}'"))
+        {
+            await Assert.ThrowsAnyAsync<Exception>(async () => (await owner.PutAsJsonAsync($"/api/admin/plans/{planId}", edit, Ct)).EnsureSuccessStatusCode());
+        }
+
+        var after = await WithDbAsync(Services, db => db.Plans.AsNoTracking().SingleAsync(row => row.Id == planId, Ct));
+        Assert.Equal((before.Name, before.MonthlyPrice, before.PerOrderPrice, before.TrialDays, before.Active),
+            (after.Name, after.MonthlyPrice, after.PerOrderPrice, after.TrialDays, after.Active));
     }
 
     [Fact]

@@ -8,10 +8,13 @@ export const uzbekAstryxMessages: ProviderMessagesByLocale = { 'uz-Latn-UZ': ast
 /** English is Astryx's built-in default: no catalog to load. */
 export const englishAstryxMessages: ProviderMessagesByLocale = {}
 
-/** The catalog for `language`: Russian (Astryx's own) is loaded only when the panel is in Russian. */
+/** The catalog for `language`: Russian (Astryx's own, and what it lacks) is loaded only when the panel is in Russian. */
 export async function loadAstryxMessages(language: Language = currentLanguage()): Promise<ProviderMessagesByLocale> {
   if (language === 'en') return englishAstryxMessages
   if (language === 'uz') return uzbekAstryxMessages
-  const { default: russian } = await import('@astryxdesign/core/locales/ru-RU.generated.js')
-  return { 'ru-RU': russian }
+  const [{ default: russian }, { astryxRu }] = await Promise.all([
+    import('@astryxdesign/core/locales/ru-RU.generated.js'),
+    import('./astryxRu.ts'),
+  ])
+  return { 'ru-RU': { ...astryxRu, ...russian } }
 }

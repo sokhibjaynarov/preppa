@@ -4,10 +4,12 @@ using Preppa.Api.Addresses;
 using Preppa.Api.Admin;
 using Preppa.Api.Auth;
 using Preppa.Api.Billing.Online;
+using Preppa.Api.ClientErrors;
 using Preppa.Api.Cooks;
 using Preppa.Api.Courier;
 using Preppa.Api.Customers;
 using Preppa.Api.Deadlines;
+using Preppa.Api.Http;
 using Preppa.Api.Maps;
 using Preppa.Api.Owner;
 using Preppa.Api.Receipts;
@@ -37,18 +39,24 @@ if (Preppa.Api.Cli.Cli.Handles(args))
 
 var builder = WebApplication.CreateBuilder(args);
 
+// A deploy gives the process ten seconds (Docker), and the web server waits for every open request, a photo over a slow
+// line too. One after another, the workers would begin to stop only after it: at the kill, messages on their way would
+// stay with the dead process for the whole lease and Hangfire's locks would be left behind.
+builder.Services.Configure<HostOptions>(options => options.ServicesStopConcurrently = true);
+
 // Errors go to Sentry when Sentry:Dsn is set (env Sentry__Dsn); without a DSN the SDK stays off.
 builder.WebHost.UseSentry(options =>
 {
     // Sentry 7 throws on a missing DSN and treats "" as disabled; no setting means disabled.
     options.Dsn ??= string.Empty;
 
-    // Names and phones stay on the server in Uzbekistan: no request bodies, cookies or user data.
-    options.SendDefaultPii = false;
+    // Names and phones stay on the server in Uzbekistan: no request bodies, cookies, user data, visitor addresses or query strings.
+    options.KeepPersonalDataHere();
 });
 
 builder.Services.AddInfrastructure();
 builder.Services.AddPreppaAuth();
+builder.Services.AddVisitorAddress();
 builder.Services.AddPreppaRateLimits();
 builder.Services.AddBotWebhooks();
 builder.Services.AddOwnerAndAdmin();
@@ -56,6 +64,7 @@ builder.Services.AddPreppaJobs(builder.Configuration);
 builder.Services.AddMaps();
 builder.Services.AddCookReports();
 builder.Services.AddCourier();
+builder.Services.AddClientErrors();
 builder.Services.AddOnlineBilling(builder.Configuration);
 
 var app = builder.Build();
@@ -66,10 +75,15 @@ if (app.Services.GetRequiredService<IOptions<DatabaseOptions>>().Value.ApplyMigr
     await app.Services.ApplyMigrationsAsync(app.Lifetime.ApplicationStopping);
 }
 
+// First: everything below sees the visitor's address, and every answer gets its caching header.
+app.UseForwardedHeaders();
+app.UseNoStoreForApi();
+
 // Unhandled exceptions become a ProblemDetails 500 without details (Sentry still captures them).
 // Empty 4xx responses (401, 403, 404) get a generic ProblemDetails body: no failure reason.
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseStrictQuery();
 app.UseCourierHeaders();
 app.UsePayHeaders();
 app.UseAuthentication();
@@ -105,6 +119,7 @@ app.MapCookMenuEndpoints();
 app.MapCookOrderEndpoints();
 app.MapCookCustomerEndpoints();
 app.MapCookCustomerDebtEndpoints();
+app.MapCookCustomerForgetEndpoints();
 app.MapCookSettingsEndpoints();
 app.MapCookTodayEndpoints();
 app.MapCookDeliveryEndpoints();
@@ -113,6 +128,7 @@ app.MapCookCourierEndpoints();
 app.MapPhoneEndpoints();
 app.MapLocationRequestEndpoints();
 app.MapMapsEndpoints();
+app.MapClientErrorEndpoints();
 app.MapCourierEndpoints();
 app.MapInvoicePayEndpoints();
 app.MapWlcmWebhookEndpoint();
@@ -120,6 +136,7 @@ app.MapCustomerProfileEndpoints();
 app.MapCustomerAddressEndpoints();
 app.MapCustomerMenuEndpoints();
 app.MapCustomerOrderEndpoints();
+app.MapCustomerForgetEndpoints();
 app.MapReceiptEndpoints();
 app.MapBotWebhookEndpoints();
 app.MapInvoiceEndpoints();
@@ -131,6 +148,7 @@ app.MapImpersonationEndpoints();
 app.MapCookBlockEndpoints();
 app.MapCookReleaseOwnerEndpoints();
 app.MapAdminCookBotEndpoints();
+app.MapCookBotUnlinkEndpoints();
 app.MapAdminCookAddressEndpoints();
 app.MapPlanEndpoints();
 app.MapBillingSettingsEndpoints();

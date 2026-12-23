@@ -9,8 +9,7 @@ describe('step 10 routes and texts', () => {
     expect(tabOf({ name: 'customer', id: 5 })).toBe('more')
   })
 
-  it('has texts for the new error codes', () => {
+  it('has a text for a payment over what is left', () => {
     expect(errorText(new ApiError(409, { code: 'payment_exceeds_debt' }))).toBe("To'lov to'lanmagan summadan ko'p bo'lib qoldi")
-    expect(errorText(new ApiError(409, { code: 'customer_cannot_be_messaged' }))).toBe("Bu mijozga bot orqali yozib bo'lmaydi")
   })
 })

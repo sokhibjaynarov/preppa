@@ -25,6 +25,7 @@ describe('DashboardPage', () => {
     expect(
       screen.getByRole('table', { name: `${t('chart.platformTitle')}: ${t('chart.table')}` }),
     ).toBeInTheDocument()
+    expect(screen.getByText(/ \d+,\d ta faol oshpaz/)).toBeInTheDocument()
 
     const attention = screen.getByRole('table', { name: t('attention.title') })
     const noMenuRow = within(attention).getByText(t('attention.no_menu', { days: 3 })).closest('tr')

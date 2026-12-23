@@ -1,10 +1,11 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Preppa.Api.Cooks;
+using Preppa.Domain;
 using Preppa.Domain.Cooks;
 
 namespace Preppa.Api.Addresses;
 
-/// <summary>The address fields every form sends (SPEC "Manzillar va xarita" → "Maydonlar"); trimmed, empty → null.</summary>
+/// <summary>The address fields every form sends (SPEC "Manzillar va xarita" → "Maydonlar"); each one trimmed line, empty → null.</summary>
 public sealed record AddressFields(
     string? Name, double? Lat, double? Lng, string? AddressText, string? Entrance, string? Floor, string? Apartment,
     string? Landmark, string? Note);
@@ -66,5 +67,9 @@ internal static class AddressInput
     public static ProblemHttpResult NotFound() =>
         CookProblems.NotFound("address_not_found", "No such address.");
 
-    public static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    /// <summary>The id of a creation that made another place's address: somebody else's, or shared where a personal one was sent.</summary>
+    public static ProblemHttpResult RequestIdInUse() =>
+        CookProblems.Conflict("request_id_in_use", "This request id belongs to another request.");
+
+    public static string? Clean(string? value) => SingleLine.Of(value);
 }

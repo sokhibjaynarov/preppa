@@ -4,3 +4,39 @@ body,
 #root {
   height: 100%;
 }
+
+/* The words of index.html for a page whose script does not come: nothing of them is seen while the app starts as usual. */
+.late-start {
+  padding: 2rem 1rem;
+  text-align: center;
+  animation: late-start 0s 5s both;
+}
+
+@keyframes late-start {
+  from {
+    visibility: hidden;
+  }
+}
+
+/* The old rows of a list while the new filter's are on their way (PendingRows.tsx); a quick answer changes nothing. */
+.pending-rows {
+  position: relative;
+  min-height: 5rem;
+}
+
+.pending-rows > :first-child {
+  animation: pending-rows 0s 0.3s both;
+}
+
+.pending-rows > :last-child {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+  animation: late-start 0s 0.3s both;
+}
+
+@keyframes pending-rows {
+  to {
+    opacity: 0.4;
+  }
+}

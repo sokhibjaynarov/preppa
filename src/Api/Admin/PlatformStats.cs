@@ -244,7 +244,7 @@ public sealed class PlatformStats(PreppaDbContext db, TimeProvider time)
 
     /// <summary>Refreshes <c>v_cook_daily_stats</c> now (outside any transaction), for a report that must be current.</summary>
     public Task RefreshAsync(CancellationToken cancellationToken) =>
-        db.Database.ExecuteSqlRawAsync(Infrastructure.Persistence.Views.CookDailyStatsView.RefreshSql, cancellationToken);
+        Infrastructure.Persistence.Views.CookDailyStatsView.RefreshAsync(db, cancellationToken);
 
     private static long Sum(Dictionary<DateOnly, CookDay> days, DateOnly from, DateOnly to, Func<CookDay, long> value) =>
         days.Where(day => day.Key >= from && day.Key <= to).Sum(day => value(day.Value));

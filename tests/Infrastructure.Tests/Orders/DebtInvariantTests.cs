@@ -48,7 +48,7 @@ public sealed class DebtInvariantTests(PostgresFixture fixture)
                 op = "place";
                 OrderLine[] lines = [new(menu.SaladItemId, random.Next(0, 3)), new(menu.PlovItemId, random.Next(1, 3))];
                 await using var db = fixture.CreateContext(seed.CookId);
-                var result = await new OrderService(db, clock).PlaceAsync(
+                var result = await new OrderPlacement(db, clock).PlaceAsync(
                     new PlaceOrderRequest(Guid.NewGuid(), menu.MenuId, customer, seed.AddressId, [.. lines.Where(line => line.Qty > 0)],
                         random.Next(2) == 0 ? OrderPaymentMethod.Card : OrderPaymentMethod.Cash, Comment: null, CreatedBy: seed.OwnerUserId),
                     Ct);
@@ -111,7 +111,7 @@ public sealed class DebtInvariantTests(PostgresFixture fixture)
 
                 await using var db = fixture.CreateContext(seed.CookId);
                 OrderLine[] lines = [new(order.Value.SaladItemId, random.Next(0, 4)), new(order.Value.PlovItemId, random.Next(1, 3))];
-                var result = await new OrderService(db, clock).ChangeAsync(
+                var result = await new OrderChanges(db, clock).ChangeAsync(
                     order.Value.Id, new ChangeOrderRequest(seed.AddressId, [.. lines.Where(line => line.Qty > 0)], OrderPaymentMethod.Cash, null), Ct,
                     allowClosedMenu: true, actorUserId: seed.OwnerUserId);
                 Assert.True(result.Error is null, $"step {step}: edit {result.Error}");
@@ -126,7 +126,7 @@ public sealed class DebtInvariantTests(PostgresFixture fixture)
                 }
 
                 await using var db = fixture.CreateContext(seed.CookId);
-                var result = await new OrderService(db, clock).CancelAsync(order.Value.Id, Ct, allowClosedMenu: true, actorUserId: seed.OwnerUserId);
+                var result = await new OrderCancellation(db, clock).CancelAsync(order.Value.Id, Ct, allowClosedMenu: true, actorUserId: seed.OwnerUserId);
                 Assert.True(result.Error is null, $"step {step}: cancel {result.Error}");
             }
 

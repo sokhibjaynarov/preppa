@@ -1,9 +1,11 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Preppa.Api.Cooks;
 using Preppa.Api.Customers;
 using Preppa.Api.Telegram;
 using Preppa.Api.Tests.Seed;
@@ -164,6 +166,29 @@ public sealed class CustomerOrderTests(ApiPostgresFixture fixture)
         Assert.Equal(2, await CustomerApi.SoldAsync(Services, world.PlovItemId));
     }
 
+    /// <summary>
+    /// The answer to the first try was lost, the cart changed, and it was sent again under the same id: the customer is
+    /// shown the order that exists instead of hearing that this cart was ordered.
+    /// </summary>
+    [Fact]
+    public async Task SameClientRequestIdWithAnotherCart_Returns409WithTheStoredOrder()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        var customer = await CustomerApi.CustomerAsync(Services, world);
+        using var client = fixture.CreateClient(customer.Token);
+        var requestId = Guid.NewGuid();
+        using var first = await CustomerApi.PlaceAsync(client, world.MenuId, CustomerApi.OrderBody(requestId, lines: [(world.PlovItemId, 2)]));
+        var existing = (await CustomerApi.ReadAsync<CustomerPlacedOrderResponse>(Services, first)).Order.Id;
+
+        using var second = await CustomerApi.PlaceAsync(
+            client, world.MenuId, CustomerApi.OrderBody(requestId, lines: [(world.PlovItemId, 2), (world.SaladItemId, 1)]));
+
+        await CustomerApi.AssertProblemAsync(second, HttpStatusCode.Conflict, "already_ordered");
+        Assert.Equal(existing, System.Text.Json.Nodes.JsonNode.Parse(await second.Content.ReadAsStringAsync(Ct))!["existingOrderId"]!.GetValue<long>());
+        Assert.Equal(1, await LiveOrdersAsync(world.MenuId));
+        Assert.Equal((2, 0), (await CustomerApi.SoldAsync(Services, world.PlovItemId), await CustomerApi.SoldAsync(Services, world.SaladItemId)));
+    }
+
     /// <summary>A double tap that sends the same request in parallel still creates one order and takes portions once.</summary>
     [Fact]
     public async Task SameClientRequestIdInParallel_CreatesOneOrder()
@@ -241,6 +266,108 @@ public sealed class CustomerOrderTests(ApiPostgresFixture fixture)
         // After cancelling, a new order is allowed.
         using var again = await CustomerApi.PlaceAsync(client, world.MenuId, CustomerApi.OrderBody(lines: [(world.PlovItemId, 1)]));
         Assert.Equal(HttpStatusCode.Created, again.StatusCode);
+    }
+
+    /// <summary>
+    /// The customer and the cook have the same order open. Whoever saves second is told that it changed, whichever side it
+    /// is, and nothing is written over; an app that sends no version (opened before the release) saves as before.
+    /// </summary>
+    [Fact]
+    public async Task Change_OfAnOrderTheOtherSideChangedMeanwhile_IsOrderChanged_OnBothSides()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services, plovLimit: 50);
+        var customer = await CustomerApi.CustomerAsync(Services, world);
+        using var client = fixture.CreateClient(customer.Token);
+        using var cook = fixture.CreateClient(CustomerApi.CookToken(Services, world.Cook));
+        using var placedResponse = await CustomerApi.PlaceAsync(client, world.MenuId, CustomerApi.OrderBody(lines: [(world.PlovItemId, 2)]));
+        var placed = (await CustomerApi.ReadAsync<CustomerPlacedOrderResponse>(Services, placedResponse)).Order;
+        var opened = (await CookOrderAsync()).Version;
+        Assert.Equal(placed.Version, opened); // one order, one version on both screens
+
+        var ofCustomer = await SaveAsync(client, 3, opened);
+        await RefusedAsync(cook, 1, opened);
+        Assert.Equal(3, await CustomerApi.SoldAsync(Services, world.PlovItemId));
+
+        var ofCook = await SaveAsync(cook, 4, ofCustomer);
+        await RefusedAsync(client, 5, ofCustomer);
+        Assert.Equal(4, await CustomerApi.SoldAsync(Services, world.PlovItemId));
+
+        Assert.Equal(ofCook, (await CustomerApi.GetAsync<CustomerOrderResponse>(Services, client, $"/api/customer/orders/{placed.Id}")).Version);
+        await SaveAsync(client, 5, version: null);
+        Assert.Equal(5, await CustomerApi.SoldAsync(Services, world.PlovItemId));
+
+        async Task<string?> SaveAsync(HttpClient side, int plov, string? version)
+        {
+            using var response = await PutAsync(side, plov, version);
+            return (await CustomerApi.ReadAsync<JsonElement>(Services, response)).GetProperty("order").GetProperty("version").GetString();
+        }
+
+        async Task RefusedAsync(HttpClient side, int plov, string? version)
+        {
+            using var response = await PutAsync(side, plov, version);
+            await CustomerApi.AssertProblemAsync(response, HttpStatusCode.Conflict, "order_changed");
+        }
+
+        Task<HttpResponseMessage> PutAsync(HttpClient side, int plov, string? version) => side.PutAsJsonAsync(
+            side == cook ? $"/api/cook/orders/{placed.Id}" : $"/api/customer/orders/{placed.Id}",
+            new
+            {
+                addressId = world.AddressId,
+                items = new[] { new { menuItemId = world.PlovItemId, qty = plov } },
+                paymentMethod = "cash",
+                expectedVersion = version,
+            },
+            Ct);
+
+        async Task<CookOrderDetail> CookOrderAsync() =>
+            (await CustomerApi.GetAsync<MenuOrdersResponse>(Services, cook, $"/api/cook/menus/{world.MenuId}/orders")).Orders.Single();
+    }
+
+    /// <summary>
+    /// The customer agrees to what the cart shows. When it costs something else by now (the cook changed the delivery
+    /// terms), the refusal names the cost, and the next try is sent with it; a request without it is not compared.
+    /// </summary>
+    [Fact]
+    public async Task OrderAndEdit_AtAnotherCostThanTheCustomerSaw_AreRefusedWithTheCost()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        using var client = fixture.CreateClient((await CustomerApi.CustomerAsync(Services, world)).Token);
+        var total = 0L;
+
+        await RefusedAsync(plov: 1, orderId: null);
+        using (var agreed = await SendAsync(plov: 1, orderId: null, total))
+        {
+            var order = (await CustomerApi.ReadAsync<CustomerPlacedOrderResponse>(Services, agreed)).Order;
+            Assert.Equal(total, order.Total);
+            await RefusedAsync(plov: 2, order.Id);
+            using var edited = await SendAsync(plov: 2, order.Id, total);
+            Assert.Equal(HttpStatusCode.OK, edited.StatusCode);
+            using var unchecked_ = await SendAsync(plov: 1, order.Id, expected: null);
+            Assert.Equal(HttpStatusCode.OK, unchecked_.StatusCode);
+        }
+
+        async Task RefusedAsync(int plov, long? orderId)
+        {
+            using var response = await SendAsync(plov, orderId, expected: 1);
+            await CustomerApi.AssertProblemAsync(response, HttpStatusCode.Conflict, "cost_changed");
+            var cost = (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("cost");
+            Assert.False(cost.GetProperty("customerPaysDriver").GetBoolean());
+            total = cost.GetProperty("total").GetInt64();
+        }
+
+        Task<HttpResponseMessage> SendAsync(int plov, long? orderId, long? expected)
+        {
+            var body = new
+            {
+                clientRequestId = Guid.NewGuid(),
+                items = new[] { new { menuItemId = world.PlovItemId, qty = plov } },
+                paymentMethod = "cash",
+                expected = expected is null ? null : new { total = expected, customerPaysDriver = false },
+            };
+            return orderId is null
+                ? client.PostAsJsonAsync($"/api/customer/menus/{world.MenuId}/orders", body, Ct)
+                : client.PutAsJsonAsync($"/api/customer/orders/{orderId}", body, Ct);
+        }
     }
 
     [Fact]

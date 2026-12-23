@@ -49,5 +49,17 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
             .HasFilter("status <> 'cancelled'");
 
         builder.HasIndex(order => new { order.CookId, order.CreatedAt });
+
+        // The foreign key's own index (every order of a menu, cancelled ones too). Written out because the named one below
+        // on the same columns would take its place.
+        builder.HasIndex(order => new { order.MenuId, order.CookId });
+
+        // The live orders of a menu with everything the statistics add up: v_cook_daily_stats (refreshed every 5 minutes)
+        // and the customer list read this index alone instead of the whole table (audit 2026-12-22: 1.8 million orders,
+        // 15 s → 1 s).
+        builder.HasIndex(order => new { order.MenuId, order.CookId }, "LiveMenuTotals")
+            .IncludeProperties(order => new { order.CookCustomerId, order.Total })
+            .HasFilter("status <> 'cancelled'")
+            .HasDatabaseName("ix_orders_live_menu_totals");
     }
 }

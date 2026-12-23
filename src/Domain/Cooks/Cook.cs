@@ -67,5 +67,11 @@ public sealed class Cook
 
     public string? Notes { get; set; }
 
+    /// <summary>
+    /// The id of the panel's request that made this cook: the same request sent again answers this one instead of making a
+    /// second. Null for a cook who registered in the bot.
+    /// </summary>
+    public Guid? ClientRequestId { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }

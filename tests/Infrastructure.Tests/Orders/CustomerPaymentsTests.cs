@@ -135,6 +135,49 @@ public sealed class CustomerPaymentsTests(PostgresFixture fixture)
         Assert.Equal(Debt - 20_000, (await CustomerDebt.ComputeAsync(db, seed.Customers[0], Ct)).Total);
     }
 
+    /// <summary>
+    /// The answer was lost and the cook typed another amount (or method) under the same id: not a repeat. The recorded
+    /// payment is named and nothing is added to it.
+    /// </summary>
+    [Theory]
+    [InlineData(30_000, PaymentMethod.Cash)]
+    [InlineData(20_000, PaymentMethod.Card)]
+    public async Task SameRequestId_WithAnotherAmountOrMethod_NamesTheRecordedPayment_NothingWritten(long amount, PaymentMethod method)
+    {
+        var (seed, _) = await ThreeClosedOrdersAsync();
+        var id = Guid.NewGuid();
+        var first = await PayAsync(seed, 20_000, id);
+
+        var second = await PayAsync(seed, amount, id, method: method);
+
+        Assert.Equal(CustomerPaymentError.AlreadyRecorded, second.Error);
+        Assert.Equal((first.Payment!.Id, 20_000L, PaymentMethod.Cash), (second.Payment!.Id, second.Payment.Amount, second.Payment.Method));
+        await using var db = fixture.CreateContext(seed.CookId);
+        Assert.Equal(1, await db.Payments.CountAsync(Ct));
+        Assert.Equal(Debt - 20_000, (await CustomerDebt.ComputeAsync(db, seed.Customers[0], Ct)).Total);
+    }
+
+    /// <summary>Two amounts under one id at the same moment: one is recorded, the other learns of it.</summary>
+    [Fact]
+    public async Task SameRequestIdAtOnce_WithAnotherAmount_OnePayment_TheOtherIsTold()
+    {
+        var (seed, _) = await ThreeClosedOrdersAsync();
+        var id = Guid.NewGuid();
+        using var start = new Barrier(2);
+
+        var results = await Task.WhenAll(new[] { 20_000L, 30_000L }.Select(amount => Task.Run(async () =>
+        {
+            start.SignalAndWait(Ct);
+            return await PayAsync(seed, amount, id);
+        }, Ct)));
+
+        var recorded = Assert.Single(results, result => result.Created);
+        var told = Assert.Single(results, result => result.Error == CustomerPaymentError.AlreadyRecorded);
+        Assert.Equal(recorded.Payment!.Amount, told.Payment!.Amount);
+        await using var db = fixture.CreateContext(seed.CookId);
+        Assert.Equal(recorded.Payment.Amount, (await db.Payments.SingleAsync(Ct)).Amount);
+    }
+
     [Fact]
     public async Task TwoPaymentsAtOnce_OverTheDebtTogether_OneIsRefused_NoDeadlock()
     {
@@ -245,7 +288,7 @@ public sealed class CustomerPaymentsTests(PostgresFixture fixture)
         Assert.Null((await PayAsync(seed, 17_000)).Error); // Dec1 paid
         await using (var db = fixture.CreateContext(seed.CookId))
         {
-            var cancelled = await new OrderService(db, _clock).CancelAsync(orders.Dec1, Ct, allowClosedMenu: true, actorUserId: seed.OwnerUserId);
+            var cancelled = await new OrderCancellation(db, _clock).CancelAsync(orders.Dec1, Ct, allowClosedMenu: true, actorUserId: seed.OwnerUserId);
             Assert.Equal((null, 17_000L), (cancelled.Error, cancelled.Refunded));
         }
 

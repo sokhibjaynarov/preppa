@@ -40,6 +40,10 @@ Portlar ikki joyda ochiladi:
 
 ```bash
 curl -fsSL https://get.docker.com | sudo sh
+# Loglar aylansin: bo'lmasa bitta konteynerning logi diskni to'ldirguncha o'sadi. Keyin yaratilgan konteynerlarga ta'sir qiladi.
+# Fayl bor bo'lsa, unga tegilmaydi: shu ikki kalitni o'zingiz qo'shing.
+[ -e /etc/docker/daemon.json ] || echo '{ "log-driver": "json-file", "log-opts": { "max-size": "10m", "max-file": "3" } }' | sudo tee /etc/docker/daemon.json
+sudo systemctl restart docker
 sudo adduser --disabled-password --gecos "" deploy
 sudo usermod -aG docker deploy
 sudo -iu deploy
@@ -165,6 +169,10 @@ Hamma buyruqlar `docker` guruhidagi oddiy foydalanuvchi nomidan (sudo faqat ko'r
 # Docker Engine (Docker Desktop emas: u VM ichida va faqat tizimga kirganda ishlaydi)
 curl -fsSL https://get.docker.com | sudo sh
 sudo systemctl enable --now docker containerd
+# Loglar aylansin: bo'lmasa bitta konteynerning logi diskni to'ldirguncha o'sadi. Keyin yaratilgan konteynerlarga ta'sir qiladi.
+# Fayl bor bo'lsa, unga tegilmaydi: shu ikki kalitni o'zingiz qo'shing.
+[ -e /etc/docker/daemon.json ] || echo '{ "log-driver": "json-file", "log-opts": { "max-size": "10m", "max-file": "3" } }' | sudo tee /etc/docker/daemon.json
+sudo systemctl restart docker
 sudo usermod -aG docker "$USER"      # keyin tizimdan chiqib qayta kiring
 docker run --rm hello-world
 
@@ -228,6 +236,7 @@ A variantdagi 6-band jadvali, qo'shimcha va farqlari bilan:
 | `WLCM_API_KEY`, `WLCM_API_SECRET` | WLCM **sandbox** kalitlari (ixtiyoriy, 19c-qadam; bo'sh bo'lsa ilova orqali to'lash o'chiq) |
 | `WLCM_WEBHOOK_SECRET` | `openssl rand -hex 32` (o'zimizniki; uchala kalit birga yoki hech biri) |
 | `WLCM_ENVIRONMENT`, `WLCM_PROVIDERS`, `WLCM_ORDER_PREFIX` | `Sandbox`, `click,payme` (sandbox faqat shularni qamraydi), `stg` (dev `dev`, prod `preppa`: bir kalitdagi muhitlarni ajratadi) |
+| `WLCM_SANDBOX_COOK_IDS` | bo'sh yoki `all`: sinov kalitlari bilan ilovalar hamma oshpazga ochiq (production'da bo'sh bo'lsa hech kimga) |
 | `LANDING_PAYMENT_APPS` | ixtiyoriy, `click,payme` (landing narx kartasidagi logolar) |
 
 ### 11.6. Birinchi ishga tushirish
@@ -243,6 +252,8 @@ deploy/compose.sh logs -f api         # kerak bo'lsa
 Domen Cloudflare'ga yangi o'tgan bo'lsa, uydagi router (va kompyuter) eski "bunday domen yo'q" javobini bir necha soat keshda saqlaydi: brauzer domenni topmaydi, mobil internetda esa ochiladi. Stack'ga bu ta'sir qilmaydi: `deploy/health.sh` tunnel rejimida domenni 1.1.1.1 DoH orqali so'raydi. Kompyuterda: `resolvectl flush-caches`; telefonda: Wi-Fi DNS'ini vaqtincha `1.1.1.1`.
 
 `deploy/compose.sh` — `docker compose`ning o'zi, faqat `deploy/.env`dagi `DEPLOY_TARGET`ga qarab tunnel faylini qo'shadi. Server stack'ini doim u orqali boshqaring (`ps`, `logs`, `restart api`, `down`).
+
+HTTP → HTTPS yo'naltirish va HSTS'ni Caddy qiladi (`docs/deploy/DEPLOY.md`, 10-bo'lim): zonadagi boshqa saytlarga tegadigan Cloudflare sozlamasi kerak emas.
 
 BotFather: 8-banddagidek (`/setdomain` → `preppa-admin.neutron.uz`, oshpaz botlarining Main Mini App manzili `https://preppa-app.neutron.uz?b=<botId>`).
 
@@ -262,3 +273,5 @@ journalctl --user -u preppa-deploy -f        # deploy log'i
 systemctl --user list-timers preppa-deploy*  # keyingi tekshiruv
 systemctl --user stop preppa-deploy.timer    # vaqtincha to'xtatish
 ```
+
+Shu kompyuter production'ni ham tashqaridan kuzatadi (`preppa-uptime.timer`, alohida bot): `docs/deploy/server-setup.md`, 6-bo'lim.

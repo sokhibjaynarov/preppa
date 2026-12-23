@@ -5,9 +5,9 @@ import type { Lang } from '../i18n'
 interface Props { lang: Lang }
 const { lang } = Astro.props
 const items = [
-  { k: t(lang, 'm1Kicker'), t: t(lang, 'm1Title'), x: t(lang, 'm1Text'), src: `/shots/${lang}/cook-xulosa.webp` },
-  { k: t(lang, 'm2Kicker'), t: t(lang, 'm2Title'), x: t(lang, 'm2Text'), src: `/shots/${lang}/cust-cart.webp` },
-  { k: t(lang, 'm3Kicker'), t: t(lang, 'm3Title'), x: t(lang, 'm3Text'), src: `/shots/${lang}/cook-mijozlar.webp` },
+  { k: t(lang, 'm1Kicker'), t: t(lang, 'm1Title'), x: t(lang, 'm1Text'), src: `/shots/${lang}/cook-xulosa.webp`, alt: t(lang, 'shotSummary') },
+  { k: t(lang, 'm2Kicker'), t: t(lang, 'm2Title'), x: t(lang, 'm2Text'), src: `/shots/${lang}/cust-cart.webp`, alt: t(lang, 'shotCart') },
+  { k: t(lang, 'm3Kicker'), t: t(lang, 'm3Title'), x: t(lang, 'm3Text'), src: `/shots/${lang}/cook-mijozlar.webp`, alt: t(lang, 'shotPayments') },
 ]
 ---
 <section class="section moments" id="ekranlar" aria-labelledby="mom-title">
@@ -17,7 +17,7 @@ const items = [
       {items.map((i, idx) => (
         <article class:list={['m', { 'm--flip': idx % 2 === 1 }]}>
           <div class="m__copy"><p class="kicker">{i.k}</p><h3>{i.t}</h3><p>{i.x}</p></div>
-          <div class="m__shot"><Phone src={i.src} alt={`${i.k}: ${i.t}`} /></div>
+          <div class="m__shot"><Phone src={i.src} alt={i.alt} /></div>
         </article>
       ))}
     </div>

@@ -59,7 +59,7 @@ export function problem(status: number, errors?: Record<string, string[]>): Resp
 }
 
 /** Signs in as `role` and renders the whole app at `path`. */
-export function renderApp(path: string, role: AdminRole = 'owner') {
+export function renderApp(path: string, role: AdminRole = 'owner', queryClient = createQueryClient({ retries: 0 })) {
   sessionStorage.setItem(
     'preppa.admin.session',
     JSON.stringify({
@@ -70,7 +70,7 @@ export function renderApp(path: string, role: AdminRole = 'owner') {
     }),
   )
   window.history.pushState({}, '', path)
-  return render(<App queryClient={createQueryClient({ retries: 0 })} />)
+  return render(<App queryClient={queryClient} />)
 }
 
 /**

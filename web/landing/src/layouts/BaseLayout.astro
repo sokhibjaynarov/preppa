@@ -2,19 +2,21 @@
 import '../styles/global.css'
 import { config } from '../config'
 import { alternateLinks, ogImagePaths, ogLocales, otherLangs, pageUrl, siteUrlFor, t } from '../i18n'
-import type { Lang } from '../i18n'
+import type { Lang, PageName } from '../i18n'
 
 interface Props {
   lang: Lang
+  /** A document page (privacy, terms); the main page passes none and takes its title and description from the texts. */
+  page?: PageName
+  title?: string
+  description?: string
 }
 
-const { lang } = Astro.props
-const title = t(lang, 'metaTitle')
-const description = t(lang, 'metaDescription')
+const { lang, page = '', title = t(lang, 'metaTitle'), description = t(lang, 'metaDescription') } = Astro.props
 const ogImage = siteUrlFor(ogImagePaths[lang], config.siteUrl)
 // Each page is its own canonical. PUBLIC_SITE_URL is required, so canonical, hreflang and og:image are absolute.
-const canonical = pageUrl(lang, config.siteUrl)
-const alternates = alternateLinks(config.siteUrl)
+const canonical = pageUrl(lang, config.siteUrl, page)
+const alternates = alternateLinks(config.siteUrl, page)
 const beacon = config.cfAnalyticsToken ? JSON.stringify({ token: config.cfAnalyticsToken }) : null
 ---
 

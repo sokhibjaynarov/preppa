@@ -1,0 +1,2626 @@
+[
+  {
+    "beginning": "Guruhdagi tugma Mini App'ni shu menyu bilan ochadi (iOS, Android, Desktop).",
+    "tests": [
+      "MenuPostTests.PublishNow_PostsDishPhotoFromCooksBot_WithMenuTextAndMainMiniAppButton",
+      "CustomerOnboardingTests.StartWithMenuAndGroup_MiniAppButtonCarriesTheSignedGroup_AForgedOneIsDropped",
+      "web/miniapp/src/customer/launch.test.ts: reads the group post start parameter: menu and signed group"
+    ]
+  },
+  {
+    "beginning": "Yangi mijoz telefon va manzilni kiritib, 1 daqiqadan kam vaqtda buyurtma beradi.",
+    "tests": [
+      "web/miniapp/src/customer/onboarding.test.tsx: phone (pending first, then Telegram), profile after verification, the single group address, write access, then the cart"
+    ]
+  },
+  {
+    "beginning": "Deadline'dan 1 soniya keyin yuborilgan buyurtma rad etiladi. (buyurtma servisi 5",
+    "tests": [
+      "CustomerOrderTests.Place_OneSecondAfterTheDeadline_IsRefused_OneSecondBefore_IsAccepted",
+      "OrderServiceTests.Place_OneSecondAfterDeadline_IsRejectedAndChangesNothing"
+    ]
+  },
+  {
+    "beginning": "Limit 5 porsiya bo'lib, 6 kishi bir vaqtda buyurtma bersa: 5 tasi o'tadi, 1 tasi",
+    "tests": [
+      "CustomerOrderTests.SixCustomersAtOnce_LimitFive_FivePass_OneIsSoldOut",
+      "OrderServiceTests.Place_SixParallelOrdersForLimitOfFive_FivePassOneSoldOut"
+    ]
+  },
+  {
+    "beginning": "Bir xil `client_request_id` bilan ikki marta yuborilgan so'rov bitta buyurtma ya",
+    "tests": [
+      "CustomerOrderTests.SameClientRequestIdTwice_CreatesOneOrder",
+      "CustomerOrderTests.SameClientRequestIdInParallel_CreatesOneOrder"
+    ]
+  },
+  {
+    "beginning": "Oxirgi porsiyaga parallel kelgan takroriy so'rov \"tugadi\" emas, o'sha buyurtmani",
+    "tests": [
+      "OrderServiceTests.Place_RepeatWaitingForThePortionItsOwnOrderTook_ReturnsThatOrder_NotSoldOut",
+      "OrderServiceTests.Place_TheCustomersOtherOrderTookTheLastPortion_IsAlreadyOrdered_NotSoldOut",
+      "OrderServiceTests.Place_AnotherCustomerTookTheLastPortion_IsSoldOut",
+      "CustomerOrderTests.SecondOrderWithAnotherRequestId_Returns409WithTheExistingOrder"
+    ]
+  },
+  {
+    "beginning": "Buyurtma so'rovining javobi yo'qolib, savat, manzil, olish usuli",
+    "tests": [
+      "OrderServiceTests.Place_SameClientRequestIdWithAnotherContent_NamesTheStoredOrder_AndChangesNothing",
+      "OrderServiceTests.Place_AnotherContentUnderTheSameId_InParallel_NamesTheOrderThatWon",
+      "OrderServiceTests.Place_AnotherContentUnderTheSameId_WaitingForThePortion_NamesTheOrderThatTookIt_NotSoldOut",
+      "web/miniapp/src/customer/order.test.tsx: a cart changed after a lost answer is sent under the same client_request_id: the server names the order that exists"
+    ]
+  },
+  {
+    "beginning": "Javobi yo'qolgan buyurtma bekor qilingach savat shu `client_request_id` bilan qa",
+    "tests": [
+      "OrderServiceTests.Place_UnderTheIdOfACancelledOrder_IsRequestIdInUse_OrNamesTheLiveOrder",
+      "web/miniapp/src/customer/order.test.tsx: takes a new client_request_id when the old one belongs to an order cancelled since (409 request_id_in_use)",
+      "web/miniapp/src/cook/orders.test.tsx: takes a new request id when the old one belongs to an order cancelled since (409 request_id_in_use)"
+    ]
+  },
+  {
+    "beginning": "Mijoz manzil saqlash so'rovini boshqa maydonlar bilan takrorlasa",
+    "tests": [
+      "CustomerAddressTests.Create_SameClientRequestIdWithOtherFields_UpdatesTheAddressItCreated",
+      "CustomerAddressTests.Create_SameClientRequestIdWithOtherFields_WhileTheFirstIsBeingSaved_UpdatesItToo"
+    ]
+  },
+  {
+    "beginning": "Oshpaz yangi taom, set yoki manzilni (umumiy yoki telefon mijoziniki), owner yan",
+    "tests": [
+      "RepeatedCreationTests.SentAgain_ChangesTheRowOfTheFirstTry",
+      "RepeatedCreationTests.SentAgain_WhileTheFirstIsBeingSaved_ChangesItToo",
+      "RepeatedCreationTests.ASetSentAgain_HasTheDishesOfTheLastTry",
+      "RowLimitTests.Catalog_OneMoreThanTheLimit_Is409_UntilOneIsArchived",
+      "RowLimitTests.PhoneCustomersAddresses_HaveTheSameLimits_WithATextForTheCook",
+      "AdminCreateCookTests.Create_SentAgain_AnswersTheFirstCook",
+      "AdminCreateCookTests.Create_SentAgain_WhileTheFirstIsBeingMade_AnswersItToo",
+      "web/miniapp/src/cook/lostAnswers.test.tsx: $what, saved again: one, with what the form says now",
+      "web/miniapp/src/cook/lostAnswers.test.tsx: a phone customer's address saved again is in the order's choice once, and chosen",
+      "web/admin/src/pages/cooks/CreateCook.test.tsx: after a lost answer sends the same request again, and reads the list behind it: the cook may be there"
+    ]
+  },
+  {
+    "beginning": "Telegram xabarni yoki guruh postini qabul qilib, javobi yo'lda yo'qolsa (ulanish",
+    "tests": [
+      "OutboxSenderTests.TakenButTheAnswerIsLost_CountsAsSent_AndTheChatsLineGoesOn",
+      "MenuPostTests.TakenButTheAnswerIsLost_IsPostedOnce_AndNotEdited",
+      "BotGatewayTests.AnswerLostAfterThe200_SaysThatTelegramTookTheCall"
+    ]
+  },
+  {
+    "beginning": "Oshpazning menyudagi amali (e'lon, \"+15 daqiqa\", \"Qabulni hozir yopish\", taom qo",
+    "tests": [
+      "web/miniapp/src/cook/lostAnswers.test.tsx: \"+15 daqiqa\": the new deadline is on the screen and nothing asks to try once more",
+      "web/miniapp/src/cook/lostAnswers.test.tsx: \"E'lon qilish\": the menu is published on the screen too, with no second publish to press",
+      "web/miniapp/src/cook/lostAnswers.test.tsx: a dish added: it is on the menu, and the picker is empty",
+      "web/miniapp/src/cook/lostAnswers.test.tsx: %s of a menu that has closed: the closed menu, without these buttons",
+      "web/miniapp/src/customer/order.test.tsx: a cancel whose answer was lost: the order is shown cancelled, and nothing asks to try once more",
+      "web/miniapp/src/customer/order.test.tsx: a cancel after the deadline: the order can no longer be changed, and the screen says why"
+    ]
+  },
+  {
+    "beginning": "Javobi yo'qolgan amal serverda bajarilgan bo'lsa, ekran buni ko'rsatishi bilan \"",
+    "tests": [
+      "web/miniapp/src/api/useSave.test.tsx: without an answer: its words go once the screen shows that it was done, and do not come back",
+      "web/miniapp/src/cook/lostAnswers.test.tsx: \"O'zim yetkazaman\" with one stop ticked: pressed again it takes no other stop",
+      "web/miniapp/src/cook/lostAnswers.test.tsx: a link revoked, and the cash of a link confirmed",
+      "web/miniapp/src/cook/lostAnswers.test.tsx: \"Tugadi\": the dish is sold out, and no words ask for the tap that would sell it again",
+      "web/miniapp/src/cook/lostAnswers.test.tsx: %s on a row",
+      "web/miniapp/src/cook/lostAnswers.test.tsx: a dish added, more groups, a post sent again",
+      "web/miniapp/src/cook/lostAnswers.test.tsx: \"Arxivga olish\" of a shared address: pressed again it archives, not restores",
+      "web/miniapp/src/cook/lostAnswers.test.tsx: \"Tayyor\": its place says so, and \"Berildi\" stays in its own",
+      "web/miniapp/src/cook/lostAnswers.test.tsx: an order cancelled in its form: the form says so where its buttons were",
+      "web/miniapp/src/customer/profile.test.tsx: an address %s by a try whose answer was lost: the list shows it, and nothing asks to try once more",
+      "web/miniapp/src/cook/twoActions.test.tsx: $where: what is said is about the one pressed last"
+    ]
+  },
+  {
+    "beginning": "Oshpazda ochiq turgan \"Buyurtmalar\" va \"Xulosa\" ekranlari menyu yopilganini 10 s",
+    "tests": [
+      "web/miniapp/src/cook/deadline.test.tsx: \"Buyurtmalar\": within 10 seconds the menu is closed there too, with what the cook does after the close",
+      "web/miniapp/src/cook/deadline.test.tsx: \"Xulosa\": within 10 seconds the lists are the final ones"
+    ]
+  },
+  {
+    "beginning": "Buyurtmadan keyin 30 soniya ichida guruh postidagi qolgan porsiyalar yangilanadi",
+    "tests": [
+      "MenuPostTests.OrderByCustomer_UpdatesThePostWithin30Seconds",
+      "MenuPostTests.OrderByCook_UpdatesThePostWithin30Seconds_AndOnlyWhenTextChanges"
+    ]
+  },
+  {
+    "beginning": "Oshpaz telefon orqali qo'shgan profil, shu odam shu oshpazning Mini App'ini ochi",
+    "tests": [
+      "PhoneMergeTests.PhoneCustomer_IsMergedIntoTelegramProfile_AfterContactReachesBotWebhook",
+      "PhoneMergeTests.ForgedContactPostedToMiniAppEndpoint_OnlyStartsPending_AndMergesNothing",
+      "PhoneMergeTests.ContactThatDoesNotProveOwnership_Returns200_AndMergesNothing",
+      "PhoneMergeTests.SamePhoneAtTwoCooks_EachProfileMergesOnlyThroughItsOwnCooksBot"
+    ]
+  },
+  {
+    "beginning": "Yangi mijoz onboarding'ida telefon shu oshpazdagi profil yaratilishidan oldin ta",
+    "tests": [
+      "CustomerOnboardingTests.PhoneCustomer_FirstOpen_KeepsOrdersAndBalanceInTheSameProfile_NoSecondProfile"
+    ]
+  },
+  {
+    "beginning": "Kechagi post tugmasi yopiq menyuni kun chiplari bilan ochadi va ochiq kunga olib",
+    "tests": [
+      "web/miniapp/src/customer/menuDays.test.tsx: shows yesterday's closed menu with the day chips and leads to today's",
+      "web/miniapp/src/customer/menuDays.test.tsx: the \"Menyu\" tab goes to the current menus, not back to the closed one",
+      "web/miniapp/src/customer/menuDays.test.tsx: the \"Menyu\" tab comes back to the post's menu while it takes orders, with the post's group"
+    ]
+  },
+  {
+    "beginning": "Savatdan qo'shilgan manzil darhol shu buyurtmaning manzili bo'ladi. Manzillar ro",
+    "tests": [
+      "web/miniapp/src/customer/cart.test.tsx: an address saved from the cart becomes this order's; the default stays",
+      "web/miniapp/src/customer/cart.test.tsx: while the list loads, the chosen address is not replaced by the default and nothing can be sent",
+      "web/miniapp/src/customer/cart.test.tsx: a failed list blocks the order to %s and offers a retry",
+      "web/miniapp/src/customer/cart.test.tsx: a pickup order needs no address list"
+    ]
+  },
+  {
+    "beginning": "Mijozning manzil formasida nom yoki nuqta yetishmasa ham, server maydonni rad et",
+    "tests": [
+      "web/miniapp/src/customer/addressForm.test.tsx: without a name and a point both are said, the first one takes the focus, and nothing is sent",
+      "web/miniapp/src/customer/addressForm.test.tsx: a field the server refuses is marked and takes the focus",
+      "web/miniapp/src/customer/profile.test.tsx: a name typed but not saved is still there after the language is changed",
+      "web/miniapp/src/customer/profile.test.tsx: an empty name is refused in words, and so is one the server refuses",
+      "web/miniapp/src/ui/fieldRefusal.test.ts: knows every field the endpoints can name"
+    ]
+  },
+  {
+    "beginning": "Mijozning manzil formasi ochiq turganda shu manzil boshqa qurilmada o'chirilsa,",
+    "tests": [
+      "web/miniapp/src/customer/addressForm.test.tsx: the list says so: the typing stays, and the save makes a new address of it",
+      "web/miniapp/src/customer/addressForm.test.tsx: the save says so: the same words, and the next try is not refused again"
+    ]
+  },
+  {
+    "beginning": "\"Takrorlash\" menyuda yo'q yoki porsiyasi yetmagan taomlarni ochilgan menyu ekran",
+    "tests": [
+      "web/miniapp/src/customer/history.test.tsx: names the dishes and portions that did not fit, on the menu screen it opens",
+      "web/miniapp/src/customer/history.test.tsx: a lost connection is said as such, under that order, with a retry",
+      "web/miniapp/src/customer/history.test.tsx: \"Bugungi menyu yo'q\" only when the server says so: %s"
+    ]
+  },
+  {
+    "beginning": "Ochiq kunlarning hammasida buyurtmasi bor mijoz \"Takrorlash\"ni bossa, o'sha buyu",
+    "tests": [
+      "web/miniapp/src/customer/menuDays.test.tsx: \"Takrorlash\" with an order on every open day opens that order and says so: nothing disappears without a word",
+      "web/miniapp/src/customer/cart.test.tsx: says that the menu is closed: the button does not just go away"
+    ]
+  },
+  {
+    "beginning": "Mijoz buyurtmasini bekor qilib menyuga qaytsa, menyu qanday ochilgan bo'lmasin (",
+    "tests": [
+      "web/miniapp/src/customer/cancelledOrder.test.tsx: opened by %s",
+      "web/miniapp/src/customer/cancelledOrder.test.tsx: also while the menu could not be read again and still names that order"
+    ]
+  },
+  {
+    "beginning": "Menyu yo'q kunda mijoz ekranida keyingi qadam bor: qabul ochiq kun, aks holda \"B",
+    "tests": [
+      "web/miniapp/src/customer/noMenu.test.tsx: no day has a menu: when one shows up, the cook's dishes and the bot's chat",
+      "web/miniapp/src/customer/noMenu.test.tsx: an open day comes first: its button, without the bot",
+      "web/miniapp/src/customer/history.test.tsx: nothing is unpaid, %s",
+      "web/miniapp/src/customer/history.test.tsx: copies the card number as digits, and shows it in fours when it cannot copy"
+    ]
+  },
+  {
+    "beginning": "Mijoz telefonini tasdiqlab, birinchi kirishni tugatmay turganda",
+    "tests": [
+      "CustomerOnboardingTests.PhoneTheCookAddedAfterTheContact_IsTakenOverAtTheFirstEntry_WithItsOrderAndAddress",
+      "CustomerOnboardingTests.PhoneTheCookIsAdding_FirstEntryWaits_AndTakesTheProfileOver",
+      "CustomerOnboardingTests.FirstEntryInProgress_TheCooksAddWaits_AndNamesThatProfile"
+    ]
+  },
+  {
+    "beginning": "Bot guruhga qo'shilgandan keyin 1 daqiqa ichida guruh oshpaz panelida ko'rinadi.",
+    "tests": [
+      "CookBotTests.AnyoneAddsTheBotThroughTheCooksLink_WithinAMinuteTheGroupIsInThePanel"
+    ]
+  },
+  {
+    "beginning": "Oshpazning o'z botida (u Start bosgan bo'lsa) `/today` bugungi holatni qisqacha,",
+    "tests": [
+      "CookChatAccessTests.TodayAndSummary_InTheCooksBot_AnswerTheCook",
+      "CookChatAccessTests.TodayAndSummary_FromACustomer_GetNothing",
+      "CookChatAccessTests.FirstAccess_PutsTodayAndSummaryInTheCooksMenu_Once",
+      "RemindersAndCommandsTests.PlatformToday_CookWithOwnBot_ToldWhereItMoved"
+    ]
+  },
+  {
+    "beginning": "Oshpaz botini ochib Start bosgach (`/start`, `/start cook`, istalgan xabar, `wri",
+    "tests": [
+      "CookChatAccessTests.CooksStart_TurnsAccessOn_AndGreetsTheCookWithThePanelButton",
+      "CookChatAccessTests.AnyPrivateSignOfTheCook_TurnsAccessOn",
+      "CookChatAccessTests.SomeoneElse_OrTheCookInAGroup_GivesNoAccess",
+      "CookMessengerTests.CookWhoPressedStart_GetsItFromTheirOwnBot_WithThePlatformBotAsFallback"
+    ]
+  },
+  {
+    "beginning": "Oshpaz botni hali ochmagan bo'lsa, bloklagan bo'lsa (403 yoki `kicked`) yoki tok",
+    "tests": [
+      "CookMessengerTests.OwnBotRefuses_TheSameRowMovesToThePlatformBot_SentOnce_NoOwnerAlert",
+      "CookMessengerTests.CookWhoHasNotPressedStart_GetsItFromThePlatformBot_WithTheStartHint",
+      "CookMessengerTests.OwnBotFailsForAMoment_ItIsRetriedThere_NotMoved",
+      "CookMessengerTests.Hint_AtMostOnceADay"
+    ]
+  },
+  {
+    "beginning": "Billing (sinov, hisob-faktura, to'lov muddati, `past_due`), ro'yxatdan o'tish, \"",
+    "tests": [
+      "GenerateInvoicesTests.RunTwiceAndAtOnce_OneInvoicePerCookAndPeriod_OneMessage",
+      "TrialAndDueChecksTests.PastDue_SevenDaysAfterDue_OnceWithAuditAndMessages_NotBefore_NotSuspendedOrChurned",
+      "ManagedBotTests.CookConfirmsCreateMyBot_WithinAMinuteTheBotIsSetUp",
+      "BroadcastTests.Send_Twice_OneMessagePerCook"
+    ]
+  },
+  {
+    "beginning": "\"Kechagi menyuni nusxalash\" va e'lon qilish birgalikda 1 daqiqadan kam vaqt olad",
+    "tests": [
+      "MenuEndpointsTests.CopyLast_CopiesItemsTimesAndSuggestsGroups_AndWithPublishTakesUnderAMinute",
+      "web/miniapp/src/cook/menus.test.tsx: copies the last menu and publishes it in two taps (SPEC: under a minute)"
+    ]
+  },
+  {
+    "beginning": "Deadline'dan keyin 1 daqiqa ichida oshpazga (o'z botidan) oshxona, qadoqlash va ",
+    "tests": [
+      "CloseDeadlinesTests.AfterDeadline_CookGetsKitchenPackingAndDeliveryLists",
+      "JobsTests.RecurringJobs_AreRegistered",
+      "deploy/smoke/deadline-close.sh"
+    ]
+  },
+  {
+    "beginning": "Menyu yopilganda buyurtmalarning yetkazish haqi, chegirma va jami o'zgarmaydi (b",
+    "tests": [
+      "MenuCloserTests.Close_KeepsFeeDiscountAndTotal_AfterTheTermsChanged"
+    ]
+  },
+  {
+    "beginning": "To'lov belgilansa, balans darhol yangilanadi va buyurtmalar eng eskisidan boshla",
+    "tests": [
+      "OrderPaymentsTests.MarkPaid_PaymentLedgerAuditInOneGo_BalanceBackToZero",
+      "CustomerPaymentsTests.TotalAmount_SettlesOldestFirst_TheLastInPart_ThenTheRestClosesIt",
+      "AfterCloseTests.MarkPaid_Twice_OnePayment_BalanceZero_Audited"
+    ]
+  },
+  {
+    "beginning": "Umumiy summa bilan to'lov buyurtmalarni eng eskisidan (menyu sanasi, keyin id) b",
+    "tests": [
+      "CustomerPaymentsTests.TotalAmount_SettlesOldestFirst_TheLastInPart_ThenTheRestClosesIt",
+      "PaymentAllocationTests.SameMenuDate_SmallerIdFirst",
+      "web/miniapp/src/cook/customerDebt.test.tsx: shows the unpaid sum, unpaid orders with what is left, addresses and payments"
+    ]
+  },
+  {
+    "beginning": "Joriy to'lanmagan summadan katta summa rad etiladi (`payment_exceeds_debt`), hec",
+    "tests": [
+      "CustomerPaymentsTests.MoreThanTheDebt_IsRefused_NothingWritten",
+      "CustomerDebtEndpointsTests.Payment_Partial_Repeat_OverTheDebt_AndBadInput"
+    ]
+  },
+  {
+    "beginning": "Bir xil `client_request_id` bilan ikki marta (parallel ham) yuborilgan to'lov bi",
+    "tests": [
+      "CustomerPaymentsTests.SameRequestTwice_OnePayment_SameAnswer",
+      "CustomerPaymentsTests.SameRequestTwiceAtOnce_OnePayment"
+    ]
+  },
+  {
+    "beginning": "Umumiy summa bilan to'lov shu `client_request_id` bilan boshqa summa",
+    "tests": [
+      "CustomerPaymentsTests.SameRequestId_WithAnotherAmountOrMethod_NamesTheRecordedPayment_NothingWritten",
+      "CustomerPaymentsTests.SameRequestIdAtOnce_WithAnotherAmount_OnePayment_TheOtherIsTold",
+      "web/miniapp/src/cook/customerDebt.test.tsx: says what is recorded, reloads, empties the amount, and the next payment is a new request"
+    ]
+  },
+  {
+    "beginning": "Oshpaz ro'yxati, mijoz kartasi va hisobot bir xil to'lanmagan summani ko'rsatadi",
+    "tests": [
+      "CustomerDebtTests.Many_EqualsOneByOne_ForEveryKindOfCustomer",
+      "CustomerDebtEndpointsTests.Card_ShowsTheSameDebtAsTheCustomersQarzim",
+      "CookReportsBreakdownTests.Unpaid_IsTheCustomerListsDebt_LedgerOnly_ForThisCookOnly",
+      "CourierCashTests.CustomersUnpaid_CountsTheCouriersCash_TheCooksWaitsForTheConfirm"
+    ]
+  },
+  {
+    "beginning": "Yopilgan menyudagi buyurtma tahrirlansa: ledger'ga `eski − yangi` farqi adjustme",
+    "tests": [
+      "AfterCloseEditTests.MoreFood_AdjustmentForTheDifference_OldChargeUntouched",
+      "AfterCloseEditTests.PaidOrderShrinks_TheDifferenceIsRefunded_StaysPaid",
+      "AfterCloseTests.CookEditsClosedOrder_DebtGrowsByTheDifference_CustomerToldOldAndNew",
+      "AfterCloseEditTests.AddressChange_IsRefused"
+    ]
+  },
+  {
+    "beginning": "Yopilgan menyuga buyurtma menyu sanasidan keyingi kun oxirigacha qo'shiladi, buy",
+    "tests": [
+      "FinishedMenuTests.LateOrder_UntilTheEndOfTheNextDay",
+      "FinishedMenuTests.ChangeAndCancel_ForSevenDays_ThenTheLedgerStaysAsItIs",
+      "FinishedMenuTests.ARepeatedCancel_StaysACancel_AndMoneyIsRecordedAtAnyTime",
+      "web/miniapp/src/cook/orders.test.tsx: offers a late order after the close only while the server takes one"
+    ]
+  },
+  {
+    "beginning": "Oshpaz va mijoz bitta buyurtmani ochib turganda biri saqlasa",
+    "tests": [
+      "OrderServiceTests.Change_WithTheVersionOfAnOlderOrder_IsOrderChanged_AndChangesNothing",
+      "OrderServiceTests.Change_TwoAtOnceFromTheSameVersion_OnePasses_TheOtherIsOrderChanged",
+      "AfterCloseEditTests.VersionFromBeforeTheClose_IsOrderChanged_NothingInTheLedger",
+      "CustomerOrderTests.Change_OfAnOrderTheOtherSideChangedMeanwhile_IsOrderChanged_OnBothSides"
+    ]
+  },
+  {
+    "beginning": "Telefon buyurtmasida mijoz almashsa (ro'yxatdan yoki yangi qo'shilgan)",
+    "tests": [
+      "web/miniapp/src/cook/orderForm.test.tsx: a customer without an address takes the previous one away",
+      "web/miniapp/src/cook/orderForm.test.tsx: so does a customer added in the form",
+      "web/miniapp/src/cook/orderForm.test.tsx: another customer's address, and no typed fee of the one before"
+    ]
+  },
+  {
+    "beginning": "Buyurtma formasida yangi mijoz deb bor mijozning telefoni kiritilsa",
+    "tests": [
+      "web/miniapp/src/cook/orderForm.test.tsx: is that customer: the form says who, takes them and their address, and the order is theirs",
+      "web/miniapp/src/cook/orderForm.test.tsx: also one who came after the list was read",
+      "web/miniapp/src/cook/orderForm.test.tsx: cannot be read: the form says the phone is taken, and nobody else gets the order"
+    ]
+  },
+  {
+    "beginning": "Buyurtma formasida mijoz, manzil, porsiya soni (0–99)",
+    "tests": [
+      "web/miniapp/src/cook/orderForm.test.tsx: nobody and nothing chosen",
+      "web/miniapp/src/cook/orderForm.test.tsx: a customer without an address",
+      "web/miniapp/src/cook/orderForm.test.tsx: %s portions",
+      "web/miniapp/src/cook/orderForm.test.tsx: the delivery fee typed as \"%s\"",
+      "web/miniapp/src/cook/orderForm.test.tsx: a field gone wrong while the refund question is open",
+      "web/miniapp/src/cook/orderForm.test.tsx: is sold out, not closed: %s"
+    ]
+  },
+  {
+    "beginning": "Oshpaz bitta telefonni bir vaqtda bir necha marta qo'shsa (qo'sh bosish, ikki qu",
+    "tests": [
+      "OrderEndpointsTests.PhoneCustomer_SamePhoneInParallel_OneProfile_TheOthersNameIt"
+    ]
+  },
+  {
+    "beginning": "Yetkazish shartlari, guruh manzillari yoki bot matni bir vaqtda ikki marta saqla",
+    "tests": [
+      "DeliveryTermsEndpointsTests.FirstSave_TwiceAtOnce_BothSucceed",
+      "GroupSettingsTests.Update_TwiceAtOnce_BothSucceed",
+      "BotSetupTests.BotProfileEndpoint_FirstTextTwiceAtOnce_BeforeTheBot_BothSucceed"
+    ]
+  },
+  {
+    "beginning": "Telegram 429 (`retry_after`) bo'lsa xabar shu muddatdan keyin qayta uriniladi va",
+    "tests": [
+      "OutboxRetryAfterTests.LongRetryAfter_StaysPendingUntilThen_NotFailed_ThenDeliversOnce",
+      "OutboxRetryAfterTests.Forbidden_TurnsMessagingOff_AndIsFinal"
+    ]
+  },
+  {
+    "beginning": "Deploy paytida sekin so'rov ochiq qolsa ham, javobi kelmagan Telegram xabarlari",
+    "tests": [
+      "SlowRequestAtStopTests.MessagesOnTheirWay_AreGivenBack_WhileTheSlowRequestIsStillOpen"
+    ]
+  },
+  {
+    "beginning": "Yopilgan menyudagi to'langan (to'liq yoki qisman) buyurtma bekor qilinsa yoki to",
+    "tests": [
+      "AfterCloseTests.CookCancelsPaidClosedOrder_WhatWasPaidIsRefunded_CustomerToldTheAmount",
+      "AfterCloseEditTests.PartlyPaidOrderShrinksBelowThePaidPart_RefundsOnlyTheExcess",
+      "web/miniapp/src/cook/orders.test.tsx: cancelling a paid order after the close says what goes back to the customer (no credit)",
+      "AfterCloseTests.CookMakesPaidClosedOrderSmaller_TheExcessIsRefunded_CustomerToldTheAmount"
+    ]
+  },
+  {
+    "beginning": "Tasodifiy to'lov, tahrir va bekor qilish ketma-ketligidan keyin: ledger yig'indi",
+    "tests": [
+      "DebtInvariantTests.RandomRun_KeepsTheLedgerAndTheDebtConsistent"
+    ]
+  },
+  {
+    "beginning": "Mini App'da oshpaz \"Mijozlar\"ni 390 va 360 px da gorizontal aylanishsiz ochadi; ",
+    "tests": [
+      "web/miniapp/e2e/touchTargets.e2e.ts: the customers list and card",
+      "web/miniapp/e2e/customers.e2e.ts: the list, its chips and the customer card fit"
+    ]
+  },
+  {
+    "beginning": "Hisobotdagi bugungi va 7 kunlik sotuv va buyurtmalar admin panelning shu oshpaz ",
+    "tests": [
+      "ReportParityTests.CookReport_MatchesTheAdminPanel_DayBy7Days_AndBreakdownsAddUp"
+    ]
+  },
+  {
+    "beginning": "Tushum faqat `payment` va `refund` yozuvlaridan, pul olingan Toshkent kuni bo'yi",
+    "tests": [
+      "CookReportsRevenueTests.OnlyPaymentsAndRefundsCount_NotChargesOrAdjustments",
+      "CookReportsRevenueTests.MoneyFallsOnTheTashkentDay_AtMidnightAndAcrossWeeksAndMonths",
+      "CookReportsRevenueTests.CancelledPaidOrder_LeavesSales_AndItsRefundIsTakenOffTheMoneyOnce"
+    ]
+  },
+  {
+    "beginning": "Faqat yopilgan menyular bo'lsa: Σ sotuv − Σ tushum = −Σ ledger; taomlar summasi ",
+    "tests": [
+      "DebtInvariantTests.RandomRun_KeepsTheLedgerAndTheDebtConsistent"
+    ]
+  },
+  {
+    "beginning": "Hisobotda boshqa oshpazning taomi, manzili yoki mijozi ko'rinmaydi; shaxsiy manz",
+    "tests": [
+      "CookReportsSalesTests.AnotherCooksOrders_NeverCount",
+      "CookReportsBreakdownTests.Addresses_SharedByOrders_PersonalInOneUnnamedRowLast_AndAddUpToSales",
+      "CookReportsBreakdownTests.Unpaid_IsTheCustomerListsDebt_LedgerOnly_ForThisCookOnly"
+    ]
+  },
+  {
+    "beginning": "\"Hisobotlar\" 390 va 360 px da gorizontal aylanishsiz; davr qatorlari va Kun/Haft",
+    "tests": [
+      "web/miniapp/e2e/touchTargets.e2e.ts: the reports: day, week and month"
+    ]
+  },
+  {
+    "beginning": "Menyu e'lon qilinganda tanlangan har bir guruh uchun `menu_posts`da `pending` qa",
+    "tests": [
+      "MenuEndpointsTests.Publish_Now_OpensMenuAndQueuesPendingPostPerGroup"
+    ]
+  },
+  {
+    "beginning": "E'lon qilingan menyuga guruh qo'shilsa, post faqat posti yo'q guruhga chiqadi: t",
+    "tests": [
+      "MenuGroupsTests.OpenMenu_EachNewGroupGetsOnePost_AGroupThatHasOneIsSkipped",
+      "MenuGroupsTests.ParallelRequests_OnePostPerGroup_AndEveryAnswerIsOk",
+      "MenuGroupsTests.GroupsTheMenuCannotGoTo_Return400_AndNoneOfTheOthersGetsAPost",
+      "MenuGroupsTests.CookBlockedMeanwhile_Returns409CookSuspended_AndWritesNoPost"
+    ]
+  },
+  {
+    "beginning": "Narxi o'chirilgan menyu qatori, taom yoki yetkazish haqi saqlanmaydi",
+    "tests": [
+      "web/miniapp/src/cook/formCheck.test.tsx: a menu row with its price removed is not saved as 0 and does not show the catalog price",
+      "web/miniapp/src/cook/formCheck.test.tsx: MainButton: a dish without a name and a price is not sent; both say so and the first has the focus",
+      "web/miniapp/src/cook/formCheck.test.tsx: a dish price written with thousands separators is saved whole; a typed 0 is allowed",
+      "web/miniapp/src/cook/formCheck.test.tsx: delivery: an empty fee is not sent as 0"
+    ]
+  },
+  {
+    "beginning": "Guruhlar yuklanmaguncha menyuni e'lon qilib bo'lmaydi",
+    "tests": [
+      "web/miniapp/src/cook/menuGroups.test.tsx: cannot publish while the groups load",
+      "web/miniapp/src/cook/menuGroups.test.tsx: cannot publish when the groups failed to load; a retry brings them",
+      "web/miniapp/src/cook/menuGroups.test.tsx: a %s menu offers only the groups without a post"
+    ]
+  },
+  {
+    "beginning": "E'londan keyin menyu ekrani har guruhda post chiqqan-chiqmaganini o'zi yangilab",
+    "tests": [
+      "web/miniapp/src/cook/menuGroups.test.tsx: shows the refusal of a group without leaving the screen",
+      "web/miniapp/src/cook/menuGroups.test.tsx: asks only every 10 seconds, as about any open menu, once every post has its answer",
+      "MenuPostTests.Refusal400_TheCookCanFix_IsExplained",
+      "MenuPostTests.ReasonOf_ReadsTheStoredError",
+      "MenuRequiresDishesTests.Get_APublishedMenu_MarksNothing_ItsRowsStayOnSale"
+    ]
+  },
+  {
+    "beginning": "Server maydonni rad etsa, oshpaz uni o'z tilida o'qiydi",
+    "tests": [
+      "web/miniapp/src/ui/fieldRefusal.test.ts: knows every field the endpoints can name",
+      "web/miniapp/src/ui/fieldRefusal.test.ts: never shows the server's own words",
+      "web/miniapp/src/cook/serverRefusals.test.tsx: dish: under the field, which takes the focus",
+      "web/miniapp/src/cook/serverRefusals.test.tsx: settings: the bot's state is in words; a bot that was taken off is said too"
+    ]
+  },
+  {
+    "beginning": "Oshpaz ekranlarida chizilgan tugma tepasiga keyinroq kelgan javob",
+    "tests": [
+      "web/miniapp/e2e/jumps.e2e.ts: Menyu: the two buttons do not move when the menu list arrives",
+      "web/miniapp/e2e/jumps.e2e.ts: Bugun: a button does not move when the start card arrives",
+      "web/miniapp/e2e/jumps.e2e.ts: Guruhlar: a group does not move when the link arrives",
+      "web/miniapp/e2e/jumps.e2e.ts: Taomlar: the archive link does not move when the dishes arrive"
+    ]
+  },
+  {
+    "beginning": "Saqlangan manzil yoki menyu formasi darhol qayta ochilsa",
+    "tests": [
+      "web/miniapp/src/cook/savedForms.test.tsx: address",
+      "web/miniapp/src/cook/savedForms.test.tsx: a draft menu's edit",
+      "web/miniapp/src/cook/savedForms.test.tsx: settings, also when the cook leaves before the reload answers",
+      "web/miniapp/src/customer/addressForm.test.tsx: the form opened again: the next save does not bring the old landmark back",
+      "web/miniapp/src/customer/addressForm.test.tsx: the cart, when it is the usual address"
+    ]
+  },
+  {
+    "beginning": "Menyu formasi ochiq turganda boshqa qurilmada taom qo'shilsa yoki set yana faol",
+    "tests": [
+      "web/miniapp/src/cook/catalogChanges.test.tsx: a dish that was added comes into the form, and what was typed stays",
+      "web/miniapp/src/cook/catalogChanges.test.tsx: a set whose archived dish is active again comes into the form"
+    ]
+  },
+  {
+    "beginning": "Saqlash tugamasdan formadan chiqilsa, natija xabar qilinadi",
+    "tests": [
+      "web/miniapp/src/cook/leftForms.test.tsx: says it was saved and moves no screen",
+      "web/miniapp/src/cook/leftForms.test.tsx: comes back with the typed values when the Mini App opens again",
+      "web/miniapp/src/customer/onboarding.test.tsx: a failed /me after the %s was saved shows the error with a retry, not a loader for ever",
+      "web/miniapp/src/cook/leftForms.test.tsx: what was typed ($role) is still there once the cook's own language is known, and goes when the form is left",
+      "web/miniapp/src/customer/addressDraft.test.tsx: is still there once the customer's own language is known, and goes when the form is left"
+    ]
+  },
+  {
+    "beginning": "Rejalashtirilgan menyuda «Tahrirlash» bor",
+    "tests": [
+      "web/miniapp/src/cook/scheduledMenu.test.tsx: can be edited: the form says when it opens and the opening time is not sent",
+      "web/miniapp/src/cook/scheduledMenu.test.tsx: says why a deadline before the opening time is refused"
+    ]
+  },
+  {
+    "beginning": "Main Mini App yoqilmaguncha «Boshlash» kartasi oshpazga BotFather'da",
+    "tests": [
+      "web/miniapp/src/cook/startMainApp.test.tsx: tells the cook how to enable it, with the link to send and the way to BotFather",
+      "web/miniapp/src/cook/startMainApp.test.tsx: shows no instruction once it is enabled"
+    ]
+  },
+  {
+    "beginning": "Fonda yangilash bajarilmasa, oshpaz ekrani borini va yozilganini saqlaydi",
+    "tests": [
+      "web/miniapp/src/cook/staleCook.test.tsx: %s: keeps what is there and says once that it is not fresh",
+      "web/miniapp/src/cook/staleCook.test.tsx: an opened form keeps what was typed",
+      "web/miniapp/src/cook/failedReads.test.tsx: says so and offers a retry: an empty list would mean \"this cook has no addresses\""
+    ]
+  },
+  {
+    "beginning": "Telefon mijozining manzilini mijoz kartasidan savol bilan o'chirish mumkin",
+    "tests": [
+      "web/miniapp/src/cook/removeAddress.test.tsx: is removed after a question",
+      "web/miniapp/src/cook/removeAddress.test.tsx: has no remove button for %s"
+    ]
+  },
+  {
+    "beginning": "Buyurtma bermagan mijoz «To'langan» deb ko'rsatilmaydi",
+    "tests": [
+      "web/miniapp/src/cook/smallTexts.test.tsx: is not called paid, in the row or in the filter",
+      "web/miniapp/src/cook/customerDebt.test.tsx: with no unpaid sum says why: %s"
+    ]
+  },
+  {
+    "beginning": "Oshpaz telefon mijozning ma'lumotini kartasidan o'chiradi:",
+    "tests": [
+      "CookCustomerForgetTests.APhoneCustomer_IsErased_AndEverySumStays",
+      "CookCustomerForgetTests.AnErasedCustomer_IsNoLongerOneOfTheCooks",
+      "CookCustomerForgetTests.TheirOrders_AreOnlyHistory"
+    ]
+  },
+  {
+    "beginning": "Telefon mijozning kartasidagi \"Mijoz ma'lumotini o'chirish\" savol bilan ishlaydi",
+    "tests": [
+      "web/miniapp/src/cook/forgetCustomer.test.tsx: asks first, starting on \"Yo'q\", then goes back to a list without them",
+      "web/miniapp/src/cook/forgetCustomer.test.tsx: says what is still open, without the cook's own name",
+      "web/miniapp/src/cook/forgetCustomer.test.tsx: a Telegram customer's card says that they do it themselves, and where",
+      "web/miniapp/src/cook/forgetCustomer.test.tsx: is not offered to an admin acting as the cook",
+      "web/miniapp/e2e/forget.e2e.ts: the cook: a phone customer's card"
+    ]
+  },
+  {
+    "beginning": "Telegram'dan foydalanadigan mijozni oshpaz o'chira olmaydi,",
+    "tests": [
+      "CookCustomerForgetTests.ACustomerWithTelegram_DoesItThemselves",
+      "ImpersonationTests.ForbiddenEvenWhenWriting",
+      "CookCustomerForgetTests.WhatTheCookWritesWhileTheDataIsErased_LandsOnNobody"
+    ]
+  },
+  {
+    "beginning": "Oshpaz set tuzadi (nom, 2+ porsiyali tarkib, taom soni 1–9, narx); tejash alohid",
+    "tests": [
+      "SetEndpointsTests.Create_ThenListAndGet_WithSumSavingAndComposition",
+      "SetEndpointsTests.Create_InvalidFields_Return400",
+      "SetEndpointsTests.ArchivedDish_CannotBeAdded",
+      "web/miniapp/src/cook/sets.test.tsx: the count stops at 9; a price above the dishes apart warns (still saves)"
+    ]
+  },
+  {
+    "beginning": "Setlar boshqa oshpazga ko'rinmaydi (izolyatsiya testlari: katalog, menyu qatori,",
+    "tests": [
+      "SetEndpointsTests.OtherCooksSet_Returns404Everywhere",
+      "SetReviewTests.ForeignSetId_OnMenuCreate_Put_AndAddItem_IsRefused_NothingWritten",
+      "TenantFilterCoverageTests.EveryEntityWithCookId_AndCookAndUser_HaveTenantFilter",
+      "CookIsolationTests.CookAToken_RequestingCookBRow_Returns404"
+    ]
+  },
+  {
+    "beginning": "\"Non va boshqa\" (`other`) kategoriyali taom saqlanadi, mijoz menyusida kategoriy",
+    "tests": [
+      "DishEndpointsTests.Create_OtherCategory_IsSaved",
+      "web/miniapp/src/customer/menu.test.tsx: shows the \"Non va boshqa\" category last",
+      "web/miniapp/src/i18n/i18n.test.ts: names the \"other\" dish category in every language"
+    ]
+  },
+  {
+    "beginning": "`separate` menyu setni rad etadi; `sets` menyuga alohida sotiladigan taom qo'shi",
+    "tests": [
+      "MenuSetsTests.ModeAndKind_AreChecked",
+      "MenuSetsTests.Create_Sets_WritesSetRows_TheirComposition_AndHiddenRowsForEveryComponent",
+      "MenuSetsTests.Publish_NeedsWhatTheModeSells",
+      "ErrorCodeTranslationsTests.EveryApiErrorCode_HasUzbekRussianAndEnglishText"
+    ]
+  },
+  {
+    "beginning": "Sotuv usuli faqat qoralama va rejalashtirilgan menyuda o'zgaradi; e'londan keyin",
+    "tests": [
+      "MenuSetsTests.Published_ModeIsLocked",
+      "MenuSetsTests.Patch_HiddenRow_LimitAndSoldOutOnly_SetPriceLockedAfterPublish",
+      "MenuSetsTests.PublishedDelete_SetOrHidden_Returns409",
+      "MenuSetsTests.PublishedSets_AddsOnlySets_PublishedSeparate_OnlyDishes"
+    ]
+  },
+  {
+    "beginning": "Menyuga qo'shilgan setning tarkibi qator yozilgan paytdagi nusxa: katalogda set ",
+    "tests": [
+      "CustomerSetsTests.PublishedSet_CatalogEditedAndDishArchived_MenuAndOrdersStayAsTheyWere",
+      "MenuSetsTests.CatalogChange_LeavesTheMenuCopy_ResaveRefreshesIt",
+      "MenuSetsTests.ModeAndKind_AreChecked"
+    ]
+  },
+  {
+    "beginning": "`mixed` menyuda palov limiti 20 bo'lib, 12 ta set (har birida 1 palov) va 8 ta a",
+    "tests": [
+      "OrderServiceSetsTests.Mixed_PlovLimit20_12SetsAnd8Alone_The21stIsRefused",
+      "OrderServiceSetsTests.Mixed_Parallel_LastPortionsBySetsAndAlone_NeverOverLimit"
+    ]
+  },
+  {
+    "beginning": "`sets` menyuda palov limiti 20, ikkita set (har birida 1 palov) bo'lsa, ikkalasi",
+    "tests": [
+      "OrderServiceSetsTests.Mixed_PlovOnlyInsideSets_TwoSetsShare20_The21stIsRefused_NothingMoves",
+      "OrderServiceSetsTests.Sets_TwoSetsShareTheHiddenPlov_20Pass_The21stIsRefused",
+      "CustomerSetsTests.PromotingTheHiddenDish_ShowsItToTheCustomerOnItsOwn",
+      "CustomerSetsTests.Mixed_SetFirstWithComposition_SeparateSumSaving_PoolRemaining_NoHiddenRows",
+      "MenuPostSetsTests.Mixed_SetsSectionWithComposition_ThenListedDishesOnly"
+    ]
+  },
+  {
+    "beginning": "`mixed` qoralamada (yoki e'londan keyin `POST items` bilan) yashirin palovni alo",
+    "tests": [
+      "CustomerSetsTests.PromotingTheHiddenDish_ShowsItToTheCustomerOnItsOwn",
+      "MenuSetsTests.PublishedMixed_AddingAHiddenDish_PromotesTheSameRow",
+      "MenuSetsTests.DraftMixed_AddingAHiddenDish_PromotesWithTheNewPrice",
+      "MenuSetsTests.PublishedMixed_PromoteWithALimitBelowSold_Returns409"
+    ]
+  },
+  {
+    "beginning": "Oxirgi palov porsiyasini bir vaqtda biri set bilan, biri alohida olsa (`mixed`),",
+    "tests": [
+      "OrderServiceSetsTests.Mixed_Parallel_LastPortionsBySetsAndAlone_NeverOverLimit",
+      "OrderServiceSetsTests.Sets_Parallel_TwoSetsShareTheHiddenPool_NoDeadlock_NeverOverLimit",
+      "CustomerSetsTests.CookOrder_SetLineWithComposition_SoldOutRefusalCarriesReasons",
+      "OrderServiceSetsTests.Mixed_PlovLimit20_12SetsAnd8Alone_The21stIsRefused"
+    ]
+  },
+  {
+    "beginning": "Tarkibdagi hovuzli taom tugagan yoki oshpaz \"tugadi\" deb belgilagan bo'lsa, uni ",
+    "tests": [
+      "CustomerSetsTests.ComponentBack_TheSetComesBack",
+      "CustomerSetsTests.ComponentRanOut_SetSoldOut_WithTheDishAsReason",
+      "OrderServiceSetsTests.ComponentMarkedSoldOut_SetRefused_ReasonNamesTheDish",
+      "PortionPoolTests.SoldOut_SetItself_ReasonIsSet"
+    ]
+  },
+  {
+    "beginning": "Qoldiq `min(set limiti, har bir hovuzli taom ⌊qoldiq / soni⌋)`; `sets` va `mixed",
+    "tests": [
+      "PortionPoolTests.Remaining_Set_IsTheMinOfItsOwnAndEachPoolPerSet",
+      "MenuSetsTests.Create_Sets_WritesSetRows_TheirComposition_AndHiddenRowsForEveryComponent",
+      "MenuSetsTests.PublishedMixed_AddSet_WritesHiddenRowsOnlyForNewComponents"
+    ]
+  },
+  {
+    "beginning": "E'londan keyin yashirin qatori bor taomni alohida sotishga qo'yishda `sold_count",
+    "tests": [
+      "MenuSetsTests.PublishedMixed_AddingAHiddenDish_PromotesTheSameRow",
+      "MenuSetsTests.PublishedMixed_PromoteWithALimitBelowSold_Returns409",
+      "MenuSetsTests.PublishedMixed_AddSet_WritesHiddenRowsOnlyForNewComponents"
+    ]
+  },
+  {
+    "beginning": "Buyurtma tahririda va bekor qilishda set va tarkibidagi taomlarning porsiyalari ",
+    "tests": [
+      "OrderServiceSetsTests.AfterClose_PaidSetOrder_ShrinkRefunds_GrowIsUnpaid_CancelReversesAndReleases",
+      "OrderServiceSetsTests.Cancel_ReleasesEveryExpandedPortion",
+      "OrderServiceSetsTests.Change_NotEnough_WholeChangeRefused_NothingMoves",
+      "OrderServiceSetsTests.Change_SetTwoToOne_AndSwapForPlovAlone_MovesExactPortions",
+      "OrderServiceSetsTests.AfterClose_EditToMoreSets_TakesThePool_AndChargesTheDifference"
+    ]
+  },
+  {
+    "beginning": "`MenuCloser` set bor buyurtmalar uchun `order_charge`ni jami bo'yicha bir marta ",
+    "tests": [
+      "OrderServiceSetsTests.CloseRunTwice_SetOrders_OneChargeEachByTotal",
+      "ReceiptDecisionTests.SetOrder_TotalChangedSinceUpload_IsFlaggedForTheCook"
+    ]
+  },
+  {
+    "beginning": "Mijoz API'si setda `kind`, `components`, `separateSum`, `saving`, `remaining`, `",
+    "tests": [
+      "CustomerSetsTests.Mixed_SetFirstWithComposition_SeparateSumSaving_PoolRemaining_NoHiddenRows",
+      "CustomerSetsTests.HiddenRow_OrderRefused_ItemNotOnMenu",
+      "CustomerSetsTests.CustomerOrder_SetLineWithComposition_InResponseHistoryAndBotMessage",
+      "web/miniapp/src/customer/sets.test.tsx: \"Takrorlash\" finds a set by its set id, never a dish row"
+    ]
+  },
+  {
+    "beginning": "Mijoz Mini App'i: `mixed`da tepada Setlar, pastda faqat `listed` taomlar; `sets`",
+    "tests": [
+      "web/miniapp/src/customer/sets.test.tsx: \"Aralash\": sets on top with composition, crossed separate price, saving and portions left; dishes below",
+      "web/miniapp/src/customer/sets.test.tsx: the cart shows a set line with its composition and the saving; the placed order lists it the same way",
+      "web/miniapp/e2e/sets.e2e.ts: customer: \"Aralash\" menu, the set screen and the cart",
+      "web/miniapp/src/i18n/i18n.test.ts: has every Uzbek key in Russian and nothing extra"
+    ]
+  },
+  {
+    "beginning": "Oshpaz Mini App'i: Taomlar ekranida \"Taomlar | Setlar\", set formasi (taom soni s",
+    "tests": [
+      "web/miniapp/src/cook/sets.test.tsx: a new set: pick dishes, counts 1–9, the saving is computed, Saqlash posts the composition",
+      "web/miniapp/src/cook/sets.test.tsx: \"Faqat set\": sets only, the set dishes in \"Porsiya limitlari\" with a limit and no price",
+      "web/miniapp/src/cook/sets.test.tsx: a set row shows its composition and the pool; hidden dishes keep a limit and \"tugadi\"; no mode switch",
+      "web/miniapp/src/cook/sets.test.tsx: a phone order offers the set, never a hidden row"
+    ]
+  },
+  {
+    "beginning": "Xulosa (Mini App, bot xabari, `/summary`, \"Qo'shimcha buyurtma\"): \"Sotilgan setl",
+    "tests": [
+      "SetSummaryTests.BotSummary_ListsSetsKitchenTotalsAndSetPacking_InUzbek",
+      "SetSummaryTests.Load_SoldSetsAndKitchenTotalPerDish_WithSources",
+      "SetSummaryTests.LatePhoneSetOrder_NoteRepeatsTheKitchenWithSets",
+      "web/miniapp/src/cook/sets.test.tsx: Xulosa: sold sets, the kitchen per dish with its sources, a set packed with its composition"
+    ]
+  },
+  {
+    "beginning": "Menyu posti: `mixed`da \"Setlar:\" va \"Alohida taomlar:\" (faqat `listed` taomlar; ",
+    "tests": [
+      "MenuPostSetsTests.Mixed_SetsSectionWithComposition_ThenListedDishesOnly",
+      "MenuPostSetsTests.OverTheLimit_CompositionLinesFirst_ThenLastLines",
+      "MenuPostSetsTests.Collage_SetPhoto_ElseFirstPhotographedComponent_ThenDishes_NoRepeats",
+      "MenuPostSetsTests.Collage_AtMostFour_HiddenRowsInSetsModeNotShownAlone"
+    ]
+  },
+  {
+    "beginning": "\"Kechagi menyuni nusxalash\" usulni, setlarni (menyudagi narx va limit bilan) va ",
+    "tests": [
+      "MenuSetsTests.CopyLast_CopiesModeSetsDishesAndHiddenLimits_NothingSold",
+      "MenuSetsTests.CopyLast_TakesTheCurrentComposition_DropsArchivedSetsAndSetsWithArchivedDishes"
+    ]
+  },
+  {
+    "beginning": "Hisobotlarda \"Eng ko'p sotilgan 10\"da set alohida qator (\"Set\" belgisi), taom qa",
+    "tests": [
+      "SetReportTests.SetIsOneRankedRow_DishesOnlyAlone_TotalsAddUp",
+      "web/miniapp/src/cook/sets.test.tsx: reports mark a set row"
+    ]
+  },
+  {
+    "beginning": "`ModelConventionTests`, `TenantFilterCoverageTests`, `SchemaTests` yangi jadvall",
+    "tests": [
+      "SchemaTests.Database_HasExactlyTheExpectedTables",
+      "TenantFilterCoverageTests.EveryEntityWithCookId_AndCookAndUser_HaveTenantFilter",
+      "ModelConventionTests.EveryForeignKey_IsRestrict",
+      "CustomerSetsTests.Admin_TopDishes_RankASetByName"
+    ]
+  },
+  {
+    "beginning": "A oshpaz tokeni bilan B oshpazning menyusi, buyurtmasi yoki mijozini so'rash 404",
+    "tests": [
+      "CookIsolationTests.AnotherCooksRows_AreInvisibleOnEveryEndpoint",
+      "CookIsolationTests.EveryCookEndpoint_HasAnIsolationProbe",
+      "CookIsolationTests.CookAToken_RequestingCookBRow_Returns404",
+      "CookIsolationTests.CustomerToken_OnCookEndpoint_Returns403"
+    ]
+  },
+  {
+    "beginning": "A oshpaz B mijozining `user_id`si bilan profil yarata ham, profil `user_id`sini ",
+    "tests": [
+      "TenantWriteGuardTests.AddingProfileForExistingUser_InCookContext_Throws",
+      "TenantWriteGuardTests.ChangingProfileUserId_InCookContext_Throws_AndNothingLeaks"
+    ]
+  },
+  {
+    "beginning": "Mijoz boshqa mijozning (shu yoki boshqa oshpazdagi) buyurtmasini, to'lanmagan su",
+    "tests": [
+      "CustomerIsolationTests.AnotherCustomerOfTheSameCook_IsInvisibleOnEveryEndpoint",
+      "CustomerIsolationTests.ACustomerOfAnotherCook_IsInvisibleOnEveryEndpoint",
+      "CustomerIsolationTests.EveryCustomerEndpoint_HasAnIsolationProbe"
+    ]
+  },
+  {
+    "beginning": "Mijoz ma'lumotini o'chirgach, uning ismi, telefoni,",
+    "tests": [
+      "CustomerForgetTests.ErasedAtEveryCook_NothingOfThePersonIsLeft_AndEverySumStays",
+      "CustomerForgetTests.AMessageThatIsBeingSent_IsGoneToo"
+    ]
+  },
+  {
+    "beginning": "Topshirilmagan buyurtma, to'lanmagan summa, tasdiqlanmagan kuryer naqdi yoki ko'rilmagan chek turganda",
+    "tests": [
+      "CustomerForgetBlockerTests.AnOrder_UntilItIsDelivered_ThenWhatIsUnpaid",
+      "CustomerForgetBlockerTests.CashTheCookHasNotConfirmed",
+      "CustomerForgetBlockerTests.AReceiptTheCookHasNotAnswered",
+      "CustomerForgetBlockerTests.OneCooksOrder_KeepsTheDataAtEveryCook"
+    ]
+  },
+  {
+    "beginning": "Mijoz profilidagi \"Ma'lumotlarimni o'chirish\" savoli hamma oshpazni",
+    "tests": [
+      "web/miniapp/src/customer/forget.test.tsx: names every cook in the question and starts on \"Yo'q\", which changes nothing",
+      "web/miniapp/src/customer/forget.test.tsx: says what is still open, cook by cook, instead of the question, and looks again at the next press",
+      "web/miniapp/src/customer/forget.test.tsx: any request of the erased person ends the app, without signing them in again",
+      "web/miniapp/e2e/forget.e2e.ts: the customer: the question names the cooks, and afterwards nothing is asked any more",
+      "web/miniapp/e2e/forget.e2e.ts: the customer: what is still open, a sentence for each"
+    ]
+  },
+  {
+    "beginning": "O'chirilgan mijozning eski tokeni har `/api/customer` route'ida",
+    "tests": [
+      "CustomerForgetTests.TheOldToken_OpensNothing_AndTheNextVisitIsSomebodyNew",
+      "CustomerForgetTests.ACookWhoOrdersFromAnotherCook_StaysACook",
+      "CustomerForgetTests.SomebodyWithAnotherRole_KeepsTheirOwnRow"
+    ]
+  },
+  {
+    "beginning": "O'chirish paytida kelgan buyurtma, manzil, profil o'zgarishi,",
+    "tests": [
+      "CustomerForgetRaceTests.WhatIsSentWhileTheDataIsErased_LandsOnNobody",
+      "CustomerForgetRaceTests.AnOrderBeingPlaced_IsSeen",
+      "CustomerForgetRaceTests.AProfileBeingMerged_IsErasedToo",
+      "CustomerForgetRaceTests.AnOldOrderMarkedMeanwhile_TellsNobody",
+      "CustomerForgetRaceTests.WhatSomebodyWithAnotherRoleSendsMeanwhile_LandsOnNobodyEither",
+      "CustomerForgetRaceTests.AnAddressBeingSaved_IsErasedToo"
+    ]
+  },
+  {
+    "beginning": "Mijoz onboarding'da va profilda faqat Mini App ochilgan guruhga bog'langan umumi",
+    "tests": [
+      "CustomerOnboardingTests.Addresses_OnlyThoseOfTheSignedGroup_WithoutContactPerson",
+      "CustomerOnboardingTests.ProfileAddress_MustBelongToTheSignedGroup",
+      "web/miniapp/src/customer/profile.test.tsx: changes the address only among the group and own addresses"
+    ]
+  },
+  {
+    "beginning": "Soxta `initData` bilan kelgan so'rov 401 qaytaradi.",
+    "tests": [
+      "MiniAppLoginTests.ForgedInitData_Returns401",
+      "MiniAppLoginTests.InitDataFromOtherBot_Returns401"
+    ]
+  },
+  {
+    "beginning": "Telegram'ning o'z imzosi (`signature`) yo'q yoki noto'g'ri bo'lgan `initData` ha",
+    "tests": [
+      "MiniAppLoginTests.MissingOrWrongTelegramSignature_AnswersExactlyLikeAWrongHash",
+      "InitDataSignatureTests.RealInitData_PassesTelegramsSignatureCheck_WithTheDefaultKey",
+      "InitDataSignatureTests.RealInitData_WithOneFieldChangedOrAdded_IsBadSignature"
+    ]
+  },
+  {
+    "beginning": "Admin kirishida vidjet hujjatida yo'q maydon, ikki marta kelgan maydon yoki bosh",
+    "tests": [
+      "AdminLoginTests.WidgetWithAnUndocumentedField_Returns400",
+      "AdminLoginTests.WidgetWithAFieldTwice_Returns400",
+      "AdminLoginTests.WidgetFieldOfTheWrongType_Returns400"
+    ]
+  },
+  {
+    "beginning": "`/api`ning har bir javobi `Cache-Control: no-store` bilan keladi (xato va CSV ha",
+    "tests": [
+      "ApiCacheHeaderTests.EveryApiRoute_AnswersNoStore_UnlessItIsCachedOnPurpose",
+      "ApiCacheHeaderTests.AnswersWithData_AreNoStore"
+    ]
+  },
+  {
+    "beginning": "Har bir anonim endpoint'da tashrifchi manzili bo'yicha chegara bor (yoki testda ",
+    "tests": [
+      "AnonymousEndpointTests.EveryAnonymousEndpoint_IsLimitedByAddress_OrListedAsNeverLimited",
+      "AddressLimitTests.Defaults_AreGenerousForTheMiniApp_AndStrictForAdmins",
+      "AnonymousEndpointTests.Webhooks_AreNeverLimited"
+    ]
+  },
+  {
+    "beginning": "Tashrifchi o'z manzilini tanlay olmaydi: `X-Forwarded-For` faqat xususiy tarmoqd",
+    "tests": [
+      "AddressLimitTests.OnlyTheValueTheProxyWrote_Counts",
+      "AddressLimitTests.AForwardedHeaderFromOutside_IsIgnored",
+      "AddressLimitTests.AProxyInAnyPrivateNetwork_IsBelieved"
+    ]
+  },
+  {
+    "beginning": "Bir foydalanuvchining bir daqiqadagi 31-rasm yuklashi 429 oladi, boshqa foydalan",
+    "tests": [
+      "ImageUploadLimitTests.The31stUploadInAMinute_Gets429_OnEveryPhotoRoute_OtherUsersAreNotAffected"
+    ]
+  },
+  {
+    "beginning": "Sentry'ga ketadigan xato xabarida tashrifchi manzili, token va qidiruv matni (is",
+    "tests": [
+      "SentryPrivacyTests.AnErrorReport_HasNoVisitorAddress_NoToken_AndNoSearchText"
+    ]
+  },
+  {
+    "beginning": "Brauzerdagi xato logda bitta qator bo'ladi va unda token, `initData`, kuryer hav",
+    "tests": [
+      "ClientErrorEndpointTests.EveryValue_IsCleanedAndCut_AndStaysOnItsLine",
+      "ClientErrorScrubberTests.InitData_IsRemoved_Whole_InPieces_AndEncoded",
+      "ClientErrorEndpointTests.AMalformedReport_Is400_AndLeavesNoLine",
+      "ClientErrorEndpointTests.ABodyOver16Kilobytes_Is413"
+    ]
+  },
+  {
+    "beginning": "Ekran ochilmasa owner'lar ilova bo'yicha 6 soatda ko'pi bilan bitta xabar oladi,",
+    "tests": [
+      "ClientErrorEndpointTests.AScreenThatDidNotOpen_IsAMessageToTheOwners_OnceInSixHoursPerApp",
+      "ClientErrorEndpointTests.TheMessageToTheOwners_HoldsNoLinkOfAStranger",
+      "ClientErrorEndpointTests.TheLogCannotBeFlooded"
+    ]
+  },
+  {
+    "beginning": "CSP xabaridan logga faqat qoida nomi va origin'lar tushadi, sahifa manzili (kury",
+    "tests": [
+      "ClientErrorEndpointTests.ACspReport_IsOneLine_WithOriginsOnly"
+    ]
+  },
+  {
+    "beginning": "Chegaradan bitta ortiq taom, set, umumiy yoki shaxsiy manzil 409 va o'z matni bi",
+    "tests": [
+      "RowLimitTests.Catalog_OneMoreThanTheLimit_Is409_UntilOneIsArchived",
+      "RowLimitTests.CustomersOwnAddresses_The21stIs409_ARepeatedSaveIsNot_AndOthersDoNotCount",
+      "RowLimitTests.Catalog_WithAFullArchive_TakesNoNewOne_ButGivesOldOnesBack",
+      "ErrorCodeTranslationsTests.LimitTexts_NameTheEnforcedLimit"
+    ]
+  },
+  {
+    "beginning": "Mini App 12 soatdan ko'p ochiq tursa ham ishlayveradi: 401 olgan parallel so'rov",
+    "tests": [
+      "web/miniapp/src/auth/renewal.test.ts: parallel requests wait for one renewal, and each is repeated once with the new token",
+      "web/miniapp/src/auth/AuthProvider.test.tsx: initData that is too old: one screen says to open the app from the bot again",
+      "web/miniapp/src/auth/AuthProvider.test.tsx: a kitchen that is no longer theirs: the person comes back as a customer",
+      "MiniAppLoginTests.AuthDateOlderThan24Hours_Returns401"
+    ]
+  },
+  {
+    "beginning": "Mini App'da bitta ekran xato bersa, tab bar va boshqa ekranlar ishlaydi; deploy'",
+    "tests": [
+      "web/miniapp/src/errors/screens.test.tsx: keeps the customer's tab bar and header; another tab works",
+      "web/miniapp/e2e/shell.e2e.ts: a screen whose file is gone: one reload with the same Telegram session, then a button; the tab bar stays",
+      "web/miniapp/e2e/shell.e2e.ts: the courier's page keeps its link over the reload, and no report names it",
+      "web/miniapp/src/errors/report.test.ts: posts what failed and where, with no credentials and no page address"
+    ]
+  },
+  {
+    "beginning": "Telefon \"aloqa yo'q\" deb turganda ham so'rov yuboriladi: ekran yangilanmagani va",
+    "tests": [
+      "web/miniapp/src/api/queryClient.test.tsx: without a connection a refresh fails, so the screen says it is old; back online it is read again by itself",
+      "web/miniapp/src/api/queryClient.test.tsx: without a connection a tap fails at once, and is not sent by itself later",
+      "web/admin/src/components/staleData.test.tsx: without a connection it says so too, and back online it is read again by itself"
+    ]
+  },
+  {
+    "beginning": "Mini App yoki admin sahifasining skripti kelmasa, oq ekran qolmaydi: besh soniya",
+    "tests": [
+      "web/miniapp/src/main.test.tsx: the page says what to do when its script never comes, in each language, and the app takes those words away",
+      "web/miniapp/e2e/shell.e2e.ts: a page whose script does not come says what to do: after a few seconds, or at once without the styles too",
+      "web/admin/src/startPage.test.ts: the page says what to do when its script never comes, in each language"
+    ]
+  },
+  {
+    "beginning": "Support roli hisob-fakturani o'zgartira olmaydi (403).",
+    "tests": [
+      "BillingAuthorizationTests.SupportNoTokenAndMiniApp_AreRefusedOnEveryOwnerBillingRoute",
+      "BillingAuthorizationTests.EveryBillingRoute_RequiresTheOwnerPolicy"
+    ]
+  },
+  {
+    "beginning": "Oshpaz nomidan kirish 30 daqiqadan keyin tugaydi (keyingi so'rov 401 `impersonat",
+    "tests": [
+      "ImpersonationTests.Session_EndsAfterThirtyMinutes",
+      "ImpersonationTests.Start_WritesAudit",
+      "ImpersonationTests.RoleChange_EndsSession",
+      "ImpersonationTests.End_EndsSessionNow"
+    ]
+  },
+  {
+    "beginning": "Bir martalik kod ikkinchi marta yoki 60 soniyadan keyin ishlatilsa 400 `invalid_",
+    "tests": [
+      "ImpersonationTests.Exchange_IsSingleUse",
+      "ImpersonationTests.Exchange_ExpiresAfter60s",
+      "ImpersonationTests.Exchange_InParallel_GivesExactlyOneToken"
+    ]
+  },
+  {
+    "beginning": "Faqat-ko'rish sessiyasi har yozuvchi `/api/cook` route'da 403 `impersonation_rea",
+    "tests": [
+      "ImpersonationReadOnlyTests.EveryWritingCookRoute_IsRefused",
+      "ImpersonationTests.ForbiddenEvenWhenWriting"
+    ]
+  },
+  {
+    "beginning": "O'zgartirish rejimidagi har muvaffaqiyatli yozuv `audit_log`da `impersonation.wr",
+    "tests": [
+      "ImpersonationTests.WriteMode_IsAudited",
+      "ImpersonationTests.Impersonation_DoesNotTouchLastActiveAt"
+    ]
+  },
+  {
+    "beginning": "Oshpaz nomidan kirishda hech bir `/api/cook` javobida shaxsiy manzil matni, nomi",
+    "tests": [
+      "ImpersonationPrivacyTests.EveryCookGet_HidesPersonalAddress_Owner",
+      "ImpersonationPrivacyTests.EveryCookGet_HidesPersonalAddress_Support",
+      "ImpersonationPrivacyTests.SupportSession_MasksCustomerPhones",
+      "ImpersonationPrivacyTests.CookOwnSession_Unchanged"
+    ]
+  },
+  {
+    "beginning": "Oshpaz nomidan kirishda kuryer havolasi yaratilmaydi va bekor qilinmaydi (o'zgar",
+    "tests": [
+      "ImpersonationCourierTests.CourierLink_CreateAndRevoke_AreForbidden_EvenWhenWriting",
+      "ImpersonationCourierTests.CourierLinks_ShowNoUrl_AndNoPersonalStop_WhileImpersonating",
+      "ImpersonationCourierTests.CourierCash_ReadOnlyIsRefused_WriteModeIsAuditedAsTheOwner",
+      "web/miniapp/src/cook/courier.test.tsx: an admin acting as the cook gets no courier link: no new link, share, copy or revoke; the cash and the reconciliation stay"
+    ]
+  },
+  {
+    "beginning": "Bot guruhdan chiqarilsa, 1 daqiqa ichida owner va oshpaz xabar oladi, xabar yubo",
+    "tests": [
+      "CookBotTests.BotRemovedFromTheGroup_IsRecordedAndTheCookAndOwnersAreAlerted",
+      "CookBotTests.RemovalAlerts_AreRetriedUntilTelegramTakesThem",
+      "CookBotTests.BotRestrictedOutOfTheGroup_ShowsOnTheDashboard"
+    ]
+  },
+  {
+    "beginning": "Kechki hisobot 21:00 da keladi, 0 buyurtmali oshpazlar alohida belgilangan. (8-q",
+    "tests": [
+      "OwnerBotTests.NightlyReport_At21_ZeroOrderCooksMarked_AddressesTrialsErrors",
+      "JobsTests.RecurringJobs_AreRegistered"
+    ]
+  },
+  {
+    "beginning": "GenerateInvoices ikki marta ishga tushsa, dublikat hisob-faktura yaratilmaydi. (",
+    "tests": [
+      "GenerateInvoicesTests.RunTwiceAndAtOnce_OneInvoicePerCookAndPeriod_OneMessage"
+    ]
+  },
+  {
+    "beginning": "Bitta oshpazning hisob-fakturasi xato bersa qolganlarniki yaratiladi, job \"Faile",
+    "tests": [
+      "GenerateInvoicesTests.OneCookFails_TheOthersAreBilled_TheRunFails_TheOwnersHearIt_AndTheNextRunFillsIn"
+    ]
+  },
+  {
+    "beginning": "TrialAndDueChecks'da bitta oshpaz xato bersa qolganlari tekshiriladi, job \"Faile",
+    "tests": [
+      "TrialAndDueChecksTests.OneCookFails_TheOthersAreChecked_TheRunFails_AndTheNextRunCatchesUp"
+    ]
+  },
+  {
+    "beginning": "`churned` oshpazning menyusi e'lon qilinsa (oldindan rejalashtirilgani ochilgand",
+    "tests": [
+      "ChurnedCookPublishTests.AChurnedCookPublishes_TheOwnersHearOnceAWeek_AndTheStatusStays",
+      "ChurnedCookPublishTests.AMenuScheduledBeforeTheCookChurned_Opens_TheOwnersHear"
+    ]
+  },
+  {
+    "beginning": "Uzoq (30 daqiqadan ortiq ham) ishlagan job o'zi bilan yonma-yon ikkinchi marta b",
+    "tests": [
+      "JobsTests.StorageOptions_AJobThatRunsLong_IsNotStartedBesideItself"
+    ]
+  },
+  {
+    "beginning": "API to'satdan o'lsa (xotira tugadi, tok o'chdi), undan qolgan Hangfire qulflari",
+    "tests": [
+      "LeftoverJobLocksTests.Start_AfterAKilledProcess_TakesItsLocksAway",
+      "LeftoverJobLocksTests.Start_BesideALivingProcess_LeavesItsLocks",
+      "LeftoverJobLocksTests.SchedulerLock_OfALostConnection_GoesAfterFiveMinutes_AJobsOwnLockStays",
+      "LeftoverJobLocksTests.ALockThatDoesNotComeFree_StopsNeitherTheStartNorTheOtherJobs"
+    ]
+  },
+  {
+    "beginning": "Topshirib olingan oshpaz shu paytdan faol hisoblanadi: 30 kundan oldin yaratilga",
+    "tests": [
+      "CookHandoverBotTests.HandoverAccept_CookMadeLongAgo_IsActivity_NotChurnedTheNextMorning"
+    ]
+  },
+  {
+    "beginning": "Owner qo'lda qaytargan oshpaz (`churned`dan yoki blokdan) ertasi kuni yana `chur",
+    "tests": [
+      "TrialAndDueChecksTests.Churned_BroughtBackByAnOwner_HasThirtyDaysFromThen",
+      "TrialAndDueChecksTests.Churned_AnotherEditOfTheOwner_DoesNotBeginTheThirtyDaysAnew"
+    ]
+  },
+  {
+    "beginning": "Oshpazda to'lanmagan hisob-faktura (muddati o'tmagani ham) bo'lsa \"Egasini bo'sh",
+    "tests": [
+      "ReleaseOwnerTests.ReleaseOwner_WithUnpaidInvoices_Gets409WithTheirCount_AndChangesNothing",
+      "ReleaseOwnerTests.ReleaseOwner_WhileAnInvoiceIsBeingWritten_WaitsAndIsRefused",
+      "web/admin/src/pages/cook/ReleaseOwner.test.tsx: an unpaid invoice refuses the release: the dialog says how many and what to do, and keeps the reason"
+    ]
+  },
+  {
+    "beginning": "Yangi tarif va xabarnoma (yaratish, tahrirlash) `audit_log` yozuvi bilan bitta t",
+    "tests": [
+      "PlanEndpointsTests.Create_WithoutItsAuditRow_SavesNoPlan",
+      "PlanEndpointsTests.Edit_WithoutItsAuditRow_LeavesThePlanAsItWas",
+      "BroadcastTests.CreateAndEdit_WithoutTheirAuditRow_ChangeNothing"
+    ]
+  },
+  {
+    "beginning": "Bitta buzilgan menyu boshqa menyularni yopishga xalaqit bermaydi; 3 marta ketma-",
+    "tests": [
+      "CloseDeadlinesTests.BrokenMenu_OthersClose_ThirdFailureAlertsOwnersOnce_FixedMenuThenCloses"
+    ]
+  },
+  {
+    "beginning": "Ro'yxatida `null` yoki matnida (query'da ham) NUL belgisi bor so'rov (oshpaz va ",
+    "tests": [
+      "MalformedRequestTests.NullInAList_Returns400_ForTheCookAndTheCustomer",
+      "MalformedRequestTests.NulCharacterInAText_Returns400_ForTheCookAndTheCustomer",
+      "MalformedRequestTests.NulCharacterInTheQuery_Returns400",
+      "MalformedRequestTests.EveryRequestType_RefusesNullInItsLists_AndNulInItsTexts"
+    ]
+  },
+  {
+    "beginning": "Buyurtma o'z menyusining sanasi hisobiga tushadi; `created_at`ga asoslangan hiso",
+    "tests": [
+      "CookReportsSalesTests.OrdersCountOnTheirMenuDate_EvenWhenPlacedTheDayBefore",
+      "CookReportsRevenueTests.MoneyFallsOnTheTashkentDay_AtMidnightAndAcrossWeeksAndMonths"
+    ]
+  },
+  {
+    "beginning": "Mini App klaviatura bilan ishlaydi: ekran almashganda fokus yangi ekranning sarl",
+    "tests": [
+      "web/miniapp/e2e/focus.e2e.ts: a new screen starts at its heading, without a ring and without a scroll",
+      "web/miniapp/e2e/focus.e2e.ts: a question opens on its safe answer and gives the focus back",
+      "web/miniapp/src/customer/focus.test.tsx: from %s the focus goes to the heading of the day it leads to"
+    ]
+  },
+  {
+    "beginning": "Mini App'ning mijoz, kuryer va oshpaz ekranlarida hamma matn (4,5:1), belgi va m",
+    "tests": [
+      "web/miniapp/src/telegram/theme.test.ts: reads well everywhere: 4.5:1 for text, 3:1 for icons and the borders of controls",
+      "web/miniapp/src/telegram/theme.test.ts: leaves a color that reads well exactly as Telegram gives it",
+      "web/miniapp/src/telegram/sdk.test.tsx: puts readable colors over Telegram's own, and again when the theme changes",
+      "web/miniapp/e2e/contrast.e2e.ts: the courier's page in the ${colorScheme} mode of the phone"
+    ]
+  },
+  {
+    "beginning": "Odam yozgan uzun so'z (havola, harflar qatori) hech bir ekranni kengaytirmaydi:",
+    "tests": [
+      "web/miniapp/e2e/longTexts.e2e.ts: long words, ${name}",
+      "web/miniapp/e2e/longTexts.e2e.ts: long words, the courier's page"
+    ]
+  },
+  {
+    "beginning": "Support o'zgartirish rejimini ocha olmaydi, bloklay olmaydi, xabarnoma yubora ol",
+    "tests": [
+      "ImpersonationTests.Start_SupportCannotWrite",
+      "CookBlockTests.Support_CannotBlockOrUnblock",
+      "BroadcastTests.Support_403",
+      "PlatformSettingsTests.EverySettingsRoute_IsOwnerOnly_SupportGets403",
+      "web/admin/src/shell/roles.test.tsx: support sees Buyurtmalar, Monitoring, Audit but not Xabarnoma, Sozlamalar, Billing"
+    ]
+  },
+  {
+    "beginning": "Bloklash sabab bilan `suspended` qiladi, blokdan chiqarish oldingi holatni qayta",
+    "tests": [
+      "CookBlockTests.Block_SuspendsWithReason_ScheduledMenuBackToDraft_AndAudits",
+      "CookBlockTests.Unblock_RestoresPreviousStatus_WhileTheDebtIsStillOverdue",
+      "CookUnblockRecoveryTests.PastDue_DebtPaidDuringBlock_UnblocksAsActive_AndStaysActive"
+    ]
+  },
+  {
+    "beginning": "Support auditda `invoice.`, `plan.`, `billing.` yozuvlarini va `cook.status_auto",
+    "tests": [
+      "AuditEndpointTests.Audit_SupportDoesNotSeeBilling",
+      "AuditEndpointTests.Audit_SupportDoesNotSeeStatusAutoReason",
+      "AuditSupportMaskingTests.Support_GetsPhonesMaskedInReasonTextAndNumbers_OwnerSeesThem"
+    ]
+  },
+  {
+    "beginning": "Oshpaz kartasining \"Bot\", \"Manzillar\", \"Xatolar\" va \"Audit\" tablari ishlaydi; sh",
+    "tests": [
+      "AdminPersonalAddressPrivacyTests.EveryAdminGet_HidesPersonalAddresses",
+      "AdminCookAddressTests.Personal_OnlyCounts",
+      "AdminCookBotTests.BotTab_ShowsGroupsAndLastPost",
+      "web/admin/src/pages/monitoring/MonitoringPage.test.tsx: lists the cook errors, asking only for that cook"
+    ]
+  },
+  {
+    "beginning": "Buyurtmalar sahifasi: davr ≤ 92 kun, summa bekor qilinmaganlardan, telefon va sh",
+    "tests": [
+      "AdminOrdersTests.Orders_RangeTooLong_400",
+      "AdminOrdersTests.Orders_FiltersAndSum",
+      "AdminOrdersTests.Orders_NoCustomerPhone",
+      "AdminOrdersTests.Orders_PersonalAddress_HasNoText"
+    ]
+  },
+  {
+    "beginning": "Xabarnoma test yuborilmaguncha (yoki matn yoki auditoriya o'zgargandan keyin) jo",
+    "tests": [
+      "BroadcastTests.Send_WithoutTest_409",
+      "BroadcastTests.Send_AfterTextChanged_409",
+      "BroadcastTests.Send_AfterAudienceChanged_409",
+      "BroadcastTests.Send_Twice_OneMessagePerCook"
+    ]
+  },
+  {
+    "beginning": "Yozilgan, lekin hali saqlanmagan xabarnoma matni va auditoriyasi panel tili alma",
+    "tests": [
+      "web/admin/src/pages/broadcasts/BroadcastsPage.test.tsx: is still there when the panel is switched to another language",
+      "web/admin/src/pages/broadcasts/BroadcastsPage.test.tsx: after the session ended at the save, for %s who signs in in this tab",
+      "web/admin/src/pages/broadcasts/BroadcastsPage.test.tsx: stays the edit of its draft, and is forgotten once it is saved",
+      "web/admin/src/pages/broadcasts/BroadcastsPage.test.tsx: does not come back once a draft was opened instead of it"
+    ]
+  },
+  {
+    "beginning": "Placeholder'lari o'zgargan, taqiqlangan so'z (9-qadam qoidasi) bor yoki chegarad",
+    "tests": [
+      "MessageTemplateEditTests.Template_PlaceholderMismatch_400",
+      "MessageTemplateEditTests.Template_OfficeWord_400",
+      "MessageTemplateEditTests.Template_EmptyOrTooLong_400",
+      "AdminUserTests.Admins_CannotDemoteLastOwner",
+      "AdminUserTests.Admins_CannotRemoveLastOwner"
+    ]
+  },
+  {
+    "beginning": "Sozlamalardagi sinov muddati, ish kunlari, to'lov muddati va kechki hisobot vaqt",
+    "tests": [
+      "PlatformSettingsTests.NewCook_GetsDefaultWorkDays_And_TrialDays",
+      "GenerateInvoicesTests.NoCard_TheSupportContactStandsIn_OwnerToldOnce_RussianCookInRussian",
+      "PlatformSettingsTests.NightlyReport_UsesNewTime",
+      "OwnerBotTests.NightlyReport_At21_ZeroOrderCooksMarked_AddressesTrialsErrors"
+    ]
+  },
+  {
+    "beginning": "Admin panel 390 va 360 px da sahifa bo'yicha gorizontal aylanmaydi. (14-qadam)",
+    "tests": []
+  },
+  {
+    "beginning": "Admin panelda sahifa fayli yuklanmasa yoki chizishda xato bo'lsa oq ekran qolmay",
+    "tests": [
+      "web/admin/src/pages/pageErrorReload.test.tsx: offers a reload button in the panel language",
+      "web/admin/src/pages/pageError.test.tsx: keeps the navigation, and another page works",
+      "web/admin/src/errors/errors.test.tsx: reloads once and then leaves the error on screen",
+      "web/admin/src/errors/errors.test.tsx: sends the contract fields once per message, at most five times"
+    ]
+  },
+  {
+    "beginning": "Oshpaz kartasini saqlash faqat o'zgartirilgan maydonlarni yuboradi: ochiq turgan",
+    "tests": [
+      "web/admin/src/pages/cook/CookPage.test.tsx: saves only the fields the owner changed",
+      "web/admin/src/pages/cook/CookEditConflict.test.tsx: on 409 shows the new status, keeps the typed text and saves nothing twice",
+      "CookUpdateConflictTests.Update_StaleStatus_IsRefusedAndNothingIsSaved",
+      "CookUpdateConflictTests.Update_StalePlan_IsRefused_AndAnExpectedNoPlanIsChecked"
+    ]
+  },
+  {
+    "beginning": "Admin rolini o'zgartirish (owner qilish ham, support qilish ham) avval odamning ",
+    "tests": [
+      "web/admin/src/pages/settings/AdminRole.test.tsx: %s asks first, names the person and saves only on confirm"
+    ]
+  },
+  {
+    "beginning": "Admin paneldagi pul maydonlari faqat raqam oladi (bo'sh joy, nuqta, vergul, apos",
+    "tests": [
+      "web/admin/src/format/money.test.ts: reads %j as 99000",
+      "web/admin/src/format/money.test.ts: has no value for an empty field and keeps digits only",
+      "web/admin/src/pages/billing/BillingPage.test.tsx: creates a plan and shows the server’s field error"
+    ]
+  },
+  {
+    "beginning": "Admin paneldagi sana maydonlari va taqvim o'zbekcha panelda o'zbekcha oy va kun ",
+    "tests": [
+      "web/admin/src/components/DateField.test.tsx: starts the week on Monday in the %s panel too",
+      "web/admin/src/components/DateField.test.tsx: shows an Uzbek calendar that starts on Monday",
+      "web/admin/src/components/DateField.test.tsx: formats %j"
+    ]
+  },
+  {
+    "beginning": "Fondagi yangilash xato bersa, admin paneldagi sahifa va formalar o'chib ketmaydi",
+    "tests": [
+      "web/admin/src/components/staleData.test.tsx: %s: a failed one shows a note with retry, and a good one removes it",
+      "web/admin/src/components/staleData.test.tsx: shows the error screen when there is no data at all"
+    ]
+  },
+  {
+    "beginning": "Admin panelda Buyurtmalar, Audit va oshpazlar ro'yxati filtrlari URL'da: orqaga ",
+    "tests": [
+      "web/admin/src/routing/urlFilters.test.tsx: reads the orders filters from a copied link and ignores unknown values",
+      "web/admin/src/routing/urlFilters.test.tsx: writes a changed filter to the URL, and back returns to the previous one",
+      "web/admin/src/routing/urlFilters.test.tsx: shows a pickup order as such, and new column headers after a language switch",
+      "AdminPickupOrderTests.PickupOrder_HasItsOwnAddressKind_AndFilter",
+      "web/admin/src/routing/urlFilters.test.tsx: keeps the filters and the page of the bot errors when the admin comes back to Monitoring"
+    ]
+  },
+  {
+    "beginning": "Admin panelda: \"Oshpazga topshirish\" tugmasi har qaysi tabdan \"Umumiy\"ni ochib t",
+    "tests": [
+      "web/admin/src/pages/smallFixes.test.tsx: \"Oshpazga topshirish\" opens the Umumiy tab and its phone field from any tab",
+      "web/admin/src/pages/smallFixes.test.tsx: opens it in the composer with its text and audience; a change needs a new test",
+      "web/admin/src/pages/smallFixes.test.tsx: the age of a webhook check grows while the page stays open",
+      "web/admin/src/pages/smallFixes.test.tsx: the cook search keeps a space typed between two words",
+      "web/admin/src/pages/broadcasts/BroadcastsPage.test.tsx: asks before a draft takes the place of a typed text that is not saved"
+    ]
+  },
+  {
+    "beginning": "Admin panel build birinchi ekran JS hajmi chegarasini tekshiradi; chegaradan osh",
+    "tests": [
+      "web/admin/scripts/bundle-size.test.ts: fails when the first screen grows over the limit",
+      "web/admin/scripts/bundle-size.test.ts: counts the entry and its static imports, not the lazy pages"
+    ]
+  },
+  {
+    "beginning": "Oshpaz \"Botimni yaratish\"ni tasdiqlagach, 1 daqiqa ichida botning nomi, tavsifi ",
+    "tests": [
+      "ManagedBotTests.CookConfirmsCreateMyBot_WithinAMinuteTheBotIsSetUp"
+    ]
+  },
+  {
+    "beginning": "Guruhdagi menyu posti oshpaz botining nomi va rasmi bilan chiqadi.",
+    "tests": [
+      "MenuPostTests.PublishNow_PostsDishPhotoFromCooksBot_WithMenuTextAndMainMiniAppButton"
+    ]
+  },
+  {
+    "beginning": "A oshpaz botining `initData`si bilan B oshpaz botining Mini App'iga yuborilgan s",
+    "tests": [
+      "MiniAppLoginTests.InitDataFromOtherBot_Returns401"
+    ]
+  },
+  {
+    "beginning": "Token almashtirilsa, 1 daqiqa ichida yangi token olinadi va bot ishlashda davom ",
+    "tests": [
+      "ManagedBotTests.TokenReplaced_WithinAMinuteTheBotWorksWithTheNewToken"
+    ]
+  },
+  {
+    "beginning": "Token hech qaysi logda va API javobida uchramaydi.",
+    "tests": [
+      "ManagedBotTests.BotTokens_AppearInNoLogAndNoBotError",
+      "SecretLeakTests.LoginAttempts_NeverLogOrReturnBotTokenOrInitData",
+      "AdminCookBotTests.BotTab_ShowsGroupsAndLastPost",
+      "AdminCookBotTests.RefreshToken_FetchesTokenAndReopensWebhook"
+    ]
+  },
+  {
+    "beginning": "Boshqa odam oshpazga taklif qilingan username bilan bot yaratsa, bot bog'lanmayd",
+    "tests": [
+      "ManagedBotTests.StrangerCreatesABotUnderTheCooksSuggestedUsername_ItIsNotLinkedAndOwnersAreWarned",
+      "ManagedBotTests.CreatorWhoseRequestExpired_IsNotLinked"
+    ]
+  },
+  {
+    "beginning": "Ro'yxatdan o'tish: ism, telefon (faqat o'z kontakti), tuman, rasm, keyin \"Botimn",
+    "tests": [
+      "PlatformBotTests.Registration_AsksNamePhoneDistrictAndPhoto_ThenOffersCreateMyBot",
+      "PlatformBotTests.PhoneStep_AcceptsOnlyTheSendersOwnContact"
+    ]
+  },
+  {
+    "beginning": "`g_<token>` havolasi bilan qo'shilgan guruh token egasiga bog'lanadi; bekor qili",
+    "tests": [
+      "CookBotTests.CooksOwnToken_LinksTheGroup_WhateverTheBotIsCalledNow",
+      "CookBotTests.AnotherCooksToken_DoesNotLink",
+      "CookBotTests.RevokedToken_DoesNotLink_AndTheBotLeaves"
+    ]
+  },
+  {
+    "beginning": "Taom rasmi yuklanganda R2'ga 800 px WebP bo'lib tushadi va Mini App uni R2 domen",
+    "tests": [
+      "DishEndpointsTests.UploadPhoto_Stores800pxWebpAndReturnsR2Url",
+      "web/miniapp/src/customer/DishCard.test.tsx: shows the photo full width when there is one",
+      "deploy/smoke/image-upload.sh"
+    ]
+  },
+  {
+    "beginning": "Landing page 360, 375 va 390 px kenglikda gorizontal scroll'siz ochiladi, tugmal",
+    "tests": [
+      "web/landing/tests/landing.spec.ts: has no horizontal scroll",
+      "web/landing/tests/landing.spec.ts: every visible link, button and FAQ question is at least 44×44 px"
+    ]
+  },
+  {
+    "beginning": "Landing'dagi tugma platforma botini `src_landing` bilan ochadi (8-qadam) va oshp",
+    "tests": [
+      "web/landing/tests/landing.spec.ts: every CTA opens the platform bot with start=src_landing",
+      "PlatformBotTests.Registration_AsksNamePhoneDistrictAndPhoto_ThenOffersCreateMyBot"
+    ]
+  },
+  {
+    "beginning": "Landing `/ru` 375 px kenglikda gorizontal scroll'siz, tugmalar 44 px dan kichik ",
+    "tests": [
+      "web/landing/tests/landing.spec.ts: every visible link and button is at least 44×44 px",
+      "web/landing/tests/landing.spec.ts: ${path}: absolute hreflang uz, ru, en and x-default, its own canonical and OG locale/image",
+      "web/landing/tests/landing.spec.ts: the language switcher goes / → /ru/ → /en/ → /",
+      "web/landing/tests/landing.spec.ts: /ru/: every bot link opens the platform bot with src_landing"
+    ]
+  },
+  {
+    "beginning": "Ro'yxatdan o'tishda yuborilgan oshpaz rasmi R2'ga 800 px WebP bo'lib ko'chirilad",
+    "tests": [
+      "BotSetupTests.RegistrationPhoto_IsCopiedToR2As800pxWebp_AndTheBotPhotoComesFromIt",
+      "BotSetupTests.PanelPhotoChange_ReplacesTheR2PhotoAndTheBotPhoto",
+      "SettingsTodayStartTests.CookPhoto_UploadReplacesAndIsServedFromR2"
+    ]
+  },
+  {
+    "beginning": "Landing matnlarida xodimlar, \"biz yaratamiz\", \"bir kunda\" va ilovadagidan kam bo",
+    "tests": [
+      "web/landing/tests/unit/i18n.test.ts: speaks of customers ordering, never of staff",
+      "web/landing/tests/unit/i18n.test.ts: does not say that Preppa creates the bot or that someone prepares it for a day",
+      "web/landing/tests/unit/i18n.test.ts: does not promise an order or a receipt confirmation in fewer taps than the app needs",
+      "web/landing/tests/unit/i18n.test.ts: says where the encrypted backups are kept"
+    ]
+  },
+  {
+    "beginning": "`PUBLIC_LEGAL_OPERATOR` bo'sh bo'lsa hujjat sahifalari, ularga havola va sitemap",
+    "tests": [
+      "web/landing/tests/build/legal.test.ts: builds both documents in every language, each naming the operator and whom to write to",
+      "web/landing/tests/build/legal.test.ts: links the documents from every main page and lists them in the sitemap",
+      "web/landing/tests/build/legal.test.ts: fails the build when a required detail is missing",
+      "web/landing/tests/build/legal.test.ts: builds no document, no link and no sitemap entry"
+    ]
+  },
+  {
+    "beginning": "Maxfiylik siyosati (uz, ru, en) ma'lumotni o'chirish tugmasi",
+    "tests": [
+      "web/landing/tests/unit/legal.test.ts: privacy tells where the data is deleted in the words of the Mini App"
+    ]
+  },
+  {
+    "beginning": "Landing siyosatni chiqargan bo'lsa, Mini App'da telefon so'raladigan joyda",
+    "tests": [
+      "web/miniapp/src/customer/privacyPolicy.test.tsx: stands where the phone is asked for and opens outside the Mini App",
+      "web/miniapp/src/customer/privacyPolicy.test.tsx: stands in the profile and leads to the page in the language of the app (%s)",
+      "web/miniapp/src/customer/privacyPolicy.test.tsx: is nowhere while the landing does not publish the page",
+      "web/landing/tests/unit/legal.test.ts: both have the names and the addresses that the Mini App and the platform bot link to"
+    ]
+  },
+  {
+    "beginning": "`PRIVACY_URL` qo'yilgan bo'lsa, platforma boti telefon so'ragan xabarda (oshpaz",
+    "tests": [
+      "PrivacyLinkTests.ThePhone_IsAskedWithTheLinksToThePolicyAndTheTerms_InThePersonsLanguage",
+      "PrivacyLinkTests.WhileThePolicyIsNotPublished_ThePhoneIsAskedWithoutALink",
+      "PrivacyLinkTests.AnAddressThatIsNotThePage_StopsTheStart",
+      "web/landing/tests/unit/legal.test.ts: both have the names and the addresses that the Mini App and the platform bot link to"
+    ]
+  },
+  {
+    "beginning": "`sitemap.xml` yig'ilgan hamma sahifani sanaydi, `robots.txt` uni ko'rsatadi; mua",
+    "tests": [
+      "web/landing/tests/build/sitemap.test.ts: lists every built page with its absolute URL, each with its languages",
+      "web/landing/tests/build/sitemap.test.ts: names the sitemap in robots.txt and lets every page be read",
+      "web/landing/tests/unit/i18n.test.ts: takes the year in Tashkent from the build time",
+      "web/landing/tests/landing.spec.ts: every focus ring stands out clearly from its block"
+    ]
+  },
+  {
+    "beginning": "Landing'da birinchi Tab bosilganda \"mazmunga o'tish\" havolasi suzuvchi sarlavhan",
+    "tests": [
+      "web/landing/tests/landing.spec.ts: the first Tab shows the link to the content over the floating header at",
+      "web/landing/tests/landing.spec.ts: the FAQ title stays below the floating header while its questions scroll by (desktop)"
+    ]
+  },
+  {
+    "beginning": "Guruhdan kelgan yangi mijozga shu guruhga bog'langan umumiy manzillar taklif qil",
+    "tests": [
+      "web/miniapp/src/customer/onboarding.test.tsx: phone (pending first, then Telegram), profile after verification, the single group address, write access, then the cart",
+      "web/miniapp/src/customer/onboarding.test.tsx: lists only the group addresses when there are several",
+      "web/miniapp/src/customer/onboarding.test.tsx: without a group: a point on the map and the customer's own address, then the cart",
+      "web/miniapp/src/customer/onboarding.test.tsx: a group without addresses also leads to the map and an own address"
+    ]
+  },
+  {
+    "beginning": "Mijozda bir nechta shaxsiy manzil bo'ladi, bittasi standart; standart manzil sav",
+    "tests": [
+      "web/miniapp/src/customer/profile.test.tsx: lists the customer's own addresses: make one the default, edit it, deactivate it",
+      "CustomerAddressTests.Create_NeedsAPoint_FirstOneBecomesTheDefault",
+      "web/miniapp/src/customer/cart.test.tsx: pre-selects the default address; another one can be chosen for this order and is sent with it"
+    ]
+  },
+  {
+    "beginning": "Mijoz yaratgan manzil nuqtasiz saqlanmaydi; oshpaz telefon mijozi uchun manzilni",
+    "tests": [
+      "CustomerAddressTests.Create_NeedsAPoint_FirstOneBecomesTheDefault",
+      "AddressEndpointsTests.PhoneCustomer_PersonalAddress_TextWithoutPoint_IsListedOnlyUnderTheCustomer",
+      "web/miniapp/src/cook/summaryMap.test.tsx: puts the stops with a point on the map, numbered as in the delivery list; the rest only in the list"
+    ]
+  },
+  {
+    "beginning": "Buyurtma manzil nusxasini saqlaydi: manzil keyin tahrirlansa yoki faol emas qili",
+    "tests": [
+      "OrderServiceAddressTests.EditedOrArchivedAddress_OrderKeepsItsCopy_ChangeKeepsItUnlessTheAddressChanges",
+      "AddressSummaryTests.Summary_StopsFromSnapshots_SharedThenPersonal_WithPhonesAndPoints",
+      "web/miniapp/src/customer/order.test.tsx: shows the order's own copy of the address, not the address as it is now"
+    ]
+  },
+  {
+    "beginning": "Shaxsiy manzilni boshqa mijoz (shu yoki boshqa oshpazda) va boshqa oshpaz ko'ra ",
+    "tests": [
+      "CustomerIsolationTests.AnotherCustomerOfTheSameCook_IsInvisibleOnEveryEndpoint",
+      "CookIsolationTests.CookAToken_RequestingCookBRow_Returns404",
+      "OrderServiceAddressTests.Customer_AnotherCustomersPersonal_AnotherCooksOrAnUnlinkedSharedAddress_NotFound",
+      "AdminPersonalAddressPrivacyTests.EveryAdminGet_HidesPersonalAddresses"
+    ]
+  },
+  {
+    "beginning": "Guruhdan kelgan mijoz faqat shu guruhga bog'langan umumiy manzillarni ko'radi; g",
+    "tests": [
+      "CustomerOnboardingTests.Addresses_OnlyThoseOfTheSignedGroup_WithoutContactPerson",
+      "MenuPostTests.OrderByCustomer_UpdatesThePostWithin30Seconds"
+    ]
+  },
+  {
+    "beginning": "\"Hozirgi joylashuvim\" Telegram LocationManager nuqtasini xaritada pin qilib ko'r",
+    "tests": [
+      "web/miniapp/src/map/mapPicker.test.tsx: puts the pin on \"Hozirgi joylashuvim\" and saves that point",
+      "web/miniapp/src/map/mapPicker.test.tsx: moves the saved point when the pin is dragged or the map is tapped",
+      "web/miniapp/src/telegram/location.test.ts: returns the point the device gave"
+    ]
+  },
+  {
+    "beginning": "WebGL yo'q bo'lsa yoki xarita yuklanmasa, joylashuv oshpaz botining chatidagi `r",
+    "tests": [
+      "web/miniapp/src/map/mapPicker.test.tsx: offers the bot fallback without WebGL, and does not load MapLibre",
+      "web/miniapp/src/map/mapPicker.test.tsx: offers the bot fallback when the map does not load in 10 seconds",
+      "LocationRequestTests.Customer_RequestThenOwnLocation_IsReceived_BotRemovesTheKeyboardAndOffersTheMiniApp",
+      "LocationRequestTests.Ignored_WithoutARequest_Expired_InAGroup_Forwarded_OrFromAnotherUser"
+    ]
+  },
+  {
+    "beginning": "MapLibre faqat manzil yoki xarita ekrani ochilganda yuklanadi; asosiy bundle 250",
+    "tests": [
+      "web/miniapp/src/map/lazyMap.test.tsx: is not loaded by the customer menu, cart and orders",
+      "web/miniapp/scripts/bundle-size.test.ts: fails when the main JS is over 250 KB gzip",
+      "web/miniapp/scripts/bundle-size.test.ts: fails when the map chunk is over 300 KB gzip",
+      "web/miniapp/scripts/bundle-size.test.ts: fails when MapLibre got bundled into the entry chunk itself"
+    ]
+  },
+  {
+    "beginning": "Xarita style URL'i sozlamadan olinadi, kodda `tile.openstreetmap.org` yo'q, xari",
+    "tests": [
+      "MapsConfigTests.TheSetting_ChangesTheStyle",
+      "web/miniapp/src/map/noOsmTileServer.test.ts: never point at the OSM tile servers, and no style URL is written in the code",
+      "web/miniapp/src/map/mapPicker.test.tsx: opens the style URL the API gives, with the OSM attribution always expanded"
+    ]
+  },
+  {
+    "beginning": "Mini App va admin i18n fayllarida (uz, ru) va `message_templates`da \"ofis\" so'zi",
+    "tests": [
+      "web/miniapp/src/i18n/noOfficeWord.test.ts: never say \"ofis\" or \"office\" (uz, ru, en): neither in a text nor in a key",
+      "web/admin/src/i18n/noOfficeWord.test.ts: never say \"ofis\" (uz, ru, en): neither in a text nor in a key",
+      "MessageTemplateWordingTests.LocationFallbackTextsExistInEveryLanguage"
+    ]
+  },
+  {
+    "beginning": "Oshpaz panelidagi \"Manzillar\" va \"Xulosa\" ekranlarida manzillar xaritada ko'rina",
+    "tests": [
+      "web/miniapp/src/cook/addresses.test.tsx: shows the shared addresses on the map and in the list",
+      "web/miniapp/src/cook/summaryMap.test.tsx: puts the stops with a point on the map, numbered as in the delivery list; the rest only in the list"
+    ]
+  },
+  {
+    "beginning": "Kuryer havolasi 24 soatdan keyin ochilmaydi va faqat tanlangan manzillarni ko'rs",
+    "tests": [
+      "CourierLinksTests.Find_ExpiredAt24Hours_RevokedAndUnknown_AllNull",
+      "CourierLinksTests.Create_ForChosenAddresses_24Hours_TokenOpensTheScope_AuditHasNoToken",
+      "CourierPageTests.Page_RawJson_HasNoCanary"
+    ]
+  },
+  {
+    "beginning": "Kuryer umumiy manzilda mas'ul shaxsning, shaxsiy manzilda mijozning telefonini k",
+    "tests": [
+      "CourierPageTests.Page_ShowsOnlyTheLinksStops_WithThePhoneRule",
+      "CourierPageTests.Page_RawJson_HasNoCanary",
+      "CourierAccessTests.NoWrongExpiredRevokedOrForeignToken_IsTheSame404_OnEveryRoute",
+      "web/miniapp/src/courier/courier.test.tsx: shows every stop with its details, navigator links, phone, customers, dishes and cash"
+    ]
+  },
+  {
+    "beginning": "CleanupExpiredLinks kuryer havolasini o'chirmaydi, faqat tokenini bekor qiladi; ",
+    "tests": [
+      "JobsTests.CleanupExpiredLinks_RevokesCourierTokenKeepsLinkAndCash_DeletesOnlyUnusedExpiredInvites"
+    ]
+  },
+  {
+    "beginning": "\"Yetkazildi\" belgisidan keyin 1 daqiqa ichida mijozga bot xabari keladi. (13-qad",
+    "tests": [
+      "CourierNotificationTests.Deliver_OrderThenStop_OneMessageEach_NoAddressOrPhone"
+    ]
+  },
+  {
+    "beginning": "Kuryer kiritgan naqd summa oshpaz tasdiqlamaguncha ledger'ni va oshpazdagi to'la",
+    "tests": [
+      "CourierCashTests.Entered_IsPending_BalanceUnchanged_ConfirmedSettlesThatOrder",
+      "CourierCashTests.CustomersUnpaid_CountsTheCouriersCash_TheCooksWaitsForTheConfirm",
+      "CourierCashTests.Refusals_AboveRemaining_Zero_NotCash_OutsideLink",
+      "CourierCashTests.SameRequest_OnePayment_ANewEntry_CorrectsThePending"
+    ]
+  },
+  {
+    "beginning": "Kuryer sahifasi `/c/<token>` Telegram'siz ochiladi; token faqat `X-Courier-Token",
+    "tests": [
+      "web/miniapp/src/courier/courierRoute.test.tsx: opens without Telegram sign-in, sends the token only in X-Courier-Token, stores nothing",
+      "CourierAccessTests.Token_IsNeverLogged_NorInTheAuditLog",
+      "CourierAccessTests.NoWrongExpiredRevokedOrForeignToken_IsTheSame404_OnEveryRoute",
+      "CourierIsolationTests.EveryCourierEndpoint_StaysInsideItsLink"
+    ]
+  },
+  {
+    "beginning": "\"Yo'lga chiqdim\" faqat `preparing` buyurtmalarni \"yo'lda\" qiladi; ikkinchi bosis",
+    "tests": [
+      "CourierDeliveriesTests.Depart_MovesOnlyTheLinksPreparingOrders_Once_AndStartsTheLink",
+      "CourierNotificationTests.Depart_TellsEachCustomerOnce_InTheirLanguage_AndNotTwice",
+      "CourierNotificationTests.CustomersTheBotMayNotWrite_GetNothing"
+    ]
+  },
+  {
+    "beginning": "Pending bor manzilda \"Hammasi to'landi\" 409 qaytaradi; kuryer va oshpaz parallel",
+    "tests": [
+      "CourierCashTests.CookMarkPaid_WithAPendingCourierPayment_IsRefused",
+      "CourierCashInvariantTests.CourierConfirm_AndCookMarkPaid_InParallel_PayTheOrderOnce"
+    ]
+  },
+  {
+    "beginning": "Oshpazning \"Kuryer\" ekranidagi solishtirma: Olinishi kerak − Kuryer belgilagan =",
+    "tests": [
+      "CourierCashTests.Reconciliation_ExpectedMarkedDifference_BeforeAndAfterConfirm",
+      "web/miniapp/src/cook/courier.test.tsx: a link card: state, share, revoke; the reconciliation and the pending cash"
+    ]
+  },
+  {
+    "beginning": "Qisman to'langan naqd buyurtmadan faqat qoldig'i yig'iladi: \"Xulosa\" ekrani, `/s",
+    "tests": [
+      "CashToCollectTests.PartlyPaidOrder_OnlyTheRest_OnEveryScreen"
+    ]
+  },
+  {
+    "beginning": "Oshpazning \"Kuryer\" ekranida faqat kuryer olib boradigan buyurtmasi bor manzilla",
+    "tests": [
+      "CashToCollectTests.TaxiOrders_AreNotOnTheCourierScreen_AndEveryListedAddressCanBeLinked",
+      "CourierLinkRulesTests.GoesByCourier_OnlyALiveDeliveryToAnAddress"
+    ]
+  },
+  {
+    "beginning": "Oshpaz kuryer naqdini tasdiqlayotganda kuryer summani tuzatsa",
+    "tests": [
+      "CookCourierEndpointsTests.Confirm_TakesTheAmountTheCookSaw_AndRefusesAnotherOne",
+      "CookCourierEndpointsTests.Confirm_WhileTheCourierCorrectsTheSum_IsComparedWithTheNewOne",
+      "CookCourierEndpointsTests.ConfirmAll_WithTheList_ConfirmsExactlyThat_AllOrNone",
+      "CookCourierEndpointsTests.ConfirmAll_WithAPaymentThatIsGone_OrIsNotOfThisLink_ConfirmsNone",
+      "CookCourierEndpointsTests.ConfirmAll_WithTheList_OnePaymentOverTheDebt_ConfirmsNone",
+      "web/miniapp/src/cook/courier.test.tsx: the courier corrected the sum meanwhile: the row shows the new one and says what changed",
+      "web/miniapp/src/cook/courier.test.tsx: \"Hammasini tasdiqlash\" when %s: names whose it is, none is confirmed"
+    ]
+  },
+  {
+    "beginning": "Kuryer mijozdan olgan, oshpaz hali tasdiqlamagan naqd bo'lsa",
+    "tests": [
+      "CookCourierEndpointsTests.CustomerCard_TellsTheCourierCashThatWaits_AndOnWhichMenus",
+      "web/miniapp/src/cook/customerDebt.test.tsx: is told in the payment form, with the way to where it is confirmed; then the card is up to date",
+      "web/miniapp/src/cook/customerDebt.test.tsx: of two days has a way to each"
+    ]
+  },
+  {
+    "beginning": "Kechagi zaxira serverda age bilan shifrlangan holda turadi va undan bazani tikla",
+    "tests": [
+      "deploy/tests/backup-restore.sh",
+      "NightlyBackupJobTests.Backup_LandsInTheDirectory"
+    ]
+  },
+  {
+    "beginning": "`Backup:Offsite:Bucket` berilganda kechki va deploy oldidagi zaxira R2'dagi yopi",
+    "tests": [
+      "NightlyBackupJobTests.WithAnOffsiteBucket_TheBackupIsUploaded",
+      "NightlyBackupJobTests.FailedUpload_KeepsTheLocalBackup_AlertsAtMostEverySixHours_AndFailsTheRun",
+      "BackupCommandTests.FailedUpload_KeepsTheLocalBackup_AndTheDeployGoesOn",
+      "BackupOffsiteOptionsTests.ThePublicPhotosBucket_IsRefused",
+      "BackupOffsiteOptionsTests.ABucketWithoutR2_IsRefused",
+      "BackupCommandTests.AnUploadThatDoesNotEnd_HoldsTheDeployForMinutesOnly"
+    ]
+  },
+  {
+    "beginning": "Kuryer sahifasi fonda yangilana olmasa ham manzillar, telefonlar va yozilayotgan",
+    "tests": [
+      "web/miniapp/src/courier/courier.test.tsx: that fails keeps the stops, the phone and the typed amount, and says so with a retry",
+      "web/miniapp/src/courier/courier.test.tsx: that finds the link closed takes the page away",
+      "web/miniapp/src/customer/stale.test.tsx: keeps the menu, says so quietly, and the retry clears the note",
+      "web/miniapp/src/customer/stale.test.tsx: keeps the order, the profile, the catalog and a set"
+    ]
+  },
+  {
+    "beginning": "Kuryer sahifasida bo'sh, 0 yoki raqam bo'lmagan naqd summa yuborilmaydi",
+    "tests": [
+      "web/miniapp/src/courier/courier.test.tsx: cash: an amount that is none (%j) is told under its field, and nothing is sent",
+      "web/miniapp/src/courier/courier.test.tsx: cash: an amount typed with a thousands separator"
+    ]
+  },
+  {
+    "beginning": "Kuryer bitta buyurtmaning pulini bo'lib olsa, har qismi (summasi bir xil bo'lsa",
+    "tests": [
+      "web/miniapp/src/courier/courier.test.tsx: the next part of the same sum is a new request once the cook confirmed the first one",
+      "web/miniapp/src/courier/courier.test.tsx: a part whose answer was lost, confirmed meanwhile: the next part of the same sum is a new request",
+      "web/miniapp/src/courier/courier.test.tsx: the field shows what is left, not the part typed before the cook confirmed it",
+      "web/miniapp/src/courier/courier.test.tsx: pressed again after a lost answer it is still the same request, not a second payment"
+    ]
+  },
+  {
+    "beginning": "R2'ga yuklanmay qolgan zaxira (kechki yoki deploy oldidagi, oxirgi 7 kun) keying",
+    "tests": [
+      "NightlyBackupJobTests.EarlierBackups_AreUploadedByTheNextRun",
+      "NightlyBackupJobTests.AFailedUpload_IsNotRepeatedForEveryEarlierBackup",
+      "R2BackupStoreTests.AFileAlreadyInTheBucket_IsNotUploadedAgain"
+    ]
+  },
+  {
+    "beginning": "Haqiqiy kechki zaxira egasining kaliti bilan ochilib tiklangan, sanasi va natija",
+    "tests": []
+  },
+  {
+    "beginning": "Image'lar faqat GitHub Actions'da yig'iladi (`master` push'ida, `:<sha>` tegi bi",
+    "tests": [
+      "deploy/tests/prod-compose.sh"
+    ]
+  },
+  {
+    "beginning": "`update.sh <sha>`: pull → zaxira (xato bo'lsa to'xtaydi) → migratsiya → ishga tu",
+    "tests": [
+      "deploy/tests/update-failures.sh",
+      "deploy/tests/update-rollback.sh",
+      "deploy/tests/update-args.sh"
+    ]
+  },
+  {
+    "beginning": "`.env` o'zgargandan keyin joriy reliz qayta deploy qilinganda (`update.sh <joriy",
+    "tests": [
+      "deploy/tests/update-rollback.sh",
+      "deploy/tests/update-args.sh"
+    ]
+  },
+  {
+    "beginning": "Boshlangan deploy uni kuzatayotgan ulanish uzilsa ham (workflow bekor qilindi, S",
+    "tests": [
+      "deploy/tests/update-failures.sh"
+    ]
+  },
+  {
+    "beginning": "Eski ellikta migratsiya bilan yaratilgan bazada (production, test serveri)",
+    "tests": [
+      "BaselineTests.ADatabaseOfTheOldMigrations_GetsOnlyTheLaterOnes_AndKeepsItsHistory",
+      "BaselineTests.Id_IsTheLastOneProductionRan_AndTheFirstOfAll"
+    ]
+  },
+  {
+    "beginning": "Tarixi birlashtirilgan migratsiyagacha yetmagan yoki jadvallari bor",
+    "tests": [
+      "BaselineTests.ADatabaseThatStoppedBetweenTheOldMigrations_IsRefused_AndNothingIsWritten",
+      "BaselineTests.TablesWithoutAHistory_AreRefused_AndNothingIsWritten",
+      "OldDatabaseTests.Migrate_ExitsWithOne_AndWritesNothing",
+      "OldDatabaseTests.TheApi_DoesNotStart_AndWritesNothing"
+    ]
+  },
+  {
+    "beginning": "Deploy SSH kaliti faqat `update.sh`ni ishga tushiradi va faqat 40 belgili hex sh",
+    "tests": [
+      "deploy/tests/ssh-deploy.sh"
+    ]
+  },
+  {
+    "beginning": "Production compose'da hech bir port tashqariga ochilmaydi; `mem_limit`: api 700M",
+    "tests": [
+      "deploy/tests/prod-compose.sh"
+    ]
+  },
+  {
+    "beginning": "Hamma konteyner Linux imtiyozlarisiz (Caddy'da faqat 80 va 443-portlar uchun bit",
+    "tests": [
+      "deploy/tests/compose-hardening.sh",
+      "deploy/smoke/isolation.sh"
+    ]
+  },
+  {
+    "beginning": "`POSTGRES_APP_PASSWORD` berilganda API bazaga `preppa_app` bilan kiradi: buyurtm",
+    "tests": [
+      "AppDatabaseRoleTests.TheApi_DoesItsWork_AsTheRestrictedRole",
+      "AppDatabaseRoleTests.TheRole_CannotReachBeyondTheRows",
+      "AppDatabaseRoleTests.WithoutAPassword_MigrateGrantsNothing",
+      "deploy/tests/prod-compose.sh",
+      "deploy/tests/update-rollback.sh"
+    ]
+  },
+  {
+    "beginning": "Production bazasi yarim soniyadan uzun va xato bergan so'rovni logga yozadi, ung",
+    "tests": [
+      "deploy/tests/prod-postgres.sh",
+      "deploy/tests/prod-compose.sh",
+      "MigrateCommandTests.OnlyMigrate_HasNoStatementTimeLimit_AndALockTimeout",
+      "CookDailyStatsViewTests.Refresh_HasATimeLimitOfItsOwn_NotTheConnections"
+    ]
+  },
+  {
+    "beginning": "`migrate` paytida jadval band bo'lsa, shu jadvalni o'qiydigan so'rov 3 soniyadan",
+    "tests": [
+      "MigrateCommandTests.ATableInUse_DelaysTheMigration_NotTheReaders",
+      "MigrateCommandTests.ATableNeverFreed_FailsTheMigration_AndChangesNothing"
+    ]
+  },
+  {
+    "beginning": "Ulanishlar 40 dan oshmaydi: API pool 16, Hangfire 8, `migrate`/`backup`/`check-w",
+    "tests": [
+      "CliTests.ConnectionBudget_StaysUnderPostgresMaxConnections",
+      "CliTests.Command_HasNoHostedServiceNoHangfire_AndASmallPool",
+      "CliTests.Hangfire_HasItsOwnCappedPool",
+      "deploy/tests/prod-compose.sh"
+    ]
+  },
+  {
+    "beginning": "Server RAM'i yoki diski 80% dan oshsa owner'ga xabar, 6 soatda ko'pi bilan bir m",
+    "tests": [
+      "ResourceCheckJobTests.HighMemoryAndDisk_AlertOnceInSixHours_AtEightyPercentNot",
+      "ResourceCheckJobTests.StaleBackup_AlertsTheOwners"
+    ]
+  },
+  {
+    "beginning": "Production tashqaridan ikki tekshiruv ketma-ket (5 daqiqa oraliq) javob bermasa",
+    "tests": [
+      "deploy/tests/uptime-check.sh"
+    ]
+  },
+  {
+    "beginning": "Push yoki PR'dagi commit'larda bot tokeni, platforma kaliti",
+    "tests": [
+      "deploy/tests/secret-scan.sh"
+    ]
+  },
+  {
+    "beginning": "Workflow'lardagi har bir tashqi Action commit SHA'siga mahkamlangan",
+    "tests": [
+      "deploy/tests/workflows.sh"
+    ]
+  },
+  {
+    "beginning": "CI va API image'i NuGet paketlarini faqat commit qilingan `packages.lock.json`",
+    "tests": [
+      "deploy/tests/restore-locked.sh"
+    ]
+  },
+  {
+    "beginning": "Rasm qayta ishlash bir vaqtda ko'pi bilan 2 ta (`ImageGate`, taom rasmlari va ch",
+    "tests": [
+      "ReceiptUploadTests.ReceiptConversion_WaitsForTheImageGateOfDishPhotos",
+      "ImageGateTests.AtMostTwoConversionsRunAtOnce",
+      "ImageGateTests.UploadWaitsForAFreeSlot"
+    ]
+  },
+  {
+    "beginning": "`X-Forwarded-Proto: http` bilan kelgan GET/HEAD HTTPS'ga 301, POST 403 (API'ga y",
+    "tests": [
+      "deploy/tests/caddy.sh"
+    ]
+  },
+  {
+    "beginning": "Tunnel ortida API'ga Cloudflare aytgan IP manzil yetadi, mijoz o'zi yuborgan `X-",
+    "tests": [
+      "deploy/tests/caddy.sh"
+    ]
+  },
+  {
+    "beginning": "`www.<landing domeni>` landing'ning HTTPS manziliga 301 bilan yo'naltiradi, yo'l",
+    "tests": [
+      "deploy/tests/caddy.sh"
+    ]
+  },
+  {
+    "beginning": "Mini App faqat Telegram Web'ning frame'ida ochiladi, admin, landing va API biror",
+    "tests": [
+      "deploy/tests/caddy.sh"
+    ]
+  },
+  {
+    "beginning": "API, Mini App va admin javoblarida, test serverida landing'da ham `X-Robots-Tag:",
+    "tests": [
+      "deploy/tests/caddy.sh"
+    ]
+  },
+  {
+    "beginning": "Mini App, admin va landing'da bor xeshli fayl bir yillik kesh bilan, yo'q fayl 4",
+    "tests": [
+      "deploy/tests/caddy.sh"
+    ]
+  },
+  {
+    "beginning": "Har bir umumiy bot shablonining `en` matni bor, bo'sh emas, placeholder'lari uz ",
+    "tests": [
+      "DefaultTemplatesTests.EveryCatalogKeyHasAnEnglishTranslation",
+      "DefaultTemplatesTests.CatalogEqualsMigratedSharedTemplates"
+    ]
+  },
+  {
+    "beginning": "`en` tilidagi odamga bot xabarlari inglizcha keladi, summalar `72,000 UZS`; `lan",
+    "tests": [
+      "EnglishBotTextsTests.EnglishCustomerAndCook_GetEnglishTexts_WithCommaGroupedUzs",
+      "BotLanguageTests.Pick_English_SavesIt_AndTheWelcomeAndLaterTextsAreEnglish",
+      "MiniAppLoginTests.NewUser_GetsLanguageFromTelegram",
+      "TelegramLanguageCodeTests.ToLanguage_ReadsThePrimarySubtag"
+    ]
+  },
+  {
+    "beginning": "Mini App va admin'ning inglizcha lug'atida `uz`ning hamma kaliti bor; o'zbekcha ",
+    "tests": [
+      "web/miniapp/src/i18n/i18n.test.ts: translates every text into English, except the allow-listed names",
+      "web/miniapp/src/i18n/i18n.test.ts: keeps the same placeholders in every language",
+      "web/miniapp/src/i18n/noDebtWord.test.ts: never speak of debt, credit, a loan or owing (en)",
+      "web/admin/src/i18n/enTranslated.test.ts: translates every text, except the allow-listed names",
+      "MessageTemplateWordingTests.EnglishTextsSayNeitherOfficeNorDebt"
+    ]
+  },
+  {
+    "beginning": "Mini App ingliz tilida (mijoz: menyu → savat → buyurtma; oshpaz: \"Today\") 390 va",
+    "tests": [
+      "web/miniapp/e2e/english.e2e.ts: customer: menu → cart → order, in English",
+      "web/miniapp/e2e/english.e2e.ts: cook: Today, Orders and More fit in English"
+    ]
+  },
+  {
+    "beginning": "Admin panelda til almashtirgich: saqlangan til brauzer tilidan ustun, saqlanmaga",
+    "tests": [
+      "web/admin/src/i18n/language.test.ts: a saved language wins over the browser",
+      "web/admin/src/i18n/language.test.ts: with nothing saved follows the browser: Russian gets Russian, everything else Uzbek",
+      "web/admin/src/shell/LanguageSwitcher.test.tsx: offers each language in its own name and re-renders the whole panel in the choice"
+    ]
+  },
+  {
+    "beginning": "Landing `/en/` 375 px kenglikda gorizontal scroll'siz, tugmalar ≥ 44 px, `<html ",
+    "tests": [
+      "web/landing/tests/landing.spec.ts: has no horizontal scroll",
+      "web/landing/tests/landing.spec.ts: every visible link, button and FAQ question is at least 44×44 px",
+      "web/landing/tests/landing.spec.ts: /en/ is English: html lang, one h1, landmarks, English Mini App screens",
+      "web/landing/tests/landing.spec.ts: ${path}: absolute hreflang uz, ru, en and x-default, its own canonical and OG locale/image",
+      "web/landing/tests/landing.spec.ts: /en/: every bot link opens the platform bot with src_landing"
+    ]
+  },
+  {
+    "beginning": "Ingliz tilida yetkazish matnlari ham summani `UZS` bilan yozadi (menyudagi shart",
+    "tests": [
+      "web/miniapp/src/customer/delivery.test.tsx: in English every amount is in UZS, the delivery and what is left to a free one too",
+      "web/miniapp/src/i18n/noHardcodedCurrency.test.ts: is the same one word in every %s text",
+      "web/miniapp/src/i18n/noHardcodedCurrency.test.ts: is never a literal in a component (it comes from i18n)"
+    ]
+  },
+  {
+    "beginning": "Har bir umumiy bot shabloni uz va ru tilida bor, bo'sh emas, placeholder'lari bi",
+    "tests": [
+      "DefaultTemplatesTests.EveryCatalogKeyHasBothLanguagesWithSamePlaceholders",
+      "DefaultTemplatesTests.CatalogEqualsMigratedSharedTemplates",
+      "web/miniapp/src/i18n/i18n.test.ts: translates every text into Russian, except the allow-listed names",
+      "web/admin/src/i18n/ruTranslated.test.ts: translates every text, except the allow-listed names",
+      "web/miniapp/src/i18n/noHardcodedCurrency.test.ts: is never a literal in a component (it comes from i18n)"
+    ]
+  },
+  {
+    "beginning": "\"Standartga qaytarish\" shu kalit va tilning katalogdagi matnini tiklaydi, `audit",
+    "tests": [
+      "MessageTemplateEditTests.Reset_EditedText_BecomesCatalogText_AndAudited",
+      "MessageTemplateEditTests.Reset_AlreadyStandard_200_NoAudit",
+      "MessageTemplateEditTests.Reset_Support_403",
+      "MessageTemplateEditTests.Reset_KeyNotInCatalogOrTable_404_BadLang_400"
+    ]
+  },
+  {
+    "beginning": "Bekor qilingan taklif havolasi botda \"havola yaroqsiz\" javobini beradi, oshpaz h",
+    "tests": [
+      "InviteRevokeTests.CookInviteRevokedMidRegistration_IsNotLinkedAtTheEnd",
+      "InviteRevokeTests.RevokedAdminInvite_AtStart_IsInvalid_AndNoAdminIsCreated",
+      "InviteRevokeTests.RevokeRacingACookAcceptance_HasOneWinner",
+      "InviteRevokeTests.UsedOrUnknownInvite_Gets404_AndStaysUsed",
+      "InviteRevokeTests.Support_GetsListAndRevoke403"
+    ]
+  },
+  {
+    "beginning": "R2'ga yozish xatosida rasm yuklash 503 `images_unavailable` qaytaradi, bazadagi ",
+    "tests": [
+      "DishEndpointsTests.UploadPhoto_StorageFails_Returns503_AndKeepsThePhoto",
+      "BotSetupTests.PhotoStep_WhenR2IsDown_StaysOpenAndIsRetriedNotSkipped",
+      "BotSetupTests.PhotoStep_WhenTheR2WriteFails_StaysOpenAndIsRetriedNotSkipped"
+    ]
+  },
+  {
+    "beginning": "E'lon tranzaksiyasi menyuni qulflab turganda kelgan taom `PATCH`i kutadi va e'lo",
+    "tests": [
+      "MenuItemLockTests.PriceChange_DuringPublish_WaitsThenIsPriceLocked",
+      "MenuItemLockTests.UpdateMenu_DuringPublish_WaitsThenIsRefused",
+      "MenuItemLockTests.ItemWrites_MenuLockedLongerThanTimeout_Return409MenuBusy",
+      "MenuItemLockTests.PublishAndPriceChange_InParallel_StayConsistent",
+      "MenuItemLockTests.Publish_CommitsBeforeAnyTelegramCall"
+    ]
+  },
+  {
+    "beginning": "`GET /api/cook/menus` ro'yxat elementi faqat `id`, `date`, `deadlineAt`, `status",
+    "tests": [
+      "MenuEndpointsTests.List_OfSeveralMenus_IsOneQuery",
+      "MenuEndpointsTests.List_ItemsHaveOnlyIdDateDeadlineAndStatus_NewestFirst_FromFilterApplies",
+      "web/miniapp/src/cook/menus.test.tsx: lists slim menu rows with date, deadline time and status, and a tap opens the menu"
+    ]
+  },
+  {
+    "beginning": "\"Bugun\" ekrani buyurtmalar soni va summasini 10 soniyada yangilaydi; Mini App fo",
+    "tests": [
+      "web/miniapp/src/cook/today.test.tsx: asks again after 10 s and shows the new order count and sum",
+      "web/miniapp/src/cook/today.test.tsx: sends nothing while the app is in the background",
+      "web/miniapp/src/telegram/focus.test.ts: follows Telegram's visibility_changed: a minimized Mini App is not focused",
+      "web/miniapp/src/telegram/focus.test.ts: also follows the document: hidden tab is not focused, and a visible document does not override a minimized app"
+    ]
+  },
+  {
+    "beginning": "Bot xulosasidagi va Mini App'dagi manzil tafsilotlari bitta qoida bilan (bitta J",
+    "tests": [
+      "AddressDetailFormatTests.LabelsOnlyDigits",
+      "web/miniapp/src/ui/address.test.ts: $field ($lang) \"$value\" → $expected",
+      "AddressSummaryTests.Summary_StopsFromSnapshots_SharedThenPersonal_WithPhonesAndPoints"
+    ]
+  },
+  {
+    "beginning": "Kuryer sahifasi standart holda oshpaz tilida; almashtirgich bilan tanlangan til ",
+    "tests": [
+      "web/miniapp/src/courier/courier.test.tsx: starts in the cook’s language, with the matching option checked",
+      "web/miniapp/src/courier/courier.test.tsx: a saved choice wins over the cook’s language on the next open",
+      "web/miniapp/src/courier/courier.test.tsx: works when localStorage throws on read and on write"
+    ]
+  },
+  {
+    "beginning": "Ikkala botda `/language` \"O'zbekcha / Русский / English\" tugmalarini beradi; tan",
+    "tests": [
+      "BotLanguageTests.Language_OnThePlatformBot_SavesThePick_AndLaterTextsFollowIt",
+      "BotLanguageTests.Start_ForAnotherTelegramLanguage_AsksTheLanguageFirst_ThenWelcomesInIt_KeepingTheSource",
+      "BotLanguageTests.UnknownLanguageCallback_ChangesNothing",
+      "BotLinksReconcilerTests.NewBot_CommandMenu_HasLanguage_InBothLanguages",
+      "BotLinksReconcilerTests.StepsToReopen_ValueStoredBeforeTheCommandList_ReopensOnlyTheCommands"
+    ]
+  },
+  {
+    "beginning": "Postlarni yangilash aylanishining davomiyligi log'da; ketma-ket 3 aylanish 20 so",
+    "tests": [
+      "SlowCycleReporterTests.SlowCycle_LogsWarning",
+      "SlowCycleReporterTests.ThreeSlowCycles_RaiseExactlyOneAlert_WithTheNumbers",
+      "SlowCycleMonitorTests.ThreeSlowInARow_AlertOnce_ThenNoRepeat_UntilANormalCycleRearms",
+      "SentrySlowCycleAlertTests.BuildEvent_HasConstantMessage_WarningLevel_AndOnlyNumbers",
+      "SlowCycleReporterTests.FastCycleWithPosts_LogsInformationWithNumbers"
+    ]
+  },
+  {
+    "beginning": "To'lov usuli faqat naqd yoki karta: API `paymentMethod: \"credit\"`ni 400 bilan ra",
+    "tests": [
+      "CustomerDebtEndpointsTests.Credit_IsGone_NoRoutes_NoFields_NoPaymentMethod",
+      "web/miniapp/src/customer/order.test.tsx: places the order with the comment and payment method, then shows it",
+      "web/miniapp/src/cook/orders.test.tsx: offers only cash and card (owner, 2026-12-07: no credit)"
+    ]
+  },
+  {
+    "beginning": "Nasiya limiti, hisob-kitob xabari va haftalik qarz eslatmasi yo'q: `PATCH /api/c",
+    "tests": [
+      "SchemaTests.DebtNotices_AreNotInAMigratedDatabase",
+      "JobsTests.Start_RemovesTheDebtReminderAnOlderReleaseRegistered",
+      "CustomerDebtEndpointsTests.Credit_IsGone_NoRoutes_NoFields_NoPaymentMethod"
+    ]
+  },
+  {
+    "beginning": "Mini App uz/ru matnlarida va `message_templates`da \"qarz\", \"nasiya\", \"долг\", \"кр",
+    "tests": [
+      "web/miniapp/src/i18n/noDebtWord.test.ts: never speak of debt or credit (uz, ru)",
+      "MessageTemplateWordingTests.NoTemplateMentionsDebtOrCredit",
+      "web/landing/tests/unit/i18n.test.ts: never speak of debt or credit"
+    ]
+  },
+  {
+    "beginning": "Platforma salomlashuvi \"bonus va to'lovlar\" deydi (19-qadamdan: \"buyurtmalar, ye",
+    "tests": [
+      "MessageTemplateWordingTests.PlatformWelcome_SpeaksOfOrdersDeliveryFeesAndPayments"
+    ]
+  },
+  {
+    "beginning": "Oshpaz sozlamada bitta karta saqlaydi: 16 raqam va Luhn (aks holda 400 `card_inv",
+    "tests": [
+      "CardSettingsTests.InvalidCard_Returns400CardInvalid",
+      "CardSettingsTests.UnchangedOldCard_IsNotCheckedAgain",
+      "CardSettingsTests.CustomerMe_CarriesTheCookCard",
+      "CardSettingsTests.Card_WithBank_IsSavedAndReadBack",
+      "web/miniapp/src/cook/more.test.tsx: a stored card is shown grouped and saved again as it is, even one saved before the check"
+    ]
+  },
+  {
+    "beginning": "Savatda faqat \"Karta\" tanlanganda karta bloki va nusxalash tugmasi ko'rinadi; os",
+    "tests": [
+      "web/miniapp/src/customer/cart.test.tsx: shows the whole card with a copy button only while \"Karta\" is chosen",
+      "web/miniapp/src/customer/cart.test.tsx: offers no \"Karta\" when the cook set no card, and a card left in the cart becomes cash",
+      "web/miniapp/src/customer/order.test.tsx: places the order with the comment and payment method, then shows it"
+    ]
+  },
+  {
+    "beginning": "Mijoz o'z karta buyurtmasiga chek yuklaydi: JPEG, PNG, WebP; 10 MB dan katta, ra",
+    "tests": [
+      "ReceiptUploadTests.ConfirmedReceipt_NoSecondUpload",
+      "ReceiptUploadTests.Refusals_HaveTheirOwnCodes",
+      "ReceiptUploadTests.CancelledOrder_AndTheSixthAttempt_AreRefused",
+      "ReceiptUploadTests.SameRequestId_ReturnsTheSameReceipt_EvenInParallel",
+      "ReceiptFilesTests.Save_StoresOnlyCiphertext_AndReadReturnsTheCleanWebp"
+    ]
+  },
+  {
+    "beginning": "Chek rasmini faqat shu buyurtmaning mijozi va shu oshpaz ko'radi; boshqa mijoz, ",
+    "tests": [
+      "ReceiptUploadTests.ImageOfAnotherCustomerOrCook_Is404_AndNoTokenIs401",
+      "ReceiptUploadTests.Upload_StoresOnlyCiphertext_TellsTheCook_AndBothSidesSeeTheImage",
+      "ImpersonationTests.ForbiddenEvenWhenWriting",
+      "CustomerIsolationTests.EveryCustomerEndpoint_HasAnIsolationProbe",
+      "CookIsolationTests.EveryCookEndpoint_HasAnIsolationProbe"
+    ]
+  },
+  {
+    "beginning": "Menyu yopilishidan oldin tasdiqlash buyurtmani `paid` qiladi, `payments` va ledg",
+    "tests": [
+      "ReceiptDecisionTests.ConfirmedReceiptOnAnOrderOfNothingAtTheClose_WritesNothing",
+      "ReceiptDecisionTests.ConfirmBeforeClose_PaysTheOrder_WritesNothing_ThenTheCloseWritesOnePayment",
+      "ReceiptDecisionTests.CookShrinksAConfirmedOrder_TheCloseRefundsTheExcess",
+      "ReceiptDecisionTests.CookGrowsAConfirmedOrder_TheDifferenceStaysOwed",
+      "ReceiptDecisionTests.CookCancelsAConfirmedOrderBeforeTheClose_RefundIsShown_NothingInTheLedger"
+    ]
+  },
+  {
+    "beginning": "Yopilgandan keyin tasdiqlash bitta `payments` va ledger `payment` yozadi; qo'lda",
+    "tests": [
+      "ReceiptDecisionTests.ConfirmAfterAPartPayment_WritesOnlyTheRest",
+      "ReceiptDecisionTests.ConfirmAfterClose_PaysWhatIsLeft_Once_WhicheverComesFirst",
+      "ReceiptDecisionTests.ParallelConfirmAndManualMark_CreateOnePayment"
+    ]
+  },
+  {
+    "beginning": "Rad etish faqat `pending` chekni (sabab ixtiyoriy, ≤ 200 belgi); tasdiqlangan ch",
+    "tests": [
+      "ReceiptDecisionTests.Reject_LetsTheCustomerTryAgain_AndTheHistoryShowsOnBothSides",
+      "ReceiptDecisionTests.CustomerCancelOrMethodChange_RejectsThePendingReceipt",
+      "ReceiptDecisionTests.AmountOrCardChangedSinceUpload_IsFlaggedForTheCook_AndConfirmUsesTheCurrentTotal",
+      "web/miniapp/src/cook/receipts.test.tsx: warns when the total or the card changed since the receipt, and lists earlier receipts"
+    ]
+  },
+  {
+    "beginning": "Oshpaz chekni ko'rib turganda mijoz buyurtmani o'zgartirsa",
+    "tests": [
+      "ReceiptDecisionTests.Confirm_OfAnAmountThatChangedMeanwhile_IsRefusedWithTheCurrentOne_NothingWritten",
+      "ReceiptDecisionTests.Confirm_WhileTheOrderIsBeingChanged_IsComparedWithTheNewAmount",
+      "ReceiptDecisionTests.ConfirmAfterClose_TakesTheAmountThatIsLeft",
+      "web/miniapp/src/cook/receipts.test.tsx: the amount changed while the cook looked at the receipt: says so, shows the new one and asks from the start"
+    ]
+  },
+  {
+    "beginning": "Oshpaz hali ko'rmagan chek bo'lsa, menyusi hali ochiq buyurtmaniki ham, mijoz ka",
+    "tests": [
+      "ReceiptDecisionTests.CustomerCard_TellsTheReceiptsThatWait_TheOldestMenuFirst_WithWhatIsLeftOnTheOrder",
+      "web/miniapp/src/cook/customerDebt.test.tsx: is told in the payment form, with the way to where it is decided; then the card is up to date",
+      "web/miniapp/src/cook/customerDebt.test.tsx: of several orders has a way to each, without a sum where nothing is left to pay"
+    ]
+  },
+  {
+    "beginning": "Oshpaz tasdiqlangan, ledger'ga yozilmagan chekli buyurtmani bekor qilsa, \"X so'm",
+    "tests": [
+      "ReceiptDecisionTests.CookCancelsAConfirmedOrderBeforeTheClose_RefundIsShown_NothingInTheLedger",
+      "web/miniapp/src/cook/orders.test.tsx: cancelling before the close an order whose card receipt the cook accepted says what goes back (step 16)",
+      "ReceiptDecisionTests.AmountOrCardChangedSinceUpload_IsFlaggedForTheCook_AndConfirmUsesTheCurrentTotal",
+      "web/miniapp/src/cook/receipts.test.tsx: warns when the total or the card changed since the receipt, and lists earlier receipts"
+    ]
+  },
+  {
+    "beginning": "Oshpaz tasdiqlangan chekli buyurtmani qabul yopilishidan oldin kamaytirsa",
+    "tests": [
+      "ReceiptDecisionTests.CookChangesAConfirmedOrderBeforeTheClose_TheCustomerHearsTheNewSum_AndWhatComesBack",
+      "ReceiptDecisionTests.CookChangesAnOrderBeforeTheClose_WithNoConfirmedReceipt_TellsNobody",
+      "web/miniapp/src/cook/orderForm.test.tsx: asks first: the cook reads what goes back to the customer",
+      "web/miniapp/src/cook/orderForm.test.tsx: a save that leaves the sum as it was asks nothing"
+    ]
+  },
+  {
+    "beginning": "Chek kelganda oshpazga o'z botidan bitta xabar ketadi (botni hech ochmagan bo'ls",
+    "tests": [
+      "ReceiptRoutingTests.Upload_CookWhoPressedStart_GetsItFromTheirOwnBot_WithThePlatformBotAsFallback"
+    ]
+  },
+  {
+    "beginning": "`PurgeExpiredReceipts` 90 kun + 1 soniyadan oshgan chekni (qator va R2 obyekti) ",
+    "tests": [
+      "ReceiptRetentionTests.Purge_DeletesOnlyReceiptsOlderThan90Days_QueuesTheirObjects_AndIsIdempotent",
+      "ReceiptRetentionTests.Deletions_RetryWithAGrowingWait_ThenDeleteTheObject_AndAMissingObjectIsDone",
+      "ReceiptRetentionTests.Forget_DeletesEveryReceiptOfTheProfiles_InTheCallersTransaction",
+      "CustomerForgetTests.ErasedAtEveryCook_NothingOfThePersonIsLeft_AndEverySumStays",
+      "ReceiptUploadTests.PurgedReceipt_ImageIs404_ForBothSides"
+    ]
+  },
+  {
+    "beginning": "Chekni saqlash xato bersa-yu, qator bazaga tushgan bo'lsa (commit o'tgan, javobi",
+    "tests": [
+      "ReceiptRetentionTests.Upload_WhoseCommitFails_QueuesItsObject_OnlyWhenNoReceiptHoldsIt",
+      "ReceiptRetentionTests.Deletions_AnObjectAReceiptHolds_LeavesTheQueue_AndStaysInTheBucket"
+    ]
+  },
+  {
+    "beginning": "R2'ga faqat shifrlangan chek tushadi (soxta saqlagichdagi baytlarda WebP sarlavh",
+    "tests": [
+      "ReceiptFilesTests.Save_StoresOnlyCiphertext_AndReadReturnsTheCleanWebp",
+      "ReceiptCipherTests.TamperedObject_IsRefused",
+      "ReceiptCipherTests.BlobUnderAnotherObjectKey_IsRefused",
+      "ReceiptCipherTests.Rotation_OldObjectsStillOpen_NewOnesUseTheNewKey",
+      "ReceiptUploadTests.StoreDown_Is503_AndNothingIsSaved"
+    ]
+  },
+  {
+    "beginning": "Mini App: 390 va 360 px da gorizontal aylanish yo'q, tugmalar 44 px, rang faqat ",
+    "tests": [
+      "web/miniapp/src/lazyReceipts.test.ts: are not in what the entry loads",
+      "web/miniapp/e2e/receipt.e2e.ts: card receipt: sent, accepted by the cook, the order is paid",
+      "web/miniapp/e2e/receipt.e2e.ts: card receipt: turned down with a reason, sent again, accepted",
+      "web/miniapp/src/ui/noHardcodedColors.test.ts: uses theme tokens only: no hex colors, no fixed white or black",
+      "web/miniapp/src/i18n/i18n.test.ts: has every Uzbek key in Russian and nothing extra",
+      "web/miniapp/scripts/bundle-size.test.ts: fails when the main JS is over 250 KB gzip"
+    ]
+  },
+  {
+    "beginning": "Oshpaz to'rt usuldan birini saqlaydi (bepul, bitta narx, masofaga qarab, taksi n",
+    "tests": [
+      "DeliveryTermsEndpointsTests.Put_EachWayWithoutAPoint_RoundTrips_AndTheStartStepIsDone",
+      "DeliveryTermsEndpointsTests.Put_Distance_RoundTrips_AndTheStartStepIsDone",
+      "DeliveryTermsEndpointsTests.Put_Invalid_IsAValidationProblem_NamingTheFields",
+      "DeliveryTermsEndpointsTests.EachCookSeesOnlyTheirOwnTerms"
+    ]
+  },
+  {
+    "beginning": "Narx serverda hisoblanadi va qotadi; mijoz yuborgan narx e'tiborsiz; masofa 0,1 ",
+    "tests": [
+      "CustomerDeliveryTests.APriceSentByTheCustomer_ChangesNothing",
+      "DeliveryRulesTests.SharedVector",
+      "OrderServiceDeliveryTests.Distance_FeeFromTheStraightLineKm_RoundedTo100_SharedAndPersonalAlike",
+      "OrderServiceDeliveryTests.FeeIsFrozen_UntilTheAddressTheTypeOrTheLinesChange",
+      "OrderServiceDeliveryTests.Pickup_WhenTheCookHasNone_IsRefused_DeliveryWithoutAnAddressToo",
+      "CustomerDeliveryTests.Order_FeeFromTheServer_PastTheRadiusIsRefused"
+    ]
+  },
+  {
+    "beginning": "Savat ochiq turganda oshpaz yetkazish shartlarini o'zgartirsa, mijoz ko'rmagan n",
+    "tests": [
+      "OrderServiceDeliveryTests.Place_AtAnotherCostThanTheCustomerSaw_IsRefused_NamesTheCost_AndTakesNothing",
+      "OrderServiceDeliveryTests.Place_ThatWouldMakeTheCustomerPayTheDriver_IsRefused_ThoughTheTotalIsTheSame",
+      "OrderServiceDeliveryTests.Place_Repeated_AfterTheTermsChanged_ReturnsItsOrder",
+      "OrderServiceDeliveryTests.Change_AtAnotherCostThanTheCustomerSaw_IsRefused_AndChangesNothing",
+      "CustomerOrderTests.OrderAndEdit_AtAnotherCostThanTheCustomerSaw_AreRefusedWithTheCost",
+      "web/miniapp/src/customer/cartCost.test.tsx: shows the new sum and orders only when the customer confirms that one",
+      "web/miniapp/src/customer/cartCost.test.tsx: shows the server's own sum when the new terms do not load: the next try is not refused again",
+      "web/miniapp/src/customer/cartCost.test.tsx: to a taxi: the driver is paid besides, and that is agreed to as well"
+    ]
+  },
+  {
+    "beginning": "Savatda o'zgartirilayotgan buyurtma o'z manzili va qotgan yetkazish narxi bilan",
+    "tests": [
+      "web/miniapp/src/customer/cartCost.test.tsx: keeps its own delivery price while its dishes, address and way of getting it stay",
+      "web/miniapp/src/customer/cartCost.test.tsx: is counted by today's terms once it goes elsewhere",
+      "web/miniapp/src/customer/cartCost.test.tsx: to an address the cook delivers to no more: the comment can still be changed",
+      "web/miniapp/src/customer/cartCost.test.tsx: that did not load shows no other address and no sum in its place, and cannot be saved"
+    ]
+  },
+  {
+    "beginning": "Oshxona nuqtasi hech qanday mijoz javobida yo'q; mijoz faqat `distanceKm` ko'rad",
+    "tests": [
+      "CustomerDeliveryTests.Me_CarriesThePublicTerms_TheKitchenPointNeverLeaves",
+      "CustomerDeliveryTests.Addresses_CarryTheirDistance_AndNoFeeOfTheirOwn"
+    ]
+  },
+  {
+    "beginning": "\"Km ichida\" bepul shartini qo'ygan oshpazdan qat'iy narxda va taksida ham oshxon",
+    "tests": [
+      "web/miniapp/src/cook/delivery.test.tsx: a free distance asks for the kitchen on the map under its field: %s",
+      "DeliveryRulesTests.Check_FreeWithinKmNeedsTheKitchenPoint"
+    ]
+  },
+  {
+    "beginning": "Taksi buyurtmasida yetkazish haqi 0, `customer_pays_driver` (shart bajarilsa fal",
+    "tests": [
+      "OrderServiceDeliveryTests.Taxi_TheCustomerPaysTheDriver_NothingInTheTotal",
+      "OrderServiceDeliveryTests.Taxi_FreeConditionMet_TheCookPays",
+      "CustomerDeliveryTests.Taxi_TheTotalIsTheFoodOnly"
+    ]
+  },
+  {
+    "beginning": "Olib ketish buyurtmasi manzilsiz, narxi 0; snapshot'da olib ketish joyi; \"Tayyor",
+    "tests": [
+      "CustomerDeliveryTests.Pickup_ACustomerWithNoAddressAtAll_Orders_WithNoFee",
+      "CustomerDeliveryTests.CookMarksAPickupOrderReady_TheCustomerIsToldOnce_ThenItIsHandedOver",
+      "OrderServiceDeliveryTests.Reports_PickupOrders_AreARowOfTheirOwn_AndTheAddressRowsStillAddUpToSales",
+      "CourierLinkRulesTests.GoesByCourier_OnlyALiveDeliveryToAnAddress",
+      "CourierPageTests.Page_LeavesOutTaxiOrders_TheCookSendsThemByTaxi"
+    ]
+  },
+  {
+    "beginning": "Olib ketish yoqilgan oshpazda mijoz manzilsiz onboarding'dan o'tib buyurtma bera",
+    "tests": [
+      "web/miniapp/src/customer/onboarding.test.tsx: pickup-only (19-qadam): with pickup on, the customer may skip the address and order to pick up",
+      "web/miniapp/src/customer/onboarding.test.tsx: without pickup the address is still required",
+      "CustomerDeliveryTests.Pickup_ACustomerWithNoAddressAtAll_Orders_WithNoFee",
+      "CustomerDeliveryTests.Pickup_WhenTheCookHasNone_IsRefused_DeliveryWithoutAnAddressToo"
+    ]
+  },
+  {
+    "beginning": "Yopilgandan keyin tur almashmaydi (`order_fulfillment_locked`), narx qayta hisob",
+    "tests": [
+      "OrderServiceDeliveryTests.AfterTheClose_TheTypeIsLocked_AndTheFeeStays"
+    ]
+  },
+  {
+    "beginning": "Nuqtasiz manzilda (masofa rejimi) oshpaz faqat yetkazish narxini tuzatib saqlasa",
+    "tests": [
+      "OrderServiceDeliveryTests.TypedFee_CorrectedAlone_IsSaved",
+      "OrderServiceDeliveryTests.TypedFee_ThatDoesNotCount_OrDidNotChange_LeavesTheFrozenFee"
+    ]
+  },
+  {
+    "beginning": "Oshpazning buyurtma formasi yetkazish haqini alohida qatorda",
+    "tests": [
+      "web/miniapp/src/cook/orderForm.test.tsx: the delivery fee has its own line and is in the total",
+      "web/miniapp/src/cook/orderForm.test.tsx: by distance: the km from the kitchen to the address, and free once the cook's condition is met",
+      "web/miniapp/src/cook/orderForm.test.tsx: an edited order keeps its fee until its lines change; then today's terms price it",
+      "web/miniapp/src/cook/orderForm.test.tsx: after the close the fee and an old discount stay in the total",
+      "web/miniapp/src/cook/orderForm.test.tsx: an address without a map point: the line says it cannot be counted until the cook types the fee"
+    ]
+  },
+  {
+    "beginning": "Bonus UI, API (`/api/cook/bonus-rules` 404), post qatorlari, admin ustunlari va ",
+    "tests": [
+      "DeliveryTermsEndpointsTests.BonusRules_AreGone",
+      "web/miniapp/src/cook/delivery.test.tsx: \"Bugun\" counts pickup and taxi orders; there are no bonus rules any more",
+      "MenuPostSetsTests.Separate_NoSectionsAsBefore",
+      "web/admin/src/pages/cook/AddressesTab.test.tsx: lists shared addresses with orders and menus, no bonus columns (step 19), and the personal summary"
+    ]
+  },
+  {
+    "beginning": "Faol taomi yo'q oshpaz \"Menyu\", \"Bugun\" va \"Yangi menyu\"da nusxalash va yangi me",
+    "tests": [
+      "web/miniapp/src/cook/menuRequiresDishes.test.tsx: Menyu tab, no dish and no menu: the \"Avval taom qo'shing\" card instead of copy and new menu; its button opens a new dish",
+      "web/miniapp/src/cook/menuRequiresDishes.test.tsx: Menyu tab, every dish archived and old menus: the card with the archive hint, the list below still opens a menu",
+      "web/miniapp/src/cook/menuRequiresDishes.test.tsx: Bugun tab, no menu and no dish: the same card, no \"Menyu yo'q\" and no \"Yangi menyu\"",
+      "web/miniapp/src/cook/menuRequiresDishes.test.tsx: a new menu opened with no dish shows the card instead of the form"
+    ]
+  },
+  {
+    "beginning": "Yaratish va nusxalash faol taomsiz `400 no_dishes`, sotiladigan qatorsiz `400 no",
+    "tests": [
+      "MenuRequiresDishesTests.Create_CookWithNoDish_Returns400NoDishes_AndWritesNothing",
+      "MenuRequiresDishesTests.Create_DishesButNoneSold_Returns400NoItems_AndWritesNothing",
+      "MenuRequiresDishesTests.Update_EmptyingADraft_Returns400NoItems_AndKeepsItsItems",
+      "MenuRequiresDishesTests.Create_AnotherCooksDishDoesNotCount",
+      "MenuRequiresDishesTests.Impersonation_WritingSession_GetsTheSameRules_ReadOnlyIsRefused"
+    ]
+  },
+  {
+    "beginning": "E'londa arxivdagi taom, arxivdagi set va tarkibida arxivdagi taom bor set hisobl",
+    "tests": [
+      "MenuRequiresDishesTests.Publish_EveryDishOnTheDraftArchived_Returns400NoItems",
+      "MenuRequiresDishesTests.Publish_TheOnlySetArchived_Returns400NoItems",
+      "MenuRequiresDishesTests.Publish_ASetWhoseDishWasArchived_Returns400NoItems"
+    ]
+  },
+  {
+    "beginning": "E'lon qilishda, rejalashtirishda va rejalashtirilgan menyu ochilganda o'zi arxiv",
+    "tests": [
+      "ArchivedMenuRowsTests.Publish_ArchivedSet_TakesItsCompositionBonusesAndHiddenRows_WhatAnotherSetHoldsStays",
+      "ArchivedMenuRowsTests.Schedule_ArchivedRowsLeaveAtOnce",
+      "ArchivedMenuRowsTests.ScheduledMenu_ArchivedWhileWaiting_LeaveWhenItOpens",
+      "ArchivedMenuRowsTests.Publish_Refused_LeavesTheDraftAsItWas",
+      "ArchivedMenuRowsTests.Publish_ArchivedDishThatASetHolds_IsNoLongerSoldAlone_TheSetKeepsIt"
+    ]
+  },
+  {
+    "beginning": "Rejalashtirilgan menyuda ochilish vaqtida sotiladigan narsa yetarli bo'lmasa u o",
+    "tests": [
+      "ArchivedMenuRowsTests.ScheduledMenu_NothingLeftToSell_GoesBackToDraft_NoPost_TheCookIsTold",
+      "ArchivedMenuRowsTests.ScheduledMenu_EditedToLessThanItsModeNeeds_IsRefused_ADraftIsSaved"
+    ]
+  },
+  {
+    "beginning": "Rejalashtirilgan menyuning deadline'ini e'lon vaqtiga teng yoki undan oldin qili",
+    "tests": [
+      "MenuEndpointsTests.Scheduled_DeadlineNotAfterThePublishTime_Returns400_ByPublishAndByEdit"
+    ]
+  },
+  {
+    "beginning": "Hech narsa belgilanmagan formada \"Saqlash\" so'rov yubormaydi, \"Menyuga kamida bi",
+    "tests": [
+      "web/miniapp/src/cook/menuRequiresDishes.test.tsx: saving a new menu with nothing ticked sends nothing and says so under the list; ticking a dish clears it",
+      "web/miniapp/src/cook/menuRequiresDishes.test.tsx: a draft with nothing to sell: the \"Menyuda taom yo'q\" warning, no empty Taomlar section; publishing still shows the server reason"
+    ]
+  },
+  {
+    "beginning": "Qoralamadagi arxivlangan taom yoki set (tarkibida arxivdagi taom bor set ham) \"A",
+    "tests": [
+      "web/miniapp/src/cook/menuRequiresDishes.test.tsx: a draft whose every dish is archived: rows stay listed with \"Arxivda\" under the warning with the archive hint",
+      "web/miniapp/src/cook/menuRequiresDishes.test.tsx: a draft with one live and one archived dish: no warning, only the archived row is marked",
+      "MenuRequiresDishesTests.Get_MarksTheRowsThePublishCheckSkips_AsArchived"
+    ]
+  },
+  {
+    "beginning": "WLCM yoqilgan bo'lsa to'rt billing xabarida (hisob-faktura, eslatma, muddati o't",
+    "tests": [
+      "InvoicePayButtonsTests.Issued_HasAppButtonsAndAppsLine",
+      "InvoicePayButtonsTests.Reminder_Overdue_PastDue_HaveAppButtons",
+      "InvoicePayButtonsTests.Disabled_NoButtonsNoAppsLine"
+    ]
+  },
+  {
+    "beginning": "`/pay`: noto'g'ri `ref`, boshqa hisob-faktura id'si bilan eski imzo yoki yoqilma",
+    "tests": [
+      "PayEndpointTests.Pay_BadRefOrProvider_404",
+      "InvoicePayRefsTests.TryRead_RejectsTampered",
+      "PayEndpointTests.Pay_RateLimit_429"
+    ]
+  },
+  {
+    "beginning": "`/pay`: birinchi bosishda bitta WLCM buyurtmasi yaratiladi, ikkinchi ilova o'sha",
+    "tests": [
+      "PayEndpointTests.Pay_FirstTap_CreatesOrder_RedirectsToCheckout",
+      "PayEndpointTests.Pay_SecondProvider_ReusesOrder",
+      "PayEndpointTests.Pay_ParallelTaps_CreateOneOrder"
+    ]
+  },
+  {
+    "beginning": "`/pay`: WLCM 409 → o'sha so'rovda `-r1` bilan yaratiladi; natijasi noma'lum chaq",
+    "tests": [
+      "PayEndpointTests.Pay_Conflict_RetriesWithSuffixAtOnce",
+      "PayEndpointTests.Pay_CreateOutcomeUnknown_NextTapRetriesWithNewExternalId",
+      "PayEndpointTests.Pay_PageInCooksLanguage",
+      "PayEndpointTests.Pay_ClientAborts_RowDoesNotStayCreating"
+    ]
+  },
+  {
+    "beginning": "`/pay`: to'langan yoki bekor qilingan hisob-faktura → tegishli sahifa, WLCM'ga c",
+    "tests": [
+      "PayEndpointTests.Pay_PaidInvoice_ShowsPaidPage_NoWlcmCall",
+      "PayEndpointTests.Pay_CancelledInvoice_ShowsCancelledPage",
+      "PayEndpointTests.Pay_OrderCancelledInWlcm_NextTapCreatesNew"
+    ]
+  },
+  {
+    "beginning": "API yangi ishga tushgan va Telegram javob bermayotgan bo'lsa ham `/pay` ilovani ",
+    "tests": [
+      "PayEndpointTests.Pay_BotNameUnknown_TelegramDown_StillOpensTheApp"
+    ]
+  },
+  {
+    "beginning": "WLCM tanimaydigan (404) ochiq buyurtma `/pay`da ham, `wlcm-reconcile`da ham `unk",
+    "tests": [
+      "PayEndpointTests.Pay_OrderUnknownToWlcm_NextTapCreatesNew",
+      "WlcmReconcileJobTests.Reconcile_OrderUnknownToWlcm_BecomesUnknown_IsNoProblem"
+    ]
+  },
+  {
+    "beginning": "To'g'ri webhook → hisob-faktura `paid`, `method` = ilova, audit `invoice.paid_on",
+    "tests": [
+      "OnlinePaymentsTests.Apply_Success_MarksInvoicePaid",
+      "OnlinePaymentsTests.Apply_PastDueCook_BecomesActive",
+      "WlcmWebhookTests.Webhook_Paid_ClosesInvoice",
+      "WlcmWebhookTests.Webhook_Repeated_ChangesNothing"
+    ]
+  },
+  {
+    "beginning": "Shu buyurtmaga boshqa `payment_id` bilan ikkinchi to'lov, summa mos emasligi yok",
+    "tests": [
+      "OnlinePaymentsTests.Apply_OtherPaymentId_IsUnapplied_AlertsOnce",
+      "OnlinePaymentsTests.Apply_AmountMismatch_StaysPending",
+      "OnlinePaymentsTests.Apply_InvoiceAlreadyPaidByHand_IsUnapplied",
+      "OnlinePaymentsTests.Apply_InvoiceCancelled_IsUnapplied"
+    ]
+  },
+  {
+    "beginning": "Birinchi urinish tashlanib, ikkinchisi to'langanda birinchisining bekor qilinish",
+    "tests": [
+      "WlcmWebhookTests.Webhook_DroppedAttemptCancelledAfterAnotherPaid_NoAlert",
+      "WlcmWebhookTests.Webhook_DroppedAttemptCancelledBeforeThePaidEvent_WritesTheRealPayment"
+    ]
+  },
+  {
+    "beginning": "Webhook imzosi noto'g'ri → 401; holat `state ≠ 2`, `is_paid = false` yoki bekor ",
+    "tests": [
+      "WlcmWebhookTests.Webhook_BadSignature_401",
+      "WlcmWebhookTests.Webhook_StatusNotPaid_KeepsPending",
+      "OnlinePaymentsTests.Apply_PaidAndCancelledFlag_DoesNotPay",
+      "WlcmWebhookTests.Webhook_StatusCallFails_500_NoChange",
+      "OnlinePaymentsTests.Apply_LatePaymentOnFinishedRow_NoIndexError"
+    ]
+  },
+  {
+    "beginning": "To'langandan keyin qaytarish (`-2`) → `owner.wlcm_refunded`, hisob-faktura `paid",
+    "tests": [
+      "OnlinePaymentsTests.Apply_RefundAfterPaid_AlertsOwners"
+    ]
+  },
+  {
+    "beginning": "Noma'lum WLCM buyurtmasi: shu muhit prefiksi va to'langan → owner ogohlantirishi",
+    "tests": [
+      "WlcmWebhookTests.Webhook_UnknownOrderOurPrefix_AlertsOwners",
+      "WlcmWebhookTests.Webhook_UnknownOrderOtherPrefix_Ignored"
+    ]
+  },
+  {
+    "beginning": "`wlcm-reconcile`: webhook kelmagan to'lov → `paid`; qo'lda yopilgan hisob-faktur",
+    "tests": [
+      "WlcmReconcileJobTests.Reconcile_MissedWebhook_PaysInvoice",
+      "WlcmReconcileJobTests.Reconcile_ClosedInvoice_CancelsOpenOrder",
+      "WlcmReconcileJobTests.Reconcile_CancelledInWlcm_MarksCancelled",
+      "WlcmReconcileJobTests.Reconcile_StaleCreating_BecomesUnknown",
+      "WlcmReconcileJobTests.Reconcile_Forbidden_ReturnsProblem_AlertsOnce"
+    ]
+  },
+  {
+    "beginning": "`wlcm-reconcile`: so'nggi 3 kunda bekor bo'lgan yoki `unknown` bo'lgan buyurtma ",
+    "tests": [
+      "WlcmReconcileJobTests.Reconcile_ClosedOrderPaidWithASecondAttempt_PaysInvoice",
+      "WlcmReconcileJobTests.Reconcile_ClosedOrder_BetweenReadsOrTooOld_IsNotRead",
+      "WlcmReconcileJobTests.Reread_InThreeDays_CostsFewCalls"
+    ]
+  },
+  {
+    "beginning": "Webhook start'da bir marta ro'yxatdan o'tadi; URL yoki maxfiy kalit almashsa faq",
+    "tests": [
+      "WlcmWebhookBootstrapperTests.Ensure_RegistersOnce",
+      "WlcmWebhookBootstrapperTests.Ensure_SecretChanged_ReplacesOwnOnly",
+      "WlcmWebhookBootstrapperTests.Ensure_UrlChanged_ReplacesOwnOnly",
+      "WlcmWebhookBootstrapperTests.Ensure_WlcmFails_DoesNotThrow"
+    ]
+  },
+  {
+    "beginning": "WLCM webhook'ni yaratib, javobi kelmay qolsa: keyingi start uni ro'yxatdan aynan",
+    "tests": [
+      "WlcmWebhookBootstrapperTests.Ensure_CreateAnswerLost_NextStartTakesItOver",
+      "WlcmWebhookBootstrapperTests.Ensure_SecondOneAtOurUrl_RemovesOnlyThat"
+    ]
+  },
+  {
+    "beginning": "`Wlcm` kalitlari qisman to'ldirilsa yoki ilova nomi noma'lum bo'lsa API start'da",
+    "tests": [
+      "OnlineBillingOptionsTests.PartialKeys_FailStartup_WithoutTheValues",
+      "OnlineBillingOptionsTests.BadProviders_FailStartup",
+      "OnlineBillingOptionsTests.NoKeys_IsDisabled_AndNoWlcmClient",
+      "PayEndpointTests.Pay_Disabled_404"
+    ]
+  },
+  {
+    "beginning": "Production'da sandbox kalitlari bilan ro'yxatda (`Wlcm:SandboxCookIds`) yo'q osh",
+    "tests": [
+      "InvoicePayButtonsTests.SandboxKeysInProduction_OnlyListedCooksHaveButtons",
+      "PayEndpointTests.Pay_SandboxKeysInProduction_OpensOnlyForListedCooks",
+      "OnlinePaymentsTests.Apply_SandboxKeysInProduction_PaysOnlyListedCooks",
+      "OnlineBillingOptionsTests.BadSandboxCookIds_FailStartup"
+    ]
+  },
+  {
+    "beginning": "Yangi shablonlar uch tilda (`DefaultTemplatesTests`), `InvoicePaymentMethod` adm",
+    "tests": [
+      "DefaultTemplatesTests.EveryCatalogKeyHasAnEnglishTranslation",
+      "web/admin/src/i18n/labels.test.ts: labels every invoice method in every language, the apps by their own names",
+      "web/admin/src/i18n/labels.test.ts: labels the online payment audit action",
+      "CliTests.ConnectionBudget_StaysUnderPostgresMaxConnections",
+      "ModelConventionTests.EveryForeignKey_IsRestrict"
+    ]
+  },
+  {
+    "beginning": "Landing: `PUBLIC_PAYMENT_APPS` bo'lsa narx kartasida logolar (ilova nomi `alt` b",
+    "tests": [
+      "web/landing/tests/build/payment-apps.test.ts: shows the logos in the pricing card and the question in the FAQ, on every page",
+      "web/landing/tests/landing.spec.ts: show every logo inside the pricing card at ${width} px, with no sideways scroll",
+      "web/landing/tests/build/payment-apps.test.ts: has no logo, title or FAQ question about paying the subscription",
+      "web/landing/tests/unit/config.test.ts: fails on an unknown name and names it"
+    ]
+  }
+]

@@ -379,6 +379,10 @@ public sealed class CookRegistration(PreppaDbContext db, TelegramUserStore users
         cook.OwnerUserId = userId;
         cook.Phone = phone;
 
+        // Taking the cook over is activity (the request tracker only sees the cook panel): "30 kun faolliksiz" must not
+        // count the time the cook waited for its owner.
+        cook.LastActiveAt = now;
+
         // A cook that had an owner before ("Egasini bo'shatish") keeps its status, trial and plan, and was registered
         // already. Otherwise the trial starts now (spec §1): an admin-made cook waited without one.
         var released = await db.AuditLog.IgnoreQueryFilters([TenantFilter.Name])

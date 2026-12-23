@@ -61,7 +61,7 @@ describe('Mijozlar', () => {
     expect(rows[2]).toHaveTextContent("To'langan")
     expect(rows[2]).not.toHaveTextContent("To'lanmagan")
     expect(rows[3]).toHaveTextContent('Hali buyurtma bermagan')
-    expect(rows[3]).toHaveTextContent("To'langan")
+    expect(rows[3]).not.toHaveTextContent("To'langan")
     // The phone is on the customer card; the row has no phone and no bare "—".
     expect(rows[0]).not.toHaveTextContent('+998')
     expect(rows[3]).not.toHaveTextContent('—')
@@ -84,7 +84,7 @@ describe('Mijozlar', () => {
     const chips = screen.getByRole('group', { name: 'Mijozlarni saralash' })
     expect(within(chips).getByRole('button', { name: 'Hammasi 4' })).toHaveAttribute('aria-pressed', 'true')
     expect(within(chips).getByRole('button', { name: "To'lanmagan 2" })).toHaveAttribute('aria-pressed', 'false')
-    expect(within(chips).getByRole('button', { name: "To'langan 2" })).toBeInTheDocument()
+    expect(within(chips).getByRole('button', { name: "To'langan 1" })).toBeInTheDocument()
 
     await user.click(within(chips).getByRole('button', { name: "To'lanmagan 2" }))
     expect(within(await list()).getAllByRole('button').map((button) => button.textContent)).toEqual([
@@ -93,11 +93,8 @@ describe('Mijozlar', () => {
     ])
     expect(within(chips).getByRole('button', { name: "To'lanmagan 2" })).toHaveAttribute('aria-pressed', 'true')
 
-    await user.click(within(chips).getByRole('button', { name: "To'langan 2" }))
-    expect(within(await list()).getAllByRole('button').map((button) => button.textContent)).toEqual([
-      expect.stringContaining('Madina'),
-      expect.stringContaining('Anvar'),
-    ])
+    await user.click(within(chips).getByRole('button', { name: "To'langan 1" }))
+    expect(within(await list()).getAllByRole('button').map((button) => button.textContent)).toEqual([expect.stringContaining('Madina')])
 
     await user.click(within(chips).getByRole('button', { name: 'Hammasi 4' }))
     expect(within(await list()).getAllByRole('button')).toHaveLength(4)
@@ -125,6 +122,21 @@ describe('Mijozlar', () => {
 
     expect(await screen.findByText("Hamma mijozlarda to'lanmagan summa bor")).toBeInTheDocument()
     expect(screen.queryByText("Mijozlar hali yo'q")).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['who never ordered', anvar],
+    ['whose order is on a menu still open', { ...madina, orderCount: 1, waitingOrders: 1 }],
+  ])('and does not say that everybody owes when nobody is paid but there is one %s', async (_, other) => {
+    const user = userEvent.setup()
+    const { api } = fakeApi({ 'GET /api/cook/customers?sort=debt': [dilnoza, other] })
+    renderCook(api, { name: 'customers' })
+    await list()
+
+    await user.click(screen.getByRole('button', { name: "To'langan 0" }))
+
+    expect(await screen.findByText('Hech kim topilmadi')).toBeInTheDocument()
+    expect(screen.queryByText("Hamma mijozlarda to'lanmagan summa bor")).not.toBeInTheDocument()
   })
 
   it('searches on the server, without the old debtOnly switch, and hides the totals while searching', async () => {

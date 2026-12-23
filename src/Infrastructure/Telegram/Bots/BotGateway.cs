@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading.RateLimiting;
 using Microsoft.Extensions.Logging;
@@ -11,6 +12,8 @@ namespace Preppa.Infrastructure.Telegram.Bots;
 /// (groups: per minute; private chats: about one a second), so one busy bot never holds up another. A 429 waits
 /// <c>retry_after</c> and retries; any other failure goes to <c>bot_errors</c> and throws
 /// <see cref="BotCallFailedException"/>. Logs name the bot, chat and method, never a token or a URL.
+/// A call may take a minute (a slow Telegram, a 429): never make one while holding a database connection, that is
+/// inside a transaction (audit 2026-12-22: sixteen such calls stopped the whole API).
 /// </summary>
 public sealed class BotGateway : IDisposable
 {
@@ -81,8 +84,29 @@ public sealed class BotGateway : IDisposable
         Func<ITelegramBotClient, CancellationToken, Task<T>> call,
         CancellationToken cancellationToken)
     {
-        var client = await _clients.GetAsync(bot.BotId, cancellationToken);
-        return await CallAsync(client, bot, chatId, method, call, cancellationToken);
+        var client = await ClientAsync(bot, chatId, method, cancellationToken);
+        return await CallAsync(client, bot, chatId, method, call, waitOutLimits: true, cancellationToken);
+    }
+
+    /// <summary>
+    /// One call for the outbox, which keeps its own schedule: a 429 is not waited out here but thrown at once with its
+    /// <see cref="BotCallFailedException.RetryAfter"/>, so a limited chat never keeps one of the sender's places. Such a
+    /// 429 is flow control, not a failure: only one the gateway would not have waited out goes to <c>bot_errors</c>.
+    /// </summary>
+    /// <inheritdoc cref="CallAsync{T}(BotTarget, long?, string, Func{ITelegramBotClient, CancellationToken, Task{T}}, CancellationToken)"/>
+    public async Task CallOnceAsync(
+        BotTarget bot,
+        long? chatId,
+        string method,
+        Func<ITelegramBotClient, CancellationToken, Task> call,
+        CancellationToken cancellationToken)
+    {
+        var client = await ClientAsync(bot, chatId, method, cancellationToken);
+        await CallAsync(client, bot, chatId, method, async (given, token) =>
+        {
+            await call(given, token);
+            return true;
+        }, waitOutLimits: false, cancellationToken);
     }
 
     /// <inheritdoc cref="CallAsync{T}(BotTarget, long?, string, Func{ITelegramBotClient, CancellationToken, Task{T}}, CancellationToken)"/>
@@ -100,12 +124,22 @@ public sealed class BotGateway : IDisposable
 
     /// <summary>Call with a given client: a token just fetched and not stored (or cached) yet.</summary>
     /// <exception cref="BotCallFailedException">Telegram refused the call, or no answer came back.</exception>
-    public async Task<T> CallAsync<T>(
+    public Task<T> CallAsync<T>(
         ITelegramBotClient client,
         BotTarget bot,
         long? chatId,
         string method,
         Func<ITelegramBotClient, CancellationToken, Task<T>> call,
+        CancellationToken cancellationToken) =>
+        CallAsync(client, bot, chatId, method, call, waitOutLimits: true, cancellationToken);
+
+    private async Task<T> CallAsync<T>(
+        ITelegramBotClient client,
+        BotTarget bot,
+        long? chatId,
+        string method,
+        Func<ITelegramBotClient, CancellationToken, Task<T>> call,
+        bool waitOutLimits,
         CancellationToken cancellationToken)
     {
         using var botLease = await AcquireAsync(_botLimiter, bot.BotId, bot, chatId, method, cancellationToken);
@@ -127,6 +161,17 @@ public sealed class BotGateway : IDisposable
                     throw await FailAsync(bot, chatId, method, 429, exception.Message, retryAfter);
                 }
 
+                if (!waitOutLimits)
+                {
+                    _logger.LogWarning(
+                        "Telegram {Method} of bot {BotId} (chat {ChatId}) hit 429; put off for {RetryAfterSeconds} s.",
+                        method,
+                        bot.BotId,
+                        chatId,
+                        retryAfter.TotalSeconds);
+                    throw new BotCallFailedException(method, 429, exception.Message, retryAfter);
+                }
+
                 _logger.LogWarning(
                     "Telegram {Method} of bot {BotId} (chat {ChatId}) hit 429; retrying after {RetryAfterSeconds} s (attempt {Attempt}).",
                     method,
@@ -139,6 +184,12 @@ public sealed class BotGateway : IDisposable
             catch (ApiRequestException exception)
             {
                 throw await FailAsync(bot, chatId, method, exception.ErrorCode, exception.Message);
+            }
+            catch (RequestException exception)
+                when ((exception.HttpStatusCode ?? (exception.InnerException as AnswerCutOffException)?.StatusCode) is { } status
+                    && (int)status is >= 200 and < 300)
+            {
+                throw await FailAsync(bot, chatId, method, (int)status, "done, but the answer could not be read");
             }
             catch (RequestException exception)
             {
@@ -158,6 +209,24 @@ public sealed class BotGateway : IDisposable
     {
         _botLimiter.Dispose();
         _chatLimiter.Dispose();
+    }
+
+    /// <summary>
+    /// The stored bot's client. A token that cannot be decrypted is a failed call like any other (recorded, thrown as
+    /// <see cref="BotCallFailedException"/>), so one damaged row never stops a job that goes over every bot.
+    /// </summary>
+    private async Task<ITelegramBotClient> ClientAsync(BotTarget bot, long? chatId, string method, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _clients.GetAsync(bot.BotId, cancellationToken);
+        }
+        catch (CryptographicException)
+        {
+            const string reason = "the stored token cannot be decrypted";
+            await FailAsync(bot, chatId, method, errorCode: null, reason);
+            throw new BotCallFailedException(method, null, reason) { IsTokenUnreadable = true };
+        }
     }
 
     private async Task<RateLimitLease> AcquireAsync<TKey>(

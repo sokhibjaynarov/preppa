@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Preppa.Api.Cooks;
@@ -133,6 +134,44 @@ public sealed class MenuEndpointsTests(ApiPostgresFixture fixture)
         Assert.Equal(MenuStatus.Scheduled, published.Status);
         Assert.Equal(publishAt, published.PublishAt);
         Assert.Equal(MenuPostStatus.Pending, Assert.Single(published.Posts).Status); // scheduled: not sent before its time
+    }
+
+    /// <summary>A scheduled menu always opens before its deadline: scheduling and editing it refuse the same times.</summary>
+    [Fact]
+    public async Task Scheduled_DeadlineNotAfterThePublishTime_Returns400_ByPublishAndByEdit()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var plov = await DishAsync(api, "Plov", 30_000);
+        var menu = await api.PostAsync<MenuResponse>("/api/cook/menus", MenuBodyAt(Tomorrow, "11:00", "12:30", "13:30", (plov.Id, 30_000, 5)));
+        var eight = new DateTimeOffset(Tomorrow.ToDateTime(new TimeOnly(8, 0)), TimeSpan.FromHours(5));
+
+        Assert.Equal("publish_after_deadline", await PublishAtAsync(eight.AddHours(3)));
+        Assert.Equal("publish_after_deadline", await PublishAtAsync(eight.AddHours(4)));
+        await api.PostAsync<MenuResponse>($"/api/cook/menus/{menu.Id}/publish", new { groupIds = Array.Empty<long>(), publishAt = eight });
+        Assert.Equal("publish_after_deadline", await EditAsync("08:00")); // the menu would open already closed
+        Assert.Equal("publish_after_deadline", await EditAsync("07:30"));
+
+        var kept = await api.GetAsync<MenuResponse>($"/api/cook/menus/{menu.Id}");
+        Assert.Equal((MenuStatus.Scheduled, eight, eight.AddHours(3)), (kept.Status, kept.PublishAt!.Value, kept.DeadlineAt));
+        Assert.Equal(30_000, Assert.Single(kept.Items).Price); // nothing of the refused edit was written
+
+        Assert.Null(await EditAsync("08:01"));
+        Assert.Equal(eight.AddMinutes(1), (await api.GetAsync<MenuResponse>($"/api/cook/menus/{menu.Id}")).DeadlineAt);
+
+        async Task<string?> PublishAtAsync(DateTimeOffset publishAt)
+        {
+            using var response = await api.Client.PostAsJsonAsync(
+                $"/api/cook/menus/{menu.Id}/publish", new { groupIds = Array.Empty<long>(), publishAt }, CookApi.Json, Ct);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            return await DishEndpointsTests.CodeAsync(response);
+        }
+
+        async Task<string?> EditAsync(string deadline)
+        {
+            using var response = await api.Client.PutAsJsonAsync(
+                $"/api/cook/menus/{menu.Id}", MenuBodyAt(Tomorrow, deadline, "12:30", "13:30", (plov.Id, 32_000, 5)), CookApi.Json, Ct);
+            return response.IsSuccessStatusCode ? null : await DishEndpointsTests.CodeAsync(response);
+        }
     }
 
     [Fact]
@@ -356,6 +395,44 @@ public sealed class MenuEndpointsTests(ApiPostgresFixture fixture)
 
         var filtered = await api.GetAsync<List<MenuListItem>>($"/api/cook/menus?from={Tomorrow.AddDays(2):yyyy-MM-dd}");
         Assert.Equal([third.Id, second.Id], filtered.Select(item => item.Id));
+    }
+
+    /// <summary>The list is one query however many menus there are (none per menu).</summary>
+    [Fact]
+    public async Task List_OfSeveralMenus_IsOneQuery()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var plov = await DishAsync(api, "Plov", 30_000);
+        foreach (var day in Enumerable.Range(1, 4))
+        {
+            await api.PostAsync<MenuResponse>("/api/cook/menus", MenuBody(Tomorrow.AddDays(day), (plov.Id, 30_000, 5)));
+        }
+
+        // A host of its own, so that only this request's commands are counted.
+        var commands = new CommandLog();
+        await using var factory = new ApiFactory(fixture.ConnectionString, configure: builder => builder.ConfigureTestServices(
+            services => services.ConfigureDbContext<PreppaDbContext>(options => options.AddInterceptors(commands))));
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = api.Client.DefaultRequestHeaders.Authorization;
+
+        var rows = await client.GetFromJsonAsync<List<MenuListItem>>("/api/cook/menus", CookApi.Json, Ct);
+
+        Assert.Equal(4, rows!.Count);
+        var query = Assert.Single(commands.Texts, text => text.Contains("daily_menu", StringComparison.Ordinal));
+        Assert.DoesNotContain("daily_menu_items", query, StringComparison.Ordinal);
+    }
+
+    private sealed class CommandLog : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<string> Texts { get; } = new();
+
+        public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<System.Data.Common.DbDataReader>> ReaderExecutingAsync(
+            System.Data.Common.DbCommand command, Microsoft.EntityFrameworkCore.Diagnostics.CommandEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<System.Data.Common.DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            Texts.Enqueue(command.CommandText);
+            return ValueTask.FromResult(result);
+        }
     }
 
     [Fact]

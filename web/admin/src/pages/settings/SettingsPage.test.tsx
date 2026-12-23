@@ -89,7 +89,7 @@ describe('Settings page', () => {
     fireEvent.change(within(dialog).getByRole('textbox', { name: new RegExp(t('templates.text')) }), { target: { value: 'Salom' } })
     fireEvent.click(within(dialog).getByRole('button', { name: t('templates.save') }))
 
-    expect(await within(dialog).findByText('Keep exactly these placeholders: {name}.')).toBeInTheDocument()
+    expect(await within(dialog).findByText(t('common.serverRejected', { detail: 'Keep exactly these placeholders: {name}.' }))).toBeInTheDocument()
   })
 
   it('warns that bot profile texts reach only newly set-up bots, and not for message texts', async () => {

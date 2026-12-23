@@ -21,7 +21,7 @@ describe('Today (Bugun)', () => {
     await userEvent.setup().click(within(checklist).getByRole('button', { name: /Sozlashni tugating/ }))
     expect(within(checklist).getByText('Bot tayyor').closest('li')).toHaveAttribute('data-done', 'true')
     expect(within(checklist).getByText("Botni Telegram guruhingizga qo'shing").closest('li')).toHaveAttribute('data-done', 'false')
-    expect(within(checklist).getByText('Botda Mini App yoqilishini kuting').closest('li')).toHaveAttribute('data-done', 'false')
+    expect(within(checklist).getByText("Botda Mini App'ni yoqing").closest('li')).toHaveAttribute('data-done', 'false')
     expect(screen.getByText("Menyu yo'q")).toBeInTheDocument()
   })
 

@@ -1,10 +1,13 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import type { ApiClient } from '../api/client.ts'
+import { ErrorBoundary } from '../errors/ErrorBoundary.tsx'
 import { currentLanguage, setLanguage, t } from '../i18n/index.ts'
 import type { Language, MessageKey } from '../i18n/index.ts'
 import { useBackButton } from '../telegram/sdk.ts'
 import { StatusPill } from '../ui/display.tsx'
 import type { IconName } from '../ui/Icon.tsx'
+import { Photo } from '../ui/Photo.tsx'
+import { StaleNote } from '../ui/StaleNote.tsx'
 import { TabBar } from '../ui/TabBar.tsx'
 import { ToastProvider } from '../ui/toast.tsx'
 import { Button, Loading } from '../ui/ui.tsx'
@@ -32,7 +35,7 @@ const tabIcons: Record<CustomerTab, IconName> = { menu: 'dish', orders: 'receipt
 function screenFor(route: CustomerRoute) {
   switch (route.name) {
     case 'menu':
-      return <MenuScreen key={`${route.menuId ?? 'today'}-${route.editOrderId ?? ''}`} menuId={route.menuId ?? null} editOrderId={route.editOrderId} notice={route.notice} />
+      return <MenuScreen menuId={route.menuId ?? null} editOrderId={route.editOrderId} notice={route.notice} notRepeated={route.notRepeated} />
     case 'onboarding':
       return <OnboardingScreen menuId={route.menuId} />
     case 'dishes':
@@ -46,9 +49,9 @@ function screenFor(route: CustomerRoute) {
     case 'orders':
       return <HistoryScreen />
     case 'profile':
-      return <ProfileScreen />
+      return <ProfileScreen typed={route.typed} />
     case 'address-form':
-      return <AddressFormScreen key={route.id ?? 'new'} id={route.id} />
+      return <AddressFormScreen key={route.id ?? 'new'} id={route.id} menuId={route.menuId} />
   }
 }
 
@@ -60,14 +63,8 @@ function CookHeader() {
   const { cook } = me.data
   return (
     <header className="mx-auto flex max-w-160 items-center gap-3 px-4 pt-4">
-      {cook.photoUrl ? (
-        <img src={cook.photoUrl} alt="" width={48} height={48} decoding="async" className="size-12 shrink-0 rounded-full object-cover" />
-      ) : (
-        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-tg-button text-xl font-bold text-tg-button-text" aria-hidden="true">
-          {cook.name.slice(0, 1)}
-        </span>
-      )}
-      <strong className="min-w-0 flex-1 text-lg leading-tight font-bold break-words">{cook.name}</strong>
+      <Photo name={cook.name} url={cook.photoUrl} width={48} height={48} className="size-12 shrink-0 rounded-full text-xl" tile="bg-tg-button text-tg-button-text" lazy={false} />
+      <strong className="min-w-0 flex-1 text-lg leading-tight font-bold">{cook.name}</strong>
       {preview && <StatusPill tone="warning">{t('custPreviewBadge')}</StatusPill>}
     </header>
   )
@@ -90,10 +87,11 @@ type Props = {
   /** The cook's read-only view of their own Mini App. */
   preview?: boolean
   onExitPreview?: () => void
+  onForgotten?: () => void
 }
 
 /** The customer's Mini App (SPEC "Mijoz Mini App'i"): today's menu, cart and order, my orders and balance, profile. */
-export function CustomerApp({ api, launch, botId, preview = false, onExitPreview }: Props) {
+export function CustomerApp({ api, launch, botId, preview = false, onExitPreview, onForgotten }: Props) {
   const [stack, setStack] = useState<CustomerRoute[]>(() =>
     launch.page === 'orders'
       ? [{ name: 'orders' }]
@@ -110,10 +108,12 @@ export function CustomerApp({ api, launch, botId, preview = false, onExitPreview
       route,
       push: (next) => setStack((current) => [...current, next]),
       replace: (next) => setStack((current) => [...current.slice(0, -1), next]),
-      back: () => setStack((current) => (current.length > 1 ? current.slice(0, -1) : current)),
-      tab: (tab) => setStack([tab === 'menu' ? { name: 'menu', menuId: launch.menuId } : { name: tab }]),
+      // Only while this screen is still on top: a save that ends after its form was left must not close another one.
+      back: () => setStack((current) => (current.length > 1 && current[current.length - 1] === route ? current.slice(0, -1) : current)),
+      // "Menyu" without a menu id: the current menus, never back to a closed one an old button opened.
+      tab: (tab) => setStack([{ name: tab }]),
     }),
-    [route, launch.menuId],
+    [route],
   )
 
   const session = useMemo<CustomerSession>(
@@ -126,8 +126,9 @@ export function CustomerApp({ api, launch, botId, preview = false, onExitPreview
         setLanguage(next)
         setLanguageState(next)
       },
+      onForgotten,
     }),
-    [api, launch, preview, carts],
+    [api, launch, preview, carts, onForgotten],
   )
 
   useEffect(() => {
@@ -152,7 +153,9 @@ export function CustomerApp({ api, launch, botId, preview = false, onExitPreview
           )}
           <CookHeader />
           <main className="mx-auto max-w-160 px-4 pt-[calc(1rem+var(--app-top))] pb-[calc(88px+env(safe-area-inset-bottom))]">
-            <Suspense fallback={<Loading />}>{screenFor(route)}</Suspense>
+            <ErrorBoundary level="screen" resetKey={route} route={`/customer/${route.name}`}>
+              <Suspense fallback={<Loading />}>{screenFor(route)}</Suspense>
+            </ErrorBoundary>
           </main>
           {route.name !== 'address-form' && (
             <TabBar
@@ -162,6 +165,7 @@ export function CustomerApp({ api, launch, botId, preview = false, onExitPreview
               onSelect={navigation.tab}
             />
           )}
+          <StaleNote overTabBar />
         </div>
         </ToastProvider>
       </CustomerNavigationContext>

@@ -79,6 +79,12 @@ for (const width of WIDTHS) {
       await expect(page.getByText(/Mijoz taksi haydovchisiga o'zi to'laydi/)).toBeVisible()
       await expectLayout(page, 'Yetkazish: taksi')
       await shoot(page, width, 'K2-cook-delivery-taxi')
+
+      // The free distance is measured from the kitchen too: its map stands under the condition.
+      await page.getByLabel('Km ichida').fill('2')
+      await expect(page.getByText("Oshxona nuqtasini mijozlar ko'rmaydi.")).toBeVisible()
+      await expectLayout(page, 'Yetkazish: taksi, km ichida bepul')
+      await shoot(page, width, 'K2-cook-delivery-taxi-free-km')
     })
 
     test('cook: pickup and taxi orders on the orders list', async ({ page }) => {

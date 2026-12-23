@@ -24,8 +24,8 @@ const { lang } = Astro.props
       </ul>
     </div>
     <div class="hero__visual">
-      <Phone class="ph ph--back" src={`/shots/${lang}/cook-bugun.webp`} alt={t(lang, 'shotCook')} />
-      <Phone class="ph ph--front" src={`/shots/${lang}/cust-menu.webp`} alt={t(lang, 'shotCustomer')} eager />
+      <Phone class="ph ph--back" src={`/shots/${lang}/cook-bugun.webp`} alt={t(lang, 'shotCookAlt')} />
+      <Phone class="ph ph--front" src={`/shots/${lang}/cust-menu.webp`} alt={t(lang, 'shotCustomerAlt')} eager />
       <figure class="dish"><img src="/food/osh-thumb.webp" alt="" width="256" height="256" /><figcaption>{t(lang, 'dishTag')}</figcaption></figure>
       <p class="tag tag--front">{t(lang, 'shotCustomer')}</p>
       <p class="tag tag--back">{t(lang, 'shotCook')}</p>

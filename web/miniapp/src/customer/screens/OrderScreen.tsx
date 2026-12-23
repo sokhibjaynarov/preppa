@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { ApiError } from '../../api/client.ts'
 import type { CustomerOrder, CustomerPlacedOrder } from '../../api/customerTypes.ts'
 import type { OrderStatus } from '../../api/types.ts'
 import { useSave } from '../../api/useSave.ts'
@@ -15,7 +16,7 @@ import { ReceiptSection } from '../ReceiptSection.tsx'
 import { BonusNote, BonusTotals } from '../../ui/bonus.tsx'
 import { countBonuses } from '../../ui/bonusText.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
-import { CustomerError } from '../ui.tsx'
+import { CustomerError, LoadError } from '../ui.tsx'
 
 const steps: OrderStatus[] = ['accepted', 'preparing', 'on_the_way', 'delivered']
 
@@ -30,7 +31,7 @@ function StatusSteps({ status }: { status: OrderStatus }) {
           key={step}
           data-done={index <= reached}
           aria-current={index === reached ? 'step' : undefined}
-          className="flex items-center gap-3 text-tg-hint data-[done=true]:text-tg-text aria-[current=step]:font-bold"
+          className="flex items-center gap-3 aria-[current=step]:font-bold"
         >
           <span className="sr-only">{t(index <= reached ? 'stepDone' : 'stepNotDone')}: </span>
           <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-full ${index <= reached ? 'bg-success text-tg-bg' : 'bg-tg-line'}`}>
@@ -49,9 +50,13 @@ function OrderBody({ order, notice }: { order: CustomerOrder; notice?: 'placed' 
   const client = useQueryClient()
   const card = useMe().data?.cook.card ?? null
   const cancel = useSave(
-    () => api.post<CustomerPlacedOrder>(`/api/customer/orders/${order.id}/cancel`),
-    [customerKeys.menus, customerKeys.orders, customerKeys.balance],
-    (placed) => client.setQueryData(customerKeys.order(order.id), placed.order),
+    async () => {
+      const placed = await api.post<CustomerPlacedOrder>(`/api/customer/orders/${order.id}/cancel`)
+      client.setQueryData(customerKeys.order(order.id), placed.order)
+    },
+    [customerKeys.order(order.id), customerKeys.menus, customerKeys.orders, customerKeys.balance],
+    undefined,
+    { staleOn: ['deadline_passed', 'menu_not_open', 'order_not_editable', 'receipt_confirmed'] },
   )
 
   return (
@@ -65,7 +70,7 @@ function OrderBody({ order, notice }: { order: CustomerOrder; notice?: 'placed' 
         <ul className="mb-3 divide-y divide-tg-line">
           {order.items.map((item) => (
             <li key={item.menuItemId} className="flex justify-between gap-3 py-2">
-              <span className="min-w-0 break-words">
+              <span className="min-w-0">
                 {t('dishQty', { name: item.name, qty: String(item.qty) })}
                 {item.kind === 'set' && item.components && item.components.length > 0 && (
                   <small className="block text-[13px] text-tg-hint">{t('custSetLine', { items: componentsText(item.components) })}</small>
@@ -96,7 +101,7 @@ function OrderBody({ order, notice }: { order: CustomerOrder; notice?: 'placed' 
           // Step 19: no address; the copy is the pickup place the cook named.
           <>
             <p className="text-sm text-tg-hint">{t('custPickupPlace')}</p>
-            <p className="font-semibold break-words">{order.address.name}</p>
+            <p className="font-semibold">{order.address.name}</p>
             {order.readyAt && order.status !== 'delivered' && order.status !== 'cancelled' && (
               <p className="my-1">
                 <StatusPill tone="success">{t('custPickupReady')}</StatusPill>
@@ -108,9 +113,9 @@ function OrderBody({ order, notice }: { order: CustomerOrder; notice?: 'placed' 
           <p>{t('custAddressLine', { address: order.address.name })}</p>
         )}
         {addressDetails(order.address) && <p className="text-sm text-tg-hint">{addressDetails(order.address)}</p>}
-        {order.address.note && <p className="text-sm text-tg-hint break-words">{order.address.note}</p>}
+        {order.address.note && <p className="text-sm text-tg-hint">{order.address.note}</p>}
         <p>{t('custPaymentLine', { payment: t(`pay_${order.paymentMethod}`) })}</p>
-        {order.comment && <p className="break-words">{t('custCommentLine', { comment: order.comment })}</p>}
+        {order.comment && <p>{t('custCommentLine', { comment: order.comment })}</p>}
         {order.paidStatus === 'paid' && (
           <p className="mt-2">
             <StatusPill tone="success">{t('custPaid')}</StatusPill>
@@ -131,9 +136,10 @@ function OrderBody({ order, notice }: { order: CustomerOrder; notice?: 'placed' 
             </Button>
             <Confirm label={t('cancelOrder')} confirmLabel={t('cancelOrderConfirm')} onConfirm={() => cancel.mutate(undefined)} busy={cancel.isPending} />
           </div>
-          <CustomerError error={cancel.error} />
         </Section>
       )}
+      {/* A refusal stays when the buttons have gone (it says why); after an answer that never came the order itself tells. */}
+      {(order.editable || cancel.error instanceof ApiError) && <CustomerError error={cancel.error} />}
     </>
   )
 }
@@ -144,7 +150,7 @@ export function OrderScreen({ id, notice }: { id: number; notice?: 'placed' }) {
   return (
     <Screen title={t('orderTitle', { id: String(id) })}>
       {order.isPending && <Loading />}
-      <CustomerError error={order.error} onRetry={() => void order.refetch()} />
+      <LoadError query={order} />
       {order.data && <OrderBody order={order.data} notice={notice} />}
     </Screen>
   )

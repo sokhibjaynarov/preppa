@@ -34,13 +34,16 @@ internal sealed class FakeBackupOffsite : IBackupOffsiteStore
 
     public bool Fail { get; set; }
 
+    /// <summary>Takes the upload and never ends it, like an R2 (or a route to it) that accepts and stays silent.</summary>
+    public bool Silent { get; set; }
+
     public int Attempts => _attempts;
 
     public ConcurrentQueue<string> Uploaded { get; } = new();
 
     private int _attempts;
 
-    public Task UploadAsync(string path, CancellationToken cancellationToken)
+    public async Task UploadAsync(string path, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref _attempts);
         if (Fail)
@@ -48,7 +51,11 @@ internal sealed class FakeBackupOffsite : IBackupOffsiteStore
             throw new BackupFailedException(Forbidden);
         }
 
+        if (Silent)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        }
+
         Uploaded.Enqueue(path);
-        return Task.CompletedTask;
     }
 }

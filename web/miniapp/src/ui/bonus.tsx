@@ -8,7 +8,7 @@ import { countsText } from './bonusText.ts'
 /** Small green "+ Non, Salat" under a price or a line. */
 export function BonusNote({ names }: { names?: string[] | null }) {
   if (!names || names.length === 0) return null
-  return <span className="mt-0.5 block text-[13px] leading-snug break-words text-success">+ {names.join(', ')}</span>
+  return <span className="mt-0.5 block text-[13px] leading-snug text-success">+ {names.join(', ')}</span>
 }
 
 /** The customer menu's top line, only when every row has the same bonuses. */
@@ -19,8 +19,8 @@ export function BonusBanner({ names }: { names: string[] | null }) {
       <span className="grid size-8 shrink-0 place-items-center rounded-full bg-success text-tg-bg" aria-hidden="true">
         <Icon name="plus" size={18} />
       </span>
-      <p className="min-w-0 text-[15px] break-words">
-        <span className="text-tg-hint">{t('bonusPortion')} </span>
+      <p className="min-w-0 text-[15px]">
+        {t('bonusPortion')}{' '}
         <b>{names.join(', ')}</b>
       </p>
     </section>
@@ -31,7 +31,7 @@ export function BonusBanner({ names }: { names: string[] | null }) {
 export function BonusTotals({ counts }: { counts: BonusCount[] }) {
   if (counts.length === 0) return null
   return (
-    <p className="mb-2 flex items-start gap-1.5 text-[15px] break-words">
+    <p className="mb-2 flex items-start gap-1.5 text-[15px]">
       <span className="mt-0.5 shrink-0 text-success" aria-hidden="true">
         <Icon name="plus" size={16} />
       </span>
@@ -48,7 +48,7 @@ export function CookBonusLine({ counts, total = false }: { counts?: BonusCount[]
   if (!counts || counts.length === 0) return null
   const text = countsText(counts)
   return (
-    <small className={'block text-[13px] break-words ' + (total ? 'mt-2 border-t border-tg-line pt-2 font-semibold' : 'font-semibold text-success')}>
+    <small className={'block text-[13px] ' + (total ? 'mt-2 border-t border-tg-line pt-2 font-semibold' : 'font-semibold text-success')}>
       {total ? t('bonusTotals', { list: text }) : `+ ${text}`}
     </small>
   )
@@ -71,11 +71,11 @@ export function BonusChips({ label, options, value, onChange, max }: { label: st
               if (on) onChange(value.filter((id) => id !== option.id))
               else if (max === undefined || value.length < max) onChange(options.filter((candidate) => candidate.id === option.id || value.includes(candidate.id)).map((candidate) => candidate.id))
             }}
-            className={'inline-flex min-h-9 items-center gap-1 rounded-full border px-3 text-sm font-semibold ' + (on ? 'border-tg-button bg-tg-button text-tg-button-text' : 'border-tg-line bg-tg-section text-tg-text')}
+            className={'inline-flex min-h-9 items-center gap-1 rounded-full border px-3 text-sm font-semibold ' + (on ? 'border-tg-button bg-tg-button text-tg-button-text' : 'border-tg-control bg-tg-section text-tg-text')}
           >
             {on && <Icon name="check" size={14} />}
             {option.name}
-            {option.archived && <span className="text-[12px] font-normal opacity-80"> · {t('bonusArchivedChip')}</span>}
+            {option.archived && <span className="text-[12px] font-normal"> · {t('bonusArchivedChip')}</span>}
           </button>
         )
       })}

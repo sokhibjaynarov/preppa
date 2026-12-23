@@ -1,6 +1,21 @@
-# CLAUDE
+# Admin panel
 
-Project-specific guidance for AI coding agents.
+Paths below are from `web/admin/` or its `src/`, unless they start with `web/`. The API's side: `src/Api/Admin/CLAUDE.md`.
+
+# Commands
+
+- Admin: `npm --prefix web/admin run dev | build | test | lint`. `build` runs `scripts/bundle-size.mjs`: first-screen JS ≤ 385 KB gzip. Dev proxies `/api` to http://localhost:8080. Sign-in needs `VITE_PLATFORM_BOT_USERNAME` (platform bot username without `@`, in `web/admin/.env.local`). Pages (all lazy routes, `AppRoutes.test.ts`): dashboard, cooks list, cook card (tabs Umumiy, Faollik, Bot, Manzillar, Billing (owner), Xatolar, Audit), Buyurtmalar, Monitoring, Audit (these three also for support), Xabarnoma, Sozlamalar, Billing (owner only; support gets a refusal page); react-router, TanStack Query, Recharts (lazy chunk). Tables with data-driven columns on phones go through `withColumnFloor` (`web/admin/src/components/tableColumns.ts`): Astryx squeezes columns without a width to one letter per line
+- Admin Astryx CLI: `cd web/admin && npx astryx <cmd>` (component docs: `npx astryx component <Name>`)
+- The admin Telegram Login Widget works only on a domain set with BotFather `/setdomain` for the platform bot, not on `localhost`. In dev expose Vite with `cloudflared tunnel --url http://localhost:5173`, run `/setdomain` with the tunnel domain, and open the admin panel through it.
+
+# Conventions
+
+- Admin uses Astryx pinned to an exact version (no `^` or `~`). Mini App and landing do not use Astryx.
+- Admin needs React 19 (Astryx peer dependency).
+- Dates only through `components/DateField`, money inputs through `MoneyInput`/`parseMoney`, screens with a query through `QueryView`, a list with pages through `PagedList` (pager, empty state, and the last page that has rows when the open one lost its own), rows that stay while a new filter loads (`keepPreviousData`) through `PendingRows` (`PagedList` does it itself), two dates that make a range through `dateRangeError`, a filter that is typed through `useUrlText` (digits: `NumberFilterInput`; a field that shows the URL's own value loses keys on a slow phone), a question that needs a reason through `ReasonDialog`.
+- A refused action reads its data again. Its dialog therefore stands next to what that data draws, not inside the button, row or table that may be gone a moment later: the words of the refusal would go with it (`BotTab`, `InvoiceDialog`).
+- A save puts the server's answer into the query cache at once, not only invalidates: forms open from the cached list (`pages/savedForms.test.tsx`).
+- Astryx's own rules are below, in the block its CLI writes (keep the two marks). One of them does not hold here: the panel shows a status with `Badge` too, not only counts.
 
 <!-- ASTRYX:START -->
 Astryx v0.7.17 · 174 components

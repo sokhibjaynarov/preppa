@@ -85,6 +85,25 @@ public sealed class CourierNotificationTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
+    public async Task OnTheWay_IsNotSentHoursLater_DeliveredIs()
+    {
+        var world = await CourierWorld.CreateAsync(fixture, canMessage: true);
+        var (_, token) = await world.LinkAsync(Services, world.ItParkId);
+        using var client = CourierWorld.Client(fixture, token);
+        await BaselineAsync(world);
+
+        await PostAsync(client, "/api/courier/depart", new { });
+        await PostAsync(client, "/api/courier/deliver", new { orderIds = new[] { world.DilnozaOrder } });
+
+        var sent = await CourierWorld.WithDbAsync(Services, world.CookId, db => db.OutboxMessages.AsNoTracking()
+            .Where(row => row.ChatId == world.Dilnoza.TelegramId).OrderBy(row => row.Id).Skip(_before[world.Dilnoza.TelegramId])
+            .Select(row => new { row.CreatedAt, row.ExpiresAt }).ToListAsync(Ct));
+        Assert.Equal(2, sent.Count);
+        Assert.InRange((sent[0].ExpiresAt - sent[0].CreatedAt)!.Value, TimeSpan.FromMinutes(119), TimeSpan.FromMinutes(121));
+        Assert.Null(sent[1].ExpiresAt);
+    }
+
+    [Fact]
     public async Task CustomersTheBotMayNotWrite_GetNothing()
     {
         var world = await CourierWorld.CreateAsync(fixture, canMessage: false);

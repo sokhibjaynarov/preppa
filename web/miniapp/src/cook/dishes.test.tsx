@@ -32,7 +32,9 @@ describe('Dishes (Taomlar)', () => {
     await user.click(screen.getByRole('button', { name: 'Saqlash' }))
 
     const post = calls.find((call) => call.method === 'POST')
-    expect(post?.body).toEqual({ name: "To'y oshi", description: null, category: 'second_course', price: 35000, defaultLimit: 20 })
+    expect(post?.body).toEqual({
+      clientRequestId: expect.any(String), name: "To'y oshi", description: null, category: 'second_course', price: 35000, defaultLimit: 20,
+    })
   })
 
   it('shows the server\'s field errors', async () => {

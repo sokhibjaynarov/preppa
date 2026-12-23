@@ -19,6 +19,13 @@ const dictionaries: Record<Lang, Record<MessageKey, string>> = { uz, ru, en }
 
 const paths: Record<Lang, string> = { uz: '/', ru: '/ru/', en: '/en/' }
 
+/** The main page ('') and the two documents, which exist only when the operator's details are set. */
+export type PageName = '' | 'privacy' | 'terms'
+
+export function sitePages(withDocuments: boolean): PageName[] {
+  return withDocuments ? ['', 'privacy', 'terms'] : ['']
+}
+
 /** Each language's name in that language: the switcher's link text, marked with its own `lang`. */
 export const languageNames: Record<Lang, string> = { uz: 'Oʻzbekcha', ru: 'Русский', en: 'English' }
 
@@ -38,9 +45,15 @@ export function t(lang: Lang, key: MessageKey, params?: Readonly<Record<string, 
   return template.replace(/\{(\w+)\}/g, (match, name: string) => params[name] ?? match)
 }
 
+/** The footer's copyright line, with the year it is in Tashkent at `now` (the build time: the site is static). */
+export function copyrightText(lang: Lang, now: Date): string {
+  const year = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Tashkent', year: 'numeric' }).format(now)
+  return t(lang, 'footerCopyright', { year })
+}
+
 /** The page's path, for links between the pages. */
-export function pagePath(lang: Lang): string {
-  return paths[lang]
+export function pagePath(lang: Lang, page: PageName = ''): string {
+  return page ? `${paths[lang]}${page}/` : paths[lang]
 }
 
 /** An absolute URL on the site origin (PUBLIC_SITE_URL, normalised by parseLandingConfig). */
@@ -48,8 +61,8 @@ export function siteUrlFor(path: string, siteUrl: string): string {
   return `${siteUrl}${path}`
 }
 
-export function pageUrl(lang: Lang, siteUrl: string): string {
-  return siteUrlFor(paths[lang], siteUrl)
+export function pageUrl(lang: Lang, siteUrl: string, page: PageName = ''): string {
+  return siteUrlFor(pagePath(lang, page), siteUrl)
 }
 
 export interface AlternateLink {
@@ -58,11 +71,9 @@ export interface AlternateLink {
 }
 
 /** The same hreflang set on every page, itself included; x-default is the Uzbek page. */
-export function alternateLinks(siteUrl: string): AlternateLink[] {
+export function alternateLinks(siteUrl: string, page: PageName = ''): AlternateLink[] {
   return [
-    { hreflang: 'uz', href: pageUrl('uz', siteUrl) },
-    { hreflang: 'ru', href: pageUrl('ru', siteUrl) },
-    { hreflang: 'en', href: pageUrl('en', siteUrl) },
-    { hreflang: 'x-default', href: pageUrl('uz', siteUrl) },
+    ...langs.map((lang) => ({ hreflang: lang, href: pageUrl(lang, siteUrl, page) })),
+    { hreflang: 'x-default', href: pageUrl('uz', siteUrl, page) },
   ]
 }

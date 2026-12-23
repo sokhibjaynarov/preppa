@@ -4,9 +4,9 @@ using Preppa.Infrastructure.Persistence;
 namespace Preppa.Infrastructure.Orders;
 
 /// <summary>
-/// One customer's money, one writer at a time (step 10, decision 12): a transaction-scoped advisory lock on the
-/// customer, taken first by a payment, a post-close edit and a cancel. Lock order: customer, then menu (FOR SHARE),
-/// then orders (FOR UPDATE, id order). Several customers: in id order. The menu close does not take it (it only adds
+/// One customer's orders and money, one writer at a time (step 10, decision 12): a transaction-scoped advisory lock on the
+/// customer, taken first by an order, its edit and its cancel, a payment, a receipt and by erasing the customer's data
+/// (<see cref="Users.CustomerEraser"/>). Lock order: customer, then menu (FOR SHARE), then orders (FOR UPDATE, id order). Several customers: in id order. The menu close does not take it (it only adds
 /// charges to orders nobody else may touch until it commits). Needs an open transaction.
 /// </summary>
 public static class CustomerLock

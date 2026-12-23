@@ -12,8 +12,11 @@ namespace Preppa.Api.Courier;
 /// bot, one message per customer, in their own language, queued in the courier's transaction (so a press that moved
 /// nothing, or failed, sends nothing). Only customers the bot may write to; no address or phone in the text.
 /// </summary>
-public sealed class CourierNotifications(PreppaDbContext db, BotTexts texts, BotOutbox outbox)
+public sealed class CourierNotifications(PreppaDbContext db, BotTexts texts, BotOutbox outbox, TimeProvider time)
 {
+    /// <summary>"On the way" says nothing any more once the food must have come: it is not sent later than this.</summary>
+    private static readonly TimeSpan OnTheWayLifetime = TimeSpan.FromHours(2);
+
     public const string OnTheWay = "bot.order_on_the_way";
 
     public const string Delivered = "bot.order_delivered";
@@ -40,9 +43,11 @@ public sealed class CourierNotifications(PreppaDbContext db, BotTexts texts, Bot
         }
 
         var cook = await db.Cooks.AsNoTracking().Select(row => row.DisplayName).SingleAsync(cancellationToken);
+        DateTimeOffset? expiresAt = key == OnTheWay ? time.GetUtcNow() + OnTheWayLifetime : null;
         foreach (var customer in customers)
         {
-            outbox.Send(botId, customer.TelegramUserId, await texts.GetAsync(key, customer.Language, cookId, cancellationToken, ("cook", cook)));
+            var text = await texts.GetAsync(key, customer.Language, cookId, cancellationToken, ("cook", cook));
+            outbox.Send(botId, customer.TelegramUserId, text, expiresAt: expiresAt);
         }
     }
 }

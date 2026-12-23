@@ -95,7 +95,10 @@ public sealed class R2BackupStore : IBackupOffsiteStore, IDisposable
 
     private static bool IsStoreFailure(Exception error, CancellationToken cancellationToken) => error switch
     {
-        AmazonServiceException or AmazonClientException or HttpRequestException or TimeoutException or IOException => true,
+        AmazonServiceException or AmazonClientException or HttpRequestException or TimeoutException => true,
+
+        // The file itself: gone, or not readable by this user (one copied into the directory by hand).
+        IOException or UnauthorizedAccessException => true,
         OperationCanceledException => !cancellationToken.IsCancellationRequested,
         _ => false,
     };

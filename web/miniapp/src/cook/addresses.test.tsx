@@ -90,7 +90,7 @@ describe('Manzillar (cook)', () => {
     await user.click(screen.getByRole('button', { name: 'Saqlash' }))
 
     expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
-      name: 'IT Park', lat: 41.3385, lng: 69.3342, addressText: "Mirzo Ulug'bek 1", entrance: '1', floor: '3', apartment: null,
+      clientRequestId: expect.any(String), name: 'IT Park', lat: 41.3385, lng: 69.3342, addressText: "Mirzo Ulug'bek 1", entrance: '1', floor: '3', apartment: null,
       landmark: 'Metro yonida', note: 'Qorovulga bering', contactName: 'Zuhra', contactPhone: '+998909998877',
     })
   })

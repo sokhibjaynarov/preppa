@@ -32,11 +32,17 @@ public sealed record CustomerDebt(long LedgerBalance)
     public static async Task<long> ForCustomerAsync(PreppaDbContext db, long cookCustomerId, CancellationToken cancellationToken)
     {
         var debt = await ComputeAsync(db, cookCustomerId, cancellationToken);
-        var pending = await db.Payments
-            .Where(payment => payment.CookCustomerId == cookCustomerId && payment.Status == PaymentStatus.Pending)
-            .SumAsync(payment => payment.Amount, cancellationToken);
+        var pending = await PendingCourierCash(db, cookCustomerId).SumAsync(payment => payment.Amount, cancellationToken);
         return Math.Max(0, debt.Total - pending);
     }
+
+    /// <summary>
+    /// Cash couriers took from the customer and the cook has not confirmed yet (step 13; only a courier's payment is ever
+    /// pending). It is in no ledger entry: the customer's own sum counts it as paid, the cook's does not, and the
+    /// customer card tells the cook about it.
+    /// </summary>
+    public static IQueryable<Payment> PendingCourierCash(PreppaDbContext db, long cookCustomerId) =>
+        db.Payments.Where(payment => payment.CookCustomerId == cookCustomerId && payment.Status == PaymentStatus.Pending);
 
     /// <summary>
     /// Every customer of the context's cook at once (the customer list, the report): the same formula as

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build && node scripts/bundle-size.mjs dist",
+    "contract": "node ../scripts/contract.mjs miniapp",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",

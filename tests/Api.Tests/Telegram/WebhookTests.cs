@@ -1,6 +1,7 @@
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Preppa.Api.Telegram.Provisioning;
 using Preppa.Api.Tests.Seed;
 using Preppa.Infrastructure.Persistence;
 using Preppa.Tests.Shared;
@@ -113,30 +114,32 @@ public sealed class WebhookTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
-    public async Task UpdateClaim_IsNotCommittedBeforeTheHandler_SoAFailureMidHandlerIsRedelivered()
+    public async Task UpdateClaim_IsNotCommittedBeforeTheHandler_SoAStopMidHandlerIsRedelivered()
     {
         // C2: the claim and the handler's changes commit together. If the claim committed first, a process that
         // died mid-handler would leave it behind and Telegram's redelivery would be dropped as "already received".
+        // Here the handler waits, inside its transaction, for the bot's lock, which this test holds.
         var cook = await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId()));
         var platformId = PlatformBotId(fixture.Services);
         var botId = ManagedBotTests.NextBotId();
-        var botText = botId.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        var held = Api.Hold(platformId, "getManagedBotToken", call => call.Field("user_id") == botText);
         var update = ManagedBot(cook.OwnerTelegramId, botId, "mid_handler_bot");
         var updateId = update["update_id"]!.GetValue<long>();
         using var client = fixture.CreateClient();
+        await using var holder = fixture.Services.CreateAsyncScope();
+        var holderDb = holder.ServiceProvider.GetRequiredService<PreppaDbContext>();
+        await using var holding = await holderDb.Database.BeginTransactionAsync(Ct);
+        await holder.ServiceProvider.GetRequiredService<BotSetup>().LockAsync(botId, Ct);
 
-        var delivery = PostAsync(client, platformId, PlatformSecret(fixture.Services), update, Ct);
-        await Api.WaitForAsync(call => call.Method == "getManagedBotToken" && call.Field("user_id") == botText);
+        using var dying = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var delivery = PostAsync(client, platformId, PlatformSecret(fixture.Services), update, dying.Token);
+        await WaitingForLockAsync(holderDb, botId);
 
         Assert.Equal(0, await ReceivedAsync(platformId, updateId));
 
-        // The handler fails mid-way (here: Telegram answers 502); nothing of the update is kept.
-        held.SetResult(FakeTelegramResponse.Error(502, "Bad Gateway"));
-        using (var failed = await delivery)
-        {
-            Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
-        }
+        // The handler stops mid-way; nothing of the update is kept.
+        await dying.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => delivery);
+        await holding.RollbackAsync(Ct);
 
         Assert.Equal(0, await ReceivedAsync(platformId, updateId));
         Assert.Null(await ManagedBotTests.FindBotAsync(fixture.Services, botId));
@@ -149,6 +152,20 @@ public sealed class WebhookTests(ApiPostgresFixture fixture)
 
     private Task<IReadOnlyList<TelegramCall>> RepliesAsync(long botId, System.Text.Json.Nodes.JsonObject user) =>
         Outbox.MessagesAsync(fixture.Factory, botId, user["id"]!.GetValue<long>());
+
+    /// <summary>Waits until someone else waits for the bot's lock (a bigint key: its low half is <c>objid</c>).</summary>
+    private static async Task WaitingForLockAsync(PreppaDbContext db, long botId)
+    {
+        var low = botId & 0xFFFF_FFFF;
+        var until = DateTime.UtcNow.AddSeconds(20);
+        while (await db.Database.SqlQuery<int>($"""
+            SELECT count(*)::int AS "Value" FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND objid::bigint = {low}
+            """).SingleAsync(Ct) == 0)
+        {
+            Assert.True(DateTime.UtcNow < until, "The handler did not reach the bot's lock.");
+            await Task.Delay(25, Ct);
+        }
+    }
 
     private async Task<int> ReceivedAsync(long botId, long updateId)
     {

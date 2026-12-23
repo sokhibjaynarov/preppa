@@ -14,8 +14,7 @@ import { useToast } from '@astryxdesign/core/Toast'
 import { useDeferredValue, useMemo, useState, type FormEvent } from 'react'
 import { useResetTemplate, useSaveTemplate, useTemplates } from '../../api/settings.ts'
 import { MAX_TEMPLATE_LENGTH, type MessageTemplate, type TemplateLang } from '../../api/types.ts'
-import { PageLoading } from '../../components/PageLoading.tsx'
-import { QueryError } from '../../components/QueryError.tsx'
+import { QueryView } from '../../components/QueryView.tsx'
 import { t } from '../../i18n/index.ts'
 import { LANGUAGE_NAMES, LANGUAGES } from '../../i18n/language.ts'
 import { errorStatus, fieldErrors, mutationErrorTitle } from '../cook/mutationErrors.ts'
@@ -97,15 +96,15 @@ export function TemplatesCard() {
         </SegmentedControl>
       </HStack>
       {lang === 'en' && <Banner status="info" title={t('templates.enProfileNote')} />}
-      {templates.isPending ? (
-        <PageLoading />
-      ) : templates.isError ? (
-        <QueryError onRetry={() => void templates.refetch()} />
-      ) : rows.length === 0 ? (
-        <EmptyState title={t('templates.empty')} />
-      ) : (
-        <Table<Row> data={rows} columns={columns} idKey="key" hasHover aria-label={t('templates.table')} />
-      )}
+      <QueryView query={templates}>
+        {() =>
+          rows.length === 0 ? (
+            <EmptyState title={t('templates.empty')} />
+          ) : (
+            <Table<Row> data={rows} columns={columns} idKey="key" hasHover aria-label={t('templates.table')} />
+          )
+        }
+      </QueryView>
       {editing !== null && <TemplateDialog key={`${editing.key}:${editing.lang}`} template={editing} onClose={() => setEditing(null)} />}
     </VStack>
   )
@@ -158,7 +157,7 @@ function TemplateDialog({ template, onClose }: { template: MessageTemplate; onCl
             status={errorStatus(errors.text)}
             width="100%"
           />
-          <HStack gap={2} hAlign="end">
+          <HStack gap={2} hAlign="end" wrap="wrap">
             {canReset && <Button label={t('templates.reset')} variant="secondary" onClick={() => setConfirmingReset(true)} />}
             <Button label={t('common.close')} variant="ghost" onClick={onClose} />
             <Button type="submit" label={t('templates.save')} variant="primary" isLoading={save.isPending} />

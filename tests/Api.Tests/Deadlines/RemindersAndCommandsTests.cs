@@ -72,6 +72,22 @@ public sealed class RemindersAndCommandsTests(ApiPostgresFixture fixture)
     }
 
     [Fact]
+    public async Task Reminders_ExpireWithTheDeadline_SoALateOneIsNotSent()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        var waiting = await CustomerApi.CustomerAsync(Services, world, firstName: "Aziz", canMessage: true);
+        await RemindersOnAsync(waiting.ProfileId!.Value);
+        await SetDeadlineAsync(Services, world.MenuId, DateTimeOffset.UtcNow.AddMinutes(10));
+
+        await Reminders.RunOnceAsync([world.Cook.CookId], Ct);
+
+        var deadline = await WithDbAsync(Services, db => db.DailyMenus.IgnoreQueryFilters().Where(menu => menu.Id == world.MenuId).Select(menu => menu.DeadlineAt).SingleAsync(Ct));
+        var expiries = await WithDbAsync(Services, db => db.OutboxMessages.AsNoTracking()
+            .Where(row => row.ChatId == waiting.TelegramId || row.ChatId == world.Cook.OwnerTelegramId).Select(row => row.ExpiresAt).ToListAsync(Ct));
+        Assert.Equal([deadline, deadline], expiries);
+    }
+
+    [Fact]
     public async Task ClosedOrFarMenus_NoReminders()
     {
         var world = await CustomerApi.SeedWorldAsync(Services); // deadline in 2 hours

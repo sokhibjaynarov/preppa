@@ -296,6 +296,10 @@ public static class DefaultTemplates
             "{date} menyusi e'lon qilinmadi: e'lon vaqti kelganda qabul vaqti ({deadline}) o'tib ketgan edi. Menyu qoralamaga qaytdi.",
             "Меню на {date} не опубликовано: когда пришло время публикации, приём заказов ({deadline}) уже закончился. Меню вернулось в черновики.",
             "The menu for {date} was not published: when its publishing time came, the order deadline ({deadline}) had already passed. The menu went back to drafts."),
+        ["cook.menu_not_published_no_items"] = new(
+            "{date} menyusi e'lon qilinmadi: unda sotish uchun taom yoki set yetarli emas (arxivlangan yoki o'chirilgan). Menyu qoralamaga qaytdi: uni to'ldirib, qayta e'lon qiling.",
+            "Меню на {date} не опубликовано: в нём не осталось нужных блюд или сетов (они в архиве или удалены). Меню вернулось в черновики: дополните его и опубликуйте снова.",
+            "The menu for {date} was not published: it no longer has the dishes or sets it needs (archived or removed). The menu went back to drafts: add to it and publish again."),
         ["cook.menu_not_published_suspended"] = new(
             "{date} menyusi e'lon qilinmadi: hisobingiz to'xtatilgan. Savollar uchun /help",
             "Меню на {date} не опубликовано: аккаунт приостановлен. Вопросы: /help",
@@ -548,6 +552,25 @@ public static class DefaultTemplates
             """{cook}: bot "{group}" guruhidan chiqarildi.""",
             """{cook}: бота удалили из группы "{group}".""",
             """{cook}: the bot was removed from the "{group}" group."""),
+        ["owner.client_error"] = new(
+            """
+            Ilovada xato: {app}, {kind}
+            {message}
+
+            render — ekran ochilmadi; chunk — ilovaning bir qismi yuklanmadi (yangi versiyadan keyin odatiy hol: sahifa o'zi qayta yuklanadi). Batafsil server logida: "Client error". Bu ilova haqida keyingi xabar kamida 6 soatdan keyin.
+            """,
+            """
+            Ошибка в приложении: {app}, {kind}
+            {message}
+
+            render — экран не открылся; chunk — часть приложения не загрузилась (после обновления это обычно: страница перезагрузится сама). Подробности в логе сервера: "Client error". Следующее сообщение об этом приложении не раньше чем через 6 часов.
+            """,
+            """
+            App error: {app}, {kind}
+            {message}
+
+            render: a screen did not open; chunk: a part of the app did not load (usual after a release: the page reloads itself). Details in the server log: "Client error". The next message about this app comes in 6 hours at the earliest.
+            """),
         ["owner.cook.card"] = new(
             """
             {cook} — {status}
@@ -594,6 +617,10 @@ public static class DefaultTemplates
             "Yozing: /cook <ism yoki telefon>",
             "Напишите: /cook <имя или телефон>",
             "Type: /cook <name or phone>"),
+        ["owner.churned_cook_active"] = new(
+            """{cook} "ketgan" holatida, lekin menyu e'lon qildi. Bu holatda unga hisob-faktura chiqmaydi: qaytgan bo'lsa, oshpaz kartasida holatini "Faol" qiling.""",
+            "{cook} в статусе «Ушёл», но опубликовал(а) меню. В этом статусе счета не выставляются: если повар вернулся, смените статус на «Активен» в карточке повара.",
+            """{cook} is "Churned" but published a menu. No invoice is issued in this status: if the cook is back, set the status to "Active" on the cook's page."""),
         ["owner.cook_churned"] = new(
             """{cook} 30 kundan beri faol emas: holati "yopilgan" (churned).""",
             "{cook} не активен(на) 30 дней: статус «ушёл» (churned).",
@@ -630,6 +657,10 @@ public static class DefaultTemplates
             "Oxirgi xatolar:",
             "Последние ошибки:",
             "Latest errors:"),
+        ["owner.invoice_failed"] = new(
+            "{month}: xato tufayli hisob-faktura yaratilmadi: {cooks}. Ertaga yana uriniladi. Admin panel → Monitoring → generate-invoices.",
+            "{month}: из-за ошибки счёт не создан: {cooks}. Завтра будет новая попытка. Админ-панель → Мониторинг → generate-invoices.",
+            "{month}: no invoice was created because of an error: {cooks}. The next attempt is tomorrow. Admin panel → Monitoring → generate-invoices."),
         ["owner.invoice_overdue"] = new(
             "{cook}: {period} uchun {amount} so'm to'lov muddati ({due}) o'tdi.",
             "{cook}: срок оплаты {amount} сум за {period} ({due}) прошёл.",
@@ -658,6 +689,10 @@ public static class DefaultTemplates
             "Oshpazni ochish",
             "Открыть повара",
             "Open the cook"),
+        ["owner.outbox_expired"] = new(
+            "Telegram bot xabarlarini {hours} soatdan beri qabul qilmayapti, eskirganlari bekor qilindi (xato: {error}). Admin panel → Monitoring → Xabarlar navbati.",
+            "Telegram уже {hours} ч не принимает сообщения ботов, устаревшие отменены (ошибка: {error}). Админ-панель → Мониторинг → Очередь сообщений.",
+            "Telegram has not accepted bot messages for {hours} hours; the old ones were dropped (error: {error}). Admin panel → Monitoring → Message queue."),
         ["owner.payment_details_missing"] = new(
             "To'lov rekvizitlari kiritilmagan: hisob-fakturalar kartasiz yuborildi (Billing → To'lov rekvizitlari).",
             "Реквизиты для оплаты не заданы: счета отправлены без карты (Billing → Реквизиты).",
@@ -782,6 +817,10 @@ public static class DefaultTemplates
             "@{username} boti yaratildi (yaratuvchi Telegram ID: {creator}), lekin uni kutayotgan so'rov topilmadi: bog'lanmadi.",
             "Бот @{username} создан (Telegram ID создателя: {creator}), но ожидающего запроса нет: не привязан.",
             "The bot @{username} was created (creator's Telegram ID: {creator}), but no request was waiting for it: not linked."),
+        ["owner.webhook_moved"] = new(
+            "{bot} webhook'i boshqa manzilga qaragan ekan, qayta o'rnatilyapti. Bu takrorlansa, bot tokeni boshqa joyda ham ishlatilyapti: tokenni yangilang.",
+            "Вебхук {bot} указывал на другой адрес, он устанавливается заново. Если это повторится, токен бота используется ещё где-то: обновите токен.",
+            "The webhook of {bot} pointed to another address and is being set again. If this happens again, the bot's token is in use somewhere else: refresh the token."),
         ["owner.webhook_unhealthy"] = new(
             "{bot} webhook'ida muammo: {pending} ta kutayotgan update, oxirgi xato: {error}",
             "Проблема с вебхуком {bot}: ожидающих обновлений {pending}, последняя ошибка: {error}",
@@ -818,6 +857,10 @@ public static class DefaultTemplates
             "hisob-faktura {date} da {method} orqali allaqachon to'langan",
             "счёт уже оплачен {date} через {method}",
             "the invoice was already paid through {method} on {date}"),
+        ["owner.wlcm_reason.sandbox"] = new(
+            "bu sinov to'lovi (WLCM sandbox), haqiqiy pul emas",
+            "это тестовый платёж (WLCM sandbox), не настоящие деньги",
+            "this is a test payment (WLCM sandbox), not real money"),
         ["owner.wlcm_reason.second_payment"] = new(
             "bu buyurtma allaqachon to'langan, bu ikkinchi to'lov",
             "этот заказ уже оплачен, это второй платёж",
@@ -862,6 +905,10 @@ public static class DefaultTemplates
             "Botingiz tayyor: @{username}. Avval uni oching va Start bosing: xulosa, buyurtmalar va eslatmalar shu botga keladi. Keyin uni mijozlaringiz guruhiga qo'shing: menyu shu guruhga chiqadi.",
             "Ваш бот готов: @{username}. Сначала откройте его и нажмите «Запустить» (Start): итоги, заказы и напоминания будут приходить в этот бот. Затем добавьте его в группу ваших клиентов: меню будет выходить в эту группу.",
             "Your bot is ready: @{username}. First open it and tap Start: the summary, orders and reminders will come to this bot. Then add it to your customers' group: the menu will be posted there."),
+        ["platform.bot_unlinked"] = new(
+            "@{username} boti ishlamay qolgani uchun sizdan uzildi. Yangi bot yarating: tugmani bosing va Telegram'da tasdiqlang. Keyin uni guruhlaringizga qo'shing: manzillar saqlangan.",
+            "Бот @{username} перестал работать и отключён от вашей кухни. Создайте нового: нажмите кнопку и подтвердите в Telegram. Затем добавьте его в свои группы: адреса сохранены.",
+            "The bot @{username} stopped working and was disconnected. Create a new one: tap the button and confirm in Telegram. Then add it to your groups: their addresses are kept."),
         ["platform.create_bot_button"] = new(
             "Botimni yaratish",
             "Создать моего бота",
@@ -870,6 +917,10 @@ public static class DefaultTemplates
             "Tuman nomi 1 dan 64 belgigacha bo'lsin.",
             "Название района должно быть от 1 до 64 символов.",
             "The district name must be 1 to 64 characters."),
+        ["platform.documents"] = new(
+            "Maxfiylik siyosati: {privacy}\nOshpazlar uchun shartlar: {terms}",
+            "Политика конфиденциальности: {privacy}\nУсловия для поваров: {terms}",
+            "Privacy policy: {privacy}\nTerms for cooks: {terms}"),
         ["platform.handover_done"] = new(
             "Tabriklaymiz, {name}! {cook} endi sizniki, sinov davri {trial_days} kun. Endi botingizni yarating: tugmani bosing va Telegram'da tasdiqlang.",
             "Поздравляем, {name}! {cook} теперь ваша кухня, пробный период — {trial_days} дн. Теперь создайте своего бота: нажмите кнопку и подтвердите в Telegram.",

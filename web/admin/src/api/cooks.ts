@@ -1,5 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi } from './apiContext.ts'
+import { ApiError } from './client.ts'
+import type * as Api from './contract.generated.ts'
 import { queryKeys } from './queryKeys.ts'
 import type {
   CookActivityResponse,
@@ -9,6 +11,7 @@ import type {
   CookListQuery,
   CookListResponse,
   CreateCookRequest,
+  ExtendTrialRequest,
   HandoverLinkResponse,
   HandoverState,
   InviteResponse,
@@ -50,7 +53,6 @@ export function usePlans() {
   return useQuery({
     queryKey: queryKeys.plans,
     queryFn: ({ signal }) => api.request<Plan[]>('/api/admin/plans', { signal }),
-    staleTime: 5 * 60_000,
   })
 }
 
@@ -98,6 +100,25 @@ export function useRefreshBotToken(id: number) {
 }
 
 /**
+ * Owner only, "Botni uzish": a bot that is gone for good is taken off the cook, who gets a "create your bot" button
+ * (204, no body). Refused when the bot works again (409 `bot_active`) or is off already (404): the tab refetches after
+ * any failure, because an answer that was lost may belong to an unlink that went through.
+ */
+export function useUnlinkBot(id: number) {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (reason: string) =>
+      api.request<void>(`/api/admin/cooks/${id}/bot/unlink`, { method: 'POST', body: { reason } satisfies Api.CookBlockRequest }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cookBot(id) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cook(id) })
+    },
+    onError: () => void queryClient.invalidateQueries({ queryKey: queryKeys.cookBot(id) }),
+  })
+}
+
+/**
  * Owner only, "Oshpaz yaratish": a cook with no owner and no bot (multipart, the photo optional). The card gets the
  * answer; the list refetches (the dashboard does not count such a cook).
  */
@@ -105,8 +126,9 @@ export function useCreateCook() {
   const api = useApi()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ name, district, photo }: CreateCookRequest) => {
+    mutationFn: ({ clientRequestId, name, district, photo }: CreateCookRequest) => {
       const form = new FormData()
+      form.append('clientRequestId', clientRequestId)
       form.append('name', name)
       form.append('district', district)
       if (photo) form.append('file', photo)
@@ -114,8 +136,10 @@ export function useCreateCook() {
     },
     onSuccess: (detail) => {
       queryClient.setQueryData(queryKeys.cook(detail.id), detail)
-      void queryClient.invalidateQueries({ queryKey: queryKeys.cooks })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.plans })
     },
+    // After a failure too: the cook may be there, only the answer was lost.
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: queryKeys.cooks }),
   })
 }
 
@@ -136,7 +160,7 @@ export function useCreateHandover(id: number) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (expectedPhone: string | null) =>
-      api.request<HandoverLinkResponse>(`/api/admin/cooks/${id}/handover`, { method: 'POST', body: { expectedPhone } }),
+      api.request<HandoverLinkResponse>(`/api/admin/cooks/${id}/handover`, { method: 'POST', body: { expectedPhone } satisfies Api.CreateHandoverRequest }),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.cookHandover(id) })
       void queryClient.invalidateQueries({ queryKey: queryKeys.invites })
@@ -164,27 +188,50 @@ function useCookSaved(id: number) {
   return (detail: CookDetail) => {
     queryClient.setQueryData(queryKeys.cook(id), detail)
     void queryClient.invalidateQueries({ queryKey: queryKeys.cooks })
+    // A plan's cook count changes with a cook's plan.
+    void queryClient.invalidateQueries({ queryKey: queryKeys.plans })
     void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard })
   }
+}
+
+/** A refused save: the card refetches, so it shows what the cook is now. */
+function useRefreshOnConflict(id: number) {
+  const queryClient = useQueryClient()
+  return (error: unknown) => {
+    if (error instanceof ApiError && error.status === 409) void queryClient.invalidateQueries({ queryKey: queryKeys.cook(id) })
+  }
+}
+
+/**
+ * After any failure of an action that turns the cook into something else (blocked, ownerless): the refusal means that
+ * the card is older than the cook, and an answer that was lost may belong to an action that went through.
+ */
+function useRereadCook(id: number) {
+  const queryClient = useQueryClient()
+  return () => void queryClient.invalidateQueries({ queryKey: queryKeys.cook(id) })
 }
 
 export function useUpdateCook(id: number) {
   const api = useApi()
   const onSaved = useCookSaved(id)
+  const onError = useRefreshOnConflict(id)
   return useMutation({
     mutationFn: (body: UpdateCookRequest) =>
       api.request<CookDetail>(`/api/admin/cooks/${id}`, { method: 'PUT', body }),
     onSuccess: onSaved,
+    onError,
   })
 }
 
 export function useExtendTrial(id: number) {
   const api = useApi()
   const onSaved = useCookSaved(id)
+  const onError = useRefreshOnConflict(id)
   return useMutation({
-    mutationFn: (days: number) =>
-      api.request<CookDetail>(`/api/admin/cooks/${id}/extend-trial`, { method: 'POST', body: { days } }),
+    mutationFn: (body: ExtendTrialRequest) =>
+      api.request<CookDetail>(`/api/admin/cooks/${id}/extend-trial`, { method: 'POST', body }),
     onSuccess: onSaved,
+    onError,
   })
 }
 
@@ -192,10 +239,12 @@ export function useExtendTrial(id: number) {
 export function useBlockCook(id: number) {
   const api = useApi()
   const onSaved = useCookSaved(id)
+  const onError = useRereadCook(id)
   return useMutation({
     mutationFn: (reason: string) =>
-      api.request<CookDetail>(`/api/admin/cooks/${id}/block`, { method: 'POST', body: { reason } }),
+      api.request<CookDetail>(`/api/admin/cooks/${id}/block`, { method: 'POST', body: { reason } satisfies Api.CookBlockRequest }),
     onSuccess: onSaved,
+    onError,
   })
 }
 
@@ -206,13 +255,13 @@ export function useReleaseOwner(id: number) {
   const api = useApi()
   const queryClient = useQueryClient()
   const onSaved = useCookSaved(id)
+  const onError = useRereadCook(id)
   return useMutation({
     mutationFn: (reason: string) =>
-      api.request<CookDetail>(`/api/admin/cooks/${id}/release-owner`, { method: 'POST', body: { reason } }),
-    onSuccess: (detail: CookDetail) => {
-      onSaved(detail)
-      void queryClient.invalidateQueries({ queryKey: queryKeys.cookHandover(id) })
-    },
+      api.request<CookDetail>(`/api/admin/cooks/${id}/release-owner`, { method: 'POST', body: { reason } satisfies Api.CookBlockRequest }),
+    onSuccess: onSaved,
+    onError,
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: queryKeys.cookHandover(id) }),
   })
 }
 
@@ -220,10 +269,12 @@ export function useReleaseOwner(id: number) {
 export function useUnblockCook(id: number) {
   const api = useApi()
   const onSaved = useCookSaved(id)
+  const onError = useRereadCook(id)
   return useMutation({
     mutationFn: (reason: string) =>
-      api.request<CookDetail>(`/api/admin/cooks/${id}/unblock`, { method: 'POST', body: { reason } }),
+      api.request<CookDetail>(`/api/admin/cooks/${id}/unblock`, { method: 'POST', body: { reason } satisfies Api.CookBlockRequest }),
     onSuccess: onSaved,
+    onError,
   })
 }
 
@@ -232,7 +283,7 @@ export function useCreateCookInvite() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () =>
-      api.request<InviteResponse>('/api/admin/invites', { method: 'POST', body: { type: 'cook' } }),
+      api.request<InviteResponse>('/api/admin/invites', { method: 'POST', body: { type: 'cook' } satisfies Api.CreateInviteRequest }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.invites }),
   })
 }

@@ -4,7 +4,7 @@ using Preppa.Domain.Analytics;
 
 namespace Preppa.Infrastructure.Persistence.Configurations;
 
-/// <summary>Read-only mapping; the view itself is created by the CookDailyStatsView migration.</summary>
+/// <summary>Read-only mapping; the view's SQL is in the <c>Baseline</c> migration, or in the latest one that recreated it.</summary>
 internal sealed class CookDailyStatConfiguration : IEntityTypeConfiguration<CookDailyStat>
 {
     public void Configure(EntityTypeBuilder<CookDailyStat> builder)

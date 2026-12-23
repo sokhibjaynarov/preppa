@@ -13,6 +13,7 @@ import {
   viewport,
 } from '@tma.js/sdk-react'
 import { useEffect, useRef } from 'react'
+import { themeColors } from './theme.ts'
 
 /**
  * Thin wrapper over the Telegram Mini Apps SDK. Every call is guarded: outside Telegram (dev in a browser, tests) the
@@ -34,14 +35,21 @@ export function haptic(kind: 'success' | 'error'): void {
   attempt(() => hapticFeedback.notificationOccurred(kind))
 }
 
-/** Telegram's light or dark theme on <html>: `data-scheme` picks the success/warning colors, `color-scheme` the form controls. */
+/** Telegram's light or dark theme on <html>: `data-scheme` picks the plain colors of index.css, `color-scheme` the form controls. */
 export function applyColorScheme(isDark: boolean): void {
   const scheme = isDark ? 'dark' : 'light'
   document.documentElement.dataset.scheme = scheme
   document.documentElement.style.colorScheme = scheme
 }
 
-/** Initializes the SDK once: theme colors as `--tg-theme-*` CSS variables, back and main buttons mounted. */
+/** The color tokens of index.css from Telegram's theme, with the ones too weak to read corrected (theme.ts). */
+function applyThemeColors(): void {
+  for (const [name, color] of Object.entries(themeColors(themeParams.state()))) {
+    document.documentElement.style.setProperty(`--color-${name}`, color)
+  }
+}
+
+/** Initializes the SDK once: the theme's colors as CSS variables, back and main buttons mounted. */
 export function startTelegram(): void {
   if (started) return
   started = true
@@ -51,6 +59,10 @@ export function startTelegram(): void {
   attempt(() => {
     applyColorScheme(themeParams.isDark())
     themeParams.isDark.sub(applyColorScheme)
+  })
+  attempt(() => {
+    applyThemeColors()
+    themeParams.state.sub(applyThemeColors)
   })
   attempt(() => backButton.mount())
   attempt(() => mainButton.mount())
@@ -152,6 +164,12 @@ function isMainButtonAvailable(): boolean {
   }
 }
 
+/** A broken screen can leave Telegram's buttons on the phone with nobody listening: `main` only, or `all` with the back one. */
+export function hideNativeButtons(which: 'main' | 'all'): void {
+  attempt(() => mainButton.setParams({ isVisible: false }))
+  if (which === 'all') attempt(() => backButton.hide())
+}
+
 /**
  * Asks Telegram to share the user's phone with the bot (`requestPhoneAccess`): Telegram then sends the user's own
  * contact to the bot's chat, and the bot webhook verifies it. The result here proves nothing; 'unavailable' outside
@@ -205,6 +223,11 @@ export function openBotChat(username: string): boolean {
  */
 export function shareTelegramLink(url: string): boolean {
   return attempt(() => openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(url)}`))
+}
+
+/** Closes the Mini App; outside Telegram nothing happens. */
+export function closeMiniApp(): void {
+  attempt(() => miniApp.close())
 }
 
 /** Opens a web page outside the Mini App (Telegram's in-app browser); a new tab outside Telegram. */

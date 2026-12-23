@@ -21,8 +21,9 @@ namespace Preppa.Api.Customers;
 
 /// <summary>
 /// The customer's own orders (SPEC "Mijoz Mini App'i" 3–5): place, change and cancel until the deadline, history and
-/// "Qarzim". Every change goes through <see cref="OrderService"/> (server deadline, one atomic portion UPDATE per
-/// line, idempotent <c>client_request_id</c>, one live order per menu). The profile always comes from the session,
+/// "Qarzim". Every change goes through <see cref="OrderPlacement"/>, <see cref="OrderChanges"/> or
+/// <see cref="OrderCancellation"/> (server deadline, one atomic portion UPDATE per line, idempotent
+/// <c>client_request_id</c>, one live order per menu). The profile always comes from the session,
 /// never from the request; another customer's order is not found (404).
 /// </summary>
 public static class CustomerOrderEndpoints
@@ -48,7 +49,7 @@ public static class CustomerOrderEndpoints
         CustomerPlaceOrderRequest request,
         ClaimsPrincipal user,
         PreppaDbContext db,
-        OrderService orders,
+        OrderPlacement orders,
         BotTexts texts,
         BotOutbox outbox,
         MiniAppLinks links,
@@ -79,6 +80,7 @@ public static class CustomerOrderEndpoints
             {
                 AllowedSharedAddressIds = await CustomerAddressView.GroupSharedIdsAsync(db, groupRefs, request.Group, cancellationToken),
                 Pickup = pickup,
+                Expected = request.Expected,
             },
             cancellationToken,
             beforeCommit: async (order, placed, ct) =>
@@ -130,7 +132,7 @@ public static class CustomerOrderEndpoints
     }
 
     private static async Task<Results<Ok<CustomerPlacedOrderResponse>, NotFound, ProblemHttpResult>> ChangeAsync(
-        long id, CustomerChangeOrderRequest request, ClaimsPrincipal user, PreppaDbContext db, OrderService orders,
+        long id, CustomerChangeOrderRequest request, ClaimsPrincipal user, PreppaDbContext db, OrderChanges orders,
         AfterCommit afterCommit, GroupRefs groupRefs, TimeProvider time, CancellationToken cancellationToken)
     {
         var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
@@ -154,6 +156,8 @@ public static class CustomerOrderEndpoints
             {
                 AllowedSharedAddressIds = await CustomerAddressView.GroupSharedIdsAsync(db, groupRefs, request.Group, cancellationToken),
                 Pickup = pickup,
+                ExpectedVersion = request.ExpectedVersion,
+                Expected = request.Expected,
             },
             cancellationToken,
             byCustomer: true);
@@ -168,7 +172,7 @@ public static class CustomerOrderEndpoints
     }
 
     private static async Task<Results<Ok<CustomerPlacedOrderResponse>, NotFound, ProblemHttpResult>> CancelAsync(
-        long id, ClaimsPrincipal user, PreppaDbContext db, OrderService orders, TimeProvider time, CancellationToken cancellationToken)
+        long id, ClaimsPrincipal user, PreppaDbContext db, OrderCancellation orders, TimeProvider time, CancellationToken cancellationToken)
     {
         var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
         if (profile is null || !await db.Orders.AnyAsync(order => order.Id == id && order.CookCustomerId == profile.Id, cancellationToken))
@@ -299,7 +303,8 @@ public static class CustomerOrderEndpoints
                 entry.row.order.Fulfillment,
                 entry.row.order.DeliveryKm,
                 entry.row.order.CustomerPaysDriver,
-                entry.row.order.ReadyAt))
+                entry.row.order.ReadyAt,
+                OrderVersion.Of(entry.row.order, itemsByOrder[entry.row.order.Id].Select(item => (item.Item.MenuItemId, item.Item.Qty)))))
             .ToList();
     }
 

@@ -45,6 +45,25 @@ public sealed class BackupCommandTests : IDisposable
         Assert.Equal(1, _offsite.Attempts);
     }
 
+    /// <summary>
+    /// The store itself tries for half an hour in all; the "Deploy production" job is cancelled after 20 minutes, with the
+    /// deploy still waiting and no word of why.
+    /// </summary>
+    [Fact]
+    public async Task AnUploadThatDoesNotEnd_HoldsTheDeployForMinutesOnly()
+    {
+        _offsite.Silent = true;
+        using var services = Services(offsiteBucket: "preppa-backups");
+
+        var deploy = BackupCommand.RunAsync(services, ["--label", "abc1234"], TimeSpan.FromMilliseconds(200), Ct);
+
+        Assert.Equal(0, await deploy.WaitAsync(TimeSpan.FromSeconds(20), Ct));
+        Assert.Single(Directory.GetFiles(_directory, "preppa-predeploy-*-abc1234.dump.age"));
+        Assert.Equal(1, _offsite.Attempts);
+        Assert.Empty(_offsite.Uploaded);
+        Assert.InRange(BackupCommand.UploadLimit, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5));
+    }
+
     [Fact]
     public async Task WithoutAnOffsiteBucket_NothingIsUploaded()
     {

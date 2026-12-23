@@ -15,6 +15,7 @@ public sealed class BotGatewayTests : IDisposable
     private const string PlatformToken = "123456789:platform-secret-token";
     private const string BotAToken = "1001:bot-a-secret-token";
     private const string BotBToken = "1002:bot-b-secret-token";
+    private const long PlatformId = 123456789;
     private const long ChatId = 555;
 
     private static readonly BotTarget BotA = new(1001, CookId: 1);
@@ -83,6 +84,34 @@ public sealed class BotGatewayTests : IDisposable
     }
 
     [Fact]
+    public async Task CallOnce_TooManyRequests_ThrowsAtOnceWithRetryAfter_AndIsNotAnError()
+    {
+        // The outbox puts the message off itself: waiting here would keep one of its places busy.
+        using var gateway = Gateway();
+        _api.Enqueue(PlatformId, "sendMessage", FakeTelegramResponse.TooManyRequests(retryAfter: 30));
+
+        var watch = Stopwatch.StartNew();
+        var failure = await Assert.ThrowsAsync<BotCallFailedException>(() => SendOnceAsync(gateway));
+
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"Waited {watch.Elapsed}.");
+        Assert.Equal((429, TimeSpan.FromSeconds(30)), (failure.ErrorCode, failure.RetryAfter));
+        Assert.Single(_api.CallsTo(PlatformId, "sendMessage"));
+        Assert.Empty(_errors.Recorded);
+    }
+
+    [Fact]
+    public async Task CallOnce_RetryAfterBeyondTheLimit_IsRecorded()
+    {
+        using var gateway = Gateway(new BotRateLimits { MaxRetryAfter = TimeSpan.FromSeconds(5) });
+        _api.Enqueue(PlatformId, "sendMessage", FakeTelegramResponse.TooManyRequests(retryAfter: 600));
+
+        var failure = await Assert.ThrowsAsync<BotCallFailedException>(() => SendOnceAsync(gateway));
+
+        Assert.Equal(TimeSpan.FromSeconds(600), failure.RetryAfter);
+        Assert.Equal(429, Assert.Single(_errors.Recorded).ErrorCode);
+    }
+
+    [Fact]
     public async Task BotWaitingOnTooManyRequests_DoesNotHoldUpAnotherBot()
     {
         using var gateway = Gateway();
@@ -104,15 +133,13 @@ public sealed class BotGatewayTests : IDisposable
     {
         using var gateway = Gateway(new BotRateLimits { PerBotPerSecond = 1 });
 
-        await SendAsync(gateway, BotA, BotAToken, chatId: 1);
-        var queued = SendAsync(gateway, BotA, BotAToken, chatId: 2);
+        // Ten seconds of messages for bot A: its queue is still full when bot B's one message is out, however slow the
+        // machine is.
+        var queued = Enumerable.Range(1, 11).Select(chat => SendAsync(gateway, BotA, BotAToken, chatId: chat)).ToList();
+        await SendAsync(gateway, BotB, BotBToken, chatId: 100);
 
-        var watch = Stopwatch.StartNew();
-        await SendAsync(gateway, BotB, BotBToken, chatId: 3);
-
-        Assert.True(watch.Elapsed < TimeSpan.FromMilliseconds(500), $"Bot B waited {watch.Elapsed}.");
-        Assert.False(queued.IsCompleted);
-        await queued;
+        Assert.False(queued[^1].IsCompleted);
+        Assert.Single(_api.Calls, call => call.Field("chat_id") == "100");
     }
 
     [Fact]
@@ -156,6 +183,54 @@ public sealed class BotGatewayTests : IDisposable
         Assert.Null(failure.ErrorCode);
         var error = Assert.Single(_errors.Recorded);
         AssertNoToken(failure.ToString(), failure.Description, error.Description);
+    }
+
+    public enum Loss
+    {
+        /// <summary>The connection breaks in the middle of the answer.</summary>
+        CutOff,
+
+        /// <summary>The rest of the answer does not come, and the caller stops waiting.</summary>
+        Stopped,
+
+        /// <summary>The answer is whole, but nothing this version of the library knows.</summary>
+        Unreadable,
+    }
+
+    /// <summary>A 2xx means that Telegram did it, whatever became of the rest of the answer: nobody may ask again.</summary>
+    [Theory]
+    [InlineData(Loss.CutOff)]
+    [InlineData(Loss.Stopped)]
+    [InlineData(Loss.Unreadable)]
+    public async Task AnswerLostAfterThe200_SaysThatTelegramTookTheCall(Loss loss)
+    {
+        using var gateway = Gateway();
+        using var stop = new CancellationTokenSource();
+        var answer = FakeTelegramResponse.Ok("not a message");
+        _api.Enqueue(PlatformId, "sendMessage", loss == Loss.Unreadable ? answer : answer.CutOff(stalled: loss == Loss.Stopped));
+
+        var call = SendOnceAsync(gateway, stop.Token);
+        await _api.WaitForAsync(sent => sent.BotId == PlatformId);
+        if (loss == Loss.Stopped)
+        {
+            stop.CancelAfter(TimeSpan.FromMilliseconds(200));
+        }
+
+        var failure = await Assert.ThrowsAsync<BotCallFailedException>(() => call);
+        Assert.True(failure.WasTaken);
+        Assert.Equal(200, Assert.Single(_errors.Recorded).ErrorCode);
+    }
+
+    [Fact]
+    public async Task RefusalWhoseReasonIsLost_IsNoAnswer()
+    {
+        using var gateway = Gateway();
+        _api.Enqueue(PlatformId, "sendMessage", FakeTelegramResponse.Error(502, "Bad Gateway").CutOff());
+
+        var failure = await Assert.ThrowsAsync<BotCallFailedException>(() => SendOnceAsync(gateway));
+
+        Assert.False(failure.WasTaken);
+        Assert.Null(failure.ErrorCode);
     }
 
     [Fact]
@@ -206,6 +281,14 @@ public sealed class BotGatewayTests : IDisposable
             "sendMessage",
             (client, cancellationToken) => client.SendMessage(chatId, "hi", cancellationToken: cancellationToken),
             TestContext.Current.CancellationToken);
+
+    private Task SendOnceAsync(BotGateway gateway, CancellationToken? stop = null) =>
+        gateway.CallOnceAsync(
+            _clients.PlatformTarget,
+            ChatId,
+            "sendMessage",
+            (client, cancellationToken) => client.SendMessage(ChatId, "hi", cancellationToken: cancellationToken),
+            stop ?? TestContext.Current.CancellationToken);
 
     private static void AssertNoToken(params string?[] texts)
     {

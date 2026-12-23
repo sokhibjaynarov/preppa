@@ -1,17 +1,26 @@
 import { useState } from 'react'
-import type { Group, Menu, MenuItem } from '../../api/types.ts'
+import type * as Api from '../../api/contract.generated.ts'
+import type { Dish, DishSet, Group, Menu, MenuItem } from '../../api/types.ts'
 import { date, money, tashkentInstant, time } from '../../format.ts'
 import { listClass } from '../../ui/helpers.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { StatusPill } from '../../ui/display.tsx'
 import { componentsText } from '../../ui/sets.ts'
-import { Button, Check, Confirm, Empty, ErrorText, Field, InlineRow, Loading, Screen, Section, Select } from '../../ui/ui.tsx'
+import { Button, Check, Confirm, Empty, ErrorText, Field, InlineRow, LoadError, Loading, Screen, Section, Select } from '../../ui/ui.tsx'
+import { numberProblem, textProblem } from '../../ui/checks.ts'
+import { fieldRefusal } from '../../ui/fieldRefusal.ts'
+import { useFormCheck } from '../../ui/formCheck.ts'
 import { toNumber } from '../../ui/helpers.ts'
-import { keys, useDishes, useGroups, useMenu, useSave, useSets } from '../queries.ts'
+import { useNow } from '../../ui/useNow.ts'
+import { limits } from '../limits.ts'
+import { keys, lastError, useDishes, useGroups, useMenu, useSave, useSets } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
 const postable = (group: Group) => group.linked && (group.botStatus === 'member' || group.botStatus === 'administrator')
+
+/** The refusals that say the menu is not what this screen shows any more: it is read again. */
+const oldMenu = { staleOn: ['menu_already_published', 'not_open', 'menu_closed', 'limit_below_sold', 'dish_on_menu', 'set_on_menu', 'post_not_failed'] }
 
 /** Publishing a draft: groups (copied ones pre-ticked), now or at a time on the menu's day. */
 function PublishSection({ menu, preselected }: { menu: Menu; preselected?: number[] }) {
@@ -22,19 +31,29 @@ function PublishSection({ menu, preselected }: { menu: Menu; preselected?: numbe
   const selected = chosen ?? available.map((group) => group.id)
   const [later, setLater] = useState(false)
   const [at, setAt] = useState('08:00')
+  const now = useNow()
   const publish = useSave(
     () =>
       api.post<Menu>(`/api/cook/menus/${menu.id}/publish`, {
         groupIds: available.map((group) => group.id).filter((id) => selected.includes(id)),
         publishAt: later ? tashkentInstant(menu.date, at) : null,
-      }),
+      } satisfies Api.PublishMenuRequest),
     [keys.menu(menu.id), keys.menus, keys.today, keys.start],
+    undefined,
+    oldMenu,
   )
-  const native = useMainButton({ text: t('publish'), onClick: () => publish.mutate(undefined), loading: publish.isPending })
+  // The API publishes a menu whose time has passed at once, and a post in a group cannot be taken back.
+  const passed = Date.parse(tashkentInstant(menu.date, at)) <= now
+  const check = useFormCheck<HTMLDivElement>({ at: later ? (textProblem(at) ?? (passed ? t('publishAtPassed') : null)) : null })
+  // Posts are made at the publish: without the groups it would go to nobody, so it waits for them.
+  const loaded = groups.data !== undefined
+  const submit = check.checked(() => publish.mutate(undefined))
+  const native = useMainButton({ text: t('publish'), onClick: () => loaded && submit(), enabled: loaded, loading: publish.isPending })
 
   return (
     <Section title={t('groupsTitle')}>
       {groups.isPending && <Loading />}
+      {!loaded && <ErrorText error={groups.error} onRetry={() => void groups.refetch()} />}
       {groups.data && available.length === 0 && <Empty text={t('noGroups')} />}
       {available.map((group) => (
         <Check
@@ -44,6 +63,7 @@ function PublishSection({ menu, preselected }: { menu: Menu; preselected?: numbe
           onChange={(checked) => setChosen(checked ? [...selected, group.id] : selected.filter((id) => id !== group.id))}
         />
       ))}
+      {available.length > 0 && !available.some((group) => selected.includes(group.id)) && <p className="mb-3 text-sm font-semibold text-warning">{t('noGroupChosen')}</p>}
       <fieldset className="mb-3 grid gap-1">
         <legend className="mb-1 text-sm text-tg-hint">{t('publish')}</legend>
         <label className="flex min-h-11 items-center gap-3">
@@ -55,10 +75,12 @@ function PublishSection({ menu, preselected }: { menu: Menu; preselected?: numbe
           <span>{t('publishLater')}</span>
         </label>
       </fieldset>
-      {later && <Field label={t('publishAt')} type="time" value={at} onChange={(event) => setAt(event.target.value)} />}
+      <div ref={check.form}>
+        {later && <Field label={t('publishAt')} type="time" value={at} onChange={(event) => setAt(event.target.value)} error={check.problem('at')} />}
+      </div>
       <ErrorText error={publish.error} />
       {!native && (
-        <Button variant="primary" onClick={() => publish.mutate(undefined)} busy={publish.isPending}>
+        <Button variant="primary" onClick={submit} disabled={!loaded} busy={publish.isPending}>
           {t('publish')}
         </Button>
       )}
@@ -70,16 +92,25 @@ function ItemRow({ menu, item }: { menu: Menu; item: MenuItem }) {
   const api = useApi()
   const dishes = useDishes()
   const [limit, setLimit] = useState(item.portionLimit?.toString() ?? '')
-  const patch = useSave((body: Record<string, unknown>) => api.patch(`/api/cook/menus/${menu.id}/items/${item.id}`, body), [keys.menu(menu.id), keys.today])
+  const patch = useSave((body: Api.MenuItemPatch) => api.patch(`/api/cook/menus/${menu.id}/items/${item.id}`, body), [keys.menu(menu.id), keys.today], undefined, {
+    ...oldMenu,
+    isDone: ({ soldOut, unlimited, portionLimit }) => item.soldOut === (soldOut ?? item.soldOut) && item.portionLimit === (unlimited ? null : (portionLimit ?? item.portionLimit)),
+  })
   // "Aralash": a hidden pool row goes on sale alone; the API turns the same row listed, keeping its pool.
   const sellAlone = useSave(
     () => {
       const dish = (dishes.data ?? []).find((candidate) => candidate.id === item.dishId)
-      return api.post(`/api/cook/menus/${menu.id}/items`, { dishId: item.dishId, price: dish?.price ?? item.price, portionLimit: item.portionLimit })
+      return api.post(`/api/cook/menus/${menu.id}/items`, { dishId: item.dishId, price: dish?.price ?? item.price, portionLimit: item.portionLimit } satisfies Api.MenuItemRequest)
     },
     [keys.menu(menu.id), keys.today],
+    undefined,
+    oldMenu,
   )
-  const live = menu.status !== 'draft'
+  // A draft is changed in its form, a menu that takes no more orders not at all (`menu_closed`).
+  const live = menu.status === 'scheduled' || menu.status === 'open'
+  const check = useFormCheck<HTMLLIElement>({ limit: numberProblem(toNumber(limit), { min: 1, max: limits.portions }) }, patch.error)
+  const refused = fieldRefusal(patch.error)
+  const saveLimit = check.checked(() => patch.mutate(toNumber(limit) === null ? { unlimited: true } : { portionLimit: toNumber(limit) }))
   const hidden = item.kind === 'dish' && !item.listed
   const sold =
     item.portionLimit === null
@@ -89,10 +120,10 @@ function ItemRow({ menu, item }: { menu: Menu; item: MenuItem }) {
     item.soldOutReason && item.soldOutReason !== 'set' && item.soldOutReason !== item.name ? t('soldOutBecause', { name: item.soldOutReason }) : null
 
   return (
-    <li aria-label={item.name}>
+    <li ref={check.form} aria-label={item.name}>
       <div className="grid min-w-0 flex-1 gap-1">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <strong className="min-w-0 break-words">
+          <strong className="min-w-0">
             {item.name}
             {item.kind === 'set' && (
               <>
@@ -113,24 +144,21 @@ function ItemRow({ menu, item }: { menu: Menu; item: MenuItem }) {
         {!hidden && item.bonuses && item.bonuses.length > 0 && (
           <small className="text-[13px] font-semibold text-success">+ {item.bonuses.map((bonus) => bonus.name).join(', ')}</small>
         )}
-        <small className="text-[13px] text-tg-hint">{sold}</small>
+        <small className="text-[13px]">{sold}</small>
         {item.remaining !== null && item.remaining !== undefined && item.remaining > 0 && item.kind === 'set' && (
-          <small className="text-[13px] text-tg-hint">{t('setRemaining', { count: String(item.remaining) })}</small>
+          <small className="text-[13px]">{t('setRemaining', { count: String(item.remaining) })}</small>
         )}
         {reason && <small className="text-[13px] font-semibold text-warning">{reason}</small>}
         {live && (
           <>
             <InlineRow
               action={
-                <Button
-                  onClick={() => patch.mutate(toNumber(limit) === null ? { unlimited: true } : { portionLimit: toNumber(limit) })}
-                  busy={patch.isPending}
-                >
+                <Button onClick={saveLimit} busy={patch.isPending}>
                   {t('save')}
                 </Button>
               }
             >
-              <Field flush label={t('itemLimit')} placeholder={t('limitHint')} inputMode="numeric" value={limit} onChange={(event) => setLimit(event.target.value)} />
+              <Field flush label={t('itemLimit')} placeholder={t('limitHint')} inputMode="numeric" value={limit} onChange={(event) => setLimit(event.target.value)} error={check.problem('limit') ?? refused('portionLimit')} />
             </InlineRow>
             <Check label={t('soldOutShort')} ariaLabel={t('soldOutLabel', { name: item.name })} checked={item.soldOut} onChange={(soldOut) => patch.mutate({ soldOut })} />
             {hidden && menu.sellMode === 'mixed' && (
@@ -140,7 +168,7 @@ function ItemRow({ menu, item }: { menu: Menu; item: MenuItem }) {
             )}
           </>
         )}
-        <ErrorText error={patch.error ?? sellAlone.error} />
+        <ErrorText error={lastError(patch, sellAlone)} />
       </div>
     </li>
   )
@@ -151,21 +179,22 @@ function AddItem({ menu }: { menu: Menu }) {
   const dishes = useDishes()
   const options = (dishes.data ?? []).filter((dish) => !menu.items.some((item) => item.kind === 'dish' && item.dishId === dish.id))
   const [dishId, setDishId] = useState('')
+  // None once it is on the menu, also by a try whose answer was lost or from another phone.
+  const dish = options.find((candidate) => candidate.id === Number(dishId))
   const add = useSave(
-    () => {
-      const dish = options.find((candidate) => candidate.id === Number(dishId))!
-      return api.post(`/api/cook/menus/${menu.id}/items`, { dishId: dish.id, price: dish.price, portionLimit: dish.defaultLimit })
-    },
+    (chosen: Dish) => api.post(`/api/cook/menus/${menu.id}/items`, { dishId: chosen.id, price: chosen.price, portionLimit: chosen.defaultLimit } satisfies Api.MenuItemRequest),
     [keys.menu(menu.id), keys.today],
     () => setDishId(''),
+    { ...oldMenu, isDone: (chosen) => menu.items.some((item) => item.kind === 'dish' && item.dishId === chosen.id) },
   )
 
+  if (!dishes.data) return <LoadError query={dishes} />
   if (options.length === 0) return null
   return (
     <>
       <InlineRow
         action={
-          <Button onClick={() => add.mutate(undefined)} disabled={!dishId} busy={add.isPending}>
+          <Button onClick={() => dish && add.mutate(dish)} disabled={!dish} busy={add.isPending}>
             {t('addItemButton')}
           </Button>
         }
@@ -173,9 +202,9 @@ function AddItem({ menu }: { menu: Menu }) {
         <Select
           flush
           label={t('addItemLabel')}
-          value={dishId}
+          value={dish ? dishId : ''}
           onChange={(event) => setDishId(event.target.value)}
-          options={[{ value: '', label: '—' }, ...options.map((dish) => ({ value: String(dish.id), label: `${dish.name} · ${money(dish.price)}` }))]}
+          options={[{ value: '', label: '—' }, ...options.map((option) => ({ value: String(option.id), label: `${option.name} · ${money(option.price)}` }))]}
         />
       </InlineRow>
       <ErrorText error={add.error} />
@@ -189,21 +218,21 @@ function AddSet({ menu }: { menu: Menu }) {
   const sets = useSets()
   const options = (sets.data ?? []).filter((set) => !set.archived && !set.hasArchivedDish && !menu.items.some((item) => item.setId === set.id))
   const [setId, setSetId] = useState('')
+  const set = options.find((candidate) => candidate.id === Number(setId))
   const add = useSave(
-    () => {
-      const set = options.find((candidate) => candidate.id === Number(setId))!
-      return api.post(`/api/cook/menus/${menu.id}/items`, { setId: set.id, price: set.price, portionLimit: set.defaultLimit })
-    },
+    (chosen: DishSet) => api.post(`/api/cook/menus/${menu.id}/items`, { setId: chosen.id, price: chosen.price, portionLimit: chosen.defaultLimit } satisfies Api.MenuItemRequest),
     [keys.menu(menu.id), keys.today],
     () => setSetId(''),
+    { ...oldMenu, isDone: (chosen) => menu.items.some((item) => item.setId === chosen.id) },
   )
 
+  if (!sets.data) return <LoadError query={sets} />
   if (options.length === 0) return null
   return (
     <>
       <InlineRow
         action={
-          <Button onClick={() => add.mutate(undefined)} disabled={!setId} busy={add.isPending}>
+          <Button onClick={() => set && add.mutate(set)} disabled={!set} busy={add.isPending}>
             {t('addItemButton')}
           </Button>
         }
@@ -211,9 +240,9 @@ function AddSet({ menu }: { menu: Menu }) {
         <Select
           flush
           label={t('addSet')}
-          value={setId}
+          value={set ? setId : ''}
           onChange={(event) => setSetId(event.target.value)}
-          options={[{ value: '', label: '—' }, ...options.map((set) => ({ value: String(set.id), label: `${set.name} · ${money(set.price)}` }))]}
+          options={[{ value: '', label: '—' }, ...options.map((option) => ({ value: String(option.id), label: `${option.name} · ${money(option.price)}` }))]}
         />
       </InlineRow>
       <ErrorText error={add.error} />
@@ -221,29 +250,73 @@ function AddSet({ menu }: { menu: Menu }) {
   )
 }
 
+/**
+ * A published menu's groups that have no post yet: the cook ticks them and sends the menu there too (a group added since,
+ * or left out at the publish). None ticked by default: a group without a post was usually left out on purpose.
+ */
+function MoreGroups({ menu }: { menu: Menu }) {
+  const api = useApi()
+  const groups = useGroups()
+  const missing = (groups.data ?? []).filter((group) => postable(group) && !menu.posts.some((post) => post.groupId === group.id))
+  const [chosen, setChosen] = useState<number[]>([])
+  const groupIds = missing.map((group) => group.id).filter((id) => chosen.includes(id))
+  const send = useSave((ids: number[]) => api.post<Menu>(`/api/cook/menus/${menu.id}/groups`, { groupIds: ids } satisfies Api.MenuGroupsRequest), [keys.menu(menu.id)], () => setChosen([]), {
+    ...oldMenu,
+    isDone: (ids) => ids.every((id) => menu.posts.some((post) => post.groupId === id)),
+  })
+
+  if (!groups.data) return <ErrorText error={groups.error} onRetry={() => void groups.refetch()} />
+  if (missing.length === 0) return <ErrorText error={send.error} />
+  return (
+    <div className="mt-2">
+      <p className="text-sm text-tg-hint">{t('moreGroups')}</p>
+      {missing.map((group) => (
+        <Check
+          key={group.id}
+          label={group.title}
+          checked={chosen.includes(group.id)}
+          onChange={(checked) => setChosen(checked ? [...chosen, group.id] : chosen.filter((id) => id !== group.id))}
+        />
+      ))}
+      <ErrorText error={send.error} />
+      <Button onClick={() => send.mutate(groupIds)} disabled={groupIds.length === 0} busy={send.isPending}>
+        {t('postToGroups')}
+      </Button>
+    </div>
+  )
+}
+
 function Posts({ menu }: { menu: Menu }) {
   const api = useApi()
-  const retry = useSave((groupId: number) => api.post(`/api/cook/menus/${menu.id}/posts/${groupId}/retry`), [keys.menu(menu.id)])
-  if (menu.posts.length === 0) return null
+  const retry = useSave((groupId: number) => api.post(`/api/cook/menus/${menu.id}/posts/${groupId}/retry`), [keys.menu(menu.id)], undefined, {
+    ...oldMenu,
+    isDone: (groupId) => menu.posts.some((post) => post.groupId === groupId && post.status !== 'failed'),
+  })
+  // Only a menu that is, or will be, taking orders goes to another group (the server says `menu_closed` otherwise).
+  const takesGroups = menu.status === 'open' || menu.status === 'scheduled'
+  if (menu.posts.length === 0 && !takesGroups) return null
 
   return (
     <Section title={t('postsTitle')}>
-      <ul className={listClass}>
-        {menu.posts.map((post) => (
-          <li key={post.groupId}>
-            <span>
-              {post.title} · {t(`post_${post.status}`)}
-              {post.error && <small className="text-[13px] text-tg-hint"> ({post.error})</small>}
-            </span>
-            {post.status === 'failed' && (
-              <Button onClick={() => retry.mutate(post.groupId)} busy={retry.isPending}>
-                {t('retryPost')}
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
+      {menu.posts.length > 0 && (
+        <ul className={listClass}>
+          {menu.posts.map((post) => (
+            <li key={post.groupId}>
+              <span>
+                {post.title} · {t(`post_${post.status}`)}
+                {post.reason && <small className="text-[13px]"> ({t(`postReason_${post.reason}`)})</small>}
+              </span>
+              {post.status === 'failed' && (
+                <Button onClick={() => retry.mutate(post.groupId)} busy={retry.isPending}>
+                  {t('retryPost')}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       <ErrorText error={retry.error} />
+      {takesGroups && <MoreGroups menu={menu} />}
     </Section>
   )
 }
@@ -253,17 +326,18 @@ function AcceptanceSection({ menu }: { menu: Menu }) {
   const api = useApi()
   // The menus list shows the state and deadline too.
   const invalidates = [keys.today, keys.menus, keys.menu(menu.id), keys.summary(menu.id)]
-  const extend = useSave(() => api.post(`/api/cook/menus/${menu.id}/extend-deadline`), invalidates)
-  const closeNow = useSave(() => api.post(`/api/cook/menus/${menu.id}/close-now`), invalidates)
+  // Every call adds 15 minutes: done once the deadline is not the one the button was pressed at.
+  const extend = useSave<string, unknown>(() => api.post(`/api/cook/menus/${menu.id}/extend-deadline`), invalidates, undefined, { ...oldMenu, isDone: (deadlineAt) => menu.deadlineAt !== deadlineAt })
+  const closeNow = useSave(() => api.post(`/api/cook/menus/${menu.id}/close-now`), invalidates, undefined, oldMenu)
   return (
     <Section title={t('acceptanceTitle')} labelled>
       <div className="grid gap-2">
-        <Button variant="soft" block onClick={() => extend.mutate(undefined)} busy={extend.isPending}>
+        <Button variant="soft" block onClick={() => extend.mutate(menu.deadlineAt)} busy={extend.isPending}>
           {t('extendDeadlineLong')}
         </Button>
         <Confirm label={t('closeNow')} confirmLabel={t('closeNowConfirm')} hint={t('closeNowHint')} onConfirm={() => closeNow.mutate(undefined)} busy={closeNow.isPending} />
       </div>
-      <ErrorText error={extend.error ?? closeNow.error} />
+      <ErrorText error={lastError(extend, closeNow)} />
     </Section>
   )
 }
@@ -291,7 +365,8 @@ export function MenuScreen({ id, groupIds }: { id: number; groupIds?: number[] }
     <Screen
       title={t('menuTitle', { date: date(data.date) })}
       actions={
-        draft ? (
+        // A scheduled menu has no orders yet: what the cook needs there is the edit (its opening time stays).
+        draft || data.status === 'scheduled' ? (
           <Button onClick={() => navigation.push({ name: 'menu-edit', id: data.id })}>{t('editMenu')}</Button>
         ) : (
           <Button onClick={() => navigation.push({ name: 'orders', menuId: data.id })}>{t('menuOrders')}</Button>
@@ -302,7 +377,7 @@ export function MenuScreen({ id, groupIds }: { id: number; groupIds?: number[] }
         <p>{t(`status_${data.status}`)}</p>
         <p>
           {t('deadline')}: {time(data.deadlineAt)}
-          {data.deliveryFrom && data.deliveryTo && ` · ${t('deliveryFrom')}: ${time(data.deliveryFrom)}–${time(data.deliveryTo)}`}
+          {data.deliveryFrom && data.deliveryTo && ` · ${t('custDelivery', { from: time(data.deliveryFrom), to: time(data.deliveryTo) })}`}
         </p>
         {data.sellMode !== 'separate' && <p>{t('modeLine', { mode: t(`mode_${data.sellMode}`) })}</p>}
         {data.status === 'scheduled' && data.publishAt && <p>{t('scheduledFor', { time: time(data.publishAt) })}</p>}
@@ -342,7 +417,7 @@ export function MenuScreen({ id, groupIds }: { id: number; groupIds?: number[] }
         <Section>
           <div role="alert" className="rounded-control bg-warning/15 px-4 py-3">
             <b className="block">{t('draftNoItemsTitle')}</b>
-            <p className="mt-1 text-sm text-tg-hint">{t(empty ? 'draftNoItemsHint' : 'draftArchivedItemsHint')}</p>
+            <p className="mt-1 text-sm">{t(empty ? 'draftNoItemsHint' : 'draftArchivedItemsHint')}</p>
           </div>
         </Section>
       )}

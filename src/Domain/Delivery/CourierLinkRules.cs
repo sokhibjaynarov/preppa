@@ -1,4 +1,5 @@
 using System.Buffers.Text;
+using System.Linq.Expressions;
 using System.Security.Cryptography;
 using Preppa.Domain.Orders;
 
@@ -28,6 +29,18 @@ public static class CourierLinkRules
     public const int MaxNameLength = 60;
 
     public static readonly TimeSpan Lifetime = TimeSpan.FromHours(24);
+
+    /// <summary>
+    /// An order that rides with a courier: a live delivery to an address. Taxi and pickup orders never do (19-qadam). The one
+    /// rule for the addresses a link takes, their orders and their cash; an expression, so queries use it too.
+    /// </summary>
+    public static readonly Expression<Func<Order, bool>> ByCourier = order =>
+        order.Status != OrderStatus.Cancelled && order.Fulfillment == OrderFulfillment.Delivery && order.AddressId != null;
+
+    private static readonly Func<Order, bool> ByCourierInMemory = ByCourier.Compile();
+
+    /// <inheritdoc cref="ByCourier"/>
+    public static bool GoesByCourier(Order order) => ByCourierInMemory(order);
 
     /// <summary>24 random bytes as base64url: 32 characters, 192 bits.</summary>
     public static string NewToken() => Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(24));

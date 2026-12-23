@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const bot = process.env.PUBLIC_PLATFORM_BOT_USERNAME?.trim().replace(/^@/, '')
 if (!bot) {
@@ -161,7 +161,7 @@ test.describe('sticky CTA', () => {
 
     // Past the final block, in the footer, it stays away: it would cover the footer's last lines.
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
-    await expect(page.getByRole('contentinfo').getByText('© 2026 Preppa · Toshkent')).toBeInViewport()
+    await expect(page.getByRole('contentinfo').getByText(/^© \d{4} Preppa · Toshkent$/)).toBeInViewport()
     await expect(bar).not.toHaveClass(/is-on/)
 
     await page.evaluate(() => window.scrollTo(0, 0))
@@ -506,6 +506,38 @@ test.describe('floating header at 1440 px', () => {
   })
 })
 
+/** The element is what a tap in its middle meets: nothing lies over it. */
+const onTop = (element: Locator) =>
+  element.evaluate((el) => {
+    const box = el.getBoundingClientRect()
+    return el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
+  })
+
+for (const width of [360, 1440]) {
+  test(`the first Tab shows the link to the content over the floating header at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    for (const path of ['/', '/ru/', '/en/']) {
+      await page.goto(path)
+      await page.keyboard.press('Tab')
+      const link = page.locator('.skip-link')
+      await expect(link).toBeFocused()
+      expect(await onTop(link), path).toBe(true)
+    }
+  })
+}
+
+test('the FAQ title stays below the floating header while its questions scroll by (desktop)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  // The middle of the questions at the top of the screen: the title sticks.
+  await page.locator('.faq').evaluate((faq) => {
+    const box = faq.getBoundingClientRect()
+    window.scrollTo({ top: window.scrollY + box.top + box.height / 3, behavior: 'instant' })
+  })
+  const pill = (await page.locator('.hdr__pill').boundingBox())!
+  await expect.poll(async () => (await page.locator('#faq-title').boundingBox())!.y).toBeGreaterThanOrEqual(pill.y + pill.height)
+})
+
 test.describe('header menu at 360 px', () => {
   test.use({ viewport: { width: 360, height: 800 } })
 
@@ -550,9 +582,10 @@ for (const { lang, path } of pages) {
       .getByRole('link')
       .evaluateAll((list) => list.map((link) => [link.getAttribute('href'), link.getAttribute('hreflang'), link.getAttribute('lang'), link.getAttribute('aria-label')]))
     const all = [
-      ['/', 'uz', 'uz', 'Oʻzbekcha'],
-      ['/ru/', 'ru', 'ru', 'Русский'],
-      ['/en/', 'en', 'en', 'English'],
+      // The accessible name starts with the visible "UZ", so voice control finds the link by what is on screen.
+      ['/', 'uz', 'uz', 'UZ, Oʻzbekcha'],
+      ['/ru/', 'ru', 'ru', 'RU, Русский'],
+      ['/en/', 'en', 'en', 'EN, English'],
     ]
     expect(links).toEqual(all.filter(([, code]) => code !== lang))
   })
@@ -560,18 +593,18 @@ for (const { lang, path } of pages) {
 
 test('the language switcher goes / → /ru/ → /en/ → /', async ({ page }) => {
   await page.goto('/')
-  const toRussian = page.getByRole('banner').getByRole('link', { name: 'Русский', exact: true })
+  const toRussian = page.getByRole('banner').getByRole('link', { name: 'RU, Русский', exact: true })
   await expect(toRussian).toHaveAttribute('hreflang', 'ru')
   await expect(toRussian).toHaveAttribute('lang', 'ru')
   await toRussian.click()
   await expect(page).toHaveURL((url) => url.pathname === '/ru/')
   await expect(page.locator('html')).toHaveAttribute('lang', 'ru')
 
-  await page.getByRole('banner').getByRole('link', { name: 'English', exact: true }).click()
+  await page.getByRole('banner').getByRole('link', { name: 'EN, English', exact: true }).click()
   await expect(page).toHaveURL((url) => url.pathname === '/en/')
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
 
-  const toUzbek = page.getByRole('banner').getByRole('link', { name: 'Oʻzbekcha', exact: true })
+  const toUzbek = page.getByRole('banner').getByRole('link', { name: 'UZ, Oʻzbekcha', exact: true })
   await expect(toUzbek).toHaveAttribute('hreflang', 'uz')
   await expect(toUzbek).toHaveAttribute('lang', 'uz')
   await toUzbek.click()
@@ -726,3 +759,96 @@ test('/en/: the FAQ price answer comes from the shared config, in UZS with en-US
   const answer = page.locator('#savollar details').first().locator('p')
   await expect(answer).toHaveText(price ? `The trial is free. After that, ${shown} UZS a month.` : 'The trial is free.')
 })
+
+/** Every focusable element's focus ring against what is behind it, lightest case first (a translucent overlay over white). */
+async function weakFocusRings(page: Page): Promise<string[]> {
+  const targets = page.locator('a[href]:visible, button:visible, summary:visible')
+  const weak: string[] = []
+  for (let i = 0; i < (await targets.count()); i++) {
+    const target = targets.nth(i)
+    await target.focus()
+    const result = await target.evaluate((element) => {
+      const parse = (color: string) => (color.match(/[\d.]+/g) ?? []).map(Number)
+      const luminance = (rgb: number[]) =>
+        rgb.slice(0, 3).reduce((sum, value, index) => {
+          const c = value / 255
+          return sum + [0.2126, 0.7152, 0.0722][index]! * (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+        }, 0)
+      let behind = [255, 255, 255]
+      for (let node = element.parentElement; node; node = node.parentElement) {
+        const style = getComputedStyle(node)
+        // A gradient over a photo: its lightest stop, composed over white.
+        const stops = style.backgroundImage.startsWith('linear-gradient') ? (style.backgroundImage.match(/rgba?\([^)]*\)/g) ?? []) : []
+        const color = stops[0] ?? style.backgroundColor
+        const [r = 0, g = 0, b = 0, a = 1] = parse(color)
+        if (a < 0.5) continue
+        behind = [r, g, b].map((value) => value * a + 255 * (1 - a))
+        break
+      }
+      const ring = getComputedStyle(element)
+      const [one, two] = [luminance(parse(ring.outlineColor)), luminance(behind)].sort((x, y) => y - x) as [number, number]
+      return { ratio: (one + 0.05) / (two + 0.05), style: ring.outlineStyle, text: element.textContent?.trim().slice(0, 30) }
+    })
+    if (result.style === 'none' || result.ratio < 3.5) weak.push(`"${result.text}" ${result.ratio.toFixed(2)}:1 ${result.style}`)
+  }
+  return weak
+}
+
+// The brand red on the dark blocks is only about 3:1; there the ring is light. 3.5 leaves a margin above the 3:1 minimum.
+test('every focus ring stands out clearly from its block', async ({ page }) => {
+  await page.goto('/')
+  await page.keyboard.press('Tab') // keyboard focus from here on, so :focus-visible applies
+  expect(await weakFocusRings(page)).toEqual([])
+})
+
+// The documents are built only with PUBLIC_LEGAL_OPERATOR (export it for the build and for this run).
+const published = Boolean(process.env.PUBLIC_LEGAL_OPERATOR?.trim())
+const documentPaths = ['', '/ru', '/en'].flatMap((folder) => [`${folder}/privacy/`, `${folder}/terms/`])
+const sitePaths = [...pages.map(({ path }) => path), ...(published ? documentPaths : [])]
+
+for (const path of sitePaths) {
+  test(`${path}: no sideways scroll from 360 to 1280 px, and a clean console`, async ({ page }) => {
+    const problems: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'error' || message.type() === 'warning') problems.push(message.text())
+    })
+    page.on('pageerror', (error) => problems.push(String(error)))
+    for (const width of [360, 390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 800 })
+      const response = await page.goto(path)
+      expect(response?.status()).toBe(200)
+      await page.waitForLoadState('load')
+      await hasNoHorizontalScroll(page)
+    }
+    expect(problems).toEqual([])
+  })
+}
+
+if (published) {
+  for (const path of documentPaths) {
+    test(`${path}: one h1, the operator, 44 px targets and clear focus rings`, async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 800 })
+      await page.goto(path)
+      await expect(page.locator('h1')).toHaveCount(1)
+      await expect(page.getByRole('main')).toContainText(process.env.PUBLIC_LEGAL_OPERATOR!.trim())
+      const { tooSmall } = await targetsUnder44(page)
+      expect(tooSmall, `targets under 44×44: ${tooSmall.join(', ')}`).toEqual([])
+      await page.keyboard.press('Tab')
+      expect(await weakFocusRings(page)).toEqual([])
+    })
+  }
+
+  test('a document leads back to the sections and to the same document in another language', async ({ page }) => {
+    await page.goto('/privacy/')
+    await page.getByRole('banner').getByRole('link', { name: 'RU, Русский', exact: true }).click()
+    await expect(page).toHaveURL((url) => url.pathname === '/ru/privacy/')
+    await page.getByRole('contentinfo').getByRole('link', { name: 'Условия для поваров' }).click()
+    await expect(page).toHaveURL((url) => url.pathname === '/ru/terms/')
+    await page.getByRole('contentinfo').getByRole('link', { name: 'Цена', exact: true }).click()
+    await expect(page).toHaveURL((url) => url.pathname === '/ru/' && url.hash === '#narx')
+  })
+} else {
+  test('the documents are not there until the operator is set', async ({ page }) => {
+    for (const path of documentPaths) expect((await page.request.get(path)).status(), path).toBe(404)
+  })
+}

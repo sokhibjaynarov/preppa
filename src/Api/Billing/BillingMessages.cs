@@ -9,7 +9,7 @@ using Preppa.Infrastructure.Persistence;
 namespace Preppa.Api.Billing;
 
 /// <summary>
-/// The billing texts of the platform bot (step 11; seeded in the <c>Billing</c> migration, uz and ru): the invoice with
+/// The billing texts of the platform bot (step 11; standard texts in <c>DefaultTemplates</c>): the invoice with
 /// what its amount is made of and the platform card, the owner's reminder, "to'lov qabul qilindi", "muddati o'tdi",
 /// past_due. Money as "35 000" ("35,000" in English), dates <c>dd.MM.yyyy</c> in Tashkent, the period "01.11.2026 – 30.11.2026". Without a
 /// platform card the support contact stands in its place. With payment apps on (step 19c) the "please pay" texts add
@@ -58,7 +58,7 @@ public sealed class BillingMessages(BotTexts texts, SupportContact support, Prep
         var card = BillingSettings.CardLine(await BillingSettings.PaymentDetailsJsonAsync(db, cancellationToken)) is { } line
             ? await texts.GetAsync("bot.invoice.card", language, null, cancellationToken, ("card", line))
             : await texts.GetAsync("bot.invoice.no_card", language, null, cancellationToken, ("support", await support.GetAsync(cancellationToken)));
-        if (online.IsEnabled)
+        if (online.IsEnabledFor(invoice.CookId))
         {
             card += await texts.GetAsync("bot.invoice.apps", language, null, cancellationToken);
         }

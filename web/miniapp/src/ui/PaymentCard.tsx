@@ -27,7 +27,7 @@ export function CardField({ label, value, onChange, error }: { label: string; va
         aria-describedby={`${id}-hint`}
         onChange={(event) => onChange(cardDigits(event.target.value))}
       />
-      <small id={`${id}-hint`} className={error ? 'text-sm text-tg-danger' : 'text-sm text-tg-hint'}>
+      <small id={`${id}-hint`} className={error ? 'text-sm text-tg-danger-ink' : 'text-sm text-tg-hint'}>
         {error ?? t('cardNumberHint')}
       </small>
     </div>
@@ -40,9 +40,9 @@ export function CardDetails({ card }: { card: PaymentCard }) {
   return (
     <div className="mt-3">
       <p className="mb-1 text-sm text-tg-hint">{t('cookCardTitle')}</p>
-      <p className="text-[22px] leading-tight font-extrabold tracking-wide break-words tabular-nums">{formatCard(card.number)}</p>
+      <p className="text-[22px] leading-tight font-extrabold tracking-wide tabular-nums">{formatCard(card.number)}</p>
       {(card.holder || card.bank) && (
-        <p className="mt-1 font-semibold break-words">
+        <p className="mt-1 font-semibold">
           {card.holder}
           {card.holder && card.bank && <span className="font-normal text-tg-hint"> · </span>}
           {card.bank && <span className="font-normal text-tg-hint">{card.bank}</span>}

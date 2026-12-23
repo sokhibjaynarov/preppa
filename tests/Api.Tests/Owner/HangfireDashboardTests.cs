@@ -103,7 +103,18 @@ public sealed class HangfireDashboardTests(ApiPostgresFixture fixture)
             request.Headers.Add("Cookie", cookie);
             using var response = await browser.SendAsync(request, Ct);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            Assert.Contains("Preppa jobs", await response.Content.ReadAsStringAsync(Ct));
+            Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+            var html = await response.Content.ReadAsStringAsync(Ct);
+            Assert.Contains("Preppa jobs", html);
+
+            // Hangfire's own script and style files carry a version in their name and a year of Expires: they stay cached.
+            var script = System.Text.RegularExpressions.Regex.Match(html, "src=\"(/api/admin/hangfire/js[^\"]*)\"").Groups[1].Value;
+            using var fileRequest = new HttpRequestMessage(HttpMethod.Get, script);
+            fileRequest.Headers.Add("Cookie", cookie);
+            using var file = await browser.SendAsync(fileRequest, Ct);
+            Assert.Equal(HttpStatusCode.OK, file.StatusCode);
+            Assert.True(file.Content.Headers.Expires > DateTimeOffset.UtcNow.AddDays(300), $"{script}: {file.Content.Headers.Expires}");
+            Assert.Null(file.Headers.CacheControl);
         }
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await browser.GetAsync(HangfireDashboard.Path, Ct)).StatusCode);

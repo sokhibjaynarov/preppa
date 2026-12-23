@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Preppa.Domain.Finance;
 using Preppa.Domain.Menus;
 using Preppa.Domain.Orders;
+using Preppa.Infrastructure.Audit;
 using Preppa.Infrastructure.Orders;
 
 namespace Preppa.Infrastructure.Tests.Orders;
@@ -133,7 +134,7 @@ public sealed class OrderServiceSetsTests(PostgresFixture fixture)
 
         await using (var db = fixture.CreateContext(seed.CookId))
         {
-            Assert.Null((await new OrderService(db, _clock).CancelAsync(placed.Order!.Id, Ct)).Error);
+            Assert.Null((await new OrderCancellation(db, _clock).CancelAsync(placed.Order!.Id, Ct)).Error);
         }
 
         Assert.Equal((0, 0, 0, 0, 0), await SoldAsync(seed, sets.LunchRowId, sets.BigRowId, seed.PlovItemId, sets.BreadRowId, seed.SaladItemId));
@@ -166,7 +167,7 @@ public sealed class OrderServiceSetsTests(PostgresFixture fixture)
         {
             var charge = await db.LedgerEntries.SingleAsync(entry => entry.OrderId == order.Id, Ct);
             Assert.Equal((LedgerEntryType.OrderCharge, -(SetSeed.Lunch + 5_000)), (charge.Type, charge.Amount));
-            var service = new OrderService(db, _clock);
+            var service = new OrderChanges(db, _clock);
             Assert.Null((await service.ChangeAsync(
                 order.Id, new ChangeOrderRequest(seed.AddressId, [new(sets.LunchRowId, 2)], OrderPaymentMethod.Cash, null), Ct,
                 allowClosedMenu: true, actorUserId: seed.OwnerUserId)).Error);
@@ -176,11 +177,85 @@ public sealed class OrderServiceSetsTests(PostgresFixture fixture)
         await using (var db = fixture.CreateContext(seed.CookId))
         {
             Assert.Equal(-(2 * SetSeed.Lunch + 5_000), await db.LedgerEntries.Where(entry => entry.OrderId == order.Id).SumAsync(entry => entry.Amount, Ct));
-            var refused = await new OrderService(db, _clock).ChangeAsync(
+            var refused = await new OrderChanges(db, _clock).ChangeAsync(
                 order.Id, new ChangeOrderRequest(seed.AddressId, [new(sets.LunchRowId, 3)], OrderPaymentMethod.Cash, null), Ct,
                 allowClosedMenu: true, actorUserId: seed.OwnerUserId);
             Assert.Equal(OrderError.SoldOut, refused.Error);
         }
+    }
+
+    /// <summary>The <c>mixed</c> menu where plov is sold only inside sets (<c>listed = false</c>): the same pool.</summary>
+    [Fact]
+    public async Task Mixed_PlovOnlyInsideSets_TwoSetsShare20_The21stIsRefused_NothingMoves()
+    {
+        var (seed, sets) = await SeedAsync(MenuSellMode.Mixed, plovLimit: 20, customers: 3);
+        await using (var db = fixture.CreateContext(seed.CookId))
+        {
+            await db.DailyMenuItems.Where(item => item.Id == seed.PlovItemId).ExecuteUpdateAsync(set => set.SetProperty(item => item.Listed, false), Ct);
+        }
+
+        Assert.Equal(OrderError.ItemNotOnMenu, (await PlaceAsync(seed, seed.Customers[2], (seed.PlovItemId, 1))).Error);
+        Assert.Null((await PlaceAsync(seed, seed.Customers[0], (sets.LunchRowId, 10))).Error);
+        Assert.Null((await PlaceAsync(seed, seed.Customers[1], (sets.BigRowId, 5))).Error); // 2 plov each
+        var refused = await PlaceAsync(seed, seed.Customers[2], (sets.LunchRowId, 1));
+
+        Assert.Equal(OrderError.SoldOut, refused.Error);
+        Assert.Equal([new SoldOutLine(sets.LunchRowId, "Plov")], refused.SoldOutLines);
+        Assert.Equal((10, 5, 20, 20, 5), await SoldAsync(seed, sets.LunchRowId, sets.BigRowId, seed.PlovItemId, sets.BreadRowId, seed.SaladItemId));
+        Assert.Equal(2, await OrderCountAsync(seed));
+    }
+
+    [Fact]
+    public async Task AfterClose_PaidSetOrder_ShrinkRefunds_GrowIsUnpaid_CancelReversesAndReleases()
+    {
+        const long fee = 5_000;
+        var (seed, sets) = await SeedAsync(MenuSellMode.Mixed, plovLimit: 10);
+        var order = (await PlaceAsync(seed, seed.Customers[0], (sets.LunchRowId, 2))).Order!.Id;
+        await CloseAsync(seed);
+        await using (var db = fixture.CreateContext(seed.CookId))
+        {
+            Assert.Equal([order], (await new OrderPayments(db, _clock).MarkOrderPaidAsync(order, PaymentMethod.Cash, AuditActor.Cook(seed.OwnerUserId), Ct)).PaidOrderIds);
+        }
+
+        var shrunk = await ChangeClosedAsync(seed, order, (sets.LunchRowId, 1));
+
+        Assert.Equal((null, SetSeed.Lunch), (shrunk.Error, shrunk.Refunded));
+        await AssertMoneyAsync(seed, order, PaidStatus.Paid, paid: SetSeed.Lunch + fee, unpaid: 0);
+        Assert.Equal((1, 1, 2), await SoldAsync(seed, sets.LunchRowId, seed.PlovItemId, sets.BreadRowId));
+
+        Assert.Null((await ChangeClosedAsync(seed, order, (sets.LunchRowId, 3))).Error);
+        await AssertMoneyAsync(seed, order, PaidStatus.Unpaid, paid: SetSeed.Lunch + fee, unpaid: 2 * SetSeed.Lunch);
+
+        await using (var db = fixture.CreateContext(seed.CookId))
+        {
+            var cancelled = await new OrderCancellation(db, _clock).CancelAsync(order, Ct, allowClosedMenu: true, actorUserId: seed.OwnerUserId);
+            Assert.Equal((null, SetSeed.Lunch + fee), (cancelled.Error, cancelled.Refunded));
+        }
+
+        await AssertMoneyAsync(seed, order, PaidStatus.Unpaid, paid: 0, unpaid: 0);
+        await using (var db = fixture.CreateContext(seed.CookId))
+        {
+            Assert.Equal(0, await db.LedgerEntries.Where(entry => entry.OrderId == order).SumAsync(entry => entry.Amount, Ct));
+        }
+
+        Assert.Equal((0, 0, 0), await SoldAsync(seed, sets.LunchRowId, seed.PlovItemId, sets.BreadRowId));
+    }
+
+    [Fact]
+    public async Task CloseRunTwice_SetOrders_OneChargeEachByTotal()
+    {
+        var (seed, sets) = await SeedAsync(MenuSellMode.Mixed, plovLimit: null, customers: 2);
+        var first = (await PlaceAsync(seed, seed.Customers[0], (sets.LunchRowId, 2))).Order!;
+        var second = (await PlaceAsync(seed, seed.Customers[1], (sets.BigRowId, 1), (seed.SaladItemId, 1))).Order!;
+
+        await CloseAsync(seed);
+        await CloseAsync(seed);
+
+        await using var db = fixture.CreateContext(seed.CookId);
+        var entries = await db.LedgerEntries.OrderBy(entry => entry.OrderId).ToListAsync(Ct);
+        Assert.Equal(
+            [(first.Id, LedgerEntryType.OrderCharge, -first.Total), (second.Id, LedgerEntryType.OrderCharge, -second.Total)],
+            entries.Select(entry => (entry.OrderId!.Value, entry.Type, entry.Amount)));
     }
 
     // ---- Concurrency: the last portions, taken at once by sets and dishes alone ----
@@ -243,6 +318,28 @@ public sealed class OrderServiceSetsTests(PostgresFixture fixture)
             await SoldAsync(seed, sets.LunchRowId, sets.BigRowId, seed.PlovItemId, sets.BreadRowId, seed.SaladItemId));
     }
 
+    private async Task CloseAsync(OrderSeed seed)
+    {
+        _clock.Now = seed.DeadlineAt.AddSeconds(1);
+        await DebtSeed.CloseDueAsync(fixture, seed, _clock, Ct);
+    }
+
+    private async Task<OrderResult> ChangeClosedAsync(OrderSeed seed, long orderId, params (long Item, int Qty)[] lines)
+    {
+        await using var db = fixture.CreateContext(seed.CookId);
+        return await new OrderChanges(db, _clock).ChangeAsync(
+            orderId, new ChangeOrderRequest(seed.AddressId, [.. lines.Select(line => new OrderLine(line.Item, line.Qty))], OrderPaymentMethod.Cash, Comment: null), Ct,
+            allowClosedMenu: true, actorUserId: seed.OwnerUserId);
+    }
+
+    private async Task AssertMoneyAsync(OrderSeed seed, long orderId, PaidStatus status, long paid, long unpaid)
+    {
+        await using var db = fixture.CreateContext(seed.CookId);
+        Assert.Equal(status, (await db.Orders.SingleAsync(row => row.Id == orderId, Ct)).PaidStatus);
+        Assert.Equal(paid, await OrderLedger.PaidAsync(db, orderId, Ct));
+        Assert.Equal(unpaid, (await CustomerDebt.ComputeAsync(db, seed.Customers[0], Ct)).Total);
+    }
+
     private async Task<(OrderSeed Seed, SetRows Sets)> SeedAsync(
         MenuSellMode mode, int? plovLimit, int customers = 1, int? breadLimit = null, int? lunchLimit = null)
     {
@@ -256,7 +353,7 @@ public sealed class OrderServiceSetsTests(PostgresFixture fixture)
     private async Task<OrderResult> PlaceAsync(OrderSeed seed, long customer, Guid requestId, params (long Item, int Qty)[] lines)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        return await new OrderService(db, _clock).PlaceAsync(
+        return await new OrderPlacement(db, _clock).PlaceAsync(
             new PlaceOrderRequest(requestId, seed.MenuId, customer, seed.AddressId, [.. lines.Select(line => new OrderLine(line.Item, line.Qty))],
                 OrderPaymentMethod.Cash, Comment: null, CreatedBy: seed.OwnerUserId),
             Ct);
@@ -265,7 +362,7 @@ public sealed class OrderServiceSetsTests(PostgresFixture fixture)
     private async Task<OrderResult> ChangeAsync(OrderSeed seed, long orderId, params (long Item, int Qty)[] lines)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        return await new OrderService(db, _clock).ChangeAsync(
+        return await new OrderChanges(db, _clock).ChangeAsync(
             orderId, new ChangeOrderRequest(seed.AddressId, [.. lines.Select(line => new OrderLine(line.Item, line.Qty))], OrderPaymentMethod.Cash, Comment: null), Ct);
     }
 

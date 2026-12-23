@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
@@ -6,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Preppa.Api.Tests.Seed;
 using Preppa.Infrastructure.Persistence;
+using Preppa.Tests.Shared;
 
 namespace Preppa.Api.Tests.Auth;
 
@@ -37,6 +39,7 @@ public sealed class SecretLeakTests(ApiPostgresFixture fixture)
             (good.BotId, validInitData.Replace("hash=", "hash=0", StringComparison.Ordinal)),
             (good.BotId, MiniAppLoginTests.SignedInitData(other.BotToken, telegramId)),
             (good.BotId, MiniAppLoginTests.SignedInitData(good.BotToken, telegramId, authDate: DateTimeOffset.UtcNow.AddDays(-3))),
+            (good.BotId, SignedForAnotherBot(good.BotToken, telegramId)),
             (corrupt.BotId, MiniAppLoginTests.SignedInitData(corrupt.BotToken, telegramId)),
             (123, validInitData),
             (good.BotId, "garbage"),
@@ -54,13 +57,15 @@ public sealed class SecretLeakTests(ApiPostgresFixture fixture)
         var jwt = JsonDocument.Parse(bodies[0]).RootElement.GetProperty("token").GetString()!;
         var secrets = new[] { good.BotToken, other.BotToken, corrupt.BotToken, TestSettings.TelegramPlatformBotToken, TestSettings.JwtSigningKey, jwt }
             .Concat(attempts.Select(attempt => attempt.InitData))
-            .Concat(attempts.Select(attempt => HashOf(attempt.InitData)).Where(hash => hash.Length > 0))
+            .Concat(attempts.Select(attempt => FieldOf(attempt.InitData, "hash")).Where(hash => hash.Length > 0))
+            .Concat(attempts.Select(attempt => FieldOf(attempt.InitData, "signature")).Where(signature => signature.Length > 0))
             .ToArray();
 
         var entries = logs.Entries;
         // The capture setup must really reach Debug and Trace, or "nothing leaked" proves little.
         Assert.Contains(entries, entry => entry.StartsWith("[Debug]", StringComparison.Ordinal) || entry.StartsWith("[Trace]", StringComparison.Ordinal));
 Assert.Contains(entries, entry => entry.Contains("Mini App login rejected", StringComparison.Ordinal));
+        Assert.Contains(entries, entry => entry.Contains("BadSignature", StringComparison.Ordinal));
         Assert.Contains(entries, entry => entry.Contains("cannot be decrypted", StringComparison.Ordinal));
         foreach (var secret in secrets)
         {
@@ -77,9 +82,21 @@ Assert.Contains(entries, entry => entry.Contains("Mini App login rejected", Stri
         }
     }
 
-    private static string HashOf(string initData)
+    /// <summary>Right <c>hash</c>, Telegram's <c>signature</c> for another bot: rejected by the second check.</summary>
+    private static string SignedForAnotherBot(string botToken, long telegramId)
     {
-        const string marker = "hash=";
+        var fields = new Dictionary<string, string>
+        {
+            ["auth_date"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture),
+            ["user"] = $$"""{"id":{{telegramId}},"first_name":"Test"}""",
+        };
+        fields["signature"] = TelegramSigner.TelegramSignature("1", fields);
+        return TelegramSigner.SignWebAppData(botToken, fields);
+    }
+
+    private static string FieldOf(string initData, string name)
+    {
+        var marker = name + "=";
         var index = initData.IndexOf(marker, StringComparison.Ordinal);
         return index < 0 ? "" : initData[(index + marker.Length)..].Split('&')[0];
     }

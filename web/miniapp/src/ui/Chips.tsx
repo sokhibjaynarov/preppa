@@ -10,7 +10,7 @@ function reducedMotion(): boolean {
 export function Chips({ label, items }: { label: string; items: Chip[] }) {
   const [current, setCurrent] = useState<string | null>(null)
   return (
-    <nav aria-label={label} className="sticky top-0 z-10 -mx-4 mb-3 bg-tg-bg px-4 py-2">
+    <nav aria-label={label} className="sticky top-(--app-top) z-10 -mx-4 mb-3 bg-tg-bg px-4 py-2">
       <ul className="flex gap-2 overflow-x-auto">
         {items.map((item) => (
           <li key={item.target} className="shrink-0">

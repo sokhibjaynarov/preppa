@@ -231,7 +231,7 @@ public sealed class OwnerBotTests(ApiPostgresFixture fixture)
     {
         await using var owner = await TemporaryAdminAsync(AdminRole.Owner);
         var cook = await CookAsync(Services, $"Malika {Guid.NewGuid():N}"[..14]);
-        fixture.Factory.Telegram.On(cook.BotId, "getWebhookInfo", _ => WebhookInfo(pending: 60));
+        fixture.Factory.Telegram.On(cook.BotId, "getWebhookInfo", call => WebhookInfo(call, pending: 60));
         var job = Services.GetRequiredService<WebhookHealthCheckJob>();
 
         Assert.Equal([cook.BotId], await job.RunOnceAsync([cook.BotId], [owner.TelegramId], Ct));
@@ -264,9 +264,9 @@ public sealed class OwnerBotTests(ApiPostgresFixture fixture)
         var healthy = await CookAsync(Services);
         var oldError = await CookAsync(Services);
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        fixture.Factory.Telegram.On(failing.BotId, "getWebhookInfo", _ => WebhookInfo(pending: 3, errorAt: now - 60, error: "Wrong response from the webhook: 502 Bad Gateway"));
-        fixture.Factory.Telegram.On(healthy.BotId, "getWebhookInfo", _ => WebhookInfo(pending: 0));
-        fixture.Factory.Telegram.On(oldError.BotId, "getWebhookInfo", _ => WebhookInfo(pending: 1, errorAt: now - 3600, error: "Connection timed out"));
+        fixture.Factory.Telegram.On(failing.BotId, "getWebhookInfo", call => WebhookInfo(call, pending: 3, errorAt: now - 60, error: "Wrong response from the webhook: 502 Bad Gateway"));
+        fixture.Factory.Telegram.On(healthy.BotId, "getWebhookInfo", call => WebhookInfo(call, pending: 0));
+        fixture.Factory.Telegram.On(oldError.BotId, "getWebhookInfo", call => WebhookInfo(call, pending: 1, errorAt: now - 3600, error: "Connection timed out"));
 
         // No owner to tell in this test: the alert is decided (and throttled) all the same.
         var alerted = await Services.GetRequiredService<WebhookHealthCheckJob>().RunOnceAsync([failing.BotId, healthy.BotId, oldError.BotId], [], Ct);
@@ -282,7 +282,7 @@ public sealed class OwnerBotTests(ApiPostgresFixture fixture)
         await using var factory = new ApiFactory(fixture.ConnectionString);
         var cook = await CookAsync(Services);
         factory.Telegram.On(PlatformBotId, "getMe", _ => FakeTelegramResponse.Error(401, "Unauthorized"));
-        factory.Telegram.On(cook.BotId, "getWebhookInfo", _ => WebhookInfo(pending: 60));
+        factory.Telegram.On(cook.BotId, "getWebhookInfo", call => WebhookInfo(call, pending: 60));
 
         var alerted = await factory.Services.GetRequiredService<WebhookHealthCheckJob>().RunOnceAsync([cook.BotId], [], Ct);
 
@@ -304,9 +304,9 @@ public sealed class OwnerBotTests(ApiPostgresFixture fixture)
             db.AdminUsers.Where(row => row.UserId == admin.UserId).ExecuteDeleteAsync(CancellationToken.None)));
     }
 
-    private static FakeTelegramResponse WebhookInfo(int pending, long? errorAt = null, string? error = null)
+    private static FakeTelegramResponse WebhookInfo(TelegramCall call, int pending, long? errorAt = null, string? error = null)
     {
-        var info = new JsonObject { ["url"] = "https://api.test/tg/1", ["has_custom_certificate"] = false, ["pending_update_count"] = pending };
+        var info = new JsonObject { ["url"] = $"{ApiFactory.WebhookBaseUrl}/tg/{call.BotId}", ["has_custom_certificate"] = false, ["pending_update_count"] = pending };
         if (errorAt is { } at)
         {
             info["last_error_date"] = at;

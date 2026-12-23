@@ -158,6 +158,56 @@ describe('cook card actions', () => {
     expect(await screen.findByRole('button', { name: t('cook.block') })).toBeInTheDocument()
   })
 
+  it.each([
+    ['block', 'unblock', 'active', 'suspended', 'The cook is already blocked.'],
+    ['unblock', 'block', 'suspended', 'active', 'The cook is not blocked.'],
+  ] as const)('"%s" that is done already is not blamed on the reason, and the card is read again', async (mode, opposite, before, done, refusal) => {
+    let current = cookDetail({ status: before })
+    await openCard('owner', current, [
+      { path: '/api/admin/cooks/5', respond: () => json(current) },
+      {
+        method: 'POST',
+        path: `/api/admin/cooks/5/${mode}`,
+        respond: () => {
+          // Another owner did it after this card was read.
+          current = cookDetail({ status: done })
+          return problem(400, { status: [refusal] })
+        },
+      },
+    ])
+    fireEvent.click(screen.getByRole('button', { name: t(`cook.${mode}`) }))
+    const dialog = within(await screen.findByRole('dialog'))
+    type(t('cook.reason'), 'Mijozlar shikoyati')
+    fireEvent.click(dialog.getByRole('button', { name: t(`cook.${mode}.submit`) }))
+
+    expect(await dialog.findByText(t(`cook.${mode}.already`))).toBeInTheDocument()
+    expect(dialog.queryByText(t('cook.reason.invalid'))).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: t(`cook.${opposite}`) })).toBeInTheDocument()
+  })
+
+  it('a block whose answer was lost says that it is done once the card is read again', async () => {
+    let current = cookDetail()
+    await openCard('owner', current, [
+      { path: '/api/admin/cooks/5', respond: () => json(current) },
+      {
+        method: 'POST',
+        path: '/api/admin/cooks/5/block',
+        respond: () => {
+          current = cookDetail({ status: 'suspended' })
+          throw new TypeError('Failed to fetch')
+        },
+      },
+    ])
+    fireEvent.click(screen.getByRole('button', { name: t('cook.block') }))
+    const dialog = within(await screen.findByRole('dialog'))
+    type(t('cook.reason'), 'Mijozlar shikoyati')
+    fireEvent.click(dialog.getByRole('button', { name: t('cook.block.submit') }))
+
+    expect(await dialog.findByText(t('cook.block.already'))).toBeInTheDocument()
+    expect(dialog.queryByText(t('cook.action.failed'))).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t('cook.unblock') })).toBeInTheDocument()
+  })
+
   it('shows the Telegram button disabled with a hint when there is no link', async () => {
     await openCard('support', cookDetail({ telegramLink: null, telegramUsername: null }))
 

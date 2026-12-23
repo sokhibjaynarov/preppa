@@ -3,9 +3,12 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Preppa.Api.Addresses;
 using Preppa.Api.Auth;
+using Preppa.Api.Cooks;
 using Preppa.Api.Customers;
 using Preppa.Api.Tests.Auth;
+using Preppa.Api.Tests.Cooks;
 using Preppa.Api.Tests.Seed;
 using Preppa.Api.Tests.Telegram;
 using Preppa.Domain.Cooks;
@@ -13,6 +16,7 @@ using Preppa.Domain.Finance;
 using Preppa.Domain.Users;
 using Preppa.Infrastructure.Persistence;
 using Preppa.Infrastructure.Persistence.Tenancy;
+using Preppa.Infrastructure.Users;
 using Preppa.Tests.Shared;
 
 namespace Preppa.Api.Tests.Customers;
@@ -103,6 +107,150 @@ public sealed class CustomerOnboardingTests(ApiPostgresFixture fixture)
         Assert.Equal([phoneCustomer.OrderId!.Value], history.Orders.Select(order => order.Id));
         var balance = await CustomerApi.GetAsync<CustomerBalanceResponse>(Services, client, "/api/customer/balance");
         Assert.Equal(35_000L, balance.Debt);
+    }
+
+    /// <summary>
+    /// The contact reached the bot before the cook added that phone by hand: the first entry takes the cook's profile over, so
+    /// one phone is still one profile, with the order and the address the cook entered.
+    /// </summary>
+    [Fact]
+    public async Task PhoneTheCookAddedAfterTheContact_IsTakenOverAtTheFirstEntry_WithItsOrderAndAddress()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        var telegramId = ApiSeed.NextTelegramId();
+        using var client = fixture.CreateClient((await LoginAsync(world, telegramId)).Token);
+        using var cook = fixture.CreateClient(CustomerApi.CookToken(Services, world.Cook));
+        var phone = ApiSeed.NextPhone();
+        await VerifyPhoneAsync(world, client, telegramId, phone.TrimStart('+')); // nothing to merge yet
+
+        using var added = await cook.PostAsJsonAsync("/api/cook/customers", new { name = "Bahrom aka", phone }, Ct);
+        var phoneCustomer = await CustomerApi.ReadAsync<CookCustomerResponse>(Services, added);
+        using var saved = await cook.PostAsJsonAsync(
+            $"/api/cook/customers/{phoneCustomer.Id}/addresses", new { name = "Uy", addressText = "Chilonzor 9" }, Ct);
+        var address = await CustomerApi.ReadAsync<PersonalAddressResponse>(Services, saved);
+        using var placed = await cook.PostAsJsonAsync(
+            $"/api/cook/menus/{world.MenuId}/orders",
+            new
+            {
+                clientRequestId = Guid.NewGuid(), cookCustomerId = phoneCustomer.Id,
+                items = new[] { new { menuItemId = world.PlovItemId, qty = 1 } }, paymentMethod = "cash",
+            },
+            Ct);
+        var order = (await CustomerApi.ReadAsync<PlacedOrderResponse>(Services, placed)).Order;
+
+        using var entered = await client.PostAsJsonAsync("/api/customer/profile", new { }, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, entered.StatusCode); // the cook's profile, not a second one
+        var profile = await CustomerApi.ReadAsync<CustomerProfileResponse>(Services, entered);
+        Assert.Equal((phoneCustomer.Id, address.Id), (profile.Id, profile.Address?.Id));
+        Assert.Equal([phoneCustomer.Id], await ProfilesWithPhoneAsync(world, phone));
+        var history = await CustomerApi.GetAsync<CustomerOrdersPage>(Services, client, "/api/customer/orders");
+        Assert.Equal([order.Id], history.Orders.Select(row => row.Id));
+    }
+
+    /// <summary>The cook is adding the phone while the customer finishes the first entry: it waits, then takes that profile over.</summary>
+    [Fact]
+    public async Task PhoneTheCookIsAdding_FirstEntryWaits_AndTakesTheProfileOver()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        var telegramId = ApiSeed.NextTelegramId();
+        using var client = fixture.CreateClient((await LoginAsync(world, telegramId)).Token);
+        var phone = ApiSeed.NextPhone();
+        await VerifyPhoneAsync(world, client, telegramId, phone.TrimStart('+'));
+        var phoneCustomer = PhoneCustomer(world, phone);
+        await using var adding = await HeldTransaction.BeginAsync(Services, async db =>
+        {
+            await PhoneCustomerLock.TakeAsync(db, world.Cook.CookId, phone, Ct);
+            db.CookCustomers.Add(phoneCustomer);
+        });
+
+        var entering = client.PostAsJsonAsync("/api/customer/profile", new { }, Ct);
+        await adding.WaitUntilBlockingAsync(entering);
+        await adding.CommitAsync();
+
+        using var entered = await entering;
+        Assert.Equal(HttpStatusCode.OK, entered.StatusCode);
+        Assert.Equal(phoneCustomer.Id, (await CustomerApi.ReadAsync<CustomerProfileResponse>(Services, entered)).Id);
+        Assert.Equal([phoneCustomer.Id], await ProfilesWithPhoneAsync(world, phone));
+    }
+
+    /// <summary>A double tap on the first entry: one new profile, and every answer names it.</summary>
+    [Fact]
+    public async Task FirstEntry_SentSeveralTimesAtOnce_CreatesOneProfile()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        var telegramId = ApiSeed.NextTelegramId();
+        using var client = fixture.CreateClient((await LoginAsync(world, telegramId)).Token);
+        var phone = ApiSeed.NextPhone();
+        await VerifyPhoneAsync(world, client, telegramId, phone.TrimStart('+'));
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => client.PostAsJsonAsync("/api/customer/profile", new { }, Ct)));
+
+        var created = Assert.Single(await ProfilesWithPhoneAsync(world, phone));
+        Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Created);
+        foreach (var response in responses)
+        {
+            using (response)
+            {
+                Assert.Equal(created, (await CustomerApi.ReadAsync<CustomerProfileResponse>(Services, response)).Id);
+            }
+        }
+    }
+
+    /// <summary>The cook is adding the phone while the contact reaches the bot: the merge waits for that profile too.</summary>
+    [Fact]
+    public async Task PhoneTheCookIsAdding_TheContactWaits_AndMergesIt()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        var telegramId = ApiSeed.NextTelegramId();
+        var session = await LoginAsync(world, telegramId);
+        using var client = fixture.CreateClient(session.Token);
+        var phone = ApiSeed.NextPhone();
+        using var pending = await client.PostAsync("/api/customer/phone", null, Ct);
+        Assert.Equal(HttpStatusCode.Accepted, pending.StatusCode);
+        var phoneCustomer = PhoneCustomer(world, phone);
+        await using var adding = await HeldTransaction.BeginAsync(Services, async db =>
+        {
+            await PhoneCustomerLock.TakeAsync(db, world.Cook.CookId, phone, Ct);
+            db.CookCustomers.Add(phoneCustomer);
+        });
+
+        using var webhook = fixture.CreateClient();
+        var contact = TelegramUpdates.PostAsync(
+            webhook, world.Cook.BotId, world.Cook.WebhookSecret,
+            TelegramUpdates.Contact(TelegramUpdates.User(telegramId), telegramId, phone.TrimStart('+')), Ct);
+        await adding.WaitUntilBlockingAsync(contact);
+        await adding.CommitAsync();
+
+        using var delivered = await contact;
+        Assert.Equal(HttpStatusCode.OK, delivered.StatusCode);
+        Assert.Equal([phoneCustomer.Id], await ProfilesWithPhoneAsync(world, phone));
+        Assert.Equal(1, await ProfilesAsync(world, session.UserId));
+    }
+
+    /// <summary>The other way round: the customer is finishing the first entry while the cook adds their phone.</summary>
+    [Fact]
+    public async Task FirstEntryInProgress_TheCooksAddWaits_AndNamesThatProfile()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        var customer = await CustomerApi.CustomerAsync(Services, world, withProfile: false);
+        var phone = (await PhoneAsync(customer.UserId))!;
+        var own = new CookCustomer { CookId = world.Cook.CookId, UserId = customer.UserId };
+        await using var entering = await HeldTransaction.BeginAsync(Services, async db =>
+        {
+            await PhoneCustomerLock.TakeAsync(db, world.Cook.CookId, phone, Ct);
+            db.CookCustomers.Add(own);
+        });
+
+        using var cook = fixture.CreateClient(CustomerApi.CookToken(Services, world.Cook));
+        var adding = cook.PostAsJsonAsync("/api/cook/customers", new { name = "Bahrom aka", phone }, Ct);
+        await entering.WaitUntilBlockingAsync(adding);
+        await entering.CommitAsync();
+
+        using var refused = await adding;
+        await CustomerApi.AssertProblemAsync(refused, HttpStatusCode.Conflict, "customer_exists");
+        Assert.Equal(own.Id, await MenuEndpointsTests.ExistingIdAsync(refused, "existingCustomerId"));
+        Assert.Equal([own.Id], await ProfilesWithPhoneAsync(world, phone));
     }
 
     /// <summary>
@@ -327,6 +475,19 @@ public sealed class CustomerOnboardingTests(ApiPostgresFixture fixture)
         await using var scope = Services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().CookCustomers.IgnoreQueryFilters()
             .CountAsync(profile => profile.CookId == world.Cook.CookId && profile.UserId == userId, Ct);
+    }
+
+    /// <summary>A phone customer as the cook's add writes it: a new user without Telegram and their profile.</summary>
+    private static CookCustomer PhoneCustomer(CustomerWorld world, string phone) =>
+        new() { CookId = world.Cook.CookId, User = new User { FirstName = "Bahrom aka", Phone = phone } };
+
+    /// <summary>Every profile at the world's cook whose person has this phone, whoever they belong to.</summary>
+    private async Task<List<long>> ProfilesWithPhoneAsync(CustomerWorld world, string phone)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().CookCustomers.IgnoreQueryFilters()
+            .Where(profile => profile.CookId == world.Cook.CookId && profile.User.Phone == phone)
+            .Select(profile => profile.Id).ToListAsync(Ct);
     }
 
     private async Task<bool> CanMessageAsync(long profileId)

@@ -7,7 +7,16 @@
     <title>Preppa</title>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- The app takes this away when it starts. Until then it is all a page whose script does not come has to say; shown
+         after a few seconds (index.css), at once when the styles did not come either. No link and no button: a reload would lose
+         what Telegram opened the app with. -->
+    <div id="root">
+      <div class="late-start">
+        <p>Ochilmasa, yopib, qaytadan oching.</p>
+        <p lang="ru">Если не открывается, закройте и откройте снова.</p>
+        <p lang="en">If it doesn't open, close it and open it again.</p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

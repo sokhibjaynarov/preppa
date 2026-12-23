@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react'
 import { ApiError } from '../api/client.ts'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { customerMenu, customerOrder, customerSetItem, me, menuDay, menuDays } from '../test/customerFixtures.ts'
+import { customerMenu, customerOrder, customerSetItem, itPark, me, menuDay, menuDays } from '../test/customerFixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCustomer } from '../test/renderCustomer.tsx'
 
@@ -50,7 +50,7 @@ describe('Setlar (step 17): customer menu', () => {
 
     renderCustomer(api)
 
-    expect(await screen.findByText('Bugun menyu faqat setlar bilan.')).toBeInTheDocument()
+    expect(await screen.findByText('Bu menyu faqat setlar bilan.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Tushlik set' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Alohida taomlar' })).not.toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Kategoriyalar' })).not.toBeInTheDocument()
@@ -95,6 +95,7 @@ describe('Setlar (step 17): cart, order, history', () => {
     const { api, calls } = fakeApi({
       'GET /api/customer/me': me(),
       'GET /api/customer/menus/5': mixed,
+      'GET /api/customer/addresses': [itPark],
       'POST /api/customer/menus/5/orders': { order: setOrder },
       'GET /api/customer/orders/40': setOrder,
     })
@@ -107,7 +108,7 @@ describe('Setlar (step 17): cart, order, history', () => {
 
     expect(screen.getByText('Set: Plov, Non × 2')).toBeInTheDocument()
     expect(screen.getByText("Setdan tejadingiz: 4 000 so'm")).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /Tasdiqlash/ }))
+    await user.click(await screen.findByRole('button', { name: /Tasdiqlash/ }))
 
     expect(await screen.findByText('Buyurtmangiz qabul qilindi')).toBeInTheDocument()
     expect(calls.find((call) => call.method === 'POST')?.body).toMatchObject({ items: [{ menuItemId: 21, qty: 2 }] })
@@ -138,6 +139,7 @@ describe('Setlar (step 17): cart, order, history', () => {
     const { api } = fakeApi({
       'GET /api/customer/me': me(),
       'GET /api/customer/menus/5': mixed,
+      'GET /api/customer/addresses': [itPark],
       'POST /api/customer/menus/5/orders': () => {
         throw new ApiError(409, { code: 'sold_out', menuItemIds: [21], soldOutLines: [{ menuItemId: 21, reason: 'Non' }] })
       },

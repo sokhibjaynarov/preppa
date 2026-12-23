@@ -5,5 +5,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- The packages.lock.json beside each project: every package of its restore, with the version and the hash of the
+         content. How to change a package: Directory.Packages.props. Locked only where a restore asks for it (CI, the
+         API image): RestoreLockedMode here would stop Dependabot too. Not for the file-based apps of tools/dev-seed:
+         NuGet keeps one such file per folder, and each app has packages of its own. -->
+    <RestorePackagesWithLockFile Condition="'$(FileBasedProgram)' != 'true'">true</RestorePackagesWithLockFile>
   </PropertyGroup>
 </Project>

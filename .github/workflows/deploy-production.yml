@@ -14,7 +14,6 @@ on:
 
 permissions:
   contents: read
-  packages: read
 
 concurrency:
   group: deploy-production
@@ -25,7 +24,11 @@ jobs:
     name: Deploy to production
     if: github.ref == 'refs/heads/master' && github.actor == 'sokhibjaynarov' && github.triggering_actor == 'sokhibjaynarov'
     runs-on: ubuntu-latest
+    # Ending this job (cancelled, timed out) does not end the deploy: update.sh goes on on the server (DEPLOY.md 2.1).
     timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
     steps:
       - name: Commit
         id: commit

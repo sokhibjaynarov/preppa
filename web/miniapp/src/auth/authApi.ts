@@ -1,3 +1,5 @@
+import type * as Api from '../api/contract.generated.ts'
+
 export type Role = 'customer' | 'cook'
 
 /** An admin acting as the cook ("Oshpaz nomidan kirish"): the cook's name for the banner and whether it may write. */
@@ -60,7 +62,7 @@ export async function signIn(
     response = await fetch('/api/auth/miniapp', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ botId, initData }),
+      body: JSON.stringify({ botId, initData } satisfies Api.MiniAppLoginRequest),
       signal,
     })
   } catch (error) {
@@ -92,7 +94,7 @@ export async function exchangeImpersonationCode(code: string): Promise<MiniAppSe
     response = await fetch('/api/auth/impersonation/exchange', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code }),
+      body: JSON.stringify({ code } satisfies Api.ImpersonationExchangeRequest),
     })
   } catch {
     throw new AuthNetworkError()

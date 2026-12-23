@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 using Preppa.Api.Tests;
 using Testcontainers.PostgreSql;
 
@@ -43,6 +44,17 @@ public sealed class ApiPostgresFixture : IAsyncLifetime
         }
 
         return client;
+    }
+
+    /// <summary>A new, empty database in the shared container (the same encoding and collation), for a host that must be alone; its connection string.</summary>
+    public async Task<string> CreateDatabaseAsync(string prefix, CancellationToken cancellationToken)
+    {
+        var name = $"{prefix}_{Guid.NewGuid().ToString("N")[..12]}";
+        await using var connection = new NpgsqlConnection(ConnectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var create = new NpgsqlCommand($"CREATE DATABASE {name} TEMPLATE template0 ENCODING 'UTF8' LOCALE_PROVIDER icu ICU_LOCALE 'und'", connection);
+        await create.ExecuteNonQueryAsync(cancellationToken);
+        return new NpgsqlConnectionStringBuilder(ConnectionString) { Database = name }.ConnectionString;
     }
 
     public async ValueTask InitializeAsync()

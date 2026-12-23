@@ -1,9 +1,11 @@
+using System.Globalization;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Preppa.Api.Backups;
 using Preppa.Api.Tests.Deadlines;
+using Preppa.Domain;
 using Preppa.Domain.Users;
 using Preppa.Infrastructure.Backups;
 
@@ -12,8 +14,8 @@ namespace Preppa.Api.Tests.Backups;
 /// <summary>
 /// NightlyBackup (SPEC "Background job'lar"): a backup lands in the directory; a failure alerts the owners once per
 /// date and fails the run; a failed copy to the second location or to R2 (owner 2026-12-16) alerts at most every 6 hours
-/// and keeps the local backup; with no age recipient (local, test stacks) the job does nothing. Only this class uses the
-/// <c>backup:*</c> throttle keys.
+/// and keeps the local backup, and R2 gets it the next night; with no age recipient (local, test stacks) the job does
+/// nothing. Only this class uses the <c>backup:*</c> throttle keys.
 /// </summary>
 public sealed class NightlyBackupJobTests(ApiPostgresFixture fixture) : IAsyncLifetime
 {
@@ -29,7 +31,7 @@ public sealed class NightlyBackupJobTests(ApiPostgresFixture fixture) : IAsyncLi
     private readonly FakeBackupOffsite _offsite = new();
     private ApiFactory? _factory;
 
-    private ApiFactory Factory(bool configured = true, string mirror = "", string offsite = "") => _factory ??= new ApiFactory(
+    private ApiFactory Factory(bool configured = true, string mirror = "", string offsite = "", int retentionDays = 7) => _factory ??= new ApiFactory(
         fixture.ConnectionString,
         new Dictionary<string, string?>
         {
@@ -37,6 +39,7 @@ public sealed class NightlyBackupJobTests(ApiPostgresFixture fixture) : IAsyncLi
             ["Backup:AgeRecipient"] = configured ? Recipient : "",
             ["Backup:Mirror:Target"] = mirror,
             ["Backup:Offsite:Bucket"] = offsite,
+            ["Backup:RetentionDays"] = retentionDays.ToString(CultureInfo.InvariantCulture),
         },
         builder => builder.ConfigureTestServices(services =>
         {
@@ -161,6 +164,40 @@ public sealed class NightlyBackupJobTests(ApiPostgresFixture fixture) : IAsyncLi
         {
             await RemoveAdminAsync(services, owner.UserId);
         }
+    }
+
+    /// <summary>
+    /// A night R2 was down, a deploy whose upload failed: the next run uploads those files too, tonight's first. (One that
+    /// is in the bucket stays as it is: <c>R2BackupStoreTests</c>.) Older than a week is left to the bucket's lifecycle rule.
+    /// </summary>
+    [Fact]
+    public async Task EarlierBackups_AreUploadedByTheNextRun()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var today = TashkentTime.Today(now);
+        string[] earlier = [BackupFiles.NightlyName(today.AddDays(-1)), BackupFiles.PreDeployName(now.AddDays(-3), "abc1234"), BackupFiles.NightlyName(today.AddDays(-6))];
+        foreach (var name in (string[])[.. earlier, BackupFiles.NightlyName(today.AddDays(-8)), BackupFiles.NightlyName(today.AddDays(-2)) + ".tmp"])
+        {
+            await File.WriteAllBytesAsync(Path.Combine(_directory, name), [1], Ct);
+        }
+
+        var job = Factory(offsite: OffsiteBucket, retentionDays: 30).Services.GetRequiredService<NightlyBackupJob>();
+        Assert.Null(await job.RunOnceAsync([], Ct));
+
+        Assert.Equal([BackupFiles.NightlyName(today), .. earlier], _offsite.Uploaded.Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public async Task AFailedUpload_IsNotRepeatedForEveryEarlierBackup()
+    {
+        var today = TashkentTime.Today(DateTimeOffset.UtcNow);
+        await File.WriteAllBytesAsync(Path.Combine(_directory, BackupFiles.NightlyName(today.AddDays(-1))), [1], Ct);
+        await File.WriteAllBytesAsync(Path.Combine(_directory, BackupFiles.NightlyName(today.AddDays(-2))), [1], Ct);
+        _offsite.Fail = true;
+
+        var job = Factory(offsite: OffsiteBucket).Services.GetRequiredService<NightlyBackupJob>();
+        Assert.Equal("r2: " + FakeBackupOffsite.Forbidden, await job.RunOnceAsync([], Ct));
+        Assert.Equal(1, _offsite.Attempts);
     }
 
     [Fact]

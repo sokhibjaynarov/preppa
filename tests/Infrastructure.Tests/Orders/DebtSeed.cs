@@ -10,11 +10,17 @@ namespace Preppa.Infrastructure.Tests.Orders;
 /// <summary>Step 10 helpers: more menus for an <see cref="OrderSeed"/> cook (one per date), orders on them, and closing.</summary>
 internal static class DebtSeed
 {
-    /// <summary>An open menu on <paramref name="date"/> (deadline 06:00 UTC that day) with salad 12 000 and plov 30 000.</summary>
+    /// <summary>
+    /// An open menu on <paramref name="date"/> (deadline 06:00 UTC that day) with salad 12 000 and plov 30 000. The cook's
+    /// closed menus more than a week older are delivered: nobody changes their orders any more (<see cref="OrderChangeRules"/>).
+    /// </summary>
     public static async Task<(long MenuId, long SaladItemId, long PlovItemId, DateTimeOffset DeadlineAt)> AddMenuAsync(
         PostgresFixture fixture, OrderSeed seed, DateOnly date, CancellationToken cancellationToken)
     {
         await using var db = fixture.CreateContext(cookId: null);
+        await db.DailyMenus.IgnoreQueryFilters()
+            .Where(old => old.CookId == seed.CookId && old.Status == MenuStatus.Closed && old.Date < date.AddDays(-OrderChangeRules.ChangeDays))
+            .ExecuteUpdateAsync(set => set.SetProperty(old => old.Status, MenuStatus.Delivered), cancellationToken);
         var deadline = new DateTimeOffset(date.ToDateTime(new TimeOnly(6, 0)), TimeSpan.Zero);
         var menu = new DailyMenu { CookId = seed.CookId, Date = date, DeadlineAt = deadline, Status = MenuStatus.Open };
         db.DailyMenus.Add(menu);
@@ -39,7 +45,7 @@ internal static class DebtSeed
         long? addressId = null)
     {
         await using var db = fixture.CreateContext(seed.CookId);
-        var result = await new OrderService(db, clock).PlaceAsync(
+        var result = await new OrderPlacement(db, clock).PlaceAsync(
             new PlaceOrderRequest(Guid.NewGuid(), menuId, customer, addressId ?? seed.AddressId, lines, method, Comment: null, CreatedBy: seed.OwnerUserId),
             cancellationToken);
         Assert.Null(result.Error);

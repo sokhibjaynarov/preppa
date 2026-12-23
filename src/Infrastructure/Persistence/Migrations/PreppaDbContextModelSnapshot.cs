@@ -189,6 +189,9 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                     b.HasAlternateKey("Id", "CookId")
                         .HasName("ak_addresses_id_cook_id");
 
+                    b.HasIndex("CookId")
+                        .HasDatabaseName("ix_addresses_cook_id");
+
                     b.HasIndex("CookCustomerId", "CookId")
                         .HasDatabaseName("ix_addresses_cook_customer_id_cook_id");
 
@@ -270,6 +273,10 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid?>("ClientRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("client_request_id");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -354,6 +361,11 @@ namespace Preppa.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_cooks");
+
+                    b.HasIndex("ClientRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cooks_client_request_id")
+                        .HasFilter("client_request_id IS NOT NULL");
 
                     b.HasIndex("OwnerUserId")
                         .HasDatabaseName("ix_cooks_owner_user_id");
@@ -1822,6 +1834,10 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("category");
 
+                    b.Property<Guid?>("ClientRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("client_request_id");
+
                     b.Property<long>("CookId")
                         .IsConcurrencyToken()
                         .HasColumnType("bigint")
@@ -1863,6 +1879,11 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                     b.HasIndex("CookId")
                         .HasDatabaseName("ix_dishes_cook_id");
 
+                    b.HasIndex("CookId", "ClientRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_dishes_cook_id_client_request_id")
+                        .HasFilter("client_request_id IS NOT NULL");
+
                     b.ToTable("dishes", null, t =>
                         {
                             t.HasCheckConstraint("ck_dishes_category", "category IN ('first_course', 'second_course', 'salad', 'drink', 'dessert', 'other')");
@@ -1885,6 +1906,10 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                     b.Property<bool>("Archived")
                         .HasColumnType("boolean")
                         .HasColumnName("archived");
+
+                    b.Property<Guid?>("ClientRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("client_request_id");
 
                     b.Property<long>("CookId")
                         .IsConcurrencyToken()
@@ -1926,6 +1951,11 @@ namespace Preppa.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CookId")
                         .HasDatabaseName("ix_dish_sets_cook_id");
+
+                    b.HasIndex("CookId", "ClientRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_dish_sets_cook_id_client_request_id")
+                        .HasFilter("client_request_id IS NOT NULL");
 
                     b.ToTable("dish_sets", null, t =>
                         {
@@ -2264,6 +2294,12 @@ namespace Preppa.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("MenuId", "CookId")
                         .HasDatabaseName("ix_orders_menu_id_cook_id");
+
+                    b.HasIndex(new[] { "MenuId", "CookId" }, "LiveMenuTotals")
+                        .HasDatabaseName("ix_orders_live_menu_totals")
+                        .HasFilter("status <> 'cancelled'");
+
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex(new[] { "MenuId", "CookId" }, "LiveMenuTotals"), new[] { "CookCustomerId", "Total" });
 
                     b.ToTable("orders", null, t =>
                         {
@@ -2906,6 +2942,10 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
                     b.Property<DateTimeOffset?>("FailedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("failed_at");
@@ -2941,6 +2981,10 @@ namespace Preppa.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_outbox_messages");
+
+                    b.HasIndex("FailedAt")
+                        .HasDatabaseName("ix_outbox_messages_failed_at")
+                        .HasFilter("failed_at IS NOT NULL");
 
                     b.HasIndex("NextAttemptAt")
                         .HasDatabaseName("ix_outbox_messages_pending")
@@ -3363,7 +3407,7 @@ namespace Preppa.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_users_phone_e164", "phone ~ '^\\+[1-9][0-9]{7,14}$'");
 
-                            t.HasCheckConstraint("ck_users_telegram_or_phone", "telegram_user_id IS NOT NULL OR phone IS NOT NULL");
+                            t.HasCheckConstraint("ck_users_telegram_or_phone", "telegram_user_id IS NOT NULL OR phone IS NOT NULL OR deleted_at IS NOT NULL");
                         });
                 });
 

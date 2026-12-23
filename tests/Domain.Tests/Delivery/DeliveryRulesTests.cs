@@ -7,7 +7,7 @@ namespace Preppa.Domain.Tests.Delivery;
 /// <summary>
 /// 19-qadam "Yetkazish shartlari": the fee of an order from the cook's terms (<see cref="DeliveryRules.Quote"/>), the
 /// straight-line distance and the rounding. The cases in <c>tests/fixtures/delivery-quote.json</c> are shared with the
-/// Mini App's <c>quote()</c>, so the cart shows what the server charges.
+/// Mini App's <c>quote()</c> and <c>kmBetween()</c>, so the cart and the cook's order form show what the server charges.
 /// </summary>
 public sealed class DeliveryRulesTests
 {
@@ -85,14 +85,25 @@ public sealed class DeliveryRulesTests
     public void Refusals_AreNotAccepted(DeliveryQuoteKind kind) =>
         Assert.False(new DeliveryQuote(kind, 0, null, false, null, OrderFulfillment.Delivery).Accepted);
 
-    [Fact]
-    public void Distance_IsHaversine_RoundedToATenth()
+    public static TheoryData<string> Distances()
     {
-        // Amir Temur square → Chorsu bazaar, Tashkent: 3.83 km in a straight line.
-        var km = DeliveryRules.DistanceKm(41.3111, 69.2797, 41.3262, 69.2385);
-        Assert.Equal(3.8m, km);
-        Assert.Equal(0m, DeliveryRules.DistanceKm(41.3, 69.2, 41.3, 69.2));
-        Assert.Equal(decimal.Round(km, 1), km);
+        var data = new TheoryData<string>();
+        foreach (var item in Vectors().GetProperty("distances").EnumerateArray())
+        {
+            data.Add(item.GetProperty("name").GetString()!);
+        }
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(Distances))]
+    public void Distance_IsHaversine_RoundedToATenth(string name)
+    {
+        var item = Vectors().GetProperty("distances").EnumerateArray().Single(row => row.GetProperty("name").GetString() == name);
+        double Of(string point, string axis) => item.GetProperty(point).GetProperty(axis).GetDouble();
+
+        Assert.Equal(item.GetProperty("km").GetDecimal(), DeliveryRules.DistanceKm(Of("from", "lat"), Of("from", "lng"), Of("to", "lat"), Of("to", "lng")));
     }
 
     [Fact]

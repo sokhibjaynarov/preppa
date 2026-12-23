@@ -137,6 +137,45 @@ public sealed class WlcmWebhookTests
     }
 
     [Fact]
+    public async Task Webhook_DroppedAttemptCancelledAfterAnotherPaid_NoAlert()
+    {
+        // The cook drops the first attempt in the app and pays the second one. WLCM then reports the first attempt's
+        // cancel, with that attempt's payment id: it is not a second payment.
+        var owner = await ApiSeed.SeedAdminAsync(Services, AdminRole.Owner);
+        var (cook, invoice, order) = await OpenAsync();
+        var (dropped, paid) = (NextPaymentId(), NextPaymentId());
+        Wlcm.Pay(order.OrderId, "payme", paid);
+        (await PostAsync(WlcmWebhookSigner.PaymentBody(order.OrderId, paid, 2, provider: "payme"))).Dispose();
+
+        using var response = await PostAsync(WlcmWebhookSigner.PaymentBody(order.OrderId, dropped, -2));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal((InvoiceStatus.Paid, InvoicePaymentMethod.Payme), ((await InvoiceAsync(invoice.Id)).Status, (await InvoiceAsync(invoice.Id)).Method));
+        Assert.Equal((InvoicePaymentOrderStatus.Paid, paid), await RowAsync(order.OrderId));
+        Assert.Empty(await OwnerTextsAsync(owner, cook));
+    }
+
+    [Fact]
+    public async Task Webhook_DroppedAttemptCancelledBeforeThePaidEvent_WritesTheRealPayment()
+    {
+        // The same two attempts, the cancel's delivery comes first: the status already says paid, so the invoice closes
+        // with the payment the status names, and the paid event that follows is a duplicate, not a second payment.
+        var owner = await ApiSeed.SeedAdminAsync(Services, AdminRole.Owner);
+        var (cook, invoice, order) = await OpenAsync();
+        var (dropped, paid) = (NextPaymentId(), NextPaymentId());
+        Wlcm.Pay(order.OrderId, "payme", paid);
+
+        (await PostAsync(WlcmWebhookSigner.PaymentBody(order.OrderId, dropped, -2))).Dispose();
+        Assert.Equal((InvoicePaymentOrderStatus.Paid, paid), await RowAsync(order.OrderId));
+        using var response = await PostAsync(WlcmWebhookSigner.PaymentBody(order.OrderId, paid, 2, provider: "payme"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(InvoiceStatus.Paid, (await InvoiceAsync(invoice.Id)).Status);
+        Assert.Single(await PaidMessagesAsync(cook));
+        Assert.Empty(await OwnerTextsAsync(owner, cook));
+    }
+
+    [Fact]
     public async Task Webhook_StatusCallFails_500_NoChange()
     {
         var (_, invoice, order) = await OpenAsync();
@@ -243,12 +282,26 @@ public sealed class WlcmWebhookTests
     private Task<Invoice> InvoiceAsync(long id) =>
         WithDbAsync(Services, db => db.Invoices.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking().SingleAsync(entry => entry.Id == id, Ct));
 
+    private async Task<(InvoicePaymentOrderStatus Status, long? PaymentId)> RowAsync(long wlcmOrderId)
+    {
+        var row = await WithDbAsync(Services, db => db.InvoicePaymentOrders.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking()
+            .SingleAsync(entry => entry.WlcmOrderId == wlcmOrderId, Ct));
+        return (row.Status, row.PaymentId);
+    }
+
     private Task<List<Domain.Platform.AuditLogEntry>> AuditAsync(long invoiceId) =>
         WithDbAsync(Services, db => db.AuditLog.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking()
             .Where(entry => entry.Entity == "invoice" && entry.EntityId == invoiceId.ToString() && entry.Action == "invoice.paid_online").ToListAsync(Ct));
 
     private async Task<List<string>> PaidMessagesAsync(SeededCook cook) =>
         [.. (await TextsAsync(cook.OwnerTelegramId)).Where(text => text.Contains("qabul qilindi", StringComparison.Ordinal))];
+
+    /// <summary>The owner's alerts about this cook (every test's owner alerts reach every owner).</summary>
+    private async Task<List<string>> OwnerTextsAsync(SeededAdmin owner, SeededCook cook)
+    {
+        var name = (await LoadCookAsync(Services, cook.CookId)).DisplayName;
+        return [.. (await TextsAsync(owner.TelegramId)).Where(text => text.Contains(name, StringComparison.Ordinal))];
+    }
 
     private async Task<List<string>> TextsAsync(long chatId)
     {

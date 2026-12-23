@@ -9,6 +9,7 @@ using Preppa.Api.Telegram;
 using Preppa.Domain.Cooks;
 using Preppa.Domain.Delivery;
 using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Users;
 
 namespace Preppa.Api.Customers;
 
@@ -113,7 +114,7 @@ public static class CustomerAddressEndpoints
             return TypedResults.ValidationProblem(errors);
         }
 
-        if (await RepeatAsync(db, profile.Id, requestId, cancellationToken) is { } repeat)
+        if (await RepeatAsync(db, profile, requestId, request.Fields, cancellationToken) is { } repeat)
         {
             return repeat;
         }
@@ -128,7 +129,17 @@ public static class CustomerAddressEndpoints
             return problem;
         }
 
+        if (await RowLimits.NewPersonalAddressAsync(db, profile.Id, cancellationToken) is { } limit)
+        {
+            return limit;
+        }
+
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (!await ForgottenCustomers.HoldProfileAsync(db, profile.CookId, profile.Id, cancellationToken))
+        {
+            return CustomerSession.Ended();
+        }
+
         db.Addresses.Add(address);
         try
         {
@@ -139,8 +150,8 @@ public static class CustomerAddressEndpoints
             // A parallel "Saqlash" with the same request id won.
             await transaction.RollbackAsync(CancellationToken.None);
             db.ChangeTracker.Clear();
-            return await RepeatAsync(db, profile.Id, requestId, cancellationToken)
-                ?? CookProblems.Conflict("request_id_in_use", "This request id belongs to another request.");
+            return await RepeatAsync(db, profile, requestId, request.Fields, cancellationToken)
+                ?? AddressInput.RequestIdInUse();
         }
 
         // The first address becomes the default: the cart pre-selects it.
@@ -159,7 +170,7 @@ public static class CustomerAddressEndpoints
     {
         var profile = await CustomerSession.ProfileAsync(db, user, cancellationToken);
         var address = profile is null ? null : await OwnAsync(db, profile.Id, id, cancellationToken);
-        if (address is null)
+        if (profile is null || address is null)
         {
             return TypedResults.NotFound();
         }
@@ -169,15 +180,13 @@ public static class CustomerAddressEndpoints
             return TypedResults.ValidationProblem(errors);
         }
 
-        AddressInput.Apply(address, request.Fields);
-        if (AddressInput.Problem(address, AddressAuthor.Customer) is { } problem)
+        if (await SaveFieldsAsync(db, profile, address, request.Fields, cancellationToken) is { } problem)
         {
             return problem;
         }
 
-        await db.SaveChangesAsync(cancellationToken);
         var terms = await CustomerAddressView.TermsAsync(db, cancellationToken);
-        return TypedResults.Ok(CustomerAddressView.From(address, terms, profile!.DefaultAddressId));
+        return TypedResults.Ok(CustomerAddressView.From(address, terms, profile.DefaultAddressId));
     }
 
     /// <summary>Addresses are never deleted (orders point at them): inactive, and no longer the default.</summary>
@@ -206,23 +215,51 @@ public static class CustomerAddressEndpoints
             address => address.Id == id && address.Kind == AddressKind.Personal && address.CookCustomerId == profileId && address.Active,
             cancellationToken);
 
-    /// <summary>The same request again: the address it created (200), if it is this customer's.</summary>
-    private static async Task<Results<Created<CustomerAddressResponse>, Ok<CustomerAddressResponse>, ValidationProblem, ProblemHttpResult>?> RepeatAsync(
-        PreppaDbContext db, long profileId, Guid requestId, CancellationToken cancellationToken)
+    /// <summary>Writes the form's fields to a tracked address of the customer's; a problem saves nothing.</summary>
+    private static async Task<ProblemHttpResult?> SaveFieldsAsync(
+        PreppaDbContext db, CookCustomer profile, Address address, AddressFields fields, CancellationToken cancellationToken)
     {
-        var existing = await db.Addresses.AsNoTracking()
-            .FirstOrDefaultAsync(address => address.ClientRequestId == requestId, cancellationToken);
+        AddressInput.Apply(address, fields);
+        if (AddressInput.Problem(address, AddressAuthor.Customer) is { } problem)
+        {
+            return problem;
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (!await ForgottenCustomers.HoldProfileAsync(db, profile.CookId, profile.Id, cancellationToken))
+        {
+            return CustomerSession.Ended();
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return null;
+    }
+
+    /// <summary>
+    /// The same request again: the address it created (200), if it is this customer's, with this try's fields. The first
+    /// answer was lost and the form may have been corrected since; what it shows now is what the courier must get.
+    /// </summary>
+    private static async Task<Results<Created<CustomerAddressResponse>, Ok<CustomerAddressResponse>, ValidationProblem, ProblemHttpResult>?> RepeatAsync(
+        PreppaDbContext db, CookCustomer profile, Guid requestId, AddressFields fields, CancellationToken cancellationToken)
+    {
+        var existing = await db.Addresses.FirstOrDefaultAsync(address => address.ClientRequestId == requestId, cancellationToken);
         if (existing is null)
         {
             return null;
         }
 
-        if (existing.CookCustomerId != profileId)
+        if (existing.CookCustomerId != profile.Id)
         {
-            return CookProblems.Conflict("request_id_in_use", "This request id belongs to another request.");
+            return AddressInput.RequestIdInUse();
         }
 
-        var defaultId = await db.CookCustomers.Where(row => row.Id == profileId).Select(row => row.DefaultAddressId).SingleAsync(cancellationToken);
+        if (await SaveFieldsAsync(db, profile, existing, fields, cancellationToken) is { } problem)
+        {
+            return problem;
+        }
+
+        var defaultId = await db.CookCustomers.Where(row => row.Id == profile.Id).Select(row => row.DefaultAddressId).SingleAsync(cancellationToken);
         var terms = await CustomerAddressView.TermsAsync(db, cancellationToken);
         return TypedResults.Ok(CustomerAddressView.From(existing, terms, defaultId));
     }

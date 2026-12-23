@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Preppa.Api.Auth;
 using Preppa.Api.Telegram;
 using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Telegram.Bots;
 
 namespace Preppa.Api.Cooks;
 
@@ -31,7 +32,7 @@ public static class CookGroupLinkEndpoints
         var cookId = user.GetCookId();
 
         // A tenant query: the cook's own bot only.
-        var botUsername = await db.CookBots.Select(bot => bot.Username).FirstOrDefaultAsync(cancellationToken);
+        var botUsername = await db.CookBots.Linked().Select(bot => bot.Username).FirstOrDefaultAsync(cancellationToken);
         if (botUsername is null)
         {
             return TypedResults.NotFound();

@@ -7,8 +7,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { useMemo, useState } from 'react'
 import { usePlans } from '../../api/cooks.ts'
 import type { Plan } from '../../api/types.ts'
-import { PageLoading } from '../../components/PageLoading.tsx'
-import { QueryError } from '../../components/QueryError.tsx'
+import { QueryView } from '../../components/QueryView.tsx'
 import { formatMoney, formatNumber } from '../../format/format.ts'
 import { t } from '../../i18n/index.ts'
 import { PlanDialog } from './PlanDialog.tsx'
@@ -83,15 +82,15 @@ export function PlansTab() {
       <HStack>
         <Button label={t('plans.new')} variant="primary" onClick={() => setEditing(null)} />
       </HStack>
-      {plans.isPending ? (
-        <PageLoading />
-      ) : plans.isError ? (
-        <QueryError onRetry={() => void plans.refetch()} />
-      ) : rows.length === 0 ? (
-        <EmptyState title={t('plans.empty')} description={t('plans.emptyDescription')} />
-      ) : (
-        <Table<Row> data={rows} columns={columns} idKey="id" hasHover density="balanced" aria-label={t('plans.table')} />
-      )}
+      <QueryView query={plans}>
+        {() =>
+          rows.length === 0 ? (
+            <EmptyState title={t('plans.empty')} description={t('plans.emptyDescription')} />
+          ) : (
+            <Table<Row> data={rows} columns={columns} idKey="id" hasHover density="balanced" aria-label={t('plans.table')} />
+          )
+        }
+      </QueryView>
       {editing !== undefined && <PlanDialog key={editing?.id ?? 'new'} plan={editing} onClose={() => setEditing(undefined)} />}
     </VStack>
   )

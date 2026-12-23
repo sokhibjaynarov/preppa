@@ -129,12 +129,18 @@ export type CookDetail = {
   hasOwner: boolean
 }
 
+/** Only what changed is sent; the `expected…` fields make the server refuse (409) when the cook moved meanwhile. */
 export type UpdateCookRequest = {
-  status: CookStatus
-  planId: number | null
-  source: string | null
-  notes: string | null
+  status?: CookStatus
+  expectedStatus?: CookStatus
+  planId?: number | null
+  expectedPlanId?: number | null
+  source?: string | null
+  notes?: string | null
 }
+
+/** `expectedTrialEndsAt`: refused (409) when the trial's end moved meanwhile. */
+export type ExtendTrialRequest = { days: number; expectedTrialEndsAt?: string }
 
 export type ActivityDay = {
   date: string
@@ -180,6 +186,8 @@ export type ActiveInvite = {
   cookName?: string | null
 }
 
+export type ActiveInvitesResponse = { items: ActiveInvite[] }
+
 /** "Oshpazga topshirish" (cook handover PR2): the last handover link of a cook, never its token or link. */
 export type HandoverState = {
   state: 'none' | 'open' | 'expired' | 'used'
@@ -203,12 +211,12 @@ export type HandoverLinkResponse = {
 
 export type InviteResponse = {
   id: number
-  type: 'cook' | 'admin'
+  type: ActiveInvite['type']
   link: string
   expiresAt: string
 }
 
-/** Notes are capped on the server (`AdminCookEndpoints.MaxNotesLength`). */
+/** Notes are capped on the server (`AdminCookEdits.MaxNotesLength`). */
 export const MAX_NOTES_LENGTH = 2000
 export const MAX_TRIAL_EXTENSION_DAYS = 90
 
@@ -217,6 +225,8 @@ export const MAX_COOK_NAME_LENGTH = 64
 export const MAX_COOK_DISTRICT_LENGTH = 64
 
 export type CreateCookRequest = {
+  /** The dialog's own: sent again after a lost answer, it gets the cook it made, not a second one. */
+  clientRequestId: string
   name: string
   district: string
   photo: File | null
@@ -283,13 +293,15 @@ export type InvoiceActionResponse = {
   cookStatus: CookStatus
 }
 
-export type PlanRequest = {
+export type CreatePlanRequest = {
   name: string
   monthlyPrice: number
   perOrderPrice: number
   trialDays: number
-  active?: boolean
 }
+
+/** A new plan is on; an edit says whether it stays on. */
+export type UpdatePlanRequest = CreatePlanRequest & { active: boolean }
 
 export type BillingSettings = {
   cardNumber: string | null
@@ -383,8 +395,12 @@ export type RecurringJob = {
   lastError: string | null
 }
 
+/** The bots' message queue: what waits, since when, and what was given up in the last 24 hours. */
+export type OutboxState = { pending: number; oldestPendingAt: string | null; failedLastDay: number }
+
 export type MonitoringResponse = {
   webhooks: WebhookMonitor[]
+  outbox: OutboxState
   jobs: { available: boolean; items: RecurringJob[] }
 }
 
@@ -464,7 +480,7 @@ export const ORDER_STATUSES = ['accepted', 'preparing', 'on_the_way', 'delivered
 export type OrderStatus = (typeof ORDER_STATUSES)[number]
 export const ORDER_PAID_FILTERS = ['paid', 'unpaid'] as const
 export type OrderPaidStatus = (typeof ORDER_PAID_FILTERS)[number]
-export const ORDER_ADDRESS_KINDS = ['shared', 'personal'] as const
+export const ORDER_ADDRESS_KINDS = ['shared', 'personal', 'pickup'] as const
 export type OrderAddressKind = (typeof ORDER_ADDRESS_KINDS)[number]
 export type OrderPaymentMethod = 'cash' | 'card'
 
@@ -484,6 +500,9 @@ export type AdminOrder = {
 }
 
 export type AdminOrdersResponse = { items: AdminOrder[]; total: number; sum: number }
+
+/** `AdminOrderEndpoints.MaxDays`: the longest range of menu dates, both ends counted. */
+export const MAX_ORDER_DAYS = 92
 
 export type AdminOrdersQuery = {
   from: string
@@ -544,6 +563,10 @@ export type AdminUser = {
   isSelf: boolean
 }
 
+export type AdminUsersResponse = { items: AdminUser[] }
+
 export type TemplateLang = 'uz' | 'ru' | 'en'
 
 export type MessageTemplate = { key: string; lang: TemplateLang; text: string; defaultText?: string | null; isDefault?: boolean }
+export type MessageTemplatesResponse = { items: MessageTemplate[] }
+export type MessageTemplateRequest = Pick<MessageTemplate, 'key' | 'lang' | 'text'>

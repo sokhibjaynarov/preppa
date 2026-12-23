@@ -8,9 +8,9 @@ namespace Preppa.Infrastructure.Receipts;
 /// <summary>
 /// Receipt retention (SPEC "Karta cheki" → "Maxfiylik va saqlash muddati"). A receipt row is deleted 90 days after the
 /// upload; its R2 object is deleted through <c>receipt_deletions</c>, an outbox queued in the same transaction as the row
-/// delete: <see cref="ProcessDeletionsAsync"/> deletes each object, retries with a growing wait on an R2 error, and
-/// counts a missing object as done. The payment and the ledger stay. Platform code across cooks (the tenant filter is
-/// ignored); <c>cookIds</c> narrows a run to some cooks (tests).
+/// delete: <see cref="ProcessDeletionsAsync"/> deletes each object that no receipt row holds, retries with a growing wait
+/// on an R2 error, and counts a missing object as done. The payment and the ledger stay. Platform code across cooks (the
+/// tenant filter is ignored); <c>cookIds</c> narrows a run to some cooks (tests).
 /// </summary>
 public sealed class ReceiptRetention(PreppaDbContext db, ReceiptFiles files, TimeProvider clock, ILogger<ReceiptRetention> logger)
 {
@@ -31,6 +31,10 @@ public sealed class ReceiptRetention(PreppaDbContext db, ReceiptFiles files, Tim
             ON CONFLICT (object_key) DO NOTHING
             """, cancellationToken);
 
+    /// <summary>Whether a receipt row (of any cook) holds the object: such an object is never deleted on its own.</summary>
+    public static Task<bool> IsHeldAsync(PreppaDbContext db, string objectKey, CancellationToken cancellationToken) =>
+        db.PaymentReceipts.IgnoreQueryFilters().AnyAsync(receipt => receipt.ObjectKey == objectKey, cancellationToken);
+
     /// <summary>Deletes every receipt uploaded more than 90 days ago, in batches; returns how many. Idempotent.</summary>
     public async Task<int> PurgeExpiredAsync(CancellationToken cancellationToken, IReadOnlyCollection<long>? cookIds = null)
     {
@@ -42,15 +46,18 @@ public sealed class ReceiptRetention(PreppaDbContext db, ReceiptFiles files, Tim
     }
 
     /// <summary>
-    /// A customer's personal data is erased: every receipt of the user (at every cook) goes now, row and object. The
-    /// erasure flow itself does not exist yet (SPEC); it calls this when it is built.
+    /// A customer's personal data is erased (<c>CustomerEraser</c>): every receipt of their profiles goes now, row and
+    /// object, in the caller's transaction.
     /// </summary>
-    public async Task<int> ForgetCustomerAsync(long userId, CancellationToken cancellationToken)
+    public static async Task ForgetAsync(PreppaDbContext db, IReadOnlyCollection<long> cookCustomerIds, CancellationToken cancellationToken)
     {
-        var profiles = db.CookCustomers.IgnoreQueryFilters().Where(profile => profile.UserId == userId).Select(profile => profile.Id);
-        return await DeleteAsync(
-            db.PaymentReceipts.IgnoreQueryFilters().Where(receipt => receipt.UploadedBy == userId || profiles.Contains(receipt.CookCustomerId)),
-            cancellationToken);
+        var receipts = db.PaymentReceipts.IgnoreQueryFilters().Where(receipt => cookCustomerIds.Contains(receipt.CookCustomerId));
+        foreach (var objectKey in await receipts.Select(receipt => receipt.ObjectKey).ToListAsync(cancellationToken))
+        {
+            await EnqueueAsync(db, objectKey, cancellationToken);
+        }
+
+        await receipts.ExecuteDeleteAsync(cancellationToken);
     }
 
     /// <summary>Deletes the queued objects that are due; returns how many were deleted. Safe to run in parallel.</summary>
@@ -73,9 +80,15 @@ public sealed class ReceiptRetention(PreppaDbContext db, ReceiptFiles files, Tim
         {
             try
             {
-                await files.DeleteAsync(row.ObjectKey, cancellationToken);
+                // Held: queued after a failed upload whose commit was still running then, and went through.
+                var held = await IsHeldAsync(db, row.ObjectKey, cancellationToken);
+                if (!held)
+                {
+                    await files.DeleteAsync(row.ObjectKey, cancellationToken);
+                }
+
                 await db.ReceiptDeletions.Where(item => item.Id == row.Id).ExecuteDeleteAsync(cancellationToken);
-                deleted++;
+                deleted += held ? 0 : 1;
             }
             catch (Exception error) when (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {

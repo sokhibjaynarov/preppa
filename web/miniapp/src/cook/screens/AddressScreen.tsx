@@ -1,12 +1,16 @@
-import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import type * as Api from '../../api/contract.generated.ts'
 import type { Address, AddressInput } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
 import { LocationFallback } from '../../map/LocationFallback.tsx'
 import { MapPicker } from '../../map/MapPicker.tsx'
 import { useMainButton } from '../../telegram/sdk.ts'
-import { clearDraft, peekDraft, saveDraft } from '../../ui/formDraft.ts'
-import { SaveBar, Button, ErrorText, Field, FieldRow, Loading, Screen, Section } from '../../ui/ui.tsx'
+import { textProblem } from '../../ui/checks.ts'
+import { fieldRefusal } from '../../ui/fieldRefusal.ts'
+import { useFormCheck } from '../../ui/formCheck.ts'
+import { clearDraft, peekDraft, saveDraft, useDraftUntilLeft } from '../../ui/formDraft.ts'
+import { SaveBar, Button, ErrorText, Field, FieldRow, LoadError, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { useImpersonation } from '../impersonation.ts'
 import { keys, useSave, useSettings } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
@@ -24,13 +28,14 @@ export function CookLocationFallback({ onPoint, beforeOpen }: { onPoint: (point:
 function AddressForm({ address }: { address?: Address }) {
   const api = useApi()
   const navigation = useNavigation()
+  const client = useQueryClient()
   // The bot fallback messages the cook's own chat, not the admin acting as the cook (403 impersonation_not_allowed).
   const impersonating = useImpersonation() !== null
+  // Made once per form: "Saqlash" pressed again after a lost answer changes the address it made, not a second one.
+  const [requestId] = useState(() => globalThis.crypto.randomUUID())
   // Typing saved before the bot's chat opened (the map fallback) comes back, once.
   const [draft] = useState(() => peekDraft('cook', address?.id ?? null))
-  useEffect(() => {
-    if (draft) clearDraft('cook')
-  }, [draft])
+  useDraftUntilLeft('cook', draft)
   const [values, setValues] = useState({
     name: address?.name ?? '',
     addressText: address?.addressText ?? '',
@@ -61,31 +66,45 @@ function AddressForm({ address }: { address?: Address }) {
   })
 
   const save = useSave(
-    () => (address ? api.put<Address>(`/api/cook/addresses/${address.id}`, input()) : api.post<Address>('/api/cook/addresses', input())),
+    () =>
+      address
+        ? api.put<Address>(`/api/cook/addresses/${address.id}`, input())
+        : api.post<Address>('/api/cook/addresses', { clientRequestId: requestId, ...input() } satisfies Api.AddressRequest),
     [['addresses'], keys.start],
-    () => {
+    (saved) => {
+      // The form of this address reads it by its own key: opened again, it must show what was just saved.
+      client.setQueryData(['address', saved.id], saved)
       clearDraft('cook')
       navigation.back()
     },
     { done: 'addressSaved' },
   )
   const archive = useSave(
-    () => api.post<Address>(`/api/cook/addresses/${address!.id}/${address!.active ? 'archive' : 'restore'}`),
-    [['addresses'], ['address', address?.id]],
-    () => navigation.back(),
+    (active: boolean) => api.post<Address>(`/api/cook/addresses/${address!.id}/${active ? 'restore' : 'archive'}`),
+    [['addresses'], keys.start],
+    (saved) => {
+      client.setQueryData(['address', saved.id], saved)
+      navigation.back()
+    },
+    { isDone: (active) => address?.active === active },
   )
-  const native = useMainButton({ text: t('save'), onClick: () => save.mutate(undefined), loading: save.isPending })
+  const check = useFormCheck({ name: textProblem(values.name) }, save.error)
+  const refused = fieldRefusal(save.error, { name: t('fieldLength', { max: '100' }) })
+  const submit = check.checked(() => save.mutate(undefined))
+  const native = useMainButton({ text: t('save'), onClick: submit, loading: save.isPending })
 
   return (
     <form
+      ref={check.form}
+      noValidate
       onSubmit={(event) => {
         event.preventDefault()
-        save.mutate(undefined)
+        submit()
       }}
     >
       <Section>
-        <Field label={t('name')} value={values.name} onChange={set('name')} required maxLength={100} />
-        <Field label={t('addressText')} value={values.addressText} onChange={set('addressText')} />
+        <Field label={t('name')} value={values.name} onChange={set('name')} required maxLength={100} error={check.problem('name') ?? refused('name')} />
+        <Field label={t('addressText')} value={values.addressText} onChange={set('addressText')} error={refused('addressText')} />
         <MapPicker
           api={api}
           value={point}
@@ -95,25 +114,29 @@ function AddressForm({ address }: { address?: Address }) {
               <p className="text-sm text-tg-hint">{t('code_impersonation_not_allowed')}</p>
             ) : (
               // Plan decision 7: an old phone without a map still saves a shared address, through the cook's own bot.
-              <CookLocationFallback onPoint={setPoint} beforeOpen={() => saveDraft('cook', address?.id ?? null, values)} />
+              <CookLocationFallback onPoint={setPoint} beforeOpen={() => {
+                  // One form is left at a time: the app comes back to this one.
+                  clearDraft('delivery')
+                  saveDraft('cook', address?.id ?? null, values)
+                }} />
             )
           }
         />
         <FieldRow columns={3}>
-          <Field label={t('entrance')} value={values.entrance} onChange={set('entrance')} />
-          <Field label={t('floor')} value={values.floor} onChange={set('floor')} />
-          <Field label={t('apartment')} value={values.apartment} onChange={set('apartment')} />
+          <Field label={t('entrance')} value={values.entrance} onChange={set('entrance')} error={refused('entrance')} />
+          <Field label={t('floor')} value={values.floor} onChange={set('floor')} error={refused('floor')} />
+          <Field label={t('apartment')} value={values.apartment} onChange={set('apartment')} error={refused('apartment')} />
         </FieldRow>
-        <Field label={t('landmark')} value={values.landmark} onChange={set('landmark')} />
-        <Field label={t('addressNote')} value={values.note} onChange={set('note')} />
-        <Field label={t('contactName')} value={values.contactName} onChange={set('contactName')} />
-        <Field label={t('contactPhone')} type="tel" inputMode="tel" value={values.contactPhone} onChange={set('contactPhone')} />
+        <Field label={t('landmark')} value={values.landmark} onChange={set('landmark')} error={refused('landmark')} />
+        <Field label={t('addressNote')} value={values.note} onChange={set('note')} error={refused('note')} />
+        <Field label={t('contactName')} value={values.contactName} onChange={set('contactName')} error={refused('contactName')} />
+        <Field label={t('contactPhone')} type="tel" inputMode="tel" value={values.contactPhone} onChange={set('contactPhone')} error={refused('contactPhone')} />
       </Section>
       <ErrorText error={save.error} />
       {!native && <SaveBar busy={save.isPending}>{t('save')}</SaveBar>}
       {address && (
         <Section>
-          <Button variant={address.active ? 'danger' : 'secondary'} onClick={() => archive.mutate(undefined)} busy={archive.isPending}>
+          <Button variant={address.active ? 'danger' : 'secondary'} onClick={() => archive.mutate(!address.active)} busy={archive.isPending}>
             {address.active ? t('archive') : t('restore')}
           </Button>
           <ErrorText error={archive.error} />
@@ -135,7 +158,7 @@ export function AddressScreen({ id }: { id?: number }) {
   return (
     <Screen title={id === undefined ? t('addAddress') : (address.data?.name ?? t('addressesTitle'))}>
       {id !== undefined && address.isPending && <Loading />}
-      <ErrorText error={address.error} />
+      <LoadError query={address} />
       {(id === undefined || address.data) && <AddressForm key={address.data?.id ?? 'new'} address={address.data} />}
     </Screen>
   )

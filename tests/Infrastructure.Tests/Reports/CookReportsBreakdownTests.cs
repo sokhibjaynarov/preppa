@@ -28,7 +28,7 @@ public sealed class CookReportsBreakdownTests(PostgresFixture fixture)
         var cancelled = await ReportSeed.OrderAsync(fixture, seed, clock, monday.MenuId, seed.Customers[2], Ct, plov: 5, itemPlov: monday.PlovItemId);
         await using (var db = fixture.CreateContext(seed.CookId))
         {
-            Assert.Null((await new OrderService(db, clock).CancelAsync(cancelled.Id, Ct)).Error);
+            Assert.Null((await new OrderCancellation(db, clock).CancelAsync(cancelled.Id, Ct)).Error);
         }
 
         await ReportSeed.OrderAsync(fixture, seed, clock, tuesday.MenuId, seed.Customers[0], Ct, plov: 0, salad: 4, itemSalad: tuesday.SaladItemId);
@@ -87,7 +87,7 @@ public sealed class CookReportsBreakdownTests(PostgresFixture fixture)
         var cancelled = await ReportSeed.OrderAsync(fixture, seed, clock, menu.MenuId, seed.Customers[5], Ct, plov: 1, itemPlov: menu.PlovItemId, addressId: bank);
         await using (var db = fixture.CreateContext(seed.CookId))
         {
-            Assert.Null((await new OrderService(db, clock).CancelAsync(cancelled.Id, Ct)).Error);
+            Assert.Null((await new OrderCancellation(db, clock).CancelAsync(cancelled.Id, Ct)).Error);
         }
 
         var report = await ReportSeed.ReportAsync(fixture, seed.CookId, ReportGranularity.Day, Monday, Ct);

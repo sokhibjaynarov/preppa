@@ -113,7 +113,8 @@ public sealed class JwtAuthenticationTests(ApiPostgresFixture fixture)
     [Fact]
     public async Task Me_WithMiniAppToken_ReturnsClaims()
     {
-        var issued = Issuer.IssueMiniApp(userId: 301, telegramUserId: 7001, cookId: 31, botId: 41, roles: [Roles.Customer]);
+        // An id nobody has: one of another test may be somebody whose data that test erased (401 session_ended).
+        var issued = Issuer.IssueMiniApp(userId: 900_000_301, telegramUserId: 7001, cookId: 31, botId: 41, roles: [Roles.Customer]);
         using var client = fixture.CreateClient(issued.Token);
 
         using var response = await client.GetAsync("/api/me", Ct);
@@ -121,7 +122,7 @@ public sealed class JwtAuthenticationTests(ApiPostgresFixture fixture)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
         var me = body.RootElement;
-        Assert.Equal(301, me.GetProperty("userId").GetInt64());
+        Assert.Equal(900_000_301, me.GetProperty("userId").GetInt64());
         Assert.Equal(7001, me.GetProperty("telegramUserId").GetInt64());
         Assert.Equal(["customer"], RolesOf(me));
         Assert.Equal(31, me.GetProperty("cookId").GetInt64());

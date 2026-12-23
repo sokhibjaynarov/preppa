@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { MAX_MONTHLY_PRICE } from '../../api/types.ts'
 import { formatMoney } from '../../format/format.ts'
 import { t } from '../../i18n/index.ts'
 import { billingReport, dashboard, invoice, invoices, plans } from '../../test/fixtures.ts'
@@ -103,6 +104,39 @@ describe('Billing page', () => {
     expect(await within(dialog).findByText(t('invoice.error.conflict'))).toBeInTheDocument()
   })
 
+  it.each([
+    { action: 'mark-paid', open: t('invoice.markPaid'), title: t('invoice.paid.title'), submit: t('invoice.paid.submit') },
+    { action: 'cancel', open: t('invoice.cancel'), title: t('invoice.cancel.title'), submit: t('invoice.cancel.submit') },
+  ])('a refused $action stays explained when the invoice has left the list', async ({ action, open, title, submit }) => {
+    // Paid through an app a moment ago: the refusal reads the overdue list again, and it has nothing left.
+    let isPaid = false
+    mockApi([
+      {
+        method: 'POST',
+        path: `/api/admin/invoices/40/${action}`,
+        respond: () => {
+          isPaid = true
+          return problem(409)
+        },
+      },
+      {
+        path: '/api/admin/invoices',
+        respond: () => json({ items: isPaid ? [] : [invoices.items[0]], total: isPaid ? 0 : 1, page: 1, pageSize: 50 }),
+      },
+      ...routes,
+    ])
+    renderApp('/billing?status=overdue', 'owner')
+    await screen.findByRole('table', { name: t('invoices.table') })
+    fireEvent.click(within(actionsOf('Malika', 'oktabr 2026')).getByRole('button', { name: open }))
+    const dialog = within(await screen.findByRole('form', { name: title }))
+    const reason = dialog.queryByRole('textbox', { name: new RegExp(t('invoice.cancel.reason')) })
+    if (reason) fireEvent.change(reason, { target: { value: 'Xato tarif' } })
+    fireEvent.click(dialog.getByRole('button', { name: submit }))
+
+    expect(await screen.findByRole('heading', { name: t('invoices.empty') })).toBeInTheDocument()
+    expect(within(screen.getByRole('form', { name: title })).getByText(t('invoice.error.conflict'))).toBeInTheDocument()
+  })
+
   it('cancels with a required reason', async () => {
     const { calls } = mockApi([
       {
@@ -173,17 +207,49 @@ describe('Billing page', () => {
     fireEvent.change(within(dialog).getByRole('textbox', { name: new RegExp(t('plan.field.name')) }), {
       target: { value: 'Biznes' },
     })
+    // An empty price is refused here, never saved as 0; "99.000" is ninety-nine thousand.
     fireEvent.click(within(dialog).getByRole('button', { name: t('plan.save') }))
-    expect(await within(dialog).findByText('A plan with this name exists.')).toBeInTheDocument()
+    expect(within(dialog).getByText(normalized(t('plan.priceRange', { max: formatMoney(MAX_MONTHLY_PRICE) })))).toBeInTheDocument()
+    expect(calls.some((call) => call.method === 'POST')).toBe(false)
+    fireEvent.change(within(dialog).getByRole('textbox', { name: new RegExp(t('plan.field.monthly')) }), {
+      target: { value: '99.000' },
+    })
+    expect(within(dialog).getByText(normalized(formatMoney(99_000)))).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: t('plan.save') }))
+    expect(await within(dialog).findByText(t('common.serverRejected', { detail: 'A plan with this name exists.' }))).toBeInTheDocument()
 
     fireEvent.click(within(dialog).getByRole('button', { name: t('plan.save') }))
     await waitFor(() => expect(screen.queryByRole('form', { name: t('plan.dialog.create') })).not.toBeInTheDocument())
     expect(calls.filter((call) => call.method === 'POST')[1]?.body).toEqual({
       name: 'Biznes',
-      monthlyPrice: 0,
+      monthlyPrice: 99_000,
       perOrderPrice: 0,
       trialDays: 14,
     })
+  })
+
+  it('edits a plan and says whether it stays on', async () => {
+    const { calls } = mockApi([
+      { method: 'PUT', path: '/api/admin/plans/2', respond: () => json({ ...plans[1]!, active: false }) },
+      ...routes,
+    ])
+    renderApp('/billing?tab=tariflar', 'owner')
+
+    await screen.findByRole('table', { name: t('plans.table') })
+    fireEvent.click(screen.getAllByRole('button', { name: t('plans.edit') })[1]!)
+    const dialog = await screen.findByRole('form', { name: t('plan.dialog.edit') })
+    fireEvent.click(within(dialog).getByRole('switch', { name: t('plan.field.active') }))
+    fireEvent.click(within(dialog).getByRole('button', { name: t('plan.save') }))
+
+    await waitFor(() =>
+      expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
+        name: 'Pro',
+        monthlyPrice: 199_000,
+        perOrderPrice: 500,
+        trialDays: 14,
+        active: false,
+      }),
+    )
   })
 
   it('shows the receipts report: received, expected, arrears and debtors', async () => {

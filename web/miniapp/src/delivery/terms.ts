@@ -1,5 +1,5 @@
 import type { CustomerDeliveryTerms } from '../api/customerTypes.ts'
-import type { DeliveryTerms, OrderFulfillment } from '../api/types.ts'
+import type { DeliveryPoint, DeliveryTerms, OrderFulfillment } from '../api/types.ts'
 import { money } from '../format.ts'
 import { currentLanguage, t } from '../i18n/index.ts'
 
@@ -32,6 +32,24 @@ export type QuoteRequest = {
   portions: number
   /** The cook's own fee for an address with no point (distance mode, the cook's order form). */
   manualFee?: number
+}
+
+const EARTH_RADIUS_KM = 6371.0088
+
+/**
+ * Straight-line km between two points, rounded to 0.1: the client copy of `DeliveryRules.DistanceKm` (shared distances in
+ * the same file). Only for the cook's screens, which know the kitchen point: a customer gets the km from the server.
+ */
+export function kmBetween(from: DeliveryPoint, to: DeliveryPoint): number {
+  const rad = (degrees: number) => (degrees * Math.PI) / 180
+  const half = (degrees: number) => Math.sin(rad(degrees) / 2) ** 2
+  const a = half(to.lat - from.lat) + Math.cos(rad(from.lat)) * Math.cos(rad(to.lat)) * half(to.lng - from.lng)
+  return Math.round(2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(a))) * 10) / 10
+}
+
+/** The server takes the order at this fee; any other kind it refuses, so there is no total to show either. */
+export function isPriced(delivery: DeliveryQuote): boolean {
+  return delivery.kind !== 'outside' && delivery.kind !== 'needs_point' && delivery.kind !== 'pickup_unavailable'
 }
 
 /** Km in whole tenths: comparisons and the per-km fee stay exact (no floating-point drift). */
@@ -103,11 +121,14 @@ export function customerView(terms: DeliveryTerms): CustomerDeliveryTerms {
   }
 }
 
+/** An amount for a text that does not name the currency itself: "8 000 so'm", "8,000 UZS". */
+const sum = (amount: number) => t('sum', { sum: money(amount) })
+
 /** The free conditions joined by "yoki" ("100 000 so'mdan yoki 2 km ichida"); null without one or in free mode. */
 function freeConditions(terms: CustomerDeliveryTerms): string | null {
   if (terms.mode === 'free') return null
   const parts = [
-    terms.freeFromSubtotal !== null ? t('deliveryFreeFromSum', { sum: money(terms.freeFromSubtotal) }) : null,
+    terms.freeFromSubtotal !== null ? t('deliveryFreeFromSum', { sum: sum(terms.freeFromSubtotal) }) : null,
     terms.freeFromPortions !== null ? t('deliveryFreeFromPortions', { portions: String(terms.freeFromPortions) }) : null,
     terms.freeWithinKm !== null ? t('deliveryFreeWithinKm', { km: km(terms.freeWithinKm) }) : null,
   ].filter((part): part is string => part !== null)
@@ -124,10 +145,10 @@ export function summaryLines(terms: CustomerDeliveryTerms): string[] {
       lines.push(t('deliveryLineFree'))
       break
     case 'fixed':
-      lines.push(t('deliveryLineFixed', { sum: money(terms.fixedFee) }))
+      lines.push(t('deliveryLineFixed', { sum: sum(terms.fixedFee) }))
       break
     case 'distance':
-      lines.push(t('deliveryLineDistance', { base: money(terms.baseFee), perKm: money(terms.perKmFee) }))
+      lines.push(t('deliveryLineDistance', { base: sum(terms.baseFee), perKm: sum(terms.perKmFee) }))
       if (terms.maxRadiusKm !== null) lines.push(t('deliveryLineRadius', { km: km(terms.maxRadiusKm) }))
       break
     case 'taxi':

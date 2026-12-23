@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Npgsql;
 using Preppa.Domain.Analytics;
 using Preppa.Domain.Cooks;
@@ -10,6 +11,7 @@ using Preppa.Domain.Orders;
 using Preppa.Domain.Platform;
 using Preppa.Infrastructure.Audit;
 using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Persistence.Tenancy;
 using Preppa.Infrastructure.Receipts;
 
 namespace Preppa.Infrastructure.Orders;
@@ -45,10 +47,14 @@ public enum ReceiptError
 
     /// <summary>The client_request_id belongs to another order's receipt.</summary>
     RequestIdInUse,
+
+    /// <summary>The amount the cook saw is no longer the one a confirm writes (<see cref="ReceiptResult.Amount"/>).</summary>
+    AmountChanged,
 }
 
 /// <param name="Changed">False for a repeat (the same request id, a second confirm or reject): no message is sent again.</param>
-public sealed record ReceiptResult(PaymentReceipt? Receipt, ReceiptError? Error = null, bool Changed = false)
+/// <param name="Amount">With <see cref="ReceiptError.AmountChanged"/>: what a confirm would write now.</param>
+public sealed record ReceiptResult(PaymentReceipt? Receipt, ReceiptError? Error = null, bool Changed = false, long? Amount = null)
 {
     internal static ReceiptResult Fail(ReceiptError error) => new(null, error);
 }
@@ -120,8 +126,7 @@ public sealed class PaymentReceipts(PreppaDbContext db, TimeProvider clock)
         }
         catch
         {
-            db.ChangeTracker.Clear();
-            await ReceiptRetention.EnqueueAsync(db, stored.ObjectKey, none);
+            await QueueOrphanAsync(stored.ObjectKey, none);
             throw;
         }
 
@@ -131,6 +136,21 @@ public sealed class PaymentReceipts(PreppaDbContext db, TimeProvider clock)
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// The save failed, so its object has no row and must go, unless the row is there after all: the server can finish a
+    /// commit whose answer never comes (a dropped connection, a timeout), and the receipt would then lose its image. Asked
+    /// and queued in a context of its own, because the failed one may hold a broken connection.
+    /// </summary>
+    private async Task QueueOrphanAsync(string objectKey, CancellationToken cancellationToken)
+    {
+        var options = (DbContextOptions<PreppaDbContext>)db.GetService<IDbContextOptions>();
+        await using var fresh = new PreppaDbContext(options, new CookTenant());
+        if (!await ReceiptRetention.IsHeldAsync(fresh, objectKey, cancellationToken))
+        {
+            await ReceiptRetention.EnqueueAsync(fresh, objectKey, cancellationToken);
+        }
     }
 
     private async Task<ReceiptResult> InsertAsync(
@@ -196,12 +216,18 @@ public sealed class PaymentReceipts(PreppaDbContext db, TimeProvider clock)
     /// in the ledger. After it: what is left is paid now (a payment linked to the receipt), unless the order is paid already.
     /// A confirmed receipt confirms again with no change.
     /// </summary>
+    /// <param name="amount">
+    /// What the cook saw on the screen and checked in the bank app: what is left to pay on the order. If the order changed
+    /// or was paid in part meanwhile nothing is written (<see cref="ReceiptError.AmountChanged"/>). Null: not checked (an
+    /// app opened before the amount was sent).
+    /// </param>
     public async Task<ReceiptResult> ConfirmAsync(
         long orderId,
         long receiptId,
         AuditActor actor,
         Func<PaymentReceipt, Order, CancellationToken, Task>? beforeCommit,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        long? amount = null)
     {
         var cookId = CookId;
         var now = clock.GetUtcNow();
@@ -225,17 +251,25 @@ public sealed class PaymentReceipts(PreppaDbContext db, TimeProvider clock)
             return ReceiptResult.Fail(ReceiptError.OrderCancelled);
         }
 
-        var before = Snapshot(receipt, order);
-        if (menu.Status is MenuStatus.Closed or MenuStatus.Delivered)
+        var closed = menu.Status is MenuStatus.Closed or MenuStatus.Delivered;
+        if (closed && await db.Payments.AnyAsync(payment => payment.OrderId == order.Id && payment.Status == PaymentStatus.Pending, cancellationToken))
         {
-            if (await db.Payments.AnyAsync(payment => payment.OrderId == order.Id && payment.Status == PaymentStatus.Pending, cancellationToken))
-            {
-                return ReceiptResult.Fail(ReceiptError.PendingCourierPayments);
-            }
+            return ReceiptResult.Fail(ReceiptError.PendingCourierPayments);
+        }
 
+        // Before the close nothing is in the ledger yet: what is left is the whole total.
+        var paid = await OrderLedger.PaidAsync(db, order.Id, cancellationToken);
+        var left = OrderDue.Remaining(order, paid);
+        if (amount is { } seen && seen != left)
+        {
+            return new ReceiptResult(null, ReceiptError.AmountChanged, Amount: left);
+        }
+
+        var before = Snapshot(receipt, order);
+        if (closed)
+        {
             if (order.PaidStatus == PaidStatus.Unpaid)
             {
-                var paid = await OrderLedger.PaidAsync(db, order.Id, cancellationToken);
                 receipt.PaymentId = (await OrderPayments.PayLockedAsync(db, order, PaymentMethod.Card, actor, paid, now, cancellationToken))?.Id;
             }
         }
@@ -245,12 +279,15 @@ public sealed class PaymentReceipts(PreppaDbContext db, TimeProvider clock)
             order.PaidStatus = PaidStatus.Paid;
         }
 
+        // After the close a part may be paid already: only the rest was accepted with this receipt. Nothing left: the cook had
+        // marked the order by hand, and the receipt says how.
+        var accepted = closed && left > 0 ? left : order.Total;
         receipt.Status = ReceiptStatus.Confirmed;
-        receipt.ConfirmedAmount = order.Total;
+        receipt.ConfirmedAmount = accepted;
         receipt.DecidedBy = actor.UserId;
         receipt.DecidedAt = now;
         db.AuditLog.Add(Audit(actor, cookId, "receipt.confirm", receipt, before, Snapshot(receipt, order), now));
-        db.Events.Add(Event(cookId, actor.UserId, EventType.ReceiptConfirmed, order.Id, order.Total));
+        db.Events.Add(Event(cookId, actor.UserId, EventType.ReceiptConfirmed, order.Id, accepted));
         await db.SaveChangesAsync(cancellationToken);
         if (beforeCommit is not null)
         {
@@ -314,7 +351,7 @@ public sealed class PaymentReceipts(PreppaDbContext db, TimeProvider clock)
 
     /// <summary>
     /// The order's live (pending or confirmed) receipt, locked FOR UPDATE in the caller's transaction (after the order),
-    /// or null. Used by <see cref="OrderService"/> when an order changes.
+    /// or null. Used by <see cref="OrderChanges"/> and <see cref="OrderCancellation"/>.
     /// </summary>
     internal static async Task<PaymentReceipt?> LockLiveAsync(PreppaDbContext db, long cookId, long orderId, CancellationToken cancellationToken)
     {

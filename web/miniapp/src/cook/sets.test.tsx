@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { CookReport, MenuSummary } from '../api/types.ts'
-import { bread, dishRow, lunchSet, menu, plov, salad, setRow } from '../test/fixtures.ts'
+import { bread, cookTerms, dishRow, lunchSet, menu, plov, salad, setRow } from '../test/fixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCook } from '../test/renderCook.tsx'
 
@@ -54,6 +54,7 @@ describe('Setlar (step 17): catalog', () => {
     await user.click(screen.getByRole('button', { name: 'Saqlash' }))
 
     expect(calls.find((call) => call.method === 'POST' && call.path === '/api/cook/sets')?.body).toEqual({
+      clientRequestId: expect.any(String),
       name: 'Tushlik set',
       description: null,
       price: 36000,
@@ -275,6 +276,7 @@ describe('Setlar (step 17): summary, orders, reports', () => {
       'GET /api/cook/menus/5': open,
       'GET /api/cook/customers': [],
       'GET /api/cook/addresses': [],
+      'GET /api/cook/delivery': cookTerms(),
     })
 
     renderCook(api, { name: 'order-new', menuId: 5 })

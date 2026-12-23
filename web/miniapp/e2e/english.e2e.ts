@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { WIDTHS, expectLayout, openApp } from './kit.ts'
+import { WIDTHS, expectLayout, openApp, pressMainButton } from './kit.ts'
 import { shot } from './support.ts'
 import { customerMenu, customerOrder, customerSetItem, me, menuDay, menuDays } from '../src/test/customerFixtures.ts'
 import { doneChecklist, menu, plov, salad, today } from '../src/test/fixtures.ts'
@@ -64,11 +64,6 @@ async function openCustomer(page: Page, width: number) {
     { roles: [], query: '&m=5', writes: { 'POST /api/customer/menus/5/orders': { order: placed } } },
   )
   await expect(page.getByRole('heading', { name: "Today's menu" })).toBeVisible()
-}
-
-/** Telegram's own MainButton ("Order — …", "Confirm — …"): press it the way Telegram does. */
-async function pressMainButton(page: Page) {
-  await page.evaluate(() => window.postMessage(JSON.stringify({ eventType: 'main_button_pressed', eventData: {} }), '*'))
 }
 
 // --- Cook: Today, Orders, More, Settings, New menu ---
@@ -138,7 +133,7 @@ for (const width of WIDTHS) {
       await shot(page, width, browserName, 'en-01-customer-menu')
 
       await page.getByRole('button', { name: 'Plov: add' }).click()
-      await pressMainButton(page)
+      await pressMainButton(page, 'Order')
       await expect(page.getByRole('heading', { name: 'Cart' })).toBeVisible()
       await page.getByRole('radio', { name: 'Card' }).check({ force: true })
       await expect(page.getByText('8600 0000 0000 0007')).toBeVisible()
@@ -147,7 +142,7 @@ for (const width of WIDTHS) {
       await expectTapTargets(page, 'cart (en)')
       await shot(page, width, browserName, 'en-02-customer-cart')
 
-      await pressMainButton(page)
+      await pressMainButton(page, 'Confirm')
       await expect(page.getByText('Your order is placed')).toBeVisible()
       await expect(page.getByRole('region', { name: 'Receipt photo' })).toBeVisible()
       await expectLayout(page, 'order (en)')

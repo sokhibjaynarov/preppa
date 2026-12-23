@@ -9,6 +9,7 @@ import type { PillTone } from '../ui/display.tsx'
 import { Icon } from '../ui/Icon.tsx'
 import { ReceiptImage } from '../ui/ReceiptImage.tsx'
 import { shrinkPhoto } from '../ui/shrinkPhoto.ts'
+import { sideBySide } from '../ui/tokens.ts'
 import { Alert, Button, Section, Status } from '../ui/ui.tsx'
 import { customerKeys } from './queries.ts'
 import { useCustomerSession } from './routes.ts'
@@ -90,7 +91,7 @@ export function ReceiptSection({ order }: { order: CustomerOrder }) {
       {picked ? (
         <>
           <img src={picked.url} alt={t('receiptSelectedAlt')} className="mb-3 max-h-[60vh] w-full rounded-card object-contain" />
-          <div className="mb-3 grid grid-cols-2 gap-2">
+          <div className={`mb-3 ${sideBySide}`}>
             <Button onClick={() => gallery.current?.click()} disabled={send.isPending || preparing}>
               {t('receiptReplace')}
             </Button>
@@ -110,7 +111,7 @@ export function ReceiptSection({ order }: { order: CustomerOrder }) {
           {latest?.status === 'pending' && <Status text={t('receiptSentWaiting')} />}
           {/* The card this receipt was sent for: the cook may have changed it since (SPEC "Karta cheki"). */}
           {latest?.status === 'pending' && latest.cardLast4 && (
-            <p className="mb-3 text-sm text-tg-hint break-words">
+            <p className="mb-3 text-sm text-tg-hint">
               {t('receiptSentToCard', { last4: latest.cardLast4 })}
               {latest.cardHolder && ` · ${latest.cardHolder}`}
             </p>
@@ -140,7 +141,7 @@ export function ReceiptSection({ order }: { order: CustomerOrder }) {
           {!latest && canSend && (
             <button
               type="button"
-              className="mb-3 grid min-h-36 w-full place-items-center rounded-card border-2 border-dashed border-tg-line text-tg-hint"
+              className="mb-3 grid min-h-36 w-full place-items-center rounded-card border-2 border-dashed border-tg-control text-tg-hint"
               onClick={() => gallery.current?.click()}
               aria-label={t('receiptAdd')}
             >
@@ -153,7 +154,7 @@ export function ReceiptSection({ order }: { order: CustomerOrder }) {
           {canSend && (
             <>
               {tooLarge && <Alert text={t('code_too_large')} />}
-              <div className="grid grid-cols-2 gap-2">
+              <div className={sideBySide}>
                 <Button onClick={() => camera.current?.click()} disabled={preparing}>
                   {t('receiptCamera')}
                 </Button>
@@ -180,7 +181,7 @@ export function ReceiptSection({ order }: { order: CustomerOrder }) {
                   </StatusPill>
                   <span className="text-sm text-tg-hint">{dateTime(receipt.createdAt)}</span>
                 </span>
-                {receipt.rejectReason && <span className="mt-1 block text-sm break-words">{t('receiptRejectedReason', { reason: receipt.rejectReason })}</span>}
+                {receipt.rejectReason && <span className="mt-1 block text-sm">{t('receiptRejectedReason', { reason: receipt.rejectReason })}</span>}
                 {receipt.rejectedBySystem && <span className="mt-1 block text-sm text-tg-hint">{t('receiptRejectedBySystem')}</span>}
               </li>
             ))}

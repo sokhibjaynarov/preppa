@@ -1,0 +1,16 @@
+---
+// /privacy/, /terms/ and their /ru/ and /en/ translations. Without PUBLIC_LEGAL_OPERATOR no path is built.
+import LegalPage from '../components/LegalPage.astro'
+import { config } from '../config'
+import { langs, pagePath, sitePages } from '../i18n'
+
+export function getStaticPaths() {
+  return sitePages(config.legal !== null)
+    .filter((name) => name !== '')
+    .flatMap((name) => langs.map((lang) => ({ params: { document: pagePath(lang, name).slice(1, -1) }, props: { lang, name } })))
+}
+
+const { lang, name } = Astro.props
+---
+
+<LegalPage lang={lang} name={name} />

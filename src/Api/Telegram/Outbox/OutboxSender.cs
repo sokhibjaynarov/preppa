@@ -1,21 +1,20 @@
-using System.Globalization;
-using System.Text.Json.Nodes;
+using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
-using Preppa.Domain.Platform;
 using Preppa.Infrastructure.Persistence;
-using Preppa.Infrastructure.Persistence.Tenancy;
 using Preppa.Infrastructure.Telegram.Bots;
-using Telegram.Bot;
-using Telegram.Bot.Types;
 
 namespace Preppa.Api.Telegram.Outbox;
 
 /// <summary>
 /// Sends <c>outbox_messages</c> through <see cref="BotGateway"/>: at once when <see cref="OutboxSignal"/> fires,
-/// otherwise every <see cref="PollInterval"/>. Messages to one chat go in order (a later one waits while an earlier
-/// one is pending); different chats are sent in parallel, so one chat's rate limit never holds up the others. A
-/// failure is retried with a growing delay (after a 429, never sooner than its <c>retry_after</c>); a 4xx other than 429 is final, as is running out of attempts. Each message is locked (<c>FOR UPDATE SKIP LOCKED</c>) while it is sent, so two senders never send
-/// it twice.
+/// otherwise every <see cref="PollInterval"/>. Three short steps per message: it is claimed (a lease on
+/// <c>next_attempt_at</c>, <see cref="OutboxQueue"/>), Telegram is called with no database connection held, and the
+/// outcome is written (<see cref="OutboxOutcomes"/>). So a slow or silent Telegram costs waiting calls, never the API's
+/// connections (audit 2026-12-22).
+/// Messages to one chat go in order; different chats go in parallel, up to <see cref="MaxCalls"/> at once and
+/// <see cref="MaxCallsPerBot"/> per bot, and a free place is filled at once: one chat's rate limit or one bot's silence
+/// never holds up the others. Sent at least once: a sender that dies between the call and its outcome leaves the message
+/// to be sent again when its lease ends.
 /// </summary>
 public sealed class OutboxSender(
     IServiceScopeFactory scopes,
@@ -26,296 +25,264 @@ public sealed class OutboxSender(
 {
     public static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
 
-    public const int MaxAttempts = 10;
+    /// <summary>Calls in flight at once. They cost a socket each, not a database connection.</summary>
+    public const int MaxCalls = 64;
 
-    private const int BatchSize = 100;
+    /// <summary>Of them, one bot's: enough for Telegram's 25 a second, and eight silent bots still leave none waiting.</summary>
+    public const int MaxCallsPerBot = 8;
 
-    private const int ParallelChats = 16;
+    /// <summary>
+    /// Longer than any call can take (a group's rate limit window of a minute, then the HTTP timeout of a minute), so a
+    /// message is never taken over from a sender that is alive.
+    /// </summary>
+    public static readonly TimeSpan Lease = TimeSpan.FromMinutes(5);
 
-    private static readonly TimeSpan FirstRetry = TimeSpan.FromSeconds(1);
+    /// <summary>A queue with this many messages older than <see cref="BehindAge"/> is behind: Sentry hears of it.</summary>
+    public const int BehindCount = 10;
 
-    private static readonly TimeSpan MaxRetry = TimeSpan.FromMinutes(5);
+    public static readonly TimeSpan BehindAge = TimeSpan.FromMinutes(10);
+
+    /// <summary>Database connections for outcomes; the claim takes one more.</summary>
+    private const int MaxWriters = 3;
+
+    private const int WriteAttempts = 5;
+
+    private static readonly TimeSpan StopGrace = TimeSpan.FromSeconds(4);
+
+    private static readonly TimeSpan BehindCheckInterval = TimeSpan.FromMinutes(1);
+
+    private static readonly TimeSpan BehindLogInterval = TimeSpan.FromHours(1);
+
+    private readonly SemaphoreSlim _writers = new(MaxWriters);
+    private readonly Lock _lock = new();
+    private readonly Dictionary<long, int> _inFlight = [];
+    private long _behindCheckedAt = Stopwatch.GetTimestamp();
+    private long? _behindLoggedAt;
+
+    public override void Dispose()
+    {
+        base.Dispose();
+        _writers.Dispose();
+    }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        while (!stoppingToken.IsCancellationRequested)
+        using var calls = new CancellationTokenSource();
+        try
         {
-            try
+            while (true)
             {
-                await SendDueAsync(stoppingToken);
-            }
-            catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
-            {
-                logger.LogError("Outbox round failed: {ExceptionType}.", exception.GetType().Name);
-            }
+                stoppingToken.ThrowIfCancellationRequested();
+                var started = Stopwatch.GetTimestamp();
+                await DispatchAsync(calls.Token);
+                var ended = Stopwatch.GetTimestamp();
 
-            try
-            {
+                // A new message or a finished call wakes it; reading the queue never takes more than a fifth of the time.
                 await signal.WaitAsync(PollInterval, time, stoppingToken);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-        }
-    }
-
-    /// <summary>One round: every message that is due and first in its chat's line.</summary>
-    public async Task SendDueAsync(CancellationToken cancellationToken)
-    {
-        List<OutboxKey> due;
-        await using (var scope = scopes.CreateAsyncScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
-            var now = time.GetUtcNow();
-            var pending = db.OutboxMessages.Where(message => message.SentAt == null && message.FailedAt == null);
-            due = await pending
-                .Where(message => message.NextAttemptAt <= now
-                    && !pending.Any(earlier => earlier.BotId == message.BotId && earlier.ChatId == message.ChatId && earlier.Id < message.Id))
-                .OrderBy(message => message.Id)
-                .Select(message => new OutboxKey(message.Id, message.BotId, message.ChatId))
-                .Take(BatchSize)
-                .ToListAsync(cancellationToken);
-        }
-
-        // Only the first pending message of each chat is due, so each group is a single message; a group would still
-        // keep its order.
-        var chats = due.GroupBy(message => (message.BotId, message.ChatId)).ToList();
-        await Parallel.ForEachAsync(
-            chats,
-            new ParallelOptions { MaxDegreeOfParallelism = ParallelChats, CancellationToken = cancellationToken },
-            async (chat, ct) =>
-            {
-                foreach (var message in chat.OrderBy(message => message.Id))
+                var pause = Pause(Stopwatch.GetElapsedTime(started, ended)) - Stopwatch.GetElapsedTime(ended);
+                if (pause > TimeSpan.Zero)
                 {
-                    await SendOneAsync(message.Id, ct);
+                    await Task.Delay(pause, time, stoppingToken);
                 }
-            });
+
+                await CheckBehindAsync(stoppingToken);
+            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Stopping: nothing new is claimed; the calls in flight get a moment, the rest are given back.
+        }
+
+        await IdleAsync(StopGrace);
+        await calls.CancelAsync();
+        await IdleAsync(StopGrace);
     }
 
-    private async Task SendOneAsync(long id, CancellationToken cancellationToken)
+    /// <summary>Claims what is due and has a free place, and starts the calls; does not wait for them.</summary>
+    private async Task DispatchAsync(CancellationToken callsToken)
     {
-        await using var scope = scopes.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        Dictionary<long, int> inFlight;
+        lock (_lock)
+        {
+            inFlight = new Dictionary<long, int>(_inFlight);
+        }
 
-        // outbox_messages has no cook_id: a platform table, no tenant clause to add.
-        var message = await db.OutboxMessages
-            .FromSql($"SELECT * FROM outbox_messages WHERE id = {id} AND sent_at IS NULL AND failed_at IS NULL FOR UPDATE SKIP LOCKED")
-            .SingleOrDefaultAsync(cancellationToken);
-        if (message is null)
+        var free = MaxCalls - inFlight.Values.Sum();
+        if (free <= 0)
         {
             return;
         }
-
-        var cookId = await db.CookBots
-            .IgnoreQueryFilters([TenantFilter.Name])
-            .Where(bot => bot.BotId == message.BotId)
-            .Select(bot => (long?)bot.CookId)
-            .SingleOrDefaultAsync(cancellationToken);
-        var target = new BotTarget(message.BotId, cookId);
 
         try
         {
-            await CallAsync(target, message, cancellationToken);
-            message.SentAt = time.GetUtcNow();
-        }
-        catch (BotCallFailedException exception) when (message.FallbackBotId is long && CannotReachTheCook(exception))
-        {
-            await MoveToFallbackAsync(scope.ServiceProvider, db, message, cookId, exception, cancellationToken);
-        }
-        catch (BotCallFailedException exception) when (message.FallbackBotId is long && RetriesUsedUp(message, exception))
-        {
-            // The cook's own bot kept failing (5xx, no answer, a 429 it would not wait out): the cook's message still
-            // goes out, from the platform bot (SPEC "Oshpazga xabarlar qaysi botdan"). This says nothing about whether
-            // the cook may be written to, so cook_chat_access stays as it is.
-            await MoveToFallbackAsync(scope.ServiceProvider, db, message, cookId, exception, cancellationToken);
-        }
-        catch (BotCallFailedException exception)
-        {
-            message.Attempts++;
-            message.LastError = string.Create(
-                CultureInfo.InvariantCulture, $"{exception.ErrorCode?.ToString(CultureInfo.InvariantCulture) ?? "no answer"}: {exception.Description}");
-            var final = exception.ErrorCode is >= 400 and < 500 and not 429;
-
-            // A private chat (positive id) refused with 403: the customer blocked the cook's bot.
-            if (exception.ErrorCode == 403 && message.ChatId > 0 && cookId is long blockedCookId)
+            List<ClaimedMessage> claimed;
+            await using (var scope = scopes.CreateAsyncScope())
             {
-                await CustomerMessaging.SetAsync(db, blockedCookId, message.ChatId, canMessage: false, cancellationToken);
+                // Not cancelled by a stop: a claim whose answer is lost would keep its messages for the whole lease.
+                claimed = await OutboxQueue.ClaimAsync(
+                    scope.ServiceProvider.GetRequiredService<PreppaDbContext>(),
+                    time.GetUtcNow(), Lease, free, MaxCallsPerBot, inFlight, CancellationToken.None);
             }
 
-            if (final || message.Attempts >= MaxAttempts)
+            foreach (var message in claimed.OrderBy(message => message.Id))
             {
-                message.FailedAt = time.GetUtcNow();
-                await AlertOwnersAsync(scope.ServiceProvider, message, cancellationToken);
+                Count(message.BotId, 1);
+                _ = RunAsync(message, callsToken);
+            }
+        }
+        catch (Exception exception)
+        {
+            logger.LogError("Outbox round failed: {ExceptionType}.", exception.GetType().Name);
+        }
+    }
+
+    /// <summary>One message from its call to its written outcome. Never throws: its place is always given back.</summary>
+    private async Task RunAsync(ClaimedMessage message, CancellationToken cancellationToken)
+    {
+        await Task.Yield();
+        try
+        {
+            await WriteAsync(message, await SendAsync(message, cancellationToken));
+        }
+        catch (Exception exception)
+        {
+            logger.LogError("Outbox message {MessageId}: {ExceptionType}.", message.Id, exception.GetType().Name);
+        }
+        finally
+        {
+            Count(message.BotId, -1);
+            signal.Notify();
+        }
+    }
+
+    /// <summary>The call, without a database connection. Returns how its outcome is written.</summary>
+    private async Task<Func<OutboxOutcomes, Task>> SendAsync(ClaimedMessage message, CancellationToken cancellationToken)
+    {
+        if (message.ExpiresAt <= time.GetUtcNow())
+        {
+            return outcomes => outcomes.ExpiredAsync(message, CancellationToken.None);
+        }
+
+        try
+        {
+            await gateway.CallOnceAsync(
+                new BotTarget(message.BotId, message.CookId),
+                message.ChatId,
+                message.Method,
+                OutboxCall.Read(message.Method, message.ChatId, message.Payload),
+                cancellationToken);
+            return outcomes => outcomes.SentAsync(message, CancellationToken.None);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return outcomes => outcomes.ReturnedAsync(message, CancellationToken.None);
+        }
+        catch (BotCallFailedException lost) when (lost.WasTaken)
+        {
+            // It has arrived; that its answer was lost is in bot_errors.
+            return outcomes => outcomes.SentAsync(message, CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            // Whatever it is, it is this message's trouble only.
+            var failure = OutboxFailure.Of(exception);
+            return outcomes => outcomes.FailedAsync(message, failure, CancellationToken.None);
+        }
+    }
+
+    /// <summary>
+    /// Writes the outcome, again after a short wait if the database refuses: an unwritten "sent" would send the message
+    /// twice. At most <see cref="MaxWriters"/> connections, however many calls end at once.
+    /// </summary>
+    private async Task WriteAsync(ClaimedMessage message, Func<OutboxOutcomes, Task> write)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            await _writers.WaitAsync(CancellationToken.None);
+            try
+            {
+                await using var scope = scopes.CreateAsyncScope();
+                await write(scope.ServiceProvider.GetRequiredService<OutboxOutcomes>());
+                return;
+            }
+            catch (Exception exception) when (attempt < WriteAttempts)
+            {
                 logger.LogWarning(
-                    "Outbox message {MessageId} ({Method}) of bot {BotId} to chat {ChatId} failed for good after {Attempts} attempts.",
-                    message.Id, message.Method, message.BotId, message.ChatId, message.Attempts);
+                    "Outcome of outbox message {MessageId} not written ({ExceptionType}); trying again.", message.Id, exception.GetType().Name);
+            }
+            finally
+            {
+                _writers.Release();
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(200 * attempt * attempt), time, CancellationToken.None);
+        }
+    }
+
+    private static TimeSpan Pause(TimeSpan lastRead) =>
+        TimeSpan.FromMilliseconds(Math.Clamp(lastRead.TotalMilliseconds * 4, 5, 1_000));
+
+    private void Count(long botId, int change)
+    {
+        lock (_lock)
+        {
+            var calls = _inFlight.GetValueOrDefault(botId) + change;
+            if (calls == 0)
+            {
+                _inFlight.Remove(botId);
             }
             else
             {
-                // A 429 the gateway would not wait out (retry_after beyond its limit): not before Telegram allows it.
-                var delay = RetryDelay(message.Attempts);
-                if (exception.RetryAfter is TimeSpan retryAfter && retryAfter > delay)
-                {
-                    delay = retryAfter;
-                }
-
-                message.NextAttemptAt = time.GetUtcNow() + delay;
+                _inFlight[botId] = calls;
             }
         }
-        catch (BotNotFoundException) when (message.FallbackBotId is long)
-        {
-            await MoveToFallbackAsync(scope.ServiceProvider, db, message, cookId, null, cancellationToken);
-        }
-        catch (BotNotFoundException)
-        {
-            message.Attempts++;
-            message.FailedAt = time.GetUtcNow();
-            message.LastError = "unknown bot";
-            await AlertOwnersAsync(scope.ServiceProvider, message, cancellationToken);
-        }
+    }
 
-        await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        scope.ServiceProvider.GetRequiredService<AfterCommit>().Run();
+    /// <summary>Waits until no call is in flight, at most <paramref name="atMost"/>.</summary>
+    private async Task IdleAsync(TimeSpan atMost)
+    {
+        var started = Stopwatch.GetTimestamp();
+        while (Stopwatch.GetElapsedTime(started) < atMost)
+        {
+            lock (_lock)
+            {
+                if (_inFlight.Count == 0)
+                {
+                    return;
+                }
+            }
+
+            await signal.WaitAsync(TimeSpan.FromMilliseconds(100), time, CancellationToken.None);
+        }
     }
 
     /// <summary>
-    /// A cook message the cook's own bot refused (403: the cook has not pressed Start, or blocked it; 400 "chat not
-    /// found": never opened it; 401: its token is broken; or the bot is unknown) moves, as the same row, to its fallback (the platform bot) and is due at once: it
-    /// is sent once and no owner alert is queued, its failure alert still holds for the platform attempt. A 403 or 400 turns
-    /// <c>cook_chat_access</c> off, so later messages go to the platform bot directly; the daily hint follows. SPEC
-    /// "Oshpazga xabarlar qaysi botdan".
+    /// The owners' alerts leave through this very queue, so a queue that stands still can only be told about another way:
+    /// an error in the log, which Sentry reports, at most once an hour.
     /// </summary>
-    private async Task MoveToFallbackAsync(
-        IServiceProvider services,
-        PreppaDbContext db,
-        OutboxMessage message,
-        long? cookId,
-        BotCallFailedException? exception,
-        CancellationToken cancellationToken)
+    private async Task CheckBehindAsync(CancellationToken cancellationToken)
     {
-        var refusedBy = message.BotId;
-        message.LastError = exception is null
-            ? "unknown bot; moved to the platform bot"
-            : string.Create(
-                CultureInfo.InvariantCulture,
-                $"{exception.ErrorCode?.ToString(CultureInfo.InvariantCulture) ?? "no answer"}: {exception.Description}; moved to the platform bot");
-        var fallbackBotId = message.FallbackBotId!.Value;
-        var chatId = message.ChatId;
-        var now = time.GetUtcNow();
-        message.BotId = fallbackBotId;
-        message.FallbackBotId = null;
-        message.Attempts = 0;
-        message.NextAttemptAt = now;
-
-        // The rest of this chat's line on the cook's bot (earlier parts of one summary, later messages) moves with it,
-        // in the same transaction: left behind, they would be sent after what was queued for the platform bot in the
-        // meantime (access is off now), or after the hint. Rows without a fallback (the cook's command menu, replies
-        // to the cook as a customer) stay: the platform bot cannot carry them.
-        await db.OutboxMessages
-            .Where(other => other.BotId == refusedBy && other.ChatId == chatId && other.FallbackBotId != null
-                && other.SentAt == null && other.FailedAt == null && other.Id != message.Id)
-            .ExecuteUpdateAsync(set => set
-                .SetProperty(other => other.BotId, fallbackBotId)
-                .SetProperty(other => other.FallbackBotId, (long?)null)
-                .SetProperty(other => other.Attempts, 0)
-                .SetProperty(other => other.NextAttemptAt, now), cancellationToken);
-        services.GetRequiredService<AfterCommit>().Add(signal.Notify);
-
-        if (cookId is not long refusingCookId)
+        if (Stopwatch.GetElapsedTime(_behindCheckedAt) < BehindCheckInterval)
         {
             return;
         }
 
-        var noChat = exception?.ErrorCode is 403 or 400;
-        if (noChat)
+        _behindCheckedAt = Stopwatch.GetTimestamp();
+        try
         {
-            await db.CookBots.IgnoreQueryFilters([TenantFilter.Name])
-                .Where(bot => bot.BotId == refusedBy && bot.CookChatAccess)
-                .ExecuteUpdateAsync(set => set.SetProperty(bot => bot.CookChatAccess, false).SetProperty(bot => bot.CookChatAccessAt, now), cancellationToken);
+            await using var scope = scopes.CreateAsyncScope();
+            var before = time.GetUtcNow() - BehindAge;
+            var late = await scope.ServiceProvider.GetRequiredService<PreppaDbContext>().OutboxMessages
+                .CountAsync(message => message.SentAt == null && message.FailedAt == null && message.CreatedAt <= before, cancellationToken);
+            if (late >= BehindCount && (_behindLoggedAt is not long logged || Stopwatch.GetElapsedTime(logged) >= BehindLogInterval))
+            {
+                _behindLoggedAt = Stopwatch.GetTimestamp();
+                logger.LogError("The outbox is behind: {Count} messages have waited for more than {Minutes} minutes.", late, BehindAge.TotalMinutes);
+            }
         }
-
-        logger.LogInformation(
-            "Outbox message {MessageId} of bot {BotId} refused ({Error}): moved to the platform bot.",
-            message.Id, refusedBy, exception?.ErrorCode?.ToString(CultureInfo.InvariantCulture) ?? "unknown bot");
-        var messenger = services.GetRequiredService<CookMessenger>();
-        if (await messenger.ChatAsync(refusingCookId, cancellationToken) is { } chat && chat.TelegramUserId == message.ChatId)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            await messenger.HintAsync(chat, noChat ? CookHint.Start : CookHint.Broken, cancellationToken);
-        }
-    }
-
-    /// <summary>The attempt that just failed was the last one this message gets, and it would not be final anyway.</summary>
-    private static bool RetriesUsedUp(OutboxMessage message, BotCallFailedException exception) =>
-        message.Attempts + 1 >= MaxAttempts && exception.ErrorCode is not (>= 400 and < 500 and not 429);
-
-    /// <summary>
-    /// The cook's own bot cannot write to the cook: 403 (not started, blocked), 400 "chat not found" (the cook never
-    /// opened it) or 401 (its token). Anything else is retried or fails on the cook's bot as before.
-    /// </summary>
-    private static bool CannotReachTheCook(BotCallFailedException exception) =>
-        exception.ErrorCode is 403 or 401
-        || (exception.ErrorCode == 400 && exception.Description?.Contains("chat not found", StringComparison.OrdinalIgnoreCase) == true);
-
-    /// <summary>
-    /// A message that carries an <see cref="OutboxFailureAlert"/> (the deadline summary) failed for good: the owners hear
-    /// about its event once, in the same transaction that marks it failed; a later failing message of the same event
-    /// adds nothing. Two failing at the very same moment collide on the unique <c>(alert_key, chat_id)</c>: the loser
-    /// rolls back and is retried next round, when the alert is already there. The alert itself carries none, so this
-    /// never loops.
-    /// </summary>
-    private static async Task AlertOwnersAsync(IServiceProvider services, OutboxMessage message, CancellationToken cancellationToken)
-    {
-        if (OutboxFailureAlert.Read(message.FailureAlert) is not { } alert)
-        {
-            return;
-        }
-
-        var values = alert.Values.Select(pair => (pair.Key, pair.Value)).Append(("error", message.LastError ?? "")).ToArray();
-        await services.GetRequiredService<Platform.PlatformAlerts>().NotifyOwnersOnceAsync(alert.Event, alert.Key, cancellationToken, values);
-    }
-
-    private async Task CallAsync(BotTarget target, OutboxMessage message, CancellationToken cancellationToken)
-    {
-        switch (message.Method)
-        {
-            case BotOutbox.SendMessage:
-                var payload = JsonNode.Parse(message.Payload!)!;
-                var text = payload["text"]!.GetValue<string>();
-                var markup = BotOutbox.ReadMarkup(payload);
-                await gateway.CallAsync(
-                    target,
-                    message.ChatId,
-                    message.Method,
-                    (client, ct) => client.SendMessage(message.ChatId, text, replyMarkup: markup, cancellationToken: ct),
-                    cancellationToken);
-                break;
-
-            case BotOutbox.SetChatCommands:
-                var commands = BotOutbox.ReadCommands(JsonNode.Parse(message.Payload!)!);
-                await gateway.CallAsync(
-                    target,
-                    message.ChatId,
-                    message.Method,
-                    (client, ct) => client.SetMyCommands(commands, new BotCommandScopeChat { ChatId = message.ChatId }, cancellationToken: ct),
-                    cancellationToken);
-                break;
-
-            case BotOutbox.LeaveChat:
-                await gateway.CallAsync(
-                    target, message.ChatId, message.Method, (client, ct) => client.LeaveChat(message.ChatId, ct), cancellationToken);
-                break;
-
-            default:
-                throw new InvalidOperationException($"Outbox method {message.Method} is not supported.");
+            logger.LogError("The outbox could not be checked: {ExceptionType}.", exception.GetType().Name);
         }
     }
-
-    /// <summary>1 s, 2 s, 4 s … up to 5 minutes.</summary>
-    private static TimeSpan RetryDelay(int attempts) =>
-        TimeSpan.FromTicks(Math.Min(FirstRetry.Ticks << Math.Min(attempts - 1, 20), MaxRetry.Ticks));
-
-    private sealed record OutboxKey(long Id, long BotId, long ChatId);
 }

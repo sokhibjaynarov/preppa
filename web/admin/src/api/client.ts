@@ -3,13 +3,19 @@ export type FieldErrors = Record<string, string[]>
 
 export class ApiError extends Error {
   readonly status: number
+  /** The ProblemDetails title: a machine code such as `status_changed` where the server gives one. */
+  readonly title: string | null
   readonly fieldErrors: FieldErrors
+  /** How many rows stand in the way, where a refusal says it (`open_invoices`). */
+  readonly count: number | null
 
-  constructor(status: number, title: string | null, fieldErrors: FieldErrors) {
+  constructor(status: number, title: string | null, fieldErrors: FieldErrors, count: number | null = null) {
     super(title ?? `Request failed with status ${status}`)
     this.name = 'ApiError'
     this.status = status
+    this.title = title
     this.fieldErrors = fieldErrors
+    this.count = count
   }
 }
 
@@ -49,7 +55,8 @@ async function toApiError(response: Response): Promise<ApiError> {
       const problem: unknown = await response.json()
       if (isRecord(problem)) {
         const title = typeof problem.title === 'string' ? problem.title : null
-        return new ApiError(response.status, title, toFieldErrors(problem.errors))
+        const count = typeof problem.count === 'number' ? problem.count : null
+        return new ApiError(response.status, title, toFieldErrors(problem.errors), count)
       }
     } catch {
       // Not a ProblemDetails body.

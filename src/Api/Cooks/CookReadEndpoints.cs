@@ -4,6 +4,7 @@ using Preppa.Api.Auth;
 using Preppa.Domain.Menus;
 using Preppa.Domain.Orders;
 using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Users;
 
 namespace Preppa.Api.Cooks;
 
@@ -44,7 +45,7 @@ public static class CookReadEndpoints
         group.MapGet("customers/{id:long}", async Task<Results<Ok<CookCustomerResponse>, NotFound>> (
             long id, PreppaDbContext db, CookViewer viewer, CancellationToken cancellationToken) =>
         {
-            var customer = await db.CookCustomers
+            var customer = await db.CookCustomers.Kept()
                 .Where(c => c.Id == id)
                 .Select(c => new CookCustomerResponse(
                     c.Id, c.UserId, c.User.FirstName, c.User.Phone, c.DefaultAddressId, c.User.TelegramUserId == null))

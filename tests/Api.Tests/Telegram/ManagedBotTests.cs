@@ -248,8 +248,9 @@ public sealed class ManagedBotTests(ApiPostgresFixture fixture)
         var owner = await ApiSeed.SeedAdminAsync(fixture.Services, AdminRole.Owner);
         var cook = await PlatformBotTests.RegisterCookAsync(fixture.Factory, User(ApiSeed.NextTelegramId(), "Gulnora"));
         var botId = NextBotId();
-        Api.SetManagedBotToken(botId, NewToken(botId));
-        Api.Enqueue(botId, "setWebhook", FakeTelegramResponse.Error(401, "Unauthorized"));
+        var token = NewToken(botId);
+        Api.SetManagedBotToken(botId, token);
+        Api.Revoke(token);
 
         await DeliverToPlatformAsync(fixture.Factory, ManagedBot(cook.OwnerTelegramId, botId, "revoked_bot"));
 
@@ -258,6 +259,7 @@ public sealed class ManagedBotTests(ApiPostgresFixture fixture)
             && call.Field("chat_id") == Text(owner.TelegramId)
             && call.Field("text")!.StartsWith("Gulnora: @revoked_bot", StringComparison.Ordinal));
 
+        Api.SetManagedBotToken(botId, NewToken(botId));
         await DeliverToPlatformAsync(fixture.Factory, ManagedBot(cook.OwnerTelegramId, botId, "revoked_bot"));
 
         var row = await WaitForBotAsync(fixture.Services, botId, bot => bot.Status == CookBotStatus.Active && bot.ProfileSyncedAt != null);

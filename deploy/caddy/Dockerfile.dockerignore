@@ -1,9 +1,11 @@
-# Build context of deploy/caddy/Dockerfile (the repository root): only the three frontends and the Caddyfile.
+# Build context of deploy/caddy/Dockerfile (the repository root): only the three frontends, their shared build scripts, the Caddyfile and its helper.
 *
 !web/miniapp/
 !web/admin/
 !web/landing/
+!web/scripts/
 !deploy/caddy/Caddyfile
+!deploy/caddy/csp-hashes.mjs
 **/node_modules/
 **/dist/
 **/.env

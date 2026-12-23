@@ -8,6 +8,7 @@ using Preppa.Domain.Orders;
 using Preppa.Domain.Platform;
 using Preppa.Infrastructure.Audit;
 using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Users;
 
 namespace Preppa.Infrastructure.Orders;
 
@@ -27,6 +28,12 @@ public enum CustomerPaymentError
 
     /// <summary>The client_request_id already belongs to another customer's payment.</summary>
     RequestIdInUse,
+
+    /// <summary>
+    /// The client_request_id recorded another amount or method (<see cref="CustomerPaymentResult.Payment"/>): the first
+    /// answer was lost and the cook changed the form. Nothing is added; the next payment needs a new id.
+    /// </summary>
+    AlreadyRecorded,
 }
 
 /// <param name="Remaining">What is still owed on the order after this payment.</param>
@@ -34,6 +41,7 @@ public sealed record AllocatedOrder(long OrderId, DateOnly MenuDate, long Amount
 
 public sealed record CustomerPaymentResult
 {
+    /// <summary>What was recorded, by this request or (a repeat, <see cref="CustomerPaymentError.AlreadyRecorded"/>) an earlier one.</summary>
     public Payment? Payment { get; init; }
 
     public IReadOnlyList<AllocatedOrder> Allocations { get; init; } = [];
@@ -61,7 +69,8 @@ public sealed record UnpaidOrder(long OrderId, long MenuId, DateOnly MenuDate, l
 /// partial and stays unpaid), the orders it settles marked paid, one <c>audit_log</c> row and one
 /// <c>payment_marked</c> event. Only orders already charged in the ledger (closed menus, late orders) can be paid; the
 /// amount is at most the ledger debt. What is paid on an order is read from the ledger (no second column). A repeated
-/// client_request_id returns the first payment. Takes <see cref="CustomerLock"/> first, then the orders FOR UPDATE.
+/// client_request_id returns the first payment, or names it when the repeat has another amount or method. Takes
+/// <see cref="CustomerLock"/> first, then the orders FOR UPDATE.
 /// </summary>
 public sealed class CustomerPayments(PreppaDbContext db, TimeProvider clock)
 {
@@ -99,7 +108,7 @@ public sealed class CustomerPayments(PreppaDbContext db, TimeProvider clock)
             return CustomerPaymentResult.Fail(CustomerPaymentError.InvalidNote);
         }
 
-        if (!await db.CookCustomers.AnyAsync(customer => customer.Id == cookCustomerId, cancellationToken))
+        if (!await db.CookCustomers.Kept().AnyAsync(customer => customer.Id == cookCustomerId, cancellationToken))
         {
             return CustomerPaymentResult.Fail(CustomerPaymentError.NotFound);
         }
@@ -112,7 +121,7 @@ public sealed class CustomerPayments(PreppaDbContext db, TimeProvider clock)
         {
             // The same request id for another customer at the same moment (the customer lock serializes only one).
             db.ChangeTracker.Clear();
-            return await RepeatAsync(cookCustomerId, clientRequestId, cancellationToken)
+            return await RepeatAsync(cookCustomerId, clientRequestId, amount, method, cancellationToken)
                 ?? CustomerPaymentResult.Fail(CustomerPaymentError.RequestIdInUse);
         }
     }
@@ -156,7 +165,7 @@ public sealed class CustomerPayments(PreppaDbContext db, TimeProvider clock)
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await CustomerLock.TakeAsync(db, cookCustomerId, cancellationToken);
 
-        if (await RepeatAsync(cookCustomerId, clientRequestId, cancellationToken) is { } repeat)
+        if (await RepeatAsync(cookCustomerId, clientRequestId, amount, method, cancellationToken) is { } repeat)
         {
             return repeat;
         }
@@ -258,14 +267,23 @@ public sealed class CustomerPayments(PreppaDbContext db, TimeProvider clock)
         return new CustomerPaymentResult { Payment = payment, Allocations = lines, Created = true };
     }
 
-    /// <summary>The payment an earlier request with this id recorded for this customer, with its allocation from the ledger.</summary>
-    private async Task<CustomerPaymentResult?> RepeatAsync(long cookCustomerId, Guid clientRequestId, CancellationToken cancellationToken)
+    /// <summary>
+    /// The payment an earlier request with this id recorded for this customer, with its allocation from the ledger; only
+    /// named (<see cref="CustomerPaymentError.AlreadyRecorded"/>) when this request asks for another amount or method.
+    /// </summary>
+    private async Task<CustomerPaymentResult?> RepeatAsync(
+        long cookCustomerId, Guid clientRequestId, long amount, PaymentMethod method, CancellationToken cancellationToken)
     {
         var payment = await db.Payments.AsNoTracking()
             .FirstOrDefaultAsync(row => row.ClientRequestId == clientRequestId && row.CookCustomerId == cookCustomerId, cancellationToken);
         if (payment is null)
         {
             return null;
+        }
+
+        if (payment.Amount != amount || payment.Method != method)
+        {
+            return new CustomerPaymentResult { Error = CustomerPaymentError.AlreadyRecorded, Payment = payment };
         }
 
         var charged = (await ChargedOrdersAsync(db, cookCustomerId, cancellationToken)).ToDictionary(order => order.OrderId);

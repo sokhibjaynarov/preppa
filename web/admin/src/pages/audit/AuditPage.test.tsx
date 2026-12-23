@@ -83,6 +83,47 @@ describe('Audit log page', () => {
     expect(within(table).getByText('something.new')).toBeInTheDocument()
   })
 
+  it('says in words why the server changed something, and leaves what an admin typed as it is', async () => {
+    const row = (id: number, extra: object) => ({
+      id, createdAt: '2026-12-04T05:00:00Z', actorType: 'system', actorName: null, courierName: null, cookId: 5, cookName: 'Dilnoza',
+      impersonating: false, action: 'cook.status_auto', entity: 'cooks', entityId: '5', reason: null, before: { status: 'active' }, after: null,
+      ...extra,
+    })
+    const items = [
+      // The server keeps the reason of an automatic status change in `after`; an owner's "to'landi" causes one too.
+      row(9, { after: { status: 'churned', reason: 'inactive' } }),
+      row(8, { after: { status: 'past_due', reason: 'invoice_overdue' } }),
+      row(7, { actorType: 'owner', after: { status: 'active', reason: 'invoice_paid' } }),
+      row(6, { actorType: 'owner', after: { status: 'active', reason: 'invoice_cancelled' } }),
+      row(5, { actorType: 'cook', action: 'cook.handover_rejected', reason: 'has_cook' }),
+      row(4, { actorType: 'owner', action: 'cook.extend_trial', reason: '+14 days' }),
+      row(3, { actorType: 'owner', action: 'cook.block', reason: 'inactive' }),
+      row(2, { actorType: 'owner', action: 'invoice.cancel', after: { status: 'cancelled', reason: 'Xato tarif' } }),
+      // A code this panel does not know yet.
+      row(1, { after: { status: 'active', reason: 'something_new' } }),
+      // Support's copy: the reason can be about an invoice, so the server takes it out.
+      row(0, { after: { status: 'churned' } }),
+    ]
+    mockApi(routes([{ path: '/api/admin/audit', respond: () => json({ items, total: items.length }) }]))
+    renderApp('/audit', 'owner')
+
+    const table = await screen.findByRole('table', { name: t('audit.table') })
+    const column = within(table).getAllByRole('columnheader').findIndex((header) => header.textContent === t('audit.col.reason'))
+    const reasons = within(table).getAllByRole('row').slice(1).map((line) => within(line).getAllByRole('cell')[column]?.textContent)
+    expect(reasons).toEqual([
+      '30 kundan beri faol emas',
+      "Hisob-faktura muddati o'tgan",
+      "Hisob-faktura to'landi",
+      'Hisob-faktura bekor qilindi',
+      'Havolani ochgan odamda oshpaz hisobi bor',
+      '+14 kun',
+      'inactive',
+      'Xato tarif',
+      'something_new',
+      '—',
+    ])
+  })
+
   it('keeps the before/after JSON out of the page until the row is expanded', async () => {
     mockApi(routes())
     renderApp('/audit', 'support')

@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query'
+import type * as Api from '../../api/contract.generated.ts'
 import { ApiError } from '../../api/client.ts'
 import type { CopiedMenu } from '../../api/types.ts'
 import { addDays, date, tashkentToday, time } from '../../format.ts'
 import { StatusPill } from '../../ui/display.tsx'
 import { List, RowButton } from '../../ui/list.tsx'
 import { t } from '../../i18n/index.ts'
-import { Button, ErrorText, Loading, Screen, Section } from '../../ui/ui.tsx'
+import { Button, ErrorText, LoadError, Loading, Screen, Section } from '../../ui/ui.tsx'
 import { keys, useMenus, useSave } from '../queries.ts'
 import { useDishCatalog } from '../dishCatalog.ts'
 import { NoDishesState } from '../NoDishesState.tsx'
@@ -25,7 +26,7 @@ export function MenusScreen() {
   const client = useQueryClient()
   const copy = useSave(
     () =>
-      api.post<CopiedMenu>('/api/cook/menus/copy-last', { date: addDays(tashkentToday(), 1) }).catch((error: unknown) => {
+      api.post<CopiedMenu>('/api/cook/menus/copy-last', { date: addDays(tashkentToday(), 1) } satisfies Api.CopyMenuRequest).catch((error: unknown) => {
         // The cached catalog was stale (the last dish archived elsewhere): reload it, so the card replaces the buttons.
         if (error instanceof ApiError && error.code === 'no_dishes') void client.invalidateQueries({ queryKey: ['dishes'] })
         throw error
@@ -39,11 +40,10 @@ export function MenusScreen() {
   return (
     <Screen title={t('menusTitle')}>
       {catalog.active.isPending && <Loading />}
-      <ErrorText error={catalog.active.error} onRetry={() => void catalog.active.refetch()} />
+      <LoadError query={[catalog.active, menus]} />
       {catalog.none && <NoDishesState allArchived={catalog.allArchived} />}
       {catalog.active.data && catalog.active.data.length > 0 && (
         <Section>
-          {menus.data && menus.data.length === 0 && <p className="mb-3 text-center text-tg-hint">{t('menusEmpty')}</p>}
           {/* Stacked, both the full width of the card, the same height and radius: a content-wide second button looked off. */}
           <div className="mb-3 grid gap-2">
             <Button variant="primary" block onClick={() => copy.mutate(undefined)} busy={copy.isPending}>
@@ -53,6 +53,8 @@ export function MenusScreen() {
               {t('newMenu')}
             </Button>
           </div>
+          {/* Below the buttons: the list may answer later, and nothing above them may move under a finger. */}
+          {menus.data && menus.data.length === 0 && <p className="mb-3 text-center text-tg-hint">{t('menusEmpty')}</p>}
           {copy.error instanceof ApiError && copy.error.code === 'no_previous_menu' ? (
             <p role="alert">{t('code_no_previous_menu')}</p>
           ) : existing ? (
@@ -65,8 +67,8 @@ export function MenusScreen() {
         </Section>
       )}
       {menus.isPending && <Loading />}
-      <ErrorText error={menus.error} onRetry={() => void menus.refetch()} />
-      {menus.data && menus.data.length > 0 && (
+      {/* After the card above has its place, or its arrival would push the rows down. */}
+      {!catalog.active.isPending && menus.data && menus.data.length > 0 && (
         <List>
           {menus.data.map((menu) => (
             <RowButton

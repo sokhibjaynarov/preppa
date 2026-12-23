@@ -5,9 +5,12 @@ using Preppa.Api.Telegram;
 using Preppa.Domain;
 using Preppa.Domain.Addresses;
 using Preppa.Domain.Cooks;
+using Preppa.Domain.Delivery;
+using Preppa.Domain.Finance;
 using Preppa.Domain.Menus;
 using Preppa.Domain.Orders;
 using Preppa.Domain.Users;
+using Preppa.Infrastructure.Orders;
 using Preppa.Infrastructure.Persistence;
 using Preppa.Infrastructure.Persistence.Tenancy;
 
@@ -15,6 +18,8 @@ namespace Preppa.Api.Deadlines;
 
 /// <summary>One live order as the summary lists it.</summary>
 /// <param name="AddressId">Null for pickup (19-qadam): packed under "Olib ketish", never a delivery stop.</param>
+/// <param name="CashToCollect">What is still to be collected in cash (<see cref="OrderDue.CashToCollect"/>).</param>
+/// <param name="ByCourier">It rides with a courier (<see cref="CourierLinkRules.ByCourier"/>): no taxi, no pickup.</param>
 public sealed record SummaryOrder(
     long Id,
     long? AddressId,
@@ -25,7 +30,9 @@ public sealed record SummaryOrder(
     OrderPaymentMethod PaymentMethod,
     PaidStatus PaidStatus,
     DateTimeOffset CreatedAt,
-    OrderFulfillment Fulfillment = OrderFulfillment.Delivery);
+    OrderFulfillment Fulfillment,
+    long CashToCollect,
+    bool ByCourier);
 
 /// <summary>An order line: a dish, or (step 17) a set with its composition copy (each dish's count in one set).</summary>
 /// <param name="Bonuses">Cook bonuses (2026-12-16): the line's copy, one per portion, in the cook's order.</param>
@@ -129,10 +136,14 @@ public sealed record SummaryData(
     public IReadOnlyList<SummaryOrder> PickupOrders => Orders.Where(order => order.Fulfillment == OrderFulfillment.Pickup)
         .OrderBy(order => order.CustomerName, StringComparer.Ordinal).ThenBy(order => order.Id).ToList();
 
-    /// <summary>Cash the courier collects at an address: unpaid cash orders.</summary>
-    public long CashFor(long addressId) => Orders
-        .Where(order => order.AddressId == addressId && order.PaymentMethod == OrderPaymentMethod.Cash && order.PaidStatus == PaidStatus.Unpaid)
-        .Sum(order => order.Total);
+    /// <summary>Cash still to be collected at an address, taxi orders included (the cook collects theirs).</summary>
+    public long CashFor(long addressId) => Orders.Where(order => order.AddressId == addressId).Sum(order => order.CashToCollect);
+
+    /// <summary>The orders at an address a courier brings.</summary>
+    public IEnumerable<SummaryOrder> CourierOrdersAt(long addressId) => Orders.Where(order => order.ByCourier && order.AddressId == addressId);
+
+    /// <summary>The stops a courier can get: the addresses with an order that rides with one, in the delivery order.</summary>
+    public IReadOnlyList<SummaryAddress> CourierStops => [.. AddressesInOrder.Where(address => CourierOrdersAt(address.Id).Any())];
 }
 
 /// <summary>
@@ -222,14 +233,27 @@ public sealed class DeadlineSummary(PreppaDbContext db, BotTexts texts)
                     group.Key, copy.Kind, copy.Name, copy.Lat, copy.Lng, copy.AddressText, copy.Entrance, copy.Floor, copy.Apartment,
                     copy.Landmark, copy.Note, shared ? copy.ContactName : first.FirstName, shared ? copy.ContactPhone : first.Phone);
             });
+        var paid = await PaidAsync(menu, orderIds, cancellationToken);
 
         return new SummaryData(
             menu,
             orders.Select(row => new SummaryOrder(
                 row.order.Id, row.order.AddressId, row.FirstName, [.. lines[row.order.Id]], row.order.Comment,
-                row.order.Total, row.order.PaymentMethod, row.order.PaidStatus, row.order.CreatedAt, row.order.Fulfillment)).ToList(),
+                row.order.Total, row.order.PaymentMethod, row.order.PaidStatus, row.order.CreatedAt, row.order.Fulfillment,
+                OrderDue.CashToCollect(row.order, paid.GetValueOrDefault(row.order.Id)), CourierLinkRules.GoesByCourier(row.order))).ToList(),
             addresses);
     }
+
+    /// <summary>
+    /// What was paid on each order: from the ledger once the menu closed. Before the close nothing is written there yet; a card
+    /// receipt the cook confirmed is what the close will write (step 16).
+    /// </summary>
+    private Task<Dictionary<long, long>> PaidAsync(DailyMenu menu, List<long> orderIds, CancellationToken cancellationToken) =>
+        menu.Status is MenuStatus.Closed or MenuStatus.Delivered
+            ? OrderLedger.PaidByOrderAsync(Rows(db.LedgerEntries).Where(entry => entry.CookId == menu.CookId), orderIds, cancellationToken)
+            : Rows(db.PaymentReceipts)
+                .Where(receipt => orderIds.Contains(receipt.OrderId) && receipt.CookId == menu.CookId && receipt.Status == ReceiptStatus.Confirmed)
+                .ToDictionaryAsync(receipt => receipt.OrderId, receipt => receipt.ConfirmedAmount ?? 0, cancellationToken);
 
     /// <summary>The summary as messages: title and kitchen, packing, delivery.</summary>
     public async Task<IReadOnlyList<string>> RenderAsync(long menuId, long cookId, Language language, CancellationToken cancellationToken)

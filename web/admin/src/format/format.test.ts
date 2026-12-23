@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setLanguage } from '../i18n/language.ts'
-import { formatDate, formatDateTime, formatInstantDate, formatMoney, formatMonth, formatNumber, formatShortDate } from './format.ts'
+import { formatAverage, formatDate, formatDateTime, formatInstantDate, formatMoney, formatMonth, formatNumber, formatShortDate } from './format.ts'
 
 // Chrome ships no Uzbek locale data (`Intl` gives "M12 2" there), while Node has it: Uzbek dates must come from our
 // own month names, never from `Intl` with an Uzbek locale.
@@ -56,6 +56,16 @@ describe('English', () => {
     expect(formatInstantDate('2026-12-01T19:30:00Z')).toBe('December 2, 2026')
     expect(formatDateTime('2026-12-02T09:05:00Z')).toMatch(/^December 2, 2026(,| at) 14:05$/)
     expect(formatMonth('2026-11-01')).toBe('November 2026')
+  })
+
+  it('writes a mean with a point, Uzbek and Russian with a comma', () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('uz')
+    expect(formatAverage(8.125)).toBe('8,1')
+    expect(formatAverage(3)).toBe('3,0')
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('ru-RU')
+    expect(formatAverage(8.125)).toBe('8,1')
+    setLanguage('en')
+    expect(formatAverage(8.125)).toBe('8.1')
   })
 
   it('keeps Uzbek and Russian money grouped with a thin space', () => {

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using Preppa.Api.Auth;
 
 namespace Preppa.Api.Maps;
 
@@ -36,7 +37,7 @@ public static class MapsEndpoints
         {
             context.Response.Headers.CacheControl = "public, max-age=300";
             return TypedResults.Ok(new MapsConfigResponse(options.Value.StyleUrl));
-        }).AllowAnonymous();
+        }).AllowAnonymous().LimitByAddress(AddressLimit.MapsConfig);
         return endpoints;
     }
 }

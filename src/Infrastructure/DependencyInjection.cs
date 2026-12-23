@@ -42,11 +42,17 @@ public static class DependencyInjection
                 options => TelegramOptionsValidator.IsValidPlatformBotToken(options.PlatformBotToken),
                 "Telegram:PlatformBotToken must look like <digits>:<letters, digits, '_' or '-'>.")
             .Validate(
+                options => TelegramOptionsValidator.IsEd25519PublicKey(options.InitDataPublicKey),
+                "Telegram:InitDataPublicKey must be the hex of a 32-byte Ed25519 public key.")
+            .Validate(
                 options => TelegramOptionsValidator.IsEmptyOrHttpsUrl(options.WebhookBaseUrl),
                 "Telegram:WebhookBaseUrl must be empty or an https URL without query or fragment.")
             .Validate(
                 options => TelegramOptionsValidator.IsEmptyOrHttpsUrl(options.MiniAppUrl),
                 "Telegram:MiniAppUrl must be empty or an https URL without query or fragment.")
+            .Validate(
+                options => TelegramOptionsValidator.IsEmptyOrPrivacyPage(options.PrivacyUrl),
+                "Telegram:PrivacyUrl must be empty or the landing's page, https://<landing>/privacy/.")
             .ValidateOnStart();
 
         // Images (R2). All settings empty: not configured, uploads fail with ImageStoreUnavailableException.
@@ -83,7 +89,10 @@ public static class DependencyInjection
         services.AddSingleton<BotGateway>();
         services.AddSingleton<PlatformBot>();
         services.AddScoped<Users.TelegramUserStore>();
-        services.AddScoped<Orders.OrderService>();
+        services.AddScoped<Orders.OrderPlacement>();
+        services.AddScoped<Orders.OrderChanges>();
+        services.AddScoped<Orders.OrderCancellation>();
+        services.AddScoped<Orders.OrderHandOver>();
         services.AddScoped<Orders.OrderPayments>();
         services.AddScoped<Orders.PaymentReceipts>();
         services.AddScoped<ReceiptRetention>();
@@ -95,6 +104,7 @@ public static class DependencyInjection
 
         // Singleton on purpose: every merge opens its own scope, so its context never inherits a request's tenant.
         services.AddSingleton<Users.CustomerProfileMerger>();
+        services.AddSingleton<Users.CustomerEraser>();
 
         services.AddSingleton(serviceProvider =>
         {

@@ -38,6 +38,36 @@ public sealed class OrderEndpointsTests(ApiPostgresFixture fixture)
         Assert.Equal(first.Id, await MenuEndpointsTests.ExistingIdAsync(response, "existingCustomerId"));
     }
 
+    /// <summary>A double tap or two devices: one phone is one profile, the others are told which. Another cook's is their own.</summary>
+    [Fact]
+    public async Task PhoneCustomer_SamePhoneInParallel_OneProfile_TheOthersNameIt()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        using var other = await CookApi.CreateAsync(fixture);
+        for (var round = 0; round < 5; round++)
+        {
+            string[] spellings = [$"+998 90 123 10 0{round}", $"90123100{round}", $"998 90 123-10-0{round}", $"90 123 10 0{round}"];
+
+            var responses = await Task.WhenAll(
+                spellings.Select(phone => AddAsync(api, phone)).Append(AddAsync(other, spellings[0])));
+
+            var mine = responses[..4];
+            var created = Assert.Single(mine, answer => answer.Status == HttpStatusCode.Created);
+            Assert.All(mine.Where(answer => answer != created), answer => Assert.Equal((HttpStatusCode.Conflict, created.Id), (answer.Status, answer.Id)));
+            Assert.Equal(HttpStatusCode.Created, responses[4].Status);
+            var listed = await api.GetAsync<List<CookCustomerResponse>>($"/api/cook/customers?query=90123100{round}");
+            Assert.Equal([created.Id], listed.Select(customer => customer.Id));
+        }
+
+        static async Task<(HttpStatusCode Status, long Id)> AddAsync(CookApi cook, string phone)
+        {
+            using var response = await cook.Client.PostAsJsonAsync("/api/cook/customers", new { name = "Dilnoza", phone }, CookApi.Json, Ct);
+            return (response.StatusCode, response.StatusCode == HttpStatusCode.Created
+                ? (await response.Content.ReadFromJsonAsync<CookCustomerResponse>(CookApi.Json, Ct))!.Id
+                : await MenuEndpointsTests.ExistingIdAsync(response, "existingCustomerId"));
+        }
+    }
+
     [Theory]
     [InlineData("", "901112235")]
     [InlineData("Dilnoza", "12")]
@@ -79,6 +109,22 @@ public sealed class OrderEndpointsTests(ApiPostgresFixture fixture)
 
         Assert.Equal((HttpStatusCode.Created, HttpStatusCode.OK), (first.Status, second.Status));
         Assert.Equal(first.Body!.Order.Id, second.Body!.Order.Id);
+    }
+
+    /// <summary>A lost answer, then another quantity under the same id: the stored order is named, not confirmed.</summary>
+    [Fact]
+    public async Task Place_SameRequestIdWithOtherLines_Returns409WithExistingId()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var (menu, customer, _) = await SetupAsync(api);
+        var requestId = Guid.NewGuid();
+        var first = await PlaceAsync(api, menu, customer, requestId, (menu.Items[0].Id, 1));
+
+        using var response = await PostOrderAsync(api, menu.Id, customer, requestId, (menu.Items[0].Id, 3));
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("already_ordered", await DishEndpointsTests.CodeAsync(response));
+        Assert.Equal(first.Body!.Order.Id, await MenuEndpointsTests.ExistingIdAsync(response, "existingOrderId"));
     }
 
     [Fact]

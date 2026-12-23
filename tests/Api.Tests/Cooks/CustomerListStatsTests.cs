@@ -74,6 +74,42 @@ public sealed class CustomerListStatsTests(ApiPostgresFixture fixture)
         Assert.Equal((0, null), (empty.OrderCount, empty.LastOrderDate));
     }
 
+    /// <summary>
+    /// An order is charged when its menu closes. Until then the list and the card say that it waits: with nothing unpaid the
+    /// customer would look as if they had paid for it.
+    /// </summary>
+    [Fact]
+    public async Task WaitingOrders_AreTheLiveOnesOfAMenuStillOpen_InTheListAndOnTheCard()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services, plovLimit: null);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(5));
+        var (customer, _) = await OrderAsync(fixture, world, "Kutmoqda"); // today's menu, which is open
+        await AddOrderAsync(world, customer, today.AddDays(-3), OrderStatus.Delivered);
+        var (changedTheirMind, orderId) = await OrderAsync(fixture, world, "Bekor");
+        using var cook = CookClient(fixture, world.Cook);
+        using (var cancel = await PostAsync(cook, $"/api/cook/orders/{orderId}/cancel", new { }))
+        {
+            cancel.EnsureSuccessStatusCode();
+        }
+
+        Assert.Equal((2, 1), await WaitingAsync(cook, customer));
+        Assert.Equal((0, 0), await WaitingAsync(cook, changedTheirMind));
+
+        await CloseMenuAsync(Services, world);
+
+        Assert.Equal((2, 0), await WaitingAsync(cook, customer));
+    }
+
+    /// <summary>The orders and those of them that wait: the same in the list and on the card.</summary>
+    private async Task<(int Orders, int Waiting)> WaitingAsync(HttpClient cook, SeededCustomer customer)
+    {
+        var id = customer.ProfileId!.Value;
+        var row = Row(await GetAsync<List<CookCustomerListItem>>(cook, "/api/cook/customers?sort=debt"), id);
+        var card = await GetAsync<CustomerDebtDetail>(cook, $"/api/cook/customers/{id}/debt");
+        Assert.Equal((row.OrderCount, row.WaitingOrders), (card.OrderCount, card.WaitingOrders));
+        return (row.OrderCount, row.WaitingOrders);
+    }
+
     [Fact]
     public async Task AddressName_SharedActive_Inactive_Personal_AndNone()
     {

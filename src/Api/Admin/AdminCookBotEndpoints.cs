@@ -44,8 +44,8 @@ public sealed record CookBotResponse(CookBotDto? Bot, IReadOnlyList<CookGroupDto
 
 /// <summary>
 /// The cook card's "Bot va guruhlar" tab: the bot's set-up and last webhook check, the linked groups with their last
-/// menu post (support reads too), and the owner's "Tokenni yangilash". The token and the webhook secret never leave
-/// the database.
+/// menu post (support reads too), and the owner's "Tokenni yangilash" ("Botni uzish": <see cref="CookBotUnlinkEndpoints"/>).
+/// The token and the webhook secret never leave the database.
 /// </summary>
 public static class AdminCookBotEndpoints
 {
@@ -120,13 +120,29 @@ public static class AdminCookBotEndpoints
         AfterCommit afterCommit,
         CancellationToken cancellationToken)
     {
-        var botId = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking()
+        var botId = await db.CookBots.IgnoreQueryFilters([TenantFilter.Name]).AsNoTracking().Linked()
             .Where(row => row.CookId == id)
             .Select(row => (long?)row.BotId)
             .SingleOrDefaultAsync(cancellationToken);
         if (botId is not { } telegramBotId)
         {
             return TypedResults.NotFound();
+        }
+
+        // Telegram first, with no transaction open: it may take a minute to answer.
+        FetchedToken? fetched;
+        try
+        {
+            fetched = await refresher.FetchAsync(telegramBotId, cancellationToken);
+        }
+        catch (BotCallFailedException)
+        {
+            return TelegramFailure();
+        }
+
+        if (fetched is null)
+        {
+            return TelegramFailure();
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -138,16 +154,10 @@ public static class AdminCookBotEndpoints
             return TypedResults.NotFound();
         }
 
-        try
+        if (!await refresher.StoreAsync(bot, fetched, null, cancellationToken))
         {
-            if (!await refresher.RefreshAsync(bot, null, cancellationToken))
-            {
-                return TelegramFailure();
-            }
-        }
-        catch (BotCallFailedException)
-        {
-            return TelegramFailure();
+            // Telegram's own managed_bot update (or another press) stored a token while this one was on its way.
+            return TypedResults.Accepted((string?)null);
         }
 
         db.AuditLog.Add(new AuditLogEntry

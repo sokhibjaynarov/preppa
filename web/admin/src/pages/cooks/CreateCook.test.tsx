@@ -57,11 +57,57 @@ describe('Create cook (owner)', () => {
 
     await waitFor(() => expect(window.location.pathname).toBe('/cooks/77'))
     const post = calls.find((call) => call.method === 'POST' && call.url === '/api/admin/cooks')
-    expect(post?.body).toEqual({ name: 'Ixlos food', district: 'Yunusobod' })
+    expect(post?.body).toEqual({ clientRequestId: expect.stringMatching(/^[0-9a-f-]{36}$/), name: 'Ixlos food', district: 'Yunusobod' })
     expect(await screen.findByRole('heading', { level: 1, name: 'Ixlos food' })).toBeInTheDocument()
-    expect(screen.getByText(t('cooks.ownerless'))).toBeInTheDocument()
+    // In the header and on the "Topshirish" card.
+    expect(screen.getAllByText(t('cooks.ownerless'))).toHaveLength(2)
     // No trial runs before the handover, so there is none to extend.
     expect(screen.queryByRole('heading', { name: t('cook.trial.title') })).not.toBeInTheDocument()
+  })
+
+  it('after a lost answer sends the same request again, and reads the list behind it: the cook may be there', async () => {
+    let lost = false
+    const { calls } = mockApi([
+      ...listRoutes(),
+      {
+        method: 'POST',
+        path: '/api/admin/cooks',
+        respond: () => {
+          if (lost) return json(created)
+          lost = true
+          throw new TypeError('Failed to fetch')
+        },
+      },
+      { path: '/api/admin/cooks/77', respond: () => json(created) },
+      { path: '/api/admin/cooks/77/activity', respond: () => json(activity) },
+    ])
+    renderApp('/cooks', 'owner')
+    await screen.findByRole('table', { name: t('cooks.table') })
+    const reads = () => calls.filter((call) => call.method === 'GET' && call.url.split('?')[0] === '/api/admin/cooks').length
+    const before = reads()
+    const open = async () => {
+      fireEvent.click(screen.getByRole('button', { name: t('createCook.button') }))
+      const dialog = await screen.findByRole('dialog')
+      fireEvent.change(within(dialog).getByLabelText(new RegExp(t('createCook.name'))), { target: { value: 'Ixlos food' } })
+      fireEvent.change(within(dialog).getByLabelText(new RegExp(t('createCook.district'))), { target: { value: 'Yunusobod' } })
+      fireEvent.click(within(dialog).getByRole('button', { name: t('createCook.submit') }))
+      return dialog
+    }
+
+    const dialog = await open()
+    expect(await within(dialog).findByText(t('createCook.failed'))).toBeInTheDocument()
+    await waitFor(() => expect(reads()).toBe(before + 1))
+    fireEvent.click(within(dialog).getByRole('button', { name: t('createCook.submit') }))
+    await waitFor(() => expect(window.location.pathname).toBe('/cooks/77'))
+
+    // The next dialog is another cook.
+    fireEvent.click(screen.getByRole('link', { name: t('nav.cooks') }))
+    await screen.findByRole('table', { name: t('cooks.table') })
+    await open()
+    await waitFor(() => expect(calls.filter((call) => call.method === 'POST')).toHaveLength(3))
+    const [first, second, next] = calls.filter((call) => call.method === 'POST').map((call) => call.body as { clientRequestId: string })
+    expect(second).toEqual(first)
+    expect(next!.clientRequestId).not.toBe(first!.clientRequestId)
   })
 
   it('keeps the dialog open with the server’s field errors', async () => {
@@ -78,7 +124,7 @@ describe('Create cook (owner)', () => {
     fireEvent.change(within(dialog).getByLabelText(new RegExp(t('createCook.district'))), { target: { value: 'Yunusobod' } })
     fireEvent.click(within(dialog).getByRole('button', { name: t('createCook.submit') }))
 
-    expect(await within(dialog).findByText('64 belgidan oshmasin.')).toBeInTheDocument()
+    expect(await within(dialog).findByText(t('common.serverRejected', { detail: '64 belgidan oshmasin.' }))).toBeInTheDocument()
     expect(window.location.pathname).toBe('/cooks')
   })
 

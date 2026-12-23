@@ -118,6 +118,31 @@ public sealed class BroadcastTests(ApiPostgresFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CreateAndEdit_WithoutTheirAuditRow_ChangeNothing()
+    {
+        Scope.OnlyCookIds = [(await CookAsync()).CookId];
+        var (client, admin) = await OwnerAsync();
+        var id = await CreateAsync(client, "Birinchi matn");
+        var edit = new { text = "Ikkinchi matn " + Guid.NewGuid().ToString("N")[..8], audience = "trial" };
+        var before = await ItemAsync(client, id);
+
+        await using (await RefusedInserts.IntoAsync(
+            Services, "audit_log", $"NEW.action IN ('broadcast.create', 'broadcast.update') AND NEW.actor_user_id = {admin.UserId}"))
+        {
+            await Assert.ThrowsAnyAsync<Exception>(() => CreateAsync(client, edit.text));
+            await Assert.ThrowsAnyAsync<Exception>(async () =>
+                (await client.PutAsJsonAsync($"/api/admin/broadcasts/{id}", edit, Ct)).EnsureSuccessStatusCode());
+        }
+
+        Assert.False(await WithDbAsync(Services, db => db.Broadcasts.AnyAsync(row => row.Text == edit.text, Ct)));
+        Assert.Equal(before.ToJsonString(), (await ItemAsync(client, id)).ToJsonString());
+
+        using var again = await client.PutAsJsonAsync($"/api/admin/broadcasts/{id}", edit, Ct);
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.Equal(edit.text, (await ItemAsync(client, id))["text"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task Create_ValidatesTextAndAudience()
     {
         var (client, _) = await OwnerAsync();
@@ -175,7 +200,7 @@ public sealed class BroadcastTests(ApiPostgresFixture fixture) : IAsyncLifetime
 
         using var response = await client.PostAsync($"/api/admin/broadcasts/{id}/send", null, Ct);
 
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        await AssertNotTestedAsync(response);
         Assert.Equal("draft", (await ItemAsync(client, id))["status"]!.GetValue<string>());
         Assert.Empty(await Messages(cook));
     }
@@ -193,7 +218,7 @@ public sealed class BroadcastTests(ApiPostgresFixture fixture) : IAsyncLifetime
         update.EnsureSuccessStatusCode();
         using var refused = await client.PostAsync($"/api/admin/broadcasts/{id}/send", null, Ct);
 
-        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        await AssertNotTestedAsync(refused);
         Assert.False((await ItemAsync(client, id))["tested"]!.GetValue<bool>());
 
         (await client.PostAsync($"/api/admin/broadcasts/{id}/test", null, Ct)).EnsureSuccessStatusCode();
@@ -216,7 +241,7 @@ public sealed class BroadcastTests(ApiPostgresFixture fixture) : IAsyncLifetime
         Assert.False((await ItemAsync(client, id))["tested"]!.GetValue<bool>());
         using var refused = await client.PostAsync($"/api/admin/broadcasts/{id}/send", null, Ct);
 
-        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        await AssertNotTestedAsync(refused);
         Assert.Empty(await Messages(cook));
     }
 
@@ -241,6 +266,14 @@ public sealed class BroadcastTests(ApiPostgresFixture fixture) : IAsyncLifetime
         Assert.Equal("Ikki marta emas", Assert.Single(await Messages(second)).Field("text"));
         using var third = await client.PostAsync($"/api/admin/broadcasts/{id}/send", null, Ct);
         Assert.Equal(HttpStatusCode.Conflict, third.StatusCode);
+        Assert.DoesNotContain("broadcast_not_tested", await third.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+    }
+
+    /// <summary>The panel says "test it first", not "already sent": nobody got anything.</summary>
+    private static async Task AssertNotTestedAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("broadcast_not_tested", (await response.Content.ReadFromJsonAsync<JsonObject>(Ct))!["title"]!.GetValue<string>());
     }
 
     [Fact]
@@ -277,6 +310,25 @@ public sealed class BroadcastTests(ApiPostgresFixture fixture) : IAsyncLifetime
             var row = await db.Broadcasts.AsNoTracking().SingleAsync(broadcast => broadcast.Id == id, Ct);
             Assert.Equal((1, 1), (row.SentCount, row.FailedCount));
         });
+    }
+
+    /// <summary>The panel's last question before a send names the draft's number in the list, so it is counted when the list is read.</summary>
+    [Fact]
+    public async Task List_CountsADraftsRecipientsNow_AndKeepsTheNumberOfASentOne()
+    {
+        var first = await CookAsync();
+        Scope.OnlyCookIds = [first.CookId];
+        var (client, _) = await OwnerAsync();
+        var draft = await CreateAsync(client, "Qoralama");
+        var sent = await CreateAsync(client, "Yuborilgan");
+        (await client.PostAsync($"/api/admin/broadcasts/{sent}/test", null, Ct)).EnsureSuccessStatusCode();
+        (await client.PostAsync($"/api/admin/broadcasts/{sent}/send", null, Ct)).EnsureSuccessStatusCode();
+
+        var second = await CookAsync();
+        Scope.OnlyCookIds = [first.CookId, second.CookId];
+
+        Assert.Equal(2, (await ItemAsync(client, draft))["recipientCount"]!.GetValue<int>());
+        Assert.Equal(1, (await ItemAsync(client, sent))["recipientCount"]!.GetValue<int>());
     }
 
     [Fact]

@@ -17,6 +17,8 @@ type Props = {
   /** The saved point; null until the user picks one. */
   value: MapPoint | null
   onChange: (point: MapPoint) => void
+  /** Under the map: what to do on it. Without one it is the map of an address, where an order goes to. */
+  hint?: string
   /** Shown instead of the map when it cannot work (no WebGL, style or tile error, 10 s): the bot fallback. */
   fallback: ReactNode
 }
@@ -25,7 +27,7 @@ type Props = {
  * The point of an address (SPEC "Manzillar va xarita"): "Hozirgi joylashuvim" (Telegram LocationManager) or a tap on
  * the map; the pin can be dragged. OSM attribution stays expanded. No geocoder: the text fields are the user's own.
  */
-export function MapPicker({ api, value, onChange, fallback }: Props) {
+export function MapPicker({ api, value, onChange, hint = t('mapHint'), fallback }: Props) {
   const [broken, setFailed] = useState(() => !hasWebGL())
   const [locating, setLocating] = useState(false)
   const [locationRefused, setLocationRefused] = useState(false)
@@ -130,7 +132,7 @@ export function MapPicker({ api, value, onChange, fallback }: Props) {
       ) : (
         <>
           <div ref={container} role="region" aria-label={t('mapLabel')} className="h-72 w-full overflow-hidden rounded-card border border-tg-line" />
-          <p className="text-[13px] text-tg-hint">{t('mapHint')}</p>
+          <p className="text-[13px] text-tg-hint">{hint}</p>
         </>
       )}
     </div>

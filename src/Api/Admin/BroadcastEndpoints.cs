@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Preppa.Api.Auth;
 using Preppa.Api.Telegram.Outbox;
@@ -16,13 +17,14 @@ public sealed record BroadcastRequest(string? Text, string? Audience);
 
 public sealed record BroadcastSaved(long Id, int RecipientCount);
 
+/// <param name="RecipientCount">A draft's is counted now (whom a send would reach), a sent one's is the number its send went to.</param>
 /// <param name="Tested">The current text was sent to the owner as a test: "send" is allowed.</param>
 /// <param name="Sent">Messages Telegram took, <c>Failed</c> those it refused for good, <c>Pending</c> those still in the outbox.</param>
 public sealed record BroadcastDto(
     long Id,
     string Text,
-    string Audience,
-    string Status,
+    BroadcastAudience Audience,
+    BroadcastStatus Status,
     int RecipientCount,
     bool Tested,
     DateTimeOffset? TestedAt,
@@ -66,7 +68,8 @@ public static class BroadcastEndpoints
         return endpoints;
     }
 
-    private static async Task<IResult> ListAsync(PreppaDbContext db, PlatformBot platformBot, CancellationToken cancellationToken)
+    private static async Task<Ok<List<BroadcastDto>>> ListAsync(
+        PreppaDbContext db, Broadcasts broadcasts, PlatformBot platformBot, CancellationToken cancellationToken)
     {
         var rows = await db.Broadcasts.AsNoTracking().OrderByDescending(row => row.Id).Take(PageSize).ToListAsync(cancellationToken);
         var botId = platformBot.Id;
@@ -84,6 +87,13 @@ public static class BroadcastEndpoints
                     Pending = group.Count(message => message.SentAt == null && message.FailedAt == null),
                 })
                 .ToListAsync(cancellationToken)).ToDictionary(row => row.Key, row => (row.Sent, row.Failed, row.Pending));
+
+        // Cooks join, leave and pay after a draft was saved: its stored number says whom it would have reached that day.
+        var draftRecipients = new Dictionary<BroadcastAudience, int>();
+        foreach (var audience in rows.Where(row => row.Status == BroadcastStatus.Draft).Select(row => ReadAudience(row.Audience)).Distinct())
+        {
+            draftRecipients[audience] = (await broadcasts.RecipientsAsync(audience, cancellationToken)).Count;
+        }
 
         var items = new List<BroadcastDto>();
         foreach (var row in rows)
@@ -106,13 +116,14 @@ public static class BroadcastEndpoints
                 status = BroadcastStatus.Sent;
             }
 
-            items.Add(ToDto(row, status, sent, failed, pending));
+            var recipients = status == BroadcastStatus.Draft ? draftRecipients[ReadAudience(row.Audience)] : row.RecipientCount;
+            items.Add(ToDto(row, status, recipients, sent, failed, pending));
         }
 
         return TypedResults.Ok(items);
     }
 
-    private static async Task<IResult> CreateAsync(
+    private static async Task<Results<Ok<BroadcastSaved>, ValidationProblem>> CreateAsync(
         BroadcastRequest request, ClaimsPrincipal user, PreppaDbContext db, Broadcasts broadcasts, TimeProvider time,
         CancellationToken cancellationToken)
     {
@@ -131,14 +142,18 @@ public static class BroadcastEndpoints
             RecipientCount = recipients.Count,
             CreatedAt = time.GetUtcNow(),
         };
+
+        // The audit row needs the draft's id, so there are two writes: one transaction keeps them together.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         db.Broadcasts.Add(broadcast);
         await db.SaveChangesAsync(cancellationToken);
         db.AuditLog.Add(Audit(user, "broadcast.create", broadcast, before: null));
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return TypedResults.Ok(new BroadcastSaved(broadcast.Id, recipients.Count));
     }
 
-    private static async Task<IResult> UpdateAsync(
+    private static async Task<Results<Ok<BroadcastSaved>, ValidationProblem, NotFound, Conflict>> UpdateAsync(
         long id, BroadcastRequest request, ClaimsPrincipal user, PreppaDbContext db, Broadcasts broadcasts,
         CancellationToken cancellationToken)
     {
@@ -166,6 +181,7 @@ public static class BroadcastEndpoints
         // only the text-neutral parts are saved (a changed text no longer matches it); a changed audience clears the test,
         // because the test vouched for the text going to that audience.
         var audienceChanged = ReadAudience(broadcast.Audience) != audience;
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var changed = await db.Broadcasts.Where(row => row.Id == id && row.Status == BroadcastStatus.Draft && row.Audience == broadcast.Audience)
             .ExecuteUpdateAsync(set => set
                 .SetProperty(row => row.Text, text)
@@ -189,10 +205,11 @@ public static class BroadcastEndpoints
         broadcast.RecipientCount = recipients.Count;
         db.AuditLog.Add(Audit(user, "broadcast.update", broadcast, before));
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return TypedResults.Ok(new BroadcastSaved(id, recipients.Count));
     }
 
-    private static async Task<IResult> TestAsync(
+    private static async Task<Results<NoContent, ValidationProblem, NotFound, Conflict>> TestAsync(
         long id, ClaimsPrincipal user, PreppaDbContext db, BotOutbox outbox, PlatformBot platformBot, TimeProvider time,
         CancellationToken cancellationToken)
     {
@@ -234,7 +251,7 @@ public static class BroadcastEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<IResult> SendAsync(
+    private static async Task<Results<Ok<BroadcastSaved>, NotFound, Conflict, ProblemHttpResult>> SendAsync(
         long id, ClaimsPrincipal user, PreppaDbContext db, Broadcasts broadcasts, BotOutbox outbox, PlatformBot platformBot,
         TimeProvider time, CancellationToken cancellationToken)
     {
@@ -264,9 +281,13 @@ public static class BroadcastEndpoints
                 .SetProperty(row => row.RecipientCount, recipients.Count), cancellationToken);
         if (claimed == 0)
         {
-            // Not a draft any more, or not tested with this exact text and audience: the panel keeps "send" shut in both cases.
             await transaction.RollbackAsync(cancellationToken);
-            return TypedResults.Conflict();
+
+            // Still a draft: not tested with this exact text and audience (another tab changed them). Nobody got anything, and
+            // the panel must not say "already sent".
+            return await db.Broadcasts.AnyAsync(row => row.Id == id && row.Status == BroadcastStatus.Draft, cancellationToken)
+                ? TypedResults.Problem(title: "broadcast_not_tested", statusCode: StatusCodes.Status409Conflict)
+                : NotDraft();
         }
 
         foreach (var recipient in recipients)
@@ -291,7 +312,7 @@ public static class BroadcastEndpoints
 
     private static string Key(long id) => "broadcast:" + id.ToString(CultureInfo.InvariantCulture);
 
-    private static IResult NotDraft() => TypedResults.Conflict();
+    private static Conflict NotDraft() => TypedResults.Conflict();
 
     private static bool TryValidate(
         BroadcastRequest request, out string text, out BroadcastAudience audience, out Dictionary<string, string[]> errors)
@@ -324,12 +345,12 @@ public static class BroadcastEndpoints
         return await db.AdminUsers.AsNoTracking().Where(row => row.UserId == userId).Select(row => row.Id).SingleAsync(cancellationToken);
     }
 
-    private static BroadcastDto ToDto(Broadcast row, BroadcastStatus status, int sent, int failed, int pending) => new(
+    private static BroadcastDto ToDto(Broadcast row, BroadcastStatus status, int recipients, int sent, int failed, int pending) => new(
         row.Id,
         row.Text,
-        JsonNode.Parse(row.Audience)!["audience"]!.GetValue<string>(),
-        StatusNames[status],
-        row.RecipientCount,
+        ReadAudience(row.Audience),
+        status,
+        recipients,
         row.TestedTextHash == Broadcasts.HashText(row.Text),
         row.TestedAt,
         row.CreatedAt,

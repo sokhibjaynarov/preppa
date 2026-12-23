@@ -15,6 +15,8 @@ export type Cart = {
   clientRequestId: string | null
   /** The customer's existing order this cart edits, or null for a new order. */
   editingOrderId: number | null
+  /** The edited order's `version` when the cart was filled from it: the edit is refused if the order is another one by then. */
+  orderVersion?: string | null
   /** The edited order's own quantities: they are the customer's already, on top of what is left. */
   original: Record<string, number>
   /** The address chosen for this order; null: the profile's default (or, when editing, the order's own). */
@@ -75,6 +77,7 @@ export function cartFromOrder(order: CustomerOrder): Cart {
     paymentMethod: order.paymentMethod,
     clientRequestId: null,
     editingOrderId: order.id,
+    orderVersion: order.version,
     addressId: null,
     pickup: order.fulfillment === 'pickup',
     original: { ...lines },

@@ -7,17 +7,14 @@ import { useToast } from '@astryxdesign/core/Toast'
 import { useState, type FormEvent } from 'react'
 import { useBillingSettings, useSaveBillingSettings } from '../../api/billing.ts'
 import type { BillingSettings } from '../../api/types.ts'
-import { PageLoading } from '../../components/PageLoading.tsx'
-import { QueryError } from '../../components/QueryError.tsx'
+import { QueryView } from '../../components/QueryView.tsx'
 import { t } from '../../i18n/index.ts'
 import { errorStatus, fieldErrors, mutationErrorTitle } from '../cook/mutationErrors.ts'
 
 /** The platform card (owner; the payment term is on the Settings page). The card lives only in `settings`, never in the code. */
 export function PaymentDetailsForm() {
   const settings = useBillingSettings()
-  if (settings.isPending) return <PageLoading />
-  if (settings.isError) return <QueryError onRetry={() => void settings.refetch()} />
-  return <PaymentDetailsFields initial={settings.data} />
+  return <QueryView query={settings}>{(data) => <PaymentDetailsFields initial={data} />}</QueryView>
 }
 
 function PaymentDetailsFields({ initial }: { initial: BillingSettings }) {

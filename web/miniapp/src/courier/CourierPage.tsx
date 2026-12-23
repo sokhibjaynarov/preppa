@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import type * as Api from '../api/contract.generated.ts'
 import { ApiError } from '../api/client.ts'
 import type { ApiClient } from '../api/client.ts'
 import { date, money } from '../format.ts'
@@ -10,7 +11,9 @@ import { MapView } from '../map/MapView.tsx'
 import type { MapMarker } from '../map/MapView.tsx'
 import { addressDetails } from '../ui/address.ts'
 import { StatusPill } from '../ui/display.tsx'
+import { useFormCheck } from '../ui/formCheck.ts'
 import { buttonClass, errorText, toNumber } from '../ui/helpers.ts'
+import { StaleNote } from '../ui/StaleNote.tsx'
 import { Alert, Button, Confirm, Field, InlineRow, Loading, Section, Segmented } from '../ui/ui.tsx'
 import { rowGap } from '../ui/tokens.ts'
 import { googleDirectionsUrl, googleSearchUrl, yandexNaviUrl, yandexSearchUrl } from './mapLinks.ts'
@@ -54,6 +57,11 @@ function unavailable(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404 && error.code === 'courier_link_unavailable'
 }
 
+/** The server said no: the page is old (the cook changed the order meanwhile), and the same request gets the same answer. */
+function refused(error: unknown): boolean {
+  return error instanceof ApiError && error.status < 500
+}
+
 /**
  * The courier's page (SPEC "Kuryer" 3–6, step 13): a map of the link's stops on top, then each stop with its details,
  * navigator links, the phone to call, the customers with their dishes and the cash to collect; "Yo'lga chiqdim",
@@ -70,6 +78,15 @@ export function CourierPage({ api }: { api: ApiClient }) {
     },
     retry: (count, error) => !unavailable(error) && count < 2,
   })
+  // A request for cash keeps its id until it is answered: sent again after a lost answer it is the same one (the server
+  // keeps one payment), while the next part of the same sum, once the cook confirmed the first, is a new one.
+  const cashIds = useRef(new Map<string, string>())
+  const cash = (order: CourierOrder, amount: number): Request => {
+    const key = `${order.id}:${amount}:${order.remaining}`
+    const clientRequestId = cashIds.current.get(key) ?? crypto.randomUUID()
+    cashIds.current.set(key, clientRequestId)
+    return { path: '/api/courier/cash', body: { orderId: order.id, amount, clientRequestId } satisfies Api.CourierCashRequest }
+  }
   const action = useMutation({
     mutationFn: async (next: Action) => {
       let data = await api.post<CourierPageData>(next.path, next.body)
@@ -77,11 +94,11 @@ export function CourierPage({ api }: { api: ApiClient }) {
       return data
     },
     onSuccess: (data) => {
+      cashIds.current.clear()
       queryClient.setQueryData(pageKey, data)
     },
-    onError: (error) => {
-      if (unavailable(error)) void queryClient.invalidateQueries({ queryKey: pageKey })
-    },
+    // Waited for: the words then stand next to what is true now.
+    onError: (error) => (refused(error) ? queryClient.invalidateQueries({ queryKey: pageKey }) : undefined),
   })
 
   // t() reads the language at render time: set it before anything below renders a text.
@@ -96,7 +113,9 @@ export function CourierPage({ api }: { api: ApiClient }) {
     )
   }
 
-  if (page.error) {
+  // The error screen only with nothing to show: a failed refresh keeps the stops, the phones and what was typed (`StaleNote`).
+  if (!page.data) {
+    if (!page.error) return <Loading />
     return (
       <main className="mx-auto max-w-160 p-4">
         <Alert text={errorText(page.error)} onRetry={() => void page.refetch()} />
@@ -104,21 +123,22 @@ export function CourierPage({ api }: { api: ApiClient }) {
     )
   }
 
-  if (!page.data) return <Loading />
   const data = page.data
   const run = (next: Action) => {
     if (!action.isPending) action.mutate(next)
   }
+  // Under its stop, or at the top when the stop has left the page with its cancelled order.
+  const failedAt = data.stops.find((stop) => stop.addressId === action.variables?.addressId)?.addressId ?? null
   const errorAt = (addressId: number | null) =>
-    action.error && action.variables?.addressId === addressId ? (
-      <Alert text={errorText(action.error)} onRetry={() => run(action.variables!)} />
+    action.error && failedAt === addressId ? (
+      <Alert text={errorText(action.error)} onRetry={refused(action.error) ? undefined : () => run(action.variables!)} />
     ) : null
   const markers: MapMarker[] = data.stops.flatMap((stop, index) =>
     stop.lat !== null && stop.lng !== null ? [{ id: stop.addressId, lat: stop.lat, lng: stop.lng, label: title(stop, index + 1).replace(/^\d+\. /, ''), number: index + 1 }] : [],
   )
 
   return (
-    <main lang={choice ?? data.language} className="mx-auto max-w-160 p-4">
+    <main lang={choice ?? data.language} className="mx-auto max-w-160 px-4 pt-4 pb-[calc(72px+env(safe-area-inset-bottom))]">
       <header className="mb-3">
         <h1 className="text-[26px] leading-tight font-extrabold">{t('courierTitle')}</h1>
         <p className="text-tg-hint">
@@ -156,8 +176,9 @@ export function CourierPage({ api }: { api: ApiClient }) {
       )}
       {data.stops.length === 0 && <p className="py-8 text-center text-tg-hint">{t('courierEmpty')}</p>}
       {data.stops.map((stop, index) => (
-        <Stop key={stop.addressId} stop={stop} number={index + 1} busy={action.isPending} run={run} error={errorAt(stop.addressId)} />
+        <Stop key={stop.addressId} stop={stop} number={index + 1} busy={action.isPending} run={run} cash={cash} error={errorAt(stop.addressId)} />
       ))}
+      <StaleNote />
     </main>
   )
 }
@@ -174,28 +195,25 @@ function ExternalLink({ href, children }: { href: string; children: string }) {
   )
 }
 
-function Stop({ stop, number, busy, run, error }: { stop: CourierStop; number: number; busy: boolean; run: (action: Action) => void; error: ReactNode }) {
+type Cash = (order: CourierOrder, amount: number) => Request
+
+function Stop({ stop, number, busy, run, cash, error }: { stop: CourierStop; number: number; busy: boolean; run: (action: Action) => void; cash: Cash; error: ReactNode }) {
   const details = addressDetails(stop)
   const navi = yandexNaviUrl(stop.lat, stop.lng)
   const google = googleDirectionsUrl(stop.lat, stop.lng)
   const searchText = [stop.addressText, stop.landmark].filter(Boolean).join(', ')
   const open = stop.orders.filter((order) => order.status !== 'delivered')
-  // Decision 11: the full amount left on every cash order not yet marked so; one request id per order and amount.
-  const ids = useRef(new Map<string, string>())
+  // Decision 11: the full amount left on every cash order not yet marked so.
   const owed = stop.orders.filter((order) => order.cash && order.remaining > 0 && order.marked !== order.remaining)
   const takeAll = () => {
-    const [first, ...rest] = owed.map((order) => {
-      const key = `${order.id}:${order.remaining}`
-      if (!ids.current.has(key)) ids.current.set(key, crypto.randomUUID())
-      return { path: '/api/courier/cash', body: { orderId: order.id, amount: order.remaining, clientRequestId: ids.current.get(key)! } }
-    })
+    const [first, ...rest] = owed.map((order) => cash(order, order.remaining))
     if (first) run({ ...first, addressId: stop.addressId, then: rest })
   }
 
   return (
     <Section title={title(stop, number)} labelled>
-      {details && <p className="mb-1 break-words">{details}</p>}
-      {stop.note && <p className="mb-2 break-words text-tg-hint">{stop.note}</p>}
+      {details && <p className="mb-1">{details}</p>}
+      {stop.note && <p className="mb-2 text-tg-hint">{stop.note}</p>}
       <div className={`mb-3 grid ${rowGap}`}>
         {navi && google ? (
           <>
@@ -212,7 +230,7 @@ function Stop({ stop, number, busy, run, error }: { stop: CourierStop; number: n
         )}
         {stop.phone && (
           <a href={`tel:${stop.phone}`} className={linkClass}>
-            {t('courierCall', { name: stop.contactName ?? stop.phone })}
+            <span className="wrap-anywhere">{t('courierCall', { name: stop.contactName ?? stop.phone })}</span>
           </a>
         )}
       </div>
@@ -226,7 +244,7 @@ function Stop({ stop, number, busy, run, error }: { stop: CourierStop; number: n
       )}
       <ul className="mb-2 grid gap-3">
         {stop.orders.map((order) => (
-          <OrderRow key={order.id} order={order} addressId={stop.addressId} busy={busy} run={run} />
+          <OrderRow key={order.id} order={order} addressId={stop.addressId} busy={busy} run={run} cash={cash} />
         ))}
       </ul>
       {error}
@@ -237,38 +255,38 @@ function Stop({ stop, number, busy, run, error }: { stop: CourierStop; number: n
           confirmLabel={t('courierDeliverStopConfirm')}
           hint={t('courierDeliverStopHint', { count: String(open.length) })}
           busy={busy}
-          onConfirm={() => run({ path: '/api/courier/deliver', body: { addressId: stop.addressId }, addressId: stop.addressId })}
+          onConfirm={() => run({ path: '/api/courier/deliver', body: { addressId: stop.addressId } satisfies Api.CourierDeliverRequest, addressId: stop.addressId })}
         />
       )}
     </Section>
   )
 }
 
-function OrderRow({ order, addressId, busy, run }: { order: CourierOrder; addressId: number; busy: boolean; run: (action: Action) => void }) {
-  const [amount, setAmount] = useState(() => money(order.marked ?? order.remaining))
-  // One id per amount sent: a retry (lost answer) resends it, so the server keeps one payment.
-  const request = useRef<{ amount: number; id: string } | null>(null)
-  const takeCash = () => {
-    const value = toNumber(amount.replace(/\u2212/g, '-'))
-    if (value === null) return
-    if (request.current?.amount !== value) request.current = { amount: value, id: crypto.randomUUID() }
-    run({ path: '/api/courier/cash', body: { orderId: order.id, amount: value, clientRequestId: request.current.id }, addressId })
-  }
+function OrderRow({ order, addressId, busy, run, cash }: { order: CourierOrder; addressId: number; busy: boolean; run: (action: Action) => void; cash: Cash }) {
+  // What the courier typed stays through a refresh; once another amount is marked it is gone for good, and the field
+  // follows the server again (the cook's confirm takes the mark away: what is left is another sum then).
+  const [typed, setTyped] = useState<{ text: string; marked: number | null } | null>(null)
+  if (typed && typed.marked !== order.marked) setTyped(null)
+  const amount = typed?.text ?? money(order.marked ?? order.remaining)
+  const sum = toNumber(amount.replace(/\u2212/g, '-')) ?? 0
+  // Only what is no sum at all: how much is left now is the server's to say.
+  const check = useFormCheck<HTMLLIElement>({ cash: sum > 0 ? null : t('code_invalid_amount') })
+  const takeCash = () => run({ ...cash(order, sum), addressId })
 
   return (
-    <li className="grid gap-2 border-t border-tg-line pt-3 first:border-t-0 first:pt-0">
+    <li ref={check.form} className="grid gap-2 border-t border-tg-line pt-3 first:border-t-0 first:pt-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold">{order.customerName}</span>
         {order.status === 'on_the_way' && <StatusPill tone="accent">{t('order_on_the_way')}</StatusPill>}
         {order.status === 'delivered' && <StatusPill tone="success">{t('order_delivered')}</StatusPill>}
       </div>
-      <p className="break-words">{order.lines.map((line) => `${line.name} × ${line.qty}`).join(', ')}</p>
-      {!order.cash && <p className="text-tg-hint">{t('courierNoCash')}</p>}
-      {order.marked !== null && <p className="text-tg-hint">{t('courierMarked', { sum: money(order.marked) })}</p>}
+      <p>{order.lines.map((line) => `${line.name} × ${line.qty}`).join(', ')}</p>
+      {!order.cash && <p>{t('courierNoCash')}</p>}
+      {order.marked !== null && <p>{t('courierMarked', { sum: money(order.marked) })}</p>}
       {order.cash && order.remaining > 0 && (
         <InlineRow
           action={
-            <Button busy={busy} onClick={takeCash} label={`${t('courierCashTake')}: ${order.customerName}`}>
+            <Button busy={busy} onClick={() => check.checked(takeCash)()} label={`${t('courierCashTake')}: ${order.customerName}`}>
               {t('courierCashTake')}
             </Button>
           }
@@ -278,7 +296,8 @@ function OrderRow({ order, addressId, busy, run }: { order: CourierOrder; addres
             label={t('courierCashLabel', { name: order.customerName })}
             inputMode="numeric"
             value={amount}
-            onChange={(event) => setAmount(event.target.value)}
+            error={check.problem('cash')}
+            onChange={(event) => setTyped({ text: event.target.value, marked: order.marked })}
           />
         </InlineRow>
       )}
@@ -286,7 +305,7 @@ function OrderRow({ order, addressId, busy, run }: { order: CourierOrder; addres
         <Button
           busy={busy}
           label={`${t('courierDeliver')}: ${order.customerName}`}
-          onClick={() => run({ path: '/api/courier/deliver', body: { orderIds: [order.id] }, addressId })}
+          onClick={() => run({ path: '/api/courier/deliver', body: { orderIds: [order.id] } satisfies Api.CourierDeliverRequest, addressId })}
         >
           {t('courierDeliver')}
         </Button>

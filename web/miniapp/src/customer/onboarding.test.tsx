@@ -1,6 +1,7 @@
-import { screen } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../api/client.ts'
 import type { CustomerAddress, CustomerDeliveryTerms, CustomerMe } from '../api/customerTypes.ts'
 import { customerMenu, customerOrder, deliveryTerms, groupRef, home, itPark, me } from '../test/customerFixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
@@ -137,6 +138,34 @@ describe('customer onboarding', () => {
     expect(screen.getByText('IT Park, 3-qavat')).toBeInTheDocument()
   })
 
+  it.each(['profile', 'address'])('a failed /me after the %s was saved shows the error with a retry, not a loader for ever', async (step) => {
+    const user = userEvent.setup()
+    // The own address is saved by a POST that answers with the address only, so `/me` is read again.
+    const own = step === 'address'
+    const { api, routes, state } = server(own ? null : [itPark])
+    const me = routes['GET /api/customer/me'] as () => unknown
+    let down = true
+    routes['GET /api/customer/me'] = () => {
+      if (down && (own ? state.address !== null : state.created)) throw new ApiError(500, {})
+      return me()
+    }
+    renderCustomer(api, { menuId: 5, groupRef: own ? null : groupRef })
+
+    await startOrder(user)
+    if (own) {
+      await user.type(await screen.findByLabelText('Nomi (masalan, Uy yoki Ish)', {}, { timeout: 3000 }), 'Uy')
+      await user.click(screen.getByRole('button', { name: 'Hozirgi joylashuvim' }))
+      await user.type(screen.getByLabelText("Manzil (ko'cha, uy)"), "Navoiy ko'chasi 12")
+      await user.click(screen.getByRole('button', { name: 'Manzilni saqlash' }))
+    }
+    const alert = await screen.findByRole('alert', {}, { timeout: 3000 })
+    expect(screen.queryByText('Yuklanmoqda…')).not.toBeInTheDocument()
+    down = false
+    await user.click(within(alert).getByRole('button', { name: 'Qaytadan urinish' }))
+
+    expect(await screen.findByRole('heading', { name: 'Savat' }, { timeout: 3000 })).toBeInTheDocument()
+  })
+
   it('lists only the group addresses when there are several', async () => {
     const user = userEvent.setup()
     const { api, calls } = server([itPark, bank])
@@ -147,6 +176,27 @@ describe('customer onboarding', () => {
 
     expect(await screen.findByRole('heading', { name: 'Savat' })).toBeInTheDocument()
     expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ addressId: 4, group: groupRef })
+  })
+
+  it('each step takes the focus to its heading: the button that led there is gone', async () => {
+    const user = userEvent.setup()
+    const { api } = server([itPark, bank])
+    renderCustomer(api, { menuId: 5, groupRef })
+
+    await user.click(await screen.findByRole('button', { name: "Plov: qo'shish" }))
+    await user.click(screen.getByRole('button', { name: /Buyurtma berish/ }))
+    const phone = await screen.findByRole('button', { name: 'Telefon raqamni yuborish' })
+    const title = () => screen.getByRole('heading', { name: 'Birinchi kirish', level: 1 })
+    expect(title()).toHaveFocus()
+
+    act(() => phone.focus())
+    await user.keyboard('{Enter}')
+    await screen.findByRole('button', { name: /Bank/ }, { timeout: 3000 })
+    expect(title()).toHaveFocus()
+
+    act(() => screen.getByRole('button', { name: "Yangi manzil qo'shish" }).focus())
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('heading', { name: 'Yangi manzil' })).toHaveFocus()
   })
 
   it("without a group: a point on the map and the customer's own address, then the cart", async () => {
