@@ -431,7 +431,7 @@
     "beginning": "E'londan keyin menyu ekrani har guruhda post chiqqan-chiqmaganini o'zi yangilab",
     "tests": [
       "web/miniapp/src/cook/menuGroups.test.tsx: shows the refusal of a group without leaving the screen",
-      "web/miniapp/src/cook/menuGroups.test.tsx: asks no more once every post has its answer",
+      "web/miniapp/src/cook/menuGroups.test.tsx: asks only every 10 seconds, as about any open menu, once every post has its answer",
       "MenuPostTests.Refusal400_TheCookCanFix_IsExplained",
       "MenuPostTests.ReasonOf_ReadsTheStoredError",
       "MenuRequiresDishesTests.Get_APublishedMenu_MarksNothing_ItsRowsStayOnSale"
