@@ -10,7 +10,7 @@ Branch'lar (egasi 2026-12-13): ish `staging`ga PR bilan kiradi → uydagi test s
 master push (CI yashil) → images job → ghcr.io/sokhibjaynarov/preppa-api:<sha>, preppa-caddy:<sha>
 "Deploy production" tugmasi → SSH (kalit faqat ssh-deploy.sh'ni ishga tushiradi) → /opt/preppa/update.sh <sha>
   pull → releases/<sha>/ (compose fayli image ichidan) → backup → migrate → up → /health/ready + webhook
-  xato → oldingi reliz; muvaffaqiyat → faqat joriy va oldingi image qoladi
+  xato → oldingi reliz; muvaffaqiyat → faqat joriy va oldingi image qoladi (PostgreSQL va cloudflared'niki ham)
 Tashqaridan: Cloudflare → tunnel (cloudflared) → caddy:80 → api:8080; serverda ochiq port yo'q
 ```
 

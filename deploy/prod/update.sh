@@ -15,7 +15,7 @@
 #      compatible: CLAUDE.md); a failure stops here and the old API keeps serving
 #   6. starts the new release and checks /health/ready through Caddy and the platform bot's webhook (`check-webhook`)
 #   7. on a failed start or check: starts the previous release again (its own compose file, its local images)
-#   8. keeps only the current and the previous release's images and directories
+#   8. keeps only the current and the previous release's images (PostgreSQL's and cloudflared's too) and directories
 #
 # Once started it goes on to its end, also when the connection it was started over is lost; everything it says is in
 # logs/deploy.log too.
@@ -117,13 +117,18 @@ command_of() {
   compose "$tag" run --rm -T --no-deps "$service" "$@"
 }
 
+# The images a release's compose file names, one a line.
+images_of() { compose "$1" config --images; }
+
 record() {
   local new="$1" old="$2"
   printf '%s\n' "$old" >"$home/state/previous"
   printf '%s\n' "$new" >"$home/state/current"
 }
 
-# Only the current and the previous release keep their images and directories.
+# Only the current and the previous release keep their images and directories. Of the images we do not build a release
+# that goes takes along those that neither kept release names: by their exact names, for another project on this machine
+# may have other versions of them. Never --force: Docker then keeps an image that a container uses.
 clean_up() {
   local keep_current keep_previous
   keep_current="$(cat "$home/state/current" 2>/dev/null || true)"
@@ -139,11 +144,20 @@ clean_up() {
         fi
       done
   docker image prune --force >/dev/null || log "warning: docker image prune failed"
-  local dir name
+  local dir name image kept
+  kept="$(images_of "$keep_current")" || return 1
+  if [ -f "$home/releases/$keep_previous/docker-compose.yml" ]; then
+    kept+=$'\n'"$(images_of "$keep_previous")" || return 1
+  fi
   for dir in "$home"/releases/*/; do
     [ -d "$dir" ] || continue
     name="$(basename "$dir")"
     if [ "$name" != "$keep_current" ] && [ "$name" != "$keep_previous" ]; then
+      images_of "$name" | while read -r image; do
+        if ! grep -qxF -- "$image" <<<"$kept" && docker image inspect "$image" >/dev/null 2>&1; then
+          docker image rm "$image" >/dev/null || log "warning: could not remove $image"
+        fi
+      done
       rm -rf "$dir"
     fi
   done
