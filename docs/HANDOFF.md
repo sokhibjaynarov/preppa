@@ -29,7 +29,7 @@ Reliz bilan bog'liq hammasi tartib bilan `docs/deploy/DEPLOY.md` 11-bo'limda. Qi
 - [ ] WLCM production kalitlari va server IP'sining whitelist'i **2027-01-01 03:00 (Toshkent)**gacha: shu kechada birinchi oylik hisob-fakturalar chiqadi.
 - [ ] Maxfiylik siyosati va shartlar loyihasini yurist bilan o'qish, keyin `PROD_LANDING_LEGAL_OPERATOR`, `_TIN`, `_ADDRESS` (shusiz sahifalar chiqmaydi).
 - [ ] GitHub: `master` va `staging`ni himoyalash (private repo'da GitHub Pro kerak), "secret scanning" va "push protection".
-- [ ] Production serverda tekshirish: `SENTRY_DSN`, `BACKUP_MIRROR_TARGET`, `MAPS_STYLE_URL`, Docker log rotatsiyasi, R2 bucket'larining lifecycle qoidalari.
+- [ ] Production serverda tekshirish: `SENTRY_DSN` (qanday: DEPLOY.md 11, 7-band), `BACKUP_MIRROR_TARGET`, `MAPS_STYLE_URL`, Docker log rotatsiyasi, R2 bucket'larining lifecycle qoidalari.
 - [ ] Landing uchun haqiqiy taom rasmlari (`web/landing/CREDITS.md`).
 - [ ] Eski nomdagi qoldiqlar: R2 dev bucket'lari, lokal Docker volume va image'lari, GHCR'dagi eski package'lar, uy kompyuteridagi eski server papkasi (ro'yxati arxivda, "Preppa nomiga o'tish").
 - [ ] GitHub'dagi merge qilingan branch'lar (pastda).

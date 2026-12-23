@@ -437,3 +437,17 @@ Shu reliz production'ga chiqqandan keyin, tartib bilan:
 4. **CSP** (10.1): bir haftadan keyin hisobotlarni o'qing, toza bo'lsa `CSP_ENFORCE=true`.
 5. **Cheklangan baza roli** (7.2): reliz bir necha kun tinch ishlagach yoqing.
 6. **Tashqi kuzatuv** (`docs/deploy/server-setup.md`, 6-bo'lim): uy serverida skript yoki UptimeRobot. Usiz server yiqilganini hech kim xabar qilmaydi.
+7. **Sentry** (server xatolari va ochilmay qolgan ekranlar shu yerga yig'iladi). Kalit qo'yilganmi (serverda):
+
+   ```bash
+   grep -c '^SENTRY_DSN=https' /opt/preppa/.env   # 1
+   ```
+
+   `0` chiqsa, xatolar faqat konteyner logida qolyapti: Sentry → loyihaning **Settings** → **Client Keys (DSN)** → DSN'ni `.env`dagi `SENTRY_DSN=` qatoriga yozing → 2.4. Ishlayotganini sinov xatosi ko'rsatadi:
+
+   ```bash
+   curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' \
+     -d '{"app":"admin","kind":"render","message":"Sentry sinovi"}' https://<API_DOMAIN>/api/client-errors   # 204
+   ```
+
+   Bir-ikki daqiqada Sentry'ning **Issues** ro'yxatida `Client error in admin (render) … Sentry sinovi` chiqadi, platforma boti owner'larga "Ilovada xato: admin, render" deb yozadi. Shundan keyin 6 soat davomida admin panelning haqiqiy xatosi haqida bot xabar bermaydi, u faqat Sentry va logda bo'ladi.
