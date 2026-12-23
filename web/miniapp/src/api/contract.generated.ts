@@ -460,6 +460,7 @@ export type CustomerBalanceResponse = {
 export type CustomerChangeOrderRequest = {
   addressId?: number | null
   comment?: string | null
+  expected?: OrderCost | null
   expectedVersion?: string | null
   fulfillment?: OrderFulfillment | null
   group?: string | null
@@ -638,6 +639,7 @@ export type CustomerPlaceOrderRequest = {
   addressId?: number | null
   clientRequestId: string // uuid
   comment?: string | null
+  expected?: OrderCost | null
   fulfillment?: OrderFulfillment | null
   group?: string | null
   items?: OrderLineRequest[] | null
@@ -972,6 +974,11 @@ export type MiniAppLoginResponse = {
 export type MiniAppPreviewResponse = {
   expiresAt: string // date-time
   token: string
+}
+
+export type OrderCost = {
+  customerPaysDriver: boolean
+  total: number
 }
 
 export type OrderFulfillment = 'delivery' | 'pickup' | 'taxi'

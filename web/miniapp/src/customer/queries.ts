@@ -20,6 +20,7 @@ export const customerKeys = {
   orders: ['customer', 'orders'] as const,
   balance: ['customer', 'balance'] as const,
   addresses: (group: string) => ['customer', 'addresses', group] as const,
+  allAddresses: ['customer', 'addresses'] as const,
 }
 
 export function useMe(refetchInterval: number | false = false) {

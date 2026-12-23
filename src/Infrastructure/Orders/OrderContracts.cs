@@ -14,6 +14,19 @@ public sealed record OrderLine(long MenuItemId, int Qty);
 /// </summary>
 public sealed record SoldOutLine(long MenuItemId, string? Reason);
 
+/// <summary>
+/// What an order costs its customer: <paramref name="Total"/> to the cook, and with
+/// <paramref name="CustomerPaysDriver"/> the taxi besides (its price is in no total).
+/// </summary>
+public sealed record OrderCost(long Total, bool CustomerPaysDriver)
+{
+    public static OrderCost Of(Order order)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+        return new OrderCost(order.Total, order.CustomerPaysDriver);
+    }
+}
+
 public sealed record PlaceOrderRequest(
     Guid ClientRequestId,
     long MenuId,
@@ -38,6 +51,9 @@ public sealed record PlaceOrderRequest(
 
     /// <inheritdoc cref="ChangeOrderRequest.AllowedSharedAddressIds"/>
     public IReadOnlySet<long>? AllowedSharedAddressIds { get; init; }
+
+    /// <inheritdoc cref="ChangeOrderRequest.Expected"/>
+    public OrderCost? Expected { get; init; }
 }
 
 public sealed record ChangeOrderRequest(
@@ -66,6 +82,13 @@ public sealed record ChangeOrderRequest(
     /// Null (an app opened before the release): not checked.
     /// </summary>
     public string? ExpectedVersion { get; init; }
+
+    /// <summary>
+    /// What the customer agreed to pay. When the cook changed the delivery terms meanwhile, it costs something else:
+    /// <see cref="OrderError.CostChanged"/>, nothing is written. Null (the cook, an app opened before the release): not
+    /// checked.
+    /// </summary>
+    public OrderCost? Expected { get; init; }
 }
 
 public enum OrderError
@@ -92,8 +115,8 @@ public enum OrderError
     AlreadyOrdered,
 
     /// <summary>
-    /// The client_request_id belongs to an order this tenant cannot see, or to one that was cancelled since and is not what
-    /// this request asks for: the next try needs a new id.
+    /// The client_request_id belongs to an order this tenant cannot see, or to one that was cancelled since: the next try
+    /// needs a new id.
     /// </summary>
     RequestIdInUse,
     OrderNotFound,
@@ -106,6 +129,12 @@ public enum OrderError
     /// changed it, or its menu closed.
     /// </summary>
     OrderChanged,
+
+    /// <summary>
+    /// The order costs something else than the customer saw (<see cref="ChangeOrderRequest.Expected"/>):
+    /// <see cref="OrderResult.Cost"/> is what it costs now.
+    /// </summary>
+    CostChanged,
 
     /// <summary>After the close the address (and so the delivery fee) cannot change (step 10, decision 6).</summary>
     OrderAddressLocked,
@@ -148,6 +177,9 @@ public sealed record OrderResult
     public OrderError? Error { get; init; }
 
     public long? ExistingOrderId { get; init; }
+
+    /// <summary>With <see cref="OrderError.CostChanged"/>: what the order would cost.</summary>
+    public OrderCost? Cost { get; init; }
 
     /// <summary>The order lines (menu item ids, in request order) refused for portions; a set line when any of its dishes ran out.</summary>
     public IReadOnlyList<long> SoldOutMenuItemIds { get; init; } = [];

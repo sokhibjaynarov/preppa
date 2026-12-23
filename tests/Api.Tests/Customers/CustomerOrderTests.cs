@@ -323,6 +323,53 @@ public sealed class CustomerOrderTests(ApiPostgresFixture fixture)
             (await CustomerApi.GetAsync<MenuOrdersResponse>(Services, cook, $"/api/cook/menus/{world.MenuId}/orders")).Orders.Single();
     }
 
+    /// <summary>
+    /// The customer agrees to what the cart shows. When it costs something else by now (the cook changed the delivery
+    /// terms), the refusal names the cost, and the next try is sent with it; a request without it is not compared.
+    /// </summary>
+    [Fact]
+    public async Task OrderAndEdit_AtAnotherCostThanTheCustomerSaw_AreRefusedWithTheCost()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        using var client = fixture.CreateClient((await CustomerApi.CustomerAsync(Services, world)).Token);
+        var total = 0L;
+
+        await RefusedAsync(plov: 1, orderId: null);
+        using (var agreed = await SendAsync(plov: 1, orderId: null, total))
+        {
+            var order = (await CustomerApi.ReadAsync<CustomerPlacedOrderResponse>(Services, agreed)).Order;
+            Assert.Equal(total, order.Total);
+            await RefusedAsync(plov: 2, order.Id);
+            using var edited = await SendAsync(plov: 2, order.Id, total);
+            Assert.Equal(HttpStatusCode.OK, edited.StatusCode);
+            using var unchecked_ = await SendAsync(plov: 1, order.Id, expected: null);
+            Assert.Equal(HttpStatusCode.OK, unchecked_.StatusCode);
+        }
+
+        async Task RefusedAsync(int plov, long? orderId)
+        {
+            using var response = await SendAsync(plov, orderId, expected: 1);
+            await CustomerApi.AssertProblemAsync(response, HttpStatusCode.Conflict, "cost_changed");
+            var cost = (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("cost");
+            Assert.False(cost.GetProperty("customerPaysDriver").GetBoolean());
+            total = cost.GetProperty("total").GetInt64();
+        }
+
+        Task<HttpResponseMessage> SendAsync(int plov, long? orderId, long? expected)
+        {
+            var body = new
+            {
+                clientRequestId = Guid.NewGuid(),
+                items = new[] { new { menuItemId = world.PlovItemId, qty = plov } },
+                paymentMethod = "cash",
+                expected = expected is null ? null : new { total = expected, customerPaysDriver = false },
+            };
+            return orderId is null
+                ? client.PostAsJsonAsync($"/api/customer/menus/{world.MenuId}/orders", body, Ct)
+                : client.PutAsJsonAsync($"/api/customer/orders/{orderId}", body, Ct);
+        }
+    }
+
     [Fact]
     public async Task WithoutProfile_Or_WithoutAddress_OrderIsRefused_AndNothingIsTaken()
     {

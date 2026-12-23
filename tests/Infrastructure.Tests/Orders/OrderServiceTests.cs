@@ -285,20 +285,23 @@ public sealed class OrderServiceTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// Cancelled since: there is no order to change, and the id cannot place another one. The app sends the next try with
-    /// a new id; the order the customer placed meanwhile is named instead, when there is one.
+    /// Cancelled since: the id has no order any more, whether the same is asked for or something else, and cannot place
+    /// another one. The app sends the next try with a new id; the order the customer placed meanwhile is named instead,
+    /// when there is one.
     /// </summary>
-    [Fact]
-    public async Task Place_AnotherContentUnderTheIdOfACancelledOrder_IsRequestIdInUse_OrNamesTheLiveOrder()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Tezroq")]
+    public async Task Place_UnderTheIdOfACancelledOrder_IsRequestIdInUse_OrNamesTheLiveOrder(string? comment)
     {
         var seed = await OrderSeed.CreateAsync(fixture, Ct);
         var sent = Commented(seed, null, (seed.PlovItemId, 1));
         var first = await PlaceAsync(seed, sent);
         await CancelAsync(seed, first.Order!.Id);
 
-        var alone = await PlaceAsync(seed, sent with { Comment = "Tezroq" });
+        var alone = await PlaceAsync(seed, sent with { Comment = comment });
         var live = await PlaceAsync(seed, seed.Customers[0], (seed.SaladItemId, 1));
-        var beside = await PlaceAsync(seed, sent with { Comment = "Tezroq" });
+        var beside = await PlaceAsync(seed, sent with { Comment = comment });
 
         Assert.Equal((OrderError.RequestIdInUse, null), (alone.Error, alone.ExistingOrderId));
         Assert.Equal((OrderError.AlreadyOrdered, live.Order!.Id), (beside.Error, beside.ExistingOrderId));

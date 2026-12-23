@@ -10,6 +10,7 @@ import { componentsText } from '../../ui/sets.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { Progress } from '../../ui/display.tsx'
+import { keepsDelivery, placedDelivery } from '../../delivery/placed.ts'
 import { freeHint, km, quote } from '../../delivery/terms.ts'
 import { googleDirectionsUrl } from '../../courier/mapLinks.ts'
 import { Icon } from '../../ui/Icon.tsx'
@@ -53,6 +54,9 @@ function OrderDay({ menu }: { menu: CustomerMenu }) {
   )
 }
 
+/** The refusals that mean the cook's delivery terms are not what this cart was counted with any more. */
+const termsChanged = ['cost_changed', 'outside_radius', 'delivery_point_required', 'pickup_unavailable']
+
 function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
   const { api, carts, launch } = useCustomerSession()
   const navigation = useCustomerNavigation()
@@ -63,13 +67,14 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
   const lines = cartLines(cart, menu)
   const subtotal = cartSubtotal(cart, menu)
   const addresses = useCustomerAddresses(launch.groupRef)
+  // The order this cart changes; `CartScreen` waits for it.
   const editing = useCustomerOrder(cart.editingOrderId)
+  const kept = cart.editingOrderId !== null ? (editing.data ?? null) : null
   // The address of this order: the one chosen here, else the edited order's own copy, else the profile's default. A chosen
   // one that the list does not hold (loading, failed, or deleted meanwhile) is never quietly replaced by another.
   const chosen = cart.addressId !== null ? (addresses.data?.find((candidate) => candidate.id === cart.addressId) ?? null) : null
   const unknownAddress = cart.addressId !== null && chosen === null
   const pickingAddress = changingAddress || (unknownAddress && addresses.data !== undefined)
-  const kept = cart.editingOrderId !== null ? (editing.data ?? null) : null
   const fallback = me.profile?.address ?? null
   const keptAddress = kept && kept.fulfillment !== 'pickup' && kept.addressId !== null ? { ...kept.address, id: kept.addressId } : null
   const address = unknownAddress ? null : (chosen ?? keptAddress ?? fallback)
@@ -78,11 +83,29 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
   const pickupOffered = terms?.pickup != null || kept?.fulfillment === 'pickup'
   const pickup = pickupOffered && (cart.pickup ?? kept?.fulfillment === 'pickup')
   // Km from the kitchen (the server's, 0.1 km): the chosen address's, else the kept order's, else the default's.
-  const distanceKm = chosen ? (chosen.distanceKm ?? null) : keptAddress ? (kept?.deliveryKm ?? null) : (fallback?.distanceKm ?? null)
+  const placeKm = chosen ? (chosen.distanceKm ?? null) : keptAddress ? (kept?.deliveryKm ?? null) : (fallback?.distanceKm ?? null)
   const portions = lines.reduce((sum, line) => sum + line.qty, 0)
   // No fee (and no total) for an address that is not known yet.
   const priced = pickup || !unknownAddress
-  const delivery = terms && priced ? quote(terms, { pickup, distanceKm, subtotal, portions }) : null
+  const addressId = pickup ? null : (address?.id ?? null)
+  // What the server said this very order costs (409 `cost_changed`): it is shown and sent next, whatever the terms read here
+  // say, so the next try is not refused for the same reason.
+  const [told, setTold] = useState<{ order: string; cost: Api.OrderCost } | null>(null)
+  const thisOrder = JSON.stringify([lines, pickup, addressId])
+  const delivery =
+    told?.order === thisOrder
+      ? placedDelivery({
+          fulfillment: pickup ? 'pickup' : told.cost.customerPaysDriver ? 'taxi' : 'delivery',
+          deliveryFee: told.cost.total - subtotal,
+          deliveryKm: placeKm,
+          customerPaysDriver: told.cost.customerPaysDriver,
+        })
+      : kept && keepsDelivery(kept, { pickup, addressId, lines })
+        ? placedDelivery(kept)
+        : terms && priced
+          ? quote(terms, { pickup, distanceKm: placeKm, subtotal, portions })
+          : null
+  const distanceKm = delivery?.distanceKm ?? placeKm
   const deliveryFee = delivery?.fee ?? 0
   const hint = terms && delivery && !pickup && delivery.kind !== 'outside' && delivery.kind !== 'free' ? freeHint(terms, subtotal, portions) : null
   const blockedDelivery = !pickup && (delivery?.kind === 'outside' || delivery?.kind === 'needs_point')
@@ -95,8 +118,15 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
   const payments: PaymentMethod[] = ['cash', ...(cardOffered ? (['card'] as const) : [])]
 
   const submit = useSave(
-    (requestId: string | null) => {
-      const body = { items: lines, paymentMethod, comment: cart.comment.trim() || null, fulfillment: pickup ? ('pickup' as const) : ('delivery' as const) }
+    ({ requestId }: { requestId: string | null; order: string }) => {
+      const body = {
+        items: lines,
+        paymentMethod,
+        comment: cart.comment.trim() || null,
+        fulfillment: pickup ? ('pickup' as const) : ('delivery' as const),
+        // What the customer agrees to by pressing the button; another cost by now is refused, not charged.
+        expected: delivery && { total: subtotal + delivery.fee, customerPaysDriver: delivery.customerPaysDriver },
+      }
       // A shared address of the group the customer came from is allowed only with its signed ref.
       return cart.editingOrderId !== null
         ? api.put<CustomerPlacedOrder>(`/api/customer/orders/${cart.editingOrderId}`, {
@@ -108,7 +138,7 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
         : api.post<CustomerPlacedOrder>(`/api/customer/menus/${menu.id}/orders`, {
             clientRequestId: requestId!,
             ...body,
-            addressId: pickup ? null : (address?.id ?? null),
+            addressId,
             group: launch.groupRef,
           } satisfies Api.CustomerPlaceOrderRequest)
     },
@@ -119,9 +149,13 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
       navigation.replace({ name: 'order', id: placed.order.id, notice: 'placed' })
     },
     {
-      failed: async (failure) => {
+      failed: async (failure, sent) => {
         // This cart's key belongs to an order cancelled since: the next try is a new request.
         if (refusedWith(failure, 'request_id_in_use')) carts.set(menu.id, { ...carts.get(menu.id), clientRequestId: null })
+        if (refusedWith(failure, 'cost_changed')) setTold({ order: sent.order, cost: failure.body.cost as Api.OrderCost })
+        if (termsChanged.some((code) => refusedWith(failure, code))) {
+          await Promise.all([customerKeys.me, customerKeys.allAddresses].map((queryKey) => client.invalidateQueries({ queryKey })))
+        }
         if (refusedWith(failure, 'order_changed')) {
           // Changed by the cook or on another device since the cart was filled: the cart starts again from the order as it is.
           void client.invalidateQueries({ queryKey: customerKeys.menus })
@@ -139,7 +173,7 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
       requestId = globalThis.crypto.randomUUID()
       carts.set(menu.id, { ...cart, clientRequestId: requestId })
     }
-    submit.mutate(requestId)
+    submit.mutate({ requestId, order: thisOrder })
   }
 
   const error = submit.error
@@ -157,6 +191,8 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
       void client.invalidateQueries({ queryKey: customerKeys.menus })
     }
   }, [error, code, carts, client, menu.id, navigation])
+  // The cart says these two itself, next to the address, once it has read the terms again.
+  const said = code === 'already_ordered' || (blockedDelivery && (code === 'outside_radius' || code === 'delivery_point_required'))
   const soldOutIds = code === 'sold_out' && error instanceof ApiError && Array.isArray(error.body.menuItemIds) ? (error.body.menuItemIds as number[]) : []
   // Step 17: why a line ran out — a set through one of its dishes says which ("Non tugadi").
   const soldOutLines =
@@ -328,7 +364,11 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
         {setSaving > 0 && <p className="text-success">{t('custSetSaved', { sum: money(setSaving) })}</p>}
         {priced && <p className="mt-3 border-t border-tg-line pt-3 text-xl font-extrabold">{t('totalSum', { sum: money(subtotal + deliveryFee) })}</p>}
       </Section>
-      {code !== 'already_ordered' && <CustomerError error={error} onRetry={error && !(error instanceof ApiError) ? send : undefined} />}
+      {code === 'request_id_in_use' ? (
+        <Alert text={t('orderCancelledSince')} />
+      ) : (
+        !said && <CustomerError error={error} onRetry={error && !(error instanceof ApiError) ? send : undefined} />
+      )}
       {/* The deadline passed while the cart was open: the button is gone, and this says why. */}
       {!menu.acceptingOrders && !error && <Alert text={t('code_menu_closed')} />}
       {blockedDelivery && lines.length > 0 && menu.acceptingOrders && (
@@ -357,9 +397,13 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
 
 /** "Savat va tasdiqlash" (SPEC "Mijoz Mini App'i" 3). */
 export function CartScreen({ menuId }: { menuId: number }) {
+  const { carts } = useCustomerSession()
   const navigation = useCustomerNavigation()
   const menu = useCustomerMenu(menuId)
   const me = useMe()
+  // An order that is being changed has its own address and delivery price: without it the cart would show the usual ones.
+  const editing = useCustomerOrder(carts.get(menuId).editingOrderId)
+  const reads = [menu, me, ...(carts.get(menuId).editingOrderId !== null ? [editing] : [])]
   if (isGone(menu.error)) {
     return (
       <Screen title={t('custCartTitle')}>
@@ -372,9 +416,9 @@ export function CartScreen({ menuId }: { menuId: number }) {
   }
   return (
     <Screen title={t('custCartTitle')}>
-      {(menu.isPending || me.isPending) && <Loading />}
-      <LoadError query={menu.data ? me : menu} />
-      {menu.data && me.data && <CartBody menu={menu.data} me={me.data} />}
+      {reads.some((read) => read.isPending) && <Loading />}
+      <LoadError query={reads.find((read) => read.data === undefined) ?? menu} />
+      {menu.data && me.data && reads.every((read) => read.data !== undefined) && <CartBody menu={menu.data} me={me.data} />}
     </Screen>
   )
 }

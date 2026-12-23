@@ -321,7 +321,7 @@ describe('Orders (Buyurtmalar)', () => {
     await user.clear(screen.getByLabelText('Plov soni'))
     await user.type(screen.getByLabelText('Plov soni'), '1')
     await user.click(screen.getByRole('button', { name: 'Buyurtmani saqlash' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent("So'rov takrorlandi")
+    expect(await screen.findByRole('alert')).toHaveTextContent('Avvalgi buyurtma bekor qilingan. Yangisini berish uchun qaytadan bosing')
     await user.click(screen.getByRole('button', { name: 'Buyurtmani saqlash' }))
 
     const posts = () => calls.filter((call) => call.method === 'POST').map((call) => (call.body as { clientRequestId: string }).clientRequestId)

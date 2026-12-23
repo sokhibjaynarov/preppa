@@ -125,6 +125,12 @@ public sealed class OrderChanges(PreppaDbContext db, TimeProvider clock)
         order.PaymentMethod = request.PaymentMethod;
         order.Comment = OrderInput.NormalizeComment(request.Comment);
         OrderLines.SetAmounts(order, request.Lines, prices, order.DeliveryFee);
+        if (request.Expected is { } expectedCost && expectedCost != OrderCost.Of(order))
+        {
+            var cost = OrderCost.Of(order);
+            db.ChangeTracker.Clear();
+            return new OrderResult { Error = OrderError.CostChanged, Cost = cost };
+        }
 
         // Step 16: a pending receipt stays pending (the cook sees the amount changed) unless the order is no longer paid by
         // card; a confirmed one keeps the order paid only while its new total is covered. The close writes the payment and

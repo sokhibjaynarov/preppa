@@ -8575,6 +8575,16 @@
               "string"
             ]
           },
+          "expected": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OrderCost"
+              }
+            ]
+          },
           "expectedVersion": {
             "type": [
               "null",
@@ -9502,6 +9512,16 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "expected": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OrderCost"
+              }
             ]
           },
           "fulfillment": {
@@ -11657,6 +11677,22 @@
           "pickup",
           "shared"
         ]
+      },
+      "OrderCost": {
+        "type": "object",
+        "required": [
+          "customerPaysDriver",
+          "total"
+        ],
+        "properties": {
+          "customerPaysDriver": {
+            "type": "boolean"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
       },
       "OrderFulfillment": {
         "type": "string",

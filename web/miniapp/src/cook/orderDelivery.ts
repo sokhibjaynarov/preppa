@@ -1,4 +1,5 @@
 import type { DeliveryTerms, Order } from '../api/types.ts'
+import { keepsDelivery, placedDelivery } from '../delivery/placed.ts'
 import { customerView, kmBetween, quote } from '../delivery/terms.ts'
 import type { DeliveryQuote } from '../delivery/terms.ts'
 
@@ -37,7 +38,7 @@ export const typesFee = (terms: DeliveryTerms, km: number | null | undefined) =>
 export function orderDelivery(terms: DeliveryTerms, draft: OrderDraft, order?: Order, afterClose = false): DeliveryQuote | null {
   const km = orderKm(terms, draft, order)
   const newFee = !draft.pickup && typesFee(terms, km) && draft.typedFee !== order?.deliveryFee
-  if (order && (afterClose || !(moves(order, draft) || changesLines(order, draft) || newFee))) return frozen(order)
+  if (order && (afterClose || (keepsDelivery(order, draft) && !newFee))) return placedDelivery(order)
   if (km === undefined) return null
   return quote(customerView(terms), {
     pickup: draft.pickup,
@@ -46,25 +47,4 @@ export function orderDelivery(terms: DeliveryTerms, draft: OrderDraft, order?: O
     portions: draft.lines.reduce((sum, line) => sum + line.qty, 0),
     manualFee: draft.typedFee ?? undefined,
   })
-}
-
-function moves(order: Order, draft: OrderDraft): boolean {
-  return draft.pickup !== (order.fulfillment === 'pickup') || (!draft.pickup && draft.addressId !== order.addressId)
-}
-
-function changesLines(order: Order, draft: OrderDraft): boolean {
-  return draft.lines.length !== order.items.length || draft.lines.some((line) => order.items.find((item) => item.menuItemId === line.menuItemId)?.qty !== line.qty)
-}
-
-/** The delivery the order was placed with, told as the customer's order screen tells it. */
-function frozen(order: Order): DeliveryQuote {
-  return {
-    kind: order.fulfillment === 'pickup' ? 'pickup' : order.customerPaysDriver ? 'taxi' : order.deliveryFee === 0 ? 'free' : 'fee',
-    fee: order.deliveryFee,
-    freeBy: null,
-    customerPaysDriver: order.customerPaysDriver,
-    taxi: order.fulfillment === 'taxi',
-    distanceKm: order.deliveryKm,
-    fulfillment: order.fulfillment,
-  }
 }

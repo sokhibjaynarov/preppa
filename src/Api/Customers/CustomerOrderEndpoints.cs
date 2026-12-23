@@ -80,6 +80,7 @@ public static class CustomerOrderEndpoints
             {
                 AllowedSharedAddressIds = await CustomerAddressView.GroupSharedIdsAsync(db, groupRefs, request.Group, cancellationToken),
                 Pickup = pickup,
+                Expected = request.Expected,
             },
             cancellationToken,
             beforeCommit: async (order, placed, ct) =>
@@ -156,6 +157,7 @@ public static class CustomerOrderEndpoints
                 AllowedSharedAddressIds = await CustomerAddressView.GroupSharedIdsAsync(db, groupRefs, request.Group, cancellationToken),
                 Pickup = pickup,
                 ExpectedVersion = request.ExpectedVersion,
+                Expected = request.Expected,
             },
             cancellationToken,
             byCustomer: true);

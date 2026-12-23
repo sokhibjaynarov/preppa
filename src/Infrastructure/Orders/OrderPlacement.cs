@@ -119,6 +119,10 @@ public sealed class OrderPlacement(PreppaDbContext db, TimeProvider clock)
 
             OrderDelivery.SetDelivery(order, delivery, address);
             OrderLines.SetAmounts(order, request.Lines, prices, order.DeliveryFee);
+            if (request.Expected is { } expected && expected != OrderCost.Of(order))
+            {
+                return new OrderResult { Error = OrderError.CostChanged, Cost = OrderCost.Of(order) };
+            }
 
             var soldOut = await OrderLines.TakePortionsAsync(
                 db, menu.Id, request.Lines.Select(line => (line.MenuItemId, line.Qty)), cookId, cancellationToken);
@@ -184,17 +188,18 @@ public sealed class OrderPlacement(PreppaDbContext db, TimeProvider clock)
     /// <summary>
     /// The answer to a client_request_id that has an order already, on every path that finds one: that order again when it
     /// is what this request asks for. Anything else is a cart changed after an answer that was lost, so the order is named
-    /// instead, and the person sees what was really sent and changes it there.
+    /// instead, and the person sees what was really sent and changes it there. An order cancelled since is no answer to the
+    /// same request either (nobody will cook it): it cannot be changed, and its id places no other one.
     /// </summary>
     private async Task<OrderResult> RepeatAsync(PlaceOrderRequest request, Order placed, CancellationToken cancellationToken)
     {
-        if (await AsksForAsync(request, placed, cancellationToken))
+        var cancelled = placed.Status == OrderStatus.Cancelled;
+        if (!cancelled && await AsksForAsync(request, placed, cancellationToken))
         {
             return new OrderResult { Order = placed };
         }
 
-        // An order cancelled since cannot be changed, and its id places no other one.
-        var existingId = placed.Status == OrderStatus.Cancelled
+        var existingId = cancelled
             ? await LiveOrderIdAsync(request.MenuId, request.CookCustomerId, cancellationToken)
             : placed.Id;
         return existingId is null

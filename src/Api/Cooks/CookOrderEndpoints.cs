@@ -503,6 +503,7 @@ public static class CookOrderEndpoints
         OrderError.RequestIdInUse => CookProblems.Conflict("request_id_in_use", "This request id belongs to another order."),
         OrderError.OrderNotEditable => CookProblems.Conflict("order_not_editable", "The order can no longer be changed."),
         OrderError.OrderChanged => CookProblems.Conflict("order_changed", "The order changed since it was opened: load it again."),
+        OrderError.CostChanged => CookProblems.Conflict("cost_changed", "The order costs something else by now: show it and ask again.", ("cost", result.Cost)),
         OrderError.OrderAddressLocked => CookProblems.Conflict("order_address_locked", "After the close the address cannot change."),
         OrderError.ReceiptConfirmed => CookProblems.Conflict("receipt_confirmed", "The cook confirmed the card receipt: ask the cook to change the order."),
         OrderError.OutsideRadius => CookProblems.Conflict("outside_radius", "The address is farther than the cook delivers."),

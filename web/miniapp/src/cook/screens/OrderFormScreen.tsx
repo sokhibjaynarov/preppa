@@ -490,7 +490,11 @@ function OrderForm({ menu, customers, terms, addresses, order, notice, onOrderCh
         />
         <TextArea label={t('comment')} value={comment} onChange={setComment} maxLength={limits.orderComment} />
       </Section>
-      {!(error instanceof ApiError && error.code === 'already_ordered') && <ErrorText error={error} />}
+      {refusedWith(error, 'request_id_in_use') ? (
+        <Alert text={t('orderCancelledSince')} />
+      ) : (
+        !refusedWith(error, 'already_ordered') && <ErrorText error={error} />
+      )}
       {notice === 'order_changed' && !error && <Alert text={t('code_order_changed')} />}
       {asking && (
         <div className="mb-3">

@@ -40,7 +40,10 @@ describe('customer order', () => {
 
     expect(await screen.findByText('Buyurtmangiz qabul qilindi')).toBeInTheDocument()
     const body = calls.find((call) => call.method === 'POST')!.body as Body
-    expect(body).toEqual({ clientRequestId: expect.any(String), items: [{ menuItemId: 11, qty: 2 }], paymentMethod: 'card', comment: 'Piyozsiz', addressId: 3, group: null, fulfillment: 'delivery' })
+    expect(body).toEqual({
+      clientRequestId: expect.any(String), items: [{ menuItemId: 11, qty: 2 }], paymentMethod: 'card', comment: 'Piyozsiz', addressId: 3, group: null,
+      fulfillment: 'delivery', expected: { total: 65000, customerPaysDriver: false },
+    })
     const steps = screen.getByRole('list', { name: 'Buyurtma holati' })
     // The check circles are icons: the state is said in text too.
     expect(within(steps).getByText('Qabul qilindi').closest('li')).toHaveTextContent(/^Bajarildi: Qabul qilindi$/)
@@ -124,7 +127,7 @@ describe('customer order', () => {
 
     await toCart(user)
     await user.click(await screen.findByRole('button', { name: /Tasdiqlash/ }))
-    expect(await screen.findByRole('alert')).toHaveTextContent("So'rov takrorlandi")
+    expect(await screen.findByRole('alert')).toHaveTextContent('Avvalgi buyurtma bekor qilingan. Yangisini berish uchun qaytadan bosing')
     await user.click(screen.getByRole('button', { name: /Tasdiqlash/ }))
 
     expect(await screen.findByText('Buyurtmangiz qabul qilindi')).toBeInTheDocument()
@@ -161,7 +164,10 @@ describe('customer order', () => {
 
     expect(await screen.findByText('Buyurtmangiz qabul qilindi')).toBeInTheDocument()
     expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1) // no second order
-    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ items: [{ menuItemId: 12, qty: 2 }], paymentMethod: 'cash', comment: null, addressId: null, group: null, fulfillment: 'delivery' })
+    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
+      items: [{ menuItemId: 12, qty: 2 }], paymentMethod: 'cash', comment: null, addressId: null, group: null, fulfillment: 'delivery',
+      expected: { total: 29000, customerPaysDriver: false },
+    })
   })
 
   describe('the order that is there already can be changed no more: nothing says it can', () => {

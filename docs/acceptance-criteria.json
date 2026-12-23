@@ -53,6 +53,14 @@
     ]
   },
   {
+    "beginning": "Javobi yo'qolgan buyurtma bekor qilingach savat shu `client_request_id` bilan qa",
+    "tests": [
+      "OrderServiceTests.Place_UnderTheIdOfACancelledOrder_IsRequestIdInUse_OrNamesTheLiveOrder",
+      "web/miniapp/src/customer/order.test.tsx: takes a new client_request_id when the old one belongs to an order cancelled since (409 request_id_in_use)",
+      "web/miniapp/src/cook/orders.test.tsx: takes a new request id when the old one belongs to an order cancelled since (409 request_id_in_use)"
+    ]
+  },
+  {
     "beginning": "Mijoz manzil saqlash so'rovini boshqa maydonlar bilan takrorlasa",
     "tests": [
       "CustomerAddressTests.Create_SameClientRequestIdWithOtherFields_UpdatesTheAddressItCreated",
@@ -399,7 +407,7 @@
   {
     "beginning": "Server maydonni rad etsa, oshpaz uni o'z tilida o'qiydi",
     "tests": [
-      "web/miniapp/src/ui/fieldRefusal.test.ts: knows every field the cook endpoints can name",
+      "web/miniapp/src/ui/fieldRefusal.test.ts: knows every field the endpoints can name",
       "web/miniapp/src/ui/fieldRefusal.test.ts: never shows the server's own words",
       "web/miniapp/src/cook/serverRefusals.test.tsx: dish: under the field, which takes the focus",
       "web/miniapp/src/cook/serverRefusals.test.tsx: settings: the bot's state is in words; a bot that was taken off is said too"
@@ -2075,6 +2083,28 @@
       "OrderServiceDeliveryTests.FeeIsFrozen_UntilTheAddressTheTypeOrTheLinesChange",
       "OrderServiceDeliveryTests.Pickup_WhenTheCookHasNone_IsRefused_DeliveryWithoutAnAddressToo",
       "CustomerDeliveryTests.Order_FeeFromTheServer_PastTheRadiusIsRefused"
+    ]
+  },
+  {
+    "beginning": "Savat ochiq turganda oshpaz yetkazish shartlarini o'zgartirsa, mijoz ko'rmagan n",
+    "tests": [
+      "OrderServiceDeliveryTests.Place_AtAnotherCostThanTheCustomerSaw_IsRefused_NamesTheCost_AndTakesNothing",
+      "OrderServiceDeliveryTests.Place_ThatWouldMakeTheCustomerPayTheDriver_IsRefused_ThoughTheTotalIsTheSame",
+      "OrderServiceDeliveryTests.Place_Repeated_AfterTheTermsChanged_ReturnsItsOrder",
+      "OrderServiceDeliveryTests.Change_AtAnotherCostThanTheCustomerSaw_IsRefused_AndChangesNothing",
+      "CustomerOrderTests.OrderAndEdit_AtAnotherCostThanTheCustomerSaw_AreRefusedWithTheCost",
+      "web/miniapp/src/customer/cartCost.test.tsx: shows the new sum and orders only when the customer confirms that one",
+      "web/miniapp/src/customer/cartCost.test.tsx: shows the server's own sum when the new terms do not load: the next try is not refused again",
+      "web/miniapp/src/customer/cartCost.test.tsx: to a taxi: the driver is paid besides, and that is agreed to as well"
+    ]
+  },
+  {
+    "beginning": "Savatda o'zgartirilayotgan buyurtma o'z manzili va qotgan yetkazish narxi bilan",
+    "tests": [
+      "web/miniapp/src/customer/cartCost.test.tsx: keeps its own delivery price while its dishes, address and way of getting it stay",
+      "web/miniapp/src/customer/cartCost.test.tsx: is counted by today's terms once it goes elsewhere",
+      "web/miniapp/src/customer/cartCost.test.tsx: to an address the cook delivers to no more: the comment can still be changed",
+      "web/miniapp/src/customer/cartCost.test.tsx: that did not load shows no other address and no sum in its place, and cannot be saved"
     ]
   },
   {

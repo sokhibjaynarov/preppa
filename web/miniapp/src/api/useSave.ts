@@ -16,8 +16,8 @@ import { ApiError } from './client.ts'
  * leaves it, must say that it worked: without it the cook sees nothing change. The phone also taps (success or failure).
  * `options.staleOn`: the refusals (`code`) that mean the screen showed something old. The same queries are refreshed
  * before the error shows, so the words and the numbers next to them match. `options.failed`: what the form changes for
- * the next try (a new request id, an emptied field, the order loaded again), once per failed save; the button stays busy
- * until it is done.
+ * the next try (a new request id, an emptied field, the order loaded again), once per failed save, with the input it was
+ * about; the button stays busy until it is done.
  */
 export function useSave<TInput, TResult>(
   send: (input: TInput) => Promise<TResult>,
@@ -26,7 +26,7 @@ export function useSave<TInput, TResult>(
   options: {
     done?: MessageKey | ((result: TResult) => MessageKey)
     staleOn?: readonly string[]
-    failed?: (error: Error) => void | Promise<void>
+    failed?: (error: Error, input: TInput) => void | Promise<void>
   } = {},
 ) {
   const client = useQueryClient()
@@ -42,10 +42,10 @@ export function useSave<TInput, TResult>(
       haptic('success')
       if (options.done) toast(t(typeof options.done === 'function' ? options.done(result) : options.done))
     },
-    onError: async (error) => {
+    onError: async (error, input) => {
       haptic('error')
       if (error instanceof ApiError && error.code !== null && options.staleOn?.includes(error.code)) await refresh()
-      await options.failed?.(error)
+      await options.failed?.(error, input)
     },
   })
 

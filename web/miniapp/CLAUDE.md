@@ -23,7 +23,8 @@ Paths below are from `web/miniapp/` or its `src/`, unless they start with `web/`
 - A save puts the server's answer into the query cache in its `mutationFn`, not only invalidates.
 - `useSave`: `staleOn` lists the refusal codes that mean the screen was old (its reads are refreshed before the error shows), `failed` changes the form for the next try; `refusedWith(error, code)` reads the refusal's body.
 - A screen that asks before its own save button does the work uses `Question` with `useSwapFocus` (`Confirm` is a button that asks). A price or a status under a field is `plainHint`: a hint is gray.
-- The cook's order form counts the delivery with `cook/orderDelivery.ts`, the client copy of `OrderChangeRules` and `DeliveryRules`; distances and fees share `tests/fixtures/delivery-quote.json` with the server's tests. No total is shown while the fee is unknown.
+- The cook's order form counts the delivery with `cook/orderDelivery.ts`, the client copy of `OrderChangeRules` and `DeliveryRules`; distances and fees share `tests/fixtures/delivery-quote.json` with the server's tests. No total is shown while the fee is unknown. An order that is being changed keeps its own delivery until its address, way of getting it or lines change (`delivery/placed.ts`, the cook's form and the customer's cart alike).
+- The cart sends the cost it shows (`expected`), so everything that changes the total goes through `delivery` in `CartScreen`; after 409 `cost_changed` the server's own cost is shown and sent for exactly that order.
 
 # Reads, errors, session
 
