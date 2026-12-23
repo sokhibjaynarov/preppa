@@ -14,7 +14,7 @@ import { dateRangeError } from '../../components/dateRange.ts'
 import { PagedList } from '../../components/PagedList.tsx'
 import { formatDateTime, orDash } from '../../format/format.ts'
 import { t } from '../../i18n/index.ts'
-import { AUDIT_ACTIONS, auditActionLabel } from '../../i18n/labels.ts'
+import { AUDIT_ACTIONS, auditActionLabel, auditReason } from '../../i18n/labels.ts'
 import { useUrlUpdate, type UrlChanges } from '../../routing/useUrlUpdate.ts'
 import { urlChoice, urlDate, urlNumber } from '../../routing/urlValues.ts'
 import { errorStatus } from '../cook/mutationErrors.ts'
@@ -76,7 +76,7 @@ function columns(): TableColumn<AuditRow>[] {
       width: pixel(120),
       renderCell: (row) => (row.entity === null ? '—' : row.entityId === null ? row.entity : `${row.entity} #${row.entityId}`),
     },
-    { key: 'reason', header: t('audit.col.reason'), width: proportional(2, { minWidth: 160 }), renderCell: (row) => orDash(row.reason) },
+    { key: 'reason', header: t('audit.col.reason'), width: proportional(2, { minWidth: 160 }), renderCell: (row) => orDash(auditReason(row)) },
     {
       key: 'after',
       header: t('audit.col.details'),

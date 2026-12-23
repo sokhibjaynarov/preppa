@@ -1,5 +1,6 @@
 import type {
   Activity,
+  AuditEntry,
   BotSetupStepKind,
   BroadcastAudience,
   BroadcastStatus,
@@ -150,6 +151,25 @@ export const AUDIT_ACTIONS: readonly string[] = Object.keys(uz)
 export function auditActionLabel(action: string): string {
   const key = `audit.action.${action}`
   return Object.hasOwn(uz, key) ? t(key as MessageKey) : action
+}
+
+/** An automatic status change and a cancelled invoice keep their reason here, not in the row's `reason`. */
+function reasonIn(after: unknown): string | null {
+  return typeof after === 'object' && after !== null && 'reason' in after && typeof after.reason === 'string' ? after.reason : null
+}
+
+/**
+ * Why a change was made; null when the row does not say. What an admin typed stays as typed. A reason the server gives
+ * itself is a code with a text here (`NamedAuditActions` in the API's tests refuses one without), or the days of a longer trial.
+ */
+export function auditReason({ action, actorType, reason, after }: Pick<AuditEntry, 'action' | 'actorType' | 'reason' | 'after'>): string | null {
+  const text = reason ?? reasonIn(after)
+  if (text === null) return null
+  const days = action === 'cook.extend_trial' ? /^\+(\d+) days$/.exec(text)?.[1] : undefined
+  if (days !== undefined) return t('audit.reasonDays', { days })
+  const isTyped = action !== 'cook.status_auto' && (actorType === 'owner' || actorType === 'support')
+  const key = `audit.reason.${text}`
+  return !isTyped && Object.hasOwn(uz, key) ? t(key as MessageKey) : text
 }
 
 /** A recurring job by its Hangfire id; a job this panel does not know yet shows the id. */
