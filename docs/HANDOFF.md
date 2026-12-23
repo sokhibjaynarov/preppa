@@ -14,7 +14,7 @@
 
 ## Ochiq PR'lar
 
-- **Audit tuzatishlari** (`audit-fixes` → `staging`). Nima o'zgargani PR tavsifida, sinovlari pastda ("Audit relizi").
+- **Audit tuzatishlari** (#73, `audit-fixes` → `staging`). Nima o'zgargani PR tavsifida, sinovlari pastda ("Audit relizi").
 - **Dependabot:** #66 (NuGet, CI yiqilgan), #65, #64, #63 (npm) → `staging`; #45 (MapLibre 6), #44 (react-router 8) → `master`; #2 (Npgsql 11) → `staging`: EF provider 11 chiqmaguncha merge qilinmasin. Hammasi faqat egasining qarori bilan.
 
 ## Egasining ishlari
@@ -67,7 +67,7 @@ Reliz bilan bog'liq hammasi tartib bilan `docs/deploy/DEPLOY.md` 11-bo'limda. Qi
 17. [ ] Oshpaz: eski to'lanmagan buyurtmasi va hali ko'rilmagan cheki bor mijozning kartasi: to'lov formasi chekni aytadi va o'sha chekni ochadi. "Mijozlar"da menyusi hali ochiq mijoz "Menyu hali ochiq" bilan turadi, "To'langan"da emas (ruscha ham sig'adi).
 18. [ ] Yomon aloqada (bosishi bilan parvoz rejimi): "+15 daqiqa", mijoz kartasida to'lov, yangi taom, admin panelda "Oshpaz yaratish". Aloqa qaytgach ekran serverdagini ko'rsatadi, qayta bosish ikkinchisini yaratmaydi.
 19. [ ] Oshpaz: Sozlamalarda botning nomi ham pastdagi bitta "Saqlash" bilan saqlanadi. iPhone'da ilova to'liq ekranda ochilsa, menyu toifalari va qisqa xabarlar Telegram tugmalari ostida qolmaydi.
-20. [ ] Admin, telefonda: Sozlamalar → bot matni oynasining uchta tugmasi kesilmagan (o'zbekcha, ruscha); Buyurtmalar → "Oshpaz ID"ga tez yozilgan raqam to'liq qoladi va ro'yxat o'sha oshpazniki; Xabarnoma → matn yozib turib qoralamada "Davom ettirish" (avval so'raydi), "Menga sinov", "Yuborish" (oxirgi savoldagi son hozirgi oshpazlar soni; sinovda "Yopish"); egasi yo'q oshpaz kartasini aloqasiz ochish ("Qayta urinish", keyin telefon maydoni); Audit log → "Sabab" so'z bilan. iPhone'dan "Oshpaz yaratish"ga galereyadagi rasm bilan.
+20. [ ] Admin, telefonda: Sozlamalar → bot matni oynasining uchta tugmasi kesilmagan (o'zbekcha, ruscha); Buyurtmalar → "Oshpaz ID"ga tez yozilgan raqam to'liq qoladi va ro'yxat o'sha oshpazniki; Xabarnoma → matn yozib turib panel tilini almashtirish (matn qoladi), qoralamada "Davom ettirish" (avval so'raydi), "Menga sinov", "Yuborish" (oxirgi savoldagi son hozirgi oshpazlar soni; sinovda "Yopish"); egasi yo'q oshpaz kartasini aloqasiz ochish ("Qayta urinish", keyin telefon maydoni); Audit log → "Sabab" so'z bilan. iPhone'dan "Oshpaz yaratish"ga galereyadagi rasm bilan.
 
 Production relizidan keyin: `dc logs api | grep "without a public visitor address"` hech narsa chiqarmasligi, birinchi start logida WLCM sandbox kalitlari haqida ogohlantirish bo'lishi kerak. Avval egasidan bo'shatilgan oshpazlarning "Billing" tabida eski egasining to'lanmagan hisob-fakturasi qolmaganini ko'ring.
 
