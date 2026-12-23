@@ -57,6 +57,11 @@ function unavailable(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404 && error.code === 'courier_link_unavailable'
 }
 
+/** The server said no: the page is old (the cook changed the order meanwhile), and the same request gets the same answer. */
+function refused(error: unknown): boolean {
+  return error instanceof ApiError && error.status < 500
+}
+
 /**
  * The courier's page (SPEC "Kuryer" 3–6, step 13): a map of the link's stops on top, then each stop with its details,
  * navigator links, the phone to call, the customers with their dishes and the cash to collect; "Yo'lga chiqdim",
@@ -92,9 +97,8 @@ export function CourierPage({ api }: { api: ApiClient }) {
       cashIds.current.clear()
       queryClient.setQueryData(pageKey, data)
     },
-    onError: (error) => {
-      if (unavailable(error)) void queryClient.invalidateQueries({ queryKey: pageKey })
-    },
+    // Waited for: the words then stand next to what is true now.
+    onError: (error) => (refused(error) ? queryClient.invalidateQueries({ queryKey: pageKey }) : undefined),
   })
 
   // t() reads the language at render time: set it before anything below renders a text.
@@ -123,9 +127,11 @@ export function CourierPage({ api }: { api: ApiClient }) {
   const run = (next: Action) => {
     if (!action.isPending) action.mutate(next)
   }
+  // Under its stop, or at the top when the stop has left the page with its cancelled order.
+  const failedAt = data.stops.find((stop) => stop.addressId === action.variables?.addressId)?.addressId ?? null
   const errorAt = (addressId: number | null) =>
-    action.error && action.variables?.addressId === addressId ? (
-      <Alert text={errorText(action.error)} onRetry={() => run(action.variables!)} />
+    action.error && failedAt === addressId ? (
+      <Alert text={errorText(action.error)} onRetry={refused(action.error) ? undefined : () => run(action.variables!)} />
     ) : null
   const markers: MapMarker[] = data.stops.flatMap((stop, index) =>
     stop.lat !== null && stop.lng !== null ? [{ id: stop.addressId, lat: stop.lat, lng: stop.lng, label: title(stop, index + 1).replace(/^\d+\. /, ''), number: index + 1 }] : [],
