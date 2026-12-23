@@ -25,6 +25,19 @@ function posts(page: Page, path: string): Record<string, unknown>[] {
   return bodies
 }
 
+test("a page whose script does not come says what to do: after a few seconds, or at once without the styles too", async ({ page }) => {
+  const words = page.getByText('Ochilmasa, yopib, qaytadan oching.')
+  await page.route('**/assets/index-*.js', (route) => route.abort())
+  await page.goto('/')
+  await expect(words).toBeAttached()
+  await expect(words).toBeHidden()
+  await expect(words).toBeVisible({ timeout: 15_000 })
+
+  await page.route('**/assets/index-*.css', (route) => route.abort())
+  await page.reload()
+  await expect(words).toBeVisible({ timeout: 2_000 })
+})
+
 test('a screen whose file is gone: one reload with the same Telegram session, then a button; the tab bar stays', async ({ page }) => {
   const signIns = posts(page, '/api/auth/miniapp')
   const reports = posts(page, '/api/client-errors')

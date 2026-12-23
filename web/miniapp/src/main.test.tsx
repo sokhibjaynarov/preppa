@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { act, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -22,9 +23,9 @@ const fetchMock = vi.fn<typeof fetch>()
 const reports = () =>
   fetchMock.mock.calls.filter(([path]) => path === '/api/client-errors').map(([, init]) => JSON.parse(init!.body as string) as Record<string, string>)
 
-async function start(url = '/') {
+async function start(url = '/', page = '<div id="root"></div>') {
   window.history.replaceState(null, '', url)
-  document.body.innerHTML = '<div id="root"></div>'
+  document.body.innerHTML = page
   vi.resetModules()
   await act(async () => {
     await import('./main.tsx')
@@ -53,6 +54,20 @@ describe('the start of the page', () => {
     await start()
     expect(await screen.findByText('the app')).toBeInTheDocument()
     expect(reports()).toEqual([expect.objectContaining({ app: 'miniapp', kind: 'error', message: 'Error: no theme' })])
+  })
+
+  it('the page says what to do when its script never comes, in each language, and the app takes those words away', async () => {
+    const page = /<div id="root">[\s\S]*<\/div>/.exec(readFileSync(`${process.cwd()}/index.html`, 'utf8'))![0]
+    document.body.innerHTML = page
+    for (const words of ["Ochilmasa, yopib, qaytadan oching", 'Если не открывается, закройте и откройте снова', "If it doesn't open, close it and open it again"]) {
+      expect(screen.getByText(new RegExp(words))).toBeInTheDocument()
+    }
+    // A reload there would lose Telegram's launch data, and with it the sign-in.
+    expect(document.querySelector('a, button')).toBeNull()
+
+    await start('/', page)
+    expect(await screen.findByText('the app')).toBeInTheDocument()
+    expect(document.getElementById('root')).toHaveTextContent(/^the app$/)
   })
 
   it('never leaves a blank page: a broken app shows the way out', async () => {

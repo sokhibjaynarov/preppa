@@ -4,3 +4,16 @@ body,
 #root {
   height: 100%;
 }
+
+/* The words of index.html for a page whose script does not come: nothing of them is seen while the app starts as usual. */
+.late-start {
+  padding: 2rem 1rem;
+  text-align: center;
+  animation: late-start 0s 5s both;
+}
+
+@keyframes late-start {
+  from {
+    visibility: hidden;
+  }
+}
