@@ -100,6 +100,36 @@ describe('CookPage', () => {
     expect(await screen.findByText(t('status.active'))).toBeInTheDocument()
   })
 
+  it('keeps what is typed while the save is on its way, and the next save sends it', async () => {
+    let cook = cookDetail()
+    let answer: (response: Response) => void = () => {}
+    const { calls } = mockApi(
+      cookRoutes(cook, [
+        { path: '/api/admin/cooks/5', respond: () => json(cook) },
+        { method: 'PUT', path: '/api/admin/cooks/5', respond: () => new Promise<Response>((resolve) => (answer = resolve)) },
+      ]),
+    )
+    renderApp('/cooks/5', 'owner')
+    const form = within(await screen.findByRole('form', { name: t('cook.edit.title') }))
+    const source = form.getByRole('textbox', { name: new RegExp(t('cook.edit.source')) })
+    const notes = form.getByRole('textbox', { name: new RegExp(t('cook.edit.notes')) })
+    const puts = () => calls.filter((call) => call.method === 'PUT').map((call) => call.body)
+
+    fireEvent.change(source, { target: { value: 'tanish' } })
+    fireEvent.change(notes, { target: { value: 'Tushlik 12:30 da' } })
+    fireEvent.click(form.getByRole('button', { name: t('cook.edit.save') }))
+    await waitFor(() => expect(puts()).toEqual([{ source: 'tanish', notes: 'Tushlik 12:30 da' }]))
+    fireEvent.change(notes, { target: { value: 'Tushlik 12:30 da, juma kuni yo‘q' } })
+    cook = cookDetail({ source: 'tanish', notes: 'Tushlik 12:30 da' })
+    answer(json(cook))
+    await screen.findByText(t('cook.edit.saved'))
+
+    expect(source).toHaveValue('tanish')
+    expect(notes).toHaveValue('Tushlik 12:30 da, juma kuni yo‘q')
+    fireEvent.click(form.getByRole('button', { name: t('cook.edit.save') }))
+    await waitFor(() => expect(puts().at(1)).toEqual({ notes: 'Tushlik 12:30 da, juma kuni yo‘q' }))
+  })
+
   it('sends null for an emptied source and notes', async () => {
     const { calls } = mockApi(
       cookRoutes(cookDetail(), [

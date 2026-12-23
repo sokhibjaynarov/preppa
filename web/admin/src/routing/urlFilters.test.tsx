@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { t } from '../i18n/index.ts'
 import { setLanguage } from '../i18n/language.ts'
-import { cookDetail, plans } from '../test/fixtures.ts'
+import { cookDetail, invoices, plans } from '../test/fixtures.ts'
 import { json, mockApi, renderApp, type ApiCall, type ApiRoute } from '../test/renderApp.tsx'
 
 const order = {
@@ -28,6 +28,23 @@ const botError = {
   method: 'sendMessage',
   errorCode: 403,
   description: 'Forbidden: bot was blocked',
+}
+
+const auditEntry = {
+  id: 1,
+  createdAt: '2026-12-04T05:00:00Z',
+  actorType: 'owner',
+  actorName: 'Sardor',
+  courierName: null,
+  cookId: 5,
+  cookName: 'Dilnoza opa',
+  impersonating: false,
+  action: 'cook.block',
+  entity: 'cooks',
+  entityId: '5',
+  reason: 'Shikoyat',
+  before: null,
+  after: null,
 }
 
 const routes: ApiRoute[] = [
@@ -73,6 +90,36 @@ describe('list filters in the URL', () => {
 
     act(() => window.history.back())
     await waitFor(() => expect(window.location.search).toBe('?from=2026-12-01'))
+  })
+
+  async function pick(filter: string, option: string) {
+    fireEvent.click(await screen.findByRole('combobox', { name: filter }))
+    fireEvent.click(await screen.findByRole('option', { name: option }))
+  }
+
+  it.each([
+    ['orders', '/orders?from=2026-12-01&to=2026-12-10&page=2', () => pick(t('orders.filter.status'), t('orderStatus.delivered')), '?from=2026-12-01&to=2026-12-10&status=delivered'],
+    ['audit', '/audit?page=2', () => pick(t('audit.filter.action'), t('audit.action.cook.block')), '?action=cook.block'],
+    ['invoices', '/billing?page=2', () => pick(t('invoices.filter.status'), t('invoices.filter.overdue')), '?status=overdue'],
+    [
+      'bot errors',
+      '/monitoring?errorPage=2',
+      async () => fireEvent.change(await screen.findByRole('textbox', { name: t('errors.filter.code') }), { target: { value: '403' } }),
+      '?errorCode=403',
+    ],
+  ])('a new filter of the %s starts from the first page', async (_, path, filter, search) => {
+    // Every list has a second page, with the filter too: nothing else takes the admin back to the first.
+    mockApi([
+      { path: '/api/admin/orders', respond: () => json({ items: [order], total: 101, sum: 30000 }) },
+      { path: '/api/admin/audit', respond: () => json({ items: [auditEntry], total: 101 }) },
+      { path: '/api/admin/invoices', respond: () => json({ ...invoices, total: 101 }) },
+      ...routes,
+    ])
+    renderApp(path, 'owner')
+
+    await filter()
+
+    await waitFor(() => expect(window.location.search).toBe(search))
   })
 
   it('reads the filters and the page of the bot errors from a copied link', async () => {

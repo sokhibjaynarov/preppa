@@ -59,6 +59,20 @@ describe('continuing a broadcast draft', () => {
     await waitFor(() =>
       expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ text: 'Qoralama matni 2', audience: 'trial' }),
     )
+    // Saved, but another text than the one that was tested.
+    await screen.findByText(t('broadcasts.saved'))
+    expect(screen.getByRole('button', { name: t('broadcasts.send') })).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('a draft that was never tested is not ready to send', async () => {
+    mockApi([{ path: '/api/admin/broadcasts', respond: () => json([{ ...draft, tested: false, testedAt: null }]) }])
+    renderApp('/broadcasts', 'owner')
+
+    fireEvent.click(await screen.findByRole('button', { name: t('broadcasts.resume') }))
+
+    expect(screen.getByRole('textbox', { name: new RegExp(t('broadcasts.text')) })).toHaveValue('Qoralama matni')
+    expect(screen.getByRole('button', { name: t('broadcasts.test') })).not.toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('button', { name: t('broadcasts.send') })).toHaveAttribute('aria-disabled', 'true')
   })
 })
 
