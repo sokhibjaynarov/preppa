@@ -185,6 +185,30 @@ public sealed class WebhookCallsTests(IsolatedApi api) : IClassFixture<IsolatedA
         Assert.Equal(Token(botId, 'n'), Unprotect((await ManagedBotTests.FindBotAsync(api.Services, botId))!));
     }
 
+    // ---- the platform bot's own name ----
+
+    /// <summary>Telegram did not answer when the API started: the first reply that names the platform bot needs it.</summary>
+    [Fact]
+    public async Task NameOfThePlatformBotNotKnownYet_HoldsNoConnectionWhileTelegramTellsIt()
+    {
+        var user = User(ApiSeed.NextTelegramId());
+        await PlatformBotTests.RegisterCookAsync(api.Factory, user);
+        var queued = await QueuedAsync(PlatformId, user);
+        await using var restarted = new ApiFactory(api.ConnectionString);
+        var held = restarted.Telegram.Hold(PlatformId, "getMe", _ => true);
+        using var client = restarted.CreateClient();
+
+        var delivery = DeliverAsync(client, Text(user, "/start")); // a cook without a bot: "Botimni yaratish"
+        await restarted.Telegram.WaitForAsync(call => call.BotId == PlatformId && call.Method == "getMe");
+
+        Assert.Equal(0, await api.OpenTransactionsAsync());
+
+        held.SetResult(null);
+        using var response = await delivery;
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(queued + 1, await QueuedAsync(PlatformId, user));
+    }
+
     // ---- helpers ----
 
     private static long NextBotId() => Interlocked.Increment(ref _nextBotId);

@@ -26,6 +26,9 @@ public sealed class IsolatedApi(ApiPostgresFixture fixture) : IAsyncLifetime
 
     public FakeTelegramApi Telegram => Factory.Telegram;
 
+    /// <summary>For a second host on the same database: the API after a restart.</summary>
+    public string ConnectionString => _connectionString ?? throw new InvalidOperationException("The fixture is not initialized.");
+
     public async ValueTask InitializeAsync()
     {
         var name = "isolated_" + Guid.NewGuid().ToString("N")[..12];
