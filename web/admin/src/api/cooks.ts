@@ -101,7 +101,8 @@ export function useRefreshBotToken(id: number) {
 
 /**
  * Owner only, "Botni uzish": a bot that is gone for good is taken off the cook, who gets a "create your bot" button
- * (204, no body). Refused (409 `bot_active`) when the bot works again: the tab then refetches, too.
+ * (204, no body). Refused when the bot works again (409 `bot_active`) or is off already (404): the tab refetches after
+ * any failure, because an answer that was lost may belong to an unlink that went through.
  */
 export function useUnlinkBot(id: number) {
   const api = useApi()
@@ -113,9 +114,7 @@ export function useUnlinkBot(id: number) {
       void queryClient.invalidateQueries({ queryKey: queryKeys.cookBot(id) })
       void queryClient.invalidateQueries({ queryKey: queryKeys.cook(id) })
     },
-    onError: (error) => {
-      if (error instanceof ApiError && error.status === 409) void queryClient.invalidateQueries({ queryKey: queryKeys.cookBot(id) })
-    },
+    onError: () => void queryClient.invalidateQueries({ queryKey: queryKeys.cookBot(id) }),
   })
 }
 
@@ -201,6 +200,15 @@ function useRefreshOnConflict(id: number) {
   }
 }
 
+/**
+ * After any failure of an action that turns the cook into something else (blocked, ownerless): the refusal means that
+ * the card is older than the cook, and an answer that was lost may belong to an action that went through.
+ */
+function useRereadCook(id: number) {
+  const queryClient = useQueryClient()
+  return () => void queryClient.invalidateQueries({ queryKey: queryKeys.cook(id) })
+}
+
 export function useUpdateCook(id: number) {
   const api = useApi()
   const onSaved = useCookSaved(id)
@@ -229,10 +237,12 @@ export function useExtendTrial(id: number) {
 export function useBlockCook(id: number) {
   const api = useApi()
   const onSaved = useCookSaved(id)
+  const onError = useRereadCook(id)
   return useMutation({
     mutationFn: (reason: string) =>
       api.request<CookDetail>(`/api/admin/cooks/${id}/block`, { method: 'POST', body: { reason } satisfies Api.CookBlockRequest }),
     onSuccess: onSaved,
+    onError,
   })
 }
 
@@ -243,13 +253,13 @@ export function useReleaseOwner(id: number) {
   const api = useApi()
   const queryClient = useQueryClient()
   const onSaved = useCookSaved(id)
+  const onError = useRereadCook(id)
   return useMutation({
     mutationFn: (reason: string) =>
       api.request<CookDetail>(`/api/admin/cooks/${id}/release-owner`, { method: 'POST', body: { reason } satisfies Api.CookBlockRequest }),
-    onSuccess: (detail: CookDetail) => {
-      onSaved(detail)
-      void queryClient.invalidateQueries({ queryKey: queryKeys.cookHandover(id) })
-    },
+    onSuccess: onSaved,
+    onError,
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: queryKeys.cookHandover(id) }),
   })
 }
 
@@ -257,10 +267,12 @@ export function useReleaseOwner(id: number) {
 export function useUnblockCook(id: number) {
   const api = useApi()
   const onSaved = useCookSaved(id)
+  const onError = useRereadCook(id)
   return useMutation({
     mutationFn: (reason: string) =>
       api.request<CookDetail>(`/api/admin/cooks/${id}/unblock`, { method: 'POST', body: { reason } satisfies Api.CookBlockRequest }),
     onSuccess: onSaved,
+    onError,
   })
 }
 

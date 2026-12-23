@@ -182,17 +182,25 @@ function RefreshTokenButton({ cookId }: { cookId: number }) {
 }
 
 /** Owner only, for a bot whose token is dead: takes it off the cook, who then creates another one. */
-function UnlinkBotDialog({ cookId, username, onClose }: { cookId: number; username: string; onClose: () => void }) {
+function UnlinkBotDialog({ cookId, bot, onClose }: { cookId: number; bot: CookBot; onClose: () => void }) {
   const unlink = useUnlinkBot(cookId)
   const showToast = useToast()
+
+  function refusal(error: unknown): string | undefined {
+    if (error instanceof ApiError && error.title === 'bot_active') return t('bot.unlink.active')
+    // By a first try whose answer was lost, or by another owner: the server finds no bot to take off.
+    if (bot.status === 'disabled' || (error instanceof ApiError && error.status === 404)) return t('bot.unlink.already')
+    return undefined
+  }
+
   return (
     <ReasonDialog
       title={t('bot.unlink.title')}
-      description={t('bot.unlink.description', { username })}
+      description={t('bot.unlink.description', { username: bot.username })}
       note={t('bot.unlink.note')}
       submitLabel={t('bot.unlink.submit')}
       mutation={unlink}
-      refusal={(error) => (error instanceof ApiError && error.title === 'bot_active' ? t('bot.unlink.active') : undefined)}
+      refusal={refusal}
       onDone={() => showToast({ body: t('bot.unlink.done'), uniqueID: `bot-unlinked-${cookId}` })}
       onClose={onClose}
     />
@@ -229,7 +237,7 @@ function BotSection({ bot, cookId }: { bot: CookBot; cookId: number }) {
           </HStack>
         )}
         {/* Not inside the button's condition: a refusal reads the bot again, and the dialog must stay to say why. */}
-        {isUnlinking && <UnlinkBotDialog cookId={cookId} username={bot.username} onClose={() => setIsUnlinking(false)} />}
+        {isUnlinking && <UnlinkBotDialog cookId={cookId} bot={bot} onClose={() => setIsUnlinking(false)} />}
       </Section>
 
       <Section id="cook-bot-webhook" title={t('bot.webhook')}>

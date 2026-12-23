@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { t } from '../../i18n/index.ts'
 import { cookBot, cookDetail, plans } from '../../test/fixtures.ts'
-import { json, mockApi, renderApp, type ApiRoute } from '../../test/renderApp.tsx'
+import { json, mockApi, problem, renderApp, type ApiRoute } from '../../test/renderApp.tsx'
 
 function routes(extra: ApiRoute[] = []): ApiRoute[] {
   return [
@@ -132,6 +132,32 @@ describe('cook card "Bot va guruhlar"', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(screen.queryByRole('button', { name: t('bot.unlink') })).not.toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('button', { name: t('bot.refresh') })).toHaveFocus())
+  })
+
+  it('a bot that is taken off already is not taken off again: the dialog says so and the bot is read again', async () => {
+    let status: 'token_revoked' | 'disabled' = 'token_revoked'
+    mockApi(
+      routes([
+        {
+          method: 'POST',
+          path: '/api/admin/cooks/5/bot/unlink',
+          respond: () => {
+            // The first try went through and its answer was lost.
+            status = 'disabled'
+            return problem(404)
+          },
+        },
+        { path: '/api/admin/cooks/5/bot', respond: () => json({ ...cookBot, bot: { ...cookBot.bot!, status } }) },
+      ]),
+    )
+    renderApp('/cooks/5?tab=bot', 'owner')
+    fireEvent.click(await screen.findByRole('button', { name: t('bot.unlink') }))
+    const dialog = within(await screen.findByRole('dialog'))
+    fireEvent.change(dialog.getByLabelText(new RegExp(t('cook.reason'))), { target: { value: 'Bot o‘chirilgan' } })
+    fireEvent.click(dialog.getByRole('button', { name: t('bot.unlink.submit') }))
+
+    expect(await dialog.findByText(t('bot.unlink.already'))).toBeInTheDocument()
+    expect(await screen.findByText(t('bot.unlinked'))).toBeInTheDocument()
   })
 
   it('a cook without a bot shows the empty state', async () => {
