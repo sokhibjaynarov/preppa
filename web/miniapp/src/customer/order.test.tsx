@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { ApiError, NetworkError } from '../api/client.ts'
@@ -298,22 +298,76 @@ describe('customer order', () => {
     expect(await screen.findByText('1 ta qoldi')).toBeInTheDocument()
   })
 
-  it('shows the order and lets the customer cancel it before the deadline', async () => {
+  const cancelled = customerOrder({ status: 'cancelled', editable: false })
+  /** The order's screen, its cancel pressed; `answer` is the server's: it changes the order and answers, or does not. */
+  const pressCancel = async (answer: (set: (order: CustomerOrder | Error) => void) => unknown) => {
     const user = userEvent.setup()
+    let stored: CustomerOrder | Error = customerOrder()
     const { api, calls } = fakeApi({
       'GET /api/customer/me': me(),
       'GET /api/customer/menus/5': customerMenu({ myOrderId: 40 }),
-      'GET /api/customer/orders/40': customerOrder(),
-      'POST /api/customer/orders/40/cancel': { order: customerOrder({ status: 'cancelled', editable: false }) },
+      'GET /api/customer/orders/40': () => {
+        if (stored instanceof Error) throw stored
+        return stored
+      },
+      'POST /api/customer/orders/40/cancel': () => answer((order) => { stored = order }),
     })
     renderCustomer(api)
-
     await user.click(await screen.findByRole('button', { name: "Buyurtmamni ko'rish" }))
     await user.click(await screen.findByRole('button', { name: 'Buyurtmani bekor qilish' }))
+    expect(calls.filter((call) => call.method === 'POST')).toEqual([])
     await user.click(screen.getByRole('button', { name: 'Ha, bekor qilish' }))
+  }
+
+  it('shows the order and lets the customer cancel it before the deadline', async () => {
+    await pressCancel((set) => {
+      set(cancelled)
+      return { order: cancelled }
+    })
 
     expect(await screen.findByText('Bekor qilingan')).toBeInTheDocument()
-    expect(calls.some((call) => call.path === '/api/customer/orders/40/cancel')).toBe(true)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Buyurtmani bekor qilish' })).not.toBeInTheDocument()
+  })
+
+  it('a cancelled order is shown from the answer, also when it cannot be read again', async () => {
+    await pressCancel((set) => {
+      set(new NetworkError())
+      return { order: cancelled }
+    })
+
+    expect(await screen.findByText('Bekor qilingan')).toBeInTheDocument()
+  })
+
+  it('a cancel whose answer was lost: the order is shown cancelled, and nothing asks to try once more', async () => {
+    await pressCancel((set) => {
+      set(cancelled)
+      throw new NetworkError()
+    })
+
+    expect(await screen.findByText('Bekor qilingan')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Buyurtmani bekor qilish' })).not.toBeInTheDocument()
+  })
+
+  it('a cancel that did not reach the server says so, and may be pressed again', async () => {
+    await pressCancel(() => {
+      throw new NetworkError()
+    })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Internet')
+    expect(screen.getByRole('button', { name: /bekor qilish/i })).toBeEnabled()
+  })
+
+  it('a cancel after the deadline: the order can no longer be changed, and the screen says why', async () => {
+    await pressCancel((set) => {
+      set(customerOrder({ editable: false }))
+      throw new ApiError(409, { code: 'deadline_passed' })
+    })
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: /bekor qilish/i })).not.toBeInTheDocument())
+    expect(screen.getByRole('alert')).toHaveTextContent("Qabul vaqti o'tib ketgan")
+    expect(screen.queryByRole('button', { name: "Buyurtmani o'zgartirish" })).not.toBeInTheDocument()
   })
 
   it("cook preview: the menu is read-only, no order, no onboarding, no customer writes", async () => {

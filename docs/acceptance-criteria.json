@@ -91,6 +91,24 @@
     ]
   },
   {
+    "beginning": "Oshpazning menyudagi amali (e'lon, \"+15 daqiqa\", \"Qabulni hozir yopish\", taom qo",
+    "tests": [
+      "web/miniapp/src/cook/lostAnswers.test.tsx: \"+15 daqiqa\": the new deadline is on the screen and nothing asks to try once more",
+      "web/miniapp/src/cook/lostAnswers.test.tsx: \"E'lon qilish\": the menu is published on the screen too, with no second publish to press",
+      "web/miniapp/src/cook/lostAnswers.test.tsx: a dish added: it is on the menu, and the picker is empty",
+      "web/miniapp/src/cook/lostAnswers.test.tsx: %s of a menu that has closed: the closed menu, without these buttons",
+      "web/miniapp/src/customer/order.test.tsx: a cancel whose answer was lost: the order is shown cancelled, and nothing asks to try once more",
+      "web/miniapp/src/customer/order.test.tsx: a cancel after the deadline: the order can no longer be changed, and the screen says why"
+    ]
+  },
+  {
+    "beginning": "Oshpazda ochiq turgan \"Buyurtmalar\" va \"Xulosa\" ekranlari menyu yopilganini 10 s",
+    "tests": [
+      "web/miniapp/src/cook/deadline.test.tsx: \"Buyurtmalar\": within 10 seconds the menu is closed there too, with what the cook does after the close",
+      "web/miniapp/src/cook/deadline.test.tsx: \"Xulosa\": within 10 seconds the lists are the final ones"
+    ]
+  },
+  {
     "beginning": "Buyurtmadan keyin 30 soniya ichida guruh postidagi qolgan porsiyalar yangilanadi",
     "tests": [
       "MenuPostTests.OrderByCustomer_UpdatesThePostWithin30Seconds",

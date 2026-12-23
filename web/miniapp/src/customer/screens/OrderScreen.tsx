@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { ApiError } from '../../api/client.ts'
 import type { CustomerOrder, CustomerPlacedOrder } from '../../api/customerTypes.ts'
 import type { OrderStatus } from '../../api/types.ts'
 import { useSave } from '../../api/useSave.ts'
@@ -49,9 +50,13 @@ function OrderBody({ order, notice }: { order: CustomerOrder; notice?: 'placed' 
   const client = useQueryClient()
   const card = useMe().data?.cook.card ?? null
   const cancel = useSave(
-    () => api.post<CustomerPlacedOrder>(`/api/customer/orders/${order.id}/cancel`),
-    [customerKeys.menus, customerKeys.orders, customerKeys.balance],
-    (placed) => client.setQueryData(customerKeys.order(order.id), placed.order),
+    async () => {
+      const placed = await api.post<CustomerPlacedOrder>(`/api/customer/orders/${order.id}/cancel`)
+      client.setQueryData(customerKeys.order(order.id), placed.order)
+    },
+    [customerKeys.order(order.id), customerKeys.menus, customerKeys.orders, customerKeys.balance],
+    undefined,
+    { staleOn: ['deadline_passed', 'menu_not_open', 'order_not_editable', 'receipt_confirmed'] },
   )
 
   return (
@@ -131,9 +136,10 @@ function OrderBody({ order, notice }: { order: CustomerOrder; notice?: 'placed' 
             </Button>
             <Confirm label={t('cancelOrder')} confirmLabel={t('cancelOrderConfirm')} onConfirm={() => cancel.mutate(undefined)} busy={cancel.isPending} />
           </div>
-          <CustomerError error={cancel.error} />
         </Section>
       )}
+      {/* A refusal stays when the buttons have gone (it says why); after an answer that never came the order itself tells. */}
+      {(order.editable || cancel.error instanceof ApiError) && <CustomerError error={cancel.error} />}
     </>
   )
 }
