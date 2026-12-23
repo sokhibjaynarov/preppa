@@ -22,6 +22,7 @@ namespace Preppa.Api.Telegram.MenuPosts;
 /// after the gateway's own retries, 5xx, no answer) leaves it pending with a growing delay; the fifth one, or a
 /// permanent refusal (the bot is not in the group, the chat is gone, the bot's token is dead: <see cref="RevokedBots"/>),
 /// fails it and tells the cook through the outbox.
+/// An answer lost after Telegram took the post is no failure: it is posted, without a message id, and never edited.
 /// Platform code: no tenant, every query and raw statement names the cook itself.
 /// </summary>
 public sealed class MenuPostSender(
@@ -118,15 +119,14 @@ public sealed class MenuPostSender(
                 message = await SendTextAsync(target, group.ChatId, rendered, cancellationToken);
             }
 
-            // At once: a later failure must never send this post again.
-            await Posts(post).ExecuteUpdateAsync(set => set
-                .SetProperty(row => row.Status, MenuPostStatus.Posted)
-                .SetProperty(row => row.MessageId, (long?)message.MessageId)
-                .SetProperty(row => row.PostedAt, time.GetUtcNow())
-                .SetProperty(row => row.LastText, rendered.Text)
-                .SetProperty(row => row.HasPhoto, photo is not null)
-                .SetProperty(row => row.Error, (string?)null)
-                .SetProperty(row => row.NextAttemptAt, (DateTimeOffset?)null), CancellationToken.None);
+            await PostedAsync(message.MessageId, editsStoppedAt: null, error: null);
+        }
+        catch (BotCallFailedException lost) when (lost.WasTaken)
+        {
+            // The menu is in the group and its message id is gone with the answer. A post that keeps its first text is better
+            // than the same menu twice, and "failed" would have the cook send it again.
+            await PostedAsync(MenuPost.LostMessageId, time.GetUtcNow(), Describe(lost));
+            logger.LogWarning("Menu post {PostId}: Telegram's answer was lost; the post is never edited.", post.Id);
         }
         catch (BotCallFailedException error) when (error.ErrorCode is 400 or 403 or 404)
         {
@@ -165,6 +165,17 @@ public sealed class MenuPostSender(
         {
             await FailAsync(post, group, "forbidden", "the cook's bot is gone", code: null, cancellationToken);
         }
+
+        // At once: a later failure must never send this post again.
+        Task PostedAsync(long messageId, DateTimeOffset? editsStoppedAt, string? error) => Posts(post).ExecuteUpdateAsync(set => set
+            .SetProperty(row => row.Status, MenuPostStatus.Posted)
+            .SetProperty(row => row.MessageId, (long?)messageId)
+            .SetProperty(row => row.PostedAt, time.GetUtcNow())
+            .SetProperty(row => row.LastText, rendered.Text)
+            .SetProperty(row => row.HasPhoto, photo is not null)
+            .SetProperty(row => row.EditsStoppedAt, editsStoppedAt)
+            .SetProperty(row => row.Error, error)
+            .SetProperty(row => row.NextAttemptAt, (DateTimeOffset?)null), CancellationToken.None);
     }
 
     private Task<Message> SendTextAsync(BotTarget target, long chatId, RenderedMenuPost rendered, CancellationToken cancellationToken) =>

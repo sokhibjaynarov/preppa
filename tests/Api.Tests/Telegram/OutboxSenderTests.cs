@@ -108,6 +108,26 @@ public sealed class OutboxSenderTests(IsolatedApi api) : IClassFixture<IsolatedA
         Assert.Equal(1, Calls(chat));
     }
 
+    /// <summary>HTTP 200, but the answer is cut off, or is nothing the library can read: the person has the message.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TakenButTheAnswerIsLost_CountsAsSent_AndTheChatsLineGoesOn(bool cutOff)
+    {
+        var chat = Assert.Single(await ChatsAsync(bots: 1, perBot: 1));
+        var answer = FakeTelegramResponse.Ok("not a message");
+        api.Telegram.Enqueue(chat.BotId, "sendMessage", cutOff ? answer.CutOff() : answer);
+
+        await using var sender = await StartAsync();
+        await QueueAsync([chat, chat]);
+        await DrainedAsync([chat]);
+
+        Assert.Equal(["Xabar 1", "Xabar 2"], api.Telegram.CallsTo(chat.BotId, "sendMessage").Select(call => call.Field("text")));
+        Assert.All(await RowsAsync(chat), row => Assert.NotNull(row.SentAt));
+        var error = await api.WithDbAsync(db => db.BotErrors.IgnoreQueryFilters([TenantFilter.Name]).SingleAsync(row => row.BotId == chat.BotId, Ct));
+        Assert.Equal(200, error.ErrorCode); // the owner sees in Monitoring that answers get lost
+    }
+
     // ---- one limited chat or silent bot must not hold up the others ----
 
     [Fact]

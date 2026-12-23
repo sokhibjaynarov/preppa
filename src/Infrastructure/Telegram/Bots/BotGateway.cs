@@ -186,6 +186,12 @@ public sealed class BotGateway : IDisposable
                 throw await FailAsync(bot, chatId, method, exception.ErrorCode, exception.Message);
             }
             catch (RequestException exception)
+                when ((exception.HttpStatusCode ?? (exception.InnerException as AnswerCutOffException)?.StatusCode) is { } status
+                    && (int)status is >= 200 and < 300)
+            {
+                throw await FailAsync(bot, chatId, method, (int)status, "done, but the answer could not be read");
+            }
+            catch (RequestException exception)
             {
                 // No answer from Telegram (network, timeout, unreadable HTTP): its text is not recorded.
                 throw await FailAsync(
