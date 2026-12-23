@@ -75,13 +75,13 @@ public sealed class MenuPostSender(
             .SingleAsync(row => row.Id == post.GroupId, cancellationToken);
         if (menu.DeadlineAt <= now)
         {
-            await FailAsync(post, group, "deadline", "deadline passed before sending", code: null, cancellationToken);
+            await FailAsync(post, group, "deadline", PostFailures.DeadlinePassed, code: null, cancellationToken);
             return;
         }
 
         if (!Postable.Contains(group.BotStatus))
         {
-            await FailAsync(post, group, "forbidden", "the bot is not in the group", code: null, cancellationToken);
+            await FailAsync(post, group, "forbidden", PostFailures.NotInGroup, code: null, cancellationToken);
             return;
         }
 
@@ -89,7 +89,7 @@ public sealed class MenuPostSender(
             .Where(row => row.Id == group.CookBotId).Select(row => new { row.BotId, row.Status }).SingleAsync(cancellationToken);
         if (bot.Status != CookBotStatus.Active)
         {
-            await FailAsync(post, group, "technical", "the bot's token no longer works", code: null, cancellationToken, technical: true);
+            await FailAsync(post, group, "technical", PostFailures.DeadToken, code: null, cancellationToken, technical: true);
             return;
         }
 
@@ -113,7 +113,7 @@ public sealed class MenuPostSender(
             catch (BotCallFailedException refused) when (photo is not null && refused.ErrorCode == 400)
             {
                 // Many address groups let members send text but not media: the menu still goes out, as text.
-                logger.LogWarning("Menu post {PostId}: photo refused ({Error}); posting text.", post.Id, Describe(refused));
+                logger.LogWarning("Menu post {PostId}: photo refused ({Error}); posting text.", post.Id, PostFailures.Describe(refused));
                 photo = null;
                 message = await SendTextAsync(target, group.ChatId, rendered, cancellationToken);
             }
@@ -136,34 +136,34 @@ public sealed class MenuPostSender(
                 // Our request was wrong: an Error (Sentry) and the owners, not the cook's fault.
                 logger.LogError(
                     "Menu post {PostId} (menu {MenuId}, group {GroupId}) was refused: {Error}.",
-                    post.Id, post.MenuId, post.GroupId, Describe(error));
+                    post.Id, post.MenuId, post.GroupId, PostFailures.Describe(error));
             }
 
-            await FailAsync(post, group, KindKey(kind), Describe(error), error.ErrorCode, cancellationToken, technical: kind == PostFailureKind.Technical);
+            await FailAsync(post, group, KindKey(kind), PostFailures.Describe(error), error.ErrorCode, cancellationToken, technical: kind == PostFailureKind.Technical);
         }
         catch (BotCallFailedException error)
         {
             if (error.IsUnauthorized && await revoked.ConfirmAsync(target, cancellationToken))
             {
-                await FailAsync(post, group, "technical", Describe(error), error.ErrorCode, cancellationToken, technical: true);
+                await FailAsync(post, group, "technical", PostFailures.Describe(error), error.ErrorCode, cancellationToken, technical: true);
                 return;
             }
 
             var attempts = post.Attempts + 1;
             if (attempts >= MaxAttempts)
             {
-                await FailAsync(post, group, "attempts", Describe(error), error.ErrorCode, cancellationToken, attempts);
+                await FailAsync(post, group, "attempts", PostFailures.Describe(error), error.ErrorCode, cancellationToken, attempts);
                 return;
             }
 
             await Posts(post).ExecuteUpdateAsync(set => set
                 .SetProperty(row => row.Attempts, attempts)
                 .SetProperty(row => row.NextAttemptAt, time.GetUtcNow() + Backoff(attempts))
-                .SetProperty(row => row.Error, Describe(error)), CancellationToken.None);
+                .SetProperty(row => row.Error, PostFailures.Describe(error)), CancellationToken.None);
         }
         catch (BotNotFoundException)
         {
-            await FailAsync(post, group, "forbidden", "the cook's bot is gone", code: null, cancellationToken);
+            await FailAsync(post, group, "forbidden", PostFailures.BotGone, code: null, cancellationToken);
         }
     }
 
@@ -250,10 +250,6 @@ public sealed class MenuPostSender(
         afterCommit.Run();
         logger.LogWarning("Menu post {PostId} (menu {MenuId}, group {GroupId}) failed: {Kind}.", post.Id, post.MenuId, post.GroupId, kind);
     }
-
-    /// <summary>Only Telegram's own error code and description: never anything that could carry the token.</summary>
-    private static string Describe(BotCallFailedException error) =>
-        $"{error.ErrorCode?.ToString(CultureInfo.InvariantCulture) ?? "no answer"}: {error.Description}";
 
     private IQueryable<MenuPost> Posts(MenuPost post) =>
         db.MenuPosts.IgnoreQueryFilters([TenantFilter.Name]).Where(row => row.Id == post.Id && row.CookId == post.CookId);

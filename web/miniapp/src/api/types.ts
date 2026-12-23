@@ -99,11 +99,14 @@ export type MenuItem = {
   soldOutReason?: string | null
   /** Cook bonuses on this row, in the cook's order (an older API sends none). */
   bonuses?: MenuBonus[] | null
-  /** The row can no longer be sold: its dish or set is archived, or its set holds an archived dish (the publish check's rule). */
+  /** The publish will leave the row out: its dish or set is archived, or its set holds an archived dish. Never on a published menu. */
   archived?: boolean
 }
 
-export type MenuPost = { groupId: number; title: string; status: MenuPostStatus; error: string | null }
+export type MenuPostReason = 'deadline' | 'forbidden' | 'not_found' | 'upgraded' | 'no_answer' | 'technical'
+
+/** `error` is Telegram's own English: the screen says `reason` (an older API sends none). */
+export type MenuPost = { groupId: number; title: string; status: MenuPostStatus; error: string | null; reason?: MenuPostReason | null }
 
 export type Menu = {
   id: number

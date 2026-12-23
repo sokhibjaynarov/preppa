@@ -898,9 +898,12 @@ export type MenuOrdersResponse = {
   orders: CookOrderDetail[]
 }
 
+export type MenuPostReason = 'deadline' | 'forbidden' | 'no_answer' | 'not_found' | 'technical' | 'upgraded'
+
 export type MenuPostResponse = {
   error: string | null
   groupId: number
+  reason: MenuPostReason | null
   status: MenuPostStatus
   title: string
 }

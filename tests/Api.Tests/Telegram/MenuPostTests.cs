@@ -14,6 +14,7 @@ using Preppa.Domain.Menus;
 using Preppa.Domain.Users;
 using Preppa.Infrastructure.Images;
 using Preppa.Infrastructure.Persistence;
+using Preppa.Infrastructure.Telegram.Bots;
 using Preppa.Tests.Shared;
 
 namespace Preppa.Api.Tests.Telegram;
@@ -318,11 +319,11 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
 
     /// <summary>16-qaror: a 400 is told apart by its description; what the cook can fix is said plainly.</summary>
     [Theory]
-    [InlineData("Bad Request: chat not found", "Telegram guruhni topmadi")]
-    [InlineData("Bad Request: have no rights to send a message", "bot guruhda yo'q yoki yozish taqiqlangan")]
-    [InlineData("Bad Request: not enough rights to send text messages to the chat", "bot guruhda yo'q yoki yozish taqiqlangan")]
-    [InlineData("Bad Request: group chat was upgraded to a supergroup chat", "supergroup")]
-    public async Task Refusal400_TheCookCanFix_IsExplained(string description, string expected)
+    [InlineData("Bad Request: chat not found", "Telegram guruhni topmadi", MenuPostReason.NotFound)]
+    [InlineData("Bad Request: have no rights to send a message", "bot guruhda yo'q yoki yozish taqiqlangan", MenuPostReason.Forbidden)]
+    [InlineData("Bad Request: not enough rights to send text messages to the chat", "bot guruhda yo'q yoki yozish taqiqlangan", MenuPostReason.Forbidden)]
+    [InlineData("Bad Request: group chat was upgraded to a supergroup chat", "supergroup", MenuPostReason.Upgraded)]
+    public async Task Refusal400_TheCookCanFix_IsExplained(string description, string expected, MenuPostReason reason)
     {
         using var api = await CookApi.CreateAsync(fixture);
         var group = await GroupAsync(api);
@@ -335,7 +336,27 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
 
         Assert.Contains(expected, alert);
         Assert.DoesNotContain("texnik xato", alert);
+        Assert.Equal(reason, Assert.Single((await api.GetAsync<MenuResponse>($"/api/cook/menus/{menu.Id}")).Posts).Reason);
     }
+
+    /// <summary>The menu's screen says why in the cook's language; Telegram's English stays in the stored error.</summary>
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData(PostFailures.DeadlinePassed, MenuPostReason.Deadline)]
+    [InlineData(PostFailures.NotInGroup, MenuPostReason.Forbidden)]
+    [InlineData(PostFailures.BotGone, MenuPostReason.Forbidden)]
+    [InlineData(PostFailures.DeadToken, MenuPostReason.Technical)]
+    [InlineData("401: Unauthorized", MenuPostReason.Technical)]
+    [InlineData("403: Forbidden: bot was kicked from the supergroup chat", MenuPostReason.Forbidden)]
+    [InlineData("404: Not Found", MenuPostReason.Technical)]
+    [InlineData("429: Too Many Requests: retry after 20", MenuPostReason.NoAnswer)]
+    [InlineData("502: Bad Gateway", MenuPostReason.NoAnswer)]
+    [InlineData("no answer: timeout", MenuPostReason.NoAnswer)]
+    public void ReasonOf_ReadsTheStoredError(string? error, MenuPostReason? reason) => Assert.Equal(reason, PostFailures.ReasonOf(error));
+
+    [Fact]
+    public void ReasonOf_ReadsWhatIsWrittenWhenTelegramDoesNotAnswer() =>
+        Assert.Equal(MenuPostReason.NoAnswer, PostFailures.ReasonOf(PostFailures.Describe(new BotCallFailedException("sendMessage", null, "timeout"))));
 
     /// <summary>16-qaror: any other 400 is our bug: Sentry (an Error log) and the owners hear of it; the cook sees "technical".</summary>
     [Fact]

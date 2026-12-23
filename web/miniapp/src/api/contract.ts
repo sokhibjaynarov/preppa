@@ -38,6 +38,7 @@ export type Menus = [
   Check<Answer<'MenuSellMode', T.MenuSellMode, Api.MenuSellMode>>,
   Check<Answer<'MenuStatus', T.MenuStatus, Api.MenuStatus>>,
   Check<Answer<'MenuPostStatus', T.MenuPostStatus, Api.MenuPostStatus>>,
+  Check<Answer<'MenuPostReason', T.MenuPostReason, Api.MenuPostReason>>,
   Check<Answer<'MenuItemKind', T.MenuItemKind, Api.MenuItemKind>>,
   Check<Answer<'MenuItem', T.MenuItem, Api.MenuItemResponse>>,
   Check<Answer<'MenuPost', T.MenuPost, Api.MenuPostResponse>>,

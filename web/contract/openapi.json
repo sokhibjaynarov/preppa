@@ -11207,11 +11207,23 @@
           }
         }
       },
+      "MenuPostReason": {
+        "type": "string",
+        "enum": [
+          "deadline",
+          "forbidden",
+          "no_answer",
+          "not_found",
+          "technical",
+          "upgraded"
+        ]
+      },
       "MenuPostResponse": {
         "type": "object",
         "required": [
           "error",
           "groupId",
+          "reason",
           "status",
           "title"
         ],
@@ -11225,6 +11237,16 @@
           "groupId": {
             "type": "integer",
             "format": "int64"
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MenuPostReason"
+              }
+            ]
           },
           "status": {
             "$ref": "#/components/schemas/MenuPostStatus"

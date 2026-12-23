@@ -229,6 +229,26 @@ public sealed class MenuRequiresDishesTests(ApiPostgresFixture fixture)
         Assert.False(Assert.Single(restored.Items, item => item.SetId == c.SetA).Archived);
     }
 
+    /// <summary>A published menu keeps selling what is archived afterwards, so a mark there would tell the cook the opposite.</summary>
+    [Fact]
+    public async Task Get_APublishedMenu_MarksNothing_ItsRowsStayOnSale()
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var c = await CatalogAsync(api);
+        var draft = await api.PostAsync<MenuResponse>("/api/cook/menus", Body(Tomorrow, "mixed", S(c.SetA, 40_000), D(c.Salad, 8_000)));
+        await api.PostAsync<MenuResponse>($"/api/cook/menus/{draft.Id}/publish", new { groupIds = Array.Empty<long>() });
+        await api.PostAsync<DishResponse>($"/api/cook/dishes/{c.Bread}/archive", new { }); // set A holds Non
+        await api.PostAsync<DishResponse>($"/api/cook/dishes/{c.Salad}/archive", new { });
+
+        var menu = await api.GetAsync<MenuResponse>($"/api/cook/menus/{draft.Id}");
+
+        Assert.Equal(MenuStatus.Open, menu.Status);
+        Assert.DoesNotContain(menu.Items, item => item.Archived);
+        var salad = Assert.Single(menu.Items, item => item.DishId == c.Salad && item.Listed);
+        var patched = await api.PatchAsync<MenuItemResponse>($"/api/cook/menus/{draft.Id}/items/{salad.Id}", new { portionLimit = 5 });
+        Assert.False(patched.Archived);
+    }
+
     // ---- "Oshpaz nomidan kirish" ----
 
     [Fact]

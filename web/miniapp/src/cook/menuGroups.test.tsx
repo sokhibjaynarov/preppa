@@ -1,6 +1,6 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client.ts'
 import type { Group, Menu } from '../api/types.ts'
 import { menu } from '../test/fixtures.ts'
@@ -124,5 +124,50 @@ describe('more groups for a published menu', () => {
 
     expect(screen.queryByRole('checkbox', { name: 'Chilonzor tushlik' })).not.toBeInTheDocument()
     expect(calls.some((call) => call.path === '/api/cook/groups')).toBe(false)
+  })
+})
+
+describe('what became of the posts after the publish', () => {
+  afterEach(() => vi.useRealTimers())
+
+  /** The menu's reads, and the menu as the server has it: the publish answers before the bot has sent anything. */
+  async function published(post: Partial<Menu['posts'][number]>, status: Menu['status'] = 'open') {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const server = { menu: menu({ status, posts: [{ groupId: 7, title: 'IT Park tushlik', status: 'pending', error: null }] }) }
+    const { api, calls } = fakeApi(answers({ 'GET /api/cook/menus/5': () => server.menu, 'GET /api/cook/groups': [itPark] }))
+    renderCook(api, { name: 'menu', id: 5 })
+    await screen.findByText(/IT Park tushlik · Navbatda/)
+    server.menu = { ...server.menu, posts: [{ ...server.menu.posts[0]!, ...post }] }
+    const reads = () => calls.filter((call) => call.path === '/api/cook/menus/5').length
+    const pass = (seconds: number) => act(() => vi.advanceTimersByTimeAsync(seconds * 1000))
+    return { reads, pass }
+  }
+
+  it('shows the refusal of a group without leaving the screen', async () => {
+    const { pass } = await published({ status: 'failed', error: '403: Forbidden: bot was kicked from the group chat', reason: 'forbidden' })
+    await pass(6)
+
+    const post = screen.getByText(/IT Park tushlik · Chiqmadi/)
+    expect(post).toHaveTextContent("(bot guruhda yo'q yoki yozish taqiqlangan)")
+    expect(post).not.toHaveTextContent('Forbidden')
+    expect(screen.getByRole('button', { name: 'Qayta yuborish' })).toBeInTheDocument()
+  })
+
+  it('asks no more once every post has its answer', async () => {
+    const { pass, reads } = await published({ status: 'posted' })
+    await pass(6)
+    expect(screen.getByText(/IT Park tushlik · Chiqdi/)).toBeInTheDocument()
+
+    const before = reads()
+    await pass(60)
+    expect(reads()).toBe(before)
+  })
+
+  it('does not ask about a scheduled menu, whose posts wait for hours', async () => {
+    const { pass, reads } = await published({}, 'scheduled')
+    const before = reads()
+    await pass(60)
+
+    expect(reads()).toBe(before)
   })
 })

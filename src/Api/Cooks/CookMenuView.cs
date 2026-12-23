@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Preppa.Api.Telegram.MenuPosts;
 using Preppa.Domain.Menus;
 using Preppa.Infrastructure.Images;
 using Preppa.Infrastructure.Menus;
@@ -20,8 +21,8 @@ public sealed record MenuSetComponentResponse(long DishId, string Name, int Qty)
 /// <param name="Remaining">Portions left by the shared pool (a set: the least over itself and its dishes); null when unlimited.</param>
 /// <param name="SoldOutReason">A sold-out set: <c>set</c> or the name of the dish that ran out.</param>
 /// <param name="Archived">
-/// The row cannot be sold any more: its dish or set is archived, or its set holds an archived dish
-/// (<see cref="CookMenuRows.Sellable"/>, the rule of the publish check).
+/// The publish will leave the row out: its dish or set is archived, or its set holds an archived dish
+/// (<see cref="CookMenuRows.Sellable"/>). Never on a published menu, which keeps selling its rows whatever is archived.
 /// </param>
 public sealed record MenuItemResponse(
     long Id,
@@ -42,7 +43,9 @@ public sealed record MenuItemResponse(
     List<MenuBonusResponse>? Bonuses = null,
     bool Archived = false);
 
-public sealed record MenuPostResponse(long GroupId, string Title, MenuPostStatus Status, string? Error);
+/// <param name="Error">Telegram's own words, in English: for the log and older Mini Apps.</param>
+/// <param name="Reason">Why it is not out, for the cook's screen.</param>
+public sealed record MenuPostResponse(long GroupId, string Title, MenuPostStatus Status, string? Error, MenuPostReason? Reason = null);
 
 public sealed record MenuResponse(
     long Id,
@@ -74,16 +77,16 @@ internal static class CookMenuView
         var components = await ComponentsAsync(db, items.Where(row => row.Set is not null).Select(row => row.Item.Id).ToList(), cancellationToken);
         var bonuses = await MenuBonuses.LinksAsync(db, [.. items.Select(row => row.Item.Id)], activeOnly: false, cancellationToken);
         var pool = await MenuPool.LoadAsync(db, id, cancellationToken);
-        var sellable = await SellableRowIdsAsync(db, db.DailyMenuItems.Where(item => item.MenuId == id), cancellationToken);
+        var archived = await ArchivedRowIdsAsync(db, menu.Status, db.DailyMenuItems.Where(item => item.MenuId == id), cancellationToken);
         var posts = await db.MenuPosts.AsNoTracking().Where(post => post.MenuId == id)
             .Join(db.TgGroups, post => post.GroupId, group => group.Id, (post, group) => new { post, group.Title })
             .OrderBy(row => row.post.GroupId)
-            .Select(row => new MenuPostResponse(row.post.GroupId, row.Title, row.post.Status, row.post.Error))
+            .Select(row => new MenuPostResponse(row.post.GroupId, row.Title, row.post.Status, row.post.Error, PostFailures.ReasonOf(row.post.Error)))
             .ToListAsync(cancellationToken);
 
         return new MenuResponse(
             menu.Id, menu.Date, menu.DeadlineAt, menu.DeliveryFrom, menu.DeliveryTo, menu.Status, menu.PublishAt,
-            items.Select(row => ToResponse(row, components, bonuses, urls, pool.State(row.Item.Id), !sellable.Contains(row.Item.Id))).ToList(),
+            items.Select(row => ToResponse(row, components, bonuses, urls, pool.State(row.Item.Id), archived.Contains(row.Item.Id))).ToList(),
             posts, menu.SellMode);
     }
 
@@ -93,14 +96,23 @@ internal static class CookMenuView
         var components = await ComponentsAsync(db, row.Set is null ? [] : [row.Item.Id], cancellationToken);
         var bonuses = await MenuBonuses.LinksAsync(db, [row.Item.Id], activeOnly: false, cancellationToken);
         var pool = await MenuPool.LoadAsync(db, row.Item.MenuId, cancellationToken);
-        var sellable = await SellableRowIdsAsync(db, db.DailyMenuItems.Where(item => item.Id == itemId), cancellationToken);
-        return ToResponse(row, components, bonuses, urls, pool.State(row.Item.Id), !sellable.Contains(itemId));
+        var status = await db.DailyMenus.Where(menu => menu.Id == row.Item.MenuId).Select(menu => menu.Status).SingleAsync(cancellationToken);
+        var archived = await ArchivedRowIdsAsync(db, status, db.DailyMenuItems.Where(item => item.Id == itemId), cancellationToken);
+        return ToResponse(row, components, bonuses, urls, pool.State(row.Item.Id), archived.Contains(itemId));
     }
 
-    /// <summary>The ids of the given rows that can still be sold (<see cref="CookMenuRows.Sellable"/>).</summary>
-    private static async Task<HashSet<long>> SellableRowIdsAsync(
-        PreppaDbContext db, IQueryable<DailyMenuItem> rows, CancellationToken cancellationToken) =>
-        (await rows.Where(CookMenuRows.Sellable(db)).Select(item => item.Id).ToListAsync(cancellationToken)).ToHashSet();
+    /// <summary>The ids of the given rows, all of one menu, that its publish will leave out.</summary>
+    private static async Task<HashSet<long>> ArchivedRowIdsAsync(
+        PreppaDbContext db, MenuStatus status, IQueryable<DailyMenuItem> rows, CancellationToken cancellationToken)
+    {
+        if (status is not (MenuStatus.Draft or MenuStatus.Scheduled))
+        {
+            return [];
+        }
+
+        var sellable = rows.Where(CookMenuRows.Sellable(db)).Select(item => item.Id);
+        return (await rows.Select(item => item.Id).Where(id => !sellable.Contains(id)).ToListAsync(cancellationToken)).ToHashSet();
+    }
 
     /// <summary>
     /// Every row with its dish or (step 17) its set: two left joins, since <c>dish_id</c> is null on a set row and an

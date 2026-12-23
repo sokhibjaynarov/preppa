@@ -282,7 +282,7 @@ function Posts({ menu }: { menu: Menu }) {
             <li key={post.groupId}>
               <span>
                 {post.title} · {t(`post_${post.status}`)}
-                {post.error && <small className="text-[13px] text-tg-hint"> ({post.error})</small>}
+                {post.reason && <small className="text-[13px]"> ({t(`postReason_${post.reason}`)})</small>}
               </span>
               {post.status === 'failed' && (
                 <Button onClick={() => retry.mutate(post.groupId)} busy={retry.isPending}>
