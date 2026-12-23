@@ -42,7 +42,8 @@ public static class OutboxQueue
     /// Takes up to <paramref name="limit"/> due messages for <paramref name="lease"/>, at most <paramref name="perBot"/>
     /// per bot counting the calls it already has in flight. The bots with the fewest calls in flight go first, then the
     /// oldest message, so one bot's long queue never holds up another bot. One pass over the pending rows (the partial
-    /// index <c>ix_outbox_messages_pending</c>), whatever their number.
+    /// index <c>ix_outbox_messages_pending</c>), whatever their number: MATERIALIZED, or a planner that expects one due row
+    /// works <c>ranked</c> out again for each of them.
     /// </summary>
     public static Task<List<ClaimedMessage>> ClaimAsync(
         PreppaDbContext db,
@@ -63,7 +64,7 @@ public static class OutboxQueue
                     FROM outbox_messages
                     WHERE sent_at IS NULL AND failed_at IS NULL
                     ORDER BY bot_id, chat_id, id
-                ), ranked AS (
+                ), ranked AS MATERIALIZED (
                     SELECT heads.id,
                            coalesce(busy.calls, 0) + row_number() OVER (PARTITION BY heads.bot_id ORDER BY heads.id) AS place
                     FROM heads

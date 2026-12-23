@@ -295,6 +295,38 @@ public sealed class OutboxSenderTests(IsolatedApi api) : IClassFixture<IsolatedA
         }
     }
 
+    [Fact]
+    public async Task StatisticsTakenWhileEveryMessageWasOnItsWay_AClaimIsStillFast()
+    {
+        // PostgreSQL then expects next to nothing to be due, and worked the queue's order out again for every message.
+        var chat = Assert.Single(await ChatsAsync(bots: 1, perBot: 1));
+        var now = DateTimeOffset.UtcNow;
+        Task<int> DueAsync(DateTimeOffset at) => api.WithDbAsync(db => db.OutboxMessages.Where(row => row.BotId == chat.BotId)
+            .ExecuteUpdateAsync(set => set.SetProperty(row => row.NextAttemptAt, at), Ct));
+        try
+        {
+            await api.WithDbAsync(db => db.Database.ExecuteSqlAsync(
+                $$$"""
+                INSERT INTO outbox_messages (bot_id, chat_id, method, payload, attempts, next_attempt_at, created_at)
+                SELECT {{{chat.BotId}}}, 900000000 + n, 'sendMessage', '{"text":"x"}'::jsonb, 0, now(), now() FROM generate_series(1, 5000) AS n
+                """, Ct));
+            await DueAsync(now.AddMinutes(1));
+            await api.WithDbAsync(db => db.Database.ExecuteSqlAsync($"ANALYZE outbox_messages", Ct));
+            await DueAsync(now.AddMinutes(-1));
+
+            var watch = Stopwatch.StartNew();
+            var claimed = await api.WithDbAsync(db => OutboxQueue.ClaimAsync(db, now, TimeSpan.FromMinutes(1), limit: 50, perBot: 20, new Dictionary<long, int>(), Ct));
+
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"The claim took {watch.Elapsed}.");
+            Assert.Equal(20, claimed.Count);
+        }
+        finally
+        {
+            await api.WithDbAsync(db => db.OutboxMessages.Where(row => row.BotId == chat.BotId).ExecuteDeleteAsync(Ct));
+            await api.WithDbAsync(db => db.Database.ExecuteSqlAsync($"ANALYZE outbox_messages", Ct));
+        }
+    }
+
     // ---- never twice, never lost ----
 
     [Fact]
