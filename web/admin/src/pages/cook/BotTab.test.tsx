@@ -99,20 +99,39 @@ describe('cook card "Bot va guruhlar"', () => {
     expect(screen.queryByRole('button', { name: t('bot.unlink') })).not.toBeInTheDocument()
   })
 
-  it('a bot that works again is not taken off, and the dialog says so', async () => {
-    mockApi(
+  it('a bot that works again is not taken off, and the dialog says so until it is closed', async () => {
+    let status: 'token_revoked' | 'active' = 'token_revoked'
+    const { calls } = mockApi(
       routes([
-        { method: 'POST', path: '/api/admin/cooks/5/bot/unlink', respond: () => json({ title: 'bot_active' }, 409) },
-        deadBot(),
+        {
+          method: 'POST',
+          path: '/api/admin/cooks/5/bot/unlink',
+          respond: () => {
+            // The bot's new token came after the tab was read: the tab gets it with the refusal.
+            status = 'active'
+            return json({ title: 'bot_active' }, 409)
+          },
+        },
+        { path: '/api/admin/cooks/5/bot', respond: () => json({ ...cookBot, bot: { ...cookBot.bot!, status } }) },
       ]),
     )
     renderApp('/cooks/5?tab=bot', 'owner')
-    fireEvent.click(await screen.findByRole('button', { name: t('bot.unlink') }))
+    const opener = await screen.findByRole('button', { name: t('bot.unlink') })
+    opener.focus()
+    fireEvent.click(opener)
     const dialog = within(await screen.findByRole('dialog'))
     fireEvent.change(dialog.getByLabelText(new RegExp(t('cook.reason'))), { target: { value: 'Bot o‘chirilgan' } })
     fireEvent.click(dialog.getByRole('button', { name: t('bot.unlink.submit') }))
 
-    expect(await dialog.findByText(t('bot.unlink.active'))).toBeInTheDocument()
+    expect(await screen.findByText(t('botStatus.active'))).toBeInTheDocument()
+    expect(calls.filter((call) => call.url === '/api/admin/cooks/5/bot')).toHaveLength(2)
+    expect(within(screen.getByRole('dialog')).getByText(t('bot.unlink.active'))).toBeInTheDocument()
+    fireEvent.click(within(screen.getByRole('dialog')).getAllByRole('button', { name: t('common.close') }).at(-1)!)
+
+    // The button it was opened with is gone: the focus is on the one that is left.
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: t('bot.unlink') })).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: t('bot.refresh') })).toHaveFocus())
   })
 
   it('a cook without a bot shows the empty state', async () => {

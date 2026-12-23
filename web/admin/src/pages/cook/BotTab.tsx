@@ -182,37 +182,26 @@ function RefreshTokenButton({ cookId }: { cookId: number }) {
 }
 
 /** Owner only, for a bot whose token is dead: takes it off the cook, who then creates another one. */
-function UnlinkBotButton({ cookId, username }: { cookId: number; username: string }) {
+function UnlinkBotDialog({ cookId, username, onClose }: { cookId: number; username: string; onClose: () => void }) {
   const unlink = useUnlinkBot(cookId)
   const showToast = useToast()
-  const [isOpen, setIsOpen] = useState(false)
-
-  function close() {
-    setIsOpen(false)
-    unlink.reset()
-  }
-
   return (
-    <>
-      <Button label={t('bot.unlink')} variant="destructive" onClick={() => setIsOpen(true)} />
-      {isOpen && (
-        <ReasonDialog
-          title={t('bot.unlink.title')}
-          description={t('bot.unlink.description', { username })}
-          note={t('bot.unlink.note')}
-          submitLabel={t('bot.unlink.submit')}
-          mutation={unlink}
-          refusal={(error) => (error instanceof ApiError && error.title === 'bot_active' ? t('bot.unlink.active') : undefined)}
-          onDone={() => showToast({ body: t('bot.unlink.done'), uniqueID: `bot-unlinked-${cookId}` })}
-          onClose={close}
-        />
-      )}
-    </>
+    <ReasonDialog
+      title={t('bot.unlink.title')}
+      description={t('bot.unlink.description', { username })}
+      note={t('bot.unlink.note')}
+      submitLabel={t('bot.unlink.submit')}
+      mutation={unlink}
+      refusal={(error) => (error instanceof ApiError && error.title === 'bot_active' ? t('bot.unlink.active') : undefined)}
+      onDone={() => showToast({ body: t('bot.unlink.done'), uniqueID: `bot-unlinked-${cookId}` })}
+      onClose={onClose}
+    />
   )
 }
 
 function BotSection({ bot, cookId }: { bot: CookBot; cookId: number }) {
   const isOwner = useIsOwner()
+  const [isUnlinking, setIsUnlinking] = useState(false)
   const steps = useMemo<StepRow[]>(() => bot.setupSteps.map((step) => ({ ...step })), [bot.setupSteps])
   return (
     <VStack gap={8}>
@@ -234,9 +223,13 @@ function BotSection({ bot, cookId }: { bot: CookBot; cookId: number }) {
         {isOwner && bot.status !== 'disabled' && (
           <HStack gap={2} wrap="wrap">
             <RefreshTokenButton cookId={cookId} />
-            {bot.status === 'token_revoked' && <UnlinkBotButton cookId={cookId} username={bot.username} />}
+            {bot.status === 'token_revoked' && (
+              <Button label={t('bot.unlink')} variant="destructive" onClick={() => setIsUnlinking(true)} />
+            )}
           </HStack>
         )}
+        {/* Not inside the button's condition: a refusal reads the bot again, and the dialog must stay to say why. */}
+        {isUnlinking && <UnlinkBotDialog cookId={cookId} username={bot.username} onClose={() => setIsUnlinking(false)} />}
       </Section>
 
       <Section id="cook-bot-webhook" title={t('bot.webhook')}>
