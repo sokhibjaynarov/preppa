@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { BonusChips } from '../../ui/bonus.tsx'
 import type { ChipOption } from '../../ui/bonus.tsx'
 import { sellModes } from '../../api/types.ts'
-import type { Bonus, BonusDefaults, Dish, DishSet, Menu, MenuInput, MenuItemInput, MenuSellMode } from '../../api/types.ts'
+import type { Bonus, BonusDefaults, Dish, DishSet, Menu, MenuInput, MenuItem, MenuItemInput, MenuSellMode } from '../../api/types.ts'
 import { addDays, money, tashkentToday, time } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
@@ -21,6 +21,13 @@ import { NoDishesState } from '../NoDishesState.tsx'
 import { useApi, useNavigation } from '../routes.ts'
 
 type Line = { on: boolean; price: string; limit: string }
+
+/** A row nobody has typed in yet: what the menu has, else not ticked, with the catalog's price and limit. */
+const untouched = (catalog: { price: number; defaultLimit: number | null }, item: MenuItem | undefined): Line => ({
+  on: item !== undefined,
+  price: String(item?.price ?? catalog.price),
+  limit: (item ? item.portionLimit : catalog.defaultLimit)?.toString() ?? '',
+})
 
 const hhmm = (value: string | null | undefined) => (value ? value.slice(0, 5) : '')
 
@@ -92,9 +99,9 @@ function shownPrice(typed: string, min: number): number | null {
 const priceText = (price: number | null) => (price === null ? t('priceMissing') : t('sum', { sum: money(price) }))
 
 /** The dishes of the ticked sets, once each, in set then composition order. */
-function setDishIds(sets: DishSet[], lines: Record<number, Line>): number[] {
+function setDishIds(sets: DishSet[], isOn: (set: DishSet) => boolean): number[] {
   const ids: number[] = []
-  for (const set of sets.filter((candidate) => lines[candidate.id]?.on)) {
+  for (const set of sets.filter(isOn)) {
     for (const item of set.items) if (!ids.includes(item.dishId)) ids.push(item.dishId)
   }
   return ids
@@ -121,32 +128,17 @@ function MenuForm({
   const [from, setFrom] = useState(menu?.deliveryFrom ? time(menu.deliveryFrom) : defaults.from)
   const [to, setTo] = useState(menu?.deliveryTo ? time(menu.deliveryTo) : defaults.to)
   const [mode, setMode] = useState<MenuSellMode>(menu?.sellMode ?? 'separate')
-  const [lines, setLines] = useState<Record<number, Line>>(() =>
-    Object.fromEntries(
-      dishes.map((dish) => {
-        const item = menu?.items.find((candidate) => candidate.kind === 'dish' && candidate.listed && candidate.dishId === dish.id)
-        return [dish.id, {
-          on: item !== undefined,
-          price: String(item?.price ?? dish.price),
-          limit: (item ? item.portionLimit : dish.defaultLimit)?.toString() ?? '',
-        }]
-      }),
-    ),
-  )
+  // The rows as they were when the form opened, and what was typed since. The catalog is read again while the form is
+  // open (another device, an admin): a dish or set that came later starts as untouched.
+  const newLine = (dish: Dish) =>
+    untouched(dish, menu?.items.find((item) => item.kind === 'dish' && item.listed && item.dishId === dish.id))
+  const [lines, setLines] = useState<Record<number, Line>>(() => Object.fromEntries(dishes.map((dish) => [dish.id, newLine(dish)])))
+  const lineOf = (dish: Dish) => lines[dish.id] ?? newLine(dish)
   // A set with an archived dish cannot go on a menu (the API refuses it); one already on this draft stays visible.
   const sets = catalog.filter((set) => !set.hasArchivedDish || menu?.items.some((item) => item.setId === set.id))
-  const [setRows, setSetRows] = useState<Record<number, Line>>(() =>
-    Object.fromEntries(
-      sets.map((set) => {
-        const item = menu?.items.find((candidate) => candidate.kind === 'set' && candidate.setId === set.id)
-        return [set.id, {
-          on: item !== undefined,
-          price: String(item?.price ?? set.price),
-          limit: (item ? item.portionLimit : set.defaultLimit)?.toString() ?? '',
-        }]
-      }),
-    ),
-  )
+  const newRow = (set: DishSet) => untouched(set, menu?.items.find((item) => item.kind === 'set' && item.setId === set.id))
+  const [setRows, setSetRows] = useState<Record<number, Line>>(() => Object.fromEntries(sets.map((set) => [set.id, newRow(set)])))
+  const rowOf = (set: DishSet) => setRows[set.id] ?? newRow(set)
   // A hidden portion row's limit (step 17): only a limit, no price; empty means no limit.
   const [hiddenLimits, setHiddenLimits] = useState<Record<number, string>>(() =>
     Object.fromEntries(
@@ -180,32 +172,38 @@ function MenuForm({
 
   const sellsSets = mode !== 'separate'
   const sellsDishes = mode !== 'sets'
-  const listed = (dishId: number) => sellsDishes && lines[dishId]?.on === true
+  const tickedLine = (dishId: number) => {
+    const dish = dishes.find((candidate) => candidate.id === dishId)
+    return dish && lineOf(dish).on ? lineOf(dish) : undefined
+  }
+  const listed = (dishId: number) => sellsDishes && tickedLine(dishId) !== undefined
   // A hidden row's limit: its own once typed, else the limit the dish had while ticked to sell alone (so "Aralash" →
   // "Faqat set" keeps it), else none.
-  const hiddenLimit = (dishId: number) => hiddenLimits[dishId] ?? (lines[dishId]?.on ? lines[dishId].limit : '')
-  const hidden = sellsSets ? setDishIds(sets, setRows).filter((dishId) => !listed(dishId)) : []
+  const hiddenLimit = (dishId: number) => hiddenLimits[dishId] ?? tickedLine(dishId)?.limit ?? ''
+  const hidden = sellsSets ? setDishIds(sets, (set) => rowOf(set).on).filter((dishId) => !listed(dishId)) : []
   const dishOf = (dishId: number) =>
     dishes.find((dish) => dish.id === dishId) ?? sets.flatMap((set) => set.items).find((item) => item.dishId === dishId)
 
   // No catalog, or the last choice failed to load: an untouched row sends no bonusIds and the API fills it from the
   // last menu itself (never an empty list that would wipe that choice).
   const withBonuses = (key: RowKey): Pick<MenuItemInput, 'bonusIds'> => ((offersBonuses && bonusDefaults.isSuccess) || chosen[key] !== undefined ? { bonusIds: bonusOf(key) } : {})
-  const tickedKeys: RowKey[] = [
-    ...(sellsSets ? sets.filter((set) => setRows[set.id]?.on).map((set) => `s${set.id}` as RowKey) : []),
-    ...(sellsDishes ? dishes.filter((dish) => lines[dish.id]?.on).map((dish) => `d${dish.id}` as RowKey) : []),
-  ]
+  const ticked: { key: RowKey; line: Line; min: number }[] = [
+    ...(sellsSets ? sets.map((set) => ({ key: `s${set.id}` as RowKey, line: rowOf(set), min: 1 })) : []),
+    ...(sellsDishes ? dishes.map((dish) => ({ key: `d${dish.id}` as RowKey, line: lineOf(dish), min: 0 })) : []),
+  ].filter((row) => row.line.on)
 
   const body = (): MenuInput => {
     const items: MenuItemInput[] = []
     if (sellsSets) {
-      for (const set of sets.filter((candidate) => setRows[candidate.id]?.on)) {
-        items.push({ setId: set.id, price: toNumber(setRows[set.id]!.price) ?? 0, portionLimit: toNumber(setRows[set.id]!.limit), ...withBonuses(`s${set.id}`) })
+      for (const set of sets.filter((candidate) => rowOf(candidate).on)) {
+        const { price, limit } = rowOf(set)
+        items.push({ setId: set.id, price: toNumber(price) ?? 0, portionLimit: toNumber(limit), ...withBonuses(`s${set.id}`) })
       }
     }
     if (sellsDishes) {
-      for (const dish of dishes.filter((candidate) => lines[candidate.id]?.on)) {
-        items.push({ dishId: dish.id, price: toNumber(lines[dish.id]!.price) ?? 0, portionLimit: toNumber(lines[dish.id]!.limit), ...withBonuses(`d${dish.id}`) })
+      for (const dish of dishes.filter((candidate) => lineOf(candidate).on)) {
+        const { price, limit } = lineOf(dish)
+        items.push({ dishId: dish.id, price: toNumber(price) ?? 0, portionLimit: toNumber(limit), ...withBonuses(`d${dish.id}`) })
       }
     }
     for (const dishId of hidden) {
@@ -237,10 +235,8 @@ function MenuForm({
   }
   const priceProblem = (price: string, min: number) => numberProblem(toNumber(price), { min, max: limits.price, required: t('priceRequired') })
   const limitProblem = (limit: string) => numberProblem(toNumber(limit), { min: 1, max: limits.portions })
-  for (const key of tickedKeys) {
-    const id = Number(key.slice(1))
-    const line = key.startsWith('s') ? setRows[id]! : lines[id]!
-    problems[`price:${key}`] = priceProblem(line.price, key.startsWith('s') ? 1 : 0)
+  for (const { key, line, min } of ticked) {
+    problems[`price:${key}`] = priceProblem(line.price, min)
     problems[`limit:${key}`] = limitProblem(line.limit)
   }
   for (const dishId of hidden) problems[`limit:h${dishId}`] = limitProblem(hiddenLimit(dishId))
@@ -251,8 +247,8 @@ function MenuForm({
     refused('items') ?? refused('items.price') ?? refused('items.portionLimit') ?? refused('items.dishId') ?? refused('items.setId') ?? refused('items.bonusIds')
   const submit = check.checked(() => save.mutate(undefined))
   const native = useMainButton({ text: t('save'), onClick: submit, loading: save.isPending })
-  const update = (dishId: number, change: Partial<Line>) => setLines((current) => ({ ...current, [dishId]: { ...current[dishId]!, ...change } }))
-  const updateSet = (setId: number, change: Partial<Line>) => setSetRows((current) => ({ ...current, [setId]: { ...current[setId]!, ...change } }))
+  const update = (dish: Dish, change: Partial<Line>) => setLines((current) => ({ ...current, [dish.id]: { ...(current[dish.id] ?? newLine(dish)), ...change } }))
+  const updateSet = (set: DishSet, change: Partial<Line>) => setSetRows((current) => ({ ...current, [set.id]: { ...(current[set.id] ?? newRow(set)), ...change } }))
 
   return (
     <form
@@ -275,11 +271,11 @@ function MenuForm({
         <Segmented<MenuSellMode> label={t('sellModeHint')} value={mode} onChange={setMode} options={sellModes.map((value) => ({ value, label: t(`mode_${value}`) }))} />
         <p className="text-sm text-tg-hint">{t(`modeHint_${mode}`)}</p>
       </Section>
-      {offersBonuses && tickedKeys.length > 0 && (
+      {offersBonuses && ticked.length > 0 && (
         <ApplyAll
-          count={tickedKeys.length}
+          count={ticked.length}
           options={bonuses.map((bonus) => ({ id: bonus.id, name: bonus.name }))}
-          onApply={(value) => setChosen((current) => ({ ...current, ...Object.fromEntries(tickedKeys.map((key) => [key, value])) }))}
+          onApply={(value) => setChosen((current) => ({ ...current, ...Object.fromEntries(ticked.map(({ key }) => [key, value])) }))}
         />
       )}
       {sellsSets && (
@@ -287,7 +283,7 @@ function MenuForm({
           {sets.length === 0 && <p className="text-tg-hint">{t('setsNoCatalog')}</p>}
           <ul>
             {sets.map((set) => {
-              const line = setRows[set.id]!
+              const line = rowOf(set)
               const price = shownPrice(line.price, 1)
               return (
                 <DishPick
@@ -296,11 +292,11 @@ function MenuForm({
                   photoUrl={set.photoUrl}
                   price={`${componentsText(set.items)} · ${priceText(price)}`}
                   checked={line.on}
-                  onChange={(on) => updateSet(set.id, { on })}
+                  onChange={(on) => updateSet(set, { on })}
                 >
                   <FieldRow columns={2}>
-                    <Field label={t('itemPrice')} inputMode="numeric" value={line.price} onChange={(event) => updateSet(set.id, { price: event.target.value })} error={check.problem(`price:s${set.id}`)} />
-                    <Field label={t('itemLimit')} inputMode="numeric" value={line.limit} placeholder={t('limitHint')} onChange={(event) => updateSet(set.id, { limit: event.target.value })} error={check.problem(`limit:s${set.id}`)} />
+                    <Field label={t('itemPrice')} inputMode="numeric" value={line.price} onChange={(event) => updateSet(set, { price: event.target.value })} error={check.problem(`price:s${set.id}`)} />
+                    <Field label={t('itemLimit')} inputMode="numeric" value={line.limit} placeholder={t('limitHint')} onChange={(event) => updateSet(set, { limit: event.target.value })} error={check.problem(`limit:s${set.id}`)} />
                   </FieldRow>
                   {price !== null && set.separateSum > price && (
                     <p className="mt-1 text-[13px]">{t('setOnMenuSaving', { sum: money(set.separateSum), saving: money(set.separateSum - price) })}</p>
@@ -320,7 +316,7 @@ function MenuForm({
           {dishes.length === 0 && <p className="text-tg-hint">{t('dishesEmpty')}</p>}
           <ul>
             {dishes.map((dish) => {
-              const line = lines[dish.id]!
+              const line = lineOf(dish)
               return (
                 <DishPick
                   key={dish.id}
@@ -328,11 +324,11 @@ function MenuForm({
                   photoUrl={dish.photoUrl}
                   price={priceText(shownPrice(line.price, 0))}
                   checked={line.on}
-                  onChange={(on) => update(dish.id, { on })}
+                  onChange={(on) => update(dish, { on })}
                 >
                   <FieldRow columns={2}>
-                    <Field label={t('itemPrice')} inputMode="numeric" value={line.price} onChange={(event) => update(dish.id, { price: event.target.value })} error={check.problem(`price:d${dish.id}`)} />
-                    <Field label={t('itemLimit')} inputMode="numeric" value={line.limit} placeholder={t('limitHint')} onChange={(event) => update(dish.id, { limit: event.target.value })} error={check.problem(`limit:d${dish.id}`)} />
+                    <Field label={t('itemPrice')} inputMode="numeric" value={line.price} onChange={(event) => update(dish, { price: event.target.value })} error={check.problem(`price:d${dish.id}`)} />
+                    <Field label={t('itemLimit')} inputMode="numeric" value={line.limit} placeholder={t('limitHint')} onChange={(event) => update(dish, { limit: event.target.value })} error={check.problem(`limit:d${dish.id}`)} />
                   </FieldRow>
                   {(offersBonuses || bonusOf(`d${dish.id}`).length > 0) && (
                     <RowBonuses name={dish.name} kind="dish" options={optionsFor(`d${dish.id}`)} value={bonusOf(`d${dish.id}`)} onChange={(value) => setBonuses(`d${dish.id}`, value)} />

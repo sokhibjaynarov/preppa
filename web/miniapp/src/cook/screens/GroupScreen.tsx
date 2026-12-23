@@ -1,19 +1,19 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type * as Api from '../../api/contract.generated.ts'
-import type { Group, Language } from '../../api/types.ts'
+import type { Address, Group, Language } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { fieldRefusal } from '../../ui/fieldRefusal.ts'
+import { readFailed } from '../../ui/helpers.ts'
 import { SaveBar, Check, ErrorText, FieldProblem, LoadError, Loading, Screen, Section, Select } from '../../ui/ui.tsx'
 import { keys, useGroups, useAddresses, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
-function GroupForm({ group }: { group: Group }) {
+function GroupForm({ group, addresses }: { group: Group; addresses: Address[] }) {
   const api = useApi()
   const client = useQueryClient()
   const navigation = useNavigation()
-  const addresses = useAddresses()
   const [language, setLanguage] = useState<Language>(group.language)
   const [addressIds, setAddressIds] = useState<number[]>(group.addressIds)
   // The answer goes into the cache at once, not after the reload: a form opened again meanwhile must not show (and
@@ -49,8 +49,7 @@ function GroupForm({ group }: { group: Group }) {
       </Section>
       <Section title={t('groupAddresses')}>
         <p className="mb-2 text-sm text-tg-hint">{t('groupAddressesHint')}</p>
-        {addresses.isPending && <Loading />}
-        {addresses.data?.map((address) => (
+        {addresses.map((address) => (
           <Check
             key={address.id}
             label={address.name}
@@ -73,12 +72,13 @@ function GroupForm({ group }: { group: Group }) {
 /** One group: the language of its menu posts and the addresses its customers pick from (only theirs). */
 export function GroupScreen({ id }: { id: number }) {
   const groups = useGroups()
+  const addresses = useAddresses()
   const group = groups.data?.find((candidate) => candidate.id === id)
   return (
     <Screen title={group?.title ?? t('groupsNav')}>
-      {groups.isPending && <Loading />}
-      <LoadError query={groups} />
-      {group && <GroupForm group={group} />}
+      {!(groups.data && addresses.data) && ![groups, addresses].some(readFailed) && <Loading />}
+      <LoadError query={[groups, addresses]} />
+      {group && addresses.data && <GroupForm group={group} addresses={addresses.data} />}
     </Screen>
   )
 }

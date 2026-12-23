@@ -55,3 +55,30 @@ describe('a screen with several reads, all of them failing', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
+
+describe('one group, its addresses not loaded', () => {
+  it('says so and offers a retry: an empty list would mean "this cook has no addresses"', async () => {
+    const user = userEvent.setup()
+    const group = {
+      id: 7, chatId: -1, title: 'IT Park tushlik', memberCount: 12, botStatus: 'member', linked: true, linkedAt: '2026-12-01T00:00:00Z', botRemovedAt: null, language: 'uz', addressIds: [3],
+    }
+    let up = false
+    const { api } = fakeApi({
+      'GET /api/cook/groups': [group],
+      'GET /api/cook/addresses': () => {
+        if (!up) throw new ApiError(500, {})
+        return [{ id: 3, name: 'IT Park' }]
+      },
+    })
+    renderCook(api, { name: 'group', id: 7 })
+
+    const retry = await screen.findByRole('button', { name: 'Qaytadan urinish' })
+    expect(screen.queryByText('Yuklanmoqda…')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Saqlash' })).not.toBeInTheDocument()
+    up = true
+    await user.click(retry)
+
+    expect(await screen.findByRole('checkbox', { name: 'IT Park' })).toBeChecked()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
