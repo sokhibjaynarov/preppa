@@ -17,6 +17,12 @@ export function formatNumber(value: number): string {
   return value < 0 ? `−${digits}` : digits
 }
 
+/** A mean, with one decimal as the language writes it: "8,1" (Uzbek, Russian), "8.1" (English). */
+export function formatAverage(value: number): string {
+  const text = value.toFixed(1)
+  return currentLanguage() === 'en' ? text : text.replace('.', ',')
+}
+
 /** Whole so'm: 3480000 → "3 480 000 so‘m" (English: "3,480,000 UZS"). */
 export function formatMoney(value: number): string {
   return t('common.money', { amount: formatNumber(value) })

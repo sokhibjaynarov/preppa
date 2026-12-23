@@ -2,7 +2,7 @@ import type { TableColumn } from '@astryxdesign/core/Table'
 import { useMemo } from 'react'
 import type { PlatformDay } from '../../api/types.ts'
 import { ChartFigure } from '../../charts/ChartFigure.tsx'
-import { formatDate, formatMoney, formatNumber } from '../../format/format.ts'
+import { formatAverage, formatDate, formatMoney, formatNumber } from '../../format/format.ts'
 import { t } from '../../i18n/index.ts'
 
 type Row = PlatformDay & Record<string, unknown>
@@ -24,7 +24,7 @@ function summarize(days: PlatformDay[]): string {
     orders: formatNumber(orders),
     max: formatNumber(busiest?.orders ?? 0),
     date: busiest ? formatDate(busiest.date) : '—',
-    avgActive: avgActive.toFixed(1),
+    avgActive: formatAverage(avgActive),
   })
 }
 
