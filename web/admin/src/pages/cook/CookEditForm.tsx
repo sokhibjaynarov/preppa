@@ -5,9 +5,11 @@ import { Selector } from '@astryxdesign/core/Selector'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { useToast } from '@astryxdesign/core/Toast'
+import { useIsFetching } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { ApiError } from '../../api/client.ts'
 import { usePlans, useUpdateCook } from '../../api/cooks.ts'
+import { queryKeys } from '../../api/queryKeys.ts'
 import { COOK_STATUSES, MAX_NOTES_LENGTH, type CookDetail, type CookStatus, type UpdateCookRequest } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
 import { cookStatusLabel } from '../../i18n/labels.ts'
@@ -41,17 +43,28 @@ export function CookEditForm({ cook }: { cook: CookDetail }) {
     notes: cook.notes ?? '',
   }
 
-  // A block, a payment or a job changed a field the admin had picked a value for: show the new one.
-  const statusMoved = draft.status !== undefined && draft.status.base !== current.status && draft.status.value !== current.status
-  const planMoved = draft.planId !== undefined && draft.planId.base !== current.planId && draft.planId.value !== current.planId
+  const isConflict = update.error instanceof ApiError && update.error.status === 409
+
+  // A block, a payment or a job changed a field the admin had picked a value for: show the new one. A choice made
+  // for the old value is dropped even when the cook became just that: sent again, it would be refused every time.
+  const statusMoved = draft.status !== undefined && draft.status.base !== current.status
+  const planMoved = draft.planId !== undefined && draft.planId.base !== current.planId
   if (statusMoved || planMoved) {
     setDraft((previous) => ({
       ...previous,
       status: statusMoved ? undefined : previous.status,
       planId: planMoved ? undefined : previous.planId,
     }))
-    setMoved({ status: statusMoved, plan: planMoved })
+    // The picked value itself is worth a word only when a save was refused because of it.
+    setMoved((previous) => ({
+      status: previous.status || (statusMoved && (isConflict || draft.status?.value !== current.status)),
+      plan: previous.plan || (planMoved && (isConflict || draft.planId?.value !== current.planId)),
+    }))
   }
+
+  // A refusal (409) reads the card again, and the field that moved then says why nothing was saved.
+  const isRereading = useIsFetching({ queryKey: queryKeys.cook(cook.id) }) > 0
+  const isExplained = isConflict && (isRereading || moved.status || moved.plan)
 
   const status = draft.status?.value ?? current.status
   const planId = draft.planId?.value ?? current.planId
@@ -102,13 +115,11 @@ export function CookEditForm({ cook }: { cook: CookDetail }) {
     })
   }
 
-  const isConflict = update.error instanceof ApiError && update.error.status === 409
-
   return (
     <VStack as="form" gap={4} onSubmit={handleSubmit} aria-label={t('cook.edit.title')}>
       {moved.status && <Banner status="warning" title={t('cook.edit.statusMoved', { status: cookStatusLabel(cook.status) })} />}
       {moved.plan && <Banner status="warning" title={t('cook.edit.planMoved', { plan: cook.planName ?? t('cooks.noPlan') })} />}
-      {update.isError && !isConflict && (
+      {update.isError && !isExplained && (
         <Banner
           status="error"
           title={mutationErrorTitle(update.error, t('cook.edit.invalid'), t('cook.edit.failed'))}
