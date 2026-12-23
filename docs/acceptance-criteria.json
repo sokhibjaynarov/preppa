@@ -334,6 +334,12 @@
     ]
   },
   {
+    "beginning": "Deploy paytida sekin so'rov ochiq qolsa ham, javobi kelmagan Telegram xabarlari",
+    "tests": [
+      "SlowRequestAtStopTests.MessagesOnTheirWay_AreGivenBack_WhileTheSlowRequestIsStillOpen"
+    ]
+  },
+  {
     "beginning": "Yopilgan menyudagi to'langan (to'liq yoki qisman) buyurtma bekor qilinsa yoki to",
     "tests": [
       "AfterCloseTests.CookCancelsPaidClosedOrder_WhatWasPaidIsRefunded_CustomerToldTheAmount",

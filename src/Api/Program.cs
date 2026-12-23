@@ -39,6 +39,11 @@ if (Preppa.Api.Cli.Cli.Handles(args))
 
 var builder = WebApplication.CreateBuilder(args);
 
+// A deploy gives the process ten seconds (Docker), and the web server waits for every open request, a photo over a slow
+// line too. One after another, the workers would begin to stop only after it: at the kill, messages on their way would
+// stay with the dead process for the whole lease and Hangfire's locks would be left behind.
+builder.Services.Configure<HostOptions>(options => options.ServicesStopConcurrently = true);
+
 // Errors go to Sentry when Sentry:Dsn is set (env Sentry__Dsn); without a DSN the SDK stays off.
 builder.WebHost.UseSentry(options =>
 {

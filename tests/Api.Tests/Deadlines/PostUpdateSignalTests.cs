@@ -1,7 +1,6 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
 using Preppa.Api.Deadlines;
 using Preppa.Api.Tests.Customers;
 using Preppa.Domain.Menus;
@@ -53,17 +52,8 @@ public sealed class PostUpdateSignalTests(ApiPostgresFixture fixture)
     /// <summary>A host with bot workers, a one-hour update interval and a fresh database in the shared container.</summary>
     private async Task<ApiFactory> IsolatedHostAsync()
     {
-        var name = "signal_" + Guid.NewGuid().ToString("N")[..12];
-        await using (var connection = new NpgsqlConnection(fixture.ConnectionString))
-        {
-            await connection.OpenAsync(Ct);
-            await using var create = new NpgsqlCommand($"CREATE DATABASE {name} TEMPLATE template0 ENCODING 'UTF8' LOCALE_PROVIDER icu ICU_LOCALE 'und'", connection);
-            await create.ExecuteNonQueryAsync(Ct);
-        }
-
-        var connectionString = new NpgsqlConnectionStringBuilder(fixture.ConnectionString) { Database = name }.ConnectionString;
         var host = new ApiFactory(
-            connectionString,
+            await fixture.CreateDatabaseAsync("signal", Ct),
             new Dictionary<string, string?>
             {
                 ["Database:ApplyMigrationsOnStartup"] = "true",

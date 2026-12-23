@@ -36,6 +36,7 @@ More rules, by area: `src/Infrastructure/Orders/CLAUDE.md` (orders and money: re
 - `nightly-backup` 22:30 UTC (03:30 Tashkent; does nothing without `Backup:AgeRecipient`). `cleanup-expired-links` 23:00 UTC (04:00 Tashkent). `cleanup-bot-history` 23:15 UTC (04:15 Tashkent): finished outbox rows older than 30 days without `alert_key`, `bot_errors` older than 90, `telegram_updates` older than 7. `purge-expired-receipts` 23:30 UTC (04:30 Tashkent): receipts past 90 days.
 - `trial-and-due-checks` 04:00 UTC (09:00 Tashkent): trial reminder, `owner.trial_ended`, `past_due`, overdue alerts, `churned` (step 11); a cook whose check fails does not stop the others (`CookChecksFailedException`).
 - Hangfire's shortest recurring interval is 1 minute, so UpdateMenuPosts is a `BackgroundService`.
+- Hosted services stop at the same time (`ServicesStopConcurrently` in `Program.cs`), not one after another behind the web server, which waits for every open request while Docker kills after 10 s (`SlowRequestAtStopTests`): `StopAsync` of one must not need another. A test host of its own takes its database from `ApiPostgresFixture.CreateDatabaseAsync`.
 - The Hangfire dashboard is an endpoint with `.AllowAnonymous()` (`MapOwnerHangfireDashboard`): the bearer fallback policy would refuse a browser page that carries only the dashboard cookie; the cookie filter is its only gate.
 
 # Menus and sets

@@ -28,16 +28,10 @@ public sealed class IsolatedApi(ApiPostgresFixture fixture) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        var name = "isolated_" + Guid.NewGuid().ToString("N")[..12];
-        await using (var connection = new NpgsqlConnection(fixture.ConnectionString))
+        _connectionString = new NpgsqlConnectionStringBuilder(await fixture.CreateDatabaseAsync("isolated", CancellationToken.None))
         {
-            await connection.OpenAsync();
-            await using var create = new NpgsqlCommand(
-                $"CREATE DATABASE {name} TEMPLATE template0 ENCODING 'UTF8' LOCALE_PROVIDER icu ICU_LOCALE 'und'", connection);
-            await create.ExecuteNonQueryAsync();
-        }
-
-        _connectionString = new NpgsqlConnectionStringBuilder(fixture.ConnectionString) { Database = name, MaxPoolSize = PoolSize }.ConnectionString;
+            MaxPoolSize = PoolSize,
+        }.ConnectionString;
         _factory = new ApiFactory(_connectionString, new Dictionary<string, string?> { ["Database:ApplyMigrationsOnStartup"] = "true" });
         _ = _factory.Services; // starts the host: the migrations run here
     }
