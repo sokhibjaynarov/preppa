@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Preppa.Api.Cooks;
 using Preppa.Api.Customers;
 using Preppa.Api.Deadlines;
 using Preppa.Api.Tests.Receipts;
@@ -82,6 +83,53 @@ public sealed class CustomerForgetRaceTests(ApiPostgresFixture fixture)
         Assert.Equal((byPhone.UserId, "Bahrom aka", person.Phone, false), await OwnerOfAsync(Services, byPhone.CookCustomerId));
         Assert.Empty(await PersonalDataScan.FindAsync(
             Services, person.Values, new Dictionary<string, string> { ["users"] = $"id = {byPhone.UserId}" })); // the neighbour's own record
+    }
+
+    /// <summary>
+    /// An order of yesterday that nobody marked does not hold the erasure back. Whoever marks it in that moment waits for the
+    /// erasure, and then there is nobody to write to.
+    /// </summary>
+    [Theory]
+    [InlineData("delivery")]
+    [InlineData("pickup")]
+    public async Task AnOldOrderMarkedMeanwhile_TellsNobody(string fulfillment)
+    {
+        var person = ForgetPerson.New();
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        await CustomerApi.SetTermsAsync(Services, world.Cook.CookId, terms => { terms.PickupEnabled = true; terms.PickupText = "Amir Temur 12"; });
+        var (client, _, profileId) = await person.EnterAsync(fixture, world.Cook);
+        await person.UseTheBotAsync(fixture, world.Cook, client);
+        using var panel = CookClient(fixture, world.Cook);
+        var (menuId, itemId) = await ForgetPerson.YesterdaysMenuAsync(Services, world);
+        using var placed = await panel.PostAsJsonAsync($"/api/cook/menus/{menuId}/orders", new
+        {
+            clientRequestId = Guid.NewGuid(),
+            cookCustomerId = profileId,
+            addressId = fulfillment == "delivery" ? world.AddressId : (long?)null,
+            fulfillment,
+            items = new[] { new { menuItemId = itemId, qty = 1 } },
+            paymentMethod = "cash",
+        }, Ct);
+        var order = (await CustomerApi.ReadAsync<PlacedOrderResponse>(Services, placed)).Order;
+        await person.PayAsync(panel, profileId, order.Total);
+        using var courier = fulfillment == "delivery" ? await ForgetPerson.CourierAsync(fixture, world, menuId, world.AddressId) : null;
+        await Outbox.DrainedAsync(Services, person.TelegramId);
+
+        await using var held = await HeldTransaction.BeginAsync(Services, db => db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM outbox_messages WHERE chat_id = {person.TelegramId} FOR UPDATE", Ct));
+        var erasing = PostAsync(client);
+        await held.WaitUntilBlockingAsync(erasing);
+        var marking = courier is null
+            ? panel.PostAsJsonAsync($"/api/cook/orders/{order.Id}/ready", new { }, Ct)
+            : courier.PostAsJsonAsync("/api/courier/deliver", new { orderIds = new[] { order.Id } }, Ct);
+        await held.WaitUntilAllWaitAsync(erasing, marking);
+        await held.CommitAsync();
+
+        using var erased = await erasing;
+        await HttpAssert.StatusAsync(erased, HttpStatusCode.NoContent);
+        await ForgetPerson.OkAsync(marking);
+        Assert.Equal(0, await WithDbAsync(Services, db => db.OutboxMessages.CountAsync(message => message.ChatId == person.TelegramId, Ct)));
+        client.Dispose();
     }
 
     /// <summary>The order has begun and waits for its portions: the erasure waits for the order, sees it and stops.</summary>

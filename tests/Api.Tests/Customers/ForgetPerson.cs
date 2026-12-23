@@ -162,11 +162,7 @@ internal sealed record ForgetPerson(string Tag, long TelegramId, string Phone, d
         scope.ServiceProvider.GetRequiredService<CookTenant>().SetCook(world.Cook.CookId);
         var db = scope.ServiceProvider.GetRequiredService<PreppaDbContext>();
         var address = await db.Orders.Where(order => order.Id == orderId).Select(order => order.AddressId!.Value).SingleAsync(Ct);
-        var link = await scope.ServiceProvider.GetRequiredService<CourierLinks>()
-            .CreateAsync(world.MenuId, [address], "Jasur", world.Cook.OwnerUserId, Ct);
-        Assert.Null(link.Error);
-
-        using var courier = CourierWorld.Client(fixture, link.Link!.Token);
+        using var courier = await CourierAsync(fixture, world, world.MenuId, address);
         await OkAsync(courier.PostAsJsonAsync("/api/courier/depart", new { }, Ct));
         if (cash is long amount)
         {
@@ -176,6 +172,16 @@ internal sealed record ForgetPerson(string Tag, long TelegramId, string Phone, d
         }
 
         await OkAsync(courier.PostAsJsonAsync("/api/courier/deliver", new { orderIds = new[] { orderId } }, Ct));
+    }
+
+    /// <summary>The page of a courier who has a closed menu's orders for one address.</summary>
+    public static async Task<HttpClient> CourierAsync(ApiPostgresFixture fixture, CustomerWorld world, long menuId, long addressId)
+    {
+        await using var scope = fixture.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<CookTenant>().SetCook(world.Cook.CookId);
+        var link = await scope.ServiceProvider.GetRequiredService<CourierLinks>().CreateAsync(menuId, [addressId], "Jasur", world.Cook.OwnerUserId, Ct);
+        Assert.Null(link.Error);
+        return CourierWorld.Client(fixture, link.Link!.Token);
     }
 
     /// <summary>The menu's orders are delivered, as the courier's list leaves them.</summary>

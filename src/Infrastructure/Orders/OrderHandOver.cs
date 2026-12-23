@@ -24,6 +24,7 @@ public sealed class OrderHandOver(PreppaDbContext db, TimeProvider clock)
     {
         var cookId = OrderLocks.CookId(db);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await OrderLocks.LockCustomerOfAsync(db, orderId, cancellationToken);
         var menuId = await db.Orders.Where(order => order.Id == orderId).Select(order => (long?)order.MenuId).FirstOrDefaultAsync(cancellationToken);
         if (menuId is null)
         {

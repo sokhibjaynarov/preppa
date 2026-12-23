@@ -758,7 +758,8 @@
     "tests": [
       "CustomerForgetRaceTests.WhatIsSentWhileTheDataIsErased_LandsOnNobody",
       "CustomerForgetRaceTests.AnOrderBeingPlaced_IsSeen",
-      "CustomerForgetRaceTests.AProfileBeingMerged_IsErasedToo"
+      "CustomerForgetRaceTests.AProfileBeingMerged_IsErasedToo",
+      "CustomerForgetRaceTests.AnOldOrderMarkedMeanwhile_TellsNobody"
     ]
   },
   {
