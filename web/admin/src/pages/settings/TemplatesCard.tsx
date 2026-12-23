@@ -157,7 +157,7 @@ function TemplateDialog({ template, onClose }: { template: MessageTemplate; onCl
             status={errorStatus(errors.text)}
             width="100%"
           />
-          <HStack gap={2} hAlign="end">
+          <HStack gap={2} hAlign="end" wrap="wrap">
             {canReset && <Button label={t('templates.reset')} variant="secondary" onClick={() => setConfirmingReset(true)} />}
             <Button label={t('common.close')} variant="ghost" onClick={onClose} />
             <Button type="submit" label={t('templates.save')} variant="primary" isLoading={save.isPending} />
