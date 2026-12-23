@@ -81,6 +81,32 @@ describe('Egasini bo‘shatish', () => {
     expect(dialog.getByRole('button', { name: t('cook.release.submit') })).not.toHaveAttribute('aria-disabled', 'true')
   })
 
+  it('a cook that has no owner any more is not released again: the dialog says so and the card is read again', async () => {
+    let detail = owned
+    mockApi(
+      routes(() => detail, [
+        {
+          method: 'POST',
+          path: '/api/admin/cooks/9/release-owner',
+          respond: () => {
+            // The first try went through and its answer was lost.
+            detail = cookDetail({ ...owned, hasOwner: false, telegramUsername: null, telegramLink: null })
+            return json({ title: 'cook_has_no_owner', status: 409 }, 409)
+          },
+        },
+      ]),
+    )
+    renderApp('/cooks/9', 'owner')
+
+    fireEvent.click(await screen.findByRole('button', { name: t('cook.release.button') }))
+    const dialog = within(await screen.findByRole('dialog'))
+    fireEvent.change(dialog.getByLabelText(new RegExp(t('cook.reason'))), { target: { value: 'Ixlos boshqa oshpazga o‘tadi' } })
+    fireEvent.click(dialog.getByRole('button', { name: t('cook.release.submit') }))
+
+    expect(await dialog.findByText(t('cook.release.already'))).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: t('cook.handover.title') })).toBeInTheDocument()
+  })
+
   it('support does not get the button, and an ownerless cook has none either', async () => {
     mockApi(routes(() => owned))
     const support = renderApp('/cooks/9', 'support')

@@ -17,6 +17,7 @@ public sealed record BroadcastRequest(string? Text, string? Audience);
 
 public sealed record BroadcastSaved(long Id, int RecipientCount);
 
+/// <param name="RecipientCount">A draft's is counted now (whom a send would reach), a sent one's is the number its send went to.</param>
 /// <param name="Tested">The current text was sent to the owner as a test: "send" is allowed.</param>
 /// <param name="Sent">Messages Telegram took, <c>Failed</c> those it refused for good, <c>Pending</c> those still in the outbox.</param>
 public sealed record BroadcastDto(
@@ -67,7 +68,8 @@ public static class BroadcastEndpoints
         return endpoints;
     }
 
-    private static async Task<Ok<List<BroadcastDto>>> ListAsync(PreppaDbContext db, PlatformBot platformBot, CancellationToken cancellationToken)
+    private static async Task<Ok<List<BroadcastDto>>> ListAsync(
+        PreppaDbContext db, Broadcasts broadcasts, PlatformBot platformBot, CancellationToken cancellationToken)
     {
         var rows = await db.Broadcasts.AsNoTracking().OrderByDescending(row => row.Id).Take(PageSize).ToListAsync(cancellationToken);
         var botId = platformBot.Id;
@@ -85,6 +87,13 @@ public static class BroadcastEndpoints
                     Pending = group.Count(message => message.SentAt == null && message.FailedAt == null),
                 })
                 .ToListAsync(cancellationToken)).ToDictionary(row => row.Key, row => (row.Sent, row.Failed, row.Pending));
+
+        // Cooks join, leave and pay after a draft was saved: its stored number says whom it would have reached that day.
+        var draftRecipients = new Dictionary<BroadcastAudience, int>();
+        foreach (var audience in rows.Where(row => row.Status == BroadcastStatus.Draft).Select(row => ReadAudience(row.Audience)).Distinct())
+        {
+            draftRecipients[audience] = (await broadcasts.RecipientsAsync(audience, cancellationToken)).Count;
+        }
 
         var items = new List<BroadcastDto>();
         foreach (var row in rows)
@@ -107,7 +116,8 @@ public static class BroadcastEndpoints
                 status = BroadcastStatus.Sent;
             }
 
-            items.Add(ToDto(row, status, sent, failed, pending));
+            var recipients = status == BroadcastStatus.Draft ? draftRecipients[ReadAudience(row.Audience)] : row.RecipientCount;
+            items.Add(ToDto(row, status, recipients, sent, failed, pending));
         }
 
         return TypedResults.Ok(items);
@@ -331,12 +341,12 @@ public static class BroadcastEndpoints
         return await db.AdminUsers.AsNoTracking().Where(row => row.UserId == userId).Select(row => row.Id).SingleAsync(cancellationToken);
     }
 
-    private static BroadcastDto ToDto(Broadcast row, BroadcastStatus status, int sent, int failed, int pending) => new(
+    private static BroadcastDto ToDto(Broadcast row, BroadcastStatus status, int recipients, int sent, int failed, int pending) => new(
         row.Id,
         row.Text,
         ReadAudience(row.Audience),
         status,
-        row.RecipientCount,
+        recipients,
         row.TestedTextHash == Broadcasts.HashText(row.Text),
         row.TestedAt,
         row.CreatedAt,

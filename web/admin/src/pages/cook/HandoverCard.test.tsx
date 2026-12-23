@@ -64,7 +64,7 @@ describe('HandoverCard', () => {
 
     expect(await screen.findByRole('button', { name: t('cook.handover.button') })).toBeInTheDocument()
     const region = await card()
-    expect(region.getByText(t('cook.handover.description'))).toBeInTheDocument()
+    expect(await region.findByText(t('cook.handover.description'))).toBeInTheDocument()
     fireEvent.change(region.getByLabelText(t('cook.handover.phone')), { target: { value: '90 123 45 67' } })
     fireEvent.click(region.getByRole('button', { name: t('cook.handover.create') }))
 
@@ -119,10 +119,48 @@ describe('HandoverCard', () => {
     renderApp('/cooks/77', 'owner')
 
     const region = await card()
-    fireEvent.change(region.getByLabelText(t('cook.handover.phone')), { target: { value: '12' } })
+    fireEvent.change(await region.findByLabelText(t('cook.handover.phone')), { target: { value: '12' } })
     fireEvent.click(region.getByRole('button', { name: t('cook.handover.create') }))
 
     expect(await region.findByText(t('cook.handover.phoneInvalid'))).toBeInTheDocument()
+  })
+
+  it('a state that did not load is said in the card; the header leads to the retry, the retry to the phone field', async () => {
+    let isDown = true
+    mockApi(
+      routes(ownerless, () => none, [
+        { path: '/api/admin/cooks/77/handover', respond: () => (isDown ? json(null, 500) : json(none)) },
+      ]),
+    )
+    renderApp('/cooks/77', 'owner')
+
+    const region = await card()
+    expect(await region.findByText(t('common.loadError'))).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: t('cook.handover.button') }))
+    expect(region.getByRole('button', { name: t('common.retry') })).toHaveFocus()
+
+    // Still down: the retry stays where the hand is.
+    fireEvent.click(region.getByRole('button', { name: t('common.retry') }))
+    await waitFor(() => expect(region.getByRole('button', { name: t('common.retry') })).toHaveFocus())
+
+    isDown = false
+    fireEvent.click(region.getByRole('button', { name: t('common.retry') }))
+    await waitFor(() => expect(region.getByLabelText(t('cook.handover.phone'))).toHaveFocus())
+    expect(region.queryByText(t('common.loadError'))).not.toBeInTheDocument()
+  })
+
+  it('a cook with an owner says nothing about a state that did not load', async () => {
+    const { calls } = mockApi(
+      routes(cookDetail({ ...ownerless, hasOwner: true }), () => none, [
+        { path: '/api/admin/cooks/77/handover', respond: () => json(null, 500) },
+      ]),
+    )
+    renderApp('/cooks/77', 'owner')
+
+    await screen.findByRole('heading', { level: 1, name: 'Ixlos food' })
+    await waitFor(() => expect(calls.some((call) => call.url.endsWith('/handover'))).toBe(true))
+    expect(screen.queryByText(t('common.loadError'))).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: t('cook.handover.title') })).not.toBeInTheDocument()
   })
 
   it('support sees the state but cannot create a link', async () => {
@@ -130,18 +168,38 @@ describe('HandoverCard', () => {
     renderApp('/cooks/77', 'support')
 
     const region = await card()
-    expect(region.getByText(t('cook.handover.description'))).toBeInTheDocument()
+    expect(await region.findByText(t('cook.handover.description'))).toBeInTheDocument()
     expect(region.queryByRole('button', { name: t('cook.handover.create') })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: t('cook.handover.button') })).not.toBeInTheDocument()
   })
 
+  const taken = cookDetail({ ...ownerless, hasOwner: true, phone: '+998 ** *** 12 34', telegramUsername: 'dilnoza_k', botUsername: 'dilnoza_food_bot' })
+  const used: HandoverState = { ...open, state: 'used', usedAt: '2026-12-11T04:14:00Z', usedByName: 'Dilnoza', usedByUsername: 'dilnoza_k' }
+  const entry = (id: number, action: string, actorName: string): AuditEntry => ({
+    id, createdAt: '2026-12-10T14:38:00Z', actorType: 'owner', actorName, courierName: null, cookId: 77, cookName: 'Ixlos food',
+    impersonating: false, action, entity: null, entityId: null, reason: null, before: null, after: null,
+  })
+
+  it('a history that did not load is said under its title, with a retry', async () => {
+    let isDown = true
+    mockApi(
+      routes(taken, () => used, [
+        {
+          path: '/api/admin/audit',
+          respond: () => (isDown ? json(null, 500) : json({ items: [entry(2, 'cook.handover_accepted', 'Dilnoza')], total: 1 })),
+        },
+      ]),
+    )
+    renderApp('/cooks/77', 'owner')
+
+    const history = within(await screen.findByRole('region', { name: t('cook.handover.history') }))
+    expect(await history.findByText(t('common.loadError'))).toBeInTheDocument()
+    isDown = false
+    fireEvent.click(history.getByRole('button', { name: t('common.retry') }))
+    expect(await history.findByText(new RegExp(t('audit.action.cook.handover_accepted')))).toBeInTheDocument()
+  })
+
   it('a handed-over cook shows owner, time, who handed it over, the bot and the history', async () => {
-    const taken = cookDetail({ ...ownerless, hasOwner: true, phone: '+998 ** *** 12 34', telegramUsername: 'dilnoza_k', botUsername: 'dilnoza_food_bot' })
-    const used: HandoverState = { ...open, state: 'used', usedAt: '2026-12-11T04:14:00Z', usedByName: 'Dilnoza', usedByUsername: 'dilnoza_k' }
-    const entry = (id: number, action: string, actorName: string): AuditEntry => ({
-      id, createdAt: '2026-12-10T14:38:00Z', actorType: 'owner', actorName, courierName: null, cookId: 77, cookName: 'Ixlos food',
-      impersonating: false, action, entity: null, entityId: null, reason: null, before: null, after: null,
-    })
     mockApi(
       routes(taken, () => used, [
         { path: '/api/admin/audit', respond: () => json({ items: [entry(2, 'cook.handover_accepted', 'Dilnoza'), entry(1, 'cook.handover_created', 'Sokhib')], total: 2 }) },

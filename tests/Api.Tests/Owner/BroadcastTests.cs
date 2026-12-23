@@ -304,6 +304,25 @@ public sealed class BroadcastTests(ApiPostgresFixture fixture) : IAsyncLifetime
         });
     }
 
+    /// <summary>The panel's last question before a send names the draft's number in the list, so it is counted when the list is read.</summary>
+    [Fact]
+    public async Task List_CountsADraftsRecipientsNow_AndKeepsTheNumberOfASentOne()
+    {
+        var first = await CookAsync();
+        Scope.OnlyCookIds = [first.CookId];
+        var (client, _) = await OwnerAsync();
+        var draft = await CreateAsync(client, "Qoralama");
+        var sent = await CreateAsync(client, "Yuborilgan");
+        (await client.PostAsync($"/api/admin/broadcasts/{sent}/test", null, Ct)).EnsureSuccessStatusCode();
+        (await client.PostAsync($"/api/admin/broadcasts/{sent}/send", null, Ct)).EnsureSuccessStatusCode();
+
+        var second = await CookAsync();
+        Scope.OnlyCookIds = [first.CookId, second.CookId];
+
+        Assert.Equal(2, (await ItemAsync(client, draft))["recipientCount"]!.GetValue<int>());
+        Assert.Equal(1, (await ItemAsync(client, sent))["recipientCount"]!.GetValue<int>());
+    }
+
     [Fact]
     public async Task Update_OnlyDraft_And_Unknown404()
     {

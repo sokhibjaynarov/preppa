@@ -10,10 +10,21 @@ type Props = {
   onClose: () => void
 }
 
-/** Releasing waits until the cook's unpaid invoices are closed (409 `open_invoices`): the owner is told where. */
-function openInvoices(error: unknown): string | undefined {
-  if (!(error instanceof ApiError) || error.title !== 'open_invoices') return undefined
-  return t('cook.release.openInvoices', { count: error.count ?? 1 })
+type Mode = Props['mode']
+
+/** The card already shows what the action was to do: a first try went through without an answer, or someone else did it. */
+function isDone(cook: CookDetail, mode: Mode): boolean {
+  if (mode === 'release') return !cook.hasOwner
+  return (cook.status === 'suspended') === (mode === 'block')
+}
+
+/** The failures that say more than "try again later". */
+function refusal(error: unknown, cook: CookDetail, mode: Mode): string | undefined {
+  // Releasing waits until the cook's unpaid invoices are closed: the owner is told where.
+  if (error instanceof ApiError && error.title === 'open_invoices') return t('cook.release.openInvoices', { count: error.count ?? 1 })
+  // The server says "done already" in its own way for each action: 400 with `errors.status`, 409 for a release.
+  const isRefusedAsDone = error instanceof ApiError && (error.fieldErrors.status !== undefined || error.title === 'cook_has_no_owner')
+  return isRefusedAsDone || isDone(cook, mode) ? t(`cook.${mode}.already`) : undefined
 }
 
 /** Owner only: blocking, unblocking and "Egasini bo'shatish", each with a reason. */
@@ -30,7 +41,7 @@ export function BlockDialog({ cook, mode, onClose }: Props) {
       submitLabel={t(`cook.${mode}.submit`)}
       variant={mode === 'unblock' ? 'primary' : 'destructive'}
       mutation={mode === 'block' ? block : mode === 'unblock' ? unblock : release}
-      refusal={openInvoices}
+      refusal={(error) => refusal(error, cook, mode)}
       onClose={onClose}
     />
   )

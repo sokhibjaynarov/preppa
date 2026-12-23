@@ -25,7 +25,7 @@ type Props = {
   submitLabel: string
   variant?: 'primary' | 'destructive'
   mutation: ReasonMutation
-  /** The banner of a refusal that has words of its own (a 409); undefined: the usual ones. */
+  /** The banner of a failure that has words of its own (a 409, "done already"); undefined: the usual ones. */
   refusal?: (error: unknown) => string | undefined
   onDone?: () => void
   onClose: () => void
@@ -70,7 +70,12 @@ export function ReasonDialog({
             status="error"
             title={
               refusal?.(mutation.error) ??
-              mutationErrorTitle(mutation.error, t('cook.reason.invalid'), t('cook.action.failed'))
+              // A 400 is about the reason only when it says so.
+              mutationErrorTitle(
+                mutation.error,
+                errors.reason === undefined ? t('cook.action.failed') : t('cook.reason.invalid'),
+                t('cook.action.failed'),
+              )
             }
           />
         )}

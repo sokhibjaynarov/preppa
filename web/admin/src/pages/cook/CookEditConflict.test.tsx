@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import type { CookDetail } from '../../api/types.ts'
+import type { CookDetail, UpdateCookRequest } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
 import { cookDetail, plans } from '../../test/fixtures.ts'
 import { json, mockApi, renderApp, type ApiRoute } from '../../test/renderApp.tsx'
@@ -24,6 +24,31 @@ const statusField = (within_: HTMLElement) => within(within_).getByRole('combobo
 async function pickStatus(label: string) {
   fireEvent.click(statusField(await form()))
   fireEvent.click(await screen.findByRole('option', { name: label }))
+}
+
+async function pickPlan(label: string) {
+  fireEvent.click(within(await form()).getByRole('combobox', { name: new RegExp(t('cook.edit.plan')) }))
+  fireEvent.click(await screen.findByRole('option', { name: label }))
+}
+
+const save = async () => fireEvent.click(within(await form()).getByRole('button', { name: t('cook.edit.save') }))
+
+/** The save as the server checks it: refused while the form expects another status or plan than the cook has. */
+function checkedSave(server: { cook: CookDetail }): ApiRoute {
+  return {
+    method: 'PUT',
+    path: '/api/admin/cooks/5',
+    respond: ({ body }) => {
+      const request = body as UpdateCookRequest
+      if (request.expectedStatus !== undefined && request.expectedStatus !== server.cook.status) {
+        return json({ title: 'status_changed', status: 409 }, 409)
+      }
+      if (request.expectedPlanId !== undefined && request.expectedPlanId !== server.cook.planId) {
+        return json({ title: 'plan_changed', status: 409 }, 409)
+      }
+      return json((server.cook = { ...server.cook, notes: request.notes ?? server.cook.notes }))
+    },
+  }
 }
 
 describe('cook edit after the cook changed elsewhere', () => {
@@ -73,6 +98,83 @@ describe('cook edit after the cook changed elsewhere', () => {
       expectedStatus: 'active',
       notes: 'Yozilgan izoh',
     })
+  })
+
+  it.each([
+    {
+      field: 'status',
+      pick: () => pickStatus(t('status.active')),
+      // A payment made the cook active after the form was read.
+      changed: cookDetail({ status: 'active' }),
+      words: t('cook.edit.statusMoved', { status: t('status.active') }),
+    },
+    {
+      field: 'plan',
+      pick: () => pickPlan('Pro'),
+      changed: cookDetail({ planId: 2, planName: 'Pro' }),
+      words: t('cook.edit.planMoved', { plan: 'Pro' }),
+    },
+  ])('a save refused because the cook already has the picked $field says so, and the next one goes through', async ({ pick, changed, words }) => {
+    let server: { cook: CookDetail } | undefined
+    const { calls } = setup(cookDetail(), (shared) => {
+      server = shared
+      return [checkedSave(shared)]
+    })
+    await pick()
+    fireEvent.change(notes(await form()), { target: { value: 'Muhim izoh' } })
+    server!.cook = changed
+    await save()
+
+    // Nothing was saved, and the form says why.
+    expect(await screen.findByText(words)).toBeInTheDocument()
+    expect(notes(await form())).toHaveValue('Muhim izoh')
+    await save()
+
+    expect(await screen.findByText(t('cook.edit.saved'))).toBeInTheDocument()
+    expect(calls.filter((call) => call.method === 'PUT').at(-1)?.body).toEqual({ notes: 'Muhim izoh' })
+    expect(server!.cook.notes).toBe('Muhim izoh')
+  })
+
+  it('a picked status that the cook got in the meantime is not sent any more', async () => {
+    const { calls } = setup(cookDetail({ status: 'active' }), (server) => [
+      { method: 'POST', path: '/api/admin/cooks/5/block', respond: () => json((server.cook = { ...server.cook, status: 'suspended' })) },
+      checkedSave(server),
+    ])
+    await pickStatus(t('status.suspended'))
+    fireEvent.change(notes(await form()), { target: { value: 'Muhim izoh' } })
+    fireEvent.click(screen.getByRole('button', { name: t('cook.block') }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByRole('textbox', { name: new RegExp(t('cook.reason')) }), { target: { value: 'sabab' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: t('cook.block.submit') }))
+    await screen.findByRole('button', { name: t('cook.unblock') })
+
+    // It is what the admin wanted: there is nothing to say.
+    expect(screen.queryByText(t('cook.edit.statusMoved', { status: t('status.suspended') }))).not.toBeInTheDocument()
+    await save()
+
+    await waitFor(() => expect(calls.filter((call) => call.method === 'PUT').map((call) => call.body)).toEqual([{ notes: 'Muhim izoh' }]))
+    expect(await screen.findByText(t('cook.edit.saved'))).toBeInTheDocument()
+  })
+
+  it('a refused save is told also when the card could not be read again', async () => {
+    let isReadable = true
+    const { calls } = setup(cookDetail(), (server) => [
+      {
+        method: 'PUT',
+        path: '/api/admin/cooks/5',
+        respond: () => {
+          isReadable = false
+          server.cook = cookDetail({ status: 'active' })
+          return json({ title: 'status_changed', status: 409 }, 409)
+        },
+      },
+      { path: '/api/admin/cooks/5', respond: () => (isReadable ? json(server.cook) : json({}, 500)) },
+    ])
+    await pickStatus(t('status.past_due'))
+    await save()
+
+    expect(await screen.findByText(t('cook.edit.failed'))).toBeInTheDocument()
+    expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(1)
   })
 
   it('sends the plan with the plan it replaced, and counts the plans’ cooks again', async () => {

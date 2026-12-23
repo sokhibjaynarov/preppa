@@ -59,7 +59,8 @@ describe('Create cook (owner)', () => {
     const post = calls.find((call) => call.method === 'POST' && call.url === '/api/admin/cooks')
     expect(post?.body).toEqual({ name: 'Ixlos food', district: 'Yunusobod' })
     expect(await screen.findByRole('heading', { level: 1, name: 'Ixlos food' })).toBeInTheDocument()
-    expect(screen.getByText(t('cooks.ownerless'))).toBeInTheDocument()
+    // In the header and on the "Topshirish" card.
+    expect(screen.getAllByText(t('cooks.ownerless'))).toHaveLength(2)
     // No trial runs before the handover, so there is none to extend.
     expect(screen.queryByRole('heading', { name: t('cook.trial.title') })).not.toBeInTheDocument()
   })

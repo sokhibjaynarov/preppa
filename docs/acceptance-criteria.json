@@ -1255,7 +1255,8 @@
       "web/admin/src/routing/urlFilters.test.tsx: reads the orders filters from a copied link and ignores unknown values",
       "web/admin/src/routing/urlFilters.test.tsx: writes a changed filter to the URL, and back returns to the previous one",
       "web/admin/src/routing/urlFilters.test.tsx: shows a pickup order as such, and new column headers after a language switch",
-      "AdminPickupOrderTests.PickupOrder_HasItsOwnAddressKind_AndFilter"
+      "AdminPickupOrderTests.PickupOrder_HasItsOwnAddressKind_AndFilter",
+      "web/admin/src/routing/urlFilters.test.tsx: keeps the filters and the page of the bot errors when the admin comes back to Monitoring"
     ]
   },
   {
@@ -1264,7 +1265,8 @@
       "web/admin/src/pages/smallFixes.test.tsx: \"Oshpazga topshirish\" opens the Umumiy tab and its phone field from any tab",
       "web/admin/src/pages/smallFixes.test.tsx: opens it in the composer with its text and audience; a change needs a new test",
       "web/admin/src/pages/smallFixes.test.tsx: the age of a webhook check grows while the page stays open",
-      "web/admin/src/pages/smallFixes.test.tsx: the cook search keeps a space typed between two words"
+      "web/admin/src/pages/smallFixes.test.tsx: the cook search keeps a space typed between two words",
+      "web/admin/src/pages/broadcasts/BroadcastsPage.test.tsx: asks before a draft takes the place of a typed text that is not saved"
     ]
   },
   {

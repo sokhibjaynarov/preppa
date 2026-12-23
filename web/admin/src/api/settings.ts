@@ -97,11 +97,24 @@ export function useTemplates(prefix: string, lang: TemplateLang) {
   })
 }
 
+/** Every list that has the text gets the answer at once: a dialog opened before they are read again must not save the old text back. */
+function useKeepTemplate() {
+  const queryClient = useQueryClient()
+  return (saved: MessageTemplate) => {
+    queryClient.setQueriesData<MessageTemplate[]>({ queryKey: queryKeys.templates }, (items) =>
+      items?.map((item) => (item.key === saved.key && item.lang === saved.lang ? saved : item)),
+    )
+    return saved
+  }
+}
+
 export function useSaveTemplate() {
   const api = useApi()
   const queryClient = useQueryClient()
+  const keep = useKeepTemplate()
   return useMutation({
-    mutationFn: (body: MessageTemplateRequest) => api.request<MessageTemplate>('/api/admin/templates', { method: 'PUT', body }),
+    mutationFn: (body: MessageTemplateRequest) =>
+      api.request<MessageTemplate>('/api/admin/templates', { method: 'PUT', body }).then(keep),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.templates }),
   })
 }
@@ -109,9 +122,10 @@ export function useSaveTemplate() {
 export function useResetTemplate() {
   const api = useApi()
   const queryClient = useQueryClient()
+  const keep = useKeepTemplate()
   return useMutation({
     mutationFn: (body: Pick<MessageTemplateRequest, 'key' | 'lang'>) =>
-      api.request<MessageTemplate>('/api/admin/templates/reset', { method: 'POST', body }),
+      api.request<MessageTemplate>('/api/admin/templates/reset', { method: 'POST', body }).then(keep),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.templates }),
   })
 }

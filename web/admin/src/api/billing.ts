@@ -83,12 +83,16 @@ function usePlansChanged() {
 
 export function useSavePlan() {
   const api = useApi()
+  const queryClient = useQueryClient()
   const onChanged = usePlansChanged()
   return useMutation({
-    mutationFn: ({ id, body }: { id: null; body: CreatePlanRequest } | { id: number; body: UpdatePlanRequest }) =>
-      id === null
-        ? api.request<Plan>('/api/admin/plans', { method: 'POST', body })
-        : api.request<Plan>(`/api/admin/plans/${id}`, { method: 'PUT', body }),
+    mutationFn: async ({ id, body }: { id: null; body: CreatePlanRequest } | { id: number; body: UpdatePlanRequest }) => {
+      if (id === null) return api.request<Plan>('/api/admin/plans', { method: 'POST', body })
+      const saved = await api.request<Plan>(`/api/admin/plans/${id}`, { method: 'PUT', body })
+      // At once, not after the list is read again: the dialog opens from the row, and an old price would be saved back.
+      queryClient.setQueryData<Plan[]>(queryKeys.plans, (plans) => plans?.map((plan) => (plan.id === id ? saved : plan)))
+      return saved
+    },
     onSuccess: onChanged,
   })
 }
