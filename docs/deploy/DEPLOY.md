@@ -446,6 +446,8 @@ Log konteynerniki: har deploy va `.env` o'zgarishi (2.4) uni yangidan boshlaydi.
 sed -i 's/ | tee -a / | tee -p -a /' /opt/preppa/ssh-deploy.sh && grep -c 'tee -p -a' /opt/preppa/ssh-deploy.sh   # 1
 ```
 
+Bu deploy'ni tugma bilan qiling (2.1): bu qator faqat tugma ishga tushiradigan skriptni tuzatadi. Qo'lda (2.2) qilsangiz, faqat `tmux` ichida (yo'q bo'lsa `sudo apt-get install -y tmux`): serverdagi eski `update.sh` terminal yopilsa yarim yo'lda to'xtaydi, 2.1 dagi va'da keyingi relizlardan boshlab amal qiladi.
+
 **Deploy paytida:** PostgreSQL konteyneri yangi sozlamalar bilan qayta yaratiladi, sayt bir necha soniya javob bermasligi mumkin (ma'lumot volume'da, joyida qoladi). Serverdagi `update.sh` bu deploy'da hali eskisi: logda `PostgreSQL did not come up` chiqsa, bazani joriy reliz fayli bilan qo'lda qaytaring (1-bo'limdagi `dc` bilan): `dc up -d --wait postgres`. Keyingi relizlardan boshlab skript buni o'zi qiladi.
 
 Shu reliz production'ga chiqqandan keyin, tartib bilan:
