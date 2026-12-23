@@ -695,7 +695,7 @@ export const en: Record<MessageKey, string> = {
   // Step 17: sets on the customer's menu
   custSetsTitle: 'Sets',
   custSetsHint: 'Several dishes for one price: cheaper than buying them separately.',
-  custSetsOnly: "Today's menu has sets only.",
+  custSetsOnly: 'This menu has sets only.',
   custDishesAlone: 'Single dishes',
   custSavingPill: 'Save {sum} UZS',
   custSetOpen: 'See contents',

@@ -693,7 +693,7 @@ export const uz = {
   // Step 17: sets on the customer's menu
   custSetsTitle: 'Setlar',
   custSetsHint: 'Bir nechta taom bitta narxda: alohida olgandan arzonroq.',
-  custSetsOnly: 'Bugun menyu faqat setlar bilan.',
+  custSetsOnly: 'Bu menyu faqat setlar bilan.',
   custDishesAlone: 'Alohida taomlar',
   custSavingPill: "{sum} so'm tejaysiz",
   custSetOpen: "Tarkibini ko'rish",

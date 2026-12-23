@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../api/client.ts'
 import { customerMenu, customerOrder, home, itPark, me, menuDay, menuDays } from '../test/customerFixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCustomer } from '../test/renderCustomer.tsx'
@@ -76,5 +77,38 @@ describe("the cart's list of addresses (keyboard)", () => {
     await user.keyboard('{Enter}')
     expect(screen.queryByRole('heading', { name: 'Manzilingizni tanlang' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Manzilni almashtirish' })).toHaveFocus()
+  })
+})
+
+describe('the way out of a day that takes no orders (keyboard)', () => {
+  beforeEach(() => window.sessionStorage.clear())
+
+  const tomorrow = customerMenu({ id: 6, date: '2026-12-06' })
+
+  it.each([
+    ['a closed menu', customerMenu({ acceptingOrders: false, status: 'closed' })],
+    [
+      'a menu that is gone',
+      () => {
+        throw new ApiError(404, {})
+      },
+    ],
+  ])('from %s the focus goes to the heading of the day it leads to', async (_, menu) => {
+    const user = userEvent.setup()
+    const { api } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/available': menuDays([menuDay({ id: 6, date: '2026-12-06' })]),
+      'GET /api/customer/menus/5': menu,
+      'GET /api/customer/menus/6': tomorrow,
+    })
+    renderCustomer(api)
+
+    await screen.findByRole('button', { name: "Ertangi menyuga o'tish" })
+    await tabTo(user, "Ertangi menyuga o'tish")
+    await user.keyboard('{Enter}')
+
+    expect(await screen.findByRole('heading', { name: 'Ertangi menyu', level: 1 })).toHaveFocus()
+    await screen.findByRole('heading', { name: 'Plov' })
+    expect(screen.getByRole('heading', { name: 'Ertangi menyu', level: 1 })).toHaveFocus()
   })
 })

@@ -11,6 +11,7 @@ import { Chips } from '../../ui/Chips.tsx'
 import { Hero } from '../../ui/display.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { MenuDayChips } from '../../ui/MenuDayChips.tsx'
+import { useHeadingFallback } from '../../ui/focus.ts'
 import { menuDayLabel } from '../../ui/menuDay.ts'
 import { Button, Loading, Screen, Section, Status } from '../../ui/ui.tsx'
 import { isGone } from '../../ui/helpers.ts'
@@ -213,6 +214,8 @@ type MenuScreenProps = { menuId: number | null; editOrderId?: number; notice?: '
 /** "Ertangi menyuga o'tish": out of a closed or missing menu, to a day still taking orders. */
 function OpenDayButton({ day, today }: { day: CustomerMenuDay; today: string }) {
   const navigation = useCustomerNavigation()
+  // It leaves with its day, and the focus with it: the new day's heading takes that.
+  const block = useHeadingFallback<HTMLDivElement>()
   const label =
     day.date === today
       ? t('custGoToday')
@@ -220,9 +223,11 @@ function OpenDayButton({ day, today }: { day: CustomerMenuDay; today: string }) 
         ? t('custGoTomorrow')
         : t('custGoDay', { date: formatPeriod('day', day.date, day.date) })
   return (
-    <Button variant="primary" onClick={() => navigation.replace({ name: 'menu', menuId: day.id })}>
-      {label}
-    </Button>
+    <div ref={block} className="grid">
+      <Button variant="primary" onClick={() => navigation.replace({ name: 'menu', menuId: day.id })}>
+        {label}
+      </Button>
+    </div>
   )
 }
 

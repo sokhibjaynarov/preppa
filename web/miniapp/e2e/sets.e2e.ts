@@ -217,7 +217,7 @@ for (const width of WIDTHS) {
 
     test('customer: "Faqat set" menu with a set sold out through its dish', async ({ page }) => {
       await openCustomer(page, width, setsMenu)
-      await expect(page.getByText('Bugun menyu faqat setlar bilan.')).toBeVisible()
+      await expect(page.getByText('Bu menyu faqat setlar bilan.')).toBeVisible()
       await expect(page.getByText('Plov tugadi')).toBeVisible()
       await expectLayout(page, 'Mijoz: Faqat set')
       await shoot(page, width, '08-mijoz-menyu-faqat-set')

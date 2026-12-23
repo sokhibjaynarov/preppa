@@ -50,7 +50,7 @@ describe('Setlar (step 17): customer menu', () => {
 
     renderCustomer(api)
 
-    expect(await screen.findByText('Bugun menyu faqat setlar bilan.')).toBeInTheDocument()
+    expect(await screen.findByText('Bu menyu faqat setlar bilan.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Tushlik set' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Alohida taomlar' })).not.toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Kategoriyalar' })).not.toBeInTheDocument()
