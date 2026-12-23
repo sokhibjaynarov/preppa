@@ -17,3 +17,26 @@ body,
     visibility: hidden;
   }
 }
+
+/* The old rows of a list while the new filter's are on their way (PendingRows.tsx); a quick answer changes nothing. */
+.pending-rows {
+  position: relative;
+  min-height: 5rem;
+}
+
+.pending-rows > :first-child {
+  animation: pending-rows 0s 0.3s both;
+}
+
+.pending-rows > :last-child {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+  animation: late-start 0s 0.3s both;
+}
+
+@keyframes pending-rows {
+  to {
+    opacity: 0.4;
+  }
+}

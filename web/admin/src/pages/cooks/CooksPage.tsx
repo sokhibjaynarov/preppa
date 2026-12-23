@@ -10,6 +10,7 @@ import { useCooks, useCreateCookInvite, useExportCooksCsv, usePlans } from '../.
 import type { CookSort, SortDir } from '../../api/types.ts'
 import { useIsOwner } from '../../auth/adminSessionContext.ts'
 import { Page } from '../../components/Page.tsx'
+import { PendingRows } from '../../components/PendingRows.tsx'
 import { QueryView } from '../../components/QueryView.tsx'
 import { t } from '../../i18n/index.ts'
 import { CookFilters } from './CookFilters.tsx'
@@ -72,24 +73,26 @@ export function CooksPage() {
       />
 
       <QueryView query={cooks}>
-        {(data) =>
-          data.items.length === 0 ? (
-            <EmptyState
-              title={t('cooks.empty')}
-              description={t(hasFilters ? 'cooks.emptyFiltered' : 'cooks.emptyAll')}
-              actions={
-                hasFilters ? <Button label={t('cooks.clearFilters')} variant="secondary" onClick={clear} /> : undefined
-              }
-            />
-          ) : (
-            <VStack gap={3}>
-              <Text type="supporting" color="secondary" aria-live="polite">
-                {t('cooks.count', { count: data.items.length })}
-              </Text>
-              <CooksTable items={data.items} sort={query.sort} dir={query.dir} onSortChange={handleSortChange} />
-            </VStack>
-          )
-        }
+        {(data) => (
+          <PendingRows isPending={cooks.isPlaceholderData}>
+            {data.items.length === 0 ? (
+              <EmptyState
+                title={t('cooks.empty')}
+                description={t(hasFilters ? 'cooks.emptyFiltered' : 'cooks.emptyAll')}
+                actions={
+                  hasFilters ? <Button label={t('cooks.clearFilters')} variant="secondary" onClick={clear} /> : undefined
+                }
+              />
+            ) : (
+              <VStack gap={3}>
+                <Text type="supporting" color="secondary" aria-live="polite">
+                  {t('cooks.count', { count: data.items.length })}
+                </Text>
+                <CooksTable items={data.items} sort={query.sort} dir={query.dir} onSortChange={handleSortChange} />
+              </VStack>
+            )}
+          </PendingRows>
+        )}
       </QueryView>
     </Page>
   )
