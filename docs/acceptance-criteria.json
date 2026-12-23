@@ -1443,15 +1443,16 @@
       "web/miniapp/src/customer/privacyPolicy.test.tsx: stands where the phone is asked for and opens outside the Mini App",
       "web/miniapp/src/customer/privacyPolicy.test.tsx: stands in the profile and leads to the page in the language of the app (%s)",
       "web/miniapp/src/customer/privacyPolicy.test.tsx: is nowhere while the landing does not publish the page",
-      "web/landing/tests/unit/legal.test.ts: privacy has the name and the address the Mini App links to"
+      "web/landing/tests/unit/legal.test.ts: both have the names and the addresses that the Mini App and the platform bot link to"
     ]
   },
   {
     "beginning": "`PRIVACY_URL` qo'yilgan bo'lsa, platforma boti telefon so'ragan xabarda (oshpaz",
     "tests": [
-      "PrivacyLinkTests.ThePhone_IsAskedWithTheLinkToThePolicy_InThePersonsLanguage",
+      "PrivacyLinkTests.ThePhone_IsAskedWithTheLinksToThePolicyAndTheTerms_InThePersonsLanguage",
       "PrivacyLinkTests.WhileThePolicyIsNotPublished_ThePhoneIsAskedWithoutALink",
-      "PrivacyLinkTests.AnAddressThatIsNotAPage_StopsTheStart"
+      "PrivacyLinkTests.AnAddressThatIsNotThePage_StopsTheStart",
+      "web/landing/tests/unit/legal.test.ts: both have the names and the addresses that the Mini App and the platform bot link to"
     ]
   },
   {

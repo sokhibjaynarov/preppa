@@ -267,9 +267,18 @@ dig +short TXT <domen>; dig +short TXT _dmarc.<domen>; dig +short MX <domen>; di
 
 1. **GitHub variables:** `PROD_LANDING_LEGAL_OPERATOR` (huquqiy shakl va nom, qo'shtirnoq faqat «»), `PROD_LANDING_LEGAL_TIN` (STIR 9 xona yoki JShShIR 14 xona), `PROD_LANDING_LEGAL_ADDRESS`. `PROD_LANDING_CONTACT_PHONE` yoki `PROD_LANDING_CONTACT_TELEGRAM` ham kerak: biri yetishmasa, build to'xtaydi.
 2. **Yangi `master` build va deploy** (2.1): sahifalar, footer va Mini App'dagi havolalar shu build bilan birga chiqadi. Variable'ni saqlash build'ni boshlamaydi: `master`ga yangi commit kerak.
-3. **Bot:** `https://<LANDING_DOMAIN>/privacy/` brauzerda ochilgach (oldin emas: havola yo'q sahifaga olib borardi), serverdagi `.env`ga `PRIVACY_URL=https://<LANDING_DOMAIN>/privacy/` → 2.4. Endi platforma boti telefon so'ragan xabarda (ro'yxatdan o'tish, topshirish) siyosatga havola beradi, uchala tilda o'z sahifasiga.
+3. **Bot:** `https://<LANDING_DOMAIN>/privacy/` brauzerda ochilgach (oldin emas: havola yo'q sahifaga olib borardi), serverdagi `.env`ga `PRIVACY_URL=https://<LANDING_DOMAIN>/privacy/` → 2.4. Endi platforma boti telefon so'ragan xabarda (ro'yxatdan o'tish, topshirish) siyosatga va oshpazlar uchun shartlarga havola beradi, uchala tilda o'z sahifasiga. Boshqa manzilda (yo'li `/privacy/` emas) API ishga tushmaydi.
 
-Tekshirish: oshpaz bo'lmagan Telegram hisobidan platforma botida `/start` → "Men oshpazman" → ism. Telefon so'ragan xabar oxirida `Maxfiylik siyosati: https://…` turadi va sahifa ochiladi.
+Tekshirish: oshpaz bo'lmagan Telegram hisobidan platforma botida `/start` → "Men oshpazman" → ism. Telefon so'ragan xabar oxirida `Maxfiylik siyosati: https://…` va `Oshpazlar uchun shartlar: https://…` turadi, ikkala sahifa ochiladi.
+
+Yuristga savollar (matnlar bularni ataylab aytmaydi):
+
+1. Mijoz ma'lumotining operatori kim: Preppa, oshpaz yoki ikkalasi.
+2. Rozilik kerakmi, kerak bo'lsa qayerda so'raladi (platforma botida ro'yxatdan o'tish, Mini App'da telefon bosqichi) va qanday qayd etiladi.
+3. Chet eldagi xizmatlar (Telegram, Cloudflare: shifrlangan zaxira va cheklar, Sentry, xarita) va ma'lumotni O'zbekistonda saqlash talabi.
+4. Huquqiy asos, so'rovga javob muddati, shikoyat tartibi, eng kichik yosh.
+5. Oshpaz ketgandan keyin buyurtma va to'lov yozuvlari qancha saqlanadi.
+6. Shartlar: taqiqlangan ishlar, javobgarlik, o'zgartirish tartibi, nizolar, rozilik qanday qayd etiladi, telefon mijozini kiritgan oshpazning majburiyati, oshpazning huquqiy maqomi (YaTT, o'zini o'zi band qilgan).
 
 ## 7. Ulanishlar va xotira
 

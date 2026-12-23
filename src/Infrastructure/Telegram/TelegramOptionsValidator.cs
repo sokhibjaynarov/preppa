@@ -45,4 +45,9 @@ internal static partial class TelegramOptionsValidator
             && uri.Scheme == Uri.UriSchemeHttps
             && string.IsNullOrEmpty(uri.Query)
             && string.IsNullOrEmpty(uri.Fragment));
+
+    /// <summary>The landing's own page: the other languages and the terms are found from its address.</summary>
+    public static bool IsEmptyOrPrivacyPage(string? value) =>
+        string.IsNullOrEmpty(value)
+        || (IsEmptyOrHttpsUrl(value) && new Uri(value).AbsolutePath.TrimEnd('/') == "/privacy");
 }

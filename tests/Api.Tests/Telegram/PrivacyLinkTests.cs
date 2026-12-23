@@ -10,9 +10,10 @@ using static Preppa.Api.Tests.Telegram.TelegramUpdates;
 namespace Preppa.Api.Tests.Telegram;
 
 /// <summary>
-/// SPEC "Landing", "Hujjatlar": once the privacy policy is published (<c>Telegram:PrivacyUrl</c>), the platform bot links to
-/// it where it asks for a phone: in a cook's registration and in the handover of a cook. The shared host has no such
-/// setting, as before the publication. Both hosts' messages leave through the shared host's outbox sender.
+/// SPEC "Landing", "Hujjatlar": once the privacy policy and the terms for cooks are published (<c>Telegram:PrivacyUrl</c>),
+/// the platform bot links to both where it asks for a phone: in a cook's registration and in the handover of a cook. The
+/// shared host has no such setting, as before the publication. Both hosts' messages leave through the shared host's outbox
+/// sender.
 /// </summary>
 public sealed class PrivacyLinkTests(ApiPostgresFixture fixture)
 {
@@ -59,18 +60,22 @@ public sealed class PrivacyLinkTests(ApiPostgresFixture fixture)
     }
 
     [Theory]
-    [InlineData("uz", Language.Uz, "Maxfiylik siyosati: https://preppa.example/privacy/")]
-    [InlineData("ru", Language.Ru, "Политика конфиденциальности: https://preppa.example/ru/privacy/")]
-    [InlineData("en", Language.En, "Privacy policy: https://preppa.example/en/privacy/")]
-    public async Task ThePhone_IsAskedWithTheLinkToThePolicy_InThePersonsLanguage(string code, Language language, string line)
+    [InlineData(
+        "uz", Language.Uz, "Maxfiylik siyosati: https://preppa.example/privacy/\nOshpazlar uchun shartlar: https://preppa.example/terms/")]
+    [InlineData(
+        "ru",
+        Language.Ru,
+        "Политика конфиденциальности: https://preppa.example/ru/privacy/\nУсловия для поваров: https://preppa.example/ru/terms/")]
+    [InlineData("en", Language.En, "Privacy policy: https://preppa.example/en/privacy/\nTerms for cooks: https://preppa.example/en/terms/")]
+    public async Task ThePhone_IsAskedWithTheLinksToThePolicyAndTheTerms_InThePersonsLanguage(string code, Language language, string links)
     {
         await using var published = Published(fixture.ConnectionString);
 
-        Assert.Equal(Standard("platform.ask_phone", language) + "\n\n" + line, await RegistrationQuestionAsync(published, code));
+        Assert.Equal(Standard("platform.ask_phone", language) + "\n\n" + links, await RegistrationQuestionAsync(published, code));
 
         var (welcome, cookName) = await HandoverQuestionAsync(published, code);
         Assert.Equal(
-            Standard("platform.handover_welcome", language).Replace("{name}", cookName, StringComparison.Ordinal) + "\n\n" + line, welcome);
+            Standard("platform.handover_welcome", language).Replace("{name}", cookName, StringComparison.Ordinal) + "\n\n" + links, welcome);
     }
 
     [Fact]
@@ -86,7 +91,9 @@ public sealed class PrivacyLinkTests(ApiPostgresFixture fixture)
     [InlineData("/privacy/")]
     [InlineData("http://preppa.example/privacy/")]
     [InlineData("https://preppa.example/privacy/?from=bot")]
-    public async Task AnAddressThatIsNotAPage_StopsTheStart(string page)
+    [InlineData("https://preppa.example/maxfiylik/")]
+    [InlineData("https://preppa.example/")]
+    public async Task AnAddressThatIsNotThePage_StopsTheStart(string page)
     {
         await using var host = Published(UnreachablePostgres.ConnectionString(), page);
 

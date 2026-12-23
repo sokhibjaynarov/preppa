@@ -917,6 +917,10 @@ public static class DefaultTemplates
             "Tuman nomi 1 dan 64 belgigacha bo'lsin.",
             "Название района должно быть от 1 до 64 символов.",
             "The district name must be 1 to 64 characters."),
+        ["platform.documents"] = new(
+            "Maxfiylik siyosati: {privacy}\nOshpazlar uchun shartlar: {terms}",
+            "Политика конфиденциальности: {privacy}\nУсловия для поваров: {terms}",
+            "Privacy policy: {privacy}\nTerms for cooks: {terms}"),
         ["platform.handover_done"] = new(
             "Tabriklaymiz, {name}! {cook} endi sizniki, sinov davri {trial_days} kun. Endi botingizni yarating: tugmani bosing va Telegram'da tasdiqlang.",
             "Поздравляем, {name}! {cook} теперь ваша кухня, пробный период — {trial_days} дн. Теперь создайте своего бота: нажмите кнопку и подтвердите в Telegram.",
@@ -981,10 +985,6 @@ public static class DefaultTemplates
             "Iltimos, rasm yuboring.",
             "Пожалуйста, отправьте фото.",
             "Please send a photo."),
-        ["platform.privacy_line"] = new(
-            "Maxfiylik siyosati: {url}",
-            "Политика конфиденциальности: {url}",
-            "Privacy policy: {url}"),
         ["platform.register_button"] = new(
             "Men oshpazman",
             "Я повар",

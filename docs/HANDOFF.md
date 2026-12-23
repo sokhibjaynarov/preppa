@@ -27,7 +27,7 @@ Reliz bilan bog'liq hammasi tartib bilan `docs/deploy/DEPLOY.md` 11-bo'limda. Qi
 - [ ] Zaxirani o'z kaliti bilan tiklab sinash va natijani DEPLOY.md 5-bo'limdagi jadvalga yozish (hali biror marta qilinmagan).
 - [ ] Tashqi kuzatuv: alohida bot va uy kompyuterida timer (`docs/deploy/server-setup.md` 6).
 - [ ] WLCM production kalitlari va server IP'sining whitelist'i **2027-01-01 03:00 (Toshkent)**gacha: shu kechada birinchi oylik hisob-fakturalar chiqadi.
-- [ ] Maxfiylik siyosati va shartlar loyihasini yurist bilan o'qish, keyin `PROD_LANDING_LEGAL_OPERATOR`, `_TIN`, `_ADDRESS` (shusiz sahifalar chiqmaydi). Sahifalar chiqqach serverdagi `.env`ga `PRIVACY_URL` (DEPLOY.md 6.2): platforma boti telefon so'raganda havola beradi.
+- [ ] Maxfiylik siyosati va shartlar loyihasini yurist bilan o'qish (savollar DEPLOY.md 6.2 oxirida), keyin `PROD_LANDING_LEGAL_OPERATOR`, `_TIN`, `_ADDRESS` (shusiz sahifalar chiqmaydi). Sahifalar chiqqach serverdagi `.env`ga `PRIVACY_URL` (DEPLOY.md 6.2): platforma boti telefon so'raganda ikkalasiga havola beradi.
 - [ ] GitHub: `master` va `staging`ni himoyalash va secret scanning (qanday: `docs/deploy/server-setup.md` 5.6). Repo yopilsa branch qoidalari faqat GitHub Pro bilan qoladi, secret scanning esa yopiq repo'da Pro bilan ham yo'q (CI o'zi qidiradi).
 - [ ] Serverdagi `.env`ning to'liq nusxasi parol menejerida, har o'zgarishdan keyin yangilanadi: zaxirada u yo'q (DEPLOY.md 3).
 - [ ] Production serverda tekshirish: `SENTRY_DSN` (qanday: DEPLOY.md 11, 7-band), `BACKUP_MIRROR_TARGET`, `MAPS_STYLE_URL`, Docker log rotatsiyasi, R2 bucket'larining lifecycle qoidalari.
