@@ -1,8 +1,9 @@
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
+import { QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { ApiError, createApiClient } from './api/client.ts'
 import type { ApiClient } from './api/client.ts'
 import type * as Api from './api/contract.generated.ts'
+import { createQueryClient } from './api/queryClient.ts'
 import type { ImpersonationInfo, MiniAppSession } from './auth/authApi.ts'
 import { readBotId, readStartParam } from './auth/launchParams.ts'
 import { ERASED, renewableToken, renewingClient } from './auth/renewal.ts'
@@ -97,7 +98,7 @@ const cannotRenew = (): Promise<Renewal> => Promise.resolve('refused')
  */
 function SignedIn({ session, renew = cannotRenew }: { session: MiniAppSession; renew?: () => Promise<Renewal> }) {
   const isCook = session.roles.includes('cook')
-  const [queryClient] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 5_000 } } }))
+  const [queryClient] = useState(createQueryClient)
   const [over, setOver] = useState<MessageKey | null>(null)
   const onOver = useCallback((error: ApiError) => setOver(endings[error.code ?? ''] ?? 'sessionExpired'), [])
   const onForgotten = useCallback(() => setOver('code_session_ended'), [])
@@ -137,7 +138,7 @@ function SignedIn({ session, renew = cannotRenew }: { session: MiniAppSession; r
  * every loaded row. No "Mijoz ko'rinishi" (the server refuses it).
  */
 function Impersonating({ session, info }: { session: MiniAppSession; info: ImpersonationInfo }) {
-  const [queryClient] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 5_000 } } }))
+  const [queryClient] = useState(createQueryClient)
   const [ended, setEnded] = useState(false)
   const raw = useMemo(() => createApiClient(session.token), [session.token])
   const api = useMemo(() => endsOnUnauthorized(info.canWrite ? raw : readOnlyApi(raw), () => setEnded(true)), [raw, info.canWrite])

@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { createQueryClient } from '../api/queryClient.ts'
 import { t } from '../i18n/index.ts'
 import { cookDetail, plans } from '../test/fixtures.ts'
@@ -19,6 +19,12 @@ async function typeThenRefetch(path: string, routes: (broken: () => boolean) => 
     async refetch(fail: boolean) {
       broken = fail
       await act(() => client.refetchQueries())
+    },
+    /** The connection is back; what is on the screen was read a while ago. */
+    async online() {
+      broken = false
+      for (const query of client.getQueryCache().getAll()) query.setState({ dataUpdatedAt: Date.now() - 60_000 })
+      await act(() => void window.dispatchEvent(new Event('online')))
     },
   }
 }
@@ -47,6 +53,8 @@ const reportTime = () => screen.findByRole('textbox', { name: (name) => name.sta
 const holder = () => screen.findByRole('textbox', { name: new RegExp(t('settings.cardHolder')) })
 
 describe('a background refetch keeps what is typed', () => {
+  afterEach(() => void window.dispatchEvent(new Event('online')))
+
   it.each([
     ['cook card', '/cooks/5', cookRoutes, notes],
     ['platform settings', '/settings', settingsRoutes, reportTime],
@@ -62,6 +70,18 @@ describe('a background refetch keeps what is typed', () => {
     await page.refetch(false)
     await waitFor(() => expect(screen.queryByText(t('common.stale'))).not.toBeInTheDocument())
     expect(await field()).toHaveValue('33')
+  })
+
+  // The browser's own word: the library's default would hold the request back and report nothing.
+  it('without a connection it says so too, and back online it is read again by itself', async () => {
+    const page = await typeThenRefetch('/billing?tab=rekvizitlar', cardRoutes, holder)
+    act(() => void window.dispatchEvent(new Event('offline')))
+    await page.refetch(true)
+    expect(await screen.findByText(t('common.stale'))).toBeInTheDocument()
+
+    await page.online()
+    await waitFor(() => expect(screen.queryByText(t('common.stale'))).not.toBeInTheDocument())
+    expect(await holder()).toHaveValue('33')
   })
 
   it('shows the error screen when there is no data at all', async () => {
