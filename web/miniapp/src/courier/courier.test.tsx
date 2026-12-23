@@ -248,6 +248,90 @@ describe('courier page', () => {
     expect(sent[0]!.clientRequestId).not.toBe(sent[1]!.clientRequestId)
   })
 
+  describe('cash taken in parts', () => {
+    const withOrder = (change: Partial<CourierPageData['stops'][number]['orders'][number]>) => {
+      const next = page()
+      Object.assign(next.stops[0]!.orders[0]!, { remaining: 60_000 }, change)
+      return next
+    }
+    const amountOf = () => within(stop(/1\. IT Park/)).getByLabelText('Dilnoza: olingan summa')
+    const take = async (sum?: string) => {
+      if (sum) {
+        await userEvent.clear(amountOf())
+        await userEvent.type(amountOf(), sum)
+      }
+      await userEvent.click(screen.getByRole('button', { name: 'Naqd oldim: Dilnoza' }))
+    }
+    const idsOf = (calls: { path: string; body?: unknown }[]) =>
+      calls.filter((call) => call.path === '/api/courier/cash').map((call) => (call.body as { clientRequestId: string }).clientRequestId)
+
+    it('the next part of the same sum is a new request once the cook confirmed the first one', async () => {
+      let shown = withOrder({})
+      const { api, calls } = fakeApi({
+        'GET /api/courier/page': () => shown,
+        'GET /api/maps/config': { styleUrl: null },
+        'POST /api/courier/cash': () => (shown = withOrder({ remaining: shown.stops[0]!.orders[0]!.remaining, marked: 30_000 })),
+      })
+      const { refresh } = renderPage(api)
+      await screen.findByRole('region', { name: /1\. IT Park/ })
+
+      await take('30000')
+      await screen.findByText("Siz belgilagan: 30 000 so'm (tasdiqlanmagan)")
+      shown = withOrder({ remaining: 30_000 })
+      await refresh()
+      await take()
+      await waitFor(() => expect(idsOf(calls)).toHaveLength(2))
+
+      // The order grew by the same sum after both parts were confirmed.
+      shown = withOrder({ remaining: 30_000 })
+      await refresh()
+      await take()
+      await waitFor(() => expect(idsOf(calls)).toHaveLength(3))
+
+      expect(new Set(idsOf(calls)).size).toBe(3)
+    })
+
+    it('a part whose answer was lost, confirmed meanwhile: the next part of the same sum is a new request', async () => {
+      let shown = withOrder({})
+      const { api, calls } = fakeApi({
+        'GET /api/courier/page': () => shown,
+        'GET /api/maps/config': { styleUrl: null },
+        'POST /api/courier/cash': () => {
+          throw new NetworkError()
+        },
+      })
+      const { refresh } = renderPage(api)
+      await screen.findByRole('region', { name: /1\. IT Park/ })
+
+      await take('30000')
+      await screen.findByRole('button', { name: 'Qaytadan urinish' })
+      shown = withOrder({ remaining: 30_000 })
+      await refresh()
+      await take()
+
+      await waitFor(() => expect(idsOf(calls)).toHaveLength(2))
+      expect(new Set(idsOf(calls)).size).toBe(2)
+    })
+
+    it('the field shows what is left, not the part typed before the cook confirmed it', async () => {
+      let shown = withOrder({})
+      const { api } = fakeApi({
+        'GET /api/courier/page': () => shown,
+        'GET /api/maps/config': { styleUrl: null },
+        'POST /api/courier/cash': () => (shown = withOrder({ marked: 20_000 })),
+      })
+      const { refresh } = renderPage(api)
+      await screen.findByRole('region', { name: /1\. IT Park/ })
+
+      await take('20000')
+      await waitFor(() => expect(amountOf()).toHaveValue('20 000'))
+      shown = withOrder({ remaining: 40_000 })
+      await refresh()
+
+      await waitFor(() => expect(amountOf()).toHaveValue('40 000'))
+    })
+  })
+
   describe('a background refresh', () => {
     const offline = () => {
       throw new NetworkError()

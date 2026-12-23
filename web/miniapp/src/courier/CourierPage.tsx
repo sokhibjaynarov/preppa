@@ -73,6 +73,15 @@ export function CourierPage({ api }: { api: ApiClient }) {
     },
     retry: (count, error) => !unavailable(error) && count < 2,
   })
+  // A request for cash keeps its id until it is answered: sent again after a lost answer it is the same one (the server
+  // keeps one payment), while the next part of the same sum, once the cook confirmed the first, is a new one.
+  const cashIds = useRef(new Map<string, string>())
+  const cash = (order: CourierOrder, amount: number): Request => {
+    const key = `${order.id}:${amount}:${order.remaining}`
+    const clientRequestId = cashIds.current.get(key) ?? crypto.randomUUID()
+    cashIds.current.set(key, clientRequestId)
+    return { path: '/api/courier/cash', body: { orderId: order.id, amount, clientRequestId } satisfies Api.CourierCashRequest }
+  }
   const action = useMutation({
     mutationFn: async (next: Action) => {
       let data = await api.post<CourierPageData>(next.path, next.body)
@@ -80,6 +89,7 @@ export function CourierPage({ api }: { api: ApiClient }) {
       return data
     },
     onSuccess: (data) => {
+      cashIds.current.clear()
       queryClient.setQueryData(pageKey, data)
     },
     onError: (error) => {
@@ -160,7 +170,7 @@ export function CourierPage({ api }: { api: ApiClient }) {
       )}
       {data.stops.length === 0 && <p className="py-8 text-center text-tg-hint">{t('courierEmpty')}</p>}
       {data.stops.map((stop, index) => (
-        <Stop key={stop.addressId} stop={stop} number={index + 1} busy={action.isPending} run={run} error={errorAt(stop.addressId)} />
+        <Stop key={stop.addressId} stop={stop} number={index + 1} busy={action.isPending} run={run} cash={cash} error={errorAt(stop.addressId)} />
       ))}
       <StaleNote />
     </main>
@@ -179,21 +189,18 @@ function ExternalLink({ href, children }: { href: string; children: string }) {
   )
 }
 
-function Stop({ stop, number, busy, run, error }: { stop: CourierStop; number: number; busy: boolean; run: (action: Action) => void; error: ReactNode }) {
+type Cash = (order: CourierOrder, amount: number) => Request
+
+function Stop({ stop, number, busy, run, cash, error }: { stop: CourierStop; number: number; busy: boolean; run: (action: Action) => void; cash: Cash; error: ReactNode }) {
   const details = addressDetails(stop)
   const navi = yandexNaviUrl(stop.lat, stop.lng)
   const google = googleDirectionsUrl(stop.lat, stop.lng)
   const searchText = [stop.addressText, stop.landmark].filter(Boolean).join(', ')
   const open = stop.orders.filter((order) => order.status !== 'delivered')
-  // Decision 11: the full amount left on every cash order not yet marked so; one request id per order and amount.
-  const ids = useRef(new Map<string, string>())
+  // Decision 11: the full amount left on every cash order not yet marked so.
   const owed = stop.orders.filter((order) => order.cash && order.remaining > 0 && order.marked !== order.remaining)
   const takeAll = () => {
-    const [first, ...rest] = owed.map((order) => {
-      const key = `${order.id}:${order.remaining}`
-      if (!ids.current.has(key)) ids.current.set(key, crypto.randomUUID())
-      return { path: '/api/courier/cash', body: { orderId: order.id, amount: order.remaining, clientRequestId: ids.current.get(key)! } satisfies Api.CourierCashRequest }
-    })
+    const [first, ...rest] = owed.map((order) => cash(order, order.remaining))
     if (first) run({ ...first, addressId: stop.addressId, then: rest })
   }
 
@@ -231,7 +238,7 @@ function Stop({ stop, number, busy, run, error }: { stop: CourierStop; number: n
       )}
       <ul className="mb-2 grid gap-3">
         {stop.orders.map((order) => (
-          <OrderRow key={order.id} order={order} addressId={stop.addressId} busy={busy} run={run} />
+          <OrderRow key={order.id} order={order} addressId={stop.addressId} busy={busy} run={run} cash={cash} />
         ))}
       </ul>
       {error}
@@ -249,19 +256,16 @@ function Stop({ stop, number, busy, run, error }: { stop: CourierStop; number: n
   )
 }
 
-function OrderRow({ order, addressId, busy, run }: { order: CourierOrder; addressId: number; busy: boolean; run: (action: Action) => void }) {
-  // What the courier typed stays through a refresh; the field follows the server again once another amount is marked.
+function OrderRow({ order, addressId, busy, run, cash }: { order: CourierOrder; addressId: number; busy: boolean; run: (action: Action) => void; cash: Cash }) {
+  // What the courier typed stays through a refresh; once another amount is marked it is gone for good, and the field
+  // follows the server again (the cook's confirm takes the mark away: what is left is another sum then).
   const [typed, setTyped] = useState<{ text: string; marked: number | null } | null>(null)
-  const amount = typed && typed.marked === order.marked ? typed.text : money(order.marked ?? order.remaining)
-  // One id per amount sent: a retry (lost answer) resends it, so the server keeps one payment.
-  const request = useRef<{ amount: number; id: string } | null>(null)
+  if (typed && typed.marked !== order.marked) setTyped(null)
+  const amount = typed?.text ?? money(order.marked ?? order.remaining)
   const sum = toNumber(amount.replace(/\u2212/g, '-')) ?? 0
   // Only what is no sum at all: how much is left now is the server's to say.
   const check = useFormCheck<HTMLLIElement>({ cash: sum > 0 ? null : t('code_invalid_amount') })
-  const takeCash = () => {
-    if (request.current?.amount !== sum) request.current = { amount: sum, id: crypto.randomUUID() }
-    run({ path: '/api/courier/cash', body: { orderId: order.id, amount: sum, clientRequestId: request.current.id } satisfies Api.CourierCashRequest, addressId })
-  }
+  const takeCash = () => run({ ...cash(order, sum), addressId })
 
   return (
     <li ref={check.form} className="grid gap-2 border-t border-tg-line pt-3 first:border-t-0 first:pt-0">
