@@ -185,6 +185,54 @@ public sealed class BotGatewayTests : IDisposable
         AssertNoToken(failure.ToString(), failure.Description, error.Description);
     }
 
+    public enum Loss
+    {
+        /// <summary>The connection breaks in the middle of the answer.</summary>
+        CutOff,
+
+        /// <summary>The rest of the answer does not come, and the caller stops waiting.</summary>
+        Stopped,
+
+        /// <summary>The answer is whole, but nothing this version of the library knows.</summary>
+        Unreadable,
+    }
+
+    /// <summary>A 2xx means that Telegram did it, whatever became of the rest of the answer: nobody may ask again.</summary>
+    [Theory]
+    [InlineData(Loss.CutOff)]
+    [InlineData(Loss.Stopped)]
+    [InlineData(Loss.Unreadable)]
+    public async Task AnswerLostAfterThe200_SaysThatTelegramTookTheCall(Loss loss)
+    {
+        using var gateway = Gateway();
+        using var stop = new CancellationTokenSource();
+        var answer = FakeTelegramResponse.Ok("not a message");
+        _api.Enqueue(PlatformId, "sendMessage", loss == Loss.Unreadable ? answer : answer.CutOff(stalled: loss == Loss.Stopped));
+
+        var call = SendOnceAsync(gateway, stop.Token);
+        await _api.WaitForAsync(sent => sent.BotId == PlatformId);
+        if (loss == Loss.Stopped)
+        {
+            stop.CancelAfter(TimeSpan.FromMilliseconds(200));
+        }
+
+        var failure = await Assert.ThrowsAsync<BotCallFailedException>(() => call);
+        Assert.True(failure.WasTaken);
+        Assert.Equal(200, Assert.Single(_errors.Recorded).ErrorCode);
+    }
+
+    [Fact]
+    public async Task RefusalWhoseReasonIsLost_IsNoAnswer()
+    {
+        using var gateway = Gateway();
+        _api.Enqueue(PlatformId, "sendMessage", FakeTelegramResponse.Error(502, "Bad Gateway").CutOff());
+
+        var failure = await Assert.ThrowsAsync<BotCallFailedException>(() => SendOnceAsync(gateway));
+
+        Assert.False(failure.WasTaken);
+        Assert.Null(failure.ErrorCode);
+    }
+
     [Fact]
     public async Task UnauthorizedToken_IsReported()
     {
@@ -234,13 +282,13 @@ public sealed class BotGatewayTests : IDisposable
             (client, cancellationToken) => client.SendMessage(chatId, "hi", cancellationToken: cancellationToken),
             TestContext.Current.CancellationToken);
 
-    private Task SendOnceAsync(BotGateway gateway) =>
+    private Task SendOnceAsync(BotGateway gateway, CancellationToken? stop = null) =>
         gateway.CallOnceAsync(
             _clients.PlatformTarget,
             ChatId,
             "sendMessage",
             (client, cancellationToken) => client.SendMessage(ChatId, "hi", cancellationToken: cancellationToken),
-            TestContext.Current.CancellationToken);
+            stop ?? TestContext.Current.CancellationToken);
 
     private static void AssertNoToken(params string?[] texts)
     {

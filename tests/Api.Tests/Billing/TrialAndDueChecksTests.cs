@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -203,6 +205,54 @@ public sealed class TrialAndDueChecksTests(ApiPostgresFixture fixture)
         // Churned is left alone afterwards (the owner brings a returning cook back by hand).
         await RunTwiceAsync(Now.AddDays(40), gone.CookId);
         Assert.Single(await StatusAuditsAsync(gone.CookId));
+    }
+
+    /// <summary>
+    /// An owner brings a cook back by hand. The cook gets the 30 days from that decision, not from an activity of long ago;
+    /// "oxirgi faollik" on the owner's screens stays the cook's own.
+    /// </summary>
+    [Theory]
+    [InlineData(CookStatus.Churned, "active")]
+    [InlineData(CookStatus.Suspended, "trial")]
+    [InlineData(CookStatus.Suspended, null)] // "Blokdan chiqarish"
+    public async Task Churned_BroughtBackByAnOwner_HasThirtyDaysFromThen(CookStatus was, string? edited)
+    {
+        var now = DateTimeOffset.UtcNow; // audit_log is stamped by the database
+        var lastActive = now.AddDays(-45);
+        var cook = await CookAsync(Services, was, createdAt: now.AddDays(-90), lastActiveAt: lastActive);
+        using var owner = fixture.CreateClient(await AdminTokenAsync(Services, AdminRole.Owner));
+        using var changed = edited is null
+            ? await owner.PostAsJsonAsync($"/api/admin/cooks/{cook.CookId}/unblock", new { reason = "Kelishdik" }, Ct)
+            : await owner.PutAsJsonAsync($"/api/admin/cooks/{cook.CookId}", new { status = edited }, Ct);
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        var back = await LoadCookAsync(Services, cook.CookId);
+        Assert.Equal(edited == "trial" ? CookStatus.Trial : CookStatus.Active, back.Status);
+
+        await RunTwiceAsync(now.AddDays(1), cook.CookId);
+        await RunTwiceAsync(now.AddDays(29), cook.CookId);
+
+        var kept = await LoadCookAsync(Services, cook.CookId);
+        Assert.Equal(back.Status, kept.Status);
+        Assert.Equal(lastActive, kept.LastActiveAt!.Value, TimeSpan.FromSeconds(1));
+
+        // Nothing from them for 30 days: gone again.
+        await RunTwiceAsync(now.AddDays(31), cook.CookId);
+        Assert.Equal(CookStatus.Churned, (await LoadCookAsync(Services, cook.CookId)).Status);
+    }
+
+    /// <summary>Only bringing a cook back counts: an owner's note, or trial → active, says nothing about a silent cook.</summary>
+    [Fact]
+    public async Task Churned_AnotherEditOfTheOwner_DoesNotBeginTheThirtyDaysAnew()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var cook = await CookAsync(Services, CookStatus.Trial, trialEndsAt: now.AddDays(5), createdAt: now.AddDays(-90), lastActiveAt: now.AddDays(-45));
+        using var owner = fixture.CreateClient(await AdminTokenAsync(Services, AdminRole.Owner));
+        using var changed = await owner.PutAsJsonAsync($"/api/admin/cooks/{cook.CookId}", new { status = "active", notes = "Qo'ng'iroq qildim" }, Ct);
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+
+        await RunTwiceAsync(now.AddDays(1), cook.CookId);
+
+        Assert.Equal(CookStatus.Churned, (await LoadCookAsync(Services, cook.CookId)).Status);
     }
 
     [Fact]

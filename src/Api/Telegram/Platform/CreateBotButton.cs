@@ -10,7 +10,9 @@ namespace Preppa.Api.Telegram.Platform;
 public sealed class CreateBotButton(BotCreationRequests requests, PlatformBot platform, BotTexts texts)
 {
     /// <summary>
-    /// The request is saved with the caller's changes. Inside a transaction call <see cref="PrepareAsync"/> before it.
+    /// The request is saved with the caller's changes. The link carries the platform bot's name, which must be known before
+    /// a transaction begins: an update of the platform bot sees to it (<see cref="PlatformUpdateHandler.PrepareAsync"/>),
+    /// any other caller with a transaction calls <see cref="PrepareAsync"/> first.
     /// </summary>
     public async Task<MarkupFactory> ForAsync(long telegramUserId, long cookId, string displayName, CancellationToken cancellationToken)
     {

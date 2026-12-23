@@ -40,9 +40,12 @@ public sealed class AppDatabaseRoleTests(ApiPostgresFixture fixture)
         var owner = await NewDatabaseAsync();
         Assert.Equal(0, await MigrateAsync(owner, Password));
 
-        // Hangfire starts: its tables are there already, the role could not create them.
+        // Hangfire starts: its tables are there already, the role could not create them. A lock a killed process left goes.
+        const string leftover = "hangfire:job of a killed process";
+        await ExecuteAsync(owner, $"INSERT INTO hangfire.lock (resource, acquired) VALUES ('{leftover}', now())");
         await using var factory = new ApiFactory(AsApp(owner), new Dictionary<string, string?> { ["Jobs:Enabled"] = "true" });
         var services = factory.Services;
+        Assert.Equal(0L, await ScalarAsync(owner, $"SELECT count(*) FROM hangfire.lock WHERE resource = '{leftover}'"));
 
         // An order through the customer API: rows, sequences, row locks.
         var world = await CustomerApi.SeedWorldAsync(services);

@@ -27,4 +27,10 @@ public sealed class TelegramOptions
     /// Mini App menu button or Mini App buttons.
     /// </summary>
     public string MiniAppUrl { get; set; } = "";
+
+    /// <summary>
+    /// The privacy policy on the landing (<c>https://&lt;landing&gt;/privacy/</c>, the Uzbek page): the platform bot links to it
+    /// where it asks for a phone. Empty: no link, because the landing publishes the page only once a lawyer has read it.
+    /// </summary>
+    public string PrivacyUrl { get; set; } = "";
 }

@@ -50,6 +50,9 @@ public static class DependencyInjection
             .Validate(
                 options => TelegramOptionsValidator.IsEmptyOrHttpsUrl(options.MiniAppUrl),
                 "Telegram:MiniAppUrl must be empty or an https URL without query or fragment.")
+            .Validate(
+                options => TelegramOptionsValidator.IsEmptyOrHttpsUrl(options.PrivacyUrl),
+                "Telegram:PrivacyUrl must be empty or an https URL without query or fragment.")
             .ValidateOnStart();
 
         // Images (R2). All settings empty: not configured, uploads fail with ImageStoreUnavailableException.

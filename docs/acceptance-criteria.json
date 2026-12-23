@@ -802,7 +802,9 @@
       "CustomerForgetRaceTests.WhatIsSentWhileTheDataIsErased_LandsOnNobody",
       "CustomerForgetRaceTests.AnOrderBeingPlaced_IsSeen",
       "CustomerForgetRaceTests.AProfileBeingMerged_IsErasedToo",
-      "CustomerForgetRaceTests.AnOldOrderMarkedMeanwhile_TellsNobody"
+      "CustomerForgetRaceTests.AnOldOrderMarkedMeanwhile_TellsNobody",
+      "CustomerForgetRaceTests.WhatSomebodyWithAnotherRoleSendsMeanwhile_LandsOnNobodyEither",
+      "CustomerForgetRaceTests.AnAddressBeingSaved_IsErasedToo"
     ]
   },
   {
@@ -1040,9 +1042,25 @@
     ]
   },
   {
+    "beginning": "API to'satdan o'lsa (xotira tugadi, tok o'chdi), undan qolgan Hangfire qulflari",
+    "tests": [
+      "LeftoverJobLocksTests.Start_AfterAKilledProcess_TakesItsLocksAway",
+      "LeftoverJobLocksTests.Start_BesideALivingProcess_LeavesItsLocks",
+      "LeftoverJobLocksTests.SchedulerLock_OfALostConnection_GoesAfterFiveMinutes_AJobsOwnLockStays",
+      "LeftoverJobLocksTests.ALockThatDoesNotComeFree_StopsNeitherTheStartNorTheOtherJobs"
+    ]
+  },
+  {
     "beginning": "Topshirib olingan oshpaz shu paytdan faol hisoblanadi: 30 kundan oldin yaratilga",
     "tests": [
       "CookHandoverBotTests.HandoverAccept_CookMadeLongAgo_IsActivity_NotChurnedTheNextMorning"
+    ]
+  },
+  {
+    "beginning": "Owner qo'lda qaytargan oshpaz (`churned`dan yoki blokdan) ertasi kuni yana `chur",
+    "tests": [
+      "TrialAndDueChecksTests.Churned_BroughtBackByAnOwner_HasThirtyDaysFromThen",
+      "TrialAndDueChecksTests.Churned_AnotherEditOfTheOwner_DoesNotBeginTheThirtyDaysAnew"
     ]
   },
   {
@@ -1383,6 +1401,14 @@
     ]
   },
   {
+    "beginning": "`PRIVACY_URL` qo'yilgan bo'lsa, platforma boti telefon so'ragan xabarda (oshpaz",
+    "tests": [
+      "PrivacyLinkTests.ThePhone_IsAskedWithTheLinkToThePolicy_InThePersonsLanguage",
+      "PrivacyLinkTests.WhileThePolicyIsNotPublished_ThePhoneIsAskedWithoutALink",
+      "PrivacyLinkTests.AnAddressThatIsNotAPage_StopsTheStart"
+    ]
+  },
+  {
     "beginning": "`sitemap.xml` yig'ilgan hamma sahifani sanaydi, `robots.txt` uni ko'rsatadi; mua",
     "tests": [
       "web/landing/tests/build/sitemap.test.ts: lists every built page with its absolute URL, each with its languages",
@@ -1612,7 +1638,8 @@
       "NightlyBackupJobTests.FailedUpload_KeepsTheLocalBackup_AlertsAtMostEverySixHours_AndFailsTheRun",
       "BackupCommandTests.FailedUpload_KeepsTheLocalBackup_AndTheDeployGoesOn",
       "BackupOffsiteOptionsTests.ThePublicPhotosBucket_IsRefused",
-      "BackupOffsiteOptionsTests.ABucketWithoutR2_IsRefused"
+      "BackupOffsiteOptionsTests.ABucketWithoutR2_IsRefused",
+      "BackupCommandTests.AnUploadThatDoesNotEnd_HoldsTheDeployForMinutesOnly"
     ]
   },
   {

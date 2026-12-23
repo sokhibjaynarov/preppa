@@ -23,7 +23,8 @@ namespace Preppa.Api.Billing;
 /// <item>a pending invoice 7 days past due: trial/active → past_due (System audit), the cook and the owners hear;</item>
 /// <item>"muddati o'tdi" for each pending invoice past due: on the due day, then weekly
 /// (<see cref="BillingRules.OverdueAlertKey"/>), to the cook and the owners; the past_due message stands for its week;</item>
-/// <item>30 days without activity (<see cref="BillingRules.LastActivity"/>): → churned, the owners hear.</item>
+/// <item>30 days without activity (<see cref="BillingRules.LastActivity"/>), and since an owner brought the cook back by
+/// hand: → churned, the owners hear.</item>
 /// </list>
 /// Each message carries an <c>alert_key</c>, so a second run (or a parallel one) sends nothing new. A cook whose check
 /// fails does not stop the others: the run ends as failed (Monitoring page) and the next day's run is the retry.
@@ -160,7 +161,8 @@ public sealed class TrialAndDueChecks(IServiceScopeFactory scopes, ILogger<Trial
         var lastMenu = await db.Events.IgnoreQueryFilters([TenantFilter.Name])
             .Where(e => e.CookId == cookId && e.Type == EventType.MenuPublished)
             .MaxAsync(e => (DateTimeOffset?)e.CreatedAt, cancellationToken);
-        if (BillingRules.IsChurned(BillingRules.LastActivity(cook.LastActiveAt, lastMenu, cook.CreatedAt), now))
+        var lastActivity = BillingRules.LastActivity(cook.LastActiveAt, lastMenu, cook.CreatedAt);
+        if (BillingRules.IsChurned(lastActivity, await BroughtBackAtAsync(db, cookId, cancellationToken), now))
         {
             Move(db, cook, CookStatus.Churned, "inactive");
             await alerts.NotifyOwnersAsync("owner.cook_churned", null, cancellationToken, ("cook", cook.DisplayName));
@@ -170,6 +172,17 @@ public sealed class TrialAndDueChecks(IServiceScopeFactory scopes, ILogger<Trial
         await transaction.CommitAsync(cancellationToken);
         services.GetRequiredService<AfterCommit>().Run();
     }
+
+    /// <summary>
+    /// When an owner last made the cook work again by hand, in the card or with "Blokdan chiqarish"; null: never. Only the
+    /// audit knows it: <c>last_active_at</c> is the cook's own.
+    /// </summary>
+    private static Task<DateTimeOffset?> BroughtBackAtAsync(PreppaDbContext db, long cookId, CancellationToken cancellationToken) =>
+        db.Database.SqlQuery<DateTimeOffset?>($"""
+            SELECT max(created_at) AS "Value" FROM audit_log
+            WHERE cook_id = {cookId} AND action IN ('cook.update', 'cook.unblock')
+                AND before ->> 'status' IN ('churned', 'suspended') AND after ->> 'status' IN ('trial', 'active', 'past_due')
+            """).SingleAsync(cancellationToken);
 
     private static void Move(PreppaDbContext db, Cook cook, CookStatus to, string reason)
     {

@@ -21,14 +21,18 @@ public static class ForgottenCustomers
 
     /// <summary>
     /// For what a person writes about themselves without <see cref="Orders.CustomerLock"/>: an erasure waits for the caller's
-    /// transaction. False: it came first, and nothing may be written for them.
+    /// transaction. False: it came first, and nothing may be written for them. True after an erasure too for somebody whose
+    /// own row stays (a cook's owner, an admin): their profile is read, or held, after this and not before.
     /// </summary>
     public static async Task<bool> HoldPersonAsync(PreppaDbContext db, long userId, CancellationToken cancellationToken) =>
         (await db.Database.SqlQuery<long>(
             $"""SELECT id AS "Value" FROM users WHERE id = {userId} AND deleted_at IS NULL FOR KEY SHARE""")
             .ToListAsync(cancellationToken)).Count > 0;
 
-    /// <summary>The same for what a cook writes about one customer.</summary>
+    /// <summary>
+    /// The same for what is written to one profile, by the cook or by the customer: false for every erased one, whoever it
+    /// was.
+    /// </summary>
     public static async Task<bool> HoldProfileAsync(
         PreppaDbContext db, long cookId, long cookCustomerId, CancellationToken cancellationToken) =>
         (await db.Database.SqlQuery<long>(

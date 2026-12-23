@@ -6,7 +6,7 @@ namespace Preppa.Api.Telegram.Platform;
 
 /// <summary>What the platform bot says at each <see cref="RegistrationState"/>: the next question, or how the registration ended.</summary>
 public sealed class RegistrationReplies(
-    PreppaDbContext db, CookReplies cooks, HandoverReplies handover, PlatformAlerts alerts, BotTexts texts)
+    PreppaDbContext db, CookReplies cooks, HandoverReplies handover, PhoneQuestion phone, PlatformAlerts alerts)
 {
     public async Task ReplyAsync(TelegramUser from, RegistrationResult result, CancellationToken cancellationToken)
     {
@@ -37,19 +37,12 @@ public sealed class RegistrationReplies(
                 await handover.SendPlainAsync(from, language, "platform.handover_phone_mismatch", cancellationToken);
                 return;
 
-            case RegistrationState.AskPhone or RegistrationState.PhoneInvalid:
-                await alerts.SendAsync(
-                    from.Id,
-                    language,
-                    result.State == RegistrationState.AskPhone ? "platform.ask_phone" : "platform.phone_invalid",
-                    async (lang, ct) => new ReplyKeyboardMarkup(KeyboardButton.WithRequestContact(
-                        await texts.GetAsync("platform.phone_button", lang, null, ct)))
-                    {
-                        ResizeKeyboard = true,
-                        OneTimeKeyboard = true,
-                    },
-                    null,
-                    cancellationToken);
+            case RegistrationState.AskPhone:
+                await phone.AskAsync(from.Id, language, "platform.ask_phone", cookId: null, cancellationToken);
+                return;
+
+            case RegistrationState.PhoneInvalid:
+                await phone.AskAgainAsync(from.Id, language, cancellationToken);
                 return;
 
             case RegistrationState.AskDistrict:

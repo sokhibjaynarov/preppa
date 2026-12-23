@@ -46,6 +46,7 @@ public static class BotWebhookEndpoints
         services.AddScoped<GroupMembershipHandler>();
         services.AddScoped<PlatformUpdateHandler>();
         services.AddScoped<PlatformWelcome>();
+        services.AddScoped<PhoneQuestion>();
         services.AddScoped<RegistrationReplies>();
         services.AddScoped<HandoverReplies>();
         services.AddScoped<CookReplies>();

@@ -124,8 +124,20 @@ public sealed class BillingRulesTests
     public void Churned_After30DaysWithoutActivity()
     {
         var last = Tashkent(2026, 11, 1);
-        Assert.False(BillingRules.IsChurned(last, last.AddDays(30).AddSeconds(-1)));
-        Assert.True(BillingRules.IsChurned(last, last.AddDays(30)));
+        Assert.False(BillingRules.IsChurned(last, null, last.AddDays(30).AddSeconds(-1)));
+        Assert.True(BillingRules.IsChurned(last, null, last.AddDays(30)));
+    }
+
+    [Fact]
+    public void Churned_ACookBroughtBackByAnOwner_HasTheirThirtyDaysFromThen()
+    {
+        var last = Tashkent(2026, 9, 1);
+        var back = Tashkent(2026, 11, 1);
+        Assert.False(BillingRules.IsChurned(last, back, back.AddDays(30).AddSeconds(-1)));
+        Assert.True(BillingRules.IsChurned(last, back, back.AddDays(30)));
+
+        // Active since then: from the activity.
+        Assert.False(BillingRules.IsChurned(back.AddDays(5), back, back.AddDays(34)));
     }
 
     [Theory]

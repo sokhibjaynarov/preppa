@@ -1,5 +1,7 @@
+using System.Linq.Expressions;
 using Hangfire;
 using Hangfire.PostgreSql;
+using Hangfire.Storage;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Preppa.Api.Owner;
@@ -39,6 +41,9 @@ public static class Jobs
     /// <summary>The schema of Hangfire's own tables.</summary>
     public const string Schema = "hangfire";
 
+    /// <summary>How the PostgreSQL sessions of every process that uses Hangfire begin their name.</summary>
+    public const string ConnectionNamePrefix = "preppa-jobs-";
+
     public static readonly TimeSpan SchedulePollingInterval = TimeSpan.FromSeconds(5);
 
     public static IServiceCollection AddPreppaJobs(this IServiceCollection services, IConfiguration configuration)
@@ -73,14 +78,18 @@ public static class Jobs
             return services;
         }
 
+        var connectionName = NewConnectionName();
         services.AddHangfire((serviceProvider, config) => config
             .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
             .UseSimpleAssemblyNameTypeSerializer()
             .UseRecommendedSerializerSettings()
             .UsePostgreSqlStorage(
                 bootstrap => bootstrap.UseNpgsqlConnection(HangfireConnectionString(
-                    serviceProvider.GetRequiredService<IOptions<ConnectionStringOptions>>().Value.Postgres, options.MaxPoolSize)),
+                    serviceProvider.GetRequiredService<IOptions<ConnectionStringOptions>>().Value.Postgres, options.MaxPoolSize, connectionName)),
                 StorageOptions()));
+
+        // Before the server: hosted services start in this order, so this process holds no lock yet.
+        services.AddHostedService(serviceProvider => ActivatorUtilities.CreateInstance<LeftoverJobLocks>(serviceProvider, connectionName));
         if (options.RunServer)
         {
             services.AddHangfireServer(server =>
@@ -108,19 +117,21 @@ public static class Jobs
         UseSlidingInvisibilityTimeout = true,
         InvisibilityTimeout = TimeSpan.FromMinutes(5),
         // Nothing renews the lock: a run that waits for it deletes it once it is this old. So it is longer than the longest
-        // job, the nightly backup (a dump, a copy, an R2 upload of up to three attempts of 10 minutes). Not longer than
-        // that needs: a process killed while it holds a lock leaves it behind, and until it expires the same job (or, for
-        // the scheduler's own lock, every recurring job) does not run.
+        // job, the nightly backup (a dump, a copy, an R2 upload of up to three attempts of 10 minutes). A lock whose holder
+        // is gone does not stand in the way that long: LeftoverJobLocks takes it away.
         DistributedLockTimeout = TimeSpan.FromHours(1),
     };
 
-    /// <summary>The connection string for Hangfire's storage: its pool capped at <paramref name="maxPoolSize"/>.</summary>
-    public static string HangfireConnectionString(string connectionString, int maxPoolSize) =>
-        new Npgsql.NpgsqlConnectionStringBuilder(connectionString) { MaxPoolSize = maxPoolSize }.ConnectionString;
+    /// <summary>A name for one process's Hangfire sessions: <see cref="LeftoverJobLocks"/> tells by it whether another process is alive.</summary>
+    public static string NewConnectionName() => $"{ConnectionNamePrefix}{Guid.NewGuid():N}";
+
+    /// <summary>The connection string for Hangfire's storage: its pool capped at <paramref name="maxPoolSize"/>, its sessions named.</summary>
+    public static string HangfireConnectionString(string connectionString, int maxPoolSize, string connectionName) =>
+        new Npgsql.NpgsqlConnectionStringBuilder(connectionString) { MaxPoolSize = maxPoolSize, ApplicationName = connectionName }.ConnectionString;
 }
 
 /// <summary>Adds or updates the recurring jobs when the app starts (after the migrations ran).</summary>
-public sealed class RecurringJobsRegistrar(IRecurringJobManager jobs) : IHostedService
+public sealed class RecurringJobsRegistrar(IRecurringJobManager jobs, ILogger<RecurringJobsRegistrar> logger) : IHostedService
 {
     /// <summary>04:00 Asia/Tashkent (+05:00) is 23:00 UTC.</summary>
     public const string CleanupCron = "0 23 * * *";
@@ -132,36 +143,54 @@ public sealed class RecurringJobsRegistrar(IRecurringJobManager jobs) : IHostedS
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        var utc = new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc };
         foreach (var id in Removed)
         {
             // The weekly debt reminder went with credit ("nasiya", 2026-12-07).
-            jobs.RemoveIfExists(id);
+            UnlessLocked(id, () => jobs.RemoveIfExists(id));
         }
 
-        jobs.AddOrUpdate<CloseDeadlinesJob>(CloseDeadlinesJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Minutely(), utc);
-        jobs.AddOrUpdate<DeadlineRemindersJob>(DeadlineRemindersJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Minutely(), utc);
-        jobs.AddOrUpdate<CleanupExpiredLinksJob>(CleanupExpiredLinksJob.Id, job => job.RunAsync(CancellationToken.None), CleanupCron, utc);
-        jobs.AddOrUpdate<CleanupBotHistoryJob>(CleanupBotHistoryJob.Id, job => job.RunAsync(CancellationToken.None), CleanupBotHistoryJob.Cron, utc);
-        jobs.AddOrUpdate<NightlyOwnerReportJob>(NightlyOwnerReportJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Minutely(), utc);
-        jobs.AddOrUpdate<RefreshStatsViewJob>(RefreshStatsViewJob.Id, job => job.RunAsync(CancellationToken.None), EveryFiveMinutes, utc);
-        jobs.AddOrUpdate<Billing.GenerateInvoicesJob>(
-            Billing.GenerateInvoicesJob.Id, job => job.RunAsync(CancellationToken.None), Billing.GenerateInvoicesJob.Cron, utc);
-        jobs.AddOrUpdate<Billing.TrialAndDueChecksJob>(
-            Billing.TrialAndDueChecksJob.Id, job => job.RunAsync(CancellationToken.None), Billing.TrialAndDueChecksJob.Cron, utc);
-        jobs.AddOrUpdate<WebhookHealthCheckJob>(WebhookHealthCheckJob.Id, job => job.RunAsync(CancellationToken.None), EveryFiveMinutes, utc);
-        jobs.AddOrUpdate<PurgeExpiredReceiptsJob>(PurgeExpiredReceiptsJob.Id, job => job.RunAsync(CancellationToken.None), PurgeExpiredReceiptsJob.Cron, utc);
-        jobs.AddOrUpdate<ReceiptDeletionsJob>(ReceiptDeletionsJob.Id, job => job.RunAsync(CancellationToken.None), ReceiptDeletionsJob.Cron, utc);
-        jobs.AddOrUpdate<Receipts.ReceiptStoreCheckJob>(
-            Receipts.ReceiptStoreCheckJob.Id, job => job.RunAsync(CancellationToken.None), Receipts.ReceiptStoreCheckJob.Cron, utc);
-        jobs.AddOrUpdate<Billing.Online.WlcmReconcileJob>(
-            Billing.Online.WlcmReconcileJob.Id, job => job.RunAsync(CancellationToken.None), Billing.Online.WlcmReconcileJob.Cron, utc);
-        jobs.AddOrUpdate<Backups.NightlyBackupJob>(
-            Backups.NightlyBackupJob.Id, job => job.RunAsync(CancellationToken.None), Backups.NightlyBackupJob.Cron, utc);
-        jobs.AddOrUpdate<Monitoring.ResourceCheckJob>(
-            Monitoring.ResourceCheckJob.Id, job => job.RunAsync(CancellationToken.None), Monitoring.ResourceCheckJob.Cron, utc);
+        AddOrUpdate<CloseDeadlinesJob>(CloseDeadlinesJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Minutely());
+        AddOrUpdate<DeadlineRemindersJob>(DeadlineRemindersJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Minutely());
+        AddOrUpdate<CleanupExpiredLinksJob>(CleanupExpiredLinksJob.Id, job => job.RunAsync(CancellationToken.None), CleanupCron);
+        AddOrUpdate<CleanupBotHistoryJob>(CleanupBotHistoryJob.Id, job => job.RunAsync(CancellationToken.None), CleanupBotHistoryJob.Cron);
+        AddOrUpdate<NightlyOwnerReportJob>(NightlyOwnerReportJob.Id, job => job.RunAsync(CancellationToken.None), Cron.Minutely());
+        AddOrUpdate<RefreshStatsViewJob>(RefreshStatsViewJob.Id, job => job.RunAsync(CancellationToken.None), EveryFiveMinutes);
+        AddOrUpdate<Billing.GenerateInvoicesJob>(
+            Billing.GenerateInvoicesJob.Id, job => job.RunAsync(CancellationToken.None), Billing.GenerateInvoicesJob.Cron);
+        AddOrUpdate<Billing.TrialAndDueChecksJob>(
+            Billing.TrialAndDueChecksJob.Id, job => job.RunAsync(CancellationToken.None), Billing.TrialAndDueChecksJob.Cron);
+        AddOrUpdate<WebhookHealthCheckJob>(WebhookHealthCheckJob.Id, job => job.RunAsync(CancellationToken.None), EveryFiveMinutes);
+        AddOrUpdate<PurgeExpiredReceiptsJob>(PurgeExpiredReceiptsJob.Id, job => job.RunAsync(CancellationToken.None), PurgeExpiredReceiptsJob.Cron);
+        AddOrUpdate<ReceiptDeletionsJob>(ReceiptDeletionsJob.Id, job => job.RunAsync(CancellationToken.None), ReceiptDeletionsJob.Cron);
+        AddOrUpdate<Receipts.ReceiptStoreCheckJob>(
+            Receipts.ReceiptStoreCheckJob.Id, job => job.RunAsync(CancellationToken.None), Receipts.ReceiptStoreCheckJob.Cron);
+        AddOrUpdate<Billing.Online.WlcmReconcileJob>(
+            Billing.Online.WlcmReconcileJob.Id, job => job.RunAsync(CancellationToken.None), Billing.Online.WlcmReconcileJob.Cron);
+        AddOrUpdate<Backups.NightlyBackupJob>(
+            Backups.NightlyBackupJob.Id, job => job.RunAsync(CancellationToken.None), Backups.NightlyBackupJob.Cron);
+        AddOrUpdate<Monitoring.ResourceCheckJob>(
+            Monitoring.ResourceCheckJob.Id, job => job.RunAsync(CancellationToken.None), Monitoring.ResourceCheckJob.Cron);
         return Task.CompletedTask;
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    private void AddOrUpdate<TJob>(string id, Expression<Func<TJob, Task>> run, string cron) =>
+        UnlessLocked(id, () => jobs.AddOrUpdate(id, run, cron, new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc }));
+
+    /// <summary>
+    /// Hangfire waits 15 seconds for the job's lock. One that does not come free (<see cref="LeftoverJobLocks"/> says when
+    /// that can be) leaves the job as the last start registered it; an API that does not start would be worse.
+    /// </summary>
+    private void UnlessLocked(string id, Action change)
+    {
+        try
+        {
+            change();
+        }
+        catch (DistributedLockTimeoutException exception)
+        {
+            logger.LogError(exception, "The recurring job {JobId} is locked: it stays as the last start registered it", id);
+        }
+    }
 }

@@ -9,6 +9,7 @@ using Preppa.Api.Tests.Receipts;
 using Preppa.Api.Tests.Seed;
 using Preppa.Api.Tests.Telegram;
 using Preppa.Domain;
+using Preppa.Domain.Users;
 using Preppa.Infrastructure.Persistence.Tenancy;
 using static Preppa.Api.Tests.Customers.ForgetApi;
 using static Preppa.Api.Tests.Deadlines.DeadlineWorld;
@@ -86,6 +87,61 @@ public sealed class CustomerForgetRaceTests(ApiPostgresFixture fixture)
     }
 
     /// <summary>
+    /// The same moment for somebody whose own row stays (a cook's owner, an admin): "is the person still here" is true for
+    /// them before and after, so what their app read before the erasure must not be written after it.
+    /// </summary>
+    [Fact]
+    public async Task WhatSomebodyWithAnotherRoleSendsMeanwhile_LandsOnNobodyEither()
+    {
+        var person = ForgetPerson.New();
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        var (client, userId, profileId) = await person.EnterAsync(fixture, world.Cook);
+        await WithDbAsync(Services, db =>
+        {
+            db.AdminUsers.Add(new AdminUser { UserId = userId, Role = AdminRole.Support });
+            return db.SaveChangesAsync(Ct);
+        });
+        await person.UseTheBotAsync(fixture, world.Cook, client);
+        var requestId = Guid.NewGuid();
+        using var saved = await client.PostAsJsonAsync("/api/customer/addresses", person.Address(requestId: requestId), Ct);
+        var addressId = (await CustomerApi.ReadAsync<CustomerAddressResponse>(Services, saved)).Id;
+        await Outbox.DrainedAsync(Services, person.TelegramId);
+
+        await using var held = await HeldTransaction.BeginAsync(Services, db => db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM outbox_messages WHERE chat_id = {person.TelegramId} FOR UPDATE", Ct));
+        var erasing = PostAsync(client);
+        await held.WaitUntilBlockingAsync(erasing);
+
+        (Task<HttpResponseMessage> Request, string Answer)[] sent =
+        [
+            (client.PutAsJsonAsync($"/api/customer/addresses/{addressId}", person.Address("Hovli"), Ct), "401 session_ended"),
+            (client.PostAsJsonAsync("/api/customer/addresses", person.Address("Dacha", requestId), Ct), "401 session_ended"),
+            (client.PostAsJsonAsync("/api/customer/addresses", person.Address("Ish"), Ct), "401 session_ended"),
+            (client.PostAsJsonAsync("/api/customer/location-request", new { }, Ct), "401 session_ended"),
+            (client.PatchAsJsonAsync("/api/customer/profile", new { firstName = "Yangi" + person.Tag, remindersEnabled = true }, Ct), "409 profile_required"),
+            (client.PostAsJsonAsync("/api/customer/write-access", new { }, Ct), "409 profile_required"),
+        ];
+        await held.WaitUntilAllWaitAsync([erasing, .. sent.Select(one => one.Request)]);
+        await held.CommitAsync();
+
+        using var erased = await erasing;
+        await HttpAssert.StatusAsync(erased, HttpStatusCode.NoContent);
+        var answers = new List<string>();
+        foreach (var (request, _) in sent)
+        {
+            using var response = await request;
+            answers.Add($"{(int)response.StatusCode} {await CustomerApi.CodeAsync(response)}");
+        }
+
+        Assert.Equal(string.Join(", ", sent.Select(one => one.Answer)), string.Join(", ", answers));
+        client.Dispose();
+        Assert.True((await OwnerOfAsync(Services, profileId)).IsDeleted);
+        Assert.Empty(await PersonalDataScan.FindAsync(
+            Services, person.Values, new Dictionary<string, string> { ["users"] = $"id = {userId}" })); // they are still an admin
+        Assert.Equal(person.Name, await WithDbAsync(Services, db => db.Users.IgnoreQueryFilters([TenantFilter.Name]).Where(user => user.Id == userId).Select(user => user.FirstName).SingleAsync(Ct)));
+    }
+
+    /// <summary>
     /// An order of yesterday that nobody marked does not hold the erasure back. Whoever marks it in that moment waits for the
     /// erasure, and then there is nobody to write to.
     /// </summary>
@@ -157,6 +213,33 @@ public sealed class CustomerForgetRaceTests(ApiPostgresFixture fixture)
         Assert.Equal([new Blocker(await CookNameAsync(Services, world), "order", Date: TashkentTime.Today(DateTimeOffset.UtcNow))], blocked.Blockers);
         Assert.False((await OwnerOfAsync(Services, profileId)).IsDeleted);
         client.Dispose();
+    }
+
+    /// <summary>An address is being written: the erasure waits for it and takes it too.</summary>
+    [Fact]
+    public async Task AnAddressBeingSaved_IsErasedToo()
+    {
+        var person = ForgetPerson.New();
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        var (client, _, profileId) = await person.EnterAsync(fixture, world.Cook);
+        using var first = await client.PostAsJsonAsync("/api/customer/addresses", person.Address(), Ct);
+        var addressId = (await CustomerApi.ReadAsync<CustomerAddressResponse>(Services, first)).Id;
+
+        await using var held = await HeldTransaction.BeginAsync(Services, db => db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM addresses WHERE id = {addressId} FOR UPDATE", Ct));
+        var saving = client.PutAsJsonAsync($"/api/customer/addresses/{addressId}", person.Address("Hovli"), Ct);
+        await held.WaitUntilBlockingAsync(saving);
+        var erasing = PostAsync(client);
+        await held.WaitUntilAllWaitAsync(saving, erasing);
+        await held.CommitAsync();
+
+        using var saved = await saving;
+        await HttpAssert.StatusAsync(saved, HttpStatusCode.OK);
+        using var erased = await erasing;
+        await HttpAssert.StatusAsync(erased, HttpStatusCode.NoContent);
+        client.Dispose();
+        Assert.True((await OwnerOfAsync(Services, profileId)).IsDeleted);
+        Assert.Empty(await PersonalDataScan.FindAsync(Services, person.Values));
     }
 
     /// <summary>

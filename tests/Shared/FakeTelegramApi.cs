@@ -30,6 +30,43 @@ public sealed record FakeTelegramResponse(JsonNode? Result, int? ErrorCode = nul
 
     public static FakeTelegramResponse TooManyRequests(int retryAfter) =>
         Error(429, $"Too Many Requests: retry after {retryAfter}", retryAfter);
+
+    /// <summary>The answer's first bytes come and then the connection breaks, or, <paramref name="stalled"/>, nothing more comes.</summary>
+    public FakeTelegramResponse CutOff(bool stalled = false) => this with { Rest = new LostRest(stalled) };
+
+    /// <summary>What is left of a body that never comes whole; null for a whole answer.</summary>
+    internal Stream? Rest { get; private init; }
+
+    private sealed class LostRest(bool stalled) : MemoryStream("{\"ok\":true,"u8.ToArray(), writable: false)
+    {
+        public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            await ReadAsync(buffer.AsMemory(offset, count), cancellationToken);
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (Position < Length)
+            {
+                return await base.ReadAsync(buffer, cancellationToken);
+            }
+
+            if (stalled)
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            throw new IOException("The response ended prematurely.");
+        }
+
+        public override async Task CopyToAsync(Stream destination, int bufferSize, CancellationToken cancellationToken)
+        {
+            var buffer = new byte[bufferSize];
+            while (true)
+            {
+                var read = await ReadAsync(buffer.AsMemory(), cancellationToken);
+                await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+            }
+        }
+    }
 }
 
 /// <summary>
@@ -307,7 +344,7 @@ public sealed class FakeTelegramApi : HttpMessageHandler
 
         return new HttpResponseMessage(response.ErrorCode is int status ? (HttpStatusCode)status : HttpStatusCode.OK)
         {
-            Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"),
+            Content = response.Rest is { } rest ? new StreamContent(rest) : new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"),
         };
     }
 

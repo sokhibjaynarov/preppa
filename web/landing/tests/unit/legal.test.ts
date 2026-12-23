@@ -37,9 +37,15 @@ describe('privacy policy and terms', () => {
     }
   })
 
-  // The Mini App's own tests hold it to these addresses (web/miniapp/src/customer/privacyPolicy.test.tsx).
+  // The Mini App's own tests hold it to these addresses (web/miniapp/src/customer/privacyPolicy.test.tsx), the platform
+  // bot's tests hold the bot to them (tests/Api.Tests/Telegram/PrivacyLinkTests.cs).
   it('privacy has the name and the address the Mini App links to', () => {
-    for (const lang of langs) assert.equal(appText(lang, 'privacyPolicy'), legalDocument(lang, 'privacy', { analytics: false }).title)
+    const botTexts = repository('src/Domain/Platform/DefaultTemplates.cs')
+    for (const lang of langs) {
+      const { title } = legalDocument(lang, 'privacy', { analytics: false })
+      assert.equal(appText(lang, 'privacyPolicy'), title)
+      assert.ok(botTexts.includes(`"${title}: {url}"`), `${lang}: the platform bot calls it ${title}`)
+    }
     assert.deepEqual(langs.map((lang) => pagePath(lang, 'privacy')), ['/privacy/', '/ru/privacy/', '/en/privacy/'])
     assert.ok(repository('deploy/caddy/Dockerfile').includes('VITE_PRIVACY_URL=${LANDING_LEGAL_OPERATOR:+$LANDING_SITE_URL/privacy/}'))
   })

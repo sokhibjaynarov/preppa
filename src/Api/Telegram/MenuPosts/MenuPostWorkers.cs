@@ -253,7 +253,8 @@ public sealed class MenuPostUpdater(
                     client.EditMessageText(group.ChatId, (int)messageId, rendered.Text, replyMarkup: rendered.Markup, cancellationToken: token), cancellationToken);
             }
         }
-        catch (BotCallFailedException error) when (error.Description?.Contains("message is not modified", StringComparison.OrdinalIgnoreCase) == true)
+        catch (BotCallFailedException error)
+            when (error.WasTaken || error.Description?.Contains("message is not modified", StringComparison.OrdinalIgnoreCase) == true)
         {
             // Telegram already shows this text.
         }

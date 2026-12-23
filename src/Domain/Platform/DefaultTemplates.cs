@@ -981,6 +981,10 @@ public static class DefaultTemplates
             "Iltimos, rasm yuboring.",
             "Пожалуйста, отправьте фото.",
             "Please send a photo."),
+        ["platform.privacy_line"] = new(
+            "Maxfiylik siyosati: {url}",
+            "Политика конфиденциальности: {url}",
+            "Privacy policy: {url}"),
         ["platform.register_button"] = new(
             "Men oshpazman",
             "Я повар",

@@ -34,9 +34,16 @@ public sealed class PlatformUpdateHandler(
     PlatformBot platform,
     ILogger<PlatformUpdateHandler> logger)
 {
-    /// <summary>What an update needs from Telegram before its transaction (only a <c>managed_bot</c> update does).</summary>
-    public async Task<PreparedManagedBot?> PrepareAsync(Update update, CancellationToken cancellationToken) =>
-        update.ManagedBot is { } managed ? await managedBots.PrepareAsync(managed, cancellationToken) : null;
+    /// <summary>
+    /// What an update needs from Telegram before its transaction: the platform bot's name, which "Botimni yaratish" and
+    /// <c>/help</c> carry (known since the start, unless Telegram did not answer then), and a managed bot's token.
+    /// </summary>
+    /// <exception cref="BotCallFailedException">Telegram refused or did not answer; it delivers the update again.</exception>
+    public async Task<PreparedManagedBot?> PrepareAsync(Update update, CancellationToken cancellationToken)
+    {
+        await platform.GetUsernameAsync(cancellationToken);
+        return update.ManagedBot is { } managed ? await managedBots.PrepareAsync(managed, cancellationToken) : null;
+    }
 
     /// <param name="prepared">The answer of <see cref="PrepareAsync"/>.</param>
     public async Task HandleAsync(Update update, PreparedManagedBot? prepared, CancellationToken cancellationToken)

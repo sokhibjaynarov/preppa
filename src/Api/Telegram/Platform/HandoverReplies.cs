@@ -14,26 +14,14 @@ namespace Preppa.Api.Telegram.Platform;
 /// the welcome that names the cook, why the link does not work for them, and the end of the handover.
 /// </summary>
 public sealed class HandoverReplies(
-    PreppaDbContext db, CreateBotButton createBot, OpenCookButton openCook, PlatformAlerts alerts, BotTexts texts)
+    PreppaDbContext db, CreateBotButton createBot, OpenCookButton openCook, PhoneQuestion phone, PlatformAlerts alerts, BotTexts texts)
 {
     /// <summary>The cook's name and the "send my phone" button.</summary>
     public async Task SendWelcomeAsync(TelegramUser from, Language language, long cookId, CancellationToken cancellationToken)
     {
         var cookName = await db.Cooks.IgnoreQueryFilters([TenantFilter.Name])
             .Where(cook => cook.Id == cookId).Select(cook => cook.DisplayName).SingleAsync(cancellationToken);
-        await alerts.SendAsync(
-            from.Id,
-            language,
-            "platform.handover_welcome",
-            async (lang, ct) => new ReplyKeyboardMarkup(KeyboardButton.WithRequestContact(
-                await texts.GetAsync("platform.phone_button", lang, null, ct)))
-            {
-                ResizeKeyboard = true,
-                OneTimeKeyboard = true,
-            },
-            cookId,
-            cancellationToken,
-            ("name", cookName));
+        await phone.AskAsync(from.Id, language, "platform.handover_welcome", cookId, cancellationToken, ("name", cookName));
     }
 
     /// <summary>

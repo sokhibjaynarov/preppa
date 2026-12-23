@@ -177,6 +177,11 @@ public sealed class OutboxSender(
         {
             return outcomes => outcomes.ReturnedAsync(message, CancellationToken.None);
         }
+        catch (BotCallFailedException lost) when (lost.WasTaken)
+        {
+            // It has arrived; that its answer was lost is in bot_errors.
+            return outcomes => outcomes.SentAsync(message, CancellationToken.None);
+        }
         catch (Exception exception)
         {
             // Whatever it is, it is this message's trouble only.

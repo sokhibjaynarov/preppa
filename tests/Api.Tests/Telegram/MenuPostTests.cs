@@ -297,6 +297,34 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
         Assert.InRange(row.NextAttemptAt!.Value, DateTimeOffset.UtcNow.AddSeconds(15), DateTimeOffset.UtcNow.AddMinutes(2));
     }
 
+    /// <summary>
+    /// The menu is in the group, but its message id is lost with Telegram's answer: it counts as posted and stays as it is.
+    /// The group never gets it twice.
+    /// </summary>
+    [Theory]
+    [InlineData("sendMessage")]
+    [InlineData("sendPhoto")]
+    public async Task TakenButTheAnswerIsLost_IsPostedOnce_AndNotEdited(string method)
+    {
+        using var api = await CookApi.CreateAsync(fixture);
+        var address = await api.PostAsync<AddressResponse>("/api/cook/addresses", new { name = "IT Park", lat = 41.3111, lng = 69.2797 });
+        var lost = await GroupAsync(api);
+        var other = await GroupAsync(api);
+        Telegram.Enqueue(api.Cook.BotId, method, call => call.Field("chat_id") == Chat(lost), FakeTelegramResponse.Ok(null).CutOff());
+        var plov = method == "sendPhoto" ? await DishWithPhotoAsync(api, "Plov", 30_000) : await MenuEndpointsTests.DishAsync(api, "Plov", 30_000);
+        var menu = await PublishAsync(api, [lost.Id, other.Id], (plov.Id, 30_000, 5));
+
+        var row = await WaitForRowAsync(menu.Id, lost.Id, post => post.Status == MenuPostStatus.Posted || post.Attempts > 0);
+        Assert.Equal(MenuPostStatus.Posted, row.Status);
+        Assert.NotNull(row.EditsStoppedAt);
+
+        await OrderAsync(api, menu, address.Id, "90 700 00 01"); // the text changes: the other group's post is edited
+        await Telegram.WaitForAsync(
+            call => call.BotId == api.Cook.BotId && call.Method.StartsWith("edit", StringComparison.Ordinal) && call.Field("chat_id") == Chat(other), Wait);
+        await Task.Delay(fixture.UpdateInterval * 3, Ct);
+        Assert.Equal(method, Assert.Single(Telegram.Calls, call => call.BotId == api.Cook.BotId && call.Field("chat_id") == Chat(lost)).Method);
+    }
+
     [Fact]
     public async Task PermanentError_FailsAndTellsTheCook_RetrySendsAgain()
     {

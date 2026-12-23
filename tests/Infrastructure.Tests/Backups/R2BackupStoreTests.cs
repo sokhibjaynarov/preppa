@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using Amazon.S3;
 using Preppa.Infrastructure.Backups;
 using Preppa.Infrastructure.Images;
@@ -100,10 +102,35 @@ public sealed class R2BackupStoreTests : IDisposable
         Assert.StartsWith("R2 upload failed", error.Problem, StringComparison.Ordinal);
     }
 
-    private static R2BackupStore StoreFor(string url) =>
+    /// <summary>The deploy's <c>backup</c> waits for minutes, the store tries for half an hour: whoever stops waiting is free at once.</summary>
+    [Fact]
+    public async Task AnEndpointThatTakesTheConnectionAndStaysSilent_IsLeftWhenTheCallerStopsWaiting()
+    {
+        using var silent = new TcpListener(IPAddress.Loopback, 0);
+        silent.Start();
+        using var store = StoreFor($"http://127.0.0.1:{((IPEndPoint)silent.LocalEndpoint).Port}", R2BackupStore.Timeout, R2BackupStore.MaxErrorRetry);
+        var path = Path.Combine(_directory, "preppa-predeploy-20261223T041228Z-abc1234.dump.age");
+        await File.WriteAllBytesAsync(path, [1], Ct);
+        using var waiting = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+
+        var upload = store.UploadAsync(path, waiting.Token);
+        using var taken = await silent.AcceptTcpClientAsync(Ct);
+        await waiting.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => upload.WaitAsync(TimeSpan.FromSeconds(20), Ct));
+    }
+
+    private static R2BackupStore StoreFor(string url, TimeSpan? timeout = null, int maxErrorRetry = 0) =>
         new(
             new R2Options { AccessKeyId = "test", SecretAccessKey = Secret, Bucket = "preppa-photos" },
             "preppa-backups",
-            new AmazonS3Config { ServiceURL = url, AuthenticationRegion = "auto", ForcePathStyle = true, MaxErrorRetry = 0, Timeout = TimeSpan.FromSeconds(10) },
+            new AmazonS3Config
+            {
+                ServiceURL = url,
+                AuthenticationRegion = "auto",
+                ForcePathStyle = true,
+                MaxErrorRetry = maxErrorRetry,
+                Timeout = timeout ?? TimeSpan.FromSeconds(10),
+            },
             disablePayloadSigning: false);
 }

@@ -10,7 +10,7 @@ Branch'lar (egasi 2026-12-13): ish `staging`ga PR bilan kiradi → uydagi test s
 master push (CI yashil) → images job → ghcr.io/sokhibjaynarov/preppa-api:<sha>, preppa-caddy:<sha>
 "Deploy production" tugmasi → SSH (kalit faqat ssh-deploy.sh'ni ishga tushiradi) → /opt/preppa/update.sh <sha>
   pull → releases/<sha>/ (compose fayli image ichidan) → backup → migrate → up → /health/ready + webhook
-  xato → oldingi reliz; muvaffaqiyat → faqat joriy va oldingi image qoladi
+  xato → oldingi reliz; muvaffaqiyat → faqat joriy va oldingi image qoladi (PostgreSQL va cloudflared'niki ham)
 Tashqaridan: Cloudflare → tunnel (cloudflared) → caddy:80 → api:8080; serverda ochiq port yo'q
 ```
 
@@ -88,7 +88,7 @@ Konteynerlar `.env`ni faqat qayta yaratilganda o'qiydi, shuning uchun joriy reli
 
 - **NightlyBackup** har kuni 03:30 (Toshkent): `pg_dump --format=custom | age -r <recipient>` → `/var/lib/preppa/backups/preppa-nightly-YYYY-MM-DD.dump.age`. Xato bo'lsa owner'larga `owner.backup_failed` (sana bo'yicha bir marta), job Monitoring'da "Failed".
 - **Deploy oldidan:** `update.sh` yangi image bilan xuddi shunday zaxira oladi: `preppa-predeploy-<vaqt>-<sha12>.dump.age`. Zaxira yiqilsa deploy to'xtaydi.
-- **R2 nusxasi (egasi 2026-12-16):** `R2_BACKUP_BUCKET` berilgan bo'lsa har zaxira (kechki va deploy oldidagi) xuddi shu shifrlangan fayl bo'lib yopiq `preppa-backups` bucket'iga yuklanadi (3.4). Yuklanmasa serverdagi nusxa qoladi, owner'ga `owner.backup_offsite_failed` (6 soatda bir marta), kechki job "Failed"; deploy esa to'xtamaydi (`update.sh` logida `warning: … not uploaded to R2`). Keyingi kechki job oxirgi 7 kunning bucket'da yo'q fayllarini ham yuklaydi, qo'lda yuklash kerak emas; bucket'da bor fayl ustidan yozilmaydi.
+- **R2 nusxasi (egasi 2026-12-16):** `R2_BACKUP_BUCKET` berilgan bo'lsa har zaxira (kechki va deploy oldidagi) xuddi shu shifrlangan fayl bo'lib yopiq `preppa-backups` bucket'iga yuklanadi (3.4). Yuklanmasa serverdagi nusxa qoladi, owner'ga `owner.backup_offsite_failed` (6 soatda bir marta), kechki job "Failed"; deploy esa to'xtamaydi: yuklashni ko'pi bilan 3 daqiqa kutadi (`update.sh` logida `warning: … not uploaded to R2`). Keyingi kechki job oxirgi 7 kunning bucket'da yo'q fayllarini ham yuklaydi, qo'lda yuklash kerak emas; bucket'da bor fayl ustidan yozilmaydi.
 - **Saqlash:** serverda 7 kun (eng oxirgisi hech qachon o'chmaydi), R2'da 30 kun (bucket'ning lifecycle qoidasi).
 - **Kuzatuv:** oxirgi zaxira 26 soatdan eski bo'lsa `owner.backup_stale`; disk 80% dan oshsa `owner.disk_high` (6 soatda bir marta).
 - **Fayllar** `640`, egasi API foydalanuvchisi (UID 1654), guruhi `preppa`: server buzilsa ham faqat recipient bor, ochib bo'lmaydi.
@@ -258,6 +258,16 @@ dig +short TXT <domen>; dig +short TXT _dmarc.<domen>; dig +short MX <domen>; di
 
 **Keyin pochta ulansa** (Google Workspace, Yandex 360, xabarnoma xizmati): null MX o'rniga provayderning MX yozuvlari; SPF `v=spf1 include:<provayder> -all` (bitta SPF yozuvi, ikkinchisi qo'shilmaydi); provayder bergan `<selector>._domainkey` yozuvi (aniq nom `*`dan ustun turadi); DMARC avval `p=none; rua=mailto:<pochta>`, bir-ikki hafta hisobotlar toza bo'lsa yana `p=reject`. Tartib shu: avval SPF va DKIM, keyin birinchi xat. Aks holda hozirgi `p=reject` haqiqiy xatlarni ham rad ettiradi.
 
+### 6.2. Maxfiylik siyosati va shartlar
+
+`/privacy/` va `/terms/` sahifalari (uch tilda) yurist uchun qoralama, saytda hali yo'q. Yurist matnni tasdiqlagach, shu tartibda:
+
+1. **GitHub variables:** `PROD_LANDING_LEGAL_OPERATOR` (huquqiy shakl va nom, qo'shtirnoq faqat «»), `PROD_LANDING_LEGAL_TIN` (STIR 9 xona yoki JShShIR 14 xona), `PROD_LANDING_LEGAL_ADDRESS`. `PROD_LANDING_CONTACT_PHONE` yoki `PROD_LANDING_CONTACT_TELEGRAM` ham kerak: biri yetishmasa, build to'xtaydi.
+2. **Yangi `master` build va deploy** (2.1): sahifalar, footer va Mini App'dagi havolalar shu build bilan birga chiqadi. Variable'ni saqlash build'ni boshlamaydi: `master`ga yangi commit kerak.
+3. **Bot:** `https://<LANDING_DOMAIN>/privacy/` brauzerda ochilgach (oldin emas: havola yo'q sahifaga olib borardi), serverdagi `.env`ga `PRIVACY_URL=https://<LANDING_DOMAIN>/privacy/` → 2.4. Endi platforma boti telefon so'ragan xabarda (ro'yxatdan o'tish, topshirish) siyosatga havola beradi, uchala tilda o'z sahifasiga.
+
+Tekshirish: oshpaz bo'lmagan Telegram hisobidan platforma botida `/start` → "Men oshpazman" → ism. Telefon so'ragan xabar oxirida `Maxfiylik siyosati: https://…` turadi va sahifa ochiladi.
+
 ## 7. Ulanishlar va xotira
 
 | | Chegara |
@@ -270,6 +280,8 @@ dig +short TXT <domen>; dig +short TXT _dmarc.<domen>; dig +short MX <domen>; di
 Eng yomon holat (deploy paytida eski API ishlab turganda): 16 + 8 + 2 + pg_dump 1 + superuser zaxirasi 3 + qo'lda psql 1 = 31 < 40 (`CliTests.ConnectionBudget_StaysUnderPostgresMaxConnections`, `deploy/tests/prod-compose.sh`). RAM yoki disk 80% dan oshsa owner'larga xabar (6 soatda bir marta).
 
 60 soniyalik chegara `migrate`ga (chegarasiz), zaxiraga (`pg_dump` o'zi o'chiradi) va hisobot ko'rinishini (`v_cook_daily_stats`) yangilashga (o'ziniki: 5 daqiqa) tegmaydi.
+
+**Fon ishlari (Hangfire).** API to'satdan o'lsa (xotira tugadi, server o'chdi), undan qolgan qulflarni keyingi ishga tushishning o'zi o'chiradi, bazada qo'lda hech narsa qilinmaydi (logda `Removed job locks that nobody holds any more`). Monitoring sahifasida biror ish vaqtida ishlamay qolgan bo'lsa, `dc restart api` yetadi.
 
 **Konteynerlar nima qila oladi.** Hech birida Linux imtiyozlari yo'q (Caddy'da faqat 80-port uchun bittasi), yangisini ham ololmaydi, fayl tizimi faqat o'qiladi: yoziladigan joylar — volume'lar, API'ning `/backups`i va `/tmp`. Shuning uchun `dc exec` ichida paket o'rnatib yoki fayl tahrirlab bo'lmaydi. Tarmoqlar uchta: `default` (baza va API), `web` (API va Caddy), `edge` (Caddy va cloudflared): Caddy va cloudflared bazaga ulana olmaydi. Test serveri va lokal stack ham shunday. CI: `deploy/tests/compose-hardening.sh`, `deploy/smoke/isolation.sh`.
 
@@ -435,3 +447,17 @@ Shu reliz production'ga chiqqandan keyin, tartib bilan:
 4. **CSP** (10.1): bir haftadan keyin hisobotlarni o'qing, toza bo'lsa `CSP_ENFORCE=true`.
 5. **Cheklangan baza roli** (7.2): reliz bir necha kun tinch ishlagach yoqing.
 6. **Tashqi kuzatuv** (`docs/deploy/server-setup.md`, 6-bo'lim): uy serverida skript yoki UptimeRobot. Usiz server yiqilganini hech kim xabar qilmaydi.
+7. **Sentry** (server xatolari va ochilmay qolgan ekranlar shu yerga yig'iladi). Kalit qo'yilganmi (serverda):
+
+   ```bash
+   grep -c '^SENTRY_DSN=https' /opt/preppa/.env   # 1
+   ```
+
+   `0` chiqsa, xatolar faqat konteyner logida qolyapti: Sentry → loyihaning **Settings** → **Client Keys (DSN)** → DSN'ni `.env`dagi `SENTRY_DSN=` qatoriga yozing → 2.4. Ishlayotganini sinov xatosi ko'rsatadi:
+
+   ```bash
+   curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' \
+     -d '{"app":"admin","kind":"render","message":"Sentry sinovi"}' https://<API_DOMAIN>/api/client-errors   # 204
+   ```
+
+   Bir-ikki daqiqada Sentry'ning **Issues** ro'yxatida `Client error in admin (render) … Sentry sinovi` chiqadi, platforma boti owner'larga "Ilovada xato: admin, render" deb yozadi. Shundan keyin 6 soat davomida admin panelning haqiqiy xatosi haqida bot xabar bermaydi, u faqat Sentry va logda bo'ladi.

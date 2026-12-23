@@ -5,6 +5,9 @@ namespace Preppa.Domain.Menus;
 /// </summary>
 public sealed class MenuPost : ICookOwned
 {
+    /// <summary>The <see cref="MessageId"/> of a post whose id was lost with Telegram's answer: no message has it.</summary>
+    public const long LostMessageId = 0;
+
     public long Id { get; set; }
 
     public long CookId { get; set; }
@@ -15,7 +18,10 @@ public sealed class MenuPost : ICookOwned
 
     public MenuPostStatus Status { get; set; } = MenuPostStatus.Pending;
 
-    /// <summary>Telegram message id; set exactly when the post is <see cref="MenuPostStatus.Posted"/>.</summary>
+    /// <summary>
+    /// Telegram message id; set exactly when the post is <see cref="MenuPostStatus.Posted"/>. <see cref="LostMessageId"/>:
+    /// the post is in the group, but nothing can edit it (<see cref="EditsStoppedAt"/> is set).
+    /// </summary>
     public long? MessageId { get; set; }
 
     public DateTimeOffset? PostedAt { get; set; }
@@ -37,7 +43,7 @@ public sealed class MenuPost : ICookOwned
     /// <summary>Sent as a photo with a caption (edited with editMessageCaption), or as a text message.</summary>
     public bool HasPhoto { get; set; }
 
-    /// <summary>Set after a permanent edit refusal (message deleted, no rights): the updater no longer edits this post.</summary>
+    /// <summary>Set after a permanent edit refusal (message deleted, no rights), or without a message id: the updater no longer edits this post.</summary>
     public DateTimeOffset? EditsStoppedAt { get; set; }
 
     /// <summary>When the updater edited the post to "Qabul yopildi" (no button) after the menu closed.</summary>
