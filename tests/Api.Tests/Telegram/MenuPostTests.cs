@@ -317,6 +317,8 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
         var row = await WaitForRowAsync(menu.Id, lost.Id, post => post.Status == MenuPostStatus.Posted || post.Attempts > 0);
         Assert.Equal(MenuPostStatus.Posted, row.Status);
         Assert.NotNull(row.EditsStoppedAt);
+        // It is in the group: the cook's screen says so and names no failure.
+        Assert.Null(Assert.Single((await api.GetAsync<MenuResponse>($"/api/cook/menus/{menu.Id}")).Posts, post => post.GroupId == lost.Id).Reason);
 
         await OrderAsync(api, menu, address.Id, "90 700 00 01"); // the text changes: the other group's post is edited
         await Telegram.WaitForAsync(
@@ -457,6 +459,7 @@ public sealed class MenuPostTests(ApiPostgresFixture fixture)
 
         Assert.Single(Telegram.CallsTo(api.Cook.BotId, "editMessageText"), call => call.Field("chat_id") == Chat(group));
         Assert.NotNull((await PostRowAsync(menu.Id, group.Id)).EditsStoppedAt);
+        Assert.Null(Assert.Single((await api.GetAsync<MenuResponse>($"/api/cook/menus/{menu.Id}")).Posts).Reason);
     }
 
     /// <summary>A bot whose token died is edited no more: it used to fail every 30 seconds for each of its posts.</summary>

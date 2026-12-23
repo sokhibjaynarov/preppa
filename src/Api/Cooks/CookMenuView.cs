@@ -44,7 +44,7 @@ public sealed record MenuItemResponse(
     bool Archived = false);
 
 /// <param name="Error">Telegram's own words, in English: for the log and older Mini Apps.</param>
-/// <param name="Reason">Why it is not out, for the cook's screen.</param>
+/// <param name="Reason">Why it is not out, for the cook's screen. Null once it is out: what is stored then is about its edits.</param>
 public sealed record MenuPostResponse(long GroupId, string Title, MenuPostStatus Status, string? Error, MenuPostReason? Reason = null);
 
 public sealed record MenuResponse(
@@ -81,7 +81,9 @@ internal static class CookMenuView
         var posts = await db.MenuPosts.AsNoTracking().Where(post => post.MenuId == id)
             .Join(db.TgGroups, post => post.GroupId, group => group.Id, (post, group) => new { post, group.Title })
             .OrderBy(row => row.post.GroupId)
-            .Select(row => new MenuPostResponse(row.post.GroupId, row.Title, row.post.Status, row.post.Error, PostFailures.ReasonOf(row.post.Error)))
+            .Select(row => new MenuPostResponse(
+                row.post.GroupId, row.Title, row.post.Status, row.post.Error,
+                row.post.Status == MenuPostStatus.Posted ? null : PostFailures.ReasonOf(row.post.Error)))
             .ToListAsync(cancellationToken);
 
         return new MenuResponse(
