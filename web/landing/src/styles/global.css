@@ -178,7 +178,8 @@ a {
   position: absolute;
   top: 8px;
   left: 8px;
-  z-index: 10;
+  /* Over the floating header (30). */
+  z-index: 40;
   transform: translateY(-200%);
   background: var(--color-ink);
   color: #fff;

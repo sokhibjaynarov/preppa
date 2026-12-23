@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const bot = process.env.PUBLIC_PLATFORM_BOT_USERNAME?.trim().replace(/^@/, '')
 if (!bot) {
@@ -504,6 +504,38 @@ test.describe('floating header at 1440 px', () => {
     const pillBottom = (await page.locator('.hdr__pill').boundingBox())!
     await expect.poll(async () => (await page.locator('#narx').boundingBox())!.y).toBeGreaterThanOrEqual(pillBottom.y + pillBottom.height - 1)
   })
+})
+
+/** The element is what a tap in its middle meets: nothing lies over it. */
+const onTop = (element: Locator) =>
+  element.evaluate((el) => {
+    const box = el.getBoundingClientRect()
+    return el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
+  })
+
+for (const width of [360, 1440]) {
+  test(`the first Tab shows the link to the content over the floating header at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    for (const path of ['/', '/ru/', '/en/']) {
+      await page.goto(path)
+      await page.keyboard.press('Tab')
+      const link = page.locator('.skip-link')
+      await expect(link).toBeFocused()
+      expect(await onTop(link), path).toBe(true)
+    }
+  })
+}
+
+test('the FAQ title stays below the floating header while its questions scroll by (desktop)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  // The middle of the questions at the top of the screen: the title sticks.
+  await page.locator('.faq').evaluate((faq) => {
+    const box = faq.getBoundingClientRect()
+    window.scrollTo({ top: window.scrollY + box.top + box.height / 3, behavior: 'instant' })
+  })
+  const pill = (await page.locator('.hdr__pill').boundingBox())!
+  await expect.poll(async () => (await page.locator('#faq-title').boundingBox())!.y).toBeGreaterThanOrEqual(pill.y + pill.height)
 })
 
 test.describe('header menu at 360 px', () => {

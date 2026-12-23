@@ -46,7 +46,7 @@ const items = [
   /* Desktop: the title stays on the left while the questions scroll by on the right (no empty half). */
   @media (min-width: 900px) {
     .faq-grid { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.6fr); gap: 48px; align-items: start; }
-    .faq-head { position: sticky; top: 24px; }
+    .faq-head { position: sticky; top: 96px; } /* below the floating header */
     .faq { max-width: none; }
   }
 </style>
