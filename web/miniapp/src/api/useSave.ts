@@ -5,13 +5,14 @@ import { t } from '../i18n/index.ts'
 import type { MessageKey } from '../i18n/index.ts'
 import { haptic } from '../telegram/sdk.ts'
 import { useToast } from '../ui/useToast.ts'
-import { ApiError } from './client.ts'
+import { ApiError, NetworkError } from './client.ts'
 
 /**
- * A mutation that refreshes the given cached queries when it succeeds. `mutate` is ignored while this save is in
- * flight: a double tap (two taps before React re-renders the button as busy, or Telegram's MainButton) must not
- * send the same change twice. An admin's read-only session ("Oshpaz nomidan kirish") sends nothing: the save fails at
- * once with the server's own refusal (`impersonation_read_only`), which the screen shows like any other.
+ * A mutation that refreshes the given cached queries when it succeeds, and when its answer never came: the server may
+ * have done it. `mutate` is ignored while this save is in flight: a double tap (two taps before React re-renders the
+ * button as busy, or Telegram's MainButton) must not send the same change twice. An admin's read-only session ("Oshpaz
+ * nomidan kirish") sends nothing: the save fails at once with the server's own refusal (`impersonation_read_only`), which
+ * the screen shows like any other.
  * `options.done`: the toast that confirms the save ("Taom saqlandi"). A form that stays on screen after its save, or
  * leaves it, must say that it worked: without it the cook sees nothing change. The phone also taps (success or failure).
  * `options.staleOn`: the refusals (`code`) that mean the screen showed something old. The same queries are refreshed
@@ -44,6 +45,8 @@ export function useSave<TInput, TResult>(
     },
     onError: async (error, input) => {
       haptic('error')
+      // Not waited for: without a connection these reads take long, and the next try must not wait for them.
+      if (error instanceof NetworkError) void refresh()
       if (error instanceof ApiError && error.code !== null && options.staleOn?.includes(error.code)) await refresh()
       await options.failed?.(error, input)
     },

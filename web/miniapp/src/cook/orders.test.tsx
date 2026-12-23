@@ -93,6 +93,34 @@ describe('Orders (Buyurtmalar)', () => {
     expect(screen.getByText("so'm jami").closest('div')).toHaveTextContent('105 000')
   })
 
+  it.each([
+    ['the tab', { name: 'orders' }],
+    ['a menu', { name: 'orders', menuId: 5 }],
+  ] as const)('opened from %s, says that the orders are loading until they are here', async (_, route) => {
+    let answer: (orders: MenuOrders) => void = () => {}
+    const { api } = fakeApi({
+      'GET /api/cook/today': today({ menu: open }),
+      'GET /api/cook/menus/5': open,
+      'GET /api/cook/menus/5/orders': () => new Promise((resolve) => { answer = resolve }),
+    })
+    renderCook(api, route)
+
+    expect(await screen.findByText('Qabul ochiq')).toBeInTheDocument()
+    expect(screen.getByText('Yuklanmoqda…')).toBeInTheDocument()
+
+    await act(async () => answer({ orders: [], dishes: [], addresses: [] }))
+    expect(await screen.findByText("Hali buyurtma yo'q")).toBeInTheDocument()
+    expect(screen.queryByText('Yuklanmoqda…')).not.toBeInTheDocument()
+  })
+
+  it('without a menu says so, not that something is loading', async () => {
+    const { api } = fakeApi({ 'GET /api/cook/today': today() })
+    renderCook(api, { name: 'orders' })
+
+    expect(await screen.findByText("Bugun menyu yo'q")).toBeInTheDocument()
+    expect(screen.queryByText('Yuklanmoqda…')).not.toBeInTheDocument()
+  })
+
   it('refreshes the live list every 10 seconds', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { api, calls } = fakeApi({ 'GET /api/cook/today': today({ menu: open }), 'GET /api/cook/menus/5/orders': orders })

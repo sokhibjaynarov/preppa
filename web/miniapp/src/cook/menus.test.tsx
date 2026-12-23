@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { addDays, tashkentToday } from '../format.ts'
 import { menu, plov, salad } from '../test/fixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
@@ -62,7 +62,7 @@ describe('Menus (Menyu)', () => {
 
   it('pre-selects the copied groups and lets the cook change them', async () => {
     const user = userEvent.setup()
-    const copy = menu({ id: 6 })
+    const copy = menu({ id: 6, date: addDays(tashkentToday(), 1) })
     const { api, calls } = fakeApi({
       'GET /api/cook/menus/6': copy,
       'GET /api/cook/groups': groups,
@@ -82,6 +82,65 @@ describe('Menus (Menyu)', () => {
     expect(calls.find((call) => call.path === '/api/cook/menus/6/publish')?.body).toEqual({
       groupIds: [7, 8],
       publishAt: `${copy.date}T08:00:00+05:00`,
+    })
+  })
+
+  describe('"Belgilangan vaqtda"', () => {
+    afterEach(() => vi.useRealTimers())
+
+    /** The draft for 23 December, opened at `now` (Tashkent time) and set to go out later: the field says 08:00. */
+    const planned = async (now: string) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      vi.setSystemTime(new Date(`${now}+05:00`))
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      const draft = menu({ id: 6, date: '2026-12-23' })
+      const { api, calls } = fakeApi({
+        'GET /api/cook/menus/6': draft,
+        'GET /api/cook/groups': groups,
+        'GET /api/cook/dishes': [plov], 'GET /api/cook/sets': [],
+        'POST /api/cook/menus/6/publish': { ...draft, status: 'scheduled' },
+      })
+      renderCook(api, { name: 'menu', id: 6 })
+      await screen.findByRole('checkbox', { name: 'Bank' })
+      await user.click(screen.getByRole('radio', { name: 'Belgilangan vaqtda' }))
+      return {
+        user,
+        field: () => screen.getByLabelText("E'lon vaqti"),
+        publish: () => user.click(screen.getByRole('button', { name: "E'lon qilish" })),
+        sent: () => calls.filter((call) => call.method === 'POST').map((call) => (call.body as { publishAt: string }).publishAt),
+      }
+    }
+
+    it('a time that has passed is not sent, which would publish the menu at once: the field says it', async () => {
+      const { user, field, publish, sent } = await planned('2026-12-23T09:30:00')
+      await publish()
+
+      expect(field()).toBeInvalid()
+      expect(field()).toHaveAccessibleDescription("Bu vaqt o'tib ketgan")
+      expect(field()).toHaveFocus()
+      expect(sent()).toEqual([])
+
+      await user.clear(field())
+      await user.type(field(), '10:00')
+      expect(field()).toBeValid()
+      await publish()
+      expect(sent()).toEqual(['2026-12-23T10:00:00+05:00'])
+    })
+
+    it('neither is one that passed while the cook looked at the screen', async () => {
+      const { field, publish, sent } = await planned('2026-12-23T07:59:30')
+      await act(() => vi.advanceTimersByTimeAsync(30_000))
+      await publish()
+
+      expect(field()).toHaveAccessibleDescription("Bu vaqt o'tib ketgan")
+      expect(sent()).toEqual([])
+    })
+
+    it('an early hour of another day is sent', async () => {
+      const { publish, sent } = await planned('2026-12-22T09:30:00')
+      await publish()
+
+      expect(sent()).toEqual(['2026-12-23T08:00:00+05:00'])
     })
   })
 
@@ -142,6 +201,22 @@ describe('Menus (Menyu)', () => {
     expect(calls.find((call) => call.path === '/api/cook/menus/5/items')?.body).toEqual({ dishId: 2, price: 12000, portionLimit: null })
     expect(calls.some((call) => call.path === '/api/cook/menus/5/posts/7/retry')).toBe(true)
     expect(screen.queryByRole('button', { name: "E'lon qilish" })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['draft', false], ['scheduled', true], ['open', true], ['closed', false], ['delivered', false], ['cancelled', false],
+  ] as const)('a dish of a menu that is %s: its limit and "Tugadi" can be changed: %s', async (status, changeable) => {
+    const { api } = fakeApi({
+      'GET /api/cook/menus/5': menu({ status, deadlineAt: '2099-01-01T06:00:00Z' }),
+      'GET /api/cook/groups': [], 'GET /api/cook/dishes': [plov], 'GET /api/cook/sets': [],
+    })
+    renderCook(api, { name: 'menu', id: 5 })
+
+    const row = within(await screen.findByRole('listitem', { name: 'Plov' }))
+    expect(row.getByText('Sotildi: 2 / 5')).toBeInTheDocument()
+    expect(row.queryAllByLabelText('Limit')).toHaveLength(changeable ? 1 : 0)
+    expect(row.queryAllByRole('checkbox', { name: 'Plov: tugadi' })).toHaveLength(changeable ? 1 : 0)
+    expect(row.queryAllByRole('button')).toHaveLength(changeable ? 1 : 0)
   })
 
   describe('the dish picker of the menu form', () => {

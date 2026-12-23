@@ -153,14 +153,14 @@ describe('what became of the posts after the publish', () => {
     expect(screen.getByRole('button', { name: 'Qayta yuborish' })).toBeInTheDocument()
   })
 
-  it('asks no more once every post has its answer', async () => {
+  it('asks only every 10 seconds, as about any open menu, once every post has its answer', async () => {
     const { pass, reads } = await published({ status: 'posted' })
     await pass(6)
     expect(screen.getByText(/IT Park tushlik · Chiqdi/)).toBeInTheDocument()
 
     const before = reads()
     await pass(60)
-    expect(reads()).toBe(before)
+    expect(reads()).toBe(before + 6)
   })
 
   it('does not ask about a scheduled menu, whose posts wait for hours', async () => {

@@ -124,6 +124,21 @@ describe('Mijozlar', () => {
     expect(screen.queryByText("Mijozlar hali yo'q")).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['who never ordered', anvar],
+    ['whose order is on a menu still open', { ...madina, orderCount: 1, waitingOrders: 1 }],
+  ])('and does not say that everybody owes when nobody is paid but there is one %s', async (_, other) => {
+    const user = userEvent.setup()
+    const { api } = fakeApi({ 'GET /api/cook/customers?sort=debt': [dilnoza, other] })
+    renderCook(api, { name: 'customers' })
+    await list()
+
+    await user.click(screen.getByRole('button', { name: "To'langan 0" }))
+
+    expect(await screen.findByText('Hech kim topilmadi')).toBeInTheDocument()
+    expect(screen.queryByText("Hamma mijozlarda to'lanmagan summa bor")).not.toBeInTheDocument()
+  })
+
   it('searches on the server, without the old debtOnly switch, and hides the totals while searching', async () => {
     const user = userEvent.setup()
     const { api, calls } = fakeApi({

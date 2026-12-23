@@ -1,6 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { refusedWith } from '../../api/client.ts'
 import type * as Api from '../../api/contract.generated.ts'
 import type { CookReceipt, CookReceipts } from '../../api/types.ts'
 import { dateTime, money } from '../../format.ts'
@@ -32,19 +31,16 @@ export function ReceiptScreen({ orderId, menuId }: { orderId: number; menuId: nu
   const impersonating = useImpersonation() !== null
   const receipts = useReceipts(orderId)
   const [reason, setReason] = useState('')
-  const refresh = [keys.orders(menuId), keys.summary(menuId), keys.today, keys.customers]
+  const refresh = [keys.receipts(orderId), keys.orders(menuId), keys.summary(menuId), keys.today, keys.customers, ['customer-debt']]
+  /** The refusals that say the receipt or its order is not what this screen shows any more. */
+  const staleOn = ['amount_changed', 'receipt_confirmed', 'receipt_rejected', 'order_cancelled']
   const show = (result: CookReceipts) => client.setQueryData(keys.receipts(orderId), result)
   const confirm = useSave(
     ({ receiptId, amount }: { receiptId: number; amount: number }) =>
       api.post<CookReceipts>(`/api/cook/orders/${orderId}/receipts/${receiptId}/confirm`, { amount } satisfies Api.ConfirmReceiptRequest),
     refresh,
     show,
-    {
-      done: 'receiptConfirmedPill',
-      failed: async (error) => {
-        if (refusedWith(error, 'amount_changed')) await receipts.refetch()
-      },
-    },
+    { done: 'receiptConfirmedPill', staleOn },
   )
   const reject = useSave(
     (receiptId: number) => api.post<CookReceipts>(`/api/cook/orders/${orderId}/receipts/${receiptId}/reject`, { reason: reason.trim() || null } satisfies Api.RejectReceiptRequest),
@@ -53,7 +49,7 @@ export function ReceiptScreen({ orderId, menuId }: { orderId: number; menuId: nu
       show(result)
       setReason('')
     },
-    { done: 'receiptRejectedDone' },
+    { done: 'receiptRejectedDone', staleOn },
   )
 
   const data = receipts.data

@@ -195,6 +195,7 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
     freeSum: conditions ? numberProblem(input.freeFromSubtotal, { min: 1, max: limits.freeSubtotal }) : null,
     freeKm: conditions ? (noCondition ? t('deliveryFreeRequired') : kmProblem(input.freeWithinKm, limits.km)) : null,
     pickupText: pickupOn && !input.pickup.text ? t('deliveryPickupTextRequired') : null,
+    pickupPoint: pickupOn && pointOn && pickupPoint === null ? t('code_address_point_required') : null,
   }, save.error)
   const refused = fieldRefusal(save.error)
   const submit = check.checked(() => save.mutate(undefined))
@@ -281,6 +282,7 @@ function DeliveryForm({ initial }: { initial: DeliveryTerms }) {
             {pointOn ? (
               <div className="mt-2">
                 <MapPicker api={api} value={pickupPoint} onChange={setPickupPoint} fallback={fallback ?? <CookLocationFallback {...fromBot('pickup', setPickupPoint)} />} />
+                <FieldProblem text={check.problem('pickupPoint') ?? refused('pickupPoint')} />
               </div>
             ) : (
               <p className="mt-1 text-[13px] text-tg-hint">{t('deliveryPickupNoPoint')}</p>

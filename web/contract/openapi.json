@@ -6741,7 +6741,8 @@
           "managedByCook",
           "orderCount",
           "phone",
-          "userId"
+          "userId",
+          "waitingOrders"
         ],
         "properties": {
           "addressId": {
@@ -6798,6 +6799,10 @@
           "userId": {
             "type": "integer",
             "format": "int64"
+          },
+          "waitingOrders": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -8684,8 +8689,10 @@
           "payments",
           "pendingCourierCash",
           "pendingCourierMenus",
+          "pendingReceipts",
           "phone",
-          "unpaidOrders"
+          "unpaidOrders",
+          "waitingOrders"
         ],
         "properties": {
           "addressName": {
@@ -8748,6 +8755,12 @@
               "$ref": "#/components/schemas/PendingCourierMenuView"
             }
           },
+          "pendingReceipts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PendingReceiptView"
+            }
+          },
           "phone": {
             "type": [
               "null",
@@ -8759,6 +8772,10 @@
             "items": {
               "$ref": "#/components/schemas/UnpaidOrderView"
             }
+          },
+          "waitingOrders": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -11955,6 +11972,33 @@
             "format": "date"
           },
           "menuId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PendingReceiptView": {
+        "type": "object",
+        "required": [
+          "menuDate",
+          "menuId",
+          "orderId",
+          "remaining"
+        ],
+        "properties": {
+          "menuDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "menuId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "orderId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "remaining": {
             "type": "integer",
             "format": "int64"
           }

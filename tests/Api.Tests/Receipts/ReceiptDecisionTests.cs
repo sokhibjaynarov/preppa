@@ -7,6 +7,7 @@ using Preppa.Api.Customers;
 using Preppa.Api.Tests.Cooks;
 using Preppa.Api.Tests.Customers;
 using Preppa.Domain.Finance;
+using Preppa.Domain.Menus;
 using Preppa.Domain.Orders;
 
 namespace Preppa.Api.Tests.Receipts;
@@ -537,6 +538,80 @@ public sealed class ReceiptDecisionTests(ApiPostgresFixture fixture)
         await CustomerApi.AssertProblemAsync(response, HttpStatusCode.Conflict, "amount_changed");
         Assert.Contains($"\"amount\":{amount}", await response.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// A waiting receipt's money is recorded by accepting it. The card names every such receipt, so that the same transfer is
+    /// not recorded there as well: that payment would go to another order.
+    /// </summary>
+    [Fact]
+    public async Task CustomerCard_TellsTheReceiptsThatWait_TheOldestMenuFirst_WithWhatIsLeftOnTheOrder()
+    {
+        using var w = await ReceiptWorld.CreateAsync(fixture); // 65 000 on today's menu, which is open
+        var today = await w.DbAsync(db => db.DailyMenus.IgnoreQueryFilters().Where(menu => menu.Id == w.World.MenuId).Select(menu => menu.Date).SingleAsync(Ct));
+        var another = await CustomerApi.CustomerAsync(w.Services, w.World, firstName: "Kamola");
+        var (menuId, orders) = await ClosedCardOrdersAsync(w, today.AddDays(-1), w.Customer, another);
+        await AssertWaitingAsync(w);
+
+        // Sent first, but its menu is the later one.
+        var receipt = await w.UploadOkAsync();
+        var ofToday = new PendingReceiptView(w.OrderId, w.World.MenuId, today, 65_000);
+        await AssertWaitingAsync(w, ofToday);
+        var older = await ReceiptSeed.AddAsync(w.Services, w.World.Cook.CookId, w.Customer.ProfileId!.Value, orders[0], w.Customer.UserId);
+        await ReceiptSeed.AddAsync(w.Services, w.World.Cook.CookId, another.ProfileId!.Value, orders[1], another.UserId);
+        var ofYesterday = new PendingReceiptView(orders[0], menuId, today.AddDays(-1), 50_000);
+        await AssertWaitingAsync(w, ofYesterday, ofToday);
+
+        // Told, never refused; and an order paid another way leaves its receipt to be decided.
+        await PayAsync(w, 20_000);
+        await AssertWaitingAsync(w, ofYesterday with { Remaining = 30_000 }, ofToday);
+        await PayAsync(w, 30_000);
+        await AssertWaitingAsync(w, ofYesterday with { Remaining = 0 }, ofToday);
+
+        using (var accepted = await w.CookClient.PostAsJsonAsync($"/api/cook/orders/{orders[0]}/receipts/{older}/confirm", new { amount = 0 }, CookApi.Json, Ct))
+        {
+            await HttpAssert.StatusAsync(accepted, HttpStatusCode.OK);
+        }
+
+        await AssertWaitingAsync(w, ofToday);
+        (await w.RejectAsync(receipt.Id)).Dispose();
+        await AssertWaitingAsync(w);
+    }
+
+    private static async Task AssertWaitingAsync(ReceiptWorld w, params PendingReceiptView[] expected)
+    {
+        var card = await CustomerApi.GetAsync<CustomerDebtDetail>(w.Services, w.CookClient, $"/api/cook/customers/{w.Customer.ProfileId}/debt");
+        Assert.Equal(expected, card.PendingReceipts);
+    }
+
+    private static async Task PayAsync(ReceiptWorld w, long amount)
+    {
+        using var response = await w.CookClient.PostAsJsonAsync(
+            $"/api/cook/customers/{w.Customer.ProfileId}/payments", new { clientRequestId = Guid.NewGuid(), amount, method = "card" }, CookApi.Json, Ct);
+        await HttpAssert.StatusAsync(response, HttpStatusCode.Created);
+    }
+
+    /// <summary>A menu that has closed, with a charged card order of 50 000 for each of <paramref name="customers"/>.</summary>
+    private static Task<(long MenuId, List<long> OrderIds)> ClosedCardOrdersAsync(ReceiptWorld w, DateOnly date, params SeededCustomer[] customers) =>
+        w.DbAsync(async db =>
+        {
+            var cookId = w.World.Cook.CookId;
+            var menu = new DailyMenu { CookId = cookId, Date = date, DeadlineAt = DateTimeOffset.UtcNow.AddDays(-1), Status = MenuStatus.Closed };
+            db.DailyMenus.Add(menu);
+            await db.SaveChangesAsync(Ct);
+            var orders = customers.Select(customer => new Order
+            {
+                CookId = cookId, MenuId = menu.Id, CookCustomerId = customer.ProfileId!.Value, CreatedBy = customer.UserId, AddressId = w.World.AddressId,
+                Subtotal = 50_000, Total = 50_000, PaymentMethod = OrderPaymentMethod.Card, Status = OrderStatus.Preparing, ClientRequestId = Guid.NewGuid(),
+            }).ToList();
+            db.Orders.AddRange(orders);
+            await db.SaveChangesAsync(Ct);
+            db.LedgerEntries.AddRange(orders.Select(order => new LedgerEntry
+            {
+                CookId = cookId, CookCustomerId = order.CookCustomerId, OrderId = order.Id, Type = LedgerEntryType.OrderCharge, Amount = -order.Total,
+            }));
+            await db.SaveChangesAsync(Ct);
+            return (menu.Id, orders.Select(order => order.Id).ToList());
+        });
 
     [Fact]
     public async Task ForeignOrderOrReceipt_Is404_ForTheCook()

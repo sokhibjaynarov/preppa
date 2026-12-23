@@ -125,6 +125,28 @@ describe('Yetkazish screen (K1/K2)', () => {
     expect(calls.some((call) => call.method === 'PUT')).toBe(false)
   })
 
+  it('does not save a pickup point that customers are to see and that is not on the map', async () => {
+    const user = userEvent.setup()
+    const { api, calls } = fakeApi({
+      'GET /api/cook/delivery': { ...unset, configured: true },
+      'PUT /api/cook/delivery': (body: unknown) => ({ ...unset, ...(body as object), configured: true }),
+    })
+    renderCook(api, { name: 'delivery' })
+    await user.click(await screen.findByRole('checkbox', { name: "Mijoz o'zi kelib olib ketishi mumkin" }))
+    await user.type(screen.getByLabelText('Olib ketish manzili'), 'Chilonzor 5')
+    const shown = screen.getByRole('checkbox', { name: "Mijozga xaritadagi nuqtani ko'rsatish" })
+    await user.click(shown)
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+
+    expect(await screen.findByText('Manzilni xaritada belgilang')).toHaveFocus()
+    expect(calls.some((call) => call.method === 'PUT')).toBe(false)
+
+    await user.click(shown)
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+    expect(await screen.findByText('Saqlandi')).toBeInTheDocument()
+    expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({ pickup: { enabled: true, text: 'Chilonzor 5', point: null } })
+  })
+
   it('the start checklist asks for the delivery terms', async () => {
     const { api } = fakeApi({
       'GET /api/cook/today': today(),

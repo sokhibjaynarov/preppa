@@ -512,7 +512,8 @@
   {
     "beginning": "Buyurtma bermagan mijoz «To'langan» deb ko'rsatilmaydi",
     "tests": [
-      "web/miniapp/src/cook/smallTexts.test.tsx: is not called paid, in the row or in the filter"
+      "web/miniapp/src/cook/smallTexts.test.tsx: is not called paid, in the row or in the filter",
+      "web/miniapp/src/cook/customerDebt.test.tsx: with no unpaid sum says why: %s"
     ]
   },
   {
@@ -2111,6 +2112,14 @@
       "ReceiptDecisionTests.Confirm_WhileTheOrderIsBeingChanged_IsComparedWithTheNewAmount",
       "ReceiptDecisionTests.ConfirmAfterClose_TakesTheAmountThatIsLeft",
       "web/miniapp/src/cook/receipts.test.tsx: the amount changed while the cook looked at the receipt: says so, shows the new one and asks from the start"
+    ]
+  },
+  {
+    "beginning": "Oshpaz hali ko'rmagan chek bo'lsa, menyusi hali ochiq buyurtmaniki ham, mijoz ka",
+    "tests": [
+      "ReceiptDecisionTests.CustomerCard_TellsTheReceiptsThatWait_TheOldestMenuFirst_WithWhatIsLeftOnTheOrder",
+      "web/miniapp/src/cook/customerDebt.test.tsx: is told in the payment form, with the way to where it is decided; then the card is up to date",
+      "web/miniapp/src/cook/customerDebt.test.tsx: of several orders has a way to each, without a sum where nothing is left to pay"
     ]
   },
   {

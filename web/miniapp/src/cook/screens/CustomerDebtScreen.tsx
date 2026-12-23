@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { refusedWith } from '../../api/client.ts'
+import { NetworkError, refusedWith } from '../../api/client.ts'
 import type * as Api from '../../api/contract.generated.ts'
 import type { CustomerDebtDetail, PaymentRecorded, PaymentRequest } from '../../api/types.ts'
 import { dateTime, money } from '../../format.ts'
@@ -9,7 +9,7 @@ import type { MessageKey } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { addressDetails, addressTitle, placeName } from '../../ui/address.ts'
 import { Hero, Stat } from '../../ui/display.tsx'
-import { shortDate } from '../customerFormat.ts'
+import { paidState, shortDate } from '../customerFormat.ts'
 import { errorText, toNumber } from '../../ui/helpers.ts'
 import { List, Row } from '../../ui/list.tsx'
 import { StillOpen } from '../../ui/StillOpen.tsx'
@@ -17,6 +17,7 @@ import { Alert, Button, Confirm, ErrorText, Field, InlineRow, LoadError, Loading
 import { useImpersonation } from '../impersonation.ts'
 import { keys, useCustomerDebt, useSave } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
+import type { CookRoute } from '../routes.ts'
 
 const som = (value: number) => t('sum', { sum: money(value) })
 
@@ -52,24 +53,48 @@ function paymentErrorText(error: Error): string {
   return errorText(error)
 }
 
-/**
- * What a courier took is confirmed on the courier screen of its menu. Recorded here as well, the same cash would pay for
- * two orders, so the form says it before the cook types.
- */
-function CourierCashNote({ detail }: { detail: CustomerDebtDetail }) {
+/** One kind of money that waits on another screen, with the way to each place where the cook decides. */
+function WaitingNote({ text, ways }: { text: string; ways: { label: string; to: CookRoute }[] }) {
   const navigation = useNavigation()
-  if (!detail.pendingCourierCash) return null
   return (
     <div role="note" className="mb-3 rounded-control bg-warning/10 px-4 py-3">
-      <p>{t('paymentCourierCash', { amount: som(detail.pendingCourierCash) })}</p>
+      <p>{text}</p>
       <div className="flex flex-wrap gap-x-4">
-        {(detail.pendingCourierMenus ?? []).map((menu) => (
-          <Button key={menu.menuId} variant="link" onClick={() => navigation.push({ name: 'courier', menuId: menu.menuId })}>
-            {t('paymentCourierOpen', { date: shortDate(menu.menuDate, { words: false }) })}
+        {ways.map(({ label, to }, index) => (
+          <Button key={index} variant="link" onClick={() => navigation.push(to)}>
+            {label}
           </Button>
         ))}
       </div>
     </div>
+  )
+}
+
+/**
+ * What a courier took is confirmed on the courier screen of its menu, a transfer by accepting its receipt. Recorded here
+ * as well, the same money would pay for two orders, so the form says it before the cook types.
+ */
+function WaitingMoney({ detail }: { detail: CustomerDebtDetail }) {
+  const day = (iso: string) => shortDate(iso, { words: false })
+  const receipts = detail.pendingReceipts ?? []
+  return (
+    <>
+      {!!detail.pendingCourierCash && (
+        <WaitingNote
+          text={t('paymentCourierCash', { amount: som(detail.pendingCourierCash) })}
+          ways={(detail.pendingCourierMenus ?? []).map(({ menuId, menuDate }) => ({ label: t('paymentCourierOpen', { date: day(menuDate) }), to: { name: 'courier', menuId } }))}
+        />
+      )}
+      {receipts.length > 0 && (
+        <WaitingNote
+          text={t('paymentReceipt')}
+          ways={receipts.map(({ orderId, menuId, menuDate, remaining }) => ({
+            label: [t('paymentReceiptOpen', { date: day(menuDate) }), remaining > 0 && som(remaining)].filter(Boolean).join(' · '),
+            to: { name: 'order-receipt', menuId, orderId },
+          }))}
+        />
+      )}
+    </>
   )
 }
 
@@ -133,11 +158,15 @@ function PaymentForm({ detail }: { detail: CustomerDebtDetail }) {
   const native = useMainButton(payable > 0 ? { text: label, onClick: submit, enabled: value > 0, loading: pay.isPending } : null)
 
   const failure = pay.error && <Alert text={paymentErrorText(pay.error)} />
-  if (payable <= 0) return failure || (result ? <Status text={result} /> : null)
+  if (payable <= 0) {
+    // Only the answer was lost: the payment is on the card by now, and "try again" would be untrue.
+    if (pay.error instanceof NetworkError) return null
+    return failure || (result ? <Status text={result} /> : null)
+  }
 
   return (
     <Section title={t('paymentTitle')}>
-      <CourierCashNote detail={detail} />
+      <WaitingMoney detail={detail} />
       <form
         onSubmit={(event) => {
           event.preventDefault()
@@ -176,6 +205,20 @@ function PaymentForm({ detail }: { detail: CustomerDebtDetail }) {
   )
 }
 
+/** The unpaid sum, or why there is none. */
+function unpaidText(detail: CustomerDebtDetail): string {
+  switch (paidState(detail)) {
+    case 'unpaid':
+      return som(detail.debt)
+    case 'none':
+      return t('customerNoOrders')
+    case 'waiting':
+      return t('customerMenuOpen')
+    case 'paid':
+      return t('customerNoDebt')
+  }
+}
+
 const methodKey = (method: string): MessageKey | null => (method === 'cash' ? 'pay_cash' : method === 'card' ? 'pay_card' : null)
 
 /**
@@ -192,7 +235,7 @@ export function CustomerDebtScreen({ id }: { id: number }) {
       <LoadError query={card} />
       {detail && (
         <>
-          <Hero label={t('customerDebtTotal')} value={detail.debt > 0 ? som(detail.debt) : t('customerNoDebt')}>
+          <Hero label={t('customerDebtTotal')} value={unpaidText(detail)}>
             <Stat value={detail.orderCount} label={t('customerStatOrders')} />
             <Stat value={detail.lastOrderDate ? shortDate(detail.lastOrderDate) : '—'} label={t('customerStatLast')} />
           </Hero>

@@ -5,7 +5,7 @@ import { Hero, Stat } from '../../ui/display.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { List, RowButton } from '../../ui/list.tsx'
 import { Empty, Field, LoadError, Loading, Screen } from '../../ui/ui.tsx'
-import { initials, shortDate } from '../customerFormat.ts'
+import { initials, paidState, shortDate } from '../customerFormat.ts'
 import { useCustomerDebts } from '../queries.ts'
 import { useNavigation } from '../routes.ts'
 
@@ -15,7 +15,8 @@ const som = (value: number) => t('sum', { sum: money(value) })
 
 /**
  * "Mijozlar" (SPEC "Oshpaz paneli" 8): the total unpaid on top, filter chips with counts, and one clearly labelled row per
- * customer: avatar, name, address, order count and last order, and either "To'lanmagan" with the sum or "To'langan".
+ * customer: avatar, name, address, order count and last order, and "To'lanmagan" with the sum, "To'langan", or that the
+ * menu of their order is still open (`paidState`).
  * Search goes to the server; the chips filter the loaded list (the server sends at most 200 rows, the biggest unpaid first,
  * so the total is complete unless more than 200 customers owe).
  */
@@ -25,10 +26,9 @@ export function CustomersScreen() {
   const [filter, setFilter] = useState<Filter>('all')
   const customers = useCustomerDebts(query)
   const all = customers.data ?? []
-  const owing = all.filter((customer) => customer.debt > 0)
+  const owing = all.filter((customer) => paidState(customer) === 'unpaid')
   const totalDue = owing.reduce((sum, customer) => sum + customer.debt, 0)
-  // Who never ordered owes nothing, but has paid nothing either.
-  const settled = all.filter((customer) => customer.debt === 0 && customer.orderCount > 0)
+  const settled = all.filter((customer) => paidState(customer) === 'paid')
   const shown = filter === 'unpaid' ? owing : filter === 'paid' ? settled : all
   const chips: { value: Filter; label: string; count: number }[] = [
     { value: 'all', label: t('customersFilterAll'), count: all.length },
@@ -67,12 +67,13 @@ export function CustomersScreen() {
       {customers.isPending && <Loading />}
       <LoadError query={customers} />
       {customers.data && shown.length === 0 && (
-        <Empty text={t(query.trim() ? 'customersNotFound' : filter === 'unpaid' ? 'customersNoDebtors' : filter === 'paid' && all.length > 0 ? 'customersAllUnpaid' : 'customersEmpty')} />
+        <Empty text={t(query.trim() ? 'customersNotFound' : filter === 'unpaid' ? 'customersNoDebtors' : all.length === 0 ? 'customersEmpty' : owing.length === all.length ? 'customersAllUnpaid' : 'customersNotFound')} />
       )}
       {shown.length > 0 && (
         <List label={t('customersTitle')}>
           {shown.map((customer) => {
-            const owes = customer.debt > 0
+            const state = paidState(customer)
+            const owes = state === 'unpaid'
             const meta =
               customer.orderCount === 0
                 ? [t('customerNoOrders')]
@@ -109,11 +110,13 @@ export function CustomersScreen() {
                       <span className="block text-xs font-semibold text-tg-hint">{t('customerDebtTotal')}</span>
                       <span className="block text-tg-danger tabular-nums">{som(customer.debt)}</span>
                     </span>
-                  ) : customer.orderCount === 0 ? null : (
+                  ) : state === 'paid' ? (
                     <span className="flex items-center gap-1 text-sm text-success">
                       <Icon name="check" size={16} />
                       {t('customersFilterPaid')}
                     </span>
+                  ) : (
+                    state === 'waiting' && <span className="block max-w-24 text-right text-sm wrap-normal">{t('customerMenuOpen')}</span>
                   )
                 }
                 onClick={() => navigation.push({ name: 'customer', id: customer.id })}

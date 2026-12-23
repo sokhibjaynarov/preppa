@@ -15,6 +15,7 @@ const customers = [
   row(2, 'Jasur', 70_000, 'IT Park', 9, '2026-12-04'),
   row(3, 'Madina Yusupova', 0, 'Uy', 21, '2026-12-01'),
   row(4, 'Shahzod', 0, null, 0, null),
+  { ...row(5, 'Gulnora Rahmatullayeva-Yusupova', 0, 'Kapitalbank bosh ofisi, 5-qavat', 3, '2026-12-09'), waitingOrders: 1 },
 ]
 
 const card = {
@@ -41,6 +42,7 @@ for (const width of WIDTHS) {
       await page.getByText('Mijozlar', { exact: true }).click()
       await expect(page.getByRole('heading', { name: 'Mijozlar' })).toBeVisible()
       await expect(page.getByText('Madina Yusupova')).toBeVisible()
+      await expect(page.getByRole('button', { name: /Gulnora/ })).toContainText('Menyu hali ochiq')
       await expectLayout(page, 'Mijozlar')
 
       await page.getByRole('button', { name: "To'lanmagan 2", exact: true }).click()

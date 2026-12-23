@@ -18,8 +18,10 @@ function MenuToday({ today }: { today: Today }) {
   const now = useNow()
   const menu = today.menu!
   const left = countdown(menu.deadlineAt, now)
-  const closeNow = useSave(() => api.post(`/api/cook/menus/${menu.id}/close-now`), [keys.today, keys.menu(menu.id), keys.summary(menu.id)])
-  const extend = useSave(() => api.post(`/api/cook/menus/${menu.id}/extend-deadline`), [keys.today, keys.menu(menu.id)])
+  const closeNow = useSave(() => api.post(`/api/cook/menus/${menu.id}/close-now`), [keys.today, keys.menu(menu.id), keys.summary(menu.id)], undefined, { staleOn: ['not_open'] })
+  const extend = useSave<string, unknown>(() => api.post(`/api/cook/menus/${menu.id}/extend-deadline`), [keys.today, keys.menu(menu.id)], undefined, { staleOn: ['not_open'] })
+  // Every call adds 15 minutes: "try again" goes once the deadline has moved (only the answer was lost).
+  const notExtended = extend.variables === menu.deadlineAt ? extend.error : null
 
   const open = menu.status === 'open' && left !== null
   return (
@@ -34,10 +36,10 @@ function MenuToday({ today }: { today: Today }) {
       </Hero>
       {open && (
         <div className="mb-5 grid gap-2">
-          <Button variant="soft" block onClick={() => extend.mutate(undefined)} busy={extend.isPending}>
+          <Button variant="soft" block onClick={() => extend.mutate(menu.deadlineAt)} busy={extend.isPending}>
             {t('extendDeadline')}
           </Button>
-          <ErrorText error={extend.error} />
+          <ErrorText error={notExtended} />
           <Confirm label={t('closeNow')} confirmLabel={t('closeNowConfirm')} hint={t('closeNowHint')} onConfirm={() => closeNow.mutate(undefined)} busy={closeNow.isPending} />
           <ErrorText error={closeNow.error} />
         </div>

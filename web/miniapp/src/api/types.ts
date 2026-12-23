@@ -250,6 +250,8 @@ export type CookCustomerRow = Customer & {
   /** Orders that were not cancelled, and the menu date (`yyyy-MM-dd`) of the latest one. */
   orderCount: number
   lastOrderDate: string | null
+  /** Of them on a menu that is still open: charged only when it closes. An older API does not send it. */
+  waitingOrders?: number
 }
 
 export type UnpaidOrder = { orderId: number; menuId: number; menuDate: string; total: number; paid: number; remaining: number }
@@ -269,6 +271,8 @@ export type CustomerDebtDetail = {
   addressName: string | null
   orderCount: number
   lastOrderDate: string | null
+  /** As in `CookCustomerRow`. */
+  waitingOrders?: number
   unpaidOrders: UnpaidOrder[]
   payments: CustomerPayment[]
   addresses: PersonalAddress[]
@@ -276,6 +280,11 @@ export type CustomerDebtDetail = {
   pendingCourierCash?: number
   /** The same by menu, the oldest first: the menu's courier screen confirms it. */
   pendingCourierMenus?: { menuId: number; menuDate: string; amount: number }[]
+  /**
+   * Card receipts the cook has not decided on, the oldest first, also of a menu still open: the order's receipt screen
+   * decides. `remaining` is what is left on the order, 0 when it was paid another way. An older API does not send them.
+   */
+  pendingReceipts?: { orderId: number; menuId: number; menuDate: string; remaining: number }[]
 }
 
 export type PaymentRequest = { clientRequestId: string; amount: number; method: 'cash' | 'card'; note: string | null }
