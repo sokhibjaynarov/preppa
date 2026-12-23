@@ -175,13 +175,16 @@ export function FieldRow({ columns, children }: { columns: 2 | 3; children: Reac
   return <div className={`grid items-end has-aria-invalid:items-start ${rowGap} ${columns === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>{children}</div>
 }
 
-/** A field or select (with `flush`) and its button on one line: the button is as tall as the input and sits level with it. */
+/**
+ * A field or select (with `flush`) and its button on one line: the button is as tall as the input and sits level with it.
+ * Where the line leaves the field less than a sum needs (320 px, a long button), the button takes the next line, all of it.
+ */
 export function InlineRow({ action, children }: { action: ReactNode; children: ReactNode }) {
   return (
     // A problem under the field must not drop the button below the input.
-    <div className={`flex items-end has-aria-invalid:items-center ${rowGap}`}>
-      <div className="min-w-0 flex-1">{children}</div>
-      <div className="shrink-0">{action}</div>
+    <div className={`flex flex-wrap items-end has-aria-invalid:items-center ${rowGap}`}>
+      <div className="min-w-0 flex-[999_1_6rem]">{children}</div>
+      <div className="shrink-0 grow *:w-full">{action}</div>
     </div>
   )
 }

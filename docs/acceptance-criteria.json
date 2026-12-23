@@ -1095,6 +1095,13 @@
     ]
   },
   {
+    "beginning": "Odam yozgan uzun so'z (havola, harflar qatori) hech bir ekranni kengaytirmaydi:",
+    "tests": [
+      "web/miniapp/e2e/longTexts.e2e.ts: long words, ${name}",
+      "web/miniapp/e2e/longTexts.e2e.ts: long words, the courier's page"
+    ]
+  },
+  {
     "beginning": "Support o'zgartirish rejimini ocha olmaydi, bloklay olmaydi, xabarnoma yubora ol",
     "tests": [
       "ImpersonationTests.Start_SupportCannotWrite",

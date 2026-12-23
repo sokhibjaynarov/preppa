@@ -779,7 +779,7 @@ export const ru: Record<MessageKey, string> = {
   receiptTitle: 'Фото чека',
   receiptIntro: 'После перевода отправьте фото чека. Повар проверит его и подтвердит оплату.',
   receiptAdd: 'Добавьте фото чека',
-  receiptCamera: 'Сфотографировать',
+  receiptCamera: 'Сделать фото',
   receiptGallery: 'Из галереи',
   receiptReplace: 'Заменить',
   receiptRemove: 'Удалить',

@@ -48,14 +48,15 @@ export function CustomersScreen() {
       {!customers.isPending && (
         <>
           <Field label={t('customersSearch')} type="search" value={query} onChange={(event) => setQuery(event.target.value)} autoComplete="off" />
-          <div role="group" aria-label={t('customersFilters')} className="mb-3 grid grid-cols-3 gap-2">
+          {/* As wide as their words and counts need; what does not fit takes the next line. */}
+          <div role="group" aria-label={t('customersFilters')} className="mb-3 flex flex-wrap gap-2">
             {chips.map((chip) => (
               <button
                 key={chip.value}
                 type="button"
                 aria-pressed={filter === chip.value}
                 onClick={() => setFilter(chip.value)}
-                className="min-h-11 min-w-0 rounded-full bg-tg-section px-2 text-sm font-semibold whitespace-nowrap aria-pressed:bg-tg-text aria-pressed:text-tg-bg"
+                className="min-h-11 grow rounded-full bg-tg-section px-3 text-sm font-semibold whitespace-nowrap aria-pressed:bg-tg-text aria-pressed:text-tg-bg"
               >
                 {chip.label} <span className="tabular-nums opacity-70">{chip.count}</span>
               </button>

@@ -1,13 +1,19 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { expectLayout } from './kit.ts'
+import { languages } from './languages.ts'
+import type { Swap } from './languages.ts'
 import { openCourier, walks } from './screens.ts'
 import type { Look } from './screens.ts'
 
 // What people type can be one word as long as the field takes: a link, a row of letters. On every screen it wraps inside its
 // card. Else one customer's address would push the buttons of the cook, who reads it, off the screen.
+//
+// The app's own words are never cut in two for it ("O'zbekc/ha"), in none of the three languages: not next to such a text,
+// and not with ordinary names on a phone of 320 px.
 
 const width = 360
+const narrow = 320
 const longWord = 'm'.repeat(100)
 
 /** The fields of the API's answers that hold what somebody typed. */
@@ -23,7 +29,65 @@ function typedIn(value: unknown, isTyped = false): string[] {
   return Object.entries(value).flatMap(([key, item]) => typedIn(item, typed.has(key)))
 }
 
-/** Opens the screens and looks at each of them with everything somebody typed, as the API answered it, turned into long words. */
+/**
+ * Writes the screen's texts in another language, with what somebody typed (`values`) as one long word, and says which texts
+ * stick out of their card or button and which of the app's own words are cut in two. `putBack` undoes it.
+ */
+const rewrite = (page: Page, swaps: Swap[], values: string[] = []) =>
+  page.evaluate(
+    ([swaps, values, word]) => {
+      const nodes: Text[] = []
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+      while (walker.nextNode()) {
+        const parent = walker.currentNode.parentElement!
+        // The row of categories scrolls sideways on purpose; its names are the app's own. What a text area holds has no place of its own.
+        if (/\S/.test(walker.currentNode.textContent!) && parent.checkVisibility() && !parent.closest('script, style, option, textarea, .sr-only, .overflow-x-auto')) nodes.push(walker.currentNode as Text)
+      }
+      const before = nodes.map((node) => node.data)
+      ;(window as unknown as { putBack: () => void }).putBack = () => nodes.forEach((node, index) => (node.data = before[index]!))
+
+      const rules = swaps.map(({ from, to }) => ({ from: new RegExp(from), to }))
+      for (const node of nodes) {
+        const text = node.data.trim()
+        for (const { from, to } of rules) {
+          const found = from.exec(text)
+          if (!found) continue
+          node.data = to.replace(/\{(\w+)\}/g, (_, name: string) => found.groups?.[name] ?? '')
+          break
+        }
+      }
+      const long = new Set<Text>()
+      for (const node of nodes) {
+        for (const value of values) {
+          if (!node.data.includes(value)) continue
+          node.data = node.data.replaceAll(value, word)
+          long.add(node)
+        }
+      }
+
+      const range = document.createRange()
+      const outside: string[] = []
+      const cut: string[] = []
+      for (const node of nodes) {
+        range.selectNodeContents(node)
+        const { left, right } = range.getBoundingClientRect()
+        const box = node.parentElement!.closest('section, form, li, fieldset, button')?.getBoundingClientRect()
+        if (left < Math.max(0, box?.left ?? 0) - 0.5 || right > Math.min(window.innerWidth, box?.right ?? window.innerWidth) + 0.5) outside.push(node.data)
+        if (long.has(node)) continue
+        for (const { 0: part, index } of node.data.matchAll(/[^\s\-–—/·]+/g)) {
+          range.setStart(node, index)
+          range.setEnd(node, index + part.length)
+          if (new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size > 1) cut.push(part)
+        }
+      }
+      return { longer: long.size, outside, cut, sideways: document.documentElement.scrollWidth - window.innerWidth }
+    },
+    [swaps, values, longWord] as const,
+  )
+
+const putBack = (page: Page) => page.evaluate(() => (window as unknown as { putBack: () => void }).putBack())
+
+/** Opens the screens and looks at each of them, in every language: as it is, then with everything somebody typed, as the API answered it, as long words. */
 async function withLongWords(page: Page, open: (look: Look) => Promise<void>): Promise<void> {
   let found = 0
   const reading: Promise<string[]>[] = []
@@ -32,50 +96,23 @@ async function withLongWords(page: Page, open: (look: Look) => Promise<void>): P
   })
   await open(async (_, where) => {
     const texts = [...new Set((await Promise.all(reading)).flat())].sort((a, b) => b.length - a.length)
-    // The whole page at once: nothing lies under the row of categories or the bar with the button, which stay when it scrolls.
-    await page.setViewportSize({ width, height: 6000 })
-    const { longer, outside, broken } = await page.evaluate(
-      ([values, word]) => {
-        const textNodes: Text[] = []
-        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
-        while (walker.nextNode()) {
-          const parent = walker.currentNode.parentElement!
-          // The row of categories scrolls sideways on purpose; its names are the app's own.
-          if (parent.checkVisibility() && !parent.closest('script, style, option, .sr-only, .overflow-x-auto')) textNodes.push(walker.currentNode as Text)
-        }
-        const nodes = textNodes.filter((node) => values.some((value) => node.data.includes(value))).map((node) => ({ node, text: node.data }))
-        for (const { node } of nodes) for (const value of values) if (node.data.includes(value)) node.data = node.data.replaceAll(value, word)
-        ;(window as unknown as { restoreTexts: () => void }).restoreTexts = () => nodes.forEach(({ node, text }) => (node.data = text))
-
-        const range = document.createRange()
-        const stickingOut = nodes.filter(({ node }) => {
-          range.selectNodeContents(node)
-          const { left, right } = range.getBoundingClientRect()
-          const card = node.parentElement!.closest('section, form, li, fieldset, button')?.getBoundingClientRect()
-          return left < -0.5 || right > Math.min(window.innerWidth, card?.right ?? window.innerWidth) + 0.5
-        })
-        // The app's own words, next to such a text, stay whole.
-        const long = new Set(nodes.map(({ node }) => node))
-        const broken: string[] = []
-        for (const node of textNodes) {
-          if (long.has(node)) continue
-          for (const { 0: part, index } of node.data.matchAll(/[^\s\-–—/·]+/g)) {
-            range.setStart(node, index)
-            range.setEnd(node, index + part.length)
-            if (new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size > 1) broken.push(part)
-          }
-        }
-        return { longer: nodes.length, outside: stickingOut.map(({ text }) => text), broken }
-      },
-      [texts, longWord] as const,
-    )
-    expect.soft(outside, `${where}: texts outside their card`).toEqual([])
-    expect.soft(broken, `${where}: own words broken in two`).toEqual([])
     // A set only shows: no field and no button.
-    if ((await page.locator('main :is(button, input, select, textarea)').count()) > 0) await expectLayout(page, where)
-    await page.evaluate(() => (window as unknown as { restoreTexts: () => void }).restoreTexts())
+    const controls = (await page.locator('main :is(button, input, select, textarea)').count()) > 0
+    for (const [language, swaps] of Object.entries(languages)) {
+      for (const [size, values] of [[narrow, []], [width, []], [width, texts]] as const) {
+        const here = `${where}, ${language}, ${size} px${values.length > 0 ? ', long words' : ''}`
+        // The whole page at once: nothing lies under the row of categories or the bar with the button, which stay when it scrolls.
+        await page.setViewportSize({ width: size, height: 6000 })
+        const { longer, outside, cut, sideways } = await rewrite(page, swaps, [...values])
+        expect.soft(outside, `${here}: texts outside their card or button`).toEqual([])
+        expect.soft(cut, `${here}: own words cut in two`).toEqual([])
+        expect.soft(sideways, `${here}: the page scrolls sideways`).toBeLessThanOrEqual(0)
+        if (controls && values.length > 0) await expectLayout(page, here)
+        await putBack(page)
+        found += longer
+      }
+    }
     await page.setViewportSize({ width, height: 844 })
-    found += longer
   })
   expect(found, 'texts made longer').toBeGreaterThan(0)
 }

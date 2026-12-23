@@ -53,9 +53,12 @@ const buttonVariants: Record<ButtonVariant, string> = {
   'danger-link': '-mx-1 bg-transparent px-1 text-tg-danger-ink',
 }
 
-/** The classes of `Button`, for a link styled as one. */
+/**
+ * The classes of `Button`, for a link styled as one. `wrap-normal`: the app's own words are never cut in two, so a button
+ * next to a long title keeps its longest word. A name that somebody typed goes into `<span className="wrap-anywhere">`.
+ */
 export function buttonClass(variant: ButtonVariant, block = false): string {
-  return `inline-flex ${controlBox} items-center justify-center gap-2 font-semibold disabled:opacity-50 ${buttonVariants[variant]}${block ? ' w-full' : ''}`
+  return `inline-flex ${controlBox} items-center justify-center gap-2 py-1 font-semibold wrap-normal disabled:opacity-50 ${buttonVariants[variant]}${block ? ' w-full' : ''}`
 }
 
 /** A rounded card list whose direct `li` children are rows (for lists that lay out their own row content). */

@@ -224,7 +224,7 @@ function Stop({ stop, number, busy, run, cash, error }: { stop: CourierStop; num
         )}
         {stop.phone && (
           <a href={`tel:${stop.phone}`} className={linkClass}>
-            {t('courierCall', { name: stop.contactName ?? stop.phone })}
+            <span className="wrap-anywhere">{t('courierCall', { name: stop.contactName ?? stop.phone })}</span>
           </a>
         )}
       </div>

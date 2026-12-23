@@ -39,7 +39,7 @@ function AddressCashPaid({ summary, address }: { summary: MenuSummary; address: 
   return (
     <>
       <Button onClick={() => paid.mutate(undefined)} busy={paid.isPending}>
-        {t('addressCashPaid', { address: placeName(address) })}
+        <span className="wrap-anywhere">{t('addressCashPaid', { address: placeName(address) })}</span>
       </Button>
       <ErrorText error={paid.error} />
     </>

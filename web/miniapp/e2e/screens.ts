@@ -222,6 +222,36 @@ const cookDay: Walk = async (page, width, look) => {
   await look(page, 'a new menu')
 }
 
+const cookGroups: Walk = async (page, width, look) => {
+  const group = (id: number, title: string, over: Record<string, unknown> = {}) => ({
+    id, chatId: -1000 - id, title, memberCount: 45, botStatus: 'administrator', linked: true, linkedAt: '2026-12-01T05:00:00Z', botRemovedAt: null, language: 'uz', addressIds: [], ...over,
+  })
+  const groups = [group(1, 'IT Park tushlik buyurtmalari guruhi'), group(2, 'Kapitalbank'), group(3, 'Eski guruh', { botStatus: 'kicked', linked: false, botRemovedAt: '2026-12-02T05:00:00Z' })]
+  const sent = {
+    ...open,
+    posts: [
+      { groupId: 1, title: groups[0]!.title, status: 'failed', error: 'no answer', reason: 'no_answer' },
+      { groupId: 2, title: groups[1]!.title, status: 'posted', error: null, reason: null },
+    ],
+  }
+  await openApp(page, width, {
+    ...cook,
+    '/api/cook/groups': groups,
+    '/api/cook/group-link': { link: 'https://t.me/malika_bot?startgroup=g_AbCdEfGh' },
+    '/api/cook/menus': [sent],
+    '/api/cook/menus/5': sent,
+  })
+  await tab(page, 'Menyu')
+  await page.locator('main li button').first().click()
+  await expect(page.getByRole('button', { name: 'Qayta yuborish' })).toBeVisible()
+  await look(page, 'a menu with its posts')
+
+  await tab(page, "Ko'proq")
+  await page.getByText('Guruhlar', { exact: true }).click()
+  await expect(page.getByText('Eski guruh')).toBeVisible()
+  await look(page, 'the groups')
+}
+
 const cookOffice: Walk = async (page, width, look) => {
   await openApp(page, width, cook)
   await tab(page, "Ko'proq")
@@ -302,6 +332,7 @@ export const walks: Record<string, Walk> = {
   'customer: the orders with the balance, an order, the profile and all dishes': customerOwnPages,
   'customer: no menu to order from, and nothing left to pay': customerNothingToDo,
   'cook: today with the first steps, the orders and a new menu': cookDay,
+  'cook: a menu with its posts, and the groups': cookGroups,
   'cook: the customers, the reports and the settings': cookOffice,
   "cook: a phone order's problems and its refund question, and money that waits: a courier's cash, a receipt": cookMoney,
 }

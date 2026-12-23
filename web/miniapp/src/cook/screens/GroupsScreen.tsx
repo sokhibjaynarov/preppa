@@ -42,7 +42,7 @@ export function GroupsScreen() {
             <button type="button" className={rowButtonClass} onClick={() => navigation.push({ name: 'group', id: group.id })}>
               {group.title}
             </button>
-            <small className={`text-[13px] ${group.linked ? 'text-tg-hint' : 'text-warning'}`}>{group.linked ? t(`lang_${group.language}`) : t('botRemoved')}</small>
+            <small className={`text-[13px] wrap-normal ${group.linked ? 'text-tg-hint' : 'text-warning'}`}>{group.linked ? t(`lang_${group.language}`) : t('botRemoved')}</small>
           </li>
         ))}
       </ul>

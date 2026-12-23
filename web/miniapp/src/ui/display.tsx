@@ -53,7 +53,7 @@ export function Tile({ icon, label, onClick }: { icon: IconName; label: string; 
     <li>
       <button type="button" onClick={onClick} className="grid min-h-11 w-full justify-items-center gap-1 rounded-card bg-tg-section px-2 py-3 text-sm font-semibold">
         <Icon name={icon} className="text-tg-link" />
-        <span>{label}</span>
+        <span className="wrap-normal">{label}</span>
       </button>
     </li>
   )
@@ -73,5 +73,5 @@ const pillTones: Record<PillTone, string> = {
 
 /** A small status label: a menu or an order state, "Tugadi". */
 export function StatusPill({ tone, children }: { tone: PillTone; children: ReactNode }) {
-  return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${pillTones[tone]}`}>{children}</span>
+  return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold wrap-normal ${pillTones[tone]}`}>{children}</span>
 }

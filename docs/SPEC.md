@@ -374,7 +374,7 @@ Oshpazda ham xarita ishlamasa xuddi shu yo'l ishlaydi (`POST`/`GET /api/cook/loc
 - Qavat hamma joyda bitta formatlovchi orqali ko'rsatiladi (`ui/address.ts`): faqat raqam bo'lsa "4-qavat" (ru: "4 этаж"), oshpaz erkin matn yozgan bo'lsa ("3-qavat") o'zgarishsiz. Shaxsiy manzil sarlavhasida yalang'och raqam chiqmaydi. 15-qadamda qoida kirish va xonadonga, bot xabarlariga ham kengaydi ("Manzil tafsilotlari qanday ko'rsatiladi").
 - Savatdagi manzil qatorida narx emas, masofa chiqadi (`distanceKm`, faqat `distance` rejimida va nuqtasi bor manzilda; oshxona nuqtasi mijozga hech qachon berilmaydi; 19-qadam).
 - Xarita ochilmasa botga o'tishdan oldin manzil formasi saqlanadi (`sessionStorage` va `localStorage` nusxasi, 30 daqiqa) va qaytganda bir marta tiklanadi; oshpazning `?p=location` havolasi manzil formasini ochadi.
-- O'lchamlar tizimi (`web/miniapp/src/ui/tokens.ts`): input, select va tugma balandligi 44 px, bitta radius, qator oralig'i 8 px; maydonlar yonma-yon bo'lsa `FieldRow`, maydon va tugma bir qatorda bo'lsa `InlineRow`.
+- O'lchamlar tizimi (`web/miniapp/src/ui/tokens.ts`): input, select va tugma balandligi 44 px, bitta radius, qator oralig'i 8 px; maydonlar yonma-yon bo'lsa `FieldRow`, maydon va tugma bir qatorda bo'lsa `InlineRow` (summa sig'maydigan tor ekranda tugma keyingi qatorga o'tadi).
 - `floor_note` `note`ga ko'chirildi va o'chirildi. Umumiy manzilda nuqta DB CHECK bilan majburiy (`ck_addresses_shared_point`); nuqtasiz eski dev qatorlari bo'lsa lokal baza qayta yaratiladi.
 - `message_templates` kalitlari va placeholder'lari ham qayta nomlandi (`{office}` → `{address}`), oshpaz o'zgartirgan nusxalar bilan birga.
 - Shaxsiy manzil DTO'si bitta mapper'dan (`AddressView.ForCook`); admin API'da shaxsiy manzil matni va nuqtasi umuman yo'q (meta test). Oshpaz nomidan kirishdagi yashirish (sessiya belgisi va UI) — **14-qadam**.
@@ -1127,6 +1127,7 @@ AI yozgan kodni shu ro'yxat bo'yicha tekshiring: har bir band avtomatik test yok
 - [x] Buyurtma o'z menyusining sanasi hisobiga tushadi; `created_at`ga asoslangan hisoblar (masalan, to'lovlar) Toshkent kuni bo'yicha.
 - [x] Mini App klaviatura bilan ishlaydi: ekran almashganda fokus yangi ekranning sarlavhasida, tasdiqlash savoli ochilganda xavfsiz tugmada, yopilganda uni ochgan tugmada bo'ladi; sahifa boshiga tushib qolmaydi, ekran siljimaydi. (audit, 2026-12-22)
 - [x] Mini App'ning mijoz, kuryer va oshpaz ekranlarida hamma matn (4,5:1), belgi va maydon chegarasi (3:1) iOS, Android, Desktop va Web'ning standart yorug' va qorong'i mavzularida hamda Telegram'siz ochilganda o'qiladi; yetarli farqli rang Telegram berganicha qoladi, mavzu almashsa, ranglar darhol yangilanadi. (audit, 2026-12-22)
+- [x] Odam yozgan uzun so'z (havola, harflar qatori) hech bir ekranni kengaytirmaydi: o'z kartasi ichida bo'linadi. Ilovaning o'z so'zlari esa uch tilda, 320 px kenglikda ham ikkiga bo'linmaydi va tugmasidan chiqmaydi. (audit, 2026-12-23)
 
 **Super-admin panel** (14-qadam)
 
