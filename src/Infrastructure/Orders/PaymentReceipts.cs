@@ -279,12 +279,15 @@ public sealed class PaymentReceipts(PreppaDbContext db, TimeProvider clock)
             order.PaidStatus = PaidStatus.Paid;
         }
 
+        // After the close a part may be paid already: only the rest was accepted with this receipt. Nothing left: the cook had
+        // marked the order by hand, and the receipt says how.
+        var accepted = closed && left > 0 ? left : order.Total;
         receipt.Status = ReceiptStatus.Confirmed;
-        receipt.ConfirmedAmount = order.Total;
+        receipt.ConfirmedAmount = accepted;
         receipt.DecidedBy = actor.UserId;
         receipt.DecidedAt = now;
         db.AuditLog.Add(Audit(actor, cookId, "receipt.confirm", receipt, before, Snapshot(receipt, order), now));
-        db.Events.Add(Event(cookId, actor.UserId, EventType.ReceiptConfirmed, order.Id, order.Total));
+        db.Events.Add(Event(cookId, actor.UserId, EventType.ReceiptConfirmed, order.Id, accepted));
         await db.SaveChangesAsync(cancellationToken);
         if (beforeCommit is not null)
         {

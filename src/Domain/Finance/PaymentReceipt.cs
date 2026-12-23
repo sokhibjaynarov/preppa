@@ -36,7 +36,9 @@ public sealed class PaymentReceipt : ICookOwned
     /// <summary>The order total when uploaded (the cook sees "summa o'zgargan" when it differs now).</summary>
     public long AmountAtUpload { get; set; }
 
-    /// <summary>What the cook accepted (the order total then); set only on a confirmed receipt.</summary>
+    /// <summary>
+    /// What the cook accepted: the order total then, after the close what was still left of it. Set only on a confirmed receipt.
+    /// </summary>
     public long? ConfirmedAmount { get; set; }
 
     /// <summary>The cook's card when uploaded (last four digits), so a card change shows on the review screen.</summary>

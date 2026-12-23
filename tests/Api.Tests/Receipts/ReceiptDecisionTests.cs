@@ -272,6 +272,8 @@ public sealed class ReceiptDecisionTests(ApiPostgresFixture fixture)
 
         Assert.Equal([(20_000L, PaymentMethod.Cash), (45_000L, PaymentMethod.Card)], (await w.PaymentsAsync()).Select(payment => (payment.Amount, payment.Method)));
         Assert.Equal(45_000, (await w.LedgerAsync()).Last(entry => entry.Type == LedgerEntryType.Payment).Amount);
+        Assert.Equal(45_000, Assert.Single((await w.CookReceiptsAsync()).Receipts).ConfirmedAmount);
+        Assert.Contains("qabul qilindi: 45 000", (await w.CustomerMessagesAsync())[^1], StringComparison.Ordinal);
         Assert.Equal(0, await w.BalanceAsync());
         Assert.Equal(PaidStatus.Paid, (await w.OrderRowAsync()).PaidStatus);
     }
