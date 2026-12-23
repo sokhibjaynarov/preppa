@@ -40,6 +40,8 @@ Reliz bilan bog'liq hammasi tartib bilan `docs/deploy/DEPLOY.md` 11-bo'limda. Qi
 - **WLCM:** bitta buyurtmaga ikkinchi to'lovni rad etadimi; muddati o'tgan buyurtma qanday holatda qaytadi (sandbox'da sinaladi, pastda).
 - **Landing narx kartasi:** "hammasi bitta oylik narxda" deydi. Buyurtma uchun narxi bor tarif ishlatilsa, karta to'liq bo'lmaydi.
 - **Admin panelda** holat uchun ham `Badge` ishlatiladi (Astryx qoidasi: faqat sonlar uchun). Qoladimi?
+- **Hisob-faktura kuni:** oylik hisob 1-sanada 03:00 da chiqadi. Oshpaz o'tgan oyning oxirgi menyusiga shu kuni soat 03:00 dan keyin qo'shgan buyurtma hech bir hisobga kirmaydi (muddat bir kun, `OrderChangeRules.AddDays`). Faqat buyurtma uchun narxi bor tarifda ahamiyatli. Hisobni 2-sanaga ko'chirish buni yopadi. Ko'chiramizmi?
+- **Zaxira kuniga bir marta** (03:30) va har deploy'dan oldin olinadi: server butunlay yo'qolsa, bir kungacha bo'lgan buyurtma va to'lovlar yo'qolishi mumkin. Ko'proq oshpaz kelganda tez-tez qilamizmi (masalan, har 6 soatda)?
 
 ## Qo'lda sinov
 
