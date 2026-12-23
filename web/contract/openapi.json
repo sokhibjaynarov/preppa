@@ -6741,7 +6741,8 @@
           "managedByCook",
           "orderCount",
           "phone",
-          "userId"
+          "userId",
+          "waitingOrders"
         ],
         "properties": {
           "addressId": {
@@ -6798,6 +6799,10 @@
           "userId": {
             "type": "integer",
             "format": "int64"
+          },
+          "waitingOrders": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -8676,7 +8681,8 @@
           "pendingCourierMenus",
           "pendingReceipts",
           "phone",
-          "unpaidOrders"
+          "unpaidOrders",
+          "waitingOrders"
         ],
         "properties": {
           "addressName": {
@@ -8756,6 +8762,10 @@
             "items": {
               "$ref": "#/components/schemas/UnpaidOrderView"
             }
+          },
+          "waitingOrders": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

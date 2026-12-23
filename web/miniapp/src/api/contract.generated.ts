@@ -184,6 +184,7 @@ export type CookCustomerListItem = {
   orderCount: number
   phone: string | null
   userId: number
+  waitingOrders: number
 }
 
 export type CookCustomerResponse = {
@@ -492,6 +493,7 @@ export type CustomerDebtDetail = {
   pendingReceipts: PendingReceiptView[]
   phone: string | null
   unpaidOrders: UnpaidOrderView[]
+  waitingOrders: number
 }
 
 export type CustomerDeliveryTerms = {

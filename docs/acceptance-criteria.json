@@ -461,7 +461,8 @@
   {
     "beginning": "Buyurtma bermagan mijoz «To'langan» deb ko'rsatilmaydi",
     "tests": [
-      "web/miniapp/src/cook/smallTexts.test.tsx: is not called paid, in the row or in the filter"
+      "web/miniapp/src/cook/smallTexts.test.tsx: is not called paid, in the row or in the filter",
+      "web/miniapp/src/cook/customerDebt.test.tsx: with no unpaid sum says why: %s"
     ]
   },
   {

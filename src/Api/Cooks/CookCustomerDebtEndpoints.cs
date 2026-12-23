@@ -21,9 +21,10 @@ namespace Preppa.Api.Cooks;
 /// <param name="Phone">Masked for a support admin acting as the cook (<see cref="CookViewer.Phone"/>).</param>
 /// <param name="Debt">What the customer has not paid yet ("To'lanmagan").</param>
 /// <param name="CanMessage">The cook's bot may write to them (Telegram customer who allowed it).</param>
+/// <param name="WaitingOrders">Of the orders those whose menu is still open (<see cref="CustomerOrderStats.WaitingCount"/>).</param>
 public sealed record CookCustomerListItem(
     long Id, long UserId, string FirstName, string? Phone, long? AddressId, bool ManagedByCook,
-    long Debt, long LedgerBalance, bool CanMessage, string? AddressName, int OrderCount, DateOnly? LastOrderDate);
+    long Debt, long LedgerBalance, bool CanMessage, string? AddressName, int OrderCount, DateOnly? LastOrderDate, int WaitingOrders);
 
 /// <param name="Paid">Paid on it so far (from the ledger); <paramref name="Remaining"/> is what is left.</param>
 public sealed record UnpaidOrderView(long OrderId, long MenuId, DateOnly MenuDate, long Total, long Paid, long Remaining);
@@ -39,6 +40,7 @@ public sealed record PendingReceiptView(long OrderId, long MenuId, DateOnly Menu
 
 /// <summary>The customer card (SPEC "Oshpaz paneli" 8, step 10).</summary>
 /// <param name="Phone">Masked for a support admin acting as the cook (<see cref="CookViewer.Phone"/>).</param>
+/// <param name="WaitingOrders">Of the orders those whose menu is still open (<see cref="CustomerOrderStats.WaitingCount"/>).</param>
 /// <param name="Addresses">The customer's active personal addresses (<see cref="AddressView.ForCook"/>: hidden from an admin).</param>
 /// <param name="PendingCourierCash">
 /// Cash couriers took that the cook has not confirmed yet, still part of <paramref name="Debt"/>: the payment form warns
@@ -60,6 +62,7 @@ public sealed record CustomerDebtDetail(
     string? AddressName,
     int OrderCount,
     DateOnly? LastOrderDate,
+    int WaitingOrders,
     List<UnpaidOrderView> UnpaidOrders,
     List<PaymentView> Payments,
     List<PersonalAddressResponse> Addresses,
@@ -126,7 +129,7 @@ public static class CookCustomerDebtEndpoints
                 debt.Total, debt.LedgerBalance,
                 hasBot && row.CanMessage && row.TelegramUserId != null,
                 row.DefaultAddressId is long addressId ? addressNames.GetValueOrDefault(addressId) : null,
-                orders.OrderCount, orders.LastOrderDate);
+                orders.OrderCount, orders.LastOrderDate, orders.WaitingCount);
         });
         if (debtOnly)
         {
@@ -206,7 +209,7 @@ public static class CookCustomerDebtEndpoints
         return new CustomerDebtDetail(
             customer.Id, customer.FirstName, viewer.Phone(customer.Phone), customer.TelegramUserId == null, canMessage,
             debt.Total, debt.LedgerBalance,
-            customer.DefaultAddressId is long addressId ? addressNames.GetValueOrDefault(addressId) : null, orders.OrderCount, orders.LastOrderDate,
+            customer.DefaultAddressId is long addressId ? addressNames.GetValueOrDefault(addressId) : null, orders.OrderCount, orders.LastOrderDate, orders.WaitingCount,
             unpaid.Select(order => new UnpaidOrderView(order.OrderId, order.MenuId, order.MenuDate, order.Total, order.Paid, order.Remaining)).ToList(),
             payments, addresses.Select(address => AddressView.ForCook(address, viewer)).ToList(),
             pending.Sum(menu => menu.Amount), pending,

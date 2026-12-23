@@ -1,3 +1,4 @@
+import type { CookCustomerRow } from '../api/types.ts'
 import { currentLanguage, t } from '../i18n/index.ts'
 import { addDays, tashkentToday } from '../format.ts'
 
@@ -17,6 +18,16 @@ export function shortDate(iso: string, { words = true }: { words?: boolean } = {
   const month = months[lang][Number(m) - 1]
   const day = String(Number(d))
   return lang === 'uz' ? `${day}-${month}` : lang === 'ru' ? `${day} ${month}` : `${month} ${day}`
+}
+
+/**
+ * Whether a customer has paid, by one rule for the list, its filter and the card. An order is charged when its menu closes:
+ * while one waits for that, nothing unpaid does not mean paid.
+ */
+export function paidState({ debt, orderCount, waitingOrders }: Pick<CookCustomerRow, 'debt' | 'orderCount' | 'waitingOrders'>): 'unpaid' | 'none' | 'waiting' | 'paid' {
+  if (debt > 0) return 'unpaid'
+  if (orderCount === 0) return 'none'
+  return waitingOrders ? 'waiting' : 'paid'
 }
 
 /** "Dilnoza Karimova" → "DK"; "Nodira opa" → "NO"; one word → one letter. */

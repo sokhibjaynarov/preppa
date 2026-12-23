@@ -82,6 +82,19 @@ describe('Customer card', () => {
     expect(contact).toHaveTextContent('Telegram orqali buyurtma beradi')
   })
 
+  it.each([
+    ['nothing ordered yet', { orderCount: 0, lastOrderDate: null, waitingOrders: 0 }, 'Hali buyurtma bermagan'],
+    ['an order on a menu still open, charged only when it closes', { orderCount: 3, waitingOrders: 1 }, 'Menyu hali ochiq'],
+    ['every order charged and paid', { orderCount: 3, waitingOrders: 0 }, "Hammasi to'langan"],
+    ['an API older than this app', { orderCount: 3 }, "Hammasi to'langan"],
+  ])('with no unpaid sum says why: %s', async (_, orders, text) => {
+    const detail: CustomerDebtDetail = { ...card, debt: 0, ledgerBalance: 0, unpaidOrders: [], ...orders }
+    renderCook(fakeApi({ 'GET /api/cook/customers/1/debt': detail }).api, { name: 'customer', id: 1 })
+
+    const hero = (await screen.findByText("To'lanmagan")).closest('.rounded-card') as HTMLElement
+    expect(within(hero).getByText("To'lanmagan").nextElementSibling).toHaveTextContent(text)
+  })
+
   it('has no phone row for a customer without a phone, and says a hand-added one orders by phone', async () => {
     const { api } = fakeApi({ 'GET /api/cook/customers/1/debt': { ...card, phone: null, addressName: null, managedByCook: true, orderCount: 0, lastOrderDate: null } })
     renderCook(api, { name: 'customer', id: 1 })

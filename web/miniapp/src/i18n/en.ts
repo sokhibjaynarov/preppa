@@ -592,6 +592,7 @@ export const en: Record<MessageKey, string> = {
   customerOrdersCount: 'Orders: {count}',
   customerLastOrder: 'last: {date}',
   customerNoOrders: 'No orders yet',
+  customerMenuOpen: 'Menu still open',
   dateToday: 'today',
   dateYesterday: 'yesterday',
   customerContactTitle: "Contact",

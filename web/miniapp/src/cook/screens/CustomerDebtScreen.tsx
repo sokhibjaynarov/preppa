@@ -9,7 +9,7 @@ import type { MessageKey } from '../../i18n/index.ts'
 import { useMainButton } from '../../telegram/sdk.ts'
 import { addressDetails, addressTitle, placeName } from '../../ui/address.ts'
 import { Hero, Stat } from '../../ui/display.tsx'
-import { shortDate } from '../customerFormat.ts'
+import { paidState, shortDate } from '../customerFormat.ts'
 import { errorText, toNumber } from '../../ui/helpers.ts'
 import { List, Row } from '../../ui/list.tsx'
 import { StillOpen } from '../../ui/StillOpen.tsx'
@@ -205,6 +205,20 @@ function PaymentForm({ detail }: { detail: CustomerDebtDetail }) {
   )
 }
 
+/** The unpaid sum, or why there is none. */
+function unpaidText(detail: CustomerDebtDetail): string {
+  switch (paidState(detail)) {
+    case 'unpaid':
+      return som(detail.debt)
+    case 'none':
+      return t('customerNoOrders')
+    case 'waiting':
+      return t('customerMenuOpen')
+    case 'paid':
+      return t('customerNoDebt')
+  }
+}
+
 const methodKey = (method: string): MessageKey | null => (method === 'cash' ? 'pay_cash' : method === 'card' ? 'pay_card' : null)
 
 /**
@@ -221,7 +235,7 @@ export function CustomerDebtScreen({ id }: { id: number }) {
       <LoadError query={card} />
       {detail && (
         <>
-          <Hero label={t('customerDebtTotal')} value={detail.debt > 0 ? som(detail.debt) : t('customerNoDebt')}>
+          <Hero label={t('customerDebtTotal')} value={unpaidText(detail)}>
             <Stat value={detail.orderCount} label={t('customerStatOrders')} />
             <Stat value={detail.lastOrderDate ? shortDate(detail.lastOrderDate) : '—'} label={t('customerStatLast')} />
           </Hero>

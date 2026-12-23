@@ -181,7 +181,7 @@ const order = {
 const row = (id: number, firstName: string, debt: number) => ({
   id, userId: 100 + id, firstName, phone: '+998901234567', addressId: 3, managedByCook: false, debt, ledgerBalance: -debt, canMessage: true, addressName: 'IT Park', orderCount: 8, lastOrderDate: '2026-12-04',
 })
-const customers = [row(1, 'Jasur', 70_000), row(2, 'Madina', 0)]
+const customers = [row(1, 'Jasur', 70_000), row(2, 'Madina', 0), { ...row(3, 'Nodira', 0), waitingOrders: 1 }]
 const bucket = (day: number, sales: number, net: number) => ({ start: `2026-12-0${day}`, end: `2026-12-0${day}`, orders: 3, sales, received: Math.max(net, 0), refunded: Math.max(-net, 0), net })
 const cook: Record<string, unknown> = {
   '/api/cook/today': today({ menu: open, orders: 3, total: 97_000, addresses: [{ addressId: 3, name: 'IT Park', orders: 3 }] }),
