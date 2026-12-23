@@ -170,9 +170,10 @@ describe('a form is checked, then saved', () => {
 
     expect(screen.getByText('Kamida bitta kunni tanlang')).toBeInTheDocument()
 
+    await user.click(screen.getByRole('checkbox', { name: 'Du' }))
     const botName = screen.getByLabelText('Bot nomi')
     await user.clear(botName)
-    await user.click(screen.getByRole('button', { name: /Botni saqlash|Bot profilini saqlash/ }))
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
 
     expect(botName).toHaveAccessibleDescription("To'ldiring")
     expect(writes(calls)).toHaveLength(0)

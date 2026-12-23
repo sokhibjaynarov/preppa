@@ -343,7 +343,7 @@ export const en: Record<MessageKey, string> = {
   botTitle: 'Bot',
   botName: 'Bot name',
   botDescription: 'Bot description',
-  saveBot: 'Save bot profile',
+  botDescriptionKept: 'Leave empty to keep the current description',
 
   customerView: 'Customer view',
   customerViewHint: "See the menu as a customer does: view only, you can't order.",

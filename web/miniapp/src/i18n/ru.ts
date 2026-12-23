@@ -343,7 +343,7 @@ export const ru: Record<MessageKey, string> = {
   botTitle: 'Бот',
   botName: 'Имя бота',
   botDescription: 'Описание бота',
-  saveBot: 'Сохранить профиль бота',
+  botDescriptionKept: 'Если оставить пустым, описание не изменится',
 
   customerView: 'Вид клиента',
   customerViewHint: 'Меню глазами клиента: только просмотр, заказать нельзя.',

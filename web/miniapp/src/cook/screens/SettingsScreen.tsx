@@ -12,7 +12,7 @@ import { textProblem } from '../../ui/checks.ts'
 import { fieldRefusal } from '../../ui/fieldRefusal.ts'
 import { useFormCheck } from '../../ui/formCheck.ts'
 import { CardField } from '../../ui/PaymentCard.tsx'
-import { SaveBar, Button, Check, ErrorText, Field, FieldProblem, LoadError, Loading, PhotoPicker, Screen, Section, Select, Status, TextArea, TimeRange } from '../../ui/ui.tsx'
+import { SaveBar, Check, ErrorText, Field, FieldProblem, LoadError, Loading, PhotoPicker, Screen, Section, Select, Status, TextArea, TimeRange } from '../../ui/ui.tsx'
 import { List, RowButton } from '../../ui/list.tsx'
 import { keys, useDeliveryTerms, useSave, useSettings } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
@@ -24,43 +24,6 @@ const hhmm = (value: string | null) => (value ? value.slice(0, 5) : '')
 function botLine(bot: NonNullable<CookSettings['bot']>): string {
   const key = `botStatusLine_${bot.status}` as MessageKey
   return t(key) === key ? `@${bot.username}` : `@${bot.username} · ${t(key)}`
-}
-
-function BotProfile({ settings }: { settings: CookSettings }) {
-  const api = useApi()
-  const client = useQueryClient()
-  const [name, setName] = useState(settings.displayName)
-  const [description, setDescription] = useState('')
-  const [done, setDone] = useState(false)
-  const save = useSave(
-    async () => {
-      await api.patch('/api/cook/bot-profile', { name: name.trim(), description: description.trim() || null } satisfies Api.BotProfileRequest)
-      // The answer is empty: the name that was sent is what the settings now read.
-      client.setQueryData<CookSettings>(keys.settings, (current) => current && { ...current, displayName: name.trim() })
-    },
-    [keys.settings],
-    () => setDone(true),
-    { done: 'saved' },
-  )
-
-  const check = useFormCheck<HTMLDivElement>({ name: textProblem(name) }, save.error)
-  const submit = check.checked(() => save.mutate(undefined))
-  const refused = fieldRefusal(save.error, { name: t('fieldLength', { max: '64' }), description: t('fieldTooLong', { max: '512' }) })
-
-  return (
-    <Section title={t('botTitle')}>
-      <p className="mb-2 text-sm">{settings.bot ? botLine(settings.bot) : t('botNone')}</p>
-      <div ref={check.form}>
-        <Field label={t('botName')} value={name} maxLength={64} onChange={(event) => setName(event.target.value)} error={check.problem('name') ?? refused('name')} />
-      </div>
-      <TextArea label={t('botDescription')} value={description} onChange={setDescription} error={refused('description') ?? refused('shortDescription')} />
-      <ErrorText error={save.error} />
-      <Status text={done ? t('saved') : null} />
-      <Button onClick={submit} busy={save.isPending}>
-        {t('saveBot')}
-      </Button>
-    </Section>
-  )
 }
 
 /** The way the cook delivers in one line ("Masofaga qarab · Olib ketish"). */
@@ -97,6 +60,10 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
   const [bank, setBank] = useState(settings.cardBank ?? '')
   const [language, setLanguage] = useState<Language>(settings.language)
   const [notifyEachOrder, setNotifyEachOrder] = useState(settings.notifyEachOrder)
+  const [botName, setBotName] = useState(settings.displayName)
+  // The API does not tell the bot's description: the field starts empty, which means "as it is".
+  const [description, setDescription] = useState('')
+  const [sent, setSent] = useState({ name: settings.displayName, description: '' })
 
   const input = (): CookSettingsInput => ({
     workDays: days.filter((day) => workDays.includes(day)),
@@ -110,12 +77,27 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
     notifyEachOrder,
   })
 
+  /**
+   * What was changed here of the bot's profile, null for nothing. Not the whole of it each time: a name that is sent
+   * renames the bot once more, which Telegram allows only now and then, and would undo a new name from another device.
+   */
+  const botProfile = (): Api.BotProfileRequest | null => {
+    const name = [sent.name, settings.displayName].includes(botName.trim()) ? null : botName.trim()
+    const text = description.trim() === sent.description ? null : description.trim() || null
+    return name === null && text === null ? null : { name, description: text }
+  }
+
   // The answer goes into the cache at once, not after the reload: a form opened again meanwhile must not show (and
   // then save back) the old values.
   const put = async () => {
+    const profile = botProfile()
     const saved = await api.put<CookSettings>('/api/cook/settings', input())
     client.setQueryData(keys.settings, saved)
-    return saved
+    if (profile === null) return
+    await api.patch('/api/cook/bot-profile', profile)
+    // The answer is empty: the name that was sent is what the settings now read.
+    client.setQueryData<CookSettings>(keys.settings, { ...saved, displayName: profile.name ?? saved.displayName })
+    setSent({ name: profile.name ?? sent.name, description: profile.description ?? sent.description })
   }
   const save = useSave(put, [keys.settings], undefined, { done: 'saved' })
   // The stored number (perhaps saved before the Luhn check) is not judged again, like on the server.
@@ -124,8 +106,9 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
     workDays: workDays.length === 0 ? t('workDaysRequired') : null,
     delivery: from && to && from > to ? t('deliveryOrder') : null,
     card: problem ? t(problem) : null,
+    botName: textProblem(botName),
   }, save.error)
-  const refusedSetting = fieldRefusal(save.error)
+  const refusedSetting = fieldRefusal(save.error, { name: t('fieldLength', { max: '64' }), description: t('fieldTooLong', { max: '512' }) })
   const submit = check.checked(() => save.mutate(undefined))
   const photo = useSave(
     (file: File) => api.upload<CookSettings>('/api/cook/photo', file),
@@ -194,11 +177,21 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
           <Check label={t('notifyEachOrder')} checked={notifyEachOrder} onChange={setNotifyEachOrder} />
           <small className="text-[13px] text-tg-hint">{t('notifyEachOrderHint')}</small>
         </Section>
+        <Section title={t('botTitle')}>
+          <p className="mb-2 text-sm">{settings.bot ? botLine(settings.bot) : t('botNone')}</p>
+          <Field label={t('botName')} value={botName} maxLength={64} onChange={(event) => setBotName(event.target.value)} error={check.problem('botName') ?? refusedSetting('name')} />
+          <TextArea
+            label={t('botDescription')}
+            value={description}
+            onChange={setDescription}
+            placeholder={t('botDescriptionKept')}
+            error={refusedSetting('description') ?? refusedSetting('shortDescription')}
+          />
+        </Section>
         <ErrorText error={save.error} />
         <Status text={save.isSuccess ? t('saved') : null} />
         {!native && <SaveBar busy={save.isPending}>{t('save')}</SaveBar>}
       </form>
-      <BotProfile settings={settings} />
       <Section title={t('subscription')}>
         <p>{t(subscription)}</p>
         {settings.subscription.trialEndsAt && settings.subscription.status === 'trial' && (

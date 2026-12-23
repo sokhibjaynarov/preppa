@@ -341,7 +341,7 @@ export const uz = {
   botTitle: 'Bot',
   botName: 'Bot nomi',
   botDescription: 'Bot tavsifi',
-  saveBot: 'Bot profilini saqlash',
+  botDescriptionKept: "Bo'sh qolsa, hozirgi tavsif o'zgarmaydi",
 
   customerView: "Mijoz ko'rinishi",
   customerViewHint: "Menyuni mijoz ko'zi bilan ko'rish: faqat ko'rish uchun, buyurtma berilmaydi.",
