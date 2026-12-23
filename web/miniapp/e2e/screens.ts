@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp } from './kit.ts'
+import { openApp, openProfile } from './kit.ts'
 import { catalogDishes, customerMenu, customerOrder, customerSetItem, deliveryTerms, home, itPark, me, menuDay, menuDays } from '../src/test/customerFixtures.ts'
 import { bread, dishRow, doneChecklist, lunchSet, menu, plov, salad, today } from '../src/test/fixtures.ts'
 
@@ -104,7 +104,7 @@ const customerOwnPages: Walk = async (page, width, look) => {
   await expect(page.getByRole('button', { name: "Yo'q", exact: true })).toBeVisible()
   await look(page, 'an order')
 
-  await page.getByRole('button', { name: 'Profil' }).click()
+  await openProfile(page)
   await expect(page.getByText(/tasdiqlanmagan/)).toBeVisible()
   await look(page, 'the profile')
   await page.getByRole('button', { name: "Ma'lumotlarimni o'chirish" }).click()

@@ -59,6 +59,17 @@ export async function pressMainButton(page: Page, label: string) {
   await page.evaluate(() => window.postMessage(JSON.stringify({ eventType: 'main_button_pressed', eventData: {} }), '*'))
 }
 
+/**
+ * The customer's profile with its addresses there. A press takes a moment between down and up: a list that comes in
+ * between moves the buttons under it away, and none is pressed.
+ */
+export async function openProfile(page: Page) {
+  await page.getByRole('button', { name: 'Profil' }).click()
+  const addresses = page.getByRole('region', { name: 'Manzillarim' })
+  await expect(addresses).toBeVisible()
+  await expect(addresses.getByText('Yuklanmoqda…')).toHaveCount(0)
+}
+
 type Box = { name: string; left: number; right: number; top: number; bottom: number }
 
 /** Every field and button of the screen with its box, the box of the card it sits in, and the page's scroll width. */

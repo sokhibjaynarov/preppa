@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import type * as Api from '../src/api/contract.generated.ts'
 import { customerMenu, me, menuDays } from '../src/test/customerFixtures.ts'
-import { WIDTHS, expectLayout, openApp } from './kit.ts'
+import { WIDTHS, expectLayout, openApp, openProfile } from './kit.ts'
 import { shot } from './support.ts'
 
 // Erasing a customer's data at 390 and 360 px, with long names of cooks: the question, what is still open, and the end of
@@ -36,7 +36,7 @@ for (const width of WIDTHS) {
       await page.clock.install()
       await openApp(page, width, { ...customer, '/api/customer/forget': { cooks, blockers: [] } }, { roles: [], query: '&m=5' })
       await answerPost(page, '/api/customer/forget', 204)
-      await page.getByRole('button', { name: 'Profil' }).click()
+      await openProfile(page)
       const open = page.getByRole('button', { name: "Ma'lumotlarimni o'chirish" })
       await expect(open).toBeVisible()
       expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(44)
@@ -74,7 +74,7 @@ for (const width of WIDTHS) {
 
     test('the customer: what is still open, a sentence for each', async ({ page, browserName }) => {
       await openApp(page, width, { ...customer, '/api/customer/forget': { cooks, blockers } }, { roles: [], query: '&m=5' })
-      await page.getByRole('button', { name: 'Profil' }).click()
+      await openProfile(page)
       await page.getByRole('button', { name: "Ma'lumotlarimni o'chirish" }).click()
 
       const alert = page.getByRole('alert')
