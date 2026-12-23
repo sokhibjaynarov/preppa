@@ -143,7 +143,7 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
           {menu.data && <StatusPill tone={menuTone[menu.data.status]}>{t(`status_${menu.data.status}`)}</StatusPill>}
         </div>
       )}
-      {menuId === undefined && today.isPending && <Loading />}
+      {(shownMenuId === undefined ? today : orders).isPending && <Loading />}
       {/* Opened on a day (a "Bugun" card, a summary link) the day's own orders still show when "Bugun" fails to load. */}
       <LoadError query={menuId === undefined ? [today, orders, menu] : [orders, menu]} />
       {menuId === undefined && today.data && shownMenuId === undefined && <Empty text={t('noOpenMenu')} />}
