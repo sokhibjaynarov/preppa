@@ -11,11 +11,11 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useBroadcasts, useSaveBroadcast, useSendBroadcast, useTestBroadcast } from '../../api/broadcasts.ts'
 import { ApiError } from '../../api/client.ts'
 import { BROADCAST_AUDIENCES, MAX_BROADCAST_LENGTH, type Broadcast, type BroadcastAudience } from '../../api/types.ts'
+import { useAdminSession } from '../../auth/adminSessionContext.ts'
 import { QueryView } from '../../components/QueryView.tsx'
 import { t } from '../../i18n/index.ts'
 import { broadcastAudienceLabel } from '../../i18n/labels.ts'
-
-type Saved = { id: number; recipientCount: number; text: string; audience: BroadcastAudience }
+import { keepUnsentText, readUnsentText, type SavedDraft } from './unsentText.ts'
 
 /** The server has no test of exactly this text and audience: they were changed since, perhaps in another tab. */
 const isNotTested = (error: unknown) => error instanceof ApiError && error.title === 'broadcast_not_tested'
@@ -28,11 +28,11 @@ function errorText(error: unknown): string {
 }
 
 /** Cooks a send would reach, as the list last counted them; the save's own answer until the list has that audience. */
-function recipientCount(saved: Saved, list: Broadcast[] | undefined): number {
+function recipientCount(saved: SavedDraft, list: Broadcast[] | undefined): number {
   return list?.find((item) => item.id === saved.id && item.audience === saved.audience)?.recipientCount ?? saved.recipientCount
 }
 
-type SendDialogProps = { saved: Saved; isSending: boolean; onSend: () => void; onClose: () => void }
+type SendDialogProps = { saved: SavedDraft; isSending: boolean; onSend: () => void; onClose: () => void }
 
 /**
  * The last question before the send. It asks the server for the number as it opens: a draft may be days old, and the
@@ -80,11 +80,11 @@ export function BroadcastComposer({ draft, onUnsavedText }: Props) {
   const test = useTestBroadcast()
   const send = useSendBroadcast()
   const showToast = useToast()
-  const [text, setText] = useState(draft?.text ?? '')
-  const [audience, setAudience] = useState<BroadcastAudience>(draft?.audience ?? 'all')
-  const [saved, setSaved] = useState<Saved | null>(
-    draft === null ? null : { id: draft.id, recipientCount: draft.recipientCount, text: draft.text, audience: draft.audience },
-  )
+  const { userId } = useAdminSession()
+  const [start] = useState(() => (draft === null ? readUnsentText(userId) : { text: draft.text, audience: draft.audience, saved: draft }))
+  const [text, setText] = useState(start?.text ?? '')
+  const [audience, setAudience] = useState<BroadcastAudience>(start?.audience ?? 'all')
+  const [saved, setSaved] = useState<SavedDraft | null>(start?.saved ?? null)
   // `tested` is the server's word that the saved text and audience were sent to the owner.
   const [tested, setTested] = useState<{ text: string; audience: BroadcastAudience } | null>(
     draft?.tested ? { text: draft.text, audience: draft.audience } : null,
@@ -102,6 +102,10 @@ export function BroadcastComposer({ draft, onUnsavedText }: Props) {
   const trimmed = text.trim()
   const hasUnsavedText = trimmed !== '' && trimmed !== saved?.text
   useEffect(() => onUnsavedText(hasUnsavedText), [hasUnsavedText, onUnsavedText])
+  useEffect(
+    () => keepUnsentText(userId, hasUnsavedText ? { text, audience, saved } : null),
+    [userId, hasUnsavedText, text, audience, saved],
+  )
   const isDirty = saved === null || saved.text !== trimmed || saved.audience !== audience
   const isTested = !isDirty && tested !== null && tested.text === saved.text && tested.audience === saved.audience
   const failure = [save, test, send].find((mutation) => mutation.isError)

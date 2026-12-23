@@ -1,7 +1,8 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Broadcast } from '../../api/types.ts'
 import { t } from '../../i18n/index.ts'
+import { setLanguage } from '../../i18n/language.ts'
 import { dashboard } from '../../test/fixtures.ts'
 import { json, mockApi, renderApp, type ApiRoute } from '../../test/renderApp.tsx'
 
@@ -267,5 +268,90 @@ describe('Broadcasts page', () => {
     renderApp('/', 'owner')
 
     expect(await screen.findByRole('link', { name: t('nav.broadcasts') })).toBeInTheDocument()
+  })
+})
+
+describe('a typed text the server does not have yet', () => {
+  beforeEach(() => vi.stubEnv('VITE_PLATFORM_BOT_USERNAME', 'preppa_platform_bot'))
+  afterEach(() => vi.unstubAllEnvs())
+
+  const audienceField = () => screen.getByRole('combobox', { name: new RegExp(t('broadcasts.audience')) })
+  const type = async (text: string) => {
+    fireEvent.change(await textField(), { target: { value: text } })
+    fireEvent.click(audienceField())
+    fireEvent.click(await screen.findByRole('option', { name: t('broadcastAudience.trial') }))
+  }
+
+  it('is still there when the panel is switched to another language', async () => {
+    mockApi(routes())
+    renderApp('/broadcasts', 'owner')
+    await type('Uzoq yozilgan matn')
+
+    act(() => setLanguage('ru'))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Рассылка' })).toBeInTheDocument()
+    expect(await textField()).toHaveValue('Uzoq yozilgan matn')
+    expect(audienceField()).toHaveTextContent(t('broadcastAudience.trial'))
+    expect(screen.getByRole('button', { name: t('broadcasts.save') })).not.toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it.each([
+    ['the same admin', 1, 'Uzoq yozilgan matn'],
+    ['another admin', 2, ''],
+  ])('after the session ended at the save, for %s who signs in in this tab', async (_, userId, shown) => {
+    mockApi([
+      { method: 'POST', path: '/api/admin/broadcasts', respond: () => new Response(null, { status: 401 }) },
+      {
+        method: 'POST',
+        path: '/api/auth/admin',
+        respond: () => json({ token: 'next', expiresAt: new Date(Date.now() + 3_600_000).toISOString(), userId, role: 'owner' }),
+      },
+      ...routes(),
+    ])
+    renderApp('/broadcasts', 'owner')
+    await type('Uzoq yozilgan matn')
+    fireEvent.click(screen.getByRole('button', { name: t('broadcasts.save') }))
+
+    expect(await screen.findByText(t('login.error.expired'))).toBeInTheDocument()
+    const page = window as unknown as { preppaTelegramAuth?: (user: unknown) => void }
+    await waitFor(() => expect(page.preppaTelegramAuth).toBeTypeOf('function'))
+    await act(async () => page.preppaTelegramAuth!({ id: 42, first_name: 'Ada', auth_date: 1_700_000_000, hash: 'abc' }))
+
+    expect(await textField()).toHaveValue(shown)
+  })
+
+  it('stays the edit of its draft, and is forgotten once it is saved', async () => {
+    const { calls } = mockApi([
+      { method: 'PUT', path: '/api/admin/broadcasts/9', respond: () => json({ id: 9, recipientCount: 3 }) },
+      ...routesWithList(() => json([draft])),
+    ])
+    renderApp('/broadcasts', 'owner')
+    fireEvent.click(await screen.findByRole('button', { name: t('broadcasts.resume') }))
+    fireEvent.change(await textField(), { target: { value: 'Qoralama matni, tuzatilgan' } })
+
+    act(() => setLanguage('ru'))
+    await waitFor(async () => expect(await textField()).toHaveValue('Qoralama matni, tuzatilgan'))
+    fireEvent.click(screen.getByRole('button', { name: t('broadcasts.save') }))
+    await waitFor(() => expect(screen.getByRole('button', { name: t('broadcasts.save') })).toHaveAttribute('aria-disabled', 'true'))
+    expect(calls.filter((call) => call.method === 'PUT').map((call) => call.body)).toEqual([{ text: 'Qoralama matni, tuzatilgan', audience: 'trial' }])
+    expect(calls.some((call) => call.method === 'POST')).toBe(false)
+
+    act(() => setLanguage('uz'))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Xabarnoma' })).toBeInTheDocument()
+    expect(await textField()).toHaveValue('')
+  })
+
+  it('does not come back once a draft was opened instead of it', async () => {
+    mockApi(routesWithList(() => json([draft])))
+    renderApp('/broadcasts', 'owner')
+    await type('Uzoq yozilgan matn')
+    fireEvent.click(await screen.findByRole('button', { name: t('broadcasts.resume') }))
+    const question = await screen.findByRole('alertdialog', { name: t('broadcasts.replaceTitle') })
+    fireEvent.click(within(question).getByRole('button', { name: t('broadcasts.replace') }))
+    await waitFor(async () => expect(await textField()).toHaveValue('Qoralama matni'))
+
+    act(() => setLanguage('ru'))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Рассылка' })).toBeInTheDocument()
+    expect(await textField()).toHaveValue('')
   })
 })

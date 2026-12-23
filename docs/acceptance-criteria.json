@@ -174,6 +174,13 @@
     ]
   },
   {
+    "beginning": "Mijozning manzil formasi ochiq turganda shu manzil boshqa qurilmada o'chirilsa,",
+    "tests": [
+      "web/miniapp/src/customer/addressForm.test.tsx: the list says so: the typing stays, and the save makes a new address of it",
+      "web/miniapp/src/customer/addressForm.test.tsx: the save says so: the same words, and the next try is not refused again"
+    ]
+  },
+  {
     "beginning": "\"Takrorlash\" menyuda yo'q yoki porsiyasi yetmagan taomlarni ochilgan menyu ekran",
     "tests": [
       "web/miniapp/src/customer/history.test.tsx: names the dishes and portions that did not fit, on the menu screen it opens",
@@ -1243,6 +1250,15 @@
       "BroadcastTests.Send_AfterTextChanged_409",
       "BroadcastTests.Send_AfterAudienceChanged_409",
       "BroadcastTests.Send_Twice_OneMessagePerCook"
+    ]
+  },
+  {
+    "beginning": "Yozilgan, lekin hali saqlanmagan xabarnoma matni va auditoriyasi panel tili alma",
+    "tests": [
+      "web/admin/src/pages/broadcasts/BroadcastsPage.test.tsx: is still there when the panel is switched to another language",
+      "web/admin/src/pages/broadcasts/BroadcastsPage.test.tsx: after the session ended at the save, for %s who signs in in this tab",
+      "web/admin/src/pages/broadcasts/BroadcastsPage.test.tsx: stays the edit of its draft, and is forgotten once it is saved",
+      "web/admin/src/pages/broadcasts/BroadcastsPage.test.tsx: does not come back once a draft was opened instead of it"
     ]
   },
   {
