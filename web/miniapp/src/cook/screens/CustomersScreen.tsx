@@ -115,7 +115,7 @@ export function CustomersScreen() {
                       {t('customersFilterPaid')}
                     </span>
                   ) : (
-                    state === 'waiting' && <span className="block max-w-24 text-right text-sm">{t('customerMenuOpen')}</span>
+                    state === 'waiting' && <span className="block max-w-24 text-right text-sm wrap-normal">{t('customerMenuOpen')}</span>
                   )
                 }
                 onClick={() => navigation.push({ name: 'customer', id: customer.id })}
