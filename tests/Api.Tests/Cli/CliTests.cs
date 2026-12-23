@@ -62,7 +62,7 @@ public sealed class CliTests(ApiPostgresFixture fixture)
     public void Hangfire_HasItsOwnCappedPool()
     {
         Assert.Equal(8, new JobsOptions().MaxPoolSize);
-        var connection = Jobs.HangfireConnectionString("Host=db;Username=u;Password=p;Maximum Pool Size=16", 8);
+        var connection = Jobs.HangfireConnectionString("Host=db;Username=u;Password=p;Maximum Pool Size=16", 8, "preppa-jobs-1");
         Assert.Equal(8, new NpgsqlConnectionStringBuilder(connection).MaxPoolSize);
     }
 

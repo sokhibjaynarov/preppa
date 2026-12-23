@@ -271,6 +271,8 @@ Eng yomon holat (deploy paytida eski API ishlab turganda): 16 + 8 + 2 + pg_dump 
 
 60 soniyalik chegara `migrate`ga (chegarasiz), zaxiraga (`pg_dump` o'zi o'chiradi) va hisobot ko'rinishini (`v_cook_daily_stats`) yangilashga (o'ziniki: 5 daqiqa) tegmaydi.
 
+**Fon ishlari (Hangfire).** API to'satdan o'lsa (xotira tugadi, server o'chdi), undan qolgan qulflarni keyingi ishga tushishning o'zi o'chiradi, bazada qo'lda hech narsa qilinmaydi (logda `Removed job locks that nobody holds any more`). Monitoring sahifasida biror ish vaqtida ishlamay qolgan bo'lsa, `dc restart api` yetadi.
+
 **Konteynerlar nima qila oladi.** Hech birida Linux imtiyozlari yo'q (Caddy'da faqat 80-port uchun bittasi), yangisini ham ololmaydi, fayl tizimi faqat o'qiladi: yoziladigan joylar — volume'lar, API'ning `/backups`i va `/tmp`. Shuning uchun `dc exec` ichida paket o'rnatib yoki fayl tahrirlab bo'lmaydi. Tarmoqlar uchta: `default` (baza va API), `web` (API va Caddy), `edge` (Caddy va cloudflared): Caddy va cloudflared bazaga ulana olmaydi. Test serveri va lokal stack ham shunday. CI: `deploy/tests/compose-hardening.sh`, `deploy/smoke/isolation.sh`.
 
 ### 7.1. Sekin so'rovlar

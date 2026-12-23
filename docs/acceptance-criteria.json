@@ -972,6 +972,15 @@
     ]
   },
   {
+    "beginning": "API to'satdan o'lsa (xotira tugadi, tok o'chdi), undan qolgan Hangfire qulflari",
+    "tests": [
+      "LeftoverJobLocksTests.Start_AfterAKilledProcess_TakesItsLocksAway",
+      "LeftoverJobLocksTests.Start_BesideALivingProcess_LeavesItsLocks",
+      "LeftoverJobLocksTests.SchedulerLock_OfALostConnection_GoesAfterFiveMinutes_AJobsOwnLockStays",
+      "LeftoverJobLocksTests.ALockThatDoesNotComeFree_StopsNeitherTheStartNorTheOtherJobs"
+    ]
+  },
+  {
     "beginning": "Topshirib olingan oshpaz shu paytdan faol hisoblanadi: 30 kundan oldin yaratilga",
     "tests": [
       "CookHandoverBotTests.HandoverAccept_CookMadeLongAgo_IsActivity_NotChurnedTheNextMorning"
