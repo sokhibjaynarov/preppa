@@ -107,11 +107,28 @@
     ]
   },
   {
+    "beginning": "Mijozning manzil formasida nom yoki nuqta yetishmasa ham, server maydonni rad et",
+    "tests": [
+      "web/miniapp/src/customer/addressForm.test.tsx: without a name and a point both are said, the first one takes the focus, and nothing is sent",
+      "web/miniapp/src/customer/addressForm.test.tsx: a field the server refuses is marked and takes the focus",
+      "web/miniapp/src/customer/profile.test.tsx: a name typed but not saved is still there after the language is changed",
+      "web/miniapp/src/customer/profile.test.tsx: an empty name is refused in words, and so is one the server refuses",
+      "web/miniapp/src/ui/fieldRefusal.test.ts: knows every field the endpoints can name"
+    ]
+  },
+  {
     "beginning": "\"Takrorlash\" menyuda yo'q yoki porsiyasi yetmagan taomlarni ochilgan menyu ekran",
     "tests": [
       "web/miniapp/src/customer/history.test.tsx: names the dishes and portions that did not fit, on the menu screen it opens",
       "web/miniapp/src/customer/history.test.tsx: a lost connection is said as such, under that order, with a retry",
       "web/miniapp/src/customer/history.test.tsx: \"Bugungi menyu yo'q\" only when the server says so: %s"
+    ]
+  },
+  {
+    "beginning": "Ochiq kunlarning hammasida buyurtmasi bor mijoz \"Takrorlash\"ni bossa, o'sha buyu",
+    "tests": [
+      "web/miniapp/src/customer/menuDays.test.tsx: \"Takrorlash\" with an order on every open day opens that order and says so: nothing disappears without a word",
+      "web/miniapp/src/customer/cart.test.tsx: says that the menu is closed: the button does not just go away"
     ]
   },
   {
@@ -405,6 +422,16 @@
     ]
   },
   {
+    "beginning": "E'londan keyin menyu ekrani har guruhda post chiqqan-chiqmaganini o'zi yangilab",
+    "tests": [
+      "web/miniapp/src/cook/menuGroups.test.tsx: shows the refusal of a group without leaving the screen",
+      "web/miniapp/src/cook/menuGroups.test.tsx: asks no more once every post has its answer",
+      "MenuPostTests.Refusal400_TheCookCanFix_IsExplained",
+      "MenuPostTests.ReasonOf_ReadsTheStoredError",
+      "MenuRequiresDishesTests.Get_APublishedMenu_MarksNothing_ItsRowsStayOnSale"
+    ]
+  },
+  {
     "beginning": "Server maydonni rad etsa, oshpaz uni o'z tilida o'qiydi",
     "tests": [
       "web/miniapp/src/ui/fieldRefusal.test.ts: knows every field the endpoints can name",
@@ -427,7 +454,16 @@
     "tests": [
       "web/miniapp/src/cook/savedForms.test.tsx: address",
       "web/miniapp/src/cook/savedForms.test.tsx: a draft menu's edit",
-      "web/miniapp/src/cook/savedForms.test.tsx: settings, also when the cook leaves before the reload answers"
+      "web/miniapp/src/cook/savedForms.test.tsx: settings, also when the cook leaves before the reload answers",
+      "web/miniapp/src/customer/addressForm.test.tsx: the form opened again: the next save does not bring the old landmark back",
+      "web/miniapp/src/customer/addressForm.test.tsx: the cart, when it is the usual address"
+    ]
+  },
+  {
+    "beginning": "Menyu formasi ochiq turganda boshqa qurilmada taom qo'shilsa yoki set yana faol",
+    "tests": [
+      "web/miniapp/src/cook/catalogChanges.test.tsx: a dish that was added comes into the form, and what was typed stays",
+      "web/miniapp/src/cook/catalogChanges.test.tsx: a set whose archived dish is active again comes into the form"
     ]
   },
   {
@@ -456,7 +492,8 @@
     "beginning": "Fonda yangilash bajarilmasa, oshpaz ekrani borini va yozilganini saqlaydi",
     "tests": [
       "web/miniapp/src/cook/staleCook.test.tsx: %s: keeps what is there and says once that it is not fresh",
-      "web/miniapp/src/cook/staleCook.test.tsx: an opened form keeps what was typed"
+      "web/miniapp/src/cook/staleCook.test.tsx: an opened form keeps what was typed",
+      "web/miniapp/src/cook/failedReads.test.tsx: says so and offers a retry: an empty list would mean \"this cook has no addresses\""
     ]
   },
   {
@@ -879,6 +916,22 @@
     ]
   },
   {
+    "beginning": "Telefon \"aloqa yo'q\" deb turganda ham so'rov yuboriladi: ekran yangilanmagani va",
+    "tests": [
+      "web/miniapp/src/api/queryClient.test.tsx: without a connection a refresh fails, so the screen says it is old; back online it is read again by itself",
+      "web/miniapp/src/api/queryClient.test.tsx: without a connection a tap fails at once, and is not sent by itself later",
+      "web/admin/src/components/staleData.test.tsx: without a connection it says so too, and back online it is read again by itself"
+    ]
+  },
+  {
+    "beginning": "Mini App yoki admin sahifasining skripti kelmasa, oq ekran qolmaydi: besh soniya",
+    "tests": [
+      "web/miniapp/src/main.test.tsx: the page says what to do when its script never comes, in each language, and the app takes those words away",
+      "web/miniapp/e2e/shell.e2e.ts: a page whose script does not come says what to do: after a few seconds, or at once without the styles too",
+      "web/admin/src/startPage.test.ts: the page says what to do when its script never comes, in each language"
+    ]
+  },
+  {
     "beginning": "Support roli hisob-fakturani o'zgartira olmaydi (403).",
     "tests": [
       "BillingAuthorizationTests.SupportNoTokenAndMiniApp_AreRefusedOnEveryOwnerBillingRoute",
@@ -1028,7 +1081,8 @@
     "beginning": "Mini App klaviatura bilan ishlaydi: ekran almashganda fokus yangi ekranning sarl",
     "tests": [
       "web/miniapp/e2e/focus.e2e.ts: a new screen starts at its heading, without a ring and without a scroll",
-      "web/miniapp/e2e/focus.e2e.ts: a question opens on its safe answer and gives the focus back"
+      "web/miniapp/e2e/focus.e2e.ts: a question opens on its safe answer and gives the focus back",
+      "web/miniapp/src/customer/focus.test.tsx: from %s the focus goes to the heading of the day it leads to"
     ]
   },
   {
@@ -1325,6 +1379,13 @@
     ]
   },
   {
+    "beginning": "Landing'da birinchi Tab bosilganda \"mazmunga o'tish\" havolasi suzuvchi sarlavhan",
+    "tests": [
+      "web/landing/tests/landing.spec.ts: the first Tab shows the link to the content over the floating header at",
+      "web/landing/tests/landing.spec.ts: the FAQ title stays below the floating header while its questions scroll by (desktop)"
+    ]
+  },
+  {
     "beginning": "Guruhdan kelgan yangi mijozga shu guruhga bog'langan umumiy manzillar taklif qil",
     "tests": [
       "web/miniapp/src/customer/onboarding.test.tsx: phone (pending first, then Telegram), profile after verification, the single group address, write access, then the cart",
@@ -1555,6 +1616,14 @@
     "tests": [
       "web/miniapp/src/courier/courier.test.tsx: cash: an amount that is none (%j) is told under its field, and nothing is sent",
       "web/miniapp/src/courier/courier.test.tsx: cash: an amount typed with a thousands separator"
+    ]
+  },
+  {
+    "beginning": "Kuryer bitta buyurtmaning pulini bo'lib olsa, har qismi (summasi bir xil bo'lsa",
+    "tests": [
+      "web/miniapp/src/courier/courier.test.tsx: the next part of the same sum is a new request once the cook confirmed the first one",
+      "web/miniapp/src/courier/courier.test.tsx: a part whose answer was lost, confirmed meanwhile: the next part of the same sum is a new request",
+      "web/miniapp/src/courier/courier.test.tsx: the field shows what is left, not the part typed before the cook confirmed it"
     ]
   },
   {
