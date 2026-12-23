@@ -5,6 +5,7 @@ export type SavedDraft = { id: number; recipientCount: number; text: string; aud
 
 /** A typed text the server does not have; `saved`: the draft it is an edit of. */
 type UnsentText = { text: string; audience: BroadcastAudience; saved: SavedDraft | null }
+type KeptText = UnsentText & { userId: number }
 
 const STORAGE_KEY = 'preppa.admin.broadcast'
 
@@ -15,7 +16,7 @@ const STORAGE_KEY = 'preppa.admin.broadcast'
 export function keepUnsentText(userId: number, unsent: UnsentText | null): void {
   try {
     if (unsent === null) sessionStorage.removeItem(STORAGE_KEY)
-    else sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ userId, ...unsent }))
+    else sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ userId, ...unsent } satisfies KeptText))
   } catch {
     // Storage unavailable: the text lives as long as its page.
   }
@@ -23,7 +24,7 @@ export function keepUnsentText(userId: number, unsent: UnsentText | null): void 
 
 export function readUnsentText(userId: number): UnsentText | null {
   try {
-    const kept = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? 'null') as (UnsentText & { userId: number }) | null
+    const kept = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? 'null') as KeptText | null
     return kept?.userId === userId ? kept : null
   } catch {
     return null
