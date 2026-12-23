@@ -1160,7 +1160,8 @@
       "web/admin/src/routing/urlFilters.test.tsx: reads the orders filters from a copied link and ignores unknown values",
       "web/admin/src/routing/urlFilters.test.tsx: writes a changed filter to the URL, and back returns to the previous one",
       "web/admin/src/routing/urlFilters.test.tsx: shows a pickup order as such, and new column headers after a language switch",
-      "AdminPickupOrderTests.PickupOrder_HasItsOwnAddressKind_AndFilter"
+      "AdminPickupOrderTests.PickupOrder_HasItsOwnAddressKind_AndFilter",
+      "web/admin/src/routing/urlFilters.test.tsx: keeps the filters and the page of the bot errors when the admin comes back to Monitoring"
     ]
   },
   {
