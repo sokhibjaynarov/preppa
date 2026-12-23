@@ -162,7 +162,7 @@ export function ReportsScreen() {
 
           <List className="mt-4">
             <RowButton
-              title={t('reportsUnpaid')}
+              title={<span className="wrap-normal">{t('reportsUnpaid')}</span>}
               subtitle={t('reportsUnpaidRow', { customers: String(report.unpaid.customers) })}
               end={sum(report.unpaid.total)}
               onClick={() => navigation.push({ name: 'customers' })}

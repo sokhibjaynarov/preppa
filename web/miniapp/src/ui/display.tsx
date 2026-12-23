@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Icon } from './Icon.tsx'
 import type { IconName } from './Icon.tsx'
+import { sideBySide } from './tokens.ts'
 
 /** The colored banner at the top of a screen: a status, a small label, one big value, and stats or a side note. */
 export function Hero({ badge, label, value, aside, children }: { badge?: ReactNode; label?: string; value?: ReactNode; aside?: ReactNode; children?: ReactNode }) {
@@ -14,7 +15,7 @@ export function Hero({ badge, label, value, aside, children }: { badge?: ReactNo
         </div>
         {aside && <div className="shrink-0 text-right text-sm font-semibold">{aside}</div>}
       </div>
-      {children && <div className="mt-3 grid grid-cols-2 gap-2">{children}</div>}
+      {children && <div className={`mt-3 ${sideBySide}`}>{children}</div>}
     </div>
   )
 }
@@ -22,7 +23,7 @@ export function Hero({ badge, label, value, aside, children }: { badge?: ReactNo
 /** A number with its label, inside a `Hero`. */
 export function Stat({ value, label }: { value: ReactNode; label: string }) {
   return (
-    <div className="rounded-control bg-tg-hero-tint px-3 py-2">
+    <div className="rounded-control bg-tg-hero-tint px-3 py-2 wrap-normal">
       <b className="block text-xl leading-tight tabular-nums">{value}</b>
       <span className="text-sm font-semibold">{label}</span>
     </div>
@@ -44,7 +45,7 @@ export function Progress({ value, max, label, children }: { value: number; max: 
 }
 
 export function TileGrid({ children }: { children: ReactNode }) {
-  return <ul className="mb-5 grid grid-cols-3 gap-2">{children}</ul>
+  return <ul className="mb-5 grid grid-cols-[repeat(3,minmax(min-content,1fr))] gap-2">{children}</ul>
 }
 
 /** A quick jump to another screen: icon and label. */

@@ -90,7 +90,7 @@ async function measure(page: Page) {
     const fields = [...document.querySelectorAll('main input:not(.sr-only), main select, main textarea, main button')].filter(visible)
     const items = fields.map((e) => {
       const card = e.closest('section, form, li, fieldset')
-      return { name: name(e), ...box(drawn(e)), card: card ? box(card) : null, link: /(^|\s)-mx-1(\s|$)/.test(e.className) }
+      return { name: name(e), ...box(drawn(e)), card: card ? box(card) : null, link: /(^|\s)-mx-1(\s|$)/.test(e.className), scrolls: e.closest('.overflow-x-auto') !== null }
     })
     return { items, scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }
   })
@@ -102,7 +102,8 @@ export async function expectLayout(page: Page, where: string) {
   expect(scrollWidth, `${where}: page scrolls sideways`).toBeLessThanOrEqual(innerWidth)
   const problems: string[] = []
   for (const item of items) {
-    if (item.right > innerWidth + 0.5 || item.left < -0.5) problems.push(`${item.name} is outside the screen [${Math.round(item.left)}..${Math.round(item.right)}]`)
+    // A row of days or categories scrolls sideways on purpose.
+    if (!item.scrolls && (item.right > innerWidth + 0.5 || item.left < -0.5)) problems.push(`${item.name} is outside the screen [${Math.round(item.left)}..${Math.round(item.right)}]`)
     // A text link keeps its 44 px tap area 4 px wider than its text on purpose (`-mx-1`).
     if (item.card && !item.link && (item.right > item.card.right + 0.5 || item.left < item.card.left - 0.5)) {
       problems.push(`${item.name} sticks out of its card [${Math.round(item.left)}..${Math.round(item.right)}] vs [${Math.round(item.card.left)}..${Math.round(item.card.right)}]`)

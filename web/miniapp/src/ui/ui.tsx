@@ -7,7 +7,7 @@ import { buttonClass, errorText, readFailed } from './helpers.ts'
 import type { Read } from './helpers.ts'
 import type { ButtonVariant } from './helpers.ts'
 import { Icon } from './Icon.tsx'
-import { controlBox, fieldGap, rowGap } from './tokens.ts'
+import { controlBox, fieldGap, rowGap, sideBySide } from './tokens.ts'
 
 /** One screen: a level-1 heading and its content. Opened from another screen, its heading takes the focus. */
 export function Screen({ title, children, actions }: { title: string; children: ReactNode; actions?: ReactNode }) {
@@ -348,7 +348,7 @@ export function Question({
           {hint}
         </p>
       )}
-      <div className={`grid grid-cols-2 ${rowGap}`}>
+      <div className={sideBySide}>
         {/* "Yo'q", not "Bekor": next to "Ha, bekor qilish" that would read as the same answer. */}
         <Button ref={safe} onClick={onCancel}>
           {t('no')}
@@ -516,11 +516,11 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
   return (
     <fieldset className="mb-3 grid min-w-0 gap-1">
       <legend className="mb-1 text-sm text-tg-hint">{label}</legend>
-      <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col items-stretch gap-1 rounded-[calc(var(--radius-control)+0.25rem)] bg-tg-hint/15 p-1">
+      <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1 rounded-[calc(var(--radius-control)+0.25rem)] bg-tg-hint/15 p-1">
         {options.map((option) => (
           <label
             key={option.value}
-            className={`grid cursor-pointer place-items-center px-1 text-sm font-semibold has-checked:bg-tg-button has-checked:text-tg-button-text has-checked:shadow-sm has-checked:ring-1 has-checked:ring-tg-button-text has-focus-visible:outline-2 has-focus-visible:outline-tg-link ${controlBox}`}
+            className={`grid min-w-min flex-1 cursor-pointer place-items-center px-1 text-center text-sm font-semibold wrap-normal has-checked:bg-tg-button has-checked:text-tg-button-text has-checked:shadow-sm has-checked:ring-1 has-checked:ring-tg-button-text has-focus-visible:outline-2 has-focus-visible:outline-tg-link ${controlBox}`}
           >
             <input type="radio" className="sr-only" name={name} value={option.value} checked={option.value === value} onChange={() => onChange(option.value)} />
             {option.label}

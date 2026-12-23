@@ -37,17 +37,22 @@ type RowButtonProps = {
   chevron?: boolean
 }
 
-/** A row that opens something: the whole line is one button. */
+/**
+ * A row that opens something: the whole line is one button. A title in the app's own words is given in `wrap-normal`: where
+ * its longest word does not fit beside `end`, that takes the next line.
+ */
 export function RowButton({ title, subtitle, end, media, onClick, chevron = true }: RowButtonProps) {
   return (
     <li>
       <button type="button" onClick={onClick} className="flex min-h-11 w-full items-center gap-3 px-4 py-3 text-left">
         {media}
-        <span className="min-w-0 flex-1">
-          <span className="block font-semibold">{title}</span>
-          {subtitle && <span className="mt-0.5 block text-[13px] leading-snug text-tg-hint">{subtitle}</span>}
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="min-w-min flex-1">
+            <span className="block font-semibold">{title}</span>
+            {subtitle && <span className="mt-0.5 block text-[13px] leading-snug text-tg-hint">{subtitle}</span>}
+          </span>
+          {end && <span className="ms-auto shrink-0 font-semibold">{end}</span>}
         </span>
-        {end && <span className="shrink-0 font-semibold">{end}</span>}
         {chevron && (
           <span className="shrink-0 text-tg-hint">
             <Icon name="chevron" size={18} />

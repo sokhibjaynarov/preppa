@@ -10,3 +10,9 @@
 export const controlBox = 'min-h-11 rounded-control'
 export const rowGap = 'gap-2'
 export const fieldGap = 'mb-3'
+
+/**
+ * Two things side by side (buttons, numbers): equally wide while the longest word of each fits, else as wide as its words
+ * need, else one under the other. The phone chooses the font, and some are much wider than others.
+ */
+export const sideBySide = `flex flex-wrap ${rowGap} *:min-w-min *:flex-1`

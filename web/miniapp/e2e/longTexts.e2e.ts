@@ -10,11 +10,17 @@ import type { Look } from './screens.ts'
 // card. Else one customer's address would push the buttons of the cook, who reads it, off the screen.
 //
 // The app's own words are never cut in two for it ("O'zbekc/ha"), in none of the three languages: not next to such a text,
-// and not with ordinary names on a phone of 320 px.
+// and not with ordinary names on a phone of 320 px. And no text stands over another one.
 
 const width = 360
 const narrow = 320
 const longWord = 'm'.repeat(100)
+
+/**
+ * The phone chooses the font: an iPhone's is wider than that of Windows, and on Samsung's and Xiaomi's phones people pick
+ * their own. So the screens are looked at in a wide one: Verdana (Windows, macOS), DejaVu Sans (Linux, the CI).
+ */
+const wideFont = ":root { --font-sans: Verdana, 'DejaVu Sans', sans-serif }"
 
 /** The fields of the API's answers that hold what somebody typed. */
 const typed = new Set([
@@ -30,10 +36,11 @@ function typedIn(value: unknown, isTyped = false): string[] {
 }
 
 /**
- * Writes the screen's texts in another language, with what somebody typed (`values`) as one long word, and says which texts
- * stick out of their card or button and which of the app's own words are cut in two. `putBack` undoes it.
+ * Writes the screen's texts in another language and, when there is a `word`, writes it for everything somebody typed (`values`).
+ * Says which texts stick out of their card or button, which stand over another one, and which of the app's own words are cut
+ * in two. `putBack` undoes it.
  */
-const rewrite = (page: Page, swaps: Swap[], values: string[] = []) =>
+const rewrite = (page: Page, swaps: Swap[], values: string[], word: string | null) =>
   page.evaluate(
     ([swaps, values, word]) => {
       const nodes: Text[] = []
@@ -57,32 +64,41 @@ const rewrite = (page: Page, swaps: Swap[], values: string[] = []) =>
         }
       }
       const long = new Set<Text>()
-      for (const node of nodes) {
+      for (const node of word === null ? [] : nodes) {
         for (const value of values) {
           if (!node.data.includes(value)) continue
-          node.data = node.data.replaceAll(value, word)
+          node.data = node.data.replaceAll(value, word!)
           long.add(node)
         }
       }
 
+      const words = /[^\s\-–—/·]+/g
+      const typed = new Set(values.flatMap((value) => value.match(words) ?? []))
       const range = document.createRange()
       const outside: string[] = []
       const cut: string[] = []
+      const lines: { node: Text; line: DOMRect }[] = []
       for (const node of nodes) {
         range.selectNodeContents(node)
         const { left, right } = range.getBoundingClientRect()
         const box = node.parentElement!.closest('section, form, li, fieldset, button')?.getBoundingClientRect()
         if (left < Math.max(0, box?.left ?? 0) - 0.5 || right > Math.min(window.innerWidth, box?.right ?? window.innerWidth) + 0.5) outside.push(node.data)
+        // A dish's description is cut after its second line on purpose: the rest is not seen.
+        const end = node.parentElement!.closest('.line-clamp-2')?.getBoundingClientRect().bottom ?? Infinity
+        lines.push(...[...range.getClientRects()].filter((line) => line.top < end - 3).map((line) => ({ node, line })))
         if (long.has(node)) continue
-        for (const { 0: part, index } of node.data.matchAll(/[^\s\-–—/·]+/g)) {
+        for (const { 0: part, index } of node.data.matchAll(words)) {
           range.setStart(node, index)
           range.setEnd(node, index + part.length)
-          if (new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size > 1) cut.push(part)
+          if (!typed.has(part) && new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size > 1) cut.push(part)
         }
       }
-      return { longer: long.size, outside, cut, sideways: document.documentElement.scrollWidth - window.innerWidth }
+      // Two lines of one paragraph may touch: a line is a little taller than the room it takes.
+      const meet = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3
+      const over = lines.flatMap((a, index) => lines.slice(index + 1).filter((b) => a.node !== b.node && meet(a.line, b.line)).map((b) => `${a.node.data.trim()} / ${b.node.data.trim()}`))
+      return { longer: long.size, outside, cut, over: [...new Set(over)], sideways: document.documentElement.scrollWidth - window.innerWidth }
     },
-    [swaps, values, longWord] as const,
+    [swaps, values, word] as const,
   )
 
 const putBack = (page: Page) => page.evaluate(() => (window as unknown as { putBack: () => void }).putBack())
@@ -95,19 +111,21 @@ async function withLongWords(page: Page, open: (look: Look) => Promise<void>): P
     if (new URL(response.url()).pathname.startsWith('/api/')) reading.push(response.json().then((body: unknown) => typedIn(body), () => []))
   })
   await open(async (_, where) => {
+    await page.addStyleTag({ content: wideFont })
     const texts = [...new Set((await Promise.all(reading)).flat())].sort((a, b) => b.length - a.length)
     // A set only shows: no field and no button.
     const controls = (await page.locator('main :is(button, input, select, textarea)').count()) > 0
     for (const [language, swaps] of Object.entries(languages)) {
-      for (const [size, values] of [[narrow, []], [width, []], [width, texts]] as const) {
-        const here = `${where}, ${language}, ${size} px${values.length > 0 ? ', long words' : ''}`
+      for (const [size, word] of [[narrow, null], [width, null], [width, longWord]] as const) {
+        const here = `${where}, ${language}, ${size} px${word ? ', long words' : ''}`
         // The whole page at once: nothing lies under the row of categories or the bar with the button, which stay when it scrolls.
         await page.setViewportSize({ width: size, height: 6000 })
-        const { longer, outside, cut, sideways } = await rewrite(page, swaps, [...values])
+        const { longer, outside, cut, over, sideways } = await rewrite(page, swaps, texts, word)
         expect.soft(outside, `${here}: texts outside their card or button`).toEqual([])
         expect.soft(cut, `${here}: own words cut in two`).toEqual([])
+        expect.soft(over, `${here}: a text over another one`).toEqual([])
         expect.soft(sideways, `${here}: the page scrolls sideways`).toBeLessThanOrEqual(0)
-        if (controls && values.length > 0) await expectLayout(page, here)
+        if (controls && word) await expectLayout(page, here)
         await putBack(page)
         found += longer
       }

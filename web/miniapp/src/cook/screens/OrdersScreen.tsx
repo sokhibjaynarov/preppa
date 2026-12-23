@@ -10,6 +10,7 @@ import { MenuDayChips } from '../../ui/MenuDayChips.tsx'
 import { menuDayLabel } from '../../ui/menuDay.ts'
 import type { MenuDayChip } from '../../ui/MenuDayChips.tsx'
 import { Button, Empty, ErrorText, LoadError, Loading, Screen } from '../../ui/ui.tsx'
+import { sideBySide } from '../../ui/tokens.ts'
 import { keys, lastError, useMenu, useMenuOrders, useSave, useToday } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 import { menuTone, receiptTone, statusTone } from './orderTones.ts'
@@ -59,7 +60,7 @@ function MarkPaid({ order }: { order: Order }) {
   }
   return (
     <div className="px-4 pb-3">
-      <div className="grid grid-cols-2 gap-2">
+      <div className={sideBySide}>
         <Button onClick={() => pay.mutate('cash')} busy={pay.isPending}>
           {t('paidCash')}
         </Button>
@@ -87,7 +88,7 @@ function FulfillmentActions({ order }: { order: Order }) {
   const canReady = order.fulfillment === 'pickup' && order.status === 'preparing' && !isReady
   return (
     <div className="px-4 pb-3">
-      <div className="grid grid-cols-2 items-center gap-2">
+      <div className="grid grid-cols-[repeat(2,minmax(min-content,1fr))] items-center gap-2">
         {isReady && (
           <span>
             <StatusPill tone="success">{t('orderReadyDone')}</StatusPill>

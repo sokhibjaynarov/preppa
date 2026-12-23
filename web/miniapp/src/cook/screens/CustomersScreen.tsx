@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { money } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { Hero, Stat } from '../../ui/display.tsx'
@@ -96,10 +96,14 @@ export function CustomersScreen() {
                     {customer.addressName && <span className="block">{customer.addressName}</span>}
                     <span className="block">
                       {meta.map((part, index) => (
-                        <span key={index} className="whitespace-nowrap">
-                          {part}
-                          {index < meta.length - 1 && ' · '}
-                        </span>
+                        <Fragment key={index}>
+                          {/* The space is outside, or the line could not break there and would run under the sum. */}
+                          {index > 0 && ' '}
+                          <span className="whitespace-nowrap">
+                            {part}
+                            {index < meta.length - 1 && ' ·'}
+                          </span>
+                        </Fragment>
                       ))}
                     </span>
                   </>

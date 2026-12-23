@@ -4,6 +4,7 @@ import { addDays, countdown, date, money, time } from '../../format.ts'
 import { t } from '../../i18n/index.ts'
 import { Hero, Stat, StatusPill, Tile, TileGrid } from '../../ui/display.tsx'
 import { Button, Confirm, ErrorText, LoadError, Loading, Screen, Section } from '../../ui/ui.tsx'
+import { sideBySide } from '../../ui/tokens.ts'
 import { useDishCatalog } from '../dishCatalog.ts'
 import { NoDishesState } from '../NoDishesState.tsx'
 import { StartCard } from '../StartCard.tsx'
@@ -143,7 +144,7 @@ function MenuCards({ title, menus, today }: { title: string; menus: UpcomingMenu
                 <span className="text-sm text-tg-hint">{t('statTotal')}</span>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className={sideBySide}>
               <Button onClick={() => navigation.push({ name: 'menu', id: next.id })}>{t('tabMenus')}</Button>
               <Button variant="primary" onClick={() => navigation.push({ name: 'orders', menuId: next.id })}>
                 {t('tabOrders')}

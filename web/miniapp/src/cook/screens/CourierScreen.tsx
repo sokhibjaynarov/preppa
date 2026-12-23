@@ -9,7 +9,7 @@ import { copyText } from '../../ui/copy.ts'
 import { StatusPill } from '../../ui/display.tsx'
 import type { PillTone } from '../../ui/display.tsx'
 import { errorText } from '../../ui/helpers.ts'
-import { rowGap } from '../../ui/tokens.ts'
+import { rowGap, sideBySide } from '../../ui/tokens.ts'
 import { Alert, Button, Check, Confirm, Empty, ErrorText, Field, LoadError, Loading, Screen, Section, Status } from '../../ui/ui.tsx'
 import { lastError, useSave } from '../../api/useSave.ts'
 import { amountChangedText } from '../amountChanged.ts'
@@ -229,7 +229,7 @@ function LinkCard({ menuId, link, addresses, handsOut }: { menuId: number; link:
       {gone !== null && <Alert text={`${gone}. ${t('courierPaymentGone')}`} />}
 
       {handsOut && link.state === 'active' && link.url && (
-        <div className={`mb-3 grid grid-cols-2 ${rowGap}`}>
+        <div className={`mb-3 ${sideBySide}`}>
           <Button variant="primary" onClick={() => void share()}>
             {t('courierShare')}
           </Button>
@@ -267,7 +267,7 @@ function PendingPayment({ menuId, payment, onGone }: { menuId: number; payment: 
   return (
     <li className="grid gap-2 rounded-control bg-tg-bg p-3">
       <span className="font-semibold">{t('courierPayment', { name: payment.customerName, sum: money(payment.amount) })}</span>
-      <div className={`grid grid-cols-2 items-start ${rowGap}`}>
+      <div className={`${sideBySide} items-start`}>
         <Button variant="primary" label={t('courierPaymentConfirmFor', { name: payment.customerName })} busy={confirm.isPending} onClick={() => confirm.mutate(payment.amount)}>
           {t('courierPaymentConfirm')}
         </Button>

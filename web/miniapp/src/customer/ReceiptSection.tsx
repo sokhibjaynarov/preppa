@@ -9,6 +9,7 @@ import type { PillTone } from '../ui/display.tsx'
 import { Icon } from '../ui/Icon.tsx'
 import { ReceiptImage } from '../ui/ReceiptImage.tsx'
 import { shrinkPhoto } from '../ui/shrinkPhoto.ts'
+import { sideBySide } from '../ui/tokens.ts'
 import { Alert, Button, Section, Status } from '../ui/ui.tsx'
 import { customerKeys } from './queries.ts'
 import { useCustomerSession } from './routes.ts'
@@ -90,7 +91,7 @@ export function ReceiptSection({ order }: { order: CustomerOrder }) {
       {picked ? (
         <>
           <img src={picked.url} alt={t('receiptSelectedAlt')} className="mb-3 max-h-[60vh] w-full rounded-card object-contain" />
-          <div className="mb-3 grid grid-cols-2 gap-2">
+          <div className={`mb-3 ${sideBySide}`}>
             <Button onClick={() => gallery.current?.click()} disabled={send.isPending || preparing}>
               {t('receiptReplace')}
             </Button>
@@ -153,7 +154,7 @@ export function ReceiptSection({ order }: { order: CustomerOrder }) {
           {canSend && (
             <>
               {tooLarge && <Alert text={t('code_too_large')} />}
-              <div className="grid grid-cols-2 gap-2">
+              <div className={sideBySide}>
                 <Button onClick={() => camera.current?.click()} disabled={preparing}>
                   {t('receiptCamera')}
                 </Button>

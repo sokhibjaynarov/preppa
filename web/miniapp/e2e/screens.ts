@@ -326,6 +326,9 @@ const cookMoney: Walk = async (page, width, look) => {
   await page.getByRole('button', { name: /^Kuryer ekrani/ }).click()
   await expect(page.getByRole('heading', { name: 'Sardor' })).toBeVisible()
   await look(page, "the couriers' cash")
+  await page.getByRole('button', { name: 'Rad etish: Jasur' }).click()
+  await expect(page.getByRole('button', { name: 'Ha, rad etish' })).toBeVisible()
+  await look(page, "the question before a courier's cash is rejected")
 }
 
 export const walks: Record<string, Walk> = {
