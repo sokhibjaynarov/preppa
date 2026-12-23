@@ -10,7 +10,7 @@ import { MenuDayChips } from '../../ui/MenuDayChips.tsx'
 import { menuDayLabel } from '../../ui/menuDay.ts'
 import type { MenuDayChip } from '../../ui/MenuDayChips.tsx'
 import { Button, Empty, ErrorText, LoadError, Loading, Screen } from '../../ui/ui.tsx'
-import { keys, useMenu, useMenuOrders, useSave, useToday } from '../queries.ts'
+import { keys, lastError, useMenu, useMenuOrders, useSave, useToday } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 import { menuTone, receiptTone, statusTone } from './orderTones.ts'
 import { CookBonusLine } from '../../ui/bonus.tsx'
@@ -74,18 +74,25 @@ function MarkPaid({ order }: { order: Order }) {
 
 /**
  * Step 19: a pickup order gets "Tayyor" (the bot tells the customer) and "Berildi"; a taxi order only "Berildi" (no
- * courier takes it). Shown once the order is being prepared (after the close).
+ * courier takes it). Shown once the order is being prepared (after the close). "Tayyor ✓" stands where its button was:
+ * a second tap there must not meet "Berildi", which nothing takes back.
  */
 function FulfillmentActions({ order }: { order: Order }) {
   const api = useApi()
   const invalidate = [keys.orders(order.menuId), keys.summary(order.menuId), keys.today]
-  const ready = useSave(() => api.post(`/api/cook/orders/${order.id}/ready`), invalidate)
+  const ready = useSave(() => api.post(`/api/cook/orders/${order.id}/ready`), invalidate, undefined, { isDone: () => order.readyAt !== null })
   const handed = useSave(() => api.post(`/api/cook/orders/${order.id}/complete`), invalidate)
   if (order.fulfillment === 'delivery' || (order.status !== 'preparing' && order.status !== 'on_the_way')) return null
-  const canReady = order.fulfillment === 'pickup' && order.status === 'preparing' && order.readyAt === null
+  const isReady = order.fulfillment === 'pickup' && order.readyAt !== null
+  const canReady = order.fulfillment === 'pickup' && order.status === 'preparing' && !isReady
   return (
     <div className="px-4 pb-3">
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 items-center gap-2">
+        {isReady && (
+          <span>
+            <StatusPill tone="success">{t('orderReadyDone')}</StatusPill>
+          </span>
+        )}
         {canReady && (
           <Button variant="primary" onClick={() => ready.mutate(undefined)} busy={ready.isPending}>
             {t('orderReady')}
@@ -96,7 +103,7 @@ function FulfillmentActions({ order }: { order: Order }) {
         </Button>
       </div>
       {canReady && <p className="mt-1 text-[13px] text-tg-hint">{t('orderReadyHint')}</p>}
-      <ErrorText error={ready.error ?? handed.error} />
+      <ErrorText error={lastError(ready, handed)} />
     </div>
   )
 }
@@ -215,7 +222,6 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
                           <span className="mt-1.5 flex flex-wrap gap-1.5">
                             <StatusPill tone={statusTone[order.status]}>{t(`order_${order.status}`)}</StatusPill>
                             {order.fulfillment === 'pickup' && <StatusPill tone="accent">{t('orderPickup')}</StatusPill>}
-                            {order.fulfillment === 'pickup' && order.readyAt && order.status !== 'delivered' && <StatusPill tone="success">{t('orderReadyDone')}</StatusPill>}
                             {order.fulfillment === 'taxi' && <StatusPill tone="warning">{t('orderTaxi')}</StatusPill>}
                             {/* After the close a paid order already says "To'langan" below. */}
                             {order.receipt && !(closed && order.receipt === 'confirmed') && <StatusPill tone={receiptTone[order.receipt]}>{t(`receiptStatus_${order.receipt}`)}</StatusPill>}

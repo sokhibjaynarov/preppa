@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
-import { ApiError } from '../api/client.ts'
+import { ApiError, NetworkError } from '../api/client.ts'
 import type { CustomerMe } from '../api/customerTypes.ts'
 import { setLanguage } from '../i18n/index.ts'
 import { customerMenu, groupRef, home, itPark, me, menuDays } from '../test/customerFixtures.ts'
@@ -120,6 +120,52 @@ describe('customer profile', () => {
     await user.click(await screen.findByRole('button', { name: "Uy: o'chirish" }))
     await user.click(screen.getByRole('button', { name: "Ha, o'chirish" }))
     expect(calls.some((call) => call.method === 'POST' && call.path === '/api/customer/addresses/30/deactivate')).toBe(true)
+  })
+
+  it.each([
+    ['made the default', ['Uy: standart qilish'], 'PATCH /api/customer/profile'],
+    ['taken off', ["Uy: o'chirish", "Ha, o'chirish"], 'POST /api/customer/addresses/30/deactivate'],
+  ])('an address %s by a try whose answer was lost: the list shows it, and nothing asks to try once more', async (_, buttons, request) => {
+    const user = userEvent.setup()
+    let addresses = [itPark, home]
+    const { api, calls } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/5': customerMenu(),
+      'GET /api/customer/addresses': () => addresses,
+      [request]: () => {
+        addresses = request.startsWith('PATCH') ? addresses.map((address) => ({ ...address, isDefault: address.id === home.id })) : [itPark]
+        throw new NetworkError()
+      },
+    })
+    renderCustomer(api)
+    await user.click(await screen.findByRole('button', { name: 'Profil' }))
+    const asked = async () => (await screen.findByRole('list', { name: 'Manzillarim' })) && calls.filter((call) => call.path === '/api/customer/me').length
+    const before = await asked()
+    for (const name of buttons) await user.click(await screen.findByRole('button', { name }))
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: buttons[0]! })).not.toBeInTheDocument())
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    // The cart takes the default from the profile.
+    await waitFor(async () => expect(await asked()).toBeGreaterThan(before))
+  })
+
+  it('two buttons of the address list, one place for the error: it is about the one pressed last', async () => {
+    const user = userEvent.setup()
+    const { api } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/5': customerMenu(),
+      'GET /api/customer/addresses': [itPark, home],
+      'PATCH /api/customer/profile': () => { throw new ApiError(404, { code: 'address_not_found' }) },
+      'POST /api/customer/addresses/30/deactivate': () => { throw new NetworkError() },
+    })
+    renderCustomer(api)
+    await user.click(await screen.findByRole('button', { name: 'Profil' }))
+    await user.click(await screen.findByRole('button', { name: 'Uy: standart qilish' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Bu manzil topilmadi')
+
+    await user.click(screen.getByRole('button', { name: "Uy: o'chirish" }))
+    await user.click(screen.getByRole('button', { name: "Ha, o'chirish" }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Server bilan aloqa yo'q"))
   })
 
   it('deleting an address is a small text action; the confirm dialog stays', async () => {

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { readOnlyRefusal, useReadOnly } from '../cook/impersonation.ts'
 import { t } from '../i18n/index.ts'
 import type { MessageKey } from '../i18n/index.ts'
@@ -19,6 +19,9 @@ import { ApiError, NetworkError } from './client.ts'
  * before the error shows, so the words and the numbers next to them match. `options.failed`: what the form changes for
  * the next try (a new request id, an emptied field, the order loaded again), once per failed save, with the input it was
  * about; the button stays busy until it is done.
+ * `options.isDone`: whether the screen shows that nothing of this input is left to do. After a lost answer the words say
+ * "try again" only until then: by now the same tap would do something else (take the tick off again, or the next step). For
+ * every action whose button changes with what it did; a form that is sent again as it is needs none.
  */
 export function useSave<TInput, TResult>(
   send: (input: TInput) => Promise<TResult>,
@@ -28,6 +31,7 @@ export function useSave<TInput, TResult>(
     done?: MessageKey | ((result: TResult) => MessageKey)
     staleOn?: readonly string[]
     failed?: (error: Error, input: TInput) => void | Promise<void>
+    isDone?: (input: TInput) => boolean
   } = {},
 ) {
   const client = useQueryClient()
@@ -52,6 +56,11 @@ export function useSave<TInput, TResult>(
     },
   })
 
+  const done = mutation.error instanceof NetworkError && options.isDone?.(mutation.variables!) === true
+  // This try is over for good: what changes later (on another phone, or a post that fails again) does not bring its words back.
+  const [doneAt, setDoneAt] = useState(0)
+  if (done && doneAt !== mutation.submittedAt) setDoneAt(mutation.submittedAt)
+
   const mutate = (input: TInput) => {
     if (inFlight.current) return
     inFlight.current = true
@@ -62,5 +71,12 @@ export function useSave<TInput, TResult>(
     })
   }
 
-  return { ...mutation, mutate }
+  return { ...mutation, error: done || doneAt === mutation.submittedAt ? null : mutation.error, mutate }
+}
+
+type Tried = { error: Error | null; submittedAt: number }
+
+/** The error of the action pressed last, where several share one place for it: what an older one was refused for is over. */
+export function lastError(...saves: Tried[]): Error | null {
+  return saves.reduce((last, save) => (save.submittedAt > last.submittedAt ? save : last)).error
 }

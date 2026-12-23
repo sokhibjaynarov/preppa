@@ -234,7 +234,7 @@ function OrderForm({ menu, customers, terms, addresses, order, notice, onOrderCh
   // Nothing to save or cancel: a cancelled order, or one the server no longer changes (delivered, or its menu ended long ago).
   const cancelled = order?.status === 'cancelled'
   const locked = cancelled || order?.canChange === false
-  const warning = locked && !cancelled ? t('code_order_not_editable') : notice === 'already_ordered' ? t('alreadyOrdered') : null
+  const warning = cancelled ? t('code_order_cancelled') : locked ? t('code_order_not_editable') : notice === 'already_ordered' ? t('alreadyOrdered') : null
 
   const customer = all.find((candidate) => String(candidate.id) === customerId) ?? null
   const personal = useCustomerAddresses(order ? order.customerId : (customer?.id ?? null))
@@ -515,6 +515,8 @@ function OrderForm({ menu, customers, terms, addresses, order, notice, onOrderCh
       {!native && !asking && !locked && (
         <SaveBar ref={opener} busy={save.isPending}>{t('saveOrder')}</SaveBar>
       )}
+      {/* Again where the buttons would be: whoever has just pressed one here does not see the top of the form. */}
+      {locked && <p className="mb-3 text-center font-semibold">{warning}</p>}
       {order && !locked && (
         <Section>
           <Confirm

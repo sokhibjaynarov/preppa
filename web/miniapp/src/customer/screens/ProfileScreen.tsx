@@ -4,7 +4,7 @@ import { refusedWith } from '../../api/client.ts'
 import type * as Api from '../../api/contract.generated.ts'
 import type { CustomerAddress, CustomerMe, CustomerProfilePatch } from '../../api/customerTypes.ts'
 import type { Language } from '../../api/types.ts'
-import { useSave } from '../../api/useSave.ts'
+import { lastError, useSave } from '../../api/useSave.ts'
 import { languages, t } from '../../i18n/index.ts'
 import { addressDetails, addressTitle } from '../../ui/address.ts'
 import { StatusPill } from '../../ui/display.tsx'
@@ -29,12 +29,15 @@ function Addresses({ readOnly }: { readOnly: boolean }) {
   const addresses = useCustomerAddresses(launch.groupRef, !readOnly)
   const makeDefault = useSave(
     (address: CustomerAddress) => api.patch<CustomerMe>('/api/customer/profile', { addressId: address.id, group: launch.groupRef } satisfies Api.CustomerProfilePatch),
-    [customerKeys.menus, customerKeys.allAddresses],
+    [customerKeys.me, customerKeys.menus, customerKeys.allAddresses],
     (me) => client.setQueryData(customerKeys.me, me),
+    { isDone: ({ id }) => addresses.data?.some((address) => address.id === id && address.isDefault) === true },
   )
   const deactivate = useSave(
     (address: CustomerAddress) => api.post(`/api/customer/addresses/${address.id}/deactivate`),
     [customerKeys.me, customerKeys.menus, customerKeys.allAddresses],
+    undefined,
+    { isDone: ({ id }) => addresses.data?.every((address) => address.id !== id) === true },
   )
 
   if (readOnly) return null
@@ -42,7 +45,7 @@ function Addresses({ readOnly }: { readOnly: boolean }) {
     <Section title={t('custAddressesTitle')} labelled>
       {addresses.isPending && <Loading />}
       <LoadError query={addresses} />
-      <CustomerError error={makeDefault.error ?? deactivate.error} />
+      <CustomerError error={lastError(makeDefault, deactivate)} />
       <ul aria-label={t('custAddressesTitle')} className="divide-y divide-tg-line">
         {addresses.data?.map((address) => (
           <li key={address.id} className="grid gap-1 py-3">

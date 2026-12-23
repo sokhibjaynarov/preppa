@@ -102,6 +102,22 @@
     ]
   },
   {
+    "beginning": "Javobi yo'qolgan amal serverda bajarilgan bo'lsa, ekran buni ko'rsatishi bilan \"",
+    "tests": [
+      "web/miniapp/src/api/useSave.test.tsx: without an answer: its words go once the screen shows that it was done, and do not come back",
+      "web/miniapp/src/cook/lostAnswers.test.tsx: \"O'zim yetkazaman\" with one stop ticked: pressed again it takes no other stop",
+      "web/miniapp/src/cook/lostAnswers.test.tsx: a link revoked, and the cash of a link confirmed",
+      "web/miniapp/src/cook/lostAnswers.test.tsx: \"Tugadi\": the dish is sold out, and no words ask for the tap that would sell it again",
+      "web/miniapp/src/cook/lostAnswers.test.tsx: %s on a row",
+      "web/miniapp/src/cook/lostAnswers.test.tsx: a dish added, more groups, a post sent again",
+      "web/miniapp/src/cook/lostAnswers.test.tsx: \"Arxivga olish\" of a shared address: pressed again it archives, not restores",
+      "web/miniapp/src/cook/lostAnswers.test.tsx: \"Tayyor\": its place says so, and \"Berildi\" stays in its own",
+      "web/miniapp/src/cook/lostAnswers.test.tsx: an order cancelled in its form: the form says so where its buttons were",
+      "web/miniapp/src/customer/profile.test.tsx: an address %s by a try whose answer was lost: the list shows it, and nothing asks to try once more",
+      "web/miniapp/src/cook/twoActions.test.tsx: $where: what is said is about the one pressed last"
+    ]
+  },
+  {
     "beginning": "Oshpazda ochiq turgan \"Buyurtmalar\" va \"Xulosa\" ekranlari menyu yopilganini 10 s",
     "tests": [
       "web/miniapp/src/cook/deadline.test.tsx: \"Buyurtmalar\": within 10 seconds the menu is closed there too, with what the cook does after the close",

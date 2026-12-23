@@ -66,6 +66,7 @@ function DishForm({ dish }: { dish?: Dish }) {
     (archived: boolean) => api.post<Dish>(`/api/cook/dishes/${dish!.id}/${archived ? 'archive' : 'restore'}`),
     [['dishes'], ['sets'], ['set'], keys.start],
     (saved) => client.setQueryData(keys.dish(saved.id), saved),
+    { isDone: (archived) => dish?.archived === archived },
   )
   const photo = useSave(
     (file: File) => api.upload<Dish>(`/api/cook/dishes/${dish!.id}/photo`, file),

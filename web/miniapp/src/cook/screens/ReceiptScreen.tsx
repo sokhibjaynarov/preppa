@@ -10,7 +10,7 @@ import { ReceiptImage } from '../../ui/ReceiptImage.tsx'
 import { Alert, Button, Confirm, ErrorText, LoadError, Loading, Screen, Section, TextArea } from '../../ui/ui.tsx'
 import { amountChangedText } from '../amountChanged.ts'
 import { useImpersonation, useReadOnly } from '../impersonation.ts'
-import { keys, useReceipts, useSave } from '../queries.ts'
+import { keys, lastError, useReceipts, useSave } from '../queries.ts'
 import { useApi } from '../routes.ts'
 import { receiptTone, statusTone } from './orderTones.ts'
 
@@ -57,7 +57,8 @@ export function ReceiptScreen({ orderId, menuId }: { orderId: number; menuId: nu
   const order = data?.order
   /** What accepting the receipt pays: the total, less what was already paid on the order after the close. */
   const left = order ? Math.max(0, order.total - order.paid) : 0
-  const amountChanged = amountChangedText(confirm.error, confirm.variables?.amount ?? 0)
+  const error = lastError(confirm, reject)
+  const amountChanged = amountChangedText(error, confirm.variables?.amount ?? 0)
   const imagePath = (receipt: CookReceipt) => `/api/cook/orders/${orderId}/receipts/${receipt.id}/image`
 
   return (
@@ -125,7 +126,7 @@ export function ReceiptScreen({ orderId, menuId }: { orderId: number; menuId: nu
                         {t('receiptReject')}
                       </Button>
                     </div>
-                    {amountChanged ? <Alert text={amountChanged} /> : <ErrorText error={confirm.error ?? reject.error} />}
+                    {amountChanged ? <Alert text={amountChanged} /> : <ErrorText error={error} />}
                   </>
                 )}
               </>

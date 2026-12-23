@@ -565,7 +565,9 @@ describe('Orders (Buyurtmalar)', () => {
 
     renderCook(api, { name: 'order-edit', menuId: 5, orderId: 31 })
 
-    expect(await screen.findByText("Buyurtmani endi o'zgartirib bo'lmaydi")).toHaveAttribute('role', 'status')
+    const [top, bottom] = await screen.findAllByText("Buyurtmani endi o'zgartirib bo'lmaydi")
+    expect(top).toHaveAttribute('role', 'status')
+    expect(screen.getByLabelText('Izoh').compareDocumentPosition(bottom!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(screen.queryByRole('button', { name: 'Buyurtmani saqlash' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Buyurtmani bekor qilish' })).not.toBeInTheDocument()
     await user.type(screen.getByLabelText(/Plov/), '{Enter}')

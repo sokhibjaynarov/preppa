@@ -239,7 +239,7 @@ export function useSettings() {
   return useQuery({ queryKey: keys.settings, queryFn: ({ signal }) => api.get<T.CookSettings>('/api/cook/settings', signal) })
 }
 
-export { useSave } from '../api/useSave.ts'
+export { lastError, useSave } from '../api/useSave.ts'
 
 /** The cook's report: `anchor` (a date in the picked period) null is today's period. */
 export function reportsPath(granularity: T.ReportGranularity, anchor: string | null): string {

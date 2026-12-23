@@ -80,9 +80,13 @@ function AddressForm({ address }: { address?: Address }) {
     { done: 'addressSaved' },
   )
   const archive = useSave(
-    () => api.post<Address>(`/api/cook/addresses/${address!.id}/${address!.active ? 'archive' : 'restore'}`),
-    [['addresses'], ['address', address?.id]],
-    () => navigation.back(),
+    (active: boolean) => api.post<Address>(`/api/cook/addresses/${address!.id}/${active ? 'restore' : 'archive'}`),
+    [['addresses'], keys.start],
+    (saved) => {
+      client.setQueryData(['address', saved.id], saved)
+      navigation.back()
+    },
+    { isDone: (active) => address?.active === active },
   )
   const check = useFormCheck({ name: textProblem(values.name) }, save.error)
   const refused = fieldRefusal(save.error, { name: t('fieldLength', { max: '100' }) })
@@ -132,7 +136,7 @@ function AddressForm({ address }: { address?: Address }) {
       {!native && <SaveBar busy={save.isPending}>{t('save')}</SaveBar>}
       {address && (
         <Section>
-          <Button variant={address.active ? 'danger' : 'secondary'} onClick={() => archive.mutate(undefined)} busy={archive.isPending}>
+          <Button variant={address.active ? 'danger' : 'secondary'} onClick={() => archive.mutate(!address.active)} busy={archive.isPending}>
             {address.active ? t('archive') : t('restore')}
           </Button>
           <ErrorText error={archive.error} />

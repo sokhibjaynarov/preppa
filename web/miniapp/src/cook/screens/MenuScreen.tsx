@@ -14,7 +14,7 @@ import { useFormCheck } from '../../ui/formCheck.ts'
 import { toNumber } from '../../ui/helpers.ts'
 import { useNow } from '../../ui/useNow.ts'
 import { limits } from '../limits.ts'
-import { keys, useDishes, useGroups, useMenu, useSave, useSets } from '../queries.ts'
+import { keys, lastError, useDishes, useGroups, useMenu, useSave, useSets } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
 const postable = (group: Group) => group.linked && (group.botStatus === 'member' || group.botStatus === 'administrator')
@@ -92,7 +92,10 @@ function ItemRow({ menu, item }: { menu: Menu; item: MenuItem }) {
   const api = useApi()
   const dishes = useDishes()
   const [limit, setLimit] = useState(item.portionLimit?.toString() ?? '')
-  const patch = useSave((body: Api.MenuItemPatch) => api.patch(`/api/cook/menus/${menu.id}/items/${item.id}`, body), [keys.menu(menu.id), keys.today], undefined, oldMenu)
+  const patch = useSave((body: Api.MenuItemPatch) => api.patch(`/api/cook/menus/${menu.id}/items/${item.id}`, body), [keys.menu(menu.id), keys.today], undefined, {
+    ...oldMenu,
+    isDone: ({ soldOut, unlimited, portionLimit }) => item.soldOut === (soldOut ?? item.soldOut) && item.portionLimit === (unlimited ? null : (portionLimit ?? item.portionLimit)),
+  })
   // "Aralash": a hidden pool row goes on sale alone; the API turns the same row listed, keeping its pool.
   const sellAlone = useSave(
     () => {
@@ -165,7 +168,7 @@ function ItemRow({ menu, item }: { menu: Menu; item: MenuItem }) {
             )}
           </>
         )}
-        <ErrorText error={patch.error ?? sellAlone.error} />
+        <ErrorText error={lastError(patch, sellAlone)} />
       </div>
     </li>
   )
@@ -182,7 +185,7 @@ function AddItem({ menu }: { menu: Menu }) {
     (chosen: Dish) => api.post(`/api/cook/menus/${menu.id}/items`, { dishId: chosen.id, price: chosen.price, portionLimit: chosen.defaultLimit } satisfies Api.MenuItemRequest),
     [keys.menu(menu.id), keys.today],
     () => setDishId(''),
-    oldMenu,
+    { ...oldMenu, isDone: (chosen) => menu.items.some((item) => item.kind === 'dish' && item.dishId === chosen.id) },
   )
 
   if (options.length === 0) return null
@@ -219,7 +222,7 @@ function AddSet({ menu }: { menu: Menu }) {
     (chosen: DishSet) => api.post(`/api/cook/menus/${menu.id}/items`, { setId: chosen.id, price: chosen.price, portionLimit: chosen.defaultLimit } satisfies Api.MenuItemRequest),
     [keys.menu(menu.id), keys.today],
     () => setSetId(''),
-    oldMenu,
+    { ...oldMenu, isDone: (chosen) => menu.items.some((item) => item.setId === chosen.id) },
   )
 
   if (options.length === 0) return null
@@ -255,7 +258,10 @@ function MoreGroups({ menu }: { menu: Menu }) {
   const missing = (groups.data ?? []).filter((group) => postable(group) && !menu.posts.some((post) => post.groupId === group.id))
   const [chosen, setChosen] = useState<number[]>([])
   const groupIds = missing.map((group) => group.id).filter((id) => chosen.includes(id))
-  const send = useSave(() => api.post<Menu>(`/api/cook/menus/${menu.id}/groups`, { groupIds } satisfies Api.MenuGroupsRequest), [keys.menu(menu.id)], () => setChosen([]), oldMenu)
+  const send = useSave((ids: number[]) => api.post<Menu>(`/api/cook/menus/${menu.id}/groups`, { groupIds: ids } satisfies Api.MenuGroupsRequest), [keys.menu(menu.id)], () => setChosen([]), {
+    ...oldMenu,
+    isDone: (ids) => ids.every((id) => menu.posts.some((post) => post.groupId === id)),
+  })
 
   if (!groups.data) return <ErrorText error={groups.error} onRetry={() => void groups.refetch()} />
   if (missing.length === 0) return <ErrorText error={send.error} />
@@ -271,7 +277,7 @@ function MoreGroups({ menu }: { menu: Menu }) {
         />
       ))}
       <ErrorText error={send.error} />
-      <Button onClick={() => send.mutate(undefined)} disabled={groupIds.length === 0} busy={send.isPending}>
+      <Button onClick={() => send.mutate(groupIds)} disabled={groupIds.length === 0} busy={send.isPending}>
         {t('postToGroups')}
       </Button>
     </div>
@@ -280,7 +286,10 @@ function MoreGroups({ menu }: { menu: Menu }) {
 
 function Posts({ menu }: { menu: Menu }) {
   const api = useApi()
-  const retry = useSave((groupId: number) => api.post(`/api/cook/menus/${menu.id}/posts/${groupId}/retry`), [keys.menu(menu.id)], undefined, oldMenu)
+  const retry = useSave((groupId: number) => api.post(`/api/cook/menus/${menu.id}/posts/${groupId}/retry`), [keys.menu(menu.id)], undefined, {
+    ...oldMenu,
+    isDone: (groupId) => menu.posts.some((post) => post.groupId === groupId && post.status !== 'failed'),
+  })
   // Only a menu that is, or will be, taking orders goes to another group (the server says `menu_closed` otherwise).
   const takesGroups = menu.status === 'open' || menu.status === 'scheduled'
   if (menu.posts.length === 0 && !takesGroups) return null
@@ -315,10 +324,9 @@ function AcceptanceSection({ menu }: { menu: Menu }) {
   const api = useApi()
   // The menus list shows the state and deadline too.
   const invalidates = [keys.today, keys.menus, keys.menu(menu.id), keys.summary(menu.id)]
-  const extend = useSave<string, unknown>(() => api.post(`/api/cook/menus/${menu.id}/extend-deadline`), invalidates, undefined, oldMenu)
+  // Every call adds 15 minutes: done once the deadline is not the one the button was pressed at.
+  const extend = useSave<string, unknown>(() => api.post(`/api/cook/menus/${menu.id}/extend-deadline`), invalidates, undefined, { ...oldMenu, isDone: (deadlineAt) => menu.deadlineAt !== deadlineAt })
   const closeNow = useSave(() => api.post(`/api/cook/menus/${menu.id}/close-now`), invalidates, undefined, oldMenu)
-  // Every call adds 15 minutes: "try again" goes once the deadline has moved (only the answer was lost).
-  const notExtended = extend.variables === menu.deadlineAt ? extend.error : null
   return (
     <Section title={t('acceptanceTitle')} labelled>
       <div className="grid gap-2">
@@ -327,7 +335,7 @@ function AcceptanceSection({ menu }: { menu: Menu }) {
         </Button>
         <Confirm label={t('closeNow')} confirmLabel={t('closeNowConfirm')} hint={t('closeNowHint')} onConfirm={() => closeNow.mutate(undefined)} busy={closeNow.isPending} />
       </div>
-      <ErrorText error={notExtended ?? closeNow.error} />
+      <ErrorText error={lastError(extend, closeNow)} />
     </Section>
   )
 }

@@ -11,7 +11,7 @@ import type { PillTone } from '../../ui/display.tsx'
 import { errorText } from '../../ui/helpers.ts'
 import { rowGap } from '../../ui/tokens.ts'
 import { Alert, Button, Check, Confirm, Empty, ErrorText, Field, LoadError, Loading, Screen, Section, Status } from '../../ui/ui.tsx'
-import { useSave } from '../../api/useSave.ts'
+import { lastError, useSave } from '../../api/useSave.ts'
 import { amountChangedText } from '../amountChanged.ts'
 import { useImpersonation } from '../impersonation.ts'
 import { keys, useSettings } from '../queries.ts'
@@ -82,7 +82,10 @@ function NewLink({ menuId, addresses }: { menuId: number; addresses: CookCourier
   const free = addresses.filter((address) => address.linkId === null)
   const [chosen, setChosen] = useState<number[]>([])
   const [name, setName] = useState('')
-  const picked = chosen.filter((id) => free.some((address) => address.id === id))
+  const isFree = (id: number) => free.some((address) => address.id === id)
+  const picked = chosen.filter(isFree)
+  // Every ticked stop is on a link by now (made by a try whose answer was lost, or on another phone).
+  const taken = chosen.length > 0 && picked.length === 0
 
   const create = useSave(
     (input: { courierName: string | null; addressIds: number[]; open: boolean }) =>
@@ -93,10 +96,10 @@ function NewLink({ menuId, addresses }: { menuId: number; addresses: CookCourier
       setName('')
       if (input.open && link.url) openExternalLink(link.url)
     },
-    { done: 'courierLinkCreated' },
+    { done: 'courierLinkCreated', staleOn: ['address_already_assigned'], isDone: ({ addressIds }) => !addressIds.some(isFree) },
   )
 
-  const toggle = (id: number, on: boolean) => setChosen((current) => (on ? [...current, id] : current.filter((other) => other !== id)))
+  const toggle = (id: number, on: boolean) => setChosen((current) => (on ? [...current.filter(isFree), id] : current.filter((other) => other !== id && isFree(other))))
   const all = free.length > 0 && picked.length === free.length
 
   return (
@@ -124,10 +127,11 @@ function NewLink({ menuId, addresses }: { menuId: number; addresses: CookCourier
         >
           {t('courierCreate')}
         </Button>
-        {/* The cook delivers herself: every free stop (or the chosen ones), in her name, opened at once (decision 16). */}
+        {/* The cook delivers herself: every free stop (or the chosen ones), in her name, opened at once (decision 16). Not
+            the other stops when the chosen ones have just gone: those were left for somebody else. */}
         <Button
           block
-          disabled={free.length === 0}
+          disabled={free.length === 0 || taken}
           busy={create.isPending}
           onClick={() =>
             create.mutate({
@@ -162,17 +166,17 @@ function LinkCard({ menuId, link, addresses, handsOut }: { menuId: number; link:
   const [status, setStatus] = useState<string | null>(null)
   const [gone, setGone] = useState<string | null>(null)
   const invalidate = cashKeys(menuId)
-  const revoke = useSave(() => api.post<CookCourierLink>(`/api/cook/courier-links/${link.id}/revoke`), invalidate)
+  const pending = link.payments.filter((payment) => payment.status === 'pending')
+  const revoke = useSave(() => api.post<CookCourierLink>(`/api/cook/courier-links/${link.id}/revoke`), invalidate, undefined, { isDone: () => link.state !== 'active' })
   // Exactly what the cook sees, all or none: cash the courier enters meanwhile waits for its own confirm.
   const confirmAll = useSave(
     (seen: CookCourierPayment[]) =>
       api.post<CourierConfirmAll>(`/api/cook/courier-links/${link.id}/payments/confirm-all`, { payments: seen.map(({ id, amount }) => ({ id, amount })) } satisfies Api.ConfirmCourierPaymentsRequest),
     invalidate,
     undefined,
-    { staleOn: ['amount_changed', 'courier_payment_exceeds_debt'] },
+    { staleOn: ['amount_changed', 'courier_payment_exceeds_debt'], isDone: (seen) => !seen.some(({ id }) => pending.some((payment) => payment.id === id)) },
   )
   const stopped = confirmAll.error instanceof ApiError ? noneConfirmed(confirmAll.error, confirmAll.variables ?? []) : null
-  const pending = link.payments.filter((payment) => payment.status === 'pending')
   const state = states[link.state]
   const stops = link.addressIds
     .map((id) => addresses.find((address) => address.id === id))
@@ -257,7 +261,8 @@ function PendingPayment({ menuId, payment, onGone }: { menuId: number; payment: 
   }
   const confirm = useSave((amount: number) => api.post<CookCourierLinks>(`/api/cook/courier-payments/${payment.id}/confirm`, { amount } satisfies Api.ConfirmCourierPaymentRequest), invalidate, undefined, stale)
   const reject = useSave(() => api.post<CookCourierLinks>(`/api/cook/courier-payments/${payment.id}/reject`), invalidate, undefined, stale)
-  const amountChanged = amountChangedText(confirm.error, confirm.variables ?? 0)
+  const error = lastError(confirm, reject)
+  const amountChanged = amountChangedText(error, confirm.variables ?? 0)
 
   return (
     <li className="grid gap-2 rounded-control bg-tg-bg p-3">
@@ -274,7 +279,7 @@ function PendingPayment({ menuId, payment, onGone }: { menuId: number; payment: 
           onConfirm={() => reject.mutate(undefined)}
         />
       </div>
-      {amountChanged ? <Alert text={amountChanged} /> : <ErrorText error={confirm.error ?? reject.error} />}
+      {amountChanged ? <Alert text={amountChanged} /> : <ErrorText error={error} />}
     </li>
   )
 }

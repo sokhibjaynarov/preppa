@@ -2,10 +2,11 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { ApiError, NetworkError } from '../api/client.ts'
-import type { Menu } from '../api/types.ts'
+import type { Menu, Order } from '../api/types.ts'
 import { bread, cookTerms, dishRow, doneChecklist, menu, plov, salad, today } from '../test/fixtures.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCook } from '../test/renderCook.tsx'
+import type { CookCourierLink, CookCourierPayment } from './courierTypes.ts'
 import type { CookRoute } from './routes.ts'
 
 const itPark = { id: 7, chatId: -7, title: 'IT Park tushlik', memberCount: 10, botStatus: 'member', linked: true, linkedAt: '2026-12-01T00:00:00Z', botRemovedAt: null, language: 'uz', addressIds: [] }
@@ -278,5 +279,272 @@ describe('something new: the server saved it, its answer never came', () => {
     await fill('Manti')
 
     await waitFor(() => expect(saved.rows().map((row) => row.name)).toEqual(['Lagmon', 'Manti']))
+  })
+})
+
+describe('the server did it, its answer never came, and the screen shows that it was done', () => {
+  const calmly = () => expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+  /** What the server's handlers answer with: the first answer is lost. */
+  const lossy = () => {
+    let lost = false
+    return (answer?: unknown) => {
+      if (lost) return answer
+      lost = true
+      throw new NetworkError()
+    }
+  }
+
+  /** The courier screen over three stops; `made`: the stops of every link that was made. */
+  const courier = (payments: CookCourierPayment[] = []) => {
+    const made: number[][] = []
+    const answer = lossy()
+    const now = { state: 'active' as CookCourierLink['state'], payments }
+    const link = (addressIds: number[], id: number): CookCourierLink => ({
+      id, courierName: `Kuryer ${id}`, state: now.state, url: null, addressIds, createdAt: '2026-12-05T07:00:00Z', expiresAt: '2026-12-06T07:00:00Z', startedAt: null,
+      expected: 0, marked: 0, pending: 0, confirmed: 0, difference: 0, cookMarked: 0, payments: now.payments,
+    })
+    const { api, calls } = fakeApi({
+      'GET /api/cook/settings': { displayName: 'Malika opa' },
+      'GET /api/cook/menus/5/courier-links': () => ({
+        addresses: [1, 2, 3].map((id) => ({ id, kind: 'shared', title: `${id}-bino`, orders: 1, cash: 0, hidden: false, linkId: made.findIndex((ids) => ids.includes(id)) + 1 || null })),
+        links: made.map((ids, index) => link(ids, index + 1)),
+      }),
+      'POST /api/cook/menus/5/courier-links': (body: unknown) => {
+        made.push((body as { addressIds: number[] }).addressIds)
+        return answer(link(made.at(-1)!, made.length))
+      },
+      'POST /api/cook/courier-links/1/revoke': () => {
+        now.state = 'revoked'
+        return answer()
+      },
+      'POST /api/cook/courier-links/1/payments/confirm-all': () => {
+        now.payments = now.payments.map((payment) => ({ ...payment, status: 'confirmed' }))
+        return answer()
+      },
+    })
+    return { api, calls, made }
+  }
+
+  it('"O\'zim yetkazaman" with one stop ticked: pressed again it takes no other stop', async () => {
+    const user = userEvent.setup()
+    const { api, made } = courier()
+    renderCook(api, { name: 'courier', menuId: 5 })
+    const deliverMyself = () => user.click(screen.getByRole('button', { name: "O'zim yetkazaman" }))
+    await user.click(await screen.findByRole('checkbox', { name: /^1-bino/ }))
+    await deliverMyself()
+
+    expect(await screen.findByRole('checkbox', { name: /^1-bino.*havolada bor/ })).toBeDisabled()
+    calmly()
+    await deliverMyself()
+    expect(made).toEqual([[1]])
+
+    // The other stops only when the cook says so: ticked, or with nothing ticked once more.
+    await user.click(screen.getByRole('checkbox', { name: /^2-bino/ }))
+    await user.click(screen.getByRole('checkbox', { name: /^2-bino/ }))
+    await deliverMyself()
+    await waitFor(() => expect(made).toEqual([[1], [2, 3]]))
+  })
+
+  it('"Havola yaratish": the link is there', async () => {
+    const user = userEvent.setup()
+    const { api, made } = courier()
+    renderCook(api, { name: 'courier', menuId: 5 })
+    await user.click(await screen.findByRole('checkbox', { name: /^1-bino/ }))
+    await user.click(screen.getByRole('button', { name: 'Havola yaratish' }))
+
+    expect(await screen.findByRole('region', { name: 'Kuryer 1' })).toBeInTheDocument()
+    calmly()
+    expect(made).toEqual([[1]])
+  })
+
+  it('a link revoked, and the cash of a link confirmed', async () => {
+    const user = userEvent.setup()
+    const cash = (id: number): CookCourierPayment => ({ id, orderId: id, addressId: 1, customerName: `Mijoz ${id}`, amount: 1000, status: 'pending', createdAt: '2026-12-05T08:00:00Z' })
+    for (const [first, second, gone] of [['Havolani bekor qilish', 'Ha, bekor qilish', 'Havolani bekor qilish'], ['Hammasini tasdiqlash', null, 'Hammasini tasdiqlash']] as const) {
+      const { api, made } = courier([cash(51), cash(52)])
+      made.push([1])
+      const { unmount } = renderCook(api, { name: 'courier', menuId: 5 })
+      await user.click(await screen.findByRole('button', { name: first }))
+      if (second) await user.click(screen.getByRole('button', { name: second }))
+
+      await waitFor(() => expect(screen.queryByRole('group', { name: gone }) ?? screen.queryByRole('button', { name: gone })).not.toBeInTheDocument())
+      calmly()
+      unmount()
+    }
+  })
+
+  /** The open menu over a server that keeps what it is sent; the first answer is lost. */
+  const row = (change: Partial<Menu> = {}) => {
+    let current: Menu = { ...open, items: [dishRow({ id: 11, dishId: 1, name: 'Plov', portionLimit: null })], ...change }
+    const answer = lossy()
+    const fake = fakeApi({
+      'GET /api/cook/menus/5': () => current,
+      'GET /api/cook/groups': [itPark],
+      'GET /api/cook/dishes': [plov, salad],
+      'GET /api/cook/sets': [],
+      'PATCH /api/cook/menus/5/items/11': (body: unknown) => {
+        const { unlimited, ...sent } = body as { soldOut?: boolean; portionLimit?: number; unlimited?: boolean }
+        current = { ...current, items: current.items.map((item) => ({ ...item, ...sent, ...(unlimited ? { portionLimit: null } : {}) })) }
+        return answer()
+      },
+      'POST /api/cook/menus/5/items': () => {
+        current = { ...current, items: [...current.items, dishRow({ id: 12, dishId: 2, name: 'Salat' })] }
+        return answer()
+      },
+      'POST /api/cook/menus/5/groups': () => {
+        current = { ...current, posts: [{ groupId: 7, title: 'IT Park tushlik', status: 'pending', error: null }] }
+        return answer()
+      },
+      'POST /api/cook/menus/5/posts/7/retry': () => {
+        current = { ...current, posts: current.posts.map((post) => ({ ...post, status: 'pending', error: null })) }
+        return answer()
+      },
+    })
+    return { ...fake, now: () => current }
+  }
+
+  it('"Tugadi": the dish is sold out, and no words ask for the tap that would sell it again', async () => {
+    const user = userEvent.setup()
+    const { api } = row()
+    renderCook(api, { name: 'menu', id: 5 })
+    await user.click(await screen.findByRole('checkbox', { name: 'Plov: tugadi' }))
+
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Plov: tugadi' })).toBeChecked())
+    calmly()
+  })
+
+  it.each([
+    ['a limit', '20'],
+    ['no limit', ''],
+  ])('%s on a row', async (_, typed) => {
+    const user = userEvent.setup()
+    const { api, now } = row({ items: [dishRow({ id: 11, dishId: 1, name: 'Plov', portionLimit: typed ? null : 15 })] })
+    renderCook(api, { name: 'menu', id: 5 })
+    const limit = await screen.findByLabelText('Limit')
+    await user.clear(limit)
+    if (typed) await user.type(limit, typed)
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+
+    await waitFor(() => expect(now().items[0]!.portionLimit).toBe(typed ? 20 : null))
+    await waitFor(calmly)
+  })
+
+  it('a row that was not changed still says so', async () => {
+    const user = userEvent.setup()
+    const { api } = fakeApi({
+      'GET /api/cook/menus/5': open,
+      'GET /api/cook/groups': [itPark],
+      'GET /api/cook/dishes': [plov],
+      'GET /api/cook/sets': [],
+      'PATCH /api/cook/menus/5/items/11': () => { throw new NetworkError() },
+    })
+    renderCook(api, { name: 'menu', id: 5 })
+    await user.click(await screen.findByRole('checkbox', { name: 'Plov: tugadi' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(failed)
+    expect(screen.getByRole('checkbox', { name: 'Plov: tugadi' })).not.toBeChecked()
+  })
+
+  it('a dish added, more groups, a post sent again', async () => {
+    const user = userEvent.setup()
+    const added = row()
+    const first = renderCook(added.api, { name: 'menu', id: 5 })
+    await user.selectOptions(await screen.findByLabelText("Taom qo'shish"), '2')
+    await user.click(screen.getByRole('button', { name: "Qo'shish" }))
+    expect(await screen.findByRole('listitem', { name: 'Salat' })).toBeInTheDocument()
+    calmly()
+    first.unmount()
+
+    const groups = row()
+    const second = renderCook(groups.api, { name: 'menu', id: 5 })
+    await user.click(await screen.findByRole('checkbox', { name: 'IT Park tushlik' }))
+    await user.click(screen.getByRole('button', { name: 'Tanlangan guruhlarga chiqarish' }))
+    expect(await screen.findByText(/IT Park tushlik · Navbatda/)).toBeInTheDocument()
+    calmly()
+    second.unmount()
+
+    const again = row({ posts: [{ groupId: 7, title: 'IT Park tushlik', status: 'failed', error: null }] })
+    renderCook(again.api, { name: 'menu', id: 5 })
+    await user.click(await screen.findByRole('button', { name: 'Qayta yuborish' }))
+    expect(await screen.findByText(/IT Park tushlik · Navbatda/)).toBeInTheDocument()
+    calmly()
+  })
+
+  it('"Arxivga olish" of a shared address: pressed again it archives, not restores', async () => {
+    const user = userEvent.setup()
+    let active = true
+    const answer = lossy()
+    const address = () => ({
+      id: 3, name: 'IT Park', lat: 41.3385, lng: 69.3342, addressText: null, entrance: null, floor: null, apartment: null, landmark: null, note: null,
+      contactName: null, contactPhone: null, active,
+    })
+    const { api, calls } = fakeApi({
+      'GET /api/cook/addresses': () => [address()],
+      'GET /api/cook/addresses/3': address,
+      'POST /api/cook/addresses/3/archive': () => { active = false; return answer(address()) },
+      'POST /api/cook/addresses/3/restore': () => { active = true; return answer(address()) },
+    })
+    renderCook(api, [{ name: 'addresses' }, { name: 'address', id: 3 }])
+    await user.click(await screen.findByRole('button', { name: 'Arxivga olish' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(failed)
+    await user.click(screen.getByRole('button', { name: /^Arxiv/ }))
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Arxiv/ })).not.toBeInTheDocument())
+    expect(calls.filter((call) => call.method === 'POST').map((call) => call.path)).toEqual(['/api/cook/addresses/3/archive', '/api/cook/addresses/3/archive'])
+    expect(active).toBe(false)
+  })
+
+  const order: Order = {
+    id: 31, menuId: 5, customerId: 22, customerName: 'Malika', customerPhone: null, addressId: null, addressName: 'Olib ketish',
+    address: { kind: 'shared', name: 'Olib ketish', lat: null, lng: null, addressText: null, entrance: null, floor: null, apartment: null, landmark: null, note: null },
+    status: 'preparing', items: [{ menuItemId: 11, name: 'Plov', qty: 2, unitPrice: 30000, lineTotal: 60000 }], subtotal: 60000, deliveryFee: 0, discount: 0, total: 60000,
+    paymentMethod: 'cash', paidStatus: 'unpaid', comment: null, createdAt: '2026-12-05T04:00:00Z', paid: 0, fulfillment: 'pickup', deliveryKm: null, customerPaysDriver: false, readyAt: null,
+  }
+
+  it('"Tayyor": its place says so, and "Berildi" stays in its own', async () => {
+    const user = userEvent.setup()
+    let current = order
+    const answer = lossy()
+    const closed = menu({ status: 'closed' })
+    const { api } = fakeApi({
+      'GET /api/cook/today': today({ menu: closed }),
+      'GET /api/cook/menus/5': closed,
+      'GET /api/cook/menus/5/orders': () => ({ orders: [current], dishes: [], addresses: [] }),
+      'POST /api/cook/orders/31/ready': () => { current = { ...current, readyAt: '2026-12-05T07:00:00Z' }; return answer() },
+    })
+    renderCook(api, { name: 'orders', menuId: 5 })
+    const places = () => [...screen.getByRole('button', { name: 'Berildi' }).parentElement!.children].map((child) => child.textContent)
+    await user.click(await screen.findByRole('button', { name: 'Tayyor' }))
+
+    expect(await screen.findByText('Tayyor ✓')).toBeInTheDocument()
+    calmly()
+    expect(places()).toEqual(['Tayyor ✓', 'Berildi'])
+  })
+
+  it('an order cancelled in its form: the form says so where its buttons were', async () => {
+    const user = userEvent.setup()
+    let current: Order = { ...order, status: 'accepted' }
+    const answer = lossy()
+    const { api } = fakeApi({
+      'GET /api/cook/menus/5': open,
+      'GET /api/cook/menus/5/orders': () => ({ orders: [current], dishes: [], addresses: [] }),
+      'GET /api/cook/customers': [],
+      'GET /api/cook/addresses': [],
+      'GET /api/cook/delivery': cookTerms(),
+      'GET /api/cook/customers/22/addresses': [],
+      'POST /api/cook/orders/31/cancel': () => { current = { ...current, status: 'cancelled' }; return answer({ order: current, refunded: 0 }) },
+    })
+    renderCook(api, { name: 'order-edit', menuId: 5, orderId: 31 })
+    await user.click(await screen.findByRole('button', { name: 'Buyurtmani bekor qilish' }))
+    await user.click(screen.getByRole('button', { name: 'Ha, bekor qilish' }))
+
+    const [top, bottom] = await screen.findAllByText('Buyurtma bekor qilingan')
+    expect(top).toHaveAttribute('role', 'status')
+    // Under the last field, where the cook has just pressed.
+    expect(screen.getByLabelText('Izoh').compareDocumentPosition(bottom!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    calmly()
+    expect(screen.queryByRole('button', { name: 'Buyurtmani saqlash' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Buyurtmani bekor qilish' })).not.toBeInTheDocument()
   })
 })

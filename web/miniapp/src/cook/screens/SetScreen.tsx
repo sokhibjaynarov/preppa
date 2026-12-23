@@ -105,6 +105,7 @@ function SetForm({ dishes, set }: { dishes: Dish[]; set?: DishSet }) {
     (archived: boolean) => api.post<DishSet>(`/api/cook/sets/${set!.id}/${archived ? 'archive' : 'restore'}`),
     [['sets']],
     (saved) => client.setQueryData(keys.set(saved.id), saved),
+    { isDone: (archived) => set?.archived === archived },
   )
   const photo = useSave(
     (file: File) => api.upload<DishSet>(`/api/cook/sets/${set!.id}/photo`, file),

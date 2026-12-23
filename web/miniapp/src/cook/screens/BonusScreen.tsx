@@ -57,6 +57,7 @@ function BonusForm({ bonus }: { bonus?: Bonus }) {
     (archived: boolean) => api.post<Bonus>(`/api/cook/bonuses/${bonus!.id}/${archived ? 'archive' : 'restore'}`),
     [['bonuses']],
     (saved) => client.setQueryData(keys.bonus(saved.id), saved),
+    { isDone: (archived) => bonus?.archived === archived },
   )
   const photo = useSave(
     (file: File) => api.upload<Bonus>(`/api/cook/bonuses/${bonus!.id}/photo`, file),
