@@ -1325,6 +1325,14 @@
     ]
   },
   {
+    "beginning": "`PRIVACY_URL` qo'yilgan bo'lsa, platforma boti telefon so'ragan xabarda (oshpaz",
+    "tests": [
+      "PrivacyLinkTests.ThePhone_IsAskedWithTheLinkToThePolicy_InThePersonsLanguage",
+      "PrivacyLinkTests.WhileThePolicyIsNotPublished_ThePhoneIsAskedWithoutALink",
+      "PrivacyLinkTests.AnAddressThatIsNotAPage_StopsTheStart"
+    ]
+  },
+  {
     "beginning": "`sitemap.xml` yig'ilgan hamma sahifani sanaydi, `robots.txt` uni ko'rsatadi; mua",
     "tests": [
       "web/landing/tests/build/sitemap.test.ts: lists every built page with its absolute URL, each with its languages",

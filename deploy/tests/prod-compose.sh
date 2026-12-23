@@ -32,7 +32,7 @@ config() { # <file> <compose options…>
 }
 config config.json
 config commands.json --profile commands
-echo "POSTGRES_APP_PASSWORD=ci-restricted" >>"$work/.env"
+printf '%s\n' POSTGRES_APP_PASSWORD=ci-restricted PRIVACY_URL=https://example.invalid/privacy/ >>"$work/.env"
 config restricted.json --profile commands
 
 python3 -I - "$work/config.json" "$work/commands.json" "$work/restricted.json" <<'PY'
@@ -62,6 +62,7 @@ assert env["ConnectionStrings__Postgres"].endswith(";Options=-c statement_timeou
 assert env["Jobs__MaxPoolSize"] == "8"
 assert env["Monitoring__Resources__Enabled"] == "true"
 assert (env["Wlcm__Environment"], env["Wlcm__SandboxCookIds"]) == ("Production", ""), "test payment keys are for nobody by default"
+assert env["Telegram__PrivacyUrl"] == "", "the bot links to the privacy policy before the page is there"
 assert env["Backup__AgeRecipient"].startswith("age1")
 assert env["Backup__Offsite__Bucket"] == "preppa-backups", "off-site backups bucket"
 assert s["caddy"]["environment"]["SITE_PREFIX"] == "http://"
@@ -103,6 +104,7 @@ assert login(after["api"]) == ("preppa_app", "ci-restricted"), "the API's restri
 assert "ci-password" not in json.dumps(after["api"]), "the API still has the owner's password"
 assert login(after["commands"]) == owner and after["commands"]["environment"]["Database__AppPassword"] == "ci-restricted"
 assert after["commands"]["image"] == after["api"]["image"]
+assert after["api"]["environment"]["Telegram__PrivacyUrl"] == "https://example.invalid/privacy/", "PRIVACY_URL"
 different = {key for key in after["commands"]["environment"] if after["commands"]["environment"][key] != after["api"]["environment"].get(key)}
 assert different == {"ConnectionStrings__Postgres", "Database__AppPassword"}, different
 print("production compose file ok")

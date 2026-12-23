@@ -258,6 +258,16 @@ dig +short TXT <domen>; dig +short TXT _dmarc.<domen>; dig +short MX <domen>; di
 
 **Keyin pochta ulansa** (Google Workspace, Yandex 360, xabarnoma xizmati): null MX o'rniga provayderning MX yozuvlari; SPF `v=spf1 include:<provayder> -all` (bitta SPF yozuvi, ikkinchisi qo'shilmaydi); provayder bergan `<selector>._domainkey` yozuvi (aniq nom `*`dan ustun turadi); DMARC avval `p=none; rua=mailto:<pochta>`, bir-ikki hafta hisobotlar toza bo'lsa yana `p=reject`. Tartib shu: avval SPF va DKIM, keyin birinchi xat. Aks holda hozirgi `p=reject` haqiqiy xatlarni ham rad ettiradi.
 
+### 6.2. Maxfiylik siyosati va shartlar
+
+`/privacy/` va `/terms/` sahifalari (uch tilda) yurist uchun qoralama, saytda hali yo'q. Yurist matnni tasdiqlagach, shu tartibda:
+
+1. **GitHub variables:** `PROD_LANDING_LEGAL_OPERATOR` (huquqiy shakl va nom, qo'shtirnoq faqat «»), `PROD_LANDING_LEGAL_TIN` (STIR 9 xona yoki JShShIR 14 xona), `PROD_LANDING_LEGAL_ADDRESS`. `PROD_LANDING_CONTACT_PHONE` yoki `PROD_LANDING_CONTACT_TELEGRAM` ham kerak: biri yetishmasa, build to'xtaydi.
+2. **Yangi `master` build va deploy** (2.1): sahifalar, footer va Mini App'dagi havolalar shu build bilan birga chiqadi. Variable'ni saqlash build'ni boshlamaydi: `master`ga yangi commit kerak.
+3. **Bot:** `https://<LANDING_DOMAIN>/privacy/` brauzerda ochilgach (oldin emas: havola yo'q sahifaga olib borardi), serverdagi `.env`ga `PRIVACY_URL=https://<LANDING_DOMAIN>/privacy/` → 2.4. Endi platforma boti telefon so'ragan xabarda (ro'yxatdan o'tish, topshirish) siyosatga havola beradi, uchala tilda o'z sahifasiga.
+
+Tekshirish: oshpaz bo'lmagan Telegram hisobidan platforma botida `/start` → "Men oshpazman" → ism. Telefon so'ragan xabar oxirida `Maxfiylik siyosati: https://…` turadi va sahifa ochiladi.
+
 ## 7. Ulanishlar va xotira
 
 | | Chegara |

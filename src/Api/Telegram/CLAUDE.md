@@ -23,7 +23,7 @@ Also for `src/Infrastructure/Telegram`, `src/Infrastructure/Menus/MenuPost*` and
 - A `disabled` cook bot was taken off its cook ("Botni uzish"): every read of "the cook's bot" uses `CookBotQueries.Linked()`. "Botimni yaratish" buttons come only from `CreateBotButton`.
 - The Main Mini App cannot be enabled through the Bot API, only in BotFather (the bot's owner does it). The provisioning worker records `getMe.has_main_web_app` in `cook_bots.has_main_web_app`; without it a group post must use the two-click `t.me/<bot>?start=m_<menuId>` path (SPEC "Mini App").
 - Cook bots keep the webhook and Mini App button URLs they were set up with. When `Telegram:WebhookBaseUrl` or `Telegram:MiniAppUrl` changes, `BotLinksReconciler` (run by the provisioning worker on start, compared with `settings.bot_links`) reopens every cook bot's `Webhook` and `MenuButton` steps. Tests call `ReopenAsync([ownBotIds])`, never a URL change on the shared host. Main Mini App URLs in BotFather and `/setdomain` stay manual.
-- Cook registration is a conversation in the platform bot (`cook_registrations`): name, own phone contact (`OwnContact`), district, photo. Bot profile text is checked against `BotProfileLimits` when it is entered.
+- Cook registration is a conversation in the platform bot (`cook_registrations`): name, own phone contact (`OwnContact`), district, photo. A phone is asked only through `PhoneQuestion`: with `Telegram:PrivacyUrl` it adds the link to the privacy policy. Bot profile text is checked against `BotProfileLimits` when it is entered.
 - One-line fields go through `SingleLine.Of` before they are stored or compared.
 
 # Messages and posts

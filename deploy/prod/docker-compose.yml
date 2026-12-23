@@ -110,6 +110,8 @@ services:
       Telegram__WebhookBaseUrl: ${TELEGRAM_WEBHOOK_BASE_URL:-}
       Telegram__MiniAppUrl: ${MINIAPP_URL:-}
       Admin__PanelUrl: ${ADMIN_URL:-}
+      # Empty until the landing shows the privacy policy (docs/deploy/DEPLOY.md, 6.2): the platform bot then links to nothing.
+      Telegram__PrivacyUrl: ${PRIVACY_URL:-}
       Auth__JwtSigningKey: ${JWT_SIGNING_KEY:?JWT_SIGNING_KEY is required}
       Auth__BootstrapOwnerTelegramId: ${OWNER_TELEGRAM_ID:-}
       R2__AccountId: ${R2_ACCOUNT_ID:-}
