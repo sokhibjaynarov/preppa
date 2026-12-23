@@ -251,6 +251,42 @@ describe('customer profile', () => {
     expect(screen.queryByRole('button', { name: 'Сохранить' })).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['saved', { name: 'Имя', save: 'Сохранить', edit: 'Uy: изменить', saveAddress: 'Сохранить адрес' }],
+    ['refused', { name: 'Ism', save: 'Saqlash', edit: 'Uy: tahrirlash', saveAddress: 'Manzilni saqlash' }],
+  ] as const)('a name saved after the language was %s is not taken back by what was typed before it', async (language, words) => {
+    const user = userEvent.setup()
+    let current = me()
+    const { api } = fakeApi({
+      'GET /api/customer/me': () => current,
+      'GET /api/customer/menus/5': customerMenu(),
+      'GET /api/customer/addresses': [itPark, home],
+      'GET /api/customer/location-request': { status: 'none', expiresAt: null, lat: null, lng: null },
+      'PUT /api/customer/addresses/30': home,
+      'PATCH /api/customer/profile': (body: unknown) => {
+        if (language === 'refused' && (body as { language?: string }).language) throw new ApiError(500, {})
+        current = me({ user: { ...current.user, ...(body as object) } })
+        return current
+      },
+    })
+    renderCustomer(api)
+    await user.click(await screen.findByRole('button', { name: 'Profil' }))
+    const name = await screen.findByLabelText('Ism')
+    await user.clear(name)
+    await user.type(name, 'Azizbe')
+    await user.selectOptions(screen.getByLabelText('Til'), 'ru')
+    if (language === 'refused') await screen.findByRole('alert')
+    await user.type(await screen.findByLabelText(words.name), 'k')
+    await user.click(screen.getByRole('button', { name: words.save }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: words.save })).not.toBeInTheDocument())
+
+    // Into an address and back: the profile is drawn from its route again.
+    await user.click(await screen.findByRole('button', { name: words.edit }))
+    await user.click(await screen.findByRole('button', { name: words.saveAddress }))
+    expect(await screen.findByLabelText(words.name)).toHaveValue('Azizbek')
+    expect(screen.queryByRole('button', { name: words.save })).not.toBeInTheDocument()
+  })
+
   it('an empty name is refused in words, and so is one the server refuses', async () => {
     const user = userEvent.setup()
     const { api, calls } = fakeApi({

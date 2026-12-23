@@ -16,8 +16,8 @@ export type CustomerRoute =
   | { name: 'set'; menuId: number; id: number }
   | { name: 'order'; id: number; notice?: 'placed' }
   | { name: 'orders' }
-  /** `typedName`: what stood in the name field when the language was changed, which draws every screen anew. */
-  | { name: 'profile'; typedName?: string }
+  /** `typed`: the name field when the language was changed, which draws every screen anew, and the saved name it was typed over. */
+  | { name: 'profile'; typed?: { name: string; over: string } }
   /** A personal address: new, or `id` to edit; `menuId`: from that menu's cart, which then orders to it. */
   | { name: 'address-form'; id?: number; menuId?: number }
 

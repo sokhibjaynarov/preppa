@@ -16,6 +16,7 @@ import { StillOpen } from '../../ui/StillOpen.tsx'
 import { Button, Check, Confirm, Field, Loading, Question, Screen, Section, Select } from '../../ui/ui.tsx'
 import { customerKeys, useCustomerAddresses, useMe } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
+import type { CustomerRoute } from '../routes.ts'
 import { CustomerError, LoadError, PrivacyPolicy } from '../ui.tsx'
 
 /**
@@ -137,11 +138,14 @@ function ForgetMe() {
   )
 }
 
-function ProfileForm({ me, typedName }: { me: CustomerMe; typedName?: string }) {
+type Typed = Extract<CustomerRoute, { name: 'profile' }>['typed']
+
+function ProfileForm({ me, typed }: { me: CustomerMe; typed: Typed }) {
   const { api, preview, changeLanguage } = useCustomerSession()
   const navigation = useCustomerNavigation()
   const client = useQueryClient()
-  const [name, setName] = useState(typedName ?? me.user.firstName)
+  // A name saved since then is newer than what was typed.
+  const [name, setName] = useState(typed?.over === me.user.firstName ? typed.name : me.user.firstName)
   const save = useSave(
     (patch: CustomerProfilePatch) => api.patch<CustomerMe>('/api/customer/profile', patch),
     [],
@@ -196,7 +200,7 @@ function ProfileForm({ me, typedName }: { me: CustomerMe; typedName?: string }) 
           disabled={readOnly}
           onChange={(event) => {
             // The other language draws every screen anew: a name typed here goes with it.
-            navigation.replace({ name: 'profile', typedName: name })
+            navigation.replace({ name: 'profile', typed: { name, over: me.user.firstName } })
             save.mutate({ language: event.target.value as Language })
           }}
           options={languages.map((value) => ({ value, label: t(`lang_${value}`) }))}
@@ -219,13 +223,13 @@ function ProfileForm({ me, typedName }: { me: CustomerMe; typedName?: string }) 
 /**
  * "Profil" (SPEC "Mijoz Mini App'i" 6): name, phone, address, language, deadline reminder, and at the end erasing their data.
  */
-export function ProfileScreen({ typedName }: { typedName?: string }) {
+export function ProfileScreen({ typed }: { typed?: Typed }) {
   const me = useMe()
   return (
     <Screen title={t('custProfileTitle')}>
       {me.isPending && <Loading />}
       <LoadError query={me} />
-      {me.data && <ProfileForm me={me.data} typedName={typedName} />}
+      {me.data && <ProfileForm me={me.data} typed={typed} />}
     </Screen>
   )
 }
