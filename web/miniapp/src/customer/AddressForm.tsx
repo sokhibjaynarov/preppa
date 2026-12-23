@@ -8,8 +8,11 @@ import { LocationFallback } from '../map/LocationFallback.tsx'
 import { MapPicker } from '../map/MapPicker.tsx'
 import type { MapPoint } from '../map/MapPicker.tsx'
 import { useMainButton } from '../telegram/sdk.ts'
+import { textProblem } from '../ui/checks.ts'
+import { fieldRefusal } from '../ui/fieldRefusal.ts'
+import { useFormCheck } from '../ui/formCheck.ts'
 import { clearDraft, peekDraft, saveDraft } from '../ui/formDraft.ts'
-import { SaveBar, Alert, Field, FieldRow, Section } from '../ui/ui.tsx'
+import { SaveBar, Field, FieldProblem, FieldRow, Section } from '../ui/ui.tsx'
 import { customerKeys, useMe } from './queries.ts'
 import { useCustomerSession } from './routes.ts'
 import { CustomerError } from './ui.tsx'
@@ -33,7 +36,6 @@ export function AddressForm({ address, onSaved }: Props) {
   // Made once per form: a second "Saqlash" (slow network) gets the same address back, not a second one.
   const [requestId] = useState(() => globalThis.crypto.randomUUID())
   const [point, setPoint] = useState<MapPoint | null>(address?.lat != null && address.lng != null ? { lat: address.lat, lng: address.lng } : null)
-  const [missingPoint, setMissingPoint] = useState(false)
   // Typing saved before the bot's chat opened (the map fallback) comes back, once.
   const [draft] = useState(() => peekDraft('customer', address?.id ?? null))
   useEffect(() => {
@@ -65,28 +67,27 @@ export function AddressForm({ address, onSaved }: Props) {
     { done: 'saved' },
   )
 
-  const submit = () => {
-    if (!point) {
-      setMissingPoint(true)
-      return
-    }
-    setMissingPoint(false)
+  const check = useFormCheck({ name: textProblem(values.name), point: point ? null : t('code_address_point_required') }, save.error)
+  const refused = fieldRefusal(save.error, { name: t('fieldLength', { max: '100' }) })
+  const submit = check.checked(() =>
     save.mutate({
       name: values.name.trim(),
-      lat: point.lat,
-      lng: point.lng,
+      lat: point!.lat,
+      lng: point!.lng,
       addressText: text(values.addressText),
       entrance: text(values.entrance),
       floor: text(values.floor),
       apartment: text(values.apartment),
       landmark: text(values.landmark),
       note: text(values.note),
-    })
-  }
+    }),
+  )
   const native = useMainButton({ text: t('custSaveAddress'), onClick: submit, loading: save.isPending })
 
   return (
     <form
+      ref={check.form}
+      noValidate
       onSubmit={(event) => {
         event.preventDefault()
         submit()
@@ -94,14 +95,11 @@ export function AddressForm({ address, onSaved }: Props) {
     >
       <Section>
         <p className="mb-2 text-sm text-tg-hint">{t('custAddressHint')}</p>
-        <Field label={t('custAddressName')} value={values.name} onChange={set('name')} required maxLength={100} autoComplete="off" />
+        <Field label={t('custAddressName')} value={values.name} onChange={set('name')} required maxLength={100} autoComplete="off" error={check.problem('name') ?? refused('name')} />
         <MapPicker
           api={api}
           value={point}
-          onChange={(next) => {
-            setPoint(next)
-            setMissingPoint(false)
-          }}
+          onChange={setPoint}
           fallback={
             <LocationFallback
               api={api}
@@ -110,24 +108,21 @@ export function AddressForm({ address, onSaved }: Props) {
               canMessage={me.data?.profile?.canMessage ?? false}
               onWriteAccess={() => api.post('/api/customer/write-access')}
               beforeOpen={() => saveDraft('customer', address?.id ?? null, values)}
-              onPoint={(next) => {
-                setPoint(next)
-                setMissingPoint(false)
-              }}
+              onPoint={setPoint}
             />
           }
         />
-        {missingPoint && <Alert text={t('code_address_point_required')} />}
+        <FieldProblem text={check.problem('point')} />
       </Section>
       <Section>
-        <Field label={t('addressText')} value={values.addressText} onChange={set('addressText')} maxLength={300} />
+        <Field label={t('addressText')} value={values.addressText} onChange={set('addressText')} maxLength={300} error={refused('addressText')} />
         <FieldRow columns={3}>
-          <Field label={t('entrance')} value={values.entrance} onChange={set('entrance')} maxLength={100} />
-          <Field label={t('floor')} value={values.floor} onChange={set('floor')} maxLength={100} />
-          <Field label={t('apartment')} value={values.apartment} onChange={set('apartment')} maxLength={100} />
+          <Field label={t('entrance')} value={values.entrance} onChange={set('entrance')} maxLength={100} error={refused('entrance')} />
+          <Field label={t('floor')} value={values.floor} onChange={set('floor')} maxLength={100} error={refused('floor')} />
+          <Field label={t('apartment')} value={values.apartment} onChange={set('apartment')} maxLength={100} error={refused('apartment')} />
         </FieldRow>
-        <Field label={t('landmark')} value={values.landmark} onChange={set('landmark')} maxLength={100} />
-        <Field label={t('addressNote')} value={values.note} onChange={set('note')} maxLength={300} />
+        <Field label={t('landmark')} value={values.landmark} onChange={set('landmark')} maxLength={100} error={refused('landmark')} />
+        <Field label={t('addressNote')} value={values.note} onChange={set('note')} maxLength={100} error={refused('note')} />
       </Section>
       <CustomerError error={save.error} />
       {!native && <SaveBar busy={save.isPending}>{t('custSaveAddress')}</SaveBar>}

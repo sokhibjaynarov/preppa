@@ -45,7 +45,7 @@ function OrderDay({ menu }: { menu: CustomerMenu }) {
       <div className="min-w-0">
         <p className="font-bold">{title}</p>
         <p className="text-[13px]">
-          {t('custOrderUntil', { time: time(menu.deadlineAt) })}
+          {menu.acceptingOrders ? t('custOrderUntil', { time: time(menu.deadlineAt) }) : t('acceptClosed')}
           {menu.deliveryFrom && menu.deliveryTo ? ` · ${t('custDelivery', { from: time(menu.deliveryFrom), to: time(menu.deliveryTo) })}` : ''}
         </p>
       </div>
@@ -329,6 +329,8 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
         {priced && <p className="mt-3 border-t border-tg-line pt-3 text-xl font-extrabold">{t('totalSum', { sum: money(subtotal + deliveryFee) })}</p>}
       </Section>
       {code !== 'already_ordered' && <CustomerError error={error} onRetry={error && !(error instanceof ApiError) ? send : undefined} />}
+      {/* The deadline passed while the cart was open: the button is gone, and this says why. */}
+      {!menu.acceptingOrders && !error && <Alert text={t('code_menu_closed')} />}
       {blockedDelivery && lines.length > 0 && menu.acceptingOrders && (
         <>
           <div className="h-16" aria-hidden="true" />

@@ -89,8 +89,9 @@ export function HistoryScreen() {
 
   const client = useQueryClient()
 
-  // "Takrorlash": the same dishes from the first day still taking orders (today, else tomorrow's...) without an order of
-  // the customer's yet, else the first one taking orders; where they are still available.
+  // "Takrorlash": the same dishes, where they are still available, from the first day still taking orders (today, else
+  // tomorrow's...) without an order of the customer's yet. With an order on every one of them the first is opened to be
+  // changed (one order per menu), and the menu screen says so.
   const repeat = async (order: CustomerOrder) => {
     const say = (note: string) => setOutcome({ orderId: order.id, note })
     setRepeating(order.id)
@@ -105,6 +106,12 @@ export function HistoryScreen() {
       const target = open.find((day) => day.myOrderId === null) ?? open[0]
       if (!target) {
         say(days.menus.length > 0 ? t('acceptClosed') : t('noMenuToday'))
+        return
+      }
+
+      if (target.myOrderId !== null) {
+        navigation.tab('menu')
+        navigation.replace({ name: 'menu', menuId: target.id, editOrderId: target.myOrderId, notice: 'already_ordered' })
         return
       }
 

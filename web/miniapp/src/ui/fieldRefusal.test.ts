@@ -7,13 +7,11 @@ import { fieldRefusal, fieldTexts } from './fieldRefusal.ts'
 const root = join(import.meta.dirname, '../../../..')
 const read = (path: string) => readFileSync(join(root, path), 'utf8')
 
-/** Every field name a `ValidationProblem` of the cook's endpoints can carry, read from the server's code. */
+/** Every field name a `ValidationProblem` of the cook's and the customer's endpoints can carry, read from the server's code. */
 function serverFields(): string[] {
-  const cooks = 'src/Api/Cooks'
-  const files = [
-    ...readdirSync(join(root, cooks)).filter((name) => name.endsWith('.cs')).map((name) => `${cooks}/${name}`),
-    'src/Api/Addresses/AddressInput.cs',
-  ]
+  const files = ['src/Api/Cooks', 'src/Api/Customers', 'src/Api/Addresses'].flatMap((folder) =>
+    readdirSync(join(root, folder)).filter((name) => name.endsWith('.cs')).map((name) => `${folder}/${name}`),
+  )
   const found = new Set<string>()
   for (const file of files) {
     const code = read(file)
@@ -25,9 +23,10 @@ function serverFields(): string[] {
 }
 
 describe('a refused field, in words', () => {
-  it('knows every field the cook endpoints can name', () => {
-    const fields = serverFields()
-    expect(fields).toEqual(expect.arrayContaining(['name', 'price', 'items.qty', 'contactPhone', 'maxRadiusKm', 'landmark']))
+  it('knows every field the endpoints can name', () => {
+    // The app makes the request id itself: nothing a person could correct.
+    const fields = serverFields().filter((field) => field !== 'clientRequestId')
+    expect(fields).toEqual(expect.arrayContaining(['name', 'firstName', 'price', 'items.qty', 'contactPhone', 'maxRadiusKm', 'landmark']))
     expect(fields.filter((field) => !(field in fieldTexts))).toEqual([])
   })
 

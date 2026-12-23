@@ -48,7 +48,7 @@ function screenFor(route: CustomerRoute) {
     case 'orders':
       return <HistoryScreen />
     case 'profile':
-      return <ProfileScreen />
+      return <ProfileScreen typedName={route.typedName} />
     case 'address-form':
       return <AddressFormScreen key={route.id ?? 'new'} id={route.id} menuId={route.menuId} />
   }

@@ -9,8 +9,11 @@ import { languages, t } from '../../i18n/index.ts'
 import { addressDetails, addressTitle } from '../../ui/address.ts'
 import { StatusPill } from '../../ui/display.tsx'
 import { useSwapFocus } from '../../ui/focus.ts'
+import { textProblem } from '../../ui/checks.ts'
+import { fieldRefusal } from '../../ui/fieldRefusal.ts'
+import { useFormCheck } from '../../ui/formCheck.ts'
 import { StillOpen } from '../../ui/StillOpen.tsx'
-import { Button, Check, Confirm, Field, Loading, Question, Screen, Section, Select, Status } from '../../ui/ui.tsx'
+import { Button, Check, Confirm, Field, Loading, Question, Screen, Section, Select } from '../../ui/ui.tsx'
 import { customerKeys, useCustomerAddresses, useMe } from '../queries.ts'
 import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
 import { CustomerError, LoadError, PrivacyPolicy } from '../ui.tsx'
@@ -131,34 +134,47 @@ function ForgetMe() {
   )
 }
 
-function ProfileForm({ me }: { me: CustomerMe }) {
+function ProfileForm({ me, typedName }: { me: CustomerMe; typedName?: string }) {
   const { api, preview, changeLanguage } = useCustomerSession()
+  const navigation = useCustomerNavigation()
   const client = useQueryClient()
-  const [name, setName] = useState(me.user.firstName)
-  const [saved, setSaved] = useState(false)
+  const [name, setName] = useState(typedName ?? me.user.firstName)
   const save = useSave(
     (patch: CustomerProfilePatch) => api.patch<CustomerMe>('/api/customer/profile', patch),
     [],
     (next, patch) => {
       client.setQueryData(customerKeys.me, next)
       if (patch.language) changeLanguage(patch.language)
-      setSaved(true)
     },
     { done: 'saved' },
   )
   const profile = me.profile
   const readOnly = preview || profile === null
+  const check = useFormCheck({ name: textProblem(name) }, save.error)
+  const refused = fieldRefusal(save.error, { firstName: t('fieldLength', { max: '64' }) })
+  const saveName = check.checked(() => save.mutate({ firstName: name.trim() }))
 
   return (
     <>
       <Section>
         <form
+          ref={check.form}
+          noValidate
           onSubmit={(event) => {
             event.preventDefault()
-            if (name.trim()) save.mutate({ firstName: name.trim() })
+            saveName()
           }}
         >
-          <Field label={t('firstName')} value={name} onChange={(event) => setName(event.target.value)} disabled={readOnly} autoComplete="given-name" />
+          <Field
+            label={t('firstName')}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            required
+            maxLength={64}
+            disabled={readOnly}
+            autoComplete="given-name"
+            error={check.problem('name') ?? refused('firstName')}
+          />
           {!readOnly && name.trim() !== me.user.firstName && (
             <Button type="submit" busy={save.isPending}>
               {t('save')}
@@ -175,7 +191,11 @@ function ProfileForm({ me }: { me: CustomerMe }) {
           label={t('language')}
           value={me.user.language}
           disabled={readOnly}
-          onChange={(event) => save.mutate({ language: event.target.value as Language })}
+          onChange={(event) => {
+            // The other language draws every screen anew: a name typed here goes with it.
+            navigation.replace({ name: 'profile', typedName: name })
+            save.mutate({ language: event.target.value as Language })
+          }}
           options={languages.map((value) => ({ value, label: t(`lang_${value}`) }))}
         />
         <Check
@@ -186,7 +206,6 @@ function ProfileForm({ me }: { me: CustomerMe }) {
         />
         <p className="mb-2 text-sm text-tg-hint">{t('custRemindersHint')}</p>
       </Section>
-      <Status text={saved && !save.isPending ? t('saved') : null} />
       <CustomerError error={save.error} />
       <PrivacyPolicy />
       {!preview && <ForgetMe />}
@@ -197,13 +216,13 @@ function ProfileForm({ me }: { me: CustomerMe }) {
 /**
  * "Profil" (SPEC "Mijoz Mini App'i" 6): name, phone, address, language, deadline reminder, and at the end erasing their data.
  */
-export function ProfileScreen() {
+export function ProfileScreen({ typedName }: { typedName?: string }) {
   const me = useMe()
   return (
     <Screen title={t('custProfileTitle')}>
       {me.isPending && <Loading />}
       <LoadError query={me} />
-      {me.data && <ProfileForm me={me.data} />}
+      {me.data && <ProfileForm me={me.data} typedName={typedName} />}
     </Screen>
   )
 }

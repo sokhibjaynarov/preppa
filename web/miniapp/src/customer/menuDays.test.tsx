@@ -193,6 +193,25 @@ describe('menu days (future menus for the customer)', () => {
     expect(calls.some((call) => call.path === '/api/customer/menus/5')).toBe(false)
   })
 
+  it('"Takrorlash" with an order on every open day opens that order and says so: nothing disappears without a word', async () => {
+    const user = userEvent.setup()
+    const { api } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/orders?limit=20': { orders: [customerOrder({ id: 30, menuId: 4, menuDate: '2026-12-04', status: 'delivered', editable: false })], nextBefore: null },
+      'GET /api/customer/balance': { debt: 0, card: null },
+      'GET /api/customer/menus/available': menuDays([menuDay({ id: 5, date: '2026-12-05', myOrderId: 40 })]),
+      'GET /api/customer/menus/5': customerMenu({ myOrderId: 40 }),
+      'GET /api/customer/orders/40': customerOrder({ items: [{ menuItemId: 12, dishId: 2, name: 'Salat', qty: 1, unitPrice: 12000, lineTotal: 12000 }] }),
+    })
+    renderCustomer(api, { page: 'orders', menuId: null })
+
+    await user.click(await screen.findByRole('button', { name: 'Takrorlash' }))
+
+    expect(await screen.findByText("Bu menyuga buyurtmangiz bor — uni o'zgartirishingiz mumkin")).toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'Salat soni' })).toHaveTextContent('1')
+    expect(screen.getByRole('button', { name: "Plov: qo'shish" })).toBeInTheDocument()
+  })
+
   it('falls back to today\'s menu when the day list cannot be read', async () => {
     const { api } = fakeApi({
       'GET /api/customer/me': me(),

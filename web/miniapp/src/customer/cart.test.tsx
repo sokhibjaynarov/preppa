@@ -1,9 +1,10 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { NetworkError } from '../api/client.ts'
 import type { CustomerAddress } from '../api/customerTypes.ts'
 import { customerMenu, customerOrder, deliveryTerms, groupRef, home, itPark, me } from '../test/customerFixtures.ts'
+import { customerKeys } from './queries.ts'
 import { fakeApi } from '../test/fakeApi.ts'
 import { renderCustomer } from '../test/renderCustomer.tsx'
 
@@ -12,6 +13,26 @@ async function toCart(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: /Buyurtma berish/ }))
   await screen.findByRole('heading', { name: 'Savat' })
 }
+
+describe('the deadline passes while the cart is open', () => {
+  it('says that the menu is closed: the button does not just go away', async () => {
+    const user = userEvent.setup()
+    let menu = customerMenu()
+    const { api } = fakeApi({ 'GET /api/customer/me': me(), 'GET /api/customer/menus/5': () => menu, 'GET /api/customer/addresses': [itPark] })
+    const { client } = renderCustomer(api)
+    await toCart(user)
+    expect(await screen.findByRole('button', { name: /Tasdiqlash/ })).toBeInTheDocument()
+    expect(screen.getByText(/Qabul 11:00 gacha/)).toBeInTheDocument()
+
+    menu = customerMenu({ acceptingOrders: false, status: 'closed' })
+    await act(() => client.refetchQueries({ queryKey: customerKeys.menu(5) }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Bu menyuga qabul yopilgan')
+    expect(screen.getByText(/Qabul yopildi/)).toBeInTheDocument()
+    expect(screen.queryByText(/Qabul 11:00 gacha/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Tasdiqlash/ })).not.toBeInTheDocument()
+  })
+})
 
 describe('cart address (SPEC "Manzillar va xarita")', () => {
   it('pre-selects the default address; another one can be chosen for this order and is sent with it', async () => {

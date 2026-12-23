@@ -16,6 +16,7 @@ const check = () => t('checkThisField')
 /** What a refusal of each field means where the form knows nothing more exact (a name's length differs per form). */
 export const fieldTexts: Record<string, () => string> = {
   name: check,
+  firstName: check,
   description: check,
   shortDescription: atMost(120),
   category: check,

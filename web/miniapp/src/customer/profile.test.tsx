@@ -1,6 +1,7 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
+import { ApiError } from '../api/client.ts'
 import type { CustomerMe } from '../api/customerTypes.ts'
 import { setLanguage } from '../i18n/index.ts'
 import { customerMenu, groupRef, home, itPark, me, menuDays } from '../test/customerFixtures.ts'
@@ -145,6 +146,89 @@ describe('customer profile', () => {
     await user.click(screen.getByRole('button', { name: "Uy: o'chirish" }))
     await user.click(screen.getByRole('button', { name: "Ha, o'chirish" }))
     expect(calls.some((call) => call.method === 'POST' && call.path === '/api/customer/addresses/30/deactivate')).toBe(true)
+  })
+
+  it('a save that fails does not stand next to the "Saqlandi" of the one before it', async () => {
+    const user = userEvent.setup()
+    let down = false
+    const { api } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/5': customerMenu(),
+      'GET /api/customer/addresses': [itPark],
+      'PATCH /api/customer/profile': (body: unknown) => {
+        if (down) throw new ApiError(500, {})
+        return me({ profile: { ...me().profile!, ...(body as object) } })
+      },
+    })
+    renderCustomer(api)
+    await user.click(await screen.findByRole('button', { name: 'Profil' }))
+    const reminders = await screen.findByLabelText('Qabul tugashidan 15 daqiqa oldin eslatish')
+    await user.click(reminders)
+    expect(await screen.findByText('Saqlandi')).toBeInTheDocument()
+
+    down = true
+    await user.click(reminders)
+    expect(await screen.findByRole('alert')).toHaveTextContent("Xatolik yuz berdi. Qaytadan urinib ko'ring.")
+    const page = screen.getByRole('main')
+    expect(within(page).queryByText('Saqlandi')).not.toBeInTheDocument()
+  })
+
+  it('a name typed but not saved is still there after the language is changed', async () => {
+    const user = userEvent.setup()
+    let current = me()
+    const { api, calls } = fakeApi({
+      'GET /api/customer/me': () => current,
+      'GET /api/customer/menus/5': customerMenu(),
+      'GET /api/customer/addresses': [itPark],
+      'PATCH /api/customer/profile': (body: unknown) => {
+        current = me({ user: { ...current.user, ...(body as object) } })
+        return current
+      },
+    })
+    renderCustomer(api)
+    await user.click(await screen.findByRole('button', { name: 'Profil' }))
+    const name = await screen.findByLabelText('Ism')
+    await user.clear(name)
+    await user.type(name, 'Azizbek')
+    await user.selectOptions(screen.getByLabelText('Til'), 'ru')
+
+    expect(await screen.findByRole('heading', { name: 'Профиль' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Имя')).toHaveValue('Azizbek')
+    expect(calls.filter((call) => call.method === 'PATCH').map((call) => call.body)).toEqual([{ language: 'ru' }])
+    await user.click(screen.getByRole('button', { name: 'Сохранить' }))
+    expect(calls.filter((call) => call.method === 'PATCH').at(-1)?.body).toEqual({ firstName: 'Azizbek' })
+
+    // Another screen, and back: the saved name, nothing half typed.
+    await user.click(screen.getByRole('button', { name: 'Мои заказы' }))
+    await user.click(screen.getByRole('button', { name: 'Профиль' }))
+    expect(await screen.findByLabelText('Имя')).toHaveValue('Azizbek')
+    expect(screen.queryByRole('button', { name: 'Сохранить' })).not.toBeInTheDocument()
+  })
+
+  it('an empty name is refused in words, and so is one the server refuses', async () => {
+    const user = userEvent.setup()
+    const { api, calls } = fakeApi({
+      'GET /api/customer/me': me(),
+      'GET /api/customer/menus/5': customerMenu(),
+      'GET /api/customer/addresses': [itPark],
+      'PATCH /api/customer/profile': () => {
+        throw new ApiError(400, { errors: { firstName: ['1–64 characters.'] } })
+      },
+    })
+    renderCustomer(api)
+    await user.click(await screen.findByRole('button', { name: 'Profil' }))
+    const name = await screen.findByLabelText('Ism')
+    expect(name).toHaveAttribute('maxlength', '64')
+    await user.clear(name)
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+    expect(name).toHaveAccessibleDescription("To'ldiring")
+    expect(name).toHaveFocus()
+    expect(calls.some((call) => call.method === 'PATCH')).toBe(false)
+
+    await user.type(name, 'Azizbek')
+    await user.click(screen.getByRole('button', { name: 'Saqlash' }))
+    await waitFor(() => expect(name).toHaveAccessibleDescription("1 dan 64 belgigacha bo'lsin"))
+    expect(name).toHaveFocus()
   })
 
   it('has no weekly debt reminder switch (owner, 2026-12-07: no credit)', async () => {
