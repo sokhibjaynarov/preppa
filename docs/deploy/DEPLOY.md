@@ -201,7 +201,7 @@ Har oy (SPEC "Texnik talablar" → "Zaxira"), egasining kompyuterida, Docker bil
    docker exec -i restore-check pg_restore -U postgres -d restored --no-owner --no-privileges --exit-on-error < preppa.dump
    docker exec restore-check psql -U postgres -d restored -c \
      'select (select max(migration_id) from "__EFMigrationsHistory") as migration, (select count(*) from cooks) as cooks, (select count(*) from orders) as orders, (select max(created_at) from orders) as last_order'
-   docker rm -f restore-check
+   docker rm -fv restore-check   # -v: bazasi bilan birga, usiz mijozlar ma'lumoti kompyuterda ochiq qoladi
    rm preppa.dump
    ```
 

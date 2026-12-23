@@ -36,7 +36,7 @@ cleanup() {
     docker logs "$project-api-1" 2>&1 | tail -n 30 || true
   fi
   compose_down
-  docker rm --force "$registry_container" >/dev/null 2>&1 || true
+  docker rm --force --volumes "$registry_container" >/dev/null 2>&1 || true
   for tag in "$a" "$b" "$c"; do
     docker image rm "$registry/preppa-api:$tag" "$registry/preppa-caddy:$tag" >/dev/null 2>&1 || true
   done

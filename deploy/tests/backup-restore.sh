@@ -15,7 +15,7 @@ compose=("$@")
 work="$(mktemp -d)"
 restore="preppa-restore-check-$$"
 cleanup() {
-  docker rm --force "$restore" >/dev/null 2>&1 || true
+  docker rm --force --volumes "$restore" >/dev/null 2>&1 || true
   docker run --rm -v "$work:/work" --entrypoint sh "$image" -c 'rm -rf /work/*' >/dev/null 2>&1 || true
   rm -rf "$work"
 }
