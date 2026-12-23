@@ -60,7 +60,7 @@ export const fieldTexts: Record<string, () => string> = {
   freeFromSubtotal: range(1, limits.freeSubtotal),
   freeFromPortions: range(1, limits.portions),
   kitchen: () => t('deliveryKitchenRequired'),
-  pickupPoint: check,
+  pickupPoint: () => t('code_address_point_required'),
   pickupText: () => t('deliveryPickupTextRequired'),
   pickupLandmark: atMost(200),
   pickupNote: atMost(200),
