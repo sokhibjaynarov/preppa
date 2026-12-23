@@ -155,6 +155,7 @@ export const uz = {
   publishNow: 'Hozir',
   publishLater: 'Belgilangan vaqtda',
   publishAt: "E'lon vaqti",
+  publishAtPassed: "Bu vaqt o'tib ketgan",
   groupsTitle: 'Guruhlar',
   noGroups: "Ulangan guruh yo'q",
   noGroupChosen: 'Guruh tanlanmagan: menyu hech qaysi guruhga chiqmaydi.',

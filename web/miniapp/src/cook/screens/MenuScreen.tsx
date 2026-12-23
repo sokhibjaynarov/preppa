@@ -12,6 +12,7 @@ import { numberProblem, textProblem } from '../../ui/checks.ts'
 import { fieldRefusal } from '../../ui/fieldRefusal.ts'
 import { useFormCheck } from '../../ui/formCheck.ts'
 import { toNumber } from '../../ui/helpers.ts'
+import { useNow } from '../../ui/useNow.ts'
 import { limits } from '../limits.ts'
 import { keys, useDishes, useGroups, useMenu, useSave, useSets } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
@@ -30,6 +31,7 @@ function PublishSection({ menu, preselected }: { menu: Menu; preselected?: numbe
   const selected = chosen ?? available.map((group) => group.id)
   const [later, setLater] = useState(false)
   const [at, setAt] = useState('08:00')
+  const now = useNow()
   const publish = useSave(
     () =>
       api.post<Menu>(`/api/cook/menus/${menu.id}/publish`, {
@@ -40,7 +42,9 @@ function PublishSection({ menu, preselected }: { menu: Menu; preselected?: numbe
     undefined,
     oldMenu,
   )
-  const check = useFormCheck<HTMLDivElement>({ at: later ? textProblem(at) : null })
+  // The API publishes a menu whose time has passed at once, and a post in a group cannot be taken back.
+  const passed = Date.parse(tashkentInstant(menu.date, at)) <= now
+  const check = useFormCheck<HTMLDivElement>({ at: later ? (textProblem(at) ?? (passed ? t('publishAtPassed') : null)) : null })
   // Posts are made at the publish: without the groups it would go to nobody, so it waits for them.
   const loaded = groups.data !== undefined
   const submit = check.checked(() => publish.mutate(undefined))

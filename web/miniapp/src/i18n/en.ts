@@ -157,6 +157,7 @@ export const en: Record<MessageKey, string> = {
   publishNow: 'Now',
   publishLater: 'At a set time',
   publishAt: 'Publish time',
+  publishAtPassed: 'This time has already passed',
   groupsTitle: 'Groups',
   noGroups: 'No groups connected',
   noGroupChosen: "No group chosen: the menu won't be posted to any group.",

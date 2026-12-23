@@ -157,6 +157,7 @@ export const ru: Record<MessageKey, string> = {
   publishNow: 'Сейчас',
   publishLater: 'В назначенное время',
   publishAt: 'Время публикации',
+  publishAtPassed: 'Это время уже прошло',
   groupsTitle: 'Группы',
   noGroups: 'Нет подключённых групп',
   noGroupChosen: 'Группа не выбрана: меню не выйдет ни в одну группу.',
