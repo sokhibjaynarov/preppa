@@ -336,10 +336,16 @@ Mini App va admin panelni oching, bitta test buyurtma bering; ertasiga Monitorin
 
 | | Taxminan |
 | --- | --- |
-| PR push (backend, 3 ta web, compose) | ~24 daqiqa |
+| PR push, hammasi (backend, 3 ta web, compose) | ~18 daqiqa |
+| PR push, faqat backend o'zgarsa (Mini App e2e'siz) | ~13 daqiqa |
+| PR push, faqat Mini App o'zgarsa (backenddan faqat `Domain.Tests`) | ~15 daqiqa |
+| PR push, faqat admin, landing, `deploy/` yoki hujjat o'zgarsa | ~10 daqiqa |
+| `staging` push (doim hammasi) | ~18 daqiqa |
 | `master` push (+ images) | ~31 daqiqa |
 | Rollback testi (faqat `deploy/**` yoki `ci.yml` o'zgarsa, yoki qo'lda) | ~8 daqiqa |
 | Deploy production | ~2 daqiqa |
+
+PR'da nima o'tkazib yuborilishini o'zgargan fayllar bo'yicha `.github/scripts/changed-areas.sh` hal qiladi: u bilmagan yo'l hammasini ishga tushiradi. Joblar hech qachon o'tkazib yuborilmaydi, faqat ichidagi qadamlar: branch qoidalari har jobni nomi bilan kutadi.
 
 Dependabot guruhlangan PR'lar ochadi: haftada bir marta ko'pi bilan 4 ta (NuGet va 3 ta npm), oyda bir marta yana 3 ta (Actions, Dockerfile'lar, compose fayllari). Har biri bitta PR push'i (`deploy/**` o'zgarsa rollback testi ham). Daqiqa yetmay qolsa `.github/dependabot.yml`da qolganlarini ham `interval: monthly` qiling.
 

@@ -1,5 +1,8 @@
 name: CI
 
+# A push to staging or master runs everything. A pull request leaves out the two long parts it cannot break, the full
+# backend tests and the Mini App's e2e tests, by the files it changes: .github/scripts/changed-areas.sh. Steps are left
+# out, never jobs: the branch rules wait for every job by its name (docs/deploy/server-setup.md 5.6).
 on:
   push:
     # staging: the test server (deploy/poll-deploy.sh); master: production images.
@@ -30,18 +33,32 @@ jobs:
           AFTER: ${{ github.event.pull_request.head.sha || github.sha }}
         run: .github/scripts/secret-scan.sh "$BEFORE" "$AFTER"
 
+      # Only on a pull request: without this step's outputs the conditions below are true.
+      - name: What this pull request has to run (.github/scripts/changed-areas.sh)
+        if: github.event_name == 'pull_request'
+        id: changed
+        run: .github/scripts/changed-areas.sh | tee -a "$GITHUB_OUTPUT"
+
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
       - name: Restore exactly the packages of the committed lock files (.github/scripts/restore-locked.sh)
+        if: steps.changed.outputs.backend != 'repository'
         run: .github/scripts/restore-locked.sh
 
       - name: A package changed without its lock file stops the restore and says what to run
+        if: steps.changed.outputs.backend != 'repository'
         run: deploy/tests/restore-locked.sh
 
       - run: dotnet build --configuration Release --no-restore
+        if: steps.changed.outputs.backend != 'repository'
       - run: dotnet test --configuration Release --no-build
+        if: steps.changed.outputs.backend != 'repository'
+
+      - name: Only the tests that read the whole repository (the backend did not change)
+        if: steps.changed.outputs.backend == 'repository'
+        run: dotnet test --project tests/Domain.Tests --configuration Release
 
   web:
     name: Web ${{ matrix.app }}
@@ -61,6 +78,15 @@ jobs:
       PUBLIC_PAYMENT_APPS: ${{ matrix.app == 'landing' && 'click,payme,uzum,alif' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # the merge commit of a pull request and its parents, for the next step
+
+      # Only on a pull request: without this step's outputs the conditions below are true.
+      - name: What this pull request has to run (.github/scripts/changed-areas.sh)
+        if: matrix.app == 'miniapp' && github.event_name == 'pull_request'
+        id: changed
+        working-directory: .
+        run: .github/scripts/changed-areas.sh | tee -a "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -77,14 +103,14 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Install Playwright Chromium and WebKit (miniapp)
-        if: matrix.app == 'miniapp'
+        if: matrix.app == 'miniapp' && steps.changed.outputs.miniapp_e2e != 'no'
         run: npx playwright install --with-deps chromium webkit
 
       - run: npm run test --if-present
 
       # The built Mini App with a mocked API: form layout at 390 and 360 px (no field outside its card, no overlap).
       - name: Mini App layout e2e
-        if: matrix.app == 'miniapp'
+        if: matrix.app == 'miniapp' && steps.changed.outputs.miniapp_e2e != 'no'
         run: npm run test:e2e
 
   compose:
@@ -220,6 +246,9 @@ jobs:
 
       - name: The secret scan finds the project's kinds of secrets and never prints one
         run: deploy/tests/secret-scan.sh
+
+      - name: A pull request leaves out only tests it cannot break (.github/scripts/changed-areas.sh)
+        run: deploy/tests/changed-areas.sh
 
       - name: Actions are pinned to commits, workflows start with read access only
         run: deploy/tests/workflows.sh
