@@ -8,10 +8,10 @@
   </PropertyGroup>
   <ItemGroup Label="Infrastructure">
     <PackageVersion Include="EFCore.NamingConventions" Version="10.0.1" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" />
     <PackageVersion Include="Npgsql" Version="10.0.4" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
-    <PackageVersion Include="Telegram.Bot" Version="22.10.5.1" />
+    <PackageVersion Include="Telegram.Bot" Version="22.10.5.2" />
     <!-- Ed25519 for Telegram's own signature on initData (SPEC "Kirish"): .NET 10 has no public Ed25519 API. Fully managed,
          no native library. Testcontainers pulls the same package into the tests. -->
     <PackageVersion Include="BouncyCastle.Cryptography" Version="2.7.0" />
@@ -22,10 +22,10 @@
          The Linux native assets must match the SkiaSharp version exactly. -->
     <PackageVersion Include="SkiaSharp" Version="4.159.0" />
     <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
-    <PackageVersion Include="AWSSDK.S3" Version="4.1.3.1" />
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.100.2" />
   </ItemGroup>
   <ItemGroup Label="Api">
-    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
     <PackageVersion Include="Sentry.AspNetCore" Version="7.1.0" />
     <!-- Background jobs (SPEC "Background job'lar"); storage in PostgreSQL, schema "hangfire". -->
     <PackageVersion Include="Hangfire.AspNetCore" Version="1.8.25" />
@@ -36,9 +36,9 @@
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup Label="Tests">
-    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
-    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
-    <PackageVersion Include="xunit.v3" Version="4.0.3" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
 </Project>
