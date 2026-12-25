@@ -9,6 +9,10 @@ updates:
       interval: weekly
     target-branch: staging
     open-pull-requests-limit: 10
+    # Npgsql 11 goes with the EF provider 11, and that one runs on .NET 11 only: a step of its own with global.json.
+    ignore:
+      - dependency-name: Npgsql
+        update-types: ["version-update:semver-major"]
     groups:
       nuget-minor-and-patch:
         update-types: [minor, patch]
@@ -18,6 +22,11 @@ updates:
     schedule:
       interval: weekly
     target-branch: staging
+    # MapLibre 6: 296 of the map chunk's 300 KB, and its worker is a file of its own (SPEC, the table of technologies).
+    # 5.x still gets its fixes.
+    ignore:
+      - dependency-name: maplibre-gl
+        update-types: ["version-update:semver-major"]
     groups:
       miniapp-minor-and-patch:
         update-types: [minor, patch]
@@ -30,6 +39,9 @@ updates:
     # Astryx is pinned to an exact version on purpose (CLAUDE.md): bump it by hand.
     ignore:
       - dependency-name: "@astryxdesign/*"
+      # 7.x still gets its fixes; 8 is a step of its own (docs/HANDOFF.md, the next steps).
+      - dependency-name: react-router
+        update-types: ["version-update:semver-major"]
     groups:
       admin-minor-and-patch:
         update-types: [minor, patch]

@@ -1,6 +1,6 @@
 # Preppa — ishni topshirish
 
-2026-yil 23-dekabr holatiga. Qoidalar va tuzoqlar `CLAUDE.md` fayllarida (ildizda umumiysi, har papkada o'ziniki), talablar `docs/SPEC.md`da, deploy `docs/deploy/DEPLOY.md`da. Bu faylda faqat hozir kerakli narsa turadi: holat, ochiq PR'lar, egasining ishlari, ochiq savollar, qo'lda sinovlar, keyingi qadamlar va qarorlar ro'yxati. Tugagan ish bu yerdan o'chiriladi.
+2026-yil 25-dekabr holatiga. Qoidalar va tuzoqlar `CLAUDE.md` fayllarida (ildizda umumiysi, har papkada o'ziniki), talablar `docs/SPEC.md`da, deploy `docs/deploy/DEPLOY.md`da. Bu faylda faqat hozir kerakli narsa turadi: holat, ochiq PR'lar, egasining ishlari, ochiq savollar, qo'lda sinovlar, keyingi qadamlar va qarorlar ro'yxati. Tugagan ish bu yerdan o'chiriladi.
 
 2026-12-22 gacha bo'lgan to'liq matn (har qadamning tarixi, qarorlarning sababi, sinov natijalari): [`docs/handoff/2026-12.md`](handoff/2026-12.md).
 
@@ -8,14 +8,16 @@
 
 - **Production** (`preppa.uz`, `app.`, `admin.`, `api.`; Eskiz VPS): reliz #72 (`4b06e76`, 2026-12-18). WLCM **sandbox** kalitlari bilan ishlaydi (webhook id 165). Haqiqiy foydalanuvchi hali yo'q, demo oshpaz 2 bor.
 - **Qurilgan:** SPEC "Qurish tartibi" bo'yicha 1–19c-qadamlar. 3-bosqich birinchi oshpazlar fikridan keyin.
-- **Audit (2026-12-22):** butun loyiha tekshirildi, 91 ta topilma. 90 tasi tuzatildi (pastdagi PR), bittasi egasida: repo va GHCR image'lari hammaga ochiq.
+- **Audit (2026-12-22):** butun loyiha tekshirildi, 91 ta topilma. 90 tasi tuzatildi va 2026-12-23 da `staging`ga kirdi (#73), production'da hali yo'q; bittasi egasida: repo va GHCR image'lari hammaga ochiq.
 - **Test server** (egasining uy kompyuteri): platforma nomi almashgach to'xtab turibdi, `docs/DEPLOY-TEST.md` bo'yicha yangi nomlar bilan noldan sozlanadi. 2026-12-23 da `preppa-*.neutron.uz` nomlari DNS'da yo'q edi: hali sozlanmagan.
 - **CI daqiqalari:** repo private bo'lsa Actions oyiga 2000 daqiqa bilan cheklangan; 2026-12-14 dan beri limit tugagan edi, public paytida CI bepul ishlaydi. Private'ga qaytgach CI ham, "Deploy production" tugmasi ham limit yangilanguncha to'xtashi mumkin. Unda: uy kompyuterida self-hosted runner (faqat private repo'da) yoki serverda `/opt/preppa/update.sh <sha>`.
 
 ## Ochiq PR'lar
 
-- **Audit tuzatishlari** (#73, `audit-fixes` → `staging`). Nima o'zgargani PR tavsifida, sinovlari pastda ("Audit relizi").
-- **Dependabot:** #66 (NuGet, CI yiqilgan), #65, #64, #63 (npm) → `staging`; #45 (MapLibre 6), #44 (react-router 8) → `master`; #2 (Npgsql 11) → `staging`: EF provider 11 chiqmaguncha merge qilinmasin. Hammasi faqat egasining qarori bilan.
+Yo'q. 2026-12-25 da egasining so'rovi bilan hammasi yopildi:
+
+- `staging`ga kirdi: #74 (admin), #75 (Mini App), #63 (landing), #76 (NuGet: EF Core 10.0.16, Telegram.Bot, AWS SDK).
+- Merge qilinmasdan yopildi: #2 (Npgsql 11: EF provider 11 bilan birga yuradi, u faqat .NET 11'da ishlaydi), #45 (MapLibre 6: xarita fayli 264 emas, 296 KB, chegara 300, ustiga alohida worker; `master`ga ochilgan edi; o'rniga 5.24.2), #44 (react-router 8: `master`ga ochilgan edi; o'rniga 7.18.8). `.github/dependabot.yml` bu uchtasining katta versiyasini endi taklif qilmaydi (relizdan keyin kuchga kiradi: Dependabot faylni `master`dan o'qiydi).
 
 ## Egasining ishlari
 
@@ -85,22 +87,23 @@ Setlar, chek, ingliz tili, yetkazish shartlari, bonuslar, menyu qoidasi va landi
 
 ## Keyingi qadamlar
 
-1. Audit PR'i: CI, egasining sinovi, "merge qil".
+1. Test serverni tiklash (`docs/DEPLOY-TEST.md`) va egasining sinovi (yuqorida, "Audit relizi").
 2. Reliz (`staging` → `master`), "Deploy production", DEPLOY.md 11.
 3. WLCM production kalitlari, birinchi haqiqiy to'lov (DEPLOY.md 9).
 4. Birinchi oshpazlar, fikrlari `docs/FEEDBACK.md`ga (`docs/BOSHLASH-2.md` 4-bo'lim).
-5. 3-bosqich: SPEC "Qurish tartibi", "(backlog: birinchi oshpazlar talabiga qarab)" bandlari.
+5. Katta versiyalar, har biri alohida qadam: .NET 11 (EF Core 11 va Npgsql 11 bilan), admin panelda react-router 8.
+6. 3-bosqich: SPEC "Qurish tartibi", "(backlog: birinchi oshpazlar talabiga qarab)" bandlari.
 
 ## Merge qilingan branch'lar
 
-2026-12-23 da `staging`ga to'liq kirgan 52 ta branch. O'chirish egasining qarori; hammasini birdaniga:
+2026-12-25 da `staging`ga to'liq kirgan 53 ta branch. O'chirish egasining qarori; hammasini birdaniga:
 
 ```bash
 git fetch --prune
 git branch -r --merged origin/staging | sed 's# *origin/##' | grep -vE '^(staging|master|HEAD.*)$' | xargs -n 1 git push origin --delete
 ```
 
-`backup-r2`, `bot-language`, `bot-language-first`, `ci-caddy-retry`, `cook-bot-routing`, `deploy-test-server`, `docs-boshlash-2`, `ef-command-log-warning`, `feat/cook-bonus`, `feat/cook-handover`, `feat/customers-screen`, `feat/delivery-terms`, `feat/future-menus`, `feat/menu-requires-dishes`, `feat/ownerless-cook`, `feat/release-cook-owner`, `fix-adminpanel-test`, `fix-landing-logo-e2e`, `fix-tunnel-health-dns`, `handoff-notes`, `handoff-public-window`, `landing-cart-shot`, `landing-polish`, `landing-unpaid-assets`, `miniapp-redesign`, `miniapp-ui-fixes`, `prod-deploy`, `prod-r2-landing`, `prod-server-setup`, `receipt-cook-messenger`, `receipt-fixes`, `remove-credit`, `rename-preppa`, `sets-spec`, `spec-addresses`, `step-10-debts`, `step-11-billing`, `step-12-reports`, `step-13-courier`, `step-14-admin`, `step-15-backlog-ru`, `step-15-landing-ru`, `step-16-card-receipt`, `step-17-sets`, `step-18-english`, `step-19c-wlcm-billing`, `step-5-cook-mode`, `step-7-close-deadlines`, `step-8-owner-admin-landing`, `step-9-addresses`, `step14-followup`, `wlcm-client-0.1.0`.
+`audit-fixes`, `backup-r2`, `bot-language`, `bot-language-first`, `ci-caddy-retry`, `cook-bot-routing`, `deploy-test-server`, `docs-boshlash-2`, `ef-command-log-warning`, `feat/cook-bonus`, `feat/cook-handover`, `feat/customers-screen`, `feat/delivery-terms`, `feat/future-menus`, `feat/menu-requires-dishes`, `feat/ownerless-cook`, `feat/release-cook-owner`, `fix-adminpanel-test`, `fix-landing-logo-e2e`, `fix-tunnel-health-dns`, `handoff-notes`, `handoff-public-window`, `landing-cart-shot`, `landing-polish`, `landing-unpaid-assets`, `miniapp-redesign`, `miniapp-ui-fixes`, `prod-deploy`, `prod-r2-landing`, `prod-server-setup`, `receipt-cook-messenger`, `receipt-fixes`, `remove-credit`, `rename-preppa`, `sets-spec`, `spec-addresses`, `step-10-debts`, `step-11-billing`, `step-12-reports`, `step-13-courier`, `step-14-admin`, `step-15-backlog-ru`, `step-15-landing-ru`, `step-16-card-receipt`, `step-17-sets`, `step-18-english`, `step-19c-wlcm-billing`, `step-5-cook-mode`, `step-7-close-deadlines`, `step-8-owner-admin-landing`, `step-9-addresses`, `step14-followup`, `wlcm-client-0.1.0`.
 
 Kirmaganlari (o'chirilmaydi yoki alohida qaraladi): `docs-paylov` (Paylov shartnomasi mazmuni), `card-receipt-payment`, `cook-bot-routing-spec`, `pr-assets/*` (eski PR'lardagi rasmlar), Dependabot'niki.
 
@@ -116,7 +119,7 @@ Bir qatordan; to'liq matni havolada. SPEC'da yozilgani SPEC'da o'qiladi.
 - Yetkazish shartlari hamma manzilga bitta, oshpazniki; olib ketish manzilsiz (2026-12-09; `docs/superpowers/specs/2026-12-09-step-19-delivery-terms.md`).
 - Taomsiz menyu saqlanmaydi (2026-12-16; `docs/superpowers/specs/2026-12-16-menu-requires-dishes.md`). Menyu qatoriga 5 tagacha bonus (2026-12-16; `docs/superpowers/specs/2026-12-16-cook-bonus.md`).
 - Ingliz tili faqat o'zi tanlasa (2026-12-08; `docs/superpowers/plans/2026-12-08-step-18-english.md`).
-- Xarita: MapLibre 5.24.1 va OpenFreeMap; o'zimizda tile server yo'q (2026-12-05, 2026-12-06; SPEC).
+- Xarita: MapLibre 5.24.2 va OpenFreeMap; o'zimizda tile server yo'q (2026-12-05, 2026-12-06; SPEC).
 - Support uchun "owner tasdig'i" oqimi, oshpazga "admin kirdi" xabari yo'q (2026-12-05; arxiv, 14-qadam qarorlari).
 
 **Billing**
@@ -142,7 +145,7 @@ Bir qatordan; to'liq matni havolada. SPEC'da yozilgani SPEC'da o'qiladi.
 - Mezon #50 (qoralamadagi yashirin taomni sotuvga qo'yish) kodda emas, SPEC matnida to'g'rilandi: so'rovda narx ham, limit ham bor.
 - Mijoz ma'lumotini o'chirish: Telegram mijoz hamma oshpazda birdaniga (Profil), telefon mijozni oshpaz o'z kartasidan. Tarix va summalar ismsiz qoladi. Topshirilmagan buyurtma, to'lanmagan summa, tasdiqlanmagan naqd yoki chek turganda o'chmaydi. Zaxiradan tiklash undan keyin o'chirilganlarni qaytaradi: ular qayta o'chirishi kerak bo'ladi.
 - API kontrakti: C# so'rov va javob recordlari `web/contract/openapi.json`da, ikkala ilovaning TypeScript turlari build'da shu fayl bilan solishtiriladi. Eski ilova bilan moslik uchun yangi so'rov maydonlari (`expectedVersion`, `amount`, `payments`) ixtiyoriy.
-- NuGet paketlari `packages.lock.json` bilan mahkamlangan; paket o'zgarsa `dotnet restore --force-evaluate` (DEPLOY.md 8.2). Dependabot'ning GitHub'dagi birinchi haftalik PR'ida lock fayllar borligiga qarang.
+- NuGet paketlari `packages.lock.json` bilan mahkamlangan; paket o'zgarsa `dotnet restore --force-evaluate` (DEPLOY.md 8.2). Dependabot lock fayllarni o'zi yangilaydi (#76 da ko'rildi).
 - `src` ostidagi fayl 600 qatordan oshmaydi: `OrderService`, `CookMenuEndpoints`, `PlatformUpdateHandler`, `AdminCookEndpoints` vazifa bo'yicha bo'lindi (xatti-harakat o'zgarmagan).
 - Javobi yo'qolgan so'rov: yangi taom, set, manzil va paneldagi oshpaz formaning o'z raqami (`client_request_id`) bilan saqlanadi, qayta bosish birinchisini yangilaydi (oshpazni o'zgartirmay ochadi). Telegram qabul qilib, javobi yetib kelmagan xabar yuborilgan hisoblanadi.
 - Egasi qo'lda qaytargan oshpaz (`churned`, `suspended` → ishlayotgan) o'sha kundan 30 kun davomida faolligi yo'qligi uchun yana "ketgan" deb belgilanmaydi.
