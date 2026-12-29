@@ -76,6 +76,10 @@ export type GroupsAndSettings = [
   Check<Answer<'StartChecklist', T.StartChecklist, Api.StartChecklistResponse>>,
   Check<Answer<'CookSettings', T.CookSettings, Api.CookSettingsResponse>>,
   Check<Body<'CookSettingsInput', T.CookSettingsInput, Api.CookSettingsRequest>>,
+  Check<Answer<'SiteAccent', T.SiteAccent, Api.SiteAccent>>,
+  Check<Answer<'CookSite', T.CookSite, Api.CookSiteResponse>>,
+  Check<Body<'CookSiteInput', T.CookSiteInput, Api.CookSiteRequest>>,
+  Check<Answer<'SiteName', T.SiteName, Api.SiteSlugResponse>>,
 ]
 
 export type CustomersAndPayments = [

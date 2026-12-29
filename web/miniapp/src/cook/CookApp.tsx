@@ -39,6 +39,7 @@ const CustomersScreen = lazy(() => import('./screens/CustomersScreen.tsx').then(
 const CustomerDebtScreen = lazy(() => import('./screens/CustomerDebtScreen.tsx').then((module) => ({ default: module.CustomerDebtScreen })))
 const ReportsScreen = lazy(() => import('./screens/ReportsScreen.tsx').then((module) => ({ default: module.ReportsScreen })))
 const DeliveryScreen = lazy(() => import('./screens/DeliveryScreen.tsx').then((module) => ({ default: module.DeliveryScreen })))
+const SiteScreen = lazy(() => import('./screens/SiteScreen.tsx').then((module) => ({ default: module.SiteScreen })))
 const SettingsScreen = lazy(() => import('./screens/SettingsScreen.tsx').then((module) => ({ default: module.SettingsScreen })))
 
 const tabLabels: Record<Tab, MessageKey> = {
@@ -97,6 +98,8 @@ function screenFor(route: CookRoute) {
       return <SettingsScreen />
     case 'delivery':
       return <DeliveryScreen />
+    case 'site':
+      return <SiteScreen />
     case 'customers':
       return <CustomersScreen />
     case 'customer':

@@ -14,7 +14,7 @@ import { useFormCheck } from '../../ui/formCheck.ts'
 import { CardField } from '../../ui/PaymentCard.tsx'
 import { SaveBar, Check, ErrorText, Field, FieldProblem, LoadError, Loading, PhotoPicker, Screen, Section, Select, TextArea, TimeRange } from '../../ui/ui.tsx'
 import { List, RowButton } from '../../ui/list.tsx'
-import { keys, useDeliveryTerms, useSave, useSettings } from '../queries.ts'
+import { keys, useDeliveryTerms, useSave, useSettings, useSite } from '../queries.ts'
 import { useApi, useNavigation } from '../routes.ts'
 
 const days = [1, 2, 3, 4, 5, 6, 7] as const
@@ -42,6 +42,22 @@ function DeliveryRow() {
         title={t('deliveryTermsTitle')}
         subtitle={terms.data ? (terms.data.configured ? deliverySummary(terms.data) : t('stepDeliveryTermsTodo')) : undefined}
         onClick={() => navigation.push({ name: 'delivery' })}
+      />
+    </List>
+  )
+}
+
+/** "Saytim" (21-qadam): the address and whether it is on. A server without sites has no row. */
+function SiteRow() {
+  const navigation = useNavigation()
+  const site = useSite().data
+  if (!site?.hostSuffix) return null
+  return (
+    <List>
+      <RowButton
+        title={t('siteTitle')}
+        subtitle={site.slug === null ? t('siteNone') : `${site.slug}${site.hostSuffix} · ${t(site.enabled ? 'siteOn' : 'siteOff')}`}
+        onClick={() => navigation.push({ name: 'site' })}
       />
     </List>
   )
@@ -149,6 +165,7 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
           <FieldProblem text={check.problem('delivery') ?? refusedSetting('defaultDeliveryFrom')} />
         </Section>
         <DeliveryRow />
+        <SiteRow />
         <Section title={t('payment')}>
           <p className="mb-3 text-sm text-tg-hint">{t('cardPaymentHint')}</p>
           <CardField
@@ -206,10 +223,11 @@ function SettingsForm({ settings }: { settings: CookSettings }) {
 /** Sozlamalar (SPEC "Oshpaz paneli" 10). */
 export function SettingsScreen() {
   const settings = useSettings()
-  // The delivery row is part of the form: arriving later, it would push the fields below it away from under a finger.
+  // The two rows are part of the form: arriving later, they would push the fields below them away from under a finger.
   const terms = useDeliveryTerms()
-  // `isFetched`, not `isPending`: the row's own mount asks a failed question again, which must not take the form away.
-  const waiting = settings.isPending || !terms.isFetched
+  const site = useSite()
+  // `isFetched`, not `isPending`: a row's own mount asks a failed question again, which must not take the form away.
+  const waiting = settings.isPending || !terms.isFetched || !site.isFetched
   return (
     <Screen title={t('settingsTitle')}>
       {waiting && <Loading />}

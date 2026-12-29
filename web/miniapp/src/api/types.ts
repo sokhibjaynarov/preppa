@@ -570,3 +570,23 @@ export type CookReport = {
   addresses: ReportAddress[]
   unpaid: ReportUnpaid
 }
+
+export type SiteAccent = 'berry' | 'orange' | 'green' | 'teal' | 'blue' | 'plum'
+
+/** The cook's public site (21-qadam). `slug` null: not saved yet, `suggestion` is a free name for it. */
+export type CookSite = {
+  hostSuffix: string | null
+  slug: string | null
+  suggestion: string | null
+  url: string | null
+  enabled: boolean
+  about: string | null
+  instagram: string | null
+  accent: SiteAccent
+  /** The name may be changed again then; null: now. */
+  slugLockedUntil: string | null
+}
+
+export type CookSiteInput = { slug: string; enabled: boolean; about: string | null; instagram: string | null; accent: SiteAccent }
+
+export type SiteName = { state: 'free' | 'yours' | 'taken' | 'reserved' | 'invalid'; suggestion: string | null }

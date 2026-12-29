@@ -1,12 +1,20 @@
 using Microsoft.EntityFrameworkCore;
 using Preppa.Domain.Cooks;
+using Preppa.Domain.Platform;
 using Preppa.Infrastructure.Persistence;
 using Preppa.Infrastructure.Persistence.Tenancy;
 
 namespace Preppa.Api.Cooks;
 
 /// <summary>What a cook's site is saved with, already checked.</summary>
-public sealed record SiteFields(string Slug, bool Enabled, string? About, string? Instagram, SiteAccent Accent);
+/// <param name="Look">Null: as it is. The platform's owner changes only the name and whether the site is on.</param>
+public sealed record SiteFields(string Slug, bool Enabled, SiteLook? Look);
+
+/// <summary>What the cook says on the site, and its color.</summary>
+public sealed record SiteLook(string? About, string? Instagram, SiteAccent Accent);
+
+/// <summary>What the platform's owner saw when they changed a cook's site; no site yet: a null name.</summary>
+public sealed record SiteSeen(string? Slug, bool Enabled);
 
 public enum SiteSaveResult
 {
@@ -16,6 +24,9 @@ public enum SiteSaveResult
 
     /// <summary>The name was changed less than <see cref="CookSite.SlugChangeDays"/> days ago.</summary>
     SlugLocked,
+
+    /// <summary>It is no longer what the owner saw (<see cref="SiteSeen"/>).</summary>
+    Changed,
 }
 
 /// <summary>
@@ -27,15 +38,27 @@ public static class CookSites
 {
     private const int NumbersTried = 20;
 
-    /// <summary>Writes the site of the scope's cook, creating it on the first save.</summary>
+    /// <summary>Writes a cook's site, creating it on the first save.</summary>
+    /// <param name="byOwner">
+    /// The platform's owner writes it: a name may change at any time, and nothing is written over what they did not see.
+    /// Null: the cook.
+    /// </param>
+    /// <param name="audit">The audit row of a write that changes something, from the site before (null: none) and after.</param>
     public static async Task<(SiteSaveResult Result, CookSite? Site)> SaveAsync(
-        PreppaDbContext db, long cookId, SiteFields fields, DateTimeOffset now, CancellationToken cancellationToken)
+        PreppaDbContext db, long cookId, SiteFields fields, DateTimeOffset now, CancellationToken cancellationToken,
+        SiteSeen? byOwner = null, Func<SiteSeen, SiteSeen, AuditLogEntry>? audit = null)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
         // The cook first, then the names in one order: two saves never wait for each other.
         await LockAsync(db, $"cook_site:{cookId}", cancellationToken);
-        var site = await db.CookSites.FirstOrDefaultAsync(row => row.CookId == cookId, cancellationToken);
+        var site = await db.CookSites.IgnoreQueryFilters([TenantFilter.Name]).FirstOrDefaultAsync(row => row.CookId == cookId, cancellationToken);
+        var before = new SiteSeen(site?.Slug, site?.Enabled ?? false);
+        if (byOwner is not null && byOwner != before)
+        {
+            return (SiteSaveResult.Changed, site);
+        }
+
         if (site?.Slug != fields.Slug)
         {
             if (SiteSlug.IsReserved(fields.Slug))
@@ -43,7 +66,7 @@ public static class CookSites
                 return (SiteSaveResult.SlugReserved, site);
             }
 
-            if (site?.SlugLockedUntil(now) is not null)
+            if (byOwner is null && site?.SlugLockedUntil(now) is not null)
             {
                 return (SiteSaveResult.SlugLocked, site);
             }
@@ -62,7 +85,8 @@ public static class CookSites
             if (site is not null)
             {
                 // Back to a name they had: it is the site's again, not an old one.
-                db.CookSiteOldSlugs.RemoveRange(await db.CookSiteOldSlugs.Where(old => old.Slug == fields.Slug).ToListAsync(cancellationToken));
+                db.CookSiteOldSlugs.RemoveRange(await db.CookSiteOldSlugs.IgnoreQueryFilters([TenantFilter.Name])
+                    .Where(old => old.CookId == cookId && old.Slug == fields.Slug).ToListAsync(cancellationToken));
                 db.CookSiteOldSlugs.Add(new CookSiteOldSlug { CookId = cookId, Slug = site.Slug });
                 site.SlugChangedAt = now;
             }
@@ -76,13 +100,36 @@ public static class CookSites
 
         site.Slug = fields.Slug;
         site.Enabled = fields.Enabled;
-        site.About = fields.About;
-        site.Instagram = fields.Instagram;
-        site.Accent = fields.Accent;
+        if (fields.Look is { } look)
+        {
+            (site.About, site.Instagram, site.Accent) = (look.About, look.Instagram, look.Accent);
+        }
+
         site.UpdatedAt = now;
+        var after = new SiteSeen(site.Slug, site.Enabled);
+        if (audit is not null && after != before)
+        {
+            db.AuditLog.Add(audit(before, after));
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return (SiteSaveResult.Saved, site);
+    }
+
+    /// <summary>
+    /// Turns a cook's site off and takes its Instagram away, inside the caller's transaction: the cook has no owner any more,
+    /// and the page led to that person's profile. The name stays the kitchen's. False: there was nothing to turn off.
+    /// </summary>
+    public static async Task<bool> CloseAsync(PreppaDbContext db, long cookId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await LockAsync(db, $"cook_site:{cookId}", cancellationToken);
+        return await db.CookSites.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(site => site.CookId == cookId && (site.Enabled || site.Instagram != null))
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(site => site.Enabled, false)
+                .SetProperty(site => site.Instagram, (string?)null)
+                .SetProperty(site => site.UpdatedAt, now), cancellationToken) > 0;
     }
 
     /// <summary>The first free name made from <paramref name="text"/>; null when every number tried is taken.</summary>

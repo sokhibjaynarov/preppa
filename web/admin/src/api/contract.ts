@@ -50,6 +50,12 @@ export type CookBot = [
   Check<Answer<'CookBotResponse', T.CookBotResponse, Api.CookBotResponse>>,
 ]
 
+export type CookSites = [
+  Check<Answer<'SiteFunnel', T.SiteFunnel, Api.SiteFunnel>>,
+  Check<Answer<'CookSite', T.CookSite, Api.AdminCookSiteResponse>>,
+  Check<Body<'CookSiteUpdate', T.CookSiteUpdate, Api.AdminCookSiteRequest>>,
+]
+
 export type CookAddresses = [
   Check<Answer<'CookSharedAddress', T.CookSharedAddress, Api.CookSharedAddressDto>>,
   Check<Answer<'CookAddressesResponse', T.CookAddressesResponse, Api.CookAddressesResponse>>,

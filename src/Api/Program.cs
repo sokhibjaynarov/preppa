@@ -153,6 +153,7 @@ app.MapImpersonationEndpoints();
 app.MapCookBlockEndpoints();
 app.MapCookReleaseOwnerEndpoints();
 app.MapAdminCookBotEndpoints();
+app.MapAdminCookSiteEndpoints();
 app.MapCookBotUnlinkEndpoints();
 app.MapAdminCookAddressEndpoints();
 app.MapPlanEndpoints();

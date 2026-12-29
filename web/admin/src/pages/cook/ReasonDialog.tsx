@@ -4,7 +4,7 @@ import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
 import { HStack, VStack } from '@astryxdesign/core/Layout'
 import { Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { MAX_REASON_LENGTH, MIN_REASON_LENGTH } from '../../api/impersonation.ts'
 import { t } from '../../i18n/index.ts'
 import { errorStatus, fieldErrors, mutationErrorTitle } from './mutationErrors.ts'
@@ -23,6 +23,10 @@ type Props = {
   /** What happens next, as an info banner. */
   note?: string
   submitLabel: string
+  /** Fields of the action itself, above the reason. */
+  children?: ReactNode
+  /** Whether those are filled in. */
+  isReady?: boolean
   variant?: 'primary' | 'destructive'
   mutation: ReasonMutation
   /** The banner of a failure that has words of its own (a 409, "done already"); undefined: the usual ones. */
@@ -37,6 +41,8 @@ export function ReasonDialog({
   description,
   note,
   submitLabel,
+  children,
+  isReady = true,
   variant = 'destructive',
   mutation,
   refusal,
@@ -45,7 +51,7 @@ export function ReasonDialog({
 }: Props) {
   const [reason, setReason] = useState('')
   const trimmed = reason.trim()
-  const isValid = trimmed.length >= MIN_REASON_LENGTH && trimmed.length <= MAX_REASON_LENGTH
+  const isValid = isReady && trimmed.length >= MIN_REASON_LENGTH && trimmed.length <= MAX_REASON_LENGTH
   const errors = fieldErrors(mutation.error)
 
   function handleSubmit(event: FormEvent<HTMLElement>) {
@@ -79,6 +85,7 @@ export function ReasonDialog({
             }
           />
         )}
+        {children}
         <TextArea
           label={t('cook.reason')}
           value={reason}

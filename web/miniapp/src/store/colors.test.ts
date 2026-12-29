@@ -36,6 +36,13 @@ it("has the server's colors", () => {
   expect([...contract.components.schemas.SiteAccent.enum].sort()).toEqual([...accents].sort())
 })
 
+it("are the ones the cook's panel offers", () => {
+  const offered = block(base, '@theme')
+  expect(accents.map((accent) => offered[`color-site-${accent}`])).toEqual(
+    accents.map((accent) => (accent === 'berry' ? plain : block(css, `:root[data-accent='${accent}']`)).accent),
+  )
+})
+
 describe.each(accents)('%s', (accent) => {
   const own = { ...plain, ...(accent === 'berry' ? {} : block(css, `:root[data-accent='${accent}']`)) }
 

@@ -2,6 +2,7 @@ import type {
   BillingReportResponse,
   CookActivityResponse,
   CookBotResponse,
+  CookSite,
   InvoiceListItem,
   InvoiceListResponse,
   CookDetail,
@@ -144,6 +145,19 @@ export const billingReport: BillingReportResponse = {
   expected: 153_000,
   arrears: 151_000,
   debtors: [{ cookId: 6, cookName: 'Malika', cookStatus: 'past_due', amount: 151_000, invoices: 1, oldestDueAt: '2026-11-07T22:00:00Z' }],
+}
+
+export const cookSite: CookSite = {
+  hostSuffix: '.preppa.uz',
+  slug: 'dilnoza',
+  suggestion: null,
+  url: 'https://dilnoza.preppa.uz',
+  enabled: true,
+  about: 'Uy taomlari',
+  instagram: 'dilnoza.osh',
+  updatedAt: '2026-12-01T05:00:00Z',
+  oldSlugs: ['dilnoza-osh'],
+  funnel: { visits: 1240, carts: 85, cartsOpened: 61, orders: 47 },
 }
 
 export const cookBot: CookBotResponse = {

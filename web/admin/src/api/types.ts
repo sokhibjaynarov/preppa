@@ -427,6 +427,26 @@ export type CookGroup = {
 
 export type CookBotResponse = { bot: CookBot | null; groups: CookGroup[] }
 
+/** From a visit of the cook's public site to an order, over 30 days; the first three are an estimate. */
+export type SiteFunnel = { visits: number; carts: number; cartsOpened: number; orders: number }
+
+/** The cook's public site (21-qadam). `hostSuffix` null: this server has no sites; `slug` null: the cook has made none. */
+export type CookSite = {
+  hostSuffix: string | null
+  slug: string | null
+  suggestion: string | null
+  url: string | null
+  enabled: boolean
+  about: string | null
+  instagram: string | null
+  updatedAt: string | null
+  oldSlugs: string[]
+  funnel: SiteFunnel
+}
+
+/** `expected…`: what the owner was looking at; when the site is no longer that, nothing is saved (409 `site_changed`). */
+export type CookSiteUpdate = { slug: string; enabled: boolean; reason: string; expectedSlug: string | null; expectedEnabled: boolean }
+
 export type CookSharedAddress = {
   id: number
   name: string

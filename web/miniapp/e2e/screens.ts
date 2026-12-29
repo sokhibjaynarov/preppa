@@ -200,6 +200,10 @@ const cook: Record<string, unknown> = {
     mode: 'distance', fixedFee: 0, baseFee: 10000, perKmFee: 2000, maxRadiusKm: 7, kitchen: { lat: 41.3111, lng: 69.2797 }, freeFromSubtotal: null, freeFromPortions: 5, freeWithinKm: null,
     pickup: { enabled: true, ...pickup }, configured: true,
   },
+  '/api/cook/site': {
+    hostSuffix: '.preppa.uz', slug: 'malika-oshxonasi', suggestion: null, url: 'https://malika-oshxonasi.preppa.uz', enabled: true, about: 'Uy taomlari, har kuni yangi', instagram: 'malika.osh', accent: 'teal', slugLockedUntil: null,
+  },
+  '/api/cook/site/slug?value=aziza': { state: 'taken', suggestion: 'aziza-2' },
   '/api/cook/reports?granularity=day': {
     granularity: 'day', today: '2026-12-05', buckets: [bucket(3, 60_000, 60_000), bucket(4, 70_000, 30_000), bucket(5, 90_000, -10_000)], selected: bucket(5, 90_000, -10_000), averageCheck: 30_000,
     dishes: [{ dishId: 1, name: 'Plov', qty: 5, total: 150_000 }], addresses: [{ addressId: 3, name: 'IT Park', personal: false, orders: 3, total: 90_000 }], unpaid: { total: 70_000, ledgerDebt: 70_000, customers: 1 },
@@ -271,6 +275,12 @@ const cookOffice: Walk = async (page, width, look) => {
   await page.getByRole('button', { name: /Yetkazish shartlari/ }).click()
   await expect(page.getByRole('region', { name: "Mijoz shunday ko'radi" })).toBeVisible()
   await look(page, 'the delivery terms')
+
+  await pressBack(page)
+  await page.getByRole('button', { name: /Saytim/ }).click()
+  await page.getByLabel('Sayt nomi').fill('aziza')
+  await expect(page.getByRole('button', { name: 'aziza-2 nomini olish' })).toBeVisible()
+  await look(page, "the cook's site")
 }
 
 const cookMoney: Walk = async (page, width, look) => {

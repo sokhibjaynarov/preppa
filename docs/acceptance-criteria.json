@@ -2622,5 +2622,230 @@
       "web/landing/tests/build/payment-apps.test.ts: has no logo, title or FAQ question about paying the subscription",
       "web/landing/tests/unit/config.test.ts: fails on an unknown name and names it"
     ]
+  },
+  {
+    "beginning": "Sayti yoqilgan oshpazning `<slug>` hosti loginsiz ochiladi v",
+    "tests": [
+      "StoreTests.OpenSite_ShowsTheCookWithoutASignIn",
+      "web/miniapp/e2e/store.e2e.ts: shows the cook, the day and its menu, and one plain link to order"
+    ]
+  },
+  {
+    "beginning": "Noma'lum, o'chirilgan va band qilingan (`admin`, `api` …) no",
+    "tests": [
+      "StoreTests.UnknownClosedAndReservedNames_AreTheSame404",
+      "StorePageTests.UnknownClosedAndReservedNames_AreTheSamePage"
+    ]
+  },
+  {
+    "beginning": "`suspended` oshpazning sayti \"Vaqtincha ishlamayapti\" sahifa",
+    "tests": [
+      "StoreTests.SuspendedCook_Is503OnEveryRoute_ChurnedCookWorks",
+      "StorePageTests.SuspendedCook_Is503WithoutTheirName"
+    ]
+  },
+  {
+    "beginning": "Qoralama, rejalashtirilgan va bekor qilingan menyular, arxiv",
+    "tests": [
+      "StoreTests.UnpublishedAndPastMenus_ArchivedDishesAndHiddenRows_AreNotThere"
+    ]
+  },
+  {
+    "beginning": "Ochiq API javoblari ruxsat etilgan maydonlar ro'yxatidan ibo",
+    "tests": [
+      "StorePrivacyTests.Answers_HaveOnlyTheListedFields",
+      "StorePrivacyTests.NothingPrivate_IsInAnyAnswer"
+    ]
+  },
+  {
+    "beginning": "Bir oshpazning hostida boshqa oshpazning taomi, menyusi yoki",
+    "tests": [
+      "StoreIsolationTests.EveryStoreRoute_HasAProbe",
+      "StoreIsolationTests.AnotherCooksRows_AreNotOnTheSite",
+      "StoreCartTests.AnotherCooksCart_AnOldOneAndAMadeUpOne_AreNotFound"
+    ]
+  },
+  {
+    "beginning": "HTML javobida JavaScript'siz ham `title`, `description`, `og",
+    "tests": [
+      "StorePageTests.HomePage_NamesTheCookInItsHead",
+      "StorePageTests.DishPage_HasTheDishItsPriceAndPhoto_InTheBrowsersLanguage",
+      "StorePageTests.WhatACookWrote_IsEscaped"
+    ]
+  },
+  {
+    "beginning": "uz, ru, en tillari; almashtirgich tanlovi saqlanadi. Tanlovs",
+    "tests": [
+      "web/miniapp/e2e/store.e2e.ts: the choice is kept",
+      "web/miniapp/e2e/store.e2e.ts: gets Russian",
+      "web/miniapp/e2e/store.e2e.ts: gets Uzbek: English is only chosen",
+      "web/miniapp/src/store/texts.test.ts: is translated, with the same places to fill in"
+    ]
+  },
+  {
+    "beginning": "Sahifa 360 va 390 px da yon tomonga siljimaydi. Sayt JS'i ≤",
+    "tests": [
+      "web/miniapp/e2e/store.e2e.ts: fits ${width} px in ${language}"
+    ]
+  },
+  {
+    "beginning": "Deadline o'tgan kunda savatga qo'shib bo'lmaydi, \"Qabul yopi",
+    "tests": [
+      "StoreTests.AfterTheDeadline_TheDayTakesNoOrders",
+      "web/miniapp/e2e/store.e2e.ts: after the deadline the day says so, takes no order and names the next one"
+    ]
+  },
+  {
+    "beginning": "Savat ekrani bitta `web_carts` qatori yaratadi va to'g'ri bo",
+    "tests": [
+      "StoreCartTests.ACart_IsSavedOnce_AndItsLinkStays",
+      "StoreCartTests.ABotWithAMainMiniApp_IsOpenedAtOnce",
+      "StoreCartTests.TheSameCartAtOnce_IsOneRow",
+      "web/miniapp/e2e/store.e2e.ts: fills on the menu and on a dish, and hands itself over by a link that waits for nothing",
+      "web/miniapp/e2e/store.e2e.ts: taps in a row are saved once"
+    ]
+  },
+  {
+    "beginning": "Botda `/start w_<token>` til bo'yicha \"Savatingiz tayyor\" xa",
+    "tests": [
+      "StoreCartTests.Start_WithACart_GivesItsButton",
+      "StoreCartTests.Start_WithoutALiveCartOfThisCook_IsAnOrdinaryStart"
+    ]
+  },
+  {
+    "beginning": "Mini App savatni saytdagi miqdorlar bilan ochadi. Yangi mijo",
+    "tests": [
+      "web/miniapp/src/customer/webCart.test.tsx: opens as the cart, at the prices of the menu now, and the order names it",
+      "web/miniapp/src/customer/webCart.test.tsx: goes back to the menu with the same quantities, and the order still names the cart after a change",
+      "web/miniapp/src/customer/webCart.test.tsx: takes the place of an unsent cart, and a reload does not undo what was changed since",
+      "StoreCartTests.TheMiniApp_ReadsTheCart_AndItIsCountedOnce"
+    ]
+  },
+  {
+    "beginning": "Orada taom tugagan, menyudan olingan yoki kamaygan bo'lsa, s",
+    "tests": [
+      "web/miniapp/src/customer/webCart.test.tsx: keeps what is left and says that some dishes ran out",
+      "web/miniapp/src/customer/webCart.test.tsx: opens as the cart, at the prices of the menu now, and the order names it"
+    ]
+  },
+  {
+    "beginning": "Menyu qabuli yopilgan bo'lsa, \"Bu kunga qabul yopildi\" chiqa",
+    "tests": [
+      "web/miniapp/src/customer/webCart.test.tsx: a closed day: says which one, and shows the first open day"
+    ]
+  },
+  {
+    "beginning": "Mijozning shu menyuda buyurtmasi bo'lsa, u o'zgarmaydi: buyu",
+    "tests": [
+      "web/miniapp/src/customer/webCart.test.tsx: an order for that menu stays as it is, and opens to be changed"
+    ]
+  },
+  {
+    "beginning": "Saytdan kelgan savat bilan berilgan buyurtma `source = site`",
+    "tests": [
+      "StoreCartTests.AnOrderFromACart_IsMarked_AndAMadeUpTokenStopsNothing",
+      "web/miniapp/src/cook/delivery.test.tsx: \"Saytdan\" on an order whose cart came from the public site, and only there"
+    ]
+  },
+  {
+    "beginning": "Savat tokenining o'zi hech narsa sotib olmaydi, porsiya band",
+    "tests": [
+      "StoreCartTests.ACart_IsSavedOnce_AndItsLinkStays"
+    ]
+  },
+  {
+    "beginning": "Sozlamalarda \"Saytim\": yoqish/o'chirish, nom, tavsif (≤ 200)",
+    "tests": [
+      "web/miniapp/src/cook/cookSite.test.tsx: says what everybody will see before it is opened, and opens with the suggested name",
+      "web/miniapp/src/cook/cookSite.test.tsx: gives the link of an open site to copy and to look at",
+      "web/miniapp/src/cook/cookSite.test.tsx: says the address and whether it is open, and leads to the site",
+      "CookSiteTests.Saved_OpensOnItsHost_AndTurnedOff_Closes",
+      "CookSiteTests.BadFields_AreNamed"
+    ]
+  },
+  {
+    "beginning": "Nom qoidasi: 3–30 belgi, `a-z`, `0-9`, `-`; harf bilan boshl",
+    "tests": [
+      "SiteSlugTests.Invalid",
+      "SiteSlugTests.Reserved",
+      "SiteSlugTests.Suggested_FromTheCooksName",
+      "CookSiteTests.TakenOldAndReservedNames_AreRefused",
+      "web/miniapp/src/cook/cookSite.test.tsx: offers a free name in place of somebody else's, and sends no name that cannot be"
+    ]
+  },
+  {
+    "beginning": "Ikki oshpaz bir nomni bir vaqtda olsa, bittasi oladi, ikkinc",
+    "tests": [
+      "CookSiteTests.ManyCooksWantOneName_OneGetsIt",
+      "CookSiteTests.NameBeingLeft_IsNotGivenToAnother"
+    ]
+  },
+  {
+    "beginning": "Nom o'zgarsa eski havola yangisiga yo'naltiradi va eski nom",
+    "tests": [
+      "StorePageTests.OldName_LeadsToTheNewOne",
+      "CookSiteTests.TakenOldAndReservedNames_AreRefused",
+      "CookSiteTests.NameChange_IsOnceIn30Days_AndAnOwnOldNameComesBack",
+      "AdminCookSiteTests.Owner_RenamesAndTurnsOff_WithAnAuditRow_AndTheCooksTextsStay",
+      "web/miniapp/src/cook/cookSite.test.tsx: a name changed a short time ago is locked until its day; the rest is saved"
+    ]
+  },
+  {
+    "beginning": "Oshpaz nomidan kirish: yozish sessiyasi o'zgartira oladi (au",
+    "tests": [
+      "CookSiteTests.OwnerActingAsTheCook_SavesIt_WithAnAuditRow",
+      "ImpersonationReadOnlyTests.EveryWritingCookRoute_IsRefused"
+    ]
+  },
+  {
+    "beginning": "Oshpaz kartasida sayt manzili, holati va oxirgi 30 kun: tash",
+    "tests": [
+      "AdminCookSiteTests.Owner_RenamesAndTurnsOff_WithAnAuditRow_AndTheCooksTextsStay",
+      "AdminCookSiteTests.WhatCannotBeSaved_IsRefused_AndNothingChanges",
+      "AdminCookSiteTests.Support_OnlyLooks",
+      "AdminCookSiteTests.Funnel_Is30DaysOfThisCook",
+      "web/admin/src/pages/cook/SiteTab.test.tsx: support sees the address, the state and the 30 days from a visit to an order, and changes nothing",
+      "web/admin/src/pages/cook/SiteTab.test.tsx: owner turns the site off with a reason"
+    ]
+  },
+  {
+    "beginning": "Tashrif bir brauzer oynasida kuniga bir marta va faqat odam",
+    "tests": [
+      "web/miniapp/e2e/store.e2e.ts: a visit is counted when a person touches the page, once a day in one window",
+      "web/miniapp/e2e/store.e2e.ts: after Telegram a changed cart is another one, an unchanged one is the same, and each is counted once",
+      "StoreCartTests.VisitsAndHandOffs_AreCountedPerDay"
+    ]
+  },
+  {
+    "beginning": "\"Egasini bo'shatish\" saytni o'chiradi va Instagram havolasin",
+    "tests": [
+      "AdminCookSiteTests.ReleasedOwner_TakesTheInstagram_AndTheSiteGoesOff"
+    ]
+  },
+  {
+    "beginning": "Hamma ochiq endpoint'da IP bo'yicha limit bor, savat yaratis",
+    "tests": [
+      "StoreCacheTests.OneAddress_IsLimited",
+      "StoreCartTests.WritingIsLimited"
+    ]
+  },
+  {
+    "beginning": "Bir saytga minutiga 600 so'rov kelganda baza ulanishlari API",
+    "tests": [
+      "StoreCacheTests.ManyAtOnce_AskOnce_AndTheAnswerIsKept",
+      "StoreCacheTests.DifferentQuestions_NeverHoldMoreThanTheirConnections"
+    ]
+  },
+  {
+    "beginning": "Sayt hostida faqat `/api/store/*` va CSP hisoboti ochiq: `/a",
+    "tests": [
+      "deploy/tests/caddy.sh"
+    ]
+  },
+  {
+    "beginning": "Production'dan boshqa muhitdagi saytlar qidiruvga chiqmaydi",
+    "tests": [
+      "deploy/tests/caddy.sh"
+    ]
   }
 ]

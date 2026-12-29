@@ -30,6 +30,27 @@ export type ActivityMenu = {
   status: MenuStatus
 }
 
+export type AdminCookSiteRequest = {
+  enabled: boolean
+  expectedEnabled: boolean
+  expectedSlug?: string | null
+  reason?: string | null
+  slug?: string | null
+}
+
+export type AdminCookSiteResponse = {
+  about: string | null
+  enabled: boolean
+  funnel: SiteFunnel
+  hostSuffix: string | null
+  instagram: string | null
+  oldSlugs: string[]
+  slug: string | null
+  suggestion: string | null
+  updatedAt: string | null // date-time
+  url: string | null
+}
+
 export type AdminLoginResponse = {
   expiresAt: string // date-time
   role: string
@@ -533,6 +554,13 @@ export type RecurringJobDto = {
   lastRunAt: string | null // date-time
   lastState: string | null
   nextRunAt: string | null // date-time
+}
+
+export type SiteFunnel = {
+  carts: number
+  cartsOpened: number
+  orders: number
+  visits: number
 }
 
 export type TopDish = {
