@@ -26,18 +26,24 @@ function startDay(days: Api.StoreDay[]): number | null {
 
 export function LanguageSelect({ onChange }: { onChange: (language: Language) => void }) {
   return (
-    <select
-      aria-label={s('language')}
-      value={currentLanguage()}
-      onChange={(event) => onChange(event.target.value as Language)}
-      className="min-h-11 rounded-control bg-tg-hero-to px-3 font-semibold text-tg-button-text"
-    >
-      {languages.map((language) => (
-        <option key={language} value={language}>
-          {t(`lang_${language}`)}
-        </option>
-      ))}
-    </select>
+    <span className="relative inline-flex text-tg-button-text">
+      {/* Without its native look: WebKit draws a light control under the white text. */}
+      <select
+        aria-label={s('language')}
+        value={currentLanguage()}
+        onChange={(event) => onChange(event.target.value as Language)}
+        className="min-h-11 appearance-none rounded-control bg-tg-hero-to pr-9 pl-3 font-semibold"
+      >
+        {languages.map((language) => (
+          <option key={language} value={language}>
+            {t(`lang_${language}`)}
+          </option>
+        ))}
+      </select>
+      <svg aria-hidden viewBox="0 0 12 12" className="pointer-events-none absolute top-1/2 right-3 size-3 -translate-y-1/2" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M2 4l4 4 4-4" />
+      </svg>
+    </span>
   )
 }
 

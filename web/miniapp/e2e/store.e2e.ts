@@ -105,6 +105,11 @@ test('an answer that does not come leaves the name and a way to try again', asyn
 })
 
 test.describe('languages', () => {
+  test('the switch keeps its own colors: WebKit draws a native one light, under white text', async ({ page }) => {
+    await open(page)
+    await expect(page.getByRole('combobox', { name: 'Til' })).toHaveCSS('appearance', 'none')
+  })
+
   test('the choice is kept', async ({ page }) => {
     await open(page)
     await page.getByRole('combobox', { name: 'Til' }).selectOption('en')
