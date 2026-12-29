@@ -87,6 +87,12 @@ Setlar, chek, ingliz tili, yetkazish shartlari, bonuslar, menyu qoidasi va landi
 
 ## Keyingi qadamlar
 
+**21-qadam, oshpaz sayti** (branch `step-21-cook-site`, dizayn `docs/superpowers/specs/2026-12-29-cook-site.md`):
+
+- 0-PR sinovi: `*.preppa.uz` bitta tunnel hostname'i bilan ishlaydi, havola rasmi WebP'da chiqadi, iPhone'da Instagram (story, Direct) → Telegram ochiladi. **Android va profil havolasi sinalmagan**: 2-PR'dan oldin. Sinov sahifasi egasining kompyuterida `~/preppa-sinov`da ishlab turibdi; tugagach konteynerlar, `preppa-sinov` tunnel'i va `*`, `aniq` DNS yozuvlari o'chiriladi (reja, 6-bo'lim).
+- 1-PR: API (`/api/store`, `/api/cook/site`). Serverda sayt hali yo'q: `Store:HostSuffix` bo'sh, compose'ga 2-PR'da qo'shiladi.
+- Keyin: 2-PR sahifa va Caddy, 3-PR savat va bot, 4-PR "Saytim" ekrani va admin.
+
 1. Test serverni tiklash (`docs/DEPLOY-TEST.md`) va egasining sinovi (yuqorida, "Audit relizi").
 2. Reliz (`staging` → `master`), "Deploy production", DEPLOY.md 11.
 3. WLCM production kalitlari, birinchi haqiqiy to'lov (DEPLOY.md 9).
