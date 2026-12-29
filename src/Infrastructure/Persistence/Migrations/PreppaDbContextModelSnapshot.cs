@@ -17,7 +17,7 @@ namespace Preppa.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -588,6 +588,122 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_cook_customers_default_address_id_cook_id");
 
                     b.ToTable("cook_customers", (string)null);
+                });
+
+            modelBuilder.Entity("Preppa.Domain.Cooks.CookSite", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("About")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("about");
+
+                    b.Property<string>("Accent")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("accent");
+
+                    b.Property<long>("CookId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("cook_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enabled");
+
+                    b.Property<string>("Instagram")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("instagram");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("slug");
+
+                    b.Property<DateTimeOffset?>("SlugChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("slug_changed_at");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cook_sites");
+
+                    b.HasIndex("CookId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cook_sites_cook_id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cook_sites_slug");
+
+                    b.ToTable("cook_sites", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_cook_sites_accent", "accent IN ('berry', 'orange', 'green', 'teal', 'blue', 'plum')");
+
+                            t.HasCheckConstraint("ck_cook_sites_instagram", "instagram ~ '^[a-z0-9._]{1,30}$'");
+
+                            t.HasCheckConstraint("ck_cook_sites_slug", "slug ~ '^[a-z][a-z0-9-]{1,28}[a-z0-9]$' AND slug NOT LIKE '%--%'");
+                        });
+                });
+
+            modelBuilder.Entity("Preppa.Domain.Cooks.CookSiteOldSlug", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("CookId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("cook_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("slug");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cook_site_old_slugs");
+
+                    b.HasIndex("CookId")
+                        .HasDatabaseName("ix_cook_site_old_slugs_cook_id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cook_site_old_slugs_slug");
+
+                    b.ToTable("cook_site_old_slugs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_cook_site_old_slugs_slug", "slug ~ '^[a-z][a-z0-9-]{1,28}[a-z0-9]$' AND slug NOT LIKE '%--%'");
+                        });
                 });
 
             modelBuilder.Entity("Preppa.Domain.Cooks.GroupAddress", b =>
@@ -3523,6 +3639,26 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_cook_customers_addresses_default_address_id_cook_id");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Preppa.Domain.Cooks.CookSite", b =>
+                {
+                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
+                        .WithOne()
+                        .HasForeignKey("Preppa.Domain.Cooks.CookSite", "CookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cook_sites_cooks_cook_id");
+                });
+
+            modelBuilder.Entity("Preppa.Domain.Cooks.CookSiteOldSlug", b =>
+                {
+                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
+                        .WithMany()
+                        .HasForeignKey("CookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cook_site_old_slugs_cooks_cook_id");
                 });
 
             modelBuilder.Entity("Preppa.Domain.Cooks.GroupAddress", b =>

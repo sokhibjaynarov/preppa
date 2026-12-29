@@ -6,6 +6,9 @@ namespace Preppa.Infrastructure.Persistence.Tenancy;
 /// </summary>
 public sealed class CookTenant : ICookTenant
 {
+    /// <summary>The "customer" of a visitor's scope: no user has this id.</summary>
+    public const long VisitorUserId = 0;
+
     public long? CookId { get; private set; }
 
     public long? CustomerUserId { get; private set; }
@@ -15,6 +18,12 @@ public sealed class CookTenant : ICookTenant
 
     /// <summary>A customer acts through the cook's Mini App in their own session.</summary>
     public void SetCustomer(long cookId, long userId) => Set(cookId, userId);
+
+    /// <summary>
+    /// Somebody opened the cook's public site, without a sign-in: the cook's rows, and of the customer-owned tables none,
+    /// not even the shared addresses. Never <see cref="SetCook"/> there: it would open every customer of the cook.
+    /// </summary>
+    public void SetVisitor(long cookId) => Set(cookId, VisitorUserId);
 
     private void Set(long cookId, long? customerUserId)
     {

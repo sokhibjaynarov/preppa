@@ -4244,6 +4244,71 @@
         }
       }
     },
+    "/api/cook/site": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CookSiteResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CookSiteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CookSiteResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/cook/site/slug": {
+      "get": {
+        "parameters": [
+          {
+            "name": "value",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteSlugResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/cook/start": {
       "get": {
         "responses": {
@@ -4968,6 +5033,68 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/store": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/store/dishes": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StoreDish"
+                  }
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/store/menus/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreMenuResponse"
                 }
               }
             },
@@ -7995,6 +8122,104 @@
           "orders": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "CookSiteRequest": {
+        "type": "object",
+        "required": [
+          "accent",
+          "enabled"
+        ],
+        "properties": {
+          "about": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "accent": {
+            "$ref": "#/components/schemas/SiteAccent"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "instagram": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "slug": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CookSiteResponse": {
+        "type": "object",
+        "required": [
+          "about",
+          "accent",
+          "enabled",
+          "hostSuffix",
+          "instagram",
+          "slug",
+          "slugLockedUntil",
+          "suggestion",
+          "url"
+        ],
+        "properties": {
+          "about": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "accent": {
+            "$ref": "#/components/schemas/SiteAccent"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "hostSuffix": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instagram": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "slug": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "slugLockedUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "suggestion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -12864,6 +13089,45 @@
           }
         }
       },
+      "SiteAccent": {
+        "type": "string",
+        "enum": [
+          "berry",
+          "blue",
+          "green",
+          "orange",
+          "plum",
+          "teal"
+        ]
+      },
+      "SiteSlugResponse": {
+        "type": "object",
+        "required": [
+          "state",
+          "suggestion"
+        ],
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/SiteSlugState"
+          },
+          "suggestion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SiteSlugState": {
+        "type": "string",
+        "enum": [
+          "free",
+          "invalid",
+          "reserved",
+          "taken",
+          "yours"
+        ]
+      },
       "StartChecklistResponse": {
         "type": "object",
         "required": [
@@ -12910,6 +13174,410 @@
           },
           "menuCreated": {
             "type": "boolean"
+          }
+        }
+      },
+      "StoreDay": {
+        "type": "object",
+        "required": [
+          "acceptingOrders",
+          "date",
+          "deadlineAt",
+          "id",
+          "status"
+        ],
+        "properties": {
+          "acceptingOrders": {
+            "type": "boolean"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "deadlineAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MenuStatus"
+          }
+        }
+      },
+      "StoreDeliveryTerms": {
+        "type": "object",
+        "required": [
+          "baseFee",
+          "fixedFee",
+          "freeFromPortions",
+          "freeFromSubtotal",
+          "freeWithinKm",
+          "maxRadiusKm",
+          "mode",
+          "perKmFee",
+          "pickup"
+        ],
+        "properties": {
+          "baseFee": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "fixedFee": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "freeFromPortions": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "freeFromSubtotal": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "freeWithinKm": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "maxRadiusKm": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/DeliveryMode"
+          },
+          "perKmFee": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pickup": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StoreDish": {
+        "type": "object",
+        "required": [
+          "category",
+          "description",
+          "id",
+          "name",
+          "photoUrl",
+          "price"
+        ],
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/DishCategory"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "photoUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "price": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "StoreMenuItem": {
+        "type": "object",
+        "required": [
+          "bonuses",
+          "category",
+          "components",
+          "description",
+          "dishId",
+          "id",
+          "kind",
+          "name",
+          "photoUrl",
+          "price",
+          "remaining",
+          "saving",
+          "separateSum",
+          "setId",
+          "soldOut",
+          "soldOutReason"
+        ],
+        "properties": {
+          "bonuses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "category": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DishCategory"
+              }
+            ]
+          },
+          "components": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/StoreSetComponent"
+            }
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dishId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MenuItemKind"
+          },
+          "name": {
+            "type": "string"
+          },
+          "photoUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "price": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "remaining": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "saving": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "separateSum": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "setId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "soldOut": {
+            "type": "boolean"
+          },
+          "soldOutReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "StoreMenuResponse": {
+        "type": "object",
+        "required": [
+          "acceptingOrders",
+          "date",
+          "deadlineAt",
+          "deliveryFrom",
+          "deliveryTo",
+          "id",
+          "items",
+          "sellMode",
+          "status"
+        ],
+        "properties": {
+          "acceptingOrders": {
+            "type": "boolean"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "deadlineAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deliveryFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "deliveryTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoreMenuItem"
+            }
+          },
+          "sellMode": {
+            "$ref": "#/components/schemas/MenuSellMode"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MenuStatus"
+          }
+        }
+      },
+      "StoreResponse": {
+        "type": "object",
+        "required": [
+          "about",
+          "accent",
+          "botUsername",
+          "days",
+          "delivery",
+          "district",
+          "instagramUrl",
+          "name",
+          "photoUrl",
+          "today"
+        ],
+        "properties": {
+          "about": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "accent": {
+            "$ref": "#/components/schemas/SiteAccent"
+          },
+          "botUsername": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoreDay"
+            }
+          },
+          "delivery": {
+            "$ref": "#/components/schemas/StoreDeliveryTerms"
+          },
+          "district": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instagramUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "photoUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "today": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "StoreSetComponent": {
+        "type": "object",
+        "required": [
+          "category",
+          "dishId",
+          "name",
+          "photoUrl",
+          "qty"
+        ],
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/DishCategory"
+          },
+          "dishId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "photoUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "qty": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

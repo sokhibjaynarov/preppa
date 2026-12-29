@@ -292,7 +292,10 @@ public sealed class CookGraph
             Status = InvoicePaymentOrderStatus.Cancelled,
             UpdatedAt = new DateTimeOffset(2026, 12, 2, 5, 0, 0, TimeSpan.Zero),
         };
-        db.AddRange(paymentEntry, receipt, invoiceOrder);
+        // 21-qadam: the cook's public site and a name it had before.
+        var site = new CookSite { CookId = cook.Id, Slug = $"cook-{cook.Id}", UpdatedAt = DateTimeOffset.UtcNow };
+        var oldSlug = new CookSiteOldSlug { CookId = cook.Id, Slug = $"old-cook-{cook.Id}" };
+        db.AddRange(paymentEntry, receipt, invoiceOrder, site, oldSlug);
         await db.SaveChangesAsync(cancellationToken);
 
         return new CookGraph
@@ -355,6 +358,8 @@ public sealed class CookGraph
                 new(typeof(Invoice), invoice.Id),
                 new(typeof(PaymentReceipt), receipt.Id),
                 new(typeof(InvoicePaymentOrder), invoiceOrder.Id),
+                new(typeof(CookSite), site.Id),
+                new(typeof(CookSiteOldSlug), oldSlug.Id),
             ],
         };
     }

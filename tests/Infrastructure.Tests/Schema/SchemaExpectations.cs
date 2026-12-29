@@ -31,6 +31,9 @@ public static class SchemaExpectations
 
         // Step 19c: the WLCM orders of a cook's invoice.
         "invoice_payment_orders",
+
+        // 21-qadam: a cook's public site and the names it had before.
+        "cook_sites", "cook_site_old_slugs",
     ];
 
     /// <summary>Money in whole so'm: every one of these is bigint.</summary>
@@ -139,6 +142,11 @@ public static class SchemaExpectations
         new("invoice_payment_orders", "invoice_id", "status = ANY (ARRAY['creating'::text, 'open'::text])", false),
         new("invoice_payment_orders", "external_id", null, false),
         new("invoice_payment_orders", "wlcm_order_id", null, false),
+
+        // 21-qadam: one site per cook, a name once; an old name is never another cook's.
+        new("cook_sites", "cook_id", null, false),
+        new("cook_sites", "slug", null, false),
+        new("cook_site_old_slugs", "slug", null, false),
 
         // Required by REFRESH MATERIALIZED VIEW CONCURRENTLY.
         new("v_cook_daily_stats", "cook_id, date", null, false),

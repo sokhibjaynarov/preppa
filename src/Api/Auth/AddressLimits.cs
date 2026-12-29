@@ -36,9 +36,12 @@ public sealed class AddressLimitOptions
     /// <summary>What browsers report about a site's Content-Security-Policy; the same common limit.</summary>
     public int CspReports { get; set; } = 30;
 
+    /// <summary>All reads of the cooks' public sites together; many phones of one mobile operator share an address.</summary>
+    public int Store { get; set; } = 600;
+
     public bool AreValid =>
         MiniAppSignIn > 0 && AdminSignIn > 0 && ImpersonationExchange > 0 && Courier > 0 && InvoicePay > 0 && MapsConfig > 0
-        && ClientErrors > 0 && CspReports > 0;
+        && ClientErrors > 0 && CspReports > 0 && Store > 0;
 }
 
 /// <summary>Endpoint metadata: the limit per visitor address of an anonymous endpoint. Endpoints with the same one share it.</summary>
@@ -52,6 +55,8 @@ public sealed class AddressLimit
     public static readonly AddressLimit MapsConfig = new("maps-config", options => options.MapsConfig);
     public static readonly AddressLimit ClientErrors = new("client-errors", options => options.ClientErrors);
     public static readonly AddressLimit CspReports = new("csp-reports", options => options.CspReports);
+
+    public static readonly AddressLimit Store = new("store", options => options.Store);
 
     private AddressLimit(string name, Func<AddressLimitOptions, int> permitsPerMinute)
     {

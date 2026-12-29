@@ -60,6 +60,27 @@ public sealed class CustomerFilterTests(IsolationFixture data) : IClassFixture<I
         Assert.Equal([data.A.CookCustomerId], await db.CookCustomers.Select(profile => profile.Id).ToListAsync(Ct));
     }
 
+    /// <summary>
+    /// The cook's public site: the menus and dishes, and no row of any customer-owned table, not even a shared address.
+    /// </summary>
+    [Fact]
+    public async Task Visitor_SeesTheMenuAndNobodysRows()
+    {
+        await using var db = data.Postgres.CreateVisitorContext(data.A.CookId);
+
+        Assert.Equal([data.A.MenuId], await db.DailyMenus.Select(menu => menu.Id).ToListAsync(Ct));
+        Assert.Equal([data.A.DishId], await db.Dishes.Select(dish => dish.Id).ToListAsync(Ct));
+        Assert.Empty(await db.Addresses.ToListAsync(Ct));
+        Assert.Empty(await db.CookCustomers.ToListAsync(Ct));
+        Assert.Empty(await db.Orders.ToListAsync(Ct));
+        Assert.Empty(await db.OrderItems.ToListAsync(Ct));
+        Assert.Empty(await db.OrderItemBonuses.ToListAsync(Ct));
+        Assert.Empty(await db.LedgerEntries.ToListAsync(Ct));
+        Assert.Empty(await db.Payments.ToListAsync(Ct));
+        Assert.Empty(await db.PaymentReceipts.ToListAsync(Ct));
+        Assert.Equal([data.A.OwnerUserId], await db.Users.Select(user => user.Id).ToListAsync(Ct));
+    }
+
     [Fact]
     public async Task TheCookAndPlatformCode_AreNotNarrowed()
     {

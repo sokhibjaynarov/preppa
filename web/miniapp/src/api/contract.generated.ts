@@ -338,6 +338,26 @@ export type CookSettingsResponse = {
   workDays: number[]
 }
 
+export type CookSiteRequest = {
+  about?: string | null
+  accent: SiteAccent
+  enabled: boolean
+  instagram?: string | null
+  slug?: string | null
+}
+
+export type CookSiteResponse = {
+  about: string | null
+  accent: SiteAccent
+  enabled: boolean
+  hostSuffix: string | null
+  instagram: string | null
+  slug: string | null
+  slugLockedUntil: string | null // date-time
+  suggestion: string | null
+  url: string | null
+}
+
 export type CookStatus = 'active' | 'churned' | 'past_due' | 'suspended' | 'trial'
 
 export type CopiedMenuResponse = {
@@ -1187,6 +1207,15 @@ export type SetResponse = {
   separateSum: number
 }
 
+export type SiteAccent = 'berry' | 'blue' | 'green' | 'orange' | 'plum' | 'teal'
+
+export type SiteSlugResponse = {
+  state: SiteSlugState
+  suggestion: string | null
+}
+
+export type SiteSlugState = 'free' | 'invalid' | 'reserved' | 'taken' | 'yours'
+
 export type StartChecklistResponse = {
   addresses: number
   botReady: boolean
@@ -1197,6 +1226,87 @@ export type StartChecklistResponse = {
   groups: number
   mainMiniApp: boolean
   menuCreated: boolean
+}
+
+export type StoreDay = {
+  acceptingOrders: boolean
+  date: string // date
+  deadlineAt: string // date-time
+  id: number
+  status: MenuStatus
+}
+
+export type StoreDeliveryTerms = {
+  baseFee: number
+  fixedFee: number
+  freeFromPortions: number | null
+  freeFromSubtotal: number | null
+  freeWithinKm: number | null
+  maxRadiusKm: number | null
+  mode: DeliveryMode
+  perKmFee: number
+  pickup: boolean
+}
+
+export type StoreDish = {
+  category: DishCategory
+  description: string | null
+  id: number
+  name: string
+  photoUrl: string | null
+  price: number
+}
+
+export type StoreMenuItem = {
+  bonuses: string[]
+  category: DishCategory | null
+  components: StoreSetComponent[] | null
+  description: string | null
+  dishId: number | null
+  id: number
+  kind: MenuItemKind
+  name: string
+  photoUrl: string | null
+  price: number
+  remaining: number | null
+  saving: number | null
+  separateSum: number | null
+  setId: number | null
+  soldOut: boolean
+  soldOutReason: string | null
+}
+
+export type StoreMenuResponse = {
+  acceptingOrders: boolean
+  date: string // date
+  deadlineAt: string // date-time
+  deliveryFrom: string | null // date-time
+  deliveryTo: string | null // date-time
+  id: number
+  items: StoreMenuItem[]
+  sellMode: MenuSellMode
+  status: MenuStatus
+}
+
+export type StoreResponse = {
+  about: string | null
+  accent: SiteAccent
+  botUsername: string | null
+  days: StoreDay[]
+  delivery: StoreDeliveryTerms
+  district: string | null
+  instagramUrl: string | null
+  name: string
+  photoUrl: string | null
+  today: string // date
+}
+
+export type StoreSetComponent = {
+  category: DishCategory
+  dishId: number
+  name: string
+  photoUrl: string | null
+  qty: number
 }
 
 export type SubscriptionResponse = {
@@ -1352,6 +1462,11 @@ export type GetCookReportsQuery = {
 /** The query of GET /api/cook/sets. */
 export type GetCookSetsQuery = {
   archived?: boolean
+}
+
+/** The query of GET /api/cook/site/slug. */
+export type GetCookSiteSlugQuery = {
+  value?: string
 }
 
 /** The query of GET /api/customer/addresses. */
